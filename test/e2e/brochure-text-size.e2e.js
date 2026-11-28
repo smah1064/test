@@ -6,14 +6,15 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { loadPlaywright, startServer, newContext, openEditor } = require('./helpers');
 
-test('brochure: a new headline fits its cover panel, in Arabic and English', { timeout: 150000 }, async () => {
+test('brochure: a new headline fits its cover panel, in Arabic and English', { timeout: 240000 }, async () => {
   const srv = await startServer();
   const browser = await loadPlaywright().chromium.launch();
   try {
-    for (const [lang, words] of [['en', 'QA brochure'], ['ar', 'عرض خاص']]) {
+    // (Folders have a part for designs too, their front: the same fix. QA 28 Nov.)
+    for (const [lang, words, product] of [['en', 'QA brochure', 'brochures'], ['ar', 'عرض خاص', 'brochures'], ['en', 'QA brochure', 'folders'], ['ar', 'QA brochure', 'folders']]) {
       const ctx = await newContext(browser);
       await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); } catch (e) { /* ignore */ } }, lang);
-      const page = await openEditor(ctx, srv.base, 'brochures');
+      const page = await openEditor(ctx, srv.base, product);
       await page.click('.tools [data-flyout="text"]');
       await page.click('#text-presets [data-i="0"]');
       await page.waitForFunction(() => window.__editor.canvas.getObjects().some((o) => o.type === 'i-text'));
@@ -30,9 +31,9 @@ test('brochure: a new headline fits its cover panel, in Arabic and English', { t
         return { text: o.text, left: r.left, right: r.left + r.width, a, zone: [a.x + a.w * z.x, a.x + a.w * (z.x + z.w)], issues: window.__editor.checkIssues().map((i) => i.key) };
       });
       assert.strictEqual(res.text, words);
-      assert.ok(res.left >= res.zone[0] - 1 && res.right <= res.zone[1] + 1, `${lang}: on its cover panel ${JSON.stringify(res)}`);
+      assert.ok(res.left >= res.zone[0] - 1 && res.right <= res.zone[1] + 1, `${product} ${lang}: on its cover panel ${JSON.stringify(res)}`);
       assert.ok(res.left >= res.a.x && res.right <= res.a.x + res.a.w, `${lang}: inside the sheet ${JSON.stringify(res)}`);
-      assert.ok(!res.issues.some((k) => /outside|cut/i.test(k)), `${lang}: ${res.issues}`);
+      assert.ok(!res.issues.some((k) => /outside|cut/i.test(k)), `${product} ${lang}: ${res.issues}`);
       assert.deepStrictEqual(page.errors, []);
       await ctx.close();
     }
