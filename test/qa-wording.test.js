@@ -127,7 +127,8 @@ test('no "(s)" plurals; the counted texts come in all four forms', () => {
   const form = grab('js/common.js', /const pluralForm = \(n\) => [^\n]+;/, 'pluralForm');
   assert.deepStrictEqual([1, 2, 3, 10, 11, 100, 103, 0].map(form), ['one', 'two', 'few', 'few', 'many', 'many', 'few', 'many']);
   // The pages pick the form.
-  assert.match(read('order.html'), /POD\.plural\('order\.meta', o\.items\.length, \{ status:/);
+  // (In the made wording when the order has an engraved, cut or CNC piece: QA #4.)
+  assert.match(read('order.html'), /POD\.tMade\(`order\.meta\.\$\{POD\.pluralForm\(o\.items\.length\)\}`, \{ status:/);
   assert.match(read('order.html'), /POD\.plural\('track\.reorderPartial', reo\.added\)/);
   assert.match(read('js/account.js'), /POD\.plural\('track\.reorderPartial', r\.added\)/);
   assert.match(read('js/admin.js'), /POD\.plural\('admin\.redraw\.kept', r\.failed\.length\)/);
@@ -216,7 +217,8 @@ test('admin number boxes take Arabic and Persian digits and the Arabic decimal s
   assert.strictEqual(run.numText(box('١٬٠٠٠')), '1000');
   assert.strictEqual(run.numProblem(box('١٥', '0.01')), '');
   assert.strictEqual(run.numProblem(box('', '0.01')), '');
-  assert.strictEqual(run.numProblem(box('٠', '0.01')), 'num.min {"min":"0.01"}');
+  // (A smallest amount under 1: "Type an amount above 0", not "Type 0 or more". QA #21.)
+  assert.strictEqual(run.numProblem(box('٠', '0.01')), 'num.above0');
   assert.strictEqual(run.numProblem(box('٢٫٥', '1', true)), 'num.whole');
   assert.strictEqual(run.numProblem(box('abc', '0')), 'num.bad');
   for (const id of ['cp-value', 'cp-max', 'cp-min', 'cp-uses', 'cp-per', 'exp-amount', 'acc-ship-cost']) assert.match(src, new RegExp(`numValue\\(\\$\\('${id}'\\)\\)`), id);

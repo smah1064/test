@@ -103,7 +103,9 @@ test('on: every customer text that promises cash on delivery has a prepay wordin
 
 test('the pages pick the prepay wording only while the switch is on (common.js t)', () => {
   const src = fs.readFileSync(path.join(__dirname, '../public/js/common.js'), 'utf8');
-  assert.match(src, /const pair = \(prepayOnly && STRINGS\[key \+ '\.prepay'\]\) \|\| STRINGS\[key\];/);
+  // (Made, not printed, first for engraved, cut and CNC pieces; then prepay; then the text. QA #4, 28 Nov.)
+  assert.match(src, /\|\| \(prepayOnly && STRINGS\[key \+ '\.prepay'\]\) \|\| STRINGS\[key\];/);
+  assert.match(src, /const pair = pairFor\(key, madeMode\);/);
   assert.match(src, /let prepayOnly = false;/);
   assert.match(src, /payment\.set\(catalog && catalog\.payment\);/);
   assert.match(fs.readFileSync(path.join(__dirname, '../public/order.html'), 'utf8'), /if \(order\.shop\) POD\.payment\.set\(order\.shop\.payment\);/);
@@ -288,9 +290,9 @@ test('guarantee texts: English and Egyptian Arabic, the owner\'s rules, no cash 
   // Not covered: changing your mind (each piece is made for one person).
   assert.match(S['gu.not.p'][0], /Changing your mind: every piece is made for one person/);
   assert.match(S['gu.not.p'][1], /لو غيّرت رأيك: كل قطعة بتتعمل مخصوص لشخص واحد/);
-  // A free reprint or the money back; within 7 days of delivery; a photo + the order number on WhatsApp or by email;
+  // Made again free (a neutral word for every piece, printed, engraved or cut: owner, 28 Nov) or the money back; within 7 days of delivery; a photo + the order number on WhatsApp or by email;
   // nothing to send back; the money back the same way, within 7 days.
-  assert.match(S['gu.choice.p'][0], /free reprint.*money back/);
+  assert.match(S['gu.choice.p'][0], /made again free.*money back/);
   assert.match(S['gu.when.p'][0], /Within 7 days of delivery/);
   assert.match(S['gu.when.p'][1], /خلال 7 أيام من يوم ما الطلب يوصلك/);
   assert.match(S['gu.how.1'][0], /photo/);
@@ -299,8 +301,9 @@ test('guarantee texts: English and Egyptian Arabic, the owner\'s rules, no cash 
   assert.match(S['gu.how.3'][0], /No need to send the item back/);
   assert.match(S['gu.refund.p'][0], /same way you paid.*within 7 days/);
   assert.match(S['gu.refund.p'][1], /بنفس الطريقة اللي دفعت بيها.*خلال 7 أيام/);
-  // The short lines, as agreed.
-  assert.deepStrictEqual(Array.from(S['guar.home']), ['Money-back guarantee if the print doesn\'t match the design', 'ضمان استرجاع فلوسك لو المطبوع مش زي التصميم']);
+  // The short lines, as agreed (in words that fit every piece, printed, engraved or cut: owner, 28 Nov. QA #4).
+  assert.deepStrictEqual(Array.from(S['guar.home']), ['Money-back guarantee if the piece doesn\'t match the design', 'ضمان استرجاع فلوسك لو القطعة مش زي التصميم']);
+  assert.deepStrictEqual(Array.from(S['guar.add'])[1], 'مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.');
   assert.match(S['guar.orderText'][1], /صوّرها وابعت الصورة مع رقم الطلب \{n\} على واتساب أو الإيميل خلال 7 أيام/);
   assert.deepStrictEqual(Array.from(S['pay.methods']), ['Pay by card, Vodafone Cash or InstaPay.', 'ادفع بالكارت أو فودافون كاش أو إنستاباي.']);
 });
@@ -392,9 +395,9 @@ test('messages: the guarantee (how to use it, with the order number, and its pag
         assert.ok(part.includes('shop@example.test'), 'the shop\'s email');
       }
       if (lang === 'ar') {
-        assert.match(m.text, /صوّرها وابعت الصورة مع رقم الطلب ١٠٠١ على واتساب \(wa\.me\/201011112222\) أو الإيميل \(shop@example\.test\) خلال ٧ أيام من ما الطلب يوصلك، واختار: نطبعهالك تاني ببلاش أو ترجعلك فلوسك\. ومش محتاج ترجّع القطعة\./);
+        assert.match(m.text, /صوّرها وابعت الصورة مع رقم الطلب ١٠٠١ على واتساب \(wa\.me\/201011112222\) أو الإيميل \(shop@example\.test\) خلال ٧ أيام من ما الطلب يوصلك، واختار: نعملهالك تاني ببلاش أو ترجعلك فلوسك\. ومش محتاج ترجّع القطعة\./);
       } else {
-        assert.match(m.text, /send a photo of it with your order number 1001 on WhatsApp \(wa\.me\/201011112222\) or by email \(shop@example\.test\) within 7 days of delivery, and choose a free reprint or your money back\. No need to send the item back\./);
+        assert.match(m.text, /send a photo of it with your order number 1001 on WhatsApp \(wa\.me\/201011112222\) or by email \(shop@example\.test\) within 7 days of delivery, and choose: we make it again free, or you get your money back\. No need to send the item back\./);
       }
       assert.ok(!codIn(m.text) && !codIn(m.html), m.text);
     }

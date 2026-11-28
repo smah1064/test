@@ -48,10 +48,13 @@ Object.assign(window.POD_STRINGS, {
   // ---------- Automatic checks ----------
   'proof.checks': ['Automatic checks', 'الفحص التلقائي'],
   'proof.st.pass': ['Ready to print', 'جاهز للطباعة'],
+  'proof.st.pass.make': ['Ready to make', 'جاهز للتنفيذ'], // (engraved, laser-cut and CNC pieces: QA #4)
   'proof.st.passText': ['Our automatic checks found nothing to fix.', 'الفحص التلقائي ما لقاش أي حاجة محتاجة تتصلح.'],
   'proof.st.warn': ['Please look at this before you approve', 'من فضلك بص على ده قبل ما توافق'],
   'proof.st.warnText': ['It can still be printed, but the result may not be what you expect:', 'ممكن يتطبع، بس النتيجة ممكن ماتكونش زي ما انت متوقع:'],
+  'proof.st.warnText.make': ['It can still be made, but the result may not be what you expect:', 'ممكن يتنفذ، بس النتيجة ممكن ماتكونش زي ما انت متوقع:'],
   'proof.st.fail': ['Our team will check this before printing', 'فريقنا هيراجع ده قبل الطباعة'],
+  'proof.st.fail.make': ['Our team will check this before making it', 'فريقنا هيراجع ده قبل التنفيذ'],
   'proof.st.failText': ['Our automatic checks found a problem:', 'الفحص التلقائي لقى مشكلة:'],
   'proof.onSide': ['{side}: {msg}', '{side}: {msg}'],
   'pf.resolution': ['The artwork is {dpi} DPI at its printed size, so it may print blurry or blocky (150 DPI or more looks sharp).', 'دقة التصميم {dpi} نقطة/بوصة بالمقاس المطبوع، فممكن يطلع مغبّش أو مكسّر (من ١٥٠ وطالع بيطلع واضح).'],

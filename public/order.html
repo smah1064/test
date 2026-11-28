@@ -22,7 +22,7 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <script>(function(){var l;try{l=localStorage.getItem('pod-lang')}catch(e){}l=l==='en'?'en':'ar';var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr'})()</script>
+  <script>(function(){var l;try{l=localStorage.getItem('pod-lang')||new URLSearchParams(location.search).get('lang')}catch(e){}l=l==='en'?'en':'ar';var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr'})()</script>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/aftercare.css">
@@ -351,8 +351,9 @@
             <h1>${esc(t('order.title', { n: POD.orderNo(o.number) }))}</h1>
             <p class="muted">${esc(listed(allPlain(o)
               ? POD.plural('order.metaPlain', o.items.length, { status: shownStatus(o) === 'in_production' ? t('track.preparing') : t('order.' + shownStatus(o)), date: placedOn(o.createdAt) })
-              : POD.plural('order.meta', o.items.length, { status: t('order.' + shownStatus(o)), date: placedOn(o.createdAt) })))}</p>
-            ${isNew ? '' : arrives}
+              : POD.tMade(`order.meta.${POD.pluralForm(o.items.length)}`, { status: t('order.' + shownStatus(o)), date: placedOn(o.createdAt), n: POD.num(o.items.length) }, o.items.some((it) => POD.isMade(it)))))}</p>
+            ${isNew || o.cancelled ? '' : arrives}
+            ${o.refunded > 0 ? `<p class="notice" data-refunded>${esc(t('order.refunded', { amount: POD.money(o.refunded) }))}</p>` : ''}
             ${team ? (money$ ? `<div class="order-actions"><a class="btn" href="/invoice?id=${encodeURIComponent(o.id)}&team=${encodeURIComponent(team)}">${esc(t('track.invoice'))}</a></div>` : '') : `
             <div class="order-actions">
               <a class="btn" href="${esc(POD.orderPath('invoice', o.id, key))}">${esc(t('track.invoice'))}</a>
@@ -384,10 +385,10 @@
                   <h3>${POD.num(i + 1)}. ${esc(tr(item.productName))}</h3>
                   <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : esc((item.sides || []).map((s) => tr(s.name)).join(' + '))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
                   ${breakdown ? PODAftercare.qtyHtml(item) : ''}
-                  <div class="status-label st-${esc(status)}" style="margin-top:10px">${esc(t(label))}</div>
+                  <div class="status-label st-${esc(status)}" style="margin-top:10px">${esc(POD.tMade(label, null, item))}</div>
                   ${delivered ? '' : proofStateHtml(item)}
                   ${approvalHtml(item)}
-                  <div class="status-steps">${itemSteps.map((s, k) => `<div class="${k <= reached ? 'done' : ''}" title="${esc(t(plain && s === 'queued' ? 'item.preparing' : plain && s === 'printed' ? 'item.ready' : 'item.' + s))}"></div>`).join('')}</div>
+                  <div class="status-steps">${itemSteps.map((s, k) => `<div class="${k <= reached ? 'done' : ''}" title="${esc(POD.tMade(plain && s === 'queued' ? 'item.preparing' : plain && s === 'printed' ? 'item.ready' : 'item.' + s, null, item))}"></div>`).join('')}</div>
                   ${o.items.length > 1 && !team ? `<button class="btn btn-sm reo-one" type="button" data-act="reorder-item" data-item="${esc(item.id)}"${reo.busy ? ' disabled' : ''}>${esc(t('track.reorderItem'))}</button>` : ''}
                 </div>
                 <div class="price">${money$ ? `${esc(money(item.price))}${pieces > 1 && item.unitPrice && POD.packCopies(item.quantities) == null ? `<div class="qty-each">${esc(t('qty.each', { price: money(item.unitPrice) }))}</div>` : ''}` : ''}</div>

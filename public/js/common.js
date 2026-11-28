@@ -14,8 +14,10 @@
       return null;
     }
   }
-  // Arabic by default; the shopper's choice is remembered.
-  let lang = storedLang() === 'en' ? 'en' : 'ar';
+  // Arabic by default; the shopper's choice is remembered. A link the shop sends for an English order (?lang=en: the
+  // order and proof links) opens in English where no language was chosen yet (QA #18).
+  const linkLang = (() => { try { return new URLSearchParams(location.search).get('lang'); } catch (e) { return null; } })();
+  let lang = (storedLang() || linkLang) === 'en' ? 'en' : 'ar';
 
   function applyDir() {
     document.documentElement.lang = lang;
@@ -153,9 +155,37 @@
     root.querySelectorAll('[data-prepay-hide]').forEach((el) => { el.hidden = prepayOnly; });
   }
 
+  // ---------- Made, not printed (owner's decision, 28 Nov; QA #4) ----------
+  // Engraved, laser-cut and CNC pieces (and any later way of making that isn't printing) are not printed: a text
+  // with a neutral wording ('key.make' next to 'key' in i18n.js: «منطقة التصميم», «جاهز للتنفيذ», "Made just for you")
+  // shows that one for them. A page about one product (the editor, the design page) says so with setMade; a page
+  // with several items (the cart, an order, a proof) asks per item with tMade. Printed products keep their words.
+  const MADE_PROCESSES = ['engrave', 'lasercut', 'cnc'];
+  /** True for a product, an item or a process name that is made, not printed. */
+  const isMade = (x) => MADE_PROCESSES.includes(typeof x === 'string' ? x : (x && x.process) || '');
+  let madeMode = false;
+  /** The wording for one product: made (true) or printed (false). The texts already on the page change. */
+  function setMade(on) {
+    const next = Boolean(on);
+    if (next === madeMode) return;
+    madeMode = next;
+    applyI18n(document);
+    document.dispatchEvent(new CustomEvent('pod:madechange', { detail: { made: madeMode } }));
+  }
+  function pairFor(key, made) {
+    return (made && prepayOnly && STRINGS[key + '.make.prepay']) || (made && STRINGS[key + '.make'])
+      || (prepayOnly && STRINGS[key + '.prepay']) || STRINGS[key];
+  }
+
   /** Translate a UI string key. */
   function t(key, params) {
-    const pair = (prepayOnly && STRINGS[key + '.prepay']) || STRINGS[key];
+    const pair = pairFor(key, madeMode);
+    if (!pair) return key;
+    return fill(lang === 'ar' ? arabicDigits(pair[1]) : pair[0], params);
+  }
+  /** Translate for one item: its made wording when `made` (an item, a product or a process name) isn't printed. */
+  function tMade(key, params, made) {
+    const pair = pairFor(key, typeof made === 'boolean' ? made : isMade(made));
     if (!pair) return key;
     return fill(lang === 'ar' ? arabicDigits(pair[1]) : pair[0], params);
   }
@@ -1444,7 +1474,10 @@
     get lang() {
       return lang;
     },
-    t, tr, arabicDigits, latinDigits, sep, setLang, applyI18n, textDir,
+    t, tr, arabicDigits, latinDigits, sep, setLang, applyI18n, textDir, tMade, setMade, isMade,
+    get made() {
+      return madeMode;
+    },
     loadCatalog, assetId, canPick, firstPick, comboOut, comboFew, sizeOk, colorOk, productPicture, thumbFallback, fillMockup, mockupUrl, svgDataUrl, luminance,
     money, date, day, num, orderNo, plural, pluralForm, packCopies, packWord, captcha, fromPrice, sizeNote, firstName,
     productState, backOnDay, backText, similarProducts, similarHref, similarLabel, productHref, showUnavailable,

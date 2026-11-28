@@ -332,6 +332,9 @@ const num = (v, min, max) => {
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 };
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+// A new product's code never ends in a dash: "QA Tee!" was saved as qa-tee-, an address that stays for good (QA #13).
+// (Only for new codes: colour ids and the shop's existing products keep ID_RE.)
+const NEW_ID_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 /**
@@ -588,7 +591,7 @@ function keepFixed(prev, next) {
 function cleanNew(body, products) {
   const b = isObj(body) ? body : {};
   const id = String(b.id || '').trim().toLowerCase();
-  if (!ID_RE.test(id)) return { error: 'badProductId' };
+  if (!NEW_ID_RE.test(id)) return { error: 'badProductId' };
   if (products.some((p) => p.id === id) || base.has(id)) return { error: 'productIdTaken' };
   const tpl = String(b.template || '');
   const from = base.get(tpl);

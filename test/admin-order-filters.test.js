@@ -92,6 +92,33 @@ test('order numbers: POD-1014, 1014, Arabic digits, any case', () => {
   assert.deepStrictEqual(found([a, b], '101'), ['POD-1014', 'POD-1015']);
 });
 
+test('an order whose number is exactly what was typed comes first, before orders whose phone holds the digits (#20)', () => {
+  const asked = order({ number: 'POD-1002', createdAt: '2026-11-10T10:00:00Z', customer: { phone: '01099988877' } });
+  const p1 = order({ number: 'POD-1018', createdAt: '2026-11-24T10:00:00Z', customer: { phone: '01002223344' } });
+  const p2 = order({ number: 'POD-1013', createdAt: '2026-11-22T10:00:00Z', customer: { phone: '01002223344' } });
+  const p3 = order({ number: 'POD-1006', createdAt: '2026-11-18T10:00:00Z', customer: { phone: '01002223344' } });
+  const other = order({ number: 'POD-1020', createdAt: '2026-11-25T10:00:00Z', customer: { phone: '01155566677' } });
+  const all = [other, p1, p2, p3, asked]; // (newest first, as the server sends them)
+  for (const q of ['1002', 'POD-1002', 'pod1002', 'pod-1002', 'POD 1002', '١٠٠٢', 'POD-١٠٠٢']) {
+    for (const sort of ['new', 'old', 'due']) {
+      const list = ids(run(all, { q, sort }).list);
+      assert.strictEqual(list[0], 'POD-1002', `${q} / ${sort}: ${list}`);
+    }
+  }
+  // The phone matches still follow, in the sort picked.
+  assert.deepStrictEqual(ids(run(all, { q: '1002' }).list), ['POD-1002', 'POD-1018', 'POD-1013', 'POD-1006']);
+  assert.deepStrictEqual(ids(run(all, { q: '1002', sort: 'old' }).list), ['POD-1002', 'POD-1006', 'POD-1013', 'POD-1018']);
+  // Only an exact number: a piece of one ranks nothing (the sort stays).
+  assert.deepStrictEqual(ids(run(all, { q: '100' }).list), ids(run(all, { q: '100' }).list.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))));
+  assert.strictEqual(F.isExactNumber(asked, '10023'), false);
+  assert.strictEqual(F.isExactNumber(asked, '100'), false);
+  assert.strictEqual(F.isExactNumber(asked, 'pod'), false);
+  assert.strictEqual(F.isExactNumber(asked, 'xyz1002'), false);
+  assert.strictEqual(F.isExactNumber(asked, 'pod1002'), true);
+  // No search: newest first as before.
+  assert.deepStrictEqual(ids(run(all, {}).list), ids(all));
+});
+
 test('names, email, city and governorate in both languages, ignoring case, Arabic letter variants and short vowels', () => {
   const ahmed = order({ customer: { name: 'أحمد سعيد', email: 'Ahmed.Said@Example.com', city: 'مصر الجديدة', governorate: 'giza', governorateName: { en: 'Giza', ar: 'الجيزة' } } });
   const fatma = order({ customer: { name: 'فاطمة مُنى', email: null, city: 'Smouha', governorate: 'alexandria', governorateName: { en: 'Alexandria', ar: 'الإسكندرية' } } });

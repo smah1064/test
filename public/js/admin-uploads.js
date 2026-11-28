@@ -285,9 +285,9 @@ window.AdminUploads = (() => {
           <button type="button" class="btn btn-sm btn-danger up-danger" data-up-discard="${esc(b.id)}" ${S.busy ? 'disabled' : ''}>${esc(t('up.discardBatch'))}</button>
         </div>
         ${msgHtml()}
+        ${skippedHtml()}
       </section>
       <div class="up-items">${b.items.map(itemHtml).join('')}</div>
-      ${skippedHtml()}
       <div class="up-bar" id="up-bar">${barHtml()}</div>`;
   }
   function categoryOptions(e) {
@@ -598,12 +598,17 @@ window.AdminUploads = (() => {
     }
     return t(has('up.reason.' + s.reason) ? 'up.reason.' + s.reason : 'up.reason.other', { min: MIN_SIDE });
   }
+  /**
+   * The files of the zip that were left out, right under "N designs ready to check" (QA 28 Nov, #17: the list sat
+   * closed below every design, so with 100 pictures nobody saw that some never arrived): "4 files were left out",
+   * opening to each file and why in plain words (one flat colour, couldn't be read, not a picture, too small: W × H px).
+   */
   function skippedHtml() {
-    const list = (S.batch && S.batch.skipped) || [];
+    const list = (S.batch && Array.isArray(S.batch.skipped) && S.batch.skipped) || [];
     if (!list.length) return '';
-    return `<details class="card up-skipped">
-        <summary>${esc(t('up.skippedFiles', { n: list.length }))}</summary>
-        <ul>${list.map((s) => `<li><bdi dir="ltr">${esc(s.path || '')}</bdi>: ${esc(skipWhy(s))}</li>`).join('')}</ul>
+    return `<details class="up-skipped">
+        <summary>${esc(POD.plural('up.leftOut', list.length))}</summary>
+        <ul>${list.map((s) => `<li><bdi dir="auto">${esc(s.path || '')}</bdi>: ${esc(skipWhy(s))}</li>`).join('')}</ul>
       </details>`;
   }
   function say(text, bad, list) {

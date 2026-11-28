@@ -2390,8 +2390,12 @@ PRODUCTS.push(
     colorLabel: t('Vinyl', 'الفينيل'),
     colors: [
       { id: 'white', name: t('White vinyl', 'فينيل أبيض'), hex: '#ffffff' },
-      { id: 'clear', name: t('Clear vinyl, stuck on the outside', 'فينيل شفاف، يتلزق من بره'), hex: '#e4eef3' },
-      { id: 'clearin', name: t('Clear vinyl, stuck inside the glass (printed mirrored, read from outside)', 'فينيل شفاف، يتلزق من جوه الإزاز (يتطبع معكوس ويتقري من بره)'), hex: '#e4eef3', mirrored: true },
+      // Clear vinyl is shown as the glass it goes on, seen from the street (the clear acrylic's #b5c9cf): white ink
+      // shows on it, as on a real shop window, and so does dark ink. It still counts as a light colour (the same
+      // designs are offered, new text is dark). It was a near-white #e4eef3, on which the shop's own white logo was
+      // "hardly visible" in the editor (issue #6).
+      { id: 'clear', name: t('Clear vinyl, stuck on the outside', 'فينيل شفاف، يتلزق من بره'), hex: '#b5c9cf' },
+      { id: 'clearin', name: t('Clear vinyl, stuck inside the glass (printed mirrored, read from outside)', 'فينيل شفاف، يتلزق من جوه الإزاز (يتطبع معكوس ويتقري من بره)'), hex: '#b5c9cf', mirrored: true },
     ],
     sizes: qty([['20', '20 × 20 cm', '20 × 20 سم', 0], ['30', '30 × 30 cm', '30 × 30 سم', 80], ['50', '50 × 50 cm', '50 × 50 سم', 280], ['70', '70 × 70 cm', '70 × 70 سم', 580]]),
     sides: [{ id: 'front', name: t('Sticker', 'الستيكر'), svg: WINDOW_SVG, overlay: WINDOW_SHINE, printArea: { ...WINDOW_STICKER }, printWidthIn: cmIn(20) }],
@@ -3942,8 +3946,26 @@ function priceFor(product, sizeId, sideCount) {
   return round2(product.basePrice + size.surcharge + extraSides * sidePriceFor(product, size));
 }
 
+/*
+ * What customers pay for delivery (owner's decision, 28 Nov; QA #16): the flat fee, the order value from which it is
+ * free, and the express fee. The owner changes them in the dashboard (a staff member's change waits for an owner); the
+ * app hands its saved values in with setDeliveryProvider, read afresh each time (every copy of the app sees a change
+ * at once). Without saved values: SHIPPING_FLAT, FREE_SHIPPING_OVER and the express fee below.
+ */
+let deliveryProvider = () => null;
+function setDeliveryProvider(fn) {
+  deliveryProvider = typeof fn === 'function' ? fn : () => null;
+}
+/** { flat, freeOver, express } in EGP, today. */
+function deliveryPrices() {
+  let d = null;
+  try { d = deliveryProvider(); } catch (e) { d = null; }
+  const ok = (v, def) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? round2(Number(v)) : def);
+  return { flat: ok(d && d.flat, SHIPPING_FLAT), freeOver: ok(d && d.freeOver, FREE_SHIPPING_OVER), express: ok(d && d.express, envExpressFee()) };
+}
 function shippingFor(subtotal) {
-  return subtotal >= FREE_SHIPPING_OVER ? 0 : SHIPPING_FLAT;
+  const p = deliveryPrices();
+  return subtotal >= p.freeOver ? 0 : p.flat;
 }
 
 /*
@@ -3953,9 +3975,13 @@ function shippingFor(subtotal) {
  * EXPRESS_FEE in the environment changes the fee (EGP, not scaled by PRICE_FACTOR).
  */
 const DELIVERY_DAYS = { standard: 5, express: 2 };
-function expressFee() {
+function envExpressFee() {
   const f = Number(process.env.EXPRESS_FEE);
   return Number.isFinite(f) && f >= 0 ? round2(f) : 100;
+}
+/** The express fee today (the owner's, else EXPRESS_FEE, else 100). */
+function expressFee() {
+  return deliveryPrices().express;
 }
 /** The Cairo calendar day `n` business days after `from` (YYYY-MM-DD). */
 function businessDaysAfter(from, n) {
@@ -4030,6 +4056,8 @@ module.exports = {
   EXTRA_SIDE_PRICE,
   SHIPPING_FLAT,
   FREE_SHIPPING_OVER,
+  deliveryPrices,
+  setDeliveryProvider,
   getProduct,
   priceFor,
   cleanOptions,

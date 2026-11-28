@@ -82,6 +82,11 @@ const ROUTES = {
   'POST /api/admin/orders/:orderId/team-view': { perm: 'orders.view', quiet: true, noBody: true },
   'PATCH /api/admin/orders/:orderId/shipment': { perm: 'orders.work', label: L('Shipping details', 'بيانات الشحن') },
   'PATCH /api/admin/orders/:orderId/payment': { perm: 'payments', label: L('Payment status', 'حالة الدفع') },
+  // Cancel and refund (an owner's, or waiting for one) and the team's notes on an order (QA #9).
+  'POST /api/admin/orders/:orderId/cancel': { perm: 'orders.work', approve: true, limit: '2kb', label: L('Cancel an order', 'إلغاء طلب') },
+  'POST /api/admin/orders/:orderId/uncancel': { perm: 'owner-only', label: L('Bring back a cancelled order', 'رجوع طلب ملغي') },
+  'POST /api/admin/orders/:orderId/refunds': { perm: 'payments', approve: true, limit: '2kb', label: L('Refund', 'استرجاع فلوس') },
+  'POST /api/admin/orders/:orderId/notes': { perm: 'orders.view', limit: '2kb', label: L('Note on an order', 'ملاحظة على طلب') },
   'POST /api/admin/items/:itemId/redraw': { perm: 'production', label: L('Redrew a book', 'أعاد رسم كتاب') },
   'PATCH /api/admin/items/:itemId': { perm: 'production', label: L('Job status', 'حالة الشغل') },
   'GET /api/admin/files/:designId/:side': { perm: 'files' },
@@ -154,6 +159,9 @@ const ROUTES = {
   'GET /api/admin/accounts': { perm: 'accounts.view' },
   'GET /api/admin/accounts.csv': { perm: 'accounts.view' },
   'PUT /api/admin/accounts/settings': { perm: 'costs.edit', approve: true, label: L('Shipping cost (accounts)', 'تكلفة الشحن (الحسابات)') },
+  // What customers pay for delivery: an owner's decision (a staff member's change waits for one. QA #16).
+  'GET /api/admin/delivery-prices': { perm: 'accounts.view' },
+  'PUT /api/admin/delivery-prices': { perm: 'costs.edit', approve: true, label: L('Delivery prices for customers', 'أسعار التوصيل للعملاء') },
   'PATCH /api/admin/items/:itemId/cost': { perm: 'costs.edit', approve: true, label: L('Actual cost of a job', 'التكلفة الفعلية لشغلانة') },
   'PATCH /api/admin/orders/:orderId/shipping-cost': { perm: 'costs.edit', approve: true, label: L('Actual shipping cost', 'تكلفة الشحن الفعلية') },
   'POST /api/admin/expenses': { perm: 'expenses.edit', approve: true, label: L('New expense', 'مصروف جديد') },
@@ -186,7 +194,7 @@ const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : met
 const MONEY_KEYS = new Set([
   'subtotal', 'discount', 'total', 'orderTotal', 'price', 'unitPrice', 'lineTotal', 'linePrice', 'costAtOrder',
   'actualCost', 'actualShipping', 'cost', 'costs', 'fee', 'expressFee', 'amount', 'prices', 'basePrice',
-  'extraSidePrice', 'surcharge', 'packPrice', 'spent', 'profit', 'revenue', 'margin',
+  'extraSidePrice', 'surcharge', 'packPrice', 'spent', 'profit', 'revenue', 'margin', 'shippingWaived', 'refunded',
   'coupon', // (its code often names the amount: SAVE10)
 ]);
 /**

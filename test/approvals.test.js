@@ -197,7 +197,7 @@ test('a corrected file is a new version: kept apart, approved again by the custo
   const pub = await (await fetch(`${base}/api/orders/${o.id}?k=${o.key}`)).json();
   const link = pub.items[0].proofUrl;
   assert.match(link, /^\/proof\?t=/);
-  const t = link.split('t=')[1];
+  const t = new URLSearchParams(link.split('?')[1]).get('t');
   const view = await (await fetch(`${base}/api/proofs/${t}`)).json();
   assert.strictEqual(view.proof.version, 2);
   assert.strictEqual(view.status, 'awaiting_approval');
@@ -226,7 +226,7 @@ test('the customer can turn down a new proof with a comment', async () => {
   await admin(`/api/admin/items/${it.id}/replacement/front`, { method: 'PUT', body: await art(MUG.w, MUG.h, { r: 9, g: 9, b: 9 }) });
   const re = await (await adminJson(`/api/admin/items/${it.id}/resend-proof`, {})).json();
   assert.match(re.proofLink, /^\/proof\?t=/);
-  const t = re.proofLink.split('t=')[1];
+  const t = new URLSearchParams(re.proofLink.split('?')[1]).get('t');
   const no = await post(`/api/proofs/${t}`, { decision: 'reject', comment: 'Please keep the red colour' });
   assert.strictEqual(no.status, 200);
   const noBody = await no.json();
@@ -268,7 +268,7 @@ test('a replaced print file also renews the DTF film and DTG files, and the old 
     .composite([{ input: { create: { width: 300, height: 300, channels: 4, background: { r: 10, g: 60, b: 220, alpha: 1 } } }, left: 450, top: 375 }]).png().toBuffer();
   assert.strictEqual((await admin(`/api/admin/items/${it.id}/replacement/front`, { method: 'PUT', body: fresh })).status, 200);
   const re = await (await adminJson(`/api/admin/items/${it.id}/resend-proof`, {})).json();
-  const t = re.proofLink.split('t=')[1];
+  const t = new URLSearchParams(re.proofLink.split('?')[1]).get('t');
   assert.strictEqual((await post(`/api/proofs/${t}`, { decision: 'approve', proofHash: (await proofOf(d.id)).proofHash })).status, 200);
   for (const f of ['dtf-film', 'dtg-white']) {
     const r = await get(f);
@@ -380,7 +380,7 @@ test('changes asked for: the customer edits the design and sends it again (same 
   assert.strictEqual(ap.status, 'awaiting_approval');
   assert.strictEqual((await admin(`/api/admin/files/${early.id}/front`)).status, 409);
   const link = (await (await fetch(`${base}/api/orders/${o.id}?k=${o.key}`)).json()).items[0].proofUrl;
-  const t = link.split('t=')[1];
+  const t = new URLSearchParams(link.split('?')[1]).get('t');
   const yes = await post(`/api/proofs/${t}`, { decision: 'approve', proofHash: p2.proofHash });
   assert.strictEqual(yes.status, 200, await yes.clone().text());
   assert.strictEqual((await yes.json()).status, 'queued');

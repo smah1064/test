@@ -126,6 +126,10 @@ test('catalogue: a hidden clone from measurements, laid over, shown to the admin
   assert.deepStrictEqual(catalog.newFromDrinkware({ id: 'mug', spec }, PRODUCTS), { error: 'productIdTaken' });
   assert.strictEqual(catalog.newFromDrinkware({ id: 'x1', spec: { v: 2 } }, PRODUCTS).error, 'badProductField');
   assert.strictEqual(catalog.newFromDrinkware({ id: '-bad', spec }, PRODUCTS).error, 'badProductId');
+  // A code never ends with a dash, and spaces or "!" are not cleaned into one (QA #13, 28 Nov).
+  for (const id of ['qa-tee-', 'QA Tee!', 'a b', 'tee!']) assert.strictEqual(catalog.cleanNew({ id, template: 'tshirt' }, PRODUCTS).error, 'badProductId', id);
+  assert.notStrictEqual(catalog.cleanNew({ id: 'kids-cap-2', template: 'tshirt' }, PRODUCTS).error, 'badProductId');
+  assert.notStrictEqual(catalog.cleanNew({ id: 'x', template: 'tshirt' }, PRODUCTS).error, 'badProductId');
 
   withEdits({ [n.id]: n.edit });
   const p = product('cup-one');

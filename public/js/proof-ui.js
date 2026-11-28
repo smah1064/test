@@ -103,8 +103,8 @@
       <div class="pf-box pf-${status}" role="group" aria-label="${esc(t('proof.checks'))}">
         ${icon(status)}
         <div>
-          <strong class="pf-head">${esc(t('proof.st.' + status))}</strong>
-          ${status === 'pass' && !problems.length ? `<p>${esc(t(lead))}</p>` : `<p>${esc(t(lead))}</p>${list(problems)}`}
+          <strong class="pf-head">${esc(POD.tMade('proof.st.' + status, null, proof.process || ''))}</strong>
+          ${status === 'pass' && !problems.length ? `<p>${esc(POD.tMade(lead, null, proof.process || ''))}</p>` : `<p>${esc(POD.tMade(lead, null, proof.process || ''))}</p>${list(problems)}`}
           ${list(infos)}
           ${status === 'fail' && review ? `<p class="pf-review-line">${esc(t('proof.review'))} ${reviewWhy(proof.review)}</p>` : ''}
         </div>

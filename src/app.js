@@ -16,6 +16,8 @@ const {
   EXTRA_SIDE_PRICE,
   SHIPPING_FLAT,
   FREE_SHIPPING_OVER,
+  deliveryPrices,
+  setDeliveryProvider,
   getProduct,
   priceFor,
   cleanOptions,
@@ -314,6 +316,7 @@ function publicProduct(p) {
 }
 
 function orderStatus(order) {
+  if (order.cancelled) return 'cancelled'; // (cancelled by the shop before shipping: QA #9)
   const statuses = order.items.map((i) => i.status);
   if (order.shipment && order.shipment.deliveredAt) return 'delivered';
   if (order.items.some((i) => REVIEW_STATUSES.includes(i.status))) return 'in_review';
@@ -391,6 +394,9 @@ function publicOrder(order, payment) {
     delivery: order.delivery || null,
     total: order.total,
     payment: order.payment,
+    // Cancelled by the shop (no reason: that is the team's), and money given back (QA #9).
+    cancelled: order.cancelled ? { at: order.cancelled.at } : null,
+    refunded: round2((order.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0)),
     shipment: publicShipment(order),
     timeline: orderTimeline(order),
     shop: shopInfo(payment),
@@ -483,6 +489,8 @@ function printHints(item, store) {
   // Cut after printing (stickers, UV DTF, tags): the cut-line files it gets.
   const cuts = cutFormatsOf(product);
   if (cuts.length) out.cutFormats = cuts;
+  // An engraving with no cut line (pens, wallets, the lanterns' plaques): no empty cut-lines file offered (QA #11).
+  if (product && product.laser && !laserFiles.hasCutLines(product.laser)) out.noCutLines = true;
   if (product && (product.options || []).some((o) => o.id === 'backing')) {
     const d = store.getDesign(item.designId);
     if (d && d.options && d.options.backing && d.options.backing.id === 'white') out.uvWhite = true;
@@ -509,7 +517,8 @@ function adminItemBase(order, item, index) {
     customer: adminCustomer(order.customer),
     payment: order.payment,
     orderTotal: order.total,
-    coupon: order.coupon ? { code: order.coupon.code, discount: order.discount || 0 } : null,
+    // (A free-delivery coupon saves the delivery fee, not the items: what it saved, for the details line. QA #19.)
+    coupon: order.coupon ? { code: order.coupon.code, discount: order.discount || 0, ...(order.coupon.freeShipping ? { freeShipping: true, shippingWaived: order.coupon.shippingWaived || 0 } : {}) } : null,
     redraw: item.redraw || null,
     sends: item.sends || [],
     imports: item.imports || null,
@@ -608,6 +617,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // How the shop takes payment, for the pages' and messages' wording (src/payment-wording.js; tests set it here).
   const PAYMENT = Object.freeze({ prepayOnly: Boolean(prepayOnly) });
   const store = new Store(dataDir);
+  // What customers pay for delivery: the owner's saved prices, read afresh each time (QA #16).
+  setDeliveryProvider(() => store.db.deliveryPrices || null);
   const adminItem = (order, item, index) => ({ ...adminItemBase(order, item, index), ...printHints(item, store) });
   const app = express();
   // Sign-in attempts (customers and admin) are counted in a file shared by every copy of the app,
@@ -1026,7 +1037,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({
       currency: CURRENCY,
       mockup: { width: MOCKUP_WIDTH, height: MOCKUP_HEIGHT },
-      pricing: { extraSide: EXTRA_SIDE_PRICE, shipping: SHIPPING_FLAT, freeShippingOver: FREE_SHIPPING_OVER },
+      pricing: { extraSide: EXTRA_SIDE_PRICE, shipping: deliveryPrices().flat, freeShippingOver: deliveryPrices().freeOver },
       delivery: { standardDays: DELIVERY_DAYS.standard, expressDays: DELIVERY_DAYS.express, expressFee: expressFee() },
       // Paying in advance only (from launch) or cash on delivery (the preview): the pages' wording.
       payment: { ...PAYMENT },
@@ -1216,6 +1227,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!item.approval) return true; // orders from before approvals existed
     return item.approval.proofHash === proofHashOf(d);
   }
+  /** The proof link's language: an English order's proof opens in English where no language was chosen yet (QA #18). */
+  const langParam = (order) => (order && order.lang === 'en' ? '&lang=en' : '');
   /** A link the customer can open to approve a new proof (kept on the item until used). */
   function newProofLink(item) {
     item.proofToken = crypto.randomBytes(18).toString('base64url');
@@ -1283,7 +1296,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const orderLink = notify.orderLink(siteOf(req), order);
     // (The customer's proof link carries the order's key: "back to my order" works from any phone. The shop's
     // own copy of the proof link, in Review, has no key.)
-    const link = item.proofToken ? `${siteOf(req)}/proof?t=${item.proofToken}${order.linkKey ? `&k=${order.linkKey}` : ''}` : orderLink;
+    const link = item.proofToken ? `${siteOf(req)}/proof?t=${item.proofToken}${order.linkKey ? `&k=${order.linkKey}` : ''}${langParam(order)}` : orderLink;
     Promise.resolve().then(() => notify.proofMessage(order, item, { kind, note, link, orderLink, siteUrl: siteOf(req) }))
       .then((r) => {
         item.proofEmails = [...(item.proofEmails || []), { kind, at: new Date().toISOString(), ...(r || {}) }].slice(-10);
@@ -1297,7 +1310,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return {
       ...adminItem(order, item, order.items.indexOf(item)),
       proof: d ? await proofFor(d, item) : null,
-      proofLink: item.proofToken ? `/proof?t=${item.proofToken}` : null,
+      proofLink: item.proofToken ? `/proof?t=${item.proofToken}${langParam(order)}` : null,
       // The shop's edit waiting for an owner to say it prints without asking (so nobody edits it twice meanwhile).
       ...(() => {
         const a = (store.db.approvals || []).find((x) => x.status === 'pending' && x.action === 'POST /api/admin/items/:itemId/shop-edit/print' && String(x.path || '').includes(`/items/${item.id}/`));
@@ -1372,6 +1385,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     try {
       const items = [];
       for (const order of store.listOrders()) {
+        if (order.cancelled) continue; // (QA #9)
         for (const item of order.items) if (REVIEW_STATUSES.includes(item.status)) items.push(await reviewItem(order, item));
       }
       items.sort((a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position);
@@ -1682,7 +1696,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!item.proofToken) newProofLink(item);
     store.save();
     tellCustomer(order, item, 'proof', (item.review && item.review.note) || '', req);
-    res.json({ proofLink: `/proof?t=${item.proofToken}` });
+    res.json({ proofLink: `/proof?t=${item.proofToken}${langParam(order)}` });
   });
 
   // ---------- The shop edits the customer's design itself (owner's request, 25 Nov) ----------
@@ -4217,7 +4231,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const shipping = round2(baseShipping + (lines.length ? delivery.fee : 0));
     const deliveryOptions = ['standard', 'express'].map((s) => withSampleDays(deliveryFor(s), (req.body || {}).sample === true));
     if (tryingCode && refused && !couponRetry) limitHit('couponTry', req.ip);
-    res.json({ items, subtotal, discount, coupon, couponError, ...(couponBeaten ? { couponBeaten } : {}), ...(couponRetry && !couponBeaten ? { couponRetry: true } : {}), shipping, baseShipping, delivery, deliveryOptions, total: round2(subtotal - discount + shipping), freeShippingOver: FREE_SHIPPING_OVER, shippingFlat: SHIPPING_FLAT });
+    res.json({ items, subtotal, discount, coupon, couponError, ...(couponBeaten ? { couponBeaten } : {}), ...(couponRetry && !couponBeaten ? { couponRetry: true } : {}), shipping, baseShipping, delivery, deliveryOptions, total: round2(subtotal - discount + shipping), freeShippingOver: deliveryPrices().freeOver, shippingFlat: deliveryPrices().flat });
   });
 
   /** A sample printed and checked first: the expected day moves 2 business days later. */
@@ -5257,6 +5271,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.patch('/api/admin/orders/:orderId/shipment', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '4kb' }), (req, res) => {
     let order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
     if (!order) throw new HttpError(404, 'orderNotFound');
+    if (order.cancelled) throw new HttpError(409, 'orderCancelled');
     const b = req.body || {};
     // (Text or a number only: a list or an object showed as "[object Object]" on the customer's page. QA 25 Nov.)
     for (const k of ['courier', 'trackingNumber', 'trackingUrl', 'eta']) if (b[k] != null && typeof b[k] !== 'string' && typeof b[k] !== 'number') throw new HttpError(400, 'badProductField', { field: k });
@@ -5273,6 +5288,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if ('eta' in b) {
       const d = text(b.eta, 10);
       if (d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d + 'T00:00:00Z')) || new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) !== d)) throw new HttpError(400, 'badDate');
+      // Not before the day the order was placed (a month or year picked wrong on a phone went to the customer's page. QA #8).
+      if (d && d < SHOP_DAY.format(new Date(order.createdAt))) throw new HttpError(400, 'etaBeforeOrder', { date: SHOP_DAY.format(new Date(order.createdAt)) });
       s.eta = d;
     }
     // A job still waiting for review or the customer's approval can't be shipped.
@@ -5304,6 +5321,84 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     order.payment = { ...(order.payment || { method: 'cod' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
     store.save();
     res.json({ payment: order.payment });
+  });
+
+  // ---------- Cancel, refund, team notes (owner's decision, 28 Nov: QA #9) ----------
+  // Cancel: an order not shipped yet, with a reason; its jobs leave the queue and Review, it is no sale in Accounts,
+  // and the customer's page says it was cancelled. Refund: on a paid order, all or part of what was paid, taken off
+  // the sales. Notes: short lines for the team only, with who wrote them and when. A team member's cancel or refund
+  // waits for an owner (src/roles.js).
+  const orderFor = (req) => {
+    const order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
+    if (!order) throw new HttpError(404, 'orderNotFound');
+    return order;
+  };
+  const shortText = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+  const whoName = (req) => (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner';
+  const isShipped = (o) => Boolean(o.shipment && o.shipment.shippedAt) || o.items.some((i) => i.status === 'shipped');
+  const refundedOf = (o) => round2((o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0));
+  const cancelCheck = (order, b) => {
+    if (order.cancelled) throw new HttpError(409, 'orderCancelled');
+    if (isShipped(order)) throw new HttpError(409, 'cancelShipped');
+    if (!shortText(b.reason, 300)) throw new HttpError(400, 'cancelReason');
+  };
+  const refundCheck = (order, b) => {
+    if (!order.payment || order.payment.status !== 'paid') throw new HttpError(409, 'refundNotPaid');
+    const amount = accounting.money(b.amount, { min: 0.01 });
+    const left = round2(order.total - refundedOf(order));
+    if (amount === null || amount === undefined || amount > left) throw new HttpError(400, 'refundAmount', { amount: left });
+    return amount;
+  };
+  app.post('/api/admin/orders/:orderId/cancel', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    let order = orderFor(req);
+    cancelCheck(order, b);
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      cancelCheck(o, b);
+      o.cancelled = { at: new Date().toISOString(), by: whoName(req), reason: shortText(b.reason, 300) };
+      order = o;
+    });
+    res.locals.summary = enAr(`Cancelled order #${order.number}: ${order.cancelled.reason}`, `لغى الطلب #${order.number}: ${order.cancelled.reason}`);
+    res.json({ cancelled: order.cancelled, status: orderStatus(order) });
+  });
+  app.post('/api/admin/orders/:orderId/uncancel', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
+    let order = orderFor(req);
+    if (!order.cancelled) throw new HttpError(409, 'orderNotCancelled');
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].filter(Boolean).slice(-5);
+      delete o.cancelled;
+      order = o;
+    });
+    res.locals.summary = enAr(`Brought back order #${order.number}`, `رجّع الطلب #${order.number}`);
+    res.json({ cancelled: null, status: orderStatus(order) });
+  });
+  app.post('/api/admin/orders/:orderId/refunds', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    let order = orderFor(req);
+    refundCheck(order, b);
+    let r;
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      const amount = refundCheck(o, b);
+      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req) };
+      o.refunds = [...(o.refunds || []), r];
+      order = o;
+    });
+    res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
+    res.json({ refunds: order.refunds, refunded: refundedOf(order) });
+  });
+  app.post('/api/admin/orders/:orderId/notes', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const text = shortText((req.body || {}).text, 500);
+    if (!text) throw new HttpError(400, 'noteEmpty');
+    let order = orderFor(req);
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      o.teamNotes = [...(o.teamNotes || []), { id: crypto.randomUUID(), text, by: whoName(req), at: new Date().toISOString() }].slice(-50);
+      order = o;
+    });
+    res.json({ teamNotes: order.teamNotes });
   });
 
   // ---------- Production (admin) ----------
@@ -6281,6 +6376,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (action === 'PATCH /api/admin/items/:itemId/cost') { const f = store.findItem(id); return f ? f.item.actualCost ?? null : null; }
     if (action === 'PATCH /api/admin/orders/:orderId/shipping-cost') { const o = store.getOrder(id); return o ? o.actualShipping ?? null : null; }
     if (action === 'PUT /api/admin/accounts/settings') return (store.db.accountSettings || {}).shippingCost ?? null;
+    if (action === 'PUT /api/admin/delivery-prices') return JSON.stringify(deliveryPrices());
     if (action === 'PUT /api/admin/pricing/:productId') return JSON.stringify((store.db.costs || {})[id] || {});
     return undefined;
   };
@@ -6508,6 +6604,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     if (key === 'PATCH /api/admin/orders/:orderId/shipping-cost') return enAr(`${orderNo(p.orderId)} → ${costText(b.actualShipping, 'en')}`, `${orderNo(p.orderId, true)} ← ${costText(b.actualShipping, 'ar')}`);
     if (key === 'PUT /api/admin/accounts/settings') return enAr(`shipping cost ${costText(b.shippingCost, 'en')}`, `تكلفة الشحن ${costText(b.shippingCost, 'ar')}`);
+    if (key === 'POST /api/admin/orders/:orderId/cancel') return enAr(`cancel ${orderNo(p.orderId)}: ${String(b.reason || '').slice(0, 120)}`, `إلغاء ${orderNo(p.orderId, true)}: ${String(b.reason || '').slice(0, 120)}`);
+    if (key === 'POST /api/admin/orders/:orderId/refunds') return enAr(`refund ${costText(b.amount, 'en')} on ${orderNo(p.orderId)}`, `استرجاع ${costText(b.amount, 'ar')} على ${orderNo(p.orderId, true)}`);
+    if (key === 'PUT /api/admin/delivery-prices') return enAr(`delivery ${costText(b.flat, 'en')}, free from ${costText(b.freeOver, 'en')}, express ${costText(b.express, 'en')}`, `التوصيل ${costText(b.flat, 'ar')}، مجاني من ${costText(b.freeOver, 'ar')}، السريع ${costText(b.express, 'ar')}`);
     if (key === 'PUT /api/admin/pricing/:productId') {
       const n = nameOfProduct(p.productId);
       return enAr(`${n.en} (costs)`, `${n.ar} (التكاليف)`);
@@ -6653,6 +6752,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     'PUT /api/admin/accounts/settings': (req) => {
       const ship = accounting.money((req.body || {}).shippingCost);
       if (ship === undefined || ship === null) throw new HttpError(400, 'badCost');
+    },
+    'POST /api/admin/orders/:orderId/cancel': (req) => cancelCheck(orderFor(req), req.body || {}),
+    'POST /api/admin/orders/:orderId/refunds': (req) => { refundCheck(orderFor(req), req.body || {}); },
+    'PUT /api/admin/delivery-prices': (req) => {
+      const { error, field } = cleanDeliveryPrices(req.body);
+      if (error) throw new HttpError(400, error, { field });
     },
     'PATCH /api/admin/items/:itemId/cost': (req) => {
       if (!hasKey(req.body, 'actualCost') || accounting.money(req.body.actualCost) === undefined) throw new HttpError(400, 'badCost');
@@ -7404,12 +7509,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.get('/api/admin/queue', requireAdmin, (req, res) => {
     const all = [];
     for (const order of store.listOrders()) {
-      order.items.forEach((item, i) => all.push(adminItem(order, item, i)));
+      if (order.cancelled) continue; // (a cancelled order's jobs are not made: QA #9)
+      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null }));
     }
     // Oldest first. Several items can be on the presses at once, in any order.
     const byAge = (a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position;
+    // Waiting to print: the job due first comes first (an express order paid to arrive in 2 business days waited under
+    // every standard job, 7,000 px down a phone. QA #22), then the oldest.
+    const dueBy = (i) => (i.delivery && /^\d{4}-\d{2}-\d{2}$/.test(i.delivery.by || '') ? i.delivery.by : '9999-12-31');
+    const byDue = (a, b) => dueBy(a).localeCompare(dueBy(b)) || byAge(a, b);
     const printing = all.filter((i) => i.status === 'printing').sort(byAge);
-    const waiting = all.filter((i) => i.status === 'queued').sort(byAge);
+    const waiting = all.filter((i) => i.status === 'queued').sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
     const counts = Object.fromEntries(ITEM_STATUSES.map((s) => [s, all.filter((i) => i.status === s).length]));
     res.json({ printing, waiting, toShip, counts });
@@ -7421,6 +7531,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       customer: adminCustomer(o.customer),
       items: o.items.map((item, i) => adminItem(o, item, i)),
       notifications: o.notifications || null,
+      // (The team's own: why it was cancelled, refunds, notes. QA #9.)
+      cancelled: o.cancelled || null,
+      refunds: o.refunds || [],
+      teamNotes: o.teamNotes || [],
     }));
     res.json({ orders });
   });
@@ -7504,6 +7618,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const found = store.findItem(req.params.itemId);
     if (!found) throw new HttpError(404, 'itemNotFound');
     const { order, item } = found;
+    if (order.cancelled) throw new HttpError(409, 'orderCancelled'); // (QA #9)
     if (method !== undefined) {
       // Switch an item between DTG and DTF (for products that allow both).
       const allowed = getProduct(item.productId)?.methods || [];
@@ -7824,6 +7939,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!side || !fmt) throw new HttpError(404, 'notFound');
     if (format === 'svg' && design.replaced && design.replaced[sideId]) throw new HttpError(404, 'notFound');
     if (fmt.laser && !(getProduct(design.productId) || {}).laser) throw new HttpError(404, 'notFound');
+    if (format === 'cut-svg' && !laserFiles.hasCutLines((getProduct(design.productId) || {}).laser)) throw new HttpError(404, 'notFound');
     if (fmt.fan && !(side && side.fan)) throw new HttpError(404, 'notFound');
     if (fmt.cutLine && !cutFormatsOf(getProduct(design.productId)).includes(format)) throw new HttpError(404, 'notFound');
     if (fmt.raised && !((getProduct(design.productId) || {}).model || {}).raised) throw new HttpError(404, 'notFound');
@@ -7983,7 +8099,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   // Archived products ("stop selling") are left out; their saved prices and costs stay in the data.
   app.get('/api/admin/pricing', requireAdmin, (req, res) => {
-    res.json({ categories: CATEGORIES, products: PRODUCTS.filter((p) => p.status !== 'removed').map(pricingRow), settings: store.db.accountSettings || { shippingCost: 0 }, shippingCharged: SHIPPING_FLAT, freeShippingOver: FREE_SHIPPING_OVER });
+    res.json({ categories: CATEGORIES, products: PRODUCTS.filter((p) => p.status !== 'removed').map(pricingRow), settings: store.db.accountSettings || { shippingCost: 0 }, shippingCharged: deliveryPrices().flat, freeShippingOver: deliveryPrices().freeOver });
   });
   app.put('/api/admin/pricing/:productId', requireAdmin, express.json(), (req, res) => {
     const product = getProduct(req.params.productId);
@@ -8038,6 +8154,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (ship === undefined || ship === null) throw new HttpError(400, 'badCost');
     const settings = store.mutate((db) => (db.accountSettings = { ...(db.accountSettings || {}), shippingCost: ship }));
     res.json(settings);
+  });
+  // ---------- Delivery prices (what customers pay; owner's decision, 28 Nov: QA #16) ----------
+  // The flat fee, the order value from which delivery is free, and the express fee. An owner changes them; a staff
+  // member's change waits for an owner (src/roles.js). Saved for every copy of the app; the shop uses them at once.
+  const cleanDeliveryPrices = (b) => {
+    const out = {};
+    const limits = { flat: 2000, freeOver: 100000, express: 2000 };
+    for (const k of Object.keys(limits)) {
+      const v = accounting.money((b || {})[k]);
+      if (v === undefined || v === null || v > limits[k]) return { error: 'badDeliveryPrice', field: k };
+      out[k] = v;
+    }
+    return { prices: out };
+  };
+  app.get('/api/admin/delivery-prices', requireAdmin, (req, res) => {
+    res.json({ prices: deliveryPrices(), saved: Boolean(store.db.deliveryPrices), defaults: { flat: SHIPPING_FLAT, freeOver: FREE_SHIPPING_OVER } });
+  });
+  app.put('/api/admin/delivery-prices', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
+    const { prices, error, field } = cleanDeliveryPrices(req.body);
+    if (error) throw new HttpError(400, error, { field });
+    const before = deliveryPrices();
+    store.mutate((db) => { db.deliveryPrices = { ...prices, at: new Date().toISOString() }; });
+    const now = deliveryPrices();
+    const ch = (l) => [['flat', 'delivery', 'التوصيل'], ['freeOver', 'free from', 'مجاني من'], ['express', 'express', 'السريع']]
+      .filter(([k]) => before[k] !== now[k]).map(([k, en, ar]) => `${l === 'ar' ? ar : en} ${moneyIn(before[k], l)} ${l === 'ar' ? '←' : '→'} ${moneyIn(now[k], l)}`).join(l === 'ar' ? '، ' : ', ');
+    if (ch('en')) res.locals.summary = enAr(`Delivery prices: ${ch('en')}`, `أسعار التوصيل: ${ch('ar')}`);
+    res.json({ prices: now, saved: true });
   });
   const reportFor = (req) => {
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);

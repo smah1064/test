@@ -293,9 +293,12 @@ function report({ orders, costs, expenses, settings, from, to }) {
   const defShip = (settings && settings.shippingCost) || 0;
   const rows = [];
   const byProduct = new Map();
-  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, missingCosts: 0 };
+  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, missingCosts: 0, refunds: 0, cancelled: 0 };
   for (const o of orders) {
     if (!inRange(o.createdAt)) continue;
+    // A cancelled order is no sale (counted apart); a refund comes off what the order brought in (QA #9, 28 Nov).
+    if (o.cancelled) { t.cancelled++; continue; }
+    const refunded = round2((o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0));
     let cost = 0;
     const share = discountShares(o);
     const items = o.items.map((it, idx) => {
@@ -314,21 +317,22 @@ function report({ orders, costs, expenses, settings, from, to }) {
     });
     const shipCost = o.actualShipping != null ? o.actualShipping : defShip;
     const shipped = o.items.every((i) => i.status === 'shipped');
-    const profit = round2(o.total - cost - shipCost);
+    const profit = round2(o.total - refunded - cost - shipCost);
     rows.push({
       id: o.id, number: o.number, createdAt: o.createdAt, customer: o.customer.name, status: shipped ? 'shipped' : 'open',
-      subtotal: o.subtotal, discount: o.discount || 0, coupon: o.coupon ? o.coupon.code : null, shipping: o.shipping, total: o.total, itemCost: round2(cost), shippingCost: shipCost, shippingCostSet: o.actualShipping != null, profit, items,
+      subtotal: o.subtotal, discount: o.discount || 0, coupon: o.coupon ? o.coupon.code : null, shipping: o.shipping, total: o.total, refunded, itemCost: round2(cost), shippingCost: shipCost, shippingCostSet: o.actualShipping != null, profit, items,
     });
     t.orders++;
     t.items += o.items.length;
     t.sales += o.subtotal;
     t.discounts += o.discount || 0;
     t.shippingCharged += o.shipping;
-    t.revenue += o.total;
+    t.revenue += o.total - refunded;
+    t.refunds += refunded;
     t.itemCost += cost;
     t.shippingCost += shipCost;
-    if (shipped) t.collected += o.total;
-    else t.pending += o.total;
+    if (shipped) t.collected += o.total - refunded;
+    else t.pending += o.total - refunded;
   }
   const exp = (expenses || []).filter((e) => inRange(e.date)).sort((a, b) => b.date.localeCompare(a.date));
   const expensesTotal = exp.reduce((n, e) => n + e.amount, 0);

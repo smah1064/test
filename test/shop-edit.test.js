@@ -83,7 +83,7 @@ test('edited by the shop and sent to the customer: a new version to approve, wit
   const edited = p.approvals.find((a) => a.action === 'edited');
   assert.ok(edited && edited.note && !edited.name, JSON.stringify(edited));
   // The customer approves the new version from the proof link.
-  const t = r.json.proofLink.split('t=')[1];
+  const t = new URLSearchParams(r.json.proofLink.split('?')[1]).get('t');
   const view = (await call(`/api/proofs/${t}`)).json;
   assert.strictEqual(view.proof.version, 2);
   const yes = await call(`/api/proofs/${t}`, 'POST', { decision: 'approve', proofHash: view.proof.proofHash });
@@ -156,7 +156,7 @@ test('a second edit before the customer answered: the same proof link, both note
   const r2 = await call(`/api/admin/items/${it.id}/shop-edit`, 'POST', { designId: n2.id, baseDesignId: n1.id, note: 'And a yellow logo' }, owner);
   assert.strictEqual(r2.status, 200, r2.text);
   assert.strictEqual(r2.json.proofLink, r1.json.proofLink, 'the link the customer got still works');
-  const view = (await call(`/api/proofs/${r1.json.proofLink.split('t=')[1]}`)).json;
+  const view = (await call(`/api/proofs/${new URLSearchParams(r1.json.proofLink.split('?')[1]).get('t')}`)).json;
   assert.strictEqual(view.proof.version, 3);
   assert.ok(/Brighter colours/.test(view.note) && /yellow logo/.test(view.note), view.note);
   assert.strictEqual((await pub(o)).designId, n2.id);

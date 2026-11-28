@@ -121,6 +121,7 @@
   }
   function choose(productId, colorId) {
     state.product = products.find((p) => p.id === productId) || products.find((p) => p.id === design.product) || products[0];
+    POD.setMade(POD.isMade(state.product)); // (made, not printed: the page's words say so. QA #4)
     // Sold-out colours and sizes are listed (crossed out) but never chosen.
     const pickable = state.product.colors.filter((c) => POD.colorOk(state.product, c));
     state.color = pickable.find((c) => c.id === colorId) || pickable.find((c) => c.id === design.color) || nearestOwn(state.product);

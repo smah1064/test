@@ -26,7 +26,9 @@
     if (!/^-?\d*\.?\d+$/.test(s)) return t('num.bad');
     const v = Number(s);
     if (el.hasAttribute('data-whole') && !Number.isInteger(v)) return t('num.whole');
-    if (el.dataset.min != null && v < Number(el.dataset.min)) return t('num.min', { min: POD.num(Number(el.dataset.min)) });
+    // (A smallest amount under 1, as 0.01 for an expense, read "Type 0 or more" for a 0 it refused. QA #21.)
+    if (el.dataset.min != null && v < Number(el.dataset.min)) return Number(el.dataset.min) > 0 && Number(el.dataset.min) < 1 ? t('num.above0') : t('num.min', { min: POD.num(Number(el.dataset.min)) });
+    if (el.dataset.max != null && v > Number(el.dataset.max)) return t('num.max', { max: POD.num(Number(el.dataset.max)) });
     return '';
   }
   /** Check a number box now (the browser shows the message when its form is sent); true when it is fine. */
@@ -457,6 +459,25 @@
    * The names are the shades of src/embroidery.js THREADS (js/i18n-admin-threads.js); an item keeps the English one.
    */
   const threadName = (c) => (c && hasStr('thread.' + c.name) ? t('thread.' + c.name) : String((c && c.name) || ''));
+  /** An embroidery's stitch facts: stitches, threads, size and what to check (the queue's details and Review). */
+  function embFacts(item) {
+    if (!item.emb) return '';
+    return `
+          <div><strong>${esc(listed(t('admin.embSummary', { n: POD.num(item.emb.stitches), c: POD.plural('emb.threads', item.emb.colors.length), w: item.emb.widthMm, h: item.emb.heightMm })))}</strong></div>
+          <ol class="emb-threads">${item.emb.colors.map((c) => `<li><span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(c.hex)}"></span> ${esc(threadName(c))} <span class="muted">(<bdi dir="ltr">${esc(c.hex)}</bdi>${SEP()}${esc(POD.num(c.stitches))})</span></li>`).join('')}</ol>
+          ${(item.emb.warnings || []).filter((w) => w !== 'empty').map((w) => `<div class="small" style="color:var(--warn)">⚠ ${esc(t('admin.embWarn.' + w))}</div>`).join('')}`;
+  }
+  /**
+   * Review: an embroidery job's stitches before the decision (they were offered only in the queue, after approval:
+   * the "may lose detail" warning came when the customer could no longer be asked. QA #12): the facts above, the
+   * stitch preview and the DST of the embroidered side.
+   */
+  function rvEmbroidery(item) {
+    if (!item.emb) return '';
+    const side = (item.sides || []).find((sd) => sd.process === 'embroidery' && sd.printUrl) || (item.sides || []).find((sd) => sd.printUrl);
+    const btn = (f, primary) => (side ? `<button class="btn btn-sm${primary ? ' btn-primary' : ''}" type="button" data-download="${esc(side.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}</button>` : '');
+    return `<section class="rv-emb" data-rv-emb><h4>${esc(t('admin.emb'))}</h4>${embFacts(item)}<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${btn('stitches', true)}${btn('dst')}</div></section>`;
+  }
   function spec(item) {
     const c = item.customer;
     return `
@@ -465,11 +486,7 @@
         <dt>${esc(t('admin.spec.product'))}</dt><dd>${esc(tr(item.productName))}</dd>
         ${hasQty(item) ? `<dt>${esc(t('adminQty.title'))}</dt><dd class="qty-dd">${qtyTable(item)}</dd>` : `<dt>${esc(t('admin.spec.colourSize'))}</dt><dd>${esc(tr(item.color.name))} <span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(item.color.hex)}"></span>${SEP()}${esc(tr(item.size.label))}</dd>`}
         ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : item.sides.map((s) => `<dt>${esc(t('admin.spec.print', { side: tr(s.name) }))}</dt><dd><bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
-        ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>
-          <div><strong>${esc(listed(t('admin.embSummary', { n: POD.num(item.emb.stitches), c: POD.plural('emb.threads', item.emb.colors.length), w: item.emb.widthMm, h: item.emb.heightMm })))}</strong></div>
-          <ol class="emb-threads">${item.emb.colors.map((c) => `<li><span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(c.hex)}"></span> ${esc(threadName(c))} <span class="muted">(<bdi dir="ltr">${esc(c.hex)}</bdi>${SEP()}${esc(POD.num(c.stitches))})</span></li>`).join('')}</ol>
-          ${(item.emb.warnings || []).filter((w) => w !== 'empty').map((w) => `<div class="small" style="color:var(--warn)">⚠ ${esc(t('admin.embWarn.' + w))}</div>`).join('')}
-        </dd>` : ''}
+        ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>${embFacts(item)}</dd>` : ''}
         ${item.merge ? `<dt>${esc(t('admin.mergeCopies'))}</dt><dd><strong>${esc(t('admin.mergeSpec', { n: POD.num(item.merge.count), cols: item.merge.columns.join(', ') }))}</strong></dd>` : ''}
         ${item.pattern ? `<dt>${esc(t('admin.pattern'))}</dt><dd><strong>${esc(t('admin.patternSpec', { tile: item.pattern.tileCm, repeat: t('pat.' + item.pattern.repeat), w: item.pattern.fabricCm[0], h: item.pattern.fabricCm[1] }))}</strong></dd>` : ''}
         ${item.process ? `<dt>${esc(t('admin.method'))}</dt><dd>
@@ -501,7 +518,8 @@
     let html = '';
     if (p && p.status === 'paid') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd><span class="pill pay-paid">${esc(t('admin.paidPill'))}</span>${total ? ` ${esc(t('admin.paidNothing', { amount: total }))}` : ''}</dd>`;
     else if (p && p.method === 'cod') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(total ? t('admin.collect', { amount: total }) : t('ship.cod'))}</dd>`;
-    if (item.coupon) html += `<dt>${esc(t('coupon.discount'))}</dt><dd><bdi dir="ltr">${esc(item.coupon.code)}</bdi>${AdminRoles.isAmount(item.coupon.discount) ? `${SEP()}-${esc(money(item.coupon.discount))}` : ''}</dd>`;
+    // (A free-delivery coupon says what it did, not "-EGP 0". QA #19.)
+    if (item.coupon) html += `<dt>${esc(t('coupon.discount'))}</dt><dd><bdi dir="ltr">${esc(item.coupon.code)}</bdi>${item.coupon.freeShipping ? `${SEP()}${esc(t('coupon.freeDelivery', { amount: AdminRoles.isAmount(item.coupon.shippingWaived) ? money(item.coupon.shippingWaived) : '' }).replace(/ \(\)$/, ''))}` : AdminRoles.isAmount(item.coupon.discount) && item.coupon.discount > 0 ? `${SEP()}-${esc(money(item.coupon.discount))}` : ''}</dd>`;
     return html;
   }
 
@@ -562,7 +580,9 @@
     const rec = s.fan ? 'fan-pdf' : item.mirrored && proc === 'uv' ? 'pdf-mirror' : RECOMMENDED[proc] || 'png';
     const formats = (s.fan ? ['fan-pdf', 'fan-png', 'fan-mirror'] : []).concat(item.raised ? ['layers-svg', 'letters-svg'] : []).concat(proc === 'uv' ? uvFormats(item, FORMATS_BY_METHOD.uv) : FORMATS_BY_METHOD[proc] || ['png', 'pdf', 'pdf-marks', 'png-mirror', 'tiff']).concat(s.hasSvg && !(item.mirrored && proc === 'uv') ? ['svg'] : []).concat(item.cutFormats || [])
       // A calendar: only its complete PDF (the art-only pictures have no month pages).
-      .filter((f) => !item.calendar || f === 'pdf' || f === 'pdf-marks');
+      .filter((f) => !item.calendar || f === 'pdf' || f === 'pdf-marks')
+      // An engraving with no cut line: its cut-lines file would be empty (QA #11).
+      .filter((f) => !(item.noCutLines && f === 'cut-svg'));
     // Name list: every copy with its own name. Shown once (with the first side); the side files below show copy 1.
     const mergeBlock = item.merge && item.sides[0] === s ? `
       <div class="print-files-block">
@@ -1007,7 +1027,11 @@
     $('current').innerHTML = q.printing.length
       ? q.printing.map(card).join('')
       : `<div class="card empty"><h3>${esc(t(nothing ? 'admin.clearTitle' : 'admin.pressIdle'))}</h3><p class="muted">${esc(t(nothing ? 'admin.clearText' : 'admin.pressIdleText'))}</p></div>`;
-    $('up-next').innerHTML = q.waiting.length ? q.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
+    // Express jobs waiting: said at the top, with the first day one is due (they come first in the list. QA #22).
+    const express = q.waiting.filter((i) => (deliveryOf(i) || {}).speed === 'express');
+    const firstDue = express.map((i) => deliveryOf(i).by).filter(Boolean).sort()[0];
+    const expressNote = express.length ? `<p class="pill dlv-express-pill" data-express-waiting>${esc(t('admin.expressWaiting', { n: POD.num(express.length), date: firstDue ? day(firstDue) : '' }))}</p>` : '';
+    $('up-next').innerHTML = q.waiting.length ? expressNote + q.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
     $('to-ship').innerHTML = q.toShip.length ? q.toShip.map(row).join('') : `<p class="muted">${esc(t('admin.nothingToShip'))}</p>`;
     renderReviewNotice();
   }
@@ -1092,7 +1116,7 @@
         ${field('courier', 'text', `list="ship-couriers" maxlength="60" autocomplete="off" placeholder="${esc(t('ship.courierPh'))}"`)}
         ${field('trackingNumber', 'text', 'maxlength="80" dir="ltr" autocomplete="off"')}
         ${field('trackingUrl', 'url', 'maxlength="500" dir="ltr" placeholder="https://…"')}
-        ${field('eta', 'date', 'dir="ltr"')}
+        ${field('eta', 'date', `dir="ltr" min="${esc(String(o.createdAt || '').slice(0, 10))}"`)}
       </div>
       ${work ? hint : ''}
       <div class="ship-actions">
@@ -1107,7 +1131,29 @@
         <strong>${esc(t('ship.payment'))}:</strong> <span>${esc(t('ship.cod'))}</span> ${payPill(o)}
         ${can('payments') ? `<button class="btn btn-sm" data-pay="${id}" data-value="${isPaid(o) ? 'pending' : 'paid'}">${esc(t(isPaid(o) ? 'ship.markUnpaid' : 'ship.markPaid'))}</button>` : ''}
       </div>
+      ${orderExtras(o)}
     </div>`;
+  }
+  /**
+   * Cancel, refund and the team's notes on an order (owner's decision, 28 Nov: QA #9). A team member's cancel or
+   * refund waits for an owner; bringing a cancelled order back is an owner's.
+   */
+  function orderExtras(o) {
+    const id = esc(o.id);
+    const refunds = o.refunds || [];
+    const refunded = refunds.reduce((n, r) => n + (Number(r.amount) || 0), 0);
+    const cancel = o.cancelled
+      ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: o.cancelled.by || '' }))}</strong><div><bdi dir="auto">${esc(o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
+      : !isShipped(o) && can('orders.work') ? `<button class="btn btn-sm" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
+    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: r.by || '' }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
+    const notes = o.teamNotes || [];
+    const noteList = notes.length ? `<ul class="ord-notes small">${notes.map((n) => `<li><bdi dir="auto">${esc(n.text)}</bdi> <span class="muted">· ${esc(n.by || '')} · ${esc(POD.date(n.at))}</span></li>`).join('')}</ul>` : '';
+    return `<div class="ord-extras" data-ord-extras>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${cancel}${refund}</div>
+        <div class="ord-notes-box"><strong class="small">${esc(t('ord.notes'))}</strong>${noteList}
+          <div class="row" style="gap:6px;margin-top:4px"><input type="text" maxlength="500" dir="auto" id="ord-note-${id}" placeholder="${esc(t('ord.notePh'))}" style="flex:1 1 auto"><button class="btn btn-sm" type="button" data-ord-note="${id}">${esc(t('ord.noteAdd'))}</button></div>
+        </div>
+      </div>`;
   }
   /** Orders table: for items in several colours/sizes, what to print (product · pieces, then colour: size×n). */
   function orderQty(o) {
@@ -1254,6 +1300,47 @@
       // Delivered also marks every item shipped and sends the "on its way" email: asked first like "Mark shipped".
       if (on && !confirmUnprinted(orderById(del.dataset.shipDelivered), true)) return;
       return saveShipment(del.dataset.shipDelivered, { delivered: on }, on ? 'ship.deliveredDone' : 'ship.undeliveredDone', del);
+    }
+    // Cancel, refund, notes (QA #9).
+    const ordAct = e.target.closest('[data-ord-cancel],[data-ord-uncancel],[data-ord-refund],[data-ord-note]');
+    if (ordAct) {
+      const d = ordAct.dataset;
+      const id = d.ordCancel || d.ordUncancel || d.ordRefund || d.ordNote;
+      const o = orderById(id);
+      let url;
+      let body;
+      if (d.ordCancel) {
+        const reason = window.prompt(t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }));
+        if (reason == null) return;
+        url = 'cancel';
+        body = { reason };
+      } else if (d.ordUncancel) {
+        if (!window.confirm(t('ord.uncancelAsk'))) return;
+        url = 'uncancel';
+        body = {};
+      } else if (d.ordRefund) {
+        const amount = window.prompt(t('ord.refundAsk'));
+        if (amount == null) return;
+        const note = window.prompt(t('ord.refundNoteAsk')) || '';
+        url = 'refunds';
+        body = { amount: Number(POD.latinDigits(String(amount)).replace(/[^\d.]/g, '')), note };
+      } else {
+        const box = document.getElementById(`ord-note-${id}`);
+        if (!box || !box.value.trim()) return void (box && box.focus());
+        url = 'notes';
+        body = { text: box.value };
+      }
+      ordAct.disabled = true;
+      try {
+        await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
+        shipMsg[id] = { text: t('ord.done.' + url), ok: true };
+        lastOrders = (await adminApi('/api/admin/orders')).orders;
+        rerenderOrders();
+      } catch (err) {
+        shipMsg[id] = { text: err.message, ok: false, wait: sentForApproval(err) };
+        rerenderOrders();
+      }
+      return;
     }
     const pay = e.target.closest('[data-pay]');
     if (pay) {
@@ -2192,6 +2279,7 @@
     // The 15-second refresh doesn't redraw while the admin is typing a price or a cost.
     const a = document.activeElement;
     if (auto && a && a.closest && a.closest('#tab-accounts') && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && (acc.report || acc.pricing)) return;
+    if (!auto) loadDeliveryPrices();
     if (acc.view === 'prices') acc.pricing = await adminApi('/api/admin/pricing');
     else {
       acc.report = await adminApi(`/api/admin/accounts?${rangeQuery()}`);
@@ -2595,6 +2683,27 @@
       } else toast(err.message, 'error');
     }
   });
+  // ---------- Delivery prices for customers (QA #16): an owner's; a staff member's change waits for an owner ----------
+  const DLVP = { flat: 'dlvp-flat', freeOver: 'dlvp-free', express: 'dlvp-express' };
+  async function loadDeliveryPrices() {
+    if (!can('accounts.view') || Object.values(DLVP).some((id) => document.activeElement === $(id))) return;
+    try {
+      const r = await adminApi('/api/admin/delivery-prices');
+      for (const [k, id] of Object.entries(DLVP)) { $(id).value = String(r.prices[k]); $(id).disabled = !can('costs.edit'); }
+      $('dlvp-save').hidden = !can('costs.edit');
+    } catch (e) { /* (said by adminApi) */ }
+  }
+  $('dlvp-save').addEventListener('click', async () => {
+    for (const id of Object.values(DLVP)) if (!checkNum($(id))) return void $(id).reportValidity();
+    const body = Object.fromEntries(Object.entries(DLVP).map(([k, id]) => [k, Number(numValue($(id)))]));
+    try {
+      await adminApi('/api/admin/delivery-prices', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
+      toast(t('dlvp.saved'));
+      await loadDeliveryPrices();
+    } catch (err) {
+      if (!sentForApproval(err)) toast(err.message, 'error');
+    }
+  });
   $('acc-csv').addEventListener('click', () => {
     const b = document.createElement('button');
     b.dataset.download = `/api/admin/accounts.csv?${rangeQuery()}`;
@@ -2617,7 +2726,10 @@
         setTimeout(() => { $('exp-msg').textContent = ''; }, 2500);
         await refreshAccounts();
       } catch (err) {
+        // (The server's reason, said out loud too: a refused amount looked as if the button did nothing. QA #21.)
         $('exp-msg').textContent = err.message;
+        if (sentForApproval(err)) return;
+        toast(err.message, 'error');
       }
     });
   });
@@ -2954,9 +3066,10 @@
           <section class="rv-proof">
             <h3>${esc(t('rv.proof'))} ${proof.version ? `<span class="pill queued">${esc(t('rv.version', { v: proof.version }))}</span>` : ''}</h3>
             <dl class="rv-facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
+            ${rvEmbroidery(item)}
             ${proof.pages && proof.pages.length ? rvPages(proof.pages) : ''}
             <div class="rv-mockups">${sides.filter((s) => s.previewUrl).map((s) => `<figure><img src="${esc(s.previewUrl)}" alt="" loading="lazy" data-zoom="${esc(JSON.stringify([s.previewUrl]))}"><figcaption>${esc(t('rv.mockup'))} · ${esc(tr(s.name))}</figcaption></figure>`).join('')}</div>
-            ${sides.map((s) => rvArtwork(s)).join('')}
+            ${sides.map((s) => rvArtwork(s, item.emb || proof.method === 'embroidery' ? color.hex : '')).join('')}
             <p class="rv-screen-note small">${esc(t('rv.screenNote'))}</p>
           </section>
           <div class="rv-aside">
@@ -2982,7 +3095,8 @@
    * keeps its sizes in 0-9, see cm above. In the page's direction too: "١٢٠٠ × ١٦٠٠" forced left to right reads
    * 1600 × 1200.)
    */
-  function rvArtwork(s) {
+  // (ground: the garment's colour behind an embroidery's artwork; a white name on the checkerboard couldn't be seen. QA #12.)
+  function rvArtwork(s, ground = '') {
     const b = Number(s.bleedIn) || 0;
     const safe = Number(s.safeIn) || 0;
     const w = Number(s.widthIn) || 0;
@@ -2991,7 +3105,7 @@
     const H = h + 2 * b || 1;
     const r = (x, y, rw, rh, cls) => `<rect class="${cls}" x="${x}" y="${y}" width="${Math.max(0, rw)}" height="${Math.max(0, rh)}" vector-effect="non-scaling-stroke"/>`;
     const board = s.artworkUrl ? `
-      <div class="rv-board" style="aspect-ratio:${W} / ${H};width:min(100%, ${Math.max(120, Math.round((340 * W) / H))}px)">
+      <div class="rv-board" style="aspect-ratio:${W} / ${H};width:min(100%, ${Math.max(120, Math.round((340 * W) / H))}px)${/^#[0-9a-f]{3,8}$/i.test(ground || '') ? `;background:${ground}` : ''}">
         <img src="${esc(s.artworkUrl)}" alt="${esc(t('rv.artwork', { side: tr(s.name) }))}" loading="lazy">
         <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${r(b, b, w, h, 'rv-trim')}${safe ? r(b + safe, b + safe, w - 2 * safe, h - 2 * safe, 'rv-safe') : ''}</svg>
       </div>

@@ -83,7 +83,12 @@ test('tracking, shipping details, delivery, payment and order again', async () =
 
   // Shipping details; a bad link is refused.
   assert.strictEqual((await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { trackingUrl: 'javascript:alert(1)' })).status, 400);
-  let r = await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { courier: 'Bosta', trackingNumber: 'BX123', trackingUrl: 'https://bosta.co/track/BX123', eta: '2026-12-01' });
+  // An expected delivery before the day the order was placed is refused, with that day in words (QA #8, 28 Nov).
+  const before = await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { eta: '2020-11-01' });
+  assert.strictEqual(before.status, 400);
+  assert.match((await before.json()).error, /before the order was placed \(\d{1,2} \w+ \d{4}\)/);
+  const eta = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10); // (a day ahead, whenever the test runs)
+  let r = await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { courier: 'Bosta', trackingNumber: 'BX123', trackingUrl: 'https://bosta.co/track/BX123', eta });
   assert.strictEqual(r.status, 200);
   // The last item marked shipped ships the order.
   for (const it of order.items) await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'shipped' });
@@ -91,7 +96,7 @@ test('tracking, shipping details, delivery, payment and order again', async () =
   assert.strictEqual(got.status, 'shipped');
   assert.strictEqual(got.shipment.courier, 'Bosta');
   assert.strictEqual(got.shipment.trackingNumber, 'BX123');
-  assert.strictEqual(got.shipment.eta, '2026-12-01');
+  assert.strictEqual(got.shipment.eta, eta);
   assert.ok(got.shipment.shippedAt && got.timeline[3].at && got.timeline[2].at);
   // Delivered, and paid on delivery.
   r = await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { delivered: true });
@@ -199,7 +204,7 @@ test('admin: an order still in review cannot be marked shipped; delivery dates m
     assert.strictEqual((await ship({ delivered: true })).status, 409);
     assert.strictEqual((await ship({ shipped: true })).status, 409);
     assert.strictEqual((await ship({ eta: '2026-02-30' })).status, 400);
-    assert.strictEqual((await ship({ eta: '2026-12-01' })).status, 200);
+    assert.strictEqual((await ship({ eta: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10) })).status, 200);
     assert.strictEqual((await p('/api/account/signup', { name: 'Mona Ali', phone: '01012345678', password: 'a-long-password-1' })).status, 201);
     const found = await (await fetch(`${b}/api/admin/customers?q=${encodeURIComponent('٠١٠١٢')}`, { headers: { Authorization: `Bearer ${token}` } })).json();
     assert.ok((found.customers || []).length >= 1 || found.total >= 1, JSON.stringify(found).slice(0, 200));

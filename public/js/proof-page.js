@@ -17,7 +17,8 @@
   // The order page: with its key when this device has it (the customer's own orders); else their email's link or account opens it.
   const orderHref = (id) => POD.orderPath('order', id, POD.orderKey(id, linkKey));
   const orderLink = (d) => (d && d.order && d.order.id ? `<a class="btn btn-primary" href="${esc(orderHref(d.order.id))}">${esc(t('proofPage.toOrder'))}</a>` : '');
-  const statusText = (s) => { const k = 'item.' + s; return t(k) === k ? s : t(k); };
+  // (An engraved, cut or CNC piece is made, not printed: «بيتعمل دلوقتي». QA #4.)
+  const statusText = (s, made) => { const k = 'item.' + s; return t(k) === k ? s : POD.tMade(k, null, made || ''); };
 
   function goneHtml(text) {
     return `
@@ -122,7 +123,7 @@
       <section class="card proof-card" style="margin-top:16px" aria-labelledby="decide-h">
         <h2 id="decide-h" style="font-size:18px;margin:0">${esc(t('proofPage.decide'))}</h2>
         ${PODProof.screenNote({ printColours: !(d.proof && d.proof.pages) })}
-        ${waiting && d.team ? `<p class="notice" role="status">${esc(t('proofPage.team'))}</p>` : waiting ? decideHtml() : `<p class="notice" role="status">${esc(t('proofPage.notWaiting', { status: statusText(d.status) }))}</p><div>${editAgain(d) || orderLink(d)}</div>`}
+        ${waiting && d.team ? `<p class="notice" role="status">${esc(t('proofPage.team'))}</p>` : waiting ? decideHtml() : `<p class="notice" role="status">${esc(t('proofPage.notWaiting', { status: statusText(d.status, d.proof) }))}</p><div>${editAgain(d) || orderLink(d)}</div>`}
       </section>`;
     if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
   }

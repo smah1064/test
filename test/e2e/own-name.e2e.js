@@ -143,7 +143,8 @@ test('a long name: a four-part Egyptian name whole; longer, whole words only (ne
     assert.strictEqual(await page.inputValue('#dp-name-0'), five);
     assert.strictEqual(await edit(), 'محمد أحمد عبد الرحمن مصطفى عبد العزيز');
     assert.ok(await page.isVisible('#dp-names-cut'));
-    assert.match(await page.textContent('#dp-names-cut'), /only the whole words that fit are printed/);
+    // (A card holder is engraved: made, not printed. QA #4.)
+    assert.match(await page.textContent('#dp-names-cut'), /only the whole words that fit are made/);
     const done = page.waitForResponse((r) => /\/api\/designs\/[^/]+\/complete$/.test(r.url()), { timeout: 60000 });
     await page.click('#dp-add');
     const res = await done;

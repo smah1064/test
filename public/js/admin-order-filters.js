@@ -167,9 +167,28 @@
     }
     return out.sort((a, b) => time(b) - time(a));
   }
+  /** An order number as letters and digits only: "POD-1002", "pod 1002" and "POD-١٠٠٢" are all "pod1002". */
+  const numberKey = (s) => latin(String(s == null ? '' : s).normalize('NFKC')).toLowerCase().replace(/[^a-z0-9]/g, '');
+  /**
+   * Is what was typed this order's number, exactly? "POD-1002", "pod1002", "1002" and "١٠٠٢" are POD-1002's (the
+   * digits alone are enough); "100" or "10023" are not. Such an order comes first, before orders that only hold the
+   * digits somewhere else (a phone number that contains "1002"). QA 28 Nov (#20).
+   */
+  function isExactNumber(o, q) {
+    const k = numberKey(q);
+    const n = numberKey(o && o.number);
+    if (!k || !n || !/\d/.test(k)) return false;
+    return k === n || (/^\d+$/.test(k) && n.replace(/^[a-z]+/, '') === k);
+  }
+  /** The list with the orders whose number is exactly what was typed first (each part keeps its order). */
+  function exactFirst(list, q) {
+    if (!String(q || '').trim()) return list;
+    const hit = list.filter((o) => isExactNumber(o, q));
+    return hit.length ? hit.concat(list.filter((o) => !isExactNumber(o, q))) : list;
+  }
   /**
    * The orders for these filters: `scoped` match the search and the more filters (the chips count within these),
-   * `list` is the chip's share of them, in the order picked; `counts` has each chip's number.
+   * `list` is the chip's share of them, in the order picked (an order whose number is exactly what was typed first); `counts` has each chip's number.
    */
   function apply(all, F, ctx) {
     const c = { state: defaultState, today: cairoDay(new Date()), coupons: false, ...ctx };
@@ -178,7 +197,7 @@
     const counts = {};
     for (const k of CHIPS) counts[k] = scoped.filter((o) => CHIP_TEST[k](o, c)).length;
     const chip = CHIP_TEST[F.chip] ? F.chip : 'all';
-    return { scoped, counts, list: sortOrders(scoped.filter((o) => CHIP_TEST[chip](o, c)), F.sort, c) };
+    return { scoped, counts, list: exactFirst(sortOrders(scoped.filter((o) => CHIP_TEST[chip](o, c)), F.sort, c), F.q) };
   }
   /** A kept or typed set of filters, with anything unknown dropped. */
   function sanitize(v) {
@@ -438,6 +457,6 @@
     mount, view, emptyHtml, reset,
     get filters() { return { ...F }; },
     // (For the tests.)
-    PAGE, CHIPS, DEFAULTS, norm, phoneKey, parseQuery, matches, cairoDay, apply, sortOrders, sanitize, isFiltered, moreCount, choices,
+    PAGE, CHIPS, DEFAULTS, norm, phoneKey, parseQuery, matches, isExactNumber, cairoDay, apply, sortOrders, sanitize, isFiltered, moreCount, choices,
   };
 })();
