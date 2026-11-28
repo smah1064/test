@@ -33,6 +33,12 @@ async function startServer(options = {}) {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
   const base = `http://127.0.0.1:${server.address().port}`;
+  // Paying in advance needs where to pay (the owner's details, QA #24 / #30): a test shop gets some.
+  if (options.prepayOnly) {
+    const login = await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: options.adminPassword || 'secret' }) });
+    const { token } = await login.json();
+    await fetch(`${base}/api/admin/pay-settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wallet: '01012345678', instapay: 'shop@instapay', holdHours: 48 }) });
+  }
   return {
     base,
     dataDir,

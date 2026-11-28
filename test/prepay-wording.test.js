@@ -127,6 +127,11 @@ async function shop(options) {
     const r = await fetch(base + url, { method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: r.status, json: await r.json().catch(() => null) };
   };
+  // Paying in advance needs where to pay (the owner's details: QA #24 / #30).
+  if (options && options.prepayOnly) {
+    const tk = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
+    await call('/api/admin/pay-settings', 'PUT', { wallet: '01012345678', instapay: 'shop@instapay', holdHours: 48 }, { Authorization: `Bearer ${tk}` });
+  }
   return {
     call,
     base,
@@ -145,7 +150,7 @@ async function shop(options) {
       }
       await fetch(`${base}/api/designs/${d.json.id}/complete`, { method: 'POST', headers: { 'x-upload-token': d.json.uploadToken } });
       const q = await call('/api/cart/quote', 'POST', { designIds: [d.json.id] });
-      const o = await call('/api/orders', 'POST', { customer: CUSTOMER, designIds: [d.json.id], expectedTotal: q.json.total });
+      const o = await call('/api/orders', 'POST', { customer: CUSTOMER, designIds: [d.json.id], expectedTotal: q.json.total, payWith: 'instapay' });
       assert.strictEqual(o.status, 201, JSON.stringify(o.json));
       return o.json;
     },
@@ -153,14 +158,16 @@ async function shop(options) {
 }
 
 for (const [name, options, expected] of [['off (the default)', {}, false], ['on', { prepayOnly: true }, true]]) {
-  test(`API, switch ${name}: the catalogue, the order (and its page) and the dashboard say prepayOnly ${expected}; the order is made as always`, { timeout: 60000 }, async () => {
+  test(`API, switch ${name}: the catalogue, the order (and its page) and the dashboard say prepayOnly ${expected}; on, the order waits for its payment`, { timeout: 60000 }, async () => {
     const s = await shop(options);
     try {
       const cat = await s.call('/api/products');
       assert.deepStrictEqual(cat.json.payment, { prepayOnly: expected });
       const o = await s.order();
       assert.deepStrictEqual(o.shop.payment, { prepayOnly: expected });
-      assert.deepStrictEqual(o.payment, { method: 'cod', status: 'pending' }, 'orders are made as before');
+      // Off: cash on delivery, as before. On: paid in advance by the way chosen, waiting for the money (QA #24 / #30).
+      if (expected) assert.deepStrictEqual([o.payment.method, o.payment.status, o.payment.payTo], ['instapay', 'awaiting', 'shop@instapay']);
+      else assert.deepStrictEqual(o.payment, { method: 'cod', status: 'pending' }, 'orders are made as before');
       const again = await s.call(`/api/orders/${o.id}`, 'GET', undefined, { 'x-order-key': o.key });
       assert.strictEqual(again.status, 200);
       assert.deepStrictEqual(again.json.shop.payment, { prepayOnly: expected });

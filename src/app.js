@@ -4385,6 +4385,27 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ status: item.status, note, by: last ? last.by : null, ...(byLink && teamActingAsCustomer(req, order) ? { team: true } : {}) });
   });
   /** The order the customer asks about, or 404 / 403 (the link without its key: "open it from your email"). */
+  // ---------- Paying in advance (launch; QA #24 / #30: the owner wants online payment and transfer, both) ----------
+  // A transfer by Vodafone Cash or InstaPay is built now; paying online by card needs the owner's payment company and
+  // its keys (later). The wallet number, the InstaPay address and how long an unpaid order waits are the owner's,
+  // set in the dashboard (Settings → payment), never in the code. An unpaid order waits: it is not printed or shipped
+  // until it is marked paid; the customer can say they have paid (with the transfer's reference), and the team marks
+  // it paid once the money is seen.
+  const PAY_WAYS = ['wallet', 'instapay'];
+  const paySettings = () => ({ wallet: '', instapay: '', holdHours: 48, ...(store.db.paySettings || {}) });
+  const isPrepaid = (o) => Boolean(o && o.payment && o.payment.method && o.payment.method !== 'cod');
+  /** An order that must be paid before it is made: paid in advance and not paid yet. */
+  const waitsForPayment = (o) => isPrepaid(o) && o.payment.status !== 'paid';
+  function prepayFor(req, total) {
+    const b = req.body || {};
+    const way = PAY_WAYS.includes(b.payWith) ? b.payWith : null;
+    if (!way) throw new HttpError(400, 'payWithMissing');
+    const st = paySettings();
+    const to = way === 'wallet' ? st.wallet : st.instapay;
+    if (!to) throw new HttpError(409, 'payWayOff');
+    const now = Date.now();
+    return { method: way, status: 'awaiting', amount: total, payTo: to, dueAt: new Date(now + (Number(st.holdHours) || 48) * 3600e3).toISOString() };
+  }
   function customerOrderFor(req, id) {
     const order = UUID_RE.test(String(id || '')) && store.getOrder(id);
     if (!order) throw new HttpError(404, 'orderNotFound');
@@ -4400,6 +4421,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       rememberOrderHere(req, res, already);
       return res.status(200).json(customerOrder(already, PAYMENT));
     }
+    // Paying in advance: the way to pay is chosen and open before anything else is checked (QA #24 / #30).
+    if (PAYMENT.prepayOnly) prepayFor(req, 0);
     const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
     const c = {
       name: cleanString(customer.name, 'name', { max: 120 }),
@@ -4570,8 +4593,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       shipping,
       delivery,
       total,
-      // Cash on delivery: collected by the courier.
-      payment: { method: 'cod', status: 'pending' },
+      // Cash on delivery (the preview): collected by the courier. Paying in advance (launch, QA #24 / #30): the way the
+      // customer chose, waiting for the money, with where to send it as it was when they ordered; printing waits.
+      payment: PAYMENT.prepayOnly ? prepayFor(req, total) : { method: 'cod', status: 'pending' },
       ...(orderKey ? { orderKey } : {}),
       // The order page's secret key: only the customer's links (email, cart, account) carry it.
       linkKey: crypto.randomBytes(16).toString('base64url'),
@@ -4702,6 +4726,35 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const order = customerOrderFor(req, req.params.id);
     const offer = accountOfferFor(req, order);
     res.json({ ...customerOrder(order, PAYMENT), ...(offer ? { accountOffer: offer } : {}) });
+  });
+  // The customer says they have paid in advance (a transfer's reference, if they have one): the team checks and marks
+  // it paid; until then the order waits (QA #24 / #30).
+  app.post('/api/orders/:id/paid', express.json({ limit: '2kb' }), (req, res) => {
+    let order = customerOrderFor(req, req.params.id);
+    if (!waitsForPayment(order)) throw new HttpError(409, 'notWaitingPayment');
+    const ref = String((req.body || {}).reference || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      if (!waitsForPayment(o)) throw new HttpError(409, 'notWaitingPayment');
+      o.payment = { ...o.payment, status: 'checking', claim: { reference: ref || null, at: new Date().toISOString() } };
+      order = o;
+    });
+    res.json(customerOrder(order, PAYMENT));
+  });
+  // The owner's payment details (where customers send a transfer) and how long an unpaid order waits.
+  app.get('/api/admin/pay-settings', (req, res, next) => requireAdmin(req, res, next), (req, res) => res.json(paySettings()));
+  app.put('/api/admin/pay-settings', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
+    const wallet = clean(b.wallet, 20).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\s-]/g, '');
+    const instapay = clean(b.instapay, 80);
+    const holdHours = Number(b.holdHours);
+    if (wallet && !/^01[0-25]\d{8}$/.test(wallet)) throw new HttpError(400, 'badWallet');
+    if (instapay && !/^[\w.+-]+@[\w.-]+$|^01[0-25]\d{8}$/.test(instapay)) throw new HttpError(400, 'badInstapay');
+    if (!Number.isInteger(holdHours) || holdHours < 1 || holdHours > 240) throw new HttpError(400, 'badHoldHours');
+    store.mutate((db) => { db.paySettings = { wallet, instapay, holdHours }; });
+    res.locals.summary = enAr('Payment details changed', 'بيانات الدفع اتغيرت');
+    res.json(paySettings());
   });
 
   // ---------- After a guest order: keep it on a new account (owner's OK, UX item 8, 26 Nov) ----------
@@ -5273,6 +5326,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!order) throw new HttpError(404, 'orderNotFound');
     if (order.cancelled) throw new HttpError(409, 'orderCancelled');
     const b = req.body || {};
+    if ((b.shipped === true || b.delivered === true) && waitsForPayment(order)) throw new HttpError(409, 'notPaidYet'); // (QA #24)
     // (Text or a number only: a list or an object showed as "[object Object]" on the customer's page. QA 25 Nov.)
     for (const k of ['courier', 'trackingNumber', 'trackingUrl', 'eta']) if (b[k] != null && typeof b[k] !== 'string' && typeof b[k] !== 'number') throw new HttpError(400, 'badProductField', { field: k });
     const text = (v, max) => (v == null ? null : String(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) || null);
@@ -5316,8 +5370,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.patch('/api/admin/orders/:orderId/payment', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
     const order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
     if (!order) throw new HttpError(404, 'orderNotFound');
-    const status = (req.body || {}).status;
+    let status = (req.body || {}).status;
     if (!['paid', 'pending'].includes(status)) throw new HttpError(400, 'badStatus', { list: 'paid, pending' });
+    // (Paid in advance: "not paid" is waiting for the money again. QA #24.)
+    if (status === 'pending' && isPrepaid(order)) status = 'awaiting';
     order.payment = { ...(order.payment || { method: 'cod' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
     store.save();
     res.json({ payment: order.payment });
@@ -7510,7 +7566,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const all = [];
     for (const order of store.listOrders()) {
       if (order.cancelled) continue; // (a cancelled order's jobs are not made: QA #9)
-      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null }));
+      // (Paid in advance and not paid yet: waits apart, never printed. QA #24.)
+      const unpaid = waitsForPayment(order);
+      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null } } : {}) }));
     }
     // Oldest first. Several items can be on the presses at once, in any order.
     const byAge = (a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position;
@@ -7518,11 +7576,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // every standard job, 7,000 px down a phone. QA #22), then the oldest.
     const dueBy = (i) => (i.delivery && /^\d{4}-\d{2}-\d{2}$/.test(i.delivery.by || '') ? i.delivery.by : '9999-12-31');
     const byDue = (a, b) => dueBy(a).localeCompare(dueBy(b)) || byAge(a, b);
-    const printing = all.filter((i) => i.status === 'printing').sort(byAge);
-    const waiting = all.filter((i) => i.status === 'queued').sort(byDue);
+    const awaitingPayment = all.filter((i) => i.unpaid && !REVIEW_STATUSES.includes(i.status) && i.status !== 'shipped').sort(byAge);
+    const printing = all.filter((i) => i.status === 'printing' && !i.unpaid).sort(byAge);
+    const waiting = all.filter((i) => i.status === 'queued' && !i.unpaid).sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
     const counts = Object.fromEntries(ITEM_STATUSES.map((s) => [s, all.filter((i) => i.status === s).length]));
-    res.json({ printing, waiting, toShip, counts });
+    res.json({ printing, waiting, toShip, counts, awaitingPayment });
   });
 
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
@@ -7619,6 +7678,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!found) throw new HttpError(404, 'itemNotFound');
     const { order, item } = found;
     if (order.cancelled) throw new HttpError(409, 'orderCancelled'); // (QA #9)
+    // Paid in advance and not paid yet: not printed (QA #24).
+    if (status !== undefined && status !== 'queued' && waitsForPayment(order)) throw new HttpError(409, 'notPaidYet');
     if (method !== undefined) {
       // Switch an item between DTG and DTF (for products that allow both).
       const allowed = getProduct(item.productId)?.methods || [];

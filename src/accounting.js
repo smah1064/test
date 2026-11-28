@@ -331,7 +331,9 @@ function report({ orders, costs, expenses, settings, from, to }) {
     t.refunds += refunded;
     t.itemCost += cost;
     t.shippingCost += shipCost;
-    if (shipped) t.collected += o.total - refunded;
+    // Cash on delivery: collected once shipped. Paid in advance: once marked paid (QA #24).
+    const inHand = o.payment && o.payment.method && o.payment.method !== 'cod' ? o.payment.status === 'paid' : shipped;
+    if (inHand) t.collected += o.total - refunded;
     else t.pending += o.total - refunded;
   }
   const exp = (expenses || []).filter((e) => inRange(e.date)).sort((a, b) => b.date.localeCompare(a.date));

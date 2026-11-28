@@ -160,7 +160,8 @@
     const cod = !o.payment || o.payment.method === 'cod';
     const paidOnDelivery = cod && delivered && !(o.payment && o.payment.status === 'paid');
     const paid = (o.payment && o.payment.status === 'paid') || paidOnDelivery;
-    const method = !o.payment || o.payment.method === 'cod' ? t(POD.payment.prepayOnly ? 'invoice.methodPrepay' : 'checkout.cod') : String(o.payment.method);
+    // (Paid in advance: "Payment in advance · InstaPay", never the stored word. QA #24.)
+    const method = !o.payment || o.payment.method === 'cod' ? t(POD.payment.prepayOnly ? 'invoice.methodPrepay' : 'checkout.cod') : `${t('invoice.methodPrepay')} · ${t('pay.way.' + o.payment.method)}`;
     const site = shop.url ? shop.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
     const contacts = [
       site && `<li><span>${esc(t('invoice.website'))}:</span> ${ltr(site)}</li>`,

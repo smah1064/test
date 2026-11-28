@@ -252,7 +252,7 @@ function emailHtml(order, links, lang, forAdmin, prepayOnly) {
   const sum = (label, value, bold) => `<tr><td style="padding:4px 0;${bold ? 'font-weight:700' : ''}">${esc(label)}</td><td style="padding:4px 0;text-align:${lang === 'ar' ? 'left' : 'right'};${bold ? 'font-weight:700' : ''}">${esc(value)}</td></tr>`;
   const intro = forAdmin
     ? `<h2 style="margin:0 0 12px">🛒 ${esc(t.newOrder)} ${esc(order.number)}</h2>`
-    : `<h2 style="margin:0 0 12px">${esc(t.thanksHi(c.name))}</h2><p style="margin:0 0 16px">${esc(madeOrder(order) ? t.thanksBodyMade : t.thanksBody)}</p><p style="margin:0 0 12px;font-weight:700">${esc(t.orderNo)} ${esc(custNo(order.number, lang))}</p>`;
+    : `<h2 style="margin:0 0 12px">${esc(t.thanksHi(c.name))}</h2><p style="margin:0 0 16px">${esc(madeOrder(order) ? t.thanksBodyMade : t.thanksBody)}</p><p style="margin:0 0 12px;font-weight:700">${esc(t.orderNo)} ${esc(custNo(order.number, lang))}</p>${payNowText(order, lang) ? `<p style="margin:0 0 16px;padding:10px 12px;background:#fff7e6;border-radius:8px;font-weight:700">${esc(payNowText(order, lang))}</p>` : ''}`;
   const details = forAdmin
     ? `<table style="width:100%;margin-top:16px;border-collapse:collapse">
         ${sum(t.customer, c.name)}${sum(t.phone, c.phone)}${c.email ? sum(t.email, c.email) : ''}${sum(t.address, addressOf(c, lang))}${c.notes ? sum(t.notes, c.notes) : ''}
@@ -282,7 +282,7 @@ const emailText = (order, links, lang, forAdmin, prepayOnly) => {
   const t = L[lang];
   const c = order.customer;
   return [
-    forAdmin ? `${t.newOrder} ${order.number}` : `${t.thanksHi(c.name)}\n${madeOrder(order) ? t.thanksBodyMade : t.thanksBody}\n${t.orderNo} ${custNo(order.number, lang)}`,
+    forAdmin ? `${t.newOrder} ${order.number}` : `${t.thanksHi(c.name)}\n${madeOrder(order) ? t.thanksBodyMade : t.thanksBody}\n${t.orderNo} ${custNo(order.number, lang)}${payNowText(order, lang) ? `\n\n${payNowText(order, lang)}` : ''}`,
     '',
     ...order.items.map((it, i) => `${num(i + 1, lang)}. ${itemLine(it, lang)} · ${money(it.price, lang)}`),
     '',
@@ -324,6 +324,21 @@ async function sendWhatsApp(cfg, text) {
  * The customer's link to their order page (or invoice): with the order's secret key, which the team never
  * sees (an order placed before the keys came in opens with its number, as its earlier emails do).
  */
+/**
+ * Paid in advance and not paid yet (launch; QA #24 / #30): how to pay, in the customer's order email. '' otherwise.
+ */
+function payNowText(order, lang) {
+  const p = order && order.payment;
+  if (!p || !p.method || p.method === 'cod' || p.status === 'paid' || !p.payTo) return '';
+  const way = { wallet: { ar: 'فودافون كاش', en: 'Vodafone Cash' }, instapay: { ar: 'إنستاباي', en: 'InstaPay' } }[p.method] || { ar: p.method, en: p.method };
+  const amount = money(p.amount != null ? p.amount : order.total, lang);
+  const n = custNo(order.number, lang);
+  const by = p.dueAt ? new Date(p.dueAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }) : '';
+  return lang === 'ar'
+    ? `ادفع ${amount} بـ${way.ar} على ${p.payTo}، واكتب رقم الطلب ${n} مع التحويل${by ? `، لحد ${by}` : ''}. طلبك هيبدأ أول ما الفلوس توصل.`
+    : `Please pay ${amount} by ${way.en} to ${p.payTo}, with your order number ${n} on the transfer${by ? `, by ${by}` : ''}. Your order starts as soon as the money arrives.`;
+}
+
 /** Engraved, laser-cut and CNC pieces are made, not printed (QA #4): their own words in the customer's messages. */
 const MADE_PROCESSES = ['engrave', 'lasercut', 'cnc'];
 const madeItem = (item) => Boolean(item && MADE_PROCESSES.includes(item.process));
@@ -613,4 +628,4 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
   }
 }
 
-module.exports = { itemLine, orderLink, status, orderPlaced, orderShipped, proofMessage, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+module.exports = { itemLine, orderLink, payNowText, status, orderPlaced, orderShipped, proofMessage, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };

@@ -82,6 +82,9 @@ const ROUTES = {
   'POST /api/admin/orders/:orderId/team-view': { perm: 'orders.view', quiet: true, noBody: true },
   'PATCH /api/admin/orders/:orderId/shipment': { perm: 'orders.work', label: L('Shipping details', 'بيانات الشحن') },
   'PATCH /api/admin/orders/:orderId/payment': { perm: 'payments', label: L('Payment status', 'حالة الدفع') },
+  // Where customers send a transfer: the owner's own details (a changed number would send customers' money elsewhere).
+  'GET /api/admin/pay-settings': { perm: 'payments' },
+  'PUT /api/admin/pay-settings': { perm: 'owner-only', limit: '2kb', label: L('Payment details (wallet, InstaPay)', 'بيانات الدفع (المحفظة وإنستاباي)') },
   // Cancel and refund (an owner's, or waiting for one) and the team's notes on an order (QA #9).
   'POST /api/admin/orders/:orderId/cancel': { perm: 'orders.work', approve: true, limit: '2kb', label: L('Cancel an order', 'إلغاء طلب') },
   'POST /api/admin/orders/:orderId/uncancel': { perm: 'owner-only', label: L('Bring back a cancelled order', 'رجوع طلب ملغي') },

@@ -518,6 +518,8 @@
     let html = '';
     if (p && p.status === 'paid') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd><span class="pill pay-paid">${esc(t('admin.paidPill'))}</span>${total ? ` ${esc(t('admin.paidNothing', { amount: total }))}` : ''}</dd>`;
     else if (p && p.method === 'cod') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(total ? t('admin.collect', { amount: total }) : t('ship.cod'))}</dd>`;
+    // (Paid in advance, not paid yet: the way and what is waited for. QA #24.)
+    else if (p && p.method) html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(t('pay.waitingLine', { way: PAY_WAY(p.method), amount: total }))}</dd>`;
     // (A free-delivery coupon says what it did, not "-EGP 0". QA #19.)
     if (item.coupon) html += `<dt>${esc(t('coupon.discount'))}</dt><dd><bdi dir="ltr">${esc(item.coupon.code)}</bdi>${item.coupon.freeShipping ? `${SEP()}${esc(t('coupon.freeDelivery', { amount: AdminRoles.isAmount(item.coupon.shippingWaived) ? money(item.coupon.shippingWaived) : '' }).replace(/ \(\)$/, ''))}` : AdminRoles.isAmount(item.coupon.discount) && item.coupon.discount > 0 ? `${SEP()}-${esc(money(item.coupon.discount))}` : ''}</dd>`;
     return html;
@@ -1020,7 +1022,38 @@
       </div>`;
   }
 
+  /**
+   * Paid in advance, not paid yet (launch; QA #24): the orders waiting for their money, one line each, with the way to
+   * pay, the customer's reference when they said they paid, until when it waits, and "Payment received".
+   */
+  const PAY_WAY = (m) => t('pay.way.' + m);
+  function renderAwaitingPay(q) {
+    const items = q.awaitingPayment || [];
+    $('awaiting-pay').hidden = !items.length;
+    const byOrder = new Map();
+    for (const it of items) if (!byOrder.has(it.orderId)) byOrder.set(it.orderId, it);
+    $('awaiting-pay-list').innerHTML = [...byOrder.values()].map((it) => {
+      const p = it.payment || {};
+      const claim = p.claim ? `<div class="small"><span class="pill queued">${esc(t('pay.claimed'))}</span>${p.claim.reference ? ` <bdi dir="ltr">${esc(p.claim.reference)}</bdi>` : ''}</div>` : '';
+      return `<div class="card queue-row" data-pay-row="${esc(it.orderId)}"><div><strong>${esc(it.orderNumber)}</strong>${SEP()}${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}${claim}</div>
+        ${can('payments') ? `<button class="btn btn-sm btn-primary" type="button" data-pay-received="${esc(it.orderId)}">${esc(t('pay.received'))}</button>` : ''}</div>`;
+    }).join('');
+  }
+  $('awaiting-pay-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-pay-received]');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      await adminApi(`/api/admin/orders/${encodeURIComponent(b.dataset.payReceived)}/payment`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'paid' }) });
+      toast(t('pay.receivedDone'));
+      renderQueue((lastQueue = await adminApi('/api/admin/queue')));
+    } catch (err) {
+      b.disabled = false;
+      if (!sentForApproval(err)) toast(err.message, 'error');
+    }
+  });
   function renderQueue(q) {
+    renderAwaitingPay(q);
     $('stats').innerHTML = ['queued', 'printing', 'printed', 'shipped']
       .map((k) => `<div class="card stat"><b>${POD.num(q.counts[k])}</b><span>${esc(t('admin.stat.' + k))}</span></div>`).join('');
     const nothing = !q.printing.length && !q.waiting.length;
@@ -2280,6 +2313,7 @@
     const a = document.activeElement;
     if (auto && a && a.closest && a.closest('#tab-accounts') && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && (acc.report || acc.pricing)) return;
     if (!auto) loadDeliveryPrices();
+    if (!auto) loadPaySettings();
     if (acc.view === 'prices') acc.pricing = await adminApi('/api/admin/pricing');
     else {
       acc.report = await adminApi(`/api/admin/accounts?${rangeQuery()}`);
@@ -2693,6 +2727,27 @@
       $('dlvp-save').hidden = !can('costs.edit');
     } catch (e) { /* (said by adminApi) */ }
   }
+  // ---------- Payment details for paying in advance (QA #24 / #30): the owner's own, an owner's to change ----------
+  async function loadPaySettings() {
+    $('acc-pay').hidden = role !== 'owner';
+    if (role !== 'owner' || ['payset-wallet', 'payset-instapay', 'payset-hold'].some((id) => document.activeElement === $(id))) return;
+    try {
+      const r = await adminApi('/api/admin/pay-settings');
+      $('payset-wallet').value = r.wallet || '';
+      $('payset-instapay').value = r.instapay || '';
+      $('payset-hold').value = String(r.holdHours || 48);
+    } catch (e) { /* (said by adminApi) */ }
+  }
+  $('payset-save').addEventListener('click', async () => {
+    if (!checkNum($('payset-hold'))) return void $('payset-hold').reportValidity();
+    try {
+      await adminApi('/api/admin/pay-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ wallet: $('payset-wallet').value, instapay: $('payset-instapay').value, holdHours: Number(numValue($('payset-hold'))) }) });
+      toast(t('paySet.saved'));
+      await loadPaySettings();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
   $('dlvp-save').addEventListener('click', async () => {
     for (const id of Object.values(DLVP)) if (!checkNum($(id))) return void $(id).reportValidity();
     const body = Object.fromEntries(Object.entries(DLVP).map(([k, id]) => [k, Number(numValue($(id)))]));
