@@ -268,7 +268,9 @@ function unavailable(p, { colorId, sizeId, sideIds } = {}) {
   if (!visible(p)) return 'productUnavailable';
   if (colorId) {
     const c = p.colors.find((x) => x.id === colorId);
-    if (!c || out(c)) return 'colorUnavailable';
+    // A colour that is no longer made (the black mug, 28 Nov) is said as gone, not as sold out for now.
+    if (!c) return 'colorGoneUnavailable';
+    if (out(c)) return 'colorUnavailable';
   }
   if (sizeId) {
     const z = p.sizes.find((x) => x.id === sizeId);

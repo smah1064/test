@@ -243,6 +243,7 @@ const MESSAGES = {
   productUnavailable: { en: '{name} is not available right now. Remove it from the cart or choose another product.', ar: '{name} مش متاح دلوقتي. شيله من السلة أو اختار منتج تاني.' },
   // Archived in admin → Products ("stop selling"): not coming back; the shop offers similar products.
   productRetired: { en: '{name} is no longer sold. Remove it from your cart or put your design on a similar product.', ar: '{name} مبقاش بيتباع. شيله من السلة أو حط تصميمك على منتج شبهه.' },
+  colorGoneUnavailable: { en: 'This colour of {name} isn’t available any more. Please choose another colour.', ar: 'اللون ده من {name} مبقاش متاح. اختار لون تاني.' },
   colorUnavailable: { en: 'This colour of {name} is sold out right now. Please choose another colour.', ar: 'اللون ده من {name} خلصان دلوقتي. اختار لون تاني.' },
   sizeUnavailable: { en: 'This size of {name} is sold out right now. Please choose another size.', ar: 'المقاس ده من {name} خلصان دلوقتي. اختار مقاس تاني.' },
   bookCoverUnavailable: { en: 'This cover of {name} is sold out right now. Open the book (Edit) and choose another cover.', ar: 'الغلاف ده من {name} خلصان دلوقتي. افتح الكتاب (تعديل) واختار غلاف تاني.' },
