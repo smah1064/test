@@ -100,7 +100,7 @@ test('From measurements (Arabic, iPad): a tapered tumbler, its fan drawing and s
     // The edit page: the badge, the Measurements section instead of the print-area editor, the check needed first.
     assert.match(await page.textContent('#pm-ehead'), /من المقاسات/);
     assert.strictEqual(await page.locator('#pm-sec-print').count(), 0);
-    assert.match(await page.textContent('#pm-banner'), /يراجع المقاسات الأول/);
+    assert.match(await page.textContent('#pm-banner'), /تراجع المقاسات الأول/);
     const sec = page.locator('#pm-sec-measure');
     assert.match(await sec.textContent(), /ارتفاع ١٢٠ مم/);
     assert.match(await sec.textContent(), /ارتفاعها ١١٠ مم/);
