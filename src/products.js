@@ -1900,14 +1900,14 @@ const FOLDED_COVER = sv(
     '<path d="M141.5 101 V409" stroke="{{S}}" stroke-width="3"/>'
 );
 // The same card opening from the right (the `fold` option's Arabic choice): the fold is the cover's right edge and
-// the back half peeks out on the left; inside, the printed page is the left-hand one. (`rtlArt`, as booklets.)
+// the back half peeks out on the left; inside, the printed page is the left-hand one. (`rtlArt`, as booklets:
+// drawings only, the print areas do not move.)
 const FOLDED_COVER_RTL = sv(
   ENVELOPE_BEHIND +
     '<path d="M140 100 L104 118 L104 428 L140 410 Z" fill="{{S}}" stroke="{{L}}" stroke-width="2" stroke-linejoin="round"/>' +
     shadowRect(FOLD_A6.x, FOLD_A6.y, FOLD_A6.w, FOLD_A6.h) + paperRect(FOLD_A6) +
     '<path d="M358.5 101 V409" stroke="{{S}}" stroke-width="3"/>'
 );
-const FOLD_IN_RTL = { ...FOLD_IN, x: 40 };
 // Gift vouchers: 21 × 10 cm.
 const VOUCHER = { x: 40, y: 200, w: 420, h: 200, rx: 4 };
 // Bookmarks: 5 × 15 cm, with a punched hole and a tassel.
@@ -2152,15 +2152,15 @@ PRODUCTS.push(
         ),
         overlay: sv('<defs><linearGradient id="fold" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><rect x="250" y="150" width="16" height="296" fill="url(#fold)"/>'),
         printArea: { ...FOLD_IN },
-        // Opening from the right: the printed page is the inside LEFT one.
+        // Opening from the right: the printed page is the inside LEFT one. It stays where it is in the drawing
+        // (every renderer of a saved design reads the one printArea); the right-hand page is drawn turned away
+        // on its right, as the cover drawing does with the back half, and the fold is the page's right edge.
         rtlArt: {
           svg: sv(
-            '<rect x="46" y="158" width="420" height="296" fill="#000" opacity=".1"/>' +
-              '<rect x="250" y="150" width="210" height="296" fill="{{S}}" stroke="{{L}}" stroke-width="2"/>' +
-              paperRect(FOLD_IN_RTL, 2) + '<path d="M250 150 V446" stroke="{{L}}" stroke-width="2"/>'
+            '<path d="M460 150 L496 168 L496 464 L460 446 Z" fill="{{S}}" stroke="{{L}}" stroke-width="2" stroke-linejoin="round"/>' +
+              shadowRect(FOLD_IN.x, FOLD_IN.y, FOLD_IN.w, FOLD_IN.h) + paperRect(FOLD_IN, 2) + '<path d="M460 150 V446" stroke="{{L}}" stroke-width="2"/>'
           ),
-          overlay: sv('<defs><linearGradient id="foldr" x1="1" x2="0"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><rect x="234" y="150" width="16" height="296" fill="url(#foldr)"/>'),
-          printArea: { ...FOLD_IN_RTL },
+          overlay: sv('<defs><linearGradient id="foldr" x1="1" x2="0"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><rect x="444" y="150" width="16" height="296" fill="url(#foldr)"/>'),
         },
         printWidthIn: cmIn(10.5),
       },
