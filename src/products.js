@@ -3530,6 +3530,50 @@ OCCASIONS.forEach(([id, words], i) => {
   p.occasionRank = i + 1;
 });
 
+// ---------- Search tags: what each product is MADE FOR, and what else it SUITS (owner's OK, 28 Nov) ----------
+// A search for an occasion or a season lists, after the products with the words in their names, the products made
+// for it, in the order below (the lanterns first for Ramadan), then the products that suit it, then those that only
+// mention it in their description. The words are the search's own names (SAME in the search kit), so one word finds
+// the product in both languages («فانوس», «رمضان», "ramadan"). To tag a product, add its id here.
+const MADE_FOR = {
+  ramadan: ['familyfanous', 'arabesquelantern', 'ramadanlight', 'ramadandecor', 'tablecloth'],
+  eid: ['eidenvelopes'],
+  newyear: ['calendar', 'deskcalendar'],
+  school: ['namelabels', 'pencilcase', 'lunchbag', 'notebook', 'stickersheet', 'uvdtf'],
+  birthday: ['invitations', 'caketopper', 'eventletters'],
+  wedding: ['weddingsign', 'woodinvite', 'invitations', 'tablenumbers', 'placecards'],
+  engagement: ['engrtray', 'invitations'],
+  valentine: ['couplemugs', 'couplestand'],
+  baby: ['onesie', 'namepuzzle'],
+  corporate: ['bizcards', 'letterhead', 'dlenvelopes', 'logostickers', 'idcards', 'flyers', 'brochures', 'rollup', 'banners', 'paperbags', 'invoicebook', 'certificates', 'folders', 'booklets', 'labels', 'menus', 'giftvouchers', 'windowstickers', 'acrylicnameplate', 'woodnameplate', 'shield', 'glassaward', 'qrstand'],
+};
+// What else suits a season (its ready designs, or a gift for it), on top of the occasions above.
+const SUITS = {
+  ramadan: ['quranbox', 'rehal', 'prayermat', 'calligraphy', 'calligraphypanel', 'nameart', 'doorhanger', 'favourtags', 'mug', 'cushion', 'magnets'],
+  eid: ['favourtags', 'greetingcard', 'postcards', 'wrappingpaper', 'kidstee', 'giftvouchers'],
+  christmas: ['tshirt', 'kidstee', 'hoodie', 'sweatshirt', 'kidshoodie', 'mug', 'magicmug', 'cushion', 'greetingcard', 'postcards', 'wrappingpaper'],
+  newyear: ['greetingcard', 'postcards', 'notebook', 'notepads'],
+  school: ['bookmarks', 'bottle', 'kidstee', 'kidshoodie', 'coloringbook', 'keychain', 'tote'],
+  halloween: ['tshirt', 'kidstee', 'hoodie', 'kidshoodie', 'mug', 'mousepad', 'cushion'],
+  shamelnessim: ['kidstee', 'tshirt', 'cap', 'bottle', 'tote'],
+  corporate: ['polo', 'mug', 'tumbler', 'engrpen', 'notebook', 'notepads', 'deskcalendar', 'tote', 'cap', 'engrcardholder', 'calendar'],
+};
+for (const [occ, ids] of Object.entries(MADE_FOR)) {
+  ids.forEach((id, i) => {
+    const p = PRODUCTS.find((x) => x.id === id);
+    if (!p) return;
+    p.madeFor = [...(p.madeFor || []), occ];
+    p.madeRank = { ...(p.madeRank || {}), [occ]: i + 1 };
+  });
+}
+// (A product made for an occasion suits it too: both lists become its `occasions`.)
+for (const table of [MADE_FOR, SUITS]) {
+  for (const [occ, ids] of Object.entries(table)) for (const id of ids) {
+    const p = PRODUCTS.find((x) => x.id === id);
+    if (p && !(p.occasions || []).includes(occ)) p.occasions = [...(p.occasions || []), occ];
+  }
+}
+
 // ---------- Embroidery ----------
 // Garments, caps, totes and aprons can be embroidered instead of printed: a
 // smaller area (left chest, cap front...), up to 6 thread colours, made into

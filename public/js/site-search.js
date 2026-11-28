@@ -56,6 +56,9 @@
         .replace(/[^\p{L}\p{N}]+/gu, ' ')
         // ("بابا نويل" is Santa, not dad: one word of its own, so a Father's Day search doesn't list Christmas. QA 25 Nov.)
         .replace(/(^| )بابا نويل(?= |$)/g, '$1santa')
+        // ("Back to school" and "Sham El-Nessim" are one thing each, said in three words. Owner's OK, search tags, 28 Nov.)
+        .replace(/(^| )back to school(?= |$)/g, '$1school')
+        .replace(/(^| )sham el nessim(?= |$)/g, '$1shamelnessim')
         .trim();
       // Spelt with or without the long ي (تيشرت / تيشيرت).
       const loose = (s) => s.replace(/ي/g, '').replace(/ +/g, ' ');
@@ -108,6 +111,15 @@
         graduation: 'graduation, graduate, تخرج, حفلة تخرج',
         engagement: 'engagement, engaged, خطوبة',
         prayermat: 'prayer mat, prayer rug, سجادة صلاة, مصلية, مصلاية',
+        // The seasons and occasions the products are tagged with (src/products.js, MADE_FOR and SUITS; owner's OK, 28 Nov).
+        // (Not عيد alone: it is also the عيد of عيد ميلاد and عيد الأم. Not الميلاد: a birthday too.)
+        ramadan: 'ramadan, ramadhan, ramadan kareem, رمضان, رمضاني, رمضانية, رمضان كريم, فانوس, فوانيس, سحور, افطار, ياميش',
+        eid: 'eid, eid mubarak, eid al fitr, eid al adha, عيد الفطر, عيد الاضحى, عيد الأضحى, عيد الكبير, عيد صغير, العيد, عيدية, عيديات, كحك',
+        newyear: 'new year, newyear, new years, راس السنة, رأس السنة, السنة الجديدة',
+        school: 'school, schools, مدرسة, مدارس, دراسة, دراسي, دراسية, مدرسي, مدرسية',
+        halloween: 'halloween, هالوين, هالويين',
+        shamelnessim: 'shamelnessim, sham elnessim, شم النسيم, شم نسيم',
+        corporate: 'corporate, company, companies, office, شركة, شركات, موظفين, موظف',
       };
       const sameAs = new Map();
       for (const [k, list] of Object.entries(SAME)) for (const w of list.split(',')) sameAs.set(norm(w), k);
@@ -250,7 +262,7 @@
       // the name also as it is spelt, without the forgiving ي (see rank).
       // Its occasions (src/products.js, OCCASIONS: gift, birthday, mom…), as whole words or what they name, so "tea" is
       // not the "teacher" of a mug and "men" not the "engagement" of a cushion.
-      return [p.id, { all: SEARCH.index(text, true), about: SEARCH.index([p.description && p.description.en, p.description && p.description.ar].join(' '), true), name: ` ${norm(name)} `, named, spelt: { ...named, loose: '' }, sized: SEARCH.index(sizeWords(p), true), colored: SEARCH.index(colorWords(p)), occasion: SEARCH.index((p.occasions || []).join(' ')) }];
+      return [p.id, { all: SEARCH.index(text, true), about: SEARCH.index([p.description && p.description.en, p.description && p.description.ar].join(' '), true), name: ` ${norm(name)} `, named, spelt: { ...named, loose: '' }, sized: SEARCH.index(sizeWords(p), true), colored: SEARCH.index(colorWords(p)), occasion: SEARCH.index((p.occasions || []).join(' ')), made: SEARCH.index((p.madeFor || []).join(' ')) }];
     }));
     // The search, on product text only: markup typed into the box ("<b>") is not a word.
     const typed = () => q.replace(/<[^<>]*>/g, ' ');
@@ -283,8 +295,13 @@
       // the best gifts first (their order in src/products.js: the mugs, the T-shirt, the cushion…), then the rest (5); any
       // other search lists what has the words in its own text first (5: «عيد ميلاد», the invitations), then what only its
       // occasions find (6, in the same order). (Owner's OK, UX item 4, 27 Nov.)
-      const byOccasion = (h, tq) => (tq.some((term) => term.concepts.includes('gift')) ? (!SEARCH.match(h.occasion, tq, 'word') ? 5 : tq.some((term) => SEARCH.match(h.named, [term], 'word')) ? 4 : 4.5) : tq.every((term) => term.word && term.word.length <= 2 && term.concepts.length) && SEARCH.match(h.occasion, tq, 'word') ? 4.6 : tq.every((term) => inText(h, term) || isColor(h, term) || forYear(h, term)) ? 5 : 6);
-      const rank = (p) => { const h = hay.get(p.id); const tz = ts.filter((w) => ts.length < 2 || !SEARCH.match(h.sized, SEARCH.query(w))); const tc = tz.filter((w) => !SEARCH.query(w).every((term) => isColor(h, term) || forYear(h, term))); const tw = tc.length ? tc : tz; const tq = tw.length === ts.length ? qs : SEARCH.query(tw.join(' ')); return SEARCH.match(h.spelt, tq, 'word') ? 0 : tw.every((w) => h.name.includes(` ${w}`)) ? 1 : SEARCH.match(h.named, tq, 'word') || tw.every((w) => loose(h.name).includes(` ${loose(w)}`)) ? 2 : SEARCH.match(h.named, tq, true) ? 3 : byOccasion(h, tq); };
+      const byOccasion = (h, tq) => (tq.some((term) => term.concepts.includes('gift')) ? (!SEARCH.match(h.occasion, tq, 'word') ? 5 : tq.some((term) => SEARCH.match(h.named, [term], 'word')) ? 4 : 4.5) : tq.every((term) => term.word && term.word.length <= 2 && term.concepts.length) && SEARCH.match(h.occasion, tq, 'word') ? 4.6 : SEARCH.match(h.occasion, tq, 'word') ? 4.8 : tq.every((term) => inText(h, term) || isColor(h, term) || forYear(h, term)) ? 5 : 6);
+      // Search tags (owner's OK, 28 Nov): after the names, what is made for the occasion searched (3.5, in its order in
+      // src/products.js MADE_FOR: the lanterns first for «رمضان»), and what suits it (4.8) before what only mentions it (5).
+      const madeAt = (p, tq) => Math.min(99, ...tq.flatMap((term) => [...term.concepts, ...(term.or || []).flatMap((x) => x.concepts)]).map((c) => (p.madeRank || {})[c] || 99));
+      const tier = (p) => { const h = hay.get(p.id); const tz = ts.filter((w) => ts.length < 2 || !SEARCH.match(h.sized, SEARCH.query(w))); const tc = tz.filter((w) => !SEARCH.query(w).every((term) => isColor(h, term) || forYear(h, term))); const tw = tc.length ? tc : tz; const tq = tw.length === ts.length ? qs : SEARCH.query(tw.join(' ')); return SEARCH.match(h.spelt, tq, 'word') ? 0 : tw.every((w) => h.name.includes(` ${w}`)) ? 1 : SEARCH.match(h.named, tq, 'word') || tw.every((w) => loose(h.name).includes(` ${loose(w)}`)) ? 2 : SEARCH.match(h.named, tq, true) ? 3 : SEARCH.match(h.made, tq, 'word') ? 3.5 + madeAt(p, tq) / 1000 : byOccasion(h, tq); };
+      // (Among products named with the words, what is made for them first, in the same order: «فانوس», «رمضان»: the lanterns.)
+      const rank = (p) => { const r = tier(p); return r <= 3 ? r + madeAt(p, qs) / 1000 : r; };
       if (ts.length) list = list.map((p, i) => [rank(p), i, p]).sort((x, y) => x[0] - y[0] || (x[0] > 3 && x[0] !== 5 ? (x[2].occasionRank || 99) - (y[2].occasionRank || 99) : 0) || x[1] - y[1]).map((x) => x[2]);
       return list; // header only
     }; // header only
