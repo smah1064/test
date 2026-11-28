@@ -112,6 +112,8 @@ test('a suggestion opens its product; the keyboard reaches the suggestions; the 
       await page.click('[data-site-search]');
       await page.keyboard.type(lang === 'ar' ? 'تيشيرت أبيض' : 'white t-shirt');
       await page.waitForSelector('.site-search-item');
+      // (The list follows the typing: wait for the whole words' answer, not the one for "white" alone.)
+      await page.waitForFunction(() => { const a = document.querySelector('.site-search-item'); return a && a.getAttribute('href') === '/product?id=tshirt'; }, null, { timeout: 5000 }).catch(() => {});
       assert.strictEqual(await page.locator('.site-search-item').first().getAttribute('href'), '/product?id=tshirt', lang);
       // Down arrow: the first suggestion; up again: the box.
       await page.keyboard.press('ArrowDown');
