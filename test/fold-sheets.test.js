@@ -357,9 +357,26 @@ test('tri-fold brochures: the tuck-in panel is 2 mm narrower, on the side the fo
   // The product's own guides say the same.
   const [front, back] = p.sides;
   const r = (a) => a.map((v) => Math.round(v * 297));
-  assert.deepStrictEqual([r(front.folds), r(front.foldsRtl), r(back.folds), r(back.foldsRtl)], [[97, 197], [100, 200], [100, 200], [97, 197]]);
-  assert.ok(front.overlay !== front.overlayRtl && front.overlay === back.overlayRtl && front.overlayRtl === back.overlay);
+  assert.deepStrictEqual([r(front.folds), r(front.rtlArt.folds), r(back.folds), r(back.rtlArt.folds)], [[97, 197], [100, 200], [100, 200], [97, 197]]);
+  assert.ok(front.overlay !== front.rtlArt.overlay && front.overlay === back.rtlArt.overlay && front.rtlArt.overlay === back.overlay);
+  // rtlArt carries the Arabic print area too: the same box, the cover zone on the left; the inside has no zone.
+  const box = (a) => [a.x, a.y, a.w, a.h];
+  assert.deepStrictEqual(box(front.rtlArt.printArea), box(front.printArea));
+  assert.deepStrictEqual(front.rtlArt.printArea.readyZone, front.printArea.readyZoneRtl);
+  assert.ok(!back.printArea.readyZone && !back.rtlArt.printArea.readyZone);
   // The cover panel (where ready designs go) is a full 100 mm panel either way.
   assert.deepStrictEqual([front.printArea.readyZone, front.printArea.readyZoneRtl].map((z) => [Math.round(z.x * 297), Math.round(z.w * 297)]), [[197, 100], [0, 100]]);
   assert.deepStrictEqual(p.options.map((o) => o.id), ['fold']);
+});
+
+test('folded cards carry the drawings for opening from the right: fold on the cover\'s right edge, the printed page inside on the left', () => {
+  const { PRODUCTS } = require('../src/products');
+  const [front, back] = PRODUCTS.find((x) => x.id === 'foldedcards').sides;
+  assert.ok(front.rtlArt.svg && front.rtlArt.svg !== front.svg && !front.rtlArt.printArea, 'the cover area is centred: only the drawing changes');
+  assert.match(front.rtlArt.svg, /M358\.5 101 V409/);
+  // The inside page mirrored about the middle of the 500-wide drawing.
+  const a = back.printArea;
+  const m = back.rtlArt.printArea;
+  assert.deepStrictEqual([m.x, m.y, m.w, m.h], [500 - a.x - a.w, a.y, a.w, a.h]);
+  assert.ok(back.rtlArt.svg !== back.svg && back.rtlArt.overlay !== back.overlay);
 });
