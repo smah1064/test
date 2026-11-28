@@ -72,8 +72,9 @@ test('the wall calendar, folders and brochures place ready designs in their desi
   assert.deepStrictEqual([folder.readyZone.x, folder.readyZone.w], [0.5, 0.5], 'folder front: the right half');
   assert.deepStrictEqual([folder.readyZoneRtl.x, folder.readyZoneRtl.w], [0, 0.5], 'Arabic folder front: the left half');
   const outside = product('brochures').sides[0].printArea;
-  assert.ok(Math.abs(outside.readyZone.x - 2 / 3) < 1e-9 && Math.abs(outside.readyZone.w - 1 / 3) < 1e-9, 'brochure cover: the right-hand third');
-  assert.ok(outside.readyZoneRtl.x === 0 && Math.abs(outside.readyZoneRtl.w - 1 / 3) < 1e-9, 'Arabic brochure cover: the left-hand third');
+  // The cover is a full 100 mm panel of the 297 mm sheet (the tuck-in panel is the 97 mm one: owner, 28 Nov 2026).
+  assert.ok(Math.abs(outside.readyZone.x - 197 / 297) < 1e-9 && Math.abs(outside.readyZone.w - 100 / 297) < 1e-9, 'brochure cover: the right-hand panel');
+  assert.ok(outside.readyZoneRtl.x === 0 && Math.abs(outside.readyZoneRtl.w - 100 / 297) < 1e-9, 'Arabic brochure cover: the left-hand panel');
   assert.ok(!product('brochures').sides[1].printArea.readyZone, 'inside: the whole spread');
   // The desk calendar's design half is its whole print area (no zone needed).
   assert.ok(!product('deskcalendar').sides[0].printArea.readyZone);

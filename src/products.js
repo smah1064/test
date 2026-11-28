@@ -72,13 +72,14 @@ const APPAREL_SIZES = [
 
 const FRONT = t('Front', 'الأمام');
 
-// Folded cards: which edge the fold is on (owner, 28 Nov 2026: the customer chooses, like a booklet's binding).
+// Folded cards and tri-fold brochures: which way they open (owner, 28 Nov 2026: the customer chooses, like a
+// booklet's binding).
 // It sets how the flat sheet is laid out for the printer. Designs saved before this have no choice: fold on the left.
 const FOLD_OPTION = {
   id: 'fold',
   keepDefault: true, // always shown (cart, proof, order, admin): the printer's sheet depends on it
   name: t('Opens', 'بيتفتح'),
-  help: t('Arabic cards open from the right (the fold is on the right), English ones from the left.', 'الكروت العربي بتتفتح من اليمين (الطيّة على اليمين) والإنجليزي من الشمال.'),
+  help: t('Arabic ones open from the right, English ones from the left: it sets where the cover and the folds go.', 'العربي بيتفتح من اليمين والإنجليزي من الشمال: ده بيحدد مكان الغلاف والطيّات.'),
   choices: [
     { id: 'right', name: t('From the right (Arabic)', 'من اليمين (عربي)'), price: 0 },
     { id: 'left', name: t('From the left (English)', 'من الشمال (إنجليزي)'), price: 0 },
@@ -1920,7 +1921,30 @@ const TRIFOLD_SVG = sv(
     '<path d="M280 494 L330 504 L330 584 L280 574 Z" fill="{{C}}" stroke="{{L}}" stroke-width="2" stroke-linejoin="round"/>'
 );
 // Outside: ready designs on the front cover, the right-hand third (the left-hand one for Arabic brochures).
-const TRIFOLD_COVER = { readyZone: { x: 2 / 3, y: 0, w: 1 / 3, h: 1 }, readyZoneRtl: { x: 0, y: 0, w: 1 / 3, h: 1 } };
+// The panel that tucks inside is 2 mm narrower than the other two (owner, 28 Nov 2026), and which one it is
+// depends on which way the brochure opens (the `fold` option): English, the cover is the right-hand third of the
+// outside and the sheet is 97 | 100 | 100 mm; Arabic, the cover is the left-hand third and it is 100 | 100 | 97.
+// The inside is the mirror of the outside. `overlay` / `folds` / `readyZone` are the English ones, the *Rtl ones
+// the Arabic ones; a design saved before the choice existed keeps equal thirds in its printer's sheet.
+const TRIFOLD_MM = 297;
+const TRIFOLD_NARROW = [97, 197]; // fold lines, mm from the left, when the narrow panel is the left one
+const TRIFOLD_WIDE = [100, 200]; // ...when it is the right one
+const TRIFOLD_COVER = { readyZone: { x: 197 / TRIFOLD_MM, y: 0, w: 100 / TRIFOLD_MM, h: 1 }, readyZoneRtl: { x: 0, y: 0, w: 100 / TRIFOLD_MM, h: 1 } };
+const trifoldFolds = (mm) => {
+  const xs = mm.map((v) => Math.round((40 + (v / TRIFOLD_MM) * 420) * 10) / 10);
+  return sv(
+    `<path d="${xs.map((x) => `M${x} 150 V447`).join(' ')}" stroke="#7d838c" stroke-width="1.5" stroke-dasharray="7 6" opacity=".8"/>` +
+      `<path d="${xs.map((x) => `M${x} 138 V146 M${x} 451 V459`).join(' ')}" stroke="#7d838c" stroke-width="2"/>`
+  );
+};
+const TRIFOLD_FOLDS_NARROW_LEFT = trifoldFolds(TRIFOLD_NARROW);
+const TRIFOLD_FOLDS_NARROW_RIGHT = trifoldFolds(TRIFOLD_WIDE);
+const trifoldSide = (outside) => ({
+  overlay: outside ? TRIFOLD_FOLDS_NARROW_LEFT : TRIFOLD_FOLDS_NARROW_RIGHT,
+  overlayRtl: outside ? TRIFOLD_FOLDS_NARROW_RIGHT : TRIFOLD_FOLDS_NARROW_LEFT,
+  folds: (outside ? TRIFOLD_NARROW : TRIFOLD_WIDE).map((v) => v / TRIFOLD_MM),
+  foldsRtl: (outside ? TRIFOLD_WIDE : TRIFOLD_NARROW).map((v) => v / TRIFOLD_MM),
+});
 const TRIFOLD_FOLDS = sv(
   '<path d="M180 150 V447 M320 150 V447" stroke="#7d838c" stroke-width="1.5" stroke-dasharray="7 6" opacity=".8"/>' +
     '<path d="M180 138 V146 M320 138 V146 M180 451 V459 M320 451 V459" stroke="#7d838c" stroke-width="2"/>'
@@ -2163,6 +2187,7 @@ PRODUCTS.push(
   {
     id: 'brochures',
     category: 'business',
+    options: [FOLD_OPTION],
     name: t('Tri-fold Brochures', 'بروشورات 3 طيّات'),
     // ("Colour" read wrong for paper, fabric or a finish: QA 26 Nov.)
     colorLabel: t('Paper', 'الورق'),
@@ -2172,8 +2197,8 @@ PRODUCTS.push(
     colors: [{ id: 'satin', name: t('Satin white', 'أبيض ساتان'), hex: '#ffffff' }, { id: 'gloss', name: t('Glossy white', 'أبيض لامع'), hex: '#ffffff' }],
     sizes: qty([['1', '1 brochure', 'بروشور واحد', -475, SMALL], ['10', '10 brochures', '10 بروشورات', -400, SMALL], ['25', '25 brochures', '25 بروشور', -340, SMALL], ['100', '100 brochures', '100 بروشور', 0], ['250', '250 brochures', '250 بروشور', 350], ['500', '500 brochures', '500 بروشور', 750], ['1000', '1000 brochures', '1000 بروشور', 1400]]),
     sides: [
-      { id: 'front', name: t('Outside', 'من بره'), svg: TRIFOLD_SVG, overlay: TRIFOLD_FOLDS, printArea: { ...TRIFOLD, ...TRIFOLD_COVER }, printWidthIn: cmIn(29.7) },
-      { id: 'back', name: t('Inside', 'من جوه'), svg: TRIFOLD_SVG, overlay: TRIFOLD_FOLDS, printArea: { ...TRIFOLD }, printWidthIn: cmIn(29.7) },
+      { id: 'front', name: t('Outside', 'من بره'), svg: TRIFOLD_SVG, ...trifoldSide(true), printArea: { ...TRIFOLD, ...TRIFOLD_COVER }, printWidthIn: cmIn(29.7) },
+      { id: 'back', name: t('Inside', 'من جوه'), svg: TRIFOLD_SVG, ...trifoldSide(false), printArea: { ...TRIFOLD }, printWidthIn: cmIn(29.7) },
     ],
     cardArt: withArt(
       '<rect x="40" y="150" width="140" height="297" fill="#e7f5ff"/><rect x="180" y="150" width="140" height="297" fill="#ffffff"/><rect x="320" y="150" width="140" height="297" fill="#1c7ed6"/>' +
