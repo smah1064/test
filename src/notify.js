@@ -157,7 +157,9 @@ function itemLine(it, lang) {
   const t = L[lang];
   const name = (v) => tr(v, lang);
   const photoset = it.kind === 'photoset';
-  const sides = photoset ? '' : (it.sides || []).map((s) => name(s && s.name)).filter(Boolean).join(t.sides);
+  // A plain item (sold unprinted, kind 'blank'): no print side, and pieces rather than copies (QA 28 Nov).
+  const blank = it.kind === 'blank';
+  const sides = photoset || blank ? '' : (it.sides || []).map((s) => name(s && s.name)).filter(Boolean).join(t.sides);
   const lines = Array.isArray(it.quantities) ? it.quantities.filter((l) => l && Number(l.qty) > 0) : [];
   const parts = [name(it.productName)];
   if (lines.length) {
@@ -176,7 +178,7 @@ function itemLine(it, lang) {
     parts.push(sides);
   } else {
     parts.push(it.color && name(it.color.name), it.size && name(it.size.label), sides);
-    if (!it.merge && Number(it.copies) > 1) parts.push(t.copies(Number(it.copies)));
+    if (!it.merge && Number(it.copies) > 1) parts.push(blank ? t.pieces(Number(it.copies)) : t.copies(Number(it.copies)));
   }
   if (it.merge && Number(it.merge.count) > 0) parts.push(t.names(Number(it.merge.count)));
   return parts.filter(Boolean).join(' · ');
@@ -581,4 +583,4 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
   }
 }
 
-module.exports = { orderLink, status, orderPlaced, orderShipped, proofMessage, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+module.exports = { itemLine, orderLink, status, orderPlaced, orderShipped, proofMessage, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
