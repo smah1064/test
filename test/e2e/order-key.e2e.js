@@ -179,7 +179,8 @@ test('an owner\'s team view: amounts, the invoice, and the customer\'s link to p
   await tab.click('[data-act="copy-customer"]');
   await tab.waitForFunction(() => document.body.innerText.includes("Customer's link copied"));
   const copied = await tab.evaluate(() => navigator.clipboard.readText());
-  assert.ok(copied.endsWith(`/order?id=${order.id}&k=${order.key}`), copied);
+  // (An English order's link opens in English: &lang=en. QA #18.)
+  assert.ok(new RegExp(`/order\\?id=${order.id}&k=${order.key}(&lang=en)?$`).test(copied), copied);
   const teamUrl = tab.url();
   // The team's invoice.
   await tab.click('.order-actions a');
