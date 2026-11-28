@@ -41,6 +41,13 @@ paid and the extra to the wallet); the states "no screenshot yet", "paid" (who r
 it"), "cancelled by itself" ("reopen and record the transfer" / "save it as credit"); the customer's wallet in the
 Customers tab; a settings card for the wallet number, the InstaPay address and the hold hours.
 
+Decided by the owner for the dashboard side (28 Nov): the screens are OK; **team members the owners choose** may
+confirm payments, and **who confirmed is logged next to it**; **no correcting an amount afterwards**: instead the
+person **confirms the amount** before it is recorded, and an amount **more than 10% over the amount due needs an
+owner's approval**; **only owners** may add or correct a customer's credit by hand. (States `confirm` and
+`approval` in `dashboard/draw.js`.) Open: what counts while an over-10% amount waits for approval; how he hears
+that a transfer is waiting.
+
 ## Still open with the owner
 
 Which payment company.

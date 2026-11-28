@@ -12,9 +12,5 @@ async function side(out, items, W, H) {
   await sharp({ create: { width: x, height: H + 54 + 2 * G, channels: 3, background: '#d9d9d3' } }).composite(tiles).jpeg({ quality: 88 }).toFile(path.join(__dirname, out)); console.log(out);
 }
 (async () => {
-  await stack('dash-1-checking.jpg', [['top.desk.ar.png', 'A line at the top of "All orders" when payments need you'], ['check.desk.ar.png', '1. A transfer to check: the full amount'], ['less.desk.ar.png', '2. You type less than the total'], ['more.desk.ar.png', '3. You type more than the total']], 1174);
-  await stack('dash-2-other-states.jpg', [['waiting.desk.ar.png', '4. No screenshot yet (you can still record money that arrived)'], ['paid.desk.ar.png', '5. Paid'], ['expired.desk.ar.png', '6. Cancelled by itself after 24 hours']], 1174);
-  await stack('dash-3-wallet-settings.jpg', [['wallet.desk.ar.png', '7. Customers tab: the customer\'s wallet'], ['settings.desk.ar.png', '8. Settings: your transfer details and the 24 hours']], 1160);
-  await stack('dash-en.jpg', [['check.desk.en.png', 'The same in English']], 1174);
-  await side('dash-phone.jpg', [['check.m360.ar.png', 'On your phone: a transfer to check'], ['less.m360.ar.png', 'On your phone: less than the total']], 688, 1400);
+  await stack('dash-4-confirm-approval.jpg', [['confirm.desk.ar.png', 'After pressing "Received": one more confirmation, no changing afterwards'], ['approval.desk.ar.png', 'A team member types more than 10% over the amount due'], ['paid.desk.ar.png', 'Paid: who confirmed it is recorded'], ['wallet.desk.ar.png', 'Wallet: only owners add or correct credit']], 1174);
 })();
