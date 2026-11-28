@@ -459,6 +459,25 @@
    * The names are the shades of src/embroidery.js THREADS (js/i18n-admin-threads.js); an item keeps the English one.
    */
   const threadName = (c) => (c && hasStr('thread.' + c.name) ? t('thread.' + c.name) : String((c && c.name) || ''));
+  /** An embroidery's stitch facts: stitches, threads, size and what to check (the queue's details and Review). */
+  function embFacts(item) {
+    if (!item.emb) return '';
+    return `
+          <div><strong>${esc(listed(t('admin.embSummary', { n: POD.num(item.emb.stitches), c: POD.plural('emb.threads', item.emb.colors.length), w: item.emb.widthMm, h: item.emb.heightMm })))}</strong></div>
+          <ol class="emb-threads">${item.emb.colors.map((c) => `<li><span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(c.hex)}"></span> ${esc(threadName(c))} <span class="muted">(<bdi dir="ltr">${esc(c.hex)}</bdi>${SEP()}${esc(POD.num(c.stitches))})</span></li>`).join('')}</ol>
+          ${(item.emb.warnings || []).filter((w) => w !== 'empty').map((w) => `<div class="small" style="color:var(--warn)">⚠ ${esc(t('admin.embWarn.' + w))}</div>`).join('')}`;
+  }
+  /**
+   * Review: an embroidery job's stitches before the decision (they were offered only in the queue, after approval:
+   * the "may lose detail" warning came when the customer could no longer be asked. QA #12): the facts above, the
+   * stitch preview and the DST of the embroidered side.
+   */
+  function rvEmbroidery(item) {
+    if (!item.emb) return '';
+    const side = (item.sides || []).find((sd) => sd.process === 'embroidery' && sd.printUrl) || (item.sides || []).find((sd) => sd.printUrl);
+    const btn = (f, primary) => (side ? `<button class="btn btn-sm${primary ? ' btn-primary' : ''}" type="button" data-download="${esc(side.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}</button>` : '');
+    return `<section class="rv-emb" data-rv-emb><h4>${esc(t('admin.emb'))}</h4>${embFacts(item)}<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${btn('stitches', true)}${btn('dst')}</div></section>`;
+  }
   function spec(item) {
     const c = item.customer;
     return `
@@ -467,11 +486,7 @@
         <dt>${esc(t('admin.spec.product'))}</dt><dd>${esc(tr(item.productName))}</dd>
         ${hasQty(item) ? `<dt>${esc(t('adminQty.title'))}</dt><dd class="qty-dd">${qtyTable(item)}</dd>` : `<dt>${esc(t('admin.spec.colourSize'))}</dt><dd>${esc(tr(item.color.name))} <span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(item.color.hex)}"></span>${SEP()}${esc(tr(item.size.label))}</dd>`}
         ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : item.sides.map((s) => `<dt>${esc(t('admin.spec.print', { side: tr(s.name) }))}</dt><dd><bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
-        ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>
-          <div><strong>${esc(listed(t('admin.embSummary', { n: POD.num(item.emb.stitches), c: POD.plural('emb.threads', item.emb.colors.length), w: item.emb.widthMm, h: item.emb.heightMm })))}</strong></div>
-          <ol class="emb-threads">${item.emb.colors.map((c) => `<li><span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(c.hex)}"></span> ${esc(threadName(c))} <span class="muted">(<bdi dir="ltr">${esc(c.hex)}</bdi>${SEP()}${esc(POD.num(c.stitches))})</span></li>`).join('')}</ol>
-          ${(item.emb.warnings || []).filter((w) => w !== 'empty').map((w) => `<div class="small" style="color:var(--warn)">⚠ ${esc(t('admin.embWarn.' + w))}</div>`).join('')}
-        </dd>` : ''}
+        ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>${embFacts(item)}</dd>` : ''}
         ${item.merge ? `<dt>${esc(t('admin.mergeCopies'))}</dt><dd><strong>${esc(t('admin.mergeSpec', { n: POD.num(item.merge.count), cols: item.merge.columns.join(', ') }))}</strong></dd>` : ''}
         ${item.pattern ? `<dt>${esc(t('admin.pattern'))}</dt><dd><strong>${esc(t('admin.patternSpec', { tile: item.pattern.tileCm, repeat: t('pat.' + item.pattern.repeat), w: item.pattern.fabricCm[0], h: item.pattern.fabricCm[1] }))}</strong></dd>` : ''}
         ${item.process ? `<dt>${esc(t('admin.method'))}</dt><dd>
@@ -2964,9 +2979,10 @@
           <section class="rv-proof">
             <h3>${esc(t('rv.proof'))} ${proof.version ? `<span class="pill queued">${esc(t('rv.version', { v: proof.version }))}</span>` : ''}</h3>
             <dl class="rv-facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
+            ${rvEmbroidery(item)}
             ${proof.pages && proof.pages.length ? rvPages(proof.pages) : ''}
             <div class="rv-mockups">${sides.filter((s) => s.previewUrl).map((s) => `<figure><img src="${esc(s.previewUrl)}" alt="" loading="lazy" data-zoom="${esc(JSON.stringify([s.previewUrl]))}"><figcaption>${esc(t('rv.mockup'))} · ${esc(tr(s.name))}</figcaption></figure>`).join('')}</div>
-            ${sides.map((s) => rvArtwork(s)).join('')}
+            ${sides.map((s) => rvArtwork(s, item.emb || proof.method === 'embroidery' ? color.hex : '')).join('')}
             <p class="rv-screen-note small">${esc(t('rv.screenNote'))}</p>
           </section>
           <div class="rv-aside">
@@ -2992,7 +3008,8 @@
    * keeps its sizes in 0-9, see cm above. In the page's direction too: "١٢٠٠ × ١٦٠٠" forced left to right reads
    * 1600 × 1200.)
    */
-  function rvArtwork(s) {
+  // (ground: the garment's colour behind an embroidery's artwork; a white name on the checkerboard couldn't be seen. QA #12.)
+  function rvArtwork(s, ground = '') {
     const b = Number(s.bleedIn) || 0;
     const safe = Number(s.safeIn) || 0;
     const w = Number(s.widthIn) || 0;
@@ -3001,7 +3018,7 @@
     const H = h + 2 * b || 1;
     const r = (x, y, rw, rh, cls) => `<rect class="${cls}" x="${x}" y="${y}" width="${Math.max(0, rw)}" height="${Math.max(0, rh)}" vector-effect="non-scaling-stroke"/>`;
     const board = s.artworkUrl ? `
-      <div class="rv-board" style="aspect-ratio:${W} / ${H};width:min(100%, ${Math.max(120, Math.round((340 * W) / H))}px)">
+      <div class="rv-board" style="aspect-ratio:${W} / ${H};width:min(100%, ${Math.max(120, Math.round((340 * W) / H))}px)${/^#[0-9a-f]{3,8}$/i.test(ground || '') ? `;background:${ground}` : ''}">
         <img src="${esc(s.artworkUrl)}" alt="${esc(t('rv.artwork', { side: tr(s.name) }))}" loading="lazy">
         <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${r(b, b, w, h, 'rv-trim')}${safe ? r(b + safe, b + safe, w - 2 * safe, h - 2 * safe, 'rv-safe') : ''}</svg>
       </div>
