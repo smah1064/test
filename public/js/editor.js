@@ -7401,6 +7401,34 @@
     try { return sessionStorage.getItem('pod-admin-token') || ''; } catch (e) { return ''; }
   }
   /** The shop's edit: the note, then "to the customer" or "print without asking". Resolves { print, note } or null. */
+  /**
+   * What the print check found, asked in the shop's own sheet before the design goes on (QA #25): each point listed,
+   * "Go back and fix" first, "Add to cart anyway" second. True to go on.
+   */
+  function askChecks(problems) {
+    const box = $('check-ask');
+    const kind = st.shopEdit ? '.shopEdit' : st.revise ? '.revise' : '';
+    $('check-ask-title').textContent = t('checkAsk.title' + kind);
+    $('check-ask-add').textContent = t('checkAsk.add' + kind);
+    $('check-ask-list').innerHTML = problems.map((p) => `<li>${esc(String(p).replace(/^•\s*/, ''))}</li>`).join('');
+    box.hidden = false;
+    $('check-ask-fix').focus();
+    return new Promise((resolve) => {
+      const done = (v) => {
+        box.hidden = true;
+        box.removeEventListener('click', onClick);
+        document.removeEventListener('keydown', onKey);
+        resolve(v);
+      };
+      const onKey = (e) => { if (e.key === 'Escape') done(false); };
+      const onClick = (e) => {
+        if (e.target === box || e.target.closest('#check-ask-fix')) return done(false);
+        if (e.target.closest('#check-ask-add')) done(true);
+      };
+      box.addEventListener('click', onClick);
+      document.addEventListener('keydown', onKey);
+    });
+  }
   function askShopEdit() {
     const box = $('shop-edit-ask');
     if (!box) return Promise.resolve(null);
@@ -7579,12 +7607,18 @@
       const clientChecks = []; // the same checks, kept with the design for the proof and the shop
       const stops = []; // what can't be ordered as it is (more letters than the size is sold for, letters too small)
       let overlapAt = null; // print and embroidery on top of each other: not sent
+      let blankSides = 0; // sides where everything is outside the area (nothing would print)
       for (const s of sides) {
         await showSide(s.id);
         const issues = checkIssues();
         if (!overlapAt && issues.some((i) => i.overlap)) overlapAt = s.id;
         issues.forEach((i) => problems.push(`• ${tr(s.name)}: ${t(i.key === 'check.outside' ? 'check.outsideList' : i.key, { ...i.params, dpi: i.params.dpi, pt: i.params.pt })}`));
         issues.filter((i) => i.key === 'check.tooManyPieces' || i.key === 'check.lettersSmall').forEach((i) => stops.push(t(i.key, i.params)));
+        // Nothing of this side would print (everything on it is outside its area): counted, and a piece with nothing to
+        // print at all is not added, not asked (QA #25: one OK put a blank T-shirt in the cart).
+        const outside = new Set(issues.filter((i) => i.key === 'check.outside' && i.obj).map((i) => i.obj));
+        const shown = canvas.getObjects().filter((o) => o.visible !== false && !o.excludeFromExport);
+        if (shown.length && shown.every((o) => outside.has(o))) blankSides++;
         // A name plaque (Ramadan lanterns): the name must fit inside it, in no more lines than it holds (owner, via the
         // CNC & Laser chat, 28 Nov).
         const plate = st.product.nameplate;
@@ -7639,6 +7673,7 @@
         toast(t('check.overlapStop', { side: tr(baseSide(hostOf(overlapAt)).name) }), 'error');
         return;
       }
+      if (sides.length && blankSides === sides.length) stops.push(t('check.blankStop'));
       // (Sold by the letter at the size's height: not ordered with more letters or smaller ones. QA 28 Nov.)
       if (stops.length) {
         busy(false);
@@ -7647,7 +7682,7 @@
       }
       if (problems.length) {
         busy(false);
-        if (!confirm(t(st.shopEdit ? 'shopEdit.confirm' : st.revise ? 'revise.confirm' : 'check.confirm', { list: problems.join('\n') }))) return;
+        if (!(await askChecks(problems))) return;
         busy(true, t('busy.saving'));
       }
 

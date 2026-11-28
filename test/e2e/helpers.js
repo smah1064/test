@@ -47,6 +47,23 @@ async function startServer(options = {}) {
 /** A fresh browser context (own localStorage / IndexedDB, so no drafts leak between tests), English UI. */
 async function newContext(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1 });
+  // The editor's print check before adding to the cart is the shop's own sheet (QA #25, once the browser's confirm box,
+  // which the tests accepted): answered "Add anyway" as the box was, its points kept in window.__checkAsked. A test
+  // that answers it itself sets window.__keepCheckAsk.
+  await ctx.addInitScript(() => {
+    // (Kept in sessionStorage: the cart page, opened next, reads what the editor asked.)
+    try { window.__checkAsked = JSON.parse(sessionStorage.getItem('__checkAsked') || '[]'); } catch (e) { window.__checkAsked = []; }
+    document.addEventListener('DOMContentLoaded', () => {
+      const box = document.getElementById('check-ask');
+      if (!box) return;
+      new MutationObserver(() => {
+        if (box.hidden || window.__keepCheckAsk) return;
+        window.__checkAsked.push(box.innerText);
+        try { sessionStorage.setItem('__checkAsked', JSON.stringify(window.__checkAsked)); } catch (e) { /* none */ }
+        document.getElementById('check-ask-add').click();
+      }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  });
   await ctx.addInitScript(() => {
     try {
       localStorage.setItem('pod-lang', 'en');

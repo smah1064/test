@@ -51,7 +51,8 @@ test('an unchanged sample text is flagged in the editor and on the proof; typing
         // Added as it is: the customer is asked, and the proof in the cart warns.
         await page.click('#add-to-cart');
         await page.waitForURL(/\/cart/, { timeout: 30000 });
-        assert.ok(dialogs.some((m) => m.includes(sample)), 'asked before adding');
+        // (Asked in the shop's own sheet, answered "Add anyway" by the test helper: QA #25.)
+        assert.ok((await page.evaluate(() => window.__checkAsked)).some((m) => m.includes(sample)), 'asked before adding');
         await page.waitForSelector('.cart-proof .pf-box', { timeout: 30000 });
         const cls = await page.locator('.cart-proof .pf-box').first().getAttribute('class');
         assert.match(cls, /pf-warn/);
