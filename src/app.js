@@ -7839,13 +7839,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       else if (fmt.ext === 'pdf') {
         const product = getProduct(design.productId);
         const label = `${order ? order.number + ' · ' : ''}${pickEn(design.productName)} · ${pickEn(design.size.label)} · ${pickEn(design.color.name)} · ${pickEn(side.name)} · trim ${side.widthIn} x ${side.heightIn} in${side.bleedIn ? ` + ${side.bleedIn} in bleed` : ''}${side.offsetCm ? ` · PLACEMENT moved ${placementEn(side.offsetCm)} from standard` : ''} · ${side.dpi} DPI · ${String(sideProcess(side, design, ordered, product) || '').toUpperCase()}`;
-        // (Holidays stay off until the owner has confirmed the year's moving dates.)
+        // (Holidays: the fixed and certain days only; the ones that follow the moon stay off. Owner, 28 Nov.)
         if (calendar) {
           out = await calendarGrid.calendarPdf(design.productId, png, side, {
             lang: design.lang === 'en' ? 'en' : 'ar',
             year: (design.options && design.options.year && design.options.year.id) || undefined,
             orderDate: (order && order.createdAt) || design.createdAt,
-            holidays: false,
+            holidays: 'certain',
             marks: format === 'pdf-marks', title: base, slug: label,
           });
         } else out = await (fmt.mirror ? printfiles.printPdfMirrored : printfiles.printPdf)(png, side, { marks: format === 'pdf-marks', title: base, slug: label });

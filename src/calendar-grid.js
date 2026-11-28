@@ -137,7 +137,9 @@ function monthData(year, month, lang = 'ar', { weekStart: start = weekStart(lang
   const firstWeekday = weekdayOf(year, month, 1);
   const lead = (firstWeekday - start + 7) % 7;
   const yearHolidays = holidays ? holidayData.holidaysFor(year) : { complete: false, days: [] };
-  const offDays = yearHolidays.days.filter((h) => h.month === month);
+  // `holidays: 'certain'` (owner, 28 Nov 2026): only the days whose date is sure. The holidays that follow the moon
+  // are forecasts until they are announced, and a calendar hangs on the wall all year.
+  const offDays = yearHolidays.days.filter((h) => h.month === month && !(holidays === 'certain' && h.provisional));
   // The legend: consecutive days of the same holiday become one line.
   const legend = [];
   for (const h of offDays) {
@@ -466,7 +468,7 @@ function calendarPdf(productId, art, side, opts = {}) {
   // The customer's chosen year wins; the default (see yearChoices) is only for an order without one.
   const chosen = Number(opts.year);
   const year = Number.isInteger(chosen) && chosen >= 1583 && chosen <= 9999 ? chosen : defaultYear(opts.orderDate);
-  const dataOpts = { holidays: opts.holidays !== false };
+  const dataOpts = { holidays: opts.holidays === false ? false : opts.holidays === 'certain' ? 'certain' : true };
   if (opts.weekStart !== undefined) dataOpts.weekStart = opts.weekStart;
   if (opts.weekend) dataOpts.weekend = opts.weekend;
   const months = yearData(year, lang, dataOpts);
