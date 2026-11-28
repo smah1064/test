@@ -3447,16 +3447,10 @@ const PRODUCTION = {
   couplestand: { process: 'lasercut', safeIn: 0, bleedIn: 0, model: { type: 'cutout', depthIn: 0.16, material: 'laser', stand: true } },
   woodinvite: { process: 'engrave', safeIn: 0.25, bleedIn: 0, model: { type: 'block', depthIn: 0.12, radiusIn: 0.12, material: 'laser', raised: 0.08, base: 'wood' } },
   // The Ramadan lanterns: the plaque is engraved; the 3D view shows the engraved plaque.
-  // The whole lantern in 3D, at the sizes of the workshop drawings (docs/lanterns/lanterns.json, mm). The plaque's
-  // centre and the name's centre are measured from the top of the body / of the plaque.
-  familyfanous: { process: 'engrave', safeIn: 0.08, bleedIn: 0, model: { type: 'lantern', material: 'laser', lantern: {
-    style: 'lattice', bodyMm: [116, 194], baseMm: 24, baseWMm: 134, capMm: 3, domeMm: 46, collarMm: 3, ringStemMm: 4, ringOdMm: 26,
-    plaque: { kind: 'arch', wMm: 96, hMm: 133, centerFromTopMm: 81, nameFromTopMm: 84.5 },
-  } } },
-  arabesquelantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', lantern: {
-    style: 'arch', bodyMm: [122, 188], baseMm: 26, baseWMm: 142, capMm: 6, domeMm: 52, collarMm: 3, ringStemMm: 3, ringOdMm: 22,
-    plaque: { kind: 'cartouche', wMm: 85, hMm: 70, centerFromTopMm: 109, nameFromTopMm: 35 },
-  } } },
+  // The whole lantern in 3D, built from the parts the workshop cuts (public/mockups/lanterns/, scripts/lantern-3d.js).
+  // The 3D tab is off for now (owner, 28 Nov: "disable it, will take about that later"); remove no3d to show it.
+  familyfanous: { process: 'engrave', safeIn: 0.08, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true, lantern: { data: '/mockups/lanterns/familyfanous.json' } } },
+  arabesquelantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true, lantern: { data: '/mockups/lanterns/arabesquelantern.json' } } },
   // UV DTF cup wraps (clear film, cut to each glass) and the plain glasses they go on: turned from each glass's profile.
   uvwrap16: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can16) },
   uvwrap20: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can20) },
@@ -3535,6 +3529,50 @@ OCCASIONS.forEach(([id, words], i) => {
   p.occasions = words.split(' ');
   p.occasionRank = i + 1;
 });
+
+// ---------- Search tags: what each product is MADE FOR, and what else it SUITS (owner's OK, 28 Nov) ----------
+// A search for an occasion or a season lists, after the products with the words in their names, the products made
+// for it, in the order below (the lanterns first for Ramadan), then the products that suit it, then those that only
+// mention it in their description. The words are the search's own names (SAME in the search kit), so one word finds
+// the product in both languages («فانوس», «رمضان», "ramadan"). To tag a product, add its id here.
+const MADE_FOR = {
+  ramadan: ['familyfanous', 'arabesquelantern', 'ramadanlight', 'ramadandecor', 'tablecloth'],
+  eid: ['eidenvelopes'],
+  newyear: ['calendar', 'deskcalendar'],
+  school: ['namelabels', 'pencilcase', 'lunchbag', 'notebook', 'stickersheet', 'uvdtf'],
+  birthday: ['invitations', 'caketopper', 'eventletters'],
+  wedding: ['weddingsign', 'woodinvite', 'invitations', 'tablenumbers', 'placecards'],
+  engagement: ['engrtray', 'invitations'],
+  valentine: ['couplemugs', 'couplestand'],
+  baby: ['onesie', 'namepuzzle'],
+  corporate: ['bizcards', 'letterhead', 'dlenvelopes', 'logostickers', 'idcards', 'flyers', 'brochures', 'rollup', 'banners', 'paperbags', 'invoicebook', 'certificates', 'folders', 'booklets', 'labels', 'menus', 'giftvouchers', 'windowstickers', 'acrylicnameplate', 'woodnameplate', 'shield', 'glassaward', 'qrstand'],
+};
+// What else suits a season (its ready designs, or a gift for it), on top of the occasions above.
+const SUITS = {
+  ramadan: ['quranbox', 'rehal', 'prayermat', 'calligraphy', 'calligraphypanel', 'nameart', 'doorhanger', 'favourtags', 'mug', 'cushion', 'magnets'],
+  eid: ['favourtags', 'greetingcard', 'postcards', 'wrappingpaper', 'kidstee', 'giftvouchers'],
+  christmas: ['tshirt', 'kidstee', 'hoodie', 'sweatshirt', 'kidshoodie', 'mug', 'magicmug', 'cushion', 'greetingcard', 'postcards', 'wrappingpaper'],
+  newyear: ['greetingcard', 'postcards', 'notebook', 'notepads'],
+  school: ['bookmarks', 'bottle', 'kidstee', 'kidshoodie', 'coloringbook', 'keychain', 'tote'],
+  halloween: ['tshirt', 'kidstee', 'hoodie', 'kidshoodie', 'mug', 'mousepad', 'cushion'],
+  shamelnessim: ['kidstee', 'tshirt', 'cap', 'bottle', 'tote'],
+  corporate: ['polo', 'mug', 'tumbler', 'engrpen', 'notebook', 'notepads', 'deskcalendar', 'tote', 'cap', 'engrcardholder', 'calendar'],
+};
+for (const [occ, ids] of Object.entries(MADE_FOR)) {
+  ids.forEach((id, i) => {
+    const p = PRODUCTS.find((x) => x.id === id);
+    if (!p) return;
+    p.madeFor = [...(p.madeFor || []), occ];
+    p.madeRank = { ...(p.madeRank || {}), [occ]: i + 1 };
+  });
+}
+// (A product made for an occasion suits it too: both lists become its `occasions`.)
+for (const table of [MADE_FOR, SUITS]) {
+  for (const [occ, ids] of Object.entries(table)) for (const id of ids) {
+    const p = PRODUCTS.find((x) => x.id === id);
+    if (p && !(p.occasions || []).includes(occ)) p.occasions = [...(p.occasions || []), occ];
+  }
+}
 
 // ---------- Embroidery ----------
 // Garments, caps, totes and aprons can be embroidered instead of printed: a

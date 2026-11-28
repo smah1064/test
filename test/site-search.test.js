@@ -148,7 +148,10 @@ test('gift words: «هدية عيد ميلاد» / "birthday gift" list the mug,
 test('occasion words find the gifts in either language (they found nothing before)', () => {
   const firstThree = (q, want) => assert.deepStrictEqual(ids(q).slice(0, want.length), want, `${q}: ${ids(q).slice(0, 6)}`);
   for (const q of ['عيد الأم', 'عيد الام', "mother's day", 'هدية عيد الأم', 'هدية لأمي']) firstThree(q, ['mug', 'tshirt', 'cushion']);
-  for (const q of ['عيد الحب', 'فالنتاين', 'valentine', "valentine's day", 'هدية عيد الحب']) firstThree(q, ['mug', 'tshirt', 'cushion']);
+  // Valentine's Day: what is made for it first (the couple mugs and the couple stand; search tags, 28 Nov), then the
+  // gifts; a gift for it lists the gifts.
+  for (const q of ['عيد الحب', 'فالنتاين', 'valentine', "valentine's day"]) firstThree(q, ['couplemugs', 'couplestand', 'mug']);
+  firstThree('هدية عيد الحب', ['mug', 'tshirt', 'cushion']);
   for (const q of ['تخرج', 'هدية تخرج', 'graduation gift']) assert.ok(['mug', 'tshirt', 'keychain'].every((id) => ids(q).includes(id)), q);
   firstThree('هدية تخرج', ['mug', 'tshirt', 'magicmug']);
   // A new baby: the baby onesie (a baby in its name) first, then the cushion and the photo album.
@@ -198,5 +201,5 @@ test('the occasions are data on the products (src/products.js), in their order',
   }
   // Nothing about the invitations or the wrapping paper is a "gift" of their own: they come after the gifts.
   assert.ok(!byId.invitations.occasions.includes('gift'));
-  assert.ok(!byId.wrappingpaper.occasions);
+  assert.ok(!(byId.wrappingpaper.occasions || []).includes('gift'));
 });

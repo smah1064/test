@@ -62,7 +62,7 @@ test('UV DTF wraps: clear glass in 3D, the design on it', { timeout: 120000 }, a
   }
 });
 
-test('lanterns: the whole lantern in 3D, glowing, with the name on its plaque', { timeout: 120000 }, async () => {
+test('lanterns: 3D tab hidden for now; the whole lantern still builds, glowing, with the name on its plaque', { timeout: 120000 }, async () => {
   for (const id of ['familyfanous', 'arabesquelantern']) {
     const ctx = await newContext(browser);
     try {
@@ -76,7 +76,9 @@ test('lanterns: the whole lantern in 3D, glowing, with the name on its plaque', 
       });
       await page.click('#preview-open');
       await page.waitForSelector('#pv:not([hidden])');
-      assert.ok(await page.isVisible('[data-pv-tab="3d"]'), `${id}: a 3D tab`);
+      // The 3D tab is off for now (owner, 28 Nov): customers don't see it. The model itself still builds.
+      assert.ok(await page.isHidden('[data-pv-tab="3d"]'), `${id}: no 3D tab for now`);
+      await page.evaluate(() => { const b = document.querySelector('[data-pv-tab="3d"]'); b.hidden = false; });
       await page.evaluate(() => { document.getElementById('pv-spin').checked = false; });
       await page.click('[data-pv-tab="3d"]');
       await page.waitForFunction(() => { const el = document.getElementById('pv-3d'); return el && el.__pod3d && el.querySelector('canvas'); }, null, { timeout: 30000 });

@@ -1404,4 +1404,4 @@ if (require.main === module) {
   } catch (e) { console.error(e.message); process.exit(1); }
 }
 
-module.exports = { generate, parseArgs, validateDxf, minGap, DEFAULTS, MODELS, elevationSvg, latticeHoles };
+module.exports = { generate, build, simplifyClosed, parseArgs, validateDxf, minGap, DEFAULTS, MODELS, elevationSvg, latticeHoles };
