@@ -1217,6 +1217,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!item.approval) return true; // orders from before approvals existed
     return item.approval.proofHash === proofHashOf(d);
   }
+  /** The proof link's language: an English order's proof opens in English where no language was chosen yet (QA #18). */
+  const langParam = (order) => (order && order.lang === 'en' ? '&lang=en' : '');
   /** A link the customer can open to approve a new proof (kept on the item until used). */
   function newProofLink(item) {
     item.proofToken = crypto.randomBytes(18).toString('base64url');
@@ -1284,7 +1286,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const orderLink = notify.orderLink(siteOf(req), order);
     // (The customer's proof link carries the order's key: "back to my order" works from any phone. The shop's
     // own copy of the proof link, in Review, has no key.)
-    const link = item.proofToken ? `${siteOf(req)}/proof?t=${item.proofToken}${order.linkKey ? `&k=${order.linkKey}` : ''}` : orderLink;
+    const link = item.proofToken ? `${siteOf(req)}/proof?t=${item.proofToken}${order.linkKey ? `&k=${order.linkKey}` : ''}${langParam(order)}` : orderLink;
     Promise.resolve().then(() => notify.proofMessage(order, item, { kind, note, link, orderLink, siteUrl: siteOf(req) }))
       .then((r) => {
         item.proofEmails = [...(item.proofEmails || []), { kind, at: new Date().toISOString(), ...(r || {}) }].slice(-10);
@@ -1298,7 +1300,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return {
       ...adminItem(order, item, order.items.indexOf(item)),
       proof: d ? await proofFor(d, item) : null,
-      proofLink: item.proofToken ? `/proof?t=${item.proofToken}` : null,
+      proofLink: item.proofToken ? `/proof?t=${item.proofToken}${langParam(order)}` : null,
       // The shop's edit waiting for an owner to say it prints without asking (so nobody edits it twice meanwhile).
       ...(() => {
         const a = (store.db.approvals || []).find((x) => x.status === 'pending' && x.action === 'POST /api/admin/items/:itemId/shop-edit/print' && String(x.path || '').includes(`/items/${item.id}/`));
@@ -1683,7 +1685,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!item.proofToken) newProofLink(item);
     store.save();
     tellCustomer(order, item, 'proof', (item.review && item.review.note) || '', req);
-    res.json({ proofLink: `/proof?t=${item.proofToken}` });
+    res.json({ proofLink: `/proof?t=${item.proofToken}${langParam(order)}` });
   });
 
   // ---------- The shop edits the customer's design itself (owner's request, 25 Nov) ----------

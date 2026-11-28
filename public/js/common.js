@@ -14,8 +14,10 @@
       return null;
     }
   }
-  // Arabic by default; the shopper's choice is remembered.
-  let lang = storedLang() === 'en' ? 'en' : 'ar';
+  // Arabic by default; the shopper's choice is remembered. A link the shop sends for an English order (?lang=en: the
+  // order and proof links) opens in English where no language was chosen yet (QA #18).
+  const linkLang = (() => { try { return new URLSearchParams(location.search).get('lang'); } catch (e) { return null; } })();
+  let lang = (storedLang() || linkLang) === 'en' ? 'en' : 'ar';
 
   function applyDir() {
     document.documentElement.lang = lang;

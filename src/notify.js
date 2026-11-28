@@ -324,7 +324,8 @@ async function sendWhatsApp(cfg, text) {
 function orderLink(base, order, page = 'order') {
   if (!base || !order || !order.id) return '';
   const b = String(base).replace(/\/+$/, '');
-  return `${b}/${page}?id=${encodeURIComponent(order.id)}${order.linkKey ? `&k=${encodeURIComponent(order.linkKey)}` : ''}`;
+  // (An English order's link opens in English in a browser that hasn't chosen a language yet. QA #18.)
+  return `${b}/${page}?id=${encodeURIComponent(order.id)}${order.linkKey ? `&k=${encodeURIComponent(order.linkKey)}` : ''}${order.lang === 'en' ? '&lang=en' : ''}`;
 }
 
 /** Send every configured notification for a new order. Returns a result per channel. */

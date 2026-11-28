@@ -97,7 +97,7 @@ test('fixed by the shop: the new file goes to the customer with a note of what c
   const after = await rep.json();
   assert.strictEqual(after.status, 'awaiting_approval');
   // The proof page shows the note; the history has it too.
-  const t = after.proofLink.split('t=')[1];
+  const t = new URLSearchParams(after.proofLink.split('?')[1]).get('t');
   const proof = await (await fetch(`${base}/api/proofs/${t}`)).json();
   assert.strictEqual(proof.note, note);
   const pub = await (await fetch(`${base}/api/orders/${o.id}?k=${o.key}`)).json();
