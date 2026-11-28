@@ -3447,16 +3447,9 @@ const PRODUCTION = {
   couplestand: { process: 'lasercut', safeIn: 0, bleedIn: 0, model: { type: 'cutout', depthIn: 0.16, material: 'laser', stand: true } },
   woodinvite: { process: 'engrave', safeIn: 0.25, bleedIn: 0, model: { type: 'block', depthIn: 0.12, radiusIn: 0.12, material: 'laser', raised: 0.08, base: 'wood' } },
   // The Ramadan lanterns: the plaque is engraved; the 3D view shows the engraved plaque.
-  // The whole lantern in 3D, at the sizes of the workshop drawings (docs/lanterns/lanterns.json, mm). The plaque's
-  // centre and the name's centre are measured from the top of the body / of the plaque.
-  familyfanous: { process: 'engrave', safeIn: 0.08, bleedIn: 0, model: { type: 'lantern', material: 'laser', lantern: {
-    style: 'lattice', bodyMm: [116, 194], baseMm: 24, baseWMm: 134, capMm: 3, domeMm: 46, collarMm: 3, ringStemMm: 4, ringOdMm: 26,
-    plaque: { kind: 'arch', wMm: 96, hMm: 133, centerFromTopMm: 81, nameFromTopMm: 84.5 },
-  } } },
-  arabesquelantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', lantern: {
-    style: 'arch', bodyMm: [122, 188], baseMm: 26, baseWMm: 142, capMm: 6, domeMm: 52, collarMm: 3, ringStemMm: 3, ringOdMm: 22,
-    plaque: { kind: 'cartouche', wMm: 85, hMm: 70, centerFromTopMm: 109, nameFromTopMm: 35 },
-  } } },
+  // The whole lantern in 3D, built from the parts the workshop cuts (public/mockups/lanterns/, scripts/lantern-3d.js).
+  familyfanous: { process: 'engrave', safeIn: 0.08, bleedIn: 0, model: { type: 'lantern', material: 'laser', lantern: { data: '/mockups/lanterns/familyfanous.json' } } },
+  arabesquelantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', lantern: { data: '/mockups/lanterns/arabesquelantern.json' } } },
   // UV DTF cup wraps (clear film, cut to each glass) and the plain glasses they go on: turned from each glass's profile.
   uvwrap16: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can16) },
   uvwrap20: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can20) },
