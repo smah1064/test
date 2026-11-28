@@ -505,6 +505,16 @@
     return html;
   }
 
+  /**
+   * UV extras (print production, 28 Nov): a sticker read through the glass goes as the mirrored files only (the plain
+   * PDF would print the wrong way round); a white-backed piece also gets its white-ink layer.
+   */
+  function uvFormats(item, list) {
+    let out = list;
+    if (item.mirrored) out = ['pdf-mirror', 'png-mirror', ...out.filter((f) => !['pdf', 'pdf-marks', 'png', 'png-mirror', 'tiff'].includes(f))];
+    if (item.uvWhite && !out.includes('uv-white')) out = [...out, 'uv-white'];
+    return out;
+  }
   const RECOMMENDED = { dtg: 'png', dtf: 'dtf-film', sublimation: 'png-mirror', uv: 'pdf', paper: 'pdf-marks', canvas: 'pdf', textile: 'png', embroidery: 'dst', engrave: 'laser-svg', lasercut: 'laser-svg', cnc: 'laser-svg' };
   const FORMATS_BY_METHOD = {
     dtg: ['png', 'dtg-white', 'pdf', 'tiff'],
@@ -549,8 +559,8 @@
     // Embroidered chest with a printed back: each side gets the files for how it is made.
     const proc = s.process || item.process;
     // A tapered cup (made from measurements): the design bent to the cup's fan comes first; the flat files stay below.
-    const rec = s.fan ? 'fan-pdf' : RECOMMENDED[proc] || 'png';
-    const formats = (s.fan ? ['fan-pdf', 'fan-png', 'fan-mirror'] : []).concat(item.raised ? ['layers-svg', 'letters-svg'] : []).concat(FORMATS_BY_METHOD[proc] || ['png', 'pdf', 'pdf-marks', 'png-mirror', 'tiff']).concat(s.hasSvg ? ['svg'] : []);
+    const rec = s.fan ? 'fan-pdf' : item.mirrored && proc === 'uv' ? 'pdf-mirror' : RECOMMENDED[proc] || 'png';
+    const formats = (s.fan ? ['fan-pdf', 'fan-png', 'fan-mirror'] : []).concat(item.raised ? ['layers-svg', 'letters-svg'] : []).concat(proc === 'uv' ? uvFormats(item, FORMATS_BY_METHOD.uv) : FORMATS_BY_METHOD[proc] || ['png', 'pdf', 'pdf-marks', 'png-mirror', 'tiff']).concat(s.hasSvg && !(item.mirrored && proc === 'uv') ? ['svg'] : []);
     // Name list: every copy with its own name. Shown once (with the first side); the side files below show copy 1.
     const mergeBlock = item.merge && item.sides[0] === s ? `
       <div class="print-files-block">
@@ -604,7 +614,8 @@
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
     if (item.paged) return ['booklet-imposed', 'booklet-pdf', ...(item.pdfSource ? ['source-pdf'] : []), 'preview-pdf'];
     const more = procs.flatMap((p) => FORMATS_BY_METHOD[p] || ['png', 'pdf-marks', 'png-mirror', 'tiff']).concat(item.sides.some((sd) => sd.hasSvg) ? ['svg'] : []);
-    return [...new Set(['pdf', 'preview-pdf', ...more, ...(item.pattern ? ['repeat'] : [])])];
+    const all = [...new Set(['pdf', 'preview-pdf', ...more, ...(item.pattern ? ['repeat'] : [])])];
+    return procs.includes('uv') ? uvFormats(item, all).filter((f) => !(item.mirrored && f === 'svg')) : all;
   }
   function sendDefaults(item) {
     const houseId = (housesData && (housesData.productHouses[item.productId] || (housesData.houses[0] && housesData.houses[0].id))) || '';
@@ -620,7 +631,7 @@
     // the wrong way round on the transfer. Tester 1, 26 Nov.)
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
     const transfer = !item.kind && !item.merge && procs.length === 1 && ['sublimation', 'dtf'].includes(procs[0]) ? RECOMMENDED[procs[0]] : null;
-    const main = item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-imposed'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || printPdfKey(item)] : [])];
+    const main = item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-imposed'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : printPdfKey(item))] : []), ...(item.uvWhite ? ['uv-white'] : [])];
     return { houseId, channel: house ? house.prefer : 'email', formats: new Set([...main, 'preview-pdf'].filter((f) => offered.includes(f))), note: '', msg: '', busy: false };
   }
   const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
