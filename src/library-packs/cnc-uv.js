@@ -12,7 +12,7 @@
 // Names, dates and companies are samples the customer replaces (sampleName: the design page
 // asks for them). Years say 2026 or 2027. The Quran stand and the Quran box carry no Quran text;
 // the calligraphy panels only short, well-known phrases.
-const { T, S, A, D, GOLD, PINK, BLUE, GREEN, PURPLE, TEAL } = require('../library-dsl');
+const { T, S, A, I, D, GOLD, PINK, BLUE, GREEN, PURPLE, TEAL } = require('../library-dsl');
 
 const NAVY = '#1b2a4a';
 const CREAM = '#f8f1e3';
@@ -87,6 +87,11 @@ const designs = [
     T('THE HASSANS', 'Playfair Display', 0.055, 0.5, 0.68, { spacing: 150, sampleName: 'family', samplePart: 'HASSANS' }),
     S('star', 0.035, 0.76, 0.68),
   ], 'white'),
+  // The geometric star of the product's own photo (owner, 28 Nov): our own solid ornament, two 12-point stars
+  // woven into a rosette with a star in the middle; no words, so it suits any room. Bands about 6 mm wide on the 40 cm board.
+  calligraphy('cnc-cal-rosette', 'islamic', 'Calligraphy board: geometric star rosette', 'لوحة نجمة هندسية إسلامية', [
+    I('/img/art/svg/twolayer-rosette.svg', 0.94, 0.5, 0.5),
+  ], 'natural'),
   calligraphy('cnc-cal-fadl-rabbi', 'islamic', 'Calligraphy: This is from my Lord\'s grace', 'كاليجرافي هذا من فضل ربي', [
     S('ring', 0.9, 0.5, 0.5),
     S('crescent', 0.07, 0.5, 0.2),

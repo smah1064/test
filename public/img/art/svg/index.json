@@ -398,5 +398,15 @@
   "w": 1000,
   "h": 1000,
   "role": "frame"
+ },
+ {
+  "id": "twolayer-rosette",
+  "theme": "twolayer",
+  "desc": "Geometric rosette: two woven 12-point stars in a ring with a star in the middle, solid one-colour ornament",
+  "light": true,
+  "dark": true,
+  "w": 1000,
+  "h": 1000,
+  "role": "frame"
  }
 ]

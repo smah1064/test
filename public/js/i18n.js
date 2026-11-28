@@ -30,6 +30,7 @@ window.POD_STRINGS = {
   'home.pick': ['Pick something to customise', 'اختر منتجًا لتخصيصه'],
   'pp.viewDesigned': ['With a ready-made design', 'بتصميم جاهز'],
   'pp.viewPrinted': ['In real life', 'على الطبيعة'],
+  'pp.editThis': ['✏️ Edit this design', '✏️ عدّل التصميم ده'],
   'pp.viewPlain': ['The product in this colour', 'المنتج باللون ده'],
   'hm.kicker': ['Print on demand · Egypt', 'طباعة حسب الطلب · مصر'],
   'hm.title': ['Design it. Print it. <em>Love it.</em>', 'صمّمها. اطبعها. <em>وفرّح بيها.</em>'],
