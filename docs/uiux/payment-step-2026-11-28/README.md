@@ -31,6 +31,16 @@ list is a comment on issue 30. The pictures stay with the owner.
   can use another person's credit by typing their mobile number at checkout); credit larger than the next order
   leaves the rest in the wallet; credit does not expire.
 
+## The owner's side in the dashboard (mock-up, 28 Nov; shown to the owner, **not sent to the main chat**)
+
+`dashboard/draw.js` draws it inside today's dashboard ("All orders" → "Shipping & payment", and "Customers"):
+a line at the top when payments need him; in the order's panel a payment box with the screenshot, the amount due,
+the time left, an "amount received" field, "Received" / "Not received", and a line that says what will happen for
+the amount typed (full: paid and into the print queue; less: recorded, the rest is asked for, fresh 24 hours; more:
+paid and the extra to the wallet); the states "no screenshot yet", "paid" (who recorded it, "wrong amount? correct
+it"), "cancelled by itself" ("reopen and record the transfer" / "save it as credit"); the customer's wallet in the
+Customers tab; a settings card for the wallet number, the InstaPay address and the hold hours.
+
 ## Still open with the owner
 
 Which payment company.
