@@ -27,4 +27,18 @@ with silence).
 The screens are OK. The place is called **«رف»** (shelf), not a box. An item that comes back from an outside
 printing house **is checked** before it counts as finished: the row reads "Back from the printing house: to check"
 with "Checked: finished" and "Problem: redo it". A finished item found damaged goes back to "waiting" and the
-order keeps its shelf. Not asked yet: how many shelves; whether this may go to the main chat.
+order keeps its shelf. Sending to the main chat: **"not yet, when we finish"**.
+
+### The shelves system (approved by the owner, 28 Nov)
+
+- The real shelves are numbered once with a sticker; **20 shelves** to start (a setting, so it can change).
+- A single-item order never gets a shelf. An order with several items gets the lowest free number when its first
+  item is finished; every later item of that order shows the same number; the shelf is freed when the order ships.
+  Nobody types shelf numbers.
+- The number shows **on screen only** (queue rows, the "finished" line, the gather-and-ship list, the packing
+  list); it is not printed on job labels.
+- Cases: all shelves taken → say so and list the orders that have waited longest; an express order gets a shelf
+  like the others and sits first; a damaged finished item goes back to waiting and the order keeps its shelf; a
+  cancelled order with items on a shelf shows "cancelled: clear shelf N" until someone confirms it is empty; a
+  wrong shelf is caught by the packing list's ticks.
+- Open: whether oversized items (large boards) need separate floor spots (he answered the count, not this part).
