@@ -78,6 +78,6 @@ exports.decisions = [
   ['If B: black buttons and a bar at the bottom of the phone?', 'B retires the orange-red for black buttons with pink only as marks, and replaces the row of menu buttons you accepted on 26 Nov with a short header and a bottom bar. Yes to both, or keep one of today\'s?'],
   ['"How it works" moves lower on the home page.', 'All three options show products first and put "how it works" and the four points under them, shorter on phones. You approved their place under the banner on 26 and 27 Nov. OK to move? If not, products start about half a screen lower.'],
   ['Start with the look only?', 'Stage 1 would be styling alone: colours, type, buttons, fields. No change in how anything works, low risk, and the site already looks like the pictures. The other stages follow one page at a time, each with before and after pictures for you first.'],
-  ['Send the editor faults and the search fault to the main chat now?', 'They do not depend on the look: one tap can put a blank T-shirt in the cart; a second template lands on top of the first; words on a mug are edited tiny; the kids\' T-shirt is drawn at half size; and search cannot find ready designs.'],
+  ['Done: the editor faults and the search fault are with the main chat.', 'You said yes on 28 Nov. Sent as five reports: a blank piece can reach the cart with one tap; a second template lands on top of the first; words on a mug are edited tiny; the kids\' T-shirt is drawn at half size; and search does not lead to ready designs.'],
 ];
 exports._helpers = { SHORT, FULL, esc };

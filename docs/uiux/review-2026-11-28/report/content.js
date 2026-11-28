@@ -100,7 +100,7 @@ const journeys = [
 
 const findings = [
   { title: 'Finding and choosing', count: '19 findings · home, search, product pages, ready designs', items: [
-    ['Search cannot find designs.', 'Typing «كريسماس» at the top says nothing was found, though the shop has 36 Christmas designs. It only knows product names and shows five at most.', 'high'],
+    ['Search does not lead to ready designs.', 'Typing «كريسماس» at the top lists five blank products and never mentions the 36 ready Christmas designs. It shows five results at most. (Until the evening of 28 Nov it said "nothing found"; the main chat has improved that part.)', 'high'],
     ['Products and prices come late.', 'On a phone the first product is 2.3 screens down the home page and the first price 2.8.', 'high'],
     ['No way to browse by section.', '119 products, and the only section filter is 5.4 screens down the home page.', 'high'],
     ['Product pages give nothing to act on at first.', 'Price and the start buttons are below the first screen, the page is about 8 screens long, and no button stays with her.', 'high'],

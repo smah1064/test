@@ -738,8 +738,8 @@
    "count": "19 findings · home, search, product pages, ready designs",
    "items": [
     [
-     "Search cannot find designs.",
-     "Typing «كريسماس» at the top says nothing was found, though the shop has 36 Christmas designs. It only knows product names and shows five at most.",
+     "Search does not lead to ready designs.",
+     "Typing «كريسماس» at the top lists five blank products and never mentions the 36 ready Christmas designs. It shows five results at most. (Until the evening of 28 Nov it said \"nothing found\"; the main chat has improved that part.)",
      "high"
     ],
     [
@@ -910,8 +910,8 @@
    "Stage 1 would be styling alone: colours, type, buttons, fields. No change in how anything works, low risk, and the site already looks like the pictures. The other stages follow one page at a time, each with before and after pictures for you first."
   ],
   [
-   "Send the editor faults and the search fault to the main chat now?",
-   "They do not depend on the look: one tap can put a blank T-shirt in the cart; a second template lands on top of the first; words on a mug are edited tiny; the kids' T-shirt is drawn at half size; and search cannot find ready designs."
+   "Done: the editor faults and the search fault are with the main chat.",
+   "You said yes on 28 Nov. Sent as five reports: a blank piece can reach the cart with one tap; a second template lands on top of the first; words on a mug are edited tiny; the kids' T-shirt is drawn at half size; and search does not lead to ready designs."
   ]
  ],
  "notes": [
