@@ -79,6 +79,10 @@ const cartoon = require('./cartoon');
 const wordsRoutes = require('./words-routes');
 const photoProductRoutes = require('./photo-product-routes');
 const fanFiles = require('./fan-files');
+// Print production's file modules (28 Nov 2026): flat sheets with fold marks, cut lines, book cover spread.
+const foldSheets = require('./fold-sheets');
+const cutLines = require('./cut-lines');
+const bookCover = require('./book-cover');
 const captchaMod = require('./captcha');
 let sharpModule = null;
 const sharp = () => (sharpModule ||= require('sharp'));
@@ -465,10 +469,20 @@ function sidePreview(item, s) {
  * What the print files of a UV item need besides the picture (owner, 28 Nov 2026): a white-ink layer under a
  * white-backed piece (`uvWhite`), and a mirrored file for a sticker read through the glass (`mirrored`).
  */
+/** The cut-line files of a product (none for a shape the data does not hold: the key ring's blank). */
+function cutFormatsOf(product) {
+  if (!product || product.id === 'keychain') return [];
+  return cutLines.cutFormatsFor(product);
+}
 function printHints(item, store) {
   const out = {};
   if (dispatch.printsMirrored(item)) out.mirrored = true;
   const product = getProduct(item.productId);
+  // A folded item goes as one flat sheet with fold marks (not for name lists: one sheet per name is not made yet).
+  if (!item.merge && foldSheets.foldSheetFor(item.productId)) out.foldSheet = true;
+  // Cut after printing (stickers, UV DTF, tags): the cut-line files it gets.
+  const cuts = cutFormatsOf(product);
+  if (cuts.length) out.cutFormats = cuts;
   if (product && (product.options || []).some((o) => o.id === 'backing')) {
     const d = store.getDesign(item.designId);
     if (d && d.options && d.options.backing && d.options.backing.id === 'white') out.uvWhite = true;
@@ -1627,6 +1641,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         delete d.photoRemoved;
         await makeCartoon(d, req.ip);
         fs.rmSync(store.designFile(d.id, 'book-print.pdf'), { force: true });
+        fs.rmSync(store.designFile(d.id, 'book-cover.pdf'), { force: true });
         fs.rmSync(store.designFile(d.id, 'book-preview.pdf'), { force: true });
         what = 'face';
       }
@@ -3328,6 +3343,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     ]);
     if (design.orderId) throw new HttpError(409, 'designOrdered');
     fs.rmSync(store.designFile(design.id, 'book-print.pdf'), { force: true });
+        fs.rmSync(store.designFile(design.id, 'book-cover.pdf'), { force: true });
     fs.rmSync(store.designFile(design.id, 'book-preview.pdf'), { force: true });
     store.writeDesignFile(design.id, 'book-preview.png', await (await books.renderPage(bookData(design), 0, 600)).png().toBuffer());
     // Ordered while this save was running (here or on another copy of the app): the customer approved the book as it
@@ -3518,6 +3534,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           item.redraw.claim = { pid: process.pid, at: Date.now() };
           item.redraw.done = pages.filter((p) => fs.existsSync(store.designFile(design.id, `redraw-${p}.jpg`))).length;
           fs.rmSync(store.designFile(design.id, 'book-print.pdf'), { force: true });
+        fs.rmSync(store.designFile(design.id, 'book-cover.pdf'), { force: true });
           fs.rmSync(store.designFile(design.id, 'book-preview.pdf'), { force: true });
           store.save();
         }
@@ -4724,7 +4741,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // Derived files that carry the old order's number or are cheap to make again.
   // (Every PDF made for printing carries the order's number on its label and title: made again for the new order, not
   // copied. QA 26 Nov: "Order again" printed POD-1011 on POD-1012's sheet.)
-  const STALE_COPY = /^(\.saving\.lock|book-print\.pdf|book-preview\.pdf|preview-v\d+\.pdf|merge-print(-marks)?\.pdf|merge-copies\.zip|photos-v\d+\.zip|.+-print(-marks)?\.pdf|.+-dtf-film\.pdf|booklet-(pdf|imposed)-v\d+\.pdf)$/;
+  const STALE_COPY = /^(\.saving\.lock|book-print\.pdf|book-cover\.pdf|fold-sheet-v[\d-]+\.pdf|.+-cut-(shape|contour)\.svg|book-preview\.pdf|preview-v\d+\.pdf|merge-print(-marks)?\.pdf|merge-copies\.zip|photos-v\d+\.zip|.+-print(-marks)?\.pdf|.+-dtf-film\.pdf|booklet-(pdf|imposed)-v\d+\.pdf)$/;
   /** How many bytes a folder holds (its files, one level of sub-folders deep is plenty here). */
   function dirBytes(dir, depth = 0) {
     let n = 0;
@@ -7540,6 +7557,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // UV (print production, 28 Nov): the same PDF mirrored, for a clear sticker stuck inside the glass; and the
     // white-ink layer of a white-backed piece.
     'pdf-mirror': { file: (sd) => `${sd}-print-mirrored.pdf`, ext: 'pdf', type: 'application/pdf', mirror: true },
+    // Cut lines for a print-and-cut machine (print production, 28 Nov): the product's shape, or round the artwork.
+    'cut-shape-svg': { file: (sd) => `${sd}-cut-shape.svg`, ext: 'svg', type: 'image/svg+xml', cutLine: true, make: (buf, side, design) => cutLines.shapeCutSvg(getProduct(design.productId), side, design.size.id) },
+    'cut-contour-svg': { file: (sd) => `${sd}-cut-contour.svg`, ext: 'svg', type: 'image/svg+xml', cutLine: true, make: async (buf, side) => {
+      if (side.fan) {
+        const f = fanFiles.fullFan(side.fan);
+        return cutLines.contourCutSvg(await fanFiles.fanPng(buf, side.fan, side.dpi), { widthMm: f.W, heightMm: f.H });
+      }
+      return cutLines.contourCutSvg(buf, { widthMm: side.widthIn * 25.4, heightMm: side.heightIn * 25.4, bleedMm: (side.bleedIn || 0) * 25.4 });
+    } },
     'uv-white': { file: (sd) => `${sd}-uv-white.png`, ext: 'png', type: 'image/png', make: (buf, side) => printfiles.uvWhite(buf, side.dpi) },
     tiff: { file: (sd) => `${sd}-print-cmyk.tif`, ext: 'tif', type: 'image/tiff', make: (buf, side) => printfiles.cmykTiff(buf, side.dpi) },
     'dtf-film': { file: (sd) => `${sd}-dtf-film.png`, ext: 'png', type: 'image/png', make: (buf, side) => printfiles.dtfFilmPng(buf, side.dpi) },
@@ -7569,7 +7595,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return { widthMm: Math.round(side.widthIn * 25.4 * 100) / 100, heightMm: Math.round(side.heightIn * 25.4 * 100) / 100, laser: (product && product.laser) || { kind: 'engrave' }, dpi: 254 };
   }
   // (Laser files each their own name: the LightBurn file, the cut lines and the plain SVG were all "…-front.svg". QA 25 Nov.)
-  const SUFFIX = { 'png-mirror': '-mirrored', 'pdf-mirror': '-mirrored', 'uv-white': '-uv-white', 'pdf-marks': '-cropmarks', tiff: '-cmyk', 'dtf-film': '-dtf-film', 'dtf-pdf': '-dtf-film', 'dtg-white': '-dtg-white-underbase', 'sheet-pdf': '-film-mirrored', 'sheet-pdf-plain': '', proof: '-proof', 'laser-svg': '-laser-lightburn', 'engrave-png': '-engrave', 'cut-svg': '-cut-lines', 'letters-svg': '-raised-letters-cut', 'layers-svg': '-both-layers-lightburn', 'fan-png': '-fan', 'fan-mirror': '-fan-mirrored', 'fan-pdf': '-fan' };
+  const SUFFIX = { 'cut-shape-svg': '-cut-shape', 'cut-contour-svg': '-cut-contour', 'png-mirror': '-mirrored', 'pdf-mirror': '-mirrored', 'uv-white': '-uv-white', 'pdf-marks': '-cropmarks', tiff: '-cmyk', 'dtf-film': '-dtf-film', 'dtf-pdf': '-dtf-film', 'dtg-white': '-dtg-white-underbase', 'sheet-pdf': '-film-mirrored', 'sheet-pdf-plain': '', proof: '-proof', 'laser-svg': '-laser-lightburn', 'engrave-png': '-engrave', 'cut-svg': '-cut-lines', 'letters-svg': '-raised-letters-cut', 'layers-svg': '-both-layers-lightburn', 'fan-png': '-fan', 'fan-mirror': '-fan-mirrored', 'fan-pdf': '-fan' };
 
   /** Pieces of a customer's gang sheet, laid out exactly as they saw it. */
   async function gangSheetPdf(design, mirror) {
@@ -7717,6 +7743,24 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       return { path: target, name: `${base.replace(`-${sideId}`, '')}-booklet-${order.length}p${format === 'booklet-imposed' ? '-imposed' : ''}.pdf` };
     }
+    if (format === 'fold-pdf') {
+      // Folded paper (print production, 28 Nov): the whole item as ONE flat sheet, outside and inside, with crop and
+      // fold marks. (Name lists are not covered yet: one sheet per name.)
+      if (!foldSheets.foldSheetFor(design.productId) || design.merge) throw new HttpError(404, 'notFound');
+      const stamp = [design.version || 0, ...Object.values(design.replaced || {})].join('-');
+      const target = store.designFile(designId, `fold-sheet-v${stamp}.pdf`);
+      if (!fs.existsSync(target)) {
+        const panels = {};
+        for (const sd of design.sides) {
+          const file = store.designFile(designId, `${sd.id}-print.png`);
+          if (fs.existsSync(file)) panels[sd.id] = fs.readFileSync(file);
+        }
+        const one = design.sides[0];
+        const slug = `${order ? order.number + ' · ' : ''}${pickEn(design.productName)} · ${pickEn(design.size.label)} · flat sheet`;
+        store.writeDesignFile(designId, path.basename(target), await foldSheets.foldSheetPdf(panels, { productId: design.productId, widthIn: one.widthIn, heightIn: one.heightIn, bleedIn: one.bleedIn || 0 }, { title: base, slug }));
+      }
+      return { path: target, name: `${base.replace(`-${sideId}`, '')}-flat-sheet.pdf` };
+    }
     if (format === 'repeat') {
       // Fabric: the whole piece with the tile repeated, to check before printing.
       if (!design.pattern) throw new HttpError(404, 'notFound');
@@ -7729,10 +7773,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const f = format || 'book-pdf';
       const title = `${base}-${design.bookId}`;
       if (f === 'proof') return { path: store.designFile(designId, 'book-preview.png'), name: `${title}-cover.png` };
-      if (f !== 'book-pdf' || design.photoRemoved) throw new HttpError(404, 'notFound');
+      if ((f !== 'book-pdf' && f !== 'book-cover') || design.photoRemoved) throw new HttpError(404, 'notFound');
       const item = order && order.items.find((it) => it.designId === design.id);
       if (item && item.redraw && ['queued', 'running', 'waiting'].includes(item.redraw.status) && !now) {
         throw new HttpError(409, 'bookDrawing', { done: item.redraw.done || 0, total: item.redraw.total || 0 });
+      }
+      if (f === 'book-cover') {
+        // The cover as one spread (back, spine, front) for the binder (print production, 28 Nov). Its sizes are
+        // the module's assumptions, printed on the sheet's slug, until the binder confirms them.
+        const cover = store.designFile(designId, 'book-cover.pdf');
+        if (!fs.existsSync(cover)) {
+          const data = bookData(design);
+          const pages = books.printPages(data.book);
+          const jpg = async (i) => (await books.renderPage(data, i, books.PRINT_PX)).jpeg({ quality: 92 }).toBuffer();
+          const spec = bookCover.coverSpec({ trimWmm: books.TRIM_IN * 25.4, trimHmm: books.TRIM_IN * 25.4, pages: Math.max(2, pages.length - 2), cover: design.size && design.size.id === 'hard' ? 'hard' : 'soft', rtl: false });
+          store.writeDesignFile(designId, 'book-cover.pdf', await bookCover.coverSpreadPdf({ front: await jpg(0), back: await jpg(data.book.pages.length - 1), title: '', label: `${order ? order.number + ' · ' : ''}${pickEn(design.productName)}`, pdfTitle: title }, spec));
+        }
+        return { path: cover, name: `${title}-cover-spread.pdf` };
       }
       const target = store.designFile(designId, 'book-print.pdf');
       if (!fs.existsSync(target)) store.writeDesignFile(designId, 'book-print.pdf', await books.bookPdf(bookData(design), { title }));
@@ -7763,6 +7820,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (format === 'svg' && design.replaced && design.replaced[sideId]) throw new HttpError(404, 'notFound');
     if (fmt.laser && !(getProduct(design.productId) || {}).laser) throw new HttpError(404, 'notFound');
     if (fmt.fan && !(side && side.fan)) throw new HttpError(404, 'notFound');
+    if (fmt.cutLine && !cutFormatsOf(getProduct(design.productId)).includes(format)) throw new HttpError(404, 'notFound');
     if (fmt.raised && !((getProduct(design.productId) || {}).model || {}).raised) throw new HttpError(404, 'notFound');
     const target = store.designFile(designId, fmt.file(sideId));
     if (!fs.existsSync(target)) {
@@ -8027,9 +8085,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const productHouses = () => store.db.productHouses || {};
   const findHouse = (id) => houses().find((h) => h.id === id) || null;
   // Formats made once per item (not once per side).
-  const ONCE = new Set(['preview-pdf', 'book-pdf', 'booklet-pdf', 'booklet-imposed', 'source-pdf', 'proof', 'sheet-pdf', 'sheet-pdf-plain', 'repeat', 'dst', 'stitches', 'photos-zip', 'merge-pdf', 'merge-pdf-marks', 'merge-zip', 'merge-csv', 'merge-names-zip']);
+  const ONCE = new Set(['fold-pdf', 'book-cover', 'preview-pdf', 'book-pdf', 'booklet-pdf', 'booklet-imposed', 'source-pdf', 'proof', 'sheet-pdf', 'sheet-pdf-plain', 'repeat', 'dst', 'stitches', 'photos-zip', 'merge-pdf', 'merge-pdf-marks', 'merge-zip', 'merge-csv', 'merge-names-zip']);
   const SEND_FORMATS = new Set([...Object.keys(FORMATS), ...ONCE]);
   const FILE_LABELS = {
+    'fold-pdf': t('Flat sheet with fold marks (PDF)', 'الفرخ مفرود بعلامات الطي (PDF)'), 'book-cover': t('Book cover spread (PDF)', 'غلاف الكتاب مفرود (PDF)'),
+    'cut-shape-svg': t('Cut line: product shape (SVG)', 'خط القص: شكل المنتج (SVG)'), 'cut-contour-svg': t('Cut line: around the artwork (SVG)', 'خط القص: حوالين التصميم (SVG)'),
     'pdf-mirror': t('Print PDF (mirrored)', 'ملف الطباعة PDF (معكوس)'), 'uv-white': t('UV white layer', 'طبقة الأبيض لطباعة UV'),
     pdf: t('Print PDF', 'ملف الطباعة PDF'), 'pdf-marks': t('Print PDF with crop marks', 'ملف الطباعة PDF بعلامات القص'), png: t('Print PNG (transparent)', 'ملف الطباعة PNG (خلفية شفافة)'), 'png-mirror': t('Print PNG (mirrored)', 'ملف الطباعة PNG (معكوس)'),
     'letters-svg': t('Raised letters: cut lines', 'الحروف البارزة: خطوط القص'), 'layers-svg': t('Both layers: LightBurn (carving + board + raised letters)', 'الطبقتين: LightBurn (الحفر + اللوح + الحروف البارزة)'),

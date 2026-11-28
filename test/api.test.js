@@ -805,6 +805,13 @@ test('personalised books: create, preview pages, edit, order, print PDF', async 
   assert.strictEqual((await put({ answers }, d.editToken)).status, 403);
   const pdf = await admin(`/api/admin/files/${d.id}/book?format=book-pdf`);
   assert.strictEqual(pdf.status, 200);
+  // The cover as one spread for the binder (print production, 28 Nov): one page, wider than two book pages.
+  const spread = await admin(`/api/admin/files/${d.id}/book?format=book-cover`);
+  assert.strictEqual(spread.status, 200, await spread.clone().text());
+  assert.match(spread.headers.get('content-disposition') || '', /-cover-spread\.pdf/);
+  const spreadBuf = Buffer.from(await spread.arrayBuffer());
+  assert.strictEqual(spreadBuf.subarray(0, 4).toString(), '%PDF');
+  assert.strictEqual((spreadBuf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 1, 'the spread is one sheet');
   const buf = Buffer.from(await pdf.arrayBuffer());
   const bprev = Buffer.from(await (await admin(`/api/admin/files/${d.id}/book?format=preview-pdf`)).arrayBuffer());
   assert.strictEqual((bprev.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 14, 'every book page');

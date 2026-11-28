@@ -29,8 +29,11 @@ test('dashboard: UV white layer and mirrored files where the item needs them', {
     const size = (id) => products.find((p) => p.id === id).sizes[0].id;
     const plate = await make({ productId: 'acrylicnameplate', color: 'clear', size: size('acrylicnameplate'), options: { backing: 'white' } });
     const sticker = await make({ productId: 'windowstickers', color: 'clearin', size: size('windowstickers') });
+    // A folded card (its flat sheet) and a sticker sheet (its cut lines).
+    const card = await make({ productId: 'foldedcards', color: products.find((p) => p.id === 'foldedcards').colors[0].id, size: size('foldedcards') });
+    const stickers = await make({ productId: 'stickersheet', color: products.find((p) => p.id === 'stickersheet').colors[0].id, size: size('stickersheet') });
     const customer = { name: 'Mona', phone: '01011112222', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' };
-    for (const d of [plate, sticker]) {
+    for (const d of [plate, sticker, card, stickers]) {
       const q = await (await post('/api/cart/quote', { designIds: [d.id] })).json();
       const o = await post('/api/orders', { customer, designIds: [d.id], expectedTotal: q.total });
       assert.strictEqual(o.status, 201, await o.clone().text());
@@ -66,6 +69,13 @@ test('dashboard: UV white layer and mirrored files where the item needs them', {
     const pl = (await formatsOf(plate)).map((x) => x[0]);
     assert.ok(pl.includes('uv-white') && pl.includes('pdf'), pl.join(' '));
     assert.match(await page.textContent(`[data-download*="/${plate.id}/front?format=uv-white"]`), /UV white layer/);
+    const cd = await formatsOf(card);
+    assert.deepStrictEqual(cd.filter((x) => x[1]).map((x) => x[0]), ['fold-pdf'], `the flat sheet is the recommended file: ${JSON.stringify(cd)}`);
+    assert.match(await page.textContent(`[data-download*="/${card.id}/front?format=fold-pdf"]`), /Flat sheet with fold marks/);
+    const ss = (await formatsOf(stickers)).map((x) => x[0]);
+    assert.ok(ss.includes('cut-shape-svg') && ss.includes('cut-contour-svg'), ss.join(' '));
+    assert.ok(!pl.includes('cut-shape-svg') && !pl.includes('fold-pdf'), 'not on the nameplate');
+    assert.doesNotMatch(await page.textContent('#dash'), /fmt\.|admin\.foldFiles/, 'every label has its words');
     assert.deepStrictEqual(errors, []);
     await ctx.close();
   } finally {

@@ -343,3 +343,39 @@ test('UV extras: the white layer for a white-backed nameplate, mirrored files fo
   assert.strictEqual(item(inside.id).mirrored, true);
   assert.strictEqual(item(white.id).mirrored, undefined);
 });
+
+// Print production, 28 Nov 2026: a folded item goes to the printer as one flat sheet with fold marks; items cut
+// after printing get their cut lines; the dashboard is told which items get which.
+test('flat fold sheet for a folded card; cut lines for a sticker sheet; none for a mug', async () => {
+  const { token } = await (await post('/api/admin/login', { password: 'secret' })).json();
+  const get = (url) => fetch(base + url, { headers: { Authorization: `Bearer ${token}` } });
+  const customer = { name: 'Test', phone: '01012345678', governorate: 'giza', city: 'Dokki', address: '1 Street' };
+  const card = byId('foldedcards');
+  const stickers = byId('stickersheet');
+  const mug = byId('mug');
+  const a = await makeDesign(card, card.sizes[0]);
+  const b = await makeDesign(stickers, stickers.sizes[0]);
+  const c = await makeDesign(mug, mug.sizes[0]);
+  const order = await (await post('/api/orders', { customer, designIds: [a.id, b.id, c.id] })).json();
+  assert.ok(order.id, JSON.stringify(order));
+  const side = (p) => p.sides[0].id;
+  const flat = await get(`/api/admin/files/${a.id}/${side(card)}?format=fold-pdf`);
+  assert.strictEqual(flat.status, 200, await flat.clone().text());
+  assert.match(flat.headers.get('content-disposition') || '', /-flat-sheet\.pdf/);
+  const pdf = Buffer.from(await flat.arrayBuffer());
+  assert.strictEqual(pdf.subarray(0, 4).toString(), '%PDF');
+  assert.strictEqual((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 2, 'outside and inside');
+  assert.strictEqual((await get(`/api/admin/files/${c.id}/${side(mug)}?format=fold-pdf`)).status, 404, 'a mug does not fold');
+  for (const f of ['cut-shape-svg', 'cut-contour-svg']) {
+    const cut = await get(`/api/admin/files/${b.id}/${side(stickers)}?format=${f}`);
+    assert.strictEqual(cut.status, 200, `${f}: ${await cut.clone().text()}`);
+    assert.match(await cut.text(), /id="CutContour"/, f);
+    assert.strictEqual((await get(`/api/admin/files/${c.id}/${side(mug)}?format=${f}`)).status, 404, `${f}: not for a mug`);
+  }
+  const q = await (await get('/api/admin/queue')).json();
+  const item = (id) => [...q.printing, ...q.waiting, ...q.toShip].find((x) => x.designId === id);
+  assert.strictEqual(item(a.id).foldSheet, true);
+  assert.deepStrictEqual(item(b.id).cutFormats, ['cut-shape-svg', 'cut-contour-svg']);
+  assert.strictEqual(item(c.id).foldSheet, undefined);
+  assert.strictEqual(item(c.id).cutFormats, undefined);
+});
