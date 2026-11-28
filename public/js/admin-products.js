@@ -526,6 +526,14 @@
   /** Fields of a product's saved edit that a copy keeps (not its status, stock or photos). */
   const COPY_KEYS = ['description', 'category', 'colors', 'addColors', 'sizes', 'addSizes', 'sides', 'process', 'methods', 'embroidery'];
 
+  /**
+   * A new product's code: small English letters, numbers and dashes, 1 to 40, starting and ending with a letter or a
+   * number. Nothing typed is changed behind the person's back ("QA Tee!" is refused with pm.badCode, not saved as
+   * "qa-tee-": the code can't be changed later and is the product's shop address). QA 28 Nov (#13).
+   */
+  const CODE_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+  const codeOk = (id) => CODE_RE.test(String(id == null ? '' : id));
+
   function newDialog(from) {
     const tpls = products().filter((p) => p.builtIn && !p.kind);
     let pick = from ? (from.builtIn ? from.id : from.base) : '';
@@ -550,12 +558,16 @@
       <div class="pm-grid2">
         <div class="field"><label for="pm-new-ar">${esc(t('pm.f.nameAr'))}</label><input type="text" id="pm-new-ar" name="ar" maxlength="80" dir="rtl" required></div>
         <div class="field"><label for="pm-new-en">${esc(t('pm.f.nameEn'))}</label><input type="text" id="pm-new-en" name="en" maxlength="80" dir="ltr" required></div>
-        <div class="field"><label for="pm-new-id">${esc(t('pm.code'))}</label><input type="text" id="pm-new-id" name="code" maxlength="40" dir="ltr" pattern="[a-z0-9][a-z0-9-]{0,39}" required autocapitalize="off" spellcheck="false"><span class="muted small">${esc(t('pm.codeHelp'))}</span></div>
+        <div class="field"><label for="pm-new-id">${esc(t('pm.code'))}</label><input type="text" id="pm-new-id" name="code" maxlength="40" dir="ltr" pattern="[a-z0-9]([a-z0-9\\-]{0,38}[a-z0-9])?" required autocapitalize="off" spellcheck="false"><span class="muted small">${esc(t('pm.codeHelp'))}</span></div>
       </div>`, async (form) => {
       const id = form.code.value.trim().toLowerCase();
       const tpl = (form.querySelector('input[name=tpl]:checked') || {}).value || pick;
       if (!tpl) throw new Error(t('pm.pickTemplate'));
-      if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) throw new Error(t('pm.badCode'));
+      if (!codeOk(id)) {
+        form.code.setAttribute('aria-invalid', 'true');
+        form.code.focus();
+        throw new Error(t('pm.badCode'));
+      }
       const name = { en: form.en.value.trim(), ar: form.ar.value.trim() };
       if (!name.en || !name.ar) throw new Error(t('pm.needNames'));
       const body = { id, template: tpl, name };
@@ -605,7 +617,13 @@
       fill();
     });
     ['en', 'ar', 'code'].forEach((k) => form[k].addEventListener('input', () => { touched = true; }));
-    form.code.addEventListener('input', () => { form.code.value = form.code.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'); });
+    // (Capitals as small letters as typed, and nothing else changed: a space or a "!" is refused on Create with
+    // pm.badCode, never turned into a dash.)
+    form.code.addEventListener('input', () => {
+      const v = form.code.value.toLowerCase();
+      if (v !== form.code.value) form.code.value = v;
+      form.code.removeAttribute('aria-invalid');
+    });
     if (pick) setTimeout(() => { const el = d.querySelector('.pm-tpl.is-on'); if (el) el.scrollIntoView({ block: 'nearest' }); }, 0);
   }
 
