@@ -31,7 +31,7 @@ list is a comment on issue 30. The pictures stay with the owner.
   can use another person's credit by typing their mobile number at checkout); credit larger than the next order
   leaves the rest in the wallet; credit does not expire.
 
-## The owner's side in the dashboard (mock-up, 28 Nov; shown to the owner, **not sent to the main chat**)
+## The owner's side in the dashboard (mock-up, 28 Nov; approved by the owner and sent to the main chat with his OK, second comment on issue 30)
 
 `dashboard/draw.js` draws it inside today's dashboard ("All orders" → "Shipping & payment", and "Customers"):
 a line at the top when payments need him; in the order's panel a payment box with the screenshot, the amount due,
@@ -48,7 +48,8 @@ owner's approval**; **only owners** may add or correct a customer's credit by ha
 `approval` in `dashboard/draw.js`.) He also wants an **alert when a transfer is waiting**, like the one for a new order, on top of the line in the
 dashboard. While an over-5% amount waits for approval, **nothing counts yet** (the order stays unpaid): he answered
 "yes" to an either/or question, and this is the version he was shown; told him so, to be corrected if wrong.
-Open: his OK on how typing mistakes are handled (too little: a second entry; too much: an owner corrects the credit).
+Typing mistakes, confirmed by him: too little is fixed by a second entry (entries add up); too much by an owner
+correcting the credit.
 
 ## Still open with the owner
 
