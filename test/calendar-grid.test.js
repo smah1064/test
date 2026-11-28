@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const sharp = require('sharp');
 const cal = require('../src/calendar-grid');
+const hol = require('../src/calendar-holidays');
 
 const cmIn = (cm) => cm / 2.54;
 const WALL = { widthIn: cmIn(29.7), heightIn: cmIn(42), bleedIn: 0.08 };
@@ -89,22 +90,101 @@ test('week order: Saturday first in Arabic, Sunday first in English; Friday and 
   assert.ok(cells(mon).every((c) => c.weekend === (c.weekday === 5)));
 });
 
-test('digits by language, and the default year is the one after the order (Cairo time)', () => {
+test('digits by language; the years offered follow the Cairo date', () => {
   assert.equal(cal.formatNumber(2027, 'ar'), '٢٠٢٧');
   assert.equal(cal.formatNumber(31, 'ar'), '٣١');
   assert.equal(cal.formatNumber(2027, 'en'), '2027');
+  // January–August: this year first, then the next.
+  assert.deepEqual(cal.yearChoices(new Date('2027-01-05T10:00:00Z')), [2027, 2028]);
+  assert.deepEqual(cal.yearChoices('2027-08-31T12:00:00Z'), [2027, 2028]);
+  // September–December: next year first, then the one after.
+  assert.deepEqual(cal.yearChoices(new Date('2026-11-28T10:00:00Z')), [2027, 2028]);
+  assert.deepEqual(cal.yearChoices(new Date('2027-09-01T12:00:00Z')), [2028, 2029]);
+  // Cairo is ahead of UTC: 31 August 22:30 UTC is already September there, 31 December 22:30 UTC already January.
+  assert.deepEqual(cal.yearChoices(new Date('2027-08-31T22:30:00Z')), [2028, 2029]);
+  assert.deepEqual(cal.yearChoices(new Date('2026-12-31T21:30:00Z')), [2027, 2028], 'still 31 December in Cairo');
+  assert.deepEqual(cal.yearChoices(new Date('2026-12-31T22:30:00Z')), [2027, 2028], '1 January 2027 in Cairo: the new year itself comes first');
+  assert.deepEqual(cal.yearChoices(new Date('2027-12-31T22:30:00Z')), [2028, 2029]);
   assert.equal(cal.defaultYear(new Date('2026-11-28T10:00:00Z')), 2027);
-  assert.equal(cal.defaultYear('2027-01-05T10:00:00Z'), 2028);
-  // 31 December, 22:30 UTC is already 1 January in Cairo.
-  assert.equal(cal.defaultYear(new Date('2026-12-31T22:30:00Z')), 2028);
+  assert.equal(cal.defaultYear('2027-01-05T10:00:00Z'), 2027);
 });
 
-test('holidays are off by default; the fixed national days are marked only when asked', () => {
-  assert.ok(cells(cal.monthData(2027, 1)).every((c) => !c.holiday));
-  const jan = cells(cal.monthData(2027, 1, 'ar', { holidays: true })).filter((c) => c.holiday).map((c) => c.day);
-  assert.deepEqual(jan, [7, 25]);
-  const all = cal.yearData(2027, 'ar', { holidays: true }).flatMap((m) => cells(m).filter((c) => c.holiday).map((c) => `${m.month}-${c.day}`));
-  assert.deepEqual(all, cal.FIXED_HOLIDAYS_EG.map((h) => `${h.month}-${h.day}`));
+test('holidays: fixed and moving days together, multi-day holidays expanded', () => {
+  const h = hol.holidaysFor(2027);
+  assert.equal(h.complete, true);
+  const of = (name) => h.days.filter((d) => d.en === name).map((d) => `${d.month}-${d.day}`);
+  assert.deepEqual(of('Eid al-Fitr'), ['3-9', '3-10', '3-11']);
+  assert.deepEqual(of('Eid al-Adha'), ['5-16', '5-17', '5-18', '5-19']);
+  assert.deepEqual(of('Arafat Day'), ['5-15']);
+  assert.deepEqual(of('Labour Day'), ['5-1']);
+  assert.equal(h.days.length, hol.FIXED.length + 3 + 1 + 1 + 4 + 1 + 1);
+  assert.deepEqual(h.days.map((d) => d.month * 100 + d.day), h.days.map((d) => d.month * 100 + d.day).sort((a, b) => a - b), 'in date order');
+  // Everything that follows the moon is provisional; the fixed days and Sham El-Nessim are not.
+  assert.deepEqual(h.list.filter((x) => x.provisional).map((x) => x.en), ['Eid al-Fitr', 'Arafat Day', 'Eid al-Adha', 'Islamic New Year', "Prophet's Birthday"]);
+  assert.equal(cal.FIXED_HOLIDAYS_EG, hol.FIXED);
+  // A holiday that runs over the end of a month continues in the next one.
+  hol.MOVING[1999] = [{ month: 1, day: 30, days: 4, ar: 'تجربة', en: 'Test', provisional: true }];
+  try {
+    assert.deepEqual(hol.holidaysFor(1999).days.filter((d) => d.en === 'Test').map((d) => `${d.month}-${d.day}`), ['1-30', '1-31', '2-1', '2-2']);
+    assert.deepEqual(cal.monthData(1999, 2).holidays, [{ from: 1, to: 2, ar: 'تجربة', en: 'Test', provisional: true }]);
+  } finally { delete hol.MOVING[1999]; }
+});
+
+test('Coptic Easter is computed: 2 May 2027, and Sham El-Nessim is the Monday after', () => {
+  assert.deepEqual(hol.orthodoxEaster(2027), { month: 5, day: 2 });
+  // Known Orthodox Easter dates.
+  assert.deepEqual(hol.orthodoxEaster(2024), { month: 5, day: 5 });
+  assert.deepEqual(hol.orthodoxEaster(2025), { month: 4, day: 20 });
+  assert.deepEqual(hol.orthodoxEaster(2026), { month: 4, day: 12 });
+  assert.deepEqual(hol.orthodoxEaster(2028), { month: 4, day: 16 });
+  for (let y = 2024; y <= 2040; y++) {
+    const e = hol.orthodoxEaster(y);
+    assert.equal(cal.weekdayOf(y, e.month, e.day), 0, `Easter ${y} is a Sunday`);
+    const s = hol.shamElNessim(y);
+    assert.equal(cal.weekdayOf(y, s.month, s.day), 1, `Sham El-Nessim ${y} is a Monday`);
+  }
+  assert.deepEqual(hol.shamElNessim(2027), { month: 5, day: 3 });
+  // Every entered year's Sham El-Nessim agrees with the computus.
+  for (const [y, list] of Object.entries(hol.MOVING)) {
+    const s = list.find((x) => x.en === 'Sham El-Nessim');
+    assert.ok(s && !s.provisional, `${y} has Sham El-Nessim`);
+    assert.deepEqual({ month: s.month, day: s.day }, hol.shamElNessim(Number(y)));
+  }
+});
+
+test('a year whose moving holidays are not entered shows the fixed days only and is not complete', () => {
+  const h = hol.holidaysFor(2031);
+  assert.equal(h.complete, false);
+  assert.deepEqual(h.days.map((d) => `${d.month}-${d.day}`), hol.FIXED.map((x) => `${x.month}-${x.day}`));
+  assert.ok(h.days.every((d) => !d.provisional));
+  assert.equal(cal.monthData(2031, 3).holidaysComplete, false);
+  assert.deepEqual(cal.monthData(2031, 3).holidays, []);
+  assert.equal(cal.monthData(2027, 3).holidaysComplete, true);
+});
+
+test('holidays on the month: on by default, named in the legend, off with holidays: false', () => {
+  const mar = cal.monthData(2027, 3, 'ar');
+  assert.deepEqual(cells(mar).filter((c) => c.holiday).map((c) => c.day), [9, 10, 11]);
+  assert.deepEqual(mar.holidays, [{ from: 9, to: 11, ar: 'عيد الفطر', en: 'Eid al-Fitr', provisional: true }]);
+  assert.deepEqual(cal.legendLines(mar), [{ ar: '٩–١١ عيد الفطر*', en: '9–11 Eid al-Fitr*', provisional: true }]);
+  // May 2027, the busiest month. 1 May is a Saturday and 15 May too: they are in the legend all the same.
+  const may = cal.monthData(2027, 5, 'en');
+  assert.deepEqual(cal.legendLines(may).map((l) => l.en), ['1 Labour Day', '3 Sham El-Nessim', '15 Arafat Day*', '16–19 Eid al-Adha*']);
+  assert.deepEqual(cal.legendLines(may).map((l) => l.ar), ['١ عيد العمال', '٣ شم النسيم', '١٥ وقفة عرفات*', '١٦–١٩ عيد الأضحى*']);
+  assert.equal(cells(may).find((c) => c.day === 1).weekend, true);
+  assert.ok(cells(may).find((c) => c.day === 1).holiday);
+  assert.deepEqual(cells(may).filter((c) => c.holiday).map((c) => c.day), [1, 3, 15, 16, 17, 18, 19]);
+  assert.deepEqual(cells(cal.monthData(2027, 1)).filter((c) => c.holiday).map((c) => c.day), [7, 25]);
+  // Off.
+  const off = cal.monthData(2027, 5, 'ar', { holidays: false });
+  assert.ok(cells(off).every((c) => !c.holiday));
+  assert.deepEqual(off.holidays, []);
+  assert.deepEqual(cal.legendLines(off), []);
+});
+
+test('in a right-to-left line a range reads from the right and the star follows the name', () => {
+  const types = cal.textRuns('٩–١١ عيد الفطر*').map((r) => r.type);
+  assert.deepEqual(types, ['digit', 'mark', 'digit', 'digit', 'space', 'ar', 'space', 'ar', 'mark']);
 });
 
 test('text runs: Arabic words, single digits and Latin are kept apart (pdfkit has no bidi)', () => {
@@ -157,13 +237,48 @@ test('the print PDFs build for both products and both languages: 13 pages at the
   near(h, (WALL.heightIn + 0.16) * 72, 'card height');
 });
 
-test('options: crop marks add a margin, the year defaults from the order date, holidays and 13 artworks build', async () => {
+test('options: crop marks, the chosen year wins, holidays off, 13 artworks', async () => {
   const png = await art(DESK);
-  const marked = pageSizes(await cal.calendarPdf('deskcalendar', png, DESK, { lang: 'ar', year: 2028, marks: true, slug: 'A-1001 · Desk Calendar', holidays: true }));
+  const marked = pageSizes(await cal.calendarPdf('deskcalendar', png, DESK, { lang: 'ar', year: 2028, marks: true, slug: 'A-1001 · Desk Calendar' }));
   assert.equal(marked.length, 13);
   near(marked[0][0], (DESK.widthIn * 2 + 0.16 + 0.8) * 72, 'width with the marks margin');
-  const byDate = await cal.calendarPdf('deskcalendar', new Array(13).fill(png), DESK, { lang: 'en', orderDate: new Date('2026-11-28T10:00:00Z') });
-  assert.match(byDate.toString('latin1'), /Calendar 2027/);
+  // The customer's year wins over the order date (also when it arrives as text from a product option).
+  const order = new Date('2026-11-28T10:00:00Z');
+  assert.match((await cal.calendarPdf('deskcalendar', png, DESK, { lang: 'en', year: 2028, orderDate: order })).toString('latin1'), /Calendar 2028/);
+  assert.match((await cal.calendarPdf('deskcalendar', png, DESK, { lang: 'en', year: '2028', orderDate: order })).toString('latin1'), /Calendar 2028/);
+  assert.match((await cal.calendarPdf('deskcalendar', new Array(13).fill(png), DESK, { lang: 'en', orderDate: order })).toString('latin1'), /Calendar 2027/);
+  // Holidays off: still 13 pages, and a smaller file (no legend text).
+  const on = await cal.calendarPdf('deskcalendar', png, DESK, { lang: 'ar', year: 2027 });
+  const off = await cal.calendarPdf('deskcalendar', png, DESK, { lang: 'ar', year: 2027, holidays: false });
+  assert.equal(pageSizes(off).length, 13);
+  assert.ok(off.length < on.length, 'the legend is gone');
   await assert.rejects(cal.calendarPdf('poster', png, DESK));
   await assert.rejects(cal.calendarPdf('calendar', null, WALL));
+});
+
+test('the legend never runs into the weeks or off the sheet (May 2027, both products, both languages)', async () => {
+  const PDFDocument = require('pdfkit');
+  const doc = new PDFDocument({ autoFirstPage: false });
+  doc.addPage({ size: [600, 600], margin: 0 });
+  // The month regions calendarPdf uses, in points: the wall pad sheet and the desk sheet's right half.
+  const cm = 72 / 2.54;
+  const regions = { calendar: { w: 25 * cm - 1.6 * cm, h: 18.8 * cm - 2.3 * cm }, deskcalendar: { w: 10.5 * cm - 1.4 * cm, h: 14.8 * cm - 2 * cm } };
+  for (const [id, r] of Object.entries(regions)) {
+    for (const lang of ['ar', 'en']) {
+      const may = cal.monthData(2027, 5, lang);
+      const lg = cal.holidayLegend(doc, may, r.w, r.h);
+      assert.equal(lg.lines.length, 4);
+      assert.ok(lg.note, 'the footnote is there when a holiday is provisional');
+      assert.ok(lg.size >= 6, `${id} ${lang}: legend type ${lg.size.toFixed(1)} pt is readable`);
+      for (const l of lg.lines) assert.ok(cal.textWidth(doc, l.en, lg.size, 400) + cal.textWidth(doc, l.ar, lg.size, 400) < r.w, 'both languages fit side by side');
+      const rowH = (r.h * (1 - 0.15 - 0.13) - lg.height) / 6;
+      assert.ok(rowH >= 0.8 * cm, `${id} ${lang}: six rows of ${(rowH / cm).toFixed(2)} cm remain`);
+      // No footnote without a provisional holiday; no legend at all in a month without holidays.
+      assert.equal(cal.holidayLegend(doc, cal.monthData(2027, 1, lang), r.w, r.h).note, null);
+      assert.equal(cal.holidayLegend(doc, cal.monthData(2027, 2, lang), r.w, r.h).height, 0);
+    }
+  }
+  doc.end();
+  const desk = await cal.calendarPdf('deskcalendar', await art(DESK), DESK, { lang: 'ar', year: 2027 });
+  assert.equal(pageSizes(desk).length, 13);
 });

@@ -71,6 +71,37 @@ const APPAREL_SIZES = [
 ];
 
 const FRONT = t('Front', 'الأمام');
+
+// Folded cards: which edge the fold is on (owner, 28 Nov 2026: the customer chooses, like a booklet's binding).
+// It sets how the flat sheet is laid out for the printer. Designs saved before this have no choice: fold on the left.
+const FOLD_OPTION = {
+  id: 'fold',
+  keepDefault: true, // always shown (cart, proof, order, admin): the printer's sheet depends on it
+  name: t('Opens', 'بيتفتح'),
+  help: t('Arabic cards open from the right (the fold is on the right), English ones from the left.', 'الكروت العربي بتتفتح من اليمين (الطيّة على اليمين) والإنجليزي من الشمال.'),
+  choices: [
+    { id: 'right', name: t('From the right (Arabic)', 'من اليمين (عربي)'), price: 0 },
+    { id: 'left', name: t('From the left (English)', 'من الشمال (إنجليزي)'), price: 0 },
+  ],
+};
+
+/**
+ * Calendars: the two years a customer can choose between (owner, 28 Nov 2026), the first one the default.
+ * January to August: this year and the next; September to December: next year and the one after. Cairo time.
+ * (Worked out when the server starts: a server left running across 1 September or 1 January keeps the old pair
+ * until its next restart.)
+ */
+function calendarYears(date = new Date()) {
+  const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit' }).format(date).split('-').map(Number);
+  return m >= 9 ? [y + 1, y + 2] : [y, y + 1];
+}
+const YEAR_OPTION = {
+  id: 'year',
+  keepDefault: true, // always shown: the months printed depend on it
+  name: t('Year', 'السنة'),
+  help: t('The year whose months we print.', 'السنة اللي هنطبع شهورها.'),
+  choices: calendarYears().map((y) => ({ id: String(y), name: t(String(y), String(y)), price: 0 })),
+};
 const BACK = t('Back', 'الخلف');
 
 const sv = (inner) =>
@@ -840,6 +871,7 @@ PRODUCTS.push(
   {
     id: 'greetingcard',
     category: 'occasions',
+    options: [FOLD_OPTION],
     name: t('Greeting Card', 'كارت تهنئة'),
     description: t('Folded card on thick matte card stock, blank inside, with a white envelope.', 'كارت مطوي على ورق مقوّى مطفي، من الداخل فاضي، ومعاه ظرف أبيض.'),
     basePrice: 60,
@@ -2063,6 +2095,7 @@ PRODUCTS.push(
   {
     id: 'foldedcards',
     category: 'occasions',
+    options: [FOLD_OPTION],
     name: t('Folded Cards Printed Inside (packs)', 'كروت مطوية مطبوعة من جوه (باكتات)'),
     description: t('A5 cards folded to A6 (10.5 × 14.8 cm) on 300 gsm card, printed on the cover and on the inside page for your message, with white envelopes. For thank-you notes, Eid and wedding cards and company greetings. Printing inside costs nothing extra.', 'كروت A5 بتتطوي A6 (10.5 × 14.8 سم) على كارت 300 جرام، مطبوعة على الغلاف وعلى الصفحة اللي جوه لرسالتك، ومعاها ظروف بيضاء. لكروت الشكر وتهاني العيد والأفراح وتهاني الشركات. طباعة الجوه من غير أي زيادة.'),
     basePrice: 280,
@@ -2321,6 +2354,7 @@ PRODUCTS.push(
   {
     id: 'calendar',
     category: 'home',
+    options: [YEAR_OPTION],
     name: t('Wall Calendar (A3)', 'نتيجة حائط (A3)'),
     description: t('A sturdy A3 card printed with your design all over, with a pad of 12 month sheets (Arabic and English) stapled on its lower half, a metal strip and a hanger. Put your photo or logo on the top and your contact details round the pad. A classic New Year gift for clients.', 'كارت A3 مقوّى مطبوع بتصميمك كله، ومتدبّس على نصه اللي تحت بلوك 12 شهر (عربي وإنجليزي)، بشريط معدن وعلّاقة. حط صورتك أو اللوجو فوق، وبيانات التواصل حوالين البلوك. هدية رأس السنة الكلاسيك للعملاء.'),
     basePrice: 200,
@@ -2333,6 +2367,7 @@ PRODUCTS.push(
   {
     id: 'deskcalendar',
     category: 'home',
+    options: [YEAR_OPTION],
     name: t('Desk Calendar (tent)', 'نتيجة مكتب (ستاند)'),
     description: t('A tent-style desk calendar: 13 A5 sheets (a cover and 12 months) wire-bound on a sturdy stand. Your design is printed on the left half of every sheet, and we print the month (Arabic and English) on the right half.', 'نتيجة مكتب ستاند: 13 ورقة A5 (غلاف و12 شهر) بسلك على قاعدة مقوّاة. تصميمك بيتطبع على النص الشمال من كل ورقة، واحنا بنطبع الشهر (عربي وإنجليزي) على النص اليمين.'),
     basePrice: 180,
@@ -3879,6 +3914,7 @@ for (const p of PRODUCTS) {
 
 module.exports = {
   sidePriceFor,
+  calendarYears,
   PRODUCTS,
   EMBROIDERY,
   embroideryFor,

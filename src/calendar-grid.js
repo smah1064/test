@@ -34,11 +34,14 @@
  *
  * Colours are DeviceCMYK: text is 100% K only (no rich black, so small text cannot mis-register).
  *
- * Holidays: nothing is marked unless `holidays: true`. Only the national days with a fixed Gregorian date are
- * listed (FIXED_HOLIDAYS_EG). The Islamic (lunar) holidays, Coptic Easter and Sham El-Nessim are NOT computed.
+ * Holidays (src/calendar-holidays.js): on by default. Every official holiday of the year is drawn in the accent
+ * colour with a dot, and named in a small legend under the month, in both languages. Holidays that follow the moon
+ * are entered by hand per year and marked "*" (subject to moon sighting) while they are provisional. A year whose
+ * moving holidays are not entered yet shows the fixed national days only. `holidays: false` switches all of it off.
  */
 const path = require('path');
 const PDFDocument = require('pdfkit');
+const holidayData = require('./calendar-holidays');
 
 const PT = 72;
 const CM = PT / 2.54;
@@ -61,19 +64,8 @@ const WEEKDAYS_EN_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const FRIDAY = 5;
 const SATURDAY = 6;
 
-/**
- * Egypt's national holidays that fall on the same Gregorian date every year. (The day off is sometimes moved to
- * a Thursday by a cabinet decision; the date itself does not move.) Lunar and Easter-based holidays are not here.
- */
-const FIXED_HOLIDAYS_EG = [
-  { month: 1, day: 7, ar: 'عيد الميلاد المجيد', en: 'Coptic Christmas' },
-  { month: 1, day: 25, ar: 'ثورة 25 يناير وعيد الشرطة', en: '25 January Revolution and Police Day' },
-  { month: 4, day: 25, ar: 'عيد تحرير سيناء', en: 'Sinai Liberation Day' },
-  { month: 5, day: 1, ar: 'عيد العمال', en: 'Labour Day' },
-  { month: 6, day: 30, ar: 'ثورة 30 يونيو', en: '30 June Revolution' },
-  { month: 7, day: 23, ar: 'ثورة 23 يوليو', en: '23 July Revolution' },
-  { month: 10, day: 6, ar: 'عيد القوات المسلحة', en: 'Armed Forces Day' },
-];
+// The fixed national days (kept under this name for callers; the table lives in src/calendar-holidays.js).
+const FIXED_HOLIDAYS_EG = holidayData.FIXED;
 
 // ---------- Dates (pure) ----------
 const normLang = (lang) => (lang === 'en' ? 'en' : 'ar');
@@ -94,11 +86,21 @@ function weekdayOf(year, month, day) {
   return (((y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + t[month - 1] + day) % 7) + 7) % 7;
 }
 
-/** The year a calendar ordered on `orderDate` is for: the next calendar year, by the date in Cairo. */
+/**
+ * The two years to offer for a calendar ordered on `date` (by the date in Cairo), the default first:
+ * January–August [this year, next year], September–December [next year, the one after].
+ */
+function yearChoices(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', year: 'numeric', month: 'numeric' }).formatToParts(d);
+  const y = Number(parts.find((p) => p.type === 'year').value);
+  const m = Number(parts.find((p) => p.type === 'month').value);
+  return m >= 9 ? [y + 1, y + 2] : [y, y + 1];
+}
+
+/** The year used when the customer's choice is missing: the first of yearChoices(). */
 function defaultYear(orderDate = new Date()) {
-  const d = orderDate instanceof Date ? orderDate : new Date(orderDate);
-  const y = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', year: 'numeric' }).format(d));
-  return y + 1;
+  return yearChoices(orderDate)[0];
 }
 
 /** First day of the week: Saturday (6) for Arabic, Sunday (0) for English. */
@@ -121,15 +123,28 @@ function formatNumber(n, lang) {
 /**
  * One month.
  *   weeks: rows of 7 cells in reading order (see weekdayOrder); a cell is null outside the month, or
- *          { day, weekday, friday, weekend, holiday } (holiday only with `holidays: true`).
+ *          { day, weekday, friday, weekend, holiday? }; holiday is { ar, en, provisional }.
+ *   holidays: the month's legend, in date order: { from, to, ar, en, provisional } (a holiday of several days is
+ *          one entry; one that crosses into the next month has an entry in each).
+ *   holidaysComplete: whether the year's moving holidays are entered (see src/calendar-holidays.js).
+ * `holidays: false` leaves the holidays out.
  */
-function monthData(year, month, lang = 'ar', { weekStart: start = weekStart(lang), weekend = [FRIDAY, SATURDAY], holidays = false } = {}) {
+function monthData(year, month, lang = 'ar', { weekStart: start = weekStart(lang), weekend = [FRIDAY, SATURDAY], holidays = true } = {}) {
   if (!Number.isInteger(year) || year < 1583 || year > 9999) throw new RangeError('calendar year out of range');
   if (!Number.isInteger(month) || month < 1 || month > 12) throw new RangeError('calendar month out of range');
   const l = normLang(lang);
   const days = daysInMonth(year, month);
   const firstWeekday = weekdayOf(year, month, 1);
   const lead = (firstWeekday - start + 7) % 7;
+  const yearHolidays = holidays ? holidayData.holidaysFor(year) : { complete: false, days: [] };
+  const offDays = yearHolidays.days.filter((h) => h.month === month);
+  // The legend: consecutive days of the same holiday become one line.
+  const legend = [];
+  for (const h of offDays) {
+    const open = legend.find((e) => e.ar === h.ar && e.to === h.day - 1);
+    if (open) open.to = h.day;
+    else legend.push({ from: h.day, to: h.day, ar: h.ar, en: h.en, provisional: h.provisional });
+  }
   const weeks = [];
   for (let i = 0; i < lead + days; i++) {
     if (i % 7 === 0) weeks.push(new Array(7).fill(null));
@@ -137,10 +152,8 @@ function monthData(year, month, lang = 'ar', { weekStart: start = weekStart(lang
     const day = i - lead + 1;
     const weekday = (firstWeekday + day - 1) % 7;
     const cell = { day, weekday, friday: weekday === FRIDAY, weekend: weekend.includes(weekday) };
-    if (holidays) {
-      const h = FIXED_HOLIDAYS_EG.find((x) => x.month === month && x.day === day);
-      if (h) cell.holiday = { ar: h.ar, en: h.en };
-    }
+    const h = offDays.find((x) => x.day === day);
+    if (h) cell.holiday = { ar: h.ar, en: h.en, provisional: h.provisional };
     weeks[weeks.length - 1][i % 7] = cell;
   }
   return {
@@ -148,6 +161,8 @@ function monthData(year, month, lang = 'ar', { weekStart: start = weekStart(lang
     name: { ar: MONTHS_AR[month - 1], en: MONTHS_EN[month - 1] },
     weekdays: weekdayOrder(l, start).map((wd) => ({ weekday: wd, ar: WEEKDAYS_AR[wd], en: WEEKDAYS_EN[wd], enShort: WEEKDAYS_EN_SHORT[wd], weekend: weekend.includes(wd) })),
     weeks,
+    holidays: legend,
+    holidaysComplete: yearHolidays.complete,
   };
 }
 
@@ -198,13 +213,17 @@ const GREY_LINE = [0, 0, 0, 22];
 const AR_LETTER = /[؀-ٟٮ-ۿ]/;
 const AR_DIGIT = /[٠-٩]/;
 
-/** Split text into runs: Arabic words, Arabic-Indic digits (one run per digit), spaces, Latin. */
+// Marks with no direction of their own (the dash of a range, the footnote star): in a right-to-left line they are
+// placed like a word, so "٩–١١" reads from the right (9 first) and the star comes after (left of) the name.
+const NEUTRAL = /[–*]/;
+
+/** Split text into runs: Arabic words, Arabic-Indic digits (one run per digit), spaces, neutral marks, Latin. */
 function textRuns(str) {
   const runs = [];
   for (const ch of String(str)) {
-    const type = ch === ' ' ? 'space' : AR_DIGIT.test(ch) ? 'digit' : AR_LETTER.test(ch) ? 'ar' : 'latin';
+    const type = ch === ' ' ? 'space' : NEUTRAL.test(ch) ? 'mark' : AR_DIGIT.test(ch) ? 'digit' : AR_LETTER.test(ch) ? 'ar' : 'latin';
     const last = runs[runs.length - 1];
-    if (last && last.type === type && type !== 'digit' && type !== 'space') last.text += ch;
+    if (last && last.type === type && type !== 'digit' && type !== 'space' && type !== 'mark') last.text += ch;
     else runs.push({ type, text: ch });
   }
   return runs;
@@ -232,13 +251,13 @@ function textWidth(doc, str, size, weight = 700) {
 /**
  * Draw one line of text. `x` is the left edge, the centre or the right edge (align: 'left' | 'center' | 'right'),
  * `yMid` the middle of the capitals / digits. A line with Arabic letters is laid out right to left; numbers inside
- * it keep their own left-to-right order.
+ * it keep their own left-to-right order. `dir` ('rtl' | 'ltr') overrides the direction found from the text.
  */
-function drawText(doc, str, x, yMid, { size, weight = 700, color = K100, align = 'center' } = {}) {
+function drawText(doc, str, x, yMid, { size, weight = 700, color = K100, align = 'center', dir } = {}) {
   const runs = textRuns(str);
   const total = measureRuns(doc, runs, size, weight);
   const left = align === 'left' ? x : align === 'right' ? x - total : x - total / 2;
-  const rtl = runs.some((r) => r.type === 'ar');
+  const rtl = dir ? dir === 'rtl' : runs.some((r) => r.type === 'ar' || r.type === 'digit');
   // Visual order, left to right. In a right-to-left line the runs are reversed, but a number's digits (and a Latin
   // word after it) stay in their own order: reverse each such group back.
   let visual = runs;
@@ -247,7 +266,7 @@ function drawText(doc, str, x, yMid, { size, weight = 700, color = K100, align =
     let group = [];
     const flush = () => { visual.unshift(...group); group = []; };
     for (const r of runs) {
-      if (r.type === 'ar' || r.type === 'space') { flush(); visual.unshift(r); } else group.push(r);
+      if (r.type === 'ar' || r.type === 'space' || r.type === 'mark') { flush(); visual.unshift(r); } else group.push(r);
     }
     flush();
   }
@@ -278,9 +297,12 @@ function fitSize(doc, strings, size, maxW, weight = 700) {
  *   region: { x, y, w, h }
  *   accent: CMYK colour of the title bar and of the weekend / holiday numbers
  * Layout (as the mockups show it): a coloured title bar with the month and year in both languages, a row of weekday
- * names (the leading language large, the other small under it), then the weeks, with hairlines between them.
+ * names (the leading language large, the other small under it), then the weeks, with hairlines between them, then
+ * the legend of the month's holidays (see holidayLegend). The weeks give up the room the legend needs.
+ *   legendLines: size the day numbers as if the legend had this many lines (calendarPdf passes the year's longest
+ *                legend, so the numbers are the same size on all twelve sheets).
  */
-function drawMonth(doc, month, region, { accent = KINDS.calendar.accent } = {}) {
+function drawMonth(doc, month, region, { accent = KINDS.calendar.accent, legendLines } = {}) {
   const { x, y, w, h } = region;
   const ar = month.lang === 'ar';
   const other = ar ? 'en' : 'ar';
@@ -318,11 +340,14 @@ function drawMonth(doc, month, region, { accent = KINDS.calendar.accent } = {}) 
 
   // Weeks.
   const gridY = headY + headH;
-  const gridH = h - barH - headH;
+  const legend = holidayLegend(doc, month, w, h);
+  const gridH = h - barH - headH - legend.height;
   const rows = month.weeks.length;
   const rowH = gridH / rows;
-  // One number size for every month of the year: sized for six rows, the most a month can need.
-  const numSize = Math.min((gridH / 6) * 0.56, cellW * 0.5);
+  // One number size for every month of the year: sized for six rows (the most a month can need) and for the
+  // year's longest legend.
+  const smallest = h - barH - headH - legend.heightOf(Math.max(legend.lines.length + (legend.note ? 1 : 0), legendLines || 0));
+  const numSize = Math.min((smallest / 6) * 0.56, cellW * 0.5);
   doc.lineWidth(0.5).strokeColor(GREY_LINE);
   for (let r = 0; r <= rows; r++) doc.moveTo(x, gridY + r * rowH).lineTo(x + w, gridY + r * rowH).stroke();
   month.weeks.forEach((week, r) => {
@@ -334,7 +359,49 @@ function drawMonth(doc, month, region, { accent = KINDS.calendar.accent } = {}) 
       if (cell.holiday) doc.circle(colX(i) + cellW / 2, gridY + (r + 0.5) * rowH + numSize * 0.62, Math.max(0.8, numSize * 0.07)).fill(accent);
     });
   });
+
+  // Holiday legend: English on the left, Arabic on the right, like the title bar.
+  let ly = gridY + gridH + legend.gap + legend.pitch / 2;
+  for (const line of legend.lines) {
+    drawText(doc, line.en, x, ly, { size: legend.size, weight: 400, color: K100, align: 'left', dir: 'ltr' });
+    drawText(doc, line.ar, x + w, ly, { size: legend.size, weight: 400, color: K100, align: 'right', dir: 'rtl' });
+    ly += legend.pitch;
+  }
+  if (legend.note) {
+    drawText(doc, legend.note.en, x, ly, { size: legend.size * 0.85, weight: 400, color: GREY_TEXT, align: 'left', dir: 'ltr' });
+    drawText(doc, legend.note.ar, x + w, ly, { size: legend.size * 0.85, weight: 400, color: GREY_TEXT, align: 'right', dir: 'rtl' });
+  }
   doc.restore();
+}
+
+const NOTE = { ar: '* حسب الرؤية', en: '* subject to moon sighting' };
+
+/** A month's legend lines as text: { ar: '٩–١١ عيد الفطر*', en: '9–11 Eid al-Fitr*' }, in date order. */
+function legendLines(month) {
+  return (month.holidays || []).map((e) => {
+    const range = (l) => (e.to > e.from ? `${formatNumber(e.from, l)}–${formatNumber(e.to, l)}` : formatNumber(e.from, l));
+    const star = e.provisional ? '*' : '';
+    return { ar: `${range('ar')} ${e.ar}${star}`, en: `${range('en')} ${e.en}${star}`, provisional: e.provisional };
+  });
+}
+
+/**
+ * The legend under a month drawn `w` wide in a region `h` high: its lines, type size and height (0 with no
+ * holidays). One line per holiday, a footnote line when any of them is provisional. The type shrinks until the
+ * English and the Arabic of every line fit side by side.
+ */
+function holidayLegend(doc, month, w, h) {
+  const lines = legendLines(month);
+  const note = lines.some((l) => l.provisional) ? NOTE : null;
+  let size = Math.max(6.5, Math.min(12, h * 0.024));
+  for (const l of lines) {
+    const need = textWidth(doc, l.en, size, 400) + textWidth(doc, l.ar, size, 400) + size * 2;
+    if (need > w) size *= w / need;
+  }
+  const pitch = size * 1.5;
+  const gap = size * 0.9;
+  const heightOf = (n) => (n ? gap + n * pitch : 0);
+  return { lines, note, size, pitch, gap, heightOf, height: heightOf(lines.length + (note ? 1 : 0)) };
 }
 
 /** The desk calendar's cover half: the year, in both digit sets. */
@@ -386,7 +453,7 @@ function addPage(doc, trimW, trimH, b, m, slug) {
  *              (desk calendar: one for every sheet, or 13 in page order; a shorter list repeats)
  *   side       { widthIn, heightIn, bleedIn } of the product's printed side
  *   opts       lang ('ar' | 'en'), year (default: the year after `orderDate`, Cairo time), orderDate,
- *              weekStart, weekend, holidays (default false), marks (crop marks), title, slug
+ *              weekStart, weekend, holidays (default true; false = none), marks (crop marks), title, slug
  *
  * Returns Promise<Buffer>: 13 pages, see calendarPages().
  */
@@ -396,11 +463,14 @@ function calendarPdf(productId, art, side, opts = {}) {
   const arts = (Array.isArray(art) ? art : [art]).filter(Boolean);
   if (!arts.length) return Promise.reject(new Error('calendar artwork missing'));
   const lang = normLang(opts.lang);
-  const year = Number.isInteger(opts.year) ? opts.year : defaultYear(opts.orderDate);
-  const dataOpts = { holidays: !!opts.holidays };
+  // The customer's chosen year wins; the default (see yearChoices) is only for an order without one.
+  const chosen = Number(opts.year);
+  const year = Number.isInteger(chosen) && chosen >= 1583 && chosen <= 9999 ? chosen : defaultYear(opts.orderDate);
+  const dataOpts = { holidays: opts.holidays !== false };
   if (opts.weekStart !== undefined) dataOpts.weekStart = opts.weekStart;
   if (opts.weekend) dataOpts.weekend = opts.weekend;
   const months = yearData(year, lang, dataOpts);
+  const longest = Math.max(...months.map((mo) => mo.holidays.length + (mo.holidays.some((e) => e.provisional) ? 1 : 0)));
   const pages = calendarPages(productId, side);
   const b = (side.bleedIn || 0) * PT;
   const m = opts.marks ? 0.4 * PT : 0;
@@ -422,7 +492,7 @@ function calendarPdf(productId, art, side, opts = {}) {
           } else {
             // A pad sheet: white paper; room at the top for the staples and the glued head.
             const mx = 0.8 * CM;
-            drawMonth(doc, months[p.month - 1], { x: pg.x0 + mx, y: pg.y0 + 1.5 * CM, w: pg.trimW - 2 * mx, h: pg.trimH - 1.5 * CM - 0.8 * CM }, { accent });
+            drawMonth(doc, months[p.month - 1], { x: pg.x0 + mx, y: pg.y0 + 1.5 * CM, w: pg.trimW - 2 * mx, h: pg.trimH - 1.5 * CM - 0.8 * CM }, { accent, legendLines: longest });
           }
         } else {
           // Left half: the design, cut at the middle of the sheet (its right-hand bleed is not needed there).
@@ -433,7 +503,7 @@ function calendarPdf(productId, art, side, opts = {}) {
           // Right half: room at the top for the wire binding.
           const region = { x: pg.x0 + halfW + 0.6 * CM, y: pg.y0 + 1.2 * CM, w: halfW - 0.6 * CM - 0.8 * CM, h: pg.trimH - 1.2 * CM - 0.8 * CM };
           if (p.role === 'cover') drawCoverYear(doc, year, lang, region, { accent });
-          else drawMonth(doc, months[p.month - 1], region, { accent });
+          else drawMonth(doc, months[p.month - 1], region, { accent, legendLines: longest });
         }
         pg.marks();
       });
@@ -446,6 +516,6 @@ function calendarPdf(productId, art, side, opts = {}) {
 
 module.exports = {
   MONTHS_AR, MONTHS_EN, WEEKDAYS_AR, WEEKDAYS_EN, WEEKDAYS_EN_SHORT, FIXED_HOLIDAYS_EG, WALL_PAD,
-  isLeapYear, daysInMonth, weekdayOf, defaultYear, weekStart, weekdayOrder, formatNumber, monthData, yearData,
+  isLeapYear, daysInMonth, weekdayOf, yearChoices, defaultYear, legendLines, holidayLegend, weekStart, weekdayOrder, formatNumber, monthData, yearData,
   calendarKind, calendarPages, textRuns, textWidth, drawText, drawMonth, drawCoverYear, calendarPdf,
 };
