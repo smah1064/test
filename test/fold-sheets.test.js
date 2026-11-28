@@ -287,18 +287,12 @@ test('a tent card: the front upright below the fold, the back upside down above 
   }
 });
 
-test('the tri-fold: marks at the thirds the product draws, the same on both faces', () => {
+test('the tri-fold without a stored choice (designs saved before 28 Nov 2026): marks at equal thirds on both faces', () => {
   const spec = specOf('brochures');
   const geo = foldSheetGeometry(spec);
-  const p = products.getProduct('brochures');
-  // The guides on the product's own drawing (x = 180 and 320 in a 40..460 print area).
-  const a = p.sides[0].printArea;
-  const drawn = [...p.sides[0].overlay.matchAll(/M(\d+) 150 V447/g)].map((mm) => (Number(mm[1]) - a.x) / a.w);
-  assert.deepStrictEqual(drawn.map((v) => Math.round(v * 1e4)), [3333, 6667]);
   for (const face of geo.faces) {
     assert.deepStrictEqual(face.folds.map((f) => Math.round(((f.pos - geo.trim.x) / geo.trim.w) * 1e4)).sort(), [3333, 6667], `${face.id}: thirds`);
   }
-  // 9.9 cm panels: the product does NOT make the tuck-in panel narrower (reported, not changed here).
   assert.ok(Math.abs(((geo.faces[0].folds[0].pos - geo.trim.x) / PT) * 2.54 - 9.9) < 0.01);
 });
 
@@ -346,4 +340,26 @@ test('blank faces, several copies, no marks, unknown products', async () => {
   // Not a folding product, or no size.
   assert.throws(() => foldSheetGeometry({ productId: 'postcards', widthIn: 4, heightIn: 6 }), /no flat sheet/);
   assert.throws(() => foldSheetGeometry({ productId: 'placecards' }), /panel size/);
+});
+
+test('tri-fold brochures: the tuck-in panel is 2 mm narrower, on the side the fold choice says; old designs keep thirds', () => {
+  const { foldSheetGeometry } = require('../src/fold-sheets');
+  const { PRODUCTS } = require('../src/products');
+  const p = PRODUCTS.find((x) => x.id === 'brochures');
+  const spec = { productId: 'brochures', widthIn: 29.7 / 2.54, heightIn: 21 / 2.54, bleedIn: 0.08 };
+  const mm = (fold) => {
+    const geo = foldSheetGeometry(spec, { marks: true, fold });
+    return geo.faces.map((f) => f.folds.map((x) => Math.round(((x.pos - geo.trim.x) / geo.trim.w) * 2970) / 10).sort((a, b) => a - b));
+  };
+  assert.deepStrictEqual(mm('left'), [[97, 197], [100, 200]], 'English: outside 97 | 100 | 100, inside 100 | 100 | 97');
+  assert.deepStrictEqual(mm('right'), [[100, 200], [97, 197]], 'Arabic: outside 100 | 100 | 97, inside 97 | 100 | 100');
+  assert.deepStrictEqual(mm(null), [[99, 198], [99, 198]], 'no choice stored: equal thirds, as before');
+  // The product's own guides say the same.
+  const [front, back] = p.sides;
+  const r = (a) => a.map((v) => Math.round(v * 297));
+  assert.deepStrictEqual([r(front.folds), r(front.foldsRtl), r(back.folds), r(back.foldsRtl)], [[97, 197], [100, 200], [100, 200], [97, 197]]);
+  assert.ok(front.overlay !== front.overlayRtl && front.overlay === back.overlayRtl && front.overlayRtl === back.overlay);
+  // The cover panel (where ready designs go) is a full 100 mm panel either way.
+  assert.deepStrictEqual([front.printArea.readyZone, front.printArea.readyZoneRtl].map((z) => [Math.round(z.x * 297), Math.round(z.w * 297)]), [[197, 100], [0, 100]]);
+  assert.deepStrictEqual(p.options.map((o) => o.id), ['fold']);
 });
