@@ -60,6 +60,7 @@ diff, wire what they need in your four files, add a test, then the same gate.
 | Superhero license & artwork | main | session_017jqJeP2aW9qzzQXHNiRCor | message; owns `src/licensed.js`, `src/library-packs/licensed-*.js` |
 | QA tester + Security review | second | (not visible from here) | GitHub issues `[QA]`, `[SEC]`, `[MERGE]` |
 | UI/UX, Phone apps, Research | second | (not visible from here) | GitHub issues `[MERGE]` |
+| Videos (from 28 Nov, brief `videos.md`) | second | (not visible from here) | GitHub issues `[MERGE]`; files in `public/video/`, you wire them into the product page |
 
 - First thing: send the three main-account chats one message with YOUR session id, so they stop writing to
   the old main chat (session_017jqJeM3qc6KNav7QayGbQG).
