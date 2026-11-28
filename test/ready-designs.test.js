@@ -96,7 +96,8 @@ test('the catalogue pictures only show designs the product offers; products with
   const index = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/img/designed/index.json'), 'utf8'));
   const general = PRODUCTS.filter((p) => !(p.laser || p.pattern || p.kind));
   const none = general.filter((p) => !SEED.some((d) => productsFor(d).includes(p.id))).map((p) => p.id);
-  for (const id of ['bookmarks', 'giftvouchers', 'banners', 'placecards', 'deskmat', 'dlenvelopes']) assert.ok(none.includes(id), `${id} has no ready designs`);
+  // (Gift vouchers, banners, the desk mat and DL envelopes got the design of their product photo, 28 Nov.)
+  for (const id of ['bookmarks', 'placecards']) assert.ok(none.includes(id), `${id} has no ready designs`);
   const bad = [];
   for (const [pid, e] of Object.entries(index)) {
     const p = product(pid);

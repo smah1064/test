@@ -4,7 +4,8 @@
     "alt": {
       "en": "White cotton t-shirt with a colourful abstract print, laid flat on linen",
       "ar": "تيشيرت قطن أبيض مطبوع بتصميم تجريدي ملوّن على قماش كتان"
-    }
+    },
+    "design": "ph-tshirt"
   },
   "kidstee": {
     "file": "/img/lifestyle/kidstee.webp",
@@ -18,7 +19,8 @@
     "alt": {
       "en": "Black hoodie with a mountain and sun print on a wooden hanger",
       "ar": "هودي أسود بطبعة جبال وشمس على شماعة خشب"
-    }
+    },
+    "design": "ph-hoodie"
   },
   "sweatshirt": {
     "file": "/img/lifestyle/sweatshirt.webp",
@@ -32,7 +34,8 @@
     "alt": {
       "en": "Black baseball cap with a colourful sun and wave emblem",
       "ar": "كاب أسود بشعار ملوّن للشمس والموج"
-    }
+    },
+    "design": "ph-cap"
   },
   "mug": {
     "file": "/img/lifestyle/mug.webp",
@@ -53,7 +56,8 @@
     "alt": {
       "en": "Framed abstract art poster on an oak sideboard",
       "ar": "بوستر فني تجريدي في برواز على كونسول خشبي"
-    }
+    },
+    "design": "ph-poster"
   },
   "bottle": {
     "file": "/img/lifestyle/bottle.webp",
@@ -81,35 +85,40 @@
     "alt": {
       "en": "Mouse pad with a colourful landscape print and a white mouse",
       "ar": "ماوس باد بطبعة منظر طبيعي ملوّن مع ماوس أبيض"
-    }
+    },
+    "design": "ph-mousepad"
   },
   "notebook": {
     "file": "/img/lifestyle/notebook.webp",
     "alt": {
       "en": "Spiral notebook with a geometric printed cover, pen and tea",
       "ar": "نوتة سلك بغلاف مطبوع بأشكال هندسية مع قلم وشاي"
-    }
+    },
+    "design": "ph-notebook"
   },
   "polo": {
     "file": "/img/lifestyle/polo.webp",
     "alt": {
       "en": "Folded navy polo shirt with a small chest emblem",
       "ar": "بولو شيرت كحلي مطوي بشعار صغير على الصدر"
-    }
+    },
+    "design": "ph-polo"
   },
   "oversized": {
     "file": "/img/lifestyle/oversized.webp",
     "alt": {
       "en": "Sand oversized t-shirt with a large sunset print on a hanger",
       "ar": "تيشيرت أوفر سايز بيج بطبعة غروب كبيرة على شماعة"
-    }
+    },
+    "design": "ph-oversized"
   },
   "ziphoodie": {
     "file": "/img/lifestyle/ziphoodie.webp",
     "alt": {
       "en": "Grey zip hoodie with a small chest logo, flat lay",
       "ar": "هودي بسوستة رمادي بشعار صغير على الصدر"
-    }
+    },
+    "design": "ph-ziphoodie"
   },
   "denim": {
     "file": "/img/lifestyle/denim.webp",
@@ -144,7 +153,8 @@
     "alt": {
       "en": "Black jogger shorts with a small printed emblem on the leg",
       "ar": "شورت جوجر أسود بشعار صغير مطبوع على الرجل"
-    }
+    },
+    "design": "ph-shorts"
   },
   "jersey": {
     "file": "/img/lifestyle/jersey.webp",
@@ -179,7 +189,8 @@
     "alt": {
       "en": "Four printed ceramic coasters with an iced coffee",
       "ar": "أربع قواعد أكواب سيراميك مطبوعة مع قهوة مثلجة"
-    }
+    },
+    "design": "ph-coasters"
   },
   "tablecloth": {
     "file": "/img/lifestyle/tablecloth.webp",
@@ -235,7 +246,8 @@
     "alt": {
       "en": "Large desk mat with a mountain print under a keyboard",
       "ar": "ماوس باد مكتب كبير بطبعة جبال تحت الكيبورد"
-    }
+    },
+    "design": "ph-deskmat"
   },
   "keychain": {
     "file": "/img/lifestyle/keychain.webp",
@@ -277,35 +289,40 @@
     "alt": {
       "en": "Business cards with a simple logo held in hand on a desk",
       "ar": "كروت شخصية بشعار بسيط في اليد على مكتب"
-    }
+    },
+    "design": "ph-bizcards"
   },
   "flyers": {
     "file": "/img/lifestyle/flyers.webp",
     "alt": {
       "en": "Fanned colourful flyers with a beach illustration",
       "ar": "فلايرز ملوّنة بتصميم شاطئ"
-    }
+    },
+    "design": "ph-flyers"
   },
   "letterhead": {
     "file": "/img/lifestyle/letterhead.webp",
     "alt": {
       "en": "Letterhead paper with a small logo and matching envelope",
       "ar": "ورق رسمي بشعار صغير مع ظرف متناسق"
-    }
+    },
+    "design": "ph-letterhead"
   },
   "dlenvelopes": {
     "file": "/img/lifestyle/dlenvelopes.webp",
     "alt": {
       "en": "Stack of DL company envelopes with a logo",
       "ar": "رصّة ظروف شركة مقاس DL بشعار"
-    }
+    },
+    "design": "ph-dlenvelopes"
   },
   "logostickers": {
     "file": "/img/lifestyle/logostickers.webp",
     "alt": {
       "en": "Round logo stickers on kraft gift boxes",
       "ar": "ستيكرز لوجو دائرية على علب هدايا كرافت"
-    }
+    },
+    "design": "ph-logostickers"
   },
   "rollup": {
     "file": "/img/lifestyle/rollup.webp",
@@ -319,21 +336,24 @@
     "alt": {
       "en": "Kraft paper shopping bags with a leaf logo",
       "ar": "شنط ورق كرافت بشعار ورقة شجر"
-    }
+    },
+    "design": "ph-paperbags"
   },
   "invoicebook": {
     "file": "/img/lifestyle/invoicebook.webp",
     "alt": {
       "en": "Open invoice book with logo and carbonless copies",
       "ar": "دفتر فواتير مفتوح بشعار ونسخ كربونية"
-    }
+    },
+    "design": "ph-invoicebook"
   },
   "idcards": {
     "file": "/img/lifestyle/idcards.webp",
     "alt": {
       "en": "Employee ID cards on teal lanyards",
       "ar": "كروت هوية موظفين بشرائط تعليق"
-    }
+    },
+    "design": "ph-idcards"
   },
   "certificates": {
     "file": "/img/lifestyle/certificates.webp",
@@ -368,7 +388,8 @@
     "alt": {
       "en": "Portrait canvas print with abstract art on a plaster wall",
       "ar": "لوحة كانفاس طولية بفن تجريدي على الحائط"
-    }
+    },
+    "design": "ph-canvas"
   },
   "canvaswide": {
     "file": "/img/lifestyle/canvaswide.webp",
@@ -445,7 +466,8 @@
     "alt": {
       "en": "Tan leather card holder with an engraved emblem",
       "ar": "حافظة كروت جلد بني فاتح بشعار محفور"
-    }
+    },
+    "design": "ph-engrcardholder"
   },
   "caketopper": {
     "file": "/img/lifestyle/caketopper.webp",
@@ -522,7 +544,8 @@
     "alt": {
       "en": "Gift vouchers with an arch design and a kraft envelope",
       "ar": "قسائم هدايا بتصميم أقواس مع ظرف كرافت"
-    }
+    },
+    "design": "ph-giftvouchers"
   },
   "bookmarks": {
     "file": "/img/lifestyle/bookmarks.webp",
@@ -557,7 +580,8 @@
     "alt": {
       "en": "Presentation folders with a pocket and business card slot",
       "ar": "فولدرات عرض بجيب ومكان لكارت شخصي"
-    }
+    },
+    "design": "ph-folders"
   },
   "booklets": {
     "file": "/img/lifestyle/booklets.webp",
@@ -585,14 +609,16 @@
     "alt": {
       "en": "White vinyl leaf emblem sticker on a café glass door",
       "ar": "ستيكر فينيل أبيض بشعار ورقة شجر على باب كافيه زجاج"
-    }
+    },
+    "design": "ph-windowstickers"
   },
   "calendar": {
     "file": "/img/lifestyle/calendar.webp",
     "alt": {
       "en": "A3 wall calendar with landscape artwork and a stapled month pad",
       "ar": "نتيجة حائط A3 بتصميم منظر طبيعي وبلوك شهور مدبّس"
-    }
+    },
+    "design": "ph-calendar"
   },
   "deskcalendar": {
     "file": "/img/lifestyle/deskcalendar.webp",
@@ -620,7 +646,8 @@
     "alt": {
       "en": "Vinyl banner with eyelets tied to a wooden fence",
       "ar": "بانر فينيل بحلقات معدنية مربوط على سور خشبي"
-    }
+    },
+    "design": "ph-banners"
   },
   "tablenumbers": {
     "file": "/img/lifestyle/tablenumbers.webp",
@@ -641,14 +668,16 @@
     "alt": {
       "en": "Black metal pen with engraved initials on a wooden desk",
       "ar": "قلم معدن أسود محفور عليه حروف على مكتب خشب"
-    }
+    },
+    "design": "ph-engrpen"
   },
   "engrwallet": {
     "file": "/img/lifestyle/engrwallet.webp",
     "alt": {
       "en": "Brown leather wallet with an engraved monogram",
       "ar": "محفظة جلد بني محفور عليها حروف في دايرة"
-    }
+    },
+    "design": "ph-engrwallet"
   },
   "calligraphy": {
     "file": "/img/lifestyle/calligraphy.webp",
@@ -662,28 +691,32 @@
     "alt": {
       "en": "Teak house sign with an engraved number on a stone gate pillar",
       "ar": "يافطة بيت خشب تيك محفور عليها رقم على عمود بوابة حجر"
-    }
+    },
+    "design": "ph-villasign"
   },
   "acrylicnameplate": {
     "file": "/img/lifestyle/acrylicnameplate.webp",
     "alt": {
       "en": "Clear acrylic desk nameplate printed with a name and job title on an oak desk",
       "ar": "اسم مكتب أكريليك شفاف مطبوع عليه اسم ووظيفة على مكتب خشب"
-    }
+    },
+    "design": "ph-acrylicnameplate"
   },
   "woodnameplate": {
     "file": "/img/lifestyle/woodnameplate.webp",
     "alt": {
       "en": "Walnut desk nameplate with an engraved name beside its wooden gift box",
       "ar": "اسم مكتب خشب جوز محفور جنب علبة الهدية الخشب"
-    }
+    },
+    "design": "ph-woodnameplate"
   },
   "shield": {
     "file": "/img/lifestyle/shield.webp",
     "alt": {
       "en": "Clear acrylic honour shield printed with a gold wreath and star on a desk",
       "ar": "درع تكريم أكريليك شفاف مطبوع عليه إكليل دهبي ونجمة على مكتب"
-    }
+    },
+    "design": "ph-shield"
   },
   "quranbox": {
     "file": "/img/lifestyle/quranbox.webp",
@@ -697,7 +730,8 @@
     "alt": {
       "en": "Pink script name cut out on a white acrylic plate above a baby crib",
       "ar": "اسم بخط مشبوك وردي مقصوص على لوح أكريليك أبيض فوق سرير بيبي"
-    }
+    },
+    "design": "ph-nameart"
   },
   "rehal": {
     "file": "/img/lifestyle/rehal.webp",
@@ -711,21 +745,24 @@
     "alt": {
       "en": "Faceted crystal award on a black base on a desk in daylight",
       "ar": "درع كريستال مشطوف على قاعدة سودا على مكتب في نور النهار"
-    }
+    },
+    "design": "ph-glassaward"
   },
   "qrstand": {
     "file": "/img/lifestyle/qrstand.webp",
     "alt": {
       "en": "Clear acrylic table stand with a café logo and QR code next to a cappuccino",
       "ar": "ستاند أكريليك شفاف بلوجو كافيه وكود QR جنب كابتشينو"
-    }
+    },
+    "design": "ph-qrstand"
   },
   "favourtags": {
     "file": "/img/lifestyle/favourtags.webp",
     "alt": {
       "en": "Round clear acrylic tags printed with initials tied to white favour boxes",
       "ar": "تاجات أكريليك شفافة مدورة مطبوع عليها حروف متربطة في علب توزيعات بيضا"
-    }
+    },
+    "design": "ph-favourtags"
   },
   "uvdtf": {
     "file": "/img/lifestyle/uvdtf.webp",
@@ -739,7 +776,8 @@
     "alt": {
       "en": "Giant white freestanding letters with roses at a garden wedding",
       "ar": "حروف بيضا كبيرة واقفة بورود في فرح في جنينة"
-    }
+    },
+    "design": "ph-eventletters"
   },
   "uvwrap16": {
     "file": "/img/lifestyle/uvwrap16.webp",
@@ -802,14 +840,16 @@
     "alt": {
       "en": "Square wooden Ramadan lantern with geometric lattice, a domed roof and a family-name plaque under a crescent and star, glowing warm",
       "ar": "فانوس رمضان خشب مربع بشبابيك هندسية وقبة، وعليه لوحة باسم العيلة تحت هلال ونجمة، منور بإضاءة دافية"
-    }
+    },
+    "design": "ph-familyfanous"
   },
   "arabesquelantern": {
     "file": "/img/lifestyle/arabesquelantern.webp",
     "alt": {
       "en": "Tall wooden Ramadan lantern with a pointed arch, floral arabesque cutouts and a small engraved nameplate, glowing warm",
       "ar": "فانوس رمضان خشب طويل بقوس مدبب وزخارف أرابيسك، وفي النص لوحة صغيرة محفور عليها الاسم، منور بإضاءة دافية"
-    }
+    },
+    "design": "ph-arabesquelantern"
   },
   "calligraphypanel": {
     "file": "/img/lifestyle/calligraphypanel.webp",

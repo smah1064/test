@@ -199,6 +199,10 @@
     $('pp-img').classList.toggle('pp-life', cur[0] === 'life');
     $('pp-img').classList.toggle('pp-designed', cur[0] === 'designed');
     $('pp-img').classList.toggle('pp-own-photo', cur[0].startsWith('photo'));
+    // The design in the photo is one of the shop's ready designs (owner, 28 Nov): one tap to use it.
+    const pd = life && life.design && offered(life.design) ? lib.designs.find((d) => d.id === life.design) : null;
+    $('pp-photo-design').hidden = !pd || !['life', 'designed'].includes(cur[0]);
+    $('pp-photo-design').innerHTML = pd ? `<a class="btn btn-sm" href="/design?id=${encodeURIComponent(pd.id)}&${q(colorFor(pd))}">🎨 ${esc(t('pp.photoDesign'))}</a>` : '';
     $('pp-gallery').hidden = views.length < 2;
     $('pp-gallery').innerHTML = views.length < 2 ? '' : views
       .map(([v, src, label]) => `<button type="button" class="pp-thumb ${v === cur[0] ? 'active' : ''} ${v !== 'plain' ? 'is-life' : ''}" data-view="${v}" aria-pressed="${v === cur[0]}" aria-label="${esc(label)}" title="${esc(label)}"><img src="${esc(src)}" alt=""></button>`).join('');
