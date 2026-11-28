@@ -1,0 +1,75 @@
+'use strict';
+
+// Print production, 28 Nov 2026: the dashboard offers the white-ink layer for a white-backed UV piece, and only
+// mirrored files (the mirrored PDF recommended) for a clear sticker stuck inside the glass.
+const test = require('node:test');
+const assert = require('node:assert');
+const sharp = require('sharp');
+const { loadPlaywright, startServer } = require('./helpers');
+
+test('dashboard: UV white layer and mirrored files where the item needs them', { timeout: 120000 }, async () => {
+  const srv = await startServer({ requireApproval: false });
+  const browser = await loadPlaywright().chromium.launch();
+  try {
+    const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 30, b: 60, alpha: 1 } } }).png().toBuffer();
+    const post = (url, body) => fetch(srv.base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const make = async (body) => {
+      const res = await post('/api/designs', { sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi' }] } } }, ...body });
+      const r = await res.json();
+      assert.strictEqual(res.status, 201, JSON.stringify(r));
+      for (const name of r.files) {
+        const data = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.includes('print') ? await png(1200, 420) : await png(60, 72);
+        await fetch(`${srv.base}/api/designs/${r.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body: data });
+      }
+      const done = await fetch(`${srv.base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } });
+      assert.strictEqual(done.status, 200, await done.clone().text());
+      return done.json();
+    };
+    const { products } = await (await fetch(`${srv.base}/api/products`)).json();
+    const size = (id) => products.find((p) => p.id === id).sizes[0].id;
+    const plate = await make({ productId: 'acrylicnameplate', color: 'clear', size: size('acrylicnameplate'), options: { backing: 'white' } });
+    const sticker = await make({ productId: 'windowstickers', color: 'clearin', size: size('windowstickers') });
+    const customer = { name: 'Mona', phone: '01011112222', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' };
+    for (const d of [plate, sticker]) {
+      const q = await (await post('/api/cart/quote', { designIds: [d.id] })).json();
+      const o = await post('/api/orders', { customer, designIds: [d.id], expectedTotal: q.total });
+      assert.strictEqual(o.status, 201, await o.clone().text());
+    }
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'en'); } catch (e) { /* ignore */ } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#dash:not([hidden])');
+    await page.waitForSelector('.queue-row', { timeout: 20000 });
+    const formatsOf = async (d) => {
+      const sel = `[data-download*="/${d.id}/front?format="]`;
+      if (!(await page.$(sel))) {
+        const n = await page.locator('.queue-row').count();
+        for (let i = 0; i < n && !(await page.$(sel)); i++) {
+          await page.locator('.queue-row').nth(i).locator('[data-toggle-item]').click();
+          await page.waitForTimeout(600);
+        }
+        await page.waitForSelector(sel, { timeout: 15000 });
+      }
+      return page.$$eval(sel, (els) => els.map((e) => [/format=([\w-]+)/.exec(e.getAttribute('data-download'))[1], e.classList.contains('btn-primary')]));
+    };
+    const st = await formatsOf(sticker);
+    const names = st.map((x) => x[0]);
+    assert.ok(names.includes('pdf-mirror') && names.includes('png-mirror'), names.join(' '));
+    assert.ok(!names.includes('pdf') && !names.includes('pdf-marks') && !names.includes('png'), `no unmirrored print file: ${names.join(' ')}`);
+    assert.deepStrictEqual(st.filter((x) => x[1]).map((x) => x[0]), ['pdf-mirror'], 'the mirrored PDF is the recommended one');
+    assert.ok(!names.includes('uv-white'));
+    const pl = (await formatsOf(plate)).map((x) => x[0]);
+    assert.ok(pl.includes('uv-white') && pl.includes('pdf'), pl.join(' '));
+    assert.match(await page.textContent(`[data-download*="/${plate.id}/front?format=uv-white"]`), /UV white layer/);
+    assert.deepStrictEqual(errors, []);
+    await ctx.close();
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});

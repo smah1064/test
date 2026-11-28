@@ -461,7 +461,21 @@ function sidePreview(item, s) {
   return v ? `/files/designs/${item.designId}/${s.id}-proof.png?v=${v}` : `/files/designs/${item.designId}/${s.id}-preview.png`;
 }
 
-function adminItem(order, item, index) {
+/**
+ * What the print files of a UV item need besides the picture (owner, 28 Nov 2026): a white-ink layer under a
+ * white-backed piece (`uvWhite`), and a mirrored file for a sticker read through the glass (`mirrored`).
+ */
+function printHints(item, store) {
+  const out = {};
+  if (dispatch.printsMirrored(item)) out.mirrored = true;
+  const product = getProduct(item.productId);
+  if (product && (product.options || []).some((o) => o.id === 'backing')) {
+    const d = store.getDesign(item.designId);
+    if (d && d.options && d.options.backing && d.options.backing.id === 'white') out.uvWhite = true;
+  }
+  return out;
+}
+function adminItemBase(order, item, index) {
   return {
     ...publicItem(item),
     sides: item.sides.map((s) => ({
@@ -580,6 +594,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // How the shop takes payment, for the pages' and messages' wording (src/payment-wording.js; tests set it here).
   const PAYMENT = Object.freeze({ prepayOnly: Boolean(prepayOnly) });
   const store = new Store(dataDir);
+  const adminItem = (order, item, index) => ({ ...adminItemBase(order, item, index), ...printHints(item, store) });
   const app = express();
   // Sign-in attempts (customers and admin) are counted in a file shared by every copy of the app,
   // so guessing passwords gets no extra tries from another copy or a restart.
@@ -7522,6 +7537,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     svg: { file: (sd) => `${sd}-design.svg`, ext: 'svg', type: 'image/svg+xml' },
     pdf: { file: (sd) => `${sd}-print.pdf`, ext: 'pdf', type: 'application/pdf' },
     'pdf-marks': { file: (sd) => `${sd}-print-marks.pdf`, ext: 'pdf', type: 'application/pdf' },
+    // UV (print production, 28 Nov): the same PDF mirrored, for a clear sticker stuck inside the glass; and the
+    // white-ink layer of a white-backed piece.
+    'pdf-mirror': { file: (sd) => `${sd}-print-mirrored.pdf`, ext: 'pdf', type: 'application/pdf', mirror: true },
+    'uv-white': { file: (sd) => `${sd}-uv-white.png`, ext: 'png', type: 'image/png', make: (buf, side) => printfiles.uvWhite(buf, side.dpi) },
     tiff: { file: (sd) => `${sd}-print-cmyk.tif`, ext: 'tif', type: 'image/tiff', make: (buf, side) => printfiles.cmykTiff(buf, side.dpi) },
     'dtf-film': { file: (sd) => `${sd}-dtf-film.png`, ext: 'png', type: 'image/png', make: (buf, side) => printfiles.dtfFilmPng(buf, side.dpi) },
     'dtf-pdf': { file: (sd) => `${sd}-dtf-film.pdf`, ext: 'pdf', type: 'application/pdf', make: async (buf, side) => printfiles.printPdf(await printfiles.dtfFilmPng(buf, side.dpi), side, { title: 'DTF film' }) },
@@ -7550,7 +7569,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return { widthMm: Math.round(side.widthIn * 25.4 * 100) / 100, heightMm: Math.round(side.heightIn * 25.4 * 100) / 100, laser: (product && product.laser) || { kind: 'engrave' }, dpi: 254 };
   }
   // (Laser files each their own name: the LightBurn file, the cut lines and the plain SVG were all "…-front.svg". QA 25 Nov.)
-  const SUFFIX = { 'png-mirror': '-mirrored', 'pdf-marks': '-cropmarks', tiff: '-cmyk', 'dtf-film': '-dtf-film', 'dtf-pdf': '-dtf-film', 'dtg-white': '-dtg-white-underbase', 'sheet-pdf': '-film-mirrored', 'sheet-pdf-plain': '', proof: '-proof', 'laser-svg': '-laser-lightburn', 'engrave-png': '-engrave', 'cut-svg': '-cut-lines', 'letters-svg': '-raised-letters-cut', 'layers-svg': '-both-layers-lightburn', 'fan-png': '-fan', 'fan-mirror': '-fan-mirrored', 'fan-pdf': '-fan' };
+  const SUFFIX = { 'png-mirror': '-mirrored', 'pdf-mirror': '-mirrored', 'uv-white': '-uv-white', 'pdf-marks': '-cropmarks', tiff: '-cmyk', 'dtf-film': '-dtf-film', 'dtf-pdf': '-dtf-film', 'dtg-white': '-dtg-white-underbase', 'sheet-pdf': '-film-mirrored', 'sheet-pdf-plain': '', proof: '-proof', 'laser-svg': '-laser-lightburn', 'engrave-png': '-engrave', 'cut-svg': '-cut-lines', 'letters-svg': '-raised-letters-cut', 'layers-svg': '-both-layers-lightburn', 'fan-png': '-fan', 'fan-mirror': '-fan-mirrored', 'fan-pdf': '-fan' };
 
   /** Pieces of a customer's gang sheet, laid out exactly as they saw it. */
   async function gangSheetPdf(design, mirror) {
@@ -7753,7 +7772,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       else if (fmt.ext === 'pdf') {
         const product = getProduct(design.productId);
         const label = `${order ? order.number + ' · ' : ''}${pickEn(design.productName)} · ${pickEn(design.size.label)} · ${pickEn(design.color.name)} · ${pickEn(side.name)} · trim ${side.widthIn} x ${side.heightIn} in${side.bleedIn ? ` + ${side.bleedIn} in bleed` : ''}${side.offsetCm ? ` · PLACEMENT moved ${placementEn(side.offsetCm)} from standard` : ''} · ${side.dpi} DPI · ${String(sideProcess(side, design, ordered, product) || '').toUpperCase()}`;
-        out = await printfiles.printPdf(png, side, { marks: format === 'pdf-marks', title: base, slug: label });
+        out = await (fmt.mirror ? printfiles.printPdfMirrored : printfiles.printPdf)(png, side, { marks: format === 'pdf-marks', title: base, slug: label });
       } else throw new HttpError(404, 'notFound');
       store.writeDesignFile(designId, fmt.file(sideId), out);
     }
@@ -8011,6 +8030,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const ONCE = new Set(['preview-pdf', 'book-pdf', 'booklet-pdf', 'booklet-imposed', 'source-pdf', 'proof', 'sheet-pdf', 'sheet-pdf-plain', 'repeat', 'dst', 'stitches', 'photos-zip', 'merge-pdf', 'merge-pdf-marks', 'merge-zip', 'merge-csv', 'merge-names-zip']);
   const SEND_FORMATS = new Set([...Object.keys(FORMATS), ...ONCE]);
   const FILE_LABELS = {
+    'pdf-mirror': t('Print PDF (mirrored)', 'ملف الطباعة PDF (معكوس)'), 'uv-white': t('UV white layer', 'طبقة الأبيض لطباعة UV'),
     pdf: t('Print PDF', 'ملف الطباعة PDF'), 'pdf-marks': t('Print PDF with crop marks', 'ملف الطباعة PDF بعلامات القص'), png: t('Print PNG (transparent)', 'ملف الطباعة PNG (خلفية شفافة)'), 'png-mirror': t('Print PNG (mirrored)', 'ملف الطباعة PNG (معكوس)'),
     'letters-svg': t('Raised letters: cut lines', 'الحروف البارزة: خطوط القص'), 'layers-svg': t('Both layers: LightBurn (carving + board + raised letters)', 'الطبقتين: LightBurn (الحفر + اللوح + الحروف البارزة)'),
     'fan-png': t('Fan print file PNG (tapered cup)', 'ملف المروحة PNG (كوباية بتضيق)'), 'fan-mirror': t('Fan print file PNG (mirrored)', 'ملف المروحة PNG (معكوس)'), 'fan-pdf': t('Fan print file PDF (true size)', 'ملف المروحة PDF بالمقاس الحقيقي'),

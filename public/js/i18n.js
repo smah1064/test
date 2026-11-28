@@ -1639,6 +1639,8 @@ window.POD_STRINGS = {
   'process.paper': ['Paper printing. Use the PDF with crop marks; a CMYK TIFF is also available.', 'طباعة على الورق. استخدم ملف PDF بعلامات القص؛ ويتوفر أيضًا TIFF بنظام CMYK.'],
   'fmt.png': ['PNG · RGB · transparent', 'PNG · RGB · شفاف'],
   'fmt.png-mirror': ['PNG · mirrored', 'PNG · معكوس'],
+  'fmt.pdf-mirror': ['PDF · mirrored', 'PDF · معكوس'],
+  'fmt.uv-white': ['UV white layer', 'طبقة الأبيض لطباعة UV'],
   'fmt.letters-svg': ['Raised letters · cut lines (SVG)', 'الحروف البارزة · خطوط القص (SVG)'],
   'fmt.layers-svg': ['Both layers · LightBurn (carving + board + raised letters in blue)', 'الطبقتين · LightBurn (الحفر + اللوح + الحروف البارزة بالأزرق)'],
   'fmt.fan-pdf': ['Fan PDF · true size (tapered cup)', 'ملف المروحة PDF · المقاس الحقيقي (كوباية بتضيق)'],

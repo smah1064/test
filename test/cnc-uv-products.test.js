@@ -310,3 +310,36 @@ test('CNC products get the vector files the workshop needs (LightBurn SVG with c
   const nameplate = await makeDesign(byId('acrylicnameplate'), byId('acrylicnameplate').sizes[0]);
   assert.strictEqual((await get(`/api/admin/files/${nameplate.id}/front?format=laser-svg`)).status, 404);
 });
+
+// Print production, 28 Nov 2026: a white-backed UV piece gets a white-ink layer file; a clear sticker stuck inside
+// the glass gets mirrored files, and the dashboard is told which items need them.
+test('UV extras: the white layer for a white-backed nameplate, mirrored files for the inside-glass sticker', async () => {
+  const { token } = await (await post('/api/admin/login', { password: 'secret' })).json();
+  const get = (url) => fetch(base + url, { headers: { Authorization: `Bearer ${token}` } });
+  const customer = { name: 'Test', phone: '01012345678', governorate: 'giza', city: 'Dokki', address: '1 Street' };
+  const plate = byId('acrylicnameplate');
+  const white = await makeDesign(plate, plate.sizes[0], { options: { backing: 'white' } });
+  const clear = await makeDesign(plate, plate.sizes[0], { options: { backing: 'clear' } });
+  const win = byId('windowstickers');
+  const inside = await makeDesign(win, win.sizes[0], { color: 'clearin' });
+  const order = await (await post('/api/orders', { customer, designIds: [white.id, clear.id, inside.id] })).json();
+  assert.ok(order.id, JSON.stringify(order));
+  const layer = await get(`/api/admin/files/${white.id}/front?format=uv-white`);
+  assert.strictEqual(layer.status, 200, await layer.clone().text());
+  assert.match(layer.headers.get('content-disposition') || '', /-uv-white\.png/);
+  const print = await sharp(Buffer.from(await (await get(`/api/admin/files/${white.id}/front?format=png`)).arrayBuffer())).metadata();
+  const mask = await sharp(Buffer.from(await layer.arrayBuffer())).metadata();
+  assert.deepStrictEqual([mask.width, mask.height], [print.width, print.height], 'the white layer is the size of the print');
+  const pdf = await get(`/api/admin/files/${inside.id}/front?format=pdf-mirror`);
+  assert.strictEqual(pdf.status, 200, await pdf.clone().text());
+  assert.match(pdf.headers.get('content-disposition') || '', /-mirrored\.pdf/);
+  assert.strictEqual(Buffer.from(await pdf.arrayBuffer()).subarray(0, 4).toString(), '%PDF');
+  const q = await (await get('/api/admin/queue')).json();
+  assert.ok(Array.isArray(q.waiting), JSON.stringify(q).slice(0, 300));
+  const queue = [...q.printing, ...q.waiting, ...q.toShip];
+  const item = (id) => queue.find((x) => x.designId === id);
+  assert.strictEqual(item(white.id).uvWhite, true);
+  assert.strictEqual(item(clear.id).uvWhite, undefined);
+  assert.strictEqual(item(inside.id).mirrored, true);
+  assert.strictEqual(item(white.id).mirrored, undefined);
+});
