@@ -147,7 +147,7 @@
       cat: 'cat, kitten, قطة, قطط',
       kids: 'kids, kid, children, child, اطفال, طفل, ولاد, اولاد',
       // ("Mother's Day" is searched as "mother day": the 's is left out below.)
-      mom: 'mom, mum, mommy, mummy, mama, mother, mother day, mothers day, ماما, الام, امي, عيد الام',
+      mom: 'mom, mum, mommy, mummy, mama, mother, mother day, mothers day, ماما, ام, الام, امي, عيد الام',
       dad: 'dad, daddy, papa, father, father day, fathers day, بابا, الاب, ابويا, عيد الاب',
       // (Valentine's Day, Teacher's Day, a new baby and the prayer mat (مصلية), in either language. QA 25 Nov.)
       valentine: 'valentine, valentines, valentine day, عيد الحب, عيد حب, فالنتاين, فلانتين',
@@ -291,8 +291,12 @@
   const nameFlat = new Map(lib.designs.map((d) => [d.id, both(d.name).map((n) => ` ${flat(n)} `)]));
   function score(d, terms, q) {
     const typed = flat(q);
-    if (typed && nameFlat.get(d.id).some((n) => n.includes(` ${typed} `))) return 3;
-    if (SEARCH.match(nameIndex.get(d.id), terms, 'word')) return 2;
+    if (typed && nameFlat.get(d.id).some((n) => n.includes(` ${typed} `))) return 4;
+    if (SEARCH.match(nameIndex.get(d.id), terms, 'word')) return 3;
+    // Every word as a whole word (or another form of it, or what it names) in its tags, group or printed words:
+    // before designs where the word is only the start of another word (QA 28 Nov: «أم» put Christmas "peace" and a
+    // mosque frame before most of the designs for mum, which «الأم», "mom" and «ماما» find).
+    if (SEARCH.match(haystack.get(d.id), terms, 'word')) return 2;
     if (SEARCH.match(nameIndex.get(d.id), terms)) return 1;
     return 0;
   }
