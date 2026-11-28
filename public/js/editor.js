@@ -1744,7 +1744,15 @@
   function newThingArea() {
     const full = area();
     const z = full.readyZone ? (POD.lang === 'ar' && full.readyZoneRtl ? full.readyZoneRtl : full.readyZone) : null;
-    return z ? { x: full.x + full.w * z.x, y: full.y + full.h * z.y, w: full.w * z.w, h: full.h * z.h } : full;
+    if (!z) return full;
+    // The part inside the safe line (QA 28 Nov: a brochure's cover is the sheet's outer panel, so a headline centred
+    // on the whole panel reached past the green line on its outer side).
+    const sf = rects().safe;
+    const x1 = Math.max(full.x + full.w * z.x, sf.x);
+    const y1 = Math.max(full.y + full.h * z.y, sf.y);
+    const x2 = Math.min(full.x + full.w * (z.x + z.w), sf.x + sf.w);
+    const y2 = Math.min(full.y + full.h * (z.y + z.h), sf.y + sf.h);
+    return x2 > x1 && y2 > y1 ? { x: x1, y: y1, w: x2 - x1, h: y2 - y1 } : full;
   }
   function addObject(obj, { select = true, shrinkToFit = true, behindText = false } = {}) {
     if (select) st.openSheetOnSelect = true;
