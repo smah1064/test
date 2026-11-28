@@ -2216,6 +2216,7 @@
     // The 15-second refresh doesn't redraw while the admin is typing a price or a cost.
     const a = document.activeElement;
     if (auto && a && a.closest && a.closest('#tab-accounts') && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && (acc.report || acc.pricing)) return;
+    if (!auto) loadDeliveryPrices();
     if (acc.view === 'prices') acc.pricing = await adminApi('/api/admin/pricing');
     else {
       acc.report = await adminApi(`/api/admin/accounts?${rangeQuery()}`);
@@ -2617,6 +2618,27 @@
         acc.shipTyped = false;
         await refreshAccounts();
       } else toast(err.message, 'error');
+    }
+  });
+  // ---------- Delivery prices for customers (QA #16): an owner's; a staff member's change waits for an owner ----------
+  const DLVP = { flat: 'dlvp-flat', freeOver: 'dlvp-free', express: 'dlvp-express' };
+  async function loadDeliveryPrices() {
+    if (!can('accounts.view') || Object.values(DLVP).some((id) => document.activeElement === $(id))) return;
+    try {
+      const r = await adminApi('/api/admin/delivery-prices');
+      for (const [k, id] of Object.entries(DLVP)) { $(id).value = String(r.prices[k]); $(id).disabled = !can('costs.edit'); }
+      $('dlvp-save').hidden = !can('costs.edit');
+    } catch (e) { /* (said by adminApi) */ }
+  }
+  $('dlvp-save').addEventListener('click', async () => {
+    for (const id of Object.values(DLVP)) if (!checkNum($(id))) return void $(id).reportValidity();
+    const body = Object.fromEntries(Object.entries(DLVP).map(([k, id]) => [k, Number(numValue($(id)))]));
+    try {
+      await adminApi('/api/admin/delivery-prices', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
+      toast(t('dlvp.saved'));
+      await loadDeliveryPrices();
+    } catch (err) {
+      if (!sentForApproval(err)) toast(err.message, 'error');
     }
   });
   $('acc-csv').addEventListener('click', () => {

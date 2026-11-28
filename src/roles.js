@@ -154,6 +154,9 @@ const ROUTES = {
   'GET /api/admin/accounts': { perm: 'accounts.view' },
   'GET /api/admin/accounts.csv': { perm: 'accounts.view' },
   'PUT /api/admin/accounts/settings': { perm: 'costs.edit', approve: true, label: L('Shipping cost (accounts)', 'تكلفة الشحن (الحسابات)') },
+  // What customers pay for delivery: an owner's decision (a staff member's change waits for one. QA #16).
+  'GET /api/admin/delivery-prices': { perm: 'accounts.view' },
+  'PUT /api/admin/delivery-prices': { perm: 'costs.edit', approve: true, label: L('Delivery prices for customers', 'أسعار التوصيل للعملاء') },
   'PATCH /api/admin/items/:itemId/cost': { perm: 'costs.edit', approve: true, label: L('Actual cost of a job', 'التكلفة الفعلية لشغلانة') },
   'PATCH /api/admin/orders/:orderId/shipping-cost': { perm: 'costs.edit', approve: true, label: L('Actual shipping cost', 'تكلفة الشحن الفعلية') },
   'POST /api/admin/expenses': { perm: 'expenses.edit', approve: true, label: L('New expense', 'مصروف جديد') },

@@ -195,6 +195,7 @@ const MESSAGES = {
   embEmpty: { en: 'The embroidery spot is empty: put your design there', ar: 'مكان التطريز فاضي: حط تصميمك فيه' },
   badTrackingUrl: { en: 'The tracking link must start with http:// or https://', ar: 'رابط التتبع لازم يبدأ بـ http:// أو https://' },
   badDate: { en: 'Use a date like 2026-12-31.', ar: 'اكتب التاريخ بالشكل ده 2026-12-31.' },
+  badDeliveryPrice: { en: 'Type each delivery price as an amount of 0 or more (delivery and express up to 2,000; free from up to 100,000).', ar: 'اكتب كل سعر توصيل كمبلغ من صفر أو أكتر (التوصيل والسريع لحد ٢٬٠٠٠، والمجاني من لحد ١٠٠٬٠٠٠).' },
   etaBeforeOrder: { en: 'The expected delivery can\'t be before the order was placed ({date}).', ar: 'ميعاد التوصيل المتوقع مينفعش يكون قبل يوم الطلب ({date}).' },
   badOption: { en: 'That option isn\'t available for this product.', ar: 'الاختيار ده مش متاح للمنتج ده.' },
   approvalRequired: { en: 'Please check and approve each item\'s proof before ordering.', ar: 'راجع البروفة ووافق عليها لكل منتج قبل إتمام الطلب.' },

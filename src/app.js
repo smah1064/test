@@ -16,6 +16,8 @@ const {
   EXTRA_SIDE_PRICE,
   SHIPPING_FLAT,
   FREE_SHIPPING_OVER,
+  deliveryPrices,
+  setDeliveryProvider,
   getProduct,
   priceFor,
   cleanOptions,
@@ -611,6 +613,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // How the shop takes payment, for the pages' and messages' wording (src/payment-wording.js; tests set it here).
   const PAYMENT = Object.freeze({ prepayOnly: Boolean(prepayOnly) });
   const store = new Store(dataDir);
+  // What customers pay for delivery: the owner's saved prices, read afresh each time (QA #16).
+  setDeliveryProvider(() => store.db.deliveryPrices || null);
   const adminItem = (order, item, index) => ({ ...adminItemBase(order, item, index), ...printHints(item, store) });
   const app = express();
   // Sign-in attempts (customers and admin) are counted in a file shared by every copy of the app,
@@ -1029,7 +1033,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({
       currency: CURRENCY,
       mockup: { width: MOCKUP_WIDTH, height: MOCKUP_HEIGHT },
-      pricing: { extraSide: EXTRA_SIDE_PRICE, shipping: SHIPPING_FLAT, freeShippingOver: FREE_SHIPPING_OVER },
+      pricing: { extraSide: EXTRA_SIDE_PRICE, shipping: deliveryPrices().flat, freeShippingOver: deliveryPrices().freeOver },
       delivery: { standardDays: DELIVERY_DAYS.standard, expressDays: DELIVERY_DAYS.express, expressFee: expressFee() },
       // Paying in advance only (from launch) or cash on delivery (the preview): the pages' wording.
       payment: { ...PAYMENT },
@@ -4222,7 +4226,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const shipping = round2(baseShipping + (lines.length ? delivery.fee : 0));
     const deliveryOptions = ['standard', 'express'].map((s) => withSampleDays(deliveryFor(s), (req.body || {}).sample === true));
     if (tryingCode && refused && !couponRetry) limitHit('couponTry', req.ip);
-    res.json({ items, subtotal, discount, coupon, couponError, ...(couponBeaten ? { couponBeaten } : {}), ...(couponRetry && !couponBeaten ? { couponRetry: true } : {}), shipping, baseShipping, delivery, deliveryOptions, total: round2(subtotal - discount + shipping), freeShippingOver: FREE_SHIPPING_OVER, shippingFlat: SHIPPING_FLAT });
+    res.json({ items, subtotal, discount, coupon, couponError, ...(couponBeaten ? { couponBeaten } : {}), ...(couponRetry && !couponBeaten ? { couponRetry: true } : {}), shipping, baseShipping, delivery, deliveryOptions, total: round2(subtotal - discount + shipping), freeShippingOver: deliveryPrices().freeOver, shippingFlat: deliveryPrices().flat });
   });
 
   /** A sample printed and checked first: the expected day moves 2 business days later. */
@@ -6288,6 +6292,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (action === 'PATCH /api/admin/items/:itemId/cost') { const f = store.findItem(id); return f ? f.item.actualCost ?? null : null; }
     if (action === 'PATCH /api/admin/orders/:orderId/shipping-cost') { const o = store.getOrder(id); return o ? o.actualShipping ?? null : null; }
     if (action === 'PUT /api/admin/accounts/settings') return (store.db.accountSettings || {}).shippingCost ?? null;
+    if (action === 'PUT /api/admin/delivery-prices') return JSON.stringify(deliveryPrices());
     if (action === 'PUT /api/admin/pricing/:productId') return JSON.stringify((store.db.costs || {})[id] || {});
     return undefined;
   };
@@ -6515,6 +6520,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     if (key === 'PATCH /api/admin/orders/:orderId/shipping-cost') return enAr(`${orderNo(p.orderId)} → ${costText(b.actualShipping, 'en')}`, `${orderNo(p.orderId, true)} ← ${costText(b.actualShipping, 'ar')}`);
     if (key === 'PUT /api/admin/accounts/settings') return enAr(`shipping cost ${costText(b.shippingCost, 'en')}`, `تكلفة الشحن ${costText(b.shippingCost, 'ar')}`);
+    if (key === 'PUT /api/admin/delivery-prices') return enAr(`delivery ${costText(b.flat, 'en')}, free from ${costText(b.freeOver, 'en')}, express ${costText(b.express, 'en')}`, `التوصيل ${costText(b.flat, 'ar')}، مجاني من ${costText(b.freeOver, 'ar')}، السريع ${costText(b.express, 'ar')}`);
     if (key === 'PUT /api/admin/pricing/:productId') {
       const n = nameOfProduct(p.productId);
       return enAr(`${n.en} (costs)`, `${n.ar} (التكاليف)`);
@@ -6660,6 +6666,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     'PUT /api/admin/accounts/settings': (req) => {
       const ship = accounting.money((req.body || {}).shippingCost);
       if (ship === undefined || ship === null) throw new HttpError(400, 'badCost');
+    },
+    'PUT /api/admin/delivery-prices': (req) => {
+      const { error, field } = cleanDeliveryPrices(req.body);
+      if (error) throw new HttpError(400, error, { field });
     },
     'PATCH /api/admin/items/:itemId/cost': (req) => {
       if (!hasKey(req.body, 'actualCost') || accounting.money(req.body.actualCost) === undefined) throw new HttpError(400, 'badCost');
@@ -7995,7 +8005,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   // Archived products ("stop selling") are left out; their saved prices and costs stay in the data.
   app.get('/api/admin/pricing', requireAdmin, (req, res) => {
-    res.json({ categories: CATEGORIES, products: PRODUCTS.filter((p) => p.status !== 'removed').map(pricingRow), settings: store.db.accountSettings || { shippingCost: 0 }, shippingCharged: SHIPPING_FLAT, freeShippingOver: FREE_SHIPPING_OVER });
+    res.json({ categories: CATEGORIES, products: PRODUCTS.filter((p) => p.status !== 'removed').map(pricingRow), settings: store.db.accountSettings || { shippingCost: 0 }, shippingCharged: deliveryPrices().flat, freeShippingOver: deliveryPrices().freeOver });
   });
   app.put('/api/admin/pricing/:productId', requireAdmin, express.json(), (req, res) => {
     const product = getProduct(req.params.productId);
@@ -8050,6 +8060,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (ship === undefined || ship === null) throw new HttpError(400, 'badCost');
     const settings = store.mutate((db) => (db.accountSettings = { ...(db.accountSettings || {}), shippingCost: ship }));
     res.json(settings);
+  });
+  // ---------- Delivery prices (what customers pay; owner's decision, 28 Nov: QA #16) ----------
+  // The flat fee, the order value from which delivery is free, and the express fee. An owner changes them; a staff
+  // member's change waits for an owner (src/roles.js). Saved for every copy of the app; the shop uses them at once.
+  const cleanDeliveryPrices = (b) => {
+    const out = {};
+    const limits = { flat: 2000, freeOver: 100000, express: 2000 };
+    for (const k of Object.keys(limits)) {
+      const v = accounting.money((b || {})[k]);
+      if (v === undefined || v === null || v > limits[k]) return { error: 'badDeliveryPrice', field: k };
+      out[k] = v;
+    }
+    return { prices: out };
+  };
+  app.get('/api/admin/delivery-prices', requireAdmin, (req, res) => {
+    res.json({ prices: deliveryPrices(), saved: Boolean(store.db.deliveryPrices), defaults: { flat: SHIPPING_FLAT, freeOver: FREE_SHIPPING_OVER } });
+  });
+  app.put('/api/admin/delivery-prices', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
+    const { prices, error, field } = cleanDeliveryPrices(req.body);
+    if (error) throw new HttpError(400, error, { field });
+    const before = deliveryPrices();
+    store.mutate((db) => { db.deliveryPrices = { ...prices, at: new Date().toISOString() }; });
+    const now = deliveryPrices();
+    const ch = (l) => [['flat', 'delivery', 'التوصيل'], ['freeOver', 'free from', 'مجاني من'], ['express', 'express', 'السريع']]
+      .filter(([k]) => before[k] !== now[k]).map(([k, en, ar]) => `${l === 'ar' ? ar : en} ${moneyIn(before[k], l)} ${l === 'ar' ? '←' : '→'} ${moneyIn(now[k], l)}`).join(l === 'ar' ? '، ' : ', ');
+    if (ch('en')) res.locals.summary = enAr(`Delivery prices: ${ch('en')}`, `أسعار التوصيل: ${ch('ar')}`);
+    res.json({ prices: now, saved: true });
   });
   const reportFor = (req) => {
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
