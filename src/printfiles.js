@@ -6,6 +6,7 @@
  */
 const sharp = require('sharp');
 const PDFDocument = require('pdfkit');
+const { drawSlug } = require('./pdf-slug');
 
 sharp.cache(false); // print files are big and used once; don't keep them in memory
 
@@ -93,7 +94,8 @@ function printPdf(pngBuf, spec, { marks = false, title = '', slug = '' } = {}) {
           doc.moveTo(x, y + sy * gap).lineTo(x, y + sy * (gap + len)).stroke(); // vertical mark
         }
       }
-      if (slug) doc.font('Helvetica').fontSize(6).fillColor('#000000').text(slug, m + b, H - m / 2 - 3, { lineBreak: false });
+      // Fits small pieces too: wraps and gets smaller, between the bottom crop marks (issue #10).
+      if (slug) drawSlug(doc, slug, { W, H, m, b });
     }
     doc.end();
   });

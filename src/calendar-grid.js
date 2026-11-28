@@ -41,6 +41,7 @@
  */
 const path = require('path');
 const PDFDocument = require('pdfkit');
+const { drawSlug } = require('./pdf-slug');
 const holidayData = require('./calendar-holidays');
 
 const PT = 72;
@@ -441,7 +442,7 @@ function addPage(doc, trimW, trimH, b, m, slug) {
           doc.moveTo(x, y + sy * gap).lineTo(x, y + sy * (gap + len)).stroke();
         }
       }
-      if (slug) doc.font('Helvetica').fontSize(6).fillColor(K100).text(slug, m + b, H - m / 2 - 3, { lineBreak: false });
+      if (slug) drawSlug(doc, slug, { W, H, m, b }, K100);
       doc.restore();
     },
   };

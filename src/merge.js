@@ -23,6 +23,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const PDFDocument = require('pdfkit');
 const { splitPngs } = require('./merge-data');
+const { drawSlug } = require('./pdf-slug');
 
 let sharpLib = null;
 const sharp = () => (sharpLib = sharpLib || require('sharp'));
@@ -68,9 +69,9 @@ function cropMarks(doc, W, H, m, b, slug) {
       doc.moveTo(x, y + sy * gap).lineTo(x, y + sy * (gap + len)).stroke();
     }
   }
-  // The built-in PDF font has Latin letters only: other scripts (Arabic names) are left out of this small label.
-  const label = String(slug || '').replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').replace(/(\s*·\s*)+/g, ' · ').trim();
-  if (label) doc.font('Helvetica').fontSize(6).fillColor('#000000').text(label, m + b, H - m / 2 - 3, { lineBreak: false });
+  // The built-in PDF font has Latin letters only (and "·", "×"): other scripts (Arabic names) are left out of this label.
+  const label = String(slug || '').replace(/[^\x20-\x7e\xb7\xd7]+/g, ' ').replace(/\s+/g, ' ').replace(/(\s*·\s*)+/g, ' · ').trim();
+  if (label) drawSlug(doc, label, { W, H, m, b }); // fits small cards too (issue #10)
 }
 
 /**
