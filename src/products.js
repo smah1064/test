@@ -2390,8 +2390,12 @@ PRODUCTS.push(
     colorLabel: t('Vinyl', 'الفينيل'),
     colors: [
       { id: 'white', name: t('White vinyl', 'فينيل أبيض'), hex: '#ffffff' },
-      { id: 'clear', name: t('Clear vinyl, stuck on the outside', 'فينيل شفاف، يتلزق من بره'), hex: '#e4eef3' },
-      { id: 'clearin', name: t('Clear vinyl, stuck inside the glass (printed mirrored, read from outside)', 'فينيل شفاف، يتلزق من جوه الإزاز (يتطبع معكوس ويتقري من بره)'), hex: '#e4eef3', mirrored: true },
+      // Clear vinyl is shown as the glass it goes on, seen from the street (the clear acrylic's #b5c9cf): white ink
+      // shows on it, as on a real shop window, and so does dark ink. It still counts as a light colour (the same
+      // designs are offered, new text is dark). It was a near-white #e4eef3, on which the shop's own white logo was
+      // "hardly visible" in the editor (issue #6).
+      { id: 'clear', name: t('Clear vinyl, stuck on the outside', 'فينيل شفاف، يتلزق من بره'), hex: '#b5c9cf' },
+      { id: 'clearin', name: t('Clear vinyl, stuck inside the glass (printed mirrored, read from outside)', 'فينيل شفاف، يتلزق من جوه الإزاز (يتطبع معكوس ويتقري من بره)'), hex: '#b5c9cf', mirrored: true },
     ],
     sizes: qty([['20', '20 × 20 cm', '20 × 20 سم', 0], ['30', '30 × 30 cm', '30 × 30 سم', 80], ['50', '50 × 50 cm', '50 × 50 سم', 280], ['70', '70 × 70 cm', '70 × 70 سم', 580]]),
     sides: [{ id: 'front', name: t('Sticker', 'الستيكر'), svg: WINDOW_SVG, overlay: WINDOW_SHINE, printArea: { ...WINDOW_STICKER }, printWidthIn: cmIn(20) }],
