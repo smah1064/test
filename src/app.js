@@ -316,6 +316,7 @@ function publicProduct(p) {
 }
 
 function orderStatus(order) {
+  if (order.cancelled) return 'cancelled'; // (cancelled by the shop before shipping: QA #9)
   const statuses = order.items.map((i) => i.status);
   if (order.shipment && order.shipment.deliveredAt) return 'delivered';
   if (order.items.some((i) => REVIEW_STATUSES.includes(i.status))) return 'in_review';
@@ -393,6 +394,9 @@ function publicOrder(order, payment) {
     delivery: order.delivery || null,
     total: order.total,
     payment: order.payment,
+    // Cancelled by the shop (no reason: that is the team's), and money given back (QA #9).
+    cancelled: order.cancelled ? { at: order.cancelled.at } : null,
+    refunded: round2((order.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0)),
     shipment: publicShipment(order),
     timeline: orderTimeline(order),
     shop: shopInfo(payment),
@@ -1381,6 +1385,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     try {
       const items = [];
       for (const order of store.listOrders()) {
+        if (order.cancelled) continue; // (QA #9)
         for (const item of order.items) if (REVIEW_STATUSES.includes(item.status)) items.push(await reviewItem(order, item));
       }
       items.sort((a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position);
@@ -5266,6 +5271,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.patch('/api/admin/orders/:orderId/shipment', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '4kb' }), (req, res) => {
     let order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
     if (!order) throw new HttpError(404, 'orderNotFound');
+    if (order.cancelled) throw new HttpError(409, 'orderCancelled');
     const b = req.body || {};
     // (Text or a number only: a list or an object showed as "[object Object]" on the customer's page. QA 25 Nov.)
     for (const k of ['courier', 'trackingNumber', 'trackingUrl', 'eta']) if (b[k] != null && typeof b[k] !== 'string' && typeof b[k] !== 'number') throw new HttpError(400, 'badProductField', { field: k });
@@ -5315,6 +5321,84 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     order.payment = { ...(order.payment || { method: 'cod' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
     store.save();
     res.json({ payment: order.payment });
+  });
+
+  // ---------- Cancel, refund, team notes (owner's decision, 28 Nov: QA #9) ----------
+  // Cancel: an order not shipped yet, with a reason; its jobs leave the queue and Review, it is no sale in Accounts,
+  // and the customer's page says it was cancelled. Refund: on a paid order, all or part of what was paid, taken off
+  // the sales. Notes: short lines for the team only, with who wrote them and when. A team member's cancel or refund
+  // waits for an owner (src/roles.js).
+  const orderFor = (req) => {
+    const order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
+    if (!order) throw new HttpError(404, 'orderNotFound');
+    return order;
+  };
+  const shortText = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+  const whoName = (req) => (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner';
+  const isShipped = (o) => Boolean(o.shipment && o.shipment.shippedAt) || o.items.some((i) => i.status === 'shipped');
+  const refundedOf = (o) => round2((o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0));
+  const cancelCheck = (order, b) => {
+    if (order.cancelled) throw new HttpError(409, 'orderCancelled');
+    if (isShipped(order)) throw new HttpError(409, 'cancelShipped');
+    if (!shortText(b.reason, 300)) throw new HttpError(400, 'cancelReason');
+  };
+  const refundCheck = (order, b) => {
+    if (!order.payment || order.payment.status !== 'paid') throw new HttpError(409, 'refundNotPaid');
+    const amount = accounting.money(b.amount, { min: 0.01 });
+    const left = round2(order.total - refundedOf(order));
+    if (amount === null || amount === undefined || amount > left) throw new HttpError(400, 'refundAmount', { amount: left });
+    return amount;
+  };
+  app.post('/api/admin/orders/:orderId/cancel', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    let order = orderFor(req);
+    cancelCheck(order, b);
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      cancelCheck(o, b);
+      o.cancelled = { at: new Date().toISOString(), by: whoName(req), reason: shortText(b.reason, 300) };
+      order = o;
+    });
+    res.locals.summary = enAr(`Cancelled order #${order.number}: ${order.cancelled.reason}`, `لغى الطلب #${order.number}: ${order.cancelled.reason}`);
+    res.json({ cancelled: order.cancelled, status: orderStatus(order) });
+  });
+  app.post('/api/admin/orders/:orderId/uncancel', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
+    let order = orderFor(req);
+    if (!order.cancelled) throw new HttpError(409, 'orderNotCancelled');
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].filter(Boolean).slice(-5);
+      delete o.cancelled;
+      order = o;
+    });
+    res.locals.summary = enAr(`Brought back order #${order.number}`, `رجّع الطلب #${order.number}`);
+    res.json({ cancelled: null, status: orderStatus(order) });
+  });
+  app.post('/api/admin/orders/:orderId/refunds', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    let order = orderFor(req);
+    refundCheck(order, b);
+    let r;
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      const amount = refundCheck(o, b);
+      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req) };
+      o.refunds = [...(o.refunds || []), r];
+      order = o;
+    });
+    res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
+    res.json({ refunds: order.refunds, refunded: refundedOf(order) });
+  });
+  app.post('/api/admin/orders/:orderId/notes', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const text = shortText((req.body || {}).text, 500);
+    if (!text) throw new HttpError(400, 'noteEmpty');
+    let order = orderFor(req);
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      o.teamNotes = [...(o.teamNotes || []), { id: crypto.randomUUID(), text, by: whoName(req), at: new Date().toISOString() }].slice(-50);
+      order = o;
+    });
+    res.json({ teamNotes: order.teamNotes });
   });
 
   // ---------- Production (admin) ----------
@@ -6520,6 +6604,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     if (key === 'PATCH /api/admin/orders/:orderId/shipping-cost') return enAr(`${orderNo(p.orderId)} → ${costText(b.actualShipping, 'en')}`, `${orderNo(p.orderId, true)} ← ${costText(b.actualShipping, 'ar')}`);
     if (key === 'PUT /api/admin/accounts/settings') return enAr(`shipping cost ${costText(b.shippingCost, 'en')}`, `تكلفة الشحن ${costText(b.shippingCost, 'ar')}`);
+    if (key === 'POST /api/admin/orders/:orderId/cancel') return enAr(`cancel ${orderNo(p.orderId)}: ${String(b.reason || '').slice(0, 120)}`, `إلغاء ${orderNo(p.orderId, true)}: ${String(b.reason || '').slice(0, 120)}`);
+    if (key === 'POST /api/admin/orders/:orderId/refunds') return enAr(`refund ${costText(b.amount, 'en')} on ${orderNo(p.orderId)}`, `استرجاع ${costText(b.amount, 'ar')} على ${orderNo(p.orderId, true)}`);
     if (key === 'PUT /api/admin/delivery-prices') return enAr(`delivery ${costText(b.flat, 'en')}, free from ${costText(b.freeOver, 'en')}, express ${costText(b.express, 'en')}`, `التوصيل ${costText(b.flat, 'ar')}، مجاني من ${costText(b.freeOver, 'ar')}، السريع ${costText(b.express, 'ar')}`);
     if (key === 'PUT /api/admin/pricing/:productId') {
       const n = nameOfProduct(p.productId);
@@ -6667,6 +6753,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const ship = accounting.money((req.body || {}).shippingCost);
       if (ship === undefined || ship === null) throw new HttpError(400, 'badCost');
     },
+    'POST /api/admin/orders/:orderId/cancel': (req) => cancelCheck(orderFor(req), req.body || {}),
+    'POST /api/admin/orders/:orderId/refunds': (req) => { refundCheck(orderFor(req), req.body || {}); },
     'PUT /api/admin/delivery-prices': (req) => {
       const { error, field } = cleanDeliveryPrices(req.body);
       if (error) throw new HttpError(400, error, { field });
@@ -7421,6 +7509,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.get('/api/admin/queue', requireAdmin, (req, res) => {
     const all = [];
     for (const order of store.listOrders()) {
+      if (order.cancelled) continue; // (a cancelled order's jobs are not made: QA #9)
       order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null }));
     }
     // Oldest first. Several items can be on the presses at once, in any order.
@@ -7442,6 +7531,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       customer: adminCustomer(o.customer),
       items: o.items.map((item, i) => adminItem(o, item, i)),
       notifications: o.notifications || null,
+      // (The team's own: why it was cancelled, refunds, notes. QA #9.)
+      cancelled: o.cancelled || null,
+      refunds: o.refunds || [],
+      teamNotes: o.teamNotes || [],
     }));
     res.json({ orders });
   });
@@ -7525,6 +7618,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const found = store.findItem(req.params.itemId);
     if (!found) throw new HttpError(404, 'itemNotFound');
     const { order, item } = found;
+    if (order.cancelled) throw new HttpError(409, 'orderCancelled'); // (QA #9)
     if (method !== undefined) {
       // Switch an item between DTG and DTF (for products that allow both).
       const allowed = getProduct(item.productId)?.methods || [];

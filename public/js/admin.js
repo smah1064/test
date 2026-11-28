@@ -1131,7 +1131,29 @@
         <strong>${esc(t('ship.payment'))}:</strong> <span>${esc(t('ship.cod'))}</span> ${payPill(o)}
         ${can('payments') ? `<button class="btn btn-sm" data-pay="${id}" data-value="${isPaid(o) ? 'pending' : 'paid'}">${esc(t(isPaid(o) ? 'ship.markUnpaid' : 'ship.markPaid'))}</button>` : ''}
       </div>
+      ${orderExtras(o)}
     </div>`;
+  }
+  /**
+   * Cancel, refund and the team's notes on an order (owner's decision, 28 Nov: QA #9). A team member's cancel or
+   * refund waits for an owner; bringing a cancelled order back is an owner's.
+   */
+  function orderExtras(o) {
+    const id = esc(o.id);
+    const refunds = o.refunds || [];
+    const refunded = refunds.reduce((n, r) => n + (Number(r.amount) || 0), 0);
+    const cancel = o.cancelled
+      ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: o.cancelled.by || '' }))}</strong><div><bdi dir="auto">${esc(o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
+      : !isShipped(o) && can('orders.work') ? `<button class="btn btn-sm" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
+    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: r.by || '' }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
+    const notes = o.teamNotes || [];
+    const noteList = notes.length ? `<ul class="ord-notes small">${notes.map((n) => `<li><bdi dir="auto">${esc(n.text)}</bdi> <span class="muted">· ${esc(n.by || '')} · ${esc(POD.date(n.at))}</span></li>`).join('')}</ul>` : '';
+    return `<div class="ord-extras" data-ord-extras>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${cancel}${refund}</div>
+        <div class="ord-notes-box"><strong class="small">${esc(t('ord.notes'))}</strong>${noteList}
+          <div class="row" style="gap:6px;margin-top:4px"><input type="text" maxlength="500" dir="auto" id="ord-note-${id}" placeholder="${esc(t('ord.notePh'))}" style="flex:1 1 auto"><button class="btn btn-sm" type="button" data-ord-note="${id}">${esc(t('ord.noteAdd'))}</button></div>
+        </div>
+      </div>`;
   }
   /** Orders table: for items in several colours/sizes, what to print (product · pieces, then colour: size×n). */
   function orderQty(o) {
@@ -1278,6 +1300,47 @@
       // Delivered also marks every item shipped and sends the "on its way" email: asked first like "Mark shipped".
       if (on && !confirmUnprinted(orderById(del.dataset.shipDelivered), true)) return;
       return saveShipment(del.dataset.shipDelivered, { delivered: on }, on ? 'ship.deliveredDone' : 'ship.undeliveredDone', del);
+    }
+    // Cancel, refund, notes (QA #9).
+    const ordAct = e.target.closest('[data-ord-cancel],[data-ord-uncancel],[data-ord-refund],[data-ord-note]');
+    if (ordAct) {
+      const d = ordAct.dataset;
+      const id = d.ordCancel || d.ordUncancel || d.ordRefund || d.ordNote;
+      const o = orderById(id);
+      let url;
+      let body;
+      if (d.ordCancel) {
+        const reason = window.prompt(t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }));
+        if (reason == null) return;
+        url = 'cancel';
+        body = { reason };
+      } else if (d.ordUncancel) {
+        if (!window.confirm(t('ord.uncancelAsk'))) return;
+        url = 'uncancel';
+        body = {};
+      } else if (d.ordRefund) {
+        const amount = window.prompt(t('ord.refundAsk'));
+        if (amount == null) return;
+        const note = window.prompt(t('ord.refundNoteAsk')) || '';
+        url = 'refunds';
+        body = { amount: Number(POD.latinDigits(String(amount)).replace(/[^\d.]/g, '')), note };
+      } else {
+        const box = document.getElementById(`ord-note-${id}`);
+        if (!box || !box.value.trim()) return void (box && box.focus());
+        url = 'notes';
+        body = { text: box.value };
+      }
+      ordAct.disabled = true;
+      try {
+        await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
+        shipMsg[id] = { text: t('ord.done.' + url), ok: true };
+        lastOrders = (await adminApi('/api/admin/orders')).orders;
+        rerenderOrders();
+      } catch (err) {
+        shipMsg[id] = { text: err.message, ok: false, wait: sentForApproval(err) };
+        rerenderOrders();
+      }
+      return;
     }
     const pay = e.target.closest('[data-pay]');
     if (pay) {

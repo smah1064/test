@@ -352,7 +352,8 @@
             <p class="muted">${esc(listed(allPlain(o)
               ? POD.plural('order.metaPlain', o.items.length, { status: shownStatus(o) === 'in_production' ? t('track.preparing') : t('order.' + shownStatus(o)), date: placedOn(o.createdAt) })
               : POD.tMade(`order.meta.${POD.pluralForm(o.items.length)}`, { status: t('order.' + shownStatus(o)), date: placedOn(o.createdAt), n: POD.num(o.items.length) }, o.items.some((it) => POD.isMade(it)))))}</p>
-            ${isNew ? '' : arrives}
+            ${isNew || o.cancelled ? '' : arrives}
+            ${o.refunded > 0 ? `<p class="notice" data-refunded>${esc(t('order.refunded', { amount: POD.money(o.refunded) }))}</p>` : ''}
             ${team ? (money$ ? `<div class="order-actions"><a class="btn" href="/invoice?id=${encodeURIComponent(o.id)}&team=${encodeURIComponent(team)}">${esc(t('track.invoice'))}</a></div>` : '') : `
             <div class="order-actions">
               <a class="btn" href="${esc(POD.orderPath('invoice', o.id, key))}">${esc(t('track.invoice'))}</a>
