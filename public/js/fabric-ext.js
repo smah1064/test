@@ -35,8 +35,15 @@
   /** Whether line `lineIndex` reads right to left (its first strong letter; the box's direction when it has none). */
   function lineRtl(o, lineIndex) {
     const boxRtl = o.direction === 'rtl';
-    if (DRAWN_ONE_BY_ONE(o) || !textHasRtl(o)) return boxRtl;
-    for (const ch of (o._textLines && o._textLines[lineIndex]) || []) {
+    if (DRAWN_ONE_BY_ONE(o)) return boxRtl;
+    const line = (o._textLines && o._textLines[lineIndex]) || [];
+    // Name lists: a line with no right-to-left letters reads left to right, as typed, in a box the editor made right
+    // to left for an Arabic list ("=1+1", "#5", "+1", "2+1" under Arabic names printed as "1+1=": issue #23). The
+    // box keeps the direction of the list's first row, so a row with no letters of its own took it. (`__mergeSrc`
+    // marks a text showing a row of the list; texts the customer types are left as the text box shows them.)
+    if (boxRtl && o.__mergeSrc != null && !line.some((ch) => { const t = bidiType(ch); return t === 'R' || t === 'AL'; })) return false;
+    if (!textHasRtl(o)) return boxRtl;
+    for (const ch of line) {
       const t = bidiType(ch);
       if (t === 'L') return false;
       if (t === 'R' || t === 'AL') return true;
