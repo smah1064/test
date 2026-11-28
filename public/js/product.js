@@ -199,10 +199,17 @@
     $('pp-img').classList.toggle('pp-life', cur[0] === 'life');
     $('pp-img').classList.toggle('pp-designed', cur[0] === 'designed');
     $('pp-img').classList.toggle('pp-own-photo', cur[0].startsWith('photo'));
-    // The design in the photo is one of the shop's ready designs (owner, 28 Nov): one tap to use it.
-    const pd = life && life.design && offered(life.design) ? lib.designs.find((d) => d.id === life.design) : null;
-    $('pp-photo-design').hidden = !pd || !['life', 'designed'].includes(cur[0]);
-    $('pp-photo-design').innerHTML = pd ? `<a class="btn btn-sm" href="/design?id=${encodeURIComponent(pd.id)}&${q(colorFor(pd))}">🎨 ${esc(t('pp.photoDesign'))}</a>` : '';
+    // A picture that shows a ready design opens that design in the editor (owner, 28 Nov): the styled photo
+    // (lifestyle index `design`) and the "with a ready-made design" picture, while the design is offered here.
+    const shown = cur[0] === 'designed' ? designed.design : cur[0] === 'life' ? life.design : null;
+    const d = shown && !NOT_A_DESIGN.includes(shown) && offered(shown) ? lib.designs.find((x) => x.id === shown) : null;
+    const edit = $('pp-edit-this');
+    edit.hidden = !d;
+    if (d) {
+      const c = product.colors.find((x) => x.id === d.color && colorOk(x)) || color;
+      edit.href = `/editor?library=${encodeURIComponent(d.id)}&product=${encodeURIComponent(product.id)}&color=${encodeURIComponent(c.id)}`;
+      edit.textContent = t('pp.editThis');
+    }
     $('pp-gallery').hidden = views.length < 2;
     $('pp-gallery').innerHTML = views.length < 2 ? '' : views
       .map(([v, src, label]) => `<button type="button" class="pp-thumb ${v === cur[0] ? 'active' : ''} ${v !== 'plain' ? 'is-life' : ''}" data-view="${v}" aria-pressed="${v === cur[0]}" aria-label="${esc(label)}" title="${esc(label)}"><img src="${esc(src)}" alt=""></button>`).join('');

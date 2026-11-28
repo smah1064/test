@@ -71,7 +71,8 @@ test('one-tone CNC designs use no colours; cut pieces use heavy fonts only', () 
   for (const d of designs.filter((x) => ONE_TONE.includes(x.product))) {
     for (const i of d.items) {
       for (const k of ['fill', 'bg', 'glow', 'extrude', 'shadow']) if (i[k]) problems.push(`${d.id}: ${k} on "${i.text || i.shape || i.art}"`);
-      if (i.kind === 'sticker' || i.kind === 'image') problems.push(`${d.id}: full-colour ${i.kind}`);
+      // (Our own solid one-colour ornaments are fine: public/img/art/svg/twolayer-*.svg, as in the two-layer pack.)
+      if (i.kind === 'sticker' || (i.kind === 'image' && !/^\/img\/art\/svg\/twolayer-[a-z-]+\.svg$/.test(i.src))) problems.push(`${d.id}: full-colour ${i.kind}`);
       if (i.kind === 'art' && !/^tabler:/.test(i.art)) problems.push(`${d.id}: ${i.art} is not a line icon`);
     }
     if (product(d.product) && !product(d.product).laser) problems.push(`${d.product}: expected a one-tone (laser) product`);

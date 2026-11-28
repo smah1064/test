@@ -2144,6 +2144,8 @@ html[dir="rtl"] .hm-trust-guar a::after { transform: rotate(135deg); }
 .sg-note { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft); line-height: 1.6; }
 .sg-cart { margin: 10px 0; }
 
-/* The photo's design as a ready design (product page; owner, 28 Nov) */
-.pp-photo-design { margin: 0; }
-.pp-photo-design[hidden] { display: none; }
+/* Product page: "Edit this design" on a picture that shows a ready design (owner, 28 Nov). Thumb size, at the
+   picture's bottom start corner (mirrored in Arabic). */
+.pp-photo { position: relative; }
+.pp-edit-this { position: absolute; inset-inline-start: 12px; bottom: 12px; min-height: 44px; display: inline-flex; align-items: center; padding: 8px 16px; border-radius: 999px; background: rgba(255, 255, 255, .94); box-shadow: 0 2px 10px rgba(20, 16, 10, .18); font-weight: 700; text-decoration: none; color: inherit; max-width: calc(100% - 24px); }
+.pp-edit-this[hidden] { display: none; }

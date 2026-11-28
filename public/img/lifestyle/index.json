@@ -684,7 +684,8 @@
     "alt": {
       "en": "Round layered oak wall art with a gold centre above a light oak console",
       "ar": "لوحة خشب طبقات مدورة بوسط دهبي فوق كونسول خشب فاتح"
-    }
+    },
+    "design": "cnc-cal-rosette"
   },
   "villasign": {
     "file": "/img/lifestyle/villasign.webp",

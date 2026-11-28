@@ -27,10 +27,10 @@ const withServer = async (opts, fn) => {
 };
 const shopIds = async (base) => new Set((await (await fetch(`${base}/api/library`)).json()).designs.map((d) => d.id));
 
-test('the starter designs: 210 drawn with real artwork, the rest only text, shapes and icons', () => {
+test('the starter designs: 211 drawn with real artwork, the rest only text, shapes and icons', () => {
   // (Not counting licensed collections: their own artwork, and a draft one isn't in the shop. src/licensed.js)
   // (+ 21 two-layer wood pieces with our solid ornaments and frames, public/img/art/svg/twolayer-*.svg, 28 Nov.)
-  assert.strictEqual(SEED.filter((d) => usesArtwork(d) && !d.licensed).length, 210); // (+ 34 designs copied from the product photos, 28 Nov)
+  assert.strictEqual(SEED.filter((d) => usesArtwork(d) && !d.licensed).length, 211); // (+ 34 designs copied from the product photos, 28 Nov; + 1: the calligraphy board's geometric rosette)
   assert.strictEqual(SEED.length - SEED.filter(usesArtwork).length, 493); // (+ 6 text-only designs from the product photos, 28 Nov; + 8 for the engraved pen and wallet, 25 Nov; + 46 for the CNC and UV products, 27 Nov; + 8 for the UV DTF cup wraps, 28 Nov; + 6 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov)
 });
 
