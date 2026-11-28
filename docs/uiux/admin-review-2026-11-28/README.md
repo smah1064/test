@@ -5,5 +5,8 @@ on a local copy with 15 seeded orders, at 1366 x 800 and 360 x 740, Arabic and E
 the reviewer was asked; `build.js` builds the owner's summary page (the owner has the link in the UI/UX chat). The
 pictures are not in the repository.
 
-**Sent to the main chat in full with the owner's OK on 28 Nov (issue 43).** Not decided by him: the order of work
-(my suggestion is in the issue) and which words win in the mixed Arabic (A17).
+**Sent to the main chat in full with the owner's OK on 28 Nov (issue 43).**
+
+Decided by the owner afterwards (28 Nov, added to issue 43): the order of work as suggested there (A1 and A2 first,
+then the four faults, then A3 and A5, then the phone layout, then the rest); and the wording rule **«العميل»
+everywhere, never «الزبون», and «الموقع» everywhere, never «المتجر»** (whole site and dashboard).
