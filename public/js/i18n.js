@@ -1374,6 +1374,7 @@ window.POD_STRINGS = {
   'ord.done.refunds': ['Refund recorded.', 'الاسترجاع اتسجّل.'],
   'ord.done.notes': ['Note added.', 'الملاحظة اتضافت.'],
   'order.refunded': ['Refunded to you: {amount}', 'اترجعلك: {amount}'],
+  'invoice.refunded': ['Refunded', 'المبلغ اللي اترجع'],
   'item.queued': ['In the print queue', 'في قائمة الطباعة'],
   'item.printing': ['On the press now', 'بيتطبع دلوقتي'],
   'item.printed': ['Printed, packing', 'اتطبع، وبنغلّفه'],

@@ -231,6 +231,7 @@
                 + (fee ? `<div class="line"><span>${esc(t('delivery.expressFee'))}</span><span>${esc(money(fee))}</span></div>` : '');
             })()}
             <div class="line total"><span>${esc(t('checkout.total'))}</span><span>${esc(money(o.total))}</span></div>
+            ${o.refunded > 0 ? `<div class="line" data-inv-refunded><span>${esc(t('invoice.refunded'))}</span><span>${esc(money(-o.refunded))}</span></div>` : ''}
             ${!paid ? `<div class="line due"><span>${esc(t('invoice.amountDue'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
           </div>
         </div>
