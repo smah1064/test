@@ -60,6 +60,9 @@ test('order page: plain glasses read as pieces, with no print side or proof', { 
       await page.waitForSelector('.order-items .cart-item', { timeout: 30000 });
       const item = await page.textContent('.order-items .cart-item');
       const now = await page.textContent('.track-hint').catch(() => '');
+      // QA 28 Nov: the line under the order number has no printing words either.
+      const head = await page.textContent('main');
+      assert.doesNotMatch(head, /printed individually|بيتطبع لوحده/, 'the order headline');
       // QA 28 Nov: the tracker of a plain-only order has no printing steps (4 steps, "Being prepared").
       const track = await page.$$eval('.track .track-lbl', (els) => els.map((e) => e.textContent));
       assert.strictEqual(track.length, 4, track.join(' | '));

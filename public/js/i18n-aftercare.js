@@ -31,6 +31,11 @@
     'item.preparing': ['Being prepared', 'بيتجهّز'],
     'item.ready': ['Ready to ship', 'جاهز للشحن'],
     'track.preparing': ['Being prepared', 'بيتجهّز'],
+    // The line under the order number when nothing in the order is printed (plain glasses only: QA 28 Nov).
+    'order.metaPlain.one': ['{status} · placed on {date} · 1 item', '{status}، اتطلب يوم {date}، منتج واحد'],
+    'order.metaPlain.two': ['{status} · placed on {date} · 2 items', '{status}، اتطلب يوم {date}، منتجين'],
+    'order.metaPlain.few': ['{status} · placed on {date} · {n} items', '{status}، اتطلب يوم {date}، {n} منتجات'],
+    'order.metaPlain.many': ['{status} · placed on {date} · {n} items', '{status}، اتطلب يوم {date}، {n} منتج'],
     'track.preparing.hint': ['We’re getting your items ready to ship.', 'بنجهّز طلبك للشحن.'],
     'track.production.hint': ['Your items are being printed one by one.', 'منتجاتك بتتطبع واحدة واحدة.'],
     'track.printed.hint': ["Everything is printed. We're packing it for the courier.", 'كل حاجة اتطبعت، وبنغلّفها للمندوب.'],
