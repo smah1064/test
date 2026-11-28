@@ -168,6 +168,13 @@ test('occasion words find the gifts in either language (they found nothing befor
   }
 });
 
+// QA 28 Nov: «أم» / «ام» alone listed the "front" products first (أمامي, الأمام start with the same two letters).
+test('«أم» alone finds the gifts for mum first, like «الأم», before the words that only start with it', () => {
+  const mum = ids('الأم').slice(0, 3);
+  for (const q of ['أم', 'ام']) assert.deepStrictEqual(ids(q).slice(0, 3), mum, `${q}: ${ids(q).slice(0, 6)}`);
+  assert.deepStrictEqual(mum, ['mug', 'tshirt', 'cushion']);
+});
+
 test('occasion words are whole words: "tea" is not "teacher", "men" not "engagement", and the old searches stay', () => {
   assert.ok(!ids('tea').includes('keychain') && !ids('tea').includes('tote'), `tea: ${ids('tea')}`);
   assert.ok(!ids('men').includes('mug') && !ids('men').includes('cushion'), `men: ${ids('men')}`);
