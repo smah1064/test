@@ -1010,7 +1010,11 @@
     $('current').innerHTML = q.printing.length
       ? q.printing.map(card).join('')
       : `<div class="card empty"><h3>${esc(t(nothing ? 'admin.clearTitle' : 'admin.pressIdle'))}</h3><p class="muted">${esc(t(nothing ? 'admin.clearText' : 'admin.pressIdleText'))}</p></div>`;
-    $('up-next').innerHTML = q.waiting.length ? q.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
+    // Express jobs waiting: said at the top, with the first day one is due (they come first in the list. QA #22).
+    const express = q.waiting.filter((i) => (deliveryOf(i) || {}).speed === 'express');
+    const firstDue = express.map((i) => deliveryOf(i).by).filter(Boolean).sort()[0];
+    const expressNote = express.length ? `<p class="pill dlv-express-pill" data-express-waiting>${esc(t('admin.expressWaiting', { n: POD.num(express.length), date: firstDue ? day(firstDue) : '' }))}</p>` : '';
+    $('up-next').innerHTML = q.waiting.length ? expressNote + q.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
     $('to-ship').innerHTML = q.toShip.length ? q.toShip.map(row).join('') : `<p class="muted">${esc(t('admin.nothingToShip'))}</p>`;
     renderReviewNotice();
   }

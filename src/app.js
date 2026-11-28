@@ -7407,12 +7407,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.get('/api/admin/queue', requireAdmin, (req, res) => {
     const all = [];
     for (const order of store.listOrders()) {
-      order.items.forEach((item, i) => all.push(adminItem(order, item, i)));
+      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null }));
     }
     // Oldest first. Several items can be on the presses at once, in any order.
     const byAge = (a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position;
+    // Waiting to print: the job due first comes first (an express order paid to arrive in 2 business days waited under
+    // every standard job, 7,000 px down a phone. QA #22), then the oldest.
+    const dueBy = (i) => (i.delivery && /^\d{4}-\d{2}-\d{2}$/.test(i.delivery.by || '') ? i.delivery.by : '9999-12-31');
+    const byDue = (a, b) => dueBy(a).localeCompare(dueBy(b)) || byAge(a, b);
     const printing = all.filter((i) => i.status === 'printing').sort(byAge);
-    const waiting = all.filter((i) => i.status === 'queued').sort(byAge);
+    const waiting = all.filter((i) => i.status === 'queued').sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
     const counts = Object.fromEntries(ITEM_STATUSES.map((s) => [s, all.filter((i) => i.status === s).length]));
     res.json({ printing, waiting, toShip, counts });

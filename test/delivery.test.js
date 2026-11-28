@@ -97,3 +97,25 @@ test('an order without a choice is standard delivery at the usual shipping', asy
   assert.strictEqual(order.delivery.days, 5);
   assert.strictEqual(order.shipping, SHIPPING_FLAT);
 });
+
+// QA #22 (28 Nov): an express job waited at the bottom of the print queue, under every standard job.
+test('the print queue lists the waiting job due first at the top (express before older standard jobs)', async () => {
+  const placed = [];
+  for (const speed of ['standard', 'standard', 'express']) {
+    const d = await makeDesign();
+    const q = await (await post('/api/cart/quote', { designIds: [d.id], delivery: speed })).json();
+    const res = await post('/api/orders', { customer: CUSTOMER, designIds: [d.id], delivery: speed, expectedTotal: q.total });
+    assert.strictEqual(res.status, 201, await res.clone().text());
+    placed.push(await res.json());
+  }
+  const { token } = await (await post('/api/admin/login', { password: 'secret' })).json();
+  const q = await (await fetch(`${base}/api/admin/queue`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  const mine = q.waiting.filter((i) => placed.some((o) => o.id === i.orderId));
+  assert.strictEqual(mine.length, 3);
+  assert.strictEqual(mine[0].orderId, placed[2].id, 'the express job first');
+  assert.strictEqual(mine[0].delivery.speed, 'express');
+  assert.deepStrictEqual(mine.slice(1).map((i) => i.orderId), [placed[0].id, placed[1].id], 'then the standard ones, oldest first');
+  // Every waiting job is in order of its due day.
+  const due = q.waiting.map((i) => (i.delivery && i.delivery.by) || '9999-12-31');
+  assert.deepStrictEqual(due, [...due].sort());
+});

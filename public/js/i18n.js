@@ -1239,6 +1239,7 @@ window.POD_STRINGS = {
   'delivery.shipExpress': ['Shipping (express)', 'الشحن (سريع)'],
   'delivery.line': ['{speed} delivery, expected by {date}', 'توصيل {speed}، الاستلام المتوقع: {date}'],
   'admin.expressBy': ['⚡ Express · deliver by {date}', '⚡ سريع · يوصل لحد {date}'],
+  'admin.expressWaiting': ['⚡ Express jobs waiting: {n} (the first is due {date}). They are at the top.', '⚡ شغل سريع مستني: {n} (أولهم لازم يوصل {date}). موجودين في أول القايمة.'],
   'admin.samplePill': ['🧪 Sample first', '🧪 عينة الأول'],
   'admin.sampleHelp': ['The customer asked for one sample first: print one piece, check it (send them a photo), then print the rest.', 'العميل طالب عينة الأول: اطبع قطعة واحدة، راجعها (وابعتله صورتها)، وبعدين اطبع الباقي.'],
   // Admin → Review: how many jobs wait (POD.plural; the tab's badge title and the notice on the print queue). Jobs, not
