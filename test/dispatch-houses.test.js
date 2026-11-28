@@ -58,3 +58,26 @@ test('a "sample first" item says so in the WhatsApp and email messages, in both 
     assert.doesNotMatch(dispatch.whatsappText({ ...args, item: plain, lang: 'en' }) + dispatch.emailBody({ ...args, item: plain, lang: 'ar', attached: false }).html, /Sample first|عينة الأول/);
   }
 });
+
+test('a pack size tells the printing house the copies to print, not the number of packs (issue #15)', () => {
+  const n = (en, ar) => ({ en, ar });
+  const color = { name: n('Satin white', 'أبيض ساتان') };
+  const size = { id: 'A5-100', label: n('A5 × 100', 'A5 × 100'), pack: true, copies: 100 };
+  const flyers = (qty) => ({ position: 1, productId: 'flyers', productName: n('Flyers', 'فلايرز'), process: 'paper', color, size, copies: qty, quantities: [{ color, size, qty }] });
+  const args = { house: { name: 'X' }, design: { sides: [] }, files: [], expires: '2026-12-24T00:00:00Z', order: { number: 'POD-1011', items: [{}] } };
+  const qty = (item, lang) => dispatch.whatsappText({ ...args, item, lang }).split('\n').find((l) => /Quantity|الكمية/.test(l));
+  assert.strictEqual(qty(flyers(1), 'en'), '*Quantity:* 100 copies (1 pack of 100)');
+  assert.strictEqual(qty(flyers(2), 'en'), '*Quantity:* 200 copies (2 packs of 100)');
+  assert.strictEqual(qty(flyers(1), 'ar'), '*الكمية:* ١٠٠ نسخة (باكو واحد فيه ١٠٠)');
+  assert.strictEqual(qty(flyers(2), 'ar'), '*الكمية:* ٢٠٠ نسخة (باكوين، كل باكو ١٠٠)');
+  // Without the line list (an older order): the item's packs and its size.
+  const { quantities, ...old } = flyers(3);
+  assert.ok(quantities);
+  assert.strictEqual(qty(old, 'en'), '*Quantity:* 300 copies (3 packs of 100)');
+  // The email to the printing house says the same.
+  const mail = dispatch.emailBody({ ...args, item: flyers(2), lang: 'en', attached: false });
+  assert.match(mail.text, /200 copies \(2 packs of 100\)/);
+  // Packs of things (pens) count pieces; products that aren't packs stay as they are.
+  assert.strictEqual(qty({ position: 1, productId: 'engrpen', productName: n('Pen', 'قلم'), size: { id: '10' }, copies: 2 }, 'en'), '*Quantity:* 20 pieces (2 packs of 10)');
+  assert.strictEqual(qty({ position: 1, productId: 'mug', productName: n('Mug', 'مج'), size: { id: '11oz' }, copies: 4 }, 'en'), '*Quantity:* 4');
+});

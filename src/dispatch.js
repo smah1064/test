@@ -183,17 +183,55 @@ function placement(o, lang) {
 
 /**
  * How many to print. Pieces add up (S ×2 + XL ×1 = 3), but packs don't: 2 × "1 voucher" and 1 × "10 vouchers"
- * are 12 vouchers, not 3, so a mix of pack sizes is written out pack by pack (QA 25 Nov).
+ * are 12 vouchers, not 3, so a mix of pack sizes is written out pack by pack (QA 25 Nov). A pack size says the
+ * copies to print, with the packs after it: "100 copies (1 pack of 100)", not "1" (QA 28 Nov, issue #15).
  */
+const COUNT_WORDS = {
+  en: { copy: ['copy', 'copies'], piece: ['piece', 'pieces'], pack: ['pack', 'packs'] },
+  // Arabic: 1 and 2 have their own words; 3–10 take the plural, 11 and up the singular.
+  ar: {
+    copy: ['نسخة واحدة', 'نسختين', 'نسخ', 'نسخة'],
+    piece: ['قطعة واحدة', 'قطعتين', 'قطع', 'قطعة'],
+    pack: ['باكو واحد', 'باكوين', 'باكوهات', 'باكو'],
+  },
+};
+function countText(n, word, lang) {
+  const w = COUNT_WORDS[lang === 'ar' ? 'ar' : 'en'][word];
+  if (lang !== 'ar') return `${Number(n).toLocaleString('en-US')} ${n === 1 ? w[0] : w[1]}`;
+  if (n === 1) return w[0];
+  if (n === 2) return w[1];
+  return `${digits(n, lang)} ${n % 100 >= 3 && n % 100 <= 10 ? w[2] : w[3]}`;
+}
 function quantityText(item, lang) {
-  const lines = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : null;
-  if (!lines) return digits(item.copies || 1, lang);
+  const given = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : null;
+  const lines = given || [{ size: item.size, qty: item.copies || 1 }];
   const product = PRODUCTS.find((p) => p.id === item.productId);
-  const isPack = (l) => Boolean(product && l.size && (product.sizes.find((z) => z.id === l.size.id) || {}).pack);
+  const sizeOf = (l) => (l.size && product && product.sizes.find((z) => z.id === l.size.id)) || null;
+  const isPack = (l) => Boolean((sizeOf(l) || {}).pack);
+  // Copies in one pack of the line's size (the shop's size first, else what the order carries); 0 = not known.
+  const perPack = (l) => {
+    const z = sizeOf(l);
+    const c = Number((z && z.pack && z.copies) || (l.size && l.size.pack && l.size.copies) || 0);
+    return c > 0 ? c : 0;
+  };
+  const unit = (l) => (((sizeOf(l) || {}).unit || (l.size && l.size.unit)) === 'piece' ? 'piece' : 'copy');
+  const qtyOf = (l) => Number(l.qty) || 0;
+  const packs = lines.every((l) => isPack(l) || (l.size && l.size.pack));
+  const counted = packs && lines.every((l) => perPack(l) > 0);
+  const total = counted ? lines.reduce((n, l) => n + qtyOf(l) * perPack(l), 0) : 0;
   if (new Set(lines.map((l) => l.size && l.size.id)).size > 1 && lines.some(isPack)) {
-    return lines.map((l) => `${pick(l.size && l.size.label, lang)} ×${digits(l.qty, lang)}`).join(' + ');
+    const list = lines.map((l) => `${pick(l.size && l.size.label, lang)} ×${digits(l.qty, lang)}`).join(' + ');
+    // One total only when every pack prints the same thing (the same paper size / page count: "family").
+    const oneFamily = new Set(lines.map((l) => (sizeOf(l) || {}).family)).size === 1;
+    return counted && oneFamily ? `${countText(total, unit(lines[0]), lang)} (${list})` : list;
   }
-  return digits(lines.reduce((n, l) => n + (l.qty || 0), 0), lang);
+  const n = given ? lines.reduce((k, l) => k + qtyOf(l), 0) : item.copies || 1;
+  if (!counted) return digits(n, lang);
+  const each = perPack(lines[0]);
+  const packsText = lang === 'ar'
+    ? (n === 1 ? `${countText(1, 'pack', lang)} فيه ${digits(each, lang)}` : `${countText(n, 'pack', lang)}، كل باكو ${digits(each, lang)}`)
+    : `${countText(n, 'pack', lang)} of ${each.toLocaleString('en-US')}`;
+  return `${countText(total, unit(lines[0]), lang)} (${packsText})`;
 }
 
 /**
