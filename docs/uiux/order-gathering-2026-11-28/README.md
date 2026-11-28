@@ -4,8 +4,7 @@ The owner's question: an order with several items ships only when all are finish
 to keep one customer's items together. Finished items wait in-house, and some come back from outside printing
 houses at different times (his answer: both).
 
-Mock-up only (`draw.js` lays it over today's print queue; nothing is wired in). **Shown to the owner, not sent to
-the main chat.**
+Mock-up only (`draw.js` lays it over today's print queue; nothing is wired in). **Approved by the owner and sent to the main chat with his OK on 28 Nov (issue 42).**
 
 - Printing stays item by item. Every queue row shows its order's progress and shelf: "Order POD-1007 · 2 of 3
   finished · Shelf 7"; a single-item order says "One item: ships as soon as it is finished".
@@ -27,7 +26,7 @@ with silence).
 The screens are OK. The place is called **«رف»** (shelf), not a box. An item that comes back from an outside
 printing house **is checked** before it counts as finished: the row reads "Back from the printing house: to check"
 with "Checked: finished" and "Problem: redo it". A finished item found damaged goes back to "waiting" and the
-order keeps its shelf. Sending to the main chat: **"not yet, when we finish"**.
+order keeps its shelf. Sent to the main chat with his OK once the design was finished (issue 42).
 
 ### The shelves system (approved by the owner, 28 Nov)
 
