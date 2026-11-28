@@ -41,4 +41,4 @@ order keeps its shelf. Sending to the main chat: **"not yet, when we finish"**.
   like the others and sits first; a damaged finished item goes back to waiting and the order keeps its shelf; a
   cancelled order with items on a shelf shows "cancelled: clear shelf N" until someone confirms it is empty; a
   wrong shelf is caught by the packing list's ticks.
-- Open: whether oversized items (large boards) need separate floor spots (he answered the count, not this part).
+- Large pieces use **the same 20 shelves**: no separate spots (his answer).
