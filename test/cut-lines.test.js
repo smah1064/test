@@ -386,12 +386,18 @@ test('cutPdf: true size, the path in a spot colour named CutContour, trim and bl
   assert.ok(both.length > 1000);
 });
 
+test('cutFormatsFor leaves out the shape cut where the shape is not in the data (keychain)', () => {
+  assert.strictEqual(shapeFor(getProduct('keychain'), getProduct('keychain').sides[0], getProduct('keychain').sizes[0].id).defined, false);
+  assert.ok(!cutFormatsFor(getProduct('keychain')).includes('cut-shape-svg'));
+  for (const id of Object.keys(CUT_PRODUCTS).filter((x) => x !== 'keychain')) assert.ok(cutFormatsFor(getProduct(id)).includes('cut-shape-svg'), id);
+});
+
 test('cutFormatsFor: the shape for every cut product, the contour for sticker sheets and UV DTF', () => {
   assert.deepStrictEqual(cutFormatsFor(getProduct('stickersheet')), ['cut-shape-svg', 'cut-contour-svg']);
   assert.deepStrictEqual(cutFormatsFor(getProduct('uvdtf')), ['cut-shape-svg', 'cut-contour-svg']);
   assert.deepStrictEqual(cutFormatsFor(getProduct('uvwraptaper')), ['cut-shape-svg', 'cut-contour-svg']);
   assert.deepStrictEqual(cutFormatsFor(getProduct('logostickers')), ['cut-shape-svg']);
-  assert.deepStrictEqual(cutFormatsFor(getProduct('keychain')), ['cut-shape-svg']);
+  assert.deepStrictEqual(cutFormatsFor(getProduct('keychain')), [], 'its blank is not in the data');
   assert.deepStrictEqual(cutFormatsFor(getProduct('mug')), []);
   for (const id of Object.keys(CUT_PRODUCTS)) assert.ok(getProduct(id), `${id} is a product`);
 });
