@@ -1141,6 +1141,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (d.imports && d.imports.length) r.push('imported');
     // Licensed artwork: checked by hand before printing (art unchanged, the right legal notice).
     if (d.licensed) r.push('licensed');
+    // The customer went on past a print-check warning ("Add to cart anyway"): the shop looks before it is made
+    // (owner's decision, 28 Nov: QA #39). Which points: the design's clientChecks, shown on the Review card.
+    if (d.checksAccepted) r.push('accepted');
     // Photo sets are many prints by nature: no check by hand just for the number.
     if (copiesOf(d) >= LARGE_ORDER && d.kind !== 'photoset') r.push('bulk');
     if (sample) r.push('sample');
@@ -2199,6 +2202,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // The editor's own findings (fonts that didn't load, low-resolution photos, tiny text), checked again at /complete.
       // (Checked for depth first: a hostile body nested thousands deep made JSON.stringify overflow, QA 25 Nov.)
       ...(Array.isArray((req.body || {}).clientChecks) && !nestedTooDeep(req.body.clientChecks, 6, 2000) && JSON.stringify(req.body.clientChecks).length < 20000 ? { clientChecks: req.body.clientChecks.slice(0, 50) } : {}),
+      ...((req.body || {}).checksAccepted === true ? { checksAccepted: new Date().toISOString() } : {}),
       version: 1,
       currency: CURRENCY,
       orderId: null,

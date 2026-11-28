@@ -7750,9 +7750,12 @@
         toast([...new Set(stops)].join(' '), 'error');
         return;
       }
+      // (Gone on past the warnings: kept with the design, so the shop reviews it before it is made. QA #39.)
+      let checksAccepted = false;
       if (problems.length) {
         busy(false);
         if (!(await askChecks(problems))) return;
+        checksAccepted = !st.shopEdit;
         busy(true, t('busy.saving'));
       }
 
@@ -7761,7 +7764,7 @@
       const created = await POD.api('/api/designs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: st.product.id, color: st.colorId, size: st.sizeId, sides: sidesPayload, clientChecks: clientChecks.slice(0, 50), ...(imported ? { rightsConfirmed: true } : {}), ...(sides.some((s) => s.id === EMB) ? { method: 'embroidery' } : {}), ...(st.product.options ? { options: st.options || {} } : {}), ...(useMerge ? { merge: { columns: st.mergeList.columns, rows: st.mergeList.rows, sides: mergeSidesPayload } } : { quantities: qtyLines() }) }),
+        body: JSON.stringify({ productId: st.product.id, color: st.colorId, size: st.sizeId, sides: sidesPayload, clientChecks: clientChecks.slice(0, 50), ...(checksAccepted ? { checksAccepted: true } : {}), ...(imported ? { rightsConfirmed: true } : {}), ...(sides.some((s) => s.id === EMB) ? { method: 'embroidery' } : {}), ...(st.product.options ? { options: st.options || {} } : {}), ...(useMerge ? { merge: { columns: st.mergeList.columns, rows: st.mergeList.rows, sides: mergeSidesPayload } } : { quantities: qtyLines() }) }),
       });
       let done = 0;
       busy(true, t('busy.uploading', { n: 0, total: created.files.length }));
