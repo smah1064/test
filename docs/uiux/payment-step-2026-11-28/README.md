@@ -45,8 +45,10 @@ Decided by the owner for the dashboard side (28 Nov): the screens are OK; **team
 confirm payments, and **who confirmed is logged next to it**; **no correcting an amount afterwards**: instead the
 person **confirms the amount** before it is recorded, and an amount **more than 5% over the amount due (he first said 10%, then changed it to 5%) needs an
 owner's approval**; **only owners** may add or correct a customer's credit by hand. (States `confirm` and
-`approval` in `dashboard/draw.js`.) Open: what counts while an over-5% amount waits for approval; how he hears
-that a transfer is waiting.
+`approval` in `dashboard/draw.js`.) He also wants an **alert when a transfer is waiting**, like the one for a new order, on top of the line in the
+dashboard. While an over-5% amount waits for approval, **nothing counts yet** (the order stays unpaid): he answered
+"yes" to an either/or question, and this is the version he was shown; told him so, to be corrected if wrong.
+Open: his OK on how typing mistakes are handled (too little: a second entry; too much: an owner corrects the credit).
 
 ## Still open with the owner
 
