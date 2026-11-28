@@ -98,7 +98,8 @@ const T = {
   en: {
     dir: 'ltr', hello: (n) => `Hello ${n},`, intro: 'Please print the following job for ebda3:',
     cm: 'cm', order: 'Order', product: 'Product', colour: 'Colour / size', method: 'Print method', sides: 'Print areas', qty: 'Quantity',
-    threads: 'Thread colours, in sewing order', next: ' → ',
+    threads: 'Thread colours, in sewing order', next: ' → ', options: 'Options',
+    mirror: 'Mirrored print', mirrored: 'YES: the file named "mirrored" is already mirrored, print it as it is (do not mirror again)',
     placement: (v) => `moved ${v} from the standard position, see the preview PDF`,
     note: 'Note', files: 'Files', attached: 'attached to this email', expires: (d) => `Download links work until ${d}.`,
     thanks: 'Thank you!', subject: (o, p) => `Print job ${o} · ${p}`,
@@ -108,7 +109,8 @@ const T = {
   ar: {
     dir: 'rtl', hello: (n) => `أهلًا ${n}،`, intro: 'من فضلك اطبعوا الشغل ده لـ إبداع:',
     cm: 'سم', order: 'الطلب', product: 'المنتج', colour: 'اللون / المقاس', method: 'طريقة الطباعة', sides: 'أماكن الطباعة', qty: 'الكمية',
-    threads: 'ألوان الخيط بترتيب التطريز', next: ' ← ',
+    threads: 'ألوان الخيط بترتيب التطريز', next: ' ← ', options: 'الاختيارات',
+    mirror: 'طباعة معكوسة', mirrored: 'أيوه: الملف اللي اسمه «mirrored» معكوس جاهز، اطبعوه زي ما هو (من غير عكس تاني)',
     placement: (v) => `متحرك ${v} عن المكان القياسي، شوف ملف المعاينة`,
     note: 'ملاحظة', files: 'الملفات', attached: 'مرفقة في الإيميل ده', expires: (d) => `روابط التحميل شغالة لحد ${d}.`,
     thanks: 'شكرًا!', subject: (o, p) => `شغل طباعة ${o} · ${p}`,
@@ -215,6 +217,22 @@ function threadsText(item, design, lang) {
   return emb.colors.map((c, k) => `${digits(k + 1, lang)}. ${threadName(c, lang)} ${lang === 'ar' ? '\u200e' : ''}${String(c.hex || '').toLowerCase()}`).join(t.next);
 }
 
+/**
+ * The options the customer chose, each with its own name ("Backing: White-backed; Lamination: Matt"). They are
+ * also at the end of the size label; here the printing house reads what each one is.
+ */
+function optionsText(design, lang) {
+  const o = design && design.options;
+  if (!o || typeof o !== 'object') return '';
+  return Object.values(o).filter((c) => c && c.name).map((c) => (c.optionName ? `${pick(c.optionName, lang)}: ` : '') + pick(c.name, lang)).join(lang === 'ar' ? '؛ ' : '; ');
+}
+/** The item's colour is one that prints mirrored (a clear sticker read through the glass): products.js `mirrored`. */
+function printsMirrored(item) {
+  const product = PRODUCTS.find((p) => p.id === item.productId);
+  const ids = [item.color && item.color.id, ...(Array.isArray(item.quantities) ? item.quantities.map((l) => l.color && l.color.id) : [])].filter(Boolean);
+  return Boolean(product && product.colors.some((c) => c.mirrored && ids.includes(c.id)));
+}
+
 /** The job's facts, in the admin's language. */
 function jobLines(order, item, design, lang) {
   const t = T[lang];
@@ -231,6 +249,8 @@ function jobLines(order, item, design, lang) {
       ? item.quantities.map((l) => `${colourSize(l.color, l.size, lang)} ×${digits(l.qty, lang)}`).join(lang === 'ar' ? '؛ ' : ', ')
       : colourSize(item.color, item.size, lang)],
     [t.method, methodName(item, lang)],
+    [t.options, optionsText(design, lang)],
+    [t.mirror, printsMirrored(item) ? t.mirrored : ''],
     [t.threads, threadsText(item, design, lang)],
     ...(sides ? [[t.sides, sides]] : []),
     [t.qty, quantityText(item, lang)],
@@ -281,4 +301,4 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
   return { subject: t.subject(order.number, pick(item.productName, lang)), html, text };
 }
 
-module.exports = { LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
+module.exports = { printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
