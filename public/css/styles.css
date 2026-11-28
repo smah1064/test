@@ -870,6 +870,9 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
 .pp-pair { margin: 6px 0 0; }
 .pp-pair a { font-weight: 700; }
 .pp-ready h2 { margin-bottom: 4px; }
+/* The help line sits 4 px under the title (it had margin-top:-6px, which let a two-line English title on a
+   360 px phone run 2 px into it: issue #7). */
+.pp-ready h2 + p { margin-top: 0; }
 .pp-design .thumb { display: block; }
 .pp-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .pp-actions .btn { flex: 1 1 auto; text-align: center; }
