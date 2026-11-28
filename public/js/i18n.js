@@ -1080,7 +1080,7 @@ window.POD_STRINGS = {
   'sizeAsk.title': ['Which size?', 'أنهي مقاس؟'],
   'sizeAsk.one': ['Pick the size before adding it to your cart.', 'اختار المقاس قبل ما تضيفه للسلة.'],
   'sizeAsk.many': ['All {n} pieces will be in this size. For mixed sizes, use the quantities in the Product tab.', 'الـ{n} قطع هيبقوا المقاس ده. لو عايز مقاسات مختلفة، استخدم الكميات في تبويب المنتج.'],
-  'check.inkOnColour': ['{name} will hardly show on the {colour} pieces of this order. Pick a colour that shows on every garment colour, or add an outline.', '{name} مش هيبان تقريبًا على القطع ال{colour} في الطلب ده. اختار لون يبان على كل ألوان القطع، أو ضيف إطار للكلام.'],
+  'check.inkOnColour': ['{name} will hardly show on the pieces in “{colour}” in this order. Pick a colour that shows on every garment colour, or add an outline.', '{name} مش هيبان تقريبًا على القطع اللي لونها «{colour}» في الطلب ده. اختار لون يبان على كل ألوان القطع، أو ضيف إطار للكلام.'],
   'check.fieldText': ['{name} has a name-list field in { } that would print as it is: this product doesn\'t print name lists. Type the real words.', '{name} فيه خانة قائمة أسماء بين { } وهتتطبع زي ما هي: المنتج ده مبيطبعش قوايم أسماء. اكتب الكلام الحقيقي.'],
   'check.sampleText': ['{name} is still the sample text. Type your own words, or it prints as it is.', '{name} لسه النص التجريبي. اكتب كلامك بدله، وإلا هيتطبع زي ما هو.'],
   // The note on the design itself while a text preset hasn't been changed (public/js/editor.js, #sample-note).
@@ -1088,7 +1088,7 @@ window.POD_STRINGS = {
   'sample.noteText': ['That\'s sample text. Type your own words, or it prints as it is.', 'ده نص تجريبي. اكتب كلامك بدله، وإلا هيتطبع زي ما هو.'],
   'sample.noteEdit': ['Change it', 'غيّره دلوقتي'],
   'pf.hiddenText': ['{name} is hidden behind a picture or shape and won\'t show in print.', '{name} مستخبي ورا صورة أو شكل ومش هيظهر في الطباعة.'],
-  'pf.inkOnColour': ['{name} will hardly show on the {colour} pieces.', '{name} مش هيبان تقريبًا على القطع ال{colour}.'],
+  'pf.inkOnColour': ['{name} will hardly show on the pieces in “{colour}”.', '{name} مش هيبان تقريبًا على القطع اللي لونها «{colour}».'],
   'pf.cutPieces': ['The cut falls apart into {n} pieces.', 'القص بيطلع {n} حتت منفصلة.'],
   'pf.cutEdge': ['Part of {name} goes past the edge and will be cut off.', 'جزء من {name} طالع برّه الحافة وهيتقص.'],
   'pf.embSmallText': ['{name} is too small to stitch clearly (letters under 5 mm).', '{name} صغير أوي على التطريز (الحروف أقل من ٥ مم).'],

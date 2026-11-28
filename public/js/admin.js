@@ -580,7 +580,9 @@
     const rec = s.fan ? 'fan-pdf' : item.mirrored && proc === 'uv' ? 'pdf-mirror' : RECOMMENDED[proc] || 'png';
     const formats = (s.fan ? ['fan-pdf', 'fan-png', 'fan-mirror'] : []).concat(item.raised ? ['layers-svg', 'letters-svg'] : []).concat(proc === 'uv' ? uvFormats(item, FORMATS_BY_METHOD.uv) : FORMATS_BY_METHOD[proc] || ['png', 'pdf', 'pdf-marks', 'png-mirror', 'tiff']).concat(s.hasSvg && !(item.mirrored && proc === 'uv') ? ['svg'] : []).concat(item.cutFormats || [])
       // A calendar: only its complete PDF (the art-only pictures have no month pages).
-      .filter((f) => !item.calendar || f === 'pdf' || f === 'pdf-marks');
+      .filter((f) => !item.calendar || f === 'pdf' || f === 'pdf-marks')
+      // An engraving with no cut line: its cut-lines file would be empty (QA #11).
+      .filter((f) => !(item.noCutLines && f === 'cut-svg'));
     // Name list: every copy with its own name. Shown once (with the first side); the side files below show copy 1.
     const mergeBlock = item.merge && item.sides[0] === s ? `
       <div class="print-files-block">

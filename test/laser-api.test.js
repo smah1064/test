@@ -96,7 +96,11 @@ test('laser formats only exist for laser products', async () => {
 });
 
 test('laser downloads each have their own file name (LightBurn file, cut lines, engraving, plain SVG)', async () => {
-  const id = await design('engrpen', 'black', '1');
+  // An engraving with no cut line (the pen) offers no cut-lines file: it would be empty (QA #11, 28 Nov).
+  const pen = await design('engrpen', 'black', '1');
+  assert.strictEqual((await file(pen, 'cut-svg')).status, 404);
+  assert.strictEqual((await file(pen, 'laser-svg')).status, 200);
+  const id = await design('doorsign', 'natural', '30x15');
   const names = {};
   for (const f of ['laser-svg', 'cut-svg', 'engrave-png', 'svg', 'png']) {
     const res = await file(id, f);

@@ -483,6 +483,8 @@ function printHints(item, store) {
   // Cut after printing (stickers, UV DTF, tags): the cut-line files it gets.
   const cuts = cutFormatsOf(product);
   if (cuts.length) out.cutFormats = cuts;
+  // An engraving with no cut line (pens, wallets, the lanterns' plaques): no empty cut-lines file offered (QA #11).
+  if (product && product.laser && !laserFiles.hasCutLines(product.laser)) out.noCutLines = true;
   if (product && (product.options || []).some((o) => o.id === 'backing')) {
     const d = store.getDesign(item.designId);
     if (d && d.options && d.options.backing && d.options.backing.id === 'white') out.uvWhite = true;
@@ -7833,6 +7835,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!side || !fmt) throw new HttpError(404, 'notFound');
     if (format === 'svg' && design.replaced && design.replaced[sideId]) throw new HttpError(404, 'notFound');
     if (fmt.laser && !(getProduct(design.productId) || {}).laser) throw new HttpError(404, 'notFound');
+    if (format === 'cut-svg' && !laserFiles.hasCutLines((getProduct(design.productId) || {}).laser)) throw new HttpError(404, 'notFound');
     if (fmt.fan && !(side && side.fan)) throw new HttpError(404, 'notFound');
     if (fmt.cutLine && !cutFormatsOf(getProduct(design.productId)).includes(format)) throw new HttpError(404, 'notFound');
     if (fmt.raised && !((getProduct(design.productId) || {}).model || {}).raised) throw new HttpError(404, 'notFound');
