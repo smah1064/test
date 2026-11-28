@@ -94,12 +94,20 @@ const FOLD_SHEETS = {
     basis: 'data',
     cols: 1,
     rows: 1,
-    rtl: false, // the Arabic cover is the left third, but the sheet and its two folds stay where they are
+    rtl: false, // the Arabic cover is the left third, but the sheet itself is not mirrored; only the narrow panel changes side
     faces: [
       { id: 'outside', panels: [{ side: 'front', col: 0, row: 0, rotate: 0, label: 'outside (flat)' }] },
       { id: 'inside', panels: [{ side: 'back', col: 0, row: 0, rotate: 0, label: 'inside (flat)' }] },
     ],
+    // Equal thirds for designs saved before the customer chose which way it opens. With the choice, the panel
+    // that tucks inside is 2 mm narrower (owner, 28 Nov 2026; a letter fold does not close flat otherwise):
+    // English (cover = right third of the outside): outside 97 | 100 | 100 mm; Arabic (cover = left third):
+    // outside 100 | 100 | 97 mm. The inside face is the mirror of these (done for every vertical fold).
     folds: [{ axis: 'v', at: 1 / 3 }, { axis: 'v', at: 2 / 3 }],
+    foldsBy: {
+      left: [{ axis: 'v', at: 97 / 297 }, { axis: 'v', at: 197 / 297 }],
+      right: [{ axis: 'v', at: 100 / 297 }, { axis: 'v', at: 200 / 297 }],
+    },
   },
   // Presentation folders: the flat OUTSIDE only (44 × 31 cm), with the two spine creases the product draws
   // (FOLDER_SPINE: x = 246 and 254 of 30..470, i.e. 4 mm each side of the middle). The pocket and its die
@@ -140,7 +148,7 @@ function layoutOf(spec) {
  *   clip  = what is kept of it: the trim, plus the bleed on the sheet's outer edges only, so two panels
  *           meet exactly on the fold.
  */
-function foldSheetGeometry(spec, { marks = true, rtl = false } = {}) {
+function foldSheetGeometry(spec, { marks = true, rtl = false, fold = null } = {}) {
   const layout = layoutOf(spec);
   const pw = spec.widthIn * PT;
   const ph = spec.heightIn * PT;
@@ -151,7 +159,10 @@ function foldSheetGeometry(spec, { marks = true, rtl = false } = {}) {
   const pageW = trimW + 2 * b + 2 * m;
   const pageH = trimH + 2 * b + 2 * m;
   const trim = { x: m + b, y: m + b, w: trimW, h: trimH };
-  const mirror = Boolean(rtl && layout.rtl);
+  // `fold` is the customer's choice (products.js FOLD_OPTION): 'right' = opens from the right (Arabic), 'left' =
+  // from the left (English); a design saved before the choice existed has none.
+  const mirror = Boolean((rtl || fold === 'right') && layout.rtl);
+  const foldLines = (layout.foldsBy && layout.foldsBy[fold]) || layout.folds;
   // Marks start just outside the bleed (so they are never trimmed into the sheet) and end inside the margin.
   const gap = Math.max(b, 0.0625 * PT) + 2;
   const room = m + b - gap - 1; // from the start of a mark to the page edge
@@ -190,7 +201,7 @@ function foldSheetGeometry(spec, { marks = true, rtl = false } = {}) {
         clip: { x: cell.x - left, y: cell.y - top, w: pw + left + right, h: ph + top + bottom },
       };
     });
-    const folds = layout.folds.map((f) => {
+    const folds = foldLines.map((f) => {
       if (f.axis === 'v') {
         // The inside face is the sheet turned over left to right; an Arabic copy is mirrored as well.
         const at = inside !== mirror ? 1 - f.at : f.at;
@@ -263,8 +274,8 @@ function faceSlug(geo, face, drawn) {
  *                     the slug of the printed face says the other one is blank).
  * Returns a Promise of the PDF buffer: one page per printed face, outside first.
  */
-function foldSheetPdf(panels, spec, { marks = true, rtl = false, title = '', slug = '', blankFaces = false } = {}) {
-  const geo = foldSheetGeometry(spec, { marks, rtl });
+function foldSheetPdf(panels, spec, { marks = true, rtl = false, fold = null, title = '', slug = '', blankFaces = false } = {}) {
+  const geo = foldSheetGeometry(spec, { marks, rtl, fold });
   const copies = (Array.isArray(panels) ? panels : [panels]).map((c) => c || {});
   if (!copies.length) throw new Error('fold-sheets: nothing to print');
   const has = (copy, p) => Boolean(p.side && Buffer.isBuffer(copy[p.side]));
