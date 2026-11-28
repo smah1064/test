@@ -3534,6 +3534,14 @@ OCCASIONS.forEach(([id, words], i) => {
   p.occasionRank = i + 1;
 });
 
+// ---------- Printed edge to edge on white (owner's choice, 28 Nov) ----------
+// A ready design made on a dark product colour (navy, black…) keeps that colour as a printed background on these: the
+// tablecloth comes out navy with the gold moon, as the design's picture shows, rather than the moon alone on white.
+for (const id of ['tablecloth', 'prayermat', 'mousepad', 'deskmat', 'coasters']) {
+  const p = PRODUCTS.find((x) => x.id === id);
+  if (p) p.fullPrint = true;
+}
+
 // ---------- Search tags: what each product is MADE FOR, and what else it SUITS (owner's OK, 28 Nov) ----------
 // A search for an occasion or a season lists, after the products with the words in their names, the products made
 // for it, in the order below (the lanterns first for Ramadan), then the products that suit it, then those that only

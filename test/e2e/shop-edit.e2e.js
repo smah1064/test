@@ -17,7 +17,7 @@ const post = (url, body, headers = {}) => fetch(srv.base + url, { method: 'POST'
 const art = (w, h, rgb = { r: 200, g: 40, b: 40 }) => sharp({ create: { width: w, height: h, channels: 4, background: { ...rgb, alpha: 1 } } }).png().toBuffer();
 
 async function sentBackMug() {
-  const created = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi', left: 200, top: 120, fontSize: 60, fill: '#c0392b', styles: [] }] } } } })).json();
+  const created = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi', left: 200, top: 300, fontSize: 60, fill: '#c0392b', styles: [] }] } } } })).json();
   for (const name of created.files) {
     const body = name.endsWith('-print.png') ? await art(MUG.w, MUG.h) : name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : await art(60, 52);
     await fetch(`${srv.base}/api/designs/${created.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': created.uploadToken }, body });

@@ -1958,6 +1958,18 @@
     const c = p && p.colors.find((x) => x.id === cid);
     return c ? c.hex : '#ffffff';
   };
+  /**
+   * A ready design made on a dark colour this product doesn't come in (the navy Ramadan designs on the white
+   * tablecloth): on a product printed edge to edge (product.fullPrint) that colour comes along as a printed background,
+   * so the piece looks like the design's picture (owner's choice, 28 Nov). '' when there is none to add.
+   */
+  const groundFor = (design) => {
+    if (!design || !st.product.fullPrint || st.product.colors.some((c) => c.id === design.color)) return '';
+    const hex = colourHex(design.product, design.color);
+    return POD.luminance(hex) < 0.45 ? hex : '';
+  };
+  /** The colour a ready design's picture is drawn on, here: its own (kept, or offered), else this product's. */
+  const thumbBg = (x) => (!x.design ? x.bg : groundFor(x.design) || (st.product.colors.some((c) => c.id === x.design.color) ? x.bg : surfaceHex()));
   async function loadTemplateList() {
     if (tplState.list) return tplState.list;
     const lib = await POD.api('/api/library?for=editor').catch(() => ({ categories: [], designs: [] }));
@@ -2016,7 +2028,7 @@
     const grid = $('template-grid');
     grid.innerHTML = shown.map((x) => `<button class="template-btn" data-tplkey="${esc(x.key)}"><img alt=""><span>${esc(tr(x.name))}</span></button>`).join('');
     const byKey = new Map(shown.map((x) => [x.key, x]));
-    grid.querySelectorAll('[data-tplkey]').forEach((b) => lazyThumb(b.querySelector('img'), byKey.get(b.dataset.tplkey)));
+    grid.querySelectorAll('[data-tplkey]').forEach((b) => { const x = byKey.get(b.dataset.tplkey); lazyThumb(b.querySelector('img'), x && { ...x, bg: thumbBg(x) }); });
   }
   $('tpl-cats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tplcat]');
@@ -2036,7 +2048,7 @@
   async function useTemplateEntry(x) {
     if (x.tpl && !x.design) return addTemplate(x.tpl);
     const full = await POD.api('/api/library/' + encodeURIComponent(x.design.id));
-    if (full.kind === 'template') return addTemplate({ id: full.id, items: full.items, aspect: full.aspect });
+    if (full.kind === 'template') return addTemplate({ id: full.id, items: full.items, aspect: full.aspect }, groundFor(x.design));
     await loadObjects([...serialize(), ...remap(full.objects || [], full.area || area(), area())]);
     commit();
   }
@@ -2047,13 +2059,23 @@
     if (x) await useTemplateEntry(x);
   }));
   /** Put a template's (or an AI logo's) elements on the product, selected together. */
-  async function addTemplate(tpl) {
+  async function addTemplate(tpl, ground = '') {
     cancelCrop();
     // Blanks ({Name}…) show sample details until a name list is loaded (owner's go 26 Nov): each such text keeps its
     // blanks (fieldSrc), so a name list loaded later still fills it.
     const sampled = !st.mergeList && D.sampledTemplate ? D.sampledTemplate(tpl) : null;
-    const objs = await D.buildTemplate(sampled ? sampled.tpl : tpl, foldZone() !== undefined ? { ...area(), zone: foldZone() } : area(), inkFor(surfaceHex()), { inset: rects().sf });
+    const objs = await D.buildTemplate(sampled ? sampled.tpl : tpl, foldZone() !== undefined ? { ...area(), zone: foldZone() } : area(), inkFor(ground || surfaceHex()), { inset: rects().sf });
     if (!objs.length) return;
+    // The design's own dark colour as a printed background (a product printed edge to edge: groundFor), into the bleed,
+    // at the back; the customer can recolour or delete it like any shape.
+    if (ground) {
+      const a = rects().bleed;
+      const bg = new fabric.Rect({ name: 'Background', originX: 'left', originY: 'top', left: a.x, top: a.y, width: a.w, height: a.h, rx: a.rx || 0, ry: a.rx || 0, fill: ground });
+      st.silent = true;
+      canvas.add(bg);
+      canvas.sendToBack(bg);
+      st.silent = false;
+    }
     if (sampled) for (const o of objs) if (isText(o) && sampled.fieldSrc.has(o.text)) o.set({ fieldSrc: sampled.fieldSrc.get(o.text), placeholder: o.text });
     // A ready design's drawing: its box hugs its pieces, not the whole quote's frame (QA 28 Nov: the Santa's handles
     // went round the whole design and it turned round the design's middle). It stays exactly where it was.
@@ -2639,7 +2661,7 @@
           const img = $('lib-grid').querySelector(`[data-tplthumb="${CSS.escape(x.id)}"]`);
           if (!img) continue;
           if (x.kind === 'ready' && x.design.kind !== 'template') lazyThumb(img, { preview: x.design.preview });
-          else lazyThumb(img, { tpl: x.kind === 'tpl' ? x.tpl : { id: x.design.id, items: x.design.items, aspect: x.design.aspect }, bg: x.kind === 'tpl' ? '#ffffff' : colourHex(x.design.product, x.design.color) });
+          else lazyThumb(img, { tpl: x.kind === 'tpl' ? x.tpl : { id: x.design.id, items: x.design.items, aspect: x.design.aspect }, bg: x.kind === 'tpl' ? '#ffffff' : thumbBg({ design: x.design, bg: colourHex(x.design.product, x.design.color) }) });
         }
         $('lib-more').hidden = true;
         return;
@@ -2696,7 +2718,7 @@
     if (!x) return;
     if (x.kind === 'tpl') return addTemplate(x.tpl);
     const full = await POD.api('/api/library/' + encodeURIComponent(x.design.id));
-    if (full.kind === 'template') return addTemplate({ id: full.id, items: full.items, aspect: full.aspect });
+    if (full.kind === 'template') return addTemplate({ id: full.id, items: full.items, aspect: full.aspect }, groundFor(x.design));
     await loadObjects([...serialize(), ...remap(full.objects || [], full.area || area(), area())]);
     commit();
   });
@@ -8132,5 +8154,5 @@
     heldChoice();
   }
   schedulePatternPreview(0);
-  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy }; // handy for debugging in the console
+  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry }; // handy for debugging in the console
 })();
