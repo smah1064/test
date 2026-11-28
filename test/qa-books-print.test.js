@@ -175,3 +175,22 @@ test('/product?id=<no such product> says "not found"; a paused one keeps "not av
     assert.ok(b.innerHTML.includes(POD.esc(POD.t('unavail.title'))), b.innerHTML);
   }
 });
+
+test('the book PDF carries TrimBox and BleedBox on every page, and crop marks on request', { timeout: 240e3 }, async () => {
+  const book = books.BOOKS['space-hero'];
+  const data = { book, answers: { name: 'Laila', gender: 'girl' } };
+  const pages = books.printPages(book).length;
+  const pt = (inches) => inches * 72;
+  const boxes = (pdf, name) => [...pdf.toString('latin1').matchAll(new RegExp(`/${name} \\[([^\\]]*)\\]`, 'g'))].map((m) => m[1].trim().split(/\s+/).map(Number));
+  const near = (got, want, msg) => got.forEach((v, k) => assert.ok(Math.abs(v - want[k]) < 0.01, `${msg}: ${got} vs ${want}`));
+  const plain = await books.bookPdf(data, { title: 'test' });
+  assert.strictEqual(boxes(plain, 'TrimBox').length, pages);
+  assert.strictEqual(boxes(plain, 'BleedBox').length, pages);
+  near(boxes(plain, 'MediaBox')[0], [0, 0, pt(books.PAGE_IN), pt(books.PAGE_IN)], 'page');
+  near(boxes(plain, 'TrimBox')[0], [pt(books.BLEED_IN), pt(books.BLEED_IN), pt(books.BLEED_IN + books.TRIM_IN), pt(books.BLEED_IN + books.TRIM_IN)], 'trim');
+  const marked = await books.bookPdf(data, { title: 'test', marks: true });
+  const side = pt(books.PAGE_IN + 0.8);
+  near(boxes(marked, 'MediaBox')[0], [0, 0, side, side], 'page with marks');
+  near(boxes(marked, 'BleedBox')[0], [pt(0.4), pt(0.4), side - pt(0.4), side - pt(0.4)], 'bleed with marks');
+  near(boxes(marked, 'TrimBox')[0], [pt(0.4 + books.BLEED_IN), pt(0.4 + books.BLEED_IN), side - pt(0.4 + books.BLEED_IN), side - pt(0.4 + books.BLEED_IN)], 'trim with marks');
+});

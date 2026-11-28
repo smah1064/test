@@ -74,7 +74,10 @@ const CUT_PRODUCTS = {
 function cutFormatsFor(product) {
   const c = product && CUT_PRODUCTS[product.id];
   if (!c) return [];
-  return c.contour ? ['cut-shape-svg', 'cut-contour-svg'] : ['cut-shape-svg'];
+  // No shape cut where the data does not define the shape (the keychain's blank): the trim rectangle would
+  // cut the print out of the blank.
+  const defined = product.sides && product.sides.length ? shapeFor(product, product.sides[0], product.sizes && product.sizes[0] && product.sizes[0].id).defined !== false : true;
+  return [...(defined ? ['cut-shape-svg'] : []), ...(c.contour ? ['cut-contour-svg'] : [])];
 }
 
 /** Attributes of every `<tag …>` in an SVG string. */
