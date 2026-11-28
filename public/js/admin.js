@@ -145,6 +145,8 @@
     $('film-msg').textContent = filmMsg;
   }
 
+  /** The last answer of each list, for the refresh's "if it changed" (QA #34). Emptied on sign-out. */
+  const listCache = new Map();
   async function adminApi(url, options = {}) {
     // Until we know who is signed in, and for an old product manager's sign-in, owner-only routes are never called.
     if (!mayCall(url)) {
@@ -155,7 +157,7 @@
     }
     let body;
     try {
-      body = await POD.api(url, { ...options, headers: { ...(options.headers || {}), ...authHeader() } });
+      body = await POD.api(url, { ...options, ...(!options.method || options.method === 'GET' ? { etags: listCache } : {}), headers: { ...(options.headers || {}), ...authHeader() } });
     } catch (e) {
       if (e.status === 401) signOut(e.message);
       throw e;
@@ -169,6 +171,7 @@
   const sentForApproval = (e) => AdminRoles.isPendingError(e);
 
   function signOut(message) {
+    listCache.clear();
     const wasIn = Boolean(token);
     if (token) fetch('/api/admin/logout', { method: 'POST', headers: authHeader() }).catch(() => {});
     token = '';
@@ -485,7 +488,7 @@
         <dt>${esc(t('admin.spec.order'))}</dt><dd>${esc(item.orderNumber)}${SEP()}${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</dd>
         <dt>${esc(t('admin.spec.product'))}</dt><dd>${esc(tr(item.productName))}</dd>
         ${hasQty(item) ? `<dt>${esc(t('adminQty.title'))}</dt><dd class="qty-dd">${qtyTable(item)}</dd>` : `<dt>${esc(t('admin.spec.colourSize'))}</dt><dd>${esc(tr(item.color.name))} <span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(item.color.hex)}"></span>${SEP()}${esc(tr(item.size.label))}</dd>`}
-        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : item.sides.map((s) => `<dt>${esc(t('admin.spec.print', { side: tr(s.name) }))}</dt><dd><bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
+        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : item.sides.map((s) => `<dt>${esc(t('admin.spec.print', { side: tr(s.name) }))}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
         ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>${embFacts(item)}</dd>` : ''}
         ${item.merge ? `<dt>${esc(t('admin.mergeCopies'))}</dt><dd><strong>${esc(t('admin.mergeSpec', { n: POD.num(item.merge.count), cols: item.merge.columns.join(', ') }))}</strong></dd>` : ''}
         ${item.pattern ? `<dt>${esc(t('admin.pattern'))}</dt><dd><strong>${esc(t('admin.patternSpec', { tile: item.pattern.tileCm, repeat: t('pat.' + item.pattern.repeat), w: item.pattern.fabricCm[0], h: item.pattern.fabricCm[1] }))}</strong></dd>` : ''}
@@ -1094,7 +1097,7 @@
   /** A calendar day (YYYY-MM-DD) as the dashboard shows days: "Thu 26 Nov"; withYear adds the year when it isn't this year. */
   const day = (ymd, withYear = false) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd || '')) return ymd || '';
-    const year = withYear && Number(ymd.slice(0, 4)) !== new Date().getFullYear();
+    const year = withYear === 'always' || (withYear && Number(ymd.slice(0, 4)) !== new Date().getFullYear());
     return new Date(ymd + 'T12:00:00Z').toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
   };
   const shipValue = (o, k) => {
@@ -1209,7 +1212,7 @@
         <td data-label="${col('customer')}">${line(o.customer.name)}<div class="muted small"><bdi dir="ltr">${esc(o.customer.phone || o.customer.email || '')}</bdi></div><div class="muted small">${esc(tr(o.customer.governorateName) || '')}</div></td>
         <td data-label="${col('items')}"><div class="mini-items">${o.items.map((i) => IN_REVIEW.has(i.status)
           ? `<span class="rv-mini" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}"><img src="${esc(i.sides[0].previewUrl)}" alt="" ${zoomAttr(i)}><span class="rv-mini-flag" aria-hidden="true">!</span></span>`
-          : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div>${orderReview(o)}${orderQty(o)}</td>
+          : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div><p class="mini-names">${o.items.map((i) => `<bdi>${esc(tr(i.productName))}</bdi>`).join(POD.lang === 'ar' ? '، ' : ', ')}</p>${orderReview(o)}${orderQty(o)}</td>
         ${totals ? `<td data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
         <td data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
           <button class="btn btn-sm ship-toggle" data-ship-toggle="${esc(o.id)}" aria-expanded="${shipOpen.has(o.id)}">${esc(t('ship.manage'))} ${shipOpen.has(o.id) ? '▴' : '▾'}</button></td>
@@ -2816,7 +2819,10 @@
     if (c.maxDiscount) parts.push(t('cp.sumMax', { v: money(c.maxDiscount) }));
     if (c.minOrder) parts.push(t('cp.sumMin', { v: money(c.minOrder) }));
     // (Days in the page language, and in Arabic the arrow points the way it reads: "١ ديسمبر ← ٣١ ديسمبر". QA 25 Nov.)
-    if (c.startsOn || c.endsOn) parts.push(`${c.startsOn ? day(c.startsOn, true) : '…'} ${POD.lang === 'ar' ? '←' : '→'} ${c.endsOn ? day(c.endsOn, true) : '…'}`);
+    // (A coupon that ended already: the year too, else "→ Sat 31 Jan" read as next January. QA #33.)
+    const ended = c.endsOn && c.endsOn < ymd(new Date());
+    const yr = ended ? 'always' : true;
+    if (c.startsOn || c.endsOn) parts.push(`${c.startsOn ? day(c.startsOn, yr) : '…'} ${POD.lang === 'ar' ? '←' : '→'} ${c.endsOn ? day(c.endsOn, yr) : '…'}`);
     if (c.perCustomer) parts.push(t('cp.sumPer', { n: POD.num(c.perCustomer) }));
     // Applied without a code when it is the cart's best value (owner, 26 Nov).
     if (c.auto) parts.push(t('cp.sumAuto'));

@@ -121,7 +121,7 @@ test('From measurements (Arabic, iPad): a tapered tumbler, its fan drawing and s
     // The owner's "Dimensions checked" (the confirm is accepted), then the product can be shown in the shop.
     await page.click('#pm-sec-measure [data-pm-act="dw-check"]');
     await page.waitForSelector('#pm-sec-measure [data-dw-checked]');
-    assert.match(await page.textContent('#pm-sec-measure [data-dw-checked]'), /راجعها \u2068?صاحب الموقع/);
+    assert.match(await page.textContent('#pm-sec-measure [data-dw-checked]'), /راجعها \u2068?الإدارة/);
     await page.click('#pm-banner [data-pm-act="publish"]');
     await page.waitForFunction(() => !document.querySelector('#pm-banner'));
     assert.match(await page.textContent('#pm-ehead'), /على الموقع/);

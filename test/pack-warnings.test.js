@@ -101,8 +101,8 @@ test('only packs of the same kind are compared (sheet size, pages), and sizes th
   accounting.applyPricing(PRODUCTS, {});
   // Pack ids: count and kind.
   assert.deepStrictEqual(['10', 'A4-25', '16-50', '50x30-100', '85x200', 'M'].map(PACKS.packOf), [{ kind: '', count: 10 }, { kind: 'A4', count: 25 }, { kind: '16', count: 50 }, { kind: '50x30', count: 100 }, null, null]);
-  // Products with no small packs (business cards, banners, window stickers…) aren't checked.
-  assert.deepStrictEqual(warningsWith('bizcards', { sizes: { 200: -100 } }), []);
+  // Products with no small packs are checked too (QA #32: 1000 business cards at EGP 50 went unwarned).
+  assert.deepStrictEqual(warningsWith('bizcards', { sizes: { 200: -100 } }), [['200', 50, '100', 150]]);
 });
 
 // ---------- The admin screens' prices before saving = what the server saves ----------

@@ -19,7 +19,7 @@
   const MAX_VECTOR_BYTES = 40 * 1024 * 1024;
   const HISTORY_LIMIT = 60;
   const SNAP_PX = 7;
-  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare'];
+  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece'];
   const $ = (id) => document.getElementById(id);
   const { esc, money, toast, t, tr } = POD;
   const D = window.POD_DESIGN;
@@ -666,8 +666,10 @@
     let y0 = r.top + box.y * r.height;
     let x1 = x0 + box.w * r.width;
     let y1 = y0 + box.h * r.height;
-    // A box that is nearly the whole picture (a flat card, a mug drawing): nothing to gain.
-    if ((x1 - x0) * (y1 - y0) > 0.85 * W * H) return null;
+    // A box that is nearly the whole picture (a flat card, a mug drawing): nothing to gain. (Judged on the picture
+    // itself: the kids' T-shirt's photo, drawn bigger than the canvas, counted its off-canvas part and was fitted
+    // whole, at half the size of every other product: QA #28.)
+    if (box.w * box.h > 0.85) return null;
     for (const q of [area(), zoneOf()].filter(Boolean)) {
       x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h);
     }
@@ -1066,6 +1068,19 @@
     ctx.textAlign = rtl ? 'right' : 'left';
     ctx.direction = rtl ? 'rtl' : 'ltr';
     ctx.fillText(label, rtl ? a.x + a.w : a.x, a.y - 6 * px);
+    // A mug's unrolled print: its two ends sit by the handle, its middle faces you (the only cue was two grey
+    // brackets: QA #27).
+    if (s.wrap && !stitched) {
+      ctx.font = `600 ${10 * px}px Cairo, system-ui, sans-serif`;
+      ctx.direction = rtl ? 'rtl' : 'ltr';
+      const y = a.y + a.h + 14 * px;
+      ctx.textAlign = 'left';
+      ctx.fillText(t('wrap.handle'), a.x, y);
+      ctx.textAlign = 'right';
+      ctx.fillText(t('wrap.handle'), a.x + a.w, y);
+      ctx.textAlign = 'center';
+      if (a.w > 160 * px) ctx.fillText(t('wrap.front'), a.x + a.w / 2, y);
+    }
     if (st.guides) {
       ctx.setLineDash([]);
       ctx.strokeStyle = '#d946ef';
@@ -2045,12 +2060,22 @@
     }, 200);
   });
   /** Put a template or a ready design (from the Templates panel or the Library) on the product. */
+  /** A ready design's own pieces: they replace an earlier template or ready design, as addTemplate does (QA #26). */
+  async function addReadyObjects(full) {
+    const kept = serialize();
+    const own = kept.filter((o) => !o.tplPiece);
+    await loadObjects([...own, ...remap(full.objects || [], full.area || area(), area()).map((o) => ({ ...o, tplPiece: true }))]);
+    commit();
+    closeFlyouts();
+    const hint = MOBILE.matches && (full.objects || []).some((o) => o.type === 'i-text' || o.type === 'textbox' || o.type === 'text') ? t('tpl.tapToEdit') : '';
+    if (own.length < kept.length) toast([t('tpl.replaced'), hint].filter(Boolean).join(' '), undefined, { label: t('tpl.bringBack'), run: serial(() => stepHistory(-1)) });
+    else if (hint) toast(hint);
+  }
   async function useTemplateEntry(x) {
     if (x.tpl && !x.design) return addTemplate(x.tpl);
     const full = await POD.api('/api/library/' + encodeURIComponent(x.design.id));
     if (full.kind === 'template') return addTemplate({ id: full.id, items: full.items, aspect: full.aspect }, groundFor(x.design));
-    await loadObjects([...serialize(), ...remap(full.objects || [], full.area || area(), area())]);
-    commit();
+    await addReadyObjects(full);
   }
   $('template-grid').addEventListener('click', serial(async (e) => {
     const btn = e.target.closest('[data-tplkey]');
@@ -2059,18 +2084,27 @@
     if (x) await useTemplateEntry(x);
   }));
   /** Put a template's (or an AI logo's) elements on the product, selected together. */
-  async function addTemplate(tpl, ground = '') {
+  async function addTemplate(tpl, ground = '', { add = false } = {}) {
     cancelCrop();
     // Blanks ({Name}…) show sample details until a name list is loaded (owner's go 26 Nov): each such text keeps its
     // blanks (fieldSrc), so a name list loaded later still fills it.
     const sampled = !st.mergeList && D.sampledTemplate ? D.sampledTemplate(tpl) : null;
     const objs = await D.buildTemplate(sampled ? sampled.tpl : tpl, foldZone() !== undefined ? { ...area(), zone: foldZone() } : area(), inkFor(ground || surfaceHex()), { inset: rects().sf });
     if (!objs.length) return;
+    // A second template replaces the first one's pieces (it landed on top of it: QA #26); what the customer added
+    // themselves stays. One step back brings the earlier one back ("Undo" in the message).
+    const earlier = add ? [] : canvas.getObjects().filter((o) => o.tplPiece);
+    if (earlier.length) {
+      st.silent = true;
+      canvas.discardActiveObject();
+      earlier.forEach((o) => canvas.remove(o));
+      st.silent = false;
+    }
     // The design's own dark colour as a printed background (a product printed edge to edge: groundFor), into the bleed,
     // at the back; the customer can recolour or delete it like any shape.
     if (ground) {
       const a = rects().bleed;
-      const bg = new fabric.Rect({ name: 'Background', originX: 'left', originY: 'top', left: a.x, top: a.y, width: a.w, height: a.h, rx: a.rx || 0, ry: a.rx || 0, fill: ground });
+      const bg = new fabric.Rect({ name: 'Background', originX: 'left', originY: 'top', left: a.x, top: a.y, width: a.w, height: a.h, rx: a.rx || 0, ry: a.rx || 0, fill: ground, tplPiece: true });
       st.silent = true;
       canvas.add(bg);
       canvas.sendToBack(bg);
@@ -2082,13 +2116,19 @@
     for (const o of objs) if (o.type === 'group' && typeof o.artSrc === 'string') trimArt(o);
     st.silent = true;
     canvas.discardActiveObject();
-    objs.forEach((o) => canvas.add(o));
+    objs.forEach((o) => { if (!add) o.tplPiece = true; canvas.add(o); });
     st.silent = false;
-    canvas.setActiveObject(objs.length > 1 ? new fabric.ActiveSelection(objs, { canvas }) : objs[0]);
+    // On a phone nothing stays selected (the tools row shrank to "Done" and "More", and nothing said how to change a
+    // line: QA #26); one line says it instead. A computer keeps the pieces selected together, to move or resize.
+    const phone = MOBILE.matches;
+    if (!phone) canvas.setActiveObject(objs.length > 1 ? new fabric.ActiveSelection(objs, { canvas }) : objs[0]);
     canvas.requestRenderAll();
     commit();
     closeFlyouts();
     if (st.preview) togglePreview();
+    const hint = phone && objs.some(isText) ? t('tpl.tapToEdit') : '';
+    if (earlier.length) toast([t('tpl.replaced'), hint].filter(Boolean).join(' '), undefined, { label: t('tpl.bringBack'), run: serial(() => stepHistory(-1)) });
+    else if (hint) toast(hint);
   }
 
   // ---------- Images ----------
@@ -2719,8 +2759,7 @@
     if (x.kind === 'tpl') return addTemplate(x.tpl);
     const full = await POD.api('/api/library/' + encodeURIComponent(x.design.id));
     if (full.kind === 'template') return addTemplate({ id: full.id, items: full.items, aspect: full.aspect }, groundFor(x.design));
-    await loadObjects([...serialize(), ...remap(full.objects || [], full.area || area(), area())]);
-    commit();
+    await addReadyObjects(full);
   });
   $('lib-grid').addEventListener('click', libClick);
   $('lib-recent').addEventListener('click', libClick);
@@ -3313,6 +3352,15 @@
     const act = btn.dataset.fb;
     if (act === 'edit-text' && isText(o)) {
       hideFloatBar();
+      // A phone: the words are typed in the sheet's own text box, as the Text tool does (typed on the strip of a mug
+      // they were about 10 px tall: QA #27); the view zooms in on the words above the sheet.
+      if (MOBILE.matches) {
+        setSheet('props');
+        renderProps();
+        const f = $('p-text');
+        if (f) { try { f.focus({ preventScroll: true }); f.select(); } catch (e) { /* none */ } }
+        return;
+      }
       o.enterEditing();
       o.selectAll();
       if (o.hiddenTextarea) o.hiddenTextarea.focus();
@@ -7034,7 +7082,7 @@
     const lb = e.target.closest('[data-logo]');
     if (lb) {
       const tpl = aiState.logos[Number(lb.dataset.logo)];
-      if (tpl) await addTemplate(tpl);
+      if (tpl) await addTemplate(tpl, '', { add: true }); // (a logo is added to the design, never replaces it)
     }
   }));
 

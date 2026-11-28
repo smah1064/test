@@ -30,7 +30,7 @@ const ROLE_PERMS = {
   catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
 };
 const ROLE_NAMES = {
-  owner: { en: 'Owner', ar: 'صاحب الموقع' },
+  owner: { en: 'Management', ar: 'الإدارة' },
   finance: { en: 'Finance', ar: 'الحسابات' },
   operations: { en: 'Operations', ar: 'التشغيل' },
   catalogue: { en: 'Catalogue', ar: 'المنتجات والتصميمات' },

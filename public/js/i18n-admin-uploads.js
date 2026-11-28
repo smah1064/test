@@ -26,7 +26,7 @@ Object.assign(window.POD_STRINGS, {
   'up.openTitle': ['Uploads not finished yet', 'ملفات مرفوعة لسه ما خلصتش'],
   'up.openHelp': ['Pick up where you left off, or discard what you don\'t need.', 'كمّل من مكان ما وقفت، أو الغي اللي مش محتاجه.'],
   'up.by': ['by {who}', 'رفعه {who}'],
-  'up.byOwner': ['the owner', 'صاحب الموقع'],
+  'up.byOwner': ['Management', 'الإدارة'],
   'up.continue': ['Continue', 'كمّل'],
   'up.discard': ['Discard', 'الغي'],
   'up.confirmDiscard': ['Discard “{file}”? Its pictures that aren\'t published yet are thrown away. Designs already published from it stay in the shop.', 'تلغي «{file}»؟ الصور اللي لسه ما اتنشرتش هتتشال. والتصميمات اللي اتنشرت منه خلاص هتفضل على الموقع.'],

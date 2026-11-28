@@ -84,13 +84,13 @@
 
   /**
    * Each bigger pack that costs less in total than a smaller pack of the same kind (10 brochures under
-   * 1 brochure, A4 × 25 under A4 × 10, 16 pages × 25 copies under 16 pages × 10), for products sold in
-   * packs with small packs (1, 10, 25 copies…: the packs whose price can stay put or follow the product's
-   * price by its share). Sizes that are off are left out (customers can't pick them). `prices` is each
-   * size's final price; the list goes by the smaller pack, in the product's order.
+   * 1 brochure, A4 × 25 under A4 × 10, 16 pages × 25 copies under 16 pages × 10), for every product sold in
+   * packs (1000 business cards under 100 went unwarned while only products with small packs were checked:
+   * QA #32), and sizes that end in a number of the same kind (a 50 cm cushion under a 40 cm one). Sizes that
+   * are off are left out (customers can't pick them). `prices` is each size's final price; the list goes by
+   * the smaller pack, in the product's order.
    */
   function cheaperBiggerPacks(sizes, prices) {
-    if (!sizes.some((z) => z.smallPack)) return [];
     const packs = sizes
       .filter((z) => !z.off && prices[z.id] != null && Number.isFinite(Number(prices[z.id])))
       .map((z) => ({ id: z.id, label: z.label, price: Number(prices[z.id]), pack: packOf(z.id) }))

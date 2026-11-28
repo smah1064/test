@@ -104,7 +104,7 @@ test('the owner\'s card names "apply automatically" in words; two people approvi
   assert.strictEqual(lost.length, 1);
   assert.strictEqual(lost[0].json.code, 'approvalDecidedBy');
   assert.doesNotMatch(lost[0].json.error || lost[0].text, /—/, lost[0].text);
-  assert.match(lost[0].json.error || lost[0].text, /BOSS7|the owner \(emergency login\)/);
+  assert.match(lost[0].json.error || lost[0].text, /BOSS7|Management \(emergency login\)/);
 });
 
 test('a request being applied by one person: the other is told who, not "—"', async () => {

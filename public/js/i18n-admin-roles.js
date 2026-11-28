@@ -7,14 +7,14 @@ Object.assign(window.POD_STRINGS, {
   'login.title': ['Admin sign-in', 'الدخول للوحة الإدارة'],
   'login.text': ['Sign in with your own username and password.', 'ادخل باسم المستخدم وكلمة السر بتوعك.'],
   'login.username': ['Username', 'اسم المستخدم'],
-  'login.hint': ['Owner emergency login: leave the username empty and type the shared owner password.', 'دخول الطوارئ لصاحب الموقع: سيب اسم المستخدم فاضي واكتب كلمة السر المشتركة.'],
+  'login.hint': ['Management emergency login: leave the username empty and type the shared Management password.', 'دخول الطوارئ للإدارة: سيب اسم المستخدم فاضي واكتب كلمة السر المشتركة.'],
 
   // ---------- Who is signed in (header) ----------
   'me.who': ['{name} · {roles}', '{name} · {roles}'],
   'me.menu': ['My account', 'حسابي'],
   'me.changePw': ['Change my password', 'غيّر كلمة السر بتاعتي'],
-  'me.emergency': ['Emergency owner login — every action is logged', 'دخول الطوارئ لصاحب الموقع — كل حاجة بتتعمل بتتسجل'],
-  'me.emergencyName': ['Owner (emergency login)', 'صاحب الموقع (دخول الطوارئ)'],
+  'me.emergency': ['Management emergency login — every action is logged', 'دخول الطوارئ للإدارة — كل حاجة بتتعمل بتتسجل'],
+  'me.emergencyName': ['Management (emergency login)', 'الإدارة (دخول الطوارئ)'],
   'me.pwHelp': ['Use at least 10 characters.', 'استخدم ١٠ حروف على الأقل.'],
   'me.current': ['Current password', 'كلمة السر الحالية'],
   'me.new': ['New password', 'كلمة السر الجديدة'],
@@ -27,24 +27,24 @@ Object.assign(window.POD_STRINGS, {
   'me.cancel': ['Cancel', 'إلغاء'],
 
   // ---------- Roles ----------
-  'role.owner': ['Owner', 'صاحب الموقع'],
+  'role.owner': ['Management', 'الإدارة'],
   'role.finance': ['Finance', 'الحسابات'],
   'role.operations': ['Operations', 'التشغيل'],
   'role.catalogue': ['Catalogue', 'المنتجات والتصميمات'],
   'role.owner.help': ['Everything: the team, the settings, and approving the team’s changes.', 'كل حاجة: الفريق والإعدادات والموافقة على تعديلات الفريق.'],
-  'role.finance.help': ['Accounts, profit, costs, expenses and coupons; sees orders with their amounts (no changes) and marks them paid. Selling prices stay the owners’.', 'الحسابات والمكسب والتكاليف والمصاريف والكوبونات؛ بيشوف الطلبات بمبالغها (من غير تعديل) ويعلّمها إنها اتدفعت. أسعار البيع لأصحاب الموقع بس.'],
+  'role.finance.help': ['Accounts, profit, costs, expenses and coupons; sees orders with their amounts (no changes) and marks them paid. Selling prices stay Management’s.', 'الحسابات والمكسب والتكاليف والمصاريف والكوبونات؛ بيشوف الطلبات بمبالغها (من غير تعديل) ويعلّمها إنها اتدفعت. أسعار البيع للإدارة بس.'],
   'role.operations.help': ['Print queue, film sheets, printing houses, proof review, orders, shipping, customers and rights requests; never sees prices, amounts, costs or profit.', 'قايمة الطباعة وشيتات الفيلم والمطابع ومراجعة البروفات والطلبات والشحن والعملاء وطلبات الحقوق؛ من غير ما يشوف أي أسعار أو مبالغ أو تكاليف أو مكسب.'],
   'role.catalogue.help': ['Products, print setup, stock, ready designs and zip uploads.', 'المنتجات وإعداد الطباعة والمخزون والتصميمات الجاهزة ورفع ملفات الـzip.'],
-  'role.rule': ['When anyone who isn’t an owner changes products, ready designs, coupons, expenses or costs, the change waits for an owner’s approval (selling prices and settings are the owners’ alone). Daily order work (review, printing, shipping, printing houses, replying to customers) happens right away and is logged.', 'أي تعديل من حد غير صاحب الموقع على المنتجات أو التصميمات الجاهزة أو الكوبونات أو المصاريف أو التكاليف بيستنى موافقة صاحب الموقع (وأسعار البيع والإعدادات لأصحاب الموقع بس). وشغل الطلبات اليومي (المراجعة والطباعة والشحن والمطابع والرد على العملاء) بيتنفذ على طول وبيتسجل.'],
-  'role.reviewReadOnly': ['Read only: approving a proof or asking for changes is for Operations and the owners.', 'للعرض بس: الموافقة على البروفة أو طلب تعديلات للتشغيل وأصحاب الموقع.'],
+  'role.rule': ['When anyone outside Management changes products, ready designs, coupons, expenses or costs, the change waits for Management’s approval (selling prices and settings are Management’s alone). Daily order work (review, printing, shipping, printing houses, replying to customers) happens right away and is logged.', 'أي تعديل من حد برّه الإدارة على المنتجات أو التصميمات الجاهزة أو الكوبونات أو المصاريف أو التكاليف بيستنى موافقة الإدارة (وأسعار البيع والإعدادات للإدارة بس). وشغل الطلبات اليومي (المراجعة والطباعة والشحن والمطابع والرد على العملاء) بيتنفذ على طول وبيتسجل.'],
+  'role.reviewReadOnly': ['Read only: approving a proof or asking for changes is for Operations and Management.', 'للعرض بس: الموافقة على البروفة أو طلب تعديلات للتشغيل والإدارة.'],
   'role.view': ['Open', 'افتح'],
   'role.cuOrders': ['{n} orders', '{n} طلب'],
 
   // ---------- A change waiting for an owner ----------
-  'ap.sent': ['Sent to an owner for approval: {summary}', 'اتبعت لصاحب الموقع للموافقة: {summary}'],
-  'ap.already': ['Already waiting for an owner: {summary}', 'مستني صاحب الموقع بالفعل: {summary}'],
+  'ap.sent': ['Sent to Management for approval: {summary}', 'اتبعت للإدارة للموافقة: {summary}'],
+  'ap.already': ['Already waiting for Management: {summary}', 'مستني الإدارة بالفعل: {summary}'],
   'ap.aChange': ['your change', 'التعديل بتاعك'],
-  'ap.waitingHere': ['Sent for approval: waiting for an owner', 'اتبعت للموافقة: مستني صاحب الموقع'],
+  'ap.waitingHere': ['Sent for approval: waiting for Management', 'اتبعت للموافقة: مستني الإدارة'],
   'ap.photoAlt': ['The photo asked for', 'الصورة المطلوبة'],
   'ap.changedSince': ['Changed after this request was sent: approving it replaces what is there now with the values below.', 'اتغير بعد ما الطلب ده اتبعت: الموافقة هتحط القيم اللي تحت مكان اللي موجود دلوقتي.'],
   'ap.photoZoom': ['Tap to see it bigger', 'دوس عشان تكبّرها'],
@@ -52,8 +52,8 @@ Object.assign(window.POD_STRINGS, {
   // ---------- Approvals tab ----------
   'ap.tab': ['Approvals', 'الموافقات'],
   'ap.mine': ['My requests', 'طلباتي'],
-  'ap.help': ['Changes the team made to products, ready designs, coupons, expenses and costs wait here. Nothing changes in the shop until an owner approves.', 'التعديلات اللي الفريق عملها على المنتجات والتصميمات الجاهزة والكوبونات والمصاريف والتكاليف بتستنى هنا. مفيش حاجة بتتغير في الموقع غير لما صاحب الموقع يوافق.'],
-  'ap.helpMine': ['Your changes to products and money wait for an owner’s approval. Here you see each one and what happened to it.', 'التعديلات بتاعتك على المنتجات والفلوس بتستنى موافقة صاحب الموقع. هنا بتشوف كل واحد وحصل فيه إيه.'],
+  'ap.help': ['Changes the team made to products, ready designs, coupons, expenses and costs wait here. Nothing changes in the shop until Management approves.', 'التعديلات اللي الفريق عملها على المنتجات والتصميمات الجاهزة والكوبونات والمصاريف والتكاليف بتستنى هنا. مفيش حاجة بتتغير في الموقع غير لما الإدارة توافق.'],
+  'ap.helpMine': ['Your changes to products and money wait for Management’s approval. Here you see each one and what happened to it.', 'التعديلات بتاعتك على المنتجات والفلوس بتستنى موافقة الإدارة. هنا بتشوف كل واحد وحصل فيه إيه.'],
   'ap.f.pending': ['Waiting', 'مستنية'],
   'ap.f.all': ['All', 'الكل'],
   'ap.none': ['Nothing is waiting for approval.', 'مفيش حاجة مستنية موافقة.'],
@@ -165,7 +165,7 @@ Object.assign(window.POD_STRINGS, {
   'staff.offDone': ['{name} is turned off and signed out everywhere.', '{name} اتوقف وخرج من كل الأجهزة.'],
   'staff.onDone': ['{name} can sign in again.', '{name} يقدر يدخل تاني.'],
   'staff.removed': ['{name} is removed.', 'اتشال {name}.'],
-  'staff.selfOwner': ['You can’t remove your own owner role or turn yourself off.', 'مينفعش تشيل دور صاحب الموقع من نفسك أو توقّف نفسك.'],
+  'staff.selfOwner': ['You can’t remove your own Management role or turn yourself off.', 'مينفعش تشيل دور الإدارة من نفسك أو توقّف نفسك.'],
 
   // ---------- Setting a password from the link (/admin?setup=…) ----------
   'setup.title': ['Set your password', 'اعمل كلمة السر بتاعتك'],
@@ -175,5 +175,5 @@ Object.assign(window.POD_STRINGS, {
   'setup.save': ['Save my password', 'احفظ كلمة السر'],
   'setup.done': ['Done — sign in with your username {username}', 'تمام — ادخل باسم المستخدم بتاعك {username}'],
   'setup.signIn': ['Go to sign in', 'روح لصفحة الدخول'],
-  'setup.bad': ['This link has expired or was already used. Ask an owner for a new one.', 'اللينك ده خلص أو اتستخدم قبل كده. اطلب من صاحب الموقع لينك جديد.'],
+  'setup.bad': ['This link has expired or was already used. Ask Management for a new one.', 'اللينك ده خلص أو اتستخدم قبل كده. اطلب من الإدارة لينك جديد.'],
 });

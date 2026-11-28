@@ -2012,6 +2012,12 @@
       bad.el.focus({ preventScroll: true });
       return;
     }
+    // Prices: a bigger pack below a smaller one (a slip: -100 typed in the 1000 cards' box) is asked about once
+    // more on Save (QA #32); saving it anyway stays possible.
+    if (name === 'prices') {
+      const warns = root.querySelector('[data-pack-warn] .pack-warn-title');
+      if (warns && !confirm(`${warns.textContent}\n\n${[...root.querySelectorAll('[data-pack-warn] li')].map((li) => li.textContent).join('\n')}\n\n${t('pm.packWarn.ask')}`)) return;
+    }
     let rebased = false;
     // (Stock per colour and size: only the boxes changed here go, on top of the counts saved now, so a colleague's
     // count or the pieces sold since the page opened aren't put back. QA 25 Nov.)

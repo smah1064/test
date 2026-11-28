@@ -497,6 +497,22 @@ function printHints(item, store) {
   }
   return out;
 }
+/** The dashboard area a route belongs to, by name (for a refused page in the Activity log: QA #33). */
+const REFUSED_AREAS = {
+  accounts: ['Accounts', 'الحسابات'], activity: ['the Activity log', 'سجل النشاط'], approvals: ['Approvals', 'الموافقات'],
+  backups: ['the backups', 'النسخ الاحتياطي'], catalog: ['Products', 'المنتجات'], coupons: ['Coupons', 'الكوبونات'],
+  customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
+  files: ['the print files', 'ملفات الطباعة'], houses: ['the printing houses', 'المطابع'], library: ['Ready designs', 'التصميمات الجاهزة'],
+  notifications: ['the notifications', 'الإشعارات'], orders: ['All orders', 'كل الطلبات'], 'pay-settings': ['the payment settings', 'إعدادات الدفع'],
+  'photo-products': ['the product photos', 'صور المنتجات'], preview: ['the preview links', 'روابط المعاينة'], pricing: ['the prices', 'الأسعار'],
+  queue: ['the print queue', 'قائمة الطباعة'], review: ['Review', 'المراجعة'], staff: ['the team', 'الفريق'], takedowns: ['the rights reports', 'بلاغات الحقوق'],
+};
+function refusedArea(key) {
+  const m = /^\S+ \/api\/admin\/([a-z-]+)/.exec(String(key));
+  const a = m && REFUSED_AREAS[m[1]];
+  return a ? { en: a[0], ar: a[1] } : null;
+}
+
 function adminItemBase(order, item, index) {
   return {
     ...publicItem(item),
@@ -507,6 +523,8 @@ function adminItemBase(order, item, index) {
     })),
     orderId: order.id,
     orderNumber: order.number,
+    // A calendar: the sheets the house prints, not the art area (QA #31).
+    ...(dispatch.calendarSheetsText(item.productId, item.sides[0], 'en') ? { printedSheets: { en: dispatch.calendarSheetsText(item.productId, item.sides[0], 'en'), ar: dispatch.calendarSheetsText(item.productId, item.sides[0], 'ar') } } : {}),
     // A design raised as its own layer (calligraphy board): the files for that layer too.
     ...(((getProduct(item.productId) || {}).model || {}).raised ? { raised: true } : {}),
     // The customer asked for one printed sample first (at checkout).
@@ -621,6 +639,28 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   setDeliveryProvider(() => store.db.deliveryPrices || null);
   const adminItem = (order, item, index) => ({ ...adminItemBase(order, item, index), ...printHints(item, store) });
   const app = express();
+  // The dashboard's lists (QA #34): compressed, and the 15-second refresh of an unchanged list answered "the same as
+  // before" (304) instead of the whole list again (6 MB at 1,230 orders, every 15 seconds).
+  app.use('/api/admin', (req, res, next) => {
+    if (req.method !== 'GET') return next();
+    const json = res.json.bind(res);
+    res.json = (body) => {
+      if (res.statusCode !== 200) return json(body);
+      const text = JSON.stringify(body);
+      if (text === undefined) return json(body);
+      const tag = `W/"${crypto.createHash('sha1').update(text).digest('base64url')}"`;
+      res.set('ETag', tag);
+      if (String(req.headers['if-none-match'] || '') === tag) return res.status(304).end();
+      res.type('application/json');
+      res.vary('Accept-Encoding');
+      if (text.length > 4096 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
+        res.set('Content-Encoding', 'gzip');
+        return res.end(require('zlib').gzipSync(Buffer.from(text), { level: 6 }));
+      }
+      return res.end(text);
+    };
+    next();
+  });
   // Sign-in attempts (customers and admin) are counted in a file shared by every copy of the app,
   // so guessing passwords gets no extra tries from another copy or a restart.
   const signinLimiter = new security.SharedLimiter(path.join(dataDir, '.signin-limits.json'));
@@ -5590,8 +5630,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const allowed = route.perm === 'owner-only' ? who.role === 'owner' : !route.perm || who.perms.has(route.perm);
       if (!allowed) {
         if (!refusedTooMany(who, 403)) {
+          // (Named like the allowed ones: «حاول يفتح النسخ الاحتياطي», not "GET /api/admin/backups". QA #33.)
+          const area = refusedArea(key);
+          const what = route.label || (area ? { en: `Tried to open ${area.en}`, ar: `حاول يفتح ${area.ar}` } : { en: 'Tried to open a dashboard page', ar: 'حاول يفتح صفحة في لوحة التحكم' });
           activity.add({ whoId: who.id, who: who.shown || who.name, roles: who.roles, action: key, label: route.label || null, method: req.method, path: req.originalUrl.split('?')[0].slice(0, 300), status: 403,
-            summary: { en: `Not allowed for their role: ${(route.label && route.label.en) || key}`, ar: `مش مسموح للدور بتاعه: ${(route.label && route.label.ar) || key}` } });
+            summary: { en: `Not allowed for their role: ${what.en}`, ar: `مش مسموح للدور بتاعه: ${what.ar}` } });
         }
         throw new HttpError(403, 'noPermission');
       }
@@ -6225,6 +6268,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       limitHit('myPassword', w.id);
       throw new HttpError(400, 'wrongCurrentPassword');
     }
+    // (The current password typed again as the new one changed nothing: QA #33.)
+    if (typeof b.password === 'string' && b.password === b.current) throw new HttpError(400, 'samePassword');
     if (!staffPassword(b.password, u)) throw new HttpError(400, 'passwordTooShort');
     const user = store.mutate((db) => {
       const x = (db.staff || []).find((y) => y.id === w.id);
@@ -6928,7 +6973,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    *  named "—". Tester 1, 26 Nov). */
   const deciderName = (x, req) => {
     const by = x.decidedBy || (x.status === 'applying' ? x.applyingBy : null);
-    if (by && by.id === 'owner') return langOf(req) === 'ar' ? 'صاحب الموقع (دخول الطوارئ)' : 'the owner (emergency login)';
+    if (by && by.id === 'owner') return langOf(req) === 'ar' ? 'الإدارة (دخول الطوارئ)' : 'Management (emergency login)';
     return (by && by.name) || '—';
   };
   app.get('/api/admin/approvals', adminGate, (req, res) => {
