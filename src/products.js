@@ -3448,8 +3448,9 @@ const PRODUCTION = {
   woodinvite: { process: 'engrave', safeIn: 0.25, bleedIn: 0, model: { type: 'block', depthIn: 0.12, radiusIn: 0.12, material: 'laser', raised: 0.08, base: 'wood' } },
   // The Ramadan lanterns: the plaque is engraved; the 3D view shows the engraved plaque.
   // The whole lantern in 3D, built from the parts the workshop cuts (public/mockups/lanterns/, scripts/lantern-3d.js).
-  familyfanous: { process: 'engrave', safeIn: 0.08, bleedIn: 0, model: { type: 'lantern', material: 'laser', lantern: { data: '/mockups/lanterns/familyfanous.json' } } },
-  arabesquelantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', lantern: { data: '/mockups/lanterns/arabesquelantern.json' } } },
+  // The 3D tab is off for now (owner, 28 Nov: "disable it, will take about that later"); remove no3d to show it.
+  familyfanous: { process: 'engrave', safeIn: 0.08, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true, lantern: { data: '/mockups/lanterns/familyfanous.json' } } },
+  arabesquelantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true, lantern: { data: '/mockups/lanterns/arabesquelantern.json' } } },
   // UV DTF cup wraps (clear film, cut to each glass) and the plain glasses they go on: turned from each glass's profile.
   uvwrap16: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can16) },
   uvwrap20: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can20) },

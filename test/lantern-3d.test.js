@@ -20,7 +20,7 @@ test('each lantern product points at its 3D file, with walls, plaque, roof, spin
   for (const id of ['familyfanous', 'arabesquelantern']) {
     const m = getProduct(id).model;
     assert.strictEqual(m.type, 'lantern');
-    assert.ok(!m.no3d);
+    assert.strictEqual(m.no3d, true, `${id}: 3D tab off for now (owner, 28 Nov)`);
     const file = path.join(__dirname, '..', 'public', m.lantern.data);
     const d = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.ok(d.walls.front.holes.length > 20 && d.walls.side.holes.length > 20, `${id}: lattice walls`);
