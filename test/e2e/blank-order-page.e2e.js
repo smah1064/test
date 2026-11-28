@@ -83,6 +83,8 @@ test('order page: plain glasses read as pieces, with no print side or proof', { 
       await page.waitForSelector('.prod', { timeout: 30000 });
       const inv = await page.textContent('main, body');
       assert.doesNotMatch(inv, /Front|الأمام/, 'the invoice has no print side');
+      assert.match(inv, lang === 'en' ? /3 pieces, / : /٣ قطع،/, 'pieces, not copies');
+      assert.doesNotMatch(inv, /copies|نسخ/, inv);
       assert.deepStrictEqual(errors, []);
       await ctx.close();
     }

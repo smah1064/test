@@ -601,3 +601,14 @@ test('archived products leave Accounts → Prices, the coupon and printing-house
   assert.ok((await (await admin('/api/admin/pricing')).json()).products.some((p) => p.id === 'deskmat'));
   assert.ok((await (await admin('/api/admin/coupons')).json()).products.some((p) => p.id === 'deskmat' && !p.archived));
 });
+
+// QA 28 Nov: mugs became white only; a saved black mug was said to be "sold out right now". It is gone for good.
+test('a colour that no longer exists is said as gone, not as sold out for now', () => {
+  const catalog = require('../src/catalog');
+  const { getProduct } = require('../src/products');
+  const i18n = require('../src/i18n');
+  assert.strictEqual(catalog.unavailable(getProduct('mug'), { colorId: 'black' }), 'colorGoneUnavailable');
+  assert.strictEqual(catalog.unavailable(getProduct('mug'), { colorId: 'white' }), null);
+  assert.match(i18n.MESSAGES.colorGoneUnavailable.en, /isn’t available any more/);
+  assert.match(i18n.MESSAGES.colorGoneUnavailable.ar, /مبقاش متاح/);
+});

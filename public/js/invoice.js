@@ -84,7 +84,7 @@
         <td>
           <div class="prod">${esc(tr(item.productName))}</div>
           ${desc ? `<div class="desc">${esc(desc)}</div>` : ''}
-          ${copies > 1 ? `<div class="copies">${esc(packCopies(lines) != null ? POD.plural(POD.packWord(lines), packCopies(lines)) : one && !item.merge ? t('invoice.qty.same', { pieces: piecesText(copies), price: money(unit) }) : copiesText(copies, money(unit)))}</div>` : ''}
+          ${copies > 1 ? `<div class="copies">${esc(packCopies(lines) != null ? POD.plural(POD.packWord(lines), packCopies(lines)) : (one || item.kind === 'blank') && !item.merge ? t('invoice.qty.same', { pieces: piecesText(copies), price: money(unit) }) : copiesText(copies, money(unit)))}</div>` : ''}
         </td>
         <td class="num opt">${esc(POD.num(copies))}</td>
         <td class="num opt">${esc(money(unit))}</td>
