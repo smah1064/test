@@ -70,7 +70,8 @@
   function itemRow(item, i) {
     const lines = qtyLines(item);
     const copies = Math.max(1, Number(item.copies) || lines.reduce((n, l) => n + Number(l.qty), 0) || 1);
-    const sides = (item.sides || []).map((s) => tr(s.name)).filter(Boolean).join(' + ');
+    // A plain item (sold unprinted) has no print side (QA 28 Nov).
+    const sides = item.kind === 'blank' ? '' : (item.sides || []).map((s) => tr(s.name)).filter(Boolean).join(' + ');
     if (lines.length > 1) return mixedRows(item, i, lines, copies, sides);
     const unit = item.unitPrice != null ? Number(item.unitPrice) : round2(Number(item.price) / copies);
     const one = lines[0];

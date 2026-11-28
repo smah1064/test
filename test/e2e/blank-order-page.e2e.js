@@ -78,6 +78,11 @@ test('order page: plain glasses read as pieces, with no print side or proof', { 
         assert.doesNotMatch(item, /أسماء|الأمام|وافقت/, item);
         assert.doesNotMatch(now, /الطباعة/, now);
       }
+      // QA 28 Nov: the invoice listed a print side ("Front") for the plain glasses.
+      await page.goto(srv.base + url.replace('/order?', '/invoice?'));
+      await page.waitForSelector('.prod', { timeout: 30000 });
+      const inv = await page.textContent('main, body');
+      assert.doesNotMatch(inv, /Front|الأمام/, 'the invoice has no print side');
       assert.deepStrictEqual(errors, []);
       await ctx.close();
     }
