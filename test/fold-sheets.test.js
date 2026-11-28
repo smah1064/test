@@ -374,9 +374,9 @@ test('folded cards carry the drawings for opening from the right: fold on the co
   const [front, back] = PRODUCTS.find((x) => x.id === 'foldedcards').sides;
   assert.ok(front.rtlArt.svg && front.rtlArt.svg !== front.svg && !front.rtlArt.printArea, 'the cover area is centred: only the drawing changes');
   assert.match(front.rtlArt.svg, /M358\.5 101 V409/);
-  // The inside page mirrored about the middle of the 500-wide drawing.
-  const a = back.printArea;
-  const m = back.rtlArt.printArea;
-  assert.deepStrictEqual([m.x, m.y, m.w, m.h], [500 - a.x - a.w, a.y, a.w, a.h]);
+  // The inside page stays where it is (one printArea for every renderer); only the drawing and the fold shadow change.
+  assert.ok(!back.rtlArt.printArea);
   assert.ok(back.rtlArt.svg !== back.svg && back.rtlArt.overlay !== back.overlay);
+  assert.match(back.rtlArt.svg, /M460 150 V446/, 'the fold is the page\'s right edge');
+  assert.match(back.rtlArt.overlay, /x="444"/);
 });
