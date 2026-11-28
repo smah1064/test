@@ -1,0 +1,349 @@
+<title>ebda3 Redesign Options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout concept: a printer's proof sheet. Screens are laid out like contact prints; the shop's own crop marks
+   (from its logo) mark each section; everything else stays quiet so the pictures do the talking. */
+:root {
+  --paper: #f4f4f1; --card: #ffffff; --ink: #1b1c20; --ink-2: #4a4d57; --ink-3: #686c78; --line: #d9d9d3;
+  --mark: #d6007e; --mark-ink: #a8005f; --pick: #1b1c20; --pick-ink: #ffffff; --good: #116b43; --warn: #8a5a00; --bad: #a3271d;
+  --tint: #ecece7; --stage: #e6e6e1;
+  --sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #15161a; --card: #1e2026; --ink: #ecedf0; --ink-2: #c0c3cc; --ink-3: #9a9eaa; --line: #353842;
+  --mark: #ff4fb0; --mark-ink: #ff86c8; --pick: #ecedf0; --pick-ink: #15161a; --good: #5fd19a; --warn: #e8b84e; --bad: #ff8a7d;
+  --tint: #262830; --stage: #101114; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #15161a; --card: #1e2026; --ink: #ecedf0; --ink-2: #c0c3cc; --ink-3: #9a9eaa; --line: #353842;
+  --mark: #ff4fb0; --mark-ink: #ff86c8; --pick: #ecedf0; --pick-ink: #15161a; --good: #5fd19a; --warn: #e8b84e; --bad: #ff8a7d;
+  --tint: #262830; --stage: #101114; color-scheme: dark }
+
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: clamp(21px, 3.2vw, 28px); line-height: 1.2; font-weight: 700; text-wrap: balance; }
+h3 { font-size: 17px; line-height: 1.3; font-weight: 600; }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 66ch; }
+.small { font-size: 14px; color: var(--ink-3); }
+.ar { font-family: "IBM Plex Sans Arabic", var(--sans); }
+a { color: var(--mark-ink); }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+
+/* crop-mark section head */
+.sec { display: flex; flex-direction: column; gap: 18px; }
+.sec-head { position: relative; padding: 10px 0 0 14px; display: flex; flex-direction: column; gap: 6px; }
+.sec-head::before, .sec-head::after { content: ""; position: absolute; background: var(--mark); }
+.sec-head::before { left: 0; top: 0; width: 22px; height: 2px; }
+.sec-head::after { left: 0; top: 0; width: 2px; height: 22px; }
+.sec-head p { color: var(--ink-2); max-width: 70ch; }
+
+.top { display: flex; flex-direction: column; gap: 16px; }
+.eyebrow { font-family: var(--mono); font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+
+/* verdict */
+.verdict { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; gap: 14px; }
+.verdict strong { font-weight: 700; }
+.verdict ul { padding-left: 20px; display: grid; gap: 6px; color: var(--ink-2); }
+
+/* option cards */
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.option { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.option .tag { font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); letter-spacing: .05em; }
+.option .name { font-size: 19px; font-weight: 700; line-height: 1.25; }
+.option .name .ar { display: block; font-size: 16px; font-weight: 500; color: var(--ink-2); text-align: left; }
+.option p { color: var(--ink-2); font-size: 15px; }
+.swatches { display: flex; gap: 6px; }
+.swatches i { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); display: block; }
+.option dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 14px; }
+.option dt { color: var(--ink-3); } .option dd { margin: 0; color: var(--ink); font-weight: 500; }
+.option.is-pick { border-color: var(--pick); box-shadow: inset 0 0 0 1px var(--pick); }
+.badge { align-self: flex-start; font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--pick); color: var(--pick-ink); }
+
+/* controls */
+.controls { display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row .label { font-size: 13px; color: var(--ink-3); min-width: 64px; }
+.chip { font: inherit; font-size: 14.5px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--pick); color: var(--pick-ink); border-color: var(--pick); font-weight: 600; }
+.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--paper); padding: 8px 0; display: flex; gap: 6px; overflow-x: auto; }
+.tabs .chip { flex: 0 0 auto; }
+.tabs .chip small { display: block; font-size: 11.5px; font-weight: 400; opacity: .8; line-height: 1.1; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper); }
+
+/* frames */
+.frames { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.frame { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; min-width: 0; display: flex; flex-direction: column; }
+.frame header { padding: 10px 12px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; border-bottom: 1px solid var(--line); }
+.frame header { flex-wrap: wrap; }
+.frame header b { font-size: 14.5px; }
+.frame header em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--mark-ink); border: 1px solid currentColor; padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+.frame header span { font-size: 12.5px; color: var(--ink-3); font-family: var(--mono); white-space: nowrap; }
+.frame .scroll { height: min(72vh, 680px); overflow-y: auto; background: var(--stage); overscroll-behavior: contain; }
+.frame img { display: block; width: 100%; height: auto; }
+.frame .missing { padding: 40px 16px; text-align: center; color: var(--ink-3); font-size: 14px; }
+.frame .note { padding: 10px 12px; font-size: 14px; color: var(--ink-2); border-top: 1px solid var(--line); }
+.frame .note:empty { display: none; }
+.viewer[data-layout="one"] .frames { grid-auto-flow: row; grid-auto-columns: auto; justify-items: center; }
+.viewer[data-layout="one"] .frame { display: none; width: 100%; }
+.viewer[data-layout="one"] .frame.is-active { display: flex; }
+.viewer[data-layout="one"][data-profile="m360"] .frame { max-width: 392px; }
+.viewer[data-layout="two"] .frame { display: none; }
+.viewer[data-layout="two"] .frame.is-active, .viewer[data-layout="two"] .frame[data-v="before"] { display: flex; }
+.viewer[data-layout="two"] .frames { grid-auto-columns: minmax(0, 392px); justify-content: center; }
+.viewer[data-layout="all"] .tabs { display: none; }
+.hint { font-size: 13.5px; color: var(--ink-3); }
+@media (max-width: 859px) { .layout-row { display: none; } }
+
+/* tables */
+.scroller { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font-size: 12.5px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+tbody th { font-weight: 600; white-space: nowrap; }
+td.num { text-align: right; white-space: nowrap; }
+tr.is-pick td, tr.is-pick th { background: var(--tint); }
+th .delta { display: block; font-size: 13.5px; font-weight: 400; color: var(--ink-2); white-space: normal; max-width: 52ch; margin-top: 2px; }
+th.who { white-space: normal; min-width: 150px; }
+th.num { text-align: right; }
+tbody th small { display: block; font-weight: 400; font-size: 13px; color: var(--ink-3); white-space: normal; max-width: 46ch; }
+td.best { font-weight: 700; }
+.journeys { display: grid; gap: 22px; }
+.journey { display: grid; gap: 10px; }
+.journey p { color: var(--ink-2); max-width: 75ch; }
+
+/* findings */
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.group { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.group ol { padding-left: 20px; display: grid; gap: 8px; font-size: 15px; color: var(--ink-2); }
+.group li b { color: var(--ink); font-weight: 600; }
+.evidence { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.evidence summary { cursor: pointer; padding: 14px 16px; font-weight: 600; min-height: 44px; }
+.evidence .inner { padding: 0 16px 16px; display: grid; gap: 18px; }
+.evidence h4 { margin: 0 0 6px; font-size: 15.5px; font-weight: 600; }
+.evidence dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14.5px; color: var(--ink-2); }
+.evidence dt { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.evidence dd { margin: 0; }
+.sev { font-family: var(--mono); font-size: 11.5px; padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; margin-left: 4px; white-space: nowrap; }
+.sev.high { color: var(--bad); } .sev.medium { color: var(--warn); } .sev.low { color: var(--ink-3); }
+
+.decisions { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.decisions ol { padding-left: 22px; display: grid; gap: 12px; }
+.decisions li::marker { font-weight: 700; }
+.decisions li span { display: block; color: var(--ink-2); font-size: 15px; }
+.notes ul { padding-left: 20px; display: grid; gap: 6px; color: var(--ink-2); font-size: 15px; max-width: 80ch; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <span class="eyebrow">ebda3.me · whole-site UI/UX review · 28 Nov 2026</span>
+    <h1>Three ways the shop could look and work, next to how it is today</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <section class="sec" id="s-verdict">
+    <div class="sec-head"><h2>The short version</h2></div>
+    <div class="verdict" id="verdict"></div>
+    <div class="options" id="options"></div>
+  </section>
+
+  <section class="sec" id="s-compare">
+    <div class="sec-head"><h2>Compare the screens</h2><p>Pick a page, then switch between today and each option. Scroll inside a screen to see the whole page; the others follow. Every picture is the real shop page with the option's design laid over it, with the launch payment wording.</p></div>
+    <div class="viewer" id="viewer" data-layout="one" data-profile="m360">
+      <div class="controls">
+        <div class="row" id="pages" role="group" aria-label="Page"></div>
+        <div class="row" id="profiles" role="group" aria-label="Device and language"></div>
+        <div class="row layout-row" id="layouts" role="group" aria-label="Layout"></div>
+      </div>
+      <div class="tabs" id="tabs" role="group" aria-label="Version"></div>
+      <div class="frames" id="frames"></div>
+      <p class="hint" id="page-about"></p>
+    </div>
+  </section>
+
+  <section class="sec" id="s-journeys">
+    <div class="sec-head"><h2>The customer journeys, before and after</h2><p>Three trips a customer makes, counted the same way for today and for each option, on a phone in Arabic. Fewer taps and less scrolling before the main button is better.</p></div>
+    <div class="journeys" id="journeys"></div>
+  </section>
+
+  <section class="sec" id="s-scores">
+    <div class="sec-head"><h2>The judge's scores</h2><p id="scores-intro"></p></div>
+    <div class="scroller"><table id="scores"></table></div>
+    <details class="evidence" id="evidence" hidden><summary>Why the judge gave these scores</summary><div class="inner" id="evidence-inner"></div></details>
+    <div class="verdict" id="judge-notes"></div>
+  </section>
+
+  <section class="sec" id="s-build">
+    <div class="sec-head"><h2>What each option takes to build</h2><p>Estimates from the designers, checked by the judge. Nothing is built yet: these are mock-ups.</p></div>
+    <div class="scroller"><table id="build"></table></div>
+  </section>
+
+  <section class="sec" id="s-findings">
+    <div class="sec-head"><h2>What the review found on today's site</h2><p id="findings-intro"></p></div>
+    <div class="findings" id="findings"></div>
+  </section>
+
+  <section class="sec" id="s-decisions">
+    <div class="sec-head"><h2>Decisions needed</h2><p>Answer by number in the chat.</p></div>
+    <div class="decisions"><ol id="decisions"></ol></div>
+  </section>
+
+  <section class="sec notes" id="s-notes">
+    <div class="sec-head"><h2>How to read the pictures</h2></div>
+    <ul id="notes"></ul>
+  </section>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('data').textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') n.textContent = attrs[k]; else if (k === 'html') n.innerHTML = attrs[k]; else n.setAttribute(k, attrs[k]); });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  };
+  var V = D.variants;               // [{id, short, name, ar}]
+  var byId = {}; V.forEach(function (v) { byId[v.id] = v; });
+
+  $('lede').textContent = D.lede;
+
+  // verdict + option cards
+  $('verdict').appendChild(el('p', { html: D.verdict.headline }));
+  $('verdict').appendChild(el('ul', {}, D.verdict.points.map(function (p) { return el('li', { html: p }); })));
+  V.filter(function (v) { return v.id !== 'before'; }).forEach(function (v) {
+    var card = el('article', { class: 'option' + (v.id === D.pick ? ' is-pick' : '') });
+    if (v.id === D.pick) card.appendChild(el('span', { class: 'badge', text: "Judge's pick" }));
+    card.appendChild(el('span', { class: 'tag', text: 'OPTION ' + v.short }));
+    card.appendChild(el('div', { class: 'name', html: v.name + ' <span class="ar" dir="rtl" lang="ar">' + v.ar + '</span>' }));
+    card.appendChild(el('div', { class: 'swatches' }, v.colors.map(function (c) { var i = el('i'); i.style.background = c; return i; })));
+    card.appendChild(el('p', { text: v.idea }));
+    var dl = el('dl');
+    v.facts.forEach(function (f) { dl.appendChild(el('dt', { text: f[0] })); dl.appendChild(el('dd', { text: f[1] })); });
+    card.appendChild(dl);
+    $('options').appendChild(card);
+  });
+
+  // ---------- viewer ----------
+  var state = { page: D.pages[0].id, profile: 'm360.ar', variant: D.pick || 'a', layout: 'all' };
+  try { var s = JSON.parse(localStorage.getItem('ebda3-review') || 'null'); if (s && s.page) Object.assign(state, s); } catch (e) {}
+  var wide = window.matchMedia('(min-width: 860px)');
+  var viewer = $('viewer');
+  var PROFILES = [['m360.ar', 'Phone · Arabic'], ['m360.en', 'Phone · English'], ['desk.ar', 'Computer · Arabic']];
+  var LAYOUTS = [['all', 'All four side by side'], ['two', 'Today next to one option'], ['one', 'One at a time']];
+  var pageOf = function (id) { return D.pages.filter(function (p) { return p.id === id; })[0]; };
+  var has = function (page, profile) { return (pageOf(page).profiles || ['m360.ar']).indexOf(profile) >= 0; };
+
+  function chips(host, items, key, label) {
+    host.textContent = '';
+    if (label) host.appendChild(el('span', { class: 'label', text: label }));
+    items.forEach(function (it) {
+      var b = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(state[key] === it[0]), 'data-id': it[0] });
+      if (it[2]) { b.appendChild(document.createTextNode(it[1])); b.appendChild(el('small', { text: it[2] })); } else b.textContent = it[1];
+      b.addEventListener('click', function () { state[key] = it[0]; draw(); });
+      host.appendChild(b);
+    });
+  }
+  var syncing = false;
+  function draw() {
+    if (!pageOf(state.page)) state.page = D.pages[0].id;
+    if (!has(state.page, state.profile)) state.profile = 'm360.ar';
+    var desk = state.profile.indexOf('desk') === 0;
+    var layout = !wide.matches || desk ? 'one' : state.layout;
+    if (layout === 'two' && state.variant === 'before') state.variant = D.pick || 'a';
+    viewer.dataset.layout = layout; viewer.dataset.profile = desk ? 'desk' : 'm360';
+    chips($('pages'), D.pages.map(function (p) { return [p.id, p.name]; }), 'page', 'Page');
+    chips($('profiles'), PROFILES.filter(function (p) { return has(state.page, p[0]); }), 'profile', 'View');
+    chips($('layouts'), desk ? [] : LAYOUTS, 'layout', desk ? '' : 'Layout');
+
+    chips($('tabs'), V.filter(function (v) { return layout !== 'two' || v.id !== 'before'; }).map(function (v) { return [v.id, v.id === 'before' ? 'Today' : 'Option ' + v.short, v.id === 'before' ? '' : v.name]; }), 'variant');
+    var host = $('frames'); var top = (host.querySelector('.scroll') || {}).scrollTop || 0; var same = host.dataset.key === state.page + state.profile;
+    host.dataset.key = state.page + state.profile; host.textContent = '';
+    V.forEach(function (v) {
+      var key = state.page + '.' + state.profile; var m = (D.meta[v.id] || {})[key];
+      var fr = el('article', { class: 'frame' + (v.id === state.variant ? ' is-active' : ''), 'data-v': v.id });
+      var stat = m && m.pageHeight ? (desk ? m.pageHeight + ' px tall' : m.screens + ' screens long') : '';
+      var win = D.pageWinners && D.pageWinners[state.page] === v.id;
+      fr.appendChild(el('header', {}, [el('b', { text: v.id === 'before' ? 'Today' : v.short + ' · ' + v.name }), win ? el('em', { text: "Judge's best here" }) : null, el('span', { text: stat })]));
+      var sc = el('div', { class: 'scroll', tabindex: '0', 'aria-label': (v.id === 'before' ? 'Today' : 'Option ' + v.short) + ', scroll to see the page' });
+      if (m) sc.appendChild(el('img', { src: 'img/' + v.id + '/' + key + '.webp', alt: pageOf(state.page).name + ', ' + (v.id === 'before' ? 'today' : 'option ' + v.short), width: m.w, height: m.h, loading: 'lazy' }));
+      else sc.appendChild(el('div', { class: 'missing', text: 'No picture for this view.' }));
+      sc.addEventListener('scroll', function () {
+        if (syncing) return; syncing = true;
+        [].forEach.call(host.querySelectorAll('.scroll'), function (o) { if (o !== sc) o.scrollTop = sc.scrollTop * (o.clientWidth / sc.clientWidth || 1); });
+        requestAnimationFrame(function () { syncing = false; });
+      });
+      fr.appendChild(sc);
+      fr.appendChild(el('div', { class: 'note', text: ((D.pageNotes[v.id] || {})[state.page]) || '' }));
+      host.appendChild(fr);
+    });
+    if (same && top) [].forEach.call(host.querySelectorAll('.scroll'), function (o) { o.scrollTop = top; });
+    $('page-about').textContent = pageOf(state.page).about || '';
+    try { localStorage.setItem('ebda3-review', JSON.stringify({ page: state.page, profile: state.profile, variant: state.variant, layout: state.layout })); } catch (e) {}
+  }
+  (wide.addEventListener ? wide.addEventListener.bind(wide, 'change') : wide.addListener.bind(wide))(draw);
+  draw();
+
+  // ---------- journeys ----------
+  D.journeys.forEach(function (j) {
+    var box = el('div', { class: 'journey' }, [el('h3', { text: j.title }), el('p', { text: j.about })]);
+    var t = el('table');
+    t.appendChild(el('thead', {}, [el('tr', {}, [el('th', { text: '' })].concat(j.cols.map(function (c) { return el('th', { text: c }); })))]));
+    var tb = el('tbody');
+    j.rows.forEach(function (r) {
+      var v = byId[r.v];
+      var th = el('th', { class: 'who' }, [document.createTextNode(r.v === 'before' ? 'Today' : v.short + ' · ' + v.name)]);
+      if (r.note) th.appendChild(el('span', { class: 'delta', text: r.note }));
+      var tr = el('tr', { class: r.v === D.pick ? 'is-pick' : '' }, [th]);
+      r.vals.forEach(function (x, i) { tr.appendChild(el('td', { class: 'num' + (j.best && [].concat(j.best[i]).indexOf(r.v) >= 0 ? ' best' : ''), text: x })); });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    box.appendChild(el('div', { class: 'scroller' }, [t]));
+    $('journeys').appendChild(box);
+  });
+
+  // ---------- scores ----------
+  $('scores-intro').textContent = D.scores.intro;
+  var st = $('scores');
+  var opts = V.filter(function (v) { return D.scores.cols.indexOf(v.id) >= 0; });
+  st.appendChild(el('thead', {}, [el('tr', {}, [el('th', { text: 'What was judged' }), el('th', { class: 'num', text: 'Weight' })].concat(D.scores.cols.map(function (id) { return el('th', { class: 'num', text: id === 'before' ? 'Today' : byId[id].short }); })))]));
+  var sb = el('tbody');
+  D.scores.rows.forEach(function (r) {
+    var max = Math.max.apply(null, r.vals);
+    sb.appendChild(el('tr', {}, [el('th', { class: 'who' }, [document.createTextNode(r.name), r.why ? el('small', { text: r.why }) : null]), el('td', { class: 'num', text: r.weight })].concat(r.vals.map(function (x) { return el('td', { class: 'num' + (x === max ? ' best' : ''), text: String(x) }); }))));
+  });
+  var tmax = Math.max.apply(null, D.scores.total);
+  sb.appendChild(el('tr', { class: 'is-pick' }, [el('th', { text: 'Total out of 100' }), el('td', { text: '' })].concat(D.scores.total.map(function (x) { return el('td', { class: 'num' + (x === tmax ? ' best' : ''), text: String(x) }); }))));
+  st.appendChild(sb);
+  $('judge-notes').appendChild(el('ul', {}, D.scores.notes.map(function (p) { return el('li', { html: p }); })));
+  if (D.scores.evidence && D.scores.evidence.length) {
+    $('evidence').hidden = false;
+    D.scores.evidence.forEach(function (e) {
+      var dl = el('dl');
+      e.items.forEach(function (it) { dl.appendChild(el('dt', { text: it[0] })); dl.appendChild(el('dd', { text: it[1] })); });
+      $('evidence-inner').appendChild(el('div', {}, [el('h4', { text: e.name }), dl]));
+    });
+  }
+
+  // ---------- build ----------
+  var bt = $('build');
+  bt.appendChild(el('thead', {}, [el('tr', {}, D.build.cols.map(function (c) { return el('th', { text: c }); }))]));
+  bt.appendChild(el('tbody', {}, D.build.rows.map(function (r) { return el('tr', { class: r.v === D.pick ? 'is-pick' : '' }, r.cells.map(function (c, i) { return el(i ? 'td' : 'th', { text: c }); })); })));
+
+  // ---------- findings ----------
+  $('findings-intro').textContent = D.findingsIntro;
+  D.findings.forEach(function (g) {
+    $('findings').appendChild(el('div', { class: 'group' }, [el('h3', { text: g.title }), el('p', { class: 'small', text: g.count }),
+      el('ol', {}, g.items.map(function (it) { return el('li', { html: '<b>' + it[0] + '</b> ' + it[1] + ' <span class="sev ' + it[2] + '">' + it[2] + '</span>' }); }))]));
+  });
+
+  D.decisions.forEach(function (d) { $('decisions').appendChild(el('li', { html: '<b>' + d[0] + '</b><span>' + d[1] + '</span>' })); });
+  D.notes.forEach(function (n) { $('notes').appendChild(el('li', { html: n })); });
+})();
+</script>
