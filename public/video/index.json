@@ -1,0 +1,18 @@
+{
+  "tote": {
+    "file": "/video/tote.mp4",
+    "poster": "/video/tote.webp",
+    "alt": {
+      "en": "Canvas tote bag with a flower print swaying gently on a wooden chair",
+      "ar": "شنطة قماش كانفاس بطبعة ورود بتتحرك بهدوء وهي متعلّقة على كرسي خشب"
+    }
+  },
+  "familyfanous": {
+    "file": "/video/familyfanous.mp4",
+    "poster": "/video/familyfanous.webp",
+    "alt": {
+      "en": "Wooden Ramadan lantern with a family-name plaque turning slowly, its warm light flickering",
+      "ar": "فانوس رمضان خشب عليه اسم العيلة بيلف بهدوء ونوره الدافي بيرقص"
+    }
+  }
+}
