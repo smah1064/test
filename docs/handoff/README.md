@@ -8,7 +8,12 @@ limit. Chats on different accounts cannot message each other: they work together
 | Account | Chats | May push to |
 |---|---|---|
 | Main | Main chat (merging, test gate, deploys), Print shop, CNC & laser, Superhero license | `ccr-ca2b0d23-u6zfx5` (main chat only, after the full gate) |
-| Second | QA tester, Security review, UI/UX, Phone apps, Research | its own branches only: `qa/…`, `security/…`, `uiux/…`, `apps/…`, `research/…` |
+| Second | QA tester, Security review, UI/UX, Phone apps, Research | its own branch only: the `claude/…` branch the session was given (see below) |
+
+**Which branch.** A cloud session may push only to the branch it was assigned when it started (a name like
+`claude/<words>`). Use that branch for all your work: wherever a brief says `uiux/…`, `apps/…`, `security/…`
+or `research/…`, read "your assigned branch". The name does not matter: the main chat merges the branch your
+`[MERGE]` issue names. Do not ask the owner for permission to push elsewhere.
 
 Rules for every chat on the second account:
 
