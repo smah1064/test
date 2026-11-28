@@ -98,7 +98,7 @@
         cat: 'cat, kitten, قطة, قطط',
         kids: 'kids, kid, children, child, اطفال, طفل, ولاد, اولاد',
         // ("Mother's Day" is searched as "mother day": the 's is left out below.)
-        mom: 'mom, mum, mommy, mummy, mama, mother, mother day, mothers day, ماما, الام, امي, عيد الام',
+        mom: 'mom, mum, mommy, mummy, mama, mother, mother day, mothers day, ماما, ام, الام, امي, عيد الام',
         dad: 'dad, daddy, papa, father, father day, fathers day, بابا, الاب, ابويا, عيد الاب',
         // (Valentine's Day, Teacher's Day, a new baby and the prayer mat (مصلية), in either language. QA 25 Nov.)
         valentine: 'valentine, valentines, valentine day, عيد الحب, عيد حب, فالنتاين, فلانتين',
