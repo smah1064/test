@@ -469,11 +469,8 @@ function sidePreview(item, s) {
  * What the print files of a UV item need besides the picture (owner, 28 Nov 2026): a white-ink layer under a
  * white-backed piece (`uvWhite`), and a mirrored file for a sticker read through the glass (`mirrored`).
  */
-/** The cut-line files of a product (none for a shape the data does not hold: the key ring's blank). */
-function cutFormatsOf(product) {
-  if (!product || product.id === 'keychain') return [];
-  return cutLines.cutFormatsFor(product);
-}
+/** The cut-line files of a product (the module leaves out a shape the data does not hold: the key ring's blank). */
+const cutFormatsOf = (product) => (product ? cutLines.cutFormatsFor(product) : []);
 function printHints(item, store) {
   const out = {};
   if (dispatch.printsMirrored(item)) out.mirrored = true;
