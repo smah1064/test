@@ -1,0 +1,23 @@
+# Keeping an order's items together in production (UI/UX chat, 28 Nov 2026)
+
+The owner's question: an order with several items ships only when all are finished, so production needs an easy way
+to keep one customer's items together. Finished items wait in-house, and some come back from outside printing
+houses at different times (his answer: both).
+
+Mock-up only (`draw.js` lays it over today's print queue; nothing is wired in). **Shown to the owner, not sent to
+the main chat.**
+
+- Printing stays item by item. Every queue row shows its order's progress and box: "Order POD-1007 · 2 of 3
+  finished · Box 7"; a single-item order says "One item: ships as soon as it is finished".
+- An item sent out shows "At the printing house · out for 2 days" and a button "It came back".
+- Pressing "printed" answers with a line: "Classic T-Shirt is finished. Put it in Box 7. Order POD-1007 is
+  complete: 3 of 3, pack it." with "Undo".
+- "Printed, ready to ship" becomes "Gather and ship orders": a list of orders. Complete orders (green) list their
+  items with ticks, then "Record shipping (courier and tracking)" once per order and "Packing list" (customer,
+  address, items to tick, print). Incomplete orders (amber) show what they wait for and for how long, with no ship
+  button: "The order ships when every item is finished."
+- A box number is given to an order with more than one item when its first item finishes, and freed on shipping.
+- The four counts at the top become: waiting, printing, orders ready to ship, orders waiting for an item.
+
+This also answers finding A1 of the admin review (one click marks an order shipped) and A6 (queue buttons answer
+with silence).
