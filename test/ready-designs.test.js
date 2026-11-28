@@ -39,8 +39,8 @@ test('designs drawn for a dark colour are not offered on products that only come
     assert.ok(byId(id), id);
     for (const pid of ['postcards', 'cushion', 'calendar', 'magnets', 'notepads', 'poster', 'canvas', 'prayermat']) assert.ok(!on(id, pid), `${id} not on ${pid}`);
   }
-  // Still on the products that come in black.
-  for (const id of ['st-fitness-mkammleen', 'st-gaming-game-on', 'fa-eid-neon']) assert.ok(on(id, 'mug') && on(id, 'tshirt'), `${id} on the black mug and T-shirt`);
+  // Still on the products that come in black; the mug is white only since 28 Nov 2026 (sublimation needs a white coating).
+  for (const id of ['st-fitness-mkammleen', 'st-gaming-game-on', 'fa-eid-neon']) assert.ok(on(id, 'tshirt') && !on(id, 'mug'), `${id} on the black T-shirt, not on the white mug`);
   // A dark design with nothing in a fixed light colour (ink that adapts, white text on an orange badge) reads on white.
   assert.ok(on('pp-biz-staff', 'idcards') && on('pp-biz-finisher', 'certificates'));
   // Posters print on white paper whatever the frame colour.
@@ -57,8 +57,10 @@ test('every design offered on a product suits one of its colours', () => {
   // And the check itself: a white-ink design on a white-only product is refused, on a black one allowed.
   const neon = byId('fa-eid-neon');
   assert.strictEqual(fitsColour(neon, product('postcards')), false);
-  assert.strictEqual(fitsColour(neon, product('mug')), true);
-  assert.ok(product('mug').colors.some((c) => dark(c.hex)));
+  assert.strictEqual(fitsColour(neon, product('tshirt')), true);
+  assert.ok(product('tshirt').colors.some((c) => dark(c.hex)));
+  assert.strictEqual(fitsColour(neon, product('mug')), false, 'mugs are white only');
+  assert.deepStrictEqual([product('mug'), product('couplemugs')].map((p) => p.colors.map((c) => c.id)), [['white'], ['white']]);
 });
 
 test('the wall calendar, folders and brochures place ready designs in their design zone', () => {

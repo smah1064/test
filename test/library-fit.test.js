@@ -77,7 +77,8 @@ test('designs go where a customer would buy them', () => {
   // Prayer mat: Islamic phrases and the Ramadan / Eid greetings, not the food jokes.
   assert.ok(on('fa-isl-mashallah', 'prayermat') && on('fa-ram-kareem-gold', 'prayermat') && !on('fa-ram-foul', 'prayermat'), 'prayer mat');
   // (Its cream calligraphy, drawn for a dark green T-shirt, would not show on the white mat.)
-  assert.ok(on('fa-isl-alhamdulillah', 'mug') && !on('fa-isl-alhamdulillah', 'prayermat'), 'cream on white');
+  // (Nor on the mug, white only since 28 Nov 2026.)
+  assert.ok(on('fa-isl-alhamdulillah', 'tshirt') && !on('fa-isl-alhamdulillah', 'mug') && !on('fa-isl-alhamdulillah', 'prayermat'), 'cream on white');
   assert.ok(on('eid-mubarak', 'eidenvelopes') && !on('kammel', 'eidenvelopes'), 'Eid envelopes');
 });
 
@@ -131,7 +132,8 @@ test('the shop sends every design with its products; designs the owner adds go o
     assert.ok(lib.visible().every((d) => Array.isArray(d.products) && d.products.length));
     const meta = lib.addCustom({ name: { en: 'x', ar: 'x' }, category: 'funny', product: 'hoodie', color: 'black', objects: [], area: { x: 0, y: 0, w: 300, h: 400 } });
     const mine = lib.get(meta.id);
-    assert.ok(mine.products.includes('hoodie') && mine.products.includes('mug') && !mine.products.includes('fabric'));
+    // (A design drawn for a black hoodie goes on other dark clothes, not on the white-only mug.)
+    assert.ok(mine.products.includes('hoodie') && mine.products.includes('tshirt') && !mine.products.includes('mug') && !mine.products.includes('fabric'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

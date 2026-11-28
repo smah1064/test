@@ -265,7 +265,8 @@ const PRODUCTS = [
     name: t('Ceramic Mug', 'مج سيراميك'),
     description: t('Glossy ceramic, printed all the way round. Dishwasher and microwave safe.', 'سيراميك لامع، مطبوع لفّة كاملة حوالين المج. آمن في غسالة الأطباق والميكروويف.'),
     basePrice: 250,
-    colors: [{ ...C.white }, { ...C.black, hex: '#202124' }, C.sky, C.blush],
+    // White only (owner, 28 Nov 2026): sublimation shows on a white coating, so the black, sky and blush mugs went.
+    colors: [{ ...C.white }],
     sizes: [
       { id: '11oz', label: t('11 oz (325 ml)', '325 مل'), surcharge: 0 },
       { id: '15oz', label: t('15 oz (440 ml)', '440 مل'), surcharge: 60 },
@@ -750,7 +751,7 @@ PRODUCTS.push(
     description: t('Two matching mugs, a different design on each. Perfect for engagements and weddings.', 'مجين متطابقين بتصميم مختلف لكل واحد. مثالي للخطوبة والفرح.'),
     basePrice: 450,
     extraSidePrice: 0,
-    colors: [{ ...C.white }, { ...C.black, hex: '#202124' }, C.blush],
+    colors: [{ ...C.white }], // white only, as the single mug
     sizes: [{ id: '11oz', label: t('2 × 11 oz (325 ml)', '2 × 325 مل'), surcharge: 0 }],
     sides: [
       mugWrapSide('mug1', t('Mug 1', 'المج الأول')),
@@ -3238,6 +3239,9 @@ for (const [id, wrapId, g, price, , [en, ar], [sizeEn, sizeAr], [descEn, descAr]
  *   bleedIn  extra artwork beyond the edge that is trimmed off (edge-to-edge products)
  *   model    shape used by the 3D preview, with real-world size in inches
  */
+// Canvas prints: a 4 cm deep frame, and a wrap band of that depth plus 2.5 cm to fold behind the frame and staple.
+const CANVAS_DEPTH_IN = Math.round((4 / 2.54) * 1000) / 1000;
+const CANVAS_WRAP_IN = Math.round((6.5 / 2.54) * 1000) / 1000;
 const PRODUCTION = {
   // Laser: thickness of the sheet or blank (inches); `laser` material names the look in 3D.
   engrplaque: { process: 'engrave', safeIn: 0.15, bleedIn: 0, model: { type: 'block', depthIn: 0.2, radiusIn: 0.08, material: 'plastic', clear: true, base: 'wood' } },
@@ -3266,8 +3270,10 @@ const PRODUCTION = {
   bedsheet: { process: 'textile', safeIn: 0, bleedIn: 0, model: { type: 'cloth', material: 'fabric' } },
   duvetcover: { process: 'textile', safeIn: 0, bleedIn: 0, model: { type: 'cloth', material: 'fabric' } },
   curtains: { process: 'textile', safeIn: 0, bleedIn: 0, model: { type: 'cloth', material: 'fabric' } },
-  canvas: { process: 'canvas', safeIn: 0.3, bleedIn: 1.75, model: { type: 'canvas', material: 'fabric', depthIn: 1.5 } },
-  canvaswide: { process: 'canvas', safeIn: 0.3, bleedIn: 1.75, model: { type: 'canvas', material: 'fabric', depthIn: 1.5 } },
+  // The band round the front: the 4 cm frame's depth plus 2.5 cm to fold behind it and staple (owner, 28 Nov 2026;
+  // it was 4.4 cm, which left about 0.5 cm behind the frame). To be confirmed with the canvas workshop.
+  canvas: { process: 'canvas', safeIn: 0.3, bleedIn: CANVAS_WRAP_IN, model: { type: 'canvas', material: 'fabric', depthIn: CANVAS_DEPTH_IN } },
+  canvaswide: { process: 'canvas', safeIn: 0.3, bleedIn: CANVAS_WRAP_IN, model: { type: 'canvas', material: 'fabric', depthIn: CANVAS_DEPTH_IN } },
   bottle: { process: 'uv', safeIn: 0.15, bleedIn: 0, model: { type: 'bottle', diameterIn: 2.9, heightIn: 10.2, material: 'metal' } },
   tote: { process: 'dtg', safeIn: 0.25, bleedIn: 0, model: { type: 'card', material: 'fabric' } },
   phonecase: { process: 'uv', safeIn: 0.12, bleedIn: 0.08, model: { type: 'case', material: 'plastic' } },
