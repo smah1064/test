@@ -20,12 +20,16 @@ owner has them on a private page (the link is in the UI/UX chat).
    today 45.8, A 71.5, **B 77.3 (the pick)**, C 72.0, with a "best mix" and a list of fixes before building.
 4. **The owner's page** (`report/`): template, the words (`content.js`, `extra.js`) and the built data.
 
-## Waiting for the owner (asked in the UI/UX chat, 28 Nov)
+## Parked by the owner (28 Nov, evening)
 
-1. Which option (or a mix). 2. How prepayment is really collected at launch (nothing collects money today; no
-design settles that). 3. If B: black buttons instead of orange-red, and a bottom bar on phones instead of the menu
-row. 4. "How it works" moving below the first products. 5. Building in stages, the look first. 6. Sending the
-editor faults and the search fault to the main chat.
+The owner looked at the three options and said he does not like them: today's design is better for him for now.
+He asked to keep the material and will come back to it later. So:
+
+- Build none of this, and do not raise the three options again in routine reviews; wait for him to return to it.
+- The page and this folder stay as they are.
+- Not part of the look, so still open on their own: how prepayment is really collected at launch (nothing collects
+  money today), and the faults already sent to the main chat (issues 25 to 29, and 7).
+- When he returns, ask what he disliked before drawing anything new (the judge's pick was B, but his taste decides).
 
 ## Rules the mock-ups kept
 
