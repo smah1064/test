@@ -484,7 +484,8 @@
         const names = isNames ? (item.merge && item.merge.count) || item.copies : 0;
         const pieces = Math.max(1, Number(item.copies) || lines.reduce((n, l) => n + Number(l.qty), 0) || 1);
         const one = lines.length === 1 ? lines[0] : null;
-        const printed = esc(t('cart.printed', { sides: item.sides.map(tr).join(' + ') }));
+        // (Engraved, laser-cut and CNC pieces are made, not printed: QA #4.)
+        const printed = esc(POD.tMade('cart.printed', { sides: item.sides.map(tr).join(' + ') }, Boolean(shop && POD.isMade(shop.products.find((p) => p.id === item.productId)))));
         // Packs (100 cards × 2 + 1000 cards): the copies, never "3 pieces" (QA 25 Nov).
         const copies = !isNames && pieces > 1 ? POD.packCopies(lines) : null;
         const badge = names > 1 ? `<span class="cart-copies">${esc(t(names % 100 >= 3 && names % 100 <= 10 ? 'cart.copies.few' : 'cart.copies', { n: POD.num(names) }))}</span>`

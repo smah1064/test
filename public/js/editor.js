@@ -198,6 +198,8 @@
     mergePreview: false, // the canvas shows a row's real values (editing paused)
     qty: null, // pieces: { colorId: { sizeId: n } } (one artwork in several colours / sizes)
   };
+  // Engraved, laser-cut and CNC pieces are made, not printed: the editor's words say so (QA #4, owner's wording).
+  POD.setMade(POD.isMade(st.product));
 
   if (params.get('design')) {
     try {
@@ -216,6 +218,7 @@
       if (own && own.view && /^[A-Za-z0-9_-]{12}$/.test(own.view.id || '') && /^[A-Za-z0-9_-]{32}$/.test(own.view.key || '')) st.view = { id: own.view.id, key: own.view.key };
       const instead = await missing(saved.productId);
       st.product = products.find((p) => p.id === saved.productId) || instead || st.product;
+      POD.setMade(POD.isMade(st.product));
       st.colorId = saved.color.id;
       st.sizeId = saved.size.id;
       st.sizePicked = true; // a saved design or cart item: its size was chosen
@@ -282,6 +285,7 @@
       const shared = await POD.api('/api/shares/' + encodeURIComponent(params.get('share')) + '/design');
       const instead = await missing(shared.productId);
       st.product = products.find((p) => p.id === shared.productId) || instead || st.product;
+      POD.setMade(POD.isMade(st.product));
       if (st.product.id === shared.productId) st.options = optionsFrom(shared.options);
       st.colorId = shared.color;
       st.sizeId = shared.size; // (the size is still asked: the friend may not have chosen one)
@@ -4953,6 +4957,7 @@
     if (lost.length) toast(t('msg.noRoom', { product: tr(next.name), sides: lost.join(' + ') }));
     const wasEmb = st.side === EMB;
     st.product = next;
+    POD.setMade(POD.isMade(st.product));
     st.designs = mapped;
     st.offsets = {}; // the new product starts at its standard print position
     st.history = {};

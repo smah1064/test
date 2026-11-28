@@ -72,6 +72,7 @@ const L = {
     thanksSubject: (n) => `تم استلام طلبك رقم ${n} · إبداع`,
     thanksHi: (name) => `أهلًا ${name}،`,
     thanksBody: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نطبع كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
+    thanksBodyMade: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
     adminSubject: (n, total) => `طلب جديد ${n} · ${total}`,
     sides: ' + ', dir: 'rtl', test: 'رسالة تجريبية من متجرك: الإشعارات شغالة ✅',
     shippedSubject: (n) => `طلبك رقم ${n} في الطريق ليك · إبداع`,
@@ -81,7 +82,8 @@ const L = {
     prepay: 'الدفع مقدّمًا', shippedBodyPrepay: 'طلبك اتشحن وفي الطريق ليك! ومفيش حاجة تدفعها للمندوب.',
     // The money-back guarantee (paying in advance only; owner's decision, 26 Nov): how to use it.
     guarTitle: '🛡️ ضمان استرجاع الفلوس',
-    guarHow: (n, wa, mail) => `لو المطبوع مش زي التصميم، أو القطعة وصلت بايظة أو غلط: صوّرها وابعت الصورة مع رقم الطلب ${n} على واتساب${wa ? ` (${wa})` : ''} أو الإيميل${mail ? ` (${mail})` : ''} خلال ${num(7, 'ar')} أيام من ما الطلب يوصلك، واختار: نطبعهالك تاني ببلاش أو ترجعلك فلوسك. ومش محتاج ترجّع القطعة.`,
+    // (The guarantee in words that fit every piece, printed, engraved or cut: owner's decision, 28 Nov. QA #4.)
+    guarHow: (n, wa, mail) => `لو القطعة مش زي التصميم، أو وصلت بايظة أو غلط: صوّرها وابعت الصورة مع رقم الطلب ${n} على واتساب${wa ? ` (${wa})` : ''} أو الإيميل${mail ? ` (${mail})` : ''} خلال ${num(7, 'ar')} أيام من ما الطلب يوصلك، واختار: نعملهالك تاني ببلاش أو ترجعلك فلوسك. ومش محتاج ترجّع القطعة.`,
     guarMore: 'تفاصيل الضمان',
     courier: 'شركة الشحن', trackingNumber: 'رقم التتبع', trackingLink: 'تتبع الشحنة عند شركة الشحن', eta: 'الاستلام المتوقع',
     invoice: 'الفاتورة', copies: (n) => arCount(n, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة'), order: 'الطلب', orderNo: 'طلب رقم',
@@ -98,6 +100,7 @@ const L = {
     thanksSubject: (n) => `We received your order no. ${n} · ebda3`,
     thanksHi: (name) => `Hi ${name},`,
     thanksBody: 'Thank you for your order! We have received it and will print each item just for you. We will contact you before shipping.',
+    thanksBodyMade: 'Thank you for your order! We have received it and will make each item just for you. We will contact you before shipping.',
     adminSubject: (n, total) => `New order ${n} · ${total}`,
     sides: ' + ', dir: 'ltr', test: 'Test message from your shop: notifications are working ✅',
     shippedSubject: (n) => `Your order no. ${n} is on its way · ebda3`,
@@ -105,7 +108,7 @@ const L = {
     shippedBodyPaid: 'Your order has shipped and is on its way to you!',
     prepay: 'Payment in advance', shippedBodyPrepay: 'Your order has shipped and is on its way to you! There is nothing to pay the courier.',
     guarTitle: '🛡️ Money-back guarantee',
-    guarHow: (n, wa, mail) => `If the print doesn't match your design, or the item arrives damaged or wrong: send a photo of it with your order number ${n} on WhatsApp${wa ? ` (${wa})` : ''} or by email${mail ? ` (${mail})` : ''} within 7 days of delivery, and choose a free reprint or your money back. No need to send the item back.`,
+    guarHow: (n, wa, mail) => `If the item doesn't match your design, or arrives damaged or wrong: send a photo of it with your order number ${n} on WhatsApp${wa ? ` (${wa})` : ''} or by email${mail ? ` (${mail})` : ''} within 7 days of delivery, and choose: we make it again free, or you get your money back. No need to send the item back.`,
     guarMore: 'Guarantee details',
     courier: 'Courier', trackingNumber: 'Tracking number', trackingLink: 'Track the parcel with the courier', eta: 'Expected delivery',
     invoice: 'Invoice', copies: (n) => `${n} cop${n === 1 ? 'y' : 'ies'}`, order: 'Order', orderNo: 'Order no.',
@@ -249,7 +252,7 @@ function emailHtml(order, links, lang, forAdmin, prepayOnly) {
   const sum = (label, value, bold) => `<tr><td style="padding:4px 0;${bold ? 'font-weight:700' : ''}">${esc(label)}</td><td style="padding:4px 0;text-align:${lang === 'ar' ? 'left' : 'right'};${bold ? 'font-weight:700' : ''}">${esc(value)}</td></tr>`;
   const intro = forAdmin
     ? `<h2 style="margin:0 0 12px">🛒 ${esc(t.newOrder)} ${esc(order.number)}</h2>`
-    : `<h2 style="margin:0 0 12px">${esc(t.thanksHi(c.name))}</h2><p style="margin:0 0 16px">${esc(t.thanksBody)}</p><p style="margin:0 0 12px;font-weight:700">${esc(t.orderNo)} ${esc(custNo(order.number, lang))}</p>`;
+    : `<h2 style="margin:0 0 12px">${esc(t.thanksHi(c.name))}</h2><p style="margin:0 0 16px">${esc(madeOrder(order) ? t.thanksBodyMade : t.thanksBody)}</p><p style="margin:0 0 12px;font-weight:700">${esc(t.orderNo)} ${esc(custNo(order.number, lang))}</p>`;
   const details = forAdmin
     ? `<table style="width:100%;margin-top:16px;border-collapse:collapse">
         ${sum(t.customer, c.name)}${sum(t.phone, c.phone)}${c.email ? sum(t.email, c.email) : ''}${sum(t.address, addressOf(c, lang))}${c.notes ? sum(t.notes, c.notes) : ''}
@@ -279,7 +282,7 @@ const emailText = (order, links, lang, forAdmin, prepayOnly) => {
   const t = L[lang];
   const c = order.customer;
   return [
-    forAdmin ? `${t.newOrder} ${order.number}` : `${t.thanksHi(c.name)}\n${t.thanksBody}\n${t.orderNo} ${custNo(order.number, lang)}`,
+    forAdmin ? `${t.newOrder} ${order.number}` : `${t.thanksHi(c.name)}\n${madeOrder(order) ? t.thanksBodyMade : t.thanksBody}\n${t.orderNo} ${custNo(order.number, lang)}`,
     '',
     ...order.items.map((it, i) => `${num(i + 1, lang)}. ${itemLine(it, lang)} · ${money(it.price, lang)}`),
     '',
@@ -321,6 +324,12 @@ async function sendWhatsApp(cfg, text) {
  * The customer's link to their order page (or invoice): with the order's secret key, which the team never
  * sees (an order placed before the keys came in opens with its number, as its earlier emails do).
  */
+/** Engraved, laser-cut and CNC pieces are made, not printed (QA #4): their own words in the customer's messages. */
+const MADE_PROCESSES = ['engrave', 'lasercut', 'cnc'];
+const madeItem = (item) => Boolean(item && MADE_PROCESSES.includes(item.process));
+/** An order with a made piece: words that fit every piece in it («هنبدأ نعمل كل قطعة»). */
+const madeOrder = (order) => Boolean(order && (order.items || []).some(madeItem));
+
 function orderLink(base, order, page = 'order') {
   if (!base || !order || !order.id) return '';
   const b = String(base).replace(/\/+$/, '');
@@ -551,7 +560,27 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
     const orderTo = /^https?:\/\//.test(toOrder) && toOrder !== link ? toOrder : '';
     const h = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const product = item && item.productName ? tr(item.productName, ar ? 'ar' : 'en') : '';
-    const T = ar
+    // (An engraved, cut or CNC piece is made, not printed. QA #4.)
+    const made = madeItem(item);
+    const T = ar && made
+      ? {
+        subject: kind === 'proof' ? `طلبك رقم ${custNo(order.number, 'ar')}: محتاجين موافقتك على البروفة` : `طلبك رقم ${custNo(order.number, 'ar')}: محتاج تعديل قبل التنفيذ`,
+        lead: kind === 'proof' ? `جهّزنالك بروفة جديدة لـ ${product}. راجعها ووافق عليها عشان نبدأ التنفيذ.` : `راجعنا ${product} ومحتاج تعديل قبل ما نعمله.`,
+        button: kind === 'proof' ? 'راجع البروفة' : 'افتح الطلب',
+        noteLabel: 'رسالة من إبداع:',
+        order: 'صفحة طلبك:',
+        screen: 'دي بروفة على الشاشة؛ شكل القطعة الحقيقية ممكن يفرق شوية عن اللي شايفه على شاشتك.',
+      }
+      : made
+        ? {
+          subject: kind === 'proof' ? `Order no. ${custNo(order.number, 'en')}: please approve your proof` : `Order no. ${custNo(order.number, 'en')}: a change is needed before we make it`,
+          lead: kind === 'proof' ? `We have a new proof for your ${product}. Please check and approve it so we can make it.` : `We checked your ${product} and something needs changing before we make it.`,
+          button: kind === 'proof' ? 'Check the proof' : 'Open your order',
+          noteLabel: 'Message from ebda3:',
+          order: 'Your order page:',
+          screen: 'This is a screen proof; the real piece can look a little different from your screen.',
+        }
+    : ar
       ? {
         subject: kind === 'proof' ? `طلبك رقم ${custNo(order.number, 'ar')}: محتاجين موافقتك على البروفة` : `طلبك رقم ${custNo(order.number, 'ar')}: محتاج تعديل قبل الطباعة`,
         lead: kind === 'proof' ? `جهّزنالك بروفة جديدة لـ ${product}. راجعها ووافق عليها عشان نبدأ الطباعة.` : `راجعنا ${product} ومحتاج تعديل قبل ما نطبعه.`,
