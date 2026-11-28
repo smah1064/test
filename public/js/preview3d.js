@@ -2382,6 +2382,237 @@ async function laserPuzzle(color, crop, w, h, m, renderer) {
   return g;
 }
 
+/**
+ * Ramadan lanterns (fanous): the real lantern from the workshop drawings (docs/lanterns/lanterns.json, in mm),
+ * not just its name plaque. A square wooden body whose walls are cut through (a star lattice, or a pointed arch
+ * with arabesque scrolls) with the warm LED glow showing through, a stepped roof under a pierced dome, a hanging
+ * ring, a base on four feet, and the plaque glued on the front with the customer's name engraved on it.
+ */
+function laserLantern(mats, crop, w, h, m, renderer) {
+  const MM = 1 / 25.4;
+  const L = m.lantern;
+  const W = L.bodyMm[0] * MM;
+  const H = L.bodyMm[1] * MM;
+  const T = 3 * MM; // the plywood's thickness
+  const g = new THREE.Group();
+  const [woodCv] = woodCanvas('#9c6a3a', false);
+
+  // One wall: wood with the pattern's holes cut out (transparent), drawn at 4 px per mm.
+  const PX = 4;
+  const wallCanvas = () => {
+    const cw = L.bodyMm[0] * PX;
+    const ch = L.bodyMm[1] * PX;
+    const c = canvas(cw, ch);
+    const ctx = c.getContext('2d');
+    const wood = ctx.createPattern(woodCv, 'repeat');
+    ctx.fillStyle = wood;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000';
+    const b = 9 * PX; // the frame round each wall
+    if (L.style === 'lattice') {
+      ctx.fillRect(b, b, cw - 2 * b, ch - 2 * b);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = wood;
+      ctx.lineWidth = 3.2 * PX;
+      const cols = 3;
+      const step = (cw - 2 * b) / cols;
+      const rows = Math.max(1, Math.round((ch - 2 * b) / step));
+      const sy = (ch - 2 * b) / rows;
+      for (let i = 1; i < cols; i++) { ctx.beginPath(); ctx.moveTo(b + i * step, b); ctx.lineTo(b + i * step, ch - b); ctx.stroke(); }
+      for (let j = 1; j < rows; j++) { ctx.beginPath(); ctx.moveTo(b, b + j * sy); ctx.lineTo(cw - b, b + j * sy); ctx.stroke(); }
+      for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+          const x = b + (i + 0.5) * step;
+          const y = b + (j + 0.5) * sy;
+          const r = Math.min(step, sy) * 0.3;
+          for (const a of [0, Math.PI / 4]) {
+            ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.strokeRect(-r, -r, 2 * r, 2 * r); ctx.restore();
+          }
+        }
+      }
+    } else {
+      // A pointed arch, its springing a third of the way down; arabesque scrolls inside it.
+      const x0 = 14 * PX;
+      const x1 = cw - 14 * PX;
+      const yb = ch - 12 * PX;
+      const ys = ch * 0.38;
+      const yt = 16 * PX;
+      const cx = cw / 2;
+      ctx.beginPath();
+      ctx.moveTo(x0, yb); ctx.lineTo(x0, ys);
+      ctx.quadraticCurveTo(x0, yt + (ys - yt) * 0.25, cx, yt);
+      ctx.quadraticCurveTo(x1, yt + (ys - yt) * 0.25, x1, ys);
+      ctx.lineTo(x1, yb); ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = wood;
+      ctx.lineWidth = 3.4 * PX;
+      ctx.beginPath(); ctx.moveTo(cx, yt); ctx.lineTo(cx, yb); ctx.stroke();
+      const half = (x1 - x0) / 2;
+      for (let y = ys - 6 * PX; y < yb - 10 * PX; y += 18 * PX) {
+        ctx.beginPath();
+        ctx.moveTo(x0, y);
+        ctx.quadraticCurveTo(x0 + half / 2, y - 12 * PX, cx, y);
+        ctx.quadraticCurveTo(x1 - half / 2, y + 12 * PX, x1, y);
+        ctx.stroke();
+        for (const fx of [x0 + half / 2, x1 - half / 2]) { ctx.beginPath(); ctx.arc(fx, y + 8 * PX, 3.6 * PX, 0, Math.PI * 2); ctx.stroke(); }
+      }
+    }
+    return c;
+  };
+  const wallMat = new THREE.MeshStandardMaterial({ map: texture(wallCanvas(), renderer), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.75, metalness: 0, envMapIntensity: 0.45 });
+  const woodFace = mats.face;
+
+  // The glow inside: a warm light box, brightest in the middle (not lit by the room: it is the light).
+  const gl = canvas(64, 128);
+  const gctx = gl.getContext('2d');
+  const grd = gctx.createRadialGradient(32, 76, 4, 32, 76, 80);
+  grd.addColorStop(0, '#fff3c8');
+  grd.addColorStop(0.5, '#ffd27a');
+  grd.addColorStop(1, '#e8962f');
+  gctx.fillStyle = grd;
+  gctx.fillRect(0, 0, 64, 128);
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(W - 8 * MM, H - 4 * MM, W - 8 * MM), new THREE.MeshBasicMaterial({ map: texture(gl, renderer) }));
+  glow.position.y = H / 2;
+  g.add(glow);
+
+  // The four walls and the corner posts.
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(W, H), wallMat);
+    wall.position.set(Math.sin(a) * (W / 2), H / 2, Math.cos(a) * (W / 2));
+    wall.rotation.y = a;
+    g.add(wall);
+    const post = new THREE.Mesh(inchUV(new THREE.BoxGeometry(2 * T, H, 2 * T), true), woodFace);
+    post.position.set((i & 1 ? -1 : 1) * (W / 2), H / 2, (i & 2 ? -1 : 1) * (W / 2));
+    g.add(post);
+  }
+
+  // The base on four feet, under the body.
+  const BW = L.baseWMm * MM;
+  const BH = L.baseMm * MM;
+  const feet = BH * 0.35;
+  const base = new THREE.Mesh(inchUV(new THREE.BoxGeometry(BW, BH - feet, BW)), woodFace);
+  base.position.y = -(BH - feet) / 2;
+  g.add(base);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const f = new THREE.Mesh(inchUV(new THREE.BoxGeometry(BW * 0.14, feet, BW * 0.14)), woodFace);
+      f.position.set(sx * BW * 0.38, -(BH - feet) - feet / 2, sz * BW * 0.38);
+      g.add(f);
+    }
+  }
+
+  // The roof: the cap plate, two stepped tiers, the pierced dome glowing through its holes, the collar and ring.
+  let y = H;
+  const cap = L.capMm * MM;
+  const capPlate = new THREE.Mesh(inchUV(new THREE.BoxGeometry(W + 6 * MM, cap, W + 6 * MM)), woodFace);
+  capPlate.position.y = y + cap / 2;
+  g.add(capPlate);
+  y += cap;
+  const domeAll = L.domeMm * MM;
+  const tierH = domeAll * 0.13;
+  for (const k of [0.86, 0.72]) {
+    const tier = new THREE.Mesh(inchUV(new THREE.BoxGeometry(W * k, tierH, W * k)), woodFace);
+    tier.position.y = y + tierH / 2;
+    g.add(tier);
+    y += tierH;
+  }
+  const domeR = W * 0.3;
+  const domeH = domeAll - 2 * tierH;
+  const dc = canvas(512, 256);
+  const dctx = dc.getContext('2d');
+  dctx.fillStyle = dctx.createPattern(woodCv, 'repeat');
+  dctx.fillRect(0, 0, 512, 256);
+  const ec = canvas(512, 256);
+  const ectx = ec.getContext('2d');
+  ectx.fillStyle = '#000';
+  ectx.fillRect(0, 0, 512, 256);
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < 12; i++) {
+      const px = ((i + (row % 2) * 0.5) / 12) * 512;
+      const py = 60 + row * 60;
+      const pr = 11 - row * 3;
+      for (const [cx2, col] of [[dctx, '#ffd27a'], [ectx, '#ffffff']]) {
+        cx2.fillStyle = col;
+        cx2.beginPath(); cx2.arc(px, py, pr, 0, Math.PI * 2); cx2.fill();
+      }
+    }
+  }
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(domeR, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshStandardMaterial({ map: texture(dc, renderer), emissive: '#ffb64d', emissiveMap: texture(ec, renderer), roughness: 0.75, metalness: 0, envMapIntensity: 0.45 }),
+  );
+  dome.scale.y = domeH / domeR;
+  dome.position.y = y;
+  g.add(dome);
+  y += domeH;
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(4 * MM, 5 * MM, (L.collarMm + L.ringStemMm) * MM, 24), woodFace);
+  y += ((L.collarMm + L.ringStemMm) * MM) / 2;
+  collar.position.y = y;
+  g.add(collar);
+  y += ((L.collarMm + L.ringStemMm) * MM) / 2;
+  const ringR = (L.ringOdMm / 2) * MM;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR - T, T, 12, 48), woodFace);
+  ring.position.y = y + ringR - T;
+  g.add(ring);
+
+  // The plaque on the front, in lighter wood, with its own carving and the customer's name.
+  const P = L.plaque;
+  const pw = P.wMm * MM;
+  const ph = P.hMm * MM;
+  const plaqueY = H - P.centerFromTopMm * MM;
+  const plaqueShape = P.kind === 'arch' ? archShape(pw, ph) : (() => { const s = new THREE.Shape(); s.absellipse(0, 0, pw / 2, ph / 2, 0, Math.PI * 2, false); return s; })();
+  const pmats = laserMats('wood', '#e7c48e', renderer, false);
+  const plaque = new THREE.Group();
+  plaque.add(cutSheet(plaqueShape, T, pmats));
+  // The carving that is always there (the crescent and star, or the two florets), engraved like the name.
+  const art = canvas(pw * 100, ph * 100);
+  const actx = art.getContext('2d');
+  actx.fillStyle = '#5a3418';
+  const u = art.width / P.wMm; // px per mm on the plaque
+  if (P.kind === 'arch') {
+    const cx = art.width / 2 - 6 * u;
+    const cy = 30 * u;
+    actx.beginPath(); actx.arc(cx, cy, 12 * u, 0, Math.PI * 2); actx.fill();
+    actx.globalCompositeOperation = 'destination-out';
+    actx.beginPath(); actx.arc(cx + 5 * u, cy - 3 * u, 10 * u, 0, Math.PI * 2); actx.fill();
+    actx.globalCompositeOperation = 'source-over';
+    const sx = art.width / 2 + 12 * u;
+    actx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = (i % 2 ? 2.4 : 6) * u;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      actx.lineTo(sx + r * Math.cos(a), cy - 2 * u + r * Math.sin(a));
+    }
+    actx.fill();
+  } else {
+    for (const fy of [11, ph / MM - 11]) {
+      const fx = art.width / 2;
+      const py = fy * u;
+      for (const [dx, dy, rx, ry] of [[0, -2.5, 2, 4], [-5, 0, 4, 1.8], [5, 0, 4, 1.8]]) {
+        actx.beginPath(); actx.ellipse(fx + dx * u, py + dy * u, rx * u, ry * u, 0, 0, Math.PI * 2); actx.fill();
+      }
+    }
+  }
+  const carving = engraving(art, pw, ph, renderer);
+  carving.position.z = T / 2 + 0.004;
+  plaque.add(carving);
+  if (crop) {
+    const ew = w;
+    const eh = w * (crop.height / crop.width);
+    const name = engraving(crop, ew, eh, renderer);
+    name.position.set(0, ph / 2 - P.nameFromTopMm * MM, T / 2 + 0.006);
+    plaque.add(name);
+  }
+  plaque.position.set(0, plaqueY, W / 2 + T / 2 + 0.01);
+  g.add(plaque);
+
+  g.rotation.y = -0.35;
+  g.userData.shadow = [BW * 2.2, BW * 2.2];
+  return g;
+}
+
 /** Every laser product (engraved or cut); cut ones come back as a promise (the outline is traced). */
 function buildLaser(m, color, tex, renderer, product) {
   const side = product.sides[0];
@@ -2399,6 +2630,7 @@ function buildLaser(m, color, tex, renderer, product) {
   if (m.type === 'cardholder') return laserCardholder(mats, crop, w, h, m, k, renderer, color);
   if (m.type === 'pen') return laserPen(look, mats, crop, w, h, m, renderer);
   if (m.type === 'wallet') return laserWallet(mats, crop, w, h, m, renderer, color, side);
+  if (m.type === 'lantern') return laserLantern(mats, crop, w, h, m, renderer);
   return laserBlock(look, mats, crop, w, h, m, renderer, color);
 }
 
