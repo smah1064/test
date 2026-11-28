@@ -17,7 +17,7 @@ standing decisions and the two-account setup. This file is everything else you n
 
 ## 2. Rules that have cost us before
 
-- **Push only when ALL tests pass**: `npm test` and `npm run test:e2e` (28 Nov: 1082 unit, 349 browser). If
+- **Push only when ALL tests pass**: `npm test` and `npm run test:e2e` (28 Nov: 1085 unit, 349 browser). If
   anything fails, push nothing.
 - **One gate at a time, and no other browser work while it runs.** Two at once restarted the container
   (memory) twice. Helpers get one browser each and never run alongside a gate.
@@ -84,9 +84,8 @@ rosette and the "Edit this design" button on product photos; the 40 photo design
 `photo-badges`, `photo-names`; each product photo is tied to its design by `"design"` in
 `public/img/lifestyle/index.json`).
 
-If this section says something is live, confirm it with `git log origin/ccr-ca2b0d23-u6zfx5` before repeating
-it: the last batch (photo designs + holidays) was still in its gate when this file was written. The old chat's
-final message to the owner says how it ended.
+All of it is live at ebf8335 (gate 1085 unit, 349 browser; checked on the live site). Confirm with
+`git log origin/ccr-ca2b0d23-u6zfx5` before repeating details.
 
 ## 6. Open items
 
