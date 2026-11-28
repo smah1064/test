@@ -26,7 +26,9 @@
     if (!/^-?\d*\.?\d+$/.test(s)) return t('num.bad');
     const v = Number(s);
     if (el.hasAttribute('data-whole') && !Number.isInteger(v)) return t('num.whole');
-    if (el.dataset.min != null && v < Number(el.dataset.min)) return t('num.min', { min: POD.num(Number(el.dataset.min)) });
+    // (A smallest amount under 1, as 0.01 for an expense, read "Type 0 or more" for a 0 it refused. QA #21.)
+    if (el.dataset.min != null && v < Number(el.dataset.min)) return Number(el.dataset.min) > 0 && Number(el.dataset.min) < 1 ? t('num.above0') : t('num.min', { min: POD.num(Number(el.dataset.min)) });
+    if (el.dataset.max != null && v > Number(el.dataset.max)) return t('num.max', { max: POD.num(Number(el.dataset.max)) });
     return '';
   }
   /** Check a number box now (the browser shows the message when its form is sent); true when it is fine. */
@@ -501,7 +503,8 @@
     let html = '';
     if (p && p.status === 'paid') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd><span class="pill pay-paid">${esc(t('admin.paidPill'))}</span>${total ? ` ${esc(t('admin.paidNothing', { amount: total }))}` : ''}</dd>`;
     else if (p && p.method === 'cod') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(total ? t('admin.collect', { amount: total }) : t('ship.cod'))}</dd>`;
-    if (item.coupon) html += `<dt>${esc(t('coupon.discount'))}</dt><dd><bdi dir="ltr">${esc(item.coupon.code)}</bdi>${AdminRoles.isAmount(item.coupon.discount) ? `${SEP()}-${esc(money(item.coupon.discount))}` : ''}</dd>`;
+    // (A free-delivery coupon says what it did, not "-EGP 0". QA #19.)
+    if (item.coupon) html += `<dt>${esc(t('coupon.discount'))}</dt><dd><bdi dir="ltr">${esc(item.coupon.code)}</bdi>${item.coupon.freeShipping ? `${SEP()}${esc(t('coupon.freeDelivery', { amount: AdminRoles.isAmount(item.coupon.shippingWaived) ? money(item.coupon.shippingWaived) : '' }).replace(/ \(\)$/, ''))}` : AdminRoles.isAmount(item.coupon.discount) && item.coupon.discount > 0 ? `${SEP()}-${esc(money(item.coupon.discount))}` : ''}</dd>`;
     return html;
   }
 
@@ -1092,7 +1095,7 @@
         ${field('courier', 'text', `list="ship-couriers" maxlength="60" autocomplete="off" placeholder="${esc(t('ship.courierPh'))}"`)}
         ${field('trackingNumber', 'text', 'maxlength="80" dir="ltr" autocomplete="off"')}
         ${field('trackingUrl', 'url', 'maxlength="500" dir="ltr" placeholder="https://…"')}
-        ${field('eta', 'date', 'dir="ltr"')}
+        ${field('eta', 'date', `dir="ltr" min="${esc(String(o.createdAt || '').slice(0, 10))}"`)}
       </div>
       ${work ? hint : ''}
       <div class="ship-actions">
@@ -2617,7 +2620,10 @@
         setTimeout(() => { $('exp-msg').textContent = ''; }, 2500);
         await refreshAccounts();
       } catch (err) {
+        // (The server's reason, said out loud too: a refused amount looked as if the button did nothing. QA #21.)
         $('exp-msg').textContent = err.message;
+        if (sentForApproval(err)) return;
+        toast(err.message, 'error');
       }
     });
   });

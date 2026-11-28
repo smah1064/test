@@ -509,7 +509,8 @@ function adminItemBase(order, item, index) {
     customer: adminCustomer(order.customer),
     payment: order.payment,
     orderTotal: order.total,
-    coupon: order.coupon ? { code: order.coupon.code, discount: order.discount || 0 } : null,
+    // (A free-delivery coupon saves the delivery fee, not the items: what it saved, for the details line. QA #19.)
+    coupon: order.coupon ? { code: order.coupon.code, discount: order.discount || 0, ...(order.coupon.freeShipping ? { freeShipping: true, shippingWaived: order.coupon.shippingWaived || 0 } : {}) } : null,
     redraw: item.redraw || null,
     sends: item.sends || [],
     imports: item.imports || null,
@@ -5273,6 +5274,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if ('eta' in b) {
       const d = text(b.eta, 10);
       if (d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d + 'T00:00:00Z')) || new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) !== d)) throw new HttpError(400, 'badDate');
+      // Not before the day the order was placed (a month or year picked wrong on a phone went to the customer's page. QA #8).
+      if (d && d < SHOP_DAY.format(new Date(order.createdAt))) throw new HttpError(400, 'etaBeforeOrder', { date: SHOP_DAY.format(new Date(order.createdAt)) });
       s.eta = d;
     }
     // A job still waiting for review or the customer's approval can't be shipped.

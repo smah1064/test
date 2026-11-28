@@ -288,7 +288,7 @@
               <div class="field"><label for="exp-date" data-i18n="acc.date"></label><input type="date" id="exp-date" required></div>
               <div class="field"><label for="exp-cat" data-i18n="acc.category"></label><select id="exp-cat"></select></div>
               <div class="field"><label for="exp-desc" data-i18n="acc.description"></label><input type="text" id="exp-desc" dir="auto" maxlength="200"></div>
-              <div class="field"><label for="exp-amount" data-i18n="acc.amount"></label><input type="text" inputmode="decimal" autocomplete="off" id="exp-amount" data-num data-min="0.01" required dir="ltr"></div>
+              <div class="field"><label for="exp-amount" data-i18n="acc.amount"></label><input type="text" inputmode="decimal" autocomplete="off" id="exp-amount" data-num data-min="0.01" data-max="10000000" required dir="ltr"></div>
             </div>
             <div class="row" style="gap:10px;align-items:center"><button class="btn btn-primary shrink" type="submit" data-i18n="acc.add"></button><span class="small" id="exp-msg"></span></div>
           </form>

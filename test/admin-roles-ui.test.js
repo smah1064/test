@@ -146,6 +146,10 @@ test('the print queue\'s payment lines: amounts when the answer has them, never 
   const cod = { payment: { method: 'cod', status: 'pending' }, coupon: { code: 'EID20', discount: 50 }, orderTotal: 450 };
   assert.match(payLines(cod), /collect EGP\s?450/);
   assert.match(payLines(cod), /EID20<\/bdi> · -EGP\s?50/);
+  // A free-delivery coupon says what it did, not "-EGP 0" (QA #19).
+  const free = payLines({ payment: { method: 'cod', status: 'pending' }, coupon: { code: 'FREESHIP', discount: 0, freeShipping: true, shippingWaived: 75 }, orderTotal: 1150 });
+  assert.match(free, /FREESHIP<\/bdi> · free delivery \(EGP\s?75\)/);
+  assert.doesNotMatch(free, /-EGP\s?0/);
   // Operations: the server leaves the amounts out.
   const none = payLines({ payment: { method: 'cod', status: 'pending' }, coupon: { code: 'EID20' } });
   assert.doesNotMatch(none, /NaN|EGP|undefined/);
@@ -315,4 +319,20 @@ test('the new words: both languages, the same placeholders, Egyptian Arabic, nev
   assert.doesNotMatch(S['role.catalogue.help'][0], /Review/);
   // Only what really waits for an owner is said to (not printing houses or settings).
   for (const k of ['role.rule', 'ap.help']) assert.doesNotMatch(S[k][0], /printing houses or settings|houses and settings/, k);
+});
+
+// QA #21 (28 Nov): an expense of 0 read "Type 0 or more"; a too-large amount was refused in silence.
+test('number boxes: a smallest amount under 1 says "above 0", and a largest amount is checked', () => {
+  const { POD } = page('en');
+  const ADMIN = read('js/admin.js');
+  const numText = grab(ADMIN, / {2}const numText = [^\n]+\n/, 'numText', { POD });
+  const numProblem = grab(ADMIN, / {2}function numProblem\(el\) \{[\s\S]*?\n {2}\}\n/, 'numProblem', { POD, t: POD.t, numText });
+  const box = (value, min, max) => ({ value, dataset: { ...(min != null ? { min } : {}), ...(max != null ? { max } : {}) }, hasAttribute: () => false });
+  assert.strictEqual(numProblem(box('0', '0.01', '10000000')), 'Type an amount above 0');
+  assert.match(numProblem(box('99999999999', '0.01', '10000000')), /^Type 10,000,000 or less$/);
+  assert.strictEqual(numProblem(box('25', '0.01', '10000000')), '');
+  assert.strictEqual(numProblem(box('0', '1')), 'Type 1 or more');
+  assert.match(read('admin.html'), /id="exp-amount" data-num data-min="0\.01" data-max="10000000"/);
+  // The server's refusal is said, not only written in the small line next to the button.
+  assert.match(ADMIN, /\$\('exp-msg'\)\.textContent = err\.message;\n\s+if \(sentForApproval\(err\)\) return;\n\s+toast\(err\.message, 'error'\);/);
 });

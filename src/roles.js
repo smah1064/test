@@ -186,7 +186,7 @@ const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : met
 const MONEY_KEYS = new Set([
   'subtotal', 'discount', 'total', 'orderTotal', 'price', 'unitPrice', 'lineTotal', 'linePrice', 'costAtOrder',
   'actualCost', 'actualShipping', 'cost', 'costs', 'fee', 'expressFee', 'amount', 'prices', 'basePrice',
-  'extraSidePrice', 'surcharge', 'packPrice', 'spent', 'profit', 'revenue', 'margin',
+  'extraSidePrice', 'surcharge', 'packPrice', 'spent', 'profit', 'revenue', 'margin', 'shippingWaived',
   'coupon', // (its code often names the amount: SAVE10)
 ]);
 /**

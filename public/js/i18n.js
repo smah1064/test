@@ -392,6 +392,7 @@ window.POD_STRINGS = {
   'coupon.apply': ['Apply', 'تطبيق'],
   'coupon.remove': ['Remove', 'إزالة'],
   'coupon.discount': ['Discount', 'الخصم'],
+  'coupon.freeDelivery': ['free delivery ({amount})', 'توصيل مجاني ({amount})'],
   'coupon.applied': ['Coupon applied ✓', 'الكوبون اتطبّق ✓'],
   // Automatic offers (owner, 26 Nov: "best value wins").
   'coupon.autoTag': ['(offer, applied for you)', '(عرض، اتطبّق لوحده)'],
@@ -1424,6 +1425,8 @@ window.POD_STRINGS = {
   'num.bad': ['Type a number, e.g. 15 or 12.5', 'اكتب رقم، مثلًا 15 أو 12.5'],
   'num.whole': ['Type a whole number, without a fraction', 'اكتب رقم صحيح من غير كسور'],
   'num.min': ['Type {min} or more', 'اكتب {min} أو أكتر'],
+  'num.above0': ['Type an amount above 0', 'اكتب مبلغ أكبر من صفر'],
+  'num.max': ['Type {max} or less', 'اكتب {max} أو أقل'],
   'num.empty': ['Type a number (0 if there is none)', 'اكتب رقم (0 لو مفيش)'],
   'acc.tab': ['Accounts', 'الحسابات'],
   'acc.overview': ['Profit & orders', 'الأرباح والطلبات'],
