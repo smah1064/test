@@ -5,8 +5,8 @@ and `revamp.css` are laid over the real cart and order pages with the review's `
 States: `online`, `transfer`, `partial`, `notfound`, `expired`, `overpaid`, `failed`. The pictures are with the
 owner in the UI/UX chat.
 
-**Not sent to the main chat yet.** The owner's rule (28 Nov): ask him before sending anything to the main chat.
-Issue 30 holds only his first decision ("both").
+**Sent to the main chat on 28 Nov with the owner's OK** ("send the payment decisions to the main chat"): the full
+list is a comment on issue 30. The pictures stay with the owner.
 
 ## Decided by the owner (28 Nov)
 
@@ -26,7 +26,6 @@ Issue 30 holds only his first decision ("both").
   next order by itself (`wallet.js` draws the account mock-up; state `credit` draws the checkout line).
 - The English WhatsApp button keeps "my" ("Send the order link to my WhatsApp"); only the Arabic loses «ـي».
 - His rule's exception, confirmed: routine checks keep reporting faults without asking; everything else waits.
-- **Sending this to the main chat: "not yet"** (28 Nov, evening).
 
 - **Wallet rules, confirmed by the owner (28 Nov):** credit is spent only when the customer is signed in (so nobody
   can use another person's credit by typing their mobile number at checkout); credit larger than the next order
