@@ -104,3 +104,84 @@ test('#14 Photos: another refusal shows the server\'s words; good photos before 
   await ok.run([{ name: 'a.jpg', type: 'image/jpeg', size: 2000 }]);
   assert.deepStrictEqual(ok.did.filter((d) => d[0] === 'toast' || d[0] === 'secError'), [['toast', 'Photos saved', '']]);
 });
+
+// ---------- #17: the files a zip upload left out ----------
+/** A page with i18n.js, the uploads' strings and common.js: the shop's own POD, in Arabic or English. */
+function shopPage(lang) {
+  const store = { 'pod-lang': lang };
+  const localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const el = () => ({ style: {}, dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, setAttribute() {}, getAttribute: () => null, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null });
+  const document = {
+    readyState: 'complete', documentElement: el(), body: null, title: '',
+    getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: el,
+    addEventListener() {}, dispatchEvent() {},
+  };
+  const window = { addEventListener() {}, scrollTo() {}, scrollY: 0 };
+  const context = {
+    window, document, localStorage, sessionStorage: localStorage, location: { search: '', href: '', pathname: '/' }, URLSearchParams,
+    matchMedia: () => ({ matches: false }), setTimeout, clearTimeout, console,
+    CustomEvent: class { constructor(type, init) { Object.assign(this, { type }, init); } },
+  };
+  vm.runInNewContext(read('js/i18n.js'), context);
+  vm.runInNewContext(read('js/i18n-admin-uploads.js'), context);
+  vm.runInNewContext(read('js/common.js'), context);
+  context.POD = window.POD;
+  return context;
+}
+const UP = read('js/admin-uploads.js');
+const SKIPPED = [
+  { path: 'other/blue photo.jpg', reason: 'blankPicture' },
+  { path: 'other/fake.png', reason: 'badPicture' },
+  { path: 'other/readme.txt', reason: 'notPicture' },
+  { path: 'other/tiny.png', reason: 'tooSmall', w: 200, h: 200 },
+];
+/** skippedHtml() for this upload, as the page draws it. */
+function leftOut(lang, skipped) {
+  const ctx = shopPage(lang);
+  const POD = ctx.POD;
+  Object.assign(ctx, { t: POD.t, esc: POD.esc, has: (k) => Boolean(ctx.window.POD_STRINGS[k]), S: { batch: { id: 'b1', items: [], skipped } }, out: null });
+  const code = [
+    grab(UP, / {2}const MIN_SIDE = 600;\n/, 'MIN_SIDE'),
+    grab(UP, / {2}function skipWhy\(s\) \{[\s\S]*?\n {2}\}\n/, 'skipWhy'),
+    grab(UP, / {2}function skippedHtml\(\) \{[\s\S]*?\n {2}\}\n/, 'skippedHtml'),
+  ].join('');
+  vm.runInNewContext(`${code}\nout = skippedHtml();`, ctx);
+  return ctx.out;
+}
+/** The words of a piece of HTML, as read. */
+const textOf = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+test('#17 zip upload: "4 files were left out", each file and why in plain words, in English', () => {
+  const html = leftOut('en', SKIPPED);
+  assert.match(html, /<summary>4 files were left out<\/summary>/);
+  const items = [...html.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1]));
+  assert.deepStrictEqual(items, [
+    'other/blue photo.jpg : one flat colour, no design in it',
+    'other/fake.png : could not be read as a picture',
+    'other/readme.txt : not a picture (PNG, JPG, WEBP or SVG)',
+    'other/tiny.png : too small to print: 200 × 200 px, and it needs 600 px on its long side',
+  ]);
+  // Arabic folder names read the right way round.
+  assert.match(leftOut('en', [{ path: 'تيشيرتات/قلب.png', reason: 'badPicture' }]), /<bdi dir="auto">تيشيرتات\/قلب\.png<\/bdi>/);
+  assert.match(leftOut('en', [SKIPPED[0]]), /<summary>1 file was left out<\/summary>/);
+  // Nothing left out: nothing drawn.
+  assert.strictEqual(leftOut('en', []), '');
+  assert.strictEqual(leftOut('en', undefined), '');
+});
+
+test('#17 zip upload: the same in Egyptian Arabic', () => {
+  const html = leftOut('ar', SKIPPED);
+  assert.match(textOf(html), /^٤ ملفات ما اتاخدتش/);
+  assert.match(html, /لون واحد سادة/);
+  assert.match(html, /مش بتتقري كصورة/);
+  assert.match(html, /مش صورة/);
+  assert.match(html, /٢٠٠ × ٢٠٠ بكسل/);
+  assert.doesNotMatch(html, /محل/);
+  assert.match(textOf(leftOut('ar', SKIPPED.slice(0, 2))), /^ملفين ما اتاخدوش/);
+});
+
+test('#17 zip upload: the list sits right under "N designs ready to check", above the designs', () => {
+  const review = grab(UP, / {2}function reviewHtml\(\) \{[\s\S]*?\n {2}\}\n/, 'reviewHtml');
+  assert.match(review, /\$\{msgHtml\(\)\}\s*\$\{skippedHtml\(\)\}\s*<\/section>\s*<div class="up-items">/);
+  assert.strictEqual((review.match(/skippedHtml\(\)/g) || []).length, 1);
+});
