@@ -331,7 +331,8 @@ const num = (v, min, max) => {
   const n = Number(v);
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 };
-const ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+// (Never ending in a dash: "QA Tee!" was saved as qa-tee-, an address that stays for good. QA #13.)
+const ID_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 /**
