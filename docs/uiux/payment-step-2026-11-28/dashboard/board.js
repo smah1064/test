@@ -12,5 +12,5 @@ async function side(out, items, W, H) {
   await sharp({ create: { width: x, height: H + 54 + 2 * G, channels: 3, background: '#d9d9d3' } }).composite(tiles).jpeg({ quality: 88 }).toFile(path.join(__dirname, out)); console.log(out);
 }
 (async () => {
-  await stack('dash-5-five-percent.jpg', [['more.desk.ar.png', 'Up to 5% over the amount due: recorded at once, the extra becomes credit'], ['approval.desk.ar.png', 'More than 5% over: a team member\'s entry waits for an owner\'s approval']], 1174);
+  await stack('dash-6-management.jpg', [['approval.desk.ar.png', 'With the word «الإدارة» instead of «صاحب الموقع»'], ['wallet.desk.ar.png', 'Wallet: «للإدارة بس»']], 1174);
 })();

@@ -51,6 +51,9 @@ dashboard. While an over-5% amount waits for approval, **nothing counts yet** (t
 Typing mistakes, confirmed by him: too little is fixed by a second entry (entries add up); too much by an owner
 correcting the credit.
 
+**Wording rule from the owner (28 Nov, whole site and dashboard; sent to the main chat as issue 41):** say «الإدارة»
+/ "Management", never «صاحب الموقع» / "the owner". The mock-up files here follow it.
+
 ## Still open with the owner
 
 Which payment company.
