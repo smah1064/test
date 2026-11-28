@@ -4074,6 +4074,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const e = phoneChecks.get(ip);
     if (e && e.phones.size < 8) e.phones.add(phone);
   }
+  /** Why a real coupon can't be used on a cart as it is now; a change to the cart can make it usable. */
+  const CART_COUPON_REASONS = ['couponMinOrder', 'couponNoItems', 'couponNoDiscount', 'couponShipFree'];
   app.post('/api/cart/quote', express.json({ limit: '20kb' }), (req, res) => {
     // Coupon codes that don't work count per visitor (codes can't be guessed by trying thousands);
     // a working code re-checked on every cart visit doesn't.
@@ -4132,6 +4134,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const code = coupons.normCode((req.body || {}).couponCode);
     let coupon = null;
     let couponError = null;
+    let couponRetry = false;
     if (code) {
       // The phone typed at checkout (when there is one), so a coupon already used by this customer says so here too.
       // A visitor can have a few numbers checked a day, not any number (QA 25 Nov: anyone could learn which phones used
@@ -4143,7 +4146,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const r = coupons.apply(found, { lines, orders: store.listOrders(), ...(phone ? { phone } : {}), shipping: lines.length ? shippingFor(subtotal) : 0 });
       // (The code as the shop keeps it: "SALE50" typed is the coupon SALE-50.)
       if (r.ok) coupon = { code: (found && found.code) || code, discount: r.discount, freeShipping: r.freeShipping };
-      else couponError = format(r.reason, r.params || {}, langOf(req));
+      else {
+        couponError = format(r.reason, r.params || {}, langOf(req));
+        // A real code this cart can't use yet (under its minimum, none of its products): the cart keeps it and asks
+        // again when the cart changes (QA 28 Nov: after adding pieces the old "needs EGP 300" stayed). Not a wrong try.
+        couponRetry = CART_COUPON_REASONS.includes(r.reason);
+      }
     }
     // Best value wins (owner, 26 Nov): an automatic coupon that saves more than the typed code (or any, with none
     // typed) is the one applied; a typed code that saves less is told so (not a refusal: it doesn't count as a wrong
@@ -4172,8 +4180,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // `shipping` includes the express fee; `delivery` says how fast and by which day.
     const shipping = round2(baseShipping + (lines.length ? delivery.fee : 0));
     const deliveryOptions = ['standard', 'express'].map((s) => withSampleDays(deliveryFor(s), (req.body || {}).sample === true));
-    if (tryingCode && refused) limitHit('couponTry', req.ip);
-    res.json({ items, subtotal, discount, coupon, couponError, ...(couponBeaten ? { couponBeaten } : {}), shipping, baseShipping, delivery, deliveryOptions, total: round2(subtotal - discount + shipping), freeShippingOver: FREE_SHIPPING_OVER, shippingFlat: SHIPPING_FLAT });
+    if (tryingCode && refused && !couponRetry) limitHit('couponTry', req.ip);
+    res.json({ items, subtotal, discount, coupon, couponError, ...(couponBeaten ? { couponBeaten } : {}), ...(couponRetry && !couponBeaten ? { couponRetry: true } : {}), shipping, baseShipping, delivery, deliveryOptions, total: round2(subtotal - discount + shipping), freeShippingOver: FREE_SHIPPING_OVER, shippingFlat: SHIPPING_FLAT });
   });
 
   /** A sample printed and checked first: the expected day moves 2 business days later. */
