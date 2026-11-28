@@ -349,7 +349,7 @@
               <p class="muted small">${esc(t('order.emailWhy'))}</p>
             </section>` : ''}
             <h1>${esc(t('order.title', { n: POD.orderNo(o.number) }))}</h1>
-            <p class="muted">${esc(listed(POD.plural('order.meta', o.items.length, { status: t('order.' + shownStatus(o)), date: placedOn(o.createdAt) })))}</p>
+            <p class="muted">${esc(listed(POD.plural(allPlain(o) ? 'order.metaPlain' : 'order.meta', o.items.length, { status: allPlain(o) && shownStatus(o) === 'in_production' ? t('track.preparing') : t('order.' + shownStatus(o)), date: placedOn(o.createdAt) })))}</p>
             ${isNew ? '' : arrives}
             ${team ? (money$ ? `<div class="order-actions"><a class="btn" href="/invoice?id=${encodeURIComponent(o.id)}&team=${encodeURIComponent(team)}">${esc(t('track.invoice'))}</a></div>` : '') : `
             <div class="order-actions">
