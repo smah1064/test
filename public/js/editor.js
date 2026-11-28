@@ -1711,7 +1711,11 @@
    */
   function fitTextToArea(o) {
     if (!o || !isText(o)) return;
-    const a = area();
+    // (A text sitting on the product's part for designs, e.g. a brochure's cover panel, is fitted to that part:
+    // fitted to the whole sheet it ran over the fold and the edge. QA 28 Nov.)
+    const zone = newThingArea();
+    const mid = o.getCenterPoint();
+    const a = mid.x >= zone.x && mid.x <= zone.x + zone.w && mid.y >= zone.y && mid.y <= zone.y + zone.h ? zone : area();
     const maxW = a.w * 0.92;
     const maxH = a.h * 0.92;
     if (o.initDimensions) o.initDimensions();
@@ -1735,14 +1739,19 @@
     o.setCoords();
     canvas.requestRenderAll();
   }
+  /** Where a new thing goes: the product's part for designs (a brochure's cover panel, a folder's front, a wall
+   *  calendar's top half), or the whole print area. New text is sized for it too (QA 28 Nov). */
+  function newThingArea() {
+    const full = area();
+    const z = full.readyZone ? (POD.lang === 'ar' && full.readyZoneRtl ? full.readyZoneRtl : full.readyZone) : null;
+    return z ? { x: full.x + full.w * z.x, y: full.y + full.h * z.y, w: full.w * z.w, h: full.h * z.h } : full;
+  }
   function addObject(obj, { select = true, shrinkToFit = true, behindText = false } = {}) {
     if (select) st.openSheetOnSelect = true;
     cancelCrop();
     // Where a new thing goes: the part of the print area meant for designs where the product has one
     // (a wall calendar's top half above the month pad, a folder's front, a brochure's cover panel).
-    const full = area();
-    const z = full.readyZone ? (POD.lang === 'ar' && full.readyZoneRtl ? full.readyZoneRtl : full.readyZone) : null;
-    const a = z ? { x: full.x + full.w * z.x, y: full.y + full.h * z.y, w: full.w * z.w, h: full.h * z.h } : full;
+    const a = newThingArea();
     obj.set({ originX: 'center', originY: 'center', left: a.x + a.w / 2, top: a.y + a.h / 2 });
     const maxW = a.w * 0.85;
     const maxH = a.h * 0.85;
@@ -1788,7 +1797,7 @@
       fontFamily: font,
       // (Sized to the area's width, but never taller than about half its height: on a pen's thin barrel a heading
       // started over the edges. QA 25 Nov.)
-      fontSize: Math.round(Math.min(area().w * p.size, area().h * 0.5)),
+      fontSize: Math.round(Math.min(newThingArea().w * p.size, newThingArea().h * 0.5)), // (the part new things go on: a brochure's cover panel. QA 28 Nov)
       fontWeight: p.weight || 'normal',
       fontStyle: p.italic ? 'italic' : 'normal',
       charSpacing: arabic ? 0 : p.spacing || 0,
@@ -1806,7 +1815,7 @@
       fontFamily: font,
       // (Sized to the area's width, but never taller than about half its height: on a pen's thin barrel a heading
       // started over the edges. QA 25 Nov.)
-      fontSize: Math.round(Math.min(area().w * p.size, area().h * 0.5)),
+      fontSize: Math.round(Math.min(newThingArea().w * p.size, newThingArea().h * 0.5)), // (the part new things go on: a brochure's cover panel. QA 28 Nov)
       fontWeight: p.weight || 'normal',
       fontStyle: p.italic ? 'italic' : 'normal',
       charSpacing: arabic ? 0 : p.spacing || 0,
