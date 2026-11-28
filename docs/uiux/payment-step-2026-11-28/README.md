@@ -28,9 +28,9 @@ Issue 30 holds only his first decision ("both").
 - His rule's exception, confirmed: routine checks keep reporting faults without asking; everything else waits.
 - **Sending this to the main chat: "not yet"** (28 Nov, evening).
 
-Points to raise when it is built (the UI/UX chat's, not decided by the owner): credit should be spendable only when
-signed in, or anyone typing another person's mobile number at checkout could use their credit; credit larger than
-the next order leaves the rest in the wallet; no expiry was mentioned.
+- **Wallet rules, confirmed by the owner (28 Nov):** credit is spent only when the customer is signed in (so nobody
+  can use another person's credit by typing their mobile number at checkout); credit larger than the next order
+  leaves the rest in the wallet; credit does not expire.
 
 ## Still open with the owner
 
