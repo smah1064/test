@@ -749,18 +749,47 @@ function printPages(book) {
   return list;
 }
 
-/** Print-ready PDF: every page at 300 DPI with 1/8" bleed, 8 x 8" trim, an even number of pages (printPages). */
-async function bookPdf(data, { title = 'Book' } = {}) {
-  const ptSize = PAGE_IN * 72;
-  const doc = new PDFDocument({ size: [ptSize, ptSize], margin: 0, autoFirstPage: false, info: { Title: title, Creator: 'ebda3' } });
+/**
+ * Print-ready PDF: every page at 300 DPI with 1/8" bleed, 8 x 8" trim, an even number of pages (printPages).
+ * Every page carries its TrimBox and BleedBox, so prepress software knows where to cut. `marks: true` adds a
+ * 0.4" margin with crop marks at the trim corners (the same marks as printfiles.printPdf) and a page-number slug.
+ */
+async function bookPdf(data, { title = 'Book', marks = false } = {}) {
+  const pt = 72;
+  const m = marks ? 0.4 * pt : 0;
+  const b = BLEED_IN * pt;
+  const art = PAGE_IN * pt;
+  const size = art + 2 * m;
+  const doc = new PDFDocument({ size: [size, size], margin: 0, autoFirstPage: false, info: { Title: title, Creator: 'ebda3' } });
   const chunks = [];
   doc.on('data', (c) => chunks.push(c));
   const done = new Promise((resolve) => doc.on('end', resolve));
-  for (const i of printPages(data.book)) {
-    doc.addPage({ size: [ptSize, ptSize], margin: 0 });
-    if (i === null) continue; // a blank page: left white
-    const jpg = await (await renderPage(data, i, PRINT_PX)).withIccProfile('srgb').withDensity(300).jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer();
-    doc.image(jpg, 0, 0, { width: ptSize, height: ptSize });
+  const pages = printPages(data.book);
+  for (let n = 0; n < pages.length; n++) {
+    const i = pages[n];
+    doc.addPage({ size: [size, size], margin: 0 });
+    // PDF boxes, origin bottom-left (the page is square and the margins symmetric).
+    doc.page.dictionary.data.BleedBox = [m, m, size - m, size - m];
+    doc.page.dictionary.data.TrimBox = [m + b, m + b, size - m - b, size - m - b];
+    doc.page.dictionary.data.ArtBox = [m + b, m + b, size - m - b, size - m - b];
+    if (i !== null) { // (a blank page is left white)
+      const jpg = await (await renderPage(data, i, PRINT_PX)).withIccProfile('srgb').withDensity(300).jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer();
+      doc.image(jpg, m, m, { width: art, height: art });
+    }
+    if (marks) {
+      const len = 0.25 * pt;
+      const gap = b + 2;
+      const x0 = m + b;
+      const x1 = size - m - b;
+      doc.lineWidth(0.25).strokeColor('#000000');
+      for (const [x, sx] of [[x0, -1], [x1, 1]]) {
+        for (const [y, sy] of [[x0, -1], [x1, 1]]) {
+          doc.moveTo(x + sx * gap, y).lineTo(x + sx * (gap + len), y).stroke();
+          doc.moveTo(x, y + sy * gap).lineTo(x, y + sy * (gap + len)).stroke();
+        }
+      }
+      doc.font('Helvetica').fontSize(6).fillColor('#000000').text(`${title} · page ${n + 1} of ${pages.length}${i === null ? ' (blank)' : ''}`, m + b, size - m / 2 - 3, { lineBreak: false });
+    }
   }
   doc.end();
   await done;
