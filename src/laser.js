@@ -9,6 +9,8 @@
  *   cutSvg      red hairline cut paths in mm (the design's outline and/or the board)
  *   laserSvg    both in one file, ready to open in LightBurn
  *   cutReport   how many pieces a cut makes and how small the smallest is
+ *   hasCutLines whether a product's laser settings give any cut line at all (an engraving with `cut: null`
+ *               gives none: its cut file would be empty, so it is not offered)
  *
  * Multi-layer wall art (docs/multilayer-plan.md): layerCutSvg (one LightBurn file per layer),
  * layerReport (pieces, thin parts, floating pieces of one layer) and assemblyPdf (the A4 sheet
@@ -171,6 +173,18 @@ function boardPath(laser, w, h) {
   if (laser.cut === 'arch') return archPath(w, h);
   if (laser.cut === 'rect') return roundedRect(w, h, 0);
   return '';
+}
+
+/**
+ * Whether a product's laser settings (product.laser) give any cut line: a cut product traces the design's pieces
+ * (and its board); an engraving has a cut line only when its board is cut out with it (`cut`: rounded, arch, rect).
+ * An engraving with `cut: null` (pens, wallets, the lanterns' name plaques: cut from the workshop's own drawings in
+ * docs/lanterns/) has none, so its cut-lines file would be an empty page and should not be offered (issue #11).
+ */
+function hasCutLines(laser) {
+  if (!laser) return false;
+  if (laser.kind === 'cut') return true;
+  return boardPath(laser, 10, 10) !== '';
 }
 
 const CUT_STYLE = 'fill="none" stroke="#ff0000" stroke-width="0.1"';
@@ -650,4 +664,4 @@ async function assemblyPdf({ title = '', product = '', sizeLabel = '', widthMm =
   return done;
 }
 
-module.exports = { engravePng, cutSvg, laserSvg, cutReport, layerCutSvg, layerReport, assemblyPdf };
+module.exports = { engravePng, cutSvg, laserSvg, cutReport, hasCutLines, layerCutSvg, layerReport, assemblyPdf };
