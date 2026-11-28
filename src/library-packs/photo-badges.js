@@ -43,9 +43,9 @@ const designs = [
   // ---------- Stationery ----------
   photo('bizcards', 'matte', 360 / 220, 'business', 'Business card with a wings logo', 'كارت شخصي بلوجو جناحين', [
     I(art('logo-wings'), 0.2, 0.51, 0.37),
-    T('Sara Ahmed', 'Montserrat', 0.05, 0.5, 0.7, { weight: 'bold', fill: GREY }),
-    T('Graphic Designer', 'Montserrat', 0.036, 0.5, 0.79, { fill: GREY }),
-    T('01001234567', 'Montserrat', 0.036, 0.5, 0.87, { fill: GREY }),
+    T('{Name}', 'Montserrat', 0.05, 0.5, 0.7, { weight: 'bold', fill: GREY }),
+    T('{Position}', 'Montserrat', 0.036, 0.5, 0.79, { fill: GREY }),
+    T('{Phone}', 'Montserrat', 0.036, 0.5, 0.87, { fill: GREY }),
   ]),
   photo('letterhead', 'white', 240 / 339, 'business', 'Letterhead with a lotus logo and ruled lines', 'ورق مراسلات بلوجو لوتس وسطور', [
     I(art('logo-lotus'), 0.105, 0.506, 0.1),
@@ -73,10 +73,10 @@ const designs = [
     I(art('id-bands'), 1, 0.5, 0.5, { full: true }),
     I(art('logo-geo'), 0.2, 0.5, 0.19),
     I(art('id-photo'), 0.44, 0.5, 0.445),
-    T('Sara Ahmed', 'Montserrat', 0.08, 0.5, 0.655, { weight: 'bold', fill: INK }),
-    T('Graphic Designer', 'Montserrat', 0.06, 0.5, 0.715, { fill: GREY }),
-    T('01001234567', 'Montserrat', 0.058, 0.5, 0.768, { fill: GREY }),
-    T('sara@example.com', 'Montserrat', 0.058, 0.5, 0.818, { fill: GREY }),
+    T('{Name}', 'Montserrat', 0.08, 0.5, 0.655, { weight: 'bold', fill: INK }),
+    T('{Position}', 'Montserrat', 0.06, 0.5, 0.715, { fill: GREY }),
+    T('{Phone}', 'Montserrat', 0.058, 0.5, 0.768, { fill: GREY }),
+    T('{Email}', 'Montserrat', 0.058, 0.5, 0.818, { fill: GREY }),
     T('Company name', 'Montserrat', 0.058, 0.5, 0.88, { fill: GREY }),
   ]),
   photo('windowstickers', 'clear', 1, 'business', 'White leaf logo in a dotted oval', 'لوجو ورقة شجر أبيض في إطار منقّط', [

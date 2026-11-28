@@ -42,7 +42,7 @@ test('/design and the product page find the {fields} of the team business cards,
   for (const file of ['js/design.js', 'js/product.js']) {
     const hasFields = grab(file);
     const found = SEED.filter(hasFields).map((d) => d.id).sort();
-    assert.deepStrictEqual(found, ['cd-bilingual', 'cd-company-ar', 'cd-modern-en', 'cd-team-ar', 'cd-team-en'], file);
+    assert.deepStrictEqual(found, ['cd-bilingual', 'cd-company-ar', 'cd-modern-en', 'cd-team-ar', 'cd-team-en', 'ph-bizcards', 'ph-idcards'], file); // (+ the card and badge of the product photos, 28 Nov)
     // A design the owner added (editor objects, a group inside): found too; plain words are not fields.
     assert.ok(hasFields({ objects: [{ type: 'group', objects: [{ type: 'i-text', text: 'Hi {Name}' }] }] }), `${file}: in a group`);
     assert.ok(!hasFields({ objects: [{ type: 'i-text', text: 'Hello { }' }, { type: 'image', src: 'data:image/svg+xml,<style>.a{fill:red}</style>' }] }), `${file}: a picture's {…} is not a field`);
