@@ -99,6 +99,29 @@ function printPdf(pngBuf, spec, { marks = false, title = '', slug = '' } = {}) {
   });
 }
 
+/**
+ * The same print-ready PDF, mirrored left to right: for prints that are read through the material
+ * (a clear window sticker stuck inside the glass). The slug says so, so nobody mirrors it twice.
+ */
+async function printPdfMirrored(pngBuf, spec, opts = {}) {
+  const flopped = await sharp(pngBuf, { limitInputPixels: 80e6 }).flop().png().toBuffer();
+  return printPdf(flopped, spec, { ...opts, slug: [opts.slug, 'MIRRORED'].filter(Boolean).join(' · ') });
+}
+
+// ---------- UV ----------
+/**
+ * UV white-ink layer (clear acrylic with a white backing, dark or see-through materials): solid white
+ * wherever the design has ink, the same size and DPI as the print file. No choke: on UV the white sits
+ * under (or, printed in reverse on clear acrylic, behind) the colour, and the printer's RIP sets its own.
+ */
+async function uvWhite(buf, dpi, cutoff = 40) {
+  const { data: mask, info } = await sharp(buf, { limitInputPixels: 80e6 }).ensureAlpha().extractChannel('alpha')
+    .threshold(cutoff).raw().toBuffer({ resolveWithObject: true });
+  const out = Buffer.alloc(info.width * info.height * 4, 255);
+  for (let i = 0; i < info.width * info.height; i++) out[i * 4 + 3] = mask[i * info.channels];
+  return sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } }).withDensity(dpi).png().toBuffer();
+}
+
 // ---------- DTG & DTF ----------
 // Note: sharp's morphology is named for dark shapes on light backgrounds, so on
 // an alpha mask (light shape) `dilate` shrinks the shape and `erode` grows it.
@@ -370,4 +393,4 @@ function imagesPdf(pngs, W, H) {
   });
 }
 
-module.exports = { imagesPdf, bookletPdf, previewPdf, repeatPreview, enhancePhoto, finalizePrintPng, pngInfo, mirroredPng, cmykTiff, cmykProof, printPdf, hardAlpha, dtfFilmPng, dtgUnderbase, filmPdf };
+module.exports = { imagesPdf, bookletPdf, previewPdf, repeatPreview, enhancePhoto, finalizePrintPng, pngInfo, mirroredPng, cmykTiff, cmykProof, printPdf, printPdfMirrored, uvWhite, hardAlpha, dtfFilmPng, dtgUnderbase, filmPdf };
