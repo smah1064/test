@@ -2081,7 +2081,9 @@
         }
         // (A code that only saves less than the automatic offer stays typed in: if that offer turns out not to be
         // for this phone, e.g. once per customer, the customer's own code is what the order gets. Tester 1, 26 Nov.)
-        if (code && quote && quote.couponError && !quote.couponBeaten) {
+        // (A real code the cart can't use yet, e.g. under its minimum: kept, so it is asked again whenever the cart
+        // changes and applies by itself once it can. QA 28 Nov: the old "needs EGP 300" stayed after adding pieces.)
+        if (code && quote && quote.couponError && !quote.couponBeaten && !quote.couponRetry) {
           couponNote = { code, msg: quote.couponError, lang: quote.lang };
           setCoupon('');
         }
