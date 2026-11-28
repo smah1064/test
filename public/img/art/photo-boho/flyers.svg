@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 678" width="480" height="678">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ccbe3"/><stop offset="0.55" stop-color="#bfe6e6"/><stop offset="1" stop-color="#f6ecc6"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8fe6ea"/><stop offset="0.5" stop-color="#4fbfcb"/><stop offset="1" stop-color="#2a9fc6"/></linearGradient>
+<linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3cb7e"/><stop offset="1" stop-color="#f8e3b0"/></linearGradient>
+</defs>
+<rect x="0" y="0" width="480" height="678" fill="#ffffff"/>
+<rect x="18" y="18" width="444" height="140" fill="url(#sky)"/>
+<circle cx="98" cy="62" r="44" fill="#fdf6da" opacity="0.45"/>
+<circle cx="98" cy="62" r="28" fill="#fdf8e6"/>
+<path d="M18,92C30,78 48,76 58,86C70,80 86,84 90,96L18,96Z" fill="#eaf6f4" opacity="0.9"/>
+<path d="M246,86C262,78 278,80 286,84C300,70 322,72 330,82C350,70 380,60 398,74C420,62 448,66 462,78L462,92C400,96 310,84 246,86Z" fill="#eef8f6" opacity="0.85"/>
+<path d="M330,140C344,124 366,122 378,132C394,118 424,116 438,128C448,124 458,126 462,130L462,150L330,150Z" fill="#f4f6e2" opacity="0.8"/>
+<path d="M18,140C50,134 90,140 135,156L18,158Z" fill="#f4d49c"/>
+<rect x="18" y="156" width="444" height="100" fill="url(#sea)"/>
+<path d="M250,160L462,158L462,186C400,178 320,168 250,160Z" fill="#1f8fc0" opacity="0.55"/>
+<path d="M70,172L200,170M150,182L300,184M260,196L400,203M330,214L440,222M180,163L290,164" fill="none" stroke="#e9fbfa" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+<path d="M18,200C31.7,200.8 69.7,202.5 100,205C130.3,207.5 170,211.2 200,215C230,218.8 255,224.2 280,228C305,231.8 328.3,236.3 350,238C371.7,239.7 391.3,236.7 410,238C428.7,239.3 453.3,244.7 462,246L462,270L18,270Z" fill="url(#sand)"/>
+<path d="M18,198C31.7,198.8 69.7,200.5 100,203C130.3,205.5 170,209.2 200,213C230,216.8 255,222.2 280,226C305,229.8 328.3,234.3 350,236C371.7,237.7 391.3,234.7 410,236C428.7,237.3 453.3,242.7 462,244" fill="none" stroke="#f3fbf6" stroke-width="4" opacity="0.9"/>
+<rect x="18" y="268" width="221" height="172" fill="#e9785f"/>
+<rect x="238" y="268" width="224" height="172" fill="#28a6ad"/>
+</svg>

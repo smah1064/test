@@ -282,3 +282,17 @@ test('the legend never runs into the weeks or off the sheet (May 2027, both prod
   const desk = await cal.calendarPdf('deskcalendar', await art(DESK), DESK, { lang: 'ar', year: 2027 });
   assert.equal(pageSizes(desk).length, 13);
 });
+
+// Owner, 28 Nov 2026: print the fixed holidays and leave out the ones that follow the moon (forecast dates).
+test("holidays: 'certain' keeps the fixed and computed days and drops every provisional one", () => {
+  const grid = require('../src/calendar-grid');
+  const names = (opts) => Array.from({ length: 12 }, (_, i) => grid.monthData(2027, i + 1, 'en', opts).holidays).flat();
+  const all = names({});
+  const certain = names({ holidays: 'certain' });
+  assert.ok(all.some((h) => h.provisional), 'the full list has forecast dates');
+  assert.ok(certain.length > 0 && certain.every((h) => !h.provisional));
+  assert.deepStrictEqual(certain.map((h) => h.en), all.filter((h) => !h.provisional).map((h) => h.en));
+  for (const gone of ['Eid al-Fitr', 'Eid al-Adha', 'Islamic New Year', "Prophet's Birthday"]) assert.ok(!certain.some((h) => h.en === gone), gone);
+  for (const kept of ['Coptic Christmas', 'Labour Day', 'Armed Forces Day']) assert.ok(certain.some((h) => h.en === kept), kept);
+  assert.strictEqual(names({ holidays: false }).length, 0);
+});

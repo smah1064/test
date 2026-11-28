@@ -198,6 +198,16 @@ const FLAGGED = {
   'lan-arch-name-messiri': [['لارا', 'name']],
   'lan-arch-name-en': [['Lara', 'name']],
   'lan-arch-name-script': [['Lara', 'name']],
+  // The designs copied from the product photos (28 Nov): the names and initials the photos show.
+  'ph-engrpen': [['A.H', 'initials']],
+  'ph-engrwallet': [['AH', 'initials']],
+  'ph-acrylicnameplate': [['Sara Adel', 'name']],
+  'ph-woodnameplate': [['OMAR HASSAN', 'name']],
+  'ph-nameart': [['Nour', 'name']],
+  'ph-favourtags': [['S & M', 'initials']],
+  'ph-eventletters': [['S&M', 'initials']],
+  'ph-familyfanous': [['El Saad', 'family']],
+  'ph-arabesquelantern': [['Farida', 'name']],
 };
 
 test('every flagged design really has its sample text, marked, and nothing else is marked', () => {
@@ -221,7 +231,7 @@ test('every flagged design really has its sample text, marked, and nothing else 
     }
   }
   assert.deepStrictEqual(problems, []);
-  assert.strictEqual(Object.keys(FLAGGED).length, 170); // (+ 6 pen and wallet designs with a name, 25 Nov; + 13 licensed birthday designs, 27 Nov; + 42 CNC and UV designs, 27 Nov; + 5 UV DTF cup wraps, 28 Nov; + 21 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov)
+  assert.strictEqual(Object.keys(FLAGGED).length, 179); // (+ 9 names from the product photos, 28 Nov; + 6 pen and wallet designs with a name, 25 Nov; + 13 licensed birthday designs, 27 Nov; + 42 CNC and UV designs, 27 Nov; + 5 UV DTF cup wraps, 28 Nov; + 21 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov)
 });
 
 test('the marks are well formed: a known kind, the name part inside the text once, never on {field} designs', () => {

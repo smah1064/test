@@ -92,7 +92,9 @@ test('laser, CNC and UV designs keep their own product lists', () => {
 
 test('no general design on fabric, photo prints, books, laser, CNC or UV products', () => {
   // (The two-layer wood pieces, 28 Nov, have their own pack too: src/library-packs/cnc-twolayer.js.)
-  const own = new Set([...laserPack.designs, ...cncPack.designs, ...twoLayerPack.designs, ...lanternPack.designs].map((d) => d.id));
+  // (And the designs copied from the product photos, 28 Nov: each only on its own product. photo-*.js packs.)
+  const photoPacks = ['photo-boho', 'photo-badges', 'photo-names'].flatMap((n) => require(`../src/library-packs/${n}`).designs);
+  const own = new Set([...laserPack.designs, ...cncPack.designs, ...twoLayerPack.designs, ...lanternPack.designs, ...photoPacks].map((d) => d.id));
   // (The UV DTF cup wraps' own pack is drawn once for all four wraps: src/library-packs/uv-wraps.js.)
   const wraps = new Set(wrapPack.designs.map((d) => d.id));
   for (const p of PRODUCTS.filter((x) => !general(x))) {
