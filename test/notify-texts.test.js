@@ -211,3 +211,11 @@ test('customers see the order number without the shop\'s "POD-"; the shop\'s own
   require('vm').runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '../public/js/i18n.js'), 'utf8'), { window: strings });
   assert.strictEqual(JSON.stringify(strings.POD_STRINGS['order.title']), JSON.stringify(['Order no. {n}', 'طلب رقم {n}']));
 });
+
+// QA 28 Nov: 3 plain glasses read "Front · 3 copies" in the order emails and WhatsApp texts.
+test('a plain (unprinted) item: pieces, and no print side', () => {
+  const it = { kind: 'blank', productName: { en: 'Tapered Glass Cup 12 oz', ar: 'كوباية إزاز مسحوبة ١٢ أونصة' }, color: { name: { en: 'Clear glass', ar: 'إزاز شفاف' } }, size: { label: { en: '12 oz', ar: '١٢ أونصة' } }, sides: [{ name: { en: 'Front', ar: 'الأمام' } }], copies: 3 };
+  assert.strictEqual(notify.itemLine(it, 'en'), 'Tapered Glass Cup 12 oz · Clear glass · 12 oz · 3 pieces');
+  assert.strictEqual(notify.itemLine(it, 'ar'), 'كوباية إزاز مسحوبة ١٢ أونصة · إزاز شفاف · ١٢ أونصة · ٣ قطع');
+  assert.match(notify.itemLine({ ...it, kind: undefined }, 'en'), /Front · 3 copies/, 'printed items as before');
+});
