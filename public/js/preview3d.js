@@ -624,14 +624,16 @@ function buildFoldCard(color, tex, renderer, product) {
   const w = side.printWidthIn;
   const h = side.printHeightIn;
   const t = 0.012; // card thickness
+  // The fold is the cover's left edge, or its right one for a card that opens from the right (model.hinge).
+  const d = product.model && product.model.hinge === 'right' ? -1 : 1;
   const paper = (opts) => mat('paper', { side: THREE.FrontSide, ...opts });
   const panel = (frontMat, backMat) => {
     const p = new THREE.Group();
     const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), frontMat);
-    f.position.set(w / 2, 0, t / 2);
+    f.position.set((d * w) / 2, 0, t / 2);
     const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), backMat);
     b.rotation.y = Math.PI;
-    b.position.set(w / 2, 0, -t / 2);
+    b.position.set((d * w) / 2, 0, -t / 2);
     p.add(f, b);
     return p;
   };
@@ -640,15 +642,15 @@ function buildFoldCard(color, tex, renderer, product) {
   const cover = panel(paper({ map: face, emissive: '#141412' }), plain('#f7f7f4'));
   const backPanel = panel(plain('#f4f4f1'), plain('#f1f1ee'));
   backPanel.position.z = -t * 1.5;
-  backPanel.rotation.y = 1.05; // opened behind the cover, around the fold
+  backPanel.rotation.y = d * 1.05; // opened behind the cover, around the fold
   const card = new THREE.Group();
   card.add(cover, backPanel);
-  card.position.x = -w * 0.3;
+  card.position.x = -d * w * 0.3;
   const g = new THREE.Group();
   g.add(card);
   // Standing open, seen from the front right and a little above: the back
   // panel shows left of the fold and the top edges show the opening.
-  g.rotation.y = 0.62;
+  g.rotation.y = d * 0.62;
   g.rotation.x = 0.22;
   return g;
 }

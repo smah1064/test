@@ -1645,6 +1645,7 @@ window.POD_STRINGS = {
   'fmt.cut-shape-svg': ['Cut line: product shape (SVG)', 'خط القص: شكل المنتج (SVG)'],
   'fmt.cut-contour-svg': ['Cut line: around the artwork (SVG)', 'خط القص: حوالين التصميم (SVG)'],
   'admin.foldFiles': ['The whole piece, flat', 'القطعة كلها مفرودة'],
+  'admin.calendarFiles': ['Complete calendar: 13 pages (the design + 12 months)', 'النتيجة كاملة: 13 صفحة (التصميم + 12 شهر)'],
   'fmt.uv-white': ['UV white layer', 'طبقة الأبيض لطباعة UV'],
   'fmt.letters-svg': ['Raised letters · cut lines (SVG)', 'الحروف البارزة · خطوط القص (SVG)'],
   'fmt.layers-svg': ['Both layers · LightBurn (carving + board + raised letters in blue)', 'الطبقتين · LightBurn (الحفر + اللوح + الحروف البارزة بالأزرق)'],

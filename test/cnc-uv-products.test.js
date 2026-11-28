@@ -379,3 +379,37 @@ test('flat fold sheet for a folded card; cut lines for a sticker sheet; none for
   assert.strictEqual(item(c.id).foldSheet, undefined);
   assert.strictEqual(item(c.id).cutFormats, undefined);
 });
+
+// Print production, 28 Nov 2026: a calendar's print PDF is the complete calendar (the design + 12 month pages) in
+// the chosen year; a folded card records which way it opens and its flat sheet follows.
+test('calendar PDFs have 13 pages; a card that opens from the right gets a mirrored flat sheet', async () => {
+  const { token } = await (await post('/api/admin/login', { password: 'secret' })).json();
+  const get = (url) => fetch(base + url, { headers: { Authorization: `Bearer ${token}` } });
+  const customer = { name: 'Test', phone: '01012345678', governorate: 'giza', city: 'Dokki', address: '1 Street' };
+  const cal = byId('calendar');
+  const years = cal.options.find((o) => o.id === 'year').choices.map((c) => c.id);
+  assert.strictEqual(years.length, 2, 'two years to choose from');
+  const card = byId('foldedcards');
+  assert.deepStrictEqual(card.options.find((o) => o.id === 'fold').choices.map((c) => c.id), ['right', 'left']);
+  const a = await makeDesign(cal, cal.sizes[0], { options: { year: years[1] } });
+  const right = await makeDesign(card, card.sizes[0], { options: { fold: 'right' } });
+  const left = await makeDesign(card, card.sizes[0], { options: { fold: 'left' } });
+  const order = await (await post('/api/orders', { customer, designIds: [a.id, right.id, left.id] })).json();
+  assert.ok(order.id, JSON.stringify(order));
+  const pages = (buf) => (buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+  for (const f of ['pdf', 'pdf-marks']) {
+    const res = await get(`/api/admin/files/${a.id}/${cal.sides[0].id}?format=${f}`);
+    assert.strictEqual(res.status, 200, `${f}: ${await res.clone().text()}`);
+    assert.match(res.headers.get('content-disposition') || '', /-calendar-13-pages/);
+    assert.strictEqual(pages(Buffer.from(await res.arrayBuffer())), 13, f);
+  }
+  const sheet = async (d) => Buffer.from(await (await get(`/api/admin/files/${d.id}/front?format=fold-pdf`)).arrayBuffer());
+  const [r, l] = [await sheet(right), await sheet(left)];
+  assert.strictEqual(pages(r), 2);
+  assert.strictEqual(pages(l), 2);
+  assert.notStrictEqual(r.length === l.length && r.equals(l), true, 'the two folds are laid out differently');
+  const q = await (await get('/api/admin/queue')).json();
+  const item = (id) => [...q.printing, ...q.waiting, ...q.toShip].find((x) => x.designId === id);
+  assert.strictEqual(item(a.id).calendar, true);
+  assert.match(JSON.stringify(item(a.id).size), new RegExp(years[1]), 'the year shows with the size');
+});

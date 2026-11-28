@@ -83,6 +83,7 @@ const fanFiles = require('./fan-files');
 const foldSheets = require('./fold-sheets');
 const cutLines = require('./cut-lines');
 const bookCover = require('./book-cover');
+const calendarGrid = require('./calendar-grid');
 const captchaMod = require('./captcha');
 let sharpModule = null;
 const sharp = () => (sharpModule ||= require('sharp'));
@@ -477,6 +478,8 @@ function printHints(item, store) {
   const product = getProduct(item.productId);
   // A folded item goes as one flat sheet with fold marks (not for name lists: one sheet per name is not made yet).
   if (!item.merge && foldSheets.foldSheetFor(item.productId)) out.foldSheet = true;
+  // A calendar: its PDF is the complete calendar (13 pages); the art-only pictures are not for the printer.
+  if (calendarGrid.calendarKind(item.productId)) out.calendar = true;
   // Cut after printing (stickers, UV DTF, tags): the cut-line files it gets.
   const cuts = cutFormatsOf(product);
   if (cuts.length) out.cutFormats = cuts;
@@ -1536,6 +1539,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // DTF film, DTG underbase and laser files are made from the print file too.
         if (name.startsWith(`${sd.id}-dtf-`) || name.startsWith(`${sd.id}-dtg-`) || [`${sd.id}-laser.svg`, `${sd.id}-engrave.png`, `${sd.id}-cut.svg`].includes(name)) fs.rmSync(store.designFile(d.id, name), { force: true });
         if (/^preview-v\d+\.pdf$/.test(name)) fs.rmSync(store.designFile(d.id, name), { force: true });
+        // The UV white layer, the cut lines and a calendar's pages are made from the print file as well.
+        if ([`${sd.id}-uv-white.png`, `${sd.id}-cut-shape.svg`, `${sd.id}-cut-contour.svg`, `${sd.id}-calendar.pdf`, `${sd.id}-calendar-marks.pdf`].includes(name)) fs.rmSync(store.designFile(d.id, name), { force: true });
         // …and the embroidery stitch file and the name-list print files.
         if (name.startsWith(`${sd.id}-stitches.`) || /^merge-(print(-marks)?\.pdf|copies\.zip|names\.zip)$/.test(name)) fs.rmSync(store.designFile(d.id, name), { force: true });
       }
@@ -2125,6 +2130,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...(listKey ? { listKeyHash: sha(listKey) } : {}),
       productId: product.id,
       productName: product.name,
+      // A calendar's month pages are printed in the language it was designed in (owner, 28 Nov).
+      ...(calendarGrid.calendarKind(product.id) ? { lang: langOf(req) } : {}),
       process: emb ? 'embroidery' : product.process,
       ...(emb ? { method: 'embroidery', embSide: EMB } : {}),
       ...(picked.options ? { options: picked.options } : {}),
@@ -4738,7 +4745,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // Derived files that carry the old order's number or are cheap to make again.
   // (Every PDF made for printing carries the order's number on its label and title: made again for the new order, not
   // copied. QA 26 Nov: "Order again" printed POD-1011 on POD-1012's sheet.)
-  const STALE_COPY = /^(\.saving\.lock|book-print\.pdf|book-cover\.pdf|fold-sheet-v[\d-]+\.pdf|.+-cut-(shape|contour)\.svg|book-preview\.pdf|preview-v\d+\.pdf|merge-print(-marks)?\.pdf|merge-copies\.zip|photos-v\d+\.zip|.+-print(-marks)?\.pdf|.+-dtf-film\.pdf|booklet-(pdf|imposed)-v\d+\.pdf)$/;
+  const STALE_COPY = /^(\.saving\.lock|book-print\.pdf|book-cover\.pdf|fold-sheet-v[\d-]+\.pdf|.+-calendar(-marks)?\.pdf|.+-cut-(shape|contour)\.svg|.+-uv-white\.png|book-preview\.pdf|preview-v\d+\.pdf|merge-print(-marks)?\.pdf|merge-copies\.zip|photos-v\d+\.zip|.+-print(-marks)?\.pdf|.+-dtf-film\.pdf|booklet-(pdf|imposed)-v\d+\.pdf)$/;
   /** How many bytes a folder holds (its files, one level of sub-folders deep is plenty here). */
   function dirBytes(dir, depth = 0) {
     let n = 0;
@@ -7744,6 +7751,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // Folded paper (print production, 28 Nov): the whole item as ONE flat sheet, outside and inside, with crop and
       // fold marks. (Name lists are not covered yet: one sheet per name.)
       if (!foldSheets.foldSheetFor(design.productId) || design.merge) throw new HttpError(404, 'notFound');
+      const fold = (design.options && design.options.fold && design.options.fold.id) || null;
       const stamp = [design.version || 0, ...Object.values(design.replaced || {})].join('-');
       const target = store.designFile(designId, `fold-sheet-v${stamp}.pdf`);
       if (!fs.existsSync(target)) {
@@ -7754,7 +7762,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         }
         const one = design.sides[0];
         const slug = `${order ? order.number + ' · ' : ''}${pickEn(design.productName)} · ${pickEn(design.size.label)} · flat sheet`;
-        store.writeDesignFile(designId, path.basename(target), await foldSheets.foldSheetPdf(panels, { productId: design.productId, widthIn: one.widthIn, heightIn: one.heightIn, bleedIn: one.bleedIn || 0 }, { title: base, slug }));
+        store.writeDesignFile(designId, path.basename(target), await foldSheets.foldSheetPdf(panels, { productId: design.productId, widthIn: one.widthIn, heightIn: one.heightIn, bleedIn: one.bleedIn || 0 }, { title: base, slug, fold }));
       }
       return { path: target, name: `${base.replace(`-${sideId}`, '')}-flat-sheet.pdf` };
     }
@@ -7819,7 +7827,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (fmt.fan && !(side && side.fan)) throw new HttpError(404, 'notFound');
     if (fmt.cutLine && !cutFormatsOf(getProduct(design.productId)).includes(format)) throw new HttpError(404, 'notFound');
     if (fmt.raised && !((getProduct(design.productId) || {}).model || {}).raised) throw new HttpError(404, 'notFound');
-    const target = store.designFile(designId, fmt.file(sideId));
+    // A calendar's print PDF is the whole calendar: the customer's art with the 12 month pages (print production,
+    // 28 Nov), under its own file name (the art-only PDFs made before are not served again).
+    const calendar = fmt.ext === 'pdf' && !fmt.make && !fmt.mirror && calendarGrid.calendarKind(design.productId);
+    const fileName = calendar ? `${sideId}-calendar${format === 'pdf-marks' ? '-marks' : ''}.pdf` : fmt.file(sideId);
+    const target = store.designFile(designId, fileName);
     if (!fs.existsSync(target)) {
       const png = fs.readFileSync(store.designFile(designId, `${sideId}-print.png`));
       let out;
@@ -7827,11 +7839,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       else if (fmt.ext === 'pdf') {
         const product = getProduct(design.productId);
         const label = `${order ? order.number + ' · ' : ''}${pickEn(design.productName)} · ${pickEn(design.size.label)} · ${pickEn(design.color.name)} · ${pickEn(side.name)} · trim ${side.widthIn} x ${side.heightIn} in${side.bleedIn ? ` + ${side.bleedIn} in bleed` : ''}${side.offsetCm ? ` · PLACEMENT moved ${placementEn(side.offsetCm)} from standard` : ''} · ${side.dpi} DPI · ${String(sideProcess(side, design, ordered, product) || '').toUpperCase()}`;
-        out = await (fmt.mirror ? printfiles.printPdfMirrored : printfiles.printPdf)(png, side, { marks: format === 'pdf-marks', title: base, slug: label });
+        // (Holidays stay off until the owner has confirmed the year's moving dates.)
+        if (calendar) {
+          out = await calendarGrid.calendarPdf(design.productId, png, side, {
+            lang: design.lang === 'en' ? 'en' : 'ar',
+            year: (design.options && design.options.year && design.options.year.id) || undefined,
+            orderDate: (order && order.createdAt) || design.createdAt,
+            holidays: false,
+            marks: format === 'pdf-marks', title: base, slug: label,
+          });
+        } else out = await (fmt.mirror ? printfiles.printPdfMirrored : printfiles.printPdf)(png, side, { marks: format === 'pdf-marks', title: base, slug: label });
       } else throw new HttpError(404, 'notFound');
-      store.writeDesignFile(designId, fmt.file(sideId), out);
+      store.writeDesignFile(designId, fileName, out);
     }
-    return { path: target, name: `${base}${SUFFIX[format] || ''}.${fmt.ext}` };
+    return { path: target, name: `${base}${calendar ? '-calendar-13-pages' : ''}${SUFFIX[format] || ''}.${fmt.ext}` };
   }
 
   app.get('/api/admin/files/:designId/:side', requireAdmin, async (req, res, next) => {
