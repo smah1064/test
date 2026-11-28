@@ -314,6 +314,7 @@ Object.assign(window.POD_STRINGS, {
   'pm.photoBadType.two': ['2 files skipped: use JPG, PNG or WebP up to 15 MB.', 'اتجاهل ملفين: استخدم JPG أو PNG أو WebP لحد 15 ميجا.'],
   'pm.photoBadType.few': ['{n} files skipped: use JPG, PNG or WebP up to 15 MB.', 'اتجاهل {n} ملفات: استخدم JPG أو PNG أو WebP لحد 15 ميجا.'],
   'pm.photoBadType.many': ['{n} files skipped: use JPG, PNG or WebP up to 15 MB.', 'اتجاهل {n} ملف: استخدم JPG أو PNG أو WebP لحد 15 ميجا.'],
+  'pm.photoUnreadable': ['This file could not be read as a picture: use JPG, PNG or WebP.', 'الملف ده مش بيتقري كصورة: استخدم JPG أو PNG أو WebP.'],
   'pm.photoTooMany': ['Up to {max} photos: the rest were not uploaded.', 'لحد {max} صور: الباقي ما اترفعش.'],
   'pm.photoDelConfirm': ['Delete this photo?', 'تمسح الصورة دي؟'],
 

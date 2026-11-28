@@ -49,3 +49,58 @@ test('#13 New product: the code box only lowers capitals as typed (no character 
   const S = strings('js/i18n-admin-products.js');
   assert.match(S['pm.badCode'][0], /small English letters, numbers and dashes only \(for example: kids-cap\)/);
 });
+
+// ---------- #14: a photo the server refuses ----------
+/** uploadPhotos with stand-ins: the server's answer per file, and what the page did, in order. */
+function photoUpload(answer) {
+  const S = strings('js/i18n-admin-products.js');
+  const t = (k, p) => String(S[k][0]).replace(/\{(\w+)\}/g, (m, n) => (p && n in p ? p[n] : m));
+  const did = [];
+  const ctx = {
+    did, t,
+    S: { view: 'edit', P: { id: 'kidstee', photos: [] }, data: { maxPhotos: 12 } },
+    POD: { num: String, plural: (k, n) => `${k}:${n}` },
+    PHOTO_TYPES: ['image/jpeg', 'image/png', 'image/webp'],
+    enc: encodeURIComponent,
+    root: { querySelector: () => null },
+    api: async (url, o) => answer(o.body),
+    putProduct: () => did.push(['put']),
+    toast: (msg, kind) => did.push(['toast', msg, kind || '']),
+    // (The section's old message is cleared first: only messages count here.)
+    secError: (sec, msg) => { if (msg) did.push(['secError', sec, msg]); },
+    refreshEdit: (sec) => did.push(['refresh', sec]),
+    reloadLater: () => {},
+    sentForApproval: (e) => Boolean(e && e.status === 202),
+  };
+  vm.runInNewContext(`${grab(PM, / {2}function photoFailText\([\s\S]*?\n {2}\}\n/, 'photoFailText')}${grab(PM, / {2}async function uploadPhotos\(files\) \{[\s\S]*?\n {2}\}\n/, 'uploadPhotos')}this.uploadPhotos = uploadPhotos;`, ctx);
+  return { run: (files) => ctx.uploadPhotos(files), did, S };
+}
+const refused = (code, message) => Object.assign(new Error(message), { status: 400, code });
+
+test('#14 Photos: a file that is not really a picture says so (after the section is drawn again), in both languages', async () => {
+  const up = photoUpload(async () => { throw refused('badPhoto', 'Upload a JPG, PNG or WebP photo (up to 15 MB).'); });
+  await up.run([{ name: 'photo-fake.jpg', type: 'image/jpeg', size: 2000 }]);
+  const msg = 'photo-fake.jpg: This file could not be read as a picture: use JPG, PNG or WebP.';
+  assert.deepStrictEqual(up.did.map((d) => d[0]), ['refresh', 'toast', 'secError']);
+  assert.deepStrictEqual(up.did[1], ['toast', msg, 'error']);
+  assert.deepStrictEqual(up.did[2], ['secError', 'photos', msg]);
+  const [en, ar] = up.S['pm.photoUnreadable'];
+  assert.match(en, /could not be read as a picture: use JPG, PNG or WebP/);
+  assert.match(ar, /JPG أو PNG أو WebP/);
+  assert.doesNotMatch(ar, /محل/);
+});
+
+test('#14 Photos: another refusal shows the server\'s words; good photos before it are saved and said so', async () => {
+  let n = 0;
+  const up = photoUpload(async () => {
+    n += 1;
+    if (n === 2) throw refused('tooManyPhotos', 'Up to 12 photos.');
+    return { id: 'kidstee', photos: [{ id: 'a' }] };
+  });
+  await up.run([{ name: 'a.jpg', type: 'image/jpeg', size: 2000 }, { name: 'b.png', type: 'image/png', size: 2000 }]);
+  assert.deepStrictEqual(up.did.filter((d) => d[0] !== 'put').map((d) => d.slice(0, 2)), [['refresh', 'photos'], ['toast', 'Photos saved'], ['toast', 'b.png: Up to 12 photos.'], ['secError', 'photos']]);
+  // All good: only "Photos saved".
+  const ok = photoUpload(async () => ({ id: 'kidstee', photos: [{ id: 'a' }] }));
+  await ok.run([{ name: 'a.jpg', type: 'image/jpeg', size: 2000 }]);
+  assert.deepStrictEqual(ok.did.filter((d) => d[0] === 'toast' || d[0] === 'secError'), [['toast', 'Photos saved', '']]);
+});

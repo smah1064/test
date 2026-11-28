@@ -1856,6 +1856,14 @@
         </li>`;
       }).join('')}</ol>` : `<p class="muted small">${esc(t('pm.noPhotos'))}</p>`}`;
   }
+  /**
+   * What to say when the server refuses a photo: a file that isn't really a picture (a text file renamed .jpg, a broken
+   * or half-downloaded photo: the server's badPhoto) in plain words, anything else as the server said it. QA 28 Nov (#14).
+   */
+  function photoFailText(name, e) {
+    const why = e && e.code === 'badPhoto' ? t('pm.photoUnreadable') : (e && e.message) || '';
+    return name ? `${name}: ${why}` : why;
+  }
   async function uploadPhotos(files) {
     const P = S.P;
     const max = (S.data && S.data.maxPhotos) || 12;
@@ -1870,6 +1878,7 @@
     const go = ok.slice(0, Math.max(0, room));
     secError('photos', '');
     let saved = 0;
+    let failed = '';
     for (let i = 0; i < go.length; i += 1) {
       if (msgEl()) msgEl().textContent = t('pm.uploading', { i: POD.num(i + 1), n: POD.num(go.length) });
       try {
@@ -1880,7 +1889,7 @@
       } catch (e) {
         // (Each photo sent for an owner's approval: the next one goes too.)
         if (sentForApproval(e)) continue;
-        secError('photos', `${go[i].name}: ${e.message}`);
+        failed = photoFailText(go[i].name, e);
         break;
       }
     }
@@ -1888,6 +1897,11 @@
       refreshEdit('photos');
       // ("Saved" only for photos really added: ones sent for approval were said so already.)
       if (saved) toast(t('pm.photosDone'));
+    }
+    // (After the section is drawn again, or the redraw would wipe it: a refused file used to leave the page silent.)
+    if (failed) {
+      toast(failed, 'error');
+      if (S.view === 'edit') secError('photos', failed);
     }
     reloadLater();
   }
