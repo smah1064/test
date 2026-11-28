@@ -21,8 +21,17 @@ Issue 30 holds only his first decision ("both").
 - Wording: «واتساب», never «واتسابي», with the WhatsApp logo beside the word, site-wide (issue 37).
 - The free-delivery line ("950 left for free delivery") should sit at the top of the cart.
 
+- **A part payment that is never completed stays as credit** (not sent back).
+- **Credit is kept against the customer's mobile number and shown as a wallet in their account**; it comes off the
+  next order by itself (`wallet.js` draws the account mock-up; state `credit` draws the checkout line).
+- The English WhatsApp button keeps "my" ("Send the order link to my WhatsApp"); only the Arabic loses «ـي».
+- His rule's exception, confirmed: routine checks keep reporting faults without asking; everything else waits.
+- **Sending this to the main chat: "not yet"** (28 Nov, evening).
+
+Points to raise when it is built (the UI/UX chat's, not decided by the owner): credit should be spendable only when
+signed in, or anyone typing another person's mobile number at checkout could use their credit; credit larger than
+the next order leaves the rest in the wallet; no expiry was mentioned.
+
 ## Still open with the owner
 
-Which payment company; whether a part payment that is never completed goes back or becomes credit; where a
-customer's credit is kept (mobile number or account); the English wording of the WhatsApp button; whether this may
-be sent to the main chat.
+Which payment company.

@@ -22,6 +22,12 @@
     };
     f.addEventListener('change', label); new MutationObserver(label).observe(total, { childList: true, characterData: true, subtree: true }); label();
     if (STATE === 'transfer') { f.querySelector('input[value="transfer"]').checked = true; label(); }
+    if (STATE === 'credit') setTimeout(function () {
+      var tl = total.closest('.line'); if (!tl || document.getElementById('pm-credit')) return;
+      var c = document.createElement('div'); c.className = 'line'; c.id = 'pm-credit';
+      c.innerHTML = '<span>' + T('رصيد محفظتك', 'Your wallet credit') + '</span><span style="color:#15803d;font-weight:700">' + T('− ٢٥ ج.م.', '− EGP 25') + '</span>';
+      tl.parentNode.insertBefore(c, tl); total.textContent = T('٦٠٠ ج.م.', 'EGP 600');
+    }, 1500);
     return true;
   }
   function order() {
