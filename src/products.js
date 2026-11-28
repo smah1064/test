@@ -1899,6 +1899,15 @@ const FOLDED_COVER = sv(
     shadowRect(FOLD_A6.x, FOLD_A6.y, FOLD_A6.w, FOLD_A6.h) + paperRect(FOLD_A6) +
     '<path d="M141.5 101 V409" stroke="{{S}}" stroke-width="3"/>'
 );
+// The same card opening from the right (the `fold` option's Arabic choice): the fold is the cover's right edge and
+// the back half peeks out on the left; inside, the printed page is the left-hand one. (`rtlArt`, as booklets.)
+const FOLDED_COVER_RTL = sv(
+  ENVELOPE_BEHIND +
+    '<path d="M140 100 L104 118 L104 428 L140 410 Z" fill="{{S}}" stroke="{{L}}" stroke-width="2" stroke-linejoin="round"/>' +
+    shadowRect(FOLD_A6.x, FOLD_A6.y, FOLD_A6.w, FOLD_A6.h) + paperRect(FOLD_A6) +
+    '<path d="M358.5 101 V409" stroke="{{S}}" stroke-width="3"/>'
+);
+const FOLD_IN_RTL = { ...FOLD_IN, x: 40 };
 // Gift vouchers: 21 × 10 cm.
 const VOUCHER = { x: 40, y: 200, w: 420, h: 200, rx: 4 };
 // Bookmarks: 5 × 15 cm, with a punched hole and a tassel.
@@ -1923,7 +1932,7 @@ const TRIFOLD_SVG = sv(
 // The panel that tucks inside is 2 mm narrower than the other two (owner, 28 Nov 2026), and which one it is
 // depends on which way the brochure opens (the `fold` option): English, the cover is the right-hand third of the
 // outside and the sheet is 97 | 100 | 100 mm; Arabic, the cover is the left-hand third and it is 100 | 100 | 97.
-// The inside is the mirror of the outside. `overlay` / `folds` / `readyZone` are the English ones, the *Rtl ones
+// The inside is the mirror of the outside. `overlay` / `folds` / `readyZone` are the English ones, `rtlArt` holds
 // the Arabic ones; a design saved before the choice existed keeps equal thirds in its printer's sheet.
 const TRIFOLD_MM = 297;
 const TRIFOLD_NARROW = [97, 197]; // fold lines, mm from the left, when the narrow panel is the left one
@@ -1938,11 +1947,16 @@ const trifoldFolds = (mm) => {
 };
 const TRIFOLD_FOLDS_NARROW_LEFT = trifoldFolds(TRIFOLD_NARROW);
 const TRIFOLD_FOLDS_NARROW_RIGHT = trifoldFolds(TRIFOLD_WIDE);
+// The plain fields are the English brochure; `rtlArt` holds what changes for the Arabic one (as booklets and cards).
 const trifoldSide = (outside) => ({
   overlay: outside ? TRIFOLD_FOLDS_NARROW_LEFT : TRIFOLD_FOLDS_NARROW_RIGHT,
-  overlayRtl: outside ? TRIFOLD_FOLDS_NARROW_RIGHT : TRIFOLD_FOLDS_NARROW_LEFT,
   folds: (outside ? TRIFOLD_NARROW : TRIFOLD_WIDE).map((v) => v / TRIFOLD_MM),
-  foldsRtl: (outside ? TRIFOLD_WIDE : TRIFOLD_NARROW).map((v) => v / TRIFOLD_MM),
+  printArea: { ...TRIFOLD, ...(outside ? TRIFOLD_COVER : {}) },
+  rtlArt: {
+    overlay: outside ? TRIFOLD_FOLDS_NARROW_RIGHT : TRIFOLD_FOLDS_NARROW_LEFT,
+    folds: (outside ? TRIFOLD_WIDE : TRIFOLD_NARROW).map((v) => v / TRIFOLD_MM),
+    printArea: { ...TRIFOLD, ...(outside ? { readyZone: TRIFOLD_COVER.readyZoneRtl } : {}) },
+  },
 });
 const TRIFOLD_FOLDS = sv(
   '<path d="M180 150 V447 M320 150 V447" stroke="#7d838c" stroke-width="1.5" stroke-dasharray="7 6" opacity=".8"/>' +
@@ -2127,7 +2141,7 @@ PRODUCTS.push(
     colors: CARD_STOCK,
     sizes: qty([['1', '1 card + envelope', 'كارت واحد + ظرف', -140, SMALL], ['10', '10 cards + envelopes', '10 كروت + ظروف', 0], ['25', '25 cards + envelopes', '25 كارت + ظروف', 200], ['50', '50 cards + envelopes', '50 كارت + ظروف', 500], ['100', '100 cards + envelopes', '100 كارت + ظروف', 1000]]),
     sides: [
-      { id: 'front', name: t('Cover', 'الغلاف'), svg: FOLDED_COVER, printArea: { ...FOLD_A6 }, printWidthIn: cmIn(10.5) },
+      { id: 'front', name: t('Cover', 'الغلاف'), svg: FOLDED_COVER, rtlArt: { svg: FOLDED_COVER_RTL }, printArea: { ...FOLD_A6 }, printWidthIn: cmIn(10.5) },
       {
         id: 'back',
         name: t('Inside', 'من جوه'),
@@ -2138,6 +2152,16 @@ PRODUCTS.push(
         ),
         overlay: sv('<defs><linearGradient id="fold" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><rect x="250" y="150" width="16" height="296" fill="url(#fold)"/>'),
         printArea: { ...FOLD_IN },
+        // Opening from the right: the printed page is the inside LEFT one.
+        rtlArt: {
+          svg: sv(
+            '<rect x="46" y="158" width="420" height="296" fill="#000" opacity=".1"/>' +
+              '<rect x="250" y="150" width="210" height="296" fill="{{S}}" stroke="{{L}}" stroke-width="2"/>' +
+              paperRect(FOLD_IN_RTL, 2) + '<path d="M250 150 V446" stroke="{{L}}" stroke-width="2"/>'
+          ),
+          overlay: sv('<defs><linearGradient id="foldr" x1="1" x2="0"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><rect x="234" y="150" width="16" height="296" fill="url(#foldr)"/>'),
+          printArea: { ...FOLD_IN_RTL },
+        },
         printWidthIn: cmIn(10.5),
       },
     ],
@@ -2196,8 +2220,8 @@ PRODUCTS.push(
     colors: [{ id: 'satin', name: t('Satin white', 'أبيض ساتان'), hex: '#ffffff' }, { id: 'gloss', name: t('Glossy white', 'أبيض لامع'), hex: '#ffffff' }],
     sizes: qty([['1', '1 brochure', 'بروشور واحد', -475, SMALL], ['10', '10 brochures', '10 بروشورات', -400, SMALL], ['25', '25 brochures', '25 بروشور', -340, SMALL], ['100', '100 brochures', '100 بروشور', 0], ['250', '250 brochures', '250 بروشور', 350], ['500', '500 brochures', '500 بروشور', 750], ['1000', '1000 brochures', '1000 بروشور', 1400]]),
     sides: [
-      { id: 'front', name: t('Outside', 'من بره'), svg: TRIFOLD_SVG, ...trifoldSide(true), printArea: { ...TRIFOLD, ...TRIFOLD_COVER }, printWidthIn: cmIn(29.7) },
-      { id: 'back', name: t('Inside', 'من جوه'), svg: TRIFOLD_SVG, ...trifoldSide(false), printArea: { ...TRIFOLD }, printWidthIn: cmIn(29.7) },
+      { id: 'front', name: t('Outside', 'من بره'), svg: TRIFOLD_SVG, ...trifoldSide(true), printWidthIn: cmIn(29.7) },
+      { id: 'back', name: t('Inside', 'من جوه'), svg: TRIFOLD_SVG, ...trifoldSide(false), printWidthIn: cmIn(29.7) },
     ],
     cardArt: withArt(
       '<rect x="40" y="150" width="140" height="297" fill="#e7f5ff"/><rect x="180" y="150" width="140" height="297" fill="#ffffff"/><rect x="320" y="150" width="140" height="297" fill="#1c7ed6"/>' +
