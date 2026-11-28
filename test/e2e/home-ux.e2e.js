@@ -86,8 +86,8 @@ const readStrip = () => {
 };
 
 const LAUNCH = {
-  ar: [['ادفع مقدّمًا', 'كارت، فودافون كاش، إنستاباي'], ['ضمان ٧ أيام', 'نطبعهالك تاني أو ترجعلك فلوسك'], ['توصيل خلال يومين', 'بالسريع، أو ٥ أيام للعادي'], ['هتشوف البروفة', 'قبل ما نطبع']],
-  en: [['Pay in advance', 'Card, Vodafone Cash or InstaPay'], ['7-day guarantee', 'Reprint or your money back'], ['Delivery in 2 days', 'Express, or 5 days standard'], ['You see the proof', 'before we print']],
+  ar: [['ادفع مقدّمًا', 'كارت، فودافون كاش، إنستاباي'], ['ضمان ٧ أيام', 'نعملهالك تاني أو ترجعلك فلوسك'], ['توصيل خلال يومين', 'بالسريع، أو ٥ أيام للعادي'], ['هتشوف البروفة', 'قبل ما نطبع']],
+  en: [['Pay in advance', 'Card, Vodafone Cash or InstaPay'], ['7-day guarantee', 'Made again or your money back'], ['Delivery in 2 days', 'Express, or 5 days standard'], ['You see the proof', 'before we print']],
 };
 const TODAY = {
   ar: [['توصيل لكل محافظات مصر', 'وسريع خلال يومين عمل'], ['بتشوف البروفة', 'قبل ما نطبع'], ['من قطعة واحدة', 'لحد آلاف'], ['دفع آمن', 'والسعر واضح من الأول']],
