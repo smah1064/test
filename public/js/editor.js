@@ -160,6 +160,16 @@
     const left = POD.lang === 'en' && bind.choices.find((c) => c.id === 'left');
     st.options = { ...(st.options || {}), binding: (left || bind.choices[0]).id };
   }
+  /**
+   * Folded cards and brochures (owner, 28 Nov): which way the piece opens is chosen the same way, once, from the
+   * shop's language (Arabic opens from the right, English from the left), and stays as chosen.
+   */
+  function seedFold(product = st.product) {
+    const fold = (product.options || []).find((o) => o.id === 'fold');
+    if (!fold || fold.choices.some((c) => c.id === (st.options || {}).fold)) return;
+    const left = POD.lang === 'en' && fold.choices.find((c) => c.id === 'left');
+    st.options = { ...(st.options || {}), fold: (left || fold.choices[0]).id };
+  }
 
   const st = {
     product: products.find((p) => p.id === params.get('product')) || insteadOf || products[0],
@@ -372,6 +382,7 @@
   st.colorId = canPick(st.product.colors.find((c) => c.id === st.colorId)) ? st.colorId : firstPick(st.product.colors).id;
   if (libraryDesign) st.openedColor = st.colorId; // (the colour a ready design was opened in: see above)
   seedBinding(); // a new booklet: bound on the side its language reads from
+  seedFold(); // a new folded card or brochure: opens the way its language reads
   // A ready design no longer in the shop: said only when the customer's own version of it isn't here.
   if (libraryError && !restoredDraft) toast(libraryError.status === 404 ? tEd('ed.designGone') : libraryError.message, 'error');
   if (!params.get('design') && canPick(st.product.sizes.find((z) => z.id === params.get('size')))) {
@@ -1408,7 +1419,8 @@
   let mockupToken = 0;
   /** Booklets bound on the right (Arabic): the covers drawn with the staples on the other edge. */
   const rightBound = () => {
-    const bind = (st.product.options || []).find((o) => o.id === 'binding');
+    // (Also a card or brochure that opens from the right: its `fold` option. Owner, 28 Nov.)
+    const bind = (st.product.options || []).find((o) => o.id === 'binding' || o.id === 'fold');
     return Boolean(bind && chosenOption(bind).id === 'right');
   };
   async function applyMockup(sideId = st.side) {
@@ -1741,9 +1753,23 @@
   }
   /** Where a new thing goes: the product's part for designs (a brochure's cover panel, a folder's front, a wall
    *  calendar's top half), or the whole print area. New text is sized for it too (QA 28 Nov). */
+  /**
+   * A product with a fold choice (brochures): the part designs go on, for the way it opens (its cover panel), or
+   * null where the side has none. Undefined for every other product (they go by language, as before).
+   */
+  function foldZone(sideId = st.side) {
+    if (!(st.product.options || []).some((o) => o.id === 'fold')) return undefined;
+    const base = baseSide(sideId) || {};
+    const full = base.printArea || {};
+    if (!rightBound()) return full.readyZone || null;
+    const v = base.rtlArt && base.rtlArt.printArea;
+    return (v ? v.readyZone : full.readyZoneRtl) || null;
+  }
   function newThingArea() {
     const full = area();
-    const z = full.readyZone ? (POD.lang === 'ar' && full.readyZoneRtl ? full.readyZoneRtl : full.readyZone) : null;
+    // A product with a fold choice (brochures): the cover panel of the way it opens; others by the page's language.
+    const byFold = foldZone();
+    const z = byFold !== undefined ? byFold : full.readyZone ? (POD.lang === 'ar' && full.readyZoneRtl ? full.readyZoneRtl : full.readyZone) : null;
     if (!z) return full;
     // The part inside the safe line (QA 28 Nov: a brochure's cover is the sheet's outer panel, so a headline centred
     // on the whole panel reached past the green line on its outer side).
@@ -2022,7 +2048,7 @@
     // Blanks ({Name}…) show sample details until a name list is loaded (owner's go 26 Nov): each such text keeps its
     // blanks (fieldSrc), so a name list loaded later still fills it.
     const sampled = !st.mergeList && D.sampledTemplate ? D.sampledTemplate(tpl) : null;
-    const objs = await D.buildTemplate(sampled ? sampled.tpl : tpl, area(), inkFor(surfaceHex()), { inset: rects().sf });
+    const objs = await D.buildTemplate(sampled ? sampled.tpl : tpl, foldZone() !== undefined ? { ...area(), zone: foldZone() } : area(), inkFor(surfaceHex()), { inset: rects().sf });
     if (!objs.length) return;
     if (sampled) for (const o of objs) if (isText(o) && sampled.fieldSrc.has(o.text)) o.set({ fieldSrc: sampled.fieldSrc.get(o.text), placeholder: o.text });
     // A ready design's drawing: its box hugs its pieces, not the whole quote's frame (QA 28 Nov: the Santa's handles
@@ -4473,7 +4499,7 @@
     renderOptions();
     refreshChrome();
     // The binding moves the staples on the cover drawing.
-    if (b.dataset.opt === 'binding') applyMockup();
+    if (b.dataset.opt === 'binding' || b.dataset.opt === 'fold') applyMockup();
   });
   $('method-pill').addEventListener('click', (e) => {
     const b = e.target.closest('[data-method]');
@@ -4881,6 +4907,7 @@
     const optionsBefore = st.options;
     st.options = {}; // options belong to a product
     seedBinding(next);
+    seedFold(next);
     cancelCrop();
     commit();
     const oldInk = inkFor(surfaceHex()); // (the new product may not have this colour: dark text then follows it)
@@ -7812,7 +7839,9 @@
     }
     if (st.side !== original) await showSide(original);
     canvas.requestRenderAll();
-    window.POD_PREVIEW.open({ product: st.product, color: color(), sides, startSide: hostOf(original), viewScale: POD.sizeView(st.product, st.sizeId), ...(flip ? { flip } : {}) });
+    // (A card that opens from the right stands hinged on its right edge in 3D.)
+    const shown = rightBound() && st.product.model && st.product.model.type === 'foldcard' ? { ...st.product, model: { ...st.product.model, hinge: 'right' } } : st.product;
+    window.POD_PREVIEW.open({ product: shown, color: color(), sides, startSide: hostOf(original), viewScale: POD.sizeView(st.product, st.sizeId), ...(flip ? { flip } : {}) });
   }));
 
   $('preview-open-m').addEventListener('click', () => $('preview-open').click());

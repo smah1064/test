@@ -538,6 +538,8 @@
    * layouts led by Arabic text (Arabic folders and brochures open the other way).
    */
   function readyArea(area, tpl) {
+    // (The editor says which part itself where the product has a fold choice: `zone`, or null for the whole area.)
+    if (area && area.zone !== undefined) return area.zone ? { x: area.x + area.w * area.zone.x, y: area.y + area.h * area.zone.y, w: area.w * area.zone.w, h: area.h * area.zone.h } : area;
     if (!area || !area.readyZone) return area;
     // (The biggest text with letters leads: a year or a number says nothing about the language.)
     const texts = ((tpl && tpl.items) || []).filter((i) => i.kind === 'text' && (/[A-Za-z]/.test(i.text || '') || ARABIC_RE.test(i.text || '')));
