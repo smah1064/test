@@ -107,4 +107,15 @@ test('a house with no price for the product: the job is on its account at 0, mar
   assert.strictEqual(acc.jobs[0].priced, false);
   const row = (await admin('/api/admin/accounts')).json.orders.find((o) => o.number === order.number);
   assert.notStrictEqual(row.items[0].costSource, 'house');
+  // The list says the house has a job without a price; a price for one size is accepted (with its sizes offered).
+  assert.strictEqual((await admin('/api/admin/parties')).json.parties.find((p) => p.id === `h-${h.id}`).unpriced, 1);
+  const offered = (await admin(`/api/admin/houses/${h.id}/prices`)).json.products.find((p) => p.id === 'mug');
+  assert.ok(offered.sizes.length && offered.sizes[0].label, JSON.stringify(offered));
+  const one = await admin(`/api/admin/houses/${h.id}/prices`, 'PUT', { prices: [{ productId: 'mug', sizeId: offered.sizes[0].id, first: 70 }] });
+  assert.strictEqual(one.status, 200, one.text);
+  // Its cost set, with a note; the note sent empty clears it.
+  const set = await admin(`/api/admin/job-charges/${acc.jobs[0].id}`, 'PATCH', { amount: 70, note: 'priced later' });
+  assert.strictEqual(set.json.note, 'priced later');
+  assert.strictEqual((await admin(`/api/admin/job-charges/${acc.jobs[0].id}`, 'PATCH', { amount: 70, note: '' })).json.note, undefined);
+  assert.strictEqual((await admin('/api/admin/parties')).json.parties.find((p) => p.id === `h-${h.id}`).unpriced, 0);
 });

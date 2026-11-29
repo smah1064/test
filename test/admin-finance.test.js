@@ -213,6 +213,51 @@ test('phone numbers typed in Arabic digits reach the server as 0-9 (it keeps onl
   assert.strictEqual(H.digitsOnly('+20 100-123-4567'), '+201001234567');
 });
 
+test('a house\'s price list: one line per product and size, a line changed in its place, a line removed', () => {
+  const list = [{ productId: 'tshirt', sizeId: null, first: 85, extra: 45 }, { productId: 'mug', sizeId: null, first: 60, extra: 0 }];
+  assert.strictEqual(H.priceKey(list[0]), 'tshirt|*');
+  assert.strictEqual(H.priceKey({ productId: 'tshirt', sizeId: 'XL' }), 'tshirt|XL');
+  // Added at the end; a size of its own is another line.
+  assert.deepStrictEqual(H.putPrice(list, { productId: 'tshirt', sizeId: 'XL', first: 95 }).prices.map(H.priceKey), ['tshirt|*', 'mug|*', 'tshirt|XL']);
+  assert.strictEqual(H.putPrice(list, { productId: 'tshirt', sizeId: 'XL', first: 95 }).prices[2].extra, 0, 'no extra side price: 0');
+  // The same product and size twice: no.
+  assert.deepStrictEqual(H.putPrice(list, { productId: 'mug', sizeId: '', first: 70 }), { error: 'fin.hp.e.dup' });
+  // Changed: in its place; changed to another size: still one line per product and size.
+  assert.deepStrictEqual(H.putPrice(list, { productId: 'tshirt', sizeId: null, first: 90, extra: 40 }, 'tshirt|*').prices, [{ productId: 'tshirt', sizeId: null, first: 90, extra: 40 }, list[1]]);
+  assert.deepStrictEqual(H.putPrice(list, { productId: 'tshirt', sizeId: 'M', first: 90 }, 'tshirt|*').prices.map(H.priceKey), ['tshirt|M', 'mug|*']);
+  assert.deepStrictEqual(H.putPrice(list, { productId: 'mug', sizeId: null, first: 90 }, 'tshirt|*'), { error: 'fin.hp.e.dup' });
+  assert.deepStrictEqual(H.dropPrice(list, 'mug|*'), [list[0]]);
+  // What the server takes, as it is sent.
+  const server = require('../src/finance');
+  const products = [{ id: 'tshirt', sizes: [{ id: 'M' }, { id: 'XL' }] }, { id: 'mug', sizes: [] }];
+  assert.deepStrictEqual(server.cleanHousePrices(H.putPrice(list, { productId: 'tshirt', sizeId: 'XL', first: 95, extra: 50 }).prices, { products }).prices, H.putPrice(list, { productId: 'tshirt', sizeId: 'XL', first: 95, extra: 50 }).prices);
+});
+
+test('a job\'s cost from the price list, as the server makes it: its size\'s line, else the product\'s line', () => {
+  const prices = [{ productId: 'tshirt', sizeId: null, first: 85, extra: 45 }, { productId: 'tshirt', sizeId: 'XL', first: 95, extra: 50 }, { productId: 'mug', sizeId: null, first: 60, extra: 0 }];
+  assert.strictEqual(H.listPriceFor(prices, { productId: 'tshirt', text: 'تيشيرت كلاسيك M', sides: 1, pieces: 1 }), 85);
+  assert.strictEqual(H.listPriceFor(prices, { productId: 'tshirt', text: 'تيشيرت كلاسيك XL', sides: 2, pieces: 3 }), 435, '(95 + 50) × 3');
+  assert.strictEqual(H.listPriceFor(prices, { productId: 'mug', text: 'مج سيراميك 11oz', sides: 2, pieces: 1 }), 60);
+  assert.strictEqual(H.listPriceFor(prices, { productId: 'hoodie', text: 'هودي L', sides: 1, pieces: 1 }), null);
+  const server = require('../src/finance');
+  for (const [sides, pieces] of [[1, 1], [2, 1], [3, 25]]) assert.strictEqual(H.jobAmount(prices[0], sides, pieces), server.jobAmount(prices[0], sides, pieces));
+});
+
+test('a house\'s jobs: where each is (an item sent again is back from its earlier trip), what lacks a price; this month', () => {
+  const jobs = [
+    { id: 'j4', itemId: 'i1', date: '2026-11-28', amount: 0, priced: true, redo: true, houseState: 'away', itemStatus: 'queued' },
+    { id: 'j3', itemId: 'i2', date: '2026-11-27', amount: 0, priced: false, houseState: 'away' },
+    { id: 'j2', itemId: 'i3', date: '2026-11-20', amount: 165, priced: true, houseState: null, itemStatus: 'shipped' },
+    { id: 'j1', itemId: 'i1', date: '2026-10-30', amount: 85, priced: true, houseState: 'away' },
+  ];
+  assert.deepStrictEqual(H.jobRows(jobs).map((j) => [j.id, j.state, j.noPrice]), [['j4', 'away', false], ['j3', 'away', true], ['j2', 'back', false], ['j1', 'back', false]]);
+  assert.deepStrictEqual(H.houseMonth(jobs, '2026-11-29'), { count: 3, cost: 165 });
+  assert.deepStrictEqual(H.houseMonth([], '2026-11-29'), { count: 0, cost: 0 });
+  assert.strictEqual(H.needsPrice({ kind: 'house', unpriced: 2 }), true);
+  assert.strictEqual(H.needsPrice({ kind: 'house', unpriced: 0 }), false);
+  assert.strictEqual(H.needsPrice({ kind: 'supplier', unpriced: 1 }), false);
+});
+
 // ---------- The words ----------
 const pairs = Object.entries(WORDS);
 test('the words: every text in English and Egyptian Arabic, with the same {placeholders}', () => {
@@ -252,9 +297,10 @@ test('every words key the screens ask for is there (the families made from a key
     'fin.pl.k': ['cash', 'bank', 'wallet', 'instapay'],
     'fin.r': ['capital', 'income', 'drawings', 'fees'], 'fin.ct': ['short', 'over'],
     'fin.late': ['one', 'two', 'few', 'many'], 'fin.f.terms': ['one', 'two', 'few', 'many'],
+    'fin.j.sides': ['one', 'two', 'few', 'many'], 'fin.j.pieces': ['one', 'two', 'few', 'many'], 'fin.j': ['away', 'back'],
   };
   for (const [base, ends] of Object.entries(families)) for (const e of ends) used.add(`${base}.${e}`);
-  for (const k of ['fin.late', 'fin.f.terms', 'fin.a.owe', 'fin.a.ahead', 'fin.a.bought', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct']) used.delete(k);
+  for (const k of ['fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.a.bought', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct']) used.delete(k);
   const missing = [...used].filter((k) => !WORDS[k]);
   assert.deepStrictEqual(missing, []);
   // (And the shared ones it borrows.)

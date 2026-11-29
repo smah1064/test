@@ -6,11 +6,14 @@
 // running balance; Excel downloads; WhatsApp and Print / PDF ask the server for a link; the cash book shows the cash box
 // going down; a transfer between places; Management changes the limit; a Finance member's payment over the limit says it
 // waits for approval and the balance stays; Operations doesn't see the two screens; a phone (360 px) never scrolls
-// sideways; Arabic and English. FIN_SHOTS=<dir> saves screenshots there (1366 and 360 px).
+// sideways; Arabic and English. Part 2: Management sets a printing house's price list; a job sent to the house goes on
+// its account at the list price, one without a price waits for its cost; costs put right from the job's dialog; the
+// house's account on a phone. FIN_SHOTS=<dir> saves screenshots there (1366 and 360 px).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab, switchLang } = require('./helpers');
 
 const SHOTS = process.env.FIN_SHOTS || '';
@@ -478,3 +481,215 @@ for (const lang of ['ar', 'en']) {
     await ctx.close();
   });
 }
+
+// ---------- Part 2: a printing house's price list and the jobs sent to it ----------
+const pngs = {};
+const png = (w, h) => (pngs[`${w}x${h}`] ||= sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 30, b: 60, alpha: 1 } } }).png().toBuffer());
+/** A real order of one finished design (a mug or a T-shirt), approved at checkout as customers do. */
+async function orderOf(productId) {
+  const spec = productId === 'mug' ? { productId, color: 'white', size: '11oz' } : { productId, color: 'black', size: 'M' };
+  const r = await (await post('/api/designs', { ...spec, sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi' }] } } } })).json();
+  for (const name of r.files) {
+    const body = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.includes('print') ? await (productId === 'mug' ? png(2590, 1049) : png(3600, 4800)) : await png(60, 72);
+    const up = await fetch(`${srv.base}/api/designs/${r.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body });
+    assert.strictEqual(up.status, 204);
+  }
+  assert.strictEqual((await fetch(`${srv.base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } })).status, 200);
+  const q = await (await post('/api/cart/quote', { designIds: [r.id] })).json();
+  const proof = await (await fetch(`${srv.base}/api/designs/${r.id}/proof`)).json();
+  const o = await post('/api/orders', { customer: { name: 'ليلى سمير', phone: '01055556666', governorate: 'cairo', city: 'المعادي', address: '3 شارع 9' }, designIds: [r.id], expectedTotal: q.total, approvals: { [r.id]: { proofHash: proof.proofHash } } });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  return o.json();
+}
+const HOUSE = 'مطبعة الشروق';
+const house = { id: null };
+const jobRow = (page, orderNo) => page.locator('#tab-parties [data-fin-jobs] .fin-jrow', { hasText: orderNo });
+
+test('Management (Arabic, computer): a printing house\'s price list; a job sent goes on its account at the list price; costs put right from the job', async (t) => {
+  house.id = (await asOwner('/api/admin/houses', 'POST', { name: HOUSE, whatsapp: '01223334455' })).id;
+  const { ctx, page } = await signIn('owner', { lang: 'ar', width: 1366 });
+  await goTab(page, 'parties');
+  await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
+  await page.click(`#tab-parties [data-fin-party="h-${house.id}"] .fin-name`);
+  await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="h-${house.id}"]`);
+  assert.strictEqual(await page.isVisible('#tab-parties [data-fin-noprices]'), true, 'no prices yet: said');
+  assert.match(await page.textContent('#tab-parties [data-fin-jobs]'), /لسه ما اتبعتلهاش شغل/);
+  assert.match(await page.textContent('#tab-parties [data-fin-prices] .fin-card-note'), /تكلفته بتتسجل على حسابها من القايمة دي لوحدها/);
+  assert.strictEqual(await tileText(page, 'jobsMonth'), await page.evaluate(() => POD.num(0)));
+
+  // A new price: mugs, every size, 80 for the first side and 45 for each extra (typed in Arabic digits).
+  await page.click('#tab-parties [data-fin="price-new"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  await page.selectOption(dlg('productId'), 'mug');
+  assert.strictEqual(await page.$eval(dlg('sizeId'), (s) => s.options[0].textContent), 'كل المقاسات', '«every size» first');
+  assert.strictEqual(await page.inputValue(dlg('sizeId')), '');
+  await page.fill(dlg('first'), '٨٠');
+  await page.fill(dlg('extra'), '45');
+  await page.waitForSelector('dialog.fin-dlg [data-fin-example]');
+  assert.ok((await page.textContent('dialog.fin-dlg [data-fin-example]')).includes(await money(page, 125)));
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await waitToast(page, /السعر اتحفظ/);
+  const mugRow = page.locator('#tab-parties [data-fin-price="mug|*"]');
+  assert.match(await mugRow.textContent(), /مج سيراميك/);
+  assert.match(await mugRow.textContent(), /كل المقاسات/);
+  assert.ok((await mugRow.textContent()).includes(await money(page, 80)));
+  // Changed: 85 for the first side.
+  await page.click('#tab-parties [data-fin="price"][data-key="mug|*"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  assert.strictEqual(await page.inputValue(dlg('first')), '80');
+  await page.fill(dlg('first'), '85');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await page.waitForFunction((v) => document.querySelector('#tab-parties [data-fin-price="mug|*"]').textContent.includes(v), await money(page, 85));
+  // The same product and size twice: said in the dialog, nothing sent.
+  await page.click('#tab-parties [data-fin="price-new"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  await page.selectOption(dlg('productId'), 'mug');
+  await page.fill(dlg('first'), '90');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg [data-err]:not([hidden])');
+  assert.match(await page.textContent('dialog.fin-dlg [data-err]'), /ليه سعر بالمقاس ده خلاص/);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  // A line added, then removed.
+  await page.click('#tab-parties [data-fin="price-new"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  await page.selectOption(dlg('productId'), 'tshirt');
+  await page.fill(dlg('first'), '70');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await page.waitForSelector('#tab-parties [data-fin-price="tshirt|*"]');
+  assert.strictEqual((await page.textContent('#tab-parties [data-fin-price="tshirt|*"] td:nth-child(4)')).trim(), '—', 'no extra side price');
+  await page.click('#tab-parties [data-fin="price"][data-key="tshirt|*"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  await page.click('dialog.fin-dlg [data-fin-drop]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await waitToast(page, /السعر اتشال/);
+  await page.waitForSelector('#tab-parties [data-fin-price="tshirt|*"]', { state: 'detached' });
+  assert.deepStrictEqual((await asOwner(`/api/admin/houses/${house.id}/prices`, 'GET')).prices, [{ productId: 'mug', sizeId: null, first: 85, extra: 45 }], 'the whole list saved');
+
+  // Two jobs sent to the house: a mug (on the list: 85) and a T-shirt (no price on the list).
+  const mug = await orderOf('mug');
+  const tee = await orderOf('tshirt');
+  for (const o of [mug, tee]) await asOwner(`/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['pdf'] });
+  // The list: a house with jobs without a price is tagged (when the server counts them for the list).
+  await page.click('#tab-parties [data-fin="back"]');
+  await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
+  const listed = (await asOwner('/api/admin/parties', 'GET')).parties.find((p) => p.id === `h-${house.id}`);
+  if (listed.unpriced === undefined) t.diagnostic('GET /api/admin/parties has no `unpriced` count yet: the list\'s «شغل من غير سعر» tag is not checked');
+  else {
+    assert.strictEqual(await page.textContent(`#tab-parties [data-fin-party="h-${house.id}"] [data-fin-unpriced]`), 'شغل من غير سعر');
+    assert.strictEqual(await page.locator('#tab-parties [data-fin-unpriced]').count(), 1, 'only that house');
+  }
+  await page.click(`#tab-parties [data-fin-party="h-${house.id}"] .fin-name`);
+  await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="h-${house.id}"] [data-fin-job]`);
+  // Newest first: the T-shirt without a price (amber, no cost yet), then the mug at the list price, both at the house.
+  const nos = await page.$$eval('#tab-parties [data-fin-jobs] .fin-jrow .fin-job-head b', (bs) => bs.map((b) => b.textContent.replace(/[\u2066-\u2069]/g, '')));
+  assert.deepStrictEqual(nos, [tee.number, mug.number]);
+  assert.strictEqual(await jobRow(page, tee.number).locator('[data-fin-noprice]').textContent(), 'من غير سعر: حدده');
+  assert.strictEqual((await jobRow(page, tee.number).locator('[data-fin-cost]').textContent()).trim(), '—');
+  assert.strictEqual(await jobRow(page, mug.number).locator('[data-fin-cost]').textContent(), await money(page, 85));
+  assert.match(await jobRow(page, mug.number).textContent(), /عندها/);
+  assert.match(await jobRow(page, mug.number).textContent(), /مج سيراميك 11oz، وش واحد/);
+  assert.strictEqual(await jobRow(page, mug.number).locator('[data-fin-noprice]').count(), 0);
+  assert.strictEqual(await tileText(page, 'balance'), await money(page, 85));
+  assert.strictEqual(await tileText(page, 'jobsMonth'), await page.evaluate(() => POD.num(2)));
+  assert.strictEqual(await tileText(page, 'costMonth'), await money(page, 85));
+  assert.match(await page.textContent('#tab-parties [data-fin-jobs] .fin-card-note'), /ما بيتحسبش مرتين/);
+  // The job is on the statement too.
+  assert.strictEqual(await page.locator('#tab-parties .fin-statement tr.fin-job').count(), 2);
+
+  // The T-shirt's cost set from its dialog: 120 (typed in Arabic digits) with a note.
+  await jobRow(page, tee.number).click();
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  assert.match(await page.textContent('dialog.fin-dlg .fin-dlg-note'), /ما كانش فيها سعر/);
+  assert.strictEqual(await page.inputValue(dlg('amount')), '', 'no price on the list: nothing offered');
+  await page.fill(dlg('amount'), '١٢٠');
+  await page.fill(dlg('note'), 'تيشيرت أسود، طباعة DTF');
+  await shot(page, 'house.job.desk');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await waitToast(page, /التكلفة اتحفظت/);
+  await page.waitForFunction(() => !document.querySelector('#tab-parties [data-fin-noprice]'));
+  assert.strictEqual(await jobRow(page, tee.number).locator('[data-fin-cost]').textContent(), await money(page, 120));
+  assert.match(await jobRow(page, tee.number).textContent(), /تيشيرت أسود، طباعة DTF/);
+  assert.doesNotMatch(await jobRow(page, tee.number).textContent(), /قبل التعديل/, 'it had no price: nothing to say it was 0');
+  assert.strictEqual(await tileText(page, 'balance'), await money(page, 205));
+  assert.strictEqual(await tileText(page, 'costMonth'), await money(page, 205));
+  // The mug's cost put right when it came back: 80; the row says what it was.
+  await jobRow(page, mug.number).click();
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  assert.strictEqual(await page.inputValue(dlg('amount')), '85');
+  await page.fill(dlg('amount'), '80');
+  await page.fill(dlg('note'), 'خصم ٥ جنيه');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await page.waitForFunction((v) => document.querySelector('#tab-parties [data-fin-tile="balance"] b').textContent === v, await money(page, 200));
+  assert.strictEqual(await jobRow(page, mug.number).locator('[data-fin-cost]').textContent(), await money(page, 80));
+  assert.ok((await jobRow(page, mug.number).locator('.fin-job-more').textContent()).includes(`كانت ${await money(page, 85)} قبل التعديل`));
+  const acc = await asOwner(`/api/admin/parties/h-${house.id}`, 'GET');
+  assert.deepStrictEqual(acc.jobs.map((j) => [j.amount, j.priced]), [[120, true], [80, true]], 'saved on the server');
+  // The mug back with a printing problem, redone at the same house: on its account again, not charged again.
+  const mugItem = mug.items[0].id;
+  await asOwner(`/api/admin/items/${mugItem}/house-back`, 'POST', {});
+  await asOwner(`/api/admin/items/${mugItem}`, 'PATCH', { status: 'queued', redoReason: 'colours off' });
+  await asOwner(`/api/admin/items/${mugItem}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['pdf'] });
+  await page.click('#tab-parties [data-fin-period="month"]');
+  await page.waitForFunction(() => document.querySelectorAll('#tab-parties [data-fin-jobs] .fin-jrow').length === 3);
+  const redo = page.locator('#tab-parties [data-fin-jobs] .fin-jrow').first();
+  assert.match(await redo.textContent(), /اتعادت: مش محسوبة تاني/);
+  assert.match(await redo.textContent(), /عندها/);
+  assert.strictEqual(await redo.locator('[data-fin-cost]').textContent(), await money(page, 0));
+  assert.match(await page.locator('#tab-parties [data-fin-jobs] .fin-jrow').nth(2).textContent(), /رجعت/, 'its first trip: back');
+  assert.strictEqual(await tileText(page, 'balance'), await money(page, 200), 'the redo costs nothing');
+  assert.strictEqual(await tileText(page, 'jobsMonth'), await page.evaluate(() => POD.num(3)));
+  await redo.click();
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  assert.match(await page.textContent('dialog.fin-dlg .fin-dlg-note'), /مش محسوبة تاني/);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  assert.doesNotMatch(await page.textContent('#tab-parties'), /ضريب|VAT|·\s*[٠-٩]|[٠-٩]\s*·/, 'nothing about tax; «، » between Arabic digits');
+  await page.waitForSelector('#toast-root .toast', { state: 'detached', timeout: 15000 }).catch(() => {});
+  await shot(page, 'house.desk');
+
+  // English: the same screen in its words.
+  await switchLang(page);
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
+  await page.waitForFunction(() => /Their price list/.test(document.querySelector('#tab-parties').textContent));
+  const en = await page.textContent('#tab-parties');
+  assert.match(en, /Jobs sent to them/);
+  assert.match(en, /Every size/);
+  assert.doesNotMatch(en, /fin\.|undefined|NaN/, 'every label has its words');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+test('a printing house\'s account on a phone (360 px, Arabic): the price list and the jobs as rows, nothing sideways', async () => {
+  const { ctx, page } = await signIn('owner', { lang: 'ar', width: 360 });
+  await goTab(page, 'parties');
+  await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
+  await page.click(`#tab-parties [data-fin-party="h-${house.id}"] .fin-name`);
+  await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="h-${house.id}"] [data-fin-job]`);
+  assert.strictEqual(await noSideScroll(page), true, 'no sideways scrolling');
+  assert.strictEqual(await page.isVisible('#tab-parties .fin-prices thead'), false, 'the price list as rows');
+  const wide = await page.$$eval('#tab-parties .fin-prices tr, #tab-parties .fin-jrow, #tab-parties .na-card', (els) => els.filter((el) => el.getBoundingClientRect().right > innerWidth + 1 || el.getBoundingClientRect().left < -1).map((el) => el.className));
+  assert.deepStrictEqual(wide, []);
+  // Each price row: the product and its size, the two prices with their labels.
+  assert.strictEqual(await page.$eval('#tab-parties .fin-prices tr', (tr) => getComputedStyle(tr).display), 'grid');
+  assert.match(await page.$eval('#tab-parties .fin-prices td:nth-child(3)', (td) => getComputedStyle(td, '::before').content), /الوش الأول/);
+  // The price list and the jobs one under the other.
+  const [pr, jb] = await Promise.all(['[data-fin-prices]', '[data-fin-jobs]'].map((s) => page.locator(`#tab-parties ${s}`).boundingBox()));
+  assert.ok(jb.y >= pr.y + pr.height - 1, JSON.stringify([pr, jb]));
+  await shot(page, 'house.m360');
+  // A job's dialog fits the phone.
+  await page.locator('#tab-parties [data-fin-jobs] .fin-jrow').first().click();
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  const d = await page.locator('dialog.fin-dlg').boundingBox();
+  assert.ok(d.x >= 0 && d.x + d.width <= 360, JSON.stringify(d));
+  await shot(page, 'house.job.m360');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});

@@ -9177,7 +9177,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** The list: every supplier and printing house with what we owe, what is late, what is due soon. */
   app.get('/api/admin/parties', requireAdmin, (req, res) => {
     const today = finToday();
-    const list = finance.partiesOf(store.db).map((p) => ({ ...p, ...finance.partySummary(store.db, p, today) }));
+    // (A printing house: how many of its jobs still have no price, for the tag on the list.)
+    const unpriced = new Map();
+    for (const c of store.db.jobCharges || []) if (!c.void && c.priced === false) unpriced.set(c.partyId, (unpriced.get(c.partyId) || 0) + 1);
+    const list = finance.partiesOf(store.db).map((p) => ({ ...p, ...finance.partySummary(store.db, p, today), ...(p.kind === 'house' ? { unpriced: unpriced.get(p.id) || 0 } : {}) }));
     const sum = (k) => finance.round2(list.reduce((n, p) => n + Math.max(0, p[k] || 0), 0));
     res.json({ today, parties: list, totals: { owed: sum('balance'), overdue: sum('overdue'), dueSoon: sum('dueSoon'), paidMonth: sum('paidMonth') }, payLimit: finSettings().payLimit, places: finance.placesOf(store.db), materials: store.db.materials || [] });
   });
@@ -9448,7 +9451,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
 
   // ---------- Printing houses' price lists and the jobs on their accounts (finance panel, part 2) ----------
-  const productsForPrices = () => adminProductList().map((p) => ({ id: p.id, name: p.name, sizes: (p.sizes || []).map((z) => ({ id: z.id, name: z.name || z.id })) }));
+  // (With their sizes: a price can be for one size; the admin list leaves the sizes out.)
+  const priceProducts = () => PRODUCTS.filter((p) => p.status !== 'removed');
+  const productsForPrices = () => priceProducts().map((p) => ({ id: p.id, name: p.name, sizes: (p.sizes || []).map((z) => ({ id: z.id, label: z.label || z.name || { en: z.id, ar: z.id } })) }));
   app.get('/api/admin/houses/:id/prices', requireAdmin, (req, res) => {
     const h = findHouse(req.params.id);
     if (!h) throw new HttpError(404, 'houseNotFound');
@@ -9457,7 +9462,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.put('/api/admin/houses/:id/prices', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
     const h = findHouse(req.params.id);
     if (!h) throw new HttpError(404, 'houseNotFound');
-    const { prices, error } = finance.cleanHousePrices((req.body || {}).prices, { products: adminProductList() });
+    const { prices, error } = finance.cleanHousePrices((req.body || {}).prices, { products: priceProducts() });
     if (error) throw new HttpError(400, error);
     store.mutate((db) => { db.housePrices = { ...(db.housePrices || {}), [h.id]: prices }; });
     res.locals.summary = enAr(`Price list of ${h.name}: ${prices.length} lines`, `قايمة أسعار ${h.name}: ${prices.length} سطر`);
@@ -9473,7 +9478,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const c = (db.jobCharges || []).find((x) => x.id === req.params.id && !x.void);
       if (!c) throw new HttpError(404, 'jobChargeGone');
       c.was = c.was == null ? c.amount : c.was;
-      Object.assign(c, { amount, priced: true, ...(note ? { note } : {}), editedAt: new Date().toISOString(), editedBy: whoName(req) });
+      Object.assign(c, { amount, priced: true, editedAt: new Date().toISOString(), editedBy: whoName(req) });
+      // (A note sent empty clears it.)
+      if ('note' in b) { if (note) c.note = note; else delete c.note; }
       return c;
     });
     res.locals.summary = enAr(`Job ${out.orderNo ? `#${out.orderNo}` : ''} at ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'en')}`, `شغل ${out.orderNo ? `#${out.orderNo}` : ''} في ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'ar')}`);

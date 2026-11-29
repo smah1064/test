@@ -7,6 +7,11 @@
  *    bills not fully paid, and the buttons for a new bill, a payment and a return / discount. A new purchase bill is a
  *    screen of its own: its lines (what, how many, the price of one), paid all now, on credit or part now, from a place of
  *    the cash book.
+ *  - A printing house's account (part 2) also shows this month's jobs and their cost, its price list (a line per product
+ *    and size: the first printed side and each extra side; added, changed or removed in a dialog, the whole list sent
+ *    back) and the jobs sent to it, newest first: where each is (at the house, back, redone and not charged again) and
+ *    its cost, put right in a dialog when it comes back (or set when the list had no price for it). A house with jobs
+ *    still without a price is tagged in the list.
  *  - «الخزنة والبنوك» (#tab-cash): each place's balance (cash box, bank, Vodafone Cash, InstaPay; Management renames or
  *    adds places) and every movement; transfers between places, deposits and withdrawals.
  *
@@ -196,7 +201,59 @@ window.AdminFinance = (() => {
   /** A deposit's or a withdrawal's reasons (the server refuses any other pairing). */
   const REASONS = { deposit: ['capital', 'income', 'other'], withdraw: ['drawings', 'fees', 'other'] };
 
-  const helpers = { round2, latin, amountOf, isDay, addDays, daysBetween, lineSums, blankLine, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS };
+  // ---------- A printing house: its price list and the jobs sent to it (part 2) ----------
+  /** One line per product and size (null: every size), as the server keeps them. */
+  const priceKey = (x) => `${x.productId}|${x.sizeId || '*'}`;
+  /**
+   * The price list with one line added or changed (`was`: the key of the line being changed): { prices } to PUT, or
+   * { error: 'fin.hp.e.dup' } when that product already has a line for that size.
+   */
+  function putPrice(list, line, was = null) {
+    const next = { productId: line.productId, sizeId: line.sizeId || null, first: line.first, extra: line.extra || 0 };
+    const rest = (list || []).filter((x) => priceKey(x) !== was);
+    if (rest.some((x) => priceKey(x) === priceKey(next))) return { error: 'fin.hp.e.dup' };
+    const at = was ? (list || []).findIndex((x) => priceKey(x) === was) : -1;
+    const prices = rest.map((x) => ({ productId: x.productId, sizeId: x.sizeId || null, first: x.first, extra: x.extra || 0 }));
+    prices.splice(at >= 0 ? at : prices.length, 0, next);
+    return { prices };
+  }
+  const dropPrice = (list, key) => (list || []).filter((x) => priceKey(x) !== key).map((x) => ({ productId: x.productId, sizeId: x.sizeId || null, first: x.first, extra: x.extra || 0 }));
+  /** What a job costs from a price line, as the server makes it: the first side and each extra side, for every piece. */
+  const jobAmount = (price, sides, pieces) => round2((price.first + Math.max(0, sides - 1) * (price.extra || 0)) * Math.max(1, pieces));
+  /**
+   * A job's cost from the house's list as it is now (its size's line, else the product's line for every size), or null.
+   * The size isn't kept on its own on a job: its text ends with it ("مج سيراميك 11oz").
+   */
+  function listPriceFor(prices, job) {
+    const mine = (prices || []).filter((x) => x.productId === job.productId);
+    const text = String(job.text || '');
+    const line = mine.find((x) => x.sizeId && text.endsWith(` ${x.sizeId}`)) || mine.find((x) => !x.sizeId);
+    return line ? jobAmount(line, Number(job.sides) || 1, Number(job.pieces) || 1) : null;
+  }
+  /**
+   * The jobs as the list shows them (newest first, as the server sends them), each with where it is: 'away' at the
+   * house, 'back', or null (not known). An item sent again later (a redo) is back from its earlier trips.
+   */
+  function jobRows(jobs) {
+    const seen = new Set();
+    return (jobs || []).map((j) => {
+      const later = j.itemId && seen.has(j.itemId);
+      if (j.itemId) seen.add(j.itemId);
+      const done = j.itemStatus === 'printed' || j.itemStatus === 'shipped';
+      const state = later ? 'back' : j.houseState === 'away' ? 'away' : j.houseState === 'back' || done ? 'back' : null;
+      return { ...j, state, noPrice: j.priced === false };
+    });
+  }
+  /** This month's jobs: how many were sent and what they cost. */
+  function houseMonth(jobs, today) {
+    const month = String(today || '').slice(0, 8);
+    const mine = (jobs || []).filter((j) => String(j.date || '').startsWith(month));
+    return { count: mine.length, cost: round2(mine.reduce((n, j) => n + (Number(j.amount) || 0), 0)) };
+  }
+  /** A printing house in the list with jobs still waiting for their price (the server counts them: `unpriced`). */
+  const needsPrice = (p) => Boolean(p && p.kind === 'house' && Number(p.unpriced) > 0);
+
+  const helpers = { round2, latin, amountOf, isDay, addDays, daysBetween, lineSums, blankLine, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -218,7 +275,10 @@ window.AdminFinance = (() => {
     cashErr: '',
     cashChip: 'all',
     cashLimit: 300,
+    products: null, // the products a house's price list can name (GET /api/admin/houses/:id/prices), read once
+    jobsShown: 20, // a house's jobs shown, "show more" adds 20
   };
+  const JOBS_PAGE = 20;
   const drawn = { parties: '', cash: '' };
   let dialogs = 0;
   let seq = 0;
@@ -404,7 +464,7 @@ window.AdminFinance = (() => {
     const bal = round2(p.balance);
     return `<div class="na-row fin-party" data-fin-party="${esc(p.id)}">
       <span class="fin-ico${house ? ' house' : ''}">${I(house ? 'building' : 'box')}</span>
-      <div class="fin-who"><button type="button" class="fin-name" data-fin="open" data-id="${esc(p.id)}"><bdi>${esc(p.name)}</bdi></button> ${tag(partyLabel(p), house ? 'blue' : '')}${p.gone ? ` ${tag(t('fin.gone'))}` : p.archived ? ` ${tag(t('fin.archived'))}` : ''}<small>${esc(small)}</small></div>
+      <div class="fin-who"><button type="button" class="fin-name" data-fin="open" data-id="${esc(p.id)}"><bdi>${esc(p.name)}</bdi></button> ${tag(partyLabel(p), house ? 'blue' : '')}${p.gone ? ` ${tag(t('fin.gone'))}` : p.archived ? ` ${tag(t('fin.archived'))}` : ''}${needsPrice(p) ? ` <span class="na-tag amber" data-fin-unpriced>${esc(t('fin.h.unpriced'))}</span>` : ''}<small>${esc(small)}</small></div>
       <div class="fin-bal"><b data-fin-bal>${esc(Math.abs(bal) < 0.005 ? '—' : money(Math.abs(bal)))}</b>${stateTag(p, day)}</div>
       <div class="na-acts"><button class="btn btn-sm" type="button" data-fin="open" data-id="${esc(p.id)}">${esc(t('fin.statementBtn'))}</button>${p.gone ? '' : `<button class="btn btn-sm" type="button" data-fin="pay" data-id="${esc(p.id)}">${esc(t('fin.payBtn'))}</button>`}</div>
     </div>`;
@@ -499,6 +559,80 @@ window.AdminFinance = (() => {
         <div class="na-acts"><b class="fin-left">${esc(t('fin.open.left', { amount: money(b.left) }))}</b>${a.party.gone ? '' : `<button class="btn btn-sm" type="button" data-fin="pay" data-id="${esc(a.party.id)}" data-amount="${esc(b.left)}">${esc(t('fin.payBtn'))}</button>`}</div></div>`;
     }).join('')}</div>`;
   }
+  // ---------- A printing house's account: its numbers, its price list, the jobs sent to it ----------
+  const productOf = (id) => (S.products || []).find((x) => x.id === id) || null;
+  const productName = (id) => { const x = productOf(id); return x ? P().tr(x.name) : String(id || ''); };
+  /** A size's name ("M", «٣٢٥ مل»): sizes may carry a label or a name, in one language or both. */
+  const sizeName = (productId, sizeId) => {
+    if (!sizeId) return t('fin.hp.allSizes');
+    const z = ((productOf(productId) || {}).sizes || []).find((x) => x.id === sizeId);
+    const n = z && (z.label || z.name);
+    return n ? P().tr(n) : String(sizeId);
+  };
+  function houseTiles(a) {
+    const s = a.summary || {};
+    const bal = round2(s.balance);
+    const m = houseMonth(a.jobs, a.today || today());
+    return `<div class="na-nums fin-tiles">
+      ${tile('balance', money(Math.abs(bal)), t(bal < -0.004 ? 'fin.a.ahead.house' : 'fin.a.owe.house'), s.overdue > 0 ? 'bad' : '')}
+      ${tile('jobsMonth', P().num(m.count), t('fin.h.jobsMonth'))}
+      ${tile('costMonth', money(m.cost), t('fin.h.costMonth'))}
+      ${tile('paidMonth', money(s.paidMonth || 0), t('fin.h.paidMonth'))}
+    </div>`;
+  }
+  /** The price list in the order people look for it: by product name, "every size" first. */
+  function priceRows(prices) {
+    return (prices || []).map((x) => ({ ...x, key: priceKey(x), product: productName(x.productId), size: sizeName(x.productId, x.sizeId) }))
+      .sort((a, b) => a.product.localeCompare(b.product) || (a.sizeId ? 1 : 0) - (b.sizeId ? 1 : 0) || a.size.localeCompare(b.size));
+  }
+  function pricesHtml(a) {
+    const rows = priceRows(a.prices);
+    const c = (k) => esc(t(`fin.hp.c.${k}`));
+    const table = rows.length ? `<table class="fin-table fin-prices">
+        <thead><tr><th>${c('product')}</th><th>${c('size')}</th><th>${c('first')}</th><th>${c('extra')}</th></tr></thead>
+        <tbody>${rows.map((x) => `<tr data-fin-price="${esc(x.key)}">
+          <td><button type="button" class="fin-link" data-fin="price" data-key="${esc(x.key)}"><bdi>${esc(x.product)}</bdi></button></td>
+          <td>${esc(x.size)}</td>
+          <td data-l="${c('first')}">${esc(money(x.first))}</td>
+          <td data-l="${c('extra')}">${x.extra > 0 ? esc(money(x.extra)) : '—'}</td></tr>`).join('')}</tbody></table>`
+      : `<p class="muted fin-allpaid" data-fin-noprices>${esc(t('fin.hp.none'))}</p>`;
+    return `<div class="na-card fin-prices-card" data-fin-prices>
+      <div class="fin-st-head"><h2 class="na-h2">${esc(t('fin.hp.title'))}</h2><button type="button" class="btn btn-sm" data-fin="price-new">${I('plus')}${esc(t('fin.hp.new'))}</button></div>
+      <p class="muted small fin-card-note">${esc(t('fin.hp.note'))}</p>
+      ${table}
+    </div>`;
+  }
+  /** What a job was: "25 pieces، Classic T-Shirt M، 2 sides". */
+  const jobWhat = (j) => [Number(j.pieces) > 1 ? P().plural('fin.j.pieces', Number(j.pieces)) : '', j.text || productName(j.productId), P().plural('fin.j.sides', Number(j.sides) || 1)].filter(Boolean).join(SEP());
+  function jobTags(j) {
+    const out = [];
+    if (j.redo) out.push(j.amount > 0.004 ? tag(t('fin.j.redoCharged')) : tag(t('fin.j.redo'), 'red'));
+    if (j.noPrice) out.push(`<span class="na-tag amber" data-fin-noprice>${esc(t('fin.j.noPrice'))}</span>`);
+    if (j.state) out.push(tag(t(`fin.j.${j.state}`), j.state === 'away' ? 'blue' : 'green'));
+    return out.join(' ');
+  }
+  /** A cost put right: what it was before, when that says something (a job that had no price simply had none). */
+  const wasChanged = (j) => j.was != null && Math.abs(round2(j.was) - round2(j.amount)) > 0.004 && (j.was > 0.004 || Boolean(j.redo));
+  function jobsHtml(a) {
+    const rows = jobRows(a.jobs);
+    const shown = rows.slice(0, S.jobsShown);
+    const left = rows.length - shown.length;
+    const list = shown.map((j) => {
+      const was = wasChanged(j) ? t('fin.j.was', { amount: money(j.was) }) : '';
+      const more = [was, j.note].filter(Boolean).join(SEP());
+      return `<button type="button" class="na-row fin-jrow" data-fin="job" data-id="${esc(j.id)}" data-fin-job="${esc(j.id)}">
+        <span class="fin-job-main"><span class="fin-job-head"><b>${esc(ltr(j.orderNo || ''))}</b> ${jobTags(j)}</span>
+          <small>${esc([jobWhat(j), dayText(j.date)].filter(Boolean).join(SEP()))}</small>${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
+        <b class="fin-amt" data-fin-cost>${j.noPrice ? '—' : esc(money(j.amount))}</b>
+      </button>`;
+    }).join('');
+    return `<div class="na-card fin-jobs-card" data-fin-jobs>
+      <h2 class="na-h2">${esc(t('fin.j.title'))}</h2>
+      ${rows.length ? `<div class="na-list fin-jobs">${list}</div>` : `<p class="muted fin-allpaid">${esc(t('fin.j.none'))}</p>`}
+      ${left > 0 ? `<p class="fin-more"><button type="button" class="btn" data-fin="jobs-more">${esc(t('fin.j.more', { n: P().num(Math.min(left, JOBS_PAGE)) }))}</button></p>` : ''}
+      <p class="na-note fin-card-note">${esc(t('fin.j.note'))}</p>
+    </div>`;
+  }
   function accountHtml() {
     const a = S.account;
     if (!a) return `<div class="fin"><div class="fin-top">${backBtn('back')}</div>${S.err ? `<p class="na-note bad">${esc(S.err)}</p>` : `<p class="na-loading">${esc(t('fin.loading'))}</p>`}</div>`;
@@ -516,12 +650,13 @@ window.AdminFinance = (() => {
       ${S.err ? `<p class="na-note bad">${esc(S.err)}</p>` : ''}
       <div class="fin-head"><div class="fin-facts">${tag(partyLabel(p), k === 'house' ? 'blue' : '')}${p.gone ? ` ${tag(t('fin.gone'))}` : p.archived ? ` ${tag(t('fin.archived'))}` : ''}${facts ? ` <span class="muted">${esc(facts)}</span>` : ''}</div>
         ${p.gone ? '' : `<div class="fin-actions"><button type="button" class="btn btn-primary" data-fin="bill-new" data-id="${esc(p.id)}">${I('plus')}${esc(t('fin.newBillBtn'))}</button><button type="button" class="btn" data-fin="pay" data-id="${esc(p.id)}">${esc(t('fin.payBtn'))}</button><button type="button" class="btn" data-fin="return">${esc(t('fin.returnBtn'))}</button><button type="button" class="btn" data-fin="edit">${esc(t('fin.editBtn'))}</button></div>`}</div>
-      <div class="na-nums fin-tiles">
+      ${k === 'house' ? houseTiles(a) : `<div class="na-nums fin-tiles">
         ${tile('balance', money(Math.abs(bal)), t(bal < -0.004 ? `fin.a.ahead.${k}` : `fin.a.owe.${k}`))}
         ${tile('overdue', money(s.overdue || 0), s.overdue > 0 && s.oldestOverdue ? t('fin.a.late', { date: dayText(s.oldestOverdue) }) : t('fin.a.noLate'), s.overdue > 0 ? 'bad' : '')}
         ${tile('bought', money(s.boughtYear || 0), t(`fin.a.bought.${k}`))}
         ${tile('paid', money(s.paidYear || 0), t('fin.a.paidYear'))}
-      </div>
+      </div>`}
+      ${k === 'house' ? `<div class="fin-two${p.gone ? ' one' : ''}">${p.gone ? '' : pricesHtml(a)}${jobsHtml(a)}</div>` : ''}
       <div class="na-card fin-statement">
         <div class="fin-st-head"><h2 class="na-h2">${esc(t('fin.st.title'))}</h2>
           <div class="na-chips" role="group" aria-label="${esc(t('fin.st.title'))}">${['month', '90', 'year', 'custom'].map((key) => `<button type="button" class="na-chip${(S.custom ? 'custom' : per.key) === key ? ' on' : ''}" data-fin-period="${key}" aria-pressed="${(S.custom ? 'custom' : per.key) === key}">${esc(t(`fin.p.${key}`))}</button>`).join('')}</div>
@@ -686,6 +821,15 @@ window.AdminFinance = (() => {
     if (S.period.from) q.set('from', S.period.from);
     if (S.period.to) q.set('to', S.period.to);
     S.account = await o.api(`/api/admin/parties/${encodeURIComponent(S.partyId)}${q.toString() ? `?${q}` : ''}`);
+    // A printing house's price list names products: their names and sizes, read once (the list comes with the account).
+    const p = S.account.party;
+    if (p.kind === 'house' && !p.gone && p.houseId && !S.products) {
+      try {
+        S.products = (await o.api(`/api/admin/houses/${encodeURIComponent(p.houseId)}/prices`)).products || [];
+      } catch (e) {
+        if (e.status === 401) throw e; // (else the ids for now; read again on the next refresh)
+      }
+    }
   }
   async function load() {
     try {
@@ -708,6 +852,7 @@ window.AdminFinance = (() => {
     if (S.partyId !== id) {
       S.custom = false;
       S.period = { key: '90', ...periodOf('90', today()) };
+      S.jobsShown = JOBS_PAGE;
     }
     S.partyId = id;
     // (Never the old numbers for a moment: "Loading…" until the account's answer is in.)
@@ -859,9 +1004,9 @@ window.AdminFinance = (() => {
   async function newSupplier() {
     const r = await supplierDialog(null);
     if (r && r.saved && r.saved.id) {
-      toast(t('fin.sup.saved'));
       await loadList().catch(() => {});
       await openAccount(r.saved.id);
+      toast(t('fin.sup.saved'));
     }
   }
   async function editParty() {
@@ -892,14 +1037,17 @@ window.AdminFinance = (() => {
       if (go !== 'void') return;
       const sure = await o.ask({ title: t('fin.bd.ask'), note: t('fin.bd.askNote'), fields: [], ok: t('fin.bd.cancel'), danger: true });
       if (!sure) return;
+      let done = false;
       try {
         await send(`/api/admin/bills/${encodeURIComponent(id)}`, 'DELETE');
-        toast(t('fin.bd.cancelled'));
+        done = true;
       } catch (err) {
         if (err.status === 401) throw err;
         if (!pending(err)) toast(err.message, 'error');
       }
-      return afterChange();
+      await afterChange();
+      if (done) toast(t('fin.bd.cancelled'));
+      return;
     }
     const e = a.statement.lines.find((x) => x.id === id && x.kind === 'payment');
     if (!e) return;
@@ -912,14 +1060,134 @@ window.AdminFinance = (() => {
     if (go !== 'undo') return;
     const sure = await o.ask({ title: t('fin.pd.ask'), note: t('fin.pd.askNote'), fields: [], ok: t('fin.pd.undo'), danger: true });
     if (!sure) return;
+    let done = false;
     try {
       await send(`/api/admin/supplier-payments/${encodeURIComponent(id)}`, 'DELETE');
-      toast(t('fin.pd.undone'));
+      done = true;
     } catch (err) {
       if (err.status === 401) throw err;
       if (!pending(err)) toast(err.message, 'error');
     }
-    return afterChange();
+    await afterChange();
+    if (done) toast(t('fin.pd.undone'));
+  }
+  /**
+   * A line of a printing house's price list, new or changed (or removed): the product, its size («كل المقاسات» first),
+   * what the house charges for one piece with one printed side and for each extra side. Saving sends the whole list.
+   */
+  async function priceDialog(key) {
+    const a = S.account;
+    if (!a || a.party.kind !== 'house' || a.party.gone) return;
+    const p = a.party;
+    const list = a.prices || [];
+    const line = key ? list.find((x) => priceKey(x) === key) : null;
+    if (key && !line) return;
+    const products = (S.products || []).map((x) => ({ v: x.id, label: P().tr(x.name) })).sort((x, y) => x.label.localeCompare(y.label));
+    // (A line whose product is no longer listed keeps its own name.)
+    if (line && !products.some((x) => x.v === line.productId)) products.unshift({ v: line.productId, label: productName(line.productId) });
+    const sizeOptions = (productId) => {
+      const opts = [{ v: '', label: t('fin.hp.allSizes') }, ...((productOf(productId) || {}).sizes || []).map((z) => ({ v: z.id, label: sizeName(productId, z.id) }))];
+      // (The line's own size, even when the product no longer lists it.)
+      if (line && line.sizeId && productId === line.productId && !opts.some((x) => x.v === line.sizeId)) opts.push({ v: line.sizeId, label: sizeName(productId, line.sizeId) });
+      return opts;
+    };
+    const optHtml = (opts, value) => opts.map((x) => `<option value="${esc(x.v)}"${String(x.v) === String(value || '') ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
+    let shownFor = line ? line.productId : '';
+    const putPrices = (prices) => send(`/api/admin/houses/${encodeURIComponent(p.houseId)}/prices`, 'PUT', { prices });
+    const r = await modal({
+      title: line ? t('fin.hp.titleEdit', { product: productName(line.productId) }) : t('fin.hp.titleNew', { name: p.name }),
+      fields: [
+        { row: [
+          { key: 'productId', label: t('fin.hp.product'), type: 'select', value: line ? line.productId : '', options: [{ v: '', label: t('fin.b.pick') }, ...products] },
+          { key: 'sizeId', label: t('fin.hp.size'), type: 'select', value: line ? line.sizeId || '' : '', options: sizeOptions(line ? line.productId : '') },
+        ] },
+        { row: [
+          { key: 'first', label: t('fin.hp.first'), type: 'amount', value: line ? String(line.first) : '' },
+          { key: 'extra', label: t('fin.hp.extra'), type: 'amount', value: line && line.extra > 0 ? String(line.extra) : '' },
+        ] },
+      ],
+      ok: t('fin.hp.save'),
+      extra: line ? `<button type="button" class="btn btn-danger" data-fin-drop>${esc(t('fin.hp.drop'))}</button>` : '',
+      onClick: (ev, m) => { if (ev.target.closest('[data-fin-drop]')) m.finish('drop'); },
+      live: (v, dlg) => {
+        // (Another product: its own sizes, «كل المقاسات» chosen again.)
+        if (v.productId !== shownFor) {
+          shownFor = v.productId;
+          const sel = dlg.querySelector('select[name="sizeId"]');
+          if (sel) sel.innerHTML = optHtml(sizeOptions(v.productId), '');
+        }
+        const first = amountOf(v.first, { min: 0, max: 1e6 });
+        const extra = String(v.extra || '').trim() ? amountOf(v.extra, { min: 0, max: 1e6 }) : 0;
+        if (first === undefined || extra === undefined) return {};
+        return { html: `<p class="muted small fin-after" data-fin-example>${esc(t('fin.hp.example', { amount: money(first + extra) }))}</p>` };
+      },
+      submit: async (v) => {
+        if (!v.productId) return { error: t('fin.hp.e.product'), field: 'productId' };
+        const first = amountOf(v.first, { min: 0, max: 1e6 });
+        if (first === undefined) return { error: t('fin.hp.e.first'), field: 'first' };
+        const extra = String(v.extra || '').trim() ? amountOf(v.extra, { min: 0, max: 1e6 }) : 0;
+        if (extra === undefined) return { error: t('fin.hp.e.extra'), field: 'extra' };
+        const out = putPrice(list, { productId: v.productId, sizeId: v.sizeId || null, first, extra }, line ? key : null);
+        if (out.error) return { error: t(out.error), field: 'sizeId' };
+        await putPrices(out.prices);
+        return 'saved';
+      },
+    });
+    if (r === 'drop') {
+      let dropped = false;
+      try {
+        await putPrices(dropPrice(list, key));
+        dropped = true;
+      } catch (err) {
+        if (err.status === 401) throw err;
+        if (!pending(err)) toast(err.message, 'error');
+      }
+      // (The list redrawn first, then "removed": what is said is what is on the screen.)
+      await afterChange();
+      if (dropped) toast(t('fin.hp.dropped'));
+      return;
+    }
+    // (The list redrawn first, then "saved": what is said is what is on the screen.)
+    if (r) await afterChange();
+    if (r === 'saved') toast(t('fin.hp.saved'));
+  }
+  /**
+   * A job sent to a printing house: what it was, and its cost put right when it comes back (or set when the house had no
+   * price for it), with a note. The cost the price list gives now is offered for a job without one.
+   */
+  async function jobDialog(id) {
+    const a = S.account;
+    if (!a) return;
+    const j = jobRows(a.jobs).find((x) => x.id === id);
+    if (!j) return;
+    const fromList = listPriceFor(a.prices, j);
+    const dl = (rows) => `<dl class="fin-dl">${rows.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
+    const body = dl([
+      [t('fin.j.what'), `<bdi>${esc(jobWhat(j))}</bdi>`],
+      [t('fin.j.sent'), esc(dayText(j.date, { year: true }))],
+      [t('fin.j.now'), j.noPrice ? tag(t('fin.j.noPriceNow'), 'amber') : esc(money(j.amount))],
+      wasChanged(j) ? [t('fin.j.before'), esc(money(j.was))] : null,
+      fromList != null && (j.noPrice || Math.abs(fromList - j.amount) > 0.004) && !j.redo ? [t('fin.j.listNow'), esc(money(fromList))] : null,
+    ]);
+    const r = await modal({
+      title: t('fin.l.job', { no: ref(j.orderNo || '') }),
+      note: j.redo ? t('fin.j.redoNote') : j.noPrice ? t('fin.j.noPriceNote') : '',
+      body,
+      fields: [
+        { key: 'amount', label: t('fin.j.cost'), type: 'amount', value: j.noPrice ? (fromList != null ? String(fromList) : '') : String(j.amount) },
+        { key: 'note', label: t('fin.j.costNote'), type: 'textarea', maxlength: 200, value: j.note || '', placeholder: t('fin.j.notePh') },
+      ],
+      ok: t('fin.j.save'),
+      submit: async (v) => {
+        const n = amountOf(v.amount, { min: 0, max: 1e7 });
+        if (n === undefined) return { error: t('fin.j.e.amount'), field: 'amount' };
+        await send(`/api/admin/job-charges/${encodeURIComponent(j.id)}`, 'PATCH', { amount: n, note: String(v.note || '').trim() });
+        return 'saved';
+      },
+    });
+    // (The numbers redrawn first, then "saved": what is said is what is on the screen.)
+    if (r) await afterChange();
+    if (r === 'saved') toast(t('fin.j.saved'));
   }
   /** Management's setting: the approval limit. */
   async function limitDialog() {
@@ -937,7 +1205,7 @@ window.AdminFinance = (() => {
         return 'saved';
       },
     });
-    if (r === 'saved') toast(t('fin.lim.saved'));
+    // (Said by the caller, once the screen shows the new limit.)
     return r;
   }
 
@@ -1302,10 +1570,21 @@ window.AdminFinance = (() => {
     if (act === 'edit') return editParty();
     if (act === 'supplier-new') return newSupplier();
     if (act === 'item') return itemDialog(b.dataset.kind, id);
+    if (act === 'price-new') return priceDialog(null);
+    if (act === 'price') return priceDialog(b.dataset.key);
+    if (act === 'job') return jobDialog(id);
+    if (act === 'jobs-more') {
+      S.jobsShown += JOBS_PAGE;
+      renderParties();
+      // (The first of the jobs just shown, for the keyboard.)
+      const next = root().querySelectorAll('[data-fin-jobs] .fin-jrow')[S.jobsShown - JOBS_PAGE];
+      if (next) next.focus();
+      return;
+    }
     if (act === 'print' || act === 'wa') return share(act);
     if (act === 'period-show') return customPeriod();
     if (act === 'limit') {
-      if ((await limitDialog()) === 'saved') await afterChange();
+      if ((await limitDialog()) === 'saved') { await afterChange(); toast(t('fin.lim.saved')); }
       return;
     }
     if (act === 'bill-new') {
@@ -1356,7 +1635,7 @@ window.AdminFinance = (() => {
     if (act === 'places') return placesDialog();
     if (act === 'count') return countDialog(b.dataset.place || (placeChip(S.cashChip) ? S.cashChip : ''));
     if (act === 'more') { S.cashLimit += 300; return cashChanged(); }
-    if (act === 'limit') { if ((await limitDialog()) === 'saved') await cashChanged(); }
+    if (act === 'limit') { if ((await limitDialog()) === 'saved') { await cashChanged(); toast(t('fin.lim.saved')); } }
   }
   const caught = (fn) => (e) => Promise.resolve(fn(e)).catch((err) => { if (err && err.status !== 401) toast(err.message || String(err), 'error'); });
 
@@ -1426,7 +1705,7 @@ window.AdminFinance = (() => {
       if (S.parties || S.account || S.err) renderParties();
     },
     reset() {
-      Object.assign(S, { parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300 });
+      Object.assign(S, { parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE });
       drawn.parties = '';
       drawn.cash = '';
       document.querySelectorAll('dialog.fin-dlg').forEach((d) => { try { d.close(); } catch (e) { /* closed */ } d.remove(); });

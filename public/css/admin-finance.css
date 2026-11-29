@@ -62,6 +62,25 @@
 .fin-allpaid { margin: 0; }
 .fin-bills .na-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fin-bills .na-acts { align-items: center; } .fin-left { white-space: nowrap; }
 
+/* ---- a printing house: its price list and the jobs sent to it, side by side ---- */
+.fin-two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; align-items: start; }
+.fin-two.one { grid-template-columns: minmax(0, 1fr); }
+.fin-two > .na-card { min-width: 0; }
+.fin-two .fin-st-head .btn { min-height: 40px; }
+.fin-card-note { margin: 0 0 8px; }
+.fin-jobs-card .na-note.fin-card-note { margin: 12px 0 0; }
+.fin-prices th:nth-child(n+3), .fin-prices td:nth-child(n+3) { white-space: nowrap; text-align: end; }
+.fin-prices td:first-child { overflow-wrap: anywhere; }
+.fin-jrow { grid-template-columns: minmax(0, 1fr) auto; width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.fin-jobs .fin-jrow:first-child { border-top: 0; }
+.fin-jrow:hover { background: #f6f7f9; }
+.fin-jrow:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
+.fin-job-main { display: block; min-width: 0; }
+.fin-job-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.fin-job-head b { font-size: 15px; }
+.fin-jrow small { overflow-wrap: anywhere; }
+.fin-jrow .fin-amt { font-size: 15.5px; }
+
 /* ---- a new purchase bill ---- */
 .fin-bill { gap: 14px; }
 .fin-bill .na-savebar { position: static; border-top: 1px solid var(--line); background: transparent; padding-bottom: 0; }
@@ -159,6 +178,20 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
   .fin-statement .fin-close td:nth-child(3), .fin-statement .fin-close td:nth-child(4) { display: none; }
   .fin-statement .fin-close { border-top: 2px solid var(--ink); margin-top: 4px; }
   .fin-statement .fin-none { display: block; } .fin-statement .fin-none td { display: block; }
+  /* a house's price list and jobs on a phone: one under the other; each price a short row (product and size, then
+     the first side's price and each extra side's, each with its label) */
+  .fin-two { grid-template-columns: minmax(0, 1fr); }
+  .fin-prices thead { display: none; }
+  .fin-prices tbody { display: block; }
+  .fin-prices tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+  .fin-prices td { border: 0; padding: 0 !important; }
+  .fin-prices td:nth-child(1) { grid-area: 1 / 1; font-weight: 600; }
+  .fin-prices td:nth-child(2) { grid-area: 2 / 1; color: var(--ink-2); font-size: 13px; }
+  .fin-prices td:nth-child(3) { grid-area: 1 / 2; }
+  .fin-prices td:nth-child(4) { grid-area: 2 / 2; font-size: 13px; }
+  .fin-prices td[data-l]::before { content: attr(data-l) " "; color: var(--ink-2); font-size: 12.5px; font-weight: 400; }
+  .fin-jrow { grid-template-columns: minmax(0, 1fr) auto; padding: 12px; }
+  .fin-two .fin-st-head .btn { min-height: 44px; }
   .fin-st-head .na-chips { order: 3; width: 100%; } .fin-share { width: 100%; flex-wrap: nowrap; } .fin-share .btn { flex: 1 1 0; min-height: 44px; justify-content: center; padding-inline: 6px; }
   .fin-tiles { grid-template-columns: 1fr 1fr; }
   .fin-period-in label { flex: 1 1 140px; }
