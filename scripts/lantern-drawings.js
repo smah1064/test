@@ -106,6 +106,28 @@ const MODELS = {
     walls: { style: 'arabesque', frame: 8, archFrame: 12, sideFrame: 11 },
     plaque: { kind: 'cartouche', w: 85, h: 70, centerY: 99 },
   },
+  // Mashrabiya Lantern: slim, 90 × 90 body; wood (sage green) + gold mirror acrylic. Built by buildMashrabiya().
+  mashrabiyalantern: {
+    id: 'mashrabiyalantern',
+    title: 'Mashrabiya Lantern',
+    titleAr: 'فانوس المشربية',
+    style: 'mashrabiya',
+    H: 300,
+    W: 90, // body, outside of the walls
+    bodyH: 176,
+    acrylicT: 2, // gold mirror acrylic (base strips, plaque backing, crescent layers)
+    base: { skirtH: 14, step: 3, pocketRings: 1, steps: [] }, // plain skirt box, 3 mm wider than the body all round
+    walls: { frame: 8, cols: 8, rows: 17, pad: 5.4 }, // cols/rows: half-cells across and down; pad: half-side of the diamond boss
+    plaque: { backing: 68, wood: 62, lobes: 8, lobeK: 0.2, pad: 76, centreY: 98, nameW: 44, nameH: 30 },
+    lid: { ov: 3, lightHole: 50, cordHole: 3.5, cordInset: 12 },
+    dome: {
+      ringOD: 72, ringID: 56, ringLayers: 2, // plain rings under the drum
+      drumOD: 70, drumLayers: 5, diamonds: 14, tabW: 6, locatorID: 50, // drum strip height = drumLayers × thickness
+      altBand: 6, altGap: 6, // alternative drum: ring width and the radial gap
+      onionH: 34, onionProfile: [[0, 64], [0.1, 68.5], [0.22, 72], [0.4, 70], [0.55, 62], [0.7, 48], [0.85, 30], [1, 14]],
+      crescentH: 44, minStem: 2,
+    },
+  },
 };
 
 // ---------------------------------------------------------------------------------------------- geometry helpers
@@ -590,6 +612,45 @@ function strokeText(str, x, y, h) {
   return out;
 }
 
+/** The bayonet (twist-lock) hatch parts under the base plate, shared by every lantern; fills bay (sq, notchA, lugA, turn). */
+function bayonetParts(model, p, bay) {
+  const sq = 2 * bay.rl + 16; const c = sq / 2; const lugA = 30 * D2R; const notchA = 34 * D2R; const turn = 60 * D2R;
+  const notchStarts = [0, 1, 2].map((k) => -Math.PI / 2 + (k * TAU) / 3 - notchA / 2);
+  const withLobes = (r, rl, spans) => { // circle r with outward lobes to rl over the angular spans
+    const pts = []; const step = 0.25;
+    const sorted = spans.map(([a, b]) => [((a % TAU) + TAU) % TAU, ((a % TAU) + TAU) % TAU + (b - a)]).sort((x, y) => x[0] - y[0]);
+    let a = sorted[sorted.length - 1][1] - TAU;
+    for (const [s, e] of sorted) {
+      pts.push(...arc(c, c, r, a, s, step));
+      pts.push(...arc(c, c, rl, s, e, step));
+      a = e;
+    }
+    return dedupe(pts);
+  };
+  const lugLayer = part(`${model.id}-bay-space`, 'Bayonet lug-space layer (under the base plate, laser side UP)', roundRect(0, 0, sq, sq, 3));
+  lugLayer.holes.push(withLobes(bay.d0 / 2, bay.rl + 0.5, notchStarts.map((s) => [s - turn, s + notchA])));
+  const lock = part(`${model.id}-bay-lock`, 'Bayonet lock layer (under the lug-space layer)', roundRect(0, 0, sq, sq, 3));
+  lock.holes.push(withLobes(bay.d0 / 2, bay.rl + 0.3, notchStarts.map((s) => [s, s + notchA])));
+  const lugDisc = part(`${model.id}-hatch-lugs`, 'Hatch 1: lug disc (top, the LED sits on it)', withLobes(bay.d0 / 2 - 0.2, bay.rl - 0.3, notchStarts.map((s) => [s + (notchA - lugA) / 2, s + (notchA + lugA) / 2])));
+  const core = part(`${model.id}-hatch-core`, 'Hatch 2: core disc', circle(c, c, bay.d0 / 2 - 0.2));
+  const gr = bay.d0 / 2 + 8; const grip = [];
+  for (let k = 0; k < 360; k += 2) { const a = k * D2R; const rr = gr - (Math.cos(a * 16) > 0.6 ? 1.4 * (Math.cos(a * 16) - 0.6) / 0.4 : 0); grip.push([gr + rr * Math.cos(a), gr + rr * Math.sin(a)]); }
+  const gp = part(`${model.id}-hatch-grip`, 'Hatch 3: grip disc (engraving faces DOWN; arrow = lock)', grip);
+  // engraved twist arrow (clockwise seen from below = lock) and a padlock
+  const ar = []; const ra = gr * 0.62; const a0 = -150 * D2R; const a1 = -40 * D2R;
+  const outer = arc(gr, gr, ra + 1.4, a0, a1, 0.3); const innerA = arc(gr, gr, ra - 1.4, a1, a0, 0.3);
+  const tip = [gr + ra * Math.cos(a1 + 0.32), gr + ra * Math.sin(a1 + 0.32)];
+  const h1 = [gr + (ra + 3.6) * Math.cos(a1), gr + (ra + 3.6) * Math.sin(a1)]; const h2 = [gr + (ra - 3.6) * Math.cos(a1), gr + (ra - 3.6) * Math.sin(a1)];
+  ar.push(dedupe([...outer, h1, tip, h2, ...innerA]));
+  const lx = gr - 4; const ly = gr + 4;
+  ar.push(rect(lx, ly + 4, 8, 6.5));
+  const sh = [...arc(lx + 4, ly + 3.6, 3.4, Math.PI, TAU, 0.25), ...arc(lx + 4, ly + 3.6, 2.2, TAU, Math.PI, 0.25)];
+  ar.push(dedupe(sh));
+  gp.engrave = ar;
+  Object.assign(bay, { sq, notchA, lugA, turn });
+  return [lugLayer, lock, lugDisc, core, gp];
+}
+
 // ---------------------------------------------------------------------------------------------- one lantern
 function build(model, p) {
   const t = p.thickness; const W = model.W; const Hb = model.bodyH;
@@ -808,43 +869,7 @@ function build(model, p) {
     parts.push(part(`${model.id}-skirt-${k}`, `Base skirt ${k.toUpperCase()} (feet at the ends)`, outline));
   }
   // bayonet: lug-space layer and lock layer glued under the base plate; the hatch (3 discs) twists in from below
-  {
-    const sq = 2 * bay.rl + 16; const c = sq / 2; const lugA = 30 * D2R; const notchA = 34 * D2R; const turn = 60 * D2R;
-    const notchStarts = [0, 1, 2].map((k) => -Math.PI / 2 + (k * TAU) / 3 - notchA / 2);
-    const withLobes = (r, rl, spans) => { // circle r with outward lobes to rl over the angular spans
-      const pts = []; const step = 0.25;
-      const sorted = spans.map(([a, b]) => [((a % TAU) + TAU) % TAU, ((a % TAU) + TAU) % TAU + (b - a)]).sort((x, y) => x[0] - y[0]);
-      let a = sorted[sorted.length - 1][1] - TAU;
-      for (const [s, e] of sorted) {
-        pts.push(...arc(c, c, r, a, s, step));
-        pts.push(...arc(c, c, rl, s, e, step));
-        a = e;
-      }
-      return dedupe(pts);
-    };
-    const lugLayer = part(`${model.id}-bay-space`, 'Bayonet lug-space layer (under the base plate, laser side UP)', roundRect(0, 0, sq, sq, 3));
-    lugLayer.holes.push(withLobes(bay.d0 / 2, bay.rl + 0.5, notchStarts.map((s) => [s - turn, s + notchA])));
-    const lock = part(`${model.id}-bay-lock`, 'Bayonet lock layer (under the lug-space layer)', roundRect(0, 0, sq, sq, 3));
-    lock.holes.push(withLobes(bay.d0 / 2, bay.rl + 0.3, notchStarts.map((s) => [s, s + notchA])));
-    const lugDisc = part(`${model.id}-hatch-lugs`, 'Hatch 1: lug disc (top, the LED sits on it)', withLobes(bay.d0 / 2 - 0.2, bay.rl - 0.3, notchStarts.map((s) => [s + (notchA - lugA) / 2, s + (notchA + lugA) / 2])));
-    const core = part(`${model.id}-hatch-core`, 'Hatch 2: core disc', circle(c, c, bay.d0 / 2 - 0.2));
-    const gr = bay.d0 / 2 + 8; const grip = [];
-    for (let k = 0; k < 360; k += 2) { const a = k * D2R; const rr = gr - (Math.cos(a * 16) > 0.6 ? 1.4 * (Math.cos(a * 16) - 0.6) / 0.4 : 0); grip.push([gr + rr * Math.cos(a), gr + rr * Math.sin(a)]); }
-    const gp = part(`${model.id}-hatch-grip`, 'Hatch 3: grip disc (engraving faces DOWN; arrow = lock)', grip);
-    // engraved twist arrow (clockwise seen from below = lock) and a padlock
-    const ar = []; const ra = gr * 0.62; const a0 = -150 * D2R; const a1 = -40 * D2R;
-    const outer = arc(gr, gr, ra + 1.4, a0, a1, 0.3); const innerA = arc(gr, gr, ra - 1.4, a1, a0, 0.3);
-    const tip = [gr + ra * Math.cos(a1 + 0.32), gr + ra * Math.sin(a1 + 0.32)];
-    const h1 = [gr + (ra + 3.6) * Math.cos(a1), gr + (ra + 3.6) * Math.sin(a1)]; const h2 = [gr + (ra - 3.6) * Math.cos(a1), gr + (ra - 3.6) * Math.sin(a1)];
-    ar.push(dedupe([...outer, h1, tip, h2, ...innerA]));
-    const lx = gr - 4; const ly = gr + 4;
-    ar.push(rect(lx, ly + 4, 8, 6.5));
-    const sh = [...arc(lx + 4, ly + 3.6, 3.4, Math.PI, TAU, 0.25), ...arc(lx + 4, ly + 3.6, 2.2, TAU, Math.PI, 0.25)];
-    ar.push(dedupe(sh));
-    gp.engrave = ar;
-    parts.push(lugLayer, lock, lugDisc, core, gp);
-    Object.assign(bay, { sq, notchA, lugA, turn });
-  }
+  parts.push(...bayonetParts(model, p, bay));
 
   const dims = {
     W: Math.max(plateW, W + 2 * Math.max(...model.cap.map((l) => l.ov))), D: 0, H: model.H,
@@ -908,6 +933,316 @@ function makePlaque(model) {
   let hw = Infinity; for (let y = ya; y <= yb; y += 0.5) hw = Math.min(hw, halfWidthAt(outline, y));
   const w = Math.floor(2 * (hw - 6));
   return { outline, engrave, nameArea: { x: -w / 2, y: ya, w, h: yb - ya } };
+}
+
+// ---------------------------------------------------------------------------------------------- Mashrabiya Lantern
+// Slim square lantern: lattice walls (a 45° grid with a diamond at every second crossing), a plain skirt box wrapped in
+// gold mirror acrylic, a name plaque on a gold backing, and a dome of two plain rings, a lattice drum, an onion of
+// stacked rings and a three-layer acrylic crescent on a Ø3 pin. Wood parts go to <id>-body, acrylic to <id>-acrylic.
+// Every size is a named value in MODELS.mashrabiyalantern; the sheet thickness only changes the ring counts and the
+// pin stem (the pin stem takes up the difference, so the height stays 300).
+
+/** Eight-lobed scalloped disc, D across the lobes, centred on 0,0 (a lobe on each axis). */
+function scallopDisc(D, lobes = 8, k = 0.2) {
+  const cusps = [];
+  for (let i = 0; i < lobes; i++) { const a = ((i + 0.5) * TAU) / lobes; cusps.push([30 * Math.cos(a), 30 * Math.sin(a)]); }
+  const o = lobedOutline(cusps, k);
+  let rmax = 0; for (const [x, y] of o) rmax = Math.max(rmax, Math.hypot(x, y));
+  return o.map(([x, y]) => [(x * D) / 2 / rmax, (y * D) / 2 / rmax]);
+}
+/** Bars of a 45° grid over a box at (ox, oy): crossings every q mm on both axes where (i + j) is even. */
+function diagonalGrid(ox, oy, w, h, q) {
+  const out = []; const m = Math.ceil((w + h) / (2 * q)) + 1;
+  for (let k = -m; k <= m; k++) {
+    const c = 2 * q * k;
+    out.push([[ox - 4, oy + c + 4], [ox + w + 4, oy + c - w - 4]]); // x + y = c
+    out.push([[ox - 4, oy - c - 4], [ox + w + 4, oy - c + w + 4]]); // x − y = c
+  }
+  return out;
+}
+/** Diameter of onion ring i of n (0 = bottom) from the profile [[height fraction, diameter], …], to 0.5 mm. */
+function onionDia(profile, i, n) {
+  const f = (i + 0.5) / n;
+  for (let k = 0; k + 1 < profile.length; k++) {
+    const [f0, d0] = profile[k]; const [f1, d1] = profile[k + 1];
+    if (f >= f0 && f <= f1) { const u = (f - f0) / (f1 - f0); const s = u * u * (3 - 2 * u); return Math.round((d0 + (d1 - d0) * s) * 2) / 2; }
+  }
+  return profile[profile.length - 1][1];
+}
+/** Crescent (horns up) of total height h with a small foot that has a slot for the pin; x centred on 0, y from 0 (horn tips) down. */
+function crescentWithFoot(h, p) {
+  const raw = crescent(0, 0, 16, 2.8, -7.6, 14.2);
+  const b = bboxOf([raw]); const foot = 6; const k = (h - foot) / b.h;
+  const poly = raw.map(([x, y]) => [x * k, (y - b.y0) * k]);
+  const cb = bboxOf([poly]); const yb = cb.y1; const fw = 9; const sw = p.pinHole; const sd = 8;
+  const n = poly.length; let imax = 0; for (let i = 1; i < n; i++) if (poly[i][1] > poly[imax][1]) imax = i;
+  const inRun = (i) => Math.abs(poly[(i + n) % n][0]) <= fw / 2;
+  let i0 = imax; while (inRun(i0 - 1) && imax - i0 < n) i0--; let i1 = imax; while (inRun(i1 + 1) && i1 - imax < n) i1++;
+  const yL = poly[(i0 + n) % n][1]; const yR = poly[(i1 + n) % n][1]; const yf = yb + foot;
+  let path = [[-fw / 2, yL], [-fw / 2, yf], [-sw / 2, yf], [-sw / 2, yf - sd], [sw / 2, yf - sd], [sw / 2, yf], [fw / 2, yf], [fw / 2, yR]];
+  if (poly[(imax + 1) % n][0] < poly[(imax - 1 + n) % n][0]) path = path.reverse();
+  const rest = []; for (let i = i1 + 1; i < i0 + n; i++) rest.push(poly[((i % n) + n) % n]);
+  return dedupe([...rest, ...path]);
+}
+
+function buildMashrabiya(model, p) {
+  const t = p.thickness; const W = model.W; const Hb = model.bodyH; const B = model.base; const D = model.dome;
+  const lid = model.lid; const PQ = model.plaque; const at = model.acrylicT; const wl = model.walls;
+  const webDrawn = p.web + p.kerf;
+  const parts = [];
+  const acr = (id, label, outline) => part(id, label, outline, { material: 'acrylic' });
+  const tabW = 16; const tabXs = [W / 4, (3 * W) / 4];
+  const nF = Math.max(5, 2 * Math.round(Hb / 22 / 2) + 1);
+
+  // --- stack heights (z up from the table)
+  const skirtW = W + 2 * B.step; const plateW = skirtW; const lidS = W + 2 * lid.ov; const baseW = skirtW + 2 * at;
+  const zPlate = B.skirtH; const zBaseTop = zPlate + t; const zBodyTop = zBaseTop + Hb; const zLidTop = zBodyTop + t;
+  const zRingsTop = zLidTop + D.ringLayers * t; const drumH = D.drumLayers * t; const zDrumTop = zRingsTop + drumH;
+  const nOn = Math.max(6, Math.round(D.onionH / t)); const zOnionTop = zDrumTop + nOn * t;
+  let crH = D.crescentH; let stem = model.H - zOnionTop - crH;
+  if (stem < D.minStem) { // a thick sheet: the crescent gets a little shorter so the total stays 300
+    crH = Math.round((crH - (D.minStem - stem)) * 10) / 10;
+    if (crH < 36) throw new Error(`${model.id}: no room for the crescent with thickness ${t}`);
+  }
+  stem = model.H - zOnionTop - crH;
+  const Z = { zPlateBottom: zPlate, zBaseTop, zBodyTop, zLidTop, zRingsTop, zDrumTop, zOnionTop, zCrescent: zOnionTop + stem };
+  const led = { hole: p.ledDia + p.ledClear };
+  const bay = { d0: p.ledDia + 10 }; bay.rl = bay.d0 / 2 + 4;
+  const pinHole = 3.2; const slotD = 8;
+
+  // --- plaque shapes (centred on 0,0): gold backing, wood plaque, the pad behind them on the wall
+  const backing = scallopDisc(PQ.backing, PQ.lobes, PQ.lobeK);
+  const woodPlaque = scallopDisc(PQ.wood, PQ.lobes, PQ.lobeK);
+  const padShape = scallopDisc(PQ.pad, PQ.lobes, PQ.lobeK);
+  // the name area is centred on the plaque (x, y relative to the plaque centre); fromTop is measured from the plaque top
+  const nameArea = { x: -PQ.nameW / 2, y: -PQ.nameH / 2, w: PQ.nameW, h: PQ.nameH, fromTop: PQ.wood / 2 - PQ.nameH / 2 };
+
+  // --- walls: plain frame, lattice window with a whole number of half-cells
+  const q = (W - 2 * wl.frame) / wl.cols; const winH = wl.rows * q; const fy = (Hb - winH) / 2; const fxm = wl.frame;
+  const walls = [
+    { id: 'front', label: 'Wall FRONT (plaque)', startFull: true },
+    { id: 'back', label: 'Wall BACK', startFull: true },
+    { id: 'left', label: 'Wall LEFT', startFull: false },
+    { id: 'right', label: 'Wall RIGHT', startFull: false },
+  ];
+  const win = rect(fxm, fy, wl.cols * q, winH);
+  const strokes = diagonalGrid(fxm, fy, wl.cols * q, winH, q);
+  const r = wl.pad * Math.SQRT2; const pads = [];
+  for (let i = 0; i <= wl.cols; i += 2) for (let j = 0; j <= wl.rows; j += 2) { const x = fxm + i * q; const y = fy + j * q; pads.push([[x - r, y], [x, y - r], [x + r, y], [x, y + r]]); }
+  for (const w of walls) {
+    const pt = part(`${model.id}-wall-${w.id}`, w.label, wallOutline({ w: W, h: Hb, t, kerf: p.kerf, n: nF, startFull: w.startFull, tabXs, tabW }));
+    const solids = [...pads];
+    if (w.id === 'front') {
+      solids.push(tr(padShape, W / 2, PQ.centreY));
+      pt.score.push({ pts: tr(backing, W / 2, PQ.centreY), closed: true });
+    }
+    pt.holes = latticeHoles({ res: p.res, strokeW: webDrawn, win, strokes, solids });
+    parts.push(pt);
+  }
+  // --- plaque (wood) and its gold backing
+  const pl = part(`${model.id}-plaque`, 'Plaque (wood, glued on the gold backing)', woodPlaque);
+  pl.notes.push({ dashed: rect(nameArea.x, nameArea.y, nameArea.w, nameArea.h), text: `name area ${nameArea.w} × ${nameArea.h}` });
+  parts.push(pl);
+  parts.push(acr(`${model.id}-plaque-backing`, `Plaque backing (gold acrylic ${at} mm)`, backing));
+
+  // --- lid: walls tab in, light hole, cord hole near the front right corner, score ring where the dome goes
+  {
+    const c = lidS / 2;
+    const pt = part(`${model.id}-lid`, 'Lid (cord hole at the front right)', roundRect(0, 0, lidS, lidS, 1.5));
+    pt.slots.push(...boxSlots(c, c, W, t, p.slot, tabW));
+    pt.holes.push(circle(c, c, lid.lightHole / 2), circle(lidS - lid.cordInset, lidS - lid.cordInset, lid.cordHole / 2));
+    pt.score.push({ pts: circle(c, c, D.ringOD / 2), closed: true });
+    parts.push(pt);
+  }
+  // --- base: top plate (walls tab in), LED pocket ring, plain skirt box wrapped in gold strips, bayonet hatch
+  {
+    const c = plateW / 2;
+    const pt = part(`${model.id}-base-plate`, 'Base top plate', roundRect(0, 0, plateW, plateW, 2));
+    pt.slots.push(...boxSlots(c, c, W, t, p.slot, tabW));
+    pt.holes.push(circle(c, c, led.hole / 2));
+    parts.push(pt);
+    for (let k = 0; k < B.pocketRings; k++) {
+      const od = led.hole + 12;
+      const pr = part(`${model.id}-pocket-${k + 1}`, 'LED pocket ring (on the base plate)', circle(od / 2, od / 2, od / 2));
+      pr.holes.push(circle(od / 2, od / 2, led.hole / 2));
+      parts.push(pr);
+    }
+  }
+  for (const [k, sf] of [['front', true], ['back', true], ['left', false], ['right', false]]) {
+    parts.push(part(`${model.id}-skirt-${k}`, `Base skirt ${k.toUpperCase()} (plain, glued under the plate)`, wallOutline({ w: skirtW, h: B.skirtH, t, kerf: p.kerf, n: 3, startFull: sf, tabXs: [], tabW: 0, topTabs: false, bottomTabs: false })));
+  }
+  const stripH = B.skirtH + t;
+  for (const [k, len] of [['front', skirtW + 2 * at], ['back', skirtW + 2 * at], ['left', skirtW], ['right', skirtW]]) {
+    parts.push(acr(`${model.id}-base-strip-${k}`, `Gold base strip ${k.toUpperCase()} (acrylic ${at} mm)`, rect(0, 0, len, stripH)));
+  }
+  parts.push(...bayonetParts(model, p, bay));
+
+  // --- dome: two plain rings on the lid
+  for (let k = 1; k <= D.ringLayers; k++) {
+    const pt = part(`${model.id}-ring-${k}`, `Plain ring ${k} of ${D.ringLayers} (${k === 1 ? 'on the lid' : 'on ring 1'}) Ø${D.ringOD}`, circle(0, 0, D.ringOD / 2));
+    pt.holes.push(circle(0, 0, D.ringID / 2)); parts.push(pt);
+  }
+  // --- lattice drum: one strip bent round (mean Ø = outer Ø − t), a row of diamonds, notches for the locating rings
+  const N = D.diamonds; const meanD = D.drumOD - t; const stripL = Math.PI * meanD; const pitch = stripL / N;
+  const bridge = webDrawn + 0.7; const dw = pitch - bridge; const gap = webDrawn + 0.2; const dh = drumH - 2 * gap;
+  const nW = D.tabW + (p.slot - t); const nD = p.slot; const cy = drumH / 2;
+  const sp = []; sp.push([0, 0]);
+  for (let k = 1; k < N; k += 2) { const x = k * pitch; sp.push([x - nW / 2, 0], [x - nW / 2, nD], [x + nW / 2, nD], [x + nW / 2, 0]); }
+  sp.push([stripL, 0], [stripL, drumH]);
+  for (let k = N - 1; k >= 1; k -= 2) { const x = k * pitch; sp.push([x + nW / 2, drumH], [x + nW / 2, drumH - nD], [x - nW / 2, drumH - nD], [x - nW / 2, drumH]); }
+  sp.push([0, drumH]);
+  const strip = part(`${model.id}-drum-strip`, `Lattice drum strip, bend round Ø${D.drumOD} (seam = the two ends) – TEST FIRST: bend`, sp);
+  for (let k = 0; k < N; k++) { const cx = (k + 0.5) * pitch; strip.holes.push([[cx - dw / 2, cy], [cx, cy - dh / 2], [cx + dw / 2, cy], [cx, cy + dh / 2]]); }
+  parts.push(strip);
+  // --- two locating rings inside the drum (top and bottom): tabs go into the strip's notches and hold it round
+  {
+    const rb = D.drumOD / 2 - t - 0.1; const rt = D.drumOD / 2; const hw = D.tabW / 2; const da = Math.asin(hw / rb); const xb = Math.sqrt(rb * rb - hw * hw);
+    const angles = []; for (let k = 1; k < N; k += 2) angles.push((TAU * k) / N);
+    const pts = []; let cur = angles[angles.length - 1] + da - TAU;
+    for (const a of angles) {
+      pts.push(...arc(0, 0, rb, cur, a - da, 0.4));
+      pts.push(...rot([[xb, -hw], [rt, -hw], [rt, hw], [xb, hw]], a)); cur = a + da;
+    }
+    for (const k of [1, 2]) {
+      const pt = part(`${model.id}-locator-${k}`, `Locating ring ${k} of 2 (inside the drum, ${k === 1 ? 'bottom' : 'top'}; tabs into the strip notches)`, pts);
+      pt.holes.push(circle(0, 0, D.locatorID / 2)); parts.push(pt);
+    }
+  }
+  // --- onion: stacked rings, widest a little above the base, narrowing to a slim neck; Ø3 pin hole through all
+  const onion = [];
+  for (let i = 0; i < nOn; i++) {
+    const od = onionDia(D.onionProfile, i, nOn); onion.push(od);
+    const pt = part(`${model.id}-onion-${String(i + 1).padStart(2, '0')}`, `Onion ring ${i + 1} of ${nOn} (1 = bottom) Ø${od}`, circle(0, 0, od / 2));
+    pt.holes.push(circle(0, 0, pinHole / 2)); parts.push(pt);
+  }
+  // --- alternative drum: five stacked rings, rings 2 and 4 cut into loose segments (radial gaps), glued between plain rings
+  const altRO = D.drumOD / 2; const altRI = altRO - D.altBand;
+  for (const k of [1, 2, 3]) {
+    const pt = part(`${model.id}-alt-ring-${k}`, `ALT drum plain ring ${k} of 3 (alternative if the strip does not bend)`, circle(0, 0, altRO));
+    pt.holes.push(circle(0, 0, altRI)); parts.push(pt);
+  }
+  {
+    const half = (pitch - D.altGap) / ((altRO + altRI) / 2) / 2;
+    const seg = part(`${model.id}-alt-segment`, `ALT drum segment, cut ${2 * N}, ${N} per gapped layer (alternative if the strip does not bend)`, [...arc(0, 0, altRO, -half, half, 0.3), ...arc(0, 0, altRI, half, -half, 0.3)], { qty: 2 * N });
+    parts.push(seg);
+  }
+  // --- crescent: three layers of gold acrylic
+  const cres = crescentWithFoot(crH, { pinHole });
+  for (let k = 1; k <= 3; k++) parts.push(acr(`${model.id}-crescent-${k}`, `Crescent layer ${k} of 3 (gold acrylic ${at} mm)`, cres));
+
+  const pinLen = Math.round((nOn * t + stem + slotD) * 10) / 10;
+  const pinNote = `Ø3 brass rod or wooden dowel, ${pinLen} mm`;
+  const dims = { W: baseW, D: baseW, H: model.H, body: { W, D: W, H: Hb }, baseH: zBaseTop, plate: plateW, skirt: skirtW };
+  const woodN = parts.filter((q) => q.material !== 'acrylic').length; const acrN = parts.length - woodN;
+  const titleExtra = [
+    `Overall ${baseW} × ${baseW} × ${model.H} mm (W × D × H, gold base strips to the crescent tip) · body ${W} × ${W} × ${Hb} · base ${fx(zBaseTop)} · lid ${t} · drum Ø${D.drumOD} × ${fx(drumH)} · onion ${nOn} rings · crescent ${fx(crH)}`,
+    `Plaque ${PQ.wood} mm on a ${PQ.backing} mm gold backing · blank NAME AREA ${nameArea.w} × ${nameArea.h} mm (dashed, NOTES) · ${woodN} wood parts (${t} mm plywood or MDF) · ${acrN} gold acrylic parts are in ${model.id}-acrylic.svg / .dxf`,
+    `Paint the wood parts sage green AFTER cutting and BEFORE gluing. Bought: ${pinNote}; tassel with cord (through the lid hole); 2 wooden beads. Onion rings are numbered 1 (bottom) to ${nOn} (top): glue in order, sand the stack smooth.`,
+    'Drum strip: TEST FIRST whether the sheet bends to this radius. If not, use the ALT drum parts (3 plain rings + 28 loose segments) in the same place and leave out the strip and the locating rings.',
+  ];
+  return { model, parts, Z, dims, plaque: { outline: woodPlaque, nameArea: { w: nameArea.w, h: nameArea.h, y: nameArea.fromTop } }, facets: [], led, bay, p, stemW: 0,
+    acrylic: true, acrylicT: at, titleExtra,
+    raw: { backing, woodPlaque, cres, stripHoles: strip.holes, stripL, onion, nOn, drumH, crH, stem, pinLen, zones: { skirtW, lidS, baseW } },
+    asmY: 352,
+    asm: {
+      en: [
+        'Workshop assembly: 1) cut the slot-fit strip first and set --slot; try the drum strip bend; paint the wood parts sage green after cutting and before gluing;',
+        '2) glue the 4 walls at the finger joints; glue the gold backing on the front wall inside the blue score line, then the wood plaque on it;',
+        '3) glue the 4 skirt boards into a box and under the base plate; glue the walls into the plate; glue the gold strips round the base (front/back strips wrap the corners);',
+        '4) glue the lug-space and lock layers centred under the base plate; glue the 3 hatch discs; 5) glue the LED pocket ring on the plate; 6) glue the lid onto the walls;',
+        '7) glue plain rings 1, 2 on the lid (blue circle), the drum (locating rings inside, tabs in the notches; ends meet at one seam), then onion rings 1 to top over the Ø3 pin;',
+        '8) fit the crescent (3 glued layers) on the pin; thread the tassel cord through the lid hole (front right) and knot it under the lid.',
+      ],
+      ar: 'الحيطان الأربعة بتتلزق بالأسنان، والقاعدة بشرايط دهبي حواليها. الغطا اللي تحت بيتقفل بلفة. الحلقات بتتلزق بالترتيب وبعدين الهلال على السيخ.',
+    },
+    insideNote: `Inside height from the pocket floor to the lid: ${fx(zBodyTop - zPlate)} mm (LED + flame need ~${p.ledHeight + 15} mm). The skirt is a plain box: lift the lantern to turn the hatch (the grip is ${fx(B.skirtH - 3 * t)} mm above the table).`,
+    materialNote: `${t} mm ply + ${at} mm gold acrylic`,
+    pinLen, pinNote };
+}
+
+const SAGE = '#9db59a'; const SAGE_D = '#5f7a5d'; const GOLD = '#dcb54e'; const GOLD_D = '#8a6a14';
+/** The dome (lid up to the crescent tip) seen from the front, z up; Y(z) gives the drawing y. Returns SVG markup. */
+function mashDomeSvg(L, Y) {
+  const { model, Z, raw, p } = L; const t = p.thickness; const D = model.dome; const o = [];
+  const box = (w, z0, hh, fill, stroke = SAGE_D) => `<rect x="${fx(-w / 2)}" y="${fx(Y(z0 + hh))}" width="${fx(w)}" height="${fx(hh)}" fill="${fill}" stroke="${stroke}" stroke-width="0.3"/>`;
+  o.push(box(raw.zones.lidS, Z.zBodyTop, t, SAGE));
+  o.push(box(D.ringOD, Z.zLidTop, D.ringLayers * t, SAGE));
+  o.push(box(D.drumOD, Z.zRingsTop, raw.drumH, SAGE));
+  // the drum's diamonds on the front half (strip x → angle)
+  const R = D.drumOD / 2; const xc = raw.stripL / 2 - 0.5 * (raw.stripL / D.diamonds);
+  const front = raw.stripHoles.filter((h) => { const cx = (h[0][0] + h[2][0]) / 2; return Math.abs(cx - xc) < raw.stripL / 4; });
+  o.push(`<path d="${front.map((h) => dPoly(h.map(([x, y]) => [R * Math.sin((TAU * (x - xc)) / raw.stripL), Y(Z.zRingsTop + raw.drumH) + y]))).join('')}" fill="#f6c35b"/>`);
+  raw.onion.forEach((od, i) => o.push(box(od, Z.zDrumTop + i * t, t, SAGE)));
+  o.push(`<rect x="-1.5" y="${fx(Y(Z.zOnionTop + raw.stem + 4))}" width="3" height="${fx(raw.stem + 4)}" fill="#c9a24a" stroke="#6b5214" stroke-width="0.2"/>`);
+  o.push(`<path d="${dPoly(raw.cres.map(([x, y]) => [x, Y(Z.zCrescent + raw.crH) + y]))}" fill="${GOLD}" stroke="${GOLD_D}" stroke-width="0.3"/>`);
+  return o.join('\n');
+}
+/** Front elevation of the Mashrabiya Lantern, mm, y down from the crescent tip (0) to the table (H). */
+function mashElevationSvg(L) {
+  const { model, Z, parts, raw, p } = L; const H = model.H; const W = model.W; const PQ = model.plaque; const at = model.acrylicT;
+  const Y = (z) => H - z; const o = [];
+  o.push(`<rect x="${fx(-raw.zones.baseW / 2)}" y="${fx(Y(Z.zBaseTop))}" width="${fx(raw.zones.baseW)}" height="${fx(Z.zBaseTop)}" fill="${GOLD}" stroke="${GOLD_D}" stroke-width="0.4"/>`);
+  const fw = parts.find((q) => q.id.endsWith('wall-front'));
+  const tw = (poly) => poly.map(([x, y]) => [x - fw.off[0] - W / 2, Y(Z.zBodyTop) + y - fw.off[1]]);
+  o.push(`<rect x="${fx(-W / 2)}" y="${fx(Y(Z.zBodyTop))}" width="${fx(W)}" height="${fx(model.bodyH)}" fill="${SAGE}" stroke="${SAGE_D}" stroke-width="0.4"/>`);
+  o.push(`<path d="${fw.holes.map((hh) => dPoly(tw(hh))).join('')}" fill="#f6c35b"/>`);
+  const tp = (poly) => poly.map(([x, y]) => [x, Y(Z.zBodyTop) + PQ.centreY + y]);
+  o.push(`<path d="${dPoly(tp(raw.backing))}" fill="${GOLD}" stroke="${GOLD_D}" stroke-width="0.3"/>`);
+  o.push(`<path d="${dPoly(tp(raw.woodPlaque))}" fill="${SAGE}" stroke="${SAGE_D}" stroke-width="0.3"/>`);
+  o.push(`<path d="${dPoly(tp(rect(-PQ.nameW / 2, -PQ.nameH / 2, PQ.nameW, PQ.nameH)))}" fill="none" stroke="${SAGE_D}" stroke-width="0.3" stroke-dasharray="1.5 1"/>`);
+  void at; void p;
+  o.push(mashDomeSvg(L, Y));
+  return o.join('\n');
+}
+/** The dome stacking order at 1:1 with numbered call-outs (EN + AR), at (x0, y0) = centre line, lid bottom. */
+function mashDomeSheet(L, x0, yBase, txt, ar) {
+  const { model, Z, raw, p } = L; const t = p.thickness; const D = model.dome; const o = [];
+  const Y = (z) => yBase - (z - Z.zBodyTop);
+  o.push(`<g transform="translate(${fx(x0)} 0)">${mashDomeSvg(L, Y)}</g>`);
+  const items = [
+    [Z.zCrescent + raw.crH * 0.6, 'crescent: 3 gold acrylic layers glued together, its foot slot on the pin', 'الهلال: ٣ طبقات أكريليك دهبي ملزوقة، ورجله على السيخ'],
+    [Z.zOnionTop + raw.stem * 0.5, `Ø3 pin: ${raw.pinLen} mm brass rod or dowel, glued in the onion, ${fx(raw.stem)} mm shows`, `سيخ Ø٣: ${fx(raw.pinLen)} مم`],
+    [Z.zDrumTop + raw.nOn * t * 0.5, `onion: ${raw.nOn} rings, 1 = bottom … ${raw.nOn} = top (Ø${raw.onion[0]} … Ø${raw.onion[raw.nOn - 1]}), centre hole Ø3.2, sand smooth`, `البصلة: ${raw.nOn} حلقة، من تحت لفوق`],
+    [Z.zRingsTop + raw.drumH * 0.5, `lattice drum: one strip bent round (seam = the ends) + 2 locating rings inside (top and bottom)`, 'الطبلة: شريط واحد متنني + حلقتين جوه'],
+    [Z.zLidTop + D.ringLayers * t * 0.5, `plain rings 1 and 2 (Ø${D.ringOD}) on the lid, inside the blue circle`, 'حلقتين سادة على الغطا'],
+    [Z.zBodyTop + t * 0.5, `lid: walls tab in; Ø${model.lid.lightHole} light hole; cord hole at the front right`, 'الغطا: فتحة النور وفتحة الخيط'],
+  ];
+  const tx = x0 + 50; let ty = Y(Z.zCrescent + raw.crH) + 8;
+  o.push(`<text x="${fx(tx)}" y="${fx(ty - 6)}" font-size="3.6" font-weight="bold">Dome stacking order, bottom to top, 1:1 (glue each to the one below)  ·  ترتيب القبة من تحت لفوق</text>`);
+  items.forEach(([z, en, aa], i) => {
+    const n = items.length - i;
+    o.push(`<path d="M${fx(x0 + 38)} ${fx(Y(z))}L${fx(tx - 2)} ${fx(ty - 1)}" stroke="#333" stroke-width="0.2"/>`);
+    txt(tx, ty, `${n}. ${en}`, 3);
+    ar(410, ty + 4.5, `${'١٢٣٤٥٦'[n - 1]}. ${aa}`, 3);
+    ty += 14;
+  });
+  return o.join('\n');
+}
+function mashSummary(L, model, p, lay, acrLay, wood, acrParts) {
+  const r1 = (v) => Math.round(v * 10) / 10; const r2 = (v) => Math.round(v * 100) / 100;
+  const { Z, raw, dims } = L; const D = model.dome; const t = p.thickness;
+  const list = (ps) => ps.map((q) => ({ id: q.id, label: q.label, qty: q.qty, wMm: r1(q.bbox.w), hMm: r1(q.bbox.h), ...(/-alt-/.test(q.id) ? { alternative: true } : {}) }));
+  return {
+    title: model.title,
+    overallMm: { W: dims.W, D: dims.D, H: model.H },
+    bodyMm: { W: model.W, D: model.W, H: model.bodyH },
+    stackMm: { base: r2(Z.zBaseTop), body: model.bodyH, lid: t, plainRings: r2(D.ringLayers * t), drum: r2(raw.drumH), onion: r2(raw.nOn * t), pinStem: r2(raw.stem), crescent: raw.crH },
+    heightCheckMm: Math.round((Z.zOnionTop + raw.stem + raw.crH) * 1000) / 1000,
+    plaqueMm: { w: model.plaque.wood, h: model.plaque.wood, kind: 'scallop8', backingMm: model.plaque.backing },
+    nameAreaMm: { w: model.plaque.nameW, h: model.plaque.nameH, fromPlaqueTopMm: model.plaque.wood / 2 - model.plaque.nameH / 2 },
+    led: { pocketDiaMm: L.led.hole, access: 'bayonet hatch under the base (turn 60°)', bayonetDiaMm: L.bay.d0 },
+    sheetMm: { w: Math.round(lay.w), h: Math.round(lay.h) },
+    acrylicSheetMm: { w: Math.round(acrLay.w), h: Math.round(acrLay.h) },
+    parts: wood.length,
+    acrylicParts: acrParts.length,
+    woodParts: list(wood),
+    acrylicPartList: list(acrParts),
+    onion: { rings: raw.nOn, diametersMm: raw.onion, heightMm: r2(raw.nOn * t) },
+    drum: { outerDiaMm: D.drumOD, meanDiaMm: D.drumOD - t, heightMm: raw.drumH, stripLengthMm: Math.round(raw.stripL * 100) / 100, diamonds: D.diamonds, status: 'TEST FIRST: bend; alternative = stacked rings (alt parts)' },
+    crescent: { heightMm: raw.crH, layers: 3, material: `gold mirror acrylic ${model.acrylicT} mm` },
+    materials: { wood: `${t} mm plywood or MDF, painted sage green after cutting and before gluing`, acrylic: `gold mirror acrylic ${model.acrylicT} mm (base strips, plaque backing, crescent layers), cut separately` },
+    boughtParts: [`Ø3 mm brass rod or wooden dowel, ${raw.pinLen} mm`, 'tassel with cord', '2 wooden beads'],
+  };
 }
 
 // ---------------------------------------------------------------------------------------------- layout
@@ -1134,10 +1469,10 @@ function assemblySvg(L) {
   txt(8, 11, `${model.title} (${model.titleAr}) – assembly and LED access`, 6, 'font-weight="bold" fill="#222"');
   txt(8, 18, WARN_EN, 3.8, 'font-weight="bold" fill="#c00000"');
   ar(SW - 8, 25, WARN_AR, 4.2, 'font-weight="bold" fill="#c00000"');
-  txt(8, 29.5, `Overall ${dims.W} × ${dims.D} × ${H} mm (W × D × H, feet to ring) · body ${dims.body.W} × ${dims.body.D} × ${dims.body.H} · ${p.thickness} mm ply · slot ${p.slot} · kerf ${p.kerf} · LED ${p.ledDia} × ${p.ledHeight}`, 3.1, 'fill="#333"');
+  txt(8, 29.5, `Overall ${dims.W} × ${dims.D} × ${H} mm (W × D × H, ${L.acrylic ? 'base to crescent' : 'feet to ring'}) · body ${dims.body.W} × ${dims.body.D} × ${dims.body.H} · ${L.materialNote || `${p.thickness} mm ply`} · slot ${p.slot} · kerf ${p.kerf} · LED ${p.ledDia} × ${p.ledHeight}`, 3.1, 'fill="#333"');
   // (1) front elevation at 1:2
   const ex = 12; const ey = 40; const sc = 0.5;
-  o.push(`<g transform="translate(${ex + (dims.W / 2) * sc + 8} ${ey}) scale(${sc})">${elevationSvg(L)}</g>`);
+  o.push(`<g transform="translate(${ex + (dims.W / 2) * sc + 8} ${ey}) scale(${sc})">${(L.acrylic ? mashElevationSvg : elevationSvg)(L)}</g>`);
   const exL = ex + 8; const exR = ex + 8 + dims.W * sc;
   o.push(`<g stroke="#333" stroke-width="0.2" fill="none"><path d="M${exR + 6} ${ey}H${exR + 12}M${exR + 6} ${ey + H * sc}H${exR + 12}M${exR + 9} ${ey}V${ey + H * sc}"/><path d="M${exL} ${ey + H * sc + 5}V${ey + H * sc + 9}M${exR} ${ey + H * sc + 5}V${ey + H * sc + 9}M${exL} ${ey + H * sc + 7}H${exR}"/></g>`);
   txt(exR + 10.5, ey + (H * sc) / 2, `H ${H}`, 3.4, `transform="rotate(-90 ${exR + 10.5} ${ey + (H * sc) / 2})" text-anchor="middle"`);
@@ -1150,6 +1485,7 @@ function assemblySvg(L) {
   const B = model.base; const sk = dims.skirt;
   const box = (x0, z0, w, hh, fill, stroke = '#5a3418') => o.push(`<rect x="${fx(x0)}" y="${fx(zY(z0 + hh))}" width="${fx(w)}" height="${fx(hh)}" fill="${fill}" stroke="${stroke}" stroke-width="0.25"/>`);
   box(cx - sk / 2, 0, t, B.skirtH, '#c9925a'); box(cx + sk / 2 - t, 0, t, B.skirtH, '#c9925a');
+  if (L.acrylic) { box(cx - sk / 2 - L.acrylicT, 0, L.acrylicT, B.skirtH + t, '#dcb54e', '#8a6a14'); box(cx + sk / 2, 0, L.acrylicT, B.skirtH + t, '#dcb54e', '#8a6a14'); }
   const plateZ = B.skirtH;
   const hole = led.hole;
   box(cx - bw / 2, plateZ, (bw - hole) / 2, t, '#d9a56b'); box(cx + hole / 2, plateZ, (bw - hole) / 2, t, '#d9a56b');
@@ -1178,7 +1514,8 @@ function assemblySvg(L) {
   lab(cx + bay.rl + 3, zY(plateZ - t / 2), rx, zY(plateZ - 2), 'lug-space layer (lugs turn here)', 'طبقة دوران السنون');
   lab(cx + bay.d0 / 2 + 6, zY(plateZ - 1.5 * t), rx, zY(plateZ - 11), 'lock layer (3 notches)', 'طبقة القفل (٣ فتحات)');
   lab(cx + bay.d0 / 2 + 4, zY(plateZ - 2.5 * t), rx, zY(plateZ - 20), 'hatch: lug disc + core + grip (green)', 'الغطا: ٣ طبقات (أخضر)');
-  lab(cx - sk / 2 + 1.5, zY(B.footH + 3), cx - sk / 2 + 8, zY(-7), 'skirt; its ends are the feet', null);
+  if (L.acrylic) lab(cx - sk / 2 - 1, zY(B.skirtH / 2), cx - sk / 2 + 8, zY(-7), 'plain skirt box + gold acrylic strip (yellow)', null);
+  else lab(cx - sk / 2 + 1.5, zY(B.footH + 3), cx - sk / 2 + 8, zY(-7), 'skirt; its ends are the feet', null);
   // (3) bottom view of the bayonet, 1:1
   const bx = 368; const by = 96; const r0 = bay.d0 / 2;
   txt(bx - 40, 52, 'Seen from below, 1:1  ·  الغطا من تحت', 3.4, 'font-weight="bold"');
@@ -1205,20 +1542,26 @@ function assemblySvg(L) {
     'اسحب الغطا لتحت، الشمعة هتنزل معاه. شغّلها، أو افتحها وغيّر البطارية (CR2032 في أغلب الشموع).',
     'رجّع الشمعة على الغطا، وطابق السنون الـ٣ على الفتحات الـ٣، ودخّله ولفه مع عقارب الساعة (مع السهم) لحد ما يقف. كده الفانوس ينفع يتعلق.',
   ];
-  const asmEn = [
+  // (A lantern with no hanging ring stands on its base: its sheet does not say it can hang.)
+  if (model.style === 'mashrabiya') {
+    stepsEn[2] = stepsEn[2].replace(' Now it can hang.', '');
+    stepsAr[2] = stepsAr[2].replace(' كده الفانوس ينفع يتعلق.', '');
+  }
+  const asmEn = L.asm ? L.asm.en : [
     'Workshop assembly: 1) cut the slot-fit strip first and set --slot; 2) glue the 4 walls at the finger joints (front/back have the full corner fingers);',
     '3) glue the plaque/arch on the front wall inside the blue score line; 4) glue the walls into the base plate (or base step 1) and the skirt under it;',
     '5) glue the lug-space and lock layers centred under the base plate (notches as drawn); glue the 3 hatch discs (lugs on top, grip at the bottom);',
     '6) half-lap spine A and B, tab them into the cap, glue the roof facets tier by tier onto the spines (hips meet inside), then the collar; 7) glue the cap onto the walls.',
   ];
-  let yy = 214;
+  if (L.acrylic) o.push(mashDomeSheet(L, 70, 337, txt, ar));
+  let yy = L.asmY || 214;
   txt(12, yy, 'LED and battery access – 3 steps', 4.2, 'font-weight="bold"'); ar(SW - 12, yy, 'تغيير الشمعة والبطارية – ٣ خطوات', 4.4, 'font-weight="bold"'); yy += 7;
   stepsEn.forEach((s, i) => { txt(12, yy, `${i + 1}. ${s}`, 3.2); yy += 5; ar(SW - 12, yy, `${'١٢٣'[i]}. ${stepsAr[i]}`, 3.5); yy += 7; });
   yy += 3;
   txt(12, yy, 'Assembly order (workshop)', 4, 'font-weight="bold"'); ar(SW - 12, yy, 'ترتيب التجميع (للورشة)', 4.2, 'font-weight="bold"'); yy += 6;
   for (const s of asmEn) { txt(12, yy, s, 3); yy += 4.6; }
-  ar(SW - 12, yy + 1, 'الحيطان الأربعة بتتلزق في بعض بالأسنان، والقاعدة والسقف بالألسنة في الشقوق. الغطا اللي تحت بيتقفل بلفة، فالفانوس يتعلق بأمان.', 3.4); yy += 8;
-  txt(12, yy, `Inside height from the pocket floor to the cap: ${fx(Z.zBodyTop - Z.zPlateBottom)} mm (LED + flame need ~${p.ledHeight + 15} mm). Hatch, notches and pocket follow --led-dia; the lantern stands on the skirt ends (feet), the grip is ${fx(B.skirtH - 3 * t)} mm above the table.`, 2.9);
+  ar(SW - 12, yy + 1, L.asm ? L.asm.ar : 'الحيطان الأربعة بتتلزق في بعض بالأسنان، والقاعدة والسقف بالألسنة في الشقوق. الغطا اللي تحت بيتقفل بلفة، فالفانوس يتعلق بأمان.', 3.4); yy += 8;
+  txt(12, yy, L.insideNote || `Inside height from the pocket floor to the cap: ${fx(Z.zBodyTop - Z.zPlateBottom)} mm (LED + flame need ~${p.ledHeight + 15} mm). Hatch, notches and pocket follow --led-dia; the lantern stands on the skirt ends (feet), the grip is ${fx(B.skirtH - 3 * t)} mm above the table.`, 2.9);
   const h2 = Math.max(250, yy + 10); void SH;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${SW}mm" height="${fx(h2)}mm" viewBox="0 0 ${SW} ${fx(h2)}">
@@ -1258,22 +1601,36 @@ function generate(opts = {}) {
   const write = (name, data) => { fs.writeFileSync(path.join(p.out, name), data); written.push(name); };
   for (const key of Object.keys(MODELS)) {
     const model = JSON.parse(JSON.stringify(MODELS[key]));
-    const L = build(model, p);
+    const mash = model.style === 'mashrabiya';
+    const L = mash ? buildMashrabiya(model, p) : build(model, p);
     const na = L.plaque.nameArea;
-    const extra = [
+    const extra = mash ? L.titleExtra : [
       `Overall ${L.dims.W} × ${L.dims.D} × ${model.H} mm (W × D × H, feet to top of ring) · body ${model.W} × ${model.W} × ${model.bodyH} · base ${fx(L.Z.zBaseTop)} · cap ${fx(L.dims.capT)} · dome ${L.dims.roofH} · ring Ø${model.ring.od}`,
       `${model.plaque.kind === 'scallop' ? 'Plaque' : 'Nameplate'} ${model.plaque.w} × ${model.plaque.h} mm · blank NAME AREA ${na.w} × ${na.h} mm (dashed, NOTES) · ${L.parts.length} parts · 3 mm plywood (MDF also works)`,
     ];
     const lines = titleLines(`${model.title} – body, all parts (${model.titleAr})`, p, extra);
     const top = titleHeight(lines);
-    const lay = layout(L.parts, p.sheetWidth, 7, 6, top);
-    const bad = overlaps(L.parts); if (bad.length) throw new Error(`overlapping parts: ${JSON.stringify(bad.slice(0, 3))}`);
-    write(`${key}-body.svg`, svgDoc({ w: lay.w, h: lay.h, lines, parts: L.parts }));
-    const dxf = dxfDoc({ w: lay.w, h: lay.h, parts: L.parts, lines });
+    const wood = L.parts.filter((q) => q.material !== 'acrylic'); // gold acrylic parts go to their own file
+    const lay = layout(wood, p.sheetWidth, 7, 6, top);
+    const bad = overlaps(wood); if (bad.length) throw new Error(`overlapping parts: ${JSON.stringify(bad.slice(0, 3))}`);
+    write(`${key}-body.svg`, svgDoc({ w: lay.w, h: lay.h, lines, parts: wood }));
+    const dxf = dxfDoc({ w: lay.w, h: lay.h, parts: wood, lines });
     validateDxf(dxf);
     write(`${key}-body.dxf`, dxf);
+    let acrLay = null; const acrParts = L.parts.filter((q) => q.material === 'acrylic');
+    if (acrParts.length) {
+      const aLines = titleLines(`${model.title} – GOLD MIRROR ACRYLIC ${model.acrylicT} mm – cut separately (${model.titleAr})`, p, [
+        `Gold mirror acrylic ${model.acrylicT} mm: ${acrParts.length} parts (base strips, plaque backing, 3 crescent layers). The wood parts are in ${key}-body.svg / .dxf (different material, other laser settings).`,
+        'Check the real sheet thickness, cut a test piece for the laser settings (protective film on), and keep the mirror side up/down as the workshop prefers. Slot fit is not tested here: the acrylic parts are glued flat.',
+        `Glue the 3 crescent layers together; the pin (${L.pinNote}) goes in the foot slot. Base strips: front/back wrap the corners, left/right fit between them.`,
+      ]);
+      acrLay = layout(acrParts, 420, 7, 6, titleHeight(aLines));
+      const badA = overlaps(acrParts); if (badA.length) throw new Error(`overlapping acrylic parts: ${JSON.stringify(badA.slice(0, 3))}`);
+      write(`${key}-acrylic.svg`, svgDoc({ w: acrLay.w, h: acrLay.h, lines: aLines, parts: acrParts }));
+      const dxfA = dxfDoc({ w: acrLay.w, h: acrLay.h, parts: acrParts, lines: aLines }); validateDxf(dxfA); write(`${key}-acrylic.dxf`, dxfA);
+    }
     write(`${key}-assembly.svg`, assemblySvg(L));
-    summary.models[key] = {
+    summary.models[key] = mash ? mashSummary(L, model, p, lay, acrLay, wood, acrParts) : {
       title: model.title,
       overallMm: { W: L.dims.W, D: L.dims.D, H: model.H },
       bodyMm: { W: model.W, D: model.W, H: model.bodyH },
@@ -1307,7 +1664,7 @@ function generate(opts = {}) {
 }
 
 function readme(s, p) {
-  const m = s.models; const ff = m.familyfanous; const bl = m.arabesquelantern;
+  const m = s.models; const ff = m.familyfanous; const bl = m.arabesquelantern; const ma = m.mashrabiyalantern;
   return `# Ramadan lanterns – laser-cut drawings (PROTOTYPE)
 
 > **${WARN_EN}**
@@ -1331,7 +1688,8 @@ node scripts/lantern-drawings.js --thickness 3 --slot 3.1 --kerf 0.15
 | \`--out\` | docs/lanterns | where the files go |
 
 Material: 3 mm plywood (birch/poplar) preferred, 3 mm MDF also works. The arch overlay and the plaques read best in a
-lighter ply than the walls.
+lighter ply than the walls. The Mashrabiya Lantern also uses gold mirror acrylic 2 mm (base strips, plaque
+backing, crescent layers): its wood parts are painted sage green after cutting and before gluing.
 
 ## Files
 
@@ -1340,6 +1698,9 @@ lighter ply than the walls.
 | \`familyfanous-body.svg\` / \`.dxf\` | every part of one Family Fanous, 1:1 mm, laid out flat (sheet ${ff.sheetMm.w} × ${ff.sheetMm.h} mm) |
 | \`arabesquelantern-body.svg\` / \`.dxf\` | every part of one Arabesque Arch Lantern (sheet ${bl.sheetMm.w} × ${bl.sheetMm.h} mm) |
 | \`familyfanous-assembly.svg\`, \`arabesquelantern-assembly.svg\` | front view with the overall size, section of the base with the LED, the bayonet hatch from below, LED/battery steps and assembly order (EN + AR) |
+| \`mashrabiyalantern-body.svg\` / \`.dxf\` | every wood part of one Mashrabiya Lantern (sheet ${ma.sheetMm.w} × ${ma.sheetMm.h} mm), the drum strip with its "TEST FIRST: bend" mark and the alternative stacked-ring drum |
+| \`mashrabiyalantern-acrylic.svg\` / \`.dxf\` | the ${ma.acrylicParts} gold mirror acrylic 2 mm parts (4 base strips, plaque backing, 3 crescent layers), cut separately (sheet ${ma.acrylicSheetMm.w} × ${ma.acrylicSheetMm.h} mm) |
+| \`mashrabiyalantern-assembly.svg\` | front view with the overall size, base section with the LED, the bayonet hatch from below, the dome stacking order, LED steps and assembly order (EN + AR) |
 | \`slot-fit-test.svg\` / \`.dxf\` | cut this first: a strip with slots 2.8 … 3.4 mm (labels scored), a matching 10 mm tab and a finger-joint pair |
 | \`lanterns.json\` | the numbers below, for the shop's product data |
 
@@ -1351,14 +1712,14 @@ R12 ASCII (AC1009), mm (\`$INSUNITS\` 4), closed POLYLINEs. Each body is laid ou
 
 ## Sizes
 
-| | Family Fanous | Arabesque Arch |
-|---|---|---|
-| Overall W × D × H (feet to top of ring) | **${ff.overallMm.W} × ${ff.overallMm.D} × ${ff.overallMm.H} mm** | **${bl.overallMm.W} × ${bl.overallMm.D} × ${bl.overallMm.H} mm** |
-| Body (walls) | ${ff.bodyMm.W} × ${ff.bodyMm.D} × ${ff.bodyMm.H} | ${bl.bodyMm.W} × ${bl.bodyMm.D} × ${bl.bodyMm.H} |
-| Base / cap / dome / collar / ring | ${ff.stackMm.base} / ${ff.stackMm.cap} / ${ff.stackMm.dome} / ${ff.stackMm.collar} / Ø${ff.stackMm.ringOD} | ${bl.stackMm.base} / ${bl.stackMm.cap} / ${bl.stackMm.dome} / ${bl.stackMm.collar} / Ø${bl.stackMm.ringOD} |
-| Plaque | scalloped, ${ff.plaqueMm.w} × ${ff.plaqueMm.h}, crescent and star engraved | cusped, ${bl.plaqueMm.w} × ${bl.plaqueMm.h}, two florets engraved |
-| **Blank name area** | **${ff.nameAreaMm.w} × ${ff.nameAreaMm.h} mm** (under the crescent, ${ff.nameAreaMm.fromPlaqueTopMm} mm from the plaque top; 1–2 lines) | **${bl.nameAreaMm.w} × ${bl.nameAreaMm.h} mm** (between the florets, ${bl.nameAreaMm.fromPlaqueTopMm} mm from the plate top; 1 line) |
-| Parts | ${ff.parts} | ${bl.parts} |
+| | Family Fanous | Arabesque Arch | Mashrabiya |
+|---|---|---|---|
+| Overall W × D × H (feet to top of ring) | **${ff.overallMm.W} × ${ff.overallMm.D} × ${ff.overallMm.H} mm** | **${bl.overallMm.W} × ${bl.overallMm.D} × ${bl.overallMm.H} mm** | **${ma.overallMm.W} × ${ma.overallMm.D} × ${ma.overallMm.H} mm** (gold base to crescent tip) |
+| Body (walls) | ${ff.bodyMm.W} × ${ff.bodyMm.D} × ${ff.bodyMm.H} | ${bl.bodyMm.W} × ${bl.bodyMm.D} × ${bl.bodyMm.H} | ${ma.bodyMm.W} × ${ma.bodyMm.D} × ${ma.bodyMm.H} |
+| Base / cap / dome / collar / ring | ${ff.stackMm.base} / ${ff.stackMm.cap} / ${ff.stackMm.dome} / ${ff.stackMm.collar} / Ø${ff.stackMm.ringOD} | ${bl.stackMm.base} / ${bl.stackMm.cap} / ${bl.stackMm.dome} / ${bl.stackMm.collar} / Ø${bl.stackMm.ringOD} | base ${ma.stackMm.base} / lid ${ma.stackMm.lid} / plain rings ${ma.stackMm.plainRings} / drum ${ma.stackMm.drum} / onion ${ma.stackMm.onion} (${ma.onion.rings} rings) / pin ${ma.stackMm.pinStem} / crescent ${ma.stackMm.crescent} |
+| Plaque | scalloped, ${ff.plaqueMm.w} × ${ff.plaqueMm.h}, crescent and star engraved | cusped, ${bl.plaqueMm.w} × ${bl.plaqueMm.h}, two florets engraved | eight-lobed, Ø${ma.plaqueMm.w} wood on a Ø${ma.plaqueMm.backingMm} gold acrylic backing |
+| **Blank name area** | **${ff.nameAreaMm.w} × ${ff.nameAreaMm.h} mm** (under the crescent, ${ff.nameAreaMm.fromPlaqueTopMm} mm from the plaque top; 1–2 lines) | **${bl.nameAreaMm.w} × ${bl.nameAreaMm.h} mm** (between the florets, ${bl.nameAreaMm.fromPlaqueTopMm} mm from the plate top; 1 line) | **${ma.nameAreaMm.w} × ${ma.nameAreaMm.h} mm** (centred on the plaque; 1–2 lines) |
+| Parts | ${ff.parts} | ${bl.parts} | ${ma.parts} wood (incl. 4 alternative drum parts) + ${ma.acrylicParts} gold acrylic |
 
 Proportions are measured on the approved mockups (front face, perspective allowed for) and scaled to 300 mm.
 
@@ -1378,6 +1739,17 @@ Proportions are measured on the approved mockups (front face, perspective allowe
   hatch is three discs (lugs, core, grip with an engraved arrow and padlock). Turn the hatch 60° anticlockwise and
   pull: the tea light comes out with it (switch / CR2032 battery). Put it back, push and turn clockwise until it
   stops. Locked, the lantern can hang by its ring.
+- **Mashrabiya Lantern** (slim, ${ma.bodyMm.W} × ${ma.bodyMm.D} mm body): four lattice walls (a 45° grid of bars with a small diamond at every
+  second crossing, cells about 13 mm, frame 8 mm) finger-jointed at the corners, tabs into the base plate and the lid. The base is a
+  plain skirt box (3 mm wider than the body all round) under the plate, wrapped in four gold mirror acrylic strips; the LED pocket
+  and the twist-lock hatch are the same as the other two. The name plaque (eight-lobed wood, Ø${ma.plaqueMm.w}, blank area
+  ${ma.nameAreaMm.w} × ${ma.nameAreaMm.h} mm) is glued on a gold acrylic backing (Ø${ma.plaqueMm.backingMm}) over a solid pad in the front wall's lattice (blue
+  score line). The lid has a Ø50 light hole and a small cord hole near the front right corner for the tassel. On the lid: two plain rings
+  (Ø72), a lattice drum (one ${ma.drum.heightMm} mm strip, ${ma.drum.stripLengthMm} mm long, bent round to Ø${ma.drum.outerDiaMm}, ends meeting in one seam, held round by two locating rings
+  whose tabs go into notches in the strip), an onion of ${ma.onion.rings} stacked rings (numbered 1 = bottom in the drawing) with a Ø3.2 centre hole, and a
+  Ø3 pin (brass rod or wooden dowel, ${ma.boughtParts[0].replace('Ø3 mm brass rod or wooden dowel, ', '')}) that carries the crescent (3 glued layers of gold acrylic, ${ma.crescent.heightMm} mm, foot slot on the pin). If the
+  strip does not bend, the alternative drum (3 plain rings + ${ma.woodParts.find((q) => /alt-segment/.test(q.id)).qty} loose segments) takes its place. Bought: pin, tassel with
+  cord, 2 wooden beads. Paint the wood sage green after cutting and before gluing.
 
 ## To confirm in the workshop before production
 
@@ -1390,6 +1762,25 @@ Proportions are measured on the approved mockups (front face, perspective allowe
    The hatch's lug disc turns in a layer of the same thickness: if it binds, sand it lightly; if it rattles, add a paper shim.
 6. **Hanging**: the ring is part of spine A (3 mm ply, Ø${ff.stackMm.ringOD}); test it with the finished lantern before
    selling it as hangable.
+7. **Mashrabiya drum strip**: does ${p.thickness} mm sheet bend to Ø${ma.drum.outerDiaMm} (radius about ${ma.drum.meanDiaMm / 2} mm) without cracking? Try a test strip first (wet or steamed ply
+   may help). If not, build the drum from the alternative stacked rings.
+8. **Gold acrylic thickness**: measure the real 2 mm mirror acrylic (the strips cover skirt + plate edge, 17 mm) and cut a test piece for the laser settings.
+9. **Onion rings**: sand the glued stack smooth (it is stepped by one sheet thickness per ring) before painting.
+
+## Per-order engraving (unchanged workflow)
+
+Each order keeps the customer's design with its words as editable text. The workshop downloads the name's LightBurn
+SVG from the order (dashboard → the item → LightBurn file): real size in mm, the engraving as an image layer, no cut
+lines (the plaque is cut from the body drawing above). No DXF per name is needed. Samples made with the shop's own
+export, at 1:1:
+
+- \`samples/familyfanous-sample-aela-hassan-laser.svg\`: «عائلة حسن», 65 × 45 mm, engraved in the plaque's name area
+  (62 mm below the plaque's top, centred).
+- \`samples/arabesquelantern-sample-lara-laser.svg\`: «لارا», 68 × 20 mm, between the two florets (25 mm below the
+  nameplate's top, centred).
+
+In LightBurn: import the name file, place it on the plaque's dashed name area (the blue score guide on the drawing),
+engrave, then glue the plaque on the front wall.
 `;
 }
 

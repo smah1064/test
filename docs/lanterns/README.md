@@ -21,7 +21,8 @@ node scripts/lantern-drawings.js --thickness 3 --slot 3.1 --kerf 0.15
 | `--out` | docs/lanterns | where the files go |
 
 Material: 3 mm plywood (birch/poplar) preferred, 3 mm MDF also works. The arch overlay and the plaques read best in a
-lighter ply than the walls.
+lighter ply than the walls. The Mashrabiya Lantern also uses gold mirror acrylic 2 mm (base strips, plaque
+backing, crescent layers): its wood parts are painted sage green after cutting and before gluing.
 
 ## Files
 
@@ -30,6 +31,9 @@ lighter ply than the walls.
 | `familyfanous-body.svg` / `.dxf` | every part of one Family Fanous, 1:1 mm, laid out flat (sheet 600 × 662 mm) |
 | `arabesquelantern-body.svg` / `.dxf` | every part of one Arabesque Arch Lantern (sheet 600 × 882 mm) |
 | `familyfanous-assembly.svg`, `arabesquelantern-assembly.svg` | front view with the overall size, section of the base with the LED, the bayonet hatch from below, LED/battery steps and assembly order (EN + AR) |
+| `mashrabiyalantern-body.svg` / `.dxf` | every wood part of one Mashrabiya Lantern (sheet 600 × 748 mm), the drum strip with its "TEST FIRST: bend" mark and the alternative stacked-ring drum |
+| `mashrabiyalantern-acrylic.svg` / `.dxf` | the 8 gold mirror acrylic 2 mm parts (4 base strips, plaque backing, 3 crescent layers), cut separately (sheet 420 × 208 mm) |
+| `mashrabiyalantern-assembly.svg` | front view with the overall size, base section with the LED, the bayonet hatch from below, the dome stacking order, LED steps and assembly order (EN + AR) |
 | `slot-fit-test.svg` / `.dxf` | cut this first: a strip with slots 2.8 … 3.4 mm (labels scored), a matching 10 mm tab and a finger-joint pair |
 | `lanterns.json` | the numbers below, for the shop's product data |
 
@@ -41,14 +45,14 @@ R12 ASCII (AC1009), mm (`$INSUNITS` 4), closed POLYLINEs. Each body is laid out 
 
 ## Sizes
 
-| | Family Fanous | Arabesque Arch |
-|---|---|---|
-| Overall W × D × H (feet to top of ring) | **134 × 134 × 300 mm** | **142 × 142 × 300 mm** |
-| Body (walls) | 116 × 116 × 194 | 122 × 122 × 188 |
-| Base / cap / dome / collar / ring | 24 / 3 / 46 / 3 / Ø26 | 26 / 6 / 52 / 3 / Ø22 |
-| Plaque | scalloped, 96 × 133, crescent and star engraved | cusped, 85 × 70, two florets engraved |
-| **Blank name area** | **65 × 45 mm** (under the crescent, 62 mm from the plaque top; 1–2 lines) | **68 × 20 mm** (between the florets, 25 mm from the plate top; 1 line) |
-| Parts | 36 | 39 |
+| | Family Fanous | Arabesque Arch | Mashrabiya |
+|---|---|---|---|
+| Overall W × D × H (feet to top of ring) | **134 × 134 × 300 mm** | **142 × 142 × 300 mm** | **100 × 100 × 300 mm** (gold base to crescent tip) |
+| Body (walls) | 116 × 116 × 194 | 122 × 122 × 188 | 90 × 90 × 176 |
+| Base / cap / dome / collar / ring | 24 / 3 / 46 / 3 / Ø26 | 26 / 6 / 52 / 3 / Ø22 | base 17 / lid 3 / plain rings 6 / drum 15 / onion 33 (11 rings) / pin 6 / crescent 44 |
+| Plaque | scalloped, 96 × 133, crescent and star engraved | cusped, 85 × 70, two florets engraved | eight-lobed, Ø62 wood on a Ø68 gold acrylic backing |
+| **Blank name area** | **65 × 45 mm** (under the crescent, 62 mm from the plaque top; 1–2 lines) | **68 × 20 mm** (between the florets, 25 mm from the plate top; 1 line) | **44 × 30 mm** (centred on the plaque; 1–2 lines) |
+| Parts | 36 | 39 | 37 wood (incl. 4 alternative drum parts) + 8 gold acrylic |
 
 Proportions are measured on the approved mockups (front face, perspective allowed for) and scaled to 300 mm.
 
@@ -68,6 +72,17 @@ Proportions are measured on the approved mockups (front face, perspective allowe
   hatch is three discs (lugs, core, grip with an engraved arrow and padlock). Turn the hatch 60° anticlockwise and
   pull: the tea light comes out with it (switch / CR2032 battery). Put it back, push and turn clockwise until it
   stops. Locked, the lantern can hang by its ring.
+- **Mashrabiya Lantern** (slim, 90 × 90 mm body): four lattice walls (a 45° grid of bars with a small diamond at every
+  second crossing, cells about 13 mm, frame 8 mm) finger-jointed at the corners, tabs into the base plate and the lid. The base is a
+  plain skirt box (3 mm wider than the body all round) under the plate, wrapped in four gold mirror acrylic strips; the LED pocket
+  and the twist-lock hatch are the same as the other two. The name plaque (eight-lobed wood, Ø62, blank area
+  44 × 30 mm) is glued on a gold acrylic backing (Ø68) over a solid pad in the front wall's lattice (blue
+  score line). The lid has a Ø50 light hole and a small cord hole near the front right corner for the tassel. On the lid: two plain rings
+  (Ø72), a lattice drum (one 15 mm strip, 210.49 mm long, bent round to Ø70, ends meeting in one seam, held round by two locating rings
+  whose tabs go into notches in the strip), an onion of 11 stacked rings (numbered 1 = bottom in the drawing) with a Ø3.2 centre hole, and a
+  Ø3 pin (brass rod or wooden dowel, 47 mm) that carries the crescent (3 glued layers of gold acrylic, 44 mm, foot slot on the pin). If the
+  strip does not bend, the alternative drum (3 plain rings + 28 loose segments) takes its place. Bought: pin, tassel with
+  cord, 2 wooden beads. Paint the wood sage green after cutting and before gluing.
 
 ## To confirm in the workshop before production
 
@@ -80,6 +95,10 @@ Proportions are measured on the approved mockups (front face, perspective allowe
    The hatch's lug disc turns in a layer of the same thickness: if it binds, sand it lightly; if it rattles, add a paper shim.
 6. **Hanging**: the ring is part of spine A (3 mm ply, Ø26); test it with the finished lantern before
    selling it as hangable.
+7. **Mashrabiya drum strip**: does 3 mm sheet bend to Ø70 (radius about 33.5 mm) without cracking? Try a test strip first (wet or steamed ply
+   may help). If not, build the drum from the alternative stacked rings.
+8. **Gold acrylic thickness**: measure the real 2 mm mirror acrylic (the strips cover skirt + plate edge, 17 mm) and cut a test piece for the laser settings.
+9. **Onion rings**: sand the glued stack smooth (it is stepped by one sheet thickness per ring) before painting.
 
 ## Per-order engraving (unchanged workflow)
 

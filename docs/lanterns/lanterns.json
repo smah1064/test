@@ -102,6 +102,418 @@
       },
       "parts": 39,
       "roofTiers": 4
+    },
+    "mashrabiyalantern": {
+      "title": "Mashrabiya Lantern",
+      "overallMm": {
+        "W": 100,
+        "D": 100,
+        "H": 300
+      },
+      "bodyMm": {
+        "W": 90,
+        "D": 90,
+        "H": 176
+      },
+      "stackMm": {
+        "base": 17,
+        "body": 176,
+        "lid": 3,
+        "plainRings": 6,
+        "drum": 15,
+        "onion": 33,
+        "pinStem": 6,
+        "crescent": 44
+      },
+      "heightCheckMm": 300,
+      "plaqueMm": {
+        "w": 62,
+        "h": 62,
+        "kind": "scallop8",
+        "backingMm": 68
+      },
+      "nameAreaMm": {
+        "w": 44,
+        "h": 30,
+        "fromPlaqueTopMm": 16
+      },
+      "led": {
+        "pocketDiaMm": 41,
+        "access": "bayonet hatch under the base (turn 60°)",
+        "bayonetDiaMm": 50
+      },
+      "sheetMm": {
+        "w": 600,
+        "h": 748
+      },
+      "acrylicSheetMm": {
+        "w": 420,
+        "h": 208
+      },
+      "parts": 37,
+      "acrylicParts": 8,
+      "woodParts": [
+        {
+          "id": "mashrabiyalantern-wall-front",
+          "label": "Wall FRONT (plaque)",
+          "qty": 1,
+          "wMm": 90,
+          "hMm": 182
+        },
+        {
+          "id": "mashrabiyalantern-wall-back",
+          "label": "Wall BACK",
+          "qty": 1,
+          "wMm": 90,
+          "hMm": 182
+        },
+        {
+          "id": "mashrabiyalantern-wall-left",
+          "label": "Wall LEFT",
+          "qty": 1,
+          "wMm": 90,
+          "hMm": 182
+        },
+        {
+          "id": "mashrabiyalantern-wall-right",
+          "label": "Wall RIGHT",
+          "qty": 1,
+          "wMm": 90,
+          "hMm": 182
+        },
+        {
+          "id": "mashrabiyalantern-plaque",
+          "label": "Plaque (wood, glued on the gold backing)",
+          "qty": 1,
+          "wMm": 62,
+          "hMm": 62
+        },
+        {
+          "id": "mashrabiyalantern-lid",
+          "label": "Lid (cord hole at the front right)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 96
+        },
+        {
+          "id": "mashrabiyalantern-base-plate",
+          "label": "Base top plate",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 96
+        },
+        {
+          "id": "mashrabiyalantern-pocket-1",
+          "label": "LED pocket ring (on the base plate)",
+          "qty": 1,
+          "wMm": 53,
+          "hMm": 53
+        },
+        {
+          "id": "mashrabiyalantern-skirt-front",
+          "label": "Base skirt FRONT (plain, glued under the plate)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 14
+        },
+        {
+          "id": "mashrabiyalantern-skirt-back",
+          "label": "Base skirt BACK (plain, glued under the plate)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 14
+        },
+        {
+          "id": "mashrabiyalantern-skirt-left",
+          "label": "Base skirt LEFT (plain, glued under the plate)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 14
+        },
+        {
+          "id": "mashrabiyalantern-skirt-right",
+          "label": "Base skirt RIGHT (plain, glued under the plate)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 14
+        },
+        {
+          "id": "mashrabiyalantern-bay-space",
+          "label": "Bayonet lug-space layer (under the base plate, laser side UP)",
+          "qty": 1,
+          "wMm": 74,
+          "hMm": 74
+        },
+        {
+          "id": "mashrabiyalantern-bay-lock",
+          "label": "Bayonet lock layer (under the lug-space layer)",
+          "qty": 1,
+          "wMm": 74,
+          "hMm": 74
+        },
+        {
+          "id": "mashrabiyalantern-hatch-lugs",
+          "label": "Hatch 1: lug disc (top, the LED sits on it)",
+          "qty": 1,
+          "wMm": 55.4,
+          "hMm": 53.5
+        },
+        {
+          "id": "mashrabiyalantern-hatch-core",
+          "label": "Hatch 2: core disc",
+          "qty": 1,
+          "wMm": 49.6,
+          "hMm": 49.6
+        },
+        {
+          "id": "mashrabiyalantern-hatch-grip",
+          "label": "Hatch 3: grip disc (engraving faces DOWN; arrow = lock)",
+          "qty": 1,
+          "wMm": 65.8,
+          "hMm": 65.8
+        },
+        {
+          "id": "mashrabiyalantern-ring-1",
+          "label": "Plain ring 1 of 2 (on the lid) Ø72",
+          "qty": 1,
+          "wMm": 72,
+          "hMm": 72
+        },
+        {
+          "id": "mashrabiyalantern-ring-2",
+          "label": "Plain ring 2 of 2 (on ring 1) Ø72",
+          "qty": 1,
+          "wMm": 72,
+          "hMm": 72
+        },
+        {
+          "id": "mashrabiyalantern-drum-strip",
+          "label": "Lattice drum strip, bend round Ø70 (seam = the two ends) – TEST FIRST: bend",
+          "qty": 1,
+          "wMm": 210.5,
+          "hMm": 15
+        },
+        {
+          "id": "mashrabiyalantern-locator-1",
+          "label": "Locating ring 1 of 2 (inside the drum, bottom; tabs into the strip notches)",
+          "qty": 1,
+          "wMm": 67.8,
+          "hMm": 69.6
+        },
+        {
+          "id": "mashrabiyalantern-locator-2",
+          "label": "Locating ring 2 of 2 (inside the drum, top; tabs into the strip notches)",
+          "qty": 1,
+          "wMm": 67.8,
+          "hMm": 69.6
+        },
+        {
+          "id": "mashrabiyalantern-onion-01",
+          "label": "Onion ring 1 of 11 (1 = bottom) Ø66",
+          "qty": 1,
+          "wMm": 66,
+          "hMm": 66
+        },
+        {
+          "id": "mashrabiyalantern-onion-02",
+          "label": "Onion ring 2 of 11 (1 = bottom) Ø69.5",
+          "qty": 1,
+          "wMm": 69.5,
+          "hMm": 69.5
+        },
+        {
+          "id": "mashrabiyalantern-onion-03",
+          "label": "Onion ring 3 of 11 (1 = bottom) Ø72",
+          "qty": 1,
+          "wMm": 72,
+          "hMm": 72
+        },
+        {
+          "id": "mashrabiyalantern-onion-04",
+          "label": "Onion ring 4 of 11 (1 = bottom) Ø71",
+          "qty": 1,
+          "wMm": 71,
+          "hMm": 71
+        },
+        {
+          "id": "mashrabiyalantern-onion-05",
+          "label": "Onion ring 5 of 11 (1 = bottom) Ø70",
+          "qty": 1,
+          "wMm": 70,
+          "hMm": 70
+        },
+        {
+          "id": "mashrabiyalantern-onion-06",
+          "label": "Onion ring 6 of 11 (1 = bottom) Ø64",
+          "qty": 1,
+          "wMm": 64,
+          "hMm": 64
+        },
+        {
+          "id": "mashrabiyalantern-onion-07",
+          "label": "Onion ring 7 of 11 (1 = bottom) Ø59.5",
+          "qty": 1,
+          "wMm": 59.5,
+          "hMm": 59.5
+        },
+        {
+          "id": "mashrabiyalantern-onion-08",
+          "label": "Onion ring 8 of 11 (1 = bottom) Ø48.5",
+          "qty": 1,
+          "wMm": 48.5,
+          "hMm": 48.5
+        },
+        {
+          "id": "mashrabiyalantern-onion-09",
+          "label": "Onion ring 9 of 11 (1 = bottom) Ø39.5",
+          "qty": 1,
+          "wMm": 39.5,
+          "hMm": 39.5
+        },
+        {
+          "id": "mashrabiyalantern-onion-10",
+          "label": "Onion ring 10 of 11 (1 = bottom) Ø29.5",
+          "qty": 1,
+          "wMm": 29.5,
+          "hMm": 29.5
+        },
+        {
+          "id": "mashrabiyalantern-onion-11",
+          "label": "Onion ring 11 of 11 (1 = bottom) Ø17.5",
+          "qty": 1,
+          "wMm": 17.5,
+          "hMm": 17.5
+        },
+        {
+          "id": "mashrabiyalantern-alt-ring-1",
+          "label": "ALT drum plain ring 1 of 3 (alternative if the strip does not bend)",
+          "qty": 1,
+          "wMm": 70,
+          "hMm": 70,
+          "alternative": true
+        },
+        {
+          "id": "mashrabiyalantern-alt-ring-2",
+          "label": "ALT drum plain ring 2 of 3 (alternative if the strip does not bend)",
+          "qty": 1,
+          "wMm": 70,
+          "hMm": 70,
+          "alternative": true
+        },
+        {
+          "id": "mashrabiyalantern-alt-ring-3",
+          "label": "ALT drum plain ring 3 of 3 (alternative if the strip does not bend)",
+          "qty": 1,
+          "wMm": 70,
+          "hMm": 70,
+          "alternative": true
+        },
+        {
+          "id": "mashrabiyalantern-alt-segment",
+          "label": "ALT drum segment, cut 28, 14 per gapped layer (alternative if the strip does not bend)",
+          "qty": 28,
+          "wMm": 6.3,
+          "hMm": 9.8,
+          "alternative": true
+        }
+      ],
+      "acrylicPartList": [
+        {
+          "id": "mashrabiyalantern-plaque-backing",
+          "label": "Plaque backing (gold acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 68,
+          "hMm": 68
+        },
+        {
+          "id": "mashrabiyalantern-base-strip-front",
+          "label": "Gold base strip FRONT (acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 100,
+          "hMm": 17
+        },
+        {
+          "id": "mashrabiyalantern-base-strip-back",
+          "label": "Gold base strip BACK (acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 100,
+          "hMm": 17
+        },
+        {
+          "id": "mashrabiyalantern-base-strip-left",
+          "label": "Gold base strip LEFT (acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 17
+        },
+        {
+          "id": "mashrabiyalantern-base-strip-right",
+          "label": "Gold base strip RIGHT (acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 17
+        },
+        {
+          "id": "mashrabiyalantern-crescent-1",
+          "label": "Crescent layer 1 of 3 (gold acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 43.7,
+          "hMm": 44
+        },
+        {
+          "id": "mashrabiyalantern-crescent-2",
+          "label": "Crescent layer 2 of 3 (gold acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 43.7,
+          "hMm": 44
+        },
+        {
+          "id": "mashrabiyalantern-crescent-3",
+          "label": "Crescent layer 3 of 3 (gold acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 43.7,
+          "hMm": 44
+        }
+      ],
+      "onion": {
+        "rings": 11,
+        "diametersMm": [
+          66,
+          69.5,
+          72,
+          71,
+          70,
+          64,
+          59.5,
+          48.5,
+          39.5,
+          29.5,
+          17.5
+        ],
+        "heightMm": 33
+      },
+      "drum": {
+        "outerDiaMm": 70,
+        "meanDiaMm": 67,
+        "heightMm": 15,
+        "stripLengthMm": 210.49,
+        "diamonds": 14,
+        "status": "TEST FIRST: bend; alternative = stacked rings (alt parts)"
+      },
+      "crescent": {
+        "heightMm": 44,
+        "layers": 3,
+        "material": "gold mirror acrylic 2 mm"
+      },
+      "materials": {
+        "wood": "3 mm plywood or MDF, painted sage green after cutting and before gluing",
+        "acrylic": "gold mirror acrylic 2 mm (base strips, plaque backing, crescent layers), cut separately"
+      },
+      "boughtParts": [
+        "Ø3 mm brass rod or wooden dowel, 47 mm",
+        "tassel with cord",
+        "2 wooden beads"
+      ]
     }
   },
   "files": [
@@ -111,6 +523,11 @@
     "arabesquelantern-body.svg",
     "arabesquelantern-body.dxf",
     "arabesquelantern-assembly.svg",
+    "mashrabiyalantern-body.svg",
+    "mashrabiyalantern-body.dxf",
+    "mashrabiyalantern-acrylic.svg",
+    "mashrabiyalantern-acrylic.dxf",
+    "mashrabiyalantern-assembly.svg",
     "slot-fit-test.svg",
     "slot-fit-test.dxf",
     "lanterns.json",
