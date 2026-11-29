@@ -1089,7 +1089,9 @@
       ['print', (q.waiting || []).length, 'admin.now.print', '#up-next'],
       ['ship', (q.toShip || []).length, 'admin.now.ship', '#to-ship'],
     ].filter(([k, n]) => k !== 'pay' || n);
-    $('stats').innerHTML = cards.map(([k, n, label, go]) => `<button type="button" class="card stat stat-act stat-${k}${n ? ' has' : ''}" data-stat-go="${go}"><b>${POD.num(n)}</b><span>${esc(t(label))}</span></button>`).join('');
+    // Paying in advance with no transfer details saved: nobody can order; Management is told where to fix it (QA #30).
+    const noWay = POD.payment.prepayOnly && POD.payment.transfer === false && can('payments');
+    $('stats').innerHTML = (noWay ? `<p class="notice pay-noway" style="flex-basis:100%">${esc(t('dpay.noWay'))}</p>` : '') + cards.map(([k, n, label, go]) => `<button type="button" class="card stat stat-act stat-${k}${n ? ' has' : ''}" data-stat-go="${go}"><b>${POD.num(n)}</b><span>${esc(t(label))}</span></button>`).join('');
     const nothing = !q.printing.length && !q.waiting.length;
     $('current').innerHTML = q.printing.length
       ? q.printing.map(card).join('')
@@ -2500,13 +2502,27 @@
               ${link.whatsapp ? `<a class="btn btn-sm btn-whatsapp" target="_blank" rel="noopener" href="${esc(link.whatsapp + '?text=' + encodeURIComponent(msg))}">${esc(t('cu.sendWa'))}</a>` : ''}
               ${c.email ? `<a class="btn btn-sm" href="${esc('mailto:' + c.email + '?subject=' + encodeURIComponent(t('cu.mailSubject')) + '&body=' + encodeURIComponent(msg))}">${esc(t('cu.sendMail'))}</a>` : ''}
             </div></div>` : ''}
+          ${c.wallet ? `<details class="cu-wallet small"><summary>${esc(t('cu.wallet', { amount: money(c.wallet.balance) }))}</summary><ul>${c.wallet.entries.map((e) => `<li>${e.amount < 0 ? '−' : '+'} ${esc(money(Math.abs(e.amount)))} · ${esc(t('wallet.why.' + (e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' }))}${e.note ? ` (<bdi dir="auto">${esc(e.note)}</bdi>)` : ''} · ${esc(POD.date(e.at))}</li>`).join('')}</ul></details>` : ''}
         </div>
-        ${can('customers.contact') ? `<div class="queue-actions"><button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button></div>` : ''}
+        ${can('customers.contact') || (role === 'owner' && c.phone) ? `<div class="queue-actions">${can('customers.contact') ? `<button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button>` : ''}${role === 'owner' && c.phone && POD.payment.prepayOnly ? `<button class="btn btn-sm" type="button" data-cu-credit="${esc(c.phone)}">${esc(t('cu.creditBtn'))}</button>` : ''}</div>` : ''}
       </div>`;
     }).join('') : `<div class="card empty"><p>${esc(t('cu.none'))}</p>${$('cu-q').value.trim() ? `<p class="muted small">${esc(t('cu.guestHint'))}</p><button class="btn btn-sm" type="button" data-cu-in-orders>${esc(t('cu.searchOrders'))}</button>` : ''}</div>`;
   }
   let cuTimer = null;
   // A guest (no account) is found in All orders: the same words searched there (admin review A14, QA #43).
+  // Add or correct a customer's credit: Management only, with a reason (owner, 28 Nov: QA #30).
+  $('cu-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cu-credit]');
+    if (!b) return;
+    const got = await askForm({ title: t('cu.creditTitle'), note: t('cu.creditHelp'), fields: [{ key: 'amount', label: t('cu.creditAmount'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('dpay.creditNote'), type: 'text' }], ok: t('cu.creditSave'),
+      check: (v) => (!Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.-]/g, '')) ? t('ord.refundBad') : !String(v.note || '').trim() ? t('cu.creditWhy') : '') });
+    if (!got) return;
+    try {
+      await adminApi(`/api/admin/wallets/${encodeURIComponent(b.dataset.cuCredit)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: Number(POD.latinDigits(got.amount).replace(/[^\d.-]/g, '')), note: got.note }) });
+      toast(t('dpay.creditSaved'));
+      await refresh();
+    } catch (err) { toast(err.message, 'error'); }
+  });
   $('cu-list').addEventListener('click', (e) => {
     if (!e.target.closest('[data-cu-in-orders]')) return;
     if (window.AdminOrderFilters && AdminOrderFilters.find) AdminOrderFilters.find($('cu-q').value.trim());

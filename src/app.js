@@ -6040,7 +6040,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({
       ok: true, id: w.id, role: w.role, roles: w.roles, perms: [...w.perms], emailReady: notify.emailReady(),
       // (The dashboard's payment lines: nothing to collect on delivery once the shop takes payment in advance.)
-      payment: { ...PAYMENT },
+      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
       ...(w.emergency ? { emergency: true, weakPassword: auth.weak } : { name: w.name, shown: w.shown || w.name }),
       ...approvalCounts(w),
     });
@@ -8352,6 +8352,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           orders: mine.length,
           spent: round2(mine.reduce((n, o) => n + (o.total || 0), 0)),
           lastOrder: mine.length ? mine[mine.length - 1].createdAt : null,
+          // The wallet's credit and where it came from (QA #30).
+          ...(c.phone && walletOf(c.phone).entries.length ? { wallet: { balance: walletOf(c.phone).balance, entries: walletOf(c.phone).entries.slice(-10).reverse().map((e) => ({ amount: e.amount, at: e.at, why: e.why, ...(e.orderNo ? { orderNo: e.orderNo } : {}), ...(e.note ? { note: e.note } : {}), ...(e.name ? { name: e.name } : {}) })) } } : {}),
         };
       });
     res.set('Cache-Control', 'no-store');

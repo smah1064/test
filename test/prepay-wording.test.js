@@ -174,7 +174,7 @@ for (const [name, options, expected] of [['off (the default)', {}, false], ['on'
       assert.deepStrictEqual(again.json.shop.payment, { prepayOnly: expected });
       const token = (await s.call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
       const session = await s.call('/api/admin/session', 'GET', undefined, { Authorization: `Bearer ${token}` });
-      assert.deepStrictEqual(session.json.payment, { prepayOnly: expected });
+      assert.deepStrictEqual(session.json.payment, expected ? { prepayOnly: true, transfer: true, online: false } : { prepayOnly: false });
     } finally {
       await s.close();
     }

@@ -157,3 +157,40 @@ test('not paid in time: cancelled by itself, a part payment becomes credit', asy
   assert.strictEqual(w.balance, Math.round((before + 10) * 100) / 100);
   assert.strictEqual(w.entries.at(-1).why, 'partNotCompleted');
 });
+
+test('wallet credit: taken off by itself for a signed-in customer only; given back when that order expires', async () => {
+  const phone = '01122223333';
+  const su = await post('/api/account/signup', { name: 'Salma', phone, password: 'a-long-password-1' });
+  assert.strictEqual(su.status, 201, await su.clone().text());
+  const cookie = su.headers.get('set-cookie').split(';')[0];
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${phone}`, { amount: 50, note: 'test credit' })).status, 200);
+  const acct = await (await fetch(`${base}/api/account/wallet`, { headers: { cookie } })).json();
+  assert.strictEqual(acct.balance, 50);
+  // A design and its quote: with the sign-in, the credit comes off; without it, nothing.
+  const c = await (await post('/api/designs', { productId: 'bizcards', color: 'gloss', size: '100', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'S' }] } } } })).json();
+  for (const name of c.files) {
+    const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: '#ffffff' } }).png().toBuffer();
+    await fetch(`${base}/api/designs/${c.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': c.uploadToken }, body: name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.includes('print') ? await png(1110, 698) : await png(60, 40) });
+  }
+  const d = await (await fetch(`${base}/api/designs/${c.id}/complete`, { method: 'POST', headers: { 'x-upload-token': c.uploadToken } })).json();
+  const anon = await (await post('/api/cart/quote', { designIds: [d.id] })).json();
+  assert.strictEqual(anon.credit, undefined, 'no credit without signing in, even with the same mobile');
+  const q = await (await post('/api/cart/quote', { designIds: [d.id] }, { cookie })).json();
+  assert.strictEqual(q.credit, 50);
+  assert.strictEqual(q.toPay, Math.round((q.total - 50) * 100) / 100);
+  const r = await post('/api/orders', { customer: { ...CUSTOMER, phone }, designIds: [d.id], expectedTotal: q.total, payWith: 'transfer' }, { cookie });
+  assert.strictEqual(r.status, 201, await r.clone().text());
+  const o = await r.json();
+  assert.strictEqual(o.payment.amount, q.toPay, 'only the rest is asked for');
+  assert.strictEqual(o.payment.credit, 50);
+  assert.ok(o.payment.payToAll && o.payment.payToAll.wallet && o.payment.payToAll.instapay, 'both transfer details');
+  assert.strictEqual((await (await fetch(`${base}/api/account/wallet`, { headers: { cookie } })).json()).balance, 0);
+  // Not paid in time: the credit goes back.
+  const dbFile = path.join(dataDir, 'db.json');
+  const db = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
+  db.orders.find((x) => x.id === o.id).payment.dueAt = new Date(Date.now() - 60e3).toISOString();
+  fs.writeFileSync(dbFile, JSON.stringify(db));
+  const back = await (await fetch(`${base}/api/account/wallet`, { headers: { cookie } })).json();
+  assert.strictEqual(back.balance, 50);
+  assert.strictEqual(back.entries[0].why, 'creditBack');
+});
