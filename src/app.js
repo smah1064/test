@@ -6756,6 +6756,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // Every field a kept change can carry, as the owner reads it (the values asked for are shown under it).
   const OWNER_FIELD_NAMES = {
     ...CATALOG_FIELD_NAMES,
+    // (Untranslated in Arabic before: «reason». QA #68.)
+    reason: enAr('reason', 'السبب'), restockMade: enAr('made pieces back on the shelf', 'القطع اللي اتعملت ترجع الرف'), count: enAr('number', 'العدد'), redoReason: enAr('what was wrong', 'المشكلة'),
     code: enAr('code', 'الكود'), type: enAr('type', 'النوع'), value: enAr('value', 'القيمة'), minOrder: enAr('minimum order', 'أقل طلب'),
     maxDiscount: enAr('maximum discount', 'أقصى خصم'), maxUses: enAr('uses in all', 'عدد مرات الاستخدام'), perCustomer: enAr('uses per customer', 'مرات لكل عميل'),
     startsOn: enAr('starts on', 'يبدأ يوم'), endsOn: enAr('ends on', 'ينتهي يوم'), active: enAr('on', 'شغال'), auto: enAr('applies automatically', 'بيتطبق لوحده'), products: enAr('products', 'المنتجات'), categories: enAr('categories', 'الأقسام'),

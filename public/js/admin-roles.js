@@ -197,9 +197,11 @@ window.AdminRoles = (() => {
     }
   }
   /** What a logged request's HTTP status means: done, sent for approval, refused (4xx) or failed. */
-  function resultOf(status) {
+  function resultOf(status, entry) {
     const n = Number(status);
-    if (n === 202) return 'pending';
+    // (202 is "sent for approval" only when an approval was made: a backup Management started answers 202 "being made".
+    // QA #68.)
+    if (n === 202) return !entry || entry.approvalId ? 'pending' : 'ok';
     if (n >= 200 && n < 300) return 'ok';
     if (n >= 400 && n < 500) return 'refused';
     return 'failed';
@@ -226,7 +228,7 @@ window.AdminRoles = (() => {
         !e.who ? '' : e.who.id === 'owner' ? t('me.emergencyName') : [e.who.name, e.who.username && e.who.username !== e.who.name ? `(${e.who.username})` : ''].filter(Boolean).join(' '),
         (e.roles || []).map((r) => (role ? role(r) : r)).join(lang === 'ar' ? '، ' : ', '),
         inLang(e.summary, lang) || e.action || '',
-        result ? result(e.outcome === 'failed' ? 'failed' : resultOf(e.status)) : e.outcome === 'failed' ? 'failed' : resultOf(e.status),
+        result ? result(e.outcome === 'failed' ? 'failed' : resultOf(e.status, e)) : e.outcome === 'failed' ? 'failed' : resultOf(e.status, e),
         e.status == null ? '' : String(e.status),
         e.method || '',
         e.path || '',

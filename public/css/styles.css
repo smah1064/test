@@ -2360,3 +2360,9 @@ dialog.pack-list h2 { margin: 0 0 4px; font-size: 20px; } .pack-to { margin: 10p
    .sample-note is a floating banner, and it floated over the job card. QA #59). */
 .job-sample-note { position: static; margin: 6px 0 2px; padding: 6px 10px; border-radius: 8px; background: #fff7e6; color: #7a4a00; border: 1px solid #f3d38a; line-height: 1.5; }
 .job-sample-note::before { content: "🧪 "; }
+/* As approved (QA #68): the days out as a blue tag; a late job marked on its row; the gather card's heading carries the
+   customer and how long it has waited. */
+.pill.house-days { background: #e0edff; color: #1d4ed8; }
+.pill.late-pill { background: #fde2e1; color: #b42318; }
+.gather-who { font-weight: 600; } .gather-wait-head { color: #8a5300; font-weight: 700; }
+.gather-house { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; }

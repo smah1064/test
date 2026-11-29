@@ -261,7 +261,10 @@ test('the sign-in form always has the username box, and says to leave it empty f
 
 // ---------- Activity log ----------
 test('activity: results from the HTTP status, Cairo time in the page\'s digits, CSV safe for spreadsheets', () => {
-  assert.deepStrictEqual([200, 201, 204, 202, 400, 403, 409, 500, undefined].map(R.resultOf), ['ok', 'ok', 'ok', 'pending', 'refused', 'refused', 'refused', 'failed', 'failed']);
+  assert.deepStrictEqual([200, 201, 204, 202, 400, 403, 409, 500, undefined].map((x) => R.resultOf(x)), ['ok', 'ok', 'ok', 'pending', 'refused', 'refused', 'refused', 'failed', 'failed']);
+  // 202 from an approval made is "sent for approval"; a 202 without one (a backup being made) is done (QA #68).
+  assert.strictEqual(R.resultOf(202, { approvalId: 'a1' }), 'pending');
+  assert.strictEqual(R.resultOf(202, { status: 202 }), 'ok');
   // 25 Nov 2026 at 12:00 UTC is 14:00 in Cairo.
   assert.match(R.cairoTime('2026-11-25T12:00:00Z', 'en'), /25 Nov 2026.*14:00|25 Nov 2026.*2:00\s?pm/i);
   assert.match(R.cairoTime('2026-11-25T12:00:00Z', 'ar'), /٢٥/);

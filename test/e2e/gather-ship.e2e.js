@@ -180,3 +180,27 @@ test('a "sample first" job: the instruction in plain sight and "Make ONE sample 
     await ctx.close();
   }
 });
+
+test('as approved (QA #68): a finished one-item order reads "One item: ready"; a job at a printing house has no send button and its days as a tag', { timeout: 120000 }, async () => {
+  const one = await placeOrder(1, 'Ready Test');
+  await asOwner(`/api/admin/items/${one.items[0].id}`, 'PATCH', { status: 'printed' });
+  const two = await placeOrder(2, 'House Test');
+  const h = await asOwner('/api/admin/houses', 'POST', { name: 'Al-Amal', whatsapp: '01011112222' });
+  await asOwner(`/api/admin/items/${two.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['png'] });
+  const { ctx, page } = await signIn();
+  try {
+    const card = page.locator(`[data-gather="${one.id}"]`);
+    await card.waitFor();
+    assert.match(await card.textContent(), /One item: ready/);
+    assert.doesNotMatch(await card.textContent(), /ships as soon as/);
+    const row = page.locator('.queue-row', { has: page.locator(`[data-house-back="${two.items[0].id}"]`) });
+    await row.waitFor();
+    assert.strictEqual(await row.locator('[data-send-toggle]').count(), 0, 'no "send to printing house" while it is there');
+    assert.match(await row.locator('.pill.house-days').textContent(), /out since today/);
+    assert.match(await row.textContent(), /Al-Amal, sent /);
+    assert.doesNotMatch(await row.locator('.pill').allTextContents().then((x) => x.join('|')), /Queued/);
+    assert.deepStrictEqual(page.errors, []);
+  } finally {
+    await ctx.close();
+  }
+});

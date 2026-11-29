@@ -232,7 +232,7 @@
       // (Whether email is set up: right away, not only after a reload.)
       if (typeof res.emailReady === 'boolean') emailReady = res.emailReady;
       setAccess(res, res.shown || res.name || username);
-      sessionAt = Date.now();
+      sessionAt = 0; // (the session is read with the first refresh: paying in advance and the like, at once. QA #68)
       $('password').value = '';
       $('weak-pw').hidden = !(role === 'owner' && res.weakPassword);
       await refresh();
@@ -969,7 +969,8 @@
   // ---------- Keeping an order's items together (owner's design, 28 Nov: QA #42) ----------
   /** The order's progress and its shelf, beside the status on every row. */
   function orderTag(item) {
-    if (!item.of || item.of === 1) return ` <span class="pill ord-tag">${esc(t('gather.single'))}</span>`;
+    // (Finished: «قطعة واحدة: جاهز», not "ships when finished". QA #68.)
+    if (!item.of || item.of === 1) return ` <span class="pill ord-tag${item.status === 'printed' ? ' is-complete' : ''}">${esc(t(item.status === 'printed' ? 'gather.singleReady' : 'gather.single'))}</span>`;
     const parts = [t('gather.tag', { n: POD.orderNo(item.orderNumber), done: POD.num(item.done || 0), of: POD.num(item.of) })];
     if (item.shelf) parts.push(t('gather.shelf', { n: POD.num(item.shelf) }));
     return ` <span class="pill ord-tag${item.done === item.of ? ' is-complete' : ''}">${esc(parts.join(SEP()))}</span>`;
@@ -983,7 +984,15 @@
     if (!h) return '';
     if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span></div>`;
     const d = daysSince(h.at);
-    return `<div class="house-line"><span class="pill house-away">${esc(t('house.away'))}</span> <span class="muted small"><bdi>${esc(h.houseName || '')}</bdi>${SEP()}${esc(d ? POD.plural('house.outFor', d) : t('house.outToday'))}</span></div>`;
+    // (As approved, QA #68: the days out as a tag, and one line «مطبعة النور، اتبعت ٢٦ نوفمبر».)
+    return `<div class="house-line"><span class="pill house-away">${esc(t('house.away'))}</span> <span class="pill house-days">${esc(d ? POD.plural('house.outFor', d) : t('house.outToday'))}</span> <span class="muted small">${esc(t('house.sentOn', { house: h.houseName || '', date: POD.date(h.at) }))}</span></div>`;
+  }
+  /** The job's state: at a printing house, its own tag instead of «في الانتظار» (QA #68); else its status. */
+  const jobPill = (item) => (item.house ? '' : pill(item.status));
+  /** Past the day it should arrive by, and not shipped: marked on the row too, not only counted at the top (QA #68). */
+  function latePill(item) {
+    const d = deliveryOf(item);
+    return d && d.by && String(d.by).slice(0, 10) < ymd(new Date()) && item.status !== 'shipped' ? ` <span class="pill late-pill">${esc(t('admin.now.late'))}</span>` : '';
   }
   /** Its buttons, in place of the usual next step: "It came back", then "Checked: finished" or "Problem: redo it". */
   function houseButtons(item, big) {
@@ -1007,25 +1016,26 @@
     const d = g.delivery || {};
     const single = g.of === 1;
     const shelf = g.shelf ? ` <span class="pill gather-shelf">${esc(t('gather.shelf', { n: POD.num(g.shelf) }))}</span>` : g.shelfWanted ? ` <span class="pill pay-check">${esc(t('gather.noShelf'))}</span>` : '';
-    const state = single ? t('gather.single') : g.complete ? t('gather.complete', { done: POD.num(g.done), of: POD.num(g.of) }) : t('gather.partial', { done: POD.num(g.done), of: POD.num(g.of) });
+    const state = single ? t(g.complete ? 'gather.singleReady' : 'gather.single') : g.complete ? t('gather.complete', { done: POD.num(g.done), of: POD.num(g.of) }) : t('gather.partial', { done: POD.num(g.done), of: POD.num(g.of) });
     const left = g.of - g.done;
     const days = daysSince(g.since);
     const waitText = g.complete ? '' : t(left === 1 ? 'gather.waitOne' : 'gather.waitMany', { items: POD.plural('gather.pieces', left), since: days ? POD.plural('gather.days', days) : t('gather.today') });
     const itemState = (x) => {
       if (x.status === 'printed') return `<span class="gather-ok-mark">${esc(t(single ? 'gather.finished' : 'gather.onShelf'))}</span>`;
-      if (x.house && x.house.state === 'away') return `<span class="pill house-away">${esc(t('house.away'))}</span>`;
+      // (Which printing house and since when, on the waiting card too: QA #68.)
+      if (x.house && x.house.state === 'away') return `<span class="gather-house"><span class="pill house-away">${esc(t('house.away'))}</span> <span class="muted small">${esc(t('house.sentOn', { house: x.house.houseName || '', date: POD.date(x.house.at) }))}</span></span>`;
       if (x.house && x.house.state === 'back') return `<span class="pill pay-check">${esc(t('house.back'))}</span>`;
       return pill(x.status);
     };
     const items = g.items.map((x) => `<li>${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" loading="lazy">` : ''}<span class="gather-item-name"><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}</span>${itemState(x)}</li>`).join('');
     const when = d.by ? t(d.speed === 'express' ? 'gather.express' : 'gather.standard', { date: day(d.by) }) : '';
     return `<div class="card gather-card ${g.complete ? 'is-complete' : 'is-waiting'}" data-gather="${esc(g.orderId)}">
-        <div class="gather-top"><strong>${esc(g.orderNumber)}</strong> <span class="pill ${g.complete ? 'gather-ok' : 'gather-wait'}">${esc(state)}</span>${shelf}${d.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}</div>
-        <div class="small"><bdi>${esc(c.name || '')}</bdi>${c.governorateName ? `${SEP()}${esc(tr(c.governorateName))}` : ''}${when ? `${SEP()}${esc(when)}` : ''}</div>
+        <div class="gather-top"><strong>${esc(g.orderNumber)}</strong> <span class="gather-who"><bdi>${esc(c.name || '')}</bdi>${c.governorateName ? `${SEP()}${esc(tr(c.governorateName))}` : ''}</span> <span class="pill ${g.complete ? 'gather-ok' : 'gather-wait'}">${esc(state)}</span>${shelf}${d.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}${waitText ? ` <span class="gather-wait-head small">${esc(waitText)}</span>` : ''}</div>
+        ${when ? `<div class="small muted">${esc(when)}</div>` : ''}
         <ul class="gather-items">${items}</ul>
         ${g.complete
     ? `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-gather-ship="${esc(g.orderId)}" data-number="${esc(g.orderNumber)}">${esc(t('gather.ship'))}</button>` : ''}<button class="btn" type="button" data-pack="${esc(g.orderId)}">${esc(t('gather.packList'))}</button></div>`
-    : `<p class="gather-wait-line small"><strong>${esc(waitText)}</strong><br>${esc(t('gather.shipsWhenAll'))}</p>`}
+    : `<p class="gather-wait-line small">${esc(t('gather.shipsWhenAll'))}</p>`}
       </div>`;
   }
   let lastGather = [];
@@ -1105,18 +1115,19 @@
       <div class="card now-printing">
         <div class="previews">${item.sides.map((s) => `<img src="${esc(s.previewUrl)}" alt="${esc(tr(s.name))}" data-zoom="${esc(JSON.stringify([s.previewUrl]))}">`).join('')}</div>
         <div>
-          ${pill(item.status)}${procTag(item)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
           ${houseLine(item)}
           ${sampleNote(item)}
+          <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button>
           ${spec(item)}
           ${importInfo(item)}
           ${item.sides.map((s) => printFiles(item, s)).join('')}
           ${previewFile(item)}
-          ${sendHistory(item)}
+          ${item.house ? '' : sendHistory(item)}
           ${sendPanel(item)}
           <div class="row" style="max-width:640px;flex-wrap:wrap">
             ${item.house ? houseButtons(item, true) : `<button class="btn btn-primary btn-lg" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>`}
-            ${sendButton(item, true)}
+            ${item.house ? '' : sendButton(item, true)}
             ${item.status === 'printing' ? `<button class="btn btn-lg shrink" data-item="${item.id}" data-status="queued" title="${esc(t('admin.backToQueue.title'))}">${esc(t('admin.backToQueue'))}</button>` : ''}
           </div>
           ${backPanel(item)}
@@ -1204,7 +1215,7 @@
       <div class="card queue-row ${isOpen ? 'is-open' : ''}">
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
-          <strong>${esc(tr(item.productName))}</strong> ${pill(item.status)}${procTag(item)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          <strong>${esc(tr(item.productName))}</strong> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
           ${houseLine(item)}
           ${sampleNote(item)}
           <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
@@ -1212,11 +1223,11 @@
         </div>
         <div class="queue-actions">
           <button class="btn btn-sm" data-toggle-item="${item.id}">${esc(t(isOpen ? 'admin.hideDetails' : 'admin.details'))}</button>
-          ${sendButton(item)}
+          ${item.house ? '' : sendButton(item)}
           ${item.house ? houseButtons(item, false) : `<button class="btn btn-sm ${item.status === 'queued' ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>`}
         </div>
         ${isOpen ? `<div class="queue-details">${spec(item)}${importInfo(item)}${item.sides.map((s) => printFiles(item, s)).join('')}${previewFile(item)}${backPanel(item)}</div>` : ''}
-        ${sendOpen.has(item.id) || (item.sends && item.sends.length) ? `<div class="queue-details">${sendHistory(item)}${sendPanel(item)}</div>` : ''}
+        ${sendOpen.has(item.id) || (item.sends && item.sends.length && !item.house) ? `<div class="queue-details">${item.house ? '' : sendHistory(item)}${sendPanel(item)}</div>` : ''}
       </div>`;
   }
 
@@ -2627,7 +2638,9 @@
       $('login').hidden = false;
       return;
     }
-    if (!access) await loadSession();
+    // (Right after signing in too: the sign-in's answer doesn't say whether paying in advance is on, so the credit button
+    // came only with the 30-second re-read. QA #68.)
+    if (!access || !sessionAt) await loadSession();
     // Now and then the session again: the badge on Approvals, and roles an owner changed meanwhile.
     else if (auto && Date.now() - sessionAt > 30000) await loadSession();
     // Only the tabs this person has (the first of them when the one asked for isn't theirs).
@@ -2736,7 +2749,7 @@
             </div></div>` : ''}
           ${c.wallet ? `<details class="cu-wallet small"><summary>${esc(t('cu.wallet', { amount: money(c.wallet.balance) }))}</summary><ul>${c.wallet.entries.map((e) => `<li>${e.amount < 0 ? '−' : '+'} ${esc(money(Math.abs(e.amount)))} · ${esc(t('wallet.why.' + ((e.why || 'manual') === 'manual' && e.amount < 0 ? 'manualOff' : e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' }))}${e.note ? ` (<bdi dir="auto">${esc(e.note)}</bdi>)` : ''} · ${esc(POD.date(e.at))}</li>`).join('')}</ul></details>` : ''}
         </div>
-        ${can('customers.contact') || (role === 'owner' && c.phone) ? `<div class="queue-actions">${can('customers.contact') ? `<button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button>` : ''}${role === 'owner' && c.phone && POD.payment.prepayOnly ? `<button class="btn btn-sm" type="button" data-cu-credit="${esc(c.phone)}">${esc(t('cu.creditBtn'))}</button>` : ''}</div>` : ''}
+        ${can('customers.contact') || (role === 'owner' && c.phone) ? `<div class="queue-actions">${can('customers.contact') ? `<button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button>` : ''}${role === 'owner' && c.phone && POD.payment.prepayOnly ? `<button class="btn btn-sm" type="button" data-cu-credit="${esc(c.phone)}" data-sign="1">${esc(t('cu.creditAdd'))}</button><button class="btn btn-sm" type="button" data-cu-credit="${esc(c.phone)}" data-sign="-1">${esc(t('cu.creditOff'))}</button>` : ''}</div>` : ''}
       </div>`;
     }).join('') : `<div class="card empty"><p>${esc(t('cu.none'))}</p>${$('cu-q').value.trim() ? `<p class="muted small">${esc(t('cu.guestHint'))}</p><button class="btn btn-sm" type="button" data-cu-in-orders>${esc(t('cu.searchOrders'))}</button>` : ''}</div>`;
   }
@@ -2746,11 +2759,13 @@
   $('cu-list').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-cu-credit]');
     if (!b) return;
-    const got = await askForm({ title: t('cu.creditTitle'), note: t('cu.creditHelp'), fields: [{ key: 'amount', label: t('cu.creditAmount'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('dpay.creditNote'), type: 'text' }], ok: t('cu.creditSave'),
-      check: (v) => (!Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.-]/g, '')) ? t('ord.refundBad') : !String(v.note || '').trim() ? t('cu.creditWhy') : '') });
+    // Two buttons, add and take off (a phone's number pad has no minus: QA #68, the approved redesign #67).
+    const off = b.dataset.sign === '-1';
+    const got = await askForm({ title: t(off ? 'cu.creditOffTitle' : 'cu.creditAddTitle'), note: t('cu.creditHelp2'), fields: [{ key: 'amount', label: t('cu.creditAmount'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('dpay.creditNote'), type: 'text' }], ok: t(off ? 'cu.creditOff' : 'cu.creditAdd'), danger: off,
+      check: (v) => (!(exactAmount(v.amount) > 0) ? t('ord.refundBad') : !String(v.note || '').trim() ? t('cu.creditWhy') : '') });
     if (!got) return;
     try {
-      await adminApi(`/api/admin/wallets/${encodeURIComponent(b.dataset.cuCredit)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: Number(POD.latinDigits(got.amount).replace(/[^\d.-]/g, '')), note: got.note }) });
+      await adminApi(`/api/admin/wallets/${encodeURIComponent(b.dataset.cuCredit)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: (off ? -1 : 1) * exactAmount(got.amount), note: got.note }) });
       toast(t('dpay.creditSaved'));
       await refresh();
     } catch (err) { toast(err.message, 'error'); }
