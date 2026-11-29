@@ -17,6 +17,10 @@
  *   packFiles(productId)                        [{ name, file }]: the drawings that go in the pack
  *   packReadme(productId, { color, order })     the README text
  *   lanternPackZip(productId, { color, order, extras }) -> Buffer   the ZIP (deflated; UTF-8 names)
+ *   orderPackZip(productId, { png, widthMm, heightMm, color, order }) -> Promise<Buffer>
+ *       the pack for one order: the drawings plus the customer's name made from the order's print PNG (the plaque's
+ *       name area) in three forms: <order>-name-laser.svg (LightBurn, engraving image), <order>-name.svg and
+ *       <order>-name.dxf (vector outlines, real size in mm)
  *
  * The drawings are the shop's own cutting files: serve the pack to staff and workshops only (signed links), never
  * as a public page.
@@ -62,6 +66,9 @@ const WHAT = {
   'assembly.svg': ['How it goes together, the light, and the assembly order (open it in a browser).', 'إزاي يتركّب، والإضاءة، وترتيب التجميع (افتحها في المتصفح).'],
   'slot-fit-test.svg': ['Cut this FIRST on the real sheet: it tells which slot width fits snugly.', 'اقصّوا ده الأول على نفس اللوح: بيحدد عرض الشق المظبوط.'],
   'slot-fit-test.dxf': ['The same slot-fit test as DXF.', 'نفس اختبار الشق بصيغة DXF.'],
+  'name-laser.svg': ["The customer's name for LightBurn: the engraving as an image, real size.", 'اسم العميل لـ LightBurn: الحفر كصورة بمقاسه الحقيقي.'],
+  'name.svg': ["The customer's name as vector outlines (SVG), real size in mm: for fill engraving or any vector software.", 'اسم العميل كخطوط فكتور (SVG) بمقاسه الحقيقي بالملي: للحفر بالتعبئة أو لأي برنامج فكتور.'],
+  'name.dxf': ["The customer's name as vector outlines (DXF, layer ENGRAVE, mm).", 'اسم العميل كخطوط فكتور (DXF، طبقة ENGRAVE، بالملي).'],
 };
 const whatIs = (name) => WHAT[Object.keys(WHAT).find((k) => name.endsWith(k))] || ['', ''];
 const luminance = (hex) => {
@@ -109,35 +116,35 @@ function packReadme(productId, { color = null, order = null, files = null } = {}
   const nameArea = m.nameAreaMm ? `${m.nameAreaMm.w} × ${m.nameAreaMm.h}` : '';
   const ar = [];
   const en = [];
-  ar.push(`إبداع · ebda3.me — ملفات الورشة: ${pick(title, 'ar')}`);
+  ar.push(`إبداع · ebda3.me — ملفات الورشة: ${pick(title, 'ar')}${order && order.number ? ` — طلب رقم ${order.number}` : ''}`);
   ar.push('نموذج أولي: مش للإنتاج قبل ما الورشة تأكد سُمك اللوح وتركيب الشقوق ومقاس الإضاءة.');
-  if (order && order.number) ar.push(`الطلب: ${order.number}`);
+  if (order && order.number) ar.push(`رقم الطلب: ${order.number} (ملفات اسم العميل اسمها بيبدأ برقم الطلب).`);
   if (color) {
-    ar.push(`اللون: ${pick(color.name, 'ar')} (${color.hex}). الدهان بعد القص وقبل اللزق.`);
+    ar.push(PAINTED.has(productId) ? `اللون: ${pick(color.name, 'ar')} (${color.hex}). الدهان بعد القص وقبل اللزق.` : `التشطيب: ${pick(color.name, 'ar')}: خشب طبيعي من غير دهان.`);
     ar.push(gold ? 'الاسم المحفور يتملي بدهان دهبي عشان يبان على اللون الغامق.' : 'الاسم المحفور يفضل بلون الحفر (من غير دهان).');
   }
   if (order && order.names && order.names.length) ar.push(`الاسم: ${order.names.join(' / ')} (ملف الاسم جوه الملف المضغوط).`);
   if (nameArea) ar.push(`مكان الاسم على اللوحة: ${nameArea} مم، على بعد ${m.nameAreaMm.fromPlaqueTopMm} مم من أعلى اللوحة، في النص (الخط الأزرق المتقطع على الرسمة).`);
   ar.push('', 'الملفات:');
   for (const f of list) ar.push(`- ${f.name}: ${whatIs(f.name)[1]}`);
-  if (order && order.extras && order.extras.length) for (const x of order.extras) ar.push(`- ${x}: ملف الاسم لـ LightBurn بمقاسه الحقيقي.`);
+  if (order && order.extras && order.extras.length) for (const x of order.extras) ar.push(`- ${x}: ${whatIs(x)[1] || 'ملف خاص بالطلب ده.'}`);
   if (bought.length) ar.push('', 'قطع بتتشتري (مش بتتقص):', ...bought.map((b) => `- ${b[1]}`));
   ar.push('', PAINTED.has(productId)
     ? 'الخطوات: ١) اقصّوا اختبار الشق الأول. ٢) اقصّوا الخشب والأكريليك. ٣) ادهنوا الخشب. ٤) احفروا الاسم على اللوحة. ٥) جمّعوا حسب ورقة التجميع.'
     : 'الخطوات: ١) اقصّوا اختبار الشق الأول. ٢) اقصّوا الخشب (خشب طبيعي من غير دهان). ٣) احفروا الاسم على اللوحة. ٤) جمّعوا حسب ورقة التجميع.');
 
-  en.push(`ebda3.me — workshop files: ${pick(title, 'en')}`);
+  en.push(`ebda3.me — workshop files: ${pick(title, 'en')}${order && order.number ? ` — order ${order.number}` : ''}`);
   en.push('PROTOTYPE: not for production until the workshop confirms the sheet thickness, the slot fit and the light size.');
-  if (order && order.number) en.push(`Order: ${order.number}`);
+  if (order && order.number) en.push(`Order number: ${order.number} (the customer's name files start with it).`);
   if (color) {
-    en.push(`Colour: ${pick(color.name, 'en')} (${color.hex}). Paint after cutting and before gluing.`);
+    en.push(PAINTED.has(productId) ? `Colour: ${pick(color.name, 'en')} (${color.hex}). Paint after cutting and before gluing.` : `Finish: ${pick(color.name, 'en')}: natural plywood, no paint.`);
     en.push(gold ? 'Fill the engraved name with gold paint, so it reads on the dark colour.' : 'Leave the engraved name in its engraved colour (no paint).');
   }
   if (order && order.names && order.names.length) en.push(`Name: ${order.names.join(' / ')} (its file is in this ZIP).`);
   if (nameArea) en.push(`Name area on the plaque: ${nameArea} mm, ${m.nameAreaMm.fromPlaqueTopMm} mm below the plaque's top, centred (the dashed blue box on the drawing).`);
   en.push('', 'Files:');
   for (const f of list) en.push(`- ${f.name}: ${whatIs(f.name)[0]}`);
-  if (order && order.extras && order.extras.length) for (const x of order.extras) en.push(`- ${x}: the name as a LightBurn file, real size.`);
+  if (order && order.extras && order.extras.length) for (const x of order.extras) en.push(`- ${x}: ${whatIs(x)[0] || 'a file of this order.'}`);
   if (bought.length) en.push('', 'Bought parts (not cut):', ...bought.map((b) => `- ${b[0]}`));
   en.push('', PAINTED.has(productId)
     ? 'Steps: 1) cut the slot-fit test first; 2) cut the wood and the acrylic; 3) paint the wood; 4) engrave the name on the plaque; 5) assemble as the assembly sheet shows.'
@@ -221,4 +228,26 @@ function lanternPackZip(productId, { color = null, order = null, extras = [] } =
   ]);
 }
 
-module.exports = { hasPack, packFiles, packReadme, lanternPackZip };
+/**
+ * The pack for one order. `png`: the order's print file of the plaque (the name area, transparent around the text);
+ * `widthMm` × `heightMm`: its real size (the name area). The name goes in three forms (see the top of this file).
+ */
+async function orderPackZip(productId, { png, widthMm, heightMm, color = null, order = null } = {}) {
+  if (!hasPack(productId)) return null;
+  if (!Buffer.isBuffer(png)) throw new Error('lantern pack: the order needs its print PNG');
+  const laser = require('./laser'); // (sharp and the tracer: loaded only for an order's pack)
+  const base = String((order && order.number) || 'order').replace(/[^\w.-]+/g, '-');
+  const lightburn = await laser.laserSvg(png, { widthMm, heightMm, laser: { kind: 'engrave', cut: null } });
+  const vec = await laser.engraveOutlines(png, { widthMm, heightMm });
+  return lanternPackZip(productId, {
+    color,
+    order: order || {},
+    extras: [
+      { name: `${base}-name-laser.svg`, data: lightburn },
+      { name: `${base}-name.svg`, data: vec.svg },
+      { name: `${base}-name.dxf`, data: vec.dxf },
+    ],
+  });
+}
+
+module.exports = { hasPack, packFiles, packReadme, lanternPackZip, orderPackZip };

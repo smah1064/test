@@ -243,6 +243,63 @@ async function laserSvg(buf, { widthMm, heightMm, laser, dpi = 254 } = {}) {
   return svgOpen(size.widthMm, size.heightMm) + body + '</svg>\n';
 }
 
+const OUTLINE_MIN_AREA_MM2 = 0.02; // engraving outlines keep the dots of Arabic letters (cut tracing drops < 0.25 mm²)
+const fx = (v) => String(Math.round(v * 1000) / 1000);
+
+/**
+ * The engraving as vector outlines, in mm at its real size: closed loops (holes inside), as an SVG (black fill,
+ * even-odd) and as a DXF (R12, mm, layer ENGRAVE, y up). For workshops whose software takes outlines rather than an
+ * image (a lantern's name on its plaque: src/lantern-pack.js). Traced at the cut resolution (0.08 mm per pixel).
+ */
+async function engraveOutlines(buf, { widthMm, heightMm } = {}) {
+  const size = await sizeMm(buf, { widthMm, heightMm });
+  const ppm = Math.min(CUT_PX_PER_MM, CUT_MAX_PX / Math.max(size.widthMm, size.heightMm));
+  const w = Math.max(1, Math.round(size.widthMm * ppm));
+  const h = Math.max(1, Math.round(size.heightMm * ppm));
+  const a = await strength(buf, size.meta, w, h);
+  const t = trace(a, w, h, { threshold: 128, simplify: 0.5, minArea: OUTLINE_MIN_AREA_MM2 * ppm * ppm });
+  const sx = size.widthMm / w;
+  const sy = size.heightMm / h;
+  const W = size.widthMm;
+  const H = size.heightMm;
+  const paths = [];
+  t.contours.forEach((c, i) => {
+    if (c.hole) return;
+    const group = [c, ...t.contours.filter((k) => k.parent === i)];
+    paths.push(`<path fill="#000000" fill-rule="evenodd" stroke="none" d="${pathData(group, [sx, sy])}"/>`);
+  });
+  const svg = svgOpen(W, H) + `<g id="engrave">\n${paths.join('\n')}\n</g>\n</svg>\n`;
+  const out = [];
+  const g = (code, v) => out.push(String(code), String(v));
+  g(0, 'SECTION'); g(2, 'HEADER');
+  g(9, '$ACADVER'); g(1, 'AC1009');
+  g(9, '$INSUNITS'); g(70, 4);
+  g(9, '$MEASUREMENT'); g(70, 1);
+  g(9, '$EXTMIN'); g(10, 0); g(20, 0); g(30, 0);
+  g(9, '$EXTMAX'); g(10, fx(W)); g(20, fx(H)); g(30, 0);
+  g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'TABLES');
+  g(0, 'TABLE'); g(2, 'LTYPE'); g(70, 1);
+  g(0, 'LTYPE'); g(2, 'CONTINUOUS'); g(70, 0); g(3, 'Solid line'); g(72, 65); g(73, 0); g(40, 0);
+  g(0, 'ENDTAB');
+  g(0, 'TABLE'); g(2, 'LAYER'); g(70, 1);
+  g(0, 'LAYER'); g(2, 'ENGRAVE'); g(70, 0); g(62, 7); g(6, 'CONTINUOUS');
+  g(0, 'ENDTAB');
+  g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'BLOCKS'); g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'ENTITIES');
+  let loops = 0;
+  for (const c of t.contours) {
+    if (!c.points || c.points.length < 3) continue;
+    loops++;
+    g(0, 'POLYLINE'); g(8, 'ENGRAVE'); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, 1);
+    for (const [x, y] of c.points) { g(0, 'VERTEX'); g(8, 'ENGRAVE'); g(10, fx(x * sx)); g(20, fx(H - y * sy)); g(30, 0); }
+    g(0, 'SEQEND'); g(8, 'ENGRAVE');
+  }
+  g(0, 'ENDSEC'); g(0, 'EOF');
+  return { svg, dxf: out.join('\n') + '\n', widthMm: W, heightMm: H, pieces: paths.length, loops };
+}
+
 /**
  * What a cut along the design's outline would produce: the number of separate
  * pieces and the area of the smallest one (its own holes taken out), so the
@@ -664,4 +721,4 @@ async function assemblyPdf({ title = '', product = '', sizeLabel = '', widthMm =
   return done;
 }
 
-module.exports = { engravePng, cutSvg, laserSvg, cutReport, hasCutLines, layerCutSvg, layerReport, assemblyPdf };
+module.exports = { engravePng, cutSvg, laserSvg, cutReport, hasCutLines, layerCutSvg, layerReport, assemblyPdf, engraveOutlines };

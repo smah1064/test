@@ -76,3 +76,29 @@ test('the ZIP opens with the standard tools too, and is much smaller than the dr
   const raw = pack.packFiles('arabesquelantern').reduce((n, f) => n + fs.statSync(f.file).size, 0);
   assert.ok(zip.length < raw / 2, `${zip.length} of ${raw}`);
 });
+
+test("an order's pack: the drawings plus the customer's name for LightBurn, as SVG outlines and as DXF", async () => {
+  const { validateDxf } = require('../scripts/lantern-drawings');
+  // A real name: the Family Fanous sample «عائلة حسن» (its engraving image, 65 × 45 mm).
+  const b64 = /base64,([^"]+)"/.exec(fs.readFileSync(path.join(DIR, 'samples', 'familyfanous-sample-aela-hassan-laser.svg'), 'utf8'))[1];
+  const png = Buffer.from(b64, 'base64');
+  const p = PRODUCTS.find((x) => x.id === 'familyfanous');
+  const zip = await pack.orderPackZip('familyfanous', { png, widthMm: 65, heightMm: 44.96, color: p.colors[0], order: { number: 'POD-1005', names: ['عائلة حسن'] } });
+  const files = unzip(zip);
+  for (const name of ['POD-1005-name-laser.svg', 'POD-1005-name.svg', 'POD-1005-name.dxf', 'familyfanous-body.dxf', 'familyfanous-assembly.svg', 'slot-fit-test.dxf']) assert.ok(files[name], name);
+  // The outlines: real size in mm, every letter and dot (the name is 6 pieces, 8 loops with the holes).
+  const svg = files['POD-1005-name.svg'].toString();
+  assert.match(svg, /width="65mm" height="44.96mm" viewBox="0 0 65 44.96"/);
+  assert.ok((svg.match(/<path /g) || []).length >= 5, 'one path per piece');
+  const dxf = validateDxf(files['POD-1005-name.dxf'].toString());
+  assert.strictEqual(dxf.insunits, 4, 'mm');
+  assert.ok(dxf.polylines >= 7, `${dxf.polylines} closed outlines`);
+  assert.match(files['POD-1005-name-laser.svg'].toString(), /<image /);
+  const readme = files['README.txt'].toString('utf8');
+  for (const s of ['POD-1005', 'عائلة حسن', 'POD-1005-name.dxf', 'vector outlines', 'خطوط فكتور']) assert.ok(readme.includes(s), s);
+  assert.ok(readme.includes('فانوس العيلة — طلب رقم POD-1005') && readme.includes('Family Fanous — order POD-1005'), 'the order number in both titles');
+  assert.ok(readme.includes('natural plywood, no paint') && !readme.includes('Paint after cutting'), 'Family Fanous is not painted');
+  assert.ok(Object.keys(files).filter((n) => n.includes('name')).every((n) => n.startsWith('POD-1005-')), 'every customer file starts with the order number');
+  await assert.rejects(pack.orderPackZip('familyfanous', {}), /print PNG/);
+  assert.strictEqual(await pack.orderPackZip('mug', { png }), null);
+});
