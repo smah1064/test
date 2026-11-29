@@ -8043,6 +8043,36 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const a = (store.db.approvals || []).find((x) => x.status === 'pending' && x.action === 'POST /api/admin/orders/:orderId/payments' && String(x.path || '').includes(`/orders/${o.id}/`));
     return a ? { id: a.id, at: a.at, by: a.by && a.by.name, amount: a.body && a.body.amount } : null;
   };
+  // All orders a page at a time (QA #34): the dashboard's own filters (public/js/admin-order-filters.js), run here on
+  // the same rows, so the search, chips, counts and order are the ones it showed when it had every order.
+  let orderFiltersKit = null;
+  const orderFilters = () => {
+    if (!orderFiltersKit) {
+      const ctx = { window: {} };
+      require('vm').runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-order-filters.js'), 'utf8'), ctx);
+      orderFiltersKit = ctx.window;
+    }
+    return orderFiltersKit;
+  };
+  /** One page for these filters, with the numbers the controls show (choices in both languages). */
+  function ordersPage(all, rawView, who) {
+    const win = orderFilters();
+    const OF = win.AdminOrderFilters;
+    let wanted = null;
+    try { wanted = JSON.parse(String(rawView).slice(0, 2000)); } catch (e) { wanted = null; }
+    const F = OF.sanitize(wanted);
+    const r = OF.apply(all, F, { coupons: who.perms.has('orders.amounts') });
+    const choices = {};
+    for (const lang of ['en', 'ar']) {
+      win.POD = { lang, tr: (v) => (v && typeof v === 'object' ? v[lang] || v.en || '' : v == null ? '' : String(v)) };
+      choices[lang] = OF.choices(all);
+    }
+    delete win.POD;
+    // The payments line over the list (QA #30): transfers to check, orders waiting for their money.
+    const open = all.filter((o) => o.payment && o.payment.method && o.payment.method !== 'cod' && !o.cancelled && o.payment.status !== 'paid' && o.payment.status !== 'expired');
+    const check = open.filter((o) => o.payment.status === 'checking' || o.payment.approvalWaiting).length;
+    return { orders: r.list.slice(0, F.limit), view: { allOrders: all.length, matching: r.list.length, counts: r.counts, choices, pay: { check, waiting: open.length - check } } };
+  }
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
     const orders = [...store.listOrders()].reverse().map((o) => ({
       ...publicOrder(o, PAYMENT),
@@ -8057,6 +8087,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       refunds: o.refunds || [],
       teamNotes: o.teamNotes || [],
     }));
+    // A page for the dashboard's filters (?view=…), or only some orders (?ids=…: a job's order), or all of them.
+    if (typeof req.query.view === 'string') return res.json(ordersPage(orders, req.query.view, req.adminWho));
+    if (typeof req.query.ids === 'string') {
+      const want = new Set(req.query.ids.split(',').slice(0, 200));
+      return res.json({ orders: orders.filter((o) => want.has(o.id)) });
+    }
     res.json({ orders });
   });
 

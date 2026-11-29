@@ -104,18 +104,22 @@ async function signIn({ username = '', password = 'secret', lang = 'en', width =
   await page.waitForSelector('#orders tr.order-row');
   return { ctx, page };
 }
-const rows = (page) => page.$$eval('#orders tr.order-row td:first-child strong', (els) => els.map((e) => e.textContent));
-const count = (page) => page.textContent('#of-count');
-const chipNumbers = (page) => page.$$eval('[data-of-chip]', (bs) => Object.fromEntries(bs.map((b) => [b.dataset.ofChip, b.querySelector('[data-of-n]').textContent])));
+/** The rows on screen are the server's page for the filters as they are now (QA #34: one page at a time). */
+const settled = (page) => page.waitForFunction(() => document.getElementById('orders').dataset.for === JSON.stringify(AdminOrderFilters.query()), null, { timeout: 15000 });
+const rows = async (page) => { await settled(page); return page.$$eval('#orders tr.order-row td:first-child strong', (els) => els.map((e) => e.textContent)); };
+const count = async (page) => { await settled(page); return page.textContent('#of-count'); };
+const chipNumbers = async (page) => { await settled(page); return page.$$eval('[data-of-chip]', (bs) => Object.fromEntries(bs.map((b) => [b.dataset.ofChip, b.querySelector('[data-of-n]').textContent]))); };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 /** Type in the search box and wait for the list to follow (it waits for the typing to pause). */
 async function search(page, q) {
   await page.fill('#of-q', q);
   await page.waitForFunction((v) => AdminOrderFilters.filters.q === v, q);
+  await settled(page);
 }
 async function chip(page, c) {
   await page.click(`[data-of-chip="${c}"]`);
   await page.waitForFunction((v) => AdminOrderFilters.filters.chip === v, c);
+  await settled(page);
 }
 /** A screenshot (ORDER_FILTERS_SHOTS); `tall`: the filters at the top of a taller window (phones). */
 async function shot(page, name, { tall = 0 } = {}) {
@@ -146,6 +150,7 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
   await page.click('#orders-more button');
   assert.strictEqual((await rows(page)).length, total);
   assert.strictEqual(await count(page), `All orders: ${total}`);
+  await settled(page);
   assert.strictEqual(await page.isHidden('#orders-more'), true);
   assert.ok(await page.evaluate(() => document.activeElement === document.querySelectorAll('#orders tr.order-row')[50].querySelector('[data-ship-toggle]')), 'focus on the first of the new ones');
   // Every control has a label; the chips are toggle buttons; the count is announced.
@@ -177,6 +182,7 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
   await finds('mona cairo', [O.delivered], 'every word');
   await finds('تيشيرت', [O.ready, O.shipped], 'a product in Arabic');
   assert.strictEqual(await count(page), `Showing 2 of ${total} orders`);
+  await settled(page);
   assert.strictEqual(await page.isVisible('#of-clear'), true);
   // Nothing found: says so, with Clear filters.
   await search(page, 'zzzz');
@@ -187,6 +193,7 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
   assert.strictEqual((await rows(page)).length, 50, 'back to the first 50');
   assert.strictEqual(await page.inputValue('#of-q'), '');
   assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'of-q', 'focus back in the search box');
+  await settled(page);
   assert.strictEqual(await page.isHidden('#of-clear'), true);
 
   // ---------- Chips ----------
@@ -196,6 +203,7 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
     assert.deepStrictEqual(await page.$$eval('[data-of-chip][aria-pressed="true"]', (bs) => bs.map((b) => b.dataset.ofChip)), [c]);
   }
   await chip(page, 'late');
+  await settled(page);
   assert.strictEqual(await page.isVisible('#orders .of-empty'), true);
   await chip(page, 'received');
   assert.strictEqual(await count(page), `Showing ${FILLERS + 1} of ${total} orders`);
@@ -214,6 +222,7 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
   assert.deepStrictEqual(await page.$$eval('#of-product option', (os) => os.map((o) => o.value)), ['', 'mug', 'tshirt']);
   await page.selectOption('#of-gov', 'cairo');
   assert.deepStrictEqual(await rows(page), [O.ready.number, O.delivered.number]);
+  await settled(page);
   assert.strictEqual(await page.textContent('#of-more-n'), '1');
   await page.selectOption('#of-pay', 'paid');
   assert.deepStrictEqual(await rows(page), [O.delivered.number]);
@@ -231,12 +240,15 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
   const yesterday = new Date(Date.parse(today + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
   await page.fill('#of-from', '');
   await page.fill('#of-to', yesterday);
+  await settled(page);
   assert.strictEqual(await page.isVisible('#orders .of-empty'), true);
+  await settled(page);
   assert.strictEqual(await page.textContent('#of-more-n'), '2');
   await page.click('#of-clear');
   assert.strictEqual((await rows(page)).length, 50);
   assert.deepStrictEqual(await page.$$eval('#of-more select, #of-more input', (els) => els.map((e) => e.value)), ['', '', '', '', '', '']);
   assert.strictEqual(await page.isVisible('#of-more'), true, '"More filters" stays open');
+  await settled(page);
   assert.strictEqual(await page.isHidden('#of-more-n'), true);
 
   // ---------- Sort ----------
@@ -346,7 +358,8 @@ test('Operations: the same search and chips, no coupon search, nothing about amo
     assert.doesNotMatch(await page.textContent('#order-filters'), /total|الإجمالي|amount|المبلغ|price|السعر|EGP|ج\.م/i, 'nothing about money in the filters');
     // The coupon isn't in their answer: not found by its code.
     await search(page, 'EID20');
-    assert.strictEqual(await page.isVisible('#orders .of-empty'), true);
+    await settled(page);
+  assert.strictEqual(await page.isVisible('#orders .of-empty'), true);
     assert.strictEqual((await rows(page)).length, 0);
     await search(page, '+20 112 223 3344');
     assert.deepStrictEqual(await rows(page), [O.shipped.number]);

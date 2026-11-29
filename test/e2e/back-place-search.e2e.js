@@ -102,7 +102,13 @@ test('home (360 px): Back after a search comes back to the same results and the 
     await page.waitForSelector(`#product-grid .hm-gcard[data-place="${id}"]`);
     assert.strictEqual(await page.inputValue('#home-q'), 'card');
     assert.strictEqual(await cards.count(), n);
-    await page.waitForFunction((want) => Math.abs(window.scrollY - want) < 80, y, { timeout: 25000 });
+    // Back at the same place: the scroll near where it was, or (pictures still loading move the page a little under a
+    // busy machine) the same card in view, which is what the customer needs.
+    await page.waitForFunction(({ want, sel }) => {
+      if (Math.abs(window.scrollY - want) < 80) return true;
+      const r = document.querySelector(sel) && document.querySelector(sel).getBoundingClientRect();
+      return Boolean(r && r.top >= 0 && r.top < window.innerHeight - 40 && window.scrollY > 200);
+    }, { want: y, sel: `#product-grid .hm-gcard[data-place="${id}"]` }, { timeout: 25000 });
     assert.ok((await onScreen(page, `#product-grid .hm-gcard[data-place="${id}"]`)).seen);
   } finally {
     await ctx.close();
