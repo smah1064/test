@@ -109,6 +109,8 @@ const MESSAGES = {
   couponNotFound: { en: 'This coupon code is not valid', ar: 'كود الخصم ده غير صحيح' },
   couponNotYet: { en: 'This coupon starts on {date}', ar: 'الكوبون ده بيبدأ يوم {date}' },
   couponExpired: { en: 'This coupon has expired', ar: 'الكوبون ده انتهى' },
+  badShelves: { en: 'Type a whole number of shelves from 1 to 500', ar: 'اكتب عدد الرفوف رقم صحيح من ١ لـ ٥٠٠' },
+  shelfInUse: { en: 'Shelf {n} has an order on it: the number can\'t be lower than {n}', ar: 'رف {n} عليه طلب: العدد مينفعش يقل عن {n}' },
   uncancelCoupon: { en: 'The coupon {code} has no room left for this order (its use went to another order after the cancel), so it can\'t be brought back as it is', ar: 'الكوبون {code} مابقاش فيه مكان للطلب ده (اتستخدم في طلب تاني بعد الإلغاء)، فمش هينفع يرجع زي ما هو' },
   couponUsedUp: { en: 'This coupon has been fully used', ar: 'الكوبون ده خلص' },
   couponUsedByYou: { en: 'You have already used this coupon', ar: 'انت استخدمت الكوبون ده قبل كده' },

@@ -936,6 +936,136 @@
 
   // Items whose details are open in the waiting list (kept across refreshes).
   const open = new Set();
+  // ---------- Keeping an order's items together (owner's design, 28 Nov: QA #42) ----------
+  /** The order's progress and its shelf, beside the status on every row. */
+  function orderTag(item) {
+    if (!item.of || item.of === 1) return ` <span class="pill ord-tag">${esc(t('gather.single'))}</span>`;
+    const parts = [t('gather.tag', { n: POD.orderNo(item.orderNumber), done: POD.num(item.done || 0), of: POD.num(item.of) })];
+    if (item.shelf) parts.push(t('gather.shelf', { n: POD.num(item.shelf) }));
+    return ` <span class="pill ord-tag${item.done === item.of ? ' is-complete' : ''}">${esc(parts.join(SEP()))}</span>`;
+  }
+  const daysSince = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 864e5));
+  /** At an outside printing house: away since when, or back and waiting for its check. */
+  function houseLine(item) {
+    const h = item.house;
+    if (!h) return '';
+    if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span></div>`;
+    const d = daysSince(h.at);
+    return `<div class="house-line"><span class="pill house-away">${esc(t('house.away'))}</span> <span class="muted small"><bdi>${esc(h.houseName || '')}</bdi>${SEP()}${esc(d ? POD.plural('house.outFor', d) : t('house.outToday'))}</span></div>`;
+  }
+  /** Its buttons, in place of the usual next step: "It came back", then "Checked: finished" or "Problem: redo it". */
+  function houseButtons(item, big) {
+    const sz = big ? 'btn-lg' : 'btn-sm';
+    if (!can('production')) return '';
+    if (item.house.state === 'back') return `<button class="btn ${sz} btn-primary" data-item="${item.id}" data-status="printed">${esc(t('house.checkedOk'))}</button><button class="btn ${sz}" data-item="${item.id}" data-status="queued" data-redo="1">${esc(t('house.redo'))}</button>`;
+    return `<button class="btn ${sz} btn-primary" data-house-back="${item.id}">${esc(t('house.cameBack'))}</button>`;
+  }
+  /** "Classic T-Shirt is finished. Put it on Shelf 7. Order POD-1007 is complete: 3 of 3, pack it." */
+  function finishedText(item, f) {
+    const name = tr(item.productName);
+    const n = POD.orderNo(item.orderNumber);
+    if (f.of === 1) return t('gather.doneSingle', { name, n });
+    if (!f.shelf) return t('gather.doneNoShelf', { name, n });
+    if (f.complete) return t('gather.doneComplete', { name, shelf: POD.num(f.shelf), n, done: POD.num(f.done), of: POD.num(f.of) });
+    return t('gather.donePart', { name, shelf: POD.num(f.shelf), n, done: POD.num(f.done), of: POD.num(f.of) });
+  }
+  /** One order in "Gather and ship": complete (green, one ship button) or waiting for an item (amber, no button). */
+  function gatherCard(g) {
+    const c = g.customer || {};
+    const d = g.delivery || {};
+    const single = g.of === 1;
+    const shelf = g.shelf ? ` <span class="pill gather-shelf">${esc(t('gather.shelf', { n: POD.num(g.shelf) }))}</span>` : g.shelfWanted ? ` <span class="pill pay-check">${esc(t('gather.noShelf'))}</span>` : '';
+    const state = single ? t('gather.single') : g.complete ? t('gather.complete', { done: POD.num(g.done), of: POD.num(g.of) }) : t('gather.partial', { done: POD.num(g.done), of: POD.num(g.of) });
+    const left = g.of - g.done;
+    const days = daysSince(g.since);
+    const waitText = g.complete ? '' : t(left === 1 ? 'gather.waitOne' : 'gather.waitMany', { n: POD.num(left), since: days ? POD.plural('gather.days', days) : t('gather.today') });
+    const itemState = (x) => {
+      if (x.status === 'printed') return `<span class="gather-ok-mark">${esc(t(single ? 'gather.finished' : 'gather.onShelf'))}</span>`;
+      if (x.house && x.house.state === 'away') return `<span class="pill house-away">${esc(t('house.away'))}</span>`;
+      if (x.house && x.house.state === 'back') return `<span class="pill pay-check">${esc(t('house.back'))}</span>`;
+      return pill(x.status);
+    };
+    const items = g.items.map((x) => `<li>${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" loading="lazy">` : ''}<span class="gather-item-name"><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}</span>${itemState(x)}</li>`).join('');
+    const when = d.by ? t(d.speed === 'express' ? 'gather.express' : 'gather.standard', { date: day(d.by) }) : '';
+    return `<div class="card gather-card ${g.complete ? 'is-complete' : 'is-waiting'}" data-gather="${esc(g.orderId)}">
+        <div class="gather-top"><strong>${esc(g.orderNumber)}</strong> <span class="pill ${g.complete ? 'gather-ok' : 'gather-wait'}">${esc(state)}</span>${shelf}${d.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}</div>
+        <div class="small"><bdi>${esc(c.name || '')}</bdi>${c.governorateName ? `${SEP()}${esc(tr(c.governorateName))}` : ''}${when ? `${SEP()}${esc(when)}` : ''}</div>
+        <ul class="gather-items">${items}</ul>
+        ${g.complete
+    ? `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-gather-ship="${esc(g.orderId)}" data-number="${esc(g.orderNumber)}">${esc(t('gather.ship'))}</button>` : ''}<button class="btn" type="button" data-pack="${esc(g.orderId)}">${esc(t('gather.packList'))}</button></div>`
+    : `<p class="gather-wait-line small"><strong>${esc(waitText)}</strong><br>${esc(t('gather.shipsWhenAll'))}</p>`}
+      </div>`;
+  }
+  let lastGather = [];
+  function renderGather(q) {
+    const list = q.gather || [];
+    lastGather = list;
+    const sh = q.shelves || {};
+    $('shelves-info').innerHTML = sh.count ? `${esc(t('gather.shelvesUsed', { used: POD.num(sh.used || 0), count: POD.num(sh.count) }))}${role === 'owner' ? ` <button class="link-btn small" type="button" data-shelves-edit>${esc(t('gather.shelvesEdit'))}</button>` : ''}` : '';
+    const notes = [];
+    // All shelves taken: said at once, with the orders that have waited longest (their items free the shelves).
+    if (sh.full) {
+      const oldest = list.filter((g) => !g.complete && g.shelf).sort((a, b) => a.since.localeCompare(b.since)).slice(0, 5);
+      notes.push(`<div class="notice shelves-full"><strong>${esc(t('gather.full', { count: POD.num(sh.count) }))}</strong>${sh.wanting ? ` ${esc(POD.plural('gather.wanting', sh.wanting))}` : ''}${oldest.length ? `<br>${esc(t('gather.oldest'))} ${oldest.map((g) => `<bdi>${esc(g.orderNumber)}</bdi> (${esc(t('gather.shelf', { n: POD.num(g.shelf) }))})`).join(SEP())}` : ''}</div>`);
+    }
+    for (const e of q.emptyShelves || []) {
+      notes.push(`<div class="notice shelf-empty">${esc(t('gather.emptyCancelled', { shelf: POD.num(e.shelf), n: POD.orderNo(e.orderNumber) }))} ${can('production') ? `<button class="btn btn-sm" type="button" data-shelf-emptied="${esc(e.orderId)}">${esc(t('gather.emptied'))}</button>` : ''}</div>`);
+    }
+    $('gather-notes').innerHTML = notes.join('');
+    $('to-ship').innerHTML = list.length ? list.map(gatherCard).join('') : `<p class="muted">${esc(t('admin.nothingToShip'))}</p>`;
+  }
+  /** The packing list: the order, its shelf, the customer's name, phone and address, and each item as a tick. */
+  function openPackList(g) {
+    const c = g.customer || {};
+    const dlg = document.createElement('dialog');
+    dlg.className = 'pack-list';
+    dlg.innerHTML = `<h2>${esc(t('gather.packTitle', { n: g.orderNumber }))}</h2>
+      <p>${esc([g.shelf ? t('gather.shelf', { n: POD.num(g.shelf) }) : '', POD.plural('gather.pieces', g.of)].filter(Boolean).join(SEP()))}</p>
+      <div class="pack-to">${address(c)}${c.phone ? `<br><bdi dir="ltr">${esc(c.phone)}</bdi>` : ''}</div>
+      <ul class="pack-items">${g.items.map((x, i) => `<li><label class="check" for="pk-${i}"><input type="checkbox" id="pk-${i}"> <span><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}</span></label></li>`).join('')}</ul>
+      <div class="row pack-btns"><button class="btn btn-primary" type="button" data-pack-print>${esc(t('gather.packPrint'))}</button><button class="btn" type="button" data-pack-close>${esc(t('acc.close'))}</button></div>`;
+    document.body.appendChild(dlg);
+    const done = () => { dlg.close(); dlg.remove(); document.body.classList.remove('printing-pack'); };
+    dlg.querySelector('[data-pack-close]').addEventListener('click', done);
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(); });
+    dlg.querySelector('[data-pack-print]').addEventListener('click', () => {
+      document.body.classList.add('printing-pack');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-pack'), 500);
+    });
+    dlg.showModal();
+  }
+  document.addEventListener('click', async (e) => {
+    const ship = e.target.closest('[data-gather-ship]');
+    if (ship) return void openShipping(ship.dataset.gatherShip, ship.dataset.number);
+    const pk = e.target.closest('[data-pack]');
+    if (pk) { const g = lastGather.find((x) => x.orderId === pk.dataset.pack); if (g) openPackList(g); return; }
+    const em = e.target.closest('[data-shelf-emptied]');
+    const hb = e.target.closest('[data-house-back]');
+    const se = e.target.closest('[data-shelves-edit]');
+    try {
+      if (em) {
+        em.disabled = true;
+        await adminApi(`/api/admin/orders/${encodeURIComponent(em.dataset.shelfEmptied)}/shelf-emptied`, { method: 'POST' });
+        await refresh();
+      } else if (hb) {
+        hb.disabled = true;
+        await adminApi(`/api/admin/items/${encodeURIComponent(hb.dataset.houseBack)}/house-back`, { method: 'POST' });
+        toast(t('house.backSaid'));
+        await refresh();
+      } else if (se) {
+        const got = await askForm({ title: t('gather.shelvesTitle'), note: t('gather.shelvesHelp'), fields: [{ key: 'count', label: t('gather.shelvesCount'), type: 'text', inputmode: 'numeric', dir: 'ltr' }], ok: t('houses.save'),
+          check: (v) => (/^\d{1,3}$/.test(POD.latinDigits(v.count)) && Number(POD.latinDigits(v.count)) >= 1 ? '' : t('gather.shelvesBad')) });
+        if (!got) return;
+        await adminApi('/api/admin/shelves', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ count: Number(POD.latinDigits(got.count)) }) });
+        await refresh();
+      }
+    } catch (err) {
+      if (!sentForApproval(err)) toast(err.message, 'error');
+      if (em) em.disabled = false;
+      if (hb) hb.disabled = false;
+    }
+  });
   function card(item) {
     if (IN_REVIEW.has(item.status)) return row(item);
     const next = NEXT[item.status];
@@ -943,7 +1073,8 @@
       <div class="card now-printing">
         <div class="previews">${item.sides.map((s) => `<img src="${esc(s.previewUrl)}" alt="${esc(tr(s.name))}" data-zoom="${esc(JSON.stringify([s.previewUrl]))}">`).join('')}</div>
         <div>
-          ${pill(item.status)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          ${pill(item.status)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          ${houseLine(item)}
           ${spec(item)}
           ${importInfo(item)}
           ${item.sides.map((s) => printFiles(item, s)).join('')}
@@ -951,7 +1082,7 @@
           ${sendHistory(item)}
           ${sendPanel(item)}
           <div class="row" style="max-width:640px;flex-wrap:wrap">
-            <button class="btn btn-primary btn-lg" data-item="${item.id}" data-status="${next.status}">${esc(t(next.label))}</button>
+            ${item.house ? houseButtons(item, true) : `<button class="btn btn-primary btn-lg" data-item="${item.id}" data-status="${next.status}">${esc(t(next.label))}</button>`}
             ${sendButton(item, true)}
             ${item.status === 'printing' ? `<button class="btn btn-lg shrink" data-item="${item.id}" data-status="queued" title="${esc(t('admin.backToQueue.title'))}">${esc(t('admin.backToQueue'))}</button>` : ''}
           </div>
@@ -1040,14 +1171,15 @@
       <div class="card queue-row ${isOpen ? 'is-open' : ''}">
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
-          <strong>${esc(tr(item.productName))}</strong> ${pill(item.status)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          <strong>${esc(tr(item.productName))}</strong> ${pill(item.status)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          ${houseLine(item)}
           <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
         </div>
         <div class="queue-actions">
           <button class="btn btn-sm" data-toggle-item="${item.id}">${esc(t(isOpen ? 'admin.hideDetails' : 'admin.details'))}</button>
           ${sendButton(item)}
-          <button class="btn btn-sm ${item.status === 'queued' ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(t(next.label))}</button>
+          ${item.house ? houseButtons(item, false) : `<button class="btn btn-sm ${item.status === 'queued' ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(t(next.label))}</button>`}
         </div>
         ${isOpen ? `<div class="queue-details">${spec(item)}${importInfo(item)}${item.sides.map((s) => printFiles(item, s)).join('')}${previewFile(item)}${backPanel(item)}</div>` : ''}
         ${sendOpen.has(item.id) || (item.sends && item.sends.length) ? `<div class="queue-details">${sendHistory(item)}${sendPanel(item)}</div>` : ''}
@@ -1089,8 +1221,11 @@
       ['review', reviewCount || 0, 'admin.now.review', 'tab:review'],
       ['late', late, 'admin.now.late', '#up-next'],
       ['pay', (q.awaitingPayment || []).length, 'admin.now.pay', '#awaiting-pay'],
+      // (The owner's four counts, QA #42: waiting, printing, orders ready to ship, orders waiting for an item.)
       ['print', (q.waiting || []).length, 'admin.now.print', '#up-next'],
-      ['ship', (q.toShip || []).length, 'admin.now.ship', '#to-ship'],
+      ['printing', (q.printing || []).length, 'admin.now.printing', '#current'],
+      ['ship', (q.gather || []).filter((g) => g.complete).length, 'admin.now.ship', '#to-ship'],
+      ['waitItem', (q.gather || []).filter((g) => !g.complete).length, 'admin.now.waitItem', '#to-ship'],
     ].filter(([k, n]) => k !== 'pay' || n);
     // Paying in advance with no transfer details saved: nobody can order; Management is told where to fix it (QA #30).
     const noWay = POD.payment.prepayOnly && POD.payment.transfer === false && can('payments');
@@ -1104,7 +1239,7 @@
     const firstDue = express.map((i) => deliveryOf(i).by).filter(Boolean).sort()[0];
     const expressNote = express.length ? `<p class="pill dlv-express-pill" data-express-waiting>${esc(t('admin.expressWaiting', { n: POD.num(express.length), date: firstDue ? day(firstDue) : '' }))}</p>` : '';
     $('up-next').innerHTML = q.waiting.length ? expressNote + q.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
-    $('to-ship').innerHTML = q.toShip.length ? q.toShip.map(row).join('') : `<p class="muted">${esc(t('admin.nothingToShip'))}</p>`;
+    renderGather(q);
     renderReviewNotice();
   }
   document.addEventListener('click', (e) => {
@@ -4267,15 +4402,17 @@
       const shown = itemById(btn.dataset.item);
       const itemId = btn.dataset.item;
       const to = btn.dataset.status;
-      await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
+      const got = await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}) }),
       });
       // Said, with the way back (the row vanished into another list with no word: admin review A6, QA #43).
+      // Finished: where to put it and how far its order is (QA #42).
       if (shown && shown.status) {
         const back = shown.status;
-        toast(t('admin.movedTo', { n: shown.orderNumber || '', status: t('admin.status.' + to) }), undefined, {
+        const said = got && got.finished ? finishedText(shown, got.finished) : btn.dataset.redo ? t('house.redoSaid', { name: tr(shown.productName) }) : t('admin.movedTo', { n: shown.orderNumber || '', status: t('admin.status.' + to) });
+        toast(said, got && got.finished && got.finished.shelvesFull ? 'error' : undefined, {
           label: t('admin.undoMove'),
           run: async () => {
             try {

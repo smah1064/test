@@ -156,7 +156,9 @@
         <div id="current"></div>
         <h2 style="font-size:18px;margin-top:28px" data-i18n="admin.upNext"></h2>
         <div class="queue-list" id="up-next"></div>
-        <h2 style="font-size:18px;margin-top:28px" data-i18n="admin.toShip"></h2>
+        <!-- Gather and ship orders: orders, not items, with their shelf (owner's design, QA #42) -->
+        <div class="gather-head"><h2 style="font-size:18px;margin-top:28px" data-i18n="gather.title"></h2><span class="muted small" id="shelves-info"></span></div>
+        <div id="gather-notes"></div>
         <div class="queue-list" id="to-ship"></div>
       </section>
 

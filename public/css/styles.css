@@ -2321,3 +2321,34 @@ dialog.revise-sent { max-width: min(420px, calc(100vw - 32px)); border: 0; borde
 dialog.revise-sent::backdrop { background: rgba(15, 20, 30, .45); }
 dialog.revise-sent h2 { margin: 0 0 6px; font-size: 20px; } dialog.revise-sent p { margin: 6px 0 14px; line-height: 1.6; }
 dialog.revise-sent .revise-sent-no { font-weight: 700; } dialog.revise-sent .btn { min-height: 44px; display: inline-flex; align-items: center; }
+/* Keeping an order's items together (owner's design, 28 Nov: QA #42): the order's progress and shelf on each row,
+   a job at a printing house, and "Gather and ship orders" as a list of orders (green complete, amber waiting). */
+.pill.ord-tag { background: #eef2ff; color: #3730a3; white-space: normal; }
+.pill.ord-tag.is-complete { background: #e7f6ec; color: #15803d; }
+.pill.house-away { background: #f1ecff; color: #5b21b6; }
+.house-line { margin: 6px 0 2px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gather-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.gather-head h2 { margin-bottom: 4px; }
+.gather-card { padding: 14px 16px; border-inline-start: 4px solid #f3d38a; background: #fffaf0; margin-bottom: 10px; display: grid; gap: 6px; }
+.gather-card.is-complete { border-inline-start-color: #22a05a; background: #f2fbf5; }
+.gather-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pill.gather-ok { background: #d9f2e1; color: #15803d; } .pill.gather-wait { background: #fff1d6; color: #8a5300; }
+.pill.gather-shelf { background: #1f2937; color: #fff; font-weight: 800; }
+.gather-items { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
+.gather-items li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.gather-items img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #fff; border: 1px solid var(--line); flex: none; }
+.gather-item-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.gather-ok-mark { color: #15803d; font-weight: 700; white-space: nowrap; }
+.gather-btns { gap: 8px; flex-wrap: wrap; } .gather-btns .btn { min-height: 44px; }
+.gather-wait-line { margin: 2px 0 0; color: #8a5300; line-height: 1.6; }
+.notice.shelves-full, .notice.shelf-empty { margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+dialog.pack-list { max-width: min(520px, calc(100vw - 32px)); border: 0; border-radius: 14px; padding: 20px; }
+dialog.pack-list h2 { margin: 0 0 4px; font-size: 20px; } .pack-to { margin: 10px 0; line-height: 1.6; }
+.pack-items { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; } .pack-items .check { min-height: 44px; font-size: 15px; }
+.pack-btns { gap: 8px; flex-wrap: wrap; }
+@media print {
+  body.printing-pack > *:not(dialog.pack-list) { display: none !important; }
+  body.printing-pack dialog.pack-list { position: static; box-shadow: none; max-width: none; }
+  body.printing-pack dialog.pack-list::backdrop { display: none; }
+  body.printing-pack .pack-btns { display: none; }
+}

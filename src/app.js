@@ -548,6 +548,11 @@ function adminItemBase(order, item, index) {
     sample: Boolean(item.sampleWanted || (item.approval && item.approval.sample)),
     position: index + 1,
     of: order.items.length,
+    // The order's progress and its shelf, on every row (owner's design, QA #42): how many of its items are finished.
+    done: order.items.filter((x) => x.status === 'printed' || x.status === 'shipped').length,
+    shelf: order.shelf || null,
+    // At an outside printing house: away (sent) or back and waiting for its check.
+    house: item.house || null,
     orderedAt: order.createdAt,
     customer: adminCustomer(order.customer),
     payment: order.payment,
@@ -5602,6 +5607,77 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       .catch((e) => console.warn('[notify] shipped email failed:', e.message));
   }
   /** Every item shipped: the shipment date is set and the customer told (the first time only). */
+  // ---------- Shelves (owner's design, 28 Nov: QA #42) ----------
+  // An order of several items gets the lowest free shelf when its first item is finished; every later item goes on the
+  // same shelf; shipping frees it. A cancelled order keeps its shelf until someone says it is empty. Nobody types
+  // shelf numbers; how many shelves there are is a setting (20 to start).
+  const SHELVES_DEFAULT = 20;
+  const shelfCount = () => {
+    const n = Number(store.db.shelves && store.db.shelves.count);
+    return Number.isInteger(n) && n >= 1 && n <= 500 ? n : SHELVES_DEFAULT;
+  };
+  function freeShelf(orders) {
+    const used = new Set(orders.filter((o) => o.shelf).map((o) => o.shelf));
+    for (let n = 1; n <= shelfCount(); n += 1) if (!used.has(n)) return n;
+    return null;
+  }
+  /** Under the lock, after one of the order's items changed. */
+  function settleShelf(db, o) {
+    if (o.items.length < 2 || o.cancelled) return;
+    const onShelf = o.items.some((x) => x.status === 'printed');
+    if (onShelf && !o.shelf) {
+      const n = freeShelf(db.orders);
+      if (n) { o.shelf = n; delete o.shelfWanted; } else o.shelfWanted = true;
+    } else if (!onShelf) {
+      delete o.shelfWanted;
+      if (o.shelf) { delete o.shelf; giveFreedShelf(db); }
+    }
+  }
+  /** A shelf came free: the order that has waited longest for one takes it. */
+  function giveFreedShelf(db) {
+    const next = db.orders.filter((x) => x.shelfWanted && !x.shelf && !x.cancelled).sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+    if (!next) return;
+    const n = freeShelf(db.orders);
+    if (n) { next.shelf = n; delete next.shelfWanted; }
+  }
+  app.get('/api/admin/shelves', (req, res, next) => requireAdmin(req, res, next), (req, res) => res.json({ count: shelfCount() }));
+  app.put('/api/admin/shelves', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
+    const n = Number((req.body || {}).count);
+    if (!Number.isInteger(n) || n < 1 || n > 500) throw new HttpError(400, 'badShelves');
+    // (Not fewer than the highest shelf in use: an order sits on it.)
+    const top = Math.max(0, ...store.listOrders().map((o) => o.shelf || 0));
+    if (n < top) throw new HttpError(409, 'shelfInUse', { n: top });
+    store.mutate((db) => { db.shelves = { count: n }; for (let i = 0; i < n; i += 1) giveFreedShelf(db); });
+    res.locals.summary = enAr(`Shelves: ${n}`, `عدد الرفوف: ${n}`);
+    res.json({ count: shelfCount() });
+  });
+  // A cancelled order's shelf, emptied by someone (it showed "Cancelled: empty shelf 7" until then).
+  app.post('/api/admin/orders/:orderId/shelf-emptied', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    const order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
+    if (!order) throw new HttpError(404, 'orderNotFound');
+    store.mutate((db) => {
+      const o = store.getOrder(order.id);
+      if (!o.cancelled || !o.shelf) return;
+      o.shelfWas = o.shelf;
+      delete o.shelf;
+      giveFreedShelf(db);
+    });
+    res.json({ ok: true });
+  });
+  // A job sent to a printing house came back: it waits for its check before it counts as finished.
+  app.post('/api/admin/items/:itemId/house-back', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    const found = store.findItem(req.params.itemId);
+    if (!found) throw new HttpError(404, 'itemNotFound');
+    let cur;
+    store.mutate(() => {
+      cur = store.findItem(req.params.itemId);
+      if (cur.order.cancelled) throw new HttpError(409, 'orderCancelled');
+      if (!cur.item.house || cur.item.house.state !== 'away') throw new HttpError(409, 'jobMoved');
+      cur.item.house = { ...cur.item.house, state: 'back', backAt: new Date().toISOString() };
+    });
+    res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
+  });
+
   function markShipped(order, req) {
     const now = new Date().toISOString();
     for (const it of order.items) {
@@ -5612,6 +5688,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     const first = !(order.shipment && order.shipment.shippedAt);
     order.shipment = { ...(order.shipment || {}), shippedAt: (order.shipment && order.shipment.shippedAt) || now };
+    // Shipped: its shelf is free again (QA #42).
+    if (order.shelf) { order.shelfWas = order.shelf; delete order.shelf; giveFreedShelf(store.db); }
+    for (const it of order.items) delete it.house;
     return first;
   }
 
@@ -7928,7 +8007,35 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const waiting = all.filter((i) => i.status === 'queued' && !i.unpaid).sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
     const counts = Object.fromEntries(ITEM_STATUSES.map((s) => [s, all.filter((i) => i.status === s).length]));
-    res.json({ printing, waiting, toShip, counts, awaitingPayment });
+    // "Gather and ship orders" (owner's design, QA #42): orders, not items. An order with something finished and
+    // nothing shipped yet: complete (every item finished: one ship button) or waiting for an item (no ship button).
+    const gather = [];
+    for (const order of store.listOrders()) {
+      if (order.cancelled || (order.shipment && order.shipment.shippedAt)) continue;
+      const its = order.items;
+      const done = its.filter((x) => x.status === 'printed');
+      if (!done.length || its.some((x) => x.status === 'shipped')) continue;
+      const lastDone = done.map((x) => (x.history || []).filter((h) => h.status === 'printed').map((h) => h.at).pop() || order.createdAt).sort();
+      gather.push({
+        orderId: order.id, orderNumber: order.number, orderedAt: order.createdAt, delivery: order.delivery || null,
+        customer: adminCustomer(order.customer), shelf: order.shelf || null, shelfWanted: Boolean(order.shelfWanted),
+        done: done.length, of: its.length, complete: done.length === its.length,
+        // Waiting for the rest since its first piece was finished.
+        since: lastDone[0],
+        items: its.map((x, i) => {
+          const a = adminItemBase(order, x, i);
+          return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null };
+        }),
+      });
+    }
+    // Express first, then the oldest; complete orders before the ones waiting.
+    const fast = (g) => (g.delivery && g.delivery.speed === 'express' ? 0 : 1);
+    gather.sort((a, b) => Number(b.complete) - Number(a.complete) || fast(a) - fast(b) || a.orderedAt.localeCompare(b.orderedAt));
+    // A cancelled order still holding a shelf: "Cancelled: empty shelf 7" until someone says it is empty.
+    const emptyShelves = store.listOrders().filter((o) => o.cancelled && o.shelf).map((o) => ({ orderId: o.id, orderNumber: o.number, shelf: o.shelf }));
+    const used = store.listOrders().filter((o) => o.shelf).length;
+    const shelves = { count: shelfCount(), used, full: used >= shelfCount(), wanting: store.listOrders().filter((o) => o.shelfWanted && !o.cancelled).length };
+    res.json({ printing, waiting, toShip, counts, awaitingPayment, gather, emptyShelves, shelves });
   });
 
   /** A team member's over-5% payment waiting for Management under Approvals (it counts only once approved). */
@@ -8077,11 +8184,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         if (status !== 'shipped' && o.shipment && o.shipment.shippedAt && !o.shipment.deliveredAt) o.shipment = { ...o.shipment, shippedAt: null };
         // The last item shipped: the order is on its way (the customer is told once).
         first = o.items.every((x) => x.status === 'shipped') && markShipped(o, req);
+        // The order's shelf: taken with its first finished item, given back when nothing of it is finished (QA #42).
+        if (!first) settleShelf(store.db, o);
       }
+      // Finished, or to be made again ("Problem: redo it", even if it was waiting): no longer at a printing house (QA #42).
+      if ((status === 'printed' || status === 'queued') && it.house && it.house.state === 'back') delete it.house;
+      if (status === 'printed') delete it.house;
       return now;
     });
     if (first) sendShipped(cur.order, req);
-    res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
+    const o = cur.order;
+    const done = o.items.filter((x) => x.status === 'printed' || x.status === 'shipped').length;
+    // "Finished": where it goes and how far the order is (said with the way back. QA #42).
+    const finished = status === 'printed' ? { shelf: o.shelf || null, done, of: o.items.length, complete: done === o.items.length, shelvesFull: Boolean(o.shelfWanted) } : null;
+    res.json({ ...adminItem(o, cur.item, o.items.indexOf(cur.item)), ...(finished ? { finished } : {}) });
   });
 
   // Print files in every format the shop may need. Derived files are made on
@@ -8815,6 +8931,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       };
       store.mutate(() => {
         item.sends = [...(item.sends || []), record].slice(-20);
+        // At the printing house until it comes back (QA #42); a job already finished is not sent away.
+        if (!['printed', 'shipped'].includes(item.status)) item.house = { state: 'away', houseName: house.name, at: record.at };
       });
       res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });
     } catch (e) {

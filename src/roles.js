@@ -102,6 +102,11 @@ const ROUTES = {
   'PATCH /api/admin/items/:itemId': { perm: 'production', label: L('Job status', 'حالة الشغل') },
   'GET /api/admin/files/:designId/:side': { perm: 'files' },
   'POST /api/admin/items/:itemId/send': { perm: 'production', label: L('Sent a job to a printing house', 'بعت شغل لمطبعة') },
+  // Shelves and printing houses (owner's design, QA #42).
+  'POST /api/admin/items/:itemId/house-back': { perm: 'production', label: L('A job came back from the printing house', 'شغل رجع من المطبعة') },
+  'POST /api/admin/orders/:orderId/shelf-emptied': { perm: 'production', label: L('Emptied a cancelled order\'s shelf', 'فضّى رف طلب ملغي') },
+  'GET /api/admin/shelves': { perm: 'orders.view' },
+  'PUT /api/admin/shelves': { perm: 'owner-only', limit: '1kb', label: L('Number of shelves', 'عدد الرفوف') },
   'GET /api/admin/dtf-items': { perm: 'production' },
   'POST /api/admin/dtf-film': { perm: 'production', label: L('Made a DTF film sheet', 'عمل شيت DTF') },
   'GET /api/admin/houses': { perm: 'houses.view' },

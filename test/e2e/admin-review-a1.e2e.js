@@ -64,7 +64,8 @@ test('A1: the queue\'s Ship opens the order\'s shipping box; shipping with no tr
   const { ctx, page } = await signIn();
   try {
     await page.click('[data-tab="queue"]');
-    const btn = page.locator(`[data-item="${o.items[0].id}"][data-status="shipped"]`).first();
+    // (The order's one button in "Gather and ship orders", QA #42.)
+    const btn = page.locator(`[data-gather-ship="${o.id}"]`).first();
     await btn.waitFor();
     assert.match(await btn.textContent(), /courier and tracking/);
     await btn.click();
