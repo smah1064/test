@@ -51,6 +51,7 @@ const { PREPAY_ONLY } = require('./payment-wording');
 const dispatch = require('./dispatch');
 const accounting = require('./accounting');
 const finance = require('./finance');
+const { amountText } = require('../public/js/amount-text.js');
 const stock = require('./stock');
 const bgremove = require('./bgremove');
 const coupons = require('./coupons');
@@ -345,6 +346,8 @@ function publicItem(item) {
     price: item.price,
     status: item.status,
     history: item.history,
+    // Made again after a problem (QA #80): the new piece's own way to the customer.
+    again: againOf(item),
     process: item.process || getProduct(item.productId)?.process,
     // Booklets: the whole booklet's files (all pages in order, imposed for stapling).
     paged: Boolean(getProduct(item.productId)?.paged),
@@ -418,19 +421,34 @@ function giftsShown(order) {
 const HELP_DAYS = 7;
 const PROBLEM_KINDS = ['print', 'damaged', 'wrong', 'missing', 'other'];
 const PROBLEM_ENDS = ['remade', 'refunded', 'none'];
-/** Whether a problem can still be reported: shipped or delivered, not cancelled, within 7 days of delivery. */
-function helpOf(order, now = Date.now()) {
+/**
+ * Whether a problem can still be reported: shipped or delivered, not cancelled, within 7 days of delivery. A piece made
+ * again and delivered (Get help → "Make it again") opens 7 more days for that item, from its own delivery (QA #80):
+ * `itemId` asks for that item (a report on it); without one, the order's page says the latest of them.
+ */
+function helpOf(order, now = Date.now(), itemId) {
   const s = order.shipment || {};
   const delivered = s.deliveredAt || null;
   const shipped = Boolean(s.shippedAt || delivered || (order.items || []).some((i) => i.status === 'shipped'));
-  const until = delivered ? new Date(Date.parse(delivered) + HELP_DAYS * 864e5).toISOString() : null;
+  const daysFrom = (at) => (at ? new Date(Date.parse(at) + HELP_DAYS * 864e5).toISOString() : null);
+  const again = (order.items || []).filter((i) => i.again && i.again.deliveredAt && (itemId === undefined || i.id === itemId)).map((i) => daysFrom(i.again.deliveredAt));
+  const until = [daysFrom(delivered), ...again].filter(Boolean).sort().pop() || null;
   return { open: Boolean(!order.cancelled && shipped && (!until || Date.parse(until) > now)), until };
+}
+/** A piece being made again after a problem (QA #80): where it is now, for the customer and Management. */
+function againOf(item) {
+  const a = item && item.again;
+  if (!a) return null;
+  const state = a.deliveredAt ? 'delivered' : a.shippedAt ? 'shipped' : item.status === 'printed' ? 'ready' : 'making';
+  return { state, at: a.at, shippedAt: a.shippedAt || null, deliveredAt: a.deliveredAt || null, courier: a.courier || null, trackingNumber: a.trackingNumber || null };
 }
 /** A report as its customer sees it (photo addresses with the order's key, so they open as pictures). */
 function publicProblem(order, p, key) {
   const k = key ? `?k=${encodeURIComponent(key)}` : '';
   return {
     id: p.id, at: p.at, itemId: p.itemId || null, kind: p.kind, note: p.note || '', status: p.status, resolution: p.resolution || null,
+    // (Solved by making it again: where the new piece is, so "solved" isn't said before it arrives. QA #80.)
+    ...(p.resolution === 'remade' ? { again: againOf((order.items || []).find((i) => i.id === p.itemId)) } : {}),
     photos: (p.photos || []).map((ph) => ({ n: ph.n, at: ph.at, url: `/api/orders/${order.id}/problems/${p.id}/photos/${ph.n}${k}` })),
     notes: (p.notes || []).map((x) => ({ at: x.at, by: x.by === 'customer' ? 'customer' : 'shop', text: x.text })),
     history: (p.history || []).map((h) => ({ status: h.status, at: h.at })),
@@ -658,6 +676,10 @@ const DEFAULT_LIMITS = {
   designsAll: [{ max: 3000, ms: 24 * 3600e3 }],
   bookSaves: [{ max: 40, ms: 10 * 60e3 }, { max: 300, ms: 24 * 3600e3 }], // kids-book changes (each redraws pages)
   orders: [{ max: 5, ms: 10 * 60e3 }, { max: 20, ms: 24 * 3600e3 }],
+  // Get help: reports and notes, and their photos, apart from placing orders (a report with 4 photos used up the
+  // order limit: QA #78). Each report holds 4 photos at most and an order 5 reports, all behind the order's key.
+  problems: [{ max: 15, ms: 10 * 60e3 }, { max: 60, ms: 24 * 3600e3 }],
+  problemPhotos: [{ max: 25, ms: 10 * 60e3 }, { max: 100, ms: 24 * 3600e3 }],
   shares: [{ max: 10, ms: 60e3 }, { max: 60, ms: 24 * 3600e3 }],
   views: [{ max: 30, ms: 60e3 }, { max: 300, ms: 24 * 3600e3 }], // view-only links, made and updated (every save)
   // AI cartoon faces for book previews (one image each): per visitor and for the whole shop.
@@ -4988,8 +5010,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   const exactMoney = (v, { signed = false } = {}) => {
     if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) <= 1e6 && round2(v) === v ? v : NaN;
-    const x = String(v == null ? '' : v).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim().replace(/[٫,]/, '.');
-    return (signed ? /^-?\d{1,7}(\.\d{1,2})?$/ : /^\d{1,7}(\.\d{1,2})?$/).test(x) ? Number(x) : NaN;
+    // (The dashboard's one rule for a comma: "1,250" is 1,250 and "1,5" is 1.50. QA #76.)
+    const x = amountText(String(v == null ? '' : v), { signed });
+    return x !== null && (signed ? /^-?\d{1,7}(\.\d{1,2})?$/ : /^\d{1,7}(\.\d{1,2})?$/).test(x) ? Number(x) : NaN;
   };
   const paidAmount = (v) => {
     const n = exactMoney(v);
@@ -5067,7 +5090,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   };
   const problemPhoto = (orderId, pid, n) => path.join(dataDir, 'problems', orderId, `${pid}-${n}.jpg`);
   app.post('/api/orders/:id/problems', express.json({ limit: '8kb' }), (req, res) => {
-    rateLimit(req, 'orders');
+    rateLimit(req, 'problems');
     const order = customerOrderFor(req, req.params.id);
     const b = req.body && typeof req.body === 'object' ? req.body : {};
     if (!PROBLEM_KINDS.includes(b.kind)) throw new HttpError(400, 'problemKind');
@@ -5079,7 +5102,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     let problem;
     store.mutate(() => {
       const o = store.getOrder(order.id);
-      if (!helpOf(o).open) throw new HttpError(409, 'helpClosed');
+      if (!helpOf(o, Date.now(), itemId || undefined).open) throw new HttpError(409, 'helpClosed');
       o.problems = o.problems || [];
       if (o.problems.length >= 5) throw new HttpError(429, 'tooManyProblems');
       // (One open report per item, or for the whole order: more goes into it.)
@@ -5093,11 +5116,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.status(201).json({ problemId: problem.id, order: customerOrder(saved, payFor(saved)) });
   });
   app.post('/api/orders/:id/problems/:pid/photos', express.raw({ type: ['image/*', 'application/octet-stream'], limit: '12mb' }), asyncRoute(async (req, res) => {
-    rateLimit(req, 'orders');
+    rateLimit(req, 'problemPhotos');
     let order = customerOrderFor(req, req.params.id);
     const p0 = problemOf(order, req.params.pid);
     if (p0.status === 'solved') throw new HttpError(409, 'problemSolved');
-    if ((p0.photos || []).length >= 4) throw new HttpError(429, 'tooManyPhotos');
+    if ((p0.photos || []).length >= 4) throw new HttpError(429, 'tooManyReportPhotos');
     if (!Buffer.isBuffer(req.body) || req.body.length < 100) throw new HttpError(400, 'badImage');
     let jpg;
     try {
@@ -5108,7 +5131,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const p = problemOf(o, req.params.pid);
       if (p.status === 'solved') throw new HttpError(409, 'problemSolved');
       p.photos = p.photos || [];
-      if (p.photos.length >= 4) throw new HttpError(429, 'tooManyPhotos');
+      if (p.photos.length >= 4) throw new HttpError(429, 'tooManyReportPhotos');
       const n = p.photos.reduce((m, x) => Math.max(m, x.n), 0) + 1;
       fs.mkdirSync(path.dirname(problemPhoto(o.id, p.id, n)), { recursive: true });
       fs.writeFileSync(problemPhoto(o.id, p.id, n), jpg);
@@ -5118,7 +5141,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ order: customerOrder(order, payFor(order)) });
   }));
   app.post('/api/orders/:id/problems/:pid/notes', express.json({ limit: '4kb' }), (req, res) => {
-    rateLimit(req, 'orders');
+    rateLimit(req, 'problems');
     let order = customerOrderFor(req, req.params.id);
     const text = problemText((req.body || {}).text, 1000);
     if (!text) throw new HttpError(400, 'problemNote');
@@ -5966,6 +5989,50 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     for (const it of order.items) delete it.house;
     return first;
   }
+
+  /** A piece made again is on its way (QA #80): the customer is told, as for the order's first shipment. */
+  function sendAgainShipped(order, item, req) {
+    if (typeof notify.againShipped !== 'function') return;
+    notify.againShipped(forCustomer(order), item, { origin: linkBase(req) })
+      .then((result) => {
+        item.again = { ...(item.again || {}), told: { ...(result || {}), at: new Date().toISOString() } };
+        store.save();
+      })
+      .catch((e) => console.warn('[notify] new piece email failed:', e.message));
+  }
+  // A piece made again after the order was delivered (Get help → "Make it again"): shipped on its own (with its courier
+  // and tracking number if any), then delivered, which opens 7 more days to report a problem with it (QA #80).
+  app.patch('/api/admin/items/:itemId/again', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    for (const k of ['courier', 'trackingNumber']) if (b[k] != null && typeof b[k] !== 'string') throw new HttpError(400, 'badProductField', { field: k });
+    const text = (v, max) => (v == null ? null : String(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) || null);
+    let cur;
+    let told = false;
+    store.mutate(() => {
+      cur = store.findItem(req.params.itemId);
+      if (!cur) throw new HttpError(404, 'itemNotFound');
+      const { order: o, item: it } = cur;
+      if (o.cancelled) throw new HttpError(409, 'orderCancelled');
+      if (!it.again) throw new HttpError(409, 'jobMoved');
+      const now = new Date().toISOString();
+      if (b.shipped === true) {
+        if (it.status !== 'printed' && it.status !== 'shipped') throw new HttpError(409, 'againNotReady');
+        if (it.status !== 'shipped') { it.status = 'shipped'; it.history.push({ status: 'shipped', at: now }); }
+        if (!it.again.shippedAt) { it.again.shippedAt = now; told = true; }
+        if ('courier' in b) it.again.courier = text(b.courier, 60);
+        if ('trackingNumber' in b) it.again.trackingNumber = text(b.trackingNumber, 80);
+      } else if (b.delivered === true) {
+        if (!it.again.shippedAt) throw new HttpError(409, 'againNotShipped');
+        it.again.deliveredAt = it.again.deliveredAt || now;
+      } else if (b.delivered === false) {
+        delete it.again.deliveredAt; // (marked delivered by mistake)
+      } else throw new HttpError(400, 'badRequest');
+    });
+    if (told) sendAgainShipped(cur.order, cur.item, req);
+    const name = cur.item.productName || {};
+    res.locals.summary = enAr(`#${cur.order.number}: new piece of ${name.en || ''} ${b.shipped ? 'shipped' : b.delivered ? 'delivered' : 'not delivered yet'}`, `#${cur.order.number}: القطعة الجديدة من ${name.ar || ''} ${b.shipped ? 'اتشحنت' : b.delivered ? 'اتسلمت' : 'لسه ما اتسلمتش'}`);
+    res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
+  });
 
   // Shipping details and delivery, set by the shop.
   app.patch('/api/admin/orders/:orderId/shipment', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '4kb' }), (req, res) => {
@@ -8959,6 +9026,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Checked and changed under the lock with the latest data: the last two jobs marked shipped at the same moment on
     // two copies of the app both see the order complete there (it stayed "not shipped" before. QA 26 Nov).
     let first = false;
+    let againOut = false;
     let redone = null;
     const cur = store.mutate(() => {
       const now = store.findItem(req.params.itemId);
@@ -8983,11 +9051,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         if ((was === 'printed' || was === 'shipped') && (status === 'queued' || status === 'printing')) {
           const why = String((req.body || {}).redoReason || '').trim();
           stock.itemBack(store.db, it.id, { remade: Boolean(why), at: new Date().toISOString(), note: why ? `${o.number}: ${why.slice(0, 150)}` : '' });
+          // Made again after the order was delivered (Get help → "Make it again"): a new piece with its own way to the
+          // customer, shipped and delivered on its own (QA #80). (Before delivery the order is simply shipped again.)
+          if (was === 'shipped' && o.shipment && o.shipment.deliveredAt) it.again = { at: new Date().toISOString(), n: ((it.again && it.again.n) || 0) + 1 };
         }
         // Sent back from "shipped" (a mistake, or a reprint): the order isn't on its way any more.
         if (status !== 'shipped' && o.shipment && o.shipment.shippedAt && !o.shipment.deliveredAt) o.shipment = { ...o.shipment, shippedAt: null };
         // The last item shipped: the order is on its way (the customer is told once).
         first = o.items.every((x) => x.status === 'shipped') && markShipped(o, req);
+        // A new piece (QA #80) marked shipped from Production: on its way, the customer told once.
+        if (status === 'shipped' && it.again && !it.again.shippedAt) { it.again.shippedAt = new Date().toISOString(); againOut = true; }
         // The order's shelf: taken with its first finished item, given back when nothing of it is finished (QA #42).
         if (!first) settleShelf(store.db, o);
       }
@@ -9033,6 +9106,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return now;
     });
     if (first) sendShipped(cur.order, req);
+    if (againOut) sendAgainShipped(cur.order, cur.item, req);
     if (redone) res.locals.summary = enAr(`Printing house ${redone.houseName || ''}: redo #${cur.order.number} · ${(cur.item.productName && cur.item.productName.en) || ''}: ${redone.reason}`, `المطبعة ${redone.houseName || ''}: يتعاد #${cur.order.number}، ${(cur.item.productName && cur.item.productName.ar) || ''}: ${redone.reason}`);
     const o = cur.order;
     const done = o.items.filter((x) => x.status === 'printed' || x.status === 'shipped').length;

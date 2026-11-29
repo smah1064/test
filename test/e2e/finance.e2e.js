@@ -296,7 +296,10 @@ test('Management (Arabic, computer): a supplier, a bill paid in part, a payment,
   assert.ok((await page.textContent('dialog.fin-dlg [data-fin-arrives]')).includes(await money(page, 990)));
   await page.click('dialog.fin-dlg [data-ok]');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
-  assert.strictEqual(await page.textContent('#tab-cash [data-fin-place="vodafone"] b'), await money(page, 990));
+  // (The places are drawn again after the save: waited for, not read the moment the dialog closes.)
+  const v990 = await money(page, 990);
+  await page.waitForFunction((v) => (document.querySelector('#tab-cash [data-fin-place="vodafone"] b') || {}).textContent === v, v990, { timeout: 15000 });
+  assert.strictEqual(await page.textContent('#tab-cash [data-fin-place="vodafone"] b'), v990);
   assert.strictEqual(await page.textContent('#tab-cash [data-fin-place="bank"] b'), await money(page, -3000));
   assert.match(await page.textContent('#tab-cash .fin-move[data-kind="transfer"] >> nth=0'), /رسوم/);
   // The cash box counted: first the amount it starts with (the book follows), then a shortage of 50.

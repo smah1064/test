@@ -41,11 +41,15 @@ window.AdminFinance = (() => {
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
     .replace(/٫/g, '.');
-  /** An amount as typed ("١٬٢٥٠٫٥", "1,250.50", 12): the number, or undefined (as the server reads it: src/finance.js). */
+  /**
+   * An amount as typed ("١٬٢٥٠٫٥", "1,250.50", "1,5", 12): the number, or undefined, by the one rule the server uses too
+   * (js/amount-text.js: "1,250" is 1,250 and "1,5" is 1.50; "0x10" or "1e3" nothing. QA #76).
+   */
   function amountOf(v, { min = 0.01, max = 1e8 } = {}) {
     if (typeof v !== 'number' && typeof v !== 'string') return undefined;
-    const s = typeof v === 'string' ? latin(v).trim().replace(/[,٬\s]/g, '') : v;
-    if (s === '') return undefined;
+    const A = (typeof window !== 'undefined' && window.POD_AMOUNT) || (typeof require === 'function' ? require('./amount-text.js') : null);
+    const s = A.amountText(v, { signed: min < 0 });
+    if (s === null) return undefined;
     const n = Number(s);
     if (!Number.isFinite(n) || n < min || n > max) return undefined;
     // (No more than 2 decimals: 12.345 is a typo, not an amount.)

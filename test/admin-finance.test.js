@@ -15,7 +15,8 @@ const vm = require('vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8');
 const SRC = read('js/admin-finance.js');
 function load() {
-  const window = {};
+  // (The page loads js/amount-text.js first: the one rule for amounts, shared with the server. QA #76.)
+  const window = { POD_AMOUNT: require('../public/js/amount-text.js') };
   vm.runInNewContext(SRC, { window, URLSearchParams, Intl, Date, Math, JSON, Number, String, Object, Array, Set, Map, Promise });
   return window.AdminFinance;
 }

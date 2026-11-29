@@ -19,7 +19,8 @@
    * left out. data-min and data-whole keep the checks the number boxes had (shown when the form is sent);
    * data-need: an empty box is a mistake too (never taken as 0).
    */
-  const numText = (el) => POD.latinDigits(el.value).replace(/[\s\u066C\u200E\u200F]/g, '').replace(/\u2212/g, '-');
+  // (Read by the one rule for every money box, js/amount-text.js: "1,250" is 1250, "1,5" is 1.5. QA #76.)
+  const numText = (el) => { const raw = POD.latinDigits(el.value).replace(/[\s\u066C\u200E\u200F]/g, '').replace(/\u2212/g, '-'); const x = raw && typeof POD_AMOUNT !== 'undefined' ? POD_AMOUNT.amountText(raw, { signed: true }) : null; return x === null ? raw : x; };
   function numProblem(el) {
     const s = numText(el);
     // (A box can say its own empty message: "0 if there is none" made delivery free for every order on "Free from". QA #47.)
@@ -1874,8 +1875,8 @@
    * decimals; a minus sign, letters or anything else: NaN (refused, never guessed).
    */
   const exactAmount = (v) => {
-    const x = POD.latinDigits(String(v == null ? '' : v)).trim().replace(/[٫,]/, '.');
-    return /^\d{1,7}(\.\d{1,2})?$/.test(x) ? Number(x) : NaN;
+    const x = POD_AMOUNT.amountText(String(v == null ? '' : v));
+    return x !== null && /^\d{1,7}(\.\d{1,2})?$/.test(x) ? Number(x) : NaN;
   };
   /** Who did it, in words ("owner" is the emergency login's id: it read «عن طريق owner». Admin review A19.) */
   const whoName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by === 'system' ? t('ord.bySystem') : by);
@@ -1959,6 +1960,21 @@
         ${o.coupon && o.coupon.code ? `<dt>${esc(t('ord.coupon'))}</dt><dd><bdi dir="ltr">${esc(o.coupon.code)}</bdi></dd>` : ''}
       </dl>`;
   }
+  /**
+   * A piece made again after the order was delivered (Get help → «اعملها تاني»: QA #80): where it is, and for the team
+   * working on orders, "shipped" once it is finished (the customer is told) and "delivered" once it arrives.
+   */
+  function againBox(o) {
+    const list = (o.items || []).filter((i) => i.again && i.again.state !== 'delivered');
+    if (!list.length) return '';
+    const work = can('orders.work') && !o.cancelled;
+    const stateText = (a) => (a.state === 'shipped' ? t('again.shipped', { date: POD.date(a.shippedAt) }) : t(a.state === 'ready' ? 'again.ready' : 'again.making'));
+    return `<div class="notice again-box" data-again-box><strong>${esc(t('again.title'))}</strong>${list.map((i) => `
+        <div class="again-row" data-again="${esc(i.id)}"><span><bdi>${esc(tr(i.productName))}</bdi>: ${esc(stateText(i.again))}${i.again.trackingNumber ? ` <span class="muted small" dir="ltr">${esc(i.again.trackingNumber)}</span>` : ''}</span>
+        ${work && i.again.state === 'ready' ? `<button class="btn btn-sm btn-primary" type="button" data-again-ship="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('again.ship'))}</button>` : ''}
+        ${work && i.again.state === 'shipped' ? `<button class="btn btn-sm" type="button" data-again-deliver="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('again.deliver'))}</button>` : ''}</div>`).join('')}
+      </div>`;
+  }
   function shipBox(o) {
     const id = esc(o.id);
     // Shipping work for orders.work (Finance sees orders read-only); the invoice and the customer's order page
@@ -1981,6 +1997,7 @@
       </div>
       ${prepaid(o) ? transferBox(o) : ''}
       ${orderFacts(o)}
+      ${againBox(o)}
       <div><div class="muted small" style="margin-bottom:6px">${esc(t('ship.timeline'))}</div><ol class="ship-steps">${steps}</ol></div>
       <div class="ship-fields">
         ${field('courier', 'text', `list="ship-couriers" maxlength="60" autocomplete="off" placeholder="${esc(t('ship.courierPh'))}"`)}
@@ -2329,6 +2346,32 @@
         await fetchOrders();
         rerenderOrders();
       } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    // A piece made again (QA #80): shipped (courier and tracking number if any; the customer is told), then delivered.
+    const againAct = e.target.closest('[data-again-ship],[data-again-deliver]');
+    if (againAct) {
+      const d = againAct.dataset;
+      if (d.busy) return;
+      const id = d.againShip || d.againDeliver;
+      const o = orderById(d.order);
+      const it = o && (o.items || []).find((x) => x.id === id);
+      let body;
+      if (d.againShip) {
+        const got = await askForm({ title: t('again.shipAsk', { item: it ? tr(it.productName) : '' }), note: t('again.shipNote'), fields: [{ key: 'courier', label: t('ship.courier'), type: 'text' }, { key: 'trackingNumber', label: t('ship.trackingNumber'), type: 'text', dir: 'ltr' }], ok: t('again.ship') });
+        if (!got) return;
+        body = { shipped: true, courier: got.courier || '', trackingNumber: got.trackingNumber || '' };
+      } else {
+        if (!(await askForm({ title: t('again.deliverAsk', { item: it ? tr(it.productName) : '' }), fields: [], ok: t('again.deliver') }))) return;
+        body = { delivered: true };
+      }
+      d.busy = '1';
+      try {
+        await adminApi(`/api/admin/items/${encodeURIComponent(id)}/again`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
+        await fetchOrders();
+        rerenderOrders();
+        toast(t(d.againShip ? 'again.shippedDone' : 'again.deliveredDone'));
+      } catch (err) { if (!sentForApproval(err)) toast(err.message, 'error'); } finally { delete d.busy; }
       return;
     }
     // Gifts (release 1): the dialog is AdminGifts'; taking a gift off asks first, then the list is read again.

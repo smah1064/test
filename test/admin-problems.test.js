@@ -14,7 +14,7 @@ const vm = require('vm');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8');
 const SRC = read('js/admin-problems.js');
-const sandbox = { window: {} };
+const sandbox = { window: { POD_AMOUNT: require('../public/js/amount-text.js') } };
 vm.runInNewContext(SRC, sandbox);
 const M = sandbox.window.AdminProblems;
 // (Objects made inside the vm have its own prototypes: compared as plain JSON.)
@@ -134,7 +134,11 @@ test('a refund\'s amount is read exactly as typed (Arabic digits, one decimal ma
   assert.strictEqual(H.exactAmount('٩٩٫٥'), 99.5);
   assert.strictEqual(H.exactAmount('99,5'), 99.5);
   assert.strictEqual(H.exactAmount(' 200 '), 200);
-  for (const bad of ['-5', '1,250.50', '12.345', 'abc', '', '1e3', null]) assert.ok(Number.isNaN(H.exactAmount(bad)), String(bad));
+  // (The dashboard's one rule for a comma, as every money box reads it: three digits after it = thousands. QA #76.)
+  assert.strictEqual(H.exactAmount('1,250.50'), 1250.5);
+  assert.strictEqual(H.exactAmount('1,250'), 1250);
+  assert.strictEqual(H.exactAmount('١٬٢٥٠'), 1250);
+  for (const bad of ['-5', '1,5000', '12.345', 'abc', '', '1e3', '0x10', null]) assert.ok(Number.isNaN(H.exactAmount(bad)), String(bad));
 });
 
 test('times are Cairo\'s: a report at 22:30 UTC on 28 Nov is 29 Nov 00:30; the year only when it isn\'t this year', () => {
@@ -190,16 +194,17 @@ test('views: everything a customer or a team member typed is escaped (names, the
   }
 });
 
-test('views: a row says the order «#٢٤٥١», the customer, the item, what happened, when, and its status', () => {
+test('views: a row says the order «POD-2451» (as the rest of the dashboard: QA #77), the customer, the item, what happened, when, and its status', () => {
   const ar = view('ar', (V) => V.rowHtml(report(), {}));
-  assert.match(ar, /#٢٤٥١/);
+  assert.match(ar, /⁦POD-2451⁩/);
+  assert.doesNotMatch(ar, /#٢٤٥١/);
   assert.match(ar, /مج &lt;x&gt;، أبيض، ١١ أونص<\/bdi>، الطباعة مش زي التصميم/);
   assert.match(ar, /class="na-tag prb-new" data-prb-status="new">جديدة</);
   assert.match(ar, /٢٨ نوفمبر/);
   assert.doesNotMatch(ar, /[0-9]·|·[0-9]|·/, 'no "·" in Arabic');
   assert.match(ar, /<img src="\/api\/designs\/d1\/files\/front-preview\.png"/, 'the design\'s picture');
   const en = view('en', (V) => V.rowHtml(report({ status: 'looking' }), { open: true }));
-  assert.match(en, /#2451/);
+  assert.match(en, /⁦POD-2451⁩/);
   assert.match(en, /class="na-tag amber" data-prb-status="looking">Looking into it</);
   assert.match(en, /is-open/);
   assert.match(en, /aria-current="true"/);
@@ -212,7 +217,7 @@ test('views: a row says the order «#٢٤٥١», the customer, the item, what ha
 
 test('views: the report shows the order, the customer, the delivery day and the 7 days, what happened, the pictures and the messages', () => {
   const html = view('ar', (V) => V.reportHtml(report(), OWNER));
-  assert.match(html, /<h2 id="prb-h">مشكلة في الطلب ⁦#٢٤٥١⁩<\/h2>/);
+  assert.match(html, /<h2 id="prb-h">مشكلة في الطلب ⁦POD-2451⁩<\/h2>/);
   assert.match(html, /href="tel:01012345678"/, 'the phone to call, in 0-9');
   assert.match(html, /٢٧ نوفمبر <span class="na-tag green" data-prb-days>لسه جوه الـ٧ أيام</);
   assert.match(view('ar', (V) => V.reportHtml(report({ withinDays: false }), OWNER)), /data-prb-days>عدّى عليه أكتر من ٧ أيام</);

@@ -208,6 +208,8 @@ const FLAGGED = {
   'ph-eventletters': [['S&M', 'initials']],
   'ph-familyfanous': [['El Saad', 'family']],
   'ph-arabesquelantern': [['Farida', 'name']],
+  'ph-mashrabiyalantern': [['سارة', 'name']],
+  'ph-mihrablantern': [['بيت العيلة', 'family', 'العيلة']],
   // Mashrabiya Lantern (a draft, 29 Nov): six names for its round plaque.
   'lan-mash-name-ar': [['سارة', 'name']],
   'lan-mash-name-en': [['Sara', 'name']],
@@ -245,7 +247,7 @@ test('every flagged design really has its sample text, marked, and nothing else 
     }
   }
   assert.deepStrictEqual(problems, []);
-  assert.strictEqual(Object.keys(FLAGGED).length, 191); // (+ 9 names from the product photos, 28 Nov; + 6 pen and wallet designs with a name, 25 Nov; + 13 licensed birthday designs, 27 Nov; + 42 CNC and UV designs, 27 Nov; + 5 UV DTF cup wraps, 28 Nov; + 21 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov; + 6 Mashrabiya lantern names, 29 Nov; + 6 Mihrab lantern names, 29 Nov)
+  assert.strictEqual(Object.keys(FLAGGED).length, 193); // (+ 2 from the two new lanterns' photos, 29 Nov; + 9 names from the product photos, 28 Nov; + 6 pen and wallet designs with a name, 25 Nov; + 13 licensed birthday designs, 27 Nov; + 42 CNC and UV designs, 27 Nov; + 5 UV DTF cup wraps, 28 Nov; + 21 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov; + 6 Mashrabiya lantern names, 29 Nov; + 6 Mihrab lantern names, 29 Nov)
 });
 
 test('the marks are well formed: a known kind, the name part inside the text once, never on {field} designs', () => {

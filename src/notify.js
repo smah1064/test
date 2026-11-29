@@ -937,4 +937,25 @@ function refundRecorded(order, refund, { origin } = {}) {
   });
 }
 
-module.exports = { itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+/** A piece made again after a problem is on its way (Get help → "Make it again": QA #80), with its tracking if any. */
+function againShipped(order, item, { origin } = {}) {
+  return customerEmail('newPiece', order, origin, (lang, links) => {
+    const n = custNo(order.number, lang);
+    const ar = lang === 'ar';
+    const product = item && item.productName ? tr(item.productName, lang) : '';
+    const a = (item && item.again) || {};
+    const t = L[lang];
+    return customerCard(order, lang, {
+      subject: ar ? `طلبك رقم ${n}: القطعة الجديدة في الطريق` : `Order no. ${n}: your new piece is on its way · ebda3`,
+      paras: [
+        ar ? `عملنالك ${product} من جديد، واتشحن ودلوقتي في الطريق ليك.` : `We made your ${product} again, and it has shipped: it is on its way to you.`,
+        a.courier ? `${t.courier}: ${a.courier}` : '',
+        a.trackingNumber ? { text: `${t.trackingNumber}: ${a.trackingNumber}`, html: `${esc(t.trackingNumber)}: <span dir="ltr">${esc(a.trackingNumber)}</span>` } : '',
+        ar ? 'مفيش حاجة تدفعها. لو عندك أي سؤال، رد على الإيميل ده.' : 'There is nothing to pay. If you have any question, just reply to this email.',
+      ],
+      buttons: [[links.track, W[lang].track]],
+    });
+  });
+}
+
+module.exports = { itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };

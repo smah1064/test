@@ -131,14 +131,16 @@ test('Management (Arabic, computer): Today\'s card, the report beside the list, 
   assert.strictEqual((await page.textContent('#tab-problems [data-prb-chip="open"] small')).trim(), '١');
   const row = page.locator(`#tab-problems [data-prb-open="${S.first}"]`);
   const said = await row.textContent();
-  for (const s of [`#${no}`, 'Mona Ali منى', 'مج', 'الطباعة مش زي التصميم', 'جديدة']) assert.ok(said.includes(s), `the row says ${s}: ${said}`);
+  // (The order as the rest of the dashboard writes it, «POD-1001»: QA #77. The customer's WhatsApp text keeps «#١٠٠١».)
+  for (const s of [S.order.number, 'Mona Ali منى', 'مج', 'الطباعة مش زي التصميم', 'جديدة']) assert.ok(said.includes(s), `the row says ${s}: ${said}`);
+  assert.ok(!said.includes(`#${no}`), said);
   assert.match(await page.textContent('#tab-problems [data-prb-side]'), /اختار مشكلة من القائمة/);
   await shot(page, 'owner-ar-1366-list');
 
   // Opened: the report beside the list, and «بنراجعها» for the customer.
   await row.click();
   await page.waitForSelector('#tab-problems [data-prb-side] #prb-h');
-  assert.match(await page.textContent('#tab-problems [data-prb-side] #prb-h'), new RegExp(`مشكلة في الطلب.*#${no}`));
+  assert.match(await page.textContent('#tab-problems [data-prb-side] #prb-h'), new RegExp(`مشكلة في الطلب.*${S.order.number}`));
   await page.waitForSelector('#tab-problems [data-prb-side] [data-prb-status="looking"]');
   assert.strictEqual((await problem(S.first)).status, 'looking');
   await page.waitForSelector(`#tab-problems [data-prb-open="${S.first}"] [data-prb-status="looking"]`);
@@ -193,12 +195,13 @@ test('Management (Arabic, computer): Today\'s card, the report beside the list, 
   assert.strictEqual(await itemStatus(), 'queued');
   const solved = await problem(S.first);
   assert.deepStrictEqual([solved.status, solved.resolution], ['solved', 'remade']);
-  assert.match(await page.textContent('#tab-problems [data-prb-solved]'), /اتحلت: اتعملت تاني/);
+  // (Where the new piece is, until it reaches the customer: QA #80.)
+  assert.match(await page.textContent('#tab-problems [data-prb-solved]'), /اتحلت: بتتعمل تاني/);
   assert.strictEqual(await page.locator('#tab-problems [data-prb="remake"], #tab-problems [data-prb="none"], #tab-problems [data-prb="refund"]').count(), 0);
   assert.strictEqual((await page.textContent('#tab-problems [data-prb-chip="open"] small')).trim(), '٠');
   await page.waitForSelector('#tab-problems [data-prb-empty]');
   await page.click('#tab-problems [data-prb-chip="solved"]');
-  assert.match(await row.textContent(), /اتحلت[\s\S]*اتعملت تاني/);
+  assert.match(await row.textContent(), /اتحلت[\s\S]*بتتعمل تاني/);
   assert.ok(await noSideScroll(page));
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();

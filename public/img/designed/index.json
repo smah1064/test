@@ -418,5 +418,13 @@
  "arabesquelantern": {
   "file": "/img/designed/arabesquelantern.webp",
   "design": "ph-arabesquelantern"
+ },
+ "mashrabiyalantern": {
+  "file": "/img/designed/mashrabiyalantern.webp",
+  "design": "ph-mashrabiyalantern"
+ },
+ "mihrablantern": {
+  "file": "/img/designed/mihrablantern.webp",
+  "design": "ph-mihrablantern"
  }
 }

@@ -208,7 +208,7 @@ test('the order page: the card above the items (before the tracking), «هدية
   const script = ORDER.match(/<script>\n {4}\(async \(\) => \{[\s\S]*?\n {4}\}\)\(\);\n {2}<\/script>/);
   assert.ok(script, 'the page script');
   assert.doesNotThrow(() => new vm.Script(script[0].replace(/^<script>|<\/script>$/g, ''), { filename: 'order.html' }), 'it parses');
-  assert.match(ORDER, /<\/div>\n {10}\$\{PODGifts\.cardHtml\(o\)\}\n {10}\$\{timelineHtml\(o\)\}/);
+  assert.match(ORDER, /<\/div>\n {10}\$\{PODGifts\.cardHtml\(o\)\}\n {10}(?:\$\{PODHelp\.againHtml\(o\)\}\n {10})?\$\{timelineHtml\(o\)\}/);
   assert.ok(ORDER.indexOf('${PODGifts.cardHtml(o)}') < ORDER.indexOf('<div class="card order-items"'), 'above the items');
   assert.match(ORDER, /const gift = PODGifts\.isGift\(item\);/);
   assert.match(ORDER, /<h3>\$\{POD\.num\(i \+ 1\)\}\. \$\{esc\(tr\(item\.productName\)\)\}\$\{gift \? ` \$\{PODGifts\.tagHtml\(\)\}` : ''\}<\/h3>/);

@@ -95,6 +95,14 @@ const designs = [
   photo('arabesquelantern', 84 / 25, 'wood', 'ramadan', 'Arabesque lantern: Farida, as in the photo', 'فانوس الأرابيسك: Farida زي الصورة', [
     T('Farida', 'Playfair Display', 0.22, 0.5, 0.5, { weight: 'bold', sampleName: 'name' }),
   ]),
+  // Mashrabiya lantern: one first name on the round plaque, as in its photo (owner, 29 Nov: «عدل على التصميم» there too).
+  photo('mashrabiyalantern', 44 / 30, 'sage', 'ramadan', 'Mashrabiya lantern: سارة, as in the photo', 'فانوس المشربية: سارة زي الصورة', [
+    T('سارة', 'El Messiri', 0.34, 0.5, 0.5, { weight: 'bold', sampleName: 'name' }),
+  ]),
+  // Mihrab lantern: «بيت العيلة» on one line of the long plaque, as in its photo (the customer puts their family name).
+  photo('mihrablantern', 70 / 16, 'white', 'ramadan', 'Mihrab lantern: بيت العيلة, as in the photo', 'فانوس المحراب: بيت العيلة زي الصورة', [
+    T('بيت العيلة', 'El Messiri', 0.16, 0.5, 0.5, { weight: 'bold', sampleName: 'family', samplePart: 'العيلة' }),
+  ]),
 ];
 
 // Which design each product photo shows.

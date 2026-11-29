@@ -150,3 +150,8 @@ html:has(dialog.help-sheet[open]) { overflow: hidden; }
   @keyframes help-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 .help-send[aria-disabled="true"] { opacity: .75; cursor: progress; }
+
+/* A piece made again (QA #80): near the top of the order page until it arrives. */
+.help-again { margin-top: 16px; padding: 14px 18px; border: 1.5px solid #9fd6b6; background: #f6fbf8; }
+.help-again h2 { margin: 0 0 6px; font-size: 17px; }
+.help-again-row { margin: 6px 0 0; line-height: 1.7; }
