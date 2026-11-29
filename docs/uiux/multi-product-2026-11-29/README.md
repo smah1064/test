@@ -1,4 +1,4 @@
-# One design on more products (proposal, 29 Nov 2026, waiting for the owner's decision)
+# One design on more products (APPROVED by the owner, 29 Nov 2026: "yes for all")
 
 Owner's request: "if a user makes a design and needs to apply it on different products, the best journey, UI, UX".
 Overview page for the owner: `overview.html` (published as an artifact). Pictures: `pictures/`. Drawn over a copy of
@@ -11,7 +11,7 @@ the live branch (ccr-ca2b0d23-u6zfx5 at fc92d42) with `draw.js` (overlay `mock.j
   Picture: `pictures/0-today-shrinks.webp`. Fix: always fit from the original placement, not the previous product.
 - `changeProduct()` also uses the browser's `confirm()` when a side has no room (msg.noRoomConfirm).
 
-## Proposed (not approved yet)
+## Approved journey
 1. Editor: second button under Add to cart, «نفس التصميم على منتجات تانية».
 2. Sheet: products with the design already fitted on each (the editor's own placement), "Suggested" + the shop's
    categories, tick several, total in the bottom bar. Products that fail the editor's checks (e.g. cake topper: cut in
@@ -26,5 +26,8 @@ front only for one-sided products; start on a colour the design shows on; photo-
 editor; only products that can take it (no books, photo prints, fabric by the metre, booklets, paused/retired;
 embroidery designs only on embroidery products); each its own cart item; nothing depends on the payment method.
 
-Open decisions (owner): 1) steps 1–4, 2) step 5 suggestions, 3) fix the shrinking now on its own,
-4) "Suggested" = a fixed list per design kind that he approves, later what customers order together.
+Owner's decisions (29 Nov, "yes for all"): 1) steps 1–4 as drawn: yes. 2) step 5 cart suggestions: yes.
+3) fix the shrinking now, on its own, first: yes. 4) "Suggested" = a short fixed list per kind of design that he
+approves (birthday: mug, cushion, tote bag, poster, T-shirt, notebook, water bottle, keychain), later the products
+customers order together. Lists for other kinds come to him first; until then every design uses the birthday eight.
+Sent to the main chat as a [UX] issue with these pictures (his OK: "yes for all" to "once you decide, I'll send it").
