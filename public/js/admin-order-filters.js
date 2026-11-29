@@ -331,7 +331,10 @@
     }
     document.addEventListener('click', (e) => { if (e.target.closest('[data-of-clear]')) clearFilters(); });
     if (moreBox) moreBox.addEventListener('click', (e) => { if (e.target.closest('[data-of-more]')) showMore(); });
-    document.addEventListener('pod:langchange', () => { if (lastAll) sync(lastAll, apply(lastAll, F, context(lastAll))); });
+    document.addEventListener('pod:langchange', () => {
+      if (lastServer) syncServer(lastServer);
+      else if (lastAll) sync(lastAll, apply(lastAll, F, context(lastAll)));
+    });
   }
   /** A filter changed: from the first 50 again, kept, and the list drawn again. */
   function change(patch) {
@@ -355,11 +358,13 @@
     const before = last.shown;
     F.limit += PAGE;
     save();
-    opts.rerender();
-    // Straight to the first of the new ones (its "Shipping & payment" button), for keyboards and screen readers.
-    const rows = document.querySelectorAll('#orders tr.order-row');
-    const first = rows[before] && (rows[before].querySelector('[data-ship-toggle]') || rows[before].querySelector('button, a[href]'));
-    if (first) first.focus();
+    // (The page may come from the server first: QA #34.)
+    Promise.resolve(opts.rerender()).then(() => {
+      // Straight to the first of the new ones (its "Shipping & payment" button), for keyboards and screen readers.
+      const rows = document.querySelectorAll('#orders tr.order-row');
+      const first = rows[before] && (rows[before].querySelector('[data-ship-toggle]') || rows[before].querySelector('button, a[href]'));
+      if (first) first.focus();
+    });
   }
   function setMoreOpen() {
     $('of-more').hidden = !F.more;
@@ -394,10 +399,10 @@
     return isFiltered(F) ? t('of.count', { n: num(matching), orders: plural('of.orders', total) }) : t('of.countAll', { n: num(total) });
   }
   /** Numbers, pressed chip, lists, count line and buttons, for this answer (focus and typing stay where they are). */
-  function sync(all, r) {
+  function sync(all, r, ch) {
     if (!root || !root.dataset.ready) return;
     const { t, num } = P();
-    const total = all.length;
+    const total = typeof all === 'number' ? all : all.length;
     root.hidden = !total && !isFiltered(F);
     // The search box says what it looks in (a coupon only for people who see amounts).
     const ph = opts.amounts() ? 'of.searchPhAll' : 'of.searchPh';
@@ -412,7 +417,7 @@
       setText(b.querySelector('[data-of-n]'), num(r.counts[k]));
       b.classList.toggle('of-has', r.counts[k] > 0);
     }
-    const c = choices(all);
+    const c = ch || choices(all);
     fill($('of-gov'), 'of.anyGov', c.gov, F.gov);
     fill($('of-product'), 'of.anyProduct', c.product, F.product);
     const n = moreCount(F);
@@ -435,8 +440,30 @@
     // (Only for people allowed amounts, and only when the answer has them: the server leaves them out otherwise.)
     coupons: Boolean(opts.amounts()) && (!window.AdminRoles || window.AdminRoles.anyAmount(all, 'total')),
   });
+  /**
+   * The server's answer for these filters (QA #34): the page of orders it found, and its numbers ({ total, matching,
+   * counts, choices: { en, ar } }). The server runs this same file's apply(), so the chips and lists say the same.
+   */
+  let lastServer = null;
+  function syncServer(sv) {
+    const lang = P() && P().lang === 'ar' ? 'ar' : 'en';
+    // (allOrders, not "total": an answer's total is money to the amounts filter for people who see none.)
+    sync(sv.allOrders, { counts: sv.counts, list: { length: sv.matching } }, (sv.choices && sv.choices[lang]) || { gov: [], product: [] });
+  }
+  /** What admin.js sends to ask for a page: the filters as they are now. */
+  const query = () => ({ ...F });
   /** The orders to draw now, for admin.js's renderOrders: filtered, in order, the first 50 (or more). */
-  function view(all) {
+  function view(all, sv) {
+    if (sv && typeof sv === 'object') {
+      const page = Array.isArray(all) ? all : [];
+      lastServer = sv;
+      lastAll = null;
+      last = { total: sv.allOrders, matching: sv.matching, shown: page.length };
+      syncServer(sv);
+      renderMore(sv.matching, page.length);
+      return page;
+    }
+    lastServer = null;
     const list = Array.isArray(all) ? all : [];
     lastAll = list;
     const r = apply(list, F, context(list));
@@ -480,7 +507,7 @@
     opts.rerender();
   }
   window.AdminOrderFilters = {
-    mount, view, emptyHtml, reset, find, unpaidOnly,
+    mount, view, emptyHtml, reset, find, unpaidOnly, query,
     get filters() { return { ...F }; },
     // (For the tests.)
     PAGE, CHIPS, DEFAULTS, norm, phoneKey, parseQuery, matches, isExactNumber, cairoDay, apply, sortOrders, sanitize, isFiltered, moreCount, choices,

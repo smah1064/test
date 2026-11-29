@@ -104,18 +104,22 @@ async function signIn({ username = '', password = 'secret', lang = 'en', width =
   await page.waitForSelector('#orders tr.order-row');
   return { ctx, page };
 }
-const rows = (page) => page.$$eval('#orders tr.order-row td:first-child strong', (els) => els.map((e) => e.textContent));
-const count = (page) => page.textContent('#of-count');
-const chipNumbers = (page) => page.$$eval('[data-of-chip]', (bs) => Object.fromEntries(bs.map((b) => [b.dataset.ofChip, b.querySelector('[data-of-n]').textContent])));
+/** The rows on screen are the server's page for the filters as they are now (QA #34: one page at a time). */
+const settled = (page) => page.waitForFunction(() => document.getElementById('orders').dataset.for === JSON.stringify(AdminOrderFilters.query()), null, { timeout: 15000 });
+const rows = async (page) => { await settled(page); return page.$$eval('#orders tr.order-row td:first-child strong', (els) => els.map((e) => e.textContent)); };
+const count = async (page) => { await settled(page); return page.textContent('#of-count'); };
+const chipNumbers = async (page) => { await settled(page); return page.$$eval('[data-of-chip]', (bs) => Object.fromEntries(bs.map((b) => [b.dataset.ofChip, b.querySelector('[data-of-n]').textContent]))); };
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 /** Type in the search box and wait for the list to follow (it waits for the typing to pause). */
 async function search(page, q) {
   await page.fill('#of-q', q);
   await page.waitForFunction((v) => AdminOrderFilters.filters.q === v, q);
+  await settled(page);
 }
 async function chip(page, c) {
   await page.click(`[data-of-chip="${c}"]`);
   await page.waitForFunction((v) => AdminOrderFilters.filters.chip === v, c);
+  await settled(page);
 }
 /** A screenshot (ORDER_FILTERS_SHOTS); `tall`: the filters at the top of a taller window (phones). */
 async function shot(page, name, { tall = 0 } = {}) {

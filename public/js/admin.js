@@ -91,7 +91,20 @@
   const mayCall = (url) => staffRoute(url) || Boolean(access && (access.system || access.owner));
   let tab = 'queue';
   let lastQueue = null;
-  let lastOrders = null;
+  let lastOrders = null; // All orders: the page shown (QA #34: the server sends one page for the filters)
+  let lastView = null; // …and its numbers: { total, matching, counts, choices, pay }
+  const orderCache = new Map(); // id -> order, for jobs whose order is not on the page (their delivery, their box)
+  /** The page of All orders for the filters as they are now. */
+  let ordersFor = ''; // the filters that page was asked for
+  async function fetchOrders() {
+    const asked = JSON.stringify(AdminOrderFilters.query());
+    const r = await adminApi('/api/admin/orders?view=' + encodeURIComponent(asked));
+    lastOrders = r.orders || [];
+    lastView = r.view || null;
+    ordersFor = asked;
+    for (const o of lastOrders) orderCache.set(o.id, o);
+    return lastOrders;
+  }
   let lastFilm = null;
   const filmPicked = new Set();
   const filmSeen = new Set();
@@ -99,7 +112,7 @@
 
   /** Express orders: the order's delivery (on the item, else from the orders list), and a small pill for job cards. */
   let ordersFetchedAt = 0;
-  const deliveryOf = (item) => item.delivery || (lastOrders && (lastOrders.find((o) => o.id === item.orderId) || {}).delivery) || null;
+  const deliveryOf = (item) => item.delivery || (orderCache.get(item.orderId) || {}).delivery || null;
   function expressPill(item) {
     const d = deliveryOf(item);
     if (!d || d.speed !== 'express') return '';
@@ -119,12 +132,13 @@
   /** Job lists don't carry the order's delivery: read the orders once (again when a new order shows up). */
   async function ensureOrders(items) {
     if (!can('orders.view')) return false; // (Catalogue's Review: no orders list)
-    const known = new Set((lastOrders || []).map((o) => o.id));
-    if (lastOrders && items.every((i) => !i || !i.orderId || known.has(i.orderId))) return false;
+    // (Only the orders not known yet, by id: never every order since the shop opened. QA #34.)
+    const missing = [...new Set(items.filter((i) => i && i.orderId && !orderCache.has(i.orderId)).map((i) => i.orderId))].slice(0, 200);
+    if (!missing.length) return false;
     if (Date.now() - ordersFetchedAt < 30000) return false;
     ordersFetchedAt = Date.now();
     try {
-      lastOrders = (await adminApi('/api/admin/orders')).orders;
+      for (const o of (await adminApi('/api/admin/orders?ids=' + encodeURIComponent(missing.join(',')))).orders || []) orderCache.set(o.id, o);
       return true;
     } catch (e) {
       if (e.status === 401) throw e;
@@ -1529,7 +1543,7 @@
   }
   function renderOrders(orders) {
     // Search, status chips and filters (admin-order-filters.js): the orders to draw, 50 at a time.
-    const shown = AdminOrderFilters.view(orders);
+    const shown = AdminOrderFilters.view(orders, lastView);
     $('ship-couriers').innerHTML = COURIERS().map((c) => `<option value="${esc(c)}"></option>`).join('');
     const col = (k) => esc(t('admin.col.' + k));
     // The Total column only when the answer has totals (people without orders.amounts get none: no empty column).
@@ -1547,11 +1561,13 @@
         <td data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
           <button class="btn btn-sm ship-toggle" data-ship-toggle="${esc(o.id)}" aria-expanded="${shipOpen.has(o.id)}">${esc(t('ship.manage'))} ${shipOpen.has(o.id) ? '▴' : '▾'}</button></td>
         <td data-label="${esc(t('notify.col'))}" class="${o.notifications && NOTIFY_CHANNELS.some(([k]) => o.notifications[k] && o.notifications[k] !== 'off') ? '' : 'notify-none'}">${notifyCell(o.notifications, o.createdAt)}</td>
-      </tr>${shipOpen.has(o.id) ? `<tr class="ship-row"><td colspan="${cols}">${shipBox(o)}</td></tr>` : ''}`).join('') : `<tr><td colspan="${cols}" class="muted">${orders.length ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
+      </tr>${shipOpen.has(o.id) ? `<tr class="ship-row"><td colspan="${cols}">${shipBox(o)}</td></tr>` : ''}`).join('') : `<tr><td colspan="${cols}" class="muted">${(lastView ? lastView.allOrders : orders.length) ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
     renderPayLine();
     loadProofs();
+    // (Which filters the rows on screen are for: the tests wait for this to match the filters set.)
+    $('orders').dataset.for = ordersFor;
   }
-  const orderById = (id) => lastOrders && lastOrders.find((o) => o.id === id);
+  const orderById = (id) => (lastOrders && lastOrders.find((o) => o.id === id)) || orderCache.get(id);
   // The transfer screenshots are behind the sign-in: fetched with it, kept as local pictures (QA #30).
   const proofUrls = new Map();
   async function loadProofs() {
@@ -1571,15 +1587,19 @@
   function renderPayLine() {
     const el = $('pay-line');
     if (!el) return;
-    const open = (lastOrders || []).filter((o) => prepaid(o) && !o.cancelled && o.payment.status !== 'paid' && o.payment.status !== 'expired');
-    const check = open.filter((o) => o.payment.status === 'checking' || o.payment.approvalWaiting).length;
-    const waiting = open.length - check;
-    el.hidden = !can('payments') || !open.length;
-    el.innerHTML = open.length ? `<span>${esc([check ? POD.plural('dpay.lineCheck', check) : '', waiting ? POD.plural('dpay.lineWaiting', waiting) : ''].filter(Boolean).join(' · '))}</span> <button class="btn btn-sm" type="button" data-pay-line>${esc(t('dpay.lineShow'))}</button>` : '';
+    // (Counted by the server over every order, not only the page shown: QA #34.)
+    const pay = (lastView && lastView.pay) || { check: 0, waiting: 0 };
+    const check = pay.check;
+    const waiting = pay.waiting;
+    const any = check + waiting;
+    el.hidden = !can('payments') || !any;
+    el.innerHTML = any ? `<span>${esc([check ? POD.plural('dpay.lineCheck', check) : '', waiting ? POD.plural('dpay.lineWaiting', waiting) : ''].filter(Boolean).join(' · '))}</span> <button class="btn btn-sm" type="button" data-pay-line>${esc(t('dpay.lineShow'))}</button>` : '';
   }
   $('pay-line').addEventListener('click', (e) => { if (e.target.closest('[data-pay-line]') && AdminOrderFilters.unpaidOnly) AdminOrderFilters.unpaidOnly(); });
   const rerenderOrders = () => lastOrders && renderOrders(lastOrders);
-  AdminOrderFilters.mount({ rerender: rerenderOrders, state: orderState, amounts: () => can('orders.amounts') });
+  // A filter, the search or "Show more" changed: that page from the server, then drawn (QA #34).
+  const refetchOrders = () => fetchOrders().then(() => renderOrders(lastOrders)).catch((e) => { if (e && e.status !== 401) toast(e.message, 'error'); });
+  AdminOrderFilters.mount({ rerender: refetchOrders, state: orderState, amounts: () => can('orders.amounts') });
   $('orders').addEventListener('input', (e) => {
     // The amount received: what it will do, said under it, and the button says the amount (owner's approved screens).
     const amt = e.target.closest('[data-dpay-amt]');
@@ -1742,7 +1762,7 @@
       } catch (err) {
         shipMsg[id] = { text: sentForApproval(err) ? t('dpay.done.approval') : err.message, ok: false, wait: sentForApproval(err) };
       }
-      lastOrders = (await adminApi('/api/admin/orders')).orders;
+      await fetchOrders();
       rerenderOrders();
       return;
     }
@@ -1752,7 +1772,7 @@
       nf.disabled = true;
       try { await adminApi(`/api/admin/orders/${encodeURIComponent(nf.dataset.dpayNotfound)}/payments/not-found`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); }
       catch (err) { toast(err.message, 'error'); }
-      lastOrders = (await adminApi('/api/admin/orders')).orders;
+      await fetchOrders();
       rerenderOrders();
       return;
     }
@@ -1779,7 +1799,7 @@
       if (!sure) return;
       try {
         await adminApi(`/api/admin/orders/${encodeURIComponent(o.id)}/refunds/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
-        lastOrders = (await adminApi('/api/admin/orders')).orders;
+        await fetchOrders();
         rerenderOrders();
       } catch (err) { toast(err.message, 'error'); }
       return;
@@ -1832,7 +1852,7 @@
       try {
         await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
         shipMsg[id] = { text: t('ord.done.' + url), ok: true };
-        lastOrders = (await adminApi('/api/admin/orders')).orders;
+        await fetchOrders();
         rerenderOrders();
       } catch (err) {
         shipMsg[id] = { text: err.message, ok: false, wait: sentForApproval(err) };
@@ -2630,7 +2650,7 @@
     else {
       // Don't redraw while the admin is typing in a shipping box.
       if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.ship-box') && lastOrders) return;
-      renderOrders((lastOrders = (await adminApi('/api/admin/orders')).orders));
+      renderOrders(await fetchOrders());
       if (can('settings')) renderNotifyStatus();
     }
     $('login').hidden = true;
