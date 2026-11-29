@@ -319,6 +319,9 @@
     // (Kept for this browser tab: a reload opens the same tab, when this person may open it.)
     try { sessionStorage.setItem('pod-admin-tab', tab); } catch (e) { /* private mode */ }
     document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
+    // (On a phone the tabs are one row swiped sideways: the open one is brought into view.)
+    const on = document.querySelector(`.tabs [data-tab="${tab}"]`);
+    if (on && on.parentElement.scrollWidth > on.parentElement.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'center' });
     $('tab-products').hidden = tab !== 'products';
     // (The heading says which tab is open: its button's own words, except the queue and products.)
     const tabBtn = document.querySelector(`[data-tab="${tab}"]`);
@@ -1176,6 +1179,38 @@
     return bits.length ? `<span class="ship-note">${bits.join(esc(SEP()))}</span>` : '';
   }
   /**
+   * A small form in the page (admin review A7): { title, note, fields: [{ key, label, type, inputmode, dir }], ok,
+   * danger, check(values) -> message or '' }. Resolves the values, or null when closed.
+   */
+  function askForm({ title, note = '', fields, ok, danger = false, check = null }) {
+    return new Promise((resolve) => {
+      const dlg = document.createElement('dialog');
+      dlg.className = 'ask-form';
+      dlg.innerHTML = `<form method="dialog">
+        <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
+        ${fields.map((f, i) => `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'textarea'
+          ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="500" dir="auto"></textarea>`
+          : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}">`}</label>`).join('')}
+        <p class="ask-form-msg small" role="alert" hidden></p>
+        <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(t('me.cancel'))}</button></div>
+      </form>`;
+      document.body.appendChild(dlg);
+      const done = (v) => { dlg.close(); dlg.remove(); resolve(v); };
+      dlg.querySelector('[data-ask-close]').addEventListener('click', () => done(null));
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
+      dlg.querySelector('form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = Object.fromEntries(fields.map((f) => [f.key, dlg.querySelector(`[name="${CSS.escape(f.key)}"]`).value.trim()]));
+        const bad = check ? check(v) : '';
+        if (bad) { const m = dlg.querySelector('.ask-form-msg'); m.textContent = bad; m.hidden = false; return; }
+        done(v);
+      });
+      dlg.showModal();
+      const first = dlg.querySelector('input, textarea');
+      if (first) first.focus();
+    });
+  }
+  /**
    * Everything about the order in its own box (admin review A3, QA #43): the products with colour and size, where it
    * goes (the street address and the customer's note, kept after shipping too), the phone to call, and the coupon.
    */
@@ -1243,7 +1278,7 @@
     const refunded = refunds.reduce((n, r) => n + (Number(r.amount) || 0), 0);
     const cancel = o.cancelled
       ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: o.cancelled.by || '' }))}</strong><div><bdi dir="auto">${esc(o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
-      : !isShipped(o) && can('orders.work') ? `<button class="btn btn-sm" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
+      : !isShipped(o) && can('orders.work') ? `<button class="link-btn small ord-cancel-btn" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
     const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: r.by || '' }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
     const notes = o.teamNotes || [];
     const noteList = notes.length ? `<ul class="ord-notes small">${notes.map((n) => `<li><bdi dir="auto">${esc(n.text)}</bdi> <span class="muted">· ${esc(n.by || '')} · ${esc(POD.date(n.at))}</span></li>`).join('')}</ul>` : '';
@@ -1413,20 +1448,28 @@
       let url;
       let body;
       if (d.ordCancel) {
-        const reason = window.prompt(t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }));
-        if (reason == null) return;
+        // A small form in the page, not the browser's box (admin review A7, QA #43).
+        const got = await askForm({ title: t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }), fields: [{ key: 'reason', label: t('ord.cancelReason'), type: 'textarea' }], ok: t('ord.cancelOk'), danger: true });
+        if (!got) return;
         url = 'cancel';
-        body = { reason };
+        body = { reason: got.reason };
       } else if (d.ordUncancel) {
         if (!window.confirm(t('ord.uncancelAsk'))) return;
         url = 'uncancel';
         body = {};
       } else if (d.ordRefund) {
-        const amount = window.prompt(t('ord.refundAsk'));
-        if (amount == null) return;
-        const note = window.prompt(t('ord.refundNoteAsk')) || '';
+        // One form: the order's total beside the amount, the note under it, and the amount said back on the button.
+        const total = o && AdminRoles.isAmount(o.total) ? money(o.total) : '';
+        const got = await askForm({
+          title: t('ord.refundTitle', { n: o ? POD.orderNo(o.number) : '' }),
+          note: total ? t('ord.refundTotal', { total }) : '',
+          fields: [{ key: 'amount', label: t('ord.refundAsk'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('ord.refundNoteAsk'), type: 'text' }],
+          ok: t('ord.refundOk'),
+          check: (v) => (Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.]/g, '')) > 0 ? '' : t('ord.refundBad')),
+        });
+        if (!got) return;
         url = 'refunds';
-        body = { amount: Number(POD.latinDigits(String(amount)).replace(/[^\d.]/g, '')), note };
+        body = { amount: Number(POD.latinDigits(String(got.amount)).replace(/[^\d.]/g, '')), note: got.note || '' };
       } else {
         const box = document.getElementById(`ord-note-${id}`);
         if (!box || !box.value.trim()) return void (box && box.focus());
@@ -2454,13 +2497,16 @@
     $('acc-missing').hidden = !tt.missingCosts;
     $('acc-missing').textContent = POD.plural('acc.missing', tt.missingCosts);
     const tile = (label, value, extra, c = '') => `<div class="card stat acc-stat ${c}"><b>${esc(value)}</b><span>${esc(label)}</span>${extra ? `<small class="muted">${esc(extra)}</small>` : ''}</div>`;
+    // Paid first (admin review A11); profit grey and "about" while products have no costs.
+    const rough = tt.missingCosts > 0;
     $('acc-stats').innerHTML = [
+      tile(t('acc.paid'), money(tt.paid || 0), t('acc.unpaid', { v: money(tt.unpaid || 0) })),
       tile(t('acc.revenue'), money(tt.revenue), listed(t('acc.revenueSub', { orders: POD.num(tt.orders), items: POD.num(tt.items) }))),
       tile(t('acc.itemCost'), money(tt.itemCost), t('acc.itemCostSub')),
       tile(t('acc.shippingCost'), money(tt.shippingCost), t('acc.shipCharged', { v: money(tt.shippingCharged) })),
-      tile(t('acc.grossProfit'), money(tt.grossProfit), t('acc.margin', { v: POD.num(tt.margin) }), cls(tt.grossProfit)),
+      tile(t('acc.grossProfit'), money(tt.grossProfit), [t('acc.margin', { v: POD.num(tt.margin) }), rough ? t('acc.rough') : ''].filter(Boolean).join(' · '), rough ? 'rough' : cls(tt.grossProfit)),
       tile(t('acc.expensesTotal'), money(tt.expenses), ''),
-      tile(t('acc.netProfit'), money(tt.netProfit), '', cls(tt.netProfit)),
+      tile(t('acc.netProfit'), money(tt.netProfit), rough ? t('acc.rough') : '', rough ? 'rough' : cls(tt.netProfit)),
       tile(t('acc.collected'), money(tt.collected), t('acc.pending', { v: money(tt.pending) })),
     ].join('');
     if (acc.pricing && document.activeElement !== $('acc-ship-cost') && !acc.shipTyped) $('acc-ship-cost').value = acc.pricing.settings.shippingCost || 0;

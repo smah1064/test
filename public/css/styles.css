@@ -2225,3 +2225,24 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
 /* A design's picture opened large on a phone (admin review A13). */
 .tap-zoom { position: fixed; inset: 0; z-index: 200; background: rgba(20, 22, 28, .88); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
 .tap-zoom img { max-width: 100%; max-height: 80vh; object-fit: contain; background: #fff; border-radius: 10px; }
+/* Dashboard tabs on a phone (admin review A4, QA #43): one row that stays at the top and is swiped sideways (16
+   tabs wrapped into six rows, 228 px, and scrolled away with the page). */
+@media (max-width: 700px) {
+  body[data-title-key="admin.pageTitle"] .page-head { position: sticky; top: 0; z-index: 30; background: var(--bg, #f6f7f9); padding: 6px 0; margin-inline: -16px; padding-inline: 16px; }
+  body[data-title-key="admin.pageTitle"] .page-head h1 { font-size: 18px; }
+  body[data-title-key="admin.pageTitle"] .page-head .tabs { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; width: 100%; margin-inline-start: 0 !important; padding-bottom: 2px; }
+  body[data-title-key="admin.pageTitle"] .page-head .tabs::-webkit-scrollbar { display: none; }
+  body[data-title-key="admin.pageTitle"] .page-head .tabs > .btn { flex: none; white-space: nowrap; }
+}
+/* A small form in the page for cancel and refund (admin review A7). */
+.ask-form { border: 0; border-radius: 14px; padding: 20px; width: min(440px, calc(100vw - 32px)); box-shadow: var(--shadow); }
+.ask-form::backdrop { background: rgba(20, 22, 28, .5); }
+.ask-form h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.5; }
+.ask-form .field { display: grid; gap: 4px; margin: 10px 0; }
+.ask-form textarea, .ask-form input { width: 100%; }
+.ask-form-msg { color: var(--bad); margin: 4px 0 0; }
+.ask-form-btns { gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.ask-form-btns .btn { flex: 1; min-height: 44px; }
+.ask-danger { background: var(--bad); color: #fff; border-color: var(--bad); }
+.ord-cancel-btn { color: var(--bad); }
+.acc-stat.rough b { color: var(--ink-2); } /* profit while costs are missing: grey, "about" (admin review A11) */
