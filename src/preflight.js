@@ -426,13 +426,29 @@ async function letterSetChecks(design, readFile, product) {
 }
 
 /**
- * 10. A product that takes no photos (`tools.upload === false`: the Ramadan lanterns, engraved in one tone on a small
- * plaque; owner, 29 Nov 2026): a picture in the layout fails photoNotAllowed (params count), so the shop looks at the
- * item before it is made. The editor already hides the ways to add one; this catches an older draft or a layout sent
- * some other way. Pictures inside groups count too.
+ * 10. A product that takes no photos (`tools.upload`: false takes no pictures at all, 'logo' takes logo files only;
+ * the Ramadan lanterns, engraved in one tone on a small plaque; owner, 29 Nov 2026): a photo in the layout fails
+ * photoNotAllowed (params count), so the shop looks at the item before it is made. The editor already refuses them;
+ * this catches an older draft or a layout sent some other way. Pictures inside groups count too. On a 'logo' product a
+ * picture the editor marked as a logo file (`logoFile`) is read and passes when its colours are a drawing's, not a
+ * photo's (public/js/logo-check.js, the editor's own rule); one that can't be read counts as a photo.
  */
+const LOGO = require('../public/js/logo-check');
+const MAX_LOGOS_READ = 12;
+async function photoLike(o) {
+  const m = /^data:image\/(?:png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(typeof o.src === 'string' ? o.src : '');
+  if (!m) return true;
+  try {
+    const { data } = await require('sharp')(Buffer.from(m[1], 'base64'), { limitInputPixels: 40e6 })
+      .resize(1000, 1000, { fit: 'inside', withoutEnlargement: true }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    return LOGO.logoColours(data).photo;
+  } catch (e) {
+    return true;
+  }
+}
 async function noPhotoChecks(design, readFile, product) {
-  if (!product || !product.tools || product.tools.upload !== false || typeof readFile !== 'function') return [];
+  const mode = product && product.tools ? product.tools.upload : undefined;
+  if ((mode !== false && mode !== 'logo') || typeof readFile !== 'function') return [];
   let editor;
   try {
     editor = JSON.parse(String(await readFile('editor.json')));
@@ -441,20 +457,24 @@ async function noPhotoChecks(design, readFile, product) {
   }
   if (!editor || typeof editor !== 'object') return [];
   const out = [];
-  const count = (objs, depth) => {
+  let read = 0;
+  const count = async (objs, depth) => {
     if (!Array.isArray(objs) || depth > 20) return 0;
     let n = 0;
     for (const o of objs) {
       if (!o || typeof o !== 'object' || o.visible === false) continue;
-      if (/^image$/i.test(String(o.type || ''))) n++;
-      if (Array.isArray(o.objects)) n += count(o.objects, depth + 1);
+      if (/^image$/i.test(String(o.type || ''))) {
+        const logo = mode === 'logo' && o.logoFile === true && read++ < MAX_LOGOS_READ;
+        if (!logo || (await photoLike(o))) n++;
+      }
+      if (Array.isArray(o.objects)) n += await count(o.objects, depth + 1);
     }
     return n;
   };
   for (const side of Array.isArray(design.sides) ? design.sides : []) {
     if (!side || !Object.prototype.hasOwnProperty.call(editor, side.id)) continue;
     const ed = editor[side.id];
-    const n = count(ed && ed.objects, 0);
+    const n = await count(ed && ed.objects, 0);
     if (n) out.push({ id: 'photoNotAllowed', level: 'fail', side: side.id, params: { count: n } });
   }
   return out;

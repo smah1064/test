@@ -3189,12 +3189,13 @@ function frameOption(prices) {
 // any text runs past the plaque (main chat request, 28 Nov).
 const LANTERN_WOOD = [{ id: 'wood', name: t('Wood with warm LED light', 'خشب بإضاءة LED دافية'), hex: '#9c6a3a', ink: '#4a2a12' }];
 // What the editor offers on a lantern (owner, 29 Nov 2026, via the CNC & Laser chat). The plaque is engraved in one
-// tone and is small (44 × 30 mm on the Mashrabiya lantern), so: no photos (`upload: false`: the upload button, dropping
-// or pasting a picture; a photo engraves as an unclear grey patch) and no AI help (`ai: false`), only the one-tone
-// stickers drawn for engraving (`stickers: 'engrave'`, public/js/stickers.js), and no general starting designs
-// (`basics: false`: the birthday or team-shirt layouts of 3 to 5 lines can't fit a 1- or 2-line plaque; the lantern's
-// own ready designs stay). The server stops an order with a photo on such a product (src/preflight.js, photoNotAllowed).
-const LANTERN_TOOLS = Object.freeze({ upload: false, ai: false, stickers: 'engrave', basics: false });
+// tone and is small (44 × 30 mm on the Mashrabiya lantern), so: logo files only, no photos (`upload: 'logo'`: SVG,
+// PDF, AI or EPS; a photo, or a logo file with a photo in it, is refused, as a photo engraves as an unclear grey patch;
+// public/js/logo-check.js tells them apart), no AI help (`ai: false`), only the one-tone stickers drawn for engraving
+// (`stickers: 'engrave'`, public/js/stickers.js), and no general starting designs (`basics: false`: the birthday or
+// team-shirt layouts of 3 to 5 lines can't fit a 1- or 2-line plaque; the lantern's own ready designs stay). The server
+// sends an order with a photo on such a product to the shop to look at (src/preflight.js, photoNotAllowed).
+const LANTERN_TOOLS = Object.freeze({ upload: 'logo', ai: false, stickers: 'engrave', basics: false });
 const LANTERN_SIZE = [{ id: '30', label: t('30 cm tall, LED included', 'طول 30 سم، بالإضاءة LED'), surcharge: 0 }];
 const LANTERN_GLOW = '<radialGradient id="lg" cx="50%" cy="55%" r="60%"><stop offset="0" stop-color="#ffe7a3"/><stop offset="1" stop-color="#f0a83c"/></radialGradient>';
 // A strip of the lattice: eight-point stars outlined in wood over the glow.
