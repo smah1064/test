@@ -1321,6 +1321,10 @@
         POD.toast(t('cartShare.saved'));
       }
       let sharing = false;
+      // Pictures as files on a phone only: a computer's Chrome hands some apps (WhatsApp on a Mac) the files' paths on that
+      // computer instead of the pictures, which open nowhere (owner, 29 Nov). There: the view link, else the pictures saved.
+      const onPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || Boolean(navigator.userAgentData && navigator.userAgentData.mobile)
+        || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
       async function shareItem(id) {
         const item = POD.getCart().find((it) => it.designId === id);
         if (!item || sharing) return;
@@ -1332,7 +1336,7 @@
         try {
           const c = shareFilesOf(item);
           const ready = Boolean(c.files);
-          if (navigator.share && navigator.canShare) {
+          if (navigator.share && navigator.canShare && onPhone()) {
             const files = c.files || await c.promise.catch(() => null);
             let can = false;
             try { can = Boolean(files && files.length && navigator.canShare({ files })); } catch (e) { can = false; }

@@ -10011,8 +10011,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return pages.get(name);
   };
   const pageCsp = new Map();
-  // Pages with a CAPTCHA widget may load Cloudflare's script and frame.
-  const CAPTCHA_PAGES = new Set(['cart', 'account']);
+  // Pages with a CAPTCHA widget may load Cloudflare's script and frame. (The editor too: a guest's share link and live
+  // view need the check; without it here the page refused Cloudflare's script and said the check "couldn't load".
+  // Owner, 29 Nov.)
+  const CAPTCHA_PAGES = new Set(['cart', 'account', 'editor']);
   const sendPage = (res, name, html) => {
     res.set('Cache-Control', 'no-cache');
     res.set('Content-Security-Policy', pageCsp.get(name));
