@@ -119,3 +119,53 @@ test('a house with no price for the product: the job is on its account at 0, mar
   assert.strictEqual((await admin(`/api/admin/job-charges/${acc.jobs[0].id}`, 'PATCH', { amount: 70, note: '' })).json.note, undefined);
   assert.strictEqual((await admin('/api/admin/parties')).json.parties.find((p) => p.id === `h-${h.id}`).unpriced, 0);
 });
+
+test('materials and stock through the routes: a bill brings mugs in, an item done takes its recipe, Accounts counts the real cost; Operations counts without seeing money', async () => {
+  const sup = (await admin('/api/admin/parties', 'POST', { name: 'Mugs Co' })).json;
+  const mat = await admin('/api/admin/materials', 'POST', { name: 'Blank mug 11oz', unit: 'piece', lowAt: 5, suppliers: [{ partyId: sup.id, price: 36 }] });
+  assert.strictEqual(mat.status, 201, mat.text);
+  const m = mat.json;
+  assert.strictEqual(m.stock, 0);
+  assert.strictEqual((await admin('/api/admin/materials', 'POST', { name: 'blank mug 11oz', unit: 'piece' })).status, 409);
+  const rec = await admin('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: m.id, qty: 1 }] });
+  assert.strictEqual(rec.status, 200, rec.text);
+  assert.strictEqual(rec.json.cost, 36, 'nothing in stock yet: the highest listed price');
+  // A bill: 10 mugs at 35 come into stock.
+  const today = new Date().toISOString().slice(0, 10);
+  const bill = await admin('/api/admin/bills', 'POST', { partyId: sup.id, date: today, lines: [{ materialId: m.id, text: '', qty: 10, price: 35 }] });
+  assert.strictEqual(bill.status, 201, bill.text);
+  let list = (await admin('/api/admin/materials')).json;
+  assert.strictEqual(list.materials.find((x) => x.id === m.id).stock, 10);
+  assert.strictEqual(list.materials.find((x) => x.id === m.id).stockValue, 350);
+  // An order's item done: one mug out at 35; Accounts counts it.
+  const order = await mugOrder();
+  const itemId = order.items[0].id;
+  const done = await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' });
+  assert.strictEqual(done.status, 200, done.text);
+  list = (await admin('/api/admin/materials')).json;
+  assert.strictEqual(list.materials.find((x) => x.id === m.id).stock, 9);
+  assert.ok(list.moves.some((x) => x.kind === 'use' && x.itemId === itemId && x.cost === 35));
+  const row = (await admin('/api/admin/accounts')).json.orders.find((o) => o.number === order.number);
+  assert.strictEqual(row.items[0].costSource, 'stock');
+  // A count and waste; low stock is a warning.
+  const cnt = await admin('/api/admin/stock/count', 'POST', { materialId: m.id, counted: '٧' });
+  assert.strictEqual(cnt.status, 201, cnt.text);
+  assert.strictEqual(cnt.json.diff, -2);
+  assert.strictEqual((await admin('/api/admin/stock/waste', 'POST', { materialId: m.id, qty: 3, note: 'broken' })).status, 201);
+  list = (await admin('/api/admin/materials')).json;
+  assert.strictEqual(list.materials.find((x) => x.id === m.id).stock, 4);
+  assert.ok(list.low.includes(m.id));
+  // Operations: counts, never sees prices or values.
+  const add = await admin('/api/admin/staff', 'POST', { name: 'Omar', username: 'omar', roles: ['operations'] });
+  assert.strictEqual(add.status, 201, add.text);
+  const setup = new URL(add.json.setupLink).searchParams.get('setup');
+  assert.strictEqual((await post('/api/admin/setup', { token: setup, password: 'omar-long-password' })).status, 200);
+  const opsToken = (await (await post('/api/admin/login', { username: 'omar', password: 'omar-long-password' })).json()).token;
+  const ops = await (await fetch(`${base}/api/admin/materials`, { headers: { Authorization: `Bearer ${opsToken}` } })).json();
+  const seen = ops.materials.find((x) => x.id === m.id);
+  assert.strictEqual(seen.stock, 4);
+  assert.ok(!('stockValue' in seen) && !('suppliers' in seen), JSON.stringify(seen));
+  assert.ok(!JSON.stringify(ops.moves).includes('"cost"') && !JSON.stringify(ops.lots).includes('unitCost'));
+  assert.strictEqual((await fetch(`${base}/api/admin/stock/count`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${opsToken}` }, body: JSON.stringify({ materialId: m.id, counted: 4 }) })).status, 201);
+  assert.strictEqual((await fetch(`${base}/api/admin/materials`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${opsToken}` }, body: JSON.stringify({ name: 'x', unit: 'piece' }) })).status, 403, 'materials and prices are Finance\'s');
+});

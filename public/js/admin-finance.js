@@ -15,13 +15,21 @@
  *  - «الخزنة والبنوك» (#tab-cash): each place's balance (cash box, bank, Vodafone Cash, InstaPay; Management renames or
  *    adds places) and every movement; transfers between places, deposits and withdrawals.
  *
+ * - «الخامات والمخزون» (#tab-materials, part 3; owner's decisions of 29 Nov): each material, its stock (below zero is
+ *    allowed: nothing stops printing) and its low level; Finance also sees its listed prices and what its stock is worth.
+ *    One material opens beside the list: its suppliers and their prices, what is left of each bill (first in, first
+ *    out), its movements. Counts and waste by Operations and Finance; a material's details and prices and each
+ *    product's recipe (what one piece uses, per piece or per printed side) by Finance. Operations never sees money: the
+ *    server leaves it out and the screen keeps no place for it. A purchase bill's line can name a material: its
+ *    quantity comes into stock.
+ *
  * Finance records everything; a team member's payment, return, deposit or withdrawal over the limit Management set
  * (default EGP 5,000) waits for Management: the server answers 202 and adminApi says "sent for approval" itself (the
  * thing is not saved, so nothing here takes it for saved). No opening balances: everything counts from zero.
  *
  * admin.js calls init({ api, ask, toast, can, access, go }) once, show(tab, { auto }) when the tab opens and every 15 s,
  * onLang(tab) on a language switch and reset() on signing out. The server side: src/app.js ("The finance panel"),
- * src/finance.js. The pure helpers at the top need no page (test/admin-finance.test.js).
+ * src/finance.js, src/stock.js. The pure helpers at the top need no page (test/admin-finance.test.js).
  */
 window.AdminFinance = (() => {
   'use strict';
@@ -55,8 +63,8 @@ window.AdminFinance = (() => {
     if (qty === undefined || price === undefined) return { qty, price, total: 0, ok: false };
     return { qty, price, total: round2(qty * price), ok: true };
   }
-  /** A line left as it was added (no item, no price): not part of the bill. */
-  const blankLine = (l) => !String(l.text || '').trim() && !String(l.price || '').trim();
+  /** A line left as it was added (no material, no item, no price): not part of the bill. */
+  const blankLine = (l) => !l.materialId && !String(l.text || '').trim() && !String(l.price || '').trim();
   /** The bill's total: its lines' totals together. */
   function billSums(lines) {
     const rows = (lines || []).map((l) => (blankLine(l) ? { total: 0, ok: false } : lineSums(l)));
@@ -64,7 +72,7 @@ window.AdminFinance = (() => {
   }
   /**
    * The bill form checked: { body, total, paidNow } to send, or { error: <words key>, n?, field } for the first problem.
-   * d = { partyId, no, date, dueDate, note, lines: [{ text, qty, unit, price }], mode: 'all'|'credit'|'part',
+   * d = { partyId, no, date, dueDate, note, lines: [{ materialId?, text, qty, unit, price }], mode: 'all'|'credit'|'part',
    * placeId, part }.
    */
   function checkBill(d) {
@@ -75,11 +83,12 @@ window.AdminFinance = (() => {
       const l = d.lines[i];
       if (blankLine(l)) continue;
       const n = i + 1;
-      if (!String(l.text || '').trim()) return { error: 'fin.e.lineText', n, field: `line-${i}-text` };
+      // (A line naming a material may leave its item empty: the server writes the material's name.)
+      if (!String(l.text || '').trim() && !l.materialId) return { error: 'fin.e.lineText', n, field: `line-${i}-text` };
       const s = lineSums(l);
       if (s.qty === undefined) return { error: 'fin.e.lineQty', n, field: `line-${i}-qty` };
       if (s.price === undefined) return { error: 'fin.e.linePrice', n, field: `line-${i}-price` };
-      lines.push({ text: String(l.text).replace(/\s+/g, ' ').trim(), qty: s.qty, unit: String(l.unit || '').trim(), price: s.price });
+      lines.push({ ...(l.materialId ? { materialId: l.materialId } : {}), text: String(l.text || '').replace(/\s+/g, ' ').trim(), qty: s.qty, unit: String(l.unit || '').trim(), price: s.price });
     }
     if (!lines.length) return { error: 'fin.e.noLines', field: 'line-0-text' };
     const { total } = billSums(lines);
@@ -253,7 +262,153 @@ window.AdminFinance = (() => {
   /** A printing house in the list with jobs still waiting for their price (the server counts them: `unpriced`). */
   const needsPrice = (p) => Boolean(p && p.kind === 'house' && Number(p.unpriced) > 0);
 
-  const helpers = { round2, latin, amountOf, isDay, addDays, daysBetween, lineSums, blankLine, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice };
+  // ---------- Materials and stock (part 3): the same rules as the server's (src/stock.js) ----------
+  const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+  const UNITS = ['piece', 'sheet', 'meter', 'sqm', 'kg', 'liter', 'roll', 'pack'];
+  /** A quantity as typed (0.25 m of film, «٢٫٥»): up to 3 decimals, as the server reads it, or undefined. */
+  function qtyOf(v, { min = 0.001, max = 1e7 } = {}) {
+    if (typeof v !== 'number' && typeof v !== 'string') return undefined;
+    const s = typeof v === 'string' ? latin(v).trim().replace(/[,٬\s]/g, '') : v;
+    if (s === '') return undefined;
+    const n = Number(s);
+    if (!Number.isFinite(n) || n < min || n > max) return undefined;
+    if (Math.abs(round3(n) - n) > 1e-9) return undefined;
+    return round3(n);
+  }
+  /** A material in the list: below zero (taken with no stock: never a block), low (at or under its warning level) or fine. */
+  const matState = (m) => (Number(m.stock) < -1e-9 ? 'neg' : m.low ? 'low' : 'ok');
+  const MAT_CHIPS = ['all', 'low', 'neg', 'archived'];
+  function matChipMatch(m, chip) {
+    if (chip === 'archived') return Boolean(m.archived);
+    if (m.archived) return false;
+    if (chip === 'low') return Boolean(m.low);
+    if (chip === 'neg') return Number(m.stock) < -1e-9;
+    return true;
+  }
+  /** The materials for a search and a chip: below zero first, then low, then by name. */
+  function filterMaterials(list, { q = '', chip = 'all' } = {}) {
+    const words = norm(q).split(' ').filter(Boolean);
+    const rank = (m) => ({ neg: 0, low: 1 }[matState(m)] ?? 2);
+    return (list || [])
+      .filter((m) => matChipMatch(m, chip) && words.every((w) => norm([m.name, m.note].filter(Boolean).join(' ')).includes(w)))
+      .sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
+  }
+  const matChipCounts = (list) => Object.fromEntries(MAT_CHIPS.map((c) => [c, (list || []).filter((m) => matChipMatch(m, c)).length]));
+  /** A material's listed prices: the cheapest and the highest and whose they are, or null with none listed. */
+  function priceRange(m) {
+    const list = (m && m.suppliers) || [];
+    if (!list.length) return null;
+    let lo = list[0];
+    let hi = list[0];
+    for (const s of list) { if (s.price < lo.price) lo = s; if (s.price > hi.price) hi = s; }
+    return { low: lo.price, high: hi.price, cheapest: lo.partyId, highest: hi.partyId, one: Math.abs(hi.price - lo.price) < 0.005 };
+  }
+  /** The price a supplier lists for a material (suggested on a bill's line), or null. */
+  const listedPrice = (m, partyId) => { const s = ((m && m.suppliers) || []).find((x) => x.partyId === partyId); return s ? s.price : null; };
+  /**
+   * What is left of each lot of a material, in the order it is used: first in, first out (by day, then as they came in;
+   * the server sends the lots newest first).
+   */
+  function lotQueue(lots, materialId) {
+    const mine = (lots || []).filter((l) => l.materialId === materialId).reverse();
+    return mine.map((l, i) => ({ l, i })).sort((a, b) => String(a.l.date).localeCompare(String(b.l.date)) || a.i - b.i).map((x) => x.l).filter((l) => l.left > 1e-9);
+  }
+  /** One piece with nothing in stock: the highest listed price, else the last price paid, else 0 (as the server). */
+  function zeroStockCost(m, lots) {
+    const r = priceRange(m);
+    if (r) return r.high;
+    const last = (lots || []).find((l) => l.materialId === m.id && l.source === 'bill');
+    return last ? last.unitCost : 0;
+  }
+  /** What the next one costs today: the oldest lot's price while there is stock, else the price with none in stock. */
+  function unitCostNow(m, lots) {
+    const first = lotQueue(lots, m.id)[0];
+    return first && Number(m.stock) > 1e-9 ? first.unitCost : zeroStockCost(m, lots);
+  }
+  /** A product's materials for one piece today (`sides` printed sides), as the server counts it: { total, parts }. */
+  function recipeSums(recipe, materials, lots, { sides = 1 } = {}) {
+    let total = 0;
+    const parts = (recipe || []).map((r) => {
+      const m = (materials || []).find((x) => x.id === r.materialId) || { id: r.materialId, stock: 0, suppliers: [] };
+      const unitCost = unitCostNow(m, lots);
+      const qty = round3(r.qty * (r.per === 'side' ? Math.max(1, sides) : 1));
+      total += qty * unitCost;
+      return { materialId: r.materialId, qty, unitCost, cost: round2(qty * unitCost), fromStock: Boolean(lotQueue(lots, m.id)[0] && Number(m.stock) > 1e-9) };
+    });
+    return { total: round2(total), parts };
+  }
+  /** A count against what is recorded: { key: 'short' | 'over' | 'match', diff } (a shortage is negative). */
+  function stockDiff(counted, stock) {
+    const diff = round3(counted - (Number(stock) || 0));
+    return { key: diff < -1e-9 ? 'short' : diff > 1e-9 ? 'over' : 'match', diff };
+  }
+  /** Pieces of a material taken while there was none: their cost is put right by the next bill. */
+  const owedOf = (materialId, moves) => round3((moves || []).filter((m) => m.materialId === materialId && m.owed > 1e-9 && !m.undone).reduce((n, m) => n + m.owed, 0));
+  /**
+   * A material's movements, newest first: what came in with a bill (+), what was used for an order or thrown away (−),
+   * and each count (what was found against the book). A count's own stock change is said by the count, not twice.
+   * Each { kind: 'use'|'waste'|'count'|'bill', id, date, at, qty (signed), … }.
+   */
+  function matHistory(materialId, { moves = [], lots = [], counts = [] } = {}) {
+    const rows = [];
+    for (const m of moves || []) {
+      if (m.materialId !== materialId || m.kind === 'count' || m.undone) continue;
+      rows.push({ kind: m.kind === 'waste' ? 'waste' : 'use', id: m.id, date: m.date, at: m.createdAt || null, qty: -m.qty, cost: m.cost, owed: m.owed || 0, orderNo: m.orderNo || '', note: m.note || '', by: m.by || '' });
+    }
+    for (const c of counts || []) if (c.materialId === materialId) rows.push({ kind: 'count', id: c.id, date: c.date, at: c.createdAt || null, qty: c.diff, counted: c.counted, note: c.note || '', by: c.by || '' });
+    for (const l of lots || []) if (l.materialId === materialId && l.source === 'bill') rows.push({ kind: 'bill', id: l.id, date: l.date, at: null, qty: l.qty, unitCost: l.unitCost, partyId: l.partyId || '', billId: l.billId || '' });
+    // (Newest day first; on one day, what has its time by its time, a bill (its day only) after them.)
+    return rows.map((r, i) => ({ r, i })).sort((a, b) => String(b.r.date).localeCompare(String(a.r.date))
+      || (a.r.at && b.r.at ? String(b.r.at).localeCompare(String(a.r.at)) : (a.r.at ? 0 : 1) - (b.r.at ? 0 : 1))
+      || a.i - b.i).map((x) => x.r);
+  }
+  /**
+   * The material form checked: { body } for the server, or { error: <words key>, n?, field }. d = { name, unit, lowAt,
+   * note, archived, suppliers: [{ partyId, price }] } (a supplier row left empty is dropped).
+   */
+  function checkMaterial(d) {
+    const name = String(d.name || '').replace(/\s+/g, ' ').trim();
+    if (!name) return { error: 'fin.md.e.name', field: 'name' };
+    if (!UNITS.includes(d.unit)) return { error: 'fin.md.e.unit', field: 'unit' };
+    const lowText = String(d.lowAt == null ? '' : d.lowAt).trim();
+    const lowAt = lowText === '' ? null : qtyOf(lowText, { min: 0 });
+    if (lowAt === undefined) return { error: 'fin.md.e.low', field: 'lowAt' };
+    const suppliers = [];
+    for (let i = 0; i < (d.suppliers || []).length; i++) {
+      const s = d.suppliers[i];
+      const price = String(s.price == null ? '' : s.price).trim();
+      if (!s.partyId && !price) continue;
+      const n = i + 1;
+      if (!s.partyId) return { error: 'fin.md.e.supplier', n, field: `sup-${i}` };
+      if (suppliers.some((x) => x.partyId === s.partyId)) return { error: 'fin.md.e.twice', n, field: `sup-${i}` };
+      const p = amountOf(price, { min: 0, max: 1e7 });
+      if (p === undefined) return { error: 'fin.md.e.price', n, field: `price-${i}` };
+      suppliers.push({ partyId: s.partyId, price: p });
+    }
+    const note = String(d.note || '').trim();
+    return { body: { name, unit: d.unit, lowAt, suppliers, ...(note ? { note } : {}), ...(d.archived ? { archived: true } : {}) } };
+  }
+  /**
+   * A product's recipe checked: { recipe } for the server, or { error, n, field }. Rows: [{ materialId, qty, per }]; a row
+   * with no material is dropped; a material no longer used can't be in it (the server refuses it).
+   */
+  function checkRecipe(rows, materials) {
+    const recipe = [];
+    for (let i = 0; i < (rows || []).length; i++) {
+      const r = rows[i];
+      if (!r.materialId) continue;
+      const n = i + 1;
+      const m = (materials || []).find((x) => x.id === r.materialId);
+      if (!m || m.archived) return { error: 'fin.rc.e.archived', n, field: `mat-${i}` };
+      if (recipe.some((x) => x.materialId === r.materialId)) return { error: 'fin.rc.e.twice', n, field: `mat-${i}` };
+      const qty = qtyOf(r.qty, { min: 0.001, max: 1e5 });
+      if (qty === undefined) return { error: 'fin.rc.e.qty', n, field: `qty-${i}` };
+      recipe.push({ materialId: r.materialId, qty, per: r.per === 'side' ? 'side' : 'piece' });
+    }
+    return { recipe };
+  }
+
+  const helpers = { round2, latin, amountOf, isDay, addDays, daysBetween, lineSums, blankLine, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -277,9 +432,14 @@ window.AdminFinance = (() => {
     cashLimit: 300,
     products: null, // the products a house's price list can name (GET /api/admin/houses/:id/prices), read once
     jobsShown: 20, // a house's jobs shown, "show more" adds 20
+    mat: null, // GET /api/admin/materials
+    matErr: '',
+    matQ: '',
+    matChip: 'all',
+    matOpen: null, // the material open beside the list
   };
   const JOBS_PAGE = 20;
-  const drawn = { parties: '', cash: '' };
+  const drawn = { parties: '', cash: '', mat: '' };
   let dialogs = 0;
   let seq = 0;
 
@@ -348,7 +508,8 @@ window.AdminFinance = (() => {
    * Fields: { key, label, type: 'text'|'amount'|'date'|'select'|'textarea'|'check', value, options: [{ v, label }],
    * hint, dir, inputmode, placeholder, maxlength } or { row: [field, field] } for two side by side. `live(values)`
    * gives { html, ok } shown under the fields as they change; `submit(values)` saves and returns { error, field }
-   * to stay open, 'pending' / anything else to close (the promise's value). Escape and Cancel give null.
+   * to stay open, 'pending' / anything else to close (the promise's value). Escape and Cancel give null. `focus`: the
+   * name of the box the cursor starts in (else the first).
    */
   function fieldHtml(f) {
     if (f.row) return `<div class="two">${f.row.map(fieldHtml).join('')}</div>`;
@@ -371,7 +532,7 @@ window.AdminFinance = (() => {
     form.querySelectorAll('[name]').forEach((el) => { v[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
     return v;
   };
-  function modal({ title, note = '', fields = [], body = '', ok, danger = false, live = null, submit, extra = '', onClick = null, wide = false }) {
+  function modal({ title, note = '', fields = [], body = '', ok, danger = false, live = null, submit, extra = '', onClick = null, wide = false, focus = '' }) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = `fin-dlg${wide ? ' wide' : ''}`;
@@ -434,7 +595,7 @@ window.AdminFinance = (() => {
       });
       dlg.showModal();
       refresh();
-      const first = form.querySelector('input:not([type="checkbox"]):not([type="radio"]), select, textarea');
+      const first = (focus && form.querySelector(`[name="${CSS.escape(focus)}"]`)) || form.querySelector('input:not([type="checkbox"]):not([type="radio"]), select, textarea');
       if (first) first.focus();
     });
   }
@@ -673,7 +834,11 @@ window.AdminFinance = (() => {
   const backBtn = (act) => `<button type="button" class="btn btn-sm fin-back" data-fin="${act}">${I('back')}<span>${esc(t('fin.back'))}</span></button>`;
 
   // ---------- A new purchase bill ----------
-  const newLine = () => ({ text: '', qty: '1', unit: '', price: '' });
+  // (priceAuto / unitAuto: filled from the material chosen, not typed: they follow another material or supplier.)
+  const newLine = () => ({ materialId: '', text: '', qty: '1', unit: '', price: '' });
+  /** The materials a bill's line can name (in use, and the line's own), from the suppliers' list answer. */
+  const billMaterials = () => ((S.parties && S.parties.materials) || []);
+  const billMaterial = (id) => (id ? billMaterials().find((m) => m.id === id) || null : null);
   function partyById(id) {
     const list = (S.parties && S.parties.parties) || [];
     return list.find((p) => p.id === id) || (S.account && S.account.party.id === id ? S.account.party : null);
@@ -704,11 +869,21 @@ window.AdminFinance = (() => {
     const dueIn = `<input type="date" class="fin-in" data-b="dueDate" value="${esc(d.dueDate)}" min="${esc(d.date)}" dir="ltr" aria-label="${esc(t('fin.b.due'))}">`;
     const radio = (v) => `<input type="radio" name="fin-mode" value="${v}" data-b="mode"${d.mode === v ? ' checked' : ''}>`;
     const col = (k) => esc(t(`fin.b.c.${k}`));
-    const lines = d.lines.map((l, i) => `<tr data-line="${i}">
+    // Part 3: a line can name a material («لأ، حاجة تانية» first); its quantity comes into stock.
+    const mats = billMaterials().filter((m) => !m.archived).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const withMat = mats.length > 0 || d.lines.some((l) => l.materialId);
+    const matSel = (l, i) => {
+      const list = mats.slice();
+      const own = billMaterial(l.materialId);
+      if (own && !list.includes(own)) list.push(own);
+      return `<select data-l="materialId" data-i="${i}" name="line-${i}-mat" aria-label="${col('mat')} ${i + 1}"><option value="">${esc(t('fin.b.notMat'))}</option>${list.map((m) => `<option value="${esc(m.id)}"${m.id === l.materialId ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`;
+    };
+    const lines = d.lines.map((l, i) => `<tr data-line="${i}"${l.materialId ? ' data-fin-matline' : ''}>
+        ${withMat ? `<td class="fin-lc-mat"><label><span class="fin-cl">${col('mat')}</span>${matSel(l, i)}</label></td>` : ''}
         <td class="fin-lc-text"><label><span class="fin-cl">${col('text')}</span><input type="text" data-l="text" data-i="${i}" name="line-${i}-text" value="${esc(l.text)}" maxlength="120" dir="auto" placeholder="${esc(t('fin.b.textPh'))}" aria-label="${col('text')} ${i + 1}"></label></td>
-        <td><label><span class="fin-cl">${col('qty')}</span><input type="text" inputmode="decimal" data-l="qty" data-i="${i}" name="line-${i}-qty" value="${esc(l.qty)}" maxlength="12" dir="ltr" autocomplete="off" aria-label="${col('qty')} ${i + 1}"></label></td>
-        <td><label><span class="fin-cl">${col('unit')}</span><input type="text" data-l="unit" data-i="${i}" value="${esc(l.unit)}" maxlength="20" dir="auto" placeholder="${esc(t('fin.b.unitPh'))}" aria-label="${col('unit')} ${i + 1}"></label></td>
-        <td><label><span class="fin-cl">${col('price')}</span><input type="text" inputmode="decimal" data-l="price" data-i="${i}" name="line-${i}-price" value="${esc(l.price)}" maxlength="14" dir="ltr" autocomplete="off" aria-label="${col('price')} ${i + 1}"></label></td>
+        <td class="fin-lc-qty"><label><span class="fin-cl">${col('qty')}</span><input type="text" inputmode="decimal" data-l="qty" data-i="${i}" name="line-${i}-qty" value="${esc(l.qty)}" maxlength="12" dir="ltr" autocomplete="off" aria-label="${col('qty')} ${i + 1}"></label></td>
+        <td class="fin-lc-unit"><label><span class="fin-cl">${col('unit')}</span><input type="text" data-l="unit" data-i="${i}" value="${esc(l.unit)}" maxlength="20" dir="auto" placeholder="${esc(t('fin.b.unitPh'))}" aria-label="${col('unit')} ${i + 1}"></label></td>
+        <td class="fin-lc-price"><label><span class="fin-cl">${col('price')}</span><input type="text" inputmode="decimal" data-l="price" data-i="${i}" name="line-${i}-price" value="${esc(l.price)}" maxlength="14" dir="ltr" autocomplete="off" aria-label="${col('price')} ${i + 1}"></label></td>
         <td class="fin-lt"><span class="fin-cl">${col('total')}</span><b data-lt="${i}"></b></td>
         <td class="fin-ldel">${d.lines.length > 1 ? `<button type="button" class="btn btn-sm" data-fin="line-del" data-i="${i}" aria-label="${esc(t('fin.b.del', { n: i + 1 }))}" title="${esc(t('fin.b.del', { n: i + 1 }))}">${I('x')}</button>` : ''}</td>
       </tr>`).join('');
@@ -722,7 +897,8 @@ window.AdminFinance = (() => {
           <label>${esc(t('fin.b.no'))}<input type="text" data-b="no" value="${esc(d.no)}" maxlength="40" dir="ltr" autocomplete="off"></label>
           <label>${esc(t('fin.b.date'))}<input type="date" data-b="date" name="date" value="${esc(d.date)}" dir="ltr" required></label>
         </div>
-        <table class="fin-table fin-lines"><caption class="fin-sr">${esc(t('fin.b.lines'))}</caption><thead><tr><th>${col('text')}</th><th>${col('qty')}</th><th>${col('unit')}</th><th>${col('price')}</th><th>${col('total')}</th><th><span class="fin-sr">${esc(t('fin.b.del', { n: '' }))}</span></th></tr></thead><tbody>${lines}</tbody></table>
+        <table class="fin-table fin-lines"><caption class="fin-sr">${esc(t('fin.b.lines'))}</caption><thead><tr>${withMat ? `<th>${col('mat')}</th>` : ''}<th>${col('text')}</th><th>${col('qty')}</th><th>${col('unit')}</th><th>${col('price')}</th><th>${col('total')}</th><th><span class="fin-sr">${esc(t('fin.b.del', { n: '' }))}</span></th></tr></thead><tbody>${lines}</tbody></table>
+        ${withMat ? `<p class="muted small fin-stock-note" data-fin-stocknote>${esc(t('fin.b.stockNote'))}</p>` : ''}
         <button type="button" class="btn btn-sm fin-add" data-fin="line-add">${I('plus')}${esc(t('fin.b.add'))}</button>
         <div class="fin-totals" data-fin-totals></div>
         <fieldset class="fin-pay"><legend>${esc(t('fin.b.how'))}</legend>
@@ -780,20 +956,28 @@ window.AdminFinance = (() => {
     S.saving = true;
     const btn = root().querySelector('[data-fin-save]');
     if (btn) btn.disabled = true;
+    // (A bill started from a material goes back to the materials, where its stock shows; else to the account.)
+    const after = () => (S.billBack === 'materials' ? leaveBillFor('materials') : openAccount(d.partyId));
     try {
       await send('/api/admin/bills', 'POST', r.body);
-      await openAccount(d.partyId);
+      await after();
       toast(t('fin.b.saved'));
     } catch (e) {
       if (e.status === 401) throw e;
       // (Sent for Management's approval: said already; back to the account, where nothing changed yet.)
-      if (pending(e)) await openAccount(d.partyId);
+      if (pending(e)) await after();
       else billError({ message: e.message });
     } finally {
       S.saving = false;
       const b = root().querySelector('[data-fin-save]');
       if (b) b.disabled = false;
     }
+  }
+  /** The bill form left for another tab (a bill started from a material): the suppliers' list is read afresh next time. */
+  async function leaveBillFor(tab) {
+    Object.assign(S, { view: 'list', bill: null, billErr: null, billBack: 'list', partyId: null, account: null, parties: null });
+    renderParties();
+    if (o.go) await o.go({ tab });
   }
 
   // ---------- Drawing the tab ----------
@@ -1026,7 +1210,7 @@ window.AdminFinance = (() => {
       const bill = b || { no: e.no, date: e.date, dueDate: e.dueDate, lines: e.lines || [], total: e.debit };
       const body = `${dl([[t('fin.bd.date'), esc(dayText(bill.date, { year: true }))], bill.dueDate ? [t('fin.bd.due'), esc(dayText(bill.dueDate, { year: true }))] : null, bill.note ? [t('fin.b.note'), `<bdi>${esc(bill.note)}</bdi>`] : null])}
         <table class="fin-table fin-bill-lines"><thead><tr><th>${esc(t('fin.b.c.text'))}</th><th>${esc(t('fin.b.c.qty'))}</th><th>${esc(t('fin.b.c.price'))}</th><th>${esc(t('fin.b.c.total'))}</th></tr></thead><tbody>
-        ${(bill.lines || []).map((l) => `<tr><td><bdi>${esc(l.text)}</bdi></td><td>${esc(`${P().num(l.qty)}${l.unit ? ` ${l.unit}` : ''}`)}</td><td>${esc(money(l.price))}</td><td>${esc(money(l.total != null ? l.total : round2(l.qty * l.price)))}</td></tr>`).join('')}</tbody></table>
+        ${(bill.lines || []).map((l) => `<tr><td><bdi>${esc(l.text)}</bdi>${l.materialId ? ` <span class="na-tag green" data-fin-instock>${esc(t('fin.bd.inStock'))}</span>` : ''}</td><td>${esc(`${P().num(l.qty)}${l.unit ? ` ${l.unit}` : ''}`)}</td><td>${esc(money(l.price))}</td><td>${esc(money(l.total != null ? l.total : round2(l.qty * l.price)))}</td></tr>`).join('')}</tbody></table>
         <div class="fin-totals"><div class="t"><span>${esc(t('fin.b.total'))}</span><b>${esc(money(bill.total))}</b></div></div>`;
       const go = await modal({
         title: bill.no ? t('fin.l.bill', { no: ref(bill.no) }) : t('fin.l.billNoNo'),
@@ -1267,13 +1451,53 @@ window.AdminFinance = (() => {
   }
 
   // ---------- The bill form's typing ----------
+  /** A box of a bill's line set from here (the material chosen, a price suggested), on the page and in the form's state. */
+  function setLine(i, k, v) {
+    const l = S.bill && S.bill.lines[i];
+    if (!l) return;
+    l[k] = v;
+    const el = root().querySelector(`[data-fin-bill] tr[data-line="${i}"] [data-l="${k}"]`);
+    if (el && el.value !== v) el.value = v;
+  }
+  /** The supplier's listed price for the line's material, offered unless a price was typed (none listed: an offer taken back). */
+  function suggestPrice(i) {
+    const l = S.bill && S.bill.lines[i];
+    if (!l) return;
+    const p = listedPrice(billMaterial(l.materialId), S.bill.partyId);
+    if (p != null && (!String(l.price).trim() || l.priceAuto)) { setLine(i, 'price', String(p)); l.priceAuto = true; }
+    else if (p == null && l.priceAuto) { setLine(i, 'price', ''); l.priceAuto = false; }
+  }
+  /** A material chosen for a line: its name (unless the item was typed), its unit, the supplier's listed price. */
+  function pickMaterial(i, id) {
+    const l = S.bill && S.bill.lines[i];
+    if (!l) return;
+    const was = billMaterial(l.materialId);
+    const m = billMaterial(id);
+    l.materialId = m ? m.id : '';
+    const text = String(l.text || '').trim();
+    if (m && (!text || (was && text === was.name))) setLine(i, 'text', m.name);
+    else if (!m && was && text === was.name) setLine(i, 'text', '');
+    if (m && (!String(l.unit || '').trim() || l.unitAuto)) { setLine(i, 'unit', unitWord(m.unit)); l.unitAuto = true; }
+    else if (!m && l.unitAuto) { setLine(i, 'unit', ''); l.unitAuto = false; }
+    if (m) suggestPrice(i);
+    else if (l.priceAuto) { setLine(i, 'price', ''); l.priceAuto = false; }
+    const row = root().querySelector(`[data-fin-bill] tr[data-line="${i}"]`);
+    if (row) row.toggleAttribute('data-fin-matline', Boolean(m));
+  }
   function onBillInput(e) {
     const d = S.bill;
     const el = e.target;
     if (!d || !el.closest('[data-fin-bill]')) return;
-    if (el.dataset.l) {
+    if (el.dataset.l === 'materialId') {
+      if (e.type === 'change') pickMaterial(Number(el.dataset.i), el.value);
+    } else if (el.dataset.l) {
       const i = Number(el.dataset.i);
-      if (d.lines[i]) d.lines[i][el.dataset.l] = el.value;
+      if (d.lines[i]) {
+        d.lines[i][el.dataset.l] = el.value;
+        // (Typed: no longer the material's or the supplier's.)
+        if (el.dataset.l === 'price') d.lines[i].priceAuto = false;
+        if (el.dataset.l === 'unit') d.lines[i].unitAuto = false;
+      }
     } else if (el.dataset.b) {
       const k = el.dataset.b;
       if (k === 'mode') { if (el.checked) d.mode = el.value; }
@@ -1293,6 +1517,8 @@ window.AdminFinance = (() => {
           d.dueDate = defaultDue(d.date, p);
           root().querySelectorAll('[data-fin-bill] [data-b="dueDate"]').forEach((x) => { x.value = d.dueDate; });
         }
+        // (Another supplier: its own listed prices for the materials on the bill.)
+        d.lines.forEach((l, i) => { if (l.materialId) suggestPrice(i); });
       }
       // (Typing what is paid now, or choosing its place or day, picks that way of paying.)
       const opt = el.closest('.fin-opt');
@@ -1548,6 +1774,514 @@ window.AdminFinance = (() => {
     if (r === 'saved') toast(t('fin.pl.saved'));
   }
 
+  // ==================== Materials and stock (part 3) ====================
+  // The list (tiles, search, chips, a row per material), one material beside it (its suppliers and prices, its lots, its
+  // movements), counts and waste (Operations and Finance), a material's details and prices and the products' recipes
+  // (Finance and Management). Operations never sees money: the server leaves it out, and nothing here keeps a place for it.
+  const matRoot = () => $('tab-materials');
+  const unitKey = (u) => (UNITS.includes(u) ? u : 'piece');
+  /** A unit's name: "Piece" / «قطعة» (the material form's list). */
+  const unitName = (u) => t(`fin.unit.${unitKey(u)}`);
+  /** A unit written on a bill's line: "piece" / «قطعة». */
+  const unitWord = (u) => unitName(u).toLowerCase();
+  /** A quantity in the page's digits (POD.num), to 3 decimals when it has them (0.25 m of film). */
+  function qtyNum(n) {
+    const v = round3(Math.abs(Number(n) || 0));
+    if (Math.abs(Math.round(v * 10) / 10 - v) < 1e-9) return P().num(v);
+    try { return new Intl.NumberFormat(P().lang === 'ar' ? 'ar-EG' : 'en-GB', { maximumFractionDigits: 3 }).format(v); } catch (e) { return String(v); }
+  }
+  /** "342 pieces" / «٣٤٢ قطعة»; below zero with its sign: "−3 metres". */
+  function qtyText(n, unit) {
+    const v = round3(Math.abs(Number(n) || 0));
+    const form = Number.isInteger(v) ? P().pluralForm(v) : 'many';
+    return t(`fin.u.${unitKey(unit)}.${form}`, { n: `${Number(n) < -1e-9 ? '−' : ''}${qtyNum(v)}` });
+  }
+  /** A movement's quantity with its sign: +200, −2. */
+  const signed = (n) => (Math.abs(n) < 1e-9 ? qtyNum(0) : `${n > 0 ? '+' : '−'}${qtyNum(n)}`);
+  /** "35 EGP a piece" / «٣٥ ج.م. للقطعة». */
+  const perUnit = (price, unit) => t(`fin.per.${unitKey(unit)}`, { price: money(price) });
+  const matById = (id) => ((S.mat && S.mat.materials) || []).find((m) => m.id === id) || null;
+  const liveMats = () => ((S.mat && S.mat.materials) || []).filter((m) => !m.archived);
+  const supName = (id) => { const p = ((S.mat && S.mat.suppliers) || []).find((x) => x.id === id); return p ? p.name : ''; };
+  /** Who recorded a movement: a team member's name; the emergency sign-in as Management (as the order screen says). */
+  const byName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by === 'system' ? t('ord.bySystem') : by);
+  const prodName = (id) => { const p = ((S.mat && S.mat.products) || []).find((x) => x.id === id); return p ? P().tr(p.name) : String(id || ''); };
+  /** The products whose recipe uses a material. */
+  const usedBy = (materialId) => Object.entries((S.mat && S.mat.recipes) || {}).filter(([, r]) => (r || []).some((x) => x.materialId === materialId)).map(([pid]) => prodName(pid)).sort((a, b) => a.localeCompare(b));
+  const matOptions = (list, blank) => [...(blank ? [{ v: '', label: t('fin.b.pick') }] : []), ...list.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map((m) => ({ v: m.id, label: m.name }))];
+  /** A count's difference: short (red), over (green), matches (green). */
+  const diffTag = (dv, unit) => (dv.key === 'match' ? tag(t('fin.mc.match'), 'green') : tag(t(`fin.mc.${dv.key}`, { qty: qtyText(Math.abs(dv.diff), unit) }), dv.key === 'short' ? 'red' : 'green'));
+  /** A dialog's row error (`mat-2`: the third row) to that row's own boxes (rows keep their number when one is removed). */
+  const rowField = (field, rows) => String(field || '').replace(/^([a-z]+)-(\d+)$/, (s, k, i) => (rows[Number(i)] ? `${k}-${rows[Number(i)].dataset.row}` : s));
+  function matTags(m) {
+    const out = [];
+    if (matState(m) === 'neg') out.push(`<span class="na-tag red" data-fin-neg>${esc(t('fin.mt.neg'))}</span>`);
+    else if (m.low) out.push(`<span class="na-tag amber" data-fin-low>${esc(t('fin.mt.low'))}</span>`);
+    if (m.archived) out.push(tag(t('fin.mt.archived')));
+    return out.join(' ');
+  }
+  /** Finance: the cheapest and the highest listed price ("from 32 to 35.60 EGP a piece"). */
+  function priceLine(m) {
+    const r = priceRange(m);
+    if (!r) return t('fin.mt.noPrice');
+    return r.one ? t('fin.mt.price', { price: perUnit(r.high, m.unit) }) : t('fin.mt.prices', { low: money(r.low), high: perUnit(r.high, m.unit) });
+  }
+  function matRow(m, pay) {
+    const st = matState(m);
+    const facts = [t('fin.mt.unit', { unit: unitName(m.unit) }), m.lowAt != null ? t('fin.mt.lowAt', { qty: qtyText(m.lowAt, m.unit) }) : t('fin.mt.noLow')].join(SEP());
+    return `<div class="na-row fin-mat" data-fin-mat="${esc(m.id)}" data-state="${st}">
+      <span class="fin-ico${st === 'ok' ? '' : ` ${st}`}">${I('box')}</span>
+      <div class="fin-who"><button type="button" class="fin-name" data-fin="m-open" data-id="${esc(m.id)}"><bdi>${esc(m.name)}</bdi></button> ${matTags(m)}<small>${esc(facts)}</small>${pay ? `<small data-fin-mprice>${esc(priceLine(m))}</small>` : ''}</div>
+      <div class="fin-bal fin-mqty"><b data-fin-stock${st === 'neg' ? ' class="fin-neg"' : ''}>${esc(qtyText(m.stock, m.unit))}</b>${pay ? `<small data-fin-value>${esc(t('fin.mt.value', { amount: money(m.stockValue || 0) }))}</small>` : ''}</div>
+      <div class="na-acts">${m.archived ? '' : `<button class="btn btn-sm" type="button" data-fin="m-count" data-id="${esc(m.id)}" aria-label="${esc(t('fin.mt.countOf', { name: m.name }))}">${esc(t('fin.mt.count'))}</button><button class="btn btn-sm" type="button" data-fin="m-waste" data-id="${esc(m.id)}" aria-label="${esc(t('fin.mt.wasteOf', { name: m.name }))}">${esc(t('fin.mt.waste'))}</button>`}<button class="btn btn-sm" type="button" data-fin="m-open" data-id="${esc(m.id)}">${esc(t('fin.mt.open'))}</button></div>
+    </div>`;
+  }
+  function matChipsHtml() {
+    const n = matChipCounts((S.mat && S.mat.materials) || []);
+    return MAT_CHIPS.filter((c) => c === 'all' || c === 'low' || n[c] || S.matChip === c).map((c) => `<button type="button" class="na-chip${S.matChip === c ? ' on' : ''}" data-fin-mchip="${c}" aria-pressed="${S.matChip === c}">${esc(t(`fin.mt.chip.${c}`))} <small>${esc(P().num(n[c]))}</small></button>`).join('');
+  }
+  function matRowsHtml() {
+    const list = (S.mat && S.mat.materials) || [];
+    const pay = can('payables');
+    if (!list.length) return `<div class="na-empty" data-fin-nomats><b>${esc(t('fin.mt.none'))}</b>${esc(t(pay ? 'fin.mt.noneNote' : 'fin.mt.noneOps'))}</div>`;
+    const shown = filterMaterials(list, { q: S.matQ, chip: S.matChip });
+    if (!shown.length) return `<div class="na-empty">${esc(t('fin.mt.noMatch'))}</div>`;
+    return `<div class="na-list fin-mats">${shown.map((m) => matRow(m, pay)).join('')}</div>`;
+  }
+  /** A recipe's line: «مج سادة أبيض: ١ قطعة لكل قطعة». */
+  function partText(r) {
+    const m = matById(r.materialId);
+    return `${m ? m.name : '?'}: ${qtyText(r.qty, m && m.unit)} ${t(r.per === 'side' ? 'fin.rc.perSide' : 'fin.rc.perPiece')}`;
+  }
+  /** «المنتجات وخاماتها»: each product with a recipe and what one piece's materials cost today (Finance and Management). */
+  function recipesHtml() {
+    const d = S.mat;
+    const costs = d.recipeCosts || {};
+    const rows = Object.entries(d.recipes || {}).filter(([, r]) => r && r.length).map(([pid, r]) => ({ pid, r, name: prodName(pid) })).sort((a, b) => a.name.localeCompare(b.name));
+    const list = rows.map((x) => `<button type="button" class="na-row fin-jrow fin-rrow" data-fin="r-edit" data-id="${esc(x.pid)}" data-fin-recipe="${esc(x.pid)}">
+        <span class="fin-job-main"><b><bdi>${esc(x.name)}</bdi></b><small>${esc(x.r.map(partText).join(SEP()))}</small></span>
+        <span class="fin-rcost"><b class="fin-amt" data-fin-rcost>${esc(money(costs[x.pid] || 0))}</b><small>${esc(t(x.r.some((y) => y.per === 'side') ? 'fin.rc.costSide' : 'fin.rc.cost'))}</small></span>
+      </button>`).join('');
+    const has = liveMats().length > 0;
+    return `<div class="na-card fin-recipes" data-fin-recipes>
+      <div class="fin-st-head"><h2 class="na-h2">${esc(t('fin.rc.title'))}</h2>${has ? `<button type="button" class="btn btn-sm" data-fin="r-new">${I('plus')}${esc(t('fin.rc.new'))}</button>` : ''}</div>
+      <p class="muted small fin-card-note">${esc(t('fin.rc.note'))}</p>
+      ${rows.length ? `<div class="na-list fin-jobs fin-rlist">${list}</div>` : `<p class="muted fin-allpaid" data-fin-norecipes>${esc(t(has ? 'fin.rc.none' : 'fin.rc.noMats'))}</p>`}
+    </div>`;
+  }
+  function matHtml() {
+    const d = S.mat;
+    if (!d) return S.matErr ? `<p class="na-note bad">${esc(S.matErr)}</p>` : `<p class="na-loading">${esc(t('fin.loading'))}</p>`;
+    const pay = can('payables');
+    const live = liveMats();
+    const lowN = (d.low || []).length;
+    // (What is in stock is worth what its lots cost, a material no longer used included.)
+    const value = round2((d.materials || []).reduce((n, m) => n + (Number(m.stockValue) || 0), 0));
+    return `<div class="fin" data-fin-screen="materials">
+      <p class="fin-lead">${esc(t(pay ? 'fin.mt.lead' : 'fin.mt.leadOps'))}</p>
+      ${S.matErr ? `<p class="na-note bad">${esc(S.matErr)}</p>` : ''}
+      <div class="na-nums fin-tiles">${tile('count', P().num(live.length), t('fin.mt.t.count'))}${tile('low', P().num(lowN), t('fin.mt.t.low'), lowN ? 'warn' : '')}${pay ? tile('value', money(value), t('fin.mt.t.value')) : ''}</div>
+      <div class="na-toolbar fin-toolbar">
+        <label class="na-find">${I('search')}<input type="search" data-fin-mq value="${esc(S.matQ)}" placeholder="${esc(t('fin.mt.find'))}" aria-label="${esc(t('fin.mt.find'))}" autocomplete="off"></label>
+        <div class="na-chips" role="group" aria-label="${esc(t('fin.chips'))}" data-fin-mchips>${matChipsHtml()}</div>
+        <div class="fin-tb-acts">${live.length ? `<button type="button" class="btn${pay ? '' : ' btn-primary na-main'}" data-fin="m-count">${I('check')}${esc(t('fin.mt.count'))}</button><button type="button" class="btn" data-fin="m-waste">${esc(t('fin.mt.waste'))}</button>` : ''}${pay ? `<button type="button" class="btn btn-primary na-main" data-fin="m-new">${I('plus')}${esc(t('fin.mt.new'))}</button>` : ''}</div>
+      </div>
+      <div data-fin-mrows>${matRowsHtml()}</div>
+      ${pay ? recipesHtml() : ''}
+    </div>`;
+  }
+
+  // ---------- One material, beside the list ----------
+  let sheet = null;
+  const HISTORY_MAX = 60;
+  function suppliersCard(m) {
+    const r = priceRange(m);
+    const year = today().slice(0, 4);
+    const bills = (S.mat.lots || []).filter((l) => l.materialId === m.id && l.source === 'bill');
+    const c = (k) => esc(t(`fin.ms.c.${k}`));
+    const rows = (m.suppliers || []).slice().sort((a, b) => a.price - b.price).map((s) => {
+      const mine = bills.filter((l) => l.partyId === s.partyId);
+      const bought = round3(mine.filter((l) => String(l.date).startsWith(year)).reduce((n, l) => n + l.qty, 0));
+      const tg = !r || r.one ? '' : s.partyId === r.highest ? ` <span class="na-tag amber" data-fin-highest>${esc(t('fin.ms.highest'))}</span>` : s.partyId === r.cheapest ? ` <span class="na-tag green" data-fin-cheapest>${esc(t('fin.ms.cheapest'))}</span>` : '';
+      return `<tr data-fin-sup="${esc(s.partyId)}"><td><bdi>${esc(supName(s.partyId) || t('fin.md.unlisted'))}</bdi></td><td data-l="${c('price')}"><b>${esc(money(s.price))}</b>${tg}</td><td data-l="${c('last')}">${mine[0] ? esc(dayText(mine[0].date)) : '—'}</td><td data-l="${c('year')}">${bought > 0 ? esc(qtyText(bought, m.unit)) : '—'}</td></tr>`;
+    }).join('');
+    return `<section class="na-card" data-fin-sups><h3>${esc(t('fin.ms.suppliers'))}</h3>
+      ${rows ? `<table class="fin-table fin-suptable"><thead><tr><th>${c('supplier')}</th><th>${c('price')}</th><th>${c('last')}</th><th>${c('year')}</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="muted fin-allpaid">${esc(t('fin.ms.noSuppliers'))}</p>`}
+      <p class="na-note fin-rule" data-fin-rule>${esc(r ? t('fin.ms.rule', { price: perUnit(r.high, m.unit) }) : t('fin.ms.ruleNoPrice'))}</p>
+    </section>`;
+  }
+  /** What is in stock from each bill, in the order it is used (Finance and Management). */
+  function lotsCard(m) {
+    const rows = lotQueue(S.mat.lots, m.id).map((l, i) => {
+      const who = supName(l.partyId);
+      const what = l.source === 'count' ? t('fin.ms.lot.count') : who ? t('fin.ms.lot.bill', { name: who }) : t('fin.ms.lot.billNoName');
+      return `<div class="na-row fin-lot" data-fin-lot="${esc(l.id)}"><div><b><bdi>${esc(what)}</bdi></b>${i === 0 ? ` <span class="na-tag blue" data-fin-next>${esc(t('fin.ms.lot.next'))}</span>` : ''}<small>${esc([dayText(l.date), t('fin.ms.lot.left', { left: qtyNum(l.left), qty: qtyText(l.qty, m.unit) })].join(SEP()))}</small></div><b class="fin-amt" data-fin-lotprice>${esc(perUnit(l.unitCost, m.unit))}</b></div>`;
+    }).join('');
+    return `<section class="na-card" data-fin-lots><h3>${esc(t('fin.ms.lots'))}</h3>${rows ? `<div class="na-list fin-lots">${rows}</div>` : `<p class="muted fin-allpaid">${esc(t('fin.ms.noLots'))}</p>`}</section>`;
+  }
+  function historyCard(m, pay) {
+    const all = matHistory(m.id, S.mat);
+    const rows = all.slice(0, HISTORY_MAX).map((h) => {
+      let text;
+      let tg = '';
+      if (h.kind === 'use') text = h.orderNo ? t('fin.ms.h.use', { no: ltr(h.orderNo) }) : t('fin.ms.h.useNoNo');
+      else if (h.kind === 'waste') text = t('fin.ms.h.waste');
+      else if (h.kind === 'count') { text = t('fin.ms.h.count', { qty: qtyText(h.counted, m.unit) }); tg = diffTag(stockDiff(h.counted, round3(h.counted - h.qty)), m.unit); }
+      else { const who = supName(h.partyId); text = who ? t('fin.ms.lot.bill', { name: who }) : t('fin.ms.lot.billNoName'); }
+      if (h.owed > 1e-9) tg = `<span class="na-tag amber" data-fin-owedtag>${esc(t('fin.ms.h.owed', { qty: qtyText(h.owed, m.unit) }))}</span>`;
+      const money1 = !pay ? '' : h.kind === 'bill' ? (h.unitCost != null ? t('fin.ms.h.price', { price: perUnit(h.unitCost, m.unit) }) : '') : h.cost != null && h.cost > 0.004 ? t('fin.ms.h.cost', { amount: money(h.cost) }) : '';
+      const small = [whenText({ date: h.date, at: h.at }), byName(h.by), h.note, money1].filter(Boolean).join(SEP());
+      const dir = h.kind === 'count' ? 'count' : h.qty > 0 ? 'in' : 'out';
+      const cls = h.qty > 1e-9 ? 'fin-in-amt' : h.qty < -1e-9 ? 'fin-out-amt' : '';
+      return `<div class="na-row fin-move fin-hist" data-fin-hist="${esc(h.kind)}"><span class="fin-dir ${dir}">${I(dir === 'in' ? 'down' : dir === 'out' ? 'up' : 'check')}</span>
+        <div><b>${esc(text)}</b>${tg ? ` ${tg}` : ''}<small>${esc(small)}</small></div>
+        <b class="fin-amt ${cls}" data-fin-hqty>${esc(signed(h.qty))}</b></div>`;
+    }).join('');
+    return `<section class="na-card" data-fin-history><h3>${esc(t('fin.ms.history'))}</h3>${rows ? `<div class="na-list fin-moves">${rows}</div>` : `<p class="muted fin-allpaid">${esc(t('fin.ms.noHistory'))}</p>`}</section>`;
+  }
+  function sheetHtml(m) {
+    const pay = can('payables');
+    const st = matState(m);
+    const owed = owedOf(m.id, S.mat.moves);
+    const users = usedBy(m.id);
+    const dl = (rows) => `<dl class="fin-dl">${rows.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
+    const facts = dl([
+      [t('fin.ms.d.unit'), esc(unitName(m.unit))],
+      [t('fin.ms.d.low'), m.lowAt != null ? `${esc(qtyText(m.lowAt, m.unit))} <span class="muted small">(${esc(t('fin.ms.d.lowNote'))})</span>` : esc(t('fin.ms.d.noLow'))],
+      users.length ? [t('fin.ms.d.usedBy'), `<bdi>${esc(users.join(SEP()))}</bdi>`] : null,
+      m.note ? [t('fin.ms.d.note'), `<bdi>${esc(m.note)}</bdi>`] : null,
+    ]);
+    const acts = `${m.archived ? '' : `<button type="button" class="btn btn-primary" data-fin="m-count">${I('check')}${esc(t('fin.mt.count'))}</button><button type="button" class="btn" data-fin="m-waste">${esc(t('fin.mt.waste'))}</button>`}${pay ? `${m.archived ? '' : `<button type="button" class="btn" data-fin="m-bill">${I('file')}${esc(t('fin.ms.bill'))}</button>`}<button type="button" class="btn" data-fin="m-edit">${esc(t('fin.ms.edit'))}</button>` : ''}`;
+    return `<header class="fin-sheet-head"><div class="fin-sheet-h"><h2 id="fin-sheet-h"><bdi>${esc(m.name)}</bdi></h2> <span class="na-tag${st === 'neg' ? ' red' : ''}" data-fin-sheet-stock>${esc(qtyText(m.stock, m.unit))}</span> ${matTags(m)}</div>
+        <button type="button" class="btn btn-sm fin-x" data-fin="m-close" aria-label="${esc(t('fin.close'))}" title="${esc(t('fin.close'))}">${I('x')}</button></header>
+      <div class="fin-sheet-body">
+        ${owed > 1e-9 ? `<p class="na-note warn" data-fin-owed>${esc(t(pay ? 'fin.ms.owed' : 'fin.ms.owedOps', { qty: qtyText(owed, m.unit) }))}</p>` : ''}
+        <section class="na-card" data-fin-facts>${facts}</section>
+        ${pay ? suppliersCard(m) + lotsCard(m) : ''}
+        ${historyCard(m, pay)}
+      </div>
+      ${acts ? `<div class="fin-sheet-acts">${acts}</div>` : ''}`;
+  }
+  function drawSheet() {
+    if (!sheet) return;
+    const m = matById(S.matOpen);
+    if (!m) { closeSheet(false); return; }
+    const body = sheet.querySelector('.fin-sheet-body');
+    const top = body ? body.scrollTop : 0;
+    sheet.innerHTML = sheetHtml(m);
+    const nb = sheet.querySelector('.fin-sheet-body');
+    if (nb) nb.scrollTop = top;
+  }
+  function openSheet(id) {
+    if (!matById(id)) return;
+    closeSheet(false);
+    S.matOpen = id;
+    const dlg = document.createElement('dialog');
+    dlg.className = 'fin-dlg fin-sheet';
+    dlg.setAttribute('aria-labelledby', 'fin-sheet-h');
+    document.body.appendChild(dlg);
+    sheet = dlg;
+    dialogs++;
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeSheet(); });
+    dlg.addEventListener('click', caught(onSheetClick));
+    drawSheet();
+    dlg.showModal();
+    const x = dlg.querySelector('[data-fin="m-close"]');
+    if (x) x.focus();
+  }
+  function closeSheet(refocus = true) {
+    if (!sheet) return;
+    const dlg = sheet;
+    const id = S.matOpen;
+    sheet = null;
+    S.matOpen = null;
+    dialogs = Math.max(0, dialogs - 1);
+    try { dlg.close(); } catch (e) { /* closed */ }
+    dlg.remove();
+    const back = refocus && id && matRoot() && matRoot().querySelector(`[data-fin-mat="${CSS.escape(id)}"] .fin-name`);
+    if (back) back.focus();
+  }
+
+  // ---------- Drawing and reading the tab ----------
+  const sigMat = () => JSON.stringify([P().lang, S.mat, S.matErr, S.matChip, can('payables')]);
+  function renderMat() {
+    const box = matRoot();
+    if (!box) return;
+    if (!can('stock')) { box.innerHTML = ''; closeSheet(false); return; }
+    box.innerHTML = matHtml();
+    drawn.mat = sigMat();
+    drawSheet();
+  }
+  async function loadMat() {
+    try {
+      S.mat = await o.api('/api/admin/materials');
+      S.matErr = '';
+    } catch (e) {
+      if (e.status === 401 || e.ownerOnly) throw e;
+      S.matErr = e.message || t('fin.loadFailed');
+    }
+  }
+  async function matChanged() {
+    await loadMat();
+    renderMat();
+  }
+
+  // ---------- Counts and waste (Operations and Finance) ----------
+  /** A count: the quantity really found. A shortage is taken as waste (oldest lot first); anything over comes in. */
+  async function stockCountDialog(materialId) {
+    const live = liveMats();
+    if (!live.length) return;
+    const first = live.some((m) => m.id === materialId) ? materialId : live.length === 1 ? live[0].id : '';
+    const r = await modal({
+      title: t('fin.mc.title'),
+      note: t('fin.mc.note'),
+      fields: [
+        { key: 'materialId', label: t('fin.mc.material'), type: 'select', value: first, options: matOptions(live, !first) },
+        { key: 'counted', label: t('fin.mc.counted'), type: 'amount' },
+        { key: 'note', label: t('fin.pay.note'), type: 'textarea', maxlength: 200 },
+      ],
+      focus: first ? 'counted' : '',
+      ok: t('fin.mc.save'),
+      live: (v) => {
+        const m = live.find((x) => x.id === v.materialId);
+        if (!m) return {};
+        const book = `<p class="muted small fin-after" data-fin-book>${esc(t('fin.mc.book', { qty: qtyText(m.stock, m.unit) }))}</p>`;
+        const n = qtyOf(v.counted, { min: 0 });
+        if (n === undefined) return { html: book };
+        return { html: `${book}<p class="fin-after" data-fin-diff>${diffTag(stockDiff(n, m.stock), m.unit)}</p>` };
+      },
+      submit: async (v) => {
+        if (!v.materialId) return { error: t('fin.mc.e.material'), field: 'materialId' };
+        const n = qtyOf(v.counted, { min: 0 });
+        if (n === undefined) return { error: t('fin.mc.e.qty'), field: 'counted' };
+        const note = String(v.note || '').trim();
+        await send('/api/admin/stock/count', 'POST', { materialId: v.materialId, counted: n, ...(note ? { note } : {}) });
+        return 'saved';
+      },
+    });
+    // (The numbers redrawn first, then "saved": what is said is what is on the screen.)
+    if (r) await matChanged();
+    if (r === 'saved') toast(t('fin.mc.saved'));
+  }
+  /** Waste: spoiled, broken or used for a test print; it comes out of stock (below zero is fine: never a block). */
+  async function wasteDialog(materialId) {
+    const live = liveMats();
+    if (!live.length) return;
+    const first = live.some((m) => m.id === materialId) ? materialId : live.length === 1 ? live[0].id : '';
+    const r = await modal({
+      title: t('fin.mw.title'),
+      note: t('fin.mw.note'),
+      fields: [
+        { key: 'materialId', label: t('fin.mc.material'), type: 'select', value: first, options: matOptions(live, !first) },
+        { key: 'qty', label: t('fin.mw.qty'), type: 'amount' },
+        { key: 'note', label: t('fin.mw.why'), type: 'textarea', maxlength: 200, placeholder: t('fin.mw.whyPh') },
+      ],
+      focus: first ? 'qty' : '',
+      ok: t('fin.mw.save'),
+      live: (v) => {
+        const m = live.find((x) => x.id === v.materialId);
+        const n = qtyOf(v.qty);
+        if (!m || n === undefined) return {};
+        const after = round3(m.stock - n);
+        return { html: `<p class="muted small fin-after" data-fin-wafter>${esc(t('fin.mw.after', { qty: qtyText(after, m.unit) }))}</p>${after < -1e-9 ? `<p class="na-note warn" data-fin-wneg>${esc(t('fin.mw.neg'))}</p>` : ''}` };
+      },
+      submit: async (v) => {
+        if (!v.materialId) return { error: t('fin.mc.e.material'), field: 'materialId' };
+        const n = qtyOf(v.qty);
+        if (n === undefined) return { error: t('fin.mw.e.qty'), field: 'qty' };
+        const note = String(v.note || '').trim();
+        await send('/api/admin/stock/waste', 'POST', { materialId: v.materialId, qty: n, ...(note ? { note } : {}) });
+        return 'saved';
+      },
+    });
+    if (r) await matChanged();
+    if (r === 'saved') toast(t('fin.mw.saved'));
+  }
+
+  // ---------- A material's details and prices; a product's recipe (Finance and Management) ----------
+  async function materialDialog(m) {
+    const d = S.mat;
+    if (!d || !can('payables')) return;
+    const parties = d.suppliers || [];
+    const named = (kind) => parties.filter((p) => p.kind === kind).sort((a, b) => String(a.name).localeCompare(String(b.name))).map((p) => ({ v: p.id, label: p.name }));
+    const partyOpts = (own) => {
+      const opts = [{ v: '', label: t('fin.b.pick') }];
+      const sup = named('supplier');
+      const house = named('house');
+      if (sup.length) opts.push({ group: t('fin.b.groupSup'), options: sup });
+      if (house.length) opts.push({ group: t('fin.b.groupHouse'), options: house });
+      // (A supplier archived since: still the row's own.)
+      if (own && !parties.some((p) => p.id === own)) opts.push({ v: own, label: t('fin.md.unlisted') });
+      return opts;
+    };
+    let n = 0;
+    const supRow = (s) => {
+      const i = n++;
+      const del = esc(t('fin.md.delSup', { n: i + 1 }));
+      return `<div class="fin-sup-row" data-row="${i}">${fieldHtml({ key: `sup-${i}`, label: t('fin.md.supplier'), type: 'select', value: s ? s.partyId : '', options: partyOpts(s && s.partyId) })}${fieldHtml({ key: `price-${i}`, label: t('fin.md.price'), type: 'amount', value: s ? String(s.price) : '' })}<button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button></div>`;
+    };
+    const read = (v, dlg) => ({
+      name: v.name, unit: v.unit, lowAt: v.lowAt, note: v.note, archived: v.archived === true,
+      suppliers: [...dlg.querySelectorAll('.fin-sup-row')].map((row) => ({ partyId: v[`sup-${row.dataset.row}`] || '', price: v[`price-${row.dataset.row}`] || '' })),
+    });
+    const body = `${fieldHtml({ key: 'name', label: t('fin.md.name'), value: m ? m.name : '', maxlength: 80, placeholder: t('fin.md.namePh') })}
+      ${fieldHtml({ row: [{ key: 'unit', label: t('fin.md.unit'), type: 'select', value: m ? m.unit : 'piece', options: UNITS.map((u) => ({ v: u, label: unitName(u) })) }, { key: 'lowAt', label: t('fin.md.low'), type: 'amount', value: m && m.lowAt != null ? String(m.lowAt) : '' }] })}
+      <p class="muted small fin-dlg-hint">${esc(t('fin.md.lowHint'))}</p>
+      <fieldset class="fin-sups-in"><legend>${esc(t('fin.md.suppliers'))}</legend>${parties.length ? '' : `<p class="na-note warn" data-fin-noparties>${esc(t('fin.md.noParties'))}</p>`}
+        <div data-rows>${(m && m.suppliers && m.suppliers.length ? m.suppliers : [null]).map(supRow).join('')}</div>
+        <button type="button" class="btn btn-sm fin-add" data-fin-addrow>${I('plus')}${esc(t('fin.md.addSup'))}</button></fieldset>
+      ${fieldHtml({ key: 'note', label: t('fin.md.note'), type: 'textarea', maxlength: 200, value: (m && m.note) || '' })}
+      ${m ? fieldHtml({ key: 'archived', label: t('fin.md.archived'), type: 'check', value: Boolean(m.archived) }) : ''}`;
+    const r = await modal({
+      title: m ? t('fin.md.titleEdit', { name: m.name }) : t('fin.md.titleNew'),
+      body,
+      wide: true,
+      ok: t('fin.md.save'),
+      onClick: (ev, x) => {
+        const rows = x.form.querySelector('[data-rows]');
+        if (ev.target.closest('[data-fin-addrow]')) {
+          rows.insertAdjacentHTML('beforeend', supRow(null));
+          const sel = rows.querySelector('.fin-sup-row:last-child select');
+          if (sel) sel.focus();
+          x.refresh();
+          return;
+        }
+        const del = ev.target.closest('[data-fin-delrow]');
+        if (!del) return;
+        del.closest('.fin-sup-row').remove();
+        if (!rows.querySelector('.fin-sup-row')) rows.insertAdjacentHTML('beforeend', supRow(null));
+        x.refresh();
+      },
+      live: (v, dlg) => {
+        const listed = read(v, dlg).suppliers.map((s) => ({ partyId: s.partyId, price: amountOf(String(s.price).trim(), { min: 0 }) })).filter((s) => s.partyId && s.price !== undefined);
+        const pr = priceRange({ suppliers: listed });
+        return { html: pr ? `<p class="muted small fin-after" data-fin-range>${esc(t('fin.md.range', { price: perUnit(pr.high, v.unit) }))}</p>` : '' };
+      },
+      submit: async (v, dlg) => {
+        const c = checkMaterial(read(v, dlg));
+        if (c.error) return { error: t(c.error, c.n ? { n: c.n } : undefined), field: rowField(c.field, [...dlg.querySelectorAll('.fin-sup-row')]) };
+        const saved = m ? await send(`/api/admin/materials/${encodeURIComponent(m.id)}`, 'PUT', c.body) : await send('/api/admin/materials', 'POST', c.body);
+        return { saved };
+      },
+    });
+    // (The list redrawn first, then "saved": what is said is what is on the screen.)
+    if (r && r.saved) { await matChanged(); toast(t('fin.md.saved')); }
+  }
+  /** What one piece of a product uses (per piece, or per printed side); saving sends the whole recipe. */
+  async function recipeDialog(productId) {
+    const d = S.mat;
+    if (!d || !can('payables')) return;
+    const mats = d.materials || [];
+    const live = liveMats();
+    const cur = productId ? (d.recipes || {})[productId] || [] : [];
+    const perOpts = [{ v: 'piece', label: t('fin.rc.p.piece') }, { v: 'side', label: t('fin.rc.p.side') }];
+    const matOpts = (own) => {
+      const opts = matOptions(live, true);
+      const m = own && mats.find((x) => x.id === own);
+      if (m && m.archived) opts.push({ v: m.id, label: `${m.name} (${t('fin.mt.archived')})` });
+      return opts;
+    };
+    let n = 0;
+    const row = (x) => {
+      const i = n++;
+      const del = esc(t('fin.rc.del', { n: i + 1 }));
+      return `<div class="fin-rc-row" data-row="${i}">${fieldHtml({ key: `mat-${i}`, label: t('fin.rc.material'), type: 'select', value: x ? x.materialId : '', options: matOpts(x && x.materialId) })}${fieldHtml({ key: `qty-${i}`, label: t('fin.rc.qty'), type: 'amount', value: x ? String(x.qty) : '1' })}${fieldHtml({ key: `per-${i}`, label: t('fin.rc.per'), type: 'select', value: x ? x.per : 'piece', options: perOpts })}<button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button></div>`;
+    };
+    const read = (v, dlg) => [...dlg.querySelectorAll('.fin-rc-row')].map((el) => ({ materialId: v[`mat-${el.dataset.row}`] || '', qty: v[`qty-${el.dataset.row}`], per: v[`per-${el.dataset.row}`] }));
+    const products = (d.products || []).filter((p) => !((d.recipes || {})[p.id] || []).length).map((p) => ({ v: p.id, label: P().tr(p.name) })).sort((a, b) => a.label.localeCompare(b.label));
+    const r = await modal({
+      title: productId ? t('fin.rc.titleEdit', { product: prodName(productId) }) : t('fin.rc.titleNew'),
+      wide: true,
+      body: `${productId ? '' : fieldHtml({ key: 'productId', label: t('fin.rc.product'), type: 'select', value: '', options: [{ v: '', label: t('fin.b.pick') }, ...products] })}
+        <div class="fin-rc-rows" data-rows>${(cur.length ? cur : [null]).map(row).join('')}</div>
+        <button type="button" class="btn btn-sm fin-add" data-fin-addrow>${I('plus')}${esc(t('fin.rc.add'))}</button>`,
+      ok: t('fin.rc.save'),
+      onClick: (ev, x) => {
+        const rows = x.form.querySelector('[data-rows]');
+        if (ev.target.closest('[data-fin-addrow]')) {
+          rows.insertAdjacentHTML('beforeend', row(null));
+          const sel = rows.querySelector('.fin-rc-row:last-child select');
+          if (sel) sel.focus();
+          x.refresh();
+          return;
+        }
+        const del = ev.target.closest('[data-fin-delrow]');
+        if (!del) return;
+        del.closest('.fin-rc-row').remove();
+        if (!rows.querySelector('.fin-rc-row')) rows.insertAdjacentHTML('beforeend', row(null));
+        x.refresh();
+      },
+      live: (v, dlg) => {
+        const ok = read(v, dlg).map((x) => ({ materialId: x.materialId, qty: qtyOf(x.qty, { min: 0.001, max: 1e5 }), per: x.per })).filter((x) => x.materialId && x.qty !== undefined);
+        if (!ok.length) return { html: productId ? `<p class="muted small fin-after" data-fin-rcempty>${esc(t('fin.rc.empty'))}</p>` : '' };
+        const one = recipeSums(ok, mats, d.lots, { sides: 1 }).total;
+        const extra = round2(recipeSums(ok, mats, d.lots, { sides: 2 }).total - one);
+        return { html: `<p class="fin-after" data-fin-rctoday><b>${esc(t('fin.rc.today', { amount: money(one) }))}</b>${extra > 0.004 ? ` <span class="muted small">${esc(t('fin.rc.extraSide', { amount: money(extra) }))}</span>` : ''}</p>` };
+      },
+      submit: async (v, dlg) => {
+        const pid = productId || v.productId;
+        if (!pid) return { error: t('fin.rc.e.product'), field: 'productId' };
+        const els = [...dlg.querySelectorAll('.fin-rc-row')];
+        const c = checkRecipe(read(v, dlg), mats);
+        if (c.error) return { error: t(c.error, { n: c.n }), field: rowField(c.field, els) };
+        if (!productId && !c.recipe.length) return { error: t('fin.rc.e.none'), field: rowField('mat-0', els) };
+        await send(`/api/admin/recipes/${encodeURIComponent(pid)}`, 'PUT', { recipe: c.recipe });
+        return { pid };
+      },
+    });
+    if (r && r.pid) { await matChanged(); toast(t('fin.rc.saved', { product: prodName(r.pid) })); }
+  }
+  /** «فاتورة شراء» from a material: the bill form (in «الموردين والمطابع») with the material on its first line. */
+  async function billForMaterial(id) {
+    const m = matById(id);
+    if (!m || !can('payables')) return;
+    // (The suppliers' list read afresh: it carries the materials a bill's line can name, this one included.)
+    await loadList();
+    closeSheet(false);
+    // (The supplier who lists it, when only one does; else chosen on the bill.)
+    const only = (m.suppliers || []).length === 1 ? m.suppliers[0].partyId : '';
+    S.view = 'list';
+    startBill(only);
+    S.billBack = 'materials';
+    const line = { ...newLine(), materialId: id, text: m.name, unit: unitWord(m.unit), unitAuto: true };
+    const p = listedPrice(billMaterial(id) || m, S.bill.partyId);
+    if (p != null) Object.assign(line, { price: String(p), priceAuto: true });
+    S.bill.lines = [line];
+    if (o.go) await o.go({ tab: 'parties' });
+    const q = root() && root().querySelector('[data-fin-bill] [data-l="qty"][data-i="0"]');
+    if (q) q.focus();
+  }
+  async function onMatClick(e) {
+    const chip = e.target.closest('[data-fin-mchip]');
+    if (chip) {
+      S.matChip = chip.dataset.finMchip;
+      matRoot().querySelector('[data-fin-mchips]').innerHTML = matChipsHtml();
+      matRoot().querySelector('[data-fin-mrows]').innerHTML = matRowsHtml();
+      return;
+    }
+    const b = e.target.closest('[data-fin]');
+    if (!b || !S.mat) return;
+    const act = b.dataset.fin;
+    const id = b.dataset.id || '';
+    if (act === 'm-open') return openSheet(id);
+    if (act === 'm-count') return stockCountDialog(id);
+    if (act === 'm-waste') return wasteDialog(id);
+    if (act === 'm-new') return materialDialog(null);
+    if (act === 'r-new') return recipeDialog(null);
+    if (act === 'r-edit') return recipeDialog(id);
+  }
+  async function onSheetClick(e) {
+    const b = e.target.closest('[data-fin]');
+    if (!b || !sheet) return;
+    const id = S.matOpen;
+    const act = b.dataset.fin;
+    if (act === 'm-close') return closeSheet();
+    if (act === 'm-count') return stockCountDialog(id);
+    if (act === 'm-waste') return wasteDialog(id);
+    if (act === 'm-edit') return materialDialog(matById(id));
+    if (act === 'm-bill') return billForMaterial(id);
+  }
+
   // ==================== Wiring ====================
   async function onPartiesClick(e) {
     const chip = e.target.closest('[data-fin-chip]');
@@ -1600,6 +2334,7 @@ window.AdminFinance = (() => {
       const back = S.billBack;
       S.bill = null;
       S.billErr = null;
+      if (back === 'materials') return leaveBillFor('materials');
       if (back === 'account' && S.partyId) return openAccount(S.partyId);
       return backToList();
     }
@@ -1664,6 +2399,15 @@ window.AdminFinance = (() => {
       });
     }
     if (cr) cr.addEventListener('click', caught(onCashClick));
+    const mr = matRoot();
+    if (mr) {
+      mr.addEventListener('click', caught(onMatClick));
+      mr.addEventListener('input', (e) => {
+        if (!e.target.matches('[data-fin-mq]')) return;
+        S.matQ = e.target.value;
+        mr.querySelector('[data-fin-mrows]').innerHTML = matRowsHtml();
+      });
+    }
     // The menu's «الموردين والمطابع» pressed while an account or a bill is open: back to the list (before admin.js shows it).
     document.addEventListener('click', (e) => {
       const m = e.target.closest && e.target.closest('[data-tab="parties"], [data-go="parties"]');
@@ -1685,6 +2429,14 @@ window.AdminFinance = (() => {
       if (auto && sigCash() === drawn.cash) return;
       return renderCash();
     }
+    if (tab === 'materials') {
+      if (!can('stock')) return renderMat();
+      // (A dialog or the material beside the list open, the search being typed in: the refresh leaves it as it is.)
+      if (auto && (dialogs || typingIn(matRoot()))) return;
+      await loadMat();
+      if (auto && sigMat() === drawn.mat) return;
+      return renderMat();
+    }
     if (!can('payables')) return renderParties();
     // (A form being filled in, a dialog open, a box being typed in: the refresh leaves the page as it is.)
     if (auto && (dialogs || S.view === 'bill' || typingIn(root()))) return;
@@ -1702,16 +2454,20 @@ window.AdminFinance = (() => {
     show,
     onLang(tab) {
       if (tab === 'cash') { if (S.cash || S.cashErr) renderCash(); return; }
+      if (tab === 'materials') { if (S.mat || S.matErr) renderMat(); return; }
       if (S.parties || S.account || S.err) renderParties();
     },
     reset() {
-      Object.assign(S, { parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE });
+      Object.assign(S, { parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE, mat: null, matErr: '', matQ: '', matChip: 'all', matOpen: null });
       drawn.parties = '';
       drawn.cash = '';
+      drawn.mat = '';
       document.querySelectorAll('dialog.fin-dlg').forEach((d) => { try { d.close(); } catch (e) { /* closed */ } d.remove(); });
       dialogs = 0;
+      sheet = null;
       if (root()) root().innerHTML = '';
       if (cashRoot()) cashRoot().innerHTML = '';
+      if (matRoot()) matRoot().innerHTML = '';
       const dash = $('dash');
       if (dash) dash.classList.remove('fin-inner');
     },

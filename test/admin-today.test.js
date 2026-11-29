@@ -123,8 +123,9 @@ test('Today: each role gets only what its screens open', async () => {
 
   // Management (the shared emergency sign-in): everything, no name, no "my requests".
   assert.strictEqual(o.name, null);
-  assert.deepStrictEqual(sorted(o), ['counts', 'date', 'latest', 'money', 'name']);
-  assert.deepStrictEqual(sorted(o.counts), [...ORDER_COUNTS, 'review', 'transfers', 'unpaidOrders', 'approvals', 'noCosts', 'productsLive', 'noPhoto', 'designs', 'pausedDesigns'].sort());
+  // (The finance panel, part 4: overdue suppliers, jobs without a price, low stock; cashNow only once the cash book started.)
+  assert.deepStrictEqual(sorted(o), ['counts', 'date', 'latest', 'money', 'name', 'payables']);
+  assert.deepStrictEqual(sorted(o.counts), [...ORDER_COUNTS, 'review', 'transfers', 'unpaidOrders', 'approvals', 'noCosts', 'productsLive', 'noPhoto', 'designs', 'pausedDesigns', 'billsOverdue', 'jobsUnpriced', 'lowStock'].sort());
   assert.deepStrictEqual(sorted(o.money), ['expenses', 'net', 'paid', 'rough', 'unpaid']);
   assert.ok(o.latest.length >= 1 && o.latest.length <= 6);
   assert.deepStrictEqual(sorted(o.latest[0]), [...ROW, 'total'].sort());
@@ -134,8 +135,8 @@ test('Today: each role gets only what its screens open', async () => {
 
   // Finance: orders with amounts, payments, money; no Review, no products or designs, no approvals to decide.
   assert.strictEqual(f.name, 'Heba');
-  assert.deepStrictEqual(sorted(f), ['counts', 'date', 'latest', 'mine', 'money', 'name']);
-  assert.deepStrictEqual(sorted(f.counts), [...ORDER_COUNTS, 'transfers', 'unpaidOrders', 'myPending', 'noCosts'].sort());
+  assert.deepStrictEqual(sorted(f), ['counts', 'date', 'latest', 'mine', 'money', 'name', 'payables']);
+  assert.deepStrictEqual(sorted(f.counts), [...ORDER_COUNTS, 'transfers', 'unpaidOrders', 'myPending', 'noCosts', 'billsOverdue', 'jobsUnpriced', 'lowStock'].sort());
   assert.ok(!('review' in f.counts), 'no Review for Finance');
   assert.deepStrictEqual(sorted(f.latest[0]), [...ROW, 'total'].sort());
   assert.deepStrictEqual(f.money, o.money, 'the same month in the same Accounts');
@@ -143,7 +144,7 @@ test('Today: each role gets only what its screens open', async () => {
   // Operations: orders and Review, never an amount, a payment count or money.
   assert.strictEqual(p.name, 'Karim');
   assert.deepStrictEqual(sorted(p), ['counts', 'date', 'latest', 'mine', 'name']);
-  assert.deepStrictEqual(sorted(p.counts), [...ORDER_COUNTS, 'review', 'myPending'].sort());
+  assert.deepStrictEqual(sorted(p.counts), [...ORDER_COUNTS, 'review', 'myPending', 'lowStock'].sort(), 'Operations: low stock (a count), no money');
   for (const k of ['transfers', 'unpaidOrders', 'noCosts', 'approvals']) assert.ok(!(k in p.counts), `no ${k} for Operations`);
   assert.strictEqual(p.money, undefined);
   assert.ok(p.latest.length >= 1);

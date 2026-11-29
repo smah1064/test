@@ -2,7 +2,9 @@
 
 // The finance panel's screens (public/js/admin-finance.js, owner's plan 29 Nov 2026): the pure helpers the page uses
 // (amounts typed in any digits, a bill's sums and checks, what a payment settles, the statement's periods, an account's
-// state in the list, the list's search and chips, the cash book's lines), and its words (public/js/i18n-admin-finance.js):
+// state in the list, the list's search and chips, the cash book's lines; part 3: quantities, the materials list, listed
+// prices, a recipe's cost today and a material's movements as the server counts them, the material, recipe and bill-line
+// checks), and its words (public/js/i18n-admin-finance.js):
 // both languages, the same {placeholders}, Egyptian Arabic, «الإدارة» / "Management", never «محل», no "·" by a digit.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -258,6 +260,146 @@ test('a house\'s jobs: where each is (an item sent again is back from its earlie
   assert.strictEqual(H.needsPrice({ kind: 'supplier', unpriced: 1 }), false);
 });
 
+// ---------- Materials and stock (part 3) ----------
+const stock = require('../src/stock');
+test('quantities: up to 3 decimals in any digits, as the server reads them (0.25 m of film)', () => {
+  assert.strictEqual(H.qtyOf('٢٫٥'), 2.5);
+  assert.strictEqual(H.qtyOf('0.25'), 0.25);
+  assert.strictEqual(H.qtyOf('1,200'), 1200);
+  assert.strictEqual(H.qtyOf('0.0001'), undefined);
+  assert.strictEqual(H.qtyOf('0'), undefined);
+  assert.strictEqual(H.qtyOf('0', { min: 0 }), 0);
+  assert.strictEqual(H.qtyOf(''), undefined);
+  for (const v of ['٢٫٥', '0.25', '1,200', '57', '0.001', '0.0001', '-3', 'abc', '', '٥٠', 12.3456]) assert.strictEqual(H.qtyOf(v), stock.qtyOf(v), String(v));
+  for (const v of ['0', '٠', '12']) assert.strictEqual(H.qtyOf(v, { min: 0 }), stock.qtyOf(v, { min: 0 }), v);
+});
+
+const MATS = [
+  { id: 'mug', name: 'مج سادة أبيض ١١ أونص', unit: 'piece', lowAt: 50, stock: 342, low: false, suppliers: [{ partyId: 's1', price: 35.6 }, { partyId: 's2', price: 32 }, { partyId: 's3', price: 33.5 }] },
+  { id: 'tee', name: 'تيشيرت أسود M سادة', unit: 'piece', lowAt: 20, stock: 18, low: true, suppliers: [{ partyId: 's4', price: 95 }] },
+  { id: 'film', name: 'فيلم DTF ٥٦ سم', unit: 'meter', lowAt: null, stock: -3, low: false, suppliers: [] },
+  { id: 'ink', name: 'حبر DTG أبيض', unit: 'liter', lowAt: 3, stock: -1, low: true, suppliers: [] },
+  { id: 'old', name: 'Old box', unit: 'piece', lowAt: 10, stock: 2, low: true, archived: true, suppliers: [] },
+];
+test('the materials list: below zero first, then low, then by name; chips; search in any digits; archived apart', () => {
+  assert.deepStrictEqual(MATS.map(H.matState), ['ok', 'low', 'neg', 'neg', 'low']);
+  assert.deepStrictEqual(H.filterMaterials(MATS).map((m) => m.id), ['ink', 'film', 'tee', 'mug']);
+  assert.deepStrictEqual(H.filterMaterials(MATS, { chip: 'low' }).map((m) => m.id), ['ink', 'tee'], 'the server\'s low (at or under its level), archived left out');
+  assert.deepStrictEqual(H.filterMaterials(MATS, { chip: 'neg' }).map((m) => m.id), ['ink', 'film']);
+  assert.deepStrictEqual(H.filterMaterials(MATS, { chip: 'archived' }).map((m) => m.id), ['old']);
+  assert.deepStrictEqual(H.filterMaterials(MATS, { q: 'مج ١١' }).map((m) => m.id), ['mug']);
+  assert.deepStrictEqual(H.filterMaterials(MATS, { q: 'dtf 56' }).map((m) => m.id), ['film'], 'Arabic digits found with 0-9');
+  assert.deepStrictEqual(H.matChipCounts(MATS), { all: 4, low: 2, neg: 2, archived: 1 });
+});
+
+test('listed prices: the cheapest and the highest (the one used with no stock), whose they are; a supplier\'s own', () => {
+  assert.deepStrictEqual(H.priceRange(MATS[0]), { low: 32, high: 35.6, cheapest: 's2', highest: 's1', one: false });
+  assert.strictEqual(H.priceRange(MATS[1]).one, true);
+  assert.strictEqual(H.priceRange(MATS[2]), null);
+  assert.strictEqual(H.listedPrice(MATS[0], 's3'), 33.5);
+  assert.strictEqual(H.listedPrice(MATS[0], 'nobody'), null);
+  assert.strictEqual(H.listedPrice(null, 's1'), null);
+});
+
+/** The server's data as GET /api/admin/materials sends it: the materials with their stock, the lots newest first. */
+function asSent(db) {
+  const materials = db.materials.map((m) => ({ ...m, stock: stock.stockOf(db, m.id).qty, stockValue: stock.stockOf(db, m.id).value }));
+  const lots = (db.stockLots || []).filter((l) => !l.void).slice().reverse().map((l) => ({ id: l.id, materialId: l.materialId, qty: l.qty, left: l.left, unitCost: l.unitCost, date: l.date, source: l.source, ...(l.partyId ? { partyId: l.partyId } : {}) }));
+  return { materials, lots, moves: (db.stockMoves || []).slice().reverse(), counts: (db.stockCounts || []).slice().reverse() };
+}
+test('a product\'s materials today, as the server counts them: first in first out, else the highest listed price, else the last paid', () => {
+  let k = 0;
+  const id = () => `x${++k}`;
+  const at = (m) => `2026-11-29T10:${String(m).padStart(2, '0')}:00Z`;
+  const db = {
+    materials: [
+      { id: 'mug', name: 'Blank mug', unit: 'piece', suppliers: [{ partyId: 's1', price: 35 }, { partyId: 's2', price: 36 }] },
+      { id: 'film', name: 'DTF film', unit: 'meter', suppliers: [] },
+      { id: 'bag', name: 'Bag', unit: 'piece', suppliers: [{ partyId: 's1', price: 3 }] },
+    ],
+  };
+  // (Lots of one day out of order on purpose: the later bill first in the list.)
+  stock.addLot(db, { materialId: 'mug', qty: 10, unitCost: 34, date: '2026-11-05', source: 'bill', partyId: 's1', at: at(1), id: id() });
+  stock.addLot(db, { materialId: 'mug', qty: 10, unitCost: 33, date: '2026-11-01', source: 'bill', partyId: 's2', at: at(2), id: id() });
+  stock.addLot(db, { materialId: 'film', qty: 2, unitCost: 120, date: '2026-11-01', source: 'bill', at: at(3), id: id() });
+  stock.consume(db, { materialId: 'film', qty: 3, kind: 'use', date: '2026-11-02', at: at(4), id: id() });
+  const recipe = [{ materialId: 'mug', qty: 1, per: 'piece' }, { materialId: 'film', qty: 0.3, per: 'side' }, { materialId: 'bag', qty: 1, per: 'piece' }];
+  db.recipes = { mug: recipe };
+  const sent = asSent(db);
+  assert.deepStrictEqual(H.lotQueue(sent.lots, 'mug').map((l) => l.unitCost), [33, 34], 'the oldest day first');
+  assert.strictEqual(H.unitCostNow(sent.materials[0], sent.lots), 33);
+  assert.strictEqual(H.unitCostNow(sent.materials[1], sent.lots), 120, 'none in stock, nothing listed: the last price paid');
+  assert.strictEqual(H.unitCostNow(sent.materials[2], sent.lots), 3, 'nothing ever bought: the listed price');
+  for (const sides of [1, 2]) {
+    const mine = H.recipeSums(recipe, sent.materials, sent.lots, { sides });
+    const server = stock.recipeCost(db, 'mug', { sides });
+    assert.strictEqual(mine.total, server.total, `${sides} sides`);
+    assert.deepStrictEqual(mine.parts, plain(server.parts));
+  }
+  assert.strictEqual(H.owedOf('film', sent.moves), 1, 'one metre taken with none in stock');
+  // A count and waste, and their history, newest first; a count's own stock move is said by the count.
+  stock.countStock(db, { materialId: 'mug', counted: 18, date: '2026-11-06', at: at(5), id: 'c1', by: 'Omar' });
+  stock.consume(db, { materialId: 'mug', qty: 1, kind: 'waste', date: '2026-11-07', at: at(6), id: 'w1', note: 'broken' });
+  stock.consume(db, { materialId: 'mug', qty: 2, kind: 'use', date: '2026-11-07', at: at(7), id: 'u1', orderNo: 'POD-1044', itemId: 'i1' });
+  const h = H.matHistory('mug', asSent(db));
+  assert.deepStrictEqual(h.map((x) => [x.kind, x.qty]), [['use', -2], ['waste', -1], ['count', -2], ['bill', 10], ['bill', 10]]);
+  assert.deepStrictEqual([h[0].orderNo, h[1].note, h[2].counted, h[2].by], ['POD-1044', 'broken', 18, 'Omar']);
+  assert.deepStrictEqual(h.slice(3).map((x) => x.date), ['2026-11-05', '2026-11-01']);
+  assert.deepStrictEqual(H.matHistory('nothing', asSent(db)), []);
+});
+
+test('a count against what is recorded: short, over or matching', () => {
+  assert.deepStrictEqual(H.stockDiff(57, 60), { key: 'short', diff: -3 });
+  assert.deepStrictEqual(H.stockDiff(5, -3), { key: 'over', diff: 8 }, 'counted after taking with no stock');
+  assert.deepStrictEqual(H.stockDiff(2.5, 2.5), { key: 'match', diff: 0 });
+  assert.deepStrictEqual(H.stockDiff(0.3, 0.1), { key: 'over', diff: 0.2 });
+});
+
+test('a material checked before it is sent: the server\'s own reading; rows left empty dropped; the first problem with its row', () => {
+  const parties = [{ id: 's1' }, { id: 's2' }];
+  const d = { name: '  مج  سادة ', unit: 'piece', lowAt: '٥٠', note: ' ', suppliers: [{ partyId: 's1', price: '٣٥٫٦' }, { partyId: '', price: '' }, { partyId: 's2', price: '32' }] };
+  const ok = H.checkMaterial(d);
+  assert.deepStrictEqual(ok.body, { name: 'مج سادة', unit: 'piece', lowAt: 50, suppliers: [{ partyId: 's1', price: 35.6 }, { partyId: 's2', price: 32 }] });
+  assert.deepStrictEqual(plain(stock.cleanMaterial(ok.body, { parties }).material), ok.body, 'the server keeps it as sent');
+  assert.strictEqual(H.checkMaterial({ ...d, lowAt: '' }).body.lowAt, null, 'no warning level');
+  assert.strictEqual(H.checkMaterial({ ...d, archived: true, note: 'x' }).body.archived, true);
+  const bad = (x) => { const r = H.checkMaterial({ ...d, ...x }); return [r.error, r.n, r.field]; };
+  assert.deepStrictEqual(bad({ name: ' ' }), ['fin.md.e.name', undefined, 'name']);
+  assert.deepStrictEqual(bad({ unit: 'bucket' }), ['fin.md.e.unit', undefined, 'unit']);
+  assert.deepStrictEqual(bad({ lowAt: 'lots' }), ['fin.md.e.low', undefined, 'lowAt']);
+  assert.deepStrictEqual(bad({ suppliers: [{ partyId: '', price: '30' }] }), ['fin.md.e.supplier', 1, 'sup-0']);
+  assert.deepStrictEqual(bad({ suppliers: [{ partyId: 's1', price: '30' }, { partyId: 's1', price: '31' }] }), ['fin.md.e.twice', 2, 'sup-1']);
+  assert.deepStrictEqual(bad({ suppliers: [{ partyId: 's1', price: '' }] }), ['fin.md.e.price', 1, 'price-0']);
+  assert.deepStrictEqual(bad({ suppliers: [{ partyId: 's1', price: '3.555' }] }), ['fin.md.e.price', 1, 'price-0']);
+});
+
+test('a recipe checked before it is sent: the server\'s own reading; a material no longer used or twice is refused', () => {
+  const mats = [{ id: 'mug' }, { id: 'film' }, { id: 'old', archived: true }];
+  const rows = [{ materialId: 'mug', qty: '١', per: 'piece' }, { materialId: '', qty: '1', per: 'piece' }, { materialId: 'film', qty: '0.3', per: 'side' }];
+  const ok = H.checkRecipe(rows, mats);
+  assert.deepStrictEqual(ok.recipe, [{ materialId: 'mug', qty: 1, per: 'piece' }, { materialId: 'film', qty: 0.3, per: 'side' }]);
+  assert.deepStrictEqual(plain(stock.cleanRecipe(ok.recipe, { materials: mats }).recipe), ok.recipe);
+  assert.deepStrictEqual(H.checkRecipe([], mats), { recipe: [] }, 'no materials: nothing taken');
+  const bad = (r) => { const x = H.checkRecipe(r, mats); return [x.error, x.n, x.field]; };
+  assert.deepStrictEqual(bad([rows[0], { materialId: 'old', qty: '1' }]), ['fin.rc.e.archived', 2, 'mat-1']);
+  assert.deepStrictEqual(bad([rows[0], { materialId: 'mug', qty: '2' }]), ['fin.rc.e.twice', 2, 'mat-1']);
+  assert.deepStrictEqual(bad([{ materialId: 'film', qty: '0.0001' }]), ['fin.rc.e.qty', 1, 'qty-0']);
+  assert.strictEqual(stock.cleanRecipe([{ materialId: 'old', qty: 1 }], { materials: mats }).error, 'badRecipe', 'as the server');
+});
+
+test('a bill\'s line naming a material: sent with it (its item may be left to the server), never taken for an empty line', () => {
+  const base = { partyId: 'p1', no: '', date: '2026-11-29', note: '', mode: 'credit', placeId: 'cash', part: '', dueDate: '',
+    lines: [{ materialId: 'mug', text: 'مج سادة', qty: '٢٠٠', unit: 'قطعة', price: '35', priceAuto: true }, { materialId: '', text: 'Delivery', qty: '1', unit: '', price: '200' }] };
+  const ok = H.checkBill(base);
+  assert.deepStrictEqual(ok.body.lines, [{ materialId: 'mug', text: 'مج سادة', qty: 200, unit: 'قطعة', price: 35 }, { text: 'Delivery', qty: 1, unit: '', price: 200 }]);
+  assert.strictEqual(H.blankLine({ materialId: 'mug', text: '', price: '' }), false);
+  const noText = H.checkBill({ ...base, lines: [{ materialId: 'mug', text: ' ', qty: '10', unit: '', price: '35' }] });
+  assert.deepStrictEqual(noText.body.lines, [{ materialId: 'mug', text: '', qty: 10, unit: '', price: 35 }]);
+  const server = require('../src/finance').cleanBill({ date: base.date, lines: noText.body.lines }, { materials: [{ id: 'mug', name: 'Blank mug', unit: 'piece' }] }).bill;
+  assert.deepStrictEqual(server.lines, [{ materialId: 'mug', text: 'Blank mug', qty: 10, unit: 'piece', price: 35, total: 350 }], 'the server names it');
+  assert.deepStrictEqual([H.checkBill({ ...base, lines: [{ materialId: 'mug', text: '', qty: '1', price: '' }] }).error], ['fin.e.linePrice']);
+});
+
 // ---------- The words ----------
 const pairs = Object.entries(WORDS);
 test('the words: every text in English and Egyptian Arabic, with the same {placeholders}', () => {
@@ -298,9 +440,12 @@ test('every words key the screens ask for is there (the families made from a key
     'fin.r': ['capital', 'income', 'drawings', 'fees'], 'fin.ct': ['short', 'over'],
     'fin.late': ['one', 'two', 'few', 'many'], 'fin.f.terms': ['one', 'two', 'few', 'many'],
     'fin.j.sides': ['one', 'two', 'few', 'many'], 'fin.j.pieces': ['one', 'two', 'few', 'many'], 'fin.j': ['away', 'back'],
+    // Part 3: the materials' chips and units (a unit's name, a quantity of it in every count form, a price for one).
+    'fin.mt.chip': H.MAT_CHIPS, 'fin.unit': H.UNITS, 'fin.per': H.UNITS, 'fin.mc': ['short', 'over', 'match'], 'fin.rc.p': ['piece', 'side'],
+    ...Object.fromEntries(H.UNITS.map((u) => [`fin.u.${u}`, ['one', 'two', 'few', 'many']])),
   };
   for (const [base, ends] of Object.entries(families)) for (const e of ends) used.add(`${base}.${e}`);
-  for (const k of ['fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.a.bought', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct']) used.delete(k);
+  for (const k of ['fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.a.bought', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct', 'fin.mt.chip', 'fin.unit', 'fin.per', 'fin.mc', 'fin.rc.p']) used.delete(k);
   const missing = [...used].filter((k) => !WORDS[k]);
   assert.deepStrictEqual(missing, []);
   // (And the shared ones it borrows.)

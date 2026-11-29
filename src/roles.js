@@ -20,14 +20,14 @@ const PERMS = [
   'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payments',
   'prices.edit', 'staff', 'preview', 'settings', 'approvals', 'activity.all', 'backup',
   // The finance panel (owner's plan, 29 Nov): suppliers and printing houses we pay, and the cash book.
-  'payables', 'cash',
+  'payables', 'cash', 'stock',
 ];
 const ROLES = ['owner', 'finance', 'operations', 'catalogue'];
 const ROLE_PERMS = {
   owner: PERMS,
-  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash'],
+  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
-  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights'],
+  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
   catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
 };
@@ -208,6 +208,13 @@ const ROUTES = {
   'GET /api/admin/finance/settings': { perm: 'payables' },
   // Part 2: the printing houses' price lists and the jobs on their accounts.
   'GET /api/admin/houses/:id/prices': { perm: 'payables' },
+  // Part 3: materials and stock (counts and waste by Operations and Finance; the prices and recipes by Finance).
+  'GET /api/admin/materials': { perm: 'stock' },
+  'POST /api/admin/materials': { perm: 'payables', limit: '8kb', label: L('New material', 'خامة جديدة') },
+  'PUT /api/admin/materials/:id': { perm: 'payables', limit: '8kb', label: L('Material details', 'بيانات خامة') },
+  'PUT /api/admin/recipes/:productId': { perm: 'payables', limit: '8kb', label: L('A product\'s recipe', 'خامات منتج') },
+  'POST /api/admin/stock/count': { perm: 'stock', limit: '2kb', label: L('Stock count', 'جرد خامة') },
+  'POST /api/admin/stock/waste': { perm: 'stock', limit: '2kb', label: L('Waste', 'هالك') },
   'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printing house price list', 'قايمة أسعار مطبعة') },
   'PATCH /api/admin/job-charges/:id': { perm: 'payables', limit: '2kb', label: L('A job\'s cost at a printing house', 'تكلفة شغل في مطبعة') },
   'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },
@@ -239,6 +246,7 @@ const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : met
 const MONEY_KEYS = new Set([
   'subtotal', 'discount', 'total', 'orderTotal', 'price', 'unitPrice', 'lineTotal', 'linePrice', 'costAtOrder',
   'actualCost', 'actualShipping', 'cost', 'costs', 'fee', 'expressFee', 'amount', 'prices', 'basePrice',
+  'unitCost', 'owedUnit', 'stockValue', 'suppliers', 'recipeCosts', // (materials and stock: what they cost, and who sells them at what)
   'extraSidePrice', 'surcharge', 'packPrice', 'spent', 'profit', 'revenue', 'margin', 'shippingWaived', 'refunded',
   'coupon', // (its code often names the amount: SAVE10)
 ]);

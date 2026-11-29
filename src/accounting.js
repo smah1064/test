@@ -258,12 +258,15 @@ function itemCostFrom(costs, item) {
   return { blank, print, embroidery, other, total: each, set: Boolean(costs && costs[item.productId]) };
 }
 /** The cost used in the books: the admin's correction, else the copy made at order time, else today's costs. */
-function itemCost(costs, item, houseCost) {
+function itemCost(costs, item, houseCost, materialCost) {
   if (item.actualCost != null) return { total: item.actualCost, source: 'actual' };
-  const base = item.costAtOrder ? { ...item.costAtOrder, source: 'order' } : { ...itemCostFrom(costs, item), source: 'current' };
+  let base = item.costAtOrder ? { ...item.costAtOrder, source: 'order' } : { ...itemCostFrom(costs, item), source: 'current' };
+  // Its materials taken from stock when it was done (the finance panel, part 3): their real cost, instead of the blank
+  // cost typed for the product.
+  if (materialCost != null) base = { ...base, blank: round2(materialCost), total: round2((base.total || 0) - (base.blank || 0) + materialCost), source: 'stock' };
   // Printed at a printing house (the finance panel, part 2): what the house charged for it, instead of the printing
   // cost typed for the product.
-  if (houseCost != null) return { ...base, print: round2(houseCost), total: round2((base.total || 0) - (base.print || 0) + houseCost), source: 'house' };
+  if (houseCost != null) return { ...base, print: round2(houseCost), total: round2((base.total || 0) - (base.print || 0) + houseCost), source: materialCost != null ? 'real' : 'house' };
   return base;
 }
 
@@ -307,7 +310,10 @@ function cashPaid(o) {
 
 /** Expense types already in each order's costs (Prices & costs: the blank and printing; the order's shipping cost). */
 const IN_ORDERS = new Set(['materials', 'printing', 'shipping']);
-function report({ orders, costs, expenses, settings, from, to, jobCharges }) {
+function report({ orders, costs, expenses, settings, from, to, jobCharges, stockMoves }) {
+  // What each item's materials cost when it was done (taken from stock, first in first out).
+  const matCost = new Map();
+  for (const m of stockMoves || []) if (m.kind === 'use' && m.itemId && !m.undone) matCost.set(m.itemId, round2((matCost.get(m.itemId) || 0) + (Number(m.cost) || 0)));
   // What the printing houses charged for each item (priced jobs only; a job without a price yet keeps the typed cost).
   const houseCost = new Map();
   for (const c of jobCharges || []) if (!c.void && c.priced) houseCost.set(c.itemId, round2((houseCost.get(c.itemId) || 0) + (Number(c.amount) || 0)));
@@ -336,7 +342,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges }) {
     let cost = 0;
     const share = discountShares(o);
     const items = o.items.map((it, idx) => {
-      const c = itemCost(costs, it, houseCost.has(it.id) ? houseCost.get(it.id) : undefined);
+      const c = itemCost(costs, it, houseCost.has(it.id) ? houseCost.get(it.id) : undefined, matCost.has(it.id) ? matCost.get(it.id) : undefined);
       cost += c.total;
       if (c.source !== 'actual' && !c.set) t.missingCosts++;
       const pk = it.productId;

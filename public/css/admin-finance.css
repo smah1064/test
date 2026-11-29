@@ -1,6 +1,6 @@
 /*
- * The finance panel, phase 1 (owner's plan, 29 Nov 2026): «الموردين والمطابع» and «الخزنة والبنوك», drawn by
- * public/js/admin-finance.js as in the approved mock-ups. The shared parts come from admin-shell.css (.na-toolbar,
+ * The finance panel, phase 1 (owner's plan, 29 Nov 2026): «الموردين والمطابع», «الخزنة والبنوك» and (part 3)
+ * «الخامات والمخزون», drawn by public/js/admin-finance.js as in the approved mock-ups. The shared parts come from admin-shell.css (.na-toolbar,
  * .na-chips, .na-list / .na-row, .na-tag, .na-num, .na-card, .na-form, .na-savebar, .na-note); only what is new is
  * here, every rule under .fin (the screens), .fin-dlg (their dialogs) or the dashboard's own ids.
  */
@@ -89,7 +89,10 @@
 .fin-lines th { padding: 8px 6px; }
 .fin-lines label { display: block; font-weight: 400; }
 .fin-lines input, .fin-lines select { width: 100%; min-height: 44px; }
-.fin-lines td:nth-child(2) { width: 110px; } .fin-lines td:nth-child(3) { width: 110px; } .fin-lines td:nth-child(4) { width: 140px; }
+.fin-lines .fin-lc-qty { width: 110px; } .fin-lines .fin-lc-unit { width: 110px; } .fin-lines .fin-lc-price { width: 140px; }
+.fin-lines .fin-lc-mat { width: 210px; }
+.fin-lines tr[data-fin-matline] .fin-lc-mat select { border-color: #8fb3e8; background-color: #f3f7ff; }
+.fin-stock-note { margin: -6px 0 0; }
 .fin-lines .fin-lt { white-space: nowrap; text-align: end; padding-top: 18px; width: 120px; }
 .fin-lines .fin-ldel { width: 52px; }
 .fin-lines .fin-ldel .btn { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
@@ -128,6 +131,50 @@
 .fin-amt { white-space: nowrap; }
 .fin-in-amt { color: #0f5c2e; } .fin-out-amt { color: #9b1c12; }
 .fin-more { margin: 12px 0 0; text-align: center; } .fin-more .btn { min-height: 44px; }
+
+/* ---- materials and stock (part 3) ---- */
+.fin-mat { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.fin-mat small + small { margin-top: 2px; }
+.fin-ico.low { background: #fff1c2; color: #6b4a00; } .fin-ico.neg { background: #fde4e1; color: #9b1c12; }
+.fin-mqty small { white-space: nowrap; color: var(--ink-2); font-size: 13px; }
+.fin-mqty b.fin-neg, .fin-neg { color: #b42318; }
+.fin-mat .na-acts .btn { min-height: 40px; }
+.fin-recipes { margin-top: 14px; }
+.fin-rrow .fin-job-main b { font-size: 15.5px; }
+.fin-rcost { display: grid; justify-items: end; gap: 2px; text-align: end; }
+.fin-rcost small { white-space: nowrap; }
+/* one material beside the list (a dialog at the side, as an order's panel) */
+dialog.fin-dlg.fin-sheet { position: fixed; inset-block: 0; margin: 0; margin-inline-start: auto; height: 100%; max-height: none; width: min(620px, 100vw); max-width: 100vw; border-radius: 0; padding: 0; overflow: hidden; background: #f6f7f9; }
+dialog.fin-dlg.fin-sheet[open] { display: flex; flex-direction: column; }
+.fin-sheet-head { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 10px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.fin-sheet-h { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.fin-sheet-h h2 { margin: 0; font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
+.fin-sheet .fin-x { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.fin-sheet .fin-x svg { width: 18px; height: 18px; }
+.fin-sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; display: grid; gap: 12px; align-content: start; }
+.fin-sheet-body .na-card { margin: 0; min-width: 0; }
+.fin-sheet-body .na-card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.fin-sheet-acts { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+.fin-sheet-acts .btn { min-height: 44px; flex: 1 1 auto; justify-content: center; }
+.fin-sheet-acts .btn-primary { flex-grow: 2; }
+.fin-suptable td:nth-child(n+3), .fin-suptable th:nth-child(n+3), .fin-suptable td:nth-child(2) b { white-space: nowrap; }
+.fin-suptable td:first-child { min-width: 120px; overflow-wrap: break-word; }
+.fin-suptable td:nth-child(2) .na-tag { display: table; margin-block-start: 4px; white-space: normal; }
+.fin-rule { margin-top: 10px; font-size: 13.5px; }
+.fin-lots .na-row, .fin-sheet .fin-moves .na-row { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 12px; }
+.fin-sheet .fin-moves .fin-hist { grid-template-columns: auto minmax(0, 1fr) auto; }
+.fin-hist small, .fin-lot small { overflow-wrap: anywhere; }
+/* the material and recipe dialogs: a row per supplier / material */
+.fin-dlg .fin-dlg-hint { margin: -6px 0 0; }
+.fin-sups-in { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 12px; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.fin-sups-in legend { font-weight: 700; font-size: 14px; padding: 0 6px; }
+.fin-sup-row, .fin-rc-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 8px 10px; align-items: end; }
+.fin-rc-row { grid-template-columns: minmax(0, 1fr) 110px 170px auto; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
+.fin-rc-rows { display: grid; gap: 8px; }
+.fin-dlg .fin-row-del { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.fin-dlg .fin-row-del svg { width: 16px; height: 16px; }
+.fin-dlg .fin-sups-in .fin-add, .fin-dlg .fin-add { justify-self: start; min-height: 40px; }
+.fin-dlg .fin-diff { margin: 0; }
 
 /* ---- dialogs ---- */
 dialog.fin-dlg { width: min(540px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px); overflow-y: auto; border: 0; border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgba(16, 24, 40, .35); }
@@ -200,7 +247,7 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
   .fin-lines tbody, .fin-lines tr, .fin-lines td { display: block; }
   .fin-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .fin-lines td { border: 0; padding: 0 !important; width: auto !important; }
-  .fin-lines td.fin-lc-text { grid-column: 1 / -1; }
+  .fin-lines td.fin-lc-text, .fin-lines td.fin-lc-mat { grid-column: 1 / -1; }
   .fin-lines .fin-cl { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
   .fin-lines .fin-lt { text-align: start; padding-top: 0 !important; align-self: center; }
   .fin-lines .fin-lt b { font-size: 15.5px; }
@@ -221,6 +268,33 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
   .fin-bill-lines tr { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .fin-bill-lines td { border: 0; padding: 0; }
   .fin-bill-lines td:nth-child(1) { grid-column: 1 / -1; font-weight: 600; white-space: normal; }
+  /* materials on a phone: a card each (the name, then the stock, then the buttons full width) */
+  .fin-mat { grid-template-columns: auto minmax(0, 1fr); }
+  .fin-mat .fin-mqty { grid-column: 2; justify-items: start; }
+  .fin-mat .fin-mqty small { white-space: normal; }
+  .fin-rrow { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .fin-rcost { justify-items: start; text-align: start; grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 8px; }
+  .fin-sheet-head { padding: 10px 12px 8px; }
+  .fin-sheet-body { padding: 12px; }
+  .fin-sheet-acts { padding-inline: 12px; }
+  .fin-sheet-acts .btn { flex: 1 1 0; min-width: 0; padding-inline: 8px; }
+  .fin-sheet-acts .btn:not(.btn-primary) svg { display: none; }
+  .fin-sheet-acts .btn-primary { flex-basis: 100%; }
+  /* a material's suppliers on a phone: a short row each (who, then the price, the last bill and this year's) */
+  .fin-suptable thead { display: none; }
+  .fin-suptable tbody { display: block; }
+  .fin-suptable tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+  .fin-suptable td { border: 0; padding: 0 !important; white-space: normal !important; }
+  .fin-suptable td:nth-child(1) { grid-area: 1 / 1; font-weight: 600; }
+  .fin-suptable td:nth-child(2) { grid-area: 1 / 2; text-align: end; }
+  .fin-suptable td:nth-child(3) { grid-area: 2 / 1; font-size: 13px; color: var(--ink-2); }
+  .fin-suptable td:nth-child(4) { grid-area: 2 / 2; font-size: 13px; color: var(--ink-2); text-align: end; }
+  .fin-suptable td[data-l]:not(:nth-child(2))::before { content: attr(data-l) " "; }
+  .fin-suptable td:nth-child(2) .na-tag { display: table; margin-block: 4px 0; margin-inline: auto 0; white-space: normal; }
+  .fin-sup-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .fin-sup-row > label:first-child { grid-column: 1 / -1; }
+  .fin-rc-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .fin-rc-row > label:first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 420px) {
   .fin-tiles .na-num { padding: 12px; } .fin-tiles .na-num b { font-size: 18px; }

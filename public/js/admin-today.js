@@ -42,6 +42,11 @@
     myPending: { key: 'myPending', title: 'sh.n.myPending', hint: 'sh.n.myPendingHint', go: { tab: 'approvals' } },
     noPhoto: { key: 'noPhoto', title: 'sh.n.noPhoto', hint: 'sh.n.noPhotoHint', go: { tab: 'products' }, look: 'warn' },
     paused: { key: 'pausedDesigns', title: 'sh.n.paused', hint: 'sh.n.pausedHint', go: { tab: 'library' } },
+    // The finance panel (part 4): suppliers or printing houses with bills past due, jobs at a house with no price yet,
+    // materials running low (a warning only: printing never stops for it).
+    billsOverdue: { key: 'billsOverdue', title: 'sh.n.billsOverdue', hint: 'sh.n.billsOverdueHint', go: { tab: 'parties' }, look: 'warn' },
+    jobsUnpriced: { key: 'jobsUnpriced', title: 'sh.n.jobsUnpriced', hint: 'sh.n.jobsUnpricedHint', go: { tab: 'parties' }, look: 'warn' },
+    lowStock: { key: 'lowStock', title: 'sh.n.lowStock', hint: 'sh.n.lowStockHint', go: { tab: 'materials' }, look: 'warn' },
   };
   // A number: where it comes from, and its words.
   const NUM = {
@@ -56,6 +61,8 @@
     net: { from: (d) => money(d, 'net'), label: (d) => (d.money && d.money.rough ? 'sh.g.netMonthRough' : 'sh.g.netMonth') },
     productsLive: { from: (d) => count(d, 'productsLive'), label: 'sh.g.productsLive' },
     designs: { from: (d) => count(d, 'designs'), label: 'sh.g.designs' },
+    // (The cash book's places together, once it has started.)
+    cashNow: { from: (d) => (typeof d.cashNow === 'number' ? P().money(d.cashNow) : null), label: 'sh.g.cashNow' },
   };
   // A shortcut: its icon, words and where it goes (only drawn when this person can open that screen).
   const QUICK = {
@@ -73,9 +80,9 @@
     zip: { icon: 'image', label: 'sh.q.zip', go: { tab: 'library', at: 'zip' } },
   };
   const SETS = {
-    owner: { needs: ['review', 'late', 'fresh', 'toMake', 'ready', 'approvals', 'transfers'], nums: ['last24', 'paid', 'unpaid', 'printing'], quick: ['coupon', 'price', 'product', 'member'] },
-    operations: { needs: ['toMakeOps', 'review', 'late', 'readyOps', 'houseBack', 'waitingItem'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
-    finance: { needs: ['transfers', 'unpaid', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net'], quick: ['expense', 'couponTag', 'find'] },
+    owner: { needs: ['review', 'late', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
+    operations: { needs: ['toMakeOps', 'review', 'late', 'readyOps', 'houseBack', 'waitingItem', 'lowStock'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
+    finance: { needs: ['transfers', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
     catalogue: { needs: ['myPending', 'noPhoto', 'paused'], nums: ['productsLive', 'designs'], quick: ['newProduct', 'newDesign', 'zip'] },
   };
   const count = (d, k) => (d.counts && Number.isInteger(d.counts[k]) ? num(d.counts[k]) : null);

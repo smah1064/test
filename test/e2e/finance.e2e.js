@@ -8,7 +8,10 @@
 // waits for approval and the balance stays; Operations doesn't see the two screens; a phone (360 px) never scrolls
 // sideways; Arabic and English. Part 2: Management sets a printing house's price list; a job sent to the house goes on
 // its account at the list price, one without a price waits for its cost; costs put right from the job's dialog; the
-// house's account on a phone. FIN_SHOTS=<dir> saves screenshots there (1366 and 360 px).
+// house's account on a phone. Part 3: Management adds a material with two suppliers and their prices and a product's
+// materials; a bill from the material brings it into stock; an order's item done takes it out (below zero when there is
+// none: never a block); a count and waste; Operations sees the quantities and no money, and counts; materials on a
+// phone. FIN_SHOTS=<dir> saves screenshots there (1366 and 360 px).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -63,6 +66,13 @@ async function shot(page, name) {
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
+}
+/** A screenshot of what is on the screen (a panel fixed to the window: a full-page picture puts it where it was scrolled). */
+async function shotView(page, name) {
+  if (!SHOTS) return;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 }
 const tileText = (page, key) => page.textContent(`#tab-parties [data-fin-tile="${key}"] b`);
 async function waitToast(page, re) {
@@ -690,6 +700,302 @@ test('a printing house\'s account on a phone (360 px, Arabic): the price list an
   await shot(page, 'house.job.m360');
   await page.keyboard.press('Escape');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+// ---------- Part 3: materials and stock ----------
+const MAT = 'مج سادة أبيض ١١ أونص';
+const FILM = 'فيلم DTF ٥٦ سم';
+const mat = { id: null, film: null, s1: null, s2: null };
+const matRow = (page, id) => page.locator(`#tab-materials [data-fin-mat="${id}"]`);
+const matTile = (page, key) => page.textContent(`#tab-materials [data-fin-tile="${key}"] b`);
+const qtyIn = (page, n, unit = 'piece') => page.evaluate(([v, u]) => POD.t(`fin.u.${u}.${v === 1 ? 'one' : v === 2 ? 'two' : v % 100 >= 3 && v % 100 <= 10 ? 'few' : 'many'}`, { n: POD.num(v) }), [n, unit]);
+const SHEET = 'dialog.fin-sheet[open]';
+/** The dialog on top (a count or waste opened over the material beside the list). */
+const top = (name) => `dialog.fin-dlg:not(.fin-sheet)[open] [name="${name}"]`;
+
+test('Management (Arabic, computer): a material with two suppliers and their prices, a product\'s materials, a bill brings it in, an item done takes it out, a count and waste', async () => {
+  mat.s1 = (await asOwner('/api/admin/parties', 'POST', { name: 'شركة الأمل للأدوات' })).id;
+  mat.s2 = (await asOwner('/api/admin/parties', 'POST', { name: 'شركة النيل للسيراميك' })).id;
+  const { ctx, page } = await signIn('owner', { lang: 'ar', width: 1366 });
+  await goTab(page, 'materials');
+  await page.waitForSelector('#tab-materials [data-fin-screen="materials"]');
+  assert.strictEqual(await page.textContent('#dash-title'), 'الخامات والمخزون');
+  assert.strictEqual(await page.isVisible('#tab-materials [data-fin-nomats]'), true, 'no materials yet: said');
+  assert.strictEqual(await matTile(page, 'value'), await money(page, 0));
+
+  // A new material: mugs, counted in pieces, warn at 50, two suppliers with their prices (typed in Arabic digits).
+  await page.click('#tab-materials [data-fin="m-new"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  await page.fill(dlg('name'), MAT);
+  assert.strictEqual(await page.inputValue(dlg('unit')), 'piece');
+  await page.fill(dlg('lowAt'), '٥٠');
+  await page.selectOption(dlg('sup-0'), mat.s1);
+  await page.fill(dlg('price-0'), '٣٥٫٦');
+  await page.click('dialog.fin-dlg [data-fin-addrow]');
+  await page.selectOption(dlg('sup-1'), mat.s2);
+  await page.fill(dlg('price-1'), '32');
+  await page.waitForSelector('dialog.fin-dlg [data-fin-range]');
+  assert.ok((await page.textContent('dialog.fin-dlg [data-fin-range]')).includes(await money(page, 35.6)), 'the highest price is the one used with no stock');
+  // The same supplier twice: said in the dialog, nothing sent.
+  await page.selectOption(dlg('sup-1'), mat.s1);
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg [data-err]:not([hidden])');
+  assert.match(await page.textContent('dialog.fin-dlg [data-err]'), /المورد ٢ موجود في القايمة خلاص/);
+  await page.selectOption(dlg('sup-1'), mat.s2);
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await waitToast(page, /الخامة اتحفظت/);
+  await page.waitForSelector('#tab-materials [data-fin-mat]');
+  mat.id = await page.getAttribute('#tab-materials [data-fin-mat]', 'data-fin-mat');
+  const saved = (await asOwner('/api/admin/materials', 'GET')).materials.find((m) => m.id === mat.id);
+  assert.deepStrictEqual([saved.name, saved.unit, saved.lowAt, saved.suppliers], [MAT, 'piece', 50, [{ partyId: mat.s1, price: 35.6 }, { partyId: mat.s2, price: 32 }]]);
+  assert.strictEqual(await matRow(page, mat.id).locator('[data-fin-stock]').textContent(), await qtyIn(page, 0));
+  const priceLine = await matRow(page, mat.id).locator('[data-fin-mprice]').textContent();
+  assert.ok(priceLine.includes(await money(page, 32)) && priceLine.includes(await money(page, 35.6)), priceLine);
+  assert.match(await matRow(page, mat.id).textContent(), /ننبّه عند ٥٠ قطعة/);
+  // A second material (through the API): DTF film by the metre.
+  mat.film = (await asOwner('/api/admin/materials', 'POST', { name: FILM, unit: 'meter', suppliers: [{ partyId: mat.s1, price: 42 }] })).id;
+
+  // What one mug uses: one blank mug a piece and 0.3 m of film a printed side; its cost today (nothing in stock: the
+  // highest listed prices).
+  await goTab(page, 'materials');
+  await page.waitForSelector(`#tab-materials [data-fin-mat="${mat.film}"]`);
+  assert.match(await page.textContent('#tab-materials [data-fin-norecipes]'), /لسه مفيش منتج متسجل خاماته/);
+  await page.click('#tab-materials [data-fin="r-new"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  await page.selectOption(dlg('productId'), 'mug');
+  await page.selectOption(dlg('mat-0'), mat.id);
+  assert.strictEqual(await page.inputValue(dlg('qty-0')), '1');
+  await page.click('dialog.fin-dlg [data-fin-addrow]');
+  await page.selectOption(dlg('mat-1'), mat.film);
+  await page.fill(dlg('qty-1'), '٠٫٣');
+  await page.selectOption(dlg('per-1'), 'side');
+  await page.waitForFunction((v) => (document.querySelector('dialog.fin-dlg [data-fin-rctoday]') || {}).textContent?.includes(v), await money(page, 48.2));
+  assert.ok((await page.textContent('dialog.fin-dlg [data-fin-rctoday]')).includes(await money(page, 12.6)), 'each extra side');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await waitToast(page, /خامات مج سيراميك اتحفظت/);
+  const rec = page.locator('#tab-materials [data-fin-recipe="mug"]');
+  assert.strictEqual(await rec.locator('[data-fin-rcost]').textContent(), await money(page, 48.2));
+  assert.match(await rec.textContent(), /مج سادة أبيض ١١ أونص: ١ قطعة لكل قطعة/);
+  assert.match(await rec.textContent(), /٠٫٣ متر لكل وش مطبوع/);
+  assert.deepStrictEqual((await asOwner('/api/admin/materials', 'GET')).recipes.mug, [{ materialId: mat.id, qty: 1, per: 'piece' }, { materialId: mat.film, qty: 0.3, per: 'side' }]);
+
+  // The material beside the list: its two suppliers (the highest marked), nothing in stock yet.
+  await matRow(page, mat.id).locator('.fin-name').click();
+  await page.waitForSelector(SHEET);
+  assert.strictEqual(await page.textContent(`${SHEET} h2`), MAT);
+  assert.strictEqual(await page.locator(`${SHEET} [data-fin-sup]`).count(), 2);
+  assert.match(await page.textContent(`${SHEET} [data-fin-sup="${mat.s1}"]`), /الأعلى: بيتحسب لو المخزون خلص/);
+  assert.match(await page.textContent(`${SHEET} [data-fin-sup="${mat.s2}"]`), /الأرخص/);
+  assert.match(await page.textContent(`${SHEET} [data-fin-lots]`), /مفيش حاجة في المخزون من فواتير/);
+  assert.match(await page.textContent(`${SHEET} [data-fin-facts]`), /مج سيراميك/, 'used by the mug');
+
+  // A purchase bill from the material: 55 mugs from the cheaper supplier (its listed price offered), a delivery line.
+  await page.click(`${SHEET} [data-fin="m-bill"]`);
+  await page.waitForSelector('#tab-parties [data-fin-bill]');
+  assert.strictEqual(await page.$(SHEET), null, 'the material closed');
+  assert.strictEqual(await page.inputValue('[data-l="materialId"][data-i="0"]'), mat.id);
+  assert.strictEqual(await page.inputValue('[data-l="text"][data-i="0"]'), MAT);
+  assert.strictEqual(await page.inputValue('[data-l="unit"][data-i="0"]'), 'قطعة');
+  assert.strictEqual(await page.$eval('[data-l="materialId"][data-i="0"]', (s) => s.options[0].textContent), 'لأ، حاجة تانية', '«no» first');
+  assert.strictEqual(await page.textContent('[data-fin-stocknote]'), 'السطور اللي فيها خامة بتدخل المخزون');
+  await page.selectOption('[data-b="partyId"]', mat.s2);
+  assert.strictEqual(await page.inputValue('[data-l="price"][data-i="0"]'), '32', 'the supplier\'s listed price');
+  await page.selectOption('[data-b="partyId"]', mat.s1);
+  assert.strictEqual(await page.inputValue('[data-l="price"][data-i="0"]'), '35.6', 'another supplier: its own price');
+  await page.selectOption('[data-b="partyId"]', mat.s2);
+  await page.fill('[data-l="qty"][data-i="0"]', '٥٥');
+  await page.click('[data-fin="line-add"]');
+  assert.strictEqual(await page.inputValue('[data-l="materialId"][data-i="1"]'), '', 'a new line names no material');
+  await page.fill('[data-l="text"][data-i="1"]', 'نقل');
+  await page.fill('[data-l="price"][data-i="1"]', '50');
+  await page.check('input[data-b="mode"][value="credit"]');
+  assert.strictEqual(await page.textContent('[data-fin-total]'), await money(page, 55 * 32 + 50));
+  await shot(page, 'stock.bill.desk');
+  await page.click('[data-fin-save]');
+  await page.waitForSelector('#tab-materials:not([hidden]) [data-fin-screen="materials"]');
+  await waitToast(page, /الفاتورة اتحفظت/);
+  assert.strictEqual(await matRow(page, mat.id).locator('[data-fin-stock]').textContent(), await qtyIn(page, 55), 'the bill brought 55 in');
+  assert.strictEqual(await matTile(page, 'value'), await money(page, 1760));
+  assert.strictEqual(await rec.locator('[data-fin-rcost]').textContent(), await money(page, 32 + 12.6), 'one mug now costs the bill\'s price');
+  const bills = (await asOwner(`/api/admin/parties/${mat.s2}`, 'GET')).bills;
+  assert.deepStrictEqual(bills[0].lines.map((l) => [l.materialId || null, l.qty, l.price]), [[mat.id, 55, 32], [null, 1, 50]]);
+
+  // An order's mug done: one mug out of stock (first in, first out: at 32), 0.3 m of film with none in stock.
+  const order = await orderOf('mug');
+  await asOwner(`/api/admin/items/${order.items[0].id}`, 'PATCH', { status: 'printed' });
+  await goTab(page, 'materials');
+  await page.waitForFunction(([id, v]) => document.querySelector(`#tab-materials [data-fin-mat="${id}"] [data-fin-stock]`).textContent === v, [mat.id, await qtyIn(page, 54)]);
+  const film = matRow(page, mat.film);
+  assert.strictEqual(await film.locator('[data-fin-stock]').textContent(), '−٠٫٣ متر', 'below zero: printing never stops');
+  assert.strictEqual(await film.locator('[data-fin-neg]').textContent(), 'بالسالب: اتشحن من غير مخزون');
+  assert.strictEqual(await film.getAttribute('data-state'), 'neg');
+  assert.strictEqual(await page.getAttribute('#tab-materials .fin-mat >> nth=0', 'data-fin-mat'), mat.film, 'below zero first');
+
+  // The mug beside the list: its lot (54 left of 55, at 32, used next), its movements; a count from there.
+  await matRow(page, mat.id).locator('[data-fin="m-open"].btn').click();
+  await page.waitForSelector(SHEET);
+  const lot = page.locator(`${SHEET} [data-fin-lot]`);
+  assert.strictEqual(await lot.count(), 1);
+  assert.match(await lot.textContent(), /فاتورة من شركة النيل للسيراميك/);
+  assert.match(await lot.textContent(), /فاضل ٥٤ من ٥٥ قطعة/);
+  assert.match(await lot.textContent(), /بيتسحب منها الأول/);
+  assert.strictEqual(await lot.locator('[data-fin-lotprice]').textContent(), `${await money(page, 32)} للقطعة`);
+  const hist = page.locator(`${SHEET} [data-fin-history] .fin-hist`);
+  assert.deepStrictEqual(await hist.evaluateAll((rs) => rs.map((r) => r.dataset.finHist)), ['use', 'bill']);
+  assert.ok((await hist.first().textContent()).includes(order.number.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])) || (await hist.first().textContent()).includes(order.number), await hist.first().textContent());
+  assert.strictEqual((await hist.first().locator('[data-fin-hqty]').textContent()), '−١');
+  assert.match(await hist.first().textContent(), /تكلفتها/, 'Finance sees what it cost');
+  assert.match(await hist.first().textContent(), /الإدارة \(دخول الطوارئ\)/, 'the emergency sign-in said as Management, never "owner"');
+  await page.click(`${SHEET} [data-fin="m-count"]`);
+  await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)[open]');
+  assert.strictEqual(await page.inputValue(top('materialId')), mat.id, 'this material');
+  assert.match(await page.textContent('dialog.fin-dlg:not(.fin-sheet) [data-fin-book]'), /المسجل: ٥٤ قطعة/);
+  await page.fill(top('counted'), '٥٢');
+  assert.strictEqual(await page.textContent('dialog.fin-dlg:not(.fin-sheet) [data-fin-diff]'), 'ناقص ٢ قطعة');
+  await page.click('dialog.fin-dlg:not(.fin-sheet) [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)', { state: 'detached' });
+  await waitToast(page, /الجرد اتسجل/);
+  await page.waitForFunction((v) => document.querySelector('dialog.fin-sheet [data-fin-sheet-stock]').textContent === v, await qtyIn(page, 52));
+  assert.strictEqual(await hist.first().getAttribute('data-fin-hist'), 'count');
+  assert.match(await hist.first().textContent(), /جرد: لقينا ٥٢ قطعة/);
+  assert.match(await hist.first().textContent(), /ناقص ٢ قطعة/);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-sheet', { state: 'detached' });
+
+  // Waste from the list: 3 broken; 49 left, under its warning level: «قليل» (a warning only).
+  await matRow(page, mat.id).locator('[data-fin="m-waste"]').click();
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  assert.strictEqual(await page.inputValue(dlg('materialId')), mat.id);
+  await page.fill(dlg('qty'), '٣');
+  await page.fill(dlg('note'), 'اتكسر في التوصيل');
+  assert.match(await page.textContent('dialog.fin-dlg [data-fin-wafter]'), /هيفضل بعدها: ٤٩ قطعة/);
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await waitToast(page, /الهالك اتسجل/);
+  assert.strictEqual(await matRow(page, mat.id).locator('[data-fin-stock]').textContent(), await qtyIn(page, 49));
+  assert.strictEqual(await matRow(page, mat.id).locator('[data-fin-low]').textContent(), 'قليل');
+  assert.strictEqual(await matTile(page, 'low'), await page.evaluate(() => POD.num(1)));
+  const list = await asOwner('/api/admin/materials', 'GET');
+  assert.deepStrictEqual([list.materials.find((m) => m.id === mat.id).stock, list.low], [49, [mat.id]]);
+  assert.ok(list.moves.some((m) => m.kind === 'waste' && m.materialId === mat.id && m.qty === 3 && m.note === 'اتكسر في التوصيل'));
+  // The low chip: only the mug.
+  await page.click('#tab-materials [data-fin-mchip="low"]');
+  assert.deepStrictEqual(await page.$$eval('#tab-materials .fin-mat', (rs) => rs.map((r) => r.dataset.finMat)), [mat.id]);
+  await page.click('#tab-materials [data-fin-mchip="all"]');
+  assert.doesNotMatch(await page.textContent('#tab-materials'), /ضريب|VAT|·\s*[٠-٩]|[٠-٩]\s*·/, 'nothing about tax; «، » between Arabic digits');
+  await page.waitForSelector('#toast-root .toast', { state: 'detached', timeout: 15000 }).catch(() => {});
+  await shot(page, 'stock.desk');
+  await matRow(page, mat.id).locator('.fin-name').click();
+  await page.waitForSelector(SHEET);
+  await shot(page, 'material.desk');
+  // The material's details changed from beside the list: a third supplier's price.
+  await page.click(`${SHEET} [data-fin="m-edit"]`);
+  await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)[open]');
+  assert.strictEqual(await page.inputValue(top('price-0')), '35.6');
+  await page.fill(top('price-0'), '36');
+  await page.click('dialog.fin-dlg:not(.fin-sheet) [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)', { state: 'detached' });
+  await waitToast(page, /الخامة اتحفظت/);
+  await page.waitForFunction((v) => document.querySelector(`dialog.fin-sheet [data-fin-sups]`).textContent.includes(v), await money(page, 36));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-sheet', { state: 'detached' });
+
+  // English: the same screen in its words.
+  await switchLang(page);
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
+  await page.waitForFunction(() => /Products and their materials/.test(document.querySelector('#tab-materials').textContent));
+  const en = await page.textContent('#tab-materials');
+  assert.match(en, /49 pieces/);
+  assert.match(en, /−0\.3 metres/);
+  assert.doesNotMatch(en, /fin\.|undefined|NaN/, 'every label has its words');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+test('Operations (Arabic): the materials with their quantities, no money anywhere; a count', async () => {
+  const { ctx, page } = await signIn('operations', { lang: 'ar', width: 1366 });
+  assert.strictEqual(await page.isVisible('#na-nav [data-tab="materials"]'), true);
+  await goTab(page, 'materials');
+  await page.waitForSelector('#tab-materials [data-fin-screen="materials"]');
+  await page.waitForSelector(`#tab-materials [data-fin-mat="${mat.id}"]`);
+  const text = await page.textContent('#tab-materials');
+  assert.doesNotMatch(text, /ج\.م\.|EGP|قيمة|السعر|تكلفة/, 'no money, no empty places for it');
+  assert.match(text, /الجرد والهالك بيتسجلوا من هنا/);
+  for (const sel of ['[data-fin-tile="value"]', '[data-fin-mprice]', '[data-fin-value]', '[data-fin-recipes]', '[data-fin="m-new"]']) assert.strictEqual(await page.$(`#tab-materials ${sel}`), null, sel);
+  assert.strictEqual(await matRow(page, mat.id).locator('[data-fin-stock]').textContent(), await qtyIn(page, 49));
+  assert.strictEqual(await matRow(page, mat.film).locator('[data-fin-stock]').textContent(), '−٠٫٣ متر');
+  assert.strictEqual(await matRow(page, mat.id).locator('[data-fin-low]').textContent(), 'قليل');
+  await shot(page, 'stock.ops.desk');
+  // The mug beside the list: its movements, nothing about suppliers, lots or money; a count (it matches).
+  await matRow(page, mat.id).locator('.fin-name').click();
+  await page.waitForSelector(SHEET);
+  for (const sel of ['[data-fin-sups]', '[data-fin-lots]', '[data-fin="m-bill"]', '[data-fin="m-edit"]']) assert.strictEqual(await page.$(`${SHEET} ${sel}`), null, sel);
+  await shotView(page, 'material.ops.desk');
+  assert.ok(await page.locator(`${SHEET} .fin-hist`).count() >= 4);
+  assert.doesNotMatch(await page.textContent(SHEET), /ج\.م\.|EGP|تكلفتها|بسعر/);
+  await page.click(`${SHEET} [data-fin="m-count"]`);
+  await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)[open]');
+  await page.fill(top('counted'), '49');
+  assert.strictEqual(await page.textContent('dialog.fin-dlg:not(.fin-sheet) [data-fin-diff]'), 'مظبوط');
+  await page.click('dialog.fin-dlg:not(.fin-sheet) [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)', { state: 'detached' });
+  await waitToast(page, /الجرد اتسجل/);
+  await page.waitForFunction(() => document.querySelector('dialog.fin-sheet [data-fin-history] .fin-hist').textContent.includes('مظبوط'));
+  const counts = (await asOwner('/api/admin/materials', 'GET')).counts.filter((c) => c.materialId === mat.id);
+  assert.deepStrictEqual([counts.length, counts[0].counted, counts[0].diff, counts[0].by], [2, 49, 0, 'Omar عمر']);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-sheet', { state: 'detached' });
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+test('materials on a phone (360 px, Arabic): rows as cards, the material beside the list and its dialogs fit, nothing sideways', async () => {
+  const { ctx, page } = await signIn('owner', { lang: 'ar', width: 360 });
+  await goTab(page, 'materials');
+  await page.waitForSelector(`#tab-materials [data-fin-mat="${mat.id}"]`);
+  assert.strictEqual(await noSideScroll(page), true, 'the list: no sideways scrolling');
+  const acts = await matRow(page, mat.id).locator('.na-acts').boundingBox();
+  assert.ok(acts && acts.width > 280, JSON.stringify(acts));
+  const wide = await page.$$eval('#tab-materials .fin-mat, #tab-materials .na-card, #tab-materials .fin-rrow', (els) => els.filter((el) => el.getBoundingClientRect().right > innerWidth + 1 || el.getBoundingClientRect().left < -1).map((el) => el.className));
+  assert.deepStrictEqual(wide, []);
+  await shot(page, 'stock.m360');
+  await matRow(page, mat.id).locator('.fin-name').click();
+  await page.waitForSelector(SHEET);
+  const box = await page.locator(SHEET).boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 360 + 0.5, JSON.stringify(box));
+  assert.strictEqual(await page.$eval(SHEET, (d) => [...d.querySelectorAll('*')].every((el) => el.getBoundingClientRect().right <= innerWidth + 1 && el.getBoundingClientRect().left >= -1)), true, 'everything inside the screen');
+  assert.strictEqual(await page.isVisible(`${SHEET} .fin-suptable thead`), false, 'the suppliers as rows');
+  const bar = await page.locator(`${SHEET} .fin-sheet-acts`).boundingBox();
+  assert.ok(bar.height < 130, `the buttons in two rows: ${JSON.stringify(bar)}`);
+  await shotView(page, 'material.m360');
+  await page.click(`${SHEET} [data-fin="m-waste"]`);
+  await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)[open]');
+  const d = await page.locator('dialog.fin-dlg:not(.fin-sheet)').boundingBox();
+  assert.ok(d.x >= 0 && d.x + d.width <= 360, JSON.stringify(d));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)', { state: 'detached' });
+  await page.click(`${SHEET} [data-fin="m-edit"]`);
+  await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)[open]');
+  assert.strictEqual(await page.$eval('dialog.fin-dlg:not(.fin-sheet)', (x) => x.scrollWidth <= x.clientWidth + 1), true, 'the material form fits');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)', { state: 'detached' });
+  // A bill from the material: its lines as cards, the material's box full width.
+  await page.click(`${SHEET} [data-fin="m-bill"]`);
+  await page.waitForSelector('#tab-parties [data-fin-bill]');
+  assert.strictEqual(await noSideScroll(page), true, 'the bill: no sideways scrolling');
+  await page.click('[data-fin-bill] .na-savebar [data-fin="bill-cancel"]');
+  await page.waitForSelector('#tab-materials:not([hidden]) [data-fin-screen="materials"]');
+  // The recipe dialog fits too.
+  await page.click('#tab-materials [data-fin-recipe="mug"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  assert.strictEqual(await page.$eval('dialog.fin-dlg', (x) => x.scrollWidth <= x.clientWidth + 1), true, 'the recipe form fits');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  assert.strictEqual(await noSideScroll(page), true);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

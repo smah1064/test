@@ -51,6 +51,7 @@ const { PREPAY_ONLY } = require('./payment-wording');
 const dispatch = require('./dispatch');
 const accounting = require('./accounting');
 const finance = require('./finance');
+const stock = require('./stock');
 const bgremove = require('./bgremove');
 const coupons = require('./coupons');
 const customers = require('./customers');
@@ -6053,7 +6054,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const replayKey = crypto.randomBytes(24).toString('hex');
   const sameText = (a, b) => typeof a === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
   // Routes where people without orders.amounts get the answer with the amounts taken out.
-  const NO_AMOUNTS = new Set(['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'customers.view', 'customers.contact', 'houses.view', 'houses.edit', 'rights', 'payments']);
+  const NO_AMOUNTS = new Set(['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'customers.view', 'customers.contact', 'houses.view', 'houses.edit', 'rights', 'payments', 'stock']);
   /**
    * Every admin route: who is asking (401 if no one), may they (403), and for catalogue and money
    * changes by anyone but an owner: kept for an owner's approval (202) instead of done.
@@ -8336,9 +8337,29 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (has('accounts.view')) {
       counts.noCosts = selling.filter((p) => !(store.db.costs && store.db.costs[p.id])).length;
       // This month in Cairo, as Accounts shows it.
-      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
+      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
       out.money = { paid: accounting.round2(t.paid), unpaid: accounting.round2(t.unpaid), expenses: t.expenses, net: t.netProfit, rough: t.missingCosts > 0 };
     }
+    // The finance panel (part 4): what needs Finance today (bills overdue or due within 7 days, jobs without a price) and,
+    // for Operations and Finance, materials running low (a warning, never a block).
+    if (has('payables')) {
+      const today = finToday();
+      let overdue = 0;
+      let dueSoon = 0;
+      let overdueParties = 0;
+      for (const p of finance.partiesOf(store.db)) {
+        const sum = finance.partySummary(store.db, p, today);
+        overdue += sum.overdue;
+        dueSoon += sum.dueSoon;
+        if (sum.overdue > 0.004) overdueParties += 1;
+      }
+      counts.billsOverdue = overdueParties;
+      counts.jobsUnpriced = (store.db.jobCharges || []).filter((c) => !c.void && c.priced === false).length;
+      out.payables = { overdue: finance.round2(overdue), dueSoon: finance.round2(dueSoon) };
+    }
+    if (has('stock')) counts.lowStock = stock.lowStock(store.db).length;
+    // (Only once the cash book has started: opening Today doesn't start it.)
+    if (has('cash') && store.db.finSettings && store.db.finSettings.startDate) out.cashNow = finance.round2(finance.placeBalances(store.db, finance.cashMoves(store.db, finStart())).filter((x) => !x.archived).reduce((n, x) => n + x.balance, 0));
     if (has('catalog.view')) {
       counts.productsLive = selling.filter((p) => p.status !== 'hidden').length;
       counts.noPhoto = selling.filter(noPicture).length;
@@ -8527,6 +8548,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         redone = it.redo;
       }
       if (status === 'printed') delete it.redo;
+      // Done: its product's materials come out of stock, once (the finance panel, part 3). Never blocked: with none in
+      // stock they are still taken, at the highest listed price, and put right by the next bill.
+      if (status === 'printed') {
+        const nowAt = new Date().toISOString();
+        stock.useForItem(store.db, it, { pieces: copiesOf(it), sides: Math.max(1, (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length), date: finance.dayOf(nowAt), at: nowAt, newId: () => crypto.randomUUID(), orderNo: o.number, by: whoName(req) });
+      }
       // Finished, or to be made again: no longer at a printing house (QA #42).
       if ((status === 'printed' || status === 'queued') && it.house && it.house.state === 'back') delete it.house;
       if (status === 'printed') delete it.house;
@@ -9064,7 +9091,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   const reportFor = (req) => {
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, from: d(req.query.from), to: d(req.query.to) });
+    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, from: d(req.query.from), to: d(req.query.to) });
   };
   // (With the cash book's places: an expense can say where it was paid from, and comes off that place.)
   app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: accounting.EXPENSE_CATEGORIES, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
@@ -9313,6 +9340,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (db.bills.length >= 50000) throw new HttpError(400, 'tooMany');
       const saved = { id: crypto.randomUUID(), partyId: p.id, ...bill, createdAt: now, ...whoStamp(req) };
       db.bills.push(saved);
+      // Lines naming a material: into stock at their price (first settling pieces used while there was none).
+      for (const l of saved.lines) if (l.materialId) stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.price, date: saved.date, source: 'bill', billId: saved.id, partyId: p.id, at: now, id: crypto.randomUUID() });
       let pay = null;
       if (paidNow > 0) {
         db.supPayments ||= [];
@@ -9386,6 +9415,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const b = (db.bills || []).find((x) => x.id === req.params.id && !x.void);
       if (!b) throw new HttpError(404, 'billGone');
       b.void = { at: new Date().toISOString(), ...whoStamp(req) };
+      // (Its stock: what is still there goes; what was already used stays used, at what it cost.)
+      for (const lot of db.stockLots || []) if (lot.billId === b.id && !lot.void) { lot.voided = { left: lot.left, at: b.void.at }; lot.left = 0; }
       // (What was paid with it stays as a payment on the account: it is money that left.)
       return b;
     });
@@ -9486,6 +9517,90 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.locals.summary = enAr(`Job ${out.orderNo ? `#${out.orderNo}` : ''} at ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'en')}`, `شغل ${out.orderNo ? `#${out.orderNo}` : ''} في ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'ar')}`);
     res.json(out);
   });
+
+  // ---------- Materials and stock (finance panel, part 3; the owner's decisions of 29 Nov) ----------
+  // Rules in src/stock.js: first in first out; never blocking (no stock: the highest listed price, put right by the
+  // next bill); a recipe per product taken when an item is done; counts and waste by Operations and Finance. Operations
+  // gets the same answers with the money taken out ('stock' is one of the routes without amounts).
+  const materialRow = (m) => {
+    const st = stock.stockOf(store.db, m.id);
+    return { ...m, stock: st.qty, stockValue: st.value, low: m.lowAt != null && st.qty <= m.lowAt };
+  };
+  app.get('/api/admin/materials', requireAdmin, (req, res) => {
+    const mats = (store.db.materials || []).map(materialRow);
+    const moves = (store.db.stockMoves || []).slice(-300).reverse();
+    const lots = (store.db.stockLots || []).filter((l) => !l.void).slice(-300).reverse().map((l) => ({ id: l.id, materialId: l.materialId, qty: l.qty, left: l.left, unitCost: l.unitCost, date: l.date, createdAt: l.createdAt, source: l.source, ...(l.billId ? { billId: l.billId } : {}), ...(l.partyId ? { partyId: l.partyId } : {}) }));
+    const recipes = store.db.recipes || {};
+    res.json({
+      materials: mats, units: stock.UNITS, moves, lots, counts: (store.db.stockCounts || []).slice(-100).reverse(), recipes,
+      low: mats.filter((m) => m.low && !m.archived).map((m) => m.id),
+      suppliers: finance.partiesOf(store.db).filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      products: PRODUCTS.filter((p) => p.status !== 'removed').map((p) => ({ id: p.id, name: p.name })),
+      // A product's material cost for one piece today (one printed side; Finance's view).
+      recipeCosts: Object.fromEntries(Object.keys(recipes).filter((k) => recipes[k].length).map((k) => [k, stock.recipeCost(store.db, k).total])),
+    });
+  });
+  const saveMaterial = (req, cur) => {
+    const { material, error } = stock.cleanMaterial(req.body, { parties: finance.partiesOf(store.db) });
+    if (error) throw new HttpError(400, error);
+    return store.mutate((db) => {
+      db.materials ||= [];
+      if (db.materials.some((m) => m.id !== (cur && cur.id) && !m.archived && m.name.toLowerCase() === material.name.toLowerCase())) throw new HttpError(409, 'materialExists');
+      if (cur) {
+        const i = db.materials.findIndex((m) => m.id === cur.id);
+        db.materials[i] = { ...material, id: cur.id, createdAt: cur.createdAt, updatedAt: new Date().toISOString() };
+        return db.materials[i];
+      }
+      if (db.materials.length >= 2000) throw new HttpError(400, 'tooMany');
+      const m = { id: crypto.randomUUID(), ...material, createdAt: new Date().toISOString() };
+      db.materials.push(m);
+      return m;
+    });
+  };
+  app.post('/api/admin/materials', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
+    const m = saveMaterial(req, null);
+    res.locals.summary = enAr(`New material: ${m.name}`, `خامة جديدة: ${m.name}`);
+    res.status(201).json(materialRow(m));
+  });
+  app.put('/api/admin/materials/:id', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
+    const cur = stock.materialOf(store.db, req.params.id);
+    if (!cur) throw new HttpError(404, 'materialGone');
+    const m = saveMaterial(req, cur);
+    res.locals.summary = enAr(`Material details: ${m.name}`, `بيانات خامة: ${m.name}`);
+    res.json(materialRow(m));
+  });
+  app.put('/api/admin/recipes/:productId', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
+    const p = PRODUCTS.find((x) => x.id === req.params.productId);
+    if (!p) throw new HttpError(404, 'unknownProduct');
+    const { recipe, error } = stock.cleanRecipe((req.body || {}).recipe, { materials: store.db.materials || [] });
+    if (error) throw new HttpError(400, error);
+    store.mutate((db) => { db.recipes = { ...(db.recipes || {}), [p.id]: recipe }; });
+    res.locals.summary = enAr(`Materials of ${p.name.en}: ${recipe.length}`, `خامات ${p.name.ar}: ${recipe.length}`);
+    res.json({ productId: p.id, recipe, cost: stock.recipeCost(store.db, p.id).total });
+  });
+  /** A count (the stock found) or waste (spoiled, used for tests): by Operations or Finance. */
+  const stockAct = (kind) => (req, res) => {
+    const b = req.body || {};
+    const m = stock.materialOf(store.db, String(b.materialId || ''));
+    if (!m) throw new HttpError(404, 'materialGone');
+    const note = String(b.note || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+    const at = new Date().toISOString();
+    const by = whoName(req);
+    if (kind === 'count') {
+      const counted = stock.qtyOf(b.counted, { min: 0 });
+      if (counted === undefined) throw new HttpError(400, 'badQty');
+      const out = store.mutate((db) => stock.countStock(db, { materialId: m.id, counted, date: finance.dayOf(at), at, id: crypto.randomUUID(), by, note }));
+      res.locals.summary = enAr(`Count of ${m.name}: ${counted} (${out.diff > 0 ? '+' : ''}${out.diff})`, `جرد ${m.name}: ${counted} (${out.diff > 0 ? '+' : ''}${out.diff})`);
+      return res.status(201).json({ diff: out.diff, material: materialRow(stock.materialOf(store.db, m.id)) });
+    }
+    const qty = stock.qtyOf(b.qty);
+    if (qty === undefined) throw new HttpError(400, 'badQty');
+    store.mutate((db) => stock.consume(db, { materialId: m.id, qty, kind: 'waste', date: finance.dayOf(at), at, id: crypto.randomUUID(), by, note }));
+    res.locals.summary = enAr(`Waste of ${m.name}: ${qty}`, `هالك ${m.name}: ${qty}`);
+    return res.status(201).json({ material: materialRow(stock.materialOf(store.db, m.id)) });
+  };
+  app.post('/api/admin/stock/count', requireAdmin, express.json({ limit: '2kb' }), stockAct('count'));
+  app.post('/api/admin/stock/waste', requireAdmin, express.json({ limit: '2kb' }), stockAct('waste'));
 
   // ---------- Printing houses: who prints what, and sending them the job ----------
   // Read-only views; changes go through store.mutate (writing to store.db outside it loses data between copies).

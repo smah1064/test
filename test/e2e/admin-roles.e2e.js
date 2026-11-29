@@ -197,7 +197,7 @@ test.after(async () => {
 test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark paid"', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360]]) {
     const { ctx, page } = await signIn(browser, srv, 'operations', { lang, width });
-    assert.deepStrictEqual(await visibleTabs(page), ['today', 'queue', 'review', 'orders', 'customers', 'film', 'houses', 'approvals', 'activity', 'rights']);
+    assert.deepStrictEqual(await visibleTabs(page), ['today', 'queue', 'review', 'orders', 'customers', 'film', 'houses', 'materials', 'approvals', 'activity', 'rights']);
     const who = await page.textContent('#admin-who');
     assert.match(who, lang === 'en' ? /Omar عمر.* · Operations/ : /Omar عمر.* · التشغيل/);
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'My requests' : 'طلباتي للموافقة');
@@ -254,7 +254,7 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
 
 test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'finance');
-  assert.deepStrictEqual(await visibleTabs(page), ['today', 'orders', 'accounts', 'parties', 'cash', 'coupons', 'approvals', 'activity']);
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'orders', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity']);
   // (Everyone starts on Today now, QA #67; Finance started on Accounts.)
   assert.strictEqual(await page.isVisible('#tab-today .na-hello'), true, 'Finance starts on Today');
   assert.strictEqual(await page.textContent('#ap-tab-label'), 'My requests');
@@ -354,7 +354,7 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
     const tabs = await visibleTabs(page);
-    assert.deepStrictEqual(tabs, ['today', 'queue', 'review', 'orders', 'customers', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup']);
+    assert.deepStrictEqual(tabs, ['today', 'queue', 'review', 'orders', 'customers', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup']);
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'Approvals' : 'الموافقات');
     assert.strictEqual(await page.textContent('#ap-count'), lang === 'en' ? '3' : '٣');
     await openTab(page, 'approvals', '.ap-item');

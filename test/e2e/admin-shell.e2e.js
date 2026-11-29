@@ -73,25 +73,25 @@ async function addMember(role) {
 // The menu's screens in its order, the phone bar's, Today's cards ([data-need]), numbers ([data-num]), shortcuts.
 const EXPECT = {
   owner: {
-    screens: ['today', 'queue', 'review', 'orders', 'customers', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'],
+    screens: ['today', 'queue', 'review', 'orders', 'customers', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'],
     bar: ['today', 'queue', 'review', 'orders'],
-    needs: ['review', 'late', 'fresh', 'toMake', 'ready', 'approvals', 'transfers'],
+    needs: ['review', 'late', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue'],
     nums: ['last24', 'paid', 'unpaid', 'printing'],
     quick: ['coupons', 'accounts', 'products', 'staff'],
     live: ['review', 'fresh', 'toMake', 'ready', 'approvals'],
   },
   operations: {
-    screens: ['today', 'queue', 'review', 'orders', 'customers', 'film', 'houses', 'approvals', 'activity', 'rights'],
+    screens: ['today', 'queue', 'review', 'orders', 'customers', 'film', 'houses', 'materials', 'approvals', 'activity', 'rights'],
     bar: ['today', 'queue', 'review', 'orders'],
-    needs: ['toMake', 'review', 'late', 'ready', 'houseBack', 'waitingItem'],
+    needs: ['toMake', 'review', 'late', 'ready', 'houseBack', 'waitingItem', 'lowStock'],
     nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'],
     quick: ['film', 'houses', 'orders'],
     live: ['toMake', 'review', 'ready'],
   },
   finance: {
-    screens: ['today', 'orders', 'accounts', 'parties', 'cash', 'coupons', 'approvals', 'activity'],
+    screens: ['today', 'orders', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity'],
     bar: ['today', 'orders', 'accounts', 'coupons'],
-    needs: ['transfers', 'unpaidOrders', 'noCosts', 'myPending'],
+    needs: ['transfers', 'unpaidOrders', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'],
     nums: ['paid', 'unpaid', 'expenses', 'net'],
     quick: ['accounts', 'coupons', 'orders'],
     live: ['noCosts'],

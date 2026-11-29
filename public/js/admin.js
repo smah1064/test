@@ -591,6 +591,7 @@
     $('tab-coupons').hidden = tab !== 'coupons';
     $('tab-parties').hidden = tab !== 'parties';
     $('tab-cash').hidden = tab !== 'cash';
+    $('tab-materials').hidden = tab !== 'materials';
     $('tab-customers').hidden = tab !== 'customers';
     $('tab-preview').hidden = tab !== 'preview';
     $('tab-rights').hidden = tab !== 'rights';
@@ -3118,7 +3119,7 @@
     else if (tab === 'customers') await loadCustomers();
     else if (tab === 'preview') await AdminPreview.show();
     else if (tab === 'backup') await AdminBackup.show();
-    else if ((tab === 'parties' || tab === 'cash') && window.AdminFinance) {
+    else if ((tab === 'parties' || tab === 'cash' || tab === 'materials') && window.AdminFinance) {
       if (tab === 'cash') cashPlacesList = null; // (renamed or new places are offered with the next payment)
       await AdminFinance.show(tab, { auto });
     }
@@ -3159,7 +3160,7 @@
     if (tab === 'products' && window.AdminProducts) AdminProducts.onLang();
     if (tab === 'preview' && window.AdminPreview) AdminPreview.onLang();
     if (tab === 'backup' && window.AdminBackup) AdminBackup.onLang();
-    if ((tab === 'parties' || tab === 'cash') && window.AdminFinance) AdminFinance.onLang(tab);
+    if ((tab === 'parties' || tab === 'cash' || tab === 'materials') && window.AdminFinance) AdminFinance.onLang(tab);
     if (tab === 'rights') AdminRights.onLang();
     else AdminRights.badge();
     if (tab === 'queue' && lastQueue) renderQueue(lastQueue);

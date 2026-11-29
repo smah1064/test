@@ -23,6 +23,15 @@ Object.assign(window.POD_STRINGS, {
   'sh.coupons': ['Coupons', 'الكوبونات'],
   'sh.parties': ['Suppliers and printing houses', 'الموردين والمطابع'],
   'sh.cash': ['Cash and banks', 'الخزنة والبنوك'],
+  'sh.materials': ['Materials and stock', 'الخامات والمخزون'],
+  // Today, the finance panel's cards (part 4).
+  'sh.n.billsOverdue': ['Suppliers past due', 'موردين فات ميعاد دفعهم'],
+  'sh.n.billsOverdueHint': ['Bills or jobs whose day to pay has passed', 'فواتير أو شغل فات ميعاد دفعه'],
+  'sh.n.jobsUnpriced': ['Jobs without a price', 'شغل من غير سعر'],
+  'sh.n.jobsUnpricedHint': ['Sent to a printing house with no price on its list', 'اتبعت لمطبعة ومالوش سعر في قايمتها'],
+  'sh.n.lowStock': ['Materials running low', 'خامات قربت تخلص'],
+  'sh.n.lowStockHint': ['At or under their warning level (printing goes on)', 'وصلت للحد اللي بننبه عنده (الطباعة مكملة عادي)'],
+  'sh.g.cashNow': ['Money in the cash box, bank and wallets', 'الفلوس في الخزنة والبنك والمحافظ'],
   // An expense in Accounts: where it was paid from (the cash book's places; optional).
   'acc.paidFrom': ['Paid from', 'اتدفع من'],
   'acc.paidFromNone': ['Not said', 'مش محدد'],
