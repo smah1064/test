@@ -647,8 +647,8 @@ window.AdminFinance = (() => {
     if (btn) btn.disabled = true;
     try {
       await send('/api/admin/bills', 'POST', r.body);
-      toast(t('fin.b.saved'));
       await openAccount(d.partyId);
+      toast(t('fin.b.saved'));
     } catch (e) {
       if (e.status === 401) throw e;
       // (Sent for Management's approval: said already; back to the account, where nothing changed yet.)
@@ -780,8 +780,9 @@ window.AdminFinance = (() => {
         return 'saved';
       },
     });
-    if (r === 'saved') toast(t('fin.pay.saved'));
+    // (The numbers redrawn first, then "saved": what is said is what is on the screen.)
     if (r) await afterChange();
+    if (r === 'saved') toast(t('fin.pay.saved'));
   }
   async function returnDialog() {
     const a = S.account;
@@ -810,8 +811,9 @@ window.AdminFinance = (() => {
         return 'saved';
       },
     });
-    if (r === 'saved') toast(t('fin.ret.saved'));
+    // (The numbers redrawn first, then "saved": what is said is what is on the screen.)
     if (r) await afterChange();
+    if (r === 'saved') toast(t('fin.ret.saved'));
   }
   function termsOf(v) {
     const s = latin(v).trim();
@@ -865,7 +867,7 @@ window.AdminFinance = (() => {
   async function editParty() {
     if (!S.account) return;
     const r = await supplierDialog(S.account.party);
-    if (r && r.saved) { toast(t('fin.sup.saved')); await afterChange(); }
+    if (r && r.saved) { await afterChange(); toast(t('fin.sup.saved')); }
   }
   /** A bill or a payment opened from the statement: what it was; cancel the bill, or (Management) take the payment back. */
   async function itemDialog(kind, id) {
@@ -1151,8 +1153,9 @@ window.AdminFinance = (() => {
         return 'saved';
       },
     });
-    if (r === 'saved') toast(t('fin.tr.saved'));
+    // (The numbers redrawn first, then "saved": what is said is what is on the screen.)
     if (r) await cashChanged();
+    if (r === 'saved') toast(t('fin.tr.saved'));
   }
   async function depositDialog() {
     const c = S.cash;
@@ -1185,8 +1188,9 @@ window.AdminFinance = (() => {
         return 'saved';
       },
     });
-    if (r === 'saved') toast(t('fin.dw.saved'));
+    // (The numbers redrawn first, then "saved": what is said is what is on the screen.)
     if (r) await cashChanged();
+    if (r === 'saved') toast(t('fin.dw.saved'));
   }
   /**
    * A count (جرد): the money really found in a place. The server keeps its difference with the book (a shortage is
@@ -1227,8 +1231,9 @@ window.AdminFinance = (() => {
         return 'saved';
       },
     });
-    if (r === 'saved') toast(t('fin.ct.saved'));
+    // (The numbers redrawn first, then "saved": what is said is what is on the screen.)
     if (r) await cashChanged();
+    if (r === 'saved') toast(t('fin.ct.saved'));
   }
   /** Management: the places' names (Arabic and English), their kinds, a new one, one not used any more. */
   async function placesDialog() {
@@ -1270,8 +1275,9 @@ window.AdminFinance = (() => {
         return 'saved';
       },
     });
-    if (r === 'saved') toast(t('fin.pl.saved'));
+    // (The numbers redrawn first, then "saved": what is said is what is on the screen.)
     if (r) await cashChanged();
+    if (r === 'saved') toast(t('fin.pl.saved'));
   }
 
   // ==================== Wiring ====================
