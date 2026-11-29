@@ -317,7 +317,7 @@ test('a customer with no email gets the shop\'s edit link by WhatsApp: it opens 
   const rt = new URL(rv.reviseLink, base).searchParams.get('rt');
   // The editor asks whether it still waits for changes, and the shop's note: with the link alone.
   const state = await (await fetch(`${base}/api/orders/${o.id}/items/${it.id}/revise`, { headers: { 'x-revise-token': rt } })).json();
-  assert.deepStrictEqual(state, { status: 'changes_requested', note: 'Make the text darker.', by: 'shop', number: 'POD-1001' }); // (the number, said after sending: QA #51)
+  assert.deepStrictEqual(state, { status: 'changes_requested', note: 'Make the text darker.', by: 'shop', number: o.number }); // (the number, said after sending: QA #51)
   // The link opens neither the order page nor another item, and a wrong link nothing.
   assert.strictEqual((await fetch(`${base}/api/orders/${o.id}`, { headers: { 'x-revise-token': rt } })).status, 403);
   assert.strictEqual((await fetch(`${base}/api/orders/${o.id}/items/${it.id}/revise`, { headers: { 'x-revise-token': 'A'.repeat(24) } })).status, 403);
