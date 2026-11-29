@@ -122,7 +122,7 @@
   const wantsSample = (item) => Boolean(item && (item.sample === true || (item.approval && item.approval.sample === true)));
   /** The sample's instruction in plain sight on the job, phones too (it was only the pill's hover text: QA #35). */
   function sampleNote(item) {
-    return wantsSample(item) && ['queued', 'printing'].includes(item.status) ? `<p class="sample-note small">${esc(t('admin.sampleHelp'))}</p>` : '';
+    return wantsSample(item) && ['queued', 'printing'].includes(item.status) ? `<p class="job-sample-note small">${esc(t('admin.sampleHelp'))}</p>` : '';
   }
   /** The next step's words: a sample job starts with ONE piece (owner's choice A, 29 Nov: QA #35). */
   const nextLabel = (item, next) => (wantsSample(item) && item.status === 'queued' ? t('admin.startSample') : t(next.label));
@@ -720,7 +720,8 @@
     const main = item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-imposed'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...(item.uvWhite ? ['uv-white'] : [])];
     return { houseId, channel: house ? house.prefer : 'email', formats: new Set([...main, 'preview-pdf'].filter((f) => offered.includes(f))), note: '', msg: '', busy: false };
   }
-  const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  // (Cairo time, as everywhere else in the dashboard: a laptop set to another zone showed other times. QA #64.)
+  const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
   function sendHistory(item) {
     const list = (item.sends || []).slice(-3).reverse();
     if (!list.length) return '';
@@ -977,6 +978,8 @@
   /** At an outside printing house: away since when, or back and waiting for its check. */
   function houseLine(item) {
     const h = item.house;
+    // To be made again: it came back from a printing house with a problem (QA #66).
+    if (!h && item.redo && item.status === 'queued') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.toRedo'))}</span> <span class="muted small"><bdi>${esc(item.redo.houseName || '')}</bdi>${SEP()}<bdi dir="auto">${esc(item.redo.reason)}</bdi></span></div>`;
     if (!h) return '';
     if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span></div>`;
     const d = daysSince(h.at);
@@ -1349,7 +1352,8 @@
     const got = sumReceived(p);
     const may = can('payments');
     const shots = (p.proofs || []).map((x) => `<button type="button" class="dpay-shot" data-proof="${id}" data-n="${x.n}" title="${esc(t('dpay.shot'))}"><img alt="" data-proof-src="/api/admin/orders/${id}/proofs/${x.n}"><span class="small">${esc(POD.date(x.at))}</span></button>`).join('');
-    const lines = (p.received || []).map((r) => `<li>${esc(money(r.amount))} · ${esc(t('dpay.confirmedBy', { who: whoName(r.name), date: POD.date(r.at) }))}</li>`).join('');
+    // (Management can take back a transfer recorded by mistake: QA #58.)
+    const lines = (p.received || []).map((r, i) => `<li>${esc(money(r.amount))} · ${esc(t('dpay.confirmedBy', { who: whoName(r.name), date: POD.date(r.at) }))}${role === 'owner' ? ` <button class="link-btn small" type="button" data-dpay-unrecord="${id}" data-n="${i}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.unrecord'))}</button>` : ''}</li>`).join('');
     if (st === 'paid') {
       return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(t('dpay.paid', { amount: money(due) }))}</b>
         ${o.delivery && o.delivery.by ? `<p class="small">${esc(t('dpay.paidFrom', { date: day(o.delivery.by) }))}</p>` : ''}
@@ -1521,7 +1525,9 @@
     const id = esc(o.id);
     const refunds = o.refunds || [];
     const refunded = refunds.reduce((n, r) => n + (Number(r.amount) || 0), 0);
-    const owed = o.cancelled && isPaid(o) && AdminRoles.isAmount(o.total) ? Math.round((Number(o.total) - refunded) * 100) / 100 : 0;
+    // (Only money that actually came in: credit the order used went back to the customer's wallet. QA #63.)
+    const cash = prepaid(o) ? Math.min(sumReceived(o.payment), Number(o.payment.amount) || 0) : Number(o.total);
+    const owed = o.cancelled && isPaid(o) && AdminRoles.isAmount(o.total) ? Math.max(0, Math.round((cash - refunded) * 100) / 100) : 0;
     const cancel = o.cancelled
       ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: whoName(o.cancelled.by) }))}</strong>${owed > 0 ? `<div class="small" data-ord-owed><b>${esc(t('ord.stillToRefund', { amount: money(owed) }))}</b></div>` : ''}<div><bdi dir="auto">${esc(o.cancelled.reason === 'notPaid' && o.cancelled.auto ? t('ord.reasonNotPaid') : o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
       : !isShipped(o) && can('orders.work') ? `<button class="link-btn small ord-cancel-btn" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
@@ -1607,7 +1613,7 @@
       const id = amt.dataset.dpayAmt;
       const o = orderById(id);
       if (!o) return;
-      const n = Number(POD.latinDigits(String(amt.value || '')).replace(/[^\d.]/g, ''));
+      const n = exactAmount(amt.value); // (exactly as typed, as refunds: QA #58)
       const hint = document.querySelector(`[data-dpay-hint="${CSS.escape(id)}"]`);
       if (hint) hint.textContent = payHint(o, amt.value);
       const btn = document.querySelector(`[data-dpay-record="${CSS.escape(id)}"]`);
@@ -1750,10 +1756,16 @@
       const id = rec.dataset.dpayRecord;
       const o = orderById(id);
       const box = document.getElementById(`dpay-amt-${id}`);
-      const n = Number(POD.latinDigits(String((box && box.value) || '')).replace(/[^\d.]/g, ''));
-      if (!o || !(n > 0)) return void (box && box.focus());
+      const n = exactAmount(box && box.value); // ("1,5" is 1.5; "-50" or "4 25" are refused: QA #58)
+      if (!o || !(n > 0)) {
+        if (box && box.value.trim()) toast(t('ord.refundBad'), 'error');
+        return void (box && box.focus());
+      }
       const amount = money(n);
-      const ok = await askForm({ title: t('dpay.sure', { amount }), note: t('dpay.sureNote'), fields: [], ok: t('dpay.sureOk', { amount }) });
+      // More than what is still due: said plainly, with what becomes the customer's credit (a typo, 4,250 for 425: QA #58).
+      const left = Math.round(((Number(o.payment.amount) || 0) - sumReceived(o.payment)) * 100) / 100;
+      const over = n > left + 0.004 ? Math.round((n - left) * 100) / 100 : 0;
+      const ok = await askForm({ title: t('dpay.sure', { amount }), note: over ? t('dpay.sureOver', { amount, extra: money(over), left: money(left) }) : t('dpay.sureNote'), fields: [], ok: t('dpay.sureOk', { amount }), danger: Boolean(over) });
       if (!ok) return;
       rec.disabled = true;
       try {
@@ -1762,6 +1774,19 @@
       } catch (err) {
         shipMsg[id] = { text: sentForApproval(err) ? t('dpay.done.approval') : err.message, ok: false, wait: sentForApproval(err) };
       }
+      await fetchOrders();
+      rerenderOrders();
+      return;
+    }
+    const unrec = e.target.closest('[data-dpay-unrecord]');
+    if (unrec) {
+      const id = unrec.dataset.dpayUnrecord;
+      const sure = await askForm({ title: t('dpay.unrecordSure', { amount: money(Number(unrec.dataset.amount)) }), note: t('dpay.unrecordNote'), fields: [], ok: t('dpay.unrecord'), danger: true });
+      if (!sure) return;
+      try {
+        await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/payments/${encodeURIComponent(unrec.dataset.n)}`, { method: 'DELETE', headers: { 'x-lang': POD.lang } });
+        shipMsg[id] = { text: t('dpay.unrecorded'), ok: true };
+      } catch (err) { toast(err.message, 'error'); }
       await fetchOrders();
       rerenderOrders();
       return;
@@ -2709,7 +2734,7 @@
               ${link.whatsapp ? `<a class="btn btn-sm btn-whatsapp" target="_blank" rel="noopener" href="${esc(link.whatsapp + '?text=' + encodeURIComponent(msg))}">${esc(t('cu.sendWa'))}</a>` : ''}
               ${c.email ? `<a class="btn btn-sm" href="${esc('mailto:' + c.email + '?subject=' + encodeURIComponent(t('cu.mailSubject')) + '&body=' + encodeURIComponent(msg))}">${esc(t('cu.sendMail'))}</a>` : ''}
             </div></div>` : ''}
-          ${c.wallet ? `<details class="cu-wallet small"><summary>${esc(t('cu.wallet', { amount: money(c.wallet.balance) }))}</summary><ul>${c.wallet.entries.map((e) => `<li>${e.amount < 0 ? '−' : '+'} ${esc(money(Math.abs(e.amount)))} · ${esc(t('wallet.why.' + (e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' }))}${e.note ? ` (<bdi dir="auto">${esc(e.note)}</bdi>)` : ''} · ${esc(POD.date(e.at))}</li>`).join('')}</ul></details>` : ''}
+          ${c.wallet ? `<details class="cu-wallet small"><summary>${esc(t('cu.wallet', { amount: money(c.wallet.balance) }))}</summary><ul>${c.wallet.entries.map((e) => `<li>${e.amount < 0 ? '−' : '+'} ${esc(money(Math.abs(e.amount)))} · ${esc(t('wallet.why.' + ((e.why || 'manual') === 'manual' && e.amount < 0 ? 'manualOff' : e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' }))}${e.note ? ` (<bdi dir="auto">${esc(e.note)}</bdi>)` : ''} · ${esc(POD.date(e.at))}</li>`).join('')}</ul></details>` : ''}
         </div>
         ${can('customers.contact') || (role === 'owner' && c.phone) ? `<div class="queue-actions">${can('customers.contact') ? `<button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button>` : ''}${role === 'owner' && c.phone && POD.payment.prepayOnly ? `<button class="btn btn-sm" type="button" data-cu-credit="${esc(c.phone)}">${esc(t('cu.creditBtn'))}</button>` : ''}</div>` : ''}
       </div>`;
@@ -4433,6 +4458,15 @@
       if (it) openShipping(it.orderId, it.orderNumber);
       return;
     }
+    // "Problem: redo it": what was wrong, kept with the job and the printing house's name (QA #66).
+    let redoReason = '';
+    if (btn.dataset.redo) {
+      const it = itemById(btn.dataset.item);
+      const got = await askForm({ title: t('house.redoAsk', { house: (it && it.house && it.house.houseName) || '' }), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }], ok: t('house.redo'),
+        check: (v) => (v.reason ? '' : t('house.redoNeed')) });
+      if (!got) return;
+      redoReason = got.reason;
+    }
     btn.disabled = true;
     try {
       // (from: the status this list shows; if a colleague moved the job meanwhile, the server says so.)
@@ -4441,8 +4475,8 @@
       const to = btn.dataset.status;
       const got = await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}) }),
+        headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
+        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason } : {}) }),
       });
       // Said, with the way back (the row vanished into another list with no word: admin review A6, QA #43).
       // Finished: where to put it and how far its order is (QA #42).

@@ -194,3 +194,74 @@ test('wallet credit: taken off by itself for a signed-in customer only; given ba
   assert.strictEqual(back.balance, 50);
   assert.strictEqual(back.entries[0].why, 'creditBack');
 });
+
+// QA #58: the amount read exactly; more than due says so (in the dashboard); Management takes back a mistake, with the
+// credit an overpayment gave.
+test('recording a transfer: exact amounts only; Management takes back a mistake and its credit', async () => {
+  const o = await order();
+  for (const bad of ['-50', '4 25', '1.555', 'abc']) {
+    assert.strictEqual((await admin(owner, 'POST', `/api/admin/orders/${o.id}/payments`, { amount: bad })).status, 400, bad);
+  }
+  // "1,5" is 1.5, not 15.
+  const small = await admin(owner, 'POST', `/api/admin/orders/${o.id}/payments`, { amount: '1,5' });
+  assert.strictEqual(small.status, 200, await small.clone().text());
+  let a = await adminOrder(o);
+  assert.strictEqual(a.payment.received[0].amount, 1.5);
+  // A typo, ten times too much: paid, the extra goes to credit; taken back, the credit goes and the order waits again.
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/orders/${o.id}/payments`, { amount: o.total * 10 })).status, 200);
+  a = await adminOrder(o);
+  assert.strictEqual(a.payment.status, 'paid');
+  const wallet = async () => (await (await admin(owner, 'GET', `/api/admin/wallets/${CUSTOMER.phone}`)).json()).balance;
+  const before = await wallet();
+  assert.ok(before > 0);
+  assert.strictEqual((await admin(finance, 'DELETE', `/api/admin/orders/${o.id}/payments/1`)).status, 403, 'Management only');
+  const back = await admin(owner, 'DELETE', `/api/admin/orders/${o.id}/payments/1`);
+  assert.strictEqual(back.status, 200, await back.clone().text());
+  a = await adminOrder(o);
+  assert.strictEqual(a.payment.status, 'partial');
+  assert.strictEqual(a.payment.received.length, 1);
+  assert.strictEqual(a.payment.receivedRemoved.length, 1);
+  assert.ok(Math.abs((await wallet()) - (before - Math.round((o.total * 10 + 1.5 - o.total) * 100) / 100)) < 0.01, 'the credit it gave is taken back');
+  // The wallet's own change reads amounts exactly too.
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${CUSTOMER.phone}`, { amount: '1,5', note: 'x' })).status, 200);
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${CUSTOMER.phone}`, { amount: '1 5', note: 'x' })).status, 400);
+});
+
+// QA #63: an order paid with credit, cancelled: the credit goes back to the wallet, and nothing is "still to refund".
+test('cancelling an order paid with credit gives the credit back; nothing to refund in cash', async () => {
+  const phone = '01155556666';
+  const su = await post('/api/account/signup', { name: 'Nour', phone, password: 'a-long-password-2' });
+  const cookie = su.headers.get('set-cookie').split(';')[0];
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${phone}`, { amount: 5000, note: 'test' })).status, 200);
+  const c = await (await post('/api/designs', { productId: 'bizcards', color: 'gloss', size: '100', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'N' }] } } } })).json();
+  for (const name of c.files) {
+    const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: '#ffffff' } }).png().toBuffer();
+    await fetch(`${base}/api/designs/${c.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': c.uploadToken }, body: name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.includes('print') ? await png(1110, 698) : await png(60, 40) });
+  }
+  const d = await (await fetch(`${base}/api/designs/${c.id}/complete`, { method: 'POST', headers: { 'x-upload-token': c.uploadToken } })).json();
+  const q = await (await post('/api/cart/quote', { designIds: [d.id] }, { cookie })).json();
+  const o = await (await post('/api/orders', { customer: { ...CUSTOMER, phone }, designIds: [d.id], expectedTotal: q.total, payWith: 'transfer' }, { cookie })).json();
+  assert.strictEqual(o.payment.status, 'paid');
+  const bal = async () => (await (await fetch(`${base}/api/account/wallet`, { headers: { cookie } })).json()).balance;
+  const spent = await bal();
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/orders/${o.id}/cancel`, { reason: 'test' })).status, 200);
+  assert.strictEqual(await bal(), Math.round((spent + q.total) * 100) / 100, 'the credit is back');
+  const acc = await (await admin(owner, 'GET', '/api/admin/accounts')).json();
+  assert.ok(!(acc.totals.refundDue > 0), 'nothing to refund in cash');
+  // Brought back: the credit is taken again.
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/orders/${o.id}/uncancel`, {})).status, 200);
+  assert.strictEqual(await bal(), spent);
+});
+
+// QA #65: a role that sees no money sees no credit either.
+test('Operations sees no customer credit', async () => {
+  const r = await (await admin(owner, 'POST', '/api/admin/staff', { name: 'Karim', username: 'karimops', roles: ['operations'] })).json();
+  const token = new URL(r.setupLink, base).searchParams.get('setup');
+  assert.strictEqual((await post('/api/admin/setup', { token, password: 'karim-long-password-1' })).status, 200);
+  const ops = (await (await post('/api/admin/login', { username: 'karimops', password: 'karim-long-password-1' })).json()).token;
+  assert.strictEqual((await admin(ops, 'GET', `/api/admin/wallets/${CUSTOMER.phone}`)).status, 403);
+  const list = await (await admin(ops, 'GET', '/api/admin/customers')).json();
+  assert.ok(!JSON.stringify(list).includes('"wallet"'), 'no wallet in Customer accounts');
+  const own = await (await admin(owner, 'GET', '/api/admin/customers')).json();
+  assert.ok(JSON.stringify(own).includes('"wallet"'), 'Management still sees it');
+});

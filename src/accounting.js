@@ -287,6 +287,19 @@ function discountShares(o) {
  * Money for orders placed between `from` and `to` (inclusive dates,
  * YYYY-MM-DD) and the expenses in that time.
  */
+/**
+ * The money an order actually brought in (QA #63): paid in advance, what arrived for it (not the credit it used, and not
+ * the extra that went to the customer's credit); otherwise (cash on delivery, marked paid) its total.
+ */
+function cashPaid(o) {
+  const p = o.payment || {};
+  if (p.method && p.method !== 'cod') {
+    const got = (p.received || []).reduce((n, r) => n + (Number(r.amount) || 0), 0);
+    return round2(Math.min(got, Number(p.amount) || 0));
+  }
+  return o.total;
+}
+
 function report({ orders, costs, expenses, settings, from, to }) {
   // Days are Cairo days (an order at 01:30 on the 1st belongs to the 1st, not the day before in UTC).
   const inRange = (iso) => { const day = localDay(iso); return (!from || day >= from) && (!to || day <= to); };
@@ -304,7 +317,8 @@ function report({ orders, costs, expenses, settings, from, to }) {
       // Paid and then cancelled: what is still to be given back stays in sight until refunds reach it (QA #45).
       if (o.payment && o.payment.status === 'paid') {
         const back = (o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0);
-        if (o.total - back > 0.004) t.refundDue += o.total - back;
+        const cash = cashPaid(o);
+        if (cash - back > 0.004) t.refundDue += cash - back;
       }
       continue;
     }
@@ -441,6 +455,6 @@ function cleanExpense(body) {
 module.exports = {
   catalogChanged,
   defaultsFor: (id) => (defaults && defaults[id]) || null,
-  round2, money, localDay, initPricing, applyPricing, cleanPricing, cheaperBiggerPacks, cleanCosts, itemCostFrom, itemCost, report, reportCsv, cleanExpense, EXPENSE_CATEGORIES,
+  round2, money, localDay, cashPaid, initPricing, applyPricing, cleanPricing, cheaperBiggerPacks, cleanCosts, itemCostFrom, itemCost, report, reportCsv, cleanExpense, EXPENSE_CATEGORIES,
   defaultsFor: (id) => defaults && defaults[id],
 };

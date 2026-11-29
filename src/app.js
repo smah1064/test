@@ -553,6 +553,8 @@ function adminItemBase(order, item, index) {
     shelf: order.shelf || null,
     // At an outside printing house: away (sent) or back and waiting for its check.
     house: item.house || null,
+    // Came back from a printing house with a problem: to be made again, and why (QA #66).
+    redo: item.redo || null,
     orderedAt: order.createdAt,
     customer: adminCustomer(order.customer),
     payment: order.payment,
@@ -4908,8 +4910,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return bal > 0 ? round2(Math.min(bal, total)) : 0;
   }
   /** The amount typed in the dashboard: a number above 0, at most 1,000,000. */
+  /**
+   * An amount read exactly as typed, as refunds are (QA #44, #58): Arabic or Western digits, one decimal mark ("." ","
+   * or "٫"), at most two decimals; "1,5" is 1.5, not 15, and "-50" or "4 25" are refused, never guessed.
+   */
+  const exactMoney = (v, { signed = false } = {}) => {
+    if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) <= 1e6 && round2(v) === v ? v : NaN;
+    const x = String(v == null ? '' : v).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim().replace(/[٫,]/, '.');
+    return (signed ? /^-?\d{1,7}(\.\d{1,2})?$/ : /^\d{1,7}(\.\d{1,2})?$/).test(x) ? Number(x) : NaN;
+  };
   const paidAmount = (v) => {
-    const n = Number(String(v == null ? '' : v).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''));
+    const n = exactMoney(v);
     if (!Number.isFinite(n) || n <= 0 || n > 1e6) throw new HttpError(400, 'badAmount');
     return round2(n);
   };
@@ -5021,7 +5032,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/admin/wallets/:phone', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
     const b = req.body || {};
     if (!walletKey(req.params.phone)) throw new HttpError(400, 'badPhone');
-    const n = Number(String(b.amount == null ? '' : b.amount).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.-]/g, ''));
+    const n = exactMoney(b.amount, { signed: true }); // (exactly as typed: QA #58)
     if (!Number.isFinite(n) || !n || Math.abs(n) > 1e6) throw new HttpError(400, 'badAmount');
     const note = shortText(b.note, 200);
     if (!note) throw new HttpError(400, 'walletNoteNeeded');
@@ -5033,6 +5044,43 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     res.locals.summary = enAr(`Wallet ${req.params.phone}: ${n > 0 ? '+' : ''}${n} (${note})`, `المحفظة ${req.params.phone}: ${n > 0 ? '+' : ''}${n} (${note})`);
     res.json(w);
+  });
+  /**
+   * A transfer recorded by mistake, taken back by Management (QA #58; kept with the order and in the Activity log, as a
+   * refund removed is): the order waits for its money again, and credit an overpayment gave is taken back too, while
+   * the customer hasn't spent it.
+   */
+  app.delete('/api/admin/orders/:orderId/payments/:n', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    let order = orderFor(req);
+    const n = Number(req.params.n);
+    let gone;
+    store.mutate((db) => {
+      const o = store.getOrder(order.id);
+      const p = o.payment || {};
+      if (!isPrepaid(o) || !Array.isArray(p.received) || !Number.isInteger(n) || n < 0 || n >= p.received.length) throw new HttpError(404, 'notFound');
+      const due = round2(Number(p.amount) || 0);
+      const before = receivedOf(o);
+      gone = p.received[n];
+      const after = round2(before - (Number(gone.amount) || 0));
+      const credited = round2(Math.max(0, before - due) - Math.max(0, after - due));
+      if (credited > 0) {
+        const key = walletKey(o.customer && o.customer.phone);
+        const w = key && (db.wallets || {})[key];
+        if (!w || w.balance + 0.004 < credited) throw new HttpError(409, 'paymentCreditSpent', { amount: credited });
+        walletMove(db, o.customer.phone, -credited, 'paymentFix', { orderNo: o.number });
+      }
+      p.received = p.received.filter((_, i) => i !== n);
+      p.receivedRemoved = [...(p.receivedRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req) }].slice(-20);
+      if (after + 0.004 < due) {
+        p.status = after > 0 ? 'partial' : (p.proofs || []).length ? 'checking' : 'awaiting';
+        p.paidAt = null;
+        // (A fresh hold from now, so the order doesn't cancel itself the minute the mistake is put right.)
+        if (!o.cancelled) p.dueAt = new Date(Date.now() + holdMs()).toISOString();
+      }
+      order = o;
+    });
+    res.locals.summary = enAr(`Took back a recorded transfer of ${moneyIn(gone.amount, 'en')} on order #${order.number}`, `شال تحويل متسجّل ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}`);
+    res.json({ payment: order.payment });
   });
   /** Unpaid orders whose hold has ended cancel themselves; a part payment becomes credit (owner, 28 Nov). */
   function expireUnpaid() {
@@ -5792,6 +5840,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const o = store.getOrder(order.id);
       cancelCheck(o, b);
       o.cancelled = { at: new Date().toISOString(), by: whoName(req), reason: shortText(b.reason, 300) };
+      // Paid (in part or all) with the customer's credit: that credit goes back to their wallet, not counted as money to
+      // refund (QA #63).
+      if (o.creditUsed > 0) {
+        walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'cancelBack', { orderNo: o.number });
+        o.cancelled.creditBack = o.creditUsed;
+      }
       // (The pieces not made go back in stock; the made ones only when the person cancelling says so. QA #50.)
       const back = stockBack(db, o, { made: b.restockMade === true });
       if (back.length) o.cancelled.restocked = back;
@@ -5812,6 +5866,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (cp && cp.perCustomer && o.customer && db.orders.filter((x) => coupons.usedOn(x, cp) && x.customer && x.customer.phone === o.customer.phone).length >= cp.perCustomer) throw new HttpError(409, 'uncancelCoupon', { code: cp.code });
       // (What went back on the shelf is taken again, or the order stays cancelled: QA #50.)
       if (o.cancelled.restocked) stockRetake(db, o.cancelled.restocked, req);
+      // (The credit it gave back is taken again, while the wallet still has it: QA #63.)
+      if (o.cancelled.creditBack > 0) {
+        const key = walletKey(o.customer && o.customer.phone);
+        const w = key && (db.wallets || {})[key];
+        if (!w || w.balance + 0.004 < o.cancelled.creditBack) throw new HttpError(409, 'uncancelCredit');
+        walletMove(db, o.customer.phone, -o.cancelled.creditBack, 'spent', { orderNo: o.number });
+      }
       o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].filter(Boolean).slice(-5);
       delete o.cancelled;
       order = o;
@@ -8201,6 +8262,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Checked and changed under the lock with the latest data: the last two jobs marked shipped at the same moment on
     // two copies of the app both see the order complete there (it stayed "not shipped" before. QA 26 Nov).
     let first = false;
+    let redone = null;
     const cur = store.mutate(() => {
       const now = store.findItem(req.params.itemId);
       if (!now) throw new HttpError(404, 'itemNotFound');
@@ -8223,12 +8285,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // The order's shelf: taken with its first finished item, given back when nothing of it is finished (QA #42).
         if (!first) settleShelf(store.db, o);
       }
-      // Finished, or to be made again ("Problem: redo it", even if it was waiting): no longer at a printing house (QA #42).
+      // "Problem: redo it": why, and which printing house, kept on the job and in the activity log (QA #66).
+      if (status === 'queued' && it.house && it.house.state === 'back') {
+        const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+        if (!why) throw new HttpError(400, 'redoReason');
+        it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, reason: why };
+        it.redos = [...(it.redos || []), it.redo].slice(-10);
+        redone = it.redo;
+      }
+      if (status === 'printed') delete it.redo;
+      // Finished, or to be made again: no longer at a printing house (QA #42).
       if ((status === 'printed' || status === 'queued') && it.house && it.house.state === 'back') delete it.house;
       if (status === 'printed') delete it.house;
       return now;
     });
     if (first) sendShipped(cur.order, req);
+    if (redone) res.locals.summary = enAr(`Printing house ${redone.houseName || ''}: redo #${cur.order.number} · ${(cur.item.productName && cur.item.productName.en) || ''}: ${redone.reason}`, `المطبعة ${redone.houseName || ''}: يتعاد #${cur.order.number}، ${(cur.item.productName && cur.item.productName.ar) || ''}: ${redone.reason}`);
     const o = cur.order;
     const done = o.items.filter((x) => x.status === 'printed' || x.status === 'shipped').length;
     // "Finished": where it goes and how far the order is (said with the way back. QA #42).
@@ -8561,6 +8633,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     let digits = q.replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0)).replace(/\D/g, '');
     // +20 100 … / 0020 100 … / 20100…: the Egyptian number as stored (0100…).
     digits = digits.replace(/^(00)?20(?=1)/, '0');
+    const seesMoney = Boolean(req.adminWho && (req.adminWho.perms.has('orders.amounts') || req.adminWho.perms.has('payments')));
     const orders = store.listOrders();
     const list = customerList()
       .filter((c) => !q || looseName(c.name).includes(looseName(q)) || (c.email || '').includes(q) || (digits.length >= 3 && String(c.phone || '').includes(digits)))
@@ -8575,7 +8648,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           spent: round2(mine.reduce((n, o) => n + (o.total || 0), 0)),
           lastOrder: mine.length ? mine[mine.length - 1].createdAt : null,
           // The wallet's credit and where it came from (QA #30).
-          ...(c.phone && walletOf(c.phone).entries.length ? { wallet: { balance: walletOf(c.phone).balance, entries: walletOf(c.phone).entries.slice(-10).reverse().map((e) => ({ amount: e.amount, at: e.at, why: e.why, ...(e.orderNo ? { orderNo: e.orderNo } : {}), ...(e.note ? { note: e.note } : {}), ...(e.name ? { name: e.name } : {}) })) } } : {}),
+          // (Only for people who see money: Operations saw each customer's credit. QA #65.)
+          ...(seesMoney && c.phone && walletOf(c.phone).entries.length ? { wallet: { balance: walletOf(c.phone).balance, entries: walletOf(c.phone).entries.slice(-10).reverse().map((e) => ({ amount: e.amount, at: e.at, why: e.why, ...(e.orderNo ? { orderNo: e.orderNo } : {}), ...(e.note ? { note: e.note } : {}), ...(e.name ? { name: e.name } : {}) })) } } : {}),
         };
       });
     res.set('Cache-Control', 'no-store');

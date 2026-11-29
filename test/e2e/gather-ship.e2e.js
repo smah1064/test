@@ -172,8 +172,8 @@ test('a "sample first" job: the instruction in plain sight and "Make ONE sample 
   try {
     const row = page.locator('#up-next .queue-row', { has: page.locator(`[data-item="${it.id}"]`) });
     await row.waitFor();
-    assert.match(await row.locator('.sample-note').textContent(), /make one piece, check it/);
-    assert.ok(await row.locator('.sample-note').isVisible(), 'seen on a phone, no hovering');
+    assert.match(await row.locator('.job-sample-note').textContent(), /make one piece, check it/);
+    assert.ok(await row.locator('.job-sample-note').isVisible(), 'seen on a phone, no hovering');
     assert.strictEqual(await row.locator(`[data-item="${it.id}"][data-status="printing"]`).textContent(), 'Make ONE sample first');
     assert.deepStrictEqual(page.errors, []);
   } finally {

@@ -161,7 +161,8 @@
       }
       /** When the order was placed, for the line under its number: "25 November 2026 at 10:18" / "٢٥ نوفمبر ٢٠٢٦ في ١٠:١٨ ص"
        *  (no comma inside, where the Arabic line's own commas part what it says). */
-      const placedOn = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long', timeStyle: 'short' });
+      // (Cairo time, as the tracking steps: a customer abroad saw two times for one order. QA #64.)
+      const placedOn = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo' });
       /** 'YYYY-MM-DD' as a calendar day (no time-zone shift). */
       function day(ymd) {
         const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd || '');
@@ -316,11 +317,14 @@
         const to = `<span class="pm-to">${all.map(([k, v]) => `<span class="pm-to-line"><span class="muted">${esc(t('pay.way.' + k))}:</span> <bdi dir="ltr"><b>${esc(v || '')}</b></bdi></span>`).join('')}</span>`;
         const upload = (again) => `<span class="pm-up"><input type="file" accept="image/*" id="pay-shot" hidden><button class="btn" type="button" data-pay-pick>${esc(t('pay.pick'))}</button><span class="pm-picked muted small" id="pay-picked"></span><button class="btn btn-primary" type="button" data-pay-send disabled>${esc(t(again ? 'pay.sentRest' : 'pay.sent'))}</button></span>`;
         if (p.status === 'paid') {
-          return `<div class="pay-state paid" data-prepay-box><h3>✓ ${esc(t('pay.paidTransfer', { amount: money(p.amount) }))}</h3>${p.extra > 0 ? `<p>${esc(t('pay.extraCredit', { sent: money(p.received), extra: money(p.extra) }))}</p>` : ''}<p>${esc(t('pay.printingSoon'))}</p></div>`;
+          // (Paid from the wallet, in all or in part, says so: "Paid EGP 0 by transfer" did not. QA #63.)
+          const paidLine = p.method === 'credit' || !(Number(p.amount) > 0) ? t('pay.paidCredit', { amount: money(p.credit || 0) })
+            : p.credit > 0 ? t('pay.paidMix', { amount: money(p.amount), credit: money(p.credit) }) : t('pay.paidTransfer', { amount: money(p.amount) });
+          return `<div class="pay-state paid" data-prepay-box><h3>✓ ${esc(paidLine)}</h3>${p.extra > 0 ? `<p>${esc(t('pay.extraCredit', { sent: money(p.received), extra: money(p.extra) }))}</p>` : ''}<p>${esc(t('pay.printingSoon'))}</p></div>`;
         }
         if (o.cancelled || p.status === 'expired') {
           if (p.status !== 'expired') return '';
-          return `<div class="pay-state off" data-prepay-box><h3>${esc(t('pay.expiredTitle'))}</h3><p>${esc(t('pay.expiredText', { h }))}</p>${p.toCredit ? `<p>${esc(t('pay.expiredCredit', { amount: money(p.toCredit) }))}</p>` : ''}<span class="pm-ref"><button type="button" class="btn btn-primary" data-act="reorder">${esc(t('pay.orderAgain'))}</button></span></div>`;
+          return `<div class="pay-state off" data-prepay-box><h3>${esc(t('pay.expiredTitle'))}</h3><p>${esc(t(p.toCredit ? 'pay.expiredPartText' : 'pay.expiredText', { h }))}</p>${p.toCredit ? `<p>${esc(t('pay.expiredCredit', { amount: money(p.toCredit) }))}</p>` : ''}<span class="pm-ref"><button type="button" class="btn btn-primary" data-act="reorder">${esc(t('pay.orderAgain'))}</button></span></div>`;
         }
         if (p.notFound) {
           return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.notFoundTitle'))}</h3><p>${esc(t('pay.notFoundText', { amount: money(p.left || p.amount) }))}</p><ol><li>${esc(t('pay.numberTo'))} ${to}</li><li>${esc(t('pay.upload'))} ${upload(false)}</li></ol><p class="small">${esc(t('pay.stillHeld', { h }))}</p></div>`;
