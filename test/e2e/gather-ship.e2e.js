@@ -151,3 +151,32 @@ test('a cancelled order on a shelf: "empty Shelf N" until someone says it is emp
     await ctx.close();
   }
 });
+
+test('a "sample first" job: the instruction in plain sight and "Make ONE sample first" on its button (QA #35, choice A)', { timeout: 120000 }, async () => {
+  // (A sample is offered on several copies: a run of 60 mugs.)
+  const d = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', quantities: [{ color: 'white', size: '11oz', qty: 60 }], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi' }] } } } })).json();
+  for (const f of d.files) {
+    const body = f.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : f.includes('print') ? await png(2590, 1049) : await png(60, 72);
+    await fetch(`${srv.base}/api/designs/${d.id}/files/${f}`, { method: 'PUT', headers: { 'x-upload-token': d.uploadToken }, body });
+  }
+  await fetch(`${srv.base}/api/designs/${d.id}/complete`, { method: 'POST', headers: { 'x-upload-token': d.uploadToken } });
+  const id = d.id;
+  const q = await (await post('/api/cart/quote', { designIds: [id], sample: true })).json();
+  const proof = await (await fetch(`${srv.base}/api/designs/${id}/proof`)).json();
+  const r = await post('/api/orders', { customer: { name: 'Sample Test', phone: '01011112222', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [id], expectedTotal: q.total, approvals: { [id]: { proofHash: proof.proofHash, sample: true } } });
+  assert.strictEqual(r.status, 201, await r.clone().text());
+  const o = await r.json();
+  const it = o.items[0];
+  if (it.status === 'review') await asOwner(`/api/admin/items/${it.id}/review`, 'POST', { action: 'approve' });
+  const { ctx, page } = await signIn('en', { width: 390, height: 844 });
+  try {
+    const row = page.locator('#up-next .queue-row', { has: page.locator(`[data-item="${it.id}"]`) });
+    await row.waitFor();
+    assert.match(await row.locator('.sample-note').textContent(), /make one piece, check it/);
+    assert.ok(await row.locator('.sample-note').isVisible(), 'seen on a phone, no hovering');
+    assert.strictEqual(await row.locator(`[data-item="${it.id}"][data-status="printing"]`).textContent(), 'Make ONE sample first');
+    assert.deepStrictEqual(page.errors, []);
+  } finally {
+    await ctx.close();
+  }
+});

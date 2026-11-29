@@ -1272,6 +1272,7 @@ window.POD_STRINGS = {
   'admin.expressBy': ['⚡ Express · deliver by {date}', '⚡ سريع · يوصل لحد {date}'],
   'admin.expressWaiting': ['⚡ Express jobs waiting: {n} (the first is due {date}). They are at the top.', '⚡ شغل سريع مستني: {n} (أولهم لازم يوصل {date}). موجودين في أول القايمة.'],
   'admin.samplePill': ['🧪 Sample first', '🧪 عينة الأول'],
+  'admin.startSample': ['Make ONE sample first', 'اعمل عينة واحدة الأول'],
   'admin.sampleHelp': ['The customer asked for one sample first: make one piece, check it (send them a photo), then make the rest.', 'العميل طالب عينة الأول: اعمل قطعة واحدة، راجعها (ابعتله صورة)، وبعدين اعمل الباقي.'],
   // Admin → Review: how many jobs wait (POD.plural; the tab's badge title and the notice on the print queue). Jobs, not
   // orders, in Arabic too: "شغلانة" (19 jobs in 15 orders said "١٩ طلب". QA 26 Nov).

@@ -107,6 +107,12 @@
   }
   /** The customer asked at checkout for one sample first (printed and checked before the rest). */
   const wantsSample = (item) => Boolean(item && (item.sample === true || (item.approval && item.approval.sample === true)));
+  /** The sample's instruction in plain sight on the job, phones too (it was only the pill's hover text: QA #35). */
+  function sampleNote(item) {
+    return wantsSample(item) && ['queued', 'printing'].includes(item.status) ? `<p class="sample-note small">${esc(t('admin.sampleHelp'))}</p>` : '';
+  }
+  /** The next step's words: a sample job starts with ONE piece (owner's choice A, 29 Nov: QA #35). */
+  const nextLabel = (item, next) => (wantsSample(item) && item.status === 'queued' ? t('admin.startSample') : t(next.label));
   function samplePill(item) {
     return wantsSample(item) ? ` <span class="pill sample-pill" title="${esc(t('admin.sampleHelp'))}">${esc(t('admin.samplePill'))}</span>` : '';
   }
@@ -1084,6 +1090,7 @@
         <div>
           ${pill(item.status)}${procTag(item)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
           ${houseLine(item)}
+          ${sampleNote(item)}
           ${spec(item)}
           ${importInfo(item)}
           ${item.sides.map((s) => printFiles(item, s)).join('')}
@@ -1091,7 +1098,7 @@
           ${sendHistory(item)}
           ${sendPanel(item)}
           <div class="row" style="max-width:640px;flex-wrap:wrap">
-            ${item.house ? houseButtons(item, true) : `<button class="btn btn-primary btn-lg" data-item="${item.id}" data-status="${next.status}">${esc(t(next.label))}</button>`}
+            ${item.house ? houseButtons(item, true) : `<button class="btn btn-primary btn-lg" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>`}
             ${sendButton(item, true)}
             ${item.status === 'printing' ? `<button class="btn btn-lg shrink" data-item="${item.id}" data-status="queued" title="${esc(t('admin.backToQueue.title'))}">${esc(t('admin.backToQueue'))}</button>` : ''}
           </div>
@@ -1182,13 +1189,14 @@
         <div>
           <strong>${esc(tr(item.productName))}</strong> ${pill(item.status)}${procTag(item)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
           ${houseLine(item)}
+          ${sampleNote(item)}
           <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
         </div>
         <div class="queue-actions">
           <button class="btn btn-sm" data-toggle-item="${item.id}">${esc(t(isOpen ? 'admin.hideDetails' : 'admin.details'))}</button>
           ${sendButton(item)}
-          ${item.house ? houseButtons(item, false) : `<button class="btn btn-sm ${item.status === 'queued' ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(t(next.label))}</button>`}
+          ${item.house ? houseButtons(item, false) : `<button class="btn btn-sm ${item.status === 'queued' ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>`}
         </div>
         ${isOpen ? `<div class="queue-details">${spec(item)}${importInfo(item)}${item.sides.map((s) => printFiles(item, s)).join('')}${previewFile(item)}${backPanel(item)}</div>` : ''}
         ${sendOpen.has(item.id) || (item.sends && item.sends.length) ? `<div class="queue-details">${sendHistory(item)}${sendPanel(item)}</div>` : ''}
