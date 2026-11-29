@@ -5,7 +5,7 @@
 // never see the tab.
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab, switchLang } = require('./helpers');
 
 test('rights requests: owner list, badge, escaping, handled / open again; hidden from product managers', { timeout: 90000 }, async () => {
   const { chromium } = loadPlaywright();
@@ -68,10 +68,10 @@ test('rights requests: owner list, badge, escaping, handled / open again; hidden
     await page.waitForFunction((i) => document.getElementById('tk-' + i).classList.contains('is-open'), id);
     assert.strictEqual(await page.textContent('#tk-count'), '٢');
     // English: the same view in English words; another tab keeps the badge and leaves #rights.
-    await page.click('[data-lang-toggle]');
+    await switchLang(page); // (at 360 px: in the More sheet)
     await page.waitForFunction(() => document.getElementById('dash-title').textContent === 'Rights requests');
     assert.match(await page.textContent('.tk-intro'), /2 open requests/);
-    await page.click('[data-tab="queue"]');
+    await goTab(page, 'queue');
     await page.waitForTimeout(300);
     assert.deepStrictEqual(await page.evaluate(() => [location.hash, document.getElementById('tk-count').textContent]), ['', '2']);
     assert.deepStrictEqual(errors, []);
@@ -87,9 +87,10 @@ test('rights requests: owner list, badge, escaping, handled / open again; hidden
     await pm.fill('#username', 'mostafa');
     await pm.fill('#password', 'staffpass123');
     await pm.click('#login button[type=submit]');
-    await pm.waitForSelector('#tab-products:not([hidden])');
+    // (Everyone lands on Today now, QA #67; #rights isn't theirs.)
+    await pm.waitForSelector('#tab-today:not([hidden]) .na-hello');
     await pm.waitForTimeout(500);
-    assert.deepStrictEqual(await pm.evaluate(() => [document.querySelector('[data-tab="rights"]').hidden, document.getElementById('tab-rights').hidden, document.getElementById('tab-rights').innerHTML]), [true, true, '']);
+    assert.deepStrictEqual(await pm.evaluate(() => [document.querySelector('#na-nav [data-tab="rights"]').hidden, document.getElementById('tab-rights').hidden, document.getElementById('tab-rights').innerHTML]), [true, true, '']);
     assert.deepStrictEqual(calls, []);
     await pctx.close();
   } finally {

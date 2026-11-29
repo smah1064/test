@@ -376,6 +376,9 @@ class AdminAuth {
     this.customerKey = crypto.createHmac('sha256', secret).update('customer-sessions').digest();
     // Signs the private-preview cookies (src/preview.js), independent of the admin password.
     this.previewKey = crypto.createHmac('sha256', secret).update('private-preview').digest();
+    // Signs suppliers' statement links (the finance panel), with a key of their own: signed with the sign-in key, a
+    // statement link passed as a Management sign-in (security review, 29 Nov).
+    this.statementKey = crypto.createHmac('sha256', secret).update('supplier-statements').digest();
     // Signs the links to staff photos waiting for approval (photo-product-routes), the same in every copy and after a
     // restart (QA 28 Nov: a random key made them break when the app slept and woke).
     this.picsKey = crypto.createHmac('sha256', secret).update('photo-shoot-pics').digest();
@@ -438,7 +441,10 @@ class AdminAuth {
     const good = Buffer.from(this.sign(`${m[1]}.${m[2]}`));
     const given = Buffer.from(m[3]);
     if (good.length !== given.length || !crypto.timingSafeEqual(good, given)) return false;
-    if (parseInt(m[1], 36) < Date.now()) return false;
+    // (Only a real sign-in's end: never later than a session can last. Anything else signed with this key, read as a
+    // date, is not a sign-in.)
+    const ends = parseInt(m[1], 36);
+    if (!(ends >= Date.now()) || ends > Date.now() + SESSION_MS + 60e3) return false;
     return !this.revoked()[sha256(token).toString('hex')];
   }
   // ---------- Staff (product managers) ----------

@@ -19,20 +19,25 @@ window.AdminRoles = (() => {
     'houses.view', 'houses.edit', 'customers.view', 'customers.contact', 'rights', 'catalog.view', 'catalog.edit',
     'library.view', 'library.edit', 'uploads', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view',
     'coupons.edit', 'payments', 'prices.edit', 'staff', 'preview', 'settings', 'approvals', 'activity.all', 'backup',
+    // (The finance panel, owner's plan 29 Nov: suppliers and printing houses' accounts; the cash book.)
+    'payables', 'cash',
+    // (Part 3: materials and stock; counts and waste by Operations and Finance.)
+    'stock',
   ];
   /** What each role is for (the server's list decides; this is for the words on the Staff tab and old sessions). */
   const ROLE_PERMS = {
     owner: PERMS.slice(),
-    finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments'],
-    operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'rights'],
+    finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments', 'payables', 'cash', 'stock'],
+    operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'rights', 'stock'],
     catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
   };
   /** A product manager's sign-in from before roles (the old server lets them use the catalogue routes only). */
   const LEGACY_PRODUCTS = ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'];
   /** The tabs, in their order on the page, and the permission each needs. */
   const TAB_PERM = {
-    queue: 'production', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
-    houses: 'houses.view', accounts: 'accounts.view', coupons: 'coupons.view', customers: 'customers.view',
+    // (Today: everyone's first screen in the new layout, QA #67; the server sends each part only to whom it is for.)
+    today: null, queue: 'production', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
+    houses: 'houses.view', accounts: 'accounts.view', parties: 'payables', cash: 'cash', materials: 'stock', coupons: 'coupons.view', customers: 'customers.view', problems: 'orders.view',
     products: 'catalog.view', preview: 'preview', rights: 'rights', staff: 'staff', approvals: null, activity: null, backup: 'backup',
   };
   const TABS = Object.keys(TAB_PERM);
@@ -81,13 +86,13 @@ window.AdminRoles = (() => {
   /** May this person see the tab? Staff, Approvals, Activity log and Backups need the server with roles. */
   function tabAllowed(acc, tab) {
     if (!acc || !(tab in TAB_PERM)) return false;
-    if (tab === 'approvals' || tab === 'activity') return acc.system;
-    if (tab === 'staff' || tab === 'backup') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
+    if (tab === 'approvals' || tab === 'activity' || tab === 'today') return acc.system;
+    if (tab === 'staff' || tab === 'backup' || tab === 'parties' || tab === 'cash' || tab === 'materials' || tab === 'problems') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
     return can(acc, TAB_PERM[tab]);
   }
   const tabsFor = (acc) => TABS.filter((tab) => tabAllowed(acc, tab));
-  /** Where each role starts: the print queue (owners, Operations), Accounts (Finance), Products (Catalogue). */
-  const LANDING = ['queue', 'accounts', 'products', ...TABS];
+  /** Where each role starts: Today (QA #67); before roles: the print queue (owners), Products (product managers). */
+  const LANDING = ['today', 'queue', 'accounts', 'products', ...TABS];
   /** The tab to show: the one wanted when allowed, else where this person starts. */
   const pickTab = (acc, wanted) => (tabAllowed(acc, wanted) ? wanted : LANDING.find((tab) => tabAllowed(acc, tab)) || null);
   /** The number on the Approvals tab: everyone's waiting changes for an owner, their own for the others. */
@@ -197,9 +202,11 @@ window.AdminRoles = (() => {
     }
   }
   /** What a logged request's HTTP status means: done, sent for approval, refused (4xx) or failed. */
-  function resultOf(status) {
+  function resultOf(status, entry) {
     const n = Number(status);
-    if (n === 202) return 'pending';
+    // (202 is "sent for approval" only when an approval was made: a backup Management started answers 202 "being made".
+    // QA #68.)
+    if (n === 202) return !entry || entry.approvalId ? 'pending' : 'ok';
     if (n >= 200 && n < 300) return 'ok';
     if (n >= 400 && n < 500) return 'refused';
     return 'failed';
@@ -226,7 +233,7 @@ window.AdminRoles = (() => {
         !e.who ? '' : e.who.id === 'owner' ? t('me.emergencyName') : [e.who.name, e.who.username && e.who.username !== e.who.name ? `(${e.who.username})` : ''].filter(Boolean).join(' '),
         (e.roles || []).map((r) => (role ? role(r) : r)).join(lang === 'ar' ? '، ' : ', '),
         inLang(e.summary, lang) || e.action || '',
-        result ? result(e.outcome === 'failed' ? 'failed' : resultOf(e.status)) : e.outcome === 'failed' ? 'failed' : resultOf(e.status),
+        result ? result(e.outcome === 'failed' ? 'failed' : resultOf(e.status, e)) : e.outcome === 'failed' ? 'failed' : resultOf(e.status, e),
         e.status == null ? '' : String(e.status),
         e.method || '',
         e.path || '',

@@ -73,7 +73,8 @@ test('the worker: plain script, never kept stale, a policy it can run under; the
 test('every shop page links the manifest and the home-screen name (not the Opening soon or offline pages)', () => {
   for (const f of fs.readdirSync(pub).filter((x) => x.endsWith('.html'))) {
     const html = fs.readFileSync(path.join(pub, f), 'utf8');
-    if (f === 'offline.html' || f === 'coming-soon.html') {
+    // (A supplier's statement, opened from a link: not a page of the shop's app either.)
+    if (f === 'offline.html' || f === 'coming-soon.html' || f === 'statement.html') {
       assert.doesNotMatch(html, /rel="manifest"/, f);
       continue;
     }

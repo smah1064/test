@@ -146,8 +146,18 @@ test('a printing house: away when sent, "back" to be checked, finished or made a
   assert.strictEqual(back.status, 200);
   assert.strictEqual((await back.json()).house.state, 'back');
   assert.strictEqual((await admin('POST', `/api/admin/items/${it.id}/house-back`)).status, 409, 'once');
-  // "Problem: redo it": back to the queue, no longer at the house.
-  await move(it.id, 'queued');
+  // "Problem: redo it": a reason is needed; then back to the queue, no longer at the house, the reason and house kept (QA #66).
+  const none = await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'queued' });
+  assert.strictEqual(none.status, 400);
+  assert.strictEqual((await none.json()).code, 'redoReason');
+  const redo = await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'queued', redoReason: 'faded on the left side' });
+  assert.strictEqual(redo.status, 200, await redo.clone().text());
   row = (await queue()).waiting.find((i) => i.id === it.id);
   assert.strictEqual(row.house, null);
+  assert.deepStrictEqual({ house: row.redo.houseName, reason: row.redo.reason }, { house: 'Al-Nour', reason: 'faded on the left side' });
+  const log = await (await admin('GET', '/api/admin/activity')).json();
+  assert.ok(JSON.stringify(log).includes('faded on the left side'), 'in the activity log');
+  // Finished later: the redo mark goes.
+  await move(it.id, 'printed');
+  assert.strictEqual((await queue()).gather.find((g) => g.orderId === o.id).items.find((x) => x.id === it.id).status, 'printed');
 });

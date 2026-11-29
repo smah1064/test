@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 test('Backups tab: an owner makes one and downloads it; the team doesn\'t see the tab', { timeout: 90000 }, async () => {
   const { chromium } = loadPlaywright();
@@ -28,7 +28,7 @@ test('Backups tab: an owner makes one and downloads it; the team doesn\'t see th
     await page.fill('#password', 'secret');
     await page.press('#password', 'Enter');
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="backup"]');
+    await goTab(page, 'backup');
     await page.waitForSelector('#tab-backup [data-bk-make]');
     assert.match(await page.textContent('#tab-backup'), /نسخة احتياطية/);
     // The top card has room inside, like the other dashboard cards: its title and button keep clear of its border.
@@ -57,7 +57,9 @@ test('Backups tab: an owner makes one and downloads it; the team doesn\'t see th
     await p2.fill('#password', 'operations-backup-pass');
     await p2.press('#password', 'Enter');
     await p2.waitForSelector('#dash:not([hidden])');
-    assert.strictEqual(await p2.isVisible('[data-tab="backup"]'), false);
+    // (The side menu: no Backups link for the team.)
+    await p2.waitForSelector('#na-nav [data-tab="queue"]:visible');
+    assert.strictEqual(await p2.isVisible('#na-nav [data-tab="backup"]'), false);
     await ctx2.close();
   } finally {
     await browser.close();

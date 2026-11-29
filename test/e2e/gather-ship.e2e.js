@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 let srv;
 let browser;
@@ -58,7 +58,7 @@ async function signIn(lang = 'en', viewport = { width: 1366, height: 900 }) {
   await page.fill('#password', 'secret');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
-  await page.click('[data-tab="queue"]');
+  await goTab(page, 'queue');
   return { ctx, page };
 }
 
@@ -79,7 +79,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     await asOwner(`/api/admin/items/${big.items[0].id}`, 'PATCH', { status: 'printing' });
     await page.reload();
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="queue"]');
+    await goTab(page, 'queue');
     const fin = page.locator(`#current [data-item="${big.items[0].id}"][data-status="printed"]`);
     await fin.waitFor({ timeout: 20000 });
     await fin.click();
@@ -97,7 +97,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     await asOwner(`/api/admin/items/${big.items[1].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['png'] });
     await page.reload();
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="queue"]');
+    await goTab(page, 'queue');
     const away = page.locator(`[data-house-back="${big.items[1].id}"]`);
     await away.waitFor();
     assert.match(await away.textContent(), /It came back/);
@@ -121,11 +121,15 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     assert.match(await pack.textContent(), /01011112222/);
     assert.strictEqual(await pack.locator('input[type=checkbox]').count(), 2);
     await pack.locator('[data-pack-close]').click();
-    // One ship button: opens the order's shipping box.
+    // One ship button: opens the order's shipping box (beside the list, on Production: QA #67).
     await done.locator(`[data-gather-ship="${big.id}"]`).click();
     await page.waitForFunction((id) => document.activeElement && document.activeElement.id === `ship-courier-${id}`, big.id, { timeout: 10000 });
+    assert.strictEqual(await page.textContent('#na-panel.na-panel-order #na-panel-h'), big.number);
+    assert.strictEqual(await page.isVisible('#tab-queue'), true, 'still on Production');
+    await page.click('#na-panel [data-panel-close]');
+    await page.waitForSelector('#na-panel', { state: 'detached' });
     // The counts at the top: orders ready to ship.
-    await page.click('[data-tab="queue"]');
+    await goTab(page, 'queue');
     assert.match(await page.textContent('#stats'), /Orders ready to ship/);
     assert.match(await page.textContent('#stats'), /Orders waiting for an item/);
     assert.deepStrictEqual(page.errors, []);
@@ -172,9 +176,33 @@ test('a "sample first" job: the instruction in plain sight and "Make ONE sample 
   try {
     const row = page.locator('#up-next .queue-row', { has: page.locator(`[data-item="${it.id}"]`) });
     await row.waitFor();
-    assert.match(await row.locator('.sample-note').textContent(), /make one piece, check it/);
-    assert.ok(await row.locator('.sample-note').isVisible(), 'seen on a phone, no hovering');
+    assert.match(await row.locator('.job-sample-note').textContent(), /make one piece, check it/);
+    assert.ok(await row.locator('.job-sample-note').isVisible(), 'seen on a phone, no hovering');
     assert.strictEqual(await row.locator(`[data-item="${it.id}"][data-status="printing"]`).textContent(), 'Make ONE sample first');
+    assert.deepStrictEqual(page.errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('as approved (QA #68): a finished one-item order reads "One item: ready"; a job at a printing house has no send button and its days as a tag', { timeout: 120000 }, async () => {
+  const one = await placeOrder(1, 'Ready Test');
+  await asOwner(`/api/admin/items/${one.items[0].id}`, 'PATCH', { status: 'printed' });
+  const two = await placeOrder(2, 'House Test');
+  const h = await asOwner('/api/admin/houses', 'POST', { name: 'Al-Amal', whatsapp: '01011112222' });
+  await asOwner(`/api/admin/items/${two.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['png'] });
+  const { ctx, page } = await signIn();
+  try {
+    const card = page.locator(`[data-gather="${one.id}"]`);
+    await card.waitFor();
+    assert.match(await card.textContent(), /One item: ready/);
+    assert.doesNotMatch(await card.textContent(), /ships as soon as/);
+    const row = page.locator('.queue-row', { has: page.locator(`[data-house-back="${two.items[0].id}"]`) });
+    await row.waitFor();
+    assert.strictEqual(await row.locator('[data-send-toggle]').count(), 0, 'no "send to printing house" while it is there');
+    assert.match(await row.locator('.pill.house-days').textContent(), /out since today/);
+    assert.match(await row.textContent(), /Al-Amal, sent /);
+    assert.doesNotMatch(await row.locator('.pill').allTextContents().then((x) => x.join('|')), /Queued/);
     assert.deepStrictEqual(page.errors, []);
   } finally {
     await ctx.close();

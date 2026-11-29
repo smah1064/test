@@ -37,6 +37,8 @@
     .device-orders h2 { font-size: 17px; margin: 0 0 4px; }
     .device-orders ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
     .device-orders li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+    /* My orders: the buttons under each order are 44 px tall (Track, Invoice, Get help, Order again). */
+    .acct-order-actions .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
   </style>
 </head>
 <body data-title-key="acct.pageTitle">
@@ -201,6 +203,7 @@
   <footer class="site-footer"><div class="container" data-i18n="footer"></div></footer>
   <script src="/js/i18n.js"></script>
   <script src="/js/i18n-aftercare.js"></script>
+  <script src="/js/i18n-help.js"></script>
   <script src="/js/i18n-proof.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>

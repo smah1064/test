@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 test('dashboard: UV white layer and mirrored files where the item needs them', { timeout: 120000 }, async () => {
   const srv = await startServer({ requireApproval: false });
@@ -47,14 +47,21 @@ test('dashboard: UV white layer and mirrored files where the item needs them', {
     await page.fill('#password', 'secret');
     await page.click('#login button[type=submit]');
     await page.waitForSelector('#dash:not([hidden])');
+    await goTab(page, 'queue'); // (everyone lands on Today: the work queue is one click away, QA #67)
     await page.waitForSelector('.queue-row', { timeout: 20000 });
+    // (A job's print files are in its card beside the list, QA #67: the cards opened one at a time until the design's.)
     const formatsOf = async (d) => {
-      const sel = `[data-download*="/${d.id}/front?format="]`;
+      const sel = `#na-panel [data-download*="/${d.id}/front?format="]`;
       if (!(await page.$(sel))) {
-        const n = await page.locator('.queue-row').count();
-        for (let i = 0; i < n && !(await page.$(sel)); i++) {
-          await page.locator('.queue-row').nth(i).locator('[data-toggle-item]').click();
-          await page.waitForTimeout(600);
+        const ids = await page.$$eval('#tab-queue [data-toggle-item]', (bs) => bs.map((b) => b.dataset.toggleItem));
+        for (const id of ids) {
+          if (await page.$('#na-panel')) {
+            await page.click('#na-panel [data-panel-close]');
+            await page.waitForSelector('#na-panel', { state: 'detached' });
+          }
+          await page.click(`#tab-queue [data-toggle-item="${id}"]`);
+          await page.waitForSelector('#na-panel.na-panel-job');
+          if (await page.$(sel)) break;
         }
         await page.waitForSelector(sel, { timeout: 15000 });
       }
@@ -75,7 +82,7 @@ test('dashboard: UV white layer and mirrored files where the item needs them', {
     const ss = (await formatsOf(stickers)).map((x) => x[0]);
     assert.ok(ss.includes('cut-shape-svg') && ss.includes('cut-contour-svg'), ss.join(' '));
     assert.ok(!pl.includes('cut-shape-svg') && !pl.includes('fold-pdf'), 'not on the nameplate');
-    assert.doesNotMatch(await page.textContent('#dash'), /fmt\.|admin\.foldFiles/, 'every label has its words');
+    assert.doesNotMatch(await page.textContent('#dash') + await page.textContent('#na-panel'), /fmt\.|admin\.foldFiles/, 'every label has its words');
     assert.deepStrictEqual(errors, []);
     await ctx.close();
   } finally {

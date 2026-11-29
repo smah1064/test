@@ -125,6 +125,28 @@ test('invoice: a free-shipping coupon has its line; Arabic copies counted 3–10
   assert.match(eleven, /× ١١ نسخة،/);
 });
 
+test('invoice: a cancelled order is marked at the top (Cairo time), has nothing to pay, shows its refund and no "made for you" thanks (QA #45)', async () => {
+  // 22:30 UTC on 29 Nov is 00:30 on 30 Nov in Cairo.
+  const cancelled = { ...ORDER, status: 'cancelled', cancelled: { at: '2026-11-29T22:30:00Z' }, refunded: 150 };
+  const en = await invoiceHtml(cancelled, 'en');
+  assert.match(en, /data-inv-cancelled><strong>Cancelled<\/strong> <span>Cancelled on 30 November 2026[^<]*00:30[^<]*\(Cairo time\)<\/span>/);
+  assert.ok(en.indexOf('data-inv-cancelled') < en.indexOf('inv-head'), 'the mark is at the top');
+  assert.match(en, /data-inv-nothing><span>Nothing to pay<\/span>/);
+  assert.doesNotMatch(en, /Amount due|Not paid yet/);
+  assert.match(en, /data-inv-refunded><span>Refunded<\/span><span>EGP -150<\/span>/);
+  assert.doesNotMatch(en, /printed just for you|made just for you|Thank you for your order/);
+  assert.match(en, /This order was cancelled and will not be sent\./);
+  const ar = await invoiceHtml({ ...cancelled, items: [{ ...ORDER.items[0], process: 'engrave' }] }, 'ar');
+  assert.match(ar, /<strong>ملغي<\/strong> <span>اتلغى يوم ٣٠ نوفمبر ٢٠٢٦[^<]*\(بتوقيت القاهرة\)<\/span>/);
+  assert.match(ar, /مفيش حاجة تدفعها/);
+  assert.doesNotMatch(ar, /المبلغ المطلوب|لسه ما اتدفعش|اتطبعت مخصوص|اتعملت مخصوص/);
+  assert.match(ar, /الطلب ده اتلغى ومش هيتبعت/);
+  // Not cancelled: as before.
+  const open = await invoiceHtml(ORDER, 'en');
+  assert.doesNotMatch(open, /data-inv-cancelled|Nothing to pay/);
+  assert.match(open, /printed just for you/);
+});
+
 test('new texts exist in English and Egyptian Arabic', () => {
   const window = { POD_STRINGS: {} };
   window.window = window;

@@ -42,7 +42,7 @@ window.AdminUploads = (() => {
   const pct = (x) => new Intl.NumberFormat(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { style: 'percent' }).format(x);
   const when = (iso8601) => {
     try {
-      return new Date(iso8601).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      return new Date(iso8601).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
     } catch (e) {
       return '';
     }

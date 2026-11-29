@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/aftercare.css">
   <link rel="stylesheet" href="/css/proof.css">
+  <link rel="stylesheet" href="/css/help.css">
   <style>
     /* Just ordered: the delivery day and the way back to this page come first. */
     .placed { margin-bottom: 16px; padding: 16px 18px; border-color: #9fd6b6; background: #f6fbf8; }
@@ -103,6 +104,7 @@
 
   <script src="/js/i18n.js"></script>
   <script src="/js/i18n-aftercare.js"></script>
+  <script src="/js/i18n-help.js"></script>
   <script src="/js/i18n-proof.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
@@ -161,7 +163,8 @@
       }
       /** When the order was placed, for the line under its number: "25 November 2026 at 10:18" / "٢٥ نوفمبر ٢٠٢٦ في ١٠:١٨ ص"
        *  (no comma inside, where the Arabic line's own commas part what it says). */
-      const placedOn = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long', timeStyle: 'short' });
+      // (Cairo time, as the tracking steps: a customer abroad saw two times for one order. QA #64.)
+      const placedOn = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo' });
       /** 'YYYY-MM-DD' as a calendar day (no time-zone shift). */
       function day(ymd) {
         const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd || '');
@@ -316,11 +319,14 @@
         const to = `<span class="pm-to">${all.map(([k, v]) => `<span class="pm-to-line"><span class="muted">${esc(t('pay.way.' + k))}:</span> <bdi dir="ltr"><b>${esc(v || '')}</b></bdi></span>`).join('')}</span>`;
         const upload = (again) => `<span class="pm-up"><input type="file" accept="image/*" id="pay-shot" hidden><button class="btn" type="button" data-pay-pick>${esc(t('pay.pick'))}</button><span class="pm-picked muted small" id="pay-picked"></span><button class="btn btn-primary" type="button" data-pay-send disabled>${esc(t(again ? 'pay.sentRest' : 'pay.sent'))}</button></span>`;
         if (p.status === 'paid') {
-          return `<div class="pay-state paid" data-prepay-box><h3>✓ ${esc(t('pay.paidTransfer', { amount: money(p.amount) }))}</h3>${p.extra > 0 ? `<p>${esc(t('pay.extraCredit', { sent: money(p.received), extra: money(p.extra) }))}</p>` : ''}<p>${esc(t('pay.printingSoon'))}</p></div>`;
+          // (Paid from the wallet, in all or in part, says so: "Paid EGP 0 by transfer" did not. QA #63.)
+          const paidLine = p.method === 'credit' || !(Number(p.amount) > 0) ? t('pay.paidCredit', { amount: money(p.credit || 0) })
+            : p.credit > 0 ? t('pay.paidMix', { amount: money(p.amount), credit: money(p.credit) }) : t('pay.paidTransfer', { amount: money(p.amount) });
+          return `<div class="pay-state paid" data-prepay-box><h3>✓ ${esc(paidLine)}</h3>${p.extra > 0 ? `<p>${esc(t('pay.extraCredit', { sent: money(p.received), extra: money(p.extra) }))}</p>` : ''}<p>${esc(t('pay.printingSoon'))}</p></div>`;
         }
         if (o.cancelled || p.status === 'expired') {
           if (p.status !== 'expired') return '';
-          return `<div class="pay-state off" data-prepay-box><h3>${esc(t('pay.expiredTitle'))}</h3><p>${esc(t('pay.expiredText', { h }))}</p>${p.toCredit ? `<p>${esc(t('pay.expiredCredit', { amount: money(p.toCredit) }))}</p>` : ''}<span class="pm-ref"><button type="button" class="btn btn-primary" data-act="reorder">${esc(t('pay.orderAgain'))}</button></span></div>`;
+          return `<div class="pay-state off" data-prepay-box><h3>${esc(t('pay.expiredTitle'))}</h3><p>${esc(t(p.toCredit ? 'pay.expiredPartText' : 'pay.expiredText', { h }))}</p>${p.toCredit ? `<p>${esc(t('pay.expiredCredit', { amount: money(p.toCredit) }))}</p>` : ''}<span class="pm-ref"><button type="button" class="btn btn-primary" data-act="reorder">${esc(t('pay.orderAgain'))}</button></span></div>`;
         }
         if (p.notFound) {
           return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.notFoundTitle'))}</h3><p>${esc(t('pay.notFoundText', { amount: money(p.left || p.amount) }))}</p><ol><li>${esc(t('pay.numberTo'))} ${to}</li><li>${esc(t('pay.upload'))} ${upload(false)}</li></ol><p class="small">${esc(t('pay.stillHeld', { h }))}</p></div>`;
@@ -381,7 +387,9 @@
           ? `<p class="dlv-top">🚚 ${esc(t('delivery.afterPayment', { speed: speedWord, n: POD.num(o.delivery.days || 5) }))}</p>`
           : o.delivery && dueDay(o) && !delivered
             ? `<p class="dlv-top">🚚 ${esc(t('delivery.line', { speed: speedWord, date: POD.day(dueDay(o)) }))}</p>` : '';
-        const isNew = !team && Boolean(params.get('new'));
+        // (A cancelled order: no "Thanks! Your order is registered" and no money-back guarantee, whatever link opened it;
+        // the cancelled box, «اطلبه تاني» and the invoice stay. #72.)
+        const isNew = !team && Boolean(params.get('new')) && !o.cancelled;
         const money$ = showMoney();
         const payBox = money$ && !team ? prepayBox(o) : '';
         content.innerHTML = `
@@ -417,6 +425,7 @@
             ${reorderNotice()}`}
           </div>
           ${timelineHtml(o)}
+          ${helpHtml(o)}
           <div class="card order-items" style="margin-top:16px">
             ${o.items.map((item, i) => {
               const status = delivered ? 'delivered' : item.status;
@@ -442,6 +451,7 @@
                   ${delivered || o.cancelled ? '' : proofStateHtml(item)}
                   ${approvalHtml(item)}
                   <div class="status-steps"${o.cancelled ? ' hidden' : ''}>${itemSteps.map((s, k) => `<div class="${k <= reached ? 'done' : ''}" title="${esc(POD.tMade(plain && s === 'queued' ? 'item.preparing' : plain && s === 'printed' ? 'item.ready' : 'item.' + s, null, item))}"></div>`).join('')}</div>
+                  ${!team && PODHelp.canReport(o) ? PODHelp.itemLinkHtml(item) : ''}
                   ${o.items.length > 1 && !team ? `<button class="btn btn-sm reo-one" type="button" data-act="reorder-item" data-item="${esc(item.id)}"${reo.busy ? ' disabled' : ''}>${esc(t('track.reorderItem'))}</button>` : ''}
                 </div>
                 <div class="price">${money$ ? `${esc(money(item.price))}${pieces > 1 && item.unitPrice && POD.packCopies(item.quantities) == null ? `<div class="qty-each">${esc(t('qty.each', { price: money(item.unitPrice) }))}</div>` : ''}` : ''}</div>
@@ -458,10 +468,11 @@
             ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered && !o.cancelled ? `<div class="pay-box${POD.payment.prepayOnly ? ' pay-box-ok' : ''}"><strong>${esc(t('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(t('checkout.codText'))}</span></div>` : ''}
             <p class="muted small" style="margin-bottom:0;overflow-wrap:anywhere">${deliverTo}</p>
           </div>
-          ${POD.payment.prepayOnly && !team ? guaranteeHtml(o) : ''}
+          ${POD.payment.prepayOnly && !team && !o.cancelled ? guaranteeHtml(o) : ''}
           ${!team && (o.accountOffer || offerDone) ? '<div id="acct-offer-slot"></div>' : ''}
           ${shopWa() && !team ? `<div class="order-wa"><p>${esc(t('order.waText'))}</p><a class="btn btn-whatsapp" id="order-wa" target="_blank" rel="noopener" href="${esc(whatsappLink(o))}">${esc(t('order.waButton'))}</a></div>` : ''}`;
         placeOffer(o);
+        helpAfterRender();
       }
 
       // ---------- The money-back guarantee (paying in advance only: src/payment-wording.js; owner's decision, 26 Nov) ----------
@@ -473,6 +484,285 @@
             <a href="/guarantee">${esc(t('guar.more'))}</a>
           </div>`;
       }
+
+      // ---------- Get help (owner's option B, 29 Nov): the help box, the report form and the reports' cards ----------
+      // Once shipped or delivered: "I have a problem with an item" (the form, within 7 days of delivery) and "I have
+      // another problem with the order" (WhatsApp). The form is a <dialog> of its own, outside #content, so the 30-second
+      // refresh never touches what is being typed or picked. Words, checks and HTML: js/i18n-help.js (PODHelp).
+      const H = PODHelp;
+      let hs = null; // the open form (PODHelp.formHtml's `st`), its photos as { blob, url, name }, and what opened it (`from`)
+      let helpNote = null; // the green note on a report just sent or added to: { pid, key }
+      let helpSheet = null; // the <dialog>, made the first time it opens
+      let helpJumped = false; // opened at #help (the account's «مساعدة»): taken there once
+      const helpUrl = (pid, part) => `/api/orders/${encodeURIComponent(orderId)}/problems${pid ? `/${encodeURIComponent(pid)}` : ''}${part ? `/${part}` : ''}`;
+      const helpWa = (text) => `https://wa.me/${shopWa()}?text=${encodeURIComponent(text)}`;
+      const helpJson = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', ...POD.orderHeaders(key) }, body: JSON.stringify(body) });
+      /** The help box (customers only) and a card per report, newest first. */
+      function helpHtml(o) {
+        const box = !team && H.offered(o) ? H.boxHtml(o, { wa: helpWa(H.waText(o)) }) : '';
+        const cards = H.problems(o).slice().reverse().map((p) => H.reportHtml(o, p, { team: Boolean(team), note: helpNote && helpNote.pid === p.id ? helpNote.key : null, wa: team ? '' : helpWa(H.waReportText(o, p)) })).join('');
+        return box || cards ? `<div class="help-wrap" id="help">${box}${cards}</div>` : '';
+      }
+      /** Opened at #help: the page is drawn after it loads, so the browser couldn't scroll there itself. */
+      function helpAfterRender() {
+        if (helpJumped || location.hash !== '#help') return;
+        const box = document.getElementById('help');
+        if (!box) return;
+        helpJumped = true;
+        box.scrollIntoView({ block: 'start' });
+        const h = box.querySelector('h2');
+        if (h) h.focus({ preventScroll: true });
+      }
+      const helpRoom = () => (hs.mode === 'add' ? H.photosLeft(H.problems(order).find((p) => p.id === hs.pid)) : H.MAX_PHOTOS);
+      const inHelp = (sel) => helpSheet && helpSheet.querySelector(sel);
+      function helpDialog() {
+        if (helpSheet) return helpSheet;
+        const d = document.createElement('dialog');
+        d.className = 'help-sheet';
+        d.setAttribute('aria-labelledby', 'help-sheet-h');
+        document.body.appendChild(d);
+        // Esc closes it (not while sending); closing puts the keyboard back where it was.
+        d.addEventListener('cancel', (e) => { if (hs && hs.busy) e.preventDefault(); });
+        d.addEventListener('close', helpClosed);
+        d.addEventListener('click', helpClick);
+        d.addEventListener('change', helpChange);
+        d.addEventListener('input', (e) => { if (hs && e.target.id === 'help-note') hs.note = e.target.value; });
+        d.addEventListener('submit', (e) => { e.preventDefault(); sendHelp(); });
+        helpSheet = d;
+        return d;
+      }
+      /** A new report (for `itemId`, or the order's only item), or more for report `pid`. `from`: a selector for what opened it. */
+      function openHelp({ itemId = null, pid = null, from = null } = {}) {
+        if (!order || team || hs) return;
+        const only = order.items.length === 1 ? order.items[0].id : null;
+        hs = pid ? { mode: 'add', pid, photos: [], note: '' } : { mode: 'new', itemId: itemId || only, kind: null, photos: [], note: '' };
+        hs.from = from;
+        helpDialog();
+        drawHelp();
+        helpSheet.showModal();
+        focusHelpStart();
+      }
+      /** Into the form: the first thing still to answer. */
+      function focusHelpStart() {
+        const el = hs.mode === 'add' ? (hs.failed && hs.failed.length ? inHelp('#help-send') : inHelp('#help-pick') || inHelp('#help-note'))
+          : hs.itemId == null ? inHelp('input[name="help-item"]')
+            : inHelp('#help-switch') || inHelp('input[name="help-kind"]:checked') || inHelp('input[name="help-kind"]');
+        (el || inHelp('#help-x')).focus();
+      }
+      function drawHelp() {
+        if (!helpSheet || !hs) return;
+        const was = helpSheet.contains(document.activeElement) ? document.activeElement.id : '';
+        helpSheet.innerHTML = H.formHtml(order, hs);
+        const el = was && document.getElementById(was);
+        if (el) el.focus();
+      }
+      function helpErr(msg) {
+        hs.err = msg || '';
+        const box = inHelp('#help-err');
+        if (box) box.textContent = hs.err;
+      }
+      /** The photos part again, the keyboard kept near where it was (`focusAt`: the photo removed, or after the last). */
+      function drawHelpPhotos(focusAt) {
+        const slot = inHelp('#help-photos-slot');
+        if (!slot) return;
+        slot.innerHTML = H.photosHtml(hs, helpRoom());
+        if (focusAt == null) return;
+        const n = hs.photos.length;
+        const next = (focusAt < n && inHelp(`#help-rm-${focusAt}`)) || inHelp('#help-pick') || (n && inHelp(`#help-rm-${n - 1}`)) || inHelp('#help-note');
+        if (next) next.focus();
+      }
+      async function addHelpPhotos(list) {
+        const files = Array.from(list || []);
+        const msgs = [];
+        const st = hs;
+        for (const f of files) {
+          if (st.photos.length >= helpRoom()) { msgs.push(t('help.photosFull')); break; }
+          let blob = f;
+          let why = H.photoProblem(f);
+          // (A photo over 12 MB: made smaller first; refused only if it still is.)
+          if (why === 'help.photoTooBig') { blob = await H.shrink(f, H.MAX_BYTES); why = blob.size > H.MAX_BYTES ? why : null; }
+          if (hs !== st) return;
+          if (why) { msgs.push(t(why, { name: f.name })); continue; }
+          st.photos.push({ blob, name: f.name, url: URL.createObjectURL(blob) });
+        }
+        helpErr(msgs.join(' '));
+        drawHelpPhotos(st.photos.length);
+      }
+      function removeHelpPhoto(i) {
+        const [ph] = hs.photos.splice(i, 1);
+        if (ph) URL.revokeObjectURL(ph.url);
+        drawHelpPhotos(i);
+      }
+      /** The chosen item already has a report not solved yet: this form becomes "add to it", keeping the photos and note. */
+      function switchHelpToOpen() {
+        const p = H.openProblem(order, hs.itemId);
+        if (!p) return;
+        const keep = hs.photos.slice(0, H.photosLeft(p));
+        hs.photos.slice(keep.length).forEach((ph) => URL.revokeObjectURL(ph.url));
+        hs = { mode: 'add', pid: p.id, photos: keep, note: hs.note, from: hs.from };
+        drawHelp();
+        focusHelpStart();
+      }
+      function helpClick(e) {
+        if (!hs) return;
+        const el = e.target;
+        if (el.closest('[data-help-close]')) { if (!hs.busy) helpSheet.close(); return; }
+        if (hs.busy) return;
+        if (el.closest('[data-help-pick]')) { inHelp('#help-file').click(); return; }
+        const rm = el.closest('[data-help-remove]');
+        if (rm) { removeHelpPhoto(Number(rm.dataset.helpRemove)); return; }
+        if (el.closest('[data-help-switch]')) switchHelpToOpen();
+      }
+      function helpChange(e) {
+        if (!hs) return;
+        const el = e.target;
+        if (el.name === 'help-item') {
+          hs.itemId = el.value;
+          inHelp('#help-open-slot').innerHTML = H.openNoteHtml(order, hs);
+          // (An engraved or cut piece: "It doesn't match the design", not "the print".)
+          const item = H.itemOf(order, hs.itemId);
+          helpSheet.querySelectorAll('[data-help-kind]').forEach((s) => { s.textContent = H.kindText(s.dataset.helpKind, item); });
+          helpErr('');
+        } else if (el.name === 'help-kind') {
+          hs.kind = el.value;
+          inHelp('#help-note-lbl').textContent = H.noteLabel(hs);
+          helpErr('');
+        } else if (el.id === 'help-file') {
+          addHelpPhotos(el.files);
+          el.value = '';
+        }
+      }
+      /** While sending: nothing changes under the customer's finger; the button says what is being sent. */
+      function setHelpBusy(on) {
+        hs.busy = on;
+        if (!on) hs.progress = null;
+        helpSheet.querySelectorAll('input, textarea, button').forEach((el) => { if (el.id !== 'help-send') el.disabled = on; });
+        helpProgress();
+      }
+      function helpProgress() {
+        const send = inHelp('#help-send');
+        if (!send) return;
+        send.textContent = H.sendLabel(hs);
+        send.setAttribute('aria-disabled', String(Boolean(hs.busy)));
+        if (hs.busy) send.setAttribute('aria-busy', 'true'); else send.removeAttribute('aria-busy');
+      }
+      /** One photo to a report (raw image body, up to 12 MB): the order as it is now. */
+      async function uploadHelpPhoto(pid, ph) {
+        const blob = await H.shrink(ph.blob);
+        if (blob.size > H.MAX_BYTES) throw new Error(t('help.photoTooBig', { name: ph.name }));
+        let res;
+        try {
+          res = await fetch(helpUrl(pid, 'photos'), { method: 'POST', headers: { 'Content-Type': /^image\//i.test(blob.type) ? blob.type : 'application/octet-stream', 'x-lang': POD.lang, ...POD.orderHeaders(key) }, body: blob });
+        } catch (e) {
+          throw new Error(t('msg.network'));
+        }
+        const body = await res.json().catch(() => null);
+        if (!res.ok) throw Object.assign(new Error((body && body.error) || t('msg.requestFailed', { status: res.status })), { code: body && body.code });
+        return body;
+      }
+      /** Send: the report (or the note added to one), then each photo; a photo that fails leaves the report sent. */
+      async function sendHelp() {
+        if (!hs || hs.busy) return;
+        const st = hs;
+        st.note = (inHelp('#help-note') || {}).value || '';
+        if (st.mode === 'new') {
+          const why = H.check({ itemCount: order.items.length, itemId: st.itemId, kind: st.kind, note: st.note });
+          if (why) {
+            helpErr(t(why));
+            (why === 'help.pickItem' ? inHelp('input[name="help-item"]') : why === 'help.pickKind' ? inHelp('input[name="help-kind"]') : inHelp('#help-note')).focus();
+            return;
+          }
+          if (H.openProblem(order, st.itemId)) {
+            // (Its notice may not be there yet: the report came in on another device and the page caught up.)
+            inHelp('#help-open-slot').innerHTML = H.openNoteHtml(order, st);
+            inHelp('#help-switch').focus();
+            return;
+          }
+        } else {
+          const why = H.checkAdd({ note: st.note, photos: st.photos.length });
+          if (why) { helpErr(t(why)); (inHelp('#help-pick') || inHelp('#help-note')).focus(); return; }
+        }
+        helpErr('');
+        setHelpBusy(true);
+        try {
+          if (st.mode === 'new') {
+            const r = await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim() }));
+            order = r.order;
+            st.pid = r.problemId;
+            st.sent = 'help.sent';
+          } else if (st.note.trim()) {
+            order = (await POD.api(helpUrl(st.pid, 'notes'), helpJson({ text: st.note.trim() }))).order;
+            st.sent = st.sent || 'help.added';
+          }
+        } catch (err) {
+          if (hs !== st) return;
+          setHelpBusy(false);
+          helpErr(err.message);
+          // (Closed, an open report already, five reports, solved meanwhile: the page catches up.)
+          if (err.status === 409 || err.status === 429) {
+            await load();
+            if (hs !== st) return;
+            if (st.mode === 'new') inHelp('#help-open-slot').innerHTML = H.openNoteHtml(order, st);
+            // (An open report for that item: its notice and "Add to that report" say it, once.)
+            if (err.code === 'problemOpen' && inHelp('#help-switch')) helpErr('');
+          }
+          (inHelp('#help-switch') || inHelp('#help-send')).focus();
+          return;
+        }
+        st.note = '';
+        render();
+        const failed = [];
+        for (let i = 0; i < st.photos.length; i++) {
+          st.progress = { i: i + 1, n: st.photos.length };
+          if (hs === st) helpProgress();
+          try {
+            order = (await uploadHelpPhoto(st.pid, st.photos[i])).order;
+          } catch (err) {
+            failed.push({ ph: st.photos[i], n: i + 1, msg: err.message });
+          }
+        }
+        const done = st.sent || 'help.added';
+        helpNote = { pid: st.pid, key: done };
+        render();
+        if (hs !== st) return;
+        if (!failed.length) {
+          st.toCard = st.pid;
+          helpSheet.close();
+          return;
+        }
+        // The report is in; these photos aren't: the form stays open on it, with them to send again (or Done).
+        st.photos.filter((ph) => !failed.some((f) => f.ph === ph)).forEach((ph) => URL.revokeObjectURL(ph.url));
+        hs = { mode: 'add', pid: st.pid, photos: failed.map((f) => f.ph), note: '', sent: done, toCard: st.pid, from: st.from, failed: failed.map((f) => t('help.photoFailed', { n: f.n, msg: f.msg })) };
+        drawHelp();
+        focusHelpStart();
+      }
+      function helpClosed() {
+        const st = hs;
+        hs = null;
+        if (!st) return;
+        st.photos.forEach((ph) => URL.revokeObjectURL(ph.url));
+        if (helpSheet) helpSheet.innerHTML = '';
+        // Sent: to the report's card (its green note). Otherwise back to what opened the form.
+        const card = st.toCard && document.getElementById(`help-report-h-${st.toCard}`);
+        if (card) {
+          card.scrollIntoView({ block: 'center' });
+          card.focus({ preventScroll: true });
+          return;
+        }
+        const back = (st.from && content.querySelector(st.from)) || document.getElementById('help-h');
+        if (back) back.focus();
+      }
+      content.addEventListener('click', (e) => {
+        if (team) return;
+        const add = e.target.closest('[data-help-add]');
+        if (add) { openHelp({ pid: add.dataset.helpAdd, from: `[data-help-add="${CSS.escape(add.dataset.helpAdd)}"]` }); return; }
+        const neu = e.target.closest('[data-help-new]');
+        if (!neu) return;
+        const item = neu.dataset.item || null;
+        openHelp({ itemId: item, from: item ? `[data-help-new][data-item="${CSS.escape(item)}"]` : '[data-help-new]:not([data-item])' });
+      });
+      // A language switch while the form is open: its words follow, what is typed and picked stays.
+      document.addEventListener('pod:langchange', () => { if (hs) drawHelp(); });
 
       // ---------- "Save your orders": a guest's order kept on a new account (owner's OK, UX item 8, 26 Nov) ----------
       // The mobile and name come from the order; only a password is typed. The card is one element kept across the

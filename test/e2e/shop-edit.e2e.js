@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas El Akkad St' };
 const MUG = { w: 2590, h: 1049 };
@@ -48,7 +48,7 @@ async function openInEditor(ctx, it) {
   await page.fill('#password', 'secret');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
-  await page.click('[data-tab="review"]');
+  await goTab(page, 'review');
   await page.waitForSelector(`#rv-${it.id}`);
   await page.click(`[data-rv-toggle="${it.id}"]`);
   await page.waitForSelector(`[data-rv-shopedit="${it.id}"]`);

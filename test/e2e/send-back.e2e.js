@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas El Akkad St' };
 const MUG = { w: 2590, h: 1049 };
@@ -48,10 +48,11 @@ test('an approved job goes back to Review from the print queue, and a replaced f
   await page.fill('#password', 'secret');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
-  // The waiting list: open the job's details, then "Problem with this file?".
+  await goTab(page, 'queue'); // (everyone lands on Today: the work queue is one click away, QA #67)
+  // The waiting list: open the job's details (its card beside the list, QA #67), then "Problem with this file?".
   await page.waitForSelector(`[data-toggle-item="${it.id}"]`);
   await page.click(`[data-toggle-item="${it.id}"]`);
-  await page.click(`[data-back-open="${it.id}"]`);
+  await page.click(`#na-panel.na-panel-job [data-back-open="${it.id}"]`);
   await page.waitForSelector(`#back-why-${it.id}`);
   assert.strictEqual(await page.evaluate((id) => document.activeElement && document.activeElement.id === `back-why-${id}`, it.id), true, 'the reason box has the keyboard');
   // No reason: said, nothing sent.
@@ -63,7 +64,7 @@ test('an approved job goes back to Review from the print queue, and a replaced f
   await page.waitForFunction(() => document.body.innerText.includes('Sent back to Review.'));
 
   // Review: the reason is shown to the team.
-  await page.click('[data-tab="review"]');
+  await goTab(page, 'review');
   await page.waitForSelector(`#rv-${it.id}`);
   assert.match(await page.textContent(`#rv-${it.id}`), /Sent back by the shop after the customer approved it: The logo is too close to the handle\./);
   // Replacing the file without a note: refused, with what to do.
@@ -75,6 +76,11 @@ test('an approved job goes back to Review from the print queue, and a replaced f
   // With the note: the customer gets the new proof with it.
   await page.fill(`#rv-note-${it.id}`, 'We moved the logo away from the handle.');
   await page.setInputFiles(`[data-rv-file="${it.id}"]`, { name: 'fixed.png', mimeType: 'image/png', buffer: fixed });
+  // "Send it as a new proof?": asked in the page's own box (QA #67), then sent.
+  await page.waitForSelector('dialog.ask-form[open]');
+  assert.match(await page.textContent('dialog.ask-form h3'), /new proof \(version 2\)/);
+  await page.click('dialog.ask-form button[value="ok"]');
+  await page.waitForSelector('dialog.ask-form', { state: 'detached' });
   await page.waitForFunction((id) => /awaiting|Waiting/i.test((document.getElementById(`rv-${id}`) || {}).textContent || ''), it.id, { timeout: 30000 });
   const pub = await (await fetch(`${srv.base}/api/orders/${o.id}?k=${o.key}`)).json();
   assert.strictEqual(pub.items[0].status, 'awaiting_approval');

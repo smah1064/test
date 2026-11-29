@@ -52,7 +52,7 @@ Object.assign(window.POD_STRINGS, {
   // ---------- Approvals tab ----------
   'ap.tab': ['Approvals', 'الموافقات'],
   'ap.mine': ['My requests', 'طلباتي'],
-  'ap.help': ['Changes the team made to products, ready designs, coupons, expenses and costs wait here. Nothing changes in the shop until Management approves.', 'التعديلات اللي الفريق عملها على المنتجات والتصميمات الجاهزة والكوبونات والمصاريف والتكاليف بتستنى هنا. مفيش حاجة بتتغير في الموقع غير لما الإدارة توافق.'],
+  'ap.help': ['Changes the team made wait here: products, ready designs, coupons, expenses and costs, and money (payments, bills, refunds, deposits, withdrawals and counts over the limit). Nothing changes until Management approves.', 'التعديلات اللي الفريق عملها بتستنى هنا: المنتجات والتصميمات الجاهزة والكوبونات والمصاريف والتكاليف، والفلوس (دفعات وفواتير واسترجاع وإيداع وسحب وجرد فوق الحد). مفيش حاجة بتتغير غير لما الإدارة توافق.'],
   'ap.helpMine': ['Your changes to products and money wait for Management’s approval. Here you see each one and what happened to it.', 'التعديلات بتاعتك على المنتجات والفلوس بتستنى موافقة الإدارة. هنا بتشوف كل واحد وحصل فيه إيه.'],
   'ap.f.pending': ['Waiting', 'مستنية'],
   'ap.f.all': ['All', 'الكل'],

@@ -428,7 +428,7 @@
   // ---------- The product's Measurements section ----------
   const isDrinkware = (P) => Boolean(P && P.drinkware);
   const needsCheck = (P) => isDrinkware(P) && !P.drinkware.checkedAt;
-  const whenText = (iso) => (iso ? new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  const whenText = (iso) => (iso ? new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }) : '');
   const whoText = (w) => (w === 'owner' ? t('pm.who.owner') : w || '—');
 
   /** The section's body: the values, small drawings, the check, and the workshop files. */

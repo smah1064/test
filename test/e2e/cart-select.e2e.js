@@ -233,6 +233,30 @@ test('share (phone, Web Share with files): the item\'s picture is shared with a 
   }
 });
 
+test('share on a computer with Web Share: the view link, never the picture files (WhatsApp on a Mac got file paths)', { timeout: 120000 }, async () => {
+  const { chromium } = loadPlaywright();
+  const srv = await startServer();
+  const browser = await chromium.launch();
+  try {
+    const shirt = await entry(srv.base, 'tshirt', 'white', 'M', ['front', 'back']);
+    const ctx = await desktop(browser, 'en', () => {
+      window.__shared = [];
+      navigator.canShare = (d) => Boolean(d && d.files && d.files.length);
+      navigator.share = async (d) => { window.__shared.push({ text: d.text || '', url: d.url || null, files: (d.files || []).length }); };
+    });
+    const { page, errors } = await openCart(ctx, srv.base, [shirt]);
+    await page.click('#share-0');
+    await page.waitForFunction(() => window.__shared.length === 1, null, { timeout: 30000 });
+    const [sh] = await page.evaluate(() => window.__shared);
+    assert.strictEqual(sh.files, 0, 'no files on a computer');
+    assert.match(sh.url || sh.text, /\/view\?id=/, 'the view link');
+    assert.deepStrictEqual(errors, []);
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});
+
 test('share fallback (no Web Share, Arabic): a view-only link is made, copied and shown; keys never in it', { timeout: 120000 }, async () => {
   const { chromium } = loadPlaywright();
   const srv = await startServer();

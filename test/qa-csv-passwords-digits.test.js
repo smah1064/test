@@ -112,8 +112,9 @@ test('Accounts CSV: the route answers a CSV in either language (BOM, numbers in 
 test('Accounts CSV: the route follows the dashboard\'s language', async () => {
   const got = await accountsCsv(['ar', 'en']);
   const ar = got.ar.toString('utf8');
-  assert.ok(ar.includes(',2026-11-22,خامات ومنتجات,ink,120') && ar.includes('صافي الربح,-120'), ar);
-  assert.ok(got.en.toString('utf8').includes(',2026-11-22,Materials & blanks,ink,120'));
+  // (Materials are already in each order's costs: listed and totalled, not taken off the profit again. Owner, 29 Nov.)
+  assert.ok(ar.includes(',2026-11-22,خامات ومنتجات (محسوبة في تكلفة الطلبات),ink,120') && ar.includes('صافي الربح,0') && ar.includes('اتدفع على تكاليف محسوبة في الطلبات (ما اتخصمش تاني),120'), ar);
+  assert.ok(got.en.toString('utf8').includes(',2026-11-22,Materials & blanks (already in the orders\' costs),ink,120'));
 });
 
 // ---------- 2. Customers' passwords ----------

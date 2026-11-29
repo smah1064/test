@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 const SHOTS = process.env.ROLES_UI_SHOTS || '';
 const read = (f) => fs.readFileSync(path.join(__dirname, '../../public', f), 'utf8');
@@ -148,7 +148,8 @@ async function signIn(browser, srv, role, { lang = 'en', width = 1366, username 
   await page.waitForTimeout(400);
   return { ctx, page, log };
 }
-const visibleTabs = (page) => page.evaluate(() => [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).map((b) => b.dataset.tab));
+/** The screens this person may open: the side menu's links (QA #67; on a phone the same list feeds the bottom bar and More). */
+const visibleTabs = (page) => page.evaluate(() => [...document.querySelectorAll('#na-nav [data-tab]')].filter((b) => !b.hidden).map((b) => b.dataset.tab));
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 async function shot(page, name, fullPage = true) {
   if (!SHOTS) return;
@@ -156,7 +157,7 @@ async function shot(page, name, fullPage = true) {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage });
 }
 async function openTab(page, tab, wait) {
-  await page.click(`[data-tab="${tab}"]`);
+  await goTab(page, tab);
   if (wait) await page.waitForSelector(wait);
   await page.waitForTimeout(300);
 }
@@ -196,28 +197,37 @@ test.after(async () => {
 test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark paid"', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360]]) {
     const { ctx, page } = await signIn(browser, srv, 'operations', { lang, width });
-    assert.deepStrictEqual(await visibleTabs(page), ['queue', 'review', 'orders', 'film', 'houses', 'customers', 'rights', 'approvals', 'activity']);
+    assert.deepStrictEqual(await visibleTabs(page), ['today', 'queue', 'review', 'orders', 'problems', 'customers', 'film', 'houses', 'materials', 'approvals', 'activity', 'rights']);
     const who = await page.textContent('#admin-who');
     assert.match(who, lang === 'en' ? /Omar عمر.* · Operations/ : /Omar عمر.* · التشغيل/);
-    assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'My requests' : 'طلباتي');
-    // The queue: the item's details (payment) without an amount.
+    assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'My requests' : 'طلباتي للموافقة');
+    // The queue: the item's details without an amount. (Everyone lands on Today now, QA #67.)
+    await openTab(page, 'queue');
     await page.waitForSelector('#stats .stat');
     const det = page.locator('#tab-queue [data-toggle-item]').first();
     assert.ok(await det.count(), 'an item waiting to print');
     await det.click();
-    await page.waitForSelector('#tab-queue .queue-details dl.spec');
-    assert.match(await page.textContent('#tab-queue .queue-details dl.spec'), lang === 'en' ? /Cash on delivery/ : /الدفع عند الاستلام/);
-    let text = await page.textContent('#tab-queue');
-    assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the queue');
+    // (The job's card beside the list, QA #67: what to make, without the payment line, owner's choice 29 Nov.)
+    await page.waitForSelector('#na-panel.na-panel-job .na-job-spec dl.spec');
+    let text = await page.textContent('#tab-queue') + await page.textContent('#na-panel');
+    assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the queue or the job card');
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: queue`);
     await shot(page, `ops-queue-${lang}-${width}`);
+    // How the order is paid, without an amount: the order's own box, opened from the card's «اعرض الطلب».
+    await page.click('#na-panel [data-show-order]');
+    await page.waitForSelector('#na-panel.na-panel-order .ship-pay');
+    assert.match(await page.textContent('#na-panel .ship-pay'), lang === 'en' ? /Cash on delivery/ : /الدفع عند الاستلام/);
+    assert.doesNotMatch(await page.textContent('#na-panel'), /EGP|ج\.م|NaN|undefined/, 'no amounts in the order');
+    await page.click('#na-panel [data-panel-close]');
+    await page.waitForSelector('#na-panel', { state: 'detached' });
     // Orders: no Total column, no invoice, no "Mark paid"; the shipping work is there.
     await openTab(page, 'orders', '#orders tr.order-row');
     assert.strictEqual(await page.isHidden('#orders-total-col'), true);
     assert.strictEqual(await page.locator('#orders tr.order-row').first().locator('td').count(), 5);
     await page.click('#orders [data-ship-toggle]');
     await page.waitForSelector('.ship-box');
-    text = await page.textContent('#tab-orders');
+    // (The order opens beside the list: QA #67.)
+    text = await page.textContent('#tab-orders') + await page.textContent('#na-panel');
     assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the orders');
     assert.strictEqual(await page.locator('.ship-box a[href^="/invoice"], .ship-box a[href^="/order"]').count(), 0, 'the invoice and the order page have the amounts');
     assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 0, 'no "Mark paid" without payments');
@@ -225,6 +235,9 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     assert.strictEqual(await page.isHidden('#notify-card'), true, 'the notifications setup is the owner\'s');
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: orders`);
     await shot(page, `ops-orders-${lang}-${width}`);
+    // (On a phone the order fills the screen: closed before going on.)
+    await page.click('#na-panel [data-panel-close]');
+    await page.waitForSelector('#na-panel', { state: 'detached' });
     await openTab(page, 'customers', '#cu-list .cu-row');
     text = await page.textContent('#cu-list');
     assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts for customers');
@@ -241,8 +254,10 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
 
 test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'finance');
-  assert.deepStrictEqual(await visibleTabs(page), ['orders', 'accounts', 'coupons', 'approvals', 'activity']);
-  assert.match(await page.textContent('#dash-title'), /Accounts/, 'Finance starts on Accounts');
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'orders', 'problems', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity']);
+  // (Everyone starts on Today now, QA #67; Finance started on Accounts.)
+  assert.strictEqual(await page.isVisible('#tab-today .na-hello'), true, 'Finance starts on Today');
+  assert.strictEqual(await page.textContent('#ap-tab-label'), 'My requests');
   assert.strictEqual(await page.textContent('#ap-count'), '1');
   // Orders: the Total column and Mark paid, no shipping buttons (orders read-only).
   await openTab(page, 'orders', '#orders tr.order-row');
@@ -253,6 +268,9 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 1);
   assert.strictEqual(await page.locator('.ship-box [data-ship-save], .ship-box [data-ship-shipped], .ship-box [data-ship-delivered]').count(), 0);
   assert.strictEqual(await page.locator('.ship-box input[data-ship-field]:not([disabled])').count(), 0);
+  // (The order is open beside the list, over a dimmed page: closed before going on. QA #67.)
+  await page.click('#na-panel [data-panel-close]');
+  await page.waitForSelector('#na-panel', { state: 'detached' });
   // A new coupon: sent for approval, the form keeps what was typed, nothing red.
   await openTab(page, 'coupons');
   await page.fill('#cp-code', 'EID25');
@@ -305,7 +323,9 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
 test('Catalogue: Review read-only, prices read-only, a product change waits for an owner with the section as typed', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'catalogue', { lang: 'ar', width: 360 });
   // (No Review: customers' proofs are Operations' work.)
-  assert.deepStrictEqual(await visibleTabs(page), ['library', 'products', 'approvals', 'activity']);
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'products', 'library', 'approvals', 'activity']);
+  // (Everyone starts on Today now, QA #67; Catalogue started on Products.)
+  await openTab(page, 'products');
   await page.waitForSelector('#pm-root .pm-row');
   assert.strictEqual(await page.locator('[data-pm-act="staff"]').count(), 0, 'staff are on their own tab now');
   await page.click('[data-pm-act="edit"][data-id="tshirt"]');
@@ -334,8 +354,8 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
     const tabs = await visibleTabs(page);
-    assert.deepStrictEqual(tabs.slice(-4), ['staff', 'approvals', 'activity', 'backup']);
-    assert.strictEqual(tabs.length, 16);
+    assert.deepStrictEqual(tabs, ['today', 'queue', 'review', 'orders', 'problems', 'customers', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup']);
+    assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'Approvals' : 'الموافقات');
     assert.strictEqual(await page.textContent('#ap-count'), lang === 'en' ? '3' : '٣');
     await openTab(page, 'approvals', '.ap-item');
     assert.deepStrictEqual(await page.$$eval('.ap-item', (els) => els.map((e) => e.dataset.ap)), ['ap5', 'ap2', 'ap1'], 'waiting, newest first');
@@ -484,12 +504,26 @@ test('the emergency owner login: a warning bar, no "Change my password"; signing
     assert.deepStrictEqual(log.find((r) => r.p === '/api/admin/login').body, { password: 'a-long-password' }, 'no username: the shared password');
     assert.strictEqual(await page.isVisible('#emergency-bar'), true);
     assert.strictEqual(await page.textContent('#emergency-bar'), lang === 'en' ? 'Management emergency login — every action is logged' : 'دخول الطوارئ للإدارة — كل حاجة بتتعمل بتتسجل');
-    await page.click('#me-btn');
-    assert.strictEqual(await page.isHidden('#me-pw'), true);
-    assert.strictEqual(await page.textContent('#me-who'), lang === 'en' ? 'Management (emergency login)' : 'الإدارة (دخول الطوارئ)');
+    const emergencyName = lang === 'en' ? 'Management (emergency login)' : 'الإدارة (دخول الطوارئ)';
+    // The account menu: at the foot of the side menu on a computer; on a phone the More sheet (QA #67).
+    const menu = width >= 1000 ? '.me-pop' : '#na-sheet';
+    if (width >= 1000) {
+      await page.click('#me-btn');
+      assert.strictEqual(await page.isHidden('#me-pw'), true);
+      assert.strictEqual(await page.textContent('#me-who'), emergencyName);
+    } else {
+      assert.strictEqual(await page.isVisible('#me-btn'), false, 'no side menu on a phone');
+      await page.click('#na-bottom [data-more]');
+      await page.waitForSelector('#na-sheet');
+      assert.strictEqual(await page.locator('#na-sheet [data-sheet="pw"]').count(), 0, 'no "Change my password"');
+      assert.ok((await page.textContent('#na-sheet')).includes(emergencyName), 'who is signed in');
+      // (Said once: not "Management (emergency login), Management".)
+      assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('#na-sheet .na-group')].pop().textContent), emergencyName);
+    }
+    assert.strictEqual(await page.textContent('#na-role'), '', 'no second "Management" under the name');
     assert.strictEqual(await overflow(page), 0);
     // The menu stays inside the screen.
-    const pop = await page.$eval('.me-pop', (el) => { const r = el.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth]; });
+    const pop = await page.$eval(menu, (el) => { const r = el.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth]; });
     assert.deepStrictEqual(pop, [true, true]);
     await shot(page, `emergency-${lang}-${width}`);
     assert.deepStrictEqual(page.errors, []);

@@ -23,6 +23,11 @@
     // (In Cairo time, as the shop's accounts, coupons and delivery dates: an order at 00:08 in Cairo is on that day.)
     return d && !isNaN(d) ? d.toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long', timeZone: 'Africa/Cairo' }) : '';
   };
+  /** A date and time in Cairo, in the page's language (a cancelled order's mark: QA #45). */
+  const dayTime = (iso) => {
+    const d = iso ? new Date(iso) : null;
+    return d && !isNaN(d) ? d.toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo' }) : '';
+  };
   /** Latin identifiers (order numbers, links, phone numbers) keep their direction inside Arabic text. */
   const ltr = (s) => `<bdi dir="ltr">${esc(s)}</bdi>`;
   /** Between the parts of a line ("Black · XL · front"): the Arabic comma in Arabic, where "·" next to ١٢٣ looks like the zero ٠. */
@@ -160,6 +165,8 @@
     const cod = !o.payment || o.payment.method === 'cod';
     const paidOnDelivery = cod && delivered && !(o.payment && o.payment.status === 'paid');
     const paid = (o.payment && o.payment.status === 'paid') || paidOnDelivery;
+    // Cancelled (QA #45): marked at the top, nothing left to pay, any refund shown, and no "made just for you".
+    const cancelled = o.cancelled ? o.cancelled : null;
     // (Paid in advance: "Payment in advance · InstaPay", never the stored word. QA #24.)
     const method = !o.payment || o.payment.method === 'cod' ? t(POD.payment.prepayOnly ? 'invoice.methodPrepay' : 'checkout.cod') : `${t('invoice.methodPrepay')} · ${t('pay.way.' + o.payment.method)}`;
     const site = shop.url ? shop.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
@@ -174,7 +181,8 @@
     actions.hidden = false;
 
     content.innerHTML = `
-      <article class="card invoice" id="invoice">
+      <article class="card invoice${cancelled ? ' is-cancelled' : ''}" id="invoice">
+        ${cancelled ? `<p class="inv-cancelled" role="note" data-inv-cancelled><strong>${esc(t('invoice.cancelledMark'))}</strong>${cancelled.at ? ` <span>${esc(t('invoice.cancelledOn', { date: dayTime(cancelled.at) }))}</span>` : ''}</p>` : ''}
         <header class="inv-head">
           <div class="inv-shop">
             <div class="inv-brand"><img class="inv-logo" src="/img/logo-${POD.lang === 'ar' ? 'ar' : 'en'}-header.svg" alt="${esc(tr(shop.name))}"></div>
@@ -200,7 +208,7 @@
           <div>
             <h2>${esc(t('invoice.payment'))}</h2>
             <p>${esc(method)}</p>
-            <span class="inv-pay-status ${paid ? 'paid' : 'pending'}">${esc(t(paidOnDelivery ? 'invoice.paidOnDelivery' : paid ? 'invoice.paid' : 'invoice.unpaid'))}</span>
+            <span class="inv-pay-status ${cancelled ? 'cancelled' : paid ? 'paid' : 'pending'}">${esc(t(cancelled ? 'invoice.cancelledMark' : paidOnDelivery ? 'invoice.paidOnDelivery' : paid ? 'invoice.paid' : 'invoice.unpaid'))}</span>
           </div>
         </section>
 
@@ -233,11 +241,11 @@
             })()}
             <div class="line total"><span>${esc(t('checkout.total'))}</span><span>${esc(money(o.total))}</span></div>
             ${o.refunded > 0 ? `<div class="line" data-inv-refunded><span>${esc(t('invoice.refunded'))}</span><span>${esc(money(-o.refunded))}</span></div>` : ''}
-            ${!paid ? `<div class="line due"><span>${esc(t('invoice.amountDue'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
+            ${cancelled ? `<div class="line due" data-inv-nothing><span>${esc(t('invoice.nothingToPay'))}</span><span></span></div>` : !paid ? `<div class="line due"><span>${esc(t('invoice.amountDue'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
           </div>
         </div>
 
-        <p class="inv-thanks">${esc(POD.tMade('invoice.thanks', {}, (o.items || []).some((it) => POD.isMade(it))))}</p>
+        <p class="inv-thanks">${esc(cancelled ? t('invoice.cancelledLine') : POD.tMade('invoice.thanks', {}, (o.items || []).some((it) => POD.isMade(it))))}</p>
         <p class="inv-foot">${esc(tr(shop.name))}${site ? ` · ${ltr(site)}` : ''}</p>
       </article>`;
   }

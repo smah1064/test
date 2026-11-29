@@ -95,7 +95,11 @@ test('the admin queue and Review name both: "Embroidery + DTG print" / «تطر�
     assert.strictEqual(methodBoth(['embroidery', 'dtf']), lang === 'en' ? 'Embroidery + DTF print' : 'تطريز + طباعة DTF');
   }
   // The job card shows both instructions; the dark-garment hint follows a DTG side too.
-  const spec = ADMIN.slice(ADMIN.indexOf('  function spec(item) {'), ADMIN.indexOf('const RECOMMENDED'));
+  // (The job card beside the list draws spec(item, true): what to make, without the order, customer and payment lines,
+  // QA #67; the method lines are in both.)
+  assert.ok(ADMIN.indexOf('  function spec(item, brief = false) {') > 0, 'spec()');
+  const spec = ADMIN.slice(ADMIN.indexOf('  function spec(item, brief = false) {'), ADMIN.indexOf('const RECOMMENDED'));
+  assert.match(ADMIN.slice(ADMIN.indexOf('  function jobPanelHtml(id) {'), ADMIN.indexOf('  function orderPanelHtml(id) {')), /<div class="na-job-spec">[\s\S]*?\$\{spec\(item, true\)\}/);
   assert.match(spec, /processesOf\(item\)\.length > 1[\s\S]*?methodBoth\(processesOf\(item\)\)[\s\S]*?processesOf\(item\)\.map\(\(p\) => `<div class="method-step">\$\{esc\(t\('process\.' \+ p\)\)\}/);
   assert.match(spec, /processesOf\(item\)\.includes\('dtg'\) && anyDark\(item\)/);
   // Review: the proof's sides (each with its process).
@@ -255,7 +259,8 @@ test('admin number boxes: none left as type="number", Accounts reads any digits 
 // ---------- Rights requests ----------
 test('Rights requests: an owner-only tab with a badge, opened by /admin#rights, both languages', () => {
   const html = read('admin.html');
-  assert.match(html, /<button class="btn btn-sm rv-tab" data-tab="rights"><span data-i18n="tk\.tab"><\/span><span class="rv-count" id="tk-count" hidden><\/span><\/button>/);
+  // (In the side menu since the new layout, QA #67: its words and its badge.)
+  assert.match(html, /<button type="button" class="na-link" data-tab="rights" data-icon="flag"><svg [^>]*>.*?<\/svg><span data-i18n="sh\.rights"><\/span><span class="na-badge" id="tk-count" hidden><\/span><\/button>/);
   assert.match(html, /<section id="tab-rights" hidden><\/section>/);
   assert.match(html, /<link rel="stylesheet" href="\/css\/admin-rights\.css">/);
   const at = (f) => html.indexOf(`<script src="/js/${f}"></script>`);

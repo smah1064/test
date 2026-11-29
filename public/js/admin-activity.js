@@ -36,7 +36,7 @@ window.AdminActivity = (() => {
   }
   function rowHtml(e, own) {
     // (outcome 'failed': an approval whose change couldn't be applied.)
-    const res = e.outcome === 'failed' ? 'failed' : AdminRoles.resultOf(e.status);
+    const res = e.outcome === 'failed' ? 'failed' : AdminRoles.resultOf(e.status, e);
     // (Values someone typed come in isolates: their digits stay as typed, and a line that starts with one still
     // reads in its own words' direction, which dir="auto" would take from the typed value.)
     const what = AdminRoles.inLang(e.summary) || e.action || '';

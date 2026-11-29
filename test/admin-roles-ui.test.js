@@ -69,19 +69,20 @@ const ROLE_PERMS = R.ROLE_PERMS;
 const sess = (roles, extra = {}) => ({ ok: true, roles, perms: [...new Set(roles.flatMap((r) => ROLE_PERMS[r]))], ...extra });
 
 // ---------- Who sees which tab ----------
-test('tabs follow the permissions: each role sees its own, everyone the Approvals and Activity tabs', () => {
+test('tabs follow the permissions: each role sees its own, everyone Today, Approvals and Activity', () => {
   const tabs = (s) => plain(R.tabsFor(R.access(s)));
-  assert.deepStrictEqual(tabs(sess(['owner'])), ['queue', 'review', 'orders', 'film', 'library', 'houses', 'accounts', 'coupons', 'customers', 'products', 'preview', 'rights', 'staff', 'approvals', 'activity', 'backup']);
-  assert.deepStrictEqual(tabs(sess(['finance'])), ['orders', 'accounts', 'coupons', 'approvals', 'activity']);
-  assert.deepStrictEqual(tabs(sess(['operations'])), ['queue', 'review', 'orders', 'film', 'houses', 'customers', 'rights', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['owner'])), ['today', 'queue', 'review', 'orders', 'film', 'library', 'houses', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'products', 'preview', 'rights', 'staff', 'approvals', 'activity', 'backup']);
+  assert.deepStrictEqual(tabs(sess(['finance'])), ['today', 'orders', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'problems', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['operations'])), ['today', 'queue', 'review', 'orders', 'film', 'houses', 'materials', 'customers', 'problems', 'rights', 'approvals', 'activity']);
   // (Catalogue has no Review: customers' proofs are Operations' work, as on the server.)
-  assert.deepStrictEqual(tabs(sess(['catalogue'])), ['library', 'products', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['catalogue'])), ['today', 'library', 'products', 'approvals', 'activity']);
   // Several roles: everything each of them has.
-  assert.deepStrictEqual(tabs(sess(['finance', 'catalogue'])), ['orders', 'library', 'accounts', 'coupons', 'products', 'approvals', 'activity']);
-  // The tab each starts on.
-  assert.strictEqual(R.pickTab(R.access(sess(['finance'])), 'queue'), 'accounts');
-  assert.strictEqual(R.pickTab(R.access(sess(['catalogue'])), 'queue'), 'products');
-  assert.strictEqual(R.pickTab(R.access(sess(['operations'])), 'accounts'), 'queue');
+  assert.deepStrictEqual(tabs(sess(['finance', 'catalogue'])), ['today', 'orders', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'problems', 'products', 'approvals', 'activity']);
+  // Everyone starts on Today (the new layout, QA #67); a tab that isn't theirs sends them there too.
+  for (const r of ['owner', 'finance', 'operations', 'catalogue']) assert.strictEqual(R.pickTab(R.access(sess([r])), 'today'), 'today', r);
+  assert.strictEqual(R.pickTab(R.access(sess(['finance'])), 'queue'), 'today');
+  assert.strictEqual(R.pickTab(R.access(sess(['catalogue'])), 'queue'), 'today');
+  assert.strictEqual(R.pickTab(R.access(sess(['operations'])), 'accounts'), 'today');
   assert.strictEqual(R.pickTab(R.access(sess(['catalogue'])), 'library'), 'library', 'the tab asked for, when theirs');
   assert.strictEqual(R.tabAllowed(null, 'queue'), false, 'nobody signed in: no tab');
 });
@@ -91,7 +92,8 @@ test('an answer from before roles (no perms): the owner can do everything, a pro
   assert.deepStrictEqual(plain([owner.system, owner.owner, owner.roles, owner.perms.size, owner.weakPassword]), [false, true, ['owner'], R.PERMS.length, true]);
   // The old owner's sign-in answer names no role at all.
   assert.strictEqual(R.access({ token: 'x' }).owner, true);
-  // Without the new server there is no Staff, Approvals or Activity tab (its routes don't exist yet).
+  // Without the new server there is no Today, Staff, Approvals, Activity or finance tab (its routes don't exist yet).
+  assert.strictEqual(R.pickTab(owner, 'today'), 'queue', 'an old server: the queue first, as before');
   assert.deepStrictEqual(plain(R.tabsFor(owner)), ['queue', 'review', 'orders', 'film', 'library', 'houses', 'accounts', 'coupons', 'customers', 'products', 'preview', 'rights']);
   const pm = R.access({ ok: true, role: 'products', name: 'mostafa', shown: 'Mostafa مصطفى' }, 'mostafa');
   assert.deepStrictEqual(plain([pm.owner, pm.roles, R.tabsFor(pm)]), [false, ['catalogue'], ['library', 'products']]);
@@ -261,7 +263,10 @@ test('the sign-in form always has the username box, and says to leave it empty f
 
 // ---------- Activity log ----------
 test('activity: results from the HTTP status, Cairo time in the page\'s digits, CSV safe for spreadsheets', () => {
-  assert.deepStrictEqual([200, 201, 204, 202, 400, 403, 409, 500, undefined].map(R.resultOf), ['ok', 'ok', 'ok', 'pending', 'refused', 'refused', 'refused', 'failed', 'failed']);
+  assert.deepStrictEqual([200, 201, 204, 202, 400, 403, 409, 500, undefined].map((x) => R.resultOf(x)), ['ok', 'ok', 'ok', 'pending', 'refused', 'refused', 'refused', 'failed', 'failed']);
+  // 202 from an approval made is "sent for approval"; a 202 without one (a backup being made) is done (QA #68).
+  assert.strictEqual(R.resultOf(202, { approvalId: 'a1' }), 'pending');
+  assert.strictEqual(R.resultOf(202, { status: 202 }), 'ok');
   // 25 Nov 2026 at 12:00 UTC is 14:00 in Cairo.
   assert.match(R.cairoTime('2026-11-25T12:00:00Z', 'en'), /25 Nov 2026.*14:00|25 Nov 2026.*2:00\s?pm/i);
   assert.match(R.cairoTime('2026-11-25T12:00:00Z', 'ar'), /٢٥/);

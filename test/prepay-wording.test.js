@@ -343,7 +343,8 @@ test('the pages\' guarantee parts are hidden, empty and link nowhere until the s
   }
   // The order page: its guarantee card only while on (and not on the team's view); the payment box calm then.
   const order = pub('order.html');
-  assert.match(order, /\$\{POD\.payment\.prepayOnly && !team \? guaranteeHtml\(o\) : ''\}/);
+  // (Not on a cancelled order either: nothing will be delivered. #72.)
+  assert.match(order, /\$\{POD\.payment\.prepayOnly && !team && !o\.cancelled \? guaranteeHtml\(o\) : ''\}/);
   assert.match(order, /<div class="pay-box\$\{POD\.payment\.prepayOnly \? ' pay-box-ok' : ''\}">/);
   assert.strictEqual((order.match(/href="\/guarantee"/g) || []).length, 1, 'one link, in guaranteeHtml');
   // common.js: filled, linked and shown only while on.

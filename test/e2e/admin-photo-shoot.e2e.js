@@ -9,7 +9,7 @@
 // and the owner's overlay check with a nudge. Background removal is off here: the browser cuts the cup out itself.
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 process.env.BG_REMOVAL = 'off';
 
@@ -59,7 +59,7 @@ async function signIn(ctx, base) {
   return page;
 }
 async function openNew(page) {
-  await page.click('[data-tab="products"]');
+  await goTab(page, 'products');
   await page.waitForSelector('#pm-root [data-pm-act="new"]');
   await page.click('#pm-root [data-pm-act="new"]');
   await page.waitForSelector('dialog [data-dlg-pp]');

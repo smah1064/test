@@ -3,10 +3,10 @@
   const S = window.POD_STRINGS;
   // Item / order states the main string file may also define: keep its wording when it does.
   const shared = {
-    'admin.status.review': ['In review', 'قيد المراجعة'],
+    'admin.status.review': ['Needs review', 'محتاجة مراجعة'], // (one name for it everywhere, as on the chip and Today: #72)
     'admin.status.awaiting_approval': ['Waiting for customer', 'في انتظار موافقة العميل'],
     'admin.status.changes_requested': ['Changes requested', 'مطلوب تعديلات'],
-    'ship.status.in_review': ['In review', 'قيد المراجعة'],
+    'ship.status.in_review': ['Needs review', 'محتاجة مراجعة'], // (one name for it everywhere, as on the chip and Today: #72)
   };
   for (const k of Object.keys(shared)) if (!S[k]) S[k] = shared[k];
 
@@ -24,7 +24,7 @@
     'rv.copies': ['{n} names', '{n} اسم'],
     'rv.version': ['Version {v}', 'نسخة {v}'],
 
-    'rv.status.review': ['In review', 'قيد المراجعة'],
+    'rv.status.review': ['Needs review', 'محتاجة مراجعة'], // (one name for it everywhere, as on the chip and Today: #72)
     'rv.status.awaiting_approval': ['Waiting for customer', 'في انتظار العميل'],
     'rv.status.changes_requested': ['Changes requested', 'مطلوب تعديلات'],
     'rv.statusHelp.review': ['The shop needs to check this job before it can be printed.', 'إبداع لازم يراجع الطلب ده قبل ما يتطبع.'],

@@ -258,10 +258,16 @@ function itemCostFrom(costs, item) {
   return { blank, print, embroidery, other, total: each, set: Boolean(costs && costs[item.productId]) };
 }
 /** The cost used in the books: the admin's correction, else the copy made at order time, else today's costs. */
-function itemCost(costs, item) {
+function itemCost(costs, item, houseCost, materialCost) {
   if (item.actualCost != null) return { total: item.actualCost, source: 'actual' };
-  if (item.costAtOrder) return { ...item.costAtOrder, source: 'order' };
-  return { ...itemCostFrom(costs, item), source: 'current' };
+  let base = item.costAtOrder ? { ...item.costAtOrder, source: 'order' } : { ...itemCostFrom(costs, item), source: 'current' };
+  // Its materials taken from stock when it was done (the finance panel, part 3): their real cost, instead of the blank
+  // cost typed for the product.
+  if (materialCost != null) base = { ...base, blank: round2(materialCost), total: round2((base.total || 0) - (base.blank || 0) + materialCost), source: 'stock' };
+  // Printed at a printing house (the finance panel, part 2): what the house charged for it, instead of the printing
+  // cost typed for the product.
+  if (houseCost != null) return { ...base, print: round2(houseCost), total: round2((base.total || 0) - (base.print || 0) + houseCost), source: materialCost != null ? 'real' : 'house' };
+  return base;
 }
 
 /**
@@ -287,24 +293,52 @@ function discountShares(o) {
  * Money for orders placed between `from` and `to` (inclusive dates,
  * YYYY-MM-DD) and the expenses in that time.
  */
-function report({ orders, costs, expenses, settings, from, to }) {
+/**
+ * The money an order actually brought in (QA #63): paid in advance, what arrived for it (not the credit it used, and not
+ * the extra that went to the customer's credit); otherwise (cash on delivery, marked paid) its total.
+ */
+function cashPaid(o) {
+  const p = o.payment || {};
+  if (p.method && p.method !== 'cod') {
+    const got = (p.received || []).reduce((n, r) => n + (Number(r.amount) || 0), 0);
+    // Marked paid by Management without typing what arrived (the status button): the amount due arrived.
+    if (!(got > 0) && p.status === 'paid') return round2(Number(p.amount) || 0);
+    return round2(Math.min(got, Number(p.amount) || 0));
+  }
+  return o.total;
+}
+
+/** Expense types already in each order's costs (Prices & costs: the blank and printing; the order's shipping cost). */
+const IN_ORDERS = new Set(['materials', 'printing', 'shipping']);
+function report({ orders, costs, expenses, settings, from, to, jobCharges, stockMoves, stockLots, cashMoves }) {
+  // What each item's materials cost when it was done (taken from stock, first in first out).
+  const matCost = new Map();
+  for (const m of stockMoves || []) if (m.kind === 'use' && m.itemId && !m.undone) matCost.set(m.itemId, round2((matCost.get(m.itemId) || 0) + (Number(m.cost) || 0)));
+  // What the printing houses charged for each item (priced jobs only; a job without a price yet keeps the typed cost).
+  const houseCost = new Map();
+  for (const c of jobCharges || []) if (!c.void && c.priced) houseCost.set(c.itemId, round2((houseCost.get(c.itemId) || 0) + (Number(c.amount) || 0)));
   // Days are Cairo days (an order at 01:30 on the 1st belongs to the 1st, not the day before in UTC).
   const inRange = (iso) => { const day = localDay(iso); return (!from || day >= from) && (!to || day <= to); };
+  const inDays = (day) => (!from || day >= from) && (!to || day <= to);
   const defShip = (settings && settings.shippingCost) || 0;
   const rows = [];
   const cancelledRows = []; // (listed apart in the file: QA #52)
   const byProduct = new Map();
-  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0 };
+  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, creditUsed: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0, cancelledCosts: 0 };
   for (const o of orders) {
     if (!inRange(o.createdAt)) continue;
     // A cancelled order is no sale (counted apart); a refund comes off what the order brought in (QA #9, 28 Nov).
     if (o.cancelled) {
       t.cancelled++;
       cancelledRows.push({ number: o.number, createdAt: o.createdAt, customer: (o.customer && o.customer.name) || '', total: o.total, paid: Boolean(o.payment && o.payment.status === 'paid'), refunded: round2((o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0)), reason: o.cancelled.reason || '' });
+      // What was already spent making it (its materials taken from stock, what printing houses charged) is lost: it
+      // comes off the profit (review, 29 Nov).
+      for (const it of o.items || []) t.cancelledCosts += (matCost.get(it.id) || 0) + (houseCost.get(it.id) || 0);
       // Paid and then cancelled: what is still to be given back stays in sight until refunds reach it (QA #45).
       if (o.payment && o.payment.status === 'paid') {
         const back = (o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0);
-        if (o.total - back > 0.004) t.refundDue += o.total - back;
+        const cash = cashPaid(o);
+        if (cash - back > 0.004) t.refundDue += cash - back;
       }
       continue;
     }
@@ -312,9 +346,10 @@ function report({ orders, costs, expenses, settings, from, to }) {
     let cost = 0;
     const share = discountShares(o);
     const items = o.items.map((it, idx) => {
-      const c = itemCost(costs, it);
+      const c = itemCost(costs, it, houseCost.has(it.id) ? houseCost.get(it.id) : undefined, matCost.has(it.id) ? matCost.get(it.id) : undefined);
       cost += c.total;
-      if (c.source !== 'actual' && !c.set) t.missingCosts++;
+      // (Costed fully from stock and a printing house's charge: nothing typed is needed. Review, 29 Nov.)
+      if (c.source !== 'actual' && c.source !== 'real' && !c.set) t.missingCosts++;
       const pk = it.productId;
       const p = byProduct.get(pk) || { productId: pk, productName: it.productName, units: 0, sales: 0, cost: 0 };
       // Pieces, not order lines: an item of 5 T-shirts sold 5.
@@ -341,20 +376,54 @@ function report({ orders, costs, expenses, settings, from, to }) {
     t.refunds += refunded;
     t.itemCost += cost;
     t.shippingCost += shipCost;
-    // Cash on delivery: collected once shipped. Paid in advance: once marked paid (QA #24).
-    const inHand = o.payment && o.payment.method && o.payment.method !== 'cod' ? o.payment.status === 'paid' : shipped;
-    if (inHand) t.collected += o.total - refunded;
+    // Cash on delivery: collected once shipped. Paid in advance: the money that actually arrived (a part payment
+    // counts what came in), less what was given back; what the customer's store credit paid is neither income nor
+    // still due, and is said on its own line (QA #70).
+    if (o.payment && o.payment.method && o.payment.method !== 'cod') {
+      const credit = Math.max(0, Number(o.creditUsed || o.payment.credit || 0));
+      const got = Math.max(0, cashPaid(o) - refunded);
+      t.collected += got;
+      t.creditUsed += credit;
+      t.pending += Math.max(0, o.total - refunded - got - credit);
+    } else if (shipped) t.collected += o.total - refunded;
     else t.pending += o.total - refunded;
     // What was marked paid, and what wasn't yet (admin review A11: "paid" appeared nowhere).
     if (o.payment && o.payment.status === 'paid') t.paid += o.total - refunded;
     else t.unpaid += o.total - refunded;
   }
-  const exp = (expenses || []).filter((e) => inRange(e.date)).sort((a, b) => b.date.localeCompare(a.date));
-  const expensesTotal = exp.reduce((n, e) => n + e.amount, 0);
+  // Expenses for what each order already counts (its product costs and its shipping cost) still left the cash box, but
+  // don't come off the profit a second time (owner, 29 Nov: the courier's invoice, paid as "shipping", was counted
+  // twice). Rent, salaries, ads, equipment and the rest come off as before.
+  const exp = (expenses || []).filter((e) => inRange(e.date)).sort((a, b) => b.date.localeCompare(a.date)).map((e) => (IN_ORDERS.has(e.category) ? { ...e, inOrders: true } : e));
+  const expensesTotal = exp.filter((e) => !e.inOrders).reduce((n, e) => n + e.amount, 0);
+  const inOrdersTotal = exp.filter((e) => e.inOrders).reduce((n, e) => n + e.amount, 0);
+  // Losses and money that is neither a sale nor an expense typed (review, 29 Nov): materials spoiled or found short
+  // at a count (less what a count found over), bank and wallet fees, the cash found short or over at a count, and
+  // other income put in the cash book. By the day each was recorded for.
+  let stockLosses = 0;
+  for (const m of stockMoves || []) if ((m.kind === 'waste' || m.kind === 'count') && !m.undone && m.date && inDays(m.date)) stockLosses += Number(m.cost) || 0;
+  for (const l of stockLots || []) if (l.source === 'count' && !l.void && l.date && inDays(l.date)) stockLosses -= (Number(l.qty) || 0) * (Number(l.unitCost) || 0);
+  let fees = 0;
+  let cashDiff = 0;
+  let otherIncome = 0;
+  for (const m of cashMoves || []) {
+    if (!m.date || !inDays(m.date)) continue;
+    if (m.kind === 'transfer' && m.fee) fees += Number(m.fee) || 0;
+    if (m.kind === 'withdraw' && m.reason === 'fees') fees += Math.abs(Number(m.amount) || 0);
+    if (m.kind === 'deposit' && m.reason === 'income') otherIncome += Number(m.amount) || 0;
+    if (m.kind === 'count' && !m.start) cashDiff += Number(m.amount) || 0;
+  }
+  t.stockLosses = stockLosses;
+  t.fees = fees;
+  t.cashDiff = cashDiff;
+  t.otherIncome = otherIncome;
   for (const k of Object.keys(t)) if (typeof t[k] === 'number') t[k] = round2(t[k]);
   t.grossProfit = round2(t.revenue - t.itemCost - t.shippingCost);
   t.expenses = round2(expensesTotal);
-  t.netProfit = round2(t.grossProfit - t.expenses);
+  t.expensesInOrders = round2(inOrdersTotal);
+  // (A shortage in the cash is a cost; money found over takes some off.)
+  t.otherCosts = round2(t.stockLosses + t.cancelledCosts + t.fees - t.cashDiff);
+  t.netProfit = round2(t.grossProfit - t.expenses - t.otherCosts + t.otherIncome);
   t.margin = t.revenue ? Math.round((t.grossProfit / t.revenue) * 1000) / 10 : 0;
   const products = [...byProduct.values()].map((p) => ({ ...p, profit: round2(p.sales - p.cost) })).sort((a, b) => b.sales - a.sales);
   rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -373,7 +442,8 @@ const CSV_WORDS = {
     cancelled: ['Cancelled orders', 'Date', 'Customer', 'Total', 'Paid', 'Refunded', 'Reason'],
     yes: 'yes', no: 'no', notPaid: 'not paid in time (cancelled by itself)',
     expenses: ['Expenses', 'Date', 'Category', 'Description', 'Amount'],
-    totals: { refunds: 'Refunds', cancelled: 'Cancelled orders', refundDue: 'Still to refund (cancelled and paid)', discounts: 'Discounts', revenue: 'Revenue', itemCost: 'Item cost', shippingCost: 'Shipping cost', grossProfit: 'Gross profit', expenses: 'Expenses', netProfit: 'Net profit' },
+    inOrdersTag: ' (already in the orders\' costs)',
+    totals: { refunds: 'Refunds', cancelled: 'Cancelled orders', refundDue: 'Still to refund (cancelled and paid)', discounts: 'Discounts', revenue: 'Revenue', itemCost: 'Item cost', shippingCost: 'Shipping cost', grossProfit: 'Gross profit', expenses: 'Expenses', netProfit: 'Net profit', expensesInOrders: 'Paid for costs already in the orders (not taken off again)', otherCosts: 'Losses and fees (materials spoiled or short, cancelled orders already made, fees, cash differences)', otherIncome: 'Other income' },
     status: { shipped: 'shipped', open: 'not shipped yet' },
     category: { materials: 'Materials & blanks', printing: 'Printing', shipping: 'Shipping', marketing: 'Marketing & ads', rent: 'Rent & bills', salaries: 'Salaries', equipment: 'Equipment', other: 'Other' },
   },
@@ -382,7 +452,8 @@ const CSV_WORDS = {
     cancelled: ['الطلبات الملغية', 'التاريخ', 'العميل', 'الإجمالي', 'اتدفع', 'اللي اترجع', 'السبب'],
     yes: 'أيوه', no: 'لأ', notPaid: 'ما اتدفعش في الميعاد (اتلغى لوحده)',
     expenses: ['المصروفات', 'التاريخ', 'النوع', 'الوصف', 'المبلغ'],
-    totals: { refunds: 'المرتجعات', cancelled: 'الطلبات الملغية', refundDue: 'لسه هيترجع (ملغي ومدفوع)', discounts: 'الخصومات', revenue: 'المبيعات (شامل الشحن)', itemCost: 'تكلفة المنتجات والطباعة', shippingCost: 'تكلفة الشحن', grossProfit: 'إجمالي الربح', expenses: 'المصروفات', netProfit: 'صافي الربح' },
+    inOrdersTag: ' (محسوبة في تكلفة الطلبات)',
+    totals: { refunds: 'المرتجعات', cancelled: 'الطلبات الملغية', refundDue: 'لسه هيترجع (ملغي ومدفوع)', discounts: 'الخصومات', revenue: 'المبيعات (شامل الشحن)', itemCost: 'تكلفة المنتجات والطباعة', shippingCost: 'تكلفة الشحن', grossProfit: 'إجمالي الربح', expenses: 'المصروفات', netProfit: 'صافي الربح', expensesInOrders: 'اتدفع على تكاليف محسوبة في الطلبات (ما اتخصمش تاني)', otherCosts: 'خسائر ورسوم (خامات هالكة أو ناقصة، طلبات اتلغت بعد ما اتعملت، رسوم، فروق جرد الفلوس)', otherIncome: 'دخل تاني' },
     status: { shipped: 'اتشحن', open: 'لسه ماتشحنش' },
     category: { materials: 'خامات ومنتجات', printing: 'طباعة', shipping: 'شحن', marketing: 'تسويق وإعلانات', rent: 'إيجار وفواتير', salaries: 'مرتبات', equipment: 'معدات', other: 'أخرى' },
   },
@@ -418,11 +489,11 @@ function reportCsv(r, nameOf, { lang = 'en' } = {}) {
   }
   lines.push('');
   lines.push(W.expenses.map(q).join(','));
-  for (const e of r.expenses) lines.push(['', e.date, W.category[e.category] || e.category, e.description, e.amount].map(q).join(','));
+  for (const e of r.expenses) lines.push(['', e.date, `${W.category[e.category] || e.category}${e.inOrders ? W.inOrdersTag : ''}`, e.description, e.amount].map(q).join(','));
   lines.push('');
   const t = r.totals;
   // (Refunds said before the revenue they were taken off, so the "Total" column adds up to it. QA #52.)
-  for (const k of ['refunds', 'discounts', 'revenue', 'itemCost', 'shippingCost', 'grossProfit', 'expenses', 'netProfit', 'cancelled', ...(t.refundDue ? ['refundDue'] : [])]) lines.push([W.totals[k], t[k]].map(q).join(','));
+  for (const k of ['refunds', 'discounts', 'revenue', 'itemCost', 'shippingCost', 'grossProfit', 'expenses', ...(t.otherCosts ? ['otherCosts'] : []), ...(t.otherIncome ? ['otherIncome'] : []), 'netProfit', ...(t.expensesInOrders ? ['expensesInOrders'] : []), 'cancelled', ...(t.refundDue ? ['refundDue'] : [])]) lines.push([W.totals[k], t[k]].map(q).join(','));
   return '﻿' + lines.join('\r\n');
 }
 
@@ -441,6 +512,6 @@ function cleanExpense(body) {
 module.exports = {
   catalogChanged,
   defaultsFor: (id) => (defaults && defaults[id]) || null,
-  round2, money, localDay, initPricing, applyPricing, cleanPricing, cheaperBiggerPacks, cleanCosts, itemCostFrom, itemCost, report, reportCsv, cleanExpense, EXPENSE_CATEGORIES,
+  round2, money, localDay, cashPaid, initPricing, applyPricing, cleanPricing, cheaperBiggerPacks, cleanCosts, itemCostFrom, itemCost, report, reportCsv, cleanExpense, EXPENSE_CATEGORIES,
   defaultsFor: (id) => defaults && defaults[id],
 };

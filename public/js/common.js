@@ -128,11 +128,18 @@
     /** Paying in advance: a transfer can be made (the shop saved its details), and online (not yet: QA #30). */
     get transfer() { return ways.transfer; },
     get online() { return ways.online; },
+    /** Both, while testing (owner, 29 Nov): cash on delivery, or paying in advance by transfer, chosen at checkout. */
+    get choice() { return Boolean(ways.choice); },
     /** From the server's `payment` ({ prepayOnly }): the texts already on the page that change, change. */
     set(info) {
-      ways = { transfer: info && info.transfer, online: info && info.online };
+      const was = ways;
+      ways = { transfer: info && info.transfer, online: info && info.online, choice: Boolean(info && info.choice) };
       const next = Boolean(info && info.prepayOnly);
-      if (next === prepayOnly) return;
+      if (next === prepayOnly) {
+        // (The ways to pay changed, the wording didn't: pages that offer them are told.)
+        if (was.transfer !== ways.transfer || Boolean(was.choice) !== ways.choice) document.dispatchEvent(new CustomEvent('pod:paymentchange', { detail: { prepayOnly } }));
+        return;
+      }
       prepayOnly = next;
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         if (STRINGS[el.dataset.i18n + '.prepay']) el.textContent = t(el.dataset.i18n);

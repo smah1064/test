@@ -30,8 +30,13 @@ Object.assign(window.POD_STRINGS, {
   'invoice.whatsapp': ['WhatsApp', 'واتساب'],
   'invoice.email': ['Email', 'البريد'],
   'invoice.currency': ['All amounts are in Egyptian pounds (EGP).', 'كل المبالغ بالجنيه المصري.'],
-  'invoice.thanks': ['Thank you for your order! Every piece was printed just for you.', 'شكرًا لطلبك! كل قطعة في الطلب ده اتطبعت مخصوص عشانك.'],
-  'invoice.thanks.make': ['Thank you for your order! Every piece was made just for you.', 'شكرًا لطلبك! كل قطعة في الطلب ده اتعملت مخصوص عشانك.'],
+  'invoice.thanks': ['Thank you for your order! Every piece was printed just for you.', 'شكرًا لطلبك! كل قطعة في الطلب ده اتعملت مخصوص علشانك.'],
+  'invoice.thanks.make': ['Thank you for your order! Every piece was made just for you.', 'شكرًا لطلبك! كل قطعة في الطلب ده اتعملت مخصوص علشانك.'],
+  // A cancelled order (QA #45): its mark at the top, nothing to pay, and a neutral line instead of the thanks.
+  'invoice.cancelledMark': ['Cancelled', 'ملغي'],
+  'invoice.cancelledOn': ['Cancelled on {date} (Cairo time)', 'اتلغى يوم {date} (بتوقيت القاهرة)'],
+  'invoice.nothingToPay': ['Nothing to pay', 'مفيش حاجة تدفعها'],
+  'invoice.cancelledLine': ['This order was cancelled and will not be sent. For any question, contact us.', 'الطلب ده اتلغى ومش هيتبعت. لو عندك أي سؤال، كلّمنا.'],
   'invoice.print': ['Print / Save as PDF', 'طباعة / حفظ PDF'],
   'invoice.backToOrder': ['Back to order', 'الرجوع للطلب'],
   // Opened without the order's key, or from an ended team link.

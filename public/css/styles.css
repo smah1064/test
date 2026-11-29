@@ -2244,6 +2244,9 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
 .ask-form-btns { gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .ask-form-btns .btn { flex: 1; min-height: 44px; }
 .ask-danger { background: var(--bad); color: #fff; border-color: var(--bad); }
+/* (Under the mouse it stays red: .btn:hover turned it almost white with white text, so money actions were confirmed
+   unread. #72.) */
+.btn.ask-danger:hover, .btn.ask-danger:focus-visible { background: #a61f1f; border-color: #a61f1f; color: #fff; }
 .ord-cancel-btn { color: var(--bad); }
 .acc-stat.rough b { color: var(--ink-2); } /* profit while costs are missing: grey, "about" (admin review A11) */
 .lib-adds { padding: 12px 16px; margin-bottom: 14px; } .lib-adds > summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; } .lib-adds[open] > summary { margin-bottom: 10px; } .lib-adds .card { box-shadow: none; }
@@ -2356,6 +2359,13 @@ dialog.pack-list h2 { margin: 0 0 4px; font-size: 20px; } .pack-to { margin: 10p
 .pill.proc-tag { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
 .pill.proc-engrave, .pill.proc-lasercut, .pill.proc-cnc { background: #fdf3e7; color: #8a4b0f; border-color: #f0d2a8; }
 .pill.proc-embroidery { background: #fdeef5; color: #9d174d; border-color: #f5c2d8; }
-/* A "sample first" job: the instruction in plain sight (QA #35). */
-.sample-note { margin: 6px 0 2px; padding: 6px 10px; border-radius: 8px; background: #fff7e6; color: #7a4a00; border: 1px solid #f3d38a; line-height: 1.5; }
-.sample-note::before { content: "🧪 "; }
+/* A "sample first" job: the instruction in plain sight (QA #35), in the card's flow (its own class: the editor's
+   .sample-note is a floating banner, and it floated over the job card. QA #59). */
+.job-sample-note { position: static; margin: 6px 0 2px; padding: 6px 10px; border-radius: 8px; background: #fff7e6; color: #7a4a00; border: 1px solid #f3d38a; line-height: 1.5; }
+.job-sample-note::before { content: "🧪 "; }
+/* As approved (QA #68): the days out as a blue tag; a late job marked on its row; the gather card's heading carries the
+   customer and how long it has waited. */
+.pill.house-days { background: #e0edff; color: #1d4ed8; }
+.pill.late-pill { background: #fde2e1; color: #b42318; }
+.gather-who { font-weight: 600; } .gather-wait-head { color: #8a5300; font-weight: 700; }
+.gather-house { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; }

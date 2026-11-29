@@ -50,6 +50,8 @@ const notify = require('./notify');
 const { PREPAY_ONLY } = require('./payment-wording');
 const dispatch = require('./dispatch');
 const accounting = require('./accounting');
+const finance = require('./finance');
+const stock = require('./stock');
 const bgremove = require('./bgremove');
 const coupons = require('./coupons');
 const customers = require('./customers');
@@ -391,6 +393,32 @@ function customerPayment(p) {
     ...(p.claim ? { claim: { at: p.claim.at } } : {}),
   };
 }
+// ---------- Get help: a customer's problem report after delivery (owner's option B, 29 Nov) ----------
+// Once an order has shipped or been delivered, the customer can report a problem with an item (what happened, up to 4
+// photos, a note) within 7 days of delivery; after that only "Talk to us" (WhatsApp). Management answers it in the
+// dashboard (Customer problems): reply, make it again, refund, or solved.
+const HELP_DAYS = 7;
+const PROBLEM_KINDS = ['print', 'damaged', 'wrong', 'missing', 'other'];
+const PROBLEM_ENDS = ['remade', 'refunded', 'none'];
+/** Whether a problem can still be reported: shipped or delivered, not cancelled, within 7 days of delivery. */
+function helpOf(order, now = Date.now()) {
+  const s = order.shipment || {};
+  const delivered = s.deliveredAt || null;
+  const shipped = Boolean(s.shippedAt || delivered || (order.items || []).some((i) => i.status === 'shipped'));
+  const until = delivered ? new Date(Date.parse(delivered) + HELP_DAYS * 864e5).toISOString() : null;
+  return { open: Boolean(!order.cancelled && shipped && (!until || Date.parse(until) > now)), until };
+}
+/** A report as its customer sees it (photo addresses with the order's key, so they open as pictures). */
+function publicProblem(order, p, key) {
+  const k = key ? `?k=${encodeURIComponent(key)}` : '';
+  return {
+    id: p.id, at: p.at, itemId: p.itemId || null, kind: p.kind, note: p.note || '', status: p.status, resolution: p.resolution || null,
+    photos: (p.photos || []).map((ph) => ({ n: ph.n, at: ph.at, url: `/api/orders/${order.id}/problems/${p.id}/photos/${ph.n}${k}` })),
+    notes: (p.notes || []).map((x) => ({ at: x.at, by: x.by === 'customer' ? 'customer' : 'shop', text: x.text })),
+    history: (p.history || []).map((h) => ({ status: h.status, at: h.at })),
+  };
+}
+
 function publicOrder(order, payment) {
   const c = order.customer;
   return {
@@ -418,6 +446,8 @@ function publicOrder(order, payment) {
     timeline: orderTimeline(order),
     shop: shopInfo(payment),
     invoice: { number: `INV-${order.number}`, issuedAt: order.createdAt },
+    help: helpOf(order),
+    problems: (order.problems || []).map((p) => publicProblem(order, p, null)),
   };
 }
 
@@ -427,7 +457,7 @@ function publicOrder(order, payment) {
  * account), never for the dashboard: the team works with the order number, which alone no longer opens it.
  */
 function customerOrder(order, payment) {
-  return { ...publicOrder(order, payment), ...(order.linkKey ? { key: order.linkKey } : {}) };
+  return { ...publicOrder(order, payment), ...(order.linkKey ? { key: order.linkKey, problems: (order.problems || []).map((p) => publicProblem(order, p, order.linkKey)) } : {}) };
 }
 
 const SHIPMENT_FIELDS = ['courier', 'trackingNumber', 'trackingUrl', 'eta', 'shippedAt', 'deliveredAt'];
@@ -553,6 +583,8 @@ function adminItemBase(order, item, index) {
     shelf: order.shelf || null,
     // At an outside printing house: away (sent) or back and waiting for its check.
     house: item.house || null,
+    // Came back from a printing house with a problem: to be made again, and why (QA #66).
+    redo: item.redo || null,
     orderedAt: order.createdAt,
     customer: adminCustomer(order.customer),
     payment: order.payment,
@@ -652,10 +684,15 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, prepayOnly = PREPAY_ONLY }) {
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, prepayOnly = PREPAY_ONLY, payChoice = false }) {
   if (!adminPassword) throw new Error('adminPassword is required');
   // How the shop takes payment, for the pages' and messages' wording (src/payment-wording.js; tests set it here).
-  const PAYMENT = Object.freeze({ prepayOnly: Boolean(prepayOnly) });
+  // (Both, while testing: cash on delivery, or paying in advance by transfer for whoever chooses it. Owner, 29 Nov.)
+  const PAYMENT = Object.freeze({ prepayOnly: Boolean(prepayOnly), ...(!prepayOnly && payChoice ? { choice: true } : {}) });
+  /** The wording for one order: an order paid by transfer talks about paying in advance, whatever the shop's mode. */
+  const payFor = (o) => ({ prepayOnly: Boolean(PAYMENT.prepayOnly || (PAYMENT.choice && o && o.payment && o.payment.method && o.payment.method !== 'cod')) });
+  /** Checkout in "both" mode: the customer chose to pay by transfer. */
+  const choseTransfer = (body) => Boolean(PAYMENT.choice && body && typeof body.payWith === 'string' && body.payWith !== 'cod');
   const store = new Store(dataDir);
   // What customers pay for delivery: the owner's saved prices, read afresh each time (QA #16).
   setDeliveryProvider(() => store.db.deliveryPrices || null);
@@ -1104,7 +1141,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       pricing: { extraSide: EXTRA_SIDE_PRICE, shipping: deliveryPrices().flat, freeShippingOver: deliveryPrices().freeOver },
       delivery: { standardDays: DELIVERY_DAYS.standard, expressDays: DELIVERY_DAYS.express, expressFee: expressFee() },
       // Paying in advance only (from launch) or cash on delivery (the preview): the pages' wording.
-      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
+      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly || PAYMENT.choice ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
       categories: CATEGORIES,
       governorates: GOVERNORATES,
       contact: { whatsapp: notify.shopWhatsApp() || null },
@@ -3137,7 +3174,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const dpis = design.photos.map((p) => p.dpi).filter(Boolean);
     design.sides[0].dpi = dpis.length ? Math.min(...dpis) : 300;
   }
-  /** The photos side by side (at most 36; "+N" for the rest), each with its size and copies. */
+  /**
+   * A short label drawn with the shop's own font file (Cairo), not "sans-serif": the hosting has no system fonts, so
+   * the server drew "1. 10×15" as empty boxes under every photo of the proof (owner, 29 Nov). Same way as the books.
+   */
+  const LABEL_FONT = path.join(__dirname, 'book-fonts', 'cairo-latin-700-normal.ttf');
+  const labelImage = (text, px, color) => sharp()({ text: { text: `<span foreground="${color}">${String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`, font: `Cairo Bold ${px}`, fontfile: LABEL_FONT, dpi: 72, rgba: true } })
+    .png().toBuffer({ resolveWithObject: true });
+  /** The photos side by side (at most 36; "+N" for the rest), nothing written under them. */
   async function photoContactSheet(design) {
     const CELL = 240;
     const shown = design.photos.slice(0, design.photos.length > 36 ? 35 : 36);
@@ -3149,14 +3193,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     for (const [k, p] of shown.entries()) {
       const x = (k % cols) * CELL;
       const y = Math.floor(k / cols) * CELL;
-      const pic = await sharp()(store.designFile(design.id, p.thumb)).resize(196, 186, { fit: 'inside' }).toBuffer({ resolveWithObject: true });
-      tiles.push({ input: pic.data, left: x + Math.round((CELL - pic.info.width) / 2), top: y + 8 + Math.round((186 - pic.info.height) / 2) });
-      const label = `${p.n}. ${p.size.id.replace('x', '×')}${p.copies > 1 ? ` ×${p.copies}` : ''}`;
-      tiles.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="36"><text x="${CELL / 2}" y="24" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#333">${label}</text></svg>`), left: x, top: y + 198 });
+      // The photo only, as it prints: no number or size written under it (owner, 29 Nov: it looked as if it would be
+      // printed; the proof lists the sizes and copies in words).
+      const pic = await sharp()(store.designFile(design.id, p.thumb)).resize(216, 216, { fit: 'inside' }).toBuffer({ resolveWithObject: true });
+      tiles.push({ input: pic.data, left: x + Math.round((CELL - pic.info.width) / 2), top: y + Math.round((CELL - pic.info.height) / 2) });
     }
     if (more) {
       const k = shown.length;
-      tiles.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="${CELL}"><rect x="22" y="8" width="196" height="186" rx="8" fill="#e9ecef"/><text x="${CELL / 2}" y="112" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="700" fill="#555">+${more}</text></svg>`), left: (k % cols) * CELL, top: Math.floor(k / cols) * CELL });
+      tiles.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="${CELL}"><rect x="12" y="12" width="216" height="216" rx="8" fill="#e9ecef"/></svg>`), left: (k % cols) * CELL, top: Math.floor(k / cols) * CELL });
+      const lab = await labelImage(`+${more}`, 38, '#555555');
+      tiles.push({ input: lab.data, left: (k % cols) * CELL + Math.round((CELL - lab.info.width) / 2), top: Math.floor(k / cols) * CELL + Math.round((CELL - lab.info.height) / 2) });
     }
     return sharp()({ create: { width: cols * CELL, height: rows * CELL, channels: 3, background: '#f7f7f8' } }).composite(tiles).png({ compressionLevel: 8 }).toBuffer();
   }
@@ -4349,7 +4395,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Not placed: an empty answer (the cart asks this on every visit while it has a key).
     if (!order) return res.status(204).end();
     rememberOrderHere(req, res, order);
-    res.json(customerOrder(order, PAYMENT));
+    res.json(customerOrder(order, payFor(order)));
   });
   // ---------- Who may open a customer's order page ----------
   // Its secret key (the x-order-key header, or ?k= from the customer's link), the account it was placed
@@ -4527,10 +4573,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const already = orderKey && orderByKey(orderKey);
     if (already) {
       rememberOrderHere(req, res, already);
-      return res.status(200).json(customerOrder(already, PAYMENT));
+      return res.status(200).json(customerOrder(already, payFor(already)));
     }
     // Paying in advance: the way to pay is chosen and open before anything else is checked (QA #24 / #30).
-    if (PAYMENT.prepayOnly) prepayFor(req, 0);
+    if (PAYMENT.prepayOnly || choseTransfer(body)) prepayFor(req, 0);
     const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
     const c = {
       name: cleanString(customer.name, 'name', { max: 120 }),
@@ -4691,7 +4737,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const me = currentCustomer(req);
     // Wallet credit (signed in, paying in advance): taken off what is paid, checked again under the lock below.
     const credit = creditFor(req, total);
-    const payment = PAYMENT.prepayOnly ? prepayFor(req, round2(total - credit), { credit }) : { method: 'cod', status: 'pending' };
+    const payment = PAYMENT.prepayOnly || choseTransfer(req.body) ? prepayFor(req, round2(total - credit), { credit }) : { method: 'cod', status: 'pending' };
     const order = store.createOrder({
       id: crypto.randomUUID(),
       createdAt: now,
@@ -4753,7 +4799,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       });
     }
     rememberOrderHere(req, res, order);
-    res.status(201).json(customerOrder(order, PAYMENT));
+    res.status(201).json(customerOrder(order, payFor(order)));
     // Books: the AI redraws every page with the child, in the background.
     for (const item of order.items) if (item.kind === 'book') queueRedraw(order, item);
     // Tell the shop and the customer, after answering: sending never holds up or fails an order.
@@ -4768,7 +4814,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       store.save();
       return;
     }
-    notify.orderPlaced(order, { origin: linkBase(req), lang: order.lang, admin: toShop, customer: toCustomer, prepayOnly: PAYMENT.prepayOnly })
+    notify.orderPlaced(order, { origin: linkBase(req), lang: order.lang, admin: toShop, customer: toCustomer, prepayOnly: payFor(order).prepayOnly })
       .then((result) => {
         order.notifications = { ...result, at: new Date().toISOString() };
         store.save();
@@ -4831,7 +4877,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     const saved = store.getOrder(order.id);
     // (With the item's own edit link only: no amounts and no key, just that it was sent.)
-    res.json(byLink ? { ok: true, status: 'review' } : customerOrder(saved, PAYMENT));
+    res.json(byLink ? { ok: true, status: 'review' } : customerOrder(saved, payFor(saved)));
     // Tell the shop a new version is waiting in Review (after answering; it never holds up the customer).
     if (!limiter.hit('notify:*', LIMITS.notify)) {
       const it = saved.items.find((x) => x.id === item.id);
@@ -4844,7 +4890,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.set({ 'Cache-Control': 'private, no-store', Vary: 'x-order-key, Cookie' });
     const order = customerOrderFor(req, req.params.id);
     const offer = accountOfferFor(req, order);
-    res.json({ ...customerOrder(order, PAYMENT), ...(offer ? { accountOffer: offer } : {}) });
+    res.json({ ...customerOrder(order, payFor(order)), ...(offer ? { accountOffer: offer } : {}) });
   });
   // The customer says they have paid in advance (a transfer's reference, if they have one): the team checks and marks
   // it paid; until then the order waits (QA #24 / #30).
@@ -4858,7 +4904,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       o.payment = { ...o.payment, status: 'checking', claim: { reference: ref || null, at: new Date().toISOString() } };
       order = o;
     });
-    res.json(customerOrder(order, PAYMENT));
+    res.json(customerOrder(order, payFor(order)));
   });
   // The owner's payment details (where customers send a transfer) and how long an unpaid order waits.
   app.get('/api/admin/pay-settings', (req, res, next) => requireAdmin(req, res, next), (req, res) => res.json(paySettings()));
@@ -4884,6 +4930,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // and nothing counts until then. An order not paid when its hold ends cancels itself; a part payment then becomes
   // credit. The wallet is kept by mobile number.
   const OVER_LIMIT = 0.05;
+  /** A place of the cash book chosen with a payment or a refund: one in use, or none (then the way they paid decides). */
+  const placeChosen = (id) => {
+    if (id === undefined || id === null || id === '') return null;
+    if (!finance.placesOf(store.db).some((x) => x.id === id && !x.archived)) throw new HttpError(400, 'badPlace');
+    return String(id);
+  };
   const holdMs = () => (Number(paySettings().holdHours) || 24) * 3600e3;
   const receivedOf = (o) => round2(((o.payment && o.payment.received) || []).reduce((n, r) => n + (Number(r.amount) || 0), 0));
   const walletKey = (phone) => normalizeEgyptMobile(phone) || null;
@@ -4908,8 +4960,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return bal > 0 ? round2(Math.min(bal, total)) : 0;
   }
   /** The amount typed in the dashboard: a number above 0, at most 1,000,000. */
+  /**
+   * An amount read exactly as typed, as refunds are (QA #44, #58): Arabic or Western digits, one decimal mark ("." ","
+   * or "٫"), at most two decimals; "1,5" is 1.5, not 15, and "-50" or "4 25" are refused, never guessed.
+   */
+  const exactMoney = (v, { signed = false } = {}) => {
+    if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) <= 1e6 && round2(v) === v ? v : NaN;
+    const x = String(v == null ? '' : v).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim().replace(/[٫,]/, '.');
+    return (signed ? /^-?\d{1,7}(\.\d{1,2})?$/ : /^\d{1,7}(\.\d{1,2})?$/).test(x) ? Number(x) : NaN;
+  };
   const paidAmount = (v) => {
-    const n = Number(String(v == null ? '' : v).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''));
+    const n = exactMoney(v);
     if (!Number.isFinite(n) || n <= 0 || n > 1e6) throw new HttpError(400, 'badAmount');
     return round2(n);
   };
@@ -4927,7 +4988,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const now = new Date();
     if (o.cancelled && reopen) { o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].slice(-5); delete o.cancelled; }
     const p = o.payment;
-    p.received = [...(p.received || []), { amount, at: now.toISOString(), by: req.adminWho ? req.adminWho.id : null, name: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) }];
+    // (Where it arrived, as chosen by whoever confirmed it: the cash book counts it in that place.)
+    const placeId = placeChosen(req.body && req.body.placeId);
+    p.received = [...(p.received || []), { amount, at: now.toISOString(), ...(placeId ? { placeId } : {}), by: req.adminWho ? req.adminWho.id : null, name: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) }];
     p.notFound = null;
     const got = receivedOf(o);
     const due = round2(Number(p.amount) || 0);
@@ -4971,8 +5034,150 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     // Management is told a transfer waits, like a new order (owner, 28 Nov).
     notify.transferWaiting(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] transfer', e.message));
-    res.json(customerOrder(order, PAYMENT));
+    res.json(customerOrder(order, payFor(order)));
   }));
+  // ---------- Get help: the customer's problem reports (owner's option B, 29 Nov) ----------
+  const problemText = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max);
+  const problemOf = (o, pid) => {
+    const p = (o.problems || []).find((x) => x.id === pid);
+    if (!p) throw new HttpError(404, 'problemGone');
+    return p;
+  };
+  const problemPhoto = (orderId, pid, n) => path.join(dataDir, 'problems', orderId, `${pid}-${n}.jpg`);
+  app.post('/api/orders/:id/problems', express.json({ limit: '8kb' }), (req, res) => {
+    rateLimit(req, 'orders');
+    const order = customerOrderFor(req, req.params.id);
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    if (!PROBLEM_KINDS.includes(b.kind)) throw new HttpError(400, 'problemKind');
+    const note = problemText(b.note, 1000);
+    if (b.kind === 'other' && !note) throw new HttpError(400, 'problemNote');
+    const itemId = b.itemId == null || b.itemId === '' ? null : String(b.itemId);
+    if (itemId && !order.items.some((i) => i.id === itemId)) throw new HttpError(400, 'problemItem');
+    let saved;
+    let problem;
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      if (!helpOf(o).open) throw new HttpError(409, 'helpClosed');
+      o.problems = o.problems || [];
+      if (o.problems.length >= 5) throw new HttpError(429, 'tooManyProblems');
+      // (One open report per item, or for the whole order: more goes into it.)
+      if (o.problems.some((p) => p.status !== 'solved' && (p.itemId || null) === itemId)) throw new HttpError(409, 'problemOpen');
+      const now = new Date().toISOString();
+      problem = { id: crypto.randomBytes(6).toString('hex'), at: now, itemId, kind: b.kind, note, photos: [], notes: [], status: 'new', resolution: null, history: [{ status: 'new', at: now }] };
+      o.problems.push(problem);
+      saved = o;
+    });
+    notify.problemReported(saved, problem, { origin: linkBase(req) }).catch((e) => console.warn('[notify] problem', e.message));
+    res.status(201).json({ problemId: problem.id, order: customerOrder(saved, payFor(saved)) });
+  });
+  app.post('/api/orders/:id/problems/:pid/photos', express.raw({ type: ['image/*', 'application/octet-stream'], limit: '12mb' }), asyncRoute(async (req, res) => {
+    rateLimit(req, 'orders');
+    let order = customerOrderFor(req, req.params.id);
+    const p0 = problemOf(order, req.params.pid);
+    if (p0.status === 'solved') throw new HttpError(409, 'problemSolved');
+    if ((p0.photos || []).length >= 4) throw new HttpError(429, 'tooManyPhotos');
+    if (!Buffer.isBuffer(req.body) || req.body.length < 100) throw new HttpError(400, 'badImage');
+    let jpg;
+    try {
+      jpg = await sharp()(req.body, { limitInputPixels: 60e6 }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+    } catch (e) { throw new HttpError(400, 'badImage'); }
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      const p = problemOf(o, req.params.pid);
+      if (p.status === 'solved') throw new HttpError(409, 'problemSolved');
+      p.photos = p.photos || [];
+      if (p.photos.length >= 4) throw new HttpError(429, 'tooManyPhotos');
+      const n = p.photos.reduce((m, x) => Math.max(m, x.n), 0) + 1;
+      fs.mkdirSync(path.dirname(problemPhoto(o.id, p.id, n)), { recursive: true });
+      fs.writeFileSync(problemPhoto(o.id, p.id, n), jpg);
+      p.photos.push({ n, at: new Date().toISOString() });
+      order = o;
+    });
+    res.json({ order: customerOrder(order, payFor(order)) });
+  }));
+  app.post('/api/orders/:id/problems/:pid/notes', express.json({ limit: '4kb' }), (req, res) => {
+    rateLimit(req, 'orders');
+    let order = customerOrderFor(req, req.params.id);
+    const text = problemText((req.body || {}).text, 1000);
+    if (!text) throw new HttpError(400, 'problemNote');
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      const p = problemOf(o, req.params.pid);
+      if (p.status === 'solved') throw new HttpError(409, 'problemSolved');
+      p.notes = [...(p.notes || []), { at: new Date().toISOString(), by: 'customer', text }].slice(-30);
+      order = o;
+    });
+    res.json({ order: customerOrder(order, payFor(order)) });
+  });
+  app.get('/api/orders/:id/problems/:pid/photos/:n', (req, res) => {
+    const order = customerOrderFor(req, req.params.id);
+    const p = problemOf(order, req.params.pid);
+    const n = Number(req.params.n);
+    if (!(p.photos || []).some((x) => x.n === n)) throw new HttpError(404, 'notFound');
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.sendFile(problemPhoto(order.id, p.id, n));
+  });
+  // Management's side: the list (newest first), a report's photos, and its answer (looking, a reply, solved).
+  const adminProblem = (o, p, req) => {
+    const idx = p.itemId ? o.items.findIndex((i) => i.id === p.itemId) : -1;
+    const h = helpOf(o);
+    return {
+      ...publicProblem(o, p, null),
+      photos: (p.photos || []).map((ph) => ({ n: ph.n, at: ph.at, url: `/api/admin/orders/${o.id}/problems/${p.id}/photos/${ph.n}` })),
+      notes: (p.notes || []).map((x) => ({ at: x.at, by: x.by === 'customer' ? 'customer' : 'shop', ...(x.byName ? { byName: x.byName } : {}), text: x.text })),
+      history: (p.history || []).map((x) => ({ status: x.status, at: x.at, ...(x.by ? { by: x.by } : {}), ...(x.resolution ? { resolution: x.resolution } : {}) })),
+      orderId: o.id, orderNo: o.number,
+      customer: { name: (o.customer && o.customer.name) || '', phone: (o.customer && o.customer.phone) || '' },
+      deliveredAt: (o.shipment && o.shipment.deliveredAt) || null,
+      withinDays: h.open,
+      item: idx >= 0 ? adminItem(o, o.items[idx], idx) : null,
+    };
+  };
+  app.get('/api/admin/problems', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    const list = [];
+    for (const o of store.listOrders()) for (const p of o.problems || []) list.push(adminProblem(o, p, req));
+    list.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const counts = { new: 0, looking: 0, solved: 0 };
+    for (const p of list) counts[p.status] = (counts[p.status] || 0) + 1;
+    res.json({ problems: list, counts });
+  });
+  app.get('/api/admin/orders/:orderId/problems/:pid/photos/:n', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    const order = orderFor(req);
+    const p = problemOf(order, req.params.pid);
+    const n = Number(req.params.n);
+    if (!(p.photos || []).some((x) => x.n === n)) throw new HttpError(404, 'notFound');
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.sendFile(problemPhoto(order.id, p.id, n));
+  });
+  app.patch('/api/admin/orders/:orderId/problems/:pid', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '4kb' }), (req, res) => {
+    const b = req.body || {};
+    const order = orderFor(req);
+    problemOf(order, req.params.pid);
+    if (b.status !== undefined && !['looking', 'solved'].includes(b.status)) throw new HttpError(400, 'badStatus', { list: 'looking, solved' });
+    if (b.resolution !== undefined && !PROBLEM_ENDS.includes(b.resolution)) throw new HttpError(400, 'badStatus', { list: PROBLEM_ENDS.join(', ') });
+    const reply = problemText(b.reply, 1000);
+    if (b.status === undefined && !reply) throw new HttpError(400, 'problemNote');
+    let out;
+    let saidEn = '';
+    let saidAr = '';
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      const p = problemOf(o, req.params.pid);
+      const now = new Date().toISOString();
+      const who = whoName(req);
+      if (reply) p.notes = [...(p.notes || []), { at: now, by: 'shop', byName: who, text: reply }].slice(-30);
+      if (b.status && (b.status !== p.status || (b.status === 'solved' && (b.resolution || 'none') !== p.resolution))) {
+        p.status = b.status;
+        p.resolution = b.status === 'solved' ? (b.resolution || 'none') : null;
+        p.history = [...(p.history || []), { status: p.status, at: now, by: who, ...(p.resolution ? { resolution: p.resolution } : {}) }].slice(-30);
+      }
+      saidEn = `#${o.number}: ${p.status === 'solved' ? `solved (${p.resolution})` : p.status}${reply ? ', replied' : ''}`;
+      saidAr = `\u2066#${o.number}\u2069: ${p.status === 'solved' ? `اتحلت (${{ remade: 'هتتعمل تاني', refunded: 'اترجعت الفلوس', none: 'مفيش حاجة تتعمل' }[p.resolution]})` : p.status === 'looking' ? 'بنراجعها' : 'جديدة'}${reply ? '، واترد عليها' : ''}`;
+      out = adminProblem(o, p, req);
+    });
+    res.locals.summary = enAr(`Customer problem ${saidEn}`, `مشكلة عميل ${saidAr}`);
+    res.json(out);
+  });
   app.get('/api/admin/orders/:orderId/proofs/:n', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     const order = orderFor(req);
     const n = Number(req.params.n);
@@ -4992,6 +5197,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order = o;
     });
     res.locals.summary = enAr(`Recorded EGP ${amount} for order #${order.number}`, `سجّل ${amount} ج.م. للطلب #${order.number}`);
+    // The customer is told: paid (with the new delivery date), or what is left and until when (QA #61).
+    if (out.status === 'paid') notify.paymentConfirmed(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] paid', e.message));
+    else if (out.status === 'partial') notify.paymentPartial(order, { origin: linkBase(req), left: out.left, dueAt: order.payment.dueAt }).catch((e) => console.warn('[notify] partial', e.message));
     res.json({ ...out, payment: order.payment, received: receivedOf(order) });
   });
   app.post('/api/admin/orders/:orderId/payments/not-found', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
@@ -5021,7 +5229,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/admin/wallets/:phone', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
     const b = req.body || {};
     if (!walletKey(req.params.phone)) throw new HttpError(400, 'badPhone');
-    const n = Number(String(b.amount == null ? '' : b.amount).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.-]/g, ''));
+    const n = exactMoney(b.amount, { signed: true }); // (exactly as typed: QA #58)
     if (!Number.isFinite(n) || !n || Math.abs(n) > 1e6) throw new HttpError(400, 'badAmount');
     const note = shortText(b.note, 200);
     if (!note) throw new HttpError(400, 'walletNoteNeeded');
@@ -5034,15 +5242,54 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.locals.summary = enAr(`Wallet ${req.params.phone}: ${n > 0 ? '+' : ''}${n} (${note})`, `المحفظة ${req.params.phone}: ${n > 0 ? '+' : ''}${n} (${note})`);
     res.json(w);
   });
+  /**
+   * A transfer recorded by mistake, taken back by Management (QA #58; kept with the order and in the Activity log, as a
+   * refund removed is): the order waits for its money again, and credit an overpayment gave is taken back too, while
+   * the customer hasn't spent it.
+   */
+  app.delete('/api/admin/orders/:orderId/payments/:n', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    let order = orderFor(req);
+    const n = Number(req.params.n);
+    let gone;
+    store.mutate((db) => {
+      const o = store.getOrder(order.id);
+      const p = o.payment || {};
+      if (!isPrepaid(o) || !Array.isArray(p.received) || !Number.isInteger(n) || n < 0 || n >= p.received.length) throw new HttpError(404, 'notFound');
+      const due = round2(Number(p.amount) || 0);
+      const before = receivedOf(o);
+      gone = p.received[n];
+      const after = round2(before - (Number(gone.amount) || 0));
+      const credited = round2(Math.max(0, before - due) - Math.max(0, after - due));
+      if (credited > 0) {
+        const key = walletKey(o.customer && o.customer.phone);
+        const w = key && (db.wallets || {})[key];
+        if (!w || w.balance + 0.004 < credited) throw new HttpError(409, 'paymentCreditSpent', { amount: credited });
+        walletMove(db, o.customer.phone, -credited, 'paymentFix', { orderNo: o.number });
+      }
+      p.received = p.received.filter((_, i) => i !== n);
+      p.receivedRemoved = [...(p.receivedRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req) }].slice(-20);
+      if (after + 0.004 < due) {
+        p.status = after > 0 ? 'partial' : (p.proofs || []).length ? 'checking' : 'awaiting';
+        p.paidAt = null;
+        // (A fresh hold from now, so the order doesn't cancel itself the minute the mistake is put right.)
+        if (!o.cancelled) p.dueAt = new Date(Date.now() + holdMs()).toISOString();
+      }
+      order = o;
+    });
+    res.locals.summary = enAr(`Took back a recorded transfer of ${moneyIn(gone.amount, 'en')} on order #${order.number}`, `شال تحويل متسجّل ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}`);
+    res.json({ payment: order.payment });
+  });
   /** Unpaid orders whose hold has ended cancel themselves; a part payment becomes credit (owner, 28 Nov). */
   function expireUnpaid() {
     const now = Date.now();
     const due = store.listOrders().filter((o) => isPrepaid(o) && !o.cancelled && o.payment.status !== 'paid' && o.payment.dueAt && Date.parse(o.payment.dueAt) < now);
     if (!due.length) return;
+    const ended = [];
     store.mutate((db) => {
       for (const x of due) {
         const o = store.getOrder(x.id);
         if (!o || o.cancelled || o.payment.status === 'paid' || Date.parse(o.payment.dueAt) >= now) continue;
+        ended.push(o);
         o.cancelled = { at: new Date().toISOString(), by: 'system', reason: 'notPaid', auto: true };
         o.payment.status = 'expired';
         // (Its pieces go back on the shelf: QA #46, #50.)
@@ -5051,9 +5298,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const part = receivedOf(o);
         if (part > 0) { walletMove(db, o.customer && o.customer.phone, part, 'partNotCompleted', { orderNo: o.number }); o.payment.toCredit = part; }
         // (Credit it used goes back to the wallet it came from.)
-        if (o.creditUsed > 0) walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'creditBack', { orderNo: o.number });
+        if (o.creditUsed > 0) { walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'creditBack', { orderNo: o.number }); o.cancelled.creditBack = o.creditUsed; }
       }
     });
+    // The customer is told, by email when they gave one (QA #61).
+    for (const o of ended) notify.orderCancelled(o, {}).catch((e) => console.warn('[notify] expired', e.message));
   }
   if (cleanupEvery) setInterval(() => { try { expireUnpaid(); } catch (e) { console.warn('[expire unpaid]', e.message); } }, 5 * 60e3).unref();
 
@@ -5599,7 +5848,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (typeof notify.orderShipped !== 'function') return;
     const siteUrl = linkBase(req);
     Promise.resolve()
-      .then(() => notify.orderShipped(order, { siteUrl, prepayOnly: PAYMENT.prepayOnly }))
+      .then(() => notify.orderShipped(order, { siteUrl, prepayOnly: payFor(order).prepayOnly }))
       .then((result) => {
         order.notifications = { ...(order.notifications || {}), shipped: { ...(result || {}), at: new Date().toISOString() } };
         store.save();
@@ -5744,18 +5993,25 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (first) sendShipped(order, req);
     res.json({ shipment: publicShipment(order), status: orderStatus(order), timeline: orderTimeline(order) });
   });
-  app.patch('/api/admin/orders/:orderId/payment', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
-    const order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
-    if (!order) throw new HttpError(404, 'orderNotFound');
-    let status = (req.body || {}).status;
+  /** The payment status button: { status: 'paid' | 'pending' }. Checked first (cancelled, a bad status). */
+  const payStatusOf = (req, order) => {
+    const status = (req.body || {}).status;
     if (!['paid', 'pending'].includes(status)) throw new HttpError(400, 'badStatus', { list: 'paid, pending' });
     // (A cancelled order isn't marked paid: QA #45.)
     if (status === 'paid' && order.cancelled) throw new HttpError(409, 'orderCancelled');
     // (Paid in advance: "not paid" is waiting for the money again. QA #24.)
-    if (status === 'pending' && isPrepaid(order)) status = 'awaiting';
+    return status === 'pending' && isPrepaid(order) ? 'awaiting' : status;
+  };
+  const setPayStatus = (req) => {
+    const order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
+    if (!order) throw new HttpError(404, 'orderNotFound');
+    const status = payStatusOf(req, order);
     order.payment = { ...(order.payment || { method: 'cod' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
     store.save();
-    res.json({ payment: order.payment });
+    return { payment: order.payment };
+  };
+  app.patch('/api/admin/orders/:orderId/payment', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
+    res.json(setPayStatus(req));
   });
 
   // ---------- Cancel, refund, team notes (owner's decision, 28 Nov: QA #9) ----------
@@ -5792,12 +6048,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const o = store.getOrder(order.id);
       cancelCheck(o, b);
       o.cancelled = { at: new Date().toISOString(), by: whoName(req), reason: shortText(b.reason, 300) };
+      // Paid (in part or all) with the customer's credit: that credit goes back to their wallet, not counted as money to
+      // refund (QA #63).
+      if (o.creditUsed > 0) {
+        walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'cancelBack', { orderNo: o.number });
+        o.cancelled.creditBack = o.creditUsed;
+      }
       // (The pieces not made go back in stock; the made ones only when the person cancelling says so. QA #50.)
       const back = stockBack(db, o, { made: b.restockMade === true });
       if (back.length) o.cancelled.restocked = back;
       order = o;
     });
     res.locals.summary = enAr(`Cancelled order #${order.number}: ${order.cancelled.reason}`, `لغى الطلب #${order.number}: ${order.cancelled.reason}`);
+    notify.orderCancelled(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] cancelled', e.message)); // (QA #61)
     res.json({ cancelled: order.cancelled, status: orderStatus(order) });
   });
   app.post('/api/admin/orders/:orderId/uncancel', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
@@ -5812,6 +6075,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (cp && cp.perCustomer && o.customer && db.orders.filter((x) => coupons.usedOn(x, cp) && x.customer && x.customer.phone === o.customer.phone).length >= cp.perCustomer) throw new HttpError(409, 'uncancelCoupon', { code: cp.code });
       // (What went back on the shelf is taken again, or the order stays cancelled: QA #50.)
       if (o.cancelled.restocked) stockRetake(db, o.cancelled.restocked, req);
+      // (The credit it gave back is taken again, while the wallet still has it: QA #63.)
+      if (o.cancelled.creditBack > 0) {
+        const key = walletKey(o.customer && o.customer.phone);
+        const w = key && (db.wallets || {})[key];
+        if (!w || w.balance + 0.004 < o.cancelled.creditBack) throw new HttpError(409, 'uncancelCredit');
+        walletMove(db, o.customer.phone, -o.cancelled.creditBack, 'spent', { orderNo: o.number });
+      }
       o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].filter(Boolean).slice(-5);
       delete o.cancelled;
       order = o;
@@ -5827,11 +6097,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     store.mutate(() => {
       const o = store.getOrder(order.id);
       const amount = refundCheck(o, b);
-      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req) };
+      const placeId = placeChosen(b.placeId);
+      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req), ...(placeId ? { placeId } : {}) };
       o.refunds = [...(o.refunds || []), r];
       order = o;
     });
     res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
+    notify.refundRecorded(order, r, { origin: linkBase(req) }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   // A refund recorded by mistake: taken back by Management (kept in the Activity log: QA #44).
@@ -5964,7 +6236,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const replayKey = crypto.randomBytes(24).toString('hex');
   const sameText = (a, b) => typeof a === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
   // Routes where people without orders.amounts get the answer with the amounts taken out.
-  const NO_AMOUNTS = new Set(['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'customers.view', 'customers.contact', 'houses.view', 'houses.edit', 'rights', 'payments']);
+  const NO_AMOUNTS = new Set(['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'customers.view', 'customers.contact', 'houses.view', 'houses.edit', 'rights', 'payments', 'stock']);
   /**
    * Every admin route: who is asking (401 if no one), may they (403), and for catalogue and money
    * changes by anyone but an owner: kept for an owner's approval (202) instead of done.
@@ -6185,7 +6457,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({
       ok: true, id: w.id, role: w.role, roles: w.roles, perms: [...w.perms], emailReady: notify.emailReady(),
       // (The dashboard's payment lines: nothing to collect on delivery once the shop takes payment in advance.)
-      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
+      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly || PAYMENT.choice ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
       ...(w.emergency ? { emergency: true, weakPassword: auth.weak } : { name: w.name, shown: w.shown || w.name }),
       ...approvalCounts(w),
     });
@@ -6686,6 +6958,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // Every field a kept change can carry, as the owner reads it (the values asked for are shown under it).
   const OWNER_FIELD_NAMES = {
     ...CATALOG_FIELD_NAMES,
+    // (Untranslated in Arabic before: «reason». QA #68.)
+    reason: enAr('reason', 'السبب'), restockMade: enAr('made pieces back on the shelf', 'القطع اللي اتعملت ترجع الرف'), count: enAr('number', 'العدد'), redoReason: enAr('what was wrong', 'المشكلة'),
     code: enAr('code', 'الكود'), type: enAr('type', 'النوع'), value: enAr('value', 'القيمة'), minOrder: enAr('minimum order', 'أقل طلب'),
     maxDiscount: enAr('maximum discount', 'أقصى خصم'), maxUses: enAr('uses in all', 'عدد مرات الاستخدام'), perCustomer: enAr('uses per customer', 'مرات لكل عميل'),
     startsOn: enAr('starts on', 'يبدأ يوم'), endsOn: enAr('ends on', 'ينتهي يوم'), active: enAr('on', 'شغال'), auto: enAr('applies automatically', 'بيتطبق لوحده'), products: enAr('products', 'المنتجات'), categories: enAr('categories', 'الأقسام'),
@@ -6695,6 +6969,32 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     basePrice: enAr('base price', 'السعر الأساسي'), extraSidePrice: enAr('extra side', 'الوش الزيادة'),
     ids: enAr('designs', 'التصميمات'), hidden: enAr('paused', 'متوقف'), deleted: enAr('deleted', 'ممسوح'), share: enAr('share link', 'لينك المشاركة'),
     nameEn: enAr('English name', 'الاسم بالإنجليزي'), nameAr: enAr('Arabic name', 'الاسم بالعربي'), items: enAr('designs', 'التصميمات'),
+    // The finance panel's requests (QA, 29 Nov: the card showed "placeId cash").
+    placeId: enAr('place', 'المكان'), partyId: enAr('account', 'الحساب'), materialId: enAr('material', 'الخامة'), qty: enAr('quantity', 'الكمية'),
+    kind: enAr('which', 'النوع'), from: enAr('from', 'من'), to: enAr('to', 'لـ'), fee: enAr('fee on the way', 'رسوم التحويل'), counted: enAr('money found', 'الفلوس اللي اتعدت'),
+    paidNow: enAr('paid now', 'اتدفع منها دلوقتي'), lines: enAr('lines', 'البنود'), no: enAr('bill number', 'رقم الفاتورة'), dueDate: enAr('due on', 'ميعاد الدفع'),
+    text: enAr('details', 'البيان'), ref: enAr('reference', 'المرجع'), reopen: enAr('open it again', 'يتفتح تاني'),
+  };
+  /** A finance request's value by name: places, accounts and materials; a day in words; a bill's lines in short. */
+  const FIN_VALUE_WORDS = {
+    kind: { transfer: enAr('transfer', 'تحويل'), deposit: enAr('deposit (money in)', 'إيداع (فلوس داخلة)'), withdraw: enAr('withdrawal (money out)', 'سحب (فلوس خارجة)'), count: enAr('count', 'جرد') },
+    reason: { capital: enAr('Management put money in', 'الإدارة حطت فلوس'), income: enAr('other income', 'دخل تاني'), drawings: enAr('Management took money out', 'الإدارة سحبت فلوس'), fees: enAr('bank or wallet fees', 'رسوم بنك أو محفظة') },
+    status: { paid: enAr('paid', 'اتدفع'), pending: enAr('not paid yet', 'لسه متدفعش') },
+  };
+  const finValue = (v, field) => {
+    const placeName = (id) => { const p = finance.placesOf(store.db).find((x) => x.id === id); return p ? enAr(p.name.en || p.name.ar, p.name.ar || p.name.en) : null; };
+    if ((field === 'placeId' || field === 'from' || field === 'to') && typeof v === 'string') return placeName(v);
+    if (field === 'partyId' && typeof v === 'string') { const p = finance.partyOf(store.db, v); return p ? enAr(p.name, p.name) : null; }
+    if (field === 'materialId' && typeof v === 'string') { const m = stock.materialOf(store.db, v); return m ? enAr(m.name, m.name) : null; }
+    if ((field === 'date' || field === 'dueDate') && finance.isDay(v)) return enAr(dayWords(v, 'en'), dayWords(v, 'ar'));
+    if (field === 'paidNow' && v === 'all') return enAr('all of it', 'كلها');
+    if ((field === 'counted' || field === 'fee') && finance.amountOf(v, { min: 0 }) !== undefined) { const n = finance.amountOf(v, { min: 0 }); return enAr(moneyIn(n, 'en'), moneyIn(n, 'ar')); }
+    if (field === 'lines' && Array.isArray(v)) {
+      const sum = finance.round2(v.reduce((n, l) => n + (Number(finance.amountOf(l && l.qty, { min: 0, places: 3 })) || 0) * (Number(finance.amountOf(l && l.price, { min: 0 })) || 0), 0));
+      return enAr(`${v.length} ${v.length === 1 ? 'line' : 'lines'}, ${moneyIn(sum, 'en')} in all`, `${arNum(v.length)} ${v.length === 1 ? 'بند' : 'بنود'}، الإجمالي ${moneyIn(sum, 'ar')}`);
+    }
+    const words = FIN_VALUE_WORDS[field];
+    return typeof v === 'string' && words && words[v] ? words[v] : null;
   };
   /** One value as the owner reads it (both languages of a name, yes / no, short lists). */
   const VALUE_WORDS = {
@@ -6715,6 +7015,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const ownerValue = (v, field) => {
     if (v === null || v === undefined || v === '') return enAr('(empty)', '(فاضي)');
     if (typeof v === 'boolean') return v ? enAr('yes', 'أيوه') : enAr('no', 'لأ');
+    const fin = finValue(v, field);
+    if (fin) return fin;
     // (Expense categories by name: looked up when used, the list being defined further down. A product's category
     // by the shop's own name for it.)
     const words = field === 'category' ? EXPENSE_NAMES : VALUE_WORDS[field];
@@ -6952,10 +7254,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (a.file) return [{ field: enAr('photo', 'صورة'), value: enAr(`${Math.max(1, Math.round((a.bytes || 0) / 1024))} KB`, `${Math.max(1, Math.round((a.bytes || 0) / 1024))} KB`) }];
     const kept = bodyOf(a);
     // (An expense as it will be saved: the amount read as a number, the category one of the list.)
-    const body = a.action === 'POST /api/admin/expenses' && kept && typeof kept === 'object' ? accounting.cleanExpense(kept).expense || kept : kept;
+    const body = a.action === 'POST /api/admin/expenses' && kept && typeof kept === 'object'
+      ? { ...(accounting.cleanExpense(kept).expense || kept), ...(typeof kept.placeId === 'string' && kept.placeId ? { placeId: kept.placeId } : {}) } : kept;
     if (!body || typeof body !== 'object' || Array.isArray(body)) return [];
     // (The shop's edit: its two versions are the pictures on the card, not their ids. QA 25 Nov.)
-    const all = Object.entries(body).filter(([k]) => !(/\/shop-edit/.test(a.action || '') && (k === 'designId' || k === 'baseDesignId')));
+    // (A held count's expected difference is the server's own check, not something asked for.)
+    const all = Object.entries(body).filter(([k]) => k !== 'expectDiff' && !(/\/shop-edit/.test(a.action || '') && (k === 'designId' || k === 'baseDesignId')));
     // (A photo order or main photo: in words, the photos themselves are shown with the card, not their ids.)
     const photoOrder = a.method === 'PUT' && /^\/api\/admin\/catalog\/[^/?]+\/photos$/.test(a.path || '');
     const valueOf = (k, v) => {
@@ -6963,7 +7267,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (photoOrder && k === 'order' && Array.isArray(v)) return enAr(`${v.length} photos, in the order shown`, `${arNum(v.length)} صور، بالترتيب اللي ظاهر`);
       return ownerValue(v, k);
     };
-    const list = all.slice(0, 30).map(([k, v]) => ({ field: OWNER_FIELD_NAMES[k] || enAr(k, k), value: valueOf(k, v) }));
+    const fieldOf = (k) => (k === 'status' && a.action === 'PATCH /api/admin/orders/:orderId/payment' ? enAr('payment', 'الدفع') : OWNER_FIELD_NAMES[k] || enAr(k, k));
+    const list = all.slice(0, 30).map(([k, v]) => ({ field: fieldOf(k), value: valueOf(k, v) }));
     // (More than fits here: said, so the owner knows the change holds more than shown.)
     if (all.length > 30) list.push({ field: enAr('more', 'كمان'), value: enAr(`${all.length - 30} more fields`, `${all.length - 30} خانات كمان`) });
     return list;
@@ -6995,6 +7300,34 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const o = store.getOrder(id) || (store.findItem(id) || {}).order;
       return o ? (ar ? `\u2066#${o.number}\u2069` : `#${o.number}`) : '';
     };
+    // The finance panel: who and how much, as the list of approvals shows it.
+    if (key === 'POST /api/admin/bills' || key === 'POST /api/admin/supplier-payments' || key === 'POST /api/admin/supplier-returns') {
+      const party = finance.partyOf(store.db, String(b.partyId || ''));
+      const name = party ? party.name : '';
+      if (key === 'POST /api/admin/bills') {
+        const c = finance.cleanBill(b, { materials: store.db.materials || [] }).bill;
+        const now = c && (b.paidNow === 'all' ? c.total : finance.amountOf(b.paidNow) || 0);
+        return c ? enAr(`Bill from ${name}: ${moneyIn(c.total, 'en')}${now ? `, pay ${moneyIn(now, 'en')} now` : ''}`, `فاتورة من ${name}: ${moneyIn(c.total, 'ar')}${now ? `، يدفع ${moneyIn(now, 'ar')} دلوقتي` : ''}`) : enAr('', '');
+      }
+      const amount = finance.amountOf(b.amount);
+      const from = b.placeId ? ` (${placeName(b.placeId, 'en')})` : '';
+      const fromAr = b.placeId ? ` (${placeName(b.placeId, 'ar')})` : '';
+      return key === 'POST /api/admin/supplier-payments'
+        ? enAr(`Pay ${name} ${moneyIn(amount, 'en')}${from}`, `دفعة لـ ${name} ${moneyIn(amount, 'ar')}${fromAr}`)
+        : enAr(`Return or discount from ${name}: ${moneyIn(amount, 'en')}`, `مرتجع أو خصم من ${name}: ${moneyIn(amount, 'ar')}`);
+    }
+    if (key === 'DELETE /api/admin/bills/:id') {
+      const bill = (store.db.bills || []).find((x) => x.id === req.params.id && !x.void);
+      const party = bill && finance.partyOf(store.db, bill.partyId);
+      return bill ? enAr(`Cancel bill ${bill.no || ''} from ${party ? party.name : ''} (${dayWords(bill.date, 'en')}): ${moneyIn(bill.total, 'en')}`, `إلغاء فاتورة ${bill.no || ''} من ${party ? party.name : ''} (${dayWords(bill.date, 'ar')}): ${moneyIn(bill.total, 'ar')}`) : enAr('', '');
+    }
+    if (key === 'POST /api/admin/cash/moves') {
+      const m = finance.cleanCashMove(b, { places: finance.placesOf(store.db) }).move;
+      if (!m) return enAr('', '');
+      if (m.kind === 'count') { const c = countOf(m); return enAr(cashSaid(c, 'en'), cashSaid(c, 'ar')); }
+      return m.kind === 'transfer' ? enAr(`Move ${moneyIn(m.amount, 'en')}: ${placeName(m.from, 'en')} → ${placeName(m.to, 'en')}`, `تحويل ${moneyIn(m.amount, 'ar')}: ${placeName(m.from, 'ar')} ← ${placeName(m.to, 'ar')}`)
+        : enAr(`${m.kind === 'deposit' ? 'Deposit' : 'Withdraw'} ${moneyIn(Math.abs(m.amount), 'en')}: ${placeName(m.placeId, 'en')}`, `${m.kind === 'deposit' ? 'إيداع' : 'سحب'} ${moneyIn(Math.abs(m.amount), 'ar')}: ${placeName(m.placeId, 'ar')}`);
+    }
     // (A product made from measurements: its code and name; a re-measure says so in words.)
     if (key === 'POST /api/admin/photo-products/from-measurements') {
       const nm = b.name && typeof b.name === 'object' ? b.name : {};
@@ -7070,6 +7403,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (key === 'PATCH /api/admin/orders/:orderId/shipping-cost') return enAr(`${orderNo(p.orderId)} → ${costText(b.actualShipping, 'en')}`, `${orderNo(p.orderId, true)} ← ${costText(b.actualShipping, 'ar')}`);
     if (key === 'PUT /api/admin/accounts/settings') return enAr(`shipping cost ${costText(b.shippingCost, 'en')}`, `تكلفة الشحن ${costText(b.shippingCost, 'ar')}`);
     if (key === 'POST /api/admin/orders/:orderId/cancel') return enAr(`cancel ${orderNo(p.orderId)}: ${String(b.reason || '').slice(0, 120)}`, `إلغاء ${orderNo(p.orderId, true)}: ${String(b.reason || '').slice(0, 120)}`);
+    if (key === 'PATCH /api/admin/job-charges/:id') {
+      const c = (store.db.jobCharges || []).find((x) => x.id === p.id);
+      const h = c && findHouse(c.houseId);
+      return enAr(`job ${c && c.orderNo ? `#${c.orderNo}` : ''} at ${h ? h.name : ''}: ${costText(c && c.amount, 'en')} → ${costText(b.amount, 'en')}`, `شغل ${c && c.orderNo ? `\u2066#${c.orderNo}\u2069` : ''} في ${h ? h.name : ''}: ${costText(c && c.amount, 'ar')} ← ${costText(b.amount, 'ar')}`);
+    }
+    if (key === 'PATCH /api/admin/orders/:orderId/payment') {
+      const o = UUID_RE.test(p.orderId) && store.getOrder(p.orderId);
+      const due = o && o.payment ? Number(o.payment.amount) || o.total : 0;
+      return enAr(`${orderNo(p.orderId)} marked paid (${costText(due, 'en')})`, `${orderNo(p.orderId, true)} اتعلّم مدفوع (${costText(due, 'ar')})`);
+    }
     if (key === 'POST /api/admin/orders/:orderId/refunds') return enAr(`refund ${costText(b.amount, 'en')} on ${orderNo(p.orderId)}`, `استرجاع ${costText(b.amount, 'ar')} على ${orderNo(p.orderId, true)}`);
     if (key === 'PUT /api/admin/delivery-prices') return enAr(`delivery ${costText(b.flat, 'en')}, free from ${costText(b.freeOver, 'en')}, express ${costText(b.express, 'en')}`, `التوصيل ${costText(b.flat, 'ar')}، مجاني من ${costText(b.freeOver, 'ar')}، السريع ${costText(b.express, 'ar')}`);
     if (key === 'PUT /api/admin/pricing/:productId') {
@@ -7080,6 +7423,74 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   /** The checks a change can fail before it reaches the owner (so the team member hears now, not later). */
   const APPROVAL_CHECKS = {
+    // The finance panel (owner's plan, 29 Nov): up to the limit Management set it is saved at once; more waits.
+    'POST /api/admin/bills': (req) => {
+      const b = req.body || {};
+      const { bill, error } = finance.cleanBill(b, { materials: store.db.materials || [] });
+      if (error) throw new HttpError(400, error);
+      partyFor(b.partyId);
+      const now = b.paidNow === 'all' ? bill.total : finance.amountOf(b.paidNow) || 0;
+      // (A bill on credit is money owed too: over the limit, with that account's other bills entered today, it waits.
+      // Owner, 29 Nov.)
+      if (!dateOkFor(req, bill.date) || overPayLimit(bill.total, billedToday(String(b.partyId))) || (now > 0 && overPayLimit(now, paidToday(String(b.partyId))))) return {};
+      const r = saveBill(req);
+      req.res.locals.summary = enAr(finSaid.bill(r, 'en'), finSaid.bill(r, 'ar'));
+      return { answer: r };
+    },
+    'POST /api/admin/supplier-payments': (req) => {
+      const b = req.body || {};
+      partyFor(b.partyId);
+      const { payment, error } = finance.cleanPayment(b, { places: finance.placesOf(store.db) });
+      if (error) throw new HttpError(400, error);
+      if (!dateOkFor(req, payment.date) || overPayLimit(payment.amount, paidToday(String(b.partyId)))) return {};
+      const r = savePayment(req);
+      req.res.locals.summary = enAr(finSaid.pay(r, 'en'), finSaid.pay(r, 'ar'));
+      return { answer: r };
+    },
+    'POST /api/admin/supplier-returns': (req) => {
+      const b = req.body || {};
+      partyFor(b.partyId);
+      const { ret, error } = finance.cleanReturn(b, { materials: store.db.materials || [] });
+      if (error) throw new HttpError(400, error);
+      if (!dateOkFor(req, ret.date) || overPayLimit(ret.amount, returnedToday(String(b.partyId)))) return {};
+      const r = saveReturn(req);
+      req.res.locals.summary = enAr(finSaid.ret(r, 'en'), finSaid.ret(r, 'ar'));
+      return { answer: r };
+    },
+    'POST /api/admin/cash/moves': (req) => {
+      const { move, error } = finance.cleanCashMove(req.body, { places: finance.placesOf(store.db) });
+      if (error) throw new HttpError(400, error);
+      // (Moving money between our own places is daily work; taking it out or putting it in over the limit waits.)
+      // A count: the first one of a place (its starting amount) is Management's; later ones when the difference is large.
+      if (!dateOkFor(req, move.date)) return {};
+      if (move.kind === 'count') {
+        const c = countOf(move);
+        // (Held: the difference Management is shown is the one saved when approved, even if money moved meanwhile.)
+        if (c.start || overPayLimit(Math.abs(c.amount), countedToday(move.placeId))) { req.body = { ...req.body, expectDiff: c.amount }; return {}; }
+      } else if (move.kind === 'withdraw' && overPayLimit(Math.abs(move.amount), takenToday(move.placeId))) return {};
+      else if (move.kind === 'transfer' && move.fee && overPayLimit(move.fee, takenToday(move.from))) return {};
+      else if (move.kind === 'deposit' && overPayLimit(move.amount, putToday(move.placeId))) return {};
+      const m = saveCashMove(req);
+      req.res.locals.summary = enAr(cashSaid(m, 'en'), cashSaid(m, 'ar'));
+      return { answer: m };
+    },
+    // A job's cost at a printing house: what it adds to the house's account is checked against the limit, like a bill
+    // (a 0 typed up to 50,000 was saved at once. Security review, 29 Nov).
+    'PATCH /api/admin/job-charges/:id': (req) => {
+      const { amount, charge } = jobChargeAmount(req);
+      if (overPayLimit(amount - (Number(charge.amount) || 0))) return {};
+      const out = saveJobCharge(req);
+      req.res.locals.summary = jobChargeSaid(out);
+      return { answer: out };
+    },
+    // Marked paid with the status button, nothing typed: paid in advance, the whole amount would enter the books with
+    // no place and no check, so a team member's waits for Management (record the transfer instead, which is checked
+    // against what is due). Cash on delivery, or back to not paid: at once. Review, 29 Nov.
+    'PATCH /api/admin/orders/:orderId/payment': (req) => {
+      const order = orderFor(req);
+      if (payStatusOf(req, order) === 'paid' && isPrepaid(order) && order.payment.status !== 'paid') return {};
+      return { answer: setPayStatus(req) };
+    },
     // A payment typed by a team member: up to 5% over the amount due it counts at once; more waits for Management,
     // and nothing counts until then (owner, 28 Nov: QA #30).
     'POST /api/admin/orders/:orderId/payments': (req) => {
@@ -7088,7 +7499,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const order = orderFor(req);
       paymentCheck(order, amount, { reopen: b.reopen === true });
       if (overLimit(order, amount)) {
-        req.body = { amount, ...(b.reopen === true ? { reopen: true } : {}) };
+        req.body = { amount, ...(b.reopen === true ? { reopen: true } : {}), ...(typeof b.placeId === 'string' && b.placeId ? { placeId: b.placeId } : {}) };
         return { extra: { overLimit: true } };
       }
       let out;
@@ -7235,7 +7646,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (ship === undefined || ship === null) throw new HttpError(400, 'badCost');
     },
     'POST /api/admin/orders/:orderId/cancel': (req) => cancelCheck(orderFor(req), req.body || {}),
-    'POST /api/admin/orders/:orderId/refunds': (req) => { refundCheck(orderFor(req), req.body || {}); },
+    // (Its place checked now, too: an unusable one failed only when Management approved it. Review, 29 Nov.)
+    'POST /api/admin/orders/:orderId/refunds': (req) => { refundCheck(orderFor(req), req.body || {}); placeChosen((req.body || {}).placeId); },
     'PUT /api/admin/delivery-prices': (req) => {
       const { error, field } = cleanDeliveryPrices(req.body);
       if (error) throw new HttpError(400, error, { field });
@@ -8073,20 +8485,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const check = open.filter((o) => o.payment.status === 'checking' || o.payment.approvalWaiting).length;
     return { orders: r.list.slice(0, F.limit), view: { allOrders: all.length, matching: r.list.length, counts: r.counts, choices, pay: { check, waiting: open.length - check } } };
   }
+  /** Every order as the team sees it, newest first (amounts are taken out by the route for people not allowed them). */
+  const adminOrderRows = () => [...store.listOrders()].reverse().map((o) => ({
+    ...publicOrder(o, payFor(o)),
+    // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
+    payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
+    delivery: o.delivery || null,
+    customer: adminCustomer(o.customer),
+    items: o.items.map((item, i) => adminItem(o, item, i)),
+    notifications: o.notifications || null,
+    // (The team's own: why it was cancelled, refunds, notes. QA #9.)
+    cancelled: o.cancelled || null,
+    refunds: o.refunds || [],
+    teamNotes: o.teamNotes || [],
+  }));
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
-    const orders = [...store.listOrders()].reverse().map((o) => ({
-      ...publicOrder(o, PAYMENT),
-      // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
-      payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
-      delivery: o.delivery || null,
-      customer: adminCustomer(o.customer),
-      items: o.items.map((item, i) => adminItem(o, item, i)),
-      notifications: o.notifications || null,
-      // (The team's own: why it was cancelled, refunds, notes. QA #9.)
-      cancelled: o.cancelled || null,
-      refunds: o.refunds || [],
-      teamNotes: o.teamNotes || [],
-    }));
+    const orders = adminOrderRows();
     // A page for the dashboard's filters (?view=…), or only some orders (?ids=…: a job's order), or all of them.
     if (typeof req.query.view === 'string') return res.json(ordersPage(orders, req.query.view, req.adminWho));
     if (typeof req.query.ids === 'string') {
@@ -8094,6 +8508,163 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return res.json({ orders: orders.filter((o) => want.has(o.id)) });
     }
     res.json({ orders });
+  });
+
+  // ---------- "Today" and the one search box (the dashboard's new layout, owner's design: QA #67) ----------
+  // Each person sees only what their roles open: the counts of the screens they can use, money only for people who
+  // see money. The numbers are the screens' own: the order chips run the same file the Orders screen runs.
+  /** One order as a short row (Today's latest orders, the search box): amounts only for people allowed them. */
+  const shortOrder = (o, who, OF) => {
+    const st = OF.stageOf(o);
+    const pay = o.payment && o.payment.method && o.payment.method !== 'cod' ? o.payment.status || null : null;
+    return {
+      id: o.id, number: o.number, createdAt: o.createdAt, name: (o.customer && o.customer.name) || '', phone: (o.customer && o.customer.phone) || '',
+      stage: st.stage, late: st.late, pay, items: o.items.length,
+      ...(who.perms.has('orders.amounts') ? { total: o.total } : {}),
+    };
+  };
+  /** Pictures the shop has for a product (the photo index files), read again when they change. */
+  const picIndex = { at: 0, keys: new Set() };
+  const picKeys = () => {
+    if (Date.now() - picIndex.at < 60e3) return picIndex.keys;
+    const keys = new Set();
+    for (const dir of ['lifestyle', 'designed']) {
+      try { Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'img', dir, 'index.json'), 'utf8'))).forEach((k) => keys.add(k)); } catch (e) { /* no index */ }
+    }
+    Object.assign(picIndex, { at: Date.now(), keys });
+    return keys;
+  };
+  /** A product with no picture at all: no photo uploaded, no shop photo of it (or of the product it was made from). */
+  /** Arabic-Indic and Persian digits as 0-9 (a number typed on an Arabic keyboard). */
+  const latinDigits = (v) => String(v || '').replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0));
+  const noPicture = (p) => !(Array.isArray(p.photos) && p.photos.length) && !p.mainPhoto && !picKeys().has(p.drink ? p.id : p.base || p.id);
+  app.get('/api/admin/today', adminGate, (req, res) => {
+    const who = req.adminWho;
+    const has = (perm) => who.perms.has(perm);
+    const counts = {};
+    const out = { date: accounting.localDay(new Date().toISOString()), name: who.emergency ? null : who.shown || who.name || null, counts };
+    if (has('orders.view')) {
+      const OF = orderFilters().AdminOrderFilters;
+      const rows = adminOrderRows();
+      const r = OF.apply(rows, OF.sanitize({}), { coupons: false });
+      const live = store.listOrders().filter((o) => !o.cancelled);
+      const items = live.flatMap((o) => o.items.map((it) => ({ it, unpaid: waitsForPayment(o) })));
+      const today = out.date;
+      // (Designs, as the Review badge counts them: each one waiting for the shop's check.)
+      if (has('review.view')) counts.review = items.filter((x) => x.it.status === 'review').length;
+      Object.assign(counts, {
+        late: r.counts.late || 0,
+        fresh: r.counts.received || 0,
+        ready: r.counts.ready || 0,
+        waitingCustomer: r.counts.customer || 0,
+        // The work queue's own lists: waiting to be made and on the presses (paid, or not paid in advance).
+        toMake: items.filter((x) => x.it.status === 'queued' && !x.unpaid).length,
+        printing: items.filter((x) => x.it.status === 'printing' && !x.unpaid).length,
+        houseBack: items.filter((x) => x.it.house && x.it.house.state === 'back').length,
+        // "Gather and ship" orders still waiting for an item (something finished, not all, nothing shipped).
+        waitingItem: live.filter((o) => !(o.shipment && o.shipment.shippedAt) && o.items.some((x) => x.status === 'printed') && !o.items.every((x) => x.status === 'printed') && !o.items.some((x) => x.status === 'shipped')).length,
+        shippedToday: store.listOrders().filter((o) => o.shipment && o.shipment.shippedAt && accounting.localDay(o.shipment.shippedAt) === today).length,
+        last24: live.filter((o) => Date.now() - Date.parse(o.createdAt) < 864e5).length,
+        shelves: { used: store.listOrders().filter((o) => o.shelf).length, count: shelfCount() },
+      });
+      if (has('orders.amounts') || has('payments')) {
+        const pay = ordersPage(rows, '{}', who).view.pay;
+        Object.assign(counts, { transfers: pay.check, unpaidOrders: pay.waiting });
+      }
+      out.latest = rows.slice(0, 6).map((o) => shortOrder(o, who, OF));
+    }
+    const ap = approvalCounts(who);
+    if (has('approvals')) counts.approvals = ap.pendingApprovals;
+    if (who.role !== 'owner') {
+      counts.myPending = ap.myPending;
+      // A team member's latest changes and where each stands (Catalogue's "Your latest changes").
+      out.mine = approvalsAll().filter((a) => a.by && a.by.id === who.id).slice(-5).reverse()
+        .map((a) => ({ id: a.id, status: a.status, at: a.at, summary: a.summary || null }));
+    }
+    const selling = PRODUCTS.filter((p) => p.status !== 'removed');
+    if (has('accounts.view')) {
+      counts.noCosts = selling.filter((p) => !(store.db.costs && store.db.costs[p.id])).length;
+      // This month in Cairo, as Accounts shows it.
+      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
+      // (Expenses: all that was paid this month, those for costs the orders already count too. QA, 29 Nov: a materials
+      // expense showed 0 here.)
+      out.money = { paid: accounting.round2(t.paid), unpaid: accounting.round2(t.unpaid), expenses: accounting.round2(t.expenses + (t.expensesInOrders || 0)), net: t.netProfit, rough: t.missingCosts > 0 };
+    }
+    // The finance panel (part 4): what needs Finance today (bills overdue or due within 7 days, jobs without a price) and,
+    // for Operations and Finance, materials running low (a warning, never a block).
+    if (has('payables')) {
+      const today = finToday();
+      let overdue = 0;
+      let dueSoon = 0;
+      let overdueParties = 0;
+      for (const p of finance.partiesOf(store.db)) {
+        const sum = finance.partySummary(store.db, p, today);
+        overdue += sum.overdue;
+        dueSoon += sum.dueSoon;
+        if (sum.overdue > 0.004) overdueParties += 1;
+      }
+      counts.billsOverdue = overdueParties;
+      counts.jobsUnpriced = (store.db.jobCharges || []).filter((c) => !c.void && c.priced === false).length;
+      out.payables = { overdue: finance.round2(overdue), dueSoon: finance.round2(dueSoon) };
+    }
+    if (has('stock')) counts.lowStock = stock.lowStock(store.db).length;
+    // Customers' problem reports (Get help): new ones, and all still open.
+    if (has('orders.view')) {
+      const all = store.listOrders().flatMap((o) => o.problems || []);
+      counts.problemsNew = all.filter((p) => p.status === 'new').length;
+      counts.problemsOpen = all.filter((p) => p.status !== 'solved').length;
+    }
+    // (Only once the cash book has started: opening Today doesn't start it.)
+    if (has('cash') && store.db.finSettings && store.db.finSettings.startDate) out.cashNow = finance.round2(finance.placeBalances(store.db, finance.cashMoves(store.db, finStart())).reduce((n, x) => n + x.balance, 0));
+    if (has('catalog.view')) {
+      counts.productsLive = selling.filter((p) => p.status !== 'hidden').length;
+      counts.noPhoto = selling.filter(noPicture).length;
+    }
+    if (has('library.view')) {
+      const designs = library.all().filter((d) => !d.deleted);
+      counts.designs = designs.filter((d) => !d.hidden).length;
+      counts.pausedDesigns = designs.filter((d) => d.hidden).length;
+    }
+    res.json(out);
+  });
+  app.get('/api/admin/search', adminGate, (req, res) => {
+    const who = req.adminWho;
+    const has = (perm) => who.perms.has(perm);
+    const q = String(req.query.q || '').trim().slice(0, 80);
+    const out = { q };
+    // (One letter finds everything: two at least, or one digit for an order number.)
+    if (q.length < 2 && !/\d/.test(latinDigits(q))) return res.json(out);
+    if (has('orders.view')) {
+      const OF = orderFilters().AdminOrderFilters;
+      // (Nothing to look for, "--" or "+20" half typed: no orders, not every order.)
+      const list = OF.parseQuery(q).words.length ? OF.apply(adminOrderRows(), OF.sanitize({ q }), { coupons: has('orders.amounts') }).list : [];
+      out.orderCount = list.length;
+      out.orders = list.slice(0, 6).map((o) => shortOrder(o, who, OF));
+    }
+    if (has('customers.view')) {
+      const lower = q.toLowerCase();
+      let digits = latinDigits(q).replace(/\D/g, '');
+      digits = digits.replace(/^(00)?20(?=1)/, '0');
+      const orders = store.listOrders();
+      // Each word in the name or the email, in any order ("fathy salma" finds Salma Fathy), or the number in the phone.
+      const words = looseName(q).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w));
+      const found = customerList().filter((c) => {
+        const text = `${looseName(c.name)} ${(c.email || '').toLowerCase()}`;
+        return (words.length && words.every((w) => text.includes(w))) || (c.email || '').toLowerCase().includes(lower) || (digits.length >= 3 && String(c.phone || '').includes(digits));
+      });
+      out.customerCount = found.length;
+      out.customers = found.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5).map((c) => ({
+        id: c.id, name: c.name || '', phone: c.phone || '', email: c.email || '',
+        orders: orders.filter((o) => o.customerId === c.id || (c.phone && o.customer && o.customer.phone === c.phone)).length,
+      }));
+    }
+    if (has('catalog.view')) {
+      const k = looseName(q);
+      const found = PRODUCTS.filter((p) => p.status !== 'removed' && (String(p.id).toLowerCase().includes(q.toLowerCase()) || [p.name && p.name.en, p.name && p.name.ar].some((n) => n && looseName(n).includes(k))));
+      out.productCount = found.length;
+      out.products = found.slice(0, 5).map((p) => ({ id: p.id, name: p.name, category: p.category, status: p.status || 'live' }));
+    }
+    res.json(out);
   });
 
   // ---------- The order page as the team sees it (a link that works for 30 minutes) ----------
@@ -8154,7 +8725,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!t) throw new HttpError(401, 'teamViewOver');
     const amounts = t.who.perms.has('orders.amounts');
     const view = {
-      ...publicOrder(order, PAYMENT),
+      ...publicOrder(order, payFor(order)),
       team: { amounts, owner: t.who.role === 'owner', expiresAt: new Date(t.exp).toISOString() },
       // An owner can pass the customer their own link again (a guest who lost the email).
       ...(t.who.role === 'owner' && order.linkKey ? { customerLink: notify.orderLink(linkBase(req), order) || `/order?id=${encodeURIComponent(order.id)}&k=${encodeURIComponent(order.linkKey)}` } : {}),
@@ -8201,6 +8772,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Checked and changed under the lock with the latest data: the last two jobs marked shipped at the same moment on
     // two copies of the app both see the order complete there (it stayed "not shipped" before. QA 26 Nov).
     let first = false;
+    let redone = null;
     const cur = store.mutate(() => {
       const now = store.findItem(req.params.itemId);
       if (!now) throw new HttpError(404, 'itemNotFound');
@@ -8213,9 +8785,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (REVIEW_STATUSES.includes(it.status) && status !== it.status) throw new HttpError(409, 'notApproved');
       // A corrected file for it is being processed (it then waits for the customer's approval): not now (QA 25 Nov).
       if (replacingItems.has(it.id) && status !== it.status) throw new HttpError(409, 'fileBeingReplaced');
+      const prevStatus = it.status;
+      const houseBefore = it.house;
       if (it.status !== status) {
+        const was = it.status;
         it.status = status;
         it.history.push({ status, at: new Date().toISOString() });
+        // Done, and now back to be made (the finance panel, part 3): remade (a reason given) = the first try's materials
+        // were spoiled (waste) and new ones are taken when it's done again; set back by mistake = they go back to stock.
+        if ((was === 'printed' || was === 'shipped') && (status === 'queued' || status === 'printing')) {
+          const why = String((req.body || {}).redoReason || '').trim();
+          stock.itemBack(store.db, it.id, { remade: Boolean(why), at: new Date().toISOString(), note: why ? `${o.number}: ${why.slice(0, 150)}` : '' });
+        }
         // Sent back from "shipped" (a mistake, or a reprint): the order isn't on its way any more.
         if (status !== 'shipped' && o.shipment && o.shipment.shippedAt && !o.shipment.deliveredAt) o.shipment = { ...o.shipment, shippedAt: null };
         // The last item shipped: the order is on its way (the customer is told once).
@@ -8223,12 +8804,49 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // The order's shelf: taken with its first finished item, given back when nothing of it is finished (QA #42).
         if (!first) settleShelf(store.db, o);
       }
-      // Finished, or to be made again ("Problem: redo it", even if it was waiting): no longer at a printing house (QA #42).
+      // "Problem: redo it": why, and which printing house, kept on the job and in the activity log (QA #66).
+      if (status === 'queued' && it.house && it.house.state === 'back') {
+        const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+        if (!why) throw new HttpError(400, 'redoReason');
+        it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why };
+        it.redos = [...(it.redos || []), it.redo].slice(-10);
+        redone = it.redo;
+      }
+      if (status === 'printed') delete it.redo;
+      // Done: its product's materials come out of stock, once (the finance panel, part 3). Never blocked: with none in
+      // stock they are still taken, at the highest listed price, and put right by the next bill.
+      if (status === 'printed') {
+        const nowAt = new Date().toISOString();
+        // (Pieces: a pack of 100 cards is 100 cards; sides: the printed ones, none for a plain item. Printed at a
+        // printing house: its printing consumables are its own.)
+        const lines = it.quantities && it.quantities.length ? it.quantities.map((l) => ({ qty: l.qty, size: l.size })) : [{ qty: copiesOf(it), size: it.size }];
+        // (The pack's size from the product: an item of one size keeps only its id and label.)
+        const prodNow = getProduct(it.productId);
+        const packCopies = (z) => {
+          const def = z && prodNow && (prodNow.sizes || []).find((x) => x.id === z.id);
+          const pk = z && z.pack ? z : def && def.pack ? def : null;
+          return pk && pk.copies ? Number(pk.copies) : 1;
+        };
+        const pieces = lines.reduce((n, l) => n + (Number(l.qty) || 0) * packCopies(l.size), 0);
+        const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
+        stock.useForItem(store.db, it, { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length, atHouse, date: finance.dayOf(nowAt), at: nowAt, newId: () => crypto.randomUUID(), orderNo: o.number, by: whoName(req) });
+      }
+      // Finished, or to be made again: no longer at a printing house (QA #42).
       if ((status === 'printed' || status === 'queued') && it.house && it.house.state === 'back') delete it.house;
       if (status === 'printed') delete it.house;
+      // (Where it was with a printing house, kept while it is done: «سليم: خلص» taken back from the toast puts it back
+      // to "back from the printing house", not the plain waiting list. QA, 29 Nov.)
+      if (status === 'printed' && prevStatus !== 'printed') {
+        if (houseBefore) it.houseDone = houseBefore;
+        else delete it.houseDone;
+      } else if (prevStatus === 'printed' && status !== 'printed') {
+        if (status !== 'shipped' && it.houseDone && !String((req.body || {}).redoReason || '').trim()) it.house = it.houseDone;
+        delete it.houseDone;
+      }
       return now;
     });
     if (first) sendShipped(cur.order, req);
+    if (redone) res.locals.summary = enAr(`Printing house ${redone.houseName || ''}: redo #${cur.order.number} · ${(cur.item.productName && cur.item.productName.en) || ''}: ${redone.reason}`, `المطبعة ${redone.houseName || ''}: يتعاد #${cur.order.number}، ${(cur.item.productName && cur.item.productName.ar) || ''}: ${redone.reason}`);
     const o = cur.order;
     const done = o.items.filter((x) => x.status === 'printed' || x.status === 'shipped').length;
     // "Finished": where it goes and how far the order is (said with the way back. QA #42).
@@ -8561,6 +9179,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     let digits = q.replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0)).replace(/\D/g, '');
     // +20 100 … / 0020 100 … / 20100…: the Egyptian number as stored (0100…).
     digits = digits.replace(/^(00)?20(?=1)/, '0');
+    const seesMoney = Boolean(req.adminWho && (req.adminWho.perms.has('orders.amounts') || req.adminWho.perms.has('payments')));
     const orders = store.listOrders();
     const list = customerList()
       .filter((c) => !q || looseName(c.name).includes(looseName(q)) || (c.email || '').includes(q) || (digits.length >= 3 && String(c.phone || '').includes(digits)))
@@ -8575,7 +9194,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           spent: round2(mine.reduce((n, o) => n + (o.total || 0), 0)),
           lastOrder: mine.length ? mine[mine.length - 1].createdAt : null,
           // The wallet's credit and where it came from (QA #30).
-          ...(c.phone && walletOf(c.phone).entries.length ? { wallet: { balance: walletOf(c.phone).balance, entries: walletOf(c.phone).entries.slice(-10).reverse().map((e) => ({ amount: e.amount, at: e.at, why: e.why, ...(e.orderNo ? { orderNo: e.orderNo } : {}), ...(e.note ? { note: e.note } : {}), ...(e.name ? { name: e.name } : {}) })) } } : {}),
+          // (Only for people who see money: Operations saw each customer's credit. QA #65.)
+          ...(seesMoney && c.phone && walletOf(c.phone).entries.length ? { wallet: { balance: walletOf(c.phone).balance, entries: walletOf(c.phone).entries.slice(-10).reverse().map((e) => ({ amount: e.amount, at: e.at, why: e.why, ...(e.orderNo ? { orderNo: e.orderNo } : {}), ...(e.note ? { note: e.note } : {}), ...(e.name ? { name: e.name } : {}) })) } } : {}),
         };
       });
     res.set('Cache-Control', 'no-store');
@@ -8757,9 +9377,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   const reportFor = (req) => {
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, from: d(req.query.from), to: d(req.query.to) });
+    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: d(req.query.from), to: d(req.query.to) });
   };
-  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: accounting.EXPENSE_CATEGORIES }));
+  // (With the cash book's places: an expense can say where it was paid from, and comes off that place.)
+  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: accounting.EXPENSE_CATEGORIES, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
   app.get('/api/admin/accounts.csv', requireAdmin, (req, res) => {
     const r = reportFor(req);
     res.set('Content-Disposition', `attachment; filename="accounts-${r.from || 'start'}-to-${r.to || 'today'}.csv"`);
@@ -8795,6 +9416,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/admin/expenses', requireAdmin, express.json(), (req, res) => {
     const { expense, error } = accounting.cleanExpense(req.body || {});
     if (error) throw new HttpError(400, error);
+    // (Paid from a place in the cash book: it comes off that place's balance. Optional, as before.)
+    const pid = req.body && req.body.placeId;
+    if (pid) {
+      if (!finance.placesOf(store.db).some((x) => x.id === pid && !x.archived)) throw new HttpError(400, 'badPlace');
+      expense.placeId = pid;
+    }
     const created = store.mutate((db) => {
       db.expenses ||= [];
       if (db.expenses.length >= 5000) throw new HttpError(400, 'badCost');
@@ -8810,6 +9437,545 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!(db.expenses || []).some((e) => e.id === req.params.id)) throw new HttpError(404, 'expenseGone');
       db.expenses = (db.expenses || []).filter((e) => e.id !== req.params.id);
     });
+    res.json({ ok: true });
+  });
+
+
+  // ---------- The finance panel (owner's plan, 29 Nov 2026): suppliers, printing houses, the cash book ----------
+  // The rules are in src/finance.js. What we owe each supplier and printing house (bills, and later the houses' job
+  // charges), what we paid (from a place of the cash book), returns and discounts; a statement for any period, as a
+  // file (Excel) or a private link for WhatsApp; each place's balance from the day the panel started.
+  const finSettings = () => ({ payLimit: 5000, ...(store.db.finSettings || {}) });
+  /** A calendar day in words, as people read it: "29 November 2026" / «٢٩ نوفمبر ٢٠٢٦». */
+  function dayWords(d, lang) {
+    if (!finance.isDay(d)) return String(d || '');
+    return new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  }
+  const finToday = () => finance.dayOf(new Date().toISOString());
+  /** The day the cash book counts from: set the first time anyone opens the panel (no opening amounts). */
+  const finStart = () => {
+    if (store.db.finSettings && store.db.finSettings.startDate) return store.db.finSettings.startDate;
+    return store.mutate((db) => {
+      db.finSettings = { ...(db.finSettings || {}) };
+      if (!db.finSettings.startDate) db.finSettings.startDate = finToday();
+      return db.finSettings.startDate;
+    });
+  };
+  const partyFor = (id) => {
+    const p = finance.partyOf(store.db, String(id || ''));
+    if (!p) throw new HttpError(404, 'partyNotFound');
+    return p;
+  };
+  const placeName = (id, lang = 'ar') => { const x = finance.placesOf(store.db).find((y) => y.id === id); return x ? (typeof x.name === 'object' ? x.name[lang] || x.name.en : x.name) : id; };
+  /** Over the limit Management set: a team member's payment, return or cash movement waits for Management. */
+  // (The day's total counts: a large payment split into small ones the same day waits like the large one.)
+  const overPayLimit = (amount, sameDay = 0) => finance.round2(Number(amount) + sameDay) > Number(finSettings().payLimit || 0);
+  // (The day's total is what was ENTERED today, whatever date was typed: back-dating several payments slipped past it.
+  // Security review, 29 Nov. Transfer fees count as money taken out; a count's difference either way counts too.)
+  const enteredToday = (x) => x.createdAt && finance.dayOf(x.createdAt) === finToday();
+  const paidToday = (partyId) => (store.db.supPayments || []).filter((x) => x.partyId === partyId && enteredToday(x)).reduce((n, x) => n + x.amount, 0);
+  const billedToday = (partyId) => (store.db.bills || []).filter((x) => x.partyId === partyId && !x.void && enteredToday(x)).reduce((n, x) => n + x.total, 0);
+  const returnedToday = (partyId) => (store.db.supReturns || []).filter((x) => x.partyId === partyId && enteredToday(x)).reduce((n, x) => n + x.amount, 0);
+  const takenToday = (placeId) => (store.db.cashMoves || []).filter((x) => enteredToday(x) && ((x.kind === 'withdraw' && x.placeId === placeId) || (x.kind === 'transfer' && x.from === placeId && x.fee))).reduce((n, x) => n + (x.kind === 'withdraw' ? -x.amount : x.fee), 0);
+  const putToday = (placeId) => (store.db.cashMoves || []).filter((x) => enteredToday(x) && x.kind === 'deposit' && x.placeId === placeId).reduce((n, x) => n + x.amount, 0);
+  const countedToday = (placeId) => (store.db.cashMoves || []).filter((x) => enteredToday(x) && x.kind === 'count' && !x.start && x.placeId === placeId).reduce((n, x) => n + Math.abs(x.amount), 0);
+  /**
+   * A team member's date: not in the future, and not more than 45 days back (older, or before the cash book started,
+   * is Management's: it changes statements already sent). Management may enter any date.
+   */
+  const dateOkFor = (req, day) => {
+    if (!req.adminWho || req.adminWho.role === 'owner' || (req.adminWho.perms && req.adminWho.perms.has('approvals'))) return true;
+    const today = finToday();
+    return day <= today && day >= finance.addDays(today, -45);
+  };
+  const whoStamp = (req) => ({ by: req.adminWho ? req.adminWho.id : null, byName: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) });
+
+  app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
+  app.put('/api/admin/finance/settings', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    // The limit. (Nothing about VAT for now: owner, 29 Nov.)
+    const next = {};
+    if ('payLimit' in b) {
+      const limit = finance.amountOf(b.payLimit, { min: 0, max: 1e8 });
+      if (limit === undefined) throw new HttpError(400, 'badAmount');
+      next.payLimit = limit;
+    }
+    if (!Object.keys(next).length) throw new HttpError(400, 'badRequest');
+    const out = store.mutate((db) => { db.finSettings = { ...(db.finSettings || {}), ...next }; return db.finSettings; });
+    const said = [];
+    if ('payLimit' in next) said.push([`Payments over ${moneyIn(next.payLimit, 'en')} wait for Management`, `الدفعات اللي أكتر من ${moneyIn(next.payLimit, 'ar')} تستنى الإدارة`]);
+    res.locals.summary = enAr(said.map((x) => x[0]).join('; '), said.map((x) => x[1]).join('، '));
+    res.json({ ...finSettings(), ...out });
+  });
+
+  /** The list: every supplier and printing house with what we owe, what is late, what is due soon. */
+  app.get('/api/admin/parties', requireAdmin, (req, res) => {
+    const today = finToday();
+    // (A printing house: how many of its jobs still have no price, for the tag on the list.)
+    const unpriced = new Map();
+    for (const c of store.db.jobCharges || []) if (!c.void && c.priced === false) unpriced.set(c.partyId, (unpriced.get(c.partyId) || 0) + 1);
+    const list = finance.partiesOf(store.db).map((p) => ({ ...p, ...finance.partySummary(store.db, p, today), ...(p.kind === 'house' ? { unpriced: unpriced.get(p.id) || 0 } : {}) }));
+    const sum = (k) => finance.round2(list.reduce((n, p) => n + Math.max(0, p[k] || 0), 0));
+    res.json({ today, parties: list, totals: { owed: sum('balance'), overdue: sum('overdue'), dueSoon: sum('dueSoon'), paidMonth: sum('paidMonth') }, payLimit: finSettings().payLimit, places: finance.placesOf(store.db), materials: store.db.materials || [] });
+  });
+  app.post('/api/admin/parties', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+    const { party, error } = finance.cleanParty(req.body);
+    if (error) throw new HttpError(400, error);
+    const made = store.mutate((db) => {
+      db.parties ||= [];
+      if (db.parties.length >= 2000) throw new HttpError(400, 'tooMany');
+      if (finance.partiesOf(db).some((x) => !x.archived && x.name.toLowerCase() === party.name.toLowerCase())) throw new HttpError(409, 'partyExists');
+      const p = { id: crypto.randomUUID(), kind: 'supplier', ...party, createdAt: new Date().toISOString() };
+      db.parties.push(p);
+      return p;
+    });
+    res.locals.summary = enAr(`New supplier: ${made.name}`, `مورد جديد: ${made.name}`);
+    res.status(201).json(made);
+  });
+  app.put('/api/admin/parties/:id', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+    const cur = partyFor(req.params.id);
+    const { party, error } = finance.cleanParty(req.body, { house: cur.kind === 'house' });
+    if (error) throw new HttpError(400, error);
+    const saved = store.mutate((db) => {
+      db.parties ||= [];
+      const i = db.parties.findIndex((x) => x.id === cur.id);
+      // (A printing house: its money details only; its name and numbers stay the house's.)
+      const next = cur.kind === 'house' ? { id: cur.id, kind: 'house', houseId: cur.houseId, ...party } : { ...(db.parties[i] || {}), ...party, id: cur.id, kind: 'supplier' };
+      if (cur.kind !== 'house') for (const k of ['phone', 'whatsapp', 'email', 'note', 'termsDays']) if (!(k in party)) delete next[k];
+      if (!party.archived) delete next.archived;
+      next.updatedAt = new Date().toISOString();
+      if (i >= 0) db.parties[i] = next;
+      else db.parties.push(next);
+      return next;
+    });
+    res.locals.summary = enAr(`Supplier details: ${cur.name}`, `بيانات مورد: ${cur.name}`);
+    res.json(finance.partyOf(store.db, saved.id));
+  });
+  /** One account: its numbers, its open bills, and the statement for the period asked (from / to, else 3 months). */
+  function partyView(p, q) {
+    const today = finToday();
+    const day = (v) => (finance.isDay(v) ? v : null);
+    const to = day(q.to) || today;
+    const from = day(q.from) || finance.addDays(today, -90);
+    const entries = finance.entriesOf(store.db, p.id);
+    return { party: p, summary: finance.partySummary(store.db, p, today), open: finance.openItems(entries, today, p.termsDays || 0), statement: finance.statement(entries, from, to), today };
+  }
+  app.get('/api/admin/parties/:id', requireAdmin, (req, res) => {
+    const p = partyFor(req.params.id);
+    const v = partyView(p, req.query);
+    // (The bills in full: their lines, for the bill's own view.)
+    v.bills = (store.db.bills || []).filter((b) => b.partyId === p.id && !b.void).slice(-200).reverse();
+    // A printing house: the jobs sent to it, newest first (each with where it is now), and its price list.
+    if (p.kind === 'house') {
+      v.jobs = (store.db.jobCharges || []).filter((c) => c.partyId === p.id && !c.void).slice(-300).reverse().map((c) => {
+        const f = store.findItem(c.itemId);
+        return { ...c, itemStatus: f ? f.item.status : null, houseState: f && f.item.house ? f.item.house.state : null };
+      });
+      v.prices = (store.db.housePrices || {})[p.houseId] || [];
+    }
+    res.json({ ...v, places: finance.placesOf(store.db), payLimit: finSettings().payLimit });
+  });
+  app.get('/api/admin/parties/:id/statement.csv', requireAdmin, (req, res) => {
+    const p = partyFor(req.params.id);
+    const v = partyView(p, req.query);
+    const lang = req.query.lang === 'en' ? 'en' : 'ar';
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    // (Only plain letters in filename="…": Node refuses an Arabic name there, 500 for any Arabic supplier; the name as
+    // it is goes in filename*, which browsers and the dashboard's download read first.)
+    const asciiName = String(p.name).replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'account';
+    res.set('Content-Disposition', `attachment; filename="statement-${asciiName}-${v.statement.from}-${v.statement.to}.csv"; filename*=UTF-8''${encodeURIComponent(`statement-${String(p.name).slice(0, 40)}-${v.statement.from}-${v.statement.to}.csv`)}`);
+    res.send(finance.statementCsv(v.statement, p, { lang, placeName: (id) => placeName(id, lang) }));
+  });
+  // A private link to one statement (WhatsApp, print, PDF): signed, read-only, for 30 days; no sign-in, no other data.
+  const STATEMENT_DAYS = 30;
+  /** A statement link's signature: its own key (never the sign-in key: security review, 29 Nov). */
+  const statementSign = (body) => crypto.createHmac('sha256', auth.statementKey).update(`statement.${body}`).digest('base64url');
+  app.post('/api/admin/parties/:id/statement-link', requireAdmin, express.json({ limit: '1kb' }), (req, res) => {
+    const p = partyFor(req.params.id);
+    const b = req.body || {};
+    const v = partyView(p, b);
+    const exp = Date.now() + STATEMENT_DAYS * 864e5;
+    const lang = b.lang === 'en' ? 'en' : 'ar';
+    const body = Buffer.from(JSON.stringify({ p: p.id, f: v.statement.from, t: v.statement.to, e: exp, l: lang })).toString('base64url');
+    const token = `${body}.${statementSign(body)}`;
+    const url = `${notify.siteUrl() || `${isHttps(req) ? 'https' : 'http'}://${req.get('host')}`}/statement?t=${token}`;
+    const wa = String(p.whatsapp || p.phone || '').replace(/[^\d]/g, '').replace(/^0(?=1)/, '20');
+    const owed = v.statement.closing;
+    const msg = lang === 'ar'
+      ? `كشف حساب من إبداع لـ ${p.name}\nمن ${dayWords(v.statement.from, 'ar')} لـ ${dayWords(v.statement.to, 'ar')}\nالرصيد ${owed >= 0 ? 'المستحق لكم' : 'لينا عندكم'}: ${moneyIn(Math.abs(owed), 'ar')}\nالتفاصيل: ${url}`
+      : `Statement from ebda3 for ${p.name}\n${dayWords(v.statement.from, 'en')} to ${dayWords(v.statement.to, 'en')}\nBalance ${owed >= 0 ? 'due to you' : 'in our favour'}: ${moneyIn(Math.abs(owed), 'en')}\nDetails: ${url}`;
+    res.locals.summary = enAr(`Statement link for ${p.name} (${dayWords(v.statement.from, 'en')} to ${dayWords(v.statement.to, 'en')})`, `لينك كشف حساب لـ ${p.name} (من ${dayWords(v.statement.from, 'ar')} لـ ${dayWords(v.statement.to, 'ar')})`);
+    res.json({ url, expiresAt: new Date(exp).toISOString(), whatsapp: wa ? `https://wa.me/${wa}?text=${encodeURIComponent(msg)}` : null, text: msg });
+  });
+  /** The statement a link opens (the supplier's own view): its lines only, in the language it was made in. */
+  app.get('/api/statement', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const m = /^([A-Za-z0-9_-]{20,800})\.([A-Za-z0-9_-]{43})$/.exec(String(req.query.t || ''));
+    if (!m || !sameSecret(m[2], statementSign(m[1]))) throw new HttpError(404, 'statementGone');
+    let t;
+    try { t = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8')); } catch (e) { throw new HttpError(404, 'statementGone'); }
+    if (!t || !(t.e > Date.now())) throw new HttpError(410, 'statementOld');
+    const p = finance.partyOf(store.db, t.p);
+    if (!p) throw new HttpError(404, 'statementGone');
+    const st = finance.statement(finance.entriesOf(store.db, p.id), t.f, t.t);
+    const lang = t.l === 'en' ? 'en' : 'ar';
+    // (Only what a statement says: no bill lines' costs beyond the bill, no other suppliers, no cash places' balances.)
+    res.json({
+      lang, party: { name: p.name }, shop: { name: 'إبداع · ebda3.me', whatsapp: notify.shopWhatsApp() || '' }, expiresAt: new Date(t.e).toISOString(), printedAt: new Date().toISOString(),
+      statement: { ...st, lines: st.lines.map((e) => ({ date: e.date, kind: e.kind, no: e.no || '', orderNo: e.orderNo || '', text: e.text || '', ref: e.ref || '', place: e.placeId ? placeName(e.placeId, lang) : '', debit: e.debit, credit: e.credit, balance: e.balance })) },
+    });
+  });
+  app.get(/^\/statement(?:\.html)?$/, (req, res, next) => {
+    const html = pageFor('statement');
+    if (!html) return next();
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': pageCsp.get('statement') });
+    res.type('html').send(html);
+  });
+
+  /** A bill, saved; with what was paid at once (from a place) as a payment of its own. */
+  function saveBill(req) {
+    const b = req.body || {};
+    const p = partyFor(b.partyId);
+    const { bill, error } = finance.cleanBill(b, { materials: store.db.materials || [] });
+    if (error) throw new HttpError(400, error);
+    // How it is paid: all now, part now (the rest on credit), or on credit (nothing now).
+    const paidNow = b.paidNow === 'all' ? bill.total : b.paidNow == null || b.paidNow === '' || b.paidNow === 0 ? 0 : finance.amountOf(b.paidNow);
+    if (paidNow === undefined || paidNow > bill.total + 0.004) throw new HttpError(400, 'badPaidNow');
+    if (paidNow > 0 && !finance.placesOf(store.db).some((x) => x.id === b.placeId && !x.archived)) throw new HttpError(400, 'badPlace');
+    if (paidNow < bill.total && !bill.dueDate) bill.dueDate = finance.addDays(bill.date, p.termsDays || 0);
+    const now = new Date().toISOString();
+    return store.mutate((db) => {
+      db.bills ||= [];
+      if (db.bills.length >= 50000) throw new HttpError(400, 'tooMany');
+      const saved = { id: crypto.randomUUID(), partyId: p.id, ...bill, createdAt: now, ...whoStamp(req) };
+      db.bills.push(saved);
+      // Lines naming a material: into stock at their price (first settling pieces used while there was none).
+      for (const l of saved.lines) if (l.materialId) stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.price, date: saved.date, source: 'bill', billId: saved.id, partyId: p.id, at: now, id: crypto.randomUUID() });
+      let pay = null;
+      if (paidNow > 0) {
+        db.supPayments ||= [];
+        pay = { id: crypto.randomUUID(), partyId: p.id, amount: finance.round2(paidNow), date: bill.date, placeId: b.placeId, billId: saved.id, ref: bill.no ? `#${bill.no}` : '', createdAt: now, ...whoStamp(req) };
+        db.supPayments.push(pay);
+      }
+      return { bill: saved, payment: pay, party: { id: p.id, name: p.name, ...finance.partySummary(db, p, finToday()) } };
+    });
+  }
+  function savePayment(req) {
+    const b = req.body || {};
+    const p = partyFor(b.partyId);
+    const { payment, error } = finance.cleanPayment(b, { places: finance.placesOf(store.db) });
+    if (error) throw new HttpError(400, error);
+    return store.mutate((db) => {
+      db.supPayments ||= [];
+      const saved = { id: crypto.randomUUID(), partyId: p.id, ...payment, createdAt: new Date().toISOString(), ...whoStamp(req) };
+      db.supPayments.push(saved);
+      return { payment: saved, party: { id: p.id, name: p.name, ...finance.partySummary(db, p, finToday()) } };
+    });
+  }
+  function saveReturn(req) {
+    const b = req.body || {};
+    const p = partyFor(b.partyId);
+    const { ret, error } = finance.cleanReturn(b, { materials: store.db.materials || [] });
+    if (error) throw new HttpError(400, error);
+    return store.mutate((db) => {
+      db.supReturns ||= [];
+      const saved = { id: crypto.randomUUID(), partyId: p.id, ...ret, createdAt: new Date().toISOString(), ...whoStamp(req) };
+      // (Goods sent back leave stock, oldest first, as a 'return': not waste, so not a loss in Accounts.)
+      if (ret.materialId) saved.moveId = stock.consume(db, { materialId: ret.materialId, qty: ret.qty, kind: 'return', date: ret.date, at: saved.createdAt, id: crypto.randomUUID(), note: ret.text, by: whoName(req) }).id;
+      db.supReturns.push(saved);
+      return { ret: saved, party: { id: p.id, name: p.name, ...finance.partySummary(db, p, finToday()) } };
+    });
+  }
+  /** A place's balance in the book now, and whether it was ever counted (the first count is its starting amount). */
+  const placeNow = (placeId) => {
+    const moves = finance.cashMoves(store.db, finStart());
+    return { balance: finance.round2(moves.filter((m) => m.placeId === placeId).reduce((n, m) => n + m.amount, 0)), counted: (store.db.cashMoves || []).some((m) => m.kind === 'count' && m.placeId === placeId) };
+  };
+  /** A count: the difference between the money found and the book (a shortage is negative). */
+  const countOf = (move) => {
+    const now = placeNow(move.placeId);
+    return { ...move, amount: finance.round2(move.counted - now.balance), ...(now.counted ? {} : { start: true }) };
+  };
+  function saveCashMove(req) {
+    const { move, error } = finance.cleanCashMove(req.body, { places: finance.placesOf(store.db) });
+    if (error) throw new HttpError(400, error);
+    finStart();
+    return store.mutate((db) => {
+      db.cashMoves ||= [];
+      const shown = move.kind === 'count' && req.adminWho && req.adminWho.approvalId && typeof (req.body || {}).expectDiff === 'number' ? finance.round2(req.body.expectDiff) : null;
+      const counted = move.kind === 'count' ? countOf(move) : null;
+      const saved = { id: crypto.randomUUID(), ...(move.kind === 'count' ? (shown == null ? counted : { ...counted, amount: shown }) : move), createdAt: new Date().toISOString(), ...whoStamp(req) };
+      db.cashMoves.push(saved);
+      return saved;
+    });
+  }
+  const finSaid = {
+    bill: (r, lang) => (lang === 'ar' ? `فاتورة شراء من ${r.party.name}: ${moneyIn(r.bill.total, 'ar')}${r.payment ? `، اتدفع منها ${moneyIn(r.payment.amount, 'ar')}` : ''}` : `Purchase bill from ${r.party.name}: ${moneyIn(r.bill.total, 'en')}${r.payment ? `, ${moneyIn(r.payment.amount, 'en')} paid` : ''}`),
+    pay: (r, lang) => (lang === 'ar' ? `دفعة لـ ${r.party.name}: ${moneyIn(r.payment.amount, 'ar')} من ${placeName(r.payment.placeId, 'ar')}` : `Payment to ${r.party.name}: ${moneyIn(r.payment.amount, 'en')} from ${placeName(r.payment.placeId, 'en')}`),
+    ret: (r, lang) => (lang === 'ar' ? `مرتجع أو خصم من ${r.party.name}: ${moneyIn(r.ret.amount, 'ar')}` : `Return or discount from ${r.party.name}: ${moneyIn(r.ret.amount, 'en')}`),
+  };
+  const cashSaid = (m, lang) => (m.kind === 'count' ? (m.start
+    ? (lang === 'ar' ? `أول جرد لـ ${placeName(m.placeId, 'ar')}: فيها ${moneyIn(m.counted, 'ar')}` : `First count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')} in it`)
+    : (lang === 'ar' ? `جرد ${placeName(m.placeId, 'ar')}: فيها ${moneyIn(m.counted, 'ar')}${m.amount ? `، ${m.amount < 0 ? 'عجز' : 'زيادة'} ${moneyIn(Math.abs(m.amount), 'ar')}` : '، مظبوطة'}` : `Count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')}${m.amount ? `, ${m.amount < 0 ? 'short' : 'over'} by ${moneyIn(Math.abs(m.amount), 'en')}` : ', matches'}`))
+    : m.kind === 'transfer' ? `${lang === 'ar' ? 'تحويل' : 'Transfer'} ${moneyIn(m.amount, lang)}: ${placeName(m.from, lang)} ${lang === 'ar' ? '←' : '→'} ${placeName(m.to, lang)}` : `${m.kind === 'deposit' ? (lang === 'ar' ? 'إيداع' : 'Deposit') : (lang === 'ar' ? 'سحب' : 'Withdrawal')} ${moneyIn(Math.abs(m.amount), lang)}: ${placeName(m.placeId, lang)}${m.note ? ` (${m.note})` : ''}`);
+  app.post('/api/admin/bills', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
+    const r = saveBill(req);
+    res.locals.summary = enAr(finSaid.bill(r, 'en'), finSaid.bill(r, 'ar'));
+    res.status(201).json(r);
+  });
+  app.delete('/api/admin/bills/:id', requireAdmin, (req, res) => {
+    const out = store.mutate((db) => {
+      const b = (db.bills || []).find((x) => x.id === req.params.id && !x.void);
+      if (!b) throw new HttpError(404, 'billGone');
+      b.void = { at: new Date().toISOString(), ...whoStamp(req) };
+      // (Its stock: what is still there goes; what was already used stays used, at what it cost.)
+      stock.voidBillLots(db, b.id, b.void.at);
+      // (What was paid with it stays as a payment on the account: it is money that left.)
+      return b;
+    });
+    const p = finance.partyOf(store.db, out.partyId);
+    res.locals.summary = enAr(`Cancelled bill ${out.no || ''} from ${p ? p.name : ''}: ${moneyIn(out.total, 'en')}`, `لغى فاتورة ${out.no || ''} من ${p ? p.name : ''}: ${moneyIn(out.total, 'ar')}`);
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/supplier-payments', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+    const r = savePayment(req);
+    res.locals.summary = enAr(finSaid.pay(r, 'en'), finSaid.pay(r, 'ar'));
+    res.status(201).json(r);
+  });
+  app.delete('/api/admin/supplier-payments/:id', requireAdmin, (req, res) => {
+    const out = store.mutate((db) => {
+      const i = (db.supPayments || []).findIndex((x) => x.id === req.params.id);
+      if (i < 0) throw new HttpError(404, 'paymentGone');
+      return db.supPayments.splice(i, 1)[0];
+    });
+    const p = finance.partyOf(store.db, out.partyId);
+    res.locals.summary = enAr(`Took back a payment to ${p ? p.name : ''}: ${moneyIn(out.amount, 'en')}`, `شال دفعة لـ ${p ? p.name : ''}: ${moneyIn(out.amount, 'ar')}`);
+    res.json({ ok: true });
+  });
+  // Taken back by Management (owner's decision, 29 Nov): the return leaves the account; goods it sent back return to stock.
+  app.delete('/api/admin/supplier-returns/:id', requireAdmin, (req, res) => {
+    const out = store.mutate((db) => {
+      const i = (db.supReturns || []).findIndex((x) => x.id === req.params.id);
+      if (i < 0) throw new HttpError(404, 'notFound');
+      const r = db.supReturns.splice(i, 1)[0];
+      const mv = r.moveId && (db.stockMoves || []).find((x) => x.id === r.moveId && !x.undone);
+      if (mv) stock.undoMove(db, mv, new Date().toISOString());
+      return r;
+    });
+    const p = finance.partyOf(store.db, out.partyId);
+    res.locals.summary = enAr(`Took back a return or discount from ${p ? p.name : ''}: ${moneyIn(out.amount, 'en')}`, `شال مرتجع أو خصم من ${p ? p.name : ''}: ${moneyIn(out.amount, 'ar')}`);
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/supplier-returns', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+    const r = saveReturn(req);
+    res.locals.summary = enAr(finSaid.ret(r, 'en'), finSaid.ret(r, 'ar'));
+    res.status(201).json(r);
+  });
+
+  /** The cash book: each place's balance, and the movements (newest first, 300 at a time; ?place= one place). */
+  app.get('/api/admin/cash', requireAdmin, (req, res) => {
+    const start = finStart();
+    const moves = finance.cashMoves(store.db, start);
+    const place = typeof req.query.place === 'string' ? req.query.place : '';
+    const list = place ? moves.filter((m) => m.placeId === place) : moves;
+    const limit = Math.min(2000, Math.max(50, Number(req.query.limit) || 300));
+    // (Each place says whether it was ever counted: its first count is its starting amount.)
+    const counted = new Set((store.db.cashMoves || []).filter((m) => m.kind === 'count').map((m) => m.placeId));
+    res.json({ startDate: start, places: finance.placeBalances(store.db, moves).map((x) => ({ ...x, counted: counted.has(x.id) })), moves: list.slice(0, limit), more: list.length > limit, total: finance.round2(moves.reduce((n, m) => n + m.amount, 0)), payLimit: finSettings().payLimit });
+  });
+  // Taken back by Management (owner's decision, 29 Nov): a transfer, deposit, withdrawal or count typed in the cash book.
+  // (A transfer is listed as two lines, "<id>-out" and "<id>-in": either takes back the whole transfer.)
+  app.delete('/api/admin/cash/moves/:id', requireAdmin, (req, res) => {
+    const id = String(req.params.id).replace(/-(out|in)$/, '');
+    const out = store.mutate((db) => {
+      const i = (db.cashMoves || []).findIndex((x) => x.id === id);
+      if (i < 0) throw new HttpError(404, 'notFound');
+      return db.cashMoves.splice(i, 1)[0];
+    });
+    res.locals.summary = enAr(`Took back: ${cashSaid(out, 'en')}`, `شال: ${cashSaid(out, 'ar')}`);
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/cash/moves', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+    const m = saveCashMove(req);
+    res.locals.summary = enAr(cashSaid(m, 'en'), cashSaid(m, 'ar'));
+    res.status(201).json(m);
+  });
+  /** The places themselves (Management): names, kinds, a new one, one not used any more (archived, never deleted). */
+  app.put('/api/admin/cash/places', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
+    const list = Array.isArray(req.body && req.body.places) ? req.body.places : null;
+    if (!list || !list.length || list.length > 20) throw new HttpError(400, 'badPlace');
+    const cur = finance.placesOf(store.db);
+    const out = list.map((x) => {
+      const old = x && cur.find((c) => c.id === x.id);
+      const name = x && typeof x.name === 'object' ? { en: String(x.name.en || '').trim().slice(0, 40), ar: String(x.name.ar || '').trim().slice(0, 40) } : null;
+      if (!name || (!name.en && !name.ar) || !finance.PLACE_KINDS.includes(x.kind)) throw new HttpError(400, 'badPlace');
+      return { id: old ? old.id : crypto.randomUUID().slice(0, 8), kind: x.kind, name: { en: name.en || name.ar, ar: name.ar || name.en }, ...(x.archived === true ? { archived: true } : {}) };
+    });
+    // (A place with movements is never dropped: archived instead.)
+    for (const c of cur) if (!out.some((x) => x.id === c.id)) out.push({ ...c, archived: true });
+    if (!out.some((x) => !x.archived)) throw new HttpError(400, 'badPlace');
+    // (Not while it still holds money: move it to another place first, or the books' total and Today's "cash now"
+    // would differ by it. Review, 29 Nov.)
+    const bal = finance.placeBalances(store.db, finance.cashMoves(store.db, finStart()));
+    for (const x of out) {
+      const was = cur.find((c) => c.id === x.id);
+      const left = bal.find((b) => b.id === x.id);
+      if (x.archived && !(was && was.archived) && left && Math.abs(left.balance) > 0.004) throw new HttpError(409, 'placeHasMoney');
+    }
+    store.mutate((db) => { db.cashPlaces = out; });
+    const names = (lang) => out.filter((x) => !x.archived).map((x) => x.name[lang]).join(lang === 'ar' ? '، ' : ', ');
+    res.locals.summary = enAr(`Cash places: ${names('en')}`, `أماكن الفلوس: ${names('ar')}`);
+    res.json({ places: out });
+  });
+
+  // ---------- Printing houses' price lists and the jobs on their accounts (finance panel, part 2) ----------
+  // (With their sizes: a price can be for one size; the admin list leaves the sizes out.)
+  const priceProducts = () => PRODUCTS.filter((p) => p.status !== 'removed');
+  const productsForPrices = () => priceProducts().map((p) => ({ id: p.id, name: p.name, sizes: (p.sizes || []).map((z) => ({ id: z.id, label: z.label || z.name || { en: z.id, ar: z.id } })) }));
+  app.get('/api/admin/houses/:id/prices', requireAdmin, (req, res) => {
+    const h = findHouse(req.params.id);
+    if (!h) throw new HttpError(404, 'houseNotFound');
+    res.json({ house: { id: h.id, name: h.name }, prices: (store.db.housePrices || {})[h.id] || [], products: productsForPrices() });
+  });
+  app.put('/api/admin/houses/:id/prices', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
+    const h = findHouse(req.params.id);
+    if (!h) throw new HttpError(404, 'houseNotFound');
+    const { prices, error } = finance.cleanHousePrices((req.body || {}).prices, { products: priceProducts() });
+    if (error) throw new HttpError(400, error);
+    store.mutate((db) => { db.housePrices = { ...(db.housePrices || {}), [h.id]: prices }; });
+    res.locals.summary = enAr(`Price list of ${h.name}: ${prices.length} lines`, `قايمة أسعار ${h.name}: ${prices.length} سطر`);
+    res.json({ prices });
+  });
+  /** A job's cost put right when it comes back (or set when the house had no price for it). */
+  const jobChargeAmount = (req) => {
+    const amount = finance.amountOf((req.body || {}).amount, { min: 0, max: 1e7 });
+    if (amount === undefined) throw new HttpError(400, 'badAmount');
+    const c = (store.db.jobCharges || []).find((x) => x.id === req.params.id && !x.void);
+    if (!c) throw new HttpError(404, 'jobChargeGone');
+    return { amount, charge: c };
+  };
+  const jobChargeSaid = (out) => enAr(`Job ${out.orderNo ? `#${out.orderNo}` : ''} at ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'en')}`, `شغل ${out.orderNo ? `\u2066#${out.orderNo}\u2069` : ''} في ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'ar')}`);
+  const saveJobCharge = (req) => {
+    const b = req.body || {};
+    const { amount } = jobChargeAmount(req);
+    const note = String(b.note || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+    return store.mutate((db) => {
+      const c = (db.jobCharges || []).find((x) => x.id === req.params.id && !x.void);
+      if (!c) throw new HttpError(404, 'jobChargeGone');
+      c.was = c.was == null ? c.amount : c.was;
+      Object.assign(c, { amount, priced: true, editedAt: new Date().toISOString(), editedBy: whoName(req) });
+      // (A note sent empty clears it.)
+      if ('note' in b) { if (note) c.note = note; else delete c.note; }
+      return c;
+    });
+  };
+  app.patch('/api/admin/job-charges/:id', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
+    const out = saveJobCharge(req);
+    res.locals.summary = jobChargeSaid(out);
+    res.json(out);
+  });
+
+  // ---------- Materials and stock (finance panel, part 3; the owner's decisions of 29 Nov) ----------
+  // Rules in src/stock.js: first in first out; never blocking (no stock: the highest listed price, put right by the
+  // next bill); a recipe per product taken when an item is done; counts and waste by Operations and Finance. Operations
+  // gets the same answers with the money taken out ('stock' is one of the routes without amounts).
+  const materialRow = (m) => {
+    const st = stock.stockOf(store.db, m.id);
+    return { ...m, stock: st.qty, stockValue: st.value, low: m.lowAt != null && st.qty <= m.lowAt };
+  };
+  app.get('/api/admin/materials', requireAdmin, (req, res) => {
+    const mats = (store.db.materials || []).map(materialRow);
+    const moves = (store.db.stockMoves || []).slice(-300).reverse();
+    // (Which bill and supplier a lot came from: for people who see the money only. QA, 29 Nov: Operations got the ids.)
+    const money = Boolean(req.adminWho && req.adminWho.perms && req.adminWho.perms.has('orders.amounts'));
+    // (A cancelled bill's lots too, marked `void`, so a material's history shows them as cancelled; the screen leaves them
+    // out of stock and prices. Bills cancelled before 29 Nov marked them `voided`.)
+    const lots = (store.db.stockLots || []).slice(-300).reverse().map((l) => ({ id: l.id, materialId: l.materialId, qty: l.qty, left: l.left, unitCost: l.unitCost, date: l.date, createdAt: l.createdAt, source: l.source, ...(l.void || l.voided ? { void: true } : {}), ...(money && l.billId ? { billId: l.billId } : {}), ...(money && l.partyId ? { partyId: l.partyId } : {}) }));
+    const recipes = store.db.recipes || {};
+    res.json({
+      materials: mats, units: stock.UNITS, moves, lots, counts: (store.db.stockCounts || []).slice(-100).reverse(), recipes,
+      low: mats.filter((m) => m.low && !m.archived).map((m) => m.id),
+      suppliers: finance.partiesOf(store.db).filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      products: PRODUCTS.filter((p) => p.status !== 'removed').map((p) => ({ id: p.id, name: p.name })),
+      // A product's material cost for one piece today (one printed side; Finance's view).
+      recipeCosts: Object.fromEntries(Object.keys(recipes).filter((k) => recipes[k].length).map((k) => [k, stock.recipeCost(store.db, k).total])),
+    });
+  });
+  const saveMaterial = (req, cur) => {
+    const { material, error } = stock.cleanMaterial(req.body, { parties: finance.partiesOf(store.db) });
+    if (error) throw new HttpError(400, error);
+    return store.mutate((db) => {
+      db.materials ||= [];
+      if (db.materials.some((m) => m.id !== (cur && cur.id) && !m.archived && m.name.toLowerCase() === material.name.toLowerCase())) throw new HttpError(409, 'materialExists');
+      if (cur) {
+        const i = db.materials.findIndex((m) => m.id === cur.id);
+        db.materials[i] = { ...material, id: cur.id, createdAt: cur.createdAt, updatedAt: new Date().toISOString() };
+        return db.materials[i];
+      }
+      if (db.materials.length >= 2000) throw new HttpError(400, 'tooMany');
+      const m = { id: crypto.randomUUID(), ...material, createdAt: new Date().toISOString() };
+      db.materials.push(m);
+      return m;
+    });
+  };
+  app.post('/api/admin/materials', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
+    const m = saveMaterial(req, null);
+    res.locals.summary = enAr(`New material: ${m.name}`, `خامة جديدة: ${m.name}`);
+    res.status(201).json(materialRow(m));
+  });
+  app.put('/api/admin/materials/:id', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
+    const cur = stock.materialOf(store.db, req.params.id);
+    if (!cur) throw new HttpError(404, 'materialGone');
+    const m = saveMaterial(req, cur);
+    res.locals.summary = enAr(`Material details: ${m.name}`, `بيانات خامة: ${m.name}`);
+    res.json(materialRow(m));
+  });
+  app.put('/api/admin/recipes/:productId', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
+    const p = PRODUCTS.find((x) => x.id === req.params.productId);
+    if (!p) throw new HttpError(404, 'unknownProduct');
+    const { recipe, error } = stock.cleanRecipe((req.body || {}).recipe, { materials: store.db.materials || [] });
+    if (error) throw new HttpError(400, error);
+    store.mutate((db) => { db.recipes = { ...(db.recipes || {}), [p.id]: recipe }; });
+    res.locals.summary = enAr(`Materials of ${p.name.en}: ${recipe.length}`, `خامات ${p.name.ar}: ${recipe.length}`);
+    res.json({ productId: p.id, recipe, cost: stock.recipeCost(store.db, p.id).total });
+  });
+  /** A count (the stock found) or waste (spoiled, used for tests): by Operations or Finance. */
+  const stockAct = (kind) => (req, res) => {
+    const b = req.body || {};
+    const m = stock.materialOf(store.db, String(b.materialId || ''));
+    if (!m) throw new HttpError(404, 'materialGone');
+    const note = String(b.note || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+    const at = new Date().toISOString();
+    const by = whoName(req);
+    if (kind === 'count') {
+      const counted = stock.qtyOf(b.counted, { min: 0 });
+      if (counted === undefined) throw new HttpError(400, 'badQty');
+      const out = store.mutate((db) => stock.countStock(db, { materialId: m.id, counted, date: finance.dayOf(at), at, id: crypto.randomUUID(), by, note }));
+      res.locals.summary = enAr(`Count of ${m.name}: ${counted} (${out.diff > 0 ? '+' : ''}${out.diff})`, `جرد ${m.name}: ${counted} (${out.diff > 0 ? '+' : ''}${out.diff})`);
+      return res.status(201).json({ diff: out.diff, material: materialRow(stock.materialOf(store.db, m.id)) });
+    }
+    const qty = stock.qtyOf(b.qty);
+    if (qty === undefined) throw new HttpError(400, 'badQty');
+    store.mutate((db) => stock.consume(db, { materialId: m.id, qty, kind: 'waste', date: finance.dayOf(at), at, id: crypto.randomUUID(), by, note }));
+    res.locals.summary = enAr(`Waste of ${m.name}: ${qty}`, `هالك ${m.name}: ${qty}`);
+    return res.status(201).json({ material: materialRow(stock.materialOf(store.db, m.id)) });
+  };
+  app.post('/api/admin/stock/count', requireAdmin, express.json({ limit: '2kb' }), stockAct('count'));
+  app.post('/api/admin/stock/waste', requireAdmin, express.json({ limit: '2kb' }), stockAct('waste'));
+  // Taken back by Management (owner's decision, 29 Nov): a waste entry's pieces go back to stock; a count is undone (a
+  // shortage's pieces back, a surplus's lot out) and leaves the list. The activity log keeps what was taken back.
+  app.delete('/api/admin/stock/waste/:id', requireAdmin, (req, res) => {
+    const mv = store.mutate((db) => stock.undoWaste(db, req.params.id, new Date().toISOString()));
+    if (!mv) throw new HttpError(404, 'notFound');
+    const m = stock.materialOf(store.db, mv.materialId);
+    res.locals.summary = enAr(`Took back waste: ${mv.qty} × ${m ? m.name : ''}`, `شال هالك: ${arNum(mv.qty)} × ${m ? m.name : ''}`);
+    res.json({ ok: true });
+  });
+  app.delete('/api/admin/stock/counts/:id', requireAdmin, (req, res) => {
+    const c = store.mutate((db) => stock.undoCount(db, req.params.id, new Date().toISOString()));
+    if (!c) throw new HttpError(404, 'notFound');
+    const m = stock.materialOf(store.db, c.materialId);
+    res.locals.summary = enAr(`Took back a stock count: ${m ? m.name : ''} (${dayWords(c.date, 'en')})`, `شال جرد خامة: ${m ? m.name : ''} (${dayWords(c.date, 'ar')})`);
     res.json({ ok: true });
   });
 
@@ -8868,7 +10034,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   app.delete('/api/admin/houses/:id', requireAdmin, (req, res) => {
     store.mutate((db) => {
-      if (!houses().some((h) => h.id === req.params.id)) throw new HttpError(404, 'houseNotFound');
+      const gone = houses().find((h) => h.id === req.params.id);
+      if (!gone) throw new HttpError(404, 'houseNotFound');
+      // (Its account stays, with its name: what we owe it, its jobs and its statement don't disappear. Review, 29 Nov.)
+      const pid = `h-${gone.id}`;
+      db.parties ||= [];
+      const kept = db.parties.find((x) => x.id === pid);
+      if (kept) Object.assign(kept, { kind: 'house', houseId: gone.id, name: gone.name });
+      else db.parties.push({ id: pid, kind: 'house', houseId: gone.id, name: gone.name, whatsapp: gone.whatsapp || '', email: gone.email || '' });
       db.printHouses = houses().filter((h) => h.id !== req.params.id);
       for (const [pid, hid] of Object.entries(productHouses())) if (hid === req.params.id) delete db.productHouses[pid];
     });
@@ -8893,6 +10066,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const found = store.findItem(req.params.itemId);
       if (!found) throw new HttpError(404, 'itemNotFound');
       const { order, item } = found;
+      // (Not for a cancelled order, nor one still waiting for its money: it would be made, and charged. Review, 29 Nov.)
+      if (order.cancelled) throw new HttpError(409, 'orderCancelled');
+      if (waitsForPayment(order)) throw new HttpError(409, 'notPaidYet');
       const house = findHouse(houseId);
       if (!house) throw new HttpError(404, 'houseNotFound');
       if (channel !== 'email' && channel !== 'whatsapp') throw new HttpError(400, 'houseChannel');
@@ -8966,9 +10142,35 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         to: channel === 'email' ? house.email : `+${wa}`, files: files.map((f) => f.label), at: new Date().toISOString(), status: result.status,
       };
       store.mutate(() => {
+        // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
+        // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
+        if (!['printed', 'shipped'].includes(item.status)) {
+          const charges = (store.db.jobCharges ||= []);
+          const mine = charges.filter((c) => c.itemId === item.id && !c.void);
+          const lastRedo = (item.redos || []).slice(-1)[0] || null;
+          const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
+          if (!open) {
+            const redoSame = Boolean(lastRedo && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
+            const sides = Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length);
+            const pieces = copiesOf(item);
+            // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov).
+            const lines = item.quantities && item.quantities.length ? item.quantities.map((l) => ({ qty: l.qty, size: l.size }))
+              : item.kind === 'photoset' && Array.isArray(item.photos) ? item.photos.map((ph) => ({ qty: ph.copies, size: ph.size })) : [{ qty: pieces, size: item.size }];
+            const priced = lines.map((l) => ({ ...l, price: finance.housePriceFor(store.db, house.id, { productId: item.productId, size: l.size }) }));
+            const price = priced.every((l) => l.price) ? priced[0].price : null;
+            const listAmount = price ? finance.round2(priced.reduce((n, l) => n + finance.jobAmount(l.price, sides, Number(l.qty) || 0), 0)) : 0;
+            const size = item.size && (item.size.id || item.size);
+            charges.push({
+              id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
+              date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
+              text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${size}` : ''}`, productId: item.productId, sides, pieces,
+              ...(redoSame ? { redo: true } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
+            });
+          }
+        }
         item.sends = [...(item.sends || []), record].slice(-20);
         // At the printing house until it comes back (QA #42); a job already finished is not sent away.
-        if (!['printed', 'shipped'].includes(item.status)) item.house = { state: 'away', houseName: house.name, at: record.at };
+        if (!['printed', 'shipped'].includes(item.status)) item.house = { state: 'away', houseId: house.id, houseName: house.name, at: record.at };
       });
       res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });
     } catch (e) {
@@ -9194,8 +10396,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return pages.get(name);
   };
   const pageCsp = new Map();
-  // Pages with a CAPTCHA widget may load Cloudflare's script and frame.
-  const CAPTCHA_PAGES = new Set(['cart', 'account']);
+  // Pages with a CAPTCHA widget may load Cloudflare's script and frame. (The editor too: a guest's share link and live
+  // view need the check; without it here the page refused Cloudflare's script and said the check "couldn't load".
+  // Owner, 29 Nov.)
+  const CAPTCHA_PAGES = new Set(['cart', 'account', 'editor']);
   const sendPage = (res, name, html) => {
     res.set('Cache-Control', 'no-cache');
     res.set('Content-Security-Policy', pageCsp.get(name));
@@ -9279,7 +10483,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const name = req.params[0] || 'index';
     // The money-back guarantee's page is there only while the shop takes payment in advance (src/payment-wording.js;
     // owner's decision, 26 Nov): otherwise it is not found, like any unknown address (and never served as a file).
-    if (name === 'guarantee' && !PAYMENT.prepayOnly) return notFound(req, res, () => res.status(404).end());
+    if (name === 'guarantee' && !PAYMENT.prepayOnly && !PAYMENT.choice) return notFound(req, res, () => res.status(404).end());
     const html = pageFor(name);
     if (!html) return next();
     const preview = (name === 'product' || name === 'design' || name === 'book') && previewFor(name, req);
