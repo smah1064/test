@@ -9281,6 +9281,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   // A private link to one statement (WhatsApp, print, PDF): signed, read-only, for 30 days; no sign-in, no other data.
   const STATEMENT_DAYS = 30;
+  /** A statement link's signature: its own key (never the sign-in key: security review, 29 Nov). */
+  const statementSign = (body) => crypto.createHmac('sha256', auth.statementKey).update(`statement.${body}`).digest('base64url');
   app.post('/api/admin/parties/:id/statement-link', requireAdmin, express.json({ limit: '1kb' }), (req, res) => {
     const p = partyFor(req.params.id);
     const b = req.body || {};
@@ -9288,7 +9290,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const exp = Date.now() + STATEMENT_DAYS * 864e5;
     const lang = b.lang === 'en' ? 'en' : 'ar';
     const body = Buffer.from(JSON.stringify({ p: p.id, f: v.statement.from, t: v.statement.to, e: exp, l: lang })).toString('base64url');
-    const token = `${body}.${auth.sign(`statement.${body}`)}`;
+    const token = `${body}.${statementSign(body)}`;
     const url = `${notify.siteUrl() || `${isHttps(req) ? 'https' : 'http'}://${req.get('host')}`}/statement?t=${token}`;
     const wa = String(p.whatsapp || p.phone || '').replace(/[^\d]/g, '').replace(/^0(?=1)/, '20');
     const owed = v.statement.closing;
@@ -9302,7 +9304,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.get('/api/statement', (req, res) => {
     res.set('Cache-Control', 'no-store');
     const m = /^([A-Za-z0-9_-]{20,800})\.([A-Za-z0-9_-]{43})$/.exec(String(req.query.t || ''));
-    if (!m || !sameSecret(m[2], auth.sign(`statement.${m[1]}`))) throw new HttpError(404, 'statementGone');
+    if (!m || !sameSecret(m[2], statementSign(m[1]))) throw new HttpError(404, 'statementGone');
     let t;
     try { t = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8')); } catch (e) { throw new HttpError(404, 'statementGone'); }
     if (!t || !(t.e > Date.now())) throw new HttpError(410, 'statementOld');

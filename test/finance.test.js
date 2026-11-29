@@ -243,6 +243,13 @@ test('statements: as a file for Excel, and as a private link that shows that sta
   assert.strictEqual((await call('/api/statement?t=nonsense')).status, 404);
   // Only with a sign-in for everything else.
   assert.strictEqual((await call(`/api/admin/parties/${s.id}`)).status, 401);
+  // A statement link is never a sign-in (security review, 29 Nov: it was signed with the sign-in key and passed as
+  // Management): neither the link itself nor "statement." in front of it opens anything.
+  for (const bearer of [t, `statement.${t}`]) {
+    for (const url of ['/api/admin/session', '/api/admin/parties', '/api/admin/staff']) {
+      assert.strictEqual((await call(url, 'GET', undefined, bearer)).status, 401, `${url} with ${bearer.slice(0, 12)}…`);
+    }
+  }
 });
 
 test('Finance: payments up to the limit go through; over it they wait for Management; Operations has no access', async () => {

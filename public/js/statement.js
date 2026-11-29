@@ -37,8 +37,9 @@
   }
   function what(e) {
     const w = W[L];
-    if (e.kind === 'bill') return `${w.bill}${e.no ? ` #${e.no}` : ''}`;
-    if (e.kind === 'job') return `${w.job} #${e.orderNo}${e.text ? `<span class="st-sub">${esc(e.text)}</span>` : ''}`;
+    // (Escaped like every typed text, and kept left to right: "#INV-12", not "INV-12#".)
+    if (e.kind === 'bill') return `${w.bill}${e.no ? ` <bdi dir="ltr">#${esc(e.no)}</bdi>` : ''}`;
+    if (e.kind === 'job') return `${w.job} <bdi dir="ltr">#${esc(e.orderNo)}</bdi>${e.text ? `<span class="st-sub">${esc(e.text)}</span>` : ''}`;
     if (e.kind === 'payment') return `${w.pay}${e.place ? ` (${esc(e.place)})` : ''}${e.ref ? `<span class="st-sub" dir="auto">${esc(e.ref)}</span>` : ''}`;
     return `${w.ret}${e.text ? `<span class="st-sub">${esc(e.text)}</span>` : ''}`;
   }
