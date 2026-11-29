@@ -549,7 +549,7 @@
       const extra = productId ? `&product=${encodeURIComponent(productId)}` : '';
       const all = product ? t('search.designsAllOn', { count: designCount(ds.length), q: words, product: tr(product.name) }) : t('search.designsAll', { count: designCount(ds.length), q: words });
       designsBox.innerHTML = `<p class="site-search-group">${esc(t('search.designsTitle'))}</p>
-        <ul class="site-search-dlist">${ds.slice(0, DESIGNS_SHOWN).map((d) => `<li><a class="site-search-ditem" href="/design?id=${encodeURIComponent(d.id)}${extra}">${d.preview ? `<img alt="" width="40" height="40" loading="lazy" decoding="async" src="${esc(d.preview)}">` : '<span class="site-search-dicon" aria-hidden="true"></span>'}<span dir="auto">${esc(tr(d.name))}</span></a></li>`).join('')}</ul>
+        <ul class="site-search-dlist">${pickVaried(ds, DESIGNS_SHOWN).map((d) => `<li><a class="site-search-ditem" href="/design?id=${encodeURIComponent(d.id)}${extra}">${d.preview ? `<img alt="" width="40" height="40" loading="lazy" decoding="async" src="${esc(d.preview)}">` : '<span class="site-search-dicon" aria-hidden="true"></span>'}<span dir="auto">${esc(tr(d.name))}</span></a></li>`).join('')}</ul>
         ${ds.length > DESIGNS_SHOWN ? `<a class="site-search-all" href="/designs?q=${encodeURIComponent(words)}${extra}">${esc(all)} <span aria-hidden="true">${onwards()}</span></a>` : ''}`;
       designsBox.hidden = false;
       // Products found or not: the designs are something found ("nothing found" and "try these" go).
@@ -559,6 +559,14 @@
     }).catch(() => {});
   }
   const DESIGNS_SHOWN = 3;
+  /** The best few, each for a different product where it can (three Christmas cards in a row said little). */
+  function pickVaried(list, n) {
+    const out = [];
+    const seen = new Set();
+    for (const d of list) { if (out.length < n && !seen.has(d.product)) { out.push(d); seen.add(d.product); } }
+    for (const d of list) { if (out.length < n && !out.includes(d)) out.push(d); }
+    return out;
+  }
   function designCount(n) {
     const key = n === 1 ? 'one' : n === 2 ? 'two' : POD.lang === 'ar' && n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many';
     return t(`designs.count.${key}`, { n: POD.num(n) });
