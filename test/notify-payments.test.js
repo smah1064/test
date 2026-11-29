@@ -201,21 +201,21 @@ test('#61 orderCancelled: not paid in time, with the part kept as credit and the
   assert.match(sent[0].text, /There is nothing to pay\./);
 });
 
-test('#61 orderCancelled by Management: the reason, the day (Cairo time), and what happens to the money paid', async () => {
+test('#61 orderCancelled by Management: the day (Cairo time), what happens to the money paid, never the team\'s reason', async () => {
   // Late evening in UTC is the next day in Cairo.
   const by = (lang, over = {}) => order({ lang, cancelled: { at: '2026-11-29T22:30:00Z', by: 'Sara', reason: 'الخامة خلصت' }, ...over });
   await notify.orderCancelled(by('ar', { payment: transfer({ status: 'paid', received: [{ amount: 425 }] }) }), { origin: ORIGIN });
   let m = sent[0];
   for (const p of both(m)) {
     assert.match(p, /طلبك رقم ١٠٠٣ اتلغى يوم الاثنين، ٣٠ نوفمبر/);
-    assert.match(p, /السبب: الخامة خلصت/);
+    assert.doesNotMatch(p, /الخامة خلصت/, 'the team\'s reason stays the team\'s');
     assert.match(p, /اللي دفعته \(٤٢٥ ج\.م\.\) هيرجعلك، والإدارة هتتواصل معاك بخصوصه\./);
     assert.doesNotMatch(p, /صاحب|محل/);
   }
   sent = [];
   await notify.orderCancelled(by('en', { payment: transfer({ status: 'paid', received: [{ amount: 425 }] }), refunds: [{ amount: 100 }] }), { origin: ORIGIN });
   assert.match(sent[0].text, /cancelled on Monday,? 30 November 2026/);
-  assert.match(sent[0].text, /Reason: الخامة خلصت/);
+  assert.doesNotMatch(sent[0].text, /Reason|الخامة/);
   assert.match(sent[0].text, /EGP\s?100 has been refunded to you, and Management will contact you about the rest of what you paid\./);
   sent = [];
   await notify.orderCancelled(by('en', { payment: transfer({ status: 'paid', received: [{ amount: 425 }] }), refunds: [{ amount: 425 }] }), { origin: ORIGIN });
@@ -274,4 +274,11 @@ test('#61: no email without the customer\'s email or with email off, SITE_URL wi
     global.fetch = (url, init) => { const b = JSON.parse(init.body); sent.push({ to: b.to[0].email, subject: clean(b.subject), html: clean(b.htmlContent), text: clean(b.textContent) }); return Promise.resolve({ ok: true, status: 201, text: async () => 'ok' }); };
   }
   assert.ok(sent.every((m) => m.to === 'mona@example.test'), 'only to the customer, never Management');
+});
+
+test('#61/#63 orderCancelled by the team on an order paid with credit: the credit is back in the wallet', async () => {
+  sent = [];
+  await notify.orderCancelled(order({ lang: 'en', creditUsed: 325, cancelled: { at: '2026-11-29T10:00:00Z', by: 'Sara', reason: 'x', creditBack: 325 }, payment: { method: 'credit', status: 'paid', amount: 0, credit: 325 } }), { origin: ORIGIN });
+  assert.match(sent[0].text, /The credit you used on this order \(EGP\s?325\) is back in your wallet\./);
+  assert.doesNotMatch(sent[0].text, /will be refunded/);
 });

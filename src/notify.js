@@ -856,13 +856,15 @@ function orderCancelled(order, { origin } = {}) {
     const paid = got > 0 ? got : p.status === 'paid' ? round2(p.method === 'cod' ? order.total : p.amount) : 0;
     const refunded = round2((order.refunds || []).reduce((s, r) => s + (Number(r && r.amount) || 0), 0));
     const toCredit = round2(p.toCredit);
-    const creditBack = notPaid ? round2(order.creditUsed) : 0;
+    // (Credit the order used goes back on any cancel: by itself when not paid in time, and by the team's cancel. QA #63.)
+    const creditBack = round2(c.creditBack || (notPaid ? order.creditUsed : 0));
     const h = Number(p.holdHours) || 24;
     const hours = ar ? arCount(h, 'ساعة', 'ساعتين', 'ساعات', 'ساعة') : enCount(h, 'hour');
     const why = notPaid
       ? (ar ? `${got > 0 ? 'المبلغ كامل' : 'التحويل'} ماوصلش خلال ${hours}، فطلبك رقم ${n} اتلغى ومفيش حاجة هتتعمل أو تتبعت.` : `${got > 0 ? 'The full amount did not arrive' : 'No transfer arrived'} within ${hours}, so your order no. ${n} was cancelled and nothing will be made or sent.`)
       : (ar ? `طلبك رقم ${n} اتلغى${c.at ? ` يوم ${cairoDay(c.at, lang)}` : ''}، ومفيش حاجة هتتعمل أو تتبعت.` : `Your order no. ${n} was cancelled${c.at ? ` on ${cairoDay(c.at, lang)}` : ''}, and nothing will be made or sent.`);
-    const reason = !notPaid && c.reason && c.reason !== 'notPaid' ? String(c.reason) : '';
+    // (The team's reason stays the team's, as on the order page: it is typed freely for colleagues.)
+    const reason = '';
     let moneyLine;
     if (toCredit > 0) moneyLine = ar ? `الـ${money(toCredit, lang)} اللي حوّلتها اتحفظت رصيد لطلبك الجاي.` : `The ${money(toCredit, lang)} you sent is saved as credit for your next order.`;
     else if (paid > 0 && refunded + 0.004 >= paid) moneyLine = ar ? `رجعنالك ${money(refunded, lang)} من اللي دفعته.` : `${money(refunded, lang)} has been refunded to you.`;

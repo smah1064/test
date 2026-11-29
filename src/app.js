@@ -5003,6 +5003,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order = o;
     });
     res.locals.summary = enAr(`Recorded EGP ${amount} for order #${order.number}`, `سجّل ${amount} ج.م. للطلب #${order.number}`);
+    // The customer is told: paid (with the new delivery date), or what is left and until when (QA #61).
+    if (out.status === 'paid') notify.paymentConfirmed(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] paid', e.message));
+    else if (out.status === 'partial') notify.paymentPartial(order, { origin: linkBase(req), left: out.left, dueAt: order.payment.dueAt }).catch((e) => console.warn('[notify] partial', e.message));
     res.json({ ...out, payment: order.payment, received: receivedOf(order) });
   });
   app.post('/api/admin/orders/:orderId/payments/not-found', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
@@ -5087,10 +5090,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const now = Date.now();
     const due = store.listOrders().filter((o) => isPrepaid(o) && !o.cancelled && o.payment.status !== 'paid' && o.payment.dueAt && Date.parse(o.payment.dueAt) < now);
     if (!due.length) return;
+    const ended = [];
     store.mutate((db) => {
       for (const x of due) {
         const o = store.getOrder(x.id);
         if (!o || o.cancelled || o.payment.status === 'paid' || Date.parse(o.payment.dueAt) >= now) continue;
+        ended.push(o);
         o.cancelled = { at: new Date().toISOString(), by: 'system', reason: 'notPaid', auto: true };
         o.payment.status = 'expired';
         // (Its pieces go back on the shelf: QA #46, #50.)
@@ -5099,9 +5104,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const part = receivedOf(o);
         if (part > 0) { walletMove(db, o.customer && o.customer.phone, part, 'partNotCompleted', { orderNo: o.number }); o.payment.toCredit = part; }
         // (Credit it used goes back to the wallet it came from.)
-        if (o.creditUsed > 0) walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'creditBack', { orderNo: o.number });
+        if (o.creditUsed > 0) { walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'creditBack', { orderNo: o.number }); o.cancelled.creditBack = o.creditUsed; }
       }
     });
+    // The customer is told, by email when they gave one (QA #61).
+    for (const o of ended) notify.orderCancelled(o, {}).catch((e) => console.warn('[notify] expired', e.message));
   }
   if (cleanupEvery) setInterval(() => { try { expireUnpaid(); } catch (e) { console.warn('[expire unpaid]', e.message); } }, 5 * 60e3).unref();
 
@@ -5852,6 +5859,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order = o;
     });
     res.locals.summary = enAr(`Cancelled order #${order.number}: ${order.cancelled.reason}`, `لغى الطلب #${order.number}: ${order.cancelled.reason}`);
+    notify.orderCancelled(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] cancelled', e.message)); // (QA #61)
     res.json({ cancelled: order.cancelled, status: orderStatus(order) });
   });
   app.post('/api/admin/orders/:orderId/uncancel', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
@@ -5893,6 +5901,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order = o;
     });
     res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
+    notify.refundRecorded(order, r, { origin: linkBase(req) }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   // A refund recorded by mistake: taken back by Management (kept in the Activity log: QA #44).
