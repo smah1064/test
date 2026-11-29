@@ -889,6 +889,25 @@ of step 2. Each step leaves the site working if the next one is never built.
   `cleanOptions`; `optionsPrice` adds the frame per size.
 - Done when: tests pass and `npm test` is as green as before (no existing product changed).
 
+> **Step 2 done (29 Nov 2026):** `LAYER_MATERIALS` (21 materials), `layerOptions`, `frameOption` in `src/products.js`
+> (exported; no product uses them), `test/fixtures/layered-product.js`, `test/layered-products.test.js`.
+> Differences from the plan:
+>
+> - **`mltest` has five layers, not the four of 3.3:** back board + four cut layers (`l2` far, `l3` middle, `l4`
+>   near, `l5` front and name, the default), `included: 3`. So the extra-layer price can be tested: a design
+>   using all four cut layers pays one extra layer. Later steps that say "3 of 4 layers" mean "some of the layers".
+> - **The fixtures carry the owner's approved prices** (section 8), not the placeholders of 3.3: scene 1,400 / 2,400,
+>   extra layer +150 / +250, frame +250 / +400, mirror acrylic +100 / +200; set 1,800 / 2,700, frame +450 / +650.
+> - **Mirror acrylic's price** is written per layer as `layerOptions([[..., { price: { mirror: {...} } }]])`: a key
+>   is a material id or a look, the id wins. A key that is neither throws (a typo would make mirror free).
+> - **Install order:** call the fixture's `install()` before `require('../src/app')`, not only before `createApp`:
+>   `src/app.js` gives `PRODUCTS` to `catalog.init` and `accounting.initPricing` when the module loads, and the
+>   catalogue rebuilds the array from that copy. Checked by hand: with the fixtures installed first,
+>   `/api/products` lists `mltest` and `mlset` with their layers and options.
+> - **For step 11:** the `PRICE_FACTOR` loop in `src/products.js` scales option prices (frame, mirror) but not
+>   `laser.layerPrice`. Add that line with the first real product, where a test can cover it.
+> - The Arabic material names and the shades are proposals for the owner; no customer sees them before step 11.
+
 ### Step 3. Production files: `src/laser.js`  (CNC chat)
 
 - Files: `src/laser.js`, `test/laser-layers.test.js` (new).

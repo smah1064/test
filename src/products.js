@@ -3086,6 +3086,97 @@ PRODUCTS.push(
   },
 );
 
+// ---------- Multi-layer wall art: materials and option helpers (plan: docs/multilayer-plan.md, step 2) ----------
+// The materials a layer of wall art can be made of, and two helpers that write the options of a layered product
+// (one option per pickable layer, and the frame). No product uses them yet; the test fixture does (test/fixtures).
+// The thicknesses and shades are the plan's proposal until the workshop confirms them: change them here only.
+const LAYER_MATERIALS = {
+  white: { name: t('White', 'أبيض'), hex: '#f2eee7', look: 'paint', thicknessMm: 3 },
+  black: { name: t('Black', 'أسود'), hex: '#232326', look: 'paint', thicknessMm: 3 },
+  navy: { name: t('Navy', 'كحلي'), hex: '#1b2a4a', look: 'paint', thicknessMm: 3 },
+  sky: { name: t('Sky blue', 'سماوي'), hex: '#8fb8d8', look: 'paint', thicknessMm: 3 },
+  teal: { name: t('Teal', 'بترولي'), hex: '#2f7f86', look: 'paint', thicknessMm: 3 },
+  sage: { name: t('Sage green', 'أخضر هادي'), hex: '#9caf88', look: 'paint', thicknessMm: 3 },
+  forest: { name: t('Forest green', 'أخضر غامق'), hex: '#2f5d43', look: 'paint', thicknessMm: 3 },
+  mustard: { name: t('Mustard', 'مسطردة'), hex: '#d9a431', look: 'paint', thicknessMm: 3 },
+  terracotta: { name: t('Terracotta', 'طوبي'), hex: '#c4613c', look: 'paint', thicknessMm: 3 },
+  blush: { name: t('Blush pink', 'وردي فاتح'), hex: '#e8b9b0', look: 'paint', thicknessMm: 3 },
+  sand: { name: t('Sand', 'رملي'), hex: '#d9c4a0', look: 'paint', thicknessMm: 3 },
+  grey: { name: t('Grey', 'رمادي'), hex: '#8c9096', look: 'paint', thicknessMm: 3 },
+  burgundy: { name: t('Burgundy', 'نبيتي'), hex: '#6e2233', look: 'paint', thicknessMm: 3 },
+  natural: { name: t('Natural wood', 'خشب طبيعي'), hex: '#d8b183', look: 'wood', thicknessMm: 3 },
+  oak: { name: t('Oak', 'خشب أرو'), hex: '#b98a55', look: 'wood', thicknessMm: 3 },
+  walnut: { name: t('Walnut', 'خشب جوزي'), hex: '#7a5232', look: 'wood', thicknessMm: 3 },
+  'acrylic-black': { name: t('Black acrylic', 'أكريليك أسود'), hex: '#1f1f22', look: 'acrylic', thicknessMm: 3 },
+  'acrylic-white': { name: t('White acrylic', 'أكريليك أبيض'), hex: '#f7f7f5', look: 'acrylic', thicknessMm: 3 },
+  gold: { name: t('Gold mirror acrylic', 'أكريليك مراية دهبي'), hex: '#d4af37', look: 'mirror', thicknessMm: 2 },
+  silver: { name: t('Silver mirror acrylic', 'أكريليك مراية فضي'), hex: '#bfc4ca', look: 'mirror', thicknessMm: 2 },
+  rosegold: { name: t('Rose gold mirror acrylic', 'أكريليك مراية روز جولد'), hex: '#d8a08c', look: 'mirror', thicknessMm: 2 },
+};
+const LAYER_LOOKS = ['paint', 'wood', 'acrylic', 'mirror'];
+/**
+ * One product option per pickable layer. `spec` = [[layerId, en, ar, [materialIds], extra?], ...].
+ * `extra.price` maps a material id or a look ('mirror') to a price: a number, or { sizeId: n }. A material id wins
+ * over its look; no match = 0. Example, mirror acrylic +100 / +200: { price: { mirror: { '40x60': 100, '60x90': 200 } } }.
+ * A mistake in the data (unknown, repeated or no material, a price for a name that is no material and no look) throws,
+ * so it fails when the shop starts.
+ */
+function layerOptions(spec) {
+  return spec.map(([layerId, en, ar, materialIds, extra]) => {
+    if (!Array.isArray(materialIds) || !materialIds.length) throw new Error(`layerOptions ${layerId}: no materials`);
+    const prices = (extra && extra.price) || {};
+    // A price for a name that is no material and no look is a typo ('miror'): refuse it, or mirror acrylic would be free.
+    // (One price list may be shared by several layers, so a price for a material this layer does not offer is fine.)
+    for (const k of Object.keys(prices)) {
+      if (!LAYER_MATERIALS[k] && !LAYER_LOOKS.includes(k)) throw new Error(`layerOptions ${layerId}: price for ${k}, which is no material and no look`);
+    }
+    const seen = new Set();
+    const choices = materialIds.map((id) => {
+      const m = LAYER_MATERIALS[id];
+      if (!m) throw new Error(`layerOptions ${layerId}: unknown material ${id}`);
+      if (seen.has(id)) throw new Error(`layerOptions ${layerId}: duplicate material ${id}`);
+      seen.add(id);
+      const own = Object.prototype.hasOwnProperty;
+      const price = own.call(prices, id) ? prices[id] : own.call(prices, m.look) ? prices[m.look] : 0;
+      return {
+        id,
+        name: t(m.name.en, m.name.ar),
+        price: price && typeof price === 'object' ? { ...price } : price,
+        hex: m.hex,
+        look: m.look,
+        thicknessMm: m.thicknessMm,
+      };
+    });
+    return { id: layerId, layer: layerId, keepDefault: true, name: t(en, ar), choices };
+  });
+}
+const FRAME_CHOICES = {
+  natural: { name: t('Natural wood frame', 'إطار خشب طبيعي'), hex: '#d8b183', look: 'wood' },
+  black: { name: t('Black frame', 'إطار أسود'), hex: '#232326', look: 'paint' },
+  white: { name: t('White frame', 'إطار أبيض'), hex: '#f2eee7', look: 'paint' },
+};
+/**
+ * The frame option of a wall piece: no frame, or a natural, black or white one. `prices` = { natural, black, white },
+ * each a number or { sizeId: n }; only the frames listed are offered (always in that order).
+ */
+function frameOption(prices) {
+  const given = prices || {};
+  for (const k of Object.keys(given)) if (!FRAME_CHOICES[k]) throw new Error(`frameOption: unknown frame ${k}`);
+  return {
+    id: 'frame',
+    keepDefault: true,
+    name: t('Frame', 'الإطار'),
+    choices: [
+      { id: 'none', name: t('No frame', 'من غير إطار'), price: 0 },
+      ...Object.keys(FRAME_CHOICES).filter((k) => k in given).map((k) => {
+        const f = FRAME_CHOICES[k];
+        const price = given[k];
+        return { id: k, name: t(f.name.en, f.name.ar), price: price && typeof price === 'object' ? { ...price } : price, hex: f.hex, look: f.look };
+      }),
+    ],
+  };
+}
+
 // ---------- Ramadan lanterns with a name (owner's request, 28 Nov 2026; CNC & Laser chat) ----------
 // Two wooden lanterns from the owner's reference picture: Family Fanous (a square lantern with geometric lattice and
 // a big plaque: crescent and star above the family name, one or two lines) and Arabesque Arch (a pointed arch with
@@ -4070,6 +4161,9 @@ module.exports = {
   priceFor,
   cleanOptions,
   optionsPrice,
+  LAYER_MATERIALS,
+  layerOptions,
+  frameOption,
   shippingFor,
   DELIVERY_DAYS,
   expressFee,
