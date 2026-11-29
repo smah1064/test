@@ -40,9 +40,9 @@ test('Accounts CSV: from the Arabic dashboard, Arabic column titles, states, kin
   assert.ok(csv.startsWith('\ufeff'), 'BOM so Excel reads the Arabic');
   assert.ok(!/[^\r]\n/.test(csv), 'CRLF line ends');
   const r = rows(csv);
-  assert.deepStrictEqual(r[0], ['الطلب', 'التاريخ', 'العميل', 'الحالة', 'عدد المنتجات', 'المنتجات', 'المبيعات', 'الخصم', 'الكوبون', 'الشحن اللي دفعه العميل', 'الإجمالي', 'تكلفة المنتجات والطباعة', 'تكلفة الشحن', 'الربح']);
+  assert.deepStrictEqual(r[0], ['الطلب', 'التاريخ', 'العميل', 'الحالة', 'عدد المنتجات', 'المنتجات', 'المبيعات', 'الخصم', 'الكوبون', 'الشحن اللي دفعه العميل', 'الإجمالي', 'اللي اترجع', 'تكلفة المنتجات والطباعة', 'تكلفة الشحن', 'الربح']); // (refunded: QA #52)
   // The order: its state and products in Arabic, the numbers as numbers (0-9, no currency).
-  assert.deepStrictEqual(r[1], ['1001', '2026-11-20', 'منى عادل', 'لسه ماتشحنش', '2', 'تيشيرت كلاسيك + مج', '1250.5', '50', 'EID20', '60', '1260.5', '400', '45', '815.5']);
+  assert.deepStrictEqual(r[1], ['1001', '2026-11-20', 'منى عادل', 'لسه ماتشحنش', '2', 'تيشيرت كلاسيك + مج', '1250.5', '50', 'EID20', '60', '1260.5', '0', '400', '45', '815.5']);
   assert.ok(csv.includes(',اتشحن,'), 'a shipped order');
   // Text that could start a formula, or holds a ; or quotes, is quoted and made harmless.
   assert.ok(csv.includes(`"'-Karim; ""K"""`), csv);

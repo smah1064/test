@@ -22,7 +22,8 @@
   const numText = (el) => POD.latinDigits(el.value).replace(/[\s\u066C\u200E\u200F]/g, '').replace(/\u2212/g, '-');
   function numProblem(el) {
     const s = numText(el);
-    if (!s) return el.hasAttribute('data-need') ? t('num.empty') : '';
+    // (A box can say its own empty message: "0 if there is none" made delivery free for every order on "Free from". QA #47.)
+    if (!s) return el.hasAttribute('data-need') ? t(el.dataset.needMsg || 'num.empty') : '';
     if (!/^-?\d*\.?\d+$/.test(s)) return t('num.bad');
     const v = Number(s);
     if (el.hasAttribute('data-whole') && !Number.isInteger(v)) return t('num.whole');
@@ -1067,7 +1068,9 @@
       const p = it.payment || {};
       // (The amount is checked in the order's payment box, never one click here: owner, 28 Nov: QA #30.)
       const shot = p.status === 'checking' ? ` <span class="pill pay-check">${esc(t('dpay.pill.check'))}</span>` : '';
-      return `<div class="card pay-row" data-pay-row="${esc(it.orderId)}"><div class="pay-row-main"><strong>${esc(it.orderNumber)}</strong>${shot}<div class="small">${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}</div>${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}</div>
+      // (Still in Review: said, so the job is looked at there too. QA #46.)
+      const inReview = items.some((x) => x.orderId === it.orderId && ['review', 'awaiting_approval', 'changes_requested'].includes(x.status)) ? ` ${pill('review')}` : '';
+      return `<div class="card pay-row" data-pay-row="${esc(it.orderId)}"><div class="pay-row-main"><strong>${esc(it.orderNumber)}</strong>${shot}${inReview}<div class="small">${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}</div>${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}</div>
         ${can('payments') ? `<button class="btn btn-sm btn-primary" type="button" data-pay-open="${esc(it.orderId)}" data-number="${esc(it.orderNumber)}">${esc(t('dpay.open'))}</button>` : ''}</div>`;
     }).join('');
   }
@@ -1263,9 +1266,9 @@
       dlg.className = 'ask-form';
       dlg.innerHTML = `<form method="dialog">
         <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
-        ${fields.map((f, i) => `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'textarea'
+        ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'textarea'
           ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="500" dir="auto"></textarea>`
-          : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}">`}</label>`).join('')}
+          : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}">`}</label>`)).join('')}
         <p class="ask-form-msg small" role="alert" hidden></p>
         <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(t('me.cancel'))}</button></div>
       </form>`;
@@ -1275,7 +1278,7 @@
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
       dlg.querySelector('form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const v = Object.fromEntries(fields.map((f) => [f.key, dlg.querySelector(`[name="${CSS.escape(f.key)}"]`).value.trim()]));
+        const v = Object.fromEntries(fields.map((f) => { const el = dlg.querySelector(`[name="${CSS.escape(f.key)}"]`); return [f.key, f.type === 'check' ? el.checked : el.value.trim()]; }));
         const bad = check ? check(v) : '';
         if (bad) { const m = dlg.querySelector('.ask-form-msg'); m.textContent = bad; m.hidden = false; return; }
         done(v);
@@ -1638,10 +1641,14 @@
       let body;
       if (d.ordCancel) {
         // A small form in the page, not the browser's box (admin review A7, QA #43).
-        const got = await askForm({ title: t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }), fields: [{ key: 'reason', label: t('ord.cancelReason'), type: 'textarea' }], ok: t('ord.cancelOk'), danger: true });
+        // Pieces not made yet go back in stock by themselves; made ones only when ticked (QA #50).
+        const made = o && (o.items || []).some((i) => i.status === 'printed');
+        const fields = [{ key: 'reason', label: t('ord.cancelReason'), type: 'textarea' }];
+        if (made) fields.push({ key: 'restockMade', label: t('ord.restockMade'), type: 'check' });
+        const got = await askForm({ title: t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }), note: t('ord.cancelStock'), fields, ok: t('ord.cancelOk'), danger: true });
         if (!got) return;
         url = 'cancel';
-        body = { reason: got.reason };
+        body = { reason: got.reason, ...(got.restockMade ? { restockMade: true } : {}) };
       } else if (d.ordUncancel) {
         if (!window.confirm(t('ord.uncancelAsk'))) return;
         url = 'uncancel';
@@ -2722,7 +2729,9 @@
     $('acc-stats').innerHTML = [
       tile(t('acc.paid'), money(tt.paid || 0), t('acc.unpaid', { v: money(tt.unpaid || 0) })),
       ...(tt.refundDue > 0 ? [tile(t('acc.refundDue'), money(tt.refundDue), t('acc.refundDueSub'), 'neg')] : []),
-      tile(t('acc.revenue'), money(tt.revenue), listed(t('acc.revenueSub', { orders: POD.num(tt.orders), items: POD.num(tt.items) }))),
+      tile(t('acc.revenue'), money(tt.revenue), [listed(t('acc.revenueSub', { orders: POD.num(tt.orders), items: POD.num(tt.items) })),
+        // (Refunds taken off it and the orders cancelled in the period, said where the revenue is. QA #52.)
+        tt.refunds > 0 ? t('acc.refundsOff', { v: money(tt.refunds) }) : '', tt.cancelled > 0 ? POD.plural('acc.cancelledCount', tt.cancelled) : ''].filter(Boolean).join(SEP())),
       tile(t('acc.itemCost'), money(tt.itemCost), t('acc.itemCostSub')),
       tile(t('acc.shippingCost'), money(tt.shippingCost), t('acc.shipCharged', { v: money(tt.shippingCharged) })),
       tile(t('acc.grossProfit'), money(tt.grossProfit), [t('acc.margin', { v: POD.num(tt.margin) }), rough ? t('acc.rough') : ''].filter(Boolean).join(' · '), rough ? 'rough' : cls(tt.grossProfit)),
@@ -2755,7 +2764,7 @@
     const main = `<tr class="${open ? 'is-open' : ''}">
       <td><strong>${esc(o.number)}</strong><div class="muted small">${esc(POD.date(o.createdAt))}${SEP()}${esc(t(o.status === 'shipped' ? 'acc.shipped' : 'acc.open'))}</div></td>
       <td>${o.items.map((i) => esc(tr(i.productName))).join('<br>')}</td>
-      <td>${money(o.total)}<div class="muted small">${esc(t('acc.inclShip', { v: money(o.shipping) }))}</div></td>
+      <td>${money(o.total)}<div class="muted small">${esc(t('acc.inclShip', { v: money(o.shipping) }))}</div>${o.refunded > 0 ? `<div class="small neg">${esc(t('acc.refundedRow', { v: money(o.refunded) }))}</div>` : ''}</td>
       <td>${money(o.itemCost)}</td><td>${money(o.shippingCost)}</td>
       <td class="${cls(o.profit)}"><strong>${money(o.profit)}</strong></td>
       <td><button class="btn btn-sm" type="button" data-acc-order="${o.id}">${esc(t(open ? 'acc.close' : 'acc.editCosts'))}</button></td></tr>`;
@@ -3132,6 +3141,8 @@
   $('dlvp-save').addEventListener('click', async () => {
     for (const id of Object.values(DLVP)) if (!checkNum($(id))) return void $(id).reportValidity();
     const body = Object.fromEntries(Object.entries(DLVP).map(([k, id]) => [k, Number(numValue($(id)))]));
+    // (0 in "Free from" is free delivery on every order: said and asked first. QA #47.)
+    if (body.freeOver === 0 && !window.confirm(t('dlvp.freeZeroSure'))) return;
     try {
       await adminApi('/api/admin/delivery-prices', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
       toast(t('dlvp.saved'));

@@ -282,7 +282,7 @@
             <div><strong data-i18n="dlvp.title"></strong><br><span class="muted small" data-i18n="dlvp.help"></span></div>
             <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
               <div class="field"><label for="dlvp-flat" data-i18n="dlvp.flat"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-flat" data-num data-need data-min="0" data-max="2000" style="width:110px" dir="ltr"></div>
-              <div class="field"><label for="dlvp-free" data-i18n="dlvp.freeOver"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-free" data-num data-need data-min="0" data-max="100000" style="width:110px" dir="ltr"></div>
+              <div class="field"><label for="dlvp-free" data-i18n="dlvp.freeOver"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-free" data-num data-need data-need-msg="dlvp.freeEmpty" data-min="0" data-max="100000" style="width:110px" dir="ltr" aria-describedby="dlvp-free-hint"><span class="muted small" id="dlvp-free-hint" data-i18n="dlvp.freeHint"></span></div>
               <div class="field"><label for="dlvp-express" data-i18n="dlvp.express"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-express" data-num data-need data-min="0" data-max="2000" style="width:110px" dir="ltr"></div>
               <button class="btn btn-sm" id="dlvp-save" data-i18n="houses.save"></button>
             </div>

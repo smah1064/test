@@ -2431,7 +2431,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.set('Cache-Control', 'no-cache');
     const all = library.visible();
     // (The editor's lists never offer licensed artwork: it is only ever ordered from its own page, unchanged.)
-    const designs = all.filter((d) => libraryOpenFor(req, d) && !(req.query.for === 'editor' && d.licensed))
+    // (?ids=a,b: only those that are offered, in one answer: the search panel's "designs to try", which asked for a
+    // hidden one by itself and got "not found" each time it opened. QA #48.)
+    const only = typeof req.query.ids === 'string' ? new Set(req.query.ids.split(',').slice(0, 40)) : null;
+    const designs = all.filter((d) => (!only || only.has(d.id)) && libraryOpenFor(req, d) && !(req.query.for === 'editor' && d.licensed))
       // (A design offered only on products that are paused or drafts — the Ramadan lanterns — is not listed.)
       .filter((d) => !Array.isArray(d.products) || !d.products.length || d.products.some((id) => catalog.visible(getProduct(id))));
     // (A draft licensed collection's category isn't named to anyone who can't see its designs.)
@@ -3733,6 +3736,34 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   };
   /** How many are left now (from the product as laid over, or a saved edit). */
   const leftOf = (holder, combo) => (combo ? (holder.variantStock || {})[combo] : holder.stock);
+  /**
+   * A cancelled order's pieces go back on the shelf (QA #50): those not made yet, and the made ones too when Management
+   * says they can be sold again. Called under the store's lock; what went back is kept on the cancel, so "Bring the
+   * order back" takes exactly that again.
+   */
+  function stockBack(db, o, { made = false } = {}) {
+    const designs = o.items.filter((it) => it.status !== 'shipped' && (made || it.status !== 'printed')).map((it) => db.designs && db.designs[it.designId]).filter(Boolean);
+    const back = [];
+    for (const x of addNeeds(designs).values()) {
+      const e = db.catalog && db.catalog.products && db.catalog.products[x.pid];
+      if (!e || typeof leftOf(e, x.combo) !== 'number' || !(x.n > 0)) continue;
+      if (x.combo) e.variantStock[x.combo] += x.n;
+      else e.stock += x.n;
+      e.stockAt = new Date().toISOString();
+      back.push({ pid: x.pid, combo: x.combo || null, n: x.n });
+    }
+    return back;
+  }
+  /** …and taken again when the order is brought back, refused when they have been sold meanwhile. */
+  function stockRetake(db, list, req) {
+    const counted = (list || []).map((x) => ({ ...x, e: db.catalog && db.catalog.products && db.catalog.products[x.pid] })).filter((x) => x.e && typeof leftOf(x.e, x.combo) === 'number');
+    for (const x of counted) if (leftOf(x.e, x.combo) < x.n) throw new HttpError(409, 'notEnoughStock', { name: stockName(x.pid, x.combo, langOf(req)), left: leftOf(x.e, x.combo) });
+    for (const x of counted) {
+      if (x.combo) x.e.variantStock[x.combo] -= x.n;
+      else x.e.stock -= x.n;
+      x.e.stockAt = new Date().toISOString();
+    }
+  }
   /** "Classic T-Shirt (Black · XL)" for a stock message. */
   const stockName = (pid, combo, lang) => {
     const p = getProduct(pid);
@@ -4448,7 +4479,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const hist = Array.isArray(item.approvals) ? item.approvals : [];
     const last = [...hist].reverse().find((h) => h && (h.action === 'changes' || h.action === 'rejected'));
     const note = (last && last.note) || (item.review && item.review.note) || null;
-    res.json({ status: item.status, note, by: last ? last.by : null, ...(byLink && teamActingAsCustomer(req, order) ? { team: true } : {}) });
+    // (A cancelled order's link has nothing to change any more; its number is said after sending. QA #51.)
+    res.json({ status: order.cancelled ? 'cancelled' : item.status, note, by: last ? last.by : null, number: order.number, ...(byLink && teamActingAsCustomer(req, order) ? { team: true } : {}) });
   });
   /** The order the customer asks about, or 404 / 403 (the link without its key: "open it from your email"). */
   // ---------- Paying in advance (launch; QA #24 / #30: the owner wants online payment and transfer, both) ----------
@@ -4771,7 +4803,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     next();
   }, express.json({ limit: '2kb' }), (req, res) => {
     const { order, item, byLink } = reviseItemFor(req);
-    if (item.status !== 'changes_requested') throw new HttpError(409, 'reviseNotNeeded');
+    if (item.status !== 'changes_requested' || order.cancelled) throw new HttpError(409, 'reviseNotNeeded'); // (cancelled: QA #51)
     if (item.kind) throw new HttpError(409, 'reviseNotEditable'); // books, photo sets, film sheets
     if (byLink && teamActingAsCustomer(req, order)) throw new HttpError(403, 'reviseTeam');
     const { d, delta, fields } = checkNewVersion(req, item, (req.body || {}).designId);
@@ -4781,7 +4813,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const o = db.orders.find((x) => x.id === order.id);
       const it = o && o.items.find((x) => x.id === item.id);
       const nd = db.designs[d.id];
-      if (!it || it.status !== 'changes_requested') throw new HttpError(409, 'reviseNotNeeded');
+      if (!it || it.status !== 'changes_requested' || o.cancelled) throw new HttpError(409, 'reviseNotNeeded');
       if (!nd || nd.orderId) throw new HttpError(409, 'designOrdered');
       const { now, sample } = putNewVersion(db, o, it, nd, { delta, fields, req });
       it.status = 'review';
@@ -4812,11 +4844,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // it paid; until then the order waits (QA #24 / #30).
   app.post('/api/orders/:id/paid', express.json({ limit: '2kb' }), (req, res) => {
     let order = customerOrderFor(req, req.params.id);
-    if (!waitsForPayment(order)) throw new HttpError(409, 'notWaitingPayment');
+    if (!waitsForPayment(order) || order.cancelled) throw new HttpError(409, 'notWaitingPayment');
     const ref = String((req.body || {}).reference || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
     store.mutate(() => {
       const o = store.getOrder(order.id);
-      if (!waitsForPayment(o)) throw new HttpError(409, 'notWaitingPayment');
+      if (!waitsForPayment(o) || o.cancelled) throw new HttpError(409, 'notWaitingPayment');
       o.payment = { ...o.payment, status: 'checking', claim: { reference: ref || null, at: new Date().toISOString() } };
       order = o;
     });
@@ -5007,6 +5039,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         if (!o || o.cancelled || o.payment.status === 'paid' || Date.parse(o.payment.dueAt) >= now) continue;
         o.cancelled = { at: new Date().toISOString(), by: 'system', reason: 'notPaid', auto: true };
         o.payment.status = 'expired';
+        // (Its pieces go back on the shelf: QA #46, #50.)
+        const back = stockBack(db, o);
+        if (back.length) o.cancelled.restocked = back;
         const part = receivedOf(o);
         if (part > 0) { walletMove(db, o.customer && o.customer.phone, part, 'partNotCompleted', { orderNo: o.number }); o.payment.toCredit = part; }
         // (Credit it used goes back to the wallet it came from.)
@@ -5614,6 +5649,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     store.mutate(() => {
       const o = store.getOrder(order.id);
       if (!o) throw new HttpError(404, 'orderNotFound');
+      // (Checked again on the latest order: a cancel pressed on another copy in the same second. QA #49.)
+      if (o.cancelled) throw new HttpError(409, 'orderCancelled');
+      if ((b.shipped === true || b.delivered === true) && waitsForPayment(o)) throw new HttpError(409, 'notPaidYet');
       if ((b.shipped === true || b.delivered === true) && o.items.some((it) => REVIEW_STATUSES.includes(it.status) || replacingItems.has(it.id))) {
         throw new HttpError(409, o.items.some((it) => REVIEW_STATUSES.includes(it.status)) ? 'notApproved' : 'fileBeingReplaced');
       }
@@ -5670,10 +5708,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const b = req.body || {};
     let order = orderFor(req);
     cancelCheck(order, b);
-    store.mutate(() => {
+    store.mutate((db) => {
       const o = store.getOrder(order.id);
       cancelCheck(o, b);
       o.cancelled = { at: new Date().toISOString(), by: whoName(req), reason: shortText(b.reason, 300) };
+      // (The pieces not made go back in stock; the made ones only when the person cancelling says so. QA #50.)
+      const back = stockBack(db, o, { made: b.restockMade === true });
+      if (back.length) o.cancelled.restocked = back;
       order = o;
     });
     res.locals.summary = enAr(`Cancelled order #${order.number}: ${order.cancelled.reason}`, `لغى الطلب #${order.number}: ${order.cancelled.reason}`);
@@ -5682,8 +5723,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/admin/orders/:orderId/uncancel', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
     let order = orderFor(req);
     if (!order.cancelled) throw new HttpError(409, 'orderNotCancelled');
-    store.mutate(() => {
+    store.mutate((db) => {
       const o = store.getOrder(order.id);
+      if (!o.cancelled) throw new HttpError(409, 'orderNotCancelled');
+      // (What went back on the shelf is taken again, or the order stays cancelled: QA #50.)
+      if (o.cancelled.restocked) stockRetake(db, o.cancelled.restocked, req);
       o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].filter(Boolean).slice(-5);
       delete o.cancelled;
       order = o;
@@ -7873,7 +7917,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // every standard job, 7,000 px down a phone. QA #22), then the oldest.
     const dueBy = (i) => (i.delivery && /^\d{4}-\d{2}-\d{2}$/.test(i.delivery.by || '') ? i.delivery.by : '9999-12-31');
     const byDue = (a, b) => dueBy(a).localeCompare(dueBy(b)) || byAge(a, b);
-    const awaitingPayment = all.filter((i) => i.unpaid && !REVIEW_STATUSES.includes(i.status) && i.status !== 'shipped').sort(byAge);
+    // (A job still in Review is listed too: its customer may have paid and sent the screenshot already. QA #46.)
+    const awaitingPayment = all.filter((i) => i.unpaid && i.status !== 'shipped').sort(byAge);
     const printing = all.filter((i) => i.status === 'printing' && !i.unpaid).sort(byAge);
     const waiting = all.filter((i) => i.status === 'queued' && !i.unpaid).sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
@@ -8012,6 +8057,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const now = store.findItem(req.params.itemId);
       if (!now) throw new HttpError(404, 'itemNotFound');
       const { order: o, item: it } = now;
+      // (Cancelled or still unpaid on the latest order: a cancel on another copy in the same second. QA #49.)
+      if (o.cancelled) throw new HttpError(409, 'orderCancelled');
+      if (status !== 'queued' && waitsForPayment(o)) throw new HttpError(409, 'notPaidYet');
       if (typeof from === 'string' && from !== it.status) throw new HttpError(409, 'jobMoved');
       // A job waiting for review or for the customer's approval is cleared from the Review tab, not here.
       if (REVIEW_STATUSES.includes(it.status) && status !== it.status) throw new HttpError(409, 'notApproved');
