@@ -1178,6 +1178,8 @@
     else if (isShipped(o) && sh.eta) bits.push(`<bdi>${esc(t('ship.etaShort', { date: day(sh.eta) }))}</bdi>`);
     return bits.length ? `<span class="ship-note">${bits.join(esc(SEP()))}</span>` : '';
   }
+  /** Who did it, in words ("owner" is the emergency login's id: it read «عن طريق owner». Admin review A19.) */
+  const whoName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by);
   /**
    * A small form in the page (admin review A7): { title, note, fields: [{ key, label, type, inputmode, dir }], ok,
    * danger, check(values) -> message or '' }. Resolves the values, or null when closed.
@@ -1277,9 +1279,9 @@
     const refunds = o.refunds || [];
     const refunded = refunds.reduce((n, r) => n + (Number(r.amount) || 0), 0);
     const cancel = o.cancelled
-      ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: o.cancelled.by || '' }))}</strong><div><bdi dir="auto">${esc(o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
+      ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: whoName(o.cancelled.by) }))}</strong><div><bdi dir="auto">${esc(o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
       : !isShipped(o) && can('orders.work') ? `<button class="link-btn small ord-cancel-btn" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
-    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: r.by || '' }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
+    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: whoName(r.by) }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
     const notes = o.teamNotes || [];
     const noteList = notes.length ? `<ul class="ord-notes small">${notes.map((n) => `<li><bdi dir="auto">${esc(n.text)}</bdi> <span class="muted">· ${esc(n.by || '')} · ${esc(POD.date(n.at))}</span></li>`).join('')}</ul>` : '';
     return `<div class="ord-extras" data-ord-extras>
@@ -1512,7 +1514,8 @@
   // The list is drawn again when a filter changes; after an action only the rows that changed are
   // redrawn and stay where they are (a design shown again doesn't jump out of "Paused" while reviewing).
   let lastLibrary = null;
-  const LIB = { view: 'all', q: '', cat: '', art: '', sort: 'new', ids: [], html: new Map(), picked: new Set(), sig: '', drawn: false, ruleBusy: false, bulkBusy: false };
+  const LIB_PAGE = 50;
+  const LIB = { limit: LIB_PAGE, limitKey: '', view: 'all', q: '', cat: '', art: '', sort: 'new', ids: [], html: new Map(), picked: new Set(), sig: '', drawn: false, ruleBusy: false, bulkBusy: false };
   const libById = new Map();
   const libHay = new Map();
   const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -1704,11 +1707,16 @@
     if (libIO) libIO.disconnect();
     libWant.clear();
     const box = $('lib-list');
-    box.innerHTML = list.length ? list.map((d) => {
+    // 50 at a time with "Show more" (all 717 were drawn at once, 3,567 controls: admin review A12, QA #43); a new
+    // search, group or view starts again at 50.
+    const key = JSON.stringify([LIB.view, LIB.q, LIB.cat, LIB.art, LIB.sort]);
+    if (LIB.limitKey !== key) { LIB.limitKey = key; LIB.limit = LIB_PAGE; }
+    const shown = list.slice(0, LIB.limit || LIB_PAGE);
+    box.innerHTML = list.length ? shown.map((d) => {
       const h = libRowHtml(d);
       LIB.html.set(d.id, h);
       return h;
-    }).join('') : libEmptyHtml();
+    }).join('') + (list.length > shown.length ? `<div class="lib-more"><button class="btn" type="button" data-lib-more>${esc(t('rd.showMore', { n: POD.num(Math.min(LIB_PAGE, list.length - shown.length)), left: POD.num(list.length - shown.length) }))}</button></div>` : '') : libEmptyHtml();
     LIB.drawn = true;
     observeLibPics(box);
     renderLibChips();
@@ -2046,6 +2054,11 @@
     adminApi('/api/admin/library').then((lib) => tab === 'library' && renderLibrary(lib, { auto: true })).catch(() => {});
   }
   $('lib-list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-lib-more]')) {
+      LIB.limit = (LIB.limit || LIB_PAGE) + LIB_PAGE;
+      renderLibRows();
+      return;
+    }
     const view = e.target.closest('[data-rd-view]');
     if (view) return void openLibViewer(view.dataset.rdView);
     if (e.target.closest('[data-rd-clear]')) {
@@ -2258,6 +2271,8 @@
       // Upload designs (zip): for those who may upload.
       if (can('uploads')) await AdminUploads.show({ auto }).catch((e) => { if (e.status === 401) throw e; });
       else $('lib-up').innerHTML = '';
+      // (Nothing to add with this role: no "Add designs" fold either.)
+      if ($('lib-adds')) $('lib-adds').hidden = $('lib-add').hidden && !$('lib-up').innerHTML.trim();
     }
     else if (tab === 'staff') await AdminStaff.show({ auto });
     else if (tab === 'approvals') await AdminApprovals.show({ auto });
@@ -3048,6 +3063,8 @@
   $('cp-cancel').addEventListener('click', resetCouponForm);
   $('cp-cats').addEventListener('change', (e) => { if (e.target.dataset.cpCat !== undefined) { if (e.target.checked) cpPicked.add(e.target.value); else cpPicked.delete(e.target.value); } });
   // (One at a time: a double-click sent the coupon twice, and the second answer said its code was taken.)
+  // A box inside the folded limits that needs fixing: the fold opens so it can be seen.
+  $('cp-form').addEventListener('invalid', (e) => { if (e.target.closest('#cp-limits')) $('cp-limits').open = true; }, true);
   $('cp-form').addEventListener('submit', (e) => {
     e.preventDefault();
     sendOnce($('cp-form'), async () => {
@@ -3106,6 +3123,8 @@
         $('cp-cats').querySelectorAll('input').forEach((i) => { i.checked = cpPicked.has(i.value); });
         cpProducts = (c.products || []).slice();
         cpProductsNote();
+        // (A coupon with limits opens them: admin review A22.)
+        $('cp-limits').open = Boolean(c.minOrder || c.maxUses || c.perCustomer || c.startsOn || c.endsOn || c.auto || c.categories.length || cpProducts.length);
         $('cp-cancel').hidden = false;
         $('cp-form-title').textContent = t('cp.editTitle');
         cpTypeChanged();
@@ -3339,7 +3358,7 @@
         ${board}
         <dl class="rv-dims small">
           ${w && h ? `<dt>${esc(t('rv.size'))}</dt><dd>${esc(t('rv.sizeLine', { w: Number(cm(w)), h: Number(cm(h)), wi: Math.round(w * 100) / 100, hi: Math.round(h * 100) / 100 }))}${extra ? `<div class="muted">${esc(extra)}</div>` : ''}</dd>` : ''}
-          ${s.widthPx && s.heightPx ? `<dt>DPI · px</dt><dd>${esc(t('rv.resolution', { dpi: s.dpi || '?', w: s.widthPx, h: s.heightPx }))}</dd>` : ''}
+          ${s.widthPx && s.heightPx ? `<dt>DPI · px</dt><dd dir="ltr">${esc(t('rv.resolution', { dpi: s.dpi || '?', w: s.widthPx, h: s.heightPx }))}</dd>` : ''}
         </dl>
       </figure>`;
   }

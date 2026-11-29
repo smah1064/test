@@ -244,7 +244,7 @@ body.editor-page:has(#toast-root .toast) .stage-hint { display: none; }
 .status-steps div { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
 .status-steps div.done { background: var(--accent); }
 .status-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-.pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; text-transform: capitalize; }
+.pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .pill.queued { background: #eef1f6; color: var(--ink-2); }
 .pill.printing { background: #fff1d6; color: #8a5300; }
 .pill.printed { background: #e4efff; color: #1d4fa8; }
@@ -2246,3 +2246,11 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
 .ask-danger { background: var(--bad); color: #fff; border-color: var(--bad); }
 .ord-cancel-btn { color: var(--bad); }
 .acc-stat.rough b { color: var(--ink-2); } /* profit while costs are missing: grey, "about" (admin review A11) */
+.lib-adds { padding: 12px 16px; margin-bottom: 14px; } .lib-adds > summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; } .lib-adds[open] > summary { margin-bottom: 10px; } .lib-adds .card { box-shadow: none; }
+/* Accounts tables wider than a phone (admin review A15): the first column stays while the numbers scroll, and a
+   shadow at the cut edge says there is more. */
+@media (max-width: 700px) {
+  table.acc-table th:first-child, table.acc-table td:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--card, #fff); box-shadow: 6px 0 8px -8px rgba(0, 0, 0, .35); }
+  [dir="rtl"] table.acc-table th:first-child, [dir="rtl"] table.acc-table td:first-child { box-shadow: -6px 0 8px -8px rgba(0, 0, 0, .35); }
+}
+.cp-limits { margin: 4px 0 12px; } .cp-limits > summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; align-items: center; } .cp-limits[open] > summary { margin-bottom: 8px; }
