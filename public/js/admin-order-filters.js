@@ -463,8 +463,17 @@
     if (box) box.value = F.q;
     opts.rerender();
   }
+  /** Only the orders not paid yet (the payments line above the list: QA #30). */
+  function unpaidOnly() {
+    clearTimeout(timer);
+    F = sanitize({ ...DEFAULTS, sort: F.sort, pay: 'unpaid', more: true });
+    save();
+    const box = $('of-q');
+    if (box) box.value = '';
+    opts.rerender();
+  }
   window.AdminOrderFilters = {
-    mount, view, emptyHtml, reset, find,
+    mount, view, emptyHtml, reset, find, unpaidOnly,
     get filters() { return { ...F }; },
     // (For the tests.)
     PAGE, CHIPS, DEFAULTS, norm, phoneKey, parseQuery, matches, isExactNumber, cairoDay, apply, sortOrders, sanitize, isFiltered, moreCount, choices,

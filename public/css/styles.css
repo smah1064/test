@@ -2267,3 +2267,24 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
 .pm-up .btn { min-height: 44px; }
 .pm-picked { overflow-wrap: anywhere; }
 .pm-ref { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+/* The transfer box in the order's panel (owner's approved screens, QA #30). */
+.dpay { margin: 0 0 12px; padding: 12px 14px; border: 1px solid #f3d38a; border-inline-start-width: 4px; border-radius: 10px; background: #fffaf0; }
+.dpay p { margin: 4px 0; }
+.dpay-paid { border-color: #9fd8b3; background: #f2fbf5; }
+.dpay-paid > b { color: #15803d; }
+.dpay-off { border-color: var(--line); background: #f4f5f7; }
+.dpay-shots { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.dpay-shot { display: grid; gap: 2px; justify-items: center; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: zoom-in; }
+.dpay-shot img { width: 72px; height: 110px; object-fit: cover; border-radius: 4px; background: #eef0f3; }
+.dpay-amount { margin-top: 8px; }
+.dpay-amount label { display: block; font-weight: 700; margin-bottom: 4px; }
+.dpay-amount input { width: 140px; }
+.dpay-hint { margin: 6px 0; color: var(--ink-2); }
+.dpay-btns { gap: 8px; flex-wrap: wrap; }
+.dpay-lines { margin: 6px 0 0; padding-inline-start: 18px; }
+.pill.pay-check { background: #fff1d6; color: #8a5300; }
+.pill.pay-off { background: #eef0f3; color: var(--ink-2); }
+/* "Waiting for payment" in the queue: the order's facts get the room, the button its own size (it was squeezed). */
+.pay-row { display: flex; gap: 10px 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 8px; }
+.pay-row-main { flex: 1 1 220px; min-width: 0; }
+.pay-row .btn { flex: none; }

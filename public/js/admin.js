@@ -1065,23 +1065,15 @@
     for (const it of items) if (!byOrder.has(it.orderId)) byOrder.set(it.orderId, it);
     $('awaiting-pay-list').innerHTML = [...byOrder.values()].map((it) => {
       const p = it.payment || {};
-      const claim = p.claim ? `<div class="small"><span class="pill queued">${esc(t('pay.claimed'))}</span>${p.claim.reference ? ` <bdi dir="ltr">${esc(p.claim.reference)}</bdi>` : ''}</div>` : '';
-      return `<div class="card queue-row" data-pay-row="${esc(it.orderId)}"><div><strong>${esc(it.orderNumber)}</strong>${SEP()}${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}${claim}</div>
-        ${can('payments') ? `<button class="btn btn-sm btn-primary" type="button" data-pay-received="${esc(it.orderId)}">${esc(t('pay.received'))}</button>` : ''}</div>`;
+      // (The amount is checked in the order's payment box, never one click here: owner, 28 Nov: QA #30.)
+      const shot = p.status === 'checking' ? ` <span class="pill pay-check">${esc(t('dpay.pill.check'))}</span>` : '';
+      return `<div class="card pay-row" data-pay-row="${esc(it.orderId)}"><div class="pay-row-main"><strong>${esc(it.orderNumber)}</strong>${shot}<div class="small">${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}</div>${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}</div>
+        ${can('payments') ? `<button class="btn btn-sm btn-primary" type="button" data-pay-open="${esc(it.orderId)}" data-number="${esc(it.orderNumber)}">${esc(t('dpay.open'))}</button>` : ''}</div>`;
     }).join('');
   }
-  $('awaiting-pay-list').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-pay-received]');
-    if (!b) return;
-    b.disabled = true;
-    try {
-      await adminApi(`/api/admin/orders/${encodeURIComponent(b.dataset.payReceived)}/payment`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'paid' }) });
-      toast(t('pay.receivedDone'));
-      renderQueue((lastQueue = await adminApi('/api/admin/queue')));
-    } catch (err) {
-      b.disabled = false;
-      if (!sentForApproval(err)) toast(err.message, 'error');
-    }
+  $('awaiting-pay-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pay-open]');
+    if (b) openShipping(b.dataset.payOpen, b.dataset.number);
   });
   function renderQueue(q) {
     renderAwaitingPay(q);
@@ -1143,7 +1135,78 @@
   // (A cancelled order said "Ship.Status.Cancelled": admin review fault 1, QA #43.)
   const statusPill = (s) => `<span class="pill ${s === 'delivered' ? 'delivered' : s === 'shipped' ? 'shipped' : s === 'received' ? 'queued' : s === 'in_review' ? 'review' : s === 'cancelled' ? 'cancelled' : 'printing'}">${esc(t('ship.status.' + s))}</span>`;
   const isPaid = (o) => Boolean(o.payment && o.payment.status === 'paid');
-  const payPill = (o) => `<span class="pill ${isPaid(o) ? 'pay-paid' : 'pay-pending'}">${esc(t(isPaid(o) ? 'ship.paid' : 'ship.unpaid'))}</span>`;
+  // (Paid in advance: the transfer's own states, as the owner approved them, 28 Nov: QA #30.)
+  const prepaid = (o) => Boolean(o && o.payment && o.payment.method && o.payment.method !== 'cod');
+  const payState = (o) => {
+    const p = o.payment || {};
+    if (p.status === 'paid') return 'paid';
+    if (p.status === 'expired') return 'expired';
+    if (p.approvalWaiting) return 'approval';
+    if (p.status === 'checking') return 'check';
+    return 'waiting';
+  };
+  const payPill = (o) => (prepaid(o)
+    ? `<span class="pill ${{ paid: 'pay-paid', check: 'pay-check', approval: 'pay-check', expired: 'pay-off', waiting: 'pay-pending' }[payState(o)]}">${esc(t('dpay.pill.' + payState(o)))}</span>`
+    : `<span class="pill ${isPaid(o) ? 'pay-paid' : 'pay-pending'}">${esc(t(isPaid(o) ? 'ship.paid' : 'ship.unpaid'))}</span>`);
+  const sumReceived = (p) => Math.round(((p && p.received) || []).reduce((n, r) => n + (Number(r.amount) || 0), 0) * 100) / 100;
+  /** What the amount typed will do, said before anything is pressed (owner's approved screens). */
+  function payHint(o, typed) {
+    const p = o.payment || {};
+    const due = Number(p.amount) || 0;
+    const got = sumReceived(p);
+    const n = Number(POD.latinDigits(String(typed || '')).replace(/[^\d.]/g, ''));
+    if (!n || n <= 0) return '';
+    const total = Math.round((got + n) * 100) / 100;
+    if (total > due * 1.05 + 0.004 && role !== 'owner') return t('dpay.hint.approval', { amount: money(n) });
+    if (total + 0.004 >= due) return total > due + 0.004 ? t('dpay.hint.more', { extra: money(total - due) }) : t('dpay.hint.full');
+    return t('dpay.hint.less', { amount: money(n), left: money(due - total), h: POD.num(p.holdHours || 24) });
+  }
+  const leftTime = (iso) => {
+    const ms = Date.parse(iso) - Date.now();
+    if (!(ms > 0)) return '';
+    const h = Math.floor(ms / 3600e3);
+    const m = Math.floor((ms % 3600e3) / 60e3);
+    return t('dpay.left', { h: POD.num(h), m: POD.num(m) });
+  };
+  /** The transfer's box in the order's panel (owner's approved screens, 28 Nov: QA #30). */
+  function transferBox(o) {
+    const id = esc(o.id);
+    const p = o.payment || {};
+    const st = payState(o);
+    const way = t('dpay.way');
+    const due = Number(p.amount) || 0;
+    const got = sumReceived(p);
+    const may = can('payments');
+    const shots = (p.proofs || []).map((x) => `<button type="button" class="dpay-shot" data-proof="${id}" data-n="${x.n}" title="${esc(t('dpay.shot'))}"><img alt="" data-proof-src="/api/admin/orders/${id}/proofs/${x.n}"><span class="small">${esc(POD.date(x.at))}</span></button>`).join('');
+    const lines = (p.received || []).map((r) => `<li>${esc(money(r.amount))} · ${esc(t('dpay.confirmedBy', { who: whoName(r.name), date: POD.date(r.at) }))}</li>`).join('');
+    if (st === 'paid') {
+      return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(t('dpay.paid', { amount: money(due) }))}</b>
+        ${o.delivery && o.delivery.by ? `<p class="small">${esc(t('dpay.paidFrom', { date: day(o.delivery.by) }))}</p>` : ''}
+        ${got > due + 0.004 ? `<p class="small">${esc(t('dpay.extraSaved', { extra: money(got - due) }))}</p>` : ''}
+        <ul class="small dpay-lines">${lines}</ul>${shots ? `<div class="dpay-shots">${shots}</div>` : ''}</div>`;
+    }
+    const field = (reopen) => (may ? `<div class="dpay-amount"><label for="dpay-amt-${id}">${esc(t('dpay.amount'))}</label><span class="row"><input type="text" inputmode="decimal" autocomplete="off" dir="ltr" id="dpay-amt-${id}" data-dpay-amt="${id}" placeholder="${esc(String(Math.max(0, Math.round((due - got) * 100) / 100)))}"> <span class="muted">${esc(t('dpay.egp'))}</span></span>
+        <p class="small dpay-hint" data-dpay-hint="${id}" aria-live="polite"></p>
+        <div class="row dpay-btns"><button class="btn btn-sm btn-primary" type="button" data-dpay-record="${id}" ${reopen ? 'data-reopen="1"' : ''} disabled>${esc(t(reopen ? 'dpay.reopen' : 'dpay.record'))}</button>
+        ${!reopen && (p.proofs || []).length ? `<button class="btn btn-sm" type="button" data-dpay-notfound="${id}">${esc(t('dpay.notReceived'))}</button>` : ''}</div></div>` : '');
+    if (st === 'expired') {
+      return `<div class="dpay dpay-off" data-dpay="${id}"><b>${esc(t('dpay.expired', { h: POD.num(p.holdHours || 24) }))}</b><p class="small">${esc(t('dpay.expiredText'))}</p>
+        ${p.toCredit ? `<p class="small">${esc(t('dpay.toCredit', { amount: money(p.toCredit) }))}</p>` : ''}${shots ? `<div class="dpay-shots">${shots}</div>` : ''}
+        ${field(true)}${role === 'owner' ? `<button class="btn btn-sm" type="button" data-dpay-credit="${id}">${esc(t('dpay.saveCredit'))}</button>` : ''}</div>`;
+    }
+    return `<div class="dpay" data-dpay="${id}">
+      <p><b>${esc(t(st === 'check' ? 'dpay.checkTitle' : st === 'approval' ? 'dpay.approvalTitle' : 'dpay.waitTitle'))}</b></p>
+      ${shots ? `<div class="dpay-shots">${shots}</div>` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
+      <dl class="spec small">
+        <dt>${esc(t('dpay.payingBy'))}</dt><dd>${esc(way)} · <bdi dir="ltr">${esc(p.payTo || '')}</bdi></dd>
+        <dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? ` · ${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>
+        ${p.dueAt ? `<dt>${esc(t('dpay.heldUntil'))}</dt><dd>${esc(POD.date(p.dueAt))}${leftTime(p.dueAt) ? ` (${esc(leftTime(p.dueAt))})` : ''}</dd>` : ''}
+      </dl>
+      ${lines ? `<ul class="small dpay-lines">${lines}</ul>` : ''}
+      ${p.approvalWaiting ? `<p class="notice small">${esc(t('dpay.approvalWaiting', { amount: money(p.approvalWaiting.amount), who: p.approvalWaiting.by || '' }))}</p>` : field(false)}
+      ${p.notFound ? `<p class="small muted">${esc(t('dpay.notFoundSaid', { date: POD.date(p.notFound) }))}</p>` : ''}
+    </div>`;
+  }
   /** A calendar day (YYYY-MM-DD) as the dashboard shows days: "Thu 26 Nov"; withYear adds the year when it isn't this year. */
   const day = (ymd, withYear = false) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd || '')) return ymd || '';
@@ -1246,6 +1309,7 @@
           <button class="btn btn-sm" type="button" data-team-view="order" data-order="${id}" title="${esc(t('ship.orderPageHint'))}">${esc(t('ship.orderPage'))}</button>
         </div>
       </div>
+      ${prepaid(o) ? transferBox(o) : ''}
       ${orderFacts(o)}
       <div><div class="muted small" style="margin-bottom:6px">${esc(t('ship.timeline'))}</div><ol class="ship-steps">${steps}</ol></div>
       <div class="ship-fields">
@@ -1263,10 +1327,10 @@
           : `<button class="btn btn-sm ${isShipped(o) ? 'btn-primary' : ''}" data-ship-delivered="${id}" data-value="1">${esc(t('ship.markDelivered'))}</button>`}` : ''}
         <span class="ship-msg ${m ? (m.wait ? 'wait' : m.ok ? 'ok' : 'bad') : ''}" aria-live="polite">${m ? esc(m.text) : ''}</span>
       </div>
-      <div class="ship-pay">
+      ${prepaid(o) ? '' : `<div class="ship-pay">
         <strong>${esc(t('ship.payment'))}:</strong> <span>${esc(t('ship.cod'))}</span> ${payPill(o)}
         ${can('payments') ? `<button class="btn btn-sm" data-pay="${id}" data-value="${isPaid(o) ? 'pending' : 'paid'}">${esc(t(isPaid(o) ? 'ship.markUnpaid' : 'ship.markPaid'))}</button>` : ''}
-      </div>
+      </div>`}
       ${orderExtras(o)}
     </div>`;
   }
@@ -1318,11 +1382,57 @@
           <button class="btn btn-sm ship-toggle" data-ship-toggle="${esc(o.id)}" aria-expanded="${shipOpen.has(o.id)}">${esc(t('ship.manage'))} ${shipOpen.has(o.id) ? '▴' : '▾'}</button></td>
         <td data-label="${esc(t('notify.col'))}" class="${o.notifications && NOTIFY_CHANNELS.some(([k]) => o.notifications[k] && o.notifications[k] !== 'off') ? '' : 'notify-none'}">${notifyCell(o.notifications, o.createdAt)}</td>
       </tr>${shipOpen.has(o.id) ? `<tr class="ship-row"><td colspan="${cols}">${shipBox(o)}</td></tr>` : ''}`).join('') : `<tr><td colspan="${cols}" class="muted">${orders.length ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
+    renderPayLine();
+    loadProofs();
   }
   const orderById = (id) => lastOrders && lastOrders.find((o) => o.id === id);
+  // The transfer screenshots are behind the sign-in: fetched with it, kept as local pictures (QA #30).
+  const proofUrls = new Map();
+  async function loadProofs() {
+    for (const img of document.querySelectorAll('img[data-proof-src]:not([src])')) {
+      const url = img.dataset.proofSrc;
+      try {
+        if (!proofUrls.has(url)) {
+          const res = await fetch(url, { headers: authHeader() });
+          if (!res.ok) continue;
+          proofUrls.set(url, URL.createObjectURL(await res.blob()));
+        }
+        img.src = proofUrls.get(url);
+      } catch (e) { /* shown next time */ }
+    }
+  }
+  /** One line when payments need someone: "1 transfer to check · 2 orders waiting for payment" (QA #30). */
+  function renderPayLine() {
+    const el = $('pay-line');
+    if (!el) return;
+    const open = (lastOrders || []).filter((o) => prepaid(o) && !o.cancelled && o.payment.status !== 'paid' && o.payment.status !== 'expired');
+    const check = open.filter((o) => o.payment.status === 'checking' || o.payment.approvalWaiting).length;
+    const waiting = open.length - check;
+    el.hidden = !can('payments') || !open.length;
+    el.innerHTML = open.length ? `<span>${esc([check ? POD.plural('dpay.lineCheck', check) : '', waiting ? POD.plural('dpay.lineWaiting', waiting) : ''].filter(Boolean).join(' · '))}</span> <button class="btn btn-sm" type="button" data-pay-line>${esc(t('dpay.lineShow'))}</button>` : '';
+  }
+  $('pay-line').addEventListener('click', (e) => { if (e.target.closest('[data-pay-line]') && AdminOrderFilters.unpaidOnly) AdminOrderFilters.unpaidOnly(); });
   const rerenderOrders = () => lastOrders && renderOrders(lastOrders);
   AdminOrderFilters.mount({ rerender: rerenderOrders, state: orderState, amounts: () => can('orders.amounts') });
   $('orders').addEventListener('input', (e) => {
+    // The amount received: what it will do, said under it, and the button says the amount (owner's approved screens).
+    const amt = e.target.closest('[data-dpay-amt]');
+    if (amt) {
+      const id = amt.dataset.dpayAmt;
+      const o = orderById(id);
+      if (!o) return;
+      const n = Number(POD.latinDigits(String(amt.value || '')).replace(/[^\d.]/g, ''));
+      const hint = document.querySelector(`[data-dpay-hint="${CSS.escape(id)}"]`);
+      if (hint) hint.textContent = payHint(o, amt.value);
+      const btn = document.querySelector(`[data-dpay-record="${CSS.escape(id)}"]`);
+      if (btn) {
+        btn.disabled = !(n > 0);
+        const p = o.payment || {};
+        const over = sumReceived(p) + n > (Number(p.amount) || 0) * 1.05 + 0.004 && role !== 'owner';
+        btn.textContent = n > 0 ? t(over ? 'dpay.sendApproval' : btn.dataset.reopen ? 'dpay.reopenAmount' : 'dpay.recordAmount', { amount: money(n) }) : t(btn.dataset.reopen ? 'dpay.reopen' : 'dpay.record');
+      }
+      return;
+    }
     const f = e.target.closest('[data-ship-field]');
     if (!f) return;
     // The tracking number in 0-9 as it is typed (the cursor stays where it was: each digit is one character).
@@ -1442,6 +1552,57 @@
       return saveShipment(del.dataset.shipDelivered, { delivered: on }, on ? 'ship.deliveredDone' : 'ship.undeliveredDone', del);
     }
     // Cancel, refund, notes (QA #9).
+    // ---- The transfer box (QA #30) ----
+    const shotBtn = e.target.closest('[data-proof]');
+    if (shotBtn) {
+      const img = shotBtn.querySelector('img');
+      if (img && img.src) { const box = document.createElement('div'); box.id = 'tap-zoom'; box.className = 'tap-zoom'; box.innerHTML = `<img src="${esc(img.src)}" alt="">`; box.addEventListener('click', () => box.remove()); document.body.appendChild(box); }
+      return;
+    }
+    const rec = e.target.closest('[data-dpay-record]');
+    if (rec) {
+      const id = rec.dataset.dpayRecord;
+      const o = orderById(id);
+      const box = document.getElementById(`dpay-amt-${id}`);
+      const n = Number(POD.latinDigits(String((box && box.value) || '')).replace(/[^\d.]/g, ''));
+      if (!o || !(n > 0)) return void (box && box.focus());
+      const amount = money(n);
+      const ok = await askForm({ title: t('dpay.sure', { amount }), note: t('dpay.sureNote'), fields: [], ok: t('dpay.sureOk', { amount }) });
+      if (!ok) return;
+      rec.disabled = true;
+      try {
+        const out = await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: n, ...(rec.dataset.reopen ? { reopen: true } : {}) }) });
+        shipMsg[id] = { text: t(out.status === 'paid' ? 'dpay.done.paid' : 'dpay.done.partial', { left: money(out.left || 0) }), ok: true };
+      } catch (err) {
+        shipMsg[id] = { text: sentForApproval(err) ? t('dpay.done.approval') : err.message, ok: false, wait: sentForApproval(err) };
+      }
+      lastOrders = (await adminApi('/api/admin/orders')).orders;
+      rerenderOrders();
+      return;
+    }
+    const nf = e.target.closest('[data-dpay-notfound]');
+    if (nf) {
+      if (!window.confirm(t('dpay.notReceivedAsk'))) return;
+      nf.disabled = true;
+      try { await adminApi(`/api/admin/orders/${encodeURIComponent(nf.dataset.dpayNotfound)}/payments/not-found`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); }
+      catch (err) { toast(err.message, 'error'); }
+      lastOrders = (await adminApi('/api/admin/orders')).orders;
+      rerenderOrders();
+      return;
+    }
+    const cr = e.target.closest('[data-dpay-credit]');
+    if (cr) {
+      const o = orderById(cr.dataset.dpayCredit);
+      if (!o || !o.customer || !o.customer.phone) return;
+      const got = await askForm({ title: t('dpay.creditTitle', { n: POD.orderNo(o.number) }), fields: [{ key: 'amount', label: t('dpay.amount'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('dpay.creditNote'), type: 'text' }], ok: t('dpay.saveCredit'),
+        check: (v) => (Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.]/g, '')) > 0 ? '' : t('ord.refundBad')) });
+      if (!got) return;
+      try {
+        await adminApi(`/api/admin/wallets/${encodeURIComponent(o.customer.phone)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: Number(POD.latinDigits(got.amount).replace(/[^\d.]/g, '')), note: got.note || t('dpay.creditDefault', { n: o.number }), orderId: o.id }) });
+        toast(t('dpay.creditSaved'));
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
     const ordAct = e.target.closest('[data-ord-cancel],[data-ord-uncancel],[data-ord-refund],[data-ord-note]');
     if (ordAct) {
       const d = ordAct.dataset;
@@ -2910,7 +3071,7 @@
       const r = await adminApi('/api/admin/pay-settings');
       $('payset-wallet').value = r.wallet || '';
       $('payset-instapay').value = r.instapay || '';
-      $('payset-hold').value = String(r.holdHours || 48);
+      $('payset-hold').value = String(r.holdHours || 24);
     } catch (e) { /* (said by adminApi) */ }
   }
   $('payset-save').addEventListener('click', async () => {
