@@ -896,7 +896,16 @@
           <button class="btn btn-sm btn-primary" data-download="${esc(s.printUrl)}?format=fold-pdf">⬇ ${esc(t('fmt.fold-pdf'))} <span class="rec">· ${esc(t('admin.recommended'))}</span></button>
         </div>
       </div>` : '';
-    return mergeBlock + bookletBlock + foldBlock + `
+    // A lantern: everything the workshop needs in one ZIP (the drawings, the assembly, this order's name as SVG and
+    // DXF, the instructions), first and recommended (owner's must, 29 Nov: #84). The plaque's files stay below.
+    const packBlock = item.workshopPack && item.sides[0] === s ? `
+      <div class="print-files-block" data-workshop-pack>
+        <div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(t('admin.workshopPack'))}</div>
+        <div class="print-files">
+          <button class="btn btn-sm btn-primary" data-download="${esc(s.printUrl)}?format=workshop-zip" title="${esc(t('admin.workshopPackHint'))}">⬇ ${esc(t('fmt.workshop-zip'))} <span class="rec">· ${esc(t('admin.recommended'))}</span></button>
+        </div>
+      </div>` : '';
+    return packBlock + mergeBlock + bookletBlock + foldBlock + `
       <div class="print-files-block">
         <div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(item.calendar ? t('admin.calendarFiles') : t('admin.files', { side: tr(s.name) }))}</div>
         <div class="print-files">
@@ -935,8 +944,9 @@
     const more = procs.flatMap((p) => FORMATS_BY_METHOD[p] || ['png', 'pdf-marks', 'png-mirror', 'tiff']).concat(item.sides.some((sd) => sd.hasSvg) ? ['svg'] : []);
     const all = [...new Set(['pdf', 'preview-pdf', ...more, ...(item.pattern ? ['repeat'] : [])])];
     const sent = procs.includes('uv') ? uvFormats(item, all).filter((f) => !(item.mirrored && f === 'svg')) : all;
-    // A folded item: its flat sheet first; a cut item: its cut lines too (print production, 28 Nov).
-    return [...new Set([...(item.foldSheet ? ['fold-pdf'] : []), ...sent, ...(item.cutFormats || [])])].filter((f) => !item.calendar || ['pdf', 'pdf-marks', 'preview-pdf'].includes(f));
+    // A folded item: its flat sheet first; a cut item: its cut lines too (print production, 28 Nov); a lantern: its whole
+    // workshop pack first (#84).
+    return [...new Set([...(item.workshopPack ? ['workshop-zip'] : []), ...(item.foldSheet ? ['fold-pdf'] : []), ...sent, ...(item.cutFormats || [])])].filter((f) => !item.calendar || ['pdf', 'pdf-marks', 'preview-pdf'].includes(f));
   }
   function sendDefaults(item) {
     const houseId = (housesData && (housesData.productHouses[item.productId] || (housesData.houses[0] && housesData.houses[0].id))) || '';
@@ -952,7 +962,7 @@
     // the wrong way round on the transfer. Tester 1, 26 Nov.)
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
     const transfer = !item.kind && !item.merge && procs.length === 1 && ['sublimation', 'dtf'].includes(procs[0]) ? RECOMMENDED[procs[0]] : null;
-    const main = item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-imposed'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...(item.uvWhite ? ['uv-white'] : [])];
+    const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-imposed'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...(item.uvWhite ? ['uv-white'] : [])];
     return { houseId, channel: house ? house.prefer : 'email', formats: new Set([...main, 'preview-pdf'].filter((f) => offered.includes(f))), note: '', msg: '', busy: false };
   }
   // (Cairo time, as everywhere else in the dashboard: a laptop set to another zone showed other times. QA #64.)

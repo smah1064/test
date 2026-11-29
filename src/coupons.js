@@ -154,13 +154,18 @@ function discountOf(coupon, eligible) {
  * where `typed` is the typed code's own result (null when none was typed).
  */
 function best(all, typedCoupon, typedCode, ctx) {
-  const value = (r) => r.discount + (r.freeShipping && typeof ctx.shipping === 'number' ? ctx.shipping : 0);
+  // What the customer saves in all: the discount, the delivery a free-delivery coupon waives, less the delivery a
+  // discount brings back when it takes the items under the free-delivery amount (ctx.shippingAfter(discount): free
+  // delivery is judged after the coupon, owner 29 Nov: #82).
+  const after = (r) => (typeof ctx.shippingAfter === 'function' ? ctx.shippingAfter(r.discount) : ctx.shipping);
+  const value = (r) => r.discount + (typeof ctx.shipping === 'number' ? (r.freeShipping ? ctx.shipping : ctx.shipping - after(r)) : 0);
   const typed = typedCode ? apply(typedCoupon, ctx) : null;
   let top = typed && typed.ok ? { coupon: typedCoupon, result: typed, auto: false } : null;
   for (const c of all || []) {
     if (!c || !c.auto || (typedCoupon && c.id === typedCoupon.id)) continue;
     const r = apply(c, ctx);
-    if (r.ok && (!top || value(r) > value(top.result) + 0.009)) top = { coupon: c, result: r, auto: true };
+    // (An automatic offer never makes the order cost more: one that only brings delivery back isn't applied.)
+    if (r.ok && value(r) > -0.009 && (!top || value(r) > value(top.result) + 0.009)) top = { coupon: c, result: r, auto: true };
   }
   return { best: top, typed, value: top ? value(top.result) : 0 };
 }

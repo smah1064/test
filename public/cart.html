@@ -1465,11 +1465,12 @@
         const applied = quote && quote.coupon && (couponCode || quote.coupon.auto) ? quote.coupon : null;
         const discount = applied ? applied.discount : 0;
         // The shop's own numbers when its answer is for exactly this cart (same items, same coupon);
-        // until then the same rule as the shop's: free shipping goes by the subtotal before any discount.
+        // until then the same rule as the shop's: free delivery goes by what the items cost after the coupon (#82).
         const fresh = quoteFits(picked) && Boolean(quote.coupon) === Boolean(applied);
+        const afterCoupon = Math.round((subtotal - discount) * 100) / 100;
         // (Nothing that can be ordered: no shipping either.)
         const baseShipping = fresh && typeof quote.baseShipping === 'number' ? quote.baseShipping
-          : !orderable.length || (applied && applied.freeShipping) || subtotal >= freeOver ? 0 : (quote ? quote.shippingFlat : pricing.shipping);
+          : !orderable.length || (applied && applied.freeShipping) || afterCoupon >= freeOver ? 0 : (quote ? quote.shippingFlat : pricing.shipping);
         const expressNow = delivery === 'express' && orderable.length ? expressFee() : 0;
         const shipping = Math.round((baseShipping + expressNow) * 100) / 100;
         render.total = fresh && typeof quote.total === 'number' && quote.delivery && quote.delivery.speed === delivery
@@ -1525,7 +1526,8 @@
         payChoiceParts();
         const pbtn = document.getElementById('place-order');
         if (pbtn && !pbtn.disabled) pbtn.textContent = placeLabel();
-        renderFreeShip(orderable.length > 0, subtotal, freeOver, baseShipping);
+        // ("Add EGP X more" counts from the items after the coupon, as free delivery does: #82.)
+        renderFreeShip(orderable.length > 0, afterCoupon, freeOver, baseShipping);
       }
       /** Free shipping: "EGP 1,250 more for free shipping 🚚" with a bar and "Add another item", or "✓ Your order ships free". */
       function renderFreeShip(any, subtotal, freeOver, baseShipping) {
