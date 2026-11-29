@@ -8,6 +8,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+// The website copy to start: this repository's, or another checkout named in EBDA3_SITE_DIR (the store
+// screenshots are taken from the newest website, which lives on another branch).
+export const SITE_DIR = process.env.EBDA3_SITE_DIR ? path.resolve(process.env.EBDA3_SITE_DIR) : REPO;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -22,8 +25,8 @@ function freePort() {
 }
 
 export async function startSite() {
-  if (!fs.existsSync(path.join(REPO, 'node_modules', 'express'))) {
-    throw new Error(`The website's packages aren't installed: run "npm ci" in ${REPO}`);
+  if (!fs.existsSync(path.join(SITE_DIR, 'node_modules', 'express'))) {
+    throw new Error(`The website's packages aren't installed: run "npm ci" in ${SITE_DIR}`);
   }
   const port = await freePort();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ebda3-app-test-'));
@@ -37,7 +40,7 @@ export async function startSite() {
     GOOGLE_CLIENT_SECRET: 'test-secret',
   };
   for (const k of ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'BREVO_API_KEY', 'CALLMEBOT_APIKEY', 'SITE_URL']) delete env[k];
-  const child = spawn(process.execPath, ['server.js'], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['server.js'], { cwd: SITE_DIR, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   child.stdout.on('data', (d) => { log += d; });
   child.stderr.on('data', (d) => { log += d; });

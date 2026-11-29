@@ -27,6 +27,7 @@ export function launchBrowser() {
  * @param {'ar'|'en'} [o.lang] the site's language (localStorage pod-lang)
  * @param {object} [o.devices] requests to /api/app/devices are captured in this array when given
  * @param {{width: number, height: number}} [o.viewport] a phone screen of another size (CSS pixels)
+ * @param {number} [o.scale] device pixels per CSS pixel (for pictures of an exact pixel size)
  * @param {string} [o.prelude] script run before the app's (e.g. what a web view already has)
  * @param {boolean} [o.capacitorLate] add the stand-in bridge after the glue instead of before
  */
@@ -36,6 +37,7 @@ export async function appPage(browser, site, o = {}) {
   const context = await browser.newContext({
     ...device,
     ...(o.viewport ? { viewport: o.viewport, screen: o.viewport } : {}),
+    ...(o.scale ? { deviceScaleFactor: o.scale } : {}),
     locale: 'ar-EG',
   });
   const appConfig = {

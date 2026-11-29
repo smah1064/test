@@ -40,8 +40,8 @@ mobile/
   android/               Android Studio project (Java)  → app/src/main/java/me/ebda3/app/
   ios/App/               Xcode project (Swift)          → App/Shell/
   ios/ShellCoreTests/    Swift tests for the iPhone link rules (swift test)
-  scripts/               brand-assets.mjs (icons), version.mjs (version numbers)
-  store/                 icons for the store listings
+  scripts/               brand-assets.mjs (icons), version.mjs (version numbers), store-screenshots.mjs
+  store/                 the store listings: icons, texts, pictures, privacy-form answers (LISTING.md)
   test/                  tests (npm test)
 ```
 
@@ -136,4 +136,5 @@ be changed on the server with `DATA_DIR/app-config.json`. Items 3 and 4 wait for
 - Store signing and uploading (needs the accounts).
 - Notifications and Google sign-in work only after the website parts above.
 - Sign in with Apple (only needed if Google/Facebook sign-in is shown on iPhone).
-- Store listing texts and screenshots.
+- Uploading the store listing: the texts, pictures and privacy-form answers are ready in `store/` (see
+  `store/LISTING.md`); they go into the stores once the accounts exist.

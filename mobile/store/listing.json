@@ -1,0 +1,102 @@
+{
+  "limits": {
+    "play": { "title": 30, "short": 80, "full": 4000 },
+    "apple": { "name": 30, "subtitle": 30, "promo": 170, "keywords": 100, "description": 4000 }
+  },
+  "common": {
+    "appId": "me.ebda3.app",
+    "category": "Shopping",
+    "privacyUrl": "https://ebda3.me/privacy",
+    "supportUrl": "https://ebda3.me/rights",
+    "marketingUrl": "https://ebda3.me",
+    "defaultLanguage": "ar",
+    "price": "Free",
+    "countries": "Egypt"
+  },
+  "ar": {
+    "play": {
+      "title": "إبداع: صمّم واطبع منتجك",
+      "short": "صمّم تيشيرتات ومجات وكروت وهدايا بنفسك، وإحنا نطبعها ونوصّلها لحد عندك في مصر."
+    },
+    "apple": {
+      "name": "إبداع: صمّم واطبع منتجك",
+      "subtitle": "تيشيرتات ومجات وهدايا بتصميمك",
+      "promo": "صمّم منتجك في دقايق: اكتب، ضيف صورك، أو اختار من مئات التصميمات الجاهزة. بنطبع من قطعة واحدة ونوصّل لكل محافظات مصر.",
+      "keywords": "طباعة,تيشيرت,مج,هدايا,تصميم,كروت,ستيكرات,صور,بوستر,رمضان,عيد ميلاد,بيزنس كارد,كتب اطفال"
+    },
+    "description": [
+      "إبداع محل طباعة حسب الطلب في مصر: صمّم منتجك بنفسك على الموبايل، وإحنا نطبعه مخصوص ليك ونوصّله لحد عندك.",
+      "",
+      "صمّمها بنفسك",
+      "• محرر سهل: نص عربي وإنجليزي بخطوط كتير، صورك من الكاميرا أو المعرض، ملصقات وقوالب",
+      "• مئات التصميمات الجاهزة للمناسبات: عيد ميلاد، رمضان، العيد، أفراح، تخرّج، جمل مضحكة وأكتر، وتقدر تغيّر الكلام",
+      "• شوف شكل المنتج قبل ما تطلب",
+      "",
+      "منتجات حقيقية",
+      "• ملابس: تيشيرتات، هوديز، تيشيرتات أطفال، كابات",
+      "• البيت والهدايا: مجات، مخدات، لوحات، كروت معايدة، شنط",
+      "• المدرسة والمكتب: كشاكيل، ستيكرات، ملصقات أسماء",
+      "• البيزنس: كروت شخصية، فلايرات، ستيكرات لوجو، رول أب، منيوهات",
+      "• طباعة صورك وألبومات الصور",
+      "• كتب أطفال باسم طفلك وصورته",
+      "",
+      "ليه إبداع",
+      "• من قطعة واحدة لآلاف",
+      "• سعر واضح قبل ما تطلب",
+      "• توصيل لكل محافظات مصر",
+      "• تتابع طلبك من حسابك",
+      "• عربي وإنجليزي",
+      "",
+      "في التطبيق",
+      "• صوّر بالكاميرا أو اختار من صورك على طول",
+      "• احفظ صورة تصميمك وشاركها مع أصحابك",
+      "• افتح روابط إبداع في التطبيق مباشرة",
+      "",
+      "عندك سؤال؟ كلّمنا من صفحة التواصل في ebda3.me/rights"
+    ],
+    "whatsNew": "أول إصدار من تطبيق إبداع."
+  },
+  "en": {
+    "play": {
+      "title": "ebda3: Design & Print Gifts",
+      "short": "Design your own T-shirts, mugs, cards and gifts. We print and deliver in Egypt."
+    },
+    "apple": {
+      "name": "ebda3: Design & Print Gifts",
+      "subtitle": "Custom T-shirts, mugs & more",
+      "promo": "Design your product in minutes: add text, your photos, or pick from hundreds of ready designs. We print from a single piece and deliver all over Egypt.",
+      "keywords": "print,custom,tshirt,mug,gift,design,stickers,cards,photo,poster,personalised,business,kids book"
+    },
+    "description": [
+      "ebda3 (إبداع) is a print-on-demand shop in Egypt: design your product on your phone, and we print it just for you and deliver it to your door.",
+      "",
+      "DESIGN IT YOURSELF",
+      "• An easy editor: Arabic and English text in many fonts, your photos from the camera or gallery, stickers and templates",
+      "• Hundreds of ready designs for every occasion: birthdays, Ramadan, Eid, weddings, graduation, funny phrases and more, and you can change the words",
+      "• See how the product will look before you order",
+      "",
+      "REAL PRODUCTS",
+      "• Apparel: T-shirts, hoodies, kids' T-shirts, caps",
+      "• Home and gifts: mugs, cushions, posters, greeting cards, tote bags",
+      "• School and desk: notebooks, sticker sheets, name labels",
+      "• Business: business cards, flyers, logo stickers, roll-up banners, menus",
+      "• Photo prints and photo albums",
+      "• Kids' books with your child's name and face",
+      "",
+      "WHY EBDA3",
+      "• From a single piece to thousands",
+      "• A clear price before you order",
+      "• Delivery all over Egypt",
+      "• Follow your order from your account",
+      "• Arabic and English",
+      "",
+      "IN THE APP",
+      "• Take a photo or pick one from your gallery straight away",
+      "• Save your design's picture and share it with friends",
+      "• ebda3 links open directly in the app",
+      "",
+      "Questions? Reach us from the contact page at ebda3.me/rights"
+    ],
+    "whatsNew": "The first version of the ebda3 app."
+  }
+}

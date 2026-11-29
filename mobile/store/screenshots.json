@@ -1,0 +1,61 @@
+{
+  "neverShow": ["الدفع عند الاستلام", "Cash on delivery", "cash on delivery", "Marvel", "مارفل"],
+  "screens": [
+    {
+      "name": "home",
+      "path": "/",
+      "caption": {
+        "ar": { "title": "صمّمها. اطبعها. <em>وفرّح بيها.</em>", "sub": "منتجات حقيقية بتتطبع مخصوص ليك" },
+        "en": { "title": "Design it. Print it. <em>Love it.</em>", "sub": "Real products, printed just for you" }
+      }
+    },
+    {
+      "name": "products",
+      "path": "/",
+      "scrollTo": "#products",
+      "caption": {
+        "ar": { "title": "تيشيرتات ومجات <em>وهدايا</em>", "sub": "من قطعة واحدة، بتصميمك أنت" },
+        "en": { "title": "T-shirts, mugs <em>and gifts</em>", "sub": "From a single piece, with your own design" }
+      }
+    },
+    {
+      "name": "designs",
+      "path": "/designs?cat=family",
+      "hide": "#design-count",
+      "caption": {
+        "ar": { "title": "مئات <em>التصميمات الجاهزة</em>", "sub": "اختار تصميم وغيّر الكلام زي ما تحب" },
+        "en": { "title": "Hundreds of <em>ready designs</em>", "sub": "Pick one and change the words as you like" }
+      }
+    },
+    {
+      "name": "editor",
+      "path": "/editor?library=st-artsy-shams&product=tshirt&color=white",
+      "wait": 7000,
+      "caption": {
+        "ar": { "title": "صمّم <em>بنفسك</em> في دقايق", "sub": "نص وصور وملصقات وقوالب" },
+        "en": { "title": "<em>Design it yourself</em> in minutes", "sub": "Text, photos, stickers and templates" }
+      }
+    },
+    {
+      "name": "product",
+      "path": "/product?id=mug",
+      "caption": {
+        "ar": { "title": "اختار <em>اللون والمقاس</em>", "sub": "صور حقيقية وسعر واضح لكل منتج" },
+        "en": { "title": "Pick your <em>colour and size</em>", "sub": "Real photos and a clear price for every product" }
+      }
+    },
+    {
+      "name": "kids-book",
+      "path": "/book",
+      "caption": {
+        "ar": { "title": "قصة <em>باسم طفلك</em> وصورته", "sub": "كتاب مطبوع هو بطل الحكاية فيه" },
+        "en": { "title": "A story <em>starring your child</em>", "sub": "A printed book with their name and face" }
+      }
+    }
+  ],
+  "feature": {
+    "photo": "/img/lifestyle/hero-1.webp",
+    "ar": { "title": "صمّمها. اطبعها. <em>وفرّح بيها.</em>", "sub": "طباعة حسب الطلب في مصر" },
+    "en": { "title": "Design it. Print it. <em>Love it.</em>", "sub": "Print on demand in Egypt" }
+  }
+}
