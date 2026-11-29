@@ -132,12 +132,11 @@ test('a quantity over 1,000 is put back to 1,000 and said', { timeout: 60000 }, 
   }
 });
 
-test('switching to a product with no room for the back: asked first; "Cancel" keeps the T-shirt and its back', { timeout: 90000 }, async () => {
+test('switching to a product with no room for the back: asked first, in the page; "Stay" keeps the T-shirt and its back', { timeout: 90000 }, async () => {
   const ctx = await newContext(browser);
   const page = await ctx.newPage();
-  const asked = [];
-  let answer = false;
-  page.on('dialog', (d) => { asked.push(d.message()); (answer ? d.accept() : d.dismiss()).catch(() => {}); });
+  const browserBoxes = [];
+  page.on('dialog', (d) => { browserBoxes.push(d.message()); d.dismiss().catch(() => {}); });
   try {
     await page.goto(`${srv.base}/editor?product=tshirt&color=white&size=M`);
     await page.waitForFunction(() => window.__editor && window.__editor.st && window.__editor.st.product);
@@ -149,13 +148,18 @@ test('switching to a product with no room for the back: asked first; "Cancel" ke
     await addText(page, 'BACK');
     await page.evaluate(() => window.__editor.canvas.fire('object:modified'));
     await page.selectOption('#product-select', 'mug');
-    await page.waitForTimeout(800);
-    assert.strictEqual(asked.length, 1, 'asked once');
+    // (The page's own question since #73, never the browser's box.)
+    await page.waitForSelector('dialog.pod-ask[open]');
+    assert.match(await page.textContent('dialog.pod-ask'), /no room|مفيش مكان/);
+    await page.click('dialog.pod-ask [data-ask-no]');
+    await page.waitForSelector('dialog.pod-ask', { state: 'detached' });
     assert.strictEqual(await page.evaluate(() => window.__editor.st.product.id), 'tshirt', 'still the T-shirt');
     assert.strictEqual(await page.inputValue('#product-select'), 'tshirt');
-    answer = true;
     await page.selectOption('#product-select', 'mug');
+    await page.waitForSelector('dialog.pod-ask[open]');
+    await page.click('dialog.pod-ask [data-ask-yes]');
     await page.waitForFunction(() => window.__editor.st.product.id === 'mug', null, { timeout: 15000 });
+    assert.deepStrictEqual(browserBoxes, [], 'no browser box');
   } finally {
     await ctx.close();
   }

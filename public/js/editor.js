@@ -1663,6 +1663,8 @@
       if (h.stack.length > HISTORY_LIMIT) h.stack.shift();
       h.i = h.stack.length - 1;
       st.dirty = true;
+      // A change by the customer: the design as it is now is what the next product switch starts from (#73).
+      if (!st.switching) st.origin = null;
     }
     st.designs[st.side] = JSON.parse(snap).o;
     measureCut();
@@ -4977,49 +4979,75 @@
   }
   $('product-select').addEventListener('change', serial(async (e) => changeProduct(e.target.value, { ask: true })));
 
-  /** Switch product, carrying the design across by scaling it into the new print areas. */
-  async function changeProduct(id, { ask = false } = {}) {
+  /**
+   * Switch product, carrying the design across by scaling it into the new print areas.
+   *
+   * Always from the design as it was first placed (`st.origin`), never from the product before: fitting a design from
+   * one product to the next shrank it at every switch (a phone case's tall area made it smaller, and it never grew
+   * back: after 16 switches it was a dot. Owner, 29 Nov 2026: #73). The origin is the design, its product, size, print
+   * areas and ink when the customer last changed something; a switch on its own keeps it.
+   */
+  async function changeProduct(id, opts = {}) {
+    if (st.switching) return;
+    st.switching = true;
+    try { await switchProduct(id, opts); } finally { st.switching = false; }
+  }
+  async function switchProduct(id, { ask = false } = {}) {
     const next = products.find((p) => p.id === id);
     if (!next || next === st.product) return;
+    cancelCrop();
+    commit(); // (what is on the canvas now, before reading it)
+    const prev = st.product;
+    const src = st.origin || {
+      product: prev,
+      designs: { ...st.designs },
+      areas: Object.fromEntries([...prev.sides.map((s) => [s.id, sideDef(s.id).printArea]), ...(prev.embroidery ? [[EMB, sideDef(EMB).printArea]] : [])]),
+      ink: inkFor(surfaceHex()),
+    };
     const optionsBefore = st.options;
     st.options = {}; // options belong to a product
     seedBinding(next);
     seedFold(next);
     cancelCrop();
     commit();
-    const oldInk = inkFor(surfaceHex()); // (the new product may not have this colour: dark text then follows it)
-    const prev = st.product;
-    const pending = prev.sides.filter((s) => (st.designs[s.id] || []).length).map((s) => s.id);
+    const oldInk = src.ink; // (the new product may not have this colour: dark text then follows it)
+    const pending = src.product.sides.filter((s) => (src.designs[s.id] || []).length).map((s) => s.id);
     const mapped = {};
-    const from = (sid) => sideDef(sid).printArea; // where the customer had moved it
+    const from = (sid) => src.areas[sid]; // where the customer had moved it, on the product it was made on
     const nextSize = canPick(next.sizes.find((z) => z.id === st.sizeId)) ? st.sizeId : firstPick(next.sizes).id;
     const to = (s) => areaFor(next, s.id, nextSize, null);
     // Sides of the same name match first (a T-shirt's back stays the hoodie's back), but a product with one side has
     // only its face: the phone case's one side is called "back", and its design went on a T-shirt's back, the front
     // left empty. Tester 2, 26 Nov.
-    const sameNames = prev.sides.length > 1;
+    const sameNames = src.product.sides.length > 1;
     for (const s of next.sides) {
       if (sameNames && pending.includes(s.id)) {
-        mapped[s.id] = remap(st.designs[s.id], from(s.id), to(s));
+        mapped[s.id] = remap(src.designs[s.id], from(s.id), to(s));
         pending.splice(pending.indexOf(s.id), 1);
       }
     }
     for (const s of next.sides) {
       if (!mapped[s.id] && pending.length) {
         const sid = pending.shift();
-        mapped[s.id] = remap(st.designs[sid], from(sid), to(s));
+        mapped[s.id] = remap(src.designs[sid], from(sid), to(s));
       }
     }
     // The embroidery layer: to the new product's embroidery spot, or (no embroidery there) left out.
-    const embObjs = st.designs[EMB] || [];
-    const lost = pending.map((sid) => tr(prev.sides.find((s) => s.id === sid).name));
-    if (embObjs.length && prev.embroidery) {
-      if (next.embroidery) mapped[EMB] = remap(embObjs, sideDef(EMB).printArea, next.embroidery.area);
+    const embObjs = src.designs[EMB] || [];
+    const lost = pending.map((sid) => tr(src.product.sides.find((s) => s.id === sid).name));
+    if (embObjs.length && src.product.embroidery) {
+      if (next.embroidery) mapped[EMB] = remap(embObjs, src.areas[EMB], next.embroidery.area);
       else lost.push(t('emb.embroidery'));
     }
-    // A side's design the new product has no room for: asked first, as it can't be got back (QA 26 Nov: dropped with
-    // only a message after it, and neither switching back nor Undo restored it).
-    if (lost.length && ask && !confirm(t('msg.noRoomConfirm', { product: tr(next.name), sides: lost.join(' + ') }))) {
+    // A side's design the new product has no room for: asked first, in the page (QA 26 Nov: dropped with only a message
+    // after it). It is kept in the origin, so switching back to a product with room brings it back until something is
+    // changed.
+    if (lost.length && ask && !(await POD.ask({
+      title: t('msg.noRoomTitle', { product: tr(next.name) }),
+      text: t('msg.noRoomConfirm', { product: tr(next.name), sides: lost.join(' + ') }),
+      yes: t('msg.noRoomYes'),
+      no: t('msg.noRoomNo'),
+    }))) {
       st.options = optionsBefore;
       $('product-select').value = prev.id;
       // (Everything as before, the price too: it showed the price without the options. QA 26 Nov.)
@@ -5048,7 +5076,10 @@
     }
     st.sizeId = nextSize;
     st.pattern = normPattern(next, st.pattern);
-    st.side = wasEmb && next.embroidery ? EMB : (sameNames && next.sides.find((s) => s.id === hostOf(st.side))?.id) || next.sides.find((s) => (mapped[s.id] || []).length)?.id || next.sides[0].id;
+    // The side shown: the same one when the product before had sides of that name (not the phone case's only side,
+    // called "back"), else the first with the design on it.
+    const keepSide = prev.sides.length > 1;
+    st.side = wasEmb && next.embroidery ? EMB : (keepSide && next.sides.find((s) => s.id === hostOf(st.side))?.id) || next.sides.find((s) => (mapped[s.id] || []).length)?.id || next.sides[0].id;
     const url = new URL(location.href);
     url.searchParams.set('product', next.id);
     history.replaceState(null, '', url);
@@ -5064,6 +5095,7 @@
     const newInk = inkFor(surfaceHex());
     if (oldInk !== newInk && !laser()) swapInk(oldInk, newInk);
     if (oldInk !== newInk) await swapArtCopies();
+    st.origin = src; // the next switch starts from the same design
     refreshChrome();
     renderProps();
   }
