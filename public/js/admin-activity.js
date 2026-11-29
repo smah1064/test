@@ -46,7 +46,7 @@ window.AdminActivity = (() => {
       <tr class="act-row act-${res}">
         <td data-label="${esc(t('act.col.when'))}"><span class="act-when">${esc(AdminRoles.cairoTime(e.at))}</span></td>
         ${own ? `<td data-label="${esc(t('act.col.who'))}"><b>${whoHtml(e.who)}</b>${e.roles && e.roles.length ? `<div class="muted small">${esc(roleNames(e.roles))}</div>` : ''}</td>` : ''}
-        <td data-label="${esc(t('act.col.what'))}"><span dir="${POD.textDir(what)}">${esc(what).replace(/#?[A-Z]{2,5}-\d+/g, (m) => `<bdi dir="ltr">${m}</bdi>`)}</span>${by ? `<div class="muted small" dir="auto">${esc(by)}</div>` : ''}</td>
+        <td data-label="${esc(t('act.col.what'))}"><span dir="${POD.textDir(what)}">${esc(what).replace(/#?POD-\d+/g, (m) => `<bdi dir="ltr">${m}</bdi>`)}</span>${by ? `<div class="muted small" dir="auto">${esc(by)}</div>` : ''}</td>
         <td data-label="${esc(t('act.col.result'))}"><span class="ro-pill act-pill-${res}">${esc(t('act.res.' + res))}</span>${e.approvalId ? ` <span class="ro-pill act-pill-approval">${esc(t('act.approval'))}</span>` : ''}${e.emergency ? ` <span class="ro-pill act-pill-emergency">${esc(t('act.emergency'))}</span>` : ''}</td>
       </tr>`;
   }
