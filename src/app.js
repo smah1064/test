@@ -3147,7 +3147,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const LABEL_FONT = path.join(__dirname, 'book-fonts', 'cairo-latin-700-normal.ttf');
   const labelImage = (text, px, color) => sharp()({ text: { text: `<span foreground="${color}">${String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`, font: `Cairo Bold ${px}`, fontfile: LABEL_FONT, dpi: 72, rgba: true } })
     .png().toBuffer({ resolveWithObject: true });
-  /** The photos side by side (at most 36; "+N" for the rest), each with its size and copies. */
+  /** The photos side by side (at most 36; "+N" for the rest), nothing written under them. */
   async function photoContactSheet(design) {
     const CELL = 240;
     const shown = design.photos.slice(0, design.photos.length > 36 ? 35 : 36);
@@ -3159,17 +3159,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     for (const [k, p] of shown.entries()) {
       const x = (k % cols) * CELL;
       const y = Math.floor(k / cols) * CELL;
-      const pic = await sharp()(store.designFile(design.id, p.thumb)).resize(196, 186, { fit: 'inside' }).toBuffer({ resolveWithObject: true });
-      tiles.push({ input: pic.data, left: x + Math.round((CELL - pic.info.width) / 2), top: y + 8 + Math.round((186 - pic.info.height) / 2) });
-      const label = `${p.n}. ${p.size.id.replace('x', '×')}${p.copies > 1 ? ` ×${p.copies}` : ''}`;
-      const lab = await labelImage(label, 17, '#333333');
-      tiles.push({ input: lab.data, left: x + Math.max(0, Math.round((CELL - lab.info.width) / 2)), top: y + 202 });
+      // The photo only, as it prints: no number or size written under it (owner, 29 Nov: it looked as if it would be
+      // printed; the proof lists the sizes and copies in words).
+      const pic = await sharp()(store.designFile(design.id, p.thumb)).resize(216, 216, { fit: 'inside' }).toBuffer({ resolveWithObject: true });
+      tiles.push({ input: pic.data, left: x + Math.round((CELL - pic.info.width) / 2), top: y + Math.round((CELL - pic.info.height) / 2) });
     }
     if (more) {
       const k = shown.length;
-      tiles.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="${CELL}"><rect x="22" y="8" width="196" height="186" rx="8" fill="#e9ecef"/></svg>`), left: (k % cols) * CELL, top: Math.floor(k / cols) * CELL });
+      tiles.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="${CELL}"><rect x="12" y="12" width="216" height="216" rx="8" fill="#e9ecef"/></svg>`), left: (k % cols) * CELL, top: Math.floor(k / cols) * CELL });
       const lab = await labelImage(`+${more}`, 38, '#555555');
-      tiles.push({ input: lab.data, left: (k % cols) * CELL + Math.round((CELL - lab.info.width) / 2), top: Math.floor(k / cols) * CELL + Math.round((202 - lab.info.height) / 2) });
+      tiles.push({ input: lab.data, left: (k % cols) * CELL + Math.round((CELL - lab.info.width) / 2), top: Math.floor(k / cols) * CELL + Math.round((CELL - lab.info.height) / 2) });
     }
     return sharp()({ create: { width: cols * CELL, height: rows * CELL, channels: 3, background: '#f7f7f8' } }).composite(tiles).png({ compressionLevel: 8 }).toBuffer();
   }
