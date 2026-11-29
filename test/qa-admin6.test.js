@@ -185,7 +185,7 @@ test('"Mark delivered" asks first, like "Mark shipped", naming the items not pri
   assert.deepStrictEqual(quiet.asked, []);
   // The buttons: both ask before saving; "Not delivered yet" doesn't.
   const click = ADMIN.slice(ADMIN.indexOf("const shipped = e.target.closest('[data-ship-shipped]');"), ADMIN.indexOf("const pay = e.target.closest('[data-pay]');"));
-  assert.match(click, /if \(!confirmUnprinted\(orderById\(shipped\.dataset\.shipShipped\), false\)\) return;\s*return saveShipment/);
+  assert.match(click, /if \(!confirmUnprinted\(orderById\(shipped\.dataset\.shipShipped\), false\)\) return;[\s\S]{0,500}?ship\.noTrackingAsk[\s\S]{0,40}?return;\s*return saveShipment/);
   assert.match(click, /if \(on && !confirmUnprinted\(orderById\(del\.dataset\.shipDelivered\), true\)\) return;\s*return saveShipment/);
   for (const k of ['ship.notPrintedList', 'ship.notPrintedShip', 'ship.notPrintedDeliver', 'ship.mailToo']) {
     assert.ok(S[k][0] && S[k][1], k);

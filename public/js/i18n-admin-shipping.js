@@ -8,6 +8,7 @@ Object.assign(window.POD_STRINGS, {
   'ship.status.in_production': ['In production', 'قيد التنفيذ'],
   'ship.status.shipped': ['Shipped', 'تم الشحن'],
   'ship.status.delivered': ['Delivered', 'تم التسليم'],
+  'ship.status.cancelled': ['Cancelled', 'اتلغى'],
   'ship.paid': ['Paid', 'مدفوع'],
   'ship.unpaid': ['Not paid', 'لم يُدفع'],
   'ship.cod': ['Cash on delivery', 'الدفع عند الاستلام'],
