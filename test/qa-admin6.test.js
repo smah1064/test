@@ -243,7 +243,8 @@ test('names the owner or a customer typed keep their direction: "Print Co.", "ع
   assert.strictEqual(line('=SUM(A1)'), '<bdi dir="auto">=SUM(A1)</bdi>');
   // (Then, when it was paid from a place of the cash book, that place under it.)
   assert.match(ADMIN, /<td class="acc-exp-desc">\$\{line\(e\.description\)\}\$\{e\.placeId/);
-  assert.match(ADMIN, /\$\{c\.note \? `<div class="muted small">\$\{line\(c\.note\)\}<\/div>` : ''\}/);
+  // (A coupon's note: at the end of its usage line since the redesign, QA #67 stage 3.)
+  assert.match(ADMIN, /\$\{c\.note \? `\$\{SEP\(\)\}\$\{line\(c\.note\)\}` : ''\}/);
   assert.match(ADMIN, /<strong>\$\{line\(h\.name\)\}<\/strong>/);
   assert.match(ADMIN, /\$\{h\.notes \? `<div class="muted small">\$\{line\(h\.notes\)\}<\/div>` : ''\}/);
   assert.match(ADMIN, /<dd><bdi dir="ltr">\$\{esc\(c\.email\)\}<\/bdi><\/dd>/);

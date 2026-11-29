@@ -254,7 +254,8 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
 
 test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'finance');
-  assert.deepStrictEqual(await visibleTabs(page), ['today', 'orders', 'problems', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity']);
+  // (Customer accounts too: Finance reads customers and their wallets, owner's decision 6 of #67.)
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'orders', 'problems', 'customers', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity']);
   // (Everyone starts on Today now, QA #67; Finance started on Accounts.)
   assert.strictEqual(await page.isVisible('#tab-today .na-hello'), true, 'Finance starts on Today');
   assert.strictEqual(await page.textContent('#ap-tab-label'), 'My requests');
@@ -273,6 +274,8 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   await page.waitForSelector('#na-panel', { state: 'detached' });
   // A new coupon: sent for approval, the form keeps what was typed, nothing red.
   await openTab(page, 'coupons');
+  // (The list first: «+ كوبون» opens the form. QA #67 stage 3.)
+  await page.click('#cp-new');
   await page.fill('#cp-code', 'EID25');
   await page.fill('#cp-value', '25');
   await page.click('#cp-form button[type=submit]');

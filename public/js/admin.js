@@ -514,7 +514,7 @@
     }
     if (at === 'gather') { const h = document.querySelector('#tab-queue .gather-head'); if (h) h.scrollIntoView({ block: 'start' }); }
     else if (at === 'search') focus($('of-q'));
-    else if (at === 'new' && g.tab === 'coupons') focus($('cp-form') && $('cp-form').querySelector('input, select'));
+    else if (at === 'new' && g.tab === 'coupons' && can('coupons.edit')) { $('cp-new').click(); focus($('cp-code')); }
     else if (at === 'new' && g.tab === 'products') { const b = document.querySelector('[data-pm-act="new"]'); if (b) b.click(); }
     else if (at === 'prices' || at === 'expense') {
       const b = document.querySelector(`[data-acc-view="${at === 'prices' ? 'prices' : 'expenses'}"]`);
@@ -3247,8 +3247,8 @@
     } else if (tab === 'review') await loadReview();
     else if (tab === 'houses') renderHouses((housesData = await adminApi('/api/admin/houses')));
     else if (tab === 'accounts') await refreshAccounts({ auto: true });
-    else if (tab === 'coupons') renderCoupons((couponData = await adminApi('/api/admin/coupons')));
-    else if (tab === 'customers') await loadCustomers();
+    else if (tab === 'coupons') await loadCoupons();
+    else if (tab === 'customers') await loadCustomers({ auto });
     else if (tab === 'preview') await AdminPreview.show();
     else if (tab === 'backup') await AdminBackup.show();
     else if ((tab === 'parties' || tab === 'cash' || tab === 'materials') && window.AdminFinance) {
@@ -3313,90 +3313,23 @@
     if (tab === 'activity') AdminActivity.onLang();
   });
 
-  // ---------- Customers: find one, help with a forgotten password ----------
+  // ---------- Customer accounts (QA #67 stage 3): drawn by public/js/admin-customers.js ----------
+  // Management, Finance (reads the wallets: owner's decision 6) and Operations (no amounts). Credit and the reset link
+  // are Management's; «طلباته» and «دوّر عليه في كل الطلبات» open All orders on those words.
   let customerData = null;
-  const resetLinks = new Map(); // customer id -> { url, whatsapp }
-  async function loadCustomers() {
-    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#cu-list') && customerData) return;
-    renderCustomers((customerData = await adminApi('/api/admin/customers?q=' + encodeURIComponent($('cu-q').value.trim()))));
+  AdminCustomers.mount({
+    api: (url, options) => adminApi(url, options),
+    can,
+    isOwner: () => role === 'owner',
+    canOrders: () => Boolean(access && AdminRoles.tabAllowed(access, 'orders')),
+    goOrders: (q) => goTo({ tab: 'orders', q: q || '' }),
+  });
+  async function loadCustomers(opts) {
+    customerData = await AdminCustomers.load(opts);
   }
-  function renderCustomers(d) {
-    $('cu-count').textContent = t('cu.count', { n: POD.num(d.customers.length), total: POD.num(d.total) });
-    $('cu-list').innerHTML = d.customers.length ? d.customers.map((c) => {
-      const link = resetLinks.get(c.id);
-      const msg = link ? t('cu.waText', { name: POD.firstName ? POD.firstName(c.name) : c.name.split(' ')[0], url: link.url }) : '';
-      return `
-      <div class="card queue-row cu-row">
-        <div style="min-width:0;overflow-wrap:anywhere">
-          <strong>${line(c.name)}</strong>
-          ${c.linked.google ? '<span class="pill">Google</span>' : ''}${c.linked.facebook ? '<span class="pill">Facebook</span>' : ''}${c.hasPassword ? '' : `<span class="pill queued">${esc(t('cu.noPassword'))}</span>`}
-          <div class="muted small"><bdi dir="ltr">${esc(c.phone || '—')}</bdi>${SEP()}<bdi dir="ltr">${esc(c.email || '—')}</bdi>${SEP()}${esc(t('cu.since', { date: POD.date(c.createdAt) }))}</div>
-          <div class="small">${esc(listed(AdminRoles.isAmount(c.spent) ? t('cu.orders', { n: POD.plural('cu.orderCount', c.orders), total: money(c.spent) }) : POD.plural('cu.orderCount', c.orders)))}${c.lastOrder ? `${SEP()}${esc(t('cu.last', { date: POD.date(c.lastOrder) }))}` : ''}${c.gifts ? `${SEP()}<span class="pill gift-tag" data-cu-gifts>${esc(POD.plural('cu.gifts', c.gifts))}</span>` : ''}</div>
-          ${link ? `<div class="cu-link small"><div class="muted">${esc(t('cu.linkReady'))}</div><input type="text" readonly dir="ltr" value="${esc(link.url)}" data-cu-copy="${esc(c.id)}">
-            <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
-              <button class="btn btn-sm" type="button" data-cu-copybtn="${esc(c.id)}">${esc(t('cu.copy'))}</button>
-              ${link.whatsapp ? `<a class="btn btn-sm btn-whatsapp" target="_blank" rel="noopener" href="${esc(link.whatsapp + '?text=' + encodeURIComponent(msg))}">${esc(t('cu.sendWa'))}</a>` : ''}
-              ${c.email ? `<a class="btn btn-sm" href="${esc('mailto:' + c.email + '?subject=' + encodeURIComponent(t('cu.mailSubject')) + '&body=' + encodeURIComponent(msg))}">${esc(t('cu.sendMail'))}</a>` : ''}
-            </div></div>` : ''}
-          ${c.wallet ? `<details class="cu-wallet small"><summary>${esc(t('cu.wallet', { amount: money(c.wallet.balance) }))}</summary><ul>${c.wallet.entries.map((e) => `<li>${e.amount < 0 ? '−' : '+'} ${esc(money(Math.abs(e.amount)))} · ${esc(t('wallet.why.' + ((e.why || 'manual') === 'manual' && e.amount < 0 ? 'manualOff' : e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' }))}${e.note ? ` (<bdi dir="auto">${esc(e.note)}</bdi>)` : ''} · ${esc(POD.date(e.at))}</li>`).join('')}</ul></details>` : ''}
-        </div>
-        ${can('customers.contact') || (role === 'owner' && c.phone) ? `<div class="queue-actions">${can('customers.contact') ? `<button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button>` : ''}${role === 'owner' && c.phone && POD.payment.prepayOnly ? `<button class="btn btn-sm" type="button" data-cu-credit="${esc(c.phone)}" data-sign="1">${esc(t('cu.creditAdd'))}</button><button class="btn btn-sm" type="button" data-cu-credit="${esc(c.phone)}" data-sign="-1">${esc(t('cu.creditOff'))}</button>` : ''}</div>` : ''}
-      </div>`;
-    }).join('') : `<div class="card empty"><p>${esc(t('cu.none'))}</p>${$('cu-q').value.trim() ? `<p class="muted small">${esc(t('cu.guestHint'))}</p><button class="btn btn-sm" type="button" data-cu-in-orders>${esc(t('cu.searchOrders'))}</button>` : ''}</div>`;
+  function renderCustomers() {
+    AdminCustomers.render();
   }
-  let cuTimer = null;
-  // A guest (no account) is found in All orders: the same words searched there (admin review A14, QA #43).
-  // Add or correct a customer's credit: Management only, with a reason (owner, 28 Nov: QA #30).
-  $('cu-list').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-cu-credit]');
-    if (!b) return;
-    // Two buttons, add and take off (a phone's number pad has no minus: QA #68, the approved redesign #67).
-    const off = b.dataset.sign === '-1';
-    const got = await askForm({ title: t(off ? 'cu.creditOffTitle' : 'cu.creditAddTitle'), note: t('cu.creditHelp2'), fields: [{ key: 'amount', label: t('cu.creditAmount'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('dpay.creditNote'), type: 'text' }], ok: t(off ? 'cu.creditOff' : 'cu.creditAdd'), danger: off,
-      check: (v) => (!(exactAmount(v.amount) > 0) ? t('ord.refundBad') : !String(v.note || '').trim() ? t('cu.creditWhy') : '') });
-    if (!got) return;
-    try {
-      await adminApi(`/api/admin/wallets/${encodeURIComponent(b.dataset.cuCredit)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: (off ? -1 : 1) * exactAmount(got.amount), note: got.note }) });
-      toast(t('dpay.creditSaved'));
-      await refresh();
-    } catch (err) { toast(err.message, 'error'); }
-  });
-  $('cu-list').addEventListener('click', (e) => {
-    if (!e.target.closest('[data-cu-in-orders]')) return;
-    if (window.AdminOrderFilters && AdminOrderFilters.find) AdminOrderFilters.find($('cu-q').value.trim());
-    const tb = document.querySelector('[data-tab="orders"]');
-    if (tb) tb.click();
-  });
-  $('cu-q').addEventListener('input', () => {
-    clearTimeout(cuTimer);
-    cuTimer = setTimeout(() => loadCustomers().catch((e) => toast(e.message, 'error')), 250);
-  });
-  $('cu-list').addEventListener('click', async (e) => {
-    const r = e.target.closest('[data-cu-reset]');
-    if (r) {
-      r.disabled = true;
-      try {
-        const link = await adminApi(`/api/admin/customers/${encodeURIComponent(r.dataset.cuReset)}/reset-link`, { method: 'POST' });
-        resetLinks.set(r.dataset.cuReset, link);
-        renderCustomers(customerData);
-      } catch (err) {
-        toast(err.message, 'error');
-        r.disabled = false;
-      }
-      return;
-    }
-    const cp = e.target.closest('[data-cu-copybtn]');
-    if (cp) {
-      const input = $('cu-list').querySelector(`[data-cu-copy="${CSS.escape(cp.dataset.cuCopybtn)}"]`);
-      try {
-        await navigator.clipboard.writeText(input.value);
-      } catch (err) {
-        input.select();
-        document.execCommand('copy');
-      }
-      toast(t('cu.copied'));
-    }
-  });
 
   $('film-list').addEventListener('change', (e) => {
     const id = e.target.dataset.film;
@@ -4021,8 +3954,14 @@
     });
   });
 
-  // ---------- Coupons ----------
+  // ---------- Coupons (QA #67 stage 3, owner's approved redesign) ----------
+  // The list first, with the chips «الكل / شغالة / متوقفة أو منتهية»; «+ كوبون» opens a short form (code, kind, value,
+  // Save) with everything else under «حدود وشروط». Pausing and deleting ask in the page (AdminCoupons.ask), and a pause
+  // answers with «تراجع». A team member's Save sends the coupon for Management's approval; their waiting requests show in
+  // the list with «اسحب الطلب». The state and the chips: public/js/admin-coupons.js.
   let couponData = null;
+  let cpChip = 'all';
+  let cpMine = []; // this person's coupon requests still waiting for Management (from the approvals list)
   const cpPicked = new Set();
   // The form has no product picker: a coupon limited to some products keeps that list when edited.
   let cpProducts = [];
@@ -4031,13 +3970,15 @@
     const x = from.find((y) => y.id === id) || {};
     return tr(x.name || id) + (x.archived ? ` (${t('pm.arch.tag')})` : '');
   }).join(POD.lang === 'ar' ? '، ' : ', ');
+  // (Number boxes in the page's digits: Arabic ones on the Arabic page. Owner's decision, 29 Nov.)
+  const boxNum = (v) => (v === undefined || v === null || v === '' ? '' : AdminCoupons.pageDigits(v, POD.lang));
+  AdminCoupons.digitBoxes($('tab-coupons'), () => POD.lang);
   function cpProductsNote() {
     let el = $('cp-prod-note');
     if (!el) {
       el = document.createElement('p');
       el.id = 'cp-prod-note';
-      el.className = 'notice small';
-      el.style.margin = '6px 0 0';
+      el.className = 'na-note warn small';
       $('cp-cats').parentNode.appendChild(el);
     }
     el.hidden = !cpProducts.length;
@@ -4047,18 +3988,40 @@
     const parts = [c.type === 'percent' ? t('cp.sumPercent', { v: POD.num(c.value) }) : c.type === 'fixed' ? t('cp.sumFixed', { v: money(c.value) }) : t('cp.freeship')];
     if (c.maxDiscount) parts.push(t('cp.sumMax', { v: money(c.maxDiscount) }));
     if (c.minOrder) parts.push(t('cp.sumMin', { v: money(c.minOrder) }));
+    if (c.perCustomer) parts.push(POD.plural('cp.per', Number(c.perCustomer)));
     // (Days in the page language, and in Arabic the arrow points the way it reads: "١ ديسمبر ← ٣١ ديسمبر". QA 25 Nov.)
     // (A coupon that ended already: the year too, else "→ Sat 31 Jan" read as next January. QA #33.)
     const ended = c.endsOn && c.endsOn < ymd(new Date());
     const yr = ended ? 'always' : true;
     if (c.startsOn || c.endsOn) parts.push(`${c.startsOn ? day(c.startsOn, yr) : '…'} ${POD.lang === 'ar' ? '←' : '→'} ${c.endsOn ? day(c.endsOn, yr) : '…'}`);
-    if (c.perCustomer) parts.push(t('cp.sumPer', { n: POD.num(c.perCustomer) }));
     // Applied without a code when it is the cart's best value (owner, 26 Nov).
     if (c.auto) parts.push(t('cp.sumAuto'));
     // Limited to some products and / or categories: name them in the page language.
-    const only = [(c.products || []).length ? cpList(c.products, couponData.products) : '', c.categories.length ? cpList(c.categories, couponData.categories) : ''].filter(Boolean);
+    const from = couponData || { products: [], categories: [] };
+    const only = [Array.isArray(c.products) && c.products.length ? cpList(c.products, from.products) : '', Array.isArray(c.categories) && c.categories.length ? cpList(c.categories, from.categories) : ''].filter(Boolean);
     if (only.length) parts.push(t('cp.sumOnly', { list: only.join(POD.lang === 'ar' ? '، ' : ', ') }));
     return parts.join(SEP());
+  }
+  /** How often it was used and what it gave ("Used 2 times · EGP 190 discount given"; «لسه ما اتستخدمش»). */
+  function couponUsage(c) {
+    const uses = Number(c.uses) || 0;
+    const parts = uses
+      ? [c.maxUses ? t('cp.usedOf', { used: POD.plural('cp.used', uses), max: POD.num(c.maxUses) }) : POD.plural('cp.used', uses)]
+      : [t('cp.notUsed'), ...(c.maxUses ? [POD.plural('cp.maxTimes', Number(c.maxUses))] : [])];
+    if (Number(c.discountGiven) > 0) parts.push(t('cp.given', { v: money(c.discountGiven) }));
+    return parts.join(SEP());
+  }
+  const cpTag = (s) => `<span class="na-tag${s === 'live' ? ' green' : ''}">${esc(t('cp.state.' + s))}</span>`;
+  const cpWaitTag = () => `<span class="na-tag amber">${esc(t('cp.waiting'))}</span>`;
+  /** The coupons, and this person's waiting requests (a team member: from the approvals list), drawn. */
+  async function loadCoupons() {
+    const [d, mine] = await Promise.all([
+      adminApi('/api/admin/coupons'),
+      can('approvals') ? Promise.resolve(null) : adminApi('/api/admin/approvals?status=pending').catch((e) => { if (e.status === 401) throw e; return null; }),
+    ]);
+    couponData = d;
+    cpMine = mine && Array.isArray(mine.approvals) ? mine.approvals.filter((a) => a.status === 'pending' && /^\/api\/admin\/coupons(\/|\?|$)/.test(String(a.path || ''))) : [];
+    renderCoupons(couponData);
   }
   function renderCoupons(d) {
     if (!$('cp-cats').dataset.ready || $('cp-cats').dataset.lang !== POD.lang) {
@@ -4066,26 +4029,43 @@
       $('cp-cats').dataset.ready = '1';
       $('cp-cats').dataset.lang = POD.lang;
     }
+    const mgmt = role === 'owner';
+    const edit = can('coupons.edit');
+    $('cp-lead').textContent = t(mgmt ? 'cp.lead' : 'cp.leadTeam');
+    $('cp-save').textContent = t(mgmt ? 'houses.save' : 'cp.sendApproval');
+    $('cp-new').hidden = !edit || !$('cp-form-wrap').hidden;
     const today = ymd(new Date());
-    $('cp-list').innerHTML = d.coupons.length ? d.coupons.slice().reverse().map((c) => {
-      const expired = c.endsOn && c.endsOn < today;
-      const usedUp = c.maxUses && c.uses >= c.maxUses;
-      const state = !c.active ? 'paused' : expired ? 'expired' : usedUp ? 'usedUp' : 'live';
-      return `<div class="card house-row">
-        <div>
-          <strong dir="ltr" style="font-size:16px">${esc(c.code)}</strong> <span class="pill ${state === 'live' ? 'printed' : 'queued'}">${esc(t('cp.state.' + state))}</span>
-          ${(c.waiting || []).map((w) => `<div class="small" data-cp-waiting><span class="pill queued">${esc(t('ap.waitingHere'))}</span> ${esc(tr(w.summary))}</div>`).join('')}
-          <div class="muted small">${esc(couponSummary(c))}</div>
-          <div class="small">${esc(listed(t('cp.usage', { n: POD.num(c.uses), max: c.maxUses ? POD.num(c.maxUses) : '∞', v: money(c.discountGiven) })))}</div>
-          ${c.note ? `<div class="muted small">${line(c.note)}</div>` : ''}
+    const list = d.coupons.slice().reverse();
+    const n = AdminCoupons.counts(list, today);
+    $('cp-chips').innerHTML = AdminCoupons.CHIPS.map((c) => `<button type="button" class="na-chip${cpChip === c ? ' on' : ''}" aria-pressed="${cpChip === c}" data-cp-chip="${c}">${esc(t('cp.chip.' + c))}<small>${esc(POD.num(n[c]))}</small></button>`).join('');
+    const mineIds = new Set(cpMine.map((a) => a.id));
+    const withdraw = (id, code) => `<button class="btn btn-sm" type="button" data-cp-withdraw="${esc(id)}" data-code="${esc(code || '')}">${esc(t('cp.withdraw'))}</button>`;
+    // New coupons waiting for Management: not in the list yet (under «الكل» only).
+    const waiting = cpChip !== 'all' ? '' : cpMine.filter(AdminCoupons.isNewCouponRequest).map((a) => {
+      const c = { categories: [], products: [], ...(a.details && typeof a.details === 'object' ? a.details : {}) };
+      return `<div class="na-row cp-row wait" data-cp-wait="${esc(a.id)}">
+        <div class="cp-main"><div class="cp-head"><b class="cp-code" dir="ltr">${esc(String(c.code || '').toUpperCase())}</b> ${cpWaitTag()}</div>
+          <small>${esc(couponSummary(c))}</small><small>${esc(t('cp.waitingNew'))}</small></div>
+        <div class="na-acts">${withdraw(a.id, c.code)}</div></div>`;
+    }).join('');
+    const rows = list.map((c) => ({ c, s: AdminCoupons.state(c, today) })).filter((x) => AdminCoupons.inChip(cpChip, x.s)).map(({ c, s }) => `
+      <div class="na-row cp-row${s === 'live' ? '' : ' off'}" data-cp-row="${esc(c.id)}">
+        <div class="cp-main">
+          <div class="cp-head"><b class="cp-code" dir="ltr">${esc(c.code)}</b> ${cpTag(s)}${(c.waiting || []).length ? ` ${cpWaitTag()}` : ''}</div>
+          ${(c.waiting || []).map((w) => `<small class="cp-waiting" data-cp-waiting>${esc(tr(w.summary))}${!mgmt && mineIds.has(w.id) ? ` ${withdraw(w.id, c.code)}` : ''}</small>`).join('')}
+          <small>${esc(couponSummary(c))}</small>
+          <small>${esc(couponUsage(c))}${c.note ? `${SEP()}${line(c.note)}` : ''}</small>
         </div>
-        ${can('coupons.edit') ? `<div class="row" style="gap:8px;flex:0 0 auto">
+        ${edit ? `<div class="na-acts">
           <button class="btn btn-sm" type="button" data-cp-toggle="${esc(c.id)}">${esc(t(c.active ? 'cp.pause' : 'cp.resume'))}</button>
           <button class="btn btn-sm" type="button" data-cp-edit="${esc(c.id)}">${esc(t('houses.edit'))}</button>
-          <button class="btn btn-sm" type="button" data-cp-del="${esc(c.id)}">${esc(t('houses.delete'))}</button>
+          <button class="btn btn-sm na-danger" type="button" data-cp-del="${esc(c.id)}">${esc(t('houses.delete'))}</button>
         </div>` : ''}
-      </div>`;
-    }).join('') : `<p class="muted">${esc(t('cp.empty'))}</p>`;
+      </div>`).join('');
+    const empty = (title, text, act) => `<div class="na-empty"><b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}${act || ''}</div>`;
+    $('cp-list').innerHTML = rows || waiting ? `<div class="na-list">${waiting}${rows}</div>`
+      : list.length ? empty(t('cp.noneHere'), t('cp.noneHereHelp'), `<div class="cc-empty-act"><button class="btn" type="button" data-cp-chip="all">${esc(t('cp.showAll'))}</button></div>`)
+      : empty(t('cp.empty'), edit ? t('cp.emptyHelp') : '');
     cpProductsNote();
     cpTypeChanged();
   }
@@ -4093,8 +4073,8 @@
     const type = $('cp-type').value;
     $('cp-value-f').hidden = type === 'freeship';
     $('cp-max-f').hidden = type !== 'percent';
-    const lab = $('cp-value-f').querySelector('label');
-    lab.textContent = t(type === 'percent' ? 'cp.valuePercent' : 'cp.valueFixed');
+    $('cp-value-l').dataset.i18n = type === 'percent' ? 'cp.valuePercent' : 'cp.valueFixed';
+    $('cp-value-l').textContent = t($('cp-value-l').dataset.i18n);
     // The number boxes checked again after the form was filled in, emptied or a box hidden (not sent then).
     $('cp-form').querySelectorAll('input[data-num]').forEach((el) => el.setCustomValidity(el.closest('[hidden]') ? '' : numProblem(el)));
   }
@@ -4103,6 +4083,14 @@
   // isn't undone by saving a note from a form opened earlier. QA 25 Nov).
   let cpEditing = null;
   const cpNorm = (v) => (v === undefined || v === null || v === '' ? null : Array.isArray(v) ? [...v].map(String).sort() : typeof v === 'number' ? v : String(v));
+  /** The form open (new, or a coupon's edit), «+ كوبون» hidden meanwhile. */
+  function cpOpenForm() {
+    $('cp-form-wrap').hidden = false;
+    $('cp-new').hidden = true;
+    $('cp-save').textContent = t(role === 'owner' ? 'houses.save' : 'cp.sendApproval');
+    cpTypeChanged();
+  }
+  /** The form emptied and folded away (Cancel, or saved). */
   function resetCouponForm() {
     cpEditing = null;
     $('cp-form').reset();
@@ -4113,11 +4101,22 @@
     $('cp-cats').querySelectorAll('input').forEach((i) => { i.checked = false; });
     cpProducts = [];
     cpProductsNote();
-    $('cp-cancel').hidden = true;
+    $('cp-limits').open = false;
+    $('cp-msg').textContent = '';
     $('cp-form-title').textContent = t('cp.addTitle');
+    $('cp-form-wrap').hidden = true;
+    $('cp-new').hidden = !can('coupons.edit');
     cpTypeChanged();
   }
-  $('cp-cancel').addEventListener('click', resetCouponForm);
+  $('cp-new').addEventListener('click', () => {
+    resetCouponForm();
+    cpOpenForm();
+    $('cp-code').focus();
+  });
+  $('cp-cancel').addEventListener('click', () => {
+    resetCouponForm();
+    $('cp-new').focus();
+  });
   $('cp-cats').addEventListener('change', (e) => { if (e.target.dataset.cpCat !== undefined) { if (e.target.checked) cpPicked.add(e.target.value); else cpPicked.delete(e.target.value); } });
   // (One at a time: a double-click sent the coupon twice, and the second answer said its code was taken.)
   // A box inside the folded limits that needs fixing: the fold opens so it can be seen.
@@ -4131,45 +4130,70 @@
         maxUses: numValue($('cp-uses')), perCustomer: numValue($('cp-per')), startsOn: $('cp-start').value, endsOn: $('cp-end').value,
         categories: [...cpPicked], products: id ? cpProducts : [], active: $('cp-active').checked, auto: Boolean($('cp-auto') && $('cp-auto').checked), note: $('cp-note').value,
       };
+      const live = body.active;
       if (id && cpEditing && cpEditing.id === id) {
         for (const k of Object.keys(body)) if (JSON.stringify(cpNorm(body[k])) === JSON.stringify(cpNorm(cpEditing[k]))) delete body[k];
         // (The value goes with its type: a percent and an amount aren't the same number.)
         if ('type' in body && !('value' in body)) body.value = numValue($('cp-value'));
         if (!Object.keys(body).length) {
           resetCouponForm();
-          $('cp-msg').textContent = t('houses.saved');
-          setTimeout(() => { $('cp-msg').textContent = ''; }, 2500);
+          toast(t('cp.saved'));
           return;
         }
       }
       try {
+        $('cp-msg').textContent = '';
         await adminApi(id ? `/api/admin/coupons/${encodeURIComponent(id)}` : '/api/admin/coupons', { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
         resetCouponForm();
-        $('cp-msg').textContent = t('houses.saved');
-        setTimeout(() => { $('cp-msg').textContent = ''; }, 2500);
-        renderCoupons((couponData = await adminApi('/api/admin/coupons')));
+        toast(t(!id && live ? 'cp.savedLive' : 'cp.saved'));
+        await loadCoupons();
       } catch (err) {
+        // (Sent for Management's approval: the form keeps what was typed, and the list shows the request waiting.)
         $('cp-msg').textContent = err.message;
+        if (sentForApproval(err)) loadCoupons().catch(() => {});
       }
     });
   });
-  $('cp-list').addEventListener('click', async (e) => {
-    const find = (id) => couponData.coupons.find((c) => c.id === id);
+  /** Pause or turn on (only the switch is sent: QA 25 Nov); a pause answers with «تراجع». */
+  async function cpSetActive(c, on) {
+    try {
+      await adminApi(`/api/admin/coupons/${encodeURIComponent(c.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ active: on }) });
+      await loadCoupons();
+      toast(t(on ? 'cp.resumed' : 'cp.paused', { code: c.code }), '', on ? undefined : { label: t('cp.undo'), run: () => cpSetActive(c, true) });
+    } catch (err) {
+      if (sentForApproval(err)) loadCoupons().catch(() => {});
+      else toast(err.message, 'error');
+    }
+  }
+  const cpUsedText = (c) => (Number(c.uses) ? t('cp.usedKeep', { times: POD.plural('cp.times', Number(c.uses)) }) : t('cp.notUsedYet'));
+  $('tab-coupons').addEventListener('click', async (e) => {
+    const chip = e.target.closest('[data-cp-chip]');
+    if (chip) {
+      cpChip = chip.dataset.cpChip;
+      if (couponData) renderCoupons(couponData);
+      const on = $('cp-chips').querySelector(`[data-cp-chip="${CSS.escape(cpChip)}"]`);
+      if (on) on.focus();
+      return;
+    }
+    const find = (id) => couponData && couponData.coupons.find((c) => c.id === id);
     const ed = e.target.closest('[data-cp-edit]');
     const del = e.target.closest('[data-cp-del]');
     const tog = e.target.closest('[data-cp-toggle]');
+    const wd = e.target.closest('[data-cp-withdraw]');
     try {
       if (ed) {
         const c = find(ed.dataset.cpEdit);
+        if (!c) return;
+        resetCouponForm();
         cpEditing = JSON.parse(JSON.stringify(c)); // what the form started from (only changes are sent)
         $('cp-id').value = c.id;
         $('cp-code').value = c.code;
         $('cp-type').value = c.type;
-        $('cp-value').value = c.type === 'freeship' ? '' : c.value;
-        $('cp-max').value = c.maxDiscount || '';
-        $('cp-min').value = c.minOrder || '';
-        $('cp-uses').value = c.maxUses || '';
-        $('cp-per').value = c.perCustomer || '';
+        $('cp-value').value = c.type === 'freeship' ? '' : boxNum(c.value);
+        $('cp-max').value = boxNum(c.maxDiscount || '');
+        $('cp-min').value = boxNum(c.minOrder || '');
+        $('cp-uses').value = boxNum(c.maxUses || '');
+        $('cp-per').value = boxNum(c.perCustomer || '');
         $('cp-start').value = c.startsOn || '';
         $('cp-end').value = c.endsOn || '';
         $('cp-note').value = c.note || '';
@@ -4181,23 +4205,45 @@
         cpProducts = (c.products || []).slice();
         cpProductsNote();
         // (A coupon with limits opens them: admin review A22.)
-        $('cp-limits').open = Boolean(c.minOrder || c.maxUses || c.perCustomer || c.startsOn || c.endsOn || c.auto || c.categories.length || cpProducts.length);
-        $('cp-cancel').hidden = false;
+        $('cp-limits').open = Boolean(c.maxDiscount || c.minOrder || c.maxUses || c.perCustomer || c.startsOn || c.endsOn || c.auto || !c.active || c.note || c.categories.length || cpProducts.length);
         $('cp-form-title').textContent = t('cp.editTitle');
-        cpTypeChanged();
+        cpOpenForm();
         $('cp-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        $('cp-code').focus({ preventScroll: true });
       } else if (tog) {
         const c = find(tog.dataset.cpToggle);
-        await adminApi(`/api/admin/coupons/${encodeURIComponent(c.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ active: !c.active }) }); // (only the switch: QA 25 Nov)
-        renderCoupons((couponData = await adminApi('/api/admin/coupons')));
-      } else if (del && confirm(t('cp.confirmDelete', { code: find(del.dataset.cpDel).code }))) {
-        await adminApi(`/api/admin/coupons/${encodeURIComponent(del.dataset.cpDel)}`, { method: 'DELETE' });
-        renderCoupons((couponData = await adminApi('/api/admin/coupons')));
+        if (!c) return;
+        if (!c.active) return cpSetActive(c, true);
+        // (Pausing asks first, naming the coupon and what happens: owner's choice, 29 Nov.)
+        const go = await AdminCoupons.ask({ title: t('cp.pauseAsk', { code: c.code }), text: `${t('cp.pauseText')} ${cpUsedText(c)}`, ok: t('cp.pauseOk'), cancel: t('me.cancel') });
+        if (go === 'ok') await cpSetActive(c, false);
+      } else if (del) {
+        const c = find(del.dataset.cpDel);
+        if (!c) return;
+        const go = await AdminCoupons.ask({ title: t('cp.deleteAsk', { code: c.code }), text: `${t('cp.deleteText')} ${cpUsedText(c)}`, ok: t('cp.deleteOk'), danger: true, alt: c.active ? t('cp.pauseInstead') : '', cancel: t('me.cancel') });
+        if (go === 'alt') await cpSetActive(c, false);
+        else if (go === 'ok') {
+          try {
+            await adminApi(`/api/admin/coupons/${encodeURIComponent(c.id)}`, { method: 'DELETE' });
+            if ($('cp-id').value === c.id) resetCouponForm();
+            await loadCoupons();
+            toast(t('cp.deleted', { code: c.code }));
+          } catch (err) {
+            // Sent for Management's approval: the row now says it's waiting (so it isn't pressed again).
+            if (sentForApproval(err)) loadCoupons().catch(() => {});
+            else toast(err.message, 'error');
+          }
+        }
+      } else if (wd) {
+        const go = await AdminCoupons.ask({ title: t('cp.withdrawAsk'), text: t('cp.withdrawText', { code: wd.dataset.code || '' }), ok: t('cp.withdraw'), cancel: t('me.cancel') });
+        if (go !== 'ok') return;
+        await adminApi(`/api/admin/approvals/${encodeURIComponent(wd.dataset.cpWithdraw)}`, { method: 'DELETE' });
+        toast(t('cp.withdrawn'));
+        await loadCoupons();
+        loadSession().catch(() => {}); // (the count of my requests on the menu)
       }
     } catch (err) {
       toast(err.message, 'error');
-      // Sent for an owner's approval: the row now says it's waiting (so it isn't pressed again).
-      if (err && err.pending) adminApi('/api/admin/coupons').then((d) => renderCoupons((couponData = d))).catch(() => {});
     }
   });
 
