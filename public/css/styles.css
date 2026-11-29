@@ -2254,3 +2254,16 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
   [dir="rtl"] table.acc-table th:first-child, [dir="rtl"] table.acc-table td:first-child { box-shadow: -6px 0 8px -8px rgba(0, 0, 0, .35); }
 }
 .cp-limits { margin: 4px 0 12px; } .cp-limits > summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; align-items: center; } .cp-limits[open] > summary { margin-bottom: 8px; }
+/* The transfer's state on the order page (owner's approved screens, 28 Nov: QA #30). */
+.pay-state { margin: 10px 0; padding: 14px 16px; border: 1px solid #f3d38a; border-inline-start-width: 4px; border-radius: 12px; background: #fffaf0; }
+.pay-state h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.5; }
+.pay-state p { margin: 6px 0 0; line-height: 1.6; }
+.pay-state ol { margin: 6px 0 0; padding-inline-start: 20px; display: grid; gap: 10px; line-height: 1.6; }
+.pay-state.paid { border-color: #9fd8b3; background: #f2fbf5; }
+.pay-state.paid h3 { color: #15803d; }
+.pay-state.off { border-color: var(--line); background: #f4f5f7; }
+.pm-to { display: inline-block; margin-inline-start: 4px; }
+.pm-up { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.pm-up .btn { min-height: 44px; }
+.pm-picked { overflow-wrap: anywhere; }
+.pm-ref { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

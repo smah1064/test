@@ -68,7 +68,7 @@ function pages(srv, order, designId) {
     { name: 'home', url: '/', ready: () => document.querySelectorAll('#product-grid > *').length > 0 && Boolean(document.querySelector('[data-i18n="hm.b3.title"]').textContent) },
     { name: 'design', url: `/design?id=${encodeURIComponent(designId)}`, ready: () => !document.getElementById('dp-spin') || document.getElementById('dp-spin').hidden },
     { name: 'cart', url: '/cart', ready: () => Boolean(document.querySelector('#proof-ok:not([hidden])')) && Boolean(document.querySelector('[data-i18n="checkout.cod"]').textContent) },
-    { name: 'order', url: `/order?id=${order.id}&k=${order.key}`, ready: () => Boolean(document.querySelector('.pay-box')) },
+    { name: 'order', url: `/order?id=${order.id}&k=${order.key}`, ready: () => Boolean(document.querySelector('.pay-box, .pay-state')) },
     { name: 'invoice', url: `/invoice?id=${order.id}&k=${order.key}`, ready: () => Boolean(document.querySelector('.inv-pay-status')) },
     { name: 'photos', url: '/photos', ready: () => document.querySelectorAll('#ph-terms li').length > 0 },
     { name: 'editor', url: '/editor?product=mug', ready: () => Boolean(window.__editor && window.__editor.st && window.__editor.st.product) },
@@ -103,7 +103,7 @@ const EXPECT = {
       design: ['والدفع مقدّمًا وقت الطلب.', 'مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.'],
       cart: ['الدفع مقدّمًا وقت الطلب', 'مفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ادفع بالكارت أو فودافون كاش أو إنستاباي.', 'ضمان استرجاع الفلوس', 'لو القطعة مش زي التصميم'],
       // (Paid in advance: what to pay, where and "I've paid". QA #24 / #30.)
-      order: ['من فضلك ادفع', 'shop@instapay', 'أنا دفعت', 'ضمان استرجاع الفلوس', 'على واتساب أو الإيميل خلال ٧ أيام من ما الطلب يوصلك', 'تفاصيل الضمان'],
+      order: ['مستنيين تحويل', 'shop@instapay', 'بعتّ التحويل', 'ضمان استرجاع الفلوس', 'على واتساب أو الإيميل خلال ٧ أيام من ما الطلب يوصلك', 'تفاصيل الضمان'],
       invoice: ['الدفع مقدّمًا', 'المبلغ المطلوب'],
       photos: ['🧾 الدفع مقدّمًا وقت الطلب: كارت أو فودافون كاش أو إنستاباي'],
       editor: ['مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.'],
@@ -112,7 +112,7 @@ const EXPECT = {
       home: ['Delivered anywhere in Egypt.', 'Pay in advance', 'Pay when you order, nothing to pay the courier', 'You pay in advance when you order, by card, Vodafone Cash or InstaPay', 'Pay in advance', 'Card, Vodafone Cash or InstaPay', '7-day guarantee', 'Made again or your money back'],
       design: ['Pay when you order.', 'Guaranteed: if the piece doesn\'t match your design, we make it again free or give you your money back.'],
       cart: ['Pay when you order', 'Nothing to pay the courier when your order arrives.', 'Pay by card, Vodafone Cash or InstaPay.', 'Money-back guarantee', 'if the piece doesn\'t match the design'],
-      order: ['Please pay', 'shop@instapay', 'I\'ve paid', 'Money-back guarantee', 'on WhatsApp or by email within 7 days of delivery', 'Guarantee details'],
+      order: ['Waiting for your transfer of', 'shop@instapay', 'I have sent it', 'Money-back guarantee', 'on WhatsApp or by email within 7 days of delivery', 'Guarantee details'],
       invoice: ['Payment in advance', 'Amount due'],
       photos: ['🧾 Pay in advance, when you order: card, Vodafone Cash or InstaPay'],
       editor: ['Guaranteed: if the piece doesn\'t match your design, we make it again free or give you your money back.'],
@@ -192,12 +192,13 @@ for (const prepayOnly of [false, true]) {
           // A phone: no sideways scroll.
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${lang} ${p.name}: no sideways scroll`);
           if (p.name === 'order') {
-            // The payment box: today's red warning while off; calm (green) once paid in advance.
-            const box = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.pay-box')); return { border: s.borderTopColor, bg: s.backgroundColor, ok: document.querySelector('.pay-box').classList.contains('pay-box-ok') }; });
+            // The payment box: today's red warning while off; once paid in advance, the transfer's state in the owner's
+            // approved look (a calm yellow box while the transfer is awaited: QA #30).
+            const sel = prepayOnly ? '.pay-state' : '.pay-box';
+            const box = await page.evaluate((q) => { const el = document.querySelector(q); const s = getComputedStyle(el); return { border: s.borderTopColor, bg: s.backgroundColor, ok: el.classList.contains('pay-box-ok') }; }, sel);
             if (prepayOnly) {
-              assert.ok(box.ok, 'calm box');
               assert.notStrictEqual(box.border, 'rgb(202, 61, 26)', 'not the red warning');
-              assert.strictEqual(box.bg, 'rgb(238, 248, 241)', 'a light green');
+              assert.strictEqual(box.bg, 'rgb(255, 250, 240)', 'a calm light yellow');
             } else {
               assert.deepStrictEqual(box, { border: 'rgb(202, 61, 26)', bg: 'rgb(255, 240, 235)', ok: false }, 'as today');
             }

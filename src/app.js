@@ -375,6 +375,22 @@ function publicItem(item) {
 }
 
 /** `payment`: how the shop takes payment ({ prepayOnly }, src/payment-wording.js), for the order page's and invoice's wording. */
+const prepaidUnpaid = (o) => Boolean(o && o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid');
+/** What the customer sees of a payment: the amounts and states, never who on the team recorded them. */
+function customerPayment(p) {
+  if (!p) return p;
+  const got = Math.round(((p.received || []).reduce((n, r) => n + (Number(r.amount) || 0), 0)) * 100) / 100;
+  const due = Number(p.amount) || 0;
+  return {
+    method: p.method, status: p.status, ...(p.amount !== undefined ? { amount: p.amount } : {}),
+    ...(p.payTo ? { payTo: p.payTo } : {}), ...(p.dueAt ? { dueAt: p.dueAt } : {}), ...(p.paidAt ? { paidAt: p.paidAt } : {}), ...(p.holdHours ? { holdHours: p.holdHours } : {}),
+    ...(p.method && p.method !== 'cod' ? {
+      received: got, left: Math.max(0, Math.round((due - got) * 100) / 100), extra: Math.max(0, Math.round((got - due) * 100) / 100),
+      proofs: (p.proofs || []).length, notFound: p.notFound || null, ...(p.toCredit ? { toCredit: p.toCredit } : {}),
+    } : {}),
+    ...(p.claim ? { claim: { at: p.claim.at } } : {}),
+  };
+}
 function publicOrder(order, payment) {
   const c = order.customer;
   return {
@@ -391,9 +407,10 @@ function publicOrder(order, payment) {
     discount: order.discount || 0,
     coupon: order.coupon ? order.coupon.code : null,
     shipping: order.shipping,
-    delivery: order.delivery || null,
+    // Paid in advance and not paid yet: no firm day; it counts from the confirmed payment (owner, 28 Nov: QA #30).
+    delivery: order.delivery ? (prepaidUnpaid(order) ? { ...order.delivery, by: null, afterPayment: true } : order.delivery) : null,
     total: order.total,
-    payment: order.payment,
+    payment: customerPayment(order.payment),
     // Cancelled by the shop (no reason: that is the team's), and money given back (QA #9).
     cancelled: order.cancelled ? { at: order.cancelled.at } : null,
     refunded: round2((order.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0)),
@@ -734,6 +751,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     syncCatalog();
     next();
   });
+  // (Unpaid orders past their hold are cancelled before any order is read, with the latest data: expireUnpaid, QA #30.)
+  app.use(['/api/orders', '/api/admin/orders', '/api/admin/queue', '/api/account'], (req, res, next) => { try { expireUnpaid(); } catch (e) { /* the next request */ } next(); });
 
   // How the hosting proxy passes the visitor's address, logged for the first
   // few page visits after a restart (to set TRUST_PROXY to the right hop count).
@@ -4436,7 +4455,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // until it is marked paid; the customer can say they have paid (with the transfer's reference), and the team marks
   // it paid once the money is seen.
   const PAY_WAYS = ['wallet', 'instapay'];
-  const paySettings = () => ({ wallet: '', instapay: '', holdHours: 48, ...(store.db.paySettings || {}) });
+  const paySettings = () => ({ wallet: '', instapay: '', holdHours: 24, ...(store.db.paySettings || {}) }); // (24 hours for now: owner, 28 Nov)
   const isPrepaid = (o) => Boolean(o && o.payment && o.payment.method && o.payment.method !== 'cod');
   /** An order that must be paid before it is made: paid in advance and not paid yet. */
   const waitsForPayment = (o) => isPrepaid(o) && o.payment.status !== 'paid';
@@ -4448,7 +4467,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const to = way === 'wallet' ? st.wallet : st.instapay;
     if (!to) throw new HttpError(409, 'payWayOff');
     const now = Date.now();
-    return { method: way, status: 'awaiting', amount: total, payTo: to, dueAt: new Date(now + (Number(st.holdHours) || 48) * 3600e3).toISOString() };
+    return { method: way, status: 'awaiting', amount: total, payTo: to, holdHours: Number(st.holdHours) || 24, received: [], proofs: [], dueAt: new Date(now + (Number(st.holdHours) || 24) * 3600e3).toISOString() };
   }
   function customerOrderFor(req, id) {
     const order = UUID_RE.test(String(id || '')) && store.getOrder(id);
@@ -4800,6 +4819,167 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.locals.summary = enAr('Payment details changed', 'بيانات الدفع اتغيرت');
     res.json(paySettings());
   });
+
+  // ---------- Transfers checked by the shop (owner's decisions, 28 Nov: QA #30, comments 1 and 2) ----------
+  // The customer uploads a screenshot of the transfer; the shop types the amount that arrived and confirms it once
+  // more (it can't be corrected afterwards; who confirmed is kept). The amounts add up: less than the total leaves the
+  // order waiting, with a fresh hold from the first payment; the total or more makes it paid, the extra goes to the
+  // customer's wallet. A team member's entry more than 5% over the amount due waits for Management under Approvals,
+  // and nothing counts until then. An order not paid when its hold ends cancels itself; a part payment then becomes
+  // credit. The wallet is kept by mobile number.
+  const OVER_LIMIT = 0.05;
+  const holdMs = () => (Number(paySettings().holdHours) || 24) * 3600e3;
+  const receivedOf = (o) => round2(((o.payment && o.payment.received) || []).reduce((n, r) => n + (Number(r.amount) || 0), 0));
+  const walletKey = (phone) => normalizeEgyptMobile(phone) || null;
+  /** Credit added to (or taken from) a customer's wallet, inside store.mutate. */
+  function walletMove(db, phone, amount, why, extra = {}) {
+    const key = walletKey(phone);
+    if (!key || !amount) return null;
+    db.wallets = db.wallets || {};
+    const w = db.wallets[key] || (db.wallets[key] = { balance: 0, entries: [] });
+    w.balance = round2(w.balance + amount);
+    w.entries.push({ id: crypto.randomBytes(6).toString('hex'), amount: round2(amount), at: new Date().toISOString(), why, ...extra });
+    if (w.entries.length > 200) w.entries = w.entries.slice(-200);
+    return w;
+  }
+  const walletOf = (phone) => { const k = walletKey(phone); return (k && (store.db.wallets || {})[k]) || { balance: 0, entries: [] }; };
+  /** The amount typed in the dashboard: a number above 0, at most 1,000,000. */
+  const paidAmount = (v) => {
+    const n = Number(String(v == null ? '' : v).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''));
+    if (!Number.isFinite(n) || n <= 0 || n > 1e6) throw new HttpError(400, 'badAmount');
+    return round2(n);
+  };
+  function paymentCheck(o, amount, { reopen = false } = {}) {
+    if (!isPrepaid(o)) throw new HttpError(409, 'notWaitingPayment');
+    if (o.payment.status === 'paid') throw new HttpError(409, 'alreadyPaid');
+    if (o.cancelled && !reopen) throw new HttpError(409, 'orderCancelled');
+    return round2(receivedOf(o) + amount);
+  }
+  /** Over 5% above the amount due, counting what came before. */
+  const overLimit = (o, amount) => round2(receivedOf(o) + amount) > round2(Number(o.payment.amount) * (1 + OVER_LIMIT));
+  /** Records an amount that arrived (inside store.mutate); returns what it did. */
+  function recordPayment(o, amount, req, { reopen = false } = {}) {
+    paymentCheck(o, amount, { reopen });
+    const now = new Date();
+    if (o.cancelled && reopen) { o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].slice(-5); delete o.cancelled; }
+    const p = o.payment;
+    p.received = [...(p.received || []), { amount, at: now.toISOString(), by: req.adminWho ? req.adminWho.id : null, name: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) }];
+    p.notFound = null;
+    const got = receivedOf(o);
+    const due = round2(Number(p.amount) || 0);
+    if (got + 0.004 >= due) {
+      p.status = 'paid';
+      p.paidAt = now.toISOString();
+      // The delivery date counts from the confirmed payment (owner, 28 Nov).
+      if (o.delivery) o.delivery = { ...o.delivery, ...deliveryFor(o.delivery.speed, now), ...(o.delivery.sampleDays ? { sampleDays: o.delivery.sampleDays } : {}), fromPayment: true };
+      const extra = round2(got - due);
+      if (extra > 0) walletMove(store.db, o.customer && o.customer.phone, extra, 'overpaid', { orderNo: o.number });
+      return { status: 'paid', extra: extra > 0 ? extra : 0 };
+    }
+    p.status = 'partial';
+    // A fresh hold from the first payment (owner, 28 Nov).
+    p.dueAt = new Date(Date.parse(p.received[0].at) + holdMs()).toISOString();
+    return { status: 'partial', left: round2(due - got) };
+  }
+  // A transfer's screenshot from the customer's order page (an image, made a JPEG here; ten at most per order).
+  app.post('/api/orders/:id/proof', express.raw({ type: ['image/*', 'application/octet-stream'], limit: '12mb' }), asyncRoute(async (req, res) => {
+    let order = customerOrderFor(req, req.params.id);
+    if (!waitsForPayment(order) || order.cancelled) throw new HttpError(409, 'notWaitingPayment');
+    if (!Buffer.isBuffer(req.body) || req.body.length < 100) throw new HttpError(400, 'badImage');
+    if ((order.payment.proofs || []).length >= 10) throw new HttpError(429, 'tooManyProofs');
+    let jpg;
+    try {
+      jpg = await sharp()(req.body, { limitInputPixels: 60e6 }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+    } catch (e) { throw new HttpError(400, 'badImage'); }
+    let n = 0;
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      if (!waitsForPayment(o) || o.cancelled) throw new HttpError(409, 'notWaitingPayment');
+      o.payment.proofs = o.payment.proofs || [];
+      n = o.payment.proofs.length + 1;
+      const dir = path.join(dataDir, 'payproofs', o.id);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, `${n}.jpg`), jpg);
+      o.payment.proofs.push({ n, at: new Date().toISOString() });
+      o.payment.notFound = null;
+      if (o.payment.status === 'awaiting') o.payment.status = 'checking';
+      order = o;
+    });
+    // Management is told a transfer waits, like a new order (owner, 28 Nov).
+    notify.transferWaiting(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] transfer', e.message));
+    res.json(customerOrder(order, PAYMENT));
+  }));
+  app.get('/api/admin/orders/:orderId/proofs/:n', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    const order = orderFor(req);
+    const n = Number(req.params.n);
+    if (!Number.isInteger(n) || !(order.payment && (order.payment.proofs || []).some((x) => x.n === n))) throw new HttpError(404, 'notFound');
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(path.join(dataDir, 'payproofs', order.id, `${n}.jpg`));
+  });
+  // The amount that arrived (confirmed in the page first). Over 5% by a team member: Approvals (APPROVAL_CHECKS).
+  app.post('/api/admin/orders/:orderId/payments', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
+    const b = req.body || {};
+    const amount = paidAmount(b.amount);
+    let order = orderFor(req);
+    let out;
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      out = recordPayment(o, amount, req, { reopen: b.reopen === true });
+      order = o;
+    });
+    res.locals.summary = enAr(`Recorded EGP ${amount} for order #${order.number}`, `سجّل ${amount} ج.م. للطلب #${order.number}`);
+    res.json({ ...out, payment: order.payment, received: receivedOf(order) });
+  });
+  app.post('/api/admin/orders/:orderId/payments/not-found', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
+    let order = orderFor(req);
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      if (!waitsForPayment(o) || o.cancelled) throw new HttpError(409, 'notWaitingPayment');
+      o.payment.notFound = new Date().toISOString();
+      if (o.payment.status === 'checking') o.payment.status = receivedOf(o) ? 'partial' : 'awaiting';
+      order = o;
+    });
+    res.locals.summary = enAr(`Transfer not found yet for order #${order.number}`, `التحويل لسه ما وصلش للطلب #${order.number}`);
+    res.json({ payment: order.payment });
+  });
+  // The customer's wallet, by mobile (Customers tab); only Management adds or corrects credit by hand (owner, 28 Nov).
+  app.get('/api/admin/wallets/:phone', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    if (!walletKey(req.params.phone)) throw new HttpError(400, 'badPhone');
+    res.json(walletOf(req.params.phone));
+  });
+  app.post('/api/admin/wallets/:phone', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    if (!walletKey(req.params.phone)) throw new HttpError(400, 'badPhone');
+    const n = Number(String(b.amount == null ? '' : b.amount).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.-]/g, ''));
+    if (!Number.isFinite(n) || !n || Math.abs(n) > 1e6) throw new HttpError(400, 'badAmount');
+    const note = shortText(b.note, 200);
+    if (!note) throw new HttpError(400, 'walletNoteNeeded');
+    let w;
+    store.mutate((db) => {
+      const cur = walletOf(req.params.phone);
+      if (round2(cur.balance + n) < 0) throw new HttpError(409, 'walletBelowZero');
+      w = walletMove(db, req.params.phone, n, 'manual', { note, name: whoName(req), ...(b.orderId && UUID_RE.test(String(b.orderId)) ? { orderId: b.orderId } : {}) });
+    });
+    res.locals.summary = enAr(`Wallet ${req.params.phone}: ${n > 0 ? '+' : ''}${n} (${note})`, `المحفظة ${req.params.phone}: ${n > 0 ? '+' : ''}${n} (${note})`);
+    res.json(w);
+  });
+  /** Unpaid orders whose hold has ended cancel themselves; a part payment becomes credit (owner, 28 Nov). */
+  function expireUnpaid() {
+    const now = Date.now();
+    const due = store.listOrders().filter((o) => isPrepaid(o) && !o.cancelled && o.payment.status !== 'paid' && o.payment.dueAt && Date.parse(o.payment.dueAt) < now);
+    if (!due.length) return;
+    store.mutate((db) => {
+      for (const x of due) {
+        const o = store.getOrder(x.id);
+        if (!o || o.cancelled || o.payment.status === 'paid' || Date.parse(o.payment.dueAt) >= now) continue;
+        o.cancelled = { at: new Date().toISOString(), by: 'system', reason: 'notPaid', auto: true };
+        o.payment.status = 'expired';
+        const part = receivedOf(o);
+        if (part > 0) { walletMove(db, o.customer && o.customer.phone, part, 'partNotCompleted', { orderNo: o.number }); o.payment.toCredit = part; }
+      }
+    });
+  }
+  if (cleanupEvery) setInterval(() => { try { expireUnpaid(); } catch (e) { console.warn('[expire unpaid]', e.message); } }, 5 * 60e3).unref();
 
   // ---------- After a guest order: keep it on a new account (owner's OK, UX item 8, 26 Nov) ----------
   // The order page offers "Save your orders": the order's own name, mobile and email, and a password typed there.
@@ -6720,6 +6900,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   /** The checks a change can fail before it reaches the owner (so the team member hears now, not later). */
   const APPROVAL_CHECKS = {
+    // A payment typed by a team member: up to 5% over the amount due it counts at once; more waits for Management,
+    // and nothing counts until then (owner, 28 Nov: QA #30).
+    'POST /api/admin/orders/:orderId/payments': (req) => {
+      const b = req.body || {};
+      const amount = paidAmount(b.amount);
+      const order = orderFor(req);
+      paymentCheck(order, amount, { reopen: b.reopen === true });
+      if (overLimit(order, amount)) {
+        req.body = { amount, ...(b.reopen === true ? { reopen: true } : {}) };
+        return { extra: { overLimit: true } };
+      }
+      let out;
+      let o2;
+      store.mutate(() => { const o = store.getOrder(order.id); out = recordPayment(o, amount, req, { reopen: b.reopen === true }); o2 = o; });
+      return { answer: { ...out, payment: o2.payment, received: receivedOf(o2) } };
+    },
     // (The shop's edit: checked now, so a stale or empty one is refused at once; the design is kept as it is.)
     'POST /api/admin/items/:itemId/shop-edit/print': (req) => {
       shopEditCheck(req);
@@ -7633,9 +7829,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ printing, waiting, toShip, counts, awaitingPayment });
   });
 
+  /** A team member's over-5% payment waiting for Management under Approvals (it counts only once approved). */
+  const paymentWaitingFor = (o) => {
+    const a = (store.db.approvals || []).find((x) => x.status === 'pending' && x.action === 'POST /api/admin/orders/:orderId/payments' && String(x.path || '').includes(`/orders/${o.id}/`));
+    return a ? { id: a.id, at: a.at, by: a.by && a.by.name, amount: a.body && a.body.amount } : null;
+  };
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
     const orders = [...store.listOrders()].reverse().map((o) => ({
       ...publicOrder(o, PAYMENT),
+      // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
+      payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
+      delivery: o.delivery || null,
       customer: adminCustomer(o.customer),
       items: o.items.map((item, i) => adminItem(o, item, i)),
       notifications: o.notifications || null,

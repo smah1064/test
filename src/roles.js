@@ -89,6 +89,13 @@ const ROUTES = {
   'POST /api/admin/orders/:orderId/cancel': { perm: 'orders.work', approve: true, limit: '2kb', label: L('Cancel an order', 'إلغاء طلب') },
   'POST /api/admin/orders/:orderId/uncancel': { perm: 'owner-only', label: L('Bring back a cancelled order', 'رجوع طلب ملغي') },
   'POST /api/admin/orders/:orderId/refunds': { perm: 'payments', approve: true, limit: '2kb', label: L('Refund', 'استرجاع فلوس') },
+  // Transfers (owner's decisions, 28 Nov: QA #30): the amount that arrived (a team member's more than 5% over waits for
+  // Management: APPROVAL_CHECKS), "not received yet", the customer's screenshots; the wallet, credit by hand Management's.
+  'POST /api/admin/orders/:orderId/payments': { perm: 'payments', approve: true, limit: '1kb', label: L('Recorded a payment', 'سجّل دفعة') },
+  'POST /api/admin/orders/:orderId/payments/not-found': { perm: 'payments', label: L('Transfer not found yet', 'التحويل لسه ما وصلش') },
+  'GET /api/admin/orders/:orderId/proofs/:n': { perm: 'payments' },
+  'GET /api/admin/wallets/:phone': { perm: 'customers.view' },
+  'POST /api/admin/wallets/:phone': { perm: 'owner-only', limit: '2kb', label: L('Customer credit changed', 'رصيد عميل اتغيّر') },
   'POST /api/admin/orders/:orderId/notes': { perm: 'orders.view', limit: '2kb', label: L('Note on an order', 'ملاحظة على طلب') },
   'POST /api/admin/items/:itemId/redraw': { perm: 'production', label: L('Redrew a book', 'أعاد رسم كتاب') },
   'PATCH /api/admin/items/:itemId': { perm: 'production', label: L('Job status', 'حالة الشغل') },

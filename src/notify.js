@@ -441,6 +441,33 @@ async function rightsRequest(t, { origin } = {}) {
   return result;
 }
 
+/** A transfer's screenshot came in: Management is told, like a new order (owner, 28 Nov: QA #30). */
+async function transferWaiting(order, { origin } = {}) {
+  const cfg = config();
+  const st = status();
+  const lang = cfg.adminLang;
+  const base = cfg.siteUrl || origin || '';
+  const p = order.payment || {};
+  const way = p.method === 'wallet' ? (lang === 'en' ? 'Vodafone Cash' : 'فودافون كاش') : (lang === 'en' ? 'InstaPay' : 'إنستاباي');
+  const text = [
+    lang === 'en' ? `💸 Transfer to check: order ${custNo(order.number, lang)}` : `💸 تحويل محتاج مراجعة: الطلب ${custNo(order.number, lang)}`,
+    `${lang === 'en' ? 'Amount due' : 'المطلوب'}: ${money(p.amount, lang)} · ${way}`,
+    `${lang === 'en' ? 'Customer' : 'العميل'}: ${(order.customer && order.customer.name) || ''}`,
+    base ? `${lang === 'en' ? 'Dashboard → All orders' : 'لوحة التحكم ← كل الطلبات'}: ${base}/admin` : '',
+  ].filter(Boolean).join('\n');
+  const subject = lang === 'en' ? `ebda3 · Transfer to check (${order.number})` : `إبداع · تحويل محتاج مراجعة (${order.number})`;
+  const result = {};
+  const run = async (key, enabled, fn) => {
+    if (!enabled) { result[key] = 'off'; return; }
+    try { await fn(); result[key] = 'sent'; } catch (e) { result[key] = 'failed'; console.warn(`[notify] ${key} (transfer) failed: ${e.message}`); }
+  };
+  await Promise.all([
+    run('adminWhatsApp', st.adminWhatsApp, () => sendWhatsApp(cfg, text)),
+    run('adminEmail', st.adminEmail, () => sendEmail(cfg, cfg.adminEmail, subject, `<pre dir="auto" style="font:14px/1.5 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>`, text)),
+  ]);
+  return result;
+}
+
 /** A test message to the admin on every configured admin channel. */
 async function adminTest() {
   const cfg = config();
@@ -628,4 +655,4 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
   }
 }
 
-module.exports = { itemLine, orderLink, payNowText, status, orderPlaced, orderShipped, proofMessage, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+module.exports = { itemLine, orderLink, payNowText, status, transferWaiting, orderPlaced, orderShipped, proofMessage, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
