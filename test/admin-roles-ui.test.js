@@ -339,7 +339,9 @@ test('number boxes: a smallest amount under 1 says "above 0", and a largest amou
   assert.strictEqual(numProblem(box('0', '1')), 'Type 1 or more');
   assert.match(read('admin.html'), /id="exp-amount" data-num data-min="0\.01" data-max="10000000"/);
   // The server's refusal is said, not only written in the small line next to the button.
-  assert.match(ADMIN, /\$\('exp-msg'\)\.textContent = err\.message;\n\s+if \(sentForApproval\(err\)\) return;\n\s+toast\(err\.message, 'error'\);/);
+  // (Accounts: js/admin-accounts.js since stage 3 of the redesign, #67. Sent for approval, the expense shows in the
+  // list as waiting for Management and the form is free again; any other refusal is said out loud too.)
+  assert.match(read('js/admin-accounts.js'), /\$\('exp-msg'\)\.textContent = err\.message;\n[\s\S]*?if \(H\.sentForApproval\(err\)\) \{[\s\S]*?return;\n\s+\}\n\s+H\.toast\(err\.message, 'error'\);/);
 });
 
 // QA #12 (28 Nov): an embroidery job in Review showed no stitch preview, stitch facts or DST until approved.

@@ -66,9 +66,11 @@ test('the review count and the print-queue notice come in all four forms, withou
 test('expense dates are shown as days, not YYYY-MM-DD', () => {
   const S = strings();
   assert.ok(S['acc.periodDays'] && /\{from\}/.test(S['acc.periodDays'][1]) && /\{to\}/.test(S['acc.periodDays'][1]));
-  const src = read('js/admin.js');
-  assert.doesNotMatch(src, /<td>\$\{esc\(e\.date\)\}<\/td>/, 'the expense list formats its dates');
-  assert.match(src, /<td>\$\{esc\(day\(e\.date, true\)\)\}<\/td>/);
+  // (Accounts: js/admin-accounts.js since stage 3 of the redesign, #67: «الأحد، ١٥ نوفمبر», the year when it isn't this one.)
+  const src = read('js/admin-accounts.js');
+  assert.doesNotMatch(src, /\$\{esc\(e\.date\)\}/, 'the expense list formats its dates');
+  assert.match(src, /<span class="acc-date">\$\{esc\(longDay\(e\.date\)\)\}<\/span>/);
+  assert.match(src, /weekday: 'long', day: 'numeric', month: 'long', \.\.\.\(year \? \{ year: 'numeric' \} : \{\}\), timeZone: 'UTC'/);
 });
 
 test('review history: every step the server records has its own words in both languages (no raw "revised")', () => {

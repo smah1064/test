@@ -216,6 +216,7 @@
     if (window.AdminUploads) AdminUploads.reset();
     if (window.AdminRights) AdminRights.reset();
     if (window.AdminFinance) AdminFinance.reset();
+    if (window.AdminAccounts) AdminAccounts.reset();
     if (window.AdminProblems) AdminProblems.reset();
     if (window.AdminGifts) AdminGifts.reset();
     cashPlacesList = null;
@@ -279,7 +280,7 @@
   }
   const roleNames = (roles) => roles.map((r) => t('role.' + r)).join(POD.lang === 'ar' ? '، ' : ', ');
   /** Parts of the page (admin.html) that change things, and the permission each needs. */
-  const STATIC_PERMS = [['lib-add', 'library.edit'], ['house-form', 'houses.edit'], ['cp-form', 'coupons.edit'], ['acc-exp-form', 'expenses.edit'], ['acc-ship-save', 'costs.edit'], ['notify-card', 'settings']];
+  const STATIC_PERMS = [['lib-add', 'library.edit'], ['house-form', 'houses.edit'], ['cp-form', 'coupons.edit'], ['notify-card', 'settings']];
   /**
    * The tabs this person may use (the others are hidden), who is signed in ("Mostafa · Catalogue"), the emergency
    * owner login's warning, and the parts of the screens that need a permission to change things.
@@ -309,13 +310,7 @@
     applyShell(name);
     // Forms that change things: only for those who may (the shop's shipping cost: seen by all of Accounts).
     for (const [id, perm] of STATIC_PERMS) $(id).hidden = !can(perm);
-    $('acc-ship-cost').disabled = !can('costs.edit');
     // (Reset links are the owners': the team's help says who makes one.)
-    const prHelp = $('acc-prices-help');
-    if (prHelp) {
-      prHelp.dataset.i18n = can('prices.edit') ? 'acc.pricesHelp' : 'acc.pricesHelpTeam';
-      prHelp.textContent = t(prHelp.dataset.i18n);
-    }
     const cuHelp = $('cu-help');
     if (cuHelp) {
       cuHelp.dataset.i18n = can('customers.contact') ? 'cu.help' : 'cu.helpTeam';
@@ -516,11 +511,8 @@
     else if (at === 'search') focus($('of-q'));
     else if (at === 'new' && g.tab === 'coupons') focus($('cp-form') && $('cp-form').querySelector('input, select'));
     else if (at === 'new' && g.tab === 'products') { const b = document.querySelector('[data-pm-act="new"]'); if (b) b.click(); }
-    else if (at === 'prices' || at === 'expense') {
-      const b = document.querySelector(`[data-acc-view="${at === 'prices' ? 'prices' : 'expenses'}"]`);
-      if (b) b.click();
-      if (at === 'expense') focus($('acc-exp-form') && $('acc-exp-form').querySelector('input, select'));
-    } else if ((at === 'new' || at === 'zip') && g.tab === 'library') {
+    else if ((at === 'prices' || at === 'expense') && window.AdminAccounts) await AdminAccounts.open(at === 'prices' ? 'prices' : 'expenses', { form: at === 'expense' });
+    else if ((at === 'new' || at === 'zip') && g.tab === 'library') {
       const fold = $('lib-adds');
       if (fold) { fold.open = true; (at === 'zip' && $('lib-up').innerHTML.trim() ? $('lib-up') : fold).scrollIntoView({ block: 'start' }); }
     }
@@ -560,6 +552,11 @@
   /** Open a screen (side menu, phone bar, the More sheet, Today's cards, the search box): true once it is drawn. */
   async function openTab(next) {
     if (tab === 'products' && next !== 'products' && window.AdminProducts && AdminProducts.busy() && !confirm(t('pm.leaveConfirm'))) return false;
+    // Prices typed in Accounts and not saved: asked in the page before leaving (admin review A2).
+    if (tab === 'accounts' && next !== 'accounts' && window.AdminAccounts && !(await AdminAccounts.mayLeave())) {
+      document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
+      return false;
+    }
     showTab(next);
     if (tab !== next) return false;
     try {
@@ -572,11 +569,6 @@
   }
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { openTab(b.dataset.tab); }));
   function showTab(next) {
-    // Prices typed in Accounts and not saved: asked before leaving (admin review A2).
-    if (tab === 'accounts' && next !== 'accounts' && unsavedIds().length && !confirm(t('acc.leaveUnsaved'))) {
-      document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
-      return;
-    }
     // (Another screen: a job's card or an order open beside this one closes.)
     if (panel.kind && next !== tab) closePanel();
     tab = next;
@@ -3246,7 +3238,7 @@
       renderQueue((lastQueue = q));
     } else if (tab === 'review') await loadReview();
     else if (tab === 'houses') renderHouses((housesData = await adminApi('/api/admin/houses')));
-    else if (tab === 'accounts') await refreshAccounts({ auto: true });
+    else if (tab === 'accounts' && window.AdminAccounts) await AdminAccounts.show({ auto });
     else if (tab === 'coupons') renderCoupons((couponData = await adminApi('/api/admin/coupons')));
     else if (tab === 'customers') await loadCustomers();
     else if (tab === 'preview') await AdminPreview.show();
@@ -3305,7 +3297,7 @@
     if (tab === 'library' && lastLibrary) renderLibrary(lastLibrary);
     if (tab === 'library') AdminUploads.onLang();
     if (tab === 'houses' && housesData) renderHouses(housesData);
-    if (tab === 'accounts') renderAccounts();
+    if (tab === 'accounts' && window.AdminAccounts) AdminAccounts.onLang();
     if (tab === 'coupons' && couponData) renderCoupons(couponData);
     if (tab === 'customers' && customerData) renderCustomers(customerData);
     if (tab === 'staff') AdminStaff.onLang();
@@ -3436,590 +3428,10 @@
     }
   });
 
-  // ---------- Accounts: profit, prices & costs, expenses ----------
-  const acc = { view: 'overview', period: 'month', from: '', to: '', report: null, pricing: null, openOrders: new Set(), openSizes: new Set(), edits: {}, typed: {}, shipTyped: false };
-  // The shop's day is Cairo's, whatever the admin's computer clock says (periods, the CSV name, today's date).
+  // ---------- Accounts: js/admin-accounts.js (stage 3 of the redesign, #67) ----------
+  // The shop's day is Cairo's, whatever the admin's computer clock says (coupons' dates, the queue's late jobs).
   const CAIRO_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
   const ymd = (d) => CAIRO_DAY.format(d);
-  function periodRange(p) {
-    const today = ymd(new Date());
-    const [Y, M] = today.split('-').map(Number);
-    const p2 = (n) => String(n).padStart(2, '0');
-    if (p === 'month') return [`${Y}-${p2(M)}-01`, today];
-    if (p === 'lastMonth') {
-      const [ly, lm] = M === 1 ? [Y - 1, 12] : [Y, M - 1];
-      return [`${ly}-${p2(lm)}-01`, `${ly}-${p2(lm)}-${p2(new Date(Date.UTC(ly, lm, 0)).getUTCDate())}`];
-    }
-    if (p === 'year') return [`${Y}-01-01`, today];
-    if (p === 'custom') return [acc.from, acc.to];
-    return ['', ''];
-  }
-  const rangeQuery = () => { const [f, to] = periodRange(acc.period); return `from=${encodeURIComponent(f || '')}&to=${encodeURIComponent(to || '')}`; };
-  /** The custom period's start is after its end (QA 25 Nov: every total just read 0). */
-  const rangeBackwards = () => acc.period === 'custom' && Boolean(acc.from && acc.to) && acc.from > acc.to;
-  const cls = (n) => (n < 0 ? 'neg' : n > 0 ? 'pos' : '');
-  async function refreshAccounts({ auto = false } = {}) {
-    // The 15-second refresh doesn't redraw while the admin is typing a price or a cost.
-    const a = document.activeElement;
-    if (auto && a && a.closest && a.closest('#tab-accounts') && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && (acc.report || acc.pricing)) return;
-    // (Also on the first automatic load: the tab opened with these boxes empty until a period was pressed, and Save
-    // then asked for a number: admin review fault 2, QA #43.)
-    if (!auto || !$('dlvp-flat').value) loadDeliveryPrices();
-    if (!auto || ($('acc-pay') && !$('acc-pay').dataset.loaded)) { if ($('acc-pay')) $('acc-pay').dataset.loaded = '1'; loadPaySettings(); }
-    if (acc.view === 'prices') acc.pricing = await adminApi('/api/admin/pricing');
-    else {
-      acc.report = await adminApi(`/api/admin/accounts?${rangeQuery()}`);
-      if (!acc.pricing) acc.pricing = await adminApi('/api/admin/pricing');
-    }
-    renderAccounts();
-  }
-  function renderAccounts(opts) {
-    $('acc-overview').hidden = acc.view !== 'overview';
-    $('acc-prices').hidden = acc.view !== 'prices';
-    $('acc-expenses').hidden = acc.view !== 'expenses';
-    document.querySelectorAll('[data-acc-view]').forEach((b) => b.classList.toggle('active', b.dataset.accView === acc.view));
-    if (acc.view === 'prices') renderPrices();
-    else if (acc.report) { renderOverview(opts); renderExpenses(); }
-  }
-  // The real-cost boxes of the orders: saving one never redraws a box the admin is typing in (QA: the
-  // second order got the "1" of "130"). Until the admin leaves the boxes, the totals, the order rows and
-  // the other boxes follow in place; the full table once nothing is typed or still saving.
-  const COST_BOX = '[data-acc-item-cost], [data-acc-ship]';
-  let costSaving = 0;
-  const typingCost = () => {
-    const a = document.activeElement;
-    return !!(a && a.matches && a.matches(COST_BOX) && $('acc-orders').contains(a));
-  };
-  function updateOrdersInPlace() {
-    const box = $('acc-orders');
-    const shown = [...box.querySelectorAll('[data-acc-order]')].map((b) => b.dataset.accOrder);
-    // Orders came or went: that waits for the full table.
-    if (shown.join() !== acc.report.orders.map((o) => o.id).join()) return;
-    const a = document.activeElement;
-    for (const o of acc.report.orders) {
-      const main = box.querySelector(`[data-acc-order="${CSS.escape(o.id)}"]`).closest('tr');
-      const tmp = document.createElement('tbody');
-      tmp.innerHTML = orderRow(o);
-      const [newMain, newDetail] = tmp.rows;
-      const oldDetail = main.nextElementSibling && main.nextElementSibling.classList.contains('acc-detail') ? main.nextElementSibling : null;
-      if (!!oldDetail !== !!newDetail) return;
-      main.replaceWith(newMain);
-      if (!oldDetail) continue;
-      if (!oldDetail.contains(a)) { oldDetail.replaceWith(newDetail); continue; }
-      // The line being typed in keeps its box; its words (estimate or real) follow.
-      const olds = [...oldDetail.querySelectorAll('.acc-cost-line')];
-      const news = [...newDetail.querySelectorAll('.acc-cost-line')];
-      if (olds.length !== news.length) return;
-      olds.forEach((ol, n) => {
-        if (!ol.contains(a)) return ol.replaceWith(news[n]);
-        [...ol.children].forEach((c, k) => { if (!c.contains(a) && news[n].children[k]) c.replaceWith(news[n].children[k].cloneNode(true)); });
-      });
-    }
-  }
-  function renderOverview({ keepBoxes = false } = {}) {
-    const r = acc.report;
-    const tt = r.totals;
-    $('acc-periods').innerHTML = ['month', 'lastMonth', 'year', 'all', 'custom']
-      .map((p) => `<button class="chip ${acc.period === p ? 'active' : ''}" data-acc-period="${p}" type="button">${esc(t('acc.period.' + p))}</button>`).join('');
-    $('acc-custom').hidden = acc.period !== 'custom';
-    // Custom days the wrong way round: say so (and offer to swap them), not just zeros everywhere.
-    $('acc-range-msg').hidden = !rangeBackwards();
-    $('acc-missing').hidden = !tt.missingCosts;
-    $('acc-missing').textContent = POD.plural('acc.missing', tt.missingCosts);
-    const tile = (label, value, extra, c = '') => `<div class="card stat acc-stat ${c}"><b>${esc(value)}</b><span>${esc(label)}</span>${extra ? `<small class="muted">${esc(extra)}</small>` : ''}</div>`;
-    // Paid first (admin review A11); profit grey and "about" while products have no costs.
-    const rough = tt.missingCosts > 0;
-    $('acc-stats').innerHTML = [
-      tile(t('acc.paid'), money(tt.paid || 0), t('acc.unpaid', { v: money(tt.unpaid || 0) })),
-      ...(tt.refundDue > 0 ? [tile(t('acc.refundDue'), money(tt.refundDue), t('acc.refundDueSub'), 'neg')] : []),
-      tile(t('acc.revenue'), money(tt.revenue), [listed(t('acc.revenueSub', { orders: POD.num(tt.orders), items: POD.num(tt.items) })),
-        // (Refunds taken off it and the orders cancelled in the period, said where the revenue is. QA #52.)
-        tt.refunds > 0 ? t('acc.refundsOff', { v: money(tt.refunds) }) : '', tt.cancelled > 0 ? POD.plural('acc.cancelledCount', tt.cancelled) : ''].filter(Boolean).join(SEP())),
-      tile(t('acc.itemCost'), money(tt.itemCost), t('acc.itemCostSub')),
-      // (Gifts from Management: what they cost, already in the cost above, so in the profit once. Gifts release 1.)
-      ...(tt.giftCount ? [tile(t('acc.gifts'), money(tt.gifts), t('acc.giftsSub', { gifts: POD.plural('acc.giftN', tt.giftCount), orders: POD.plural('cu.orderCount', new Set((r.gifts || []).map((g) => g.number)).size) }))] : []),
-      tile(t('acc.shippingCost'), money(tt.shippingCost), t('acc.shipCharged', { v: money(tt.shippingCharged) })),
-      tile(t('acc.grossProfit'), money(tt.grossProfit), [t('acc.margin', { v: POD.num(tt.margin) }), rough ? t('acc.rough') : ''].filter(Boolean).join(SEP()), rough ? 'rough' : cls(tt.grossProfit)),
-      // (Expenses already in the orders' costs: paid, shown, not taken off the profit again. Owner, 29 Nov.)
-      tile(t('acc.expensesTotal'), money(tt.expenses), tt.expensesInOrders > 0 ? t('acc.expInOrders', { v: money(tt.expensesInOrders) }) : ''),
-      // (Losses and fees: materials spoiled or short, cancelled orders already made, fees, cash differences. Review, 29 Nov.)
-      ...(tt.otherCosts ? [tile(t('acc.otherCosts'), money(tt.otherCosts), [
-        tt.stockLosses ? t('acc.oc.stock', { v: money(tt.stockLosses) }) : '',
-        tt.cancelledCosts ? t('acc.oc.cancelled', { v: money(tt.cancelledCosts) }) : '',
-        tt.fees ? t('acc.oc.fees', { v: money(tt.fees) }) : '',
-        tt.cashDiff ? t(tt.cashDiff < 0 ? 'acc.oc.cashShort' : 'acc.oc.cashOver', { v: money(Math.abs(tt.cashDiff)) }) : '',
-      ].filter(Boolean).join(SEP()))] : []),
-      tile(t('acc.netProfit'), money(tt.netProfit), [tt.otherIncome ? t('acc.oc.income', { v: money(tt.otherIncome) }) : '', rough ? t('acc.rough') : ''].filter(Boolean).join(SEP()), rough ? 'rough' : cls(tt.netProfit)),
-      // (Paying in advance: the money that arrived, what is still due, and what store credit paid. QA #70.)
-      POD.payment.prepayOnly
-        ? tile(t('acc.collectedPrepay'), money(tt.collected), [t('acc.pendingPrepay', { v: money(tt.pending) }), tt.creditUsed > 0 ? t('acc.creditUsed', { v: money(tt.creditUsed) }) : ''].filter(Boolean).join(SEP()))
-        : tile(t('acc.collected'), money(tt.collected), t('acc.pending', { v: money(tt.pending) })),
-    ].join('');
-    if (acc.pricing && document.activeElement !== $('acc-ship-cost') && !acc.shipTyped) $('acc-ship-cost').value = acc.pricing.settings.shippingCost || 0;
-    $('acc-products').innerHTML = r.products.length
-      ? `<thead><tr><th>${esc(t('acc.col.product'))}</th><th>${esc(t('acc.col.units'))}</th><th>${esc(t('acc.col.sales'))}</th><th>${esc(t('acc.col.cost'))}</th><th>${esc(t('acc.col.profit'))}</th></tr></thead><tbody>${r.products.map((p) => `
-        <tr><td>${esc(tr(p.productName))}</td><td>${POD.num(p.units)}</td><td>${money(p.sales)}</td><td>${money(p.cost)}</td><td class="${cls(p.profit)}">${money(p.profit)}</td></tr>`).join('')}</tbody>`
-      : `<tbody><tr><td class="muted">${esc(t('acc.noOrders'))}</td></tr></tbody>`;
-    const gifts = r.gifts || [];
-    $('acc-gifts-box').hidden = !gifts.length;
-    $('acc-gifts').innerHTML = gifts.length
-      ? `<thead><tr><th>${esc(t('admin.col.order'))}</th><th>${esc(t('admin.col.customer'))}</th><th>${esc(t('acc.giftWhat'))}</th><th>${esc(t('acc.col.cost'))}</th></tr></thead><tbody>${gifts.map((g) => `
-        <tr><td><strong>${esc(POD.orderNo(g.number))}</strong><div class="muted small">${esc(POD.date(g.createdAt))}</div></td><td><bdi>${esc(g.customer)}</bdi></td><td><bdi>${esc(tr(g.what))}</bdi>${g.qty ? ` <span class="muted small">×${esc(POD.num(Number(g.qty)))}</span>` : ''}</td><td>${money(g.cost)}</td></tr>`).join('')}</tbody>`
-      : '';
-    // While a cost box is typed in (or one is still saving), the table follows in place.
-    if (keepBoxes && (typingCost() || costSaving)) {
-      updateOrdersInPlace();
-      acc.redrawOrders = true;
-      return;
-    }
-    acc.redrawOrders = false;
-    $('acc-orders').innerHTML = r.orders.length
-      ? `<thead><tr><th>${esc(t('admin.col.order'))}</th><th>${esc(t('acc.col.items'))}</th><th>${esc(t('acc.col.total'))}</th><th>${esc(t('acc.col.cost'))}</th><th>${esc(t('acc.col.ship'))}</th><th>${esc(t('acc.col.profit'))}</th><th></th></tr></thead><tbody>${r.orders.map(orderRow).join('')}</tbody>`
-      : `<tbody><tr><td class="muted">${esc(t('acc.noOrders'))}</td></tr></tbody>`;
-  }
-  // (Costed from the finance panel too: materials taken from stock, a printing house's charge, or both. QA, 29 Nov.)
-  const SRC = { actual: 'acc.src.actual', order: 'acc.src.order', current: 'acc.src.current', stock: 'acc.src.stock', house: 'acc.src.house', real: 'acc.src.real' };
-  /** A real cost as typed and sent for an owner's approval (kept in its box until decided), else the saved one. */
-  const typedCost = (key, saved) => (key in acc.typed ? acc.typed[key] : saved);
-  function orderRow(o) {
-    const costsRo = can('costs.edit') ? '' : ' disabled';
-    const open = acc.openOrders.has(o.id);
-    const main = `<tr class="${open ? 'is-open' : ''}">
-      <td><strong>${esc(o.number)}</strong><div class="muted small">${esc(POD.date(o.createdAt))}${SEP()}${esc(t(o.status === 'shipped' ? 'acc.shipped' : 'acc.open'))}</div></td>
-      <td>${o.items.map((i) => esc(tr(i.productName))).join('<br>')}</td>
-      <td>${money(o.total)}<div class="muted small">${esc(t('acc.inclShip', { v: money(o.shipping) }))}</div>${o.refunded > 0 ? `<div class="small neg">${esc(t('acc.refundedRow', { v: money(o.refunded) }))}</div>` : ''}</td>
-      <td>${money(o.itemCost)}</td><td>${money(o.shippingCost)}</td>
-      <td class="${cls(o.profit)}"><strong>${money(o.profit)}</strong></td>
-      <td><button class="btn btn-sm" type="button" data-acc-order="${o.id}">${esc(t(open ? 'acc.close' : 'acc.editCosts'))}</button></td></tr>`;
-    if (!open) return main;
-    const items = o.items.map((i) => `
-      <div class="acc-cost-line">
-        <span>${esc(tr(i.productName))}${SEP()}${esc(tr(i.size && i.size.label))}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: POD.num(i.sides) }))}` : ''}${SEP()}${money(i.price)}</span>
-        <span class="muted small">${i.costParts ? esc(t(i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '')) : ''} (${esc(t(SRC[i.costSource]))})</span>
-        <label class="small">${esc(t('acc.realCost'))} <input type="text" inputmode="decimal" autocomplete="off" data-num data-min="0" dir="ltr" value="${esc(typedCost('item:' + i.id, i.costSource === 'actual' ? i.cost : ''))}" placeholder="${i.cost}" data-acc-item-cost="${i.id}"${costsRo}></label>
-      </div>`).join('');
-    return main + `<tr class="acc-detail"><td colspan="7">
-      ${items}
-      <div class="acc-cost-line"><span>${esc(t('acc.col.ship'))}</span><span class="muted small">${esc(t(o.shippingCostSet ? 'acc.src.actual' : 'acc.src.default'))}</span>
-        <label class="small">${esc(t('acc.realShip'))} <input type="text" inputmode="decimal" autocomplete="off" data-num data-min="0" dir="ltr" value="${esc(typedCost('ship:' + o.id, o.shippingCostSet ? o.shippingCost : ''))}" placeholder="${o.shippingCost}" data-acc-ship="${o.id}"${costsRo}></label></div>
-      <p class="muted small" style="margin:6px 0 0">${esc(t('acc.realHelp'))}</p>
-    </td></tr>`;
-  }
-  function renderExpenses() {
-    const r = acc.report;
-    const [f, to] = periodRange(acc.period);
-    // Days as the rest of the dashboard shows them ("Sun 1 Nov to Wed 25 Nov"), not raw YYYY-MM-DD.
-    const range = f || to ? ` (${t('acc.periodDays', { from: f ? day(f, true) : '…', to: to ? day(to, true) : '…' })})` : '';
-    $('acc-exp-period').textContent = t('acc.expPeriod', { period: t('acc.period.' + acc.period) + range, total: money((r.totals.expenses || 0) + (r.totals.expensesInOrders || 0)) }) + (rangeBackwards() ? ` ${t('acc.rangeBackwards')}` : '');
-    if (!$('exp-cat').options.length) $('exp-cat').innerHTML = (r.categories || []).map((c) => `<option value="${c}">${esc(t('acc.cat.' + c))}</option>`).join('');
-    else [...$('exp-cat').options].forEach((o) => { o.textContent = t('acc.cat.' + o.value); });
-    expCatNote();
-    // Paid from (the cash book's places; optional): the choice kept through a redraw.
-    if (r.places) {
-      const was = $('exp-place').value;
-      const placeName = (x) => (x.name && typeof x.name === 'object' ? x.name[POD.lang] || x.name.en : x.name);
-      $('exp-place').innerHTML = `<option value="">${esc(t('acc.paidFromNone'))}</option>${r.places.map((x) => `<option value="${esc(x.id)}">${esc(placeName(x))}</option>`).join('')}`;
-      // (Starts on the cash box: an expense with no place never leaves the cash book. Review, 29 Nov. A choice made
-      // stays, "not from the cash book" included.)
-      if ($('exp-place').dataset.touched ? r.places.some((x) => x.id === was) || was === '' : r.places.some((x) => x.id === was)) $('exp-place').value = was;
-      else if (!$('exp-place').dataset.touched) $('exp-place').value = (r.places.find((x) => x.kind === 'cash') || r.places[0] || { id: '' }).id;
-      acc.placeNames = Object.fromEntries(r.places.map((x) => [x.id, placeName(x)]));
-    }
-    if (!$('exp-date').value) $('exp-date').value = ymd(new Date());
-    $('acc-exp-list').innerHTML = r.expenses.length
-      ? `<thead><tr><th>${esc(t('acc.date'))}</th><th>${esc(t('acc.category'))}</th><th>${esc(t('acc.description'))}</th><th>${esc(t('acc.amount'))}</th><th></th></tr></thead><tbody>${r.expenses.map((e) => `
-        <tr><td>${esc(day(e.date, true))}</td><td>${esc(t('acc.cat.' + e.category))}${e.inOrders ? `<span class="muted small" style="display:block">${esc(t('acc.expInOrdersTag'))}</span>` : ''}</td><td class="acc-exp-desc">${line(e.description)}${e.placeId && acc.placeNames && acc.placeNames[e.placeId] ? `<span class="muted small" style="display:block">${esc(t('acc.paidFromShort', { place: acc.placeNames[e.placeId] }))}</span>` : ''}</td><td>${money(e.amount)}</td><td>${can('expenses.edit') ? `<button class="btn btn-sm" type="button" data-exp-del="${e.id}">${esc(t('houses.delete'))}</button>` : ''}</td></tr>`).join('')}</tbody>`
-      : `<tbody><tr><td class="muted">${esc(t('acc.noExpenses'))}</td></tr></tbody>`;
-  }
-  /*
-   * Prices & costs: number boxes like the others ([data-num], any digits). What the owner types is kept as typed
-   * (acc.edits) and read with priceNum; an empty or wrong box is never taken as 0 (QA: an emptied cost counted as
-   * 0 in the profit): the profit shows "—" and saving says which box to fix. Sizes' amounts may be below 0.
-   */
-  const priceMin = (key) => (key === 'basePrice' ? 1 : /^size(cost)?:/.test(key) ? -100000 : 0);
-  /** A box as typed (or a saved number) as a number: '' when empty, NaN when it isn't a number. */
-  const priceNum = (raw) => {
-    if (typeof raw === 'number') return raw;
-    const s = POD.latinDigits(raw).replace(/[\s\u066C\u200E\u200F]/g, '').replace(/\u2212/g, '-');
-    return s === '' ? '' : /^-?\d*\.?\d+$/.test(s) ? Number(s) : NaN;
-  };
-  /** What's wrong with a typed price or cost ('' when fine), as its box would say it. */
-  const priceProblem = (key, raw) => (typeof raw === 'number' ? '' : numProblem({ value: String(raw), dataset: { min: String(priceMin(key)) }, hasAttribute: (a) => a === 'data-need' }));
-  function renderPrices() {
-    const d = acc.pricing;
-    if (!d) return;
-    // Selling prices for prices.edit, costs for costs.edit (the others see them only).
-    const may = (key) => can(/^(basePrice|extraSidePrice|size:)/.test(key) ? 'prices.edit' : 'costs.edit');
-    const field = (pid, key, value, extra = '') => `<input type="text" inputmode="decimal" autocomplete="off" data-num data-need data-min="${priceMin(key)}" dir="ltr" value="${esc(String(value))}" data-price-field="${esc(pid)}" data-key="${esc(key)}" ${extra}${may(key) ? '' : ' disabled'}>`;
-    // A search by name (119 products on one page: admin review A2).
-    const q = POD.normalizeSearch ? POD.normalizeSearch(acc.priceQ || '') : String(acc.priceQ || '').trim().toLowerCase();
-    const hit = (p) => !q || [tr(p.name), p.name && p.name.en, p.name && p.name.ar, p.id].filter(Boolean).some((x) => (POD.normalizeSearch ? POD.normalizeSearch(String(x)) : String(x).toLowerCase()).includes(q));
-    $('acc-price-list').innerHTML = d.categories.map((c) => {
-      const prods = d.products.filter((p) => p.category === c.id && (hit(p) || (acc.edits[p.id] && Object.keys(acc.edits[p.id]).length)));
-      if (!prods.length) return '';
-      return `<h3 class="house-map-cat">${esc(tr(c.name))}</h3><div class="card" style="overflow-x:auto"><table class="orders acc-table acc-prices">
-        <thead><tr><th>${esc(t('acc.col.product'))}</th><th>${esc(t('acc.col.price'))}</th><th>${esc(t('acc.col.extraSide'))}</th><th>${esc(t('acc.col.blank'))}</th><th>${esc(t('acc.col.print1'))}</th><th>${esc(t('acc.col.printN'))}</th><th>${esc(t('acc.col.embroidery'))}</th><th>${esc(t('acc.col.other'))}</th><th>${esc(t('acc.col.unitProfit'))}</th></tr></thead>
-        <tbody>${prods.map((p) => priceRow(p, field)).join('')}</tbody></table></div>`;
-    }).join('');
-    // Boxes typed in before (redrawn): still say what's wrong with them.
-    $('acc-price-list').querySelectorAll('input[data-num]').forEach(checkNum);
-    if (!$('acc-price-list').innerHTML.trim()) $('acc-price-list').innerHTML = `<p class="muted">${esc(t('acc.priceNone'))}</p>`;
-    unsavedLine();
-  }
-  /** Rows typed in and not saved yet (admin review A2): said above the list, with one Save for them all. */
-  const unsavedIds = () => Object.keys(acc.edits).filter((id) => acc.edits[id] && Object.keys(acc.edits[id]).length);
-  function unsavedLine() {
-    const box = $('acc-unsaved');
-    if (!box) return;
-    const n = unsavedIds().length;
-    box.hidden = !n;
-    box.innerHTML = n ? `<span>${esc(t(n === 1 ? 'acc.unsavedOne' : 'acc.unsaved', { n: POD.num(n) }))}</span> <button class="btn btn-sm btn-primary" type="button" data-price-save-all>${esc(t('acc.saveAll'))}</button>` : '';
-  }
-  function priceRow(p, field) {
-    const e = acc.edits[p.id];
-    const v = (k, def) => (e && e[k] !== undefined ? e[k] : def);
-    // (The first regular pack: a 1-copy pack's price and cost per copy are another matter.)
-    const ref = p.sizes.find((z) => z.id === p.refSize) || p.sizes[0];
-    const parts = [v('basePrice', p.basePrice), v('size:' + ref.id, ref.surcharge), v('blank', p.costs.blank), v('sizecost:' + ref.id, ref.costExtra), v('printFirst', p.costs.printFirst), v('other', p.costs.other)].map(priceNum);
-    // A box left empty or not a number: no profit (it isn't 0).
-    const known = parts.every(Number.isFinite);
-    const price = parts[0] + parts[1];
-    const cost = parts[2] + parts[3] + parts[4] + parts[5];
-    const profit = price - cost;
-    const margin = price ? Math.round((profit / price) * 1000) / 10 : 0;
-    const multi = p.sideCount > 1;
-    const sizesOpen = acc.openSizes.has(p.id);
-    const changed = e && Object.keys(e).length;
-    let html = `<tr class="${changed ? 'is-edited' : ''}">
-      <td><strong>${esc(tr(p.name))}</strong>${p.costsSet ? '' : `<div class="small" style="color:var(--danger,#c0392b)">${esc(t('acc.noCosts'))}</div>`}
-        ${can('prices.edit') || can('costs.edit') ? `<div><button class="btn btn-sm ${changed ? 'btn-primary' : ''}" type="button" data-price-save="${p.id}" ${changed ? '' : 'disabled'}>${esc(t('houses.save'))}</button></div>` : ''}
-        ${p.sizes.length > 1 ? `<div><button class="link-btn small" type="button" data-acc-sizes="${p.id}">${esc(t(sizesOpen ? 'acc.hideSizes' : 'acc.sizes', { n: POD.num(p.sizes.length) }))}</button></div>` : ''}</td>
-      <td>${field(p.id, 'basePrice', v('basePrice', p.basePrice))}</td>
-      <td>${multi ? field(p.id, 'extraSidePrice', v('extraSidePrice', p.extraSidePrice)) : '<span class="muted">—</span>'}</td>
-      <td>${field(p.id, 'blank', v('blank', p.costs.blank))}</td>
-      <td>${field(p.id, 'printFirst', v('printFirst', p.costs.printFirst))}</td>
-      <td>${multi ? field(p.id, 'printExtra', v('printExtra', p.costs.printExtra)) : '<span class="muted">—</span>'}</td>
-      <td>${p.embroidered ? field(p.id, 'embroidery', v('embroidery', p.costs.embroidery || 0)) : '<span class="muted">—</span>'}</td>
-      <td>${field(p.id, 'other', v('other', p.costs.other))}</td>
-      <td class="${(p.costsSet || changed) && known ? cls(profit) : ''}">${(p.costsSet || changed) && known ? `<strong>${money(profit)}</strong><div class="muted small">${esc(t('acc.marginShort', { v: POD.num(margin) }))}</div>` : '<span class="muted">—</span>'}</td>
-</tr>`;
-    if (sizesOpen) {
-      html += `<tr class="acc-detail"><td colspan="9"><div class="acc-sizes">${p.sizes.map((sz) => `
-        <div class="acc-size"><strong>${esc(tr(sz.label))}</strong>
-          <label class="small">${esc(t('acc.sizePrice'))} ${field(p.id, 'size:' + sz.id, v('size:' + sz.id, sz.surcharge))}</label>
-          <label class="small">${esc(t('acc.sizeCost'))} ${field(p.id, 'sizecost:' + sz.id, v('sizecost:' + sz.id, sz.costExtra))}</label>
-        </div>`).join('')}</div><p class="muted small" style="margin:6px 0 0">${esc(t('acc.sizesHelp'))}</p></td></tr>`;
-    }
-    // Products sold in small packs: a warning when a bigger pack would cost less than a smaller one.
-    // (Every product sold in packs: QA #32.)
-    {
-      const warn = packWarnings(p);
-      html += `<tr class="acc-pack-warn" data-pack-warn="${esc(p.id)}" ${warn ? '' : 'hidden'}><td colspan="9" aria-live="polite">${warn}</td></tr>`;
-    }
-    return html;
-  }
-  /**
-   * Bigger packs that cost less than smaller ones at the row's prices as they will be saved (as they are
-   * now when nothing is typed), worked out as the server will (public/js/pack-prices.js): a warning under
-   * the product's row, saving still works.
-   */
-  function packWarnings(p) {
-    if (!window.POD_PACKS || !window.AdminProducts) return '';
-    const e = acc.edits[p.id] || {};
-    // (As typed, any digits; a box that isn't a number yet counts as it was.)
-    const v = (k, def) => (e[k] !== undefined && Number.isFinite(priceNum(e[k])) ? priceNum(e[k]) : def);
-    // (Which small packs have the owner's own price: the row doesn't say, so it's read from their amounts.)
-    const now = POD_PACKS.withOwnPrices(p, p.defaults);
-    const prices = POD_PACKS.savedPrices(now, p.defaults, { basePrice: v('basePrice', p.basePrice), sizes: Object.fromEntries(p.sizes.map((z) => [z.id, v('size:' + z.id, z.surcharge)])) });
-    return AdminProducts.packWarnHtml(POD_PACKS.cheaperBiggerPacks(p.sizes, prices));
-  }
-
-  /** A price or cost that can't be saved: its box (the sizes opened when it's a size's) says why. */
-  function showPriceProblem(pid, key, msg) {
-    const find = () => $('acc-price-list').querySelector(`[data-price-field="${CSS.escape(pid)}"][data-key="${CSS.escape(key)}"]`);
-    if (!find() && !acc.openSizes.has(pid)) {
-      acc.openSizes.add(pid);
-      renderPrices();
-    }
-    const el = find();
-    toast(msg, 'error');
-    if (!el) return;
-    el.setCustomValidity(msg);
-    el.focus();
-    el.reportValidity();
-  }
-  document.querySelectorAll('[data-acc-view]').forEach((b) => b.addEventListener('click', () => {
-    if (acc.view === 'prices' && b.dataset.accView !== 'prices' && unsavedIds().length && !confirm(t('acc.leaveUnsaved'))) return;
-    acc.view = b.dataset.accView;
-    renderAccounts();
-    refreshAccounts().catch((e) => toast(e.message, 'error'));
-  }));
-  if ($('acc-price-q')) $('acc-price-q').addEventListener('input', () => { acc.priceQ = $('acc-price-q').value.slice(0, 80); renderPrices(); });
-  window.addEventListener('beforeunload', (e) => { if (unsavedIds().length) { e.preventDefault(); e.returnValue = ''; } });
-  $('tab-accounts').addEventListener('click', async (e) => {
-    const all = e.target.closest('[data-price-save-all]');
-    if (all) {
-      all.disabled = true;
-      for (const id of unsavedIds()) {
-        const b = $('acc-price-list').querySelector(`[data-price-save="${CSS.escape(id)}"]`);
-        if (!b) continue;
-        b.click();
-        // (Each row saves on its own; the next waits for it.)
-        for (let i = 0; i < 80 && acc.edits[id]; i++) await new Promise((r) => setTimeout(r, 100));
-        if (acc.edits[id]) break; // a problem: said at its box
-      }
-      unsavedLine();
-      return;
-    }
-    const per = e.target.closest('[data-acc-period]');
-    if (per) {
-      acc.period = per.dataset.accPeriod;
-      if (acc.period === 'custom' && !acc.from) { const [f, to] = periodRange('month'); acc.from = f; acc.to = to; $('acc-from').value = f; $('acc-to').value = to; }
-      return refreshAccounts().catch((err) => toast(err.message, 'error'));
-    }
-    if (e.target.closest('#acc-range-swap')) {
-      [acc.from, acc.to] = [acc.to, acc.from];
-      $('acc-from').value = acc.from;
-      $('acc-to').value = acc.to;
-      return refreshAccounts().catch((err) => toast(err.message, 'error'));
-    }
-    const ord = e.target.closest('[data-acc-order]');
-    if (ord) {
-      const id = ord.dataset.accOrder;
-      if (acc.openOrders.has(id)) acc.openOrders.delete(id); else acc.openOrders.add(id);
-      return renderOverview();
-    }
-    const sz = e.target.closest('[data-acc-sizes]');
-    if (sz) {
-      const id = sz.dataset.accSizes;
-      if (acc.openSizes.has(id)) acc.openSizes.delete(id); else acc.openSizes.add(id);
-      return renderPrices();
-    }
-    const save = e.target.closest('[data-price-save]');
-    if (save) {
-      const p = acc.pricing.products.find((x) => x.id === save.dataset.priceSave);
-      const ed = acc.edits[p.id] || {};
-      // A box emptied or not a number: say so at the box, save nothing (never 0 in its place).
-      const bad = Object.keys(ed).find((k) => priceProblem(k, ed[k]));
-      if (bad) return void showPriceProblem(p.id, bad, priceProblem(bad, ed[bad]));
-      // Boxes not changed here keep what is saved now (read again just before saving): a colleague's new price isn't
-      // undone by a cost changed on a page opened earlier (QA 25 Nov).
-      let now = p;
-      try {
-        const fresh = await adminApi('/api/admin/pricing');
-        now = (fresh && Array.isArray(fresh.products) && fresh.products.find((x) => x.id === p.id)) || p;
-      } catch (err) { if (err.status === 401) return; }
-      const v = (k, def) => (ed[k] !== undefined ? priceNum(ed[k]) : def);
-      const pSizes = (id) => (now.sizes || []).find((x) => x.id === id) || p.sizes.find((x) => x.id === id) || {};
-      const body = {
-        basePrice: v('basePrice', now.basePrice), extraSidePrice: v('extraSidePrice', now.extraSidePrice),
-        sizes: Object.fromEntries(p.sizes.map((s) => [s.id, v('size:' + s.id, pSizes(s.id).surcharge)])),
-        costs: {
-          blank: v('blank', now.costs.blank), printFirst: v('printFirst', now.costs.printFirst), printExtra: v('printExtra', now.costs.printExtra), other: v('other', now.costs.other),
-          ...(p.embroidered ? { embroidery: v('embroidery', now.costs.embroidery || 0) } : {}),
-          sizes: Object.fromEntries(p.sizes.map((s) => [s.id, v('sizecost:' + s.id, pSizes(s.id).costExtra)])),
-        },
-      };
-      save.disabled = true;
-      try {
-        const row = await adminApi(`/api/admin/pricing/${encodeURIComponent(p.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
-        Object.assign(p, row);
-        delete acc.edits[p.id];
-        toast(t('acc.savedPrice', { name: tr(p.name) }));
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-      return renderPrices();
-    }
-    const del = e.target.closest('[data-exp-del]');
-    if (del && await askForm({ title: t('acc.confirmDelete'), fields: [], ok: t('houses.delete'), danger: true })) {
-      try {
-        await adminApi(`/api/admin/expenses/${encodeURIComponent(del.dataset.expDel)}`, { method: 'DELETE' });
-        await refreshAccounts();
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-    }
-  });
-  $('tab-accounts').addEventListener('input', (e) => {
-    const el = e.target;
-    if (!el.dataset.priceField) return;
-    const pid = el.dataset.priceField;
-    // Kept as typed (any digits): an emptied box stays empty, it isn't 0.
-    (acc.edits[pid] ||= {})[el.dataset.key] = el.value;
-    // Update just the profit cell and the save button, without losing the cursor.
-    const p = acc.pricing.products.find((x) => x.id === pid);
-    const tr0 = el.closest('tr').classList.contains('acc-detail') ? el.closest('tr').previousElementSibling : el.closest('tr');
-    const tmp = document.createElement('tbody');
-    tmp.innerHTML = priceRow(p, (a, b, c, d = '') => `<input value="${esc(String(c))}" ${d}>`);
-    // (The profit cell is the last one; Save sits under the product's name, always in view: admin review A2. Since
-    // the embroidery column came in, the 8th cell is the packaging cost box: redrawing that one swapped it for a
-    // plain box whose typing didn't count.)
-    const PROFIT = tr0.cells.length - 1;
-    tr0.cells[PROFIT].innerHTML = tmp.rows[0].cells[PROFIT].innerHTML;
-    tr0.cells[PROFIT].className = tmp.rows[0].cells[PROFIT].className;
-    const btn = tr0.querySelector('[data-price-save]');
-    if (btn) {
-      btn.disabled = false;
-      btn.classList.add('btn-primary');
-    }
-    tr0.classList.add('is-edited');
-    unsavedLine();
-    // The pack-price warning follows the prices as typed.
-    const warnRow = $('tab-accounts').querySelector(`[data-pack-warn="${CSS.escape(pid)}"]`);
-    if (warnRow) {
-      const warn = packWarnings(p);
-      warnRow.hidden = !warn;
-      warnRow.cells[0].innerHTML = warn;
-    }
-  });
-  $('tab-accounts').addEventListener('change', async (e) => {
-    const el = e.target;
-    if (el.id === 'acc-from' || el.id === 'acc-to') {
-      acc.from = $('acc-from').value;
-      acc.to = $('acc-to').value;
-      return refreshAccounts().catch((err) => toast(err.message, 'error'));
-    }
-    const itemId = el.dataset.accItemCost;
-    const orderId = el.dataset.accShip;
-    if (!itemId && !orderId) return;
-    // A wrong number is not saved (it used to read as empty and delete the saved cost): the box says why.
-    if (!checkNum(el)) {
-      toast(el.validationMessage, 'error');
-      return;
-    }
-    // The value as typed now (any digits): the admin may already be typing in the next box. Emptied: the
-    // estimate again, as the help under the boxes says.
-    const typed = numValue(el);
-    const value = typed === '' ? null : Number(typed);
-    const typedKey = itemId ? 'item:' + itemId : 'ship:' + orderId;
-    costSaving++;
-    let saved = false;
-    let reset = false;
-    try {
-      if (itemId) await adminApi(`/api/admin/items/${encodeURIComponent(itemId)}/cost`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ actualCost: value }) });
-      else await adminApi(`/api/admin/orders/${encodeURIComponent(orderId)}/shipping-cost`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ actualShipping: value }) });
-      saved = true;
-      delete acc.typed[typedKey];
-      // (Enter in the box: done with it. Another box clicked meanwhile keeps its focus.)
-      if (document.activeElement === el) el.blur();
-      toast(t('houses.saved'));
-      acc.report = await adminApi(`/api/admin/accounts?${rangeQuery()}`);
-    } catch (err) {
-      // Sent for an owner's approval: the box goes back to the saved cost (it hasn't changed yet; the request
-      // waits in My requests), so a refused one is never left looking like the cost.
-      if (sentForApproval(err)) {
-        delete acc.typed[typedKey];
-        if (document.activeElement === el) el.blur();
-        reset = true;
-      } else toast(err.message, 'error');
-    } finally {
-      costSaving--;
-    }
-    if (saved) renderAccounts({ keepBoxes: true });
-    else if (reset && !costSaving) renderOverview();
-    else if (acc.redrawOrders && !typingCost() && !costSaving) renderOverview();
-  });
-  // Left the cost boxes (not for another one): the table catches up.
-  $('tab-accounts').addEventListener('focusout', (e) => {
-    if (!e.target.matches || !e.target.matches(COST_BOX) || (e.relatedTarget && e.relatedTarget.matches && e.relatedTarget.matches(COST_BOX))) return;
-    setTimeout(() => {
-      if (acc.redrawOrders && acc.report && !typingCost() && !costSaving && acc.view === 'overview') renderOverview();
-    }, 0);
-  });
-  $('acc-ship-save').addEventListener('click', async () => {
-    if (!checkNum($('acc-ship-cost'))) return void $('acc-ship-cost').reportValidity();
-    try {
-      const st = await adminApi('/api/admin/accounts/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ shippingCost: Number(numValue($('acc-ship-cost'))) }) });
-      acc.shipTyped = false;
-      if (acc.pricing) acc.pricing.settings = st;
-      toast(t('houses.saved'));
-      await refreshAccounts();
-    } catch (err) {
-      if (sentForApproval(err)) {
-        acc.shipTyped = false;
-        await refreshAccounts();
-      } else toast(err.message, 'error');
-    }
-  });
-  // ---------- Delivery prices for customers (QA #16): an owner's; a staff member's change waits for an owner ----------
-  const DLVP = { flat: 'dlvp-flat', freeOver: 'dlvp-free', express: 'dlvp-express' };
-  async function loadDeliveryPrices() {
-    if (!can('accounts.view') || Object.values(DLVP).some((id) => document.activeElement === $(id))) return;
-    try {
-      const r = await adminApi('/api/admin/delivery-prices');
-      for (const [k, id] of Object.entries(DLVP)) { $(id).value = String(r.prices[k]); $(id).disabled = !can('costs.edit'); }
-      $('dlvp-save').hidden = !can('costs.edit');
-    } catch (e) { /* (said by adminApi) */ }
-  }
-  // ---------- Payment details for paying in advance (QA #24 / #30): the owner's own, an owner's to change ----------
-  async function loadPaySettings() {
-    $('acc-pay').hidden = role !== 'owner';
-    if (role !== 'owner' || ['payset-wallet', 'payset-instapay', 'payset-hold'].some((id) => document.activeElement === $(id))) return;
-    try {
-      const r = await adminApi('/api/admin/pay-settings');
-      $('payset-wallet').value = r.wallet || '';
-      $('payset-instapay').value = r.instapay || '';
-      $('payset-hold').value = String(r.holdHours || 24);
-    } catch (e) { /* (said by adminApi) */ }
-  }
-  $('payset-save').addEventListener('click', async () => {
-    if (!checkNum($('payset-hold'))) return void $('payset-hold').reportValidity();
-    try {
-      await adminApi('/api/admin/pay-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ wallet: $('payset-wallet').value, instapay: $('payset-instapay').value, holdHours: Number(numValue($('payset-hold'))) }) });
-      toast(t('paySet.saved'));
-      await loadPaySettings();
-    } catch (err) {
-      toast(err.message, 'error');
-    }
-  });
-  $('dlvp-save').addEventListener('click', async () => {
-    for (const id of Object.values(DLVP)) if (!checkNum($(id))) return void $(id).reportValidity();
-    const body = Object.fromEntries(Object.entries(DLVP).map(([k, id]) => [k, Number(numValue($(id)))]));
-    // (0 in "Free from" is free delivery on every order: said and asked first. QA #47.)
-    if (body.freeOver === 0 && !window.confirm(t('dlvp.freeZeroSure'))) return;
-    try {
-      await adminApi('/api/admin/delivery-prices', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
-      toast(t('dlvp.saved'));
-      await loadDeliveryPrices();
-    } catch (err) {
-      if (!sentForApproval(err)) toast(err.message, 'error');
-    }
-  });
-  $('acc-csv').addEventListener('click', () => {
-    const b = document.createElement('button');
-    b.dataset.download = `/api/admin/accounts.csv?${rangeQuery()}`;
-    b.hidden = true;
-    document.body.appendChild(b);
-    b.click();
-    b.remove();
-  });
-  // Materials, printing or shipping: already in each order's costs, said under the form (owner, 29 Nov).
-  $('exp-place').addEventListener('change', () => { $('exp-place').dataset.touched = '1'; });
-  function expCatNote() { $('exp-cat-note').hidden = !['materials', 'printing', 'shipping'].includes($('exp-cat').value); }
-  $('exp-cat').addEventListener('change', expCatNote);
-  // (One at a time: a double-click saved the expense twice and counted it twice in the net profit.)
-  $('acc-exp-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    sendOnce($('acc-exp-form'), async () => {
-      try {
-        await adminApi('/api/admin/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ date: $('exp-date').value, category: $('exp-cat').value, description: $('exp-desc').value, amount: Number(numValue($('exp-amount'))), ...($('exp-place').value ? { placeId: $('exp-place').value } : {}) }) });
-        // A fresh form for the next one (its amount box isn't marked as wrong), on the same day, type and place.
-        const keep = [$('exp-date').value, $('exp-cat').value, $('exp-place').value];
-        $('acc-exp-form').reset();
-        [$('exp-date').value, $('exp-cat').value, $('exp-place').value] = keep;
-        expCatNote();
-        $('exp-msg').textContent = t('houses.saved');
-        setTimeout(() => { $('exp-msg').textContent = ''; }, 2500);
-        await refreshAccounts();
-      } catch (err) {
-        // (The server's reason, said out loud too: a refused amount looked as if the button did nothing. QA #21.)
-        $('exp-msg').textContent = err.message;
-        if (sentForApproval(err)) return;
-        toast(err.message, 'error');
-      }
-    });
-  });
 
   // ---------- Coupons ----------
   let couponData = null;
@@ -5169,6 +4581,15 @@
   AdminBackup.init({ api: adminApi });
   // The finance panel: suppliers and printing houses, the cash book (its own file; the dialogs and toasts are these).
   if (window.AdminFinance) AdminFinance.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g) });
+  // Accounts (stage 3 of the redesign, #67): its own file, the same dialogs, toasts and number boxes.
+  if (window.AdminAccounts) {
+    AdminAccounts.init({
+      api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g), sentForApproval,
+      checkNum, numValue, numProblem, sendOnce,
+      // A request taken back: one less of "My requests" on the badge.
+      withdrew: () => { if (access && !access.owner && access.myPending > 0) { access.myPending -= 1; renderApprovalsBadge(); } },
+    });
+  }
   // Customers' problem reports (Get help): its own file, the same dialogs and toasts.
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });

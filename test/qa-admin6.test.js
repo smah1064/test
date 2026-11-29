@@ -27,6 +27,9 @@ function strings() {
 }
 const S = strings();
 const ADMIN = read('js/admin.js');
+// Accounts: its own file since stage 3 of the redesign (#67); its pure helpers run without a page.
+const ACC = read('js/admin-accounts.js');
+const ACC_HELPERS = (() => { const window = {}; vm.runInNewContext(ACC, { window, Intl, Date, Math, Number, String, Object, Array, JSON, Set, Map }); return window.AdminAccounts.helpers; })();
 const PREVIEW = read('js/admin-preview.js');
 const HTML = read('admin.html');
 const COMMON = read('js/common.js');
@@ -77,10 +80,12 @@ test('admin forms that add something are sent once: a second submit while busy i
 
   // Ready designs' "Add your own design", Accounts → Expenses "Add" and the coupon form go through it, after
   // preventDefault (a real submit would leave the page).
-  for (const id of ['lib-add', 'acc-exp-form', 'cp-form']) {
+  for (const id of ['lib-add', 'cp-form']) {
     const re = new RegExp(`\\$\\('${id}'\\)\\.addEventListener\\('submit', \\(e\\) => \\{\\s*e\\.preventDefault\\(\\);\\s*sendOnce\\(\\$\\('${id}'\\), async \\(\\) => \\{`);
     assert.match(ADMIN, re, id);
   }
+  // (The expense form: in js/admin-accounts.js, through the dashboard's own sendOnce.)
+  assert.match(ACC, /\$\('acc-exp-form'\)\.addEventListener\('submit', \(e\) => \{\s*e\.preventDefault\(\);\s*H\.sendOnce\(\$\('acc-exp-form'\), async \(\) => \{/);
   // The printing house form turns its button off itself; sending to a printing house checks its own busy flag.
   assert.match(ADMIN, /\$\('house-save'\)\.disabled = true;/);
   assert.match(ADMIN, /if \(!st \|\| !item \|\| st\.busy\) return;/);
@@ -242,7 +247,9 @@ test('names the owner or a customer typed keep their direction: "Print Co.", "ع
   const line = grab(ADMIN, /const line = \(v\) => [^\n]+;/, 'line', { esc });
   assert.strictEqual(line('=SUM(A1)'), '<bdi dir="auto">=SUM(A1)</bdi>');
   // (Then, when it was paid from a place of the cash book, that place under it.)
-  assert.match(ADMIN, /<td class="acc-exp-desc">\$\{line\(e\.description\)\}\$\{e\.placeId/);
+  assert.match(ACC, /<b class="acc-exp-desc">\$\{line\(e\.description \|\| t\('acc\.cat\.' \+ e\.category\)\)\}<\/b><small>\$\{cat\(e\.category\)\}[^\n]*\$\{place\}<\/small>/);
+  assert.match(ACC, /const line = \(v\) => `<bdi dir="auto">\$\{esc\(v\)\}<\/bdi>`;/);
+  assert.doesNotMatch(ACC, /\$\{esc\(e\.description\)\}/);
   assert.match(ADMIN, /\$\{c\.note \? `<div class="muted small">\$\{line\(c\.note\)\}<\/div>` : ''\}/);
   assert.match(ADMIN, /<strong>\$\{line\(h\.name\)\}<\/strong>/);
   assert.match(ADMIN, /\$\{h\.notes \? `<div class="muted small">\$\{line\(h\.notes\)\}<\/div>` : ''\}/);
@@ -258,16 +265,16 @@ test('"Add an expense" is a form card with inner space like the others; descript
   assert.match(css, /\.acc-exp-form \{ padding: 18px; margin-bottom: 14px; \}/);
   assert.match(css, /\.house-form \{ padding: 18px; margin-bottom: 14px; \}/, 'the same as the printing houses\' and coupons\' form');
   assert.match(css, /\.acc-table td\.acc-exp-desc \{ white-space: normal;/);
-  assert.match(HTML, /<form class="card acc-exp-form" id="acc-exp-form">/);
+  assert.match(HTML, /<form class="na-card acc-exp-form" id="acc-exp-form">/);
   // An empty amount box isn't red before the admin tries to send it (nor right after an expense is added).
   assert.match(HTML, /#dash input\[data-num\]:not\(\[required\]\):invalid, #dash input\[data-num\]\[required\]:user-invalid \{ border-color: var\(--bad\); \}/);
-  assert.match(ADMIN, /\$\('acc-exp-form'\)\.reset\(\);\s*\[\$\('exp-date'\)\.value, \$\('exp-cat'\)\.value, \$\('exp-place'\)\.value\] = keep;/);
+  assert.match(ACC, /\$\('acc-exp-form'\)\.reset\(\);\s*\[\$\('exp-date'\)\.value, \$\('exp-cat'\)\.value, \$\('exp-place'\)\.value\] = keep;/);
 });
 
 // ---------- 7. Custom dates the wrong way round ----------
 test('Accounts: a custom start after its end says so (and offers to swap), in both languages', () => {
   const acc = { period: 'custom', from: '2026-11-20', to: '2026-11-01' };
-  const rangeBackwards = grab(ADMIN, /const rangeBackwards = \(\) => [^\n]+;/, 'rangeBackwards', { acc });
+  const rangeBackwards = () => ACC_HELPERS.rangeBackwards(acc);
   assert.strictEqual(rangeBackwards(), true);
   Object.assign(acc, { from: '2026-11-01', to: '2026-11-20' });
   assert.strictEqual(rangeBackwards(), false);
@@ -276,8 +283,8 @@ test('Accounts: a custom start after its end says so (and offers to swap), in bo
   Object.assign(acc, { period: 'month', from: '2026-11-20', to: '2026-11-01' });
   assert.strictEqual(rangeBackwards(), false, 'only the custom period');
   assert.match(HTML, /<p class="notice small acc-range-msg" id="acc-range-msg" role="alert" hidden><span data-i18n="acc\.rangeBackwards"><\/span> <button class="btn btn-sm" type="button" id="acc-range-swap" data-i18n="acc\.swapDates"><\/button><\/p>/);
-  assert.match(ADMIN, /\$\('acc-range-msg'\)\.hidden = !rangeBackwards\(\);/);
-  assert.match(ADMIN, /if \(e\.target\.closest\('#acc-range-swap'\)\) \{\s*\[acc\.from, acc\.to\] = \[acc\.to, acc\.from\];/);
+  assert.match(ACC, /\$\('acc-range-msg'\)\.hidden = !rangeBackwards\(acc\);/);
+  assert.match(ACC, /if \(e\.target\.closest\('#acc-range-swap'\)\) \{\s*\[acc\.from, acc\.to\] = \[acc\.to, acc\.from\];/);
   assert.deepStrictEqual([...S['acc.rangeBackwards']], ['The start date is after the end date.', 'تاريخ البداية بعد تاريخ النهاية.']);
   assert.ok(S['acc.swapDates'][0] && S['acc.swapDates'][1]);
 });

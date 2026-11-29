@@ -114,34 +114,37 @@ test('faults: a cancelled order reads "Cancelled", its box has no ship buttons, 
   }
 });
 
-test('A2 and fault 2: prices Save in view, the "not saved" line and search; delivery prices filled on opening', { timeout: 120000 }, async () => {
+test('A2 and fault 2: one Save bar in view, the "not saved" line and search; delivery prices filled on opening', { timeout: 120000 }, async () => {
   const { ctx, page } = await signIn();
   try {
     await goTab(page, 'accounts');
+    // (The delivery prices have their own part since stage 3 of the redesign, #67: filled when it opens.)
+    await page.click('#acc-parts [data-acc-view="settings"]');
     await page.waitForFunction(() => document.getElementById('dlvp-flat') && document.getElementById('dlvp-flat').value !== '', null, { timeout: 10000 });
     await page.click('[data-acc-view="prices"]');
-    await page.waitForSelector('[data-price-save="mug"]');
-    // Save sits in the product's own cell, on screen without scrolling sideways.
-    const box = await page.locator('[data-price-save="mug"]').boundingBox();
-    assert.ok(box && box.x >= 0 && box.x + box.width <= 1366, JSON.stringify(box));
+    await page.waitForSelector('[data-price-field="mug"][data-key="basePrice"]');
+    // One Save for every typed price (#67), always on screen: neither sideways nor below the window.
+    const box = await page.locator('#acc-savebar').boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= 1366 && box.y + box.height <= 900, JSON.stringify(box));
     await page.fill('#acc-price-q', 'mug');
     await page.waitForTimeout(200);
-    const shown = await page.$$eval('[data-price-save]', (bs) => bs.map((b) => b.dataset.priceSave));
+    const shown = await page.$$eval('[data-acc-prow]', (bs) => bs.map((b) => b.dataset.accProw));
     assert.ok(shown.includes('mug') && !shown.includes('tshirt'), JSON.stringify(shown));
     const f = page.locator('[data-price-field="mug"][data-key="basePrice"]');
     await f.fill('251');
     await f.dispatchEvent('input');
-    await page.waitForSelector('#acc-unsaved:not([hidden])');
-    assert.match(await page.textContent('#acc-unsaved'), /1 product has prices not saved yet/);
-    // Leaving asks; answered "no": still on Accounts.
-    page.dismissNext = true;
+    await page.waitForSelector('#acc-savebar.on');
+    assert.match(await page.textContent('#acc-savebar'), /1 product not saved yet/);
+    // Leaving asks, in the page (not the browser's box); answered "no": still on Accounts.
     await page.click('#na-nav [data-tab="orders"]'); // (not goTab: answered "no", the screen stays)
-    await page.waitForTimeout(300);
-    assert.ok(page.dialogs.some((m) => /not saved yet/.test(m)));
+    await page.waitForSelector('dialog.ask-form[open]');
+    assert.match(await page.textContent('dialog.ask-form'), /not saved yet/);
+    await page.click('dialog.ask-form [data-ask-close]');
+    await page.waitForSelector('dialog.ask-form', { state: 'detached' });
     assert.strictEqual(await page.isVisible('#tab-accounts'), true);
-    page.dismissNext = false;
+    assert.deepStrictEqual(page.dialogs, [], 'no browser box');
     await page.click('[data-price-save-all]');
-    await page.waitForSelector('#acc-unsaved', { state: 'hidden' });
+    await page.waitForSelector('#acc-savebar:not(.on)');
     const saved = (await asOwner('/api/admin/pricing', 'GET')).products.find((p) => p.id === 'mug');
     assert.strictEqual(saved.basePrice, 251);
     assert.deepStrictEqual(page.errors, []);
