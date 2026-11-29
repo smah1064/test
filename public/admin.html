@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="/css/admin-gifts.css">
   <link rel="stylesheet" href="/css/admin-finance.css">
   <link rel="stylesheet" href="/css/admin-accounts.css">
+  <link rel="stylesheet" href="/css/admin-coupons-customers.css">
   <style>
     /* Orders: shipping, delivery and payment */
     .pill.delivered { background: #138a4a; color: #fff; }
@@ -391,49 +392,60 @@
       <section id="tab-problems" hidden></section>
 
       <section id="tab-coupons" hidden>
-        <form class="card house-form" id="cp-form">
-          <h2 style="font-size:16px;margin:0 0 4px" id="cp-form-title" data-i18n="cp.addTitle"></h2>
-          <p class="muted small" style="margin:0 0 10px;line-height:1.6" data-i18n="cp.help"></p>
+        <!-- Coupons (QA #67 stage 3, owner's approved redesign): the list first, with its chips; «+ كوبون» opens a short form
+             (code, kind, value, Save) and everything else is folded under «حدود وشروط». Drawn by renderCoupons in admin.js. -->
+        <p class="cc-lead" id="cp-lead"></p>
+        <div class="na-toolbar cp-toolbar">
+          <div class="na-chips" id="cp-chips" role="group" data-i18n-aria="cp.chips"></div>
+          <button class="btn btn-primary na-main" type="button" id="cp-new" hidden data-i18n-aria="cp.addTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="cp.new"></span></button>
+        </div>
+        <div id="cp-form-wrap" hidden>
+        <form class="na-card cp-form" id="cp-form">
+          <h2 class="na-h2" id="cp-form-title" data-i18n="cp.addTitle"></h2>
           <input type="hidden" id="cp-id">
-          <div class="lib-form">
-            <div class="field"><label for="cp-code" data-i18n="cp.code"></label><input type="text" id="cp-code" maxlength="24" dir="ltr" required style="text-transform:uppercase" placeholder="EID20"></div>
-            <div class="field"><label for="cp-type" data-i18n="cp.type"></label><select id="cp-type"><option value="percent" data-i18n="cp.percent"></option><option value="fixed" data-i18n="cp.fixed"></option><option value="freeship" data-i18n="cp.freeship"></option></select></div>
-            <div class="field" id="cp-value-f"><label for="cp-value" data-i18n="cp.value"></label><input type="text" inputmode="decimal" autocomplete="off" id="cp-value" data-num data-min="0.01" dir="ltr"></div>
-            <div class="field" id="cp-max-f"><label for="cp-max" data-i18n="cp.maxDiscount"></label><input type="text" inputmode="decimal" autocomplete="off" id="cp-max" data-num data-min="0" dir="ltr"></div>
-          </div>
-          <!-- Limits and conditions: folded (two boxes are needed for a coupon: admin review A22). -->
-          <details class="cp-limits" id="cp-limits">
-            <summary data-i18n="cp.limits"></summary>
-            <div class="lib-form">
-              <div class="field"><label for="cp-min" data-i18n="cp.minOrder"></label><input type="text" inputmode="decimal" autocomplete="off" id="cp-min" data-num data-min="0" dir="ltr"></div>
-              <div class="field"><label for="cp-uses" data-i18n="cp.maxUses"></label><input type="text" inputmode="numeric" autocomplete="off" id="cp-uses" data-num data-min="1" data-whole dir="ltr"></div>
-              <div class="field"><label for="cp-per" data-i18n="cp.perCustomer"></label><input type="text" inputmode="numeric" autocomplete="off" id="cp-per" data-num data-min="1" data-whole dir="ltr"></div>
-              <div class="field"><label for="cp-start" data-i18n="cp.startsOn"></label><input type="date" id="cp-start"></div>
-              <div class="field"><label for="cp-end" data-i18n="cp.endsOn"></label><input type="date" id="cp-end"></div>
+          <div class="na-form cp-grid">
+            <label for="cp-code"><span data-i18n="cp.code"></span><input type="text" id="cp-code" maxlength="24" dir="ltr" required autocomplete="off" style="text-transform:uppercase" placeholder="EID20"></label>
+            <label for="cp-type"><span data-i18n="cp.type"></span><select id="cp-type"><option value="percent" data-i18n="cp.percent"></option><option value="fixed" data-i18n="cp.fixed"></option><option value="freeship" data-i18n="cp.freeship"></option></select></label>
+            <label for="cp-value" id="cp-value-f"><span id="cp-value-l" data-i18n="cp.valuePercent"></span><input type="text" inputmode="decimal" autocomplete="off" id="cp-value" data-num data-min="0.01" data-page-digits dir="ltr"></label>
+            <div class="cp-btns">
+              <button class="btn btn-primary" type="submit" id="cp-save"></button>
+              <button class="btn" type="button" id="cp-cancel" data-i18n="houses.cancel"></button>
             </div>
-            <div class="field"><label data-i18n="cp.appliesTo"></label><div class="chip-row" id="cp-cats"></div><p class="muted small" style="margin:6px 0 0" data-i18n="cp.appliesHelp"></p></div>
-            <label class="check" style="margin-bottom:4px"><input type="checkbox" id="cp-auto"> <span data-i18n="cp.auto"></span></label>
-            <p class="muted small" style="margin:0 0 10px" data-i18n="cp.autoHelp"></p>
-          </details>
-          <div class="field"><label for="cp-note" data-i18n="cp.note"></label><input type="text" id="cp-note" dir="auto" maxlength="200"></div>
-          <label class="check" style="margin-bottom:10px"><input type="checkbox" id="cp-active" checked> <span data-i18n="cp.active"></span></label>
-          <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
-            <button class="btn btn-primary shrink" type="submit" data-i18n="houses.save"></button>
-            <button class="btn shrink" type="button" id="cp-cancel" hidden data-i18n="houses.cancel"></button>
-            <span class="small" id="cp-msg"></span>
           </div>
+          <p class="small cp-msg" id="cp-msg" role="status"></p>
+          <!-- Limits and conditions: folded (two boxes are needed for a coupon: admin review A22). -->
+          <details class="na-fold cp-limits" id="cp-limits">
+            <summary><span class="cp-fold-t"><span data-i18n="cp.limits"></span><small data-i18n="cp.limitsHint"></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <div class="in">
+              <p class="cc-hint" data-i18n="cp.help"></p>
+              <div class="na-form cp-lim">
+                <label for="cp-max" id="cp-max-f"><span data-i18n="cp.maxDiscount"></span><input type="text" inputmode="decimal" autocomplete="off" id="cp-max" data-num data-min="0" data-page-digits dir="ltr"></label>
+                <label for="cp-min"><span data-i18n="cp.minOrder"></span><input type="text" inputmode="decimal" autocomplete="off" id="cp-min" data-num data-min="0" data-page-digits dir="ltr"></label>
+                <label for="cp-uses"><span data-i18n="cp.maxUses"></span><input type="text" inputmode="numeric" autocomplete="off" id="cp-uses" data-num data-min="1" data-whole data-page-digits dir="ltr"></label>
+                <label for="cp-per"><span data-i18n="cp.perCustomer"></span><input type="text" inputmode="numeric" autocomplete="off" id="cp-per" data-num data-min="1" data-whole data-page-digits dir="ltr"></label>
+                <label for="cp-start"><span data-i18n="cp.startsOn"></span><input type="date" id="cp-start"></label>
+                <label for="cp-end"><span data-i18n="cp.endsOn"></span><input type="date" id="cp-end"></label>
+              </div>
+              <div class="cp-cats-f"><b id="cp-cats-l" data-i18n="cp.appliesTo"></b><div class="chip-row" id="cp-cats" role="group" aria-labelledby="cp-cats-l"></div><p class="cc-hint" data-i18n="cp.appliesHelp"></p></div>
+              <label class="cc-check"><input type="checkbox" id="cp-auto"> <span><span data-i18n="cp.auto"></span><small data-i18n="cp.autoHelp"></small></span></label>
+              <label class="cc-check"><input type="checkbox" id="cp-active" checked> <span data-i18n="cp.active"></span></label>
+              <div class="na-form"><label for="cp-note"><span data-i18n="cp.note"></span><input type="text" id="cp-note" dir="auto" maxlength="200" autocomplete="off"></label></div>
+            </div>
+          </details>
         </form>
-        <div class="queue-list" id="cp-list"></div>
+        </div>
+        <div id="cp-list"></div>
       </section>
 
       <section id="tab-customers" hidden>
-        <div class="card" style="padding:16px;margin-bottom:12px">
-          <h2 style="font-size:16px;margin:0 0 4px" data-i18n="cu.title"></h2>
-          <p class="muted small" id="cu-help" style="margin:0 0 10px;line-height:1.6" data-i18n="cu.help"></p>
-          <input type="search" id="cu-q" autocomplete="off" maxlength="80" data-i18n-placeholder="cu.search" style="max-width:360px">
-          <span class="small muted" id="cu-count" style="margin-inline-start:10px"></span>
+        <!-- Customer accounts (QA #67 stage 3): who is listed, the search, and a row per account with its wallet open on it.
+             Drawn by public/js/admin-customers.js; Finance reads the wallets, credit and the reset link are Management's. -->
+        <p class="cc-lead" id="cu-help" data-i18n="cu.help"></p>
+        <div class="na-toolbar cu-toolbar">
+          <label class="na-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="cu-q" autocomplete="off" maxlength="80" data-i18n-placeholder="cu.search" data-i18n-aria="cu.search"></label>
+          <span class="cc-count" id="cu-count" role="status"></span>
         </div>
-        <div class="queue-list" id="cu-list"></div>
+        <div id="cu-list"></div>
       </section>
 
       <section id="tab-products" hidden>
@@ -506,6 +518,8 @@
   <script src="/js/admin-accounts.js"></script>
   <script src="/js/admin-problems.js"></script>
   <script src="/js/admin-gifts.js"></script>
+  <script src="/js/admin-coupons.js"></script>
+  <script src="/js/admin-customers.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 </html>

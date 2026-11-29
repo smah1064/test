@@ -164,7 +164,10 @@ test('the print queue\'s payment lines: amounts when the answer has them, never 
   // The orders table and the customers list look for the amounts the same way.
   assert.match(ADMIN, /const totals = orders\.length \? AdminRoles\.anyAmount\(orders, 'total'\) : can\('orders\.amounts'\);/);
   assert.match(ADMIN, /\$\('orders-total-col'\)\.hidden = !totals;/);
-  assert.match(ADMIN, /AdminRoles\.isAmount\(c\.spent\) \? t\('cu\.orders'/);
+  // (Customer accounts are drawn by admin-customers.js since the redesign, QA #67 stage 3.)
+  const CUST = read('js/admin-customers.js');
+  assert.match(CUST, /const isAmount = \(v\) => \(window\.AdminRoles && AdminRoles\.isAmount \? AdminRoles\.isAmount\(v\)/);
+  assert.match(CUST, /orders && isAmount\(c\.spent\) \? esc\(P_\.money\(c\.spent\)\) : ''/);
   assert.match(ADMIN, /can\('orders\.amounts'\) \? `<button class="btn btn-sm" type="button" data-team-view="invoice"/, 'the invoice (amounts) only for those who see amounts');
   // The customer page: a 30-minute team link for everyone with the orders tab (never the customer's own link).
   assert.match(ADMIN, /data-team-view="order" data-order="\$\{id\}"/);

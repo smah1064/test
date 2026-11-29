@@ -250,7 +250,8 @@ test('names the owner or a customer typed keep their direction: "Print Co.", "ع
   assert.match(ACC, /<b class="acc-exp-desc">\$\{line\(e\.description \|\| t\('acc\.cat\.' \+ e\.category\)\)\}<\/b><small>\$\{cat\(e\.category\)\}[^\n]*\$\{place\}<\/small>/);
   assert.match(ACC, /const line = \(v\) => `<bdi dir="auto">\$\{esc\(v\)\}<\/bdi>`;/);
   assert.doesNotMatch(ACC, /\$\{esc\(e\.description\)\}/);
-  assert.match(ADMIN, /\$\{c\.note \? `<div class="muted small">\$\{line\(c\.note\)\}<\/div>` : ''\}/);
+  // (A coupon's note: at the end of its usage line since the redesign, QA #67 stage 3.)
+  assert.match(ADMIN, /\$\{c\.note \? `\$\{SEP\(\)\}\$\{line\(c\.note\)\}` : ''\}/);
   assert.match(ADMIN, /<strong>\$\{line\(h\.name\)\}<\/strong>/);
   assert.match(ADMIN, /\$\{h\.notes \? `<div class="muted small">\$\{line\(h\.notes\)\}<\/div>` : ''\}/);
   assert.match(ADMIN, /<dd><bdi dir="ltr">\$\{esc\(c\.email\)\}<\/bdi><\/dd>/);
