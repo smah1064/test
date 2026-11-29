@@ -1037,7 +1037,7 @@
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
           <strong>${esc(tr(item.productName))}</strong> ${pill(item.status)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
-          <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))}</div>
+          <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
         </div>
         <div class="queue-actions">
@@ -1082,8 +1082,19 @@
   });
   function renderQueue(q) {
     renderAwaitingPay(q);
-    $('stats').innerHTML = ['queued', 'printing', 'printed', 'shipped']
-      .map((k) => `<div class="card stat"><b>${POD.num(q.counts[k])}</b><span>${esc(t('admin.stat.' + k))}</span></div>`).join('');
+    // What needs the shop now (admin review A5, QA #43): each a button to its list, in place of four print counts
+    // (one of them "Shipped", a running total nobody acts on).
+    const today = ymd(new Date());
+    const open = [...(q.printing || []), ...(q.waiting || []), ...(q.toShip || [])];
+    const late = open.filter((i) => { const d = deliveryOf(i); return d && d.by && String(d.by).slice(0, 10) < today; }).length;
+    const cards = [
+      ['review', reviewCount || 0, 'admin.now.review', 'tab:review'],
+      ['late', late, 'admin.now.late', '#up-next'],
+      ['pay', (q.awaitingPayment || []).length, 'admin.now.pay', '#awaiting-pay'],
+      ['print', (q.waiting || []).length, 'admin.now.print', '#up-next'],
+      ['ship', (q.toShip || []).length, 'admin.now.ship', '#to-ship'],
+    ].filter(([k, n]) => k !== 'pay' || n);
+    $('stats').innerHTML = cards.map(([k, n, label, go]) => `<button type="button" class="card stat stat-act stat-${k}${n ? ' has' : ''}" data-stat-go="${go}"><b>${POD.num(n)}</b><span>${esc(t(label))}</span></button>`).join('');
     const nothing = !q.printing.length && !q.waiting.length;
     $('current').innerHTML = q.printing.length
       ? q.printing.map(card).join('')
@@ -1096,6 +1107,16 @@
     $('to-ship').innerHTML = q.toShip.length ? q.toShip.map(row).join('') : `<p class="muted">${esc(t('admin.nothingToShip'))}</p>`;
     renderReviewNotice();
   }
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-stat-go]');
+    if (go) {
+      const to = go.dataset.statGo;
+      if (to.startsWith('tab:')) { const tb = document.querySelector(`[data-tab="${to.slice(4)}"]`); if (tb) tb.click(); return; }
+      const el = document.querySelector(to);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-toggle-item]');
     if (!b) return;
@@ -1154,6 +1175,20 @@
     else if (isShipped(o) && sh.eta) bits.push(`<bdi>${esc(t('ship.etaShort', { date: day(sh.eta) }))}</bdi>`);
     return bits.length ? `<span class="ship-note">${bits.join(esc(SEP()))}</span>` : '';
   }
+  /**
+   * Everything about the order in its own box (admin review A3, QA #43): the products with colour and size, where it
+   * goes (the street address and the customer's note, kept after shipping too), the phone to call, and the coupon.
+   */
+  function orderFacts(o) {
+    const c = o.customer || {};
+    const items = (o.items || []).map((i) => `<li><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}</li>`).join('');
+    return `<dl class="spec ord-facts">
+        <dt>${esc(t('admin.col.items'))}</dt><dd><ol class="ord-items">${items}</ol></dd>
+        <dt>${esc(t('admin.spec.shipTo'))}</dt><dd>${address(c)}</dd>
+        ${c.phone ? `<dt>${esc(t('admin.spec.phone'))}</dt><dd><a href="tel:${esc(c.phone)}" dir="ltr">${esc(c.phone)}</a></dd>` : ''}
+        ${o.coupon && o.coupon.code ? `<dt>${esc(t('ord.coupon'))}</dt><dd><bdi dir="ltr">${esc(o.coupon.code)}</bdi></dd>` : ''}
+      </dl>`;
+  }
   function shipBox(o) {
     const id = esc(o.id);
     // Shipping work for orders.work (Finance sees orders read-only); the invoice and the customer's order page
@@ -1174,6 +1209,7 @@
           <button class="btn btn-sm" type="button" data-team-view="order" data-order="${id}" title="${esc(t('ship.orderPageHint'))}">${esc(t('ship.orderPage'))}</button>
         </div>
       </div>
+      ${orderFacts(o)}
       <div><div class="muted small" style="margin-bottom:6px">${esc(t('ship.timeline'))}</div><ol class="ship-steps">${steps}</ol></div>
       <div class="ship-fields">
         ${field('courier', 'text', `list="ship-couriers" maxlength="60" autocomplete="off" placeholder="${esc(t('ship.courierPh'))}"`)}
@@ -1243,7 +1279,7 @@
         ${totals ? `<td data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
         <td data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
           <button class="btn btn-sm ship-toggle" data-ship-toggle="${esc(o.id)}" aria-expanded="${shipOpen.has(o.id)}">${esc(t('ship.manage'))} ${shipOpen.has(o.id) ? '▴' : '▾'}</button></td>
-        <td data-label="${esc(t('notify.col'))}">${notifyCell(o.notifications, o.createdAt)}</td>
+        <td data-label="${esc(t('notify.col'))}" class="${o.notifications && NOTIFY_CHANNELS.some(([k]) => o.notifications[k] && o.notifications[k] !== 'off') ? '' : 'notify-none'}">${notifyCell(o.notifications, o.createdAt)}</td>
       </tr>${shipOpen.has(o.id) ? `<tr class="ship-row"><td colspan="${cols}">${shipBox(o)}</td></tr>` : ''}`).join('') : `<tr><td colspan="${cols}" class="muted">${orders.length ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
   }
   const orderById = (id) => lastOrders && lastOrders.find((o) => o.id === id);
@@ -2248,9 +2284,16 @@
         </div>
         ${can('customers.contact') ? `<div class="queue-actions"><button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button></div>` : ''}
       </div>`;
-    }).join('') : `<div class="card empty"><p>${esc(t('cu.none'))}</p></div>`;
+    }).join('') : `<div class="card empty"><p>${esc(t('cu.none'))}</p>${$('cu-q').value.trim() ? `<p class="muted small">${esc(t('cu.guestHint'))}</p><button class="btn btn-sm" type="button" data-cu-in-orders>${esc(t('cu.searchOrders'))}</button>` : ''}</div>`;
   }
   let cuTimer = null;
+  // A guest (no account) is found in All orders: the same words searched there (admin review A14, QA #43).
+  $('cu-list').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-cu-in-orders]')) return;
+    if (window.AdminOrderFilters && AdminOrderFilters.find) AdminOrderFilters.find($('cu-q').value.trim());
+    const tb = document.querySelector('[data-tab="orders"]');
+    if (tb) tb.click();
+  });
   $('cu-q').addEventListener('input', () => {
     clearTimeout(cuTimer);
     cuTimer = setTimeout(() => loadCustomers().catch((e) => toast(e.message, 'error')), 250);
@@ -3058,7 +3101,8 @@
 
   function setReview(items) {
     reviewData = { items: items.slice().sort(byAgeRv) };
-    reviewCount = reviewData.items.length;
+    // The badge counts only what waits for the shop (it said ٢ while both waited for the customer: admin review A5).
+    reviewCount = reviewData.items.filter((i) => i.status === 'review').length;
   }
   // (A corrected file being chosen: the file window is open, so the card isn't drawn again under it and the file
   // chosen isn't lost. Two minutes at most. QA 25 Nov.)
@@ -3091,6 +3135,9 @@
     renderReviewNotice();
   }
   function renderReviewCount() {
+    // (The opening screen's "Waiting for your review" follows too.)
+    const card = document.querySelector('#stats .stat-review');
+    if (card) { card.querySelector('b').textContent = POD.num(reviewCount || 0); card.classList.toggle('has', Boolean(reviewCount)); }
     const el = $('rv-count');
     if (!el) return;
     el.hidden = !reviewCount;
@@ -3825,6 +3872,22 @@
     zoom.style.left = `${left}px`;
     zoom.style.top = `${Math.max(pad, top)}px`;
   }
+  // A phone has no hover: a tap on a design's picture opens it large, a tap anywhere closes it (admin review A13).
+  document.addEventListener('click', (e) => {
+    if (matchMedia('(hover: hover)').matches) return;
+    const open = document.getElementById('tap-zoom');
+    if (open) { open.remove(); return; }
+    const img = e.target.closest && e.target.closest('[data-zoom]');
+    if (!img || e.target.closest('button, a')) return;
+    let urls = [];
+    try { urls = JSON.parse(img.dataset.zoom); } catch (err) { urls = [img.src]; }
+    const box = document.createElement('div');
+    box.id = 'tap-zoom';
+    box.className = 'tap-zoom';
+    box.setAttribute('role', 'dialog');
+    box.innerHTML = urls.filter(Boolean).slice(0, 12).map((u) => `<img src="${esc(u)}" alt="">`).join('');
+    document.body.appendChild(box);
+  });
   document.addEventListener('mouseover', (e) => {
     const img = e.target.closest && e.target.closest('[data-zoom]');
     if (img === zoomFor) return;
@@ -3890,6 +3953,9 @@
       }
       return;
     }
+    // "Show the order": the order's box in All orders (admin review A3).
+    const so = e.target.closest('[data-show-order]');
+    if (so) return openShipping(so.dataset.showOrder, so.dataset.number);
     const mbtn = e.target.closest('[data-item][data-method]');
     if (mbtn) {
       try {
@@ -3917,11 +3983,26 @@
     try {
       // (from: the status this list shows; if a colleague moved the job meanwhile, the server says so.)
       const shown = itemById(btn.dataset.item);
-      await adminApi('/api/admin/items/' + encodeURIComponent(btn.dataset.item), {
+      const itemId = btn.dataset.item;
+      const to = btn.dataset.status;
+      await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: btn.dataset.status, ...(shown && shown.status ? { from: shown.status } : {}) }),
+        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}) }),
       });
+      // Said, with the way back (the row vanished into another list with no word: admin review A6, QA #43).
+      if (shown && shown.status) {
+        const back = shown.status;
+        toast(t('admin.movedTo', { n: shown.orderNumber || '', status: t('admin.status.' + to) }), undefined, {
+          label: t('admin.undoMove'),
+          run: async () => {
+            try {
+              await adminApi('/api/admin/items/' + encodeURIComponent(itemId), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: back, from: to }) });
+              await refresh();
+            } catch (err) { toast(err.message, 'error'); }
+          },
+        });
+      }
       await refresh();
     } catch (err) {
       toast(err.message, 'error');

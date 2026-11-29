@@ -55,3 +55,12 @@
 @media (max-width: 380px) {
   .of-dates { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Orders on a phone (admin review A9, QA #43): the chips in one row swiped sideways, and no "Notifications: none"
+   block on every card. */
+@media (max-width: 700px) {
+  .of-chips { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-bottom: 4px; }
+  .of-chips::-webkit-scrollbar { display: none; }
+  .of-chips .chip { flex: none; min-height: 44px; }
+  table.orders td.notify-none { display: none; }
+}

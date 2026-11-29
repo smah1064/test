@@ -72,7 +72,7 @@ Object.assign(window.POD_STRINGS, {
 
   // Pause (for a while, maybe until a day) / stop selling (archive) / back in the shop
   'pm.pauseTitle': ['Pause {name}', 'وقّف {name} مؤقتًا'],
-  'pm.pauseHelp': ['It leaves the shop for a while. Customers who open it see "Not available right now, back soon". Old orders and designs stay as they are.', 'هيختفي من الموقع فترة. اللي يفتحه من الزباين هيشوف «مش متاح دلوقتي، راجع قريب». الطلبات والتصميمات القديمة زي ما هي.'],
+  'pm.pauseHelp': ['It leaves the shop for a while. Customers who open it see "Not available right now, back soon". Old orders and designs stay as they are.', 'هيختفي من الموقع فترة. اللي يفتحه من العملاء هيشوف «مش متاح دلوقتي، راجع قريب». الطلبات والتصميمات القديمة زي ما هي.'],
   'pm.noStockReason': ['"Out of stock" isn\'t a reason here: this product counts its stock, so it leaves the shop by itself at 0.', '«المخزون خلص» مش سبب هنا: المنتج ده بيحسب مخزونه، فبيختفي لوحده لما يوصل صفر.'],
   'pm.backOnLabel': ['Show it again on (optional)', 'يرجع للموقع يوم (اختياري)'],
   'pm.backOnHelp': ['Pick a day and it comes back to the shop by itself that morning (Cairo time), e.g. every Ramadan. Leave it empty to bring it back yourself.', 'اختار يوم وهيرجع للموقع لوحده من أول اليوم ده (بتوقيت القاهرة)، زي حاجات رمضان كل سنة. سيبه فاضي لو هترجّعه بنفسك.'],
@@ -85,7 +85,7 @@ Object.assign(window.POD_STRINGS, {
   'pm.pausedUntil': ['{name} is paused. It comes back on {date}.', '{name} اتوقف مؤقتًا، وهيرجع يوم {date}.'],
   'pm.stopTitle': ['Stop selling {name}?', 'توقّف بيع {name}؟'],
   'pm.stop.archive': ['It moves to Archived, and leaves the shop, Accounts → Prices, coupons and printing houses.', 'هيتنقل للأرشيف، ويختفي من الموقع ومن الحسابات ← الأسعار والكوبونات والمطابع.'],
-  'pm.stop.customers': ['Customers who open it see "We no longer sell this product" with similar products to pick from. Saved designs offer to move to a similar product.', 'الزباين اللي يفتحوه هيشوفوا «المنتج ده مبقاش بيتباع» ومعاه منتجات شبهه يختاروا منها، والتصميمات المحفوظة هتعرض تتنقل لمنتج شبهه.'],
+  'pm.stop.customers': ['Customers who open it see "We no longer sell this product" with similar products to pick from. Saved designs offer to move to a similar product.', 'العملاء اللي يفتحوه هيشوفوا «المنتج ده مبقاش بيتباع» ومعاه منتجات شبهه يختاروا منها، والتصميمات المحفوظة هتعرض تتنقل لمنتج شبهه.'],
   'pm.stop.kept': ['Nothing is deleted: its orders, accounts, photos, prices and change log stay.', 'مفيش حاجة بتتمسح: طلباته وحساباته وصوره وأسعاره وسجل تعديلاته موجودين.'],
   'pm.stop.back': ['You can sell it again any time, with everything as it was.', 'وتقدر ترجّعه للبيع في أي وقت بكل حاجة زي ما كانت.'],
   'pm.stop.pauseInstead': ['Only for a while (season, supplier)?', 'لفترة بس (موسم، مورّد)؟'],
@@ -114,7 +114,7 @@ Object.assign(window.POD_STRINGS, {
   'pm.retiredBanner': ['You stopped selling this product: it\'s in Archived. Nothing is deleted.', 'إنت وقّفت بيع المنتج ده وهو في الأرشيف. مفيش حاجة اتمسحت.'],
   'pm.publishNew': ['Show it in the shop', 'اظهره على الموقع'],
   'pm.hiddenBanner': ['Not in the shop: {why}', 'مش ظاهر على الموقع: {why}'],
-  'pm.liveButHidden': ['Set to "in the shop", but customers can\'t see it: {why}', 'متعلّم «على الموقع» بس الزباين مش شايفينه: {why}'],
+  'pm.liveButHidden': ['Set to "in the shop", but customers can\'t see it: {why}', 'متعلّم «على الموقع» بس العملاء مش شايفينه: {why}'],
 
   // Edit page
   'pm.backToList': ['All products', 'كل المنتجات'],
@@ -137,7 +137,7 @@ Object.assign(window.POD_STRINGS, {
   'pm.s.avail': ['Availability & stock', 'الإتاحة والمخزون'],
   'pm.s.availHelp': ['In the shop, paused or stopped selling, and how many pieces you have.', 'على الموقع ولا موقوف مؤقتًا ولا وقّفت بيعه، وعندك كام قطعة.'],
   'pm.s.colors': ['Colours', 'الألوان'],
-  'pm.s.colorsHelp': ['On: customers can choose it. Sold out: shown greyed out. Off: not shown at all.', 'شغال: الزبون يقدر يختاره. خلصان: بيظهر باهت ومش متاح. مقفول: مش ظاهر خالص.'],
+  'pm.s.colorsHelp': ['On: customers can choose it. Sold out: shown greyed out. Off: not shown at all.', 'شغال: العميل يقدر يختاره. خلصان: بيظهر باهت ومش متاح. مقفول: مش ظاهر خالص.'],
   'pm.s.sizes': ['Sizes', 'المقاسات'],
   'pm.s.sizesHelp': ['Rename sizes, mark them sold out or off, or add new ones.', 'غيّر أسامي المقاسات، علّمها خلصانة أو مقفولة، أو ضيف مقاسات جديدة.'],
   'pm.s.prices': ['Prices', 'الأسعار'],
@@ -163,13 +163,13 @@ Object.assign(window.POD_STRINGS, {
   'pm.status.live': ['In the shop', 'على الموقع'],
   'pm.status.hidden': ['Paused', 'موقوف مؤقتًا'],
   'pm.status.removed': ['Stopped selling', 'اتوقف بيعه'],
-  'pm.status.liveHelp': ['Customers can see and order it.', 'الزباين يقدروا يشوفوه ويطلبوه.'],
+  'pm.status.liveHelp': ['Customers can see and order it.', 'العملاء يقدروا يشوفوه ويطلبوه.'],
   'pm.status.backSince': ['Its pause ended on {date}: it\'s back in the shop.', 'الإيقاف المؤقت خلص يوم {date} ورجع للموقع.'],
-  'pm.status.hiddenHelp': ['Not in the shop for now. Customers who open it see "Not available right now, back soon".', 'مش على الموقع دلوقتي. اللي يفتحه من الزباين هيشوف «مش متاح دلوقتي، راجع قريب».'],
+  'pm.status.hiddenHelp': ['Not in the shop for now. Customers who open it see "Not available right now, back soon".', 'مش على الموقع دلوقتي. اللي يفتحه من العملاء هيشوف «مش متاح دلوقتي، راجع قريب».'],
   'pm.status.newHelp': ['New product: not in the shop yet. Check it, then show it in the shop.', 'منتج جديد ولسه مش على الموقع. راجعه وبعدين اظهره على الموقع.'],
   'pm.status.backOn': ['It comes back to the shop by itself on {date}.', 'هيرجع للموقع لوحده يوم {date}.'],
   'pm.status.noDay': ['No return day: show it in the shop when it\'s ready.', 'مفيش يوم رجوع: اظهره على الموقع لما يبقى جاهز.'],
-  'pm.status.removedHelp': ['It\'s in Archived. Customers see "We no longer sell this product" with similar products. Old orders and designs keep it; nothing is deleted.', 'هو في الأرشيف. الزباين بيشوفوا «المنتج ده مبقاش بيتباع» ومعاه منتجات شبهه. الطلبات والتصميمات القديمة محتفظة بيه، ومفيش حاجة اتمسحت.'],
+  'pm.status.removedHelp': ['It\'s in Archived. Customers see "We no longer sell this product" with similar products. Old orders and designs keep it; nothing is deleted.', 'هو في الأرشيف. العملاء بيشوفوا «المنتج ده مبقاش بيتباع» ومعاه منتجات شبهه. الطلبات والتصميمات القديمة محتفظة بيه، ومفيش حاجة اتمسحت.'],
   'pm.noteSaid': ['Note: {note}', 'ملاحظة: {note}'],
   'pm.stockOn': ['Count stock', 'احسب المخزون'],
   'pm.stockHelp': ['Each order takes its pieces off. At 0 the product leaves the shop by itself until you add stock.', 'كل طلب بيخصم قطعه. لما يوصل صفر المنتج بيختفي من الموقع لوحده لحد ما تزوّد المخزون.'],
@@ -230,7 +230,7 @@ Object.assign(window.POD_STRINGS, {
   'pm.extraSideHelp': ['Empty = the shop\'s usual price', 'فاضي = السعر العادي'],
   'pm.shopDefault': ['shop default', 'السعر العادي'],
   'pm.size': ['Size', 'المقاس'],
-  'pm.finalPrice': ['Customer pays', 'الزبون بيدفع'],
+  'pm.finalPrice': ['Customer pays', 'العميل بيدفع'],
   'pm.pricesEmpty': ['Empty a box to go back to the original price.', 'فضّي الخانة عشان يرجع السعر الأصلي.'],
   'pm.pricesChanged': ['The prices are not the original ones.', 'الأسعار مش الأصلية.'],
   // Under a price box that was emptied: what saving it does (QA 25 Nov: it went back to the original without a word).
@@ -244,13 +244,13 @@ Object.assign(window.POD_STRINGS, {
   'pm.num.empty': ['Type a number here', 'اكتب رقم هنا'],
   // A bigger pack cheaper than a smaller one (Products → Prices and Accounts → Prices); a warning only.
   'pm.packWarn.title': ['Check the pack prices', 'راجع أسعار الكميات'],
-  'pm.packWarn.line': ['{big} ({bigPrice}) costs less than {small} ({smallPrice}). Customers would buy the bigger pack.', '{big} ({bigPrice}) أرخص من {small} ({smallPrice}). الزباين هيشتروا الكمية الأكبر.'],
+  'pm.packWarn.line': ['{big} ({bigPrice}) costs less than {small} ({smallPrice}). Customers would buy the bigger pack.', '{big} ({bigPrice}) أرخص من {small} ({smallPrice}). العملاء هيشتروا الكمية الأكبر.'],
   'pm.packWarn.ask': ['Save these prices anyway?', 'تحفظ الأسعار دي برضه؟'],
   'pm.packWarn.help': ['This is only a warning: you can still save. To fix it, lower the smaller pack\'s price or raise the bigger one\'s.', 'ده تنبيه بس، وتقدر تحفظ عادي. عشان تظبطها، نزّل سعر الكمية الأصغر أو زوّد سعر الكمية الأكبر.'],
 
   // Print setup
   'pm.previewColour': ['Drawing colour', 'لون الرسمة'],
-  'pm.sideOn': ['Customers can print on this side', 'الزبون يقدر يطبع على الوش ده'],
+  'pm.sideOn': ['Customers can print on this side', 'العميل يقدر يطبع على الوش ده'],
   'pm.paLabel': ['Print area on the {side}', 'مكان الطباعة على {side}'],
   'pm.paBox': ['Print area: drag to move, arrow keys to nudge', 'مكان الطباعة: اسحب عشان تحرّكه، أو استخدم الأسهم'],
   'pm.pa.x': ['From the left', 'من الشمال'],
@@ -324,7 +324,7 @@ Object.assign(window.POD_STRINGS, {
   'pm.undoAllHelp': ['The product goes back to how it was built: name, colours, sizes, print setup, stock, photos and status. Prices stay (change them in Prices).', 'المنتج يرجع زي ما كان: الاسم والألوان والمقاسات وإعدادات الطباعة والمخزون والصور والحالة. الأسعار زي ما هي (غيّرها من الأسعار).'],
   'pm.undoAllConfirm': ['Undo every change to {name}? This can\'t be undone.', 'تلغي كل التعديلات على {name}؟ مينفعش ترجع فيها.'],
   'pm.undoAllDone': ['Back to the original product', 'المنتج رجع الأصلي'],
-  'pm.stopHelp': ['Not coming back? It moves to Archived and customers see "We no longer sell this product". Nothing is deleted: its orders, photos, prices and history stay, and you can sell it again any time. Only for a while? Use Pause under Status.', 'مش راجع تاني؟ هيتنقل للأرشيف والزباين هيشوفوا «المنتج ده مبقاش بيتباع». مفيش حاجة بتتمسح: طلباته وصوره وأسعاره وتاريخه موجودين، وتقدر ترجّعه للبيع في أي وقت. لفترة بس؟ استخدم «إيقاف مؤقت» في الحالة.'],
+  'pm.stopHelp': ['Not coming back? It moves to Archived and customers see "We no longer sell this product". Nothing is deleted: its orders, photos, prices and history stay, and you can sell it again any time. Only for a while? Use Pause under Status.', 'مش راجع تاني؟ هيتنقل للأرشيف والعملاء هيشوفوا «المنتج ده مبقاش بيتباع». مفيش حاجة بتتمسح: طلباته وصوره وأسعاره وتاريخه موجودين، وتقدر ترجّعه للبيع في أي وقت. لفترة بس؟ استخدم «إيقاف مؤقت» في الحالة.'],
   'pm.sellAgainHelp': ['You stopped selling it. Put it back in the shop with everything as it was.', 'إنت وقّفت بيعه. رجّعه للموقع بكل حاجة زي ما كانت.'],
 
   // Change log

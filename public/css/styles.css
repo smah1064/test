@@ -2192,3 +2192,36 @@ html[dir="rtl"] .hm-trust-guar a::after { transform: rotate(135deg); }
 .acc-unsaved { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: #7a4a00; font-weight: 600; }
 .acc-unsaved[hidden] { display: none; }
 .acc-dlv { padding: 14px 16px; margin-top: 12px; } /* (it had no inner padding: admin review fault 2) */
+/* The order's own facts at the top of its box (admin review A3). */
+.ord-facts { margin: 0 0 12px; }
+.ord-items { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; }
+/* The opening screen: what needs the shop now, each a button to its list (admin review A5). */
+.stat-act { font: inherit; text-align: start; cursor: pointer; color: inherit; min-height: 64px; }
+.stat-act:hover { border-color: var(--accent); }
+.stat-act.has.stat-review b, .stat-act.has.stat-late b { color: var(--danger, #c0392b); }
+.stat-act span { text-transform: none; letter-spacing: 0; font-size: 13px; }
+
+/* ---------- Dashboard on phones (admin review A8, A16, QA #43) ---------- */
+/* Facts in the darker grey (the light one, 3.8:1, carried phones, dates and governorates); hints keep it. */
+body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
+@media (max-width: 700px) {
+  /* Finger-size controls, with room between neighbours. */
+  body[data-title-key="admin.pageTitle"] .btn,
+  body[data-title-key="admin.pageTitle"] .btn-sm,
+  body[data-title-key="admin.pageTitle"] .chip,
+  body[data-title-key="admin.pageTitle"] select,
+  body[data-title-key="admin.pageTitle"] input[type=text],
+  body[data-title-key="admin.pageTitle"] input[type=search],
+  body[data-title-key="admin.pageTitle"] input[type=number],
+  body[data-title-key="admin.pageTitle"] input[type=url],
+  body[data-title-key="admin.pageTitle"] input[type=date],
+  body[data-title-key="admin.pageTitle"] input[type=email],
+  body[data-title-key="admin.pageTitle"] input[type=tel] { min-height: 44px; }
+  body[data-title-key="admin.pageTitle"] input[type=checkbox],
+  body[data-title-key="admin.pageTitle"] input[type=radio] { width: 22px; height: 22px; }
+  body[data-title-key="admin.pageTitle"] .row { gap: 8px; }
+  body[data-title-key="admin.pageTitle"] .small { font-size: 14px; }
+}
+/* A design's picture opened large on a phone (admin review A13). */
+.tap-zoom { position: fixed; inset: 0; z-index: 200; background: rgba(20, 22, 28, .88); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.tap-zoom img { max-width: 100%; max-height: 80vh; object-fit: contain; background: #fff; border-radius: 10px; }

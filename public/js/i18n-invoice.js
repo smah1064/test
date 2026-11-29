@@ -12,7 +12,7 @@ Object.assign(window.POD_STRINGS, {
   'invoice.method': ['Payment method', 'طريقة الدفع'],
   'invoice.status': ['Payment status', 'حالة الدفع'],
   'invoice.paid': ['Paid', 'مدفوع'],
-  'invoice.unpaid': ['Not paid yet', 'لم يُدفع بعد'],
+  'invoice.unpaid': ['Not paid yet', 'لسه ما اتدفعش'],
   'invoice.paidOnDelivery': ['Paid on delivery', 'اتدفع عند الاستلام'],
   // Paying in advance only, from launch (src/payment-wording.js; 'key.prepay' replaces 'key' then).
   'invoice.methodPrepay': ['Payment in advance', 'الدفع مقدّمًا'],
