@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 test('dashboard: UV white layer and mirrored files where the item needs them', { timeout: 120000 }, async () => {
   const srv = await startServer({ requireApproval: false });
@@ -47,6 +47,7 @@ test('dashboard: UV white layer and mirrored files where the item needs them', {
     await page.fill('#password', 'secret');
     await page.click('#login button[type=submit]');
     await page.waitForSelector('#dash:not([hidden])');
+    await goTab(page, 'queue'); // (everyone lands on Today: the work queue is one click away, QA #67)
     await page.waitForSelector('.queue-row', { timeout: 20000 });
     const formatsOf = async (d) => {
       const sel = `[data-download*="/${d.id}/front?format="]`;

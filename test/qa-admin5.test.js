@@ -255,7 +255,8 @@ test('admin number boxes: none left as type="number", Accounts reads any digits 
 // ---------- Rights requests ----------
 test('Rights requests: an owner-only tab with a badge, opened by /admin#rights, both languages', () => {
   const html = read('admin.html');
-  assert.match(html, /<button class="btn btn-sm rv-tab" data-tab="rights"><span data-i18n="tk\.tab"><\/span><span class="rv-count" id="tk-count" hidden><\/span><\/button>/);
+  // (In the side menu since the new layout, QA #67: its words and its badge.)
+  assert.match(html, /<button type="button" class="na-link" data-tab="rights" data-icon="flag"><svg [^>]*>.*?<\/svg><span data-i18n="sh\.rights"><\/span><span class="na-badge" id="tk-count" hidden><\/span><\/button>/);
   assert.match(html, /<section id="tab-rights" hidden><\/section>/);
   assert.match(html, /<link rel="stylesheet" href="\/css\/admin-rights\.css">/);
   const at = (f) => html.indexOf(`<script src="/js/${f}"></script>`);

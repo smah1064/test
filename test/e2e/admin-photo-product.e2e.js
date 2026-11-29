@@ -6,7 +6,7 @@
 // owner's "Dimensions checked", new measurements (the check is cleared), and the Arabic page has no English left.
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 async function context(browser, lang, width = 1024, height = 900) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
@@ -26,7 +26,7 @@ async function signIn(ctx, base) {
   return page;
 }
 async function openForm(page) {
-  await page.click('[data-tab="products"]');
+  await goTab(page, 'products');
   await page.waitForSelector('#pm-root [data-pm-act="new"]');
   await page.click('#pm-root [data-pm-act="new"]');
   await page.click('dialog [data-dlg-dw]');

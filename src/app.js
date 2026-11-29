@@ -8145,20 +8145,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const check = open.filter((o) => o.payment.status === 'checking' || o.payment.approvalWaiting).length;
     return { orders: r.list.slice(0, F.limit), view: { allOrders: all.length, matching: r.list.length, counts: r.counts, choices, pay: { check, waiting: open.length - check } } };
   }
+  /** Every order as the team sees it, newest first (amounts are taken out by the route for people not allowed them). */
+  const adminOrderRows = () => [...store.listOrders()].reverse().map((o) => ({
+    ...publicOrder(o, PAYMENT),
+    // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
+    payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
+    delivery: o.delivery || null,
+    customer: adminCustomer(o.customer),
+    items: o.items.map((item, i) => adminItem(o, item, i)),
+    notifications: o.notifications || null,
+    // (The team's own: why it was cancelled, refunds, notes. QA #9.)
+    cancelled: o.cancelled || null,
+    refunds: o.refunds || [],
+    teamNotes: o.teamNotes || [],
+  }));
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
-    const orders = [...store.listOrders()].reverse().map((o) => ({
-      ...publicOrder(o, PAYMENT),
-      // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
-      payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
-      delivery: o.delivery || null,
-      customer: adminCustomer(o.customer),
-      items: o.items.map((item, i) => adminItem(o, item, i)),
-      notifications: o.notifications || null,
-      // (The team's own: why it was cancelled, refunds, notes. QA #9.)
-      cancelled: o.cancelled || null,
-      refunds: o.refunds || [],
-      teamNotes: o.teamNotes || [],
-    }));
+    const orders = adminOrderRows();
     // A page for the dashboard's filters (?view=…), or only some orders (?ids=…: a job's order), or all of them.
     if (typeof req.query.view === 'string') return res.json(ordersPage(orders, req.query.view, req.adminWho));
     if (typeof req.query.ids === 'string') {
@@ -8166,6 +8168,135 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return res.json({ orders: orders.filter((o) => want.has(o.id)) });
     }
     res.json({ orders });
+  });
+
+  // ---------- "Today" and the one search box (the dashboard's new layout, owner's design: QA #67) ----------
+  // Each person sees only what their roles open: the counts of the screens they can use, money only for people who
+  // see money. The numbers are the screens' own: the order chips run the same file the Orders screen runs.
+  /** One order as a short row (Today's latest orders, the search box): amounts only for people allowed them. */
+  const shortOrder = (o, who, OF) => {
+    const st = OF.stageOf(o);
+    const pay = o.payment && o.payment.method && o.payment.method !== 'cod' ? o.payment.status || null : null;
+    return {
+      id: o.id, number: o.number, createdAt: o.createdAt, name: (o.customer && o.customer.name) || '', phone: (o.customer && o.customer.phone) || '',
+      stage: st.stage, late: st.late, pay, items: o.items.length,
+      ...(who.perms.has('orders.amounts') ? { total: o.total } : {}),
+    };
+  };
+  /** Pictures the shop has for a product (the photo index files), read again when they change. */
+  const picIndex = { at: 0, keys: new Set() };
+  const picKeys = () => {
+    if (Date.now() - picIndex.at < 60e3) return picIndex.keys;
+    const keys = new Set();
+    for (const dir of ['lifestyle', 'designed']) {
+      try { Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'img', dir, 'index.json'), 'utf8'))).forEach((k) => keys.add(k)); } catch (e) { /* no index */ }
+    }
+    Object.assign(picIndex, { at: Date.now(), keys });
+    return keys;
+  };
+  /** A product with no picture at all: no photo uploaded, no shop photo of it (or of the product it was made from). */
+  /** Arabic-Indic and Persian digits as 0-9 (a number typed on an Arabic keyboard). */
+  const latinDigits = (v) => String(v || '').replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0));
+  const noPicture = (p) => !(Array.isArray(p.photos) && p.photos.length) && !p.mainPhoto && !picKeys().has(p.drink ? p.id : p.base || p.id);
+  app.get('/api/admin/today', adminGate, (req, res) => {
+    const who = req.adminWho;
+    const has = (perm) => who.perms.has(perm);
+    const counts = {};
+    const out = { date: accounting.localDay(new Date().toISOString()), name: who.emergency ? null : who.shown || who.name || null, counts };
+    if (has('orders.view')) {
+      const OF = orderFilters().AdminOrderFilters;
+      const rows = adminOrderRows();
+      const r = OF.apply(rows, OF.sanitize({}), { coupons: false });
+      const live = store.listOrders().filter((o) => !o.cancelled);
+      const items = live.flatMap((o) => o.items.map((it) => ({ it, unpaid: waitsForPayment(o) })));
+      const today = out.date;
+      // (Designs, as the Review badge counts them: each one waiting for the shop's check.)
+      if (has('review.view')) counts.review = items.filter((x) => x.it.status === 'review').length;
+      Object.assign(counts, {
+        late: r.counts.late || 0,
+        fresh: r.counts.received || 0,
+        ready: r.counts.ready || 0,
+        waitingCustomer: r.counts.customer || 0,
+        // The work queue's own lists: waiting to be made and on the presses (paid, or not paid in advance).
+        toMake: items.filter((x) => x.it.status === 'queued' && !x.unpaid).length,
+        printing: items.filter((x) => x.it.status === 'printing' && !x.unpaid).length,
+        houseBack: items.filter((x) => x.it.house && x.it.house.state === 'back').length,
+        // "Gather and ship" orders still waiting for an item (something finished, not all, nothing shipped).
+        waitingItem: live.filter((o) => !(o.shipment && o.shipment.shippedAt) && o.items.some((x) => x.status === 'printed') && !o.items.every((x) => x.status === 'printed') && !o.items.some((x) => x.status === 'shipped')).length,
+        shippedToday: store.listOrders().filter((o) => o.shipment && o.shipment.shippedAt && accounting.localDay(o.shipment.shippedAt) === today).length,
+        last24: live.filter((o) => Date.now() - Date.parse(o.createdAt) < 864e5).length,
+        shelves: { used: store.listOrders().filter((o) => o.shelf).length, count: shelfCount() },
+      });
+      if (has('orders.amounts') || has('payments')) {
+        const pay = ordersPage(rows, '{}', who).view.pay;
+        Object.assign(counts, { transfers: pay.check, unpaidOrders: pay.waiting });
+      }
+      out.latest = rows.slice(0, 6).map((o) => shortOrder(o, who, OF));
+    }
+    const ap = approvalCounts(who);
+    if (has('approvals')) counts.approvals = ap.pendingApprovals;
+    if (who.role !== 'owner') {
+      counts.myPending = ap.myPending;
+      // A team member's latest changes and where each stands (Catalogue's "Your latest changes").
+      out.mine = approvalsAll().filter((a) => a.by && a.by.id === who.id).slice(-5).reverse()
+        .map((a) => ({ id: a.id, status: a.status, at: a.at, summary: a.summary || null }));
+    }
+    const selling = PRODUCTS.filter((p) => p.status !== 'removed');
+    if (has('accounts.view')) {
+      counts.noCosts = selling.filter((p) => !(store.db.costs && store.db.costs[p.id])).length;
+      // This month in Cairo, as Accounts shows it.
+      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
+      out.money = { paid: accounting.round2(t.paid), unpaid: accounting.round2(t.unpaid), expenses: t.expenses, net: t.netProfit, rough: t.missingCosts > 0 };
+    }
+    if (has('catalog.view')) {
+      counts.productsLive = selling.filter((p) => p.status !== 'hidden').length;
+      counts.noPhoto = selling.filter(noPicture).length;
+    }
+    if (has('library.view')) {
+      const designs = library.all().filter((d) => !d.deleted);
+      counts.designs = designs.filter((d) => !d.hidden).length;
+      counts.pausedDesigns = designs.filter((d) => d.hidden).length;
+    }
+    res.json(out);
+  });
+  app.get('/api/admin/search', adminGate, (req, res) => {
+    const who = req.adminWho;
+    const has = (perm) => who.perms.has(perm);
+    const q = String(req.query.q || '').trim().slice(0, 80);
+    const out = { q };
+    // (One letter finds everything: two at least, or one digit for an order number.)
+    if (q.length < 2 && !/\d/.test(latinDigits(q))) return res.json(out);
+    if (has('orders.view')) {
+      const OF = orderFilters().AdminOrderFilters;
+      // (Nothing to look for, "--" or "+20" half typed: no orders, not every order.)
+      const list = OF.parseQuery(q).words.length ? OF.apply(adminOrderRows(), OF.sanitize({ q }), { coupons: has('orders.amounts') }).list : [];
+      out.orderCount = list.length;
+      out.orders = list.slice(0, 6).map((o) => shortOrder(o, who, OF));
+    }
+    if (has('customers.view')) {
+      const lower = q.toLowerCase();
+      let digits = latinDigits(q).replace(/\D/g, '');
+      digits = digits.replace(/^(00)?20(?=1)/, '0');
+      const orders = store.listOrders();
+      // Each word in the name or the email, in any order ("fathy salma" finds Salma Fathy), or the number in the phone.
+      const words = looseName(q).split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w));
+      const found = customerList().filter((c) => {
+        const text = `${looseName(c.name)} ${(c.email || '').toLowerCase()}`;
+        return (words.length && words.every((w) => text.includes(w))) || (c.email || '').toLowerCase().includes(lower) || (digits.length >= 3 && String(c.phone || '').includes(digits));
+      });
+      out.customerCount = found.length;
+      out.customers = found.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5).map((c) => ({
+        id: c.id, name: c.name || '', phone: c.phone || '', email: c.email || '',
+        orders: orders.filter((o) => o.customerId === c.id || (c.phone && o.customer && o.customer.phone === c.phone)).length,
+      }));
+    }
+    if (has('catalog.view')) {
+      const k = looseName(q);
+      const found = PRODUCTS.filter((p) => p.status !== 'removed' && (String(p.id).toLowerCase().includes(q.toLowerCase()) || [p.name && p.name.en, p.name && p.name.ar].some((n) => n && looseName(n).includes(k))));
+      out.productCount = found.length;
+      out.products = found.slice(0, 5).map((p) => ({ id: p.id, name: p.name, category: p.category, status: p.status || 'live' }));
+    }
+    res.json(out);
   });
 
   // ---------- The order page as the team sees it (a link that works for 30 minutes) ----------

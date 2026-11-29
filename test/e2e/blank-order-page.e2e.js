@@ -4,7 +4,7 @@
 // approved proof and "printing starts soon". Now: "3 pieces", no side, no proof line, and prepared rather than printed.
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 test('order page: plain glasses read as pieces, with no print side or proof', { timeout: 120000 }, async () => {
   const srv = await startServer();
@@ -100,6 +100,7 @@ test('order page: plain glasses read as pieces, with no print side or proof', { 
       await page.fill('#password', 'secret');
       await page.click('#login button[type=submit]');
       await page.waitForSelector('#dash:not([hidden])');
+      await goTab(page, 'queue'); // (everyone lands on Today: the work queue is one click away, QA #67)
       await page.waitForSelector('.queue-row', { timeout: 20000 });
       const row = page.locator('.queue-row').filter({ hasText: o.body.number ? String(o.body.number) : '' }).first();
       const rowText = await row.textContent();

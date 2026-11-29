@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas El Akkad St' };
 let srv;
@@ -131,7 +131,7 @@ test('Operations: "Customer page" opens the 30-minute team view without amounts 
   await page.fill('#password', 'opsteam-long-password');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
-  await page.click('[data-tab="orders"]');
+  await goTab(page, 'orders');
   await page.waitForSelector(`[data-ship-toggle="${order.id}"]`);
   await page.click(`[data-ship-toggle="${order.id}"]`);
   await page.waitForSelector(`[data-team-view="order"][data-order="${order.id}"]`);
@@ -168,7 +168,7 @@ test('an owner\'s team view: amounts, the invoice, and the customer\'s link to p
   await page.fill('#password', 'secret');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
-  await page.click('[data-tab="orders"]');
+  await goTab(page, 'orders');
   await page.waitForSelector(`[data-ship-toggle="${order.id}"]`);
   await page.click(`[data-ship-toggle="${order.id}"]`);
   await page.waitForSelector(`[data-team-view="invoice"][data-order="${order.id}"]`);

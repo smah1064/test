@@ -5,7 +5,7 @@
 // says "English letters" once, as a hint.
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer, newContext, openEditor } = require('./helpers');
+const { loadPlaywright, startServer, newContext, openEditor, goTab } = require('./helpers');
 
 async function arabicContext(browser, width = 1366) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
@@ -25,7 +25,7 @@ async function signIn(ctx, base) {
   return page;
 }
 async function openProduct(page, id) {
-  await page.click('[data-tab="products"]');
+  await goTab(page, 'products');
   await page.waitForSelector(`#pm-root [data-pm-act="edit"][data-id="${id}"]`);
   await page.click(`#pm-root [data-pm-act="edit"][data-id="${id}"]`);
   await page.waitForSelector('#pm-sec-prices');

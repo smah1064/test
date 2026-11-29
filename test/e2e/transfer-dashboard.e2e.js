@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 let srv;
 let browser;
@@ -50,6 +50,7 @@ test('the payment box: screenshot, amount, what it will do, confirm; part then f
     await page.fill('#password', 'secret');
     await page.click('#login button[type=submit]');
     await page.waitForSelector('#dash:not([hidden])');
+    await goTab(page, 'queue'); // (everyone lands on Today: the work queue is one click away, QA #67)
     // The queue: "Check the payment" opens the order's box (no one-click "received").
     await page.waitForSelector(`[data-pay-open="${o.id}"]`);
     assert.strictEqual(await page.locator('[data-pay-received]').count(), 0);

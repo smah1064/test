@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 const { PRODUCTS } = require('../../src/products');
 
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas El Akkad St' };
@@ -39,7 +39,7 @@ test('Review › Replace a photo on a photo-prints job: needs the note, then the
     await page.fill('#password', 'secret');
     await page.click('#login button[type=submit]');
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="review"]');
+    await goTab(page, 'review');
     await page.waitForSelector(`#rv-${it.id}`);
     await page.click(`[data-rv-toggle="${it.id}"]`);
     await page.waitForSelector(`[data-rv-photo="${it.id}"][data-rv-n="1"]`, { state: 'attached' });

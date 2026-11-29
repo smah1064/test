@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas El Akkad St' };
 const MUG = { w: 2590, h: 1049 };
@@ -48,6 +48,7 @@ test('an approved job goes back to Review from the print queue, and a replaced f
   await page.fill('#password', 'secret');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
+  await goTab(page, 'queue'); // (everyone lands on Today: the work queue is one click away, QA #67)
   // The waiting list: open the job's details, then "Problem with this file?".
   await page.waitForSelector(`[data-toggle-item="${it.id}"]`);
   await page.click(`[data-toggle-item="${it.id}"]`);
@@ -63,7 +64,7 @@ test('an approved job goes back to Review from the print queue, and a replaced f
   await page.waitForFunction(() => document.body.innerText.includes('Sent back to Review.'));
 
   // Review: the reason is shown to the team.
-  await page.click('[data-tab="review"]');
+  await goTab(page, 'review');
   await page.waitForSelector(`#rv-${it.id}`);
   assert.match(await page.textContent(`#rv-${it.id}`), /Sent back by the shop after the customer approved it: The logo is too close to the handle\./);
   // Replacing the file without a note: refused, with what to do.

@@ -31,7 +31,8 @@ window.AdminRoles = (() => {
   const LEGACY_PRODUCTS = ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'];
   /** The tabs, in their order on the page, and the permission each needs. */
   const TAB_PERM = {
-    queue: 'production', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
+    // (Today: everyone's first screen in the new layout, QA #67; the server sends each part only to whom it is for.)
+    today: null, queue: 'production', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
     houses: 'houses.view', accounts: 'accounts.view', coupons: 'coupons.view', customers: 'customers.view',
     products: 'catalog.view', preview: 'preview', rights: 'rights', staff: 'staff', approvals: null, activity: null, backup: 'backup',
   };
@@ -81,13 +82,13 @@ window.AdminRoles = (() => {
   /** May this person see the tab? Staff, Approvals, Activity log and Backups need the server with roles. */
   function tabAllowed(acc, tab) {
     if (!acc || !(tab in TAB_PERM)) return false;
-    if (tab === 'approvals' || tab === 'activity') return acc.system;
+    if (tab === 'approvals' || tab === 'activity' || tab === 'today') return acc.system;
     if (tab === 'staff' || tab === 'backup') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
     return can(acc, TAB_PERM[tab]);
   }
   const tabsFor = (acc) => TABS.filter((tab) => tabAllowed(acc, tab));
-  /** Where each role starts: the print queue (owners, Operations), Accounts (Finance), Products (Catalogue). */
-  const LANDING = ['queue', 'accounts', 'products', ...TABS];
+  /** Where each role starts: Today (QA #67); before roles: the print queue (owners), Products (product managers). */
+  const LANDING = ['today', 'queue', 'accounts', 'products', ...TABS];
   /** The tab to show: the one wanted when allowed, else where this person starts. */
   const pickTab = (acc, wanted) => (tabAllowed(acc, wanted) ? wanted : LANDING.find((tab) => tabAllowed(acc, tab)) || null);
   /** The number on the Approvals tab: everyone's waiting changes for an owner, their own for the others. */

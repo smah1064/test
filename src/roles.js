@@ -64,6 +64,9 @@ const ROUTES = {
   'POST /api/admin/approvals/:id/reject': { perm: 'approvals', label: L('Refused a change', 'رفض تعديل') },
   'DELETE /api/admin/approvals/:id': { perm: null, label: L('Withdrew a change', 'سحب تعديل') },
   'GET /api/admin/activity': { perm: null },
+  // The dashboard's "Today" and its one search box (QA #67): each part only for the people its screen is for.
+  'GET /api/admin/today': { perm: null },
+  'GET /api/admin/search': { perm: null },
   'PUT /api/admin/me/password': { perm: null, noBody: true, label: L('Changed own password', 'غيّر كلمة السر بتاعته') },
 
   // Review (proofs a person checks) and orders

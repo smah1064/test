@@ -146,6 +146,15 @@
     const test = CHIP_TEST[k];
     CHIP_TEST[k] = (o, ctx) => !o.cancelled && test(o, ctx);
   }
+  /**
+   * The one stage an order is in, for a row's pill (Today's latest orders, the search box: QA #67): the chips' own
+   * tests, the first that holds. late: past its expected day and not delivered (a mark next to the stage).
+   */
+  const STAGES = ['cancelled', 'review', 'customer', 'ready', 'received', 'in_production', 'shipped', 'delivered'];
+  function stageOf(o, ctx) {
+    const c = { state: defaultState, today: cairoDay(new Date()), ...ctx };
+    return { stage: STAGES.find((k) => CHIP_TEST[k](o, c)) || String(o.status || ''), late: CHIP_TEST.late(o, c) };
+  }
   /** The more filters: '' is any. */
   function passesMore(o, F) {
     if (F.pay && (F.pay === 'paid') !== isPaid(o)) return false;
@@ -506,8 +515,18 @@
     if (box) box.value = '';
     opts.rerender();
   }
+  /** One chip (and maybe the payment filter) with nothing else: Today's cards ("Late orders", "New orders"). */
+  function preset(v) {
+    clearTimeout(timer);
+    const want = v && typeof v === 'object' ? v : {};
+    F = sanitize({ ...DEFAULTS, sort: F.sort, chip: want.chip || 'all', pay: want.pay || '', more: Boolean(want.pay) });
+    save();
+    const box = $('of-q');
+    if (box) box.value = '';
+    opts.rerender();
+  }
   window.AdminOrderFilters = {
-    mount, view, emptyHtml, reset, find, unpaidOnly, query,
+    mount, view, emptyHtml, reset, find, unpaidOnly, preset, query, stageOf, STAGES,
     get filters() { return { ...F }; },
     // (For the tests.)
     PAGE, CHIPS, DEFAULTS, norm, phoneKey, parseQuery, matches, isExactNumber, cairoDay, apply, sortOrders, sanitize, isFiltered, moreCount, choices,

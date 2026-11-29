@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, newContext, openEditor } = require('./helpers');
+const { loadPlaywright, startServer, newContext, openEditor, goTab } = require('./helpers');
 
 let srv;
 let browser;
@@ -189,7 +189,7 @@ test('approvals in Arabic: a code or an English value sits beside its label, not
     await page.fill('#password', 'secret');
     await page.click('#login button[type=submit]');
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="approvals"]');
+    await goTab(page, 'approvals');
     await page.waitForSelector('#ap-ap9 .ap-changes dd');
     const rows = await page.$$eval('#ap-ap9 .ap-changes dd', (els) => els.map((dd) => {
       const v = dd.querySelector('bdi');

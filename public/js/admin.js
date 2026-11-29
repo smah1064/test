@@ -89,7 +89,8 @@
   const staffRoute = (url) => /^\/api\/admin\/(session|logout|catalog|library|photo-products)(\/|\?|$)/.test(url) && !/^\/api\/admin\/library\/settings/.test(url);
   /** Until the page knows who is signed in, and for an old product manager's sign-in, only those routes are called. */
   const mayCall = (url) => staffRoute(url) || Boolean(access && (access.system || access.owner));
-  let tab = 'queue';
+  // (Everyone starts on Today: the dashboard's new layout, QA #67.)
+  let tab = 'today';
   let lastQueue = null;
   let lastOrders = null; // All orders: the page shown (QA #34: the server sends one page for the filters)
   let lastView = null; // …and its numbers: { total, matching, counts, choices, pay }
@@ -207,9 +208,17 @@
     if (window.AdminUploads) AdminUploads.reset();
     if (window.AdminRights) AdminRights.reset();
     for (const m of [window.AdminStaff, window.AdminApprovals, window.AdminActivity, window.AdminOrderFilters]) if (m) m.reset();
+    // (The next person starts on their own Today, with an empty search box.)
+    todayData = null;
+    todayDrawn = '';
+    $('tab-today').innerHTML = '';
+    $('na-q').value = '';
+    $('na-results').hidden = true;
+    tab = 'today';
+    showTab('today');
     applyRole();
     $('weak-pw').hidden = true;
-    $('dash').hidden = true;
+    showDash(false);
     $('logout').hidden = true;
     $('login').hidden = false;
     if (message && wasIn) toast(message, 'error'); // several requests fail at once: say it once
@@ -280,10 +289,11 @@
     $('emergency-bar').hidden = !(access && access.emergency);
     // Approvals for owners, "My requests" for the others.
     const apLabel = $('ap-tab-label');
-    apLabel.dataset.i18n = access && !access.owner ? 'ap.mine' : 'ap.tab';
+    apLabel.dataset.i18n = access && !access.owner ? 'sh.myRequests' : 'sh.approvals';
     apLabel.textContent = t(apLabel.dataset.i18n);
     if (tab === 'approvals') showTab(tab);
     renderApprovalsBadge();
+    applyShell(name);
     // Forms that change things: only for those who may (the shop's shipping cost: seen by all of Accounts).
     for (const [id, perm] of STATIC_PERMS) $(id).hidden = !can(perm);
     $('acc-ship-cost').disabled = !can('costs.edit');
@@ -313,6 +323,200 @@
     el.textContent = n ? POD.num(n) : '';
     el.title = n ? POD.plural('ap.count', n) : '';
   }
+  // ---------- The new layout (owner's approved redesign: QA #67, stage 1) ----------
+  // A side menu by groups on a computer; on a phone a bottom bar with the role's main screens and «المزيد» for the
+  // rest; one search box at the top; Today first. The screens themselves are the ones the old tabs opened.
+  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'coupons'], catalogue: ['today', 'products', 'library'] };
+  // (The phone bar's shorter words for two of them.)
+  const BAR_WORDS = { orders: 'sh.ordersShort', library: 'sh.libraryShort' };
+  const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count' };
+  /** Signed in: the dashboard with its menu; signed out (or setting a password): neither. */
+  function showDash(on) {
+    $('dash').hidden = !on;
+    document.body.classList.toggle('na', on);
+    $('na-side').hidden = !on;
+    const bar = $('na-bottom');
+    if (bar) bar.hidden = !on;
+    if (!on) closeSheet();
+  }
+  const navIcon = (tb) => {
+    const b = document.querySelector(`#na-nav [data-tab="${tb}"] svg`);
+    return b ? b.outerHTML : '';
+  };
+  const navWords = (tb) => {
+    const el = document.querySelector(`#na-nav [data-tab="${tb}"] [data-i18n]`);
+    return el ? t(el.dataset.i18n) : tb;
+  };
+  const badgeOf = (tb) => {
+    const el = BADGES[tb] && $(BADGES[tb]);
+    return el && !el.hidden && el.textContent ? `<span class="na-badge">${esc(el.textContent)}</span>` : '';
+  };
+  /** The phone bar's screens for this person: their main role's, the ones they may open. */
+  function barTabs() {
+    if (!access) return [];
+    const roles = access.roles || [];
+    const main = access.owner ? 'owner' : ['operations', 'finance', 'catalogue'].find((r) => roles.includes(r)) || 'owner';
+    return (BAR[main] || BAR.owner).filter((tb) => AdminRoles.tabAllowed(access, tb));
+  }
+  /** The menu's group names only over a group with something this person may open; who is signed in; the phone bar. */
+  function applyShell(name) {
+    document.querySelectorAll('#na-nav .na-group').forEach((g) => {
+      let n = g.nextElementSibling;
+      let any = false;
+      while (n && !n.classList.contains('na-group')) { if (!n.hidden) any = true; n = n.nextElementSibling; }
+      g.hidden = !any;
+    });
+    const roles = (access && access.roles) || [];
+    const roleWords = roles.map((r) => t('sh.role.' + r)).join(POD.lang === 'ar' ? '، ' : ', ');
+    $('na-name').textContent = access ? name || roleWords : '';
+    // (The emergency login's name already says it is Management's: said once.)
+    $('na-role').textContent = access && name && !access.emergency ? roleWords : '';
+    $('na-avatar').textContent = access ? Array.from(name || roleWords || ' ')[0] : '';
+    // The logo in the page's language.
+    const logo = `/img/logo-${POD.lang === 'en' ? 'en' : 'ar'}-header.svg`;
+    for (const img of document.querySelectorAll('.na-brand-logo, .na-top .na-logo')) if (img.getAttribute('src') !== logo) img.setAttribute('src', logo);
+    drawBar();
+    if (tab === 'today') renderToday();
+  }
+  function drawBar() {
+    let bar = $('na-bottom');
+    if (!bar) {
+      bar = document.createElement('nav');
+      bar.id = 'na-bottom';
+      bar.className = 'na-bottom';
+      bar.hidden = $('dash').hidden;
+      document.body.appendChild(bar);
+      bar.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-go]');
+        if (b) { closeSheet(); openTab(b.dataset.go); scrollTo(0, 0); return; }
+        if (e.target.closest('[data-more]')) openSheet();
+      });
+    }
+    const list = barTabs();
+    bar.setAttribute('aria-label', t('sh.menu'));
+    bar.style.gridTemplateColumns = `repeat(${list.length + 1}, 1fr)`;
+    bar.innerHTML = list.map((tb) => `<button type="button" data-go="${tb}"${tb === tab ? ' class="on"' : ''}>${navIcon(tb)}<span>${esc(BAR_WORDS[tb] ? t(BAR_WORDS[tb]) : navWords(tb))}</span>${badgeOf(tb)}</button>`).join('')
+      + `<button type="button" data-more aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>${esc(t('sh.more'))}</span></button>`;
+  }
+  /** «المزيد» on a phone: every other screen this person may open, by group, then the language and signing out. */
+  function openSheet() {
+    closeSheet();
+    const onBar = new Set(barTabs());
+    const parts = [];
+    let group = '';
+    for (const el of document.querySelectorAll('#na-nav > *')) {
+      if (el.classList.contains('na-group')) { group = el.hidden ? '' : `<div class="na-group">${esc(el.textContent)}</div>`; continue; }
+      if (el.hidden || onBar.has(el.dataset.tab)) continue;
+      if (group) { parts.push(group); group = ''; }
+      parts.push(`<button type="button" class="na-link${el.dataset.tab === tab ? ' on' : ''}" data-go="${el.dataset.tab}">${navIcon(el.dataset.tab)}<span>${esc(navWords(el.dataset.tab))}</span>${badgeOf(el.dataset.tab)}</button>`);
+    }
+    const who = $('na-name').textContent;
+    const roleLine = $('na-role').textContent;
+    parts.push(`<div class="na-group">${esc(roleLine ? `${who}${POD.lang === 'ar' ? '، ' : ', '}${roleLine}` : who)}</div>`);
+    if (!$('me-pw').hidden) parts.push(`<button type="button" class="na-link" data-sheet="pw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg><span>${esc(t('me.changePw'))}</span></button>`);
+    parts.push(`<button type="button" class="na-link" data-sheet="lang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span>${esc(t('lang.other'))}</span></button>`);
+    parts.push(`<button type="button" class="na-link" data-sheet="out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h12"/></svg><span>${esc(t('sh.signOut'))}</span></button>`);
+    const scrim = document.createElement('div');
+    scrim.className = 'na-scrim';
+    const sheet = document.createElement('div');
+    sheet.className = 'na-sheet';
+    sheet.id = 'na-sheet';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', t('sh.more'));
+    sheet.innerHTML = `<div class="grab"></div><button type="button" class="btn btn-sm na-sheet-x" data-sheet="close" aria-label="${esc(t('sh.close'))}" style="position:absolute;inset-inline-end:12px;top:10px;min-width:44px;min-height:44px">✕</button>${parts.join('')}`;
+    document.body.append(scrim, sheet);
+    scrim.addEventListener('click', closeSheet);
+    sheet.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-go]');
+      if (b) { closeSheet(); openTab(b.dataset.go); scrollTo(0, 0); return; }
+      const a = e.target.closest('[data-sheet]');
+      if (!a) return;
+      closeSheet();
+      if (a.dataset.sheet === 'pw') passwordDialog();
+      else if (a.dataset.sheet === 'lang') document.querySelector('.na-top [data-lang-toggle]').click();
+      else if (a.dataset.sheet === 'out') $('logout').click();
+    });
+    const first = sheet.querySelector('.na-link');
+    if (first) first.focus();
+  }
+  function closeSheet() {
+    document.querySelectorAll('#na-sheet, .na-scrim').forEach((e) => e.remove());
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('na-sheet')) { closeSheet(); const m = document.querySelector('#na-bottom [data-more]'); if (m) m.focus(); } });
+  // The phone bar's numbers follow the menu's (Review, Approvals, Rights requests are counted by their own screens).
+  {
+    const watch = new MutationObserver(() => { if ($('na-bottom')) drawBar(); });
+    for (const id of Object.values(BADGES)) watch.observe($(id), { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
+  }
+
+  // ---------- Today ----------
+  let todayData = null;
+  let todayDrawn = '';
+  async function loadToday() {
+    todayData = await adminApi('/api/admin/today');
+    renderToday();
+  }
+  function renderToday() {
+    if (!todayData || !window.AdminToday) return;
+    // (The refreshes draw it again only when something changed: a focused card keeps its focus.)
+    const key = `${POD.lang} ${(access && access.roles || []).join()} ${JSON.stringify(todayData)}`;
+    if (key === todayDrawn && $('tab-today').firstChild) return;
+    todayDrawn = key;
+    AdminToday.render($('tab-today'), todayData, { roles: (access && access.roles) || [], can: (tb) => AdminRoles.tabAllowed(access, tb), name: access && !access.emergency ? access.shown : '' });
+  }
+  /**
+   * Go somewhere from Today or the search box: { tab, chip, pay, at, order, q, product }. The Orders screen opens with
+   * its filters set (a chip, not paid yet, or one order's number); the others with their own search filled in.
+   */
+  async function goTo(g) {
+    if (!g || !g.tab || !AdminRoles.tabAllowed(access, g.tab)) return;
+    if (g.tab === 'orders' && window.AdminOrderFilters) {
+      if (g.order || g.q) AdminOrderFilters.find(g.order || g.q);
+      else if (g.chip || g.pay) AdminOrderFilters.preset({ chip: g.chip, pay: g.pay });
+    }
+    if (g.tab === 'customers' && g.q != null) $('cu-q').value = g.q;
+    scrollTo(0, 0);
+    if (!(await openTab(g.tab))) return;
+    const at = g.at;
+    const focus = (el) => { if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } };
+    if (g.tab === 'products' && g.q != null) {
+      const box = $('pm-q');
+      if (box) { box.value = g.q; box.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
+    if (at === 'gather') { const h = document.querySelector('#tab-queue .gather-head'); if (h) h.scrollIntoView({ block: 'start' }); }
+    else if (at === 'search') focus($('of-q'));
+    else if (at === 'new' && g.tab === 'coupons') focus($('cp-form') && $('cp-form').querySelector('input, select'));
+    else if (at === 'new' && g.tab === 'products') { const b = document.querySelector('[data-pm-act="new"]'); if (b) b.click(); }
+    else if (at === 'prices' || at === 'expense') {
+      const b = document.querySelector(`[data-acc-view="${at === 'prices' ? 'prices' : 'expenses'}"]`);
+      if (b) b.click();
+      if (at === 'expense') focus($('acc-exp-form') && $('acc-exp-form').querySelector('input, select'));
+    } else if ((at === 'new' || at === 'zip') && g.tab === 'library') {
+      const fold = $('lib-adds');
+      if (fold) { fold.open = true; (at === 'zip' && $('lib-up').innerHTML.trim() ? $('lib-up') : fold).scrollIntoView({ block: 'start' }); }
+    }
+  }
+  $('tab-today').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go]');
+    if (!b) return;
+    goTo({ tab: b.dataset.go, chip: b.dataset.goChip, pay: b.dataset.goPay, at: b.dataset.goAt, order: b.dataset.goOrder });
+  });
+  // ---------- The one search box ----------
+  if (window.AdminSearch) {
+    AdminSearch.mount({
+      input: $('na-q'),
+      box: $('na-results'),
+      api: (url) => adminApi(url),
+      go: (pick) => {
+        if (pick.kind === 'order') goTo({ tab: 'orders', order: pick.number });
+        else if (pick.kind === 'orders') goTo({ tab: 'orders', q: pick.q });
+        else if (pick.kind === 'customer') goTo({ tab: 'customers', q: pick.q });
+        else if (pick.kind === 'product') goTo({ tab: 'products', q: pick.q });
+      },
+    });
+  }
+
   /** Who is signed in (the roles are kept on the server with the token); read again now and then (badge, roles). */
   async function loadSession() {
     const r = await adminApi('/api/admin/session');
@@ -325,11 +529,20 @@
     $('weak-pw').hidden = !(role === 'owner' && r.weakPassword);
   }
 
-  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
-    if (tab === 'products' && b.dataset.tab !== 'products' && window.AdminProducts && AdminProducts.busy() && !confirm(t('pm.leaveConfirm'))) return;
-    showTab(b.dataset.tab);
-    refresh().catch((e) => { if (e && !e.ownerOnly && e.status !== 401) toast(e.message, 'error'); });
-  }));
+  /** Open a screen (side menu, phone bar, the More sheet, Today's cards, the search box): true once it is drawn. */
+  async function openTab(next) {
+    if (tab === 'products' && next !== 'products' && window.AdminProducts && AdminProducts.busy() && !confirm(t('pm.leaveConfirm'))) return false;
+    showTab(next);
+    if (tab !== next) return false;
+    try {
+      await refresh();
+    } catch (e) {
+      if (e && !e.ownerOnly && e.status !== 401) toast(e.message, 'error');
+      return false;
+    }
+    return true;
+  }
+  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { openTab(b.dataset.tab); }));
   function showTab(next) {
     // Prices typed in Accounts and not saved: asked before leaving (admin review A2).
     if (tab === 'accounts' && next !== 'accounts' && unsavedIds().length && !confirm(t('acc.leaveUnsaved'))) {
@@ -340,14 +553,14 @@
     // (Kept for this browser tab: a reload opens the same tab, when this person may open it.)
     try { sessionStorage.setItem('pod-admin-tab', tab); } catch (e) { /* private mode */ }
     document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
-    // (On a phone the tabs are one row swiped sideways: the open one is brought into view.)
-    const on = document.querySelector(`.tabs [data-tab="${tab}"]`);
-    if (on && on.parentElement.scrollWidth > on.parentElement.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+    document.querySelectorAll('#na-bottom [data-go]').forEach((x) => x.classList.toggle('on', x.dataset.go === tab));
+    $('dash').dataset.screen = tab; // (not data-tab: the menu's buttons are the [data-tab] ones)
+    $('tab-today').hidden = tab !== 'today';
     $('tab-products').hidden = tab !== 'products';
     // (The heading says which tab is open: its button's own words, except the queue and products.)
     const tabBtn = document.querySelector(`[data-tab="${tab}"]`);
     const tabKey = tabBtn && (tabBtn.dataset.i18n || (tabBtn.querySelector('[data-i18n]') || {}).dataset?.i18n);
-    $('dash-title').dataset.i18n = tab === 'products' ? 'pm.pageTitle' : tab === 'queue' || !tabKey ? 'admin.queueTitle' : tabKey;
+    $('dash-title').dataset.i18n = tab === 'products' ? 'pm.pageTitle' : !tabKey ? 'sh.today' : tabKey;
     $('dash-title').textContent = t($('dash-title').dataset.i18n);
     $('tab-queue').hidden = tab !== 'queue';
     $('tab-orders').hidden = tab !== 'orders';
@@ -2648,12 +2861,13 @@
     if (allowed && allowed !== tab) showTab(allowed);
     if (tab === 'products') {
       $('login').hidden = true;
-      $('dash').hidden = false;
+      showDash(true);
       $('logout').hidden = false;
       await AdminProducts.show({ auto });
       return;
     }
-    if (tab === 'queue') {
+    if (tab === 'today') await loadToday();
+    else if (tab === 'queue') {
       // Don't redraw while the admin is typing in a send form, or the reason a job goes back to Review (QA 25 Nov).
       if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.send-panel, .back-review') && lastQueue) return;
       if (!housesData) housesData = await adminApi('/api/admin/houses').catch(() => null);
@@ -2692,7 +2906,7 @@
       if (can('settings')) renderNotifyStatus();
     }
     $('login').hidden = true;
-    $('dash').hidden = false;
+    showDash(true);
     $('logout').hidden = false;
     if (tab !== 'review' && can('review.view')) loadReviewCount();
     // The Rights requests tab's badge: how many are still open (for those who handle them).
@@ -4555,6 +4769,7 @@
   const savedTab = (() => { try { return sessionStorage.getItem('pod-admin-tab') || ''; } catch (e) { return ''; } })();
   if (tabFromHash()) showTab(tabFromHash());
   else if (savedTab && savedTab !== tab && document.querySelector(`[data-tab="${savedTab}"]`)) showTab(savedTab);
+  else showTab(tab);
   window.addEventListener('hashchange', () => {
     const want = tabFromHash();
     if (want && want !== tab && AdminRoles.tabAllowed(access, want)) document.querySelector(`[data-tab="${want}"]`).click();
@@ -4629,7 +4844,7 @@
   const setupToken = (() => { try { return new URLSearchParams(location.search).get('setup') || ''; } catch (e) { return ''; } })();
   function showSetup() {
     $('login').hidden = true;
-    $('dash').hidden = true;
+    showDash(false);
     $('setup').hidden = false;
     $('setup-pw').focus();
   }

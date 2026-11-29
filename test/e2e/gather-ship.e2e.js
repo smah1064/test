@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 let srv;
 let browser;
@@ -58,7 +58,7 @@ async function signIn(lang = 'en', viewport = { width: 1366, height: 900 }) {
   await page.fill('#password', 'secret');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
-  await page.click('[data-tab="queue"]');
+  await goTab(page, 'queue');
   return { ctx, page };
 }
 
@@ -79,7 +79,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     await asOwner(`/api/admin/items/${big.items[0].id}`, 'PATCH', { status: 'printing' });
     await page.reload();
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="queue"]');
+    await goTab(page, 'queue');
     const fin = page.locator(`#current [data-item="${big.items[0].id}"][data-status="printed"]`);
     await fin.waitFor({ timeout: 20000 });
     await fin.click();
@@ -97,7 +97,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     await asOwner(`/api/admin/items/${big.items[1].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['png'] });
     await page.reload();
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="queue"]');
+    await goTab(page, 'queue');
     const away = page.locator(`[data-house-back="${big.items[1].id}"]`);
     await away.waitFor();
     assert.match(await away.textContent(), /It came back/);
@@ -125,7 +125,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     await done.locator(`[data-gather-ship="${big.id}"]`).click();
     await page.waitForFunction((id) => document.activeElement && document.activeElement.id === `ship-courier-${id}`, big.id, { timeout: 10000 });
     // The counts at the top: orders ready to ship.
-    await page.click('[data-tab="queue"]');
+    await goTab(page, 'queue');
     assert.match(await page.textContent('#stats'), /Orders ready to ship/);
     assert.match(await page.textContent('#stats'), /Orders waiting for an item/);
     assert.deepStrictEqual(page.errors, []);

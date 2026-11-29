@@ -4,7 +4,7 @@
 // it. A colleague's other-language name or description, embroidery price, or print side switched off meanwhile stays.
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 /** The admin page signed in as the owner, with a product open (and its newest copy read, so it's settled). */
 async function openProduct(browser, base, id) {
@@ -18,7 +18,7 @@ async function openProduct(browser, base, id) {
   await page.fill('#password', 'secret');
   await page.press('#password', 'Enter');
   await page.waitForSelector('#dash:not([hidden])');
-  await page.click('[data-tab="products"]');
+  await goTab(page, 'products');
   await page.waitForSelector(`#pm-root [data-pm-act="edit"][data-id="${id}"]`);
   const latest = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/api/admin/catalog/${id}`));
   await page.click(`#pm-root [data-pm-act="edit"][data-id="${id}"]`);

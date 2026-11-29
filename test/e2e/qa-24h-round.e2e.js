@@ -4,7 +4,7 @@
 // saves only the boxes changed here, so a colleague's count (or the pieces sold since) isn't put back.
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 test('Products › stock per colour and size: saving one box keeps a colleague\'s count in another', { timeout: 90000 }, async () => {
   const { chromium } = loadPlaywright();
@@ -26,7 +26,7 @@ test('Products › stock per colour and size: saving one box keeps a colleague\'
     await page.fill('#password', 'secret');
     await page.press('#password', 'Enter');
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="products"]');
+    await goTab(page, 'products');
     await page.waitForSelector('#pm-root [data-pm-act="edit"][data-id="tshirt"]');
     await page.click('#pm-root [data-pm-act="edit"][data-id="tshirt"]');
     const box = (c, z) => `.pm-vs .pm-vs-in[data-c="${c}"][data-z="${z}"]`;
@@ -218,7 +218,7 @@ test('Activity › more than 500 lines: "Show older" reads the next 500, and the
     await page.fill('#password', 'secret');
     await page.press('#password', 'Enter');
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="activity"]');
+    await goTab(page, 'activity');
     await page.waitForSelector('.act-table');
     const rows = () => page.$$eval('.act-table tbody tr', (r) => r.length);
     assert.strictEqual(await rows(), 500);

@@ -8,7 +8,7 @@
 // signed in with the owner's shared password.
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 const F = '\u2068';
 const P = '\u2069';
@@ -50,7 +50,7 @@ test('Arabic Activity log and Approvals: typed values keep their digits, the sho
     await page.waitForSelector('#dash:not([hidden])');
 
     // Activity log.
-    await page.click('[data-tab="activity"]');
+    await goTab(page, 'activity');
     await page.waitForSelector('.act-table .act-row');
     const what = await page.$$eval('.act-row td:nth-child(3) > span:first-child', (els) => els.map((e) => ({ text: e.textContent, dir: getComputedStyle(e).direction })));
     assert.strictEqual(what.length, 3);
@@ -77,7 +77,7 @@ test('Arabic Activity log and Approvals: typed values keep their digits, the sho
     assert.ok(order.arabic < order.bst, `the Arabic words to its left (RTL): ${JSON.stringify(order)}`);
 
     // Approvals.
-    await page.click('[data-tab="approvals"]');
+    await goTab(page, 'approvals');
     await page.waitForSelector('#ap-ap1 .ap-summary');
     assert.strictEqual(await page.textContent('#ap-ap1 .ap-summary'), `كوبون جديد: ${F}2026${P} (١٥ مرة)`);
     const dd = await page.$$eval('#ap-ap1 .ap-changes dd', (els) => els.map((e) => e.textContent));

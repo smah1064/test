@@ -1,0 +1,155 @@
+/*
+ * The dashboard's "Today" screen (owner's approved redesign, 29 Nov 2026: QA #67, stage 1): what needs this person
+ * now, a few numbers at a glance, the latest orders (or a team member's own latest changes) and shortcuts. Each role
+ * has its own set (docs/uiux/admin-redesign-2026-11-29/shell.js); a person with several roles gets them together.
+ * The numbers come from GET /api/admin/today, which only sends what the person's roles open: a card whose number did
+ * not come is not drawn, so nobody sees a screen they can't open. admin.js loads it and says where a card goes.
+ */
+(function () {
+  const P = () => window.POD;
+  const esc = (s) => P().esc(s == null ? '' : String(s));
+  const t = (k, p) => P().t(k, p);
+  const num = (n) => P().num(n);
+  const PATHS = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    wallet: '<rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/>',
+    box: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+    team: '<circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0114 0v2"/>',
+    film: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/>',
+    building: '<path d="M4 21V5l8-2v18"/><path d="M12 9l8 2v10"/><path d="M2 21h20"/><path d="M8 9v.01M8 13v.01M8 17v.01M16 13v.01M16 17v.01"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
+    tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L2 12V2h10l8.6 8.6a2 2 0 010 2.8z"/><path d="M7 7h.01"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
+  };
+  const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n] || ''}</svg>`;
+
+  // ---------- Each role's set (as approved) ----------
+  // A card: the count's key, its words, where it goes ({ tab, chip, pay }), and how it looks when there is something.
+  const NEED = {
+    review: { key: 'review', title: 'sh.n.review', hint: 'sh.n.reviewHint', go: { tab: 'review' }, look: 'urgent' },
+    late: { key: 'late', title: 'sh.n.late', hint: 'sh.n.lateHint', go: { tab: 'orders', chip: 'late' }, look: 'warn' },
+    fresh: { key: 'fresh', title: 'sh.n.fresh', hint: 'sh.n.freshHint', go: { tab: 'orders', chip: 'received' } },
+    toMake: { key: 'toMake', title: 'sh.n.toMake', hint: 'sh.n.toMakeHint', go: { tab: 'queue' } },
+    toMakeOps: { key: 'toMake', title: 'sh.n.toMake', hint: 'sh.n.toMakeHintOps', go: { tab: 'queue' }, look: 'urgent' },
+    ready: { key: 'ready', title: 'sh.n.ready', hint: 'sh.n.readyHint', go: { tab: 'queue', at: 'gather' } },
+    readyOps: { key: 'ready', title: 'sh.n.ready', hint: 'sh.n.readyHintOps', go: { tab: 'queue', at: 'gather' } },
+    approvals: { key: 'approvals', title: 'sh.n.approvals', hint: 'sh.n.approvalsHint', go: { tab: 'approvals' } },
+    transfers: { key: 'transfers', title: 'sh.n.transfers', hint: 'sh.n.transfersHint', go: { tab: 'orders', pay: 'unpaid' }, look: 'urgent' },
+    houseBack: { key: 'houseBack', title: 'sh.n.houseBack', hint: 'sh.n.houseBackHint', go: { tab: 'queue' }, look: 'warn' },
+    waitingItem: { key: 'waitingItem', title: 'sh.n.waitingItem', hint: 'sh.n.waitingItemHint', go: { tab: 'queue', at: 'gather' }, look: 'warn' },
+    unpaid: { key: 'unpaidOrders', title: 'sh.n.unpaid', hint: 'sh.n.unpaidHint', go: { tab: 'orders', pay: 'unpaid' }, look: 'warn' },
+    noCosts: { key: 'noCosts', title: 'sh.n.noCosts', hint: 'sh.n.noCostsHint', go: { tab: 'accounts' }, look: 'warn' },
+    myPending: { key: 'myPending', title: 'sh.n.myPending', hint: 'sh.n.myPendingHint', go: { tab: 'approvals' } },
+    noPhoto: { key: 'noPhoto', title: 'sh.n.noPhoto', hint: 'sh.n.noPhotoHint', go: { tab: 'products' }, look: 'warn' },
+    paused: { key: 'pausedDesigns', title: 'sh.n.paused', hint: 'sh.n.pausedHint', go: { tab: 'library' } },
+  };
+  // A number: where it comes from, and its words.
+  const NUM = {
+    last24: { from: (d) => count(d, 'last24'), label: 'sh.g.last24' },
+    paid: { from: (d) => money(d, 'paid'), label: 'sh.g.paidMonth' },
+    unpaid: { from: (d) => money(d, 'unpaid'), label: 'sh.g.unpaid' },
+    printing: { from: (d) => count(d, 'printing'), label: 'sh.g.printing' },
+    waitingCustomer: { from: (d) => count(d, 'waitingCustomer'), label: 'sh.g.waitingCustomer' },
+    shippedToday: { from: (d) => count(d, 'shippedToday'), label: 'sh.g.shippedToday' },
+    shelves: { from: (d) => (d.counts && d.counts.shelves ? t('sh.g.shelvesOf', { used: num(d.counts.shelves.used), count: num(d.counts.shelves.count) }) : null), label: 'sh.g.shelves' },
+    expenses: { from: (d) => money(d, 'expenses'), label: 'sh.g.expensesMonth' },
+    net: { from: (d) => money(d, 'net'), label: (d) => (d.money && d.money.rough ? 'sh.g.netMonthRough' : 'sh.g.netMonth') },
+    productsLive: { from: (d) => count(d, 'productsLive'), label: 'sh.g.productsLive' },
+    designs: { from: (d) => count(d, 'designs'), label: 'sh.g.designs' },
+  };
+  // A shortcut: its icon, words and where it goes (only drawn when this person can open that screen).
+  const QUICK = {
+    coupon: { icon: 'plus', label: 'sh.q.coupon', go: { tab: 'coupons', at: 'new' } },
+    price: { icon: 'wallet', label: 'sh.q.price', go: { tab: 'accounts', at: 'prices' } },
+    product: { icon: 'box', label: 'sh.q.product', go: { tab: 'products', at: 'new' } },
+    member: { icon: 'team', label: 'sh.q.member', go: { tab: 'staff' } },
+    film: { icon: 'film', label: 'sh.q.film', go: { tab: 'film' } },
+    house: { icon: 'building', label: 'sh.q.house', go: { tab: 'houses' } },
+    find: { icon: 'list', label: 'sh.q.find', go: { tab: 'orders', at: 'search' } },
+    expense: { icon: 'plus', label: 'sh.q.expense', go: { tab: 'accounts', at: 'expense' } },
+    couponTag: { icon: 'tag', label: 'sh.q.coupon', go: { tab: 'coupons', at: 'new' } },
+    newProduct: { icon: 'plus', label: 'sh.q.newProduct', go: { tab: 'products', at: 'new' } },
+    newDesign: { icon: 'image', label: 'sh.q.newDesign', go: { tab: 'library', at: 'new' } },
+    zip: { icon: 'image', label: 'sh.q.zip', go: { tab: 'library', at: 'zip' } },
+  };
+  const SETS = {
+    owner: { needs: ['review', 'late', 'fresh', 'toMake', 'ready', 'approvals', 'transfers'], nums: ['last24', 'paid', 'unpaid', 'printing'], quick: ['coupon', 'price', 'product', 'member'] },
+    operations: { needs: ['toMakeOps', 'review', 'late', 'readyOps', 'houseBack', 'waitingItem'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
+    finance: { needs: ['transfers', 'unpaid', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net'], quick: ['expense', 'couponTag', 'find'] },
+    catalogue: { needs: ['myPending', 'noPhoto', 'paused'], nums: ['productsLive', 'designs'], quick: ['newProduct', 'newDesign', 'zip'] },
+  };
+  const count = (d, k) => (d.counts && Number.isInteger(d.counts[k]) ? num(d.counts[k]) : null);
+  const money = (d, k) => (d.money && typeof d.money[k] === 'number' ? P().money(d.money[k]) : null);
+
+  /** The set for these roles: an owner's own; anyone else gets each of their roles' cards, once each. */
+  function setFor(roles) {
+    const list = roles && roles.includes('owner') ? ['owner'] : ['operations', 'finance', 'catalogue'].filter((r) => roles && roles.includes(r));
+    const out = { needs: [], nums: [], quick: [] };
+    for (const r of list) for (const k of Object.keys(out)) for (const x of SETS[r][k]) if (!out[k].includes(x)) out[k].push(x);
+    return out;
+  }
+  const goAttrs = (go) => `data-go="${esc(go.tab)}"${go.chip ? ` data-go-chip="${esc(go.chip)}"` : ''}${go.pay ? ` data-go-pay="${esc(go.pay)}"` : ''}${go.at ? ` data-go-at="${esc(go.at)}"` : ''}`;
+
+  /** The day as people say it, in Cairo: «الأحد، ٢٩ نوفمبر ٢٠٢٦» / "Sunday 29 November 2026". */
+  function dayText() {
+    const ar = P().lang === 'ar';
+    try {
+      return new Intl.DateTimeFormat(ar ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date());
+    } catch (e) { return ''; }
+  }
+
+  /** One order's stage as a pill (the Orders chips' own words), "late" next to it. */
+  function stagePill(o) {
+    const look = `na-stage ${o.stage || ''}`;
+    const words = t(`of.chip.${o.stage}`);
+    const late = o.late ? ` <span class="na-tag amber">${esc(t('of.chip.late'))}</span>` : '';
+    return `<span class="pill ${esc(look)}">${esc(words === `of.chip.${o.stage}` ? o.stage : words)}</span>${late}`;
+  }
+
+  /**
+   * Draw Today in `box`. ctx: { roles: [..], can(tab) → may this person open that screen }.
+   * The cards and rows carry data-go (and data-go-chip / data-go-pay / data-go-at / data-go-order): admin.js opens them.
+   */
+  function render(box, data, ctx) {
+    if (!box) return;
+    const d = data || {};
+    const S = setFor(ctx.roles || []);
+    const can = (tab) => !ctx.can || ctx.can(tab);
+    const name = d.name || (ctx.name || '');
+    // Needs: the cards with something first (in the set's order), the ones at 0 after them, small.
+    const cards = S.needs.map((k) => NEED[k]).filter((n) => d.counts && Number.isInteger(d.counts[n.key]) && can(n.go.tab));
+    const live = cards.filter((n) => d.counts[n.key] > 0);
+    const zero = cards.filter((n) => !(d.counts[n.key] > 0));
+    const needHtml = (n, odd) => {
+      const v = d.counts[n.key];
+      if (!(v > 0)) return `<div class="na-need zero" data-need="${esc(n.key)}"><span class="n" aria-hidden="true">✓</span><b>${esc(t(n.title))}</b><small>${esc(t('sh.nothingNow'))}</small></div>`;
+      return `<button type="button" class="na-need ${n.look || ''}${odd ? ' odd' : ''}" data-need="${esc(n.key)}" ${goAttrs(n.go)}><span class="n">${esc(num(v))}</span><b>${esc(t(n.title))}</b><small>${esc(t(n.hint))}</small></button>`;
+    };
+    const needs = live.map((n, i) => needHtml(n, live.length % 2 === 1 && i === live.length - 1)).concat(zero.map((n) => needHtml(n))).join('');
+    const nums = S.nums.map((k) => {
+      const v = NUM[k].from(d);
+      if (v == null) return '';
+      const label = typeof NUM[k].label === 'function' ? NUM[k].label(d) : NUM[k].label;
+      return `<div class="na-num" data-num="${esc(k)}"><b>${esc(v)}</b><span>${esc(t(label))}</span></div>`;
+    }).join('');
+    const quick = S.quick.map((k) => QUICK[k]).filter((q) => can(q.go.tab)).map((q) => `<button type="button" class="btn" ${goAttrs(q.go)}>${icon(q.icon)}<span>${esc(t(q.label))}</span></button>`).join('');
+    let left = '';
+    if (Array.isArray(d.latest)) {
+      const amounts = d.latest.some((o) => typeof o.total === 'number');
+      const rows = d.latest.map((o) => `<button type="button" class="row" data-go="orders" data-go-order="${esc(o.number)}"><b><bdi>${esc(o.number)}</bdi></b><small><bdi>${esc(o.name)}</bdi></small><span class="amt">${amounts && typeof o.total === 'number' ? esc(P().money(o.total)) : ''}</span><span>${stagePill(o)}</span></button>`).join('');
+      left = `<div class="na-card"><h2 class="na-h2">${esc(t('sh.latest'))}</h2>${rows ? `<div class="na-latest">${rows}</div>` : `<p class="muted" style="margin:0">${esc(t('sh.noOrdersYet'))}</p>`}</div>`;
+    } else if (Array.isArray(d.mine)) {
+      // (The Approvals screen's own words for each state.)
+      const state = { pending: ['amber', 'ap.st.pending'], applying: ['amber', 'ap.st.pending'], approved: ['green', 'ap.st.approved'], rejected: ['red', 'ap.st.rejected'], withdrawn: ['', 'ap.st.cancelled'], cancelled: ['', 'ap.st.cancelled'], failed: ['red', 'ap.st.failed'] };
+      const words = (a) => { const s = state[a.status] || ['', '']; const w = s[1] ? t(s[1]) : a.status; return [s[0], w === s[1] ? a.status : w]; };
+      const rows = d.mine.map((a) => { const [look, w] = words(a); return `<li><span><bdi>${esc(P().tr(a.summary) || '')}</bdi></span><span class="na-tag ${look}">${esc(w)}</span></li>`; }).join('');
+      left = `<div class="na-card"><h2 class="na-h2">${esc(t('sh.myLatest'))}</h2>${rows ? `<ul class="na-mine">${rows}</ul>` : `<p class="muted" style="margin:0">${esc(t('sh.myLatestNone'))}</p>`}</div>`;
+    }
+    box.innerHTML = `<div class="na-hello"><h1>${esc(name ? t('sh.hello', { name }) : t('sh.today'))}</h1><span>${esc(dayText())}</span></div>
+      ${needs ? `<div><h2 class="na-h2">${esc(t('sh.needs'))}</h2><div class="na-needs">${needs}</div></div>` : ''}
+      ${nums ? `<div><h2 class="na-h2">${esc(t('sh.glance'))}</h2><div class="na-nums">${nums}</div></div>` : ''}
+      ${left || quick ? `<div class="na-cols">${left || '<div></div>'}${quick ? `<div class="na-card"><h2 class="na-h2">${esc(t('sh.shortcuts'))}</h2><div class="na-quick">${quick}</div></div>` : ''}</div>` : ''}`;
+  }
+
+  window.AdminToday = { render, setFor, SETS, NEED };
+})();

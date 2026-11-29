@@ -289,3 +289,37 @@ async function openQtyTable(page) {
   await page.waitForSelector('#qty-field .qty-in', { timeout: 15000 });
 }
 module.exports.openQtyTable = openQtyTable;
+
+/**
+ * Open one of the dashboard's screens (its new layout, QA #67): the side menu's link on a computer (≥ 1000 px), else
+ * the phone's bottom bar, else «المزيد» / More and the sheet's link. Waits until the screen (#tab-<tab>) shows.
+ */
+async function goTab(page, tab) {
+  // (Signed in: the side menu or the phone bar is drawn.)
+  await page.waitForSelector('#na-nav .na-link:visible, #na-bottom [data-more]:visible', { timeout: 15000 });
+  const side = page.locator(`#na-nav [data-tab="${tab}"]`);
+  const bar = page.locator(`#na-bottom [data-go="${tab}"]`);
+  if (await side.isVisible()) await side.click();
+  else if (await bar.isVisible()) await bar.click();
+  else {
+    await page.click('#na-bottom [data-more]');
+    await page.click(`#na-sheet [data-go="${tab}"]`);
+  }
+  await page.waitForSelector(`#tab-${tab}`, { state: 'visible', timeout: 15000 });
+}
+module.exports.goTab = goTab;
+
+/**
+ * Switch the signed-in dashboard's language: the top bar's button on a computer, else More → the language line in
+ * the sheet (on a phone the top bar keeps only the search box). The site's header (and its button) is hidden then.
+ */
+async function switchLang(page) {
+  await page.waitForSelector('.na-top [data-lang-toggle]:visible, #na-bottom [data-more]:visible', { timeout: 15000 });
+  const top = page.locator('.na-top [data-lang-toggle]');
+  if (await top.isVisible()) await top.click();
+  else {
+    await page.click('#na-bottom [data-more]');
+    await page.click('#na-sheet [data-sheet="lang"]');
+  }
+}
+module.exports.switchLang = switchLang;

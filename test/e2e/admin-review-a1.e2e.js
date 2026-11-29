@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 let srv;
 let browser;
@@ -63,7 +63,7 @@ test('A1: the queue\'s Ship opens the order\'s shipping box; shipping with no tr
   }
   const { ctx, page } = await signIn();
   try {
-    await page.click('[data-tab="queue"]');
+    await goTab(page, 'queue');
     // (The order's one button in "Gather and ship orders", QA #42.)
     const btn = page.locator(`[data-gather-ship="${o.id}"]`).first();
     await btn.waitFor();
@@ -92,7 +92,7 @@ test('faults: a cancelled order reads "Cancelled", its box has no ship buttons, 
   await asOwner(`/api/admin/orders/${o.id}/cancel`, 'POST', { reason: 'customer asked' });
   const { ctx, page } = await signIn();
   try {
-    await page.click('[data-tab="orders"]');
+    await goTab(page, 'orders');
     await page.fill('#of-q', o.number);
     await page.waitForFunction((n) => [...document.querySelectorAll('#orders tr.order-row strong')].some((s) => s.textContent === n), o.number);
     const text = await page.textContent('#orders');
@@ -109,7 +109,7 @@ test('faults: a cancelled order reads "Cancelled", its box has no ship buttons, 
 test('A2 and fault 2: prices Save in view, the "not saved" line and search; delivery prices filled on opening', { timeout: 120000 }, async () => {
   const { ctx, page } = await signIn();
   try {
-    await page.click('[data-tab="accounts"]');
+    await goTab(page, 'accounts');
     await page.waitForFunction(() => document.getElementById('dlvp-flat') && document.getElementById('dlvp-flat').value !== '', null, { timeout: 10000 });
     await page.click('[data-acc-view="prices"]');
     await page.waitForSelector('[data-price-save="mug"]');
@@ -127,7 +127,7 @@ test('A2 and fault 2: prices Save in view, the "not saved" line and search; deli
     assert.match(await page.textContent('#acc-unsaved'), /1 product has prices not saved yet/);
     // Leaving asks; answered "no": still on Accounts.
     page.dismissNext = true;
-    await page.click('[data-tab="orders"]');
+    await page.click('#na-nav [data-tab="orders"]'); // (not goTab: answered "no", the screen stays)
     await page.waitForTimeout(300);
     assert.ok(page.dialogs.some((m) => /not saved yet/.test(m)));
     assert.strictEqual(await page.isVisible('#tab-accounts'), true);
@@ -146,12 +146,13 @@ test('A3, A5, A7: the order box lists its facts, the opening screen says what ne
   const o = await placeOrder('Facts Test', '01055556666');
   const { ctx, page } = await signIn();
   try {
-    // A5: the opening screen's buttons.
+    // A5: the work queue's buttons (the queue was the opening screen; everyone lands on Today now, QA #67).
+    await goTab(page, 'queue');
     await page.waitForSelector('#stats .stat-act');
     const labels = await page.$$eval('#stats .stat-act span', (s) => s.map((x) => x.textContent));
     assert.ok(labels.includes('Waiting for your review') && labels.includes('Orders ready to ship') && labels.includes('Orders waiting for an item') && labels.includes('Waiting'), JSON.stringify(labels));
     // A3: the box has the products, the address and the phone.
-    await page.click('[data-tab="orders"]');
+    await goTab(page, 'orders');
     await page.fill('#of-q', o.number);
     await page.waitForFunction((n) => [...document.querySelectorAll('#orders tr.order-row strong')].some((s) => s.textContent === n), o.number);
     await page.click(`[data-ship-toggle="${o.id}"]`);
@@ -176,7 +177,7 @@ test('A3, A5, A7: the order box lists its facts, the opening screen says what ne
   }
 });
 
-test('A4: on a phone the tabs are one row (not six)', { timeout: 120000 }, async () => {
+test('A4: on a phone the screens are one row (the bottom bar, not six rows of tabs)', { timeout: 120000 }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* ignore */ } });
   try {
@@ -185,8 +186,16 @@ test('A4: on a phone the tabs are one row (not six)', { timeout: 120000 }, async
     await page.fill('#password', 'secret');
     await page.click('#login button[type=submit]');
     await page.waitForSelector('#dash:not([hidden])');
-    const h = await page.evaluate(() => document.querySelector('.page-head .tabs').getBoundingClientRect().height);
-    assert.ok(h < 70, `tabs ${h}px tall`);
+    // (The new layout, QA #67: no side menu on a phone; its main screens are one bottom bar, the rest under More.)
+    await page.waitForSelector('#na-bottom [data-more]');
+    const bar = await page.evaluate(() => {
+      const b = document.getElementById('na-bottom');
+      const tops = [...b.querySelectorAll('button')].map((x) => Math.round(x.getBoundingClientRect().top));
+      return { h: b.getBoundingClientRect().height, rows: new Set(tops).size, side: getComputedStyle(document.getElementById('na-side')).display };
+    });
+    assert.strictEqual(bar.side, 'none', 'no side menu on a phone');
+    assert.strictEqual(bar.rows, 1, 'one row');
+    assert.ok(bar.h < 80, `bottom bar ${bar.h}px tall`);
     assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'no sideways page scroll');
   } finally {
     await ctx.close();

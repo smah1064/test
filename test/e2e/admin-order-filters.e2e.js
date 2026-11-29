@@ -11,7 +11,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab, switchLang } = require('./helpers');
 
 const SHOTS = process.env.ORDER_FILTERS_SHOTS || '';
 let srv;
@@ -100,7 +100,7 @@ async function signIn({ username = '', password = 'secret', lang = 'en', width =
   await page.fill('#password', password);
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
-  await page.click('[data-tab="orders"]');
+  await goTab(page, 'orders');
   await page.waitForSelector('#orders tr.order-row');
   return { ctx, page };
 }
@@ -128,7 +128,8 @@ async function shot(page, name, { tall = 0 } = {}) {
   const size = page.viewportSize();
   if (tall) {
     await page.setViewportSize({ width: size.width, height: tall });
-    await page.evaluate(() => window.scrollTo(0, document.getElementById('order-filters').getBoundingClientRect().top + window.scrollY - document.querySelector('.site-header').offsetHeight - 12));
+    // (Signed in, the site's header is hidden: the dashboard's sticky top bar is what covers the page's top.)
+    await page.evaluate(() => window.scrollTo(0, document.getElementById('order-filters').getBoundingClientRect().top + window.scrollY - document.getElementById('na-top').offsetHeight - 12));
   }
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
   if (tall) await page.setViewportSize(size);
@@ -261,9 +262,9 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
 
   // ---------- Kept: a tab switch, a reload, the 15-second refresh ----------
   await search(page, 'كريم');
-  await page.click('[data-tab="queue"]');
+  await goTab(page, 'queue');
   await page.waitForSelector('#tab-queue:not([hidden])');
-  await page.click('[data-tab="orders"]');
+  await goTab(page, 'orders');
   await page.waitForSelector('#orders tr.order-row');
   assert.strictEqual(await page.inputValue('#of-q'), 'كريم');
   assert.deepStrictEqual(await rows(page), [O.shipped.number]);
@@ -285,7 +286,7 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
 
   // ---------- Language: at once ----------
   await chip(page, 'review');
-  await page.click('[data-lang-toggle]');
+  await switchLang(page);
   await page.waitForFunction(() => document.documentElement.lang === 'ar');
   assert.strictEqual(await page.textContent('[data-of-chip="review"] span'), 'محتاجة مراجعة');
   assert.strictEqual(await page.textContent('[data-of-chip="all"] [data-of-n]'), String(total).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]));
@@ -294,7 +295,7 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
   assert.strictEqual(await page.textContent('#of-gov option[value=""]'), 'كل المحافظات');
   assert.strictEqual(await page.textContent('#of-sort option[value="due"]'), 'ميعاد التسليم، الأقرب الأول');
   assert.strictEqual(await page.inputValue('#of-q'), 'pod');
-  await page.click('[data-lang-toggle]');
+  await switchLang(page);
   await page.waitForFunction(() => document.documentElement.lang === 'en');
   await page.click('#of-clear');
 
