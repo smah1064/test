@@ -1,6 +1,6 @@
 'use strict';
 
-// Owner, 28 Nov: the design a product's photo shows exists as a ready design. For the 40 photos with a simple
+// Owner, 28 Nov: the design a product's photo shows exists as a ready design. For the 42 photos with a simple
 // design, the design was copied into a template (src/library-packs/photo-*.js); the photo's entry in
 // public/img/lifestyle/index.json names it ("design"), the product page offers it under the photo, and the shop's
 // own picture of the product (public/img/designed/) shows the same design.
@@ -16,8 +16,8 @@ const heroes = Object.assign({}, ...PACKS.map((p) => p.heroes));
 const life = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/img/lifestyle/index.json'), 'utf8'));
 const designed = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/img/designed/index.json'), 'utf8'));
 
-test('40 photo designs: each a real ready design offered on its own product only', () => {
-  assert.strictEqual(Object.keys(heroes).length, 40);
+test('42 photo designs: each a real ready design offered on its own product only', () => {
+  assert.strictEqual(Object.keys(heroes).length, 42);
   for (const [pid, id] of Object.entries(heroes)) {
     assert.ok(PRODUCTS.some((p) => p.id === pid), `${pid} is a product`);
     const d = SEED.find((x) => x.id === id);

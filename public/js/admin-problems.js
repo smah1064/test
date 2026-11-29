@@ -71,8 +71,10 @@ window.AdminProblems = (() => {
    * ("." "," or "٫"), at most two decimals; anything else NaN (refused, never guessed).
    */
   const exactAmount = (v) => {
-    const x = latin(v).trim().replace(/[٫,]/, '.');
-    return /^\d{1,7}(\.\d{1,2})?$/.test(x) ? Number(x) : NaN;
+    // (The dashboard's one rule for a comma, js/amount-text.js: "1,250" is 1250, "1,5" is 1.5. QA #76.)
+    const A = (typeof window !== 'undefined' && window.POD_AMOUNT) || (typeof require === 'function' ? require('./amount-text.js') : null);
+    const x = A ? A.amountText(latin(v)) : null;
+    return x !== null && /^\d{1,7}(\.\d{1,2})?$/.test(x) ? Number(x) : NaN;
   };
   const cairoYear = (d) => {
     try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric' }).format(d); } catch (e) { return String(d.getUTCFullYear()); }
@@ -113,8 +115,11 @@ window.AdminProblems = (() => {
   const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
   const money = (n) => P().money(round2(n));
   const isAmount = (v) => Boolean(window.AdminRoles && window.AdminRoles.isAmount(v));
-  /** "#2451" / «#٢٤٥١» (POD.orderNo), kept in its own direction inside a line of the other one. */
-  const orderRef = (n) => (n ? `⁦#${P().orderNo(n)}⁩` : '');
+  /** The order as the rest of the dashboard writes it ("POD-1004": All orders, Production, search), kept in its own
+   *  direction inside a line of the other one (QA #77). */
+  const orderRef = (n) => (n ? `⁦${n}⁩` : '');
+  /** To the customer (the WhatsApp text): "#1004" / «#١٠٠٤», as their own pages say it. */
+  const customerRef = (n) => (n ? `⁦#${P().orderNo(n)}⁩` : '');
   const kindLabel = (kind) => t(`prb.kind.${KINDS.includes(kind) ? kind : 'other'}`);
   /** The item in words: its product, colour and size ("Mug، White، 11 oz"); «الطلب كله» for the whole order. */
   function itemWords(item) {
@@ -135,7 +140,9 @@ window.AdminProblems = (() => {
     const st = statusOf(p);
     return `<span class="na-tag ${st === 'new' ? 'prb-new' : st === 'looking' ? 'amber' : 'green'}" data-prb-status="${st}">${esc(t(`prb.st.${st}`))}</span>`;
   }
-  const endWords = (p) => (statusOf(p) === 'solved' ? t(`prb.end.${ENDS.includes(p.resolution) ? p.resolution : 'none'}`) : '');
+  // (Made again: where the new piece is until it reaches the customer, not just "made again". QA #80.)
+  const againWords = (a) => (a.state === 'shipped' ? t('prb.again.shipped', { date: P().date(a.shippedAt) }) : a.state === 'delivered' ? t('prb.again.delivered', { date: P().date(a.deliveredAt) }) : t(a.state === 'ready' ? 'prb.again.ready' : 'prb.again.making'));
+  const endWords = (p) => (statusOf(p) !== 'solved' ? '' : p.resolution === 'remade' && p.again ? againWords(p.again) : t(`prb.end.${ENDS.includes(p.resolution) ? p.resolution : 'none'}`));
 
   /** One row of the list. ctx: { open } (this report is the one shown). */
   function rowHtml(p, ctx = {}) {
@@ -211,7 +218,7 @@ window.AdminProblems = (() => {
     // What can be done (orders.work); everyone else reads it.
     let foot;
     if (ctx.work) {
-      const wa = waLink(c.phone, t('prb.waText', { name: P().firstName ? P().firstName(c.name || '') : c.name || '', n, item: what }));
+      const wa = waLink(c.phone, t('prb.waText', { name: P().firstName ? P().firstName(c.name || '') : c.name || '', n: customerRef(p.orderNo), item: what }));
       // (A refund needs a paid order: an item's order not paid yet doesn't offer one.)
       const unpaid = item && item.payment && item.payment.status && item.payment.status !== 'paid';
       const acts = [

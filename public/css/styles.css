@@ -1442,6 +1442,9 @@ html[dir="ltr"] .hm-tile-link span { display: inline-block; transform: scaleX(-1
 /* Product page: the lifestyle photo first, the plain product next to it. */
 .pp-pics { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pp-photo img.pp-life { object-fit: cover; padding: 0; }
+/* The styled photos are 4:5 (960 × 1200): their frame takes that shape, so the whole photo shows. On a phone the
+   square frame cut a tenth off the top and the bottom (owner, 29 Nov: the Mihrab lantern's base was cut off). */
+.pp-photo:has(img.pp-life) { aspect-ratio: 4 / 5; }
 .pp-gallery { display: flex; gap: 8px; }
 .pp-gallery[hidden] { display: none; }
 .pp-thumb { width: 72px; height: 88px; padding: 0; border-radius: 12px; border: 2px solid transparent; background: #f4f5f7; overflow: hidden; cursor: pointer; }
@@ -2349,6 +2352,9 @@ dialog.pack-list { max-width: min(520px, calc(100vw - 32px)); border: 0; border-
 dialog.pack-list h2 { margin: 0 0 4px; font-size: 20px; } .pack-to { margin: 10px 0; line-height: 1.6; }
 .pack-items { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; } .pack-items .check { min-height: 44px; font-size: 15px; }
 .pack-btns { gap: 8px; flex-wrap: wrap; }
+/* A piece made again after a problem (QA #80): in the order panel until it arrives. */
+.again-box { display: grid; gap: 8px; margin: 0; }
+.again-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
 /* Gifts (release 1): a gift's tag in lists, the card's message in the packing list; the card itself prints alone. */
 .pill.gift-tag, b.gift-tag { background: #fff1ec; color: #9f2f12; border: 1px solid #f5b8a6; }
 b.gift-tag { padding: 1px 8px; border-radius: 999px; font-size: 13px; }

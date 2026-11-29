@@ -250,7 +250,8 @@ const MESSAGES = {
   helpClosed: { en: 'Reporting a problem is open for 7 days after delivery. Talk to us on WhatsApp instead.', ar: 'الإبلاغ عن مشكلة متاح ٧ أيام بعد الاستلام. كلّمنا على واتساب.' },
   problemOpen: { en: 'You already told us about this one: add a photo or a note to your report.', ar: 'إنت قلتلنا عليها قبل كده: زوّد صورة أو ملاحظة على نفس البلاغ.' },
   tooManyProblems: { en: 'This order has as many reports as it can take. Talk to us on WhatsApp.', ar: 'الطلب ده عليه أقصى عدد بلاغات. كلّمنا على واتساب.' },
-  tooManyPhotos: { en: 'Up to 4 photos for a report.', ar: 'لحد ٤ صور للبلاغ.' },
+  // (Its own key: `tooManyPhotos` below is the product photos' «{max}», which replaced this one. QA #79.)
+  tooManyReportPhotos: { en: 'Up to 4 photos for a report.', ar: 'لحد ٤ صور للبلاغ.' },
   problemSolved: { en: 'This report is solved. Talk to us on WhatsApp if something is still wrong.', ar: 'البلاغ ده اتحل. كلّمنا على واتساب لو لسه فيه حاجة.' },
   problemGone: { en: 'This report wasn\'t found.', ar: 'البلاغ ده مش موجود.' },
   placeHasMoney: { en: 'This place still has money in it. Move it to another place first, then stop using it.', ar: 'المكان ده لسه فيه فلوس. حوّلها لمكان تاني الأول، وبعدين وقّف استخدامه.' },
@@ -393,6 +394,8 @@ const MESSAGES = {
   expenseGone: { en: 'This expense was already deleted.', ar: 'المصروف ده اتمسح قبل كده.' },
   couponGone: { en: 'This coupon was deleted.', ar: 'الكوبون ده اتمسح.' },
   jobMoved: { en: 'Someone else moved this job meanwhile: the list is up to date now.', ar: 'حد تاني غيّر حالة الشغلانة دي في نفس الوقت: القايمة اتحدّثت.' },
+  againNotReady: { en: 'The new piece isn\'t finished yet: mark it finished in Production first.', ar: 'القطعة الجديدة لسه ما خلصتش: علّم إنها خلصت في الإنتاج الأول.' },
+  againNotShipped: { en: 'Mark the new piece shipped first.', ar: 'سجّل إن القطعة الجديدة اتشحنت الأول.' },
   staffOffLink: { en: 'This person is switched off: turn them on first, then send a set-up link.', ar: 'الشخص ده متوقف: شغّله الأول، وبعدين ابعتله لينك التفعيل.' },
   approvalPersonGone: { en: 'The person who asked was switched off or removed, or no longer has the role for this change.', ar: 'الشخص اللي طلبه اتوقف أو اتشال، أو مبقاش عنده الدور اللي يسمح بالتعديل ده.' },
   tooManyMine: { en: 'You have many changes waiting for approval. Wait for Management to go through them, or withdraw some.', ar: 'عندك تعديلات كتير مستنية موافقة. استنى الإدارة تراجعها، أو اسحب شوية منها.' },

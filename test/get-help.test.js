@@ -151,3 +151,65 @@ test('after 7 days from delivery: no new report (only "Talk to us"); a report al
   const row = (await call('/api/admin/problems', 'GET', undefined, as(owner))).json.problems.find((x) => x.id === pid);
   assert.strictEqual(row.withinDays, false);
 });
+
+test('"Make it again" after delivery: the new piece is followed (being made, shipped with a message, delivered) and opens 7 more days for that item (QA #80)', async () => {
+  const o = await order();
+  await delivered(o);
+  const it = o.items[0].id;
+  const pid = (await call(`/api/orders/${o.id}/problems`, 'POST', { itemId: it, kind: 'print', note: 'Faded' }, mine(o))).json.problemId;
+  // Management makes it again (as «اعملها تاني» does: back to Production, then the report solved as remade).
+  assert.strictEqual((await call(`/api/admin/items/${it}`, 'PATCH', { status: 'queued', redoReason: 'Faded print' }, as(owner))).status, 200);
+  assert.strictEqual((await call(`/api/admin/orders/${o.id}/problems/${pid}`, 'PATCH', { status: 'solved', resolution: 'remade' }, as(owner))).status, 200);
+  let page = (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
+  assert.strictEqual(page.items[0].again.state, 'making');
+  assert.strictEqual(page.problems[0].again.state, 'making', 'the report says it is being made again, not just "solved"');
+  // Not finished yet: it can't be shipped.
+  const early = await call(`/api/admin/items/${it}/again`, 'PATCH', { shipped: true }, as(owner));
+  assert.strictEqual(early.status, 409);
+  assert.strictEqual((await call(`/api/admin/items/${it}/again`, 'PATCH', { delivered: true }, as(owner))).status, 409, 'not before it is shipped');
+  for (const st of ['printing', 'printed']) assert.strictEqual((await call(`/api/admin/items/${it}`, 'PATCH', { status: st }, as(owner))).status, 200);
+  page = (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
+  assert.strictEqual(page.items[0].again.state, 'ready');
+  assert.strictEqual(page.status, 'delivered', 'the order itself stays delivered');
+  // Shipped on its own, with its courier and tracking number; then delivered.
+  const out = await call(`/api/admin/items/${it}/again`, 'PATCH', { shipped: true, courier: 'Bosta', trackingNumber: 'B-77' }, as(owner));
+  assert.strictEqual(out.status, 200, out.text);
+  page = (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
+  assert.deepStrictEqual([page.items[0].status, page.items[0].again.state, page.items[0].again.courier, page.items[0].again.trackingNumber], ['shipped', 'shipped', 'Bosta', 'B-77']);
+  assert.ok(page.items[0].again.shippedAt);
+  assert.strictEqual((await call(`/api/admin/items/${it}/again`, 'PATCH', { delivered: true }, as(owner))).status, 200);
+  page = (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
+  assert.strictEqual(page.items[0].again.state, 'delivered');
+  assert.strictEqual(page.problems[0].again.state, 'delivered');
+  // The first delivery was 8 days ago, the new piece's today: a new report on that item is open (the page says the
+  // latest of the two).
+  server.close();
+  const file = path.join(dataDir, 'db.json');
+  const db = JSON.parse(fs.readFileSync(file, 'utf8'));
+  db.orders.find((x) => x.id === o.id).shipment.deliveredAt = new Date(Date.now() - 8 * 864e5).toISOString();
+  fs.writeFileSync(file, JSON.stringify(db));
+  await start();
+  page = (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
+  assert.strictEqual(page.help.open, true);
+  assert.ok(Date.parse(page.help.until) > Date.now() + 6.9 * 864e5);
+  const again = await call(`/api/orders/${o.id}/problems`, 'POST', { itemId: it, kind: 'damaged' }, mine(o));
+  assert.strictEqual(again.status, 201, again.text);
+});
+
+test('a two-item order: only the remade item gets 7 more days; the other one is closed with the first delivery', async () => {
+  const a = await order();
+  await delivered(a);
+  // (A second item on the same order: the first one's copy, added straight in the data.)
+  server.close();
+  const file = path.join(dataDir, 'db.json');
+  const db = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const o = db.orders.find((x) => x.id === a.id);
+  const second = { ...JSON.parse(JSON.stringify(o.items[0])), id: 'second-item' };
+  o.items.push(second);
+  o.items[0].again = { at: new Date().toISOString(), shippedAt: new Date().toISOString(), deliveredAt: new Date().toISOString() };
+  o.shipment.deliveredAt = new Date(Date.now() - 8 * 864e5).toISOString();
+  fs.writeFileSync(file, JSON.stringify(db));
+  await start();
+  assert.strictEqual((await call(`/api/orders/${a.id}/problems`, 'POST', { itemId: 'second-item', kind: 'damaged' }, mine(a))).status, 409);
+  assert.strictEqual((await call(`/api/orders/${a.id}/problems`, 'POST', { itemId: a.items[0].id, kind: 'damaged' }, mine(a))).status, 201);
+});

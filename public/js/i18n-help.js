@@ -83,6 +83,16 @@
     'help.res.remade': ["We'll make it again and send it to you", 'هنعملها تاني ونبعتهالك'],
     'help.res.refunded': ['We gave your money back', 'رجّعنالك فلوسك'],
     'help.res.none': ['Solved', 'اتحلت'],
+    // A piece made again (QA #80): followed until it reaches the customer, not "solved" before that.
+    'help.step.remaking': ['Being made again', 'بتتعمل تاني'],
+    'help.res.remadeDone': ['We made it again and it reached you', 'عملناهالك تاني ووصلتلك'],
+    'help.again.title': ['Your new piece', 'القطعة الجديدة'],
+    'help.again.making': ['We are making it again', 'بنعملها تاني دلوقتي'],
+    'help.again.ready': ['Made again: it ships soon', 'اتعملت تاني وهتتشحن قريب'],
+    'help.again.shipped': ['The new piece shipped on {date}', 'القطعة الجديدة اتشحنت يوم {date}'],
+    'help.again.delivered': ['The new piece arrived on {date}', 'القطعة الجديدة وصلت يوم {date}'],
+    'help.again.courier': ['Courier: {name}', 'شركة الشحن: {name}'],
+    'help.again.tracking': ['Tracking number: {n}', 'رقم التتبع: {n}'],
     'help.addMore': ['Add a photo or a note', 'زوّد صورة أو ملاحظة'],
     'help.chatWa': ['Chat on WhatsApp', 'كلّمنا على واتساب'],
     'help.waReport': ['Hello! About the problem I reported with my order {n} ({item}: {what}).', 'أهلًا! بخصوص المشكلة اللي بلّغت عنها في طلبي رقم {n} ({item}: {what}).'],
@@ -213,7 +223,10 @@
     const photos = team ? [] : (Array.isArray(p.photos) ? p.photos : []).filter((ph) => ph && typeof ph.url === 'string' && /^\/api\//.test(ph.url));
     const notes = (Array.isArray(p.notes) ? p.notes : []).filter((x) => x && x.text);
     const solved = p.status === 'solved';
-    const res = solved && ['remade', 'refunded'].includes(p.resolution) ? t('help.res.' + p.resolution) : '';
+    // (Made again: where the new piece is until it arrives, then "made again and it reached you". QA #80.)
+    const ag = p.resolution === 'remade' && p.again && typeof p.again === 'object' ? p.again : null;
+    const remaking = Boolean(solved && ag && ag.state !== 'delivered');
+    const res = remaking ? againText(ag) : solved && ag ? t('help.res.remadeDone') : solved && ['remade', 'refunded'].includes(p.resolution) ? t('help.res.' + p.resolution) : '';
     return `
       <section class="card help-report" id="help-report-${pid}" aria-labelledby="help-report-h-${pid}">
         <h2 id="help-report-h-${pid}" tabindex="-1">${esc(t('help.reportTitle'))}</h2>
@@ -227,12 +240,36 @@
         ${photos.length ? `<ul class="help-thumbs">${photos.map((ph, i) => `<li><a href="${esc(ph.url)}" target="_blank" rel="noopener" aria-label="${esc(t('help.openPhoto', { n: i + 1 }))}"><img src="${esc(ph.url)}" alt="${esc(t('help.photoAlt', { n: i + 1 }))}" loading="lazy"></a></li>`).join('')}</ul>` : ''}
         ${notes.map((x) => `<div class="help-msg ${x.by === 'shop' ? 'by-shop' : 'by-customer'}"><span class="help-msg-who">${esc(t(x.by === 'shop' ? 'help.fromShop' : 'help.fromYou'))}${x.at ? ` <span class="muted">${esc(date(x.at))}</span>` : ''}</span><p class="help-text" dir="auto">${esc(x.text)}</p></div>`).join('')}
         <ol class="help-steps" aria-label="${esc(t('help.progress'))}">
-          ${steps(p).map((s) => `<li class="${s.done ? 'done' : ''}${s.current ? ' current' : ''}"${s.current ? ' aria-current="step"' : ''}><span class="help-step-dot" aria-hidden="true"></span><span class="help-step-text"><span class="help-step-lbl">${esc(t('help.step.' + s.step))}</span>${s.step === 'solved' && res ? `<span class="help-step-res">${esc(res)}</span>` : ''}${s.at ? `<span class="help-step-when">${esc(date(s.at))}</span>` : ''}</span></li>`).join('')}
+          ${steps(p).map((s) => `<li class="${s.done ? 'done' : ''}${s.current ? ' current' : ''}"${s.current ? ' aria-current="step"' : ''}><span class="help-step-dot" aria-hidden="true"></span><span class="help-step-text"><span class="help-step-lbl">${esc(t(s.step === 'solved' && remaking ? 'help.step.remaking' : 'help.step.' + s.step))}</span>${s.step === 'solved' && res ? `<span class="help-step-res">${esc(res)}</span>` : ''}${s.at ? `<span class="help-step-when">${esc(date(s.at))}</span>` : ''}</span></li>`).join('')}
         </ol>
         ${team ? '' : `<div class="help-report-actions">
           ${solved ? '' : `<button type="button" class="btn" data-help-add="${pid}">${svg('camera', 18)}<span>${esc(t('help.addMore'))}</span></button>`}
           ${wa ? `<a class="btn btn-whatsapp" href="${esc(wa)}" target="_blank" rel="noopener">${esc(t('help.chatWa'))}</a>` : ''}
         </div>`}
+      </section>`;
+  }
+
+  /** Where a piece made again is (QA #80): being made, ready, shipped on a day, arrived on a day. */
+  function againText(a) {
+    const { t, date } = window.POD;
+    if (!a) return '';
+    if (a.state === 'delivered') return t('help.again.delivered', { date: date(a.deliveredAt) });
+    if (a.state === 'shipped') return t('help.again.shipped', { date: date(a.shippedAt) });
+    return t(a.state === 'ready' ? 'help.again.ready' : 'help.again.making');
+  }
+  /** Near the top of the order page while a piece made again is on its way: which one, where it is, its tracking. */
+  function againHtml(o) {
+    const { t, esc } = window.POD;
+    const list = ((o && o.items) || []).filter((it) => it && it.again && it.again.state !== 'delivered');
+    if (!list.length || (o && o.cancelled)) return '';
+    return `<section class="card help-again" data-help-again aria-labelledby="help-again-h">
+        <h2 id="help-again-h">${esc(t('help.again.title'))}</h2>
+        ${list.map((it) => {
+    const line = itemLine(it);
+    const a = it.again;
+    const more = [a.courier ? t('help.again.courier', { name: a.courier }) : '', a.trackingNumber ? t('help.again.tracking', { n: a.trackingNumber }) : ''].filter(Boolean);
+    return `<p class="help-again-row"><strong>${line.name}</strong>: ${esc(againText(a))}${more.length ? `<br><span class="muted small">${more.map((m) => `<bdi>${esc(m)}</bdi>`).join(window.POD.sep())}</span>` : ''}</p>`;
+  }).join('')}
       </section>`;
   }
 
@@ -308,7 +345,7 @@
   window.PODHelp = {
     KINDS, STEPS, MAX_PHOTOS, MAX_BYTES, NOTE_MAX, MAX_REPORTS,
     problems, offered, canReport, openProblem, photosLeft, itemOf, steps, check, checkAdd, photoProblem, shrink, kindText,
-    boxHtml, itemLinkHtml, reportHtml, formHtml, photosHtml, openNoteHtml, noteLabel, sendLabel,
+    boxHtml, itemLinkHtml, reportHtml, formHtml, photosHtml, openNoteHtml, noteLabel, sendLabel, againText, againHtml,
     /** The order page at its help box (the account's «مساعدة»). */
     link: (o) => `${window.POD.orderPath('order', o.id, o.key)}#help`,
     /** WhatsApp's words for "I have another problem with the order". */

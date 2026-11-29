@@ -31,7 +31,7 @@ test('the starter designs: 211 drawn with real artwork, the rest only text, shap
   // (Not counting licensed collections: their own artwork, and a draft one isn't in the shop. src/licensed.js)
   // (+ 21 two-layer wood pieces with our solid ornaments and frames, public/img/art/svg/twolayer-*.svg, 28 Nov.)
   assert.strictEqual(SEED.filter((d) => usesArtwork(d) && !d.licensed).length, 211); // (+ 34 designs copied from the product photos, 28 Nov; + 1: the calligraphy board's geometric rosette)
-  assert.strictEqual(SEED.length - SEED.filter(usesArtwork).length, 505); // (+ 6 text-only designs from the product photos, 28 Nov; + 8 for the engraved pen and wallet, 25 Nov; + 46 for the CNC and UV products, 27 Nov; + 8 for the UV DTF cup wraps, 28 Nov; + 6 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov; + 6 names for the Mashrabiya Lantern draft, 29 Nov; + 6 names for the Mihrab Lantern draft, 29 Nov)
+  assert.strictEqual(SEED.length - SEED.filter(usesArtwork).length, 507); // (+ 2 copied from the two new lanterns' photos, 29 Nov; + 6 text-only designs from the product photos, 28 Nov; + 8 for the engraved pen and wallet, 25 Nov; + 46 for the CNC and UV products, 27 Nov; + 8 for the UV DTF cup wraps, 28 Nov; + 6 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov; + 6 names for the Mashrabiya Lantern draft, 29 Nov; + 6 names for the Mihrab Lantern draft, 29 Nov)
 });
 
 test('pause, delete and bring back one design, or many at once', async () => {

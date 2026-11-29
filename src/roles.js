@@ -86,6 +86,7 @@ const ROUTES = {
   // A 30-minute link to the order page as the customer sees it (amounts only for people allowed them).
   'POST /api/admin/orders/:orderId/team-view': { perm: 'orders.view', quiet: true, noBody: true },
   'PATCH /api/admin/orders/:orderId/shipment': { perm: 'orders.work', label: L('Shipping details', 'بيانات الشحن') },
+  'PATCH /api/admin/items/:itemId/again': { perm: 'orders.work', label: L('A piece made again: shipped or delivered', 'قطعة اتعملت تاني: اتشحنت أو اتسلمت') },
   // (Paid in advance and marked paid with nothing typed: a team member's waits; src/app.js APPROVAL_CHECKS.)
   // Gifts from Management (owner's plan, 29 Nov): Management only.
   'POST /api/admin/orders/:orderId/gifts': { perm: 'owner-only', limit: '2kb', label: L('Added a gift to an order', 'ضاف هدية لطلب') },

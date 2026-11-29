@@ -427,11 +427,14 @@
             ${reorderNotice()}`}
           </div>
           ${PODGifts.cardHtml(o)}
+          ${PODHelp.againHtml(o)}
           ${timelineHtml(o)}
           ${helpHtml(o)}
           <div class="card order-items" style="margin-top:16px">
             ${o.items.map((item, i) => {
-              const status = delivered ? 'delivered' : item.status;
+              // (A piece made again after a problem: its own way, until it arrives. QA #80.)
+              const again = item.again && item.again.state !== 'delivered' ? item.again : null;
+              const status = again ? (again.state === 'shipped' ? 'shipped' : again.state === 'ready' ? 'printed' : item.status) : delivered ? 'delivered' : item.status;
               // (A plain item's bar has no printing step: queued or "printing" is being prepared, then ready. QA 28 Nov.)
               const itemSteps = item.kind === 'blank' ? ['queued', 'printed', 'shipped', 'delivered'] : STEPS;
               const reached = itemSteps.indexOf(item.kind === 'blank' && status === 'printing' ? 'queued' : status);
@@ -452,7 +455,7 @@
                   <h3>${POD.num(i + 1)}. ${esc(tr(item.productName))}${gift ? ` ${PODGifts.tagHtml()}` : ''}</h3>
                   <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : esc((item.sides || []).map((s) => tr(s.name)).join(' + '))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
                   ${breakdown ? PODAftercare.qtyHtml(item) : ''}
-                  <div class="status-label st-${esc(status)}" style="margin-top:10px">${esc(POD.tMade(label, null, item))}</div>
+                  <div class="status-label st-${esc(status)}" style="margin-top:10px"${again ? ' data-item-again' : ''}>${esc(again ? PODHelp.againText(again) : POD.tMade(label, null, item))}</div>
                   ${delivered || o.cancelled ? '' : proofStateHtml(item)}
                   ${approvalHtml(item)}
                   <div class="status-steps"${o.cancelled ? ' hidden' : ''}>${itemSteps.map((s, k) => `<div class="${k <= reached ? 'done' : ''}" title="${esc(POD.tMade(plain && s === 'queued' ? 'item.preparing' : plain && s === 'printed' ? 'item.ready' : 'item.' + s, null, item))}"></div>`).join('')}</div>

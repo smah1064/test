@@ -629,13 +629,20 @@
         noCancel.hidden = payChosen() !== 'transfer';
         noCancel.textContent = t('pay.noCancel');
       }
-      document.getElementById('pay-with').addEventListener('change', payChoiceParts);
+      document.getElementById('pay-with').addEventListener('change', () => {
+        payChoiceParts();
+        // (Transfer or cash picked: the button says the amount or not. QA #77.)
+        const b = document.getElementById('place-order');
+        if (b && !placing) b.textContent = placeLabel();
+      });
       document.addEventListener('pod:paymentchange', payChoiceParts);
       /** "Place order (2 items)": what will be ordered. */
       // Paying in advance: what it does and how much ("Place order · EGP 625": owner's approved checkout, QA #30).
       const placeLabel = () => {
         const n = chosen().length;
-        if (POD.payment.prepayOnly && n && typeof render.toPay === 'number') return t('pay.placeAmount', { amount: money(render.toPay) });
+        // (Both ways offered and transfer picked: the amount too, as when paying in advance is the only way. QA #77.)
+        const ahead = POD.payment.prepayOnly || (payChoiceOn() && payChosen() === 'transfer');
+        if (ahead && n && typeof render.toPay === 'number') return t('pay.placeAmount', { amount: money(render.toPay) });
         return n ? t('cartSel.place', { items: itemsWord(n) }) : t('checkout.place');
       };
 

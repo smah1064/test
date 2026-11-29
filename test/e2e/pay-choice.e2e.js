@@ -45,9 +45,16 @@ for (const lang of ['ar', 'en']) {
         assert.match(await page.textContent('#pay-with legend'), lang === 'ar' ? /اختار طريقة الدفع/ : /Choose how to pay/);
         assert.match(await page.textContent('#pay-opt-cod'), lang === 'ar' ? /الدفع عند الاستلام/ : /Cash on delivery/);
         assert.match(await page.textContent('#pay-opt-transfer'), lang === 'ar' ? /فودافون كاش أو إنستاباي/ : /Vodafone Cash or InstaPay/);
+        // The button: what is ordered with cash on delivery; the amount once a transfer is picked (QA #77).
+        const placeText = () => page.textContent('#place-order');
+        assert.doesNotMatch(await placeText(), lang === 'ar' ? /ج\.م/ : /EGP/);
         if (way === 'transfer') {
           await page.click('#pay-opt-transfer');
           assert.strictEqual(await page.isVisible('.pay-nocancel'), true, 'no cancelling once paid: said with the transfer');
+          assert.match(await placeText(), lang === 'ar' ? /أكّد الطلب: .*ج\.م/ : /Place order · EGP/);
+          await page.click('#pay-opt-cod');
+          assert.doesNotMatch(await placeText(), lang === 'ar' ? /ج\.م/ : /EGP/, 'back to cash: no amount');
+          await page.click('#pay-opt-transfer');
         }
         await page.fill('#name', lang === 'ar' ? 'منى علي' : 'Mona Ali');
         await page.fill('#phone', '01012345678');

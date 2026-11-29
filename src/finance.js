@@ -1,4 +1,5 @@
 'use strict';
+const { amountText } = require('../public/js/amount-text.js');
 
 /**
  * The finance panel's money rules (owner's plan, 29 Nov 2026: suppliers, printing houses and the cash book).
@@ -28,13 +29,14 @@ const MAX = 1e8;
 
 /** A text field: trimmed, at most n characters, '' when missing. */
 const text = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
-/** An amount: a number (or a number written as text) within the limits; undefined when it isn't one. */
+/**
+ * An amount: a number (or a number written as text) within the limits; undefined when it isn't one. Text is read by
+ * the dashboard's one rule (public/js/amount-text.js: "1,250" is 1,250, "1,5" is 1.50, "0x10" or "1e3" nothing. QA #76).
+ */
 function amountOf(v, { min = 0.01, max = MAX, places = 2 } = {}) {
   if (typeof v !== 'number' && typeof v !== 'string') return undefined;
-  const s = typeof v === 'string' ? v.trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/[,٬\s]/g, '') : v;
-  if (s === '') return undefined;
-  // (Plain digits only: "0x10" or "1e3" are not amounts anyone typed.)
-  if (typeof s === 'string' && !/^-?\d+(\.\d+)?$/.test(s)) return undefined;
+  const s = amountText(v, { signed: min < 0 });
+  if (s === null) return undefined;
   const n = Number(s);
   if (!Number.isFinite(n) || n < min || n > max) return undefined;
   // (No more than 2 decimals: 12.345 is a typo, not an amount. Quantities take 3: 12.375 m of film.)
