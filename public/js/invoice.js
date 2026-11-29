@@ -72,9 +72,16 @@
     return lines.map((l, k) => ({ l, k })).sort((a, b) => keyOf(a.l) - keyOf(b.l) || a.k - b.k).map((x) => x.l);
   }
 
+  // Gifts from ebda3 (owner's design, 29 Nov: screen 3b): js/i18n-gifts.js, when the page loads it.
+  const G = () => (typeof window !== 'undefined' && window.PODGifts) || null;
+  /** A free gift item (another copy of an item, price 0): «هدية من إبداع: <name>», «مجانًا» as its amount. */
+  const giftItem = (item) => Boolean(G() && G().isGift(item));
+
   function itemRow(item, i) {
     const lines = qtyLines(item);
-    const copies = Math.max(1, Number(item.copies) || lines.reduce((n, l) => n + Number(l.qty), 0) || 1);
+    const gift = giftItem(item);
+    // (A gift copy of 2 carries one quantity line × 2 and no copies.)
+    const copies = gift ? G().pieces(item) : Math.max(1, Number(item.copies) || lines.reduce((n, l) => n + Number(l.qty), 0) || 1);
     // A plain item (sold unprinted) has no print side (QA 28 Nov).
     const sides = item.kind === 'blank' ? '' : (item.sides || []).map((s) => tr(s.name)).filter(Boolean).join(' + ');
     if (lines.length > 1) return mixedRows(item, i, lines, copies, sides);
@@ -83,6 +90,20 @@
     const color = one && one.color ? one.color : item.color;
     const size = one && one.size ? one.size : item.size;
     const desc = [color && tr(color.name), size && tr(size.label), sides].filter(Boolean).join(SEP());
+    if (gift) {
+      return `
+      <tr class="inv-gift" data-inv-gift>
+        <td class="n">${esc(POD.num(i + 1))}</td>
+        <td>
+          <div class="prod">${G().invoiceItemName(item)}</div>
+          ${desc ? `<div class="desc">${esc(desc)}</div>` : ''}
+          ${copies > 1 ? `<div class="copies">${esc(piecesText(copies))}</div>` : ''}
+        </td>
+        <td class="num opt">${esc(POD.num(copies))}</td>
+        <td class="num opt"></td>
+        <td class="num">${G().freeHtml()}</td>
+      </tr>`;
+    }
     return `
       <tr>
         <td class="n">${esc(POD.num(i + 1))}</td>
@@ -107,17 +128,19 @@
     const lineUnit = (l) => (l.unitPrice != null ? Number(l.unitPrice) : round2(Number(item.price) / copies));
     const names = item.merge && item.merge.count > 1 ? namesText(item.merge.count) : '';
     const desc = [sides, names].filter(Boolean).join(SEP());
+    // (A gift: its name as a gift line, «مجانًا», and no prices on its colour/size lines.)
+    const gift = giftItem(item);
     const head = `
-      <tr class="qty-has-sub">
+      <tr class="qty-has-sub${gift ? ' inv-gift' : ''}"${gift ? ' data-inv-gift' : ''}>
         <td class="n">${esc(POD.num(i + 1))}</td>
         <td>
-          <div class="prod">${esc(tr(item.productName))}</div>
+          <div class="prod">${gift ? G().invoiceItemName(item) : esc(tr(item.productName))}</div>
           ${desc ? `<div class="desc">${esc(desc)}</div>` : ''}
           <div class="copies">${esc(t('invoice.qty.mixed', { pieces: packCopies(lines) != null ? POD.plural(POD.packWord(lines), packCopies(lines)) : piecesText(copies) }))}</div>
         </td>
         <td class="num opt">${esc(POD.num(copies))}</td>
-        <td class="num opt">${unit != null ? esc(money(unit)) : ''}</td>
-        <td class="num"><strong>${esc(money(item.price))}</strong></td>
+        <td class="num opt">${unit != null && !gift ? esc(money(unit)) : ''}</td>
+        <td class="num">${gift ? G().freeHtml() : `<strong>${esc(money(item.price))}</strong>`}</td>
       </tr>`;
     return head + lines.map((l, k) => {
       const u = lineUnit(l);
@@ -125,12 +148,24 @@
       return `
       <tr class="inv-sub ${k === lines.length - 1 ? 'last' : ''}">
         <td class="n"></td>
-        <td><div class="qty-sub-item">${l.color && l.color.hex ? `<span class="qty-dot" style="background:${esc(l.color.hex)}"></span>` : ''}<span>${esc(label)}</span><span class="qty-sub-ph">${esc(t('invoice.qty.line', { n: POD.num(Number(l.qty)), price: money(u) }))}</span></div></td>
+        <td><div class="qty-sub-item">${l.color && l.color.hex ? `<span class="qty-dot" style="background:${esc(l.color.hex)}"></span>` : ''}<span>${esc(label)}</span><span class="qty-sub-ph">${esc(gift ? `× ${POD.num(Number(l.qty))}` : t('invoice.qty.line', { n: POD.num(Number(l.qty)), price: money(u) }))}</span></div></td>
         <td class="num opt">${esc(POD.num(Number(l.qty)))}</td>
-        <td class="num opt">${esc(money(u))}</td>
-        <td class="num">${esc(money(round2(u * Number(l.qty))))}</td>
+        <td class="num opt">${gift ? '' : esc(money(u))}</td>
+        <td class="num">${gift ? '' : esc(money(round2(u * Number(l.qty))))}</td>
       </tr>`;
     }).join('');
+  }
+
+  /** A plain extra from ebda3 (sticker pack, keychain…): «هدية من إبداع: <name> × <qty>», «مجانًا» as its amount. */
+  function extraRow(x, i) {
+    return `
+      <tr class="inv-gift" data-inv-gift-extra>
+        <td class="n">${esc(POD.num(i + 1))}</td>
+        <td><div class="prod">${G().invoiceExtraName(x)}</div></td>
+        <td class="num opt">${esc(G().invoiceQty(x))}</td>
+        <td class="num opt"></td>
+        <td class="num">${G().freeHtml()}</td>
+      </tr>`;
   }
 
   /** The line under "Order not found": none for a link to no order (the heading says it all), else what went wrong. */
@@ -223,7 +258,7 @@
                 <th class="num">${esc(t('invoice.colAmount'))}</th>
               </tr>
             </thead>
-            <tbody>${(o.items || []).map(itemRow).join('')}</tbody>
+            <tbody>${(o.items || []).map(itemRow).join('')}${G() ? G().extras(o).map((x, k) => extraRow(x, (o.items || []).length + k)).join('') : ''}</tbody>
           </table>
         </div>
 

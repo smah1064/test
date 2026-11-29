@@ -2349,11 +2349,30 @@ dialog.pack-list { max-width: min(520px, calc(100vw - 32px)); border: 0; border-
 dialog.pack-list h2 { margin: 0 0 4px; font-size: 20px; } .pack-to { margin: 10px 0; line-height: 1.6; }
 .pack-items { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; } .pack-items .check { min-height: 44px; font-size: 15px; }
 .pack-btns { gap: 8px; flex-wrap: wrap; }
+/* Gifts (release 1): a gift's tag in lists, the card's message in the packing list; the card itself prints alone. */
+.pill.gift-tag, b.gift-tag { background: #fff1ec; color: #9f2f12; border: 1px solid #f5b8a6; }
+b.gift-tag { padding: 1px 8px; border-radius: 999px; font-size: 13px; }
+.ord-items li.is-gift { padding: 2px 6px; margin-inline-start: -6px; background: #fff7f4; border-radius: 8px; }
+.ord-items .gift-off { margin-inline-start: 6px; white-space: nowrap; }
+.gift-add-row { margin-top: 8px; }
+.pack-gift { margin: 10px 0; padding: 10px 12px; background: #fff7f4; border: 1px solid #f5b8a6; border-radius: 10px; }
+.pack-gift p { margin: 4px 0 0; white-space: pre-wrap; line-height: 1.6; }
+.gift-card-print { display: none; }
 @media print {
   body.printing-pack > *:not(dialog.pack-list) { display: none !important; }
   body.printing-pack dialog.pack-list { position: static; box-shadow: none; max-width: none; }
   body.printing-pack dialog.pack-list::backdrop { display: none; }
   body.printing-pack .pack-btns { display: none; }
+  body.printing-pack .gift-card-print { display: none; }
+  /* The gift card alone (Gifts release 1): only the card prints. */
+  body.printing-gift-card > *:not(dialog.pack-list) { display: none !important; }
+  body.printing-gift-card dialog.pack-list { position: static; box-shadow: none; max-width: none; border: 0; padding: 0; }
+  body.printing-gift-card dialog.pack-list::backdrop { display: none; }
+  body.printing-gift-card dialog.pack-list > *:not(.gift-card-print) { display: none !important; }
+  body.printing-gift-card .gift-card-print { display: flex; min-height: 120mm; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6mm; padding: 8mm; border: 1.5px solid #f5b8a6; border-radius: 6mm; color: #171a21; }
+  body.printing-gift-card .gift-card-print h1 { margin: 0; font-size: 20pt; color: #9f2f12; }
+  body.printing-gift-card .gift-card-print p { margin: 0; font-size: 14pt; line-height: 1.6; white-space: pre-wrap; }
+  body.printing-gift-card .gift-card-print .mark { font-weight: 800; font-size: 12pt; color: #4a5160; }
 }
 /* The kind of job on each queue row (QA #4): which machine it goes to. */
 .pill.proc-tag { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }

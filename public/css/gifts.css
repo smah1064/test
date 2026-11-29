@@ -1,0 +1,26 @@
+/* Gifts from ebda3 (owner's design, 29 Nov: canvas screens 3a and 3b): the order page's «هدية من إبداع» card, the
+   «هدية» tag and «مجانًا» in the items list, and the invoice's gift lines. */
+
+/* ---------- The order page's card (near the top, above the items) ---------- */
+.gift-card { margin-top: 16px; padding: 16px; background: #fff7f4; border: 1.5px solid #f5b8a6; border-radius: 16px; box-shadow: none; display: grid; gap: 10px; }
+.gift-card h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 17px; font-weight: 800; }
+.gift-ico { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #fde2db; color: #9f2f12; }
+.gift-msg { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.gift-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gift-row { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: #fff; }
+.gift-pic { flex: none; width: 52px; height: 52px; border-radius: 10px; object-fit: contain; background: #f1f3f6; }
+.gift-pic-ico { display: grid; place-items: center; background: #fde2db; color: #9f2f12; }
+.gift-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.gift-row-text strong { font-size: 14.5px; }
+.gift-row-more { font-size: 13px; color: var(--ink-2); }
+.gift-free { flex: none; font-weight: 700; font-size: 14px; color: #1e6b3a; white-space: nowrap; }
+
+/* ---------- The items list: «هدية» next to the name, «مجانًا» as the price ---------- */
+.gift-tag { display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border-radius: 999px; background: #fde2db; color: #9f2f12; font-size: 12.5px; font-weight: 700; line-height: 1.6; vertical-align: middle; white-space: nowrap; }
+
+/* ---------- The invoice: a gift line, «مجانًا» as its amount ---------- */
+.inv-table tr.inv-gift td { background: #fff7f4; }
+.inv-table .inv-gift .gift-free { font-size: inherit; }
+@media print {
+  .inv-table tr.inv-gift td { background: none; }
+}

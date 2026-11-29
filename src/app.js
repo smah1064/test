@@ -373,6 +373,7 @@ function publicItem(item) {
     // The order id is the customer's key: a waiting proof can be opened from the order page.
     proofUrl: item.status === 'awaiting_approval' && item.proofToken ? `/proof?t=${item.proofToken}` : null,
     merge: item.merge ? { count: item.merge.count, columns: item.merge.columns } : null,
+    gift: item.gift ? { message: item.gift.message || '' } : null,
   };
 }
 
@@ -393,6 +394,23 @@ function customerPayment(p) {
     ...(p.claim ? { claim: { at: p.claim.at } } : {}),
   };
 }
+// ---------- Gifts from Management (owner's plan, 29 Nov) ----------
+// Management adds a free gift to an order before it ships: another copy of an item (a real item, price 0, made and
+// packed with the order), or a plain extra from Materials ticked "can be a gift" (packed with it, taken from stock).
+// A surprise (the default) is hidden from the customer until the order is delivered.
+const isDelivered = (o) => Boolean(o && o.shipment && o.shipment.deliveredAt);
+const hiddenGift = (o, x) => Boolean(x && x.gift && x.gift.surprise && !isDelivered(o));
+/** An order as its customer's messages may show it (a surprise gift left out). */
+const forCustomer = (o) => ({ ...o, items: (o.items || []).filter((x) => !hiddenGift(o, x)), extras: (o.extras || []).filter((x) => !hiddenGift(o, x)) });
+/** What the customer sees of an order's gifts: the visible ones, their messages once each. */
+function giftsShown(order) {
+  const its = (order.items || []).filter((x) => x.gift && !hiddenGift(order, x));
+  const ex = (order.extras || []).filter((x) => !hiddenGift(order, x));
+  if (!its.length && !ex.length) return null;
+  const messages = [...new Set([...its, ...ex].map((x) => String((x.gift && x.gift.message) || '').trim()).filter(Boolean))];
+  return { count: its.length + ex.length, messages };
+}
+
 // ---------- Get help: a customer's problem report after delivery (owner's option B, 29 Nov) ----------
 // Once an order has shipped or been delivered, the customer can report a problem with an item (what happened, up to 4
 // photos, a note) within 7 days of delivery; after that only "Talk to us" (WhatsApp). Management answers it in the
@@ -430,7 +448,10 @@ function publicOrder(order, payment) {
     status: orderStatus(order),
     currency: order.currency || CURRENCY,
     customer: { name: c.name, city: c.city, governorate: governorate(c.governorate)?.name || c.country || null },
-    items: order.items.map(publicItem),
+    // (A surprise gift stays out of sight until delivery: owner, 29 Nov.)
+    items: order.items.filter((x) => !hiddenGift(order, x)).map(publicItem),
+    extras: (order.extras || []).filter((x) => !hiddenGift(order, x)).map((x) => ({ id: x.id, name: x.name, unit: x.unit, qty: x.qty, message: (x.gift && x.gift.message) || '' })),
+    gifts: giftsShown(order),
     subtotal: order.subtotal,
     discount: order.discount || 0,
     coupon: order.coupon ? order.coupon.code : null,
@@ -563,6 +584,7 @@ function refusedArea(key) {
 function adminItemBase(order, item, index) {
   return {
     ...publicItem(item),
+    ...(item.gift ? { gift: item.gift } : {}),
     sides: item.sides.map((s) => ({
       ...s,
       previewUrl: sidePreview(item, s),
@@ -5198,8 +5220,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     res.locals.summary = enAr(`Recorded EGP ${amount} for order #${order.number}`, `سجّل ${amount} ج.م. للطلب #${order.number}`);
     // The customer is told: paid (with the new delivery date), or what is left and until when (QA #61).
-    if (out.status === 'paid') notify.paymentConfirmed(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] paid', e.message));
-    else if (out.status === 'partial') notify.paymentPartial(order, { origin: linkBase(req), left: out.left, dueAt: order.payment.dueAt }).catch((e) => console.warn('[notify] partial', e.message));
+    if (out.status === 'paid') notify.paymentConfirmed(forCustomer(order), { origin: linkBase(req) }).catch((e) => console.warn('[notify] paid', e.message));
+    else if (out.status === 'partial') notify.paymentPartial(forCustomer(order), { origin: linkBase(req), left: out.left, dueAt: order.payment.dueAt }).catch((e) => console.warn('[notify] partial', e.message));
     res.json({ ...out, payment: order.payment, received: receivedOf(order) });
   });
   app.post('/api/admin/orders/:orderId/payments/not-found', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
@@ -5302,7 +5324,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
     });
     // The customer is told, by email when they gave one (QA #61).
-    for (const o of ended) notify.orderCancelled(o, {}).catch((e) => console.warn('[notify] expired', e.message));
+    for (const o of ended) notify.orderCancelled(forCustomer(o), {}).catch((e) => console.warn('[notify] expired', e.message));
   }
   if (cleanupEvery) setInterval(() => { try { expireUnpaid(); } catch (e) { console.warn('[expire unpaid]', e.message); } }, 5 * 60e3).unref();
 
@@ -5386,6 +5408,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     delete copy.uploadTokenHash;
     delete copy.cartKeyHash;
     delete copy.orderedAt;
+    delete copy.gift; // (a gift from Management ordered again is bought like any item)
     if (copy.kind === 'book') copy.uploadTokenHash = sha(token); // the book page edits with this token
     // One artwork (not a name list, book or set): the token is the cart's key to change how many.
     if ((!copy.kind || copy.kind === 'blank') && !copy.merge) copy.cartKeyHash = sha(token);
@@ -5608,7 +5631,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const order = customerOrderFor(req, req.params.id);
     // Only some of the items ({ items: [item ids] }), or the whole order.
     const asked = Array.isArray((req.body || {}).items) ? new Set(req.body.items.filter((x) => typeof x === 'string').slice(0, 100)) : null;
-    const chosen = order.items.map((it, i) => ({ it, i })).filter(({ it }) => !asked || asked.has(it.id));
+    // (A gift from Management is ordered again only when picked: "the whole order" would put it in the cart at full price.)
+    const chosen = order.items.map((it, i) => ({ it, i })).filter(({ it }) => !hiddenGift(order, it) && (asked ? asked.has(it.id) : !it.gift));
     if (!chosen.length) throw new HttpError(400, 'badRequest');
     rateLimit(req, 'reorder');
     // Each order again copies the files it takes: a few times per order a day, and a shop-wide daily budget of
@@ -5848,7 +5872,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (typeof notify.orderShipped !== 'function') return;
     const siteUrl = linkBase(req);
     Promise.resolve()
-      .then(() => notify.orderShipped(order, { siteUrl, prepayOnly: payFor(order).prepayOnly }))
+      .then(() => notify.orderShipped(forCustomer(order), { siteUrl, prepayOnly: payFor(order).prepayOnly }))
       .then((result) => {
         order.notifications = { ...(order.notifications || {}), shipped: { ...(result || {}), at: new Date().toISOString() } };
         store.save();
@@ -6040,6 +6064,152 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (amount === null || amount === undefined || amount > left) throw new HttpError(400, 'refundAmount', { amount: left });
     return amount;
   };
+  // ---------- Gifts from Management (owner's plan, 29 Nov; release 1: a copy of an item, a plain extra) ----------
+  const GIFT_ITEM_KINDS = new Set(['product', 'blank']);
+  const giftCopyable = (it) => !it.gift && !it.merge && GIFT_ITEM_KINDS.has(it.kind || 'product');
+  const giftOrderFor = (req) => {
+    const o = orderFor(req);
+    if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
+    return o;
+  };
+  const giftQty = (b, piece) => {
+    const n = piece ? Number(b.qty) : stock.qtyOf(b.qty, { min: 0.001, max: 1e4 });
+    if (!(n > 0) || (piece && (!Number.isInteger(n) || n > 20))) throw new HttpError(400, 'badQty');
+    return n;
+  };
+  const giftMessage = (b) => {
+    const m = String(b.message == null ? '' : b.message).replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+    if (m.length > 200) throw new HttpError(400, 'giftMessage');
+    return m;
+  };
+  /** The copy's own shape: the item's first size, `qty` of them (a plain item: `qty` copies). */
+  const giftShape = (x, qty) => {
+    if (x.kind === 'blank') return { copies: qty };
+    const first = x.quantities && x.quantities[0];
+    // (Its pieces in copies too, as ordinary items have: the order page read "1 piece" beside "×2".)
+    if (first) return { quantities: [{ ...first, qty, ...('unitPrice' in first ? { unitPrice: 0 } : {}) }], ...(qty > 1 ? { copies: qty } : {}) };
+    return qty > 1 ? { quantities: [{ color: x.color, size: x.size, qty, unitPrice: 0 }], copies: qty } : {};
+  };
+  const shopNeeds = (designs) => [...addNeeds(designs).values()].filter((x) => x.n > 0).map((x) => ({ pid: x.pid, combo: x.combo || null, n: x.n }));
+  const giftsSaid = (o, g, lang) => {
+    const name = g.name || (g.productName && (g.productName[lang] || g.productName.en)) || '';
+    return lang === 'ar' ? `هدية على الطلب \u2066#${o.number}\u2069: ${name}${g.gift && g.gift.surprise ? ' (مفاجأة)' : ''}` : `Gift on order #${o.number}: ${name}${g.gift && g.gift.surprise ? ' (surprise)' : ''}`;
+  };
+  app.post('/api/admin/orders/:orderId/gifts', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    const order = giftOrderFor(req);
+    const gift = { at: new Date().toISOString(), by: whoName(req), message: giftMessage(b), surprise: b.surprise !== false };
+    let added;
+    let saved;
+    if (b.kind === 'copy') {
+      const src = order.items.find((x) => x.id === String(b.itemId || ''));
+      if (!src) throw new HttpError(404, 'itemNotFound');
+      if (!giftCopyable(src)) throw new HttpError(409, 'giftNotCopyable');
+      const qty = giftQty(b, true);
+      const d = store.getDesign(src.designId);
+      if (!d || !fs.existsSync(store.designDir(d.id))) throw new HttpError(409, 'giftNotCopyable');
+      const mb = Math.max(1, Math.ceil(dirBytes(store.designDir(d.id)) / 1e6));
+      if (!takeShopBudget('reorderMB', LIMITS.reorderMB, mb)) throw new HttpError(429, 'tooManyWait', { min: 60 });
+      const { design } = copyDesign(d);
+      const shape = giftShape(src, qty);
+      store.mutate((db) => {
+        const o = store.getOrder(order.id);
+        if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
+        const nd = db.designs[design.id];
+        Object.assign(nd, { orderId: o.id, status: 'ordered', price: 0, gift: true }, nd.kind === 'blank' ? { copies: qty } : shape.quantities ? { quantities: shape.quantities } : {});
+        // (A product counted in the shop's stock: the gift takes one too, given back if it's removed or cancelled.)
+        stockRetake(db, shopNeeds([nd]), req);
+        const now = new Date().toISOString();
+        const it = JSON.parse(JSON.stringify(src));
+        for (const k of ['house', 'houseDone', 'redo', 'redos', 'sends', 'filmBatch', 'actualCost', 'proofToken', 'unitPrice', 'quantities', 'copies', 'costAtOrder', 'sampleWanted']) delete it[k];
+        Object.assign(it, { id: crypto.randomUUID(), designId: nd.id, price: 0, status: 'queued', history: [{ status: 'queued', at: now }], review: { needed: false, reasons: [], status: 'done' }, gift, ...shape });
+        const costs = db.costs || {};
+        if (costs[it.productId]) it.costAtOrder = accounting.itemCostFrom(costs, it);
+        o.items.push(it);
+        added = it;
+        saved = o;
+      });
+    } else if (b.kind === 'extra') {
+      const m = stock.materialOf(store.db, String(b.materialId || ''));
+      if (!m) throw new HttpError(404, 'materialNotFound');
+      if (!m.gift || m.archived) throw new HttpError(409, 'notGiftable');
+      const qty = giftQty(b, m.unit === 'piece');
+      store.mutate((db) => {
+        const o = store.getOrder(order.id);
+        if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
+        const now = new Date().toISOString();
+        const ex = { id: crypto.randomUUID(), materialId: m.id, name: m.name, unit: m.unit, qty, gift };
+        // (Out of stock it's still given: owed at the highest listed price, put right by the next bill.)
+        ex.moveId = stock.consume(db, { materialId: m.id, qty, kind: 'use', date: finance.dayOf(now), at: now, id: crypto.randomUUID(), itemId: ex.id, orderNo: o.number, note: 'gift', by: whoName(req) }).id;
+        o.extras = [...(o.extras || []), ex];
+        added = ex;
+        saved = o;
+      });
+    } else throw new HttpError(400, 'badRequest');
+    res.locals.summary = enAr(giftsSaid(saved, added, 'en'), giftsSaid(saved, added, 'ar'));
+    const row = adminOrderRows().find((x) => x.id === saved.id);
+    res.status(201).json({ gift: added.designId ? adminItem(saved, added, saved.items.indexOf(added)) : { ...added }, order: row });
+  });
+  // A gift taken off before it ships: a copy not started yet (its design and shop stock given back), or an extra (back
+  // to stock).
+  app.delete('/api/admin/orders/:orderId/gifts/:id', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    const order = giftOrderFor(req);
+    let gone;
+    store.mutate((db) => {
+      const o = store.getOrder(order.id);
+      if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
+      const i = o.items.findIndex((x) => x.id === req.params.id && x.gift);
+      if (i >= 0) {
+        const it = o.items[i];
+        if (!['queued', 'review'].includes(it.status)) throw new HttpError(409, 'giftStarted');
+        const d = db.designs[it.designId];
+        if (d) {
+          for (const x of shopNeeds([d])) {
+            const e = db.catalog && db.catalog.products && db.catalog.products[x.pid];
+            if (!e || typeof leftOf(e, x.combo) !== 'number') continue;
+            if (x.combo) e.variantStock[x.combo] += x.n;
+            else e.stock += x.n;
+          }
+          d.orderId = null;
+          d.status = 'ready';
+        }
+        gone = o.items.splice(i, 1)[0];
+      } else {
+        const j = (o.extras || []).findIndex((x) => x.id === req.params.id);
+        if (j < 0) throw new HttpError(404, 'notFound');
+        const ex = o.extras[j];
+        const mv = ex.moveId && (db.stockMoves || []).find((x) => x.id === ex.moveId && !x.undone);
+        if (mv) stock.undoMove(db, mv, new Date().toISOString());
+        gone = o.extras.splice(j, 1)[0];
+      }
+    });
+    res.locals.summary = enAr(`Took a gift off order #${order.number}`, `شال هدية من الطلب \u2066#${order.number}\u2069`);
+    res.json({ ok: true, removed: gone.id });
+  });
+  /** What a gift would cost: a copy at the item's costs (stock, typed), an extra at the price its next pieces cost. */
+  app.get('/api/admin/gifts/estimate', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    const q = req.query || {};
+    let cost = null;
+    if (q.kind === 'copy') {
+      const o = UUID_RE.test(String(q.orderId || '')) && store.getOrder(String(q.orderId));
+      const src = o && o.items.find((x) => x.id === String(q.itemId || ''));
+      if (!src) throw new HttpError(404, 'itemNotFound');
+      const qty = giftQty(q, true);
+      const one = { ...src, ...giftShape(src, qty) };
+      delete one.actualCost;
+      const costs = store.db.costs || {};
+      const typed = costs[src.productId] ? accounting.itemCostFrom(costs, one).total : null;
+      const mat = (store.db.recipes || {})[src.productId] ? stock.recipeCost(store.db, src.productId).total * qty : null;
+      cost = typed != null ? (mat != null ? round2(typed - accounting.itemCostFrom(costs, one).blank + mat) : typed) : mat != null ? round2(mat) : null;
+    } else if (q.kind === 'extra') {
+      const m = stock.materialOf(store.db, String(q.materialId || ''));
+      if (!m) throw new HttpError(404, 'materialNotFound');
+      const qty = giftQty(q, m.unit === 'piece');
+      const lot = stock.lotsOf(store.db, m.id)[0];
+      cost = round2(qty * (lot ? lot.unitCost : stock.zeroStockCost(store.db, m)));
+    } else throw new HttpError(400, 'badRequest');
+    res.json({ cost });
+  });
   app.post('/api/admin/orders/:orderId/cancel', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
     const b = req.body || {};
     let order = orderFor(req);
@@ -6057,10 +6227,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (The pieces not made go back in stock; the made ones only when the person cancelling says so. QA #50.)
       const back = stockBack(db, o, { made: b.restockMade === true });
       if (back.length) o.cancelled.restocked = back;
+      // (Gifts packed with it never left: back to stock.)
+      for (const ex of o.extras || []) {
+        const mv = ex.moveId && (db.stockMoves || []).find((x) => x.id === ex.moveId && !x.undone);
+        if (mv) stock.undoMove(db, mv, o.cancelled.at);
+      }
       order = o;
     });
     res.locals.summary = enAr(`Cancelled order #${order.number}: ${order.cancelled.reason}`, `لغى الطلب #${order.number}: ${order.cancelled.reason}`);
-    notify.orderCancelled(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] cancelled', e.message)); // (QA #61)
+    notify.orderCancelled(forCustomer(order), { origin: linkBase(req) }).catch((e) => console.warn('[notify] cancelled', e.message)); // (QA #61)
     res.json({ cancelled: order.cancelled, status: orderStatus(order) });
   });
   app.post('/api/admin/orders/:orderId/uncancel', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
@@ -6075,6 +6250,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (cp && cp.perCustomer && o.customer && db.orders.filter((x) => coupons.usedOn(x, cp) && x.customer && x.customer.phone === o.customer.phone).length >= cp.perCustomer) throw new HttpError(409, 'uncancelCoupon', { code: cp.code });
       // (What went back on the shelf is taken again, or the order stays cancelled: QA #50.)
       if (o.cancelled.restocked) stockRetake(db, o.cancelled.restocked, req);
+      // (Its gifts from stock taken again.)
+      for (const ex of o.extras || []) {
+        const mv = ex.moveId && (db.stockMoves || []).find((x) => x.id === ex.moveId);
+        if (mv && mv.undone) {
+          const at = new Date().toISOString();
+          ex.moveId = stock.consume(db, { materialId: ex.materialId, qty: ex.qty, kind: 'use', date: finance.dayOf(at), at, id: crypto.randomUUID(), itemId: ex.id, orderNo: o.number, note: 'gift', by: whoName(req) }).id;
+        }
+      }
       // (The credit it gave back is taken again, while the wallet still has it: QA #63.)
       if (o.cancelled.creditBack > 0) {
         const key = walletKey(o.customer && o.customer.phone);
@@ -6103,7 +6286,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order = o;
     });
     res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
-    notify.refundRecorded(order, r, { origin: linkBase(req) }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
+    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   // A refund recorded by mistake: taken back by Management (kept in the Activity log: QA #44).
@@ -8436,8 +8619,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         since: lastDone[0],
         items: its.map((x, i) => {
           const a = adminItemBase(order, x, i);
-          return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null };
+          return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(x.gift ? { gift: x.gift } : {}) };
         }),
+        // Gifts packed with it (a plain extra from stock), and every gift's message for the card in the box.
+        extras: (order.extras || []).map((x) => ({ id: x.id, name: x.name, unit: x.unit, qty: x.qty, gift: x.gift })),
+        giftMessages: [...new Set([...its, ...(order.extras || [])].filter((x) => x.gift && x.gift.message).map((x) => x.gift.message))],
       });
     }
     // Express first, then the oldest; complete orders before the ones waiting.
@@ -8493,6 +8679,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     delivery: o.delivery || null,
     customer: adminCustomer(o.customer),
     items: o.items.map((item, i) => adminItem(o, item, i)),
+    extras: (o.extras || []).map((x) => ({ ...x })),
     notifications: o.notifications || null,
     // (The team's own: why it was cancelled, refunds, notes. QA #9.)
     cancelled: o.cancelled || null,
@@ -9193,6 +9380,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           orders: mine.length,
           spent: round2(mine.reduce((n, o) => n + (o.total || 0), 0)),
           lastOrder: mine.length ? mine[mine.length - 1].createdAt : null,
+          // Gifts they've had from Management (so the same person isn't gifted every time).
+          gifts: mine.filter((o) => !o.cancelled).reduce((n, o) => n + (o.items || []).filter((x) => x.gift).length + (o.extras || []).length, 0),
           // The wallet's credit and where it came from (QA #30).
           // (Only for people who see money: Operations saw each customer's credit. QA #65.)
           ...(seesMoney && c.phone && walletOf(c.phone).entries.length ? { wallet: { balance: walletOf(c.phone).balance, entries: walletOf(c.phone).entries.slice(-10).reverse().map((e) => ({ amount: e.amount, at: e.at, why: e.why, ...(e.orderNo ? { orderNo: e.orderNo } : {}), ...(e.note ? { note: e.note } : {}), ...(e.name ? { name: e.name } : {}) })) } } : {}),

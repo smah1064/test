@@ -363,6 +363,11 @@ test('a material checked before it is sent: the server\'s own reading; rows left
   const ok = H.checkMaterial(d);
   assert.deepStrictEqual(ok.body, { name: 'مج سادة', unit: 'piece', lowAt: 50, suppliers: [{ partyId: 's1', price: 35.6 }, { partyId: 's2', price: 32 }] });
   assert.deepStrictEqual(plain(stock.cleanMaterial(ok.body, { parties }).material), ok.body, 'the server keeps it as sent');
+  // «ينفع هدية» ticked: sent as gift: true and kept (offered in an order's «أضف هدية»); not ticked: left out.
+  const gift = H.checkMaterial({ ...d, gift: true }).body;
+  assert.strictEqual(gift.gift, true);
+  assert.deepStrictEqual(plain(stock.cleanMaterial(gift, { parties }).material), gift, 'the server keeps the tick');
+  assert.strictEqual('gift' in H.checkMaterial({ ...d, gift: 'yes' }).body, false, 'only a tick is a yes');
   assert.strictEqual(H.checkMaterial({ ...d, lowAt: '' }).body.lowAt, null, 'no warning level');
   assert.strictEqual(H.checkMaterial({ ...d, archived: true, note: 'x' }).body.archived, true);
   const bad = (x) => { const r = H.checkMaterial({ ...d, ...x }); return [r.error, r.n, r.field]; };

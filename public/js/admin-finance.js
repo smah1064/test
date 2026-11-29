@@ -391,7 +391,9 @@ window.AdminFinance = (() => {
   }
   /**
    * The material form checked: { body } for the server, or { error: <words key>, n?, field }. d = { name, unit, lowAt,
-   * note, archived, suppliers: [{ partyId, price }] } (a supplier row left empty is dropped).
+   * note, archived, gift, suppliers: [{ partyId, price }] } (a supplier row left empty is dropped). `gift`: ticked «ينفع
+   * هدية» (offered in an order's «أضف هدية», public/js/admin-gifts.js): sent as true, else left out (the server's PUT
+   * replaces the whole material, so leaving it out clears it, as with `archived`).
    */
   function checkMaterial(d) {
     const name = String(d.name || '').replace(/\s+/g, ' ').trim();
@@ -413,7 +415,7 @@ window.AdminFinance = (() => {
       suppliers.push({ partyId: s.partyId, price: p });
     }
     const note = String(d.note || '').trim();
-    return { body: { name, unit: d.unit, lowAt, suppliers, ...(note ? { note } : {}), ...(d.archived ? { archived: true } : {}) } };
+    return { body: { name, unit: d.unit, lowAt, suppliers, ...(note ? { note } : {}), ...(d.archived ? { archived: true } : {}), ...(d.gift === true ? { gift: true } : {}) } };
   }
   /**
    * A product's recipe checked: { recipe } for the server, or { error, n, field }. Rows: [{ materialId, qty, per }]; a row
@@ -2037,6 +2039,8 @@ window.AdminFinance = (() => {
     if (matState(m) === 'neg') out.push(`<span class="na-tag red" data-fin-neg>${esc(t('fin.mt.neg'))}</span>`);
     else if (m.low) out.push(`<span class="na-tag amber" data-fin-low>${esc(t('fin.mt.low'))}</span>`);
     if (m.archived) out.push(tag(t('fin.mt.archived')));
+    // (Ticked «ينفع هدية»: offered in an order's «أضف هدية» while it is still used.)
+    else if (m.gift === true) out.push(`<span class="na-tag blue" data-fin-gift>${esc(t('fin.mt.gift'))}</span>`);
     return out.join(' ');
   }
   /** Finance: the cheapest and the highest listed price ("from 32 to 35.60 EGP a piece"). */
@@ -2347,12 +2351,14 @@ window.AdminFinance = (() => {
       return `<div class="fin-sup-row" data-row="${i}">${fieldHtml({ key: `sup-${i}`, label: t('fin.md.supplier'), type: 'select', value: s ? s.partyId : '', options: partyOpts(s && s.partyId) })}${fieldHtml({ key: `price-${i}`, label: t('fin.md.price'), type: 'amount', value: s ? String(s.price) : '' })}<button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button></div>`;
     };
     const read = (v, dlg) => ({
-      name: v.name, unit: v.unit, lowAt: v.lowAt, note: v.note, archived: v.archived === true,
+      name: v.name, unit: v.unit, lowAt: v.lowAt, note: v.note, archived: v.archived === true, gift: v.gift === true,
       suppliers: [...dlg.querySelectorAll('.fin-sup-row')].map((row) => ({ partyId: v[`sup-${row.dataset.row}`] || '', price: v[`price-${row.dataset.row}`] || '' })),
     });
     const body = `${fieldHtml({ key: 'name', label: t('fin.md.name'), value: m ? m.name : '', maxlength: 80, placeholder: t('fin.md.namePh') })}
       ${fieldHtml({ row: [{ key: 'unit', label: t('fin.md.unit'), type: 'select', value: m ? m.unit : 'piece', options: UNITS.map((u) => ({ v: u, label: unitName(u) })) }, { key: 'lowAt', label: t('fin.md.low'), type: 'amount', value: m && m.lowAt != null ? String(m.lowAt) : '' }] })}
       <p class="muted small fin-dlg-hint">${esc(t('fin.md.lowHint'))}</p>
+      ${fieldHtml({ key: 'gift', label: t('fin.md.gift'), type: 'check', value: Boolean(m && m.gift) })}
+      <p class="muted small fin-dlg-hint" data-fin-gifthint>${esc(t('fin.md.giftHint'))}</p>
       <fieldset class="fin-sups-in"><legend>${esc(t('fin.md.suppliers'))}</legend>${parties.length ? '' : `<p class="na-note warn" data-fin-noparties>${esc(t('fin.md.noParties'))}</p>`}
         <div data-rows>${(m && m.suppliers && m.suppliers.length ? m.suppliers : [null]).map(supRow).join('')}</div>
         <button type="button" class="btn btn-sm fin-add" data-fin-addrow>${I('plus')}${esc(t('fin.md.addSup'))}</button></fieldset>

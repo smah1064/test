@@ -269,7 +269,8 @@
     // Several items: first the list to tick ("Order again" again closes it).
     if (!picked && o && o.items.length > 1) {
       if (reo[id] && reo[id].pick) delete reo[id];
-      else reo[id] = { pick: new Set(o.items.map((it) => it.id)) };
+      // (A gift from us starts unticked: ordering it again means buying it.)
+      else reo[id] = { pick: new Set(o.items.filter((it) => !it.gift).map((it) => it.id)) };
       renderOrders();
       return;
     }
@@ -278,7 +279,7 @@
     reo[id] = { busy: true };
     renderOrders();
     try {
-      const r = await PODAftercare.reorder(id, itemIds && o && itemIds.length < o.items.length ? itemIds : undefined, o && o.key);
+      const r = await PODAftercare.reorder(id, itemIds && o && (itemIds.length < o.items.length || o.items.some((it) => it.gift)) ? itemIds : undefined, o && o.key);
       if (r.added && !r.skipped.length) {
         location.href = '/cart?added=1';
         return;

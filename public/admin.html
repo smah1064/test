@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/css/admin-shell.css">
   <link rel="stylesheet" href="/css/admin-orders.css">
   <link rel="stylesheet" href="/css/admin-problems.css">
+  <link rel="stylesheet" href="/css/admin-gifts.css">
   <link rel="stylesheet" href="/css/admin-finance.css">
   <style>
     /* Orders: shipping, delivery and payment */
@@ -324,6 +325,10 @@
           </div>
           <h2 class="acc-h" data-i18n="acc.byProduct"></h2>
           <div class="card" style="overflow-x:auto"><table class="orders acc-table" id="acc-products"></table></div>
+          <div id="acc-gifts-box" hidden>
+            <h2 class="acc-h" data-i18n="acc.giftsTitle"></h2>
+            <div class="card" style="overflow-x:auto"><table class="orders acc-table" id="acc-gifts"></table></div>
+          </div>
           <h2 class="acc-h" data-i18n="acc.ordersTitle"></h2>
           <p class="muted small" data-i18n="acc.ordersHelp" style="margin:-4px 0 10px"></p>
           <div class="card" style="overflow-x:auto"><table class="orders acc-table" id="acc-orders"></table></div>
@@ -463,6 +468,8 @@
   <script src="/js/i18n-admin-shell.js"></script>
   <script src="/js/i18n-admin-finance.js"></script>
   <script src="/js/i18n-admin-problems.js"></script>
+  <script src="/js/i18n-gifts.js"></script>
+  <script src="/js/i18n-admin-gifts.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/admin-roles.js"></script>
   <script src="/js/pack-prices.js"></script>
@@ -484,6 +491,7 @@
   <script src="/js/admin-search.js"></script>
   <script src="/js/admin-finance.js"></script>
   <script src="/js/admin-problems.js"></script>
+  <script src="/js/admin-gifts.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 </html>

@@ -57,7 +57,8 @@ function cleanMaterial(body, { parties = [] } = {}) {
     if (price === undefined) return { error: 'badAmount' };
     suppliers.push({ partyId: x.partyId, price });
   }
-  return { material: { name, unit: b.unit, lowAt, suppliers, ...(text(b.note, 200) ? { note: text(b.note, 200) } : {}), ...(b.archived === true ? { archived: true } : {}) } };
+  // (Ticked "can be a gift": offered in an order's «أضف هدية». Owner, 29 Nov.)
+  return { material: { name, unit: b.unit, lowAt, suppliers, ...(text(b.note, 200) ? { note: text(b.note, 200) } : {}), ...(b.archived === true ? { archived: true } : {}), ...(b.gift === true ? { gift: true } : {}) } };
 }
 const materialOf = (db, id) => (db.materials || []).find((m) => m.id === id) || null;
 /** The highest price on the suppliers' lists, or null. */

@@ -1,0 +1,84 @@
+/*
+ * Admin → «أضف هدية» / "Add a gift" (public/js/admin-gifts.js; owner's design of 29 Nov 2026, screen "1b. Adding a
+ * gift"). One in-page dialog, as the finance screens' (.fin-dlg in admin-finance.css: the same sizes, shadow and
+ * buttons), here as .gift-dlg. It uses the dashboard's shared parts (.na-form, .na-note, .na-tag, .btn); only what is new
+ * is here, every rule under dialog.gift-dlg / .gift-dlg. Radio cards in two columns on a computer, one on a phone; every
+ * button and choice at least 44 px tall.
+ */
+
+/* ---- the dialog ---- */
+dialog.gift-dlg { width: min(680px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 16px; padding: 20px 20px 0; box-shadow: 0 20px 60px rgba(16, 24, 40, .35); background: #fff; color: var(--ink); }
+dialog.gift-dlg::backdrop { background: rgba(16, 24, 40, .38); }
+.gift-dlg form { gap: 14px; }
+.gift-dlg h3 { margin: 0; font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+.gift-dlg .gift-dlg-note { margin: 2px 0 0; font-size: 14.5px; }
+.gift-dlg .gift-head { display: flex; align-items: flex-start; gap: 12px; }
+.gift-dlg .gift-head > div { min-width: 0; }
+.gift-dlg .gift-headico { width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.gift-dlg .gift-headico svg { width: 22px; height: 22px; }
+.gift-dlg .na-note { margin: 0; }
+.gift-dlg .btn:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.gift-dlg .btn > svg { width: 16px; height: 16px; flex: 0 0 auto; }
+/* Cancel and «أضف الهدية» stay in sight at the foot of a long dialog (a phone, an order with many items) */
+.gift-dlg .acts { position: sticky; bottom: 0; z-index: 1; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin: 0 -20px; padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid var(--line); }
+.gift-dlg .acts .btn { min-height: 44px; }
+
+/* ---- each question: a set of radio cards ---- */
+.gift-dlg .gift-set { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; }
+.gift-dlg .gift-set legend { padding: 0; margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+.gift-dlg .gift-part { display: grid; gap: 12px; }
+.gift-dlg .gift-part[hidden] { display: none; }
+.gift-dlg .gift-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gift-dlg .na-form label.gift-card, .gift-dlg label.gift-card { display: flex; align-items: center; gap: 10px; min-height: 56px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-weight: 400; cursor: pointer; min-width: 0; }
+.gift-dlg label.gift-card:hover { border-color: var(--ink-3); }
+.gift-dlg label.gift-card:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.gift-dlg label.gift-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gift-dlg label.gift-card > input[type="radio"] { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; flex: 0 0 auto; accent-color: var(--accent); }
+.gift-dlg .gift-card-text { display: grid; gap: 2px; min-width: 0; }
+.gift-dlg .gift-card-text b { font-size: 15px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.gift-dlg .gift-card-text small { color: var(--ink-2); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.gift-dlg .gift-ico { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px; display: inline-grid; place-items: center; background: #f3f4f6; color: var(--ink-2); }
+.gift-dlg .gift-ico svg { width: 20px; height: 20px; }
+.gift-dlg label.gift-card:has(input:checked) .gift-ico { background: #fff; color: var(--accent); }
+/* release 2: there, greyed, not a choice */
+.gift-dlg label.gift-card.soon, .gift-dlg label.gift-card.off { cursor: default; background: #f6f7f9; border-style: dashed; color: var(--ink-3); }
+.gift-dlg label.gift-card.soon:hover, .gift-dlg label.gift-card.off:hover { border-color: var(--line); }
+.gift-dlg label.gift-card.soon .gift-card-text b, .gift-dlg label.gift-card.off .gift-card-text b { color: var(--ink-3); }
+.gift-dlg label.gift-card.soon > input, .gift-dlg label.gift-card.off > input { opacity: .45; }
+.gift-dlg .gift-soon { justify-self: start; margin-top: 2px; font-size: 12px; }
+/* an item: its picture */
+.gift-dlg .gift-item img { flex: 0 0 auto; width: 52px; height: 52px; object-fit: contain; border-radius: 8px; background: #f3f4f6; }
+.gift-dlg .gift-first { font-style: italic; }
+.gift-dlg .gift-neg { color: var(--bad) !important; font-weight: 700; }
+.gift-dlg .gift-hint { margin: 0; }
+
+/* ---- how many: − [ 2 ] + and the unit ---- */
+.gift-dlg .gift-qty { display: grid; gap: 6px; }
+.gift-dlg .gift-qty > label { display: block; font-size: 14px; font-weight: 700; }
+.gift-dlg .gift-qty .hint { font-weight: 400; color: var(--ink-2); font-size: 13px; }
+.gift-dlg .gift-step { display: flex; align-items: center; gap: 8px; }
+.gift-dlg .gift-step .gift-stepbtn { width: 44px; min-width: 44px; min-height: 44px; padding: 0; flex: 0 0 auto; }
+.gift-dlg .gift-step input { width: 96px; min-height: 44px; text-align: center; font-size: 16px; font-weight: 700; }
+.gift-dlg .gift-unit { font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+
+/* ---- the message, the surprise, the cost ---- */
+.gift-dlg textarea { width: 100%; resize: vertical; }
+.gift-dlg .gift-count { justify-self: end; font-weight: 400; color: var(--ink-3); font-size: 12.5px; }
+.gift-dlg .gift-surprise span { font-weight: 600; }
+.gift-dlg .gift-nomats { display: grid; gap: 8px; justify-items: start; }
+.gift-dlg .gift-nomats p { margin: 0; }
+.gift-dlg .gift-nomats .btn, .gift-dlg .gift-matserr .btn { min-height: 44px; }
+.gift-dlg .gift-matserr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gift-dlg .gift-cost { margin: 0; padding: 10px 12px; border-radius: 10px; background: #eaf7ef; color: #0f5c2e; border: 1px solid #a9dcbc; font-size: 14.5px; font-weight: 700; }
+.gift-dlg .gift-cost[data-state="unknown"] { background: #f6f7f9; color: var(--ink-2); border-color: var(--line); font-weight: 600; }
+.gift-dlg .gift-cost[data-state="busy"] { opacity: .6; }
+
+/* ---- a phone: one column, the dialog nearly the whole width ---- */
+@media (max-width: 599px) {
+  dialog.gift-dlg { width: calc(100vw - 16px); max-height: calc(100vh - 16px); padding: 16px 14px 0; border-radius: 14px; }
+  .gift-dlg .acts { margin: 0 -14px; padding-inline: 14px; }
+  .gift-dlg .acts .btn { flex: 1 1 0; }
+  .gift-dlg .acts .btn-primary { flex-grow: 2; }
+  .gift-dlg .gift-cards { grid-template-columns: 1fr; }
+  .gift-dlg .gift-headico { display: none; }
+}

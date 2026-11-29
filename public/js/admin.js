@@ -119,6 +119,8 @@
   /** Express orders: the order's delivery (on the item, else from the orders list), and a small pill for job cards. */
   let ordersFetchedAt = 0;
   const deliveryOf = (item) => item.delivery || (orderCache.get(item.orderId) || {}).delivery || null;
+  /** A gift from Management (Gifts release 1): made like any job, priced 0, packed with the order. */
+  const giftPill = (item) => (item.gift ? ` <span class="pill gift-tag" data-gift-tag title="${esc(t('gift.jobHint'))}">${esc(t('gift.tag'))}</span>` : '');
   function expressPill(item) {
     const d = deliveryOf(item);
     if (!d || d.speed !== 'express') return '';
@@ -160,7 +162,7 @@
           <input type="checkbox" data-film="${it.id}" ${filmPicked.has(it.id) || (!it.filmBatch && !filmSeen.has(it.id)) ? 'checked' : ''}>
           <img src="${esc(it.sides[0].previewUrl)}" alt="" ${zoomAttr(it)}>
           <div>
-            <strong>${esc(tr(it.productName))}</strong> ${pill(it.status)}${expressPill(it)}${samplePill(it)}${piecesPill(it)} ${it.filmBatch ? `<span class="pill printed">${esc(t('admin.onFilm', { id: it.filmBatch.id }))}</span>` : ''}
+            <strong>${esc(tr(it.productName))}</strong> ${pill(it.status)}${expressPill(it)}${samplePill(it)}${giftPill(it)}${piecesPill(it)} ${it.filmBatch ? `<span class="pill printed">${esc(t('admin.onFilm', { id: it.filmBatch.id }))}</span>` : ''}
             <div class="muted small">${esc([it.orderNumber, t('admin.spec.itemOf', { i: it.position, n: it.of }), ...colourSizeText(it), it.sides.map((sd) => `${tr(sd.name)} ${t('admin.cmSize', { w: POD.num(sd.widthIn * 2.54), h: POD.num(sd.heightIn * 2.54) })}`).join(' + ')].join(SEP()))}</div>
             ${hasQty(it) ? qtySummary(it) : ''}
           </div>
@@ -214,6 +216,7 @@
     if (window.AdminRights) AdminRights.reset();
     if (window.AdminFinance) AdminFinance.reset();
     if (window.AdminProblems) AdminProblems.reset();
+    if (window.AdminGifts) AdminGifts.reset();
     cashPlacesList = null;
     for (const m of [window.AdminStaff, window.AdminApprovals, window.AdminActivity, window.AdminOrderFilters]) if (m) m.reset();
     // (The next person starts on their own Today, with an empty search box and nothing open.)
@@ -1261,7 +1264,10 @@
       if (x.house && x.house.state === 'back') return `<span class="pill pay-check">${esc(t('house.back'))}</span>`;
       return pill(x.status);
     };
-    const items = g.items.map((x) => `<li>${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" loading="lazy">` : ''}<span class="gather-item-name"><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}</span>${itemState(x)}</li>`).join('');
+    const giftMark = ` <b class="gift-tag" data-gift-tag>${esc(t('gift.packLine'))}</b>`;
+    const items = g.items.map((x) => `<li>${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" loading="lazy">` : ''}<span class="gather-item-name"><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}${x.gift ? giftMark : ''}</span>${itemState(x)}</li>`).join('')
+      // (Gifts from stock go in the box too: listed so the packer does not forget them.)
+      + (g.extras || []).map((x) => `<li><span class="gather-item-name"><bdi>${esc(x.name)}</bdi> <span class="muted small">${esc(extraQty(x))}</span>${giftMark}</span></li>`).join('');
     const when = d.by ? t(d.speed === 'express' ? 'gather.express' : 'gather.standard', { date: day(d.by) }) : '';
     return `<div class="card gather-card ${g.complete ? 'is-complete' : 'is-waiting'}" data-gather="${esc(g.orderId)}">
         <div class="gather-top"><strong>${esc(g.orderNumber)}</strong> <span class="gather-who"><bdi>${esc(c.name || '')}</bdi>${c.governorateName ? `${SEP()}${esc(tr(c.governorateName))}` : ''}</span> <span class="pill ${g.complete ? 'gather-ok' : 'gather-wait'}">${esc(state)}</span>${shelf}${d.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}${waitText ? ` <span class="gather-wait-head small">${esc(waitText)}</span>` : ''}</div>
@@ -1298,16 +1304,27 @@
     dlg.innerHTML = `<h2>${esc(t('gather.packTitle', { n: g.orderNumber }))}</h2>
       <p>${esc([g.shelf ? t('gather.shelf', { n: POD.num(g.shelf) }) : '', POD.plural('gather.pieces', g.of)].filter(Boolean).join(SEP()))}</p>
       <div class="pack-to">${address(c)}${c.phone ? `<br><bdi dir="ltr">${esc(c.phone)}</bdi>` : ''}</div>
-      <ul class="pack-items">${g.items.map((x, i) => `<li><label class="check" for="pk-${i}"><input type="checkbox" id="pk-${i}"> <span><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}</span></label></li>`).join('')}</ul>
-      <div class="row pack-btns"><button class="btn btn-primary" type="button" data-pack-print>${esc(t('gather.packPrint'))}</button><button class="btn" type="button" data-pack-close>${esc(t('acc.close'))}</button></div>`;
+      <ul class="pack-items">${g.items.map((x, i) => `<li><label class="check" for="pk-${i}"><input type="checkbox" id="pk-${i}"> <span><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}${x.gift ? ` <b class="gift-tag" data-gift-tag>${esc(t('gift.packLine'))}</b>` : ''}</span></label></li>`).join('')}${(g.extras || []).map((x, i) => `<li><label class="check" for="pkx-${i}"><input type="checkbox" id="pkx-${i}"> <span><bdi>${esc(x.name)}</bdi> <span class="muted small">${esc(extraQty(x))}</span> <b class="gift-tag" data-gift-tag>${esc(t('gift.packLine'))}</b></span></label></li>`).join('')}</ul>
+      ${(g.giftMessages || []).length ? `<div class="pack-gift" data-pack-gift><b>${esc(t('gift.message'))}:</b>${g.giftMessages.map((m) => `<p><bdi dir="auto">${esc(m)}</bdi></p>`).join('')}</div>` : ''}
+      ${(g.giftMessages || []).length ? `<div class="gift-card-print" aria-hidden="true"><h1>${esc(t('gift.cardTitle'))}</h1>${g.giftMessages.map((m) => `<p dir="auto">${esc(m)}</p>`).join('')}<div class="mark">ebda3.me</div></div>` : ''}
+      <div class="row pack-btns"><button class="btn btn-primary" type="button" data-pack-print>${esc(t('gather.packPrint'))}</button>${(g.giftMessages || []).length ? `<button class="btn" type="button" data-gift-card>${esc(t('gift.printCard'))}</button>` : ''}<button class="btn" type="button" data-pack-close>${esc(t('acc.close'))}</button></div>`;
     document.body.appendChild(dlg);
-    const done = () => { dlg.close(); dlg.remove(); document.body.classList.remove('printing-pack'); };
+    const done = () => { dlg.close(); dlg.remove(); document.body.classList.remove('printing-pack', 'printing-gift-card'); };
     dlg.querySelector('[data-pack-close]').addEventListener('click', done);
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(); });
     dlg.querySelector('[data-pack-print]').addEventListener('click', () => {
+      document.body.classList.remove('printing-gift-card');
       document.body.classList.add('printing-pack');
       window.print();
       setTimeout(() => document.body.classList.remove('printing-pack'), 500);
+    });
+    // The gift card that goes in the box: the message on a card of its own, printed without the list.
+    const card = dlg.querySelector('[data-gift-card]');
+    if (card) card.addEventListener('click', () => {
+      document.body.classList.remove('printing-pack');
+      document.body.classList.add('printing-gift-card');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-gift-card'), 500);
     });
     dlg.showModal();
   }
@@ -1428,7 +1445,7 @@
       <div class="card queue-row${making ? ' is-making' : ''}${isOpen ? ' is-open' : ''}" data-job-row="${esc(item.id)}">
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
-          <strong>${esc(tr(item.productName))}</strong> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          <strong>${esc(tr(item.productName))}</strong> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}
           ${houseLine(item)}
           ${sampleNote(item)}
           <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
@@ -1644,7 +1661,7 @@
       ? houseButtons(item, false)
       : `<button class="btn btn-primary" type="button" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>${sendButton(item)}${item.status === 'printing' ? `<button class="btn" type="button" data-item="${item.id}" data-status="queued" title="${esc(t('admin.backToQueue.title'))}">${esc(t('admin.backToQueue'))}</button>` : ''}`;
     return `<header class="na-panel-head na-job-head">
-        <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}</div>
+        <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
         ${panelX()}
         <div class="na-job-sub"><span>${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of })].join(SEP()))}</span> <button class="link-btn" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
         ${houseLine(item)}${sampleNote(item)}
@@ -1920,11 +1937,23 @@
    * Everything about the order in its own box (admin review A3, QA #43): the products with colour and size, where it
    * goes (the street address and the customer's note, kept after shipping too), the phone to call, and the coupon.
    */
+  // Gifts from Management (Gifts release 1): a gift can be added or taken off only by an owner, before shipping.
+  const giftsOpen = (o) => role === 'owner' && !o.cancelled && !isShipped(o);
+  function giftTag(g) {
+    const title = [g.surprise ? t('gift.surpriseHint') : '', g.message ? `${t('gift.message')}: ${g.message}` : ''].filter(Boolean).join('\n');
+    return ` <span class="pill gift-tag" data-gift-tag${title ? ` title="${esc(title)}"` : ''}>${esc(t('gift.tag'))}${g.surprise ? ` <span class="muted">${esc(t('gift.surprise'))}</span>` : ''}</span>`;
+  }
+  const giftRemove = (o, id) => `<button class="link-btn small gift-off" type="button" data-gift-remove="${esc(id)}" data-order="${esc(o.id)}">${esc(t('gift.remove'))}</button>`;
+  // ("2 pieces" / «قطعتين»: the customer pages' words for a unit, js/i18n-gifts.js.)
+  const extraQty = (x) => (window.PODGifts ? PODGifts.qtyText(x) : `${POD.num(Number(x.qty))} ${t('fin.unit.' + x.unit)}`);
   function orderFacts(o) {
     const c = o.customer || {};
-    const items = (o.items || []).map((i) => `<li><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}</li>`).join('');
+    const open = giftsOpen(o);
+    const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}</li>`).join('');
+    const extras = (o.extras || []).map((x) => `<li class="is-gift" data-gift-extra="${esc(x.id)}"><bdi>${esc(x.name)}</bdi> <span class="muted">${esc(extraQty(x))}</span>${giftTag(x.gift || {})}${open ? ` ${giftRemove(o, x.id)}` : ''}</li>`).join('');
+    const add = open ? `<div class="gift-add-row"><button class="btn btn-sm" type="button" data-gift-add="${esc(o.id)}">${esc(t('gift.add'))}</button></div>` : '';
     return `<dl class="spec ord-facts">
-        <dt>${esc(t('admin.col.items'))}</dt><dd><ol class="ord-items">${items}</ol></dd>
+        <dt>${esc(t('admin.col.items'))}</dt><dd><ol class="ord-items">${items}${extras}</ol>${add}</dd>
         <dt>${esc(t('admin.spec.shipTo'))}</dt><dd>${address(c)}</dd>
         ${c.phone ? `<dt>${esc(t('admin.spec.phone'))}</dt><dd><a href="tel:${esc(c.phone)}" dir="ltr">${esc(c.phone)}</a></dd>` : ''}
         ${o.coupon && o.coupon.code ? `<dt>${esc(t('ord.coupon'))}</dt><dd><bdi dir="ltr">${esc(o.coupon.code)}</bdi></dd>` : ''}
@@ -2300,6 +2329,27 @@
         await fetchOrders();
         rerenderOrders();
       } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    // Gifts (release 1): the dialog is AdminGifts'; taking a gift off asks first, then the list is read again.
+    const giftAdd = e.target.closest('[data-gift-add]');
+    if (giftAdd) {
+      const o = orderById(giftAdd.dataset.giftAdd);
+      if (o && window.AdminGifts) AdminGifts.open(o, { from: giftAdd, onDone: async () => { await fetchOrders(); rerenderOrders(); toast(t('gift.added')); } });
+      return;
+    }
+    const giftOff = e.target.closest('[data-gift-remove]');
+    if (giftOff) {
+      const d = giftOff.dataset;
+      if (d.busy) return;
+      if (!(await askForm({ title: t('gift.removeAsk'), fields: [], ok: t('gift.remove'), danger: true }))) return;
+      d.busy = '1';
+      try {
+        await adminApi(`/api/admin/orders/${encodeURIComponent(d.order)}/gifts/${encodeURIComponent(d.giftRemove)}`, { method: 'DELETE' });
+        toast(t('gift.removed'));
+        await fetchOrders();
+        rerenderOrders();
+      } catch (err) { toast(err.message, 'error'); } finally { delete d.busy; }
       return;
     }
     const ordAct = e.target.closest('[data-ord-cancel],[data-ord-uncancel],[data-ord-refund],[data-ord-note]');
@@ -3214,7 +3264,7 @@
           <strong>${line(c.name)}</strong>
           ${c.linked.google ? '<span class="pill">Google</span>' : ''}${c.linked.facebook ? '<span class="pill">Facebook</span>' : ''}${c.hasPassword ? '' : `<span class="pill queued">${esc(t('cu.noPassword'))}</span>`}
           <div class="muted small"><bdi dir="ltr">${esc(c.phone || '—')}</bdi>${SEP()}<bdi dir="ltr">${esc(c.email || '—')}</bdi>${SEP()}${esc(t('cu.since', { date: POD.date(c.createdAt) }))}</div>
-          <div class="small">${esc(listed(AdminRoles.isAmount(c.spent) ? t('cu.orders', { n: POD.plural('cu.orderCount', c.orders), total: money(c.spent) }) : POD.plural('cu.orderCount', c.orders)))}${c.lastOrder ? `${SEP()}${esc(t('cu.last', { date: POD.date(c.lastOrder) }))}` : ''}</div>
+          <div class="small">${esc(listed(AdminRoles.isAmount(c.spent) ? t('cu.orders', { n: POD.plural('cu.orderCount', c.orders), total: money(c.spent) }) : POD.plural('cu.orderCount', c.orders)))}${c.lastOrder ? `${SEP()}${esc(t('cu.last', { date: POD.date(c.lastOrder) }))}` : ''}${c.gifts ? `${SEP()}<span class="pill gift-tag" data-cu-gifts>${esc(POD.plural('cu.gifts', c.gifts))}</span>` : ''}</div>
           ${link ? `<div class="cu-link small"><div class="muted">${esc(t('cu.linkReady'))}</div><input type="text" readonly dir="ltr" value="${esc(link.url)}" data-cu-copy="${esc(c.id)}">
             <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
               <button class="btn btn-sm" type="button" data-cu-copybtn="${esc(c.id)}">${esc(t('cu.copy'))}</button>
@@ -3419,6 +3469,8 @@
         // (Refunds taken off it and the orders cancelled in the period, said where the revenue is. QA #52.)
         tt.refunds > 0 ? t('acc.refundsOff', { v: money(tt.refunds) }) : '', tt.cancelled > 0 ? POD.plural('acc.cancelledCount', tt.cancelled) : ''].filter(Boolean).join(SEP())),
       tile(t('acc.itemCost'), money(tt.itemCost), t('acc.itemCostSub')),
+      // (Gifts from Management: what they cost, already in the cost above, so in the profit once. Gifts release 1.)
+      ...(tt.giftCount ? [tile(t('acc.gifts'), money(tt.gifts), t('acc.giftsSub', { gifts: POD.plural('acc.giftN', tt.giftCount), orders: POD.plural('cu.orderCount', new Set((r.gifts || []).map((g) => g.number)).size) }))] : []),
       tile(t('acc.shippingCost'), money(tt.shippingCost), t('acc.shipCharged', { v: money(tt.shippingCharged) })),
       tile(t('acc.grossProfit'), money(tt.grossProfit), [t('acc.margin', { v: POD.num(tt.margin) }), rough ? t('acc.rough') : ''].filter(Boolean).join(SEP()), rough ? 'rough' : cls(tt.grossProfit)),
       // (Expenses already in the orders' costs: paid, shown, not taken off the profit again. Owner, 29 Nov.)
@@ -3441,6 +3493,12 @@
       ? `<thead><tr><th>${esc(t('acc.col.product'))}</th><th>${esc(t('acc.col.units'))}</th><th>${esc(t('acc.col.sales'))}</th><th>${esc(t('acc.col.cost'))}</th><th>${esc(t('acc.col.profit'))}</th></tr></thead><tbody>${r.products.map((p) => `
         <tr><td>${esc(tr(p.productName))}</td><td>${POD.num(p.units)}</td><td>${money(p.sales)}</td><td>${money(p.cost)}</td><td class="${cls(p.profit)}">${money(p.profit)}</td></tr>`).join('')}</tbody>`
       : `<tbody><tr><td class="muted">${esc(t('acc.noOrders'))}</td></tr></tbody>`;
+    const gifts = r.gifts || [];
+    $('acc-gifts-box').hidden = !gifts.length;
+    $('acc-gifts').innerHTML = gifts.length
+      ? `<thead><tr><th>${esc(t('admin.col.order'))}</th><th>${esc(t('admin.col.customer'))}</th><th>${esc(t('acc.giftWhat'))}</th><th>${esc(t('acc.col.cost'))}</th></tr></thead><tbody>${gifts.map((g) => `
+        <tr><td><strong>${esc(POD.orderNo(g.number))}</strong><div class="muted small">${esc(POD.date(g.createdAt))}</div></td><td><bdi>${esc(g.customer)}</bdi></td><td><bdi>${esc(tr(g.what))}</bdi>${g.qty ? ` <span class="muted small">×${esc(POD.num(Number(g.qty)))}</span>` : ''}</td><td>${money(g.cost)}</td></tr>`).join('')}</tbody>`
+      : '';
     // While a cost box is typed in (or one is still saving), the table follows in place.
     if (keepBoxes && (typingCost() || costSaving)) {
       updateOrdersInPlace();
@@ -5046,6 +5104,7 @@
   if (window.AdminFinance) AdminFinance.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g) });
   // Customers' problem reports (Get help): its own file, the same dialogs and toasts.
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
+  if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)
   AdminRights.init({ api: adminApi, library: () => can('library.view'), goToDesign: (id, o) => (can('library.view') ? goToLibraryDesign(id, o) : undefined) });
   AdminStaff.init({ api: adminApi, access: () => access });

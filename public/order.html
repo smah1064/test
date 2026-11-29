@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/css/aftercare.css">
   <link rel="stylesheet" href="/css/proof.css">
   <link rel="stylesheet" href="/css/help.css">
+  <link rel="stylesheet" href="/css/gifts.css">
   <style>
     /* Just ordered: the delivery day and the way back to this page come first. */
     .placed { margin-bottom: 16px; padding: 16px 18px; border-color: #9fd6b6; background: #f6fbf8; }
@@ -105,6 +106,7 @@
   <script src="/js/i18n.js"></script>
   <script src="/js/i18n-aftercare.js"></script>
   <script src="/js/i18n-help.js"></script>
+  <script src="/js/i18n-gifts.js"></script>
   <script src="/js/i18n-proof.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
@@ -424,6 +426,7 @@
             ${picking ? pickHtml(o) : ''}
             ${reorderNotice()}`}
           </div>
+          ${PODGifts.cardHtml(o)}
           ${timelineHtml(o)}
           ${helpHtml(o)}
           <div class="card order-items" style="margin-top:16px">
@@ -439,12 +442,14 @@
               const pieces = PODAftercare.pieces(item);
               // Plain items: no print side, "3 pieces", and prepared rather than printed (QA 28 Nov).
               const plain = item.kind === 'blank';
+              // A free gift from ebda3 (another copy of an item, price 0): tagged «هدية», «مجانًا» as its price.
+              const gift = PODGifts.isGift(item);
               const label = o.cancelled ? 'item.cancelled' : plain && ['queued', 'printing'].includes(status) ? 'item.preparing' : plain && status === 'printed' ? 'item.ready' : 'item.' + status;
               return `
               <div class="cart-item">
                 ${pic ? `<img src="${esc(pic)}" alt="">` : '<span></span>'}
                 <div>
-                  <h3>${POD.num(i + 1)}. ${esc(tr(item.productName))}</h3>
+                  <h3>${POD.num(i + 1)}. ${esc(tr(item.productName))}${gift ? ` ${PODGifts.tagHtml()}` : ''}</h3>
                   <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : esc((item.sides || []).map((s) => tr(s.name)).join(' + '))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
                   ${breakdown ? PODAftercare.qtyHtml(item) : ''}
                   <div class="status-label st-${esc(status)}" style="margin-top:10px">${esc(POD.tMade(label, null, item))}</div>
@@ -454,7 +459,7 @@
                   ${!team && PODHelp.canReport(o) ? PODHelp.itemLinkHtml(item) : ''}
                   ${o.items.length > 1 && !team ? `<button class="btn btn-sm reo-one" type="button" data-act="reorder-item" data-item="${esc(item.id)}"${reo.busy ? ' disabled' : ''}>${esc(t('track.reorderItem'))}</button>` : ''}
                 </div>
-                <div class="price">${money$ ? `${esc(money(item.price))}${pieces > 1 && item.unitPrice && POD.packCopies(item.quantities) == null ? `<div class="qty-each">${esc(t('qty.each', { price: money(item.unitPrice) }))}</div>` : ''}` : ''}</div>
+                <div class="price">${money$ && gift ? PODGifts.freeHtml() : money$ ? `${esc(money(item.price))}${pieces > 1 && item.unitPrice && POD.packCopies(item.quantities) == null ? `<div class="qty-each">${esc(t('qty.each', { price: money(item.unitPrice) }))}</div>` : ''}` : ''}</div>
               </div>`;
             }).join('')}
           </div>
@@ -906,7 +911,8 @@
         if (reo.busy || !order || team) return;
         // Several items: first the list to tick (unless a single item's own button was used).
         if (!itemIds && order.items.length > 1 && !picking) {
-          picking = new Set(order.items.map((it) => it.id));
+          // (A gift from us starts unticked: ordering it again means buying it.)
+          picking = new Set(order.items.filter((it) => !it.gift).map((it) => it.id));
           render();
           const first = content.querySelector('[data-pick]');
           if (first) first.focus();
@@ -916,7 +922,7 @@
         Object.assign(reo, { busy: true, added: 0, skipped: null, error: null });
         render();
         try {
-          const r = await PODAftercare.reorder(order.id, itemIds && itemIds.length < order.items.length ? itemIds : undefined, key);
+          const r = await PODAftercare.reorder(order.id, itemIds && (itemIds.length < order.items.length || order.items.some((it) => it.gift)) ? itemIds : undefined, key);
           if (r.added && !r.skipped.length) {
             location.href = '/cart?added=1';
             return;
