@@ -4999,41 +4999,27 @@
     commit(); // (what is on the canvas now, before reading it)
     const prev = st.product;
     const src = st.origin || originNow();
-    const optionsBefore = st.options;
-    st.options = {}; // options belong to a product
-    seedBinding(next);
-    seedFold(next);
-    cancelCrop();
-    commit();
-    const oldInk = src.ink; // (the new product may not have this colour: dark text then follows it)
-    const pending = src.product.sides.filter((s) => (src.designs[s.id] || []).length).map((s) => s.id);
-    const mapped = {};
-    const from = (sid) => src.areas[sid]; // where the customer had moved it, on the product it was made on
-    const nextSize = canPick(next.sizes.find((z) => z.id === st.sizeId)) ? st.sizeId : firstPick(next.sizes).id;
-    const to = (s) => areaFor(next, s.id, nextSize, null);
+    // Which of the design's sides goes on which side of the new product, and what has no room there: known (and asked
+    // about) before anything changes, so the page stays as it was while the question is open (the price lost its
+    // lamination behind it).
     // Sides of the same name match first (a T-shirt's back stays the hoodie's back), but a product with one side has
     // only its face: the phone case's one side is called "back", and its design went on a T-shirt's back, the front
     // left empty. Tester 2, 26 Nov.
+    const pending = src.product.sides.filter((s) => (src.designs[s.id] || []).length).map((s) => s.id);
+    const pairs = new Map(); // new product's side -> the design's side
     const sameNames = src.product.sides.length > 1;
     for (const s of next.sides) {
       if (sameNames && pending.includes(s.id)) {
-        mapped[s.id] = remap(src.designs[s.id], from(s.id), to(s));
+        pairs.set(s.id, s.id);
         pending.splice(pending.indexOf(s.id), 1);
       }
     }
-    for (const s of next.sides) {
-      if (!mapped[s.id] && pending.length) {
-        const sid = pending.shift();
-        mapped[s.id] = remap(src.designs[sid], from(sid), to(s));
-      }
-    }
+    for (const s of next.sides) if (!pairs.has(s.id) && pending.length) pairs.set(s.id, pending.shift());
     // The embroidery layer: to the new product's embroidery spot, or (no embroidery there) left out.
     const embObjs = src.designs[EMB] || [];
+    const stitched = embObjs.length > 0 && Boolean(src.product.embroidery);
     const lost = pending.map((sid) => tr(src.product.sides.find((s) => s.id === sid).name));
-    if (embObjs.length && src.product.embroidery) {
-      if (next.embroidery) mapped[EMB] = remap(embObjs, src.areas[EMB], next.embroidery.area);
-      else lost.push(t('emb.embroidery'));
-    }
+    if (stitched && !next.embroidery) lost.push(t('emb.embroidery'));
     // A side's design the new product has no room for: asked first, in the page (QA 26 Nov: dropped with only a message
     // after it). It is kept in the origin, so switching back to a product with room brings it back until something is
     // changed.
@@ -5043,13 +5029,19 @@
       yes: t('msg.noRoomYes'),
       no: t('msg.noRoomNo'),
     }))) {
-      st.options = optionsBefore;
       $('product-select').value = prev.id;
-      // (Everything as before, the price too: it showed the price without the options. QA 26 Nov.)
-      renderOptions();
-      refreshPrice();
       return;
     }
+    st.options = {}; // options belong to a product
+    seedBinding(next);
+    seedFold(next);
+    const oldInk = src.ink; // (the new product may not have this colour: dark text then follows it)
+    const from = (sid) => src.areas[sid]; // where the customer had moved it, on the product it was made on
+    const nextSize = canPick(next.sizes.find((z) => z.id === st.sizeId)) ? st.sizeId : firstPick(next.sizes).id;
+    const to = (s) => areaFor(next, s.id, nextSize, null);
+    const mapped = {};
+    for (const s of next.sides) if (pairs.has(s.id)) mapped[s.id] = remap(src.designs[pairs.get(s.id)], from(pairs.get(s.id)), to(s));
+    if (stitched && next.embroidery) mapped[EMB] = remap(embObjs, src.areas[EMB], next.embroidery.area);
     if (lost.length) toast(t('msg.noRoom', { product: tr(next.name), sides: lost.join(' + ') }));
     const wasEmb = st.side === EMB;
     st.product = next;

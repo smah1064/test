@@ -46,8 +46,13 @@ test('menus with glossy lamination: Cancel on "switch product?" keeps the price 
     await page.waitForTimeout(300);
     const priceBefore = await page.textContent('#price');
     await page.selectOption('#product-select', 'poster');
-    await page.waitForTimeout(800);
+    // (Asked in the page since #73: the price stays as it was while the question is open, and after "Stay".)
+    await page.waitForSelector('dialog.pod-ask[open]');
+    assert.strictEqual(await page.textContent('#price'), priceBefore, 'the same price while asked');
+    await page.click('dialog.pod-ask [data-ask-no]');
+    await page.waitForSelector('dialog.pod-ask', { state: 'detached' });
     assert.strictEqual(await page.evaluate(() => window.__editor.st.product.id), 'menus');
+    assert.strictEqual(await page.inputValue('#product-select'), 'menus');
     assert.strictEqual(await page.textContent('#price'), priceBefore, 'the same price as before');
   } finally {
     await ctx.close();
