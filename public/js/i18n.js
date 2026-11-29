@@ -1220,6 +1220,8 @@ window.POD_STRINGS = {
   'saved.continue': ['Continue designing', 'كمّل التصميم'],
   'saved.empty': ['Nothing saved yet', 'لسه مفيش تصميمات محفوظة'],
   'saved.emptyText': ['Designs you start are kept here until you finish them, and so are cart items you save for later.', 'أي تصميم تبدأه بيتحفظ هنا لحد ما تخلّصه، وكمان أي حاجة من السلة تحفظها لبعدين.'],
+  'cart.proofLine.changed': ['Check the new proof', 'راجع البروفة الجديدة'],
+  'cart.proofLine.check': ['Our team checks it before printing', 'فريقنا هيراجعه قبل الطباعة'],
   'cart.printed': ['Printed: {sides}', 'الطباعة: {sides}'],
   'cart.preview': ['Preview of your {product}', 'معاينة {product}'],
   // The cart's − / + (owner, 26 Nov).

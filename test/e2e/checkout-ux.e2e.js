@@ -64,7 +64,7 @@ async function openCart(ctx, items) {
   await page.goto(`${srv.base}/cart`);
   await page.evaluate((list) => POD.setCart(list), items);
   await page.goto(`${srv.base}/cart`);
-  await page.waitForFunction((n) => document.querySelectorAll('[data-proof-for] .proof-short').length === n, items.length, { timeout: 60000 });
+  await page.waitForFunction((n) => document.querySelectorAll('[data-proof-for] .proof-line').length === n, items.length, { timeout: 60000 });
   return page;
 }
 async function fillDetails(page, lang) {
@@ -122,13 +122,13 @@ test('phone, Arabic: a ready design has no tick and is ordered; full delivery pr
     await page.waitForFunction(() => document.getElementById('dp-img').src.startsWith('blob:') && document.getElementById('dp-spin').hidden, null, { timeout: 60000 });
     await page.click('#dp-add');
     await page.waitForURL(/\/cart/, { timeout: 60000 });
-    await page.waitForSelector('[data-proof-for] .proof-short', { timeout: 60000 });
+    await page.waitForSelector('[data-proof-for] .proof-line', { timeout: 60000 });
     await page.waitForSelector('[data-proof-for].ok');
     // #8: no tick at all, "Ready design" on its proof.
     assert.strictEqual(await page.isVisible('#proof-ok'), false);
     // (The item's own "in this order" box, cart-select.e2e.js, is not a proof tick.)
     assert.strictEqual(await page.locator('#cart-layout input[type="checkbox"]:not([data-sel]):visible').count(), 0, 'nothing to tick');
-    assert.match(await page.textContent('[data-proof-for] .cart-proof-ok'), /تصميم جاهز/);
+    assert.match(await page.textContent('[data-proof-for] .proof-line-st'), /تصميم جاهز/);
     assert.strictEqual(await page.textContent('#approve-status'), '');
 
     // #12: the mobile's example, left to right, light, with the phone keypad.
@@ -285,7 +285,7 @@ test('phone, English: the tick and "Details", full prices, the coupon link openi
     await page.waitForFunction(() => document.getElementById('coupon-msg').classList.contains('bad'), null, { timeout: 15000 });
     assert.strictEqual(await page.isVisible('#coupon'), true);
     await page.reload();
-    await page.waitForSelector('[data-proof-for] .proof-short', { timeout: 60000 });
+    await page.waitForSelector('[data-proof-for] .proof-line', { timeout: 60000 });
     assert.strictEqual(await page.isVisible('#coupon'), false, 'a new visit of the page: folded again');
     await page.click('#coupon-open');
     await page.fill('#coupon', 'SAVE10');

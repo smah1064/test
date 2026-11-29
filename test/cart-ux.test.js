@@ -50,12 +50,11 @@ test('cart: "Place order" is never disabled for proofs (only while placing); pre
 });
 
 test('cart: a warning or a problem from the checks is never folded away in the short proof', () => {
+  // (The proof under its item is one line since the owner's change of 29 Nov: what needs the customer stays in full.)
   const src = read('cart.html');
-  const fn = src.slice(src.indexOf('function shortProofHtml('), src.indexOf('function proofSlot('));
-  assert.match(fn, /const plain = status === 'pass' && !\(proof\.review && proof\.review\.needed\);/);
-  assert.match(fn, /\$\{plain \? '' : PODProof\.checksHtml\(proof\)\}/);
-  // "The proof changed" still shows above the short card.
-  assert.match(src, /\$\{changedNote\}\n\s*\$\{shortProofHtml\(proof, item, i\)\}/);
+  const fn = src.slice(src.indexOf('function proofLineHtml('), src.indexOf('function proofSlot('));
+  assert.match(fn, /const check = \['warn', 'fail'\]\.includes\(pf\.status\) \|\| Boolean\(proof\.review && proof\.review\.needed\);/);
+  assert.match(fn, /\$\{changedNote\}\$\{check \? PODProof\.checksHtml\(proof\) : ''\}\$\{sampleBox\}/);
 });
 
 test('cart: no cash-on-delivery wording in the new parts', () => {

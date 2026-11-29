@@ -47,22 +47,25 @@ test('cart (Arabic, 360px): short proof, "Place order" points to the box, free-s
     const items = [await mugEntry(srv.base), await mugEntry(srv.base)];
     const ctx = await phone(browser, 'ar');
     const { page, errors } = await openCart(ctx, srv.base, items);
-    await page.waitForFunction(() => document.querySelectorAll('.proof-short').length === 2);
+    await page.waitForFunction(() => document.querySelectorAll('.proof-line').length === 2);
 
     // #2: not approved yet, a short card: the checks' verdict, the spec line, "See proof details"; the whole proof on demand.
     const first = page.locator('[data-proof-for] >> nth=0');
     assert.strictEqual(await first.locator('.proof-sides').count(), 0, 'the full proof is folded away');
     // (This design's checks have something to say: it is shown in the short card in full, never folded away.)
-    const verdict = await first.evaluate((el) => ({ pass: el.querySelector('.proof-short-st') && el.querySelector('.proof-short-st').textContent, box: [...el.querySelectorAll('.proof-short ~ .pf-box')].map((x) => x.className + ': ' + x.textContent.trim().slice(0, 80)) }));
-    assert.strictEqual(verdict.pass, null, 'no "Ready to print" over a problem');
+    // (One line under the item, owner 29 Nov: its state and "See proof details"; the problem in full under it.)
+    const verdict = await first.evaluate((el) => ({ st: el.querySelector('.proof-line-st').textContent, box: [...el.querySelectorAll('.proof-line ~ .pf-box')].map((x) => x.className + ': ' + x.textContent.trim().slice(0, 80)) }));
+    assert.doesNotMatch(verdict.st, /جاهز للطباعة/, 'no "Ready to print" over a problem');
+    assert.match(verdict.st, /فريقنا هيراجعه قبل الطباعة/);
     assert.match(verdict.box.join('\n'), /^pf-box pf-fail: فريقنا هيراجع ده قبل الطباعة/);
-    assert.match(await first.locator('.proof-short-spec').textContent(), /أبيض/);
+    // The item's own line says how it is printed (the proof box's only new fact).
+    await page.waitForFunction(() => /سبلميشن/.test(document.querySelector('[data-meta-for]').textContent));
     assert.strictEqual(await page.getAttribute('#tog-0', 'aria-expanded'), 'false');
     await page.click('#tog-0');
     await page.waitForSelector('[data-proof-for] >> nth=0 >> .proof-sides');
     assert.strictEqual(await page.getAttribute('#tog-0', 'aria-expanded'), 'true');
     await page.click('#tog-0');
-    await page.waitForSelector('[data-proof-for] >> nth=0 >> .proof-short');
+    await page.waitForSelector('[data-proof-for] >> nth=0 >> .proof-line');
 
     // #3: "Place order" looks ready; pressed too early it orders nothing and points to the tick right by it (one tick
     // for both of the customer's own designs since the owner's change of 26 Nov; test/e2e/checkout-ux.e2e.js).
