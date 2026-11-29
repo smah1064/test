@@ -299,8 +299,9 @@
         const p = o.payment || {};
         if (!p.method || p.method === 'cod') return '';
         const h = POD.num(p.holdHours || 24);
-        const way = t('pay.way.' + p.method);
-        const to = `<span class="pm-to"><bdi dir="ltr"><b>${esc(p.payTo || '')}</b></bdi> <span class="muted">(${esc(way)})</span></span>`;
+        // (One transfer card: both the wallet number and the InstaPay address, whichever the shop has set.)
+        const all = p.payToAll && (p.payToAll.wallet || p.payToAll.instapay) ? Object.entries(p.payToAll) : [[p.method, p.payTo]];
+        const to = `<span class="pm-to">${all.map(([k, v]) => `<span class="pm-to-line"><span class="muted">${esc(t('pay.way.' + k))}:</span> <bdi dir="ltr"><b>${esc(v || '')}</b></bdi></span>`).join('')}</span>`;
         const upload = (again) => `<span class="pm-up"><input type="file" accept="image/*" id="pay-shot" hidden><button class="btn" type="button" data-pay-pick>${esc(t('pay.pick'))}</button><span class="pm-picked muted small" id="pay-picked"></span><button class="btn btn-primary" type="button" data-pay-send disabled>${esc(t(again ? 'pay.sentRest' : 'pay.sent'))}</button></span>`;
         if (p.status === 'paid') {
           return `<div class="pay-state paid" data-prepay-box><h3>✓ ${esc(t('pay.paidTransfer', { amount: money(p.amount) }))}</h3>${p.extra > 0 ? `<p>${esc(t('pay.extraCredit', { sent: money(p.received), extra: money(p.extra) }))}</p>` : ''}<p>${esc(t('pay.printingSoon'))}</p></div>`;

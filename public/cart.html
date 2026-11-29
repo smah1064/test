@@ -236,14 +236,18 @@
         <div class="line discount-line" id="discount-line" hidden><span><span data-i18n="coupon.discount"></span> <bdi id="coupon-code" dir="ltr"></bdi> <span class="muted small" id="coupon-auto" data-i18n="coupon.autoTag" hidden></span> <button type="button" class="link-btn small" id="coupon-remove" data-i18n="coupon.remove"></button></span><span id="discount"></span></div>
         <div class="line"><span data-i18n="checkout.shipping"></span><span id="shipping"></span></div>
         <div class="line" id="express-line" hidden><span data-i18n="delivery.expressFee"></span><span id="express-fee"></span></div>
+        <div class="line credit-line" id="credit-line" hidden><span data-prepay-only data-prepay-i18n="pay.creditLine" hidden></span><span id="credit-amt"></span></div>
         <div class="line total"><span data-i18n="checkout.total"></span><span id="total"></span></div>
         <div class="pay-box"><strong data-i18n="checkout.cod"></strong><span data-i18n="checkout.codText"></span><span class="pay-methods" data-prepay-only data-prepay-i18n="pay.methods" hidden></span></div>
-        <!-- Paying in advance (launch; QA #24 / #30): how the customer will pay. Card (online) comes with the payment company. -->
-        <fieldset class="pay-with" id="pay-with" data-prepay-only hidden>
-          <legend class="small" data-prepay-only data-prepay-i18n="pay.chooseWay" hidden></legend>
-          <label><input type="radio" name="pay-with" value="instapay" checked> <span data-prepay-only data-prepay-i18n="pay.way.instapay" hidden></span></label>
-          <label><input type="radio" name="pay-with" value="wallet"> <span data-prepay-only data-prepay-i18n="pay.way.wallet" hidden></span></label>
+        <!-- Paying in advance (launch; owner's approved checkout, 28 Nov: QA #30): "Choose how to pay" as cards like the
+             delivery cards (online joins when the payment company does), then "no cancelling after payment". -->
+        <fieldset class="delivery-pick pay-pick" id="pay-with" data-prepay-only hidden>
+          <legend data-prepay-only data-prepay-i18n="pay.chooseWay" hidden></legend>
+          <label class="dlv-opt" id="pay-opt-transfer"><input type="radio" name="pay-with" value="transfer" checked>
+            <span class="dlv-main"><strong data-prepay-only data-prepay-i18n="pay.card.transfer" hidden></strong><span class="dlv-by small" data-prepay-only data-prepay-i18n="pay.card.transferText" hidden></span></span></label>
+          <p class="notice small" id="pay-closed" data-prepay-only data-prepay-i18n="pay.closed" hidden></p>
         </fieldset>
+        <p class="pay-nocancel small" data-prepay-only data-prepay-i18n="pay.noCancel" hidden></p>
         <div class="captcha-box" id="cap-order"></div>
         <p class="approve-status" id="approve-status" aria-live="polite"></p>
         <!-- Nothing ticked in the cart: nothing to order (the button is disabled with this word) -->
@@ -578,7 +582,12 @@
       }
       const itemsWord = (n) => counted('cartSel.items', n);
       /** "Place order (2 items)": what will be ordered. */
-      const placeLabel = () => { const n = chosen().length; return n ? t('cartSel.place', { items: itemsWord(n) }) : t('checkout.place'); };
+      // Paying in advance: what it does and how much ("Place order · EGP 625": owner's approved checkout, QA #30).
+      const placeLabel = () => {
+        const n = chosen().length;
+        if (POD.payment.prepayOnly && n && typeof render.toPay === 'number') return t('pay.placeAmount', { amount: money(render.toPay) });
+        return n ? t('cartSel.place', { items: itemsWord(n) }) : t('checkout.place');
+      };
 
       const proofOf = (id) => { const p = proofs.get(id); return p && p.state === 'ok' ? p.proof : null; };
       /** A ready design added as it is (the shop's own, unchanged): nothing to tick (owner, 26 Nov). */
@@ -1444,7 +1453,21 @@
         document.getElementById('express-fee').textContent = expressNow ? money(expressNow) : '';
         document.getElementById('bar-total').textContent = money(render.total);
         updateBar();
-        document.getElementById('total').textContent = money(render.total);
+        // Wallet credit (signed in, paying in advance): its own line, and the total is what is left to pay.
+        const credit = POD.payment.prepayOnly && fresh && quote && quote.credit > 0 && quote.total === render.total ? quote.credit : 0;
+        render.toPay = Math.round((render.total - credit) * 100) / 100;
+        document.getElementById('credit-line').hidden = !credit;
+        document.getElementById('credit-amt').textContent = credit ? `− ${money(credit)}` : '';
+        document.getElementById('total').textContent = money(render.toPay);
+        document.getElementById('bar-total').textContent = money(render.toPay);
+        // No transfer details saved yet: no dead end, the page says paying isn't open yet.
+        if (POD.payment.prepayOnly) {
+          const closed = POD.payment.transfer === false;
+          document.getElementById('pay-opt-transfer').hidden = closed;
+          document.getElementById('pay-closed').hidden = !closed;
+        }
+        const pbtn = document.getElementById('place-order');
+        if (pbtn && !pbtn.disabled) pbtn.textContent = placeLabel();
         renderFreeShip(orderable.length > 0, subtotal, freeOver, baseShipping);
       }
       /** Free shipping: "EGP 1,250 more for free shipping 🚚" with a bar and "Add another item", or "✓ Your order ships free". */
@@ -1853,6 +1876,8 @@
         // The shop's refusals come in the language they were asked in.
         const askedIn = POD.lang;
         if (placing) return;
+        // Paying in advance with no way open yet (the shop hasn't saved its transfer details): said, nothing sent.
+        if (POD.payment.prepayOnly && POD.payment.transfer === false) { POD.toast(t('pay.closed'), 'error'); return; }
         // As the phones' bar: items that can't be ordered now, then proofs left to approve, then the form's fields.
         // (Nothing ticked: nothing to order. The button says so.)
         if (!chosen().length) return updateApproval();
@@ -1910,7 +1935,7 @@
           const order = await POD.api('/api/orders', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(POD.payment.prepayOnly ? { payWith: (document.querySelector('input[name="pay-with"]:checked') || {}).value || 'instapay' } : {}), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}) }),
+            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(POD.payment.prepayOnly ? { payWith: (document.querySelector('input[name="pay-with"]:checked') || {}).value || 'transfer' } : {}), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}) }),
           });
           goToOrder(order);
         } catch (err) {

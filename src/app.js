@@ -383,7 +383,7 @@ function customerPayment(p) {
   const due = Number(p.amount) || 0;
   return {
     method: p.method, status: p.status, ...(p.amount !== undefined ? { amount: p.amount } : {}),
-    ...(p.payTo ? { payTo: p.payTo } : {}), ...(p.dueAt ? { dueAt: p.dueAt } : {}), ...(p.paidAt ? { paidAt: p.paidAt } : {}), ...(p.holdHours ? { holdHours: p.holdHours } : {}),
+    ...(p.payTo ? { payTo: p.payTo } : {}), ...(p.payToAll ? { payToAll: p.payToAll } : {}), ...(p.credit ? { credit: p.credit } : {}), ...(p.dueAt ? { dueAt: p.dueAt } : {}), ...(p.paidAt ? { paidAt: p.paidAt } : {}), ...(p.holdHours ? { holdHours: p.holdHours } : {}),
     ...(p.method && p.method !== 'cod' ? {
       received: got, left: Math.max(0, Math.round((due - got) * 100) / 100), extra: Math.max(0, Math.round((got - due) * 100) / 100),
       proofs: (p.proofs || []).length, notFound: p.notFound || null, ...(p.toCredit ? { toCredit: p.toCredit } : {}),
@@ -1099,7 +1099,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       pricing: { extraSide: EXTRA_SIDE_PRICE, shipping: deliveryPrices().flat, freeShippingOver: deliveryPrices().freeOver },
       delivery: { standardDays: DELIVERY_DAYS.standard, expressDays: DELIVERY_DAYS.express, expressFee: expressFee() },
       // Paying in advance only (from launch) or cash on delivery (the preview): the pages' wording.
-      payment: { ...PAYMENT },
+      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
       categories: CATEGORIES,
       governorates: GOVERNORATES,
       contact: { whatsapp: notify.shopWhatsApp() || null },
@@ -4294,7 +4294,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const shipping = round2(baseShipping + (lines.length ? delivery.fee : 0));
     const deliveryOptions = ['standard', 'express'].map((s) => withSampleDays(deliveryFor(s), (req.body || {}).sample === true));
     if (tryingCode && refused && !couponRetry) limitHit('couponTry', req.ip);
-    res.json({ items, subtotal, discount, coupon, couponError, ...(couponBeaten ? { couponBeaten } : {}), ...(couponRetry && !couponBeaten ? { couponRetry: true } : {}), shipping, baseShipping, delivery, deliveryOptions, total: round2(subtotal - discount + shipping), freeShippingOver: deliveryPrices().freeOver, shippingFlat: deliveryPrices().flat });
+    // The wallet's credit comes off by itself, for a signed-in customer only (owner, 28 Nov: QA #30).
+    const qTotal = round2(subtotal - discount + shipping);
+    const qCredit = creditFor(req, qTotal);
+    res.json({ items, subtotal, discount, coupon, couponError, ...(couponBeaten ? { couponBeaten } : {}), ...(couponRetry && !couponBeaten ? { couponRetry: true } : {}), shipping, baseShipping, delivery, deliveryOptions, total: qTotal, ...(qCredit ? { credit: qCredit, toPay: round2(qTotal - qCredit) } : {}), freeShippingOver: deliveryPrices().freeOver, shippingFlat: deliveryPrices().flat });
   });
 
   /** A sample printed and checked first: the expected day moves 2 business days later. */
@@ -4454,20 +4457,24 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // set in the dashboard (Settings → payment), never in the code. An unpaid order waits: it is not printed or shipped
   // until it is marked paid; the customer can say they have paid (with the transfer's reference), and the team marks
   // it paid once the money is seen.
-  const PAY_WAYS = ['wallet', 'instapay'];
+  // ('transfer': the one card the owner approved, "Vodafone Cash or InstaPay"; the order shows both details.)
+  const PAY_WAYS = ['transfer', 'wallet', 'instapay'];
   const paySettings = () => ({ wallet: '', instapay: '', holdHours: 24, ...(store.db.paySettings || {}) }); // (24 hours for now: owner, 28 Nov)
   const isPrepaid = (o) => Boolean(o && o.payment && o.payment.method && o.payment.method !== 'cod');
   /** An order that must be paid before it is made: paid in advance and not paid yet. */
   const waitsForPayment = (o) => isPrepaid(o) && o.payment.status !== 'paid';
-  function prepayFor(req, total) {
+  function prepayFor(req, total, { credit = 0 } = {}) {
     const b = req.body || {};
+    // Paid in full from the wallet: nothing to send.
+    if (credit && total <= 0.004) return { method: 'credit', status: 'paid', amount: 0, credit, paidAt: new Date().toISOString(), received: [], proofs: [] };
     const way = PAY_WAYS.includes(b.payWith) ? b.payWith : null;
     if (!way) throw new HttpError(400, 'payWithMissing');
     const st = paySettings();
-    const to = way === 'wallet' ? st.wallet : st.instapay;
+    const to = way === 'transfer' ? st.wallet || st.instapay : way === 'wallet' ? st.wallet : st.instapay;
     if (!to) throw new HttpError(409, 'payWayOff');
+    const all = way === 'transfer' ? { payToAll: { ...(st.wallet ? { wallet: st.wallet } : {}), ...(st.instapay ? { instapay: st.instapay } : {}) } } : {};
     const now = Date.now();
-    return { method: way, status: 'awaiting', amount: total, payTo: to, holdHours: Number(st.holdHours) || 24, received: [], proofs: [], dueAt: new Date(now + (Number(st.holdHours) || 24) * 3600e3).toISOString() };
+    return { method: way, status: 'awaiting', amount: total, payTo: to, ...all, ...(credit ? { credit } : {}), holdHours: Number(st.holdHours) || 24, received: [], proofs: [], dueAt: new Date(now + (Number(st.holdHours) || 24) * 3600e3).toISOString() };
   }
   function customerOrderFor(req, id) {
     const order = UUID_RE.test(String(id || '')) && store.getOrder(id);
@@ -4644,6 +4651,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // The CAPTCHA last: a token works once, so earlier mistakes (a changed price) don't use it up.
     await checkCaptcha(req);
     const me = currentCustomer(req);
+    // Wallet credit (signed in, paying in advance): taken off what is paid, checked again under the lock below.
+    const credit = creditFor(req, total);
+    const payment = PAYMENT.prepayOnly ? prepayFor(req, round2(total - credit), { credit }) : { method: 'cod', status: 'pending' };
     const order = store.createOrder({
       id: crypto.randomUUID(),
       createdAt: now,
@@ -4658,12 +4668,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       total,
       // Cash on delivery (the preview): collected by the courier. Paying in advance (launch, QA #24 / #30): the way the
       // customer chose, waiting for the money, with where to send it as it was when they ordered; printing waits.
-      payment: PAYMENT.prepayOnly ? prepayFor(req, total) : { method: 'cod', status: 'pending' },
+      payment,
+      ...(credit ? { creditUsed: credit } : {}),
       ...(orderKey ? { orderKey } : {}),
       // The order page's secret key: only the customer's links (email, cart, account) carry it.
       linkKey: crypto.randomBytes(16).toString('base64url'),
       lang: langOf(req),
     }, (db) => {
+      // The credit is taken from the wallet here, under the lock (it was spent by another order meanwhile: refused).
+      if (credit) {
+        const key = walletKey(me && me.phone);
+        const w = key && (db.wallets || {})[key];
+        if (!w || w.balance + 0.004 < credit) throw new HttpError(409, 'priceChanged', { total });
+        walletMove(db, me.phone, -credit, 'spent');
+      }
       // Checked again under the lock with the latest data: another copy may have just ordered one of these.
       for (const d of designs) {
         const cur = db.designs[d.id];
@@ -4843,6 +4861,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return w;
   }
   const walletOf = (phone) => { const k = walletKey(phone); return (k && (store.db.wallets || {})[k]) || { balance: 0, entries: [] }; };
+  /** The credit a signed-in customer's wallet takes off this total (paying in advance only), or 0. */
+  function creditFor(req, total) {
+    if (!PAYMENT.prepayOnly || !(total > 0)) return 0;
+    const me = currentCustomer(req);
+    if (!me || !me.phone) return 0;
+    const bal = walletOf(me.phone).balance || 0;
+    return bal > 0 ? round2(Math.min(bal, total)) : 0;
+  }
   /** The amount typed in the dashboard: a number above 0, at most 1,000,000. */
   const paidAmount = (v) => {
     const n = Number(String(v == null ? '' : v).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''));
@@ -4942,6 +4968,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.locals.summary = enAr(`Transfer not found yet for order #${order.number}`, `التحويل لسه ما وصلش للطلب #${order.number}`);
     res.json({ payment: order.payment });
   });
+  // The signed-in customer's own wallet (the account page).
+  app.get('/api/account/wallet', (req, res) => {
+    const me = currentCustomer(req);
+    if (!me) throw new HttpError(401, 'acctSignIn');
+    const w = walletOf(me.phone);
+    res.json({ balance: w.balance || 0, entries: (w.entries || []).slice(-50).reverse().map((e) => ({ amount: e.amount, at: e.at, why: e.why, ...(e.orderNo ? { orderNo: e.orderNo } : {}) })) });
+  });
   // The customer's wallet, by mobile (Customers tab); only Management adds or corrects credit by hand (owner, 28 Nov).
   app.get('/api/admin/wallets/:phone', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     if (!walletKey(req.params.phone)) throw new HttpError(400, 'badPhone');
@@ -4976,6 +5009,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         o.payment.status = 'expired';
         const part = receivedOf(o);
         if (part > 0) { walletMove(db, o.customer && o.customer.phone, part, 'partNotCompleted', { orderNo: o.number }); o.payment.toCredit = part; }
+        // (Credit it used goes back to the wallet it came from.)
+        if (o.creditUsed > 0) walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'creditBack', { orderNo: o.number });
       }
     });
   }

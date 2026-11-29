@@ -2288,3 +2288,10 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
 .pay-row { display: flex; gap: 10px 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 8px; }
 .pay-row-main { flex: 1 1 220px; min-width: 0; }
 .pay-row .btn { flex: none; }
+.pm-to { display: grid; gap: 2px; margin: 4px 0; } .pm-to-line { display: block; }
+/* Checkout, paying in advance (owner's approved checkout, QA #30). */
+.pay-pick { margin-top: 10px; }
+.pay-pick .dlv-opt { align-items: center; }
+.pay-nocancel { margin: 6px 0 0; color: var(--ink-2); }
+.pay-nocancel[hidden], .pay-pick [hidden] { display: none; }
+.credit-line span:last-child { color: #15803d; font-weight: 700; }
