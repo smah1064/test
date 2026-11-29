@@ -206,6 +206,10 @@ const ROUTES = {
   'POST /api/admin/cash/moves': { perm: 'cash', approve: true, limit: '4kb', label: L('Cash book', 'الخزنة والبنوك') },
   'PUT /api/admin/cash/places': { perm: 'owner-only', limit: '8kb', label: L('Cash places', 'أماكن الفلوس') },
   'GET /api/admin/finance/settings': { perm: 'payables' },
+  // Part 2: the printing houses' price lists and the jobs on their accounts.
+  'GET /api/admin/houses/:id/prices': { perm: 'payables' },
+  'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printing house price list', 'قايمة أسعار مطبعة') },
+  'PATCH /api/admin/job-charges/:id': { perm: 'payables', limit: '2kb', label: L('A job\'s cost at a printing house', 'تكلفة شغل في مطبعة') },
   'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },
 
   // The owner's own

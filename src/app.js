@@ -8336,7 +8336,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (has('accounts.view')) {
       counts.noCosts = selling.filter((p) => !(store.db.costs && store.db.costs[p.id])).length;
       // This month in Cairo, as Accounts shows it.
-      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
+      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
       out.money = { paid: accounting.round2(t.paid), unpaid: accounting.round2(t.unpaid), expenses: t.expenses, net: t.netProfit, rough: t.missingCosts > 0 };
     }
     if (has('catalog.view')) {
@@ -9064,7 +9064,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   const reportFor = (req) => {
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, from: d(req.query.from), to: d(req.query.to) });
+    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, from: d(req.query.from), to: d(req.query.to) });
   };
   // (With the cash book's places: an expense can say where it was paid from, and comes off that place.)
   app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: accounting.EXPENSE_CATEGORIES, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
@@ -9228,6 +9228,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const v = partyView(p, req.query);
     // (The bills in full: their lines, for the bill's own view.)
     v.bills = (store.db.bills || []).filter((b) => b.partyId === p.id && !b.void).slice(-200).reverse();
+    // A printing house: the jobs sent to it, newest first (each with where it is now), and its price list.
+    if (p.kind === 'house') {
+      v.jobs = (store.db.jobCharges || []).filter((c) => c.partyId === p.id && !c.void).slice(-300).reverse().map((c) => {
+        const f = store.findItem(c.itemId);
+        return { ...c, itemStatus: f ? f.item.status : null, houseState: f && f.item.house ? f.item.house.state : null };
+      });
+      v.prices = (store.db.housePrices || {})[p.houseId] || [];
+    }
     res.json({ ...v, places: finance.placesOf(store.db), payLimit: finSettings().payLimit });
   });
   app.get('/api/admin/parties/:id/statement.csv', requireAdmin, (req, res) => {
@@ -9439,6 +9447,39 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ places: out });
   });
 
+  // ---------- Printing houses' price lists and the jobs on their accounts (finance panel, part 2) ----------
+  const productsForPrices = () => adminProductList().map((p) => ({ id: p.id, name: p.name, sizes: (p.sizes || []).map((z) => ({ id: z.id, name: z.name || z.id })) }));
+  app.get('/api/admin/houses/:id/prices', requireAdmin, (req, res) => {
+    const h = findHouse(req.params.id);
+    if (!h) throw new HttpError(404, 'houseNotFound');
+    res.json({ house: { id: h.id, name: h.name }, prices: (store.db.housePrices || {})[h.id] || [], products: productsForPrices() });
+  });
+  app.put('/api/admin/houses/:id/prices', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
+    const h = findHouse(req.params.id);
+    if (!h) throw new HttpError(404, 'houseNotFound');
+    const { prices, error } = finance.cleanHousePrices((req.body || {}).prices, { products: adminProductList() });
+    if (error) throw new HttpError(400, error);
+    store.mutate((db) => { db.housePrices = { ...(db.housePrices || {}), [h.id]: prices }; });
+    res.locals.summary = enAr(`Price list of ${h.name}: ${prices.length} lines`, `قايمة أسعار ${h.name}: ${prices.length} سطر`);
+    res.json({ prices });
+  });
+  /** A job's cost put right when it comes back (or set when the house had no price for it). */
+  app.patch('/api/admin/job-charges/:id', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    const amount = finance.amountOf(b.amount, { min: 0, max: 1e7 });
+    if (amount === undefined) throw new HttpError(400, 'badAmount');
+    const note = String(b.note || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+    const out = store.mutate((db) => {
+      const c = (db.jobCharges || []).find((x) => x.id === req.params.id && !x.void);
+      if (!c) throw new HttpError(404, 'jobChargeGone');
+      c.was = c.was == null ? c.amount : c.was;
+      Object.assign(c, { amount, priced: true, ...(note ? { note } : {}), editedAt: new Date().toISOString(), editedBy: whoName(req) });
+      return c;
+    });
+    res.locals.summary = enAr(`Job ${out.orderNo ? `#${out.orderNo}` : ''} at ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'en')}`, `شغل ${out.orderNo ? `#${out.orderNo}` : ''} في ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'ar')}`);
+    res.json(out);
+  });
+
   // ---------- Printing houses: who prints what, and sending them the job ----------
   // Read-only views; changes go through store.mutate (writing to store.db outside it loses data between copies).
   const houses = () => store.db.printHouses || [];
@@ -9592,6 +9633,27 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         to: channel === 'email' ? house.email : `+${wa}`, files: files.map((f) => f.label), at: new Date().toISOString(), status: result.status,
       };
       store.mutate(() => {
+        // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
+        // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
+        if (!['printed', 'shipped'].includes(item.status)) {
+          const charges = (store.db.jobCharges ||= []);
+          const mine = charges.filter((c) => c.itemId === item.id && !c.void);
+          const lastRedo = (item.redos || []).slice(-1)[0] || null;
+          const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
+          if (!open) {
+            const redoSame = Boolean(lastRedo && lastRedo.houseName === house.name && mine.some((c) => c.houseId === house.id));
+            const price = finance.housePriceFor(store.db, house.id, item);
+            const sides = Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length);
+            const pieces = copiesOf(item);
+            const size = item.size && (item.size.id || item.size);
+            charges.push({
+              id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
+              date: finance.dayOf(record.at), amount: redoSame ? 0 : price ? finance.jobAmount(price, sides, pieces) : 0, priced: redoSame || Boolean(price),
+              text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${size}` : ''}`, productId: item.productId, sides, pieces,
+              ...(redoSame ? { redo: true } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
+            });
+          }
+        }
         item.sends = [...(item.sends || []), record].slice(-20);
         // At the printing house until it comes back (QA #42); a job already finished is not sent away.
         if (!['printed', 'shipped'].includes(item.status)) item.house = { state: 'away', houseName: house.name, at: record.at };

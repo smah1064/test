@@ -298,6 +298,40 @@ function cleanCashMove(body, { places = [] } = {}) {
   return { error: 'badCashMove' };
 }
 
+// ---------- Printing houses' price lists and job charges (part 2, owner's plan 29 Nov) ----------
+/**
+ * A house's price list as sent: [{ productId, sizeId (null: every size), first, extra }]: what the house charges for one
+ * piece with one printed side, and for each extra side. At most one line per product and size. Returns { prices } or
+ * { error }.
+ */
+function cleanHousePrices(list, { products = [] } = {}) {
+  if (!Array.isArray(list) || list.length > 500) return { error: 'badPrices' };
+  const seen = new Set();
+  const prices = [];
+  for (const x of list) {
+    const p = x && products.find((y) => y.id === x.productId);
+    if (!p) return { error: 'badPrices' };
+    const sizeId = x.sizeId == null || x.sizeId === '' ? null : String(x.sizeId);
+    if (sizeId && !(p.sizes || []).some((z) => z.id === sizeId)) return { error: 'badPrices' };
+    const first = amountOf(x.first, { min: 0, max: 1e6 });
+    const extra = x.extra == null || x.extra === '' ? 0 : amountOf(x.extra, { min: 0, max: 1e6 });
+    if (first === undefined || extra === undefined) return { error: 'badAmount' };
+    const key = `${p.id}|${sizeId || '*'}`;
+    if (seen.has(key)) return { error: 'badPrices' };
+    seen.add(key);
+    prices.push({ productId: p.id, sizeId, first, extra });
+  }
+  return { prices };
+}
+/** The house's price for this item: its size's line, else the product's line for every size; null when none. */
+function housePriceFor(db, houseId, item) {
+  const list = ((db.housePrices || {})[houseId]) || [];
+  const size = item.size && (item.size.id || item.size);
+  return list.find((x) => x.productId === item.productId && x.sizeId && x.sizeId === size) || list.find((x) => x.productId === item.productId && !x.sizeId) || null;
+}
+/** What a job costs from a price line: the first side and each extra side, for every piece. */
+const jobAmount = (price, sides, pieces) => round2((price.first + Math.max(0, sides - 1) * (price.extra || 0)) * Math.max(1, pieces));
+
 /** A statement as a CSV file (Excel), with a BOM so Arabic opens right. */
 function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
   const ar = lang === 'ar';
@@ -326,4 +360,5 @@ module.exports = {
   round2, dayOf, isDay, addDays, amountOf, PLACE_KINDS, DEFAULT_PLACES, PARTY_FIELDS, MOVE_REASONS,
   cleanParty, partiesOf, partyOf, cleanBill, cleanPayment, cleanReturn, entriesOf, balanceOf, openItems, partySummary,
   statement, placesOf, placeForMethod, cashMoves, placeBalances, cleanCashMove, statementCsv,
+  cleanHousePrices, housePriceFor, jobAmount,
 };

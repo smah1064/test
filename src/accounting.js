@@ -258,10 +258,13 @@ function itemCostFrom(costs, item) {
   return { blank, print, embroidery, other, total: each, set: Boolean(costs && costs[item.productId]) };
 }
 /** The cost used in the books: the admin's correction, else the copy made at order time, else today's costs. */
-function itemCost(costs, item) {
+function itemCost(costs, item, houseCost) {
   if (item.actualCost != null) return { total: item.actualCost, source: 'actual' };
-  if (item.costAtOrder) return { ...item.costAtOrder, source: 'order' };
-  return { ...itemCostFrom(costs, item), source: 'current' };
+  const base = item.costAtOrder ? { ...item.costAtOrder, source: 'order' } : { ...itemCostFrom(costs, item), source: 'current' };
+  // Printed at a printing house (the finance panel, part 2): what the house charged for it, instead of the printing
+  // cost typed for the product.
+  if (houseCost != null) return { ...base, print: round2(houseCost), total: round2((base.total || 0) - (base.print || 0) + houseCost), source: 'house' };
+  return base;
 }
 
 /**
@@ -304,7 +307,10 @@ function cashPaid(o) {
 
 /** Expense types already in each order's costs (Prices & costs: the blank and printing; the order's shipping cost). */
 const IN_ORDERS = new Set(['materials', 'printing', 'shipping']);
-function report({ orders, costs, expenses, settings, from, to }) {
+function report({ orders, costs, expenses, settings, from, to, jobCharges }) {
+  // What the printing houses charged for each item (priced jobs only; a job without a price yet keeps the typed cost).
+  const houseCost = new Map();
+  for (const c of jobCharges || []) if (!c.void && c.priced) houseCost.set(c.itemId, round2((houseCost.get(c.itemId) || 0) + (Number(c.amount) || 0)));
   // Days are Cairo days (an order at 01:30 on the 1st belongs to the 1st, not the day before in UTC).
   const inRange = (iso) => { const day = localDay(iso); return (!from || day >= from) && (!to || day <= to); };
   const defShip = (settings && settings.shippingCost) || 0;
@@ -330,7 +336,7 @@ function report({ orders, costs, expenses, settings, from, to }) {
     let cost = 0;
     const share = discountShares(o);
     const items = o.items.map((it, idx) => {
-      const c = itemCost(costs, it);
+      const c = itemCost(costs, it, houseCost.has(it.id) ? houseCost.get(it.id) : undefined);
       cost += c.total;
       if (c.source !== 'actual' && !c.set) t.missingCosts++;
       const pk = it.productId;

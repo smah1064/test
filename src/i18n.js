@@ -144,6 +144,8 @@ const MESSAGES = {
   statementGone: { en: 'This statement link doesn\'t work', ar: 'لينك الكشف ده مش شغال' },
   statementOld: { en: 'This statement link has expired', ar: 'لينك الكشف ده خلصت مدته' },
   tooMany: { en: 'The list is full', ar: 'القايمة مليانة' },
+  badPrices: { en: 'Each line needs a product (and a size of it, or every size), once', ar: 'كل سطر محتاج منتج (ومقاس منه أو كل المقاسات)، مرة واحدة' },
+  jobChargeGone: { en: 'That job isn\'t on the account any more', ar: 'الشغلانة دي مش على الحساب'},
   houseName: { en: 'Enter the printing house name', ar: 'اكتب اسم المطبعة' },
   houseEmail: { en: 'That email address does not look right', ar: 'الإيميل ده مش مظبوط' },
   houseWhatsApp: { en: 'That WhatsApp number does not look right. Use a mobile number (e.g. 01012345678) or a number abroad with its country code (+971501234567). Landlines can\'t receive WhatsApp.', ar: 'رقم الواتساب ده مش مظبوط. اكتب رقم موبايل (مثلًا 01012345678) أو رقم برة مصر بكود البلد (+971501234567). الأرضي مبيستقبلش واتساب.' },
