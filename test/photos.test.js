@@ -193,3 +193,13 @@ test('a lost answer to "complete" can be asked again with the same token; Arabic
   // Another token gets nothing.
   assert.strictEqual((await fetch(`${base}/api/designs/${created.id}/complete`, { method: 'POST', headers: { 'x-upload-token': 'nope' } })).status, 403);
 });
+
+test('the photos proof draws its labels with the shop\'s own font file, never a font the hosting may not have (owner, 29 Nov: boxes under each photo)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../src/app.js'), 'utf8');
+  const sheet = src.slice(src.indexOf('async function photoContactSheet'), src.indexOf('// One photo\'s small picture'));
+  assert.ok(sheet.length > 200, 'found');
+  assert.doesNotMatch(sheet, /<text\b/, 'no SVG text: it needs a system font');
+  assert.match(sheet, /labelImage\(label,/);
+  assert.match(src, /const LABEL_FONT = path\.join\(__dirname, 'book-fonts', 'cairo-latin-700-normal\.ttf'\);/);
+  assert.ok(require('fs').existsSync(require('path').join(__dirname, '../src/book-fonts/cairo-latin-700-normal.ttf')));
+});

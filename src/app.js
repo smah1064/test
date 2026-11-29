@@ -3140,6 +3140,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const dpis = design.photos.map((p) => p.dpi).filter(Boolean);
     design.sides[0].dpi = dpis.length ? Math.min(...dpis) : 300;
   }
+  /**
+   * A short label drawn with the shop's own font file (Cairo), not "sans-serif": the hosting has no system fonts, so
+   * the server drew "1. 10×15" as empty boxes under every photo of the proof (owner, 29 Nov). Same way as the books.
+   */
+  const LABEL_FONT = path.join(__dirname, 'book-fonts', 'cairo-latin-700-normal.ttf');
+  const labelImage = (text, px, color) => sharp()({ text: { text: `<span foreground="${color}">${String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`, font: `Cairo Bold ${px}`, fontfile: LABEL_FONT, dpi: 72, rgba: true } })
+    .png().toBuffer({ resolveWithObject: true });
   /** The photos side by side (at most 36; "+N" for the rest), each with its size and copies. */
   async function photoContactSheet(design) {
     const CELL = 240;
@@ -3155,11 +3162,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const pic = await sharp()(store.designFile(design.id, p.thumb)).resize(196, 186, { fit: 'inside' }).toBuffer({ resolveWithObject: true });
       tiles.push({ input: pic.data, left: x + Math.round((CELL - pic.info.width) / 2), top: y + 8 + Math.round((186 - pic.info.height) / 2) });
       const label = `${p.n}. ${p.size.id.replace('x', '×')}${p.copies > 1 ? ` ×${p.copies}` : ''}`;
-      tiles.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="36"><text x="${CELL / 2}" y="24" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#333">${label}</text></svg>`), left: x, top: y + 198 });
+      const lab = await labelImage(label, 17, '#333333');
+      tiles.push({ input: lab.data, left: x + Math.max(0, Math.round((CELL - lab.info.width) / 2)), top: y + 202 });
     }
     if (more) {
       const k = shown.length;
-      tiles.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="${CELL}"><rect x="22" y="8" width="196" height="186" rx="8" fill="#e9ecef"/><text x="${CELL / 2}" y="112" text-anchor="middle" font-family="sans-serif" font-size="40" font-weight="700" fill="#555">+${more}</text></svg>`), left: (k % cols) * CELL, top: Math.floor(k / cols) * CELL });
+      tiles.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="${CELL}"><rect x="22" y="8" width="196" height="186" rx="8" fill="#e9ecef"/></svg>`), left: (k % cols) * CELL, top: Math.floor(k / cols) * CELL });
+      const lab = await labelImage(`+${more}`, 38, '#555555');
+      tiles.push({ input: lab.data, left: (k % cols) * CELL + Math.round((CELL - lab.info.width) / 2), top: Math.floor(k / cols) * CELL + Math.round((202 - lab.info.height) / 2) });
     }
     return sharp()({ create: { width: cols * CELL, height: rows * CELL, channels: 3, background: '#f7f7f8' } }).composite(tiles).png({ compressionLevel: 8 }).toBuffer();
   }

@@ -295,6 +295,8 @@ function cashPaid(o) {
   const p = o.payment || {};
   if (p.method && p.method !== 'cod') {
     const got = (p.received || []).reduce((n, r) => n + (Number(r.amount) || 0), 0);
+    // Marked paid by Management without typing what arrived (the status button): the amount due arrived.
+    if (!(got > 0) && p.status === 'paid') return round2(Number(p.amount) || 0);
     return round2(Math.min(got, Number(p.amount) || 0));
   }
   return o.total;

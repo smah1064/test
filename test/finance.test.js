@@ -413,3 +413,18 @@ test('Accounts (QA #70): "money received" is what arrived; part payments count w
   cod.items[0].status = 'shipped';
   assert.strictEqual(accounting.report({ orders: [cod], costs: {}, expenses: [], settings: {}, from: '2026-11-01', to: '2026-11-30' }).totals.collected, 200);
 });
+
+test('an order paid in advance marked paid without an amount typed: its amount due counts as received, and in the cash book', () => {
+  const accounting = require('../src/accounting');
+  const at = '2026-11-29T10:00:00Z';
+  const o = { id: 'm1', number: 2001, createdAt: at, customer: { name: 'QA' }, subtotal: 300, discount: 0, shipping: 0, total: 300,
+    payment: { method: 'instapay', status: 'paid', amount: 300, paidAt: at, received: [] },
+    items: [{ id: 'mi', productId: 'mug', productName: 'Mug', size: { id: '11oz' }, sides: [{ id: 'front' }], price: 300, status: 'new' }] };
+  const r = accounting.report({ orders: [o], costs: {}, expenses: [], settings: {}, from: '2026-11-01', to: '2026-11-30' });
+  assert.strictEqual(r.totals.collected, 300);
+  assert.strictEqual(r.totals.pending, 0);
+  const moves = finance.cashMoves({ orders: [o] }, '2026-11-01');
+  assert.deepStrictEqual(moves.map((m) => [m.kind, m.placeId, m.amount]), [['customer', 'instapay', 300]]);
+  // Marked "not paid" again: nothing.
+  assert.strictEqual(finance.cashMoves({ orders: [{ ...o, payment: { ...o.payment, status: 'awaiting' } }] }, '2026-11-01').length, 0);
+});

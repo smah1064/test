@@ -226,6 +226,10 @@ function cashMoves(db, startDay) {
   const after = (d) => !startDay || d >= startDay;
   for (const o of db.orders || []) {
     const p = o.payment || {};
+    // Paid in advance and marked paid by Management without an amount typed: the amount due, the day it was marked.
+    if (p.method && p.method !== 'cod' && p.status === 'paid' && !(p.received || []).length && Number(p.amount) > 0 && p.paidAt && after(dayOf(p.paidAt))) {
+      out.push({ id: `pay-${o.id}-marked`, kind: 'customer', date: dayOf(p.paidAt), at: p.paidAt, placeId: placeForMethod(db, p.method), amount: round2(p.amount), orderNo: o.number, orderId: o.id });
+    }
     for (const [i, r] of (p.received || []).entries()) {
       const d = dayOf(r.at);
       if (!after(d) || !(Number(r.amount) > 0)) continue;
