@@ -32,3 +32,10 @@ fixes). Modules: `orders/`, `production/`, `catalogue/`, `money/` (each `mod.css
 helper's `README.md` with changes, counted jobs, wording, what the build needs). `together.js` loads all of them
 at once: 0 page errors, no sideways scroll, nothing under 44 px on phones. `page/` builds the owner's page (24
 screens, 207 pictures; he has the link). His standing instruction: check the live dashboard again before sending.
+
+## Approved and sent (29 Nov)
+
+The owner liked the redesign and said "Yes for all": send it to the main chat, accept the UI/UX chat's suggestions on
+the open questions, and send the differences found. Checked the live dashboard again first (`2a3e2ed`; All orders
+redrawn). Sent as issue 67 (the redesign, his decisions, stages) and issue 68 (differences between what is built and
+what he approved). All 207 pictures are in `pictures-all/`, indexed in `PICTURES.md`.
