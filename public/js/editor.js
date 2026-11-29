@@ -7809,10 +7809,7 @@
         // ordered from); else (an edit link from the shop) a thank-you and the shop's home page.
         const back = st.revise.key ? true : await POD.api('/api/orders/' + encodeURIComponent(st.revise.orderId)).then(() => true, () => false);
         if (back) location.href = `${POD.orderPath('order', st.revise.orderId, st.revise.key)}&revised=1`;
-        else {
-          alert(t('revise.sentNoPage'));
-          location.href = '/';
-        }
+        else revisedHere(); // (another phone or browser: a clear "sent" that stays until it's closed. QA #51)
         return;
       }
 
@@ -8118,6 +8115,21 @@
   }
   if (fromShare) { toast(t('share.loaded')); scheduleDraft(); }
   /** What opens "send a new version": the order's key and/or the item's own edit link. */
+  /**
+   * The new version was sent from a browser that can't open the order (the link came by WhatsApp or email): a card that
+   * says so with the order's number, until the customer leaves it, in place of a quick alert and the home page. QA #51.
+   */
+  function revisedHere() {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'revise-sent';
+    dlg.setAttribute('aria-labelledby', 'revise-sent-h');
+    const no = st.revise.number ? POD.orderNo(st.revise.number) : '';
+    dlg.innerHTML = `<h2 id="revise-sent-h">${esc(t('revise.sentTitle'))}</h2>${no ? `<p class="revise-sent-no">${esc(t('revise.sentOrder', { n: no }))}</p>` : ''}<p>${esc(t('revise.sentNoPage'))}</p><a class="btn btn-primary" href="/">${esc(t('revise.sentHome'))}</a>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener('cancel', (e) => e.preventDefault());
+    dlg.showModal();
+    dlg.querySelector('a').focus();
+  }
   function reviseHeaders() {
     return { ...POD.orderHeaders(st.revise.key), ...(st.revise.rt ? { 'x-revise-token': st.revise.rt } : {}) };
   }
@@ -8155,6 +8167,7 @@
         reviseOver();
         return;
       }
+      if (state.number) st.revise.number = state.number;
       // (A team member's browser with the customer's own edit link: said now, not after the whole upload.)
       if (state.team) {
         st.revise.team = true;

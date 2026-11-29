@@ -85,6 +85,7 @@ Object.assign(window.POD_STRINGS, {
   'of.chip.shipped': ['Shipped', 'اتشحنت'],
   'of.chip.delivered': ['Delivered', 'اتسلّمت'],
   'of.chip.late': ['Late', 'متأخرة'],
+  'of.chip.cancelled': ['Cancelled', 'اتلغت'],
   'of.more': ['More filters', 'فلاتر أكتر'],
   'of.sort': ['Sort', 'الترتيب'],
   'of.sort.new': ['Newest first', 'الأحدث الأول'],

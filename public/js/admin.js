@@ -22,7 +22,8 @@
   const numText = (el) => POD.latinDigits(el.value).replace(/[\s\u066C\u200E\u200F]/g, '').replace(/\u2212/g, '-');
   function numProblem(el) {
     const s = numText(el);
-    if (!s) return el.hasAttribute('data-need') ? t('num.empty') : '';
+    // (A box can say its own empty message: "0 if there is none" made delivery free for every order on "Free from". QA #47.)
+    if (!s) return el.hasAttribute('data-need') ? t(el.dataset.needMsg || 'num.empty') : '';
     if (!/^-?\d*\.?\d+$/.test(s)) return t('num.bad');
     const v = Number(s);
     if (el.hasAttribute('data-whole') && !Number.isInteger(v)) return t('num.whole');
@@ -935,6 +936,136 @@
 
   // Items whose details are open in the waiting list (kept across refreshes).
   const open = new Set();
+  // ---------- Keeping an order's items together (owner's design, 28 Nov: QA #42) ----------
+  /** The order's progress and its shelf, beside the status on every row. */
+  function orderTag(item) {
+    if (!item.of || item.of === 1) return ` <span class="pill ord-tag">${esc(t('gather.single'))}</span>`;
+    const parts = [t('gather.tag', { n: POD.orderNo(item.orderNumber), done: POD.num(item.done || 0), of: POD.num(item.of) })];
+    if (item.shelf) parts.push(t('gather.shelf', { n: POD.num(item.shelf) }));
+    return ` <span class="pill ord-tag${item.done === item.of ? ' is-complete' : ''}">${esc(parts.join(SEP()))}</span>`;
+  }
+  const daysSince = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 864e5));
+  /** At an outside printing house: away since when, or back and waiting for its check. */
+  function houseLine(item) {
+    const h = item.house;
+    if (!h) return '';
+    if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span></div>`;
+    const d = daysSince(h.at);
+    return `<div class="house-line"><span class="pill house-away">${esc(t('house.away'))}</span> <span class="muted small"><bdi>${esc(h.houseName || '')}</bdi>${SEP()}${esc(d ? POD.plural('house.outFor', d) : t('house.outToday'))}</span></div>`;
+  }
+  /** Its buttons, in place of the usual next step: "It came back", then "Checked: finished" or "Problem: redo it". */
+  function houseButtons(item, big) {
+    const sz = big ? 'btn-lg' : 'btn-sm';
+    if (!can('production')) return '';
+    if (item.house.state === 'back') return `<button class="btn ${sz} btn-primary" data-item="${item.id}" data-status="printed">${esc(t('house.checkedOk'))}</button><button class="btn ${sz}" data-item="${item.id}" data-status="queued" data-redo="1">${esc(t('house.redo'))}</button>`;
+    return `<button class="btn ${sz} btn-primary" data-house-back="${item.id}">${esc(t('house.cameBack'))}</button>`;
+  }
+  /** "Classic T-Shirt is finished. Put it on Shelf 7. Order POD-1007 is complete: 3 of 3, pack it." */
+  function finishedText(item, f) {
+    const name = tr(item.productName);
+    const n = POD.orderNo(item.orderNumber);
+    if (f.of === 1) return t('gather.doneSingle', { name, n });
+    if (!f.shelf) return t('gather.doneNoShelf', { name, n });
+    if (f.complete) return t('gather.doneComplete', { name, shelf: POD.num(f.shelf), n, done: POD.num(f.done), of: POD.num(f.of) });
+    return t('gather.donePart', { name, shelf: POD.num(f.shelf), n, done: POD.num(f.done), of: POD.num(f.of) });
+  }
+  /** One order in "Gather and ship": complete (green, one ship button) or waiting for an item (amber, no button). */
+  function gatherCard(g) {
+    const c = g.customer || {};
+    const d = g.delivery || {};
+    const single = g.of === 1;
+    const shelf = g.shelf ? ` <span class="pill gather-shelf">${esc(t('gather.shelf', { n: POD.num(g.shelf) }))}</span>` : g.shelfWanted ? ` <span class="pill pay-check">${esc(t('gather.noShelf'))}</span>` : '';
+    const state = single ? t('gather.single') : g.complete ? t('gather.complete', { done: POD.num(g.done), of: POD.num(g.of) }) : t('gather.partial', { done: POD.num(g.done), of: POD.num(g.of) });
+    const left = g.of - g.done;
+    const days = daysSince(g.since);
+    const waitText = g.complete ? '' : t(left === 1 ? 'gather.waitOne' : 'gather.waitMany', { items: POD.plural('gather.pieces', left), since: days ? POD.plural('gather.days', days) : t('gather.today') });
+    const itemState = (x) => {
+      if (x.status === 'printed') return `<span class="gather-ok-mark">${esc(t(single ? 'gather.finished' : 'gather.onShelf'))}</span>`;
+      if (x.house && x.house.state === 'away') return `<span class="pill house-away">${esc(t('house.away'))}</span>`;
+      if (x.house && x.house.state === 'back') return `<span class="pill pay-check">${esc(t('house.back'))}</span>`;
+      return pill(x.status);
+    };
+    const items = g.items.map((x) => `<li>${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" loading="lazy">` : ''}<span class="gather-item-name"><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}</span>${itemState(x)}</li>`).join('');
+    const when = d.by ? t(d.speed === 'express' ? 'gather.express' : 'gather.standard', { date: day(d.by) }) : '';
+    return `<div class="card gather-card ${g.complete ? 'is-complete' : 'is-waiting'}" data-gather="${esc(g.orderId)}">
+        <div class="gather-top"><strong>${esc(g.orderNumber)}</strong> <span class="pill ${g.complete ? 'gather-ok' : 'gather-wait'}">${esc(state)}</span>${shelf}${d.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}</div>
+        <div class="small"><bdi>${esc(c.name || '')}</bdi>${c.governorateName ? `${SEP()}${esc(tr(c.governorateName))}` : ''}${when ? `${SEP()}${esc(when)}` : ''}</div>
+        <ul class="gather-items">${items}</ul>
+        ${g.complete
+    ? `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-gather-ship="${esc(g.orderId)}" data-number="${esc(g.orderNumber)}">${esc(t('gather.ship'))}</button>` : ''}<button class="btn" type="button" data-pack="${esc(g.orderId)}">${esc(t('gather.packList'))}</button></div>`
+    : `<p class="gather-wait-line small"><strong>${esc(waitText)}</strong><br>${esc(t('gather.shipsWhenAll'))}</p>`}
+      </div>`;
+  }
+  let lastGather = [];
+  function renderGather(q) {
+    const list = q.gather || [];
+    lastGather = list;
+    const sh = q.shelves || {};
+    $('shelves-info').innerHTML = sh.count ? `${esc(t('gather.shelvesUsed', { used: POD.num(sh.used || 0), count: POD.num(sh.count) }))}${role === 'owner' ? ` <button class="link-btn small" type="button" data-shelves-edit>${esc(t('gather.shelvesEdit'))}</button>` : ''}` : '';
+    const notes = [];
+    // All shelves taken: said at once, with the orders that have waited longest (their items free the shelves).
+    if (sh.full) {
+      const oldest = list.filter((g) => !g.complete && g.shelf).sort((a, b) => a.since.localeCompare(b.since)).slice(0, 5);
+      notes.push(`<div class="notice shelves-full"><strong>${esc(t('gather.full', { count: POD.num(sh.count) }))}</strong>${sh.wanting ? ` ${esc(POD.plural('gather.wanting', sh.wanting))}` : ''}${oldest.length ? `<br>${esc(t('gather.oldest'))} ${oldest.map((g) => `<bdi>${esc(g.orderNumber)}</bdi> (${esc(t('gather.shelf', { n: POD.num(g.shelf) }))})`).join(SEP())}` : ''}</div>`);
+    }
+    for (const e of q.emptyShelves || []) {
+      notes.push(`<div class="notice shelf-empty">${esc(t('gather.emptyCancelled', { shelf: POD.num(e.shelf), n: POD.orderNo(e.orderNumber) }))} ${can('production') ? `<button class="btn btn-sm" type="button" data-shelf-emptied="${esc(e.orderId)}">${esc(t('gather.emptied'))}</button>` : ''}</div>`);
+    }
+    $('gather-notes').innerHTML = notes.join('');
+    $('to-ship').innerHTML = list.length ? list.map(gatherCard).join('') : `<p class="muted">${esc(t('admin.nothingToShip'))}</p>`;
+  }
+  /** The packing list: the order, its shelf, the customer's name, phone and address, and each item as a tick. */
+  function openPackList(g) {
+    const c = g.customer || {};
+    const dlg = document.createElement('dialog');
+    dlg.className = 'pack-list';
+    dlg.innerHTML = `<h2>${esc(t('gather.packTitle', { n: g.orderNumber }))}</h2>
+      <p>${esc([g.shelf ? t('gather.shelf', { n: POD.num(g.shelf) }) : '', POD.plural('gather.pieces', g.of)].filter(Boolean).join(SEP()))}</p>
+      <div class="pack-to">${address(c)}${c.phone ? `<br><bdi dir="ltr">${esc(c.phone)}</bdi>` : ''}</div>
+      <ul class="pack-items">${g.items.map((x, i) => `<li><label class="check" for="pk-${i}"><input type="checkbox" id="pk-${i}"> <span><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}</span></label></li>`).join('')}</ul>
+      <div class="row pack-btns"><button class="btn btn-primary" type="button" data-pack-print>${esc(t('gather.packPrint'))}</button><button class="btn" type="button" data-pack-close>${esc(t('acc.close'))}</button></div>`;
+    document.body.appendChild(dlg);
+    const done = () => { dlg.close(); dlg.remove(); document.body.classList.remove('printing-pack'); };
+    dlg.querySelector('[data-pack-close]').addEventListener('click', done);
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(); });
+    dlg.querySelector('[data-pack-print]').addEventListener('click', () => {
+      document.body.classList.add('printing-pack');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-pack'), 500);
+    });
+    dlg.showModal();
+  }
+  document.addEventListener('click', async (e) => {
+    const ship = e.target.closest('[data-gather-ship]');
+    if (ship) return void openShipping(ship.dataset.gatherShip, ship.dataset.number);
+    const pk = e.target.closest('[data-pack]');
+    if (pk) { const g = lastGather.find((x) => x.orderId === pk.dataset.pack); if (g) openPackList(g); return; }
+    const em = e.target.closest('[data-shelf-emptied]');
+    const hb = e.target.closest('[data-house-back]');
+    const se = e.target.closest('[data-shelves-edit]');
+    try {
+      if (em) {
+        em.disabled = true;
+        await adminApi(`/api/admin/orders/${encodeURIComponent(em.dataset.shelfEmptied)}/shelf-emptied`, { method: 'POST' });
+        await refresh();
+      } else if (hb) {
+        hb.disabled = true;
+        await adminApi(`/api/admin/items/${encodeURIComponent(hb.dataset.houseBack)}/house-back`, { method: 'POST' });
+        toast(t('house.backSaid'));
+        await refresh();
+      } else if (se) {
+        const got = await askForm({ title: t('gather.shelvesTitle'), note: t('gather.shelvesHelp'), fields: [{ key: 'count', label: t('gather.shelvesCount'), type: 'text', inputmode: 'numeric', dir: 'ltr' }], ok: t('houses.save'),
+          check: (v) => (/^\d{1,3}$/.test(POD.latinDigits(v.count)) && Number(POD.latinDigits(v.count)) >= 1 ? '' : t('gather.shelvesBad')) });
+        if (!got) return;
+        await adminApi('/api/admin/shelves', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ count: Number(POD.latinDigits(got.count)) }) });
+        await refresh();
+      }
+    } catch (err) {
+      if (!sentForApproval(err)) toast(err.message, 'error');
+      if (em) em.disabled = false;
+      if (hb) hb.disabled = false;
+    }
+  });
   function card(item) {
     if (IN_REVIEW.has(item.status)) return row(item);
     const next = NEXT[item.status];
@@ -942,7 +1073,8 @@
       <div class="card now-printing">
         <div class="previews">${item.sides.map((s) => `<img src="${esc(s.previewUrl)}" alt="${esc(tr(s.name))}" data-zoom="${esc(JSON.stringify([s.previewUrl]))}">`).join('')}</div>
         <div>
-          ${pill(item.status)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          ${pill(item.status)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          ${houseLine(item)}
           ${spec(item)}
           ${importInfo(item)}
           ${item.sides.map((s) => printFiles(item, s)).join('')}
@@ -950,7 +1082,7 @@
           ${sendHistory(item)}
           ${sendPanel(item)}
           <div class="row" style="max-width:640px;flex-wrap:wrap">
-            <button class="btn btn-primary btn-lg" data-item="${item.id}" data-status="${next.status}">${esc(t(next.label))}</button>
+            ${item.house ? houseButtons(item, true) : `<button class="btn btn-primary btn-lg" data-item="${item.id}" data-status="${next.status}">${esc(t(next.label))}</button>`}
             ${sendButton(item, true)}
             ${item.status === 'printing' ? `<button class="btn btn-lg shrink" data-item="${item.id}" data-status="queued" title="${esc(t('admin.backToQueue.title'))}">${esc(t('admin.backToQueue'))}</button>` : ''}
           </div>
@@ -1039,14 +1171,15 @@
       <div class="card queue-row ${isOpen ? 'is-open' : ''}">
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
-          <strong>${esc(tr(item.productName))}</strong> ${pill(item.status)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          <strong>${esc(tr(item.productName))}</strong> ${pill(item.status)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          ${houseLine(item)}
           <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
         </div>
         <div class="queue-actions">
           <button class="btn btn-sm" data-toggle-item="${item.id}">${esc(t(isOpen ? 'admin.hideDetails' : 'admin.details'))}</button>
           ${sendButton(item)}
-          <button class="btn btn-sm ${item.status === 'queued' ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(t(next.label))}</button>
+          ${item.house ? houseButtons(item, false) : `<button class="btn btn-sm ${item.status === 'queued' ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(t(next.label))}</button>`}
         </div>
         ${isOpen ? `<div class="queue-details">${spec(item)}${importInfo(item)}${item.sides.map((s) => printFiles(item, s)).join('')}${previewFile(item)}${backPanel(item)}</div>` : ''}
         ${sendOpen.has(item.id) || (item.sends && item.sends.length) ? `<div class="queue-details">${sendHistory(item)}${sendPanel(item)}</div>` : ''}
@@ -1065,23 +1198,17 @@
     for (const it of items) if (!byOrder.has(it.orderId)) byOrder.set(it.orderId, it);
     $('awaiting-pay-list').innerHTML = [...byOrder.values()].map((it) => {
       const p = it.payment || {};
-      const claim = p.claim ? `<div class="small"><span class="pill queued">${esc(t('pay.claimed'))}</span>${p.claim.reference ? ` <bdi dir="ltr">${esc(p.claim.reference)}</bdi>` : ''}</div>` : '';
-      return `<div class="card queue-row" data-pay-row="${esc(it.orderId)}"><div><strong>${esc(it.orderNumber)}</strong>${SEP()}${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}${claim}</div>
-        ${can('payments') ? `<button class="btn btn-sm btn-primary" type="button" data-pay-received="${esc(it.orderId)}">${esc(t('pay.received'))}</button>` : ''}</div>`;
+      // (The amount is checked in the order's payment box, never one click here: owner, 28 Nov: QA #30.)
+      const shot = p.status === 'checking' ? ` <span class="pill pay-check">${esc(t('dpay.pill.check'))}</span>` : '';
+      // (Still in Review: said, so the job is looked at there too. QA #46.)
+      const inReview = items.some((x) => x.orderId === it.orderId && ['review', 'awaiting_approval', 'changes_requested'].includes(x.status)) ? ` ${pill('review')}` : '';
+      return `<div class="card pay-row" data-pay-row="${esc(it.orderId)}"><div class="pay-row-main"><strong>${esc(it.orderNumber)}</strong>${shot}${inReview}<div class="small">${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}</div>${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}</div>
+        ${can('payments') ? `<button class="btn btn-sm btn-primary" type="button" data-pay-open="${esc(it.orderId)}" data-number="${esc(it.orderNumber)}">${esc(t('dpay.open'))}</button>` : ''}</div>`;
     }).join('');
   }
-  $('awaiting-pay-list').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-pay-received]');
-    if (!b) return;
-    b.disabled = true;
-    try {
-      await adminApi(`/api/admin/orders/${encodeURIComponent(b.dataset.payReceived)}/payment`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'paid' }) });
-      toast(t('pay.receivedDone'));
-      renderQueue((lastQueue = await adminApi('/api/admin/queue')));
-    } catch (err) {
-      b.disabled = false;
-      if (!sentForApproval(err)) toast(err.message, 'error');
-    }
+  $('awaiting-pay-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pay-open]');
+    if (b) openShipping(b.dataset.payOpen, b.dataset.number);
   });
   function renderQueue(q) {
     renderAwaitingPay(q);
@@ -1094,10 +1221,15 @@
       ['review', reviewCount || 0, 'admin.now.review', 'tab:review'],
       ['late', late, 'admin.now.late', '#up-next'],
       ['pay', (q.awaitingPayment || []).length, 'admin.now.pay', '#awaiting-pay'],
+      // (The owner's four counts, QA #42: waiting, printing, orders ready to ship, orders waiting for an item.)
       ['print', (q.waiting || []).length, 'admin.now.print', '#up-next'],
-      ['ship', (q.toShip || []).length, 'admin.now.ship', '#to-ship'],
+      ['printing', (q.printing || []).length, 'admin.now.printing', '#current'],
+      ['ship', (q.gather || []).filter((g) => g.complete).length, 'admin.now.ship', '#to-ship'],
+      ['waitItem', (q.gather || []).filter((g) => !g.complete).length, 'admin.now.waitItem', '#to-ship'],
     ].filter(([k, n]) => k !== 'pay' || n);
-    $('stats').innerHTML = cards.map(([k, n, label, go]) => `<button type="button" class="card stat stat-act stat-${k}${n ? ' has' : ''}" data-stat-go="${go}"><b>${POD.num(n)}</b><span>${esc(t(label))}</span></button>`).join('');
+    // Paying in advance with no transfer details saved: nobody can order; Management is told where to fix it (QA #30).
+    const noWay = POD.payment.prepayOnly && POD.payment.transfer === false && can('payments');
+    $('stats').innerHTML = (noWay ? `<p class="notice pay-noway" style="flex-basis:100%">${esc(t('dpay.noWay'))}</p>` : '') + cards.map(([k, n, label, go]) => `<button type="button" class="card stat stat-act stat-${k}${n ? ' has' : ''}" data-stat-go="${go}"><b>${POD.num(n)}</b><span>${esc(t(label))}</span></button>`).join('');
     const nothing = !q.printing.length && !q.waiting.length;
     $('current').innerHTML = q.printing.length
       ? q.printing.map(card).join('')
@@ -1107,7 +1239,7 @@
     const firstDue = express.map((i) => deliveryOf(i).by).filter(Boolean).sort()[0];
     const expressNote = express.length ? `<p class="pill dlv-express-pill" data-express-waiting>${esc(t('admin.expressWaiting', { n: POD.num(express.length), date: firstDue ? day(firstDue) : '' }))}</p>` : '';
     $('up-next').innerHTML = q.waiting.length ? expressNote + q.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
-    $('to-ship').innerHTML = q.toShip.length ? q.toShip.map(row).join('') : `<p class="muted">${esc(t('admin.nothingToShip'))}</p>`;
+    renderGather(q);
     renderReviewNotice();
   }
   document.addEventListener('click', (e) => {
@@ -1143,7 +1275,78 @@
   // (A cancelled order said "Ship.Status.Cancelled": admin review fault 1, QA #43.)
   const statusPill = (s) => `<span class="pill ${s === 'delivered' ? 'delivered' : s === 'shipped' ? 'shipped' : s === 'received' ? 'queued' : s === 'in_review' ? 'review' : s === 'cancelled' ? 'cancelled' : 'printing'}">${esc(t('ship.status.' + s))}</span>`;
   const isPaid = (o) => Boolean(o.payment && o.payment.status === 'paid');
-  const payPill = (o) => `<span class="pill ${isPaid(o) ? 'pay-paid' : 'pay-pending'}">${esc(t(isPaid(o) ? 'ship.paid' : 'ship.unpaid'))}</span>`;
+  // (Paid in advance: the transfer's own states, as the owner approved them, 28 Nov: QA #30.)
+  const prepaid = (o) => Boolean(o && o.payment && o.payment.method && o.payment.method !== 'cod');
+  const payState = (o) => {
+    const p = o.payment || {};
+    if (p.status === 'paid') return 'paid';
+    if (p.status === 'expired') return 'expired';
+    if (p.approvalWaiting) return 'approval';
+    if (p.status === 'checking') return 'check';
+    return 'waiting';
+  };
+  const payPill = (o) => (prepaid(o)
+    ? `<span class="pill ${{ paid: 'pay-paid', check: 'pay-check', approval: 'pay-check', expired: 'pay-off', waiting: 'pay-pending' }[payState(o)]}">${esc(t('dpay.pill.' + payState(o)))}</span>`
+    : `<span class="pill ${isPaid(o) ? 'pay-paid' : 'pay-pending'}">${esc(t(isPaid(o) ? 'ship.paid' : 'ship.unpaid'))}</span>`);
+  const sumReceived = (p) => Math.round(((p && p.received) || []).reduce((n, r) => n + (Number(r.amount) || 0), 0) * 100) / 100;
+  /** What the amount typed will do, said before anything is pressed (owner's approved screens). */
+  function payHint(o, typed) {
+    const p = o.payment || {};
+    const due = Number(p.amount) || 0;
+    const got = sumReceived(p);
+    const n = Number(POD.latinDigits(String(typed || '')).replace(/[^\d.]/g, ''));
+    if (!n || n <= 0) return '';
+    const total = Math.round((got + n) * 100) / 100;
+    if (total > due * 1.05 + 0.004 && role !== 'owner') return t('dpay.hint.approval', { amount: money(n) });
+    if (total + 0.004 >= due) return total > due + 0.004 ? t('dpay.hint.more', { extra: money(total - due) }) : t('dpay.hint.full');
+    return t('dpay.hint.less', { amount: money(n), left: money(due - total), h: POD.num(p.holdHours || 24) });
+  }
+  const leftTime = (iso) => {
+    const ms = Date.parse(iso) - Date.now();
+    if (!(ms > 0)) return '';
+    const h = Math.floor(ms / 3600e3);
+    const m = Math.floor((ms % 3600e3) / 60e3);
+    return t('dpay.left', { h: POD.num(h), m: POD.num(m) });
+  };
+  /** The transfer's box in the order's panel (owner's approved screens, 28 Nov: QA #30). */
+  function transferBox(o) {
+    const id = esc(o.id);
+    const p = o.payment || {};
+    const st = payState(o);
+    const way = t('dpay.way');
+    const due = Number(p.amount) || 0;
+    const got = sumReceived(p);
+    const may = can('payments');
+    const shots = (p.proofs || []).map((x) => `<button type="button" class="dpay-shot" data-proof="${id}" data-n="${x.n}" title="${esc(t('dpay.shot'))}"><img alt="" data-proof-src="/api/admin/orders/${id}/proofs/${x.n}"><span class="small">${esc(POD.date(x.at))}</span></button>`).join('');
+    const lines = (p.received || []).map((r) => `<li>${esc(money(r.amount))} · ${esc(t('dpay.confirmedBy', { who: whoName(r.name), date: POD.date(r.at) }))}</li>`).join('');
+    if (st === 'paid') {
+      return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(t('dpay.paid', { amount: money(due) }))}</b>
+        ${o.delivery && o.delivery.by ? `<p class="small">${esc(t('dpay.paidFrom', { date: day(o.delivery.by) }))}</p>` : ''}
+        ${got > due + 0.004 ? `<p class="small">${esc(t('dpay.extraSaved', { extra: money(got - due) }))}</p>` : ''}
+        <ul class="small dpay-lines">${lines}</ul>${shots ? `<div class="dpay-shots">${shots}</div>` : ''}</div>`;
+    }
+    const field = (reopen) => (may ? `<div class="dpay-amount"><label for="dpay-amt-${id}">${esc(t('dpay.amount'))}</label><span class="row"><input type="text" inputmode="decimal" autocomplete="off" dir="ltr" id="dpay-amt-${id}" data-dpay-amt="${id}" placeholder="${esc(String(Math.max(0, Math.round((due - got) * 100) / 100)))}"> <span class="muted">${esc(t('dpay.egp'))}</span></span>
+        <p class="small dpay-hint" data-dpay-hint="${id}" aria-live="polite"></p>
+        <div class="row dpay-btns"><button class="btn btn-sm btn-primary" type="button" data-dpay-record="${id}" ${reopen ? 'data-reopen="1"' : ''} disabled>${esc(t(reopen ? 'dpay.reopen' : 'dpay.record'))}</button>
+        ${!reopen && (p.proofs || []).length ? `<button class="btn btn-sm" type="button" data-dpay-notfound="${id}">${esc(t('dpay.notReceived'))}</button>` : ''}</div></div>` : '');
+    if (st === 'expired') {
+      return `<div class="dpay dpay-off" data-dpay="${id}"><b>${esc(t('dpay.expired', { h: POD.num(p.holdHours || 24) }))}</b><p class="small">${esc(t('dpay.expiredText'))}</p>
+        ${p.toCredit ? `<p class="small">${esc(t('dpay.toCredit', { amount: money(p.toCredit) }))}</p>` : ''}${shots ? `<div class="dpay-shots">${shots}</div>` : ''}
+        ${field(true)}${role === 'owner' ? `<button class="btn btn-sm" type="button" data-dpay-credit="${id}">${esc(t('dpay.saveCredit'))}</button>` : ''}</div>`;
+    }
+    return `<div class="dpay" data-dpay="${id}">
+      <p><b>${esc(t(st === 'check' ? 'dpay.checkTitle' : st === 'approval' ? 'dpay.approvalTitle' : 'dpay.waitTitle'))}</b></p>
+      ${shots ? `<div class="dpay-shots">${shots}</div>` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
+      <dl class="spec small">
+        <dt>${esc(t('dpay.payingBy'))}</dt><dd>${esc(way)} · <bdi dir="ltr">${esc(p.payTo || '')}</bdi></dd>
+        <dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? ` · ${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>
+        ${p.dueAt ? `<dt>${esc(t('dpay.heldUntil'))}</dt><dd>${esc(POD.date(p.dueAt))}${leftTime(p.dueAt) ? ` (${esc(leftTime(p.dueAt))})` : ''}</dd>` : ''}
+      </dl>
+      ${lines ? `<ul class="small dpay-lines">${lines}</ul>` : ''}
+      ${p.approvalWaiting ? `<p class="notice small">${esc(t('dpay.approvalWaiting', { amount: money(p.approvalWaiting.amount), who: p.approvalWaiting.by || '' }))}</p>` : field(false)}
+      ${p.notFound ? `<p class="small muted">${esc(t('dpay.notFoundSaid', { date: POD.date(p.notFound) }))}</p>` : ''}
+    </div>`;
+  }
   /** A calendar day (YYYY-MM-DD) as the dashboard shows days: "Thu 26 Nov"; withYear adds the year when it isn't this year. */
   const day = (ymd, withYear = false) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd || '')) return ymd || '';
@@ -1178,8 +1381,16 @@
     else if (isShipped(o) && sh.eta) bits.push(`<bdi>${esc(t('ship.etaShort', { date: day(sh.eta) }))}</bdi>`);
     return bits.length ? `<span class="ship-note">${bits.join(esc(SEP()))}</span>` : '';
   }
+  /**
+   * An amount read exactly as typed (QA #44): Arabic or Western digits, one decimal mark ("." "," or "٫"), at most two
+   * decimals; a minus sign, letters or anything else: NaN (refused, never guessed).
+   */
+  const exactAmount = (v) => {
+    const x = POD.latinDigits(String(v == null ? '' : v)).trim().replace(/[٫,]/, '.');
+    return /^\d{1,7}(\.\d{1,2})?$/.test(x) ? Number(x) : NaN;
+  };
   /** Who did it, in words ("owner" is the emergency login's id: it read «عن طريق owner». Admin review A19.) */
-  const whoName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by);
+  const whoName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by === 'system' ? t('ord.bySystem') : by);
   /**
    * A small form in the page (admin review A7): { title, note, fields: [{ key, label, type, inputmode, dir }], ok,
    * danger, check(values) -> message or '' }. Resolves the values, or null when closed.
@@ -1190,9 +1401,9 @@
       dlg.className = 'ask-form';
       dlg.innerHTML = `<form method="dialog">
         <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
-        ${fields.map((f, i) => `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'textarea'
+        ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'textarea'
           ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="500" dir="auto"></textarea>`
-          : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}">`}</label>`).join('')}
+          : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}">`}</label>`)).join('')}
         <p class="ask-form-msg small" role="alert" hidden></p>
         <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(t('me.cancel'))}</button></div>
       </form>`;
@@ -1202,7 +1413,7 @@
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
       dlg.querySelector('form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const v = Object.fromEntries(fields.map((f) => [f.key, dlg.querySelector(`[name="${CSS.escape(f.key)}"]`).value.trim()]));
+        const v = Object.fromEntries(fields.map((f) => { const el = dlg.querySelector(`[name="${CSS.escape(f.key)}"]`); return [f.key, f.type === 'check' ? el.checked : el.value.trim()]; }));
         const bad = check ? check(v) : '';
         if (bad) { const m = dlg.querySelector('.ask-form-msg'); m.textContent = bad; m.hidden = false; return; }
         done(v);
@@ -1246,6 +1457,7 @@
           <button class="btn btn-sm" type="button" data-team-view="order" data-order="${id}" title="${esc(t('ship.orderPageHint'))}">${esc(t('ship.orderPage'))}</button>
         </div>
       </div>
+      ${prepaid(o) ? transferBox(o) : ''}
       ${orderFacts(o)}
       <div><div class="muted small" style="margin-bottom:6px">${esc(t('ship.timeline'))}</div><ol class="ship-steps">${steps}</ol></div>
       <div class="ship-fields">
@@ -1263,10 +1475,10 @@
           : `<button class="btn btn-sm ${isShipped(o) ? 'btn-primary' : ''}" data-ship-delivered="${id}" data-value="1">${esc(t('ship.markDelivered'))}</button>`}` : ''}
         <span class="ship-msg ${m ? (m.wait ? 'wait' : m.ok ? 'ok' : 'bad') : ''}" aria-live="polite">${m ? esc(m.text) : ''}</span>
       </div>
-      <div class="ship-pay">
+      ${prepaid(o) ? '' : `<div class="ship-pay">
         <strong>${esc(t('ship.payment'))}:</strong> <span>${esc(t('ship.cod'))}</span> ${payPill(o)}
         ${can('payments') ? `<button class="btn btn-sm" data-pay="${id}" data-value="${isPaid(o) ? 'pending' : 'paid'}">${esc(t(isPaid(o) ? 'ship.markUnpaid' : 'ship.markPaid'))}</button>` : ''}
-      </div>
+      </div>`}
       ${orderExtras(o)}
     </div>`;
   }
@@ -1278,10 +1490,11 @@
     const id = esc(o.id);
     const refunds = o.refunds || [];
     const refunded = refunds.reduce((n, r) => n + (Number(r.amount) || 0), 0);
+    const owed = o.cancelled && isPaid(o) && AdminRoles.isAmount(o.total) ? Math.round((Number(o.total) - refunded) * 100) / 100 : 0;
     const cancel = o.cancelled
-      ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: whoName(o.cancelled.by) }))}</strong><div><bdi dir="auto">${esc(o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
+      ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: whoName(o.cancelled.by) }))}</strong>${owed > 0 ? `<div class="small" data-ord-owed><b>${esc(t('ord.stillToRefund', { amount: money(owed) }))}</b></div>` : ''}<div><bdi dir="auto">${esc(o.cancelled.reason === 'notPaid' && o.cancelled.auto ? t('ord.reasonNotPaid') : o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
       : !isShipped(o) && can('orders.work') ? `<button class="link-btn small ord-cancel-btn" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
-    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: whoName(r.by) }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
+    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: whoName(r.by) }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}${role === 'owner' && r.id ? ` <button class="link-btn small" type="button" data-ord-unrefund="${id}" data-refund="${esc(r.id)}">${esc(t('ord.unrefund'))}</button>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
     const notes = o.teamNotes || [];
     const noteList = notes.length ? `<ul class="ord-notes small">${notes.map((n) => `<li><bdi dir="auto">${esc(n.text)}</bdi> <span class="muted">· ${esc(n.by || '')} · ${esc(POD.date(n.at))}</span></li>`).join('')}</ul>` : '';
     return `<div class="ord-extras" data-ord-extras>
@@ -1318,11 +1531,57 @@
           <button class="btn btn-sm ship-toggle" data-ship-toggle="${esc(o.id)}" aria-expanded="${shipOpen.has(o.id)}">${esc(t('ship.manage'))} ${shipOpen.has(o.id) ? '▴' : '▾'}</button></td>
         <td data-label="${esc(t('notify.col'))}" class="${o.notifications && NOTIFY_CHANNELS.some(([k]) => o.notifications[k] && o.notifications[k] !== 'off') ? '' : 'notify-none'}">${notifyCell(o.notifications, o.createdAt)}</td>
       </tr>${shipOpen.has(o.id) ? `<tr class="ship-row"><td colspan="${cols}">${shipBox(o)}</td></tr>` : ''}`).join('') : `<tr><td colspan="${cols}" class="muted">${orders.length ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
+    renderPayLine();
+    loadProofs();
   }
   const orderById = (id) => lastOrders && lastOrders.find((o) => o.id === id);
+  // The transfer screenshots are behind the sign-in: fetched with it, kept as local pictures (QA #30).
+  const proofUrls = new Map();
+  async function loadProofs() {
+    for (const img of document.querySelectorAll('img[data-proof-src]:not([src])')) {
+      const url = img.dataset.proofSrc;
+      try {
+        if (!proofUrls.has(url)) {
+          const res = await fetch(url, { headers: authHeader() });
+          if (!res.ok) continue;
+          proofUrls.set(url, URL.createObjectURL(await res.blob()));
+        }
+        img.src = proofUrls.get(url);
+      } catch (e) { /* shown next time */ }
+    }
+  }
+  /** One line when payments need someone: "1 transfer to check · 2 orders waiting for payment" (QA #30). */
+  function renderPayLine() {
+    const el = $('pay-line');
+    if (!el) return;
+    const open = (lastOrders || []).filter((o) => prepaid(o) && !o.cancelled && o.payment.status !== 'paid' && o.payment.status !== 'expired');
+    const check = open.filter((o) => o.payment.status === 'checking' || o.payment.approvalWaiting).length;
+    const waiting = open.length - check;
+    el.hidden = !can('payments') || !open.length;
+    el.innerHTML = open.length ? `<span>${esc([check ? POD.plural('dpay.lineCheck', check) : '', waiting ? POD.plural('dpay.lineWaiting', waiting) : ''].filter(Boolean).join(' · '))}</span> <button class="btn btn-sm" type="button" data-pay-line>${esc(t('dpay.lineShow'))}</button>` : '';
+  }
+  $('pay-line').addEventListener('click', (e) => { if (e.target.closest('[data-pay-line]') && AdminOrderFilters.unpaidOnly) AdminOrderFilters.unpaidOnly(); });
   const rerenderOrders = () => lastOrders && renderOrders(lastOrders);
   AdminOrderFilters.mount({ rerender: rerenderOrders, state: orderState, amounts: () => can('orders.amounts') });
   $('orders').addEventListener('input', (e) => {
+    // The amount received: what it will do, said under it, and the button says the amount (owner's approved screens).
+    const amt = e.target.closest('[data-dpay-amt]');
+    if (amt) {
+      const id = amt.dataset.dpayAmt;
+      const o = orderById(id);
+      if (!o) return;
+      const n = Number(POD.latinDigits(String(amt.value || '')).replace(/[^\d.]/g, ''));
+      const hint = document.querySelector(`[data-dpay-hint="${CSS.escape(id)}"]`);
+      if (hint) hint.textContent = payHint(o, amt.value);
+      const btn = document.querySelector(`[data-dpay-record="${CSS.escape(id)}"]`);
+      if (btn) {
+        btn.disabled = !(n > 0);
+        const p = o.payment || {};
+        const over = sumReceived(p) + n > (Number(p.amount) || 0) * 1.05 + 0.004 && role !== 'owner';
+        btn.textContent = n > 0 ? t(over ? 'dpay.sendApproval' : btn.dataset.reopen ? 'dpay.reopenAmount' : 'dpay.recordAmount', { amount: money(n) }) : t(btn.dataset.reopen ? 'dpay.reopen' : 'dpay.record');
+      }
+      return;
+    }
     const f = e.target.closest('[data-ship-field]');
     if (!f) return;
     // The tracking number in 0-9 as it is typed (the cursor stays where it was: each digit is one character).
@@ -1442,6 +1701,72 @@
       return saveShipment(del.dataset.shipDelivered, { delivered: on }, on ? 'ship.deliveredDone' : 'ship.undeliveredDone', del);
     }
     // Cancel, refund, notes (QA #9).
+    // ---- The transfer box (QA #30) ----
+    const shotBtn = e.target.closest('[data-proof]');
+    if (shotBtn) {
+      const img = shotBtn.querySelector('img');
+      if (img && img.src) { const box = document.createElement('div'); box.id = 'tap-zoom'; box.className = 'tap-zoom'; box.innerHTML = `<img src="${esc(img.src)}" alt="">`; box.addEventListener('click', () => box.remove()); document.body.appendChild(box); }
+      return;
+    }
+    const rec = e.target.closest('[data-dpay-record]');
+    if (rec) {
+      const id = rec.dataset.dpayRecord;
+      const o = orderById(id);
+      const box = document.getElementById(`dpay-amt-${id}`);
+      const n = Number(POD.latinDigits(String((box && box.value) || '')).replace(/[^\d.]/g, ''));
+      if (!o || !(n > 0)) return void (box && box.focus());
+      const amount = money(n);
+      const ok = await askForm({ title: t('dpay.sure', { amount }), note: t('dpay.sureNote'), fields: [], ok: t('dpay.sureOk', { amount }) });
+      if (!ok) return;
+      rec.disabled = true;
+      try {
+        const out = await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: n, ...(rec.dataset.reopen ? { reopen: true } : {}) }) });
+        shipMsg[id] = { text: t(out.status === 'paid' ? 'dpay.done.paid' : 'dpay.done.partial', { left: money(out.left || 0) }), ok: true };
+      } catch (err) {
+        shipMsg[id] = { text: sentForApproval(err) ? t('dpay.done.approval') : err.message, ok: false, wait: sentForApproval(err) };
+      }
+      lastOrders = (await adminApi('/api/admin/orders')).orders;
+      rerenderOrders();
+      return;
+    }
+    const nf = e.target.closest('[data-dpay-notfound]');
+    if (nf) {
+      if (!window.confirm(t('dpay.notReceivedAsk'))) return;
+      nf.disabled = true;
+      try { await adminApi(`/api/admin/orders/${encodeURIComponent(nf.dataset.dpayNotfound)}/payments/not-found`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); }
+      catch (err) { toast(err.message, 'error'); }
+      lastOrders = (await adminApi('/api/admin/orders')).orders;
+      rerenderOrders();
+      return;
+    }
+    const cr = e.target.closest('[data-dpay-credit]');
+    if (cr) {
+      const o = orderById(cr.dataset.dpayCredit);
+      if (!o || !o.customer || !o.customer.phone) return;
+      const got = await askForm({ title: t('dpay.creditTitle', { n: POD.orderNo(o.number) }), fields: [{ key: 'amount', label: t('dpay.amount'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('dpay.creditNote'), type: 'text' }], ok: t('dpay.saveCredit'),
+        check: (v) => (Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.]/g, '')) > 0 ? '' : t('ord.refundBad')) });
+      if (!got) return;
+      try {
+        await adminApi(`/api/admin/wallets/${encodeURIComponent(o.customer.phone)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: Number(POD.latinDigits(got.amount).replace(/[^\d.]/g, '')), note: got.note || t('dpay.creditDefault', { n: o.number }), orderId: o.id }) });
+        toast(t('dpay.creditSaved'));
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    // A refund recorded by mistake: Management takes it back (QA #44).
+    const unref = e.target.closest('[data-ord-unrefund]');
+    if (unref) {
+      const o = orderById(unref.dataset.ordUnrefund);
+      const r = o && (o.refunds || []).find((x) => x.id === unref.dataset.refund);
+      if (!r) return;
+      const sure = await askForm({ title: t('ord.unrefundSure', { amount: money(r.amount), n: POD.orderNo(o.number) }), fields: [], ok: t('ord.unrefund'), danger: true });
+      if (!sure) return;
+      try {
+        await adminApi(`/api/admin/orders/${encodeURIComponent(o.id)}/refunds/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
+        lastOrders = (await adminApi('/api/admin/orders')).orders;
+        rerenderOrders();
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
     const ordAct = e.target.closest('[data-ord-cancel],[data-ord-uncancel],[data-ord-refund],[data-ord-note]');
     if (ordAct) {
       const d = ordAct.dataset;
@@ -1451,10 +1776,14 @@
       let body;
       if (d.ordCancel) {
         // A small form in the page, not the browser's box (admin review A7, QA #43).
-        const got = await askForm({ title: t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }), fields: [{ key: 'reason', label: t('ord.cancelReason'), type: 'textarea' }], ok: t('ord.cancelOk'), danger: true });
+        // Pieces not made yet go back in stock by themselves; made ones only when ticked (QA #50).
+        const made = o && (o.items || []).some((i) => i.status === 'printed');
+        const fields = [{ key: 'reason', label: t('ord.cancelReason'), type: 'textarea' }];
+        if (made) fields.push({ key: 'restockMade', label: t('ord.restockMade'), type: 'check' });
+        const got = await askForm({ title: t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }), note: t('ord.cancelStock'), fields, ok: t('ord.cancelOk'), danger: true });
         if (!got) return;
         url = 'cancel';
-        body = { reason: got.reason };
+        body = { reason: got.reason, ...(got.restockMade ? { restockMade: true } : {}) };
       } else if (d.ordUncancel) {
         if (!window.confirm(t('ord.uncancelAsk'))) return;
         url = 'uncancel';
@@ -1467,11 +1796,15 @@
           note: total ? t('ord.refundTotal', { total }) : '',
           fields: [{ key: 'amount', label: t('ord.refundAsk'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('ord.refundNoteAsk'), type: 'text' }],
           ok: t('ord.refundOk'),
-          check: (v) => (Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.]/g, '')) > 0 ? '' : t('ord.refundBad')),
+          check: (v) => (exactAmount(v.amount) > 0 ? '' : t('ord.refundBad')),
         });
         if (!got) return;
+        // The amount said once more before it is saved; "Back" at any step saves nothing (QA #44).
+        const amt = exactAmount(got.amount);
+        const sure = await askForm({ title: t('ord.refundSure', { amount: money(amt), n: o ? POD.orderNo(o.number) : '' }), fields: [], ok: t('ord.refundOk') });
+        if (!sure) return;
         url = 'refunds';
-        body = { amount: Number(POD.latinDigits(String(got.amount)).replace(/[^\d.]/g, '')), note: got.note || '' };
+        body = { amount: amt, note: got.note || '' };
       } else {
         const box = document.getElementById(`ord-note-${id}`);
         if (!box || !box.value.trim()) return void (box && box.focus());
@@ -2339,13 +2672,27 @@
               ${link.whatsapp ? `<a class="btn btn-sm btn-whatsapp" target="_blank" rel="noopener" href="${esc(link.whatsapp + '?text=' + encodeURIComponent(msg))}">${esc(t('cu.sendWa'))}</a>` : ''}
               ${c.email ? `<a class="btn btn-sm" href="${esc('mailto:' + c.email + '?subject=' + encodeURIComponent(t('cu.mailSubject')) + '&body=' + encodeURIComponent(msg))}">${esc(t('cu.sendMail'))}</a>` : ''}
             </div></div>` : ''}
+          ${c.wallet ? `<details class="cu-wallet small"><summary>${esc(t('cu.wallet', { amount: money(c.wallet.balance) }))}</summary><ul>${c.wallet.entries.map((e) => `<li>${e.amount < 0 ? '−' : '+'} ${esc(money(Math.abs(e.amount)))} · ${esc(t('wallet.why.' + (e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' }))}${e.note ? ` (<bdi dir="auto">${esc(e.note)}</bdi>)` : ''} · ${esc(POD.date(e.at))}</li>`).join('')}</ul></details>` : ''}
         </div>
-        ${can('customers.contact') ? `<div class="queue-actions"><button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button></div>` : ''}
+        ${can('customers.contact') || (role === 'owner' && c.phone) ? `<div class="queue-actions">${can('customers.contact') ? `<button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button>` : ''}${role === 'owner' && c.phone && POD.payment.prepayOnly ? `<button class="btn btn-sm" type="button" data-cu-credit="${esc(c.phone)}">${esc(t('cu.creditBtn'))}</button>` : ''}</div>` : ''}
       </div>`;
     }).join('') : `<div class="card empty"><p>${esc(t('cu.none'))}</p>${$('cu-q').value.trim() ? `<p class="muted small">${esc(t('cu.guestHint'))}</p><button class="btn btn-sm" type="button" data-cu-in-orders>${esc(t('cu.searchOrders'))}</button>` : ''}</div>`;
   }
   let cuTimer = null;
   // A guest (no account) is found in All orders: the same words searched there (admin review A14, QA #43).
+  // Add or correct a customer's credit: Management only, with a reason (owner, 28 Nov: QA #30).
+  $('cu-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cu-credit]');
+    if (!b) return;
+    const got = await askForm({ title: t('cu.creditTitle'), note: t('cu.creditHelp'), fields: [{ key: 'amount', label: t('cu.creditAmount'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('dpay.creditNote'), type: 'text' }], ok: t('cu.creditSave'),
+      check: (v) => (!Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.-]/g, '')) ? t('ord.refundBad') : !String(v.note || '').trim() ? t('cu.creditWhy') : '') });
+    if (!got) return;
+    try {
+      await adminApi(`/api/admin/wallets/${encodeURIComponent(b.dataset.cuCredit)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: Number(POD.latinDigits(got.amount).replace(/[^\d.-]/g, '')), note: got.note }) });
+      toast(t('dpay.creditSaved'));
+      await refresh();
+    } catch (err) { toast(err.message, 'error'); }
+  });
   $('cu-list').addEventListener('click', (e) => {
     if (!e.target.closest('[data-cu-in-orders]')) return;
     if (window.AdminOrderFilters && AdminOrderFilters.find) AdminOrderFilters.find($('cu-q').value.trim());
@@ -2516,7 +2863,10 @@
     const rough = tt.missingCosts > 0;
     $('acc-stats').innerHTML = [
       tile(t('acc.paid'), money(tt.paid || 0), t('acc.unpaid', { v: money(tt.unpaid || 0) })),
-      tile(t('acc.revenue'), money(tt.revenue), listed(t('acc.revenueSub', { orders: POD.num(tt.orders), items: POD.num(tt.items) }))),
+      ...(tt.refundDue > 0 ? [tile(t('acc.refundDue'), money(tt.refundDue), t('acc.refundDueSub'), 'neg')] : []),
+      tile(t('acc.revenue'), money(tt.revenue), [listed(t('acc.revenueSub', { orders: POD.num(tt.orders), items: POD.num(tt.items) })),
+        // (Refunds taken off it and the orders cancelled in the period, said where the revenue is. QA #52.)
+        tt.refunds > 0 ? t('acc.refundsOff', { v: money(tt.refunds) }) : '', tt.cancelled > 0 ? POD.plural('acc.cancelledCount', tt.cancelled) : ''].filter(Boolean).join(SEP())),
       tile(t('acc.itemCost'), money(tt.itemCost), t('acc.itemCostSub')),
       tile(t('acc.shippingCost'), money(tt.shippingCost), t('acc.shipCharged', { v: money(tt.shippingCharged) })),
       tile(t('acc.grossProfit'), money(tt.grossProfit), [t('acc.margin', { v: POD.num(tt.margin) }), rough ? t('acc.rough') : ''].filter(Boolean).join(' · '), rough ? 'rough' : cls(tt.grossProfit)),
@@ -2549,7 +2899,7 @@
     const main = `<tr class="${open ? 'is-open' : ''}">
       <td><strong>${esc(o.number)}</strong><div class="muted small">${esc(POD.date(o.createdAt))}${SEP()}${esc(t(o.status === 'shipped' ? 'acc.shipped' : 'acc.open'))}</div></td>
       <td>${o.items.map((i) => esc(tr(i.productName))).join('<br>')}</td>
-      <td>${money(o.total)}<div class="muted small">${esc(t('acc.inclShip', { v: money(o.shipping) }))}</div></td>
+      <td>${money(o.total)}<div class="muted small">${esc(t('acc.inclShip', { v: money(o.shipping) }))}</div>${o.refunded > 0 ? `<div class="small neg">${esc(t('acc.refundedRow', { v: money(o.refunded) }))}</div>` : ''}</td>
       <td>${money(o.itemCost)}</td><td>${money(o.shippingCost)}</td>
       <td class="${cls(o.profit)}"><strong>${money(o.profit)}</strong></td>
       <td><button class="btn btn-sm" type="button" data-acc-order="${o.id}">${esc(t(open ? 'acc.close' : 'acc.editCosts'))}</button></td></tr>`;
@@ -2910,7 +3260,7 @@
       const r = await adminApi('/api/admin/pay-settings');
       $('payset-wallet').value = r.wallet || '';
       $('payset-instapay').value = r.instapay || '';
-      $('payset-hold').value = String(r.holdHours || 48);
+      $('payset-hold').value = String(r.holdHours || 24);
     } catch (e) { /* (said by adminApi) */ }
   }
   $('payset-save').addEventListener('click', async () => {
@@ -2926,6 +3276,8 @@
   $('dlvp-save').addEventListener('click', async () => {
     for (const id of Object.values(DLVP)) if (!checkNum($(id))) return void $(id).reportValidity();
     const body = Object.fromEntries(Object.entries(DLVP).map(([k, id]) => [k, Number(numValue($(id)))]));
+    // (0 in "Free from" is free delivery on every order: said and asked first. QA #47.)
+    if (body.freeOver === 0 && !window.confirm(t('dlvp.freeZeroSure'))) return;
     try {
       await adminApi('/api/admin/delivery-prices', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
       toast(t('dlvp.saved'));
@@ -4050,15 +4402,17 @@
       const shown = itemById(btn.dataset.item);
       const itemId = btn.dataset.item;
       const to = btn.dataset.status;
-      await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
+      const got = await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}) }),
       });
       // Said, with the way back (the row vanished into another list with no word: admin review A6, QA #43).
+      // Finished: where to put it and how far its order is (QA #42).
       if (shown && shown.status) {
         const back = shown.status;
-        toast(t('admin.movedTo', { n: shown.orderNumber || '', status: t('admin.status.' + to) }), undefined, {
+        const said = got && got.finished ? finishedText(shown, got.finished) : btn.dataset.redo ? t('house.redoSaid', { name: tr(shown.productName) }) : t('admin.movedTo', { n: shown.orderNumber || '', status: t('admin.status.' + to) });
+        toast(said, got && got.finished && got.finished.shelvesFull ? 'error' : undefined, {
           label: t('admin.undoMove'),
           run: async () => {
             try {

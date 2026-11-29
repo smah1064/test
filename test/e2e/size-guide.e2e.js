@@ -120,7 +120,7 @@ test('cart: clothing needs the size tick before ordering; a mug alone needs none
     await page.goto(`${srv.base}/cart`);
     await page.evaluate((list) => POD.setCart(list), [shirt, mug]);
     await page.goto(`${srv.base}/cart`);
-    await page.waitForFunction(() => document.querySelectorAll('[data-proof-for] .proof-short').length === 2, null, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelectorAll('[data-proof-for] .proof-line').length === 2, null, { timeout: 60000 });
     await page.waitForSelector('#size-ok:not([hidden])');
     assert.match(await page.textContent('#size-ok-list'), /Classic T-Shirt: M/);
     assert.ok(await page.$('#size-ok [data-size-guide="tshirt"]'), 'its guide at hand');

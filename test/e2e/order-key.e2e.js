@@ -232,8 +232,17 @@ test('a customer with no email: the shop\'s edit link (WhatsApp) opens the edito
   assert.match(await page.textContent('.revise-bar'), /Please make the text bigger/);
   await page.waitForFunction(() => window.__editor);
   await page.click('#add-to-cart');
-  await page.waitForURL((u) => new URL(u).pathname === '/', { timeout: 60000 });
-  assert.ok(dialogs.some((m) => /Sent!/.test(m)), JSON.stringify(dialogs));
+  // A card that stays, with the order's number, until the customer leaves it (QA #51: it was a quick alert and the
+  // home page, gone before it could be read).
+  await page.waitForSelector('dialog.revise-sent[open]', { timeout: 60000 });
+  const card = await page.textContent('dialog.revise-sent');
+  assert.match(card, /We got your new version/);
+  assert.ok(card.includes(String(o.number).replace(/^POD-/, '')), card);
+  assert.match(card, /Sent!/);
+  await page.waitForTimeout(1500);
+  assert.ok(await page.isVisible('dialog.revise-sent[open]'), 'still shown');
+  await page.click('dialog.revise-sent a');
+  await page.waitForURL((u) => new URL(u).pathname === '/', { timeout: 30000 });
   const after = (await (await fetch(`${srv.base}/api/orders/${o.id}?k=${o.key}`)).json()).items[0];
   assert.strictEqual(after.status, 'review');
   assert.notStrictEqual(after.designId, id);

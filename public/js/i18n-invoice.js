@@ -31,6 +31,7 @@ Object.assign(window.POD_STRINGS, {
   'invoice.email': ['Email', 'البريد'],
   'invoice.currency': ['All amounts are in Egyptian pounds (EGP).', 'كل المبالغ بالجنيه المصري.'],
   'invoice.thanks': ['Thank you for your order! Every piece was printed just for you.', 'شكرًا لطلبك! كل قطعة في الطلب ده اتطبعت مخصوص عشانك.'],
+  'invoice.thanks.make': ['Thank you for your order! Every piece was made just for you.', 'شكرًا لطلبك! كل قطعة في الطلب ده اتعملت مخصوص عشانك.'],
   'invoice.print': ['Print / Save as PDF', 'طباعة / حفظ PDF'],
   'invoice.backToOrder': ['Back to order', 'الرجوع للطلب'],
   // Opened without the order's key, or from an ended team link.

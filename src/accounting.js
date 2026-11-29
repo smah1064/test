@@ -292,12 +292,22 @@ function report({ orders, costs, expenses, settings, from, to }) {
   const inRange = (iso) => { const day = localDay(iso); return (!from || day >= from) && (!to || day <= to); };
   const defShip = (settings && settings.shippingCost) || 0;
   const rows = [];
+  const cancelledRows = []; // (listed apart in the file: QA #52)
   const byProduct = new Map();
-  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, paid: 0, unpaid: 0, missingCosts: 0, refunds: 0, cancelled: 0 };
+  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0 };
   for (const o of orders) {
     if (!inRange(o.createdAt)) continue;
     // A cancelled order is no sale (counted apart); a refund comes off what the order brought in (QA #9, 28 Nov).
-    if (o.cancelled) { t.cancelled++; continue; }
+    if (o.cancelled) {
+      t.cancelled++;
+      cancelledRows.push({ number: o.number, createdAt: o.createdAt, customer: (o.customer && o.customer.name) || '', total: o.total, paid: Boolean(o.payment && o.payment.status === 'paid'), refunded: round2((o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0)), reason: o.cancelled.reason || '' });
+      // Paid and then cancelled: what is still to be given back stays in sight until refunds reach it (QA #45).
+      if (o.payment && o.payment.status === 'paid') {
+        const back = (o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0);
+        if (o.total - back > 0.004) t.refundDue += o.total - back;
+      }
+      continue;
+    }
     const refunded = round2((o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0));
     let cost = 0;
     const share = discountShares(o);
@@ -348,7 +358,8 @@ function report({ orders, costs, expenses, settings, from, to }) {
   t.margin = t.revenue ? Math.round((t.grossProfit / t.revenue) * 1000) / 10 : 0;
   const products = [...byProduct.values()].map((p) => ({ ...p, profit: round2(p.sales - p.cost) })).sort((a, b) => b.sales - a.sales);
   rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return { from, to, totals: t, orders: rows, products, expenses: exp };
+  cancelledRows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { from, to, totals: t, orders: rows, cancelled: cancelledRows, products, expenses: exp };
 }
 
 /**
@@ -358,16 +369,20 @@ function report({ orders, costs, expenses, settings, from, to }) {
  */
 const CSV_WORDS = {
   en: {
-    orders: ['Order', 'Date', 'Customer', 'Status', 'Items', 'Products', 'Sales', 'Discount', 'Coupon', 'Shipping charged', 'Total', 'Item cost', 'Shipping cost', 'Profit'],
+    orders: ['Order', 'Date', 'Customer', 'Status', 'Items', 'Products', 'Sales', 'Discount', 'Coupon', 'Shipping charged', 'Total', 'Refunded', 'Item cost', 'Shipping cost', 'Profit'],
+    cancelled: ['Cancelled orders', 'Date', 'Customer', 'Total', 'Paid', 'Refunded', 'Reason'],
+    yes: 'yes', no: 'no', notPaid: 'not paid in time (cancelled by itself)',
     expenses: ['Expenses', 'Date', 'Category', 'Description', 'Amount'],
-    totals: { discounts: 'Discounts', revenue: 'Revenue', itemCost: 'Item cost', shippingCost: 'Shipping cost', grossProfit: 'Gross profit', expenses: 'Expenses', netProfit: 'Net profit' },
+    totals: { refunds: 'Refunds', cancelled: 'Cancelled orders', refundDue: 'Still to refund (cancelled and paid)', discounts: 'Discounts', revenue: 'Revenue', itemCost: 'Item cost', shippingCost: 'Shipping cost', grossProfit: 'Gross profit', expenses: 'Expenses', netProfit: 'Net profit' },
     status: { shipped: 'shipped', open: 'not shipped yet' },
     category: { materials: 'Materials & blanks', printing: 'Printing', shipping: 'Shipping', marketing: 'Marketing & ads', rent: 'Rent & bills', salaries: 'Salaries', equipment: 'Equipment', other: 'Other' },
   },
   ar: {
-    orders: ['الطلب', 'التاريخ', 'العميل', 'الحالة', 'عدد المنتجات', 'المنتجات', 'المبيعات', 'الخصم', 'الكوبون', 'الشحن اللي دفعه العميل', 'الإجمالي', 'تكلفة المنتجات والطباعة', 'تكلفة الشحن', 'الربح'],
+    orders: ['الطلب', 'التاريخ', 'العميل', 'الحالة', 'عدد المنتجات', 'المنتجات', 'المبيعات', 'الخصم', 'الكوبون', 'الشحن اللي دفعه العميل', 'الإجمالي', 'اللي اترجع', 'تكلفة المنتجات والطباعة', 'تكلفة الشحن', 'الربح'],
+    cancelled: ['الطلبات الملغية', 'التاريخ', 'العميل', 'الإجمالي', 'اتدفع', 'اللي اترجع', 'السبب'],
+    yes: 'أيوه', no: 'لأ', notPaid: 'ما اتدفعش في الميعاد (اتلغى لوحده)',
     expenses: ['المصروفات', 'التاريخ', 'النوع', 'الوصف', 'المبلغ'],
-    totals: { discounts: 'الخصومات', revenue: 'المبيعات (شامل الشحن)', itemCost: 'تكلفة المنتجات والطباعة', shippingCost: 'تكلفة الشحن', grossProfit: 'إجمالي الربح', expenses: 'المصروفات', netProfit: 'صافي الربح' },
+    totals: { refunds: 'المرتجعات', cancelled: 'الطلبات الملغية', refundDue: 'لسه هيترجع (ملغي ومدفوع)', discounts: 'الخصومات', revenue: 'المبيعات (شامل الشحن)', itemCost: 'تكلفة المنتجات والطباعة', shippingCost: 'تكلفة الشحن', grossProfit: 'إجمالي الربح', expenses: 'المصروفات', netProfit: 'صافي الربح' },
     status: { shipped: 'اتشحن', open: 'لسه ماتشحنش' },
     category: { materials: 'خامات ومنتجات', printing: 'طباعة', shipping: 'شحن', marketing: 'تسويق وإعلانات', rent: 'إيجار وفواتير', salaries: 'مرتبات', equipment: 'معدات', other: 'أخرى' },
   },
@@ -393,14 +408,21 @@ function reportCsv(r, nameOf, { lang = 'en' } = {}) {
   };
   const lines = [W.orders.map(q).join(',')];
   for (const o of r.orders) {
-    lines.push([o.number, localDay(o.createdAt), o.customer, W.status[o.status] || o.status, o.items.length, o.items.map((i) => productName(i.productName)).join(' + '), o.subtotal, o.discount, o.coupon || '', o.shipping, o.total, o.itemCost, o.shippingCost, o.profit].map(q).join(','));
+    lines.push([o.number, localDay(o.createdAt), o.customer, W.status[o.status] || o.status, o.items.length, o.items.map((i) => productName(i.productName)).join(' + '), o.subtotal, o.discount, o.coupon || '', o.shipping, o.total, o.refunded || 0, o.itemCost, o.shippingCost, o.profit].map(q).join(','));
+  }
+  // Cancelled orders: no sale, listed apart so the file can be checked without the dashboard (QA #52).
+  if ((r.cancelled || []).length) {
+    lines.push('');
+    lines.push(W.cancelled.map(q).join(','));
+    for (const c of r.cancelled) lines.push([c.number, localDay(c.createdAt), c.customer, c.total, c.paid ? W.yes : W.no, c.refunded, c.reason === 'notPaid' ? W.notPaid : c.reason].map(q).join(','));
   }
   lines.push('');
   lines.push(W.expenses.map(q).join(','));
   for (const e of r.expenses) lines.push(['', e.date, W.category[e.category] || e.category, e.description, e.amount].map(q).join(','));
   lines.push('');
   const t = r.totals;
-  for (const k of ['discounts', 'revenue', 'itemCost', 'shippingCost', 'grossProfit', 'expenses', 'netProfit']) lines.push([W.totals[k], t[k]].map(q).join(','));
+  // (Refunds said before the revenue they were taken off, so the "Total" column adds up to it. QA #52.)
+  for (const k of ['refunds', 'discounts', 'revenue', 'itemCost', 'shippingCost', 'grossProfit', 'expenses', 'netProfit', 'cancelled', ...(t.refundDue ? ['refundDue'] : [])]) lines.push([W.totals[k], t[k]].map(q).join(','));
   return '﻿' + lines.join('\r\n');
 }
 

@@ -186,7 +186,17 @@
       }
       /** Nothing printed in the order (plain glasses only): its steps have no printing (QA 28 Nov). */
       const allPlain = (o) => o.items.length > 0 && o.items.every((i) => i.kind === 'blank');
+      /** A cancelled order: said once, with no step, date or payment that promises work (QA #45). */
+      function cancelledHtml(o) {
+        const paid = o.payment && o.payment.status === 'paid' && showMoney();
+        const back = o.refunded > 0;
+        return `<section class="card track-card cancelled-card" aria-labelledby="track-h"><h2 id="track-h">${esc(t('order.cancelledTitle'))}</h2>
+          <p>${esc(t('order.cancelledText', { date: POD.date(o.cancelled.at) }))}</p>
+          ${paid ? `<p>${esc(back ? t('order.cancelledRefunded', { amount: money(o.refunded) }) : t('order.cancelledRefundSoon'))}</p>` : ''}</section>`;
+      }
       function timelineHtml(o) {
+        if (o.cancelled && !(o.payment && o.payment.status === 'expired')) return cancelledHtml(o);
+        if (o.cancelled) return '';
         let list = steps(o);
         const plainOrder = allPlain(o);
         if (plainOrder) {
@@ -203,7 +213,7 @@
               <li class="${s.done ? 'done' : ''}${s.current ? ' current' : ''}${list[i + 1] && list[i + 1].done ? ' lead' : ''}"${s.current ? ' aria-current="step"' : ''}>
                 <span class="track-dot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[plainOrder && s.step === 'production' ? 'preparing' : s.step]}</svg></span>
                 <span class="track-text">
-                  <span class="track-lbl">${esc(t(plainOrder && s.step === 'production' ? 'track.preparing' : 'track.' + s.step))}</span>
+                  <span class="track-lbl">${esc(POD.tMade(plainOrder && s.step === 'production' ? 'track.preparing' : 'track.' + s.step, {}, madeOrder(o)))}</span>
                   <span class="track-when">${s.at ? esc(POD.date(s.at)) : s.done ? '' : s.step === 'delivered' && dueDay(o) ? esc(t('track.expected', { date: POD.day(dueDay(o)) })) : esc(t('track.pending'))}</span>
                 </span>
               </li>`).join('')}
@@ -223,8 +233,10 @@
           if (step === 'placed' && o.items.length && o.items.every((i) => i.kind === 'blank')) return t('track.placed.hintStock');
           if (step === 'production' && o.items.length && o.items.every((i) => i.kind === 'blank')) return t('track.preparing.hint');
         }
-        return t('track.' + step + '.hint');
+        return POD.tMade('track.' + step + '.hint', {}, madeOrder(o));
       }
+      /** Something in it is engraved, laser-cut or CNC: the neutral words, right for its printed pieces too (QA #4). */
+      function madeOrder(o) { return (o.items || []).some((it) => POD.isMade(it)); }
       function shipmentHtml(o) {
         const s = o.shipment;
         if (!s || !(s.courier || s.trackingNumber || s.trackingUrl || s.eta || s.deliveredAt)) return '';
@@ -290,20 +302,36 @@
        * Paid in advance and not paid yet (launch; QA #24 / #30): what to pay, how, to where and by when, with the order
        * number to write on the transfer; then "I've paid" (with the transfer's reference). Once said: being checked.
        */
+      /**
+       * Paying in advance by transfer, in the states the owner approved (28 Nov, QA #30): waiting for the transfer
+       * (where to send it, a screenshot of it), part received (the rest), not found yet, being checked, paid (and any
+       * extra kept as credit), cancelled after the hold. The first thing in the thank-you card, and at the top after.
+       */
       function prepayBox(o) {
         const p = o.payment || {};
-        if (!p.method || p.method === 'cod' || p.status === 'paid' || o.cancelled) return '';
-        if (p.status === 'checking') return `<div class="pay-box pay-box-ok" data-prepay-box><strong>${esc(t('pay.checking'))}</strong><span>${esc(t('pay.checkingText'))}</span></div>`;
-        // (Calm, not a red warning: the owner's decision for paying in advance, 26 Nov.)
-        return `<div class="pay-box pay-box-ok" data-prepay-box>
-          <strong>${esc(t('pay.payNow', { amount: money(p.amount != null ? p.amount : o.total), way: t('pay.way.' + p.method) }))}</strong>
-          <span>${esc(t('pay.sendTo'))} <bdi dir="ltr"><b>${esc(p.payTo || '')}</b></bdi></span>
-          <span>${esc(t('pay.writeOrder', { n: POD.orderNo(o.number) }))}</span>
-          ${p.dueAt ? `<span class="muted">${esc(t('pay.payBy', { date: POD.date(p.dueAt) }))}</span>` : ''}
-          <label class="small" for="pay-ref">${esc(t('pay.refLabel'))}</label>
-          <input type="text" id="pay-ref" maxlength="80" dir="ltr" autocomplete="off">
-          <button class="btn btn-primary" type="button" data-paid-claim>${esc(t('pay.iPaid'))}</button>
-        </div>`;
+        if (!p.method || p.method === 'cod') return '';
+        const h = POD.num(p.holdHours || 24);
+        // (One transfer card: both the wallet number and the InstaPay address, whichever the shop has set.)
+        const all = p.payToAll && (p.payToAll.wallet || p.payToAll.instapay) ? Object.entries(p.payToAll) : [[p.method, p.payTo]];
+        const to = `<span class="pm-to">${all.map(([k, v]) => `<span class="pm-to-line"><span class="muted">${esc(t('pay.way.' + k))}:</span> <bdi dir="ltr"><b>${esc(v || '')}</b></bdi></span>`).join('')}</span>`;
+        const upload = (again) => `<span class="pm-up"><input type="file" accept="image/*" id="pay-shot" hidden><button class="btn" type="button" data-pay-pick>${esc(t('pay.pick'))}</button><span class="pm-picked muted small" id="pay-picked"></span><button class="btn btn-primary" type="button" data-pay-send disabled>${esc(t(again ? 'pay.sentRest' : 'pay.sent'))}</button></span>`;
+        if (p.status === 'paid') {
+          return `<div class="pay-state paid" data-prepay-box><h3>✓ ${esc(t('pay.paidTransfer', { amount: money(p.amount) }))}</h3>${p.extra > 0 ? `<p>${esc(t('pay.extraCredit', { sent: money(p.received), extra: money(p.extra) }))}</p>` : ''}<p>${esc(t('pay.printingSoon'))}</p></div>`;
+        }
+        if (o.cancelled || p.status === 'expired') {
+          if (p.status !== 'expired') return '';
+          return `<div class="pay-state off" data-prepay-box><h3>${esc(t('pay.expiredTitle'))}</h3><p>${esc(t('pay.expiredText', { h }))}</p>${p.toCredit ? `<p>${esc(t('pay.expiredCredit', { amount: money(p.toCredit) }))}</p>` : ''}<span class="pm-ref"><button type="button" class="btn btn-primary" data-act="reorder">${esc(t('pay.orderAgain'))}</button></span></div>`;
+        }
+        if (p.notFound) {
+          return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.notFoundTitle'))}</h3><p>${esc(t('pay.notFoundText', { amount: money(p.left || p.amount) }))}</p><ol><li>${esc(t('pay.numberTo'))} ${to}</li><li>${esc(t('pay.upload'))} ${upload(false)}</li></ol><p class="small">${esc(t('pay.stillHeld', { h }))}</p></div>`;
+        }
+        if (p.status === 'partial') {
+          return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.partialTitle', { got: money(p.received), left: money(p.left) }))}</h3><ol><li>${esc(t('pay.sendRest'))} ${to}</li><li>${esc(t('pay.uploadSecond'))} ${upload(true)}</li></ol><p class="small">${esc(t('pay.partialHold', { h }))}${p.dueAt ? ` ${esc(t('pay.payBy', { date: POD.date(p.dueAt) }))}` : ''}</p></div>`;
+        }
+        if (p.status === 'checking') {
+          return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.checking'))}</h3><p>${esc(t('pay.checkingHours'))}</p><p class="small">${esc(t('pay.anotherShot'))} ${upload(false)}</p></div>`;
+        }
+        return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.waitingFor', { amount: money(p.amount != null ? p.amount : o.total) }))}</h3><ol><li>${esc(t('pay.sendBy'))} ${to}</li><li>${esc(t('pay.upload'))} ${upload(false)}</li></ol><p class="small">${esc(t('pay.held', { h }))} ${esc(t('pay.checkingHours'))}${p.dueAt ? ` ${esc(t('pay.payBy', { date: POD.date(p.dueAt) }))}` : ''}</p></div>`;
       }
       function shownStatus(o) {
         if (o.status === 'in_review' && o.items.some((i) => i.status === 'awaiting_approval' || i.status === 'changes_requested')) return 'waiting_you';
@@ -348,10 +376,14 @@
           .replace('\u2064', () => place);
         const delivered = o.status === 'delivered' || Boolean(o.shipment && o.shipment.deliveredAt);
         // The promised day (express or standard), shown at the top until the order is delivered.
-        const arrives = o.delivery && dueDay(o) && !delivered
-          ? `<p class="dlv-top">🚚 ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard'), date: POD.day(dueDay(o)) }))}</p>` : '';
+        const speedWord = o.delivery ? t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard') : '';
+        const arrives = o.delivery && o.delivery.afterPayment && !o.cancelled
+          ? `<p class="dlv-top">🚚 ${esc(t('delivery.afterPayment', { speed: speedWord, n: POD.num(o.delivery.days || 5) }))}</p>`
+          : o.delivery && dueDay(o) && !delivered
+            ? `<p class="dlv-top">🚚 ${esc(t('delivery.line', { speed: speedWord, date: POD.day(dueDay(o)) }))}</p>` : '';
         const isNew = !team && Boolean(params.get('new'));
         const money$ = showMoney();
+        const payBox = money$ && !team ? prepayBox(o) : '';
         content.innerHTML = `
           ${team ? teamBanner(o) : ''}
           <div class="page-head">
@@ -359,6 +391,7 @@
             <section class="card placed" aria-labelledby="placed-h">
               <h2 id="placed-h">${esc(t('order.placedTitle'))}</h2>
               <p class="placed-sum"><strong>${esc(t('order.title', { n: POD.orderNo(o.number) }))}</strong>${money$ ? `<span>${esc(t('checkout.total'))}: <b>${esc(money(o.total))}</b></span>` : ''}</p>
+              ${payBox}
               ${arrives}
               <p>${esc(t('order.keepLink'))}</p>
               <div class="placed-actions">
@@ -371,6 +404,7 @@
             <p class="muted">${esc(listed(allPlain(o)
               ? POD.plural('order.metaPlain', o.items.length, { status: shownStatus(o) === 'in_production' ? t('track.preparing') : t('order.' + shownStatus(o)), date: placedOn(o.createdAt) })
               : POD.tMade(`order.meta.${POD.pluralForm(o.items.length)}`, { status: t('order.' + shownStatus(o)), date: placedOn(o.createdAt), n: POD.num(o.items.length) }, o.items.some((it) => POD.isMade(it)))))}</p>
+            ${isNew ? '' : payBox}
             ${isNew || o.cancelled ? '' : arrives}
             ${o.refunded > 0 ? `<p class="notice" data-refunded>${esc(t('order.refunded', { amount: POD.money(o.refunded) }))}</p>` : ''}
             ${team ? (money$ ? `<div class="order-actions"><a class="btn" href="/invoice?id=${encodeURIComponent(o.id)}&team=${encodeURIComponent(team)}">${esc(t('track.invoice'))}</a></div>` : '') : `
@@ -396,7 +430,7 @@
               const pieces = PODAftercare.pieces(item);
               // Plain items: no print side, "3 pieces", and prepared rather than printed (QA 28 Nov).
               const plain = item.kind === 'blank';
-              const label = plain && ['queued', 'printing'].includes(status) ? 'item.preparing' : plain && status === 'printed' ? 'item.ready' : 'item.' + status;
+              const label = o.cancelled ? 'item.cancelled' : plain && ['queued', 'printing'].includes(status) ? 'item.preparing' : plain && status === 'printed' ? 'item.ready' : 'item.' + status;
               return `
               <div class="cart-item">
                 ${pic ? `<img src="${esc(pic)}" alt="">` : '<span></span>'}
@@ -405,9 +439,9 @@
                   <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : esc((item.sides || []).map((s) => tr(s.name)).join(' + '))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
                   ${breakdown ? PODAftercare.qtyHtml(item) : ''}
                   <div class="status-label st-${esc(status)}" style="margin-top:10px">${esc(POD.tMade(label, null, item))}</div>
-                  ${delivered ? '' : proofStateHtml(item)}
+                  ${delivered || o.cancelled ? '' : proofStateHtml(item)}
                   ${approvalHtml(item)}
-                  <div class="status-steps">${itemSteps.map((s, k) => `<div class="${k <= reached ? 'done' : ''}" title="${esc(POD.tMade(plain && s === 'queued' ? 'item.preparing' : plain && s === 'printed' ? 'item.ready' : 'item.' + s, null, item))}"></div>`).join('')}</div>
+                  <div class="status-steps"${o.cancelled ? ' hidden' : ''}>${itemSteps.map((s, k) => `<div class="${k <= reached ? 'done' : ''}" title="${esc(POD.tMade(plain && s === 'queued' ? 'item.preparing' : plain && s === 'printed' ? 'item.ready' : 'item.' + s, null, item))}"></div>`).join('')}</div>
                   ${o.items.length > 1 && !team ? `<button class="btn btn-sm reo-one" type="button" data-act="reorder-item" data-item="${esc(item.id)}"${reo.busy ? ' disabled' : ''}>${esc(t('track.reorderItem'))}</button>` : ''}
                 </div>
                 <div class="price">${money$ ? `${esc(money(item.price))}${pieces > 1 && item.unitPrice && POD.packCopies(item.quantities) == null ? `<div class="qty-each">${esc(t('qty.each', { price: money(item.unitPrice) }))}</div>` : ''}` : ''}</div>
@@ -420,9 +454,8 @@
             ${o.discount || o.coupon ? `<div class="line discount-line"><span>${esc(t('coupon.discount'))} <bdi dir="ltr">${esc(o.coupon || '')}</bdi></span><span>${o.discount ? '-' + esc(money(o.discount)) : esc(t('coupon.freeShipping'))}</span></div>` : ''}
             ${shippingLines(o)}
             <div class="line total"><span>${esc(t('checkout.total'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
-            ${o.delivery && dueDay(o) && !delivered ? `<p class="dlv-expected">🚚 ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
-            ${money$ && !team ? prepayBox(o) : ''}
-            ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered ? `<div class="pay-box${POD.payment.prepayOnly ? ' pay-box-ok' : ''}"><strong>${esc(t('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(t('checkout.codText'))}</span></div>` : ''}
+            ${o.delivery && dueDay(o) && !delivered && !o.cancelled ? `<p class="dlv-expected">🚚 ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
+            ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered && !o.cancelled ? `<div class="pay-box${POD.payment.prepayOnly ? ' pay-box-ok' : ''}"><strong>${esc(t('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(t('checkout.codText'))}</span></div>` : ''}
             <p class="muted small" style="margin-bottom:0;overflow-wrap:anywhere">${deliverTo}</p>
           </div>
           ${POD.payment.prepayOnly && !team ? guaranteeHtml(o) : ''}
@@ -634,18 +667,35 @@
           add.disabled = !picking.size;
         }
       });
-      // "I've paid" (paid in advance, QA #24 / #30): said with the transfer's reference; the team checks and marks it paid.
+      // The transfer's screenshot (owner, 28 Nov: QA #30): chosen, then sent with "I have sent it".
+      content.addEventListener('click', (e) => {
+        if (team) return;
+        if (e.target.closest('[data-pay-pick]')) { const f = document.getElementById('pay-shot'); if (f) f.click(); }
+      });
+      content.addEventListener('change', (e) => {
+        if (e.target.id !== 'pay-shot') return;
+        const f = e.target.files && e.target.files[0];
+        const send = content.querySelector('[data-pay-send]');
+        const label = document.getElementById('pay-picked');
+        if (label) label.textContent = f ? f.name : '';
+        if (send) send.disabled = !f;
+      });
       content.addEventListener('click', async (e) => {
-        const paid = e.target.closest('[data-paid-claim]');
-        if (!paid || team) return;
-        paid.disabled = true;
+        const send = e.target.closest('[data-pay-send]');
+        if (!send || team) return;
+        const f = (document.getElementById('pay-shot') || {}).files && document.getElementById('pay-shot').files[0];
+        if (!f) return;
+        if (f.size > 12 * 1024 * 1024) return POD.toast(t('pay.tooBig'), 'error');
+        send.disabled = true;
         try {
-          const ref = (document.getElementById('pay-ref') || {}).value || '';
-          order = await POD.api('/api/orders/' + encodeURIComponent(orderId) + '/paid', { method: 'POST', headers: { 'Content-Type': 'application/json', ...POD.orderHeaders(key) }, body: JSON.stringify({ reference: ref }) });
+          const res = await fetch('/api/orders/' + encodeURIComponent(orderId) + '/proof', { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream', 'x-lang': POD.lang, ...POD.orderHeaders(key) }, body: f });
+          const body = await res.json().catch(() => null);
+          if (!res.ok) throw new Error((body && body.error) || t('msg.requestFailed', { status: res.status }));
+          order = body;
           POD.toast(t('pay.thanks'));
           render();
         } catch (err) {
-          paid.disabled = false;
+          send.disabled = false;
           POD.toast(err.message, 'error');
         }
       });

@@ -2254,3 +2254,101 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
   [dir="rtl"] table.acc-table th:first-child, [dir="rtl"] table.acc-table td:first-child { box-shadow: -6px 0 8px -8px rgba(0, 0, 0, .35); }
 }
 .cp-limits { margin: 4px 0 12px; } .cp-limits > summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; align-items: center; } .cp-limits[open] > summary { margin-bottom: 8px; }
+/* The transfer's state on the order page (owner's approved screens, 28 Nov: QA #30). */
+.pay-state { margin: 10px 0; padding: 14px 16px; border: 1px solid #f3d38a; border-inline-start-width: 4px; border-radius: 12px; background: #fffaf0; }
+.pay-state h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.5; }
+.pay-state p { margin: 6px 0 0; line-height: 1.6; }
+.pay-state ol { margin: 6px 0 0; padding-inline-start: 20px; display: grid; gap: 10px; line-height: 1.6; }
+.pay-state.paid { border-color: #9fd8b3; background: #f2fbf5; }
+.pay-state.paid h3 { color: #15803d; }
+.pay-state.off { border-color: var(--line); background: #f4f5f7; }
+.pm-to { display: inline-block; margin-inline-start: 4px; }
+.pm-up { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.pm-up .btn { min-height: 44px; }
+.pm-picked { overflow-wrap: anywhere; }
+.pm-ref { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+/* The transfer box in the order's panel (owner's approved screens, QA #30). */
+.dpay { margin: 0 0 12px; padding: 12px 14px; border: 1px solid #f3d38a; border-inline-start-width: 4px; border-radius: 10px; background: #fffaf0; }
+.dpay p { margin: 4px 0; }
+.dpay-paid { border-color: #9fd8b3; background: #f2fbf5; }
+.dpay-paid > b { color: #15803d; }
+.dpay-off { border-color: var(--line); background: #f4f5f7; }
+.dpay-shots { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.dpay-shot { display: grid; gap: 2px; justify-items: center; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: zoom-in; }
+.dpay-shot img { width: 72px; height: 110px; object-fit: cover; border-radius: 4px; background: #eef0f3; }
+.dpay-amount { margin-top: 8px; }
+.dpay-amount label { display: block; font-weight: 700; margin-bottom: 4px; }
+.dpay-amount input { width: 140px; }
+.dpay-hint { margin: 6px 0; color: var(--ink-2); }
+.dpay-btns { gap: 8px; flex-wrap: wrap; }
+.dpay-lines { margin: 6px 0 0; padding-inline-start: 18px; }
+.pill.pay-check { background: #fff1d6; color: #8a5300; }
+.pill.pay-off { background: #eef0f3; color: var(--ink-2); }
+/* "Waiting for payment" in the queue: the order's facts get the room, the button its own size (it was squeezed). */
+.pay-row { display: flex; gap: 10px 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 8px; }
+.pay-row-main { flex: 1 1 220px; min-width: 0; }
+.pay-row .btn { flex: none; }
+.pm-to { display: grid; gap: 2px; margin: 4px 0; } .pm-to-line { display: block; }
+/* Checkout, paying in advance (owner's approved checkout, QA #30). */
+.pay-pick { margin-top: 10px; }
+.pay-pick .dlv-opt { align-items: center; }
+.pay-nocancel { margin: 6px 0 0; color: var(--ink-2); }
+.pay-nocancel[hidden], .pay-pick [hidden] { display: none; }
+.credit-line span:last-child { color: #15803d; font-weight: 700; }
+/* The customer's wallet on the account page (QA #30). */
+.acct-wallet { margin: 0 0 14px; padding: 16px; display: grid; gap: 6px; }
+.acct-wallet h2 { margin: 0; font-size: 18px; }
+.acct-wallet .wallet-balance { margin: 0; font-size: 26px; font-weight: 800; }
+.wallet-lines { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.wallet-lines li { border-top: 1px solid var(--line); padding-top: 8px; display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; }
+.wallet-lines b { white-space: nowrap; }
+.wallet-lines b.pos { color: #15803d; }
+.cu-wallet { margin-top: 6px; } .cu-wallet summary { cursor: pointer; font-weight: 700; color: #15803d; } .cu-wallet ul { margin: 4px 0 0; padding-inline-start: 18px; }
+
+/* ==========================================================================
+   Home headline: the coloured phrase stays whole (owner's go 29 Nov)
+   «صمّمها. اطبعها. وفرّح بيها.»: on phones a little wider than 360 px (a Pixel 7 is 412) «وفرّح» fitted on the
+   first line and «بيها.» was left alone on the second. As one inline block the phrase moves to the next line
+   together when it does not fit, and still wraps inside itself on a screen too narrow for it.
+   Measured in test/e2e/home-headline.e2e.js.
+   ========================================================================== */
+.hm-hero h1 em { display: inline-block; }
+/* (end of Home headline: the coloured phrase stays whole) */
+/* The tick in a dialog (cancel: made pieces back on the shelf, QA #50). */
+.ask-form .ask-check { margin: 10px 0 4px; min-height: 44px; align-items: flex-start; } .ask-form .ask-check input { margin-top: 3px; flex: none; }
+/* "We got your new version" after sending from another phone or browser (QA #51). */
+dialog.revise-sent { max-width: min(420px, calc(100vw - 32px)); border: 0; border-radius: 16px; padding: 22px 20px; text-align: center; box-shadow: 0 18px 50px rgba(0, 0, 0, .25); }
+dialog.revise-sent::backdrop { background: rgba(15, 20, 30, .45); }
+dialog.revise-sent h2 { margin: 0 0 6px; font-size: 20px; } dialog.revise-sent p { margin: 6px 0 14px; line-height: 1.6; }
+dialog.revise-sent .revise-sent-no { font-weight: 700; } dialog.revise-sent .btn { min-height: 44px; display: inline-flex; align-items: center; }
+/* Keeping an order's items together (owner's design, 28 Nov: QA #42): the order's progress and shelf on each row,
+   a job at a printing house, and "Gather and ship orders" as a list of orders (green complete, amber waiting). */
+.pill.ord-tag { background: #eef2ff; color: #3730a3; white-space: normal; }
+.pill.ord-tag.is-complete { background: #e7f6ec; color: #15803d; }
+.pill.house-away { background: #f1ecff; color: #5b21b6; }
+.house-line { margin: 6px 0 2px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gather-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.gather-head h2 { margin-bottom: 4px; }
+.gather-card { padding: 14px 16px; border-inline-start: 4px solid #f3d38a; background: #fffaf0; margin-bottom: 10px; display: grid; gap: 6px; }
+.gather-card.is-complete { border-inline-start-color: #22a05a; background: #f2fbf5; }
+.gather-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pill.gather-ok { background: #d9f2e1; color: #15803d; } .pill.gather-wait { background: #fff1d6; color: #8a5300; }
+.pill.gather-shelf { background: #1f2937; color: #fff; font-weight: 800; }
+.gather-items { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
+.gather-items li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.gather-items img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #fff; border: 1px solid var(--line); flex: none; }
+.gather-item-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.gather-ok-mark { color: #15803d; font-weight: 700; white-space: nowrap; }
+.gather-btns { gap: 8px; flex-wrap: wrap; } .gather-btns .btn { min-height: 44px; }
+.gather-wait-line { margin: 2px 0 0; color: #8a5300; line-height: 1.6; }
+.notice.shelves-full, .notice.shelf-empty { margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+dialog.pack-list { max-width: min(520px, calc(100vw - 32px)); border: 0; border-radius: 14px; padding: 20px; }
+dialog.pack-list h2 { margin: 0 0 4px; font-size: 20px; } .pack-to { margin: 10px 0; line-height: 1.6; }
+.pack-items { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; } .pack-items .check { min-height: 44px; font-size: 15px; }
+.pack-btns { gap: 8px; flex-wrap: wrap; }
+@media print {
+  body.printing-pack > *:not(dialog.pack-list) { display: none !important; }
+  body.printing-pack dialog.pack-list { position: static; box-shadow: none; max-width: none; }
+  body.printing-pack dialog.pack-list::backdrop { display: none; }
+  body.printing-pack .pack-btns { display: none; }
+}

@@ -156,7 +156,9 @@
         <div id="current"></div>
         <h2 style="font-size:18px;margin-top:28px" data-i18n="admin.upNext"></h2>
         <div class="queue-list" id="up-next"></div>
-        <h2 style="font-size:18px;margin-top:28px" data-i18n="admin.toShip"></h2>
+        <!-- Gather and ship orders: orders, not items, with their shelf (owner's design, QA #42) -->
+        <div class="gather-head"><h2 style="font-size:18px;margin-top:28px" data-i18n="gather.title"></h2><span class="muted small" id="shelves-info"></span></div>
+        <div id="gather-notes"></div>
         <div class="queue-list" id="to-ship"></div>
       </section>
 
@@ -282,7 +284,7 @@
             <div><strong data-i18n="dlvp.title"></strong><br><span class="muted small" data-i18n="dlvp.help"></span></div>
             <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
               <div class="field"><label for="dlvp-flat" data-i18n="dlvp.flat"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-flat" data-num data-need data-min="0" data-max="2000" style="width:110px" dir="ltr"></div>
-              <div class="field"><label for="dlvp-free" data-i18n="dlvp.freeOver"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-free" data-num data-need data-min="0" data-max="100000" style="width:110px" dir="ltr"></div>
+              <div class="field"><label for="dlvp-free" data-i18n="dlvp.freeOver"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-free" data-num data-need data-need-msg="dlvp.freeEmpty" data-min="0" data-max="100000" style="width:110px" dir="ltr" aria-describedby="dlvp-free-hint"><span class="muted small" id="dlvp-free-hint" data-i18n="dlvp.freeHint"></span></div>
               <div class="field"><label for="dlvp-express" data-i18n="dlvp.express"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-express" data-num data-need data-min="0" data-max="2000" style="width:110px" dir="ltr"></div>
               <button class="btn btn-sm" id="dlvp-save" data-i18n="houses.save"></button>
             </div>
@@ -390,6 +392,7 @@
       </section>
 
       <section id="tab-orders" hidden>
+        <p class="notice pay-line" id="pay-line" hidden></p>
         <div id="order-filters"></div>
         <div class="card orders-card" style="overflow-x:auto">
           <table class="orders">

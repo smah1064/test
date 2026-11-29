@@ -329,10 +329,12 @@
         ]);
         const sold = new Set((catalog.products || []).map((p) => p.id));
         const picks = TRY_DESIGNS.filter((pid) => sold.has(pid) && pics[pid] && pics[pid].file && pics[pid].design);
-        const designs = await Promise.all(picks.map((pid) => fetch(`/api/library/${encodeURIComponent(pics[pid].design)}`)
-          .then((r) => (r.ok ? r.json() : null)).catch(() => null)));
-        return picks.map((pid, i) => {
-          const d = designs[i];
+        // (One request for all of them, answered with the ones offered: a hidden design is left out, not asked for. QA #48.)
+        const ids = [...new Set(picks.map((pid) => pics[pid].design))];
+        const got = ids.length ? await fetch(`/api/library?ids=${ids.map(encodeURIComponent).join(',')}`).then((r) => (r.ok ? r.json() : { designs: [] })) : { designs: [] };
+        const byId = new Map((got.designs || []).map((d) => [d.id, d]));
+        return picks.map((pid) => {
+          const d = byId.get(pics[pid].design);
           return d && d.name ? { id: d.id, name: d.name, product: pid, file: pics[pid].file, href: `/design?id=${encodeURIComponent(d.id)}&product=${encodeURIComponent(pid)}` } : null;
         }).filter(Boolean);
       })().catch(() => {

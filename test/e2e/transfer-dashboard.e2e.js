@@ -1,0 +1,85 @@
+'use strict';
+
+// The owner's dashboard side of transfers (28 Nov, QA #30): the screenshot in the order's payment box, the amount
+// received with what it will do said under it, a second confirmation, part and full payments; the queue opens the
+// box instead of a one-click "received"; the payments line above All orders.
+const test = require('node:test');
+const assert = require('node:assert');
+const sharp = require('sharp');
+const { loadPlaywright, startServer } = require('./helpers');
+
+let srv;
+let browser;
+const post = (url, body, headers = {}) => fetch(srv.base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+const png = (w, h, bg = '#c03') => sharp({ create: { width: w, height: h, channels: 4, background: bg } }).png().toBuffer();
+
+async function placeOrder() {
+  const c = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi' }] } } } })).json();
+  for (const f of c.files) {
+    await fetch(`${srv.base}/api/designs/${c.id}/files/${f}`, { method: 'PUT', headers: { 'x-upload-token': c.uploadToken }, body: f.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : f.includes('print') ? await png(2590, 1049) : await png(60, 72) });
+  }
+  await fetch(`${srv.base}/api/designs/${c.id}/complete`, { method: 'POST', headers: { 'x-upload-token': c.uploadToken } });
+  const q = await (await post('/api/cart/quote', { designIds: [c.id] })).json();
+  const proof = await (await fetch(`${srv.base}/api/designs/${c.id}/proof`)).json();
+  const r = await post('/api/orders', { customer: { name: 'Mona', phone: '01098765432', governorate: 'cairo', city: 'Nasr', address: '1 St' }, designIds: [c.id], expectedTotal: q.total, approvals: { [c.id]: { proofHash: proof.proofHash } }, payWith: 'wallet' });
+  assert.strictEqual(r.status, 201, await r.clone().text());
+  return r.json();
+}
+
+test.before(async () => {
+  srv = await startServer({ prepayOnly: true });
+  browser = await loadPlaywright().chromium.launch();
+});
+test.after(async () => {
+  if (browser) await browser.close();
+  if (srv) await srv.close();
+});
+
+test('the payment box: screenshot, amount, what it will do, confirm; part then full', { timeout: 150000 }, async () => {
+  const o = await placeOrder();
+  // The customer sends a screenshot.
+  const up = await fetch(`${srv.base}/api/orders/${o.id}/proof?k=${o.key}`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: await png(300, 500, '#8a8') });
+  assert.strictEqual(up.status, 200);
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'en'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  try {
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#dash:not([hidden])');
+    // The queue: "Check the payment" opens the order's box (no one-click "received").
+    await page.waitForSelector(`[data-pay-open="${o.id}"]`);
+    assert.strictEqual(await page.locator('[data-pay-received]').count(), 0);
+    await page.click(`[data-pay-open="${o.id}"]`);
+    await page.waitForSelector(`[data-dpay="${o.id}"]`);
+    // The payments line above the list.
+    assert.match(await page.textContent('#pay-line'), /1 transfer to check/);
+    // The screenshot is shown (fetched with the sign-in).
+    await page.waitForFunction((id) => { const i = document.querySelector(`[data-dpay="${id}"] img[data-proof-src]`); return i && i.src && i.naturalWidth > 0; }, o.id, { timeout: 10000 });
+    assert.match(await page.textContent(`[data-dpay="${o.id}"]`), /a transfer is waiting for your check/);
+    // Less than due: said before pressing; confirmed; recorded.
+    const half = Math.round(o.total / 2);
+    await page.fill(`#dpay-amt-${o.id}`, String(half));
+    assert.match(await page.textContent(`[data-dpay-hint="${o.id}"]`), /Less than due/);
+    assert.match(await page.textContent(`[data-dpay-record="${o.id}"]`), /Received EGP/);
+    await page.click(`[data-dpay-record="${o.id}"]`);
+    await page.waitForSelector('dialog.ask-form[open]');
+    assert.match(await page.textContent('dialog.ask-form'), /cannot be changed after you confirm/);
+    await page.click('dialog.ask-form button[type=submit]');
+    await page.waitForFunction((id) => /received, .* left/.test(document.querySelector(`[data-dpay="${id}"]`).textContent), o.id, { timeout: 10000 });
+    // The rest: paid, who confirmed it.
+    await page.fill(`#dpay-amt-${o.id}`, String(o.total - half));
+    assert.match(await page.textContent(`[data-dpay-hint="${o.id}"]`), /Full amount/);
+    await page.click(`[data-dpay-record="${o.id}"]`);
+    await page.click('dialog.ask-form button[type=submit]');
+    await page.waitForSelector(`[data-dpay="${o.id}"].dpay-paid`);
+    assert.match(await page.textContent(`[data-dpay="${o.id}"]`), /Paid EGP.{1,3}325 by transfer|Paid .* by transfer/);
+    assert.match(await page.textContent(`[data-dpay="${o.id}"]`), /confirmed by/);
+    assert.deepStrictEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
