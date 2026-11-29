@@ -241,7 +241,8 @@ test('names the owner or a customer typed keep their direction: "Print Co.", "ع
   assert.match(ADMIN, /\$\{esc\(isolate\(h\.name\)\)\}\$\{h\.id === def/);
   const line = grab(ADMIN, /const line = \(v\) => [^\n]+;/, 'line', { esc });
   assert.strictEqual(line('=SUM(A1)'), '<bdi dir="auto">=SUM(A1)</bdi>');
-  assert.match(ADMIN, /<td class="acc-exp-desc">\$\{line\(e\.description\)\}<\/td>/);
+  // (Then, when it was paid from a place of the cash book, that place under it.)
+  assert.match(ADMIN, /<td class="acc-exp-desc">\$\{line\(e\.description\)\}\$\{e\.placeId/);
   assert.match(ADMIN, /\$\{c\.note \? `<div class="muted small">\$\{line\(c\.note\)\}<\/div>` : ''\}/);
   assert.match(ADMIN, /<strong>\$\{line\(h\.name\)\}<\/strong>/);
   assert.match(ADMIN, /\$\{h\.notes \? `<div class="muted small">\$\{line\(h\.notes\)\}<\/div>` : ''\}/);
@@ -260,7 +261,7 @@ test('"Add an expense" is a form card with inner space like the others; descript
   assert.match(HTML, /<form class="card acc-exp-form" id="acc-exp-form">/);
   // An empty amount box isn't red before the admin tries to send it (nor right after an expense is added).
   assert.match(HTML, /#dash input\[data-num\]:not\(\[required\]\):invalid, #dash input\[data-num\]\[required\]:user-invalid \{ border-color: var\(--bad\); \}/);
-  assert.match(ADMIN, /\$\('acc-exp-form'\)\.reset\(\);\s*\[\$\('exp-date'\)\.value, \$\('exp-cat'\)\.value\] = keep;/);
+  assert.match(ADMIN, /\$\('acc-exp-form'\)\.reset\(\);\s*\[\$\('exp-date'\)\.value, \$\('exp-cat'\)\.value, \$\('exp-place'\)\.value\] = keep;/);
 });
 
 // ---------- 7. Custom dates the wrong way round ----------

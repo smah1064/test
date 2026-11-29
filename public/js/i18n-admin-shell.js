@@ -21,6 +21,15 @@ Object.assign(window.POD_STRINGS, {
   'sh.libraryShort': ['Designs', 'التصميمات'],
   'sh.accounts': ['Accounts', 'الحسابات'],
   'sh.coupons': ['Coupons', 'الكوبونات'],
+  'sh.parties': ['Suppliers and printing houses', 'الموردين والمطابع'],
+  'sh.cash': ['Cash and banks', 'الخزنة والبنوك'],
+  // An expense in Accounts: where it was paid from (the cash book's places; optional).
+  'acc.paidFrom': ['Paid from', 'اتدفع من'],
+  'acc.paidFromNone': ['Not said', 'مش محدد'],
+  'acc.paidFromShort': ['Paid from {place}', 'اتدفع من {place}'],
+  // A customer's payment confirmed / a refund: which place of the cash book (the finance panel).
+  'dpay.arrivedIn': ['Arrived in', 'الفلوس وصلت فين'],
+  'ord.refundFrom': ['Paid back from', 'اترجعت منين'],
   'sh.approvals': ['Approvals', 'الموافقات'],
   'sh.myRequests': ['My requests', 'طلباتي للموافقة'],
   'sh.staff': ['Team and roles', 'الفريق والصلاحيات'],

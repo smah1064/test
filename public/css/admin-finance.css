@@ -1,0 +1,196 @@
+/*
+ * The finance panel, phase 1 (owner's plan, 29 Nov 2026): «الموردين والمطابع» and «الخزنة والبنوك», drawn by
+ * public/js/admin-finance.js as in the approved mock-ups. The shared parts come from admin-shell.css (.na-toolbar,
+ * .na-chips, .na-list / .na-row, .na-tag, .na-num, .na-card, .na-form, .na-savebar, .na-note); only what is new is
+ * here, every rule under .fin (the screens), .fin-dlg (their dialogs) or the dashboard's own ids.
+ */
+.fin { padding-bottom: 24px; }
+.fin .btn:has(> svg), .fin-dlg .btn:has(> svg) { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fin .btn > svg, .fin-dlg .btn > svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.fin-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.fin-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; }
+.fin-tiles { margin-bottom: 14px; }
+.fin .na-num.bad b { color: #b42318; } .fin .na-num.warn b { color: #8a5a00; }
+.fin-limit { margin: 14px 0 0; color: var(--ink-2); font-size: 13.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.fin-limit .link-btn { min-height: 40px; font-size: 13.5px; }
+.fin-start { margin: -4px 0 12px; }
+
+/* ---- the list ---- */
+.fin-toolbar .fin-tb-acts { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.fin-toolbar .fin-tb-acts .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.fin-toolbar .fin-tb-acts .na-main { margin-inline-start: 0; }
+.fin-toolbar .fin-tb-acts svg { width: 18px; height: 18px; }
+.fin-party { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.fin-who { min-width: 0; }
+.fin-name { border: 0; padding: 0; background: none; font: inherit; font-size: 15.5px; font-weight: 700; color: inherit; cursor: pointer; text-align: start; min-height: 32px; }
+.fin-name:hover { text-decoration: underline; }
+.fin-name:focus-visible, .fin-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.fin-ico { width: 40px; height: 40px; border-radius: 10px; background: #f1f3f6; display: grid; place-items: center; color: var(--ink-2); flex: 0 0 auto; }
+.fin-ico.house { background: #e7ecff; color: #1f3a8a; } .fin-ico svg { width: 20px; height: 20px; }
+.fin-bal { display: grid; justify-items: end; gap: 4px; } .fin-bal b { font-size: 16px; white-space: nowrap; }
+
+/* ---- one account ---- */
+#dash.fin-inner[data-screen="parties"] > .page-head { display: none !important; }
+.fin-top { margin: 0 0 8px; }
+.fin-back { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.fin-back svg { width: 16px; height: 16px; }
+[dir="rtl"] .fin-back svg { transform: scaleX(-1); }
+.fin-h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.3; overflow-wrap: anywhere; }
+.fin-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 14px; }
+.fin-facts { min-width: 0; overflow-wrap: anywhere; }
+.fin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.fin-actions .btn { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
+.fin-actions svg, .fin-share svg { width: 18px; height: 18px; }
+.fin-statement { margin-bottom: 14px; }
+.fin-st-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 6px; } .fin-st-head .na-h2 { margin: 0; }
+.fin-share { display: flex; flex-wrap: wrap; gap: 8px; } .fin-share .btn { display: inline-flex; gap: 6px; align-items: center; min-height: 40px; }
+.fin-period { margin: 6px 0 4px; gap: 6px; }
+.fin-period-in { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.fin-period-in label { flex: 0 1 180px; }
+.fin-period-in .btn { min-height: 44px; }
+.fin-range { margin: 4px 0 6px; }
+.fin-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.fin-table th { text-align: start; font-size: 13px; color: var(--ink-2); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.fin-table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.fin-statement .fin-table td:nth-child(n+3) { white-space: nowrap; }
+.fin-open td, .fin-close td { background: #f6f7f9; font-weight: 700; }
+.fin-close td { border-top: 2px solid var(--ink); }
+.fin-none td { color: var(--ink-2); text-align: center; padding: 18px 10px; }
+.fin-link { border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; text-decoration: underline; text-decoration-color: #c9ced8; text-underline-offset: 3px; min-height: 32px; }
+.fin-link:hover { text-decoration-color: currentColor; }
+.fin-open-card { margin-bottom: 4px; }
+.fin-allpaid { margin: 0; }
+.fin-bills .na-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fin-bills .na-acts { align-items: center; } .fin-left { white-space: nowrap; }
+
+/* ---- a new purchase bill ---- */
+.fin-bill { gap: 14px; }
+.fin-bill .na-savebar { position: static; border-top: 1px solid var(--line); background: transparent; padding-bottom: 0; }
+.fin-grid3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+.fin-lines td { padding: 8px 6px; vertical-align: top; }
+.fin-lines th { padding: 8px 6px; }
+.fin-lines label { display: block; font-weight: 400; }
+.fin-lines input, .fin-lines select { width: 100%; min-height: 44px; }
+.fin-lines td:nth-child(2) { width: 110px; } .fin-lines td:nth-child(3) { width: 110px; } .fin-lines td:nth-child(4) { width: 140px; }
+.fin-lines .fin-lt { white-space: nowrap; text-align: end; padding-top: 18px; width: 120px; }
+.fin-lines .fin-ldel { width: 52px; }
+.fin-lines .fin-ldel .btn { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.fin-lines .fin-ldel svg { width: 16px; height: 16px; }
+.fin-cl { display: none; }
+.fin-add { justify-self: start; min-height: 40px; }
+.fin-totals { display: grid; gap: 6px; max-width: 420px; margin-inline-start: auto; width: 100%; }
+.fin-totals div { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; } .fin-totals .t { border-top: 1px solid var(--line); padding-top: 8px; font-size: 17px; font-weight: 800; }
+.fin-totals .t:first-child { border-top: 0; padding-top: 0; }
+.fin-pay { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; margin: 0; min-width: 0; }
+.fin-pay legend { font-weight: 800; padding: 0 6px; }
+.fin-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 44px; padding: 4px 8px; border-radius: 10px; }
+.fin-opt.on { background: #f6f7f9; }
+.fin-opt > label { display: flex !important; align-items: center; gap: 10px; font-weight: 700 !important; min-height: 44px; }
+.fin-opt > label input { width: 22px; height: 22px; min-height: 0 !important; padding: 0 !important; flex: 0 0 auto; }
+.fin-sub { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; font-size: 14.5px; }
+.fin-sub:empty { display: none; }
+.na-form .fin-in, .fin-in { width: 150px; min-height: 44px; }
+
+/* ---- the cash book ---- */
+.fin-places .na-num.fin-place { display: grid; gap: 8px; align-content: start; }
+.fin-places .na-num.fin-place:hover { border-color: var(--ink-3); }
+.fin-places .na-num.fin-place.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.fin-place-pick { display: block; width: 100%; border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; border-radius: 8px; }
+.fin-place-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.fin-place-pick span { display: block; color: var(--ink-2); font-size: 13.5px; }
+.fin-places .na-num b { font-size: 20px; }
+.fin-places .na-num.bad .fin-place-pick b { color: #b42318; }
+.fin-uncounted { display: block; padding: 6px 8px; border-radius: 8px; background: #fff8e6; color: #6b4a00; font-size: 12.5px; line-height: 1.5; }
+.fin-count-btn { justify-self: start; min-height: 36px; }
+.fin-dir.count { background: #e7ecff; color: #1f3a8a; }
+.fin-move { grid-template-columns: auto minmax(0, 1fr) auto; }
+.fin-dir { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #eef1f6; color: var(--ink-2); flex: 0 0 auto; }
+.fin-dir svg { width: 16px; height: 16px; }
+.fin-dir.in { background: #dcf3e4; color: #0f5c2e; } .fin-dir.out { background: #fde4e1; color: #9b1c12; }
+.fin-amt { white-space: nowrap; }
+.fin-in-amt { color: #0f5c2e; } .fin-out-amt { color: #9b1c12; }
+.fin-more { margin: 12px 0 0; text-align: center; } .fin-more .btn { min-height: 44px; }
+
+/* ---- dialogs ---- */
+dialog.fin-dlg { width: min(540px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px); overflow-y: auto; border: 0; border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgba(16, 24, 40, .35); }
+dialog.fin-dlg.wide { width: min(680px, calc(100vw - 32px)); }
+dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
+.fin-dlg form { gap: 12px; }
+.fin-dlg h3 { margin: 0; font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+.fin-dlg .fin-dlg-note { margin: 0; font-size: 14.5px; }
+.fin-dlg .acts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.fin-dlg .acts .btn { min-height: 44px; }
+.fin-dlg .acts .btn-danger { margin-inline-end: auto; }
+.fin-dlg .fin-live { display: grid; gap: 10px; }
+.fin-dlg .fin-live:empty { display: none; }
+.fin-dlg input, .fin-dlg select, .fin-dlg textarea { width: 100%; }
+.fin-dlg label:has(> input[type="checkbox"]) input { width: 22px; }
+.fin-alloc { margin-top: 6px; } .fin-alloc .na-row { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 12px; }
+.fin-after { margin: 0; }
+.fin-dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; font-size: 14.5px; }
+.fin-dl dt { color: var(--ink-2); } .fin-dl dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.fin-bill-lines { font-size: 14px; } .fin-bill-lines td:nth-child(n+2) { white-space: nowrap; }
+.fin-place-row { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 12px; margin: 0 0 10px; display: grid; gap: 8px; min-width: 0; }
+.fin-place-row legend { font-weight: 700; font-size: 13.5px; color: var(--ink-2); padding: 0 6px; }
+.fin-place-row label:has(> input[type="checkbox"]) { align-self: end; }
+.fin-copy { width: 100%; font: inherit; font-size: 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+
+/* ==================== phones and small windows ==================== */
+@media (max-width: 999px) {
+  .fin-party { grid-template-columns: auto minmax(0, 1fr); } .fin-party .fin-bal { grid-column: 2; justify-items: start; }
+  .fin-toolbar .fin-tb-acts { margin-inline-start: 0; width: 100%; }
+  .fin-toolbar .fin-tb-acts .btn { flex: 1 1 0; justify-content: center; }
+  .fin-toolbar .fin-tb-acts .na-main { order: -1; flex-basis: 100%; }
+  .fin-grid3 { grid-template-columns: 1fr; }
+  .fin-h1 { font-size: 22px; }
+  .fin-actions { width: 100%; } .fin-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .fin-actions .btn-primary { flex-basis: 100%; }
+  .fin-table { font-size: 13.5px; } .fin-table th, .fin-table td { padding: 8px 6px; }
+  /* the statement on a phone: one short row per line (the day and what, then the amount and the balance) */
+  .fin-statement thead { display: none; }
+  .fin-statement tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+  .fin-statement td { border: 0; padding: 0; background: transparent !important; white-space: normal !important; }
+  .fin-statement td:nth-child(1) { grid-area: 1 / 1; color: var(--ink-2); font-size: 12.5px; }
+  .fin-statement td:nth-child(2) { grid-area: 2 / 1; font-weight: 600; overflow-wrap: anywhere; }
+  .fin-statement td:nth-child(3), .fin-statement td:nth-child(4) { grid-area: 1 / 2; text-align: end; font-size: 13px; white-space: nowrap !important; }
+  .fin-statement td:nth-child(3):empty, .fin-statement td:nth-child(4):empty { display: none; }
+  .fin-statement td[data-l]:not(:empty)::before { content: attr(data-l) " "; color: var(--ink-2); }
+  .fin-statement td:nth-child(5) { grid-area: 2 / 2; text-align: end; white-space: nowrap !important; }
+  .fin-statement .fin-open, .fin-statement .fin-close { background: #f6f7f9; border-radius: 10px; padding-inline: 8px; }
+  .fin-statement .fin-close td:nth-child(3), .fin-statement .fin-close td:nth-child(4) { display: none; }
+  .fin-statement .fin-close { border-top: 2px solid var(--ink); margin-top: 4px; }
+  .fin-statement .fin-none { display: block; } .fin-statement .fin-none td { display: block; }
+  .fin-st-head .na-chips { order: 3; width: 100%; } .fin-share { width: 100%; flex-wrap: nowrap; } .fin-share .btn { flex: 1 1 0; min-height: 44px; justify-content: center; padding-inline: 6px; }
+  .fin-tiles { grid-template-columns: 1fr 1fr; }
+  .fin-period-in label { flex: 1 1 140px; }
+  /* a bill's lines on a phone: one card per line, each box with its own label */
+  .fin-lines thead { display: none; }
+  .fin-lines tbody, .fin-lines tr, .fin-lines td { display: block; }
+  .fin-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .fin-lines td { border: 0; padding: 0 !important; width: auto !important; }
+  .fin-lines td.fin-lc-text { grid-column: 1 / -1; }
+  .fin-lines .fin-cl { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
+  .fin-lines .fin-lt { text-align: start; padding-top: 0 !important; align-self: center; }
+  .fin-lines .fin-lt b { font-size: 15.5px; }
+  .fin-lines .fin-ldel { justify-self: end; align-self: center; }
+  .fin-totals { max-width: none; }
+  .fin-opt { padding-inline: 4px; }
+  .fin-sub { width: 100%; padding-inline-start: 32px; }
+  .na-form .fin-sub .fin-in, .fin-sub .fin-in { flex: 1 1 130px; width: auto; min-width: 0; }
+  .fin-bill .na-savebar { position: static; }
+  .fin-bill .na-savebar .btn { flex: 1 1 0; }
+  .fin-move { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .fin-bills .na-row { grid-template-columns: auto minmax(0, 1fr); } .fin-bills .na-acts { justify-content: space-between !important; }
+  .fin-bills .na-acts .btn { flex: 0 1 50% !important; }
+  .fin-places .na-num b { font-size: 18px; }
+  .fin-count-btn { min-height: 44px; justify-self: stretch; justify-content: center; }
+  .fin-dl { grid-template-columns: 1fr; gap: 2px; } .fin-dl dd { margin-bottom: 6px; }
+  .fin-bill-lines thead { display: none; }
+  .fin-bill-lines tr { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .fin-bill-lines td { border: 0; padding: 0; }
+  .fin-bill-lines td:nth-child(1) { grid-column: 1 / -1; font-weight: 600; white-space: normal; }
+}
+@media (max-width: 420px) {
+  .fin-tiles .na-num { padding: 12px; } .fin-tiles .na-num b { font-size: 18px; }
+  .fin-share .btn { font-size: 13.5px; gap: 4px; }
+  .fin-share .btn svg { width: 16px; height: 16px; }
+}

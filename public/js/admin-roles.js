@@ -19,11 +19,13 @@ window.AdminRoles = (() => {
     'houses.view', 'houses.edit', 'customers.view', 'customers.contact', 'rights', 'catalog.view', 'catalog.edit',
     'library.view', 'library.edit', 'uploads', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view',
     'coupons.edit', 'payments', 'prices.edit', 'staff', 'preview', 'settings', 'approvals', 'activity.all', 'backup',
+    // (The finance panel, owner's plan 29 Nov: suppliers and printing houses' accounts; the cash book.)
+    'payables', 'cash',
   ];
   /** What each role is for (the server's list decides; this is for the words on the Staff tab and old sessions). */
   const ROLE_PERMS = {
     owner: PERMS.slice(),
-    finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments'],
+    finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments', 'payables', 'cash'],
     operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'rights'],
     catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
   };
@@ -33,7 +35,7 @@ window.AdminRoles = (() => {
   const TAB_PERM = {
     // (Today: everyone's first screen in the new layout, QA #67; the server sends each part only to whom it is for.)
     today: null, queue: 'production', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
-    houses: 'houses.view', accounts: 'accounts.view', coupons: 'coupons.view', customers: 'customers.view',
+    houses: 'houses.view', accounts: 'accounts.view', parties: 'payables', cash: 'cash', coupons: 'coupons.view', customers: 'customers.view',
     products: 'catalog.view', preview: 'preview', rights: 'rights', staff: 'staff', approvals: null, activity: null, backup: 'backup',
   };
   const TABS = Object.keys(TAB_PERM);
@@ -83,7 +85,7 @@ window.AdminRoles = (() => {
   function tabAllowed(acc, tab) {
     if (!acc || !(tab in TAB_PERM)) return false;
     if (tab === 'approvals' || tab === 'activity' || tab === 'today') return acc.system;
-    if (tab === 'staff' || tab === 'backup') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
+    if (tab === 'staff' || tab === 'backup' || tab === 'parties' || tab === 'cash') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
     return can(acc, TAB_PERM[tab]);
   }
   const tabsFor = (acc) => TABS.filter((tab) => tabAllowed(acc, tab));

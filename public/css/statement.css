@@ -1,0 +1,41 @@
+/* A supplier's statement (the finance panel): the page a WhatsApp link opens, and what Print / PDF prints (A4). */
+.st-page { background: #e9ebef; display: block; min-height: 100vh; }
+.st-paper { max-width: 794px; margin: 20px auto; background: #fff; padding: 48px 56px; box-shadow: 0 6px 30px rgba(0, 0, 0, .12); color: var(--ink); font-size: 14px; line-height: 1.55; }
+.st-wait, .st-gone { text-align: center; color: var(--ink-2); padding: 60px 0; }
+.st-gone h1 { font-size: 22px; color: var(--ink); margin: 0 0 8px; }
+.st-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2px solid var(--ink); padding-bottom: 14px; }
+.st-head img { height: 48px; width: auto; display: block; }
+.st-head h1 { margin: 0; font-size: 26px; text-align: end; }
+.st-head p { margin: 4px 0 0; color: var(--ink-2); text-align: end; }
+.st-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; color: var(--ink-2); font-size: 13px; margin: 12px 0 18px; }
+.st-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.st-table th { text-align: start; font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.st-table td { padding: 9px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.st-table .st-n { text-align: end; white-space: nowrap; }
+.st-table th.st-n { text-align: end; }
+.st-table tr.st-open td, .st-table tr.st-close td { background: #f4f5f7; font-weight: 700; }
+.st-table tr.st-close td { border-top: 2px solid var(--ink); }
+.st-sub { display: block; color: var(--ink-3); font-size: 12px; }
+.st-note { margin-top: 16px; font-size: 13px; color: var(--ink-2); }
+.st-tools { position: fixed; inset-inline-end: 16px; bottom: 16px; }
+@media (max-width: 640px) {
+  .st-paper { margin: 0; padding: 20px 16px; box-shadow: none; }
+  .st-head { flex-direction: column-reverse; align-items: flex-start; }
+  .st-head h1, .st-head p { text-align: start; }
+  .st-table thead { display: none; }
+  .st-table, .st-table tbody, .st-table tr, .st-table td { display: block; width: 100%; }
+  .st-table tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .st-table td { border: 0; padding: 0; }
+  .st-table td.st-d { grid-column: 1 / -1; color: var(--ink-3); font-size: 12px; }
+  .st-table td.st-dr:empty, .st-table td.st-cr:empty { display: none; }
+  .st-table td.st-dr::before, .st-table td.st-cr::before, .st-table td.st-bal::before { content: attr(data-l) ' '; color: var(--ink-3); font-weight: 400; font-size: 12px; }
+  .st-table tr.st-open, .st-table tr.st-close { padding: 10px 8px; background: #f4f5f7; }
+  .st-table tr.st-open td, .st-table tr.st-close td { background: none; }
+}
+@media print {
+  @page { size: A4; margin: 14mm; }
+  .st-page { background: #fff; }
+  .st-paper { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+  .st-tools { display: none !important; }
+  .st-table tr { break-inside: avoid; }
+}

@@ -73,7 +73,7 @@ async function addMember(role) {
 // The menu's screens in its order, the phone bar's, Today's cards ([data-need]), numbers ([data-num]), shortcuts.
 const EXPECT = {
   owner: {
-    screens: ['today', 'queue', 'review', 'orders', 'customers', 'film', 'houses', 'products', 'library', 'accounts', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'],
+    screens: ['today', 'queue', 'review', 'orders', 'customers', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'],
     bar: ['today', 'queue', 'review', 'orders'],
     needs: ['review', 'late', 'fresh', 'toMake', 'ready', 'approvals', 'transfers'],
     nums: ['last24', 'paid', 'unpaid', 'printing'],
@@ -89,7 +89,7 @@ const EXPECT = {
     live: ['toMake', 'review', 'ready'],
   },
   finance: {
-    screens: ['today', 'orders', 'accounts', 'coupons', 'approvals', 'activity'],
+    screens: ['today', 'orders', 'accounts', 'parties', 'cash', 'coupons', 'approvals', 'activity'],
     bar: ['today', 'orders', 'accounts', 'coupons'],
     needs: ['transfers', 'unpaidOrders', 'noCosts', 'myPending'],
     nums: ['paid', 'unpaid', 'expenses', 'net'],

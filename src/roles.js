@@ -19,11 +19,13 @@ const PERMS = [
   'catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads',
   'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payments',
   'prices.edit', 'staff', 'preview', 'settings', 'approvals', 'activity.all', 'backup',
+  // The finance panel (owner's plan, 29 Nov): suppliers and printing houses we pay, and the cash book.
+  'payables', 'cash',
 ];
 const ROLES = ['owner', 'finance', 'operations', 'catalogue'];
 const ROLE_PERMS = {
   owner: PERMS,
-  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit'],
+  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
   operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
@@ -187,6 +189,24 @@ const ROUTES = {
   'PATCH /api/admin/orders/:orderId/shipping-cost': { perm: 'costs.edit', approve: true, label: L('Actual shipping cost', 'تكلفة الشحن الفعلية') },
   'POST /api/admin/expenses': { perm: 'expenses.edit', approve: true, label: L('New expense', 'مصروف جديد') },
   'DELETE /api/admin/expenses/:id': { perm: 'expenses.edit', approve: true, label: L('Delete an expense', 'مسح مصروف') },
+  // Suppliers and printing houses (the finance panel, owner's plan 29 Nov): a bill or a payment by a team member goes
+  // through at once up to the limit Management set; more waits for Management (src/app.js APPROVAL_CHECKS).
+  'GET /api/admin/parties': { perm: 'payables' },
+  'GET /api/admin/parties/:id': { perm: 'payables' },
+  'GET /api/admin/parties/:id/statement.csv': { perm: 'payables' },
+  'POST /api/admin/parties': { perm: 'payables', limit: '4kb', label: L('New supplier', 'مورد جديد') },
+  'PUT /api/admin/parties/:id': { perm: 'payables', limit: '4kb', label: L('Supplier details', 'بيانات مورد') },
+  'POST /api/admin/parties/:id/statement-link': { perm: 'payables', label: L('Shared a statement', 'بعت كشف حساب') },
+  'POST /api/admin/bills': { perm: 'payables', approve: true, limit: '64kb', label: L('Purchase bill', 'فاتورة شراء') },
+  'DELETE /api/admin/bills/:id': { perm: 'payables', approve: true, label: L('Cancelled a purchase bill', 'لغى فاتورة شراء') },
+  'POST /api/admin/supplier-payments': { perm: 'payables', approve: true, limit: '4kb', label: L('Paid a supplier', 'دفع لمورد') },
+  'DELETE /api/admin/supplier-payments/:id': { perm: 'owner-only', label: L('Took back a supplier payment', 'شال دفعة لمورد') },
+  'POST /api/admin/supplier-returns': { perm: 'payables', approve: true, limit: '4kb', label: L('Return or discount from a supplier', 'مرتجع أو خصم من مورد') },
+  'GET /api/admin/cash': { perm: 'cash' },
+  'POST /api/admin/cash/moves': { perm: 'cash', approve: true, limit: '4kb', label: L('Cash book', 'الخزنة والبنوك') },
+  'PUT /api/admin/cash/places': { perm: 'owner-only', limit: '8kb', label: L('Cash places', 'أماكن الفلوس') },
+  'GET /api/admin/finance/settings': { perm: 'payables' },
+  'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },
 
   // The owner's own
   'GET /api/admin/staff': { perm: 'staff' },

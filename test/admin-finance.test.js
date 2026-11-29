@@ -1,0 +1,276 @@
+'use strict';
+
+// The finance panel's screens (public/js/admin-finance.js, owner's plan 29 Nov 2026): the pure helpers the page uses
+// (amounts typed in any digits, a bill's sums and checks, what a payment settles, the statement's periods, an account's
+// state in the list, the list's search and chips, the cash book's lines), and its words (public/js/i18n-admin-finance.js):
+// both languages, the same {placeholders}, Egyptian Arabic, «الإدارة» / "Management", never «محل», no "·" by a digit.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const read = (f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8');
+const SRC = read('js/admin-finance.js');
+function load() {
+  const window = {};
+  vm.runInNewContext(SRC, { window, URLSearchParams, Intl, Date, Math, JSON, Number, String, Object, Array, Set, Map, Promise });
+  return window.AdminFinance;
+}
+const F = load();
+// (Objects made inside the vm have its own prototypes: compared as plain JSON.)
+const plain = (x) => JSON.parse(JSON.stringify(x));
+const H = Object.fromEntries(Object.entries(F.helpers).map(([k, fn]) => [k, typeof fn !== 'function' ? plain(fn) : (...a) => { const r = fn(...a); return r && typeof r === 'object' ? plain(r) : r; }]));
+const WORDS = (() => {
+  const window = { POD_STRINGS: {} };
+  vm.runInNewContext(read('js/i18n-admin-finance.js'), { window });
+  return window.POD_STRINGS;
+})();
+
+test('loads without a page: init, show, onLang, reset and the helpers', () => {
+  for (const k of ['init', 'show', 'onLang', 'reset']) assert.strictEqual(typeof F[k], 'function', k);
+  assert.strictEqual(typeof H.checkBill, 'function');
+});
+
+test('amounts: Arabic or English digits, thousands marks, at most 2 decimals, within the limits (as the server reads them)', () => {
+  assert.strictEqual(H.amountOf('١٬٢٥٠٫٥'), 1250.5);
+  assert.strictEqual(H.amountOf('1,250.50'), 1250.5);
+  assert.strictEqual(H.amountOf(' ٥٠٠٠ '), 5000);
+  assert.strictEqual(H.amountOf('۱۲'), 12, 'Persian digits too');
+  assert.strictEqual(H.amountOf(12.345), undefined);
+  assert.strictEqual(H.amountOf('0'), undefined);
+  assert.strictEqual(H.amountOf('0', { min: 0 }), 0);
+  assert.strictEqual(H.amountOf('abc'), undefined);
+  assert.strictEqual(H.amountOf(''), undefined);
+  assert.strictEqual(H.amountOf(null), undefined);
+  assert.strictEqual(H.amountOf('1e9'), undefined);
+  // The same answers as the server's own reading, for what both accept.
+  const server = require('../src/finance');
+  for (const v of ['١٬٢٥٠٫٥', '1,250.50', '35', '0.01', '12.345', '-5', '100000000', '100000001']) assert.strictEqual(H.amountOf(v), server.amountOf(v), v);
+});
+
+test('days: real calendar days only; adding days and counting them', () => {
+  assert.ok(H.isDay('2026-11-29'));
+  assert.ok(!H.isDay('2026-02-30'));
+  assert.ok(!H.isDay('29/11/2026'));
+  assert.strictEqual(H.addDays('2026-11-29', 30), '2026-12-29');
+  assert.strictEqual(H.addDays('2026-03-01', -1), '2026-02-28');
+  assert.strictEqual(H.daysBetween('2026-11-26', '2026-11-29'), 3);
+});
+
+test('a bill\'s total: each line the quantity times the price of one, as the server makes it', () => {
+  const lines = [
+    { text: 'Plain mugs', qty: '٢٠٠', price: '35' },
+    { text: 'Magic mugs', qty: '50', price: '55' },
+    { text: 'Delivery', qty: '1', price: '200' },
+    { text: '', qty: '1', price: '' }, // (a line added and left empty)
+  ];
+  const s = H.billSums(lines);
+  assert.strictEqual(s.total, 9950);
+  assert.deepStrictEqual(s.rows.map((r) => r.total), [7000, 2750, 200, 0]);
+  assert.strictEqual(s.rows[3].ok, false);
+  const server = require('../src/finance').cleanBill({ date: '2026-11-29', lines: lines.slice(0, 3).map((l) => ({ ...l, qty: H.amountOf(l.qty), price: H.amountOf(l.price, { min: 0 }) })) }).bill;
+  assert.strictEqual(server.total, s.total);
+  assert.deepStrictEqual(server.lines.map((l) => l.total), [7000, 2750, 200]);
+});
+
+test('a bill checked before it is sent: the first problem, with its line and box; else the body for the server', () => {
+  const base = { partyId: 'p1', no: ' 2451 ', date: '2026-11-29', note: '', mode: 'part', placeId: 'cash', part: '٥٠٠٠', dueDate: '2026-12-29',
+    lines: [{ text: 'Plain mugs', qty: '200', unit: 'piece', price: '35' }, { text: ' ', qty: '1', price: '' }] };
+  const ok = H.checkBill(base);
+  assert.ok(!ok.error, JSON.stringify(ok));
+  assert.deepStrictEqual(ok.body, { partyId: 'p1', no: '2451', date: '2026-11-29', lines: [{ text: 'Plain mugs', qty: 200, unit: 'piece', price: 35 }], paidNow: 5000, dueDate: '2026-12-29', placeId: 'cash' });
+  assert.strictEqual(ok.total, 7000);
+  // All now: 'all', the place, no due date. On credit: nothing now, no place.
+  assert.deepStrictEqual([H.checkBill({ ...base, mode: 'all' }).body.paidNow, H.checkBill({ ...base, mode: 'all' }).body.placeId, H.checkBill({ ...base, mode: 'all' }).body.dueDate], ['all', 'cash', undefined]);
+  const credit = H.checkBill({ ...base, mode: 'credit' }).body;
+  assert.strictEqual(credit.paidNow, 0);
+  assert.ok(!('placeId' in credit));
+  const bad = (d) => { const r = H.checkBill({ ...base, ...d }); return [r.error, r.n, r.field]; };
+  assert.deepStrictEqual(bad({ partyId: '' }), ['fin.e.party', undefined, 'partyId']);
+  assert.deepStrictEqual(bad({ date: '2026-02-30' }), ['fin.e.date', undefined, 'date']);
+  assert.deepStrictEqual(bad({ lines: [{ text: '', qty: '1', price: '20' }] }), ['fin.e.lineText', 1, 'line-0-text']);
+  assert.deepStrictEqual(bad({ lines: [base.lines[0], { text: 'Tape', qty: 'two', price: '5' }] }), ['fin.e.lineQty', 2, 'line-1-qty']);
+  assert.deepStrictEqual(bad({ lines: [{ text: 'Tape', qty: '1', price: '5.555' }] }), ['fin.e.linePrice', 1, 'line-0-price']);
+  assert.deepStrictEqual(bad({ lines: [{ text: '', qty: '1', price: '' }] }), ['fin.e.noLines', undefined, 'line-0-text']);
+  assert.deepStrictEqual(bad({ lines: [{ text: 'Free sample', qty: '1', price: '0' }] }).slice(0, 1), ['fin.e.total']);
+  assert.deepStrictEqual(bad({ part: '7000' }), ['fin.e.part', undefined, 'part'], 'part now is less than the total');
+  assert.deepStrictEqual(bad({ part: '' }), ['fin.e.part', undefined, 'part']);
+  assert.deepStrictEqual(bad({ placeId: '' }), ['fin.e.place', undefined, 'placeId']);
+  assert.deepStrictEqual(bad({ dueDate: '2026-11-28' }), ['fin.e.due', undefined, 'dueDate']);
+  assert.ok(!H.checkBill({ ...base, mode: 'credit', dueDate: '' }).error, 'no due date: the server uses the account\'s days of credit');
+  assert.strictEqual(H.checkBill({ ...base, note: '  paid by Ahmed ' }).body.note, 'paid by Ahmed');
+});
+
+test('a payment settles the oldest open bills first; what is more is paid in advance', () => {
+  const open = [{ id: 'a', no: '2301', left: 6661.2 }, { id: 'b', no: '2347', left: 5985 }, { id: 'c', no: '2410', left: 5953.8 }];
+  const r = H.allocate(open, 12000);
+  assert.deepStrictEqual(r.rows.map((x) => [x.id, x.take]), [['a', 6661.2], ['b', 5338.8]]);
+  assert.strictEqual(r.extra, 0);
+  const all = H.allocate(open, 20000);
+  assert.deepStrictEqual(all.rows.map((x) => x.take), [6661.2, 5985, 5953.8]);
+  assert.strictEqual(all.extra, 1400);
+  assert.deepStrictEqual(H.allocate([], 100), { rows: [], extra: 100 });
+});
+
+test('the statement\'s periods: this month, the last 3 months (the server\'s default), this year', () => {
+  assert.deepStrictEqual(H.periodOf('month', '2026-11-29'), { from: '2026-11-01', to: '2026-11-29' });
+  assert.deepStrictEqual(H.periodOf('90', '2026-11-29'), { from: '2026-08-31', to: '2026-11-29' });
+  assert.deepStrictEqual(H.periodOf('year', '2026-11-29'), { from: '2026-01-01', to: '2026-11-29' });
+});
+
+test('an account in the list: days late, due soon (amber within a week), due later, settled, paid in advance', () => {
+  const day = '2026-11-29';
+  assert.deepStrictEqual(H.partyState({ balance: 18600, overdue: 6000, oldestOverdue: '2026-11-26', nextDue: '2026-12-24' }, day), { key: 'late', days: 3, cls: 'red' });
+  assert.deepStrictEqual(H.partyState({ balance: 12400, overdue: 0, nextDue: '2026-12-02' }, day), { key: 'due', date: '2026-12-02', cls: 'amber' });
+  assert.deepStrictEqual(H.partyState({ balance: 9800, overdue: 0, nextDue: '2026-12-15' }, day), { key: 'due', date: '2026-12-15', cls: '' });
+  assert.deepStrictEqual(H.partyState({ balance: 0, overdue: 0 }, day), { key: 'settled', cls: 'green' });
+  assert.deepStrictEqual(H.partyState({ balance: -300, overdue: 0 }, day), { key: 'ahead', cls: 'blue' });
+});
+
+test('the list: search by name, note or number in any digits; chips; overdue first, then what we owe most', () => {
+  const list = [
+    { id: '1', kind: 'supplier', name: 'مصنع الأمل للمجات', note: 'مجات سادة', balance: 18600, overdue: 6000 },
+    { id: '2', kind: 'house', name: 'مطبعة النور', balance: 12400, overdue: 0, whatsapp: '01112223344' },
+    { id: '3', kind: 'supplier', name: 'DTF Misr', balance: 3200, overdue: 3200 },
+    { id: '4', kind: 'supplier', name: 'مكتبة الخليفة', balance: 0, overdue: 0 },
+    { id: '5', kind: 'supplier', name: 'Old Paper Co', balance: 0, overdue: 0, archived: true },
+    { id: '6', kind: 'house', name: 'Gone House', balance: 150, overdue: 0, gone: true },
+  ];
+  const ids = (o) => H.filterParties(list, o).map((p) => p.id);
+  assert.deepStrictEqual(ids({}), ['1', '3', '2', '6', '4'], 'archived with nothing open: only under Archived');
+  assert.deepStrictEqual(ids({ chip: 'supplier' }), ['1', '3', '4']);
+  assert.deepStrictEqual(ids({ chip: 'house' }), ['2', '6']);
+  assert.deepStrictEqual(ids({ chip: 'owed' }), ['1', '3', '2', '6']);
+  assert.deepStrictEqual(ids({ chip: 'late' }), ['1', '3']);
+  assert.deepStrictEqual(ids({ chip: 'archived' }), ['6', '5']);
+  assert.deepStrictEqual(ids({ q: 'الامل' }), ['1'], 'أ and ا are one letter when searching');
+  assert.deepStrictEqual(ids({ q: 'سادة' }), ['1'], 'the note');
+  assert.deepStrictEqual(ids({ q: '٠١١١٢٢٢' }), ['2'], 'a number in Arabic digits');
+  assert.deepStrictEqual(ids({ q: 'dtf' }), ['3']);
+  assert.deepStrictEqual(H.chipCounts(list), { all: 5, supplier: 3, house: 2, owed: 4, late: 2, archived: 2 });
+});
+
+test('the cash book: a transfer once in "all", left out of in / out, each half signed for its own place', () => {
+  const moves = [
+    { id: 'm1-out', kind: 'transfer', placeId: 'vodafone', amount: -5000, to: 'bank' },
+    { id: 'm1-in', kind: 'transfer', placeId: 'bank', amount: 5000, from: 'vodafone' },
+    { id: 'pay-1', kind: 'customer', placeId: 'vodafone', amount: 650 },
+    { id: 's1', kind: 'supplier', placeId: 'cash', amount: -3000, party: 'مطبعة النور' },
+    { id: 'm2-in', kind: 'transfer', placeId: 'cash', amount: 200, from: 'bank' }, // (its other half on the next page)
+  ];
+  const all = H.moveRows(moves, 'all');
+  assert.deepStrictEqual(all.map((m) => [m.id, m.dir, m.amount]), [['m1', 'move', 5000], ['pay-1', 'in', 650], ['s1', 'out', -3000], ['m2', 'move', 200]]);
+  assert.deepStrictEqual([all[0].from, all[0].to], ['vodafone', 'bank']);
+  assert.deepStrictEqual([all[3].from, all[3].to], ['bank', 'cash']);
+  assert.deepStrictEqual(H.moveRows(moves, 'in').map((m) => m.id), ['pay-1']);
+  assert.deepStrictEqual(H.moveRows(moves, 'out').map((m) => m.id), ['s1']);
+  const bank = H.moveRows([moves[1]], 'bank');
+  assert.deepStrictEqual(bank.map((m) => [m.id, m.dir, m.amount]), [['m1-in', 'in', 5000]]);
+});
+
+test('the cash book: counts are neither in nor out; a transfer with a fee shows the amount sent', () => {
+  const moves = [
+    { id: 'c1', kind: 'count', placeId: 'cash', amount: -50, counted: 1150, start: false },
+    { id: 'c0', kind: 'count', placeId: 'cash', amount: 200, counted: 1200, start: true },
+    { id: 't1-out', kind: 'transfer', placeId: 'bank', amount: -1000, to: 'vodafone', fee: 10 },
+    { id: 't1-in', kind: 'transfer', placeId: 'vodafone', amount: 990, from: 'bank', fee: 10 },
+    { id: 'd1', kind: 'deposit', placeId: 'bank', amount: 3000, reason: 'capital' },
+  ];
+  assert.deepStrictEqual(H.moveRows(moves, 'all').map((m) => [m.id, m.dir, m.amount]), [['c1', 'count', -50], ['c0', 'count', 200], ['t1', 'move', 1000], ['d1', 'in', 3000]]);
+  assert.deepStrictEqual(H.moveRows(moves, 'in').map((m) => m.id), ['d1']);
+  assert.deepStrictEqual(H.moveRows(moves, 'out').map((m) => m.id), []);
+  assert.deepStrictEqual(H.moveRows([moves[3]], 'all').map((m) => [m.id, m.amount, m.from, m.to]), [['t1', 1000, 'bank', 'vodafone']], 'only the half that arrived: the amount sent');
+  assert.deepStrictEqual(H.moveRows([moves[0]], 'cash').map((m) => m.dir), ['count']);
+});
+
+test('a count: the first one is where the place starts; later ones short, over or matching the book', () => {
+  assert.deepStrictEqual(H.countView(1200, -4000, false), { first: true, key: 'first', diff: 5200 });
+  assert.deepStrictEqual(H.countView(1150, 1200, true), { first: false, key: 'short', diff: -50 });
+  assert.deepStrictEqual(H.countView(1250.5, 1200, true), { first: false, key: 'over', diff: 50.5 });
+  assert.deepStrictEqual(H.countView(1200, 1200, true), { first: false, key: 'match', diff: 0 });
+  // Ever counted: the server's word when it gives one; a count in the movements; none in all of them; not known.
+  assert.strictEqual(H.everCounted({ id: 'cash', counted: true }, [], true), true);
+  assert.strictEqual(H.everCounted({ id: 'cash' }, [{ kind: 'count', placeId: 'cash' }], true), true);
+  assert.strictEqual(H.everCounted({ id: 'cash' }, [{ kind: 'count', placeId: 'bank' }], false), false);
+  assert.strictEqual(H.everCounted({ id: 'cash' }, [], true), null);
+});
+
+test('the limit counts the day: what was already paid to an account, or taken from a place, that day', () => {
+  const lines = [{ kind: 'payment', date: '2026-11-29', credit: 3000 }, { kind: 'payment', date: '2026-11-29', credit: 1000 }, { kind: 'payment', date: '2026-11-28', credit: 700 }, { kind: 'bill', date: '2026-11-29', debit: 8180, credit: 0 }];
+  assert.strictEqual(H.paidThatDay(lines, '2026-11-29'), 4000);
+  assert.strictEqual(H.paidThatDay(lines, '2026-11-27'), 0);
+  const moves = [{ kind: 'withdraw', placeId: 'bank', date: '2026-11-29', amount: -1500 }, { kind: 'withdraw', placeId: 'cash', date: '2026-11-29', amount: -200 }, { kind: 'deposit', placeId: 'bank', date: '2026-11-29', amount: 900 }];
+  assert.strictEqual(H.takenThatDay(moves, 'bank', '2026-11-29'), 1500);
+  assert.deepStrictEqual(H.REASONS, { deposit: ['capital', 'income', 'other'], withdraw: ['drawings', 'fees', 'other'] });
+  // (The same pairs the server takes.)
+  const server = require('../src/finance');
+  for (const [kind, reasons] of Object.entries(H.REASONS)) for (const reason of reasons) assert.ok(server.cleanCashMove({ kind, reason, placeId: 'cash', amount: 5, date: '2026-11-29' }, { places: server.DEFAULT_PLACES }).move, `${kind} ${reason}`);
+});
+
+test('phone numbers typed in Arabic digits reach the server as 0-9 (it keeps only digits)', () => {
+  assert.strictEqual(H.digitsOnly('٠١٠ ٠١٢٣ ٤٥٦٧'), '01001234567');
+  assert.strictEqual(H.digitsOnly('+20 100-123-4567'), '+201001234567');
+});
+
+// ---------- The words ----------
+const pairs = Object.entries(WORDS);
+test('the words: every text in English and Egyptian Arabic, with the same {placeholders}', () => {
+  assert.ok(pairs.length > 150, `${pairs.length} texts`);
+  for (const [k, v] of pairs) {
+    assert.ok(k.startsWith('fin.'), k);
+    assert.ok(Array.isArray(v) && v.length === 2 && v[0] && v[1], k);
+    const holes = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+    assert.strictEqual(holes(v[0]), holes(v[1]), k);
+    assert.doesNotMatch(v[0], /[؀-ۿ]/, `${k}: English`);
+    if (k !== 'fin.share.excel') assert.match(v[1], /[؀-ۿ]/, `${k}: Arabic`);
+  }
+});
+
+test('the words: «الإدارة» / "Management", never the owner; never «محل»; no "·" in Arabic; plain Egyptian Arabic', () => {
+  const FORMAL = /هل تريد|سيتم|تعذّر|تعذر|يمكنك|لم يتم|لا يوجد|لا توجد|جارٍ|جاري |الآن|حاليًا|يتجاوز|سيظهر|على أي حال/;
+  for (const [k, [en, ar]] of pairs) {
+    assert.doesNotMatch(ar, /صاحب الموقع|أصحاب الموقع|محل(?!ي)/, k);
+    assert.doesNotMatch(en, /\b(the|an|shop) owners?\b|^Owner\b/i, k);
+    assert.doesNotMatch(ar, /·/, `${k}: the Arabic list mark is «، »`);
+    assert.doesNotMatch(ar, FORMAL, k);
+    assert.doesNotMatch(en, /\w\(s\)/, `${k}: counted words, not (s)`);
+  }
+  assert.match(WORDS['fin.pay.wait'][1], /الإدارة/);
+  assert.match(WORDS['fin.pay.wait'][0], /Management/);
+});
+
+test('every words key the screens ask for is there (the families made from a key too)', () => {
+  const used = new Set((SRC.match(/'fin\.[A-Za-z0-9.]+'/g) || []).map((s) => s.slice(1, -1)));
+  const families = {
+    'fin.chip': ['all', 'supplier', 'house', 'owed', 'late', 'archived'],
+    'fin.p': ['month', '90', 'year', 'custom'],
+    'fin.a.owe': ['supplier', 'house'], 'fin.a.ahead': ['supplier', 'house'], 'fin.a.bought': ['supplier', 'house'],
+    'fin.last': ['bill', 'job', 'payment', 'return'],
+    'fin.st.closing': ['owe', 'ahead', 'zero'],
+    'fin.cc': ['all', 'in', 'out'],
+    'fin.pl.k': ['cash', 'bank', 'wallet', 'instapay'],
+    'fin.r': ['capital', 'income', 'drawings', 'fees'], 'fin.ct': ['short', 'over'],
+    'fin.late': ['one', 'two', 'few', 'many'], 'fin.f.terms': ['one', 'two', 'few', 'many'],
+  };
+  for (const [base, ends] of Object.entries(families)) for (const e of ends) used.add(`${base}.${e}`);
+  for (const k of ['fin.late', 'fin.f.terms', 'fin.a.owe', 'fin.a.ahead', 'fin.a.bought', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct']) used.delete(k);
+  const missing = [...used].filter((k) => !WORDS[k]);
+  assert.deepStrictEqual(missing, []);
+  // (And the shared ones it borrows.)
+  assert.match(SRC, /t\('me\.cancel'\)|'me\.cancel'/);
+});
+
+test('the page: no confirm / prompt / alert, everything shown is escaped, the files are in admin.html in order', () => {
+  assert.doesNotMatch(SRC, /\b(confirm|prompt|alert)\(/);
+  assert.doesNotMatch(SRC, /innerHTML\s*=\s*[^;]*\$\{(?!esc\(|I\(|tag\(|tile\()[a-z]+\.(name|text|note|ref)\b/i);
+  const html = read('admin.html');
+  const at = (s) => html.indexOf(s);
+  assert.ok(at('/css/admin-finance.css') > at('/css/admin-shell.css'));
+  assert.ok(at('/js/i18n-admin-finance.js') > at('/js/i18n-admin-shell.js') && at('/js/i18n-admin-finance.js') < at('/js/common.js'));
+  assert.ok(at('/js/admin-finance.js') > at('/js/admin-roles.js') && at('/js/admin-finance.js') < at('/js/admin.js'));
+  const css = read('css/admin-finance.css');
+  // Every rule of its own under .fin / .fin-dlg / the dashboard's ids (nothing restyles another screen).
+  const sels = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]+\{/g, '').match(/[^{}]+(?=\{)/g).map((s) => s.trim()).filter(Boolean);
+  for (const s of sels) for (const one of s.split(',')) assert.match(one.trim(), /(^|[\s>.#\[])(\.?fin|#dash\.fin-inner|dialog\.fin-dlg|\[dir="rtl"\] \.fin)/, one.trim());
+});

@@ -91,6 +91,7 @@
   const mayCall = (url) => staffRoute(url) || Boolean(access && (access.system || access.owner));
   // (Everyone starts on Today: the dashboard's new layout, QA #67.)
   let tab = 'today';
+  let cashPlacesList = null; // (the cash book's places, read once: see cashPlaces)
   let lastQueue = null;
   let lastOrders = null; // All orders: the page shown (QA #34: the server sends one page for the filters)
   let lastView = null; // …and its numbers: { total, matching, counts, choices, pay }
@@ -211,6 +212,8 @@
     if (window.AdminProducts) AdminProducts.reset();
     if (window.AdminUploads) AdminUploads.reset();
     if (window.AdminRights) AdminRights.reset();
+    if (window.AdminFinance) AdminFinance.reset();
+    cashPlacesList = null;
     for (const m of [window.AdminStaff, window.AdminApprovals, window.AdminActivity, window.AdminOrderFilters]) if (m) m.reset();
     // (The next person starts on their own Today, with an empty search box and nothing open.)
     closePanel();
@@ -579,6 +582,8 @@
     $('tab-houses').hidden = tab !== 'houses';
     $('tab-accounts').hidden = tab !== 'accounts';
     $('tab-coupons').hidden = tab !== 'coupons';
+    $('tab-parties').hidden = tab !== 'parties';
+    $('tab-cash').hidden = tab !== 'cash';
     $('tab-customers').hidden = tab !== 'customers';
     $('tab-preview').hidden = tab !== 'preview';
     $('tab-rights').hidden = tab !== 'rights';
@@ -1850,13 +1855,35 @@
    * A small form in the page (admin review A7): { title, note, fields: [{ key, label, type, inputmode, dir }], ok,
    * danger, check(values) -> message or '' }. Resolves the values, or null when closed.
    */
+  /**
+   * The cash book's places (the finance panel), for "arrived in" / "paid back from" when a payment or a refund is
+   * recorded: read once; none (an older server, or no access) and the server goes by how the customer paid.
+   */
+  async function cashPlaces() {
+    if (cashPlacesList) return cashPlacesList;
+    if (!can('payables')) return [];
+    try {
+      const r = await adminApi('/api/admin/finance/settings');
+      cashPlacesList = (r.places || []).filter((x) => !x.archived);
+    } catch (e) { return []; }
+    return cashPlacesList;
+  }
+  const placeLabel = (x) => (x.name && typeof x.name === 'object' ? x.name[POD.lang] || x.name.en : String(x.name || x.id));
+  /** Where a customer's money most likely is, by how they paid (as the server guesses when nobody chose). */
+  const placeGuess = (list, method) => {
+    const kind = method === 'wallet' || method === 'transfer' ? 'wallet' : method === 'instapay' ? 'instapay' : method === 'card' || method === 'online' ? 'bank' : 'cash';
+    return (list.find((x) => x.kind === kind) || list[0] || {}).id || '';
+  };
+  const placeField = (list, key, label, method) => (list.length ? [{ key, label, type: 'select', options: list.map((x) => ({ value: x.id, label: placeLabel(x) })), value: placeGuess(list, method) }] : []);
   function askForm({ title, note = '', fields, ok, danger = false, check = null }) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = 'ask-form';
       dlg.innerHTML = `<form method="dialog">
         <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
-        ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'textarea'
+        ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
+          ? `<select id="askf-${i}" name="${esc(f.key)}">${(f.options || []).map((x) => `<option value="${esc(x.value)}"${x.value === f.value ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
+          : f.type === 'textarea'
           ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="500" dir="auto"></textarea>`
           : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}">`}</label>`)).join('')}
         <p class="ask-form-msg small" role="alert" hidden></p>
@@ -2190,11 +2217,13 @@
       // More than what is still due: said plainly, with what becomes the customer's credit (a typo, 4,250 for 425: QA #58).
       const left = Math.round(((Number(o.payment.amount) || 0) - sumReceived(o.payment)) * 100) / 100;
       const over = n > left + 0.004 ? Math.round((n - left) * 100) / 100 : 0;
-      const ok = await askForm({ title: t('dpay.sure', { amount }), note: over ? t('dpay.sureOver', { amount, extra: money(over), left: money(left) }) : t('dpay.sureNote'), fields: [], ok: t('dpay.sureOk', { amount }), danger: Boolean(over) });
+      // (Where it arrived: the cash book counts it in that place.)
+      const places = await cashPlaces();
+      const ok = await askForm({ title: t('dpay.sure', { amount }), note: over ? t('dpay.sureOver', { amount, extra: money(over), left: money(left) }) : t('dpay.sureNote'), fields: placeField(places, 'placeId', t('dpay.arrivedIn'), o.payment && o.payment.method), ok: t('dpay.sureOk', { amount }), danger: Boolean(over) });
       if (!ok) return;
       rec.disabled = true;
       try {
-        const out = await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: n, ...(rec.dataset.reopen ? { reopen: true } : {}) }) });
+        const out = await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: n, ...(ok.placeId ? { placeId: ok.placeId } : {}), ...(rec.dataset.reopen ? { reopen: true } : {}) }) });
         shipMsg[id] = { text: t(out.status === 'paid' ? 'dpay.done.paid' : 'dpay.done.partial', { left: money(out.left || 0) }), ok: true };
       } catch (err) {
         shipMsg[id] = { text: sentForApproval(err) ? t('dpay.done.approval') : err.message, ok: false, wait: sentForApproval(err) };
@@ -2281,7 +2310,7 @@
         const got = await askForm({
           title: t('ord.refundTitle', { n: o ? POD.orderNo(o.number) : '' }),
           note: total ? t('ord.refundTotal', { total }) : '',
-          fields: [{ key: 'amount', label: t('ord.refundAsk'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('ord.refundNoteAsk'), type: 'text' }],
+          fields: [{ key: 'amount', label: t('ord.refundAsk'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, ...placeField(await cashPlaces(), 'placeId', t('ord.refundFrom'), o && o.payment && o.payment.method), { key: 'note', label: t('ord.refundNoteAsk'), type: 'text' }],
           ok: t('ord.refundOk'),
           check: (v) => (exactAmount(v.amount) > 0 ? '' : t('ord.refundBad')),
         });
@@ -2291,7 +2320,7 @@
         const sure = await askForm({ title: t('ord.refundSure', { amount: money(amt), n: o ? POD.orderNo(o.number) : '' }), fields: [], ok: t('ord.refundOk') });
         if (!sure) return;
         url = 'refunds';
-        body = { amount: amt, note: got.note || '' };
+        body = { amount: amt, note: got.note || '', ...(got.placeId ? { placeId: got.placeId } : {}) };
       } else {
         const box = document.getElementById(`ord-note-${id}`);
         if (!box || !box.value.trim()) return void (box && box.focus());
@@ -3082,6 +3111,10 @@
     else if (tab === 'customers') await loadCustomers();
     else if (tab === 'preview') await AdminPreview.show();
     else if (tab === 'backup') await AdminBackup.show();
+    else if ((tab === 'parties' || tab === 'cash') && window.AdminFinance) {
+      if (tab === 'cash') cashPlacesList = null; // (renamed or new places are offered with the next payment)
+      await AdminFinance.show(tab, { auto });
+    }
     else if (tab === 'rights') await AdminRights.show({ auto });
     else if (tab === 'film') {
       const items = (await adminApi('/api/admin/dtf-items')).items;
@@ -3119,6 +3152,7 @@
     if (tab === 'products' && window.AdminProducts) AdminProducts.onLang();
     if (tab === 'preview' && window.AdminPreview) AdminPreview.onLang();
     if (tab === 'backup' && window.AdminBackup) AdminBackup.onLang();
+    if ((tab === 'parties' || tab === 'cash') && window.AdminFinance) AdminFinance.onLang(tab);
     if (tab === 'rights') AdminRights.onLang();
     else AdminRights.badge();
     if (tab === 'queue' && lastQueue) renderQueue(lastQueue);
@@ -3417,10 +3451,18 @@
     $('acc-exp-period').textContent = t('acc.expPeriod', { period: t('acc.period.' + acc.period) + range, total: money(r.totals.expenses) }) + (rangeBackwards() ? ` ${t('acc.rangeBackwards')}` : '');
     if (!$('exp-cat').options.length) $('exp-cat').innerHTML = (r.categories || []).map((c) => `<option value="${c}">${esc(t('acc.cat.' + c))}</option>`).join('');
     else [...$('exp-cat').options].forEach((o) => { o.textContent = t('acc.cat.' + o.value); });
+    // Paid from (the cash book's places; optional): the choice kept through a redraw.
+    if (r.places) {
+      const was = $('exp-place').value;
+      const placeName = (x) => (x.name && typeof x.name === 'object' ? x.name[POD.lang] || x.name.en : x.name);
+      $('exp-place').innerHTML = `<option value="">${esc(t('acc.paidFromNone'))}</option>${r.places.map((x) => `<option value="${esc(x.id)}">${esc(placeName(x))}</option>`).join('')}`;
+      if (r.places.some((x) => x.id === was)) $('exp-place').value = was;
+      acc.placeNames = Object.fromEntries(r.places.map((x) => [x.id, placeName(x)]));
+    }
     if (!$('exp-date').value) $('exp-date').value = ymd(new Date());
     $('acc-exp-list').innerHTML = r.expenses.length
       ? `<thead><tr><th>${esc(t('acc.date'))}</th><th>${esc(t('acc.category'))}</th><th>${esc(t('acc.description'))}</th><th>${esc(t('acc.amount'))}</th><th></th></tr></thead><tbody>${r.expenses.map((e) => `
-        <tr><td>${esc(day(e.date, true))}</td><td>${esc(t('acc.cat.' + e.category))}</td><td class="acc-exp-desc">${line(e.description)}</td><td>${money(e.amount)}</td><td>${can('expenses.edit') ? `<button class="btn btn-sm" type="button" data-exp-del="${e.id}">${esc(t('houses.delete'))}</button>` : ''}</td></tr>`).join('')}</tbody>`
+        <tr><td>${esc(day(e.date, true))}</td><td>${esc(t('acc.cat.' + e.category))}</td><td class="acc-exp-desc">${line(e.description)}${e.placeId && acc.placeNames && acc.placeNames[e.placeId] ? `<span class="muted small" style="display:block">${esc(t('acc.paidFromShort', { place: acc.placeNames[e.placeId] }))}</span>` : ''}</td><td>${money(e.amount)}</td><td>${can('expenses.edit') ? `<button class="btn btn-sm" type="button" data-exp-del="${e.id}">${esc(t('houses.delete'))}</button>` : ''}</td></tr>`).join('')}</tbody>`
       : `<tbody><tr><td class="muted">${esc(t('acc.noExpenses'))}</td></tr></tbody>`;
   }
   /*
@@ -3791,11 +3833,11 @@
     e.preventDefault();
     sendOnce($('acc-exp-form'), async () => {
       try {
-        await adminApi('/api/admin/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ date: $('exp-date').value, category: $('exp-cat').value, description: $('exp-desc').value, amount: Number(numValue($('exp-amount'))) }) });
-        // A fresh form for the next one (its amount box isn't marked as wrong), on the same day and type.
-        const keep = [$('exp-date').value, $('exp-cat').value];
+        await adminApi('/api/admin/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ date: $('exp-date').value, category: $('exp-cat').value, description: $('exp-desc').value, amount: Number(numValue($('exp-amount'))), ...($('exp-place').value ? { placeId: $('exp-place').value } : {}) }) });
+        // A fresh form for the next one (its amount box isn't marked as wrong), on the same day, type and place.
+        const keep = [$('exp-date').value, $('exp-cat').value, $('exp-place').value];
         $('acc-exp-form').reset();
-        [$('exp-date').value, $('exp-cat').value] = keep;
+        [$('exp-date').value, $('exp-cat').value, $('exp-place').value] = keep;
         $('exp-msg').textContent = t('houses.saved');
         setTimeout(() => { $('exp-msg').textContent = ''; }, 2500);
         await refreshAccounts();
@@ -4853,7 +4895,11 @@
           const body = (res.headers.get('content-type') || '').includes('json') ? await res.json().catch(() => null) : null;
           throw new Error((body && body.error) || t(res.status === 409 ? 'rv.notApproved' : 'admin.downloadFailed'));
         }
-        const name = /filename="?([^"]+)"?/.exec(res.headers.get('content-disposition') || '')?.[1] || 'print.png';
+        // (The name as it is, Arabic included, from filename*=UTF-8''…; else the plain filename="…".)
+        const cd = res.headers.get('content-disposition') || '';
+        const star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+        let name = /filename="?([^";]+)"?/.exec(cd)?.[1] || 'print.png';
+        if (star) { try { name = decodeURIComponent(star[1]); } catch (e) { /* keep the plain name */ } }
         const url = URL.createObjectURL(await res.blob());
         const a = Object.assign(document.createElement('a'), { href: url, download: name });
         document.body.appendChild(a);
@@ -4950,6 +4996,8 @@
   AdminProducts.init({ api: adminApi, role: () => role, can, legacyOwner: () => Boolean(access && access.owner && !access.system) });
   AdminPreview.init({ api: adminApi });
   AdminBackup.init({ api: adminApi });
+  // The finance panel: suppliers and printing houses, the cash book (its own file; the dialogs and toasts are these).
+  if (window.AdminFinance) AdminFinance.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g) });
   // ("Find it in Ready designs" only for those who see that tab.)
   AdminRights.init({ api: adminApi, library: () => can('library.view'), goToDesign: (id, o) => (can('library.view') ? goToLibraryDesign(id, o) : undefined) });
   AdminStaff.init({ api: adminApi, access: () => access });

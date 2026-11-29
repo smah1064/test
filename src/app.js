@@ -50,6 +50,7 @@ const notify = require('./notify');
 const { PREPAY_ONLY } = require('./payment-wording');
 const dispatch = require('./dispatch');
 const accounting = require('./accounting');
+const finance = require('./finance');
 const bgremove = require('./bgremove');
 const coupons = require('./coupons');
 const customers = require('./customers');
@@ -4886,6 +4887,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // and nothing counts until then. An order not paid when its hold ends cancels itself; a part payment then becomes
   // credit. The wallet is kept by mobile number.
   const OVER_LIMIT = 0.05;
+  /** A place of the cash book chosen with a payment or a refund: one in use, or none (then the way they paid decides). */
+  const placeChosen = (id) => {
+    if (id === undefined || id === null || id === '') return null;
+    if (!finance.placesOf(store.db).some((x) => x.id === id && !x.archived)) throw new HttpError(400, 'badPlace');
+    return String(id);
+  };
   const holdMs = () => (Number(paySettings().holdHours) || 24) * 3600e3;
   const receivedOf = (o) => round2(((o.payment && o.payment.received) || []).reduce((n, r) => n + (Number(r.amount) || 0), 0));
   const walletKey = (phone) => normalizeEgyptMobile(phone) || null;
@@ -4938,7 +4945,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const now = new Date();
     if (o.cancelled && reopen) { o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].slice(-5); delete o.cancelled; }
     const p = o.payment;
-    p.received = [...(p.received || []), { amount, at: now.toISOString(), by: req.adminWho ? req.adminWho.id : null, name: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) }];
+    // (Where it arrived, as chosen by whoever confirmed it: the cash book counts it in that place.)
+    const placeId = placeChosen(req.body && req.body.placeId);
+    p.received = [...(p.received || []), { amount, at: now.toISOString(), ...(placeId ? { placeId } : {}), by: req.adminWho ? req.adminWho.id : null, name: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) }];
     p.notFound = null;
     const got = receivedOf(o);
     const due = round2(Number(p.amount) || 0);
@@ -5896,7 +5905,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     store.mutate(() => {
       const o = store.getOrder(order.id);
       const amount = refundCheck(o, b);
-      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req) };
+      const placeId = placeChosen(b.placeId);
+      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req), ...(placeId ? { placeId } : {}) };
       o.refunds = [...(o.refunds || []), r];
       order = o;
     });
@@ -7067,6 +7077,34 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const o = store.getOrder(id) || (store.findItem(id) || {}).order;
       return o ? (ar ? `\u2066#${o.number}\u2069` : `#${o.number}`) : '';
     };
+    // The finance panel: who and how much, as the list of approvals shows it.
+    if (key === 'POST /api/admin/bills' || key === 'POST /api/admin/supplier-payments' || key === 'POST /api/admin/supplier-returns') {
+      const party = finance.partyOf(store.db, String(b.partyId || ''));
+      const name = party ? party.name : '';
+      if (key === 'POST /api/admin/bills') {
+        const c = finance.cleanBill(b, { materials: store.db.materials || [] }).bill;
+        const now = c && (b.paidNow === 'all' ? c.total : finance.amountOf(b.paidNow) || 0);
+        return c ? enAr(`Bill from ${name}: ${moneyIn(c.total, 'en')}${now ? `, pay ${moneyIn(now, 'en')} now` : ''}`, `فاتورة من ${name}: ${moneyIn(c.total, 'ar')}${now ? `، يدفع ${moneyIn(now, 'ar')} دلوقتي` : ''}`) : enAr('', '');
+      }
+      const amount = finance.amountOf(b.amount);
+      const from = b.placeId ? ` (${placeName(b.placeId, 'en')})` : '';
+      const fromAr = b.placeId ? ` (${placeName(b.placeId, 'ar')})` : '';
+      return key === 'POST /api/admin/supplier-payments'
+        ? enAr(`Pay ${name} ${moneyIn(amount, 'en')}${from}`, `دفعة لـ ${name} ${moneyIn(amount, 'ar')}${fromAr}`)
+        : enAr(`Return or discount from ${name}: ${moneyIn(amount, 'en')}`, `مرتجع أو خصم من ${name}: ${moneyIn(amount, 'ar')}`);
+    }
+    if (key === 'DELETE /api/admin/bills/:id') {
+      const bill = (store.db.bills || []).find((x) => x.id === req.params.id && !x.void);
+      const party = bill && finance.partyOf(store.db, bill.partyId);
+      return bill ? enAr(`Cancel bill ${bill.no || ''} from ${party ? party.name : ''} (${bill.date}): ${moneyIn(bill.total, 'en')}`, `إلغاء فاتورة ${bill.no || ''} من ${party ? party.name : ''} (${bill.date}): ${moneyIn(bill.total, 'ar')}`) : enAr('', '');
+    }
+    if (key === 'POST /api/admin/cash/moves') {
+      const m = finance.cleanCashMove(b, { places: finance.placesOf(store.db) }).move;
+      if (!m) return enAr('', '');
+      if (m.kind === 'count') { const c = countOf(m); return enAr(cashSaid(c, 'en'), cashSaid(c, 'ar')); }
+      return m.kind === 'transfer' ? enAr(`Move ${moneyIn(m.amount, 'en')}: ${placeName(m.from, 'en')} → ${placeName(m.to, 'en')}`, `تحويل ${moneyIn(m.amount, 'ar')}: ${placeName(m.from, 'ar')} ← ${placeName(m.to, 'ar')}`)
+        : enAr(`${m.kind === 'deposit' ? 'Deposit' : 'Withdraw'} ${moneyIn(Math.abs(m.amount), 'en')}: ${placeName(m.placeId, 'en')}`, `${m.kind === 'deposit' ? 'إيداع' : 'سحب'} ${moneyIn(Math.abs(m.amount), 'ar')}: ${placeName(m.placeId, 'ar')}`);
+    }
     // (A product made from measurements: its code and name; a re-measure says so in words.)
     if (key === 'POST /api/admin/photo-products/from-measurements') {
       const nm = b.name && typeof b.name === 'object' ? b.name : {};
@@ -7152,6 +7190,50 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   /** The checks a change can fail before it reaches the owner (so the team member hears now, not later). */
   const APPROVAL_CHECKS = {
+    // The finance panel (owner's plan, 29 Nov): up to the limit Management set it is saved at once; more waits.
+    'POST /api/admin/bills': (req) => {
+      const b = req.body || {};
+      const { bill, error } = finance.cleanBill(b, { materials: store.db.materials || [] });
+      if (error) throw new HttpError(400, error);
+      partyFor(b.partyId);
+      const now = b.paidNow === 'all' ? bill.total : finance.amountOf(b.paidNow) || 0;
+      if (now > 0 && overPayLimit(now, paidToday(String(b.partyId), bill.date))) return {};
+      const r = saveBill(req);
+      req.res.locals.summary = enAr(finSaid.bill(r, 'en'), finSaid.bill(r, 'ar'));
+      return { answer: r };
+    },
+    'POST /api/admin/supplier-payments': (req) => {
+      const b = req.body || {};
+      partyFor(b.partyId);
+      const { payment, error } = finance.cleanPayment(b, { places: finance.placesOf(store.db) });
+      if (error) throw new HttpError(400, error);
+      if (overPayLimit(payment.amount, paidToday(String(b.partyId), payment.date))) return {};
+      const r = savePayment(req);
+      req.res.locals.summary = enAr(finSaid.pay(r, 'en'), finSaid.pay(r, 'ar'));
+      return { answer: r };
+    },
+    'POST /api/admin/supplier-returns': (req) => {
+      const b = req.body || {};
+      partyFor(b.partyId);
+      const { ret, error } = finance.cleanReturn(b);
+      if (error) throw new HttpError(400, error);
+      if (overPayLimit(ret.amount)) return {};
+      const r = saveReturn(req);
+      req.res.locals.summary = enAr(finSaid.ret(r, 'en'), finSaid.ret(r, 'ar'));
+      return { answer: r };
+    },
+    'POST /api/admin/cash/moves': (req) => {
+      const { move, error } = finance.cleanCashMove(req.body, { places: finance.placesOf(store.db) });
+      if (error) throw new HttpError(400, error);
+      // (Moving money between our own places is daily work; taking it out or putting it in over the limit waits.)
+      // A count: the first one of a place (its starting amount) is Management's; later ones when the difference is large.
+      if (move.kind === 'count') { const c = countOf(move); if (c.start || overPayLimit(Math.abs(c.amount))) return {}; }
+      else if (move.kind === 'withdraw' && overPayLimit(Math.abs(move.amount), takenToday(move.placeId, move.date))) return {};
+      else if (move.kind === 'deposit' && overPayLimit(move.amount)) return {};
+      const m = saveCashMove(req);
+      req.res.locals.summary = enAr(cashSaid(m, 'en'), cashSaid(m, 'ar'));
+      return { answer: m };
+    },
     // A payment typed by a team member: up to 5% over the amount due it counts at once; more waits for Management,
     // and nothing counts until then (owner, 28 Nov: QA #30).
     'POST /api/admin/orders/:orderId/payments': (req) => {
@@ -8975,7 +9057,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
     return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, from: d(req.query.from), to: d(req.query.to) });
   };
-  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: accounting.EXPENSE_CATEGORIES }));
+  // (With the cash book's places: an expense can say where it was paid from, and comes off that place.)
+  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: accounting.EXPENSE_CATEGORIES, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
   app.get('/api/admin/accounts.csv', requireAdmin, (req, res) => {
     const r = reportFor(req);
     res.set('Content-Disposition', `attachment; filename="accounts-${r.from || 'start'}-to-${r.to || 'today'}.csv"`);
@@ -9011,6 +9094,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/admin/expenses', requireAdmin, express.json(), (req, res) => {
     const { expense, error } = accounting.cleanExpense(req.body || {});
     if (error) throw new HttpError(400, error);
+    // (Paid from a place in the cash book: it comes off that place's balance. Optional, as before.)
+    const pid = req.body && req.body.placeId;
+    if (pid) {
+      if (!finance.placesOf(store.db).some((x) => x.id === pid && !x.archived)) throw new HttpError(400, 'badPlace');
+      expense.placeId = pid;
+    }
     const created = store.mutate((db) => {
       db.expenses ||= [];
       if (db.expenses.length >= 5000) throw new HttpError(400, 'badCost');
@@ -9027,6 +9116,318 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       db.expenses = (db.expenses || []).filter((e) => e.id !== req.params.id);
     });
     res.json({ ok: true });
+  });
+
+
+  // ---------- The finance panel (owner's plan, 29 Nov 2026): suppliers, printing houses, the cash book ----------
+  // The rules are in src/finance.js. What we owe each supplier and printing house (bills, and later the houses' job
+  // charges), what we paid (from a place of the cash book), returns and discounts; a statement for any period, as a
+  // file (Excel) or a private link for WhatsApp; each place's balance from the day the panel started.
+  const finSettings = () => ({ payLimit: 5000, ...(store.db.finSettings || {}) });
+  const finToday = () => finance.dayOf(new Date().toISOString());
+  /** The day the cash book counts from: set the first time anyone opens the panel (no opening amounts). */
+  const finStart = () => {
+    if (store.db.finSettings && store.db.finSettings.startDate) return store.db.finSettings.startDate;
+    return store.mutate((db) => {
+      db.finSettings = { ...(db.finSettings || {}) };
+      if (!db.finSettings.startDate) db.finSettings.startDate = finToday();
+      return db.finSettings.startDate;
+    });
+  };
+  const partyFor = (id) => {
+    const p = finance.partyOf(store.db, String(id || ''));
+    if (!p) throw new HttpError(404, 'partyNotFound');
+    return p;
+  };
+  const placeName = (id, lang = 'ar') => { const x = finance.placesOf(store.db).find((y) => y.id === id); return x ? (typeof x.name === 'object' ? x.name[lang] || x.name.en : x.name) : id; };
+  /** Over the limit Management set: a team member's payment, return or cash movement waits for Management. */
+  // (The day's total counts: a large payment split into small ones the same day waits like the large one.)
+  const overPayLimit = (amount, sameDay = 0) => finance.round2(Number(amount) + sameDay) > Number(finSettings().payLimit || 0);
+  const paidToday = (partyId, date) => (store.db.supPayments || []).filter((x) => x.partyId === partyId && x.date === date).reduce((n, x) => n + x.amount, 0);
+  const takenToday = (placeId, date) => (store.db.cashMoves || []).filter((x) => x.kind === 'withdraw' && x.placeId === placeId && x.date === date).reduce((n, x) => n - x.amount, 0);
+  const whoStamp = (req) => ({ by: req.adminWho ? req.adminWho.id : null, byName: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) });
+
+  app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
+  app.put('/api/admin/finance/settings', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    // The limit. (Nothing about VAT for now: owner, 29 Nov.)
+    const next = {};
+    if ('payLimit' in b) {
+      const limit = finance.amountOf(b.payLimit, { min: 0, max: 1e8 });
+      if (limit === undefined) throw new HttpError(400, 'badAmount');
+      next.payLimit = limit;
+    }
+    if (!Object.keys(next).length) throw new HttpError(400, 'badRequest');
+    const out = store.mutate((db) => { db.finSettings = { ...(db.finSettings || {}), ...next }; return db.finSettings; });
+    const said = [];
+    if ('payLimit' in next) said.push([`Payments over ${moneyIn(next.payLimit, 'en')} wait for Management`, `الدفعات اللي أكتر من ${moneyIn(next.payLimit, 'ar')} تستنى الإدارة`]);
+    res.locals.summary = enAr(said.map((x) => x[0]).join('; '), said.map((x) => x[1]).join('، '));
+    res.json({ ...finSettings(), ...out });
+  });
+
+  /** The list: every supplier and printing house with what we owe, what is late, what is due soon. */
+  app.get('/api/admin/parties', requireAdmin, (req, res) => {
+    const today = finToday();
+    const list = finance.partiesOf(store.db).map((p) => ({ ...p, ...finance.partySummary(store.db, p, today) }));
+    const sum = (k) => finance.round2(list.reduce((n, p) => n + Math.max(0, p[k] || 0), 0));
+    res.json({ today, parties: list, totals: { owed: sum('balance'), overdue: sum('overdue'), dueSoon: sum('dueSoon'), paidMonth: sum('paidMonth') }, payLimit: finSettings().payLimit, places: finance.placesOf(store.db), materials: store.db.materials || [] });
+  });
+  app.post('/api/admin/parties', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+    const { party, error } = finance.cleanParty(req.body);
+    if (error) throw new HttpError(400, error);
+    const made = store.mutate((db) => {
+      db.parties ||= [];
+      if (db.parties.length >= 2000) throw new HttpError(400, 'tooMany');
+      if (finance.partiesOf(db).some((x) => !x.archived && x.name.toLowerCase() === party.name.toLowerCase())) throw new HttpError(409, 'partyExists');
+      const p = { id: crypto.randomUUID(), kind: 'supplier', ...party, createdAt: new Date().toISOString() };
+      db.parties.push(p);
+      return p;
+    });
+    res.locals.summary = enAr(`New supplier: ${made.name}`, `مورد جديد: ${made.name}`);
+    res.status(201).json(made);
+  });
+  app.put('/api/admin/parties/:id', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+    const cur = partyFor(req.params.id);
+    const { party, error } = finance.cleanParty(req.body, { house: cur.kind === 'house' });
+    if (error) throw new HttpError(400, error);
+    const saved = store.mutate((db) => {
+      db.parties ||= [];
+      const i = db.parties.findIndex((x) => x.id === cur.id);
+      // (A printing house: its money details only; its name and numbers stay the house's.)
+      const next = cur.kind === 'house' ? { id: cur.id, kind: 'house', houseId: cur.houseId, ...party } : { ...(db.parties[i] || {}), ...party, id: cur.id, kind: 'supplier' };
+      if (cur.kind !== 'house') for (const k of ['phone', 'whatsapp', 'email', 'note', 'termsDays']) if (!(k in party)) delete next[k];
+      if (!party.archived) delete next.archived;
+      next.updatedAt = new Date().toISOString();
+      if (i >= 0) db.parties[i] = next;
+      else db.parties.push(next);
+      return next;
+    });
+    res.locals.summary = enAr(`Supplier details: ${cur.name}`, `بيانات مورد: ${cur.name}`);
+    res.json(finance.partyOf(store.db, saved.id));
+  });
+  /** One account: its numbers, its open bills, and the statement for the period asked (from / to, else 3 months). */
+  function partyView(p, q) {
+    const today = finToday();
+    const day = (v) => (finance.isDay(v) ? v : null);
+    const to = day(q.to) || today;
+    const from = day(q.from) || finance.addDays(today, -90);
+    const entries = finance.entriesOf(store.db, p.id);
+    return { party: p, summary: finance.partySummary(store.db, p, today), open: finance.openItems(entries, today, p.termsDays || 0), statement: finance.statement(entries, from, to), today };
+  }
+  app.get('/api/admin/parties/:id', requireAdmin, (req, res) => {
+    const p = partyFor(req.params.id);
+    const v = partyView(p, req.query);
+    // (The bills in full: their lines, for the bill's own view.)
+    v.bills = (store.db.bills || []).filter((b) => b.partyId === p.id && !b.void).slice(-200).reverse();
+    res.json({ ...v, places: finance.placesOf(store.db), payLimit: finSettings().payLimit });
+  });
+  app.get('/api/admin/parties/:id/statement.csv', requireAdmin, (req, res) => {
+    const p = partyFor(req.params.id);
+    const v = partyView(p, req.query);
+    const lang = req.query.lang === 'en' ? 'en' : 'ar';
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    // (Only plain letters in filename="…": Node refuses an Arabic name there, 500 for any Arabic supplier; the name as
+    // it is goes in filename*, which browsers and the dashboard's download read first.)
+    const asciiName = String(p.name).replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'account';
+    res.set('Content-Disposition', `attachment; filename="statement-${asciiName}-${v.statement.from}-${v.statement.to}.csv"; filename*=UTF-8''${encodeURIComponent(`statement-${String(p.name).slice(0, 40)}-${v.statement.from}-${v.statement.to}.csv`)}`);
+    res.send(finance.statementCsv(v.statement, p, { lang, placeName: (id) => placeName(id, lang) }));
+  });
+  // A private link to one statement (WhatsApp, print, PDF): signed, read-only, for 30 days; no sign-in, no other data.
+  const STATEMENT_DAYS = 30;
+  app.post('/api/admin/parties/:id/statement-link', requireAdmin, express.json({ limit: '1kb' }), (req, res) => {
+    const p = partyFor(req.params.id);
+    const b = req.body || {};
+    const v = partyView(p, b);
+    const exp = Date.now() + STATEMENT_DAYS * 864e5;
+    const lang = b.lang === 'en' ? 'en' : 'ar';
+    const body = Buffer.from(JSON.stringify({ p: p.id, f: v.statement.from, t: v.statement.to, e: exp, l: lang })).toString('base64url');
+    const token = `${body}.${auth.sign(`statement.${body}`)}`;
+    const url = `${notify.siteUrl() || `${isHttps(req) ? 'https' : 'http'}://${req.get('host')}`}/statement?t=${token}`;
+    const wa = String(p.whatsapp || p.phone || '').replace(/[^\d]/g, '').replace(/^0(?=1)/, '20');
+    const owed = v.statement.closing;
+    const msg = lang === 'ar'
+      ? `كشف حساب من إبداع لـ ${p.name}\nمن ${v.statement.from} لـ ${v.statement.to}\nالرصيد ${owed >= 0 ? 'المستحق لكم' : 'لينا عندكم'}: ${moneyIn(Math.abs(owed), 'ar')}\nالتفاصيل: ${url}`
+      : `Statement from ebda3 for ${p.name}\n${v.statement.from} to ${v.statement.to}\nBalance ${owed >= 0 ? 'due to you' : 'in our favour'}: ${moneyIn(Math.abs(owed), 'en')}\nDetails: ${url}`;
+    res.locals.summary = enAr(`Statement link for ${p.name} (${v.statement.from} to ${v.statement.to})`, `لينك كشف حساب لـ ${p.name} (من ${v.statement.from} لـ ${v.statement.to})`);
+    res.json({ url, expiresAt: new Date(exp).toISOString(), whatsapp: wa ? `https://wa.me/${wa}?text=${encodeURIComponent(msg)}` : null, text: msg });
+  });
+  /** The statement a link opens (the supplier's own view): its lines only, in the language it was made in. */
+  app.get('/api/statement', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const m = /^([A-Za-z0-9_-]{20,800})\.([A-Za-z0-9_-]{43})$/.exec(String(req.query.t || ''));
+    if (!m || !sameSecret(m[2], auth.sign(`statement.${m[1]}`))) throw new HttpError(404, 'statementGone');
+    let t;
+    try { t = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8')); } catch (e) { throw new HttpError(404, 'statementGone'); }
+    if (!t || !(t.e > Date.now())) throw new HttpError(410, 'statementOld');
+    const p = finance.partyOf(store.db, t.p);
+    if (!p) throw new HttpError(404, 'statementGone');
+    const st = finance.statement(finance.entriesOf(store.db, p.id), t.f, t.t);
+    const lang = t.l === 'en' ? 'en' : 'ar';
+    // (Only what a statement says: no bill lines' costs beyond the bill, no other suppliers, no cash places' balances.)
+    res.json({
+      lang, party: { name: p.name }, shop: { name: 'إبداع · ebda3.me', whatsapp: notify.shopWhatsApp() || '' }, expiresAt: new Date(t.e).toISOString(), printedAt: new Date().toISOString(),
+      statement: { ...st, lines: st.lines.map((e) => ({ date: e.date, kind: e.kind, no: e.no || '', orderNo: e.orderNo || '', text: e.text || '', ref: e.ref || '', place: e.placeId ? placeName(e.placeId, lang) : '', debit: e.debit, credit: e.credit, balance: e.balance })) },
+    });
+  });
+  app.get(/^\/statement(?:\.html)?$/, (req, res, next) => {
+    const html = pageFor('statement');
+    if (!html) return next();
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': pageCsp.get('statement') });
+    res.type('html').send(html);
+  });
+
+  /** A bill, saved; with what was paid at once (from a place) as a payment of its own. */
+  function saveBill(req) {
+    const b = req.body || {};
+    const p = partyFor(b.partyId);
+    const { bill, error } = finance.cleanBill(b, { materials: store.db.materials || [] });
+    if (error) throw new HttpError(400, error);
+    // How it is paid: all now, part now (the rest on credit), or on credit (nothing now).
+    const paidNow = b.paidNow === 'all' ? bill.total : b.paidNow == null || b.paidNow === '' || b.paidNow === 0 ? 0 : finance.amountOf(b.paidNow);
+    if (paidNow === undefined || paidNow > bill.total + 0.004) throw new HttpError(400, 'badPaidNow');
+    if (paidNow > 0 && !finance.placesOf(store.db).some((x) => x.id === b.placeId && !x.archived)) throw new HttpError(400, 'badPlace');
+    if (paidNow < bill.total && !bill.dueDate) bill.dueDate = finance.addDays(bill.date, p.termsDays || 0);
+    const now = new Date().toISOString();
+    return store.mutate((db) => {
+      db.bills ||= [];
+      if (db.bills.length >= 50000) throw new HttpError(400, 'tooMany');
+      const saved = { id: crypto.randomUUID(), partyId: p.id, ...bill, createdAt: now, ...whoStamp(req) };
+      db.bills.push(saved);
+      let pay = null;
+      if (paidNow > 0) {
+        db.supPayments ||= [];
+        pay = { id: crypto.randomUUID(), partyId: p.id, amount: finance.round2(paidNow), date: bill.date, placeId: b.placeId, billId: saved.id, ref: bill.no ? `#${bill.no}` : '', createdAt: now, ...whoStamp(req) };
+        db.supPayments.push(pay);
+      }
+      return { bill: saved, payment: pay, party: { id: p.id, name: p.name, ...finance.partySummary(db, p, finToday()) } };
+    });
+  }
+  function savePayment(req) {
+    const b = req.body || {};
+    const p = partyFor(b.partyId);
+    const { payment, error } = finance.cleanPayment(b, { places: finance.placesOf(store.db) });
+    if (error) throw new HttpError(400, error);
+    return store.mutate((db) => {
+      db.supPayments ||= [];
+      const saved = { id: crypto.randomUUID(), partyId: p.id, ...payment, createdAt: new Date().toISOString(), ...whoStamp(req) };
+      db.supPayments.push(saved);
+      return { payment: saved, party: { id: p.id, name: p.name, ...finance.partySummary(db, p, finToday()) } };
+    });
+  }
+  function saveReturn(req) {
+    const b = req.body || {};
+    const p = partyFor(b.partyId);
+    const { ret, error } = finance.cleanReturn(b);
+    if (error) throw new HttpError(400, error);
+    return store.mutate((db) => {
+      db.supReturns ||= [];
+      const saved = { id: crypto.randomUUID(), partyId: p.id, ...ret, createdAt: new Date().toISOString(), ...whoStamp(req) };
+      db.supReturns.push(saved);
+      return { ret: saved, party: { id: p.id, name: p.name, ...finance.partySummary(db, p, finToday()) } };
+    });
+  }
+  /** A place's balance in the book now, and whether it was ever counted (the first count is its starting amount). */
+  const placeNow = (placeId) => {
+    const moves = finance.cashMoves(store.db, finStart());
+    return { balance: finance.round2(moves.filter((m) => m.placeId === placeId).reduce((n, m) => n + m.amount, 0)), counted: (store.db.cashMoves || []).some((m) => m.kind === 'count' && m.placeId === placeId) };
+  };
+  /** A count: the difference between the money found and the book (a shortage is negative). */
+  const countOf = (move) => {
+    const now = placeNow(move.placeId);
+    return { ...move, amount: finance.round2(move.counted - now.balance), ...(now.counted ? {} : { start: true }) };
+  };
+  function saveCashMove(req) {
+    const { move, error } = finance.cleanCashMove(req.body, { places: finance.placesOf(store.db) });
+    if (error) throw new HttpError(400, error);
+    finStart();
+    return store.mutate((db) => {
+      db.cashMoves ||= [];
+      const saved = { id: crypto.randomUUID(), ...(move.kind === 'count' ? countOf(move) : move), createdAt: new Date().toISOString(), ...whoStamp(req) };
+      db.cashMoves.push(saved);
+      return saved;
+    });
+  }
+  const finSaid = {
+    bill: (r, lang) => (lang === 'ar' ? `فاتورة شراء من ${r.party.name}: ${moneyIn(r.bill.total, 'ar')}${r.payment ? `، اتدفع منها ${moneyIn(r.payment.amount, 'ar')}` : ''}` : `Purchase bill from ${r.party.name}: ${moneyIn(r.bill.total, 'en')}${r.payment ? `, ${moneyIn(r.payment.amount, 'en')} paid` : ''}`),
+    pay: (r, lang) => (lang === 'ar' ? `دفعة لـ ${r.party.name}: ${moneyIn(r.payment.amount, 'ar')} من ${placeName(r.payment.placeId, 'ar')}` : `Payment to ${r.party.name}: ${moneyIn(r.payment.amount, 'en')} from ${placeName(r.payment.placeId, 'en')}`),
+    ret: (r, lang) => (lang === 'ar' ? `مرتجع أو خصم من ${r.party.name}: ${moneyIn(r.ret.amount, 'ar')}` : `Return or discount from ${r.party.name}: ${moneyIn(r.ret.amount, 'en')}`),
+  };
+  const cashSaid = (m, lang) => (m.kind === 'count' ? (m.start
+    ? (lang === 'ar' ? `أول جرد لـ ${placeName(m.placeId, 'ar')}: فيها ${moneyIn(m.counted, 'ar')}` : `First count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')} in it`)
+    : (lang === 'ar' ? `جرد ${placeName(m.placeId, 'ar')}: فيها ${moneyIn(m.counted, 'ar')}${m.amount ? `، ${m.amount < 0 ? 'عجز' : 'زيادة'} ${moneyIn(Math.abs(m.amount), 'ar')}` : '، مظبوطة'}` : `Count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')}${m.amount ? `, ${m.amount < 0 ? 'short' : 'over'} by ${moneyIn(Math.abs(m.amount), 'en')}` : ', matches'}`))
+    : m.kind === 'transfer' ? `${lang === 'ar' ? 'تحويل' : 'Transfer'} ${moneyIn(m.amount, lang)}: ${placeName(m.from, lang)} ${lang === 'ar' ? '←' : '→'} ${placeName(m.to, lang)}` : `${m.kind === 'deposit' ? (lang === 'ar' ? 'إيداع' : 'Deposit') : (lang === 'ar' ? 'سحب' : 'Withdrawal')} ${moneyIn(Math.abs(m.amount), lang)}: ${placeName(m.placeId, lang)}${m.note ? ` (${m.note})` : ''}`);
+  app.post('/api/admin/bills', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
+    const r = saveBill(req);
+    res.locals.summary = enAr(finSaid.bill(r, 'en'), finSaid.bill(r, 'ar'));
+    res.status(201).json(r);
+  });
+  app.delete('/api/admin/bills/:id', requireAdmin, (req, res) => {
+    const out = store.mutate((db) => {
+      const b = (db.bills || []).find((x) => x.id === req.params.id && !x.void);
+      if (!b) throw new HttpError(404, 'billGone');
+      b.void = { at: new Date().toISOString(), ...whoStamp(req) };
+      // (What was paid with it stays as a payment on the account: it is money that left.)
+      return b;
+    });
+    const p = finance.partyOf(store.db, out.partyId);
+    res.locals.summary = enAr(`Cancelled bill ${out.no || ''} from ${p ? p.name : ''}: ${moneyIn(out.total, 'en')}`, `لغى فاتورة ${out.no || ''} من ${p ? p.name : ''}: ${moneyIn(out.total, 'ar')}`);
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/supplier-payments', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+    const r = savePayment(req);
+    res.locals.summary = enAr(finSaid.pay(r, 'en'), finSaid.pay(r, 'ar'));
+    res.status(201).json(r);
+  });
+  app.delete('/api/admin/supplier-payments/:id', requireAdmin, (req, res) => {
+    const out = store.mutate((db) => {
+      const i = (db.supPayments || []).findIndex((x) => x.id === req.params.id);
+      if (i < 0) throw new HttpError(404, 'paymentGone');
+      return db.supPayments.splice(i, 1)[0];
+    });
+    const p = finance.partyOf(store.db, out.partyId);
+    res.locals.summary = enAr(`Took back a payment to ${p ? p.name : ''}: ${moneyIn(out.amount, 'en')}`, `شال دفعة لـ ${p ? p.name : ''}: ${moneyIn(out.amount, 'ar')}`);
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/supplier-returns', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+    const r = saveReturn(req);
+    res.locals.summary = enAr(finSaid.ret(r, 'en'), finSaid.ret(r, 'ar'));
+    res.status(201).json(r);
+  });
+
+  /** The cash book: each place's balance, and the movements (newest first, 300 at a time; ?place= one place). */
+  app.get('/api/admin/cash', requireAdmin, (req, res) => {
+    const start = finStart();
+    const moves = finance.cashMoves(store.db, start);
+    const place = typeof req.query.place === 'string' ? req.query.place : '';
+    const list = place ? moves.filter((m) => m.placeId === place) : moves;
+    const limit = Math.min(2000, Math.max(50, Number(req.query.limit) || 300));
+    // (Each place says whether it was ever counted: its first count is its starting amount.)
+    const counted = new Set((store.db.cashMoves || []).filter((m) => m.kind === 'count').map((m) => m.placeId));
+    res.json({ startDate: start, places: finance.placeBalances(store.db, moves).map((x) => ({ ...x, counted: counted.has(x.id) })), moves: list.slice(0, limit), more: list.length > limit, total: finance.round2(moves.reduce((n, m) => n + m.amount, 0)), payLimit: finSettings().payLimit });
+  });
+  app.post('/api/admin/cash/moves', requireAdmin, express.json({ limit: '4kb' }), (req, res) => {
+    const m = saveCashMove(req);
+    res.locals.summary = enAr(cashSaid(m, 'en'), cashSaid(m, 'ar'));
+    res.status(201).json(m);
+  });
+  /** The places themselves (Management): names, kinds, a new one, one not used any more (archived, never deleted). */
+  app.put('/api/admin/cash/places', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
+    const list = Array.isArray(req.body && req.body.places) ? req.body.places : null;
+    if (!list || !list.length || list.length > 20) throw new HttpError(400, 'badPlace');
+    const cur = finance.placesOf(store.db);
+    const out = list.map((x) => {
+      const old = x && cur.find((c) => c.id === x.id);
+      const name = x && typeof x.name === 'object' ? { en: String(x.name.en || '').trim().slice(0, 40), ar: String(x.name.ar || '').trim().slice(0, 40) } : null;
+      if (!name || (!name.en && !name.ar) || !finance.PLACE_KINDS.includes(x.kind)) throw new HttpError(400, 'badPlace');
+      return { id: old ? old.id : crypto.randomUUID().slice(0, 8), kind: x.kind, name: { en: name.en || name.ar, ar: name.ar || name.en }, ...(x.archived === true ? { archived: true } : {}) };
+    });
+    // (A place with movements is never dropped: archived instead.)
+    for (const c of cur) if (!out.some((x) => x.id === c.id)) out.push({ ...c, archived: true });
+    if (!out.some((x) => !x.archived)) throw new HttpError(400, 'badPlace');
+    store.mutate((db) => { db.cashPlaces = out; });
+    const names = (lang) => out.filter((x) => !x.archived).map((x) => x.name[lang]).join(lang === 'ar' ? '، ' : ', ');
+    res.locals.summary = enAr(`Cash places: ${names('en')}`, `أماكن الفلوس: ${names('ar')}`);
+    res.json({ places: out });
   });
 
   // ---------- Printing houses: who prints what, and sending them the job ----------
