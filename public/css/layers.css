@@ -1,0 +1,26 @@
+/* Layered wall art on the ready-design page (public/js/design.js): ready colour schemes, one colour row per
+ * layer, the frame. Logical properties only, so it mirrors in Arabic. Reuses .swatch and .chip. */
+.dp-layers { margin: 0 0 14px; }
+.dp-layers-title { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ink); text-align: start; }
+.dp-layer-row { margin-block: 0 10px; min-height: 44px; }
+.dp-layer-label { font-size: 14px; font-weight: 600; margin-block-end: 4px; text-align: start; }
+.dp-layer-label .muted { font-weight: 400; }
+/* Wide screens: every choice shows, on as many lines as it takes. */
+.dp-layers .dp-layer-swatches,
+.dp-layers .dp-layer-chips {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  max-width: 100%; padding-block: 6px; padding-inline: 6px;
+}
+.dp-layers .swatch { flex: none; width: 40px; height: 40px; }
+.dp-layers .swatch[data-look="mirror"] { background-image: linear-gradient(135deg, rgba(255, 255, 255, .75) 0%, rgba(255, 255, 255, 0) 45%, rgba(255, 255, 255, .35) 100%); }
+.dp-layers .swatch.is-light { border-color: rgba(0, 0, 0, .35); }
+.dp-layers .chip { flex: none; min-height: 44px; min-width: 48px; white-space: nowrap; }
+.dp-layers button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* Phones: one line that scrolls sideways inside its own box, never the page. */
+@media (max-width: 700px) {
+  .dp-layer-row { min-height: 52px; }
+  .dp-layers .dp-layer-swatches, .dp-layers .dp-layer-chips {
+    flex-wrap: nowrap; gap: 10px; overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: thin; overscroll-behavior-x: contain;
+  }
+}

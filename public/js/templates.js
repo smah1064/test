@@ -662,6 +662,9 @@
         o.scaleToWidth(U * i.w);
       }
       o.set({ originX: 'center', originY: 'center', left: area.x + area.w * i.x, top: area.y + area.h * i.y });
+      // Layered wall art: the layer this element sits on; locked scene art cannot be picked.
+      if (i.layer) o.set('layer', i.layer);
+      if (i.lock) o.set({ selectable: false, evented: false, lockLayer: true });
       o.setCoords();
       return o;
     });

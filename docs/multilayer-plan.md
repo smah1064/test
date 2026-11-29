@@ -889,6 +889,25 @@ of step 2. Each step leaves the site working if the next one is never built.
   `cleanOptions`; `optionsPrice` adds the frame per size.
 - Done when: tests pass and `npm test` is as green as before (no existing product changed).
 
+> **Step 2 done (29 Nov 2026):** `LAYER_MATERIALS` (21 materials), `layerOptions`, `frameOption` in `src/products.js`
+> (exported; no product uses them), `test/fixtures/layered-product.js`, `test/layered-products.test.js`.
+> Differences from the plan:
+>
+> - **`mltest` has five layers, not the four of 3.3:** back board + four cut layers (`l2` far, `l3` middle, `l4`
+>   near, `l5` front and name, the default), `included: 3`. So the extra-layer price can be tested: a design
+>   using all four cut layers pays one extra layer. Later steps that say "3 of 4 layers" mean "some of the layers".
+> - **The fixtures carry the owner's approved prices** (section 8), not the placeholders of 3.3: scene 1,400 / 2,400,
+>   extra layer +150 / +250, frame +250 / +400, mirror acrylic +100 / +200; set 1,800 / 2,700, frame +450 / +650.
+> - **Mirror acrylic's price** is written per layer as `layerOptions([[..., { price: { mirror: {...} } }]])`: a key
+>   is a material id or a look, the id wins. A key that is neither throws (a typo would make mirror free).
+> - **Install order:** call the fixture's `install()` before `require('../src/app')`, not only before `createApp`:
+>   `src/app.js` gives `PRODUCTS` to `catalog.init` and `accounting.initPricing` when the module loads, and the
+>   catalogue rebuilds the array from that copy. Checked by hand: with the fixtures installed first,
+>   `/api/products` lists `mltest` and `mlset` with their layers and options.
+> - **For step 11:** the `PRICE_FACTOR` loop in `src/products.js` scales option prices (frame, mirror) but not
+>   `laser.layerPrice`. Add that line with the first real product, where a test can cover it.
+> - The Arabic material names and the shades are proposals for the owner; no customer sees them before step 11.
+
 ### Step 3. Production files: `src/laser.js`  (CNC chat)
 
 - Files: `src/laser.js`, `test/laser-layers.test.js` (new).
@@ -918,6 +937,29 @@ of step 2. Each step leaves the site working if the next one is never built.
   (`test/e2e/calligraphy-raised.e2e.js` stays green).
 - Done when: e2e passes on desktop and with the `Pixel 7` device profile.
 
+> **Step 4 done (29 Nov 2026):** `public/js/preview3d.js` (`layerMats`, `shadowDecal`, `flatLayer`, `frameBars`,
+> `loadLayers`, `buildLayered`; `designOutline(crop, wIn, maxPx = 600, simplify = 1)`; `buildLaser` and `mount`
+> take `options` and `sizeId`), `public/js/preview.js`, `test/e2e/preview3d-layered.e2e.js` (14 tests, desktop and
+> Pixel 7). What callers pass:
+>
+> - **`POD_PREVIEW.open({ ..., options, sizeId })`**: `options` = the chosen option ids (`{ l2: 'navy', frame:
+>   'none' }`, values may be `{ id }`); `sizeId` so the back board gets its thickness for that size (without it the
+>   3D view guesses the size from the print scale). The editor does not pass them yet (main chat, E9).
+> - **`sides[i].layers`**: `{ layerId: canvas }` (the list `[{ id, crop }]` of E9 is accepted too), one canvas per
+>   used cut or engrave layer, all the same pixel size, covering the trim area; only alpha matters on cut layers.
+> - **`POD_PREVIEW.renderRealistic(product, entry, sel)`**: `sel = { colorId, sizeId, options }`; with
+>   `entry.layers` on a layered product the 2D picture draws the layers in their colours, with each layer's rim
+>   (per panel, following the back board's shape) and a small shadow.
+> - Meshes carry `userData`: `kind` (`sheet`, `flat`, `shadow`, `frame`, `engrave`, `panel`), `layer`, `panel`,
+>   `layerKind`, `hex`, `look`.
+>
+> Differences from the plan: the shadow under a layer is drawn a little larger than true (a real 3 mm step is
+> almost invisible at 256 to 512 px); very pale paint is toned down slightly so it does not burn out under the
+> lights; the 2D view loads `layers.js` itself when the page has not. Not measured: build time on a real phone
+> (only the Pixel 7 emulation, under 3 s). **Open point for step 11:** the cart and order pictures are the plain
+> composite, which has no rims; the simplest fix is for the first product's art to draw its own border
+> (`rimMm: 0`), so every picture agrees.
+
 ### Step 5. Ready designs carry layers  (CNC chat; shared files, tell main chat)
 
 - Files: `src/library-dsl.js` (document `layer`, `lock`; `D` passes `options` through), `public/js/templates.js`
@@ -927,6 +969,20 @@ of step 2. Each step leaves the site working if the next one is never built.
 - No pack yet. The test builds a fixture design for `mltest` and checks: item fields survive the library's
   serialisation; the artwork rules of 3.4 on any SVG under `public/img/art/layered/` (none yet).
 - Done when: tests pass; existing `test/library-*.test.js` unchanged and green.
+
+> **Step 5 done (29 Nov 2026):** `public/js/templates.js` (three lines in `buildTemplate`: `layer`, and `lock` →
+> `selectable: false, evented: false, lockLayer: true`), `src/library-dsl.js` (comments only: `T`, `S`, `K`, `A`,
+> `I` already keep extra fields and `D` already passes `options`), `test/library-layered.test.js`.
+> `src/library.js` needed no change: nothing there strips fields.
+>
+> - **Request to the main chat (A0, one line in `src/app.js`):** `libraryCard` (the list card of
+>   `GET /api/library`) is a whitelist and drops a design's `options`. Add
+>   `...(d.options ? { options: d.options } : {})`. Without it the pictures in design lists show each layer in
+>   its first colour, not the design's own starting colours. `GET /api/library/:id` (the ready-design page)
+>   already sends `options`.
+> - The two `buildTemplate` lines are browser code: covered by step 8's browser test, not by a unit test.
+> - The artwork checker in the test covers the viewBox shape and "filled shapes only". "No thin parts" and "one
+>   piece" need the picture itself: `layerReport` (step 3) checks those per order.
 
 ### Step 6. Server accepts layered designs  (main chat: A1, A2, A3; CNC chat writes the test)
 
@@ -960,6 +1016,31 @@ of step 2. Each step leaves the site working if the next one is never built.
   palette tap recolours the picture; "Add to cart" creates a design whose stored options match; the 3D tab shows
   the stack; RTL layout has no horizontal scroll at 360 px wide.
 - Done when: e2e passes; `test/e2e/own-name.e2e.js` and `designs-light.e2e.js` stay green.
+
+> **Step 8 done (29 Nov 2026):** `public/js/design-render.js` (`EXTRA_PROPS` + `layer`, `lockLayer`; `stage` takes
+> `opts.options` and tones each element by its layer; `layerMask`, `layerCrops`; `addToCart` sends `options` and
+> `editor.ml`), `public/js/design.js` (colour schemes, a swatch row per layer in use, the frame; price with extra
+> layers and options; picks kept in the link as `opt-<id>`), `public/design.html` (loads `layers.js`,
+> `i18n-layers.js`, `layers.css`), `public/js/i18n-layers.js`, `public/css/layers.css`,
+> `test/e2e/design-layered.e2e.js` (11 tests: desktop and Pixel 7, Arabic and English).
+>
+> - **Texts are in their own file**, `public/js/i18n-layers.js` (as `i18n-admin-roles.js` is), not in `i18n.js`.
+> - **A layer the design leaves empty** has no colour row; its option is not sent, so it is not stored, not shown
+>   in the cart and not paid for.
+> - **Layer files** (`<side>-layer-<id>.png`, the size of the print file) are made only for the names the server
+>   lists in `created.files`. Today's server lists none, so none is made or uploaded.
+> - **Phones:** a swatch line scrolls sideways inside its own box; wide screens show every choice.
+> - `window.__design = { state, current }` is there for the browser tests, as `window.__editor` is.
+>
+> **What the main chat still has to do for this page (with steps 6, 7 and 9):**
+>
+> 1. A1: `POST /api/designs` lists `front-layer-<id>.png` for each used cut or engrave layer in `created.files`
+>    and accepts those uploads.
+> 2. A2: store `sides[].layers` (the stack's snapshot) and `panels` from `editor.ml`.
+> 3. A3: charge extra layers with `POD_LAYERS.extraPrice`. Until then a design using four cut layers shows
+>    150 / 250 EGP more on this page than the cart charges (no product can reach customers before step 11).
+> 4. A0: `libraryCard` passes a design's `options` (see step 5).
+> 5. Step 9: the editor reads the design's options (or `opt-<id>` from the link) when opened from this page.
 
 ### Step 9. Editor, part 2: panel, checks, preview, price  (main chat: E4, E5, E6, E7, E9, E10)
 
