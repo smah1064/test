@@ -80,7 +80,8 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     const fin = page.locator(`#current [data-item="${big.items[0].id}"][data-status="printed"]`);
     await fin.waitFor({ timeout: 20000 });
     await fin.click();
-    await page.waitForFunction(() => /Put it on Shelf 1\. Order \d+: 1 of 2 finished/.test(document.getElementById('toast-root').textContent), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Put it on Shelf 1\. Order \d+: 1 of 2 finished/.test((document.getElementById('toast-root') || {}).textContent || ''), null, { timeout: 10000 });
+    assert.ok(await page.locator('#toast-root .toast', { hasText: 'Shelf 1' }).locator('.toast-action').count(), 'with its undo');
     // Gather: the order waits for one item (amber), no ship button.
     const waiting = page.locator(`[data-gather="${big.id}"]`);
     await waiting.waitFor();
@@ -103,7 +104,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     assert.match(await ok.textContent(), /Checked: finished/);
     assert.strictEqual(await page.locator(`[data-item="${big.items[1].id}"][data-redo]`).count(), 1, 'and "Problem: redo it"');
     await ok.click();
-    await page.waitForFunction(() => /Order \d+ is complete: 2 of 2, pack it/.test(document.getElementById('toast-root').textContent), null, { timeout: 10000 });
+    await page.waitForFunction(() => /Order \d+ is complete: 2 of 2, pack it/.test((document.getElementById('toast-root') || {}).textContent || ''), null, { timeout: 10000 });
     const done = page.locator(`[data-gather="${big.id}"].is-complete`);
     await done.waitFor();
     assert.match(await done.textContent(), /Complete: 2 of 2/);

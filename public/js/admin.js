@@ -978,7 +978,7 @@
     const state = single ? t('gather.single') : g.complete ? t('gather.complete', { done: POD.num(g.done), of: POD.num(g.of) }) : t('gather.partial', { done: POD.num(g.done), of: POD.num(g.of) });
     const left = g.of - g.done;
     const days = daysSince(g.since);
-    const waitText = g.complete ? '' : t(left === 1 ? 'gather.waitOne' : 'gather.waitMany', { n: POD.num(left), since: days ? POD.plural('gather.days', days) : t('gather.today') });
+    const waitText = g.complete ? '' : t(left === 1 ? 'gather.waitOne' : 'gather.waitMany', { items: POD.plural('gather.pieces', left), since: days ? POD.plural('gather.days', days) : t('gather.today') });
     const itemState = (x) => {
       if (x.status === 'printed') return `<span class="gather-ok-mark">${esc(t(single ? 'gather.finished' : 'gather.onShelf'))}</span>`;
       if (x.house && x.house.state === 'away') return `<span class="pill house-away">${esc(t('house.away'))}</span>`;

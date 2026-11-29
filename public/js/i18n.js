@@ -1702,7 +1702,7 @@ window.POD_STRINGS = {
   'gather.onShelf': ['✓ On the shelf', '✓ على الرف'],
   'gather.finished': ['✓ Finished', '✓ خلص'],
   'gather.waitOne': ['Waiting for one item {since}', 'مستني قطعة واحدة {since}'],
-  'gather.waitMany': ['Waiting for {n} items {since}', 'مستني {n} قطع {since}'],
+  'gather.waitMany': ['Waiting for {items} {since}', 'مستني {items} {since}'],
   'gather.today': ['since today', 'من النهارده'],
   'gather.days.one': ['for 1 day', 'من يوم'],
   'gather.days.two': ['for 2 days', 'من يومين'],

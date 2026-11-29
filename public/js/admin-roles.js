@@ -170,7 +170,8 @@ window.AdminRoles = (() => {
   };
   if (window.POD && typeof window.POD.toast === 'function' && !window.POD.toast.rolesAware) {
     const base = window.POD.toast;
-    const toast = (message, type) => (type === 'error' && wasSaid(message) ? undefined : base(message, type));
+    // (Its button too, e.g. "Undo": it was dropped here, so the dashboard's undo never showed. QA #42.)
+    const toast = (message, type, action) => (type === 'error' && wasSaid(message) ? undefined : base(message, type, action));
     toast.rolesAware = true;
     window.POD.toast = toast;
   }
