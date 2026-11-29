@@ -78,6 +78,11 @@ test('a bill: each line is quantity × price, the bill their sum (nothing about 
   assert.strictEqual(bad({ lines: [{ text: 'x', qty: 0, price: 10 }] }), 'badQty');
   assert.strictEqual(bad({ lines: [{ text: 'x', qty: 1, price: 0 }] }), 'badAmount');
   assert.strictEqual(bad({ lines: [{ materialId: 'nope', qty: 1, price: 1 }] }), 'badMaterial');
+  // Quantities to 3 decimals (12.375 m of film), amounts to 2; a material's line is in the material's unit.
+  const film = finance.cleanBill({ date: '2026-11-20', lines: [{ materialId: 'film', qty: '12.375', unit: 'carton', price: 120 }] }, { materials: [{ id: 'film', name: 'DTF film', unit: 'meter' }] }).bill;
+  assert.deepStrictEqual([film.lines[0].qty, film.lines[0].unit, film.lines[0].total], [12.375, 'meter', 1485]);
+  assert.strictEqual(bad({ lines: [{ text: 'x', qty: '1.2345', price: 10 }] }), 'badQty');
+  assert.strictEqual(bad({ lines: [{ text: 'x', qty: 1, price: '10.005' }] }), 'badAmount');
 });
 
 test('open bills: payments settle the oldest first; overdue after the terms; the statement runs the balance', () => {
@@ -271,13 +276,14 @@ test('Finance: payments up to the limit go through; over it they wait for Manage
   assert.strictEqual(ok.status, 200, ok.text);
   assert.strictEqual((await call(`/api/admin/parties/${s.id}`, 'GET', undefined, fin.token)).json.summary.balance, -10000.01);
 
-  // A bill on credit goes through whatever its size (no money leaves); paid now over the limit, it waits.
-  const credit = await call('/api/admin/bills', 'POST', { partyId: s.id, date: today, lines: [{ text: 'Boxes', qty: 1000, price: 20 }] }, fin.token);
+  // A bill on credit up to the limit goes through; over it, it waits too (owner, 29 Nov); paid now over the limit, it waits.
+  const credit = await call('/api/admin/bills', 'POST', { partyId: s.id, date: today, lines: [{ text: 'Boxes', qty: 100, price: 20 }] }, fin.token);
   assert.strictEqual(credit.status, 200, credit.text);
+  assert.strictEqual((await call('/api/admin/bills', 'POST', { partyId: s.id, date: today, lines: [{ text: 'Boxes', qty: 1000, price: 20 }] }, fin.token)).status, 202, 'a big bill on credit waits');
   // Cancelling a bill is Management's decision: it waits, and the list says which bill.
   const cancel = await call(`/api/admin/bills/${credit.json.bill.id}`, 'DELETE', undefined, fin.token);
   assert.strictEqual(cancel.status, 202, cancel.text);
-  assert.match(cancel.json.approval.summary.en, /Cancel bill .*Box Maker.*20,000/);
+  assert.match(cancel.json.approval.summary.en, /Cancel bill .*Box Maker.*2,000/);
   const paid = await call('/api/admin/bills', 'POST', { partyId: s.id, date: today, lines: [{ text: 'Boxes', qty: 1000, price: 20 }], paidNow: 'all', placeId: 'bank' }, fin.token);
   assert.strictEqual(paid.status, 202, paid.text);
   // Moving money between our own places goes through; a withdrawal over the limit waits.
@@ -365,7 +371,18 @@ test('Finance: the limit counts the day\'s total, and a place\'s first count wai
   assert.strictEqual((await call('/api/admin/supplier-payments', 'POST', { partyId: s.id, amount: 3000, date: today, placeId: 'cash' }, fin.token)).status, 200);
   const second = await call('/api/admin/supplier-payments', 'POST', { partyId: s.id, amount: 3000, date: today, placeId: 'cash' }, fin.token);
   assert.strictEqual(second.status, 202, 'two payments of 3,000 the same day are 6,000: over the limit');
-  assert.strictEqual((await call('/api/admin/supplier-payments', 'POST', { partyId: s.id, amount: 3000, date: finance.addDays(today, -1), placeId: 'cash' }, fin.token)).status, 200, 'another day');
+  // (Back-dated, it still counts in today's total: what counts is the day it is entered. Security review, 29 Nov.)
+  assert.strictEqual((await call('/api/admin/supplier-payments', 'POST', { partyId: s.id, amount: 3000, date: finance.addDays(today, -1), placeId: 'cash' }, fin.token)).status, 202, 'back-dated: still today\'s total');
+  // Dates: not in the future, not more than 45 days back, for a team member (those wait for Management).
+  const s2 = (await call('/api/admin/parties', 'POST', { name: 'Dates Co' }, owner)).json;
+  assert.strictEqual((await call('/api/admin/supplier-payments', 'POST', { partyId: s2.id, amount: 10, date: finance.addDays(today, 1), placeId: 'cash' }, fin.token)).status, 202, 'a future date waits');
+  assert.strictEqual((await call('/api/admin/supplier-payments', 'POST', { partyId: s2.id, amount: 10, date: finance.addDays(today, -60), placeId: 'cash' }, fin.token)).status, 202, 'two months back waits');
+  assert.strictEqual((await call('/api/admin/supplier-payments', 'POST', { partyId: s2.id, amount: 10, date: finance.addDays(today, -60), placeId: 'cash' }, owner)).status, 201, 'Management may');
+  // A transfer's fee is money taken out: over the limit it waits.
+  assert.strictEqual((await call('/api/admin/cash/moves', 'POST', { kind: 'transfer', date: today, from: 'bank', to: 'cash', amount: 99999, fee: 9000 }, fin.token)).status, 202, 'a big fee waits');
+  // Amounts are plain digits.
+  assert.strictEqual(finance.amountOf('0x10'), undefined);
+  assert.strictEqual(finance.amountOf('1e3'), undefined);
   const count = await call('/api/admin/cash/moves', 'POST', { kind: 'count', placeId: 'bank', date: today, counted: 50 }, fin.token);
   assert.strictEqual(count.status, 202, count.text);
   assert.match(count.json.approval.summary.en, /First count of/);

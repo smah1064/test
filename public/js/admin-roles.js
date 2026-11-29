@@ -37,7 +37,7 @@ window.AdminRoles = (() => {
   const TAB_PERM = {
     // (Today: everyone's first screen in the new layout, QA #67; the server sends each part only to whom it is for.)
     today: null, queue: 'production', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
-    houses: 'houses.view', accounts: 'accounts.view', parties: 'payables', cash: 'cash', materials: 'stock', coupons: 'coupons.view', customers: 'customers.view',
+    houses: 'houses.view', accounts: 'accounts.view', parties: 'payables', cash: 'cash', materials: 'stock', coupons: 'coupons.view', customers: 'customers.view', problems: 'orders.view',
     products: 'catalog.view', preview: 'preview', rights: 'rights', staff: 'staff', approvals: null, activity: null, backup: 'backup',
   };
   const TABS = Object.keys(TAB_PERM);
@@ -87,7 +87,7 @@ window.AdminRoles = (() => {
   function tabAllowed(acc, tab) {
     if (!acc || !(tab in TAB_PERM)) return false;
     if (tab === 'approvals' || tab === 'activity' || tab === 'today') return acc.system;
-    if (tab === 'staff' || tab === 'backup' || tab === 'parties' || tab === 'cash' || tab === 'materials') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
+    if (tab === 'staff' || tab === 'backup' || tab === 'parties' || tab === 'cash' || tab === 'materials' || tab === 'problems') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
     return can(acc, TAB_PERM[tab]);
   }
   const tabsFor = (acc) => TABS.filter((tab) => tabAllowed(acc, tab));

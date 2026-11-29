@@ -1610,7 +1610,7 @@ window.POD_STRINGS = {
   'acc.description': ['Description', 'الوصف'],
   'acc.amount': ['Amount (EGP)', 'المبلغ (ج.م)'],
   'acc.add': ['Add', 'إضافة'],
-  'acc.expPeriod': ['Expenses for {period}: {total}. Change the period in "Profit & orders".', 'مصروفات {period}: {total}. غيّر الفترة من «الأرباح والطلبات».'],
+  'acc.expPeriod': ['Expenses for {period}: {total}. Change the period in "Profit & orders".', 'مصروفات {period}: {total}، غيّر الفترة من «الأرباح والطلبات».'],
   'acc.noExpenses': ['No expenses in this period.', 'مفيش مصروفات في الفترة دي.'],
   'acc.confirmDelete': ['Delete this expense?', 'حذف المصروف ده؟'],
   'acc.cat.materials': ['Materials & blanks', 'خامات ومنتجات'],

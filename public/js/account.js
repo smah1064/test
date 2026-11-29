@@ -1,4 +1,4 @@
-/* My account: sign in / sign up, previous orders (track, invoice, order again),
+/* My account: sign in / sign up, previous orders (track, invoice, get help, order again),
  * drafts saved to the account, profile and delivery address, password.
  * The session is an httpOnly cookie set by the server. */
 (async () => {
@@ -220,6 +220,7 @@
         <div class="acct-order-actions">
           <a class="btn btn-sm" href="${href}">${esc(t('track.track'))}</a>
           <a class="btn btn-sm" href="${esc(POD.orderPath('invoice', o.id, o.key))}">${esc(t('track.invoice'))}</a>
+          ${PODHelp.offered(o) ? `<a class="btn btn-sm" href="${esc(PODHelp.link(o))}" data-help-link>${esc(t('help.button'))}</a>` : ''}
           <button class="btn btn-sm btn-primary" type="button" data-reorder="${esc(o.id)}"${busyNow ? ' disabled' : ''}>${esc(t(busyNow ? 'track.reordering' : 'track.reorder'))}</button>
         </div>
         ${reo[o.id] && reo[o.id].pick ? pickHtml(o) : ''}

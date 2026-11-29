@@ -43,12 +43,16 @@
     noPhoto: { key: 'noPhoto', title: 'sh.n.noPhoto', hint: 'sh.n.noPhotoHint', go: { tab: 'products' }, look: 'warn' },
     paused: { key: 'pausedDesigns', title: 'sh.n.paused', hint: 'sh.n.pausedHint', go: { tab: 'library' } },
     // The finance panel (part 4): suppliers or printing houses with bills past due, jobs at a house with no price yet,
-    // materials running low (a warning only: printing never stops for it).
-    billsOverdue: { key: 'billsOverdue', title: 'sh.n.billsOverdue', hint: 'sh.n.billsOverdueHint', go: { tab: 'parties' }, look: 'warn' },
-    jobsUnpriced: { key: 'jobsUnpriced', title: 'sh.n.jobsUnpriced', hint: 'sh.n.jobsUnpricedHint', go: { tab: 'parties' }, look: 'warn' },
-    lowStock: { key: 'lowStock', title: 'sh.n.lowStock', hint: 'sh.n.lowStockHint', go: { tab: 'materials' }, look: 'warn' },
+    // materials running low (a warning only: printing never stops for it). Each opens its list already filtered
+    // (AdminFinance reads the chip: «متأخر», the houses with jobs without a price, «قرّبت تخلص»).
+    billsOverdue: { key: 'billsOverdue', title: 'sh.n.billsOverdue', hint: 'sh.n.billsOverdueHint', go: { tab: 'parties', chip: 'late' }, look: 'warn' },
+    jobsUnpriced: { key: 'jobsUnpriced', title: 'sh.n.jobsUnpriced', hint: 'sh.n.jobsUnpricedHint', go: { tab: 'parties', chip: 'unpriced' }, look: 'warn' },
+    lowStock: { key: 'lowStock', title: 'sh.n.lowStock', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
+    // Customers' problem reports about a delivered order (Get help, 29 Nov): the new ones, for whoever sees the orders;
+    // shown only while there are some (`hideZero`), and opening «مشاكل العملاء» (public/js/admin-problems.js).
+    problems: { key: 'problemsNew', title: 'prb.today.title', hint: 'prb.today.hint', go: { tab: 'problems' }, look: 'urgent', hideZero: true },
   };
-  // A number: where it comes from, and its words.
+  // A number: where it comes from, its words, and (`go`) the screen it opens for whoever can open that screen.
   const NUM = {
     last24: { from: (d) => count(d, 'last24'), label: 'sh.g.last24' },
     paid: { from: (d) => money(d, 'paid'), label: 'sh.g.paidMonth' },
@@ -62,7 +66,7 @@
     productsLive: { from: (d) => count(d, 'productsLive'), label: 'sh.g.productsLive' },
     designs: { from: (d) => count(d, 'designs'), label: 'sh.g.designs' },
     // (The cash book's places together, once it has started.)
-    cashNow: { from: (d) => (typeof d.cashNow === 'number' ? P().money(d.cashNow) : null), label: 'sh.g.cashNow' },
+    cashNow: { from: (d) => (typeof d.cashNow === 'number' ? P().money(d.cashNow) : null), label: 'sh.g.cashNow', go: { tab: 'cash' } },
   };
   // A shortcut: its icon, words and where it goes (only drawn when this person can open that screen).
   const QUICK = {
@@ -80,9 +84,10 @@
     zip: { icon: 'image', label: 'sh.q.zip', go: { tab: 'library', at: 'zip' } },
   };
   const SETS = {
-    owner: { needs: ['review', 'late', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
-    operations: { needs: ['toMakeOps', 'review', 'late', 'readyOps', 'houseBack', 'waitingItem', 'lowStock'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
-    finance: { needs: ['transfers', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
+    // (Management also sees the finance warnings Finance sees: jobs without a price and materials running low.)
+    owner: { needs: ['review', 'problems', 'late', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
+    operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'readyOps', 'houseBack', 'waitingItem', 'lowStock'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
+    finance: { needs: ['transfers', 'problems', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
     catalogue: { needs: ['myPending', 'noPhoto', 'paused'], nums: ['productsLive', 'designs'], quick: ['newProduct', 'newDesign', 'zip'] },
   };
   const count = (d, k) => (d.counts && Number.isInteger(d.counts[k]) ? num(d.counts[k]) : null);
@@ -124,7 +129,8 @@
     const can = (tab) => !ctx.can || ctx.can(tab);
     const name = d.name || (ctx.name || '');
     // Needs: the cards with something first (in the set's order), the ones at 0 after them, small.
-    const cards = S.needs.map((k) => NEED[k]).filter((n) => d.counts && Number.isInteger(d.counts[n.key]) && can(n.go.tab));
+    // (A card that is only for when there is something, e.g. customers' new problems, isn't drawn at 0.)
+    const cards = S.needs.map((k) => NEED[k]).filter((n) => d.counts && Number.isInteger(d.counts[n.key]) && can(n.go.tab) && !(n.hideZero && !(d.counts[n.key] > 0)));
     const live = cards.filter((n) => d.counts[n.key] > 0);
     const zero = cards.filter((n) => !(d.counts[n.key] > 0));
     const needHtml = (n, odd) => {
@@ -137,6 +143,9 @@
       const v = NUM[k].from(d);
       if (v == null) return '';
       const label = typeof NUM[k].label === 'function' ? NUM[k].label(d) : NUM[k].label;
+      // (A number with a screen behind it opens it, like the cards: the cash book's total opens «الخزنة والبنوك».)
+      const go = NUM[k].go && can(NUM[k].go.tab) ? NUM[k].go : null;
+      if (go) return `<button type="button" class="na-num fin-num-go" data-num="${esc(k)}" ${goAttrs(go)}><b>${esc(v)}</b><span>${esc(t(label))}</span></button>`;
       return `<div class="na-num" data-num="${esc(k)}"><b>${esc(v)}</b><span>${esc(t(label))}</span></div>`;
     }).join('');
     const quick = S.quick.map((k) => QUICK[k]).filter((q) => can(q.go.tab)).map((q) => `<button type="button" class="btn" ${goAttrs(q.go)}>${icon(q.icon)}<span>${esc(t(q.label))}</span></button>`).join('');

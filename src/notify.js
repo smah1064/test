@@ -541,6 +541,39 @@ async function transferWaiting(order, { origin } = {}) {
   return result;
 }
 
+/** A customer reported a problem after delivery (Get help, owner's option B, 29 Nov): Management is told, like a transfer. */
+const PROBLEM_WORDS = {
+  print: ['The print doesn\'t match the design', 'الطباعة مش زي التصميم'], damaged: ['Arrived broken or damaged', 'وصلت مكسورة أو فيها عيب'],
+  wrong: ['Wrong size or colour', 'مقاس أو لون غلط'], missing: ['A piece is missing', 'قطعة ناقصة'], other: ['Something else', 'حاجة تانية'],
+};
+async function problemReported(order, problem, { origin } = {}) {
+  const cfg = config();
+  const st = status();
+  const lang = cfg.adminLang;
+  const base = cfg.siteUrl || origin || '';
+  const item = problem.itemId && (order.items || []).find((i) => i.id === problem.itemId);
+  const itemName = item ? ((item.productName && (item.productName[lang] || item.productName.en)) || '') : (lang === 'en' ? 'the whole order' : 'الطلب كله');
+  const what = (PROBLEM_WORDS[problem.kind] || PROBLEM_WORDS.other)[lang === 'en' ? 0 : 1];
+  const text = [
+    lang === 'en' ? `🛟 Customer problem: order ${custNo(order.number, lang)}` : `🛟 مشكلة عميل: الطلب ${custNo(order.number, lang)}`,
+    `${itemName}: ${what}`,
+    problem.note ? `"${String(problem.note).slice(0, 300)}"` : '',
+    `${lang === 'en' ? 'Customer' : 'العميل'}: ${(order.customer && order.customer.name) || ''}`,
+    base ? `${lang === 'en' ? 'Dashboard → Customer problems' : 'لوحة التحكم ← مشاكل العملاء'}: ${base}/admin` : '',
+  ].filter(Boolean).join('\n');
+  const subject = lang === 'en' ? `ebda3 · Customer problem (${order.number})` : `إبداع · مشكلة عميل (${order.number})`;
+  const result = {};
+  const run = async (key, enabled, fn) => {
+    if (!enabled) { result[key] = 'off'; return; }
+    try { await fn(); result[key] = 'sent'; } catch (e) { result[key] = 'failed'; console.warn(`[notify] ${key} (problem) failed: ${e.message}`); }
+  };
+  await Promise.all([
+    run('adminWhatsApp', st.adminWhatsApp, () => sendWhatsApp(cfg, text)),
+    run('adminEmail', st.adminEmail, () => sendEmail(cfg, cfg.adminEmail, subject, `<pre dir="auto" style="font:14px/1.5 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>`, text)),
+  ]);
+  return result;
+}
+
 /** A test message to the admin on every configured admin channel. */
 async function adminTest() {
   const cfg = config();
@@ -904,4 +937,4 @@ function refundRecorded(order, refund, { origin } = {}) {
   });
 }
 
-module.exports = { itemLine, orderLink, payNowText, status, transferWaiting, orderPlaced, orderShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+module.exports = { itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };

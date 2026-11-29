@@ -14,6 +14,7 @@ Object.assign(window.POD_STRINGS, {
   'sh.orders': ['All orders', 'كل الطلبات'],
   'sh.ordersShort': ['Orders', 'الطلبات'],
   'sh.customers': ['Customer accounts', 'حسابات العملاء'],
+  'sh.problems': ['Customer problems', 'مشاكل العملاء'],
   'sh.film': ['DTF film', 'فيلم DTF'],
   'sh.houses': ['Printing houses', 'المطابع'],
   'sh.products': ['Products', 'المنتجات'],
@@ -25,7 +26,7 @@ Object.assign(window.POD_STRINGS, {
   'sh.cash': ['Cash and banks', 'الخزنة والبنوك'],
   'sh.materials': ['Materials and stock', 'الخامات والمخزون'],
   // Today, the finance panel's cards (part 4).
-  'sh.n.billsOverdue': ['Suppliers past due', 'موردين فات ميعاد دفعهم'],
+  'sh.n.billsOverdue': ['Suppliers and printing houses with overdue bills', 'موردين ومطابع ليهم فواتير فات ميعادها'],
   'sh.n.billsOverdueHint': ['Bills or jobs whose day to pay has passed', 'فواتير أو شغل فات ميعاد دفعه'],
   'sh.n.jobsUnpriced': ['Jobs without a price', 'شغل من غير سعر'],
   'sh.n.jobsUnpricedHint': ['Sent to a printing house with no price on its list', 'اتبعت لمطبعة ومالوش سعر في قايمتها'],
@@ -34,9 +35,20 @@ Object.assign(window.POD_STRINGS, {
   'sh.g.cashNow': ['Money in the cash box, bank and wallets', 'الفلوس في الخزنة والبنك والمحافظ'],
   // An expense in Accounts: where it was paid from (the cash book's places; optional).
   'acc.paidFrom': ['Paid from', 'اتدفع من'],
-  'acc.paidFromNone': ['Not said', 'مش محدد'],
+  'acc.paidFromNone': ['Not from the cash book', 'مش من الخزنة والبنوك'],
   'acc.paidFromShort': ['Paid from {place}', 'اتدفع من {place}'],
   // Expenses for costs each order already counts (materials, printing, shipping): paid, not taken off the profit again.
+  'acc.partsMat': ['materials {blank} + printing {print} + other {other}', 'خامات {blank} + طباعة {print} + أخرى {other}'],
+  'acc.src.stock': ['materials from stock, at what they cost', 'الخامات من المخزون بتكلفتها'],
+  'acc.src.house': ['what the printing house charged for printing', 'الطباعة باللي المطبعة حاسبتنا عليه'],
+  'acc.src.real': ['materials from stock and the printing house\'s charge', 'الخامات من المخزون وحساب المطبعة'],
+  'acc.otherCosts': ['Losses and fees', 'خسائر ورسوم'],
+  'acc.oc.stock': ['Materials spoiled or short: {v}', 'خامات هالكة أو ناقصة: {v}'],
+  'acc.oc.cancelled': ['Cancelled orders already made: {v}', 'طلبات اتلغت بعد ما اتعملت: {v}'],
+  'acc.oc.fees': ['Bank and wallet fees: {v}', 'رسوم بنك ومحافظ: {v}'],
+  'acc.oc.cashShort': ['Cash short at counts: {v}', 'عجز في جرد الفلوس: {v}'],
+  'acc.oc.cashOver': ['Cash over at counts: {v} (taken off)', 'زيادة في جرد الفلوس: {v} (اتخصمت منها)'],
+  'acc.oc.income': ['Includes other income: {v}', 'شامل دخل تاني: {v}'],
   'acc.expInOrders': ['Plus {v} paid for costs the orders already count (not taken off again)', 'وكمان {v} اتدفعوا على تكاليف محسوبة في الطلبات (ما اتخصموش تاني)'],
   // Accounts, paying in advance (QA #70): money that arrived, still due, paid with store credit.
   'acc.collectedPrepay': ['Money received', 'الفلوس اللي وصلت'],

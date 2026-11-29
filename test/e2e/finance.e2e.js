@@ -165,7 +165,7 @@ test('Management (Arabic, computer): a supplier, a bill paid in part, a payment,
   await page.fill(dlg('text'), '٦ مج مكسور');
   await page.click('dialog.fin-dlg [data-ok]');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
-  await waitToast(page, /المرتجع اتسجل/);
+  await waitToast(page, /المرتجع \/ الخصم اتسجل/);
   assert.strictEqual(await tileText(page, 'balance'), await money(page, 3000));
 
   // The statement: opening 0, the bill, the return, the two payments, each with its running balance; the closing.
@@ -248,6 +248,7 @@ test('Management (Arabic, computer): a supplier, a bill paid in part, a payment,
   assert.strictEqual(await page.textContent('#tab-cash [data-fin-place="cash"] b'), await money(page, 1000));
   assert.strictEqual(await page.textContent('#tab-cash [data-fin-place="bank"] b'), await money(page, -5000));
   assert.strictEqual(await page.locator('#tab-cash .fin-move[data-kind="transfer"]').count(), 1);
+  assert.strictEqual(await page.textContent('#tab-cash [data-fin-cash-total] b'), await money(page, -4000), 'all places together: the sum of their cards');
   // One place: its own movements, the transfer in (+).
   await page.click('#tab-cash .na-chip[data-fin-cchip="cash"]');
   await page.waitForSelector('#tab-cash .na-chip[data-fin-cchip="cash"].on');
@@ -267,6 +268,23 @@ test('Management (Arabic, computer): a supplier, a bill paid in part, a payment,
   await waitToast(page, /اتسجلت/);
   assert.strictEqual(await page.textContent('#tab-cash [data-fin-place="bank"] b'), await money(page, -2000));
   assert.match(await page.textContent('#tab-cash .fin-move[data-kind="deposit"]'), /الإدارة حطت فلوس/);
+  // A deposit typed by mistake, taken back by Management: the row opens, «شيل الحركة دي» asks first; the place goes back.
+  await page.click('#tab-cash [data-fin="depwd"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  await page.selectOption(dlg('kind'), 'deposit:other');
+  await page.selectOption(dlg('placeId'), 'instapay');
+  await page.fill(dlg('amount'), '100');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await page.waitForFunction(() => document.querySelectorAll('#tab-cash .fin-move[data-kind="deposit"]').length === 2);
+  await page.click('#tab-cash button.fin-move[data-kind="deposit"] >> nth=0');
+  await page.waitForSelector('dialog.fin-dlg[open] [data-fin-undo]');
+  await page.click('dialog.fin-dlg [data-fin-undo]');
+  await page.waitForSelector('dialog.ask-form[open]');
+  await page.click('dialog.ask-form [value="ok"]');
+  await waitToast(page, /اتشالت/);
+  assert.strictEqual(await page.locator('#tab-cash .fin-move[data-kind="deposit"]').count(), 1);
+  assert.strictEqual(await page.textContent('#tab-cash [data-fin-place="instapay"] b'), await money(page, 0));
   // A transfer with a fee: 1,000 leaves the bank, 990 arrive in Vodafone Cash.
   await page.click('#tab-cash [data-fin="transfer"]');
   await page.waitForSelector('dialog.fin-dlg[open]');
@@ -369,7 +387,8 @@ test('Finance (English, computer): over the limit a payment waits for Management
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
   assert.strictEqual(await tileText(page, 'balance'), await money(page, 3000));
 
-  // A new supplier with an English name, a bill on credit (no money leaves: it never waits), then its statement as Excel.
+  // A new supplier with an English name, a bill on credit, then its statement as Excel. On credit no money leaves, but a
+  // bill over the limit still waits for Management (owner, 29 Nov): said on the form; under it, it counts at once.
   await page.click('#tab-parties [data-fin="back"]');
   await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
   await page.click('[data-fin="supplier-new"]');
@@ -382,7 +401,11 @@ test('Finance (English, computer): over the limit a payment waits for Management
   await page.fill('[data-l="qty"][data-i="0"]', '2');
   await page.fill('[data-l="price"][data-i="0"]', '1500');
   await page.check('input[data-b="mode"][value="credit"]');
-  assert.strictEqual(await page.$('[data-fin-wait]'), null, 'on credit: nothing paid now, nothing waits');
+  await page.waitForSelector('[data-fin-wait]');
+  assert.match(await page.textContent('[data-fin-wait]'), /even on credit/, '3,000 on credit is over the 2,000 limit');
+  assert.strictEqual((await page.textContent('[data-fin-save]')).trim(), 'Send to Management');
+  await page.fill('[data-l="qty"][data-i="0"]', '1');
+  assert.strictEqual(await page.$('[data-fin-wait]'), null, 'under the limit on credit: nothing waits');
   // A line left half done is pointed at.
   await page.click('[data-fin="line-add"]');
   await page.fill('[data-l="price"][data-i="1"]', '5');
@@ -392,7 +415,7 @@ test('Finance (English, computer): over the limit a payment waits for Management
   await page.click('[data-fin="line-del"][data-i="1"]');
   await page.click('[data-fin-save]');
   await page.waitForSelector('#tab-parties [data-fin-screen="account"]');
-  assert.strictEqual(await tileText(page, 'balance'), await money(page, 3000));
+  assert.strictEqual(await tileText(page, 'balance'), await money(page, 1500));
   // Nothing paid to Ink House today: 500 counts at once.
   await page.click('#tab-parties .fin-actions [data-fin="pay"]');
   await page.waitForSelector('dialog.fin-dlg[open]');
@@ -401,12 +424,12 @@ test('Finance (English, computer): over the limit a payment waits for Management
   await page.click('dialog.fin-dlg [data-ok]');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
   await waitToast(page, /Payment recorded/);
-  assert.strictEqual(await tileText(page, 'balance'), await money(page, 2500));
+  assert.strictEqual(await tileText(page, 'balance'), await money(page, 1000));
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#tab-parties [data-fin-excel]')]);
   const csv = fs.readFileSync(await dl.path(), 'utf8');
   assert.ok(csv.startsWith('﻿'), 'opens in Excel with Arabic too');
   assert.match(csv, /Statement: Ink House/);
-  assert.match(csv, /Closing balance,3000,500,2500/);
+  assert.match(csv, /Closing balance,1500,500,1000/);
   assert.match(dl.suggestedFilename(), /^statement-.*\.csv$/);
 
   // The cash book: Finance sees it, without Management's buttons.
@@ -513,7 +536,9 @@ async function orderOf(productId) {
 }
 const HOUSE = 'مطبعة الشروق';
 const house = { id: null };
-const jobRow = (page, orderNo) => page.locator('#tab-parties [data-fin-jobs] .fin-jrow', { hasText: orderNo });
+/** An order's number as the finance screens show it in Arabic: without "POD-", in Arabic digits (POD.orderNo). */
+const shownNo = (n) => String(n).replace(/^POD-/, '').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+const jobRow = (page, orderNo) => page.locator('#tab-parties [data-fin-jobs] .fin-jrow', { hasText: shownNo(orderNo) });
 
 test('Management (Arabic, computer): a printing house\'s price list; a job sent goes on its account at the list price; costs put right from the job', async (t) => {
   house.id = (await asOwner('/api/admin/houses', 'POST', { name: HOUSE, whatsapp: '01223334455' })).id;
@@ -575,6 +600,10 @@ test('Management (Arabic, computer): a printing house\'s price list; a job sent 
   await page.waitForSelector('dialog.fin-dlg[open]');
   await page.click('dialog.fin-dlg [data-fin-drop]');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  // (Asked first: a price is never removed by one stray click. Review, 29 Nov.)
+  await page.waitForSelector('dialog.ask-form[open]');
+  assert.match(await page.textContent('dialog.ask-form h3'), /تشيل سعر/);
+  await page.click('dialog.ask-form [value="ok"]');
   await waitToast(page, /السعر اتشال/);
   await page.waitForSelector('#tab-parties [data-fin-price="tshirt|*"]', { state: 'detached' });
   assert.deepStrictEqual((await asOwner(`/api/admin/houses/${house.id}/prices`, 'GET')).prices, [{ productId: 'mug', sizeId: null, first: 85, extra: 45 }], 'the whole list saved');
@@ -596,7 +625,7 @@ test('Management (Arabic, computer): a printing house\'s price list; a job sent 
   await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="h-${house.id}"] [data-fin-job]`);
   // Newest first: the T-shirt without a price (amber, no cost yet), then the mug at the list price, both at the house.
   const nos = await page.$$eval('#tab-parties [data-fin-jobs] .fin-jrow .fin-job-head b', (bs) => bs.map((b) => b.textContent.replace(/[\u2066-\u2069]/g, '')));
-  assert.deepStrictEqual(nos, [tee.number, mug.number]);
+  assert.deepStrictEqual(nos, [`#${shownNo(tee.number)}`, `#${shownNo(mug.number)}`]);
   assert.strictEqual(await jobRow(page, tee.number).locator('[data-fin-noprice]').textContent(), 'من غير سعر: حدده');
   assert.strictEqual((await jobRow(page, tee.number).locator('[data-fin-cost]').textContent()).trim(), '—');
   assert.strictEqual(await jobRow(page, mug.number).locator('[data-fin-cost]').textContent(), await money(page, 85));
@@ -758,30 +787,28 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   // A second material (through the API): DTF film by the metre.
   mat.film = (await asOwner('/api/admin/materials', 'POST', { name: FILM, unit: 'meter', suppliers: [{ partyId: mat.s1, price: 42 }] })).id;
 
-  // What one mug uses: one blank mug a piece and 0.3 m of film a printed side; its cost today (nothing in stock: the
-  // highest listed prices).
+  // What one mug uses: one blank mug a piece (blanks only: printing supplies are in the printing cost, owner 29 Nov);
+  // its cost today (nothing in stock: the highest listed price).
   await goTab(page, 'materials');
   await page.waitForSelector(`#tab-materials [data-fin-mat="${mat.film}"]`);
   assert.match(await page.textContent('#tab-materials [data-fin-norecipes]'), /لسه مفيش منتج متسجل خاماته/);
   await page.click('#tab-materials [data-fin="r-new"]');
   await page.waitForSelector('dialog.fin-dlg[open]');
   await page.selectOption(dlg('productId'), 'mug');
+  assert.match(await page.textContent('dialog.fin-dlg .fin-dlg-note'), /القطع السادة بس/);
+  assert.strictEqual(await page.$('dialog.fin-dlg select[name^="per-"]'), null, 'every line per piece: no per-side choice');
   await page.selectOption(dlg('mat-0'), mat.id);
   assert.strictEqual(await page.inputValue(dlg('qty-0')), '1');
-  await page.click('dialog.fin-dlg [data-fin-addrow]');
-  await page.selectOption(dlg('mat-1'), mat.film);
-  await page.fill(dlg('qty-1'), '٠٫٣');
-  await page.selectOption(dlg('per-1'), 'side');
-  await page.waitForFunction((v) => (document.querySelector('dialog.fin-dlg [data-fin-rctoday]') || {}).textContent?.includes(v), await money(page, 48.2));
-  assert.ok((await page.textContent('dialog.fin-dlg [data-fin-rctoday]')).includes(await money(page, 12.6)), 'each extra side');
+  await page.waitForFunction((v) => (document.querySelector('dialog.fin-dlg [data-fin-rctoday]') || {}).textContent?.includes(v), await money(page, 35.6));
   await page.click('dialog.fin-dlg [data-ok]');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
   await waitToast(page, /خامات مج سيراميك اتحفظت/);
   const rec = page.locator('#tab-materials [data-fin-recipe="mug"]');
-  assert.strictEqual(await rec.locator('[data-fin-rcost]').textContent(), await money(page, 48.2));
+  assert.strictEqual(await rec.locator('[data-fin-rcost]').textContent(), await money(page, 35.6));
   assert.match(await rec.textContent(), /مج سادة أبيض ١١ أونص: ١ قطعة لكل قطعة/);
-  assert.match(await rec.textContent(), /٠٫٣ متر لكل وش مطبوع/);
-  assert.deepStrictEqual((await asOwner('/api/admin/materials', 'GET')).recipes.mug, [{ materialId: mat.id, qty: 1, per: 'piece' }, { materialId: mat.film, qty: 0.3, per: 'side' }]);
+  assert.deepStrictEqual((await asOwner('/api/admin/materials', 'GET')).recipes.mug, [{ materialId: mat.id, qty: 1, per: 'piece' }]);
+  // (A line per printed side is refused by the server too.)
+  assert.strictEqual((await call('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: mat.film, qty: 0.3, per: 'side' }] }, ownerToken)).status, 400);
 
   // The material beside the list: its two suppliers (the highest marked), nothing in stock yet.
   await matRow(page, mat.id).locator('.fin-name').click();
@@ -800,8 +827,9 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   assert.strictEqual(await page.inputValue('[data-l="materialId"][data-i="0"]'), mat.id);
   assert.strictEqual(await page.inputValue('[data-l="text"][data-i="0"]'), MAT);
   assert.strictEqual(await page.inputValue('[data-l="unit"][data-i="0"]'), 'قطعة');
-  assert.strictEqual(await page.$eval('[data-l="materialId"][data-i="0"]', (s) => s.options[0].textContent), 'لأ، حاجة تانية', '«no» first');
-  assert.strictEqual(await page.textContent('[data-fin-stocknote]'), 'السطور اللي فيها خامة بتدخل المخزون');
+  assert.strictEqual(await page.$eval('[data-l="unit"][data-i="0"]', (u) => u.readOnly), true, 'a material\'s line is in its own unit: not typed');
+  assert.strictEqual(await page.$eval('[data-l="materialId"][data-i="0"]', (s) => s.options[0].textContent), 'مش خامة', '«not a material» first');
+  assert.strictEqual(await page.textContent('[data-fin-stocknote]'), 'السطور اللي فيها خامة بتدخل المخزون، بوحدة الخامة نفسها.');
   await page.selectOption('[data-b="partyId"]', mat.s2);
   assert.strictEqual(await page.inputValue('[data-l="price"][data-i="0"]'), '32', 'the supplier\'s listed price');
   await page.selectOption('[data-b="partyId"]', mat.s1);
@@ -820,18 +848,20 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   await waitToast(page, /الفاتورة اتحفظت/);
   assert.strictEqual(await matRow(page, mat.id).locator('[data-fin-stock]').textContent(), await qtyIn(page, 55), 'the bill brought 55 in');
   assert.strictEqual(await matTile(page, 'value'), await money(page, 1760));
-  assert.strictEqual(await rec.locator('[data-fin-rcost]').textContent(), await money(page, 32 + 12.6), 'one mug now costs the bill\'s price');
+  assert.strictEqual(await rec.locator('[data-fin-rcost]').textContent(), await money(page, 32), 'one mug now costs the bill\'s price');
   const bills = (await asOwner(`/api/admin/parties/${mat.s2}`, 'GET')).bills;
   assert.deepStrictEqual(bills[0].lines.map((l) => [l.materialId || null, l.qty, l.price]), [[mat.id, 55, 32], [null, 1, 50]]);
 
-  // An order's mug done: one mug out of stock (first in, first out: at 32), 0.3 m of film with none in stock.
+  // An order's mug done: one mug out of stock (first in, first out: at 32). 0.3 m of film spoiled with none in stock
+  // (recorded as waste): below zero, never a block.
   const order = await orderOf('mug');
   await asOwner(`/api/admin/items/${order.items[0].id}`, 'PATCH', { status: 'printed' });
+  await asOwner('/api/admin/stock/waste', 'POST', { materialId: mat.film, qty: 0.3, note: 'تجربة طباعة' });
   await goTab(page, 'materials');
   await page.waitForFunction(([id, v]) => document.querySelector(`#tab-materials [data-fin-mat="${id}"] [data-fin-stock]`).textContent === v, [mat.id, await qtyIn(page, 54)]);
   const film = matRow(page, mat.film);
   assert.strictEqual(await film.locator('[data-fin-stock]').textContent(), '−٠٫٣ متر', 'below zero: printing never stops');
-  assert.strictEqual(await film.locator('[data-fin-neg]').textContent(), 'بالسالب: اتشحن من غير مخزون');
+  assert.strictEqual(await film.locator('[data-fin-neg]').textContent(), 'بالسالب: اتسحب من غير مخزون');
   assert.strictEqual(await film.getAttribute('data-state'), 'neg');
   assert.strictEqual(await page.getAttribute('#tab-materials .fin-mat >> nth=0', 'data-fin-mat'), mat.film, 'below zero first');
 
@@ -846,7 +876,7 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   assert.strictEqual(await lot.locator('[data-fin-lotprice]').textContent(), `${await money(page, 32)} للقطعة`);
   const hist = page.locator(`${SHEET} [data-fin-history] .fin-hist`);
   assert.deepStrictEqual(await hist.evaluateAll((rs) => rs.map((r) => r.dataset.finHist)), ['use', 'bill']);
-  assert.ok((await hist.first().textContent()).includes(order.number.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])) || (await hist.first().textContent()).includes(order.number), await hist.first().textContent());
+  assert.ok((await hist.first().textContent()).includes(`#${shownNo(order.number)}`), await hist.first().textContent());
   assert.strictEqual((await hist.first().locator('[data-fin-hqty]').textContent()), '−١');
   assert.match(await hist.first().textContent(), /تكلفتها/, 'Finance sees what it cost');
   assert.match(await hist.first().textContent(), /الإدارة \(دخول الطوارئ\)/, 'the emergency sign-in said as Management, never "owner"');

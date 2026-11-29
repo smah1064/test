@@ -169,3 +169,48 @@ test('materials and stock through the routes: a bill brings mugs in, an item don
   assert.strictEqual((await fetch(`${base}/api/admin/stock/count`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${opsToken}` }, body: JSON.stringify({ materialId: m.id, counted: 4 }) })).status, 201);
   assert.strictEqual((await fetch(`${base}/api/admin/materials`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${opsToken}` }, body: JSON.stringify({ name: 'x', unit: 'piece' }) })).status, 403, 'materials and prices are Finance\'s');
 });
+
+test('a job with several sizes: each size at its own price; a cancelled order is not sent', async () => {
+  const h = (await admin('/api/admin/houses', 'POST', { name: 'Sizes House', whatsapp: '01099991111' })).json;
+  const put = await admin(`/api/admin/houses/${h.id}/prices`, 'PUT', { prices: [{ productId: 'tshirt', sizeId: 'M', first: 50 }, { productId: 'tshirt', sizeId: 'L', first: 80 }] });
+  assert.strictEqual(put.status, 200, put.text);
+  const r = await (await post('/api/designs', { productId: 'tshirt', color: 'black', size: 'M', quantities: [{ color: 'black', size: 'M', qty: 2 }, { color: 'black', size: 'L', qty: 3 }], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi' }] } } } })).json();
+  for (const name of r.files) {
+    const body = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.includes('print') ? await art(3600, 4800) : await art(60, 72);
+    assert.strictEqual((await fetch(`${base}/api/designs/${r.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body })).status, 204);
+  }
+  assert.strictEqual((await fetch(`${base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } })).status, 200);
+  const q = await (await post('/api/cart/quote', { designIds: [r.id] })).json();
+  const order = await (await post('/api/orders', { customer: CUSTOMER, designIds: [r.id], expectedTotal: q.total })).json();
+  const sent = await admin(`/api/admin/items/${order.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'] });
+  assert.strictEqual(sent.status, 200, sent.text);
+  const acc = (await admin(`/api/admin/parties/h-${h.id}`)).json;
+  assert.strictEqual(acc.jobs[0].amount, 2 * 50 + 3 * 80, '2 M at 50 and 3 L at 80');
+  assert.strictEqual(acc.jobs[0].priced, true);
+
+  const other = await mugOrder();
+  const c = await admin(`/api/admin/orders/${other.id}/cancel`, 'POST', { reason: 'test' });
+  assert.ok([200, 202].includes(c.status), c.text);
+  const no = await admin(`/api/admin/items/${other.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'] });
+  assert.strictEqual(no.status, 409);
+  assert.match(no.json.error, /cancelled/);
+});
+
+test('back from a printing house, marked done, then undone from the toast: it is "back from the printing house" again, and not charged twice', async () => {
+  const h = (await admin('/api/admin/houses', 'POST', { name: 'Undo House', whatsapp: '01099992222' })).json;
+  await admin(`/api/admin/houses/${h.id}/prices`, 'PUT', { prices: [{ productId: 'mug', sizeId: null, first: 60 }] });
+  const order = await mugOrder();
+  const itemId = order.items[0].id;
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'] })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-back`, 'POST', {})).status, 200);
+  const q = async () => (await admin('/api/admin/queue')).json;
+  const find = (data) => Object.values(data).flat().find((i) => i && i.id === itemId);
+  const before = find(await q());
+  assert.strictEqual(before.house.state, 'back');
+  const st = before.status;
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed', from: st })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: st, from: 'printed' })).status, 200);
+  const after = find(await q());
+  assert.strictEqual(after.house && after.house.state, 'back', 'back from the house again');
+  assert.strictEqual((await admin(`/api/admin/parties/h-${h.id}`)).json.summary.balance, 60, 'one charge');
+});

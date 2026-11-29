@@ -29,15 +29,18 @@ const MAX = 1e8;
 /** A text field: trimmed, at most n characters, '' when missing. */
 const text = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
 /** An amount: a number (or a number written as text) within the limits; undefined when it isn't one. */
-function amountOf(v, { min = 0.01, max = MAX } = {}) {
+function amountOf(v, { min = 0.01, max = MAX, places = 2 } = {}) {
   if (typeof v !== 'number' && typeof v !== 'string') return undefined;
   const s = typeof v === 'string' ? v.trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/[,٬\s]/g, '') : v;
   if (s === '') return undefined;
+  // (Plain digits only: "0x10" or "1e3" are not amounts anyone typed.)
+  if (typeof s === 'string' && !/^-?\d+(\.\d+)?$/.test(s)) return undefined;
   const n = Number(s);
   if (!Number.isFinite(n) || n < min || n > max) return undefined;
-  // (No more than 2 decimals: 12.345 is a typo, not an amount.)
-  if (Math.abs(round2(n) - n) > 1e-9) return undefined;
-  return round2(n);
+  // (No more than 2 decimals: 12.345 is a typo, not an amount. Quantities take 3: 12.375 m of film.)
+  const f = 10 ** places;
+  if (Math.abs(Math.round(n * f) / f - n) > 1e-9) return undefined;
+  return Math.round(n * f) / f;
 }
 
 // ---------- Accounts ----------
@@ -56,6 +59,7 @@ function cleanParty(body, { house = false } = {}) {
     if (email) out.email = email;
   }
   if (b.termsDays !== undefined && b.termsDays !== null && b.termsDays !== '') {
+    if (typeof b.termsDays !== 'number' && !(typeof b.termsDays === 'string' && /^\s*\d+\s*$/.test(b.termsDays))) return { error: 'badTerms' };
     const d = Number(b.termsDays);
     if (!Number.isInteger(d) || d < 0 || d > 365) return { error: 'badTerms' };
     out.termsDays = d;
@@ -99,11 +103,13 @@ function cleanBill(body, { materials = [] } = {}) {
     if (l.materialId && !mat) return { error: 'badMaterial' };
     const what = text(l.text, 120) || (mat ? mat.name : '');
     if (!what) return { error: 'billLineText' };
-    const qty = amountOf(l.qty, { min: 0.01, max: 1e6 });
+    const qty = amountOf(l.qty, { min: 0.001, max: 1e6, places: 3 });
     const price = amountOf(l.price, { min: 0, max: 1e7 });
     if (qty === undefined) return { error: 'badQty' };
     if (price === undefined) return { error: 'badAmount' };
-    lines.push({ ...(mat ? { materialId: mat.id } : {}), text: what, qty, unit: text(l.unit, 20) || (mat && mat.unit) || '', price, total: round2(qty * price) });
+    // (A line for a material is in the material's own unit: it comes into stock as typed, so "2 cartons" of a material
+    // counted in pieces would be 2 pieces. Review, 29 Nov.)
+    lines.push({ ...(mat ? { materialId: mat.id } : {}), text: what, qty, unit: mat ? mat.unit : text(l.unit, 20), price, total: round2(qty * price) });
   }
   const total = round2(lines.reduce((n, l) => n + l.total, 0));
   if (!(total > 0)) return { error: 'badAmount' };
@@ -119,14 +125,19 @@ function cleanPayment(body, { places = [] } = {}) {
   return { payment: { amount, date: b.date, placeId: b.placeId, ...(text(b.ref, 60) ? { ref: text(b.ref, 60) } : {}), ...(text(b.note, 300) ? { note: text(b.note, 300) } : {}) } };
 }
 /** A return or a discount from an account: { amount, date, text }. */
-function cleanReturn(body) {
+function cleanReturn(body, { materials = [] } = {}) {
   const b = body && typeof body === 'object' ? body : {};
   const amount = amountOf(b.amount);
   if (amount === undefined) return { error: 'badAmount' };
   if (!isDay(b.date)) return { error: 'badDate' };
-  const what = text(b.text, 160);
+  // Goods sent back (optional): a material and how much of it, in its own unit; it leaves stock (review, 29 Nov).
+  const mat = b.materialId ? materials.find((m) => m.id === b.materialId) : null;
+  if (b.materialId && !mat) return { error: 'badMaterial' };
+  const qty = mat ? amountOf(b.qty, { min: 0.001, max: 1e6, places: 3 }) : undefined;
+  if (mat && qty === undefined) return { error: 'badQty' };
+  const what = text(b.text, 160) || (mat ? mat.name : '');
   if (!what) return { error: 'returnText' };
-  return { ret: { amount, date: b.date, text: what } };
+  return { ret: { amount, date: b.date, text: what, ...(mat ? { materialId: mat.id, qty } : {}) } };
 }
 
 /**

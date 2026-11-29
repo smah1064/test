@@ -9,13 +9,13 @@
   const tools = document.getElementById('st-tools');
   const W = {
     ar: {
-      title: 'كشف حساب', from: (a, b) => `من ${a} لـ ${b}`, printed: (d) => `اتطبع ${d}`, date: 'التاريخ', what: 'البيان', dr: 'مدين', cr: 'دائن', bal: 'الرصيد',
+      title: 'كشف حساب', from: (a, b) => `من ${a} لـ ${b}`, printed: (d) => `بتاريخ ${d}`, date: 'التاريخ', what: 'البيان', dr: 'مدين', cr: 'دائن', bal: 'الرصيد',
       opening: 'رصيد أول الفترة', due: 'الرصيد المستحق لكم', ours: 'الرصيد لينا عندكم', settled: 'الحساب خالص', bill: 'فاتورة', job: 'شغل طلب', pay: 'دفعة', ret: 'مرتجع أو خصم',
       ask: 'لأي استفسار: واتساب', print: 'اطبع / احفظ PDF', valid: (d) => `اللينك ده شغال لحد ${d}.`,
       gone: 'اللينك ده مش شغال', goneNote: 'اطلب من إبداع لينك جديد للكشف.', old: 'اللينك ده خلصت مدته', none: 'مفيش حركة في الفترة دي.',
     },
     en: {
-      title: 'Statement of account', from: (a, b) => `${a} to ${b}`, printed: (d) => `Printed ${d}`, date: 'Date', what: 'Details', dr: 'Debit', cr: 'Credit', bal: 'Balance',
+      title: 'Statement of account', from: (a, b) => `${a} to ${b}`, printed: (d) => `Issued ${d}`, date: 'Date', what: 'Details', dr: 'Debit', cr: 'Credit', bal: 'Balance',
       opening: 'Opening balance', due: 'Balance due to you', ours: 'Balance in our favour', settled: 'Account settled', bill: 'Bill', job: 'Job for order', pay: 'Payment', ret: 'Return or discount',
       ask: 'Questions: WhatsApp', print: 'Print / save as PDF', valid: (d) => `This link works until ${d}.`,
       gone: 'This link does not work', goneNote: 'Ask ebda3 for a new link to the statement.', old: 'This link has expired', none: 'No movements in this period.',
@@ -40,7 +40,8 @@
     // (Escaped like every typed text, and kept left to right: "#INV-12", not "INV-12#".)
     if (e.kind === 'bill') return `${w.bill}${e.no ? ` <bdi dir="ltr">#${esc(e.no)}</bdi>` : ''}`;
     if (e.kind === 'job') return `${w.job} <bdi dir="ltr">#${esc(e.orderNo)}</bdi>${e.text ? `<span class="st-sub">${esc(e.text)}</span>` : ''}`;
-    if (e.kind === 'payment') return `${w.pay}${e.place ? ` (${esc(e.place)})` : ''}${e.ref ? `<span class="st-sub" dir="auto">${esc(e.ref)}</span>` : ''}`;
+    // (The place after a comma: «دفعة، الخزنة (كاش)», not nested brackets.)
+    if (e.kind === 'payment') return `${w.pay}${e.place ? `${L === 'ar' ? '، ' : ', '}${esc(e.place)}` : ''}${e.ref ? `<span class="st-sub" dir="auto">${esc(e.ref)}</span>` : ''}`;
     return `${w.ret}${e.text ? `<span class="st-sub">${esc(e.text)}</span>` : ''}`;
   }
   function draw(d) {

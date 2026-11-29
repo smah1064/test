@@ -86,7 +86,12 @@ const ROUTES = {
   // A 30-minute link to the order page as the customer sees it (amounts only for people allowed them).
   'POST /api/admin/orders/:orderId/team-view': { perm: 'orders.view', quiet: true, noBody: true },
   'PATCH /api/admin/orders/:orderId/shipment': { perm: 'orders.work', label: L('Shipping details', 'بيانات الشحن') },
-  'PATCH /api/admin/orders/:orderId/payment': { perm: 'payments', label: L('Payment status', 'حالة الدفع') },
+  // (Paid in advance and marked paid with nothing typed: a team member's waits; src/app.js APPROVAL_CHECKS.)
+  // Customers' problem reports (Get help, owner's option B, 29 Nov): seen with the orders, answered by those who work them.
+  'GET /api/admin/problems': { perm: 'orders.view' },
+  'GET /api/admin/orders/:orderId/problems/:pid/photos/:n': { perm: 'orders.view' },
+  'PATCH /api/admin/orders/:orderId/problems/:pid': { perm: 'orders.work', limit: '4kb', label: L('Customer problem', 'مشكلة عميل') },
+  'PATCH /api/admin/orders/:orderId/payment': { perm: 'payments', approve: true, label: L('Payment status', 'حالة الدفع') },
   // Where customers send a transfer: the owner's own details (a changed number would send customers' money elsewhere).
   'GET /api/admin/pay-settings': { perm: 'payments' },
   'PUT /api/admin/pay-settings': { perm: 'owner-only', limit: '2kb', label: L('Payment details (wallet, InstaPay)', 'بيانات الدفع (المحفظة وإنستاباي)') },
@@ -201,6 +206,11 @@ const ROUTES = {
   'DELETE /api/admin/bills/:id': { perm: 'payables', approve: true, label: L('Cancelled a purchase bill', 'لغى فاتورة شراء') },
   'POST /api/admin/supplier-payments': { perm: 'payables', approve: true, limit: '4kb', label: L('Paid a supplier', 'دفع لمورد') },
   'DELETE /api/admin/supplier-payments/:id': { perm: 'owner-only', label: L('Took back a supplier payment', 'شال دفعة لمورد') },
+  // Taken back by Management only (owner's decision, 29 Nov), like a supplier payment.
+  'DELETE /api/admin/supplier-returns/:id': { perm: 'owner-only', label: L('Took back a return or discount', 'شال مرتجع أو خصم') },
+  'DELETE /api/admin/cash/moves/:id': { perm: 'owner-only', label: L('Took back a cash book entry', 'شال حركة من الخزنة والبنوك') },
+  'DELETE /api/admin/stock/waste/:id': { perm: 'owner-only', label: L('Took back waste', 'شال هالك') },
+  'DELETE /api/admin/stock/counts/:id': { perm: 'owner-only', label: L('Took back a stock count', 'شال جرد خامة') },
   'POST /api/admin/supplier-returns': { perm: 'payables', approve: true, limit: '4kb', label: L('Return or discount from a supplier', 'مرتجع أو خصم من مورد') },
   'GET /api/admin/cash': { perm: 'cash' },
   'POST /api/admin/cash/moves': { perm: 'cash', approve: true, limit: '4kb', label: L('Cash book', 'الخزنة والبنوك') },
@@ -216,7 +226,7 @@ const ROUTES = {
   'POST /api/admin/stock/count': { perm: 'stock', limit: '2kb', label: L('Stock count', 'جرد خامة') },
   'POST /api/admin/stock/waste': { perm: 'stock', limit: '2kb', label: L('Waste', 'هالك') },
   'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printing house price list', 'قايمة أسعار مطبعة') },
-  'PATCH /api/admin/job-charges/:id': { perm: 'payables', limit: '2kb', label: L('A job\'s cost at a printing house', 'تكلفة شغل في مطبعة') },
+  'PATCH /api/admin/job-charges/:id': { perm: 'payables', approve: true, limit: '2kb', label: L('A job\'s cost at a printing house', 'تكلفة شغل في مطبعة') },
   'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },
 
   // The owner's own

@@ -25,6 +25,7 @@ function qtyOf(v, { min = 0.001, max = 1e7 } = {}) {
   if (typeof v !== 'number' && typeof v !== 'string') return undefined;
   const s = typeof v === 'string' ? v.trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/[,٬\s]/g, '') : v;
   if (s === '') return undefined;
+  if (typeof s === 'string' && !/^\d+(\.\d+)?$/.test(s)) return undefined; // (plain digits: not "0x10" or "1e3")
   const n = Number(s);
   if (!Number.isFinite(n) || n < min || n > max) return undefined;
   if (Math.abs(round3(n) - n) > 1e-9) return undefined;
@@ -63,7 +64,8 @@ const materialOf = (db, id) => (db.materials || []).find((m) => m.id === id) || 
 const listedHigh = (m) => (m && m.suppliers && m.suppliers.length ? Math.max(...m.suppliers.map((s) => s.price)) : null);
 /** What the newest lot from a bill cost, or null. */
 function lastPaid(db, materialId) {
-  const lots = (db.stockLots || []).filter((l) => l.materialId === materialId && l.source === 'bill' && !l.void);
+  // (A cancelled bill's lots never count: `void`, or `voided` on bills cancelled before 29 Nov.)
+  const lots = (db.stockLots || []).filter((l) => l.materialId === materialId && l.source === 'bill' && !l.void && !l.voided);
   return lots.length ? lots[lots.length - 1].unitCost : null;
 }
 /** The price of a piece with nothing in stock: the highest listed price, else the last price paid, else 0. */
@@ -75,7 +77,7 @@ function zeroStockCost(db, m) {
 }
 
 // ---------- Lots, use, counts ----------
-const lotsOf = (db, materialId) => (db.stockLots || []).filter((l) => l.materialId === materialId && !l.void && l.left > 1e-9)
+const lotsOf = (db, materialId) => (db.stockLots || []).filter((l) => l.materialId === materialId && !l.void && !l.voided && l.left > 1e-9)
   .sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt).localeCompare(String(b.createdAt)));
 /**
  * Stock in: a lot of `qty` at `unitCost`. Pieces used while there was none (owed) are taken from it first, oldest
@@ -85,15 +87,52 @@ function addLot(db, { materialId, qty, unitCost, date, source, billId = null, pa
   db.stockLots ||= [];
   const lot = { id, materialId, qty: round3(qty), left: round3(qty), unitCost: round2(unitCost), date, source, ...(billId ? { billId } : {}), ...(partyId ? { partyId } : {}), createdAt: at };
   db.stockLots.push(lot);
-  for (const mv of (db.stockMoves || []).filter((x) => x.materialId === materialId && x.owed > 1e-9 && !x.undone).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))) {
-    if (lot.left <= 1e-9) break;
-    const take = round3(Math.min(lot.left, mv.owed));
-    mv.cost = round2(mv.cost + take * (lot.unitCost - mv.owedUnit));
-    mv.owed = round3(mv.owed - take);
-    mv.lots = [...(mv.lots || []), { lotId: lot.id, qty: take, unitCost: lot.unitCost, later: true }];
-    lot.left = round3(lot.left - take);
-  }
+  settleOwed(db, materialId);
   return lot;
+}
+/** Pieces used while there was none (owed), taken from the stock there is now, oldest first, at its price. */
+function settleOwed(db, materialId) {
+  for (const mv of (db.stockMoves || []).filter((x) => x.materialId === materialId && x.owed > 1e-9 && !x.undone).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))) {
+    for (const lot of lotsOf(db, materialId)) {
+      if (mv.owed <= 1e-9) break;
+      const take = round3(Math.min(lot.left, mv.owed));
+      mv.cost = round2(mv.cost + take * (lot.unitCost - mv.owedUnit));
+      mv.owed = round3(mv.owed - take);
+      mv.lots = [...(mv.lots || []), { lotId: lot.id, qty: take, unitCost: lot.unitCost, later: true }];
+      lot.left = round3(lot.left - take);
+    }
+  }
+}
+/**
+ * A bill cancelled: its lots leave stock, and what was already taken from them goes back to being owed (at the
+ * zero-stock price), then is taken from the stock there is, oldest first. So a typo price (3 for 30) never stays on
+ * pieces used, and pieces a cancelled bill had settled are owed again (review, 29 Nov).
+ */
+function voidBillLots(db, billId, at) {
+  return voidLots(db, (db.stockLots || []).filter((l) => l.billId === billId && !l.void), at);
+}
+/** Lots taken out of stock (a cancelled bill, a count taken back): see voidBillLots. Returns how many. */
+function voidLots(db, lots, at) {
+  const mats = new Set();
+  for (const lot of lots) {
+    lot.void = { at, left: lot.left };
+    lot.left = 0;
+    mats.add(lot.materialId);
+    for (const mv of (db.stockMoves || []).filter((x) => x.materialId === lot.materialId && !x.undone && (x.lots || []).some((u) => u.lotId === lot.id))) {
+      const m = materialOf(db, mv.materialId);
+      const unit = zeroStockCost(db, m || { id: mv.materialId });
+      // (Pieces it already owed are priced the same way, so every owed piece is put right from one price.)
+      if (mv.owed > 1e-9 && mv.owedUnit !== unit) mv.cost = round2(mv.cost + mv.owed * (unit - (mv.owedUnit || 0)));
+      for (const u of mv.lots.filter((y) => y.lotId === lot.id)) {
+        mv.cost = round2(mv.cost - u.qty * u.unitCost + u.qty * unit);
+        mv.owed = round3((mv.owed || 0) + u.qty);
+        mv.owedUnit = unit;
+      }
+      mv.lots = mv.lots.filter((y) => y.lotId !== lot.id);
+    }
+  }
+  for (const id of mats) settleOwed(db, id);
+  return lots.length;
 }
 /**
  * Stock out, first in first out: { materialId, qty, kind: 'use'|'waste'|'return', … }. What there is comes from the
@@ -153,7 +192,9 @@ function cleanRecipe(list, { materials = [] } = {}) {
     if (out.some((y) => y.materialId === x.materialId)) return { error: 'badRecipe' };
     const qty = qtyOf(x.qty, { min: 0.001, max: 1e5 });
     if (qty === undefined) return { error: 'badQty' };
-    out.push({ materialId: x.materialId, qty, per: x.per === 'side' ? 'side' : 'piece' });
+    // (Blanks only: the mug, the T-shirt, per piece. Printing supplies are in the printing cost. Owner, 29 Nov.)
+    if (x.per === 'side') return { error: 'recipeBlanksOnly' };
+    out.push({ materialId: x.materialId, qty, per: 'piece' });
   }
   return { recipe: out };
 }
@@ -161,11 +202,60 @@ function cleanRecipe(list, { materials = [] } = {}) {
  * An item done: its product's recipe taken from stock (once; a redo after it was done takes again, as waste of the
  * first). Returns the moves made (none without a recipe, or when already taken).
  */
-function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = null }) {
+function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = null, atHouse = false }) {
   const recipe = (db.recipes || {})[item.productId] || [];
   if (!recipe.length) return [];
   if ((db.stockMoves || []).some((x) => x.itemId === item.id && x.kind === 'use' && !x.undone)) return [];
-  return recipe.map((r) => consume(db, { materialId: r.materialId, qty: r.qty * Math.max(1, pieces) * (r.per === 'side' ? Math.max(1, sides) : 1), kind: 'use', date, at, id: newId(), itemId: item.id, orderNo, by }));
+  // Per printed side: nothing when nothing is printed (a plain or stitched-only item), and nothing when a printing
+  // house printed it (it used its own film and ink; we pay it in its job charge). Review, 29 Nov.
+  return recipe.filter((r) => r.per !== 'side' || (sides > 0 && !atHouse))
+    .map((r) => consume(db, { materialId: r.materialId, qty: r.qty * Math.max(1, pieces) * (r.per === 'side' ? sides : 1), kind: 'use', date, at, id: newId(), itemId: item.id, orderNo, by }));
+}
+/**
+ * An item that was done goes back to be made. Remade (a reason was given: the first try was spoiled): what it used
+ * becomes waste, and the next time it is done it takes its materials again. Set back by mistake (no reason): what it
+ * used goes back into the lots it came from (pieces owed are simply no longer owed). Returns how many moves changed.
+ */
+function itemBack(db, itemId, { remade, at, note = '' }) {
+  let n = 0;
+  for (const mv of (db.stockMoves || []).filter((x) => x.itemId === itemId && x.kind === 'use' && !x.undone)) {
+    n += 1;
+    if (remade) {
+      Object.assign(mv, { kind: 'waste', wasUse: true, ...(note ? { note } : {}), changedAt: at });
+      continue;
+    }
+    undoMove(db, mv, at);
+  }
+  return n;
+}
+/** A stock move taken back: what it took goes back into the lots it came from; pieces it owed are no longer owed. */
+function undoMove(db, mv, at) {
+  for (const u of mv.lots || []) {
+    const lot = (db.stockLots || []).find((l) => l.id === u.lotId);
+    if (lot && !lot.void) lot.left = round3(lot.left + u.qty);
+  }
+  Object.assign(mv, { undone: { at }, owed: 0 });
+  return mv;
+}
+/**
+ * Management takes back a waste entry or a count (owner's decision, 29 Nov). Waste: its pieces go back to stock. A
+ * count: a shortage's pieces go back; a surplus's lot leaves (pieces already used from it are owed again). The count
+ * itself leaves the list. Returns what was taken back, or null.
+ */
+function undoWaste(db, moveId, at) {
+  const mv = (db.stockMoves || []).find((x) => x.id === moveId && x.kind === 'waste' && !x.undone);
+  return mv ? undoMove(db, mv, at) : null;
+}
+function undoCount(db, countId, at) {
+  const i = (db.stockCounts || []).findIndex((c) => c.id === countId);
+  if (i < 0) return null;
+  const c = db.stockCounts[i];
+  const out = (db.stockMoves || []).find((x) => x.id === `${countId}-out` && !x.undone);
+  if (out) undoMove(db, out, at);
+  const lot = (db.stockLots || []).find((l) => l.id === `${countId}-in` && !l.void);
+  if (lot) voidLots(db, [lot], at);
+  db.stockCounts.splice(i, 1);
+  return c;
 }
 /** What an item's materials cost (its 'use' moves), or null when none were taken. */
 function itemMaterialCost(db, itemId) {
@@ -191,5 +281,5 @@ const lowStock = (db) => (db.materials || []).filter((m) => !m.archived && m.low
 
 module.exports = {
   UNITS, qtyOf, priceOf, cleanMaterial, materialOf, listedHigh, lastPaid, zeroStockCost, addLot, consume, stockOf, countStock,
-  cleanRecipe, useForItem, itemMaterialCost, recipeCost, lowStock,
+  cleanRecipe, useForItem, itemBack, itemMaterialCost, recipeCost, lowStock, voidBillLots, lotsOf, undoMove, undoWaste, undoCount,
 };

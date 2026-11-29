@@ -19,7 +19,8 @@
 .st-note { margin-top: 16px; font-size: 13px; color: var(--ink-2); }
 .st-tools { position: fixed; inset-inline-end: 16px; bottom: 16px; }
 @media (max-width: 640px) {
-  .st-paper { margin: 0; padding: 20px 16px; box-shadow: none; }
+  /* (room under the last line: the fixed Print button would cover the link's validity) */
+  .st-paper { margin: 0; padding: 20px 16px 80px; box-shadow: none; }
   .st-head { flex-direction: column-reverse; align-items: flex-start; }
   .st-head h1, .st-head p { text-align: start; }
   .st-table thead { display: none; }

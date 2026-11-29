@@ -56,15 +56,17 @@ window.AdminFinance = (() => {
   const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
   const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
 
-  /** A bill line's total as the server makes it: the quantity times the price of one. */
+  /** A bill line's total as the server makes it: the quantity (up to 3 decimals: 2.25 m of film) times the price of one. */
   function lineSums(l) {
-    const qty = amountOf(l.qty, { min: 0.01, max: 1e6 });
+    const qty = qtyOf(l.qty, { min: 0.001, max: 1e6 });
     const price = amountOf(l.price, { min: 0, max: 1e7 });
     if (qty === undefined || price === undefined) return { qty, price, total: 0, ok: false };
     return { qty, price, total: round2(qty * price), ok: true };
   }
   /** A line left as it was added (no material, no item, no price): not part of the bill. */
   const blankLine = (l) => !l.materialId && !String(l.text || '').trim() && !String(l.price || '').trim();
+  /** Something typed on a bill (a line, its number, a note, what is paid now): leaving it throws that away, so ask first. */
+  const billTyped = (d) => Boolean(d) && ((d.lines || []).some((l) => !blankLine(l)) || [d.no, d.note, d.part].some((x) => String(x || '').trim()));
   /** The bill's total: its lines' totals together. */
   function billSums(lines) {
     const rows = (lines || []).map((l) => (blankLine(l) ? { total: 0, ok: false } : lineSums(l)));
@@ -116,6 +118,24 @@ window.AdminFinance = (() => {
       },
     };
   }
+  /**
+   * A cancelled bill as a new bill form to put right and save («الغي واعمل نسخة»): the same number, days, note and
+   * lines, so a typo needs no typing again. On credit: what was paid with the old bill stays on the account as a payment
+   * and counts for this one, so paying it again now would pay twice. `materials`: what a line can name (a line whose
+   * material is gone keeps its words only); `word(unit)`: a unit as a line writes it ("piece" / «قطعة»).
+   */
+  function billCopy(bill, { materials = [], word = (u) => u } = {}) {
+    const lines = ((bill && bill.lines) || []).map((l) => {
+      const m = l.materialId ? (materials || []).find((x) => x.id === l.materialId) : null;
+      const unit = m ? word(m.unit) : UNITS.includes(l.unit) ? word(l.unit) : String(l.unit || '');
+      return { materialId: m ? m.id : '', text: String(l.text || ''), qty: String(l.qty), unit, price: String(l.price), ...(m ? { unitAuto: true } : {}) };
+    });
+    return {
+      no: String((bill && bill.no) || ''), date: bill && isDay(bill.date) ? bill.date : '', note: String((bill && bill.note) || ''),
+      mode: 'credit', modeTyped: true, ...(bill && isDay(bill.dueDate) ? { dueDate: bill.dueDate, dueTyped: true } : {}),
+      lines: lines.length ? lines : [{ materialId: '', text: '', qty: '1', unit: '', price: '' }],
+    };
+  }
   /** What a payment settles: the open bills, oldest first (as the server counts), each with the part it takes. */
   function allocate(open, amount) {
     let pool = round2(amount);
@@ -153,9 +173,12 @@ window.AdminFinance = (() => {
     if (chip === 'supplier' || chip === 'house') return p.kind === chip;
     if (chip === 'owed') return p.balance > 0.004;
     if (chip === 'late') return p.overdue > 0.004;
+    if (chip === 'unpriced') return needsPrice(p);
     return true;
   }
-  const CHIPS = ['all', 'supplier', 'house', 'owed', 'late', 'archived'];
+  // («unpriced»: printing houses with jobs still waiting for their price; shown only when there are some, or Today's card
+  // «شغل من غير سعر» opened it.)
+  const CHIPS = ['all', 'supplier', 'house', 'owed', 'late', 'unpriced', 'archived'];
   /** The list for a search and a chip: overdue first, then what we owe most, then by name. */
   function filterParties(list, { q = '', chip = 'all' } = {}) {
     const words = norm(q).split(' ').filter(Boolean);
@@ -181,7 +204,7 @@ window.AdminFinance = (() => {
       const base = String(m.id).replace(/-(in|out)$/, '');
       if (m.amount > 0 && ids.has(`${base}-out`)) continue; // (its other half says it)
       // (The amount sent: with a fee, what arrived is less, said under it.)
-      out.push({ ...m, id: base, dir: 'move', from: m.amount < 0 ? m.placeId : m.from, to: m.amount < 0 ? m.to : m.placeId, amount: m.amount < 0 ? -m.amount : round2(m.amount + (m.fee || 0)) });
+      out.push({ ...m, id: base, lineId: m.id, dir: 'move', from: m.amount < 0 ? m.placeId : m.from, to: m.amount < 0 ? m.to : m.placeId, amount: m.amount < 0 ? -m.amount : round2(m.amount + (m.fee || 0)) });
     }
     return out;
   }
@@ -303,21 +326,23 @@ window.AdminFinance = (() => {
     for (const s of list) { if (s.price < lo.price) lo = s; if (s.price > hi.price) hi = s; }
     return { low: lo.price, high: hi.price, cheapest: lo.partyId, highest: hi.partyId, one: Math.abs(hi.price - lo.price) < 0.005 };
   }
+  /** A lot from a cancelled bill: `void` (from 29 Nov) or `voided` (bills cancelled before), as the server marks it. */
+  const lotVoid = (l) => Boolean(l && (l.void || l.voided));
   /** The price a supplier lists for a material (suggested on a bill's line), or null. */
   const listedPrice = (m, partyId) => { const s = ((m && m.suppliers) || []).find((x) => x.partyId === partyId); return s ? s.price : null; };
   /**
    * What is left of each lot of a material, in the order it is used: first in, first out (by day, then as they came in;
-   * the server sends the lots newest first).
+   * the server sends the lots newest first). A cancelled bill's lots are never used.
    */
   function lotQueue(lots, materialId) {
-    const mine = (lots || []).filter((l) => l.materialId === materialId).reverse();
+    const mine = (lots || []).filter((l) => l.materialId === materialId && !lotVoid(l)).reverse();
     return mine.map((l, i) => ({ l, i })).sort((a, b) => String(a.l.date).localeCompare(String(b.l.date)) || a.i - b.i).map((x) => x.l).filter((l) => l.left > 1e-9);
   }
   /** One piece with nothing in stock: the highest listed price, else the last price paid, else 0 (as the server). */
   function zeroStockCost(m, lots) {
     const r = priceRange(m);
     if (r) return r.high;
-    const last = (lots || []).find((l) => l.materialId === m.id && l.source === 'bill');
+    const last = (lots || []).find((l) => l.materialId === m.id && l.source === 'bill' && !lotVoid(l));
     return last ? last.unitCost : 0;
   }
   /** What the next one costs today: the oldest lot's price while there is stock, else the price with none in stock. */
@@ -345,18 +370,20 @@ window.AdminFinance = (() => {
   /** Pieces of a material taken while there was none: their cost is put right by the next bill. */
   const owedOf = (materialId, moves) => round3((moves || []).filter((m) => m.materialId === materialId && m.owed > 1e-9 && !m.undone).reduce((n, m) => n + m.owed, 0));
   /**
-   * A material's movements, newest first: what came in with a bill (+), what was used for an order or thrown away (−),
-   * and each count (what was found against the book). A count's own stock change is said by the count, not twice.
-   * Each { kind: 'use'|'waste'|'count'|'bill', id, date, at, qty (signed), … }.
+   * A material's movements, newest first: what came in with a bill (+), what was used for an order, thrown away or sent
+   * back to the supplier (−), and each count (what was found against the book). A count's own stock change is said by
+   * the count, not twice. A cancelled bill's lot stays in the list marked `cancelled` (it explains why the stock fell)
+   * but counts for nothing. Each { kind: 'use'|'waste'|'return'|'count'|'bill', id, date, at, qty (signed), … }.
    */
   function matHistory(materialId, { moves = [], lots = [], counts = [] } = {}) {
     const rows = [];
     for (const m of moves || []) {
       if (m.materialId !== materialId || m.kind === 'count' || m.undone) continue;
-      rows.push({ kind: m.kind === 'waste' ? 'waste' : 'use', id: m.id, date: m.date, at: m.createdAt || null, qty: -m.qty, cost: m.cost, owed: m.owed || 0, orderNo: m.orderNo || '', note: m.note || '', by: m.by || '' });
+      const kind = m.kind === 'waste' || m.kind === 'return' ? m.kind : 'use';
+      rows.push({ kind, id: m.id, date: m.date, at: m.createdAt || null, qty: -m.qty, cost: m.cost, owed: m.owed || 0, orderNo: m.orderNo || '', note: m.note || '', by: m.by || '' });
     }
     for (const c of counts || []) if (c.materialId === materialId) rows.push({ kind: 'count', id: c.id, date: c.date, at: c.createdAt || null, qty: c.diff, counted: c.counted, note: c.note || '', by: c.by || '' });
-    for (const l of lots || []) if (l.materialId === materialId && l.source === 'bill') rows.push({ kind: 'bill', id: l.id, date: l.date, at: null, qty: l.qty, unitCost: l.unitCost, partyId: l.partyId || '', billId: l.billId || '' });
+    for (const l of lots || []) if (l.materialId === materialId && l.source === 'bill') rows.push({ kind: 'bill', id: l.id, date: l.date, at: null, qty: l.qty, unitCost: l.unitCost, partyId: l.partyId || '', billId: l.billId || '', ...(lotVoid(l) ? { cancelled: true } : {}) });
     // (Newest day first; on one day, what has its time by its time, a bill (its day only) after them.)
     return rows.map((r, i) => ({ r, i })).sort((a, b) => String(b.r.date).localeCompare(String(a.r.date))
       || (a.r.at && b.r.at ? String(b.r.at).localeCompare(String(a.r.at)) : (a.r.at ? 0 : 1) - (b.r.at ? 0 : 1))
@@ -390,7 +417,8 @@ window.AdminFinance = (() => {
   }
   /**
    * A product's recipe checked: { recipe } for the server, or { error, n, field }. Rows: [{ materialId, qty, per }]; a row
-   * with no material is dropped; a material no longer used can't be in it (the server refuses it).
+   * with no material is dropped; a material no longer used, or a line per printed side, can't be in it (the server
+   * refuses both). Every line is per piece.
    */
   function checkRecipe(rows, materials) {
     const recipe = [];
@@ -403,12 +431,14 @@ window.AdminFinance = (() => {
       if (recipe.some((x) => x.materialId === r.materialId)) return { error: 'fin.rc.e.twice', n, field: `mat-${i}` };
       const qty = qtyOf(r.qty, { min: 0.001, max: 1e5 });
       if (qty === undefined) return { error: 'fin.rc.e.qty', n, field: `qty-${i}` };
-      recipe.push({ materialId: r.materialId, qty, per: r.per === 'side' ? 'side' : 'piece' });
+      // (Blanks only, one set per piece: printing supplies are in the printing cost. Owner, 29 Nov; the server refuses it.)
+      if (r.per === 'side') return { error: 'fin.rc.e.side', n, field: `mat-${i}` };
+      recipe.push({ materialId: r.materialId, qty, per: 'piece' });
     }
     return { recipe };
   }
 
-  const helpers = { round2, latin, amountOf, isDay, addDays, daysBetween, lineSums, blankLine, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe };
+  const helpers = { round2, latin, amountOf, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -437,6 +467,7 @@ window.AdminFinance = (() => {
     matQ: '',
     matChip: 'all',
     matOpen: null, // the material open beside the list
+    oneUnpriced: false, // Today's «شغل من غير سعر» pressed: one such house opens its account
   };
   const JOBS_PAGE = 20;
   const drawn = { parties: '', cash: '', mat: '' };
@@ -482,6 +513,18 @@ window.AdminFinance = (() => {
   /** "#2451" kept in its own direction inside an Arabic line. */
   const ref = (s) => `⁦#${s}⁩`;
   const ltr = (s) => `⁦${s}⁩`;
+  /** An order's number as the rest of the dashboard shows it: «#٢٤٥١» / "#2451" (POD.orderNo), kept in its direction. */
+  const orderRef = (n) => (n ? ref(P().orderNo(n)) : '');
+  /**
+   * An action whose dialog reads the network before it opens: a second click meanwhile is ignored. Until the dialog is
+   * open nothing blocks the page, so a double click would open two dialogs with the same amount, each saving.
+   */
+  const loading = new Set();
+  async function onlyOnce(key, fn) {
+    if (loading.has(key)) return undefined;
+    loading.add(key);
+    try { return await fn(); } finally { loading.delete(key); }
+  }
 
   // ---------- Icons (the dashboard's stroke icons) ----------
   const ICONS = {
@@ -501,7 +544,7 @@ window.AdminFinance = (() => {
   };
   const I = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
   const tag = (text, cls = '') => `<span class="na-tag ${cls}">${esc(text)}</span>`;
-  const tile = (key, value, label, cls = '') => `<div class="na-num ${cls}" data-fin-tile="${esc(key)}"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
+  const tile = (key, value, label, cls = '', late = '') => `<div class="na-num ${cls}" data-fin-tile="${esc(key)}"><b>${esc(value)}</b><span>${esc(label)}</span>${late ? `<small class="fin-late" data-fin-late>${esc(late)}</small>` : ''}</div>`;
 
   // ==================== A dialog over the page (a form, a few fields) ====================
   /**
@@ -603,6 +646,33 @@ window.AdminFinance = (() => {
   const waitNote = (key, amount, limit) => (!isMgmt() && amount > Number(limit) ? `<p class="na-note warn" data-fin-wait>${esc(t(key, { limit: money(limit), amount: money(amount) }))}</p>` : '');
   const placeOptions = (places, { blank = false } = {}) => [...(blank ? [{ v: '', label: t('fin.b.pick') }] : []), ...livePlaces(places).map((p) => ({ v: p.id, label: P().tr(p.name) }))];
   const defaultPlace = (places) => { const l = livePlaces(places); return (l.find((p) => p.id === 'cash') || l.find((p) => p.kind === 'cash') || l[0] || {}).id || ''; };
+  /** A few facts as a list ([label, html already escaped] pairs; null left out). */
+  const dlHtml = (rows) => `<dl class="fin-dl">${rows.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  /**
+   * Something opened to look at, and (Management, `btn` given) to take back: a return, a movement of the cash book, a
+   * waste, a count. As with a payment: its «شيل» button asks first (the in-page dialog), then the server is told, the
+   * screen redrawn, and only then "taken back" said.
+   */
+  async function takeBack({ title, body, btn = '', ask, note, url, redraw, done }) {
+    const go = await modal({
+      title, body,
+      extra: btn ? `<button type="button" class="btn btn-danger" data-fin-undo>${esc(btn)}</button>` : '',
+      onClick: (ev, m) => { if (ev.target.closest('[data-fin-undo]')) m.finish('undo'); },
+    });
+    if (go !== 'undo') return;
+    const sure = await o.ask({ title: ask, note, fields: [], ok: btn, danger: true });
+    if (!sure) return;
+    let ok = false;
+    try {
+      await send(url, 'DELETE');
+      ok = true;
+    } catch (err) {
+      if (err.status === 401) throw err;
+      if (!pending(err)) toast(err.message, 'error');
+    }
+    await redraw();
+    if (ok) toast(done);
+  }
 
   // ==================== Suppliers and printing houses ====================
   const root = () => $('tab-parties');
@@ -627,13 +697,18 @@ window.AdminFinance = (() => {
       <span class="fin-ico${house ? ' house' : ''}">${I(house ? 'building' : 'box')}</span>
       <div class="fin-who"><button type="button" class="fin-name" data-fin="open" data-id="${esc(p.id)}"><bdi>${esc(p.name)}</bdi></button> ${tag(partyLabel(p), house ? 'blue' : '')}${p.gone ? ` ${tag(t('fin.gone'))}` : p.archived ? ` ${tag(t('fin.archived'))}` : ''}${needsPrice(p) ? ` <span class="na-tag amber" data-fin-unpriced>${esc(t('fin.h.unpriced'))}</span>` : ''}<small>${esc(small)}</small></div>
       <div class="fin-bal"><b data-fin-bal>${esc(Math.abs(bal) < 0.005 ? '—' : money(Math.abs(bal)))}</b>${stateTag(p, day)}</div>
-      <div class="na-acts"><button class="btn btn-sm" type="button" data-fin="open" data-id="${esc(p.id)}">${esc(t('fin.statementBtn'))}</button>${p.gone ? '' : `<button class="btn btn-sm" type="button" data-fin="pay" data-id="${esc(p.id)}">${esc(t('fin.payBtn'))}</button>`}</div>
+      <div class="na-acts"><button class="btn btn-sm" type="button" data-fin="open" data-id="${esc(p.id)}">${esc(t('fin.statementBtn'))}</button>${settleable(p, bal) ? `<button class="btn btn-sm" type="button" data-fin="pay" data-id="${esc(p.id)}">${esc(t('fin.payBtn'))}</button>` : ''}</div>
     </div>`;
   }
+  /**
+   * Can money still move on this account? A printing house deleted while we still owe it (or it owes us) keeps Pay and
+   * Return / discount until the balance is settled (the server still takes them); only new bills and its details go.
+   */
+  const settleable = (p, balance) => !p.gone || Math.abs(round2(balance)) >= 0.005;
   function chipsHtml() {
     const list = (S.parties && S.parties.parties) || [];
     const n = chipCounts(list);
-    return CHIPS.filter((c) => c !== 'archived' || n.archived).map((c) => `<button type="button" class="na-chip${S.chip === c ? ' on' : ''}" data-fin-chip="${c}" aria-pressed="${S.chip === c}">${esc(t(`fin.chip.${c}`))} <small>${esc(P().num(n[c]))}</small></button>`).join('');
+    return CHIPS.filter((c) => (c !== 'archived' && c !== 'unpriced') || n[c] || S.chip === c).map((c) => `<button type="button" class="na-chip${S.chip === c ? ' on' : ''}" data-fin-chip="${c}" aria-pressed="${S.chip === c}">${esc(t(`fin.chip.${c}`))} <small>${esc(P().num(n[c]))}</small></button>`).join('');
   }
   function rowsHtml() {
     const d = S.parties;
@@ -643,9 +718,10 @@ window.AdminFinance = (() => {
     if (!shown.length) return `<div class="na-empty">${esc(t('fin.noMatch'))}</div>`;
     return `<div class="na-list">${shown.map((p) => partyRow(p, d.today || today())).join('')}</div>`;
   }
-  function limitLine(limit) {
+  /** The limit sentence under a screen (`more`: what that screen adds, e.g. the cash book's transfers). */
+  function limitLine(limit, more = '') {
     if (limit == null) return '';
-    return `<p class="fin-limit"><span>${esc(t('fin.limitNote', { amount: money(limit) }))}</span>${isMgmt() ? ` <button type="button" class="link-btn" data-fin="limit">${esc(t('fin.limitChange'))}</button>` : ''}</p>`;
+    return `<p class="fin-limit"><span>${esc([t('fin.limitNote', { amount: money(limit) }), more].filter(Boolean).join(' '))}</span>${isMgmt() ? ` <button type="button" class="link-btn" data-fin="limit">${esc(t('fin.limitChange'))}</button>` : ''}</p>`;
   }
   function listHtml() {
     const d = S.parties;
@@ -681,10 +757,10 @@ window.AdminFinance = (() => {
       const bill = (a.bills || []).find((b) => b.id === e.id);
       const lines = (bill && bill.lines) || e.lines || [];
       const head = e.no ? t('fin.l.bill', { no: ref(e.no) }) : t('fin.l.billNoNo');
-      const first = lines[0] ? `${lines[0].text}${lines.length > 1 ? ` ${t('fin.l.more', { n: lines.length - 1 })}` : ''}` : '';
+      const first = lines[0] ? `${lines[0].text}${lines.length > 1 ? ` ${t('fin.l.more', { n: P().num(lines.length - 1) })}` : ''}` : '';
       return [head, first].filter(Boolean).join(SEP());
     }
-    if (e.kind === 'job') return [t('fin.l.job', { no: ref(e.orderNo) }), e.text].filter(Boolean).join(SEP());
+    if (e.kind === 'job') return [t('fin.l.job', { no: orderRef(e.orderNo) }), e.text].filter(Boolean).join(SEP());
     if (e.kind === 'payment') return [t('fin.l.payment'), placeName(e.placeId, a.places), e.ref ? ltr(e.ref) : ''].filter(Boolean).join(SEP());
     return [t('fin.l.return'), e.text].filter(Boolean).join(SEP());
   }
@@ -693,31 +769,39 @@ window.AdminFinance = (() => {
     const dr = esc(t('fin.c.drShort'));
     const cr = esc(t('fin.c.crShort'));
     const row = (cls, date, what, d, c, bal) => `<tr class="${cls}"><td>${esc(date)}</td><td>${what}</td><td data-l="${dr}">${d ? esc(money(d)) : ''}</td><td data-l="${cr}">${c ? esc(money(c)) : ''}</td><td><b>${esc(money(bal))}</b></td></tr>`;
+    // (A bill, a payment or a return opens its own dialog; a job sent to a house opens the job's, where its cost is put
+    // right.)
+    const jobs = new Set((a.jobs || []).map((j) => j.id));
     const lines = st.lines.map((e) => {
       const text = esc(lineText(e, a));
-      const what = e.kind === 'bill' || e.kind === 'payment' ? `<button type="button" class="fin-link" data-fin="item" data-kind="${e.kind}" data-id="${esc(e.id)}">${text}</button>` : text;
+      const what = e.kind === 'bill' || e.kind === 'payment' || e.kind === 'return' ? `<button type="button" class="fin-link" data-fin="item" data-kind="${e.kind}" data-id="${esc(e.id)}">${text}</button>`
+        : e.kind === 'job' && jobs.has(e.id) ? `<button type="button" class="fin-link" data-fin="job" data-id="${esc(e.id)}">${text}</button>` : text;
       return row(`fin-line fin-${e.kind}`, dayText(e.date), what, e.debit, e.credit, e.balance);
     }).join('');
     const closeKey = st.closing > 0.004 ? 'owe' : st.closing < -0.004 ? 'ahead' : 'zero';
+    // (The closing words say who owes whom, «(لينا)» / «(علينا)», so the amount is shown without its sign, as the
+    // statement page does.)
     return `<table class="fin-table">
       <thead><tr><th>${esc(t('fin.c.date'))}</th><th>${esc(t('fin.c.what'))}</th><th>${esc(t('fin.c.dr'))}</th><th>${esc(t('fin.c.cr'))}</th><th>${esc(t('fin.c.bal'))}</th></tr></thead>
       <tbody>
         ${row('fin-open', dayText(st.from), esc(t('fin.st.opening')), 0, 0, st.opening)}
         ${lines || `<tr class="fin-none"><td colspan="5">${esc(t('fin.st.empty'))}</td></tr>`}
-        ${row('fin-close', '', esc(t(`fin.st.closing.${closeKey}`)), st.debit, st.credit, st.closing)}
+        ${row('fin-close', '', esc(t(`fin.st.closing.${closeKey}`)), st.debit, st.credit, Math.abs(st.closing))}
       </tbody></table>
 `;
   }
   function openBillsHtml(a) {
     const open = a.open || [];
     const day = a.today || today();
-    if (!open.length) return `<p class="muted fin-allpaid">${esc(t('fin.open.none'))}</p>`;
+    // ("Every bill is paid" only when there was a bill to pay.)
+    if (!open.length) return `<p class="muted fin-allpaid">${esc(t((a.bills || []).length || (a.jobs || []).length ? 'fin.open.none' : 'fin.open.noBills'))}</p>`;
+    const pay = settleable(a.party, (a.summary || {}).balance);
     return `<div class="na-list fin-bills">${open.map((b) => {
       const st = b.overdue ? tag(t('fin.open.late', { date: dayText(b.dueDate) }), 'red') : b.paid > 0 ? tag(t('fin.open.part'), 'amber') : tag(t('fin.open.due', { date: dayText(b.dueDate) }), b.dueDate <= addDays(day, 7) ? 'amber' : '');
-      const name = b.kind === 'job' ? t('fin.l.job', { no: ref(b.no) }) : b.no ? t('fin.l.bill', { no: ref(b.no) }) : t('fin.l.billNoNo');
+      const name = b.kind === 'job' ? t('fin.l.job', { no: orderRef(b.no) }) : b.no ? t('fin.l.bill', { no: ref(b.no) }) : t('fin.l.billNoNo');
       return `<div class="na-row" data-fin-open="${esc(b.id)}"><span class="fin-ico">${I('file')}</span>
         <div><b>${esc(name)}</b> ${st}<small>${esc([dayText(b.date), t('fin.open.total', { amount: money(b.total) })].join(SEP()))}</small></div>
-        <div class="na-acts"><b class="fin-left">${esc(t('fin.open.left', { amount: money(b.left) }))}</b>${a.party.gone ? '' : `<button class="btn btn-sm" type="button" data-fin="pay" data-id="${esc(a.party.id)}" data-amount="${esc(b.left)}">${esc(t('fin.payBtn'))}</button>`}</div></div>`;
+        <div class="na-acts"><b class="fin-left">${esc(t('fin.open.left', { amount: money(b.left) }))}</b>${!pay ? '' : `<button class="btn btn-sm" type="button" data-fin="pay" data-id="${esc(a.party.id)}" data-amount="${esc(b.left)}">${esc(t('fin.payBtn'))}</button>`}</div></div>`;
     }).join('')}</div>`;
   }
   // ---------- A printing house's account: its numbers, its price list, the jobs sent to it ----------
@@ -735,7 +819,7 @@ window.AdminFinance = (() => {
     const bal = round2(s.balance);
     const m = houseMonth(a.jobs, a.today || today());
     return `<div class="na-nums fin-tiles">
-      ${tile('balance', money(Math.abs(bal)), t(bal < -0.004 ? 'fin.a.ahead.house' : 'fin.a.owe.house'), s.overdue > 0 ? 'bad' : '')}
+      ${tile('balance', money(Math.abs(bal)), t(bal < -0.004 ? 'fin.a.ahead.house' : 'fin.a.owe.house'), s.overdue > 0 ? 'bad' : '', s.overdue > 0 && s.oldestOverdue ? t('fin.a.late', { date: dayText(s.oldestOverdue) }) : '')}
       ${tile('jobsMonth', P().num(m.count), t('fin.h.jobsMonth'))}
       ${tile('costMonth', money(m.cost), t('fin.h.costMonth'))}
       ${tile('paidMonth', money(s.paidMonth || 0), t('fin.h.paidMonth'))}
@@ -782,7 +866,7 @@ window.AdminFinance = (() => {
       const was = wasChanged(j) ? t('fin.j.was', { amount: money(j.was) }) : '';
       const more = [was, j.note].filter(Boolean).join(SEP());
       return `<button type="button" class="na-row fin-jrow" data-fin="job" data-id="${esc(j.id)}" data-fin-job="${esc(j.id)}">
-        <span class="fin-job-main"><span class="fin-job-head"><b>${esc(ltr(j.orderNo || ''))}</b> ${jobTags(j)}</span>
+        <span class="fin-job-main"><span class="fin-job-head"><b>${esc(orderRef(j.orderNo))}</b> ${jobTags(j)}</span>
           <small>${esc([jobWhat(j), dayText(j.date)].filter(Boolean).join(SEP()))}</small>${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
         <b class="fin-amt" data-fin-cost>${j.noPrice ? '—' : esc(money(j.amount))}</b>
       </button>`;
@@ -810,11 +894,11 @@ window.AdminFinance = (() => {
       <h1 class="fin-h1"><bdi>${esc(p.name)}</bdi></h1>
       ${S.err ? `<p class="na-note bad">${esc(S.err)}</p>` : ''}
       <div class="fin-head"><div class="fin-facts">${tag(partyLabel(p), k === 'house' ? 'blue' : '')}${p.gone ? ` ${tag(t('fin.gone'))}` : p.archived ? ` ${tag(t('fin.archived'))}` : ''}${facts ? ` <span class="muted">${esc(facts)}</span>` : ''}</div>
-        ${p.gone ? '' : `<div class="fin-actions"><button type="button" class="btn btn-primary" data-fin="bill-new" data-id="${esc(p.id)}">${I('plus')}${esc(t('fin.newBillBtn'))}</button><button type="button" class="btn" data-fin="pay" data-id="${esc(p.id)}">${esc(t('fin.payBtn'))}</button><button type="button" class="btn" data-fin="return">${esc(t('fin.returnBtn'))}</button><button type="button" class="btn" data-fin="edit">${esc(t('fin.editBtn'))}</button></div>`}</div>
+        ${p.gone && !settleable(p, bal) ? '' : `<div class="fin-actions">${p.gone ? '' : `<button type="button" class="btn btn-primary" data-fin="bill-new" data-id="${esc(p.id)}">${I('plus')}${esc(t('fin.newBillBtn'))}</button>`}<button type="button" class="btn" data-fin="pay" data-id="${esc(p.id)}">${esc(t('fin.payBtn'))}</button><button type="button" class="btn" data-fin="return">${esc(t('fin.returnBtn'))}</button>${p.gone ? '' : `<button type="button" class="btn" data-fin="edit">${esc(t('fin.editBtn'))}</button>`}</div>`}</div>
       ${k === 'house' ? houseTiles(a) : `<div class="na-nums fin-tiles">
         ${tile('balance', money(Math.abs(bal)), t(bal < -0.004 ? `fin.a.ahead.${k}` : `fin.a.owe.${k}`))}
         ${tile('overdue', money(s.overdue || 0), s.overdue > 0 && s.oldestOverdue ? t('fin.a.late', { date: dayText(s.oldestOverdue) }) : t('fin.a.noLate'), s.overdue > 0 ? 'bad' : '')}
-        ${tile('bought', money(s.boughtYear || 0), t(`fin.a.bought.${k}`))}
+        ${tile('bought', money(s.boughtYear || 0), t('fin.a.bought.supplier'))}
         ${tile('paid', money(s.paidYear || 0), t('fin.a.paidYear'))}
       </div>`}
       ${k === 'house' ? `<div class="fin-two${p.gone ? ' one' : ''}">${p.gone ? '' : pricesHtml(a)}${jobsHtml(a)}</div>` : ''}
@@ -844,12 +928,15 @@ window.AdminFinance = (() => {
     return list.find((p) => p.id === id) || (S.account && S.account.party.id === id ? S.account.party : null);
   }
   const defaultDue = (date, p) => addDays(date, p && p.termsDays > 0 ? p.termsDays : 30);
+  /** A supplier on credit: the bill starts on credit; else (cash, or none chosen yet) paid all now. */
+  const modeFor = (p) => (p && p.termsDays > 0 ? 'credit' : 'all');
   function startBill(partyId) {
     const p = partyById(partyId);
     const date = today();
+    // (modeTyped / dueTyped: the way of paying or the due day chosen by hand; until then they follow the supplier chosen.)
     S.bill = {
       partyId: p ? p.id : '', no: '', date, note: '', lines: [newLine()],
-      mode: p && p.termsDays > 0 ? 'credit' : 'all', placeId: defaultPlace(S.parties && S.parties.places), part: '', dueDate: defaultDue(date, p), dueTyped: false,
+      mode: modeFor(p), modeTyped: false, placeId: defaultPlace(S.parties && S.parties.places), part: '', dueDate: defaultDue(date, p), dueTyped: false,
     };
     S.billErr = null;
     S.billBack = S.view === 'account' ? 'account' : 'list';
@@ -876,28 +963,30 @@ window.AdminFinance = (() => {
       const list = mats.slice();
       const own = billMaterial(l.materialId);
       if (own && !list.includes(own)) list.push(own);
-      return `<select data-l="materialId" data-i="${i}" name="line-${i}-mat" aria-label="${col('mat')} ${i + 1}"><option value="">${esc(t('fin.b.notMat'))}</option>${list.map((m) => `<option value="${esc(m.id)}"${m.id === l.materialId ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`;
+      return `<select data-l="materialId" data-i="${i}" name="line-${i}-mat" aria-label="${col('mat')} ${esc(P().num(i + 1))}"><option value="">${esc(t('fin.b.notMat'))}</option>${list.map((m) => `<option value="${esc(m.id)}"${m.id === l.materialId ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`;
     };
-    const lines = d.lines.map((l, i) => `<tr data-line="${i}"${l.materialId ? ' data-fin-matline' : ''}>
+    // (A line for a material is in the material's own unit, as the server keeps it: shown, not typed.)
+    const lines = d.lines.map((l, i) => { const n = esc(P().num(i + 1)); return `<tr data-line="${i}"${l.materialId ? ' data-fin-matline' : ''}>
         ${withMat ? `<td class="fin-lc-mat"><label><span class="fin-cl">${col('mat')}</span>${matSel(l, i)}</label></td>` : ''}
-        <td class="fin-lc-text"><label><span class="fin-cl">${col('text')}</span><input type="text" data-l="text" data-i="${i}" name="line-${i}-text" value="${esc(l.text)}" maxlength="120" dir="auto" placeholder="${esc(t('fin.b.textPh'))}" aria-label="${col('text')} ${i + 1}"></label></td>
-        <td class="fin-lc-qty"><label><span class="fin-cl">${col('qty')}</span><input type="text" inputmode="decimal" data-l="qty" data-i="${i}" name="line-${i}-qty" value="${esc(l.qty)}" maxlength="12" dir="ltr" autocomplete="off" aria-label="${col('qty')} ${i + 1}"></label></td>
-        <td class="fin-lc-unit"><label><span class="fin-cl">${col('unit')}</span><input type="text" data-l="unit" data-i="${i}" value="${esc(l.unit)}" maxlength="20" dir="auto" placeholder="${esc(t('fin.b.unitPh'))}" aria-label="${col('unit')} ${i + 1}"></label></td>
-        <td class="fin-lc-price"><label><span class="fin-cl">${col('price')}</span><input type="text" inputmode="decimal" data-l="price" data-i="${i}" name="line-${i}-price" value="${esc(l.price)}" maxlength="14" dir="ltr" autocomplete="off" aria-label="${col('price')} ${i + 1}"></label></td>
+        <td class="fin-lc-text"><label><span class="fin-cl">${col('text')}</span><input type="text" data-l="text" data-i="${i}" name="line-${i}-text" value="${esc(l.text)}" maxlength="120" dir="auto" placeholder="${esc(t('fin.b.textPh'))}" aria-label="${col('text')} ${n}"></label></td>
+        <td class="fin-lc-qty"><label><span class="fin-cl">${col('qty')}</span><input type="text" inputmode="decimal" data-l="qty" data-i="${i}" name="line-${i}-qty" value="${esc(l.qty)}" maxlength="12" dir="ltr" autocomplete="off" aria-label="${col('qty')} ${n}"></label></td>
+        <td class="fin-lc-unit"><label><span class="fin-cl">${col('unit')}</span><input type="text" data-l="unit" data-i="${i}" value="${esc(l.unit)}" maxlength="20" dir="auto" placeholder="${esc(t('fin.b.unitPh'))}" aria-label="${col('unit')} ${n}"${l.materialId ? ` readonly title="${esc(t('fin.b.unitLocked'))}"` : ''}></label></td>
+        <td class="fin-lc-price"><label><span class="fin-cl">${col('price')}</span><input type="text" inputmode="decimal" data-l="price" data-i="${i}" name="line-${i}-price" value="${esc(l.price)}" maxlength="14" dir="ltr" autocomplete="off" aria-label="${col('price')} ${n}"></label></td>
         <td class="fin-lt"><span class="fin-cl">${col('total')}</span><b data-lt="${i}"></b></td>
-        <td class="fin-ldel">${d.lines.length > 1 ? `<button type="button" class="btn btn-sm" data-fin="line-del" data-i="${i}" aria-label="${esc(t('fin.b.del', { n: i + 1 }))}" title="${esc(t('fin.b.del', { n: i + 1 }))}">${I('x')}</button>` : ''}</td>
-      </tr>`).join('');
+        <td class="fin-ldel">${d.lines.length > 1 ? `<button type="button" class="btn btn-sm" data-fin="line-del" data-i="${i}" aria-label="${esc(t('fin.b.del', { n: P().num(i + 1) }))}" title="${esc(t('fin.b.del', { n: P().num(i + 1) }))}">${I('x')}</button>` : ''}</td>
+      </tr>`; }).join('');
     return `<div class="fin" data-fin-screen="bill">
       <div class="fin-top">${backBtn('bill-cancel')}</div>
       <h1 class="fin-h1">${esc(t('fin.b.title'))}</h1>
       <form class="na-card na-form fin-bill" data-fin-bill novalidate>
         ${list.length ? '' : `<p class="na-note warn">${esc(t('fin.b.noParties'))}</p>`}
+        ${d.copyOf ? `<p class="na-note" data-fin-copynote>${esc(t('fin.b.copyNote'))}${d.copyOf.pending ? ` ${esc(t('fin.b.copyWait'))}` : ''}</p>` : ''}
         <div class="fin-grid3">
           <label>${esc(t('fin.b.party'))}<select data-b="partyId" name="partyId"><option value="">${esc(t('fin.b.pick'))}</option>${group('supplier', 'fin.b.groupSup')}${group('house', 'fin.b.groupHouse')}</select></label>
           <label>${esc(t('fin.b.no'))}<input type="text" data-b="no" value="${esc(d.no)}" maxlength="40" dir="ltr" autocomplete="off"></label>
           <label>${esc(t('fin.b.date'))}<input type="date" data-b="date" name="date" value="${esc(d.date)}" dir="ltr" required></label>
         </div>
-        <table class="fin-table fin-lines"><caption class="fin-sr">${esc(t('fin.b.lines'))}</caption><thead><tr>${withMat ? `<th>${col('mat')}</th>` : ''}<th>${col('text')}</th><th>${col('qty')}</th><th>${col('unit')}</th><th>${col('price')}</th><th>${col('total')}</th><th><span class="fin-sr">${esc(t('fin.b.del', { n: '' }))}</span></th></tr></thead><tbody>${lines}</tbody></table>
+        <div class="fin-lines-wrap"><table class="fin-table fin-lines"><caption class="fin-sr">${esc(t('fin.b.lines'))}</caption><thead><tr>${withMat ? `<th>${col('mat')}</th>` : ''}<th>${col('text')}</th><th>${col('qty')}</th><th>${col('unit')}</th><th>${col('price')}</th><th>${col('total')}</th><th><span class="fin-sr">${esc(t('fin.b.del', { n: '' }))}</span></th></tr></thead><tbody>${lines}</tbody></table></div>
         ${withMat ? `<p class="muted small fin-stock-note" data-fin-stocknote>${esc(t('fin.b.stockNote'))}</p>` : ''}
         <button type="button" class="btn btn-sm fin-add" data-fin="line-add">${I('plus')}${esc(t('fin.b.add'))}</button>
         <div class="fin-totals" data-fin-totals></div>
@@ -927,9 +1016,16 @@ window.AdminFinance = (() => {
     const now = d.mode === 'all' ? sums.total : d.mode === 'part' && part !== undefined ? part : 0;
     const limit = S.parties ? S.parties.payLimit : null;
     // (The day's payments to the same account count together, as the server counts them.)
-    const before = now > 0 && S.account && S.account.party.id === d.partyId ? paidThatDay(S.account.statement.lines, d.date) : 0;
-    const wait = limit != null && !isMgmt() && now > 0 && round2(now + before) > Number(limit);
-    const waitText = !wait ? '' : now > Number(limit) ? t('fin.b.wait', { amount: money(now), limit: money(limit) }) : t('fin.b.waitDay', { amount: money(before), limit: money(limit) });
+    const mine = S.account && S.account.party.id === d.partyId ? S.account : null;
+    const before = now > 0 && mine ? paidThatDay(mine.statement.lines, d.date) : 0;
+    const payWait = limit != null && !isMgmt() && now > 0 && round2(now + before) > Number(limit);
+    // A bill is money owed even on credit: over the limit, with that account's other bills entered today, it waits too
+    // (owner, 29 Nov; the server counts the bills entered today, whatever date was typed on them).
+    const billed = mine ? billedToday(mine.bills) : 0;
+    const billWait = !payWait && limit != null && !isMgmt() && sums.total > 0 && round2(sums.total + billed) > Number(limit);
+    const wait = payWait || billWait;
+    const waitText = payWait ? (now > Number(limit) ? t('fin.b.wait', { amount: money(now), limit: money(limit) }) : t('fin.b.waitDay', { amount: money(before), limit: money(limit) }))
+      : billWait ? (sums.total > Number(limit) ? t('fin.b.waitBill', { amount: money(sums.total), limit: money(limit) }) : t('fin.b.waitBillDay', { amount: money(billed), limit: money(limit) })) : '';
     box.querySelector('[data-fin-wait-box]').innerHTML = wait ? `<p class="na-note warn" data-fin-wait>${esc(waitText)}</p>` : '';
     const save = box.querySelector('[data-fin-save]');
     save.textContent = t(wait ? 'fin.b.send' : 'fin.b.save');
@@ -939,7 +1035,7 @@ window.AdminFinance = (() => {
     S.billErr = r;
     const box = root().querySelector('[data-fin-err]');
     if (!box) return;
-    box.textContent = r ? (r.message || t(r.error, r.n ? { n: r.n } : undefined)) : '';
+    box.textContent = r ? (r.message || t(r.error, r.n ? { n: P().num(r.n) } : undefined)) : '';
     box.hidden = !r;
     root().querySelectorAll('[data-fin-bill] [aria-invalid]').forEach((x) => x.removeAttribute('aria-invalid'));
     if (r && r.field) {
@@ -1069,7 +1165,8 @@ window.AdminFinance = (() => {
   }
 
   // ---------- Dialogs: payment, return, supplier details, a bill or a payment from the statement ----------
-  async function payDialog(id, amount) {
+  const payDialog = (id, amount) => onlyOnce('pay', () => payDialogNow(id, amount));
+  async function payDialogNow(id, amount) {
     let a;
     try { a = await accountFor(id); } catch (e) { if (e.status === 401) throw e; return toast(e.message, 'error'); }
     const p = a.party;
@@ -1095,7 +1192,7 @@ window.AdminFinance = (() => {
         const waitText = !wait ? '' : n > Number(limit) ? t('fin.pay.wait', { limit: money(limit) }) : t('fin.pay.waitDay', { amount: money(before), limit: money(limit) });
         return {
           ok: t(wait ? 'fin.send' : 'fin.pay.save'),
-          html: `${al.rows.length ? `<div><b class="small">${esc(t('fin.pay.alloc'))}</b><div class="na-list fin-alloc">${al.rows.map((x) => `<div class="na-row"><div><b>${esc(x.kind === 'job' ? t('fin.l.job', { no: ref(x.no) }) : x.no ? t('fin.l.bill', { no: ref(x.no) }) : t('fin.l.billNoNo'))}</b><small>${esc(t('fin.open.left', { amount: money(x.left) }))}</small></div><b>${esc(money(x.take))}</b></div>`).join('')}</div></div>` : ''}
+          html: `${al.rows.length ? `<div><b class="small">${esc(t('fin.pay.alloc'))}</b><div class="na-list fin-alloc">${al.rows.map((x) => `<div class="na-row"><div><b>${esc(x.kind === 'job' ? t('fin.l.job', { no: orderRef(x.no) }) : x.no ? t('fin.l.bill', { no: ref(x.no) }) : t('fin.l.billNoNo'))}</b><small>${esc(t('fin.open.left', { amount: money(x.left) }))}</small></div><b>${esc(money(x.take))}</b></div>`).join('')}</div></div>` : ''}
             ${waitText ? `<p class="na-note warn" data-fin-wait>${esc(waitText)}</p>` : ''}
             <p class="muted small fin-after" data-fin-after>${esc(after > 0.004 ? t('fin.pay.after.owe', { amount: money(after) }) : after < -0.004 ? t('fin.pay.after.ahead', { amount: money(-after) }) : t('fin.pay.after.zero'))}</p>`,
         };
@@ -1113,20 +1210,44 @@ window.AdminFinance = (() => {
     if (r) await afterChange();
     if (r === 'saved') toast(t('fin.pay.saved'));
   }
-  async function returnDialog() {
+  const returnDialog = () => onlyOnce('return', returnDialogNow);
+  /**
+   * A return or a discount: money off the account; goods sent back (optional) also leave stock, a material and how much
+   * of it in its own unit (the server takes it out as a 'return', oldest first; with a material the words may be left
+   * to it: it writes the material's name).
+   */
+  async function returnDialogNow() {
     const a = S.account;
     if (!a) return;
     const p = a.party;
     const limit = a.payLimit;
+    // (The materials come with the suppliers' list: read once if this account was opened without it.)
+    if (!S.parties) await loadList().catch((e) => { if (e.status === 401) throw e; });
+    const mats = billMaterials().filter((m) => !m.archived).sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    const matOf = (id) => (id ? mats.find((m) => m.id === id) || null : null);
+    const goods = mats.length ? [{ row: [
+      { key: 'materialId', label: t('fin.ret.goods'), type: 'select', value: '', options: [{ v: '', label: t('fin.ret.noGoods') }, ...mats.map((m) => ({ v: m.id, label: m.name }))] },
+      { html: `<label class="fin-retqty" data-fin-retqty hidden>${esc(t('fin.ret.qty'))}<span class="fin-qty-unit"><input type="text" name="qty" inputmode="decimal" autocomplete="off" dir="ltr" maxlength="12"><span class="muted" data-fin-retunit></span></span></label>` },
+    ] }] : [];
     const r = await modal({
       title: t('fin.ret.title', { name: p.name }),
       fields: [
         { key: 'amount', label: t('fin.ret.amount'), type: 'amount' },
+        ...goods,
         { key: 'text', label: t('fin.ret.text'), placeholder: t('fin.ret.textPh'), maxlength: 160 },
         { key: 'date', label: t('fin.pay.date'), type: 'date', value: today() },
       ],
       ok: t('fin.ret.save'),
-      live: (v) => {
+      live: (v, dlg) => {
+        // (The quantity only once a material is chosen, with that material's unit next to it.)
+        const m = matOf(v.materialId);
+        const box = dlg.querySelector('[data-fin-retqty]');
+        if (box) {
+          box.hidden = !m;
+          box.querySelector('[data-fin-retunit]').textContent = m ? unitName(m.unit) : '';
+        }
+        const text = dlg.querySelector('[name="text"]');
+        if (text) text.placeholder = m ? m.name : t('fin.ret.textPh');
         const n = amountOf(v.amount);
         const wait = n !== undefined && !isMgmt() && n > Number(limit);
         return { ok: t(wait ? 'fin.send' : 'fin.ret.save'), html: n === undefined ? '' : waitNote('fin.ret.wait', n, limit) };
@@ -1134,9 +1255,13 @@ window.AdminFinance = (() => {
       submit: async (v) => {
         const n = amountOf(v.amount);
         if (n === undefined) return { error: t('fin.e.amount'), field: 'amount' };
-        if (!v.text.trim()) return { error: t('fin.e.text'), field: 'text' };
+        const m = matOf(v.materialId);
+        // (Up to 3 decimals in the material's own unit, as the server reads it: 2.5 m of film.)
+        const qty = m ? qtyOf(v.qty, { min: 0.001, max: 1e6 }) : undefined;
+        if (m && qty === undefined) return { error: t('fin.ret.e.qty'), field: 'qty' };
+        if (!v.text.trim() && !m) return { error: t('fin.e.text'), field: 'text' };
         if (!isDay(v.date)) return { error: t('fin.e.date'), field: 'date' };
-        await send('/api/admin/supplier-returns', 'POST', { partyId: p.id, amount: n, date: v.date, text: v.text.trim() });
+        await send('/api/admin/supplier-returns', 'POST', { partyId: p.id, amount: n, date: v.date, text: v.text.trim(), ...(m ? { materialId: m.id, qty } : {}) });
         return 'saved';
       },
     });
@@ -1198,7 +1323,28 @@ window.AdminFinance = (() => {
     const r = await supplierDialog(S.account.party);
     if (r && r.saved) { await afterChange(); toast(t('fin.sup.saved')); }
   }
-  /** A bill or a payment opened from the statement: what it was; cancel the bill, or (Management) take the payment back. */
+  /** A bill line's quantity: "2.25 metres" / «٢٫٢٥ متر» for a material (its own unit), else as typed ("200 piece"). */
+  const lineQty = (l) => (l.materialId && UNITS.includes(l.unit) ? qtyText(l.qty, l.unit) : `${qtyNum(l.qty)}${l.unit ? ` ${l.unit}` : ''}`);
+  /** The bill form filled from a bill just cancelled (or whose cancel waits for Management: said on the form). */
+  async function copyBillForm(bill, partyId, waits) {
+    if (!S.parties) await loadList().catch((e) => { if (e.status === 401) throw e; });
+    // (The account read again once the old bill is gone, so it no longer counts with today's bills for the limit.)
+    if (!waits) await load();
+    startBill(partyId);
+    Object.assign(S.bill, billCopy(bill, { materials: billMaterials(), word: unitWord }), { copyOf: { pending: Boolean(waits) } });
+    if (!S.bill.date) S.bill.date = today();
+    if (!S.bill.dueTyped) S.bill.dueDate = defaultDue(S.bill.date, partyById(partyId));
+    renderParties();
+    window.scrollTo(0, 0);
+    const q = root().querySelector('[data-fin-bill] [data-l="qty"][data-i="0"]');
+    if (q) q.focus();
+  }
+  /** The account's bills entered today (Cairo), as the server counts them for the limit. */
+  const billedToday = (bills) => round2((bills || []).filter((b) => !b.void && b.createdAt && window.AdminRoles && AdminRoles.cairoDay(b.createdAt) === today()).reduce((n, b) => n + (Number(b.total) || 0), 0));
+  /**
+   * A bill, a payment or a return opened from the statement: what it was; cancel the bill (or cancel and copy it), or
+   * (Management) take the payment or the return back.
+   */
   async function itemDialog(kind, id) {
     const a = S.account;
     if (!a) return;
@@ -1210,27 +1356,49 @@ window.AdminFinance = (() => {
       const bill = b || { no: e.no, date: e.date, dueDate: e.dueDate, lines: e.lines || [], total: e.debit };
       const body = `${dl([[t('fin.bd.date'), esc(dayText(bill.date, { year: true }))], bill.dueDate ? [t('fin.bd.due'), esc(dayText(bill.dueDate, { year: true }))] : null, bill.note ? [t('fin.b.note'), `<bdi>${esc(bill.note)}</bdi>`] : null])}
         <table class="fin-table fin-bill-lines"><thead><tr><th>${esc(t('fin.b.c.text'))}</th><th>${esc(t('fin.b.c.qty'))}</th><th>${esc(t('fin.b.c.price'))}</th><th>${esc(t('fin.b.c.total'))}</th></tr></thead><tbody>
-        ${(bill.lines || []).map((l) => `<tr><td><bdi>${esc(l.text)}</bdi>${l.materialId ? ` <span class="na-tag green" data-fin-instock>${esc(t('fin.bd.inStock'))}</span>` : ''}</td><td>${esc(`${P().num(l.qty)}${l.unit ? ` ${l.unit}` : ''}`)}</td><td>${esc(money(l.price))}</td><td>${esc(money(l.total != null ? l.total : round2(l.qty * l.price)))}</td></tr>`).join('')}</tbody></table>
+        ${(bill.lines || []).map((l) => `<tr><td><bdi>${esc(l.text)}</bdi>${l.materialId ? ` <span class="na-tag green" data-fin-instock>${esc(t('fin.bd.inStock'))}</span>` : ''}</td><td>${esc(lineQty(l))}</td><td>${esc(money(l.price))}</td><td>${esc(money(l.total != null ? l.total : round2(l.qty * l.price)))}</td></tr>`).join('')}</tbody></table>
         <div class="fin-totals"><div class="t"><span>${esc(t('fin.b.total'))}</span><b>${esc(money(bill.total))}</b></div></div>`;
+      // A bill is never changed, only cancelled; «الغي واعمل نسخة» opens a new bill filled from it, to put a typo right.
       const go = await modal({
         title: bill.no ? t('fin.l.bill', { no: ref(bill.no) }) : t('fin.l.billNoNo'),
         body, wide: true,
-        extra: a.party.gone ? '' : `<button type="button" class="btn btn-danger" data-fin-void>${esc(t('fin.bd.cancel'))}</button>`,
-        onClick: (ev, m) => { if (ev.target.closest('[data-fin-void]')) m.finish('void'); },
+        extra: a.party.gone ? '' : `<button type="button" class="btn btn-danger" data-fin-void>${esc(t('fin.bd.cancel'))}</button><button type="button" class="btn" data-fin-copy>${esc(t('fin.bd.copy'))}</button>`,
+        onClick: (ev, m) => { if (ev.target.closest('[data-fin-void]')) m.finish('void'); else if (ev.target.closest('[data-fin-copy]')) m.finish('copy'); },
       });
-      if (go !== 'void') return;
-      const sure = await o.ask({ title: t('fin.bd.ask'), note: t('fin.bd.askNote'), fields: [], ok: t('fin.bd.cancel'), danger: true });
+      if (go !== 'void' && go !== 'copy') return;
+      // (A team member's cancel always waits for Management: said before, and the button says it is sent.)
+      const mg = isMgmt();
+      const sure = await o.ask({ title: t('fin.bd.ask'), note: [t('fin.bd.askNote'), mg ? '' : t('fin.bd.askWait')].filter(Boolean).join(' '), fields: [], ok: t(mg ? (go === 'copy' ? 'fin.bd.copy' : 'fin.bd.cancel') : 'fin.send'), danger: true });
       if (!sure) return;
       let done = false;
+      let waits = false;
       try {
         await send(`/api/admin/bills/${encodeURIComponent(id)}`, 'DELETE');
         done = true;
       } catch (err) {
         if (err.status === 401) throw err;
-        if (!pending(err)) toast(err.message, 'error');
+        waits = pending(err);
+        if (!waits) toast(err.message, 'error');
+      }
+      if (go === 'copy' && (done || waits)) {
+        await copyBillForm(bill, a.party.id, waits);
+        if (done) toast(t('fin.bd.cancelled'));
+        return;
       }
       await afterChange();
       if (done) toast(t('fin.bd.cancelled'));
+      return;
+    }
+    if (kind === 'return') {
+      const r = a.statement.lines.find((x) => x.id === id && x.kind === 'return');
+      if (!r) return;
+      // (Management can take it back: it leaves the account, and goods it sent back come back into stock.)
+      await takeBack({
+        title: t('fin.l.return'),
+        body: dlHtml([[t('fin.pay.amount'), esc(money(r.credit))], [t('fin.bd.date'), esc(dayText(r.date, { year: true }))], r.text ? [t('fin.ret.text'), `<bdi>${esc(r.text)}</bdi>`] : null]),
+        btn: isMgmt() ? t('fin.rd.undo') : '', ask: t('fin.rd.ask'), note: t('fin.rd.askNote'),
+        url: `/api/admin/supplier-returns/${encodeURIComponent(id)}`, redraw: afterChange, done: t('fin.rd.undone'),
+      });
       return;
     }
     const e = a.statement.lines.find((x) => x.id === id && x.kind === 'payment');
@@ -1318,6 +1486,10 @@ window.AdminFinance = (() => {
       },
     });
     if (r === 'drop') {
+      // (One click must not remove a price: asked first, naming the line.)
+      const which = [productName(line.productId), sizeName(line.productId, line.sizeId)].join(SEP());
+      const sure = await o.ask({ title: t('fin.hp.dropAsk', { product: which }), note: t('fin.hp.dropNote'), fields: [], ok: t('fin.hp.drop'), danger: true });
+      if (!sure) return;
       let dropped = false;
       try {
         await putPrices(dropPrice(list, key));
@@ -1354,7 +1526,7 @@ window.AdminFinance = (() => {
       fromList != null && (j.noPrice || Math.abs(fromList - j.amount) > 0.004) && !j.redo ? [t('fin.j.listNow'), esc(money(fromList))] : null,
     ]);
     const r = await modal({
-      title: t('fin.l.job', { no: ref(j.orderNo || '') }),
+      title: t('fin.l.job', { no: orderRef(j.orderNo) }),
       note: j.redo ? t('fin.j.redoNote') : j.noPrice ? t('fin.j.noPriceNote') : '',
       body,
       fields: [
@@ -1374,7 +1546,8 @@ window.AdminFinance = (() => {
     if (r === 'saved') toast(t('fin.j.saved'));
   }
   /** Management's setting: the approval limit. */
-  async function limitDialog() {
+  const limitDialog = () => onlyOnce('limit', limitDialogNow);
+  async function limitDialogNow() {
     let st;
     try { st = await o.api('/api/admin/finance/settings'); } catch (e) { if (e.status === 401) throw e; toast(e.message, 'error'); return null; }
     const r = await modal({
@@ -1477,12 +1650,19 @@ window.AdminFinance = (() => {
     const text = String(l.text || '').trim();
     if (m && (!text || (was && text === was.name))) setLine(i, 'text', m.name);
     else if (!m && was && text === was.name) setLine(i, 'text', '');
-    if (m && (!String(l.unit || '').trim() || l.unitAuto)) { setLine(i, 'unit', unitWord(m.unit)); l.unitAuto = true; }
-    else if (!m && l.unitAuto) { setLine(i, 'unit', ''); l.unitAuto = false; }
+    // (A material's line is always in its own unit, as the server keeps it: set here and not typed.)
+    if (m) { setLine(i, 'unit', unitWord(m.unit)); l.unitAuto = true; }
+    else if (l.unitAuto) { setLine(i, 'unit', ''); l.unitAuto = false; }
     if (m) suggestPrice(i);
     else if (l.priceAuto) { setLine(i, 'price', ''); l.priceAuto = false; }
     const row = root().querySelector(`[data-fin-bill] tr[data-line="${i}"]`);
     if (row) row.toggleAttribute('data-fin-matline', Boolean(m));
+    const unit = row && row.querySelector('[data-l="unit"]');
+    if (unit) {
+      unit.readOnly = Boolean(m);
+      if (m) unit.title = t('fin.b.unitLocked');
+      else unit.removeAttribute('title');
+    }
   }
   function onBillInput(e) {
     const d = S.bill;
@@ -1500,7 +1680,7 @@ window.AdminFinance = (() => {
       }
     } else if (el.dataset.b) {
       const k = el.dataset.b;
-      if (k === 'mode') { if (el.checked) d.mode = el.value; }
+      if (k === 'mode') { if (el.checked) { d.mode = el.value; d.modeTyped = true; } }
       else d[k] = el.value;
       if (k === 'placeId' || k === 'dueDate') root().querySelectorAll(`[data-fin-bill] [data-b="${k}"]`).forEach((x) => { if (x !== el) x.value = el.value; });
       if (k === 'dueDate') d.dueTyped = true;
@@ -1519,12 +1699,19 @@ window.AdminFinance = (() => {
         }
         // (Another supplier: its own listed prices for the materials on the bill.)
         d.lines.forEach((l, i) => { if (l.materialId) suggestPrice(i); });
+        // (And its own way of paying, until one is chosen by hand: a supplier on credit must not be paid from the cash
+        // box by mistake because the bill was started before choosing it.)
+        if (!d.modeTyped) {
+          d.mode = modeFor(p);
+          const radio = root().querySelector(`[data-fin-bill] input[data-b="mode"][value="${d.mode}"]`);
+          if (radio) radio.checked = true;
+        }
       }
       // (Typing what is paid now, or choosing its place or day, picks that way of paying.)
       const opt = el.closest('.fin-opt');
       if (opt && k !== 'mode') {
         const radio = opt.querySelector('input[type="radio"]');
-        if (radio && !radio.checked && (k === 'part' || e.type === 'change')) { radio.checked = true; d.mode = radio.value; }
+        if (radio && !radio.checked && (k === 'part' || e.type === 'change')) { radio.checked = true; d.mode = radio.value; d.modeTyped = true; }
       }
     }
     if (S.billErr) billError(null);
@@ -1537,8 +1724,8 @@ window.AdminFinance = (() => {
   function moveText(m, places) {
     const name = (id) => placeName(id, places);
     switch (m.kind) {
-      case 'customer': return { text: t('fin.m.customer', { no: ltr(m.orderNo || '') }), tag: '' };
-      case 'refund': return { text: t('fin.m.refund', { no: ltr(m.orderNo || '') }), tag: t('fin.tag.refund') };
+      case 'customer': return { text: t('fin.m.customer', { no: orderRef(m.orderNo) }), tag: '' };
+      case 'refund': return { text: t('fin.m.refund', { no: orderRef(m.orderNo) }), tag: t('fin.tag.refund') };
       case 'supplier': return { text: [t('fin.m.supplier', { name: m.party || '' }), m.ref ? ltr(m.ref) : ''].filter(Boolean).join(SEP()), tag: t('fin.tag.supplier') };
       case 'expense': return { text: [t('fin.m.expense'), m.text].filter(Boolean).join(SEP()), tag: t('fin.tag.expense') };
       case 'transfer': return { text: [t('fin.m.transfer', { from: name(m.from || m.placeId), to: name(m.to || m.placeId) }), m.fee ? t('fin.m.fee', { amount: money(m.fee) }) : '', m.text].filter(Boolean).join(SEP()), tag: t('fin.tag.transfer') };
@@ -1562,9 +1749,30 @@ window.AdminFinance = (() => {
     const amt = m.dir === 'move' || (m.kind === 'count' && m.start) ? money(m.kind === 'count' ? m.counted : m.amount) : m.kind === 'count' && Math.abs(m.amount) < 0.005 ? money(0) : `${m.amount > 0 ? '+' : '−'}${money(Math.abs(m.amount))}`;
     const cls = m.kind === 'count' ? (m.start || Math.abs(m.amount) < 0.005 ? '' : m.amount > 0 ? 'fin-in-amt' : 'fin-out-amt') : m.dir === 'in' ? 'fin-in-amt' : m.dir === 'out' ? 'fin-out-amt' : '';
     const ico = m.dir === 'in' ? 'down' : m.dir === 'out' ? 'up' : m.dir === 'count' ? 'check' : 'swap';
-    return `<div class="na-row fin-move" data-fin-move="${esc(m.id)}" data-kind="${esc(m.kind)}"${m.kind === 'count' && m.start ? ' data-start' : ''}><span class="fin-dir ${m.dir}">${I(ico)}</span>
-      <div><b>${esc(text)}</b>${tg ? ` ${tag(tg)}` : ''}${state ? ` ${countTag(state)}` : ''}<small>${esc([whenText(m), where].join(SEP()))}</small></div>
-      <b class="fin-amt ${cls}">${esc(amt)}</b></div>`;
+    // (Management can take back what was typed here: a transfer, a deposit, a withdrawal, a count. A customer's payment,
+    // a refund, a supplier's payment and an expense are taken back where they were made.)
+    const tap = isMgmt() && UNDO_MOVES.includes(m.kind);
+    const el = tap ? 'button' : 'div';
+    return `<${el}${tap ? ` type="button" data-fin="move" data-id="${esc(m.lineId || m.id)}"` : ''} class="na-row fin-move${tap ? ' fin-tap' : ''}" data-fin-move="${esc(m.id)}" data-kind="${esc(m.kind)}"${m.kind === 'count' && m.start ? ' data-start' : ''}><span class="fin-dir ${m.dir}">${I(ico)}</span>
+      <span class="fin-move-main"><b>${esc(text)}</b>${tg ? ` ${tag(tg)}` : ''}${state ? ` ${countTag(state)}` : ''}<small>${esc([whenText(m), where].join(SEP()))}</small></span>
+      <b class="fin-amt ${cls}">${esc(amt)}</b></${el}>`;
+  }
+  const UNDO_MOVES = ['transfer', 'deposit', 'withdraw', 'count'];
+  /** What taking back each kind of movement does, said before it is done. */
+  const MOVE_UNDO_NOTE = { transfer: 'fin.mv.noteTransfer', deposit: 'fin.mv.noteMoney', withdraw: 'fin.mv.noteMoney', count: 'fin.mv.noteCount' };
+  /** A movement opened by Management: what it was; «شيل الحركة دي» asks first, then takes it back. */
+  async function moveDialog(id) {
+    const c = S.cash;
+    const m = c && moveRows(c.moves, S.cashChip).find((x) => (x.lineId || x.id) === id);
+    if (!m || !isMgmt() || !UNDO_MOVES.includes(m.kind)) return;
+    // (The title says what it was: a transfer its two places, a count the money found.)
+    const { text } = moveText(m, c.places);
+    await takeBack({
+      title: text,
+      body: dlHtml([m.kind === 'count' ? null : [t('fin.pay.amount'), esc(money(Math.abs(m.amount)))], [t('fin.bd.date'), esc(whenText(m))], m.dir === 'move' ? null : [t('fin.dw.place'), `<bdi>${esc(placeName(m.placeId, c.places))}</bdi>`]]),
+      btn: t('fin.mv.undo'), ask: t('fin.mv.ask'), note: t(MOVE_UNDO_NOTE[m.kind]),
+      url: `/api/admin/cash/moves/${encodeURIComponent(id)}`, redraw: cashChanged, done: t('fin.mv.undone'),
+    });
   }
   function cashHtml() {
     const c = S.cash;
@@ -1574,8 +1782,13 @@ window.AdminFinance = (() => {
     const chipLabel = (k) => (placeChip(k) ? placeName(k, c.places) : t(`fin.cc.${k}`));
     const rows = moveRows(c.moves, S.cashChip);
     const mg = isMgmt();
+    // (All places together: the sum of the balances on the cards below, so it always agrees with them.)
+    const total = round2(c.places.reduce((n, p) => n + (Number(p.balance) || 0), 0));
+    // (No opening balances: true until each place's first count, which is where it starts.)
+    const uncounted = livePlaces(c.places).some((p) => everCounted(p, c.moves, true) !== true);
     return `<div class="fin" data-fin-screen="cash">
       ${S.cashErr ? `<p class="na-note bad">${esc(S.cashErr)}</p>` : ''}
+      <p class="fin-cash-total${total < -0.004 ? ' bad' : ''}" data-fin-cash-total><span>${esc(t('fin.cash.total'))}</span> <b>${esc(money(total))}</b></p>
       <div class="na-nums fin-tiles fin-places">${shownPlaces.map((p) => {
         const name = P().tr(p.name);
         const never = !p.archived && everCounted(p, c.moves, c.more || placeChip(S.cashChip)) === false;
@@ -1585,14 +1798,14 @@ window.AdminFinance = (() => {
           ${p.archived ? '' : `<button type="button" class="btn btn-sm fin-count-btn" data-fin="count" data-place="${esc(p.id)}" aria-label="${esc(t('fin.cash.countOf', { place: name }))}">${I('check')}${esc(t('fin.cash.count'))}</button>`}
         </div>`;
       }).join('')}</div>
-      <p class="muted small fin-start">${esc(t('fin.cash.start', { date: dayText(c.startDate, { year: true }) }))}</p>
+      ${uncounted ? `<p class="muted small fin-start" data-fin-start>${esc(t('fin.cash.start', { date: dayText(c.startDate, { year: true }) }))}</p>` : ''}
       <div class="na-toolbar fin-toolbar">
         <div class="na-chips" role="group" aria-label="${esc(t('fin.chips'))}">${chips.map((k) => `<button type="button" class="na-chip${S.cashChip === k ? ' on' : ''}" data-fin-cchip="${esc(k)}" aria-pressed="${S.cashChip === k}">${esc(chipLabel(k))}</button>`).join('')}</div>
         <div class="fin-tb-acts"><button type="button" class="btn na-main" data-fin="transfer">${I('swap')}${esc(t('fin.cash.transfer'))}</button><button type="button" class="btn" data-fin="depwd">${esc(t('fin.cash.depwd'))}</button><button type="button" class="btn" data-fin="count">${I('check')}${esc(t('fin.cash.count'))}</button>${mg ? `<button type="button" class="btn" data-fin="places">${esc(t('fin.cash.places'))}</button>` : ''}</div>
       </div>
       ${rows.length ? `<div class="na-list fin-moves">${rows.map((m) => moveRow(m, c.places)).join('')}</div>` : `<div class="na-empty">${esc(t(c.moves.length || placeChip(S.cashChip) ? 'fin.cash.noneHere' : 'fin.cash.none'))}</div>`}
       ${c.more ? `<p class="fin-more"><button type="button" class="btn" data-fin="more">${esc(t('fin.cash.more'))}</button></p>` : ''}
-      ${limitLine(c.payLimit)}
+      ${limitLine(c.payLimit, t('fin.limitTransfer'))}
     </div>`;
   }
   const sigCash = () => JSON.stringify([P().lang, S.cash, S.cashErr, S.cashChip, isMgmt()]);
@@ -1623,6 +1836,7 @@ window.AdminFinance = (() => {
     const live = livePlaces(c.places);
     const r = await modal({
       title: t('fin.tr.title'),
+      note: t('fin.limitTransfer'),
       fields: [
         { row: [{ key: 'from', label: t('fin.tr.from'), type: 'select', options: placeOptions(c.places), value: (live[1] || live[0] || {}).id }, { key: 'to', label: t('fin.tr.to'), type: 'select', options: placeOptions(c.places), value: (live[0] || {}).id }] },
         { row: [{ key: 'amount', label: t('fin.pay.amount'), type: 'amount' }, { key: 'fee', label: t('fin.tr.fee'), type: 'amount' }] },
@@ -1633,8 +1847,13 @@ window.AdminFinance = (() => {
       live: (v) => {
         const n = amountOf(v.amount);
         const fee = String(v.fee || '').trim() ? amountOf(v.fee, { min: 0 }) : 0;
-        if (n === undefined || fee === undefined || fee >= n || !v.to) return {};
-        return { html: `<p class="muted small fin-after" data-fin-arrives>${esc(t('fin.tr.arrives', { place: placeName(v.to, c.places), amount: money(n - fee) }))}</p>` };
+        if (n === undefined || fee === undefined || fee >= n || !v.to) return { ok: t('fin.tr.save') };
+        // (The fee is money taken out: with the day's withdrawals from that place, over the limit it waits.)
+        const wait = !isMgmt() && fee > 0 && round2(fee + takenThatDay(c.moves, v.from, v.date)) > Number(c.payLimit);
+        return {
+          ok: t(wait ? 'fin.send' : 'fin.tr.save'),
+          html: `<p class="muted small fin-after" data-fin-arrives>${esc(t('fin.tr.arrives', { place: placeName(v.to, c.places), amount: money(n - fee) }))}</p>${wait ? `<p class="na-note warn" data-fin-wait>${esc(t('fin.tr.wait', { limit: money(c.payLimit) }))}</p>` : ''}`,
+        };
       },
       submit: async (v) => {
         if (!v.from || !v.to || v.from === v.to) return { error: t('fin.tr.same'), field: 'to' };
@@ -1736,7 +1955,7 @@ window.AdminFinance = (() => {
     let n = 0;
     const rowHtml = (p) => {
       const i = n++;
-      return `<fieldset class="fin-place-row" data-row="${i}" data-id="${esc((p && p.id) || '')}"><legend>${esc(t('fin.pl.n', { n: i + 1 }))}</legend>
+      return `<fieldset class="fin-place-row" data-row="${i}" data-id="${esc((p && p.id) || '')}"><legend>${esc(t('fin.pl.n', { n: P().num(i + 1) }))}</legend>
         ${fieldHtml({ row: [{ key: `ar-${i}`, label: t('fin.pl.nameAr'), value: p ? p.name.ar : '', maxlength: 40, dir: 'rtl' }, { key: `en-${i}`, label: t('fin.pl.nameEn'), value: p ? p.name.en : '', maxlength: 40, dir: 'ltr' }] })}
         ${fieldHtml({ row: [{ key: `kind-${i}`, label: t('fin.pl.kind'), type: 'select', value: p ? p.kind : 'bank', options: kinds.map((k) => ({ v: k, label: t(`fin.pl.k.${k}`) })) }, { key: `arch-${i}`, label: t('fin.cash.unused'), type: 'check', value: Boolean(p && p.archived) }] })}
       </fieldset>`;
@@ -1886,6 +2105,7 @@ window.AdminFinance = (() => {
         <div class="na-chips" role="group" aria-label="${esc(t('fin.chips'))}" data-fin-mchips>${matChipsHtml()}</div>
         <div class="fin-tb-acts">${live.length ? `<button type="button" class="btn${pay ? '' : ' btn-primary na-main'}" data-fin="m-count">${I('check')}${esc(t('fin.mt.count'))}</button><button type="button" class="btn" data-fin="m-waste">${esc(t('fin.mt.waste'))}</button>` : ''}${pay ? `<button type="button" class="btn btn-primary na-main" data-fin="m-new">${I('plus')}${esc(t('fin.mt.new'))}</button>` : ''}</div>
       </div>
+      ${live.length ? `<p class="muted small fin-waste-hint" data-fin-wastehint>${esc(t('fin.mt.remakeHint'))}</p>` : ''}
       <div data-fin-mrows>${matRowsHtml()}</div>
       ${pay ? recipesHtml() : ''}
     </div>`;
@@ -1897,7 +2117,7 @@ window.AdminFinance = (() => {
   function suppliersCard(m) {
     const r = priceRange(m);
     const year = today().slice(0, 4);
-    const bills = (S.mat.lots || []).filter((l) => l.materialId === m.id && l.source === 'bill');
+    const bills = (S.mat.lots || []).filter((l) => l.materialId === m.id && l.source === 'bill' && !lotVoid(l));
     const c = (k) => esc(t(`fin.ms.c.${k}`));
     const rows = (m.suppliers || []).slice().sort((a, b) => a.price - b.price).map((s) => {
       const mine = bills.filter((l) => l.partyId === s.partyId);
@@ -1924,18 +2144,24 @@ window.AdminFinance = (() => {
     const rows = all.slice(0, HISTORY_MAX).map((h) => {
       let text;
       let tg = '';
-      if (h.kind === 'use') text = h.orderNo ? t('fin.ms.h.use', { no: ltr(h.orderNo) }) : t('fin.ms.h.useNoNo');
+      if (h.kind === 'use') text = h.orderNo ? t('fin.ms.h.use', { no: orderRef(h.orderNo) }) : t('fin.ms.h.useNoNo');
       else if (h.kind === 'waste') text = t('fin.ms.h.waste');
+      else if (h.kind === 'return') text = t('fin.ms.h.return');
       else if (h.kind === 'count') { text = t('fin.ms.h.count', { qty: qtyText(h.counted, m.unit) }); tg = diffTag(stockDiff(h.counted, round3(h.counted - h.qty)), m.unit); }
       else { const who = supName(h.partyId); text = who ? t('fin.ms.lot.bill', { name: who }) : t('fin.ms.lot.billNoName'); }
       if (h.owed > 1e-9) tg = `<span class="na-tag amber" data-fin-owedtag>${esc(t('fin.ms.h.owed', { qty: qtyText(h.owed, m.unit) }))}</span>`;
+      // (A cancelled bill's lot: what came in left again with the cancel, so its quantity is crossed out.)
+      if (h.cancelled) tg = `<span class="na-tag red" data-fin-voidtag>${esc(t('fin.ms.h.cancelled'))}</span>`;
       const money1 = !pay ? '' : h.kind === 'bill' ? (h.unitCost != null ? t('fin.ms.h.price', { price: perUnit(h.unitCost, m.unit) }) : '') : h.cost != null && h.cost > 0.004 ? t('fin.ms.h.cost', { amount: money(h.cost) }) : '';
       const small = [whenText({ date: h.date, at: h.at }), byName(h.by), h.note, money1].filter(Boolean).join(SEP());
       const dir = h.kind === 'count' ? 'count' : h.qty > 0 ? 'in' : 'out';
-      const cls = h.qty > 1e-9 ? 'fin-in-amt' : h.qty < -1e-9 ? 'fin-out-amt' : '';
-      return `<div class="na-row fin-move fin-hist" data-fin-hist="${esc(h.kind)}"><span class="fin-dir ${dir}">${I(dir === 'in' ? 'down' : dir === 'out' ? 'up' : 'check')}</span>
-        <div><b>${esc(text)}</b>${tg ? ` ${tg}` : ''}<small>${esc(small)}</small></div>
-        <b class="fin-amt ${cls}" data-fin-hqty>${esc(signed(h.qty))}</b></div>`;
+      const cls = h.cancelled ? 'fin-void-amt' : h.qty > 1e-9 ? 'fin-in-amt' : h.qty < -1e-9 ? 'fin-out-amt' : '';
+      // (Management opens a waste or a count to take it back; what an order used or a bill brought is not undone here.)
+      const tap = isMgmt() && (h.kind === 'waste' || h.kind === 'count');
+      const el = tap ? 'button' : 'div';
+      return `<${el}${tap ? ` type="button" data-fin="h-undo" data-kind="${esc(h.kind)}" data-id="${esc(h.id)}"` : ''} class="na-row fin-move fin-hist${tap ? ' fin-tap' : ''}" data-fin-hist="${esc(h.kind)}"${h.cancelled ? ' data-fin-void' : ''}><span class="fin-dir ${dir}">${I(dir === 'in' ? 'down' : dir === 'out' ? 'up' : 'check')}</span>
+        <span class="fin-move-main"><b>${esc(text)}</b>${tg ? ` ${tg}` : ''}<small>${esc(small)}</small></span>
+        <b class="fin-amt ${cls}" data-fin-hqty>${h.cancelled ? `<s>${esc(signed(h.qty))}</s>` : esc(signed(h.qty))}</b></${el}>`;
     }).join('');
     return `<section class="na-card" data-fin-history><h3>${esc(t('fin.ms.history'))}</h3>${rows ? `<div class="na-list fin-moves">${rows}</div>` : `<p class="muted fin-allpaid">${esc(t('fin.ms.noHistory'))}</p>`}</section>`;
   }
@@ -2117,7 +2343,7 @@ window.AdminFinance = (() => {
     let n = 0;
     const supRow = (s) => {
       const i = n++;
-      const del = esc(t('fin.md.delSup', { n: i + 1 }));
+      const del = esc(t('fin.md.delSup', { n: P().num(i + 1) }));
       return `<div class="fin-sup-row" data-row="${i}">${fieldHtml({ key: `sup-${i}`, label: t('fin.md.supplier'), type: 'select', value: s ? s.partyId : '', options: partyOpts(s && s.partyId) })}${fieldHtml({ key: `price-${i}`, label: t('fin.md.price'), type: 'amount', value: s ? String(s.price) : '' })}<button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button></div>`;
     };
     const read = (v, dlg) => ({
@@ -2159,7 +2385,7 @@ window.AdminFinance = (() => {
       },
       submit: async (v, dlg) => {
         const c = checkMaterial(read(v, dlg));
-        if (c.error) return { error: t(c.error, c.n ? { n: c.n } : undefined), field: rowField(c.field, [...dlg.querySelectorAll('.fin-sup-row')]) };
+        if (c.error) return { error: t(c.error, c.n ? { n: P().num(c.n) } : undefined), field: rowField(c.field, [...dlg.querySelectorAll('.fin-sup-row')]) };
         const saved = m ? await send(`/api/admin/materials/${encodeURIComponent(m.id)}`, 'PUT', c.body) : await send('/api/admin/materials', 'POST', c.body);
         return { saved };
       },
@@ -2167,14 +2393,16 @@ window.AdminFinance = (() => {
     // (The list redrawn first, then "saved": what is said is what is on the screen.)
     if (r && r.saved) { await matChanged(); toast(t('fin.md.saved')); }
   }
-  /** What one piece of a product uses (per piece, or per printed side); saving sends the whole recipe. */
+  /**
+   * What one piece of a product uses: its blanks only (the mug, the T-shirt), one set per piece; printing supplies are
+   * in the printing cost (owner, 29 Nov: the server refuses a line per printed side). Saving sends the whole recipe.
+   */
   async function recipeDialog(productId) {
     const d = S.mat;
     if (!d || !can('payables')) return;
     const mats = d.materials || [];
     const live = liveMats();
     const cur = productId ? (d.recipes || {})[productId] || [] : [];
-    const perOpts = [{ v: 'piece', label: t('fin.rc.p.piece') }, { v: 'side', label: t('fin.rc.p.side') }];
     const matOpts = (own) => {
       const opts = matOptions(live, true);
       const m = own && mats.find((x) => x.id === own);
@@ -2184,13 +2412,16 @@ window.AdminFinance = (() => {
     let n = 0;
     const row = (x) => {
       const i = n++;
-      const del = esc(t('fin.rc.del', { n: i + 1 }));
-      return `<div class="fin-rc-row" data-row="${i}">${fieldHtml({ key: `mat-${i}`, label: t('fin.rc.material'), type: 'select', value: x ? x.materialId : '', options: matOpts(x && x.materialId) })}${fieldHtml({ key: `qty-${i}`, label: t('fin.rc.qty'), type: 'amount', value: x ? String(x.qty) : '1' })}${fieldHtml({ key: `per-${i}`, label: t('fin.rc.per'), type: 'select', value: x ? x.per : 'piece', options: perOpts })}<button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button></div>`;
+      const del = esc(t('fin.rc.del', { n: P().num(i + 1) }));
+      // (A line saved per printed side before 29 Nov keeps its kind until it is removed: never silently made per piece.)
+      const side = Boolean(x && x.per === 'side');
+      return `<div class="fin-rc-row" data-row="${i}">${fieldHtml({ key: `mat-${i}`, label: t('fin.rc.material'), type: 'select', value: x ? x.materialId : '', options: matOpts(x && x.materialId) })}${fieldHtml({ key: `qty-${i}`, label: t('fin.rc.qty'), type: 'amount', value: x ? String(x.qty) : '1' })}<input type="hidden" name="per-${i}" value="${side ? 'side' : 'piece'}"><button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button>${side ? `<p class="na-note warn fin-rc-side" data-fin-rcside>${esc(t('fin.rc.sideOld'))}</p>` : ''}</div>`;
     };
     const read = (v, dlg) => [...dlg.querySelectorAll('.fin-rc-row')].map((el) => ({ materialId: v[`mat-${el.dataset.row}`] || '', qty: v[`qty-${el.dataset.row}`], per: v[`per-${el.dataset.row}`] }));
     const products = (d.products || []).filter((p) => !((d.recipes || {})[p.id] || []).length).map((p) => ({ v: p.id, label: P().tr(p.name) })).sort((a, b) => a.label.localeCompare(b.label));
     const r = await modal({
       title: productId ? t('fin.rc.titleEdit', { product: prodName(productId) }) : t('fin.rc.titleNew'),
+      note: t('fin.rc.blanksNote'),
       wide: true,
       body: `${productId ? '' : fieldHtml({ key: 'productId', label: t('fin.rc.product'), type: 'select', value: '', options: [{ v: '', label: t('fin.b.pick') }, ...products] })}
         <div class="fin-rc-rows" data-rows>${(cur.length ? cur : [null]).map(row).join('')}</div>
@@ -2214,16 +2445,16 @@ window.AdminFinance = (() => {
       live: (v, dlg) => {
         const ok = read(v, dlg).map((x) => ({ materialId: x.materialId, qty: qtyOf(x.qty, { min: 0.001, max: 1e5 }), per: x.per })).filter((x) => x.materialId && x.qty !== undefined);
         if (!ok.length) return { html: productId ? `<p class="muted small fin-after" data-fin-rcempty>${esc(t('fin.rc.empty'))}</p>` : '' };
-        const one = recipeSums(ok, mats, d.lots, { sides: 1 }).total;
-        const extra = round2(recipeSums(ok, mats, d.lots, { sides: 2 }).total - one);
-        return { html: `<p class="fin-after" data-fin-rctoday><b>${esc(t('fin.rc.today', { amount: money(one) }))}</b>${extra > 0.004 ? ` <span class="muted small">${esc(t('fin.rc.extraSide', { amount: money(extra) }))}</span>` : ''}</p>` };
+        // (A line per printed side, kept from before, is refused on saving: today's cost is the blanks per piece.)
+        const one = recipeSums(ok.filter((x) => x.per !== 'side'), mats, d.lots).total;
+        return { html: `<p class="fin-after" data-fin-rctoday><b>${esc(t('fin.rc.today', { amount: money(one) }))}</b></p>` };
       },
       submit: async (v, dlg) => {
         const pid = productId || v.productId;
         if (!pid) return { error: t('fin.rc.e.product'), field: 'productId' };
         const els = [...dlg.querySelectorAll('.fin-rc-row')];
         const c = checkRecipe(read(v, dlg), mats);
-        if (c.error) return { error: t(c.error, { n: c.n }), field: rowField(c.field, els) };
+        if (c.error) return { error: t(c.error, c.n ? { n: P().num(c.n) } : undefined), field: rowField(c.field, els) };
         if (!productId && !c.recipe.length) return { error: t('fin.rc.e.none'), field: rowField('mat-0', els) };
         await send(`/api/admin/recipes/${encodeURIComponent(pid)}`, 'PUT', { recipe: c.recipe });
         return { pid };
@@ -2280,6 +2511,20 @@ window.AdminFinance = (() => {
     if (act === 'm-waste') return wasteDialog(id);
     if (act === 'm-edit') return materialDialog(matById(id));
     if (act === 'm-bill') return billForMaterial(id);
+    if (act === 'h-undo') return historyUndo(id, b.dataset.kind, b.dataset.id);
+  }
+  /** A waste or a count opened by Management from a material's movements: what it was, and its take-back. */
+  async function historyUndo(materialId, kind, id) {
+    const m = matById(materialId);
+    const h = m && matHistory(m.id, S.mat).find((x) => x.kind === kind && x.id === id);
+    if (!h || !isMgmt()) return;
+    const waste = kind === 'waste';
+    await takeBack({
+      title: waste ? t('fin.ms.h.waste') : t('fin.ms.h.count', { qty: qtyText(h.counted, m.unit) }),
+      body: dlHtml([[t('fin.mc.material'), `<bdi>${esc(m.name)}</bdi>`], [t('fin.mw.qty'), esc(signed(h.qty))], [t('fin.bd.date'), esc(whenText({ date: h.date, at: h.at }))], h.by ? [t('fin.wd.by'), `<bdi>${esc(byName(h.by))}</bdi>`] : null, h.note ? [t('fin.b.note'), `<bdi>${esc(h.note)}</bdi>`] : null]),
+      btn: t(waste ? 'fin.wd.undo' : 'fin.cd.undo'), ask: t(waste ? 'fin.wd.ask' : 'fin.cd.ask'), note: t(waste ? 'fin.wd.askNote' : 'fin.cd.askNote'),
+      url: `/api/admin/stock/${waste ? 'waste' : 'counts'}/${encodeURIComponent(id)}`, redraw: matChanged, done: t(waste ? 'fin.wd.undone' : 'fin.cd.undone'),
+    });
   }
 
   // ==================== Wiring ====================
@@ -2368,6 +2613,7 @@ window.AdminFinance = (() => {
     if (act === 'transfer') return transferDialog();
     if (act === 'depwd') return depositDialog();
     if (act === 'places') return placesDialog();
+    if (act === 'move') return moveDialog(b.dataset.id);
     if (act === 'count') return countDialog(b.dataset.place || (placeChip(S.cashChip) ? S.cashChip : ''));
     if (act === 'more') { S.cashLimit += 300; return cashChanged(); }
     if (act === 'limit') { if ((await limitDialog()) === 'saved') { await cashChanged(); toast(t('fin.lim.saved')); } }
@@ -2408,17 +2654,44 @@ window.AdminFinance = (() => {
         mr.querySelector('[data-fin-mrows]').innerHTML = matRowsHtml();
       });
     }
-    // The menu's «الموردين والمطابع» pressed while an account or a bill is open: back to the list (before admin.js shows it).
+    // The menu's «الموردين والمطابع» (or a Today card) pressed while an account or a bill is open: back to the list
+    // (before admin.js shows it), with the card's chip («متأخر», «شغل من غير سعر»). A bill with something typed is not
+    // thrown away silently: the click is held and the person asked first.
     document.addEventListener('click', (e) => {
       const m = e.target.closest && e.target.closest('[data-tab="parties"], [data-go="parties"]');
-      if (!m || S.view === 'list' || (root() && root().contains(m))) return;
-      S.view = 'list';
-      S.partyId = null;
-      S.account = null;
-      S.bill = null;
-      S.billErr = null;
-      S.err = '';
+      if (!m || (root() && root().contains(m))) return;
+      const chip = CHIPS.includes(m.dataset.goChip) ? m.dataset.goChip : '';
+      if (S.view === 'bill' && billTyped(S.bill)) {
+        e.preventDefault();
+        e.stopPropagation();
+        caught(leaveBill)(chip);
+        return;
+      }
+      toList(chip);
     }, true);
+    // Today's «خامات قربت تخلص» card: the materials list on «قرّبت تخلص».
+    document.addEventListener('click', (e) => {
+      const m = e.target.closest && e.target.closest('[data-go="materials"][data-go-chip]');
+      if (!m || !MAT_CHIPS.includes(m.dataset.goChip)) return;
+      Object.assign(S, { matChip: m.dataset.goChip, matQ: '' });
+    }, true);
+  }
+  /**
+   * The suppliers' list shown next (with a chip from a Today card: its search cleared, so the chip shows everything).
+   * «شغل من غير سعر» with only one such house opens that house's account instead (show() does it once the list is read).
+   */
+  function toList(chip) {
+    if (chip) Object.assign(S, { chip, q: '', oneUnpriced: chip === 'unpriced' });
+    if (S.view === 'list') return;
+    Object.assign(S, { view: 'list', partyId: null, account: null, bill: null, billErr: null, err: '' });
+  }
+  /** Leave a half-typed bill? Yes: the list. No: the bill stays, and is shown if another screen was open. */
+  async function leaveBill(chip) {
+    const here = Boolean(root() && !root().hidden);
+    const r = await modal({ title: t('fin.b.leave'), note: t('fin.b.leaveNote'), ok: t('fin.b.leaveOk'), danger: true, submit: async () => 'leave' });
+    if (r === 'leave') toList(chip);
+    else if (here) return;
+    if (o.go) await o.go({ tab: 'parties' });
   }
   async function show(tab, { auto = false } = {}) {
     if (!o) return;
@@ -2446,6 +2719,11 @@ window.AdminFinance = (() => {
     }
     if (S.view === 'account' && !S.period.from) S.period = { key: '90', ...periodOf('90', today()) };
     await load();
+    if (S.oneUnpriced && !auto) {
+      S.oneUnpriced = false;
+      const only = S.view === 'list' && S.parties ? filterParties(S.parties.parties, { chip: 'unpriced' }) : [];
+      if (only.length === 1) return openAccount(only[0].id);
+    }
     if (auto && sigParties() === drawn.parties) return;
     renderParties();
   }
@@ -2458,12 +2736,13 @@ window.AdminFinance = (() => {
       if (S.parties || S.account || S.err) renderParties();
     },
     reset() {
-      Object.assign(S, { parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE, mat: null, matErr: '', matQ: '', matChip: 'all', matOpen: null });
+      Object.assign(S, { parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE, mat: null, matErr: '', matQ: '', matChip: 'all', matOpen: null, oneUnpriced: false });
       drawn.parties = '';
       drawn.cash = '';
       drawn.mat = '';
       document.querySelectorAll('dialog.fin-dlg').forEach((d) => { try { d.close(); } catch (e) { /* closed */ } d.remove(); });
       dialogs = 0;
+      loading.clear();
       sheet = null;
       if (root()) root().innerHTML = '';
       if (cashRoot()) cashRoot().innerHTML = '';

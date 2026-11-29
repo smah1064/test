@@ -213,6 +213,7 @@
     if (window.AdminUploads) AdminUploads.reset();
     if (window.AdminRights) AdminRights.reset();
     if (window.AdminFinance) AdminFinance.reset();
+    if (window.AdminProblems) AdminProblems.reset();
     cashPlacesList = null;
     for (const m of [window.AdminStaff, window.AdminApprovals, window.AdminActivity, window.AdminOrderFilters]) if (m) m.reset();
     // (The next person starts on their own Today, with an empty search box and nothing open.)
@@ -592,6 +593,7 @@
     $('tab-parties').hidden = tab !== 'parties';
     $('tab-cash').hidden = tab !== 'cash';
     $('tab-materials').hidden = tab !== 'materials';
+    $('tab-problems').hidden = tab !== 'problems';
     $('tab-customers').hidden = tab !== 'customers';
     $('tab-preview').hidden = tab !== 'preview';
     $('tab-rights').hidden = tab !== 'rights';
@@ -1149,7 +1151,8 @@
       $('house-form-title').textContent = t('houses.editTitle');
       $('house-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
       $('house-name').focus();
-    } else if (confirm(t('houses.confirmDelete', { name: h.name }))) {
+    // (The dashboard's own question, not the browser's box. QA, 29 Nov.)
+    } else if (await askForm({ title: t('houses.confirmDelete', { name: h.name }), fields: [], ok: t('houses.delete'), danger: true })) {
       try {
         await adminApi(`/api/admin/houses/${encodeURIComponent(h.id)}`, { method: 'DELETE' });
         renderHouses((housesData = await adminApi('/api/admin/houses')));
@@ -1786,7 +1789,7 @@
     const may = can('payments');
     const shots = (p.proofs || []).map((x) => `<button type="button" class="dpay-shot" data-proof="${id}" data-n="${x.n}" title="${esc(t('dpay.shot'))}"><img alt="" data-proof-src="/api/admin/orders/${id}/proofs/${x.n}"><span class="small">${esc(POD.date(x.at))}</span></button>`).join('');
     // (Management can take back a transfer recorded by mistake: QA #58.)
-    const lines = (p.received || []).map((r, i) => `<li>${esc(money(r.amount))} · ${esc(t('dpay.confirmedBy', { who: whoName(r.name), date: POD.date(r.at) }))}${role === 'owner' ? ` <button class="link-btn small" type="button" data-dpay-unrecord="${id}" data-n="${i}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.unrecord'))}</button>` : ''}</li>`).join('');
+    const lines = (p.received || []).map((r, i) => `<li>${esc(money(r.amount))}${SEP()}${esc(t('dpay.confirmedBy', { who: whoName(r.name), date: POD.date(r.at) }))}${role === 'owner' ? ` <button class="link-btn small" type="button" data-dpay-unrecord="${id}" data-n="${i}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.unrecord'))}</button>` : ''}</li>`).join('');
     if (st === 'paid') {
       return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(t('dpay.paid', { amount: money(due) }))}</b>
         ${o.delivery && o.delivery.by ? `<p class="small">${esc(t('dpay.paidFrom', { date: day(o.delivery.by) }))}</p>` : ''}
@@ -1806,8 +1809,8 @@
       <p><b>${esc(t(st === 'check' ? 'dpay.checkTitle' : st === 'approval' ? 'dpay.approvalTitle' : 'dpay.waitTitle'))}</b></p>
       ${shots ? `<div class="dpay-shots">${shots}</div>` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
       <dl class="spec small">
-        <dt>${esc(t('dpay.payingBy'))}</dt><dd>${esc(way)} · <bdi dir="ltr">${esc(p.payTo || '')}</bdi></dd>
-        <dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? ` · ${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>
+        <dt>${esc(t('dpay.payingBy'))}</dt><dd>${esc(way)}${SEP()}<bdi dir="ltr">${esc(p.payTo || '')}</bdi></dd>
+        <dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? `${SEP()}${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>
         ${p.dueAt ? `<dt>${esc(t('dpay.heldUntil'))}</dt><dd>${esc(POD.date(p.dueAt))}${leftTime(p.dueAt) ? ` (${esc(leftTime(p.dueAt))})` : ''}</dd>` : ''}
       </dl>
       ${lines ? `<ul class="small dpay-lines">${lines}</ul>` : ''}
@@ -1986,7 +1989,7 @@
     const cancel = o.cancelled
       ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: whoName(o.cancelled.by) }))}</strong>${owed > 0 ? `<div class="small" data-ord-owed><b>${esc(t('ord.stillToRefund', { amount: money(owed) }))}</b></div>` : ''}<div><bdi dir="auto">${esc(o.cancelled.reason === 'notPaid' && o.cancelled.auto ? t('ord.reasonNotPaid') : o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
       : !isShipped(o) && can('orders.work') ? `<button class="link-btn small ord-cancel-btn" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
-    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: whoName(r.by) }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}${role === 'owner' && r.id ? ` <button class="link-btn small" type="button" data-ord-unrefund="${id}" data-refund="${esc(r.id)}">${esc(t('ord.unrefund'))}</button>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
+    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: whoName(r.by) }))}${r.note ? `${SEP()}<bdi dir="auto">${esc(r.note)}</bdi>` : ''}${role === 'owner' && r.id ? ` <button class="link-btn small" type="button" data-ord-unrefund="${id}" data-refund="${esc(r.id)}">${esc(t('ord.unrefund'))}</button>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
     const notes = o.teamNotes || [];
     const noteList = notes.length ? `<ul class="ord-notes small">${notes.map((n) => `<li><bdi dir="auto">${esc(n.text)}</bdi> <span class="muted">· ${esc(n.by || '')} · ${esc(POD.date(n.at))}</span></li>`).join('')}</ul>` : '';
     return `<div class="ord-extras" data-ord-extras>
@@ -2225,9 +2228,17 @@
       // More than what is still due: said plainly, with what becomes the customer's credit (a typo, 4,250 for 425: QA #58).
       const left = Math.round(((Number(o.payment.amount) || 0) - sumReceived(o.payment)) * 100) / 100;
       const over = n > left + 0.004 ? Math.round((n - left) * 100) / 100 : 0;
-      // (Where it arrived: the cash book counts it in that place.)
-      const places = await cashPlaces();
-      const ok = await askForm({ title: t('dpay.sure', { amount }), note: over ? t('dpay.sureOver', { amount, extra: money(over), left: money(left) }) : t('dpay.sureNote'), fields: placeField(places, 'placeId', t('dpay.arrivedIn'), o.payment && o.payment.method), ok: t('dpay.sureOk', { amount }), danger: Boolean(over) });
+      // (Where it arrived: the cash book counts it in that place.) A second click while the places load or the question
+      // is open does nothing: it could have recorded the same money twice (review, 29 Nov).
+      if (rec.dataset.asking) return;
+      rec.dataset.asking = '1';
+      let ok;
+      try {
+        const places = await cashPlaces();
+        ok = await askForm({ title: t('dpay.sure', { amount }), note: over ? t('dpay.sureOver', { amount, extra: money(over), left: money(left) }) : t('dpay.sureNote'), fields: placeField(places, 'placeId', t('dpay.arrivedIn'), o.payment && o.payment.method), ok: t('dpay.sureOk', { amount }), danger: Boolean(over) });
+      } finally {
+        delete rec.dataset.asking;
+      }
       if (!ok) return;
       rec.disabled = true;
       try {
@@ -2313,12 +2324,16 @@
         url = 'uncancel';
         body = {};
       } else if (d.ordRefund) {
+        // (The cash book's places are read before the form opens: a second click meanwhile does nothing. Review, 29 Nov.)
+        if (d.asking) return;
+        d.asking = '1';
+        const refundPlaces = await cashPlaces().finally(() => { delete d.asking; });
         // One form: the order's total beside the amount, the note under it, and the amount said back on the button.
         const total = o && AdminRoles.isAmount(o.total) ? money(o.total) : '';
         const got = await askForm({
           title: t('ord.refundTitle', { n: o ? POD.orderNo(o.number) : '' }),
           note: total ? t('ord.refundTotal', { total }) : '',
-          fields: [{ key: 'amount', label: t('ord.refundAsk'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, ...placeField(await cashPlaces(), 'placeId', t('ord.refundFrom'), o && o.payment && o.payment.method), { key: 'note', label: t('ord.refundNoteAsk'), type: 'text' }],
+          fields: [{ key: 'amount', label: t('ord.refundAsk'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, ...placeField(refundPlaces, 'placeId', t('ord.refundFrom'), o && o.payment && o.payment.method), { key: 'note', label: t('ord.refundNoteAsk'), type: 'text' }],
           ok: t('ord.refundOk'),
           check: (v) => (exactAmount(v.amount) > 0 ? '' : t('ord.refundBad')),
         });
@@ -3123,6 +3138,7 @@
       if (tab === 'cash') cashPlacesList = null; // (renamed or new places are offered with the next payment)
       await AdminFinance.show(tab, { auto });
     }
+    else if (tab === 'problems' && window.AdminProblems) await AdminProblems.show({ auto });
     else if (tab === 'rights') await AdminRights.show({ auto });
     else if (tab === 'film') {
       const items = (await adminApi('/api/admin/dtf-items')).items;
@@ -3161,6 +3177,7 @@
     if (tab === 'preview' && window.AdminPreview) AdminPreview.onLang();
     if (tab === 'backup' && window.AdminBackup) AdminBackup.onLang();
     if ((tab === 'parties' || tab === 'cash' || tab === 'materials') && window.AdminFinance) AdminFinance.onLang(tab);
+    if (tab === 'problems' && window.AdminProblems) AdminProblems.onLang();
     if (tab === 'rights') AdminRights.onLang();
     else AdminRights.badge();
     if (tab === 'queue' && lastQueue) renderQueue(lastQueue);
@@ -3403,10 +3420,17 @@
         tt.refunds > 0 ? t('acc.refundsOff', { v: money(tt.refunds) }) : '', tt.cancelled > 0 ? POD.plural('acc.cancelledCount', tt.cancelled) : ''].filter(Boolean).join(SEP())),
       tile(t('acc.itemCost'), money(tt.itemCost), t('acc.itemCostSub')),
       tile(t('acc.shippingCost'), money(tt.shippingCost), t('acc.shipCharged', { v: money(tt.shippingCharged) })),
-      tile(t('acc.grossProfit'), money(tt.grossProfit), [t('acc.margin', { v: POD.num(tt.margin) }), rough ? t('acc.rough') : ''].filter(Boolean).join(' · '), rough ? 'rough' : cls(tt.grossProfit)),
+      tile(t('acc.grossProfit'), money(tt.grossProfit), [t('acc.margin', { v: POD.num(tt.margin) }), rough ? t('acc.rough') : ''].filter(Boolean).join(SEP()), rough ? 'rough' : cls(tt.grossProfit)),
       // (Expenses already in the orders' costs: paid, shown, not taken off the profit again. Owner, 29 Nov.)
       tile(t('acc.expensesTotal'), money(tt.expenses), tt.expensesInOrders > 0 ? t('acc.expInOrders', { v: money(tt.expensesInOrders) }) : ''),
-      tile(t('acc.netProfit'), money(tt.netProfit), rough ? t('acc.rough') : '', rough ? 'rough' : cls(tt.netProfit)),
+      // (Losses and fees: materials spoiled or short, cancelled orders already made, fees, cash differences. Review, 29 Nov.)
+      ...(tt.otherCosts ? [tile(t('acc.otherCosts'), money(tt.otherCosts), [
+        tt.stockLosses ? t('acc.oc.stock', { v: money(tt.stockLosses) }) : '',
+        tt.cancelledCosts ? t('acc.oc.cancelled', { v: money(tt.cancelledCosts) }) : '',
+        tt.fees ? t('acc.oc.fees', { v: money(tt.fees) }) : '',
+        tt.cashDiff ? t(tt.cashDiff < 0 ? 'acc.oc.cashShort' : 'acc.oc.cashOver', { v: money(Math.abs(tt.cashDiff)) }) : '',
+      ].filter(Boolean).join(SEP()))] : []),
+      tile(t('acc.netProfit'), money(tt.netProfit), [tt.otherIncome ? t('acc.oc.income', { v: money(tt.otherIncome) }) : '', rough ? t('acc.rough') : ''].filter(Boolean).join(SEP()), rough ? 'rough' : cls(tt.netProfit)),
       // (Paying in advance: the money that arrived, what is still due, and what store credit paid. QA #70.)
       POD.payment.prepayOnly
         ? tile(t('acc.collectedPrepay'), money(tt.collected), [t('acc.pendingPrepay', { v: money(tt.pending) }), tt.creditUsed > 0 ? t('acc.creditUsed', { v: money(tt.creditUsed) }) : ''].filter(Boolean).join(SEP()))
@@ -3428,7 +3452,8 @@
       ? `<thead><tr><th>${esc(t('admin.col.order'))}</th><th>${esc(t('acc.col.items'))}</th><th>${esc(t('acc.col.total'))}</th><th>${esc(t('acc.col.cost'))}</th><th>${esc(t('acc.col.ship'))}</th><th>${esc(t('acc.col.profit'))}</th><th></th></tr></thead><tbody>${r.orders.map(orderRow).join('')}</tbody>`
       : `<tbody><tr><td class="muted">${esc(t('acc.noOrders'))}</td></tr></tbody>`;
   }
-  const SRC = { actual: 'acc.src.actual', order: 'acc.src.order', current: 'acc.src.current' };
+  // (Costed from the finance panel too: materials taken from stock, a printing house's charge, or both. QA, 29 Nov.)
+  const SRC = { actual: 'acc.src.actual', order: 'acc.src.order', current: 'acc.src.current', stock: 'acc.src.stock', house: 'acc.src.house', real: 'acc.src.real' };
   /** A real cost as typed and sent for an owner's approval (kept in its box until decided), else the saved one. */
   const typedCost = (key, saved) => (key in acc.typed ? acc.typed[key] : saved);
   function orderRow(o) {
@@ -3445,7 +3470,7 @@
     const items = o.items.map((i) => `
       <div class="acc-cost-line">
         <span>${esc(tr(i.productName))}${SEP()}${esc(tr(i.size && i.size.label))}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: POD.num(i.sides) }))}` : ''}${SEP()}${money(i.price)}</span>
-        <span class="muted small">${i.costParts ? esc(t('acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '')) : ''} (${esc(t(SRC[i.costSource]))})</span>
+        <span class="muted small">${i.costParts ? esc(t(i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '')) : ''} (${esc(t(SRC[i.costSource]))})</span>
         <label class="small">${esc(t('acc.realCost'))} <input type="text" inputmode="decimal" autocomplete="off" data-num data-min="0" dir="ltr" value="${esc(typedCost('item:' + i.id, i.costSource === 'actual' ? i.cost : ''))}" placeholder="${i.cost}" data-acc-item-cost="${i.id}"${costsRo}></label>
       </div>`).join('');
     return main + `<tr class="acc-detail"><td colspan="7">
@@ -3469,7 +3494,10 @@
       const was = $('exp-place').value;
       const placeName = (x) => (x.name && typeof x.name === 'object' ? x.name[POD.lang] || x.name.en : x.name);
       $('exp-place').innerHTML = `<option value="">${esc(t('acc.paidFromNone'))}</option>${r.places.map((x) => `<option value="${esc(x.id)}">${esc(placeName(x))}</option>`).join('')}`;
-      if (r.places.some((x) => x.id === was)) $('exp-place').value = was;
+      // (Starts on the cash box: an expense with no place never leaves the cash book. Review, 29 Nov. A choice made
+      // stays, "not from the cash book" included.)
+      if ($('exp-place').dataset.touched ? r.places.some((x) => x.id === was) || was === '' : r.places.some((x) => x.id === was)) $('exp-place').value = was;
+      else if (!$('exp-place').dataset.touched) $('exp-place').value = (r.places.find((x) => x.kind === 'cash') || r.places[0] || { id: '' }).id;
       acc.placeNames = Object.fromEntries(r.places.map((x) => [x.id, placeName(x)]));
     }
     if (!$('exp-date').value) $('exp-date').value = ymd(new Date());
@@ -3679,7 +3707,7 @@
       return renderPrices();
     }
     const del = e.target.closest('[data-exp-del]');
-    if (del && confirm(t('acc.confirmDelete'))) {
+    if (del && await askForm({ title: t('acc.confirmDelete'), fields: [], ok: t('houses.delete'), danger: true })) {
       try {
         await adminApi(`/api/admin/expenses/${encodeURIComponent(del.dataset.expDel)}`, { method: 'DELETE' });
         await refreshAccounts();
@@ -3842,6 +3870,7 @@
     b.remove();
   });
   // Materials, printing or shipping: already in each order's costs, said under the form (owner, 29 Nov).
+  $('exp-place').addEventListener('change', () => { $('exp-place').dataset.touched = '1'; });
   function expCatNote() { $('exp-cat-note').hidden = !['materials', 'printing', 'shipping'].includes($('exp-cat').value); }
   $('exp-cat').addEventListener('change', expCatNote);
   // (One at a time: a double-click saved the expense twice and counted it twice in the net profit.)
@@ -5015,6 +5044,8 @@
   AdminBackup.init({ api: adminApi });
   // The finance panel: suppliers and printing houses, the cash book (its own file; the dialogs and toasts are these).
   if (window.AdminFinance) AdminFinance.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g) });
+  // Customers' problem reports (Get help): its own file, the same dialogs and toasts.
+  if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)
   AdminRights.init({ api: adminApi, library: () => can('library.view'), goToDesign: (id, o) => (can('library.view') ? goToLibraryDesign(id, o) : undefined) });
   AdminStaff.init({ api: adminApi, access: () => access });

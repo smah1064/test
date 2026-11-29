@@ -59,9 +59,11 @@ test('recipes: an item done takes its materials once (per piece or per printed s
   const db = { ...fresh(), materials: [...fresh().materials, { id: 'film', name: 'DTF film', unit: 'meter', suppliers: [] }] };
   stock.addLot(db, { materialId: 'mug', qty: 100, unitCost: 35, date: '2026-11-01', source: 'bill', at: at(1), id: id() });
   stock.addLot(db, { materialId: 'film', qty: 10, unitCost: 120, date: '2026-11-01', source: 'bill', at: at(2), id: id() });
-  const { recipe, error } = stock.cleanRecipe([{ materialId: 'mug', qty: 1 }, { materialId: 'film', qty: '0.1', per: 'side' }], { materials: db.materials });
+  // (Recipes hold blanks only, per piece: owner, 29 Nov. A per-side line saved before still works.)
+  assert.strictEqual(stock.cleanRecipe([{ materialId: 'mug', qty: 1 }, { materialId: 'film', qty: '0.1', per: 'side' }], { materials: db.materials }).error, 'recipeBlanksOnly');
+  const { recipe, error } = stock.cleanRecipe([{ materialId: 'mug', qty: 1 }], { materials: db.materials });
   assert.ifError(error);
-  db.recipes = { mug: recipe };
+  db.recipes = { mug: [...recipe, { materialId: 'film', qty: 0.1, per: 'side' }] };
   const item = { id: 'i1', productId: 'mug' };
   const moves = stock.useForItem(db, item, { pieces: 3, sides: 2, date: '2026-11-20', at: at(3), newId: id, orderNo: 'POD-1' });
   assert.deepStrictEqual(moves.map((m) => [m.materialId, m.qty, m.cost]), [['mug', 3, 105], ['film', 0.6, 72]]);
@@ -86,4 +88,52 @@ test('counts: a shortage is waste from the oldest lot; a surplus comes in; low s
   assert.strictEqual(over.diff, 3);
   assert.strictEqual(over.lot.unitCost, 36, 'a surplus at the highest listed price');
   assert.strictEqual(stock.stockOf(db, 'mug').qty, 50);
+});
+
+test('an item done then back to be made: remade = its first materials are waste and it takes new ones; set back by mistake = they go back to stock', () => {
+  const db = fresh();
+  db.recipes = { mug: [{ materialId: 'mug', qty: 1, per: 'piece' }] };
+  stock.addLot(db, { materialId: 'mug', qty: 10, unitCost: 35, date: '2026-11-01', source: 'bill', at: at(1), id: id() });
+  const item = { id: 'i9', productId: 'mug' };
+  const use = () => stock.useForItem(db, item, { pieces: 2, sides: 1, date: '2026-11-20', at: at(2), newId: id });
+  use();
+  assert.strictEqual(stock.stockOf(db, 'mug').qty, 8);
+  // Set back by mistake: the two mugs return to their lot.
+  assert.strictEqual(stock.itemBack(db, 'i9', { remade: false, at: at(3) }), 1);
+  assert.strictEqual(stock.stockOf(db, 'mug').qty, 10);
+  assert.strictEqual(stock.itemMaterialCost(db, 'i9'), null);
+  // Done again, then remade: the first two are waste, the remake takes two more.
+  use();
+  assert.strictEqual(stock.itemBack(db, 'i9', { remade: true, at: at(4), note: 'colours off' }), 1);
+  assert.ok(db.stockMoves.some((m) => m.itemId === 'i9' && m.kind === 'waste' && m.wasUse && m.note === 'colours off'));
+  use();
+  assert.strictEqual(stock.stockOf(db, 'mug').qty, 6);
+  assert.strictEqual(stock.itemMaterialCost(db, 'i9'), 70, 'the item counts the remake; the spoiled try is waste');
+});
+
+test('a bill cancelled: its stock leaves; pieces already used from it are owed again and put right by the next bill', () => {
+  const db = { materials: [{ id: 'ink', name: 'Ink', unit: 'liter', suppliers: [] }] };
+  // A typo: 10 liters at 3 instead of 30.
+  stock.addLot(db, { materialId: 'ink', qty: 10, unitCost: 30, date: '2026-11-01', source: 'bill', billId: 'b0', at: at(1), id: id() });
+  stock.addLot(db, { materialId: 'ink', qty: 10, unitCost: 3, date: '2026-11-02', source: 'bill', billId: 'b1', at: at(2), id: id() });
+  const mv = stock.consume(db, { materialId: 'ink', qty: 14, kind: 'use', date: '2026-11-03', at: at(3), id: id() });
+  assert.strictEqual(mv.cost, 10 * 30 + 4 * 3);
+  assert.strictEqual(stock.voidBillLots(db, 'b1', at(4)), 1);
+  assert.deepStrictEqual(stock.stockOf(db, 'ink'), { qty: -4, value: 0 }, 'the 6 left of the cancelled bill are gone; 4 are owed');
+  assert.strictEqual(mv.owed, 4);
+  assert.strictEqual(mv.cost, 10 * 30 + 4 * 30, 'owed at the last price really paid, not the typo');
+  stock.addLot(db, { materialId: 'ink', qty: 10, unitCost: 28, date: '2026-11-05', source: 'bill', billId: 'b2', at: at(5), id: id() });
+  assert.strictEqual(mv.owed, 0);
+  assert.strictEqual(mv.cost, 10 * 30 + 4 * 28);
+  assert.strictEqual(stock.stockOf(db, 'ink').qty, 6);
+  assert.strictEqual(stock.voidBillLots(db, 'b1', at(6)), 0, 'once');
+});
+
+test('recipes: nothing per side when nothing is printed or a printing house printed it; packs count every copy', () => {
+  const db = { ...fresh(), materials: [...fresh().materials, { id: 'film', name: 'DTF film', unit: 'meter', suppliers: [{ partyId: 's1', price: 100 }] }] };
+  db.recipes = { mug: [{ materialId: 'mug', qty: 1, per: 'piece' }, { materialId: 'film', qty: 0.1, per: 'side' }] };
+  const use = (itemId, o) => stock.useForItem(db, { id: itemId, productId: 'mug' }, { date: '2026-11-20', at: at(7), newId: id, ...o }).map((m) => [m.materialId, m.qty]);
+  assert.deepStrictEqual(use('plain', { pieces: 2, sides: 0 }), [['mug', 2]]);
+  assert.deepStrictEqual(use('house', { pieces: 3, sides: 2, atHouse: true }), [['mug', 3]]);
+  assert.deepStrictEqual(use('ours', { pieces: 12, sides: 1 }), [['mug', 12], ['film', 1.2]]);
 });

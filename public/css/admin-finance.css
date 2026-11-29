@@ -10,6 +10,20 @@
 .fin-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .fin-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; }
 .fin-tiles { margin-bottom: 14px; }
+.fin-tiles .fin-late { display: block; margin-top: 2px; color: #b42318; font-size: 12.5px; font-weight: 600; }
+/* the cash book: all places together, above their cards */
+.fin-cash-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; font-size: 15px; color: var(--ink-2); }
+.fin-cash-total b { font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.fin-cash-total.bad b { color: #b42318; }
+/* a row Management opens to take it back (a cash book movement, a waste, a count): a whole-row button */
+.fin-move.fin-tap { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background-color: transparent; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.fin-move.fin-tap:first-child { border-top: 0; }
+.fin-move.fin-tap:hover { background-color: #eceff4; }
+.fin-move.fin-tap:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
+.fin-move-main { display: block; min-width: 0; }
+/* a cancelled bill's lot in a material's movements: counted for nothing */
+.fin-amt.fin-void-amt { color: var(--ink-3); }
+.fin-waste-hint { margin: -4px 0 10px; }
 .fin .na-num.bad b { color: #b42318; } .fin .na-num.warn b { color: #8a5a00; }
 .fin-limit { margin: 14px 0 0; color: var(--ink-2); font-size: 13.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .fin-limit .link-btn { min-height: 40px; font-size: 13.5px; }
@@ -89,11 +103,16 @@
 .fin-lines th { padding: 8px 6px; }
 .fin-lines label { display: block; font-weight: 400; }
 .fin-lines input, .fin-lines select { width: 100%; min-height: 44px; }
-.fin-lines .fin-lc-qty { width: 110px; } .fin-lines .fin-lc-unit { width: 110px; } .fin-lines .fin-lc-price { width: 140px; }
-.fin-lines .fin-lc-mat { width: 210px; }
+/* (Narrow enough for the item column to keep its room beside the menu; under 1200px each line is a card, below. The
+   wrapper scrolls rather than push the table out of the card if a window is still too narrow.) */
+.fin-lines-wrap { overflow-x: auto; }
+.fin-lines .fin-lc-qty { width: 90px; } .fin-lines .fin-lc-unit { width: 90px; } .fin-lines .fin-lc-price { width: 110px; }
+.fin-lines .fin-lc-mat { width: 170px; }
+/* a material's line is in the material's own unit: shown, not typed */
+.fin-lines input[readonly] { background: #f6f7f9; color: var(--ink-2); border-style: dashed; }
 .fin-lines tr[data-fin-matline] .fin-lc-mat select { border-color: #8fb3e8; background-color: #f3f7ff; }
 .fin-stock-note { margin: -6px 0 0; }
-.fin-lines .fin-lt { white-space: nowrap; text-align: end; padding-top: 18px; width: 120px; }
+.fin-lines .fin-lt { white-space: nowrap; text-align: end; padding-top: 18px; width: 100px; }
 .fin-lines .fin-ldel { width: 52px; }
 .fin-lines .fin-ldel .btn { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
 .fin-lines .fin-ldel svg { width: 16px; height: 16px; }
@@ -169,7 +188,17 @@ dialog.fin-dlg.fin-sheet[open] { display: flex; flex-direction: column; }
 .fin-sups-in { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 12px; margin: 0; display: grid; gap: 8px; min-width: 0; }
 .fin-sups-in legend { font-weight: 700; font-size: 14px; padding: 0 6px; }
 .fin-sup-row, .fin-rc-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 8px 10px; align-items: end; }
-.fin-rc-row { grid-template-columns: minmax(0, 1fr) 110px 170px auto; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
+.fin-rc-row { grid-template-columns: minmax(0, 1fr) 110px auto; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
+.fin-rc-row .fin-rc-side { grid-column: 1 / -1; margin: 0; }
+/* the return dialog: the quantity sent back only once a material is chosen, its unit beside it */
+.fin-dlg .fin-retqty[hidden] { display: none; }
+.fin-dlg .fin-qty-unit { display: flex; align-items: center; gap: 8px; }
+.fin-dlg .fin-qty-unit input { flex: 1 1 auto; min-width: 0; }
+.fin-dlg .fin-qty-unit span { font-weight: 400; white-space: nowrap; }
+/* Today's cash-book number is a button (admin-today.js): it opens «الخزنة والبنوك» */
+.na-num.fin-num-go { display: block; width: 100%; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.na-num.fin-num-go:hover { border-color: var(--ink-3); }
+.na-num.fin-num-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fin-rc-rows { display: grid; gap: 8px; }
 .fin-dlg .fin-row-del { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
 .fin-dlg .fin-row-del svg { width: 16px; height: 16px; }
@@ -201,6 +230,20 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
 .fin-copy { width: 100%; font: inherit; font-size: 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
 
 /* ==================== phones and small windows ==================== */
+/* a bill's lines under 1200px (a phone, or a laptop with the menu beside): one card per line, each box with its own
+   label; the table's columns no longer fit the card there */
+@media (max-width: 1199px) {
+  .fin-lines-wrap { overflow-x: visible; }
+  .fin-lines thead { display: none; }
+  .fin-lines tbody, .fin-lines tr, .fin-lines td { display: block; }
+  .fin-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .fin-lines td { border: 0; padding: 0 !important; width: auto !important; }
+  .fin-lines td.fin-lc-text, .fin-lines td.fin-lc-mat { grid-column: 1 / -1; }
+  .fin-lines .fin-cl { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
+  .fin-lines .fin-lt { text-align: start; padding-top: 0 !important; align-self: center; }
+  .fin-lines .fin-lt b { font-size: 15.5px; }
+  .fin-lines .fin-ldel { justify-self: end; align-self: center; }
+}
 @media (max-width: 999px) {
   .fin-party { grid-template-columns: auto minmax(0, 1fr); } .fin-party .fin-bal { grid-column: 2; justify-items: start; }
   .fin-toolbar .fin-tb-acts { margin-inline-start: 0; width: 100%; }
@@ -242,16 +285,6 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
   .fin-st-head .na-chips { order: 3; width: 100%; } .fin-share { width: 100%; flex-wrap: nowrap; } .fin-share .btn { flex: 1 1 0; min-height: 44px; justify-content: center; padding-inline: 6px; }
   .fin-tiles { grid-template-columns: 1fr 1fr; }
   .fin-period-in label { flex: 1 1 140px; }
-  /* a bill's lines on a phone: one card per line, each box with its own label */
-  .fin-lines thead { display: none; }
-  .fin-lines tbody, .fin-lines tr, .fin-lines td { display: block; }
-  .fin-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .fin-lines td { border: 0; padding: 0 !important; width: auto !important; }
-  .fin-lines td.fin-lc-text, .fin-lines td.fin-lc-mat { grid-column: 1 / -1; }
-  .fin-lines .fin-cl { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
-  .fin-lines .fin-lt { text-align: start; padding-top: 0 !important; align-self: center; }
-  .fin-lines .fin-lt b { font-size: 15.5px; }
-  .fin-lines .fin-ldel { justify-self: end; align-self: center; }
   .fin-totals { max-width: none; }
   .fin-opt { padding-inline: 4px; }
   .fin-sub { width: 100%; padding-inline-start: 32px; }
@@ -293,7 +326,7 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
   .fin-suptable td:nth-child(2) .na-tag { display: table; margin-block: 4px 0; margin-inline: auto 0; white-space: normal; }
   .fin-sup-row { grid-template-columns: minmax(0, 1fr) auto; }
   .fin-sup-row > label:first-child { grid-column: 1 / -1; }
-  .fin-rc-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .fin-rc-row { grid-template-columns: minmax(0, 1fr) auto; }
   .fin-rc-row > label:first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 420px) {

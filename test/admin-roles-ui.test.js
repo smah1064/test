@@ -71,13 +71,13 @@ const sess = (roles, extra = {}) => ({ ok: true, roles, perms: [...new Set(roles
 // ---------- Who sees which tab ----------
 test('tabs follow the permissions: each role sees its own, everyone Today, Approvals and Activity', () => {
   const tabs = (s) => plain(R.tabsFor(R.access(s)));
-  assert.deepStrictEqual(tabs(sess(['owner'])), ['today', 'queue', 'review', 'orders', 'film', 'library', 'houses', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'products', 'preview', 'rights', 'staff', 'approvals', 'activity', 'backup']);
-  assert.deepStrictEqual(tabs(sess(['finance'])), ['today', 'orders', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity']);
-  assert.deepStrictEqual(tabs(sess(['operations'])), ['today', 'queue', 'review', 'orders', 'film', 'houses', 'materials', 'customers', 'rights', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['owner'])), ['today', 'queue', 'review', 'orders', 'film', 'library', 'houses', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'products', 'preview', 'rights', 'staff', 'approvals', 'activity', 'backup']);
+  assert.deepStrictEqual(tabs(sess(['finance'])), ['today', 'orders', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'problems', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['operations'])), ['today', 'queue', 'review', 'orders', 'film', 'houses', 'materials', 'customers', 'problems', 'rights', 'approvals', 'activity']);
   // (Catalogue has no Review: customers' proofs are Operations' work, as on the server.)
   assert.deepStrictEqual(tabs(sess(['catalogue'])), ['today', 'library', 'products', 'approvals', 'activity']);
   // Several roles: everything each of them has.
-  assert.deepStrictEqual(tabs(sess(['finance', 'catalogue'])), ['today', 'orders', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'products', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['finance', 'catalogue'])), ['today', 'orders', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'problems', 'products', 'approvals', 'activity']);
   // Everyone starts on Today (the new layout, QA #67); a tab that isn't theirs sends them there too.
   for (const r of ['owner', 'finance', 'operations', 'catalogue']) assert.strictEqual(R.pickTab(R.access(sess([r])), 'today'), 'today', r);
   assert.strictEqual(R.pickTab(R.access(sess(['finance'])), 'queue'), 'today');
