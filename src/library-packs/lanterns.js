@@ -15,6 +15,8 @@ const fanous = forProduct('familyfanous', 110 / 76);
 const arch = forProduct('arabesquelantern', 84 / 25);
 // Mashrabiya Lantern (a draft, 29 Nov): the round plaque's name area, 44 × 30 mm; offered only on this lantern.
 const mashrabiya = forProduct('mashrabiyalantern', 44 / 30, 'sage'); // (its one colour: painted sage green)
+// Mihrab Lantern (a draft, 29 Nov): the long plaque's name area, 70 × 16 mm, one line; offered only on this lantern.
+const mihrab = forProduct('mihrablantern', 70 / 16, 'white'); // (its one colour: warm white)
 
 const designs = [
   // ---------- Family Fanous: the family name under the crescent and star ----------
@@ -70,6 +72,26 @@ const designs = [
   ]),
   mashrabiya('lan-mash-the-en', 'ramadan', 'Mashrabiya lantern: The Mansours', 'فانوس المشربية: The Mansours', [
     T('The Mansours', 'Playfair Display', 0.15, 0.5, 0.5, { weight: 'bold', sampleName: 'family', samplePart: 'Mansours' }),
+  ]),
+
+  // ---------- Mihrab Lantern: a name, a couple or a family name on one line of the long plaque ----------
+  mihrab('lan-mihrab-family-ar', 'ramadan', 'Mihrab lantern: عيلة منصور', 'فانوس المحراب: عيلة منصور', [
+    T('عيلة منصور', 'Aref Ruqaa', 0.16, 0.5, 0.5, { weight: 'bold', sampleName: 'family', samplePart: 'منصور' }),
+  ]),
+  mihrab('lan-mihrab-couple-ar', 'ramadan', 'Mihrab lantern: يوسف ونور', 'فانوس المحراب: يوسف ونور', [
+    T('يوسف ونور', 'El Messiri', 0.16, 0.5, 0.5, { weight: 'bold', sampleName: 'names' }),
+  ]),
+  mihrab('lan-mihrab-beit-ar', 'ramadan', 'Mihrab lantern: بيت منصور', 'فانوس المحراب: بيت منصور', [
+    T('بيت منصور', 'Aref Ruqaa', 0.16, 0.5, 0.5, { weight: 'bold', sampleName: 'family', samplePart: 'منصور' }),
+  ]),
+  mihrab('lan-mihrab-name-ar', 'ramadan', 'Mihrab lantern: سارة', 'فانوس المحراب: سارة', [
+    T('سارة', 'El Messiri', 0.2, 0.5, 0.5, { weight: 'bold', sampleName: 'name' }),
+  ]),
+  mihrab('lan-mihrab-the-en', 'ramadan', 'Mihrab lantern: The Mansours', 'فانوس المحراب: The Mansours', [
+    T('The Mansours', 'Playfair Display', 0.12, 0.5, 0.5, { weight: 'bold', sampleName: 'family', samplePart: 'Mansours' }),
+  ]),
+  mihrab('lan-mihrab-couple-en', 'ramadan', 'Mihrab lantern: Yousef & Nour', 'فانوس المحراب: Yousef & Nour', [
+    T('Yousef & Nour', 'Playfair Display', 0.11, 0.5, 0.5, { weight: 'bold', sampleName: 'names' }),
   ]),
 ];
 

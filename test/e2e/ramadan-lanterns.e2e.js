@@ -199,3 +199,94 @@ test('Mashrabiya Lantern shown by the manager: opens, a ready name lands on the 
     await ctx.close();
   }
 });
+
+// ---------- Mihrab Lantern: a draft until the manager shows it (29 Nov 2026) ----------
+test('Mihrab Lantern as a draft: not listed, not for sale, its editor does not open it', { timeout: 90000 }, async () => {
+  assert.ok(!(await shopIds()).includes('mihrablantern'), 'not in the shop list');
+  const name = await (await fetch(`${srv.base}/api/products/mihrablantern/name`)).json();
+  assert.strictEqual(name.available, false);
+  assert.strictEqual(name.state, 'paused');
+  // Its ready names are not listed either.
+  const lib = JSON.stringify(await (await fetch(`${srv.base}/api/library`)).json());
+  assert.ok(!lib.includes('lan-mihrab-'), 'ready names hidden while it is a draft');
+  const ctx = await newContext(browser);
+  try {
+    const page = await openEditor(ctx, srv.base, 'mihrablantern');
+    assert.notStrictEqual(await page.evaluate(() => window.__editor.st.product.id), 'mihrablantern', 'the editor does not open a draft for a customer');
+    assert.ok(!(await page.evaluate(() => window.__editor.st.product.colors.some((c) => c.id === 'white' && c.hex === '#f2eee7'))));
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Mihrab Lantern shown by the manager: opens, a ready name lands on the plaque, a too-long name is stopped', { timeout: 150000 }, async () => {
+  // The dashboard's "show" is this call: status live (the price is the shop's 750 until changed).
+  const shown = await put('mihrablantern', { status: 'live' });
+  assert.strictEqual(shown.status, 200, await shown.text());
+  const listed = (await (await fetch(`${srv.base}/api/products`)).json()).products.find((p) => p.id === 'mihrablantern');
+  assert.ok(listed, 'listed once shown');
+  assert.strictEqual(listed.basePrice, 750);
+  assert.deepStrictEqual(listed.name, { en: 'Mihrab Lantern', ar: 'فانوس المحراب' });
+  const ctx = await newContext(browser);
+  try {
+    const shop = await ctx.newPage();
+    await shop.goto(`${srv.base}/product?id=mihrablantern`, { waitUntil: 'networkidle' });
+    assert.strictEqual((await shop.textContent('#pp-name')).trim(), 'Mihrab Lantern');
+    assert.match(await shop.getAttribute('#pp-img', 'src'), /\/img\/lifestyle\/mihrablantern\.webp$/);
+
+    const page = await openEditor(ctx, srv.base, 'mihrablantern', '&library=lan-mihrab-family-ar');
+    assert.strictEqual(await page.evaluate(() => window.__editor.st.product.id), 'mihrablantern');
+    await page.waitForFunction(() => window.__editor.canvas.getObjects().some((o) => o.text === 'عيلة منصور'), null, { timeout: 30000 });
+    const texts = await page.evaluate(() => window.__editor.canvas.getObjects().filter((o) => typeof o.text === 'string').map((o) => o.text));
+    assert.deepStrictEqual(texts, ['عيلة منصور'], 'the ready name loaded, on one line');
+    // The name is inside the print area, and that area, laid on the photo, is blank warm white plaque (no engraved border).
+    const r = await page.evaluate(async () => {
+      const { canvas, st } = window.__editor;
+      const a = st.product.sides[0].printArea;
+      const eps = 1;
+      const inside = canvas.getObjects().filter((o) => typeof o.text === 'string').every((o) => {
+        const b = o.getBoundingRect(true, true);
+        return b.left >= a.x - eps && b.top >= a.y - eps && b.left + b.width <= a.x + a.w + eps && b.top + b.height <= a.y + a.h + eps;
+      });
+      const cfg = window.POD_PHOTOS.forSide(st.product, 'front');
+      const rc = window.POD_PHOTOS.rectFor(cfg, a.w / a.h);
+      const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = cfg.src; });
+      const k = im.naturalWidth / 1000;
+      const c = document.createElement('canvas');
+      c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const cx = c.getContext('2d'); cx.drawImage(im, 0, 0);
+      const d = cx.getImageData(Math.round(rc.x * k), Math.round(rc.y * k), Math.round(rc.w * k), Math.round(rc.h * k)).data;
+      // Plaque colour: light and warm beige (red above blue), well above the dark border line and the lattice's shadows.
+      let plain = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i] > d[i + 2] && d[i] - d[i + 2] < 70) plain++;
+      return { inside, plainShare: plain / (d.length / 4), ratio: rc.w / rc.h, plaqueRatio: 70 / 16 };
+    });
+    assert.ok(r.inside, 'the name is inside the 70 x 16 mm area');
+    assert.ok(r.plainShare > 0.95, `the area is on the blank plaque in the photo (${r.plainShare})`);
+    assert.ok(Math.abs(r.ratio - r.plaqueRatio) < 1e-6);
+
+    // A name far wider than the plaque, and two lines on a one-line plaque, are stopped.
+    const put2 = (text, k) => page.evaluate(({ text, k }) => {
+      const { canvas, st } = window.__editor;
+      for (const o of canvas.getObjects().filter((x) => !x.excludeFromExport && x.name !== '__cropper')) canvas.remove(o);
+      const a = st.product.sides[0].printArea;
+      const t = new fabric.IText(text, { fontFamily: 'Cairo', fontSize: 40, originX: 'center', originY: 'center', left: a.x + a.w / 2, top: a.y + a.h / 2 });
+      t.scaleToWidth(a.w * k);
+      canvas.add(t);
+      canvas.fire('object:modified', { target: t });
+    }, { text, k });
+    await put2('عائلة محمد عبد الرحمن الكبيرة جدا', 2.5);
+    await page.waitForTimeout(500);
+    await page.click('#add-to-cart');
+    await page.waitForTimeout(2500);
+    assert.ok(!/\/cart/.test(page.url()), 'too wide: not added');
+    await put2('أحمد\nمنى', 0.3);
+    await page.waitForTimeout(500);
+    await page.click('#add-to-cart');
+    await page.waitForTimeout(2500);
+    assert.ok(!/\/cart/.test(page.url()), 'too many lines: not added');
+    assert.deepStrictEqual(page.errors, []);
+  } finally {
+    await ctx.close();
+  }
+});

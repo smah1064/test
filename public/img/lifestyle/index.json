@@ -859,6 +859,13 @@
       "ar": "فانوس طويل ورفيع أخضر هادي بجوانب مشربية رفيعة وقاعدة دهبي وقبة صغيرة عليها هلال دهبي وشرابة، وعليه لوحة اسم بحواف متموجة وإطار دهبي، منور بإضاءة دافية"
     }
   },
+  "mihrablantern": {
+    "file": "/img/lifestyle/mihrablantern.webp",
+    "alt": {
+      "en": "Wide square warm white lantern with an arch on each side, star lattice, a carved ball on the roof under a silver crescent and star, a grey tassel and a warm LED candle, with a long name plaque above the front arch",
+      "ar": "فانوس مربع وعريض أبيض دافي بقوس في كل جنب وزخارف نجوم، وعلى السقف كرة خشب محفورة عليها هلال ونجمة فضي وشرابة رمادي، وشمعة LED دافية، وفوق القوس لوحة اسم طويلة"
+    }
+  },
   "calligraphypanel": {
     "file": "/img/lifestyle/calligraphypanel.webp",
     "alt": {

@@ -45,6 +45,9 @@
     // Mashrabiya Lantern (a draft, 29 Nov 2026; concept photo): the name goes on the blank sage plaque, 44 × 30 mm. The panel is
     // turned a little (the plaque's lines slope about 3.5° up to the right); flat placement can't tilt, so the name sits level.
     'mashrabiyalantern:front': { ...P('mashrabiyalantern-front'), rect: { cx: 629, top: 739, w: 97 }, warp: 'flat', base: '#9caf88' },
+    // Mihrab Lantern (a draft, 29 Nov 2026; concept photo): the name goes on the blank panel of the warm white plaque, 70 × 16 mm.
+    // The panel's lines slope about 2.6° up to the right; flat placement can't tilt, so the name sits level.
+    'mihrablantern:front': { ...P('mihrablantern-front'), rect: { cx: 602, top: 633.5, w: 237 }, warp: 'flat', base: '#f2eee7' },
     'notebook:front': { ...P('notebook-front'), box: { x: 180, y: 154, w: 666, h: 939 }, fit: 'cover', warp: 'flat' },
     'polo:front': { ...P('polo-front'), rect: { cx: 658, top: 345, w: 122 }, warp: 'fabric' },
     'polo:back': { ...P('polo-back'), rect: { cx: 502, top: 272, w: 379 }, warp: 'fabric' },

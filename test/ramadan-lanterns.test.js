@@ -125,3 +125,66 @@ test('Mashrabiya Lantern: ready names in Arabic and English, only on this lanter
   // The other lanterns' designs are not offered here, and these are not offered on them.
   assert.ok(designs.filter((d) => d.product !== 'mashrabiyalantern').every((d) => !d.products.includes('mashrabiyalantern')));
 });
+
+// ---------- Mihrab Lantern: a fourth lantern, a draft (29 Nov 2026) ----------
+test('Mihrab Lantern: a draft, priced, one size, warm white, made to order', () => {
+  const p = byId('mihrablantern');
+  assert.deepStrictEqual(p.name, { en: 'Mihrab Lantern', ar: 'فانوس المحراب' });
+  assert.strictEqual(p.category, 'laser');
+  assert.strictEqual(p.basePrice, 750);
+  assert.strictEqual(p.stock, undefined, 'made to order');
+  assert.deepStrictEqual(p.sizes.map((z) => [z.id, z.label.en]), [['30', '30 cm tall, LED included']]);
+  assert.deepStrictEqual(p.colors.map((c) => [c.id, c.hex]), [['white', '#f2eee7']]);
+  // A draft: not shown or sold until the manager shows it.
+  assert.strictEqual(p.status, 'hidden');
+  assert.strictEqual(catalog.visible(p), false);
+  assert.strictEqual(catalog.visible({ ...p, status: 'live' }), true, 'shown once the manager makes it live');
+  assert.deepStrictEqual(catalog.shopState(p), { state: 'paused' });
+  assert.ok(!/cash|الدفع|عند الاستلام/i.test(JSON.stringify(p.description)), 'no payment words');
+  assert.strictEqual(getProduct('mihrablantern').process, 'engrave');
+  assert.deepStrictEqual(getProduct('mihrablantern').model, { type: 'lantern', material: 'laser', no3d: true });
+});
+
+test('Mihrab Lantern: the plaque takes one line; the print area is 70 x 16 mm', () => {
+  const p = byId('mihrablantern');
+  assert.deepStrictEqual(p.nameplate, { lines: 1, fitText: true });
+  assert.deepStrictEqual(p.laser, { kind: 'engrave', cut: null });
+  assert.strictEqual(p.sides.length, 1);
+  const side = p.sides[0];
+  assert.strictEqual(side.id, 'front');
+  assert.strictEqual(side.printWidthIn, 2.7559); // 7 cm
+  assert.ok(Math.abs(side.printArea.w / side.printArea.h - 70 / 16) < 1e-9);
+  assert.ok(side.printArea.x >= 0 && side.printArea.x + side.printArea.w <= 500 && side.printArea.y + side.printArea.h <= 600);
+});
+
+test('Mihrab Lantern: gallery photo, preview photo and mask exist and are listed', () => {
+  const root = path.join(__dirname, '..', 'public');
+  const life = JSON.parse(fs.readFileSync(path.join(root, 'img', 'lifestyle', 'index.json'), 'utf8'));
+  assert.strictEqual(life.mihrablantern.file, '/img/lifestyle/mihrablantern.webp');
+  assert.ok(life.mihrablantern.alt.en && life.mihrablantern.alt.ar);
+  for (const f of ['img/lifestyle/mihrablantern.webp', 'mockups/photos/mihrablantern-front.webp', 'mockups/photos/mihrablantern-front-mask.png']) {
+    assert.ok(fs.existsSync(path.join(root, f)), f);
+  }
+  const mock = fs.readFileSync(path.join(root, 'js', 'photo-mockups.js'), 'utf8');
+  assert.match(mock, /'mihrablantern:front'/);
+});
+
+test('Mihrab Lantern: ready names in Arabic and English, one line, only on this lantern, the name marked', () => {
+  const mine = designs.filter((d) => d.product === 'mihrablantern');
+  assert.ok(mine.length >= 5);
+  assert.ok(mine.every((d) => d.products.length === 1 && d.products[0] === 'mihrablantern'));
+  assert.ok(mine.every((d) => d.items.length === 1), 'one line each');
+  assert.ok(mine.every((d) => d.color === 'white'), 'its one colour');
+  const texts = mine.flatMap((d) => d.items.map((i) => i.text));
+  assert.ok(texts.some((x) => /[؀-ۿ]/.test(x)) && texts.some((x) => /[A-Za-z]/.test(x)));
+  assert.ok(mine.every((d) => d.items.some((i) => i.sampleName)), 'the name is the customer\'s');
+  assert.ok(mine.every((d) => d.items.every((i) => !i.fill)), 'one engraved tone');
+  assert.ok(!texts.some((x) => /حسن|Hassan/.test(x)), 'not the name used on the Family Fanous');
+  assert.ok(!texts.includes('بيت العيلة'), 'not a line with no name in it');
+  assert.ok(texts.includes('عيلة منصور') && texts.includes('يوسف ونور') && texts.includes('بيت منصور') && texts.includes('سارة') && texts.includes('The Mansours') && texts.includes('Yousef & Nour'));
+  // Only part of the line is the name where it has a word that stays («عيلة», "The").
+  const part = (text) => mine.find((d) => d.items[0].text === text).items[0].samplePart;
+  assert.strictEqual(part('عيلة منصور'), 'منصور');
+  assert.strictEqual(part('The Mansours'), 'Mansours');
+  assert.ok(designs.filter((d) => d.product !== 'mihrablantern').every((d) => !d.products.includes('mihrablantern')));
+});
