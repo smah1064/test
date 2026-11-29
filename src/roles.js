@@ -25,7 +25,9 @@ const PERMS = [
 const ROLES = ['owner', 'finance', 'operations', 'catalogue'];
 const ROLE_PERMS = {
   owner: PERMS,
-  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock'],
+  // (Customer accounts and their credit, to read: owner's decision 6, 29 Nov 2026, #67. Adding or correcting credit and
+  // the password link stay Management's.)
+  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
   operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)

@@ -89,7 +89,7 @@ const EXPECT = {
     live: ['toMake', 'review', 'ready'],
   },
   finance: {
-    screens: ['today', 'orders', 'problems', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity'],
+    screens: ['today', 'orders', 'problems', 'customers', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity'], // (customers: decision 6, #67)
     bar: ['today', 'orders', 'accounts', 'cash'], // (owner, 29 Nov: «الخزنة والبنوك» instead of Coupons, #75)
     needs: ['transfers', 'unpaidOrders', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'],
     nums: ['paid', 'unpaid', 'expenses', 'net'],
@@ -355,7 +355,7 @@ async function checkSearch(page, role) {
   }, n);
   const heads = await page.$$eval('#na-results h5', (hs) => hs.map((h) => h.textContent));
   assert.ok(heads.length >= 1 && heads[0] === (await page.evaluate(() => POD.t('sh.found.orders'))), JSON.stringify(heads));
-  if (role === 'finance') assert.strictEqual(heads.length, 1, 'Finance: orders only (no customers, no products)');
+  if (role === 'finance') assert.ok(!heads.includes(await page.evaluate(() => POD.t('sh.found.products'))), 'Finance: no products');
   await page.press('#na-q', 'Enter');
   await page.waitForSelector('#tab-orders:not([hidden])');
   await page.waitForFunction((num) => window.AdminOrderFilters && AdminOrderFilters.filters.q === num && document.getElementById('orders').dataset.for === JSON.stringify(AdminOrderFilters.query()), n, { timeout: 15000 });

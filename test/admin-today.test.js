@@ -386,11 +386,11 @@ test('Search: orders by number (also in Arabic digits), name, phone and product;
   assert.strictEqual(p.customers[0].name, 'Salma Fathy');
   assert.strictEqual((await search(ops, digits)).orders[0].id, o.id);
 
-  // Finance: orders with amounts; no customers (not their screen), no products.
+  // Finance: orders with amounts and customers (their screen since decision 6, 29 Nov 2026: #67); no products.
   const f = await search(finance, 'salma');
-  assert.deepStrictEqual(sorted(f), ['orderCount', 'orders', 'q']);
+  assert.deepStrictEqual(sorted(f), ['customerCount', 'customers', 'orderCount', 'orders', 'q']);
   assert.strictEqual(f.orders[0].total, o.total);
-  assert.deepStrictEqual(sorted(await search(finance, '01122223333')), ['orderCount', 'orders', 'q']);
+  assert.deepStrictEqual(sorted(await search(finance, '01122223333')), ['customerCount', 'customers', 'orderCount', 'orders', 'q']);
 
   // Catalogue: products only, by their Arabic name (with the spelling that varies), or their English one.
   for (const q of ['شنطة', 'شنطه', 'tote bag']) {
