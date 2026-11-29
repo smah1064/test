@@ -500,6 +500,7 @@
    * design is warped into the measured print area and lit by the photo.
    */
   async function renderPhoto(product, entry, cfg, colorHex, withDesign = true) {
+    if (window.POD_PHOTOS && window.POD_PHOTOS.shotFor) cfg = window.POD_PHOTOS.shotFor(cfg, colorHex); // a photo taken in this colour
     const ph = await loadPhoto(cfg);
     const { W, H, pd, md, lum, blur, white, bbox } = ph;
     const out = document.createElement('canvas');

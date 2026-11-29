@@ -11,10 +11,14 @@
  *   keepDark  photo pixels darker than this (camera lenses) are never printed over
  *   paper  area that keeps its white colour when the product colour changes
  *   base   colour of the product in the photo (default white)
+ *   shots  { '<colour hex, lower case>': { src, mask? } }: a photo taken in that colour, used as it is (no recolouring)
+ *          when the product is shown in that colour; same coordinates as the main photo
  */
 (function () {
   'use strict';
   const P = (name) => ({ src: `/mockups/photos/${name}.webp`, mask: `/mockups/photos/${name}-mask.png` });
+
+  const S = (name) => ({ src: `/mockups/photos/${name}.webp` }); // a photo of the product in another colour (same mask)
 
   window.POD_PHOTOS = {
     'tshirt:front': { ...P('tshirt-front'), rect: { cx: 499, top: 322, w: 315 }, warp: 'fabric' },
@@ -42,6 +46,15 @@
     // engraving goes on the clean plaque (Family Fanous: under the crescent and star; Arabesque: between its ornaments).
     'familyfanous:front': { ...P('familyfanous-front'), rect: { cx: 595, top: 497, w: 190 }, warp: 'flat', base: '#9c6a3a' },
     'arabesquelantern:front': { ...P('arabesquelantern-front'), rect: { cx: 570, top: 579, w: 200 }, warp: 'flat', base: '#9c6a3a' },
+    // Mashrabiya Lantern (a draft, 29 Nov 2026; concept photo): the name goes on the blank sage plaque, 44 × 30 mm. The panel is
+    // turned a little (the plaque's lines slope about 3.5° up to the right); flat placement can't tilt, so the name sits level.
+    'mashrabiyalantern:front': { ...P('mashrabiyalantern-front'), rect: { cx: 629, top: 739, w: 97 }, warp: 'flat', base: '#9caf88',
+      // One photo per colour (29 Nov 2026): the gold base, crescent and candle glow keep their own colours.
+      shots: { '#1b2a4a': S('mashrabiyalantern-front-navy'), '#6e2233': S('mashrabiyalantern-front-burgundy'), '#f2eee7': S('mashrabiyalantern-front-white') } },
+    // Mihrab Lantern (a draft, 29 Nov 2026; concept photo): the name goes on the blank panel of the warm white plaque, 70 × 16 mm.
+    // The panel's lines slope about 2.6° up to the right; flat placement can't tilt, so the name sits level.
+    'mihrablantern:front': { ...P('mihrablantern-front'), rect: { cx: 602, top: 633.5, w: 237 }, warp: 'flat', base: '#f2eee7',
+      shots: { '#232326': S('mihrablantern-front-black'), '#c4613c': S('mihrablantern-front-terracotta'), '#9caf88': S('mihrablantern-front-sage') } },
     'notebook:front': { ...P('notebook-front'), box: { x: 180, y: 154, w: 666, h: 939 }, fit: 'cover', warp: 'flat' },
     'polo:front': { ...P('polo-front'), rect: { cx: 658, top: 345, w: 122 }, warp: 'fabric' },
     'polo:back': { ...P('polo-back'), rect: { cx: 502, top: 272, w: 379 }, warp: 'fabric' },
@@ -294,6 +307,12 @@
     return bases.get(key);
   }
 
+  /** The config to use for the product in colour `hex`: its own shot when it has one (no recolouring), else cfg itself. */
+  function shotFor(cfg, hex) {
+    const shot = cfg && cfg.shots && hex && cfg.shots[String(hex).toLowerCase()];
+    return shot ? { ...cfg, src: shot.src, mask: shot.mask || cfg.mask, base: String(hex).toLowerCase() } : cfg;
+  }
+
   const renders = new Map();
   /**
    * The product photo recoloured to `hex` (same shading model as the live
@@ -302,6 +321,7 @@
    * The canvas carries .scale (canvas px per original photo px) and .offset.
    */
   function render(cfg, hex, opts = {}) {
+    cfg = shotFor(cfg, hex);
     const width = opts.width || 1000;
     const key = [cfg.src, cfg.base || '', hex, width, opts.cutout ? 1 : 0, opts.crop || 0].join('|');
     if (!renders.has(key)) {
@@ -412,7 +432,7 @@
     return window.POD_PHOTOS[`${id}:${sideId}`] || null;
   };
 
-  Object.assign(window.POD_PHOTOS, { render, darkOverlay, placement, forSide });
+  Object.assign(window.POD_PHOTOS, { render, darkOverlay, placement, forSide, shotFor });
 
   /** Print rectangle in photo pixels for a product side. */
   window.POD_PHOTOS.rectFor = function (cfg, aspect) {

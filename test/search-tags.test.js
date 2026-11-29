@@ -13,7 +13,7 @@ const { PRODUCTS, CATEGORIES } = require('../src/products');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'site-search.js'), 'utf8');
 const block = SRC.slice(SRC.indexOf('// site-search:start'), SRC.indexOf('// site-search:end'));
-const finder = vm.runInNewContext(`${block}\nmakeFinder`, { POD: { assetId: (p) => p.base || p.id } })(PRODUCTS, CATEGORIES);
+const finder = vm.runInNewContext(`${block}\nmakeFinder`, { POD: { assetId: (p) => p.base || p.id } })(PRODUCTS.filter((p) => p.status !== 'hidden'), CATEGORIES); // (the shop lists no drafts: the Mashrabiya Lantern, 29 Nov)
 const top = (q, n = 5) => finder(q).slice(0, n).map((p) => p.id);
 const inTop = (q, want, n = 5) => {
   const got = top(q, n);

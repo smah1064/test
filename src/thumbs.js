@@ -68,8 +68,9 @@ async function photoBase(cfg, width) {
 const cache = new Map();
 /** WebP card picture of a product side in a colour, or null if it has no photo. */
 async function cardImage(productId, sideId, hex, size = 640) {
-  const cfg = configFor(productId, sideId);
+  let cfg = configFor(productId, sideId);
   if (!cfg) return null;
+  cfg = configs.shotFor(cfg, hex); // a photo taken in this colour, if the product has one
   const key = [productId, sideId, hex, size].join('|');
   if (cache.has(key)) return cache.get(key);
   const job = (async () => {

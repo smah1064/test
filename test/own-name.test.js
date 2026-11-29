@@ -208,6 +208,20 @@ const FLAGGED = {
   'ph-eventletters': [['S&M', 'initials']],
   'ph-familyfanous': [['El Saad', 'family']],
   'ph-arabesquelantern': [['Farida', 'name']],
+  // Mashrabiya Lantern (a draft, 29 Nov): six names for its round plaque.
+  'lan-mash-name-ar': [['سارة', 'name']],
+  'lan-mash-name-en': [['Sara', 'name']],
+  'lan-mash-name-script': [['Sara', 'name']],
+  'lan-mash-couple-ar': [['سارة ويوسف', 'names']],
+  'lan-mash-family-ar': [['منصور', 'family']],
+  'lan-mash-the-en': [['The Mansours', 'family', 'Mansours']],
+  // Mihrab Lantern (a draft, 29 Nov): six names for its long plaque.
+  'lan-mihrab-family-ar': [['عيلة منصور', 'family', 'منصور']],
+  'lan-mihrab-couple-ar': [['يوسف ونور', 'names']],
+  'lan-mihrab-beit-ar': [['بيت منصور', 'family', 'منصور']],
+  'lan-mihrab-name-ar': [['سارة', 'name']],
+  'lan-mihrab-the-en': [['The Mansours', 'family', 'Mansours']],
+  'lan-mihrab-couple-en': [['Yousef & Nour', 'names']],
 };
 
 test('every flagged design really has its sample text, marked, and nothing else is marked', () => {
@@ -231,7 +245,7 @@ test('every flagged design really has its sample text, marked, and nothing else 
     }
   }
   assert.deepStrictEqual(problems, []);
-  assert.strictEqual(Object.keys(FLAGGED).length, 179); // (+ 9 names from the product photos, 28 Nov; + 6 pen and wallet designs with a name, 25 Nov; + 13 licensed birthday designs, 27 Nov; + 42 CNC and UV designs, 27 Nov; + 5 UV DTF cup wraps, 28 Nov; + 21 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov)
+  assert.strictEqual(Object.keys(FLAGGED).length, 191); // (+ 9 names from the product photos, 28 Nov; + 6 pen and wallet designs with a name, 25 Nov; + 13 licensed birthday designs, 27 Nov; + 42 CNC and UV designs, 27 Nov; + 5 UV DTF cup wraps, 28 Nov; + 21 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov; + 6 Mashrabiya lantern names, 29 Nov; + 6 Mihrab lantern names, 29 Nov)
 });
 
 test('the marks are well formed: a known kind, the name part inside the text once, never on {field} designs', () => {

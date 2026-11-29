@@ -58,7 +58,8 @@ function lanternData(id) {
 }
 
 function build() {
-  return Object.keys(L.MODELS).map((id) => [id, JSON.stringify(lanternData(id))]);
+  // (The Mashrabiya and Mihrab Lanterns have no 3D file yet: their domes, balls and acrylic parts need their own builder; their 3D tab is off.)
+  return Object.keys(L.MODELS).filter((id) => !['mashrabiya', 'mihrab'].includes(L.MODELS[id].style)).map((id) => [id, JSON.stringify(lanternData(id))]);
 }
 
 if (require.main === module) {
