@@ -4998,12 +4998,7 @@
     cancelCrop();
     commit(); // (what is on the canvas now, before reading it)
     const prev = st.product;
-    const src = st.origin || {
-      product: prev,
-      designs: { ...st.designs },
-      areas: Object.fromEntries([...prev.sides.map((s) => [s.id, sideDef(s.id).printArea]), ...(prev.embroidery ? [[EMB, sideDef(EMB).printArea]] : [])]),
-      ink: inkFor(surfaceHex()),
-    };
+    const src = st.origin || originNow();
     const optionsBefore = st.options;
     st.options = {}; // options belong to a product
     seedBinding(next);
@@ -5099,6 +5094,48 @@
     refreshChrome();
     renderProps();
   }
+
+  /** The design as it is now, as a switch's starting point: its product, sides, print areas (where moved) and ink. */
+  function originNow() {
+    const p = st.product;
+    return {
+      product: p,
+      designs: { ...st.designs },
+      areas: Object.fromEntries([...p.sides.map((s) => [s.id, sideDef(s.id).printArea]), ...(p.embroidery ? [[EMB, sideDef(EMB).printArea]] : [])]),
+      ink: inkFor(surfaceHex()),
+    };
+  }
+  /**
+   * For «نفس التصميم على منتجات تانية» (#73 stage B, js/more-products.js): the design as first placed, which the sheet
+   * fits on each product the way a switch here does (from `sides[id].area` into the product's print area), and what
+   * the editor shows now. `mode`: 'new' (a new design), 'cartEdit' (changing a cart item), 'revise' (a new version for
+   * an order) or 'shopEdit' (the team's edit): the sheet is for the first two only.
+   */
+  function designForMore() {
+    cancelCrop();
+    commit();
+    const o = st.origin || originNow();
+    const copy = (x) => JSON.parse(JSON.stringify(x));
+    const sides = {};
+    for (const sd of o.product.sides) if ((o.designs[sd.id] || []).length) sides[sd.id] = { objects: copy(o.designs[sd.id]), area: { ...o.areas[sd.id] } };
+    const embroidery = o.product.embroidery && (o.designs[EMB] || []).length ? { objects: copy(o.designs[EMB]), area: { ...o.areas[EMB] } } : null;
+    return {
+      productId: o.product.id,
+      ink: o.ink,
+      sides,
+      embroidery,
+      now: { productId: st.product.id, colorId: st.colorId, sizeId: st.sizeId },
+      mode: st.shopEdit ? 'shopEdit' : st.revise ? 'revise' : st.editingCartIndex !== null ? 'cartEdit' : 'new',
+    };
+  }
+  window.POD_EDITOR_MORE = {
+    design: designForMore,
+    /** «ظبّطه في المحرر»: the editor switches to that product (from the design as first placed). */
+    openOn: async (productId) => {
+      await changeProduct(productId, { ask: true });
+      $('product-select').value = st.product.id;
+    },
+  };
 
   function remap(objects, from, to) {
     const s = Math.min(to.w / from.w, to.h / from.h);
