@@ -284,6 +284,7 @@
     // («هدية عيد ميلاد», "birthday gift": the mug, the T-shirt, the cushion…).
     const isOccasion = (h, term) => SEARCH.match(h.occasion, [term], 'word');
     const found = (p, qs) => { const h = hay.get(p.id); return qs.every((term) => inText(h, term) || isColor(h, term) || forYear(h, term) || isOccasion(h, term)); };
+    POD.searchKit = SEARCH; // header only
     return (words) => { // header only
       q = String(words || '').slice(0, 60); // header only
       const ts = terms();
@@ -313,6 +314,95 @@
   // public/index.html: test/site-search.test.js keeps them the same) and a few ready designs. A ready design is shown as
   // the shop's own picture of a product printed with it (public/img/designed/, made by scripts/render-designed.js), a
   // small finished picture: nothing is drawn in the browser, so the dropdown stays light and fast.
+  /**
+   * The ready designs' search, shared by the header and /designs (QA #29): which designs fit which product (as the
+   * product page and the editor decide), what a search finds and in what order, and when its words name a product
+   * («مج كريسماس»: the Christmas designs on the mug, when that finds more than the words alone).
+   */
+  function designFinder(SEARCH, lib, products) {
+    const fitting = new Map(); // product id -> Set of design ids
+    for (const p of products) {
+      const ids = new Set(lib.designs.filter((d) => POD.designFor(d, p)).map((d) => d.id));
+      if (ids.size) fitting.set(p.id, ids);
+    }
+    // Designs whose products the shop doesn't sell right now are left out.
+    const designs = lib.designs.filter((d) => products.some((p) => fitting.has(p.id) && fitting.get(p.id).has(d.id)));
+    const both = (v) => (v && typeof v === 'object' ? [v.en, v.ar] : [v]);
+    const catById = new Map((lib.categories || []).map((c) => [c.id, c]));
+    const haystack = new Map(designs.map((d) => {
+      const words = [
+        ...both(d.name),
+        ...both((catById.get(d.category) || {}).name),
+        ...(Array.isArray(d.tags) ? d.tags : d.tags && typeof d.tags === 'object' ? [...(d.tags.en || []), ...(d.tags.ar || [])] : []),
+        // The words printed on the design (not the {Name} fields filled from a list).
+        ...(d.items || []).filter((i) => i.kind === 'text').map((i) => String(i.text || '').replace(/\{[^{}]*\}/g, ' ')),
+      ];
+      return [d.id, SEARCH.index(words.join(' '))];
+    }));
+    const matches = (d, terms) => SEARCH.match(haystack.get(d.id), terms);
+    // Ranking (QA 28 Nov): the name typed as it is first, then names with every word as a whole word, then every word
+    // as a whole word in its tags, group or printed words, then names with every word at all, then the rest.
+    const nameIndex = new Map(designs.map((d) => [d.id, SEARCH.index(both(d.name).join(' '))]));
+    const flat = (v) => SEARCH.norm(v).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const nameFlat = new Map(designs.map((d) => [d.id, both(d.name).map((n) => ` ${flat(n)} `)]));
+    function score(d, terms, q) {
+      const typed = flat(q);
+      if (typed && nameFlat.get(d.id).some((n) => n.includes(` ${typed} `))) return 4;
+      if (SEARCH.match(nameIndex.get(d.id), terms, 'word')) return 3;
+      if (SEARCH.match(haystack.get(d.id), terms, 'word')) return 2;
+      if (SEARCH.match(nameIndex.get(d.id), terms)) return 1;
+      return 0;
+    }
+    /** The search's words that name a product, and the rest: { id, rest } (the best named product that has designs). */
+    function productInSearch(terms) {
+      let best = null;
+      for (const p of products) {
+        const ok = fitting.get(p.id);
+        if (!ok) continue;
+        const h = SEARCH.index(`${p.name.en} ${p.name.ar}`);
+        const named = terms.filter((x) => SEARCH.match(h, [x]));
+        const rest = terms.filter((x) => !named.includes(x));
+        if (!named.length || !rest.length) continue;
+        const whole = named.filter((x) => SEARCH.match(h, [x], 'word')).length;
+        const sc = named.length * 100 + whole * 10 - (p.name.en.split(' ').length);
+        if (best && best.score >= sc) continue;
+        if (!designs.some((d) => ok.has(d.id) && matches(d, rest))) continue;
+        best = { id: p.id, rest, score: sc };
+      }
+      return best;
+    }
+    /**
+     * What a search means: { terms, productId }. Words that name a product are read as "on that product" when that
+     * finds more designs than all the words do («مج كريسماس» found one card that mentions a mug: QA #29).
+     */
+    function plan(q, product = '') {
+      let terms = SEARCH.query(q);
+      let productId = product;
+      if (!productId && terms.length > 1) {
+        const split = productInSearch(terms);
+        if (split) {
+          const direct = designs.filter((d) => matches(d, terms)).length;
+          const onIt = designs.filter((d) => fitting.get(split.id).has(d.id) && matches(d, split.rest)).length;
+          if (onIt > direct) { productId = split.id; terms = split.rest; }
+        }
+      }
+      return { terms, productId };
+    }
+    /** The designs a search finds, best first: { list, productId }. */
+    function search(q, product = '') {
+      const { terms, productId } = plan(q, product);
+      const ok = productId ? fitting.get(productId) : null;
+      let list = designs.filter((d) => (!ok || ok.has(d.id)) && (!terms.length || matches(d, terms)));
+      if (terms.length) {
+        const sc = new Map(list.map((d) => [d.id, score(d, terms, q)]));
+        list = list.slice().sort((a, b) => sc.get(b.id) - sc.get(a.id));
+      }
+      return { list, productId, terms };
+    }
+    return { fitting, designs, matches, score, productInSearch, plan, search };
+  }
+  POD.designFinder = designFinder;
+
   const BEST = ['tshirt', 'mug', 'bizcards', 'stickersheet', 'hoodie', 'cushion', 'invitations', 'tote'];
   const TRY_BEST = 4;
   // The products whose picture shows the ready design offered, in this order (the birthday card, the prayer mat for
@@ -359,6 +449,15 @@
   const none = panel.querySelector('.site-search-none');
   const results = panel.querySelector('.site-search-results');
   // "Try these" when nothing is found: made here, so the bar's markup stays the same in every page.
+  // The products' own line to all of them, and the ready designs' group (QA #29): made here too.
+  const moreLine = document.createElement('a');
+  moreLine.className = 'site-search-all site-search-more';
+  moreLine.hidden = true;
+  list.after(moreLine);
+  const designsBox = document.createElement('div');
+  designsBox.className = 'site-search-designs-group';
+  designsBox.hidden = true;
+  moreLine.after(designsBox);
   const tries = document.createElement('div');
   tries.className = 'site-search-try';
   tries.hidden = true;
@@ -427,6 +526,44 @@
     results.style.maxHeight = `${Math.max(180, Math.floor(bottom - results.getBoundingClientRect().top - 8))}px`;
   }
 
+  // The ready designs (asked for once, when something is first typed: about 50 KB), for their own group (QA #29).
+  let designsReady = null;
+  function loadDesigns(data) {
+    if (!designsReady) {
+      designsReady = POD.api('/api/library').then((lib) => designFinder(POD.searchKit, lib, data.products.filter((p) => !p.kind))).catch((e) => {
+        designsReady = null;
+        throw e;
+      });
+    }
+    return designsReady;
+  }
+  /** The designs group: the best few, and the line to all of them on /designs, already searched. */
+  function showDesigns(data, words) {
+    designsBox.hidden = true;
+    designsBox.innerHTML = '';
+    loadDesigns(data).then((f) => {
+      if (shown !== words) return;
+      const { list: ds, productId } = f.search(words);
+      if (!ds.length) return;
+      const product = productId ? data.products.find((p) => p.id === productId) : null;
+      const extra = productId ? `&product=${encodeURIComponent(productId)}` : '';
+      const all = product ? t('search.designsAllOn', { count: designCount(ds.length), q: words, product: tr(product.name) }) : t('search.designsAll', { count: designCount(ds.length), q: words });
+      designsBox.innerHTML = `<p class="site-search-group">${esc(t('search.designsTitle'))}</p>
+        <ul class="site-search-dlist">${ds.slice(0, DESIGNS_SHOWN).map((d) => `<li><a class="site-search-ditem" href="/design?id=${encodeURIComponent(d.id)}${extra}">${d.preview ? `<img alt="" width="40" height="40" loading="lazy" decoding="async" src="${esc(d.preview)}">` : '<span class="site-search-dicon" aria-hidden="true"></span>'}<span dir="auto">${esc(tr(d.name))}</span></a></li>`).join('')}</ul>
+        ${ds.length > DESIGNS_SHOWN ? `<a class="site-search-all" href="/designs?q=${encodeURIComponent(words)}${extra}">${esc(all)} <span aria-hidden="true">${onwards()}</span></a>` : ''}`;
+      designsBox.hidden = false;
+      // Products found or not: the designs are something found ("nothing found" and "try these" go).
+      none.hidden = true;
+      if (list.hidden) hideTries();
+      fit();
+    }).catch(() => {});
+  }
+  const DESIGNS_SHOWN = 3;
+  function designCount(n) {
+    const key = n === 1 ? 'one' : n === 2 ? 'two' : POD.lang === 'ar' && n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many';
+    return t(`designs.count.${key}`, { n: POD.num(n) });
+  }
+
   let shown = '';
   let typing = null;
   async function suggest() {
@@ -436,6 +573,9 @@
       list.hidden = true;
       list.innerHTML = '';
       none.hidden = true;
+      moreLine.hidden = true;
+      designsBox.hidden = true;
+      designsBox.innerHTML = '';
       hideTries();
       return;
     }
@@ -446,12 +586,21 @@
       return; // (no connection: Enter still opens the full results)
     }
     if (shown !== words) return; // (typed on meanwhile)
-    const found = data.find(words).slice(0, MAX);
+    const every = data.find(words);
+    const found = every.slice(0, MAX);
     none.hidden = found.length > 0;
     list.hidden = !found.length;
-    list.innerHTML = found.map((p) => item(p, data.life)).join('');
+    // (A heading over the products only when the designs group can follow: QA #29.)
+    list.innerHTML = (found.length ? `<li class="site-search-group" role="presentation">${esc(t('search.productsTitle'))}</li>` : '') + found.map((p) => item(p, data.life)).join('');
+    // More than five: how many, and the line to all of them (the home page's full results).
+    moreLine.hidden = every.length <= MAX;
+    if (!moreLine.hidden) {
+      moreLine.href = `/?q=${encodeURIComponent(words)}#products`;
+      moreLine.innerHTML = `${esc(t('search.seeAll', { n: POD.num(every.length) }))} <span aria-hidden="true">${onwards()}</span>`;
+    }
     if (found.length) hideTries();
     else showTries(data, words);
+    showDesigns(data, words);
     fit();
   }
   // A picture that doesn't load: the drawn product instead (a ready design's picture has no product: left as it is).

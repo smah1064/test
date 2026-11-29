@@ -79,7 +79,8 @@
   // ---------- Which designs fit which product ----------
   // The shop sends each design's products (its subject, the print area's shape
   // and name fields decide them: src/library.js); the product page and the
-  // editor use the same check, so all three show the same designs.
+  // editor use the same check, so all three show the same designs. The search itself is the header's too
+  // (public/js/site-search.js: POD.designFinder), so both find the same designs (QA #29).
   const fitting = new Map(); // product id -> Set of design ids
   for (const p of products) {
     const ids = new Set(lib.designs.filter((d) => POD.designFor(d, p)).map((d) => d.id));
@@ -282,36 +283,10 @@
     return { norm, loose, forms, index, query, match };
   })();
   // search-kit:end
-  const both = (v) => (v && typeof v === 'object' ? [v.en, v.ar] : [v]);
+  const DF = POD.designFinder(SEARCH, lib, products);
+  const matches = DF.matches;
+  const score = DF.score;
   const catById = new Map(lib.categories.map((c) => [c.id, c]));
-  const haystack = new Map(lib.designs.map((d) => {
-    const words = [
-      ...both(d.name),
-      ...both((catById.get(d.category) || {}).name),
-      ...(Array.isArray(d.tags) ? d.tags : d.tags && typeof d.tags === 'object' ? [...(d.tags.en || []), ...(d.tags.ar || [])] : []),
-      // The words printed on the design (not the {Name} fields filled from a list).
-      ...(d.items || []).filter((i) => i.kind === 'text').map((i) => String(i.text || '').replace(/\{[^{}]*\}/g, ' ')),
-    ];
-    return [d.id, SEARCH.index(words.join(' '))];
-  }));
-  const matches = (d, terms) => SEARCH.match(haystack.get(d.id), terms);
-  // Ranking (QA 28 Nov: "Ho! Ho! Ho!" came 21st of 24, after hot chocolate and holly): the name typed as it is first,
-  // then names with every word as a whole word, then names with every word at all, then the rest (tags, words printed
-  // on the design); the usual order breaks ties.
-  const nameIndex = new Map(lib.designs.map((d) => [d.id, SEARCH.index(both(d.name).join(' '))]));
-  const flat = (v) => SEARCH.norm(v).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const nameFlat = new Map(lib.designs.map((d) => [d.id, both(d.name).map((n) => ` ${flat(n)} `)]));
-  function score(d, terms, q) {
-    const typed = flat(q);
-    if (typed && nameFlat.get(d.id).some((n) => n.includes(` ${typed} `))) return 4;
-    if (SEARCH.match(nameIndex.get(d.id), terms, 'word')) return 3;
-    // Every word as a whole word (or another form of it, or what it names) in its tags, group or printed words:
-    // before designs where the word is only the start of another word (QA 28 Nov: «أم» put Christmas "peace" and a
-    // mosque frame before most of the designs for mum, which «الأم», "mom" and «ماما» find).
-    if (SEARCH.match(haystack.get(d.id), terms, 'word')) return 2;
-    if (SEARCH.match(nameIndex.get(d.id), terms)) return 1;
-    return 0;
-  }
 
   // ---------- State (kept in the address, so Back returns to the same list) ----------
   const params = new URLSearchParams(location.search);
@@ -412,34 +387,9 @@
    * A theme searched on a product ("تيشيرت مصر", "egypt mug") that no design says in full: the product's words pick
    * the product and the other words search its designs (QA 26 Nov). { id, rest } or null.
    */
-  function productInSearch(terms) {
-    let best = null;
-    for (const p of products) {
-      const ok = fitting.get(p.id);
-      if (!ok) continue;
-      const h = SEARCH.index(`${p.name.en} ${p.name.ar}`);
-      const named = terms.filter((x) => SEARCH.match(h, [x]));
-      const rest = terms.filter((x) => !named.includes(x));
-      if (!named.length || !rest.length) continue;
-      const whole = named.filter((x) => SEARCH.match(h, [x], 'word')).length;
-      const score = named.length * 100 + whole * 10 - (p.name.en.split(' ').length);
-      if (best && best.score >= score) continue;
-      if (!lib.designs.some((d) => ok.has(d.id) && matches(d, rest))) continue;
-      best = { id: p.id, rest, score };
-    }
-    return best;
-  }
-
   function render() {
-    let terms = SEARCH.query(state.q);
-    let productId = state.product;
-    if (!productId && terms.length > 1 && !lib.designs.some((d) => matches(d, terms))) {
-      const split = productInSearch(terms);
-      if (split) {
-        productId = split.id;
-        terms = split.rest;
-      }
-    }
+    // (Words naming a product read as "on that product" when that finds more: «مج كريسماس». QA #29.)
+    let { terms, productId } = DF.plan(state.q, state.product);
     autoProduct = productId === state.product ? '' : productId;
     const okProduct = productId ? fitting.get(productId) : null;
     const forProduct = lib.designs.filter((d) => !okProduct || okProduct.has(d.id));

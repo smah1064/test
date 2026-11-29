@@ -330,6 +330,12 @@ window.POD_STRINGS = {
   'search.from': ['from {price}', 'من {price}'],
   'search.none': ['Nothing found with that name.', 'مالقيناش حاجة بالاسم ده.'],
   // Nothing found: the best sellers, a few ready designs and the link to all of them (owner's OK, UX item 4, 27 Nov).
+  // The header's dropdown in two groups (QA #29): products, and ready designs with the line to all of them.
+  'search.productsTitle': ['Products', 'منتجات'],
+  'search.designsTitle': ['Ready designs', 'تصميمات جاهزة'],
+  'search.seeAll': ['See all results ({n})', 'شوف كل النتايج ({n})'],
+  'search.designsAll': ['See the {count} for "{q}"', 'شوف الـ{count} لـ«{q}»'],
+  'search.designsAllOn': ['See the {count} on {product}', 'شوف الـ{count} على {product}'],
   'search.try': ['Try these:', 'جرّب دول:'],
   'search.tryDesigns': ['Or start from a ready design:', 'أو ابدأ من تصميم جاهز:'],
   'search.allDesigns': ['See all ready designs', 'شوف كل التصميمات الجاهزة'],

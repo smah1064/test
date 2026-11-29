@@ -2359,3 +2359,19 @@ dialog.pack-list h2 { margin: 0 0 4px; font-size: 20px; } .pack-to { margin: 10p
 /* A "sample first" job: the instruction in plain sight (QA #35). */
 .sample-note { margin: 6px 0 2px; padding: 6px 10px; border-radius: 8px; background: #fff7e6; color: #7a4a00; border: 1px solid #f3d38a; line-height: 1.5; }
 .sample-note::before { content: "🧪 "; }
+/* The header's dropdown in two groups (QA #29): «منتجات» over the products, «تصميمات جاهزة» with the best three and the
+   line to all of them on /designs, already searched. */
+.site-search-list .site-search-group { padding: 6px 8px 2px; }
+.site-search-group { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink-3); letter-spacing: .01em; }
+.site-search-designs-group { margin-top: 10px; }
+.site-search-designs-group > .site-search-group { margin: 0 4px 6px; }
+.site-search-dlist {
+  list-style: none; margin: 0; padding: 4px; background: #fff; border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 6px 20px rgba(20, 24, 33, .08);
+}
+.site-search-ditem { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px; border-radius: 10px; color: var(--ink); text-decoration: none; font-weight: 600; }
+.site-search-ditem:hover, .site-search-ditem:focus-visible { background: #f5f6f8; outline: none; }
+.site-search-ditem img { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: contain; background: #f1f3f5; }
+.site-search-ditem span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-search-dicon { flex: none; width: 40px; height: 40px; border-radius: 8px; background: #fff1ec url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff5a36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z'/%3E%3C/svg%3E") center / 22px no-repeat; }
+.site-search-more { margin-top: 4px; }
