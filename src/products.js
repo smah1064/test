@@ -3295,6 +3295,8 @@ PRODUCTS.push(
       id: 'front',
       name: t('Nameplate', 'لوحة الاسم'),
       svg: sv('<defs>' + LANTERN_GLOW + '<clipPath id="lc"><rect x="175" y="172" width="150" height="336"/></clipPath></defs>' + WALL('#f1ece4')
+        // (Drawn at its first size, then scaled so its plaque lands on the print area below: 0.55 × about the plaque.)
+        + '<g transform="translate(165.9 183.4) scale(0.55)">'
         + '<path d="M250 36 a26 26 0 1 0 24 38 a20 20 0 1 1 -24 -38 z" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/><rect x="248" y="84" width="4" height="16" fill="#c9a24a"/>'
         + '<path d="M212 150 Q214 104 250 98 Q286 104 288 150 Z" fill="{{C}}" stroke="{{L}}" stroke-width="3"/>'
         + '<rect x="204" y="148" width="92" height="12" rx="2" fill="{{S}}"/><rect x="168" y="160" width="164" height="12" fill="{{S}}"/>'
@@ -3303,9 +3305,11 @@ PRODUCTS.push(
         + '<rect x="175" y="172" width="150" height="336" fill="none" stroke="{{C}}" stroke-width="10"/>'
         + `<path d="${scallop(250, 340, 58, 14)}" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/><path d="${scallop(250, 340, 54, 14)}" fill="{{C}}"/>`
         + '<path d="M168 164 q-18 16 -16 42" fill="none" stroke="{{L}}" stroke-width="2.5"/><circle cx="152" cy="214" r="6" fill="#e0c493"/><circle cx="152" cy="228" r="6" fill="#e0c493"/><path d="M146 236 h12 l8 58 h-28z" fill="{{S}}"/>'
-        + '<rect x="160" y="508" width="180" height="26" rx="2" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/>'),
-      // The blank name area of the plaque: 44 × 30 mm (2 units per mm).
-      printArea: { x: 206, y: 310, w: 88, h: 60 },
+        + '<rect x="160" y="508" width="180" height="26" rx="2" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/></g>'),
+      // The blank name area of the plaque: 44 × 30 mm (1.1 units per mm). Small on purpose: the editor and the shop's
+      // pictures scale the photo so this area meets the plaque, and at this size the whole lantern, from the crescent to
+      // the gold base, fits in the 500 × 600 view (#83; it was 88 × 60 and cut off the dome and the base).
+      printArea: { x: 279.2, y: 353.9, w: 48.4, h: 33 },
       printWidthIn: cmIn(4.4),
     }],
     cardArt: '<rect x="208" y="326" width="84" height="14" rx="7" fill="{{I}}"/><rect x="222" y="350" width="56" height="10" rx="5" fill="{{I}}"/>',
@@ -3336,6 +3340,8 @@ PRODUCTS.push(
       id: 'front',
       name: t('Nameplate', 'لوحة الاسم'),
       svg: sv('<defs>' + LANTERN_GLOW + '</defs>' + WALL('#e9e3da')
+        // (Drawn at its first size, then scaled so its plaque lands on the print area below.)
+        + '<g transform="translate(65.9 94.2) scale(0.875)">'
         // The roof: two small mosque silhouettes, the ball with a silver crescent and star, a grey tassel at the right corner.
         + '<path d="M128 226 Q130 196 150 172 Q170 196 172 226 Z" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/><path d="M328 226 Q330 196 350 172 Q370 196 372 226 Z" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/>'
         + '<circle cx="250" cy="196" r="32" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/><rect x="246" y="150" width="8" height="14" fill="#b8923c"/>'
@@ -3349,9 +3355,10 @@ PRODUCTS.push(
         + '<rect x="236" y="450" width="28" height="50" rx="3" fill="#fbf1d2"/><path d="M250 424 q-9 14 0 24 q9 -10 0 -24z" fill="#ffd36a"/>'
         // The long plaque above the arch, with scalloped ends.
         + '<path d="M165 258 H335 Q350 258 350 270 Q340 281 350 292 Q350 304 335 304 H165 Q150 304 150 292 Q160 281 150 270 Q150 258 165 258 Z" fill="{{C}}" stroke="#a89a86" stroke-width="2"/>'
-        + '<rect x="100" y="500" width="300" height="16" rx="2" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/><rect x="116" y="516" width="26" height="14" fill="#e6dfd3" stroke="{{S}}" stroke-width="2"/><rect x="358" y="516" width="26" height="14" fill="#e6dfd3" stroke="{{S}}" stroke-width="2"/>'),
-      // The blank name area of the plaque: 70 × 16 mm (2 units per mm).
-      printArea: { x: 180, y: 265, w: 140, h: 32 },
+        + '<rect x="100" y="500" width="300" height="16" rx="2" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/><rect x="116" y="516" width="26" height="14" fill="#e6dfd3" stroke="{{S}}" stroke-width="2"/><rect x="358" y="516" width="26" height="14" fill="#e6dfd3" stroke="{{S}}" stroke-width="2"/></g>'),
+      // The blank name area of the plaque: 70 × 16 mm (1.75 units per mm). Sized so the editor and the shop's pictures show
+      // the whole lantern, crescent included, in the 500 × 600 view (#83: at 140 × 32 the crescent and star were cut off).
+      printArea: { x: 223.4, y: 326.1, w: 122.5, h: 28 },
       printWidthIn: cmIn(7),
     }],
     cardArt: '<rect x="185" y="274" width="130" height="14" rx="7" fill="{{I}}"/>',
