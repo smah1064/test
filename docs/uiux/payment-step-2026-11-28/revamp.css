@@ -1,0 +1,26 @@
+/* Mock-up only: the pay step in today's look (owner chose "both": online payment and manual transfer, 28 Nov). */
+.pm-pick { border: 0; padding: 0; margin: 10px 0 0; min-width: 0; display: grid; gap: 8px; }
+.pm-pick legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+.pm-pick .dlv-opt { margin: 0; background: #fff; }
+.pm-pick .dlv-main small { display: block; font-weight: 400; margin-top: 2px; font-size: 14px; line-height: 1.5; }
+.pay-box .pm-none { display: block; margin-top: 10px; }
+.pm-state { margin: 10px 0 14px; padding: 14px; border-radius: 12px; border: 1.5px solid #e2b93b; background: #fff8e1; display: grid; gap: 10px; }
+.pm-state.paid { border-color: #7fc79b; background: #eaf7ef; }
+.pm-state h3 { margin: 0; font-size: 18px; line-height: 1.4; }
+.pm-state ol { margin: 0; padding-inline-start: 20px; display: grid; gap: 10px; }
+.pm-state p { margin: 0; }
+.pm-slot { display: block; margin-top: 6px; padding: 8px 10px; border: 1.5px dashed #9aa1ad; border-radius: 8px; background: #fff; color: #4a5160; font-size: 14px; }
+.pm-ref { display: grid; gap: 8px; margin-top: 6px; }
+.pm-ref input { width: 100%; min-width: 0; min-height: 48px; font-size: 16px; box-sizing: border-box; }
+.pm-ref .btn { min-height: 48px; white-space: nowrap; }
+.pm-state .small { font-size: 14px; }
+/* the old line lower down is replaced by the box at the top */
+.pm-on .pay-box.pay-box-ok { display: none; }
+
+.btn-whatsapp { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-whatsapp .pm-wa { flex: 0 0 auto; }
+.pm-free-top { margin: 0 0 14px; padding: 12px 14px; background: #fff; border: 1px solid #e3e6ec; border-radius: 12px; }
+
+.pay-box .pm-nocancel { display: block; margin-top: 10px; font-size: 14px; }
+.pm-state.off { border-color: #c5cad3; background: #f1f2f5; }
+.pm-state .link-btn { min-height: 44px; padding: 0; }

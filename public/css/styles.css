@@ -2304,3 +2304,13 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
 .wallet-lines b { white-space: nowrap; }
 .wallet-lines b.pos { color: #15803d; }
 .cu-wallet { margin-top: 6px; } .cu-wallet summary { cursor: pointer; font-weight: 700; color: #15803d; } .cu-wallet ul { margin: 4px 0 0; padding-inline-start: 18px; }
+
+/* ==========================================================================
+   Home headline: the coloured phrase stays whole (owner's go 29 Nov)
+   «صمّمها. اطبعها. وفرّح بيها.»: on phones a little wider than 360 px (a Pixel 7 is 412) «وفرّح» fitted on the
+   first line and «بيها.» was left alone on the second. As one inline block the phrase moves to the next line
+   together when it does not fit, and still wraps inside itself on a screen too narrow for it.
+   Measured in test/e2e/home-headline.e2e.js.
+   ========================================================================== */
+.hm-hero h1 em { display: inline-block; }
+/* (end of Home headline: the coloured phrase stays whole) */

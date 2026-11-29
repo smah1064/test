@@ -1,0 +1,354 @@
+{
+  "pick": "b",
+  "pickWhy": [
+    "It is the only one that shows real products with prices, a search box and a way to browse on the first phone screen.",
+    "Its look comes straight from the logo, and its order page is the only one that tells the customer everything that happens next.",
+    "It costs the most to build and needs one gap closed first: a way to the sections from a product page on a phone."
+  ],
+  "runnerUp": "c",
+  "scores": [
+    {
+      "id": 1,
+      "name": "Clear on a phone, in Arabic",
+      "weight": 25,
+      "vals": {
+        "before": 4,
+        "a": 7,
+        "b": 8.5,
+        "c": 7
+      },
+      "why": {
+        "before": "The first phone screen of the home page is a text card with two stacked buttons and no product or price; on the mug page the price is cut off at the bottom of the screen and there is nothing to tap.",
+        "a": "The home page's first phone screen says what the shop is and shows two starting prices and two buttons side by side, but real products only come on the second screen and product names are printed too lightly beside the prices.",
+        "b": "The home page's first phone screen has a search box, the Christmas link, two buttons and three products with their prices; the mug page shows name, price, sizes, delivery, payment and guarantee before any scrolling.",
+        "c": "The home page's first phone screen is calm and easy to read and shows occasions with starting prices, but it never says you can design a piece yourself, and design names are cut short with dots on the ready designs page."
+      }
+    },
+    {
+      "id": 2,
+      "name": "The journeys",
+      "weight": 20,
+      "vals": {
+        "before": 4,
+        "a": 7.5,
+        "b": 8,
+        "c": 7.5
+      },
+      "why": {
+        "before": "A Christmas mug takes 6 taps and a 101-line list on the phone; starting a T-shirt throws the customer five screens down and into an empty editor; the order page hides payment two screens down.",
+        "a": "A Christmas mug takes 4 taps instead of 6 and a T-shirt starts with no jump; checkout is the same length as today; the order page hides the \"order again\" button right after ordering.",
+        "b": "A Christmas mug takes 4 taps and a T-shirt starts from a card that is already on the first screen; checkout is in three numbered steps; but on a product page on a phone there is no way to the other sections.",
+        "c": "A Christmas mug takes 4 taps from the Christmas picture on the first screen, and the checkout bar tells the customer what is still missing; the T-shirt door is a small menu button half cut off at the edge of the screen."
+      }
+    },
+    {
+      "id": 3,
+      "name": "Safe to pay in advance",
+      "weight": 15,
+      "vals": {
+        "before": 3.5,
+        "a": 7.5,
+        "b": 7.5,
+        "c": 8
+      },
+      "why": {
+        "before": "The checkout picture shows payment in a red-edged box that looks like a warning, the button gives no amount, the guarantee is a small line under it, and the order page does not mention payment on its first screen.",
+        "a": "The checkout picture shows a calm payment box with the three ways to pay, the amount, three guarantee points and the amount on the button; the design page is the only one to show the delivery cost beside the price; the order page still carries an unfinished note.",
+        "b": "The product page states delivery, payment and guarantee on its first screen and the order page has the most complete first screen of all; at the pay step the guarantee is only one line.",
+        "c": "The checkout picture puts three guarantee points right above the pay button and the bar ends with \"all set: review and pay\"; the order page starts with payment; two \"shows here\" lines are still unfinished."
+      }
+    },
+    {
+      "id": 4,
+      "name": "Brand and craft",
+      "weight": 15,
+      "vals": {
+        "before": 4,
+        "a": 6.5,
+        "b": 8,
+        "c": 7
+      },
+      "why": {
+        "before": "Emoji stand in for icons, the blue-grey look has nothing to do with the logo, and on the English mug page a title sits on top of the line under it.",
+        "a": "Tidy and consistent on phone and computer, but it is today's shop on warmer paper: the orange-red buttons still sit beside a magenta logo and nothing stays in the memory.",
+        "b": "The logo's black and its magenta corner marks become the whole look, on photos, selected cards and the active tab, so it is the one a customer would remember; the colour circles on the T-shirt page and some English buttons are untidy.",
+        "c": "The most polished and gentle look, with arched photos and green buttons, but the bold logo sits apart from it, three accent colours compete, and names are clipped on the ready designs page."
+      }
+    },
+    {
+      "id": 5,
+      "name": "Easy for everyone to use",
+      "weight": 10,
+      "vals": {
+        "before": 3.5,
+        "a": 7,
+        "b": 8,
+        "c": 8.5
+      },
+      "why": {
+        "before": "Every phone page has 12 to 37 buttons smaller than a thumb, the form fields are short, grey text is pale, and the WhatsApp button on the order page is white on bright green.",
+        "a": "Text is darker and fields are taller, and small buttons fall to 1 to 8 per phone page, but the language button is still too small on every phone picture.",
+        "b": "No button is smaller than a thumb on any phone page except the tick boxes in the cart; fields are tall with bold labels; English and computer pages are sound apart from some uneven buttons.",
+        "c": "The only one with no small button on any phone page; fields are tall, tick boxes are large, and the sign-in page gains an eye to show the password."
+      }
+    },
+    {
+      "id": 6,
+      "name": "Cost and risk to build",
+      "weight": 10,
+      "vals": {
+        "before": 10,
+        "a": 7.5,
+        "b": 5,
+        "c": 5
+      },
+      "why": {
+        "before": "Nothing to build.",
+        "a": "It keeps today's blocks, font and button colour, and its first stage is styling only, which already gives most of the look in the sign-in and checkout pictures.",
+        "b": "It needs everything A needs plus a new phone header and bottom bar, a sections menu, five font families and testing of fixed bars on real phones.",
+        "c": "It needs everything A needs plus the occasion pictures on the home page, which need a little new data and a photo per occasion, a sections menu, four font families and a new headline."
+      }
+    },
+    {
+      "id": 7,
+      "name": "Fits the whole range",
+      "weight": 5,
+      "vals": {
+        "before": 6,
+        "a": 7,
+        "b": 7.5,
+        "c": 7
+      },
+      "why": {
+        "before": "Neutral, so nothing is left out, but the sections are five screens down the phone home page.",
+        "a": "Twelve section tiles with their counts on the second phone screen cover everything evenly; its season line only knows Christmas.",
+        "b": "The 11 sections with photo, count and lowest price serve business print, clothes and gifts equally on phone and computer; the heavy black lettering is less tender for wedding and baby pieces.",
+        "c": "Occasions suit gifts, weddings, kids and every coming season best, but business print and a T-shirt for yourself are pushed behind a gift headline."
+      }
+    }
+  ],
+  "totals": {
+    "before": 45.8,
+    "a": 71.5,
+    "b": 77.3,
+    "c": 72.0
+  },
+  "pages": [
+    {
+      "page": "home",
+      "winner": "b",
+      "why": "Products, prices, search and the Christmas link are all on the first phone screen."
+    },
+    {
+      "page": "product",
+      "winner": "b",
+      "why": "Name, price, sizes, delivery, payment and guarantee show before scrolling, and both ways to start stay at the bottom of the screen."
+    },
+    {
+      "page": "ready designs",
+      "winner": "b",
+      "why": "Product pictures and one row of themes sit above the first designs, with the count beside the title."
+    },
+    {
+      "page": "one design",
+      "winner": "a",
+      "why": "The bar at the bottom shows the price with the delivery cost beside the add-to-cart button."
+    },
+    {
+      "page": "cart and checkout",
+      "winner": "c",
+      "why": "The bar says what is still missing, and three guarantee points sit right above the pay button."
+    },
+    {
+      "page": "order",
+      "winner": "b",
+      "why": "The first screen gives thanks, number, total, payment, what happens now, delivery day and guarantee, with nothing unfinished."
+    },
+    {
+      "page": "account",
+      "winner": "c",
+      "why": "The same short form, plus an eye to show the password and the forgotten-password link beside its field."
+    },
+    {
+      "page": "header and navigation",
+      "winner": "b",
+      "why": "A real search box and a bottom bar under the thumb on phones and a full sections row on computers, once product pages get a way to the sections."
+    }
+  ],
+  "rules": {
+    "a": {
+      "pass": false,
+      "notes": [
+        "The \"order again\" button is hidden on the page right after ordering; it comes back on later visits. B and C moved it down instead.",
+        "The language button is 36 px tall on every phone page, under the 44 px rule, and A restyled it.",
+        "Both are small and quick to fix. No other rule is broken."
+      ]
+    },
+    "b": {
+      "pass": true,
+      "notes": [
+        "No rule is broken. The only small controls left on phones are the cart's tick boxes, the same size as today.",
+        "A choice to weigh, not a breach: on phones the row of menu buttons is gone, and on product, design and cart pages there is no way to the sections except the logo, search or Back."
+      ]
+    },
+    "c": {
+      "pass": true,
+      "notes": [
+        "No rule is broken, and no control on any phone page is under 44 px.",
+        "Two \"shows here\" lines in the payment boxes are unfinished and must not go live.",
+        "The home headline is replaced by a gift headline; that needs the owner's word."
+      ]
+    }
+  },
+  "defects": {
+    "a": [
+      {
+        "file": "order.m360.ar.sheet1.png",
+        "what": "A dashed note inside the customer's order card speaks to the owner about the payment step.",
+        "severity": "medium"
+      },
+      {
+        "file": "order.m360.ar.sheet1.png",
+        "what": "The \"order again\" button is hidden right after ordering.",
+        "severity": "medium"
+      },
+      {
+        "file": "home.m360.ar.sheet1.png",
+        "what": "The language button is 36 px tall, on every phone page.",
+        "severity": "medium"
+      },
+      {
+        "file": "product-mug.m360.ar.sheet1.png",
+        "what": "Product and design names are printed lightly beside bold prices, so the name is the weakest thing on the card; some names are cut with dots.",
+        "severity": "low"
+      },
+      {
+        "file": "checkout.m360.ar.sheet1.png",
+        "what": "\"Vodafone Cash\" breaks onto two lines in its payment tile.",
+        "severity": "low"
+      },
+      {
+        "file": "checkout.m360.en.sheet1.png",
+        "what": "In English each delivery card takes three lines, and one link is 43 px tall.",
+        "severity": "low"
+      },
+      {
+        "file": "product-tshirt.m360.ar.sheet1.png",
+        "what": "The embroidery icon is a rough drawing.",
+        "severity": "low"
+      }
+    ],
+    "b": [
+      {
+        "file": "product-mug.m360.ar.sheet1.png",
+        "what": "On product, design and cart pages on a phone there is no way to the sections except the logo, search or Back.",
+        "severity": "high"
+      },
+      {
+        "file": "product-tshirt.m360.ar.sheet1.png",
+        "what": "Seven colour circles wrap as six plus one alone on a second line.",
+        "severity": "medium"
+      },
+      {
+        "file": "home.m360.en.sheet1.png",
+        "what": "In the all-products list two buttons in the same row sit at different heights when one name takes two lines; the write-up says they line up.",
+        "severity": "medium"
+      },
+      {
+        "file": "checkout.m360.ar.sheet1.png",
+        "what": "At the pay step the guarantee is one line, without the 7 days or the reprint-or-refund choice.",
+        "severity": "low"
+      },
+      {
+        "file": "home.m360.ar.sheet1.png",
+        "what": "A loose gap between price and buttons on product cards with short text.",
+        "severity": "low"
+      },
+      {
+        "file": "home.desk.ar.p2.png",
+        "what": "The \"not sure where to start?\" banner is mostly empty on a computer.",
+        "severity": "low"
+      },
+      {
+        "file": "checkout.desk.ar.p1.png",
+        "what": "On a computer step 3 (pay) sits above step 1, so the numbers read out of order.",
+        "severity": "low"
+      }
+    ],
+    "c": [
+      {
+        "file": "checkout.m360.ar.sheet1.png",
+        "what": "A dashed \"the payment step shows here\" line sits inside the payment box; the order page has one too.",
+        "severity": "medium"
+      },
+      {
+        "file": "designs.m360.ar.sheet1.png",
+        "what": "Design names are cut after two lines with dots, so different cards read the same.",
+        "severity": "medium"
+      },
+      {
+        "file": "product-mug.m360.ar.sheet1.png",
+        "what": "A cut-off menu button shows beside the fixed sections button at the top.",
+        "severity": "low"
+      },
+      {
+        "file": "home.m360.ar.sheet1.png",
+        "what": "The T-shirts menu button at the top is half cut off at the edge of the screen.",
+        "severity": "low"
+      },
+      {
+        "file": "home.m360.en.sheet1.png",
+        "what": "In English the four reassurance points wrap untidily and the occasion tiles break their second line.",
+        "severity": "low"
+      },
+      {
+        "file": "order.m360.ar.sheet1.png",
+        "what": "The \"send the link to my WhatsApp\" label wraps to two lines inside its button.",
+        "severity": "low"
+      },
+      {
+        "file": "product-mug.desk.ar.p1.png",
+        "what": "The guarantee row's arrow sits alone at the far edge of its card.",
+        "severity": "low"
+      },
+      {
+        "file": "editor.m360.ar.full.png",
+        "what": "The guarantee line in the editor keeps its emoji shield.",
+        "severity": "low"
+      }
+    ]
+  },
+  "mix": [
+    "Take from C the checkout bar that says what is still missing and then \"all set: review and pay\", because it guides the customer through the form; it fits B's bar as it is.",
+    "Take from C and A the three guarantee points above the pay button, because B shows only one line there; draw them in B's green band, not C's pink box.",
+    "Take from A the delivery cost shown under the price on the design page, because it answers what the piece will really cost.",
+    "Take from C the \"what's the occasion?\" row for the home page, under B's first products and in B's square pictures, because it gives gift buyers a door and works for every season; it costs extra to build.",
+    "Take from C the line under each ready design saying which product the price is for, and the large tick boxes in the cart.",
+    "Take from A the questions in two columns on a computer, because it fills the empty part of the page.",
+    "Do not take C's gift headline, C's pink guarantee box or A's hidden \"order again\" button."
+  ],
+  "fixBeforeBuild": [
+    "Give phones a way to the sections on product, design and cart pages.",
+    "Keep the seven colour circles on one line on the T-shirt page.",
+    "Keep the two buttons level in every row of product cards, even when one name is longer.",
+    "Put the three guarantee points at the pay step.",
+    "Use fewer fonts than the five proposed, and check the heavy headline lettering on wedding and baby pages.",
+    "Test the bars fixed to the bottom of the screen on real iPhones and Samsung phones, with the keyboard open.",
+    "Do not show \"pay\" on the button or the three payment choices until payment really works.",
+    "Tighten the loose gaps in product cards and the half-empty banner on computers.",
+    "Check the pages that were not drawn, such as photo prints, kids' books and the guarantee page."
+  ],
+  "ownerMustDecide": [
+    "How and when the money is really collected; nothing on the site takes a payment today, and no design can settle that.",
+    "Black buttons with magenta used only as marks, which retires the orange-red.",
+    "On phones, a short header with a bar at the bottom instead of the row of menu buttons you accepted on 26 Nov.",
+    "Moving \"how it works\" below the first products and shortening it on phones; all three designs do this.",
+    "Whether the shop should lead with gifts, as C does; if yes, C becomes the better choice.",
+    "The new wording, such as \"design it yourself\", \"add to cart\" and the words on the pay button.",
+    "Whether products may say \"best seller\" before the shop has sold anything.",
+    "Which occasion leads after Christmas and who sets the dates.",
+    "Whether delivery at 75, free from 1,500 and express at 100 more are final, since they would show on every product page.",
+    "Whether one way to pay should be chosen for the customer in advance."
+  ],
+  "confidence": "Fairly sure that B is first: it leads by about five points and on the two heaviest criteria. Not sure of second place: C and A are half a point apart, and a refusal of the bottom bar or the black buttons, trouble with fixed bars on real phones, or a tight budget would move the pick to A, while a wish to be known as a gift shop would move it to C."
+}
