@@ -95,8 +95,8 @@ test('an order paid in advance waits for the money: not printed or shipped until
 test('the order email tells a customer paying in advance how, where and by when; cash on delivery says nothing new', () => {
   const { payNowText } = require('../src/notify');
   const o = { number: 1004, total: 325, payment: { method: 'wallet', status: 'awaiting', amount: 325, payTo: '01012345678', dueAt: '2026-12-01T10:00:00Z' } };
-  assert.match(payNowText(o, 'ar'), /ادفع .*٣٢٥.* بـفودافون كاش على 01012345678، واكتب رقم الطلب .* مع التحويل/);
-  assert.match(payNowText(o, 'en'), /Please pay EGP\s?325 by Vodafone Cash to 01012345678, with your order number/);
+  assert.match(payNowText(o, 'ar'), /حوّل .*٣٢٥.* على فودافون كاش 01012345678، واكتب رقم الطلب .* مع التحويل/);
+  assert.match(payNowText(o, 'en'), /Send EGP\s?325 by Vodafone Cash to 01012345678, and write your order number/);
   assert.strictEqual(payNowText({ ...o, payment: { ...o.payment, status: 'paid' } }, 'en'), '');
   assert.strictEqual(payNowText({ ...o, payment: { method: 'cod', status: 'pending' } }, 'en'), '');
 });
