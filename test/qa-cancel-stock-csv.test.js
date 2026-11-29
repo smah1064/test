@@ -47,10 +47,10 @@ async function design(productId = 'tote') {
   }
   return (await fetch(`${base}/api/designs/${c.id}/complete`, { method: 'POST', headers: { 'x-upload-token': c.uploadToken } })).json();
 }
-async function order(productId) {
+async function order(productId, extra = {}) {
   const d = await design(productId);
-  const q = await (await post('/api/cart/quote', { designIds: [d.id] })).json();
-  const r = await post('/api/orders', { customer: CUSTOMER, designIds: [d.id], expectedTotal: q.total, payWith: 'wallet' });
+  const q = await (await post('/api/cart/quote', { designIds: [d.id], ...extra })).json();
+  const r = await post('/api/orders', { customer: CUSTOMER, designIds: [d.id], expectedTotal: q.total, payWith: 'wallet', ...extra });
   assert.strictEqual(r.status, 201, await r.clone().text());
   return r.json();
 }
@@ -97,6 +97,25 @@ test('an unpaid order whose job is still in Review is in the "waiting for paymen
   fs.writeFileSync(path.join(dataDir, 'db.json'), JSON.stringify(db));
   const q = await (await admin('GET', '/api/admin/queue')).json();
   assert.ok(q.awaitingPayment.some((i) => i.orderId === o.id && i.status === 'review'));
+});
+
+test('a cancelled order gives its coupon use back; bringing it back needs room in the coupon (owner\'s yes, 29 Nov)', async () => {
+  const mk = await admin('POST', '/api/admin/coupons', { code: 'ONCE10', type: 'percent', value: 10, perCustomer: 1 });
+  assert.strictEqual(mk.status, 201, await mk.clone().text());
+  const a = await order('tote', { couponCode: 'ONCE10', phone: CUSTOMER.phone });
+  assert.ok(a.discount > 0);
+  const row = async () => (await (await admin('GET', '/api/admin/coupons')).json()).coupons.find((c) => c.code === 'ONCE10');
+  assert.strictEqual((await row()).uses, 1);
+  assert.strictEqual((await admin('POST', `/api/admin/orders/${a.id}/cancel`, { reason: 'shop cancelled' })).status, 200);
+  assert.strictEqual((await row()).uses, 0, 'given back');
+  assert.strictEqual((await row()).discountGiven, 0);
+  // The same customer orders again with the code: it applies.
+  const b = await order('tote', { couponCode: 'ONCE10', phone: CUSTOMER.phone });
+  assert.ok(b.discount > 0, 'the code works on the replacing order');
+  // The first order can't come back with the use now taken.
+  const back = await admin('POST', `/api/admin/orders/${a.id}/uncancel`, {});
+  assert.strictEqual(back.status, 409);
+  assert.strictEqual((await back.json()).code, 'uncancelCoupon');
 });
 
 test('the library answers ?ids= with only the designs offered (a hidden one is left out, no 404)', async () => {

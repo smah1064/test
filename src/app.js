@@ -5726,6 +5726,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     store.mutate((db) => {
       const o = store.getOrder(order.id);
       if (!o.cancelled) throw new HttpError(409, 'orderNotCancelled');
+      // (Its coupon use was given back: brought back only while the coupon still has room for it. QA #50.)
+      const cp = o.coupon && (db.coupons || []).find((x) => (o.coupon.id ? x.id === o.coupon.id : x.code === o.coupon.code));
+      if (cp && cp.maxUses && coupons.usesOf(db.orders, cp) >= cp.maxUses) throw new HttpError(409, 'uncancelCoupon', { code: cp.code });
+      if (cp && cp.perCustomer && o.customer && db.orders.filter((x) => coupons.usedOn(x, cp) && x.customer && x.customer.phone === o.customer.phone).length >= cp.perCustomer) throw new HttpError(409, 'uncancelCoupon', { code: cp.code });
       // (What went back on the shelf is taken again, or the order stays cancelled: QA #50.)
       if (o.cancelled.restocked) stockRetake(db, o.cancelled.restocked, req);
       o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].filter(Boolean).slice(-5);
