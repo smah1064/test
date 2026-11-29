@@ -902,6 +902,7 @@
           </div>
           <div class="pm-ehead-btns">
             ${P.visible && !P.kind ? `<a class="btn btn-sm" href="/product?id=${enc(P.id)}" target="_blank" rel="noopener">${esc(t('pm.viewShop'))}</a>` : ''}
+            ${P.workshopPack && can('files') ? `<button class="btn btn-sm" type="button" data-download="/api/admin/lanterns/${enc(P.id)}/workshop-pack.zip" title="${esc(t('pm.workshopPackHint'))}">⬇ ${esc(t('pm.workshopPack'))}</button>` : ''}
             ${P.kind || P.drinkware || !editing() ? '' : `<button class="btn btn-sm" type="button" data-pm-act="copy" data-id="${esc(P.id)}">${esc(t('pm.copy'))}</button>`}
           </div>
         </div>

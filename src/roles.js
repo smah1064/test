@@ -118,6 +118,7 @@ const ROUTES = {
   'POST /api/admin/items/:itemId/redraw': { perm: 'production', label: L('Redrew a book', 'أعاد رسم كتاب') },
   'PATCH /api/admin/items/:itemId': { perm: 'production', label: L('Job status', 'حالة الشغل') },
   'GET /api/admin/files/:designId/:side': { perm: 'files' },
+  'GET /api/admin/lanterns/:productId/workshop-pack.zip': { perm: 'files' },
   'POST /api/admin/items/:itemId/send': { perm: 'production', label: L('Sent a job to a printing house', 'بعت شغل لمطبعة') },
   // Shelves and printing houses (owner's design, QA #42).
   'POST /api/admin/items/:itemId/house-back': { perm: 'production', label: L('A job came back from the printing house', 'شغل رجع من المطبعة') },

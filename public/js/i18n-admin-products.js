@@ -119,6 +119,9 @@ Object.assign(window.POD_STRINGS, {
   // Edit page
   'pm.backToList': ['All products', 'كل المنتجات'],
   'pm.viewShop': ['View in the shop', 'شوفه على الموقع'],
+  // A lantern's workshop pack without an order (prototypes: #84).
+  'pm.workshopPack': ['Workshop pack (ZIP)', 'ملف الورشة كامل (ZIP)'],
+  'pm.workshopPackHint': ['The cutting drawings, the assembly sheet and the slot test, for a prototype (no name)', 'رسومات القص وورقة التركيب واختبار المجاري، لعينة تجريبية (من غير اسم)'],
   'pm.sections': ['Sections', 'الأقسام'],
   'pm.save': ['Save', 'حفظ'],
   'pm.saving': ['Saving…', 'بيحفظ…'],

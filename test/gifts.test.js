@@ -72,9 +72,13 @@ test('a copy of an item as a surprise: free, queued to be made, hidden from the 
   assert.strictEqual(p.items.length, 1);
   assert.strictEqual(p.gifts, null);
   assert.strictEqual(p.total, o.total);
-  // In production like any job.
+  // In production like any job, with its print files (a gift copy said "ordered" and its files weren't made).
   const q = (await call('/api/admin/queue', 'GET', undefined, as(owner))).json;
   assert.ok(q.waiting.some((x) => x.id === r.json.gift.id && x.gift && x.gift.surprise));
+  for (const fmt of ['png', 'pdf']) {
+    const f = await fetch(`${base}/api/admin/files/${r.json.gift.designId}/front?format=${fmt}`, { headers: as(owner) });
+    assert.strictEqual(f.status, 200, `the gift's ${fmt}: ${f.status}`);
+  }
   // Delivered: there it is, with the message.
   for (const it of [o.items[0].id, r.json.gift.id]) assert.strictEqual((await call(`/api/admin/items/${it}`, 'PATCH', { status: 'printed' }, as(owner))).status, 200);
   assert.strictEqual((await deliver(o)).status, 200);
