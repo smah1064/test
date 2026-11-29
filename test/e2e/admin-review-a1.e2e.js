@@ -149,7 +149,7 @@ test('A3, A5, A7: the order box lists its facts, the opening screen says what ne
     // A5: the opening screen's buttons.
     await page.waitForSelector('#stats .stat-act');
     const labels = await page.$$eval('#stats .stat-act span', (s) => s.map((x) => x.textContent));
-    assert.ok(labels.includes('Waiting for your review') && labels.includes('Orders ready to ship') && labels.includes('Orders waiting for an item') && labels.includes('To print'), JSON.stringify(labels));
+    assert.ok(labels.includes('Waiting for your review') && labels.includes('Orders ready to ship') && labels.includes('Orders waiting for an item') && labels.includes('Waiting'), JSON.stringify(labels));
     // A3: the box has the products, the address and the phone.
     await page.click('[data-tab="orders"]');
     await page.fill('#of-q', o.number);

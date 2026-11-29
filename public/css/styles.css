@@ -2352,3 +2352,7 @@ dialog.pack-list h2 { margin: 0 0 4px; font-size: 20px; } .pack-to { margin: 10p
   body.printing-pack dialog.pack-list::backdrop { display: none; }
   body.printing-pack .pack-btns { display: none; }
 }
+/* The kind of job on each queue row (QA #4): which machine it goes to. */
+.pill.proc-tag { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
+.pill.proc-engrave, .pill.proc-lasercut, .pill.proc-cnc { background: #fdf3e7; color: #8a4b0f; border-color: #f0d2a8; }
+.pill.proc-embroidery { background: #fdeef5; color: #9d174d; border-color: #f5c2d8; }

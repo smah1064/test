@@ -936,6 +936,15 @@
 
   // Items whose details are open in the waiting list (kept across refreshes).
   const open = new Set();
+  /**
+   * What kind of job it is, now the buttons say "Start" and "Done" for all (owner's yes, 29 Nov: QA #4): print,
+   * engraving, laser cut, CNC or embroidery, so the team still sees which machine it goes to.
+   */
+  function procTag(item) {
+    if (item.kind === 'blank') return '';
+    const p = item.method === 'embroidery' || item.process === 'embroidery' ? 'embroidery' : ['engrave', 'lasercut', 'cnc'].includes(item.process) ? item.process : 'print';
+    return ` <span class="pill proc-tag proc-${p}">${esc(t('proc.' + p))}</span>`;
+  }
   // ---------- Keeping an order's items together (owner's design, 28 Nov: QA #42) ----------
   /** The order's progress and its shelf, beside the status on every row. */
   function orderTag(item) {
@@ -1073,7 +1082,7 @@
       <div class="card now-printing">
         <div class="previews">${item.sides.map((s) => `<img src="${esc(s.previewUrl)}" alt="${esc(tr(s.name))}" data-zoom="${esc(JSON.stringify([s.previewUrl]))}">`).join('')}</div>
         <div>
-          ${pill(item.status)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          ${pill(item.status)}${procTag(item)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
           ${houseLine(item)}
           ${spec(item)}
           ${importInfo(item)}
@@ -1171,7 +1180,7 @@
       <div class="card queue-row ${isOpen ? 'is-open' : ''}">
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
-          <strong>${esc(tr(item.productName))}</strong> ${pill(item.status)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
+          <strong>${esc(tr(item.productName))}</strong> ${pill(item.status)}${procTag(item)}${orderTag(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
           ${houseLine(item)}
           <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}

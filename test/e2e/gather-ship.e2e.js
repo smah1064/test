@@ -71,6 +71,9 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     const row = page.locator('#up-next .queue-row', { has: page.locator(`[data-item="${big.items[0].id}"]`) });
     await row.waitFor();
     assert.match(await row.textContent(), /Order \d+: 0 of 2 finished/);
+    // The kind of job beside its status, now the buttons say "Start" / "Done" (QA #4).
+    assert.strictEqual(await row.locator('.pill.proc-tag.proc-print').textContent(), 'Print');
+    assert.match(await row.locator(`[data-item="${big.items[0].id}"][data-status]`).textContent(), /^Start$/);
     assert.match(await page.locator('#up-next .queue-row', { has: page.locator(`[data-item="${one.items[0].id}"]`) }).textContent(), /One item: ships as soon as it is finished/);
     // Finished from the press: the line names the shelf and how far the order is.
     await asOwner(`/api/admin/items/${big.items[0].id}`, 'PATCH', { status: 'printing' });
