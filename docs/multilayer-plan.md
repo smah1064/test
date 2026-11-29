@@ -937,6 +937,29 @@ of step 2. Each step leaves the site working if the next one is never built.
   (`test/e2e/calligraphy-raised.e2e.js` stays green).
 - Done when: e2e passes on desktop and with the `Pixel 7` device profile.
 
+> **Step 4 done (29 Nov 2026):** `public/js/preview3d.js` (`layerMats`, `shadowDecal`, `flatLayer`, `frameBars`,
+> `loadLayers`, `buildLayered`; `designOutline(crop, wIn, maxPx = 600, simplify = 1)`; `buildLaser` and `mount`
+> take `options` and `sizeId`), `public/js/preview.js`, `test/e2e/preview3d-layered.e2e.js` (14 tests, desktop and
+> Pixel 7). What callers pass:
+>
+> - **`POD_PREVIEW.open({ ..., options, sizeId })`**: `options` = the chosen option ids (`{ l2: 'navy', frame:
+>   'none' }`, values may be `{ id }`); `sizeId` so the back board gets its thickness for that size (without it the
+>   3D view guesses the size from the print scale). The editor does not pass them yet (main chat, E9).
+> - **`sides[i].layers`**: `{ layerId: canvas }` (the list `[{ id, crop }]` of E9 is accepted too), one canvas per
+>   used cut or engrave layer, all the same pixel size, covering the trim area; only alpha matters on cut layers.
+> - **`POD_PREVIEW.renderRealistic(product, entry, sel)`**: `sel = { colorId, sizeId, options }`; with
+>   `entry.layers` on a layered product the 2D picture draws the layers in their colours, with each layer's rim
+>   (per panel, following the back board's shape) and a small shadow.
+> - Meshes carry `userData`: `kind` (`sheet`, `flat`, `shadow`, `frame`, `engrave`, `panel`), `layer`, `panel`,
+>   `layerKind`, `hex`, `look`.
+>
+> Differences from the plan: the shadow under a layer is drawn a little larger than true (a real 3 mm step is
+> almost invisible at 256 to 512 px); very pale paint is toned down slightly so it does not burn out under the
+> lights; the 2D view loads `layers.js` itself when the page has not. Not measured: build time on a real phone
+> (only the Pixel 7 emulation, under 3 s). **Open point for step 11:** the cart and order pictures are the plain
+> composite, which has no rims; the simplest fix is for the first product's art to draw its own border
+> (`rimMm: 0`), so every picture agrees.
+
 ### Step 5. Ready designs carry layers  (CNC chat; shared files, tell main chat)
 
 - Files: `src/library-dsl.js` (document `layer`, `lock`; `D` passes `options` through), `public/js/templates.js`

@@ -103,6 +103,11 @@ function setProduct() {
   // Three panels 30 cm wide, 5 cm apart: 100 × 60 cm in all (5:3), as fractions of the print area.
   const area = { x: 50, y: 150, w: 400, h: 240 };
   const frames = { '30x60': 450, '40x80': 650 };
+  const panels = [
+    { x: 0, y: 0, w: 0.3, h: 1 },
+    { x: 0.35, y: 0, w: 0.3, h: 1 },
+    { x: 0.7, y: 0, w: 0.3, h: 1 },
+  ];
   return finish({
     id: 'mlset',
     category: 'home',
@@ -122,7 +127,8 @@ function setProduct() {
     sides: [{
       id: 'front',
       name: t('Front', 'الأمام'),
-      svg: sv(WALL('#e9e4dc') + shadowRect(area.x, area.y, area.w, area.h, 4) + `<rect x="${area.x}" y="${area.y}" width="${area.w}" height="${area.h}" rx="4" fill="{{C}}" stroke="{{L}}" stroke-width="2"/>`),
+      // One board per panel, so the wall shows in the gaps between them (as a real set's drawing would).
+      svg: sv(WALL('#e9e4dc') + panels.map((q) => board({ x: area.x + q.x * area.w, y: area.y + q.y * area.h, w: q.w * area.w, h: q.h * area.h })).join('')),
       printArea: { ...area },
       printWidthIn: cmIn(100),
     }],
@@ -133,11 +139,7 @@ function setProduct() {
         { id: 'l1', kind: 'backing', name: t('Back board', 'لوح الخلفية'), from: 'color', cut: 'rect', thicknessMm: 3, accepts: [] },
         { id: 'l2', kind: 'cut', name: t('Motif', 'الرسمة'), from: 'option', option: 'l2', pieces: 'many', accepts: ['text'], default: true },
       ],
-      panels: [
-        { x: 0, y: 0, w: 0.3, h: 1 },
-        { x: 0.35, y: 0, w: 0.3, h: 1 },
-        { x: 0.7, y: 0, w: 0.3, h: 1 },
-      ],
+      panels: panels.map((q) => ({ ...q })),
     },
     model: { type: 'layered', material: 'laser', frame: { ...FRAME_MODEL }, gapIn: 2 },
   }, { '40x80': Math.round((4 / 3) * 10000) / 10000 });
