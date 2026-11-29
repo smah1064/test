@@ -17,12 +17,14 @@ node scripts/lantern-drawings.js --thickness 3 --slot 3.1 --kerf 0.15
 | `--slot` | 3.1 | drawn width of every slot (tab-and-slot joints, half-laps, slot lengths = tab + (slot − thickness)) |
 | `--kerf` | 0.15 | finger joints are drawn kerf-compensated; lattice webs are drawn web + kerf |
 | `--web` | 3 | narrowest lattice web after cutting (never below 2.5) |
-| `--led-dia` / `--led-height` | 40 / 20 | the LED tea light: pocket Ø = dia + 1, bayonet hatch Ø = dia + 10 |
+| `--led-dia` / `--led-height` | 40 / 20 | the LED tea light: pocket Ø = dia + 1, bayonet hatch Ø = dia + 10 (not used by the Mihrab Lantern: its candle is Ø50 × 75, set in the script) |
 | `--out` | docs/lanterns | where the files go |
 
 Material: 3 mm plywood (birch/poplar) preferred, 3 mm MDF also works. The arch overlay and the plaques read best in a
 lighter ply than the walls. The Mashrabiya Lantern also uses gold mirror acrylic 2 mm (base strips, plaque
-backing, crescent layers): its wood parts are painted sage green after cutting and before gluing.
+backing, crescent layers): its wood parts are painted sage green after cutting and before gluing. The Mihrab Lantern uses silver mirror
+acrylic 2 mm (the two crescent layers) and a wooden ball that is not laser-cut; its wood is painted warm white after
+cutting and before gluing.
 
 ## Files
 
@@ -34,6 +36,10 @@ backing, crescent layers): its wood parts are painted sage green after cutting a
 | `mashrabiyalantern-body.svg` / `.dxf` | every wood part of one Mashrabiya Lantern (sheet 600 × 748 mm), the drum strip with its "TEST FIRST: bend" mark and the alternative stacked-ring drum |
 | `mashrabiyalantern-acrylic.svg` / `.dxf` | the 8 gold mirror acrylic 2 mm parts (4 base strips, plaque backing, 3 crescent layers), cut separately (sheet 420 × 208 mm) |
 | `mashrabiyalantern-assembly.svg` | front view with the overall size, base section with the LED, the bayonet hatch from below, the dome stacking order, LED steps and assembly order (EN + AR) |
+| `mihrablantern-body.svg` / `.dxf` | every wood part of one Mihrab Lantern (17 parts, sheet 600 × 503 mm): 4 walls with an arch each, plaque, roof, base plate, skirts, rings, 2 mosque shapes and their braces |
+| `mihrablantern-acrylic.svg` / `.dxf` | the 2 silver mirror acrylic 2 mm parts (two crescent layers with the star), cut separately (sheet 420 × 125 mm) |
+| `mihrablantern-ball.svg` | NOT A LASER PART: dimension drawing of the Ø70 wooden ball (band, Ø4 hole, Ø24 flat, table of the carved stars and crescents), NOTES and SCORE only |
+| `mihrablantern-assembly.svg` | front view with the overall size, the candle in the arch, the roof from above, the stack order, how the candle is switched on and assembly order (EN + AR); no hatch, no hanging |
 | `slot-fit-test.svg` / `.dxf` | cut this first: a strip with slots 2.8 … 3.4 mm (labels scored), a matching 10 mm tab and a finger-joint pair |
 | `lanterns.json` | the numbers below, for the shop's product data |
 
@@ -45,14 +51,14 @@ R12 ASCII (AC1009), mm (`$INSUNITS` 4), closed POLYLINEs. Each body is laid out 
 
 ## Sizes
 
-| | Family Fanous | Arabesque Arch | Mashrabiya |
-|---|---|---|---|
-| Overall W × D × H (feet to top of ring) | **134 × 134 × 300 mm** | **142 × 142 × 300 mm** | **100 × 100 × 300 mm** (gold base to crescent tip) |
-| Body (walls) | 116 × 116 × 194 | 122 × 122 × 188 | 90 × 90 × 176 |
-| Base / cap / dome / collar / ring | 24 / 3 / 46 / 3 / Ø26 | 26 / 6 / 52 / 3 / Ø22 | base 17 / lid 3 / plain rings 6 / drum 15 / onion 33 (11 rings) / pin 6 / crescent 44 |
-| Plaque | scalloped, 96 × 133, crescent and star engraved | cusped, 85 × 70, two florets engraved | eight-lobed, Ø62 wood on a Ø68 gold acrylic backing |
-| **Blank name area** | **65 × 45 mm** (under the crescent, 62 mm from the plaque top; 1–2 lines) | **68 × 20 mm** (between the florets, 25 mm from the plate top; 1 line) | **44 × 30 mm** (centred on the plaque; 1–2 lines) |
-| Parts | 36 | 39 | 37 wood (incl. 4 alternative drum parts) + 8 gold acrylic |
+| | Family Fanous | Arabesque Arch | Mashrabiya | Mihrab |
+|---|---|---|---|---|
+| Overall W × D × H (feet to top of ring) | **134 × 134 × 300 mm** | **142 × 142 × 300 mm** | **100 × 100 × 300 mm** (gold base to crescent tip) | **140 × 140 × 300 mm** (roof is the widest; feet to crescent tip) |
+| Body (walls) | 116 × 116 × 194 | 122 × 122 × 188 | 90 × 90 × 176 | 130 × 130 × 150 |
+| Base / cap / dome / collar / ring | 24 / 3 / 46 / 3 / Ø26 | 26 / 6 / 52 / 3 / Ø22 | base 17 / lid 3 / plain rings 6 / drum 15 / onion 33 (11 rings) / pin 6 / crescent 44 | base 22 / roof 3 / ball ring 3 / ball 67.88 (not laser) / rod 9.12 / crescent 45 |
+| Plaque | scalloped, 96 × 133, crescent and star engraved | cusped, 85 × 70, two florets engraved | eight-lobed, Ø62 wood on a Ø68 gold acrylic backing | bracket ends, 86 × 26, scored border 2 mm inside |
+| **Blank name area** | **65 × 45 mm** (under the crescent, 62 mm from the plaque top; 1–2 lines) | **68 × 20 mm** (between the florets, 25 mm from the plate top; 1 line) | **44 × 30 mm** (centred on the plaque; 1–2 lines) | **70 × 16 mm** (centred on the plaque; 1 line) |
+| Parts | 36 | 39 | 37 wood (incl. 4 alternative drum parts) + 8 gold acrylic | 17 wood (the 2 braces and the 2 mosque shapes included) + 2 silver acrylic + 1 bought ball |
 
 Proportions are measured on the approved mockups (front face, perspective allowed for) and scaled to 300 mm.
 
@@ -83,6 +89,16 @@ Proportions are measured on the approved mockups (front face, perspective allowe
   Ø3 pin (brass rod or wooden dowel, 47 mm) that carries the crescent (3 glued layers of gold acrylic, 44 mm, foot slot on the pin). If the
   strip does not bend, the alternative drum (3 plain rings + 28 loose segments) takes its place. Bought: pin, tassel with
   cord, 2 wooden beads. Paint the wood sage green after cutting and before gluing.
+- **Mihrab Lantern** (wide and low, 130 × 130 × 150 mm body, 140 mm roof): four walls finger-jointed at the corners, tabs into the base plate and the roof. Each wall has
+  a pointed arch 66 mm wide (100 mm tall; the front one 93.4 mm, its point lowered 6.6 mm to make room for the
+  plaque), a bottom rail of 12 mm, a solid band of 6 mm round the arch and a 8 mm frame; the rest is a star lattice (eight-point stars and crosses, 16 mm cells, webs 3 mm).
+  The base plate is 4 mm wider than the body all round on a plain skirt box with the feet at the corners (no tabs, glued under the plate); a thin ring (Ø52 inside) keeps
+  the candle centred. The light is a bought battery LED pillar candle (about Ø50 × 75): it goes in and out through any arch, over the rail. There is no hatch and no hanging ring. The name plaque
+  (86 × 26, bracket ends, blank area 70 × 16 mm) is glued on a solid pad above the front arch (blue score outline). The roof (5 mm overhang) has slots for the two mosque shapes
+  (60 mm wide, onion dome with a lattice, a row of small arched windows; the left one front left, the right one back right, the right one carries a slim crescent on its tip), each held at 90° by its own triangle brace
+  (a tab into the roof and a tab through the plinth), a Ø30 / Ø20 ring at the centre for the ball, a Ø4 rod hole and a Ø3.5 cord hole at the front right for the tassel. The ball (Ø70, Ø4 hole, Ø24 flat)
+  is not laser-cut: see `mihrablantern-ball.svg`. A Ø4 rod goes through the roof and the ball and carries the crescent (2 glued layers of silver mirror acrylic, 45 mm, with a small star in the horns, foot slot on the rod).
+  Bought: candle, rod (91 mm), ball, tassel with cord. Paint the wood warm white after cutting and before gluing.
 
 ## To confirm in the workshop before production
 
@@ -99,6 +115,10 @@ Proportions are measured on the approved mockups (front face, perspective allowe
    may help). If not, build the drum from the alternative stacked rings.
 8. **Gold acrylic thickness**: measure the real 2 mm mirror acrylic (the strips cover skirt + plate edge, 17 mm) and cut a test piece for the laser settings.
 9. **Onion rings**: sand the glued stack smooth (it is stepped by one sheet thickness per ring) before painting.
+10. **Mihrab candle**: buy the battery LED pillar candle first and measure it (diameter, height, where the switch is). The arches are 66 mm wide (candle + 10 mm = 60) and 93.4–100 mm tall; it must lift over the 12 mm rail and clear the arch. Set the ring (Ø52) to the real diameter plus about 2 mm.
+11. **Mihrab ball**: who makes it (CNC in two halves, or a bought wooden ball), its real diameter and hole (Ø70 and Ø4 on the drawing), and that the Ø24 flat sits steady on the Ø30 / Ø20 ring. If a bought ball has no flat, grind one.
+12. **Mihrab mosque shapes**: do they stand square on their two tabs and brace (check with a square)? The 4 mm neck under the right crescent must not snap.
+13. **Silver acrylic**: measure the real 2 mm mirror acrylic, cut a test piece, and check the rod (Ø4) fits the 4.2 mm foot slot of the two glued layers.
 
 ## Per-order engraving (unchanged workflow)
 

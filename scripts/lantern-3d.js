@@ -58,8 +58,8 @@ function lanternData(id) {
 }
 
 function build() {
-  // (The Mashrabiya Lantern has no 3D file yet: its dome and gold parts need their own builder; its 3D tab is off.)
-  return Object.keys(L.MODELS).filter((id) => L.MODELS[id].style !== 'mashrabiya').map((id) => [id, JSON.stringify(lanternData(id))]);
+  // (The Mashrabiya and Mihrab Lanterns have no 3D file yet: their domes, balls and acrylic parts need their own builder; their 3D tab is off.)
+  return Object.keys(L.MODELS).filter((id) => !['mashrabiya', 'mihrab'].includes(L.MODELS[id].style)).map((id) => [id, JSON.stringify(lanternData(id))]);
 }
 
 if (require.main === module) {

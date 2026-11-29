@@ -128,6 +128,32 @@ const MODELS = {
       crescentH: 44, minStem: 2,
     },
   },
+  // Mihrab Lantern: wide and low, a pointed arch in every wall for a battery LED pillar candle, two mosque shapes and a
+  // Ø70 wooden ball (not a laser part) on the roof; wood (warm white) + silver mirror acrylic. Built by buildMihrab().
+  mihrablantern: {
+    id: 'mihrablantern',
+    title: 'Mihrab Lantern',
+    titleAr: 'فانوس المحراب',
+    style: 'mihrab',
+    H: 300,
+    W: 130, // body, outside of the walls
+    bodyH: 150,
+    acrylicT: 2, // silver mirror acrylic (the two crescent layers)
+    base: { skirtH: 19, plateOv: 4, skirtInset: 3, footL: 18, footH: 7 }, // plate 4 mm wider than the body all round, plain skirt with feet
+    candle: { dia: 50, height: 75, ringID: 52, ringW: 4 }, // bought battery LED pillar candle; locating ring on the base plate
+    walls: { frame: 8, period: 16, archHalfW: 33, archBand: 6, rail: 12, openH: 100, padMargin: 2.5, plaqueTop: 10, minArchW: 62 },
+    plaque: { w: 86, h: 26, nameW: 70, nameH: 16, border: 2 },
+    roof: { ov: 5, cordHole: 3.5, cordInset: 12, rodHole: 4 },
+    ring: { od: 30, id: 20 }, // ball locating ring on the roof
+    mosque: {
+      w: 60, h: 80, bodyTop: 44, domeHW: 15, ctrl1: [33, 34], ctrl2: [8, 17], tabW: 10, tabDx: 15,
+      winW: 6.5, winPitch: 10, winCount: 5, winTop: 48, winBot: 60, period: 13, domeMargin: 4, yFront: 18,
+      neckW: 5, neckH: 4, cres: { R: 9.5, d: 3.2, thick: 4.6 },
+      braceL: 22, braceH: 28, braceU0: 6, braceU1: 16, braceV0: 5, braceV1: 15, // brace triangle: foot tab along u, edge tab along v
+    },
+    ball: { dia: 70, hole: 4, flat: 24, bandH: 5, bandProud: 1, deco: 8, decoDepth: 1 },
+    crescent: { h: 45, R: 24, d: 6, thick: 8.6, starR: 7.5, starGap: 7, bridge: 3.5, foot: 9, footW: 10, slotW: 4.2, slotD: 8, minStem: 2 },
+  },
 };
 
 // ---------------------------------------------------------------------------------------------- geometry helpers
@@ -1245,6 +1271,539 @@ function mashSummary(L, model, p, lay, acrLay, wood, acrParts) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------- Mihrab Lantern
+// Wide, low square lantern, 300 mm tall: four walls with a pointed arch each (a battery LED pillar candle goes in and
+// out through the arch), a star lattice round the arch, a name plaque above the front arch, a flat roof with two
+// mosque shapes standing in slots, a Ø70 wooden ball (NOT a laser part, see mihrablantern-ball.svg) on a locating ring,
+// a Ø4 rod and a silver mirror acrylic crescent (two layers). Wood is painted warm white after cutting and before
+// gluing. No twist-lock hatch and no hanging ring. Every size is a named value in MODELS.mihrablantern; the sheet
+// thickness only changes the stack, the visible rod under the crescent takes up the difference (height stays 300).
+
+/** Plaque with bracket-shaped (scalloped) ends: w × h, x centred on 0, y from 0 at the top. */
+function bracketPlaque(w, h) {
+  const a = w / 2; const r = [[a - 10, 0]];
+  r.push(...cubic([a - 10, 0], [a - 4, 0], [a, 1.5], [a, 7], 10).slice(1));
+  r.push(...quad([a, 7], [a - 5, h * 0.36], [a - 3.5, h / 2], 10).slice(1));
+  r.push(...quad([a - 3.5, h / 2], [a - 5, h * 0.64], [a, h - 7], 10).slice(1));
+  r.push(...cubic([a, h - 7], [a, h - 1.5], [a - 4, h], [a - 10, h], 10).slice(1));
+  const l = r.slice().reverse().map(([x, y]) => [-x, y]);
+  return dedupe([...r, ...l]);
+}
+/**
+ * A crescent (horns up, centre 0,0) split where its bottom meets a neck or foot: `head` runs from the right horn tip
+ * down to the right edge of the neck, `tail` from the left edge of the neck round to the right horn tip again.
+ * With `star` a five-point star (radius sR, bridge bw wide) is joined to the inner arc, so it is one piece.
+ */
+function crescentRing(R, r, d, neckW, star = null) {
+  const pts = crescent(0, 0, R, 0, -d, r);
+  let k = 0; while (k < pts.length && Math.abs(Math.hypot(pts[k][0], pts[k][1]) - R) < 1e-4) k++;
+  const outer = pts.slice(0, k); let inner = pts.slice(k);
+  const hw = neckW / 2; const yE = Math.sqrt(R * R - hw * hw);
+  const run = (q) => q[1] > 0 && Math.abs(q[0]) <= hw;
+  const i0 = outer.findIndex(run); let i1 = -1; outer.forEach((q, i) => { if (run(q)) i1 = i; });
+  if (star) {
+    const bw = star.bw; const sR = star.R; const sc = [0, -d + r - star.gap - 0.809 * sR]; const sp = star5(sc[0], sc[1], sR, sR * 0.4); // the star sits low between the horns, a short bridge to the inner arc
+    const run2 = (q) => Math.abs(q[0]) <= bw / 2;
+    const j0 = inner.findIndex(run2); let j1 = -1; inner.forEach((q, i) => { if (run2(q)) j1 = i; });
+    const yIn = -d + Math.sqrt(r * r - (bw / 2) * (bw / 2));
+    const k5 = sp[5]; const k6 = sp[6]; const k4 = sp[4];
+    const onEdge = (a, b) => { const u = (bw / 2) / Math.abs(b[0] - a[0]); return [a[0] + (b[0] > a[0] ? 1 : -1) * (bw / 2), a[1] + u * (b[1] - a[1])]; };
+    const pl = onEdge(k5, k6); const pr = onEdge(k5, k4);
+    const mid = [[-bw / 2, yIn], pl, sp[6], sp[7], sp[8], sp[9], sp[0], sp[1], sp[2], sp[3], sp[4], pr, [bw / 2, yIn]];
+    inner = [...inner.slice(0, j0), ...mid, ...inner.slice(j1 + 1)];
+  }
+  return { head: [...outer.slice(0, i0), [hw, yE]], tail: [[-hw, yE], ...outer.slice(i1 + 1), ...inner], yE };
+}
+
+/** The mosque outline pieces (x ≥ 0 profile, y down from the dome tip): dome base → tip, truncated at half-width tipHW. */
+function mosqueProfile(MQ, tipHW) {
+  const P = cubic([MQ.domeHW, MQ.bodyTop], MQ.ctrl1, MQ.ctrl2, [0, 0], 48);
+  if (!tipHW) return P;
+  const out = [];
+  for (let i = 0; i < P.length; i++) {
+    if (P[i][0] >= tipHW) { out.push(P[i]); continue; }
+    const a = P[i - 1]; const b = P[i]; const u = (a[0] - tipHW) / (a[0] - b[0]);
+    out.push([tipHW, a[1] + u * (b[1] - a[1])]); break;
+  }
+  return out;
+}
+
+function buildMihrab(model, p) {
+  const t = p.thickness; const W = model.W; const Hb = model.bodyH; const B = model.base; const WL = model.walls;
+  const PQ = model.plaque; const RF = model.roof; const RG = model.ring; const MQ = model.mosque; const BL = model.ball; const CR = model.crescent;
+  const at = model.acrylicT; const webDrawn = p.web + p.kerf;
+  const parts = [];
+  const acr = (id, label, outline) => part(id, label, outline, { material: 'acrylic' });
+  const tabW = 16; const tabXs = [W / 4, (3 * W) / 4];
+  const nF = Math.max(5, 2 * Math.round(Hb / 22 / 2) + 1);
+  const plateW = W + 2 * B.plateOv; const skirtW = plateW - 2 * B.skirtInset; const S = W + 2 * RF.ov;
+
+  // --- stack heights (z up from the table): base, body, roof, locating ring, ball, visible rod, crescent
+  const R = BL.dia / 2; const flatH = Math.sqrt(R * R - (BL.flat / 2) * (BL.flat / 2)); const ballH = R + flatH;
+  const zPlate = B.skirtH; const zBaseTop = zPlate + t; const zBodyTop = zBaseTop + Hb; const zRoofTop = zBodyTop + t; const zRingTop = zRoofTop + t;
+  const zBallTop = zRingTop + ballH;
+  const stem = model.H - zBallTop - CR.h;
+  if (stem < CR.minStem) throw new Error(`${model.id}: no room for the rod under the crescent with thickness ${t}`);
+  const rodLen = Math.round((zBallTop + stem + CR.slotD - zBodyTop) * 10) / 10;
+  const Z = { zPlateBottom: zPlate, zBaseTop, zBodyTop, zRoofTop, zRingTop, zBallTop, zCrescent: zBallTop + stem };
+
+  // --- arch: half-width A, solid band round it, bottom rail; the front arch point is lowered if the plaque needs the room
+  const cx = W / 2; const A = WL.archHalfW; const band = WL.archBand; const floorY = Hb - WL.rail;
+  const apexIn = bboxOf([archCurveOffset(cx, 0, A, 0)]).y0; const bandApex = apexIn - bboxOf([archCurveOffset(cx, 0, A, -band)]).y0;
+  const padBottom = WL.plaqueTop + PQ.h + WL.padMargin;
+  const apexSide = floorY - WL.openH; const apexFront = Math.max(apexSide, Math.round((padBottom + bandApex) * 10) / 10);
+  const archOf = (apex) => { const ys = apex - apexIn; return { apex, ys, openH: floorY - apex, curve: archCurveOffset(cx, ys, A, 0), outer: archCurveOffset(cx, ys, A, -band) }; };
+  const archSide = archOf(apexSide); const archFront = archOf(apexFront);
+
+  // --- plaque (bracket ends, score border 2 mm inside) and the blank name area, centred
+  const plaqueOut = bracketPlaque(PQ.w, PQ.h);
+  const nameArea = { x: -PQ.nameW / 2, y: (PQ.h - PQ.nameH) / 2, w: PQ.nameW, h: PQ.nameH };
+  const plaqueAt = tr(plaqueOut, cx, WL.plaqueTop);
+
+  // --- walls: plain frame, solid band round the arch, star lattice (eight-point stars and crosses) in between
+  const walls = [
+    { id: 'front', label: 'Wall FRONT (plaque above the arch)', startFull: true },
+    { id: 'back', label: 'Wall BACK', startFull: true },
+    { id: 'left', label: 'Wall LEFT', startFull: false },
+    { id: 'right', label: 'Wall RIGHT', startFull: false },
+  ];
+  for (const w of walls) {
+    const ar = w.id === 'front' ? archFront : archSide; const f = WL.frame; const xr = cx + A + band; const xl = cx - A - band;
+    const win = dedupe([[f, f], [W - f, f], [W - f, Hb - f], [xr, Hb - f], ...ar.outer.slice().reverse(), [xl, Hb - f], [f, Hb - f]]);
+    const strokes = starStrokes(bboxOf([win]), cx, Hb / 2 + WL.period / 2, WL.period);
+    const solids = [];
+    const pt = part(`${model.id}-wall-${w.id}`, w.label, wallOutline({ w: W, h: Hb, t, kerf: p.kerf, n: nF, startFull: w.startFull, tabXs, tabW }));
+    if (w.id === 'front') {
+      solids.push(scalePts(plaqueAt, (PQ.w + 2 * WL.padMargin) / PQ.w, (PQ.h + 2 * WL.padMargin) / PQ.h, cx, WL.plaqueTop + PQ.h / 2));
+      pt.score.push({ pts: plaqueAt, closed: true });
+    }
+    pt.holes = latticeHoles({ res: p.res, strokeW: webDrawn, win, strokes, solids });
+    pt.holes.push([...ar.curve, [cx + A, floorY], [cx - A, floorY]]); // the arch opening
+    parts.push(pt);
+  }
+  // --- plaque (wood): scored border 2 mm inside, blank name area dashed
+  {
+    const pl = part(`${model.id}-plaque`, 'Name plaque (wood, glued on the front wall above the arch)', plaqueOut);
+    pl.score.push({ pts: scalePts(plaqueOut, (PQ.w - 2 * PQ.border) / PQ.w, (PQ.h - 2 * PQ.border) / PQ.h, 0, PQ.h / 2), closed: true });
+    pl.notes.push({ dashed: rect(nameArea.x, nameArea.y, nameArea.w, nameArea.h), text: `name area ${nameArea.w} × ${nameArea.h}` });
+    parts.push(pl);
+  }
+
+  // --- base: top plate (walls tab in), plain skirt boards with feet, a thin locating ring for the candle
+  {
+    const c = plateW / 2; const od = model.candle.ringID + 2 * model.candle.ringW;
+    const pt = part(`${model.id}-base-plate`, 'Base top plate (candle ring goes inside the blue circle)', roundRect(0, 0, plateW, plateW, 2));
+    pt.slots.push(...boxSlots(c, c, W, t, p.slot, tabW));
+    pt.score.push({ pts: circle(c, c, od / 2), closed: true });
+    parts.push(pt);
+    const cr = part(`${model.id}-candle-ring`, `Candle locating ring (on the base plate) Ø${model.candle.ringID} inside`, circle(od / 2, od / 2, od / 2));
+    cr.holes.push(circle(od / 2, od / 2, model.candle.ringID / 2));
+    parts.push(cr);
+  }
+  for (const [k, sf] of [['front', true], ['back', true], ['left', false], ['right', false]]) {
+    parts.push(part(`${model.id}-skirt-${k}`, `Base skirt ${k.toUpperCase()} (plain, feet at the ends, glued under the plate)`, wallOutline({ w: skirtW, h: B.skirtH, t, kerf: p.kerf, n: 3, startFull: sf, tabXs: [], tabW: 0, topTabs: false, bottomTabs: false, feet: { footL: B.footL, footH: B.footH } })));
+  }
+
+  // --- the two mosque shapes: a building with a row of arched windows, an onion dome with a lattice, two tabs
+  const mq = { half: MQ.w / 2, tabs: [MQ.tabDx - MQ.tabW / 2, MQ.tabDx + MQ.tabW / 2] };
+  const slotLen = MQ.tabW + (p.slot - t);
+  const mosque = (key, crescent) => {
+    const prof = mosqueProfile(MQ, crescent ? MQ.neckW / 2 : 0); // base → tip
+    const down = prof.slice().reverse(); // tip → base
+    const hw = mq.half; const yb = MQ.h; const [t0, t1] = mq.tabs;
+    const ledge = [[MQ.domeHW, MQ.bodyTop], [MQ.domeHW + 8, MQ.bodyTop], [hw, MQ.bodyTop + 4.5], [hw, yb]];
+    const bottom = [[t1, yb], [t1, yb + t], [t0, yb + t], [t0, yb], [-t0, yb], [-t0, yb + t], [-t1, yb + t], [-t1, yb], [-hw, yb]];
+    const up = [...ledge.slice(0, -1).reverse().map(([x, y]) => [-x, y])];
+    let ring;
+    let cr = null;
+    if (crescent) {
+      const cs = crescentRing(MQ.cres.R, MQ.cres.R + MQ.cres.d - MQ.cres.thick, MQ.cres.d, MQ.neckW);
+      const yT = down[0][1]; const cy = yT - MQ.neckH - cs.yE; cr = cs;
+      ring = [...cs.head.map(([x, y]) => [x, y + cy]), ...down, ...ledge.slice(1), ...bottom, ...up, ...down.slice().reverse().map(([x, y]) => [-x, y]), ...cs.tail.map(([x, y]) => [x, y + cy])];
+    } else {
+      ring = [...down, ...ledge.slice(1), ...bottom, ...up, ...down.slice(1).reverse().map(([x, y]) => [-x, y])];
+    }
+    const pt = part(`${model.id}-mosque-${key}`, `Mosque shape ${key.toUpperCase()}${crescent ? ' + crescent on its tip' : ''}`, ring);
+    // row of small arched windows through the building, the middle of the plinth stays solid for the brace slot
+    const wA = MQ.winW / 2; const ysW = MQ.winTop + archRise(wA);
+    for (let i = 0; i < MQ.winCount; i++) {
+      const x = (i - (MQ.winCount - 1) / 2) * MQ.winPitch;
+      pt.holes.push(dedupe([...archCurve(x, ysW, wA), [x + wA, MQ.winBot], [x - wA, MQ.winBot]]));
+    }
+    // lattice in the dome: eight-point stars, kept MQ.domeMargin inside the dome edge
+    const domePoly = dedupe([...down, ...down.slice().reverse().map(([x, y]) => [-x, y])]);
+    const rightEdge = []; const leftEdge = [];
+    for (let y = 0; y <= MQ.bodyTop - MQ.domeMargin; y += 0.5) {
+      const h = halfWidthAt(domePoly, y) - MQ.domeMargin;
+      if (!Number.isFinite(h)) continue;
+      if (h >= 3 || rightEdge.length) { rightEdge.push([h, y]); leftEdge.push([-h, y]); }
+    }
+    const dwin = dedupe([...rightEdge, ...leftEdge.reverse()]);
+    pt.holes.push(...latticeHoles({ res: p.res, strokeW: webDrawn, win: dwin, strokes: starStrokes(bboxOf([dwin]), 0, MQ.bodyTop - MQ.domeMargin - MQ.period / 2, MQ.period) }));
+    // slot for the brace: vertical, centred, in the plinth
+    pt.slots.push(rect(-p.slot / 2, yb - MQ.braceV1 - (p.slot - t) / 2, p.slot, MQ.braceV1 - MQ.braceV0 + (p.slot - t)));
+    return { pt, cr };
+  };
+  const mL = mosque('left', false); const mR = mosque('right', true);
+
+  // --- braces: a right triangle behind each mosque shape; tab into the roof and tab through the mosque plinth
+  const brace = (key) => {
+    const L = MQ.braceL; const Hh = MQ.braceH; const [u0, u1] = [MQ.braceU0, MQ.braceU1]; const [v0, v1] = [MQ.braceV0, MQ.braceV1];
+    const o = [[0, -Hh], [L, 0], [u1, 0], [u1, t], [u0, t], [u0, 0], [0, 0], [0, -v0], [-t, -v0], [-t, -v1], [0, -v1]];
+    return part(`${model.id}-brace-${key}`, `Brace ${key.toUpperCase()} (behind the ${key} mosque shape)`, o);
+  };
+  parts.push(mL.pt, mR.pt, brace('left'), brace('right'));
+
+  // --- roof: walls tab in, mosque and brace slots, rod hole, cord hole at the front right, score ring for the ball ring
+  const mosqueAt = [
+    { key: 'left', x: RF.ov + MQ.w / 2, y: S - MQ.yFront, dir: -1 }, // front left, brace towards the back
+    { key: 'right', x: S - RF.ov - MQ.w / 2, y: MQ.yFront, dir: 1 }, // back right, brace towards the front
+  ];
+  {
+    const c = S / 2;
+    const pt = part(`${model.id}-roof`, 'Roof (cord hole at the front right; ball ring goes inside the blue circle)', roundRect(0, 0, S, S, 1.5));
+    pt.slots.push(...boxSlots(c, c, W, t, p.slot, tabW));
+    const bl = MQ.braceU1 - MQ.braceU0 + (p.slot - t); const bc = (MQ.braceU0 + MQ.braceU1) / 2;
+    for (const m of mosqueAt) {
+      for (const s of [-1, 1]) pt.slots.push(rect(m.x + s * MQ.tabDx - slotLen / 2, m.y - p.slot / 2, slotLen, p.slot));
+      const yc = m.y + m.dir * (t / 2 + bc);
+      pt.slots.push(rect(m.x - p.slot / 2, yc - bl / 2, p.slot, bl));
+    }
+    pt.holes.push(circle(c, c, RF.rodHole / 2), circle(S - RF.cordInset, S - RF.cordInset, RF.cordHole / 2));
+    pt.score.push({ pts: circle(c, c, RG.od / 2), closed: true });
+    parts.push(pt);
+    const br = part(`${model.id}-ball-ring`, `Ball locating ring (glued at the roof centre) Ø${RG.od} / Ø${RG.id}`, circle(RG.od / 2, RG.od / 2, RG.od / 2));
+    br.holes.push(circle(RG.od / 2, RG.od / 2, RG.id / 2));
+    parts.push(br);
+  }
+
+  // --- crescent with a small star inside its horns: silver mirror acrylic, two layers glued together
+  const sc0 = CR.h - CR.foot; // crescent body height without the foot
+  const rawC = { R: CR.R, d: CR.d, r: CR.R + CR.d - CR.thick };
+  const aTip = (rawC.R * rawC.R - rawC.r * rawC.r + rawC.d * rawC.d) / (2 * rawC.d); const sk = sc0 / (rawC.R + aTip);
+  const cs = crescentRing(rawC.R * sk, rawC.r * sk, rawC.d * sk, CR.footW, { R: CR.starR * sk, bw: CR.bridge, gap: CR.starGap });
+  const yf = rawC.R * sk + CR.foot; const yTop = -aTip * sk;
+  const crOutline = dedupe([...cs.head, [CR.footW / 2, yf], [CR.slotW / 2, yf], [CR.slotW / 2, yf - CR.slotD], [-CR.slotW / 2, yf - CR.slotD], [-CR.slotW / 2, yf], [-CR.footW / 2, yf], ...cs.tail]).map(([x, y]) => [x, y - yTop]);
+  for (let k = 1; k <= 2; k++) parts.push(acr(`${model.id}-crescent-${k}`, `Crescent layer ${k} of 2 (silver mirror acrylic ${at} mm, star in the horns)`, crOutline));
+
+  // --- the wooden ball: not a laser part. Positions of the carved decorations (longitude from the front centre, latitude)
+  const deco = [];
+  for (let i = 0; i < 6; i++) deco.push({ kind: 'crescent', lon: i * 60, lat: 25 });
+  for (let i = 0; i < 6; i++) deco.push({ kind: 'star', lon: 30 + i * 60, lat: -25 });
+  for (let i = 0; i < 5; i++) deco.push({ kind: 'star', lon: i * 72, lat: 58 });
+  for (let i = 0; i < 5; i++) deco.push({ kind: 'star', lon: 36 + i * 72, lat: -52 });
+  let ns = 0; let nc = 0; for (const d of deco) d.id = d.kind === 'star' ? `S${++ns}` : `C${++nc}`;
+
+  const woodN = parts.filter((q) => q.material !== 'acrylic').length; const acrN = parts.length - woodN;
+  const r1 = (v) => Math.round(v * 10) / 10; const r2 = (v) => Math.round(v * 100) / 100;
+  const archW = 2 * A;
+  const titleExtra = [
+    `Overall ${S} × ${S} × ${model.H} mm (W × D × H, feet to the crescent tip) · body ${W} × ${W} × ${Hb} · base ${fx(zBaseTop)} · roof ${t} · ball Ø${BL.dia} (NOT a laser part) · crescent ${CR.h} (acrylic)`,
+    `Name plaque ${PQ.w} × ${PQ.h} mm · blank NAME AREA ${nameArea.w} × ${nameArea.h} mm (dashed, NOTES) · ${woodN} wood parts (${t} mm plywood or MDF) · the ${acrN} silver acrylic parts are in ${model.id}-acrylic.svg / .dxf`,
+    `Paint the wood parts warm white AFTER cutting and BEFORE gluing. Bought: battery LED pillar candle about Ø${model.candle.dia} × ${model.candle.height}; Ø${RF.rodHole} brass rod or wooden dowel, ${rodLen} mm; wooden ball Ø${BL.dia} with a Ø${BL.hole} hole (see ${model.id}-ball.svg); tassel with cord.`,
+    `Arch openings ${archW} mm wide (candle Ø${model.candle.dia} + 10 needs ${model.candle.dia + 10}), ${r1(archSide.openH)} mm tall (front ${r1(archFront.openH)}: its point is lowered for the plaque). Each mosque shape stands in two roof slots and is braced by its triangle at 90°.`,
+  ];
+  const dims = { W: S, D: S, H: model.H, body: { W, D: W, H: Hb }, baseH: zBaseTop, plate: plateW, skirt: skirtW };
+  return { model, parts, Z, dims, plaque: { outline: plaqueOut, nameArea: { w: nameArea.w, h: nameArea.h, y: nameArea.y } }, facets: [], p, stemW: 0,
+    acrylic: true, acrylicT: at, titleExtra, deco,
+    paramLine: `Parameters: thickness ${p.thickness} mm · slot ${p.slot} mm · kerf ${p.kerf} mm · min web ${p.web} mm · candle Ø${model.candle.dia} × ${model.candle.height} mm (arch ${archW} mm wide)`,
+    acrylicInfo: { title: `${model.title} – SILVER MIRROR ACRYLIC ${at} mm – cut separately (${model.titleAr})`, extra: [
+      `Silver mirror acrylic ${at} mm: ${acrN} parts, the two layers of the crescent with its star. The wood parts are in ${model.id}-body.svg / .dxf (different material, other laser settings).`,
+      'Check the real sheet thickness, cut a test piece for the laser settings (protective film on), and keep the mirror side up/down as the workshop prefers. Slot fit is not tested here: the two layers are glued flat.',
+      `Glue the 2 layers together (4 mm); the rod (${rodLen} mm, Ø${RF.rodHole}) goes into the foot slot (${CR.slotW} mm wide, ${CR.slotD} deep).`,
+    ] },
+    raw: { plaqueOut, nameArea, plaqueTop: WL.plaqueTop, crOutline, mqL: mL.pt, mqR: mR.pt, mosqueAt, archSide, archFront, archW, flatH, ballH, rodLen, stem, R, S, plateW, skirtW, woodN, acrN, r1, r2, bandApex, padBottom },
+    rodLen,
+    asm: {
+      en: [
+        'Workshop assembly: 1) cut the slot-fit strip first and set --slot; paint the wood parts warm white after cutting and before gluing (the ball too, or leave it natural);',
+        '2) glue the 4 walls at the finger joints; glue the plaque on the front wall inside the blue outline; 3) glue the 4 skirt boards into a box and under the base plate;',
+        '4) glue the walls into the base plate and glue the candle ring on the plate (blue circle); 5) press the roof onto the wall tabs and glue it;',
+        '6) tabs of the mosque shapes into the roof slots, then each brace (its tab through the mosque plinth, its foot into the roof slot) at 90°; check with a square;',
+        '7) glue the ball ring on the roof (blue circle); push the rod through the roof hole; put the ball on the rod, its flat on the ring; 8) glue the 2 crescent layers, fit the foot slot on the rod;',
+        '9) thread the tassel cord through the roof hole (front right) and knot it under the roof; set the candle in the ring.',
+      ],
+      ar: 'الحيطان الأربعة بتتلزق بالأسنان، والقاعدة والسقف بالألسنة في الشقوق. الجامعين بيقفوا على السقف بالسناد بتاعهم، والكورة على الحلقة، والهلال على السيخ.',
+    },
+    materialNote: `${t} mm ply + ${at} mm silver acrylic` };
+}
+
+/** The decoration glyph (8 mm) projected on a front or rear view of the ball: centre (0,0) = the ball centre. */
+function ballGlyphs(L, viewLon, R) {
+  const out = [];
+  for (const d of L.deco) {
+    const lo = (d.lon - viewLon) * D2R; const la = d.lat * D2R;
+    const cs = Math.cos(lo) * Math.cos(la);
+    if (cs <= 0.15) continue;
+    const gx = R * Math.sin(lo) * Math.cos(la); const gy = -R * Math.sin(la);
+    const g = d.kind === 'star' ? star5(0, 0, 4, 1.6) : crescent(0, 0, 4, 1.3, -0.7, 3.3);
+    out.push({ d, pts: g.map(([x, y]) => [gx + x * Math.max(0.25, cs), gy + y]) });
+  }
+  return out;
+}
+
+/** The ball drawing: NOT a laser part. NOTES and SCORE colours only. */
+function mihrabBallSvg(L) {
+  const { model, p, raw } = L; const BL = model.ball; const R = raw.R; const fH = raw.flatH; const o = []; const sc = [];
+  const SW = 297;
+  const txt = (x, y, s, size = 3.4, extra = '') => o.push(`<text x="${fx(x)}" y="${fx(y)}" font-size="${size}" ${extra}>${esc(s)}</text>`);
+  const ar = (x, y, s, size = 3.8, extra = '') => o.push(`<text x="${fx(x)}" y="${fx(y)}" font-size="${size}" direction="rtl" text-anchor="start" unicode-bidi="embed" ${extra}>${esc(s)}</text>`);
+  o.push(`<rect x="3" y="3" width="${SW - 6}" height="45" fill="#fff6f6" stroke="#c00000" stroke-width="0.4"/>`);
+  txt(8, 11, `${model.title} – wooden ball Ø${BL.dia} (${model.titleAr}) – dimension drawing`, 7, 'font-weight="bold"');
+  txt(8, 18, 'NOT A LASER PART: CNC-carved in two halves or a bought wooden ball', 5, 'font-weight="bold" fill="#c00000"');
+  txt(8, 24, WARN_EN, 4.2, 'font-weight="bold" fill="#c00000"');
+  ar(SW - 8, 30, WARN_AR, 4.6, 'font-weight="bold" fill="#c00000"');
+  txt(8, 36, 'Scale 1:1, units mm. Layers: SCORE blue (carved decoration positions) · NOTES grey (outline, dimensions, table).', 3.2);
+  txt(8, 40.5, 'Nothing here is cut: this sheet is for the carver or the supplier. Paint the ball warm white and the carvings dark.', 3.2);
+  txt(8, 45, `Ball Ø${BL.dia} with a Ø${BL.hole} hole through the vertical axis (the rod goes through it). Its flat sits on the roof ring (Ø${model.ring.od} / Ø${model.ring.id}).`, 3.2);
+  const view = (cxv, cyv, label, viewLon) => {
+    const ell = arc(cxv, cyv, R, Math.atan2(fH, BL.flat / 2), -Math.PI - Math.atan2(fH, BL.flat / 2), 0.3);
+    o.push(`<path d="${dPoly(ell)}" fill="none" stroke="#666" stroke-width="0.35"/>`);
+    // raised band round the middle, 1 mm proud
+    const bh = BL.bandH / 2; const bx = Math.sqrt(R * R - bh * bh);
+    o.push(`<path d="M${fx(cxv - bx)} ${fx(cyv - bh)}H${fx(cxv - R - BL.bandProud)}V${fx(cyv + bh)}H${fx(cxv - bx)}M${fx(cxv + bx)} ${fx(cyv - bh)}H${fx(cxv + R + BL.bandProud)}V${fx(cyv + bh)}H${fx(cxv + bx)}" fill="none" stroke="#666" stroke-width="0.35"/>`);
+    o.push(`<path d="M${fx(cxv - bx)} ${fx(cyv - bh)}H${fx(cxv + bx)}M${fx(cxv - bx)} ${fx(cyv + bh)}H${fx(cxv + bx)}" fill="none" stroke="#999" stroke-width="0.2" stroke-dasharray="1.2 0.8"/>`);
+    // flat at the bottom, hole on the axis
+    o.push(`<path d="M${fx(cxv - BL.flat / 2)} ${fx(cyv + fH)}H${fx(cxv + BL.flat / 2)}" stroke="#666" stroke-width="0.6"/>`);
+    o.push(`<path d="M${fx(cxv - BL.hole / 2)} ${fx(cyv - R)}V${fx(cyv + fH)}M${fx(cxv + BL.hole / 2)} ${fx(cyv - R)}V${fx(cyv + fH)}M${fx(cxv)} ${fx(cyv - R - 4)}V${fx(cyv + R + 4)}" fill="none" stroke="#999" stroke-width="0.2" stroke-dasharray="1.5 1"/>`);
+    for (const g of ballGlyphs(L, viewLon, R)) sc.push(`<path d="${dPoly(tr(g.pts, cxv, cyv))}"/>`);
+    txt(cxv, cyv - R - 8, label, 3.6, 'font-weight="bold" text-anchor="middle"');
+    return [cxv, cyv];
+  };
+  const cy0 = 100;
+  view(55, cy0, 'Front view (longitude 0°)  ·  منظر أمامي', 0);
+  view(150, cy0, 'Rear view (longitude 180°)  ·  منظر خلفي', 180);
+  // dimensions on the front view
+  const dim = (x0, y0, x1, y1, s, extra = '') => { o.push(`<path d="M${fx(x0)} ${fx(y0)}L${fx(x1)} ${fx(y1)}" stroke="#333" stroke-width="0.2"/>`); txt((x0 + x1) / 2, (y0 + y1) / 2 - 1, s, 3, extra); };
+  dim(55 - R, cy0 + R + 12, 55 + R, cy0 + R + 12, `Ø${BL.dia}`, 'text-anchor="middle"');
+  dim(55 - BL.flat / 2, cy0 + fH + 6, 55 + BL.flat / 2, cy0 + fH + 6, `flat Ø${BL.flat}`, 'text-anchor="middle"');
+  txt(55 + R + 4, cy0 - 1.5, `raised band ${BL.bandH} tall, ${BL.bandProud} proud (hides the seam of the two halves)`, 2.8);
+  txt(55 + 4, cy0 - R - 1.5, `Ø${BL.hole} hole on the axis`, 2.8);
+  // axial section at the right
+  const sx = 243; const sy = cy0;
+  const sec = arc(sx, sy, R, Math.atan2(fH, BL.flat / 2), -Math.PI - Math.atan2(fH, BL.flat / 2), 0.3);
+  txt(sx, sy - R - 8, 'Section through the axis  ·  قطاع', 3.6, 'font-weight="bold" text-anchor="middle"');
+  o.push(`<path d="${dPoly(sec)}" fill="#f2f2f2" stroke="#666" stroke-width="0.35"/>`);
+  o.push(`<rect x="${fx(sx - BL.hole / 2)}" y="${fx(sy - R)}" width="${BL.hole}" height="${fx(R + fH)}" fill="#fff" stroke="#666" stroke-width="0.25"/>`);
+  o.push(`<path d="M${fx(sx - R - BL.bandProud)} ${fx(sy - bhOf(BL))}h${fx(BL.bandProud + 1)}M${fx(sx - R - BL.bandProud)} ${fx(sy + bhOf(BL))}h${fx(BL.bandProud + 1)}M${fx(sx + R + BL.bandProud)} ${fx(sy - bhOf(BL))}h${fx(-BL.bandProud - 1)}M${fx(sx + R + BL.bandProud)} ${fx(sy + bhOf(BL))}h${fx(-BL.bandProud - 1)}" stroke="#666" stroke-width="0.3"/>`);
+  o.push(`<path d="M${fx(sx - R - 6)} ${fx(sy)}H${fx(sx + R + 6)}" stroke="#c00000" stroke-width="0.2" stroke-dasharray="2 1"/>`);
+  txt(sx - R, sy + 2.6, 'seam of the two halves (if carved in two)', 2.6);
+  txt(sx, sy + fH + 8, `height flat to top ${fx(Math.round(raw.ballH * 100) / 100)}`, 3, 'text-anchor="middle"');
+  txt(sx, sy + fH + 12, `flat ${fx(Math.round((R - fH) * 100) / 100)} mm below the sphere's bottom`, 2.8, 'text-anchor="middle"');
+  // table of positions
+  let ty = 160;
+  txt(8, ty, `Carved decorations: ${L.deco.filter((d) => d.kind === 'star').length} five-point stars (S) and ${L.deco.filter((d) => d.kind === 'crescent').length} crescents (C), each about ${BL.deco} mm, carved ${BL.decoDepth} mm deep and painted dark.`, 3.2, 'font-weight="bold"');
+  txt(8, ty + 4.5, 'Longitude from the front centre (to the right +), latitude from the equator (up +).', 3.2);
+  ar(SW - 8, ty + 4.5, 'الزخارف: نجوم وهلالات محفورة ١ مم وبتتدهن غامق. الأماكن بزاوية الطول والعرض زي الجدول.', 3.4);
+  ty += 13;
+  txt(8, ty, 'No.', 3.2, 'font-weight="bold"'); txt(26, ty, 'Type', 3.2, 'font-weight="bold"'); txt(46, ty, 'Longitude', 3.2, 'font-weight="bold"'); txt(70, ty, 'Latitude', 3.2, 'font-weight="bold"');
+  L.deco.forEach((d, i) => {
+    const col = Math.floor(i / 8); const row = i % 8; const x0 = 8 + col * 95; const y = ty + 5 + row * 4.6;
+    txt(x0, y, d.id, 3); txt(x0 + 14, y, d.kind === 'star' ? 'star' : 'crescent', 3); txt(x0 + 38, y, `${d.lon}°`, 3); txt(x0 + 60, y, `${d.lat > 0 ? '+' : ''}${d.lat}°`, 3);
+  });
+  const hh = ty + 5 + 8 * 4.6 + 8;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${SW}mm" height="${fx(hh)}mm" viewBox="0 0 ${SW} ${fx(hh)}">
+<title>${esc(model.title)} – wooden ball, NOT A LASER PART – PROTOTYPE</title>
+<rect x="0" y="0" width="${SW}" height="${fx(hh)}" fill="#ffffff"/>
+<g id="NOTES" fill="#666666" font-family="Arial, 'Noto Sans Arabic', sans-serif">
+${o.join('\n')}
+</g>
+<g id="SCORE" fill="none" stroke="#0000ff" stroke-width="0.1">
+${sc.join('\n')}
+</g>
+</svg>
+`;
+}
+const bhOf = (BL) => BL.bandH / 2;
+
+const WARM = '#f4f0e6'; const WARM_D = '#8a8576'; const SILVER = '#d5dbe0'; const SILVER_D = '#6b7780';
+/** The ball (flat bottom, centre (0, cy)) as a drawing path, mm. */
+function ballPath(R, flat, cy) {
+  const fH = Math.sqrt(R * R - (flat / 2) * (flat / 2)); const a0 = Math.atan2(fH, flat / 2);
+  return dPoly(arc(0, cy, R, a0, -Math.PI - a0, 0.3));
+}
+/** Front elevation of the Mihrab Lantern, mm, y down from the crescent tip (0) to the table (H). Optionally the candle ghost. */
+function mihrabElevationSvg(L) {
+  const { model, Z, parts, raw, p } = L; const H = model.H; const W = model.W; const t = p.thickness; const B = model.base; const BL = model.ball;
+  const Y = (z) => H - z; const o = []; const glow = '#f6c35b';
+  const un = (pt, poly) => poly.map(([x, y]) => [x - pt.off[0], y - pt.off[1]]);
+  const sk = raw.skirtW; const fl = B.footL; const fh = B.footH;
+  o.push(`<path d="${dPoly([[-sk / 2, Y(B.skirtH)], [sk / 2, Y(B.skirtH)], [sk / 2, Y(0)], [sk / 2 - fl, Y(0)], [sk / 2 - fl - 1.5, Y(fh)], [-sk / 2 + fl + 1.5, Y(fh)], [-sk / 2 + fl, Y(0)], [-sk / 2, Y(0)]])}" fill="#d9d3c3" stroke="${WARM_D}" stroke-width="0.3"/>`);
+  o.push(`<rect x="${fx(-raw.plateW / 2)}" y="${fx(Y(B.skirtH + t))}" width="${fx(raw.plateW)}" height="${fx(t)}" fill="${WARM}" stroke="${WARM_D}" stroke-width="0.3"/>`);
+  // the body: front wall with its holes, the candle seen through the arch
+  const fw = parts.find((q) => q.id.endsWith('wall-front'));
+  o.push(`<rect x="${fx(-W / 2)}" y="${fx(Y(Z.zBodyTop))}" width="${fx(W)}" height="${fx(model.bodyH)}" fill="${WARM}" stroke="${WARM_D}" stroke-width="0.4"/>`);
+  o.push(`<path d="${fw.holes.map((hh) => dPoly(un(fw, hh).map(([x, y]) => [x - W / 2, Y(Z.zBodyTop) + y]))).join('')}" fill="${glow}"/>`);
+  const cd = model.candle;
+  o.push(`<rect x="${fx(-cd.dia / 2)}" y="${fx(Y(Z.zBaseTop + cd.height))}" width="${cd.dia}" height="${cd.height}" rx="3" fill="#fff3c4" stroke="#b08a00" stroke-width="0.4" stroke-dasharray="1.5 1"/>`);
+  o.push(`<path d="M0 ${fx(Y(Z.zBaseTop + cd.height + 9))}q3 4 0 8q-3 -4 0 -8z" fill="#ffb000"/>`);
+  // plaque
+  const tp = (poly) => poly.map(([x, y]) => [x, Y(Z.zBodyTop) + raw.plaqueTop + y]);
+  o.push(`<path d="${dPoly(tp(raw.plaqueOut))}" fill="#e9e2d0" stroke="${WARM_D}" stroke-width="0.3"/>`);
+  const na = raw.nameArea; o.push(`<path d="${dPoly(tp(rect(na.x, na.y, na.w, na.h)))}" fill="none" stroke="${WARM_D}" stroke-width="0.3" stroke-dasharray="1.5 1"/>`);
+  // roof, ball ring
+  o.push(`<rect x="${fx(-raw.S / 2)}" y="${fx(Y(Z.zRoofTop))}" width="${fx(raw.S)}" height="${fx(t)}" fill="${WARM}" stroke="${WARM_D}" stroke-width="0.3"/>`);
+  o.push(`<rect x="-15" y="${fx(Y(Z.zRingTop))}" width="30" height="${fx(t)}" fill="${WARM}" stroke="${WARM_D}" stroke-width="0.3"/>`);
+  // the mosque shapes: the back one (right) first, then the ball, then the front one (left)
+  const mosqueSvg = (pt, mx) => {
+    const base = Y(Z.zRoofTop) - model.mosque.h;
+    const T = (poly) => un(pt, poly).map(([x, y]) => [x + mx - raw.S / 2, base + y]);
+    return `<path d="${dPoly(T(pt.outline))}" fill="${WARM}" stroke="${WARM_D}" stroke-width="0.35"/><path d="${pt.holes.map((hh) => dPoly(T(hh))).join('')}" fill="${glow}"/>`;
+  };
+  o.push(mosqueSvg(raw.mqR, raw.mosqueAt[1].x));
+  const cyBall = Y(Z.zRingTop + raw.flatH);
+  o.push(`<path d="${ballPath(raw.R, BL.flat, cyBall)}" fill="${WARM}" stroke="${WARM_D}" stroke-width="0.4"/>`);
+  o.push(`<path d="M${fx(-raw.R - BL.bandProud)} ${fx(cyBall - BL.bandH / 2)}h${fx(2 * (raw.R + BL.bandProud))}v${BL.bandH}h${fx(-2 * (raw.R + BL.bandProud))}z" fill="${WARM}" stroke="${WARM_D}" stroke-width="0.3"/>`);
+  for (const g of ballGlyphs(L, 0, raw.R)) o.push(`<path d="${dPoly(tr(g.pts, 0, cyBall))}" fill="#6b4b2a"/>`);
+  o.push(mosqueSvg(raw.mqL, raw.mosqueAt[0].x));
+  // rod and crescent
+  o.push(`<rect x="${fx(-RF_ROD(model) / 2)}" y="${fx(Y(Z.zCrescent + model.crescent.slotD))}" width="${RF_ROD(model)}" height="${fx(Z.zCrescent - Z.zBallTop + model.crescent.slotD)}" fill="#c9a24a" stroke="#6b5214" stroke-width="0.2"/>`);
+  o.push(`<path d="${dPoly(raw.crOutline)}" fill="${SILVER}" stroke="${SILVER_D}" stroke-width="0.3"/>`);
+  return o.join('\n');
+}
+const RF_ROD = (model) => model.roof.rodHole;
+/** Roof seen from above, mm (1:1), the roof's centre at (0, 0). */
+function mihrabPlanSvg(L) {
+  const { model, parts, raw, p } = L; const t = p.thickness; const S = raw.S; const o = [];
+  const roof = parts.find((q) => q.id.endsWith('-roof'));
+  const un = (poly) => poly.map(([x, y]) => [x - roof.off[0] - S / 2, y - roof.off[1] - S / 2]);
+  o.push(`<path d="${dPoly(un(roof.outline))}" fill="${WARM}" stroke="${WARM_D}" stroke-width="0.4"/>`);
+  o.push(`<path d="${roof.slots.map((s) => dPoly(un(s))).join('')}" fill="#fff" stroke="${WARM_D}" stroke-width="0.25"/>`);
+  o.push(`<path d="${roof.holes.map((s) => dPoly(un(s))).join('')}" fill="#fff" stroke="${WARM_D}" stroke-width="0.25"/>`);
+  const m = model.mosque;
+  for (const a of raw.mosqueAt) {
+    o.push(`<rect x="${fx(a.x - S / 2 - m.w / 2)}" y="${fx(a.y - S / 2 - t / 2)}" width="${m.w}" height="${t}" fill="#b5793f" stroke="#5a3418" stroke-width="0.3"/>`);
+    const bc = (m.braceU0 + m.braceU1) / 2;
+    const y0 = a.y - S / 2 + a.dir * (t / 2); const y1 = y0 + a.dir * m.braceL;
+    o.push(`<rect x="${fx(a.x - S / 2 - t / 2)}" y="${fx(Math.min(y0, y1))}" width="${t}" height="${m.braceL}" fill="#d9a56b" stroke="#5a3418" stroke-width="0.3"/>`);
+    void bc;
+  }
+  o.push(`<circle cx="0" cy="0" r="${raw.R}" fill="none" stroke="#666" stroke-width="0.3" stroke-dasharray="2 1"/>`);
+  o.push(`<circle cx="0" cy="0" r="${model.ring.od / 2}" fill="none" stroke="#0000ff" stroke-width="0.3"/>`);
+  return o.join('\n');
+}
+
+function mihrabAssemblySvg(L) {
+  const { model, Z, dims, p, raw } = L; const t = p.thickness; const H = model.H; const BL = model.ball; const CR = model.crescent; const cd = model.candle;
+  const SW = 420; const o = [];
+  const txt = (x, y, s, size = 3.6, extra = '') => o.push(`<text x="${fx(x)}" y="${fx(y)}" font-size="${size}" ${extra}>${esc(s)}</text>`);
+  const ar = (x, y, s, size = 3.8, extra = '') => o.push(`<text x="${fx(x)}" y="${fx(y)}" font-size="${size}" direction="rtl" text-anchor="start" unicode-bidi="embed" ${extra}>${esc(s)}</text>`);
+  o.push(`<rect x="4" y="4" width="${SW - 8}" height="27" fill="#fff6f6" stroke="#c00000" stroke-width="0.4"/>`);
+  txt(8, 11, `${model.title} (${model.titleAr}) – assembly and candle`, 6, 'font-weight="bold" fill="#222"');
+  txt(8, 18, WARN_EN, 3.8, 'font-weight="bold" fill="#c00000"');
+  ar(SW - 8, 25, WARN_AR, 4.2, 'font-weight="bold" fill="#c00000"');
+  txt(8, 29.5, `Overall ${dims.W} × ${dims.D} × ${H} mm (W × D × H, feet to the crescent tip) · body ${dims.body.W} × ${dims.body.D} × ${dims.body.H} · ${L.materialNote} · slot ${p.slot} · kerf ${p.kerf} · candle Ø${cd.dia} × ${cd.height}`, 3.1, 'fill="#333"');
+  // (1) front view 1:2
+  const ex = 12; const ey = 40; const sc = 0.5;
+  o.push(`<g transform="translate(${ex + (dims.W / 2) * sc + 8} ${ey}) scale(${sc})">${mihrabElevationSvg(L)}</g>`);
+  const exL = ex + 8; const exR = ex + 8 + dims.W * sc;
+  o.push(`<g stroke="#333" stroke-width="0.2" fill="none"><path d="M${exR + 6} ${ey}H${exR + 12}M${exR + 6} ${ey + H * sc}H${exR + 12}M${exR + 9} ${ey}V${ey + H * sc}"/><path d="M${exL} ${ey + H * sc + 5}V${ey + H * sc + 9}M${exR} ${ey + H * sc + 5}V${ey + H * sc + 9}M${exL} ${ey + H * sc + 7}H${exR}"/></g>`);
+  txt(exR + 10.5, ey + (H * sc) / 2, `H ${H}`, 3.4, `transform="rotate(-90 ${exR + 10.5} ${ey + (H * sc) / 2})" text-anchor="middle"`);
+  txt((exL + exR) / 2, ey + H * sc + 13, `${dims.W} (roof) · body ${dims.body.W} · base ${raw.plateW}`, 3.2, 'text-anchor="middle"');
+  txt(exL, ey - 3, 'Front view, scale 1:2  ·  منظر أمامي، مقياس ١:٢', 3.4, 'font-weight="bold"');
+  txt(exL, ey + H * sc + 19, `Dashed candle: Ø${cd.dia} × ${cd.height}, seen through the arch.`, 2.8);
+  // (2) roof plan 1:1 at the right
+  const px = 172; const py = 40;
+  txt(px, py, 'Roof from above, 1:1  ·  السقف من فوق', 3.4, 'font-weight="bold"');
+  o.push(`<g transform="translate(${px + raw.S / 2} ${py + 8 + raw.S / 2})">${mihrabPlanSvg(L)}</g>`);
+  txt(px, py + 8 + raw.S + 6, 'brown: the 2 mosque shapes (60 mm wide) and their braces · dashed: the ball Ø70 · blue: ball ring', 2.8);
+  txt(px, py + 8 + raw.S + 10, 'front of the lantern is at the bottom of this plan; the cord hole is at the front right', 2.8);
+  // (3) the candle goes in and out through the arch (front view of the lower body 1:2 is above): notes
+  const nx = 330; let ny = 48;
+  txt(nx, ny, 'Candle and arch', 3.6, 'font-weight="bold"'); ny += 5;
+  const nt = [`arch opening ${raw.archW} mm wide (candle Ø${cd.dia} + 10 = ${cd.dia + 10})`, `${raw.r1(raw.archSide.openH)} mm tall on 3 walls, ${raw.r1(raw.archFront.openH)} mm on the front`, `bottom rail ${model.walls.rail} mm: lift the candle over it`, `inside height ${fx(Z.zBodyTop - Z.zBaseTop)} mm (candle ${cd.height})`, `locating ring Ø${model.candle.ringID} on the base plate`];
+  for (const s of nt) { txt(nx, ny, s, 2.9); ny += 4.2; }
+  { // the candle comes out through the arch: wall seen from the front at 1:2.5, the candle lifted over the rail and slid out
+    const k = 0.32; const W = model.W; const Hb = model.bodyH; const ar0 = raw.archSide; const cdl = cd.height; const fl = model.walls.rail;
+    const gx = nx + 1; const gy = ny + 6;
+    o.push(`<g transform="translate(${fx(gx)} ${fx(gy)}) scale(${k})">`
+      + `<rect x="0" y="0" width="${W}" height="${Hb}" fill="${WARM}" stroke="${WARM_D}" stroke-width="0.8"/>`
+      + `<path d="${dPoly([...ar0.curve, [W / 2 + raw.archW / 2, Hb - fl], [W / 2 - raw.archW / 2, Hb - fl]])}" fill="#f6c35b" stroke="${WARM_D}" stroke-width="0.8"/>`
+      + `<rect x="${fx(W / 2 - cd.dia / 2)}" y="${fx(Hb - fl - cdl - 12)}" width="${cd.dia}" height="${cdl}" rx="3" fill="#fff3c4" stroke="#b08a00" stroke-width="0.8" stroke-dasharray="3 2"/>`
+      + `<rect x="${fx(W + 28)}" y="${fx(Hb - fl - cdl - 12)}" width="${cd.dia}" height="${cdl}" rx="3" fill="#fff3c4" stroke="#b08a00" stroke-width="0.8"/>`
+      + `<path d="M${fx(W / 2 + 10)} ${fx(Hb - fl - cdl / 2 - 12)}H${fx(W + 24)}" stroke="#c00000" stroke-width="1.6" marker-end="url(#mihArrow)"/>`
+      + `<path d="M${fx(W / 2)} ${fx(Hb - fl - 12)}v10" stroke="#c00000" stroke-width="1.2" stroke-dasharray="2 1.5"/>`
+      + '</g>');
+    o.push('<defs><marker id="mihArrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6z" fill="#c00000"/></marker></defs>');
+    txt(gx, gy + Hb * k + 5, 'lift over the rail, slide out through the arch', 2.6);
+  }
+  // (4) stack order, bottom to top (EN + AR)
+  let yy = ey + H * sc + 30;
+  txt(12, yy, 'Stack order, bottom to top (glue each to the one below)', 4, 'font-weight="bold"'); ar(SW - 12, yy, 'ترتيب التركيب من تحت لفوق', 4.2, 'font-weight="bold"'); yy += 7;
+  const items = [
+    ['skirt boards (feet at the ends) under the base plate; candle ring Ø52 inside on the plate', 'ألواح القاعدة تحت اللوح، وحلقة الشمعة فوقه'],
+    [`4 walls with an arch each, tabs into the base plate; plaque on the front wall (blue outline), blank name area ${L.plaque.nameArea.w} × ${L.plaque.nameArea.h}`, 'الحيطان الأربعة بالأقواس، واللوحة على الحيط الأمامي'],
+    ['roof on the wall tabs; cord hole at the front right for the tassel (bought)', 'السقف على ألسنة الحيطان، وفتحة الخيط قدام يمين'],
+    ['two mosque shapes in the roof slots (left front, right back, crescent on the right one), each with its triangle brace at 90°', 'الجامعين في شقوق السقف وكل واحد له سناد مثلث'],
+    [`ball ring Ø${model.ring.od} / Ø${model.ring.id} at the roof centre (blue circle); Ø${model.roof.rodHole} rod ${L.rodLen} mm through the roof and the ball`, 'حلقة الكورة في نص السقف، والسيخ من السقف للكورة'],
+    [`wooden ball Ø${BL.dia} (NOT a laser part, see mihrablantern-ball.svg): its flat Ø${BL.flat} sits on the ring`, 'الكورة الخشب مش ليزر: بتتنحت CNC أو بتتشترى'],
+    [`crescent (2 silver acrylic layers glued, ${CR.h} mm) with its foot slot on the rod; ${fx(Math.round((Z.zCrescent - Z.zBallTop) * 100) / 100)} mm of rod shows under it`, 'الهلال (طبقتين فضي ملزوقين) على السيخ'],
+  ];
+  items.forEach(([en, aa], i) => { txt(12, yy, `${i + 1}. ${en}`, 3.2); yy += 4.6; ar(SW - 12, yy, `${'١٢٣٤٥٦٧'[i]}. ${aa}`, 3.4); yy += 6.4; });
+  yy += 2;
+  // (5) candle in 3 steps
+  const stepsEn = [
+    `Candle: it goes in and out through any arch. Lift it over the ${model.walls.rail} mm rail and slide it out (the roof, ball and crescent stay as they are).`,
+    'Switch it on at its base (most LED pillar candles have a switch underneath) or change its batteries.',
+    `Slide it back in and stand it inside the Ø${model.candle.ringID} ring on the base plate. This lantern stands on its feet and is not hung up.`,
+  ];
+  const stepsAr = [
+    'الشمعة: بتدخل وتطلع من أي قوس. ارفعها فوق الحافة (١٢ مم) واسحبها بره، والسقف والكورة والهلال يفضلوا مكانهم.',
+    'شغّلها من الزرار اللي تحتها، أو غيّر البطاريات.',
+    'رجّعها جوه وحطها جوه الحلقة Ø٥٢ على القاعدة. الفانوس بيقف على رجليه.',
+  ];
+  txt(12, yy, 'Candle: switching it on and changing batteries – 3 steps', 4.2, 'font-weight="bold"'); ar(SW - 12, yy, 'تشغيل الشمعة وتغيير البطاريات – ٣ خطوات', 4.4, 'font-weight="bold"'); yy += 7;
+  stepsEn.forEach((s, i) => { txt(12, yy, `${i + 1}. ${s}`, 3.2); yy += 5; ar(SW - 12, yy, `${'١٢٣'[i]}. ${stepsAr[i]}`, 3.5); yy += 7; });
+  yy += 3;
+  txt(12, yy, 'Assembly order (workshop)', 4, 'font-weight="bold"'); ar(SW - 12, yy, 'ترتيب التجميع (للورشة)', 4.2, 'font-weight="bold"'); yy += 6;
+  for (const s of L.asm.en) { txt(12, yy, s, 3); yy += 4.6; }
+  ar(SW - 12, yy + 1, L.asm.ar, 3.4); yy += 8;
+  txt(12, yy, `Paint the wood warm white after cutting and before gluing. Bought: candle, rod Ø${model.roof.rodHole} × ${L.rodLen} mm, ball Ø${BL.dia}, tassel with cord. Silver acrylic: ${model.id}-acrylic.svg.`, 2.9);
+  const h2 = Math.max(250, yy + 10);
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${SW}mm" height="${fx(h2)}mm" viewBox="0 0 ${SW} ${fx(h2)}">
+<title>${esc(model.title)} – assembly and candle (PROTOTYPE)</title>
+<rect width="${SW}" height="${fx(h2)}" fill="#ffffff"/>
+<g font-family="Arial, 'Noto Sans Arabic', sans-serif" fill="#222">
+${o.join('\n')}
+</g>
+</svg>
+`;
+}
+
+function mihrabSummary(L, model, p, lay, acrLay, wood, acrParts) {
+  const r1 = (v) => Math.round(v * 10) / 10; const r2 = (v) => Math.round(v * 100) / 100;
+  const { Z, raw, dims } = L; const t = p.thickness; const BL = model.ball; const CR = model.crescent; const cd = model.candle;
+  const list = (ps) => ps.map((q) => ({ id: q.id, label: q.label, qty: q.qty, wMm: r1(q.bbox.w), hMm: r1(q.bbox.h) }));
+  const na = L.plaque.nameArea; const MQ = model.mosque;
+  return {
+    title: model.title,
+    overallMm: { W: dims.W, D: dims.D, H: model.H },
+    bodyMm: { W: model.W, D: model.W, H: model.bodyH },
+    stackMm: { base: r2(Z.zBaseTop), body: model.bodyH, roof: t, locatingRing: t, ball: r2(raw.ballH), rodStem: r2(raw.stem), crescent: CR.h },
+    heightCheckMm: Math.round((Z.zBallTop + raw.stem + CR.h) * 1000) / 1000,
+    plaqueMm: { w: model.plaque.w, h: model.plaque.h, kind: 'bracket-ends', scoreBorderMm: model.plaque.border },
+    nameAreaMm: { w: na.w, h: na.h, fromPlaqueTopMm: na.y },
+    led: {
+      kind: 'battery LED pillar candle (bought)', candleDiaMm: cd.dia, candleHeightMm: cd.height, access: 'in and out through the arch (no hatch, no hanging)',
+      archOpeningMm: { w: raw.archW, sidesH: r1(raw.archSide.openH), frontH: r1(raw.archFront.openH), minW: model.walls.minArchW }, railMm: model.walls.rail, locatingRingInnerDiaMm: cd.ringID,
+    },
+    sheetMm: { w: Math.round(lay.w), h: Math.round(lay.h) },
+    acrylicSheetMm: { w: Math.round(acrLay.w), h: Math.round(acrLay.h) },
+    parts: wood.length,
+    acrylicParts: acrParts.length,
+    woodParts: list(wood),
+    acrylicPartList: list(acrParts),
+    arch: { openingWidthMm: raw.archW, openingHeightSidesMm: r1(raw.archSide.openH), openingHeightFrontMm: r1(raw.archFront.openH), bandMm: model.walls.archBand, frameMm: model.walls.frame, railMm: model.walls.rail, frontPointLoweredMm: r1(raw.archFront.apex - raw.archSide.apex) },
+    mosque: { widthMm: MQ.w, bodyHeightMm: MQ.h, rightHeightWithCrescentMm: r1(raw.mqR.bbox.h - t), tabs: 2, brace: 'triangle behind each shape, tab into the roof and tab through the plinth', positions: 'left shape front left, right shape back right (both face the front)', crescentNeckMm: MQ.neckW },
+    ball: { diameterMm: BL.dia, holeMm: BL.hole, flatMm: BL.flat, heightMm: r2(raw.ballH), laserPart: false, note: 'NOT a laser part: CNC-carved in two halves or a bought wooden ball', bandMm: { h: BL.bandH, proud: BL.bandProud }, decorations: { stars: L.deco.filter((d) => d.kind === 'star').length, crescents: L.deco.filter((d) => d.kind === 'crescent').length, sizeMm: BL.deco, depthMm: BL.decoDepth, positions: L.deco.map((d) => ({ id: d.id, kind: d.kind, lonDeg: d.lon, latDeg: d.lat })) }, locatingRingMm: { outer: model.ring.od, inner: model.ring.id } },
+    crescent: { heightMm: CR.h, layers: 2, material: `silver mirror acrylic ${model.acrylicT} mm`, star: true, footSlotMm: { w: CR.slotW, depth: CR.slotD }, visibleRodMm: r2(raw.stem) },
+    materials: { wood: `${t} mm plywood or MDF, painted warm white after cutting and before gluing`, acrylic: `silver mirror acrylic ${model.acrylicT} mm (the two crescent layers only), cut separately`, ball: 'wooden ball, CNC-carved in two halves or bought (not in the cut sheet)' },
+    boughtParts: [`battery LED pillar candle about Ø${cd.dia} × ${cd.height} mm`, `Ø${model.roof.rodHole} mm brass rod or wooden dowel, ${raw.rodLen} mm`, `wooden ball Ø${BL.dia} mm with a Ø${BL.hole} mm hole (or carved in two halves)`, 'tassel with cord'],
+  };
+}
+
 // ---------------------------------------------------------------------------------------------- layout
 function layout(parts, sheetW, gap = 7, labelH = 6, top = 0) {
   const items = parts.map((pt) => ({ pt, b: bboxOf([pt.outline]) })).sort((a, b) => b.b.h - a.b.h || b.b.w - a.b.w);
@@ -1601,14 +2160,15 @@ function generate(opts = {}) {
   const write = (name, data) => { fs.writeFileSync(path.join(p.out, name), data); written.push(name); };
   for (const key of Object.keys(MODELS)) {
     const model = JSON.parse(JSON.stringify(MODELS[key]));
-    const mash = model.style === 'mashrabiya';
-    const L = mash ? buildMashrabiya(model, p) : build(model, p);
+    const mash = model.style === 'mashrabiya'; const mih = model.style === 'mihrab';
+    const L = mash ? buildMashrabiya(model, p) : mih ? buildMihrab(model, p) : build(model, p);
     const na = L.plaque.nameArea;
-    const extra = mash ? L.titleExtra : [
+    const extra = mash || mih ? L.titleExtra : [
       `Overall ${L.dims.W} × ${L.dims.D} × ${model.H} mm (W × D × H, feet to top of ring) · body ${model.W} × ${model.W} × ${model.bodyH} · base ${fx(L.Z.zBaseTop)} · cap ${fx(L.dims.capT)} · dome ${L.dims.roofH} · ring Ø${model.ring.od}`,
       `${model.plaque.kind === 'scallop' ? 'Plaque' : 'Nameplate'} ${model.plaque.w} × ${model.plaque.h} mm · blank NAME AREA ${na.w} × ${na.h} mm (dashed, NOTES) · ${L.parts.length} parts · 3 mm plywood (MDF also works)`,
     ];
-    const lines = titleLines(`${model.title} – body, all parts (${model.titleAr})`, p, extra);
+    let lines = titleLines(`${model.title} – body, all parts (${model.titleAr})`, p, extra);
+    if (L.paramLine) lines = lines.map((l) => (/^Parameters:/.test(l.t) ? { ...l, t: L.paramLine } : l)); // no tea light on this one
     const top = titleHeight(lines);
     const wood = L.parts.filter((q) => q.material !== 'acrylic'); // gold acrylic parts go to their own file
     const lay = layout(wood, p.sheetWidth, 7, 6, top);
@@ -1619,18 +2179,20 @@ function generate(opts = {}) {
     write(`${key}-body.dxf`, dxf);
     let acrLay = null; const acrParts = L.parts.filter((q) => q.material === 'acrylic');
     if (acrParts.length) {
-      const aLines = titleLines(`${model.title} – GOLD MIRROR ACRYLIC ${model.acrylicT} mm – cut separately (${model.titleAr})`, p, [
+      let aLines = titleLines(L.acrylicInfo ? L.acrylicInfo.title : `${model.title} – GOLD MIRROR ACRYLIC ${model.acrylicT} mm – cut separately (${model.titleAr})`, p, L.acrylicInfo ? L.acrylicInfo.extra : [
         `Gold mirror acrylic ${model.acrylicT} mm: ${acrParts.length} parts (base strips, plaque backing, 3 crescent layers). The wood parts are in ${key}-body.svg / .dxf (different material, other laser settings).`,
         'Check the real sheet thickness, cut a test piece for the laser settings (protective film on), and keep the mirror side up/down as the workshop prefers. Slot fit is not tested here: the acrylic parts are glued flat.',
         `Glue the 3 crescent layers together; the pin (${L.pinNote}) goes in the foot slot. Base strips: front/back wrap the corners, left/right fit between them.`,
       ]);
+      if (L.paramLine) aLines = aLines.map((l) => (/^Parameters:/.test(l.t) ? { ...l, t: L.paramLine } : l));
       acrLay = layout(acrParts, 420, 7, 6, titleHeight(aLines));
       const badA = overlaps(acrParts); if (badA.length) throw new Error(`overlapping acrylic parts: ${JSON.stringify(badA.slice(0, 3))}`);
       write(`${key}-acrylic.svg`, svgDoc({ w: acrLay.w, h: acrLay.h, lines: aLines, parts: acrParts }));
       const dxfA = dxfDoc({ w: acrLay.w, h: acrLay.h, parts: acrParts, lines: aLines }); validateDxf(dxfA); write(`${key}-acrylic.dxf`, dxfA);
     }
-    write(`${key}-assembly.svg`, assemblySvg(L));
-    summary.models[key] = mash ? mashSummary(L, model, p, lay, acrLay, wood, acrParts) : {
+    if (mih) write(`${key}-ball.svg`, mihrabBallSvg(L)); // the wooden ball is not a laser part: dimension drawing only
+    write(`${key}-assembly.svg`, mih ? mihrabAssemblySvg(L) : assemblySvg(L));
+    summary.models[key] = mash ? mashSummary(L, model, p, lay, acrLay, wood, acrParts) : mih ? mihrabSummary(L, model, p, lay, acrLay, wood, acrParts) : {
       title: model.title,
       overallMm: { W: L.dims.W, D: L.dims.D, H: model.H },
       bodyMm: { W: model.W, D: model.W, H: model.bodyH },
@@ -1664,7 +2226,7 @@ function generate(opts = {}) {
 }
 
 function readme(s, p) {
-  const m = s.models; const ff = m.familyfanous; const bl = m.arabesquelantern; const ma = m.mashrabiyalantern;
+  const m = s.models; const ff = m.familyfanous; const bl = m.arabesquelantern; const ma = m.mashrabiyalantern; const mi = m.mihrablantern;
   return `# Ramadan lanterns – laser-cut drawings (PROTOTYPE)
 
 > **${WARN_EN}**
@@ -1684,12 +2246,14 @@ node scripts/lantern-drawings.js --thickness 3 --slot 3.1 --kerf 0.15
 | \`--slot\` | 3.1 | drawn width of every slot (tab-and-slot joints, half-laps, slot lengths = tab + (slot − thickness)) |
 | \`--kerf\` | 0.15 | finger joints are drawn kerf-compensated; lattice webs are drawn web + kerf |
 | \`--web\` | 3 | narrowest lattice web after cutting (never below 2.5) |
-| \`--led-dia\` / \`--led-height\` | 40 / 20 | the LED tea light: pocket Ø = dia + 1, bayonet hatch Ø = dia + 10 |
+| \`--led-dia\` / \`--led-height\` | 40 / 20 | the LED tea light: pocket Ø = dia + 1, bayonet hatch Ø = dia + 10 (not used by the Mihrab Lantern: its candle is Ø50 × 75, set in the script) |
 | \`--out\` | docs/lanterns | where the files go |
 
 Material: 3 mm plywood (birch/poplar) preferred, 3 mm MDF also works. The arch overlay and the plaques read best in a
 lighter ply than the walls. The Mashrabiya Lantern also uses gold mirror acrylic 2 mm (base strips, plaque
-backing, crescent layers): its wood parts are painted sage green after cutting and before gluing.
+backing, crescent layers): its wood parts are painted sage green after cutting and before gluing. The Mihrab Lantern uses silver mirror
+acrylic 2 mm (the two crescent layers) and a wooden ball that is not laser-cut; its wood is painted warm white after
+cutting and before gluing.
 
 ## Files
 
@@ -1701,6 +2265,10 @@ backing, crescent layers): its wood parts are painted sage green after cutting a
 | \`mashrabiyalantern-body.svg\` / \`.dxf\` | every wood part of one Mashrabiya Lantern (sheet ${ma.sheetMm.w} × ${ma.sheetMm.h} mm), the drum strip with its "TEST FIRST: bend" mark and the alternative stacked-ring drum |
 | \`mashrabiyalantern-acrylic.svg\` / \`.dxf\` | the ${ma.acrylicParts} gold mirror acrylic 2 mm parts (4 base strips, plaque backing, 3 crescent layers), cut separately (sheet ${ma.acrylicSheetMm.w} × ${ma.acrylicSheetMm.h} mm) |
 | \`mashrabiyalantern-assembly.svg\` | front view with the overall size, base section with the LED, the bayonet hatch from below, the dome stacking order, LED steps and assembly order (EN + AR) |
+| \`mihrablantern-body.svg\` / \`.dxf\` | every wood part of one Mihrab Lantern (${mi.parts} parts, sheet ${mi.sheetMm.w} × ${mi.sheetMm.h} mm): 4 walls with an arch each, plaque, roof, base plate, skirts, rings, 2 mosque shapes and their braces |
+| \`mihrablantern-acrylic.svg\` / \`.dxf\` | the ${mi.acrylicParts} silver mirror acrylic 2 mm parts (two crescent layers with the star), cut separately (sheet ${mi.acrylicSheetMm.w} × ${mi.acrylicSheetMm.h} mm) |
+| \`mihrablantern-ball.svg\` | NOT A LASER PART: dimension drawing of the Ø${mi.ball.diameterMm} wooden ball (band, Ø${mi.ball.holeMm} hole, Ø${mi.ball.flatMm} flat, table of the carved stars and crescents), NOTES and SCORE only |
+| \`mihrablantern-assembly.svg\` | front view with the overall size, the candle in the arch, the roof from above, the stack order, how the candle is switched on and assembly order (EN + AR); no hatch, no hanging |
 | \`slot-fit-test.svg\` / \`.dxf\` | cut this first: a strip with slots 2.8 … 3.4 mm (labels scored), a matching 10 mm tab and a finger-joint pair |
 | \`lanterns.json\` | the numbers below, for the shop's product data |
 
@@ -1712,14 +2280,14 @@ R12 ASCII (AC1009), mm (\`$INSUNITS\` 4), closed POLYLINEs. Each body is laid ou
 
 ## Sizes
 
-| | Family Fanous | Arabesque Arch | Mashrabiya |
-|---|---|---|---|
-| Overall W × D × H (feet to top of ring) | **${ff.overallMm.W} × ${ff.overallMm.D} × ${ff.overallMm.H} mm** | **${bl.overallMm.W} × ${bl.overallMm.D} × ${bl.overallMm.H} mm** | **${ma.overallMm.W} × ${ma.overallMm.D} × ${ma.overallMm.H} mm** (gold base to crescent tip) |
-| Body (walls) | ${ff.bodyMm.W} × ${ff.bodyMm.D} × ${ff.bodyMm.H} | ${bl.bodyMm.W} × ${bl.bodyMm.D} × ${bl.bodyMm.H} | ${ma.bodyMm.W} × ${ma.bodyMm.D} × ${ma.bodyMm.H} |
-| Base / cap / dome / collar / ring | ${ff.stackMm.base} / ${ff.stackMm.cap} / ${ff.stackMm.dome} / ${ff.stackMm.collar} / Ø${ff.stackMm.ringOD} | ${bl.stackMm.base} / ${bl.stackMm.cap} / ${bl.stackMm.dome} / ${bl.stackMm.collar} / Ø${bl.stackMm.ringOD} | base ${ma.stackMm.base} / lid ${ma.stackMm.lid} / plain rings ${ma.stackMm.plainRings} / drum ${ma.stackMm.drum} / onion ${ma.stackMm.onion} (${ma.onion.rings} rings) / pin ${ma.stackMm.pinStem} / crescent ${ma.stackMm.crescent} |
-| Plaque | scalloped, ${ff.plaqueMm.w} × ${ff.plaqueMm.h}, crescent and star engraved | cusped, ${bl.plaqueMm.w} × ${bl.plaqueMm.h}, two florets engraved | eight-lobed, Ø${ma.plaqueMm.w} wood on a Ø${ma.plaqueMm.backingMm} gold acrylic backing |
-| **Blank name area** | **${ff.nameAreaMm.w} × ${ff.nameAreaMm.h} mm** (under the crescent, ${ff.nameAreaMm.fromPlaqueTopMm} mm from the plaque top; 1–2 lines) | **${bl.nameAreaMm.w} × ${bl.nameAreaMm.h} mm** (between the florets, ${bl.nameAreaMm.fromPlaqueTopMm} mm from the plate top; 1 line) | **${ma.nameAreaMm.w} × ${ma.nameAreaMm.h} mm** (centred on the plaque; 1–2 lines) |
-| Parts | ${ff.parts} | ${bl.parts} | ${ma.parts} wood (incl. 4 alternative drum parts) + ${ma.acrylicParts} gold acrylic |
+| | Family Fanous | Arabesque Arch | Mashrabiya | Mihrab |
+|---|---|---|---|---|
+| Overall W × D × H (feet to top of ring) | **${ff.overallMm.W} × ${ff.overallMm.D} × ${ff.overallMm.H} mm** | **${bl.overallMm.W} × ${bl.overallMm.D} × ${bl.overallMm.H} mm** | **${ma.overallMm.W} × ${ma.overallMm.D} × ${ma.overallMm.H} mm** (gold base to crescent tip) | **${mi.overallMm.W} × ${mi.overallMm.D} × ${mi.overallMm.H} mm** (roof is the widest; feet to crescent tip) |
+| Body (walls) | ${ff.bodyMm.W} × ${ff.bodyMm.D} × ${ff.bodyMm.H} | ${bl.bodyMm.W} × ${bl.bodyMm.D} × ${bl.bodyMm.H} | ${ma.bodyMm.W} × ${ma.bodyMm.D} × ${ma.bodyMm.H} | ${mi.bodyMm.W} × ${mi.bodyMm.D} × ${mi.bodyMm.H} |
+| Base / cap / dome / collar / ring | ${ff.stackMm.base} / ${ff.stackMm.cap} / ${ff.stackMm.dome} / ${ff.stackMm.collar} / Ø${ff.stackMm.ringOD} | ${bl.stackMm.base} / ${bl.stackMm.cap} / ${bl.stackMm.dome} / ${bl.stackMm.collar} / Ø${bl.stackMm.ringOD} | base ${ma.stackMm.base} / lid ${ma.stackMm.lid} / plain rings ${ma.stackMm.plainRings} / drum ${ma.stackMm.drum} / onion ${ma.stackMm.onion} (${ma.onion.rings} rings) / pin ${ma.stackMm.pinStem} / crescent ${ma.stackMm.crescent} | base ${mi.stackMm.base} / roof ${mi.stackMm.roof} / ball ring ${mi.stackMm.locatingRing} / ball ${mi.stackMm.ball} (not laser) / rod ${mi.stackMm.rodStem} / crescent ${mi.stackMm.crescent} |
+| Plaque | scalloped, ${ff.plaqueMm.w} × ${ff.plaqueMm.h}, crescent and star engraved | cusped, ${bl.plaqueMm.w} × ${bl.plaqueMm.h}, two florets engraved | eight-lobed, Ø${ma.plaqueMm.w} wood on a Ø${ma.plaqueMm.backingMm} gold acrylic backing | bracket ends, ${mi.plaqueMm.w} × ${mi.plaqueMm.h}, scored border ${mi.plaqueMm.scoreBorderMm} mm inside |
+| **Blank name area** | **${ff.nameAreaMm.w} × ${ff.nameAreaMm.h} mm** (under the crescent, ${ff.nameAreaMm.fromPlaqueTopMm} mm from the plaque top; 1–2 lines) | **${bl.nameAreaMm.w} × ${bl.nameAreaMm.h} mm** (between the florets, ${bl.nameAreaMm.fromPlaqueTopMm} mm from the plate top; 1 line) | **${ma.nameAreaMm.w} × ${ma.nameAreaMm.h} mm** (centred on the plaque; 1–2 lines) | **${mi.nameAreaMm.w} × ${mi.nameAreaMm.h} mm** (centred on the plaque; 1 line) |
+| Parts | ${ff.parts} | ${bl.parts} | ${ma.parts} wood (incl. 4 alternative drum parts) + ${ma.acrylicParts} gold acrylic | ${mi.parts} wood (the 2 braces and the 2 mosque shapes included) + ${mi.acrylicParts} silver acrylic + 1 bought ball |
 
 Proportions are measured on the approved mockups (front face, perspective allowed for) and scaled to 300 mm.
 
@@ -1750,6 +2318,16 @@ Proportions are measured on the approved mockups (front face, perspective allowe
   Ø3 pin (brass rod or wooden dowel, ${ma.boughtParts[0].replace('Ø3 mm brass rod or wooden dowel, ', '')}) that carries the crescent (3 glued layers of gold acrylic, ${ma.crescent.heightMm} mm, foot slot on the pin). If the
   strip does not bend, the alternative drum (3 plain rings + ${ma.woodParts.find((q) => /alt-segment/.test(q.id)).qty} loose segments) takes its place. Bought: pin, tassel with
   cord, 2 wooden beads. Paint the wood sage green after cutting and before gluing.
+- **Mihrab Lantern** (wide and low, ${mi.bodyMm.W} × ${mi.bodyMm.D} × ${mi.bodyMm.H} mm body, ${mi.overallMm.W} mm roof): four walls finger-jointed at the corners, tabs into the base plate and the roof. Each wall has
+  a pointed arch ${mi.arch.openingWidthMm} mm wide (${mi.arch.openingHeightSidesMm} mm tall; the front one ${mi.arch.openingHeightFrontMm} mm, its point lowered ${mi.arch.frontPointLoweredMm} mm to make room for the
+  plaque), a bottom rail of ${mi.arch.railMm} mm, a solid band of ${mi.arch.bandMm} mm round the arch and a ${mi.arch.frameMm} mm frame; the rest is a star lattice (eight-point stars and crosses, 16 mm cells, webs ${p.web} mm).
+  The base plate is 4 mm wider than the body all round on a plain skirt box with the feet at the corners (no tabs, glued under the plate); a thin ring (Ø${mi.led.locatingRingInnerDiaMm} inside) keeps
+  the candle centred. The light is a bought battery LED pillar candle (about Ø${mi.led.candleDiaMm} × ${mi.led.candleHeightMm}): it goes in and out through any arch, over the rail. There is no hatch and no hanging ring. The name plaque
+  (${mi.plaqueMm.w} × ${mi.plaqueMm.h}, bracket ends, blank area ${mi.nameAreaMm.w} × ${mi.nameAreaMm.h} mm) is glued on a solid pad above the front arch (blue score outline). The roof (5 mm overhang) has slots for the two mosque shapes
+  (${mi.mosque.widthMm} mm wide, onion dome with a lattice, a row of small arched windows; the left one front left, the right one back right, the right one carries a slim crescent on its tip), each held at 90° by its own triangle brace
+  (a tab into the roof and a tab through the plinth), a Ø${mi.ball.locatingRingMm.outer} / Ø${mi.ball.locatingRingMm.inner} ring at the centre for the ball, a Ø4 rod hole and a Ø3.5 cord hole at the front right for the tassel. The ball (Ø${mi.ball.diameterMm}, Ø${mi.ball.holeMm} hole, Ø${mi.ball.flatMm} flat)
+  is not laser-cut: see \`mihrablantern-ball.svg\`. A Ø4 rod goes through the roof and the ball and carries the crescent (2 glued layers of silver mirror acrylic, ${mi.crescent.heightMm} mm, with a small star in the horns, foot slot on the rod).
+  Bought: candle, rod (${mi.boughtParts[1].replace(/^.*dowel, /, '')}), ball, tassel with cord. Paint the wood warm white after cutting and before gluing.
 
 ## To confirm in the workshop before production
 
@@ -1766,6 +2344,10 @@ Proportions are measured on the approved mockups (front face, perspective allowe
    may help). If not, build the drum from the alternative stacked rings.
 8. **Gold acrylic thickness**: measure the real 2 mm mirror acrylic (the strips cover skirt + plate edge, 17 mm) and cut a test piece for the laser settings.
 9. **Onion rings**: sand the glued stack smooth (it is stepped by one sheet thickness per ring) before painting.
+10. **Mihrab candle**: buy the battery LED pillar candle first and measure it (diameter, height, where the switch is). The arches are ${mi.arch.openingWidthMm} mm wide (candle + 10 mm = ${mi.led.candleDiaMm + 10}) and ${mi.arch.openingHeightFrontMm}–${mi.arch.openingHeightSidesMm} mm tall; it must lift over the ${mi.arch.railMm} mm rail and clear the arch. Set the ring (Ø${mi.led.locatingRingInnerDiaMm}) to the real diameter plus about 2 mm.
+11. **Mihrab ball**: who makes it (CNC in two halves, or a bought wooden ball), its real diameter and hole (Ø${mi.ball.diameterMm} and Ø${mi.ball.holeMm} on the drawing), and that the Ø${mi.ball.flatMm} flat sits steady on the Ø${mi.ball.locatingRingMm.outer} / Ø${mi.ball.locatingRingMm.inner} ring. If a bought ball has no flat, grind one.
+12. **Mihrab mosque shapes**: do they stand square on their two tabs and brace (check with a square)? The 4 mm neck under the right crescent must not snap.
+13. **Silver acrylic**: measure the real 2 mm mirror acrylic, cut a test piece, and check the rod (Ø4) fits the ${mi.crescent.footSlotMm.w} mm foot slot of the two glued layers.
 
 ## Per-order engraving (unchanged workflow)
 

@@ -13,6 +13,8 @@ const SCRIPT = path.join(__dirname, '..', 'scripts', 'lantern-drawings.js');
 const gen = require(SCRIPT);
 const MODELS = ['familyfanous', 'arabesquelantern'];
 const NEW = 'mashrabiyalantern'; // third lantern: slim, wood + gold mirror acrylic
+const MIH = 'mihrablantern'; // fourth lantern: wide and low, arches for an LED pillar candle, wood + silver acrylic crescent, wooden ball (not laser)
+const MIH_FILES = ['mihrablantern-body.svg', 'mihrablantern-body.dxf', 'mihrablantern-acrylic.svg', 'mihrablantern-acrylic.dxf', 'mihrablantern-ball.svg', 'mihrablantern-assembly.svg'];
 const FILES = [
   'familyfanous-body.svg', 'familyfanous-body.dxf', 'familyfanous-assembly.svg',
   'arabesquelantern-body.svg', 'arabesquelantern-body.dxf', 'arabesquelantern-assembly.svg',
@@ -43,7 +45,7 @@ function slotSizes(svg) {
 }
 
 test('the generator writes every drawing, the assembly sheets, the slot test, the JSON and the README', () => {
-  for (const f of FILES) assert.ok(fs.statSync(path.join(A, f)).size > 500, `${f} is missing or empty`);
+  for (const f of [...FILES, ...MIH_FILES]) assert.ok(fs.statSync(path.join(A, f)).size > 500, `${f} is missing or empty`);
   const readme = read(A, 'README.md');
   assert.match(readme, /node scripts\/lantern-drawings\.js --thickness 3 --slot 3\.1 --kerf 0\.15/);
   assert.match(readme, /PROTOTYPE/);
@@ -67,7 +69,7 @@ test('both lanterns are 300 mm from the feet to the top of the ring, with the si
   // a thicker sheet changes the stack, the ring stem takes it up: still 300
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lantern-')); dirs.push(dir);
   const { summary } = gen.generate({ out: dir, thickness: 3.3, slot: 3.4, res: 3 });
-  for (const m of [...MODELS, NEW]) assert.ok(Math.abs(summary.models[m].heightCheckMm - 300) < 1e-6);
+  for (const m of [...MODELS, NEW, MIH]) assert.ok(Math.abs(summary.models[m].heightCheckMm - 300) < 1e-6);
 });
 
 test('the Mashrabiya Lantern is 300 mm tall (one part takes up the thickness), with its size and the 44 × 30 name area reported', () => {
@@ -129,7 +131,7 @@ test('the DXFs read back: R12, mm ($INSUNITS 4), CUT / ENGRAVE / SCORE layers, c
 });
 
 test('--slot sets the width of every slot (the fit-test strip keeps its 2.8 … 3.4 range)', () => {
-  for (const m of [...MODELS, NEW]) {
+  for (const m of [...MODELS, NEW, MIH]) {
     const a = slotSizes(read(A, `${m}-body.svg`)); const b = slotSizes(read(B, `${m}-body.svg`));
     assert.ok(a.length >= 16 && a.length === b.length, `${m}: ${a.length} slots`);
     for (const [w, h] of a) assert.ok(Math.abs(Math.min(w, h) - 3.1) < 0.002, `${m}: slot ${w} × ${h}`);
@@ -143,7 +145,7 @@ test('--slot sets the width of every slot (the fit-test strip keeps its 2.8 … 
 });
 
 test('no part overlaps another on the sheet', () => {
-  for (const f of ['familyfanous-body.svg', 'arabesquelantern-body.svg', 'mashrabiyalantern-body.svg', 'mashrabiyalantern-acrylic.svg', 'slot-fit-test.svg']) {
+  for (const f of ['familyfanous-body.svg', 'arabesquelantern-body.svg', 'mashrabiyalantern-body.svg', 'mashrabiyalantern-acrylic.svg', 'mihrablantern-body.svg', 'slot-fit-test.svg']) {
     const svg = read(A, f);
     const boxes = [...svg.matchAll(/id="part-([\w-]+)" data-bbox="([\d. -]+)"/g)].map((m) => { const [x, y, w, h] = m[2].split(' ').map(Number); return { id: m[1], x, y, w, h }; });
     assert.ok(boxes.length >= 4, f);
@@ -165,7 +167,7 @@ function partBoxes(svg) {
 }
 
 test('Mashrabiya parts keep their distance (7 mm) on both sheets', () => {
-  for (const f of ['mashrabiyalantern-body.svg', 'mashrabiyalantern-acrylic.svg']) {
+  for (const f of ['mashrabiyalantern-body.svg', 'mashrabiyalantern-acrylic.svg', 'mihrablantern-body.svg', 'mihrablantern-acrylic.svg']) {
     const boxes = partBoxes(read(A, f));
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i]; const b = boxes[j];
@@ -247,6 +249,148 @@ test('lattice webs stay at least the minimum web after the kerf', () => {
       assert.ok(g - p.kerf >= 2.5 && g >= p.web + p.kerf - 0.1, `${pt.id}: web ${g.toFixed(2)} mm`);
     }
   }
+});
+
+// ------------------------------------------------------------------------------------------ Mihrab Lantern
+const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+
+test('the Mihrab Lantern is 300 mm tall at 3 mm and at other thicknesses (the rod under the crescent takes up the difference)', () => {
+  const d = json(A).models[MIH];
+  assert.deepStrictEqual(d.overallMm, { W: 140, D: 140, H: 300 });
+  assert.deepStrictEqual(d.bodyMm, { W: 130, D: 130, H: 150 });
+  assert.strictEqual(d.heightCheckMm, 300);
+  const sum = (s) => s.base + s.body + s.roof + s.locatingRing + s.ball + s.rodStem + s.crescent;
+  assert.ok(Math.abs(sum(d.stackMm) - 300) < 0.11);
+  assert.ok(d.stackMm.base > 20 && d.stackMm.base < 24 && d.stackMm.crescent === 45 && d.stackMm.rodStem >= 2);
+  for (const t of [2.5, 2.8, 3.3, 3.6]) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lantern-')); dirs.push(dir);
+    const m = gen.generate({ out: dir, thickness: t, slot: t + 0.1, res: 3 }).summary.models[MIH];
+    assert.strictEqual(m.heightCheckMm, 300, `thickness ${t}`);
+    assert.ok(Math.abs(sum(m.stackMm) - 300) < 0.11, `thickness ${t}`);
+    assert.ok(m.stackMm.rodStem >= 2 - 1e-9);
+  }
+});
+
+test('Mihrab: marked PROTOTYPE (EN + AR), mm, closed outlines, no hatch steps and no hanging on its sheets', () => {
+  for (const f of MIH_FILES.filter((x) => x.endsWith('.svg'))) {
+    const svg = read(A, f);
+    assert.match(svg, /<svg[^>]*\swidth="([\d.]+)mm" height="([\d.]+)mm" viewBox="0 0 [\d.]+ [\d.]+"/, f);
+    assert.ok(svg.includes('PROTOTYPE – not for production until') && svg.includes('نموذج أولي'), f);
+    assert.ok(!/can hang|bayonet|twist|turn the hatch|hanging ring/i.test(svg), `${f}: no hatch steps, no hanging`);
+  }
+  for (const f of MIH_FILES.filter((x) => x.endsWith('.dxf'))) {
+    const r = gen.validateDxf(read(A, f));
+    assert.strictEqual(r.insunits, 4); assert.strictEqual(r.version, 'AC1009');
+    assert.ok(r.used.CUT >= (f.includes('acrylic') ? 2 : 40), `${f}: cut outlines`);
+  }
+  const asm = read(A, `${MIH}-assembly.svg`);
+  assert.ok(/switched on|Switch it on/.test(asm) && /through any arch/.test(asm), 'says how the candle is switched on (out through the arch)');
+  // closed outlines: every CUT path of the body ends with Z and has no repeated point
+  const svg = read(A, `${MIH}-body.svg`);
+  const cut = svg.slice(svg.indexOf('<g id="CUT"'));
+  const ds = [...cut.matchAll(/<path (?:class="slot" )?d="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(ds.length > 100 && ds.every((d) => d.endsWith('Z')));
+  assert.match(svg, /<g id="SCORE" fill="none" stroke="#0000ff"/);
+});
+
+test('Mihrab: the name area is 70 × 16 mm, centred on the 86 × 26 plaque, and the front wall has the score outline and pad', () => {
+  const d = json(A).models[MIH];
+  assert.deepStrictEqual([d.nameAreaMm.w, d.nameAreaMm.h], [70, 16]);
+  assert.deepStrictEqual([d.plaqueMm.w, d.plaqueMm.h], [86, 26]);
+  const svg = read(A, `${MIH}-body.svg`);
+  assert.ok(svg.includes('NAME AREA 70 × 16 mm') && svg.includes('× 140 × 300 mm'));
+  const dashed = [...svg.matchAll(/<path d="(M[^"]+)" fill="none" stroke="#9a9a9a"/g)].map((m) => m[1].match(/-?\d+(\.\d+)?/g).map(Number));
+  assert.strictEqual(dashed.length, 1);
+  const xs = dashed[0].filter((_, i) => i % 2 === 0); const ys = dashed[0].filter((_, i) => i % 2 === 1);
+  const dw = Math.max(...xs) - Math.min(...xs); const dh = Math.max(...ys) - Math.min(...ys);
+  assert.ok(near(dw, 70) && near(dh, 16));
+  const box = Object.fromEntries(partBoxes(svg).map((b) => [b.id, b]));
+  const pb = box[`${MIH}-plaque`]; assert.ok(near(pb.w, 86, 0.01) && near(pb.h, 26, 0.01));
+  assert.ok(near((Math.min(...xs) + Math.max(...xs)) / 2, pb.x + pb.w / 2, 0.01) && near((Math.min(...ys) + Math.max(...ys)) / 2, pb.y + pb.h / 2, 0.01), 'centred on the plaque');
+});
+
+test('Mihrab: every arch opening is at least 62 mm wide and at least the candle + 10 mm; the front arch point is lowered for the plaque', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lantern-')); dirs.push(dir);
+  gen.generate({ out: dir, res: 4 });
+  const L = gen.generate.last[MIH]; const m = L.model; const bb = (poly) => { const xs = poly.map((q) => q[0]); const ys = poly.map((q) => q[1]); return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), y0: Math.min(...ys), y1: Math.max(...ys) }; };
+  const walls = L.parts.filter((q) => /-wall-/.test(q.id)); assert.strictEqual(walls.length, 4);
+  for (const w of walls) {
+    const arch = bb(w.holes[w.holes.length - 1]);
+    assert.ok(arch.w >= 62 && arch.w >= m.candle.dia + 10, `${w.id}: arch ${arch.w} mm wide`);
+    assert.ok(arch.h >= 90, `${w.id}: arch ${arch.h} mm tall`);
+    // the arch is closed above and stands on a rail at least 12 mm tall
+    assert.ok(m.bodyH - (arch.y1 - w.off[1]) >= 12 - 1e-6, `${w.id}: rail under the arch`);
+  }
+  const d = json(A).models[MIH];
+  assert.ok(d.arch.openingWidthMm >= 62 && d.arch.openingWidthMm >= d.led.candleDiaMm + 10);
+  assert.ok(d.arch.openingHeightFrontMm <= d.arch.openingHeightSidesMm && d.arch.frontPointLoweredMm >= 0);
+  assert.ok(d.arch.openingHeightFrontMm >= 90 && d.arch.railMm >= 12 && d.arch.bandMm >= 6);
+  assert.ok(/pillar candle/.test(d.led.kind) && /arch/.test(d.led.access));
+  assert.ok(d.led.candleHeightMm + d.arch.railMm < d.arch.openingHeightFrontMm, 'the candle lifts over the rail and fits the arch');
+});
+
+test('Mihrab: the wooden ball is not in the cut sheet; its own drawing says it is not a laser part and lists the carvings', () => {
+  const wood = read(A, `${MIH}-body.svg`); const acr = read(A, `${MIH}-acrylic.svg`); const ball = read(A, `${MIH}-ball.svg`);
+  for (const svg of [wood, acr]) assert.ok(!partBoxes(svg).some((b) => /-ball$|-ball-sphere|-ball-half/.test(b.id)), 'no ball part in a cut sheet');
+  assert.ok(partBoxes(wood).some((b) => b.id === `${MIH}-ball-ring`), 'only the locating ring is cut');
+  assert.ok(ball.includes('NOT A LASER PART: CNC-carved in two halves or a bought wooden ball'));
+  assert.ok(!/id="CUT"|id="ENGRAVE"|stroke="#ff0000"/.test(ball), 'NOTES and SCORE only');
+  assert.ok(/<g id="NOTES"/.test(ball) && /<g id="SCORE"/.test(ball));
+  const d = json(A).models[MIH].ball;
+  assert.strictEqual(d.laserPart, false); assert.strictEqual(d.diameterMm, 70); assert.strictEqual(d.holeMm, 4);
+  assert.strictEqual(d.decorations.stars, 16); assert.strictEqual(d.decorations.crescents, 6); assert.strictEqual(d.decorations.positions.length, 22);
+  assert.ok(d.decorations.positions.every((q) => Math.abs(q.latDeg) < 70 && q.lonDeg >= 0 && q.lonDeg < 360));
+  assert.strictEqual((ball.match(/>(?:S|C)\d+<\/text>/g) || []).length, 22, 'every position is in the table');
+  assert.strictEqual(d.locatingRingMm.outer, 30); assert.strictEqual(d.locatingRingMm.inner, 20);
+  assert.match(wood, /Ø4 hole/);
+});
+
+test('Mihrab: the two mosque shapes have two tabs each and matching roof slots, and each has its brace', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lantern-')); dirs.push(dir);
+  gen.generate({ out: dir, res: 4 });
+  const L = gen.generate.last[MIH]; const t = gen.DEFAULTS.thickness; const slot = gen.DEFAULTS.slot; const M = L.model.mosque;
+  const roof = L.parts.find((q) => q.id === `${MIH}-roof`);
+  const slotBoxes = roof.slots.map((s) => { const xs = s.map((q) => q[0] - roof.off[0]); const ys = s.map((q) => q[1] - roof.off[1]); return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; });
+  for (const m of L.raw.mosqueAt) {
+    const pt = L.parts.find((q) => q.id === `${MIH}-mosque-${m.key}`); assert.ok(pt, `mosque ${m.key}`);
+    const o = pt.outline.map(([x, y]) => [x - pt.off[0], y - pt.off[1]]);
+    const tabPts = o.filter(([, y]) => near(y, M.h + t, 1e-6)); // tab ends
+    assert.strictEqual(tabPts.length, 4, 'two tabs: four end points');
+    const xs = tabPts.map((q) => q[0]).sort((a, b) => a - b);
+    assert.deepStrictEqual(xs.map((v) => Math.round(v * 100) / 100), [-M.tabDx - M.tabW / 2, -M.tabDx + M.tabW / 2, M.tabDx - M.tabW / 2, M.tabDx + M.tabW / 2]);
+    assert.ok(pt.bbox.w >= 59.9 && pt.bbox.w <= 60.1 && pt.bbox.h - t >= 79.99);
+    assert.ok(pt.holes.length >= 5 + 3, 'a row of arched windows and a lattice in the dome');
+    // two roof slots at the tab positions, tab + (slot − thickness) long, slot wide
+    for (const s of [-1, 1]) {
+      const hit = slotBoxes.find((b) => near(b.cx, m.x + s * M.tabDx, 1e-6) && near(b.cy, m.y, 1e-6));
+      assert.ok(hit && near(hit.w, M.tabW + slot - t, 1e-6) && near(hit.h, slot, 1e-6), `${m.key}: roof slot for tab ${s}`);
+    }
+    // the brace: its foot tab goes into a roof slot, its edge tab through the plinth slot of the mosque shape
+    const br = L.parts.find((q) => q.id === `${MIH}-brace-${m.key}`); assert.ok(br, `brace ${m.key}`);
+    assert.ok(slotBoxes.some((b) => near(b.cx, m.x, 1e-6) && near(b.w, slot, 1e-6) && near(b.h, M.braceU1 - M.braceU0 + slot - t, 1e-6)), `${m.key}: roof slot for the brace`);
+    assert.ok(pt.slots.some((s) => near(Math.max(...s.map((q) => q[0])) - Math.min(...s.map((q) => q[0])), slot, 1e-6)), `${m.key}: plinth slot for the brace tab`);
+  }
+  assert.ok(L.raw.mosqueAt[0].x < 70 && L.raw.mosqueAt[1].x > 70, 'one near the left edge, one near the right edge');
+  assert.ok(M.neckW >= 4, 'the neck under the crescent is at least 4 mm wide');
+  const right = L.parts.find((q) => q.id === `${MIH}-mosque-right`); const left = L.parts.find((q) => q.id === `${MIH}-mosque-left`);
+  assert.ok(right.bbox.h > left.bbox.h + 10, 'only the right shape carries the crescent');
+  // roof: ball ring score circle, rod hole Ø4 in the centre, cord hole Ø3.5 near the front right corner
+  const holes = roof.holes.map((h) => { const xs = h.map((q) => q[0]); const ys = h.map((q) => q[1]); return { d: Math.max(...xs) - Math.min(...xs), cx: (Math.min(...xs) + Math.max(...xs)) / 2 - roof.off[0], cy: (Math.min(...ys) + Math.max(...ys)) / 2 - roof.off[1] }; });
+  assert.ok(holes.some((h) => near(h.d, 4, 0.05) && near(h.cx, 70, 0.05) && near(h.cy, 70, 0.05)) && holes.some((h) => near(h.d, 3.5, 0.05) && h.cx > 110 && h.cy > 110));
+});
+
+test('Mihrab: the crescent acrylic parts are separate (two layers, own file), the wood is painted warm white', () => {
+  const wood = read(A, `${MIH}-body.svg`); const acr = read(A, `${MIH}-acrylic.svg`);
+  const woodIds = partBoxes(wood).map((b) => b.id); const acrIds = partBoxes(acr).map((b) => b.id);
+  assert.deepStrictEqual(acrIds.sort(), [`${MIH}-crescent-1`, `${MIH}-crescent-2`]);
+  assert.ok(!woodIds.some((id) => /crescent$|crescent-\d/.test(id)));
+  assert.ok(acr.includes('SILVER MIRROR ACRYLIC 2 mm – cut separately'));
+  const d = json(A).models[MIH];
+  assert.strictEqual(d.acrylicParts, 2); assert.strictEqual(d.acrylicPartList.length, 2); assert.strictEqual(d.parts, woodIds.length);
+  assert.ok(d.woodParts.every((q) => !acrIds.includes(q.id)));
+  assert.ok(d.crescent.layers === 2 && d.crescent.heightMm === 45 && /silver/.test(d.crescent.material));
+  assert.match(wood, /warm white/); assert.match(read(A, 'README.md'), /warm white/);
+  const cres = partBoxes(acr)[0]; assert.ok(near(cres.h, 45, 0.01), 'crescent 45 mm tall');
 });
 
 test('bad parameters are refused', () => {
