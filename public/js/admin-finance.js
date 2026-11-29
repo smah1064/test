@@ -25,7 +25,13 @@
  *
  * Finance records everything; a team member's payment, return, deposit or withdrawal over the limit Management set
  * (default EGP 5,000) waits for Management: the server answers 202 and adminApi says "sent for approval" itself (the
- * thing is not saved, so nothing here takes it for saved). No opening balances: everything counts from zero.
+ * thing is not saved, so nothing here takes it for saved). What waits shows at once as a greyed row «مستني موافقة
+ * الإدارة» on the cash book and on the account (the server's `pending`), counted in no balance (#75). No opening
+ * balances: everything counts from zero.
+ *
+ * A bill's line and the stock (#75): the supplier's own materials first in the line's choice; «الصنف» suggests the
+ * materials as it is typed (matchMaterials); a line that plainly names one with none chosen (bestMaterial) is asked
+ * about in the page before saving.
  *
  * admin.js calls init({ api, ask, toast, can, access, go }) once, show(tab, { auto }) when the tab opens and every 15 s,
  * onLang(tab) on a language switch and reset() on signing out. The server side: src/app.js ("The finance panel"),
@@ -444,7 +450,107 @@ window.AdminFinance = (() => {
     return { recipe };
   }
 
-  const helpers = { round2, latin, amountOf, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe };
+  // ---------- A bill line's item and the stock's materials (#75) ----------
+  /**
+   * The words of an item typed on a bill or of a material's name, to compare them: as norm() (any digits, the letters
+   * people type either way), without Arabic marks, tatweel or punctuation, a number apart from its unit ("11oz" is
+   * "11 oz"), «ال» left off a longer word.
+   */
+  function itemWords(s) {
+    return norm(String(s == null ? '' : s).replace(/[ً-ٰٟـ]/g, ''))
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .replace(/(\d)(\p{L})/gu, '$1 $2')
+      .replace(/(\p{L})(\d)/gu, '$1 $2')
+      .split(' ')
+      .filter(Boolean)
+      .map((w) => (w.length > 3 && w.startsWith('ال') ? w.slice(2) : w));
+  }
+  /**
+   * Does a word typed fit a word of a name? The same word; its start (two letters or more, or any while it is still
+   * being typed); or the word with a plural ending (mugs, «مجات»). A number only whole (11 is never 1 or 15), except
+   * while it is still being typed.
+   */
+  function wordFits(typed, word, typing = false) {
+    if (typed === word) return true;
+    if (/^\d/.test(typed) || /^\d/.test(word)) return typing && /^\d+$/.test(typed) && word.startsWith(typed);
+    if ((typed.length >= 2 || typing) && word.startsWith(typed)) return true;
+    return word.length >= 2 && typed.length >= 3 && typed.startsWith(word) && typed.length - word.length <= 2;
+  }
+  /** Each of `a` fits a word of `b` of its own (`typing`: the last of `a` is still being typed). */
+  function wordsIn(a, b, typing = false) {
+    const used = new Set();
+    return a.every((w, i) => {
+      const at = b.findIndex((x, j) => !used.has(j) && wordFits(w, x, typing && i === a.length - 1));
+      if (at < 0) return false;
+      used.add(at);
+      return true;
+    });
+  }
+  /**
+   * How an item typed fits a material's name: null when they don't (a word typed is in none of the name's words, and
+   * the name isn't all in what was typed either), else { score, close }: score, how much of the name it says (1: all
+   * of it); close, it plainly names the material (two words or more, or half the name; or the whole name and more).
+   */
+  function itemFit(text, name, typing = false) {
+    const typed = itemWords(text);
+    const have = itemWords(name);
+    if (!typed.length || !have.length) return null;
+    const letters = typed.join('').length;
+    if (wordsIn(typed, have, typing)) {
+      const score = typed.length / have.length;
+      return { score: Math.min(1, score), close: letters >= 3 && (typed.length >= 2 || score >= 0.5) };
+    }
+    // (The whole name and more: «مج سادة أبيض ١١ أونص، كرتونة».)
+    if (!typing && have.join('').length >= 3 && wordsIn(have, typed)) return { score: have.length / typed.length, close: true };
+    return null;
+  }
+  /**
+   * The materials an item typed on a bill's line may be (the suggestions under «الصنف»): the bill's supplier's own
+   * first, then the closest; each { m, own, score, close }. Nothing for fewer than 2 letters typed.
+   */
+  function matchMaterials(text, materials, { partyId = '', typing = true, limit = 6 } = {}) {
+    if (itemWords(text).join('').length < 2) return [];
+    const out = [];
+    for (const m of materials || []) {
+      if (!m || m.archived || !m.name) continue;
+      const f = itemFit(text, m.name, typing);
+      if (!f) continue;
+      out.push({ m, own: Boolean(partyId) && listedPrice(m, partyId) != null, score: f.score, close: f.close });
+    }
+    out.sort((a, b) => Number(b.own) - Number(a.own) || b.score - a.score || String(a.m.name).localeCompare(String(b.m.name)));
+    return out.slice(0, limit);
+  }
+  /**
+   * The one material a line's item plainly names (asked about before the bill is saved without it), or null: the
+   * supplier's own first; two equally close is no answer.
+   */
+  function bestMaterial(text, materials, { partyId = '' } = {}) {
+    const all = matchMaterials(text, materials, { partyId, typing: false, limit: Infinity }).filter((x) => x.close);
+    const own = all.filter((x) => x.own);
+    const pool = own.length ? own : all;
+    if (!pool.length) return null;
+    if (pool.length > 1 && Math.abs(pool[0].score - pool[1].score) < 1e-9) return null;
+    return pool[0].m;
+  }
+  /**
+   * Money waiting for Management's approval on the cash book (#75) for a chip, newest first: on 'in' / 'out' by its
+   * sign (a transfer or a count is neither); on 'all' and a place's own chip (the server sends only its own) all of it.
+   */
+  function waitingRows(list, chip = 'all') {
+    const rows = (list || []).filter((w) => w && w.approvalId).slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+    if (chip !== 'in' && chip !== 'out') return rows;
+    return rows.filter((w) => w.kind !== 'transfer' && w.kind !== 'count' && (chip === 'in' ? w.amount > 0 : w.amount < 0));
+  }
+  /** Names as one phrase: «فودافون كاش وإنستاباي», «أ، ب وج» / "A, B and C". */
+  function andList(names, ar) {
+    const l = (names || []).filter(Boolean);
+    if (l.length < 2) return l.join('');
+    return `${l.slice(0, -1).join(ar ? '، ' : ', ')}${ar ? ' و' : ' and '}${l[l.length - 1]}`;
+  }
+  /** «لـ» before a name in Arabic: «للخزنة (كاش)» for a name with «ال», «لـ فودافون كاش» otherwise. */
+  const arTo = (s) => { const n = String(s == null ? '' : s).trim(); return n.startsWith('ال') ? `لل${n.slice(2)}` : `لـ ${n}`; };
+
+  const helpers = { round2, latin, amountOf, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -474,6 +580,7 @@ window.AdminFinance = (() => {
     matChip: 'all',
     matOpen: null, // the material open beside the list
     oneUnpriced: false, // Today's «شغل من غير سعر» pressed: one such house opens its account
+    limitOpen: false, // «ⓘ حدود الموافقة» opened (#75)
   };
   const JOBS_PAGE = 20;
   const drawn = { parties: '', cash: '', mat: '' };
@@ -558,7 +665,8 @@ window.AdminFinance = (() => {
    * hint, dir, inputmode, placeholder, maxlength } or { row: [field, field] } for two side by side. `live(values)`
    * gives { html, ok } shown under the fields as they change; `submit(values)` saves and returns { error, field }
    * to stay open, 'pending' / anything else to close (the promise's value). Escape and Cancel give null. `focus`: the
-   * name of the box the cursor starts in (else the first).
+   * name of the box the cursor starts in (else the first). `cancel` / `cancelAs`: another label for the Cancel button and
+   * what it gives (a question with two answers, «لأ» and «أيوه», where Escape alone goes back).
    */
   function fieldHtml(f) {
     if (f.row) return `<div class="two">${f.row.map(fieldHtml).join('')}</div>`;
@@ -581,7 +689,7 @@ window.AdminFinance = (() => {
     form.querySelectorAll('[name]').forEach((el) => { v[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
     return v;
   };
-  function modal({ title, note = '', fields = [], body = '', ok, danger = false, live = null, submit, extra = '', onClick = null, wide = false, focus = '' }) {
+  function modal({ title, note = '', fields = [], body = '', ok, danger = false, live = null, submit, extra = '', onClick = null, wide = false, focus = '', cancel = '', cancelAs = null }) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = `fin-dlg${wide ? ' wide' : ''}`;
@@ -590,7 +698,7 @@ window.AdminFinance = (() => {
         ${body}${fields.map(fieldHtml).join('')}
         <div class="fin-live" data-live aria-live="polite"></div>
         <p class="na-note bad" data-err role="alert" hidden></p>
-        <div class="acts">${extra}<button class="btn" type="button" data-close>${esc(t(ok ? 'me.cancel' : 'fin.close'))}</button>${ok ? `<button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" type="submit" data-ok>${esc(ok)}</button>` : ''}</div>
+        <div class="acts">${extra}<button class="btn" type="button" data-close>${esc(cancel || t(ok ? 'me.cancel' : 'fin.close'))}</button>${ok ? `<button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" type="submit" data-ok>${esc(ok)}</button>` : ''}</div>
       </form>`;
       document.body.appendChild(dlg);
       dialogs++;
@@ -622,7 +730,7 @@ window.AdminFinance = (() => {
       form.addEventListener('input', refresh);
       form.addEventListener('change', refresh);
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });
-      dlg.querySelector('[data-close]').addEventListener('click', () => finish(null));
+      dlg.querySelector('[data-close]').addEventListener('click', () => finish(cancelAs));
       if (onClick) dlg.addEventListener('click', (e) => onClick(e, { dlg, form, finish, refresh, showErr }));
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -644,7 +752,8 @@ window.AdminFinance = (() => {
       });
       dlg.showModal();
       refresh();
-      const first = (focus && form.querySelector(`[name="${CSS.escape(focus)}"]`)) || form.querySelector('input:not([type="checkbox"]):not([type="radio"]), select, textarea');
+      // (A question with no boxes starts on its answer, unless that answer removes something.)
+      const first = (focus && form.querySelector(`[name="${CSS.escape(focus)}"]`)) || form.querySelector('input:not([type="checkbox"]):not([type="radio"]), select, textarea') || (okBtn && !danger && cancelAs !== null ? okBtn : null);
       if (first) first.focus();
     });
   }
@@ -724,10 +833,23 @@ window.AdminFinance = (() => {
     if (!shown.length) return `<div class="na-empty">${esc(t('fin.noMatch'))}</div>`;
     return `<div class="na-list">${shown.map((p) => partyRow(p, d.today || today())).join('')}</div>`;
   }
-  /** The limit sentence under a screen (`more`: what that screen adds, e.g. the cash book's transfers). */
+  /**
+   * The limit under a screen (`more`: what that screen adds, e.g. the cash book's transfers): a small «ⓘ حدود الموافقة»
+   * that opens its sentence (#75: the long sentence no longer under every screen); Management's «غيّر الحد» beside it.
+   */
   function limitLine(limit, more = '') {
     if (limit == null) return '';
-    return `<p class="fin-limit"><span>${esc([t('fin.limitNote', { amount: money(limit) }), more].filter(Boolean).join(' '))}</span>${isMgmt() ? ` <button type="button" class="link-btn" data-fin="limit">${esc(t('fin.limitChange'))}</button>` : ''}</p>`;
+    const id = `fin-lim-${++seq}`;
+    const open = Boolean(S.limitOpen);
+    return `<div class="fin-limit" data-fin-limit><button type="button" class="fin-limit-btn" data-fin-limtoggle aria-expanded="${open}" aria-controls="${id}"><span class="fin-limit-i" aria-hidden="true">ⓘ</span>${esc(t('fin.limitBtn'))}</button>${isMgmt() ? `<button type="button" class="link-btn" data-fin="limit">${esc(t('fin.limitChange'))}</button>` : ''}
+      <p class="fin-limit-text" id="${id}" data-fin-limtext${open ? '' : ' hidden'}>${esc([t('fin.limitNote', { amount: money(limit) }), more].filter(Boolean).join(' '))}</p></div>`;
+  }
+  /** «ⓘ حدود الموافقة» pressed: its sentence shown or hidden (kept so on the next screen and refresh). */
+  function limitToggle(btn) {
+    S.limitOpen = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(S.limitOpen));
+    const box = document.getElementById(btn.getAttribute('aria-controls'));
+    if (box) box.hidden = !S.limitOpen;
   }
   function listHtml() {
     const d = S.parties;
@@ -772,8 +894,9 @@ window.AdminFinance = (() => {
   }
   function statementHtml(a) {
     const st = a.statement;
-    const dr = esc(t('fin.c.drShort'));
-    const cr = esc(t('fin.c.crShort'));
+    // (The columns say who: «علينا» / «دفعنا», no «(مدين)» / «(دائن)»: owner's decision, #75.)
+    const dr = esc(t('fin.c.dr'));
+    const cr = esc(t('fin.c.cr'));
     const row = (cls, date, what, d, c, bal) => `<tr class="${cls}"><td>${esc(date)}</td><td>${what}</td><td data-l="${dr}">${d ? esc(money(d)) : ''}</td><td data-l="${cr}">${c ? esc(money(c)) : ''}</td><td><b>${esc(money(bal))}</b></td></tr>`;
     // (A bill, a payment or a return opens its own dialog; a job sent to a house opens the job's, where its cost is put
     // right.)
@@ -788,7 +911,7 @@ window.AdminFinance = (() => {
     // (The closing words say who owes whom, «(لينا)» / «(علينا)», so the amount is shown without its sign, as the
     // statement page does.)
     return `<table class="fin-table">
-      <thead><tr><th>${esc(t('fin.c.date'))}</th><th>${esc(t('fin.c.what'))}</th><th>${esc(t('fin.c.dr'))}</th><th>${esc(t('fin.c.cr'))}</th><th>${esc(t('fin.c.bal'))}</th></tr></thead>
+      <thead><tr><th>${esc(t('fin.c.date'))}</th><th>${esc(t('fin.c.what'))}</th><th>${dr}</th><th>${cr}</th><th>${esc(t('fin.c.bal'))}</th></tr></thead>
       <tbody>
         ${row('fin-open', dayText(st.from), esc(t('fin.st.opening')), 0, 0, st.opening)}
         ${lines || `<tr class="fin-none"><td colspan="5">${esc(t('fin.st.empty'))}</td></tr>`}
@@ -907,6 +1030,7 @@ window.AdminFinance = (() => {
         ${tile('bought', money(s.boughtYear || 0), t('fin.a.bought.supplier'))}
         ${tile('paid', money(s.paidYear || 0), t('fin.a.paidYear'))}
       </div>`}
+      ${accountWaitsHtml(a)}
       ${k === 'house' ? `<div class="fin-two${p.gone ? ' one' : ''}">${p.gone ? '' : pricesHtml(a)}${jobsHtml(a)}</div>` : ''}
       <div class="na-card fin-statement">
         <div class="fin-st-head"><h2 class="na-h2">${esc(t('fin.st.title'))}</h2>
@@ -923,12 +1047,79 @@ window.AdminFinance = (() => {
   }
   const backBtn = (act) => `<button type="button" class="btn btn-sm fin-back" data-fin="${act}">${I('back')}<span>${esc(t('fin.back'))}</span></button>`;
 
+  // ---------- Money waiting for Management's approval (#75) ----------
+  /** Who sent it and when: «اتبعت من هالة، ٢٩ نوفمبر، ٦:٣٤ م»; its own day when that is another («بتاريخ ٢٨ نوفمبر»). */
+  function sentText(w) {
+    const day = w.at && window.AdminRoles ? AdminRoles.cairoDay(w.at) : '';
+    const when = w.at ? whenText({ date: day, at: w.at }) : '';
+    const sent = !when ? '' : w.by ? t('fin.pend.by', { name: w.by, when }) : t('fin.pend.at', { when });
+    return [sent, isDay(w.date) && w.date !== day ? t('fin.pend.dated', { date: dayText(w.date) }) : ''].filter(Boolean).join(SEP());
+  }
+  const signedMoney = (n) => `${n > 0 ? '+' : '−'}${money(Math.abs(n))}`;
+  /**
+   * A greyed row: what waits, «مستني موافقة الإدارة», who sent it and when. Not a button (nothing opens), and counted in
+   * no balance or total: Management approves it (an ordinary row then) or refuses it (it goes).
+   */
+  const waitRow = ({ id, kind, icon, text, small, amount }) => `<div class="na-row fin-pend" data-fin-pend="${esc(id)}" data-pend-kind="${esc(kind)}">
+      <span class="fin-dir wait">${I(icon)}</span>
+      <span class="fin-move-main"><b>${esc(text)}</b> <span class="na-tag fin-pend-tag" data-fin-pendtag>${esc(t('fin.pend.tag'))}</span><small>${esc(small)}</small></span>
+      <b class="fin-amt fin-pend-amt" data-fin-pendamt>${esc(amount)}</b></div>`;
+  /** An account's payments, bills and returns waiting for Management (its statement and balance leave them out). */
+  function accountWaitsHtml(a) {
+    const list = waitingRows(a.pending);
+    if (!list.length) return '';
+    return `<div class="na-list fin-pends" data-fin-pends>${list.map((w) => {
+      const place = w.placeId ? placeName(w.placeId, a.places) : '';
+      if (w.kind === 'bill') {
+        const how = w.paidNow > 0 ? t('fin.pend.paidNow', { amount: money(w.paidNow), place }) : t('fin.pend.credit');
+        return waitRow({ id: w.approvalId, kind: 'bill', icon: 'file', text: w.no ? t('fin.l.bill', { no: ref(w.no) }) : t('fin.l.billNoNo'), small: [sentText(w), how].filter(Boolean).join(SEP()), amount: money(w.amount) });
+      }
+      if (w.kind === 'return') return waitRow({ id: w.approvalId, kind: 'return', icon: 'down', text: t('fin.l.return'), small: sentText(w), amount: money(w.amount) });
+      return waitRow({ id: w.approvalId, kind: 'payment', icon: 'up', text: [t('fin.l.payment'), place].filter(Boolean).join(SEP()), small: sentText(w), amount: money(w.amount) });
+    }).join('')}</div>`;
+  }
+  /** A cash book's movement waiting for Management: a deposit or withdrawal, a transfer, a count, a supplier paid. */
+  function cashWaitRow(w, places) {
+    const name = (id) => placeName(id, places);
+    const note = w.note || w.text || '';
+    if (w.kind === 'transfer') {
+      return waitRow({
+        id: w.approvalId, kind: 'transfer', icon: 'swap',
+        text: [t('fin.m.transfer', { from: name(w.from), to: name(w.to) }), w.fee ? t('fin.m.fee', { amount: money(w.fee) }) : '', note].filter(Boolean).join(SEP()),
+        small: [sentText(w), `${name(w.from)} ${P().lang === 'ar' ? '←' : '→'} ${name(w.to)}`].filter(Boolean).join(SEP()), amount: money(w.amount),
+      });
+    }
+    const small = [sentText(w), name(w.placeId)].filter(Boolean).join(SEP());
+    if (w.kind === 'count') return waitRow({ id: w.approvalId, kind: 'count', icon: 'check', text: [t('fin.m.count', { amount: money(w.counted) }), note].filter(Boolean).join(SEP()), small, amount: money(w.counted) });
+    const text = w.kind === 'supplier' ? t('fin.m.supplier', { name: w.party || '' }) : [t(reasonKey(w.kind, w.reason)), note].filter(Boolean).join(SEP());
+    return waitRow({ id: w.approvalId, kind: w.kind, icon: w.amount > 0 ? 'down' : 'up', text, small, amount: signedMoney(Number(w.amount) || 0) });
+  }
+
   // ---------- A new purchase bill ----------
   // (priceAuto / unitAuto: filled from the material chosen, not typed: they follow another material or supplier.)
   const newLine = () => ({ materialId: '', text: '', qty: '1', unit: '', price: '' });
   /** The materials a bill's line can name (in use, and the line's own), from the suppliers' list answer. */
   const billMaterials = () => ((S.parties && S.parties.materials) || []);
   const billMaterial = (id) => (id ? billMaterials().find((m) => m.id === id) || null : null);
+  /** The materials still used, by name (what a line may name, what «الصنف» suggests). */
+  const liveBillMats = () => billMaterials().filter((m) => !m.archived).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  /**
+   * A line's material choices (#75): the bill's supplier's own materials first («من <supplier>»), once one is chosen,
+   * then the others («خامات تانية»); the line's own material even if no longer used.
+   */
+  function matOptionsHtml(l) {
+    const d = S.bill;
+    const list = liveBillMats();
+    const own = billMaterial(l.materialId);
+    if (own && !list.includes(own)) list.push(own);
+    const opt = (m) => `<option value="${esc(m.id)}"${m.id === l.materialId ? ' selected' : ''}>${esc(m.name)}</option>`;
+    const none = `<option value="">${esc(t('fin.b.notMat'))}</option>`;
+    const p = d && d.partyId ? partyById(d.partyId) : null;
+    const mine = p ? list.filter((m) => listedPrice(m, p.id) != null) : [];
+    if (!mine.length) return none + list.map(opt).join('');
+    const rest = list.filter((m) => !mine.includes(m));
+    return `${none}<optgroup label="${esc(t('fin.b.matsOf', { name: p.name }))}">${mine.map(opt).join('')}</optgroup>${rest.length ? `<optgroup label="${esc(t('fin.b.matsOther'))}">${rest.map(opt).join('')}</optgroup>` : ''}`;
+  }
   function partyById(id) {
     const list = (S.parties && S.parties.parties) || [];
     return list.find((p) => p.id === id) || (S.account && S.account.party.id === id ? S.account.party : null);
@@ -962,19 +1153,18 @@ window.AdminFinance = (() => {
     const dueIn = `<input type="date" class="fin-in" data-b="dueDate" value="${esc(d.dueDate)}" min="${esc(d.date)}" dir="ltr" aria-label="${esc(t('fin.b.due'))}">`;
     const radio = (v) => `<input type="radio" name="fin-mode" value="${v}" data-b="mode"${d.mode === v ? ' checked' : ''}>`;
     const col = (k) => esc(t(`fin.b.c.${k}`));
-    // Part 3: a line can name a material («لأ، حاجة تانية» first); its quantity comes into stock.
-    const mats = billMaterials().filter((m) => !m.archived).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    // Part 3: a line can name a material («مش خامة» first); its quantity comes into stock. #75: the supplier's own
+    // materials first, and «الصنف» suggests the materials it may be as it is typed.
+    const mats = liveBillMats();
     const withMat = mats.length > 0 || d.lines.some((l) => l.materialId);
-    const matSel = (l, i) => {
-      const list = mats.slice();
-      const own = billMaterial(l.materialId);
-      if (own && !list.includes(own)) list.push(own);
-      return `<select data-l="materialId" data-i="${i}" name="line-${i}-mat" aria-label="${col('mat')} ${esc(P().num(i + 1))}"><option value="">${esc(t('fin.b.notMat'))}</option>${list.map((m) => `<option value="${esc(m.id)}"${m.id === l.materialId ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`;
-    };
+    const matSel = (l, i) => `<select data-l="materialId" data-i="${i}" name="line-${i}-mat" aria-label="${col('mat')} ${esc(P().num(i + 1))}">${matOptionsHtml(l)}</select>`;
+    // (A combobox: the suggestions under the box, chosen with the arrows and Enter, or a tap.)
+    const comboAttrs = (i) => (mats.length ? ` role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fin-sug-${i}"` : '');
+    const sugList = (i) => (mats.length ? `<div class="fin-sug" id="fin-sug-${i}" role="listbox" aria-label="${esc(t('fin.b.sugLabel'))}" data-fin-sug="${i}" hidden></div>` : '');
     // (A line for a material is in the material's own unit, as the server keeps it: shown, not typed.)
     const lines = d.lines.map((l, i) => { const n = esc(P().num(i + 1)); return `<tr data-line="${i}"${l.materialId ? ' data-fin-matline' : ''}>
         ${withMat ? `<td class="fin-lc-mat"><label><span class="fin-cl">${col('mat')}</span>${matSel(l, i)}</label></td>` : ''}
-        <td class="fin-lc-text"><label><span class="fin-cl">${col('text')}</span><input type="text" data-l="text" data-i="${i}" name="line-${i}-text" value="${esc(l.text)}" maxlength="120" dir="auto" placeholder="${esc(t('fin.b.textPh'))}" aria-label="${col('text')} ${n}"></label></td>
+        <td class="fin-lc-text"><label><span class="fin-cl">${col('text')}</span><input type="text" data-l="text" data-i="${i}" name="line-${i}-text" value="${esc(l.text)}" maxlength="120" dir="auto" autocomplete="off" placeholder="${esc(t('fin.b.textPh'))}" aria-label="${col('text')} ${n}"${comboAttrs(i)}></label>${sugList(i)}</td>
         <td class="fin-lc-qty"><label><span class="fin-cl">${col('qty')}</span><input type="text" inputmode="decimal" data-l="qty" data-i="${i}" name="line-${i}-qty" value="${esc(l.qty)}" maxlength="12" dir="ltr" autocomplete="off" aria-label="${col('qty')} ${n}"></label></td>
         <td class="fin-lc-unit"><label><span class="fin-cl">${col('unit')}</span><input type="text" data-l="unit" data-i="${i}" value="${esc(l.unit)}" maxlength="20" dir="auto" placeholder="${esc(t('fin.b.unitPh'))}" aria-label="${col('unit')} ${n}"${l.materialId ? ` readonly title="${esc(t('fin.b.unitLocked'))}"` : ''}></label></td>
         <td class="fin-lc-price"><label><span class="fin-cl">${col('price')}</span><input type="text" inputmode="decimal" data-l="price" data-i="${i}" name="line-${i}-price" value="${esc(l.price)}" maxlength="14" dir="ltr" autocomplete="off" aria-label="${col('price')} ${n}"></label></td>
@@ -999,7 +1189,7 @@ window.AdminFinance = (() => {
         <fieldset class="fin-pay"><legend>${esc(t('fin.b.how'))}</legend>
           <div class="fin-opt"><label>${radio('all')} ${esc(t('fin.b.all'))}</label><span class="fin-sub">${esc(t('fin.b.from'))} ${placeSel()}</span></div>
           <div class="fin-opt"><label>${radio('credit')} ${esc(t('fin.b.credit'))}</label><span class="fin-sub">${dueIn}</span></div>
-          <div class="fin-opt"><label>${radio('part')} ${esc(t('fin.b.part'))}</label><span class="fin-sub"><input type="text" class="fin-in" inputmode="decimal" data-b="part" name="part" value="${esc(d.part)}" dir="ltr" autocomplete="off" aria-label="${esc(t('fin.b.partAmount'))}"> ${esc(t('fin.b.from'))} ${placeSel()}</span><span class="fin-sub" data-fin-rest></span><span class="fin-sub">${dueIn}</span></div>
+          <div class="fin-opt"><label>${radio('part')} ${esc(t('fin.b.part'))}</label><span class="fin-sub"><input type="text" class="fin-in" inputmode="decimal" data-b="part" name="part" value="${esc(d.part)}" dir="ltr" autocomplete="off" aria-label="${esc(t('fin.b.partAmount'))}"> ${esc(t('fin.b.from'))} ${placeSel()}</span><span class="fin-sub fin-rest-due"><span data-fin-rest>${esc(t('fin.b.restAll'))}</span> ${dueIn}</span></div>
         </fieldset>
         <label>${esc(t('fin.b.note'))}<textarea data-b="note" rows="2" maxlength="300" dir="auto">${esc(d.note)}</textarea></label>
         <div data-fin-wait-box></div>
@@ -1018,7 +1208,8 @@ window.AdminFinance = (() => {
     box.querySelector('[data-fin-totals]').innerHTML = `<div class="t"><span>${esc(t('fin.b.total'))}</span><b data-fin-total>${esc(money(sums.total))}</b></div>`;
     const part = amountOf(d.part);
     const rest = part !== undefined && part < sums.total ? round2(sums.total - part) : null;
-    box.querySelector('[data-fin-rest]').textContent = rest != null ? t('fin.b.rest', { amount: money(rest) }) : '';
+    // («والباقي آجل لـ» from the start, beside its day; with the amount once what is paid now is typed. #75)
+    box.querySelector('[data-fin-rest]').textContent = rest != null ? t('fin.b.rest', { amount: money(rest) }) : t('fin.b.restAll');
     const now = d.mode === 'all' ? sums.total : d.mode === 'part' && part !== undefined ? part : 0;
     const limit = S.parties ? S.parties.payLimit : null;
     // (The day's payments to the same account count together, as the server counts them.)
@@ -1052,8 +1243,8 @@ window.AdminFinance = (() => {
   async function saveBill() {
     const d = S.bill;
     if (!d || S.saving) return;
-    const r = checkBill(d);
-    if (r.error) return billError(r);
+    const first = checkBill(d);
+    if (first.error) return billError(first);
     billError(null);
     S.saving = true;
     const btn = root().querySelector('[data-fin-save]');
@@ -1061,6 +1252,11 @@ window.AdminFinance = (() => {
     // (A bill started from a material goes back to the materials, where its stock shows; else to the account.)
     const after = () => (S.billBack === 'materials' ? leaveBillFor('materials') : openAccount(d.partyId));
     try {
+      // (#75: a line that plainly names a material in stock, with none chosen, is asked about first; Escape: back to
+      // the bill, nothing sent.)
+      if (!(await askMaterials()) || S.bill !== d) return;
+      const r = checkBill(d);
+      if (r.error) return billError(r);
       await send('/api/admin/bills', 'POST', r.body);
       await after();
       toast(t('fin.b.saved'));
@@ -1670,12 +1866,116 @@ window.AdminFinance = (() => {
       else unit.removeAttribute('title');
     }
   }
+  // ---------- «الصنف» suggests the stock's materials (#75) ----------
+  const sugBox = (i) => root() && root().querySelector(`[data-fin-bill] [data-fin-sug="${i}"]`);
+  const itemBox = (i) => root() && root().querySelector(`[data-fin-bill] [data-l="text"][data-i="${i}"]`);
+  /** The suggestions under a line's «الصنف» as it is typed (a line with no material yet): the supplier's own first. */
+  function drawSug(i) {
+    const box = sugBox(i);
+    const input = itemBox(i);
+    const l = S.bill && S.bill.lines[i];
+    if (!box || !input) return;
+    const list = l && !l.materialId ? matchMaterials(l.text, liveBillMats(), { partyId: S.bill.partyId, typing: true }) : [];
+    if (!list.length) { hideSug(i); return; }
+    box.innerHTML = list.map(({ m }, k) => {
+      const price = listedPrice(m, S.bill.partyId);
+      return `<div role="option" id="fin-sug-${i}-${k}" class="fin-sug-opt" data-fin-sugpick="${esc(m.id)}" data-i="${i}" aria-selected="false"><bdi>${esc(m.name)}</bdi> <span class="na-tag green">${esc(t('fin.b.fromStock'))}</span>${price != null ? ` <small>${esc(perUnit(price, m.unit))}</small>` : ''}</div>`;
+    }).join('');
+    box.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    input.removeAttribute('aria-activedescendant');
+  }
+  function hideSug(i) {
+    const box = sugBox(i);
+    const input = itemBox(i);
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+    if (input && input.hasAttribute('aria-expanded')) { input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+  }
+  /** The arrows over the suggestions: the one chosen marked (the cursor stays in the box). */
+  function moveSug(i, step) {
+    const box = sugBox(i);
+    const input = itemBox(i);
+    if (!box || box.hidden) return false;
+    const opts = [...box.querySelectorAll('[role="option"]')];
+    if (!opts.length) return false;
+    const at = opts.findIndex((x) => x.getAttribute('aria-selected') === 'true');
+    const next = at < 0 ? (step > 0 ? 0 : opts.length - 1) : (at + step + opts.length) % opts.length;
+    opts.forEach((x, k) => { x.setAttribute('aria-selected', String(k === next)); x.classList.toggle('on', k === next); });
+    input.setAttribute('aria-activedescendant', opts[next].id);
+    opts[next].scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  /** A suggestion chosen: the line names that material (its name, its unit, the supplier's listed price). */
+  function pickSug(i, id) {
+    const l = S.bill && S.bill.lines[i];
+    const m = billMaterial(id);
+    if (!l || !m) return;
+    pickMaterial(i, m.id);
+    setLine(i, 'text', m.name);
+    setLine(i, 'materialId', m.id);
+    hideSug(i);
+    if (S.billErr) billError(null);
+    billLive();
+    const q = root().querySelector(`[data-fin-bill] [data-l="qty"][data-i="${i}"]`);
+    if (q) q.focus();
+  }
+  function onItemKey(e) {
+    const el = e.target;
+    if (!S.bill || !el.matches('[data-fin-bill] [data-l="text"]')) return;
+    const i = Number(el.dataset.i);
+    const box = sugBox(i);
+    const open = Boolean(box && !box.hidden);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!open) drawSug(i);
+      if (moveSug(i, e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault();
+    } else if (e.key === 'Enter' && open) {
+      const on = box.querySelector('[aria-selected="true"]');
+      if (on) { e.preventDefault(); pickSug(i, on.dataset.finSugpick); }
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      hideSug(i);
+    }
+  }
+  /**
+   * Before a bill is saved (#75): a line whose item plainly names a material, with none chosen, is asked about in the
+   * page: «ده «…» اللي في المخزون؟». Yes: the line names it (its quantity comes into stock). No: saved as typed (not
+   * asked again for the same words). Escape: back to the bill, nothing saved (false).
+   */
+  async function askMaterials() {
+    const d = S.bill;
+    const mats = liveBillMats();
+    if (!d || !mats.length) return true;
+    for (let i = 0; i < d.lines.length; i++) {
+      const l = d.lines[i];
+      const said = norm(l.text);
+      if (l.materialId || !said || blankLine(l) || l.notMatFor === said) continue;
+      const m = bestMaterial(l.text, mats, { partyId: d.partyId });
+      if (!m) continue;
+      const r = await modal({
+        title: t('fin.b.isMat', { name: m.name }),
+        note: t('fin.b.isMatNote', { n: P().num(i + 1), text: String(l.text).trim() }),
+        ok: t('fin.b.isMatYes'), cancel: t('fin.b.isMatNo'), cancelAs: 'no',
+        submit: async () => 'yes',
+      });
+      if (r === null) return false;
+      if (r === 'yes') {
+        pickMaterial(i, m.id);
+        setLine(i, 'materialId', m.id);
+      } else l.notMatFor = said;
+    }
+    billLive();
+    return true;
+  }
+
   function onBillInput(e) {
     const d = S.bill;
     const el = e.target;
     if (!d || !el.closest('[data-fin-bill]')) return;
     if (el.dataset.l === 'materialId') {
-      if (e.type === 'change') pickMaterial(Number(el.dataset.i), el.value);
+      if (e.type === 'change') {
+        pickMaterial(Number(el.dataset.i), el.value);
+        hideSug(Number(el.dataset.i));
+      }
     } else if (el.dataset.l) {
       const i = Number(el.dataset.i);
       if (d.lines[i]) {
@@ -1683,6 +1983,7 @@ window.AdminFinance = (() => {
         // (Typed: no longer the material's or the supplier's.)
         if (el.dataset.l === 'price') d.lines[i].priceAuto = false;
         if (el.dataset.l === 'unit') d.lines[i].unitAuto = false;
+        if (el.dataset.l === 'text' && e.type === 'input') drawSug(i);
       }
     } else if (el.dataset.b) {
       const k = el.dataset.b;
@@ -1703,8 +2004,9 @@ window.AdminFinance = (() => {
           d.dueDate = defaultDue(d.date, p);
           root().querySelectorAll('[data-fin-bill] [data-b="dueDate"]').forEach((x) => { x.value = d.dueDate; });
         }
-        // (Another supplier: its own listed prices for the materials on the bill.)
+        // (Another supplier: its own listed prices for the materials on the bill, and its own materials first. #75)
         d.lines.forEach((l, i) => { if (l.materialId) suggestPrice(i); });
+        root().querySelectorAll('[data-fin-bill] select[data-l="materialId"]').forEach((x) => { const l = d.lines[Number(x.dataset.i)]; if (l) x.innerHTML = matOptionsHtml(l); });
         // (And its own way of paying, until one is chosen by hand: a supplier on credit must not be paid from the cash
         // box by mistake because the bill was started before choosing it.)
         if (!d.modeTyped) {
@@ -1792,15 +2094,19 @@ window.AdminFinance = (() => {
     const total = round2(c.places.reduce((n, p) => n + (Number(p.balance) || 0), 0));
     // (No opening balances: true until each place's first count, which is where it starts.)
     const uncounted = livePlaces(c.places).some((p) => everCounted(p, c.moves, true) !== true);
+    // (The places never counted: said once above the cards, each card only «لسه ما اتجردتش». #75)
+    const never = (p) => !p.archived && everCounted(p, c.moves, c.more || placeChip(S.cashChip)) === false;
+    const neverNames = shownPlaces.filter(never).map((p) => P().tr(p.name));
+    const waits = waitingRows(c.pending, S.cashChip);
     return `<div class="fin" data-fin-screen="cash">
       ${S.cashErr ? `<p class="na-note bad">${esc(S.cashErr)}</p>` : ''}
       <p class="fin-cash-total${total < -0.004 ? ' bad' : ''}" data-fin-cash-total><span>${esc(t('fin.cash.total'))}</span> <b>${esc(money(total))}</b></p>
+      ${neverNames.length ? `<p class="na-note warn fin-uncounted-line" data-fin-uncounted-line>${esc(t(neverNames.length > 1 ? 'fin.cash.uncountedMany' : 'fin.cash.uncountedOne', { places: andList(neverNames, P().lang === 'ar') }))}</p>` : ''}
       <div class="na-nums fin-tiles fin-places">${shownPlaces.map((p) => {
         const name = P().tr(p.name);
-        const never = !p.archived && everCounted(p, c.moves, c.more || placeChip(S.cashChip)) === false;
         return `<div class="na-num fin-place${S.cashChip === p.id ? ' on' : ''}${p.balance < -0.004 ? ' bad' : ''}" data-fin-place="${esc(p.id)}">
           <button type="button" class="fin-place-pick" data-fin-cchip="${esc(p.id)}" aria-pressed="${S.cashChip === p.id}"><b>${esc(money(p.balance))}</b><span>${esc(name)}${p.archived ? ` (${esc(t('fin.cash.unused'))})` : ''}</span></button>
-          ${never ? `<small class="fin-uncounted" data-fin-uncounted>${esc(t('fin.cash.uncounted'))}</small>` : ''}
+          ${never(p) ? `<small class="fin-uncounted" data-fin-uncounted>${esc(t('fin.cash.uncounted'))}</small>` : ''}
           ${p.archived ? '' : `<button type="button" class="btn btn-sm fin-count-btn" data-fin="count" data-place="${esc(p.id)}" aria-label="${esc(t('fin.cash.countOf', { place: name }))}">${I('check')}${esc(t('fin.cash.count'))}</button>`}
         </div>`;
       }).join('')}</div>
@@ -1809,7 +2115,8 @@ window.AdminFinance = (() => {
         <div class="na-chips" role="group" aria-label="${esc(t('fin.chips'))}">${chips.map((k) => `<button type="button" class="na-chip${S.cashChip === k ? ' on' : ''}" data-fin-cchip="${esc(k)}" aria-pressed="${S.cashChip === k}">${esc(chipLabel(k))}</button>`).join('')}</div>
         <div class="fin-tb-acts"><button type="button" class="btn na-main" data-fin="transfer">${I('swap')}${esc(t('fin.cash.transfer'))}</button><button type="button" class="btn" data-fin="depwd">${esc(t('fin.cash.depwd'))}</button><button type="button" class="btn" data-fin="count">${I('check')}${esc(t('fin.cash.count'))}</button>${mg ? `<button type="button" class="btn" data-fin="places">${esc(t('fin.cash.places'))}</button>` : ''}</div>
       </div>
-      ${rows.length ? `<div class="na-list fin-moves">${rows.map((m) => moveRow(m, c.places)).join('')}</div>` : `<div class="na-empty">${esc(t(c.moves.length || placeChip(S.cashChip) ? 'fin.cash.noneHere' : 'fin.cash.none'))}</div>`}
+      ${waits.length ? `<div class="na-list fin-pends" data-fin-pends>${waits.map((w) => cashWaitRow(w, c.places)).join('')}</div>` : ''}
+      ${rows.length ? `<div class="na-list fin-moves">${rows.map((m) => moveRow(m, c.places)).join('')}</div>` : waits.length ? '' : `<div class="na-empty">${esc(t(c.moves.length || placeChip(S.cashChip) ? 'fin.cash.noneHere' : 'fin.cash.none'))}</div>`}
       ${c.more ? `<p class="fin-more"><button type="button" class="btn" data-fin="more">${esc(t('fin.cash.more'))}</button></p>` : ''}
       ${limitLine(c.payLimit, t('fin.limitTransfer'))}
     </div>`;
@@ -1924,22 +2231,29 @@ window.AdminFinance = (() => {
       title: t('fin.ct.title'),
       fields: [
         { row: [{ key: 'placeId', label: t('fin.ct.place'), type: 'select', options: placeOptions(c.places), value: first }, { key: 'counted', label: t('fin.ct.counted'), type: 'amount' }] },
+        // (What the count means, right under «الفلوس اللي لقيناها», not under the note. #75)
+        { html: '<div class="fin-ct-say" data-fin-ctsay aria-live="polite"></div>' },
         { key: 'date', label: t('fin.pay.date'), type: 'date', value: today() },
         { key: 'note', label: t('fin.pay.note'), type: 'textarea', maxlength: 200 },
       ],
       ok: t('fin.ct.save'),
-      live: (v) => {
+      live: (v, dlg) => {
+        const box = dlg.querySelector('[data-fin-ctsay]');
+        const say = (html) => { if (box) box.innerHTML = html; };
         const p = live.find((x) => x.id === v.placeId);
-        if (!p) return {};
+        if (!p) { say(''); return {}; }
         const ever = everCounted(p, c.moves, c.more || placeChip(S.cashChip));
         const n = amountOf(v.counted, { min: 0 });
+        const name = P().tr(p.name);
+        const firstText = esc(t('fin.ct.first', { place: P().lang === 'ar' ? arTo(name) : name }));
         const book = `<p class="muted small" data-fin-book>${esc(t('fin.ct.book', { amount: money(p.balance) }))}</p>`;
-        if (n === undefined) return { ok: t('fin.ct.save'), html: ever === false ? `<p class="muted small" data-fin-first>${esc(t('fin.ct.first', { place: P().tr(p.name) }))}</p>` : book };
+        if (n === undefined) { say(ever === false ? `<p class="muted small" data-fin-first>${firstText}</p>` : book); return { ok: t('fin.ct.save') }; }
         const cv = countView(n, p.balance, ever !== false);
         const wait = !isMgmt() && (cv.first || Math.abs(cv.diff) > Number(c.payLimit));
-        const said = cv.first ? `<p class="na-note" data-fin-first>${esc(t('fin.ct.first', { place: P().tr(p.name) }))}</p>` : `${book}<p data-fin-diff>${countTag(cv)}</p>`;
+        const said = cv.first ? `<p class="na-note" data-fin-first>${firstText}</p>` : `${book}<p data-fin-diff>${countTag(cv)}</p>`;
         const note = !wait ? '' : `<p class="na-note warn" data-fin-wait>${esc(cv.first ? t('fin.ct.waitFirst') : t('fin.ct.waitDiff', { limit: money(c.payLimit) }))}</p>`;
-        return { ok: t(wait ? 'fin.send' : 'fin.ct.save'), html: said + note };
+        say(said + note);
+        return { ok: t(wait ? 'fin.send' : 'fin.ct.save') };
       },
       submit: async (v) => {
         if (!v.placeId) return { error: t('fin.e.place'), field: 'placeId' };
@@ -2539,6 +2853,10 @@ window.AdminFinance = (() => {
 
   // ==================== Wiring ====================
   async function onPartiesClick(e) {
+    const lim = e.target.closest('[data-fin-limtoggle]');
+    if (lim) return limitToggle(lim);
+    const sug = e.target.closest('[data-fin-sugpick]');
+    if (sug) return pickSug(Number(sug.dataset.i), sug.dataset.finSugpick);
     const chip = e.target.closest('[data-fin-chip]');
     if (chip) {
       S.chip = chip.dataset.finChip;
@@ -2607,6 +2925,8 @@ window.AdminFinance = (() => {
     }
   }
   async function onCashClick(e) {
+    const lim = e.target.closest('[data-fin-limtoggle]');
+    if (lim) return limitToggle(lim);
     const chip = e.target.closest('[data-fin-cchip]');
     if (chip) {
       const k = chip.dataset.finCchip;
@@ -2651,7 +2971,18 @@ window.AdminFinance = (() => {
         caught(saveBill)();
       });
       pr.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && e.target.matches('[data-fin-from], [data-fin-to]')) { e.preventDefault(); caught(customPeriod)(); }
+        if (e.key === 'Enter' && e.target.matches('[data-fin-from], [data-fin-to]')) { e.preventDefault(); caught(customPeriod)(); return; }
+        onItemKey(e);
+      });
+      // «الصنف»'s suggestions (#75): shown while its box has the cursor; a tap on one keeps the cursor there until chosen.
+      pr.addEventListener('mousedown', (e) => { if (e.target.closest('[data-fin-sugpick]')) e.preventDefault(); });
+      pr.addEventListener('focusin', (e) => {
+        if (S.view === 'bill' && e.target.matches('[data-fin-bill] [data-l="text"]') && String(e.target.value).trim()) drawSug(Number(e.target.dataset.i));
+      });
+      pr.addEventListener('focusout', (e) => {
+        if (!e.target.matches('[data-fin-bill] [data-l="text"]')) return;
+        const el = e.target;
+        setTimeout(() => { if (document.activeElement !== el) hideSug(Number(el.dataset.i)); }, 150);
       });
     }
     if (cr) cr.addEventListener('click', caught(onCashClick));
@@ -2746,7 +3077,7 @@ window.AdminFinance = (() => {
       if (S.parties || S.account || S.err) renderParties();
     },
     reset() {
-      Object.assign(S, { parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE, mat: null, matErr: '', matQ: '', matChip: 'all', matOpen: null, oneUnpriced: false });
+      Object.assign(S, { parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE, mat: null, matErr: '', matQ: '', matChip: 'all', matOpen: null, oneUnpriced: false, limitOpen: false });
       drawn.parties = '';
       drawn.cash = '';
       drawn.mat = '';

@@ -290,10 +290,8 @@ body.na #tab-orders .mini-items img { width: 44px; height: 44px; border-radius: 
   body.na #tab-orders table.orders tr.order-row > td.oc-total { grid-area: 3 / 2; align-self: center; font-weight: 800; font-size: 16px; }
   body.na #tab-orders table.orders tr.order-row:not(:has(> .oc-total)) > td.oc-items { grid-column: 1 / -1; }
   body.na #tab-orders table.orders tr.order-row > td.oc-state { grid-area: 4 / 1 / auto / span 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; text-align: start; }
-  body.na #tab-orders table.orders tr.order-row > td.oc-notify { grid-area: 5 / 1 / auto / span 2; }
   body.na #tab-orders table.orders td .order-state { margin: 0; }
   body.na #tab-orders table.orders tr.order-row > td.oc-order strong { font-size: 16px; }
   body.na #tab-orders table.orders tr.order-row > td.oc-order > .muted:first-of-type { display: inline; margin-inline-start: 8px; }
-  body.na #tab-orders table.orders tr.order-row > td.oc-notify.notify-none { display: none; }
   body.na #tab-orders .ship-toggle { min-height: 44px; }
 }

@@ -787,6 +787,8 @@ window.POD_STRINGS = {
   'notify.failed': ['failed', 'فشل'],
   'notify.off': ['off', 'مقفول'],
   'notify.none': ['none', 'مفيش'],
+  'notify.atOrder': ['When ordered ({when})', 'لما اتطلب ({when})'],
+  'notify.atShipped': ['When shipped ({when})', 'لما اتشحن ({when})'],
   'notify.sending': ['Sending…', 'جارٍ الإرسال…'],
   'share.pageTitle': ['Shared design · ebda3', 'تصميم مشارَك · إبداع'],
   'share.missing': ['This shared design wasn\'t found.', 'التصميم المشارَك ده مش موجود.'],

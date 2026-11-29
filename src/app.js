@@ -5001,11 +5001,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return w;
   }
   const walletOf = (phone) => { const k = walletKey(phone); return (k && (store.db.wallets || {})[k]) || { balance: 0, entries: [] }; };
-  /** The credit a signed-in customer's wallet takes off this total (paying in advance only), or 0. */
+  /**
+   * An account sees its store credit only once its mobile number is confirmed by a code (owner's decision, 29 Nov 2026:
+   * #57): anyone can sign up with someone else's number, so until then the balance, the order numbers it came from and
+   * the credit taken off at checkout stay hidden, in every payment mode. No code (OTP) is sent yet, so no account is
+   * confirmed; the shop still sees and uses the credit from the dashboard.
+   */
+  const phoneConfirmed = (me) => !!(me && me.phone && me.phoneConfirmedAt);
+  /** The credit a signed-in customer's wallet takes off this total (paying in advance, a confirmed mobile), or 0. */
   function creditFor(req, total) {
     if (!PAYMENT.prepayOnly || !(total > 0)) return 0;
     const me = currentCustomer(req);
-    if (!me || !me.phone) return 0;
+    if (!phoneConfirmed(me)) return 0;
     const bal = walletOf(me.phone).balance || 0;
     return bal > 0 ? round2(Math.min(bal, total)) : 0;
   }
@@ -5269,6 +5276,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.get('/api/account/wallet', (req, res) => {
     const me = currentCustomer(req);
     if (!me) throw new HttpError(401, 'acctSignIn');
+    // Nothing about credit before the mobile number is confirmed (#57).
+    if (!phoneConfirmed(me)) return res.json({ balance: 0, entries: [] });
     const w = walletOf(me.phone);
     res.json({ balance: w.balance || 0, entries: (w.entries || []).slice(-50).reverse().map((e) => ({ amount: e.amount, at: e.at, why: e.why, ...(e.orderNo ? { orderNo: e.orderNo } : {}) })) });
   });
@@ -7235,7 +7244,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** A finance request's value by name: places, accounts and materials; a day in words; a bill's lines in short. */
   const FIN_VALUE_WORDS = {
     kind: { transfer: enAr('transfer', 'تحويل'), deposit: enAr('deposit (money in)', 'إيداع (فلوس داخلة)'), withdraw: enAr('withdrawal (money out)', 'سحب (فلوس خارجة)'), count: enAr('count', 'جرد') },
-    reason: { capital: enAr('Management put money in', 'الإدارة حطت فلوس'), income: enAr('other income', 'دخل تاني'), drawings: enAr('Management took money out', 'الإدارة سحبت فلوس'), fees: enAr('bank or wallet fees', 'رسوم بنك أو محفظة') },
+    reason: { capital: enAr('Management put money in', 'الإدارة حطت فلوس'), income: enAr('income not from an order', 'دخل مش من طلب'), drawings: enAr('Management took money out', 'الإدارة سحبت فلوس'), fees: enAr('bank or wallet fees', 'رسوم بنك أو محفظة') },
     status: { paid: enAr('paid', 'اتدفع'), pending: enAr('not paid yet', 'لسه متدفعش') },
   };
   const finValue = (v, field) => {
@@ -9881,7 +9890,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       });
       v.prices = (store.db.housePrices || {})[p.houseId] || [];
     }
-    res.json({ ...v, places: finance.placesOf(store.db), payLimit: finSettings().payLimit });
+    res.json({ ...v, places: finance.placesOf(store.db), payLimit: finSettings().payLimit, pending: pendingForParty(p.id) });
   });
   app.get('/api/admin/parties/:id/statement.csv', requireAdmin, (req, res) => {
     const p = partyFor(req.params.id);
@@ -10022,8 +10031,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     pay: (r, lang) => (lang === 'ar' ? `دفعة لـ ${r.party.name}: ${moneyIn(r.payment.amount, 'ar')} من ${placeName(r.payment.placeId, 'ar')}` : `Payment to ${r.party.name}: ${moneyIn(r.payment.amount, 'en')} from ${placeName(r.payment.placeId, 'en')}`),
     ret: (r, lang) => (lang === 'ar' ? `مرتجع أو خصم من ${r.party.name}: ${moneyIn(r.ret.amount, 'ar')}` : `Return or discount from ${r.party.name}: ${moneyIn(r.ret.amount, 'en')}`),
   };
+  /** «لـ» before a name in Arabic: «للخزنة» for «الخزنة», «لـ فودافون كاش» otherwise (#75). */
+  const arTo = (name) => (/^ال/.test(String(name)) ? `لل${String(name).slice(2)}` : `لـ ${name}`);
   const cashSaid = (m, lang) => (m.kind === 'count' ? (m.start
-    ? (lang === 'ar' ? `أول جرد لـ ${placeName(m.placeId, 'ar')}: فيها ${moneyIn(m.counted, 'ar')}` : `First count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')} in it`)
+    ? (lang === 'ar' ? `أول جرد ${arTo(placeName(m.placeId, 'ar'))}: فيها ${moneyIn(m.counted, 'ar')}` : `First count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')} in it`)
     : (lang === 'ar' ? `جرد ${placeName(m.placeId, 'ar')}: فيها ${moneyIn(m.counted, 'ar')}${m.amount ? `، ${m.amount < 0 ? 'عجز' : 'زيادة'} ${moneyIn(Math.abs(m.amount), 'ar')}` : '، مظبوطة'}` : `Count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')}${m.amount ? `, ${m.amount < 0 ? 'short' : 'over'} by ${moneyIn(Math.abs(m.amount), 'en')}` : ', matches'}`))
     : m.kind === 'transfer' ? `${lang === 'ar' ? 'تحويل' : 'Transfer'} ${moneyIn(m.amount, lang)}: ${placeName(m.from, lang)} ${lang === 'ar' ? '←' : '→'} ${placeName(m.to, lang)}` : `${m.kind === 'deposit' ? (lang === 'ar' ? 'إيداع' : 'Deposit') : (lang === 'ar' ? 'سحب' : 'Withdrawal')} ${moneyIn(Math.abs(m.amount), lang)}: ${placeName(m.placeId, lang)}${m.note ? ` (${m.note})` : ''}`);
   app.post('/api/admin/bills', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
@@ -10081,6 +10092,44 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
 
   /** The cash book: each place's balance, and the movements (newest first, 300 at a time; ?place= one place). */
+  /**
+   * Money movements a team member recorded that wait for Management's approval (#75): shown greyed, not in any balance,
+   * until approved (they become ordinary rows) or refused (they go). From the waiting request's own body, read as the
+   * server will save it; one that wouldn't save is left out.
+   */
+  const pendingMoney = (actions, pick) => (store.db.approvals || []).filter((a) => a.status === 'pending' && actions.includes(a.action) && a.body && typeof a.body === 'object')
+    .map((a) => {
+      const row = pick(a);
+      return row ? { approvalId: a.id, at: a.at, by: (a.by && a.by.name) || '', action: a.action, ...row } : null;
+    }).filter(Boolean);
+  const pendingCash = () => [
+    ...pendingMoney(['POST /api/admin/cash/moves'], (a) => {
+      const { move } = finance.cleanCashMove(a.body, { places: finance.placesOf(store.db) });
+      return move || null;
+    }),
+    // (A supplier paid, or a bill paid now, from a place: the money it would take out of that place.)
+    ...pendingMoney(['POST /api/admin/supplier-payments', 'POST /api/admin/bills'], (a) => {
+      const party = (finance.partiesOf(store.db) || []).find((x) => x.id === a.body.partyId);
+      if (!party) return null;
+      const out = a.action === 'POST /api/admin/bills' ? (pendingForParty(party.id).find((x) => x.approvalId === a.id) || {}).paidNow : finance.amountOf(a.body.amount);
+      if (!out || !a.body.placeId) return null;
+      return { kind: 'supplier', date: a.body.date || null, placeId: a.body.placeId, amount: -out, party: party.name };
+    }),
+  ];
+  const pendingForParty = (partyId) => pendingMoney(['POST /api/admin/supplier-payments', 'POST /api/admin/bills', 'POST /api/admin/supplier-returns'], (a) => {
+    if (a.body.partyId !== partyId) return null;
+    const kind = { 'POST /api/admin/supplier-payments': 'payment', 'POST /api/admin/bills': 'bill', 'POST /api/admin/supplier-returns': 'return' }[a.action];
+    if (kind === 'bill') {
+      // A bill: its total, and what was to be paid now (all, part or nothing).
+      const { bill } = finance.cleanBill(a.body, { materials: store.db.materials || [] });
+      if (!bill) return null;
+      const paidNow = a.body.paidNow === 'all' ? bill.total : finance.amountOf(a.body.paidNow, { min: 0 }) || 0;
+      return { kind, date: bill.date, amount: bill.total, ...(paidNow ? { paidNow, placeId: a.body.placeId || null } : {}), ...(bill.no ? { no: bill.no } : {}) };
+    }
+    const amount = finance.amountOf(a.body.amount);
+    if (amount === undefined) return null;
+    return { kind, date: a.body.date || null, amount, ...(a.body.placeId ? { placeId: a.body.placeId } : {}) };
+  });
   app.get('/api/admin/cash', requireAdmin, (req, res) => {
     const start = finStart();
     const moves = finance.cashMoves(store.db, start);
@@ -10089,7 +10138,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const limit = Math.min(2000, Math.max(50, Number(req.query.limit) || 300));
     // (Each place says whether it was ever counted: its first count is its starting amount.)
     const counted = new Set((store.db.cashMoves || []).filter((m) => m.kind === 'count').map((m) => m.placeId));
-    res.json({ startDate: start, places: finance.placeBalances(store.db, moves).map((x) => ({ ...x, counted: counted.has(x.id) })), moves: list.slice(0, limit), more: list.length > limit, total: finance.round2(moves.reduce((n, m) => n + m.amount, 0)), payLimit: finSettings().payLimit });
+    const waiting = pendingCash().filter((m) => !place || m.placeId === place || m.from === place || m.to === place);
+    res.json({ startDate: start, places: finance.placeBalances(store.db, moves).map((x) => ({ ...x, counted: counted.has(x.id) })), moves: list.slice(0, limit), more: list.length > limit, total: finance.round2(moves.reduce((n, m) => n + m.amount, 0)), payLimit: finSettings().payLimit, pending: waiting });
   });
   // Taken back by Management (owner's decision, 29 Nov): a transfer, deposit, withdrawal or count typed in the cash book.
   // (A transfer is listed as two lines, "<id>-out" and "<id>-in": either takes back the whole transfer.)

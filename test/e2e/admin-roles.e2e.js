@@ -223,7 +223,7 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     // Orders: no Total column, no invoice, no "Mark paid"; the shipping work is there.
     await openTab(page, 'orders', '#orders tr.order-row');
     assert.strictEqual(await page.isHidden('#orders-total-col'), true);
-    assert.strictEqual(await page.locator('#orders tr.order-row').first().locator('td').count(), 5);
+    assert.strictEqual(await page.locator('#orders tr.order-row').first().locator('td').count(), 4, 'no Total, no notifications column (#74)');
     await page.click('#orders [data-ship-toggle]');
     await page.waitForSelector('.ship-box');
     // (The order opens beside the list: QA #67.)

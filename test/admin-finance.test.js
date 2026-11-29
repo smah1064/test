@@ -484,6 +484,120 @@ test('the words: one name per thing (a bill line names a material; a customer\'s
   assert.doesNotMatch(SRC, /ltr\(m\.orderNo|ltr\(h\.orderNo|ltr\(j\.orderNo/);
 });
 
+// ---------- #75: a bill line's item linked to its stock material; money waiting for Management; wording ----------
+const STOCK = [
+  { id: 'mug', name: 'مج سادة أبيض ١١ أونص', unit: 'piece', suppliers: [{ partyId: 'amal', price: 45 }] },
+  { id: 'mug-black', name: 'مج سادة أسود ١١ أونص', unit: 'piece', suppliers: [{ partyId: 'nour', price: 50 }] },
+  { id: 'white-mug', name: 'White mug 11oz, blank', unit: 'piece', suppliers: [] },
+  { id: 'film', name: 'DTF film 60cm', unit: 'meter', suppliers: [{ partyId: 'amal', price: 120 }] },
+  { id: 'tee', name: 'تيشيرت قطن أبيض M', unit: 'piece', suppliers: [] },
+  { id: 'old', name: 'مج سحري', unit: 'piece', suppliers: [], archived: true },
+];
+const best = (text, partyId = '') => (H.bestMaterial(text, STOCK, { partyId }) || {}).id || null;
+const sug = (text, partyId = '') => H.matchMaterials(text, STOCK, { partyId }).map((x) => x.m.id);
+
+test('a bill line\'s item: the words compared in any digits and spellings, a number apart from its unit', () => {
+  assert.deepStrictEqual(H.itemWords('مج سادة أبيض ١١ أونص'), ['مج', 'ساده', 'ابيض', '11', 'اونص']);
+  assert.deepStrictEqual(H.itemWords('White mug 11oz, blank'), ['white', 'mug', '11', 'oz', 'blank']);
+  assert.deepStrictEqual(H.itemWords('المَجّ  الأبيض'), ['مج', 'ابيض'], '«ال» and the marks left off');
+  assert.ok(H.wordFits('mugs', 'mug') && H.wordFits('مجات', 'مج'), 'a plural fits');
+  assert.ok(H.wordFits('سا', 'ساده'), 'the start of a word fits');
+  assert.ok(!H.wordFits('1', '11') && !H.wordFits('15', '11'), 'a number only whole');
+  assert.ok(H.wordFits('1', '11', true), '…except while it is still being typed');
+});
+
+test('a bill line\'s item names its material: «مج سادة» is the supplier\'s white mug (Arabic, any digits)', () => {
+  // The review's case (#75): the supplier sells the white mug; typed «مج سادة», the line is asked about.
+  assert.strictEqual(best('مج سادة', 'amal'), 'mug');
+  assert.strictEqual(best('مج سادة أبيض ١١ أونص', 'amal'), 'mug');
+  assert.strictEqual(best('مج سادة ابيض 11 اونص'), 'mug', 'typed without hamza, in Latin digits');
+  assert.strictEqual(best('مجات سادة أبيض'), 'mug', 'a plural');
+  assert.strictEqual(best('مج سادة أبيض ١١ أونص، كرتونة ٣٦'), 'mug', 'the whole name and more');
+  assert.strictEqual(best('تيشيرت أبيض'), 'tee');
+  // The suggestions as it is typed: the supplier's own first, a number while it is typed.
+  assert.deepStrictEqual(sug('مج سادة', 'nour'), ['mug-black', 'mug']);
+  assert.deepStrictEqual(sug('مج سادة', 'amal'), ['mug', 'mug-black']);
+  assert.deepStrictEqual(sug('مج سادة ١', 'amal'), ['mug', 'mug-black']);
+  assert.deepStrictEqual(sug('م'), [], 'nothing for one letter');
+});
+
+test('a bill line\'s item names its material in English too: "White mugs 11 oz", "DTF film"', () => {
+  assert.strictEqual(best('White mugs 11 oz'), 'white-mug');
+  assert.strictEqual(best('white mug 11oz'), 'white-mug');
+  assert.strictEqual(best('DTF film'), 'film');
+  assert.strictEqual(best('dtf film 60 cm', 'amal'), 'film');
+  assert.deepStrictEqual(sug('white m'), ['white-mug']);
+});
+
+test('a bill line\'s item: no false match (another size, another thing, too little typed, two alike, one no longer used)', () => {
+  assert.strictEqual(best('مج سادة ١٥ أونص', 'amal'), null, 'another size is not this material');
+  assert.deepStrictEqual(sug('مج سادة ١٥ أونص'), []);
+  for (const x of ['نقل وتوصيل', 'Delivery', 'كرتونة', 'ink', '']) assert.strictEqual(best(x), null, x);
+  assert.strictEqual(best('مج'), null, 'two letters: suggested, not asked about');
+  assert.deepStrictEqual(sug('مج'), ['mug', 'mug-black']);
+  assert.strictEqual(best('mugs'), null, 'one word of four: suggested only');
+  assert.deepStrictEqual(sug('mugs'), ['white-mug']);
+  assert.strictEqual(best('dtf'), null);
+  assert.strictEqual(best('مج سادة'), null, 'two materials alike and neither the supplier\'s: no answer');
+  assert.strictEqual(best('مج سادة', 'someone-else'), null);
+  assert.strictEqual(best('مج سحري'), null, 'a material no longer used is never named');
+  assert.deepStrictEqual(sug('سحري'), []);
+});
+
+test('the bill: a line\'s material question is the page\'s own dialog, asked before saving; the supplier\'s materials first', () => {
+  assert.match(SRC, /async function askMaterials\(\)[\s\S]*?await modal\(\{[\s\S]*?fin\.b\.isMat/);
+  assert.match(SRC, /if \(!\(await askMaterials\(\)\) \|\| S\.bill !== d\) return;[\s\S]*?send\('\/api\/admin\/bills'/);
+  assert.match(SRC, /fin\.b\.matsOf[\s\S]*?fin\.b\.matsOther/);
+  assert.match(SRC, /role="combobox" aria-autocomplete="list" aria-expanded="false"/);
+  assert.match(WORDS['fin.b.isMat'][1], /^ده «\{name\}» اللي في المخزون؟$/);
+});
+
+test('money waiting for Management on the cash book: newest first; in / out by its sign; never a transfer or a count there', () => {
+  const list = [
+    { approvalId: 'a1', at: '2026-11-29T10:00:00Z', kind: 'withdraw', placeId: 'cash', amount: -7000 },
+    { approvalId: 'a2', at: '2026-11-29T12:00:00Z', kind: 'deposit', placeId: 'bank', amount: 6000 },
+    { approvalId: 'a3', at: '2026-11-29T11:00:00Z', kind: 'transfer', from: 'cash', to: 'bank', amount: 6000 },
+    { approvalId: 'a4', at: '2026-11-29T09:00:00Z', kind: 'count', placeId: 'bank', counted: 50000 },
+    { approvalId: 'a5', at: '2026-11-29T08:00:00Z', kind: 'supplier', placeId: 'cash', amount: -1500, party: 'مصنع الأمل' },
+    { kind: 'withdraw', amount: -5 }, // (not a waiting request)
+  ];
+  assert.deepStrictEqual(H.waitingRows(list).map((w) => w.approvalId), ['a2', 'a3', 'a1', 'a4', 'a5']);
+  assert.deepStrictEqual(H.waitingRows(list, 'cash').map((w) => w.approvalId), ['a2', 'a3', 'a1', 'a4', 'a5'], 'a place: the server sends only its own');
+  assert.deepStrictEqual(H.waitingRows(list, 'in').map((w) => w.approvalId), ['a2']);
+  assert.deepStrictEqual(H.waitingRows(list, 'out').map((w) => w.approvalId), ['a1', 'a5']);
+  assert.deepStrictEqual(H.waitingRows(undefined), []);
+  // Greyed rows that open nothing, and the balances are the server's (it leaves them out).
+  assert.match(SRC, /const waitRow = [^\n]*<div class="na-row fin-pend"/);
+  assert.doesNotMatch(SRC, /<button[^>]*fin-pend/);
+  assert.deepStrictEqual(plain(WORDS['fin.pend.tag']), ['Waiting for Management\'s approval', 'مستني موافقة الإدارة']);
+});
+
+test('#75 wording: the statement without «(مدين)» / «(دائن)»; the kinds of money in; «والباقي آجل لـ»; the places never counted', () => {
+  assert.deepStrictEqual(plain(WORDS['fin.c.dr']), ['We owe', 'علينا']);
+  assert.deepStrictEqual(plain(WORDS['fin.c.cr']), ['We paid', 'دفعنا']);
+  for (const [k, [en, ar]] of Object.entries(WORDS)) {
+    assert.doesNotMatch(ar, /مدين|دائن/, k);
+    assert.doesNotMatch(en, /\((debit|credit)\)/i, k);
+  }
+  for (const k of ['fin.c.drShort', 'fin.c.crShort']) assert.strictEqual(WORDS[k], undefined, `${k}: one name per column`);
+  assert.deepStrictEqual(plain(WORDS['fin.r.income']), ['Income not from an order', 'دخل مش من طلب']);
+  assert.deepStrictEqual(plain(WORDS['fin.r.depositOther']), ['Other money in', 'فلوس داخلة تانية']);
+  assert.strictEqual(WORDS['fin.b.restAll'][1], 'والباقي آجل لـ');
+  assert.strictEqual(WORDS['fin.cash.uncounted'][1], 'لسه ما اتجردتش');
+  assert.match(WORDS['fin.cash.uncountedMany'][1], /^\{places\} لسه ما اتجردوش/);
+  assert.strictEqual(H.andList(['فودافون كاش', 'إنستاباي'], true), 'فودافون كاش وإنستاباي');
+  assert.strictEqual(H.andList(['الخزنة (كاش)', 'فودافون كاش', 'إنستاباي'], true), 'الخزنة (كاش)، فودافون كاش وإنستاباي');
+  assert.strictEqual(H.andList(['Cash box', 'Vodafone Cash', 'InstaPay'], false), 'Cash box, Vodafone Cash and InstaPay');
+  assert.strictEqual(H.andList(['البنك'], true), 'البنك');
+  // «أول جرد للخزنة (كاش)…», not «لـ الخزنة».
+  assert.strictEqual(H.arTo('الخزنة (كاش)'), 'للخزنة (كاش)');
+  assert.strictEqual(H.arTo('فودافون كاش'), 'لـ فودافون كاش');
+  assert.strictEqual(WORDS['fin.ct.first'][1].replace('{place}', H.arTo('الخزنة (كاش)')), 'أول جرد للخزنة (كاش): ده المبلغ اللي بدأنا بيه.');
+  // The limit's sentence behind «ⓘ حدود الموافقة», a button that says whether it is open.
+  assert.strictEqual(WORDS['fin.limitBtn'][1], 'حدود الموافقة');
+  assert.match(SRC, /<button type="button" class="fin-limit-btn" data-fin-limtoggle aria-expanded="\$\{open\}" aria-controls="\$\{id\}">/);
+});
+
 // ---------- The words ----------
 const pairs = Object.entries(WORDS);
 test('the words: every text in English and Egyptian Arabic, with the same {placeholders}', () => {

@@ -782,6 +782,9 @@
    * picture and ⤢ show the whole item).
    */
   function autoFocusPrint() {
+    // (A lantern opens showing the whole lantern: its plaque is small on purpose, and a 300% zoom onto it hid the
+    // lantern it is on. CNC & Laser chat, 29 Nov: #85.)
+    if (st.product && st.product.model && st.product.model.type === 'lantern') return;
     const stage = $('stage');
     const a = area();
     const vt = canvas.viewportTransform;
