@@ -947,6 +947,20 @@ of step 2. Each step leaves the site working if the next one is never built.
   serialisation; the artwork rules of 3.4 on any SVG under `public/img/art/layered/` (none yet).
 - Done when: tests pass; existing `test/library-*.test.js` unchanged and green.
 
+> **Step 5 done (29 Nov 2026):** `public/js/templates.js` (three lines in `buildTemplate`: `layer`, and `lock` →
+> `selectable: false, evented: false, lockLayer: true`), `src/library-dsl.js` (comments only: `T`, `S`, `K`, `A`,
+> `I` already keep extra fields and `D` already passes `options`), `test/library-layered.test.js`.
+> `src/library.js` needed no change: nothing there strips fields.
+>
+> - **Request to the main chat (A0, one line in `src/app.js`):** `libraryCard` (the list card of
+>   `GET /api/library`) is a whitelist and drops a design's `options`. Add
+>   `...(d.options ? { options: d.options } : {})`. Without it the pictures in design lists show each layer in
+>   its first colour, not the design's own starting colours. `GET /api/library/:id` (the ready-design page)
+>   already sends `options`.
+> - The two `buildTemplate` lines are browser code: covered by step 8's browser test, not by a unit test.
+> - The artwork checker in the test covers the viewBox shape and "filled shapes only". "No thin parts" and "one
+>   piece" need the picture itself: `layerReport` (step 3) checks those per order.
+
 ### Step 6. Server accepts layered designs  (main chat: A1, A2, A3; CNC chat writes the test)
 
 - Files: `src/app.js`; `test/laser-layers-api.test.js` (new, CNC chat, pattern of `test/laser-api.test.js`).
