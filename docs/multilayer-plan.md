@@ -1017,6 +1017,31 @@ of step 2. Each step leaves the site working if the next one is never built.
   the stack; RTL layout has no horizontal scroll at 360 px wide.
 - Done when: e2e passes; `test/e2e/own-name.e2e.js` and `designs-light.e2e.js` stay green.
 
+> **Step 8 done (29 Nov 2026):** `public/js/design-render.js` (`EXTRA_PROPS` + `layer`, `lockLayer`; `stage` takes
+> `opts.options` and tones each element by its layer; `layerMask`, `layerCrops`; `addToCart` sends `options` and
+> `editor.ml`), `public/js/design.js` (colour schemes, a swatch row per layer in use, the frame; price with extra
+> layers and options; picks kept in the link as `opt-<id>`), `public/design.html` (loads `layers.js`,
+> `i18n-layers.js`, `layers.css`), `public/js/i18n-layers.js`, `public/css/layers.css`,
+> `test/e2e/design-layered.e2e.js` (11 tests: desktop and Pixel 7, Arabic and English).
+>
+> - **Texts are in their own file**, `public/js/i18n-layers.js` (as `i18n-admin-roles.js` is), not in `i18n.js`.
+> - **A layer the design leaves empty** has no colour row; its option is not sent, so it is not stored, not shown
+>   in the cart and not paid for.
+> - **Layer files** (`<side>-layer-<id>.png`, the size of the print file) are made only for the names the server
+>   lists in `created.files`. Today's server lists none, so none is made or uploaded.
+> - **Phones:** a swatch line scrolls sideways inside its own box; wide screens show every choice.
+> - `window.__design = { state, current }` is there for the browser tests, as `window.__editor` is.
+>
+> **What the main chat still has to do for this page (with steps 6, 7 and 9):**
+>
+> 1. A1: `POST /api/designs` lists `front-layer-<id>.png` for each used cut or engrave layer in `created.files`
+>    and accepts those uploads.
+> 2. A2: store `sides[].layers` (the stack's snapshot) and `panels` from `editor.ml`.
+> 3. A3: charge extra layers with `POD_LAYERS.extraPrice`. Until then a design using four cut layers shows
+>    150 / 250 EGP more on this page than the cart charges (no product can reach customers before step 11).
+> 4. A0: `libraryCard` passes a design's `options` (see step 5).
+> 5. Step 9: the editor reads the design's options (or `opt-<id>` from the link) when opened from this page.
+
 ### Step 9. Editor, part 2: panel, checks, preview, price  (main chat: E4, E5, E6, E7, E9, E10)
 
 - Files: `public/js/editor.js`, CSS; i18n keys from the CNC chat (4.3); extend `test/e2e/editor-layers.e2e.js`.
