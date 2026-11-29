@@ -3188,6 +3188,13 @@ function frameOption(prices) {
 // `nameplate.lines`: how many lines the name may take; with `fitText` the editor won't add a design to the cart while
 // any text runs past the plaque (main chat request, 28 Nov).
 const LANTERN_WOOD = [{ id: 'wood', name: t('Wood with warm LED light', 'خشب بإضاءة LED دافية'), hex: '#9c6a3a', ink: '#4a2a12' }];
+// What the editor offers on a lantern (owner, 29 Nov 2026, via the CNC & Laser chat). The plaque is engraved in one
+// tone and is small (44 × 30 mm on the Mashrabiya lantern), so: no photos (`upload: false`: the upload button, dropping
+// or pasting a picture; a photo engraves as an unclear grey patch) and no AI help (`ai: false`), only the one-tone
+// stickers drawn for engraving (`stickers: 'engrave'`, public/js/stickers.js), and no general starting designs
+// (`basics: false`: the birthday or team-shirt layouts of 3 to 5 lines can't fit a 1- or 2-line plaque; the lantern's
+// own ready designs stay). The server stops an order with a photo on such a product (src/preflight.js, photoNotAllowed).
+const LANTERN_TOOLS = Object.freeze({ upload: false, ai: false, stickers: 'engrave', basics: false });
 const LANTERN_SIZE = [{ id: '30', label: t('30 cm tall, LED included', 'طول 30 سم، بالإضاءة LED'), surcharge: 0 }];
 const LANTERN_GLOW = '<radialGradient id="lg" cx="50%" cy="55%" r="60%"><stop offset="0" stop-color="#ffe7a3"/><stop offset="1" stop-color="#f0a83c"/></radialGradient>';
 // A strip of the lattice: eight-point stars outlined in wood over the glow.
@@ -3241,6 +3248,7 @@ PRODUCTS.push(
     cardArt: '<rect x="200" y="300" width="100" height="16" rx="8" fill="{{I}}"/><rect x="215" y="330" width="70" height="12" rx="6" fill="{{I}}"/>',
     laser: { kind: 'engrave', cut: null },
     nameplate: { lines: 2, fitText: true },
+    tools: LANTERN_TOOLS,
   },
   {
     id: 'arabesquelantern',
@@ -3270,6 +3278,7 @@ PRODUCTS.push(
     cardArt: '<rect x="205" y="380" width="90" height="16" rx="8" fill="{{I}}"/>',
     laser: { kind: 'engrave', cut: null },
     nameplate: { lines: 1, fitText: true },
+    tools: LANTERN_TOOLS,
   },
   // Mashrabiya Lantern (a third lantern, 29 Nov 2026): in the shop like the other two lanterns (the owner, 29 Nov; it was a
   // draft first). The price is the shop's proposal (the owner changes it in admin → Prices). The photos (public/img/lifestyle/
@@ -3315,6 +3324,7 @@ PRODUCTS.push(
     cardArt: '<rect x="208" y="326" width="84" height="14" rx="7" fill="{{I}}"/><rect x="222" y="350" width="56" height="10" rx="5" fill="{{I}}"/>',
     laser: { kind: 'engrave', cut: null },
     nameplate: { lines: 2, fitText: true },
+    tools: LANTERN_TOOLS,
   },
   // Mihrab Lantern (a fourth lantern, 29 Nov 2026): in the shop like the other lanterns (the owner, 29 Nov; it was a draft
   // first). The price is the shop's proposal (changed in admin → Prices). The photos are concept pictures: replace them with a
@@ -3364,6 +3374,7 @@ PRODUCTS.push(
     cardArt: '<rect x="185" y="274" width="130" height="14" rx="7" fill="{{I}}"/>',
     laser: { kind: 'engrave', cut: null },
     nameplate: { lines: 1, fitText: true },
+    tools: LANTERN_TOOLS,
   },
 );
 

@@ -426,6 +426,41 @@ async function letterSetChecks(design, readFile, product) {
 }
 
 /**
+ * 10. A product that takes no photos (`tools.upload === false`: the Ramadan lanterns, engraved in one tone on a small
+ * plaque; owner, 29 Nov 2026): a picture in the layout fails photoNotAllowed (params count), so the shop looks at the
+ * item before it is made. The editor already hides the ways to add one; this catches an older draft or a layout sent
+ * some other way. Pictures inside groups count too.
+ */
+async function noPhotoChecks(design, readFile, product) {
+  if (!product || !product.tools || product.tools.upload !== false || typeof readFile !== 'function') return [];
+  let editor;
+  try {
+    editor = JSON.parse(String(await readFile('editor.json')));
+  } catch (e) {
+    return [];
+  }
+  if (!editor || typeof editor !== 'object') return [];
+  const out = [];
+  const count = (objs, depth) => {
+    if (!Array.isArray(objs) || depth > 20) return 0;
+    let n = 0;
+    for (const o of objs) {
+      if (!o || typeof o !== 'object' || o.visible === false) continue;
+      if (/^image$/i.test(String(o.type || ''))) n++;
+      if (Array.isArray(o.objects)) n += count(o.objects, depth + 1);
+    }
+    return n;
+  };
+  for (const side of Array.isArray(design.sides) ? design.sides : []) {
+    if (!side || !Object.prototype.hasOwnProperty.call(editor, side.id)) continue;
+    const ed = editor[side.id];
+    const n = count(ed && ed.objects, 0);
+    if (n) out.push({ id: 'photoNotAllowed', level: 'fail', side: side.id, params: { count: n } });
+  }
+  return out;
+}
+
+/**
  * Checks every printed side of a saved design. Never throws for bad or
  * missing files: those come back as a failed `exportSize` check.
  */
@@ -459,6 +494,11 @@ async function preflight(design, { readFile, product } = {}) {
     checks.push(...(await letterSetChecks(design, readFile, product)));
   } catch (e) {
     // (Only warnings: a layout that can't be read never fails the print files' own checks.)
+  }
+  try {
+    checks.push(...(await noPhotoChecks(design, readFile, product)));
+  } catch (e) {
+    // (A layout that can't be read is not checked for photos.)
   }
   return { status: statusOf(checks), checks };
 }
