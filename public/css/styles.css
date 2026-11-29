@@ -2192,3 +2192,13 @@ html[dir="rtl"] .hm-trust-guar a::after { transform: rotate(135deg); }
 .acc-unsaved { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: #7a4a00; font-weight: 600; }
 .acc-unsaved[hidden] { display: none; }
 .acc-dlv { padding: 14px 16px; margin-top: 12px; } /* (it had no inner padding: admin review fault 2) */
+
+/* ==========================================================================
+   Home headline: the coloured phrase stays whole (owner's go 29 Nov)
+   «صمّمها. اطبعها. وفرّح بيها.»: on phones a little wider than 360 px (a Pixel 7 is 412) «وفرّح» fitted on the
+   first line and «بيها.» was left alone on the second. As one inline block the phrase moves to the next line
+   together when it does not fit, and still wraps inside itself on a screen too narrow for it.
+   Measured in test/e2e/home-headline.e2e.js.
+   ========================================================================== */
+.hm-hero h1 em { display: inline-block; }
+/* (end of Home headline: the coloured phrase stays whole) */
