@@ -339,7 +339,7 @@
   // ---------- The new layout (owner's approved redesign: QA #67, stage 1) ----------
   // A side menu by groups on a computer; on a phone a bottom bar with the role's main screens and «المزيد» for the
   // rest; one search box at the top; Today first. The screens themselves are the ones the old tabs opened.
-  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'coupons'], catalogue: ['today', 'products', 'library'] };
+  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'] };
   // (The phone bar's shorter words for two of them.)
   const BAR_WORDS = { orders: 'sh.ordersShort', library: 'sh.libraryShort' };
   const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count' };
@@ -373,6 +373,12 @@
   }
   /** The menu's group names only over a group with something this person may open; who is signed in; the phone bar. */
   function applyShell(name) {
+    // «الخامات والمخزون» under «الفلوس» for those who see money, under «أدوات الإنتاج» for those who don't
+    // (Operations counts stock without prices: a «الفلوس» heading over it misled them. Issue #74.)
+    const mat = document.querySelector('#na-nav [data-tab="materials"]');
+    const seesMoney = ['orders.amounts', 'payments', 'accounts.view', 'payables', 'cash'].some((p) => can(p));
+    const after = document.querySelector(`#na-nav [data-tab="${seesMoney ? 'cash' : 'houses'}"]`);
+    if (mat && after && after.nextElementSibling !== mat) after.after(mat);
     document.querySelectorAll('#na-nav .na-group').forEach((g) => {
       let n = g.nextElementSibling;
       let any = false;
@@ -1967,6 +1973,7 @@
         <dt>${esc(t('admin.col.items'))}</dt><dd><ol class="ord-items">${items}${extras}</ol>${add}</dd>
         <dt>${esc(t('admin.spec.shipTo'))}</dt><dd>${address(c)}</dd>
         ${c.phone ? `<dt>${esc(t('admin.spec.phone'))}</dt><dd><a href="tel:${esc(c.phone)}" dir="ltr">${esc(c.phone)}</a></dd>` : ''}
+        ${notifyFacts(o)}
         ${o.coupon && o.coupon.code ? `<dt>${esc(t('ord.coupon'))}</dt><dd><bdi dir="ltr">${esc(o.coupon.code)}</bdi></dd>` : ''}
       </dl>`;
   }
@@ -2068,7 +2075,8 @@
     const col = (k) => esc(t('admin.col.' + k));
     // The Total column only when the answer has totals (people without orders.amounts get none: no empty column).
     const totals = orders.length ? AdminRoles.anyAmount(orders, 'total') : can('orders.amounts');
-    const cols = totals ? 6 : 5;
+    // (What was sent is in the order's panel now, not a column: issue #74.)
+    const cols = totals ? 5 : 4;
     $('orders-total-col').hidden = !totals;
     $('orders').innerHTML = shown.length ? shown.map((o) => `
       <tr class="order-row ${panel.kind === 'order' && panel.id === o.id ? 'open' : ''}">
@@ -2080,7 +2088,6 @@
         ${totals ? `<td class="oc-total" data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
         <td class="oc-state" data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
           <button class="btn btn-sm ship-toggle" type="button" data-ship-toggle="${esc(o.id)}" aria-haspopup="dialog" aria-expanded="${panel.kind === 'order' && panel.id === o.id}">${esc(t('ord.open'))}</button></td>
-        <td data-label="${esc(t('notify.col'))}" class="oc-notify ${o.notifications && NOTIFY_CHANNELS.some(([k]) => o.notifications[k] && o.notifications[k] !== 'off') ? '' : 'notify-none'}">${notifyCell(o.notifications, o.createdAt)}</td>
       </tr>`).join('') : `<tr><td colspan="${cols}" class="muted">${(lastView ? lastView.allOrders : orders.length) ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
     renderPayLine();
     if (panel.kind === 'order') drawPanel();
@@ -3169,15 +3176,22 @@
 
   // ---------- Order notifications ----------
   const NOTIFY_CHANNELS = [['adminWhatsApp', '📱'], ['adminEmail', '✉️'], ['customerEmail', '👤']];
-  function notifyCell(n, createdAt) {
-    // Sending finishes within seconds of the order; older orders without a record predate notifications.
-    if (!n) return `<span class="muted small">${Date.now() - Date.parse(createdAt) < 120000 ? '…' : '—'}</span>`;
-    return `<div class="notify-cell">${NOTIFY_CHANNELS.filter(([k]) => n[k] && n[k] !== 'off').map(([k, icon]) =>
-      `<span class="nb ${n[k] === 'sent' ? 'ok' : 'bad'}" title="${esc(t('notify.' + k))}: ${esc(t('notify.' + n[k]))}">${icon}${n[k] === 'sent' ? '✓' : '✗'}</span>`).join('') || `<span class="muted small">${esc(t('notify.none'))}</span>`}${shippedMail(n.shipped)}</div>`;
+  /**
+   * What was sent about an order, in its panel (issue #74: the «الإشعارات» column in All orders read «مفيش» on most
+   * rows): when it was ordered (WhatsApp and email to you, email to the customer) and when it was shipped, each with
+   * its time and whether it went.
+   */
+  function notifyFacts(o) {
+    const n = o.notifications;
+    if (!n) return '';
+    const mark = (st) => `${st === 'sent' ? '✓' : '✗'} ${t('notify.' + st)}`;
+    const placed = NOTIFY_CHANNELS.filter(([k]) => n[k] && n[k] !== 'off').map(([k]) => `${t('notify.' + k)} ${mark(n[k])}`);
+    const lines = [
+      placed.length ? `${t('notify.atOrder', { when: n.at ? when(n.at) : POD.date(o.createdAt) })}: ${placed.join(POD.lang === 'ar' ? '، ' : ', ')}` : '',
+      n.shipped && (n.shipped.email === 'sent' || n.shipped.email === 'failed') ? `${t('notify.atShipped', { when: when(n.shipped.at) })}: ${t('notify.customerEmail')} ${mark(n.shipped.email)}` : '',
+    ].filter(Boolean);
+    return `<dt>${esc(t('notify.col'))}</dt><dd data-notify-facts>${lines.length ? lines.map((l) => `<div class="small">${esc(l)}</div>`).join('') : `<span class="muted small">${esc(t('notify.none'))}</span>`}</dd>`;
   }
-  // The "on its way" email to the customer (sent once, when the order is first marked shipped).
-  const shippedMail = (r) => (r && (r.email === 'sent' || r.email === 'failed')
-    ? `<span class="nb ${r.email === 'sent' ? 'ok' : 'bad'}" title="${esc(t('ship.mail'))}: ${esc(t('notify.' + r.email))}">📦${r.email === 'sent' ? '✓' : '✗'}</span>` : '');
   async function renderNotifyStatus() {
     try {
       const st = await adminApi('/api/admin/notifications');

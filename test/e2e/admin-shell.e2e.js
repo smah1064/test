@@ -90,7 +90,7 @@ const EXPECT = {
   },
   finance: {
     screens: ['today', 'orders', 'problems', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity'],
-    bar: ['today', 'orders', 'accounts', 'coupons'],
+    bar: ['today', 'orders', 'accounts', 'cash'], // (owner, 29 Nov: «الخزنة والبنوك» instead of Coupons, #75)
     needs: ['transfers', 'unpaidOrders', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'],
     nums: ['paid', 'unpaid', 'expenses', 'net'],
     quick: ['accounts', 'coupons', 'orders'],
@@ -232,6 +232,9 @@ async function checkMenu(page, role, width) {
     });
     assert.deepStrictEqual(nav.links, E.screens, 'the side menu lists exactly the screens this role may open');
     for (const g of nav.groups) assert.strictEqual(g.shown, g.links > 0, `group "${g.name}": a title only over links`);
+    // «الخامات والمخزون» under «الفلوس» only for those who see money; Operations has it under «أدوات الإنتاج» (#74).
+    const money = nav.groups.find((g) => g.name === 'money');
+    assert.strictEqual(money.shown, role !== 'operations' && role !== 'catalogue', `«الفلوس» for ${role}`);
     assert.strictEqual(nav.bar, 'none', 'no bottom bar on a computer');
     for (const sel of ['#na-q', '.na-top [data-lang-toggle]', '#logout', '#me-btn']) assert.strictEqual(await page.isVisible(sel), true, sel);
     return;

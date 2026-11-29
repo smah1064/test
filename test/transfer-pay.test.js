@@ -54,6 +54,15 @@ async function order() {
 const shot = () => sharp({ create: { width: 400, height: 700, channels: 3, background: '#88aa88' } }).png().toBuffer();
 const orderNow = async (o) => (await (await fetch(`${base}/api/orders/${o.id}?k=${o.key}`)).json());
 const adminOrder = async (o) => (await (await admin(owner, 'GET', '/api/admin/orders')).json()).orders.find((x) => x.id === o.id);
+/** Marks an account's mobile number as confirmed by a code (no OTP is sent yet: the data file stands in for it, #57). */
+function confirmPhone(phone) {
+  const dbFile = path.join(dataDir, 'db.json');
+  const db = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
+  const c = (db.customers || []).find((x) => String(x.phone || '').replace(/\D/g, '').endsWith(phone.slice(1)));
+  assert.ok(c, `an account for ${phone}`);
+  c.phoneConfirmedAt = new Date().toISOString();
+  fs.writeFileSync(dbFile, JSON.stringify(db));
+}
 
 test('the screenshot: the order is "checking"; Management sees it; the customer sees no team names', async () => {
   const o = await order();
@@ -164,6 +173,10 @@ test('wallet credit: taken off by itself for a signed-in customer only; given ba
   assert.strictEqual(su.status, 201, await su.clone().text());
   const cookie = su.headers.get('set-cookie').split(';')[0];
   assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${phone}`, { amount: 50, note: 'test credit' })).status, 200);
+  // Before the mobile number is confirmed by a code: nothing about credit (#57); the shop still sees it.
+  assert.deepStrictEqual(await (await fetch(`${base}/api/account/wallet`, { headers: { cookie } })).json(), { balance: 0, entries: [] });
+  assert.strictEqual((await (await admin(owner, 'GET', `/api/admin/wallets/${phone}`)).json()).balance, 50);
+  confirmPhone(phone);
   const acct = await (await fetch(`${base}/api/account/wallet`, { headers: { cookie } })).json();
   assert.strictEqual(acct.balance, 50);
   // A design and its quote: with the sign-in, the credit comes off; without it, nothing.
@@ -233,6 +246,7 @@ test('cancelling an order paid with credit gives the credit back; nothing to ref
   const su = await post('/api/account/signup', { name: 'Nour', phone, password: 'a-long-password-2' });
   const cookie = su.headers.get('set-cookie').split(';')[0];
   assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${phone}`, { amount: 5000, note: 'test' })).status, 200);
+  confirmPhone(phone);
   const c = await (await post('/api/designs', { productId: 'bizcards', color: 'gloss', size: '100', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'N' }] } } } })).json();
   for (const name of c.files) {
     const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: '#ffffff' } }).png().toBuffer();
@@ -264,4 +278,26 @@ test('Operations sees no customer credit', async () => {
   assert.ok(!JSON.stringify(list).includes('"wallet"'), 'no wallet in Customer accounts');
   const own = await (await admin(owner, 'GET', '/api/admin/customers')).json();
   assert.ok(JSON.stringify(own).includes('"wallet"'), 'Management still sees it');
+});
+
+// #57 (owner's decision, 29 Nov 2026): someone who signs up with another person's mobile number sees none of that
+// person's credit (no balance, no order numbers) and none comes off at checkout, until the number is confirmed by a code.
+test('an account whose mobile is not confirmed sees no credit and none comes off at checkout', async () => {
+  const phone = '01177778888';
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${phone}`, { amount: 120, note: 'overpaid' })).status, 200);
+  const su = await post('/api/account/signup', { name: 'Stranger', phone, password: 'a-long-password-3' });
+  assert.strictEqual(su.status, 201, await su.clone().text());
+  const cookie = su.headers.get('set-cookie').split(';')[0];
+  const w = await (await fetch(`${base}/api/account/wallet`, { headers: { cookie } })).json();
+  assert.deepStrictEqual(w, { balance: 0, entries: [] });
+  const c = await (await post('/api/designs', { productId: 'bizcards', color: 'gloss', size: '100', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'X' }] } } } })).json();
+  for (const name of c.files) {
+    const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: '#ffffff' } }).png().toBuffer();
+    await fetch(`${base}/api/designs/${c.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': c.uploadToken }, body: name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.includes('print') ? await png(1110, 698) : await png(60, 40) });
+  }
+  const d = await (await fetch(`${base}/api/designs/${c.id}/complete`, { method: 'POST', headers: { 'x-upload-token': c.uploadToken } })).json();
+  const q = await (await post('/api/cart/quote', { designIds: [d.id] }, { cookie })).json();
+  assert.ok(!(q.credit > 0), 'no credit taken off');
+  // The shop still has it.
+  assert.strictEqual((await (await admin(owner, 'GET', `/api/admin/wallets/${phone}`)).json()).balance, 120);
 });

@@ -227,3 +227,20 @@ test('POD_PHOTOS.shotFor: a colour with a shot gets its photo as it is; anything
   assert.strictEqual(shotFor(plain, '#1b2a4a'), plain, 'no shots at all');
   assert.strictEqual(shotFor(null, '#1b2a4a'), null);
 });
+
+test('the editor shows each new lantern whole: its photo, placed on the print area, fits the 500 x 600 view (#83)', async () => {
+  const sharp = require('sharp');
+  for (const id of ['mashrabiyalantern', 'mihrablantern']) {
+    const side = byId(id).sides[0];
+    const cfg = photos[`${id}:front`];
+    const pl = photos.placement(cfg, side.printArea);
+    // The lantern in its photo: the white of its cut-out mask (1000 px wide photo coordinates).
+    const { data, info } = await sharp(path.join(__dirname, '..', 'public', cfg.mask.replace(/^\//, ''))).removeAlpha().greyscale().raw().toBuffer({ resolveWithObject: true });
+    const k = 1000 / info.width;
+    let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+    for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) if (data[y * info.width + x] > 127) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const box = { left: pl.x + x0 * k * pl.kx, top: pl.y + y0 * k * pl.ky, right: pl.x + x1 * k * pl.kx, bottom: pl.y + y1 * k * pl.ky };
+    assert.ok(box.left >= 0 && box.top >= 0 && box.right <= 500 && box.bottom <= 600, `${id}: the lantern at ${JSON.stringify(box)} fits the view`);
+    assert.ok(box.bottom - box.top > 400, `${id}: and fills most of its height`);
+  }
+});

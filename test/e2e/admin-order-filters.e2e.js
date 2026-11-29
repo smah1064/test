@@ -349,7 +349,7 @@ test('Operations: the same search and chips, no coupon search, nothing about amo
   for (const [lang, width] of [['en', 1366], ['ar', 360]]) {
     const { ctx, page } = await signIn({ username: 'opsfilter', password: 'opsfilter-long-password', lang, width });
     assert.strictEqual(await page.isHidden('#orders-total-col'), true);
-    assert.strictEqual(await page.locator('#orders tr.order-row').first().locator('td').count(), 5);
+    assert.strictEqual(await page.locator('#orders tr.order-row').first().locator('td').count(), 4, 'no Total, no notifications column (they moved into the order: #74)');
     assert.doesNotMatch(await page.getAttribute('#of-q', 'placeholder'), /coupon|الكوبون/);
     // Sort and filters: nothing by money.
     assert.deepStrictEqual(await page.$$eval('#of-sort option', (os) => os.map((o) => o.value)), ['new', 'old', 'due']);
