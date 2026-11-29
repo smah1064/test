@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/quantities.css">
   <link rel="stylesheet" href="/css/proof.css">
+  <link rel="stylesheet" href="/css/more-products.css">
   <style>
     /* A long name list never widens the page: the proof keeps to its column, long cells wrap. */
     .cart-entry, .cart-proof, .cart-proof-inner > *, .proof > *, .proof-names { min-width: 0; }
@@ -201,7 +202,7 @@
         <!-- My saved designs: ones kept out of this order and ones not finished yet (public/js/saved-designs.js).
              Under the items as one short line that opens in place; with an empty cart it moves above, open. -->
         <section class="card saved-box" id="saved" hidden></section>
-        <p class="muted small" style="margin-top:12px" id="cart-note" data-i18n-html="cart.note"></p>
+        <p class="muted small" style="margin-top:12px" id="cart-note" data-i18n-html="mp.cartNote"></p>
       </div>
 
       <form class="card summary" id="checkout" novalidate>
@@ -299,12 +300,15 @@
   <script src="/js/i18n-quantities.js"></script>
   <script src="/js/i18n-proof.js"></script>
   <script src="/js/i18n-cart.js"></script>
+  <script src="/js/i18n-more-products.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
   <script src="/js/proof-ui.js"></script>
   <script src="/js/i18n-size-guide.js"></script>
   <script src="/js/size-guide.js"></script>
   <script src="/js/saved-designs.js"></script>
+  <!-- One design on more products (#73): the group line, Undo, the suggestions, «على منتج تاني» (the drawing scripts load when needed) -->
+  <script src="/js/more-products.js"></script>
   <script>
     (async () => {
       const { money, esc, t, tr } = POD;
@@ -1133,7 +1137,8 @@
         const later = `<button class="btn btn-sm" type="button" data-later="${esc(item.designId)}">${esc(t('cart.saveLater'))}</button>`;
         const stuck = blocked.has(item.designId);
         const menu = [
-          editable && !item.bookId ? `<a class="more-item" href="/editor?design=${encodeURIComponent(item.designId)}">${esc(t('cart.duplicate'))}</a>` : '',
+          // «على منتج تاني» (was «نسخة أخرى»): the product sheet here (js/more-products.js); the link opens the editor's.
+          editable && !item.bookId ? `<a class="more-item" href="/editor?design=${encodeURIComponent(item.designId)}${item.merge ? '' : '&more=1'}"${item.merge ? '' : ` data-mp-on="${esc(item.designId)}"`}>${esc(t('mp.cartMenu'))}</a>` : '',
           stuck ? '' : `<button class="more-item" type="button" data-later="${esc(item.designId)}">${esc(t('cart.saveLater'))}</button>`,
         ].filter(Boolean);
         const open = openMenu === item.designId && menu.length > 0;
@@ -1411,6 +1416,8 @@
                 </div>
               </div>` : '');
 
+      // For js/more-products.js: the cart changed (items added from the product sheet, or taken out again).
+      window.POD_CART_PAGE = { changed: () => { render(); refreshPrices().then(render); } };
       function render() {
         renderSaved();
         const cart = POD.getCart();
@@ -1453,6 +1460,8 @@
           ${blocked.has(item.designId) ? '' : proofSlot(item, i)}
           </div>`).join('');
         if (openMenu) setMenu(cart.some((it) => it.designId === openMenu) ? openMenu : null);
+        // The items added together on more products: one line over them, and the suggestions under one just added.
+        if (window.POD_MORE) window.POD_MORE.decorate(cart);
         if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
         for (const item of cart) if (!proofs.has(item.designId) && !blocked.has(item.designId)) loadProof(item.designId);
         updateApproval();
