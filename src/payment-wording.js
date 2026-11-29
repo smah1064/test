@@ -24,5 +24,13 @@
  * messages and emails take it as `prepayOnly` (src/notify.js).
  */
 const PREPAY_ONLY = false;
+/*
+ * PAY_CHOICE = true (owner, 29 Nov: "switch it on to test it myself, and keep the cash on delivery as well"): while
+ * PREPAY_ONLY is off, checkout offers both, cash on delivery or paying in advance by transfer (InstaPay or Vodafone
+ * Cash), once the shop's transfer details are saved. The shop's wording stays as for cash on delivery; an order paid
+ * by transfer gets the paying-in-advance wording on its own page, invoice and emails. Set on the live server only
+ * (server.js); tests set it per app with createApp({ payChoice }).
+ */
+const PAY_CHOICE = true;
 
-module.exports = { PREPAY_ONLY };
+module.exports = { PREPAY_ONLY, PAY_CHOICE };

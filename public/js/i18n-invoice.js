@@ -30,8 +30,8 @@ Object.assign(window.POD_STRINGS, {
   'invoice.whatsapp': ['WhatsApp', 'واتساب'],
   'invoice.email': ['Email', 'البريد'],
   'invoice.currency': ['All amounts are in Egyptian pounds (EGP).', 'كل المبالغ بالجنيه المصري.'],
-  'invoice.thanks': ['Thank you for your order! Every piece was printed just for you.', 'شكرًا لطلبك! كل قطعة في الطلب ده اتطبعت مخصوص عشانك.'],
-  'invoice.thanks.make': ['Thank you for your order! Every piece was made just for you.', 'شكرًا لطلبك! كل قطعة في الطلب ده اتعملت مخصوص عشانك.'],
+  'invoice.thanks': ['Thank you for your order! Every piece was printed just for you.', 'شكرًا لطلبك! كل قطعة في الطلب ده اتعملت مخصوص علشانك.'],
+  'invoice.thanks.make': ['Thank you for your order! Every piece was made just for you.', 'شكرًا لطلبك! كل قطعة في الطلب ده اتعملت مخصوص علشانك.'],
   // A cancelled order (QA #45): its mark at the top, nothing to pay, and a neutral line instead of the thanks.
   'invoice.cancelledMark': ['Cancelled', 'ملغي'],
   'invoice.cancelledOn': ['Cancelled on {date} (Cairo time)', 'اتلغى يوم {date} (بتوقيت القاهرة)'],

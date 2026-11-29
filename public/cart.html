@@ -591,6 +591,46 @@
         refreshPrices().then(render);
       }
       const itemsWord = (n) => counted('cartSel.items', n);
+      // Both, while testing (owner, 29 Nov: "keep the cash on delivery as well"): once the shop's transfer details are
+      // saved, checkout offers cash on delivery (as before, chosen first) or paying in advance by transfer. The
+      // cash-on-delivery box gives way to the choice; "no cancelling once paid" shows with the transfer.
+      const payChoiceOn = () => Boolean(!POD.payment.prepayOnly && POD.payment.choice && POD.payment.transfer);
+      const payChosen = () => (document.querySelector('input[name="pay-with"]:checked') || {}).value || 'transfer';
+      function payChoiceParts() {
+        if (POD.payment.prepayOnly) return;
+        const on = payChoiceOn();
+        const box = document.getElementById('pay-with');
+        box.hidden = !on;
+        document.querySelector('.pay-box').hidden = on;
+        const noCancel = document.querySelector('.pay-nocancel');
+        if (!on) { noCancel.hidden = true; return; }
+        const legend = box.querySelector('legend');
+        legend.hidden = false;
+        legend.textContent = t('pay.chooseWay');
+        let cod = document.getElementById('pay-opt-cod');
+        if (!cod) {
+          cod = document.createElement('label');
+          cod.className = 'dlv-opt';
+          cod.id = 'pay-opt-cod';
+          cod.innerHTML = '<input type="radio" name="pay-with" value="cod"><span class="dlv-main"><strong></strong><span class="dlv-by small"></span></span>';
+          box.insertBefore(cod, document.getElementById('pay-opt-transfer'));
+          cod.querySelector('input').checked = true;
+        }
+        cod.querySelector('strong').textContent = t('checkout.cod');
+        cod.querySelector('.dlv-by').textContent = t('checkout.codText');
+        const tr = document.getElementById('pay-opt-transfer');
+        tr.hidden = false;
+        for (const [sel, key] of [['strong', 'pay.card.transfer'], ['.dlv-by', 'pay.card.transferText']]) {
+          const el = tr.querySelector(sel);
+          el.hidden = false;
+          el.textContent = t(key);
+        }
+        document.getElementById('pay-closed').hidden = true;
+        noCancel.hidden = payChosen() !== 'transfer';
+        noCancel.textContent = t('pay.noCancel');
+      }
+      document.getElementById('pay-with').addEventListener('change', payChoiceParts);
+      document.addEventListener('pod:paymentchange', payChoiceParts);
       /** "Place order (2 items)": what will be ordered. */
       // Paying in advance: what it does and how much ("Place order · EGP 625": owner's approved checkout, QA #30).
       const placeLabel = () => {
@@ -1471,6 +1511,7 @@
           document.getElementById('pay-opt-transfer').hidden = closed;
           document.getElementById('pay-closed').hidden = !closed;
         }
+        payChoiceParts();
         const pbtn = document.getElementById('place-order');
         if (pbtn && !pbtn.disabled) pbtn.textContent = placeLabel();
         renderFreeShip(orderable.length > 0, subtotal, freeOver, baseShipping);
@@ -1940,7 +1981,7 @@
           const order = await POD.api('/api/orders', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(POD.payment.prepayOnly ? { payWith: (document.querySelector('input[name="pay-with"]:checked') || {}).value || 'transfer' } : {}), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}) }),
+            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(POD.payment.prepayOnly || payChoiceOn() ? { payWith: payChosen() } : {}), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}) }),
           });
           goToOrder(order);
         } catch (err) {

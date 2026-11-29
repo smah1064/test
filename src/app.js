@@ -656,10 +656,15 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, prepayOnly = PREPAY_ONLY }) {
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, prepayOnly = PREPAY_ONLY, payChoice = false }) {
   if (!adminPassword) throw new Error('adminPassword is required');
   // How the shop takes payment, for the pages' and messages' wording (src/payment-wording.js; tests set it here).
-  const PAYMENT = Object.freeze({ prepayOnly: Boolean(prepayOnly) });
+  // (Both, while testing: cash on delivery, or paying in advance by transfer for whoever chooses it. Owner, 29 Nov.)
+  const PAYMENT = Object.freeze({ prepayOnly: Boolean(prepayOnly), ...(!prepayOnly && payChoice ? { choice: true } : {}) });
+  /** The wording for one order: an order paid by transfer talks about paying in advance, whatever the shop's mode. */
+  const payFor = (o) => ({ prepayOnly: Boolean(PAYMENT.prepayOnly || (PAYMENT.choice && o && o.payment && o.payment.method && o.payment.method !== 'cod')) });
+  /** Checkout in "both" mode: the customer chose to pay by transfer. */
+  const choseTransfer = (body) => Boolean(PAYMENT.choice && body && typeof body.payWith === 'string' && body.payWith !== 'cod');
   const store = new Store(dataDir);
   // What customers pay for delivery: the owner's saved prices, read afresh each time (QA #16).
   setDeliveryProvider(() => store.db.deliveryPrices || null);
@@ -1108,7 +1113,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       pricing: { extraSide: EXTRA_SIDE_PRICE, shipping: deliveryPrices().flat, freeShippingOver: deliveryPrices().freeOver },
       delivery: { standardDays: DELIVERY_DAYS.standard, expressDays: DELIVERY_DAYS.express, expressFee: expressFee() },
       // Paying in advance only (from launch) or cash on delivery (the preview): the pages' wording.
-      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
+      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly || PAYMENT.choice ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
       categories: CATEGORIES,
       governorates: GOVERNORATES,
       contact: { whatsapp: notify.shopWhatsApp() || null },
@@ -4362,7 +4367,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Not placed: an empty answer (the cart asks this on every visit while it has a key).
     if (!order) return res.status(204).end();
     rememberOrderHere(req, res, order);
-    res.json(customerOrder(order, PAYMENT));
+    res.json(customerOrder(order, payFor(order)));
   });
   // ---------- Who may open a customer's order page ----------
   // Its secret key (the x-order-key header, or ?k= from the customer's link), the account it was placed
@@ -4540,10 +4545,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const already = orderKey && orderByKey(orderKey);
     if (already) {
       rememberOrderHere(req, res, already);
-      return res.status(200).json(customerOrder(already, PAYMENT));
+      return res.status(200).json(customerOrder(already, payFor(already)));
     }
     // Paying in advance: the way to pay is chosen and open before anything else is checked (QA #24 / #30).
-    if (PAYMENT.prepayOnly) prepayFor(req, 0);
+    if (PAYMENT.prepayOnly || choseTransfer(body)) prepayFor(req, 0);
     const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
     const c = {
       name: cleanString(customer.name, 'name', { max: 120 }),
@@ -4704,7 +4709,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const me = currentCustomer(req);
     // Wallet credit (signed in, paying in advance): taken off what is paid, checked again under the lock below.
     const credit = creditFor(req, total);
-    const payment = PAYMENT.prepayOnly ? prepayFor(req, round2(total - credit), { credit }) : { method: 'cod', status: 'pending' };
+    const payment = PAYMENT.prepayOnly || choseTransfer(req.body) ? prepayFor(req, round2(total - credit), { credit }) : { method: 'cod', status: 'pending' };
     const order = store.createOrder({
       id: crypto.randomUUID(),
       createdAt: now,
@@ -4766,7 +4771,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       });
     }
     rememberOrderHere(req, res, order);
-    res.status(201).json(customerOrder(order, PAYMENT));
+    res.status(201).json(customerOrder(order, payFor(order)));
     // Books: the AI redraws every page with the child, in the background.
     for (const item of order.items) if (item.kind === 'book') queueRedraw(order, item);
     // Tell the shop and the customer, after answering: sending never holds up or fails an order.
@@ -4781,7 +4786,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       store.save();
       return;
     }
-    notify.orderPlaced(order, { origin: linkBase(req), lang: order.lang, admin: toShop, customer: toCustomer, prepayOnly: PAYMENT.prepayOnly })
+    notify.orderPlaced(order, { origin: linkBase(req), lang: order.lang, admin: toShop, customer: toCustomer, prepayOnly: payFor(order).prepayOnly })
       .then((result) => {
         order.notifications = { ...result, at: new Date().toISOString() };
         store.save();
@@ -4844,7 +4849,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     const saved = store.getOrder(order.id);
     // (With the item's own edit link only: no amounts and no key, just that it was sent.)
-    res.json(byLink ? { ok: true, status: 'review' } : customerOrder(saved, PAYMENT));
+    res.json(byLink ? { ok: true, status: 'review' } : customerOrder(saved, payFor(saved)));
     // Tell the shop a new version is waiting in Review (after answering; it never holds up the customer).
     if (!limiter.hit('notify:*', LIMITS.notify)) {
       const it = saved.items.find((x) => x.id === item.id);
@@ -4857,7 +4862,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.set({ 'Cache-Control': 'private, no-store', Vary: 'x-order-key, Cookie' });
     const order = customerOrderFor(req, req.params.id);
     const offer = accountOfferFor(req, order);
-    res.json({ ...customerOrder(order, PAYMENT), ...(offer ? { accountOffer: offer } : {}) });
+    res.json({ ...customerOrder(order, payFor(order)), ...(offer ? { accountOffer: offer } : {}) });
   });
   // The customer says they have paid in advance (a transfer's reference, if they have one): the team checks and marks
   // it paid; until then the order waits (QA #24 / #30).
@@ -4871,7 +4876,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       o.payment = { ...o.payment, status: 'checking', claim: { reference: ref || null, at: new Date().toISOString() } };
       order = o;
     });
-    res.json(customerOrder(order, PAYMENT));
+    res.json(customerOrder(order, payFor(order)));
   });
   // The owner's payment details (where customers send a transfer) and how long an unpaid order waits.
   app.get('/api/admin/pay-settings', (req, res, next) => requireAdmin(req, res, next), (req, res) => res.json(paySettings()));
@@ -5001,7 +5006,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     // Management is told a transfer waits, like a new order (owner, 28 Nov).
     notify.transferWaiting(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] transfer', e.message));
-    res.json(customerOrder(order, PAYMENT));
+    res.json(customerOrder(order, payFor(order)));
   }));
   app.get('/api/admin/orders/:orderId/proofs/:n', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     const order = orderFor(req);
@@ -5673,7 +5678,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (typeof notify.orderShipped !== 'function') return;
     const siteUrl = linkBase(req);
     Promise.resolve()
-      .then(() => notify.orderShipped(order, { siteUrl, prepayOnly: PAYMENT.prepayOnly }))
+      .then(() => notify.orderShipped(order, { siteUrl, prepayOnly: payFor(order).prepayOnly }))
       .then((result) => {
         order.notifications = { ...(order.notifications || {}), shipped: { ...(result || {}), at: new Date().toISOString() } };
         store.save();
@@ -6275,7 +6280,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({
       ok: true, id: w.id, role: w.role, roles: w.roles, perms: [...w.perms], emailReady: notify.emailReady(),
       // (The dashboard's payment lines: nothing to collect on delivery once the shop takes payment in advance.)
-      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
+      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly || PAYMENT.choice ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
       ...(w.emergency ? { emergency: true, weakPassword: auth.weak } : { name: w.name, shown: w.shown || w.name }),
       ...approvalCounts(w),
     });
@@ -8239,7 +8244,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   /** Every order as the team sees it, newest first (amounts are taken out by the route for people not allowed them). */
   const adminOrderRows = () => [...store.listOrders()].reverse().map((o) => ({
-    ...publicOrder(o, PAYMENT),
+    ...publicOrder(o, payFor(o)),
     // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
     payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
     delivery: o.delivery || null,
@@ -8469,7 +8474,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!t) throw new HttpError(401, 'teamViewOver');
     const amounts = t.who.perms.has('orders.amounts');
     const view = {
-      ...publicOrder(order, PAYMENT),
+      ...publicOrder(order, payFor(order)),
       team: { amounts, owner: t.who.role === 'owner', expiresAt: new Date(t.exp).toISOString() },
       // An owner can pass the customer their own link again (a guest who lost the email).
       ...(t.who.role === 'owner' && order.linkKey ? { customerLink: notify.orderLink(linkBase(req), order) || `/order?id=${encodeURIComponent(order.id)}&k=${encodeURIComponent(order.linkKey)}` } : {}),
@@ -10091,7 +10096,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const name = req.params[0] || 'index';
     // The money-back guarantee's page is there only while the shop takes payment in advance (src/payment-wording.js;
     // owner's decision, 26 Nov): otherwise it is not found, like any unknown address (and never served as a file).
-    if (name === 'guarantee' && !PAYMENT.prepayOnly) return notFound(req, res, () => res.status(404).end());
+    if (name === 'guarantee' && !PAYMENT.prepayOnly && !PAYMENT.choice) return notFound(req, res, () => res.status(404).end());
     const html = pageFor(name);
     if (!html) return next();
     const preview = (name === 'product' || name === 'design' || name === 'book') && previewFor(name, req);
