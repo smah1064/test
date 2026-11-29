@@ -23,9 +23,12 @@
     'track.placed': ['Order placed', 'تم الطلب'],
     'track.production': ['In production', 'قيد التنفيذ'],
     'track.printed': ['Printed', 'تمت الطباعة'],
+    // (An order with an engraved, laser-cut or CNC piece: the owner's own words, QA #4.)
+    'track.printed.make': ['Done, being packed', 'خلص، وبنغلّفه'],
     'track.shipped': ['Shipped', 'تم الشحن'],
     'track.delivered': ['Delivered', 'تم التوصيل'],
     'track.placed.hint': ["We've got your order. Printing starts soon.", 'استلمنا طلبك، والطباعة هتبدأ قريب.'],
+    'track.placed.hint.make': ["We've got your order. We start making it soon.", 'استلمنا طلبك، والتنفيذ هيبدأ قريب.'],
     // An order of plain items only (nothing printed: QA 28 Nov).
     'track.placed.hintStock': ["We've got your order. We're getting it ready.", 'استلمنا طلبك، وبنجهّزه.'],
     'item.preparing': ['Being prepared', 'بيتجهّز'],

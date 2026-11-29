@@ -518,6 +518,7 @@ window.POD_STRINGS = {
   'merge.title': ['Print a list of names', 'اطبع قائمة أسماء'],
   'merge.tool': ['Names', 'قائمة أسماء'],
   'merge.toolTitle': ['Print a different name (or details) on every copy from an Excel or CSV list', 'اطبع اسم (أو بيانات) مختلفة على كل نسخة من قائمة إكسل أو CSV'],
+  'merge.toolTitle.make': ['Put a different name (or details) on every copy from an Excel or CSV list', 'حط اسم (أو بيانات) مختلفة على كل نسخة من قائمة إكسل أو CSV'],
   'pp.namesTitle': ['Print a list of names', 'اطبع قائمة أسماء'],
   'pp.namesText': ['One design, a different name on every copy, from your Excel or CSV list.', 'تصميم واحد واسم مختلف على كل نسخة، من قائمة إكسل أو CSV.'],
   'pp.namesTextCards': ['One design, each person\'s own name, position, phone and email, from your Excel list.', 'تصميم واحد، وكل شخص باسمه ووظيفته وموبايله وإيميله، من قائمة إكسل.'],

@@ -1309,7 +1309,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   function reviseLinkOf(order, item) {
     if (!item.reviseToken || item.status !== 'changes_requested' || item.kind || !UUID_RE.test(item.designId || '')) return null;
     const o = order || store.findItem(item.id)?.order;
-    return o ? `/editor?design=${item.designId}&revise=${o.id}.${item.id}&rt=${item.reviseToken}` : null;
+    // (In the order's language, as the proof link: an English order's change link opened in Arabic. QA #18.)
+    return o ? `/editor?design=${item.designId}&revise=${o.id}.${item.id}&rt=${item.reviseToken}${langParam(o)}` : null;
   }
   const sameSecret = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
   const LIST_KEY_RE = /^[A-Za-z0-9_-]{20,40}$/;

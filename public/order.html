@@ -213,7 +213,7 @@
               <li class="${s.done ? 'done' : ''}${s.current ? ' current' : ''}${list[i + 1] && list[i + 1].done ? ' lead' : ''}"${s.current ? ' aria-current="step"' : ''}>
                 <span class="track-dot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[plainOrder && s.step === 'production' ? 'preparing' : s.step]}</svg></span>
                 <span class="track-text">
-                  <span class="track-lbl">${esc(t(plainOrder && s.step === 'production' ? 'track.preparing' : 'track.' + s.step))}</span>
+                  <span class="track-lbl">${esc(POD.tMade(plainOrder && s.step === 'production' ? 'track.preparing' : 'track.' + s.step, {}, madeOrder(o)))}</span>
                   <span class="track-when">${s.at ? esc(POD.date(s.at)) : s.done ? '' : s.step === 'delivered' && dueDay(o) ? esc(t('track.expected', { date: POD.day(dueDay(o)) })) : esc(t('track.pending'))}</span>
                 </span>
               </li>`).join('')}
@@ -233,8 +233,10 @@
           if (step === 'placed' && o.items.length && o.items.every((i) => i.kind === 'blank')) return t('track.placed.hintStock');
           if (step === 'production' && o.items.length && o.items.every((i) => i.kind === 'blank')) return t('track.preparing.hint');
         }
-        return t('track.' + step + '.hint');
+        return POD.tMade('track.' + step + '.hint', {}, madeOrder(o));
       }
+      /** Something in it is engraved, laser-cut or CNC: the neutral words, right for its printed pieces too (QA #4). */
+      function madeOrder(o) { return (o.items || []).some((it) => POD.isMade(it)); }
       function shipmentHtml(o) {
         const s = o.shipment;
         if (!s || !(s.courier || s.trackingNumber || s.trackingUrl || s.eta || s.deliveredAt)) return '';
