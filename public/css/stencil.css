@@ -1,0 +1,16 @@
+/* Photo to stencil (public/js/stencil.js; the lanterns, owner 29 Nov 2026): the window that turns a photo into a
+   one-tone stencil before it goes on an engraved plaque. Like the editor's other window (dialog.revise-sent). */
+dialog.stencil-dlg { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; border: 0; border-radius: 16px; padding: 20px; box-shadow: 0 18px 50px rgba(0, 0, 0, .25); background: var(--card); color: var(--ink); }
+dialog.stencil-dlg::backdrop { background: rgba(15, 20, 30, .45); }
+dialog.stencil-dlg h2 { margin: 0 0 6px; font-size: 20px; }
+dialog.stencil-dlg > p { margin: 0 0 12px; line-height: 1.6; }
+.stencil-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+.stencil-pair figure { margin: 0; text-align: center; }
+.stencil-pair canvas { width: 100%; height: 190px; object-fit: contain; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.stencil-pair figcaption { font-size: 13px; color: var(--muted, #667085); margin-top: 4px; }
+.stencil-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; }
+.stencil-row input[type="range"] { flex: 1; }
+.stencil-busy { margin: 4px 0; }
+.stencil-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.stencil-actions .btn { min-height: 44px; flex: 1 1 160px; }
+@media (max-width: 420px) { .stencil-pair canvas { height: 140px; } }
