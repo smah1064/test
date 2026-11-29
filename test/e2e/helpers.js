@@ -33,6 +33,12 @@ async function startServer(options = {}) {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
   const base = `http://127.0.0.1:${server.address().port}`;
+  // Paying in advance needs where to pay (the owner's details, QA #24 / #30): a test shop gets some.
+  if (options.prepayOnly) {
+    const login = await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: options.adminPassword || 'secret' }) });
+    const { token } = await login.json();
+    await fetch(`${base}/api/admin/pay-settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wallet: '01012345678', instapay: 'shop@instapay', holdHours: 48 }) });
+  }
   return {
     base,
     dataDir,
@@ -47,6 +53,23 @@ async function startServer(options = {}) {
 /** A fresh browser context (own localStorage / IndexedDB, so no drafts leak between tests), English UI. */
 async function newContext(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1 });
+  // The editor's print check before adding to the cart is the shop's own sheet (QA #25, once the browser's confirm box,
+  // which the tests accepted): answered "Add anyway" as the box was, its points kept in window.__checkAsked. A test
+  // that answers it itself sets window.__keepCheckAsk.
+  await ctx.addInitScript(() => {
+    // (Kept in sessionStorage: the cart page, opened next, reads what the editor asked.)
+    try { window.__checkAsked = JSON.parse(sessionStorage.getItem('__checkAsked') || '[]'); } catch (e) { window.__checkAsked = []; }
+    document.addEventListener('DOMContentLoaded', () => {
+      const box = document.getElementById('check-ask');
+      if (!box) return;
+      new MutationObserver(() => {
+        if (box.hidden || window.__keepCheckAsk) return;
+        window.__checkAsked.push(box.innerText);
+        try { sessionStorage.setItem('__checkAsked', JSON.stringify(window.__checkAsked)); } catch (e) { /* none */ }
+        document.getElementById('check-ask-add').click();
+      }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  });
   await ctx.addInitScript(() => {
     try {
       localStorage.setItem('pod-lang', 'en');

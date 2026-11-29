@@ -497,6 +497,22 @@ function printHints(item, store) {
   }
   return out;
 }
+/** The dashboard area a route belongs to, by name (for a refused page in the Activity log: QA #33). */
+const REFUSED_AREAS = {
+  accounts: ['Accounts', 'الحسابات'], activity: ['the Activity log', 'سجل النشاط'], approvals: ['Approvals', 'الموافقات'],
+  backups: ['the backups', 'النسخ الاحتياطي'], catalog: ['Products', 'المنتجات'], coupons: ['Coupons', 'الكوبونات'],
+  customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
+  files: ['the print files', 'ملفات الطباعة'], houses: ['the printing houses', 'المطابع'], library: ['Ready designs', 'التصميمات الجاهزة'],
+  notifications: ['the notifications', 'الإشعارات'], orders: ['All orders', 'كل الطلبات'], 'pay-settings': ['the payment settings', 'إعدادات الدفع'],
+  'photo-products': ['the product photos', 'صور المنتجات'], preview: ['the preview links', 'روابط المعاينة'], pricing: ['the prices', 'الأسعار'],
+  queue: ['the print queue', 'قائمة الطباعة'], review: ['Review', 'المراجعة'], staff: ['the team', 'الفريق'], takedowns: ['the rights reports', 'بلاغات الحقوق'],
+};
+function refusedArea(key) {
+  const m = /^\S+ \/api\/admin\/([a-z-]+)/.exec(String(key));
+  const a = m && REFUSED_AREAS[m[1]];
+  return a ? { en: a[0], ar: a[1] } : null;
+}
+
 function adminItemBase(order, item, index) {
   return {
     ...publicItem(item),
@@ -507,6 +523,8 @@ function adminItemBase(order, item, index) {
     })),
     orderId: order.id,
     orderNumber: order.number,
+    // A calendar: the sheets the house prints, not the art area (QA #31).
+    ...(dispatch.calendarSheetsText(item.productId, item.sides[0], 'en') ? { printedSheets: { en: dispatch.calendarSheetsText(item.productId, item.sides[0], 'en'), ar: dispatch.calendarSheetsText(item.productId, item.sides[0], 'ar') } } : {}),
     // A design raised as its own layer (calligraphy board): the files for that layer too.
     ...(((getProduct(item.productId) || {}).model || {}).raised ? { raised: true } : {}),
     // The customer asked for one printed sample first (at checkout).
@@ -621,6 +639,28 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   setDeliveryProvider(() => store.db.deliveryPrices || null);
   const adminItem = (order, item, index) => ({ ...adminItemBase(order, item, index), ...printHints(item, store) });
   const app = express();
+  // The dashboard's lists (QA #34): compressed, and the 15-second refresh of an unchanged list answered "the same as
+  // before" (304) instead of the whole list again (6 MB at 1,230 orders, every 15 seconds).
+  app.use('/api/admin', (req, res, next) => {
+    if (req.method !== 'GET') return next();
+    const json = res.json.bind(res);
+    res.json = (body) => {
+      if (res.statusCode !== 200) return json(body);
+      const text = JSON.stringify(body);
+      if (text === undefined) return json(body);
+      const tag = `W/"${crypto.createHash('sha1').update(text).digest('base64url')}"`;
+      res.set('ETag', tag);
+      if (String(req.headers['if-none-match'] || '') === tag) return res.status(304).end();
+      res.type('application/json');
+      res.vary('Accept-Encoding');
+      if (text.length > 4096 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
+        res.set('Content-Encoding', 'gzip');
+        return res.end(require('zlib').gzipSync(Buffer.from(text), { level: 6 }));
+      }
+      return res.end(text);
+    };
+    next();
+  });
   // Sign-in attempts (customers and admin) are counted in a file shared by every copy of the app,
   // so guessing passwords gets no extra tries from another copy or a restart.
   const signinLimiter = new security.SharedLimiter(path.join(dataDir, '.signin-limits.json'));
@@ -1101,6 +1141,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (d.imports && d.imports.length) r.push('imported');
     // Licensed artwork: checked by hand before printing (art unchanged, the right legal notice).
     if (d.licensed) r.push('licensed');
+    // The customer went on past a print-check warning ("Add to cart anyway"): the shop looks before it is made
+    // (owner's decision, 28 Nov: QA #39). Which points: the design's clientChecks, shown on the Review card.
+    if (d.checksAccepted) r.push('accepted');
     // Photo sets are many prints by nature: no check by hand just for the number.
     if (copiesOf(d) >= LARGE_ORDER && d.kind !== 'photoset') r.push('bulk');
     if (sample) r.push('sample');
@@ -2159,6 +2202,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // The editor's own findings (fonts that didn't load, low-resolution photos, tiny text), checked again at /complete.
       // (Checked for depth first: a hostile body nested thousands deep made JSON.stringify overflow, QA 25 Nov.)
       ...(Array.isArray((req.body || {}).clientChecks) && !nestedTooDeep(req.body.clientChecks, 6, 2000) && JSON.stringify(req.body.clientChecks).length < 20000 ? { clientChecks: req.body.clientChecks.slice(0, 50) } : {}),
+      ...((req.body || {}).checksAccepted === true ? { checksAccepted: new Date().toISOString() } : {}),
       version: 1,
       currency: CURRENCY,
       orderId: null,
@@ -4385,6 +4429,27 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ status: item.status, note, by: last ? last.by : null, ...(byLink && teamActingAsCustomer(req, order) ? { team: true } : {}) });
   });
   /** The order the customer asks about, or 404 / 403 (the link without its key: "open it from your email"). */
+  // ---------- Paying in advance (launch; QA #24 / #30: the owner wants online payment and transfer, both) ----------
+  // A transfer by Vodafone Cash or InstaPay is built now; paying online by card needs the owner's payment company and
+  // its keys (later). The wallet number, the InstaPay address and how long an unpaid order waits are the owner's,
+  // set in the dashboard (Settings → payment), never in the code. An unpaid order waits: it is not printed or shipped
+  // until it is marked paid; the customer can say they have paid (with the transfer's reference), and the team marks
+  // it paid once the money is seen.
+  const PAY_WAYS = ['wallet', 'instapay'];
+  const paySettings = () => ({ wallet: '', instapay: '', holdHours: 48, ...(store.db.paySettings || {}) });
+  const isPrepaid = (o) => Boolean(o && o.payment && o.payment.method && o.payment.method !== 'cod');
+  /** An order that must be paid before it is made: paid in advance and not paid yet. */
+  const waitsForPayment = (o) => isPrepaid(o) && o.payment.status !== 'paid';
+  function prepayFor(req, total) {
+    const b = req.body || {};
+    const way = PAY_WAYS.includes(b.payWith) ? b.payWith : null;
+    if (!way) throw new HttpError(400, 'payWithMissing');
+    const st = paySettings();
+    const to = way === 'wallet' ? st.wallet : st.instapay;
+    if (!to) throw new HttpError(409, 'payWayOff');
+    const now = Date.now();
+    return { method: way, status: 'awaiting', amount: total, payTo: to, dueAt: new Date(now + (Number(st.holdHours) || 48) * 3600e3).toISOString() };
+  }
   function customerOrderFor(req, id) {
     const order = UUID_RE.test(String(id || '')) && store.getOrder(id);
     if (!order) throw new HttpError(404, 'orderNotFound');
@@ -4400,6 +4465,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       rememberOrderHere(req, res, already);
       return res.status(200).json(customerOrder(already, PAYMENT));
     }
+    // Paying in advance: the way to pay is chosen and open before anything else is checked (QA #24 / #30).
+    if (PAYMENT.prepayOnly) prepayFor(req, 0);
     const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
     const c = {
       name: cleanString(customer.name, 'name', { max: 120 }),
@@ -4570,8 +4637,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       shipping,
       delivery,
       total,
-      // Cash on delivery: collected by the courier.
-      payment: { method: 'cod', status: 'pending' },
+      // Cash on delivery (the preview): collected by the courier. Paying in advance (launch, QA #24 / #30): the way the
+      // customer chose, waiting for the money, with where to send it as it was when they ordered; printing waits.
+      payment: PAYMENT.prepayOnly ? prepayFor(req, total) : { method: 'cod', status: 'pending' },
       ...(orderKey ? { orderKey } : {}),
       // The order page's secret key: only the customer's links (email, cart, account) carry it.
       linkKey: crypto.randomBytes(16).toString('base64url'),
@@ -4702,6 +4770,35 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const order = customerOrderFor(req, req.params.id);
     const offer = accountOfferFor(req, order);
     res.json({ ...customerOrder(order, PAYMENT), ...(offer ? { accountOffer: offer } : {}) });
+  });
+  // The customer says they have paid in advance (a transfer's reference, if they have one): the team checks and marks
+  // it paid; until then the order waits (QA #24 / #30).
+  app.post('/api/orders/:id/paid', express.json({ limit: '2kb' }), (req, res) => {
+    let order = customerOrderFor(req, req.params.id);
+    if (!waitsForPayment(order)) throw new HttpError(409, 'notWaitingPayment');
+    const ref = String((req.body || {}).reference || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      if (!waitsForPayment(o)) throw new HttpError(409, 'notWaitingPayment');
+      o.payment = { ...o.payment, status: 'checking', claim: { reference: ref || null, at: new Date().toISOString() } };
+      order = o;
+    });
+    res.json(customerOrder(order, PAYMENT));
+  });
+  // The owner's payment details (where customers send a transfer) and how long an unpaid order waits.
+  app.get('/api/admin/pay-settings', (req, res, next) => requireAdmin(req, res, next), (req, res) => res.json(paySettings()));
+  app.put('/api/admin/pay-settings', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
+    const wallet = clean(b.wallet, 20).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\s-]/g, '');
+    const instapay = clean(b.instapay, 80);
+    const holdHours = Number(b.holdHours);
+    if (wallet && !/^01[0-25]\d{8}$/.test(wallet)) throw new HttpError(400, 'badWallet');
+    if (instapay && !/^[\w.+-]+@[\w.-]+$|^01[0-25]\d{8}$/.test(instapay)) throw new HttpError(400, 'badInstapay');
+    if (!Number.isInteger(holdHours) || holdHours < 1 || holdHours > 240) throw new HttpError(400, 'badHoldHours');
+    store.mutate((db) => { db.paySettings = { wallet, instapay, holdHours }; });
+    res.locals.summary = enAr('Payment details changed', 'بيانات الدفع اتغيرت');
+    res.json(paySettings());
   });
 
   // ---------- After a guest order: keep it on a new account (owner's OK, UX item 8, 26 Nov) ----------
@@ -5273,6 +5370,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!order) throw new HttpError(404, 'orderNotFound');
     if (order.cancelled) throw new HttpError(409, 'orderCancelled');
     const b = req.body || {};
+    if ((b.shipped === true || b.delivered === true) && waitsForPayment(order)) throw new HttpError(409, 'notPaidYet'); // (QA #24)
     // (Text or a number only: a list or an object showed as "[object Object]" on the customer's page. QA 25 Nov.)
     for (const k of ['courier', 'trackingNumber', 'trackingUrl', 'eta']) if (b[k] != null && typeof b[k] !== 'string' && typeof b[k] !== 'number') throw new HttpError(400, 'badProductField', { field: k });
     const text = (v, max) => (v == null ? null : String(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) || null);
@@ -5316,8 +5414,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.patch('/api/admin/orders/:orderId/payment', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
     const order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
     if (!order) throw new HttpError(404, 'orderNotFound');
-    const status = (req.body || {}).status;
+    let status = (req.body || {}).status;
     if (!['paid', 'pending'].includes(status)) throw new HttpError(400, 'badStatus', { list: 'paid, pending' });
+    // (Paid in advance: "not paid" is waiting for the money again. QA #24.)
+    if (status === 'pending' && isPrepaid(order)) status = 'awaiting';
     order.payment = { ...(order.payment || { method: 'cod' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
     store.save();
     res.json({ payment: order.payment });
@@ -5534,8 +5634,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const allowed = route.perm === 'owner-only' ? who.role === 'owner' : !route.perm || who.perms.has(route.perm);
       if (!allowed) {
         if (!refusedTooMany(who, 403)) {
+          // (Named like the allowed ones: «حاول يفتح النسخ الاحتياطي», not "GET /api/admin/backups". QA #33.)
+          const area = refusedArea(key);
+          const what = route.label || (area ? { en: `Tried to open ${area.en}`, ar: `حاول يفتح ${area.ar}` } : { en: 'Tried to open a dashboard page', ar: 'حاول يفتح صفحة في لوحة التحكم' });
           activity.add({ whoId: who.id, who: who.shown || who.name, roles: who.roles, action: key, label: route.label || null, method: req.method, path: req.originalUrl.split('?')[0].slice(0, 300), status: 403,
-            summary: { en: `Not allowed for their role: ${(route.label && route.label.en) || key}`, ar: `مش مسموح للدور بتاعه: ${(route.label && route.label.ar) || key}` } });
+            summary: { en: `Not allowed for their role: ${what.en}`, ar: `مش مسموح للدور بتاعه: ${what.ar}` } });
         }
         throw new HttpError(403, 'noPermission');
       }
@@ -6169,6 +6272,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       limitHit('myPassword', w.id);
       throw new HttpError(400, 'wrongCurrentPassword');
     }
+    // (The current password typed again as the new one changed nothing: QA #33.)
+    if (typeof b.password === 'string' && b.password === b.current) throw new HttpError(400, 'samePassword');
     if (!staffPassword(b.password, u)) throw new HttpError(400, 'passwordTooShort');
     const user = store.mutate((db) => {
       const x = (db.staff || []).find((y) => y.id === w.id);
@@ -6872,7 +6977,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    *  named "—". Tester 1, 26 Nov). */
   const deciderName = (x, req) => {
     const by = x.decidedBy || (x.status === 'applying' ? x.applyingBy : null);
-    if (by && by.id === 'owner') return langOf(req) === 'ar' ? 'صاحب الموقع (دخول الطوارئ)' : 'the owner (emergency login)';
+    if (by && by.id === 'owner') return langOf(req) === 'ar' ? 'الإدارة (دخول الطوارئ)' : 'Management (emergency login)';
     return (by && by.name) || '—';
   };
   app.get('/api/admin/approvals', adminGate, (req, res) => {
@@ -7510,7 +7615,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const all = [];
     for (const order of store.listOrders()) {
       if (order.cancelled) continue; // (a cancelled order's jobs are not made: QA #9)
-      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null }));
+      // (Paid in advance and not paid yet: waits apart, never printed. QA #24.)
+      const unpaid = waitsForPayment(order);
+      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null } } : {}) }));
     }
     // Oldest first. Several items can be on the presses at once, in any order.
     const byAge = (a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position;
@@ -7518,11 +7625,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // every standard job, 7,000 px down a phone. QA #22), then the oldest.
     const dueBy = (i) => (i.delivery && /^\d{4}-\d{2}-\d{2}$/.test(i.delivery.by || '') ? i.delivery.by : '9999-12-31');
     const byDue = (a, b) => dueBy(a).localeCompare(dueBy(b)) || byAge(a, b);
-    const printing = all.filter((i) => i.status === 'printing').sort(byAge);
-    const waiting = all.filter((i) => i.status === 'queued').sort(byDue);
+    const awaitingPayment = all.filter((i) => i.unpaid && !REVIEW_STATUSES.includes(i.status) && i.status !== 'shipped').sort(byAge);
+    const printing = all.filter((i) => i.status === 'printing' && !i.unpaid).sort(byAge);
+    const waiting = all.filter((i) => i.status === 'queued' && !i.unpaid).sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
     const counts = Object.fromEntries(ITEM_STATUSES.map((s) => [s, all.filter((i) => i.status === s).length]));
-    res.json({ printing, waiting, toShip, counts });
+    res.json({ printing, waiting, toShip, counts, awaitingPayment });
   });
 
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
@@ -7619,6 +7727,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!found) throw new HttpError(404, 'itemNotFound');
     const { order, item } = found;
     if (order.cancelled) throw new HttpError(409, 'orderCancelled'); // (QA #9)
+    // Paid in advance and not paid yet: not printed (QA #24).
+    if (status !== undefined && status !== 'queued' && waitsForPayment(order)) throw new HttpError(409, 'notPaidYet');
     if (method !== undefined) {
       // Switch an item between DTG and DTF (for products that allow both).
       const allowed = getProduct(item.productId)?.methods || [];

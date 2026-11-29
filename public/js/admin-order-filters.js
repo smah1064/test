@@ -136,7 +136,8 @@
     shipped: (o, ctx) => ctx.state(o) === 'shipped',
     delivered: (o, ctx) => ctx.state(o) === 'delivered',
     // The day it should have arrived by has passed (in Cairo), and it hasn't been delivered.
-    late: (o, ctx) => Boolean(dueOf(o)) && dueOf(o) < ctx.today && ctx.state(o) !== 'delivered',
+    // (Not a cancelled order: admin review fault 3, QA #43.)
+    late: (o, ctx) => Boolean(dueOf(o)) && dueOf(o) < ctx.today && ctx.state(o) !== 'delivered' && ctx.state(o) !== 'cancelled' && o.status !== 'cancelled' && !o.cancelled,
   };
   /** The more filters: '' is any. */
   function passesMore(o, F) {
@@ -453,8 +454,17 @@
     setControls();
   }
 
+  /** Show one order by its number (the queue's "Ship" button): the search set to it, the other filters cleared. */
+  function find(q) {
+    clearTimeout(timer);
+    F = sanitize({ ...DEFAULTS, sort: F.sort, q: String(q || '').slice(0, 100) });
+    save();
+    const box = $('of-q');
+    if (box) box.value = F.q;
+    opts.rerender();
+  }
   window.AdminOrderFilters = {
-    mount, view, emptyHtml, reset,
+    mount, view, emptyHtml, reset, find,
     get filters() { return { ...F }; },
     // (For the tests.)
     PAGE, CHIPS, DEFAULTS, norm, phoneKey, parseQuery, matches, isExactNumber, cairoDay, apply, sortOrders, sanitize, isFiltered, moreCount, choices,

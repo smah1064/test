@@ -482,6 +482,18 @@
     </div>
   </div>
   <!-- The shop's own edit (from the dashboard's Review tab): what changed, then to the customer or to print. -->
+  <!-- Before adding to the cart: what the print check found, in the shop's own sheet (it was the browser's confirm box,
+       where one OK put a blank piece in the cart: QA #25). "Go back and fix" is the main button. -->
+  <div class="pv-modal" id="check-ask" hidden>
+    <div class="card rights-box" role="dialog" aria-modal="true" aria-labelledby="check-ask-title">
+      <h3 id="check-ask-title"></h3>
+      <ul class="check-ask-list small" id="check-ask-list" style="line-height:1.6;padding-inline-start:18px;margin:8px 0 0"></ul>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:14px;justify-content:flex-end">
+        <button class="btn" type="button" id="check-ask-add"></button>
+        <button class="btn btn-primary" type="button" id="check-ask-fix" data-i18n="checkAsk.fix"></button>
+      </div>
+    </div>
+  </div>
   <div class="pv-modal" id="shop-edit-ask" hidden>
     <div class="card rights-box" role="dialog" aria-modal="true" aria-labelledby="shop-edit-title">
       <h3 id="shop-edit-title" data-i18n="shopEdit.title"></h3>

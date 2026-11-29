@@ -360,7 +360,9 @@
   function date(iso) {
     // The month in words in both languages ("٢٦ نوفمبر ٢٠٢٦، ١:٠٢ م" as "26 Nov 2026, 13:02"); Arabic's medium style
     // wrote it as numbers ("٢٦/١١/٢٠٢٦"). QA 26 Nov.
-    return new Date(iso).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    // In Cairo time, the shop's clock, as the day filters and the Activity log are (a device set to another time zone
+    // showed an order of 29 Nov 00:01 as 28 Nov: QA #33).
+    return new Date(iso).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   }
   /*
    * CAPTCHA (Cloudflare Turnstile) for a form: captcha(boxElement) gives { prepare, token, reset }.
@@ -704,7 +706,7 @@
   }
 
   // ---------- UI ----------
-  function toast(message, type) {
+  function toast(message, type, action) {
     let root = document.getElementById('toast-root');
     if (!root) {
       root = document.createElement('div');
@@ -721,6 +723,15 @@
     el.className = 'toast' + (type === 'error' ? ' error' : '');
     el.textContent = message;
     el.dir = 'auto'; // (an English message on an Arabic page keeps its full stop at its end)
+    // A message with one thing to do about it ("Bring it back"): a button inside, and it stays a little longer.
+    if (action && action.label) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'toast-action';
+      b.textContent = action.label;
+      b.addEventListener('click', () => { el.remove(); action.run(); });
+      el.append(' ', b);
+    }
     // A bar kept at the bottom of the screen (the editor's price and Add to cart bar on phones) stays readable: the
     // messages go just above it (they covered the price and Save. QA 26 Nov).
     const bar = document.querySelector('[data-toast-above]');
@@ -737,7 +748,7 @@
     root.style.bottom = top != null ? `${Math.round(vh - top + 10)}px` : '';
     root.appendChild(el);
     // (A longer message stays long enough to read, up to 10 seconds: four lines on a phone went in 2.8. QA 25 Nov.)
-    setTimeout(() => el.remove(), Math.min(10000, Math.max(type === 'error' ? 5000 : 2800, String(message || '').length * 60)));
+    setTimeout(() => el.remove(), Math.min(10000, Math.max(type === 'error' || action ? 6000 : 2800, String(message || '').length * 60)));
   }
 
   // Messages in the old language go when the language is switched.
@@ -752,13 +763,24 @@
 
   async function api(url, options = {}) {
     let res;
+    // A list asked for again (the dashboard's refresh: options.etags, a Map): "If it changed" (QA #34); the same
+    // answer as before comes back as 304 with no body, and the copy kept here is used.
+    const etags = options.etags && (!options.method || options.method === 'GET') ? options.etags : null;
+    const kept = etags && etags.get(url);
     try {
-      res = await fetch(url, { ...options, headers: { 'x-lang': lang, ...(options.headers || {}) } });
+      const { etags: _e, ...rest } = options;
+      res = await fetch(url, { ...rest, headers: { 'x-lang': lang, ...(kept ? { 'If-None-Match': kept.tag } : {}), ...(options.headers || {}) } });
     } catch (e) {
       // No connection: say so in the shopper's language instead of the browser's "Failed to fetch".
       const err = new Error(t('msg.network'));
       err.network = true;
       throw err;
+    }
+    if (res.status === 304 && kept) return JSON.parse(kept.text);
+    if (etags && res.ok && res.headers.get('etag') && res.headers.get('content-type')?.includes('json')) {
+      const text = await res.text();
+      etags.set(url, { tag: res.headers.get('etag'), text });
+      try { return JSON.parse(text); } catch (e) { return null; }
     }
     const body = res.headers.get('content-type')?.includes('json') ? await res.json().catch(() => null) : null;
     if (!res.ok) {

@@ -52,7 +52,7 @@
     // After ordering: the way back to the order
     'order.placedTitle': ['Thank you! Your order is placed.', 'شكرًا! طلبك اتسجّل.'],
     'order.keepLink': ['This page’s link is how you follow your order, so keep it. We also saved it on this device (on the Account page).', 'رابط الصفحة دي هو طريقك لمتابعة الطلب، فاحتفظ بيه. وحفظناه كمان على الجهاز ده (في صفحة الحساب).'],
-    'order.sendWa': ['Send the order link to my WhatsApp', 'ابعت رابط الطلب على واتسابي'],
+    'order.sendWa': ['Send the order link to my WhatsApp', 'ابعت رابط الطلب على واتساب'],
     'order.copyLink': ['Copy link', 'انسخ الرابط'],
     'order.linkCopied': ['Link copied ✓', 'اتنسخ الرابط ✓'],
     'order.linkCopyFailed': ["Couldn't copy. Copy the address from the browser bar.", 'معرفناش ننسخ. انسخ الرابط من شريط العنوان.'],

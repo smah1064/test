@@ -147,6 +147,11 @@
       <section id="tab-queue">
         <div class="stats" id="stats"></div>
         <div id="rv-queue-note"></div>
+        <section id="awaiting-pay" hidden>
+          <h2 style="font-size:18px" data-i18n="pay.waitingTitle"></h2>
+          <p class="muted small" data-i18n="pay.waitingHelp"></p>
+          <div class="queue-list" id="awaiting-pay-list"></div>
+        </section>
         <h2 style="font-size:18px" data-i18n="admin.onPress"></h2>
         <div id="current"></div>
         <h2 style="font-size:18px;margin-top:28px" data-i18n="admin.upNext"></h2>
@@ -278,6 +283,15 @@
               <button class="btn btn-sm" id="dlvp-save" data-i18n="houses.save"></button>
             </div>
           </div>
+          <div class="card acc-pay" id="acc-pay" hidden>
+            <div><strong data-i18n="paySet.title"></strong><br><span class="muted small" data-i18n="paySet.help"></span></div>
+            <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
+              <div class="field"><label for="payset-wallet" data-i18n="paySet.wallet"></label><input type="text" inputmode="tel" autocomplete="off" id="payset-wallet" maxlength="20" style="width:150px" dir="ltr"></div>
+              <div class="field"><label for="payset-instapay" data-i18n="paySet.instapay"></label><input type="text" autocomplete="off" id="payset-instapay" maxlength="80" style="width:200px" dir="ltr"></div>
+              <div class="field"><label for="payset-hold" data-i18n="paySet.hold"></label><input type="text" inputmode="numeric" autocomplete="off" id="payset-hold" data-num data-need data-whole data-min="1" data-max="240" style="width:90px" dir="ltr"></div>
+              <button class="btn btn-sm" id="payset-save" data-i18n="houses.save"></button>
+            </div>
+          </div>
           <h2 class="acc-h" data-i18n="acc.byProduct"></h2>
           <div class="card" style="overflow-x:auto"><table class="orders acc-table" id="acc-products"></table></div>
           <h2 class="acc-h" data-i18n="acc.ordersTitle"></h2>
@@ -287,6 +301,10 @@
 
         <div id="acc-prices" hidden>
           <p class="muted small" id="acc-prices-help" style="line-height:1.7;margin:0 0 12px" data-i18n="acc.pricesHelp"></p>
+          <div class="acc-price-tools">
+            <input type="search" id="acc-price-q" autocomplete="off" data-i18n-placeholder="acc.priceSearch" data-i18n-aria-label="acc.priceSearch">
+            <p class="acc-unsaved" id="acc-unsaved" role="status" hidden></p>
+          </div>
           <div id="acc-price-list"></div>
         </div>
 

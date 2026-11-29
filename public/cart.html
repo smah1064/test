@@ -238,6 +238,12 @@
         <div class="line" id="express-line" hidden><span data-i18n="delivery.expressFee"></span><span id="express-fee"></span></div>
         <div class="line total"><span data-i18n="checkout.total"></span><span id="total"></span></div>
         <div class="pay-box"><strong data-i18n="checkout.cod"></strong><span data-i18n="checkout.codText"></span><span class="pay-methods" data-prepay-only data-prepay-i18n="pay.methods" hidden></span></div>
+        <!-- Paying in advance (launch; QA #24 / #30): how the customer will pay. Card (online) comes with the payment company. -->
+        <fieldset class="pay-with" id="pay-with" data-prepay-only hidden>
+          <legend class="small" data-prepay-only data-prepay-i18n="pay.chooseWay" hidden></legend>
+          <label><input type="radio" name="pay-with" value="instapay" checked> <span data-prepay-only data-prepay-i18n="pay.way.instapay" hidden></span></label>
+          <label><input type="radio" name="pay-with" value="wallet"> <span data-prepay-only data-prepay-i18n="pay.way.wallet" hidden></span></label>
+        </fieldset>
         <div class="captcha-box" id="cap-order"></div>
         <p class="approve-status" id="approve-status" aria-live="polite"></p>
         <!-- Nothing ticked in the cart: nothing to order (the button is disabled with this word) -->
@@ -1904,7 +1910,7 @@
           const order = await POD.api('/api/orders', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}) }),
+            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(POD.payment.prepayOnly ? { payWith: (document.querySelector('input[name="pay-with"]:checked') || {}).value || 'instapay' } : {}), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}) }),
           });
           goToOrder(order);
         } catch (err) {

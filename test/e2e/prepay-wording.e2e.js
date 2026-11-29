@@ -43,7 +43,7 @@ async function placeOrder(base) {
   const d = await mugDesign(base);
   const q = await (await post(base, '/api/cart/quote', { designIds: [d.id] })).json();
   const proofHash = (await (await fetch(`${base}/api/designs/${d.id}/proof`)).json()).proofHash;
-  const o = await post(base, '/api/orders', { customer: CUSTOMER, designIds: [d.id], expectedTotal: q.total, approvals: { [d.id]: { proofHash } } });
+  const o = await post(base, '/api/orders', { customer: CUSTOMER, designIds: [d.id], expectedTotal: q.total, approvals: { [d.id]: { proofHash } }, payWith: 'instapay' });
   assert.strictEqual(o.status, 201, await o.clone().text());
   return o.json();
 }
@@ -102,7 +102,8 @@ const EXPECT = {
       home: ['بنوصّل لأي مكان في مصر', 'الدفع مقدّمًا', 'ادفع وانت بتطلب، ومفيش حاجة للمندوب', 'بتدفع مقدّمًا وانت بتطلب، بالكارت أو فودافون كاش أو إنستاباي، ومفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ادفع مقدّمًا', 'كارت، فودافون كاش، إنستاباي', 'ضمان ٧ أيام', 'نعملهالك تاني أو ترجعلك فلوسك'], // (the guarantee in words for every piece: owner, 28 Nov)
       design: ['والدفع مقدّمًا وقت الطلب.', 'مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.'],
       cart: ['الدفع مقدّمًا وقت الطلب', 'مفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ادفع بالكارت أو فودافون كاش أو إنستاباي.', 'ضمان استرجاع الفلوس', 'لو القطعة مش زي التصميم'],
-      order: ['الدفع مقدّمًا: ', 'مفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ضمان استرجاع الفلوس', 'على واتساب أو الإيميل خلال ٧ أيام من ما الطلب يوصلك', 'تفاصيل الضمان'],
+      // (Paid in advance: what to pay, where and "I've paid". QA #24 / #30.)
+      order: ['من فضلك ادفع', 'shop@instapay', 'أنا دفعت', 'ضمان استرجاع الفلوس', 'على واتساب أو الإيميل خلال ٧ أيام من ما الطلب يوصلك', 'تفاصيل الضمان'],
       invoice: ['الدفع مقدّمًا', 'المبلغ المطلوب'],
       photos: ['🧾 الدفع مقدّمًا وقت الطلب: كارت أو فودافون كاش أو إنستاباي'],
       editor: ['مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.'],
@@ -111,7 +112,7 @@ const EXPECT = {
       home: ['Delivered anywhere in Egypt.', 'Pay in advance', 'Pay when you order, nothing to pay the courier', 'You pay in advance when you order, by card, Vodafone Cash or InstaPay', 'Pay in advance', 'Card, Vodafone Cash or InstaPay', '7-day guarantee', 'Made again or your money back'],
       design: ['Pay when you order.', 'Guaranteed: if the piece doesn\'t match your design, we make it again free or give you your money back.'],
       cart: ['Pay when you order', 'Nothing to pay the courier when your order arrives.', 'Pay by card, Vodafone Cash or InstaPay.', 'Money-back guarantee', 'if the piece doesn\'t match the design'],
-      order: ['Payment in advance: ', 'Nothing to pay the courier when your order arrives.', 'Money-back guarantee', 'on WhatsApp or by email within 7 days of delivery', 'Guarantee details'],
+      order: ['Please pay', 'shop@instapay', 'I\'ve paid', 'Money-back guarantee', 'on WhatsApp or by email within 7 days of delivery', 'Guarantee details'],
       invoice: ['Payment in advance', 'Amount due'],
       photos: ['🧾 Pay in advance, when you order: card, Vodafone Cash or InstaPay'],
       editor: ['Guaranteed: if the piece doesn\'t match your design, we make it again free or give you your money back.'],

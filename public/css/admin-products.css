@@ -302,6 +302,10 @@
   .pm-opt .pm-seg { order: 5; }
   .pm-size-labels { flex-basis: 100%; }
   .pm-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Move and delete: finger-size (they were about 28 px: QA #33); "Main photo" on its own row above them. */
+  .pm-ph-btns { gap: 6px; }
+  .pm-ph-btns .btn { min-height: 44px; min-width: 44px; padding: 6px 10px; font-size: 13px; }
+  .pm-ph-btns [data-ph="main"] { flex-basis: 100%; }
   .pm-seg-opt span { padding: 6px 9px; }
   .pm-sec-foot .btn-primary { flex: 1; }
   .pm-dlg-form { padding: 16px; }

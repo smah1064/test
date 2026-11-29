@@ -3,17 +3,17 @@ Object.assign(window.POD_STRINGS, {
   // Sign-in and roles
   'pm.tab': ['Products', 'المنتجات'],
   'pm.login.staffLink': ['Staff sign-in', 'دخول الموظفين'],
-  'pm.login.ownerLink': ['Shop owner? Sign in with the password only', 'صاحب الموقع؟ ادخل بكلمة السر بس'],
+  'pm.login.ownerLink': ['Management? Sign in with the password only', 'الإدارة؟ ادخل بكلمة السر بس'],
   'pm.login.staffTitle': ['Staff sign-in', 'دخول الموظفين'],
-  'pm.login.staffText': ['Product managers: sign in with the username and password the shop owner gave you.', 'مسؤول المنتجات: ادخل باسم المستخدم وكلمة السر اللي صاحب الموقع اداهملك.'],
+  'pm.login.staffText': ['Product managers: sign in with the username and password Management gave you.', 'مسؤول المنتجات: ادخل باسم المستخدم وكلمة السر اللي الإدارة اديتهملك.'],
   'pm.login.username': ['Username', 'اسم المستخدم'],
   'pm.login.needUser': ['Enter your username.', 'اكتب اسم المستخدم.'],
   'pm.signedInAs': ['Signed in as {name} (products)', 'داخل باسم {name} (المنتجات)'],
   'pm.pageTitle': ['Products', 'المنتجات'],
-  'pm.ownerOnly': ['Only the shop owner can do this.', 'صاحب الموقع بس اللي يقدر يعمل ده.'],
+  'pm.ownerOnly': ['Only Management can do this.', 'الإدارة بس اللي تقدر تعمل ده.'],
 
   // List
-  'pm.who.owner': ['Owner', 'صاحب الموقع'],
+  'pm.who.owner': ['Management', 'الإدارة'],
   'pm.title': ['Products', 'المنتجات'],
   'pm.help': ['Everything the shop sells. Pause a product for a while or stop selling it, change its colours, sizes, prices and print setup, add photos, or make a new product from an existing one.', 'كل حاجة إبداع بيبيعها. تقدر توقّف منتج مؤقتًا أو توقّف بيعه، تغيّر ألوانه ومقاساته وأسعاره وإعدادات الطباعة، تضيف صور، أو تعمل منتج جديد من منتج موجود.'],
   'pm.loading': ['Loading…', 'بيحمّل…'],
@@ -142,7 +142,7 @@ Object.assign(window.POD_STRINGS, {
   'pm.s.sizesHelp': ['Rename sizes, mark them sold out or off, or add new ones.', 'غيّر أسامي المقاسات، علّمها خلصانة أو مقفولة، أو ضيف مقاسات جديدة.'],
   'pm.s.prices': ['Prices', 'الأسعار'],
   'pm.s.pricesHelp': ['The selling prices in the shop.', 'أسعار البيع على الموقع.'],
-  'pm.s.pricesReadOnly': ['Selling prices are set by the shop owner. You can see them here; ask the owner to change them.', 'أسعار البيع بيحددها صاحب الموقع. تقدر تشوفها هنا، واطلب من صاحب الموقع يغيّرها.'],
+  'pm.s.pricesReadOnly': ['Selling prices are set by Management. You can see them here; ask Management to change them.', 'أسعار البيع بتحددها الإدارة. تقدر تشوفها هنا، واطلب من الإدارة تغيّرها.'],
   'pm.s.pricesHelpOwner': ['The selling prices in the shop (the same as Accounts → Prices; costs are there).', 'أسعار البيع على الموقع (نفس الحسابات ← الأسعار؛ التكاليف هناك).'],
   'pm.s.print': ['Print setup', 'إعدادات الطباعة'],
   'pm.s.printHelp': ['Where the design goes on each side and how big it prints. Drag the box or its corners, or type the numbers.', 'مكان التصميم على كل وش وحجمه في الطباعة. اسحب المربع أو أركانه، أو اكتب الأرقام.'],
@@ -245,6 +245,7 @@ Object.assign(window.POD_STRINGS, {
   // A bigger pack cheaper than a smaller one (Products → Prices and Accounts → Prices); a warning only.
   'pm.packWarn.title': ['Check the pack prices', 'راجع أسعار الكميات'],
   'pm.packWarn.line': ['{big} ({bigPrice}) costs less than {small} ({smallPrice}). Customers would buy the bigger pack.', '{big} ({bigPrice}) أرخص من {small} ({smallPrice}). الزباين هيشتروا الكمية الأكبر.'],
+  'pm.packWarn.ask': ['Save these prices anyway?', 'تحفظ الأسعار دي برضه؟'],
   'pm.packWarn.help': ['This is only a warning: you can still save. To fix it, lower the smaller pack\'s price or raise the bigger one\'s.', 'ده تنبيه بس، وتقدر تحفظ عادي. عشان تظبطها، نزّل سعر الكمية الأصغر أو زوّد سعر الكمية الأكبر.'],
 
   // Print setup

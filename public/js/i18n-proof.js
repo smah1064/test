@@ -80,6 +80,7 @@ Object.assign(window.POD_STRINGS, {
   'proof.reason.preflight': ['the automatic checks found something', 'الفحص التلقائي لقى حاجة'],
   'proof.reason.nameList': ['it has a name list', 'فيه قائمة أسماء'],
   'proof.reason.embroidery': ['embroidery', 'تطريز'],
+  'proof.reason.accepted': ['you went on past a print-check warning, so we check it by hand first', 'كمّلت رغم تنبيه في فحص الطباعة، فبنراجعه بإيدينا الأول'],
   'proof.reason.licensed': ['it uses licensed artwork, which we check by hand', 'فيه رسم مرخّص بنراجعه بإيدينا'],
   'proof.reason.imported': ['the artwork came from a converted file', 'التصميم جاي من ملف متحوّل'],
   'proof.reason.bulk': ['a large order', 'كمية كبيرة'],

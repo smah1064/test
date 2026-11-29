@@ -320,7 +320,7 @@ test('the empty message names the search in its own direction (<bdi>) and offers
 });
 
 // ---------- Words ----------
-test('every text in English and Egyptian Arabic; "صاحب الموقع" not "محل"; no "·" beside Arabic numbers', () => {
+test('every text in English and Egyptian Arabic; "الإدارة" (never "صاحب الموقع") and never "محل"; no "·" beside Arabic numbers', () => {
   const window = { POD_STRINGS: {} };
   vm.runInNewContext(read('js/i18n.js'), { window });
   vm.runInNewContext(read('js/i18n-admin-shipping.js'), { window });

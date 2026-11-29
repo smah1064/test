@@ -286,6 +286,25 @@
       }
       /** The order's status as the customer reads it: "Waiting for you" while an item needs their answer
        *  (the shop still counts the order as being checked). */
+      /**
+       * Paid in advance and not paid yet (launch; QA #24 / #30): what to pay, how, to where and by when, with the order
+       * number to write on the transfer; then "I've paid" (with the transfer's reference). Once said: being checked.
+       */
+      function prepayBox(o) {
+        const p = o.payment || {};
+        if (!p.method || p.method === 'cod' || p.status === 'paid' || o.cancelled) return '';
+        if (p.status === 'checking') return `<div class="pay-box pay-box-ok" data-prepay-box><strong>${esc(t('pay.checking'))}</strong><span>${esc(t('pay.checkingText'))}</span></div>`;
+        // (Calm, not a red warning: the owner's decision for paying in advance, 26 Nov.)
+        return `<div class="pay-box pay-box-ok" data-prepay-box>
+          <strong>${esc(t('pay.payNow', { amount: money(p.amount != null ? p.amount : o.total), way: t('pay.way.' + p.method) }))}</strong>
+          <span>${esc(t('pay.sendTo'))} <bdi dir="ltr"><b>${esc(p.payTo || '')}</b></bdi></span>
+          <span>${esc(t('pay.writeOrder', { n: POD.orderNo(o.number) }))}</span>
+          ${p.dueAt ? `<span class="muted">${esc(t('pay.payBy', { date: POD.date(p.dueAt) }))}</span>` : ''}
+          <label class="small" for="pay-ref">${esc(t('pay.refLabel'))}</label>
+          <input type="text" id="pay-ref" maxlength="80" dir="ltr" autocomplete="off">
+          <button class="btn btn-primary" type="button" data-paid-claim>${esc(t('pay.iPaid'))}</button>
+        </div>`;
+      }
       function shownStatus(o) {
         if (o.status === 'in_review' && o.items.some((i) => i.status === 'awaiting_approval' || i.status === 'changes_requested')) return 'waiting_you';
         return o.status;
@@ -402,6 +421,7 @@
             ${shippingLines(o)}
             <div class="line total"><span>${esc(t('checkout.total'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
             ${o.delivery && dueDay(o) && !delivered ? `<p class="dlv-expected">🚚 ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
+            ${money$ && !team ? prepayBox(o) : ''}
             ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered ? `<div class="pay-box${POD.payment.prepayOnly ? ' pay-box-ok' : ''}"><strong>${esc(t('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(t('checkout.codText'))}</span></div>` : ''}
             <p class="muted small" style="margin-bottom:0;overflow-wrap:anywhere">${deliverTo}</p>
           </div>
@@ -612,6 +632,21 @@
         if (add) {
           add.textContent = t('track.reorderAdd', { n: POD.num(picking.size) });
           add.disabled = !picking.size;
+        }
+      });
+      // "I've paid" (paid in advance, QA #24 / #30): said with the transfer's reference; the team checks and marks it paid.
+      content.addEventListener('click', async (e) => {
+        const paid = e.target.closest('[data-paid-claim]');
+        if (!paid || team) return;
+        paid.disabled = true;
+        try {
+          const ref = (document.getElementById('pay-ref') || {}).value || '';
+          order = await POD.api('/api/orders/' + encodeURIComponent(orderId) + '/paid', { method: 'POST', headers: { 'Content-Type': 'application/json', ...POD.orderHeaders(key) }, body: JSON.stringify({ reference: ref }) });
+          POD.toast(t('pay.thanks'));
+          render();
+        } catch (err) {
+          paid.disabled = false;
+          POD.toast(err.message, 'error');
         }
       });
       content.addEventListener('click', (e) => {

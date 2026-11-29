@@ -186,7 +186,7 @@ test('HTTP 202 pending: an error marked pending, said once in a neutral toast, t
   }
   assert.ok(err, 'never returned as the saved thing');
   assert.deepStrictEqual([err.pending, err.status, err.code, err.approval.id], [true, 202, 'pendingApproval', 'ap1']);
-  assert.strictEqual(err.message, 'Sent to an owner for approval: Mug: price 250 → 270');
+  assert.strictEqual(err.message, 'Sent to Management for approval: Mug: price 250 → 270');
   assert.strictEqual(R2.isPendingError(err), true);
   assert.strictEqual(R2.isPendingError(new Error('x')), false);
   assert.deepStrictEqual(seen, ['ap1'], 'the badge hook, once');
@@ -208,8 +208,8 @@ test('HTTP 202 pending: an error marked pending, said once in a neutral toast, t
 
 test('the pending words in Arabic, with the summary in Arabic (no summary: "your change")', () => {
   const { R: R2 } = page('ar');
-  assert.strictEqual(R2.pendingText({ summary: { en: 'Coupon EID20', ar: 'كوبون EID20' } }), 'اتبعت لصاحب الموقع للموافقة: كوبون EID20');
-  assert.strictEqual(R2.pendingText({}), 'اتبعت لصاحب الموقع للموافقة: التعديل بتاعك');
+  assert.strictEqual(R2.pendingText({ summary: { en: 'Coupon EID20', ar: 'كوبون EID20' } }), 'اتبعت للإدارة للموافقة: كوبون EID20');
+  assert.strictEqual(R2.pendingText({}), 'اتبعت للإدارة للموافقة: التعديل بتاعك');
   // Arabic digits in the shop's own Arabic texts, as everywhere.
   assert.strictEqual(R2.inLang({ en: 'Price 250', ar: 'السعر 250' }), 'السعر ٢٥٠');
 });
@@ -305,13 +305,13 @@ test('the new words: both languages, the same placeholders, Egyptian Arabic, nev
     assert.doesNotMatch(en, /\w\(s\)/, k);
   }
   // The words the owner asked for.
-  assert.deepStrictEqual(plain(S['ap.sent']), ['Sent to an owner for approval: {summary}', 'اتبعت لصاحب الموقع للموافقة: {summary}']);
+  assert.deepStrictEqual(plain(S['ap.sent']), ['Sent to Management for approval: {summary}', 'اتبعت للإدارة للموافقة: {summary}']);
   assert.deepStrictEqual(plain(S['staff.tab']), ['Staff & roles', 'الفريق والصلاحيات']);
   assert.deepStrictEqual(plain(S['ap.tab']), ['Approvals', 'الموافقات']);
   assert.deepStrictEqual(plain(S['ap.mine']), ['My requests', 'طلباتي']);
   assert.deepStrictEqual(plain(S['act.tab']), ['Activity log', 'سجل النشاط']);
   assert.deepStrictEqual(plain(S['login.username']), ['Username', 'اسم المستخدم']);
-  assert.strictEqual(S['me.emergency'][0], 'Emergency owner login — every action is logged');
+  assert.strictEqual(S['me.emergency'][0], 'Management emergency login — every action is logged');
   assert.strictEqual(S['setup.done'][0], 'Done — sign in with your username {username}');
   for (const r of R.ROLES) assert.ok(S[`role.${r}`] && S[`role.${r}.help`], r);
   // Every role's description says what it can do (and Operations: no money).

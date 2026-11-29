@@ -16,6 +16,7 @@ const { normalizeEgyptMobile, normalizeDigits } = require('./egypt');
 const { arabicDigits } = require('./i18n');
 const { PRODUCTS } = require('./products');
 const { threadName } = require('./embroidery');
+const calendarGrid = require('./calendar-grid');
 
 const LINK_DAYS = 30;
 // (The same pattern as src/app.js: an address that can receive mail.)
@@ -271,10 +272,31 @@ function printsMirrored(item) {
   return Boolean(product && product.colors.some((c) => c.mirrored && ids.includes(c.id)));
 }
 
+/**
+ * A calendar's printed sheets (QA #31): the PDF the house prints is not the customer's art area. A desk calendar is
+ * 13 sheets twice the art's width (the picture on one half, the month on the other); a wall calendar is the picture
+ * card and 12 month sheets of another size. Null for other products.
+ */
+function calendarSheetsText(productId, side, lang) {
+  if (!side || !side.widthIn || !calendarGrid.calendarKind(productId)) return '';
+  const pages = calendarGrid.calendarPages(productId, side);
+  const size = (p) => `${digits(cm(p.widthIn), lang)} × ${digits(cm(p.heightIn), lang)} ${T[lang].cm}`;
+  const n = digits(pages.length, lang);
+  if (calendarGrid.calendarKind(productId) === 'wall') {
+    return lang === 'ar'
+      ? `كارت الصورة ${size(pages[0])} + ${digits(12, lang)} ورقة شهور ${size(pages[1])} (${n} صفحة)`
+      : `picture card ${size(pages[0])} + 12 month sheets ${size(pages[1])} (${n} pages)`;
+  }
+  return lang === 'ar'
+    ? `كل ورقة ${size(pages[0])}، ${n} ورقة (غلاف + ${digits(12, lang)} شهر)`
+    : `each sheet ${size(pages[0])}, ${n} sheets (cover + 12 months)`;
+}
+
 /** The job's facts, in the admin's language. */
 function jobLines(order, item, design, lang) {
   const t = T[lang];
-  const sides = (design.sides || [])
+  const sheets = calendarSheetsText(item.productId || design.productId, (design.sides || [])[0], lang);
+  const sides = sheets || (design.sides || [])
     .filter((s) => s.widthIn)
     .map((s) => `${pick(s.name, lang)} ${digits(cm(s.widthIn), lang)} × ${digits(cm(s.heightIn), lang)} ${t.cm}${s.offsetCm ? ` (${t.placement(placement(s.offsetCm, lang))})` : ''}`)
     .join(' + ');
@@ -339,4 +361,4 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
   return { subject: t.subject(order.number, pick(item.productName, lang)), html, text };
 }
 
-module.exports = { printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
+module.exports = { calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };

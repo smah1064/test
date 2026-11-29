@@ -102,7 +102,7 @@ test('each role reaches its own screens only (403, not signed out)', async () =>
   }
   const refused = await call('/api/admin/staff', 'GET', undefined, ops.token, { 'Accept-Language': 'ar' });
   assert.strictEqual(refused.json.code, 'noPermission');
-  assert.match(refused.json.error, /صاحب الموقع/);
+  assert.match(refused.json.error, /الإدارة/);
   // A person with two roles gets both.
   const both = await addMember('both1', ['finance', 'operations']);
   assert.strictEqual(await can(both.token, '/api/admin/accounts'), 200);

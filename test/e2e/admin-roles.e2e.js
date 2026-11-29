@@ -259,9 +259,9 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   await page.fill('#cp-value', '25');
   await page.click('#cp-form button[type=submit]');
   await page.waitForSelector('.toast.toast-pending');
-  assert.match(await page.textContent('.toast.toast-pending'), /^Sent to an owner for approval: Change 1 to coupons$/);
+  assert.match(await page.textContent('.toast.toast-pending'), /^Sent to Management for approval: Change 1 to coupons$/);
   assert.strictEqual(await page.inputValue('#cp-code'), 'EID25', 'the form as typed');
-  assert.match(await page.textContent('#cp-msg'), /Sent to an owner for approval/);
+  assert.match(await page.textContent('#cp-msg'), /Sent to Management for approval/);
   assert.strictEqual(await page.locator('.toast.error').count(), 0);
   assert.strictEqual(await page.textContent('#ap-count'), '2', 'My requests: one more');
   await shot(page, 'fin-coupon-pending-en-1366', false);
@@ -282,7 +282,7 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   await page.fill('#exp-amount', '300');
   await page.fill('#exp-desc', 'تغليف');
   await page.click('#acc-exp-form button[type=submit]');
-  await page.waitForFunction(() => /Sent to an owner/.test(document.getElementById('exp-msg').textContent));
+  await page.waitForFunction(() => /Sent to Management/.test(document.getElementById('exp-msg').textContent));
   assert.strictEqual(await page.inputValue('#exp-amount'), '300');
   assert.strictEqual(await page.textContent('#ap-count'), '4');
   // My requests: their own, with what happened; one still waiting can be cancelled.
@@ -316,7 +316,7 @@ test('Catalogue: Review read-only, prices read-only, a product change waits for 
   await page.fill('[name="name.en"]', 'Classic Tee');
   await page.click('[data-pm-save="basics"]');
   await page.waitForSelector('.toast.toast-pending');
-  assert.match(await page.textContent('.toast.toast-pending'), /^اتبعت لصاحب الموقع للموافقة: تعديل ١ على catalog$/);
+  assert.match(await page.textContent('.toast.toast-pending'), /^اتبعت للإدارة للموافقة: تعديل ١ على catalog$/);
   assert.strictEqual(await page.inputValue('[name="name.en"]'), 'Classic Tee', 'the section as typed');
   // Sent: says it's waiting for an owner (not "unsaved": Save again would send the same request twice).
   assert.match(await page.textContent('#pm-sec-basics .pm-dirty'), /اتبعت للموافقة/, 'waiting, said on the section');
@@ -415,7 +415,7 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
       await page.waitForFunction(() => /setup=again-mona$/.test(document.getElementById('st-link-url').value));
       // My password.
       await page.click('#me-btn');
-      assert.match(await page.textContent('#me-who'), /Nour نور.* · Owner/);
+      assert.match(await page.textContent('#me-who'), /Nour نور.* · Management/);
       await page.click('#me-pw');
       await page.fill('#me-cur', 'old-password-1');
       await page.fill('#me-new', 'short');
@@ -483,10 +483,10 @@ test('the emergency owner login: a warning bar, no "Change my password"; signing
     const { ctx, page, log } = await signIn(browser, srv, 'emergency', { lang, width });
     assert.deepStrictEqual(log.find((r) => r.p === '/api/admin/login').body, { password: 'a-long-password' }, 'no username: the shared password');
     assert.strictEqual(await page.isVisible('#emergency-bar'), true);
-    assert.strictEqual(await page.textContent('#emergency-bar'), lang === 'en' ? 'Emergency owner login — every action is logged' : 'دخول الطوارئ لصاحب الموقع — كل حاجة بتتعمل بتتسجل');
+    assert.strictEqual(await page.textContent('#emergency-bar'), lang === 'en' ? 'Management emergency login — every action is logged' : 'دخول الطوارئ للإدارة — كل حاجة بتتعمل بتتسجل');
     await page.click('#me-btn');
     assert.strictEqual(await page.isHidden('#me-pw'), true);
-    assert.strictEqual(await page.textContent('#me-who'), lang === 'en' ? 'Owner (emergency login)' : 'صاحب الموقع (دخول الطوارئ)');
+    assert.strictEqual(await page.textContent('#me-who'), lang === 'en' ? 'Management (emergency login)' : 'الإدارة (دخول الطوارئ)');
     assert.strictEqual(await overflow(page), 0);
     // The menu stays inside the screen.
     const pop = await page.$eval('.me-pop', (el) => { const r = el.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth]; });

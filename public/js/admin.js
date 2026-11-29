@@ -145,6 +145,8 @@
     $('film-msg').textContent = filmMsg;
   }
 
+  /** The last answer of each list, for the refresh's "if it changed" (QA #34). Emptied on sign-out. */
+  const listCache = new Map();
   async function adminApi(url, options = {}) {
     // Until we know who is signed in, and for an old product manager's sign-in, owner-only routes are never called.
     if (!mayCall(url)) {
@@ -155,7 +157,7 @@
     }
     let body;
     try {
-      body = await POD.api(url, { ...options, headers: { ...(options.headers || {}), ...authHeader() } });
+      body = await POD.api(url, { ...options, ...(!options.method || options.method === 'GET' ? { etags: listCache } : {}), headers: { ...(options.headers || {}), ...authHeader() } });
     } catch (e) {
       if (e.status === 401) signOut(e.message);
       throw e;
@@ -169,6 +171,7 @@
   const sentForApproval = (e) => AdminRoles.isPendingError(e);
 
   function signOut(message) {
+    listCache.clear();
     const wasIn = Boolean(token);
     if (token) fetch('/api/admin/logout', { method: 'POST', headers: authHeader() }).catch(() => {});
     token = '';
@@ -307,6 +310,11 @@
     refresh().catch((e) => { if (e && !e.ownerOnly && e.status !== 401) toast(e.message, 'error'); });
   }));
   function showTab(next) {
+    // Prices typed in Accounts and not saved: asked before leaving (admin review A2).
+    if (tab === 'accounts' && next !== 'accounts' && unsavedIds().length && !confirm(t('acc.leaveUnsaved'))) {
+      document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
+      return;
+    }
     tab = next;
     // (Kept for this browser tab: a reload opens the same tab, when this person may open it.)
     try { sessionStorage.setItem('pod-admin-tab', tab); } catch (e) { /* private mode */ }
@@ -338,6 +346,26 @@
     else if (tab !== 'rights' && location.hash === '#rights') history.replaceState(null, '', location.pathname + location.search);
   }
 
+  /** All orders, showing this one order with its shipping box open and the cursor in "Courier". */
+  function openShipping(orderId, orderNumber) {
+    shipOpen.add(orderId);
+    if (window.AdminOrderFilters && AdminOrderFilters.find) AdminOrderFilters.find(String(orderNumber || ''));
+    const tabBtn = document.querySelector('[data-tab="orders"]');
+    if (tabBtn) tabBtn.click();
+    // (The list is drawn again when the orders arrive: the cursor is put back while nothing else has it, up to 4 s.)
+    let tries = 0;
+    let scrolled = false;
+    const focus = () => {
+      const f = document.getElementById(`ship-courier-${orderId}`);
+      const free = !document.activeElement || document.activeElement === document.body || document.activeElement.closest('[data-tab]');
+      if (f && document.activeElement !== f && free) {
+        if (!scrolled) { f.scrollIntoView({ block: 'center' }); scrolled = true; }
+        f.focus({ preventScroll: true });
+      }
+      if (++tries < 40) setTimeout(focus, 100);
+    };
+    focus();
+  }
   const NEXT = {
     queued: { status: 'printing', label: 'admin.start' },
     printing: { status: 'printed', label: 'admin.markPrinted' },
@@ -485,7 +513,7 @@
         <dt>${esc(t('admin.spec.order'))}</dt><dd>${esc(item.orderNumber)}${SEP()}${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</dd>
         <dt>${esc(t('admin.spec.product'))}</dt><dd>${esc(tr(item.productName))}</dd>
         ${hasQty(item) ? `<dt>${esc(t('adminQty.title'))}</dt><dd class="qty-dd">${qtyTable(item)}</dd>` : `<dt>${esc(t('admin.spec.colourSize'))}</dt><dd>${esc(tr(item.color.name))} <span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(item.color.hex)}"></span>${SEP()}${esc(tr(item.size.label))}</dd>`}
-        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : item.sides.map((s) => `<dt>${esc(t('admin.spec.print', { side: tr(s.name) }))}</dt><dd><bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
+        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : item.sides.map((s) => `<dt>${esc(t('admin.spec.print', { side: tr(s.name) }))}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
         ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>${embFacts(item)}</dd>` : ''}
         ${item.merge ? `<dt>${esc(t('admin.mergeCopies'))}</dt><dd><strong>${esc(t('admin.mergeSpec', { n: POD.num(item.merge.count), cols: item.merge.columns.join(', ') }))}</strong></dd>` : ''}
         ${item.pattern ? `<dt>${esc(t('admin.pattern'))}</dt><dd><strong>${esc(t('admin.patternSpec', { tile: item.pattern.tileCm, repeat: t('pat.' + item.pattern.repeat), w: item.pattern.fabricCm[0], h: item.pattern.fabricCm[1] }))}</strong></dd>` : ''}
@@ -518,6 +546,8 @@
     let html = '';
     if (p && p.status === 'paid') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd><span class="pill pay-paid">${esc(t('admin.paidPill'))}</span>${total ? ` ${esc(t('admin.paidNothing', { amount: total }))}` : ''}</dd>`;
     else if (p && p.method === 'cod') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(total ? t('admin.collect', { amount: total }) : t('ship.cod'))}</dd>`;
+    // (Paid in advance, not paid yet: the way and what is waited for. QA #24.)
+    else if (p && p.method) html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(t('pay.waitingLine', { way: PAY_WAY(p.method), amount: total }))}</dd>`;
     // (A free-delivery coupon says what it did, not "-EGP 0". QA #19.)
     if (item.coupon) html += `<dt>${esc(t('coupon.discount'))}</dt><dd><bdi dir="ltr">${esc(item.coupon.code)}</bdi>${item.coupon.freeShipping ? `${SEP()}${esc(t('coupon.freeDelivery', { amount: AdminRoles.isAmount(item.coupon.shippingWaived) ? money(item.coupon.shippingWaived) : '' }).replace(/ \(\)$/, ''))}` : AdminRoles.isAmount(item.coupon.discount) && item.coupon.discount > 0 ? `${SEP()}-${esc(money(item.coupon.discount))}` : ''}</dd>`;
     return html;
@@ -1020,7 +1050,38 @@
       </div>`;
   }
 
+  /**
+   * Paid in advance, not paid yet (launch; QA #24): the orders waiting for their money, one line each, with the way to
+   * pay, the customer's reference when they said they paid, until when it waits, and "Payment received".
+   */
+  const PAY_WAY = (m) => t('pay.way.' + m);
+  function renderAwaitingPay(q) {
+    const items = q.awaitingPayment || [];
+    $('awaiting-pay').hidden = !items.length;
+    const byOrder = new Map();
+    for (const it of items) if (!byOrder.has(it.orderId)) byOrder.set(it.orderId, it);
+    $('awaiting-pay-list').innerHTML = [...byOrder.values()].map((it) => {
+      const p = it.payment || {};
+      const claim = p.claim ? `<div class="small"><span class="pill queued">${esc(t('pay.claimed'))}</span>${p.claim.reference ? ` <bdi dir="ltr">${esc(p.claim.reference)}</bdi>` : ''}</div>` : '';
+      return `<div class="card queue-row" data-pay-row="${esc(it.orderId)}"><div><strong>${esc(it.orderNumber)}</strong>${SEP()}${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}${claim}</div>
+        ${can('payments') ? `<button class="btn btn-sm btn-primary" type="button" data-pay-received="${esc(it.orderId)}">${esc(t('pay.received'))}</button>` : ''}</div>`;
+    }).join('');
+  }
+  $('awaiting-pay-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-pay-received]');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      await adminApi(`/api/admin/orders/${encodeURIComponent(b.dataset.payReceived)}/payment`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'paid' }) });
+      toast(t('pay.receivedDone'));
+      renderQueue((lastQueue = await adminApi('/api/admin/queue')));
+    } catch (err) {
+      b.disabled = false;
+      if (!sentForApproval(err)) toast(err.message, 'error');
+    }
+  });
   function renderQueue(q) {
+    renderAwaitingPay(q);
     $('stats').innerHTML = ['queued', 'printing', 'printed', 'shipped']
       .map((k) => `<div class="card stat"><b>${POD.num(q.counts[k])}</b><span>${esc(t('admin.stat.' + k))}</span></div>`).join('');
     const nothing = !q.printing.length && !q.waiting.length;
@@ -1055,13 +1116,14 @@
   const isDelivered = (o) => o.status === 'delivered' || Boolean(o.shipment && o.shipment.deliveredAt);
   const isShipped = (o) => isDelivered(o) || o.status === 'shipped' || Boolean(o.shipment && o.shipment.shippedAt);
   const orderState = (o) => (isDelivered(o) ? 'delivered' : o.status);
-  const statusPill = (s) => `<span class="pill ${s === 'delivered' ? 'delivered' : s === 'shipped' ? 'shipped' : s === 'received' ? 'queued' : s === 'in_review' ? 'review' : 'printing'}">${esc(t('ship.status.' + s))}</span>`;
+  // (A cancelled order said "Ship.Status.Cancelled": admin review fault 1, QA #43.)
+  const statusPill = (s) => `<span class="pill ${s === 'delivered' ? 'delivered' : s === 'shipped' ? 'shipped' : s === 'received' ? 'queued' : s === 'in_review' ? 'review' : s === 'cancelled' ? 'cancelled' : 'printing'}">${esc(t('ship.status.' + s))}</span>`;
   const isPaid = (o) => Boolean(o.payment && o.payment.status === 'paid');
   const payPill = (o) => `<span class="pill ${isPaid(o) ? 'pay-paid' : 'pay-pending'}">${esc(t(isPaid(o) ? 'ship.paid' : 'ship.unpaid'))}</span>`;
   /** A calendar day (YYYY-MM-DD) as the dashboard shows days: "Thu 26 Nov"; withYear adds the year when it isn't this year. */
   const day = (ymd, withYear = false) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd || '')) return ymd || '';
-    const year = withYear && Number(ymd.slice(0, 4)) !== new Date().getFullYear();
+    const year = withYear === 'always' || (withYear && Number(ymd.slice(0, 4)) !== new Date().getFullYear());
     return new Date(ymd + 'T12:00:00Z').toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
   };
   const shipValue = (o, k) => {
@@ -1096,7 +1158,8 @@
     const id = esc(o.id);
     // Shipping work for orders.work (Finance sees orders read-only); the invoice and the customer's order page
     // show the amounts (only for orders.amounts).
-    const work = can('orders.work');
+    // (A cancelled order: no save, shipped or delivered buttons, its boxes read-only: admin review fault 4, QA #43.)
+    const work = can('orders.work') && !o.cancelled;
     const field = (k, type, extra = '') => `<div class="field"><label for="ship-${k}-${id}">${esc(t('ship.' + k))}</label><input type="${type}" id="ship-${k}-${id}" data-ship-field="${k}" data-order="${id}" value="${esc(shipValue(o, k))}" ${extra}${work ? '' : ' disabled'}></div>`;
     const steps = timelineOf(o).map((s) => `<li class="${s.at ? 'done' : ''}"><b>${esc(t('ship.step.' + s.step))}</b><span>${esc(s.at ? POD.date(s.at) : t('ship.notYet'))}</span></li>`).join('');
     const m = shipMsg[o.id];
@@ -1176,7 +1239,7 @@
         <td data-label="${col('customer')}">${line(o.customer.name)}<div class="muted small"><bdi dir="ltr">${esc(o.customer.phone || o.customer.email || '')}</bdi></div><div class="muted small">${esc(tr(o.customer.governorateName) || '')}</div></td>
         <td data-label="${col('items')}"><div class="mini-items">${o.items.map((i) => IN_REVIEW.has(i.status)
           ? `<span class="rv-mini" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}"><img src="${esc(i.sides[0].previewUrl)}" alt="" ${zoomAttr(i)}><span class="rv-mini-flag" aria-hidden="true">!</span></span>`
-          : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div>${orderReview(o)}${orderQty(o)}</td>
+          : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div><p class="mini-names">${o.items.map((i) => `<bdi>${esc(tr(i.productName))}</bdi>`).join(POD.lang === 'ar' ? '، ' : ', ')}</p>${orderReview(o)}${orderQty(o)}</td>
         ${totals ? `<td data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
         <td data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
           <button class="btn btn-sm ship-toggle" data-ship-toggle="${esc(o.id)}" aria-expanded="${shipOpen.has(o.id)}">${esc(t('ship.manage'))} ${shipOpen.has(o.id) ? '▴' : '▾'}</button></td>
@@ -1292,6 +1355,10 @@
     const shipped = e.target.closest('[data-ship-shipped]');
     if (shipped) {
       if (!confirmUnprinted(orderById(shipped.dataset.shipShipped), false)) return;
+      // No tracking number: asked first (the customer is told "on its way" with nothing to follow: A1, QA #43).
+      const sid = shipped.dataset.shipShipped;
+      const typed = (k) => ((document.getElementById(`ship-${k}-${sid}`) || {}).value || '').trim();
+      if (!typed('trackingNumber') && !typed('trackingUrl') && !window.confirm(t('ship.noTrackingAsk'))) return;
       return saveShipment(shipped.dataset.shipShipped, { shipped: true }, 'ship.shippedDone', shipped);
     }
     const del = e.target.closest('[data-ship-delivered]');
@@ -2279,7 +2346,10 @@
     // The 15-second refresh doesn't redraw while the admin is typing a price or a cost.
     const a = document.activeElement;
     if (auto && a && a.closest && a.closest('#tab-accounts') && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && (acc.report || acc.pricing)) return;
-    if (!auto) loadDeliveryPrices();
+    // (Also on the first automatic load: the tab opened with these boxes empty until a period was pressed, and Save
+    // then asked for a number: admin review fault 2, QA #43.)
+    if (!auto || !$('dlvp-flat').value) loadDeliveryPrices();
+    if (!auto || ($('acc-pay') && !$('acc-pay').dataset.loaded)) { if ($('acc-pay')) $('acc-pay').dataset.loaded = '1'; loadPaySettings(); }
     if (acc.view === 'prices') acc.pricing = await adminApi('/api/admin/pricing');
     else {
       acc.report = await adminApi(`/api/admin/accounts?${rangeQuery()}`);
@@ -2427,15 +2497,29 @@
     // Selling prices for prices.edit, costs for costs.edit (the others see them only).
     const may = (key) => can(/^(basePrice|extraSidePrice|size:)/.test(key) ? 'prices.edit' : 'costs.edit');
     const field = (pid, key, value, extra = '') => `<input type="text" inputmode="decimal" autocomplete="off" data-num data-need data-min="${priceMin(key)}" dir="ltr" value="${esc(String(value))}" data-price-field="${esc(pid)}" data-key="${esc(key)}" ${extra}${may(key) ? '' : ' disabled'}>`;
+    // A search by name (119 products on one page: admin review A2).
+    const q = POD.normalizeSearch ? POD.normalizeSearch(acc.priceQ || '') : String(acc.priceQ || '').trim().toLowerCase();
+    const hit = (p) => !q || [tr(p.name), p.name && p.name.en, p.name && p.name.ar, p.id].filter(Boolean).some((x) => (POD.normalizeSearch ? POD.normalizeSearch(String(x)) : String(x).toLowerCase()).includes(q));
     $('acc-price-list').innerHTML = d.categories.map((c) => {
-      const prods = d.products.filter((p) => p.category === c.id);
+      const prods = d.products.filter((p) => p.category === c.id && (hit(p) || (acc.edits[p.id] && Object.keys(acc.edits[p.id]).length)));
       if (!prods.length) return '';
       return `<h3 class="house-map-cat">${esc(tr(c.name))}</h3><div class="card" style="overflow-x:auto"><table class="orders acc-table acc-prices">
-        <thead><tr><th>${esc(t('acc.col.product'))}</th><th>${esc(t('acc.col.price'))}</th><th>${esc(t('acc.col.extraSide'))}</th><th>${esc(t('acc.col.blank'))}</th><th>${esc(t('acc.col.print1'))}</th><th>${esc(t('acc.col.printN'))}</th><th>${esc(t('acc.col.embroidery'))}</th><th>${esc(t('acc.col.other'))}</th><th>${esc(t('acc.col.unitProfit'))}</th><th></th></tr></thead>
+        <thead><tr><th>${esc(t('acc.col.product'))}</th><th>${esc(t('acc.col.price'))}</th><th>${esc(t('acc.col.extraSide'))}</th><th>${esc(t('acc.col.blank'))}</th><th>${esc(t('acc.col.print1'))}</th><th>${esc(t('acc.col.printN'))}</th><th>${esc(t('acc.col.embroidery'))}</th><th>${esc(t('acc.col.other'))}</th><th>${esc(t('acc.col.unitProfit'))}</th></tr></thead>
         <tbody>${prods.map((p) => priceRow(p, field)).join('')}</tbody></table></div>`;
     }).join('');
     // Boxes typed in before (redrawn): still say what's wrong with them.
     $('acc-price-list').querySelectorAll('input[data-num]').forEach(checkNum);
+    if (!$('acc-price-list').innerHTML.trim()) $('acc-price-list').innerHTML = `<p class="muted">${esc(t('acc.priceNone'))}</p>`;
+    unsavedLine();
+  }
+  /** Rows typed in and not saved yet (admin review A2): said above the list, with one Save for them all. */
+  const unsavedIds = () => Object.keys(acc.edits).filter((id) => acc.edits[id] && Object.keys(acc.edits[id]).length);
+  function unsavedLine() {
+    const box = $('acc-unsaved');
+    if (!box) return;
+    const n = unsavedIds().length;
+    box.hidden = !n;
+    box.innerHTML = n ? `<span>${esc(t(n === 1 ? 'acc.unsavedOne' : 'acc.unsaved', { n: POD.num(n) }))}</span> <button class="btn btn-sm btn-primary" type="button" data-price-save-all>${esc(t('acc.saveAll'))}</button>` : '';
   }
   function priceRow(p, field) {
     const e = acc.edits[p.id];
@@ -2454,6 +2538,7 @@
     const changed = e && Object.keys(e).length;
     let html = `<tr class="${changed ? 'is-edited' : ''}">
       <td><strong>${esc(tr(p.name))}</strong>${p.costsSet ? '' : `<div class="small" style="color:var(--danger,#c0392b)">${esc(t('acc.noCosts'))}</div>`}
+        ${can('prices.edit') || can('costs.edit') ? `<div><button class="btn btn-sm ${changed ? 'btn-primary' : ''}" type="button" data-price-save="${p.id}" ${changed ? '' : 'disabled'}>${esc(t('houses.save'))}</button></div>` : ''}
         ${p.sizes.length > 1 ? `<div><button class="link-btn small" type="button" data-acc-sizes="${p.id}">${esc(t(sizesOpen ? 'acc.hideSizes' : 'acc.sizes', { n: POD.num(p.sizes.length) }))}</button></div>` : ''}</td>
       <td>${field(p.id, 'basePrice', v('basePrice', p.basePrice))}</td>
       <td>${multi ? field(p.id, 'extraSidePrice', v('extraSidePrice', p.extraSidePrice)) : '<span class="muted">—</span>'}</td>
@@ -2463,18 +2548,19 @@
       <td>${p.embroidered ? field(p.id, 'embroidery', v('embroidery', p.costs.embroidery || 0)) : '<span class="muted">—</span>'}</td>
       <td>${field(p.id, 'other', v('other', p.costs.other))}</td>
       <td class="${(p.costsSet || changed) && known ? cls(profit) : ''}">${(p.costsSet || changed) && known ? `<strong>${money(profit)}</strong><div class="muted small">${esc(t('acc.marginShort', { v: POD.num(margin) }))}</div>` : '<span class="muted">—</span>'}</td>
-      <td>${can('prices.edit') || can('costs.edit') ? `<button class="btn btn-sm ${changed ? 'btn-primary' : ''}" type="button" data-price-save="${p.id}" ${changed ? '' : 'disabled'}>${esc(t('houses.save'))}</button>` : ''}</td></tr>`;
+</tr>`;
     if (sizesOpen) {
-      html += `<tr class="acc-detail"><td colspan="10"><div class="acc-sizes">${p.sizes.map((sz) => `
+      html += `<tr class="acc-detail"><td colspan="9"><div class="acc-sizes">${p.sizes.map((sz) => `
         <div class="acc-size"><strong>${esc(tr(sz.label))}</strong>
           <label class="small">${esc(t('acc.sizePrice'))} ${field(p.id, 'size:' + sz.id, v('size:' + sz.id, sz.surcharge))}</label>
           <label class="small">${esc(t('acc.sizeCost'))} ${field(p.id, 'sizecost:' + sz.id, v('sizecost:' + sz.id, sz.costExtra))}</label>
         </div>`).join('')}</div><p class="muted small" style="margin:6px 0 0">${esc(t('acc.sizesHelp'))}</p></td></tr>`;
     }
     // Products sold in small packs: a warning when a bigger pack would cost less than a smaller one.
-    if (p.sizes.some((z) => z.smallPack)) {
+    // (Every product sold in packs: QA #32.)
+    {
       const warn = packWarnings(p);
-      html += `<tr class="acc-pack-warn" data-pack-warn="${esc(p.id)}" ${warn ? '' : 'hidden'}><td colspan="10" aria-live="polite">${warn}</td></tr>`;
+      html += `<tr class="acc-pack-warn" data-pack-warn="${esc(p.id)}" ${warn ? '' : 'hidden'}><td colspan="9" aria-live="polite">${warn}</td></tr>`;
     }
     return html;
   }
@@ -2509,11 +2595,28 @@
     el.reportValidity();
   }
   document.querySelectorAll('[data-acc-view]').forEach((b) => b.addEventListener('click', () => {
+    if (acc.view === 'prices' && b.dataset.accView !== 'prices' && unsavedIds().length && !confirm(t('acc.leaveUnsaved'))) return;
     acc.view = b.dataset.accView;
     renderAccounts();
     refreshAccounts().catch((e) => toast(e.message, 'error'));
   }));
+  if ($('acc-price-q')) $('acc-price-q').addEventListener('input', () => { acc.priceQ = $('acc-price-q').value.slice(0, 80); renderPrices(); });
+  window.addEventListener('beforeunload', (e) => { if (unsavedIds().length) { e.preventDefault(); e.returnValue = ''; } });
   $('tab-accounts').addEventListener('click', async (e) => {
+    const all = e.target.closest('[data-price-save-all]');
+    if (all) {
+      all.disabled = true;
+      for (const id of unsavedIds()) {
+        const b = $('acc-price-list').querySelector(`[data-price-save="${CSS.escape(id)}"]`);
+        if (!b) continue;
+        b.click();
+        // (Each row saves on its own; the next waits for it.)
+        for (let i = 0; i < 80 && acc.edits[id]; i++) await new Promise((r) => setTimeout(r, 100));
+        if (acc.edits[id]) break; // a problem: said at its box
+      }
+      unsavedLine();
+      return;
+    }
     const per = e.target.closest('[data-acc-period]');
     if (per) {
       acc.period = per.dataset.accPeriod;
@@ -2595,9 +2698,10 @@
     const tr0 = el.closest('tr').classList.contains('acc-detail') ? el.closest('tr').previousElementSibling : el.closest('tr');
     const tmp = document.createElement('tbody');
     tmp.innerHTML = priceRow(p, (a, b, c, d = '') => `<input value="${esc(String(c))}" ${d}>`);
-    // (The profit cell is the one before the save button. Since the embroidery column came in, the 8th cell
-    // is the packaging cost box: redrawing that one swapped it for a plain box whose typing didn't count.)
-    const PROFIT = tr0.cells.length - 2;
+    // (The profit cell is the last one; Save sits under the product's name, always in view: admin review A2. Since
+    // the embroidery column came in, the 8th cell is the packaging cost box: redrawing that one swapped it for a
+    // plain box whose typing didn't count.)
+    const PROFIT = tr0.cells.length - 1;
     tr0.cells[PROFIT].innerHTML = tmp.rows[0].cells[PROFIT].innerHTML;
     tr0.cells[PROFIT].className = tmp.rows[0].cells[PROFIT].className;
     const btn = tr0.querySelector('[data-price-save]');
@@ -2606,6 +2710,7 @@
       btn.classList.add('btn-primary');
     }
     tr0.classList.add('is-edited');
+    unsavedLine();
     // The pack-price warning follows the prices as typed.
     const warnRow = $('tab-accounts').querySelector(`[data-pack-warn="${CSS.escape(pid)}"]`);
     if (warnRow) {
@@ -2693,6 +2798,27 @@
       $('dlvp-save').hidden = !can('costs.edit');
     } catch (e) { /* (said by adminApi) */ }
   }
+  // ---------- Payment details for paying in advance (QA #24 / #30): the owner's own, an owner's to change ----------
+  async function loadPaySettings() {
+    $('acc-pay').hidden = role !== 'owner';
+    if (role !== 'owner' || ['payset-wallet', 'payset-instapay', 'payset-hold'].some((id) => document.activeElement === $(id))) return;
+    try {
+      const r = await adminApi('/api/admin/pay-settings');
+      $('payset-wallet').value = r.wallet || '';
+      $('payset-instapay').value = r.instapay || '';
+      $('payset-hold').value = String(r.holdHours || 48);
+    } catch (e) { /* (said by adminApi) */ }
+  }
+  $('payset-save').addEventListener('click', async () => {
+    if (!checkNum($('payset-hold'))) return void $('payset-hold').reportValidity();
+    try {
+      await adminApi('/api/admin/pay-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ wallet: $('payset-wallet').value, instapay: $('payset-instapay').value, holdHours: Number(numValue($('payset-hold'))) }) });
+      toast(t('paySet.saved'));
+      await loadPaySettings();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
   $('dlvp-save').addEventListener('click', async () => {
     for (const id of Object.values(DLVP)) if (!checkNum($(id))) return void $(id).reportValidity();
     const body = Object.fromEntries(Object.entries(DLVP).map(([k, id]) => [k, Number(numValue($(id)))]));
@@ -2761,7 +2887,10 @@
     if (c.maxDiscount) parts.push(t('cp.sumMax', { v: money(c.maxDiscount) }));
     if (c.minOrder) parts.push(t('cp.sumMin', { v: money(c.minOrder) }));
     // (Days in the page language, and in Arabic the arrow points the way it reads: "١ ديسمبر ← ٣١ ديسمبر". QA 25 Nov.)
-    if (c.startsOn || c.endsOn) parts.push(`${c.startsOn ? day(c.startsOn, true) : '…'} ${POD.lang === 'ar' ? '←' : '→'} ${c.endsOn ? day(c.endsOn, true) : '…'}`);
+    // (A coupon that ended already: the year too, else "→ Sat 31 Jan" read as next January. QA #33.)
+    const ended = c.endsOn && c.endsOn < ymd(new Date());
+    const yr = ended ? 'always' : true;
+    if (c.startsOn || c.endsOn) parts.push(`${c.startsOn ? day(c.startsOn, yr) : '…'} ${POD.lang === 'ar' ? '←' : '→'} ${c.endsOn ? day(c.endsOn, yr) : '…'}`);
     if (c.perCustomer) parts.push(t('cp.sumPer', { n: POD.num(c.perCustomer) }));
     // Applied without a code when it is the cart's best value (owner, 26 Nov).
     if (c.auto) parts.push(t('cp.sumAuto'));
@@ -3777,6 +3906,13 @@
     }
     const btn = e.target.closest('[data-item][data-status]');
     if (!btn) return;
+    // "Ship" in the queue opens the order's shipping box (courier and tracking number) in All orders; it no longer
+    // marks the whole order shipped with one click and nothing to track (admin review A1, QA #43).
+    if (btn.dataset.status === 'shipped') {
+      const it = itemById(btn.dataset.item);
+      if (it) openShipping(it.orderId, it.orderNumber);
+      return;
+    }
     btn.disabled = true;
     try {
       // (from: the status this list shows; if a colleague moved the job meanwhile, the server says so.)

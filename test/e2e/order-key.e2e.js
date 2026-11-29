@@ -201,7 +201,7 @@ test('a customer with no email: the shop\'s edit link (WhatsApp) opens the edito
   // A big run of mugs: checked by the shop first, which asks for a change.
   const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 30, b: 60, alpha: 1 } } }).png().toBuffer();
   const make = async () => {
-    const r = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', quantities: [{ color: 'white', size: '11oz', qty: 60 }], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi', left: 40, top: 40, fontSize: 40, fill: '#222222', styles: [] }] } } } })).json();
+    const r = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', quantities: [{ color: 'white', size: '11oz', qty: 60 }], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi', left: 200, top: 260, fontSize: 40, fill: '#222222', styles: [] }] } } } })).json();
     for (const name of r.files) {
       const body = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.includes('print') ? await png(2590, 1049) : await png(60, 52);
       await fetch(`${srv.base}/api/designs/${r.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body });
