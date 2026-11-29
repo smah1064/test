@@ -10,6 +10,7 @@ Standing rules from the owner for this chat (on top of `docs/handoff/uiux.md` an
   missing, cancelled (28 Nov).
 - Wording, whole site and dashboard: «الإدارة» / "Management", never «صاحب الموقع»; «واتساب» with its logo, never
   «واتسابي»; «العميل», never «الزبون»; «الموقع», never «المتجر»; never «محل».
+- **Do not ask him again about the WhatsApp code or the payment company** (29 Nov: "Dont keep asking me those 2 questions"). Both stay open until he raises them; do not list them as pending decisions in reports or routine checks.
 - The three redesign options of 28 Nov are parked: he prefers today's design. Do not raise them.
 
 Folders: `review-2026-11-28` (whole-site review, parked), `payment-step-2026-11-28` (the pay step and his side in
