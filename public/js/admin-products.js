@@ -75,7 +75,7 @@
   const catName = (id) => tr(((S.data && S.data.categories.find((c) => c.id === id)) || {}).name || id);
   const firstHex = (p) => (p.colors.find((c) => !c.off) || p.colors[0] || { hex: '#ffffff' }).hex;
   const pill = (cls, text, title) => `<span class="pm-pill ${cls}"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
-  const when = (iso) => (iso ? new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+  const when = (iso) => (iso ? new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }) : '');
   const canEdit = (p) => p.kind !== 'book';
   /** A cup or tumbler made from typed measurements: its print area comes from them (public/js/admin-photo-product.js). */
   const DW = () => window.AdminPhotoProduct;
@@ -717,7 +717,7 @@
           <div class="pm-cred"><span>${esc(t('pm.staff.username'))}: <code dir="ltr">${esc(nw.username)}</code></span><span>${esc(t('pm.staff.password'))}: <code dir="ltr">${esc(nw.password)}</code></span></div>
           <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn btn-sm shrink" type="button" data-pm-act="copy-cred">${esc(t('pm.staff.copy'))}</button><button class="btn btn-sm shrink" type="button" data-pm-act="hide-cred">${esc(t('pm.staff.done'))}</button></div></div>` : ''}
         ${S.staff.length ? `<ul class="pm-staff-list">${S.staff.map((u) => `
-          <li><div><b>${esc(u.name)}</b> <bdi class="pm-id" dir="ltr">${esc(u.username)}</bdi><div class="muted small">${esc(t('pm.staff.role'))}${esc(SEP())}${esc(t('pm.staff.since', { date: new Date(u.createdAt).toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) }))}</div></div>
+          <li><div><b>${esc(u.name)}</b> <bdi class="pm-id" dir="ltr">${esc(u.username)}</bdi><div class="muted small">${esc(t('pm.staff.role'))}${esc(SEP())}${esc(t('pm.staff.since', { date: new Date(u.createdAt).toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }) }))}</div></div>
             <div class="pm-staff-acts"><button class="btn btn-sm" type="button" data-pm-act="staff-pw" data-id="${esc(u.id)}">${esc(t('pm.staff.changePw'))}</button><button class="btn btn-sm btn-danger" type="button" data-pm-act="staff-del" data-id="${esc(u.id)}">${esc(t('pm.staff.remove'))}</button></div></li>`).join('')}</ul>`
           : `<p class="muted small">${esc(t('pm.staff.none'))}</p>`}
         <form class="pm-staff-form" id="pm-staff-form" novalidate>

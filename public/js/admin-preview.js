@@ -16,7 +16,7 @@ window.AdminPreview = (() => {
   let adding = false;
 
   const box = () => $('tab-preview');
-  const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   const waLink = (p) => `https://wa.me/?text=${encodeURIComponent(t('pv.message', { name: p.name, link: p.link }))}`;
 
   function render() {
