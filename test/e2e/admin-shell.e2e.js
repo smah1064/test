@@ -410,3 +410,69 @@ for (const role of Object.keys(COMBOS)) {
     }
   });
 }
+
+// ---------- QA #71 and #72 (29 Nov) ----------
+test('phone: a product picked in the search is brought into view; an order number stays on one line; the red Yes stays red under the mouse', async () => {
+  const { ctx, page } = await signIn('owner', { lang: 'ar', width: 360 });
+  try {
+    // #72 3a: an order's number never splits ("POD-" / "1007"); a long name is cut with "…".
+    await page.fill('#na-q', String(O.fresh.number).replace(/\D/g, '').slice(-4));
+    await page.waitForSelector('#na-results:not([hidden]) .na-res-no');
+    const lines = await page.$eval('#na-results .na-res-no', (b) => { const r = b.getBoundingClientRect(); return r.height / parseFloat(getComputedStyle(b).lineHeight || '20'); });
+    assert.ok(lines < 1.6, `one line (${lines})`);
+    await page.fill('#na-q', '');
+    // #71: picking a product opens Products with that product's row on screen (not only the filters).
+    await page.fill('#na-q', 'mug');
+    await page.waitForFunction(() => [...document.querySelectorAll('#na-results:not([hidden]) h5')].some((x) => /منتج|Product/i.test(x.textContent)));
+    const id = await page.evaluate(() => {
+      const h = [...document.querySelectorAll('#na-results h5')].find((x) => /منتج|Product/i.test(x.textContent));
+      let el = h && h.nextElementSibling;
+      while (el && !el.matches('.na-res')) el = el.nextElementSibling;
+      if (!el) return null;
+      el.click();
+      return true;
+    });
+    assert.ok(id, 'a product result');
+    await page.waitForSelector('#pm-rows .pm-row');
+    await page.waitForFunction(() => {
+      const row = document.querySelector('#pm-rows .pm-row');
+      const bar = document.getElementById('na-bottom');
+      const r = row && row.getBoundingClientRect();
+      const bottom = innerHeight - (bar && bar.offsetParent ? bar.getBoundingClientRect().height : 0);
+      return r && r.top >= 0 && r.top < bottom - 40;
+    }, null, { timeout: 4000 });
+    // #72 1: the red "Yes" of a warning box keeps its colour under the mouse (it turned almost white).
+    await page.evaluate(() => {
+      const b = document.createElement('button');
+      Object.assign(b, { id: 'qa-danger', className: 'btn btn-danger ask-danger', textContent: 'أيوه' });
+      b.style.cssText = 'position:fixed;top:120px;left:20px;z-index:99999';
+      document.body.appendChild(b);
+    });
+    await page.hover('#qa-danger');
+    const bg = await page.$eval('#qa-danger', (b) => getComputedStyle(b).backgroundColor);
+    const [r, g, bl] = bg.match(/\d+/g).map(Number);
+    assert.ok(r > 120 && g < 90 && bl < 90, `still red under the mouse: ${bg}`);
+    assert.deepStrictEqual(page.errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('#72: a cancelled order\'s page has no "Thanks! Your order is registered" box, even from its "new" link', async () => {
+  const o = await placeOrder({ name: 'Hany Adel', phone: '01055566677' });
+  await asOwner(`/api/admin/orders/${o.id}/cancel`, 'POST', { reason: 'customer asked' });
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 800 } });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(`${srv.base}/order?id=${o.id}&k=${o.key}&new=1`);
+    await page.waitForSelector('.cancelled-card, .track-card');
+    assert.strictEqual(await page.locator('#placed-h').count(), 0, 'no thank-you box');
+    assert.strictEqual(await page.locator('a[href="/guarantee"]').count(), 0, 'no money-back guarantee');
+    // A live order opened from the same kind of link still says thank you.
+    const live = await placeOrder({ name: 'Hany Adel', phone: '01055566677' });
+    await page.goto(`${srv.base}/order?id=${live.id}&k=${live.key}&new=1`);
+    await page.waitForSelector('#placed-h');
+  } finally {
+    await ctx.close();
+  }
+});

@@ -493,6 +493,13 @@
     if (g.tab === 'products' && g.q != null) {
       const box = $('pm-q');
       if (box) { box.value = g.q; box.dispatchEvent(new Event('input', { bubbles: true })); }
+      // The product picked, brought into view: on a phone the intro and the filters filled the first screen (QA #71).
+      if (g.productId) {
+        const sel = `#pm-rows .pm-row[data-id="${CSS.escape(g.productId)}"]`;
+        for (let i = 0; i < 40 && !document.querySelector(sel); i += 1) await new Promise((r) => setTimeout(r, 50));
+        const row = document.querySelector(sel);
+        if (row) row.scrollIntoView({ block: 'center' });
+      }
     }
     if (at === 'gather') { const h = document.querySelector('#tab-queue .gather-head'); if (h) h.scrollIntoView({ block: 'start' }); }
     else if (at === 'search') focus($('of-q'));
@@ -522,7 +529,7 @@
         if (pick.kind === 'order') goTo({ tab: 'orders', order: pick.number, orderId: pick.id });
         else if (pick.kind === 'orders') goTo({ tab: 'orders', q: pick.q });
         else if (pick.kind === 'customer') goTo({ tab: 'customers', q: pick.q });
-        else if (pick.kind === 'product') goTo({ tab: 'products', q: pick.q });
+        else if (pick.kind === 'product') goTo({ tab: 'products', q: pick.q, productId: pick.id });
       },
     });
   }
@@ -3399,7 +3406,10 @@
       // (Expenses already in the orders' costs: paid, shown, not taken off the profit again. Owner, 29 Nov.)
       tile(t('acc.expensesTotal'), money(tt.expenses), tt.expensesInOrders > 0 ? t('acc.expInOrders', { v: money(tt.expensesInOrders) }) : ''),
       tile(t('acc.netProfit'), money(tt.netProfit), rough ? t('acc.rough') : '', rough ? 'rough' : cls(tt.netProfit)),
-      tile(t('acc.collected'), money(tt.collected), t('acc.pending', { v: money(tt.pending) })),
+      // (Paying in advance: the money that arrived, what is still due, and what store credit paid. QA #70.)
+      POD.payment.prepayOnly
+        ? tile(t('acc.collectedPrepay'), money(tt.collected), [t('acc.pendingPrepay', { v: money(tt.pending) }), tt.creditUsed > 0 ? t('acc.creditUsed', { v: money(tt.creditUsed) }) : ''].filter(Boolean).join(SEP()))
+        : tile(t('acc.collected'), money(tt.collected), t('acc.pending', { v: money(tt.pending) })),
     ].join('');
     if (acc.pricing && document.activeElement !== $('acc-ship-cost') && !acc.shipTyped) $('acc-ship-cost').value = acc.pricing.settings.shippingCost || 0;
     $('acc-products').innerHTML = r.products.length

@@ -2244,6 +2244,9 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
 .ask-form-btns { gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .ask-form-btns .btn { flex: 1; min-height: 44px; }
 .ask-danger { background: var(--bad); color: #fff; border-color: var(--bad); }
+/* (Under the mouse it stays red: .btn:hover turned it almost white with white text, so money actions were confirmed
+   unread. #72.) */
+.btn.ask-danger:hover, .btn.ask-danger:focus-visible { background: #a61f1f; border-color: #a61f1f; color: #fff; }
 .ord-cancel-btn { color: var(--bad); }
 .acc-stat.rough b { color: var(--ink-2); } /* profit while costs are missing: grey, "about" (admin review A11) */
 .lib-adds { padding: 12px 16px; margin-bottom: 14px; } .lib-adds > summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; } .lib-adds[open] > summary { margin-bottom: 10px; } .lib-adds .card { box-shadow: none; }

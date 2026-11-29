@@ -393,3 +393,23 @@ test('Accounts profit: expenses for costs the orders already count (materials, p
   assert.match(csv, /Paid for costs already in the orders \(not taken off again\),11000/);
   assert.match(csv, /Shipping \(already in the orders' costs\)/);
 });
+
+test('Accounts (QA #70): "money received" is what arrived; part payments count what came in; store credit is said apart', () => {
+  const accounting = require('../src/accounting');
+  const at = '2026-11-29T10:00:00Z';
+  const order = (n, total, received, extra = {}) => ({
+    id: `o${n}`, number: n, createdAt: at, customer: { name: 'QA' }, subtotal: total, discount: 0, shipping: 0, total,
+    payment: { method: 'wallet', status: received >= total - (extra.creditUsed || 0) ? 'paid' : 'awaiting', amount: total - (extra.creditUsed || 0), received: received ? [{ amount: received, at }] : [], ...(extra.creditUsed ? { credit: extra.creditUsed } : {}) },
+    items: [{ id: `i${n}`, productId: 'mug', productName: 'Mug', size: { id: '11oz' }, sides: [{ id: 'front' }], price: total, status: 'new' }],
+    ...extra,
+  });
+  const orders = [order(1003, 325, 0, { creditUsed: 325 }), order(1002, 425, 423.5), order(1001, 425, 1.5)];
+  const r = accounting.report({ orders, costs: {}, expenses: [], settings: {}, from: '2026-11-01', to: '2026-11-30' });
+  assert.strictEqual(r.totals.collected, 425, 'the money that actually arrived');
+  assert.strictEqual(r.totals.pending, 425, '1.50 + 423.50 still due');
+  assert.strictEqual(r.totals.creditUsed, 325, 'paid with store credit: not income, not due');
+  // Cash on delivery (the preview) as before: collected once shipped.
+  const cod = { ...order(1004, 200, 0), payment: { method: 'cod', status: 'pending' } };
+  cod.items[0].status = 'shipped';
+  assert.strictEqual(accounting.report({ orders: [cod], costs: {}, expenses: [], settings: {}, from: '2026-11-01', to: '2026-11-30' }).totals.collected, 200);
+});

@@ -309,7 +309,7 @@ function report({ orders, costs, expenses, settings, from, to }) {
   const rows = [];
   const cancelledRows = []; // (listed apart in the file: QA #52)
   const byProduct = new Map();
-  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0 };
+  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, creditUsed: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0 };
   for (const o of orders) {
     if (!inRange(o.createdAt)) continue;
     // A cancelled order is no sale (counted apart); a refund comes off what the order brought in (QA #9, 28 Nov).
@@ -357,9 +357,16 @@ function report({ orders, costs, expenses, settings, from, to }) {
     t.refunds += refunded;
     t.itemCost += cost;
     t.shippingCost += shipCost;
-    // Cash on delivery: collected once shipped. Paid in advance: once marked paid (QA #24).
-    const inHand = o.payment && o.payment.method && o.payment.method !== 'cod' ? o.payment.status === 'paid' : shipped;
-    if (inHand) t.collected += o.total - refunded;
+    // Cash on delivery: collected once shipped. Paid in advance: the money that actually arrived (a part payment
+    // counts what came in), less what was given back; what the customer's store credit paid is neither income nor
+    // still due, and is said on its own line (QA #70).
+    if (o.payment && o.payment.method && o.payment.method !== 'cod') {
+      const credit = Math.max(0, Number(o.creditUsed || o.payment.credit || 0));
+      const got = Math.max(0, cashPaid(o) - refunded);
+      t.collected += got;
+      t.creditUsed += credit;
+      t.pending += Math.max(0, o.total - refunded - got - credit);
+    } else if (shipped) t.collected += o.total - refunded;
     else t.pending += o.total - refunded;
     // What was marked paid, and what wasn't yet (admin review A11: "paid" appeared nowhere).
     if (o.payment && o.payment.status === 'paid') t.paid += o.total - refunded;
