@@ -8,7 +8,7 @@ const BA = (dir, name, extra = {}) => [...both(b, extra.before || 'Today', `${di
 const P = 'production/out', C = 'catalogue/out', M = 'money/out', O = 'orders/out', S = 'out2';
 
 exports.eyebrow = 'ebda3.me · Dashboard redesign · 29 Nov 2026';
-exports.lede = 'Every screen of the admin panel, as it is live today and as it would be after the redesign, for each kind of user. The new screens are drawn on top of the real dashboard, so the data and the buttons in them are real. Nothing is built or changed yet: this is for you to approve, change or refuse.';
+exports.lede = 'Approved by you on 29 Nov and sent to the main chat to build, in stages. Every screen of the admin panel, as it is live today and as it would be after the redesign, for each kind of user. The new screens are drawn on top of the real dashboard, so the data and the buttons in them are real. Nothing is built or changed yet: this is for you to approve, change or refuse.';
 
 exports.shortChanges = [
   '<b>A menu in six groups</b> down the side, instead of 16 tabs in a row. On a phone, a bar at the bottom with the four screens used every day.',
@@ -181,7 +181,7 @@ exports.found = [
 ];
 
 exports.notes = [
-  '<b>"Before"</b> is the dashboard as it is live, including what the main chat built overnight (payments, wallet, shelves, the review fixes). I checked the live version again right before making this page (8:05 am Cairo). Its newest change, a clearer instruction on "sample first" jobs, came after the pictures were drawn; the test copy has no such job, so no picture is affected.',
+  '<b>"Before"</b> is the dashboard as it is live, including what the main chat built overnight (payments, wallet, shelves, the review fixes). Checked again at 12:41 pm Cairo before sending: All orders now loads a page at a time from the server, so that screen was redrawn on the new code; nothing else in the dashboard changed.',
   '<b>"After"</b> is the same screen with the redesign laid over it in a test copy. The data and the buttons are the real ones unless the box "not real in these pictures" says otherwise.',
   'The test copy holds 15 orders, mugs and T-shirts only, so name lists, books and embroidery jobs are not shown.',
   'The yellow and pink bars at the top of the "before" pictures come from the test copy\'s shared password. A personal sign-in does not show them.',
