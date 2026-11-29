@@ -132,3 +132,67 @@ body.na .ship-toggle { min-height: 36px; }
 .na-order .btn svg, .na-top .btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .na-order .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .na-actions { margin-top: 4px; padding-bottom: 12px; }
+
+/* ==================== shared parts for every screen (use these; do not invent parallel ones) ==================== */
+/* toolbar: one search, filter chips, and the screen's one main action at the far end */
+.na-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 14px; }
+.na-find { position: relative; flex: 1 1 260px; max-width: 440px; }
+.na-find input { width: 100%; min-height: 44px; padding-inline: 40px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; font-size: 15px; }
+.na-find svg { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--ink-3); }
+.na-toolbar .na-main { margin-inline-start: auto; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.na-toolbar .na-main svg, .na-btn-ico svg { width: 18px; height: 18px; }
+.na-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.na-chip { min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.na-chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.na-chip small { margin-inline-start: 6px; font-weight: 700; opacity: .7; }
+/* list of rows (the default for anything listed): picture, text, state, actions */
+.na-list { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.na-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 14.5px; }
+.na-row:first-child { border-top: 0; }
+.na-row > img { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; }
+.na-row b { font-size: 15.5px; } .na-row small { display: block; color: var(--ink-2); font-size: 13.5px; }
+.na-row .na-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+/* small tags: neutral, shelf / waiting (amber), done (green), outside (blue), problem (red) */
+.na-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #eef1f6; color: #2b3140; font-size: 13px; font-weight: 700; }
+.na-tag.amber { background: #fff1c2; color: #6b4a00; } .na-tag.green { background: #dcf3e4; color: #0f5c2e; } .na-tag.blue { background: #e7ecff; color: #1f3a8a; } .na-tag.red { background: #fde4e1; color: #9b1c12; }
+/* a line that explains or warns, inside a card */
+.na-note { margin: 0; padding: 10px 12px; border-radius: 10px; background: #f3f4f7; font-size: 14px; color: var(--ink-2); }
+.na-note.warn { background: #fff8e6; color: #6b4a00; } .na-note.ok { background: #eaf7ef; color: #0f5c2e; } .na-note.bad { background: #fde9e6; color: #9b1c12; }
+/* nothing here yet */
+.na-empty { text-align: center; padding: 36px 16px; color: var(--ink-2); background: #fff; border: 1px dashed #c9ced8; border-radius: 14px; }
+.na-empty b { display: block; font-size: 17px; color: var(--ink); margin-bottom: 4px; }
+/* a part that opens (rarely used forms, advanced options) */
+details.na-fold { background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+details.na-fold > summary { cursor: pointer; padding: 12px 16px; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+details.na-fold > .in { padding: 0 16px 16px; }
+/* form rows */
+.na-form { display: grid; gap: 12px; } .na-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.na-form label { display: grid; gap: 4px; font-size: 14px; font-weight: 700; } .na-form input, .na-form select, .na-form textarea { min-height: 44px; font: inherit; font-size: 15px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.na-form .hint { font-weight: 400; color: var(--ink-2); font-size: 13.5px; }
+.na-savebar { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 10px 0; background: #f3f4f7; border-top: 1px solid var(--line); } .na-savebar .btn { min-height: 44px; }
+/* said after an action, with a way back */
+.na-toast { position: fixed; bottom: 24px; inset-inline: 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 32px); z-index: 50; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14.5px; box-shadow: var(--shadow); }
+.na-toast button { min-height: 36px; padding: 4px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.4); background: transparent; color: #fff; font: inherit; font-weight: 700; }
+/* a question before something that cannot be undone (never the browser's own box) */
+.na-dialog { position: fixed; z-index: 45; inset: 0; margin: auto; width: min(460px, calc(100vw - 32px)); height: max-content; background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgba(16,24,40,.35); display: grid; gap: 12px; }
+.na-dialog h3 { margin: 0; font-size: 18px; } .na-dialog p { margin: 0; color: var(--ink-2); } .na-dialog .acts { display: flex; gap: 10px; justify-content: flex-end; } .na-dialog .acts .btn { min-height: 44px; }
+.na-danger { color: #b3261e; border-color: #e8b4ae; }
+@media (max-width: 999px) {
+  body.na .na-toast { bottom: 88px; }
+  .na-find { max-width: none; flex-basis: 100%; }
+  .na-toolbar .na-main { margin-inline-start: 0; flex: 1 1 100%; justify-content: center; }
+  .na-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; } .na-chip { flex: 0 0 auto; min-height: 44px; }
+  .na-row { grid-template-columns: auto minmax(0, 1fr); padding: 12px; } .na-row .na-acts { grid-column: 1 / -1; justify-content: stretch; } .na-row .na-acts .btn { flex: 1 1 auto; min-height: 44px; }
+  .na-form .two { grid-template-columns: 1fr; }
+}
+
+/* fixes from the first screens built on these parts */
+.na-note { background: #eceef3; border: 1px solid var(--line); }
+.na-note.warn { border-color: #f1d28a; } .na-note.ok { border-color: #a9dcbc; } .na-note.bad { border-color: #f0b8b1; }
+.na-toast button { min-height: 44px; }
+.na-form label:has(> input[type="checkbox"]), .na-form label:has(> input[type="radio"]) { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
+.na-form label > input[type="checkbox"], .na-form label > input[type="radio"] { min-height: 0; width: 22px; height: 22px; padding: 0; flex: 0 0 auto; }
+@media (max-width: 999px) { .na-savebar { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); z-index: 5; } }
+/* today's stylesheet makes the title row sticky on phones; under the shell it would cover the top bar */
+body.na #dash > .page-head { position: static !important; background: transparent !important; margin-inline: 0 !important; padding-inline: 0 !important; }
+@media (max-width: 999px) { .na-need.zero { min-height: 44px; } .na-quick .btn { min-height: 48px; } }

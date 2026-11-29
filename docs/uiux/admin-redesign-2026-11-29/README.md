@@ -24,3 +24,11 @@ sign-ins); the order panel's address and note, the search results, "orders in th
 and the Catalogue and Finance counts are examples; the other numbers are read from the seeded pages.
 
 New names used: «اليوم», «الإنتاج» (for «القائمة»), the group names, «افتح الطلب».
+
+## Part two: every screen (29 Nov, shown to the owner; not approved yet, not sent to the main chat)
+
+Rebuilt on the live dashboard at `4517664` after the main chat's overnight work (payments, wallet, shelves, review
+fixes). Modules: `orders/`, `production/`, `catalogue/`, `money/` (each `mod.css`, `mod.js`, `draw.js`, and the
+helper's `README.md` with changes, counted jobs, wording, what the build needs). `together.js` loads all of them
+at once: 0 page errors, no sideways scroll, nothing under 44 px on phones. `page/` builds the owner's page (24
+screens, 207 pictures; he has the link). His standing instruction: check the live dashboard again before sending.
