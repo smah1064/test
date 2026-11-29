@@ -202,10 +202,10 @@ test('each status chip, with live counts within the search and the more filters'
   assert.deepStrictEqual(chip('shipped'), want('shipped', 'lateShipped'));
   assert.deepStrictEqual(chip('delivered'), want('delivered', 'deliveredAt', 'deliveredLate'));
   assert.deepStrictEqual(chip('late'), want('late', 'lateShipped'), 'by-day passed in Cairo, not delivered (shipped still counts)');
-  assert.deepStrictEqual(plain(r.counts), { all: 14, review: 1, customer: 2, received: 3, in_production: 2, ready: 1, shipped: 2, delivered: 3, late: 2 });
+  assert.deepStrictEqual(plain(r.counts), { all: 14, review: 1, customer: 2, received: 3, in_production: 2, ready: 1, shipped: 2, delivered: 3, late: 2, cancelled: 0 });
   // Counts follow the search and the more filters (not the chip picked).
   const express = run(all, { speed: 'express', chip: 'review' });
-  assert.deepStrictEqual(plain(express.counts), { all: 1, review: 0, customer: 0, received: 1, in_production: 0, ready: 0, shipped: 0, delivered: 0, late: 1 });
+  assert.deepStrictEqual(plain(express.counts), { all: 1, review: 0, customer: 0, received: 1, in_production: 0, ready: 0, shipped: 0, delivered: 0, late: 1, cancelled: 0 });
   assert.deepStrictEqual(express.list, []);
   // "Late" is by the day in Cairo: the next day, the one due today is late too.
   assert.deepStrictEqual(ids(run(all, { chip: 'late' }, { today: '2026-11-26' }).list).sort(), want('late', 'lateShipped', 'dueToday'));

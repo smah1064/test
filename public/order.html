@@ -186,7 +186,17 @@
       }
       /** Nothing printed in the order (plain glasses only): its steps have no printing (QA 28 Nov). */
       const allPlain = (o) => o.items.length > 0 && o.items.every((i) => i.kind === 'blank');
+      /** A cancelled order: said once, with no step, date or payment that promises work (QA #45). */
+      function cancelledHtml(o) {
+        const paid = o.payment && o.payment.status === 'paid' && showMoney();
+        const back = o.refunded > 0;
+        return `<section class="card track-card cancelled-card" aria-labelledby="track-h"><h2 id="track-h">${esc(t('order.cancelledTitle'))}</h2>
+          <p>${esc(t('order.cancelledText', { date: POD.date(o.cancelled.at) }))}</p>
+          ${paid ? `<p>${esc(back ? t('order.cancelledRefunded', { amount: money(o.refunded) }) : t('order.cancelledRefundSoon'))}</p>` : ''}</section>`;
+      }
       function timelineHtml(o) {
+        if (o.cancelled && !(o.payment && o.payment.status === 'expired')) return cancelledHtml(o);
+        if (o.cancelled) return '';
         let list = steps(o);
         const plainOrder = allPlain(o);
         if (plainOrder) {
@@ -418,7 +428,7 @@
               const pieces = PODAftercare.pieces(item);
               // Plain items: no print side, "3 pieces", and prepared rather than printed (QA 28 Nov).
               const plain = item.kind === 'blank';
-              const label = plain && ['queued', 'printing'].includes(status) ? 'item.preparing' : plain && status === 'printed' ? 'item.ready' : 'item.' + status;
+              const label = o.cancelled ? 'item.cancelled' : plain && ['queued', 'printing'].includes(status) ? 'item.preparing' : plain && status === 'printed' ? 'item.ready' : 'item.' + status;
               return `
               <div class="cart-item">
                 ${pic ? `<img src="${esc(pic)}" alt="">` : '<span></span>'}
@@ -427,9 +437,9 @@
                   <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : esc((item.sides || []).map((s) => tr(s.name)).join(' + '))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
                   ${breakdown ? PODAftercare.qtyHtml(item) : ''}
                   <div class="status-label st-${esc(status)}" style="margin-top:10px">${esc(POD.tMade(label, null, item))}</div>
-                  ${delivered ? '' : proofStateHtml(item)}
+                  ${delivered || o.cancelled ? '' : proofStateHtml(item)}
                   ${approvalHtml(item)}
-                  <div class="status-steps">${itemSteps.map((s, k) => `<div class="${k <= reached ? 'done' : ''}" title="${esc(POD.tMade(plain && s === 'queued' ? 'item.preparing' : plain && s === 'printed' ? 'item.ready' : 'item.' + s, null, item))}"></div>`).join('')}</div>
+                  <div class="status-steps"${o.cancelled ? ' hidden' : ''}>${itemSteps.map((s, k) => `<div class="${k <= reached ? 'done' : ''}" title="${esc(POD.tMade(plain && s === 'queued' ? 'item.preparing' : plain && s === 'printed' ? 'item.ready' : 'item.' + s, null, item))}"></div>`).join('')}</div>
                   ${o.items.length > 1 && !team ? `<button class="btn btn-sm reo-one" type="button" data-act="reorder-item" data-item="${esc(item.id)}"${reo.busy ? ' disabled' : ''}>${esc(t('track.reorderItem'))}</button>` : ''}
                 </div>
                 <div class="price">${money$ ? `${esc(money(item.price))}${pieces > 1 && item.unitPrice && POD.packCopies(item.quantities) == null ? `<div class="qty-each">${esc(t('qty.each', { price: money(item.unitPrice) }))}</div>` : ''}` : ''}</div>
@@ -442,8 +452,8 @@
             ${o.discount || o.coupon ? `<div class="line discount-line"><span>${esc(t('coupon.discount'))} <bdi dir="ltr">${esc(o.coupon || '')}</bdi></span><span>${o.discount ? '-' + esc(money(o.discount)) : esc(t('coupon.freeShipping'))}</span></div>` : ''}
             ${shippingLines(o)}
             <div class="line total"><span>${esc(t('checkout.total'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
-            ${o.delivery && dueDay(o) && !delivered ? `<p class="dlv-expected">🚚 ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
-            ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered ? `<div class="pay-box${POD.payment.prepayOnly ? ' pay-box-ok' : ''}"><strong>${esc(t('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(t('checkout.codText'))}</span></div>` : ''}
+            ${o.delivery && dueDay(o) && !delivered && !o.cancelled ? `<p class="dlv-expected">🚚 ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
+            ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered && !o.cancelled ? `<div class="pay-box${POD.payment.prepayOnly ? ' pay-box-ok' : ''}"><strong>${esc(t('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(t('checkout.codText'))}</span></div>` : ''}
             <p class="muted small" style="margin-bottom:0;overflow-wrap:anywhere">${deliverTo}</p>
           </div>
           ${POD.payment.prepayOnly && !team ? guaranteeHtml(o) : ''}

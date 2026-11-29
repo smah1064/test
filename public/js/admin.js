@@ -1243,8 +1243,16 @@
     else if (isShipped(o) && sh.eta) bits.push(`<bdi>${esc(t('ship.etaShort', { date: day(sh.eta) }))}</bdi>`);
     return bits.length ? `<span class="ship-note">${bits.join(esc(SEP()))}</span>` : '';
   }
+  /**
+   * An amount read exactly as typed (QA #44): Arabic or Western digits, one decimal mark ("." "," or "٫"), at most two
+   * decimals; a minus sign, letters or anything else: NaN (refused, never guessed).
+   */
+  const exactAmount = (v) => {
+    const x = POD.latinDigits(String(v == null ? '' : v)).trim().replace(/[٫,]/, '.');
+    return /^\d{1,7}(\.\d{1,2})?$/.test(x) ? Number(x) : NaN;
+  };
   /** Who did it, in words ("owner" is the emergency login's id: it read «عن طريق owner». Admin review A19.) */
-  const whoName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by);
+  const whoName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by === 'system' ? t('ord.bySystem') : by);
   /**
    * A small form in the page (admin review A7): { title, note, fields: [{ key, label, type, inputmode, dir }], ok,
    * danger, check(values) -> message or '' }. Resolves the values, or null when closed.
@@ -1344,10 +1352,11 @@
     const id = esc(o.id);
     const refunds = o.refunds || [];
     const refunded = refunds.reduce((n, r) => n + (Number(r.amount) || 0), 0);
+    const owed = o.cancelled && isPaid(o) && AdminRoles.isAmount(o.total) ? Math.round((Number(o.total) - refunded) * 100) / 100 : 0;
     const cancel = o.cancelled
-      ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: whoName(o.cancelled.by) }))}</strong><div><bdi dir="auto">${esc(o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
+      ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: whoName(o.cancelled.by) }))}</strong>${owed > 0 ? `<div class="small" data-ord-owed><b>${esc(t('ord.stillToRefund', { amount: money(owed) }))}</b></div>` : ''}<div><bdi dir="auto">${esc(o.cancelled.reason === 'notPaid' && o.cancelled.auto ? t('ord.reasonNotPaid') : o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
       : !isShipped(o) && can('orders.work') ? `<button class="link-btn small ord-cancel-btn" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
-    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: whoName(r.by) }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
+    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: whoName(r.by) }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}${role === 'owner' && r.id ? ` <button class="link-btn small" type="button" data-ord-unrefund="${id}" data-refund="${esc(r.id)}">${esc(t('ord.unrefund'))}</button>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
     const notes = o.teamNotes || [];
     const noteList = notes.length ? `<ul class="ord-notes small">${notes.map((n) => `<li><bdi dir="auto">${esc(n.text)}</bdi> <span class="muted">· ${esc(n.by || '')} · ${esc(POD.date(n.at))}</span></li>`).join('')}</ul>` : '';
     return `<div class="ord-extras" data-ord-extras>
@@ -1605,6 +1614,21 @@
       } catch (err) { toast(err.message, 'error'); }
       return;
     }
+    // A refund recorded by mistake: Management takes it back (QA #44).
+    const unref = e.target.closest('[data-ord-unrefund]');
+    if (unref) {
+      const o = orderById(unref.dataset.ordUnrefund);
+      const r = o && (o.refunds || []).find((x) => x.id === unref.dataset.refund);
+      if (!r) return;
+      const sure = await askForm({ title: t('ord.unrefundSure', { amount: money(r.amount), n: POD.orderNo(o.number) }), fields: [], ok: t('ord.unrefund'), danger: true });
+      if (!sure) return;
+      try {
+        await adminApi(`/api/admin/orders/${encodeURIComponent(o.id)}/refunds/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
+        lastOrders = (await adminApi('/api/admin/orders')).orders;
+        rerenderOrders();
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
     const ordAct = e.target.closest('[data-ord-cancel],[data-ord-uncancel],[data-ord-refund],[data-ord-note]');
     if (ordAct) {
       const d = ordAct.dataset;
@@ -1630,11 +1654,15 @@
           note: total ? t('ord.refundTotal', { total }) : '',
           fields: [{ key: 'amount', label: t('ord.refundAsk'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('ord.refundNoteAsk'), type: 'text' }],
           ok: t('ord.refundOk'),
-          check: (v) => (Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.]/g, '')) > 0 ? '' : t('ord.refundBad')),
+          check: (v) => (exactAmount(v.amount) > 0 ? '' : t('ord.refundBad')),
         });
         if (!got) return;
+        // The amount said once more before it is saved; "Back" at any step saves nothing (QA #44).
+        const amt = exactAmount(got.amount);
+        const sure = await askForm({ title: t('ord.refundSure', { amount: money(amt), n: o ? POD.orderNo(o.number) : '' }), fields: [], ok: t('ord.refundOk') });
+        if (!sure) return;
         url = 'refunds';
-        body = { amount: Number(POD.latinDigits(String(got.amount)).replace(/[^\d.]/g, '')), note: got.note || '' };
+        body = { amount: amt, note: got.note || '' };
       } else {
         const box = document.getElementById(`ord-note-${id}`);
         if (!box || !box.value.trim()) return void (box && box.focus());
@@ -2693,6 +2721,7 @@
     const rough = tt.missingCosts > 0;
     $('acc-stats').innerHTML = [
       tile(t('acc.paid'), money(tt.paid || 0), t('acc.unpaid', { v: money(tt.unpaid || 0) })),
+      ...(tt.refundDue > 0 ? [tile(t('acc.refundDue'), money(tt.refundDue), t('acc.refundDueSub'), 'neg')] : []),
       tile(t('acc.revenue'), money(tt.revenue), listed(t('acc.revenueSub', { orders: POD.num(tt.orders), items: POD.num(tt.items) }))),
       tile(t('acc.itemCost'), money(tt.itemCost), t('acc.itemCostSub')),
       tile(t('acc.shippingCost'), money(tt.shippingCost), t('acc.shipCharged', { v: money(tt.shippingCharged) })),

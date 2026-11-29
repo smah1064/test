@@ -150,7 +150,7 @@ test('phone, Arabic: a ready design has no tick and is ordered; full delivery pr
     assert.strictEqual(await page.textContent('#dlv-fee-standard'), standard);
     assert.strictEqual(await page.textContent('#dlv-fee-express'), express);
     assert.match(express, /١٧٥/);
-    for (const box of await page.locator('.dlv-opt').all()) {
+    for (const box of await page.locator('.dlv-opt:has(input[name="delivery"])').all()) {
       const b = await box.boundingBox();
       assert.ok(b.height >= 44 && b.width > 280, `a big card: ${JSON.stringify(b)}`);
     }
@@ -316,7 +316,7 @@ test('computer, English: free shipping reached: standard is free, express its ow
     await page.click('.dlv-opt:has(input[value="express"])');
     await page.waitForFunction(() => !document.getElementById('express-line').hidden);
     assert.strictEqual(await page.textContent('#express-fee'), await money(page, shop.delivery.expressFee));
-    for (const box of await page.locator('.dlv-opt').all()) assert.ok((await box.boundingBox()).height >= 44);
+    for (const box of await page.locator('.dlv-opt:has(input[name="delivery"])').all()) assert.ok((await box.boundingBox()).height >= 44);
     assert.strictEqual(await page.isVisible('#coupon-open'), true);
     assert.strictEqual(await page.isVisible('#coupon'), false);
     // One tick for all of the customer's own designs.

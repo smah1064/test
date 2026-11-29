@@ -293,11 +293,19 @@ function report({ orders, costs, expenses, settings, from, to }) {
   const defShip = (settings && settings.shippingCost) || 0;
   const rows = [];
   const byProduct = new Map();
-  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, paid: 0, unpaid: 0, missingCosts: 0, refunds: 0, cancelled: 0 };
+  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0 };
   for (const o of orders) {
     if (!inRange(o.createdAt)) continue;
     // A cancelled order is no sale (counted apart); a refund comes off what the order brought in (QA #9, 28 Nov).
-    if (o.cancelled) { t.cancelled++; continue; }
+    if (o.cancelled) {
+      t.cancelled++;
+      // Paid and then cancelled: what is still to be given back stays in sight until refunds reach it (QA #45).
+      if (o.payment && o.payment.status === 'paid') {
+        const back = (o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0);
+        if (o.total - back > 0.004) t.refundDue += o.total - back;
+      }
+      continue;
+    }
     const refunded = round2((o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0));
     let cost = 0;
     const share = discountShares(o);

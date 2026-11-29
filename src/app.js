@@ -5631,6 +5631,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!order) throw new HttpError(404, 'orderNotFound');
     let status = (req.body || {}).status;
     if (!['paid', 'pending'].includes(status)) throw new HttpError(400, 'badStatus', { list: 'paid, pending' });
+    // (A cancelled order isn't marked paid: QA #45.)
+    if (status === 'paid' && order.cancelled) throw new HttpError(409, 'orderCancelled');
     // (Paid in advance: "not paid" is waiting for the money again. QA #24.)
     if (status === 'pending' && isPrepaid(order)) status = 'awaiting';
     order.payment = { ...(order.payment || { method: 'cod' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
@@ -5702,6 +5704,21 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order = o;
     });
     res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
+    res.json({ refunds: order.refunds, refunded: refundedOf(order) });
+  });
+  // A refund recorded by mistake: taken back by Management (kept in the Activity log: QA #44).
+  app.delete('/api/admin/orders/:orderId/refunds/:refundId', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    let order = orderFor(req);
+    let gone;
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      gone = (o.refunds || []).find((r) => r.id === req.params.refundId);
+      if (!gone) throw new HttpError(404, 'notFound');
+      o.refunds = o.refunds.filter((r) => r.id !== gone.id);
+      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req) }].slice(-20);
+      order = o;
+    });
+    res.locals.summary = enAr(`Removed a refund of ${moneyIn(gone.amount, 'en')} from order #${order.number}`, `شال استرجاع ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}`);
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   app.post('/api/admin/orders/:orderId/notes', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {

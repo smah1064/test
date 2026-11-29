@@ -91,6 +91,7 @@ const ROUTES = {
   'POST /api/admin/orders/:orderId/refunds': { perm: 'payments', approve: true, limit: '2kb', label: L('Refund', 'استرجاع فلوس') },
   // Transfers (owner's decisions, 28 Nov: QA #30): the amount that arrived (a team member's more than 5% over waits for
   // Management: APPROVAL_CHECKS), "not received yet", the customer's screenshots; the wallet, credit by hand Management's.
+  'DELETE /api/admin/orders/:orderId/refunds/:refundId': { perm: 'owner-only', label: L('Removed a refund', 'شال استرجاع') },
   'POST /api/admin/orders/:orderId/payments': { perm: 'payments', approve: true, limit: '1kb', label: L('Recorded a payment', 'سجّل دفعة') },
   'POST /api/admin/orders/:orderId/payments/not-found': { perm: 'payments', label: L('Transfer not found yet', 'التحويل لسه ما وصلش') },
   'GET /api/admin/orders/:orderId/proofs/:n': { perm: 'payments' },

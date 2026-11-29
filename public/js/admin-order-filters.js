@@ -14,7 +14,7 @@
   const STORE_KEY = 'pod-admin-order-filters';
   const PAGE = 50;
   const SORTS = ['new', 'old', 'due'];
-  const CHIPS = ['all', 'review', 'customer', 'received', 'in_production', 'ready', 'shipped', 'delivered', 'late'];
+  const CHIPS = ['all', 'review', 'customer', 'received', 'in_production', 'ready', 'shipped', 'delivered', 'late', 'cancelled'];
   const DEFAULTS = Object.freeze({ q: '', chip: 'all', pay: '', speed: '', from: '', to: '', gov: '', product: '', sort: 'new', more: false, limit: PAGE });
   const YMD = /^\d{4}-\d{2}-\d{2}$/;
   const P = () => window.POD;
@@ -138,7 +138,14 @@
     // The day it should have arrived by has passed (in Cairo), and it hasn't been delivered.
     // (Not a cancelled order: admin review fault 3, QA #43.)
     late: (o, ctx) => Boolean(dueOf(o)) && dueOf(o) < ctx.today && ctx.state(o) !== 'delivered' && ctx.state(o) !== 'cancelled' && o.status !== 'cancelled' && !o.cancelled,
+    // Cancelled orders have their own chip, and stay out of the working ones (QA #45).
+    cancelled: (o) => Boolean(o.cancelled),
   };
+  for (const k of CHIPS) {
+    if (k === 'all' || k === 'cancelled') continue;
+    const test = CHIP_TEST[k];
+    CHIP_TEST[k] = (o, ctx) => !o.cancelled && test(o, ctx);
+  }
   /** The more filters: '' is any. */
   function passesMore(o, F) {
     if (F.pay && (F.pay === 'paid') !== isPaid(o)) return false;
