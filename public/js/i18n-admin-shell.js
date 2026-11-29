@@ -27,6 +27,10 @@ Object.assign(window.POD_STRINGS, {
   'acc.paidFrom': ['Paid from', 'اتدفع من'],
   'acc.paidFromNone': ['Not said', 'مش محدد'],
   'acc.paidFromShort': ['Paid from {place}', 'اتدفع من {place}'],
+  // Expenses for costs each order already counts (materials, printing, shipping): paid, not taken off the profit again.
+  'acc.expInOrders': ['Plus {v} paid for costs the orders already count (not taken off again)', 'وكمان {v} اتدفعوا على تكاليف محسوبة في الطلبات (ما اتخصموش تاني)'],
+  'acc.expInOrdersTag': ['Already in the orders\' costs', 'محسوبة في تكلفة الطلبات'],
+  'acc.expCatNote': ['Each order already counts this (Prices & costs, and its shipping cost), so it won\'t come off the profit again. It still comes out of the place it was paid from.', 'دي محسوبة في تكلفة كل طلب (الأسعار والتكاليف، وتكلفة الشحن)، فمش هتتخصم من الربح تاني. بس بتطلع من المكان اللي اتدفعت منه.'],
   // A customer's payment confirmed / a refund: which place of the cash book (the finance panel).
   'dpay.arrivedIn': ['Arrived in', 'الفلوس وصلت فين'],
   'ord.refundFrom': ['Paid back from', 'اترجعت منين'],

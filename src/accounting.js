@@ -300,6 +300,8 @@ function cashPaid(o) {
   return o.total;
 }
 
+/** Expense types already in each order's costs (Prices & costs: the blank and printing; the order's shipping cost). */
+const IN_ORDERS = new Set(['materials', 'printing', 'shipping']);
 function report({ orders, costs, expenses, settings, from, to }) {
   // Days are Cairo days (an order at 01:30 on the 1st belongs to the 1st, not the day before in UTC).
   const inRange = (iso) => { const day = localDay(iso); return (!from || day >= from) && (!to || day <= to); };
@@ -363,11 +365,16 @@ function report({ orders, costs, expenses, settings, from, to }) {
     if (o.payment && o.payment.status === 'paid') t.paid += o.total - refunded;
     else t.unpaid += o.total - refunded;
   }
-  const exp = (expenses || []).filter((e) => inRange(e.date)).sort((a, b) => b.date.localeCompare(a.date));
-  const expensesTotal = exp.reduce((n, e) => n + e.amount, 0);
+  // Expenses for what each order already counts (its product costs and its shipping cost) still left the cash box, but
+  // don't come off the profit a second time (owner, 29 Nov: the courier's invoice, paid as "shipping", was counted
+  // twice). Rent, salaries, ads, equipment and the rest come off as before.
+  const exp = (expenses || []).filter((e) => inRange(e.date)).sort((a, b) => b.date.localeCompare(a.date)).map((e) => (IN_ORDERS.has(e.category) ? { ...e, inOrders: true } : e));
+  const expensesTotal = exp.filter((e) => !e.inOrders).reduce((n, e) => n + e.amount, 0);
+  const inOrdersTotal = exp.filter((e) => e.inOrders).reduce((n, e) => n + e.amount, 0);
   for (const k of Object.keys(t)) if (typeof t[k] === 'number') t[k] = round2(t[k]);
   t.grossProfit = round2(t.revenue - t.itemCost - t.shippingCost);
   t.expenses = round2(expensesTotal);
+  t.expensesInOrders = round2(inOrdersTotal);
   t.netProfit = round2(t.grossProfit - t.expenses);
   t.margin = t.revenue ? Math.round((t.grossProfit / t.revenue) * 1000) / 10 : 0;
   const products = [...byProduct.values()].map((p) => ({ ...p, profit: round2(p.sales - p.cost) })).sort((a, b) => b.sales - a.sales);
@@ -387,7 +394,8 @@ const CSV_WORDS = {
     cancelled: ['Cancelled orders', 'Date', 'Customer', 'Total', 'Paid', 'Refunded', 'Reason'],
     yes: 'yes', no: 'no', notPaid: 'not paid in time (cancelled by itself)',
     expenses: ['Expenses', 'Date', 'Category', 'Description', 'Amount'],
-    totals: { refunds: 'Refunds', cancelled: 'Cancelled orders', refundDue: 'Still to refund (cancelled and paid)', discounts: 'Discounts', revenue: 'Revenue', itemCost: 'Item cost', shippingCost: 'Shipping cost', grossProfit: 'Gross profit', expenses: 'Expenses', netProfit: 'Net profit' },
+    inOrdersTag: ' (already in the orders\' costs)',
+    totals: { refunds: 'Refunds', cancelled: 'Cancelled orders', refundDue: 'Still to refund (cancelled and paid)', discounts: 'Discounts', revenue: 'Revenue', itemCost: 'Item cost', shippingCost: 'Shipping cost', grossProfit: 'Gross profit', expenses: 'Expenses', netProfit: 'Net profit', expensesInOrders: 'Paid for costs already in the orders (not taken off again)' },
     status: { shipped: 'shipped', open: 'not shipped yet' },
     category: { materials: 'Materials & blanks', printing: 'Printing', shipping: 'Shipping', marketing: 'Marketing & ads', rent: 'Rent & bills', salaries: 'Salaries', equipment: 'Equipment', other: 'Other' },
   },
@@ -396,7 +404,8 @@ const CSV_WORDS = {
     cancelled: ['الطلبات الملغية', 'التاريخ', 'العميل', 'الإجمالي', 'اتدفع', 'اللي اترجع', 'السبب'],
     yes: 'أيوه', no: 'لأ', notPaid: 'ما اتدفعش في الميعاد (اتلغى لوحده)',
     expenses: ['المصروفات', 'التاريخ', 'النوع', 'الوصف', 'المبلغ'],
-    totals: { refunds: 'المرتجعات', cancelled: 'الطلبات الملغية', refundDue: 'لسه هيترجع (ملغي ومدفوع)', discounts: 'الخصومات', revenue: 'المبيعات (شامل الشحن)', itemCost: 'تكلفة المنتجات والطباعة', shippingCost: 'تكلفة الشحن', grossProfit: 'إجمالي الربح', expenses: 'المصروفات', netProfit: 'صافي الربح' },
+    inOrdersTag: ' (محسوبة في تكلفة الطلبات)',
+    totals: { refunds: 'المرتجعات', cancelled: 'الطلبات الملغية', refundDue: 'لسه هيترجع (ملغي ومدفوع)', discounts: 'الخصومات', revenue: 'المبيعات (شامل الشحن)', itemCost: 'تكلفة المنتجات والطباعة', shippingCost: 'تكلفة الشحن', grossProfit: 'إجمالي الربح', expenses: 'المصروفات', netProfit: 'صافي الربح', expensesInOrders: 'اتدفع على تكاليف محسوبة في الطلبات (ما اتخصمش تاني)' },
     status: { shipped: 'اتشحن', open: 'لسه ماتشحنش' },
     category: { materials: 'خامات ومنتجات', printing: 'طباعة', shipping: 'شحن', marketing: 'تسويق وإعلانات', rent: 'إيجار وفواتير', salaries: 'مرتبات', equipment: 'معدات', other: 'أخرى' },
   },
@@ -432,11 +441,11 @@ function reportCsv(r, nameOf, { lang = 'en' } = {}) {
   }
   lines.push('');
   lines.push(W.expenses.map(q).join(','));
-  for (const e of r.expenses) lines.push(['', e.date, W.category[e.category] || e.category, e.description, e.amount].map(q).join(','));
+  for (const e of r.expenses) lines.push(['', e.date, `${W.category[e.category] || e.category}${e.inOrders ? W.inOrdersTag : ''}`, e.description, e.amount].map(q).join(','));
   lines.push('');
   const t = r.totals;
   // (Refunds said before the revenue they were taken off, so the "Total" column adds up to it. QA #52.)
-  for (const k of ['refunds', 'discounts', 'revenue', 'itemCost', 'shippingCost', 'grossProfit', 'expenses', 'netProfit', 'cancelled', ...(t.refundDue ? ['refundDue'] : [])]) lines.push([W.totals[k], t[k]].map(q).join(','));
+  for (const k of ['refunds', 'discounts', 'revenue', 'itemCost', 'shippingCost', 'grossProfit', 'expenses', 'netProfit', ...(t.expensesInOrders ? ['expensesInOrders'] : []), 'cancelled', ...(t.refundDue ? ['refundDue'] : [])]) lines.push([W.totals[k], t[k]].map(q).join(','));
   return '﻿' + lines.join('\r\n');
 }
 

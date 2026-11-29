@@ -363,3 +363,33 @@ test('Finance: the limit counts the day\'s total, and a place\'s first count wai
   assert.strictEqual(count.status, 202, count.text);
   assert.match(count.json.approval.summary.en, /First count of/);
 });
+
+test('Accounts profit: expenses for costs the orders already count (materials, printing, shipping) are not taken off twice', () => {
+  const accounting = require('../src/accounting');
+  const at = '2026-11-15T10:00:00Z';
+  // 100 mug orders at EGP 150, each costing 50 (blank 35 + printing 15) and 60 to ship.
+  const orders = Array.from({ length: 100 }, (_, i) => ({
+    id: `o${i}`, number: 1000 + i, createdAt: at, customer: { name: 'Mona', phone: '01000000000' }, subtotal: 150, discount: 0, shipping: 0, total: 150, actualShipping: 60,
+    payment: { method: 'wallet', status: 'paid', amount: 150, received: [{ amount: 150, at }] },
+    items: [{ id: `i${i}`, productId: 'mug', productName: 'Mug', size: { id: '11oz' }, sides: [{ id: 'front' }], price: 150, status: 'shipped' }],
+  }));
+  const costs = { mug: { blank: 35, printFirst: 15 } };
+  const expenses = [
+    { id: 'e1', date: '2026-11-20', category: 'materials', amount: 3500, description: '100 blank mugs' },
+    { id: 'e2', date: '2026-11-20', category: 'printing', amount: 1500, description: 'Printing house' },
+    { id: 'e3', date: '2026-11-30', category: 'shipping', amount: 6000, description: 'Courier invoice' },
+    { id: 'e4', date: '2026-11-01', category: 'rent', amount: 2000, description: 'Rent' },
+  ];
+  const r = accounting.report({ orders, costs, expenses, settings: {}, from: '2026-11-01', to: '2026-11-30' });
+  assert.strictEqual(r.totals.revenue, 15000);
+  assert.strictEqual(r.totals.itemCost, 5000);
+  assert.strictEqual(r.totals.shippingCost, 6000);
+  assert.strictEqual(r.totals.grossProfit, 4000);
+  assert.strictEqual(r.totals.expenses, 2000, 'only the rent comes off');
+  assert.strictEqual(r.totals.expensesInOrders, 11000, 'shown, not taken off again');
+  assert.strictEqual(r.totals.netProfit, 2000, 'not 15,000 − 11,000 − 11,000 − 2,000 = −9,000');
+  assert.deepStrictEqual(r.expenses.filter((e) => e.inOrders).map((e) => e.id).sort(), ['e1', 'e2', 'e3']);
+  const csv = accounting.reportCsv(r, (v) => v, { lang: 'en' });
+  assert.match(csv, /Paid for costs already in the orders \(not taken off again\),11000/);
+  assert.match(csv, /Shipping \(already in the orders' costs\)/);
+});

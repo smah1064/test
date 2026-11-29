@@ -3396,7 +3396,8 @@
       tile(t('acc.itemCost'), money(tt.itemCost), t('acc.itemCostSub')),
       tile(t('acc.shippingCost'), money(tt.shippingCost), t('acc.shipCharged', { v: money(tt.shippingCharged) })),
       tile(t('acc.grossProfit'), money(tt.grossProfit), [t('acc.margin', { v: POD.num(tt.margin) }), rough ? t('acc.rough') : ''].filter(Boolean).join(' · '), rough ? 'rough' : cls(tt.grossProfit)),
-      tile(t('acc.expensesTotal'), money(tt.expenses), ''),
+      // (Expenses already in the orders' costs: paid, shown, not taken off the profit again. Owner, 29 Nov.)
+      tile(t('acc.expensesTotal'), money(tt.expenses), tt.expensesInOrders > 0 ? t('acc.expInOrders', { v: money(tt.expensesInOrders) }) : ''),
       tile(t('acc.netProfit'), money(tt.netProfit), rough ? t('acc.rough') : '', rough ? 'rough' : cls(tt.netProfit)),
       tile(t('acc.collected'), money(tt.collected), t('acc.pending', { v: money(tt.pending) })),
     ].join('');
@@ -3448,9 +3449,10 @@
     const [f, to] = periodRange(acc.period);
     // Days as the rest of the dashboard shows them ("Sun 1 Nov to Wed 25 Nov"), not raw YYYY-MM-DD.
     const range = f || to ? ` (${t('acc.periodDays', { from: f ? day(f, true) : '…', to: to ? day(to, true) : '…' })})` : '';
-    $('acc-exp-period').textContent = t('acc.expPeriod', { period: t('acc.period.' + acc.period) + range, total: money(r.totals.expenses) }) + (rangeBackwards() ? ` ${t('acc.rangeBackwards')}` : '');
+    $('acc-exp-period').textContent = t('acc.expPeriod', { period: t('acc.period.' + acc.period) + range, total: money((r.totals.expenses || 0) + (r.totals.expensesInOrders || 0)) }) + (rangeBackwards() ? ` ${t('acc.rangeBackwards')}` : '');
     if (!$('exp-cat').options.length) $('exp-cat').innerHTML = (r.categories || []).map((c) => `<option value="${c}">${esc(t('acc.cat.' + c))}</option>`).join('');
     else [...$('exp-cat').options].forEach((o) => { o.textContent = t('acc.cat.' + o.value); });
+    expCatNote();
     // Paid from (the cash book's places; optional): the choice kept through a redraw.
     if (r.places) {
       const was = $('exp-place').value;
@@ -3462,7 +3464,7 @@
     if (!$('exp-date').value) $('exp-date').value = ymd(new Date());
     $('acc-exp-list').innerHTML = r.expenses.length
       ? `<thead><tr><th>${esc(t('acc.date'))}</th><th>${esc(t('acc.category'))}</th><th>${esc(t('acc.description'))}</th><th>${esc(t('acc.amount'))}</th><th></th></tr></thead><tbody>${r.expenses.map((e) => `
-        <tr><td>${esc(day(e.date, true))}</td><td>${esc(t('acc.cat.' + e.category))}</td><td class="acc-exp-desc">${line(e.description)}${e.placeId && acc.placeNames && acc.placeNames[e.placeId] ? `<span class="muted small" style="display:block">${esc(t('acc.paidFromShort', { place: acc.placeNames[e.placeId] }))}</span>` : ''}</td><td>${money(e.amount)}</td><td>${can('expenses.edit') ? `<button class="btn btn-sm" type="button" data-exp-del="${e.id}">${esc(t('houses.delete'))}</button>` : ''}</td></tr>`).join('')}</tbody>`
+        <tr><td>${esc(day(e.date, true))}</td><td>${esc(t('acc.cat.' + e.category))}${e.inOrders ? `<span class="muted small" style="display:block">${esc(t('acc.expInOrdersTag'))}</span>` : ''}</td><td class="acc-exp-desc">${line(e.description)}${e.placeId && acc.placeNames && acc.placeNames[e.placeId] ? `<span class="muted small" style="display:block">${esc(t('acc.paidFromShort', { place: acc.placeNames[e.placeId] }))}</span>` : ''}</td><td>${money(e.amount)}</td><td>${can('expenses.edit') ? `<button class="btn btn-sm" type="button" data-exp-del="${e.id}">${esc(t('houses.delete'))}</button>` : ''}</td></tr>`).join('')}</tbody>`
       : `<tbody><tr><td class="muted">${esc(t('acc.noExpenses'))}</td></tr></tbody>`;
   }
   /*
@@ -3828,6 +3830,9 @@
     b.click();
     b.remove();
   });
+  // Materials, printing or shipping: already in each order's costs, said under the form (owner, 29 Nov).
+  function expCatNote() { $('exp-cat-note').hidden = !['materials', 'printing', 'shipping'].includes($('exp-cat').value); }
+  $('exp-cat').addEventListener('change', expCatNote);
   // (One at a time: a double-click saved the expense twice and counted it twice in the net profit.)
   $('acc-exp-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -3838,6 +3843,7 @@
         const keep = [$('exp-date').value, $('exp-cat').value, $('exp-place').value];
         $('acc-exp-form').reset();
         [$('exp-date').value, $('exp-cat').value, $('exp-place').value] = keep;
+        expCatNote();
         $('exp-msg').textContent = t('houses.saved');
         setTimeout(() => { $('exp-msg').textContent = ''; }, 2500);
         await refreshAccounts();
