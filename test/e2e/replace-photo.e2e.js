@@ -50,7 +50,12 @@ test('Review › Replace a photo on a photo-prints job: needs the note, then the
     await page.waitForFunction(() => document.body.innerText.includes('Write what you changed'));
     await page.fill(`#rv-note-${it.id}`, 'A sharper copy of your photo');
     await page.setInputFiles(`[data-rv-photo="${it.id}"][data-rv-n="1"]`, { name: 'better.jpg', mimeType: 'image/jpeg', buffer: better });
-    await page.waitForFunction(() => /version 2/i.test(document.body.innerText), null, { timeout: 30000 });
+    // "Send it as a new proof?": asked in the page's own box (QA #67), then sent.
+    await page.waitForSelector('dialog.ask-form[open]');
+    assert.match(await page.textContent('dialog.ask-form h3'), /new proof \(version 2\)/);
+    await page.click('dialog.ask-form button[value="ok"]');
+    await page.waitForSelector('dialog.ask-form', { state: 'detached' });
+    await page.waitForFunction(() => /New proof \(version 2\) sent/i.test(document.body.innerText), null, { timeout: 30000 });
     const pub = (await (await fetch(`${srv.base}/api/orders/${o.id}?k=${o.key}`)).json()).items[0];
     assert.strictEqual(pub.status, 'awaiting_approval');
     assert.strictEqual(pub.review.note, 'A sharper copy of your photo');

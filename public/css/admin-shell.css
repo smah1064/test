@@ -50,7 +50,7 @@ body.na #dash > .notice { margin: 0 0 12px; }
 .na-res-all { color: var(--accent); font-weight: 700; }
 .na-results .na-none { margin: 0; padding: 12px 10px; color: var(--ink-2); font-size: 14.5px; }
 
-@media (min-width: 1000px) { body.na { padding-inline-start: var(--na-side); } .na-bottom, .na-sheet, .na-scrim { display: none !important; } }
+@media (min-width: 1000px) { body.na { padding-inline-start: var(--na-side); } .na-bottom, .na-sheet, .na-sheet-scrim { display: none !important; } }
 
 /* ---- Today ---- */
 #tab-today { display: grid; gap: 22px; padding-bottom: 28px; }
@@ -148,6 +148,12 @@ details.na-fold > .in { padding: 0 16px 16px; }
 .na-form label > input[type="checkbox"], .na-form label > input[type="radio"] { min-height: 0; width: 22px; height: 22px; padding: 0; flex: 0 0 auto; }
 .na-savebar { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 10px 0; background: #f3f4f7; border-top: 1px solid var(--line); } .na-savebar .btn { min-height: 44px; }
 .na-danger { color: #b3261e; border-color: #e8b4ae; }
+/* a question or a short form over the screen (the shell's dialog), and a line said after an action, with a way back */
+.na-dialog { position: fixed; z-index: 45; inset: 0; margin: auto; width: min(520px, calc(100vw - 32px)); height: max-content; max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgba(16, 24, 40, .35); display: grid; gap: 12px; }
+.na-dialog h3 { margin: 0; font-size: 18px; } .na-dialog p { margin: 0; color: var(--ink-2); }
+.na-dialog .acts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; } .na-dialog .acts .btn { min-height: 44px; }
+.na-toast { position: fixed; bottom: 24px; inset-inline: 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 32px); z-index: 50; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14.5px; box-shadow: var(--shadow); }
+.na-toast button { min-height: 44px; padding: 4px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.4); background: transparent; color: #fff; font: inherit; font-weight: 700; }
 @media (max-width: 999px) {
   .na-find { max-width: none; flex-basis: 100%; }
   .na-toolbar .na-main { margin-inline-start: 0; flex: 1 1 100%; justify-content: center; }

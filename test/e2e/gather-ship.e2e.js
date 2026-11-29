@@ -121,9 +121,13 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     assert.match(await pack.textContent(), /01011112222/);
     assert.strictEqual(await pack.locator('input[type=checkbox]').count(), 2);
     await pack.locator('[data-pack-close]').click();
-    // One ship button: opens the order's shipping box.
+    // One ship button: opens the order's shipping box (beside the list, on Production: QA #67).
     await done.locator(`[data-gather-ship="${big.id}"]`).click();
     await page.waitForFunction((id) => document.activeElement && document.activeElement.id === `ship-courier-${id}`, big.id, { timeout: 10000 });
+    assert.strictEqual(await page.textContent('#na-panel.na-panel-order #na-panel-h'), big.number);
+    assert.strictEqual(await page.isVisible('#tab-queue'), true, 'still on Production');
+    await page.click('#na-panel [data-panel-close]');
+    await page.waitForSelector('#na-panel', { state: 'detached' });
     // The counts at the top: orders ready to ship.
     await goTab(page, 'queue');
     assert.match(await page.textContent('#stats'), /Orders ready to ship/);

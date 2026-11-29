@@ -104,6 +104,10 @@
     lastView = r.view || null;
     ordersFor = asked;
     for (const o of lastOrders) orderCache.set(o.id, o);
+    // (The order open beside the list, not on this page: read again too, so its box shows what was just done.)
+    if (panel.kind === 'order' && !lastOrders.some((o) => o.id === panel.id)) {
+      try { for (const o of (await adminApi('/api/admin/orders?ids=' + encodeURIComponent(panel.id))).orders || []) orderCache.set(o.id, o); } catch (e) { if (e.status === 401) throw e; }
+    }
     return lastOrders;
   }
   let lastFilm = null;
@@ -208,7 +212,8 @@
     if (window.AdminUploads) AdminUploads.reset();
     if (window.AdminRights) AdminRights.reset();
     for (const m of [window.AdminStaff, window.AdminApprovals, window.AdminActivity, window.AdminOrderFilters]) if (m) m.reset();
-    // (The next person starts on their own Today, with an empty search box.)
+    // (The next person starts on their own Today, with an empty search box and nothing open.)
+    closePanel();
     todayData = null;
     todayDrawn = '';
     $('tab-today').innerHTML = '';
@@ -417,7 +422,7 @@
     parts.push(`<button type="button" class="na-link" data-sheet="lang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span>${esc(t('lang.other'))}</span></button>`);
     parts.push(`<button type="button" class="na-link" data-sheet="out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h12"/></svg><span>${esc(t('sh.signOut'))}</span></button>`);
     const scrim = document.createElement('div');
-    scrim.className = 'na-scrim';
+    scrim.className = 'na-scrim na-sheet-scrim';
     const sheet = document.createElement('div');
     sheet.className = 'na-sheet';
     sheet.id = 'na-sheet';
@@ -441,7 +446,7 @@
     if (first) first.focus();
   }
   function closeSheet() {
-    document.querySelectorAll('#na-sheet, .na-scrim').forEach((e) => e.remove());
+    document.querySelectorAll('#na-sheet, .na-sheet-scrim').forEach((e) => e.remove());
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('na-sheet')) { closeSheet(); const m = document.querySelector('#na-bottom [data-more]'); if (m) m.focus(); } });
   // The phone bar's numbers follow the menu's (Review, Approvals, Rights requests are counted by their own screens).
@@ -478,6 +483,8 @@
     if (g.tab === 'customers' && g.q != null) $('cu-q').value = g.q;
     scrollTo(0, 0);
     if (!(await openTab(g.tab))) return;
+    // (An order: All orders filtered to it, and the order itself open beside the list: QA #67.)
+    if (g.tab === 'orders' && g.orderId) openOrderPanel(g.orderId);
     const at = g.at;
     const focus = (el) => { if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } };
     if (g.tab === 'products' && g.q != null) {
@@ -500,7 +507,7 @@
   $('tab-today').addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');
     if (!b) return;
-    goTo({ tab: b.dataset.go, chip: b.dataset.goChip, pay: b.dataset.goPay, at: b.dataset.goAt, order: b.dataset.goOrder });
+    goTo({ tab: b.dataset.go, chip: b.dataset.goChip, pay: b.dataset.goPay, at: b.dataset.goAt, order: b.dataset.goOrder, orderId: b.dataset.goId });
   });
   // ---------- The one search box ----------
   if (window.AdminSearch) {
@@ -509,7 +516,7 @@
       box: $('na-results'),
       api: (url) => adminApi(url),
       go: (pick) => {
-        if (pick.kind === 'order') goTo({ tab: 'orders', order: pick.number });
+        if (pick.kind === 'order') goTo({ tab: 'orders', order: pick.number, orderId: pick.id });
         else if (pick.kind === 'orders') goTo({ tab: 'orders', q: pick.q });
         else if (pick.kind === 'customer') goTo({ tab: 'customers', q: pick.q });
         else if (pick.kind === 'product') goTo({ tab: 'products', q: pick.q });
@@ -549,6 +556,8 @@
       document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
       return;
     }
+    // (Another screen: a job's card or an order open beside this one closes.)
+    if (panel.kind && next !== tab) closePanel();
     tab = next;
     // (Kept for this browser tab: a reload opens the same tab, when this person may open it.)
     try { sessionStorage.setItem('pod-admin-tab', tab); } catch (e) { /* private mode */ }
@@ -583,25 +592,12 @@
     else if (tab !== 'rights' && location.hash === '#rights') history.replaceState(null, '', location.pathname + location.search);
   }
 
-  /** All orders, showing this one order with its shipping box open and the cursor in "Courier". */
-  function openShipping(orderId, orderNumber) {
-    shipOpen.add(orderId);
-    if (window.AdminOrderFilters && AdminOrderFilters.find) AdminOrderFilters.find(String(orderNumber || ''));
-    const tabBtn = document.querySelector('[data-tab="orders"]');
-    if (tabBtn) tabBtn.click();
-    // (The list is drawn again when the orders arrive: the cursor is put back while nothing else has it, up to 4 s.)
-    let tries = 0;
-    let scrolled = false;
-    const focus = () => {
-      const f = document.getElementById(`ship-courier-${orderId}`);
-      const free = !document.activeElement || document.activeElement === document.body || document.activeElement.closest('[data-tab]');
-      if (f && document.activeElement !== f && free) {
-        if (!scrolled) { f.scrollIntoView({ block: 'center' }); scrolled = true; }
-        f.focus({ preventScroll: true });
-      }
-      if (++tries < 40) setTimeout(focus, 100);
-    };
-    focus();
+  /**
+   * «سجّل الشحن»: the order opens beside the list, wherever it is, with the cursor in "Courier" (owner's choice A, QA #67;
+   * it used to jump to All orders).
+   */
+  function openShipping(orderId, from) {
+    openOrderPanel(orderId, from, 'courier');
   }
   const NEXT = {
     queued: { status: 'printing', label: 'admin.start' },
@@ -743,12 +739,16 @@
     const btn = (f, primary) => (side ? `<button class="btn btn-sm${primary ? ' btn-primary' : ''}" type="button" data-download="${esc(side.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}</button>` : '');
     return `<section class="rv-emb" data-rv-emb><h4>${esc(t('admin.emb'))}</h4>${embFacts(item)}<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${btn('stitches', true)}${btn('dst')}</div></section>`;
   }
-  function spec(item) {
+  /**
+   * What to make. brief: the job card's own (QA #67): its header already names the order and the product, the customer
+   * and address are folded under it (customerFacts), and the payment line is left out (owner's choice, 29 Nov).
+   */
+  function spec(item, brief = false) {
     const c = item.customer;
     return `
       <dl class="spec">
-        <dt>${esc(t('admin.spec.order'))}</dt><dd>${esc(item.orderNumber)}${SEP()}${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</dd>
-        <dt>${esc(t('admin.spec.product'))}</dt><dd>${esc(tr(item.productName))}</dd>
+        ${brief ? '' : `<dt>${esc(t('admin.spec.order'))}</dt><dd>${esc(item.orderNumber)}${SEP()}${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</dd>
+        <dt>${esc(t('admin.spec.product'))}</dt><dd>${esc(tr(item.productName))}</dd>`}
         ${hasQty(item) ? `<dt>${esc(t('adminQty.title'))}</dt><dd class="qty-dd">${qtyTable(item)}</dd>` : `<dt>${esc(t('admin.spec.colourSize'))}</dt><dd>${esc(tr(item.color.name))} <span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(item.color.hex)}"></span>${SEP()}${esc(tr(item.size.label))}</dd>`}
         ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : item.sides.map((s) => `<dt>${esc(t('admin.spec.print', { side: tr(s.name) }))}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
         ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>${embFacts(item)}</dd>` : ''}
@@ -767,11 +767,14 @@
         </dd>` : ''}
         ${item.kind === 'book' ? `<dt>${esc(t('admin.bookFiles'))}</dt><dd>${redrawLine(item)}</dd>` : ''}
         ${item.kind === 'gangsheet' && item.sides[0] ? `<dt>${esc(t('admin.spec.print', { side: tr(item.sides[0].name) }))}</dt><dd>${esc(listed(t('admin.sheetInfo', { w: POD.num(item.sides[0].widthIn * 2.54), l: POD.num(Math.round(item.sides[0].heightIn * 2.54)), n: POD.num(item.pieces || 0), dpi: item.sides[0].dpi || '?' })))}</dd>` : ''}
-        <dt>${esc(t('admin.spec.shipTo'))}</dt><dd>${address(c)}</dd>
-        ${c.phone ? `<dt>${esc(t('admin.spec.phone'))}</dt><dd><a href="tel:${esc(c.phone)}" dir="ltr">${esc(c.phone)}</a></dd>` : ''}
-        ${c.email ? `<dt>${esc(t('admin.spec.email'))}</dt><dd><bdi dir="ltr">${esc(c.email)}</bdi></dd>` : ''}
-        ${payLines(item)}
+        ${brief ? '' : `${customerFacts(c)}${payLines(item)}`}
       </dl>`;
+  }
+  /** The customer's address, phone and email (in the job card: folded under «العميل والعنوان»). */
+  function customerFacts(c) {
+    return `<dt>${esc(t('admin.spec.shipTo'))}</dt><dd>${address(c)}</dd>
+        ${c.phone ? `<dt>${esc(t('admin.spec.phone'))}</dt><dd><a href="tel:${esc(c.phone)}" dir="ltr">${esc(c.phone)}</a></dd>` : ''}
+        ${c.email ? `<dt>${esc(t('admin.spec.email'))}</dt><dd><bdi dir="ltr">${esc(c.email)}</bdi></dd>` : ''}`;
   }
   /**
    * How the order is paid, and the coupon. The amounts only when the answer has them: people without
@@ -982,9 +985,13 @@
     const tog = e.target.closest('[data-send-toggle]');
     if (tog) {
       const id = tog.dataset.sendToggle;
-      if (sendOpen.has(id)) sendOpen.delete(id);
+      const inCard = Boolean(tog.closest('#na-panel'));
+      // (From a row: the job card opens with the form in it, QA #67; in the card, the button folds it.)
+      if (sendOpen.has(id) && inCard) sendOpen.delete(id);
       else { sendOpen.add(id); if (!housesData) housesData = await adminApi('/api/admin/houses').catch(() => null); }
-      rerenderQueue();
+      if (!inCard) openPanel('job', id, tog);
+      else rerenderQueue();
+      if (sendOpen.has(id)) { const f = document.querySelector(`#na-panel [data-send-panel="${CSS.escape(id)}"], #na-panel .send-panel`); if (f) f.scrollIntoView({ block: 'nearest' }); }
       return;
     }
     const btn = e.target.closest('[data-send-go]');
@@ -1168,8 +1175,6 @@
     return `data-zoom="${esc(JSON.stringify(item.sides.map((s) => s.previewUrl)))}"`;
   }
 
-  // Items whose details are open in the waiting list (kept across refreshes).
-  const open = new Set();
   /**
    * What kind of job it is, now the buttons say "Start" and "Done" for all (owner's yes, 29 Nov: QA #4): print,
    * engraving, laser cut, CNC or embroidery, so the team still sees which machine it goes to.
@@ -1292,7 +1297,7 @@
   }
   document.addEventListener('click', async (e) => {
     const ship = e.target.closest('[data-gather-ship]');
-    if (ship) return void openShipping(ship.dataset.gatherShip, ship.dataset.number);
+    if (ship) return void openShipping(ship.dataset.gatherShip, ship);
     const pk = e.target.closest('[data-pack]');
     if (pk) { const g = lastGather.find((x) => x.orderId === pk.dataset.pack); if (g) openPackList(g); return; }
     const em = e.target.closest('[data-shelf-emptied]');
@@ -1321,32 +1326,6 @@
       if (hb) hb.disabled = false;
     }
   });
-  function card(item) {
-    if (IN_REVIEW.has(item.status)) return row(item);
-    const next = NEXT[item.status];
-    return `
-      <div class="card now-printing">
-        <div class="previews">${item.sides.map((s) => `<img src="${esc(s.previewUrl)}" alt="${esc(tr(s.name))}" data-zoom="${esc(JSON.stringify([s.previewUrl]))}">`).join('')}</div>
-        <div>
-          ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
-          ${houseLine(item)}
-          ${sampleNote(item)}
-          <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button>
-          ${spec(item)}
-          ${importInfo(item)}
-          ${item.sides.map((s) => printFiles(item, s)).join('')}
-          ${previewFile(item)}
-          ${item.house ? '' : sendHistory(item)}
-          ${sendPanel(item)}
-          <div class="row" style="max-width:640px;flex-wrap:wrap">
-            ${item.house ? houseButtons(item, true) : `<button class="btn btn-primary btn-lg" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>`}
-            ${item.house ? '' : sendButton(item, true)}
-            ${item.status === 'printing' ? `<button class="btn btn-lg shrink" data-item="${item.id}" data-status="queued" title="${esc(t('admin.backToQueue.title'))}">${esc(t('admin.backToQueue'))}</button>` : ''}
-          </div>
-          ${backPanel(item)}
-        </div>
-      </div>`;
-  }
   // ---------- An approved job that can't be printed as it is: back to Review (owner's request, 25 Nov) ----------
   // From the press or the waiting list: the reason (for the team) is required. In Review the shop then fixes the file
   // (the customer approves the new proof, with a note of what changed) or asks the customer for a change.
@@ -1420,12 +1399,17 @@
     ? `<div class="import-info small"><strong>${esc(t('admin.imported.from'))}</strong> ${item.imports.map((u) => { const label = esc(u.length > 70 ? u.slice(0, 67) + '…' : u); return /^https?:\/\//i.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow" dir="ltr">${label}</a>` : `<span dir="ltr">${label}</span>`; }).join('<br>')}<div class="muted">${esc(t('admin.imported.rights', { date: POD.date(item.rightsConfirmedAt || item.orderedAt) }))}</div></div>`
     : '');
 
+  /**
+   * One job, as a row (being made or waiting: QA #67, the owner's approved redesign): its picture (opens large), name and
+   * tags, the order line, and its buttons. «التفاصيل والملفات» opens the job card beside the list (jobPanelHtml).
+   */
   function row(item) {
     if (IN_REVIEW.has(item.status)) return reviewQueueRow(item);
     const next = NEXT[item.status];
-    const isOpen = open.has(item.id);
+    const making = item.status === 'printing';
+    const isOpen = panel.kind === 'job' && panel.id === item.id;
     return `
-      <div class="card queue-row ${isOpen ? 'is-open' : ''}">
+      <div class="card queue-row${making ? ' is-making' : ''}${isOpen ? ' is-open' : ''}" data-job-row="${esc(item.id)}">
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
           <strong>${esc(tr(item.productName))}</strong> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
@@ -1433,14 +1417,13 @@
           ${sampleNote(item)}
           <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
+          ${item.sends && item.sends.length && !item.house ? sendHistory(item) : ''}
         </div>
         <div class="queue-actions">
-          <button class="btn btn-sm" data-toggle-item="${item.id}">${esc(t(isOpen ? 'admin.hideDetails' : 'admin.details'))}</button>
-          ${item.house ? '' : sendButton(item)}
-          ${item.house ? houseButtons(item, false) : `<button class="btn btn-sm ${item.status === 'queued' ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>`}
+          <button class="btn btn-sm" type="button" data-toggle-item="${item.id}" aria-expanded="${isOpen}" aria-haspopup="dialog">${esc(t('admin.details'))}</button>
+          ${item.house || making ? '' : sendButton(item)}
+          ${item.house ? houseButtons(item, false) : `<button class="btn btn-sm ${item.status === 'queued' || making ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>`}
         </div>
-        ${isOpen ? `<div class="queue-details">${spec(item)}${importInfo(item)}${item.sides.map((s) => printFiles(item, s)).join('')}${previewFile(item)}${backPanel(item)}</div>` : ''}
-        ${sendOpen.has(item.id) || (item.sends && item.sends.length && !item.house) ? `<div class="queue-details">${item.house ? '' : sendHistory(item)}${sendPanel(item)}</div>` : ''}
       </div>`;
   }
 
@@ -1466,7 +1449,7 @@
   }
   $('awaiting-pay-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pay-open]');
-    if (b) openShipping(b.dataset.payOpen, b.dataset.number);
+    if (b) openOrderPanel(b.dataset.payOpen, b);
   });
   function renderQueue(q) {
     renderAwaitingPay(q);
@@ -1490,15 +1473,17 @@
     $('stats').innerHTML = (noWay ? `<p class="notice pay-noway" style="flex-basis:100%">${esc(t('dpay.noWay'))}</p>` : '') + cards.map(([k, n, label, go]) => `<button type="button" class="card stat stat-act stat-${k}${n ? ' has' : ''}" data-stat-go="${go}"><b>${POD.num(n)}</b><span>${esc(t(label))}</span></button>`).join('');
     const nothing = !q.printing.length && !q.waiting.length;
     $('current').innerHTML = q.printing.length
-      ? q.printing.map(card).join('')
+      ? q.printing.map(row).join('')
       : `<div class="card empty"><h3>${esc(t(nothing ? 'admin.clearTitle' : 'admin.pressIdle'))}</h3><p class="muted">${esc(t(nothing ? 'admin.clearText' : 'admin.pressIdleText'))}</p></div>`;
     // Express jobs waiting: said at the top, with the first day one is due (they come first in the list. QA #22).
     const express = q.waiting.filter((i) => (deliveryOf(i) || {}).speed === 'express');
     const firstDue = express.map((i) => deliveryOf(i).by).filter(Boolean).sort()[0];
-    const expressNote = express.length ? `<p class="pill dlv-express-pill" data-express-waiting>${esc(t('admin.expressWaiting', { n: POD.num(express.length), date: firstDue ? day(firstDue) : '' }))}</p>` : '';
+    // (The list's first line, not a pill: QA #67.)
+    const expressNote = express.length ? `<p class="queue-express" data-express-waiting>⚡ ${esc(t('admin.expressWaiting', { n: POD.num(express.length), date: firstDue ? day(firstDue) : '' }))}</p>` : '';
     $('up-next').innerHTML = q.waiting.length ? expressNote + q.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
     renderGather(q);
     renderReviewNotice();
+    if (panel.kind === 'job') drawPanel();
   }
   document.addEventListener('click', (e) => {
     const go = e.target.closest('[data-stat-go]');
@@ -1514,15 +1499,226 @@
     const b = e.target.closest('[data-toggle-item]');
     if (!b) return;
     const id = b.dataset.toggleItem;
-    if (open.has(id)) open.delete(id);
-    else open.add(id);
-    if (lastQueue) renderQueue(lastQueue);
+    if (panel.kind === 'job' && panel.id === id) closePanel();
+    else openPanel('job', id, b);
+  });
+
+
+  // ---------- The side panel (owner's approved redesign, QA #67 stage 2) ----------
+  // A job's details and files, or one order, open beside the list (the whole screen on a phone) instead of unfolding
+  // inside it: the list stays where it was. The panel is drawn again with the list (the 15-second refresh) and stays
+  // open while its job or order is there; ✕, a tap outside it or Esc closes it.
+  const panel = { kind: '', id: '', from: null, fromKey: '' };
+  /** A button found again by its data-… attributes (the list is drawn again under an open panel). */
+  const keyOf = (el) => (el && el.dataset ? Object.entries(el.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('') : '');
+  function openPanel(kind, id, from) {
+    const again = panel.kind === kind && panel.id === id;
+    panel.kind = kind;
+    panel.id = id;
+    // (A button inside the panel itself is gone once the panel changes: the one that opened it first stays.)
+    if (from && !from.closest('#na-panel')) { panel.from = from; panel.fromKey = keyOf(from); }
+    drawPanel(!again);
+    const x = document.querySelector('#na-panel [data-panel-close]');
+    if (x && !again) x.focus({ preventScroll: true });
+  }
+  function closePanel() {
+    const back = panel.from;
+    const key = panel.fromKey;
+    panel.kind = '';
+    panel.id = '';
+    panel.from = null;
+    panel.fromKey = '';
+    document.querySelectorAll('#na-panel, #na-panel-scrim').forEach((x) => x.remove());
+    document.body.classList.remove('na-panel-open');
+    markOpenRows();
+    // The keyboard back where it was: the same button, or the one drawn in its place since (a step changed, a refresh).
+    const to = back && back.isConnected ? back : key ? [...document.querySelectorAll(key)].find((b) => b.offsetParent !== null) : null;
+    if (to) to.focus({ preventScroll: true });
+  }
+  /** Draw the panel's job or order again (fresh: just opened, from the top); closed when it is gone. */
+  function drawPanel(fresh = false) {
+    if (!panel.kind) return;
+    const html = panel.kind === 'job' ? jobPanelHtml(panel.id) : orderPanelHtml(panel.id);
+    if (!html) {
+      // (An order not loaded yet: asked for, then drawn. A job finished or gone from the lists: the card closes.)
+      if (panel.kind === 'order' && !orderById(panel.id)) { loadPanelOrder(panel.id); return; }
+      closePanel();
+      return;
+    }
+    let el = $('na-panel');
+    const a = document.activeElement;
+    // (Typing in the panel: not drawn again under the cursor; the next refresh does it.)
+    if (el && !fresh && a && el.contains(a) && a.matches('input:not([type=checkbox]):not([type=radio]), textarea, select')) return;
+    if (!el) {
+      const sc = document.createElement('div');
+      sc.id = 'na-panel-scrim';
+      sc.className = 'na-scrim na-panel-scrim';
+      sc.addEventListener('click', closePanel);
+      el = document.createElement('aside');
+      el.id = 'na-panel';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-labelledby', 'na-panel-h');
+      document.body.append(sc, el);
+    }
+    const body = el.querySelector('.na-panel-body');
+    const y = body && !fresh ? body.scrollTop : 0;
+    const focusKey = !fresh && a && el.contains(a) ? keyOf(a) : '';
+    el.className = `na-panel na-panel-${panel.kind}`;
+    el.innerHTML = html;
+    const nb = el.querySelector('.na-panel-body');
+    if (nb) nb.scrollTop = y;
+    // (A button pressed in the panel keeps the keyboard there after it is drawn again.)
+    if (focusKey) { const f = el.querySelector(focusKey); if (f) f.focus({ preventScroll: true }); }
+    document.body.classList.add('na-panel-open');
+    markOpenRows();
+    if (panel.kind === 'order') loadProofs();
+  }
+  /** The rows whose job or order is open: marked, and their buttons say so to a screen reader. */
+  function markOpenRows() {
+    document.querySelectorAll('[data-job-row]').forEach((r) => r.classList.toggle('is-open', panel.kind === 'job' && r.dataset.jobRow === panel.id));
+    document.querySelectorAll('[data-toggle-item]').forEach((b) => b.setAttribute('aria-expanded', String(panel.kind === 'job' && b.dataset.toggleItem === panel.id)));
+    document.querySelectorAll('[data-ship-toggle]').forEach((b) => {
+      const on = panel.kind === 'order' && b.dataset.shipToggle === panel.id;
+      b.setAttribute('aria-expanded', String(on));
+      const tr2 = b.closest('tr');
+      if (tr2) tr2.classList.toggle('open', on);
+    });
+  }
+  let panelLoading = '';
+  async function loadPanelOrder(id) {
+    if (panelLoading === id) return;
+    panelLoading = id;
+    try {
+      for (const o of (await adminApi('/api/admin/orders?ids=' + encodeURIComponent(id))).orders || []) orderCache.set(o.id, o);
+    } catch (e) {
+      if (e.status !== 401) toast(e.message, 'error');
+    }
+    panelLoading = '';
+    if (panel.kind === 'order' && panel.id === id) {
+      if (orderById(id)) drawPanel(true);
+      else closePanel();
+    }
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-panel-close]')) closePanel(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !panel.kind || document.querySelector('dialog[open], .na-zoom, #na-sheet')) return;
+    closePanel();
+  });
+  const panelX = () => `<button type="button" class="btn btn-sm na-x" data-panel-close aria-label="${esc(t('sh.close'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+
+  /**
+   * A job's card (QA #67, approved «التفاصيل والملفات»): the design large (opens larger), what to make, the print files
+   * (the recommended one first), the customer's preview, the customer and address folded, sending to a printing house,
+   * "a problem with this file?" last, and the job's buttons fixed at the bottom («ابدأ» becomes «خلص» in the same place).
+   */
+  function jobPanelHtml(id) {
+    const item = itemById(id);
+    if (!item || IN_REVIEW.has(item.status) || item.status === 'printed' || item.status === 'shipped') return '';
+    const next = NEXT[item.status];
+    const shots = (item.sides || []).filter((x) => x.previewUrl);
+    const urls = shots.map((x) => x.previewUrl);
+    const title = tr(item.productName);
+    const zoomIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>';
+    const pics = shots.length ? `<div class="na-shot">${shots.map((x, k) => `<button type="button" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))}${shots.length > 1 ? ` (${esc(tr(x.name))})` : ''}"><img src="${esc(x.previewUrl)}" alt=""><span class="cap">${zoomIcon}${esc(t('job.enlarge'))}</span></button>`).join('')}</div>` : '';
+    const files = (item.sides || []).map((x) => printFiles(item, x)).join('') + previewFile(item);
+    const c = item.customer || {};
+    const sent = item.house ? '' : sendHistory(item);
+    const actions = item.house
+      ? houseButtons(item, false)
+      : `<button class="btn btn-primary" type="button" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>${sendButton(item)}${item.status === 'printing' ? `<button class="btn" type="button" data-item="${item.id}" data-status="queued" title="${esc(t('admin.backToQueue.title'))}">${esc(t('admin.backToQueue'))}</button>` : ''}`;
+    return `<header class="na-panel-head na-job-head">
+        <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}</div>
+        ${panelX()}
+        <div class="na-job-sub"><span>${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of })].join(SEP()))}</span> <button class="link-btn" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
+        ${houseLine(item)}${sampleNote(item)}
+      </header>
+      <div class="na-panel-body">
+        <section class="na-card na-job-top${shots.length === 1 ? ' one' : ''}">${pics}<div class="na-job-spec"><h3>${esc(t('job.spec'))}</h3>${spec(item, true)}</div></section>
+        ${importInfo(item) ? `<section class="na-card">${importInfo(item)}</section>` : ''}
+        ${files.trim() ? `<section class="na-card na-job-files">${files}</section>` : ''}
+        ${sent || sendOpen.has(item.id) ? `<section class="na-card na-job-send">${sent}${sendPanel(item)}</section>` : ''}
+        <details class="na-fold na-job-who"><summary>${esc(t('job.customer'))}</summary><div class="in"><dl class="spec">${customerFacts(c)}</dl></div></details>
+        ${backPanel(item)}
+      </div>
+      ${can('production') || can('orders.work') ? `<div class="na-actions">${actions}</div>` : ''}`;
+  }
+
+  /**
+   * One order (QA #67, approved «افتح الطلب»): the dashboard's own order box beside the list, each part in its own card,
+   * every real button working there (shipping, payment, cancel, refunds, notes). From All orders, the work queue
+   * («سجّل الشحن», «اعرض الطلب», «راجع الدفع»), Today and the search box.
+   */
+  function orderPanelHtml(id) {
+    const o = orderById(id);
+    if (!o) return '';
+    return `<header class="na-panel-head na-order-head">
+        <div class="na-job-h"><h2 id="na-panel-h">${esc(o.number)}</h2> ${statusPill(orderState(o))} ${payPill(o)}${o.delivery && o.delivery.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}</div>
+        ${panelX()}
+      </header>
+      <div class="na-panel-body">${shipBox(o)}</div>`;
+  }
+  /** Open an order beside the list, wherever the button is (the cursor in "Courier" when asked: «سجّل الشحن»). */
+  function openOrderPanel(orderId, from, focusField) {
+    openPanel('order', orderId, from);
+    if (!focusField) return;
+    let tries = 0;
+    const focus = () => {
+      const f = document.getElementById(`ship-${focusField}-${orderId}`);
+      if (f && !f.disabled) { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); return; }
+      if (++tries < 40 && panel.kind === 'order' && panel.id === orderId) setTimeout(focus, 100);
+    };
+    focus();
+  }
+
+  // ---------- A picture opened large (every thumbnail; phones have no hover: QA #67, admin review A13) ----------
+  // ✕ closes it, a tap on the picture doubles it (again: back to fit), arrows go through an item's sides.
+  function openZoom(urls, at = 0, title = '') {
+    const list = (urls || []).filter(Boolean);
+    if (!list.length) return;
+    document.querySelectorAll('.na-zoom').forEach((x) => x.remove());
+    const back = document.activeElement;
+    let i = Math.min(Math.max(0, at), list.length - 1);
+    const z = document.createElement('div');
+    z.className = 'na-zoom';
+    z.setAttribute('role', 'dialog');
+    z.setAttribute('aria-modal', 'true');
+    z.setAttribute('aria-label', title || t('job.enlargeAria'));
+    const hover = matchMedia('(hover: hover)').matches;
+    const draw = () => {
+      const big = z.classList.contains('big');
+      z.innerHTML = `<div class="bar"><b>${esc(title)}</b><button type="button" data-zx aria-label="${esc(t('sh.close'))}">✕</button></div>
+        <div class="view"><img src="${esc(list[i])}" alt=""></div>
+        <div class="more">${list.length > 1 ? `<button type="button" data-zp aria-label="${esc(t('zoom.prev'))}">${POD.lang === 'ar' ? '→' : '←'}</button><span>${esc(POD.num(i + 1))} / ${esc(POD.num(list.length))}</span><button type="button" data-zn aria-label="${esc(t('zoom.next'))}">${POD.lang === 'ar' ? '←' : '→'}</button>` : ''}<span>${esc(t(big ? (hover ? 'zoom.fitClick' : 'zoom.fit') : (hover ? 'zoom.biggerClick' : 'zoom.bigger')))}</span></div>`;
+    };
+    const close = () => { z.remove(); document.removeEventListener('keydown', key, true); if (back && back.isConnected) back.focus({ preventScroll: true }); };
+    const key = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      else if (list.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const fwd = (e.key === 'ArrowLeft') === (POD.lang === 'ar'); i = (i + (fwd ? 1 : list.length - 1)) % list.length; z.classList.remove('big'); draw(); }
+    };
+    z.addEventListener('click', (e) => {
+      if (e.target.closest('[data-zx]')) return close();
+      if (e.target.closest('[data-zp]')) { i = (i + list.length - 1) % list.length; z.classList.remove('big'); return draw(); }
+      if (e.target.closest('[data-zn]')) { i = (i + 1) % list.length; z.classList.remove('big'); return draw(); }
+      if (e.target.closest('.view img')) { z.classList.toggle('big'); return draw(); }
+      if (e.target.closest('.view')) close();
+    });
+    document.addEventListener('keydown', key, true);
+    draw();
+    document.body.appendChild(z);
+    z.querySelector('[data-zx]').focus({ preventScroll: true });
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-zoom-open]');
+    if (!b) return;
+    let urls = [];
+    try { urls = JSON.parse(b.dataset.zoomOpen); } catch (err) { urls = []; }
+    openZoom(urls, Number(b.dataset.zoomAt) || 0, b.dataset.zoomTitle || '');
   });
 
   // ---------- Orders: shipping, delivery and payment ----------
   let notifySt = null; // which notification channels are set up
   let emailReady = null; // email sending set up (from the session: the team can't read the notifications card)
-  const shipOpen = new Set(); // order ids whose shipping box is open
   const shipDraft = {}; // order id -> unsaved field values
   const shipMsg = {}; // order id -> { text, ok }
   const SHIP_FIELDS = ['courier', 'trackingNumber', 'trackingUrl', 'eta'];
@@ -1781,18 +1977,19 @@
     const cols = totals ? 6 : 5;
     $('orders-total-col').hidden = !totals;
     $('orders').innerHTML = shown.length ? shown.map((o) => `
-      <tr class="order-row ${shipOpen.has(o.id) ? 'open' : ''}">
-        <td data-label="${col('order')}"><strong>${esc(o.number)}</strong>${o.delivery && o.delivery.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}<div class="muted small">${esc(POD.date(o.createdAt))}</div>${dueDay(o) ? `<div class="muted small">${esc(t('delivery.by', { date: POD.day(dueDay(o)) }))}</div>` : ''}</td>
-        <td data-label="${col('customer')}">${line(o.customer.name)}<div class="muted small"><bdi dir="ltr">${esc(o.customer.phone || o.customer.email || '')}</bdi></div><div class="muted small">${esc(tr(o.customer.governorateName) || '')}</div></td>
-        <td data-label="${col('items')}"><div class="mini-items">${o.items.map((i) => IN_REVIEW.has(i.status)
+      <tr class="order-row ${panel.kind === 'order' && panel.id === o.id ? 'open' : ''}">
+        <td class="oc-order" data-label="${col('order')}"><strong>${esc(o.number)}</strong>${o.delivery && o.delivery.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}<div class="muted small">${esc(POD.date(o.createdAt))}</div>${dueDay(o) ? `<div class="muted small">${esc(t('delivery.by', { date: POD.day(dueDay(o)) }))}</div>` : ''}</td>
+        <td class="oc-customer" data-label="${col('customer')}">${line(o.customer.name)}<div class="muted small"><bdi dir="ltr">${esc(o.customer.phone || o.customer.email || '')}</bdi></div><div class="muted small">${esc(tr(o.customer.governorateName) || '')}</div></td>
+        <td class="oc-items" data-label="${col('items')}"><div class="mini-items">${o.items.map((i) => IN_REVIEW.has(i.status)
           ? `<span class="rv-mini" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}"><img src="${esc(i.sides[0].previewUrl)}" alt="" ${zoomAttr(i)}><span class="rv-mini-flag" aria-hidden="true">!</span></span>`
           : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div><p class="mini-names">${o.items.map((i) => `<bdi>${esc(tr(i.productName))}</bdi>`).join(POD.lang === 'ar' ? '، ' : ', ')}</p>${orderReview(o)}${orderQty(o)}</td>
-        ${totals ? `<td data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
-        <td data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
-          <button class="btn btn-sm ship-toggle" data-ship-toggle="${esc(o.id)}" aria-expanded="${shipOpen.has(o.id)}">${esc(t('ship.manage'))} ${shipOpen.has(o.id) ? '▴' : '▾'}</button></td>
-        <td data-label="${esc(t('notify.col'))}" class="${o.notifications && NOTIFY_CHANNELS.some(([k]) => o.notifications[k] && o.notifications[k] !== 'off') ? '' : 'notify-none'}">${notifyCell(o.notifications, o.createdAt)}</td>
-      </tr>${shipOpen.has(o.id) ? `<tr class="ship-row"><td colspan="${cols}">${shipBox(o)}</td></tr>` : ''}`).join('') : `<tr><td colspan="${cols}" class="muted">${(lastView ? lastView.allOrders : orders.length) ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
+        ${totals ? `<td class="oc-total" data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
+        <td class="oc-state" data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
+          <button class="btn btn-sm ship-toggle" type="button" data-ship-toggle="${esc(o.id)}" aria-haspopup="dialog" aria-expanded="${panel.kind === 'order' && panel.id === o.id}">${esc(t('ord.open'))}</button></td>
+        <td data-label="${esc(t('notify.col'))}" class="oc-notify ${o.notifications && NOTIFY_CHANNELS.some(([k]) => o.notifications[k] && o.notifications[k] !== 'off') ? '' : 'notify-none'}">${notifyCell(o.notifications, o.createdAt)}</td>
+      </tr>`).join('') : `<tr><td colspan="${cols}" class="muted">${(lastView ? lastView.allOrders : orders.length) ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
     renderPayLine();
+    if (panel.kind === 'order') drawPanel();
     loadProofs();
     // (Which filters the rows on screen are for: the tests wait for this to match the filters set.)
     $('orders').dataset.for = ordersFor;
@@ -1823,14 +2020,16 @@
     const waiting = pay.waiting;
     const any = check + waiting;
     el.hidden = !can('payments') || !any;
-    el.innerHTML = any ? `<span>${esc([check ? POD.plural('dpay.lineCheck', check) : '', waiting ? POD.plural('dpay.lineWaiting', waiting) : ''].filter(Boolean).join(' · '))}</span> <button class="btn btn-sm" type="button" data-pay-line>${esc(t('dpay.lineShow'))}</button>` : '';
+    el.innerHTML = any ? `<span><b>${esc(t('dpay.lineLead'))}</b> ${esc([check ? POD.plural('dpay.lineCheck', check) : '', waiting ? POD.plural('dpay.lineWaiting', waiting) : ''].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ' · '))}</span> <button class="btn btn-sm" type="button" data-pay-line>${esc(t('dpay.lineShow'))}</button>` : '';
   }
   $('pay-line').addEventListener('click', (e) => { if (e.target.closest('[data-pay-line]') && AdminOrderFilters.unpaidOnly) AdminOrderFilters.unpaidOnly(); });
-  const rerenderOrders = () => lastOrders && renderOrders(lastOrders);
+  // (The open order is drawn again with the list, or on its own when it was opened from another screen.)
+  const rerenderOrders = () => (lastOrders ? renderOrders(lastOrders) : panel.kind === 'order' && drawPanel());
   // A filter, the search or "Show more" changed: that page from the server, then drawn (QA #34).
   const refetchOrders = () => fetchOrders().then(() => renderOrders(lastOrders)).catch((e) => { if (e && e.status !== 401) toast(e.message, 'error'); });
   AdminOrderFilters.mount({ rerender: refetchOrders, state: orderState, amounts: () => can('orders.amounts') });
-  $('orders').addEventListener('input', (e) => {
+  document.addEventListener('input', (e) => {
+    if (!e.target.closest('#orders, .na-panel-order')) return;
     // The amount received: what it will do, said under it, and the button says the amount (owner's approved screens).
     const amt = e.target.closest('[data-dpay-amt]');
     if (amt) {
@@ -1880,13 +2079,14 @@
    * when the customer gets the "on its way" email (QA 25 Nov: "Mark delivered" moved a queued and a printing item
    * to shipped and delivered without a word). Items still in review: the server refuses by itself.
    */
-  function confirmUnprinted(o, deliver) {
+  // (Asked in the page, not the browser's own box: QA #67.)
+  async function confirmUnprinted(o, deliver) {
     if (!o || o.items.some((i) => IN_REVIEW.has(i.status))) return true;
     const list = unprintedList(o);
     if (!list) return true;
     const email = !isShipped(o) && o.customer && o.customer.email;
-    const mail = email && (notifySt ? notifySt.customerEmail : emailReady !== false) ? `\n\n${t('ship.mailToo', { email })}` : '';
-    return confirm(`${t('ship.notPrintedList', { list })}\n\n${t(deliver ? 'ship.notPrintedDeliver' : 'ship.notPrintedShip')}${mail}`);
+    const mail = email && (notifySt ? notifySt.customerEmail : emailReady !== false) ? ` ${t('ship.mailToo', { email })}` : '';
+    return Boolean(await askForm({ title: t('ship.notPrintedList', { list }), note: `${t(deliver ? 'ship.notPrintedDeliver' : 'ship.notPrintedShip')}${mail}`, fields: [], ok: t(deliver ? 'ship.markDelivered' : 'ship.markShipped') }));
   }
   async function saveShipment(id, extra, doneKey, btn) {
     const o = orderById(id);
@@ -1921,7 +2121,8 @@
     }
     rerenderOrders();
   }
-  $('orders').addEventListener('click', async (e) => {
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest('#orders, .na-panel-order')) return;
     // The order page (or invoice) as the customer sees it: a link that works for 30 minutes, amounts only for
     // people allowed them (the order's own key never reaches the dashboard). The tab opens with the tap itself
     // (a pop-up blocker lets that through), then goes to the link once it is made.
@@ -1941,30 +2142,30 @@
       }
       return;
     }
+    // «افتح الطلب»: the order beside the list (QA #67).
     const tog = e.target.closest('[data-ship-toggle]');
     if (tog) {
       const id = tog.dataset.shipToggle;
-      if (shipOpen.has(id)) shipOpen.delete(id);
-      else { shipOpen.add(id); delete shipMsg[id]; }
-      rerenderOrders();
+      if (panel.kind === 'order' && panel.id === id) closePanel();
+      else { delete shipMsg[id]; openOrderPanel(id, tog); }
       return;
     }
     const save = e.target.closest('[data-ship-save]');
     if (save) return saveShipment(save.dataset.shipSave, {}, 'ship.saved', save);
     const shipped = e.target.closest('[data-ship-shipped]');
     if (shipped) {
-      if (!confirmUnprinted(orderById(shipped.dataset.shipShipped), false)) return;
+      if (!(await confirmUnprinted(orderById(shipped.dataset.shipShipped), false))) return;
       // No tracking number: asked first (the customer is told "on its way" with nothing to follow: A1, QA #43).
       const sid = shipped.dataset.shipShipped;
       const typed = (k) => ((document.getElementById(`ship-${k}-${sid}`) || {}).value || '').trim();
-      if (!typed('trackingNumber') && !typed('trackingUrl') && !window.confirm(t('ship.noTrackingAsk'))) return;
+      if (!typed('trackingNumber') && !typed('trackingUrl') && !(await askForm({ title: t('ship.noTrackingAsk'), fields: [], ok: t('ship.markShipped') }))) return;
       return saveShipment(shipped.dataset.shipShipped, { shipped: true }, 'ship.shippedDone', shipped);
     }
     const del = e.target.closest('[data-ship-delivered]');
     if (del) {
       const on = Boolean(del.dataset.value);
       // Delivered also marks every item shipped and sends the "on its way" email: asked first like "Mark shipped".
-      if (on && !confirmUnprinted(orderById(del.dataset.shipDelivered), true)) return;
+      if (on && !(await confirmUnprinted(orderById(del.dataset.shipDelivered), true))) return;
       return saveShipment(del.dataset.shipDelivered, { delivered: on }, on ? 'ship.deliveredDone' : 'ship.undeliveredDone', del);
     }
     // Cancel, refund, notes (QA #9).
@@ -2017,7 +2218,7 @@
     }
     const nf = e.target.closest('[data-dpay-notfound]');
     if (nf) {
-      if (!window.confirm(t('dpay.notReceivedAsk'))) return;
+      if (!(await askForm({ title: t('dpay.notReceivedAsk'), fields: [], ok: t('ask.notReceivedOk') }))) return;
       nf.disabled = true;
       try { await adminApi(`/api/admin/orders/${encodeURIComponent(nf.dataset.dpayNotfound)}/payments/not-found`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); }
       catch (err) { toast(err.message, 'error'); }
@@ -2071,7 +2272,7 @@
         url = 'cancel';
         body = { reason: got.reason, ...(got.restockMade ? { restockMade: true } : {}) };
       } else if (d.ordUncancel) {
-        if (!window.confirm(t('ord.uncancelAsk'))) return;
+        if (!(await askForm({ title: t('ord.uncancelAsk'), fields: [], ok: t('ord.uncancel') }))) return;
         url = 'uncancel';
         body = {};
       } else if (d.ordRefund) {
@@ -3897,8 +4098,16 @@
       return;
     }
     const items = reviewData.items;
+    // Two parts (QA #67, admin review A5): what waits for the shop's check first, then what waits for the customer.
+    const mine = items.filter((i) => i.status === 'review');
+    const theirs = items.filter((i) => i.status !== 'review');
+    const head = (k, n) => `<h2 class="rv-part-h" data-rv-part="${k}">${esc(t(k === 'mine' ? 'rv.mineH' : 'rv.theirsH', { n: POD.num(n) }))} <small>${esc(t(k === 'mine' ? 'rv.mineLine' : 'rv.theirsLine'))}</small></h2>`;
     el.innerHTML = (reviewError ? `<p class="notice small">${esc(reviewError)}</p>` : '')
-      + (items.length ? items.map(rvRow).join('') : `<div class="card empty rv-empty"><p class="muted">${esc(t('rv.empty'))}</p></div>`);
+      + (!items.length ? `<div class="card empty rv-empty"><p class="muted">${esc(t('rv.empty'))}</p></div>`
+        : head('mine', mine.length) + (mine.length ? mine.map(rvRow).join('') : `<div class="card empty rv-empty"><p class="muted">${esc(t('rv.mineNone'))}</p></div>`)
+          + (theirs.length ? head('theirs', theirs.length) + theirs.map(rvRow).join('') : ''));
+    // (An item open on a phone fills the screen: the page under it doesn't scroll.)
+    document.body.classList.toggle('rv-open', Boolean(el.querySelector('.rv-item.is-open')));
     if (rvScrollTo) {
       const target = document.getElementById('rv-' + rvScrollTo);
       if (target) target.scrollIntoView({ block: 'start' });
@@ -3958,9 +4167,9 @@
           </section>
           <div class="rv-aside">
             ${rvChecks(item)}
+            ${rvActions(item)}
             ${proof.merge || item.merge ? rvNames(item) : ''}
             ${rvHistory(item)}
-            ${rvActions(item)}
             ${item.kind === 'book' || proof.pages || item.kind === 'photoset' ? rvPhotos(item) : rvReplace(item)}
             ${rvLinkBox(item)}
           </div>
@@ -4027,7 +4236,7 @@
     const list = checks.slice().sort((a, b) => (rank[a.level] ?? 3) - (rank[b.level] ?? 3));
     const sideName = (id) => { const s = rvSides(item).find((x) => x.id === id); return s ? tr(s.name) : id; };
     return `
-      <section class="rv-box">
+      <section class="rv-box rv-checks-box">
         <h3>${esc(t('rv.checks'))} ${pf && pf.status ? `<span class="rv-pf rv-pf-${esc(pf.status)}">${esc(t('rv.pf.' + pf.status))}</span>` : ''}</h3>
         ${!pf ? `<p class="muted small">${esc(t('rv.checksNone'))}</p>` : !list.length ? `<p class="small rv-ok">✓ ${esc(t('rv.checksPass'))}</p>` : `
         <ul class="rv-checks">${list.map((c) => `
@@ -4108,7 +4317,7 @@
         <textarea id="rv-note-${id}" data-rv-note="${id}" rows="3" maxlength="1000" dir="auto" placeholder="${esc(t('rv.notePh'))}">${esc(rvNote[item.id] || '')}</textarea>
         <div class="rv-btns">
           <button class="btn btn-primary" type="button" data-rv-act="approve" data-rv-id="${id}" ${busy ? 'disabled' : ''}>✓ ${esc(t('rv.approve'))}</button>
-          ${item.kind && item.kind !== 'product' ? '' : `<button class="btn" type="button" data-rv-act="changes" data-rv-id="${id}" ${busy ? 'disabled' : ''}>✎ ${esc(t('rv.askChanges'))}</button>`}
+          ${item.kind && item.kind !== 'product' ? '' : `<button class="btn" type="button" data-rv-act="changes" data-rv-id="${id}" ${busy ? 'disabled' : ''} data-short="${esc(t('rv.askChangesShort'))}"><span class="rv-btn-long">✎ ${esc(t('rv.askChanges'))}</span></button>`}
         </div>
         ${rvShopEdit(item)}
         ${msgHtml(rvMsg[item.id])}
@@ -4209,6 +4418,17 @@
       const ta = document.getElementById('rv-note-' + id);
       if (ta) ta.focus();
       return;
+    }
+    // Owner's decision 7 (QA #67): the automatic check says «فيه مشاكل» → «وافق برضه؟», naming them.
+    if (act === 'approve') {
+      const it = rvFind(id);
+      const pf = it && (it.preflight || proofOf(it).preflight);
+      const fails = ((pf && pf.checks) || []).filter((c) => c.level === 'fail');
+      if (fails.length) {
+        const sideName = (sid) => { const x = rvSides(it).find((y) => y.id === sid); return x ? tr(x.name) : ''; };
+        const list = fails.map((c) => `${c.side && sideName(c.side) ? `${sideName(c.side)}: ` : ''}${checkText(c)}`).join(POD.lang === 'ar' ? '، ' : '; ');
+        if (!(await askForm({ title: t('rv.approveAnyway'), note: t('rv.approveAnywayNote', { list }), fields: [], ok: t('rv.approveAnywayOk') }))) return;
+      }
     }
     rvBusy.add(id);
     rvMsg[msgKey] = { text: t('rv.working'), ok: true };
@@ -4453,7 +4673,7 @@
         return fail(t('rv.cropUnreadable'));
       }
       if (!body) { delete rvSideMsg[key]; renderReview(); return; }
-    } else if (!confirm(t('rv.replaceConfirm', { v: nextV }))) { delete rvSideMsg[key]; renderReview(); return; }
+    } else if (!(await askForm({ title: t('rv.replaceConfirm', { v: nextV }), fields: [], ok: t('ask.replaceOk') }))) { delete rvSideMsg[key]; renderReview(); return; }
     rvBusy.add(id);
     rvSideMsg[key] = { text: t('rv.replaceUploading'), ok: true };
     renderReview();
@@ -4494,7 +4714,8 @@
     const changeNote = (rvNote[id] || '').trim();
     if (!changeNote) return fail(t('rv.replaceNoteNeeded'));
     const nextV = (Number(proofOf(item).version) || 0) + 1;
-    if (!confirm(t('rv.replaceConfirm', { v: nextV }))) { delete rvSideMsg[key]; renderReview(); return; }
+    // (Asked in the page, not the browser's own box: QA #67.)
+    if (!(await askForm({ title: t('rv.replaceConfirm', { v: nextV }), fields: [], ok: t('ask.replaceOk') }))) { delete rvSideMsg[key]; renderReview(); return; }
     rvBusy.add(id);
     rvSideMsg[key] = { text: t('rv.replaceUploading'), ok: true };
     renderReview();
@@ -4580,21 +4801,17 @@
     zoom.style.left = `${left}px`;
     zoom.style.top = `${Math.max(pad, top)}px`;
   }
-  // A phone has no hover: a tap on a design's picture opens it large, a tap anywhere closes it (admin review A13).
+  // A tap (phone) or a click (computer) on a design's picture opens it large, with ✕ and a second size (admin review
+  // A13, QA #67); on a computer the hover preview stays as it is.
   document.addEventListener('click', (e) => {
-    if (matchMedia('(hover: hover)').matches) return;
-    const open = document.getElementById('tap-zoom');
-    if (open) { open.remove(); return; }
-    const img = e.target.closest && e.target.closest('[data-zoom]');
-    if (!img || e.target.closest('button, a')) return;
+    const img = e.target.closest && e.target.closest('img[data-zoom]');
+    if (!img || e.target.closest('button, a, .na-zoom')) return;
     let urls = [];
     try { urls = JSON.parse(img.dataset.zoom); } catch (err) { urls = [img.src]; }
-    const box = document.createElement('div');
-    box.id = 'tap-zoom';
-    box.className = 'tap-zoom';
-    box.setAttribute('role', 'dialog');
-    box.innerHTML = urls.filter(Boolean).slice(0, 12).map((u) => `<img src="${esc(u)}" alt="">`).join('');
-    document.body.appendChild(box);
+    zoom.hidden = true;
+    const row2 = img.closest('[data-job-row], .gather-items li, .rv-item, tr');
+    const name = row2 && row2.querySelector('strong, b, bdi');
+    openZoom(urls, 0, name ? name.textContent.trim() : '');
   });
   document.addEventListener('mouseover', (e) => {
     const img = e.target.closest && e.target.closest('[data-zoom]');
@@ -4661,9 +4878,9 @@
       }
       return;
     }
-    // "Show the order": the order's box in All orders (admin review A3).
+    // "Show the order": the order beside the list, in place (admin review A3, QA #67).
     const so = e.target.closest('[data-show-order]');
-    if (so) return openShipping(so.dataset.showOrder, so.dataset.number);
+    if (so) return openOrderPanel(so.dataset.showOrder, so);
     const mbtn = e.target.closest('[data-item][data-method]');
     if (mbtn) {
       try {
@@ -4684,7 +4901,7 @@
     // marks the whole order shipped with one click and nothing to track (admin review A1, QA #43).
     if (btn.dataset.status === 'shipped') {
       const it = itemById(btn.dataset.item);
-      if (it) openShipping(it.orderId, it.orderNumber);
+      if (it) openShipping(it.orderId, btn);
       return;
     }
     // "Problem: redo it": what was wrong, kept with the job and the printing house's name (QA #66).

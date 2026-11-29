@@ -6,7 +6,7 @@
 // sheet), in Arabic and English: everyone lands on Today ("Hello, <name>", what needs them, a few numbers) with only
 // their role's parts; the menu lists exactly the screens they may open (group titles only over groups with links); no
 // sideways scrolling; a Today card opens its screen; the one search box finds an order by its number and Enter opens
-// it in All orders; the More sheet closes with Escape and a tap outside, and switches the language; no page errors.
+// it in All orders (the order itself open beside the list, stage 2); the More sheet closes with Escape and a tap outside, and switches the language; no page errors.
 // ADMIN_SHELL_SHOTS=<dir> saves screenshots there.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -359,6 +359,12 @@ async function checkSearch(page, role) {
   assert.strictEqual(await page.inputValue('#of-q'), n);
   assert.deepStrictEqual(await page.$$eval('#orders tr.order-row td:first-child strong', (els) => els.map((e) => e.textContent)), [n]);
   assert.strictEqual(await page.inputValue('#na-q'), '', 'the box is empty for the next search');
+  // (And the order itself open beside the list, its row marked: QA #67. On a phone it fills the screen: closed with ✕.)
+  await page.waitForSelector('#na-panel.na-panel-order');
+  assert.strictEqual(await page.textContent('#na-panel-h'), n);
+  await page.waitForSelector('#orders tr.order-row.open');
+  await page.click('#na-panel [data-panel-close]');
+  await page.waitForSelector('#na-panel', { state: 'detached' });
   await goTab(page, 'today');
   await page.waitForSelector('#tab-today .na-need');
 }

@@ -95,7 +95,11 @@ test('the admin queue and Review name both: "Embroidery + DTG print" / «تطر�
     assert.strictEqual(methodBoth(['embroidery', 'dtf']), lang === 'en' ? 'Embroidery + DTF print' : 'تطريز + طباعة DTF');
   }
   // The job card shows both instructions; the dark-garment hint follows a DTG side too.
-  const spec = ADMIN.slice(ADMIN.indexOf('  function spec(item) {'), ADMIN.indexOf('const RECOMMENDED'));
+  // (The job card beside the list draws spec(item, true): what to make, without the order, customer and payment lines,
+  // QA #67; the method lines are in both.)
+  assert.ok(ADMIN.indexOf('  function spec(item, brief = false) {') > 0, 'spec()');
+  const spec = ADMIN.slice(ADMIN.indexOf('  function spec(item, brief = false) {'), ADMIN.indexOf('const RECOMMENDED'));
+  assert.match(ADMIN.slice(ADMIN.indexOf('  function jobPanelHtml(id) {'), ADMIN.indexOf('  function orderPanelHtml(id) {')), /<div class="na-job-spec">[\s\S]*?\$\{spec\(item, true\)\}/);
   assert.match(spec, /processesOf\(item\)\.length > 1[\s\S]*?methodBoth\(processesOf\(item\)\)[\s\S]*?processesOf\(item\)\.map\(\(p\) => `<div class="method-step">\$\{esc\(t\('process\.' \+ p\)\)\}/);
   assert.match(spec, /processesOf\(item\)\.includes\('dtg'\) && anyDark\(item\)/);
   // Review: the proof's sides (each with its process).

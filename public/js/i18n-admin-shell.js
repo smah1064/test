@@ -123,4 +123,35 @@ Object.assign(window.POD_STRINGS, {
   'sh.q.newProduct': ['New product', 'منتج جديد'],
   'sh.q.newDesign': ['New ready design', 'تصميم جاهز جديد'],
   'sh.q.zip': ['Upload designs (zip)', 'ارفع تصميمات (ملف مضغوط)'],
+
+  // ---------- Stage 2: the Orders group (Production, a job's card, Review, All orders, one order) ----------
+  // A job's card.
+  'job.spec': ['What to make', 'المواصفات'],
+  'job.customer': ['Customer and address', 'العميل والعنوان'],
+  'job.enlarge': ['Enlarge', 'كبّر'],
+  'job.enlargeAria': ['Open the picture large', 'كبّر الصورة'],
+  // A picture opened large.
+  'zoom.bigger': ['Tap the picture to make it bigger', 'دوس على الصورة عشان تكبّرها أكتر'],
+  'zoom.fit': ['Tap again to fit', 'دوس تاني عشان ترجع'],
+  'zoom.biggerClick': ['Click the picture to make it bigger', 'اضغط على الصورة عشان تكبّرها أكتر'],
+  'zoom.fitClick': ['Click again to fit', 'اضغط تاني عشان ترجع'],
+  'zoom.prev': ['Previous', 'اللي قبلها'],
+  'zoom.next': ['Next', 'اللي بعدها'],
+  // All orders and one order.
+  'ord.open': ['Open the order', 'افتح الطلب'],
+  'dpay.lineLead': ['Payments:', 'الدفع:'],
+  // Review.
+  'rv.mineH': ['Waiting for your review ({n})', 'مستنية مراجعتك ({n})'],
+  'rv.mineLine': ['Oldest first. Nothing here prints before you approve it.', 'الأقدم الأول. مفيش حاجة هنا بتتطبع قبل ما توافق عليها.'],
+  'rv.mineNone': ['Nothing is waiting for your review. Designs that need your decision show here.', 'مفيش حاجة مستنية مراجعتك. التصميمات اللي محتاجة قرارك هتظهر هنا.'],
+  'rv.theirsH': ['Waiting for the customer ({n})', 'مستنية العميل ({n})'],
+  'rv.theirsLine': ['Nothing for you to do unless the customer is slow.', 'مفيش حاجة مطلوبة منك غير لو العميل اتأخر.'],
+  'rv.askChangesShort': ['Ask for changes', 'اطلب تعديلات'],
+  // Owner's decision 7: approving a design the automatic check found problems in asks once more.
+  'rv.approveAnyway': ['Approve anyway?', 'وافق برضه؟'],
+  'rv.approveAnywayNote': ['The automatic check found problems in the print file: {list}', 'الفحص التلقائي لقى مشاكل في ملف الطباعة: {list}'],
+  'rv.approveAnywayOk': ['Approve anyway', 'وافق برضه'],
+  // Questions asked in the page instead of the browser's own box.
+  'ask.notReceivedOk': ['Tell the customer', 'قول للعميل'],
+  'ask.replaceOk': ['Send the new proof', 'ابعت البروفة الجديدة'],
 });

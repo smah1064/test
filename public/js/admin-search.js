@@ -49,7 +49,7 @@
         const n = picks.length - 1;
         return `<button type="button" class="na-res" role="option" id="na-res-${n}" data-pick="${n}" tabindex="-1">${html}</button>`;
       };
-      const orders = (r.orders || []).map((o) => item({ kind: 'order', number: o.number }, `<b><bdi>${esc(o.number)}</bdi></b><span><bdi>${esc(o.name)}</bdi>${o.phone ? ` <small dir="ltr">${esc(o.phone)}</small>` : ''}</span>${stagePill(o)}`)).join('');
+      const orders = (r.orders || []).map((o) => item({ kind: 'order', number: o.number, id: o.id }, `<b><bdi>${esc(o.number)}</bdi></b><span><bdi>${esc(o.name)}</bdi>${o.phone ? ` <small dir="ltr">${esc(o.phone)}</small>` : ''}</span>${stagePill(o)}`)).join('');
       const more = r.orderCount > (r.orders || []).length ? item({ kind: 'orders', q }, `<span class="na-res-all">${esc(t('sh.found.allOrders', { q }))}</span>`) : '';
       const customers = (r.customers || []).map((c) => item({ kind: 'customer', q: c.phone || c.name }, `<span><bdi>${esc(c.name)}</bdi>${c.phone ? ` <small dir="ltr">${esc(c.phone)}</small>` : ''}</span><small class="na-res-end">${esc(P().plural('sh.found.orderCount', c.orders || 0, { n: P().num(c.orders || 0) }))}</small>`)).join('');
       const products = (r.products || []).map((p) => item({ kind: 'product', id: p.id, q: P().tr(p.name) }, `<span><bdi>${esc(P().tr(p.name))}</bdi></span>`)).join('');

@@ -49,10 +49,10 @@ test('an approved job goes back to Review from the print queue, and a replaced f
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
   await goTab(page, 'queue'); // (everyone lands on Today: the work queue is one click away, QA #67)
-  // The waiting list: open the job's details, then "Problem with this file?".
+  // The waiting list: open the job's details (its card beside the list, QA #67), then "Problem with this file?".
   await page.waitForSelector(`[data-toggle-item="${it.id}"]`);
   await page.click(`[data-toggle-item="${it.id}"]`);
-  await page.click(`[data-back-open="${it.id}"]`);
+  await page.click(`#na-panel.na-panel-job [data-back-open="${it.id}"]`);
   await page.waitForSelector(`#back-why-${it.id}`);
   assert.strictEqual(await page.evaluate((id) => document.activeElement && document.activeElement.id === `back-why-${id}`, it.id), true, 'the reason box has the keyboard');
   // No reason: said, nothing sent.
@@ -76,6 +76,11 @@ test('an approved job goes back to Review from the print queue, and a replaced f
   // With the note: the customer gets the new proof with it.
   await page.fill(`#rv-note-${it.id}`, 'We moved the logo away from the handle.');
   await page.setInputFiles(`[data-rv-file="${it.id}"]`, { name: 'fixed.png', mimeType: 'image/png', buffer: fixed });
+  // "Send it as a new proof?": asked in the page's own box (QA #67), then sent.
+  await page.waitForSelector('dialog.ask-form[open]');
+  assert.match(await page.textContent('dialog.ask-form h3'), /new proof \(version 2\)/);
+  await page.click('dialog.ask-form button[value="ok"]');
+  await page.waitForSelector('dialog.ask-form', { state: 'detached' });
   await page.waitForFunction((id) => /awaiting|Waiting/i.test((document.getElementById(`rv-${id}`) || {}).textContent || ''), it.id, { timeout: 30000 });
   const pub = await (await fetch(`${srv.base}/api/orders/${o.id}?k=${o.key}`)).json();
   assert.strictEqual(pub.items[0].status, 'awaiting_approval');

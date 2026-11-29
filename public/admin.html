@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/css/admin-roles.css">
   <link rel="stylesheet" href="/css/admin-order-filters.css">
   <link rel="stylesheet" href="/css/admin-shell.css">
+  <link rel="stylesheet" href="/css/admin-orders.css">
   <style>
     /* Orders: shipping, delivery and payment */
     .pill.delivered { background: #138a4a; color: #fff; }
@@ -161,30 +162,30 @@
       </div>
       <section id="tab-today"></section>
 
+      <!-- Production (QA #67, owner's approved redesign): the counts as one line of chips, what is being made and what waits
+           as rows (the job card opens beside them), the review line under the waiting list, gather and ship, and the
+           orders waiting for their money at the end (owner's decision 3: its count at the top jumps to it). -->
       <section id="tab-queue" hidden>
         <div class="stats" id="stats"></div>
+        <h2 class="q-h" data-i18n="admin.onPress"></h2>
+        <div class="queue-list" id="current"></div>
+        <h2 class="q-h" data-i18n="admin.upNext"></h2>
+        <div class="queue-list" id="up-next"></div>
         <div id="rv-queue-note"></div>
+        <!-- Gather and ship orders: orders, not items, with their shelf (owner's design, QA #42) -->
+        <div class="gather-head"><h2 class="q-h" data-i18n="gather.title"></h2><span class="muted small" id="shelves-info"></span></div>
+        <div id="gather-notes"></div>
+        <div class="queue-list" id="to-ship"></div>
         <section id="awaiting-pay" hidden>
-          <h2 style="font-size:18px" data-i18n="pay.waitingTitle"></h2>
+          <h2 class="q-h" data-i18n="pay.waitingTitle"></h2>
           <p class="muted small" data-i18n="pay.waitingHelp"></p>
           <div class="queue-list" id="awaiting-pay-list"></div>
         </section>
-        <h2 style="font-size:18px" data-i18n="admin.onPress"></h2>
-        <div id="current"></div>
-        <h2 style="font-size:18px;margin-top:28px" data-i18n="admin.upNext"></h2>
-        <div class="queue-list" id="up-next"></div>
-        <!-- Gather and ship orders: orders, not items, with their shelf (owner's design, QA #42) -->
-        <div class="gather-head"><h2 style="font-size:18px;margin-top:28px" data-i18n="gather.title"></h2><span class="muted small" id="shelves-info"></span></div>
-        <div id="gather-notes"></div>
-        <div class="queue-list" id="to-ship"></div>
       </section>
 
+      <!-- Review (QA #67): «مستنية مراجعتك» first, then «مستنية العميل», each with its heading and its one line (the intro
+           card's useful sentence); each proof keeps its own "screen proof" note. -->
       <section id="tab-review" hidden>
-        <div class="card rv-intro">
-          <h2 data-i18n="rv.title"></h2>
-          <p class="muted small" data-i18n="rv.help"></p>
-          <p class="rv-screen-note small" data-i18n="rv.screenNote"></p>
-        </div>
         <div class="rv-list" id="rv-list"></div>
       </section>
 

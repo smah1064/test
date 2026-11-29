@@ -136,7 +136,7 @@
     let left = '';
     if (Array.isArray(d.latest)) {
       const amounts = d.latest.some((o) => typeof o.total === 'number');
-      const rows = d.latest.map((o) => `<button type="button" class="row" data-go="orders" data-go-order="${esc(o.number)}"><b><bdi>${esc(o.number)}</bdi></b><small><bdi>${esc(o.name)}</bdi></small><span class="amt">${amounts && typeof o.total === 'number' ? esc(P().money(o.total)) : ''}</span><span>${stagePill(o)}</span></button>`).join('');
+      const rows = d.latest.map((o) => `<button type="button" class="row" data-go="orders" data-go-order="${esc(o.number)}" data-go-id="${esc(o.id)}"><b><bdi>${esc(o.number)}</bdi></b><small><bdi>${esc(o.name)}</bdi></small><span class="amt">${amounts && typeof o.total === 'number' ? esc(P().money(o.total)) : ''}</span><span>${stagePill(o)}</span></button>`).join('');
       left = `<div class="na-card"><h2 class="na-h2">${esc(t('sh.latest'))}</h2>${rows ? `<div class="na-latest">${rows}</div>` : `<p class="muted" style="margin:0">${esc(t('sh.noOrdersYet'))}</p>`}</div>`;
     } else if (Array.isArray(d.mine)) {
       // (The Approvals screen's own words for each state.)

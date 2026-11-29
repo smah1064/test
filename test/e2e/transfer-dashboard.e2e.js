@@ -2,7 +2,7 @@
 
 // The owner's dashboard side of transfers (28 Nov, QA #30): the screenshot in the order's payment box, the amount
 // received with what it will do said under it, a second confirmation, part and full payments; the queue opens the
-// box instead of a one-click "received"; the payments line above All orders.
+// box (beside the list, QA #67) instead of a one-click "received"; the payments line above All orders.
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
@@ -50,14 +50,18 @@ test('the payment box: screenshot, amount, what it will do, confirm; part then f
     await page.fill('#password', 'secret');
     await page.click('#login button[type=submit]');
     await page.waitForSelector('#dash:not([hidden])');
+    // The payments line above All orders.
+    await goTab(page, 'orders');
+    await page.waitForSelector('#pay-line:not([hidden])');
+    assert.match(await page.textContent('#pay-line'), /1 transfer to check/);
     await goTab(page, 'queue'); // (everyone lands on Today: the work queue is one click away, QA #67)
-    // The queue: "Check the payment" opens the order's box (no one-click "received").
+    // The queue: "Check the payment" opens the order's box (no one-click "received"), beside the list (QA #67).
     await page.waitForSelector(`[data-pay-open="${o.id}"]`);
     assert.strictEqual(await page.locator('[data-pay-received]').count(), 0);
     await page.click(`[data-pay-open="${o.id}"]`);
-    await page.waitForSelector(`[data-dpay="${o.id}"]`);
-    // The payments line above the list.
-    assert.match(await page.textContent('#pay-line'), /1 transfer to check/);
+    await page.waitForSelector(`#na-panel.na-panel-order [data-dpay="${o.id}"]`);
+    assert.strictEqual(await page.textContent('#na-panel-h'), o.number);
+    assert.strictEqual(await page.isVisible('#tab-queue'), true, 'still on Production');
     // The screenshot is shown (fetched with the sign-in).
     await page.waitForFunction((id) => { const i = document.querySelector(`[data-dpay="${id}"] img[data-proof-src]`); return i && i.src && i.naturalWidth > 0; }, o.id, { timeout: 10000 });
     assert.match(await page.textContent(`[data-dpay="${o.id}"]`), /a transfer is waiting for your check/);

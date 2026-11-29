@@ -69,18 +69,24 @@ test('A1: the queue\'s Ship opens the order\'s shipping box; shipping with no tr
     await btn.waitFor();
     assert.match(await btn.textContent(), /courier and tracking/);
     await btn.click();
+    // (The order opens beside the list, on Production, with the cursor in "Courier": QA #67; it used to jump to All orders.)
+    await page.waitForSelector('#na-panel.na-panel-order');
     await page.waitForFunction((id) => document.activeElement && document.activeElement.id === `ship-courier-${id}`, o.id, { timeout: 10000 });
-    assert.strictEqual(await page.inputValue('#of-q'), o.number);
+    assert.strictEqual(await page.textContent('#na-panel-h'), o.number);
+    assert.strictEqual(await page.isVisible('#tab-queue'), true, 'still on Production');
     // Nothing shipped by that click.
     const fresh = (await asOwner('/api/admin/orders', 'GET')).orders.find((x) => x.id === o.id);
     assert.ok(fresh.items.every((it) => it.status === 'printed'), JSON.stringify(fresh.items.map((i) => i.status)));
-    // "Mark shipped" with no tracking number: asked; answered "no", nothing changes.
-    page.dismissNext = true;
-    await page.click(`[data-ship-shipped="${o.id}"]`);
-    await page.waitForTimeout(500);
-    assert.ok(page.dialogs.some((m) => /No tracking number yet/.test(m)), JSON.stringify(page.dialogs));
+    // "Mark shipped" with no tracking number: asked (in the page's own box, QA #67); answered "no", nothing changes.
+    await page.click(`#na-panel [data-ship-shipped="${o.id}"]`);
+    await page.waitForSelector('dialog.ask-form[open]');
+    assert.match(await page.textContent('dialog.ask-form h3'), /No tracking number yet/);
+    await page.click('dialog.ask-form [data-ask-close]');
+    await page.waitForSelector('dialog.ask-form', { state: 'detached' });
+    await page.waitForTimeout(300);
     const still = (await asOwner('/api/admin/orders', 'GET')).orders.find((x) => x.id === o.id);
     assert.ok(still.items.every((it) => it.status === 'printed'));
+    assert.deepStrictEqual(page.dialogs, [], 'no browser box');
     assert.deepStrictEqual(page.errors, []);
   } finally {
     await ctx.close();
@@ -99,6 +105,8 @@ test('faults: a cancelled order reads "Cancelled", its box has no ship buttons, 
     assert.ok(!/Ship\.Status|ship\.status/i.test(text), 'no raw key');
     assert.match(text, /Cancelled/);
     await page.click(`[data-ship-toggle="${o.id}"]`);
+    // (The order opens beside the list: QA #67.)
+    await page.waitForSelector(`#na-panel.na-panel-order [data-ship-box="${o.id}"]`);
     assert.strictEqual(await page.locator(`[data-ship-shipped="${o.id}"], [data-ship-delivered="${o.id}"], [data-ship-save="${o.id}"]`).count(), 0);
     assert.deepStrictEqual(page.errors, []);
   } finally {

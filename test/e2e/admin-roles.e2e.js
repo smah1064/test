@@ -201,25 +201,33 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     const who = await page.textContent('#admin-who');
     assert.match(who, lang === 'en' ? /Omar عمر.* · Operations/ : /Omar عمر.* · التشغيل/);
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'My requests' : 'طلباتي للموافقة');
-    // The queue: the item's details (payment) without an amount. (Everyone lands on Today now, QA #67.)
+    // The queue: the item's details without an amount. (Everyone lands on Today now, QA #67.)
     await openTab(page, 'queue');
     await page.waitForSelector('#stats .stat');
     const det = page.locator('#tab-queue [data-toggle-item]').first();
     assert.ok(await det.count(), 'an item waiting to print');
     await det.click();
-    await page.waitForSelector('#tab-queue .queue-details dl.spec');
-    assert.match(await page.textContent('#tab-queue .queue-details dl.spec'), lang === 'en' ? /Cash on delivery/ : /الدفع عند الاستلام/);
-    let text = await page.textContent('#tab-queue');
-    assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the queue');
+    // (The job's card beside the list, QA #67: what to make, without the payment line, owner's choice 29 Nov.)
+    await page.waitForSelector('#na-panel.na-panel-job .na-job-spec dl.spec');
+    let text = await page.textContent('#tab-queue') + await page.textContent('#na-panel');
+    assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the queue or the job card');
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: queue`);
     await shot(page, `ops-queue-${lang}-${width}`);
+    // How the order is paid, without an amount: the order's own box, opened from the card's «اعرض الطلب».
+    await page.click('#na-panel [data-show-order]');
+    await page.waitForSelector('#na-panel.na-panel-order .ship-pay');
+    assert.match(await page.textContent('#na-panel .ship-pay'), lang === 'en' ? /Cash on delivery/ : /الدفع عند الاستلام/);
+    assert.doesNotMatch(await page.textContent('#na-panel'), /EGP|ج\.م|NaN|undefined/, 'no amounts in the order');
+    await page.click('#na-panel [data-panel-close]');
+    await page.waitForSelector('#na-panel', { state: 'detached' });
     // Orders: no Total column, no invoice, no "Mark paid"; the shipping work is there.
     await openTab(page, 'orders', '#orders tr.order-row');
     assert.strictEqual(await page.isHidden('#orders-total-col'), true);
     assert.strictEqual(await page.locator('#orders tr.order-row').first().locator('td').count(), 5);
     await page.click('#orders [data-ship-toggle]');
     await page.waitForSelector('.ship-box');
-    text = await page.textContent('#tab-orders');
+    // (The order opens beside the list: QA #67.)
+    text = await page.textContent('#tab-orders') + await page.textContent('#na-panel');
     assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the orders');
     assert.strictEqual(await page.locator('.ship-box a[href^="/invoice"], .ship-box a[href^="/order"]').count(), 0, 'the invoice and the order page have the amounts');
     assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 0, 'no "Mark paid" without payments');
@@ -227,6 +235,9 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     assert.strictEqual(await page.isHidden('#notify-card'), true, 'the notifications setup is the owner\'s');
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: orders`);
     await shot(page, `ops-orders-${lang}-${width}`);
+    // (On a phone the order fills the screen: closed before going on.)
+    await page.click('#na-panel [data-panel-close]');
+    await page.waitForSelector('#na-panel', { state: 'detached' });
     await openTab(page, 'customers', '#cu-list .cu-row');
     text = await page.textContent('#cu-list');
     assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts for customers');
@@ -257,6 +268,9 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 1);
   assert.strictEqual(await page.locator('.ship-box [data-ship-save], .ship-box [data-ship-shipped], .ship-box [data-ship-delivered]').count(), 0);
   assert.strictEqual(await page.locator('.ship-box input[data-ship-field]:not([disabled])').count(), 0);
+  // (The order is open beside the list, over a dimmed page: closed before going on. QA #67.)
+  await page.click('#na-panel [data-panel-close]');
+  await page.waitForSelector('#na-panel', { state: 'detached' });
   // A new coupon: sent for approval, the form keeps what was typed, nothing red.
   await openTab(page, 'coupons');
   await page.fill('#cp-code', 'EID25');
