@@ -46,12 +46,12 @@
     // engraving goes on the clean plaque (Family Fanous: under the crescent and star; Arabesque: between its ornaments).
     'familyfanous:front': { ...P('familyfanous-front'), rect: { cx: 595, top: 497, w: 190 }, warp: 'flat', base: '#9c6a3a' },
     'arabesquelantern:front': { ...P('arabesquelantern-front'), rect: { cx: 570, top: 579, w: 200 }, warp: 'flat', base: '#9c6a3a' },
-    // Mashrabiya Lantern (a draft, 29 Nov 2026; concept photo): the name goes on the blank sage plaque, 44 × 30 mm. The panel is
+    // Mashrabiya Lantern (29 Nov 2026; concept photo): the name goes on the blank sage plaque, 44 × 30 mm. The panel is
     // turned a little (the plaque's lines slope about 3.5° up to the right); flat placement can't tilt, so the name sits level.
     'mashrabiyalantern:front': { ...P('mashrabiyalantern-front'), rect: { cx: 629, top: 739, w: 97 }, warp: 'flat', base: '#9caf88',
       // One photo per colour (29 Nov 2026): the gold base, crescent and candle glow keep their own colours.
       shots: { '#1b2a4a': S('mashrabiyalantern-front-navy'), '#6e2233': S('mashrabiyalantern-front-burgundy'), '#f2eee7': S('mashrabiyalantern-front-white') } },
-    // Mihrab Lantern (a draft, 29 Nov 2026; concept photo): the name goes on the blank panel of the warm white plaque, 70 × 16 mm.
+    // Mihrab Lantern (29 Nov 2026; concept photo): the name goes on the blank panel of the warm white plaque, 70 × 16 mm.
     // The panel's lines slope about 2.6° up to the right; flat placement can't tilt, so the name sits level.
     'mihrablantern:front': { ...P('mihrablantern-front'), rect: { cx: 602, top: 633.5, w: 237 }, warp: 'flat', base: '#f2eee7',
       shots: { '#232326': S('mihrablantern-front-black'), '#c4613c': S('mihrablantern-front-terracotta'), '#9caf88': S('mihrablantern-front-sage') } },

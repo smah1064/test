@@ -13,9 +13,9 @@ const forProduct = (product, aspect, color = 'wood') => (id, category, en, ar, i
 // Print areas (src/products.js): width / height.
 const fanous = forProduct('familyfanous', 110 / 76);
 const arch = forProduct('arabesquelantern', 84 / 25);
-// Mashrabiya Lantern (a draft, 29 Nov): the round plaque's name area, 44 × 30 mm; offered only on this lantern.
+// Mashrabiya Lantern (29 Nov): the round plaque's name area, 44 × 30 mm; offered only on this lantern.
 const mashrabiya = forProduct('mashrabiyalantern', 44 / 30, 'sage'); // (its one colour: painted sage green)
-// Mihrab Lantern (a draft, 29 Nov): the long plaque's name area, 70 × 16 mm, one line; offered only on this lantern.
+// Mihrab Lantern (29 Nov): the long plaque's name area, 70 × 16 mm, one line; offered only on this lantern.
 const mihrab = forProduct('mihrablantern', 70 / 16, 'white'); // (its one colour: warm white)
 
 const designs = [

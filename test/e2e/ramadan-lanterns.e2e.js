@@ -110,31 +110,29 @@ test('an Arabic and an English name through the cart; two names, two cart items'
   }
 });
 
-// ---------- Mashrabiya Lantern: a draft until the manager shows it (29 Nov 2026) ----------
-test('Mashrabiya Lantern as a draft: not listed, not for sale, its editor does not open it', { timeout: 90000 }, async () => {
-  assert.ok(!(await shopIds()).includes('mashrabiyalantern'), 'not in the shop list');
+// ---------- Mashrabiya Lantern: in the shop like the other lanterns (the owner, 29 Nov 2026; it was a draft first) ----------
+test('Mashrabiya Lantern is for sale: listed, its ready names listed, its editor opens it', { timeout: 90000 }, async () => {
+  assert.ok((await shopIds()).includes('mashrabiyalantern'), 'in the shop list');
   const name = await (await fetch(`${srv.base}/api/products/mashrabiyalantern/name`)).json();
-  assert.strictEqual(name.available, false);
-  assert.strictEqual(name.state, 'paused');
-  // Its ready names are not listed either.
+  assert.strictEqual(name.available, true);
+  assert.strictEqual(name.state, 'live');
+  // Its ready names are listed too.
   const lib = JSON.stringify(await (await fetch(`${srv.base}/api/library`)).json());
-  assert.ok(!lib.includes('lan-mash-'), 'ready names hidden while it is a draft');
+  assert.ok(lib.includes('lan-mash-'), 'ready names listed');
   const ctx = await newContext(browser);
   try {
     const page = await openEditor(ctx, srv.base, 'mashrabiyalantern');
-    assert.notStrictEqual(await page.evaluate(() => window.__editor.st.product.id), 'mashrabiyalantern', 'the editor does not open a draft for a customer');
-    assert.ok(!(await page.evaluate(() => window.__editor.st.product.colors.some((c) => c.id === 'sage'))));
+    assert.strictEqual(await page.evaluate(() => window.__editor.st.product.id), 'mashrabiyalantern', 'the editor opens it for a customer');
+    assert.ok(await page.evaluate(() => window.__editor.st.product.colors.some((c) => c.id === 'sage')));
   } finally {
     await ctx.close();
   }
 });
 
-test('Mashrabiya Lantern shown by the manager: opens, a ready name lands on the plaque, a too-long name is stopped', { timeout: 150000 }, async () => {
-  // The dashboard's "show" is this call: status live (the price is the shop's 650 until changed).
-  const shown = await put('mashrabiyalantern', { status: 'live' });
-  assert.strictEqual(shown.status, 200, await shown.text());
+test('Mashrabiya Lantern: opens, a ready name lands on the plaque, a too-long name is stopped', { timeout: 150000 }, async () => {
+  // (In the shop from the start; the price is the shop's 650 until changed.)
   const listed = (await (await fetch(`${srv.base}/api/products`)).json()).products.find((p) => p.id === 'mashrabiyalantern');
-  assert.ok(listed, 'listed once shown');
+  assert.ok(listed, 'listed');
   assert.strictEqual(listed.basePrice, 650);
   assert.deepStrictEqual(listed.name, { en: 'Mashrabiya Lantern', ar: 'فانوس المشربية' });
   const ctx = await newContext(browser);
@@ -200,31 +198,29 @@ test('Mashrabiya Lantern shown by the manager: opens, a ready name lands on the 
   }
 });
 
-// ---------- Mihrab Lantern: a draft until the manager shows it (29 Nov 2026) ----------
-test('Mihrab Lantern as a draft: not listed, not for sale, its editor does not open it', { timeout: 90000 }, async () => {
-  assert.ok(!(await shopIds()).includes('mihrablantern'), 'not in the shop list');
+// ---------- Mihrab Lantern: in the shop like the other lanterns (the owner, 29 Nov 2026; it was a draft first) ----------
+test('Mihrab Lantern is for sale: listed, its ready names listed, its editor opens it', { timeout: 90000 }, async () => {
+  assert.ok((await shopIds()).includes('mihrablantern'), 'in the shop list');
   const name = await (await fetch(`${srv.base}/api/products/mihrablantern/name`)).json();
-  assert.strictEqual(name.available, false);
-  assert.strictEqual(name.state, 'paused');
-  // Its ready names are not listed either.
+  assert.strictEqual(name.available, true);
+  assert.strictEqual(name.state, 'live');
+  // Its ready names are listed too.
   const lib = JSON.stringify(await (await fetch(`${srv.base}/api/library`)).json());
-  assert.ok(!lib.includes('lan-mihrab-'), 'ready names hidden while it is a draft');
+  assert.ok(lib.includes('lan-mihrab-'), 'ready names listed');
   const ctx = await newContext(browser);
   try {
     const page = await openEditor(ctx, srv.base, 'mihrablantern');
-    assert.notStrictEqual(await page.evaluate(() => window.__editor.st.product.id), 'mihrablantern', 'the editor does not open a draft for a customer');
-    assert.ok(!(await page.evaluate(() => window.__editor.st.product.colors.some((c) => c.id === 'white' && c.hex === '#f2eee7'))));
+    assert.strictEqual(await page.evaluate(() => window.__editor.st.product.id), 'mihrablantern', 'the editor opens it for a customer');
+    assert.ok(await page.evaluate(() => window.__editor.st.product.colors.some((c) => c.id === 'white' && c.hex === '#f2eee7')));
   } finally {
     await ctx.close();
   }
 });
 
-test('Mihrab Lantern shown by the manager: opens, a ready name lands on the plaque, a too-long name is stopped', { timeout: 150000 }, async () => {
-  // The dashboard's "show" is this call: status live (the price is the shop's 750 until changed).
-  const shown = await put('mihrablantern', { status: 'live' });
-  assert.strictEqual(shown.status, 200, await shown.text());
+test('Mihrab Lantern: opens, a ready name lands on the plaque, a too-long name is stopped', { timeout: 150000 }, async () => {
+  // (In the shop from the start; the price is the shop's 750 until changed.)
   const listed = (await (await fetch(`${srv.base}/api/products`)).json()).products.find((p) => p.id === 'mihrablantern');
-  assert.ok(listed, 'listed once shown');
+  assert.ok(listed, 'listed');
   assert.strictEqual(listed.basePrice, 750);
   assert.deepStrictEqual(listed.name, { en: 'Mihrab Lantern', ar: 'فانوس المحراب' });
   const ctx = await newContext(browser);
@@ -329,8 +325,6 @@ const editorPixels = (page, points) => page.evaluate((pts) => {
 
 for (const [id, spec] of Object.entries(SHOT_SPECS)) {
   test(`${id}: each colour shows its own photo, the gold / silver parts keep their colour, the name stays on the plaque`, { timeout: 180000 }, async () => {
-    // (Shown by the manager in the cases above; the call is repeated so this case stands alone.)
-    assert.strictEqual((await put(id, { status: 'live' })).status, 200);
     const ctx = await newContext(browser);
     try {
       const page = await openEditor(ctx, srv.base, id, `&library=${spec.library}`);

@@ -3271,16 +3271,15 @@ PRODUCTS.push(
     laser: { kind: 'engrave', cut: null },
     nameplate: { lines: 1, fitText: true },
   },
-  // Mashrabiya Lantern (a third lantern, 29 Nov 2026): a DRAFT (`status: 'hidden'`), not shown or sold until the manager
-  // shows it in the dashboard (admin → Products → Show). The price is the shop's proposal (the owner changes it in admin →
-  // Prices). The photos (public/img/lifestyle/ and public/mockups/photos/) are concept pictures: replace them with a photo
-  // of the real piece before it is shown. It has no 3D file (`no3d`), like the other two while their 3D tab is off.
+  // Mashrabiya Lantern (a third lantern, 29 Nov 2026): in the shop like the other two lanterns (the owner, 29 Nov; it was a
+  // draft first). The price is the shop's proposal (the owner changes it in admin → Prices). The photos (public/img/lifestyle/
+  // and public/mockups/photos/) are concept pictures: replace them with a photo of the real piece once the workshop has made
+  // one. It has no 3D file (`no3d`), like the other two while their 3D tab is off.
   // The name area is the blank part of the scalloped plaque: 44 × 30 mm.
 // Colours: on the dark ones (navy, burgundy, black) the engraved name is filled with gold paint so it reads (`ink` gold); every colour has its own photo (`shots` in public/js/photo-mockups.js), as the photo is not recoloured.
   {
     id: 'mashrabiyalantern',
     category: 'laser',
-    status: 'hidden',
     name: t('Mashrabiya Lantern', 'فانوس المشربية'),
     description: t('A tall slim square wooden lantern painted sage green, with fine lattice (mashrabiya) walls, a gold base, a small dome with a gold crescent, a tassel with two wooden beads and a warm LED light. On the front, a scalloped plaque with a gold rim carries your name, engraved in Arabic or English on one or two lines.', 'فانوس خشب مربع وطويل ورفيع مدهون أخضر هادي، بجوانب مشربية رفيعة وقاعدة دهبي وقبة صغيرة عليها هلال دهبي وشرابة بخرزتين خشب وإضاءة LED دافية. في الواجهة لوحة بحواف متموجة وإطار دهبي محفور عليها اسمك، عربي أو إنجليزي، على سطر أو سطرين.'),
     basePrice: 650,
@@ -3313,15 +3312,15 @@ PRODUCTS.push(
     laser: { kind: 'engrave', cut: null },
     nameplate: { lines: 2, fitText: true },
   },
-  // Mihrab Lantern (a fourth lantern, 29 Nov 2026): a DRAFT (`status: 'hidden'`), like the Mashrabiya Lantern. The price is the
-  // shop's proposal (changed in admin → Prices). The photos are concept pictures: replace them with a photo of the real piece
-  // before it is shown. The ball on the roof is CNC-carved or bought (it is not laser-cut). No 3D file (`no3d`).
+  // Mihrab Lantern (a fourth lantern, 29 Nov 2026): in the shop like the other lanterns (the owner, 29 Nov; it was a draft
+  // first). The price is the shop's proposal (changed in admin → Prices). The photos are concept pictures: replace them with a
+  // photo of the real piece once the workshop has made one. The ball on the roof is CNC-carved or bought (it is not
+  // laser-cut). No 3D file (`no3d`).
   // The name area is the blank part of the long plaque above the front arch: 70 × 16 mm.
 // Colours: on the dark ones (navy, burgundy, black) the engraved name is filled with gold paint so it reads (`ink` gold); every colour has its own photo (`shots` in public/js/photo-mockups.js), as the photo is not recoloured.
   {
     id: 'mihrablantern',
     category: 'laser',
-    status: 'hidden',
     name: t('Mihrab Lantern', 'فانوس المحراب'),
     description: t('A wide square wooden lantern painted warm white, with an arch on each side and star lattice round it, two small mosque shapes and a carved wooden ball on its roof under a silver crescent and star, a tassel, and a warm LED candle inside. Above the front arch, a plaque carries your name or your family name, engraved in Arabic or English on one line.', 'فانوس خشب مربع وعريض مدهون أبيض دافي، بقوس في كل جنب وزخارف نجوم حواليه، وعلى السقف شكلين مساجد صغيرين وكرة خشب محفورة عليها هلال ونجمة فضي، وشرابة وشمعة LED دافية جواه. فوق القوس اللي في الواجهة لوحة محفور عليها اسمك أو اسم عيلتك، عربي أو إنجليزي، على سطر واحد.'),
     basePrice: 750,
@@ -3642,7 +3641,7 @@ const PRODUCTION = {
   // The 3D tab is off for now (owner, 28 Nov: "disable it, will take about that later"); remove no3d to show it.
   familyfanous: { process: 'engrave', safeIn: 0.08, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true, lantern: { data: '/mockups/lanterns/familyfanous.json' } } },
   arabesquelantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true, lantern: { data: '/mockups/lanterns/arabesquelantern.json' } } },
-  // (A draft with no 3D file yet: `no3d` keeps the 3D tab off, so nothing reads `lantern.data`.)
+  // (No 3D file yet for the two new lanterns: `no3d` keeps the 3D tab off, so nothing reads `lantern.data`.)
   mashrabiyalantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true } },
   mihrablantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true } },
   // UV DTF cup wraps (clear film, cut to each glass) and the plain glasses they go on: turned from each glass's profile.
@@ -3738,7 +3737,7 @@ for (const id of ['tablecloth', 'prayermat', 'mousepad', 'deskmat', 'coasters'])
 // mention it in their description. The words are the search's own names (SAME in the search kit), so one word finds
 // the product in both languages («فانوس», «رمضان», "ramadan"). To tag a product, add its id here.
 const MADE_FOR = {
-  ramadan: ['familyfanous', 'arabesquelantern', 'mashrabiyalantern', 'mihrablantern', 'ramadanlight', 'ramadandecor', 'tablecloth'],
+  ramadan: ['familyfanous', 'arabesquelantern', 'ramadanlight', 'ramadandecor', 'tablecloth', 'mashrabiyalantern', 'mihrablantern'],
   eid: ['eidenvelopes'],
   newyear: ['calendar', 'deskcalendar'],
   school: ['namelabels', 'pencilcase', 'lunchbag', 'notebook', 'stickersheet', 'uvdtf'],

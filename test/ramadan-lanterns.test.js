@@ -68,8 +68,8 @@ test('ready names: Arabic and English on each lantern, offered only there, the s
   assert.ok(designs.some((d) => d.product === 'arabesquelantern' && d.items[0].text === 'لارا'));
 });
 
-// ---------- Mashrabiya Lantern: a third lantern, a draft (29 Nov 2026) ----------
-test('Mashrabiya Lantern: a draft, priced, one size, sage green, made to order', () => {
+// ---------- Mashrabiya Lantern: a third lantern (29 Nov 2026) ----------
+test('Mashrabiya Lantern: in the shop, priced, one size, four colours, made to order', () => {
   const p = byId('mashrabiyalantern');
   assert.deepStrictEqual(p.name, { en: 'Mashrabiya Lantern', ar: 'فانوس المشربية' });
   assert.strictEqual(p.category, 'laser');
@@ -77,11 +77,10 @@ test('Mashrabiya Lantern: a draft, priced, one size, sage green, made to order',
   assert.strictEqual(p.stock, undefined, 'made to order');
   assert.deepStrictEqual(p.sizes.map((z) => [z.id, z.label.en]), [['30', '30 cm tall, LED included']]);
   assert.deepStrictEqual(p.colors.map((c) => [c.id, c.hex]), [['sage', '#9caf88'], ['navy', '#1b2a4a'], ['burgundy', '#6e2233'], ['white', '#f2eee7']]);
-  // A draft: not shown or sold until the manager shows it.
-  assert.strictEqual(p.status, 'hidden');
-  assert.strictEqual(catalog.visible(p), false);
-  assert.strictEqual(catalog.visible({ ...p, status: 'live' }), true, 'shown once the manager makes it live');
-  assert.deepStrictEqual(catalog.shopState(p), { state: 'paused' });
+  // In the shop like the other two lanterns (the owner, 29 Nov: it was a draft first).
+  assert.strictEqual(p.status, undefined);
+  assert.strictEqual(catalog.visible(p), true);
+  assert.deepStrictEqual(catalog.shopState(p), { state: 'live' });
   assert.ok(!/cash|الدفع|عند الاستلام/i.test(JSON.stringify(p.description)), 'no payment words');
   assert.strictEqual(getProduct('mashrabiyalantern').process, 'engrave');
   assert.deepStrictEqual(getProduct('mashrabiyalantern').model, { type: 'lantern', material: 'laser', no3d: true });
@@ -127,8 +126,8 @@ test('Mashrabiya Lantern: ready names in Arabic and English, only on this lanter
   assert.ok(designs.filter((d) => d.product !== 'mashrabiyalantern').every((d) => !d.products.includes('mashrabiyalantern')));
 });
 
-// ---------- Mihrab Lantern: a fourth lantern, a draft (29 Nov 2026) ----------
-test('Mihrab Lantern: a draft, priced, one size, warm white, made to order', () => {
+// ---------- Mihrab Lantern: a fourth lantern (29 Nov 2026) ----------
+test('Mihrab Lantern: in the shop, priced, one size, four colours, made to order', () => {
   const p = byId('mihrablantern');
   assert.deepStrictEqual(p.name, { en: 'Mihrab Lantern', ar: 'فانوس المحراب' });
   assert.strictEqual(p.category, 'laser');
@@ -136,11 +135,10 @@ test('Mihrab Lantern: a draft, priced, one size, warm white, made to order', () 
   assert.strictEqual(p.stock, undefined, 'made to order');
   assert.deepStrictEqual(p.sizes.map((z) => [z.id, z.label.en]), [['30', '30 cm tall, LED included']]);
   assert.deepStrictEqual(p.colors.map((c) => [c.id, c.hex]), [['white', '#f2eee7'], ['black', '#232326'], ['terracotta', '#c4613c'], ['sage', '#9caf88']]);
-  // A draft: not shown or sold until the manager shows it.
-  assert.strictEqual(p.status, 'hidden');
-  assert.strictEqual(catalog.visible(p), false);
-  assert.strictEqual(catalog.visible({ ...p, status: 'live' }), true, 'shown once the manager makes it live');
-  assert.deepStrictEqual(catalog.shopState(p), { state: 'paused' });
+  // In the shop like the other two lanterns (the owner, 29 Nov: it was a draft first).
+  assert.strictEqual(p.status, undefined);
+  assert.strictEqual(catalog.visible(p), true);
+  assert.deepStrictEqual(catalog.shopState(p), { state: 'live' });
   assert.ok(!/cash|الدفع|عند الاستلام/i.test(JSON.stringify(p.description)), 'no payment words');
   assert.strictEqual(getProduct('mihrablantern').process, 'engrave');
   assert.deepStrictEqual(getProduct('mihrablantern').model, { type: 'lantern', material: 'laser', no3d: true });
@@ -190,14 +188,14 @@ test('Mihrab Lantern: ready names in Arabic and English, one line, only on this 
   assert.ok(designs.filter((d) => d.product !== 'mihrablantern').every((d) => !d.products.includes('mihrablantern')));
 });
 
-// ---------- One real photo per colour for the two draft lanterns (29 Nov 2026) ----------
+// ---------- One real photo per colour for the two new lanterns (29 Nov 2026) ----------
 const photos = (() => {
   const window = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'photo-mockups.js'), 'utf8'), { window, document: {}, Image: function () {} });
   return window.POD_PHOTOS;
 })();
 
-test('the two draft lanterns: four colours each, every colour but the first has its own photo and shot', () => {
+test('the two new lanterns: four colours each, every colour but the first has its own photo and shot', () => {
   const want = {
     mashrabiyalantern: [['sage', '#9caf88', '#33412c'], ['navy', '#1b2a4a', '#d9b45f'], ['burgundy', '#6e2233', '#d9b45f'], ['white', '#f2eee7', '#4e3220']],
     mihrablantern: [['white', '#f2eee7', '#4e3220'], ['black', '#232326', '#d9b45f'], ['terracotta', '#c4613c', '#4a1f10'], ['sage', '#9caf88', '#33412c']],
@@ -205,7 +203,6 @@ test('the two draft lanterns: four colours each, every colour but the first has 
   for (const [id, cols] of Object.entries(want)) {
     const p = byId(id);
     assert.deepStrictEqual(p.colors.map((c) => [c.id, c.hex, c.ink]), cols, id);
-    assert.strictEqual(p.status, 'hidden', `${id}: still a draft`);
     const cfg = photos[`${id}:front`];
     assert.strictEqual(cfg.base, p.colors[0].hex, `${id}: the main photo is in the first colour`);
     for (const c of p.colors.slice(1)) {
