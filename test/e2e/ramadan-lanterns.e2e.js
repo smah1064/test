@@ -290,3 +290,99 @@ test('Mihrab Lantern shown by the manager: opens, a ready name lands on the plaq
     await ctx.close();
   }
 });
+
+// ---------- One real photo per colour for the two draft lanterns (29 Nov 2026) ----------
+// Points are in photo pixels (1000 px wide): a plain painted area, and the parts that keep their own material colour.
+const SHOT_SPECS = {
+  mashrabiyalantern: {
+    library: 'lan-mash-family-ar',
+    name: 'منصور',
+    paint: [500, 340], // the painted dome
+    colours: [['sage', '#9caf88'], ['navy', '#1b2a4a'], ['burgundy', '#6e2233'], ['white', '#f2eee7']],
+    // The gold base: warm and clearly yellow-orange (red well above blue), whatever the paint.
+    material: [{ at: [500, 1145], ok: ([r, g, b]) => r > g && g > b && r - b > 60, what: 'gold base' }],
+  },
+  mihrablantern: {
+    library: 'lan-mihrab-family-ar',
+    name: 'عيلة منصور',
+    paint: [600, 555], // the painted roof slab
+    colours: [['white', '#f2eee7'], ['black', '#232326'], ['terracotta', '#c4613c'], ['sage', '#9caf88']],
+    material: [
+      { at: [445, 130], ok: ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b) < 25 && r > 200, what: 'silver crescent' },
+      { at: [803, 597], ok: ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b) < 35 && r > 100, what: 'grey tassel bead' },
+    ],
+  },
+};
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+/** The picture the editor shows behind the design, read at photo points (the render's own canvas). */
+const editorPixels = (page, points) => page.evaluate((pts) => {
+  const el = window.__editor.canvas.backgroundImage.getElement();
+  const cx = el.getContext('2d');
+  return pts.map(([x, y]) => {
+    const d = cx.getImageData(x - 2, y - 2, 5, 5).data;
+    const m = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k] / 25;
+    return m.map(Math.round);
+  });
+}, points);
+
+for (const [id, spec] of Object.entries(SHOT_SPECS)) {
+  test(`${id}: each colour shows its own photo, the gold / silver parts keep their colour, the name stays on the plaque`, { timeout: 180000 }, async () => {
+    // (Shown by the manager in the cases above; the call is repeated so this case stands alone.)
+    assert.strictEqual((await put(id, { status: 'live' })).status, 200);
+    const ctx = await newContext(browser);
+    try {
+      const page = await openEditor(ctx, srv.base, id, `&library=${spec.library}`);
+      await page.waitForFunction((n) => window.__editor.canvas.getObjects().some((o) => o.text === n), spec.name, { timeout: 30000 });
+      assert.deepStrictEqual(await page.evaluate(() => window.__editor.st.product.colors.map((c) => c.id)), spec.colours.map((c) => c[0]), 'four colours in the editor');
+      const seen = {};
+      for (const [colour, hex] of spec.colours) {
+        if (await page.evaluate((c) => window.__editor.st.colorId !== c, colour)) {
+          await page.evaluate(() => { window.__prevBg = window.__editor.canvas.backgroundImage && window.__editor.canvas.backgroundImage.getElement(); });
+          await page.click(`#swatches [data-color="${colour}"]`);
+          await page.waitForFunction((c) => window.__editor.st.colorId === c && window.__editor.canvas.backgroundImage && window.__editor.canvas.backgroundImage.getElement() !== window.__prevBg, colour, { timeout: 30000 });
+        }
+        const [paint, ...rest] = await editorPixels(page, [spec.paint, ...spec.material.map((m) => m.at)]);
+        seen[colour] = paint;
+        // (a) the painted area is that colour's photo: near the colour (the lamp light and shading lift it), not the first colour's.
+        const want = hexRgb(hex);
+        assert.ok(paint.every((v, i) => Math.abs(v - want[i]) < 95), `${colour}: painted area ${paint} is close to ${hex}`);
+        if (colour !== spec.colours[0][0]) assert.ok(paint.some((v, i) => Math.abs(v - seen[spec.colours[0][0]][i]) > 25), `${colour}: not the first colour's photo`);
+        // (b) the gold / silver parts did not take the paint.
+        spec.material.forEach((m, i) => assert.ok(m.ok(rest[i]), `${colour}: ${m.what} keeps its colour (${rest[i]})`));
+        // (c) the ready name is still inside the plaque.
+        const inside = await page.evaluate(() => {
+          const { canvas, st } = window.__editor;
+          const a = st.product.sides[0].printArea;
+          const texts = canvas.getObjects().filter((o) => typeof o.text === 'string');
+          return texts.length > 0 && texts.every((o) => {
+            const b = o.getBoundingRect(true, true);
+            return b.left >= a.x - 1 && b.top >= a.y - 1 && b.left + b.width <= a.x + a.w + 1 && b.top + b.height <= a.y + a.h + 1;
+          });
+        });
+        assert.ok(inside, `${colour}: the name is inside the plaque`);
+      }
+      assert.deepStrictEqual(page.errors, []);
+
+      // The live preview, in the last (non-default) colour: its photo too.
+      const last = spec.colours[spec.colours.length - 1];
+      await page.click('#preview-open');
+      await page.waitForSelector('#pv-body canvas.pv-canvas', { timeout: 30000 });
+      await page.waitForTimeout(500);
+      const pv = await page.evaluate(([x, y]) => {
+        const c = document.querySelector('#pv-body canvas.pv-canvas');
+        const k = c.width / 1000;
+        const d = c.getContext('2d').getImageData(Math.round(x * k) - 2, Math.round(y * k) - 2, 5, 5).data;
+        const m = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) m[j] += d[i + j] / 25;
+        return m.map(Math.round);
+      }, spec.paint);
+      assert.ok(pv.every((v, i) => Math.abs(v - seen[last[0]][i]) < 12), `the preview shows the ${last[0]} photo (${pv} vs ${seen[last[0]]})`);
+      assert.ok(pv.some((v, i) => Math.abs(v - seen[spec.colours[0][0]][i]) > 25), 'not the first colour');
+      assert.deepStrictEqual(page.errors, []);
+    } finally {
+      await ctx.close();
+    }
+  });
+}

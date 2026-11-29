@@ -3276,6 +3276,7 @@ PRODUCTS.push(
   // Prices). The photos (public/img/lifestyle/ and public/mockups/photos/) are concept pictures: replace them with a photo
   // of the real piece before it is shown. It has no 3D file (`no3d`), like the other two while their 3D tab is off.
   // The name area is the blank part of the scalloped plaque: 44 × 30 mm.
+// Colours: on the dark ones (navy, burgundy, black) the engraved name is filled with gold paint so it reads (`ink` gold); every colour has its own photo (`shots` in public/js/photo-mockups.js), as the photo is not recoloured.
   {
     id: 'mashrabiyalantern',
     category: 'laser',
@@ -3284,20 +3285,25 @@ PRODUCTS.push(
     description: t('A tall slim square wooden lantern painted sage green, with fine lattice (mashrabiya) walls, a gold base, a small dome with a gold crescent, a tassel with two wooden beads and a warm LED light. On the front, a scalloped plaque with a gold rim carries your name, engraved in Arabic or English on one or two lines.', 'فانوس خشب مربع وطويل ورفيع مدهون أخضر هادي، بجوانب مشربية رفيعة وقاعدة دهبي وقبة صغيرة عليها هلال دهبي وشرابة بخرزتين خشب وإضاءة LED دافية. في الواجهة لوحة بحواف متموجة وإطار دهبي محفور عليها اسمك، عربي أو إنجليزي، على سطر أو سطرين.'),
     basePrice: 650,
     colorLabel: t('Finish', 'التشطيب'),
-    colors: [{ id: 'sage', name: t('Sage green with warm LED light', 'أخضر هادي بإضاءة LED دافية'), hex: '#9caf88', ink: '#33412c' }],
+    colors: [
+      { id: 'sage', name: t('Sage green with warm LED light', 'أخضر هادي بإضاءة LED دافية'), hex: '#9caf88', ink: '#33412c' },
+      { id: 'navy', name: t('Navy with warm LED light', 'كحلي بإضاءة LED دافية'), hex: '#1b2a4a', ink: '#d9b45f' },
+      { id: 'burgundy', name: t('Burgundy with warm LED light', 'نبيتي بإضاءة LED دافية'), hex: '#6e2233', ink: '#d9b45f' },
+      { id: 'white', name: t('Warm white with warm LED light', 'أبيض دافي بإضاءة LED دافية'), hex: '#f2eee7', ink: '#4e3220' },
+    ],
     sizes: LANTERN_SIZE,
     sides: [{
       id: 'front',
       name: t('Nameplate', 'لوحة الاسم'),
       svg: sv('<defs>' + LANTERN_GLOW + '<clipPath id="lc"><rect x="175" y="172" width="150" height="336"/></clipPath></defs>' + WALL('#f1ece4')
         + '<path d="M250 36 a26 26 0 1 0 24 38 a20 20 0 1 1 -24 -38 z" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/><rect x="248" y="84" width="4" height="16" fill="#c9a24a"/>'
-        + '<path d="M212 150 Q214 104 250 98 Q286 104 288 150 Z" fill="#9caf88" stroke="#6f8460" stroke-width="3"/>'
-        + '<rect x="204" y="148" width="92" height="12" rx="2" fill="#869a74"/><rect x="168" y="160" width="164" height="12" fill="#869a74"/>'
+        + '<path d="M212 150 Q214 104 250 98 Q286 104 288 150 Z" fill="{{C}}" stroke="{{L}}" stroke-width="3"/>'
+        + '<rect x="204" y="148" width="92" height="12" rx="2" fill="{{S}}"/><rect x="168" y="160" width="164" height="12" fill="{{S}}"/>'
         + '<rect x="175" y="172" width="150" height="336" fill="url(#lg)"/>'
-        + '<g clip-path="url(#lc)" stroke="#6f8460" stroke-width="3.5">' + Array.from({ length: 40 }, (_, i) => { const o = 18 * i - 150; return `<path d="M175 ${180 + o} l150 150 M175 ${180 + o + 150} l150 -150"/>`; }).join('') + '</g>'
-        + '<rect x="175" y="172" width="150" height="336" fill="none" stroke="#9caf88" stroke-width="10"/>'
-        + `<path d="${scallop(250, 340, 58, 14)}" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/><path d="${scallop(250, 340, 54, 14)}" fill="#9caf88"/>`
-        + '<path d="M168 164 q-18 16 -16 42" fill="none" stroke="#6f8460" stroke-width="2.5"/><circle cx="152" cy="214" r="6" fill="#e0c493"/><circle cx="152" cy="228" r="6" fill="#e0c493"/><path d="M146 236 h12 l8 58 h-28z" fill="#7f9370"/>'
+        + '<g clip-path="url(#lc)" stroke="{{L}}" stroke-width="3.5">' + Array.from({ length: 40 }, (_, i) => { const o = 18 * i - 150; return `<path d="M175 ${180 + o} l150 150 M175 ${180 + o + 150} l150 -150"/>`; }).join('') + '</g>'
+        + '<rect x="175" y="172" width="150" height="336" fill="none" stroke="{{C}}" stroke-width="10"/>'
+        + `<path d="${scallop(250, 340, 58, 14)}" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/><path d="${scallop(250, 340, 54, 14)}" fill="{{C}}"/>`
+        + '<path d="M168 164 q-18 16 -16 42" fill="none" stroke="{{L}}" stroke-width="2.5"/><circle cx="152" cy="214" r="6" fill="#e0c493"/><circle cx="152" cy="228" r="6" fill="#e0c493"/><path d="M146 236 h12 l8 58 h-28z" fill="{{S}}"/>'
         + '<rect x="160" y="508" width="180" height="26" rx="2" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/>'),
       // The blank name area of the plaque: 44 × 30 mm (2 units per mm).
       printArea: { x: 206, y: 310, w: 88, h: 60 },
@@ -3311,6 +3317,7 @@ PRODUCTS.push(
   // shop's proposal (changed in admin → Prices). The photos are concept pictures: replace them with a photo of the real piece
   // before it is shown. The ball on the roof is CNC-carved or bought (it is not laser-cut). No 3D file (`no3d`).
   // The name area is the blank part of the long plaque above the front arch: 70 × 16 mm.
+// Colours: on the dark ones (navy, burgundy, black) the engraved name is filled with gold paint so it reads (`ink` gold); every colour has its own photo (`shots` in public/js/photo-mockups.js), as the photo is not recoloured.
   {
     id: 'mihrablantern',
     category: 'laser',
@@ -3319,26 +3326,31 @@ PRODUCTS.push(
     description: t('A wide square wooden lantern painted warm white, with an arch on each side and star lattice round it, two small mosque shapes and a carved wooden ball on its roof under a silver crescent and star, a tassel, and a warm LED candle inside. Above the front arch, a plaque carries your name or your family name, engraved in Arabic or English on one line.', 'فانوس خشب مربع وعريض مدهون أبيض دافي، بقوس في كل جنب وزخارف نجوم حواليه، وعلى السقف شكلين مساجد صغيرين وكرة خشب محفورة عليها هلال ونجمة فضي، وشرابة وشمعة LED دافية جواه. فوق القوس اللي في الواجهة لوحة محفور عليها اسمك أو اسم عيلتك، عربي أو إنجليزي، على سطر واحد.'),
     basePrice: 750,
     colorLabel: t('Finish', 'التشطيب'),
-    colors: [{ id: 'white', name: t('Warm white with warm LED light', 'أبيض دافي بإضاءة LED دافية'), hex: '#f2eee7', ink: '#4e3220' }],
+    colors: [
+      { id: 'white', name: t('Warm white with warm LED light', 'أبيض دافي بإضاءة LED دافية'), hex: '#f2eee7', ink: '#4e3220' },
+      { id: 'black', name: t('Black with warm LED light', 'أسود بإضاءة LED دافية'), hex: '#232326', ink: '#d9b45f' },
+      { id: 'terracotta', name: t('Terracotta with warm LED light', 'طوبي بإضاءة LED دافية'), hex: '#c4613c', ink: '#4a1f10' },
+      { id: 'sage', name: t('Sage green with warm LED light', 'أخضر هادي بإضاءة LED دافية'), hex: '#9caf88', ink: '#33412c' },
+    ],
     sizes: LANTERN_SIZE,
     sides: [{
       id: 'front',
       name: t('Nameplate', 'لوحة الاسم'),
       svg: sv('<defs>' + LANTERN_GLOW + '</defs>' + WALL('#e9e3da')
         // The roof: two small mosque silhouettes, the ball with a silver crescent and star, a grey tassel at the right corner.
-        + '<path d="M128 226 Q130 196 150 172 Q170 196 172 226 Z" fill="#f2eee7" stroke="#cfc6b8" stroke-width="2.5"/><path d="M328 226 Q330 196 350 172 Q370 196 372 226 Z" fill="#f2eee7" stroke="#cfc6b8" stroke-width="2.5"/>'
-        + '<circle cx="250" cy="196" r="32" fill="#f2eee7" stroke="#cfc6b8" stroke-width="2.5"/><rect x="246" y="150" width="8" height="14" fill="#b8923c"/>'
+        + '<path d="M128 226 Q130 196 150 172 Q170 196 172 226 Z" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/><path d="M328 226 Q330 196 350 172 Q370 196 372 226 Z" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/>'
+        + '<circle cx="250" cy="196" r="32" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/><rect x="246" y="150" width="8" height="14" fill="#b8923c"/>'
         + '<path d="M250 100 a17 17 0 1 0 14 28 a13 13 0 1 1 -14 -28 z" fill="#c9ccd1" stroke="#a5a9b0" stroke-width="1.5"/><path d="M272 100 l2.5 6 6 .5 -4.5 4 1.5 6 -5.5 -3.5 -5.5 3.5 1.5 -6 -4.5 -4 6 -.5z" fill="#c9ccd1"/>'
-        + '<rect x="110" y="226" width="280" height="24" rx="3" fill="#f2eee7" stroke="#cfc6b8" stroke-width="2.5"/>'
+        + '<rect x="110" y="226" width="280" height="24" rx="3" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/>'
         + '<path d="M388 232 q8 6 6 18" fill="none" stroke="#9a9da4" stroke-width="2.5"/><circle cx="394" cy="256" r="6" fill="#9a9da4"/><path d="M388 262 h12 l6 70 h-24z" fill="#b4b7bd"/>'
         // The body: a wide low box, a pointed arch with the candle glow, star lattice round the arch.
-        + '<rect x="120" y="250" width="260" height="250" fill="#f2eee7" stroke="#cfc6b8" stroke-width="3"/>'
+        + '<rect x="120" y="250" width="260" height="250" fill="{{C}}" stroke="{{S}}" stroke-width="3"/>'
         + [140, 168].flatMap((x) => [326, 358, 390, 422, 454].map((y) => [x, y])).concat([332, 360].flatMap((x) => [326, 358, 390, 422, 454].map((y) => [x, y]))).map(([x, y]) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" fill="none" stroke="#cdbfa8" stroke-width="2.5"/><rect x="${x - 7}" y="${y - 7}" width="14" height="14" transform="rotate(45 ${x} ${y})" fill="none" stroke="#cdbfa8" stroke-width="2.5"/>`).join('')
-        + '<path d="M190 500 V404 Q190 342 250 312 Q310 342 310 404 V500 Z" fill="url(#lg)" stroke="#cfc6b8" stroke-width="4"/>'
+        + '<path d="M190 500 V404 Q190 342 250 312 Q310 342 310 404 V500 Z" fill="url(#lg)" stroke="{{S}}" stroke-width="4"/>'
         + '<rect x="236" y="450" width="28" height="50" rx="3" fill="#fbf1d2"/><path d="M250 424 q-9 14 0 24 q9 -10 0 -24z" fill="#ffd36a"/>'
         // The long plaque above the arch, with scalloped ends.
-        + '<path d="M165 258 H335 Q350 258 350 270 Q340 281 350 292 Q350 304 335 304 H165 Q150 304 150 292 Q160 281 150 270 Q150 258 165 258 Z" fill="#f2eee7" stroke="#a89a86" stroke-width="2"/>'
-        + '<rect x="100" y="500" width="300" height="16" rx="2" fill="#f2eee7" stroke="#cfc6b8" stroke-width="2.5"/><rect x="116" y="516" width="26" height="14" fill="#e6dfd3" stroke="#cfc6b8" stroke-width="2"/><rect x="358" y="516" width="26" height="14" fill="#e6dfd3" stroke="#cfc6b8" stroke-width="2"/>'),
+        + '<path d="M165 258 H335 Q350 258 350 270 Q340 281 350 292 Q350 304 335 304 H165 Q150 304 150 292 Q160 281 150 270 Q150 258 165 258 Z" fill="{{C}}" stroke="#a89a86" stroke-width="2"/>'
+        + '<rect x="100" y="500" width="300" height="16" rx="2" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/><rect x="116" y="516" width="26" height="14" fill="#e6dfd3" stroke="{{S}}" stroke-width="2"/><rect x="358" y="516" width="26" height="14" fill="#e6dfd3" stroke="{{S}}" stroke-width="2"/>'),
       // The blank name area of the plaque: 70 × 16 mm (2 units per mm).
       printArea: { x: 180, y: 265, w: 140, h: 32 },
       printWidthIn: cmIn(7),

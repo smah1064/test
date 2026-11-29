@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { PRODUCTS, getProduct } = require('../src/products');
 const catalog = require('../src/catalog');
 const { designs } = require('../src/library-packs/lanterns');
@@ -75,7 +76,7 @@ test('Mashrabiya Lantern: a draft, priced, one size, sage green, made to order',
   assert.strictEqual(p.basePrice, 650);
   assert.strictEqual(p.stock, undefined, 'made to order');
   assert.deepStrictEqual(p.sizes.map((z) => [z.id, z.label.en]), [['30', '30 cm tall, LED included']]);
-  assert.deepStrictEqual(p.colors.map((c) => [c.id, c.hex]), [['sage', '#9caf88']]);
+  assert.deepStrictEqual(p.colors.map((c) => [c.id, c.hex]), [['sage', '#9caf88'], ['navy', '#1b2a4a'], ['burgundy', '#6e2233'], ['white', '#f2eee7']]);
   // A draft: not shown or sold until the manager shows it.
   assert.strictEqual(p.status, 'hidden');
   assert.strictEqual(catalog.visible(p), false);
@@ -134,7 +135,7 @@ test('Mihrab Lantern: a draft, priced, one size, warm white, made to order', () 
   assert.strictEqual(p.basePrice, 750);
   assert.strictEqual(p.stock, undefined, 'made to order');
   assert.deepStrictEqual(p.sizes.map((z) => [z.id, z.label.en]), [['30', '30 cm tall, LED included']]);
-  assert.deepStrictEqual(p.colors.map((c) => [c.id, c.hex]), [['white', '#f2eee7']]);
+  assert.deepStrictEqual(p.colors.map((c) => [c.id, c.hex]), [['white', '#f2eee7'], ['black', '#232326'], ['terracotta', '#c4613c'], ['sage', '#9caf88']]);
   // A draft: not shown or sold until the manager shows it.
   assert.strictEqual(p.status, 'hidden');
   assert.strictEqual(catalog.visible(p), false);
@@ -187,4 +188,45 @@ test('Mihrab Lantern: ready names in Arabic and English, one line, only on this 
   assert.strictEqual(part('عيلة منصور'), 'منصور');
   assert.strictEqual(part('The Mansours'), 'Mansours');
   assert.ok(designs.filter((d) => d.product !== 'mihrablantern').every((d) => !d.products.includes('mihrablantern')));
+});
+
+// ---------- One real photo per colour for the two draft lanterns (29 Nov 2026) ----------
+const photos = (() => {
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'photo-mockups.js'), 'utf8'), { window, document: {}, Image: function () {} });
+  return window.POD_PHOTOS;
+})();
+
+test('the two draft lanterns: four colours each, every colour but the first has its own photo and shot', () => {
+  const want = {
+    mashrabiyalantern: [['sage', '#9caf88', '#33412c'], ['navy', '#1b2a4a', '#d9b45f'], ['burgundy', '#6e2233', '#d9b45f'], ['white', '#f2eee7', '#4e3220']],
+    mihrablantern: [['white', '#f2eee7', '#4e3220'], ['black', '#232326', '#d9b45f'], ['terracotta', '#c4613c', '#4a1f10'], ['sage', '#9caf88', '#33412c']],
+  };
+  for (const [id, cols] of Object.entries(want)) {
+    const p = byId(id);
+    assert.deepStrictEqual(p.colors.map((c) => [c.id, c.hex, c.ink]), cols, id);
+    assert.strictEqual(p.status, 'hidden', `${id}: still a draft`);
+    const cfg = photos[`${id}:front`];
+    assert.strictEqual(cfg.base, p.colors[0].hex, `${id}: the main photo is in the first colour`);
+    for (const c of p.colors.slice(1)) {
+      assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'mockups', 'photos', `${id}-front-${c.id}.webp`)), `${id}-${c.id} photo`);
+      assert.ok(cfg.shots[c.hex], `${id}: a shot for ${c.hex}`);
+      assert.strictEqual(cfg.shots[c.hex].src, `/mockups/photos/${id}-front-${c.id}.webp`);
+    }
+    assert.deepStrictEqual(Object.keys(cfg.shots).sort(), p.colors.slice(1).map((c) => c.hex).sort(), `${id}: no stray shots`);
+    // The ready names open in the first colour.
+    assert.ok(designs.filter((d) => d.product === id).every((d) => d.color === p.colors[0].id));
+  }
+});
+
+test('POD_PHOTOS.shotFor: a colour with a shot gets its photo as it is; anything else gets the config unchanged', () => {
+  const { shotFor } = photos;
+  const cfg = { src: '/a.webp', mask: '/a-mask.png', rect: { cx: 1, top: 2, w: 3 }, warp: 'flat', base: '#9caf88', shots: { '#1b2a4a': { src: '/n.webp' }, '#6e2233': { src: '/b.webp', mask: '/b-mask.png' } } };
+  assert.deepStrictEqual({ ...shotFor(cfg, '#1b2a4a') }, { ...cfg, src: '/n.webp', base: '#1b2a4a' });
+  assert.deepStrictEqual({ ...shotFor(cfg, '#6E2233') }, { ...cfg, src: '/b.webp', mask: '/b-mask.png', base: '#6e2233' }, 'upper case hex, own mask');
+  assert.strictEqual(shotFor(cfg, '#ffffff'), cfg, 'no shot for this colour');
+  assert.strictEqual(shotFor(cfg, undefined), cfg);
+  const plain = { src: '/p.webp', mask: '/p-mask.png', rect: { cx: 1, top: 2, w: 3 } };
+  assert.strictEqual(shotFor(plain, '#1b2a4a'), plain, 'no shots at all');
+  assert.strictEqual(shotFor(null, '#1b2a4a'), null);
 });
