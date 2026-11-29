@@ -13,4 +13,4 @@ Owner's decisions (29 Nov): send items 1–5 to the main chat: yes. Statement co
 2. Supplier statement: «علينا (مدين)» / «دفعنا (دائن)» read the other way round in the shop's books → drop the brackets.
 3. Cash book: a movement sent for Management's approval isn't shown → grey row «مستني موافقة الإدارة» (picture 3).
 4. Finance's phone bar: Today, Orders, Accounts, «الخزنة والبنوك», More.
-5. Wording: «جزء دلوقتي» date → «والباقي لحد»; «دخل تاني» vs «إيداع تاني»; the not-counted note once; the limit line.
+5. Wording: «جزء دلوقتي»: before an amount is typed its date has no label (after, it reads «والباقي … آجل لـ») → show «والباقي آجل لـ» from the start; «دخل تاني» vs «إيداع تاني»; the not-counted note once; the limit line.
