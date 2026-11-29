@@ -120,12 +120,17 @@
   // with a prepay wording ('key.prepay' next to 'key' in i18n.js) shows that one instead: no page promises cash
   // on delivery. Otherwise every text is as it always was.
   let prepayOnly = false;
+  let ways = {};
   const payment = {
     get prepayOnly() {
       return prepayOnly;
     },
+    /** Paying in advance: a transfer can be made (the shop saved its details), and online (not yet: QA #30). */
+    get transfer() { return ways.transfer; },
+    get online() { return ways.online; },
     /** From the server's `payment` ({ prepayOnly }): the texts already on the page that change, change. */
     set(info) {
+      ways = { transfer: info && info.transfer, online: info && info.online };
       const next = Boolean(info && info.prepayOnly);
       if (next === prepayOnly) return;
       prepayOnly = next;

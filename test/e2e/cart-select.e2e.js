@@ -43,7 +43,7 @@ async function openCart(ctx, base, items) {
   await page.goto(`${base}/cart`);
   await page.evaluate((list) => POD.setCart(list), items);
   await page.goto(`${base}/cart`);
-  await page.waitForFunction((n) => document.querySelectorAll('[data-proof-for] .proof-short').length === n, items.length, { timeout: 60000 });
+  await page.waitForFunction((n) => document.querySelectorAll('[data-proof-for] .proof-line').length === n, items.length, { timeout: 60000 });
   return { page, errors };
 }
 async function fillDetails(page) {

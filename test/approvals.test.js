@@ -235,7 +235,7 @@ test('the customer can turn down a new proof with a comment', async () => {
   assert.strictEqual(noBody.editable, true);
   assert.ok(!('key' in noBody));
   // …and the customer's own edit link for this item (the proof page sends them straight to the editor with it).
-  assert.match(noBody.reviseLink, /^\/editor\?design=[\w-]+&revise=[\w.-]+&rt=[\w-]+$/);
+  assert.match(noBody.reviseLink, /^\/editor\?design=[\w-]+&revise=[\w.-]+&rt=[\w-]+&lang=en$/); // (an English order: in English, QA #18)
   const item = (await (await fetch(`${base}/api/orders/${o.id}?k=${o.key}`)).json()).items[0];
   assert.strictEqual(item.approval, null);
   assert.strictEqual(item.approvals.at(-1).note, 'Please keep the red colour');
@@ -313,11 +313,11 @@ test('a customer with no email gets the shop\'s edit link by WhatsApp: it opens 
   assert.strictEqual(rv.reviseLink, null);
   assert.strictEqual((await adminJson(`/api/admin/items/${it.id}/review`, { action: 'changes', note: 'Make the text darker.' })).status, 200);
   rv = (await (await admin('/api/admin/review')).json()).items.find((x) => x.id === it.id);
-  assert.match(rv.reviseLink, new RegExp(`^/editor\\?design=${d.id}&revise=${o.id}\\.${it.id}&rt=[A-Za-z0-9_-]{24}$`));
+  assert.match(rv.reviseLink, new RegExp(`^/editor\\?design=${d.id}&revise=${o.id}\\.${it.id}&rt=[A-Za-z0-9_-]{24}&lang=en$`)); // (QA #18)
   const rt = new URL(rv.reviseLink, base).searchParams.get('rt');
   // The editor asks whether it still waits for changes, and the shop's note: with the link alone.
   const state = await (await fetch(`${base}/api/orders/${o.id}/items/${it.id}/revise`, { headers: { 'x-revise-token': rt } })).json();
-  assert.deepStrictEqual(state, { status: 'changes_requested', note: 'Make the text darker.', by: 'shop' });
+  assert.deepStrictEqual(state, { status: 'changes_requested', note: 'Make the text darker.', by: 'shop', number: o.number }); // (the number, said after sending: QA #51)
   // The link opens neither the order page nor another item, and a wrong link nothing.
   assert.strictEqual((await fetch(`${base}/api/orders/${o.id}`, { headers: { 'x-revise-token': rt } })).status, 403);
   assert.strictEqual((await fetch(`${base}/api/orders/${o.id}/items/${it.id}/revise`, { headers: { 'x-revise-token': 'A'.repeat(24) } })).status, 403);

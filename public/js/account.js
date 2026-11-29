@@ -400,6 +400,28 @@
     });
   });
 
+  /**
+   * "Your wallet" above the account's tabs, while paying in advance: the balance, that it comes off the next order by
+   * itself, and where each amount came from (owner's approved screen, 28 Nov: QA #30). Hidden while it is empty.
+   */
+  let wallet = null;
+  async function loadWallet() {
+    if (!POD.payment.prepayOnly) { $('acct-wallet').hidden = true; return; }
+    try { wallet = await POD.api('/api/account/wallet'); } catch (e) { wallet = null; }
+    renderWallet();
+  }
+  function renderWallet() {
+    const box = $('acct-wallet');
+    if (!wallet || !(wallet.balance > 0 || (wallet.entries || []).length)) { box.hidden = true; box.innerHTML = ''; return; }
+    const why = (e) => t('wallet.why.' + (e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' });
+    box.hidden = false;
+    box.innerHTML = `<h2>${esc(t('wallet.title'))}</h2>
+      <p class="wallet-balance">${esc(POD.money(wallet.balance || 0))}</p>
+      <p class="muted">${esc(t('wallet.help'))}</p>
+      <ul class="wallet-lines">${(wallet.entries || []).slice(0, 10).map((e) => `<li><span>${esc(why(e))}<br><span class="muted small">${esc(POD.date(e.at))}</span></span><b class="${e.amount < 0 ? 'neg' : 'pos'}">${e.amount < 0 ? '−' : '+'} ${esc(POD.money(Math.abs(e.amount)))}</b></li>`).join('')}</ul>`;
+  }
+  document.addEventListener('pod:paymentchange', () => { if (me) loadWallet(); });
+
   /** keepTyped: only the words change (a language switch); what is typed in the profile form stays. */
   function render({ keepTyped = false } = {}) {
     // A reset link opens the "choose a new password" form, also when someone is already
@@ -407,6 +429,7 @@
     const resetting = Boolean(params.get('reset'));
     $('acct-out').hidden = Boolean(me) && !resetting;
     $('acct-in').hidden = !me || resetting;
+    if (me && !resetting) loadWallet();
     renderSocial();
     // Signed in: no "sign in / create an account" choices around the reset form.
     document.querySelector('#acct-out .acct-tabs').hidden = Boolean(me && resetting);

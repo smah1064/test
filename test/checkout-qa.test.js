@@ -14,13 +14,17 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8'
 /** A small stand-in for common.js's POD: t / tr / esc / money / num in one language. */
 function fakePod(strings, lang) {
   const digits = (s) => (lang === 'ar' ? String(s).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(s));
+  const t = (key, params) => {
+    const pair = strings[key];
+    if (!pair) return key;
+    return pair[lang === 'ar' ? 1 : 0].replace(/\{(\w+)\}/g, (_, k) => (params && params[k] != null ? params[k] : ''));
+  };
   return {
     lang,
-    t: (key, params) => {
-      const pair = strings[key];
-      if (!pair) return key;
-      return pair[lang === 'ar' ? 1 : 0].replace(/\{(\w+)\}/g, (_, k) => (params && params[k] != null ? params[k] : ''));
-    },
+    t,
+    // (Made wording per order, as common.js: an engraved or CNC piece says "made". QA #4.)
+    isMade: (x) => ['engrave', 'lasercut', 'cnc'].includes(typeof x === 'string' ? x : (x && x.process) || ''),
+    tMade: (key, params, made) => (made && strings[key + '.make'] ? t(key + '.make', params) : t(key, params)),
     tr: (v) => (v && typeof v === 'object' ? v[lang] || v.en || '' : v == null ? '' : String(v)),
     esc: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
     money: (n) => digits(`EGP ${n}`),

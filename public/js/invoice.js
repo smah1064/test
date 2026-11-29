@@ -237,7 +237,7 @@
           </div>
         </div>
 
-        <p class="inv-thanks">${esc(t('invoice.thanks'))}</p>
+        <p class="inv-thanks">${esc(POD.tMade('invoice.thanks', {}, (o.items || []).some((it) => POD.isMade(it))))}</p>
         <p class="inv-foot">${esc(tr(shop.name))}${site ? ` · ${ltr(site)}` : ''}</p>
       </article>`;
   }

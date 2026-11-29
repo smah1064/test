@@ -22,7 +22,7 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <script>(function(){var l;try{l=localStorage.getItem('pod-lang')}catch(e){}l=l==='en'?'en':'ar';var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr'})()</script>
+  <script>(function(){var l;try{l=localStorage.getItem('pod-lang')||new URLSearchParams(location.search).get('lang')}catch(e){}l=l==='en'?'en':'ar';var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr'})()</script>
   <!-- Editor redesign stage 4: the phone tools just above the price bar. Off until checked on real Android phones (on
        23 Nov some drew the page behind their own navigation bar and hid a bottom tool row): ?tools=bottom turns it on
        on this phone, ?tools=top turns it off. -->

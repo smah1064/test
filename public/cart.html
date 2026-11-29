@@ -89,6 +89,18 @@
     .item-head h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     .item-head .price { margin-inline-start: auto; text-align: end; white-space: nowrap; }
     #items .cart-item .actions { align-items: center; }
+    /* "Edit design · Remove · Share · ⋯" on one line across the item, under its picture and details (owner, 29 Nov). */
+    #items .cart-item > .actions { grid-column: 1 / -1; flex-wrap: nowrap; margin-top: 2px; }
+    #items .cart-item > .actions .btn-sm { white-space: nowrap; }
+    @media (max-width: 380px) { #items .cart-item > .actions .share-btn span { display: none; } }
+    /* The proof under its item: one line (owner, 29 Nov). */
+    .cart-proof-line { margin: 0; padding: 10px 14px 12px; border-top: 1px solid var(--line); background: none; }
+    .proof-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 15px; }
+    .proof-line-st { font-weight: 800; }
+    .proof-line-st.ok { color: var(--ok); }
+    .proof-line-st.warn { color: #b45309; }
+    .proof-line-sep { color: var(--ink-3); }
+    .cart-proof-line .approve-changed, .cart-proof-line .sample-box { margin: 8px 0 0; }
     .more-wrap { position: relative; }
     .more-btn { position: relative; min-width: 36px; padding-inline: 6px; font-weight: 800; letter-spacing: 1px; }
     .more-btn::after { content: ''; position: absolute; inset: -6px -4px; } /* a 44px tap target */
@@ -103,11 +115,6 @@
       #items .cart-item .actions .btn-sm:not(.more-btn) { padding-inline: 9px; }
     }
     /* A proof not approved yet: a short card, the whole proof one tap away */
-    .proof-short { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: center; }
-    .proof-short-pic { width: 72px; height: 72px; object-fit: contain; background: #f1f3f6; border-radius: 10px; }
-    .proof-short-text { display: grid; gap: 2px; min-width: 0; justify-items: start; }
-    .proof-short-st { margin: 0; font-size: 14.5px; font-weight: 800; color: var(--ok); }
-    .proof-short-spec { margin: 0; font-size: 13px; color: var(--ink-3); line-height: 1.5; }
     .proof-more { font-size: 14px; font-weight: 700; padding: 8px 0; min-height: 36px; text-align: start; justify-self: start; }
     /* "Place order" pressed too early: the tick by it, outlined (.proof-ok.nudge), with a note */
     .nudge-note { display: grid; gap: 2px; margin: 0; padding: 10px 12px; border: 1px solid #f8d28a; border-radius: 10px; background: #fff4dc; color: #7a4a00; font-size: 13.5px; line-height: 1.5; }
@@ -236,14 +243,18 @@
         <div class="line discount-line" id="discount-line" hidden><span><span data-i18n="coupon.discount"></span> <bdi id="coupon-code" dir="ltr"></bdi> <span class="muted small" id="coupon-auto" data-i18n="coupon.autoTag" hidden></span> <button type="button" class="link-btn small" id="coupon-remove" data-i18n="coupon.remove"></button></span><span id="discount"></span></div>
         <div class="line"><span data-i18n="checkout.shipping"></span><span id="shipping"></span></div>
         <div class="line" id="express-line" hidden><span data-i18n="delivery.expressFee"></span><span id="express-fee"></span></div>
+        <div class="line credit-line" id="credit-line" hidden><span data-prepay-only data-prepay-i18n="pay.creditLine" hidden></span><span id="credit-amt"></span></div>
         <div class="line total"><span data-i18n="checkout.total"></span><span id="total"></span></div>
         <div class="pay-box"><strong data-i18n="checkout.cod"></strong><span data-i18n="checkout.codText"></span><span class="pay-methods" data-prepay-only data-prepay-i18n="pay.methods" hidden></span></div>
-        <!-- Paying in advance (launch; QA #24 / #30): how the customer will pay. Card (online) comes with the payment company. -->
-        <fieldset class="pay-with" id="pay-with" data-prepay-only hidden>
-          <legend class="small" data-prepay-only data-prepay-i18n="pay.chooseWay" hidden></legend>
-          <label><input type="radio" name="pay-with" value="instapay" checked> <span data-prepay-only data-prepay-i18n="pay.way.instapay" hidden></span></label>
-          <label><input type="radio" name="pay-with" value="wallet"> <span data-prepay-only data-prepay-i18n="pay.way.wallet" hidden></span></label>
+        <!-- Paying in advance (launch; owner's approved checkout, 28 Nov: QA #30): "Choose how to pay" as cards like the
+             delivery cards (online joins when the payment company does), then "no cancelling after payment". -->
+        <fieldset class="delivery-pick pay-pick" id="pay-with" data-prepay-only hidden>
+          <legend data-prepay-only data-prepay-i18n="pay.chooseWay" hidden></legend>
+          <label class="dlv-opt" id="pay-opt-transfer"><input type="radio" name="pay-with" value="transfer" checked>
+            <span class="dlv-main"><strong data-prepay-only data-prepay-i18n="pay.card.transfer" hidden></strong><span class="dlv-by small" data-prepay-only data-prepay-i18n="pay.card.transferText" hidden></span></span></label>
+          <p class="notice small" id="pay-closed" data-prepay-only data-prepay-i18n="pay.closed" hidden></p>
         </fieldset>
+        <p class="pay-nocancel small" data-prepay-only data-prepay-i18n="pay.noCancel" hidden></p>
         <div class="captcha-box" id="cap-order"></div>
         <p class="approve-status" id="approve-status" aria-live="polite"></p>
         <!-- Nothing ticked in the cart: nothing to order (the button is disabled with this word) -->
@@ -492,7 +503,10 @@
         const pieces = Math.max(1, Number(item.copies) || lines.reduce((n, l) => n + Number(l.qty), 0) || 1);
         const one = lines.length === 1 ? lines[0] : null;
         // (Engraved, laser-cut and CNC pieces are made, not printed: QA #4.)
-        const printed = esc(POD.tMade('cart.printed', { sides: item.sides.map(tr).join(' + ') }, Boolean(shop && POD.isMade(shop.products.find((p) => p.id === item.productId)))));
+        // (How it is printed joins the line once the proof is here: it was the proof box's only new fact. Owner, 29 Nov.)
+        const pr = proofs.get(item.designId);
+        const how = pr && pr.state === 'ok' ? procNames(pr.proof) : '';
+        const printed = esc(POD.tMade('cart.printed', { sides: item.sides.map(tr).join(' + ') }, Boolean(shop && POD.isMade(shop.products.find((p) => p.id === item.productId)))) + (how ? SEP() + how : ''));
         // Packs (100 cards × 2 + 1000 cards): the copies, never "3 pieces" (QA 25 Nov).
         const copies = !isNames && pieces > 1 ? POD.packCopies(lines) : null;
         const badge = names > 1 ? `<span class="cart-copies">${esc(t(names % 100 >= 3 && names % 100 <= 10 ? 'cart.copies.few' : 'cart.copies', { n: POD.num(names) }))}</span>`
@@ -578,7 +592,12 @@
       }
       const itemsWord = (n) => counted('cartSel.items', n);
       /** "Place order (2 items)": what will be ordered. */
-      const placeLabel = () => { const n = chosen().length; return n ? t('cartSel.place', { items: itemsWord(n) }) : t('checkout.place'); };
+      // Paying in advance: what it does and how much ("Place order · EGP 625": owner's approved checkout, QA #30).
+      const placeLabel = () => {
+        const n = chosen().length;
+        if (POD.payment.prepayOnly && n && typeof render.toPay === 'number') return t('pay.placeAmount', { amount: money(render.toPay) });
+        return n ? t('cartSel.place', { items: itemsWord(n) }) : t('checkout.place');
+      };
 
       const proofOf = (id) => { const p = proofs.get(id); return p && p.state === 'ok' ? p.proof : null; };
       /** A ready design added as it is (the shop's own, unchanged): nothing to tick (owner, 26 Nov). */
@@ -631,28 +650,27 @@
           if (tr(color.name)) parts.push(tr(color.name));
           if (tr(size.label)) parts.push(tr(size.label));
         }
-        // (The same ways of printing as the full proof lists.)
-        const procs = [...new Set([proof.method === 'embroidery' ? 'embroidery' : proof.process, ...(proof.sides || []).map((s) => s.process)].filter(Boolean))]
-          .map((p) => 'proof.process.' + p).filter((k) => t(k) !== k);
-        if (procs.length) parts.push(procs.map((k) => t(k)).join(' + '));
+        if (procNames(proof)) parts.push(procNames(proof));
         return parts.map(esc).join(SEP());
       }
-      /** An unapproved proof, short: picture, the checks' verdict (a warning or problem in full), spec line, "See proof details". */
-      function shortProofHtml(proof, item, i) {
+      /** The ways it is printed, as the full proof lists them ("Sublimation print"). */
+      function procNames(proof) {
+        const procs = [...new Set([proof.method === 'embroidery' ? 'embroidery' : proof.process, ...(proof.sides || []).map((s) => s.process)].filter(Boolean))]
+          .map((p) => 'proof.process.' + p).filter((k) => t(k) !== k);
+        return procs.map((k) => t(k)).join(' + ');
+      }
+      /**
+       * The proof under its item, short (owner, 29 Nov: the item above already shows its name, picture and details):
+       * one line, its state and "See proof details ›"; whatever needs the customer stays in full under it (the checks'
+       * warning or problem, "changed since you checked it", the sample tick).
+       */
+      function proofLineHtml(proof, item, i, changedNote, sampleBox) {
+        const id = item.designId;
         const pf = proof.preflight || {};
-        const status = ['warn', 'fail'].includes(pf.status) ? pf.status : 'pass';
-        const plain = status === 'pass' && !(proof.review && proof.review.needed);
-        const spec = proofSpecLine(proof);
-        return `
-              <div class="proof-short">
-                <img class="proof-short-pic" src="${esc(item.previewUrl)}" alt="" loading="lazy">
-                <div class="proof-short-text">
-                  ${plain ? `<p class="proof-short-st">✓ ${esc(t('proof.st.pass'))}</p>` : ''}
-                  ${spec ? `<p class="proof-short-spec">${spec}</p>` : ''}
-                  <button class="link-btn proof-toggle proof-more" type="button" id="tog-${i}" data-proof-toggle="${esc(item.designId)}" aria-expanded="false">${esc(t('cart.proofDetails'))}</button>
-                </div>
-              </div>
-              ${plain ? '' : PODProof.checksHtml(proof)}`;
+        const check = ['warn', 'fail'].includes(pf.status) || Boolean(proof.review && proof.review.needed);
+        const st = changed.has(id) ? ['warn', `⚠ ${t('cart.proofLine.changed')}`] : check ? ['warn', `⚠ ${t('cart.proofLine.check')}`] : ['ok', `✓ ${t(isReady(id) ? 'proof.readyDesign' : 'proof.st.pass')}`];
+        return `<div class="proof-line"><span class="proof-line-st ${st[0]}" id="proof-h-${i}">${esc(st[1])}</span><span class="proof-line-sep" aria-hidden="true">·</span><button class="link-btn proof-toggle proof-more" type="button" id="tog-${i}" data-proof-toggle="${esc(id)}" aria-expanded="false">${esc(t('cart.proofDetails'))}</button></div>
+          ${changedNote}${check ? PODProof.checksHtml(proof) : ''}${sampleBox}`;
       }
       function proofSlot(item, i) {
         // A plain item (kind 'blank'): nothing printed, so no proof to look at (QA 28 Nov).
@@ -682,12 +700,8 @@
               </div>` : '';
           const changedNote = changed.has(id) ? `<p class="approve-changed" role="alert">${esc(t('proof.changed'))}</p>` : '';
           if (!photos && !expanded.has(id)) {
-            // A short card (picture, the checks' verdict, colour · size · printing), the whole proof one tap away.
-            // A warning or a problem is never folded away: its box is shown here in full.
-            body = `
-              ${changedNote}
-              ${shortProofHtml(proof, item, i)}
-              ${sampleBox}`;
+            // One line (owner, 29 Nov); a warning or a problem is never folded away: its box is shown here in full.
+            return `<section class="cart-proof cart-proof-line${ok ? ' ok' : ''}" data-proof-for="${esc(id)}" data-index="${i}" aria-labelledby="proof-h-${i}">${proofLineHtml(proof, item, i, changedNote, sampleBox)}</section>`;
           } else {
             body = `
               ${changedNote}
@@ -1381,9 +1395,9 @@
               ${blocked.has(item.designId) ? `<div class="cart-unavail" role="alert"><strong>${esc(blocked.get(item.designId))}</strong> ${(outOfShop.get(item.designId) || {}).similar
     ? `<a class="cart-similar" href="${esc(outOfShop.get(item.designId).similar)}">${esc(POD.similarLabel(outOfShop.get(item.designId).similar))}</a>`
     : `<span>${(outOfShop.get(item.designId) || {}).backOn ? `${esc(t('avail.backOnLong', { date: POD.backOnDay(outOfShop.get(item.designId).backOn) }))} ` : ''}${esc(t(cart.some((x) => !blocked.has(x.designId)) ? 'cart.blockedHint' : 'cart.blockedHintOnly'))}</span>`}</div>` : ''}
-              ${itemActions(item, i)}
               ${linkBox(item, i)}
             </div>
+            ${itemActions(item, i)}
           </div>
           ${blocked.has(item.designId) ? '' : proofSlot(item, i)}
           </div>`).join('');
@@ -1444,7 +1458,21 @@
         document.getElementById('express-fee').textContent = expressNow ? money(expressNow) : '';
         document.getElementById('bar-total').textContent = money(render.total);
         updateBar();
-        document.getElementById('total').textContent = money(render.total);
+        // Wallet credit (signed in, paying in advance): its own line, and the total is what is left to pay.
+        const credit = POD.payment.prepayOnly && fresh && quote && quote.credit > 0 && quote.total === render.total ? quote.credit : 0;
+        render.toPay = Math.round((render.total - credit) * 100) / 100;
+        document.getElementById('credit-line').hidden = !credit;
+        document.getElementById('credit-amt').textContent = credit ? `− ${money(credit)}` : '';
+        document.getElementById('total').textContent = money(render.toPay);
+        document.getElementById('bar-total').textContent = money(render.toPay);
+        // No transfer details saved yet: no dead end, the page says paying isn't open yet.
+        if (POD.payment.prepayOnly) {
+          const closed = POD.payment.transfer === false;
+          document.getElementById('pay-opt-transfer').hidden = closed;
+          document.getElementById('pay-closed').hidden = !closed;
+        }
+        const pbtn = document.getElementById('place-order');
+        if (pbtn && !pbtn.disabled) pbtn.textContent = placeLabel();
         renderFreeShip(orderable.length > 0, subtotal, freeOver, baseShipping);
       }
       /** Free shipping: "EGP 1,250 more for free shipping 🚚" with a bar and "Add another item", or "✓ Your order ships free". */
@@ -1853,6 +1881,8 @@
         // The shop's refusals come in the language they were asked in.
         const askedIn = POD.lang;
         if (placing) return;
+        // Paying in advance with no way open yet (the shop hasn't saved its transfer details): said, nothing sent.
+        if (POD.payment.prepayOnly && POD.payment.transfer === false) { POD.toast(t('pay.closed'), 'error'); return; }
         // As the phones' bar: items that can't be ordered now, then proofs left to approve, then the form's fields.
         // (Nothing ticked: nothing to order. The button says so.)
         if (!chosen().length) return updateApproval();
@@ -1910,7 +1940,7 @@
           const order = await POD.api('/api/orders', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(POD.payment.prepayOnly ? { payWith: (document.querySelector('input[name="pay-with"]:checked') || {}).value || 'instapay' } : {}), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}) }),
+            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(POD.payment.prepayOnly ? { payWith: (document.querySelector('input[name="pay-with"]:checked') || {}).value || 'transfer' } : {}), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}) }),
           });
           goToOrder(order);
         } catch (err) {

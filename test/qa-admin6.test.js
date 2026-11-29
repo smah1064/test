@@ -166,17 +166,17 @@ const ORDER = {
 test('"Mark delivered" asks first, like "Mark shipped", naming the items not printed yet (both languages)', () => {
   const en = shipCtx('en', { customerEmail: true });
   assert.strictEqual(en.confirmUnprinted(ORDER, true), true);
-  assert.deepStrictEqual(en.asked, ['Not printed yet: 1. T-shirt (Queued), 2. Mug (Printing).\n\nMark the whole order shipped and delivered anyway? These items will be marked shipped too.\n\nsara@example.com will get the "on its way" email.']);
+  assert.deepStrictEqual(en.asked, ['Not done yet: 1. T-shirt (Queued), 2. Mug (In progress).\n\nMark the whole order shipped and delivered anyway? These items will be marked shipped too.\n\nsara@example.com will get the "on its way" email.']);
   en.answer = false;
   assert.strictEqual(en.confirmUnprinted(ORDER, false), false, 'cancelled: nothing is saved');
-  assert.match(en.asked[1], /^Not printed yet: 1\. T-shirt \(Queued\), 2\. Mug \(Printing\)\.\n\nMark the whole order shipped anyway\?/);
+  assert.match(en.asked[1], /^Not done yet: 1\. T-shirt \(Queued\), 2\. Mug \(In progress\)\.\n\nMark the whole order shipped anyway\?/);
   const ar = shipCtx('ar', { customerEmail: true });
   ar.confirmUnprinted(ORDER, true);
-  assert.strictEqual(ar.asked[0], 'لسه ما اتطبعش: ١. تيشيرت (في الانتظار)، ٢. مج (قيد الطباعة).\n\nتسجّل الطلب كله إنه اتشحن واتسلّم برضه؟ المنتجات دي هتتسجّل إنها اتشحنت هي كمان.\n\nوهيوصل لـ sara@example.com إيميل "طلبك في الطريق".');
+  assert.strictEqual(ar.asked[0], 'لسه ما خلصش: ١. تيشيرت (في الانتظار)، ٢. مج (بيتعمل).\n\nتسجّل الطلب كله إنه اتشحن واتسلّم برضه؟ المنتجات دي هتتسجّل إنها اتشحنت هي كمان.\n\nوهيوصل لـ sara@example.com إيميل "طلبك في الطريق".');
   // Email off (or no email): no word about it. One item: no number before it.
   const off = shipCtx('en', { customerEmail: false });
   off.confirmUnprinted({ ...ORDER, items: [ORDER.items[0]] }, true);
-  assert.strictEqual(off.asked[0], 'Not printed yet: T-shirt (Queued).\n\nMark the whole order shipped and delivered anyway? These items will be marked shipped too.');
+  assert.strictEqual(off.asked[0], 'Not done yet: T-shirt (Queued).\n\nMark the whole order shipped and delivered anyway? These items will be marked shipped too.');
   // Everything printed, already shipped, or still in review (the server refuses that by itself): not asked.
   const quiet = shipCtx('en', { customerEmail: true });
   assert.strictEqual(quiet.confirmUnprinted({ ...ORDER, items: ORDER.items.map((i) => ({ ...i, status: 'printed' })) }, true), true);

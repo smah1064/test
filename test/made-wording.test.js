@@ -77,3 +77,19 @@ test('emails: an order with a made piece says «نعمل», a made piece\'s proo
   assert.match(src, /guarHow: \(n, wa, mail\) => `لو القطعة مش زي التصميم/);
   assert.doesNotMatch(src.match(/guarHow: \(n, wa, mail\) => `If[^`]+`/)[0], /reprint|the print/);
 });
+
+// QA #4 re-test (29 Nov): an order with a CNC piece still said "Printed", "Printing starts soon" and "every piece was
+// printed"; the editor's name-list button said "Print a different name". Each has its made wording now, and the order
+// page and invoice ask for it per order.
+test('order tracking, the invoice and the name-list button have made wording', () => {
+  const fs = require('fs');
+  const read = (f) => fs.readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  const all = ['public/js/i18n.js', 'public/js/i18n-aftercare.js', 'public/js/i18n-invoice.js'].map(read).join('\n');
+  for (const k of ['track.printed', 'track.placed.hint', 'invoice.thanks', 'merge.toolTitle']) {
+    const m = all.match(new RegExp(`'${k.replace(/\./g, '\\.')}\\.make': \\[(.+)\\],`));
+    assert.ok(m, `${k}.make`);
+    assert.ok(!/print|طباع|اتطبع|اطبع/i.test(m[1]), `${k}.make says no "print": ${m[1]}`);
+  }
+  assert.match(read('public/order.html'), /POD\.tMade\('track\.' \+ step \+ '\.hint', \{\}, madeOrder\(o\)\)/);
+  assert.match(read('public/js/invoice.js'), /POD\.tMade\('invoice\.thanks'/);
+});

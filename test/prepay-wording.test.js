@@ -162,7 +162,8 @@ for (const [name, options, expected] of [['off (the default)', {}, false], ['on'
     const s = await shop(options);
     try {
       const cat = await s.call('/api/products');
-      assert.deepStrictEqual(cat.json.payment, { prepayOnly: expected });
+      // (On: also whether a transfer can be made, the shop's details being saved, and online, not yet: QA #30.)
+      assert.deepStrictEqual(cat.json.payment, expected ? { prepayOnly: true, transfer: true, online: false } : { prepayOnly: false });
       const o = await s.order();
       assert.deepStrictEqual(o.shop.payment, { prepayOnly: expected });
       // Off: cash on delivery, as before. On: paid in advance by the way chosen, waiting for the money (QA #24 / #30).
@@ -173,7 +174,7 @@ for (const [name, options, expected] of [['off (the default)', {}, false], ['on'
       assert.deepStrictEqual(again.json.shop.payment, { prepayOnly: expected });
       const token = (await s.call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
       const session = await s.call('/api/admin/session', 'GET', undefined, { Authorization: `Bearer ${token}` });
-      assert.deepStrictEqual(session.json.payment, { prepayOnly: expected });
+      assert.deepStrictEqual(session.json.payment, expected ? { prepayOnly: true, transfer: true, online: false } : { prepayOnly: false });
     } finally {
       await s.close();
     }
@@ -312,7 +313,8 @@ test('guarantee texts: English and Egyptian Arabic, the owner\'s rules, no cash 
   assert.deepStrictEqual(Array.from(S['guar.home']), ['Money-back guarantee if the piece doesn\'t match the design', 'ضمان استرجاع فلوسك لو القطعة مش زي التصميم']);
   assert.deepStrictEqual(Array.from(S['guar.add'])[1], 'مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.');
   assert.match(S['guar.orderText'][1], /صوّرها وابعت الصورة مع رقم الطلب \{n\} على واتساب أو الإيميل خلال 7 أيام/);
-  assert.deepStrictEqual(Array.from(S['pay.methods']), ['Pay by card, Vodafone Cash or InstaPay.', 'ادفع بالكارت أو فودافون كاش أو إنستاباي.']);
+  // (No card until online payment exists: QA #30.)
+  assert.deepStrictEqual(Array.from(S['pay.methods']), ['Pay by Vodafone Cash or InstaPay transfer.', 'ادفع بتحويل فودافون كاش أو إنستاباي.']);
 });
 
 const pub = (f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8');

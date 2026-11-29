@@ -8,6 +8,11 @@
  *   size   text height, as a fraction of the area's width
  *   w      width of a shape, sticker or icon (fraction of the area's width); h caps its height
  * Text without `fill` uses dark or light ink to suit the garment colour.
+ * Layered wall art (docs/multilayer-plan.md 3.4): any item may also carry
+ *   layer  the id of the product layer it sits on ('l2'); it takes that layer's colour
+ *   lock   true for scene art the customer cannot select, move or delete
+ * and a design may carry `options`, the starting colour of each layer ({ l2: 'navy', l3: 'sand' }).
+ * T, S, K, A and I keep every extra field, and D passes `options` through its `extra`.
  */
 const ACCENT = '#ff5a36';
 const GOLD = '#e0a526';

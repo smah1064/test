@@ -93,7 +93,8 @@ function cleanCoupon(body, { products, categories, saved = null }) {
 
 // An order used this coupon: matched by the coupon's id (so renaming a used
 // code keeps its count), or by code for orders saved before ids were kept.
-const usedOn = (o, coupon) => Boolean(o.coupon) && (o.coupon.id ? o.coupon.id === coupon.id : o.coupon.code === coupon.code);
+// A cancelled order gives its use back: it counts towards no limit and no "discount given" (owner's yes, 29 Nov: QA #50).
+const usedOn = (o, coupon) => Boolean(o.coupon) && !o.cancelled && (o.coupon.id ? o.coupon.id === coupon.id : o.coupon.code === coupon.code);
 const usesOf = (orders, coupon) => orders.filter((o) => usedOn(o, coupon)).length;
 const usesBy = (orders, coupon, phone) => orders.filter((o) => usedOn(o, coupon) && o.customer && o.customer.phone === phone).length;
 

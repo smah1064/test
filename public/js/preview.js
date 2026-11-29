@@ -228,7 +228,96 @@
     ctx.drawImage(rim(-e, -e, 'rgba(60, 38, 8, 0.5)'), 0, 0);
   }
 
-  async function renderRealistic(product, entry) {
+  /** The layer rules (public/js/layers.js), loaded once when a layered design is first drawn. */
+  let layersLib = null;
+  function loadLayersLib() {
+    if (window.POD_LAYERS) return Promise.resolve(window.POD_LAYERS);
+    if (!layersLib) {
+      layersLib = new Promise((resolve) => {
+        const el = document.createElement('script');
+        el.src = '/js/layers.js';
+        el.onload = () => resolve(window.POD_LAYERS || null);
+        el.onerror = () => resolve(null);
+        document.head.appendChild(el);
+      });
+    }
+    return layersLib;
+  }
+  /** A board's outline in the box (x, y, w, h): rect, rounded, round or arch (as `boardPath` in preview3d.js). */
+  function layerBoard(ctx, x, y, w, h, cut, r) {
+    if (w <= 0 || h <= 0) return;
+    if (cut === 'arch') {
+      const R = w / 2;
+      ctx.moveTo(x, y + h);
+      ctx.lineTo(x + w, y + h);
+      ctx.lineTo(x + w, y + R);
+      ctx.arc(x + w / 2, y + R, R, 0, Math.PI, true);
+      ctx.closePath();
+    } else if (ctx.roundRect && r > 0) ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+    else ctx.rect(x, y, w, h);
+  }
+  /** Does a layer's canvas have anything on it? (An empty layer is not made, so it gets no rim either.) */
+  function layerInk(cv) {
+    const c = document.createElement('canvas');
+    c.width = Math.min(cv.width, 96);
+    c.height = Math.max(1, Math.round((cv.height * c.width) / cv.width));
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(cv, 0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 16) return true;
+    return false;
+  }
+  /**
+   * A layered design (model.type 'layered'): the layers bottom to top in their colours, each with a small
+   * `raise()` shadow as high as the sheet is thick. `entry.layers` holds one canvas per layer over the trim area.
+   */
+  async function drawLayers(ctx, product, entry, sel, Wd, Hd) {
+    const P = await loadLayersLib();
+    const stack = P && P.stack(product, sel || {});
+    if (!stack) return false;
+    const found = {};
+    if (Array.isArray(entry.layers)) for (const l of entry.layers) found[l.id] = l.crop || l.canvas;
+    else Object.assign(found, entry.layers);
+    const r = entry.rects.trim;
+    const u = (entry.rects.u || 1) * S; // pixels per inch
+    const backing = stack.find((l) => l.kind === 'backing');
+    const cut = backing ? backing.cut : 'rect';
+    for (const layer of stack) {
+      const cv = found[layer.id];
+      if (layer.kind === 'backing' || !cv || !cv.width || !layerInk(cv)) continue;
+      const c = document.createElement('canvas');
+      c.width = Wd;
+      c.height = Hd;
+      const x = c.getContext('2d');
+      x.drawImage(cv, r.x * S, r.y * S, r.w * S, r.h * S);
+      // The layer's rim (a border along each panel's edge, which makes the layer one piece), as the 3D view adds it.
+      const rim = layer.kind === 'cut' ? (u * (layer.rimMm || 0)) / 25.4 : 0;
+      if (rim > 0) {
+        x.beginPath();
+        for (const p of P.panelsOf(product)) {
+          const bx = (r.x + p.x * r.w) * S;
+          const by = (r.y + p.y * r.h) * S;
+          const bw = p.w * r.w * S;
+          const bh = p.h * r.h * S;
+          const rad = cut === 'round' ? Math.min(bw, bh) / 2 : cut === 'rounded' ? (u * (backing.radiusMm || 0)) / 25.4 : 0;
+          layerBoard(x, bx, by, bw, bh, cut, rad);
+          layerBoard(x, bx + rim, by + rim, bw - 2 * rim, bh - 2 * rim, cut, Math.max(0, rad - rim));
+        }
+        x.fillStyle = '#000';
+        x.fill('evenodd');
+      }
+      if (layer.kind === 'cut') {
+        x.globalCompositeOperation = 'source-in';
+        x.fillStyle = layer.material.hex;
+        x.fillRect(0, 0, Wd, Hd);
+      }
+      ctx.drawImage(c, 0, 0);
+      if (layer.kind === 'cut') raise(ctx, c, (u * layer.thicknessMm) / 25.4);
+    }
+    return true;
+  }
+
+  async function renderRealistic(product, entry, sel) {
     if (entry.side && entry.side.wrap) entry = wrapFront(product, entry);
     const [baseImg, overImg] = await Promise.all([loadImg(entry.base), entry.overlay ? loadImg(entry.overlay) : null]);
     const Wd = W * S;
@@ -321,7 +410,7 @@
     ctx.putImageData(base, 0, 0);
     // Laser-cut pieces (cake toppers, hanging decorations) are the product themselves, not printed on it:
     // shown whole, also where the drawing has nothing behind them.
-    if (product.laser && product.laser.kind === 'cut') ctx.drawImage(designCv, 0, 0, Wd, Hd);
+    if (product.laser && product.laser.kind === 'cut' && !(entry.layers && product.model.type === 'layered' && await drawLayers(ctx, product, entry, sel, Wd, Hd))) ctx.drawImage(designCv, 0, 0, Wd, Hd);
     if (product.model.raised) raise(ctx, designCv, (entry.rects.u || 1) * S * product.model.raised);
     if (overImg) ctx.drawImage(overImg, 0, 0, Wd, Hd);
     out.pxPerIn = (entry.rects.u || 1) * S;
@@ -643,7 +732,7 @@
       // Real photo when there is one; the drawn mockup otherwise (or if the photo fails to load).
       state.real[sideId] = cfg
         ? renderPhoto(state.product, entry, cfg, state.color.hex).catch(() => renderRealistic(state.product, entry))
-        : renderRealistic(state.product, entry);
+        : renderRealistic(state.product, entry, { colorId: state.color.id, sizeId: state.sizeId, options: state.options });
     }
     return state.real[sideId];
   }
@@ -924,7 +1013,7 @@
         for (const s of state.sides) {
           textures[s.side.id] = {
             design: s.design, wrap: s.wrap || null, pattern: s.pattern || null, designScale: s.designScale, rects: s.rects, hasDesign: s.hasDesign,
-            real: await realisticFor(s.side.id), plain: await plainFor(s.side.id), baseImg: await loadImg(s.base),
+            real: await realisticFor(s.side.id), plain: await plainFor(s.side.id), baseImg: await loadImg(s.base), layers: s.layers || null,
           };
         }
         if (token !== state.token) return;
@@ -935,7 +1024,7 @@
           throw new Error(t('pv.no3d'));
         }
         setBody('<div class="pv-3d" id="pv-3d"></div>');
-        three = mod.mount($('pv-3d'), { product: state.product, color: state.color, textures, spin: $('pv-spin').checked, viewScale: state.viewScale });
+        three = mod.mount($('pv-3d'), { product: state.product, color: state.color, textures, spin: $('pv-spin').checked, viewScale: state.viewScale, options: state.options, sizeId: state.sizeId });
         if (!three) throw new Error(t('pv.no3d'));
       }
     } catch (e) {
@@ -1200,7 +1289,7 @@
 
   function open(data) {
     // Booklets open on their pages, to flip through.
-    state = { ...data, tab: data.flip ? 'flip' : 'real', sideId: data.startSide, real: {}, models: {}, model: 0 };
+    state = { ...data, options: data.options || null, sizeId: data.sizeId || null, tab: data.flip ? 'flip' : 'real', sideId: data.startSide, real: {}, models: {}, model: 0 };
     document.querySelectorAll('[data-pv-tab="flip"]').forEach((b) => { b.hidden = !data.flip; });
     // The "On a model" tab only for clothing that has model photos.
     const withModels = data.sides.some((s) => modelsFor(data.product, s.side.id).length);
