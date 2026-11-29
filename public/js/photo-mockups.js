@@ -42,6 +42,9 @@
     // engraving goes on the clean plaque (Family Fanous: under the crescent and star; Arabesque: between its ornaments).
     'familyfanous:front': { ...P('familyfanous-front'), rect: { cx: 595, top: 497, w: 190 }, warp: 'flat', base: '#9c6a3a' },
     'arabesquelantern:front': { ...P('arabesquelantern-front'), rect: { cx: 570, top: 579, w: 200 }, warp: 'flat', base: '#9c6a3a' },
+    // Mashrabiya Lantern (a draft, 29 Nov 2026; concept photo): the name goes on the blank sage plaque, 44 × 30 mm. The panel is
+    // turned a little (the plaque's lines slope about 3.5° up to the right); flat placement can't tilt, so the name sits level.
+    'mashrabiyalantern:front': { ...P('mashrabiyalantern-front'), rect: { cx: 629, top: 739, w: 97 }, warp: 'flat', base: '#9caf88' },
     'notebook:front': { ...P('notebook-front'), box: { x: 180, y: 154, w: 666, h: 939 }, fit: 'cover', warp: 'flat' },
     'polo:front': { ...P('polo-front'), rect: { cx: 658, top: 345, w: 122 }, warp: 'fabric' },
     'polo:back': { ...P('polo-back'), rect: { cx: 502, top: 272, w: 379 }, warp: 'fabric' },

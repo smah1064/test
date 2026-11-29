@@ -852,6 +852,13 @@
     },
     "design": "ph-arabesquelantern"
   },
+  "mashrabiyalantern": {
+    "file": "/img/lifestyle/mashrabiyalantern.webp",
+    "alt": {
+      "en": "Tall slim sage green lantern with fine lattice walls, a gold base, a small dome with a gold crescent, a tassel and a scalloped gold-rimmed name plaque, glowing warm",
+      "ar": "فانوس طويل ورفيع أخضر هادي بجوانب مشربية رفيعة وقاعدة دهبي وقبة صغيرة عليها هلال دهبي وشرابة، وعليه لوحة اسم بحواف متموجة وإطار دهبي، منور بإضاءة دافية"
+    }
+  },
   "calligraphypanel": {
     "file": "/img/lifestyle/calligraphypanel.webp",
     "alt": {

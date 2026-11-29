@@ -9,10 +9,12 @@
 const { T, D } = require('../library-dsl');
 
 const categories = [];
-const forProduct = (product, aspect) => (id, category, en, ar, items) => D(id, category, en, ar, items, 'wood', { product, aspect, products: [product] });
+const forProduct = (product, aspect, color = 'wood') => (id, category, en, ar, items) => D(id, category, en, ar, items, color, { product, aspect, products: [product] });
 // Print areas (src/products.js): width / height.
 const fanous = forProduct('familyfanous', 110 / 76);
 const arch = forProduct('arabesquelantern', 84 / 25);
+// Mashrabiya Lantern (a draft, 29 Nov): the round plaque's name area, 44 × 30 mm; offered only on this lantern.
+const mashrabiya = forProduct('mashrabiyalantern', 44 / 30, 'sage'); // (its one colour: painted sage green)
 
 const designs = [
   // ---------- Family Fanous: the family name under the crescent and star ----------
@@ -47,6 +49,27 @@ const designs = [
   ]),
   arch('lan-arch-name-script', 'ramadan', 'Arabesque lantern: Lara in script', 'فانوس الأرابيسك: Lara خط يد', [
     T('Lara', 'Pacifico', 0.22, 0.5, 0.5, { sampleName: 'name' }),
+  ]),
+
+  // ---------- Mashrabiya Lantern: a name, a couple or a family name on the round plaque ----------
+  mashrabiya('lan-mash-name-ar', 'ramadan', 'Mashrabiya lantern: سارة', 'فانوس المشربية: سارة', [
+    T('سارة', 'Aref Ruqaa', 0.34, 0.5, 0.5, { weight: 'bold', sampleName: 'name' }),
+  ]),
+  mashrabiya('lan-mash-name-en', 'ramadan', 'Mashrabiya lantern: Sara', 'فانوس المشربية: Sara', [
+    T('Sara', 'Playfair Display', 0.3, 0.5, 0.5, { weight: 'bold', sampleName: 'name' }),
+  ]),
+  mashrabiya('lan-mash-name-script', 'ramadan', 'Mashrabiya lantern: Sara in script', 'فانوس المشربية: Sara خط يد', [
+    T('Sara', 'Pacifico', 0.28, 0.5, 0.5, { sampleName: 'name' }),
+  ]),
+  mashrabiya('lan-mash-couple-ar', 'ramadan', 'Mashrabiya lantern: سارة ويوسف', 'فانوس المشربية: سارة ويوسف', [
+    T('سارة ويوسف', 'El Messiri', 0.2, 0.5, 0.5, { weight: 'bold', sampleName: 'names' }),
+  ]),
+  mashrabiya('lan-mash-family-ar', 'ramadan', 'Mashrabiya lantern: عيلة منصور on two lines', 'فانوس المشربية: عيلة منصور على سطرين', [
+    T('عيلة', 'El Messiri', 0.2, 0.5, 0.3, { weight: 'bold' }),
+    T('منصور', 'Aref Ruqaa', 0.3, 0.5, 0.66, { weight: 'bold', sampleName: 'family' }),
+  ]),
+  mashrabiya('lan-mash-the-en', 'ramadan', 'Mashrabiya lantern: The Mansours', 'فانوس المشربية: The Mansours', [
+    T('The Mansours', 'Playfair Display', 0.15, 0.5, 0.5, { weight: 'bold', sampleName: 'family', samplePart: 'Mansours' }),
   ]),
 ];
 

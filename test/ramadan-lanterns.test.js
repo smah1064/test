@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { PRODUCTS } = require('../src/products');
+const { PRODUCTS, getProduct } = require('../src/products');
 const catalog = require('../src/catalog');
 const { designs } = require('../src/library-packs/lanterns');
 
@@ -65,4 +65,63 @@ test('ready names: Arabic and English on each lantern, offered only there, the s
   }
   assert.ok(designs.some((d) => d.product === 'familyfanous' && d.items.map((i) => i.text).join(' ') === 'عائلة حسن'));
   assert.ok(designs.some((d) => d.product === 'arabesquelantern' && d.items[0].text === 'لارا'));
+});
+
+// ---------- Mashrabiya Lantern: a third lantern, a draft (29 Nov 2026) ----------
+test('Mashrabiya Lantern: a draft, priced, one size, sage green, made to order', () => {
+  const p = byId('mashrabiyalantern');
+  assert.deepStrictEqual(p.name, { en: 'Mashrabiya Lantern', ar: 'فانوس المشربية' });
+  assert.strictEqual(p.category, 'laser');
+  assert.strictEqual(p.basePrice, 650);
+  assert.strictEqual(p.stock, undefined, 'made to order');
+  assert.deepStrictEqual(p.sizes.map((z) => [z.id, z.label.en]), [['30', '30 cm tall, LED included']]);
+  assert.deepStrictEqual(p.colors.map((c) => [c.id, c.hex]), [['sage', '#9caf88']]);
+  // A draft: not shown or sold until the manager shows it.
+  assert.strictEqual(p.status, 'hidden');
+  assert.strictEqual(catalog.visible(p), false);
+  assert.strictEqual(catalog.visible({ ...p, status: 'live' }), true, 'shown once the manager makes it live');
+  assert.deepStrictEqual(catalog.shopState(p), { state: 'paused' });
+  assert.ok(!/cash|الدفع|عند الاستلام/i.test(JSON.stringify(p.description)), 'no payment words');
+  assert.strictEqual(getProduct('mashrabiyalantern').process, 'engrave');
+  assert.deepStrictEqual(getProduct('mashrabiyalantern').model, { type: 'lantern', material: 'laser', no3d: true });
+  assert.strictEqual(getProduct('mashrabiyalantern').model.no3d, true, 'no 3D file yet, so the 3D tab stays off');
+});
+
+test('Mashrabiya Lantern: the plaque takes two lines; the print area is 44 x 30 mm', () => {
+  const p = byId('mashrabiyalantern');
+  assert.deepStrictEqual(p.nameplate, { lines: 2, fitText: true });
+  assert.deepStrictEqual(p.laser, { kind: 'engrave', cut: null });
+  assert.strictEqual(p.sides.length, 1);
+  const side = p.sides[0];
+  assert.strictEqual(side.id, 'front');
+  assert.strictEqual(side.printWidthIn, 1.7323); // 4.4 cm
+  assert.ok(Math.abs(side.printArea.w / side.printArea.h - 44 / 30) < 1e-9);
+  assert.ok(side.printArea.x >= 0 && side.printArea.x + side.printArea.w <= 500 && side.printArea.y + side.printArea.h <= 600);
+});
+
+test('Mashrabiya Lantern: gallery photo, preview photo and mask exist and are listed', () => {
+  const root = path.join(__dirname, '..', 'public');
+  const life = JSON.parse(fs.readFileSync(path.join(root, 'img', 'lifestyle', 'index.json'), 'utf8'));
+  assert.strictEqual(life.mashrabiyalantern.file, '/img/lifestyle/mashrabiyalantern.webp');
+  assert.ok(life.mashrabiyalantern.alt.en && life.mashrabiyalantern.alt.ar);
+  for (const f of ['img/lifestyle/mashrabiyalantern.webp', 'mockups/photos/mashrabiyalantern-front.webp', 'mockups/photos/mashrabiyalantern-front-mask.png']) {
+    assert.ok(fs.existsSync(path.join(root, f)), f);
+  }
+  const mock = fs.readFileSync(path.join(root, 'js', 'photo-mockups.js'), 'utf8');
+  assert.match(mock, /'mashrabiyalantern:front'/);
+});
+
+test('Mashrabiya Lantern: ready names in Arabic and English, only on this lantern, the name marked', () => {
+  const mine = designs.filter((d) => d.product === 'mashrabiyalantern');
+  assert.ok(mine.length >= 5);
+  assert.ok(mine.every((d) => d.products.length === 1 && d.products[0] === 'mashrabiyalantern'));
+  const texts = mine.flatMap((d) => d.items.map((i) => i.text));
+  assert.ok(texts.some((x) => /[؀-ۿ]/.test(x)) && texts.some((x) => /[A-Za-z]/.test(x)));
+  assert.ok(mine.every((d) => d.items.some((i) => i.sampleName)), 'the name is the customer\'s');
+  assert.ok(mine.every((d) => d.items.every((i) => !i.fill)), 'one engraved tone');
+  assert.ok(!texts.some((x) => /حسن|Hassan/.test(x)), 'not the name used on the other lanterns');
+  assert.ok(texts.includes('سارة') && texts.includes('Sara') && texts.includes('سارة ويوسف') && texts.includes('The Mansours'));
+  assert.ok(mine.some((d) => d.items.map((i) => i.text).join(' ') === 'عيلة منصور'));
+  // The other lanterns' designs are not offered here, and these are not offered on them.
+  assert.ok(designs.filter((d) => d.product !== 'mashrabiyalantern').every((d) => !d.products.includes('mashrabiyalantern')));
 });

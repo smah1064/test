@@ -317,7 +317,7 @@ const OWN_DESIGNS_ONLY = new Set(['calligraphy', 'villasign', 'acrylicnameplate'
   // The two-layer wood pieces (28 Nov 2026, src/library-packs/cnc-twolayer.js).
   'calligraphypanel', 'doorhanger', 'keyholder', 'ramadanlight', 'couplestand', 'woodinvite',
   // The Ramadan lanterns (28 Nov 2026, src/library-packs/lanterns.js).
-  'familyfanous', 'arabesquelantern']);
+  'familyfanous', 'arabesquelantern', 'mashrabiyalantern']);
 // The UV DTF cup wraps (28 Nov 2026) too: their own pack (src/library-packs/uv-wraps.js), drawn for a band round a glass.
 const WRAP_DESIGNS_ONLY = new Set(['uvwrap16', 'uvwrap20', 'uvwraptumbler', 'uvwraptaper']);
 const ownOnly = (id) => OWN_DESIGNS_ONLY.has(id) || WRAP_DESIGNS_ONLY.has(id);
