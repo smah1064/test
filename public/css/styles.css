@@ -244,7 +244,7 @@ body.editor-page:has(#toast-root .toast) .stage-hint { display: none; }
 .status-steps div { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
 .status-steps div.done { background: var(--accent); }
 .status-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-.pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; text-transform: capitalize; }
+.pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .pill.queued { background: #eef1f6; color: var(--ink-2); }
 .pill.printing { background: #fff1d6; color: #8a5300; }
 .pill.printed { background: #e4efff; color: #1d4fa8; }
@@ -2192,8 +2192,6 @@ html[dir="rtl"] .hm-trust-guar a::after { transform: rotate(135deg); }
 .acc-unsaved { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: #7a4a00; font-weight: 600; }
 .acc-unsaved[hidden] { display: none; }
 .acc-dlv { padding: 14px 16px; margin-top: 12px; } /* (it had no inner padding: admin review fault 2) */
-
-/* ==========================================================================
    Home headline: the coloured phrase stays whole (owner's go 29 Nov)
    «صمّمها. اطبعها. وفرّح بيها.»: on phones a little wider than 360 px (a Pixel 7 is 412) «وفرّح» fitted on the
    first line and «بيها.» was left alone on the second. As one inline block the phrase moves to the next line
@@ -2202,3 +2200,68 @@ html[dir="rtl"] .hm-trust-guar a::after { transform: rotate(135deg); }
    ========================================================================== */
 .hm-hero h1 em { display: inline-block; }
 /* (end of Home headline: the coloured phrase stays whole) */
+=======
+/* The order's own facts at the top of its box (admin review A3). */
+.ord-facts { margin: 0 0 12px; }
+.ord-items { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; }
+/* The opening screen: what needs the shop now, each a button to its list (admin review A5). */
+.stat-act { font: inherit; text-align: start; cursor: pointer; color: inherit; min-height: 64px; }
+.stat-act:hover { border-color: var(--accent); }
+.stat-act.has.stat-review b, .stat-act.has.stat-late b { color: var(--danger, #c0392b); }
+.stat-act span { text-transform: none; letter-spacing: 0; font-size: 13px; }
+
+/* ---------- Dashboard on phones (admin review A8, A16, QA #43) ---------- */
+/* Facts in the darker grey (the light one, 3.8:1, carried phones, dates and governorates); hints keep it. */
+body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
+@media (max-width: 700px) {
+  /* Finger-size controls, with room between neighbours. */
+  body[data-title-key="admin.pageTitle"] .btn,
+  body[data-title-key="admin.pageTitle"] .btn-sm,
+  body[data-title-key="admin.pageTitle"] .chip,
+  body[data-title-key="admin.pageTitle"] select,
+  body[data-title-key="admin.pageTitle"] input[type=text],
+  body[data-title-key="admin.pageTitle"] input[type=search],
+  body[data-title-key="admin.pageTitle"] input[type=number],
+  body[data-title-key="admin.pageTitle"] input[type=url],
+  body[data-title-key="admin.pageTitle"] input[type=date],
+  body[data-title-key="admin.pageTitle"] input[type=email],
+  body[data-title-key="admin.pageTitle"] input[type=tel] { min-height: 44px; }
+  body[data-title-key="admin.pageTitle"] input[type=checkbox],
+  body[data-title-key="admin.pageTitle"] input[type=radio] { width: 22px; height: 22px; }
+  body[data-title-key="admin.pageTitle"] .row { gap: 8px; }
+  body[data-title-key="admin.pageTitle"] .small { font-size: 14px; }
+}
+/* A design's picture opened large on a phone (admin review A13). */
+.tap-zoom { position: fixed; inset: 0; z-index: 200; background: rgba(20, 22, 28, .88); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.tap-zoom img { max-width: 100%; max-height: 80vh; object-fit: contain; background: #fff; border-radius: 10px; }
+/* Dashboard tabs on a phone (admin review A4, QA #43): one row that stays at the top and is swiped sideways (16
+   tabs wrapped into six rows, 228 px, and scrolled away with the page). */
+@media (max-width: 700px) {
+  body[data-title-key="admin.pageTitle"] .page-head { position: sticky; top: 0; z-index: 30; background: var(--bg, #f6f7f9); padding: 6px 0; margin-inline: -16px; padding-inline: 16px; }
+  body[data-title-key="admin.pageTitle"] .page-head h1 { font-size: 18px; }
+  body[data-title-key="admin.pageTitle"] .page-head .tabs { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; width: 100%; margin-inline-start: 0 !important; padding-bottom: 2px; }
+  body[data-title-key="admin.pageTitle"] .page-head .tabs::-webkit-scrollbar { display: none; }
+  body[data-title-key="admin.pageTitle"] .page-head .tabs > .btn { flex: none; white-space: nowrap; }
+}
+/* A small form in the page for cancel and refund (admin review A7). */
+.ask-form { border: 0; border-radius: 14px; padding: 20px; width: min(440px, calc(100vw - 32px)); box-shadow: var(--shadow); }
+.ask-form::backdrop { background: rgba(20, 22, 28, .5); }
+.ask-form h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.5; }
+.ask-form .field { display: grid; gap: 4px; margin: 10px 0; }
+.ask-form textarea, .ask-form input { width: 100%; }
+.ask-form-msg { color: var(--bad); margin: 4px 0 0; }
+.ask-form-btns { gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.ask-form-btns .btn { flex: 1; min-height: 44px; }
+.ask-danger { background: var(--bad); color: #fff; border-color: var(--bad); }
+.ord-cancel-btn { color: var(--bad); }
+.acc-stat.rough b { color: var(--ink-2); } /* profit while costs are missing: grey, "about" (admin review A11) */
+.lib-adds { padding: 12px 16px; margin-bottom: 14px; } .lib-adds > summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; } .lib-adds[open] > summary { margin-bottom: 10px; } .lib-adds .card { box-shadow: none; }
+/* Accounts tables wider than a phone (admin review A15): the first column stays while the numbers scroll, and a
+   shadow at the cut edge says there is more. */
+@media (max-width: 700px) {
+  table.acc-table th:first-child, table.acc-table td:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--card, #fff); box-shadow: 6px 0 8px -8px rgba(0, 0, 0, .35); }
+  [dir="rtl"] table.acc-table th:first-child, [dir="rtl"] table.acc-table td:first-child { box-shadow: -6px 0 8px -8px rgba(0, 0, 0, .35); }
+}
+.cp-limits { margin: 4px 0 12px; } .cp-limits > summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; align-items: center; } .cp-limits[open] > summary { margin-bottom: 8px; }
+
+/* ===================================================================

@@ -293,7 +293,7 @@ function report({ orders, costs, expenses, settings, from, to }) {
   const defShip = (settings && settings.shippingCost) || 0;
   const rows = [];
   const byProduct = new Map();
-  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, missingCosts: 0, refunds: 0, cancelled: 0 };
+  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, paid: 0, unpaid: 0, missingCosts: 0, refunds: 0, cancelled: 0 };
   for (const o of orders) {
     if (!inRange(o.createdAt)) continue;
     // A cancelled order is no sale (counted apart); a refund comes off what the order brought in (QA #9, 28 Nov).
@@ -335,6 +335,9 @@ function report({ orders, costs, expenses, settings, from, to }) {
     const inHand = o.payment && o.payment.method && o.payment.method !== 'cod' ? o.payment.status === 'paid' : shipped;
     if (inHand) t.collected += o.total - refunded;
     else t.pending += o.total - refunded;
+    // What was marked paid, and what wasn't yet (admin review A11: "paid" appeared nowhere).
+    if (o.payment && o.payment.status === 'paid') t.paid += o.total - refunded;
+    else t.unpaid += o.total - refunded;
   }
   const exp = (expenses || []).filter((e) => inRange(e.date)).sort((a, b) => b.date.localeCompare(a.date));
   const expensesTotal = exp.reduce((n, e) => n + e.amount, 0);

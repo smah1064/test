@@ -140,3 +140,54 @@ test('A2 and fault 2: prices Save in view, the "not saved" line and search; deli
     await ctx.close();
   }
 });
+
+test('A3, A5, A7: the order box lists its facts, the opening screen says what needs you, cancel is a form', { timeout: 120000 }, async () => {
+  const o = await placeOrder('Facts Test', '01055556666');
+  const { ctx, page } = await signIn();
+  try {
+    // A5: the opening screen's buttons.
+    await page.waitForSelector('#stats .stat-act');
+    const labels = await page.$$eval('#stats .stat-act span', (s) => s.map((x) => x.textContent));
+    assert.ok(labels.includes('Waiting for your review') && labels.includes('Ready to ship') && labels.includes('To print'), JSON.stringify(labels));
+    // A3: the box has the products, the address and the phone.
+    await page.click('[data-tab="orders"]');
+    await page.fill('#of-q', o.number);
+    await page.waitForFunction((n) => [...document.querySelectorAll('#orders tr.order-row strong')].some((s) => s.textContent === n), o.number);
+    await page.click(`[data-ship-toggle="${o.id}"]`);
+    const facts = await page.textContent(`[data-ship-box="${o.id}"] .ord-facts`);
+    assert.match(facts, /3 Street 9/);
+    assert.match(facts, /Mug/);
+    assert.strictEqual(await page.locator(`[data-ship-box="${o.id}"] .ord-facts a[href="tel:01055556666"]`).count(), 1);
+    // A7: cancel is a form in the page; closed with Cancel, nothing happens; filled, the order is cancelled.
+    await page.click(`[data-ord-cancel="${o.id}"]`);
+    await page.waitForSelector('dialog.ask-form[open]');
+    await page.click('dialog.ask-form [data-ask-close]');
+    assert.strictEqual(await page.locator('dialog.ask-form').count(), 0);
+    await page.click(`[data-ord-cancel="${o.id}"]`);
+    await page.fill('dialog.ask-form textarea', 'customer asked');
+    await page.click('dialog.ask-form button[type=submit]');
+    await page.waitForFunction(() => /Cancelled/.test(document.getElementById('orders').textContent));
+    const after = (await asOwner('/api/admin/orders', 'GET')).orders.find((x) => x.id === o.id);
+    assert.ok(after.cancelled && after.cancelled.reason === 'customer asked');
+    assert.deepStrictEqual(page.errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('A4: on a phone the tabs are one row (not six)', { timeout: 120000 }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* ignore */ } });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#dash:not([hidden])');
+    const h = await page.evaluate(() => document.querySelector('.page-head .tabs').getBoundingClientRect().height);
+    assert.ok(h < 70, `tabs ${h}px tall`);
+    assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'no sideways page scroll');
+  } finally {
+    await ctx.close();
+  }
+});

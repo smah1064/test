@@ -10,7 +10,7 @@ Object.assign(window.POD_STRINGS, {
   'ship.status.delivered': ['Delivered', 'تم التسليم'],
   'ship.status.cancelled': ['Cancelled', 'اتلغى'],
   'ship.paid': ['Paid', 'مدفوع'],
-  'ship.unpaid': ['Not paid', 'لم يُدفع'],
+  'ship.unpaid': ['Not paid', 'لسه ما اتدفعش'],
   'ship.cod': ['Cash on delivery', 'الدفع عند الاستلام'],
   // Paying in advance only, from launch (src/payment-wording.js; 'key.prepay' replaces 'key' then).
   'ship.cod.prepay': ['Payment in advance', 'الدفع مقدّمًا'],
@@ -18,7 +18,7 @@ Object.assign(window.POD_STRINGS, {
   'ship.markPaid': ['Mark paid', 'سجّل إنه اتدفع'],
   'ship.markUnpaid': ['Mark not paid', 'لسه ما اتدفعش'],
   'ship.paidSaved': ['Marked paid', 'اتسجل إنه مدفوع'],
-  'ship.unpaidSaved': ['Marked not paid', 'اتسجل إنه لم يُدفع'],
+  'ship.unpaidSaved': ['Marked not paid', 'اتسجل إنه لسه ما اتدفعش'],
   'ship.timeline': ['Timeline', 'مراحل الطلب'],
   'ship.step.placed': ['Placed', 'تم الطلب'],
   'ship.step.production': ['In production', 'بدأ التنفيذ'],

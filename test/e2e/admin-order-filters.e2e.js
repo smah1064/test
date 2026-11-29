@@ -314,9 +314,11 @@ test('Arabic at 360 px: the filters fit, no sideways scrolling, big enough to ta
   // Fingers: chips, buttons and boxes at least 44 px high.
   const small = await page.$$eval('#order-filters button:not([hidden]), #order-filters select, #order-filters input', (els) => els.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44).map((e) => e.id || e.dataset.ofChip));
   assert.deepStrictEqual(small, []);
-  // Nothing in the filters wider than the screen.
-  const wide = await page.$$eval('#order-filters *', (els) => els.filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5 || e.getBoundingClientRect().left < -0.5).map((e) => e.id || e.className));
+  // Nothing in the filters wider than the screen (the chips are one row swiped sideways inside their own strip,
+  // admin review A9: the strip itself fits).
+  const wide = await page.$$eval('#order-filters *', (els) => els.filter((e) => !e.closest('.of-chips > *') && (e.getBoundingClientRect().right > window.innerWidth + 0.5 || e.getBoundingClientRect().left < -0.5)).map((e) => e.id || e.className));
   assert.deepStrictEqual(wide, []);
+  assert.strictEqual(await page.$eval('.of-chips', (el) => getComputedStyle(el).overflowX), 'auto', 'the chips strip scrolls');
   // An English name in the Arabic page's empty message stays in its own direction.
   await search(page, 'Mona Adel');
   assert.match(await page.innerHTML('#orders .of-empty'), /<bdi dir="auto">Mona Adel<\/bdi>/, '(this chip has no Mona)');

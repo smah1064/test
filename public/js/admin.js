@@ -319,6 +319,9 @@
     // (Kept for this browser tab: a reload opens the same tab, when this person may open it.)
     try { sessionStorage.setItem('pod-admin-tab', tab); } catch (e) { /* private mode */ }
     document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
+    // (On a phone the tabs are one row swiped sideways: the open one is brought into view.)
+    const on = document.querySelector(`.tabs [data-tab="${tab}"]`);
+    if (on && on.parentElement.scrollWidth > on.parentElement.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'center' });
     $('tab-products').hidden = tab !== 'products';
     // (The heading says which tab is open: its button's own words, except the queue and products.)
     const tabBtn = document.querySelector(`[data-tab="${tab}"]`);
@@ -1037,7 +1040,7 @@
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
           <strong>${esc(tr(item.productName))}</strong> ${pill(item.status)}${expressPill(item)}${samplePill(item)}${importBadge(item)}${piecesPill(item)}
-          <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))}</div>
+          <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
         </div>
         <div class="queue-actions">
@@ -1082,8 +1085,19 @@
   });
   function renderQueue(q) {
     renderAwaitingPay(q);
-    $('stats').innerHTML = ['queued', 'printing', 'printed', 'shipped']
-      .map((k) => `<div class="card stat"><b>${POD.num(q.counts[k])}</b><span>${esc(t('admin.stat.' + k))}</span></div>`).join('');
+    // What needs the shop now (admin review A5, QA #43): each a button to its list, in place of four print counts
+    // (one of them "Shipped", a running total nobody acts on).
+    const today = ymd(new Date());
+    const open = [...(q.printing || []), ...(q.waiting || []), ...(q.toShip || [])];
+    const late = open.filter((i) => { const d = deliveryOf(i); return d && d.by && String(d.by).slice(0, 10) < today; }).length;
+    const cards = [
+      ['review', reviewCount || 0, 'admin.now.review', 'tab:review'],
+      ['late', late, 'admin.now.late', '#up-next'],
+      ['pay', (q.awaitingPayment || []).length, 'admin.now.pay', '#awaiting-pay'],
+      ['print', (q.waiting || []).length, 'admin.now.print', '#up-next'],
+      ['ship', (q.toShip || []).length, 'admin.now.ship', '#to-ship'],
+    ].filter(([k, n]) => k !== 'pay' || n);
+    $('stats').innerHTML = cards.map(([k, n, label, go]) => `<button type="button" class="card stat stat-act stat-${k}${n ? ' has' : ''}" data-stat-go="${go}"><b>${POD.num(n)}</b><span>${esc(t(label))}</span></button>`).join('');
     const nothing = !q.printing.length && !q.waiting.length;
     $('current').innerHTML = q.printing.length
       ? q.printing.map(card).join('')
@@ -1096,6 +1110,16 @@
     $('to-ship').innerHTML = q.toShip.length ? q.toShip.map(row).join('') : `<p class="muted">${esc(t('admin.nothingToShip'))}</p>`;
     renderReviewNotice();
   }
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-stat-go]');
+    if (go) {
+      const to = go.dataset.statGo;
+      if (to.startsWith('tab:')) { const tb = document.querySelector(`[data-tab="${to.slice(4)}"]`); if (tb) tb.click(); return; }
+      const el = document.querySelector(to);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-toggle-item]');
     if (!b) return;
@@ -1154,6 +1178,54 @@
     else if (isShipped(o) && sh.eta) bits.push(`<bdi>${esc(t('ship.etaShort', { date: day(sh.eta) }))}</bdi>`);
     return bits.length ? `<span class="ship-note">${bits.join(esc(SEP()))}</span>` : '';
   }
+  /** Who did it, in words ("owner" is the emergency login's id: it read «عن طريق owner». Admin review A19.) */
+  const whoName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by);
+  /**
+   * A small form in the page (admin review A7): { title, note, fields: [{ key, label, type, inputmode, dir }], ok,
+   * danger, check(values) -> message or '' }. Resolves the values, or null when closed.
+   */
+  function askForm({ title, note = '', fields, ok, danger = false, check = null }) {
+    return new Promise((resolve) => {
+      const dlg = document.createElement('dialog');
+      dlg.className = 'ask-form';
+      dlg.innerHTML = `<form method="dialog">
+        <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
+        ${fields.map((f, i) => `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'textarea'
+          ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="500" dir="auto"></textarea>`
+          : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}">`}</label>`).join('')}
+        <p class="ask-form-msg small" role="alert" hidden></p>
+        <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(t('me.cancel'))}</button></div>
+      </form>`;
+      document.body.appendChild(dlg);
+      const done = (v) => { dlg.close(); dlg.remove(); resolve(v); };
+      dlg.querySelector('[data-ask-close]').addEventListener('click', () => done(null));
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
+      dlg.querySelector('form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = Object.fromEntries(fields.map((f) => [f.key, dlg.querySelector(`[name="${CSS.escape(f.key)}"]`).value.trim()]));
+        const bad = check ? check(v) : '';
+        if (bad) { const m = dlg.querySelector('.ask-form-msg'); m.textContent = bad; m.hidden = false; return; }
+        done(v);
+      });
+      dlg.showModal();
+      const first = dlg.querySelector('input, textarea');
+      if (first) first.focus();
+    });
+  }
+  /**
+   * Everything about the order in its own box (admin review A3, QA #43): the products with colour and size, where it
+   * goes (the street address and the customer's note, kept after shipping too), the phone to call, and the coupon.
+   */
+  function orderFacts(o) {
+    const c = o.customer || {};
+    const items = (o.items || []).map((i) => `<li><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}</li>`).join('');
+    return `<dl class="spec ord-facts">
+        <dt>${esc(t('admin.col.items'))}</dt><dd><ol class="ord-items">${items}</ol></dd>
+        <dt>${esc(t('admin.spec.shipTo'))}</dt><dd>${address(c)}</dd>
+        ${c.phone ? `<dt>${esc(t('admin.spec.phone'))}</dt><dd><a href="tel:${esc(c.phone)}" dir="ltr">${esc(c.phone)}</a></dd>` : ''}
+        ${o.coupon && o.coupon.code ? `<dt>${esc(t('ord.coupon'))}</dt><dd><bdi dir="ltr">${esc(o.coupon.code)}</bdi></dd>` : ''}
+      </dl>`;
+  }
   function shipBox(o) {
     const id = esc(o.id);
     // Shipping work for orders.work (Finance sees orders read-only); the invoice and the customer's order page
@@ -1174,6 +1246,7 @@
           <button class="btn btn-sm" type="button" data-team-view="order" data-order="${id}" title="${esc(t('ship.orderPageHint'))}">${esc(t('ship.orderPage'))}</button>
         </div>
       </div>
+      ${orderFacts(o)}
       <div><div class="muted small" style="margin-bottom:6px">${esc(t('ship.timeline'))}</div><ol class="ship-steps">${steps}</ol></div>
       <div class="ship-fields">
         ${field('courier', 'text', `list="ship-couriers" maxlength="60" autocomplete="off" placeholder="${esc(t('ship.courierPh'))}"`)}
@@ -1206,9 +1279,9 @@
     const refunds = o.refunds || [];
     const refunded = refunds.reduce((n, r) => n + (Number(r.amount) || 0), 0);
     const cancel = o.cancelled
-      ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: o.cancelled.by || '' }))}</strong><div><bdi dir="auto">${esc(o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
-      : !isShipped(o) && can('orders.work') ? `<button class="btn btn-sm" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
-    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: r.by || '' }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
+      ? `<div class="notice ord-cancelled" data-ord-cancelled><strong>${esc(t('ord.cancelledOn', { date: POD.date(o.cancelled.at), who: whoName(o.cancelled.by) }))}</strong><div><bdi dir="auto">${esc(o.cancelled.reason || '')}</bdi></div>${role === 'owner' ? `<button class="btn btn-sm" type="button" data-ord-uncancel="${id}">${esc(t('ord.uncancel'))}</button>` : ''}</div>`
+      : !isShipped(o) && can('orders.work') ? `<button class="link-btn small ord-cancel-btn" type="button" data-ord-cancel="${id}">${esc(t('ord.cancel'))}</button>` : '';
+    const refund = `${refunds.length ? `<ul class="ord-refunds small">${refunds.map((r) => `<li>${esc(t('ord.refundLine', { amount: AdminRoles.isAmount(r.amount) ? money(r.amount) : '', date: POD.date(r.at), who: whoName(r.by) }))}${r.note ? ` · <bdi dir="auto">${esc(r.note)}</bdi>` : ''}</li>`).join('')}</ul>` : ''}${isPaid(o) && can('payments') && !(AdminRoles.isAmount(o.total) && refunded >= Number(o.total)) ? `<button class="btn btn-sm" type="button" data-ord-refund="${id}">${esc(t('ord.refund'))}</button>` : ''}`;
     const notes = o.teamNotes || [];
     const noteList = notes.length ? `<ul class="ord-notes small">${notes.map((n) => `<li><bdi dir="auto">${esc(n.text)}</bdi> <span class="muted">· ${esc(n.by || '')} · ${esc(POD.date(n.at))}</span></li>`).join('')}</ul>` : '';
     return `<div class="ord-extras" data-ord-extras>
@@ -1243,7 +1316,7 @@
         ${totals ? `<td data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
         <td data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
           <button class="btn btn-sm ship-toggle" data-ship-toggle="${esc(o.id)}" aria-expanded="${shipOpen.has(o.id)}">${esc(t('ship.manage'))} ${shipOpen.has(o.id) ? '▴' : '▾'}</button></td>
-        <td data-label="${esc(t('notify.col'))}">${notifyCell(o.notifications, o.createdAt)}</td>
+        <td data-label="${esc(t('notify.col'))}" class="${o.notifications && NOTIFY_CHANNELS.some(([k]) => o.notifications[k] && o.notifications[k] !== 'off') ? '' : 'notify-none'}">${notifyCell(o.notifications, o.createdAt)}</td>
       </tr>${shipOpen.has(o.id) ? `<tr class="ship-row"><td colspan="${cols}">${shipBox(o)}</td></tr>` : ''}`).join('') : `<tr><td colspan="${cols}" class="muted">${orders.length ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
   }
   const orderById = (id) => lastOrders && lastOrders.find((o) => o.id === id);
@@ -1377,20 +1450,28 @@
       let url;
       let body;
       if (d.ordCancel) {
-        const reason = window.prompt(t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }));
-        if (reason == null) return;
+        // A small form in the page, not the browser's box (admin review A7, QA #43).
+        const got = await askForm({ title: t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }), fields: [{ key: 'reason', label: t('ord.cancelReason'), type: 'textarea' }], ok: t('ord.cancelOk'), danger: true });
+        if (!got) return;
         url = 'cancel';
-        body = { reason };
+        body = { reason: got.reason };
       } else if (d.ordUncancel) {
         if (!window.confirm(t('ord.uncancelAsk'))) return;
         url = 'uncancel';
         body = {};
       } else if (d.ordRefund) {
-        const amount = window.prompt(t('ord.refundAsk'));
-        if (amount == null) return;
-        const note = window.prompt(t('ord.refundNoteAsk')) || '';
+        // One form: the order's total beside the amount, the note under it, and the amount said back on the button.
+        const total = o && AdminRoles.isAmount(o.total) ? money(o.total) : '';
+        const got = await askForm({
+          title: t('ord.refundTitle', { n: o ? POD.orderNo(o.number) : '' }),
+          note: total ? t('ord.refundTotal', { total }) : '',
+          fields: [{ key: 'amount', label: t('ord.refundAsk'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('ord.refundNoteAsk'), type: 'text' }],
+          ok: t('ord.refundOk'),
+          check: (v) => (Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.]/g, '')) > 0 ? '' : t('ord.refundBad')),
+        });
+        if (!got) return;
         url = 'refunds';
-        body = { amount: Number(POD.latinDigits(String(amount)).replace(/[^\d.]/g, '')), note };
+        body = { amount: Number(POD.latinDigits(String(got.amount)).replace(/[^\d.]/g, '')), note: got.note || '' };
       } else {
         const box = document.getElementById(`ord-note-${id}`);
         if (!box || !box.value.trim()) return void (box && box.focus());
@@ -1433,7 +1514,8 @@
   // The list is drawn again when a filter changes; after an action only the rows that changed are
   // redrawn and stay where they are (a design shown again doesn't jump out of "Paused" while reviewing).
   let lastLibrary = null;
-  const LIB = { view: 'all', q: '', cat: '', art: '', sort: 'new', ids: [], html: new Map(), picked: new Set(), sig: '', drawn: false, ruleBusy: false, bulkBusy: false };
+  const LIB_PAGE = 50;
+  const LIB = { limit: LIB_PAGE, limitKey: '', view: 'all', q: '', cat: '', art: '', sort: 'new', ids: [], html: new Map(), picked: new Set(), sig: '', drawn: false, ruleBusy: false, bulkBusy: false };
   const libById = new Map();
   const libHay = new Map();
   const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -1625,11 +1707,16 @@
     if (libIO) libIO.disconnect();
     libWant.clear();
     const box = $('lib-list');
-    box.innerHTML = list.length ? list.map((d) => {
+    // 50 at a time with "Show more" (all 717 were drawn at once, 3,567 controls: admin review A12, QA #43); a new
+    // search, group or view starts again at 50.
+    const key = JSON.stringify([LIB.view, LIB.q, LIB.cat, LIB.art, LIB.sort]);
+    if (LIB.limitKey !== key) { LIB.limitKey = key; LIB.limit = LIB_PAGE; }
+    const shown = list.slice(0, LIB.limit || LIB_PAGE);
+    box.innerHTML = list.length ? shown.map((d) => {
       const h = libRowHtml(d);
       LIB.html.set(d.id, h);
       return h;
-    }).join('') : libEmptyHtml();
+    }).join('') + (list.length > shown.length ? `<div class="lib-more"><button class="btn" type="button" data-lib-more>${esc(t('rd.showMore', { n: POD.num(Math.min(LIB_PAGE, list.length - shown.length)), left: POD.num(list.length - shown.length) }))}</button></div>` : '') : libEmptyHtml();
     LIB.drawn = true;
     observeLibPics(box);
     renderLibChips();
@@ -1967,6 +2054,11 @@
     adminApi('/api/admin/library').then((lib) => tab === 'library' && renderLibrary(lib, { auto: true })).catch(() => {});
   }
   $('lib-list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-lib-more]')) {
+      LIB.limit = (LIB.limit || LIB_PAGE) + LIB_PAGE;
+      renderLibRows();
+      return;
+    }
     const view = e.target.closest('[data-rd-view]');
     if (view) return void openLibViewer(view.dataset.rdView);
     if (e.target.closest('[data-rd-clear]')) {
@@ -2179,6 +2271,8 @@
       // Upload designs (zip): for those who may upload.
       if (can('uploads')) await AdminUploads.show({ auto }).catch((e) => { if (e.status === 401) throw e; });
       else $('lib-up').innerHTML = '';
+      // (Nothing to add with this role: no "Add designs" fold either.)
+      if ($('lib-adds')) $('lib-adds').hidden = $('lib-add').hidden && !$('lib-up').innerHTML.trim();
     }
     else if (tab === 'staff') await AdminStaff.show({ auto });
     else if (tab === 'approvals') await AdminApprovals.show({ auto });
@@ -2248,9 +2342,16 @@
         </div>
         ${can('customers.contact') ? `<div class="queue-actions"><button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button></div>` : ''}
       </div>`;
-    }).join('') : `<div class="card empty"><p>${esc(t('cu.none'))}</p></div>`;
+    }).join('') : `<div class="card empty"><p>${esc(t('cu.none'))}</p>${$('cu-q').value.trim() ? `<p class="muted small">${esc(t('cu.guestHint'))}</p><button class="btn btn-sm" type="button" data-cu-in-orders>${esc(t('cu.searchOrders'))}</button>` : ''}</div>`;
   }
   let cuTimer = null;
+  // A guest (no account) is found in All orders: the same words searched there (admin review A14, QA #43).
+  $('cu-list').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-cu-in-orders]')) return;
+    if (window.AdminOrderFilters && AdminOrderFilters.find) AdminOrderFilters.find($('cu-q').value.trim());
+    const tb = document.querySelector('[data-tab="orders"]');
+    if (tb) tb.click();
+  });
   $('cu-q').addEventListener('input', () => {
     clearTimeout(cuTimer);
     cuTimer = setTimeout(() => loadCustomers().catch((e) => toast(e.message, 'error')), 250);
@@ -2411,13 +2512,16 @@
     $('acc-missing').hidden = !tt.missingCosts;
     $('acc-missing').textContent = POD.plural('acc.missing', tt.missingCosts);
     const tile = (label, value, extra, c = '') => `<div class="card stat acc-stat ${c}"><b>${esc(value)}</b><span>${esc(label)}</span>${extra ? `<small class="muted">${esc(extra)}</small>` : ''}</div>`;
+    // Paid first (admin review A11); profit grey and "about" while products have no costs.
+    const rough = tt.missingCosts > 0;
     $('acc-stats').innerHTML = [
+      tile(t('acc.paid'), money(tt.paid || 0), t('acc.unpaid', { v: money(tt.unpaid || 0) })),
       tile(t('acc.revenue'), money(tt.revenue), listed(t('acc.revenueSub', { orders: POD.num(tt.orders), items: POD.num(tt.items) }))),
       tile(t('acc.itemCost'), money(tt.itemCost), t('acc.itemCostSub')),
       tile(t('acc.shippingCost'), money(tt.shippingCost), t('acc.shipCharged', { v: money(tt.shippingCharged) })),
-      tile(t('acc.grossProfit'), money(tt.grossProfit), t('acc.margin', { v: POD.num(tt.margin) }), cls(tt.grossProfit)),
+      tile(t('acc.grossProfit'), money(tt.grossProfit), [t('acc.margin', { v: POD.num(tt.margin) }), rough ? t('acc.rough') : ''].filter(Boolean).join(' · '), rough ? 'rough' : cls(tt.grossProfit)),
       tile(t('acc.expensesTotal'), money(tt.expenses), ''),
-      tile(t('acc.netProfit'), money(tt.netProfit), '', cls(tt.netProfit)),
+      tile(t('acc.netProfit'), money(tt.netProfit), rough ? t('acc.rough') : '', rough ? 'rough' : cls(tt.netProfit)),
       tile(t('acc.collected'), money(tt.collected), t('acc.pending', { v: money(tt.pending) })),
     ].join('');
     if (acc.pricing && document.activeElement !== $('acc-ship-cost') && !acc.shipTyped) $('acc-ship-cost').value = acc.pricing.settings.shippingCost || 0;
@@ -2959,6 +3063,8 @@
   $('cp-cancel').addEventListener('click', resetCouponForm);
   $('cp-cats').addEventListener('change', (e) => { if (e.target.dataset.cpCat !== undefined) { if (e.target.checked) cpPicked.add(e.target.value); else cpPicked.delete(e.target.value); } });
   // (One at a time: a double-click sent the coupon twice, and the second answer said its code was taken.)
+  // A box inside the folded limits that needs fixing: the fold opens so it can be seen.
+  $('cp-form').addEventListener('invalid', (e) => { if (e.target.closest('#cp-limits')) $('cp-limits').open = true; }, true);
   $('cp-form').addEventListener('submit', (e) => {
     e.preventDefault();
     sendOnce($('cp-form'), async () => {
@@ -3017,6 +3123,8 @@
         $('cp-cats').querySelectorAll('input').forEach((i) => { i.checked = cpPicked.has(i.value); });
         cpProducts = (c.products || []).slice();
         cpProductsNote();
+        // (A coupon with limits opens them: admin review A22.)
+        $('cp-limits').open = Boolean(c.minOrder || c.maxUses || c.perCustomer || c.startsOn || c.endsOn || c.auto || c.categories.length || cpProducts.length);
         $('cp-cancel').hidden = false;
         $('cp-form-title').textContent = t('cp.editTitle');
         cpTypeChanged();
@@ -3058,7 +3166,8 @@
 
   function setReview(items) {
     reviewData = { items: items.slice().sort(byAgeRv) };
-    reviewCount = reviewData.items.length;
+    // The badge counts only what waits for the shop (it said ٢ while both waited for the customer: admin review A5).
+    reviewCount = reviewData.items.filter((i) => i.status === 'review').length;
   }
   // (A corrected file being chosen: the file window is open, so the card isn't drawn again under it and the file
   // chosen isn't lost. Two minutes at most. QA 25 Nov.)
@@ -3091,6 +3200,9 @@
     renderReviewNotice();
   }
   function renderReviewCount() {
+    // (The opening screen's "Waiting for your review" follows too.)
+    const card = document.querySelector('#stats .stat-review');
+    if (card) { card.querySelector('b').textContent = POD.num(reviewCount || 0); card.classList.toggle('has', Boolean(reviewCount)); }
     const el = $('rv-count');
     if (!el) return;
     el.hidden = !reviewCount;
@@ -3246,7 +3358,7 @@
         ${board}
         <dl class="rv-dims small">
           ${w && h ? `<dt>${esc(t('rv.size'))}</dt><dd>${esc(t('rv.sizeLine', { w: Number(cm(w)), h: Number(cm(h)), wi: Math.round(w * 100) / 100, hi: Math.round(h * 100) / 100 }))}${extra ? `<div class="muted">${esc(extra)}</div>` : ''}</dd>` : ''}
-          ${s.widthPx && s.heightPx ? `<dt>DPI · px</dt><dd>${esc(t('rv.resolution', { dpi: s.dpi || '?', w: s.widthPx, h: s.heightPx }))}</dd>` : ''}
+          ${s.widthPx && s.heightPx ? `<dt>DPI · px</dt><dd dir="ltr">${esc(t('rv.resolution', { dpi: s.dpi || '?', w: s.widthPx, h: s.heightPx }))}</dd>` : ''}
         </dl>
       </figure>`;
   }
@@ -3825,6 +3937,22 @@
     zoom.style.left = `${left}px`;
     zoom.style.top = `${Math.max(pad, top)}px`;
   }
+  // A phone has no hover: a tap on a design's picture opens it large, a tap anywhere closes it (admin review A13).
+  document.addEventListener('click', (e) => {
+    if (matchMedia('(hover: hover)').matches) return;
+    const open = document.getElementById('tap-zoom');
+    if (open) { open.remove(); return; }
+    const img = e.target.closest && e.target.closest('[data-zoom]');
+    if (!img || e.target.closest('button, a')) return;
+    let urls = [];
+    try { urls = JSON.parse(img.dataset.zoom); } catch (err) { urls = [img.src]; }
+    const box = document.createElement('div');
+    box.id = 'tap-zoom';
+    box.className = 'tap-zoom';
+    box.setAttribute('role', 'dialog');
+    box.innerHTML = urls.filter(Boolean).slice(0, 12).map((u) => `<img src="${esc(u)}" alt="">`).join('');
+    document.body.appendChild(box);
+  });
   document.addEventListener('mouseover', (e) => {
     const img = e.target.closest && e.target.closest('[data-zoom]');
     if (img === zoomFor) return;
@@ -3890,6 +4018,9 @@
       }
       return;
     }
+    // "Show the order": the order's box in All orders (admin review A3).
+    const so = e.target.closest('[data-show-order]');
+    if (so) return openShipping(so.dataset.showOrder, so.dataset.number);
     const mbtn = e.target.closest('[data-item][data-method]');
     if (mbtn) {
       try {
@@ -3917,11 +4048,26 @@
     try {
       // (from: the status this list shows; if a colleague moved the job meanwhile, the server says so.)
       const shown = itemById(btn.dataset.item);
-      await adminApi('/api/admin/items/' + encodeURIComponent(btn.dataset.item), {
+      const itemId = btn.dataset.item;
+      const to = btn.dataset.status;
+      await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: btn.dataset.status, ...(shown && shown.status ? { from: shown.status } : {}) }),
+        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}) }),
       });
+      // Said, with the way back (the row vanished into another list with no word: admin review A6, QA #43).
+      if (shown && shown.status) {
+        const back = shown.status;
+        toast(t('admin.movedTo', { n: shown.orderNumber || '', status: t('admin.status.' + to) }), undefined, {
+          label: t('admin.undoMove'),
+          run: async () => {
+            try {
+              await adminApi('/api/admin/items/' + encodeURIComponent(itemId), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: back, from: to }) });
+              await refresh();
+            } catch (err) { toast(err.message, 'error'); }
+          },
+        });
+      }
       await refresh();
     } catch (err) {
       toast(err.message, 'error');
