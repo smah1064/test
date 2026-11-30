@@ -19,7 +19,7 @@
   const MAX_VECTOR_BYTES = 40 * 1024 * 1024;
   const HISTORY_LIMIT = 60;
   const SNAP_PX = 7;
-  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece'];
+  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile'];
   const $ = (id) => document.getElementById(id);
   const { esc, money, toast, t, tr } = POD;
   const D = window.POD_DESIGN;
@@ -542,6 +542,14 @@
   // is drawn in that tone, photos as the laser would burn them; cut pieces get
   // a thick outline round the letters (`bridgeMm`) so they join into one piece.
   const laser = () => st.product.laser || null;
+  // A product's own editor tools (`tools` in src/products.js; the Ramadan lanterns, owner 29 Nov): `upload: false` no
+  // pictures, `upload: 'logo'` logo files only (SVG, PDF, AI, EPS; no photos), `ai: false` no AI help,
+  // `stickers: 'engrave'` only the one-tone stickers, `basics: false` no general starting designs (the product's own
+  // ready designs stay).
+  const tools = () => st.product.tools || {};
+  const noUpload = () => tools().upload === false;
+  const logosOnly = () => tools().upload === 'logo';
+  const engraveOnly = () => tools().stickers === 'engrave';
   const inkOf = () => (color() && color().ink) || '#000000';
   const lightEngrave = () => POD.luminance(inkOf()) > POD.luminance((color() && color().hex) || '#ffffff');
   function engraveFilters(o) {
@@ -2042,7 +2050,7 @@
   async function renderTemplates() {
     const list = await loadTemplateList();
     // Only the subjects that have designs for this product (laser products have their own designs).
-    const fitsNow = list.filter((x) => !x.design || POD.designFor(x.design, st.product));
+    const fitsNow = list.filter((x) => (x.design ? POD.designFor(x.design, st.product) : tools().basics !== false));
     const cats = tplState.cats.filter((c) => c.id === 'all' || fitsNow.some((x) => x.cat === c.id));
     if (!cats.some((c) => c.id === tplState.cat)) tplState.cat = 'all';
     $('tpl-cats').innerHTML = cats.map((c) => `<button type="button" class="tpl-cat ${c.id === tplState.cat ? 'active' : ''}" data-tplcat="${esc(c.id)}" role="tab" aria-selected="${c.id === tplState.cat}">${esc(tr(c.name))}</button>`).join('');
@@ -2197,6 +2205,14 @@
   }
   async function addImageFile(file, { source } = {}) {
     if (!file) return;
+    if (noUpload()) return toast(t('msg.noPhotos'));
+    // Logo files only: a photo, or a picture saved with a logo file's name, is refused here; a logo file with a photo
+    // inside is refused once drawn, by its colours (below).
+    if (logosOnly() && !isVectorFile(file) && !isSvgFile(file)) return toast(t('msg.logosOnly'), 'error');
+    if (logosOnly() && isVectorFile(file)) {
+      const real = await pictureInside(file);
+      if (real && real.type !== 'image/svg+xml') return toast(t('msg.logosOnly'), 'error');
+    }
     let photoPx = null;
     if (isVectorFile(file)) {
       const real = await pictureInside(file);
@@ -2224,17 +2240,30 @@
       c.width = Math.round(img.naturalWidth * scale);
       c.height = Math.round(img.naturalHeight * scale);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      let logo = null;
+      if (logosOnly()) {
+        // Its colours, on a copy at most 1000 pixels long (public/js/logo-check.js, the server's rule too).
+        const k = Math.min(1, 1000 / Math.max(c.width, c.height));
+        const m = document.createElement('canvas');
+        m.width = Math.max(1, Math.round(c.width * k));
+        m.height = Math.max(1, Math.round(c.height * k));
+        m.getContext('2d').drawImage(c, 0, 0, m.width, m.height);
+        logo = window.POD_LOGO.logoColours(m.getContext('2d').getImageData(0, 0, m.width, m.height).data);
+        if (logo.photo) return toast(t('msg.logoIsPhoto'), 'error');
+      }
       // The photo's own pixels for each pixel of the picture (below 1: a small photo drawn bigger), kept when cropped.
       const photoShare = photoPx && photoPx[0] > 0 && photoPx[0] < c.width ? Math.round((photoPx[0] / c.width) * 1e4) / 1e4 : null;
       const jpeg = file.type === 'image/jpeg' || (!file.type && /\.jpe?g$/i.test(file.name || ''));
       const blob = await new Promise((r) => c.toBlob(r, jpeg ? 'image/jpeg' : 'image/png', 0.92));
       const fimg = await new Promise((resolve) => fabric.Image.fromURL(URL.createObjectURL(blob), resolve));
-      fimg.set({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image', ...(source ? { importSource: source } : {}), ...(photoShare ? { photoShare } : {}) });
+      fimg.set({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image', ...(source ? { importSource: source } : {}), ...(photoShare ? { photoShare } : {}), ...(logo ? { logoFile: true } : {}) });
       const a = area();
       fimg.scale(Math.min((a.w * 0.8) / fimg.width, (a.h * 0.8) / fimg.height));
       addObject(fimg, { behindText: true });
       const dpi = imageDpi(fimg);
       if (dpi < dpiLimits().fail) toast(t('msg.lowResToast', { dpi: POD.num(dpi) }), 'error');
+      // A logo in several colours: engraved in one tone, its colours merge.
+      else if (logo && logo.colours > 1) toast(t('msg.logoColours'));
       // "Remove the background of my photos" is ticked in the upload panel.
       if ($('auto-bg') && $('auto-bg').checked && !/\.png$/i.test(file.name || '')) await removeImageBackground(fimg);
     } catch (e) {
@@ -2652,9 +2681,11 @@
   const SK = window.POD_STICKERS;
   let stickerCat = 'all';
   function renderStickers() {
-    $('sticker-cats').innerHTML = [{ id: 'all', name: null }, ...SK.CATEGORIES]
+    const { categories, stickers } = SK.forProduct(st.product);
+    if (stickerCat !== 'all' && !categories.some((c) => c.id === stickerCat)) stickerCat = 'all';
+    $('sticker-cats').innerHTML = [{ id: 'all', name: null }, ...categories]
       .map((c) => `<button class="chip ${c.id === stickerCat ? 'active' : ''}" data-scat="${c.id}">${esc(c.name ? tr(c.name) : t('cat.all'))}</button>`).join('');
-    $('sticker-grid').innerHTML = SK.STICKERS.filter((s) => stickerCat === 'all' || s.cat === stickerCat)
+    $('sticker-grid').innerHTML = stickers.filter((s) => stickerCat === 'all' || s.cat === stickerCat)
       .map((s) => `<button class="sticker-btn" data-sticker="${s.id}" title="${esc(tr(s.name))}" aria-label="${esc(tr(s.name))}"><img alt="" loading="lazy" src="${SK.thumbUrl(s)}"></button>`).join('');
   }
   $('sticker-cats').addEventListener('click', (e) => {
@@ -2690,7 +2721,7 @@
     const norm = (x) => String(x || '').toLowerCase().replace(/[ً-ٟـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
     const words = norm(q).split(/\s+/).filter(Boolean);
     const hit = (names) => !words.length || words.every((w) => names.some((n) => norm(n).includes(w)));
-    const tpls = D.TEMPLATES.filter((x) => hit([x.name.en, x.name.ar])).map((x) => ({ kind: 'tpl', id: 'tpl:' + x.id, tpl: x, name: x.name }));
+    const tpls = D.TEMPLATES.filter((x) => tools().basics !== false && hit([x.name.en, x.name.ar])).map((x) => ({ kind: 'tpl', id: 'tpl:' + x.id, tpl: x, name: x.name }));
     const ready = lib.designs.filter((d) => POD.designFor(d, st.product) && hit([d.name.en, d.name.ar, d.category])).map((d) => ({ kind: 'ready', id: 'lib:' + d.id, design: d, name: d.name }));
     return [...ready, ...tpls];
   }
@@ -2701,7 +2732,7 @@
       lib.items = [];
       $('lib-grid').innerHTML = '<div class="pv-loading" style="grid-column:1/-1"><div class="spinner"></div></div>';
     }
-    const recent = libRecent();
+    const recent = libRecent().filter((x) => !engraveOnly() || x.kind !== 'sticker');
     $('lib-recent-box').hidden = Boolean(lib.q) || lib.type === 'template' || !recent.length;
     if (!$('lib-recent-box').hidden) $('lib-recent').innerHTML = recent.map(libThumb).join('');
     try {
@@ -2720,7 +2751,7 @@
         $('lib-more').hidden = true;
         return;
       }
-      const r = await POD.api(`/api/assets/search?q=${encodeURIComponent(lib.q)}&type=${lib.type}&page=${lib.page}`);
+      const r = await POD.api(`/api/assets/search?q=${encodeURIComponent(lib.q)}&type=${engraveOnly() && lib.type === 'all' ? 'icon' : lib.type}&page=${lib.page}`);
       if (my !== lib.token) return;
       lib.items.push(...r.items);
       $('lib-status').textContent = !lib.items.length ? t('lib.none') : lib.q ? t('lib.count', { n: POD.num(r.total) }) : t('lib.popular');
@@ -5941,7 +5972,50 @@
     renderLayers();
     renderCheck();
     renderMerge();
+    renderTools();
     renderQty();
+  }
+  /** The product's own tools: the photo and AI buttons, the stickers, the Library's sticker chip. */
+  let toolsFor = null;
+  const LOGO_WORDS = [
+    ['.tool[data-flyout="upload"] span', 'i18n', 'tool.logo'],
+    ['.tool[data-flyout="upload"]', 'i18nTitle', 'tool.logo.title'],
+    ['#flyout-upload .fly-head h4', 'i18n', 'fly.upload.logo'],
+    ['#dropzone [data-i18n-html]', 'i18nHtml', 'fly.upload.logoDrop'],
+    ['#dropzone .muted', 'i18n', 'fly.upload.logoTypes'],
+  ];
+  function renderTools() {
+    const up = document.querySelector('.tool[data-flyout="upload"]');
+    if (up) up.hidden = noUpload();
+    // Logo files only: the file picker offers them, the panel says so, no import from a link, no background removal.
+    const fi = $('file-input');
+    if (fi) {
+      if (!fi.dataset.accept) fi.dataset.accept = fi.accept;
+      fi.accept = logosOnly() ? '.svg,.pdf,.ai,.eps,image/svg+xml,application/pdf,application/postscript,application/illustrator' : fi.dataset.accept;
+    }
+    // (The button and the panel say "logo", not "photo": their wording keys swapped, so a language change keeps them.)
+    for (const [sel, key, logoKey] of LOGO_WORDS) {
+      const el = document.querySelector(sel);
+      if (!el) continue;
+      const was = `was${key[0].toUpperCase()}${key.slice(1)}`;
+      if (!el.dataset[was]) el.dataset[was] = el.dataset[key];
+      el.dataset[key] = logosOnly() ? logoKey : el.dataset[was];
+    }
+    POD.applyI18n(document.querySelector('.tool[data-flyout="upload"]').parentElement);
+    POD.applyI18n($('flyout-upload'));
+    document.querySelectorAll('#flyout-upload .imp, #flyout-upload .auto-bg, #flyout-upload p[data-i18n="fly.upload.tip"]').forEach((x) => { x.hidden = logosOnly(); });
+    const ai = document.querySelector('.tool[data-flyout="ai"]');
+    if (ai) ai.hidden = !st.aiOn || tools().ai === false;
+    const chip = document.querySelector('#lib-types [data-ltype="sticker"]');
+    if (chip) chip.hidden = engraveOnly();
+    if (toolsFor === st.product.id) return;
+    toolsFor = st.product.id;
+    if ((noUpload() && !$('flyout-upload').hidden) || (tools().ai === false && !$('flyout-ai').hidden)) closeFlyouts();
+    if (engraveOnly() && lib.type === 'sticker') {
+      lib.type = 'all';
+      document.querySelectorAll('#lib-types [data-ltype]').forEach((x) => x.classList.toggle('active', x.dataset.ltype === 'all'));
+    }
+    renderStickers();
   }
 
   // ---------- Pieces: one artwork, several identical items, sizes or colours ----------
@@ -7107,7 +7181,8 @@
   const aiTool = document.querySelector('.tool[data-flyout="ai"]');
   aiTool.hidden = true;
   POD.api('/api/ai/status').then((r) => {
-    aiTool.hidden = !r.enabled;
+    st.aiOn = Boolean(r.enabled);
+    aiTool.hidden = !r.enabled || tools().ai === false;
     $('ai-off').hidden = r.enabled;
     $('ai-on').hidden = !r.enabled;
   }).catch(() => { $('ai-off').hidden = false; $('ai-on').hidden = true; });
