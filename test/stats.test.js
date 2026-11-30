@@ -123,3 +123,80 @@ test('the screen\'s numbers: totals, the product table, one product; amounts hid
   assert.ok(!/المبيعات|المكسب/.test(plain));
   assert.match(plain.split('\r\n')[0], /^\ufeff?المنتج,الطلبات,القطع,طلبات فيها مشكلة/);
 });
+
+// ---------- Delays, complaints, printers and workshops (Management's second picture, 30 Nov) ----------
+const dayOf = (iso) => String(iso).slice(0, 10);
+const TODAY = '2026-11-30';
+const trip = (houseId, at, due, extra = {}) => ({ houseId, houseName: houseId.toUpperCase(), at: `${at}T09:00:00Z`, due, ...extra });
+
+test('a trip against its agreed day: on time, late and back, late and still out, no agreed day', () => {
+  assert.deepStrictEqual(stats.tripTiming(trip('a', '2026-11-20', '2026-11-25', { backAt: '2026-11-25T15:00:00Z' }), dayOf, TODAY).late, false);
+  const lateBack = stats.tripTiming(trip('a', '2026-11-20', '2026-11-25', { readyAt: '2026-11-28T10:00:00Z', backAt: '2026-11-29T10:00:00Z' }), dayOf, TODAY);
+  assert.deepStrictEqual([lateBack.late, lateBack.lateDays, lateBack.open, lateBack.judged], [true, 3, false, true], 'ready counts, not back');
+  const out = stats.tripTiming(trip('a', '2026-11-20', '2026-11-26', { state: 'away' }), dayOf, TODAY);
+  assert.deepStrictEqual([out.late, out.lateDays, out.open], [true, 4, true]);
+  const notYet = stats.tripTiming(trip('a', '2026-11-29', '2026-12-02', { state: 'away' }), dayOf, TODAY);
+  assert.deepStrictEqual([notYet.judged, notYet.late], [false, false]);
+  assert.strictEqual(stats.tripTiming(trip('a', '2026-11-20', null, { backAt: '2026-11-29T10:00:00Z' }), dayOf, TODAY).judged, false);
+});
+
+test('an order against the promised day, and why it was late: a printer or workshop, made again, or our side', () => {
+  const order = (extra, items = [{ productId: 'mug' }]) => ({ id: 'o', items, delivery: { by: '2026-11-25', speed: 'standard' }, ...extra });
+  assert.strictEqual(stats.orderTiming(order({ shipment: { deliveredAt: '2026-11-24T10:00:00Z' } }), dayOf, TODAY).late, false);
+  const ours = stats.orderTiming(order({ shipment: { shippedAt: '2026-11-27T10:00:00Z' } }), dayOf, TODAY);
+  assert.deepStrictEqual([ours.late, ours.lateDays, ours.open, ours.reason], [true, 2, false, 'ours']);
+  const open = stats.orderTiming(order({}), dayOf, TODAY);
+  assert.deepStrictEqual([open.late, open.open, open.lateDays], [true, true, 5]);
+  const house = stats.orderTiming(order({}, [{ productId: 'mug', houseTrips: [trip('a', '2026-11-18', '2026-11-20', { backAt: '2026-11-24T10:00:00Z', state: 'done' })] }]), dayOf, TODAY);
+  assert.strictEqual(house.reason, 'house');
+  const redo = stats.orderTiming(order({}, [{ productId: 'mug', redos: [{ at: '2026-11-22T10:00:00Z', houseId: 'a' }] }]), dayOf, TODAY);
+  assert.strictEqual(redo.reason, 'redo');
+  assert.strictEqual(stats.orderTiming(order({ delivery: { by: '2026-12-05' } }), dayOf, TODAY).judged, false, 'not due yet');
+});
+
+test('the period\'s service numbers and each printer or workshop: late share, days, still out, made again, complaints, cost', () => {
+  const o1 = { id: 'o1', number: 1, createdAt: '2026-11-10T10:00:00Z', delivery: { by: '2026-11-20', speed: 'express' }, shipment: { shippedAt: '2026-11-22T10:00:00Z' },
+    items: [{ id: 'i1', productId: 'tshirt', productName: { en: 'T', ar: 'ت' }, copies: 10, houseTrips: [trip('a', '2026-11-11', '2026-11-14', { backAt: '2026-11-17T10:00:00Z', state: 'done' })], redos: [{ at: '2026-11-18T10:00:00Z', houseId: 'a', houseName: 'A' }] }],
+    problems: [{ id: 'p1', at: '2026-11-25T10:00:00Z', itemId: 'i1', kind: 'print', status: 'solved', resolution: 'remade' }] };
+  const o2 = { id: 'o2', number: 2, createdAt: '2026-11-12T10:00:00Z', delivery: { by: '2026-11-22' }, shipment: { deliveredAt: '2026-11-21T10:00:00Z' },
+    items: [{ id: 'i2', productId: 'mug', productName: { en: 'M', ar: 'م' }, copies: 2, house: trip('b', '2026-11-13', '2026-11-16', { readyAt: '2026-11-16T10:00:00Z', state: 'back' }) }] };
+  const o3 = { id: 'o3', number: 3, createdAt: '2026-11-26T10:00:00Z', delivery: { by: '2026-12-03' },
+    items: [{ id: 'i3', productId: 'mug', productName: { en: 'M', ar: 'م' }, copies: 1, house: trip('a', '2026-11-26', '2026-11-28', { state: 'away' }) }, { id: 'i4', productId: 'mug', copies: 1, house: trip('b', '2026-11-26', null, { state: 'away' }) }] };
+  const all = [o1, o2, o3];
+  const sv = stats.serviceOf({ orders: all, allOrders: all, from: '2026-11-01', to: TODAY, dayOf, today: TODAY });
+  assert.deepStrictEqual(sv.totals, { lateOrders: 1, judgedOrders: 2, lateOrderRate: 50, lateJobs: 2, judgedJobs: 3, lateJobRate: 66.7, complaints: 1, complaintOrders: 1, remade: 1 });
+  assert.deepStrictEqual(sv.late.reasons, { house: 1, redo: 0, ours: 0 });
+  assert.deepStrictEqual([sv.late.express, sv.late.open, sv.late.avgDays, sv.late.topProduct.productId], [1, 0, 2, 'tshirt']);
+  assert.deepStrictEqual(sv.complaints, { kinds: [{ kind: 'print', n: 1 }], remade: 1, refunded: 0, open: 0 });
+  assert.strictEqual(sv.noDue, 1);
+  const hs = stats.housesOf({ allOrders: all, houses: [{ id: 'a', name: 'ورشة الأمل' }], charges: [{ houseId: 'a', date: '2026-11-11', amount: 300 }, { houseId: 'a', date: '2026-10-01', amount: 999 }, { houseId: 'a', date: '2026-11-12', amount: 50, void: true }], from: '2026-11-01', to: TODAY, dayOf, today: TODAY });
+  const a = hs.find((h) => h.houseId === 'a');
+  assert.deepStrictEqual(a, { houseId: 'a', name: 'ورشة الأمل', jobs: 2, pieces: 11, judged: 2, late: 2, lateRate: 100, lateDays: 2.5, avgDays: 6, open: 1, noDue: 0, remade: 1, complaints: 1, cost: 300 });
+  const b = hs.find((h) => h.houseId === 'b');
+  assert.deepStrictEqual([b.name, b.jobs, b.late, b.lateRate, b.noDue], ['B', 2, 0, 0, 1]);
+  assert.strictEqual(hs[0].houseId, 'a', 'the latest first');
+  const hd = stats.houseDetail({ houseId: 'a', allOrders: all, from: '2026-11-01', to: TODAY, dayOf, today: TODAY });
+  assert.deepStrictEqual(hd.jobs.map((j) => [j.orderNumber, j.late, j.lateDays, j.open]), [[3, true, 2, true], [1, true, 3, false]]);
+  assert.deepStrictEqual(hd.products.map((p) => [p.productId, p.pieces, p.late]), [['tshirt', 10, 1], ['mug', 1, 1]]);
+});
+
+test('a trip is kept when the item is finished and shipped, and counted for its printer or workshop', async () => {
+  const day = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const h = (await admin('/api/admin/houses', 'POST', { name: 'ورشة الأمل', whatsapp: '01112223355' })).json;
+  const order = await mugOrder();
+  const itemId = order.items[0].id;
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(-2) })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-back`, 'POST', {})).status, 200);
+  for (const status of ['printed', 'shipped']) assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status })).status, 200, status);
+  const today = day(0);
+  const r = (await admin(`/api/admin/stats?from=${today}&to=${today}`)).json;
+  const row = r.houses.find((x) => x.houseId === h.id);
+  assert.deepStrictEqual([row.jobs, row.late, row.lateDays, row.open], [1, 1, 2, 0]);
+  assert.ok(r.totals.lateJobs >= 1);
+  const d = (await admin(`/api/admin/stats/houses/${h.id}?from=${today}&to=${today}`)).json;
+  assert.deepStrictEqual([d.name, d.jobs.length, d.jobs[0].late, d.jobs[0].orderNumber], ['ورشة الأمل', 1, true, order.number]);
+  // Operations sees it, without the cost.
+  const s = await call('operations', `/api/admin/stats?from=${today}&to=${today}`);
+  assert.ok(!('cost' in s.json.houses[0]));
+  assert.strictEqual((await admin('/api/admin/stats/houses/nope')).status, 404);
+});

@@ -71,3 +71,13 @@
   #tab-stats button.st-li { align-items: center; }
   #tab-stats .st-table th button { min-height: 44px; }
 }
+/* Delays, complaints, printers and workshops (Management's second picture, 30 Nov). */
+#tab-stats .st-tile b small { font-size: 14px; color: var(--st-soft); font-weight: 400; }
+#tab-stats .st-tile.warn { border-color: #f1c9c0; }
+#tab-stats .st-h { font-size: 17px; margin: 18px 0 8px; }
+#tab-stats .st-foot { margin: 8px 0 0; }
+#tab-stats .st-houses-none { margin-bottom: 14px; }
+#tab-stats .st-tablewrap.flat { border: 0; border-radius: 0; }
+#tab-stats .st-table tr.late td { background: #fff8f6; }
+#tab-stats [data-st-house-detail] .st-two { grid-template-columns: 1.6fr 1fr; }
+@media (max-width: 999px) { #tab-stats [data-st-house-detail] .st-two { grid-template-columns: 1fr; } }

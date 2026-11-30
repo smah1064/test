@@ -412,6 +412,21 @@ function customerPayment(p) {
 // packed with the order), or a plain extra from Materials ticked "can be a gift" (packed with it, taken from stock).
 // A surprise (the default) is hidden from the customer until the order is delivered.
 const isDelivered = (o) => Boolean(o && o.shipment && o.shipment.deliveredAt);
+/**
+ * Every trip of a whole item to a printer or workshop, kept when it leaves `item.house` (finished, made again, shipped,
+ * sent elsewhere), for «الإحصائيات»: who made it, the agreed day, when it was ready and back (Management, 30 Nov). Before
+ * this, a finished item's trip was dropped and the delays at each printer and workshop could not be counted. The
+ * same trip kept twice (put back by «تراجع» and finished again) stays one. The photos and story stay on the item's
+ * own trip only.
+ */
+function keepTrip(item, trip, state) {
+  if (!item || !trip || !trip.houseId || !trip.at) return;
+  const keep = { houseId: trip.houseId, houseName: trip.houseName || null, at: trip.at, due: trip.due || null };
+  for (const k of ['receivedAt', 'workingAt', 'readyAt', 'backAt']) if (trip[k]) keep[k] = trip[k];
+  keep.state = state || (trip.state === 'back' ? 'done' : trip.state || 'away');
+  const list = (item.houseTrips || []).filter((x) => !(x.houseId === keep.houseId && x.at === keep.at));
+  item.houseTrips = [...list, keep].slice(-20);
+}
 const hiddenGift = (o, x) => Boolean(x && x.gift && x.gift.surprise && !isDelivered(o));
 /** An order as its customer's messages may show it (a surprise gift left out). */
 const forCustomer = (o) => ({ ...o, items: (o.items || []).filter((x) => !hiddenGift(o, x)), extras: (o.extras || []).filter((x) => !hiddenGift(o, x)) });
@@ -6518,7 +6533,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     order.shipment = { ...(order.shipment || {}), shippedAt: (order.shipment && order.shipment.shippedAt) || now };
     // Shipped: its shelf is free again (QA #42).
     if (order.shelf) { order.shelfWas = order.shelf; delete order.shelf; giveFreedShelf(store.db); }
-    for (const it of order.items) delete it.house;
+    for (const it of order.items) { if (it.house) keepTrip(it, it.house); delete it.house; }
     return first;
   }
 
@@ -6731,7 +6746,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         stockRetake(db, shopNeeds([nd]), req);
         const now = new Date().toISOString();
         const it = JSON.parse(JSON.stringify(src));
-        for (const k of ['house', 'houseDone', 'redo', 'redos', 'sends', 'filmBatch', 'actualCost', 'proofToken', 'unitPrice', 'quantities', 'copies', 'costAtOrder', 'sampleWanted']) delete it[k];
+        for (const k of ['house', 'houseDone', 'houseTrips', 'plan', 'again', 'redo', 'redos', 'sends', 'filmBatch', 'actualCost', 'proofToken', 'unitPrice', 'quantities', 'copies', 'costAtOrder', 'sampleWanted']) delete it[k];
         Object.assign(it, { id: crypto.randomUUID(), designId: nd.id, price: 0, status: 'queued', history: [{ status: 'queued', at: now }], review: { needed: false, reasons: [], status: 'done' }, gift, ...shape });
         const costs = db.costs || {};
         if (costs[it.productId]) it.costAtOrder = accounting.itemCostFrom(costs, it);
@@ -9748,7 +9763,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
         stock.useForItem(store.db, it, { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length, atHouse, date: finance.dayOf(nowAt), at: nowAt, newId: () => crypto.randomUUID(), orderNo: o.number, by: whoName(req) });
       }
-      // Finished, or to be made again: no longer at a printing house (QA #42).
+      // Finished, or to be made again: no longer at a printing house (QA #42). (The trip kept for the statistics: made
+      // again when a reason was given.)
+      if (it.house && ((status === 'printed') || (status === 'queued' && it.house.state === 'back'))) keepTrip(it, it.house, status === 'queued' && String((req.body || {}).redoReason || '').trim() ? 'redo' : 'done');
       if ((status === 'printed' || status === 'queued') && it.house && it.house.state === 'back') delete it.house;
       if (status === 'printed') delete it.house;
       // (Where it was with a printing house, kept while it is done: «سليم: خلص» taken back from the toast puts it back
@@ -10362,11 +10379,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
     const prev = d(req.query.pfrom) && d(req.query.pto) ? { from: d(req.query.pfrom), to: d(req.query.pto) } : stats.previous(p.from, p.to);
     const catalog = PRODUCTS.filter((x) => x.status !== 'removed').map((x) => ({ id: x.id, name: x.name, category: x.category }));
-    const products = stats.productsOf({ report: p.report, orders: p.orders, allOrders: p.live, catalog, dayOf: finance.dayOf, today });
+    // (Delays, complaints, made again: the second approved picture, 30 Nov.)
+    const serviceFor = (f, t) => stats.serviceOf({ orders: p.live.filter((o) => stats.within(finance.dayOf, o, f, t)), allOrders: p.live, from: f, to: t, dayOf: finance.dayOf, today });
+    const service = serviceFor(p.from, p.to);
+    const products = stats.productsOf({ report: p.report, orders: p.orders, allOrders: p.live, catalog, dayOf: finance.dayOf, today, lateIds: new Set(service.late.orderIds) });
+    const { orderIds, ...late } = service.late;
     res.json({
       from: p.from, to: p.to, today,
-      totals: stats.totalsOf(p.report, p.orders),
-      ...(prev ? { previous: { ...prev, totals: stats.totalsOf(p.reportOf(prev.from, prev.to), p.live.filter((o) => stats.within(finance.dayOf, o, prev.from, prev.to))) } } : {}),
+      totals: { ...stats.totalsOf(p.report, p.orders), ...service.totals },
+      ...(prev ? { previous: { ...prev, totals: { ...stats.totalsOf(p.reportOf(prev.from, prev.to), p.live.filter((o) => stats.within(finance.dayOf, o, prev.from, prev.to))), ...serviceFor(prev.from, prev.to).totals } } } : {}),
+      late, complaints: service.complaints, noDue: service.noDue,
+      houses: stats.housesOf({ allOrders: p.live, houses: houses(), charges: store.db.jobCharges, from: p.from, to: p.to, dayOf: finance.dayOf, today }),
       products,
       lists: stats.listsOf(products, new Set(catalog.map((x) => x.id))),
       reason: stats.topReason(p.orders),
@@ -10374,15 +10397,25 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       lowMargin: stats.LOW_MARGIN,
     });
   });
+  // One printer or workshop in the period: its jobs (the late ones first, with the days) and the products it made.
+  app.get('/api/admin/stats/houses/:houseId', requireAdmin, (req, res) => {
+    const p = statsPeriod(req);
+    const h = houses().find((x) => x.id === req.params.houseId);
+    const d = stats.houseDetail({ houseId: req.params.houseId, allOrders: p.live, from: p.from, to: p.to, dayOf: finance.dayOf, today: finToday() });
+    if (!h && !d.jobs.length) throw new HttpError(404, 'houseNotFound');
+    res.json({ ...d, name: h ? h.name : null });
+  });
   // The product table as a file for Excel (money columns only for people who see amounts).
   app.get('/api/admin/stats.csv', requireAdmin, (req, res) => {
     const p = statsPeriod(req);
     const catalog = PRODUCTS.filter((x) => x.status !== 'removed').map((x) => ({ id: x.id, name: x.name }));
-    const products = stats.productsOf({ report: p.report, orders: p.orders, allOrders: p.live, catalog, dayOf: finance.dayOf, today: finToday() });
+    const service = stats.serviceOf({ orders: p.orders, allOrders: p.live, from: p.from, to: p.to, dayOf: finance.dayOf, today: finToday() });
+    const products = stats.productsOf({ report: p.report, orders: p.orders, allOrders: p.live, catalog, dayOf: finance.dayOf, today: finToday(), lateIds: new Set(service.late.orderIds) });
+    const houseRows = stats.housesOf({ allOrders: p.live, houses: houses(), charges: store.db.jobCharges, from: p.from, to: p.to, dayOf: finance.dayOf, today: finToday() });
     const lang = langOf(req);
     const who = req.adminWho;
     res.set('Content-Disposition', `attachment; filename="statistics-${p.from || 'start'}-to-${p.to || 'today'}.csv"`);
-    res.type('text/csv; charset=utf-8').send(stats.statsCsv(products, { lang, amounts: Boolean(who && who.perms.has('orders.amounts')), nameOf: (v) => (v && typeof v === 'object' ? v[lang] || v.en : v) }));
+    res.type('text/csv; charset=utf-8').send(stats.statsCsv(products, { lang, amounts: Boolean(who && who.perms.has('orders.amounts')), nameOf: (v) => (v && typeof v === 'object' ? v[lang] || v.en : v), houses: houseRows }));
   });
   app.get('/api/admin/stats/products/:productId', requireAdmin, (req, res) => {
     const p = statsPeriod(req);
@@ -11417,7 +11450,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             samples: was ? was.samples || [] : [], sample: null, log: was ? was.log || [] : [],
           };
           if (job) job.house = trip;
-          else item.house = trip;
+          else {
+            // (Sent to another printer or workshop while one had it: that trip is kept, as moved.)
+            if (item.house && !was) keepTrip(item, item.house, 'moved');
+            item.house = trip;
+          }
           houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
         }
       });

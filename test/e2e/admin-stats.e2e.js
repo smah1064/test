@@ -35,7 +35,14 @@ test.before(async () => {
   srv = await startServer();
   token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
   browser = await loadPlaywright().chromium.launch();
-  for (const n of ['Ali', 'Mona', 'Rana']) await mugOrder(n);
+  const orders = [];
+  for (const n of ['Ali', 'Mona', 'Rana']) orders.push(await mugOrder(n));
+  // One sent to a workshop with an agreed day two days ago, back today: late by 2 days.
+  const day = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const h = await asOwner('/api/admin/houses', 'POST', { name: 'ورشة الأمل', whatsapp: '01112223355' });
+  const itemId = orders[0].items[0].id;
+  await asOwner(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(-2) });
+  await asOwner(`/api/admin/items/${itemId}/house-back`, 'POST', {});
   const made = await asOwner('/api/admin/staff', 'POST', { name: 'Karim كريم', username: 'karim', roles: ['operations'] });
   await post('/api/admin/setup', { token: new URL(made.setupLink, srv.base).searchParams.get('setup'), password: 'karim-long-password' });
 });
@@ -68,10 +75,16 @@ test('Management: the tiles, the lists, the table sorted and searched, a product
   try {
     assert.strictEqual(await page.innerText('#dash-title'), 'الإحصائيات');
     assert.strictEqual((await page.innerText('#tab-stats .na-chip.on')).trim(), 'الشهر ده');
-    assert.deepStrictEqual(await tiles(page), ['orders', 'jobs', 'products', 'pieces', 'revenue', 'profit', 'avgOrder', 'problemRate']);
+    assert.deepStrictEqual(await tiles(page), ['orders', 'jobs', 'products', 'pieces', 'revenue', 'profit', 'avgOrder', 'lateOrderRate', 'lateJobRate', 'complaints', 'remade']);
+    // Nothing promised has come due yet: «—»; the late job at the workshop: 100% (1 of 1).
+    assert.match(await page.innerText('#tab-stats [data-st-tile="lateOrderRate"]'), /^—/);
+    assert.match(await page.innerText('#tab-stats [data-st-tile="lateJobRate"]'), /^١٠٠٪\s*\(١ من ١\)/);
     assert.match(await page.innerText('#tab-stats [data-st-tile="orders"]'), /^٣\s*طلب/);
     assert.match(await page.innerText('#tab-stats [data-st-tile="revenue"]'), /ج\.م/);
-    assert.strictEqual(await page.locator('#tab-stats .st-box[data-st-list]').count(), 4);
+    assert.strictEqual(await page.locator('#tab-stats .st-box[data-st-list]').count(), 7);
+    assert.match(await page.innerText('#tab-stats [data-st-list="lateHouses"]'), /١\. ورشة الأمل\s*١٠٠٪ \(١ من ١\)، متوسط يومين/);
+    assert.match(await page.innerText('#tab-stats [data-st-list="lateOrders"]'), /مفيش طلب اتأخر على العميل/);
+    assert.match(await page.innerText('#tab-stats [data-st-part="houses"]'), /ورشة الأمل/);
     assert.match(await page.innerText('#tab-stats [data-st-list="best"]'), /١\. .*\n?.*٣ قطع/);
     await shot(page, 'stats-desk');
 
@@ -95,8 +108,17 @@ test('Management: the tiles, the lists, the table sorted and searched, a product
     assert.strictEqual(await page.locator('#tab-stats .st-bars > div').count(), 6);
     assert.match(await page.innerText('#tab-stats .st-detail h2'), /٣ قطع في ٣ طلبات/);
     assert.match(await page.innerText('#tab-stats [data-st-part="money"]'), /متوسط سعر البيع/);
-    assert.match(await page.innerText('#tab-stats [data-st-part="problems"]'), /متبعتش لمطبعة أو ورشة/);
+    assert.match(await page.innerText('#tab-stats [data-st-part="problems"]'), /اتعمل عند\s*ورشة الأمل ١٠٠٪ \(اتأخر ١\)/);
     await shot(page, 'stats-product');
+    await page.click('#tab-stats [data-st-back]');
+    await page.waitForSelector('#tab-stats .st-table');
+
+    // A printer or workshop opened: its late job, then back.
+    await page.click('#tab-stats tr[data-st-house]');
+    await page.waitForSelector('#tab-stats [data-st-house-detail]');
+    assert.match(await page.innerText('#tab-stats [data-st-house-detail] h2'), /ورشة الأمل.*شغلانة واحدة، اتأخر منهم ١/);
+    assert.match(await page.innerText('#tab-stats [data-st-part="jobs"] tbody tr.late'), /يومين/);
+    await shot(page, 'stats-house');
     await page.click('#tab-stats [data-st-back]');
     await page.waitForSelector('#tab-stats .st-table');
 
@@ -116,8 +138,9 @@ test('Management: the tiles, the lists, the table sorted and searched, a product
 test('Operations: the counts, no money anywhere', { timeout: 120000 }, async () => {
   const { ctx, page } = await open({ who: 'operations' });
   try {
-    assert.deepStrictEqual(await tiles(page), ['orders', 'jobs', 'products', 'pieces', 'problemRate']);
-    assert.strictEqual(await page.locator('#tab-stats .st-box[data-st-list]').count(), 3);
+    assert.deepStrictEqual(await tiles(page), ['orders', 'jobs', 'products', 'pieces', 'lateOrderRate', 'lateJobRate', 'complaints', 'remade']);
+    assert.strictEqual(await page.locator('#tab-stats .st-box[data-st-list]').count(), 6);
+    assert.ok(!/تكلفة شغلها/.test(await page.innerText('#tab-stats [data-st-part="houses"]')));
     const text = await page.innerText('#tab-stats');
     assert.ok(!/ج\.م|المبيعات|المكسب|التكلفة/.test(text), text.slice(0, 400));
     await page.click('#tab-stats tr[data-st-product="mug"]');

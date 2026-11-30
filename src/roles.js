@@ -131,6 +131,7 @@ const ROUTES = {
   'GET /api/admin/stats': { perm: 'orders.view' },
   'GET /api/admin/stats/products/:productId': { perm: 'orders.view' },
   'GET /api/admin/stats.csv': { perm: 'orders.view' },
+  'GET /api/admin/stats/houses/:houseId': { perm: 'orders.view' },
   // A job split between printers and workshops, by parts and steps (Management, 30 Nov).
   'PUT /api/admin/items/:itemId/plan': { perm: 'production', limit: '16kb', label: L('Work plan of a job (parts and steps)', 'خطة شغل (دفعات ومراحل)') },
   'POST /api/admin/items/:itemId/jobs/:jobId/check': { perm: 'production', limit: '2kb', label: L('Checked a part back from a printer or workshop', 'فحص دفعة رجعت من المطبعة/الورشة') }, // (Finance reads it too, with the costs)

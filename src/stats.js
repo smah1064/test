@@ -7,6 +7,8 @@
  * as «الحسابات»); counts and problems from the orders themselves. Pure: no store, no request.
  */
 
+const plans = require('./plans');
+
 const round1 = (n) => Math.round(n * 10) / 10;
 const round2 = (n) => Math.round(n * 100) / 100;
 /** Pieces of an item: its size lines, else its copies. */
@@ -52,11 +54,11 @@ function totalsOf(report, orders) {
  * [{ productId, productName, orders, pieces, revenue, cost, profit, margin, problems, problemRate, trend }].
  * `trend`: pieces in each of the last 6 months (oldest first), whatever the period.
  */
-function productsOf({ report, orders, allOrders, catalog, dayOf, today }) {
+function productsOf({ report, orders, allOrders, catalog, dayOf, today, lateIds = new Set() }) {
   const money = new Map((report.products || []).map((p) => [p.productId, p]));
   const rows = new Map();
   const row = (pid, name) => {
-    if (!rows.has(pid)) rows.set(pid, { productId: pid, productName: name, orders: 0, pieces: 0, problems: 0, orderIds: new Set(), problemOrders: new Set() });
+    if (!rows.has(pid)) rows.set(pid, { productId: pid, productName: name, orders: 0, pieces: 0, problems: 0, orderIds: new Set(), problemOrders: new Set(), lateOrders: new Set() });
     return rows.get(pid);
   };
   for (const o of orders) {
@@ -66,6 +68,7 @@ function productsOf({ report, orders, allOrders, catalog, dayOf, today }) {
       r.orderIds.add(o.id);
       const hit = (o.problems || []).some((p) => !p.itemId || p.itemId === it.id) || it.again;
       if (hit) r.problemOrders.add(o.id);
+      if (lateIds.has(o.id)) r.lateOrders.add(o.id);
     }
   }
   for (const p of catalog) if (!rows.has(p.id)) row(p.id, p.name);
@@ -94,6 +97,8 @@ function productsOf({ report, orders, allOrders, catalog, dayOf, today }) {
       productId: r.productId, productName: r.productName, category: catOf.get(r.productId) || null, orders: n, pieces: r.pieces, revenue, cost, profit,
       margin: revenue ? round1((profit / revenue) * 100) : null,
       problems: r.problemOrders.size, problemRate: n ? round1((r.problemOrders.size / n) * 100) : 0,
+      // (Orders of it that reached the customer after the promised day.)
+      late: r.lateOrders.size,
       trend: trend.get(r.productId) || months.map(() => 0),
     };
   }).sort((a, b) => b.pieces - a.pieces || b.revenue - a.revenue);
@@ -146,8 +151,19 @@ function productDetail({ productId, report, orders, allOrders, dayOf, today, hou
   const p = (report.products || []).find((x) => x.productId === productId) || { sales: 0, cost: 0 };
   const per = (v) => (pieces ? round2(v / pieces) : 0);
   const problems = orders.flatMap((o) => (o.problems || []).filter((x) => !x.itemId || o.items.some((it) => it.id === x.itemId && it.productId === productId)));
+  // Where it was made: each trip to a printer or workshop (older items without trips: their sends), and how many of
+  // those trips were late for the agreed day.
   const madeAt = new Map();
-  for (const { it } of items) for (const s of it.sends || []) if (s.houseId) madeAt.set(s.houseId, (madeAt.get(s.houseId) || 0) + 1);
+  const lateAt = new Map();
+  for (const { it } of items) {
+    const trips = tripsOf(it);
+    if (trips.length) {
+      for (const t of trips) {
+        madeAt.set(t.houseId, (madeAt.get(t.houseId) || 0) + 1);
+        if (tripTiming(t, dayOf, today).late) lateAt.set(t.houseId, (lateAt.get(t.houseId) || 0) + 1);
+      }
+    } else for (const s of it.sends || []) if (s.houseId) madeAt.set(s.houseId, (madeAt.get(s.houseId) || 0) + 1);
+  }
   const madeTotal = [...madeAt.values()].reduce((n, v) => n + v, 0);
   const trend = (() => {
     const out = [];
@@ -176,7 +192,7 @@ function productDetail({ productId, report, orders, allOrders, dayOf, today, hou
       refunded: problems.filter((x) => x.resolution === 'refunded').length,
       reason: (most(problems.map((x) => x.kind)) || {}).value || null,
     },
-    madeAt: [...madeAt.entries()].sort((a, b) => b[1] - a[1]).map(([id, count]) => ({ houseId: id, name: houseNames.get(id) || null, share: madeTotal ? Math.round((count / madeTotal) * 100) : 0 })),
+    madeAt: [...madeAt.entries()].sort((a, b) => b[1] - a[1]).map(([id, count]) => ({ houseId: id, name: houseNames.get(id) || null, jobs: count, late: lateAt.get(id) || 0, share: madeTotal ? Math.round((count / madeTotal) * 100) : 0 })),
   };
 }
 
@@ -187,11 +203,11 @@ const topReason = (orders) => (most(orders.flatMap((o) => (o.problems || []).map
  * The product table as a file for Excel (comma separated, UTF-8 with its mark so Excel reads Arabic): one line per
  * product. Money columns only when `amounts` (people who see amounts). `nameOf(productName)` gives the name to show.
  */
-function statsCsv(products, { lang = 'en', amounts = false, nameOf = (v) => v } = {}) {
+function statsCsv(products, { lang = 'en', amounts = false, nameOf = (v) => v, houses = [] } = {}) {
   const ar = lang === 'ar';
   const head = ar
-    ? ['المنتج', 'الطلبات', 'القطع', ...(amounts ? ['المبيعات', 'التكلفة', 'المكسب', 'نسبة المكسب ٪'] : []), 'طلبات فيها مشكلة', 'نسبة المشاكل ٪']
-    : ['Product', 'Orders', 'Pieces', ...(amounts ? ['Sales', 'Cost', 'Profit', 'Margin %'] : []), 'Orders with a problem', 'Problem %'];
+    ? ['المنتج', 'الطلبات', 'القطع', ...(amounts ? ['المبيعات', 'التكلفة', 'المكسب', 'نسبة المكسب ٪'] : []), 'طلبات فيها مشكلة', 'نسبة المشاكل ٪', 'طلبات اتأخرت']
+    : ['Product', 'Orders', 'Pieces', ...(amounts ? ['Sales', 'Cost', 'Profit', 'Margin %'] : []), 'Orders with a problem', 'Problem %', 'Late orders'];
   const q = (v) => {
     if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
     let x = String(v == null ? '' : v);
@@ -199,8 +215,208 @@ function statsCsv(products, { lang = 'en', amounts = false, nameOf = (v) => v } 
     return /[",;\r\n]/.test(x) || x.startsWith("'") ? `"${x.replace(/"/g, '""')}"` : x;
   };
   const lines = [head.map(q).join(',')];
-  for (const p of products) lines.push([nameOf(p.productName) || p.productId, p.orders, p.pieces, ...(amounts ? [p.revenue, p.cost, p.profit, p.margin == null ? '' : p.margin] : []), p.problems, p.problemRate].map(q).join(','));
+  for (const p of products) lines.push([nameOf(p.productName) || p.productId, p.orders, p.pieces, ...(amounts ? [p.revenue, p.cost, p.profit, p.margin == null ? '' : p.margin] : []), p.problems, p.problemRate, p.late || 0].map(q).join(','));
+  // The printers and workshops, under the products.
+  if (houses.length) {
+    lines.push('');
+    lines.push((ar
+      ? ['المطبعة / الورشة', 'شغلانات', 'قطع', 'اتأخر', 'نسبة التأخير ٪', 'متوسط التأخير (أيام)', 'متوسط المدة (أيام)', 'لسه برة ومتأخر', 'من غير معاد', 'اتعمل تاني', 'شكاوي العملاء', ...(amounts ? ['تكلفة شغلها'] : [])]
+      : ['Printer / workshop', 'Jobs', 'Pieces', 'Late', 'Late %', 'Average days late', 'Average days', 'Still out and late', 'No agreed day', 'Made again', 'Customer complaints', ...(amounts ? ['Cost of its work'] : [])]).map(q).join(','));
+    for (const h of houses) lines.push([h.name || h.houseId, h.jobs, h.pieces, h.late, h.lateRate == null ? '' : h.lateRate, h.lateDays == null ? '' : h.lateDays, h.avgDays == null ? '' : h.avgDays, h.open, h.noDue, h.remade, h.complaints, ...(amounts ? [h.cost] : [])].map(q).join(','));
+  }
   return `\ufeff${lines.join('\r\n')}\r\n`;
 }
 
-module.exports = { LOW_MARGIN, piecesOf, previous, within, totalsOf, productsOf, listsOf, productDetail, topReason, statsCsv };
+
+// ==================== Delays, complaints, printers and workshops (Management, 30 Nov: the second picture) ====================
+const DAY = 864e5;
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
+const inPeriod = (day, from, to) => Boolean(day) && (!from || day >= from) && (!to || day <= to);
+
+/**
+ * Every trip of an item to a printer or workshop: a plan's jobs (each part of each step, every trip), else the item's
+ * own (kept trips, the one out now, the one just finished), each once: [{ ...trip, jobId?, part? }].
+ */
+function tripsOf(item) {
+  if (item.plan && Array.isArray(item.plan.jobs)) {
+    return item.plan.jobs.flatMap((j) => [...(j.trips || []), ...(j.house ? [j.house] : [])].map((t) => ({ ...t, jobId: j.id, part: j.part })));
+  }
+  const seen = new Set();
+  return [...(item.houseTrips || []), item.house, item.houseDone].filter((t) => {
+    if (!t || !t.houseId || !t.at) return false;
+    const k = `${t.houseId}|${t.at}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+/** A trip's pieces: its part of a plan, else the whole item. */
+const tripPieces = (item, trip) => (trip.part && item.plan ? plans.partPieces(item, item.plan, trip.part, piecesOf(item)) : piecesOf(item));
+/**
+ * How a trip went against the day agreed with the printer or workshop: { done, doneDay, days (sent → ready or back),
+ * judged (it has a day, and is done or the day has passed), late, lateDays, open (still out and late) }.
+ */
+function tripTiming(trip, dayOf, today) {
+  const doneAt = trip.readyAt || trip.backAt || null;
+  const doneDay = doneAt ? dayOf(doneAt) : null;
+  const out = !doneAt && (!trip.state || trip.state === 'away');
+  const due = trip.due || null;
+  const judged = Boolean(due) && (Boolean(doneDay) || (out && today > due));
+  const lateDays = !due ? 0 : doneDay ? Math.max(0, daysBetween(due, doneDay)) : out && today > due ? daysBetween(due, today) : 0;
+  return { done: Boolean(doneAt), doneDay, days: doneAt ? (Date.parse(doneAt) - Date.parse(trip.at)) / DAY : null, judged, late: lateDays > 0, lateDays, open: out && lateDays > 0 };
+}
+/** Redo events of an item at a day: the item's own, its plan jobs', a new piece after delivery. */
+const redosOf = (item) => [...(item.redos || []), ...(item.plan && item.plan.jobs ? item.plan.jobs.flatMap((j) => j.redos || []) : []), ...(item.again && item.again.at ? [{ at: item.again.at, again: true }] : [])];
+
+/**
+ * An order against the day we promised the customer (delivery.by, an arrival day): { judged, late, lateDays, open,
+ * reason } where reason is 'house' (a printer or workshop was late on it), 'redo' (something was made again) or 'ours'
+ * (packing or shipping). Arrived = delivered, else shipped (the courier's day isn't always recorded).
+ */
+function orderTiming(o, dayOf, today) {
+  const by = o.delivery && o.delivery.by;
+  if (!by) return { judged: false, late: false };
+  const s = o.shipment || {};
+  const arrived = s.deliveredAt || s.shippedAt || null;
+  const day = arrived ? dayOf(arrived) : null;
+  const judged = Boolean(day) || today > by;
+  const lateDays = day ? Math.max(0, daysBetween(by, day)) : today > by ? daysBetween(by, today) : 0;
+  if (!lateDays) return { judged, late: false };
+  const houseLate = o.items.some((it) => tripsOf(it).some((t) => tripTiming(t, dayOf, today).late));
+  const redo = o.items.some((it) => redosOf(it).length) || (o.problems || []).some((p) => p.resolution === 'remade');
+  return { judged, late: true, lateDays, open: !day, express: (o.delivery.speed === 'express'), reason: houseLate ? 'house' : redo ? 'redo' : 'ours' };
+}
+
+/**
+ * The service side of a period: { lateOrders, lateJobs, complaints, remade } for the tiles, and the lists behind them.
+ *  - Late orders: orders placed in the period, judged against the promised day (not yet due and not arrived: not counted).
+ *  - Late jobs: trips sent to a printer or workshop in the period, judged against the agreed day.
+ *  - Complaints: customers' reports («مشاكل العملاء») made in the period, by reason and how they ended.
+ *  - Remade: items made again in the period.
+ */
+function serviceOf({ orders, allOrders, from, to, dayOf, today }) {
+  const lateList = [];
+  let judgedOrders = 0;
+  for (const o of orders) {
+    const t = orderTiming(o, dayOf, today);
+    if (t.judged) judgedOrders += 1;
+    if (t.late) lateList.push({ o, t });
+  }
+  let judgedJobs = 0;
+  let lateJobs = 0;
+  let noDue = 0;
+  const complaints = [];
+  let remade = 0;
+  for (const o of allOrders) {
+    for (const it of o.items) {
+      for (const tr of tripsOf(it)) {
+        if (!inPeriod(dayOf(tr.at), from, to)) continue;
+        const tm = tripTiming(tr, dayOf, today);
+        if (!tr.due) noDue += 1;
+        if (tm.judged) judgedJobs += 1;
+        if (tm.late) lateJobs += 1;
+      }
+      if (redosOf(it).some((r) => inPeriod(dayOf(r.at), from, to))) remade += 1;
+    }
+    for (const p of o.problems || []) if (inPeriod(dayOf(p.at), from, to)) complaints.push({ p, o });
+  }
+  const rate = (n, of) => (of ? round1((n / of) * 100) : 0);
+  const byKind = new Map();
+  for (const { p } of complaints) byKind.set(p.kind, (byKind.get(p.kind) || 0) + 1);
+  const prodLate = new Map();
+  for (const { o } of lateList) for (const it of o.items) { const k = it.productId; prodLate.set(k, { productId: k, productName: it.productName, orders: ((prodLate.get(k) || {}).orders || 0) + 1 }); }
+  const reasons = { house: 0, redo: 0, ours: 0 };
+  for (const { t } of lateList) reasons[t.reason] += 1;
+  return {
+    totals: {
+      lateOrders: lateList.length, judgedOrders, lateOrderRate: rate(lateList.length, judgedOrders),
+      lateJobs, judgedJobs, lateJobRate: rate(lateJobs, judgedJobs),
+      complaints: complaints.length, complaintOrders: new Set(complaints.map((x) => x.o.id)).size,
+      remade,
+    },
+    late: {
+      reasons,
+      open: lateList.filter((x) => x.t.open).length,
+      express: lateList.filter((x) => x.t.express).length,
+      avgDays: lateList.length ? round1(lateList.reduce((n, x) => n + x.t.lateDays, 0) / lateList.length) : 0,
+      topProduct: [...prodLate.values()].sort((a, b) => b.orders - a.orders)[0] || null,
+      orderIds: lateList.map((x) => x.o.id),
+    },
+    complaints: {
+      kinds: [...byKind.entries()].sort((a, b) => b[1] - a[1]).map(([kind, n]) => ({ kind, n })),
+      remade: complaints.filter((x) => x.p.resolution === 'remade').length,
+      refunded: complaints.filter((x) => x.p.resolution === 'refunded').length,
+      open: complaints.filter((x) => x.p.status !== 'solved').length,
+    },
+    noDue,
+  };
+}
+
+/**
+ * Every printer and workshop that had work sent in the period: [{ houseId, name, jobs, pieces, judged, late, lateRate,
+ * lateDays (average, the late ones), avgDays (sent → ready or back), open (still out and late), noDue, remade,
+ * complaints, cost }] (cost: the job charges on its account, dated in the period; an amount).
+ */
+function housesOf({ allOrders, houses, charges, from, to, dayOf, today }) {
+  const rows = new Map();
+  const row = (id, name) => {
+    if (!rows.has(id)) rows.set(id, { houseId: id, name: name || null, jobs: 0, pieces: 0, judged: 0, late: 0, lateDaySum: 0, daySum: 0, dayN: 0, open: 0, noDue: 0, remade: 0, complaintIds: new Set(), cost: 0 });
+    return rows.get(id);
+  };
+  for (const o of allOrders) {
+    for (const it of o.items) {
+      const trips = tripsOf(it);
+      for (const tr of trips) {
+        if (!inPeriod(dayOf(tr.at), from, to)) continue;
+        const r = row(tr.houseId, tr.houseName);
+        const tm = tripTiming(tr, dayOf, today);
+        r.jobs += 1;
+        r.pieces += tripPieces(it, tr);
+        if (!tr.due) r.noDue += 1;
+        if (tm.judged) r.judged += 1;
+        if (tm.late) { r.late += 1; r.lateDaySum += tm.lateDays; }
+        if (tm.open) r.open += 1;
+        if (tm.days != null) { r.daySum += tm.days; r.dayN += 1; }
+      }
+      for (const rd of redosOf(it)) if (rd.houseId && inPeriod(dayOf(rd.at), from, to)) row(rd.houseId, rd.houseName).remade += 1;
+      // A customer's report on an item: counted for each printer or workshop that made it.
+      const madeBy = new Set(trips.map((t) => t.houseId));
+      for (const p of o.problems || []) {
+        if (!inPeriod(dayOf(p.at), from, to) || (p.itemId && p.itemId !== it.id)) continue;
+        for (const id of madeBy) row(id, (trips.find((t) => t.houseId === id) || {}).houseName).complaintIds.add(p.id || `${o.id}:${p.at}`);
+      }
+    }
+  }
+  for (const c of charges || []) if (!c.void && c.houseId && inPeriod(c.date, from, to) && rows.has(c.houseId)) rows.get(c.houseId).cost += Number(c.amount) || 0;
+  const names = new Map((houses || []).map((h) => [h.id, h.name]));
+  return [...rows.values()].map((r) => ({
+    houseId: r.houseId, name: names.get(r.houseId) || r.name, jobs: r.jobs, pieces: r.pieces, judged: r.judged, late: r.late,
+    lateRate: r.judged ? round1((r.late / r.judged) * 100) : null, lateDays: r.late ? round1(r.lateDaySum / r.late) : null,
+    avgDays: r.dayN ? round1(r.daySum / r.dayN) : null, open: r.open, noDue: r.noDue, remade: r.remade, complaints: r.complaintIds.size, cost: round2(r.cost),
+  })).sort((a, b) => (b.lateRate ?? -1) - (a.lateRate ?? -1) || b.late - a.late || b.jobs - a.jobs);
+}
+
+/** One printer or workshop in the period: its jobs (late ones first) and the products it made. */
+function houseDetail({ houseId, allOrders, from, to, dayOf, today }) {
+  const jobs = [];
+  const prods = new Map();
+  for (const o of allOrders) {
+    for (const it of o.items) {
+      for (const tr of tripsOf(it)) {
+        if (tr.houseId !== houseId || !inPeriod(dayOf(tr.at), from, to)) continue;
+        const tm = tripTiming(tr, dayOf, today);
+        const pieces = tripPieces(it, tr);
+        jobs.push({ orderId: o.id, orderNumber: o.number, itemId: it.id, jobId: tr.jobId || null, productId: it.productId, productName: it.productName, pieces, sent: dayOf(tr.at), due: tr.due || null, doneDay: tm.doneDay, late: tm.late, lateDays: tm.lateDays, open: tm.open, redo: tr.state === 'redo' });
+        const p = prods.get(it.productId) || { productId: it.productId, productName: it.productName, jobs: 0, pieces: 0, late: 0 };
+        p.jobs += 1;
+        p.pieces += pieces;
+        if (tm.late) p.late += 1;
+        prods.set(it.productId, p);
+      }
+    }
+  }
+  jobs.sort((a, b) => Number(b.open) - Number(a.open) || b.lateDays - a.lateDays || String(b.sent).localeCompare(String(a.sent)));
+  return { houseId, jobs, products: [...prods.values()].sort((a, b) => b.pieces - a.pieces) };
+}
+
+module.exports = { tripsOf, tripTiming, orderTiming, serviceOf, housesOf, houseDetail, LOW_MARGIN, piecesOf, previous, within, totalsOf, productsOf, listsOf, productDetail, topReason, statsCsv };

@@ -61,18 +61,20 @@ window.AdminStats = (() => {
    * How a tile moved: { dir: 'up' | 'down' | 'same', pct } for counts and money (pct null when there was nothing
    * before), { dir, diff } for products and the problem share (points). `good`: whether this direction is good news.
    */
+  const LOWER_BETTER = ['problemRate', 'lateOrderRate', 'lateJobRate', 'complaints', 'remade'];
+  const AS_DIFF = ['products', 'problemRate', 'lateOrderRate', 'lateJobRate', 'complaints', 'remade'];
   function change(key, cur, prev) {
     if (prev == null || cur == null) return null;
     const dir = cur > prev ? 'up' : cur < prev ? 'down' : 'same';
-    const good = dir === 'same' ? null : key === 'problemRate' ? dir === 'down' : dir === 'up';
-    if (key === 'products' || key === 'problemRate') return { dir, good, diff: Math.round(Math.abs(cur - prev) * 10) / 10 };
+    const good = dir === 'same' ? null : LOWER_BETTER.includes(key) ? dir === 'down' : dir === 'up';
+    if (AS_DIFF.includes(key)) return { dir, good, diff: Math.round(Math.abs(cur - prev) * 10) / 10 };
     return { dir, good, pct: prev ? Math.round(Math.abs((cur - prev) / prev) * 100) : null };
   }
   /** The table's rows: searched (either name or the id), one category, sorted by a column (names by the page's language). */
   function rowsOf(products, { q = '', cat = 'all', sort = 'pieces', dir = 'desc', name = (p) => p.productId } = {}) {
     const want = String(q || '').trim().toLowerCase();
     const hit = (p) => (cat === 'all' || p.category === cat) && (!want || [name(p), p.productId].some((x) => String(x || '').toLowerCase().includes(want)));
-    const val = (p) => (sort === 'name' ? name(p) : sort === 'margin' ? (p.margin == null ? -Infinity : p.margin) : Number(p[sort]) || 0);
+    const val = (p) => (sort === 'name' ? name(p) : p[sort] == null ? -Infinity : Number(p[sort]) || 0);
     const sign = dir === 'asc' ? 1 : -1;
     return products.filter(hit).map((p, i) => [p, i]).sort((a, b) => {
       const x = val(a[0]);
@@ -86,7 +88,7 @@ window.AdminStats = (() => {
 
   // ==================== The screen ====================
   let H = null; // the host (admin.js): api, toast, can
-  const st = { period: 'month', from: '', to: '', data: null, loadedAt: 0, key: '', q: '', cat: 'all', sort: 'pieces', dir: 'desc', product: null, detail: null, failed: false, busy: false, unsold: false };
+  const st = { period: 'month', from: '', to: '', data: null, loadedAt: 0, key: '', q: '', cat: 'all', sort: 'pieces', dir: 'desc', product: null, detail: null, failed: false, busy: false, unsold: false, hsort: 'lateRate', hdir: 'desc', house: null, houseDetail: null };
   const $ = (id) => document.getElementById(id);
   const P = () => window.POD;
   const t = (k, p) => P().t(k, p);
@@ -121,6 +123,7 @@ window.AdminStats = (() => {
       st.loadedAt = Date.now();
       st.failed = false;
       if (st.product) st.detail = await H.api(`/api/admin/stats/products/${encodeURIComponent(st.product)}?${query(r)}`);
+      if (st.house) st.houseDetail = await H.api(`/api/admin/stats/houses/${encodeURIComponent(st.house)}?${query(r)}`);
     } catch (e) {
       st.failed = true;
     } finally {
@@ -141,7 +144,7 @@ window.AdminStats = (() => {
     const arrow = mv.dir === 'up' ? '↑' : '↓';
     // (Nothing before: no percentage, the period before's number instead.)
     if (mv.pct === null) return `<i class="${mv.good ? 'st-good' : 'st-bad'}">${esc(`${arrow} ${t('st.before', { n: num(prev) })}`)}</i>`;
-    const size = mv.pct != null ? pct(mv.pct) : mv.diff != null ? (key === 'problemRate' ? pct(mv.diff) : num(mv.diff)) : '';
+    const size = mv.pct != null ? pct(mv.pct) : mv.diff != null ? (/Rate$/.test(key) ? pct(mv.diff) : num(mv.diff)) : '';
     if (!size) return '';
     const vs = first ? ` ${t('st.vs.' + st.period)}` : '';
     return `<i class="${mv.good ? 'st-good' : 'st-bad'}">${esc(`${arrow} ${size}${vs}`)}</i>`;
@@ -150,11 +153,18 @@ window.AdminStats = (() => {
     const d = st.data;
     const T = d.totals;
     const P0 = d.previous && d.previous.totals;
-    const keys = ['orders', 'jobs', 'products', 'pieces', ...(amounts() ? ['revenue', 'profit', 'avgOrder'] : []), 'problemRate'];
+    // (Delays, complaints, made again: Management's second picture. A share with nothing to judge yet shows «—».)
+    const keys = ['orders', 'jobs', 'products', 'pieces', ...(amounts() ? ['revenue', 'profit', 'avgOrder'] : []), 'lateOrderRate', 'lateJobRate', 'complaints', 'remade'];
+    const of = { lateOrderRate: ['lateOrders', 'judgedOrders'], lateJobRate: ['lateJobs', 'judgedJobs'] };
     return `<div class="st-tiles">${keys.map((k, i) => {
       const v = T[k];
-      const big = ['revenue', 'profit', 'avgOrder'].includes(k) ? money(v) : k === 'problemRate' ? pct(v) : num(v);
-      return `<div class="st-tile${['revenue', 'profit', 'avgOrder'].includes(k) ? ' money' : ''}" data-st-tile="${k}"><b>${esc(big)}</b><span>${esc(t('st.tile.' + k))}</span>${moveText(k, P0 ? change(k, v, P0[k]) : null, i === 0, P0 && P0[k])}</div>`;
+      const isMoney = ['revenue', 'profit', 'avgOrder'].includes(k);
+      const none = of[k] && !T[of[k][1]];
+      const big = isMoney ? money(v) : none ? '—' : /Rate$/.test(k) ? pct(v) : num(v);
+      const small = of[k] && !none ? ` <small>(${esc(t('st.ofOrders', { n: num(T[of[k][0]]), of: num(T[of[k][1]]) }))})</small>`
+        : k === 'complaints' && v ? ` <small>(${esc(t('st.onOrders', { orders: P().plural('st.orders', T.complaintOrders) }))})</small>` : '';
+      const warn = (of[k] && !none && v >= 10) || (k === 'complaints' && v > 0) ? ' warn' : '';
+      return `<div class="st-tile${isMoney ? ' money' : ''}${warn}" data-st-tile="${k}"><b>${esc(big)}${small}</b><span>${esc(t('st.tile.' + k))}</span>${none ? '' : moveText(k, P0 ? change(k, v, P0[k]) : null, i === 0, P0 && P0[k])}</div>`;
     }).join('')}</div>`;
   }
   function list(key, rows, empty, extra = '') {
@@ -180,6 +190,57 @@ window.AdminStats = (() => {
     }
     return `<div class="st-lists${boxes.length === 3 ? ' three' : ''}">${boxes.join('')}</div>`;
   }
+  // (Under a day on average, e.g. sent and back the same day: «أقل من يوم», not «٠ يوم».)
+  const daysText = (n) => (n < 1 ? t('st.underDay') : Number.isInteger(n) ? P().plural('st.days', n) : t('st.daysN', { n: num(n) }));
+  /** The three boxes under the lists: the late printers and workshops, the late orders and why, the complaints. */
+  function service() {
+    const d = st.data;
+    const li = (label, value, cls = '', attrs = '') => `<${attrs ? 'button type="button" ' + attrs : 'div'} class="st-li"><span>${line(label)}</span><b class="${cls}">${esc(value)}</b></${attrs ? 'button' : 'div'}>`;
+    const box = (key, rows, empty, extra = '') => `<div class="st-box" data-st-list="${key}"><h3>${esc(t('st.list.' + key))}<small>${esc(t('st.list.' + key + '.sub'))}</small></h3>${rows.length ? rows.join('') : `<p class="muted small st-none">${esc(empty)}</p>`}${extra}</div>`;
+    const lateHouses = d.houses.filter((h) => h.late > 0).slice(0, 5).map((h, i) => li(`${num(i + 1)}. ${h.name || t('st.d.someHouse')}`, `${pct(h.lateRate)} (${t('st.ofOrders', { n: num(h.late), of: num(h.judged) })})${SEP()}${t('st.avgLate', { d: daysText(h.lateDays) })}`, h.lateRate >= 25 ? 'st-red' : h.lateRate >= 10 ? 'st-amber' : '', `data-st-house="${esc(h.houseId)}"`));
+    const noDue = d.noDue ? `<p class="muted small st-foot">${esc(P().plural('st.noDue', d.noDue))}</p>` : '';
+    const L = d.late;
+    const T = d.totals;
+    const lateRows = T.lateOrders ? [
+      li(t('st.why.house'), num(L.reasons.house)), li(t('st.why.redo'), num(L.reasons.redo)), li(t('st.why.ours'), num(L.reasons.ours)),
+      ...(L.open ? [li(t('st.late.open'), num(L.open), 'st-red')] : []),
+      ...(L.express ? [li(t('st.late.express'), num(L.express))] : []),
+      li(t('st.late.avg'), daysText(L.avgDays)),
+      ...(L.topProduct ? [li(t('st.late.top'), `${tr(L.topProduct.productName)} (${num(L.topProduct.orders)})`, '', `data-st-product="${esc(L.topProduct.productId)}"`)] : []),
+    ] : [];
+    const C = d.complaints;
+    const compRows = T.complaints ? [
+      ...C.kinds.map((k) => li(t('prb.kind.' + k.kind), num(k.n))),
+      li(t('st.comp.ended'), `${num(C.remade)} / ${num(C.refunded)}`),
+      ...(C.open ? [li(t('st.comp.open'), num(C.open), 'st-red')] : []),
+    ] : [];
+    return `<div class="st-lists three">${box('lateHouses', lateHouses, t('st.none.lateHouses'), noDue)}${box('lateOrders', lateRows, t('st.none.lateOrders'))}${box('complaints', compRows, t('st.none.complaints'))}</div>`;
+  }
+  /** Every printer and workshop that had work in the period, sortable; a row opens its jobs. */
+  function housesTable() {
+    const d = st.data;
+    if (!d.houses.length) return `<div class="st-box st-houses-none" data-st-part="houses"><h3>${esc(t('st.h.title'))}</h3><p class="muted small">${esc(t('st.h.none'))}</p></div>`;
+    const cols = [['name', 'st.h.name'], ['jobs', 'st.h.jobs'], ['pieces', 'st.col.pieces'], ['lateRate', 'st.h.late'], ['lateDays', 'st.h.lateDays'], ['avgDays', 'st.h.avgDays'], ['open', 'st.h.open'], ['remade', 'st.d.remade'], ['complaints', 'st.h.complaints'], ...(amounts() ? [['cost', 'st.h.cost']] : [])];
+    const head = cols.map(([k, w]) => `<th${st.hsort === k ? ` class="on" aria-sort="${st.hdir === 'asc' ? 'ascending' : 'descending'}"` : ''}><button type="button" data-st-hsort="${k}">${esc(t(w))}${st.hsort === k ? (st.hdir === 'asc' ? ' ▴' : ' ▾') : ''}</button></th>`).join('');
+    const rows = rowsOf(d.houses, { sort: st.hsort, dir: st.hdir, name: (h) => h.name || '' });
+    const tag = (v, cls) => `<span class="st-tag ${cls}">${esc(v)}</span>`;
+    const dash = '<span class="muted">—</span>';
+    const body = rows.map((h) => `<tr data-st-house="${esc(h.houseId)}" tabindex="0"><td><b>${line(h.name || t('st.d.someHouse'))}</b></td><td>${esc(num(h.jobs))}</td><td>${esc(num(h.pieces))}</td><td>${h.lateRate == null ? dash : h.late ? tag(`${pct(h.lateRate)} (${num(h.late)})`, h.lateRate >= 25 ? 't-red' : 't-amber') : esc(pct(0))}</td><td>${h.lateDays == null ? dash : esc(daysText(h.lateDays))}</td><td>${h.avgDays == null ? dash : esc(daysText(h.avgDays))}</td><td>${h.open ? tag(num(h.open), 't-red') : esc(num(0))}</td><td>${esc(num(h.remade))}</td><td>${esc(num(h.complaints))}</td>${amounts() ? `<td>${esc(num(h.cost))}</td>` : ''}</tr>`).join('');
+    return `<h3 class="st-h">${esc(t('st.h.title'))}</h3><div class="st-tablewrap" data-st-part="houses"><table class="st-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+      <p class="muted small">${esc(t(amounts() ? 'st.h.hint' : 'st.h.hintNoMoney'))}</p>`;
+  }
+  /** One printer or workshop: its jobs in the period (late first) and the products it made. */
+  function houseView() {
+    const d = st.houseDetail;
+    const h = st.data.houses.find((x) => x.houseId === st.house) || { name: d.name, jobs: d.jobs.length, late: d.jobs.filter((j) => j.late).length };
+    const day = (v) => (v ? new Date(`${v}T12:00:00Z`).toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '—');
+    const jobRows = d.jobs.map((j) => `<tr class="${j.late ? 'late' : ''}"><td>${esc(P().orderNo ? P().orderNo(j.orderNumber) : j.orderNumber)}</td><td>${line(tr(j.productName))}</td><td>${esc(num(j.pieces))}</td><td>${esc(day(j.sent))}</td><td>${esc(day(j.due))}</td><td>${j.doneDay ? esc(day(j.doneDay)) : `<span class="muted">${esc(t('st.hd.out'))}</span>`}</td><td>${j.late ? `<span class="st-tag ${j.open ? 't-red' : 't-amber'}">${esc(j.open ? t('st.hd.lateOpen', { d: daysText(j.lateDays) }) : daysText(j.lateDays))}</span>` : j.due ? esc(t('st.hd.onTime')) : `<span class="muted">${esc(t('st.hd.noDue'))}</span>`}${j.redo ? ` <span class="st-tag t-amber">${esc(t('st.hd.redo'))}</span>` : ''}</td></tr>`).join('');
+    const prodRows = d.products.map((p) => `<button type="button" class="st-li" data-st-product="${esc(p.productId)}"><span>${line(tr(p.productName))}</span><b class="${p.late ? 'st-amber' : ''}">${esc(P().plural('st.pieces', p.pieces))}${p.late ? `${SEP()}${t('st.hd.lateN', { n: num(p.late) })}` : ''}</b></button>`).join('');
+    return `<div class="st-detail" data-st-house-detail="${esc(st.house)}"><button type="button" class="tl-linkish st-back" data-st-back>${esc(t('st.d.back'))}</button>
+      <h2>${line(h.name || t('st.d.someHouse'))} <small>${esc(t('st.period.' + st.period))}: ${esc(t('st.hd.sum', { jobs: P().plural('st.jobs', d.jobs.length), late: num(d.jobs.filter((j) => j.late).length) }))}</small></h2>
+      <div class="st-two"><div class="st-box" data-st-part="jobs"><h3>${esc(t('st.hd.jobs'))}</h3>${d.jobs.length ? `<div class="st-tablewrap flat"><table class="st-table"><thead><tr><th>${esc(t('st.hd.order'))}</th><th>${esc(t('st.col.name'))}</th><th>${esc(t('st.col.pieces'))}</th><th>${esc(t('st.hd.sent'))}</th><th>${esc(t('st.hd.due'))}</th><th>${esc(t('st.hd.done'))}</th><th>${esc(t('st.hd.late'))}</th></tr></thead><tbody>${jobRows}</tbody></table></div>` : `<p class="muted small">${esc(t('st.hd.noJobs'))}</p>`}</div>
+      <div class="st-box" data-st-part="products"><h3>${esc(t('st.hd.products'))}</h3>${prodRows || `<p class="muted small">${esc(t('st.hd.noJobs'))}</p>`}</div></div></div>`;
+  }
   function spark(trend) {
     const max = Math.max(1, ...trend);
     return `<span class="st-spark" aria-hidden="true">${trend.map((v) => `<i style="height:${Math.max(2, Math.round((v / max) * 18))}px"></i>`).join('')}</span>`;
@@ -188,7 +249,7 @@ window.AdminStats = (() => {
     const d = st.data;
     const cols = [['name', 'st.col.name'], ['orders', 'st.col.orders'], ['pieces', 'st.col.pieces'],
       ...(amounts() ? [['revenue', 'st.col.revenue'], ['cost', 'st.col.cost'], ['profit', 'st.col.profit'], ['margin', 'st.col.margin']] : []),
-      ['problemRate', 'st.col.problems'], ['trend', 'st.col.trend']];
+      ['problemRate', 'st.col.problems'], ['late', 'st.col.late'], ['trend', 'st.col.trend']];
     const head = cols.map(([k, w]) => (k === 'trend'
       ? `<th>${esc(t(w))}</th>`
       : `<th${st.sort === k ? ` class="on" aria-sort="${st.dir === 'asc' ? 'ascending' : 'descending'}"` : ''}><button type="button" data-st-sort="${k}">${esc(t(w))}${st.sort === k ? (st.dir === 'asc' ? ' ▴' : ' ▾') : ''}</button></th>`)).join('');
@@ -197,7 +258,7 @@ window.AdminStats = (() => {
     const unsold = all.filter((p) => !p.pieces).length;
     const rows = st.unsold || st.q.trim() ? all : all.filter((p) => p.pieces);
     const tag = (v, cls) => `<span class="st-tag ${cls}">${esc(v)}</span>`;
-    const body = rows.map((p) => `<tr data-st-product="${esc(p.productId)}" tabindex="0"><td><b>${line(nameOf(p))}</b></td><td>${esc(num(p.orders))}</td><td>${esc(num(p.pieces))}</td>${amounts() ? `<td>${esc(num(p.revenue))}</td><td>${esc(num(p.cost))}</td><td>${esc(num(p.profit))}</td><td>${p.margin == null ? '<span class="muted">—</span>' : tag(pct(p.margin), p.margin < d.lowMargin ? (p.margin < 0 ? 't-red' : 't-amber') : 't-green')}</td>` : ''}<td>${p.problemRate >= 5 ? tag(pct(p.problemRate), 't-red') : esc(pct(p.problemRate))}</td><td>${spark(p.trend)}</td></tr>`).join('');
+    const body = rows.map((p) => `<tr data-st-product="${esc(p.productId)}" tabindex="0"><td><b>${line(nameOf(p))}</b></td><td>${esc(num(p.orders))}</td><td>${esc(num(p.pieces))}</td>${amounts() ? `<td>${esc(num(p.revenue))}</td><td>${esc(num(p.cost))}</td><td>${esc(num(p.profit))}</td><td>${p.margin == null ? '<span class="muted">—</span>' : tag(pct(p.margin), p.margin < d.lowMargin ? (p.margin < 0 ? 't-red' : 't-amber') : 't-green')}</td>` : ''}<td>${p.problemRate >= 5 ? tag(pct(p.problemRate), 't-red') : esc(pct(p.problemRate))}</td><td>${p.late ? tag(num(p.late), 't-amber') : esc(num(p.late || 0))}</td><td>${spark(p.trend)}</td></tr>`).join('');
     const cats = (d.categories || []).map((c) => `<option value="${esc(c.id)}"${st.cat === c.id ? ' selected' : ''}>${esc(tr(c.name))}</option>`).join('');
     return `<div class="st-tablebar"><input type="search" class="st-find" data-st-find value="${esc(st.q)}" placeholder="${esc(t('st.find'))}" aria-label="${esc(t('st.find'))}"><select data-st-cat aria-label="${esc(t('st.cat'))}"><option value="all">${esc(t('st.catAll'))}</option>${cats}</select><span class="muted small">${esc(P().plural('st.products', rows.length))}</span>${unsold && !st.q.trim() ? `<button type="button" class="btn btn-sm" data-st-unsold>${esc(st.unsold ? t('st.hideUnsold') : t('st.showUnsold', { n: num(unsold) }))}</button>` : ''}</div>
       <div class="st-tablewrap"><table class="st-table"><thead><tr>${head}</tr></thead><tbody>${body || `<tr><td colspan="${cols.length}" class="muted">${esc(t('st.noMatch'))}</td></tr>`}</tbody></table></div>
@@ -220,7 +281,7 @@ window.AdminStats = (() => {
     const per = m.perPiece;
     const moneyBox = per ? `<div class="st-box" data-st-part="money"><h3>${esc(t('st.d.money'))}</h3>${d.pieces ? [li(t('st.d.price'), money(per.price)), li(t('st.d.blank'), money(per.blank)), li(t('st.d.print'), money(per.print)), li(t('st.d.other'), money(per.other)), li(t('st.d.profit'), `${money(per.profit)}${m.margin != null ? ` (${pct(m.margin)})` : ''}`, per.profit < 0 ? 'st-red' : m.margin != null && m.margin < st.data.lowMargin ? 'st-amber' : 'st-green')].join('') : `<p class="muted small">${esc(t('st.d.noSales'))}</p>`}</div>` : '';
     const pr = d.problems;
-    const made = d.madeAt.length ? d.madeAt.map((x) => `${x.name || t('st.d.someHouse')} ${pct(x.share)}`).join(SEP()) : t('st.d.notSent');
+    const made = d.madeAt.length ? d.madeAt.map((x) => `${x.name || t('st.d.someHouse')} ${pct(x.share)}${x.late ? ` (${t('st.hd.lateN', { n: num(x.late) })})` : ''}`).join(SEP()) : t('st.d.notSent');
     const probBox = `<div class="st-box" data-st-part="problems"><h3>${esc(t('st.d.problems'))}</h3>${li(t('st.d.withProblem'), d.orders ? `${pct(Math.round((pr.orders / d.orders) * 1000) / 10)} (${t('st.ofOrders', { n: num(pr.orders), of: num(d.orders) })})` : num(0), pr.orders && pr.orders / Math.max(1, d.orders) >= 0.05 ? 'st-red' : '')}${li(t('st.d.remade'), num(pr.remade))}${li(t('st.d.refunded'), num(pr.refunded))}${li(t('st.topReason'), pr.reason ? t('prb.kind.' + pr.reason) : '—')}${li(t('st.d.madeAt'), made)}</div>`;
     return `<div class="st-detail" data-st-detail="${esc(st.product)}"><button type="button" class="tl-linkish st-back" data-st-back>${esc(t('st.d.back'))}</button>
       <h2>${line(nameOf(p))} <small>${esc(t('st.period.' + st.period))}: ${esc(sum)}</small></h2>
@@ -237,7 +298,8 @@ window.AdminStats = (() => {
     let body;
     if (!st.data) body = `<p class="na-loading">${esc(st.failed ? t('st.failed') : t('st.loading'))}</p>`;
     else if (st.product && st.detail) body = detail();
-    else body = `${tiles()}${lists()}${table()}`;
+    else if (st.house && st.houseDetail) body = houseView();
+    else body = `${tiles()}${lists()}${service()}${housesTable()}<h3 class="st-h">${esc(t('st.productsTitle'))}</h3>${table()}`;
     el.innerHTML = `<p class="muted st-lead">${esc(t(amounts() || !st.data ? 'st.lead' : 'st.leadNoMoney'))}</p>${periodBar()}${st.failed && st.data ? `<p class="st-red small">${esc(t('st.failed'))}</p>` : ''}${body}`;
     if (focusKey === 'find') {
       const f = el.querySelector('[data-st-find]');
@@ -259,6 +321,20 @@ window.AdminStats = (() => {
       st.detail = await H.api(`/api/admin/stats/products/${encodeURIComponent(id)}?${query(range())}`);
     } catch (e) {
       st.product = null;
+      H.toast(t('st.failed'));
+    }
+    render();
+    const el = section();
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+  }
+  async function openHouse(id) {
+    st.house = id;
+    st.product = null;
+    st.houseDetail = null;
+    try {
+      st.houseDetail = await H.api(`/api/admin/stats/houses/${encodeURIComponent(id)}?${query(range())}`);
+    } catch (e) {
+      st.house = null;
       H.toast(t('st.failed'));
     }
     render();
@@ -297,15 +373,24 @@ window.AdminStats = (() => {
         else { st.sort = k; st.dir = k === 'name' ? 'asc' : 'desc'; }
         return render();
       }
+      const hsort = e.target.closest('[data-st-hsort]');
+      if (hsort) {
+        const k = hsort.dataset.stHsort;
+        if (st.hsort === k) st.hdir = st.hdir === 'asc' ? 'desc' : 'asc';
+        else { st.hsort = k; st.hdir = k === 'name' ? 'asc' : 'desc'; }
+        return render();
+      }
       if (e.target.closest('[data-st-unsold]')) { st.unsold = !st.unsold; return render(); }
-      if (e.target.closest('[data-st-back]')) { st.product = null; st.detail = null; return render(); }
+      if (e.target.closest('[data-st-back]')) { st.product = null; st.detail = null; st.house = null; st.houseDetail = null; return render(); }
+      const house = e.target.closest('[data-st-house]');
+      if (house) return openHouse(house.dataset.stHouse);
       const prod = e.target.closest('[data-st-product]');
-      if (prod) return openProduct(prod.dataset.stProduct);
+      if (prod) { st.house = null; st.houseDetail = null; return openProduct(prod.dataset.stProduct); }
       return undefined;
     });
     el.addEventListener('keydown', (e) => {
-      const row = e.target.closest && e.target.closest('tr[data-st-product]');
-      if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openProduct(row.dataset.stProduct); }
+      const row = e.target.closest && e.target.closest('tr[data-st-product], tr[data-st-house]');
+      if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (row.dataset.stHouse) openHouse(row.dataset.stHouse); else openProduct(row.dataset.stProduct); }
     });
     el.addEventListener('input', (e) => {
       if (e.target.matches('[data-st-find]')) { st.q = e.target.value; render(); }
@@ -322,7 +407,7 @@ window.AdminStats = (() => {
   }
   function onLang(isOpen) { if (isOpen) render(); }
   function reset() {
-    Object.assign(st, { period: 'month', from: '', to: '', data: null, loadedAt: 0, key: '', q: '', cat: 'all', sort: 'pieces', dir: 'desc', product: null, detail: null, failed: false, unsold: false });
+    Object.assign(st, { period: 'month', from: '', to: '', data: null, loadedAt: 0, key: '', q: '', cat: 'all', sort: 'pieces', dir: 'desc', product: null, detail: null, failed: false, unsold: false, hsort: 'lateRate', hdir: 'desc', house: null, houseDetail: null });
     const el = section();
     if (el) el.innerHTML = '';
   }
