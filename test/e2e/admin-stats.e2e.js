@@ -175,3 +175,34 @@ test('On a phone: nothing sideways, nothing under 44 px to tap', { timeout: 1200
     await ctx.close();
   }
 });
+
+test('«الأرقام» on «اليوم»: in the works now, a period chip, and the full statistics one tap away', { timeout: 120000 }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  try {
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#tab-today [data-today-numbers]');
+    const val = (k) => page.$eval(`#tab-today [data-today-numbers] [data-tn="${k}"]:not([hidden] *) b`, (e) => e.textContent.trim());
+    assert.strictEqual(await val('openOrders'), '٣');
+    assert.strictEqual(await val('openJobs'), '٣');
+    assert.strictEqual(await val('openPieces'), '٣');
+    assert.strictEqual(await val('atHouses'), '٠', 'back from the workshop: not out any more');
+    assert.strictEqual((await page.innerText('#tab-today .tn-chips .na-chip.on')).trim(), 'الشهر ده');
+    assert.strictEqual(await page.$eval('#tab-today [data-tn-row="month"] [data-tn="orders"] b', (e) => e.textContent.trim()), '٣');
+    await page.click('#tab-today [data-tn-period="today"]');
+    assert.strictEqual(await page.locator('#tab-today [data-tn-row="today"]').isVisible(), true);
+    assert.strictEqual(await page.locator('#tab-today [data-tn-row="month"]').isVisible(), false);
+    assert.strictEqual(await page.$eval('#tab-today [data-tn-row="today"] [data-tn="pieces"] b', (e) => e.textContent.trim()), '٣');
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'today-numbers.png') });
+    await page.click('#tab-today .tn-more');
+    await page.waitForSelector('#tab-stats:not([hidden]) .st-tiles');
+    assert.deepStrictEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});

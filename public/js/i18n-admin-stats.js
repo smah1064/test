@@ -168,4 +168,14 @@ Object.assign(window.POD_STRINGS, {
   'st.hd.redo': ['made again', 'اتعمل تاني'],
   'st.hd.lateN': ['{n} late', 'اتأخر {n}'],
   'st.hd.noJobs': ['No work in this period.', 'مفيش شغل في الفترة دي.'],
+  // ---------- «الأرقام» on «اليوم» (Management's approved picture, 30 Nov) ----------
+  'tn.title': ['The numbers', 'الأرقام'],
+  'tn.more': ['All statistics →', 'كل الإحصائيات ←'],
+  'tn.now': ['In the works now (not finished yet)', 'دلوقتي في الشغل (اللي لسه مخلصش)'],
+  'tn.openOrders': ['open orders', 'طلب مفتوح'],
+  'tn.openJobs': ['work orders still being made', 'أمر شغل لسه بيتعمل'],
+  'tn.openPieces': ['pieces in the works', 'قطعة في الشغل'],
+  'tn.atHouses': ['jobs at printers & workshops', 'شغلانة عند المطابع والورش'],
+  'tn.jobs': ['work orders', 'أمر شغل'],
+  'tn.products': ['different products', 'منتج مختلف'],
 });

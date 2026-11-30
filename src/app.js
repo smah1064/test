@@ -9465,6 +9465,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         Object.assign(counts, { transfers: pay.check, unpaidOrders: pay.waiting });
       }
       out.latest = rows.slice(0, 6).map((o) => shortOrder(o, who, OF));
+      // «الأرقام» (Management's approved picture, 30 Nov): what is in the works now, and today's, this week's, this
+      // month's and this year's counts; no amounts.
+      out.numbers = stats.numbersOf({ live, dayOf: finance.dayOf, today: finToday() });
     }
     const ap = approvalCounts(who);
     if (has('approvals')) counts.approvals = ap.pendingApprovals;

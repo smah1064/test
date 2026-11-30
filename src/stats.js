@@ -419,4 +419,30 @@ function houseDetail({ houseId, allOrders, from, to, dayOf, today }) {
   return { houseId, jobs, products: [...prods.values()].sort((a, b) => b.pieces - a.pieces) };
 }
 
-module.exports = { tripsOf, tripTiming, orderTiming, serviceOf, housesOf, houseDetail, LOW_MARGIN, piecesOf, previous, within, totalsOf, productsOf, listsOf, productDetail, topReason, statsCsv };
+/**
+ * «الأرقام» on «اليوم» (Management's approved picture, 30 Nov): what is in the works now, and the counts of today, this
+ * week (from Saturday), this month and this year. `live`: the orders not cancelled.
+ *  - now: open orders (not shipped yet), work orders not finished (an item not made yet), their pieces, and the jobs
+ *    out at printers and workshops.
+ *  - periods: { today, week, month, year } → { orders, jobs, products, pieces } of the orders placed in it.
+ */
+function numbersOf({ live, dayOf, today }) {
+  const open = live.filter((o) => !(o.shipment && (o.shipment.shippedAt || o.shipment.deliveredAt)));
+  const working = open.flatMap((o) => o.items.filter((it) => !['printed', 'shipped'].includes(it.status)));
+  const out = live.flatMap((o) => o.items.flatMap((it) => tripsOf(it).filter((t) => t.state === 'away')));
+  const sat = (() => { const d = new Date(`${today}T12:00:00Z`); return new Date(d.getTime() - ((d.getUTCDay() + 1) % 7) * DAY).toISOString().slice(0, 10); })();
+  const starts = { today, week: sat, month: `${today.slice(0, 7)}-01`, year: `${today.slice(0, 4)}-01-01` };
+  const periods = {};
+  for (const [k, from] of Object.entries(starts)) {
+    const os = live.filter((o) => inPeriod(dayOf(o.createdAt), from, today));
+    periods[k] = {
+      orders: os.length,
+      jobs: os.reduce((n, o) => n + o.items.length, 0),
+      products: new Set(os.flatMap((o) => o.items.map((it) => it.productId))).size,
+      pieces: os.reduce((n, o) => n + o.items.reduce((m, it) => m + piecesOf(it), 0), 0),
+    };
+  }
+  return { now: { orders: open.length, jobs: working.length, pieces: working.reduce((n, it) => n + piecesOf(it), 0), atHouses: out.length }, periods };
+}
+
+module.exports = { numbersOf, tripsOf, tripTiming, orderTiming, serviceOf, housesOf, houseDetail, LOW_MARGIN, piecesOf, previous, within, totalsOf, productsOf, listsOf, productDetail, topReason, statsCsv };

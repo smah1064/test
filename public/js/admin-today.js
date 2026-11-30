@@ -120,12 +120,23 @@
   }
   // The quiet cards' fold: open or not, for this person (kept while Today is drawn again with new numbers).
   const fold = { open: false, who: '' };
+  // «الأرقام»: the period chosen on the card (kept while Today is drawn again).
+  const tn = { period: 'month' };
+  const TN_PERIODS = ['today', 'week', 'month', 'year'];
   const wired = typeof WeakSet === 'function' ? new WeakSet() : null;
   /** One tap on the line shows the quiet cards or folds them again (the line stays where it is). */
   function wire(box) {
     if (!wired || !box || typeof box.addEventListener !== 'function' || wired.has(box)) return;
     wired.add(box);
     box.addEventListener('click', (e) => {
+      // «الأرقام»: a period chip shows its row (no new request: all four came with Today).
+      const chip = e.target && e.target.closest ? e.target.closest('[data-tn-period]') : null;
+      if (chip && box.contains(chip)) {
+        tn.period = chip.dataset.tnPeriod;
+        for (const c of box.querySelectorAll('[data-tn-period]')) { const on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }
+        for (const r of box.querySelectorAll('[data-tn-row]')) r.hidden = r.dataset.tnRow !== tn.period;
+        return;
+      }
       const b = e.target && e.target.closest ? e.target.closest('[data-quiet-toggle]') : null;
       if (!b || !box.contains(b)) return;
       fold.open = !fold.open;
@@ -200,7 +211,22 @@
       const rows = d.mine.map((a) => { const [look, w] = words(a); return `<li><span><bdi>${esc(P().tr(a.summary) || '')}</bdi></span><span class="na-tag ${look}">${esc(w)}</span></li>`; }).join('');
       left = `<div class="na-card"><h2 class="na-h2">${esc(t('sh.myLatest'))}</h2>${rows ? `<ul class="na-mine">${rows}</ul>` : `<p class="muted" style="margin:0">${esc(t('sh.myLatestNone'))}</p>`}</div>`;
     }
+    // «الأرقام» (Management's approved picture, 30 Nov): in the works now, and the counts of a period; the full
+    // statistics one tap away.
+    let numbers = '';
+    if (d.numbers && d.numbers.now) {
+      const cell = (k, v, label) => `<div class="tn-n" data-tn="${esc(k)}"><b>${esc(num(v))}</b><span>${esc(t(label))}</span></div>`;
+      const n = d.numbers.now;
+      const chips = TN_PERIODS.map((p) => `<button type="button" class="na-chip${tn.period === p ? ' on' : ''}" aria-pressed="${tn.period === p}" data-tn-period="${p}">${esc(t('st.period.' + (p === 'year' ? 'year' : p)))}</button>`).join('');
+      const rows = TN_PERIODS.map((p) => { const c = d.numbers.periods[p] || {}; return `<div class="tn-row" data-tn-row="${p}"${tn.period === p ? '' : ' hidden'}>${cell('orders', c.orders || 0, 'st.tile.orders')}${cell('jobs', c.jobs || 0, 'tn.jobs')}${cell('products', c.products || 0, 'tn.products')}${cell('pieces', c.pieces || 0, 'st.tile.pieces')}</div>`; }).join('');
+      const more = can('stats') ? `<button type="button" class="tl-linkish tn-more" data-go="stats">${esc(t('tn.more'))}</button>` : '';
+      numbers = `<div class="na-card tn-card" data-today-numbers><h2 class="na-h2 tn-h"><span>${esc(t('tn.title'))}</span>${more}</h2>
+        <p class="tn-sub">${esc(t('tn.now'))}</p>
+        <div class="tn-row">${cell('openOrders', n.orders, 'tn.openOrders')}${cell('openJobs', n.jobs, 'tn.openJobs')}${cell('openPieces', n.pieces, 'tn.openPieces')}${cell('atHouses', n.atHouses, 'tn.atHouses')}</div>
+        <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${rows}</div>`;
+    }
     box.innerHTML = `<div class="na-hello"><h1>${esc(name ? t('sh.hello', { name }) : t('sh.today'))}</h1><span>${esc(dayText())}</span></div>
+      ${numbers}
       ${needs ? `<div><h2 class="na-h2">${esc(t('sh.needs'))}</h2>${needs}</div>` : ''}
       ${nums ? `<div><h2 class="na-h2">${esc(t('sh.glance'))}</h2><div class="na-nums">${nums}</div></div>` : ''}
       ${left || quick ? `<div class="na-cols">${left || '<div></div>'}${quick ? `<div class="na-card"><h2 class="na-h2">${esc(t('sh.shortcuts'))}</h2><div class="na-quick">${quick}</div></div>` : ''}</div>` : ''}`;

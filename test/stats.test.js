@@ -200,3 +200,20 @@ test('a trip is kept when the item is finished and shipped, and counted for its 
   assert.ok(!('cost' in s.json.houses[0]));
   assert.strictEqual((await admin('/api/admin/stats/houses/nope')).status, 404);
 });
+
+test('«الأرقام» on «اليوم»: in the works now, and today / this week (from Saturday) / this month / this year', () => {
+  const o = (id, created, extra = {}, items = [{ productId: 'mug', copies: 2, status: 'queued' }]) => ({ id, createdAt: `${created}T10:00:00Z`, items, ...extra });
+  const live = [
+    o('a', '2026-11-30', {}, [{ productId: 'mug', copies: 2, status: 'queued', house: trip('h', '2026-11-30', '2026-12-02', { state: 'away' }) }, { productId: 'tshirt', quantities: [{ qty: 3 }, { qty: 2 }], status: 'printed' }]),
+    o('b', '2026-11-28'),
+    o('c', '2026-11-02', { shipment: { shippedAt: '2026-11-05T10:00:00Z' } }, [{ productId: 'cap', copies: 1, status: 'shipped' }]),
+    o('d', '2026-03-10', {}, [{ productId: 'mug', copies: 1, status: 'printing' }]),
+    o('e', '2025-12-20', { shipment: { deliveredAt: '2025-12-28T10:00:00Z' } }),
+  ];
+  const n = stats.numbersOf({ live, dayOf, today: TODAY });
+  assert.deepStrictEqual(n.now, { orders: 3, jobs: 3, pieces: 5, atHouses: 1 });
+  assert.deepStrictEqual(n.periods.today, { orders: 1, jobs: 2, products: 2, pieces: 7 });
+  assert.deepStrictEqual(n.periods.week, { orders: 2, jobs: 3, products: 2, pieces: 9 }, 'Saturday 28 Nov to Monday 30 Nov');
+  assert.deepStrictEqual(n.periods.month, { orders: 3, jobs: 4, products: 3, pieces: 10 });
+  assert.deepStrictEqual(n.periods.year, { orders: 4, jobs: 5, products: 3, pieces: 11 });
+});
