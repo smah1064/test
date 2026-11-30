@@ -1,13 +1,14 @@
 /* 3D product preview (three.js). Units are inches, so every product is shown
  * at its real proportions with the customer's design mapped onto the printed
  * surface. Mugs and bottles are wrapped cylinders; posters, mouse pads, phone
- * cases, notebooks and cushions are modelled; clothing, caps and totes turn
+ * cases, notebooks, cushions and caps are modelled; clothing and totes turn
  * as a curved front/back panel built from the realistic mockups.
  */
 import * as THREE from 'three';
 import { OrbitControls } from '/vendor/three/OrbitControls.js';
 import { RoomEnvironment } from '/vendor/three/RoomEnvironment.js';
 import { buildLathe, hasProfile } from '/js/preview3d-lathe.js';
+import { buildCap } from '/js/preview3d-cap.js';
 
 const S = 2; // design canvases are rendered at 2x the 500 x 600 mockup space
 const MATERIALS = {
@@ -770,7 +771,7 @@ function buildPillow(m, color, tex, renderer, product) {
   return new THREE.Mesh(geo, [plain, plain, plain, plain, faces[0], faces[1] || faces[0]]);
 }
 
-/** Clothing, caps, totes: a gently curved panel with the realistic front and back renders. */
+/** Clothing, totes, bags: a gently curved panel with the realistic front and back renders. */
 function buildCard(color, tex, renderer, product) {
   const first = tex[product.sides[0].id].real;
   const firstImg = first.cutout || first;
@@ -2930,6 +2931,8 @@ export function mount(container, { product, color, textures, spin = true, viewSc
   else if (m.type === 'case') obj = buildCase(hex, textures, renderer, product);
   else if (m.type === 'notebook') obj = buildNotebook(hex, textures, renderer, product);
   else if (m.type === 'pillow') obj = buildPillow(m, hex, textures, renderer, product);
+  // The cap: a modelled crown and visor (a flat card of its photo turned into a sliver seen from the side).
+  else if (m.shape === 'cap') obj = buildCap(m, hex, textures, renderer, product, product.sides[0], { THREE, canvas, texture, designCrop, mat });
   else obj = buildCard(hex, textures, renderer, product);
 
   // Fit the whole product in view on any screen shape (phones are narrow, so
