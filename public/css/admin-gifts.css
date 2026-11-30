@@ -94,5 +94,5 @@ dialog.gift-dlg::backdrop { background: rgba(16, 24, 40, .38); }
 }
 
 /* An item still in Review: shown, not to be picked yet (QA #88). */
-.gift-card.gift-wait { opacity: .62; cursor: not-allowed; }
-.gift-card.gift-wait .gift-inreview { display: block; margin-top: 4px; opacity: 1; }
+.gift-dlg .gift-card.gift-wait { opacity: .62; cursor: not-allowed; }
+.gift-dlg .gift-card.gift-wait .gift-inreview { display: block; margin-top: 4px; opacity: 1; }
