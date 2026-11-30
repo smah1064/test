@@ -175,3 +175,14 @@ ask one pixel less than the editor (`src/preflight.js`), so what the editor pass
 - A mix of personal designs (the customer's name) and fixed ones (verses, phrases). Verses always from src/quran, exact.
 - For each product: a picture first, built only after the owner's yes; its photo with his OK on credits first.
 - Nothing goes to the main chat until the owner confirms it (his words, 30 Nov).
+
+## Photos the owner sends (owner, 30 Nov 2026)
+
+The owner's words: everything he sends he owns (his own past products, no files or history left); "don't ask me again".
+So a photo he sends is copied as his design, without asking about it. What still applies: verses exactly from
+src/quran, and saying plainly when a photo is too small to copy the letters exactly (then the closest faithful redraw:
+his shapes traced, the same texts in our fonts).
+
+First one: the tulip (Ayat al-Kursi round the band, the Bismillah in a gold drop, «قُلْ هُوَ ٱللَّهُ أَحَدٌ» in a gold
+circle on a stem). The shapes are traced from his photo; the lettering redrawn in Amiri (two interwoven lines in the
+band). Al-Ikhlas 1 added to src/quran (112-1.txt).
