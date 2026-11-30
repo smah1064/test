@@ -9310,6 +9310,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         toMake: items.filter((x) => x.it.status === 'queued' && !x.unpaid).length,
         printing: items.filter((x) => x.it.status === 'printing' && !x.unpaid).length,
         houseBack: items.filter((x) => x.it.house && x.it.house.state === 'back').length,
+        // («عند الموردين»: past the day agreed with the printing house, and not ready yet.)
+        houseLate: items.filter((x) => x.it.house && x.it.house.state === 'away' && x.it.house.step !== 'ready' && x.it.house.due && x.it.house.due < finToday()).length,
         // "Gather and ship" orders still waiting for an item (something finished, not all, nothing shipped).
         waitingItem: live.filter((o) => !(o.shipment && o.shipment.shippedAt) && o.items.some((x) => x.status === 'printed') && !o.items.every((x) => x.status === 'printed') && !o.items.some((x) => x.status === 'shipped')).length,
         shippedToday: store.listOrders().filter((o) => o.shipment && o.shipment.shippedAt && accounting.localDay(o.shipment.shippedAt) === today).length,

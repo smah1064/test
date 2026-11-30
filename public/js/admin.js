@@ -1005,7 +1005,10 @@
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
     const transfer = !item.kind && !item.merge && procs.length === 1 && ['sublimation', 'dtf'].includes(procs[0]) ? RECOMMENDED[procs[0]] : null;
     const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-imposed'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...(item.uvWhite ? ['uv-white'] : [])];
-    return { houseId, channel: house ? house.prefer : 'email', formats: new Set([...main, 'preview-pdf'].filter((f) => offered.includes(f))), note: '', msg: '', busy: false };
+    // (Sent again while it is at the same house: its agreed day and sample choice as they are. Else a sample when the
+    // customer asked for one.)
+    const away = item.house && item.house.state === 'away' ? item.house : null;
+    return { houseId, channel: house ? house.prefer : 'email', formats: new Set([...main, 'preview-pdf'].filter((f) => offered.includes(f))), note: '', msg: '', busy: false, due: (away && away.due) || '', needsSample: away ? Boolean(away.needsSample) : Boolean(item.sample) };
   }
   // (Cairo time, as everywhere else in the dashboard: a laptop set to another zone showed other times. QA #64.)
   const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
@@ -1029,6 +1032,9 @@
     const def = (housesData.effective || {})[item.productId];
     const ch = (key, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${item.id}" value="${key}" data-send-channel="${item.id}" ${st.channel === key ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(key === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(key === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
     const emailOff = st.channel === 'email' && !housesData.email;
+    // A job still to be made goes with the day agreed with the house (typed each time, never filled in by itself:
+    // Management, 30 Nov); a finished one sent again for its files doesn't go to «عند الموردين».
+    const dueAsked = !['printed', 'shipped'].includes(item.status);
     return `
       <div class="send-panel" data-send-panel="${item.id}">
         <div class="send-grid">
@@ -1041,9 +1047,14 @@
         <div class="field"><label>${esc(t('houses.files'))}</label>
           <div class="send-files">${sendFormats(item).map((f) => `<label class="check-chip"><input type="checkbox" data-send-format="${item.id}" value="${f}" ${st.formats.has(f) ? 'checked' : ''}> ${esc(t('fmt.' + f))}</label>`).join('')}</div>
         </div>
+        ${dueAsked ? `<div class="send-grid">
+          <div class="field"><label for="send-due-${item.id}">${esc(t('houses.due'))}</label><input type="date" id="send-due-${item.id}" data-send-due="${item.id}" value="${esc(st.due)}" min="${ymd(new Date())}" required></div>
+          <div class="field"><label class="check-chip send-sample"><input type="checkbox" data-send-sample="${item.id}" ${st.needsSample ? 'checked' : ''}> ${esc(t('houses.needsSample'))}</label></div>
+        </div>` : ''}
         <div class="field"><label>${esc(t('houses.note'))}</label><textarea rows="2" maxlength="500" dir="auto" data-send-note="${item.id}">${esc(st.note)}</textarea></div>
+        ${dueAsked && !st.due ? `<p class="muted small" style="margin:0 0 8px" data-send-due-hint>${esc(t('houses.dueNeeded'))}</p>` : ''}
         <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
-          <button class="btn btn-primary shrink" type="button" data-send-go="${item.id}" ${st.busy || emailOff || !st.formats.size ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : 'houses.sendNow'))}</button>
+          <button class="btn btn-primary shrink" type="button" data-send-go="${item.id}" ${st.busy || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : 'houses.sendNow'))}</button>
           <span class="small send-msg">${st.msg || ''}</span>
         </div>
       </div>`;
@@ -1080,9 +1091,10 @@
       const r = await adminApi(`/api/admin/items/${id}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
-        body: JSON.stringify({ houseId: st.houseId, channel: st.channel, formats: [...st.formats].filter((f) => sendFormats(item).includes(f)), note: st.note }),
+        body: JSON.stringify({ houseId: st.houseId, channel: st.channel, formats: [...st.formats].filter((f) => sendFormats(item).includes(f)), note: st.note, ...(!['printed', 'shipped'].includes(item.status) ? { due: st.due, needsSample: st.needsSample } : {}) }),
       });
       item.sends = r.item.sends;
+      item.house = r.item.house;
       const house = findHouse(st.houseId);
       if (r.whatsappUrl) {
         if (win) { win.opener = null; win.location.href = r.whatsappUrl; }
@@ -1101,10 +1113,12 @@
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    const id = el.dataset.sendHouse || el.dataset.sendChannel || el.dataset.sendFormat;
+    const id = el.dataset.sendHouse || el.dataset.sendChannel || el.dataset.sendFormat || el.dataset.sendDue || el.dataset.sendSample;
     if (!id || !sendState[id]) return;
     const st = sendState[id];
-    if (el.dataset.sendHouse) {
+    if (el.dataset.sendDue) st.due = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : '';
+    else if (el.dataset.sendSample) st.needsSample = el.checked;
+    else if (el.dataset.sendHouse) {
       st.houseId = el.value;
       const h = findHouse(el.value);
       if (h) st.channel = h.prefer;
@@ -1378,7 +1392,12 @@
     if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span></div>`;
     const d = daysSince(h.at);
     // (As approved, QA #68: the days out as a tag, and one line «مطبعة النور، اتبعت ٢٦ نوفمبر».)
-    return `<div class="house-line"><span class="pill house-away">${esc(t('house.away'))}</span> <span class="pill house-days">${esc(d ? POD.plural('house.outFor', d) : t('house.outToday'))}</span> <span class="muted small">${esc(t('house.sentOn', { house: h.houseName || '', date: POD.date(h.at) }))}</span></div>`;
+    // («عند الموردين»: where it is there, the agreed day, late, waiting for its sample; the screen has the rest.)
+    const step = h.step && h.step !== 'sent' ? ` <span class="pill house-step">${esc(t(`house.step.${h.step}`))}</span>` : '';
+    const late = h.due && h.step !== 'ready' && h.due < ymd(new Date());
+    const due = h.due ? ` <span class="pill ${late ? 'late-pill' : 'house-due'}">${esc(t(late ? 'house.lateBy' : 'house.dueOn', { date: day(h.due) }))}</span>` : '';
+    const sample = h.needsSample && !(h.sample && h.sample.ok) ? ` <span class="pill pay-check">${esc(t('house.waitsSample'))}</span>` : '';
+    return `<div class="house-line"><span class="pill house-away">${esc(t('house.away'))}</span>${step} <span class="pill house-days">${esc(d ? POD.plural('house.outFor', d) : t('house.outToday'))}</span>${due}${sample} <span class="muted small">${esc(t('house.sentOn', { house: h.houseName || '', date: POD.date(h.at) }))}</span> <button type="button" class="tl-linkish" data-go-tab="housejobs">${esc(t('house.track'))}</button></div>`;
   }
   /** The job's state: at a printing house, its own tag instead of «في الانتظار» (QA #68); else its status. */
   const jobPill = (item) => (item.house ? '' : pill(item.status));

@@ -2421,6 +2421,10 @@ b.gift-tag { padding: 1px 8px; border-radius: 999px; font-size: 13px; }
    customer and how long it has waited. */
 .pill.house-days { background: #e0edff; color: #1d4ed8; }
 .pill.late-pill { background: #fde2e1; color: #b42318; }
+/* «عند الموردين»: where the job is at the house, and its agreed day (Management, 30 Nov). */
+.pill.house-step { background: #e6f4ea; color: #1e6b34; }
+.pill.house-due { background: #eef0f4; color: #4a5160; }
+.send-panel .send-sample { align-items: flex-start; line-height: 1.5; }
 .gather-who { font-weight: 600; } .gather-wait-head { color: #8a5300; font-weight: 700; }
 .gather-house { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; }
 

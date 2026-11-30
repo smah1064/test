@@ -87,7 +87,7 @@ window.AdminRoles = (() => {
   function tabAllowed(acc, tab) {
     if (!acc || !(tab in TAB_PERM)) return false;
     if (tab === 'approvals' || tab === 'activity' || tab === 'today') return acc.system;
-    if (tab === 'staff' || tab === 'backup' || tab === 'parties' || tab === 'cash' || tab === 'materials' || tab === 'problems') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
+    if (tab === 'staff' || tab === 'backup' || tab === 'parties' || tab === 'cash' || tab === 'materials' || tab === 'problems' || tab === 'housejobs') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
     return can(acc, TAB_PERM[tab]);
   }
   const tabsFor = (acc) => TABS.filter((tab) => tabAllowed(acc, tab));

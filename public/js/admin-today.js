@@ -41,6 +41,7 @@
     approvals: { key: 'approvals', title: 'sh.n.approvals', hint: 'sh.n.approvalsHint', go: { tab: 'approvals' } },
     transfers: { key: 'transfers', title: 'sh.n.transfers', hint: 'sh.n.transfersHint', go: { tab: 'orders', pay: 'unpaid' }, look: 'urgent' },
     houseBack: { key: 'houseBack', title: 'sh.n.houseBack', hint: 'sh.n.houseBackHint', go: { tab: 'queue' }, look: 'warn' },
+    houseLate: { key: 'houseLate', title: 'sh.n.houseLate', hint: 'sh.n.houseLateHint', go: { tab: 'housejobs' }, look: 'urgent' },
     waitingItem: { key: 'waitingItem', title: 'sh.n.waitingItem', hint: 'sh.n.waitingItemHint', go: { tab: 'queue', at: 'gather' }, look: 'warn' },
     unpaid: { key: 'unpaidOrders', title: 'sh.n.unpaid', hint: 'sh.n.unpaidHint', go: { tab: 'orders', pay: 'unpaid' }, look: 'warn' },
     noCosts: { key: 'noCosts', title: 'sh.n.noCosts', hint: 'sh.n.noCostsHint', go: { tab: 'accounts' }, look: 'warn' },
@@ -102,8 +103,8 @@
   };
   const SETS = {
     // (Management also sees the finance warnings Finance sees: jobs without a price and materials running low.)
-    owner: { needs: ['review', 'problems', 'late', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
-    operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'readyOps', 'houseBack', 'waitingItem', 'lowStock'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
+    owner: { needs: ['review', 'problems', 'late', 'houseLate', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
+    operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'houseLate', 'readyOps', 'houseBack', 'waitingItem', 'lowStock'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
     finance: { needs: ['transfers', 'problems', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
     catalogue: { needs: ['myPending', 'noPhoto', 'paused'], nums: ['productsLive', 'designs'], quick: ['newProduct', 'newDesign', 'zip'] },
   };

@@ -138,6 +138,8 @@ test('a job sent with its agreed day and «محتاج عينة»: the steps, the
   assert.strictEqual(nour.owed, 170);
   assert.strictEqual(nour.sentMonth, 2);
   assert.strictEqual(nour.onTime, null, 'nothing finished yet');
+  // Today says it too.
+  assert.strictEqual((await admin('/api/admin/today')).json.counts.houseLate, 1);
 
   // Ready (late): the house's record counts it as not on time. Back with us; checked fine: off the list.
   assert.strictEqual((await admin(url('house-step'), 'POST', { step: 'ready' })).json.house.step, 'ready');

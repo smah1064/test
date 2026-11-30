@@ -126,6 +126,8 @@ Object.assign(window.POD_STRINGS, {
   'sh.n.transfersHint': ['The customer sent a screenshot', 'العميل بعت صورة التحويل'],
   'sh.n.houseBack': ['Back from a printing house: to check', 'راجعة من المطبعة: محتاجة فحص'],
   'sh.n.houseBackHint': ['Check it before it counts as finished', 'افحصها قبل ما تتحسب خلصت'],
+  'sh.n.houseLate': ['Late at a supplier', 'متأخرة عند الموردين'],
+  'sh.n.houseLateHint': ['Past the day they agreed: ask them', 'عدّت المعاد المتفق عليه: اسأل المورد'],
   'sh.n.waitingItem': ['Orders waiting for an item', 'طلبات مستنية قطعة'],
   'sh.n.waitingItemHint': ['Some items finished, the rest still to come', 'فيه قطع خلصت والباقي لسه'],
   'sh.n.unpaid': ['Orders not paid yet', 'طلبات لسه ما اتدفعتش'],
