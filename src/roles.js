@@ -126,7 +126,10 @@ const ROUTES = {
   // Shelves and printing houses (owner's design, QA #42).
   'POST /api/admin/items/:itemId/house-back': { perm: 'production', label: L('A job came back from the printer or workshop', 'شغل رجع من المطبعة/الورشة') },
   // «عند المطابع والورش»: jobs at printing houses and workshops (Management's design, 30 Nov).
-  'GET /api/admin/house-jobs': { perm: 'orders.view' }, // (Finance reads it too, with the costs)
+  'GET /api/admin/house-jobs': { perm: 'orders.view' },
+  // A job split between printers and workshops, by parts and steps (Management, 30 Nov).
+  'PUT /api/admin/items/:itemId/plan': { perm: 'production', limit: '16kb', label: L('Work plan of a job (parts and steps)', 'خطة شغل (دفعات ومراحل)') },
+  'POST /api/admin/items/:itemId/jobs/:jobId/check': { perm: 'production', limit: '2kb', label: L('Checked a part back from a printer or workshop', 'فحص دفعة رجعت من المطبعة/الورشة') }, // (Finance reads it too, with the costs)
   'POST /api/admin/items/:itemId/house-step': { perm: 'production', limit: '1kb', label: L('Step of a job at a printer or workshop', 'مرحلة شغل عند المطبعة/الورشة') },
   'POST /api/admin/items/:itemId/house-plan': { perm: 'production', limit: '1kb', label: L('Ready date or sample of a job at a printer or workshop', 'معاد أو عينة شغل عند المطبعة/الورشة') },
   'POST /api/admin/items/:itemId/house-note': { perm: 'production', limit: '4kb', label: L('Note on a job at a printer or workshop', 'ملاحظة على شغل عند المطبعة/الورشة') },

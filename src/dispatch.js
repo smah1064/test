@@ -107,6 +107,7 @@ const T = {
     express: (d) => `⚡ Express order: the customer expects it by ${d}`,
     sample: '🧪 Sample first: print ONE piece first and send us a photo of it. Print the rest only after we confirm.',
     due: (d) => `📅 Needed ready by: ${d}`,
+    stage: (x) => `🔁 Step ${x.n} of ${x.of}: ${x.method}${x.part ? `, part ${x.part}` : ''}.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`,
   },
   ar: {
     dir: 'rtl', hello: (n) => `أهلًا ${n}،`, intro: 'من فضلك اطبعوا الشغل ده لـ إبداع:',
@@ -119,6 +120,7 @@ const T = {
     express: (d) => `⚡ طلب سريع: لازم يوصل للعميل لحد ${d}`,
     sample: '🧪 عينة الأول: اطبعوا قطعة واحدة بس الأول وابعتولنا صورتها، والباقي يتطبع بعد ما نأكد عليكم.',
     due: (d) => `📅 مطلوب تبقى جاهزة يوم: ${d}`,
+    stage: (x) => `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`,
   },
 };
 /** Print methods by their names (the process ids of src/products.js PRODUCTION / METHODS). */
@@ -319,7 +321,7 @@ function jobLines(order, item, design, lang) {
   ].filter(([, v]) => v);
 }
 
-function whatsappText({ house, order, item, design, files, note, lang, expires, due }) {
+function whatsappText({ house, order, item, design, files, note, lang, expires, due, stage }) {
   const t = T[lang];
   return [
     t.hello(house.name),
@@ -329,6 +331,8 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     ...(wantsSample(item) ? [`*${t.sample}*`, ''] : []),
     // The day agreed with the printing house («عند المطابع والورش»: typed when sending, Management 30 Nov).
     ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
+    // (One step of a job split between printers and workshops: which, Management 30 Nov.)
+    ...(stage ? [`*${t.stage(stage)}*`, ''] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `*${k}:* ${v}`),
     ...(note ? ['', `*${t.note}:* ${note}`] : []),
     '',
@@ -340,7 +344,7 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
   ].join('\n');
 }
 
-function emailBody({ house, order, item, design, files, note, lang, expires, attached, due }) {
+function emailBody({ house, order, item, design, files, note, lang, expires, attached, due, stage }) {
   const t = T[lang];
   const rows = jobLines(order, item, design, lang).map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${esc(k)}</td><td style="padding:4px 0;font-weight:600">${esc(v)}</td></tr>`).join('');
   const list = files.map((f) => `<li style="margin:4px 0"><a href="${esc(f.url)}">${esc(f.label)}</a> <span style="color:#888">(${esc(f.name)})</span></li>`).join('');
@@ -349,6 +353,7 @@ function emailBody({ house, order, item, design, files, note, lang, expires, att
 ${isExpress(order) ? `<p style="background:#fff3bf;color:#7a5800;padding:6px 10px;border-radius:6px;font-weight:700">${esc(t.express(dayText(order.delivery.by, lang)))}</p>` : ''}
 ${wantsSample(item) ? `<p style="background:#e7f5ff;color:#0b4f71;padding:6px 10px;border-radius:6px;font-weight:700">${esc(t.sample)}</p>` : ''}
 ${due ? `<p style="font-weight:700">${esc(t.due(dayText(due, lang)))}</p>` : ''}
+${stage ? `<p style="font-weight:700">${esc(t.stage(stage))}</p>` : ''}
 <table style="border-collapse:collapse;margin:8px 0 14px">${rows}</table>
 ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
 <p style="margin-bottom:4px"><strong>${esc(t.files)}</strong>${attached ? ` (${esc(t.attached)})` : ''}:</p><ul style="margin-top:0">${list}</ul>
@@ -358,6 +363,7 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
     ...(isExpress(order) ? [t.express(dayText(order.delivery.by, lang)), ''] : []),
     ...(wantsSample(item) ? [t.sample, ''] : []),
     ...(due ? [t.due(dayText(due, lang)), ''] : []),
+    ...(stage ? [t.stage(stage), ''] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `${k}: ${v}`),
     ...(note ? ['', `${t.note}: ${note}`] : []),
     '', `${t.files}${attached ? ` (${t.attached})` : ''}:`,
@@ -367,4 +373,4 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
   return { subject: t.subject(order.number, pick(item.productName, lang)), html, text };
 }
 
-module.exports = { dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
+module.exports = { METHOD_NAMES, dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
