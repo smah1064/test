@@ -5347,6 +5347,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ payment: order.payment });
   });
   /** Unpaid orders whose hold has ended cancel themselves; a part payment becomes credit (owner, 28 Nov). */
+  /** A cancelled order's gifts from stock never left: back to stock (by hand or when the payment hold ends). */
+  function extrasBack(db, o) {
+    for (const ex of o.extras || []) {
+      const mv = ex.moveId && (db.stockMoves || []).find((x) => x.id === ex.moveId && !x.undone);
+      if (mv) stock.undoMove(db, mv, o.cancelled.at);
+    }
+  }
   function expireUnpaid() {
     const now = Date.now();
     const due = store.listOrders().filter((o) => isPrepaid(o) && !o.cancelled && o.payment.status !== 'paid' && o.payment.dueAt && Date.parse(o.payment.dueAt) < now);
@@ -5362,6 +5369,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // (Its pieces go back on the shelf: QA #46, #50.)
         const back = stockBack(db, o);
         if (back.length) o.cancelled.restocked = back;
+        // (And the gifts packed with it, as a cancel by hand does: they stayed out of stock, counted as used. QA #95.)
+        extrasBack(db, o);
         const part = receivedOf(o);
         if (part > 0) { walletMove(db, o.customer && o.customer.phone, part, 'partNotCompleted', { orderNo: o.number }); o.payment.toCredit = part; }
         // (Credit it used goes back to the wallet it came from.)
@@ -6317,11 +6326,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (The pieces not made go back in stock; the made ones only when the person cancelling says so. QA #50.)
       const back = stockBack(db, o, { made: b.restockMade === true });
       if (back.length) o.cancelled.restocked = back;
-      // (Gifts packed with it never left: back to stock.)
-      for (const ex of o.extras || []) {
-        const mv = ex.moveId && (db.stockMoves || []).find((x) => x.id === ex.moveId && !x.undone);
-        if (mv) stock.undoMove(db, mv, o.cancelled.at);
-      }
+      extrasBack(db, o);
       order = o;
     });
     res.locals.summary = enAr(`Cancelled order #${order.number}: ${order.cancelled.reason}`, `لغى الطلب #${order.number}: ${order.cancelled.reason}`);
@@ -9293,18 +9298,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (format === 'workshop-zip') {
       if (!lanternPack.hasPack(design.productId)) throw new HttpError(404, 'notFound');
       const sd = design.sides[0];
-      const target = store.designFile(designId, `workshop-pack-v${design.version || 0}.zip`);
+      // (Two lanterns in one order: each pack and its name files carry the piece's number in the order, or both ZIPs
+      // had one name and their files overwrote each other in the workshop's folder. QA #99.)
+      const packs = order ? order.items.filter((it) => lanternPack.hasPack(it.productId)) : [];
+      const piece = packs.length > 1 ? order.items.findIndex((it) => it.designId === designId) + 1 : 0;
+      const target = store.designFile(designId, `workshop-pack-v${design.version || 0}${piece ? `-p${piece}` : ''}.zip`);
       if (!fs.existsSync(target)) {
         const product = getProduct(design.productId);
         const color = (product && product.colors.find((c) => c.id === (design.color && design.color.id))) || design.color || null;
         const spec = laserSpec(sd, design);
         const zip = await lanternPack.orderPackZip(design.productId, {
           png: fs.readFileSync(store.designFile(designId, `${sd.id}-print.png`)), widthMm: spec.widthMm, heightMm: spec.heightMm, color,
-          order: { number: order ? order.number : 'design', names: designTexts(design) },
+          order: { number: order ? order.number : 'design', names: designTexts(design), ...(piece ? { piece } : {}) },
         });
         store.writeDesignFile(designId, path.basename(target), zip);
       }
-      return { path: target, name: `${order ? order.number : 'design'}-${design.productId}-workshop-pack.zip` };
+      return { path: target, name: `${order ? order.number : 'design'}${piece ? `-${piece}` : ''}-${design.productId}-workshop-pack.zip` };
     }
     if (format === 'dst' || format === 'stitches') {
       // Only the embroidered side has stitches (a printed back has print files).

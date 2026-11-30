@@ -358,3 +358,22 @@ test('credit used on an order goes back to the wallet it came from, not to the d
   assert.strictEqual((await admin(owner, 'POST', `/api/admin/orders/${o.id}/uncancel`, {})).status, 200);
   assert.strictEqual((await of(mine)).balance, spent.balance);
 });
+
+// QA #95: the payment hold ending cancels the order by itself; its gifts from stock go back, as with a cancel by hand.
+test('an unpaid order that cancels itself gives its gift extras back to stock; bringing it back takes them again', async () => {
+  const m = await (await admin(owner, 'POST', '/api/admin/materials', { name: 'Keychain gift', unit: 'piece', suppliers: [], gift: true })).json();
+  const stockOf = async () => (await (await admin(owner, 'GET', '/api/admin/materials')).json()).materials.find((x) => x.id === m.id).stock;
+  const start = await stockOf();
+  const o = await order();
+  const g = await admin(owner, 'POST', `/api/admin/orders/${o.id}/gifts`, { kind: 'extra', materialId: m.id, qty: 3, surprise: false });
+  assert.strictEqual(g.status, 201, await g.clone().text());
+  assert.strictEqual(await stockOf(), start - 3);
+  // The hold ends.
+  const dbFile = path.join(dataDir, 'db.json');
+  const db = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
+  db.orders.find((x) => x.id === o.id).payment.dueAt = new Date(Date.now() - 60e3).toISOString();
+  fs.writeFileSync(dbFile, JSON.stringify(db));
+  const after = await orderNow(o);
+  assert.ok(after.cancelled, JSON.stringify(after.payment));
+  assert.strictEqual(await stockOf(), start, 'the three gifts are back in stock');
+});

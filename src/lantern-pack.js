@@ -118,7 +118,7 @@ function packReadme(productId, { color = null, order = null, files = null } = {}
   const en = [];
   ar.push(`إبداع · ebda3.me — ملفات الورشة: ${pick(title, 'ar')}${order && order.number ? ` — طلب رقم ${order.number}` : ''}`);
   ar.push('نموذج أولي: مش للإنتاج قبل ما الورشة تأكد سُمك اللوح وتركيب الشقوق ومقاس الإضاءة.');
-  if (order && order.number) ar.push(`رقم الطلب: ${order.number} (ملفات اسم العميل اسمها بيبدأ برقم الطلب).`);
+  if (order && order.number) ar.push(`رقم الطلب: ${order.number}${order.piece ? `، القطعة رقم ${order.piece} في الطلب (في الطلب أكتر من فانوس: ملفات كل واحد عليها رقم قطعته)` : ''} (ملفات اسم العميل اسمها بيبدأ برقم الطلب).`);
   if (color) {
     ar.push(PAINTED.has(productId) ? `اللون: ${pick(color.name, 'ar')} (${color.hex}). الدهان بعد القص وقبل اللزق.` : `التشطيب: ${pick(color.name, 'ar')}: خشب طبيعي من غير دهان.`);
     ar.push(gold ? 'الاسم المحفور يتملي بدهان دهبي عشان يبان على اللون الغامق.' : 'الاسم المحفور يفضل بلون الحفر (من غير دهان).');
@@ -135,7 +135,7 @@ function packReadme(productId, { color = null, order = null, files = null } = {}
 
   en.push(`ebda3.me — workshop files: ${pick(title, 'en')}${order && order.number ? ` — order ${order.number}` : ''}`);
   en.push('PROTOTYPE: not for production until the workshop confirms the sheet thickness, the slot fit and the light size.');
-  if (order && order.number) en.push(`Order number: ${order.number} (the customer's name files start with it).`);
+  if (order && order.number) en.push(`Order number: ${order.number}${order.piece ? `, piece ${order.piece} of the order (more than one lantern in it: each one's files carry its piece number)` : ''} (the customer's name files start with it).`);
   if (color) {
     en.push(PAINTED.has(productId) ? `Colour: ${pick(color.name, 'en')} (${color.hex}). Paint after cutting and before gluing.` : `Finish: ${pick(color.name, 'en')}: natural plywood, no paint.`);
     en.push(gold ? 'Fill the engraved name with gold paint, so it reads on the dark colour.' : 'Leave the engraved name in its engraved colour (no paint).');
@@ -236,7 +236,9 @@ async function orderPackZip(productId, { png, widthMm, heightMm, color = null, o
   if (!hasPack(productId)) return null;
   if (!Buffer.isBuffer(png)) throw new Error('lantern pack: the order needs its print PNG');
   const laser = require('./laser'); // (sharp and the tracer: loaded only for an order's pack)
-  const base = String((order && order.number) || 'order').replace(/[^\w.-]+/g, '-');
+  // (More than one lantern in the order: each one's name files carry its piece number, "POD-1016-2-name.dxf", so two
+  // packs unzipped into one folder don't overwrite each other. QA #99.)
+  const base = `${String((order && order.number) || 'order')}${order && order.piece ? `-${order.piece}` : ''}`.replace(/[^\w.-]+/g, '-');
   const lightburn = await laser.laserSvg(png, { widthMm, heightMm, laser: { kind: 'engrave', cut: null } });
   const vec = await laser.engraveOutlines(png, { widthMm, heightMm });
   return lanternPackZip(productId, {
