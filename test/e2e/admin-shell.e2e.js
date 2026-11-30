@@ -326,7 +326,7 @@ async function checkCard(page, role, lang, width) {
     assert.strictEqual(tab, 'accounts');
   } else {
     assert.strictEqual(tab, 'approvals');
-    await page.waitForSelector('#tab-approvals .ap-item');
+    await page.waitForSelector('#tab-approvals .apv-card');
   }
   assert.strictEqual(await noSideScroll(page), true, `no sideways scrolling on ${tab}`);
   await goTab(page, 'today');

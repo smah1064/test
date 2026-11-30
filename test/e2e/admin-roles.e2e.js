@@ -246,7 +246,7 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     assert.strictEqual(await page.locator('[data-cu-reset]').count(), 0, 'no reset links for Operations');
     // Printing houses: Operations changes them (houses.edit).
     await openTab(page, 'houses');
-    assert.strictEqual(await page.isVisible('#house-form'), true);
+    assert.strictEqual(await page.isVisible('#house-add'), true); // (the form opens from this button: #67, stage 5)
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
   }
@@ -310,19 +310,24 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   await page.waitForFunction(() => /Sent to Management/.test(document.getElementById('exp-msg').textContent));
   assert.strictEqual(await page.inputValue('#exp-amount'), '');
   assert.strictEqual(await page.textContent('#ap-count'), '4');
-  // My requests: their own, with what happened; one still waiting can be cancelled.
-  await openTab(page, 'approvals', '.ap-item');
-  assert.deepStrictEqual(await page.$$eval('.ap-item', (els) => els.map((e) => e.dataset.ap)), ['ap1', 'ap3']);
-  assert.strictEqual(await page.locator('.ap-item [data-ap-act="approve"]').count(), 0, 'only owners approve');
+  // My requests: their own, with what happened; one still waiting can be withdrawn (asked in the page first).
+  await openTab(page, 'approvals', '.apv-card');
+  assert.deepStrictEqual(await page.$$eval('.apv-card', (els) => els.map((e) => e.dataset.ap)), ['ap1', 'ap3']);
+  assert.deepStrictEqual(await page.$$eval('#tab-approvals .na-chip', (els) => els.map((e) => e.textContent.trim())), ['Waiting1', 'Answered1', 'All']);
+  assert.strictEqual(await page.locator('.apv-card [data-ap-act="approve"]').count(), 0, 'only owners approve');
   await page.click('#ap-ap1 [data-ap-act="cancel"]');
-  await page.waitForSelector('#ap-ap1.ap-st-cancelled');
-  assert.match(await page.textContent('#ap-ap1'), /Request cancelled/);
+  assert.strictEqual(await page.textContent('dialog.cc-ask[open] h3'), 'Withdraw this request?');
+  await page.click('dialog.cc-ask[open] [data-cc-ask="ok"]');
+  await page.waitForSelector('#ap-ap1[data-ap-st="cancelled"]');
+  assert.match(await page.textContent('#ap-ap1'), /The request is withdrawn/);
+  assert.deepStrictEqual(log.filter((r) => r.m === 'DELETE' && /approvals/.test(r.p)).map((r) => r.p), ['/api/admin/approvals/ap1']);
   await shot(page, 'fin-my-requests-en-1366');
   assert.strictEqual(await page.isHidden('#ap-count'), true, 'nothing of theirs waits now');
-  // Activity: their own (no person filter, no Who column).
-  await openTab(page, 'activity', '.act-table');
+  // Activity: their own (no person filter, no name on the rows).
+  await openTab(page, 'activity', '#act-list .act-row');
   assert.strictEqual(await page.locator('#act-who').count(), 0);
-  assert.deepStrictEqual(await page.$$eval('.act-table thead th', (th) => th.length), 3);
+  assert.strictEqual(await page.locator('#act-list .act-row').count(), 1);
+  assert.strictEqual(await page.locator('#act-list .al-who').count(), 0);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
@@ -343,7 +348,8 @@ test('Catalogue: Review read-only, prices read-only, a product change waits for 
   await page.fill('[name="name.en"]', 'Classic Tee');
   await page.click('[data-pm-save="basics"]');
   await page.waitForSelector('.toast.toast-pending');
-  assert.match(await page.textContent('.toast.toast-pending'), /^اتبعت للإدارة للموافقة: تعديل ١ على catalog$/);
+  // (The message offers «طلباتي» on the Products screen: redesign stage 4 of #67.)
+  assert.match(await page.textContent('.toast.toast-pending'), /^اتبعت للإدارة للموافقة: تعديل ١ على catalog\s*طلباتي$/);
   assert.strictEqual(await page.inputValue('[name="name.en"]'), 'Classic Tee', 'the section as typed');
   // Sent: says it's waiting for an owner (not "unsaved": Save again would send the same request twice).
   assert.match(await page.textContent('#pm-sec-basics .pm-dirty'), /اتبعت للموافقة/, 'waiting, said on the section');
@@ -364,23 +370,28 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
     assert.deepStrictEqual(tabs, ['today', 'queue', 'review', 'orders', 'problems', 'customers', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup']);
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'Approvals' : 'الموافقات');
     assert.strictEqual(await page.textContent('#ap-count'), lang === 'en' ? '3' : '٣');
-    await openTab(page, 'approvals', '.ap-item');
-    assert.deepStrictEqual(await page.$$eval('.ap-item', (els) => els.map((e) => e.dataset.ap)), ['ap5', 'ap2', 'ap1'], 'waiting, newest first');
+    await openTab(page, 'approvals', '.apv-card');
+    assert.deepStrictEqual(await page.$$eval('.apv-card', (els) => els.map((e) => e.dataset.ap)), ['ap5', 'ap2', 'ap1'], 'waiting, newest first');
     assert.match(await page.textContent('#ap-ap1'), lang === 'en' ? /Hala هالة.*Finance.*Mug: price 250 → 270 EGP.*Base price: 250 → 270/s : /Hala هالة.*الحسابات.*المج: السعر ٢٥٠ ← ٢٧٠/s);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: approvals`);
     await shot(page, `owner-approvals-${lang}-${width}`);
     if (lang === 'en' && width === 1366) {
       await page.click('#ap-ap1 [data-ap-act="approve"]');
-      await page.waitForSelector('#ap-ap1.ap-st-approved');
-      assert.match(await page.textContent('#ap-ap1 .ro-msg'), /Approved: the change is live now/);
+      await page.waitForSelector('#ap-ap1[data-ap-st="approved"]');
+      assert.match(await page.textContent('#ap-ap1 .apv-msg'), /Approved: the change is live now/);
       assert.strictEqual(await page.textContent('#ap-count'), '2');
       await page.click('#ap-ap2 [data-ap-act="approve"]');
-      await page.waitForSelector('#ap-ap2.ap-st-failed');
-      assert.match(await page.textContent('#ap-ap2'), /Approved, but it couldn’t be applied: Product not found/);
+      await page.waitForSelector('#ap-ap2[data-ap-st="failed"]');
+      assert.match(await page.textContent('#ap-ap2'), /Approved, but it could not be applied: Product not found/);
       await page.fill('#ap-note-ap5', 'Keep it for next Eid');
+      // (The note is one line; «ارفض» asks in the page before anything is sent.)
+      assert.strictEqual(await page.locator('#ap-note-ap5').evaluate((el) => el.tagName), 'INPUT');
       await page.click('#ap-ap5 [data-ap-act="reject"]');
-      await page.waitForSelector('#ap-ap5.ap-st-rejected');
-      assert.match(await page.textContent('#ap-ap5'), /Rejected by \u2068Nour نور\u2069, .*Note: \u2068?Keep it for next Eid/s);
+      assert.strictEqual(await page.textContent('dialog.cc-ask[open] h3'), 'Reject this request?');
+      assert.strictEqual(log.filter((r) => /reject/.test(r.p)).length, 0, 'nothing sent before the answer');
+      await page.click('dialog.cc-ask[open] [data-cc-ask="ok"]');
+      await page.waitForSelector('#ap-ap5[data-ap-st="rejected"]');
+      assert.match(await page.textContent('#ap-ap5'), /Rejected by \u2068Nour نور\u2069 · .*Management’s note: \u2068?Keep it for next Eid/s);
       // (The one that failed when approved is still to decide: approve again or refuse.)
       assert.strictEqual(await page.textContent('#ap-count'), '1');
       assert.strictEqual(await page.locator('#ap-ap2 [data-ap-act="approve"]').count(), 1);
@@ -390,22 +401,30 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
       await page.click('[data-ap-view="all"]');
       await page.waitForSelector('#ap-ap4');
       assert.match(await page.textContent('#ap-ap4'), /Why: \u2068?The product changed meanwhile/);
-      assert.match(await page.textContent('#ap-ap3'), /Approved by \u2068Nour نور\u2069, .*Note: \u2068?OK for Eid/s);
+      assert.match(await page.textContent('#ap-ap3'), /Approved by \u2068Nour نور\u2069 · .*Management’s note: \u2068?OK for Eid/s);
     }
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
   }
 });
 
-test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away their own owner role, turn someone off), change my password', { timeout: 90000 }, async () => {
+test('Owner: Team and roles (the team first; add → one-time link by WhatsApp, can\'t take away their own owner role, turn someone off, a new link from Edit), change my password', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
+    // (Turning off and a new link ask in the page: the browser's own boxes never open on this screen.)
+    const boxes = [];
+    page.on('dialog', (d) => boxes.push(d.message()));
+    const toast = (re) => page.waitForFunction((src) => [...document.querySelectorAll('#toast-root .toast')].some((x) => new RegExp(src).test(x.textContent)), re.source);
     await openTab(page, 'staff', '.st-row');
     assert.strictEqual(await page.locator('.st-row').count(), 4);
     const me = page.locator('[data-st-row="u-nour"]');
     assert.strictEqual(await me.locator('[data-st-act="off"], [data-st-act="remove"]').count(), 0, 'not themselves');
-    assert.match(await page.textContent('[data-st-row="u-mona"]'), lang === 'en' ? /Hasn’t set a password yet/ : /لسه معملش كلمة السر/);
+    assert.match(await page.textContent('[data-st-row="u-mona"]'), lang === 'en' ? /Has not set a password yet/ : /لسه ما عملش كلمة السر/);
     assert.match(await page.textContent('[data-st-row="u-omar"]'), lang === 'en' ? /Turned off/ : /متوقف/);
+    // The team first: the add form is closed; a new link and removing are inside Edit; a card per role under the list.
+    assert.strictEqual(await page.locator('#st-add').count(), 0);
+    assert.strictEqual(await page.locator('.st-row [data-st-act="link"], .st-row [data-st-act="remove"]').count(), 0);
+    assert.deepStrictEqual(await page.$$eval('.st-rolecard', (els) => els.map((c) => c.dataset.stRole)), ['owner', 'operations', 'finance', 'catalogue']);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: staff`);
     await shot(page, `owner-staff-${lang}-${width}`);
     if (lang === 'en' && width === 1366) {
@@ -414,14 +433,19 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
       assert.deepStrictEqual([await ownerBox.isChecked(), await ownerBox.isDisabled()], [true, true]);
       await me.locator('input[value="finance"]').check();
       await me.locator('[type=submit]').click();
-      await page.waitForFunction(() => /Saved\./.test(document.querySelector('[data-st-row="u-nour"]').textContent));
+      await toast(/Saved\./);
       // (Only what changed is sent: the roles, not the name as the form showed it. QA 25 Nov.)
       assert.deepStrictEqual(log.find((r) => r.m === 'PATCH' && r.p === '/api/admin/staff/u-nour').body, { roles: ['owner', 'finance'] });
-      // Turn Hala off (signed out everywhere).
+      // Turn Hala off (signed out everywhere): asked in the page first.
       await page.click('[data-st-row="u-hala"] [data-st-act="off"]');
+      await page.waitForSelector('dialog.ask-form[open]');
+      assert.match(await page.textContent('dialog.ask-form[open]'), /Turn off .*Hala هالة.*\?\s*They are signed out everywhere/);
+      assert.strictEqual(log.some((r) => r.m === 'PATCH' && r.p === '/api/admin/staff/u-hala'), false, 'nothing sent before the answer');
+      await page.click('dialog.ask-form[open] [data-cc-ask="ok"]');
       await page.waitForSelector('[data-st-row="u-hala"].is-off');
       assert.deepStrictEqual(log.find((r) => r.m === 'PATCH' && r.p === '/api/admin/staff/u-hala').body, { active: false });
-      // Add someone: no password here, a one-time link to send.
+      // Add someone: «Add a team member» opens the form; no password here, a one-time link to send.
+      await page.click('#st-add-open');
       await page.fill('#st-name', 'Sara سارة');
       await page.fill('#st-user', 'Sara.Ops');
       await page.check('#st-add input[value="operations"]');
@@ -435,11 +459,21 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
       const text = decodeURIComponent(wa.slice('https://wa.me/?text='.length));
       assert.match(text, /^Hi Sara, this is your link to set your password for the ebda3 admin \(your username: sara\.ops\)\. It works once, within 48 hours:\n/);
       assert.ok(text.endsWith(link));
+      // The form closes (a fresh one next time), and the card names its person.
+      assert.strictEqual(await page.locator('#st-add').count(), 0);
+      assert.strictEqual(await page.textContent('#st-link h2'), 'Set-up link for Sara سارة');
+      await page.click('#st-add-open');
       assert.strictEqual(await page.inputValue('#st-name'), '', 'a fresh form');
+      await page.click('#st-add [data-st-add-cancel]');
       await shot(page, 'owner-staff-link-en-1366');
-      // A new link (a forgotten password).
+      // A new link (a forgotten password): inside Edit, asked in the page.
+      await page.click('[data-st-row="u-mona"] [data-st-act="edit"]');
       await page.click('[data-st-row="u-mona"] [data-st-act="link"]');
-      await page.waitForFunction(() => /setup=again-mona$/.test(document.getElementById('st-link-url').value));
+      await page.waitForSelector('dialog.ask-form[open]');
+      assert.match(await page.textContent('dialog.ask-form[open]'), /Make a new set-up link for .*Mona منى.*\?\s*Any earlier link stops working\. Also for a forgotten password/);
+      await page.click('dialog.ask-form[open] [data-cc-ask="ok"]');
+      await page.waitForFunction(() => /setup=again-mona$/.test((document.getElementById('st-link-url') || {}).value || ''));
+      assert.strictEqual(await page.textContent('#st-link h2'), 'Set-up link for Mona منى');
       // My password.
       await page.click('#me-btn');
       assert.match(await page.textContent('#me-who'), /Nour نور.* · Management/);
@@ -456,26 +490,36 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
       await page.waitForSelector('.me-dlg', { state: 'detached' });
       assert.deepStrictEqual(log.find((r) => r.p === '/api/admin/me/password').body, { current: 'old-password-1', password: 'a-much-longer-one' });
     }
+    assert.deepStrictEqual(boxes, [], 'no browser boxes on Team and roles');
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
   }
 });
 
-test('Owner: Activity log (newest first, who, filters, CSV), Arabic and English', { timeout: 90000 }, async () => {
+test('Owner: Activity log (newest first, grouped by Cairo day, who, filters, CSV), Arabic and English', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
-    await openTab(page, 'activity', '.act-table');
+    await openTab(page, 'activity', '#act-list .act-row');
     assert.strictEqual(await page.locator('.act-row').count(), 4);
+    // (Days under their own heading: 19:00 UTC on the 24th is 21:00 in Cairo, still the 24th.)
+    assert.deepStrictEqual(await page.$$eval('#act-list .al-group', (els) => els.map((e) => [e.dataset.day, e.querySelectorAll('.act-row').length])), [['2026-11-25', 3], ['2026-11-24', 1]]);
+    assert.match(await page.textContent('#act-list .al-day'), lang === 'en' ? /Wednesday,? 25 November/ : /الأربعاء، ٢٥ نوفمبر/);
     const first = await page.textContent('.act-row:first-child');
-    // (11:00 UTC is 13:00 in Cairo.)
-    assert.match(first, lang === 'en' ? /25 Nov 2026, 13:00.*Mona منى.*Catalogue.*Sent for approval.*Approval/s : /٢٥ نوفمبر ٢٠٢٦.*١:٠٠.*Mona منى.*اتبعت للموافقة/s);
-    assert.match(await page.textContent('.act-row:nth-child(3)'), lang === 'en' ? /Emergency login/ : /دخول طوارئ/);
+    // (11:00 UTC is 13:00 in Cairo: the row says the time only, the day is in the heading.)
+    assert.match(first, lang === 'en' ? /13:00.*Mona منى.*Catalogue.*Sent for approval/s : /١:٠٠.*Mona منى.*اتبعت للموافقة/s);
+    assert.doesNotMatch(first, /Nov|نوفمبر/);
+    // The shared password's sign-in: Management with the emergency tag, once.
+    assert.match(await page.textContent('.act-row:nth-child(3)'), lang === 'en' ? /Management\s*Emergency sign-in/ : /الإدارة\s*دخول طوارئ/);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: activity`);
     await shot(page, `owner-activity-${lang}-${width}`);
     if (lang === 'en' && width === 1366) {
       await page.selectOption('#act-who', 'u-hala');
       await page.waitForFunction(() => document.querySelectorAll('.act-row').length === 1);
       assert.ok(log.some((r) => r.p === '/api/admin/activity' && /who=u-hala/.test(r.q)));
+      // (The date boxes show under «Choose days».)
+      assert.strictEqual(await page.isVisible('#act-from'), false);
+      await page.click('#act-days [data-act-days="custom"]');
+      await page.waitForSelector('#act-dates:not([hidden])');
       await page.fill('#act-from', '2026-11-25');
       await page.fill('#act-to', '2026-11-20');
       await page.dispatchEvent('#act-to', 'change');
@@ -487,16 +531,14 @@ test('Owner: Activity log (newest first, who, filters, CSV), Arabic and English'
       for (let i = 0; i < 50 && !log.some((r) => r.p === '/api/admin/activity' && /from=2026-11-25/.test(r.q) && /to=2026-11-25/.test(r.q)); i++) await page.waitForTimeout(100);
       assert.ok(log.some((r) => r.p === '/api/admin/activity' && /from=2026-11-25/.test(r.q) && /to=2026-11-25/.test(r.q)));
       await page.selectOption('#act-who', '');
-      await page.fill('#act-from', '');
-      await page.fill('#act-to', '');
-      await page.dispatchEvent('#act-to', 'change');
+      await page.click('#act-days [data-act-days="all"]');
       await page.waitForFunction(() => document.querySelectorAll('.act-row').length === 4);
       const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#act-csv')]);
       assert.match(dl.suggestedFilename(), /^activity-\d{4}-\d{2}-\d{2}\.csv$/);
       const csv = fs.readFileSync(await dl.path(), 'utf8');
       const lines = csv.replace(/^﻿/, '').trim().split('\r\n');
       assert.strictEqual(lines.length, 5);
-      assert.strictEqual(lines[0], 'When (Cairo),Time (UTC),Who,Roles,What,Result,HTTP,Method,Path,Approval,Emergency login');
+      assert.strictEqual(lines[0], 'When (Cairo),Time (UTC),Who,Roles,What,Result,HTTP,Method,Path,Approval,Emergency sign-in');
       assert.match(lines[1], /Mona منى,Catalogue,/);
       assert.match(lines[4], /"'=Expense 300 EGP, ""packaging""",Refused,403/, 'quoted, never a formula');
     }

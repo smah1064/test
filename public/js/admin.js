@@ -155,24 +155,40 @@
     }
   }
 
+  // DTF film in the approved redesign (QA #67, stage 5): one toolbar with the one main action, rows with a 44 px tick,
+  // "N of M chosen" with choose all / none, and the long explanation folded under the list.
+  const FILM_WIDTH_CM = 56;
   function renderFilm(items) {
     for (const id of [...filmPicked]) if (!items.some((i) => i.id === id)) filmPicked.delete(id);
-    $('film-list').innerHTML = items.length
-      ? items.map((it) => `
-        <label class="card queue-row film-row">
-          <input type="checkbox" data-film="${it.id}" ${filmPicked.has(it.id) || (!it.filmBatch && !filmSeen.has(it.id)) ? 'checked' : ''}>
-          <img src="${esc(it.sides[0].previewUrl)}" alt="" ${zoomAttr(it)}>
-          <div>
-            <strong>${esc(tr(it.productName))}</strong> ${pill(it.status)}${expressPill(it)}${samplePill(it)}${giftPill(it)}${piecesPill(it)} ${it.filmBatch ? `<span class="pill printed">${esc(t('admin.onFilm', { id: it.filmBatch.id }))}</span>` : ''}
-            <div class="muted small">${esc([it.orderNumber, t('admin.spec.itemOf', { i: it.position, n: it.of }), ...colourSizeText(it), it.sides.map((sd) => `${tr(sd.name)} ${t('admin.cmSize', { w: POD.num(sd.widthIn * 2.54), h: POD.num(sd.heightIn * 2.54) })}`).join(' + ')].join(SEP()))}</div>
-            ${hasQty(it) ? qtySummary(it) : ''}
-          </div>
-        </label>`).join('')
-      : `<p class="muted">${esc(t('admin.filmNone'))}</p>`;
     // New items start ticked; an item the admin unticked stays unticked across refreshes.
     items.forEach((it) => { if (!filmSeen.has(it.id)) { filmSeen.add(it.id); if (!it.filmBatch) filmPicked.add(it.id); } });
-    $('film-build').disabled = !items.length;
-    $('film-msg').textContent = filmMsg;
+    $('film-lead').textContent = t('tl.film.lead', { w: POD.num(FILM_WIDTH_CM) });
+    $('film-list').innerHTML = items.length
+      ? `<div class="na-list">${items.map((it) => `
+        <label class="na-row tl-tick film-row">
+          <input type="checkbox" data-film="${it.id}" ${filmPicked.has(it.id) ? 'checked' : ''}>
+          <img src="${esc(it.sides[0].previewUrl)}" alt="" ${zoomAttr(it)}>
+          <div class="tl-txt">
+            <div class="tl-l1"><b>${esc(tr(it.productName))}</b>${pill(it.status)}${expressPill(it)}${samplePill(it)}${giftPill(it)}${piecesPill(it)}${it.filmBatch ? `<span class="na-tag green">${esc(t('admin.onFilm', { id: it.filmBatch.id }))}</span>` : ''}</div>
+            <small>${esc([it.orderNumber, t('admin.spec.itemOf', { i: it.position, n: it.of }), ...colourSizeText(it), it.sides.map((sd) => `${tr(sd.name)} ${t('admin.cmSize', { w: POD.num(sd.widthIn * 2.54), h: POD.num(sd.heightIn * 2.54) })}`).join(' + ')].join(SEP()))}</small>
+            ${hasQty(it) ? qtySummary(it) : ''}
+          </div>
+        </label>`).join('')}</div>`
+      : '';
+    $('film-sec').hidden = !items.length;
+    $('film-empty').hidden = Boolean(items.length);
+    $('film-empty').innerHTML = items.length ? '' : `<div class="na-empty"><b>${esc(t('tl.film.empty'))}</b><span>${esc(t('tl.film.emptyHelp'))}</span></div>`;
+    $('film-msg').textContent = filmMsg ? `✓ ${filmMsg}` : '';
+    $('film-msg').hidden = !filmMsg;
+    filmCount(items.length);
+  }
+  /** "2 of 3 chosen", the choose all / none link, and the main button (off with nothing chosen). */
+  function filmCount(all = document.querySelectorAll('#film-list [data-film]').length) {
+    const c = AdminTools.filmCount(filmPicked.size, all);
+    $('film-count').textContent = t('tl.film.count', { n: POD.num(c.picked), all: POD.num(c.all) });
+    $('film-all').textContent = t(c.link === 'none' ? 'tl.film.none' : 'tl.film.all');
+    $('film-all').dataset.pick = c.link;
+    $('film-build').disabled = !c.picked;
   }
 
   /** The last answer of each list, for the refresh's "if it changed" (QA #34). Emptied on sign-out. */
@@ -265,8 +281,9 @@
       btn.disabled = false;
     }
   });
-  $('logout').addEventListener('click', () => {
-    if (window.AdminProducts && AdminProducts.busy() && !confirm(t('pm.leaveConfirm'))) return;
+  $('logout').addEventListener('click', async () => {
+    // (A product's changes typed and not saved: asked in the page, as before another screen opens.)
+    if (window.AdminProducts && !(await AdminProducts.mayLeave())) return;
     signOut();
   });
 
@@ -280,7 +297,8 @@
   }
   const roleNames = (roles) => roles.map((r) => t('role.' + r)).join(POD.lang === 'ar' ? '، ' : ', ');
   /** Parts of the page (admin.html) that change things, and the permission each needs. */
-  const STATIC_PERMS = [['lib-add', 'library.edit'], ['house-form', 'houses.edit'], ['cp-form', 'coupons.edit'], ['notify-card', 'settings']];
+  // (The printing-house form opens from its own button, which only people who may change houses see: renderHouses.)
+  const STATIC_PERMS = [['lib-add', 'library.edit'], ['cp-form', 'coupons.edit'], ['notify-card', 'settings']];
   /**
    * The tabs this person may use (the others are hidden), who is signed in ("Mostafa · Catalogue"), the emergency
    * owner login's warning, and the parts of the screens that need a permission to change things.
@@ -316,7 +334,7 @@
       cuHelp.dataset.i18n = can('customers.contact') ? 'cu.help' : 'cu.helpTeam';
       cuHelp.textContent = t(cuHelp.dataset.i18n);
     }
-    if (lastLibrary) renderLibRule();
+    if (window.AdminLibrary) AdminLibrary.onRole();
     if (access && !access.owner) $('weak-pw').hidden = true;
     if (access && !AdminRoles.tabAllowed(access, tab)) {
       const next = AdminRoles.pickTab(access, tab);
@@ -356,7 +374,8 @@
     return el ? t(el.dataset.i18n) : tb;
   };
   const badgeOf = (tb) => {
-    const el = BADGES[tb] && $(BADGES[tb]);
+    // («مشاكل العملاء»: its badge, every open report, is made and counted by admin-problems.js.)
+    const el = tb === 'problems' ? $('prb-count') : BADGES[tb] && $(BADGES[tb]);
     return el && !el.hidden && el.textContent ? `<span class="na-badge">${esc(el.textContent)}</span>` : '';
   };
   /** The phone bar's screens for this person: their main role's, the ones they may open. */
@@ -405,6 +424,15 @@
         if (b) { closeSheet(); openTab(b.dataset.go); scrollTo(0, 0); return; }
         if (e.target.closest('[data-more]')) openSheet();
       });
+      // How tall the bar is, for whatever sits just above it (a screen's save bar): a label on two lines makes it
+      // taller than the usual 60 px (Finance's «الخزنة والبنوك»), and a save bar sat partly behind it.
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => {
+          const h = bar.offsetHeight;
+          if (h) document.documentElement.style.setProperty('--na-bottom-h', `${h}px`);
+          else document.documentElement.style.removeProperty('--na-bottom-h');
+        }).observe(bar);
+      }
     }
     const list = barTabs();
     bar.setAttribute('aria-label', t('sh.menu'));
@@ -512,10 +540,9 @@
     else if (at === 'new' && g.tab === 'coupons' && can('coupons.edit')) { $('cp-new').click(); focus($('cp-code')); }
     else if (at === 'new' && g.tab === 'products') { const b = document.querySelector('[data-pm-act="new"]'); if (b) b.click(); }
     else if ((at === 'prices' || at === 'expense') && window.AdminAccounts) await AdminAccounts.open(at === 'prices' ? 'prices' : 'expenses', { form: at === 'expense' });
-    else if ((at === 'new' || at === 'zip') && g.tab === 'library') {
-      const fold = $('lib-adds');
-      if (fold) { fold.open = true; (at === 'zip' && $('lib-up').innerHTML.trim() ? $('lib-up') : fold).scrollIntoView({ block: 'start' }); }
-    }
+    else if ((at === 'new' || at === 'zip' || at === 'paused') && g.tab === 'library') AdminLibrary.open(at);
+    // (Today's «ضيف حد للفريق»: the Team screen with its add form open; the form waits behind its button now.)
+    else if (at === 'add' && g.tab === 'staff' && window.AdminStaff) AdminStaff.openAdd();
   }
   $('tab-today').addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');
@@ -551,7 +578,11 @@
 
   /** Open a screen (side menu, phone bar, the More sheet, Today's cards, the search box): true once it is drawn. */
   async function openTab(next) {
-    if (tab === 'products' && next !== 'products' && window.AdminProducts && AdminProducts.busy() && !confirm(t('pm.leaveConfirm'))) return false;
+    // A product's changes typed and not saved: asked in the page before leaving (redesign stage 4, #67).
+    if (tab === 'products' && next !== 'products' && window.AdminProducts && !(await AdminProducts.mayLeave())) {
+      document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
+      return false;
+    }
     // Prices typed in Accounts and not saved: asked in the page before leaving (admin review A2).
     if (tab === 'accounts' && next !== 'accounts' && window.AdminAccounts && !(await AdminAccounts.mayLeave())) {
       document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
@@ -711,9 +742,16 @@
     if (!r) return esc(t('admin.redraw.off'));
     if (r.status === 'off' && r.reason === 'aiOff') return esc(t('admin.redraw.offAi'));
     const line = esc(t('admin.redraw.' + r.status, { done: POD.num(r.done || 0), total: POD.num(r.total || 0) }));
-    const kept = r.failed && r.failed.length ? `${SEP()}${esc(POD.plural('admin.redraw.kept', r.failed.length))}` : '';
-    const again = ['done', 'failed'].includes(r.status) ? ` <button class="btn btn-sm" data-redraw="${esc(item.id)}">${esc(t('admin.redraw.again'))}</button>` : '';
-    return line + kept + again;
+    // Which pages stayed as the preview (their number in the book's file, the cover being 1), not only how many.
+    const failed = (r.failed || []).map((i) => POD.num(i + 1));
+    const kept = failed.length ? `${SEP()}${esc(POD.plural('admin.redraw.kept', failed.length))} <span class="muted" data-redraw-pages>(${esc(t('admin.redraw.keptPages', { list: failed.join(POD.lang === 'ar' ? '، ' : ', ') }))})</span>` : '';
+    // Drawn again only before printing starts (the pages swapped under the printer and the job stuck). The pages that
+    // failed: the work team may try them again. The whole book again (12 to 14 paid images, and the customer approves
+    // it again): Management only, asked first. It was one tap for anyone (QA #100).
+    const open = ['done', 'failed'].includes(r.status) && !['printing', 'printed', 'shipped'].includes(item.status);
+    const retry = open && failed.length ? ` <button class="btn btn-sm" data-redraw="${esc(item.id)}" data-only="failed" data-n="${failed.length}">${esc(t('admin.redraw.retry'))}</button>` : '';
+    const again = open && role === 'owner' ? ` <button class="btn btn-sm" data-redraw="${esc(item.id)}" data-n="${Number(r.total) || 0}">${esc(t('admin.redraw.again'))}</button>` : '';
+    return line + kept + retry + again;
   }
   function placementText(o) {
     const parts = [];
@@ -903,11 +941,13 @@
           <button class="btn btn-sm btn-primary" data-download="${esc(s.printUrl)}?format=workshop-zip" title="${esc(t('admin.workshopPackHint'))}">⬇ ${esc(t('fmt.workshop-zip'))} <span class="rec">· ${esc(t('admin.recommended'))}</span></button>
         </div>
       </div>` : '';
+    // (One file is "recommended" on a card: a folded sheet's or a lantern's pack, said above. Two were: QA #99, L-4.)
+    const only = item.foldSheet || (item.workshopPack && item.sides[0] === s);
     return packBlock + mergeBlock + bookletBlock + foldBlock + `
       <div class="print-files-block">
         <div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(item.calendar ? t('admin.calendarFiles') : t('admin.files', { side: tr(s.name) }))}</div>
         <div class="print-files">
-          ${formats.filter((f) => !s.fan || /^fan-/.test(f)).map((f) => `<button class="btn btn-sm ${f === rec && !item.foldSheet ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${f === rec && !item.foldSheet ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
+          ${formats.filter((f) => !s.fan || /^fan-/.test(f)).map((f) => `<button class="btn btn-sm ${f === rec && !only ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${f === rec && !only ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
         </div>
         ${s.fan ? `<details class="small" style="margin-top:6px"><summary>${esc(t('admin.flatFiles'))}</summary><div class="print-files" style="margin-top:6px">${formats.filter((f) => !/^fan-/.test(f)).map((f) => `<button class="btn btn-sm" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}</button>`).join('')}</div></details>` : ''}
       </div>`;
@@ -944,10 +984,12 @@
     const sent = procs.includes('uv') ? uvFormats(item, all).filter((f) => !(item.mirrored && f === 'svg')) : all;
     // A folded item: its flat sheet first; a cut item: its cut lines too (print production, 28 Nov); a lantern: its whole
     // workshop pack first (#84).
-    return [...new Set([...(item.workshopPack ? ['workshop-zip'] : []), ...(item.foldSheet ? ['fold-pdf'] : []), ...sent, ...(item.cutFormats || [])])].filter((f) => !item.calendar || ['pdf', 'pdf-marks', 'preview-pdf'].includes(f));
+    return [...new Set([...(item.workshopPack ? ['workshop-zip'] : []), ...(item.foldSheet ? ['fold-pdf'] : []), ...sent, ...(item.cutFormats || [])])].filter((f) => !item.calendar || ['pdf', 'pdf-marks', 'preview-pdf'].includes(f))
+      // (An engraving with no cut line, a lantern's plaque: no cut-lines file to send, as on its job card. QA #99, L-4.)
+      .filter((f) => !(item.noCutLines && f === 'cut-svg'));
   }
   function sendDefaults(item) {
-    const houseId = (housesData && (housesData.productHouses[item.productId] || (housesData.houses[0] && housesData.houses[0].id))) || '';
+    const houseId = (housesData && ((housesData.effective || {})[item.productId] || (housesData.houses[0] && housesData.houses[0].id))) || '';
     const house = findHouse(houseId);
     // Only files offered for this item (photo sets have no preview PDF).
     const offered = sendFormats(item);
@@ -982,7 +1024,7 @@
     const st = (sendState[item.id] ||= sendDefaults(item));
     if (!findHouse(st.houseId)) Object.assign(st, sendDefaults(item), { formats: st.formats });
     const house = findHouse(st.houseId);
-    const def = housesData.productHouses[item.productId];
+    const def = (housesData.effective || {})[item.productId];
     const ch = (key, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${item.id}" value="${key}" data-send-channel="${item.id}" ${st.channel === key ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(key === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(key === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
     const emailOff = st.channel === 'email' && !housesData.email;
     return `
@@ -1087,60 +1129,116 @@
   }
   /** A number saved before the check (e.g. 1001234567, 0225551234): wa.me can't open it. */
   const waSavedBad = (digits) => Boolean(digits) && (!/^[1-9]\d{7,14}$/.test(digits) || /^1[0125]\d{8}$/.test(digits) || (/^20/.test(digits) && !/^201[0125]\d{8}$/.test(digits)));
-  const houseMapTyped = {}; // product id -> house picked, waiting for an owner's approval
+  // Printing houses in the approved redesign (QA #67, stage 5): the houses first, as rows; the add form behind its
+  // button; "who prints each product" by group, one choice per group with single products set apart under
+  // «استثناءات»; every change answers with a toast and «تراجع»; deleting asks in the page.
+  const houseTyped = {}; // 'g:<group>' / 'p:<product>' -> the choice sent for Management's approval, shown until decided
+  const houseOpen = new Set(); // the groups whose exceptions are open
+  let houseFormOpen = false;
+  const houseName = (id) => (findHouse(id) || {}).name || '';
   function renderHouses(d) {
-    $('houses-email-off').hidden = d.email;
-    const uses = (id) => Object.values(d.productHouses).filter((h) => h === id).length;
+    const edit = can('houses.edit');
+    const v = AdminTools.view(d, houseTyped);
+    const off = $('houses-email-off');
+    off.hidden = d.email;
+    off.innerHTML = d.email ? '' : `${esc(t('tl.h.emailOff'))} ${esc(t(role === 'owner' ? 'tl.h.emailOffMgmt' : 'tl.h.emailOffTeam'))}${role === 'owner' ? `<small>${esc(t('tl.h.emailOffDev'))}</small>` : ''}`;
+    $('house-add').hidden = !edit || houseFormOpen;
+    $('house-form').hidden = !houseFormOpen;
+    $('house-n').textContent = POD.num(d.houses.length);
+    const prods = (n) => AdminTools.products(n, POD.lang, POD.num);
     $('house-list').innerHTML = d.houses.length
-      ? d.houses.map((h) => `
-        <div class="card house-row">
-          <div>
-            <strong>${line(h.name)}</strong> <span class="pill queued">${esc(t(h.prefer === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}</span>
-            <div class="muted small">${[h.email ? `✉️ <bdi dir="ltr">${esc(h.email)}</bdi>` : '', h.whatsapp ? `💬 <bdi dir="ltr">+${esc(h.whatsapp)}</bdi>${waSavedBad(h.whatsapp) ? ` <span class="pill wa-bad-pill">${esc(t('houses.waCheck'))}</span>` : ''}` : '', esc(t(uses(h.id) === 1 ? 'houses.product1' : 'houses.products', { n: POD.num(uses(h.id)) }))].filter(Boolean).join(SEP())}</div>
-            ${h.notes ? `<div class="muted small">${line(h.notes)}</div>` : ''}
+      ? `<div class="na-list">${d.houses.map((h) => `
+        <div class="na-row tl-plain house-row" data-house="${esc(h.id)}">
+          <div class="tl-txt">
+            <div class="tl-l1"><b>${line(h.name)}</b><span class="na-tag">${esc(t('tl.h.sentBy', { how: t(h.prefer === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp') }))}</span><span class="na-tag${v.uses(h.id) ? ' blue' : ''}" data-house-uses>${esc(v.uses(h.id) ? t('tl.h.prints', { n: prods(v.uses(h.id)) }) : t('tl.h.noProducts'))}</span>${h.whatsapp && waSavedBad(h.whatsapp) ? `<span class="na-tag amber wa-bad-pill">${esc(t('houses.waCheck'))}</span>` : ''}</div>
+            <small>${[h.whatsapp ? `${esc(t('houses.byWhatsApp'))} <bdi dir="ltr">+${esc(h.whatsapp)}</bdi>` : '', h.email ? `<bdi dir="ltr">${esc(h.email)}</bdi>` : ''].filter(Boolean).join(SEP())}</small>
+            ${h.notes ? `<small>${line(h.notes)}</small>` : ''}
           </div>
-          ${can('houses.edit') ? `<div class="row" style="gap:8px;flex:0 0 auto">
+          ${edit ? `<div class="na-acts">
             <button class="btn btn-sm" type="button" data-house-edit="${esc(h.id)}">${esc(t('houses.edit'))}</button>
-            <button class="btn btn-sm" type="button" data-house-del="${esc(h.id)}">${esc(t('houses.delete'))}</button>
+            <button class="btn btn-sm na-danger" type="button" data-house-del="${esc(h.id)}">${esc(t('houses.delete'))}</button>
           </div>` : ''}
-        </div>`).join('')
-      : `<p class="muted">${esc(t('houses.empty'))}</p>`;
-    // (A choice sent for an owner's approval stays picked until it is decided.)
-    const picked = (pid) => (pid in houseMapTyped ? houseMapTyped[pid] : d.productHouses[pid] || '');
-    const opts = (pid) => `<option value="">${esc(t('houses.unset'))}</option>${d.houses.map((h) => `<option value="${esc(h.id)}" ${picked(pid) === h.id ? 'selected' : ''}>${esc(isolate(h.name))}</option>`).join('')}`;
-    $('house-map').innerHTML = d.categories.map((c) => {
-      const prods = d.products.filter((p) => p.category === c.id);
-      if (!prods.length) return '';
-      // An archived product ("stop selling") is only listed while a house is still set for it.
-      return `<h3 class="house-map-cat">${esc(tr(c.name))}</h3><div class="house-map-grid">${prods.map((p) => `
-        <label class="house-map-row"><span>${esc(tr(p.name))}${p.archived ? ` <span class="pill queued" title="${esc(t('pm.arch.houseHelp'))}">${esc(t('pm.arch.tag'))}</span>` : ''}</span><select data-map-product="${esc(p.id)}" ${d.houses.length && can('houses.edit') ? '' : 'disabled'}>${opts(p.id)}</select></label>`).join('')}</div>`;
-    }).join('');
+        </div>`).join('')}</div>`
+      : `<div class="na-empty"><b>${esc(t('tl.h.empty'))}</b>${edit ? `<span>${esc(t('tl.h.emptyHelp'))}</span>` : ''}</div>`;
+    // Who prints each group. (An archived product, "stop selling", is only listed while it is set apart.)
+    $('house-map-sec').hidden = !v.groups.length;
+    $('house-map-n').textContent = t('tl.h.mapCount', { n: POD.num(v.set), all: POD.num(v.total) });
+    const locked = d.houses.length && edit ? '' : 'disabled';
+    const opt = (id, picked, label) => `<option value="${esc(id)}"${picked ? ' selected' : ''}>${esc(label)}</option>`;
+    $('house-map').innerHTML = `<div class="na-list"><div class="tl-map-head"><span>${esc(t('tl.h.colGroup'))}</span><span>${esc(t('tl.h.colWho'))}</span></div>${v.groups.map((g) => {
+      const open = houseOpen.has(g.id);
+      const name = tr(g.name);
+      const same = g.house ? t('tl.h.same', { house: isolate(houseName(g.house)) }) : t('tl.h.sameUnset');
+      return `<div class="na-row tl-plain tl-group" data-house-group="${esc(g.id)}">
+          <div class="tl-txt">
+            <div class="tl-l1"><b>${esc(name)}</b>${g.exceptions ? `<span class="na-tag amber" data-house-exc>${esc(AdminTools.exceptions(g.exceptions, POD.lang, POD.num))}</span>` : ''}</div>
+            <small>${esc(prods(g.products.length))}${g.house ? '' : `${SEP()}${esc(t('tl.h.groupUnset'))}`}</small>
+          </div>
+          <div class="na-acts">
+            <select class="tl-sel" data-map-group="${esc(g.id)}" aria-label="${esc(t('tl.h.groupSel', { group: name }))}" ${locked}>${opt('', !g.house, t('houses.unset'))}${d.houses.map((h) => opt(h.id, g.house === h.id, isolate(h.name))).join('')}</select>
+            <button type="button" class="btn btn-sm" data-house-open="${esc(g.id)}" aria-expanded="${open}">${esc(t('tl.h.exceptions'))} ${open ? '▴' : '▾'}</button>
+          </div>
+        </div>${open ? `<div class="tl-map-in" data-house-in="${esc(g.id)}">
+          <p>${esc(g.house ? t('tl.h.openSet', { group: name, house: isolate(houseName(g.house)) }) : t('tl.h.openUnset'))}</p>
+          ${g.products.map((p) => `<label class="tl-map-p${p.exception ? ' exc' : ''}"><span>${esc(tr(p.name))}${p.archived ? ` <span class="na-tag" title="${esc(t('pm.arch.houseHelp'))}">${esc(t('pm.arch.tag'))}</span>` : ''}</span>
+            <select class="tl-sel" data-map-product="${esc(p.id)}" aria-label="${esc(t('tl.h.productSel', { product: tr(p.name) }))}" ${locked}>${opt('', !p.exception, same)}${d.houses.filter((h) => h.id !== g.house).map((h) => opt(h.id, p.own === h.id, isolate(h.name))).join('')}${g.house ? opt(AdminTools.NONE, p.own === AdminTools.NONE, t('tl.h.noHouse')) : ''}</select></label>`).join('')}
+        </div>` : ''}`;
+    }).join('')}</div>`;
+  }
+  function houseFormShow(h = null) {
+    houseFormOpen = true;
+    $('house-form').reset();
+    $('house-id').value = h ? h.id : '';
+    $('house-name').value = h ? h.name : '';
+    $('house-email').value = (h && h.email) || '';
+    // A number saved before the check goes back without the "+", so saving turns it into a proper one (or says what's wrong).
+    $('house-wa').value = h && h.whatsapp ? (waSavedBad(h.whatsapp) ? '' : '+') + h.whatsapp : '';
+    $('house-prefer').value = h ? h.prefer : 'whatsapp';
+    $('house-notes').value = (h && h.notes) || '';
+    $('house-form-title').textContent = t(h ? 'houses.editTitle' : 'houses.addTitle');
+    houseMsg('');
+    $('house-form').hidden = false;
+    $('house-add').hidden = true;
+    $('house-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    $('house-name').focus({ preventScroll: true });
   }
   function resetHouseForm() {
+    houseFormOpen = false;
     $('house-form').reset();
     $('house-id').value = '';
-    $('house-cancel').hidden = true;
-    $('house-form-title').textContent = t('houses.addTitle');
+    houseMsg('');
+    $('house-form').hidden = true;
+    $('house-add').hidden = !can('houses.edit');
   }
+  function houseMsg(text) {
+    $('house-msg').textContent = text;
+    $('house-msg').hidden = !text;
+  }
+  $('house-add').addEventListener('click', () => houseFormShow());
   $('house-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = $('house-id').value;
     const body = { name: $('house-name').value, email: $('house-email').value, whatsapp: $('house-wa').value, prefer: $('house-prefer').value, notes: $('house-notes').value };
+    if (!body.name.trim()) {
+      houseMsg(t('tl.h.nameFirst'));
+      $('house-name').focus();
+      return;
+    }
     const wa = waProblem(body.whatsapp);
     if (wa) {
-      $('house-msg').textContent = t(wa === 'landline' ? 'houses.waLandline' : 'houses.waLocal');
+      houseMsg(t(wa === 'landline' ? 'houses.waLandline' : 'houses.waLocal'));
       $('house-wa').focus();
       return;
     }
     $('house-save').disabled = true;
     try {
-      await adminApi(id ? `/api/admin/houses/${encodeURIComponent(id)}` : '/api/admin/houses', { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
+      const saved = await adminApi(id ? `/api/admin/houses/${encodeURIComponent(id)}` : '/api/admin/houses', { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
       resetHouseForm();
-      $('house-msg').textContent = t('houses.saved');
-      setTimeout(() => { $('house-msg').textContent = ''; }, 2500);
+      houseToast(t('tl.h.savedName', { name: isolate((saved && saved.name) || body.name.trim()) }));
       renderHouses((housesData = await adminApi('/api/admin/houses')));
     } catch (err) {
-      $('house-msg').textContent = err.message;
+      if (sentForApproval(err)) resetHouseForm();
+      else houseMsg(err.message);
     } finally {
       $('house-save').disabled = false;
     }
@@ -1151,41 +1249,88 @@
     const del = e.target.closest('[data-house-del]');
     const h = findHouse((ed || del || {}).dataset ? (ed || del).dataset.houseEdit || (ed || del).dataset.houseDel : '');
     if (!h) return;
-    if (ed) {
-      $('house-id').value = h.id;
-      $('house-name').value = h.name;
-      $('house-email').value = h.email || '';
-      // A number saved before the check goes back without the "+", so saving turns it into a proper one (or says what's wrong).
-      $('house-wa').value = h.whatsapp ? (waSavedBad(h.whatsapp) ? '' : '+') + h.whatsapp : '';
-      $('house-prefer').value = h.prefer;
-      $('house-notes').value = h.notes || '';
-      $('house-cancel').hidden = false;
-      $('house-form-title').textContent = t('houses.editTitle');
-      $('house-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      $('house-name').focus();
-    // (The dashboard's own question, not the browser's box. QA, 29 Nov.)
-    } else if (await askForm({ title: t('houses.confirmDelete', { name: h.name }), fields: [], ok: t('houses.delete'), danger: true })) {
-      try {
-        await adminApi(`/api/admin/houses/${encodeURIComponent(h.id)}`, { method: 'DELETE' });
-        renderHouses((housesData = await adminApi('/api/admin/houses')));
-      } catch (err) {
-        toast(err.message, 'error');
-      }
+    if (ed) return houseFormShow(h);
+    // (The dashboard's own question, not the browser's box: it names the house and how many products lose it.)
+    const n = AdminTools.view(housesData, houseTyped).uses(h.id);
+    const text = n === 0 ? t('tl.h.delText0') : n === 1 ? t('tl.h.delText1') : t('tl.h.delText', { n: AdminTools.products(n, POD.lang, POD.num) });
+    if ((await AdminCoupons.ask({ title: t('tl.h.delTitle', { name: isolate(h.name) }), text, ok: t('tl.h.delOk'), danger: true, cancel: t('houses.cancel') })) !== 'ok') return;
+    try {
+      await adminApi(`/api/admin/houses/${encodeURIComponent(h.id)}`, { method: 'DELETE' });
+      if ($('house-id').value === h.id) resetHouseForm();
+      renderHouses((housesData = await adminApi('/api/admin/houses')));
+      houseToast(t('tl.h.deleted', { name: isolate(h.name) }));
+    } catch (err) {
+      if (!sentForApproval(err)) toast(err.message, 'error');
     }
   });
+  /** Save one choice (a group's or a product's) and take the server's answer as the new state. */
+  async function putHouse(kind, id, houseId) {
+    const r = await adminApi(kind === 'g' ? '/api/admin/group-houses' : '/api/admin/product-houses', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(kind === 'g' ? { category: id, houseId: houseId || '' } : { productId: id, houseId: houseId || null }) });
+    delete houseTyped[`${kind}:${id}`];
+    Object.assign(housesData, { productHouses: r.productHouses, groupHouses: r.groupHouses, effective: r.effective });
+    return r;
+  }
+  /** One message at a time on this screen: an older «تراجع» would put back a change made before the newest one. */
+  function houseToast(text, undo = null) {
+    document.querySelectorAll('#toast-root .toast').forEach((x) => x.remove());
+    toast(text, null, undo);
+  }
+  const houseUndo = (steps) => ({
+    label: t('tl.undo'),
+    run: async () => {
+      try {
+        for (const [kind, id, houseId] of steps) await putHouse(kind, id, houseId);
+        renderHouses(housesData);
+        houseToast(t('tl.h.undone'));
+      } catch (err) {
+        renderHouses(housesData);
+        if (!sentForApproval(err)) toast(err.message, 'error');
+      }
+    },
+  });
+  $('house-map').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-house-open]');
+    if (!b) return;
+    if (!houseOpen.delete(b.dataset.houseOpen)) houseOpen.add(b.dataset.houseOpen);
+    renderHouses(housesData);
+    const again = document.querySelector(`[data-house-open="${CSS.escape(b.dataset.houseOpen)}"]`);
+    if (again) again.focus({ preventScroll: true });
+  });
   $('house-map').addEventListener('change', async (e) => {
+    const gid = e.target.dataset.mapGroup;
     const pid = e.target.dataset.mapProduct;
-    if (!pid) return;
+    if (!gid && !pid) return;
+    const kind = gid ? 'g' : 'p';
+    const id = gid || pid;
+    const value = e.target.value;
+    const before = AdminTools.view(housesData, houseTyped);
+    const group = before.groups.find((g) => (gid ? g.id === gid : g.products.some((p) => p.id === pid)));
     try {
-      const r = await adminApi('/api/admin/product-houses', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ productId: pid, houseId: e.target.value || null }) });
-      delete houseMapTyped[pid];
-      housesData.productHouses = r.productHouses;
-      renderHouses(housesData);
-      toast(t('houses.saved'));
+      if (gid) {
+        const was = group.house;
+        const r = await putHouse('g', gid, value);
+        const now = AdminTools.view(housesData, houseTyped).groups.find((g) => g.id === gid);
+        const follow = now.products.length - now.exceptions;
+        const kept = now.exceptions === 0 ? '' : ` ${now.exceptions === 1 ? t('tl.h.toastKept1') : t('tl.h.toastKept', { x: AdminTools.exceptions(now.exceptions, POD.lang, POD.num) })}`;
+        const said = value
+          ? (follow === 1 ? t('tl.h.toastGroup1', { group: tr(group.name), house: isolate(houseName(value)) }) : t('tl.h.toastGroup', { group: tr(group.name), n: AdminTools.products(follow, POD.lang, POD.num), house: isolate(houseName(value)) })) + kept
+          : t('tl.h.toastGroupNone', { group: tr(group.name) }) + kept;
+        // (Undo: the group back, then the products that had been set apart to the new house and so followed it.)
+        houseToast(said, houseUndo([['g', gid, was], ...(r.dropped || []).map((x) => ['p', x.productId, x.houseId])]));
+      } else {
+        const p = group.products.find((x) => x.id === pid);
+        await putHouse('p', pid, value);
+        const name = tr(p.name);
+        houseToast(!value ? t('tl.h.toastPBack', { product: name }) : value === AdminTools.NONE ? t('tl.h.toastPNone', { product: name }) : t('tl.h.toastP', { product: name, house: isolate(houseName(value)) }), houseUndo([['p', pid, p.own]]));
+      }
     } catch (err) {
-      if (sentForApproval(err)) houseMapTyped[pid] = e.target.value;
+      if (sentForApproval(err)) houseTyped[`${kind}:${id}`] = value;
       else toast(err.message, 'error');
     }
+    renderHouses(housesData);
+    // (The list was drawn again: the box just changed keeps the keyboard's place.)
+    const again = document.querySelector(gid ? `[data-map-group="${CSS.escape(gid)}"]` : `[data-map-product="${CSS.escape(pid)}"]`);
+    if (again) again.focus({ preventScroll: true });
   });
 
   /** The customer's design (all sides / book pages) as one PDF, to check or send them. */
@@ -1790,7 +1935,7 @@
     const p = o.payment || {};
     const due = Number(p.amount) || 0;
     const got = sumReceived(p);
-    const n = Number(POD.latinDigits(String(typed || '')).replace(/[^\d.]/g, ''));
+    const n = exactAmount(typed); // (read as it will be saved: "1,5" is 1.50 here too, never 15. QA #76)
     if (!n || n <= 0) return '';
     const total = Math.round((got + n) * 100) / 100;
     if (total > due * 1.05 + 0.004 && role !== 'owner') return t('dpay.hint.approval', { amount: money(n) });
@@ -1804,6 +1949,22 @@
     const m = Math.floor((ms % 3600e3) / 60e3);
     return t('dpay.left', { h: POD.num(h), m: POD.num(m) });
   };
+  /**
+   * What each screenshot says, read in the background (#103, 3c): the first line is what is written in it, the others
+   * what to look at. «استخدم المبلغ ده» only fills the amount box: the team still checks the money arrived and confirms.
+   */
+  function shotReads(o, may) {
+    const id = esc(o.id);
+    return ((o.payment && o.payment.proofs) || []).filter((x) => x.shotRead).map((x) => {
+      const r = x.shotRead;
+      const tag = `<span class="na-tag" title="${esc(POD.date(x.at))}">${esc(t('dpay.read.shot', { n: POD.num(x.n) }))}</span>`;
+      if (r.error) return `<div class="dpay-read" data-dpay-read="${x.n}">${tag} <span class="muted">${esc(t(r.error === 'limit' ? 'dpay.read.limit' : 'dpay.read.failed'))}</span></div>`;
+      const lines = Array.isArray(r.lines && r.lines[POD.lang]) ? r.lines[POD.lang] : [];
+      const use = may && typeof r.amount === 'number' && r.amount > 0 ? ` <button type="button" class="btn btn-sm" data-dpay-use="${id}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.read.use'))}</button>` : '';
+      return `<div class="dpay-read" data-dpay-read="${x.n}">${tag} <span dir="auto">${esc(lines[0] || '')}</span>${use}
+        ${lines.slice(1).map((l) => `<p class="na-note warn small dpay-read-warn" dir="auto">${esc(l)}</p>`).join('')}</div>`;
+    }).join('');
+  }
   /** The transfer's box in the order's panel (owner's approved screens, 28 Nov: QA #30). */
   function transferBox(o) {
     const id = esc(o.id);
@@ -1833,7 +1994,7 @@
     }
     return `<div class="dpay" data-dpay="${id}">
       <p><b>${esc(t(st === 'check' ? 'dpay.checkTitle' : st === 'approval' ? 'dpay.approvalTitle' : 'dpay.waitTitle'))}</b></p>
-      ${shots ? `<div class="dpay-shots">${shots}</div>` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
+      ${shots ? `<div class="dpay-shots">${shots}</div>${shotReads(o, may)}` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
       <dl class="spec small">
         <dt>${esc(t('dpay.payingBy'))}</dt><dd>${esc(way)}${SEP()}<bdi dir="ltr">${esc(p.payTo || '')}</bdi></dd>
         <dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? `${SEP()}${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>
@@ -1886,6 +2047,23 @@
     const x = POD_AMOUNT.amountText(String(v == null ? '' : v));
     return x !== null && /^\d{1,7}(\.\d{1,2})?$/.test(x) ? Number(x) : NaN;
   };
+  /**
+   * A form's check that asks before a comma is saved as a decimal mark (the owner's decision on QA #76: "1,5" is never
+   * saved without «قصدك ١٫٥٠ ج.م.؟»). The first press of the button with such an amount shows the question in the
+   * form; the same amount pressed again is the answer yes; an amount changed since is asked about again.
+   */
+  const commaSure = (check, okKey) => {
+    let sure = null;
+    return (v) => {
+      const typed = String(v.amount || '');
+      if (typed !== sure) sure = null; // (an answer is for the amount it was asked about)
+      const bad = check(v);
+      if (bad) return bad;
+      if (!POD_AMOUNT.commaAsDecimal(typed) || sure === typed) return '';
+      sure = typed;
+      return t('ord.commaSure', { amount: money(exactAmount(typed)), ok: t(okKey) });
+    };
+  };
   /** Who did it, in words ("owner" is the emergency login's id: it read «عن طريق owner». Admin review A19.) */
   const whoName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by === 'system' ? t('ord.bySystem') : by);
   /**
@@ -1921,8 +2099,8 @@
         ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
           ? `<select id="askf-${i}" name="${esc(f.key)}">${(f.options || []).map((x) => `<option value="${esc(x.value)}"${x.value === f.value ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
           : f.type === 'textarea'
-          ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="500" dir="auto"></textarea>`
-          : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}">`}</label>`)).join('')}
+          ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="${Number(f.maxlength) || 500}" dir="auto">${esc(f.value || '')}</textarea>`
+          : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}"${f.value ? ` value="${esc(f.value)}"` : ''}>`}</label>`)).join('')}
         <p class="ask-form-msg small" role="alert" hidden></p>
         <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(t('me.cancel'))}</button></div>
       </form>`;
@@ -1949,8 +2127,18 @@
   // Gifts from Management (Gifts release 1): a gift can be added or taken off only by an owner, before shipping.
   const giftsOpen = (o) => role === 'owner' && !o.cancelled && !isShipped(o);
   function giftTag(g) {
-    const title = [g.surprise ? t('gift.surpriseHint') : '', g.message ? `${t('gift.message')}: ${g.message}` : ''].filter(Boolean).join('\n');
+    // (The card's words are written out under the gift, see giftCard: a tooltip can't be read on a phone. QA #99, G-9.)
+    const title = g.surprise ? t('gift.surpriseHint') : '';
     return ` <span class="pill gift-tag" data-gift-tag${title ? ` title="${esc(title)}"` : ''}>${esc(t('gift.tag'))}${g.surprise ? ` <span class="muted">${esc(t('gift.surprise'))}</span>` : ''}</span>`;
+  }
+  /**
+   * The words on a gift's card, written out under it, and for Management «عدّل كلام الكارت» until the order ships
+   * (they were in a tooltip only, and could not be put right without taking the gift off: QA #99, G-9).
+   */
+  function giftCard(o, id, g, open) {
+    const m = String((g && g.message) || '');
+    if (!m && !open) return '';
+    return `<span class="gift-card-msg" data-gift-msg="${esc(id)}">${m ? `<span class="muted">${esc(t('gift.message'))}:</span> <bdi dir="auto">${esc(m)}</bdi>` : `<span class="muted">${esc(t('gift.noMessage'))}</span>`}${open ? ` <button class="link-btn small" type="button" data-gift-edit="${esc(id)}" data-order="${esc(o.id)}">${esc(t(m ? 'gift.editMessage' : 'gift.addMessage'))}</button>` : ''}</span>`;
   }
   const giftRemove = (o, id) => `<button class="link-btn small gift-off" type="button" data-gift-remove="${esc(id)}" data-order="${esc(o.id)}">${esc(t('gift.remove'))}</button>`;
   // ("2 pieces" / «قطعتين»: the customer pages' words for a unit, js/i18n-gifts.js.)
@@ -1958,8 +2146,8 @@
   function orderFacts(o) {
     const c = o.customer || {};
     const open = giftsOpen(o);
-    const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}</li>`).join('');
-    const extras = (o.extras || []).map((x) => `<li class="is-gift" data-gift-extra="${esc(x.id)}"><bdi>${esc(x.name)}</bdi> <span class="muted">${esc(extraQty(x))}</span>${giftTag(x.gift || {})}${open ? ` ${giftRemove(o, x.id)}` : ''}</li>`).join('');
+    const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}${i.gift ? giftCard(o, i.id, i.gift, open) : ''}</li>`).join('');
+    const extras = (o.extras || []).map((x) => `<li class="is-gift" data-gift-extra="${esc(x.id)}"><bdi>${esc(x.name)}</bdi> <span class="muted">${esc(extraQty(x))}</span>${giftTag(x.gift || {})}${open ? ` ${giftRemove(o, x.id)}` : ''}${giftCard(o, x.id, x.gift || {}, open)}</li>`).join('');
     const add = open ? `<div class="gift-add-row"><button class="btn btn-sm" type="button" data-gift-add="${esc(o.id)}">${esc(t('gift.add'))}</button></div>` : '';
     return `<dl class="spec ord-facts">
         <dt>${esc(t('admin.col.items'))}</dt><dd><ol class="ord-items">${items}${extras}</ol>${add}</dd>
@@ -2269,6 +2457,17 @@
       if (img && img.src) { const box = document.createElement('div'); box.id = 'tap-zoom'; box.className = 'tap-zoom'; box.innerHTML = `<img src="${esc(img.src)}" alt="">`; box.addEventListener('click', () => box.remove()); document.body.appendChild(box); }
       return;
     }
+    // «استخدم المبلغ ده»: the amount read from a screenshot goes into the box (nothing is recorded until the team presses).
+    const use = e.target.closest('[data-dpay-use]');
+    if (use) {
+      const box = document.querySelector(`[data-dpay-amt="${CSS.escape(use.dataset.dpayUse)}"]`);
+      if (box) {
+        box.value = use.dataset.amount;
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        box.focus();
+      }
+      return;
+    }
     const rec = e.target.closest('[data-dpay-record]');
     if (rec) {
       const id = rec.dataset.dpayRecord;
@@ -2334,10 +2533,10 @@
       const o = orderById(cr.dataset.dpayCredit);
       if (!o || !o.customer || !o.customer.phone) return;
       const got = await askForm({ title: t('dpay.creditTitle', { n: POD.orderNo(o.number) }), fields: [{ key: 'amount', label: t('dpay.amount'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('dpay.creditNote'), type: 'text' }], ok: t('dpay.saveCredit'),
-        check: (v) => (Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.]/g, '')) > 0 ? '' : t('ord.refundBad')) });
+        check: commaSure((v) => (exactAmount(v.amount) > 0 ? '' : t('ord.refundBad')), 'dpay.saveCredit') });
       if (!got) return;
       try {
-        await adminApi(`/api/admin/wallets/${encodeURIComponent(o.customer.phone)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: Number(POD.latinDigits(got.amount).replace(/[^\d.]/g, '')), note: got.note || t('dpay.creditDefault', { n: o.number }), orderId: o.id }) });
+        await adminApi(`/api/admin/wallets/${encodeURIComponent(o.customer.phone)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: exactAmount(got.amount), note: got.note || t('dpay.creditDefault', { n: o.number }), orderId: o.id }) });
         toast(t('dpay.creditSaved'));
       } catch (err) { toast(err.message, 'error'); }
       return;
@@ -2390,6 +2589,23 @@
       if (o && window.AdminGifts) AdminGifts.open(o, { from: giftAdd, onDone: async () => { await fetchOrders(); rerenderOrders(); toast(t('gift.added')); } });
       return;
     }
+    const giftEdit = e.target.closest('[data-gift-edit]');
+    if (giftEdit) {
+      const d = giftEdit.dataset;
+      const o = orderById(d.order);
+      const g = o && ([...(o.items || []), ...(o.extras || [])].find((x) => x.id === d.giftEdit) || {}).gift;
+      if (!g || d.busy) return;
+      const got = await askForm({ title: t('gift.editMessageTitle'), note: t(g.surprise ? 'gift.editMessageNoteSurprise' : 'gift.editMessageNote'), fields: [{ key: 'message', label: t('gift.message'), type: 'textarea', value: g.message || '', maxlength: 200 }], ok: t('gift.saveMessage') });
+      if (!got) return;
+      d.busy = '1';
+      try {
+        await adminApi(`/api/admin/orders/${encodeURIComponent(d.order)}/gifts/${encodeURIComponent(d.giftEdit)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ message: got.message }) });
+        toast(t('gift.messageSaved'));
+        await fetchOrders();
+        rerenderOrders();
+      } catch (err) { toast(err.message, 'error'); } finally { delete d.busy; }
+      return;
+    }
     const giftOff = e.target.closest('[data-gift-remove]');
     if (giftOff) {
       const d = giftOff.dataset;
@@ -2432,12 +2648,17 @@
         const refundPlaces = await cashPlaces().finally(() => { delete d.asking; });
         // One form: the order's total beside the amount, the note under it, and the amount said back on the button.
         const total = o && AdminRoles.isAmount(o.total) ? money(o.total) : '';
+        // What can still be given back: the total less the refunds recorded (the server's own rule). Checked in the
+        // form, before the "sure?" question: 5,000 on an order of 930 was asked about, then refused beside the
+        // shipping buttons (QA #92).
+        const given = o && Array.isArray(o.refunds) ? o.refunds.reduce((n, r) => n + (AdminRoles.isAmount(r.amount) ? r.amount : 0), 0) : 0;
+        const left = o && AdminRoles.isAmount(o.total) ? Math.round((o.total - given) * 100) / 100 : null;
         const got = await askForm({
           title: t('ord.refundTitle', { n: o ? POD.orderNo(o.number) : '' }),
-          note: total ? t('ord.refundTotal', { total }) : '',
+          note: total ? `${t('ord.refundTotal', { total })}${given > 0 && left != null ? ` ${t('ord.refundLeft', { amount: money(left) })}` : ''}` : '',
           fields: [{ key: 'amount', label: t('ord.refundAsk'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, ...placeField(refundPlaces, 'placeId', t('ord.refundFrom'), o && o.payment && o.payment.method), { key: 'note', label: t('ord.refundNoteAsk'), type: 'text' }],
           ok: t('ord.refundOk'),
-          check: (v) => (exactAmount(v.amount) > 0 ? '' : t('ord.refundBad')),
+          check: (v) => (!(exactAmount(v.amount) > 0) ? t('ord.refundBad') : left != null && exactAmount(v.amount) > left + 0.004 ? t('ord.refundMax', { amount: money(left) }) : ''),
         });
         if (!got) return;
         // The amount said once more before it is saved; "Back" at any step saves nothing (QA #44).
@@ -2459,7 +2680,9 @@
         await fetchOrders();
         rerenderOrders();
       } catch (err) {
-        shipMsg[id] = { text: err.message, ok: false, wait: sentForApproval(err) };
+        // (A refund the server refuses is said where the person is looking, not beside the shipping buttons.)
+        if (url === 'refunds' && !sentForApproval(err)) toast(err.message, 'error');
+        else shipMsg[id] = { text: err.message, ok: false, wait: sentForApproval(err) };
         rerenderOrders();
       }
       return;
@@ -2483,688 +2706,10 @@
       rerenderOrders();
     }
   });
-  // ---------- Ready-made designs: pause / show in the shop, delete / bring back ----------
-  // GET /api/admin/library: { categories, settings: { textOnlyLimited }, designs } (deleted ones too).
-  // The list is drawn again when a filter changes; after an action only the rows that changed are
-  // redrawn and stay where they are (a design shown again doesn't jump out of "Paused" while reviewing).
-  let lastLibrary = null;
-  const LIB_PAGE = 50;
-  const LIB = { limit: LIB_PAGE, limitKey: '', view: 'all', q: '', cat: '', art: '', sort: 'new', ids: [], html: new Map(), picked: new Set(), sig: '', drawn: false, ruleBusy: false, bulkBusy: false };
-  const libById = new Map();
-  const libHay = new Map();
-  const JSON_HEADERS = { 'Content-Type': 'application/json' };
-  /** live: in the shop; paused; deleted; none: not paused but on no product (see the row's note). */
-  const libState = (d) => (d.deleted ? 'deleted' : d.hidden ? 'paused' : Array.isArray(d.products) && !d.products.length ? 'none' : 'live');
-  const LIB_VIEWS = {
-    all: (d) => !d.deleted,
-    live: (d) => libState(d) === 'live',
-    paused: (d) => libState(d) === 'paused',
-    none: (d) => libState(d) === 'none',
-    deleted: (d) => Boolean(d.deleted),
-    uploaded: (d) => !d.deleted && Boolean(d.uploaded), // from Upload designs (zip)
-    week: (d) => !d.deleted && Boolean(d.addedOn) && d.addedOn >= libWeekAgo(), // added in the last 7 days
-  };
-  /** The day 6 days ago (YYYY-MM-DD): with today, the last 7 days. */
-  const libWeekAgo = () => {
-    const d = new Date(Date.now() - 6 * 864e5);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-  /** "25 Nov" / «٢٥ نوفمبر» (with the year when it isn't this year). */
-  const libAddedDay = (ymd) => {
-    try {
-      const d = new Date(ymd + 'T12:00:00Z');
-      const year = d.getUTCFullYear() !== new Date().getFullYear();
-      return d.toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
-    } catch (e) {
-      return ymd;
-    }
-  };
-  /** The list in the order picked: newest or oldest added first (undated last), or by name. Ties keep their order. */
-  function libSorted(list) {
-    if (LIB.sort === 'name') {
-      const coll = new Intl.Collator(POD.lang === 'ar' ? 'ar' : 'en', { sensitivity: 'base', numeric: true });
-      return list.slice().sort((a, b) => coll.compare(tr(a.name), tr(b.name)));
-    }
-    const dir = LIB.sort === 'old' ? 1 : -1;
-    return list.slice().sort((a, b) => (!a.addedOn || !b.addedOn ? Boolean(b.addedOn) - Boolean(a.addedOn) : a.addedOn === b.addedOn ? 0 : (a.addedOn < b.addedOn ? -1 : 1) * dir));
-  }
-  // Search ignores case, Arabic short vowels and tatweel, the alef / yaa / taa marbuta spellings and digit styles (as /designs).
-  // (The vowels' range stops at U+065F: the Arabic-Indic digits U+0660-U+0669 right after it are turned into 0-9, not dropped.)
-  const libNorm = (s) => String(s || '').toLowerCase()
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
-    .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06F0))
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-  const libSig = (lib) => JSON.stringify([lib.settings || null, lib.categories.length, lib.designs.map((d) => [d.id, d.hidden, d.deleted, d.limited, d.product, d.color, (d.products || []).join(' '), d.addedOn])]);
-  // ---------- Editable words in uploaded designs ----------
-  // GET /api/admin/library/words: { enabled, dailyMax, usedToday, designs: { id: { status, error, at } } }, status
-  // 'queued' | 'working' | 'ready' | 'none' | 'failed' | 'kept' | 'off' (src/words.js). Read with the list; a row's
-  // line (and its picture, drawn with or without the words as text) is redrawn when its status changes.
-  const LIB_WORDS = { map: new Map(), info: null };
-  async function loadLibWords() {
-    if (!can('library.view')) return;
-    let w;
-    try {
-      w = await adminApi('/api/admin/library/words');
-    } catch (e) {
-      return; // (an older server: no line)
-    }
-    const before = LIB_WORDS.map;
-    LIB_WORDS.info = { enabled: Boolean(w.enabled), dailyMax: Number(w.dailyMax) || 0, usedToday: Number(w.usedToday) || 0 };
-    LIB_WORDS.map = new Map(Object.entries(w.designs || {}));
-    for (const [id, x] of LIB_WORDS.map) {
-      const was = before.get(id);
-      if (!was || was.status === x.status) continue;
-      // The picture shows the words as text (ready) or as drawn: draw it again.
-      for (const key of [...libPics.keys()].filter((k) => k.startsWith(id + '|'))) {
-        libPics.delete(key);
-        libPicDone.delete(key);
-      }
-    }
-    if (LIB.drawn && tab === 'library') patchLibRows();
-  }
-  const LIB_WORDS_WHY = { key: 'key', busy: 'busy', timeout: 'busy', badPicture: 'picture', tooBig: 'picture' };
-  function libWordsHtml(d) {
-    const w = d.uploaded && !d.deleted ? LIB_WORDS.map.get(d.id) : null;
-    if (!w || !w.status) return '';
-    const up = can('uploads');
-    const btn = (act, key) => (up ? `<button type="button" class="btn btn-sm rd-words-btn" data-rd-words="${act}" data-id="${esc(d.id)}">${esc(t(key))}</button>` : '');
-    const info = LIB_WORDS.info || {};
-    const capped = w.status === 'queued' && info.dailyMax > 0 && info.usedToday >= info.dailyMax;
-    const why = w.status === 'failed' && LIB_WORDS_WHY[w.error] ? ` (${esc(t('rd.words.why.' + LIB_WORDS_WHY[w.error]))})` : '';
-    const line = {
-      ready: [esc(t('rd.words.ready')), btn('keep', 'rd.words.keep')],
-      queued: [esc(t(capped ? 'rd.words.waitDay' : 'rd.words.working')), ''],
-      working: [esc(t('rd.words.working')), ''],
-      none: [esc(t('rd.words.none')), ''],
-      failed: [esc(t('rd.words.failed')) + why, btn('retry', 'rd.words.retry')],
-      kept: [esc(t('rd.words.kept')), btn('use', 'rd.words.use')],
-      // (The key's name is English in the Arabic line too.)
-      off: [esc(t('rd.words.off', { key: '\u0000' })).replace('\u0000', '<bdi dir="ltr">GEMINI_API_KEY</bdi>'), ''],
-    }[w.status];
-    if (!line) return '';
-    return `<div class="small rd-words rd-words-${esc(w.status)}"><span>${line[0]}</span>${line[1]}</div>`;
-  }
-  async function libWordsAct(btn) {
-    const d = libById.get(btn.dataset.id);
-    const action = btn.dataset.rdWords;
-    if (!d) return;
-    const name = tr(d.name);
-    btn.disabled = true;
-    try {
-      const r = await adminApi(`/api/admin/library/${encodeURIComponent(d.id)}/words`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ action }) });
-      toast(t(action === 'keep' ? 'rd.words.keptOk' : r.status === 'ready' ? 'rd.words.readyOk' : 'rd.words.workingOk', { name }));
-    } catch (err) {
-      toast(err.message, 'error');
-      btn.disabled = false;
-      return;
-    }
-    // The design's picture changed (with or without the words as text): the list, then the lines.
-    try {
-      renderLibrary(await adminApi('/api/admin/library'), { auto: true });
-    } catch (e) { /* the next refresh */ }
-    await loadLibWords();
-  }
-  const libWhat = (n) => POD.plural('rd.n', n);
-
-  function setLibrary(lib) {
-    lastLibrary = lib;
-    libById.clear();
-    libHay.clear();
-    for (const d of lib.designs) {
-      libById.set(d.id, d);
-      // Name in both languages, the code, and the words printed on the design.
-      const words = [d.id, d.name && d.name.en, d.name && d.name.ar, ...(d.items || []).filter((i) => i.kind === 'text').map((i) => String(i.text || '').replace(/\{[^{}]*\}/g, ' '))];
-      libHay.set(d.id, ` ${libNorm(words.join(' '))} `);
-    }
-  }
-  /**
-   * Draw the tab. On the 15-second refresh (auto) nothing is redrawn unless a design changed (then only
-   * the rows that changed); otherwise the list follows the filters again.
-   */
-  function renderLibrary(lib, { auto = false } = {}) {
-    const sig = libSig(lib);
-    const same = sig === LIB.sig;
-    setLibrary(lib);
-    LIB.sig = sig;
-    renderLibRule();
-    if (auto && LIB.drawn) {
-      if (!same) patchLibRows();
-      return;
-    }
-    const sel = $('lib-cat');
-    const keep = sel.value;
-    sel.innerHTML = lib.categories.map((c) => `<option value="${esc(c.id)}">${esc(tr(c.name))}</option>`).join('');
-    if (keep) sel.value = keep;
-    const fc = $('lib-fcat');
-    fc.innerHTML = `<option value="">${esc(t('rd.allCats'))}</option>` + lib.categories.map((c) => `<option value="${esc(c.id)}">${esc(tr(c.name))}</option>`).join('');
-    fc.value = LIB.cat;
-    if (fc.value !== LIB.cat) LIB.cat = '';
-    $('lib-fart').value = LIB.art;
-    renderLibRows();
-    // Product names for the rows' notes (the pictures need the catalogue too).
-    if (!libCatalog) {
-      POD.loadCatalog().then((c) => {
-        if (libCatalog) return;
-        libCatalog = c;
-        if (tab === 'library') patchLibRows();
-      }).catch(() => {});
-    }
-  }
-  function renderLibRule() {
-    const s = can('settings') ? lastLibrary.settings : null; // the switch is the owner's (settings)
-    $('lib-rule').hidden = !s;
-    if (!s) return;
-    if (!LIB.ruleBusy) $('lib-limit').checked = Boolean(s.textOnlyLimited);
-    const limited = lastLibrary.designs.filter((d) => d.limited && !d.deleted && !d.hidden);
-    $('lib-rule-now').textContent = s.textOnlyLimited
-      ? t('rd.ruleNow', { limited: libWhat(limited.filter((d) => d.products.length).length), none: libWhat(limited.filter((d) => !d.products.length).length) })
-      : '';
-  }
-  /** The designs matching the search, category and artwork filters (the chips count within these). */
-  function libScoped() {
-    const terms = libNorm(LIB.q).split(' ').filter(Boolean);
-    return lastLibrary.designs.filter((d) => (!LIB.cat || d.category === LIB.cat)
-      && (!LIB.art || (LIB.art === 'yes') === Boolean(d.artwork))
-      && terms.every((w) => libHay.get(d.id).includes(w)));
-  }
-  function renderLibRows() {
-    if (!lastLibrary) return;
-    if (!LIB_VIEWS[LIB.view]) LIB.view = 'all';
-    const list = libSorted(libScoped().filter(LIB_VIEWS[LIB.view]));
-    LIB.ids = list.map((d) => d.id);
-    const ids = new Set(LIB.ids);
-    for (const id of [...LIB.picked]) if (!ids.has(id)) LIB.picked.delete(id);
-    LIB.html.clear();
-    if (libIO) libIO.disconnect();
-    libWant.clear();
-    const box = $('lib-list');
-    // 50 at a time with "Show more" (all 717 were drawn at once, 3,567 controls: admin review A12, QA #43); a new
-    // search, group or view starts again at 50.
-    const key = JSON.stringify([LIB.view, LIB.q, LIB.cat, LIB.art, LIB.sort]);
-    if (LIB.limitKey !== key) { LIB.limitKey = key; LIB.limit = LIB_PAGE; }
-    const shown = list.slice(0, LIB.limit || LIB_PAGE);
-    box.innerHTML = list.length ? shown.map((d) => {
-      const h = libRowHtml(d);
-      LIB.html.set(d.id, h);
-      return h;
-    }).join('') + (list.length > shown.length ? `<div class="lib-more"><button class="btn" type="button" data-lib-more>${esc(t('rd.showMore', { n: POD.num(Math.min(LIB_PAGE, list.length - shown.length)), left: POD.num(list.length - shown.length) }))}</button></div>` : '') : libEmptyHtml();
-    LIB.drawn = true;
-    observeLibPics(box);
-    renderLibChips();
-    renderLibBar();
-  }
-  /** Redraw the rows on screen that changed; a deleted one leaves the list (and one brought back leaves Deleted). */
-  function patchLibRows() {
-    const box = $('lib-list');
-    const els = new Map([...box.querySelectorAll('[data-rd-row]')].map((el) => [el.dataset.rdRow, el]));
-    const keep = [];
-    for (const id of LIB.ids) {
-      const d = libById.get(id);
-      const el = els.get(id);
-      if (!d || (LIB.view === 'deleted') !== Boolean(d.deleted)) {
-        if (el) { if (libIO) libIO.unobserve(el); el.remove(); }
-        LIB.html.delete(id);
-        LIB.picked.delete(id);
-        libWant.delete(id);
-        continue;
-      }
-      keep.push(id);
-      if (el) patchLibRow(id, el);
-    }
-    LIB.ids = keep;
-    if (!keep.length) box.innerHTML = libEmptyHtml();
-    observeLibPics(box);
-    renderLibChips();
-    renderLibBar();
-  }
-  function patchLibRow(id, el = $('lib-list').querySelector(`[data-rd-row="${CSS.escape(id)}"]`)) {
-    const d = libById.get(id);
-    if (!el || !d) return;
-    const h = libRowHtml(d);
-    if (h === LIB.html.get(id)) return;
-    if (libIO) libIO.unobserve(el);
-    el.outerHTML = h;
-    LIB.html.set(id, h);
-    const now = $('lib-list').querySelector(`[data-rd-row="${CSS.escape(id)}"]`);
-    if (now && now.hasAttribute('data-rd-need')) observeLibPics(now.parentNode, now);
-  }
-
-  function renderLibChips() {
-    const scoped = libScoped();
-    const n = {};
-    for (const v of Object.keys(LIB_VIEWS)) n[v] = scoped.filter(LIB_VIEWS[v]).length;
-    // "New this week", "Uploaded" and "On no product" (not paused, but the rule or the catalogue leaves them nowhere) only when there are some.
-    const some = new Set(['week', 'uploaded', 'none']);
-    $('lib-chips').innerHTML = ['all', 'week', 'uploaded', 'live', 'paused', 'none', 'deleted'].filter((v) => !some.has(v) || n[v] || LIB.view === v)
-      .map((v) => `<button type="button" class="chip rd-chip-${v} ${LIB.view === v ? 'active' : ''}" data-rd-filter="${v}" aria-pressed="${LIB.view === v}">${esc(t('rd.f.' + v))} <span class="rd-chip-n">${esc(POD.num(n[v]))}</span></button>`).join('');
-    const total = lastLibrary.designs.filter((d) => !d.deleted).length;
-    $('lib-count').textContent = LIB.view === 'deleted' ? t('rd.countDeleted', { what: libWhat(LIB.ids.length) }) : t('rd.count', { what: libWhat(LIB.ids.length), total: POD.num(total) });
-  }
-
-  // ---------- One row ----------
-  const libPill = (cls, text) => `<span class="rd-pill rd-pill-${cls}">${esc(text)}</span>`;
-  const libCatName = (id) => tr((lastLibrary.categories.find((c) => c.id === id) || {}).name || id);
-  /** The products a design is offered on, by name when the shop's catalogue is loaded (for the pictures). */
-  function libProductList(d) {
-    const names = libCatalog ? d.products.map((id) => (libCatalog.products.find((p) => p.id === id) || {}).name).filter(Boolean).map(tr) : [];
-    if (names.length !== d.products.length || !names.length) return POD.plural('rd.p', d.products.length);
-    const shown = names.slice(0, 3).join(POD.lang === 'ar' ? '، ' : ', ');
-    return names.length > 3 ? `${shown} ${t('rd.more', { n: POD.num(names.length - 3) })}` : shown;
-  }
-  function libNote(d, st) {
-    if (st === 'deleted') return t(d.hidden ? 'rd.backPaused' : 'rd.backLive');
-    if (st === 'none') return t(d.limited ? 'rd.noneLimited' : 'rd.noneSold');
-    if (st === 'paused' && d.limited && !d.products.length) return t('rd.pausedLimited');
-    if (st === 'live' && d.limited) return t('rd.limited', { list: libProductList(d) });
-    return '';
-  }
-  function libRowHtml(d) {
-    const st = libState(d);
-    const name = tr(d.name);
-    const note = libNote(d, st);
-    const id = esc(d.id);
-    const need = !d.preview && !libPicDone.has(libPicKey(d));
-    const edit = can('library.edit');
-    const openLink = st === 'live' ? `<a class="btn btn-sm" href="/design?id=${encodeURIComponent(d.id)}" target="_blank" rel="noopener">${esc(t('rd.open'))} ↗</a>` : '';
-    const acts = !edit ? openLink : st === 'deleted'
-      ? `<button class="btn btn-sm btn-dark" type="button" data-rd-act="back" data-id="${id}">${esc(t('rd.back'))}</button>`
-      : `${openLink}
-        ${st === 'paused'
-    ? `<button class="btn btn-sm rd-btn-show" type="button" data-rd-act="show" data-id="${id}">${esc(t('rd.show'))}</button>`
-    : `<button class="btn btn-sm" type="button" data-rd-act="pause" data-id="${id}">${esc(t('rd.pause'))}</button>`}
-        <button class="btn btn-sm btn-danger" type="button" data-rd-act="delete" data-id="${id}">${esc(t('rd.delete'))}</button>`;
-    return `<article class="card rd-row rd-is-${st}${LIB.picked.has(d.id) ? ' is-picked' : ''}" data-rd-row="${id}"${need ? ' data-rd-need' : ''}>
-        ${edit ? `<input type="checkbox" class="rd-pick" data-rd-pick="${id}" ${LIB.picked.has(d.id) ? 'checked' : ''} aria-label="${esc(t('rd.pick', { name }))}">` : '<span class="rd-pick" aria-hidden="true"></span>'}
-        <button type="button" class="rd-thumb" data-rd-view="${id}" aria-label="${esc(t('rd.bigger', { name }))}">${libPicHtml(d)}</button>
-        <div class="rd-main">
-          <div class="rd-title"><strong dir="auto">${esc(name)}</strong> <bdi class="rd-id" dir="ltr">${id}</bdi></div>
-          <div class="muted small">${esc([libCatName(d.category), d.uploaded ? t('rd.uploadedBy', { who: !d.by || d.by === 'owner' ? t('up.byOwner') : d.by }) : t(d.custom ? 'rd.yours' : 'rd.starter'), d.addedOn ? t('rd.added', { date: libAddedDay(d.addedOn) }) : ''].filter(Boolean).join(SEP()))}</div>
-          <div class="rd-pills">${libPill(st, t('rd.st.' + st))}${d.artwork ? libPill('art', t('rd.withArt')) : libPill('text', t('rd.textOnly'))}</div>
-          ${note ? `<div class="small rd-note rd-note-${st}">${esc(note)}</div>` : ''}
-          ${libWordsHtml(d)}
-        </div>
-        <div class="rd-acts">${acts}</div>
-      </article>`;
-  }
-  function libEmptyHtml() {
-    const filtered = Boolean(LIB.q.trim() || LIB.cat || LIB.art);
-    return `<div class="card rd-empty"><p>${esc(t(LIB.view === 'deleted' && !filtered ? 'rd.noneDeleted' : 'rd.none'))}</p>${filtered ? `<button type="button" class="btn btn-sm" data-rd-clear>${esc(t('rd.clear'))}</button>` : ''}</div>`;
-  }
-
-  // ---------- Pictures ----------
-  // The owner's designs have a preview PNG. The starter ones are drawn here with the shop's own renderer
-  // (design-render.js, loaded the first time it's needed), only for the rows on screen, one at a time, and
-  // kept: a close-up for the row, and the close-up plus the whole product (as the shop shows it) to zoom.
-  let libCatalog = null;
-  let libRenderer = null;
-  function loadLibRenderer() {
-    if (window.POD_RENDER) return Promise.resolve();
-    if (!libRenderer) {
-      // The same version stamp as this page's own scripts, so a deploy never mixes old and new files.
-      const own = document.querySelector('script[src*="/js/admin.js"]');
-      const v = (own && (own.getAttribute('src').match(/[?&]v=([^&#]+)/) || [])[1]) || '';
-      const files = ['/vendor/fabric-5.3.0.min.js', '/js/fabric-ext.js', '/js/templates.js', '/js/stickers.js', '/js/photo-mockups.js', '/js/design-render.js'];
-      libRenderer = files.reduce((p, src) => p.then(() => (src.includes('fabric-5') && window.fabric ? null : new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = v ? `${src}?v=${encodeURIComponent(v)}` : src;
-        s.onload = resolve;
-        s.onerror = () => reject(new Error('script'));
-        document.head.appendChild(s);
-      }))), Promise.resolve()).catch((e) => {
-        libRenderer = null;
-        throw e;
-      });
-    }
-    return libRenderer;
-  }
-  const libPics = new Map(); // picture key -> promise of { thumb, crop, full } (URLs), or null
-  const libPicDone = new Map(); // the same, once drawn
-  // Where a design is shown can change with the text-only rule (product, colour).
-  const libPicKey = (d) => `${d.id}|${d.product}|${d.color}`;
-  const libShrink = (cv, size) => {
-    const k = Math.min(1, size / Math.max(cv.width, cv.height));
-    const out = document.createElement('canvas');
-    out.width = Math.max(1, Math.round(cv.width * k));
-    out.height = Math.max(1, Math.round(cv.height * k));
-    const ctx = out.getContext('2d');
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(cv, 0, 0, out.width, out.height);
-    return out;
-  };
-  const libBlobUrl = (cv) => new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(URL.createObjectURL(b)) : reject(new Error('export'))), 'image/webp', 0.86));
-  async function drawLibPic(d) {
-    await loadLibRenderer();
-    if (!libCatalog) {
-      libCatalog = await POD.loadCatalog();
-      if (LIB.drawn && tab === 'library') patchLibRows(); // product names in the rows' notes
-    }
-    const products = libCatalog.products.filter((p) => !p.kind);
-    const product = products.find((p) => p.id === d.product) || products.find((p) => (d.products || []).includes(p.id));
-    if (product) {
-      try {
-        const color = product.colors.find((c) => c.id === d.color && POD.canPick(c)) || POD.firstPick(product.colors);
-        const st = await POD_RENDER.stage(d, product, product.sides[0], color);
-        try {
-          const a = st.R.trim;
-          const crop = POD_RENDER.picture(st, 420 / Math.min(POD_RENDER.W, POD_RENDER.H, Math.max(a.w, a.h) * 1.15), 1.15);
-          const full = await POD_RENDER.productPicture(st, 0.9);
-          return { thumb: await libBlobUrl(libShrink(crop, 144)), crop: await libBlobUrl(crop), full: await libBlobUrl(full) };
-        } finally {
-          st.canvas.dispose();
-        }
-      } catch (e) { /* the layout alone below */ }
-    }
-    // None of its products on sale (or the product picture failed): the layout alone, on white.
-    const url = await window.POD_DESIGN.templateThumb({ id: d.id, items: d.items, aspect: d.aspect });
-    return { thumb: url, crop: url, full: null };
-  }
-  function libPic(d) {
-    const key = libPicKey(d);
-    if (!libPics.has(key)) {
-      libPics.set(key, (d.kind === 'template' ? drawLibPic(d) : Promise.resolve(null)).catch(() => null).then((p) => {
-        libPicDone.set(key, p);
-        return p;
-      }));
-    }
-    return libPics.get(key);
-  }
-  const libZoomUrls = (d) => {
-    if (d.preview) return [d.preview];
-    const p = libPicDone.get(libPicKey(d));
-    return p ? [p.crop, p.full].filter(Boolean) : [];
-  };
-  function libPicHtml(d) {
-    if (d.preview) return `<img src="${esc(d.preview)}" alt="" loading="lazy" decoding="async" data-zoom="${esc(JSON.stringify([d.preview]))}">`;
-    const key = libPicKey(d);
-    if (!libPicDone.has(key)) return '<span class="rd-ph rd-ph-wait" aria-hidden="true"></span>';
-    const p = libPicDone.get(key);
-    return p ? `<img src="${esc(p.thumb)}" alt="" data-zoom="${esc(JSON.stringify(libZoomUrls(d)))}">` : '<span class="rd-ph" aria-hidden="true">Aa</span>';
-  }
-  // Rows waiting for a picture that are on screen (or nearly), drawn in the order they come.
-  const libWant = new Set();
-  const libIO = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (e.isIntersecting) libWant.add(e.target.dataset.rdRow);
-      else libWant.delete(e.target.dataset.rdRow);
-    }
-    pumpLibPics();
-  }, { rootMargin: '300px 0px' }) : null;
-  function observeLibPics(root, only) {
-    const rows = only ? [only] : root.querySelectorAll('[data-rd-row][data-rd-need]');
-    rows.forEach((el) => (libIO ? libIO.observe(el) : libWant.add(el.dataset.rdRow)));
-    if (!libIO) pumpLibPics();
-  }
-  let libPumping = false;
-  async function pumpLibPics() {
-    if (libPumping) return;
-    libPumping = true;
-    try {
-      while (libWant.size) {
-        const id = libWant.values().next().value;
-        libWant.delete(id);
-        const d = libById.get(id);
-        if (!d) continue;
-        if (!libPicDone.has(libPicKey(d))) {
-          await libPic(d);
-          await new Promise((r) => setTimeout(r, 0)); // scrolling and clicks go in between
-        }
-        if (tab === 'library') patchLibRow(id);
-      }
-    } finally {
-      libPumping = false;
-    }
-  }
-  // A bigger picture (any screen; on a computer the picture also grows on hover).
-  let libViewer = null;
-  async function openLibViewer(id) {
-    const d = libById.get(id);
-    if (!d) return;
-    if (!libViewer) {
-      libViewer = document.createElement('dialog');
-      libViewer.className = 'rd-viewer';
-      libViewer.addEventListener('click', (e) => { if (e.target === libViewer || e.target.closest('[data-rd-close]')) libViewer.close(); });
-      document.body.appendChild(libViewer);
-    }
-    const draw = () => {
-      const urls = libZoomUrls(d);
-      const waiting = !d.preview && !libPicDone.has(libPicKey(d));
-      const st = libState(d);
-      libViewer.setAttribute('aria-label', tr(d.name));
-      libViewer.innerHTML = `<div class="rd-viewer-box">
-          <div class="rd-viewer-head"><strong dir="auto">${esc(tr(d.name))}</strong>${libPill(st, t('rd.st.' + st))}<button type="button" class="btn btn-sm" data-rd-close>${esc(t('rd.close'))}</button></div>
-          <div class="rd-viewer-pics${urls.length > 1 ? ' two' : ''}">${urls.length ? urls.map((u) => `<img src="${esc(u)}" alt="">`).join('') : `<p class="muted">${esc(t(waiting ? 'rd.loading' : 'rd.picFail'))}</p>`}</div>
-        </div>`;
-    };
-    libViewer.dataset.id = id;
-    draw();
-    if (!libViewer.open) libViewer.showModal();
-    if (!d.preview && !libPicDone.has(libPicKey(d))) {
-      await libPic(d);
-      if (libViewer.open && libViewer.dataset.id === id) draw();
-      patchLibRow(id);
-    }
-  }
-
-  // ---------- Several at once: the ticked ones, else all shown ----------
-  const LIB_BODY = { pause: { hidden: true }, show: { hidden: false }, delete: { deleted: true }, back: { deleted: false } };
-  /** Which of `list` an action changes. */
-  const libFor = (act, list) => list.filter((d) => (act === 'back' ? d.deleted : !d.deleted && (act === 'delete' || (act === 'pause') === !d.hidden)));
-  /**
-   * Next to the count: "Tick all shown" and the actions on all shown. Ticked rows get their own bar,
-   * kept at the bottom of the screen while the list scrolls.
-   */
-  function renderLibBar() {
-    if (!can('library.edit')) {
-      $('lib-all').innerHTML = '';
-      $('lib-bar').hidden = true;
-      return;
-    }
-    const shown = LIB.ids.map((id) => libById.get(id)).filter(Boolean);
-    const picked = shown.filter((d) => LIB.picked.has(d.id));
-    const btn = (act, key, n, cls = '') => (n ? `<button type="button" class="btn btn-sm ${cls}" data-rd-bulk="${act}" ${LIB.bulkBusy ? 'disabled' : ''}>${esc(t(key, { n: POD.num(n) }))}</button>` : '');
-    $('lib-all').innerHTML = shown.length ? `<label class="check rd-pickall"><input type="checkbox" data-rd-pickall ${picked.length === shown.length ? 'checked' : ''}> ${esc(t('rd.pickAll'))}</label>
-      ${picked.length ? '' : `${btn('pause', 'rd.bulk.pause', libFor('pause', shown).length)}
-        ${btn('show', 'rd.bulk.show', libFor('show', shown).length, 'rd-btn-show')}
-        ${btn('back', 'rd.bulk.back', libFor('back', shown).length, 'btn-dark')}`}` : '';
-    const bar = $('lib-bar');
-    bar.hidden = !picked.length;
-    bar.innerHTML = picked.length ? `<span class="rd-bar-what">${esc(t('rd.picked', { what: libWhat(picked.length) }))}</span>
-      <div class="rd-bar-acts">
-        ${btn('pause', 'rd.pick.pause', libFor('pause', picked).length)}
-        ${btn('show', 'rd.pick.show', libFor('show', picked).length, 'rd-btn-show')}
-        ${btn('delete', 'rd.pick.delete', libFor('delete', picked).length, 'btn-danger')}
-        ${btn('back', 'rd.pick.back', libFor('back', picked).length, 'btn-dark')}
-        <button type="button" class="btn btn-sm" data-rd-bulk="unpick">${esc(t('rd.unpick'))}</button>
-      </div>` : '';
-  }
-  async function libBulk(act) {
-    const shown = LIB.ids.map((id) => libById.get(id)).filter(Boolean);
-    const picked = shown.filter((d) => LIB.picked.has(d.id));
-    const ids = libFor(act, picked.length ? picked : shown).map((d) => d.id);
-    if (!ids.length || !confirm(t(`rd.confirm.${act}.${ids.length === 1 ? 'one' : 'other'}`, { what: libWhat(ids.length) }))) return;
-    LIB.bulkBusy = true;
-    renderLibBar();
-    try {
-      const r = await adminApi('/api/admin/library', { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ ids, ...LIB_BODY[act] }) });
-      LIB.picked.clear();
-      renderLibrary(await adminApi('/api/admin/library'));
-      const none = act === 'show' ? ids.filter((id) => libById.has(id) && libState(libById.get(id)) === 'none').length : 0;
-      toast(none ? t('rd.done.showSomeNone', { what: libWhat(r.changed), none: POD.num(none) }) : t('rd.done.' + act, { what: libWhat(r.changed) }));
-    } catch (err) {
-      toast(err.message, 'error');
-    } finally {
-      LIB.bulkBusy = false;
-      renderLibBar();
-    }
-  }
-
-  // ---------- Events ----------
-  async function libAct(btn) {
-    const d = libById.get(btn.dataset.id);
-    const act = btn.dataset.rdAct;
-    if (!d || !LIB_BODY[act]) return;
-    const name = tr(d.name);
-    if (act === 'delete' && !confirm(t('rd.confirmDelete', { name }))) return;
-    btn.disabled = true;
-    try {
-      if (act === 'delete') await adminApi('/api/admin/library/' + encodeURIComponent(d.id), { method: 'DELETE' });
-      else await adminApi('/api/admin/library/' + encodeURIComponent(d.id), { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(LIB_BODY[act]) });
-      Object.assign(d, LIB_BODY[act]);
-      LIB.sig = libSig(lastLibrary);
-      patchLibRows();
-      toast(act === 'pause' ? t('rd.pausedOk', { name })
-        : act === 'show' ? t(libState(d) === 'none' ? 'rd.shownNone' : 'rd.shownOk', { name })
-          : act === 'delete' ? t('rd.deletedOk', { name })
-            : t(d.hidden ? 'rd.backOkPaused' : 'rd.backOkLive', { name }));
-    } catch (err) {
-      toast(err.message, 'error');
-      btn.disabled = false;
-    }
-    // Read the list again (the counts, and anything another admin changed). The products that show only
-    // picture designs are a fixed list, so pausing or deleting one design never moves the others.
-    adminApi('/api/admin/library').then((lib) => tab === 'library' && renderLibrary(lib, { auto: true })).catch(() => {});
-  }
-  $('lib-list').addEventListener('click', (e) => {
-    if (e.target.closest('[data-lib-more]')) {
-      LIB.limit = (LIB.limit || LIB_PAGE) + LIB_PAGE;
-      renderLibRows();
-      return;
-    }
-    const view = e.target.closest('[data-rd-view]');
-    if (view) return void openLibViewer(view.dataset.rdView);
-    if (e.target.closest('[data-rd-clear]')) {
-      LIB.q = '';
-      LIB.cat = '';
-      LIB.art = '';
-      $('lib-q').value = '';
-      $('lib-fcat').value = '';
-      $('lib-fart').value = '';
-      renderLibRows();
-      return;
-    }
-    const words = e.target.closest('[data-rd-words]');
-    if (words) return void libWordsAct(words);
-    const btn = e.target.closest('[data-rd-act]');
-    if (btn) libAct(btn);
-  });
-  $('lib-list').addEventListener('change', (e) => {
-    const box = e.target.closest('[data-rd-pick]');
-    if (!box) return;
-    if (box.checked) LIB.picked.add(box.dataset.rdPick);
-    else LIB.picked.delete(box.dataset.rdPick);
-    box.closest('[data-rd-row]').classList.toggle('is-picked', box.checked);
-    renderLibBar();
-  });
-  /** Tick (or untick) every row shown. */
-  function libPickAll(on) {
-    LIB.picked = new Set(on ? LIB.ids : []);
-    $('lib-list').querySelectorAll('[data-rd-pick]').forEach((x) => { x.checked = on; x.closest('[data-rd-row]').classList.toggle('is-picked', on); });
-    renderLibBar();
-  }
-  ['lib-all', 'lib-bar'].forEach((box) => {
-    $(box).addEventListener('click', (e) => {
-      const b = e.target.closest('[data-rd-bulk]');
-      if (!b) return;
-      if (b.dataset.rdBulk === 'unpick') libPickAll(false);
-      else libBulk(b.dataset.rdBulk);
-    });
-    $(box).addEventListener('change', (e) => { if (e.target.matches('[data-rd-pickall]')) libPickAll(e.target.checked); });
-  });
-  $('lib-chips').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-rd-filter]');
-    if (!b || b.dataset.rdFilter === LIB.view) return;
-    LIB.view = b.dataset.rdFilter;
-    LIB.picked.clear();
-    renderLibRows();
-  });
-  /** Rights requests → "Find it in Ready designs": the list searched for that design (in Deleted when it was deleted). */
-  async function goToLibraryDesign(id, { deleted = false } = {}) {
-    LIB.q = String(id).slice(0, 60);
-    LIB.cat = '';
-    LIB.art = '';
-    LIB.view = deleted ? 'deleted' : 'all';
-    LIB.picked.clear();
-    $('lib-q').value = LIB.q;
-    $('lib-fcat').value = '';
-    $('lib-fart').value = '';
-    showTab('library');
-    try {
-      await refresh();
-    } catch (e) {
-      if (e && !e.ownerOnly && e.status !== 401) toast(e.message, 'error');
-    }
-    // The list, with the search box above it.
-    $('lib-q').closest('.card').scrollIntoView({ block: 'start' });
-  }
-  let libTyping = null;
-  $('lib-q').addEventListener('input', () => {
-    clearTimeout(libTyping);
-    libTyping = setTimeout(() => {
-      LIB.q = $('lib-q').value.slice(0, 60);
-      if (lastLibrary) renderLibRows();
-    }, 200);
-  });
-  $('lib-fcat').addEventListener('change', (e) => {
-    LIB.cat = e.target.value;
-    if (lastLibrary) renderLibRows();
-  });
-  $('lib-sort').addEventListener('change', (e) => {
-    LIB.sort = e.target.value;
-    if (lastLibrary) renderLibRows();
-  });
-  $('lib-fart').addEventListener('change', (e) => {
-    LIB.art = e.target.value;
-    if (lastLibrary) renderLibRows();
-  });
-  $('lib-limit').addEventListener('change', async (e) => {
-    const box = e.target;
-    const on = box.checked;
-    LIB.ruleBusy = true;
-    box.disabled = true;
-    $('lib-rule-now').textContent = t('rd.saving');
-    try {
-      await adminApi('/api/admin/library/settings', { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ textOnlyLimited: on }) });
-      LIB.ruleBusy = false;
-      renderLibrary(await adminApi('/api/admin/library'));
-      toast(t(on ? 'rd.ruleOn' : 'rd.ruleOff'));
-    } catch (err) {
-      box.checked = !on;
-      toast(err.message, 'error');
-    } finally {
-      LIB.ruleBusy = false;
-      box.disabled = false;
-      if (lastLibrary) renderLibRule();
-    }
-  });
-  // (One at a time: a double-click added the design twice.)
-  $('lib-add').addEventListener('submit', (e) => {
-    e.preventDefault();
-    sendOnce($('lib-add'), async () => {
-      const msg = $('lib-msg');
-      msg.style.color = '';
-      msg.textContent = t('notify.sending');
-      try {
-        const d = await adminApi('/api/admin/library', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ share: $('lib-share').value, nameAr: $('lib-name-ar').value, nameEn: $('lib-name-en').value, category: $('lib-cat').value }),
-        });
-        msg.style.color = 'var(--ok)';
-        msg.textContent = t('lib.added', { name: tr(d.name) });
-        $('lib-share').value = '';
-        $('lib-name-ar').value = '';
-        $('lib-name-en').value = '';
-        renderLibrary(await adminApi('/api/admin/library'));
-      } catch (err) {
-        // (Sent for an owner's approval: said in plain words, the boxes keep what was typed.)
-        msg.style.color = sentForApproval(err) ? '' : '#c92a2a';
-        msg.textContent = err.message;
-      }
-    });
-  });
+  // ---------- Ready-made designs ----------
+  // Their screen (the gallery, its filters, several at once, the two forms, Management's display setting) is drawn by
+  // js/admin-library.js since stage 4 of the redesign (QA #67); here only its wiring: AdminLibrary.init below, show()
+  // in refresh(), onLang(), onRole() in applyRole(), open() from Today's shortcuts.
 
   // ---------- Order notifications ----------
   const NOTIFY_CHANNELS = [['adminWhatsApp', '📱'], ['adminEmail', '✉️'], ['customerEmail', '👤']];
@@ -3254,15 +2799,7 @@
       await ensureOrders(items);
       renderFilm((lastFilm = items));
     }
-    else if (tab === 'library') {
-      renderLibrary(await adminApi('/api/admin/library'), { auto });
-      await loadLibWords();
-      // Upload designs (zip): for those who may upload.
-      if (can('uploads')) await AdminUploads.show({ auto }).catch((e) => { if (e.status === 401) throw e; });
-      else $('lib-up').innerHTML = '';
-      // (Nothing to add with this role: no "Add designs" fold either.)
-      if ($('lib-adds')) $('lib-adds').hidden = $('lib-add').hidden && !$('lib-up').innerHTML.trim();
-    }
+    else if (tab === 'library') await AdminLibrary.show({ auto });
     else if (tab === 'staff') await AdminStaff.show({ auto });
     else if (tab === 'approvals') await AdminApprovals.show({ auto });
     else if (tab === 'activity') await AdminActivity.show({ auto });
@@ -3278,6 +2815,8 @@
     if (tab !== 'review' && can('review.view')) loadReviewCount();
     // The Rights requests tab's badge: how many are still open (for those who handle them).
     if (tab !== 'rights' && can('rights')) AdminRights.count().catch(() => {});
+    // «مشاكل العملاء»'s badge: every open report (its own screen counts them while it is open).
+    if (tab !== 'problems' && window.AdminProblems && AdminRoles.tabAllowed(access, 'problems')) AdminProblems.count().catch(() => {});
   }
 
   document.addEventListener('pod:langchange', () => {
@@ -3294,8 +2833,7 @@
     if (tab === 'review' && reviewData) renderReview();
     renderReviewCount();
     if (tab === 'film' && lastFilm) renderFilm(lastFilm);
-    if (tab === 'library' && lastLibrary) renderLibrary(lastLibrary);
-    if (tab === 'library') AdminUploads.onLang();
+    if (tab === 'library') AdminLibrary.onLang();
     if (tab === 'houses' && housesData) renderHouses(housesData);
     if (tab === 'accounts' && window.AdminAccounts) AdminAccounts.onLang();
     if (tab === 'coupons' && couponData) renderCoupons(couponData);
@@ -3328,13 +2866,23 @@
     if (!id) return;
     if (e.target.checked) filmPicked.add(id);
     else filmPicked.delete(id);
+    filmCount();
+  });
+  $('film-all').addEventListener('click', () => {
+    const all = $('film-all').dataset.pick !== 'none';
+    document.querySelectorAll('#film-list [data-film]').forEach((c) => {
+      c.checked = all;
+      if (all) filmPicked.add(c.dataset.film);
+      else filmPicked.delete(c.dataset.film);
+    });
+    filmCount();
   });
   $('film-build').addEventListener('click', async () => {
     const ids = [...document.querySelectorAll('[data-film]:checked')].map((c) => c.dataset.film);
     if (!ids.length) return;
     const btn = $('film-build');
     btn.disabled = true;
-    btn.textContent = t('admin.filmBuilding');
+    $('film-build-text').textContent = t('admin.filmBuilding');
     try {
       const res = await fetch('/api/admin/dtf-film', {
         method: 'POST',
@@ -3356,8 +2904,8 @@
     } catch (err) {
       toast(err.message, 'error');
     } finally {
-      btn.disabled = false;
-      btn.textContent = t('admin.filmBuild');
+      $('film-build-text').textContent = t('admin.filmBuild');
+      filmCount();
     }
   });
 
@@ -4542,9 +4090,16 @@
     }
     const rbtn = e.target.closest('[data-redraw]');
     if (rbtn) {
+      // Paid images: said and asked before anything is drawn.
+      const only = rbtn.dataset.only === 'failed';
+      const n = POD.num(Number(rbtn.dataset.n) || 0);
+      const sure = await askForm(only
+        ? { title: t('admin.redraw.retryAsk'), note: t('admin.redraw.retryNote', { n }), fields: [], ok: t('admin.redraw.retry') }
+        : { title: t('admin.redraw.againAsk'), note: t('admin.redraw.againNote', { n }), fields: [], ok: t('admin.redraw.againOk') });
+      if (!sure) return;
       rbtn.disabled = true;
       try {
-        await adminApi('/api/admin/items/' + encodeURIComponent(rbtn.dataset.redraw) + '/redraw', { method: 'POST' });
+        await adminApi('/api/admin/items/' + encodeURIComponent(rbtn.dataset.redraw) + '/redraw', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(only ? { only: 'failed' } : {}) });
         toast(t('admin.redraw.started'));
         await refresh();
       } catch (err) {
@@ -4640,7 +4195,7 @@
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)
-  AdminRights.init({ api: adminApi, library: () => can('library.view'), goToDesign: (id, o) => (can('library.view') ? goToLibraryDesign(id, o) : undefined) });
+  AdminRights.init({ api: adminApi, library: () => can('library.view'), goToDesign: (id, o) => (can('library.view') ? AdminLibrary.goToDesign(id, o) : undefined) });
   AdminStaff.init({ api: adminApi, access: () => access });
   AdminApprovals.init({
     api: adminApi,
@@ -4660,14 +4215,20 @@
     access.myPending += 1;
     renderApprovalsBadge();
   });
+  // Ready designs (stage 4 of the redesign, #67): its own file, the same dialogs and toasts.
+  AdminLibrary.init({
+    api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g), sentForApproval, sendOnce,
+    tab: () => tab, showTab, refresh: () => refresh(),
+  });
   AdminUploads.init({
     api: adminApi,
+    ask: askForm,
     token: () => token,
     signOut,
-    renderer: loadLibRenderer,
-    categories: () => (lastLibrary ? lastLibrary.categories : []),
+    renderer: AdminLibrary.renderer,
+    categories: AdminLibrary.categories,
     // New designs published: the list below shows them.
-    published: () => adminApi('/api/admin/library').then((lib) => tab === 'library' && renderLibrary(lib)).then(() => tab === 'library' && loadLibWords()).catch(() => {}),
+    published: AdminLibrary.published,
   });
   // /admin#rights: the owner's WhatsApp / email alert for a rights request opens Rights requests (a product
   // manager is sent to their own tabs as usual once the page knows who is signed in).

@@ -32,7 +32,11 @@
   <link rel="stylesheet" href="/css/admin-gifts.css">
   <link rel="stylesheet" href="/css/admin-finance.css">
   <link rel="stylesheet" href="/css/admin-accounts.css">
+  <link rel="stylesheet" href="/css/admin-tools.css">
   <link rel="stylesheet" href="/css/admin-coupons-customers.css">
+  <link rel="stylesheet" href="/css/admin-approvals.css">
+  <link rel="stylesheet" href="/css/admin-activity.css">
+  <link rel="stylesheet" href="/css/admin-backup.css">
   <style>
     /* Orders: shipping, delivery and payment */
     .pill.delivered { background: #138a4a; color: #fff; }
@@ -199,88 +203,115 @@
       </section>
 
       <section id="tab-film" hidden>
-        <div class="card" style="padding:18px;margin-bottom:14px">
-          <h2 style="font-size:18px;margin-bottom:6px" data-i18n="admin.filmTitle"></h2>
-          <p class="muted small" style="margin:0 0 12px;line-height:1.6" data-i18n="admin.filmText"></p>
-          <div class="row" style="flex-wrap:wrap">
-            <button class="btn btn-primary shrink" id="film-build" data-i18n="admin.filmBuild"></button>
-            <span class="small" id="film-msg" style="color:var(--ok);font-weight:600"></span>
+        <div class="tl-mod">
+          <div class="na-toolbar">
+            <p class="tl-lead" id="film-lead"></p>
+            <button type="button" class="btn btn-primary na-main" id="film-build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6"/></svg><span id="film-build-text" data-i18n="admin.filmBuild"></span></button>
           </div>
+          <section class="tl-sec" id="film-sec">
+            <h2 class="na-h2"><span data-i18n="tl.film.waiting"></span><small class="tl-count" id="film-count"></small><button type="button" class="tl-linkish" id="film-all"></button></h2>
+            <p class="na-note ok" id="film-msg" role="status" hidden></p>
+            <div id="film-list"></div>
+          </section>
+          <div id="film-empty" hidden></div>
+          <details class="tl-fold" id="film-how"><summary data-i18n="tl.film.how"></summary><p data-i18n="admin.filmText"></p></details>
         </div>
-        <div class="queue-list" id="film-list"></div>
       </section>
 
       <section id="tab-library" hidden>
-        <!-- Adding designs (a zip, or one shared link): folded, so the list starts near the top (admin review A12). -->
-        <details class="card lib-adds" id="lib-adds">
-          <summary data-i18n="rd.addFold"></summary>
-        <div id="lib-up"></div>
-        <form class="card lib-add" id="lib-add">
-          <h2 style="font-size:16px;margin:0 0 4px" data-i18n="lib.addTitle"></h2>
-          <p class="muted small" style="margin:0 0 10px;line-height:1.6" data-i18n="lib.addHelp"></p>
-          <div class="lib-form">
-            <div class="field"><label for="lib-share" data-i18n="lib.share"></label><input type="url" id="lib-share" dir="ltr" placeholder="https://…/s/…" required></div>
-            <div class="field"><label for="lib-name-ar" data-i18n="lib.nameAr"></label><input type="text" id="lib-name-ar" maxlength="60" dir="rtl"></div>
-            <div class="field"><label for="lib-name-en" data-i18n="lib.nameEn"></label><input type="text" id="lib-name-en" maxlength="60" dir="ltr"></div>
-            <div class="field"><label for="lib-cat" data-i18n="lib.category"></label><select id="lib-cat"></select></div>
-          </div>
-          <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
-            <button class="btn btn-primary shrink" type="submit" data-i18n="lib.add"></button>
-            <a class="btn shrink" href="/designs" target="_blank" rel="noopener" data-i18n="lib.viewShop"></a>
-            <span class="small" id="lib-msg"></span>
-          </div>
-        </form>
-        </details>
-        <div class="card rd-rule" id="lib-rule" hidden>
-          <label class="rd-switch">
-            <input type="checkbox" id="lib-limit" role="switch">
-            <span class="rd-switch-ui" aria-hidden="true"></span>
-            <span class="rd-switch-text"><b data-i18n="rd.rule"></b><span class="muted small" data-i18n="rd.ruleHelp"></span><span class="small rd-rule-now" id="lib-rule-now"></span></span>
-          </label>
+        <!-- Ready designs, the approved redesign (QA #67, stage 4): drawn by public/js/admin-library.js. One toolbar
+             (search and the two ways to add, each opening its own form under it), the state chips, the filters, then
+             the gallery. Styles: public/css/admin-library.css. -->
+        <div id="lib-mine"></div>
+        <div class="na-toolbar rd-toolbar">
+          <label class="na-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="lib-q" autocomplete="off" maxlength="60" data-i18n-placeholder="rd.search" data-i18n-aria="rd.search"></label>
+          <button type="button" class="btn rd-second" id="lib-zip-btn" data-rd-fold="lib-zip" aria-expanded="false" aria-controls="lib-zip" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/></svg><span class="rd-wide" data-i18n="rd.zipBtn"></span><span class="rd-narrow" data-i18n="rd.zipBtnShort"></span></button>
+          <button type="button" class="btn btn-primary na-main" id="lib-new-btn" data-rd-fold="lib-new" aria-expanded="false" aria-controls="lib-new" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="rd.newBtn"></span></button>
         </div>
-        <div class="card rd-top">
-          <h2 class="rd-h" data-i18n="rd.listTitle"></h2>
-          <p class="muted small rd-help" data-i18n="rd.listHelp"></p>
-          <div class="chips rd-chips" id="lib-chips" role="group" data-i18n-aria="rd.filter"></div>
-          <div class="rd-tools">
-            <input type="search" id="lib-q" autocomplete="off" maxlength="60" data-i18n-placeholder="rd.search" data-i18n-aria="rd.search">
-            <select id="lib-fcat" data-i18n-aria="rd.category"></select>
-            <select id="lib-fart" data-i18n-aria="rd.art"><option value="" data-i18n="rd.art.any"></option><option value="yes" data-i18n="rd.art.yes"></option><option value="no" data-i18n="rd.art.no"></option></select>
-            <select id="lib-sort" data-i18n-aria="rd.sort"><option value="new" data-i18n="rd.sort.new"></option><option value="old" data-i18n="rd.sort.old"></option><option value="name" data-i18n="rd.sort.name"></option></select>
+        <!-- The two forms and Management's display setting: one open at a time, under the toolbar. -->
+        <section class="rd-fold" id="lib-zip" aria-labelledby="lib-zip-h" hidden>
+          <div class="rd-fold-head"><h2 id="lib-zip-h" data-i18n="rd.zipBtn"></h2><button type="button" class="rd-fold-x" data-rd-fold-close data-i18n-aria="rd.close">✕</button></div>
+          <div id="lib-up"></div>
+        </section>
+        <section class="rd-fold" id="lib-new" aria-labelledby="lib-new-h" hidden>
+          <div class="rd-fold-head"><h2 id="lib-new-h" data-i18n="lib.addTitle"></h2><button type="button" class="rd-fold-x" data-rd-fold-close data-i18n-aria="rd.close">✕</button></div>
+          <form class="lib-add" id="lib-add">
+            <p class="muted small rd-fold-help" data-i18n="lib.addHelp"></p>
+            <div class="lib-form">
+              <div class="field"><label for="lib-share" data-i18n="lib.share"></label><input type="url" id="lib-share" dir="ltr" placeholder="https://…/s/…" required></div>
+              <div class="field"><label for="lib-name-ar" data-i18n="lib.nameAr"></label><input type="text" id="lib-name-ar" maxlength="60" dir="rtl"></div>
+              <div class="field"><label for="lib-name-en" data-i18n="lib.nameEn"></label><input type="text" id="lib-name-en" maxlength="60" dir="ltr"></div>
+              <div class="field"><label for="lib-cat" data-i18n="lib.category"></label><select id="lib-cat"></select></div>
+            </div>
+            <div class="row rd-fold-btns">
+              <button class="btn btn-primary shrink" type="submit" data-i18n="lib.add"></button>
+              <a class="btn shrink" href="/designs" target="_blank" rel="noopener" data-i18n="lib.viewShop"></a>
+              <span class="small" id="lib-msg" role="status"></span>
+            </div>
+          </form>
+        </section>
+        <section class="rd-fold" id="lib-set" aria-labelledby="lib-set-h" hidden>
+          <div class="rd-fold-head"><h2 id="lib-set-h" data-i18n="rd.setting"></h2><button type="button" class="rd-fold-x" data-rd-fold-close data-i18n-aria="rd.close">✕</button></div>
+          <div class="rd-rule" id="lib-rule" hidden>
+            <label class="rd-switch">
+              <input type="checkbox" id="lib-limit" role="switch">
+              <span class="rd-switch-ui" aria-hidden="true"></span>
+              <span class="rd-switch-text"><b data-i18n="rd.rule"></b><span class="muted small" data-i18n="rd.ruleHelp"></span><span class="small rd-rule-now" id="lib-rule-now"></span></span>
+            </label>
           </div>
+        </section>
+        <div class="na-chips rd-chips" id="lib-chips" role="group" data-i18n-aria="rd.filter"></div>
+        <div class="rd-filters">
+          <select id="lib-fcat" class="rd-select" data-i18n-aria="rd.category"></select>
+          <select id="lib-fprod" class="rd-select" data-i18n-aria="rd.product"></select>
+          <select id="lib-fart" class="rd-select" data-i18n-aria="rd.art"><option value="" data-i18n="rd.art.any"></option><option value="yes" data-i18n="rd.art.yes"></option><option value="no" data-i18n="rd.art.no"></option></select>
+          <select id="lib-sort" class="rd-select" data-i18n-aria="rd.sort"><option value="new" data-i18n="rd.sort.new"></option><option value="old" data-i18n="rd.sort.old"></option><option value="name" data-i18n="rd.sort.name"></option></select>
+          <button type="button" class="btn rd-setbtn" id="lib-set-btn" data-rd-fold="lib-set" aria-expanded="false" aria-controls="lib-set" data-i18n="rd.setting" hidden></button>
         </div>
         <div class="rd-shown">
-          <p class="muted small rd-count" id="lib-count" aria-live="polite"></p>
+          <p class="rd-count" id="lib-count" aria-live="polite"></p>
           <div class="rd-shown-acts" id="lib-all"></div>
         </div>
-        <div class="rd-list" id="lib-list"></div>
+        <div class="rd-gallery" id="lib-list"></div>
         <div class="rd-bar" id="lib-bar" hidden></div>
       </section>
 
       <section id="tab-houses" hidden>
-        <p class="notice" id="houses-email-off" hidden data-i18n="houses.emailOff" style="margin:0 0 12px"></p>
-        <form class="card house-form" id="house-form">
-          <h2 style="font-size:16px;margin:0 0 4px" id="house-form-title" data-i18n="houses.addTitle"></h2>
-          <p class="muted small" style="margin:0 0 10px;line-height:1.6" data-i18n="houses.addHelp"></p>
-          <input type="hidden" id="house-id">
-          <div class="lib-form">
-            <div class="field"><label for="house-name" data-i18n="houses.name"></label><input type="text" id="house-name" dir="auto" maxlength="80" required></div>
-            <div class="field"><label for="house-email" data-i18n="houses.email"></label><input type="email" id="house-email" maxlength="120" dir="ltr" placeholder="name@example.com"></div>
-            <div class="field"><label for="house-wa" data-i18n="houses.whatsapp"></label><input type="tel" id="house-wa" maxlength="24" dir="ltr" placeholder="01012345678"></div>
-            <div class="field"><label for="house-prefer" data-i18n="houses.prefer"></label><select id="house-prefer"><option value="email" data-i18n="houses.byEmail"></option><option value="whatsapp" data-i18n="houses.byWhatsApp"></option></select></div>
+        <div class="tl-mod">
+          <div class="na-toolbar">
+            <p class="tl-lead" data-i18n="tl.h.lead"></p>
+            <button type="button" class="btn btn-primary na-main" id="house-add" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="houses.addTitle"></span></button>
           </div>
-          <div class="field"><label for="house-notes" data-i18n="houses.notes"></label><input type="text" id="house-notes" dir="auto" maxlength="300"></div>
-          <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
-            <button class="btn btn-primary shrink" type="submit" id="house-save" data-i18n="houses.save"></button>
-            <button class="btn shrink" type="button" id="house-cancel" hidden data-i18n="houses.cancel"></button>
-            <span class="small" id="house-msg"></span>
-          </div>
-        </form>
-        <div class="queue-list" id="house-list"></div>
-        <div class="card" style="padding:18px;margin-top:18px">
-          <h2 style="font-size:16px;margin:0 0 4px" data-i18n="houses.mapTitle"></h2>
-          <p class="muted small" style="margin:0 0 12px;line-height:1.6" data-i18n="houses.mapHelp"></p>
-          <div id="house-map"></div>
+          <p class="na-note warn" id="houses-email-off" hidden></p>
+          <form class="na-card tl-form-card" id="house-form" hidden novalidate>
+            <h2 id="house-form-title" data-i18n="houses.addTitle"></h2>
+            <input type="hidden" id="house-id">
+            <div class="na-form">
+              <div class="two">
+                <label><span data-i18n="houses.name"></span><input type="text" id="house-name" dir="auto" maxlength="80"></label>
+                <label><span data-i18n="houses.prefer"></span><select id="house-prefer"><option value="whatsapp" data-i18n="houses.byWhatsApp"></option><option value="email" data-i18n="houses.byEmail"></option></select></label>
+              </div>
+              <div class="two">
+                <label><span data-i18n="houses.whatsapp"></span><input type="tel" id="house-wa" maxlength="24" dir="ltr" placeholder="01012345678"></label>
+                <label><span data-i18n="houses.email"></span><input type="email" id="house-email" maxlength="120" dir="ltr" placeholder="name@example.com"></label>
+              </div>
+              <label><span><span data-i18n="tl.h.notes"></span> <span class="hint" data-i18n="tl.h.notesHint"></span></span><input type="text" id="house-notes" dir="auto" maxlength="300"></label>
+              <p class="na-note bad" id="house-msg" role="alert" hidden></p>
+            </div>
+            <div class="tl-form-acts">
+              <button class="btn btn-primary" type="submit" id="house-save" data-i18n="houses.save"></button>
+              <button class="btn" type="button" id="house-cancel" data-i18n="houses.cancel"></button>
+            </div>
+          </form>
+          <section class="tl-sec">
+            <h2 class="na-h2"><span data-i18n="houses.tab"></span><small id="house-n"></small></h2>
+            <div id="house-list"></div>
+          </section>
+          <section class="tl-sec" id="house-map-sec">
+            <h2 class="na-h2"><span data-i18n="houses.mapTitle"></span><small id="house-map-n"></small></h2>
+            <p class="na-note" data-i18n="tl.h.mapHelp"></p>
+            <div id="house-map"></div>
+          </section>
         </div>
       </section>
 
@@ -488,12 +519,15 @@
   <script src="/js/i18n-admin-more.js"></script>
   <script src="/js/i18n-admin-roles.js"></script>
   <script src="/js/i18n-admin-backup.js"></script>
+  <script src="/js/i18n-admin-activity.js"></script>
   <script src="/js/i18n-admin-shell.js"></script>
   <script src="/js/i18n-admin-finance.js"></script>
   <script src="/js/i18n-admin-accounts.js"></script>
   <script src="/js/i18n-admin-problems.js"></script>
+  <script src="/js/i18n-admin-tools.js"></script>
   <script src="/js/i18n-gifts.js"></script>
   <script src="/js/i18n-admin-gifts.js"></script>
+  <script src="/js/i18n-admin-approvals.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/admin-roles.js"></script>
   <script src="/js/pack-prices.js"></script>
@@ -514,12 +548,15 @@
   <script src="/js/admin-order-filters.js"></script>
   <script src="/js/admin-today.js"></script>
   <script src="/js/admin-search.js"></script>
+  <script src="/js/admin-bill-reader.js"></script>
   <script src="/js/admin-finance.js"></script>
   <script src="/js/admin-accounts.js"></script>
   <script src="/js/admin-problems.js"></script>
   <script src="/js/admin-gifts.js"></script>
   <script src="/js/admin-coupons.js"></script>
+  <script src="/js/admin-tools.js"></script>
   <script src="/js/admin-customers.js"></script>
+  <script src="/js/admin-library.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 </html>

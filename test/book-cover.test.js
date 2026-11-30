@@ -11,11 +11,8 @@ const { ASSUMPTIONS: A, MM } = cover;
 const TRIM = books.TRIM_IN * 25.4; // 203.2 mm
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} is not ${b}`);
 
-/** The real books: their inside pages (the printed pages without the front and back cover). */
-const REAL = Object.values(books.BOOKS).map((book) => {
-  const printed = books.printPages(book);
-  return { book, inside: printed.length - 2 };
-});
+/** The real books: their inside pages (the inside file: the front and back covers print from the spread only). */
+const REAL = Object.values(books.BOOKS).map((book) => ({ book, inside: books.printPages(book).length }));
 
 /** A stand-in page picture (trim + 1/8 inch bleed), small so the tests are quick. */
 const page = (hex, px = 330) => sharp({ create: { width: px, height: px, channels: 3, background: hex } }).jpeg().toBuffer();

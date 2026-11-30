@@ -88,3 +88,30 @@ test('an automatic offer that would only bring delivery back is not applied (it 
   const small = await quote(await mugs(1));
   assert.deepStrictEqual([small.coupon && small.coupon.code, small.discount, small.baseShipping], ['TINY', 5, 75]);
 });
+
+// QA #87: a typed coupon never makes the order dearer without a word. 4 mugs = 1,000 with free delivery; 4% off (40)
+// takes the items to 960, delivery of 75 comes back: 1,035 instead of 1,000. Refused, with both totals; the cart keeps
+// the code and asks again when the cart changes (not a wrong try). The order is refused the same way.
+test('a typed coupon that would make the order cost more is refused, saying both totals; with more in the cart it applies', async () => {
+  const ids = await mugs(4); // 1,000: free delivery
+  await coupon({ code: 'FOUR4', value: 4 });
+  const q = await quote(ids, 'FOUR4');
+  assert.strictEqual(q.coupon, null, JSON.stringify(q.coupon));
+  assert.deepStrictEqual([q.discount, q.baseShipping, q.total], [0, 0, 1000], 'as without the coupon');
+  assert.match(q.couponError, /no longer free: you'd pay EGP\s1,035 instead of EGP\s1,000/);
+  assert.strictEqual(q.couponRetry, true, 'kept, and tried again when the cart changes');
+  const ar = await (await fetch(`${base}/api/cart/quote`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': 'ar' }, body: JSON.stringify({ designIds: ids, couponCode: 'FOUR4' }) })).json();
+  assert.match(ar.couponError.replace(/[\u200e\u200f\u061c]/g, ''), /هتدفع ١٬٠٣٥\sج\.م\. بدل ١٬٠٠٠\sج\.م\./);
+  // Ordering with it straight through the API: refused too (never charged the dearer total).
+  const o = await post('/api/orders', { customer: CUSTOMER, designIds: ids, couponCode: 'FOUR4', expectedTotal: 1035 });
+  assert.strictEqual(o.status, 409);
+  assert.strictEqual((await o.json()).code, 'couponCostsMore');
+  // One more mug (1,250): 4% leaves 1,200, still free: applied.
+  const more = [...ids, ...(await mugs(1))];
+  const q2 = await quote(more, 'FOUR4');
+  assert.deepStrictEqual([q2.coupon && q2.coupon.code, q2.discount, q2.baseShipping, q2.total], ['FOUR4', 50, 0, 1200]);
+  // A coupon that takes off more than the delivery it brings back still applies (10% of 1,000: 900 + 75 = 975).
+  await coupon({ code: 'TENPC', value: 10 });
+  const q3 = await quote(ids, 'TENPC');
+  assert.deepStrictEqual([q3.discount, q3.baseShipping, q3.total], [100, 75, 975]);
+});

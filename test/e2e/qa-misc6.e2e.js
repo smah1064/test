@@ -24,10 +24,24 @@ async function signIn(ctx, base) {
   await page.waitForSelector('#dash:not([hidden])');
   return page;
 }
+/** The edit page's sections are in six groups, one on screen at a time (redesign stage 4, #67): open a section's group. */
+const openGroup = (page, g) => page.click(`#pm-groups [data-pm-grp="${g}"]`);
+/**
+ * A section's save is done: its button is off and "not saved yet" is gone. (While it is being saved the button is off
+ * too; with the Save bar kept in view the next click comes sooner than the answer, and would be lost with the redraw.)
+ */
+const saved = (page, sec) => page.waitForFunction((x) => {
+  const el = document.querySelector(`#pm-sec-${x}`);
+  return el.querySelector('[data-pm-save]').disabled && el.querySelector('.pm-dirty').hidden;
+}, sec);
 async function openProduct(page, id) {
   await goTab(page, 'products');
+  // (The list draws 50 rows at a time: the product is searched for, as a person would.)
+  await page.fill('#pm-q', id);
   await page.waitForSelector(`#pm-root [data-pm-act="edit"][data-id="${id}"]`);
   await page.click(`#pm-root [data-pm-act="edit"][data-id="${id}"]`);
+  await page.waitForSelector('#pm-sec-basics');
+  await openGroup(page, 'prices');
   await page.waitForSelector('#pm-sec-prices');
 }
 
@@ -50,7 +64,7 @@ test('Products editor (Arabic): ٢٧٠ is 270 and is saved; an emptied price say
     assert.strictEqual(await page.inputValue('#pm-f-basePrice'), '٢٧٠', 'the box keeps what was typed (a number box dropped it)');
     assert.match(await page.textContent('[data-final="one"]'), /٢٧٠/);
     await page.click('[data-pm-save="prices"]');
-    await page.waitForFunction(() => document.querySelector('[data-pm-save="prices"]').disabled);
+    await saved(page, 'prices');
     assert.strictEqual(sent.at(-1).prices.basePrice, '270');
     assert.strictEqual(await shopPrice(), 270);
 
@@ -79,16 +93,17 @@ test('Products editor (Arabic): ٢٧٠ is 270 and is saved; an emptied price say
     await page.fill('#pm-f-ps_one', '١٢٫٥');
     assert.match(await page.textContent('[data-final="one"]'), /٣١٢٫٥/);
     await page.click('[data-pm-save="prices"]');
-    await page.waitForFunction(() => document.querySelector('[data-pm-save="prices"]').disabled);
+    await saved(page, 'prices');
     assert.deepStrictEqual(sent.at(-1).prices.sizes, { one: '12.5' });
     await page.fill('#pm-f-basePrice', '');
     await page.fill('#pm-f-ps_one', '');
     assert.match(await page.textContent('#pm-f-ps_one-msg'), /فاضية: لما تحفظ هترجع زي الأصل من غير زيادة/);
     await page.click('[data-pm-save="prices"]');
-    await page.waitForFunction(() => document.querySelector('[data-pm-save="prices"]').disabled);
+    await saved(page, 'prices');
     assert.strictEqual(await shopPrice(), 300);
 
     // Stock in Arabic digits; a fraction is refused before it is sent.
+    await openGroup(page, 'avail');
     await page.check('[name=stockMode][value=whole]');
     await page.fill('#pm-f-stock', '٤٥');
     await page.fill('#pm-f-lowStockAt', '٣٫٥');
@@ -98,7 +113,7 @@ test('Products editor (Arabic): ٢٧٠ is 270 and is saved; an emptied price say
     assert.strictEqual(sent.length, n);
     await page.fill('#pm-f-lowStockAt', '٣');
     await page.click('[data-pm-save="avail"]');
-    await page.waitForFunction(() => document.querySelector('[data-pm-save="avail"]').disabled);
+    await saved(page, 'avail');
     assert.deepStrictEqual([sent.at(-1).stock, sent.at(-1).lowStockAt], [45, 3]);
     assert.deepStrictEqual(page.errors, []);
   } finally {
@@ -120,9 +135,12 @@ test('Products editor: the pack-price warning still shows for prices typed in Ar
     await page.fill('#pm-f-ps_1', '-١٣٥');
     await page.waitForSelector('[data-pack-warn] .pack-warn');
     assert.match(await page.textContent('[data-pack-warn]'), /10 brochures \(EGP\s?35\) costs less than 1 brochure \(EGP\s?40\)/);
-    // Saving still works, and the warning is the same after.
+    // Saving still works (asked once more, in the page: «Save anyway»), and the warning is the same after.
     await page.click('[data-pm-save="prices"]');
-    await page.waitForFunction(() => document.querySelector('[data-pm-save="prices"]').disabled);
+    await page.waitForSelector('dialog.pm-ask[open]');
+    assert.match(await page.textContent('dialog.pm-ask'), /Save these prices anyway\?[\s\S]*10 brochures \(EGP\s?35\) costs less than 1 brochure \(EGP\s?40\)[\s\S]*Check the prices\s*Save anyway/);
+    await page.click('dialog.pm-ask [data-pm-ask="ok"]');
+    await saved(page, 'prices');
     assert.match(await page.textContent('[data-pack-warn]'), /10 brochures \(EGP\s?35\) costs less than 1 brochure \(EGP\s?40\)/);
     // Raised again (۴۰۰, Persian digits): gone.
     await page.fill('#pm-f-basePrice', '۴۰۰');

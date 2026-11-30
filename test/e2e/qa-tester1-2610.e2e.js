@@ -190,8 +190,8 @@ test('approvals in Arabic: a code or an English value sits beside its label, not
     await page.click('#login button[type=submit]');
     await page.waitForSelector('#dash:not([hidden])');
     await goTab(page, 'approvals');
-    await page.waitForSelector('#ap-ap9 .ap-changes dd');
-    const rows = await page.$$eval('#ap-ap9 .ap-changes dd', (els) => els.map((dd) => {
+    await page.waitForSelector('#ap-ap9 .apv-dl dd');
+    const rows = await page.$$eval('#ap-ap9 .apv-dl dd', (els) => els.map((dd) => {
       const v = dd.querySelector('bdi');
       return { text: dd.textContent, ddRight: dd.getBoundingClientRect().right, valueRight: v.getBoundingClientRect().right, dir: v.getAttribute('dir') };
     }));

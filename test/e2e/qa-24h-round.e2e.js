@@ -29,6 +29,8 @@ test('Products › stock per colour and size: saving one box keeps a colleague\'
     await goTab(page, 'products');
     await page.waitForSelector('#pm-root [data-pm-act="edit"][data-id="tshirt"]');
     await page.click('#pm-root [data-pm-act="edit"][data-id="tshirt"]');
+    // (The edit page shows one group of sections at a time, redesign stage 4 of #67: the stock is in its own group.)
+    await page.click('#pm-groups [data-pm-grp="avail"]');
     const box = (c, z) => `.pm-vs .pm-vs-in[data-c="${c}"][data-z="${z}"]`;
     await page.waitForSelector(box('white', 'M'));
     assert.strictEqual(await page.inputValue(box('white', 'S')), '5');
@@ -219,8 +221,9 @@ test('Activity › more than 500 lines: "Show older" reads the next 500, and the
     await page.press('#password', 'Enter');
     await page.waitForSelector('#dash:not([hidden])');
     await goTab(page, 'activity');
-    await page.waitForSelector('.act-table');
-    const rows = () => page.$$eval('.act-table tbody tr', (r) => r.length);
+    // (The log in the approved redesign, #67 stage 5: rows grouped by day, not a table.)
+    await page.waitForSelector('#tab-activity .al-row');
+    const rows = () => page.$$eval('#tab-activity .al-row', (r) => r.length);
     assert.strictEqual(await rows(), 500);
     assert.ok(await page.isVisible('#act-older'));
     assert.match(await page.textContent('#act-count'), /Show older|اعرض الأقدم/);
@@ -234,7 +237,7 @@ test('Activity › more than 500 lines: "Show older" reads the next 500, and the
     assert.strictEqual(await rows(), 500);
 
     await page.click('#act-older');
-    await page.waitForFunction(() => document.querySelectorAll('.act-table tbody tr').length > 500);
+    await page.waitForFunction(() => document.querySelectorAll('#tab-activity .al-row').length > 500);
     assert.strictEqual(await rows(), 1000);
     await page.click('#act-older');
     await page.waitForFunction(() => !document.getElementById('act-older'));

@@ -179,3 +179,81 @@ test('Customers: how many gifts each has had from us (so the same person is not 
   assert.strictEqual((await call(`/api/admin/orders/${a.id}/cancel`, 'POST', { reason: 'test' }, as(owner))).status, 200);
   assert.strictEqual(await count(), 1);
 });
+
+// QA #99. G-3: a surprise gift not made yet pulled the customer's progress back to "not printed yet". G-9: the words
+// on the card can be put right until the order ships. G-10: 21 pieces was answered "above zero". G-7: the CSV counted
+// a gift copy as an item sold.
+test('QA #99: a hidden gift stays out of the customer\'s progress; the card\'s words can be changed; 21 pieces says the most; the CSV counts items sold', async () => {
+  const o = await order({ ...CUSTOMER, phone: '01012340077' });
+  const g = await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: o.items[0].id, qty: 1, message: 'Thnak you' }, as(owner));
+  assert.strictEqual(g.status, 201, g.text);
+  // The customer's own piece printed; the gift still waiting.
+  assert.strictEqual((await call(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'printed' }, as(owner))).status, 200);
+  let p = await page(o);
+  assert.strictEqual(p.items.length, 1);
+  assert.ok(p.timeline.find((x) => x.step === 'printed').at, 'printed, as far as the customer can see');
+  assert.strictEqual(p.status, 'in_production');
+  // Management still sees the whole order waiting for the gift.
+  const row = (await call('/api/admin/orders', 'GET', undefined, as(owner))).json.orders.find((x) => x.id === o.id);
+  assert.strictEqual(row.items.length, 2);
+  // The card's words.
+  const fix = await call(`/api/admin/orders/${o.id}/gifts/${g.json.gift.id}`, 'PATCH', { message: 'Thank you' }, as(owner));
+  assert.strictEqual(fix.status, 200, fix.text);
+  assert.strictEqual(fix.json.gift.gift.message, 'Thank you');
+  assert.strictEqual(fix.json.order.items.find((x) => x.id === g.json.gift.id).gift.message, 'Thank you');
+  assert.strictEqual((await call(`/api/admin/orders/${o.id}/gifts/${g.json.gift.id}`, 'PATCH', { message: 'x'.repeat(201) }, as(owner))).status, 400);
+  assert.strictEqual((await call(`/api/admin/orders/${o.id}/gifts/${o.items[0].id}`, 'PATCH', { message: 'no' }, as(owner))).status, 404, 'not a gift');
+  assert.strictEqual((await call(`/api/admin/orders/${o.id}/gifts/${g.json.gift.id}`, 'PATCH', { message: 'no' })).status, 401);
+  // 21 pieces.
+  const many = await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: o.items[0].id, qty: 21 }, { ...as(owner), 'x-lang': 'ar' });
+  assert.strictEqual(many.status, 400);
+  assert.match(many.json.error, /أقصاها ٢٠ قطعة/);
+  assert.strictEqual((await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: o.items[0].id, qty: 0 }, as(owner))).json.code, 'badQty');
+  // The CSV: one item sold, the gift named as one.
+  const csv = await call('/api/admin/accounts.csv', 'GET', undefined, { ...as(owner), 'x-lang': 'en' });
+  assert.strictEqual(csv.status, 200, csv.text);
+  const line = csv.text.split('\r\n').find((l) => l.startsWith(`${o.number},`));
+  assert.match(line, /,1,[^,]* \+ [^,]* \(gift\),/, line);
+  // Shipped: the words are as printed.
+  assert.strictEqual((await call(`/api/admin/items/${g.json.gift.id}`, 'PATCH', { status: 'printed' }, as(owner))).status, 200);
+  assert.strictEqual((await deliver(o)).status, 200);
+  assert.strictEqual((await call(`/api/admin/orders/${o.id}/gifts/${g.json.gift.id}`, 'PATCH', { message: 'late' }, as(owner))).status, 409);
+});
+
+// QA #88: an item still in Review gets no gift copy (the copy went straight to the print queue with the design as it
+// was before Review fixed it); once it is approved, the copy is made.
+test('a gift copy of an item still in Review is refused until the item is approved', async () => {
+  const o = await order({ ...CUSTOMER, phone: '01012340088' });
+  const dbFile = path.join(dataDir, 'db.json');
+  const setReview = (status) => {
+    const db = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
+    const it = db.orders.find((x) => x.id === o.id).items[0];
+    it.status = status === 'pending' ? 'review' : 'queued';
+    it.review = { needed: true, reasons: ['embroidery'], status };
+    fs.writeFileSync(dbFile, JSON.stringify(db));
+  };
+  setReview('pending');
+  const item = (await call('/api/admin/orders', 'GET', undefined, as(owner))).json.orders.find((x) => x.id === o.id).items[0];
+  assert.strictEqual(item.status, 'review');
+  const no = await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: item.id, qty: 1 }, { ...as(owner), 'x-lang': 'ar' });
+  assert.strictEqual(no.status, 409, no.text);
+  assert.strictEqual(no.json.code, 'giftInReview');
+  assert.match(no.json.error, /لسه في المراجعة/);
+  assert.strictEqual((await call('/api/admin/orders', 'GET', undefined, as(owner))).json.orders.find((x) => x.id === o.id).items.length, 1, 'nothing added');
+  // Approved: the copy is made, and goes to be printed.
+  setReview('done');
+  const yes = await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: item.id, qty: 1 }, as(owner));
+  assert.strictEqual(yes.status, 201, yes.text);
+  // The dialog: the item shown, not to be picked, and never the first choice.
+  const vm = require('vm');
+  const sandbox = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/admin-gifts.js'), 'utf8'), sandbox);
+  const H = sandbox.window.AdminGifts.helpers;
+  const waiting = { id: 'a', kind: 'product', status: 'review', review: { needed: true, status: 'pending' } };
+  const ready = { id: 'b', kind: 'product', status: 'queued', review: { needed: false, status: 'done' } };
+  assert.strictEqual(H.inReview(waiting), true);
+  assert.strictEqual(H.copyNow(waiting), false);
+  assert.strictEqual(H.copyNow(ready), true);
+  assert.deepStrictEqual({ ...H.firstChoice({ items: [waiting, ready] }) }, { kind: 'copy', itemId: 'b' });
+  assert.strictEqual(H.checkGift({ kind: 'copy', itemId: 'a', qtyCopy: '1', message: '', surprise: true }, { items: [waiting, ready], materials: [] }).error, 'giftDlg.e.review');
+});

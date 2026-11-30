@@ -51,7 +51,7 @@ const { PREPAY_ONLY } = require('./payment-wording');
 const dispatch = require('./dispatch');
 const accounting = require('./accounting');
 const finance = require('./finance');
-const { amountText } = require('../public/js/amount-text.js');
+const { amountText, commaAsDecimal } = require('../public/js/amount-text.js');
 const stock = require('./stock');
 const bgremove = require('./bgremove');
 const coupons = require('./coupons');
@@ -81,6 +81,9 @@ const designUpload = new Proxy({}, { get: (t, k) => (designUploadMod ||= require
 const security = require('./security');
 const books = require('./books');
 const cartoon = require('./cartoon');
+const billReader = require('./bill-reader');
+const transferReader = require('./transfer-reader');
+const billLearning = require('./bill-learning');
 const wordsRoutes = require('./words-routes');
 const photoProductRoutes = require('./photo-product-routes');
 const fanFiles = require('./fan-files');
@@ -379,6 +382,8 @@ function publicItem(item) {
     proofUrl: item.status === 'awaiting_approval' && item.proofToken ? `/proof?t=${item.proofToken}` : null,
     merge: item.merge ? { count: item.merge.count, columns: item.merge.columns } : null,
     gift: item.gift ? { message: item.gift.message || '' } : null,
+    // (A book whose pages are still being drawn: the order page says a second approval is coming. QA #101.)
+    redraw: item.redraw && typeof item.redraw.status === 'string' ? { status: item.redraw.status } : null,
   };
 }
 
@@ -424,7 +429,8 @@ const HELP_DAYS = 7;
 const PROBLEM_KINDS = ['print', 'damaged', 'wrong', 'missing', 'other'];
 const PROBLEM_ENDS = ['remade', 'refunded', 'none'];
 /**
- * Whether a problem can still be reported: shipped or delivered, not cancelled, within 7 days of delivery. A piece made
+ * Whether a problem can still be reported: shipped or delivered, not cancelled, within 7 days of delivery (or, when
+ * delivery was never recorded, of the expected day; else 14 days from shipping). A piece made
  * again and delivered (Get help → "Make it again") opens 7 more days for that item, from its own delivery (QA #80):
  * `itemId` asks for that item (a report on it); without one, the order's page says the latest of them.
  */
@@ -432,9 +438,16 @@ function helpOf(order, now = Date.now(), itemId) {
   const s = order.shipment || {};
   const delivered = s.deliveredAt || null;
   const shipped = Boolean(s.shippedAt || delivered || (order.items || []).some((i) => i.status === 'shipped'));
-  const daysFrom = (at) => (at ? new Date(Date.parse(at) + HELP_DAYS * 864e5).toISOString() : null);
-  const again = (order.items || []).filter((i) => i.again && i.again.deliveredAt && (itemId === undefined || i.id === itemId)).map((i) => daysFrom(i.again.deliveredAt));
-  const until = [daysFrom(delivered), ...again].filter(Boolean).sort().pop() || null;
+  const daysFrom = (at, days = HELP_DAYS) => (at && Number.isFinite(Date.parse(at)) ? new Date(Date.parse(at) + days * 864e5).toISOString() : null);
+  // Shipped and not marked delivered yet: open, with no end. Every order is marked delivered in the end, even late
+  // (Management, 30 Nov, on QA #93); the 7 days run from that day. The dashboard's «طلبات متأخرة» lists the shipped
+  // orders past their expected day, so none is forgotten.
+  const first = delivered ? daysFrom(delivered) : null;
+  const again = (order.items || []).filter((i) => i.again && (i.again.deliveredAt || i.again.shippedAt) && (itemId === undefined || i.id === itemId))
+    .map((i) => (i.again.deliveredAt ? daysFrom(i.again.deliveredAt) : null));
+  // (A piece made again and not delivered yet keeps its report open too.)
+  const waiting = (!delivered && shipped) || again.some((x) => x === null);
+  const until = waiting ? null : [first, ...again].filter(Boolean).sort().pop() || null;
   return { open: Boolean(!order.cancelled && shipped && (!until || Date.parse(until) > now)), until };
 }
 /** A piece being made again after a problem (QA #80): where it is now, for the customer and Management. */
@@ -465,7 +478,8 @@ function publicOrder(order, payment) {
     createdAt: order.createdAt,
     // Placed by a signed-in customer (it's on their account); otherwise a guest's order.
     account: Boolean(order.customerId),
-    status: orderStatus(order),
+    // (A surprise gift not made yet doesn't pull the customer's own pieces back to "not printed yet": QA #99, G-3.)
+    status: orderStatus(forCustomer(order)),
     currency: order.currency || CURRENCY,
     customer: { name: c.name, city: c.city, governorate: governorate(c.governorate)?.name || c.country || null },
     // (A surprise gift stays out of sight until delivery: owner, 29 Nov.)
@@ -484,7 +498,7 @@ function publicOrder(order, payment) {
     cancelled: order.cancelled ? { at: order.cancelled.at } : null,
     refunded: round2((order.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0)),
     shipment: publicShipment(order),
-    timeline: orderTimeline(order),
+    timeline: orderTimeline(forCustomer(order)),
     shop: shopInfo(payment),
     invoice: { number: `INV-${order.number}`, issuedAt: order.createdAt },
     help: helpOf(order),
@@ -689,8 +703,15 @@ const DEFAULT_LIMITS = {
   // AI cartoon faces for book previews (one image each): per visitor and for the whole shop.
   cartoon: [{ max: Number(process.env.CARTOON_DAILY_LIMIT) || 4, ms: 24 * 3600e3 }],
   cartoonAll: [{ max: Number(process.env.CARTOON_GLOBAL_DAILY_LIMIT) || 150, ms: 24 * 3600e3 }],
+  // The AI cover of a preview (one image each): per visitor, as many as cartoon faces (QA #100).
+  cover: [{ max: Number(process.env.CARTOON_DAILY_LIMIT) || 4, ms: 24 * 3600e3 }],
   // AI page redraws after orders (about 12-15 per book), for the whole shop.
   redrawAll: [{ max: Number(process.env.REDRAW_DAILY_PAGES) || 450, ms: 24 * 3600e3 }],
+  // A bill read from its photo (a paid call each): per person, and for the whole shop a day.
+  billRead: [{ max: 30, ms: 3600e3 }],
+  billReadAll: [{ max: Number(process.env.BILL_READ_DAILY_LIMIT) || 300, ms: 24 * 3600e3 }],
+  // Customers' transfer screenshots read in the background, for the whole shop a day (#103, 3c).
+  shotReadAll: [{ max: Number(process.env.SHOT_READ_DAILY_LIMIT) || 300, ms: 24 * 3600e3 }],
   // WhatsApp/email alerts for the whole shop, so fake orders cannot flood the owner's phone.
   notify: [{ max: 30, ms: 3600e3 }, { max: 200, ms: 24 * 3600e3 }],
   couponTry: [{ max: 15, ms: 10 * 60e3 }, { max: 60, ms: 24 * 3600e3 }], // coupon codes that didn't work, per visitor
@@ -3351,13 +3372,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       answers: design.answers,
       lang: design.lang,
       face: readIf(f('face-cartoon.jpg')) || readIf(f('face.jpg')),
+      photo: readIf(f('face.jpg')), // the colouring book's own cover is painted: it takes the photo, not the line-art cartoon (QA #101)
       faceLine: readIf(f('face-line.png')),
       redrawn,
     };
   };
   /** The AI cartoon face for previews: once per photo, within the daily limits. */
-  async function makeCartoon(design, ip) {
+  /** `free`: a boy/girl switch, drawn again in the other style, not counted against the parent's four a day (Management, 30 Nov). */
+  async function makeCartoon(design, ip, { free = false } = {}) {
     const book = bookFor(design.bookId);
+    const gender = design.answers && design.answers.gender === 'girl' ? 'girl' : 'boy';
     const photo = readIf(store.designFile(design.id, 'face.jpg'));
     const drop = async (status, reason) => {
       fs.rmSync(store.designFile(design.id, 'face-cartoon.jpg'), { force: true });
@@ -3365,13 +3389,32 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (book.kind === 'coloring' && photo) store.writeDesignFile(design.id, 'face-line.png', await books.lineArt(photo));
     };
     if (!design.aiConsent || !cartoon.enabled()) return drop('off');
-    if (limiter.hit(`cartoon:${ip}`, LIMITS.cartoon) || limiter.hit('cartoonAll:*', LIMITS.cartoonAll)) return drop('limit');
+    // The same photo drawn in the last day (a save cancelled and pressed again, the same photo added twice): its
+    // drawing is used again. It was a second paid image, and another of the parent's four for the day (QA #101).
+    const photoKey = `${book.kind === 'coloring' ? 'c' : 's'}:${gender === 'girl' ? 'g:' : ''}${crypto.createHash('sha256').update(photo || '').digest('hex')}`;
+    const was = (store.db.cartoonCache || {})[photoKey];
+    const again = was && Date.now() - Date.parse(was.at) < 24 * 3600e3 ? readIf(store.designFile(was.designId, 'face-cartoon.jpg')) : null;
+    if (again) {
+      store.writeDesignFile(design.id, 'face-cartoon.jpg', again);
+      if (book.kind === 'coloring') store.writeDesignFile(design.id, 'face-line.png', await books.lineArt(again));
+      design.cartoon = { status: 'ready', gender, at: new Date().toISOString() };
+      return;
+    }
+    if ((!free && limiter.hit(`cartoon:${ip}`, LIMITS.cartoon)) || limiter.hit('cartoonAll:*', LIMITS.cartoonAll)) return drop('limit');
     if (!takeShopBudget('cartoon', LIMITS.cartoonAll[0].max)) return drop('limit'); // shared by every copy of the app
     try {
-      const face = await cartoon.cartoonFace(photo, fs.readFileSync(cartoon.STYLE_REFS[book.kind === 'coloring' ? 'coloring' : 'story']), book.kind);
+      const face = await cartoon.cartoonFace(photo, fs.readFileSync(cartoon.styleRef(book.kind, gender)), book.kind);
       store.writeDesignFile(design.id, 'face-cartoon.jpg', face);
       if (book.kind === 'coloring') store.writeDesignFile(design.id, 'face-line.png', await books.lineArt(face));
-      design.cartoon = { status: 'ready', at: new Date().toISOString() };
+      design.cartoon = { status: 'ready', gender, at: new Date().toISOString() };
+      store.mutate((db) => {
+        db.cartoonCache ||= {};
+        db.cartoonCache[photoKey] = { designId: design.id, at: design.cartoon.at };
+        // (A day's worth at most: the oldest go.)
+        const all = Object.entries(db.cartoonCache).sort((x, y) => (x[1].at < y[1].at ? -1 : 1));
+        for (const [k] of all.slice(0, Math.max(0, all.length - 400))) delete db.cartoonCache[k];
+        for (const [k, v] of all) if (Date.now() - Date.parse(v.at) > 24 * 3600e3) delete db.cartoonCache[k];
+      });
     } catch (e) {
       console.warn('[cartoon] face failed:', e.reason || '', e.message);
       await drop('failed', e.reason || 'failed');
@@ -3382,18 +3425,27 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    * order, which then skips it): a pasted face is what customers judge the book by first.
    * The real photo is the likeness; within the shop's daily drawing budget.
    */
-  async function redrawCover(design) {
+  async function redrawCover(design, ip) {
     const book = bookFor(design.bookId);
     const i = book.pages.findIndex((p) => p.type === 'cover' && p.face);
     if (i < 0 || !design.aiConsent || !cartoon.enabled()) return;
     const file = store.designFile(design.id, `redraw-${i}.jpg`);
     const photo = readIf(store.designFile(design.id, 'face.jpg'));
     if (fs.existsSync(file) || !photo) return;
+    // A paid image like the cartoon face, and it had no limit per visitor: 15 saves painted 15 covers, also after
+    // «وصلت لحد معاينات الكرتون النهارده» (QA #100). As many covers a day as cartoon faces, and none once the faces'
+    // allowance is used up (the book then shows the photo's own face, as it does without the AI).
+    if (design.cartoon && design.cartoon.status === 'limit') return;
+    if (limiter.hit(`cover:${ip}`, LIMITS.cover)) return;
+    // Previews take a third of the day's pages at most: the rest is kept for books that were ordered (one visitor's
+    // previews used the whole day's budget, and a paid book stopped at «اتوقف (حد اليوم)»).
+    if (!takeShopBudget('redrawPreview', Math.max(1, Math.floor(LIMITS.redrawAll[0].max / 3)))) return;
     if (limiter.hit('redrawAll:*', LIMITS.redrawAll) || !takeShopBudget('redraw', LIMITS.redrawAll[0].max)) return;
     try {
       const data = { ...bookData(design, { withRedraws: false }), face: photo };
       const input = await (await books.renderPage(data, i, 1024, { noText: true })).jpeg({ quality: 90 }).toBuffer();
-      const img = await cartoon.redrawPage(input, photo, book.kind);
+      // (The cover in its own colours, checked: it went out with the black-and-white page's prompt. QA #101.)
+      const img = await cartoon.redrawCover(input, photo, book.kind);
       store.writeDesignFile(design.id, `redraw-${i}.jpg`, await sharp()(img).resize(2048, 2048, { fit: 'cover' }).jpeg({ quality: 93 }).toBuffer());
     } catch (e) {
       console.warn('[redraw] preview cover failed:', e.reason || '', e.message);
@@ -3521,9 +3573,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     // New photo, or the AI choice changed: make (or drop) the cartoon face.
     // With the AI, the cover is painted right away (the other pages after the order), at the same time as the cartoon face.
+    // (Boy switched to girl or back, with a cartoon already drawn: drawn again in the other book's style, free of the
+    // parent's four a day. Management, 30 Nov, #101.)
+    const otherStyle = !face && !consentChanged && consent && cartoon.enabled() && answersChanged && genderBefore !== undefined
+      && design.cartoon && design.cartoon.status === 'ready' && (design.cartoon.gender || 'boy') !== (design.answers.gender === 'girl' ? 'girl' : 'boy');
     await Promise.all([
-      face || consentChanged || (consent && cartoon.enabled() && !(design.cartoon && design.cartoon.status === 'ready')) ? makeCartoon(design, ip) : null,
-      redrawCover(design),
+      otherStyle ? makeCartoon(design, ip, { free: true })
+        : face || consentChanged || (consent && cartoon.enabled() && !(design.cartoon && design.cartoon.status === 'ready')) ? makeCartoon(design, ip) : null,
+      redrawCover(design, ip),
     ]);
     if (design.orderId) throw new HttpError(409, 'designOrdered');
     fs.rmSync(store.designFile(design.id, 'book-print.pdf'), { force: true });
@@ -3539,9 +3596,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       design.version = (design.version || 0) + 1;
     });
   }
+  /**
+   * Why the cartoon wasn't drawn, for the page's words (it said "try another clear photo" for everything: QA #101):
+   * 'later' when it is on our side (the service is busy, its key is refused, it failed or timed out: the same photo
+   * can be tried again in a while), 'photo' when the service answered and gave no picture for this photo.
+   */
+  const cartoonWhy = (design) => {
+    const c = design.cartoon;
+    if (!c || c.status !== 'failed') return {};
+    return { cartoonWhy: ['busy', 'key', 'failed', 'off'].includes(c.reason) ? 'later' : 'photo' };
+  };
   const bookResponse = (design, token) => {
     const { uploadTokenHash, answers, ...pub } = design; // eslint-disable-line no-unused-vars
-    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', pages: bookFor(design.bookId).pages.length, previewUrl: `/files/designs/${design.id}/book-preview.png?v=${design.version}` };
+    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', ...cartoonWhy(design), pages: bookFor(design.bookId).pages.length, previewUrl: `/files/designs/${design.id}/book-preview.png?v=${design.version}` };
   };
 
   app.post('/api/books/:id/designs', (req, res, next) => {
@@ -3644,7 +3711,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const redrawQueue = [];
   let redrawBusy = false;
   const REDRAW_STALE = 5 * 60e3; // a claim not renewed for this long: that copy stopped
-  function queueRedraw(order, item, { force = false } = {}) {
+  function queueRedraw(order, item, { force = false, retry = false } = {}) {
     const design = store.getDesign(item.designId);
     if (!design || design.kind !== 'book' || design.photoRemoved) return false;
     if (!design.aiConsent || !cartoon.enabled()) {
@@ -3653,16 +3720,37 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       store.save();
       return false;
     }
-    if (!force && item.redraw && ['done', 'queued', 'running'].includes(item.redraw.status)) return false;
+    if (!force && !retry && item.redraw && ['done', 'queued', 'running'].includes(item.redraw.status)) return false;
     const book = bookFor(design.bookId);
     const pages = book.pages.map((p, i) => (p.face ? i : -1)).filter((i) => i >= 0);
     if (force) for (const i of pages) fs.rmSync(store.designFile(design.id, `redraw-${i}.jpg`), { force: true });
-    item.redraw = { status: 'queued', total: pages.length, done: 0, failed: [], at: new Date().toISOString() };
+    // (retry: the pages already painted stay; only the missing ones are tried again.)
+    item.redraw = { status: 'queued', total: pages.length, done: pages.filter((i) => fs.existsSync(store.designFile(design.id, `redraw-${i}.jpg`))).length, failed: [], at: new Date().toISOString() };
     store.save();
     if (!redrawQueue.includes(item.id)) redrawQueue.push(item.id);
     setImmediate(runRedraws);
     return true;
   }
+  /**
+   * The pages of an order's books: drawn now if nothing is waiting for payment, else marked «مستني الدفع» and started
+   * when the payment is confirmed (paidNow). A cancelled order draws nothing.
+   */
+  function bookRedraws(order) {
+    if (!order || order.cancelled) return;
+    for (const item of order.items) {
+      if (item.kind !== 'book') continue;
+      if (!waitsForPayment(order)) { if (!item.redraw || item.redraw.status === 'payment') queueRedraw(order, item); continue; }
+      if (item.redraw) continue;
+      const design = store.getDesign(item.designId);
+      if (!design || !design.aiConsent || !cartoon.enabled()) { queueRedraw(order, item); continue; } // (says why it is off)
+      item.redraw = { status: 'payment', at: new Date().toISOString() };
+      store.save();
+    }
+  }
+  /** A payment was confirmed: the books' pages that waited for it start (after the change is saved). */
+  const paidNow = (orderId) => setImmediate(() => {
+    try { store.sync(); bookRedraws(store.getOrder(orderId)); } catch (e) { console.warn('[redraw] after payment', e.message); }
+  });
   async function runRedraws() {
     if (redrawBusy) return;
     redrawBusy = true;
@@ -3686,6 +3774,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           return true;
         });
         if (!mine) { redrawQueue.shift(); continue; }
+        const pass = item.redraw;
         const pages = book.pages.map((p, i) => (p.face ? i : -1)).filter((i) => i >= 0);
         let waited = false;
         for (const i of pages) {
@@ -3701,20 +3790,32 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             waited = true;
             break;
           }
-          const data = bookData(design, { withRedraws: false });
+          // The cover: its own prompt, painted from the photo. A colouring page: cleaned to black on white and checked;
+          // one that still has grey or colour stays the preview page and is listed as such (QA #101).
+          const isCover = book.pages[i].type === 'cover';
+          const lineArtPage = book.kind === 'coloring' && !isCover;
+          const coverPhoto = isCover ? readIf(store.designFile(design.id, 'face.jpg')) : null;
+          const data = { ...bookData(design, { withRedraws: false }), ...(coverPhoto ? { face: coverPhoto } : {}) };
           const input = await (await books.renderPage(data, i, 1024, { noText: true })).jpeg({ quality: 90 }).toBuffer();
           let ok = false;
           for (let attempt = 0; attempt < 2 && !ok; attempt++) {
             try {
-              const img = await cartoon.redrawPage(input, data.face, book.kind);
+              let img = isCover ? await cartoon.redrawCover(input, data.face, book.kind) : await cartoon.redrawPage(input, data.face, book.kind);
+              if (lineArtPage) {
+                img = await books.cleanLineArt(img);
+                const report = await books.lineArtReport(img);
+                if (!report.ok) throw Object.assign(new Error(`not line art (${report.why}): grey ${report.grey}, colour ${report.colour}, grey lines ${report.greyLines}`), { reason: 'notLineArt' });
+              }
               store.writeDesignFile(design.id, `redraw-${i}.jpg`, await sharp()(img).resize(2048, 2048, { fit: 'cover' }).jpeg({ quality: 93 }).toBuffer());
               ok = true;
             } catch (e) {
               console.warn(`[redraw] ${design.id} page ${i} attempt ${attempt + 1}:`, e.reason || '', e.message);
-              if (e.reason === 'off' || e.reason === 'key') break;
+              // (A picture that came back and was refused by our check was paid for: not asked for a second time.)
+              if (e.reason === 'off' || e.reason === 'key' || e.reason === 'badCover' || e.reason === 'notLineArt') break;
             }
           }
           if (!ok) item.redraw.failed.push(i);
+          else item.redraw.drawn = (item.redraw.drawn || 0) + 1; // (painted by this redraw: the preview's cover isn't)
           item.redraw.claim = { pid: process.pid, at: Date.now() };
           item.redraw.done = pages.filter((p) => fs.existsSync(store.designFile(design.id, `redraw-${p}.jpg`))).length;
           fs.rmSync(store.designFile(design.id, 'book-print.pdf'), { force: true });
@@ -3723,13 +3824,21 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           store.save();
         }
         if (waited) continue;
-        item.redraw.status = item.redraw.done ? 'done' : 'failed';
+        // (The preview first, the status last: the book said "done" while its preview was still being made, and a
+        // "draw again" pressed in that moment was dropped from the queue with this pass. QA #100.)
+        const preview = await (await books.renderPage(bookData(design), 0, 600)).png().toBuffer();
+        if (item.redraw !== pass) continue; // (queued again meanwhile: drawn from the start, not dropped)
+        store.writeDesignFile(design.id, 'book-preview.png', preview);
+        // Nothing painted by this redraw (the key refused, the service down): "failed", even with the preview's cover
+        // there. It read «خلص (١ من ١٢ صفحة)», and the customer was sent a "new proof" in which nothing had changed
+        // (QA #101).
+        const drawn = item.redraw.drawn || 0;
+        item.redraw.status = item.redraw.done && (drawn || !item.redraw.failed.length) ? 'done' : 'failed';
         delete item.redraw.claim;
         item.redraw.finishedAt = new Date().toISOString();
-        store.writeDesignFile(design.id, 'book-preview.png', await (await books.renderPage(bookData(design), 0, 600)).png().toBuffer());
-        design.version = (design.version || 0) + 1;
+        if (drawn) design.version = (design.version || 0) + 1; // (the book the customer approved is unchanged otherwise)
         // The pages changed after the customer approved them: they approve the redrawn book before it is printed.
-        if (item.approval && item.redraw.done && !['printing', 'printed', 'shipped'].includes(item.status)) {
+        if (item.approval && drawn && !['printing', 'printed', 'shipped'].includes(item.status)) {
           item.status = 'awaiting_approval';
           item.history.push({ status: item.status, at: new Date().toISOString() });
           newProofLink(item);
@@ -3752,6 +3861,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     for (const order of store.listOrders()) {
       for (const item of order.items) {
         const r = item.redraw;
+        if (item.kind === 'book' && r && r.status === 'payment' && !waitsForPayment(order) && !order.cancelled) { queueRedraw(order, item); continue; }
         if (item.kind !== 'book' || !r || !['queued', 'running', 'waiting'].includes(r.status) || redrawQueue.includes(item.id)) continue;
         if (r.claim && r.claim.pid !== process.pid && Date.now() - r.claim.at < REDRAW_STALE) continue;
         redrawQueue.push(item.id);
@@ -4319,7 +4429,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (e && e.phones.size < 8) e.phones.add(phone);
   }
   /** Why a real coupon can't be used on a cart as it is now; a change to the cart can make it usable. */
-  const CART_COUPON_REASONS = ['couponMinOrder', 'couponNoItems', 'couponNoDiscount', 'couponShipFree'];
+  const CART_COUPON_REASONS = ['couponMinOrder', 'couponNoItems', 'couponNoDiscount', 'couponShipFree', 'couponCostsMore'];
   app.post('/api/cart/quote', express.json({ limit: '20kb' }), (req, res) => {
     // Coupon codes that don't work count per visitor (codes can't be guessed by trying thousands);
     // a working code re-checked on every cart visit doesn't.
@@ -4387,7 +4497,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const me = typed && currentCustomer(req);
       const phone = typed && ((me && normalizeEgyptMobile(me.phone || '') === typed) || phoneCheckAllowed(req.ip, typed)) ? typed : null;
       const found = findCoupon(code);
-      const r = coupons.apply(found, { lines, orders: store.listOrders(), ...(phone ? { phone } : {}), shipping: lines.length ? shippingFor(subtotal) : 0 });
+      const r = coupons.apply(found, { lines, orders: store.listOrders(), ...(phone ? { phone } : {}), shipping: lines.length ? shippingFor(subtotal) : 0, shippingAfter: (d) => (lines.length ? shippingFor(round2(subtotal - d)) : 0) });
       // (The code as the shop keeps it: "SALE50" typed is the coupon SALE-50.)
       if (r.ok) coupon = { code: (found && found.code) || code, discount: r.discount, freeShipping: r.freeShipping };
       else {
@@ -4752,7 +4862,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const lines = designs.map((d, i) => couponLine(d, items[i].price));
     let applied = null;
     if (code) {
-      const r = coupons.apply(findCoupon(code), { lines, orders: store.listOrders(), phone: c.phone, shipping: shippingFor(subtotal) });
+      const r = coupons.apply(findCoupon(code), { lines, orders: store.listOrders(), phone: c.phone, shipping: shippingFor(subtotal), shippingAfter: (d) => shippingFor(round2(subtotal - d)) });
       if (!r.ok) throw new HttpError(409, r.reason, r.params || {});
     }
     // Best value wins (owner, 26 Nov): the typed code, or an automatic coupon that saves more (one per order).
@@ -4803,7 +4913,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // Cash on delivery (the preview): collected by the courier. Paying in advance (launch, QA #24 / #30): the way the
       // customer chose, waiting for the money, with where to send it as it was when they ordered; printing waits.
       payment,
-      ...(credit ? { creditUsed: credit } : {}),
+      // (`creditFrom`: the wallet it came from, the account's own mobile, not the delivery one: it goes back there. #98)
+      ...(credit ? { creditUsed: credit, creditFrom: walletKey(me && me.phone) } : {}),
       ...(orderKey ? { orderKey } : {}),
       // The order page's secret key: only the customer's links (email, cart, account) carry it.
       linkKey: crypto.randomBytes(16).toString('base64url'),
@@ -4814,7 +4925,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const key = walletKey(me && me.phone);
         const w = key && (db.wallets || {})[key];
         if (!w || w.balance + 0.004 < credit) throw new HttpError(409, 'priceChanged', { total });
-        walletMove(db, me.phone, -credit, 'spent');
+        // (With the order's number, taken under this same lock: «اتخصم من الطلب رقم …».)
+        walletMove(db, me.phone, -credit, 'spent', { orderNo: `POD-${db.nextOrderNumber}` });
       }
       // Checked again under the lock with the latest data: another copy may have just ordered one of these.
       for (const d of designs) {
@@ -4850,8 +4962,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     rememberOrderHere(req, res, order);
     res.status(201).json(customerOrder(order, payFor(order)));
-    // Books: the AI redraws every page with the child, in the background.
-    for (const item of order.items) if (item.kind === 'book') queueRedraw(order, item);
+    // Books: the AI redraws every page with the child, in the background, once the order is paid (Management, 30 Nov:
+    // the cover is drawn for everyone, the pages after payment; #100). Paid on the spot (credit) or cash on delivery:
+    // now.
+    bookRedraws(order);
     // Tell the shop and the customer, after answering: sending never holds up or fails an order.
     // The shop's alerts have an hourly budget for the whole shop; the customer's confirmation is always
     // sent, with a limit per email address (nobody can use the shop to flood someone's inbox).
@@ -5007,7 +5121,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    * the credit taken off at checkout stay hidden, in every payment mode. No code (OTP) is sent yet, so no account is
    * confirmed; the shop still sees and uses the credit from the dashboard.
    */
-  const phoneConfirmed = (me) => !!(me && me.phone && me.phoneConfirmedAt);
+  // (Confirmed for that very number: `phoneConfirmedFor` is the mobile the code was sent to. An account that changes
+  // its mobile is unconfirmed again until the new number gets its own code; it saw, and could spend, the credit of
+  // whatever number it typed. #98)
+  const phoneConfirmed = (me) => !!(me && me.phone && me.phoneConfirmedAt && me.phoneConfirmedFor && walletKey(me.phoneConfirmedFor) === walletKey(me.phone));
+  /** The wallet an order's used credit goes back to: the one it was taken from (orders before #98: the delivery mobile). */
+  const creditHome = (o) => o.creditFrom || (o.customer && o.customer.phone);
   /** The credit a signed-in customer's wallet takes off this total (paying in advance, a confirmed mobile), or 0. */
   function creditFor(req, total) {
     if (!PAYMENT.prepayOnly || !(total > 0)) return 0;
@@ -5023,7 +5142,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   const exactMoney = (v, { signed = false } = {}) => {
     if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) <= 1e6 && round2(v) === v ? v : NaN;
-    // (The dashboard's one rule for a comma: "1,250" is 1,250 and "1,5" is 1.50. QA #76.)
+    // (The dashboard's one rule for a comma: "1,250" is 1,250. "1,5" is 1.50 on the screen, which asks «قصدك ١٫٥٠
+    // ج.م.؟» and sends the answer as a plain number: as text here it is one nobody was asked about, and refused. QA #76.)
+    if (commaAsDecimal(v, { signed })) return NaN;
     const x = amountText(String(v == null ? '' : v), { signed });
     return x !== null && (signed ? /^-?\d{1,7}(\.\d{1,2})?$/ : /^\d{1,7}(\.\d{1,2})?$/).test(x) ? Number(x) : NaN;
   };
@@ -5059,6 +5180,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (o.delivery) o.delivery = { ...o.delivery, ...deliveryFor(o.delivery.speed, now), ...(o.delivery.sampleDays ? { sampleDays: o.delivery.sampleDays } : {}), fromPayment: true };
       const extra = round2(got - due);
       if (extra > 0) walletMove(store.db, o.customer && o.customer.phone, extra, 'overpaid', { orderNo: o.number });
+      paidNow(o.id);
       return { status: 'paid', extra: extra > 0 ? extra : 0 };
     }
     p.status = 'partial';
@@ -5085,7 +5207,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const dir = path.join(dataDir, 'payproofs', o.id);
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, `${n}.jpg`), jpg);
-      o.payment.proofs.push({ n, at: new Date().toISOString() });
+      o.payment.proofs.push({ n, at: new Date().toISOString(), hash: crypto.createHash('sha256').update(jpg).digest('hex') });
       o.payment.notFound = null;
       if (o.payment.status === 'awaiting') o.payment.status = 'checking';
       order = o;
@@ -5093,7 +5215,53 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Management is told a transfer waits, like a new order (owner, 28 Nov).
     notify.transferWaiting(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] transfer', e.message));
     res.json(customerOrder(order, payFor(order)));
+    // Read in the background, for the team's payment box (#103, 3c; Management's yes, 30 Nov). It never confirms
+    // anything: the team still confirms that the money arrived (Finance), and more than 5% over waits for Management.
+    readShot(order.id, n, jpg).catch((e) => console.warn('[transfer read]', e.message));
   }));
+  /**
+   * A transfer screenshot, read by the AI: what is written in it and what to look at (the amount against what is
+   * due, a number that isn't ours, a date before the order, the same receipt on another order, an edited look). Kept
+   * on the screenshot (`shotRead`: hidden from people who don't see amounts); the same picture is read once.
+   */
+  async function readShot(orderId, n, jpg) {
+    if (!transferReader.enabled()) return;
+    const hash = crypto.createHash('sha256').update(jpg).digest('hex');
+    const cached = (store.db.shotReads || {})[hash];
+    let raw = cached && cached.raw;
+    let failed = null;
+    if (!raw) {
+      if (limiter.hit('shotReadAll:*', LIMITS.shotReadAll) || !takeShopBudget('shotRead', LIMITS.shotReadAll[0].max)) failed = 'limit';
+      else {
+        try {
+          raw = await transferReader.read(jpg);
+        } catch (e) {
+          failed = e.kind || 'failed';
+        }
+      }
+    }
+    store.mutate((db) => {
+      const o = db.orders && store.getOrder(orderId);
+      const shot = o && o.payment && (o.payment.proofs || []).find((x) => x.n === n);
+      if (!shot) return;
+      if (!raw) { shot.shotRead = { error: failed, at: new Date().toISOString() }; return; }
+      if (!cached) {
+        db.shotReads ||= {};
+        db.shotReads[hash] = { raw, at: new Date().toISOString() };
+        // (The latest 2,000 kept.)
+        const all = Object.entries(db.shotReads).sort((x, y) => (x[1].at < y[1].at ? -1 : 1));
+        for (const [k] of all.slice(0, Math.max(0, all.length - 2000))) delete db.shotReads[k];
+      }
+      const st = paySettings();
+      const others = [];
+      for (const x of store.listOrders()) {
+        if (x.id === o.id || !x.payment) continue;
+        for (const pr of x.payment.proofs || []) others.push({ orderNumber: x.number, reference: pr.shotRead && pr.shotRead.reference, hash: pr.hash });
+      }
+      const checked = transferReader.check(raw, { due: Number(o.payment.amount) || 0, orderAt: o.createdAt, shopTo: [st.wallet, st.instapay].filter(Boolean), others, hash, today: accounting.localDay(new Date().toISOString()) });
+      shot.shotRead = { ...checked, lines: { en: transferReader.messages(checked, 'en'), ar: transferReader.messages(checked, 'ar') }, at: new Date().toISOString() };
+    });
+  }
   // ---------- Get help: the customer's problem reports (owner's option B, 29 Nov) ----------
   const problemText = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max);
   const problemOf = (o, pid) => {
@@ -5183,11 +5351,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...publicProblem(o, p, null),
       photos: (p.photos || []).map((ph) => ({ n: ph.n, at: ph.at, url: `/api/admin/orders/${o.id}/problems/${p.id}/photos/${ph.n}` })),
       notes: (p.notes || []).map((x) => ({ at: x.at, by: x.by === 'customer' ? 'customer' : 'shop', ...(x.byName ? { byName: x.byName } : {}), text: x.text })),
-      history: (p.history || []).map((x) => ({ status: x.status, at: x.at, ...(x.by ? { by: x.by } : {}), ...(x.resolution ? { resolution: x.resolution } : {}) })),
+      history: (p.history || []).map((x) => ({ status: x.status, at: x.at, ...(x.by ? { by: x.by } : {}), ...(x.resolution ? { resolution: x.resolution } : {}), ...(x.reason ? { reason: x.reason } : {}), ...(x.note ? { note: x.note } : {}) })),
       orderId: o.id, orderNo: o.number,
       customer: { name: (o.customer && o.customer.name) || '', phone: (o.customer && o.customer.phone) || '' },
       deliveredAt: (o.shipment && o.shipment.deliveredAt) || null,
       withinDays: h.open,
+      // (A refund needs a paid order: said on the report itself, also when it is about the whole order. QA #104.)
+      orderPaid: Boolean(o.payment && o.payment.status === 'paid'),
       item: idx >= 0 ? adminItem(o, o.items[idx], idx) : null,
     };
   };
@@ -5207,6 +5377,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.set('Cache-Control', 'private, max-age=3600');
     res.sendFile(problemPhoto(order.id, p.id, n));
   });
+  // Closing a report with nothing done asks why (owner, 30 Nov: issue #90): one of these, with a note for "something else".
+  const PROBLEM_CLOSE_WHY = {
+    whatsapp: { en: 'Sorted out on WhatsApp', ar: 'اتحلت على واتساب' },
+    customerOk: { en: 'The customer said it is fine', ar: 'العميل قال خلاص' },
+    notOurs: { en: 'Not a printing or shop fault', ar: 'مش من الطباعة ولا من عندنا' },
+    other: { en: 'Something else', ar: 'حاجة تانية' },
+  };
   app.patch('/api/admin/orders/:orderId/problems/:pid', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '4kb' }), (req, res) => {
     const b = req.body || {};
     const order = orderFor(req);
@@ -5215,7 +5392,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (b.resolution !== undefined && !PROBLEM_ENDS.includes(b.resolution)) throw new HttpError(400, 'badStatus', { list: PROBLEM_ENDS.join(', ') });
     const reply = problemText(b.reply, 1000);
     if (b.status === undefined && !reply) throw new HttpError(400, 'problemNote');
+    // How it ends: closed with nothing done needs its reason (issue #90); "refunded" and "made again" must be true (QA #89).
+    const end = b.status === 'solved' ? (b.resolution || 'none') : null;
+    const why = end === 'none' && typeof b.reason === 'string' ? b.reason : '';
+    const whyNote = end === 'none' ? problemText(b.note, 500) : '';
+    if (end === 'none') {
+      if (!Object.prototype.hasOwnProperty.call(PROBLEM_CLOSE_WHY, why)) throw new HttpError(400, 'problemCloseWhy');
+      if (why === 'other' && !whyNote) throw new HttpError(400, 'problemCloseNote');
+    }
+    // (A refund is for those who handle payments, as the dashboard's «رجّع فلوس» is.)
+    if (end === 'refunded' && !(req.adminWho && req.adminWho.perms && req.adminWho.perms.has('payments'))) throw new HttpError(403, 'noPermission');
     let out;
+    let told = null;
     let saidEn = '';
     let saidAr = '';
     store.mutate(() => {
@@ -5223,17 +5411,35 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const p = problemOf(o, req.params.pid);
       const now = new Date().toISOString();
       const who = whoName(req);
-      if (reply) p.notes = [...(p.notes || []), { at: now, by: 'shop', byName: who, text: reply }].slice(-30);
-      if (b.status && (b.status !== p.status || (b.status === 'solved' && (b.resolution || 'none') !== p.resolution))) {
-        p.status = b.status;
-        p.resolution = b.status === 'solved' ? (b.resolution || 'none') : null;
-        p.history = [...(p.history || []), { status: p.status, at: now, by: who, ...(p.resolution ? { resolution: p.resolution } : {}) }].slice(-30);
+      const changes = Boolean(b.status && (b.status !== p.status || (b.status === 'solved' && end !== p.resolution)));
+      if (changes && end === 'refunded' && !(refundedOf(o) > 0)) throw new HttpError(409, 'problemRefundFirst');
+      if (changes && end === 'remade') {
+        // (Sent back to be made after the report came: a new piece after delivery, `again`, or simply made again before it.)
+        const it = p.itemId ? o.items.find((i) => i.id === p.itemId) : null;
+        const since = (at) => Boolean(at) && String(at) >= String(p.at);
+        if (!it || !((it.again && since(it.again.at)) || (it.history || []).some((h) => (h.status === 'queued' || h.status === 'printing') && since(h.at)))) throw new HttpError(409, 'problemRemakeFirst');
       }
-      saidEn = `#${o.number}: ${p.status === 'solved' ? `solved (${p.resolution})` : p.status}${reply ? ', replied' : ''}`;
-      saidAr = `\u2066#${o.number}\u2069: ${p.status === 'solved' ? `اتحلت (${{ remade: 'هتتعمل تاني', refunded: 'اترجعت الفلوس', none: 'مفيش حاجة تتعمل' }[p.resolution]})` : p.status === 'looking' ? 'بنراجعها' : 'جديدة'}${reply ? '، واترد عليها' : ''}`;
+      if (reply) p.notes = [...(p.notes || []), { at: now, by: 'shop', byName: who, text: reply }].slice(-30);
+      let closed = '';
+      if (changes) {
+        p.status = b.status;
+        p.resolution = b.status === 'solved' ? end : null;
+        p.history = [...(p.history || []), { status: p.status, at: now, by: who, ...(p.resolution ? { resolution: p.resolution } : {}), ...(end === 'none' ? { reason: why, ...(whyNote ? { note: whyNote } : {}) } : {}) }].slice(-30);
+        if (end === 'none') closed = why;
+      }
+      const whyEn = closed ? `: ${PROBLEM_CLOSE_WHY[closed].en}${whyNote ? ` (${whyNote})` : ''}` : '';
+      const whyAr = closed ? `: ${PROBLEM_CLOSE_WHY[closed].ar}${whyNote ? ` (${whyNote})` : ''}` : '';
+      // (What the customer is told by email: the reply, and the report's new state. Owner, 29 Nov: QA #80 point 2.)
+      told = { order: o, reply, status: changes ? p.status : '', resolution: changes ? p.resolution : null, itemId: p.itemId || null };
+      saidEn = `#${o.number}: ${closed ? `closed without action${whyEn}` : p.status === 'solved' ? `solved (${p.resolution})` : p.status}${reply ? ', replied' : ''}`;
+      saidAr = `\u2066#${o.number}\u2069: ${closed ? `اتقفلت من غير إجراء${whyAr}` : p.status === 'solved' ? `اتحلت (${{ remade: 'هتتعمل تاني', refunded: 'اترجعت الفلوس', none: 'مفيش حاجة تتعمل' }[p.resolution]})` : p.status === 'looking' ? 'بنراجعها' : 'جديدة'}${reply ? '، واترد عليها' : ''}`;
       out = adminProblem(o, p, req);
     });
     res.locals.summary = enAr(`Customer problem ${saidEn}`, `مشكلة عميل ${saidAr}`);
+    if (told && (told.reply || told.status) && typeof notify.problemAnswered === 'function') {
+      notify.problemAnswered(forCustomer(told.order), { reply: told.reply, status: told.status, resolution: told.resolution, item: told.itemId ? told.order.items.find((i) => i.id === told.itemId) : null }, { origin: linkBase(req) })
+        .catch((e) => console.warn('[notify] problem answered', e.message));
+    }
     res.json(out);
   });
   app.get('/api/admin/orders/:orderId/proofs/:n', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
@@ -5340,6 +5546,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ payment: order.payment });
   });
   /** Unpaid orders whose hold has ended cancel themselves; a part payment becomes credit (owner, 28 Nov). */
+  /** A cancelled order's gifts from stock never left: back to stock (by hand or when the payment hold ends). */
+  function extrasBack(db, o) {
+    for (const ex of o.extras || []) {
+      const mv = ex.moveId && (db.stockMoves || []).find((x) => x.id === ex.moveId && !x.undone);
+      if (mv) stock.undoMove(db, mv, o.cancelled.at);
+    }
+  }
   function expireUnpaid() {
     const now = Date.now();
     const due = store.listOrders().filter((o) => isPrepaid(o) && !o.cancelled && o.payment.status !== 'paid' && o.payment.dueAt && Date.parse(o.payment.dueAt) < now);
@@ -5355,10 +5568,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // (Its pieces go back on the shelf: QA #46, #50.)
         const back = stockBack(db, o);
         if (back.length) o.cancelled.restocked = back;
+        // (And the gifts packed with it, as a cancel by hand does: they stayed out of stock, counted as used. QA #95.)
+        extrasBack(db, o);
         const part = receivedOf(o);
         if (part > 0) { walletMove(db, o.customer && o.customer.phone, part, 'partNotCompleted', { orderNo: o.number }); o.payment.toCredit = part; }
         // (Credit it used goes back to the wallet it came from.)
-        if (o.creditUsed > 0) { walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'creditBack', { orderNo: o.number }); o.cancelled.creditBack = o.creditUsed; }
+        if (o.creditUsed > 0) { walletMove(db, creditHome(o), o.creditUsed, 'creditBack', { orderNo: o.number }); o.cancelled.creditBack = o.creditUsed; }
       }
     });
     // The customer is told, by email when they gave one (QA #61).
@@ -5459,6 +5674,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return { design: copy, token, listKey };
   }
   /** What the cart keeps for a design (the same as the editor and book page put there). */
+  /**
+   * Several packs of one item (300 cards + 100 cards): the label a line shows says them all, "400 cards". It said the
+   * first pack's, "100 cards", wherever only the label is shown (QA #105). null: one pack, or not packs.
+   */
+  const packsLabel = (d) => {
+    const lines = (Array.isArray(d.quantities) ? d.quantities : []).filter((l) => l && Number(l.qty) > 0);
+    if (!lines.length || !lines.every((l) => l.size && l.size.pack && Number(l.size.copies) > 0)) return null;
+    const first = lines[0].size;
+    const total = lines.reduce((n, l) => n + Number(l.qty) * Number(l.size.copies), 0);
+    if (total === Number(first.copies) || !first.label || typeof first.label !== 'object') return null;
+    const swap = (v) => (typeof v === 'string' && v.includes(String(first.copies)) ? v.replace(String(first.copies), String(total)) : null);
+    const label = { en: swap(first.label.en), ar: swap(first.label.ar) };
+    return label.en && label.ar ? label : null;
+  };
   const cartEntry = (d, token, listKey = null) => ({
     designId: d.id,
     ...(d.kind === 'book' ? { bookId: d.bookId, editToken: token } : {}),
@@ -5469,7 +5698,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     productId: d.productId,
     productName: d.productName,
     colorName: d.color.name,
-    sizeLabel: d.size.label,
+    sizeLabel: packsLabel(d) || d.size.label,
     sides: d.kind === 'blank' ? [] : d.sides.map((sd) => sd.name),
     price: d.price,
     // (A photo set's prints are of different sizes and prices: no "price each" in the cart.)
@@ -6035,7 +6264,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         if (it.status !== 'shipped') { it.status = 'shipped'; it.history.push({ status: 'shipped', at: now }); }
         if (!it.again.shippedAt) { it.again.shippedAt = now; told = true; }
         if ('courier' in b) it.again.courier = text(b.courier, 60);
-        if ('trackingNumber' in b) it.again.trackingNumber = text(b.trackingNumber, 80);
+        // (Latin digits, as the order's own shipment keeps them: couriers and the English email use them. QA #80.)
+        if ('trackingNumber' in b) it.again.trackingNumber = text(String(b.trackingNumber).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)), 80);
       } else if (b.delivered === true) {
         if (!it.again.shippedAt) throw new HttpError(409, 'againNotShipped');
         it.again.deliveredAt = it.again.deliveredAt || now;
@@ -6114,6 +6344,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const status = payStatusOf(req, order);
     order.payment = { ...(order.payment || { method: 'cod' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
     store.save();
+    if (status === 'paid') paidNow(order.id);
     return { payment: order.payment };
   };
   app.patch('/api/admin/orders/:orderId/payment', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
@@ -6149,14 +6380,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // ---------- Gifts from Management (owner's plan, 29 Nov; release 1: a copy of an item, a plain extra) ----------
   const GIFT_ITEM_KINDS = new Set(['product', 'blank']);
   const giftCopyable = (it) => !it.gift && !it.merge && GIFT_ITEM_KINDS.has(it.kind || 'product');
+  const giftInReview = (it) => it.status === 'review' || Boolean(it.review && it.review.needed && it.review.status === 'pending');
   const giftOrderFor = (req) => {
     const o = orderFor(req);
     if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
     return o;
   };
+  const GIFT_MOST = 20;
   const giftQty = (b, piece) => {
     const n = piece ? Number(b.qty) : stock.qtyOf(b.qty, { min: 0.001, max: 1e4 });
-    if (!(n > 0) || (piece && (!Number.isInteger(n) || n > 20))) throw new HttpError(400, 'badQty');
+    if (!(n > 0) || (piece && !Number.isInteger(n))) throw new HttpError(400, 'badQty');
+    // (21 was answered «اكتب كمية أكبر من صفر»: it says the most a gift takes. QA #99, G-10.)
+    if (piece && n > GIFT_MOST) throw new HttpError(400, 'giftQtyMost', { n: GIFT_MOST });
     return n;
   };
   const giftMessage = (b) => {
@@ -6187,6 +6422,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const src = order.items.find((x) => x.id === String(b.itemId || ''));
       if (!src) throw new HttpError(404, 'itemNotFound');
       if (!giftCopyable(src)) throw new HttpError(409, 'giftNotCopyable');
+      // An item still in Review (embroidery, a warned file, a sample first): no copy yet. The copy went straight to the
+      // print queue with the design as it was before Review fixed it, past the rule that warned jobs are looked at
+      // (#39). Once it is approved, the copy is made from the approved version (QA #88).
+      if (giftInReview(src)) throw new HttpError(409, 'giftInReview');
       const qty = giftQty(b, true);
       const d = store.getDesign(src.designId);
       if (!d || !fs.existsSync(store.designDir(d.id))) throw new HttpError(409, 'giftNotCopyable');
@@ -6269,6 +6508,25 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.locals.summary = enAr(`Took a gift off order #${order.number}`, `شال هدية من الطلب \u2066#${order.number}\u2069`);
     res.json({ ok: true, removed: gone.id });
   });
+  // The words on a gift's card, put right after it was added (a typo, a name): until the order ships. The card was
+  // readable in a tooltip only and could not be changed without taking the gift off (QA #99, G-9).
+  app.patch('/api/admin/orders/:orderId/gifts/:id', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const order = giftOrderFor(req);
+    const message = giftMessage(req.body || {});
+    let saved;
+    let g;
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
+      g = o.items.find((x) => x.id === req.params.id && x.gift) || (o.extras || []).find((x) => x.id === req.params.id && x.gift);
+      if (!g) throw new HttpError(404, 'notFound');
+      g.gift.message = message;
+      saved = o;
+    });
+    res.locals.summary = enAr(`Changed the card of a gift on order #${order.number}`, `غيّر كلام كارت هدية على الطلب \u2066#${order.number}\u2069`);
+    const row = adminOrderRows().find((x) => x.id === saved.id);
+    res.json({ gift: g.designId ? adminItem(saved, g, saved.items.indexOf(g)) : { ...g }, order: row });
+  });
   /** What a gift would cost: a copy at the item's costs (stock, typed), an extra at the price its next pieces cost. */
   app.get('/api/admin/gifts/estimate', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     const q = req.query || {};
@@ -6304,17 +6562,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // Paid (in part or all) with the customer's credit: that credit goes back to their wallet, not counted as money to
       // refund (QA #63).
       if (o.creditUsed > 0) {
-        walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'cancelBack', { orderNo: o.number });
+        walletMove(db, creditHome(o), o.creditUsed, 'cancelBack', { orderNo: o.number });
         o.cancelled.creditBack = o.creditUsed;
       }
       // (The pieces not made go back in stock; the made ones only when the person cancelling says so. QA #50.)
       const back = stockBack(db, o, { made: b.restockMade === true });
       if (back.length) o.cancelled.restocked = back;
-      // (Gifts packed with it never left: back to stock.)
-      for (const ex of o.extras || []) {
-        const mv = ex.moveId && (db.stockMoves || []).find((x) => x.id === ex.moveId && !x.undone);
-        if (mv) stock.undoMove(db, mv, o.cancelled.at);
-      }
+      extrasBack(db, o);
       order = o;
     });
     res.locals.summary = enAr(`Cancelled order #${order.number}: ${order.cancelled.reason}`, `لغى الطلب #${order.number}: ${order.cancelled.reason}`);
@@ -6327,6 +6581,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     store.mutate((db) => {
       const o = store.getOrder(order.id);
       if (!o.cancelled) throw new HttpError(409, 'orderNotCancelled');
+      // (A book whose child's photo was removed after the cancel can't be printed any more: QA #100.)
+      if (o.items.some((it) => it.kind === 'book' && (db.designs[it.designId] || {}).photoRemoved)) throw new HttpError(409, 'uncancelBookPhoto');
       // (Its coupon use was given back: brought back only while the coupon still has room for it. QA #50.)
       const cp = o.coupon && (db.coupons || []).find((x) => (o.coupon.id ? x.id === o.coupon.id : x.code === o.coupon.code));
       if (cp && cp.maxUses && coupons.usesOf(db.orders, cp) >= cp.maxUses) throw new HttpError(409, 'uncancelCoupon', { code: cp.code });
@@ -6343,10 +6599,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       // (The credit it gave back is taken again, while the wallet still has it: QA #63.)
       if (o.cancelled.creditBack > 0) {
-        const key = walletKey(o.customer && o.customer.phone);
+        const key = walletKey(creditHome(o));
         const w = key && (db.wallets || {})[key];
         if (!w || w.balance + 0.004 < o.cancelled.creditBack) throw new HttpError(409, 'uncancelCredit');
-        walletMove(db, o.customer.phone, -o.cancelled.creditBack, 'spent', { orderNo: o.number });
+        walletMove(db, creditHome(o), -o.cancelled.creditBack, 'spent', { orderNo: o.number });
       }
       o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].filter(Boolean).slice(-5);
       delete o.cancelled;
@@ -6645,6 +6901,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (typeof b.houseId === 'string') {
       const h = (store.db.printHouses || []).find((x) => x.id === b.houseId);
       if (h) bits.push(typed(h.name));
+      else if (b.houseId === 'none' && /\/product-houses\b/.test(req.originalUrl)) bits.push({ en: 'no printing house', ar: 'من غير مطبعة' });
+    }
+    // (A printing house for a group of products: which group.)
+    if (/\/group-houses\b/.test(req.originalUrl) && typeof b.category === 'string') {
+      const c = CATEGORIES.find((x) => x.id === b.category);
+      if (c) bits.unshift({ en: c.name.en, ar: c.name.ar });
     }
     // (The tracking number as it is saved: Arabic-Indic digits typed become 0-9.)
     const latin = (x) => x.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
@@ -6829,7 +7091,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       maxPhotos: catalog.MAX_PHOTOS,
       today: catalog.today(), // the shop's day: the earliest a pause can end
       mockup: { width: MOCKUP_WIDTH, height: MOCKUP_HEIGHT },
-      products: PRODUCTS.map(adminProduct),
+      // `costsSet`: for the list's «من غير تكاليف» (redesign stage 4, #67), only for people who see the accounts
+      // (Catalogue never sees costs, nor whether there are any).
+      products: req.adminWho.perms.has('accounts.view')
+        ? PRODUCTS.map((p) => ({ ...adminProduct(p), costsSet: Boolean(store.db.costs && store.db.costs[p.id]) }))
+        : PRODUCTS.map(adminProduct),
       log: (store.db.catalogLog || []).slice(-50).reverse(),
     });
   });
@@ -7193,14 +7459,32 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!a.bodyFile) return a.body;
     try { return JSON.parse(fs.readFileSync(path.join(approvalDir, a.bodyFile), 'utf8')); } catch (e) { return null; }
   };
+  /**
+   * A transfer waiting for Management (more than 5% over): what was typed, what the order costs and what would go to
+   * the customer's wallet beyond what is due, as things stand now (the Approvals screen's «المطلوب» and «المبلغ اللي وصل»).
+   */
+  const payFacts = (a) => {
+    if (a.action !== 'POST /api/admin/orders/:orderId/payments') return {};
+    const m = /\/orders\/([^/?#]+)\/payments/.exec(String(a.path || ''));
+    let o = null;
+    try { o = m ? store.getOrder(decodeURIComponent(m[1])) : null; } catch (e) { o = null; }
+    const amount = Number((bodyOf(a) || {}).amount);
+    if (!o || !o.payment || !(amount > 0)) return {};
+    const due = round2(Number(o.payment.amount) || 0);
+    const before = a.status === 'pending' ? receivedOf(o) : null;
+    return { pay: { amount: round2(amount), due, ...(before === null ? {} : { extra: Math.max(0, round2(before + amount - due)) }), order: o.number } };
+  };
   const approvalRow = (a) => ({
     id: a.id, at: a.at, by: a.by, roles: a.roles, action: a.action, label: a.label || null, summary: a.summary,
     details: a.file ? { bytes: a.bytes, type: a.contentType || null } : roles.shortBody(bodyOf(a)),
+    // (Ready designs: every design a waiting request covers, for the «تعديل مستني» tag on its tile; `details` cuts lists to 30.)
+    ...(a.action === 'PATCH /api/admin/library' && Array.isArray((bodyOf(a) || {}).ids) ? { ids: bodyOf(a).ids.slice(0, 2000).map(String) } : {}),
     // A picture waiting: a small copy to look at (the full one is applied as sent).
     ...(a.thumb && a.status !== 'approved' ? (() => {
       try { return { thumb: `data:image/webp;base64,${fs.readFileSync(path.join(approvalDir, a.thumb)).toString('base64')}` }; } catch (e) { return {}; }
     })() : {}),
     changes: changesOf(a),
+    ...payFacts(a),
     ...(picsOf(a).length ? { pics: picsOf(a) } : {}),
     ...(changedSince(a) ? { changedSince: true } : {}),
     method: a.method, path: a.path, status: a.status === 'withdrawn' ? 'cancelled' : a.status,
@@ -7566,6 +7850,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const o = store.getOrder(id) || (store.findItem(id) || {}).order;
       return o ? (ar ? `\u2066#${o.number}\u2069` : `#${o.number}`) : '';
     };
+    // A transfer more than 5% over what is due, waiting for Management: how much, for which order («سجّل دفعة: ٣٥٠ ج.م.
+    // للطلب POD-1015»; the order number left to right, with no «#»: the approved redesign, #67 stage 5).
+    if (key === 'POST /api/admin/orders/:orderId/payments') {
+      const o = store.getOrder(p.orderId);
+      const amount = paidAmount(b.amount);
+      if (!o || !amount) return enAr('', '');
+      return enAr(`${moneyIn(amount, 'en')} for ${o.number}`, `${moneyIn(amount, 'ar')} للطلب \u2066${o.number}\u2069`);
+    }
     // The finance panel: who and how much, as the list of approvals shows it.
     if (key === 'POST /api/admin/bills' || key === 'POST /api/admin/supplier-payments' || key === 'POST /api/admin/supplier-returns') {
       const party = finance.partyOf(store.db, String(b.partyId || ''));
@@ -8878,11 +9170,26 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       out.payables = { overdue: finance.round2(overdue), dueSoon: finance.round2(dueSoon) };
     }
     if (has('stock')) counts.lowStock = stock.lowStock(store.db).length;
-    // Customers' problem reports (Get help): new ones, and all still open.
+    // Customers' problem reports (Get help): new ones, all still open (Today's card and the menu's badge: issue #90), and
+    // how many of the open ones have waited more than a working day with no reply from us on the report. A working
+    // day is Sunday to Thursday in Cairo (as deliveries count them): sent on one, the same hour of the next one has
+    // passed; sent on a Friday or a Saturday, the whole of the next working day has.
     if (has('orders.view')) {
       const all = store.listOrders().flatMap((o) => o.problems || []);
+      const open = all.filter((p) => p.status !== 'solved');
+      const wallFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+      const wall = (d) => { const x = Object.fromEntries(wallFmt.formatToParts(new Date(d)).map((q) => [q.type, q.value])); return `${x.year}-${x.month}-${x.day}T${x.hour}:${x.minute}:${x.second}`; };
+      const nowWall = wall(Date.now());
+      const overADay = (at) => {
+        if (!at || Number.isNaN(Date.parse(at))) return false;
+        const sent = wall(at);
+        const weekday = new Date(`${sent.slice(0, 10)}T12:00:00Z`).getUTCDay();
+        const next = businessDaysAfter(at, 1);
+        return weekday === 5 || weekday === 6 ? nowWall.slice(0, 10) > next : nowWall > `${next}T${sent.slice(11)}`;
+      };
       counts.problemsNew = all.filter((p) => p.status === 'new').length;
-      counts.problemsOpen = all.filter((p) => p.status !== 'solved').length;
+      counts.problemsOpen = open.length;
+      counts.problemsLate = open.filter((p) => !(p.notes || []).some((x) => x.by === 'shop') && overADay(p.at)).length;
     }
     // (Only once the cash book has started: opening Today doesn't start it.)
     if (has('cash') && store.db.finSettings && store.db.finSettings.startDate) out.cashNow = finance.round2(finance.placeBalances(store.db, finance.cashMoves(store.db, finStart())).reduce((n, x) => n + x.balance, 0));
@@ -9004,12 +9311,26 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
 
   // Redraw a book's pages again (after fixing the AI key, or if the shop wants a fresh try).
-  app.post('/api/admin/items/:itemId/redraw', requireAdmin, (req, res) => {
+  // { only: 'failed' }: the pages that stayed as the preview are tried again (the work team may: a few images the
+  // book was meant to have). Without it every page is painted again, the cover too: 12 to 14 paid images and the
+  // customer approves the book again, so that is Management's (QA #100: it was one tap for anyone).
+  // Never once printing has started: the pages swapped under the printer, the PDF was refused and the job stuck.
+  app.post('/api/admin/items/:itemId/redraw', requireAdmin, express.json({ limit: '1kb' }), (req, res) => {
     const found = store.findItem(req.params.itemId);
     if (!found || found.item.kind !== 'book') throw new HttpError(404, 'itemNotFound');
+    const { order, item } = found;
+    const failedOnly = (req.body || {}).only === 'failed';
+    if (!failedOnly && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'redrawAllOwner');
+    if (order.cancelled) throw new HttpError(409, 'orderCancelled');
+    if (['printing', 'printed', 'shipped'].includes(item.status)) throw new HttpError(409, 'redrawStarted');
+    if (item.redraw && ['queued', 'running', 'waiting'].includes(item.redraw.status)) throw new HttpError(409, 'redrawRunning');
+    if (failedOnly && !(item.redraw && (item.redraw.failed || []).length)) throw new HttpError(409, 'redrawNoneFailed');
     if (!cartoon.enabled()) throw new HttpError(400, 'aiOff');
-    queueRedraw(found.order, found.item, { force: true });
-    res.json({ ok: true, redraw: found.item.redraw });
+    queueRedraw(order, item, failedOnly ? { retry: true } : { force: true });
+    res.locals.summary = failedOnly
+      ? enAr(`Tried the pages kept as preview again, order #${order.number}`, `جرّب تاني الصفحات اللي فضلت زي المعاينة، الطلب \u2066#${order.number}\u2069`)
+      : enAr(`Drew every page of a book again, order #${order.number}`, `رسم كل صفحات كتاب من جديد، الطلب \u2066#${order.number}\u2069`);
+    res.json({ ok: true, redraw: item.redraw });
   });
   app.patch('/api/admin/items/:itemId', requireAdmin, express.json(), (req, res) => {
     const { status, process: method } = req.body || {};
@@ -9280,18 +9601,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (format === 'workshop-zip') {
       if (!lanternPack.hasPack(design.productId)) throw new HttpError(404, 'notFound');
       const sd = design.sides[0];
-      const target = store.designFile(designId, `workshop-pack-v${design.version || 0}.zip`);
+      // (Two lanterns in one order: each pack and its name files carry the piece's number in the order, or both ZIPs
+      // had one name and their files overwrote each other in the workshop's folder. QA #99.)
+      const packs = order ? order.items.filter((it) => lanternPack.hasPack(it.productId)) : [];
+      const piece = packs.length > 1 ? order.items.findIndex((it) => it.designId === designId) + 1 : 0;
+      const target = store.designFile(designId, `workshop-pack-v${design.version || 0}${piece ? `-p${piece}` : ''}.zip`);
       if (!fs.existsSync(target)) {
         const product = getProduct(design.productId);
         const color = (product && product.colors.find((c) => c.id === (design.color && design.color.id))) || design.color || null;
         const spec = laserSpec(sd, design);
         const zip = await lanternPack.orderPackZip(design.productId, {
           png: fs.readFileSync(store.designFile(designId, `${sd.id}-print.png`)), widthMm: spec.widthMm, heightMm: spec.heightMm, color,
-          order: { number: order ? order.number : 'design', names: designTexts(design) },
+          order: { number: order ? order.number : 'design', names: designTexts(design), ...(piece ? { piece } : {}) },
         });
         store.writeDesignFile(designId, path.basename(target), zip);
       }
-      return { path: target, name: `${order ? order.number : 'design'}-${design.productId}-workshop-pack.zip` };
+      return { path: target, name: `${order ? order.number : 'design'}${piece ? `-${piece}` : ''}-${design.productId}-workshop-pack.zip` };
     }
     if (format === 'dst' || format === 'stitches') {
       // Only the embroidered side has stitches (a printed back has print files).
@@ -9400,7 +9725,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           const data = bookData(design);
           const pages = books.printPages(data.book);
           const jpg = async (i) => (await books.renderPage(data, i, books.PRINT_PX)).jpeg({ quality: 92 }).toBuffer();
-          const spec = bookCover.coverSpec({ trimWmm: books.TRIM_IN * 25.4, trimHmm: books.TRIM_IN * 25.4, pages: Math.max(2, pages.length - 2), cover: design.size && design.size.id === 'hard' ? 'hard' : 'soft', rtl: false });
+          const spec = bookCover.coverSpec({ trimWmm: books.TRIM_IN * 25.4, trimHmm: books.TRIM_IN * 25.4, pages: Math.max(2, pages.length), /* (the inside file's pages: covers left out) */ cover: design.size && design.size.id === 'hard' ? 'hard' : 'soft', rtl: false });
           store.writeDesignFile(designId, 'book-cover.pdf', await bookCover.coverSpreadPdf({ front: await jpg(0), back: await jpg(data.book.pages.length - 1), title: '', label: `${order ? order.number + ' · ' : ''}${pickEn(design.productName)}`, pdfTitle: title }, spec));
         }
         return { path: cover, name: `${title}-cover-spread.pdf` };
@@ -9505,6 +9830,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const mine = orders.filter((o) => o.customerId === c.id || (c.phone && o.customer && o.customer.phone === c.phone));
         return {
           ...customers.publicCustomer(c),
+          // (Nobody proved the mobile is theirs yet: said next to the credit, which follows the number. #98)
+          phoneConfirmed: phoneConfirmed(c),
           orders: mine.length,
           spent: round2(mine.reduce((n, o) => n + (o.total || 0), 0)),
           lastOrder: mine.length ? mine[mine.length - 1].createdAt : null,
@@ -9965,6 +10292,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       db.bills ||= [];
       if (db.bills.length >= 50000) throw new HttpError(400, 'tooMany');
       const saved = { id: crypto.randomUUID(), partyId: p.id, ...bill, createdAt: now, ...whoStamp(req) };
+      // (Filled from a photo: the photo stays with the bill, shown on it and on the statement. #102.)
+      const read = typeof b.readId === 'string' && READ_ID.test(b.readId) ? (db.billReads || {})[b.readId] : null;
+      if (read && !read.billId) {
+        read.billId = saved.id;
+        saved.photo = { readId: b.readId, pages: (read.files || []).length };
+        if (read.etaUuid) saved.etaUuid = read.etaUuid;
+        // What the person set or changed against the read is remembered for this supplier's next bill (#103, 2a).
+        const got = billLearning.learn({ aliases: db.billAliases || {}, units: db.billUnits || {} }, { supplierId: p.id, draftLines: read.draftLines || [], savedLines: Array.isArray(b.lines) ? b.lines : [], materials: db.materials || [] });
+        if (got.learned.length) {
+          db.billAliases = got.aliases;
+          db.billUnits = got.units;
+        }
+      }
       db.bills.push(saved);
       // Lines naming a material: into stock at their price (first settling pieces used while there was none).
       for (const l of saved.lines) if (l.materialId) stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.price, date: saved.date, source: 'bill', billId: saved.id, partyId: p.id, at: now, id: crypto.randomUUID() });
@@ -10037,6 +10377,84 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     ? (lang === 'ar' ? `أول جرد ${arTo(placeName(m.placeId, 'ar'))}: فيها ${moneyIn(m.counted, 'ar')}` : `First count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')} in it`)
     : (lang === 'ar' ? `جرد ${placeName(m.placeId, 'ar')}: فيها ${moneyIn(m.counted, 'ar')}${m.amount ? `، ${m.amount < 0 ? 'عجز' : 'زيادة'} ${moneyIn(Math.abs(m.amount), 'ar')}` : '، مظبوطة'}` : `Count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')}${m.amount ? `, ${m.amount < 0 ? 'short' : 'over'} by ${moneyIn(Math.abs(m.amount), 'en')}` : ', matches'}`))
     : m.kind === 'transfer' ? `${lang === 'ar' ? 'تحويل' : 'Transfer'} ${moneyIn(m.amount, lang)}: ${placeName(m.from, lang)} ${lang === 'ar' ? '←' : '→'} ${placeName(m.to, lang)}` : `${m.kind === 'deposit' ? (lang === 'ar' ? 'إيداع' : 'Deposit') : (lang === 'ar' ? 'سحب' : 'Withdrawal')} ${moneyIn(Math.abs(m.amount), lang)}: ${placeName(m.placeId, lang)}${m.note ? ` (${m.note})` : ''}`);
+  // ---------- A bill read from its photo (#102, the owner's plan of 30 Nov) ----------
+  // The photo (or PDF) of a supplier's bill is read into a DRAFT that fills «فاتورة شراء جديدة»: nothing is saved here
+  // but the photo itself, kept privately and linked to the bill when a person saves it (see saveBill). The reading and
+  // every check on what was read are src/bill-reader.js.
+  const billPhotosDir = path.join(dataDir, 'bill-photos');
+  const READ_ID = /^[0-9a-f]{24}$/;
+  const billPhotoUrls = (readId, n) => Array.from({ length: n }, (_, i) => `/api/admin/bills/photos/${readId}/${i + 1}`);
+  app.post('/api/admin/bills/read', requireAdmin, express.json({ limit: '30mb' }), asyncRoute(async (req, res) => {
+    if (!billReader.enabled()) throw new HttpError(503, 'aiKey');
+    const sent = (req.body || {}).pages;
+    if (!Array.isArray(sent) || !sent.length || sent.length > billReader.MAX_PAGES) throw new HttpError(400, 'billPhotoBad');
+    const uploads = sent.map((p) => {
+      if (!p || typeof p.data !== 'string' || !/^[A-Za-z0-9+/=\s]+$/.test(p.data.slice(0, 2000))) throw new HttpError(400, 'billPhotoBad');
+      return { type: String(p.type || ''), data: Buffer.from(p.data, 'base64') };
+    });
+    // (A paid call each: so many an hour per person, and a cap for the day shared by every copy of the app.)
+    rateLimit(req, 'billRead', (req.adminWho && req.adminWho.id) || 'owner');
+    if (!takeShopBudget('billRead', LIMITS.billReadAll[0].max)) throw new HttpError(429, 'tooManyWait', { min: 60 });
+    const readId = crypto.randomBytes(12).toString('hex');
+    const dir = path.join(billPhotosDir, readId);
+    const drop = () => fs.rmSync(dir, { recursive: true, force: true });
+    let draft;
+    let out;
+    try {
+      out = await billReader.savePages(dir, uploads);
+      // (The same photo as a bill already saved: said as a duplicate.)
+      const known = new Map();
+      for (const r of Object.values(store.db.billReads || {})) if (r.billId) for (const h of r.hashes || []) known.set(h, { billId: r.billId });
+      const parties = finance.partiesOf(store.db);
+      const materials = store.db.materials || [];
+      // (What was learned from this shop's own corrections: a supplier's printed names and how its units convert. #103.)
+      const aliases = store.db.billAliases || {};
+      const units = store.db.billUnits || {};
+      const raw = await billReader.read({ pages: out.pages, context: billReader.contextFor({ parties, materials, aliases }) });
+      draft = billReader.check(raw, { parties, materials, bills: store.db.bills || [], today: finToday(), hashes: known, pageHashes: out.hashes, aliases, units });
+    } catch (e) {
+      drop();
+      if (e instanceof billReader.BillReadError) throw new HttpError(e.status, e.key);
+      throw e;
+    }
+    store.mutate((db) => {
+      db.billReads ||= {};
+      // (The lines as read, kept to learn from what the person changes before saving; the e-invoice's id, for duplicates.)
+      const eta = billReader.etaKey(draft.etaUuid);
+      db.billReads[readId] = { at: new Date().toISOString(), hashes: out.hashes, files: out.files, draftLines: draft.draftLines || [], ...(eta ? { etaUuid: eta } : {}), ...whoStamp(req) };
+    });
+    delete draft.draftLines;
+    res.locals.summary = enAr('Read a bill from its photo', 'قرا فاتورة بالصورة');
+    res.json({ readId, photos: billPhotoUrls(readId, out.files.length), draft });
+  }));
+  // The photo, for the people who record bills (never public: with the dashboard's sign-in only).
+  app.get('/api/admin/bills/photos/:readId/:n', requireAdmin, (req, res) => {
+    const r = READ_ID.test(req.params.readId) ? (store.db.billReads || {})[req.params.readId] : null;
+    const file = r && (r.files || [])[Number(req.params.n) - 1];
+    if (!file || !/^page-\d\.(jpg|pdf)$/.test(file)) throw new HttpError(404, 'notFound');
+    const full = path.join(billPhotosDir, req.params.readId, file);
+    if (!fs.existsSync(full)) throw new HttpError(404, 'notFound');
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' });
+    res.type(file.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg').send(fs.readFileSync(full));
+  });
+  // What the reader has learned for one supplier (its printed names, its units), and «شيل» for one of them.
+  app.get('/api/admin/parties/:id/bill-names', requireAdmin, (req, res) => {
+    const p = partyFor(req.params.id);
+    res.json(billLearning.listFor({ aliases: store.db.billAliases || {}, units: store.db.billUnits || {} }, p.id, store.db.materials || []));
+  });
+  app.post('/api/admin/parties/:id/bill-names/forget', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
+    const p = partyFor(req.params.id);
+    const b = req.body || {};
+    const out = store.mutate((db) => {
+      const got = billLearning.forget({ aliases: db.billAliases || {}, units: db.billUnits || {} }, b.kind === 'unit' ? { supplierId: p.id, kind: 'unit', materialId: String(b.materialId || ''), unit: String(b.unit || '') } : { supplierId: p.id, kind: 'alias', key: String(b.text || '') });
+      if (!got.forgotten) throw new HttpError(404, 'notFound');
+      db.billAliases = got.aliases;
+      db.billUnits = got.units;
+      return billLearning.listFor(got, p.id, db.materials || []);
+    });
+    res.locals.summary = enAr(`Removed a learned bill ${b.kind === 'unit' ? 'unit' : 'name'} for ${p.name}`, `شال ${b.kind === 'unit' ? 'وحدة' : 'اسم صنف'} متعلّم من فواتير ${p.name}`);
+    res.json(out);
+  });
   app.post('/api/admin/bills', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
     const r = saveBill(req);
     res.locals.summary = enAr(finSaid.bill(r, 'en'), finSaid.bill(r, 'ar'));
@@ -10342,6 +10760,39 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const houses = () => store.db.printHouses || [];
   const productHouses = () => store.db.productHouses || {};
   const findHouse = (id) => houses().find((h) => h.id === id) || null;
+  // A printing house per group of products (the product's category), with single products set apart (the approved
+  // dashboard redesign, #67: 11 choices in place of one per product). `groupHouses`: category id -> house id.
+  // `productHouses` holds the exceptions only: a product's own house, or NO_HOUSE ("this one goes nowhere, whatever
+  // its group says"). A product with no entry follows its group, so a new product does too.
+  const groupHouses = () => store.db.groupHouses || {};
+  const NO_HOUSE = 'none';
+  const houseOfProduct = (p) => {
+    const own = productHouses()[p.id];
+    if (own) return own === NO_HOUSE ? '' : own;
+    return groupHouses()[p.category] || '';
+  };
+  /** product id -> the house its jobs go to (products with none are left out). */
+  const effectiveHouses = () => Object.fromEntries(PRODUCTS.map((p) => [p.id, houseOfProduct(p)]).filter(([, h]) => h));
+  /**
+   * Once, for choices made before there were groups: a group whose products on sale were ALL set to the same house
+   * becomes that group's choice (and its products follow it), instead of showing as a group "not set" with every
+   * product an exception. Nothing changes about where any job goes.
+   */
+  function houseGroupsOnce() {
+    if (store.db.houseGroupsTidied) return;
+    store.mutate((db) => {
+      db.houseGroupsTidied = true;
+      const own = db.productHouses || {};
+      for (const c of CATEGORIES) {
+        if ((db.groupHouses || {})[c.id]) continue;
+        const onSale = PRODUCTS.filter((p) => p.category === c.id && p.status !== 'removed');
+        const first = onSale.length ? own[onSale[0].id] : '';
+        if (!first || first === NO_HOUSE || !onSale.every((p) => own[p.id] === first)) continue;
+        (db.groupHouses ||= {})[c.id] = first;
+        for (const p of PRODUCTS) if (p.category === c.id && own[p.id] === first) delete own[p.id];
+      }
+    });
+  }
   // Formats made once per item (not once per side).
   const ONCE = new Set(['workshop-zip', 'fold-pdf', 'book-cover', 'preview-pdf', 'book-pdf', 'booklet-pdf', 'booklet-imposed', 'source-pdf', 'proof', 'sheet-pdf', 'sheet-pdf-plain', 'repeat', 'dst', 'stitches', 'photos-zip', 'merge-pdf', 'merge-pdf-marks', 'merge-zip', 'merge-csv', 'merge-names-zip']);
   const SEND_FORMATS = new Set([...Object.keys(FORMATS), ...ONCE]);
@@ -10361,9 +10812,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   };
 
   app.get('/api/admin/houses', requireAdmin, (req, res) => {
+    houseGroupsOnce();
     res.json({
       houses: houses(),
       productHouses: productHouses(),
+      groupHouses: groupHouses(),
+      effective: effectiveHouses(),
       // Archived products only while a house is still set for them.
       products: adminProductList(new Set(Object.keys(productHouses()))),
       categories: CATEGORIES,
@@ -10403,19 +10857,51 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       else db.parties.push({ id: pid, kind: 'house', houseId: gone.id, name: gone.name, whatsapp: gone.whatsapp || '', email: gone.email || '' });
       db.printHouses = houses().filter((h) => h.id !== req.params.id);
       for (const [pid, hid] of Object.entries(productHouses())) if (hid === req.params.id) delete db.productHouses[pid];
+      for (const [cid, hid] of Object.entries(groupHouses())) if (hid === req.params.id) delete db.groupHouses[cid];
     });
     res.json({ ok: true });
   });
+  /**
+   * One product set apart from its group: `houseId` a house, 'none' (no printing house, whatever the group says), or
+   * empty to follow the group again. The group's own choice is never stored as an exception.
+   */
   app.put('/api/admin/product-houses', requireAdmin, express.json(), (req, res) => {
     const { productId, houseId } = req.body || {};
-    if (!getProduct(productId)) throw new HttpError(400, 'unknownProduct');
-    if (houseId && !findHouse(houseId)) throw new HttpError(404, 'houseNotFound');
+    const product = getProduct(productId);
+    if (!product) throw new HttpError(400, 'unknownProduct');
+    const none = houseId === NO_HOUSE;
+    if (houseId && !none && !findHouse(houseId)) throw new HttpError(404, 'houseNotFound');
     store.mutate((db) => {
       db.productHouses ||= {};
-      if (houseId) db.productHouses[productId] = houseId;
-      else delete db.productHouses[productId];
+      const group = (db.groupHouses || {})[product.category] || '';
+      if (!houseId || houseId === group || (none && !group)) delete db.productHouses[productId];
+      else db.productHouses[productId] = houseId;
     });
-    res.json({ productHouses: productHouses() });
+    res.json({ productHouses: productHouses(), groupHouses: groupHouses(), effective: effectiveHouses() });
+  });
+  /**
+   * The house of a whole group. Its exceptions stay as they are, except the ones that now say what the group says
+   * (they follow the group again): `dropped` lists them, so the page's Undo can put them back.
+   */
+  app.put('/api/admin/group-houses', requireAdmin, express.json(), (req, res) => {
+    const { category, houseId } = req.body || {};
+    if (typeof category !== 'string' || !CATEGORIES.some((c) => c.id === category)) throw new HttpError(400, 'unknownGroup');
+    if (houseId && !findHouse(houseId)) throw new HttpError(404, 'houseNotFound');
+    const dropped = store.mutate((db) => {
+      db.groupHouses ||= {};
+      db.productHouses ||= {};
+      if (houseId) db.groupHouses[category] = houseId;
+      else delete db.groupHouses[category];
+      const gone = [];
+      for (const p of PRODUCTS) {
+        const own = p.category === category ? db.productHouses[p.id] : '';
+        if (!own || !(own === houseId || (own === NO_HOUSE && !houseId))) continue;
+        gone.push({ productId: p.id, houseId: own });
+        delete db.productHouses[p.id];
+      }
+      return gone;
+    });
+    res.json({ productHouses: productHouses(), groupHouses: groupHouses(), effective: effectiveHouses(), dropped });
   });
 
   /** Send one item's files to a printing house by email or WhatsApp. */
@@ -10878,6 +11364,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.use(notFound);
 
   // ---------- Housekeeping ----------
+  const BOOK_CANCELLED_DAYS = 7;
   // Unordered designs (abandoned carts) and old share links are removed so
   // the disk cannot fill up. Ordered designs are kept.
   const runCleanup = () => {
@@ -10903,16 +11390,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           if (fs.statSync(file).mtimeMs < old) fs.rmSync(file, { force: true });
         }
       } catch (e) { /* no uploads yet */ }
-      // Children's photos in books: removed 30 days after the book was shipped.
+      // Children's photos in books: removed 30 days after the book was shipped, and 7 days after its order was
+      // cancelled (by hand, or by itself when it wasn't paid in time). A cancelled order kept the photo for ever: it
+      // is "ordered", so the clean-up of designs never ordered skipped it, and it never ships (QA #100). The parent
+      // is promised: 30 days after shipping, or 7 days if not ordered.
       const monthAgo = Date.now() - 30 * 864e5;
+      const weekAgo = Date.now() - BOOK_CANCELLED_DAYS * 864e5;
       const due = store.mutate((db) => {
         const ids = [];
         for (const order of db.orders) {
+          const cancelledAt = order.cancelled ? Date.parse(order.cancelled.at) : NaN;
           for (const item of order.items) {
-            if (item.kind !== 'book' || item.status !== 'shipped') continue;
-            const shipped = (item.history || []).find((h) => h.status === 'shipped');
+            if (item.kind !== 'book') continue;
             const design = db.designs[item.designId];
-            if (!design || design.photoRemoved || !shipped || Date.parse(shipped.at) > monthAgo) continue;
+            if (!design || design.photoRemoved) continue;
+            const shipped = item.status === 'shipped' ? (item.history || []).find((h) => h.status === 'shipped') : null;
+            const old = shipped ? Date.parse(shipped.at) <= monthAgo : cancelledAt <= weekAgo;
+            if (!old) continue;
             design.photoRemoved = true;
             ids.push(design.id);
           }
@@ -10927,7 +11421,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           if (/^(face.*|redraw-\d+\.jpg|book-.*\.(pdf|png))$/.test(f)) fs.rmSync(store.designFile(id, f), { force: true });
         }
       }
-      if (due.length) console.log(`[cleanup] removed the child's photo from ${due.length} shipped book(s)`);
+      if (due.length) console.log(`[cleanup] removed the child's photo from ${due.length} shipped or cancelled book(s)`);
+      // Bill photos read and never saved as a bill: removed after 7 days (one waiting for Management's approval stays).
+      try {
+        const waiting = new Set((store.db.approvals || []).filter((a) => ['pending', 'applying', 'failed'].includes(a.status) && a.body && a.body.readId).map((a) => a.body.readId));
+        const oldReads = Object.entries(store.db.billReads || {}).filter(([id, r]) => !r.billId && !waiting.has(id) && Date.parse(r.at) < Date.now() - 7 * 864e5).map(([id]) => id);
+        if (oldReads.length) {
+          store.mutate((db) => { for (const id of oldReads) delete db.billReads[id]; });
+          for (const id of oldReads) if (/^[0-9a-f]{24}$/.test(id)) fs.rmSync(path.join(dataDir, 'bill-photos', id), { recursive: true, force: true });
+        }
+      } catch (e) { console.warn('[cleanup] bill photos', e.message); }
       const goneViews = views.cleanup();
       if (goneViews) console.log(`[cleanup] removed ${goneViews} view-only link(s) not updated for 60 days`);
       return security.cleanup({ store, sharesDir });

@@ -229,10 +229,16 @@
       }
       /** The "Now:" line: what the order waits for while items are checked or wait for the customer's approval. */
       function nowText(o, step) {
+        // A piece being made again after delivery (Get help → "Make it again"): the line follows the new piece until
+        // it arrives, not "Delivered. Enjoy it!" (owner, 29 Nov: QA #80).
+        const again = (o.items || []).map((i) => i.again).find((a) => a && a.state !== 'delivered');
+        if (again) return t(again.state === 'shipped' ? 'track.now.againShipped' : again.state === 'ready' ? 'track.now.againReady' : 'track.now.againMaking');
         if (['placed', 'production'].includes(step) && o.status !== 'delivered') {
           const waiting = o.items.filter((i) => i.status === 'awaiting_approval').length;
           if (waiting) return waiting === 1 ? t('track.now.awaitingOne') : t('track.now.awaitingMany', { n: POD.num(waiting) });
-          if (o.items.some((i) => i.status === 'changes_requested')) return t('track.now.changes');
+          // (A kids' book can't be changed by the customer, so not "edit it yourself and send it again". QA #101.)
+          const toChange = o.items.filter((i) => i.status === 'changes_requested');
+          if (toChange.length) return t(toChange.every((i) => i.kind === 'book') ? 'track.now.changesBook' : 'track.now.changes');
           if (o.items.some((i) => i.status === 'review')) return t('track.now.review');
           // Nothing printed in it (plain glasses only): no "printing starts soon" (QA 28 Nov).
           if (step === 'placed' && o.items.length && o.items.every((i) => i.kind === 'blank')) return t('track.placed.hintStock');
@@ -286,18 +292,20 @@
         if (!REVIEW_STATES.includes(item.status)) return '';
         let body = '';
         if (item.status === 'review') {
-          body = `<p>${esc(t('item.reviewHint'))}</p>`;
+          body = `<p>${esc(POD.tMade('item.reviewHint', null, item))}</p>`;
         } else if (item.status === 'awaiting_approval') {
           const url = item.proofUrl || item.proofLink;
           const link = typeof url === 'string' && /^\/proof\?t=[\w-]+$/.test(url) ? url : null;
           // (The proof page's "back to my order" then works on any phone: the link carries the order's key.)
-          body = `<p>${esc(t('item.awaitingHint'))}</p>${team ? '' : link ? `<a class="btn btn-sm btn-primary" href="${esc(link + (key ? `&k=${encodeURIComponent(key)}` : ''))}">${esc(t('item.openProof'))}</a>` : `<p>${esc(t('item.awaitingLinkSent'))}</p>`}`;
+          body = `<p>${esc(POD.tMade('item.awaitingHint', null, item))}</p>${team ? '' : link ? `<a class="btn btn-sm btn-primary" href="${esc(link + (key ? `&k=${encodeURIComponent(key)}` : ''))}">${esc(t('item.openProof'))}</a>` : `<p>${esc(t('item.awaitingLinkSent'))}</p>`}`;
         } else {
           const n = changesNote(item);
           // Editor-made items: the customer can make the change and send the new version themselves.
           const editable = !team && item.kind === 'product' && /^[0-9a-f-]{36}$/i.test(item.designId || '');
           const edit = editable ? `<p>${esc(t('item.editHint'))}</p><a class="btn btn-sm btn-primary" href="/editor?design=${encodeURIComponent(item.designId)}&revise=${encodeURIComponent(order.id + '.' + item.id)}${key ? `&k=${encodeURIComponent(key)}` : ''}">${esc(t('item.editResend'))}</a>` : '';
-          body = `${n ? `<p><strong>${esc(t(n.mine ? 'item.yourNote' : 'item.shopNote', { note: '\u2063' })).replace('\u2063', () => `<bdi>${esc(n.note)}</bdi>`)}</strong></p>` : ''}${edit}<p class="${editable ? 'muted small' : ''}">${esc(t(editable ? 'item.changesOrWait' : 'item.changesHint'))}</p>`;
+          // (A kids' book: the team gets in touch and makes the change. QA #101.)
+          const book = item.kind === 'book' ? `<p>${esc(t('item.changesBook'))}</p>` : '';
+          body = `${n ? `<p><strong>${esc(t(n.mine ? 'item.yourNote' : 'item.shopNote', { note: '\u2063' })).replace('\u2063', () => `<bdi>${esc(n.note)}</bdi>`)}</strong></p>` : ''}${edit}${book}<p class="${editable ? 'muted small' : ''}">${esc(t(editable ? 'item.changesOrWait' : 'item.changesHint'))}</p>`;
         }
         return `<div class="item-proof-state ${item.status}">${body}</div>`;
       }
@@ -353,7 +361,10 @@
         if (item.status === 'awaiting_approval' || item.status === 'changes_requested') return '';
         if (item.status === 'review' && (item.approvals || []).some((h) => h && h.action === 'revised' && h.at > a.at)) return '';
         // (The shop's own edit printed without asking: approved by the shop, not "you approved it". QA 25 Nov.)
-        return `<div class="item-approved"><span>✓ ${esc(t(a.via === 'shop-edit' ? 'item.approvedByShop' : 'item.approvedOn', { date: POD.date(a.at), v: POD.num(a.version || 1) }))}</span>${a.sample ? `<span class="item-sample">${esc(t('item.sampleFirst'))}</span>` : ''}</div>`;
+        // QA #101: a kids' book whose pages are still being drawn (item.redraw, when the site sends it): "approved",
+        // then «مستني موافقتك» seconds later, came as a surprise. Said under the approval.
+        const drawing = item.kind === 'book' && item.redraw && ['queued', 'running', 'waiting'].includes(item.redraw.status);
+        return `<div class="item-approved"><span>✓ ${esc(t(a.via === 'shop-edit' ? 'item.approvedByShop' : 'item.approvedOn', { date: POD.date(a.at), v: POD.num(a.version || 1) }))}</span>${a.sample ? `<span class="item-sample">${esc(POD.tMade('item.sampleFirst', null, item))}</span>` : ''}</div>${drawing ? `<p class="muted small item-book-drawing">${esc(t('book.afterOrder'))}</p>` : ''}`;
       }
 
       function render() {
@@ -473,7 +484,7 @@
             ${shippingLines(o)}
             <div class="line total"><span>${esc(t('checkout.total'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
             ${o.delivery && dueDay(o) && !delivered && !o.cancelled ? `<p class="dlv-expected">🚚 ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
-            ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered && !o.cancelled ? `<div class="pay-box${POD.payment.prepayOnly ? ' pay-box-ok' : ''}"><strong>${esc(t('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(t('checkout.codText'))}</span></div>` : ''}
+            ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered && !o.cancelled ? `<div class="pay-box"><strong>${esc(POD.tCod('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(POD.tCod('checkout.codText'))}</span></div>` : ''}
             <p class="muted small" style="margin-bottom:0;overflow-wrap:anywhere">${deliverTo}</p>
           </div>
           ${POD.payment.prepayOnly && !team && !o.cancelled ? guaranteeHtml(o) : ''}
@@ -894,15 +905,20 @@
           POD.toast(t('order.linkCopyFailed'));
         }
       }
-      /** "Which items do you want again?": every item ticked to start with. */
+      /** "Which items do you want again?": every item ticked to start with. A gift from Management is tagged «هدية»
+       *  and starts unticked; while it is ticked, the line under it says it is charged at its price (QA #91). */
       function pickHtml(o) {
         const n = picking.size;
         return `
           <div class="card reo-pick" role="group" aria-labelledby="reo-pick-title">
             <h3 id="reo-pick-title">${esc(t('track.reorderPick'))}</h3>
-            <ul>${o.items.map((item, i) => `
-              <li><label><input type="checkbox" data-pick="${esc(item.id)}"${picking.has(item.id) ? ' checked' : ''}>
-                <span>${POD.num(i + 1)}. <bdi>${esc(PODAftercare.pickText(item))}</bdi></span></label></li>`).join('')}</ul>
+            <ul>${o.items.map((item, i) => {
+              const gift = PODGifts.isGift(item);
+              return `
+              <li><label><input type="checkbox" data-pick="${esc(item.id)}"${gift ? ` aria-describedby="reo-gift-note-${i}"` : ''}${picking.has(item.id) ? ' checked' : ''}>
+                <span>${POD.num(i + 1)}. <bdi>${esc(PODAftercare.pickText(item))}</bdi>${gift ? ` ${PODGifts.tagHtml()}` : ''}</span></label>${gift ? `
+                <p class="reo-gift-note" id="reo-gift-note-${i}" data-gift-note="${esc(item.id)}" aria-live="polite">${picking.has(item.id) ? esc(t('gift.reorderNote')) : ''}</p>` : ''}</li>`;
+            }).join('')}</ul>
             ${n ? '' : `<p class="muted small" role="status">${esc(t('track.reorderPickNone'))}</p>`}
             <div class="row">
               <button class="btn btn-primary" type="button" data-act="reorder-picked"${n ? '' : ' disabled'}>${esc(t('track.reorderAdd', { n: POD.num(n) }))}</button>
@@ -960,6 +976,9 @@
         if (box.checked) picking.add(box.dataset.pick);
         else picking.delete(box.dataset.pick);
         // (Only the count and the button change: the ticks stay under the finger.)
+        // A gift's line: «الهدية هتتحسب بسعرها» while it is ticked.
+        const note = box.closest('li').querySelector('[data-gift-note]');
+        if (note) note.textContent = box.checked ? t('gift.reorderNote') : '';
         const add = content.querySelector('[data-act="reorder-picked"]');
         if (add) {
           add.textContent = t('track.reorderAdd', { n: POD.num(picking.size) });

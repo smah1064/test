@@ -119,7 +119,7 @@ test('admin.js: no browser boxes on these screens; pausing and deleting ask in t
   assert.doesNotMatch(cuSrc, /\bconfirm\(|\bprompt\(|\balert\(/);
   assert.match(cuSrc, /amount: \(off \? -1 : 1\) \* r\.amount/, 'take off is sent as a negative amount (no server change)');
   // Credit: Management only, and only while paying in advance is on; the reset link: customers.contact.
-  assert.match(cuSrc, /cfg\.isOwner\(\) && c\.phone && P_\.payment && P_\.payment\.prepayOnly/);
+  assert.match(cuSrc, /cfg\.isOwner\(\) && c\.phone && P_\.payment && \(P_\.payment\.prepayOnly \|\| P_\.payment\.choice\)/);
   assert.match(cuSrc, /cfg\.can\('customers\.contact'\)/);
 });
 

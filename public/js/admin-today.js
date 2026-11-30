@@ -4,6 +4,10 @@
  * has its own set (docs/uiux/admin-redesign-2026-11-29/shell.js); a person with several roles gets them together.
  * The numbers come from GET /api/admin/today, which only sends what the person's roles open: a card whose number did
  * not come is not drawn, so nobody sees a screen they can't open. admin.js loads it and says where a card goes.
+ *
+ * "Needs you now" shows only the cards with something (owner, 30 Nov 2026: issue #90). The ones with nothing right now
+ * fold into one dashed line under them, «✓ كل ده تمام دلوقتي (N)» with their names; tapping it shows them as the zero
+ * cards and folds them again; a card comes back among the others on its own as soon as it has something.
  */
 (function () {
   const P = () => window.POD;
@@ -20,6 +24,7 @@
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
     tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L2 12V2h10l8.6 8.6a2 2 0 010 2.8z"/><path d="M7 7h.01"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n] || ''}</svg>`;
 
@@ -41,17 +46,29 @@
     noCosts: { key: 'noCosts', title: 'sh.n.noCosts', hint: 'sh.n.noCostsHint', go: { tab: 'accounts' }, look: 'warn' },
     myPending: { key: 'myPending', title: 'sh.n.myPending', hint: 'sh.n.myPendingHint', go: { tab: 'approvals' } },
     noPhoto: { key: 'noPhoto', title: 'sh.n.noPhoto', hint: 'sh.n.noPhotoHint', go: { tab: 'products' }, look: 'warn' },
-    paused: { key: 'pausedDesigns', title: 'sh.n.paused', hint: 'sh.n.pausedHint', go: { tab: 'library' } },
+    paused: { key: 'pausedDesigns', title: 'sh.n.paused', hint: 'sh.n.pausedHint', go: { tab: 'library', at: 'paused' } },
     // The finance panel (part 4): suppliers or printing houses with bills past due, jobs at a house with no price yet,
     // materials running low (a warning only: printing never stops for it). Each opens its list already filtered
     // (AdminFinance reads the chip: «متأخر», the houses with jobs without a price, «قرّبت تخلص»).
     billsOverdue: { key: 'billsOverdue', title: 'sh.n.billsOverdue', hint: 'sh.n.billsOverdueHint', go: { tab: 'parties', chip: 'late' }, look: 'warn' },
     jobsUnpriced: { key: 'jobsUnpriced', title: 'sh.n.jobsUnpriced', hint: 'sh.n.jobsUnpricedHint', go: { tab: 'parties', chip: 'unpriced' }, look: 'warn' },
     lowStock: { key: 'lowStock', title: 'sh.n.lowStock', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
-    // Customers' problem reports about a delivered order (Get help, 29 Nov): the new ones, for whoever sees the orders;
-    // shown only while there are some (`hideZero`), and opening «مشاكل العملاء» (public/js/admin-problems.js).
-    problems: { key: 'problemsNew', title: 'prb.today.title', hint: 'prb.today.hint', go: { tab: 'problems' }, look: 'urgent', hideZero: true },
+    // Customers' problem reports about a delivered order (Get help, 29 Nov), for whoever sees the orders: every open one
+    // (new and being looked at: issue #90), the line under it saying how many have waited more than a working day with
+    // no reply («٢، واحدة فاتها يوم»). Shown only while there are some (`hideZero`); it opens «مشاكل العملاء»
+    // (public/js/admin-problems.js), whose menu item carries the same number.
+    problems: { key: 'problemsOpen', title: 'prb.today.title', hint: (d) => problemsHint(d), go: { tab: 'problems' }, look: 'urgent', hideZero: true },
   };
+  /** The line under «مشاكل من العملاء»: how many of the open reports have waited more than a working day, if any. */
+  function problemsHint(d) {
+    const open = d.counts.problemsOpen;
+    const late = Number.isInteger(d.counts.problemsLate) ? Math.min(d.counts.problemsLate, open) : 0;
+    if (!(late > 0)) return t('prb.today.hint');
+    if (open === 1) return t('prb.today.lateOnly');
+    // (Counted as the rest of the site counts in Arabic: one, two, 3 to 10, more.)
+    const form = late === 1 ? 'one' : late === 2 ? 'two' : late % 100 >= 3 && late % 100 <= 10 ? 'few' : 'many';
+    return t('prb.today.late', { n: num(open), late: t(`prb.today.late.${form}`, { n: num(late) }) });
+  }
   // A number: where it comes from, its words, and (`go`) the screen it opens for whoever can open that screen.
   const NUM = {
     last24: { from: (d) => count(d, 'last24'), label: 'sh.g.last24' },
@@ -73,7 +90,7 @@
     coupon: { icon: 'plus', label: 'sh.q.coupon', go: { tab: 'coupons', at: 'new' } },
     price: { icon: 'wallet', label: 'sh.q.price', go: { tab: 'accounts', at: 'prices' } },
     product: { icon: 'box', label: 'sh.q.product', go: { tab: 'products', at: 'new' } },
-    member: { icon: 'team', label: 'sh.q.member', go: { tab: 'staff' } },
+    member: { icon: 'team', label: 'sh.q.member', go: { tab: 'staff', at: 'add' } },
     film: { icon: 'film', label: 'sh.q.film', go: { tab: 'film' } },
     house: { icon: 'building', label: 'sh.q.house', go: { tab: 'houses' } },
     find: { icon: 'list', label: 'sh.q.find', go: { tab: 'orders', at: 'search' } },
@@ -99,6 +116,22 @@
     const out = { needs: [], nums: [], quick: [] };
     for (const r of list) for (const k of Object.keys(out)) for (const x of SETS[r][k]) if (!out[k].includes(x)) out[k].push(x);
     return out;
+  }
+  // The quiet cards' fold: open or not, for this person (kept while Today is drawn again with new numbers).
+  const fold = { open: false, who: '' };
+  const wired = typeof WeakSet === 'function' ? new WeakSet() : null;
+  /** One tap on the line shows the quiet cards or folds them again (the line stays where it is). */
+  function wire(box) {
+    if (!wired || !box || typeof box.addEventListener !== 'function' || wired.has(box)) return;
+    wired.add(box);
+    box.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('[data-quiet-toggle]') : null;
+      if (!b || !box.contains(b)) return;
+      fold.open = !fold.open;
+      b.setAttribute('aria-expanded', String(fold.open));
+      const list = box.querySelector('[data-quiet]');
+      if (list) list.hidden = !fold.open;
+    });
   }
   const goAttrs = (go) => `data-go="${esc(go.tab)}"${go.chip ? ` data-go-chip="${esc(go.chip)}"` : ''}${go.pay ? ` data-go-pay="${esc(go.pay)}"` : ''}${go.at ? ` data-go-at="${esc(go.at)}"` : ''}`;
 
@@ -128,17 +161,22 @@
     const S = setFor(ctx.roles || []);
     const can = (tab) => !ctx.can || ctx.can(tab);
     const name = d.name || (ctx.name || '');
-    // Needs: the cards with something first (in the set's order), the ones at 0 after them, small.
-    // (A card that is only for when there is something, e.g. customers' new problems, isn't drawn at 0.)
+    // Needs: the cards with something (in the set's order); the ones at 0 folded into one line under them.
+    // (A card that is only for when there is something, e.g. customers' open problems, isn't drawn at 0.)
     const cards = S.needs.map((k) => NEED[k]).filter((n) => d.counts && Number.isInteger(d.counts[n.key]) && can(n.go.tab) && !(n.hideZero && !(d.counts[n.key] > 0)));
     const live = cards.filter((n) => d.counts[n.key] > 0);
     const zero = cards.filter((n) => !(d.counts[n.key] > 0));
     const needHtml = (n, odd) => {
       const v = d.counts[n.key];
       if (!(v > 0)) return `<div class="na-need zero" data-need="${esc(n.key)}"><span class="n" aria-hidden="true">✓</span><b>${esc(t(n.title))}</b><small>${esc(t('sh.nothingNow'))}</small></div>`;
-      return `<button type="button" class="na-need ${n.look || ''}${odd ? ' odd' : ''}" data-need="${esc(n.key)}" ${goAttrs(n.go)}><span class="n">${esc(num(v))}</span><b>${esc(t(n.title))}</b><small>${esc(t(n.hint))}</small></button>`;
+      return `<button type="button" class="na-need ${n.look || ''}${odd ? ' odd' : ''}" data-need="${esc(n.key)}" ${goAttrs(n.go)}><span class="n">${esc(num(v))}</span><b>${esc(t(n.title))}</b><small>${esc(typeof n.hint === 'function' ? n.hint(d) : t(n.hint))}</small></button>`;
     };
-    const needs = live.map((n, i) => needHtml(n, live.length % 2 === 1 && i === live.length - 1)).concat(zero.map((n) => needHtml(n))).join('');
+    const liveCards = live.map((n, i) => needHtml(n, live.length % 2 === 1 && i === live.length - 1)).join('');
+    // The quiet ones: one line (a button) with their names; under it the cards themselves, shown while it is open.
+    const who = (ctx.roles || []).join();
+    if (fold.who !== who) Object.assign(fold, { open: false, who });
+    const quiet = zero.length ? `<button type="button" class="na-allgood" data-quiet-toggle aria-expanded="${fold.open}" aria-controls="na-quiet"><span class="ok" aria-hidden="true">✓</span><span class="txt"><b>${esc(t('sh.allClear', { n: num(zero.length) }))}</b><small>${zero.map((n) => esc(t(n.title))).join(' · ')}</small></span><span class="chev" aria-hidden="true">${icon('down')}</span></button><div class="na-needs na-quiet" id="na-quiet" data-quiet${fold.open ? '' : ' hidden'}>${zero.map((n) => needHtml(n)).join('')}</div>` : '';
+    const needs = `${liveCards ? `<div class="na-needs">${liveCards}</div>` : ''}${quiet}`;
     const nums = S.nums.map((k) => {
       const v = NUM[k].from(d);
       if (v == null) return '';
@@ -162,9 +200,10 @@
       left = `<div class="na-card"><h2 class="na-h2">${esc(t('sh.myLatest'))}</h2>${rows ? `<ul class="na-mine">${rows}</ul>` : `<p class="muted" style="margin:0">${esc(t('sh.myLatestNone'))}</p>`}</div>`;
     }
     box.innerHTML = `<div class="na-hello"><h1>${esc(name ? t('sh.hello', { name }) : t('sh.today'))}</h1><span>${esc(dayText())}</span></div>
-      ${needs ? `<div><h2 class="na-h2">${esc(t('sh.needs'))}</h2><div class="na-needs">${needs}</div></div>` : ''}
+      ${needs ? `<div><h2 class="na-h2">${esc(t('sh.needs'))}</h2>${needs}</div>` : ''}
       ${nums ? `<div><h2 class="na-h2">${esc(t('sh.glance'))}</h2><div class="na-nums">${nums}</div></div>` : ''}
       ${left || quick ? `<div class="na-cols">${left || '<div></div>'}${quick ? `<div class="na-card"><h2 class="na-h2">${esc(t('sh.shortcuts'))}</h2><div class="na-quick">${quick}</div></div>` : ''}</div>` : ''}`;
+    wire(box);
   }
 
   window.AdminToday = { render, setFor, SETS, NEED };

@@ -958,4 +958,40 @@ function againShipped(order, item, { origin } = {}) {
   });
 }
 
-module.exports = { itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+/**
+ * The shop answered a problem report (owner's decision, 29 Nov 2026: QA #80 point 2): a reply was written, or the
+ * report changed to "looking into it", "being made again", "refunded" or "closed". A short email with the order's
+ * link, in the customer's language; the customer no longer has to keep opening the page to see whether we answered.
+ * `what` = { reply, status: 'looking' | 'solved' | '', resolution: 'remade' | 'refunded' | 'none' | null, item }.
+ */
+function problemAnswered(order, what, { origin } = {}) {
+  return customerEmail('problemAnswered', order, origin, (lang, links) => {
+    const n = custNo(order.number, lang);
+    const ar = lang === 'ar';
+    const w = what || {};
+    const product = w.item && w.item.productName ? tr(w.item.productName, lang) : '';
+    const about = product ? (ar ? ` (${product})` : ` (${product})`) : '';
+    const state = w.status === 'looking'
+      ? (ar ? `بنراجع المشكلة اللي بلّغت عنها${about} دلوقتي، وهنرد عليك.` : `We are looking into the problem you reported${about}, and will get back to you.`)
+      : w.status === 'solved' && w.resolution === 'remade'
+        ? (ar ? `هنعملك القطعة${about} من جديد. هتلاقي هي فين في صفحة طلبك، وهنبعتلك لما تتشحن.` : `We are making the piece${about} again for you. Your order page shows where it is, and we will write to you when it ships.`)
+        : w.status === 'solved' && w.resolution === 'refunded'
+          ? (ar ? `رجّعنالك فلوسك عن المشكلة اللي بلّغت عنها${about}.` : `We gave your money back for the problem you reported${about}.`)
+          : w.status === 'solved'
+            ? (ar ? `قفلنا المشكلة اللي بلّغت عنها${about}. لو لسه محتاج حاجة، رد على الإيميل ده أو كلّمنا على واتساب.` : `We have closed the problem you reported${about}. If you still need anything, reply to this email or talk to us on WhatsApp.`)
+            : '';
+    const reply = String(w.reply || '').trim();
+    return customerCard(order, lang, {
+      subject: ar ? `طلبك رقم ${n}: ${reply ? 'ردّينا على مشكلتك' : 'جديد في المشكلة اللي بلّغت عنها'}` : `Order no. ${n}: ${reply ? 'we replied about your problem' : 'news about the problem you reported'} · ebda3`,
+      paras: [
+        reply ? (ar ? `ردّينا على المشكلة اللي بلّغت عنها${about}:` : `We replied about the problem you reported${about}:`) : '',
+        reply ? { text: `«${reply}»`, html: `<span style="display:block;background:#f4f5f7;border-radius:10px;padding:10px 12px" dir="auto">${esc(reply)}</span>` } : '',
+        state,
+        ar ? 'تقدر ترد علينا من صفحة طلبك.' : 'You can answer us from your order page.',
+      ],
+      buttons: [[links.track, W[lang].track]],
+    });
+  });
+}
+
+module.exports = { problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };

@@ -93,6 +93,7 @@ const ROUTES = {
   // Gifts from Management (owner's plan, 29 Nov): Management only.
   'POST /api/admin/orders/:orderId/gifts': { perm: 'owner-only', limit: '2kb', label: L('Added a gift to an order', 'ضاف هدية لطلب') },
   'DELETE /api/admin/orders/:orderId/gifts/:id': { perm: 'owner-only', label: L('Took a gift off an order', 'شال هدية من طلب') },
+  'PATCH /api/admin/orders/:orderId/gifts/:id': { perm: 'owner-only', limit: '2kb', label: L('Changed the card of a gift', 'غيّر كلام كارت هدية') },
   'GET /api/admin/gifts/estimate': { perm: 'owner-only' },
   // Customers' problem reports (Get help, owner's option B, 29 Nov): seen with the orders, answered by those who work them.
   'GET /api/admin/problems': { perm: 'orders.view' },
@@ -134,6 +135,7 @@ const ROUTES = {
   'PUT /api/admin/houses/:id': { perm: 'houses.edit', label: L('Changed a printing house', 'عدّل مطبعة') },
   'DELETE /api/admin/houses/:id': { perm: 'houses.edit', label: L('Removed a printing house', 'شال مطبعة') },
   'PUT /api/admin/product-houses': { perm: 'houses.edit', label: L('Printing house for a product', 'مطبعة لمنتج') },
+  'PUT /api/admin/group-houses': { perm: 'houses.edit', label: L('Printing house for a group of products', 'مطبعة لمجموعة منتجات') },
   'GET /api/admin/customers': { perm: 'customers.view' },
   'POST /api/admin/customers/:id/reset-link': { perm: 'customers.contact', label: L('Password link for a customer', 'لينك كلمة سر لعميل') },
   'GET /api/admin/takedowns': { perm: 'rights' },
@@ -211,6 +213,10 @@ const ROUTES = {
   'PUT /api/admin/parties/:id': { perm: 'payables', limit: '4kb', label: L('Supplier details', 'بيانات مورد') },
   'POST /api/admin/parties/:id/statement-link': { perm: 'payables', label: L('Shared a statement', 'بعت كشف حساب') },
   'POST /api/admin/bills': { perm: 'payables', approve: true, limit: '64kb', label: L('Purchase bill', 'فاتورة شراء') },
+  'POST /api/admin/bills/read': { perm: 'payables', limit: '30mb', label: L('Read a bill from its photo', 'قرا فاتورة بالصورة') },
+  'GET /api/admin/bills/photos/:readId/:n': { perm: 'payables' },
+  'GET /api/admin/parties/:id/bill-names': { perm: 'payables' },
+  'POST /api/admin/parties/:id/bill-names/forget': { perm: 'payables', limit: '2kb', label: L('Removed a learned bill name', 'شال اسم متعلّم من الفواتير') },
   'DELETE /api/admin/bills/:id': { perm: 'payables', approve: true, label: L('Cancelled a purchase bill', 'لغى فاتورة شراء') },
   'POST /api/admin/supplier-payments': { perm: 'payables', approve: true, limit: '4kb', label: L('Paid a supplier', 'دفع لمورد') },
   'DELETE /api/admin/supplier-payments/:id': { perm: 'owner-only', label: L('Took back a supplier payment', 'شال دفعة لمورد') },
@@ -267,6 +273,7 @@ const MONEY_KEYS = new Set([
   'unitCost', 'owedUnit', 'stockValue', 'suppliers', 'recipeCosts', // (materials and stock: what they cost, and who sells them at what)
   'extraSidePrice', 'surcharge', 'packPrice', 'spent', 'profit', 'revenue', 'margin', 'shippingWaived', 'refunded',
   'coupon', // (its code often names the amount: SAVE10)
+  'shotRead', // (what a customer's transfer screenshot says: the amounts in it)
 ]);
 /**
  * A copy without amounts: money keys dropped at any depth ('shipping' only when it is a number).
@@ -281,6 +288,8 @@ function withoutAmounts(v, depth = 0) {
   for (const [k, x] of Object.entries(v)) {
     if (MONEY_KEYS.has(k) && !(k === 'total' && listCount)) continue;
     if (k === 'shipping' && typeof x === 'number') continue;
+    // (A book's drawing progress: its `total` is pages, not money. The work team read «خلص (١٢ من ٠ صفحة)». QA #100.)
+    if (k === 'redraw' && x && typeof x === 'object' && !Array.isArray(x) && typeof x.status === 'string') { out[k] = { ...x }; continue; }
     out[k] = withoutAmounts(x, depth + 1);
   }
   return out;

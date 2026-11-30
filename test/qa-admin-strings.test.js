@@ -18,7 +18,8 @@ function normFrom(file, name) {
 }
 
 test('the home and Ready-designs searches turn Arabic-Indic and Persian digits into 0-9 (as /designs)', () => {
-  for (const [file, name] of [['index.html', 'norm'], ['js/admin.js', 'libNorm'], ['js/designs.js', 'norm']]) {
+  // (Ready designs: js/admin-library.js since stage 4 of the redesign, #67.)
+  for (const [file, name] of [['index.html', 'norm'], ['js/admin-library.js', 'libNorm'], ['js/designs.js', 'norm']]) {
     const norm = normFrom(file, name);
     assert.strictEqual(norm('١٠٠ كارت'), '100 كارت', `${file}: Arabic-Indic digits kept as 0-9`);
     assert.strictEqual(norm('۱۰۰ كارت'), '100 كارت', `${file}: Persian digits kept as 0-9`);

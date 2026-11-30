@@ -102,3 +102,41 @@ test('the plain pack for a prototype (admin → Products): the team with the job
   assert.strictEqual(p.workshopPack, true, 'Products shows the button');
   assert.ok(!(await (await fetch(`${base}/api/admin/catalog/mug`, { headers: as(token) })).json()).workshopPack);
 });
+
+// QA #99 (L-1): two lanterns of the same kind in one order: two ZIPs with different names, and name files that don't
+// overwrite each other when both are unzipped into one folder.
+test('two lanterns in one order: each pack and its name files carry the piece number', async () => {
+  const product = PRODUCTS.find((p) => p.id === 'mashrabiyalantern');
+  const sd = product.sides[0];
+  const w = Math.round(sd.printWidthIn * 300);
+  const h = Math.round((w * sd.printArea.h) / sd.printArea.w);
+  const ids = [];
+  for (const name of ['سارة', 'نور']) {
+    const created = await (await post('/api/designs', { productId: 'mashrabiyalantern', color: 'navy', size: '30', sides: { front: { editor: { objects: [{ type: 'i-text', text: name }] } } } })).json();
+    for (const f of created.files) {
+      const data = f.endsWith('-print.png') ? await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect x="${w * 0.2}" y="${h * 0.3}" width="${w * 0.6}" height="${h * 0.35}" fill="#4e3220"/></svg>`)).png().toBuffer()
+        : f.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : await sharp({ create: { width: 60, height: 60, channels: 4, background: '#fff' } }).png().toBuffer();
+      assert.ok((await fetch(`${base}/api/designs/${created.id}/files/${f}`, { method: 'PUT', headers: { 'x-upload-token': created.uploadToken }, body: data })).ok);
+    }
+    assert.strictEqual((await fetch(`${base}/api/designs/${created.id}/complete`, { method: 'POST', headers: { 'x-upload-token': created.uploadToken } })).status, 200);
+    ids.push(created.id);
+  }
+  const q = await (await post('/api/cart/quote', { designIds: ids })).json();
+  const o = await post('/api/orders', { customer: { ...CUSTOMER, phone: '01012340099' }, designIds: ids, expectedTotal: q.total });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  const order = await o.json();
+  const names = [];
+  const inside = [];
+  for (const id of ids) {
+    const res = await fetch(`${base}/api/admin/files/${id}/front?format=workshop-zip`, { headers: as(token) });
+    assert.strictEqual(res.status, 200, await res.clone().text());
+    names.push(/filename="?([^";]+)/.exec(res.headers.get('content-disposition'))[1]);
+    inside.push(Object.keys(unzip(Buffer.from(await res.arrayBuffer()))));
+  }
+  assert.deepStrictEqual(names.slice().sort(), [`${order.number}-1-mashrabiyalantern-workshop-pack.zip`, `${order.number}-2-mashrabiyalantern-workshop-pack.zip`]);
+  for (const [i, files] of inside.entries()) {
+    const n = /-(\d)-mashrabiyalantern/.exec(names[i])[1];
+    for (const f of [`${order.number}-${n}-name.svg`, `${order.number}-${n}-name.dxf`, `${order.number}-${n}-name-laser.svg`]) assert.ok(files.includes(f), `${f} in pack ${n}: ${files.join(', ')}`);
+  }
+  assert.strictEqual(inside[0].filter((f) => /-name/.test(f)).some((f) => inside[1].includes(f)), false, 'no name file shared by the two packs');
+});

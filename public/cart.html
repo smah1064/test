@@ -279,6 +279,8 @@
             <button type="button" class="link-btn proof-ok-more" id="proof-ok-more" aria-expanded="false" aria-controls="proof-ok-note" data-i18n="checkout.proofOkMore"></button>
           </div>
           <div class="proof-ok-note" id="proof-ok-note" hidden></div>
+          <!-- QA #101: a kids' book with the AI drawing is drawn in full after the order and sent back to approve. -->
+          <p class="muted small" id="proof-ok-book" style="margin:0;line-height:1.5" data-i18n="book.afterOrder" hidden></p>
         </div>
         <button class="btn btn-primary btn-lg btn-block" id="place-order" type="submit" data-i18n="checkout.place" aria-describedby="approve-status sel-nothing"></button>
         <!-- Paying in advance (src/payment-wording.js): the money-back guarantee, by the button -->
@@ -548,6 +550,19 @@
       const saveApprovals = () => {
         try { sessionStorage.setItem(APPROVALS_KEY, JSON.stringify(Object.fromEntries(approvals))); } catch (e) { /* private mode */ }
       };
+      // QA #101: a kids' book with the AI drawing is drawn in full after the order and sent back for a second approval,
+      // which came as a surprise: said by the tick. Whether a book was made with the drawing is asked from the site
+      // with the book's own key (kept with its cart item), once per book.
+      const aiBooks = new Map(); // designId -> true | false, or a promise while it is asked
+      function learnAiBooks(cart) {
+        for (const it of cart) {
+          if (!it.bookId || !it.editToken || aiBooks.has(it.designId)) continue;
+          const id = it.designId;
+          aiBooks.set(id, POD.api('/api/books/designs/' + encodeURIComponent(id), { headers: { 'x-edit-token': it.editToken } })
+            .then((d) => Boolean(d && d.aiConsent && d.cartoon !== 'off'), () => false)
+            .then((ai) => { aiBooks.set(id, ai); if (ai) updateApproval(); }));
+        }
+      }
       let placing = false;
       // Items the shop can't make right now (hidden or sold-out product, colour or size: admin → Products),
       // from its last prices: designId -> the shop's message. They block the order until removed or saved for later.
@@ -719,7 +734,9 @@
         const id = item.designId;
         const pf = proof.preflight || {};
         const check = ['warn', 'fail'].includes(pf.status) || Boolean(proof.review && proof.review.needed);
-        const st = changed.has(id) ? ['warn', `⚠ ${t('cart.proofLine.changed')}`] : check ? ['warn', `⚠ ${t('cart.proofLine.check')}`] : ['ok', `✓ ${t(isReady(id) ? 'proof.readyDesign' : 'proof.st.pass')}`];
+        // (An engraved, laser-cut or CNC piece is made, not printed: «جاهز للتنفيذ», as its editor says. QA #99, L-4a.)
+        const made = proof.process || '';
+        const st = changed.has(id) ? ['warn', `⚠ ${t('cart.proofLine.changed')}`] : check ? ['warn', `⚠ ${POD.tMade('cart.proofLine.check', null, made)}`] : ['ok', `✓ ${isReady(id) ? t('proof.readyDesign') : POD.tMade('proof.st.pass', null, made)}`];
         return `<div class="proof-line"><span class="proof-line-st ${st[0]}" id="proof-h-${i}">${esc(st[1])}</span><span class="proof-line-sep" aria-hidden="true">·</span><button class="link-btn proof-toggle proof-more" type="button" id="tog-${i}" data-proof-toggle="${esc(id)}" aria-expanded="false">${esc(t('cart.proofDetails'))}</button></div>
           ${changedNote}${check ? PODProof.checksHtml(proof) : ''}${sampleBox}`;
       }
@@ -746,7 +763,7 @@
           // itself is one short line next to "Place order" (owner, 26 Nov), with the colours note behind "Details".
           const sampleBox = PODProof.pieces(proof) > 1 && !photos ? `
               <div class="approve-box sample-box">
-                <label class="approve-check sample" for="sample-${i}"><input type="checkbox" id="sample-${i}" data-sample="${esc(id)}"${sample ? ' checked' : ''}><span>${esc(t('proof.sample'))}</span></label>
+                <label class="approve-check sample" for="sample-${i}"><input type="checkbox" id="sample-${i}" data-sample="${esc(id)}"${sample ? ' checked' : ''}><span>${esc(POD.tMade('proof.sample', null, proof.process || ''))}</span></label>
                 ${sampleBy ? `<p class="sample-date" role="status">${esc(t('cart.sampleDate', { date: POD.day(sampleBy) }))}</p>` : ''}
               </div>` : '';
           const changedNote = changed.has(id) ? `<p class="approve-changed" role="alert">${esc(t('proof.changed'))}</p>` : '';
@@ -818,10 +835,14 @@
         document.getElementById('proof-ok').classList.toggle('nudge', nudged);
         document.getElementById('proof-ok-nudge').hidden = !nudged;
         document.getElementById('proof-ok-changed').hidden = !own.some((it) => changed.has(it.designId));
+        learnAiBooks(own);
+        document.getElementById('proof-ok-book').hidden = !own.some((it) => aiBooks.get(it.designId) === true);
         // "Details": the colours on screen and on paper (photo prints: on photo paper; kids books: no editor view).
         const photos = own.some((it) => Array.isArray(proofOf(it.designId).photos));
         const prints = own.filter((it) => !Array.isArray(proofOf(it.designId).photos));
-        const note = (prints.length ? PODProof.screenNote({ printColours: prints.some((it) => !proofOf(it.designId).pages) }) : '') + (photos ? photoNote() : '');
+        // (Only made pieces to approve, an engraved lantern: no ink or paper in the note. With a printed item too, the
+        // printing note stays. QA #99, L-4a.)
+        const note = (prints.length ? PODProof.screenNote({ printColours: prints.some((it) => !proofOf(it.designId).pages), made: prints.every((it) => POD.isMade(proofOf(it.designId))) }) : '') + (photos ? photoNote() : '');
         const box = document.getElementById('proof-ok-note');
         if (box.innerHTML !== note) box.innerHTML = note;
       }

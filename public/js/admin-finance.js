@@ -33,6 +33,13 @@
  * materials as it is typed (matchMaterials); a line that plainly names one with none chosen (bestMaterial) is asked
  * about in the page before saving.
  *
+ * «قصدك ١٫٥٠ ج.م.؟» (QA #76; owner's decision, 29 Nov): a money box typed with a comma that is not a thousands mark
+ * ("1,5", "12,75") is read as a decimal, and never saved silently: every save here goes out through send(), which asks
+ * first, in the page, about the form it comes from (a dialog's money boxes, the bill's prices and «مدفوع دلوقتي»).
+ *
+ * A bill read from its photo (#102): js/admin-bill-reader.js fills this form from a draft the server reads off a
+ * supplier's bill; this file gives it the form (readerSide) and calls it where the form is drawn, typed in and saved.
+ *
  * admin.js calls init({ api, ask, toast, can, access, go }) once, show(tab, { auto }) when the tab opens and every 15 s,
  * onLang(tab) on a language switch and reset() on signing out. The server side: src/app.js ("The finance panel"),
  * src/finance.js, src/stock.js. The pure helpers at the top need no page (test/admin-finance.test.js).
@@ -51,16 +58,28 @@ window.AdminFinance = (() => {
    * An amount as typed ("١٬٢٥٠٫٥", "1,250.50", "1,5", 12): the number, or undefined, by the one rule the server uses too
    * (js/amount-text.js: "1,250" is 1,250 and "1,5" is 1.50; "0x10" or "1e3" nothing. QA #76).
    */
+  const AMT = () => (typeof window !== 'undefined' && window.POD_AMOUNT) || (typeof require === 'function' ? require('./amount-text.js') : null);
   function amountOf(v, { min = 0.01, max = 1e8 } = {}) {
     if (typeof v !== 'number' && typeof v !== 'string') return undefined;
-    const A = (typeof window !== 'undefined' && window.POD_AMOUNT) || (typeof require === 'function' ? require('./amount-text.js') : null);
-    const s = A.amountText(v, { signed: min < 0 });
+    const s = AMT().amountText(v, { signed: min < 0 });
     if (s === null) return undefined;
     const n = Number(s);
     if (!Number.isFinite(n) || n < min || n > max) return undefined;
     // (No more than 2 decimals: 12.345 is a typo, not an amount.)
     if (Math.abs(round2(n) - n) > 1e-9) return undefined;
     return round2(n);
+  }
+  /**
+   * The money boxes to ask about before saving (QA #76): those typed with a comma read as the decimal mark ("1,5" is
+   * 1.50; "1,250" and "1.5" are not asked about). boxes: [{ name, label, value }]; `sure`: the "name=typed" already
+   * answered «أيوه، سجّلها» on this form: not asked again while that box says the same. Each: { name, label, typed,
+   * amount } (the amount it will be saved as).
+   */
+  const commaKey = (b) => `${b.name}=${String(b.value == null ? b.typed : b.value).trim()}`;
+  function commaDoubts(boxes, sure = []) {
+    const A = AMT();
+    return (boxes || []).filter((b) => typeof b.value === 'string' && A.commaAsDecimal(b.value) && !sure.includes(commaKey(b)))
+      .map((b) => ({ name: b.name, label: b.label || '', typed: b.value.trim(), amount: Number(A.amountText(b.value)), ...(b.qty ? { qty: true } : {}) }));
   }
   const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.isNaN(Date.parse(v)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
   const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -301,8 +320,10 @@ window.AdminFinance = (() => {
   /** A quantity as typed (0.25 m of film, «٢٫٥»): up to 3 decimals, as the server reads it, or undefined. */
   function qtyOf(v, { min = 0.001, max = 1e7 } = {}) {
     if (typeof v !== 'number' && typeof v !== 'string') return undefined;
-    const s = typeof v === 'string' ? latin(v).trim().replace(/[,٬\s]/g, '') : v;
-    if (s === '') return undefined;
+    // (The dashboard's one rule for a comma, as the money boxes and the server: "1,250" is 1,250 and "1,5" is 1.5. It
+    // was 15 here: every comma was dropped, while the server read 1.5. QA #76.)
+    const s = AMT().amountText(v);
+    if (s === null) return undefined;
     const n = Number(s);
     if (!Number.isFinite(n) || n < min || n > max) return undefined;
     if (Math.abs(round3(n) - n) > 1e-9) return undefined;
@@ -550,7 +571,7 @@ window.AdminFinance = (() => {
   /** «لـ» before a name in Arabic: «للخزنة (كاش)» for a name with «ال», «لـ فودافون كاش» otherwise. */
   const arTo = (s) => { const n = String(s == null ? '' : s).trim(); return n.startsWith('ال') ? `لل${n.slice(2)}` : `لـ ${n}`; };
 
-  const helpers = { round2, latin, amountOf, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
+  const helpers = { round2, latin, amountOf, qtyOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -599,7 +620,24 @@ window.AdminFinance = (() => {
   const pending = (e) => Boolean(window.AdminRoles && AdminRoles.isPendingError(e));
   const toast = (m, type) => (o && o.toast ? o.toast(m, type) : P().toast(m, type));
   const JSONH = () => ({ 'Content-Type': 'application/json', 'x-lang': P().lang });
-  const send = (url, method, body) => o.api(url, { method, headers: JSONH(), ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  /**
+   * Every save of this screen. QA #76: when it comes from a form (`saving`: a dialog being submitted, the bill), its
+   * money boxes typed like "1,5" are asked about first («قصدك ١٫٥٠ ج.م.؟»); «عدّلها» sends nothing (CHANGE is thrown:
+   * the form stays open as typed).
+   */
+  const CHANGE = { change: true };
+  let saving = null; // { form, sure }: the form a save is coming from, and what was answered «أيوه، سجّلها» on it
+  async function send(url, method, body) {
+    const from = saving;
+    if (from && body !== undefined && !(await sureOfCommas(from.form, from.sure))) throw CHANGE;
+    return o.api(url, { method, headers: JSONH(), ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  }
+  /** fn() run as the save of that form: what it sends is asked about first (see send). */
+  async function savingFrom(form, sure, fn) {
+    const was = saving;
+    saving = { form, sure };
+    try { return await fn(); } finally { saving = was; }
+  }
 
   /** A day as "24 Nov" / «٢٤ نوفمبر» (with the year when it isn't this year's). */
   function dayText(ymd, { year = false } = {}) {
@@ -661,8 +699,9 @@ window.AdminFinance = (() => {
 
   // ==================== A dialog over the page (a form, a few fields) ====================
   /**
-   * Fields: { key, label, type: 'text'|'amount'|'date'|'select'|'textarea'|'check', value, options: [{ v, label }],
-   * hint, dir, inputmode, placeholder, maxlength } or { row: [field, field] } for two side by side. `live(values)`
+   * Fields: { key, label, type: 'text'|'amount'|'qty'|'date'|'select'|'textarea'|'check', value, options: [{ v, label }],
+   * hint, dir, inputmode, placeholder, maxlength } or { row: [field, field] } for two side by side. 'amount' is money
+   * (asked about before saving when typed like "1,5": see send); 'qty' the same box for a quantity. `live(values)`
    * gives { html, ok } shown under the fields as they change; `submit(values)` saves and returns { error, field }
    * to stay open, 'pending' / anything else to close (the promise's value). Escape and Cancel give null. `focus`: the
    * name of the box the cursor starts in (else the first). `cancel` / `cancelAs`: another label for the Cancel button and
@@ -680,7 +719,7 @@ window.AdminFinance = (() => {
     if (f.type === 'select') input = `<select ${common}>${(f.options || []).map((x) => (x.group ? `<optgroup label="${esc(x.group)}">${x.options.map(opt).join('')}</optgroup>` : opt(x))).join('')}</select>`;
     else if (f.type === 'textarea') input = `<textarea ${common} rows="2" maxlength="${f.maxlength || 300}" dir="auto"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}>${esc(f.value || '')}</textarea>`;
     else if (f.type === 'date') input = `<input type="date" ${common} value="${esc(f.value || '')}" dir="ltr" required>`;
-    else if (f.type === 'amount') input = `<input type="text" ${common} inputmode="decimal" autocomplete="off" dir="ltr" maxlength="20" value="${esc(f.value == null ? '' : f.value)}"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}>`;
+    else if (f.type === 'amount' || f.type === 'qty') input = `<input type="text" ${common}${f.type === 'amount' ? ' data-fin-money' : ' data-fin-qty'} inputmode="decimal" autocomplete="off" dir="ltr" maxlength="20" value="${esc(f.value == null ? '' : f.value)}"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}>`;
     else input = `<input type="text" ${common} autocomplete="off" maxlength="${f.maxlength || 120}" dir="${esc(f.dir || 'auto')}"${f.inputmode ? ` inputmode="${esc(f.inputmode)}"` : ''} value="${esc(f.value == null ? '' : f.value)}"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}>`;
     return `<label for="${id}">${esc(f.label)}${hint}${input}</label>`;
   }
@@ -704,6 +743,7 @@ window.AdminFinance = (() => {
       dialogs++;
       const form = dlg.querySelector('form');
       const okBtn = dlg.querySelector('[data-ok]');
+      const sure = []; // (QA #76: the money boxes of this dialog already answered «أيوه، سجّلها»)
       let done = false;
       const finish = (v) => {
         if (done) return;
@@ -738,10 +778,12 @@ window.AdminFinance = (() => {
         showErr('');
         if (okBtn) okBtn.disabled = true;
         try {
-          const r = await submit(valuesOf(form), dlg);
+          const r = await savingFrom(form, sure, () => submit(valuesOf(form), dlg));
           if (r && r.error) return showErr(r.error, r.field);
           finish(r === undefined ? true : r);
         } catch (err) {
+          // («عدّلها» on «قصدك ١٫٥٠ ج.م.؟»: nothing sent, the dialog as typed, the cursor in that box.)
+          if (err === CHANGE) return;
           // (Sent for Management's approval: said by the dashboard already; the dialog closes, nothing counts yet.)
           if (pending(err)) return finish('pending');
           if (err && err.status === 401) return finish(null); // (signed out: the sign-in form says why)
@@ -756,6 +798,56 @@ window.AdminFinance = (() => {
       const first = (focus && form.querySelector(`[name="${CSS.escape(focus)}"]`)) || form.querySelector('input:not([type="checkbox"]):not([type="radio"]), select, textarea') || (okBtn && !danger && cancelAs !== null ? okBtn : null);
       if (first) first.focus();
     });
+  }
+  // ---------- «قصدك ١٫٥٠ ج.م.؟»: a comma read as the decimal mark is asked about before saving (QA #76) ----------
+  /** A form's money boxes that will be sent: not one of a way of paying that isn't chosen (the bill's «جزء دلوقتي»). */
+  const moneyBoxes = (form) => [...form.querySelectorAll('input[data-fin-money], input[data-fin-qty]')].filter((el) => {
+    if (el.disabled || (el.hasAttribute('data-fin-qty') && el.closest('[hidden]'))) return false; // (a return's quantity shows for a material only)
+    const opt = el.closest('.fin-opt');
+    return !opt || Boolean(opt.querySelector('input[type="radio"]:checked'));
+  });
+  /** What a money box is called on the screen: its label (a bill's line: «سعر الوحدة ٢»; a material's price: with its supplier). */
+  function boxLabel(el) {
+    const lab = el.closest('label');
+    const own = el.getAttribute('aria-label') || (lab ? [...lab.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ') : '');
+    const row = el.closest('.fin-sup-row');
+    const sel = row && row.querySelector('select');
+    const who = sel && sel.value && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '';
+    return [own.replace(/\s+/g, ' ').trim(), who.trim()].filter(Boolean).join(SEP());
+  }
+  /**
+   * True when the form may be saved as typed. A money box typed like "1,5" is shown back first, once for the whole form:
+   * «قصدك ١٫٥٠ ج.م.؟», each box as «كتبت 1,5 وهتتسجل ١٫٥٠ ج.م.». «أيوه، سجّلها»: remembered in `sure`, so the same
+   * form saved again (the server refused it) is not asked twice; a box changed since is. «عدّلها», Escape: false, the
+   * cursor in the first such box, the form as typed.
+   */
+  async function sureOfCommas(form, sure) {
+    if (!form) return true;
+    const boxes = moneyBoxes(form).map((el) => ({ el, name: el.name, label: boxLabel(el), value: el.value, qty: el.hasAttribute('data-fin-qty') }));
+    // (An answer is for what the box said then: one changed and saved since is asked about again, even typed back.)
+    const now = boxes.map(commaKey);
+    for (let i = sure.length - 1; i >= 0; i--) if (!now.includes(sure[i])) sure.splice(i, 1);
+    const doubts = commaDoubts(boxes, sure);
+    if (!doubts.length) return true;
+    // (A quantity is read back as a number: «كتبت 1,5 وهتتسجل ١٫٥»; money with its «ج.م.».)
+    const said = (x) => (x.qty ? qtyNum(x.amount) : money(x.amount));
+    const line = (x) => esc(t('fin.cm.line', { typed: ltr(x.typed), amount: said(x) }));
+    const yes = await modal({
+      title: doubts.length === 1 ? t('fin.cm.title', { amount: said(doubts[0]) }) : t(doubts.every((x) => x.qty) ? 'fin.cm.titleQty' : 'fin.cm.titleMany'),
+      body: `<ul class="fin-cm" data-fin-commas>${doubts.map((x) => `<li data-fin-comma="${esc(x.name)}">${x.label ? `<b>${esc(x.label)}</b>` : ''}<span>${line(x)}</span></li>`).join('')}</ul>
+        <p class="muted fin-dlg-note">${esc(t('fin.cm.note'))}</p>`,
+      ok: t('fin.cm.yes'), cancel: t('fin.cm.change'),
+      submit: async () => 'yes',
+    });
+    if (yes === 'yes') {
+      sure.push(...doubts.map(commaKey));
+      return true;
+    }
+    const first = boxes.find((b) => b.name === doubts[0].name).el;
+    // (The bill's form drawn again meanwhile: that same box of the form now on the page.)
+    const box = first.isConnected ? first : document.querySelector(`[data-fin-bill] [name="${CSS.escape(doubts[0].name)}"]`);
+    if (box) box.focus();
+    return false;
   }
   /** The note that a team member's amount over the limit waits for Management. */
   const waitNote = (key, amount, limit) => (!isMgmt() && amount > Number(limit) ? `<p class="na-note warn" data-fin-wait>${esc(t(key, { limit: money(limit), amount: money(amount) }))}</p>` : '');
@@ -903,7 +995,9 @@ window.AdminFinance = (() => {
     const jobs = new Set((a.jobs || []).map((j) => j.id));
     const lines = st.lines.map((e) => {
       const text = esc(lineText(e, a));
-      const what = e.kind === 'bill' || e.kind === 'payment' || e.kind === 'return' ? `<button type="button" class="fin-link" data-fin="item" data-kind="${e.kind}" data-id="${esc(e.id)}">${text}</button>`
+      // (#102: a bill saved from its photo has the photo beside its name.)
+      const photo = e.kind === 'bill' && reader() ? reader().linkHtml(((a.bills || []).find((b) => b.id === e.id) || {}).photo) : '';
+      const what = e.kind === 'bill' || e.kind === 'payment' || e.kind === 'return' ? `<button type="button" class="fin-link" data-fin="item" data-kind="${e.kind}" data-id="${esc(e.id)}">${text}</button>${photo ? ` ${photo}` : ''}`
         : e.kind === 'job' && jobs.has(e.id) ? `<button type="button" class="fin-link" data-fin="job" data-id="${esc(e.id)}">${text}</button>` : text;
       return row(`fin-line fin-${e.kind}`, dayText(e.date), what, e.debit, e.credit, e.balance);
     }).join('');
@@ -1042,6 +1136,7 @@ window.AdminFinance = (() => {
         ${statementHtml(a)}
       </div>
       <div class="na-card fin-open-card"><h2 class="na-h2">${esc(t('fin.open.title'))}</h2>${openBillsHtml(a)}</div>
+      ${reader() && k === 'supplier' ? reader().namesHtml(p) : ''}
       ${limitLine(a.payLimit)}
     </div>`;
   }
@@ -1103,6 +1198,57 @@ window.AdminFinance = (() => {
   const billMaterial = (id) => (id ? billMaterials().find((m) => m.id === id) || null : null);
   /** The materials still used, by name (what a line may name, what «الصنف» suggests). */
   const liveBillMats = () => billMaterials().filter((m) => !m.archived).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  // ---------- A bill read from its photo (#102, js/admin-bill-reader.js) ----------
+  /** The reader, for the people who record bills (the page works the same without its file). */
+  const reader = () => (typeof window !== 'undefined' && window.AdminBillReader && can('payables') ? window.AdminBillReader : null);
+  /** What the reader needs of this screen: the bill being typed, its lists, its dialogs. */
+  const readerSide = {
+    api: (url, opts) => o.api(url, opts),
+    modal: (m) => modal(m),
+    toast: (m, type) => toast(m, type),
+    bill: () => (S.view === 'bill' ? S.bill : null),
+    parties: () => (S.parties && S.parties.parties) || [],
+    materials: () => billMaterials(),
+    unitWord: (u) => unitWord(u),
+    // (#103: a line converted to its material's unit in the form, and how its quantities and prices are said.)
+    setLine: (i, k, v) => setLine(i, k, v),
+    live: () => billLive(),
+    qtyNum: (n) => qtyNum(n),
+    qtyText: (n, u) => qtyText(n, u),
+    unitMany: (u) => t(`fin.u.${unitKey(u)}.many`, { n: '' }).trim(),
+    per: (u) => t(`fin.per.${unitKey(u)}`, { price: '' }).trim(),
+    // (…and what the reader learned for a supplier, on its account: read, and one of them forgotten.)
+    names: (id) => o.api(`/api/admin/parties/${encodeURIComponent(id)}/bill-names`),
+    forget: (id, body) => send(`/api/admin/parties/${encodeURIComponent(id)}/bill-names/forget`, 'POST', body),
+    reload: () => loadList().catch((e) => { if (e.status === 401) throw e; }),
+    headChanged: (d) => partyChosen(d),
+    render: () => renderParties(),
+    /** «مورد جديد» filled with the name and number read off the bill; saved: chosen on the bill. Its id, or ''. */
+    async supplierNew(seed) {
+      const d = S.bill;
+      const r = await supplierDialog(null, seed);
+      if (!r || !r.saved || !r.saved.id || S.bill !== d) return '';
+      await loadList().catch((e) => { if (e.status === 401) throw e; });
+      d.partyId = r.saved.id;
+      partyChosen(d);
+      toast(t('fin.sup.saved'));
+      return r.saved.id;
+    },
+    /** A bill entered before (the reader found it): its supplier's account, with the bill open. */
+    async openBill(dup, partyId) {
+      if (billTyped(S.bill) && (await modal({ title: t('fin.b.leave'), note: t('fin.b.leaveNote'), ok: t('fin.b.leaveOk'), danger: true, submit: async () => 'leave' })) !== 'leave') return;
+      // (The draft names the supplier, not its account: the one whose bills hold this one.)
+      const ids = [...new Set([dup.partyId, partyId, ...((S.parties && S.parties.parties) || []).filter((p) => p.name === dup.partyName).map((p) => p.id)].filter(Boolean))];
+      let id = '';
+      for (const x of ids) {
+        const a = await o.api(`/api/admin/parties/${encodeURIComponent(x)}`).catch((e) => { if (e.status === 401) throw e; return null; });
+        if (a && (a.bills || []).some((b) => b.id === dup.billId)) { id = x; break; }
+      }
+      if (!id) return toast(t('fin.br.dup.gone'), 'error');
+      await openAccount(id);
+      if (S.view === 'account' && S.partyId === id && S.account) await itemDialog('bill', dup.billId);
+    },
+  };
   /**
    * A line's material choices (#75): the bill's supplier's own materials first («من <supplier>»), once one is chosen,
    * then the others («خامات تانية»); the line's own material even if no longer used.
@@ -1165,9 +1311,9 @@ window.AdminFinance = (() => {
     const lines = d.lines.map((l, i) => { const n = esc(P().num(i + 1)); return `<tr data-line="${i}"${l.materialId ? ' data-fin-matline' : ''}>
         ${withMat ? `<td class="fin-lc-mat"><label><span class="fin-cl">${col('mat')}</span>${matSel(l, i)}</label></td>` : ''}
         <td class="fin-lc-text"><label><span class="fin-cl">${col('text')}</span><input type="text" data-l="text" data-i="${i}" name="line-${i}-text" value="${esc(l.text)}" maxlength="120" dir="auto" autocomplete="off" placeholder="${esc(t('fin.b.textPh'))}" aria-label="${col('text')} ${n}"${comboAttrs(i)}></label>${sugList(i)}</td>
-        <td class="fin-lc-qty"><label><span class="fin-cl">${col('qty')}</span><input type="text" inputmode="decimal" data-l="qty" data-i="${i}" name="line-${i}-qty" value="${esc(l.qty)}" maxlength="12" dir="ltr" autocomplete="off" aria-label="${col('qty')} ${n}"></label></td>
+        <td class="fin-lc-qty"><label><span class="fin-cl">${col('qty')}</span><input type="text" inputmode="decimal" data-fin-qty data-l="qty" data-i="${i}" name="line-${i}-qty" value="${esc(l.qty)}" maxlength="12" dir="ltr" autocomplete="off" aria-label="${col('qty')} ${n}"></label></td>
         <td class="fin-lc-unit"><label><span class="fin-cl">${col('unit')}</span><input type="text" data-l="unit" data-i="${i}" value="${esc(l.unit)}" maxlength="20" dir="auto" placeholder="${esc(t('fin.b.unitPh'))}" aria-label="${col('unit')} ${n}"${l.materialId ? ` readonly title="${esc(t('fin.b.unitLocked'))}"` : ''}></label></td>
-        <td class="fin-lc-price"><label><span class="fin-cl">${col('price')}</span><input type="text" inputmode="decimal" data-l="price" data-i="${i}" name="line-${i}-price" value="${esc(l.price)}" maxlength="14" dir="ltr" autocomplete="off" aria-label="${col('price')} ${n}"></label></td>
+        <td class="fin-lc-price"><label><span class="fin-cl">${col('price')}</span><input type="text" inputmode="decimal" data-fin-money data-l="price" data-i="${i}" name="line-${i}-price" value="${esc(l.price)}" maxlength="14" dir="ltr" autocomplete="off" aria-label="${col('price')} ${n}"></label></td>
         <td class="fin-lt"><span class="fin-cl">${col('total')}</span><b data-lt="${i}"></b></td>
         <td class="fin-ldel">${d.lines.length > 1 ? `<button type="button" class="btn btn-sm" data-fin="line-del" data-i="${i}" aria-label="${esc(t('fin.b.del', { n: P().num(i + 1) }))}" title="${esc(t('fin.b.del', { n: P().num(i + 1) }))}">${I('x')}</button>` : ''}</td>
       </tr>`; }).join('');
@@ -1189,7 +1335,7 @@ window.AdminFinance = (() => {
         <fieldset class="fin-pay"><legend>${esc(t('fin.b.how'))}</legend>
           <div class="fin-opt"><label>${radio('all')} ${esc(t('fin.b.all'))}</label><span class="fin-sub">${esc(t('fin.b.from'))} ${placeSel()}</span></div>
           <div class="fin-opt"><label>${radio('credit')} ${esc(t('fin.b.credit'))}</label><span class="fin-sub">${dueIn}</span></div>
-          <div class="fin-opt"><label>${radio('part')} ${esc(t('fin.b.part'))}</label><span class="fin-sub"><input type="text" class="fin-in" inputmode="decimal" data-b="part" name="part" value="${esc(d.part)}" dir="ltr" autocomplete="off" aria-label="${esc(t('fin.b.partAmount'))}"> ${esc(t('fin.b.from'))} ${placeSel()}</span><span class="fin-sub fin-rest-due"><span data-fin-rest>${esc(t('fin.b.restAll'))}</span> ${dueIn}</span></div>
+          <div class="fin-opt"><label>${radio('part')} ${esc(t('fin.b.part'))}</label><span class="fin-sub"><input type="text" class="fin-in" inputmode="decimal" data-fin-money data-b="part" name="part" value="${esc(d.part)}" dir="ltr" autocomplete="off" aria-label="${esc(t('fin.b.partAmount'))}"> ${esc(t('fin.b.from'))} ${placeSel()}</span><span class="fin-sub fin-rest-due"><span data-fin-rest>${esc(t('fin.b.restAll'))}</span> ${dueIn}</span></div>
         </fieldset>
         <label>${esc(t('fin.b.note'))}<textarea data-b="note" rows="2" maxlength="300" dir="auto">${esc(d.note)}</textarea></label>
         <div data-fin-wait-box></div>
@@ -1227,6 +1373,8 @@ window.AdminFinance = (() => {
     const save = box.querySelector('[data-fin-save]');
     save.textContent = t(wait ? 'fin.b.send' : 'fin.b.save');
     box.querySelectorAll('.fin-opt').forEach((x) => x.classList.toggle('on', Boolean(x.querySelector('input[type="radio"]:checked'))));
+    // (#102: the lines' sum against the total printed on the bill's photo.)
+    if (reader()) reader().live(root(), d, sums.total);
   }
   function billError(r) {
     S.billErr = r;
@@ -1257,10 +1405,18 @@ window.AdminFinance = (() => {
       if (!(await askMaterials()) || S.bill !== d) return;
       const r = checkBill(d);
       if (r.error) return billError(r);
-      await send('/api/admin/bills', 'POST', r.body);
+      // (QA #76: a price or «مدفوع دلوقتي» typed like "1,5" is asked about first; what was answered stays with the bill.)
+      d.sure = d.sure || [];
+      // (#102: filled from a photo: the read's id goes with the bill, so the photo stays with it.)
+      if (d.read && d.read.readId) r.body.readId = d.read.readId;
+      // (#103: …and each line says which line of the read it was, and the unit factor answered: the server learns from it.)
+      if (reader()) reader().saving(d, r.body);
+      await savingFrom(root().querySelector('[data-fin-bill]'), d.sure, () => send('/api/admin/bills', 'POST', r.body));
       await after();
       toast(t('fin.b.saved'));
     } catch (e) {
+      // («عدّلها»: nothing sent, the bill as typed.)
+      if (e === CHANGE) return;
       if (e.status === 401) throw e;
       // (Sent for Management's approval: said already; back to the account, where nothing changed yet.)
       if (pending(e)) await after();
@@ -1294,6 +1450,8 @@ window.AdminFinance = (() => {
     const markedWas = sugOpen && sugWas.querySelector('[role="option"][aria-selected="true"]');
     const caret = typing != null ? a.selectionStart : null;
     box.innerHTML = S.view === 'account' ? accountHtml() : S.view === 'bill' ? billHtml() : listHtml();
+    // (#102: the reader's buttons above the form, and its marks on a form filled from a photo.)
+    if (reader()) reader().drawn(box, S.view === 'bill' && S.parties ? S.bill : null);
     if (S.view === 'bill') billLive();
     if (typing != null && itemBox(typing)) {
       const again = itemBox(typing);
@@ -1445,7 +1603,7 @@ window.AdminFinance = (() => {
     const matOf = (id) => (id ? mats.find((m) => m.id === id) || null : null);
     const goods = mats.length ? [{ row: [
       { key: 'materialId', label: t('fin.ret.goods'), type: 'select', value: '', options: [{ v: '', label: t('fin.ret.noGoods') }, ...mats.map((m) => ({ v: m.id, label: m.name }))] },
-      { html: `<label class="fin-retqty" data-fin-retqty hidden>${esc(t('fin.ret.qty'))}<span class="fin-qty-unit"><input type="text" name="qty" inputmode="decimal" autocomplete="off" dir="ltr" maxlength="12"><span class="muted" data-fin-retunit></span></span></label>` },
+      { html: `<label class="fin-retqty" data-fin-retqty hidden>${esc(t('fin.ret.qty'))}<span class="fin-qty-unit"><input type="text" name="qty" data-fin-qty inputmode="decimal" autocomplete="off" dir="ltr" maxlength="12"><span class="muted" data-fin-retunit></span></span></label>` },
     ] }] : [];
     const r = await modal({
       title: t('fin.ret.title', { name: p.name }),
@@ -1493,15 +1651,16 @@ window.AdminFinance = (() => {
     const n = Number(s);
     return Number.isInteger(n) && n >= 0 && n <= 365 ? { ok: true, value: n } : { ok: false };
   }
-  async function supplierDialog(p) {
+  /** `seed`: a new supplier's name and mobile to start from (#102: read off a bill's photo). */
+  async function supplierDialog(p, seed = null) {
     const house = Boolean(p && p.kind === 'house');
     const fields = house ? [
       { key: 'termsDays', label: t('fin.sup.terms'), inputmode: 'numeric', dir: 'ltr', value: p.termsDays != null ? String(p.termsDays) : '', maxlength: 3 },
       { key: 'note', label: t('fin.sup.noteHouse'), type: 'textarea', value: p.note || '' },
       { key: 'archived', label: t('fin.sup.archived'), type: 'check', value: Boolean(p.archived) },
     ] : [
-      { key: 'name', label: t('fin.sup.name'), value: (p && p.name) || '', maxlength: 80 },
-      { row: [{ key: 'phone', label: t('fin.sup.phone'), dir: 'ltr', inputmode: 'tel', value: (p && p.phone) || '', maxlength: 30 }, { key: 'whatsapp', label: t('fin.sup.whatsapp'), dir: 'ltr', inputmode: 'tel', value: (p && p.whatsapp) || '', maxlength: 30 }] },
+      { key: 'name', label: t('fin.sup.name'), value: (p && p.name) || (seed && seed.name) || '', maxlength: 80 },
+      { row: [{ key: 'phone', label: t('fin.sup.phone'), dir: 'ltr', inputmode: 'tel', value: (p && p.phone) || (seed && seed.phone) || '', maxlength: 30 }, { key: 'whatsapp', label: t('fin.sup.whatsapp'), dir: 'ltr', inputmode: 'tel', value: (p && p.whatsapp) || '', maxlength: 30 }] },
       { key: 'termsDays', label: t('fin.sup.terms'), inputmode: 'numeric', dir: 'ltr', value: p && p.termsDays != null ? String(p.termsDays) : '', maxlength: 3 },
       { key: 'email', label: t('fin.sup.email'), dir: 'ltr', inputmode: 'email', value: (p && p.email) || '', maxlength: 120 },
       { key: 'note', label: t('fin.sup.note'), type: 'textarea', placeholder: t('fin.sup.notePh'), value: (p && p.note) || '' },
@@ -1575,13 +1734,16 @@ window.AdminFinance = (() => {
       const body = `${dl([[t('fin.bd.date'), esc(dayText(bill.date, { year: true }))], bill.dueDate ? [t('fin.bd.due'), esc(dayText(bill.dueDate, { year: true }))] : null, bill.note ? [t('fin.b.note'), `<bdi>${esc(bill.note)}</bdi>`] : null])}
         <table class="fin-table fin-bill-lines"><thead><tr><th>${esc(t('fin.b.c.text'))}</th><th>${esc(t('fin.b.c.qty'))}</th><th>${esc(t('fin.b.c.price'))}</th><th>${esc(t('fin.b.c.total'))}</th></tr></thead><tbody>
         ${(bill.lines || []).map((l) => `<tr><td><bdi>${esc(l.text)}</bdi>${l.materialId ? ` <span class="na-tag green" data-fin-instock>${esc(t('fin.bd.inStock'))}</span>` : ''}</td><td>${esc(lineQty(l))}</td><td>${esc(money(l.price))}</td><td>${esc(money(l.total != null ? l.total : round2(l.qty * l.price)))}</td></tr>`).join('')}</tbody></table>
-        <div class="fin-totals"><div class="t"><span>${esc(t('fin.b.total'))}</span><b>${esc(money(bill.total))}</b></div></div>`;
+        <div class="fin-totals"><div class="t"><span>${esc(t('fin.b.total'))}</span><b>${esc(money(bill.total))}</b></div></div>
+        ${reader() ? reader().billPhotoHtml(bill.photo) : ''}`;
       // A bill is never changed, only cancelled; «الغي واعمل نسخة» opens a new bill filled from it, to put a typo right.
       const go = await modal({
         title: bill.no ? t('fin.l.bill', { no: ref(bill.no) }) : t('fin.l.billNoNo'),
         body, wide: true,
         extra: a.party.gone ? '' : `<button type="button" class="btn btn-danger" data-fin-void>${esc(t('fin.bd.cancel'))}</button><button type="button" class="btn" data-fin-copy>${esc(t('fin.bd.copy'))}</button>`,
-        onClick: (ev, m) => { if (ev.target.closest('[data-fin-void]')) m.finish('void'); else if (ev.target.closest('[data-fin-copy]')) m.finish('copy'); },
+        // (#102: its photo, read with the sign-in once the dialog is open; pressed: large.)
+        live: (v, dlg) => { if (reader()) reader().loadPics(dlg); return {}; },
+        onClick: (ev, m) => { if (reader() && reader().photoClick(ev)) return; if (ev.target.closest('[data-fin-void]')) m.finish('void'); else if (ev.target.closest('[data-fin-copy]')) m.finish('copy'); },
       });
       if (go !== 'void' && go !== 'copy') return;
       // (A team member's cancel always waits for Management: said before, and the button says it is sent.)
@@ -1881,8 +2043,12 @@ window.AdminFinance = (() => {
       if (m) unit.title = t('fin.b.unitLocked');
       else unit.removeAttribute('title');
     }
+    // (#103: on a line read from a photo, a unit printed otherwise than this material's is asked about.)
+    if (reader()) reader().material(i, S.bill);
   }
   // ---------- «الصنف» suggests the stock's materials (#75) ----------
+  /** A stock movement's note as people read it: a gift taken from stock is saved as "gift" (QA #99: it showed as that word). */
+  const moveNote = (h) => (h && h.note === 'gift' ? (h.orderNo ? t('fin.mh.giftFor', { n: P().orderNo ? P().orderNo(h.orderNo) : h.orderNo }) : t('fin.mh.gift')) : (h && h.note) || '');
   const sugBox = (i) => root() && root().querySelector(`[data-fin-bill] [data-fin-sug="${i}"]`);
   const itemBox = (i) => root() && root().querySelector(`[data-fin-bill] [data-l="text"][data-i="${i}"]`);
   /** The suggestions under a line's «الصنف» as it is typed (a line with no material yet): the supplier's own first. */
@@ -1991,10 +2157,30 @@ window.AdminFinance = (() => {
     return true;
   }
 
+  /** The bill's supplier chosen (by hand, or read off the bill's photo: #102): what follows it on the form. */
+  function partyChosen(d) {
+    const p = partyById(d.partyId);
+    if (!d.dueTyped && isDay(d.date)) {
+      d.dueDate = defaultDue(d.date, p);
+      root().querySelectorAll('[data-fin-bill] [data-b="dueDate"]').forEach((x) => { x.value = d.dueDate; });
+    }
+    // (Another supplier: its own listed prices for the materials on the bill, and its own materials first. #75)
+    d.lines.forEach((l, i) => { if (l.materialId) suggestPrice(i); });
+    root().querySelectorAll('[data-fin-bill] select[data-l="materialId"]').forEach((x) => { const l = d.lines[Number(x.dataset.i)]; if (l) x.innerHTML = matOptionsHtml(l); });
+    // (And its own way of paying, until one is chosen by hand: a supplier on credit must not be paid from the cash
+    // box by mistake because the bill was started before choosing it.)
+    if (!d.modeTyped) {
+      d.mode = modeFor(p);
+      const radio = root().querySelector(`[data-fin-bill] input[data-b="mode"][value="${d.mode}"]`);
+      if (radio) radio.checked = true;
+    }
+  }
   function onBillInput(e) {
     const d = S.bill;
     const el = e.target;
     if (!d || !el.closest('[data-fin-bill]')) return;
+    // (#102: a box filled from the photo and then typed in is the person's own: its mark goes.)
+    if (reader()) reader().edited(el, d);
     if (el.dataset.l === 'materialId') {
       if (e.type === 'change') {
         pickMaterial(Number(el.dataset.i), el.value);
@@ -2022,23 +2208,7 @@ window.AdminFinance = (() => {
           root().querySelectorAll('[data-fin-bill] [data-b="dueDate"]').forEach((x) => { x.value = d.dueDate; });
         }
       }
-      if (k === 'partyId') {
-        const p = partyById(d.partyId);
-        if (!d.dueTyped && isDay(d.date)) {
-          d.dueDate = defaultDue(d.date, p);
-          root().querySelectorAll('[data-fin-bill] [data-b="dueDate"]').forEach((x) => { x.value = d.dueDate; });
-        }
-        // (Another supplier: its own listed prices for the materials on the bill, and its own materials first. #75)
-        d.lines.forEach((l, i) => { if (l.materialId) suggestPrice(i); });
-        root().querySelectorAll('[data-fin-bill] select[data-l="materialId"]').forEach((x) => { const l = d.lines[Number(x.dataset.i)]; if (l) x.innerHTML = matOptionsHtml(l); });
-        // (And its own way of paying, until one is chosen by hand: a supplier on credit must not be paid from the cash
-        // box by mistake because the bill was started before choosing it.)
-        if (!d.modeTyped) {
-          d.mode = modeFor(p);
-          const radio = root().querySelector(`[data-fin-bill] input[data-b="mode"][value="${d.mode}"]`);
-          if (radio) radio.checked = true;
-        }
-      }
+      if (k === 'partyId') partyChosen(d);
       // (Typing what is paid now, or choosing its place or day, picks that way of paying.)
       const opt = el.closest('.fin-opt');
       if (opt && k !== 'mode') {
@@ -2499,7 +2669,7 @@ window.AdminFinance = (() => {
       // (A cancelled bill's lot: what came in left again with the cancel, so its quantity is crossed out.)
       if (h.cancelled) tg = `<span class="na-tag red" data-fin-voidtag>${esc(t('fin.ms.h.cancelled'))}</span>`;
       const money1 = !pay ? '' : h.kind === 'bill' ? (h.unitCost != null ? t('fin.ms.h.price', { price: perUnit(h.unitCost, m.unit) }) : '') : h.cost != null && h.cost > 0.004 ? t('fin.ms.h.cost', { amount: money(h.cost) }) : '';
-      const small = [whenText({ date: h.date, at: h.at }), byName(h.by), h.note, money1].filter(Boolean).join(SEP());
+      const small = [whenText({ date: h.date, at: h.at }), byName(h.by), moveNote(h), money1].filter(Boolean).join(SEP());
       const dir = h.kind === 'count' ? 'count' : h.qty > 0 ? 'in' : 'out';
       const cls = h.cancelled ? 'fin-void-amt' : h.qty > 1e-9 ? 'fin-in-amt' : h.qty < -1e-9 ? 'fin-out-amt' : '';
       // (Management opens a waste or a count to take it back; what an order used or a bill brought is not undone here.)
@@ -2609,7 +2779,7 @@ window.AdminFinance = (() => {
       note: t('fin.mc.note'),
       fields: [
         { key: 'materialId', label: t('fin.mc.material'), type: 'select', value: first, options: matOptions(live, !first) },
-        { key: 'counted', label: t('fin.mc.counted'), type: 'amount' },
+        { key: 'counted', label: t('fin.mc.counted'), type: 'qty' },
         { key: 'note', label: t('fin.pay.note'), type: 'textarea', maxlength: 200 },
       ],
       focus: first ? 'counted' : '',
@@ -2645,7 +2815,7 @@ window.AdminFinance = (() => {
       note: t('fin.mw.note'),
       fields: [
         { key: 'materialId', label: t('fin.mc.material'), type: 'select', value: first, options: matOptions(live, !first) },
-        { key: 'qty', label: t('fin.mw.qty'), type: 'amount' },
+        { key: 'qty', label: t('fin.mw.qty'), type: 'qty' },
         { key: 'note', label: t('fin.mw.why'), type: 'textarea', maxlength: 200, placeholder: t('fin.mw.whyPh') },
       ],
       focus: first ? 'qty' : '',
@@ -2697,7 +2867,7 @@ window.AdminFinance = (() => {
       suppliers: [...dlg.querySelectorAll('.fin-sup-row')].map((row) => ({ partyId: v[`sup-${row.dataset.row}`] || '', price: v[`price-${row.dataset.row}`] || '' })),
     });
     const body = `${fieldHtml({ key: 'name', label: t('fin.md.name'), value: m ? m.name : '', maxlength: 80, placeholder: t('fin.md.namePh') })}
-      ${fieldHtml({ row: [{ key: 'unit', label: t('fin.md.unit'), type: 'select', value: m ? m.unit : 'piece', options: UNITS.map((u) => ({ v: u, label: unitName(u) })) }, { key: 'lowAt', label: t('fin.md.low'), type: 'amount', value: m && m.lowAt != null ? String(m.lowAt) : '' }] })}
+      ${fieldHtml({ row: [{ key: 'unit', label: t('fin.md.unit'), type: 'select', value: m ? m.unit : 'piece', options: UNITS.map((u) => ({ v: u, label: unitName(u) })) }, { key: 'lowAt', label: t('fin.md.low'), type: 'qty', value: m && m.lowAt != null ? String(m.lowAt) : '' }] })}
       <p class="muted small fin-dlg-hint">${esc(t('fin.md.lowHint'))}</p>
       ${fieldHtml({ key: 'gift', label: t('fin.md.gift'), type: 'check', value: Boolean(m && m.gift) })}
       <p class="muted small fin-dlg-hint" data-fin-gifthint>${esc(t('fin.md.giftHint'))}</p>
@@ -2763,7 +2933,7 @@ window.AdminFinance = (() => {
       const del = esc(t('fin.rc.del', { n: P().num(i + 1) }));
       // (A line saved per printed side before 29 Nov keeps its kind until it is removed: never silently made per piece.)
       const side = Boolean(x && x.per === 'side');
-      return `<div class="fin-rc-row" data-row="${i}">${fieldHtml({ key: `mat-${i}`, label: t('fin.rc.material'), type: 'select', value: x ? x.materialId : '', options: matOpts(x && x.materialId) })}${fieldHtml({ key: `qty-${i}`, label: t('fin.rc.qty'), type: 'amount', value: x ? String(x.qty) : '1' })}<input type="hidden" name="per-${i}" value="${side ? 'side' : 'piece'}"><button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button>${side ? `<p class="na-note warn fin-rc-side" data-fin-rcside>${esc(t('fin.rc.sideOld'))}</p>` : ''}</div>`;
+      return `<div class="fin-rc-row" data-row="${i}">${fieldHtml({ key: `mat-${i}`, label: t('fin.rc.material'), type: 'select', value: x ? x.materialId : '', options: matOpts(x && x.materialId) })}${fieldHtml({ key: `qty-${i}`, label: t('fin.rc.qty'), type: 'qty', value: x ? String(x.qty) : '1' })}<input type="hidden" name="per-${i}" value="${side ? 'side' : 'piece'}"><button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button>${side ? `<p class="na-note warn fin-rc-side" data-fin-rcside>${esc(t('fin.rc.sideOld'))}</p>` : ''}</div>`;
     };
     const read = (v, dlg) => [...dlg.querySelectorAll('.fin-rc-row')].map((el) => ({ materialId: v[`mat-${el.dataset.row}`] || '', qty: v[`qty-${el.dataset.row}`], per: v[`per-${el.dataset.row}`] }));
     const products = (d.products || []).filter((p) => !((d.recipes || {})[p.id] || []).length).map((p) => ({ v: p.id, label: P().tr(p.name) })).sort((a, b) => a.label.localeCompare(b.label));
@@ -2869,7 +3039,7 @@ window.AdminFinance = (() => {
     const waste = kind === 'waste';
     await takeBack({
       title: waste ? t('fin.ms.h.waste') : t('fin.ms.h.count', { qty: qtyText(h.counted, m.unit) }),
-      body: dlHtml([[t('fin.mc.material'), `<bdi>${esc(m.name)}</bdi>`], [t('fin.mw.qty'), esc(signed(h.qty))], [t('fin.bd.date'), esc(whenText({ date: h.date, at: h.at }))], h.by ? [t('fin.wd.by'), `<bdi>${esc(byName(h.by))}</bdi>`] : null, h.note ? [t('fin.b.note'), `<bdi>${esc(h.note)}</bdi>`] : null]),
+      body: dlHtml([[t('fin.mc.material'), `<bdi>${esc(m.name)}</bdi>`], [t('fin.mw.qty'), esc(signed(h.qty))], [t('fin.bd.date'), esc(whenText({ date: h.date, at: h.at }))], h.by ? [t('fin.wd.by'), `<bdi>${esc(byName(h.by))}</bdi>`] : null, h.note ? [t('fin.b.note'), `<bdi>${esc(moveNote(h))}</bdi>`] : null]),
       btn: t(waste ? 'fin.wd.undo' : 'fin.cd.undo'), ask: t(waste ? 'fin.wd.ask' : 'fin.cd.ask'), note: t(waste ? 'fin.wd.askNote' : 'fin.cd.askNote'),
       url: `/api/admin/stock/${waste ? 'waste' : 'counts'}/${encodeURIComponent(id)}`, redraw: matChanged, done: t(waste ? 'fin.wd.undone' : 'fin.cd.undone'),
     });
@@ -2977,6 +3147,7 @@ window.AdminFinance = (() => {
 
   function init(opts) {
     o = opts || {};
+    if (typeof window !== 'undefined' && window.AdminBillReader) window.AdminBillReader.init(readerSide);
     const pr = root();
     const cr = cashRoot();
     if (pr) {
@@ -3109,8 +3280,10 @@ window.AdminFinance = (() => {
       drawn.mat = '';
       document.querySelectorAll('dialog.fin-dlg').forEach((d) => { try { d.close(); } catch (e) { /* closed */ } d.remove(); });
       dialogs = 0;
+      saving = null;
       loading.clear();
       sheet = null;
+      if (typeof window !== 'undefined' && window.AdminBillReader) window.AdminBillReader.reset();
       if (root()) root().innerHTML = '';
       if (cashRoot()) cashRoot().innerHTML = '';
       if (matRoot()) matRoot().innerHTML = '';

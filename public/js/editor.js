@@ -19,7 +19,7 @@
   const MAX_VECTOR_BYTES = 40 * 1024 * 1024;
   const HISTORY_LIMIT = 60;
   const SNAP_PX = 7;
-  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece'];
+  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile'];
   const $ = (id) => document.getElementById(id);
   const { esc, money, toast, t, tr } = POD;
   const D = window.POD_DESIGN;
@@ -385,6 +385,13 @@
   if (!params.get('design') && !draftOwnColour && canPick(st.product.colors.find((c) => c.id === params.get('color')))) st.colorId = params.get('color');
   st.colorId = canPick(st.product.colors.find((c) => c.id === st.colorId)) ? st.colorId : firstPick(st.product.colors).id;
   if (libraryDesign) st.openedColor = st.colorId; // (the colour a ready design was opened in: see above)
+  // The colour the customer chose (the one it opened on, then each one picked): what a product switch keeps (colourOn).
+  const noteColour = () => {
+    if (st.product.laser) return; // (a laser product's "colours" are its materials)
+    const c = st.product.colors.find((x) => x.id === st.colorId);
+    if (c) st.wantColour = { id: c.id, hex: c.hex, name: c.name };
+  };
+  noteColour();
   seedBinding(); // a new booklet: bound on the side its language reads from
   seedFold(); // a new folded card or brochure: opens the way its language reads
   // A ready design no longer in the shop: said only when the customer's own version of it isn't here.
@@ -535,6 +542,14 @@
   // is drawn in that tone, photos as the laser would burn them; cut pieces get
   // a thick outline round the letters (`bridgeMm`) so they join into one piece.
   const laser = () => st.product.laser || null;
+  // A product's own editor tools (`tools` in src/products.js; the Ramadan lanterns, owner 29 Nov): `upload: false` no
+  // pictures, `upload: 'logo'` logo files only (SVG, PDF, AI, EPS; no photos), `ai: false` no AI help,
+  // `stickers: 'engrave'` only the one-tone stickers, `basics: false` no general starting designs (the product's own
+  // ready designs stay).
+  const tools = () => st.product.tools || {};
+  const noUpload = () => tools().upload === false;
+  const logosOnly = () => tools().upload === 'logo';
+  const engraveOnly = () => tools().stickers === 'engrave';
   const inkOf = () => (color() && color().ink) || '#000000';
   const lightEngrave = () => POD.luminance(inkOf()) > POD.luminance((color() && color().hex) || '#ffffff');
   function engraveFilters(o) {
@@ -776,6 +791,29 @@
     setZoom((st.zoom * want) / now);
     centerOnPrint();
   }
+  const isLantern = () => Boolean(st.product && st.product.model && st.product.model.type === 'lantern');
+  /**
+   * A lantern on a phone: the plaque close up while something on it is chosen (QA #99, L-3). The whole lantern shows
+   * when it opens, so the name was about 12 px tall and its handles covered the plaque. Chosen, the view goes to the
+   * plaque (the whole lantern stays in the corner picture); with nothing chosen it goes back to the whole lantern.
+   * A zoom the customer set themselves is left alone, and so are the views that set their own (an open sheet, the
+   * preview, the files being made).
+   */
+  let fingerDown = false;
+  function syncPlaque() {
+    if (!MOBILE.matches || !isLantern()) { st.closeUp = null; return; }
+    if (st.sheet || st.preview || st.exporting || fingerDown) return;
+    const ours = Boolean(st.closeUp) && Math.abs(st.zoom - st.closeUp) < 0.01;
+    if (!ours) st.closeUp = null;
+    const chosen = Boolean(canvas.getActiveObject());
+    if (chosen && !ours && st.zoom <= 1.01) {
+      zoomToPrint();
+      st.closeUp = st.zoom > 1.01 ? st.zoom : null;
+    } else if (!chosen && ours) {
+      st.closeUp = null;
+      setZoom(1);
+    }
+  }
   /**
    * A print area that is small on screen: start a little closer to it, but
    * not so close that the product round it is lost (at most 3x: the corner
@@ -784,7 +822,7 @@
   function autoFocusPrint() {
     // (A lantern opens showing the whole lantern: its plaque is small on purpose, and a 300% zoom onto it hid the
     // lantern it is on. CNC & Laser chat, 29 Nov: #85.)
-    if (st.product && st.product.model && st.product.model.type === 'lantern') return;
+    if (isLantern()) return;
     const stage = $('stage');
     const a = area();
     const vt = canvas.viewportTransform;
@@ -1067,6 +1105,9 @@
     const fan = s.fan && s.fan.r1 > 0 && s.fan.r2 > 0 ? Math.round((1 - s.fan.r2 / s.fan.r1) * 100) : 0;
     let label = fan && !stitched ? t('printAreaFan', { ...dims, pct: POD.num(fan) }) : t(stitched ? 'embArea' : 'printArea', dims);
     if (ctx.measureText(label).width > a.w + 30 * px) label = t('printAreaShort', dims);
+    // (A lantern's plaque seen from far, on a phone: even the short label ran over the plaque's rim. It shows again
+    // close up. QA #99.)
+    if (isLantern() && ctx.measureText(label).width > a.w) label = '';
     const rtl = POD.lang === 'ar';
     ctx.textAlign = rtl ? 'right' : 'left';
     ctx.direction = rtl ? 'rtl' : 'ltr';
@@ -1588,10 +1629,15 @@
     st.openSheetOnSelect = false;
     st.typeOnAdd = false;
     renderFloatBar();
+    syncPlaque();
   }));
+  // (The view moves once the finger is up: moved under a finger still down, the element jumped with it.)
+  canvas.on('mouse:down:before', () => { fingerDown = true; });
+  canvas.on('mouse:up', () => { fingerDown = false; syncPlaque(); });
   let lastCleared = null;
   canvas.on('selection:cleared', (e) => {
     if (st.reselecting) return;
+    syncPlaque();
     lastCleared = { objs: e.deselected || [], at: Date.now(), sheet: st.sheet };
     if (crop) {
       canvas.setActiveObject(crop.cropper);
@@ -1667,6 +1713,8 @@
       if (!st.switching) st.origin = null;
     }
     st.designs[st.side] = JSON.parse(snap).o;
+    // Everything taken off: a side kept from an earlier product goes too (a new start).
+    if (!st.switching && st.parked && !Object.values(st.designs).some((d) => (d || []).length)) st.parked = null;
     measureCut();
     refreshChrome();
     schedulePatternPreview();
@@ -2033,7 +2081,7 @@
   async function renderTemplates() {
     const list = await loadTemplateList();
     // Only the subjects that have designs for this product (laser products have their own designs).
-    const fitsNow = list.filter((x) => !x.design || POD.designFor(x.design, st.product));
+    const fitsNow = list.filter((x) => (x.design ? POD.designFor(x.design, st.product) : tools().basics !== false));
     const cats = tplState.cats.filter((c) => c.id === 'all' || fitsNow.some((x) => x.cat === c.id));
     if (!cats.some((c) => c.id === tplState.cat)) tplState.cat = 'all';
     $('tpl-cats').innerHTML = cats.map((c) => `<button type="button" class="tpl-cat ${c.id === tplState.cat ? 'active' : ''}" data-tplcat="${esc(c.id)}" role="tab" aria-selected="${c.id === tplState.cat}">${esc(tr(c.name))}</button>`).join('');
@@ -2188,6 +2236,14 @@
   }
   async function addImageFile(file, { source } = {}) {
     if (!file) return;
+    if (noUpload()) return toast(t('msg.noPhotos'));
+    // Logo files only: a photo, or a picture saved with a logo file's name, is refused here; a logo file with a photo
+    // inside is refused once drawn, by its colours (below).
+    if (logosOnly() && !isVectorFile(file) && !isSvgFile(file)) return toast(t('msg.logosOnly'), 'error');
+    if (logosOnly() && isVectorFile(file)) {
+      const real = await pictureInside(file);
+      if (real && real.type !== 'image/svg+xml') return toast(t('msg.logosOnly'), 'error');
+    }
     let photoPx = null;
     if (isVectorFile(file)) {
       const real = await pictureInside(file);
@@ -2215,17 +2271,30 @@
       c.width = Math.round(img.naturalWidth * scale);
       c.height = Math.round(img.naturalHeight * scale);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      let logo = null;
+      if (logosOnly()) {
+        // Its colours, on a copy at most 1000 pixels long (public/js/logo-check.js, the server's rule too).
+        const k = Math.min(1, 1000 / Math.max(c.width, c.height));
+        const m = document.createElement('canvas');
+        m.width = Math.max(1, Math.round(c.width * k));
+        m.height = Math.max(1, Math.round(c.height * k));
+        m.getContext('2d').drawImage(c, 0, 0, m.width, m.height);
+        logo = window.POD_LOGO.logoColours(m.getContext('2d').getImageData(0, 0, m.width, m.height).data);
+        if (logo.photo) return toast(t('msg.logoIsPhoto'), 'error');
+      }
       // The photo's own pixels for each pixel of the picture (below 1: a small photo drawn bigger), kept when cropped.
       const photoShare = photoPx && photoPx[0] > 0 && photoPx[0] < c.width ? Math.round((photoPx[0] / c.width) * 1e4) / 1e4 : null;
       const jpeg = file.type === 'image/jpeg' || (!file.type && /\.jpe?g$/i.test(file.name || ''));
       const blob = await new Promise((r) => c.toBlob(r, jpeg ? 'image/jpeg' : 'image/png', 0.92));
       const fimg = await new Promise((resolve) => fabric.Image.fromURL(URL.createObjectURL(blob), resolve));
-      fimg.set({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image', ...(source ? { importSource: source } : {}), ...(photoShare ? { photoShare } : {}) });
+      fimg.set({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image', ...(source ? { importSource: source } : {}), ...(photoShare ? { photoShare } : {}), ...(logo ? { logoFile: true } : {}) });
       const a = area();
       fimg.scale(Math.min((a.w * 0.8) / fimg.width, (a.h * 0.8) / fimg.height));
       addObject(fimg, { behindText: true });
       const dpi = imageDpi(fimg);
       if (dpi < dpiLimits().fail) toast(t('msg.lowResToast', { dpi: POD.num(dpi) }), 'error');
+      // A logo in several colours: engraved in one tone, its colours merge.
+      else if (logo && logo.colours > 1) toast(t('msg.logoColours'));
       // "Remove the background of my photos" is ticked in the upload panel.
       if ($('auto-bg') && $('auto-bg').checked && !/\.png$/i.test(file.name || '')) await removeImageBackground(fimg);
     } catch (e) {
@@ -2643,9 +2712,11 @@
   const SK = window.POD_STICKERS;
   let stickerCat = 'all';
   function renderStickers() {
-    $('sticker-cats').innerHTML = [{ id: 'all', name: null }, ...SK.CATEGORIES]
+    const { categories, stickers } = SK.forProduct(st.product);
+    if (stickerCat !== 'all' && !categories.some((c) => c.id === stickerCat)) stickerCat = 'all';
+    $('sticker-cats').innerHTML = [{ id: 'all', name: null }, ...categories]
       .map((c) => `<button class="chip ${c.id === stickerCat ? 'active' : ''}" data-scat="${c.id}">${esc(c.name ? tr(c.name) : t('cat.all'))}</button>`).join('');
-    $('sticker-grid').innerHTML = SK.STICKERS.filter((s) => stickerCat === 'all' || s.cat === stickerCat)
+    $('sticker-grid').innerHTML = stickers.filter((s) => stickerCat === 'all' || s.cat === stickerCat)
       .map((s) => `<button class="sticker-btn" data-sticker="${s.id}" title="${esc(tr(s.name))}" aria-label="${esc(tr(s.name))}"><img alt="" loading="lazy" src="${SK.thumbUrl(s)}"></button>`).join('');
   }
   $('sticker-cats').addEventListener('click', (e) => {
@@ -2681,7 +2752,7 @@
     const norm = (x) => String(x || '').toLowerCase().replace(/[ً-ٟـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
     const words = norm(q).split(/\s+/).filter(Boolean);
     const hit = (names) => !words.length || words.every((w) => names.some((n) => norm(n).includes(w)));
-    const tpls = D.TEMPLATES.filter((x) => hit([x.name.en, x.name.ar])).map((x) => ({ kind: 'tpl', id: 'tpl:' + x.id, tpl: x, name: x.name }));
+    const tpls = D.TEMPLATES.filter((x) => tools().basics !== false && hit([x.name.en, x.name.ar])).map((x) => ({ kind: 'tpl', id: 'tpl:' + x.id, tpl: x, name: x.name }));
     const ready = lib.designs.filter((d) => POD.designFor(d, st.product) && hit([d.name.en, d.name.ar, d.category])).map((d) => ({ kind: 'ready', id: 'lib:' + d.id, design: d, name: d.name }));
     return [...ready, ...tpls];
   }
@@ -2692,7 +2763,7 @@
       lib.items = [];
       $('lib-grid').innerHTML = '<div class="pv-loading" style="grid-column:1/-1"><div class="spinner"></div></div>';
     }
-    const recent = libRecent();
+    const recent = libRecent().filter((x) => !engraveOnly() || x.kind !== 'sticker');
     $('lib-recent-box').hidden = Boolean(lib.q) || lib.type === 'template' || !recent.length;
     if (!$('lib-recent-box').hidden) $('lib-recent').innerHTML = recent.map(libThumb).join('');
     try {
@@ -2711,7 +2782,7 @@
         $('lib-more').hidden = true;
         return;
       }
-      const r = await POD.api(`/api/assets/search?q=${encodeURIComponent(lib.q)}&type=${lib.type}&page=${lib.page}`);
+      const r = await POD.api(`/api/assets/search?q=${encodeURIComponent(lib.q)}&type=${engraveOnly() && lib.type === 'all' ? 'icon' : lib.type}&page=${lib.page}`);
       if (my !== lib.token) return;
       lib.items.push(...r.items);
       $('lib-status').textContent = !lib.items.length ? t('lib.none') : lib.q ? t('lib.count', { n: POD.num(r.total) }) : t('lib.popular');
@@ -2791,8 +2862,11 @@
     if (typeof renderElBar === 'function') renderElBar();
     document.querySelectorAll('[data-sheet]').forEach((b) => b.classList.toggle('open', b.dataset.sheet === mode));
     syncSheetTitle();
+    // (A lantern's plaque close-up is for the whole screen: the sheet's own view of the design area takes over, QA #99.)
+    if (mode && st.closeUp) { if (Math.abs(st.zoom - st.closeUp) < 0.01) st.zoom = 1; st.closeUp = null; }
     requestAnimationFrame(() => {
       fit();
+      if (!mode) syncPlaque();
       // Switched to Embroidery (or back) with the Product sheet open: the zoom was worked out for the small design area
       // above the sheet; with the sheet closed, it is zoomed to the print area again (QA 26 Nov: a phone showed the
       // whole polo with a 1 cm embroidery box).
@@ -3042,6 +3116,24 @@
   // Group / Ungroup are one step in Undo: the pieces taken off and put back one by one each made a step of their own
   // (the first Undo did nothing, the next emptied the side), and some with positions taken inside the selection
   // before it was selected (Undo after Ungroup put the texts in the corner). QA 25 Nov.
+  /**
+   * Everything on this side that can be picked (the background and locked parts stay where they are), as one
+   * selection: on a phone a box can't be dragged round several things, and a tap picks one (Management, 30 Nov: "I
+   * need to resize the whole block"). On a computer, Ctrl/⌘ + A does the same.
+   */
+  const pickable = () => canvas.getObjects().filter((o) => o.selectable !== false && o.evented !== false && o.visible !== false && o.name !== 'Background' && o.name !== '__cropper' && !o.excludeFromExport);
+  function selectEverything() {
+    const objs = pickable();
+    if (!objs.length) return;
+    st.reselecting = true;
+    canvas.discardActiveObject();
+    st.reselecting = false;
+    canvas.setActiveObject(objs.length === 1 ? objs[0] : new fabric.ActiveSelection(objs, { canvas }));
+    canvas.requestRenderAll();
+    renderProps();
+    renderLayers();
+    renderFloatBar();
+  }
   function groupSelected() {
     const sel = active();
     if (!sel || sel.type !== 'activeSelection') return;
@@ -3126,6 +3218,7 @@
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
     style: '<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3" fill="currentColor"/><circle cx="12" cy="7.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="10" r="1.3" fill="currentColor"/><path d="M12 21a3 3 0 0 1 0-6h2"/>',
     dup: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+    all: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
     up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
     down: '<path d="M12 5v14M5 12l7 7 7-7"/>',
     del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
@@ -3284,7 +3377,10 @@
     const multi = o.type === 'activeSelection';
     const items = [];
     if (isText(o)) items.push(['edit-text', 'edit', 'fb.editText', true]);
-    if (multi) items.push(['group', 'group', 'group.make', false]);
+    // (Several things on the design and not all of them picked: «اختار الكل», so a whole block can be resized or moved.)
+    const all = pickable();
+    if (all.length > 1 && !(multi && canvas.getActiveObjects().length >= all.length)) items.push(['select-all', 'all', 'fb.selectAll', true]);
+    if (multi) items.push(['group', 'group', 'group.make', true]);
     if (o.type === 'group' && !isSticker(o)) items.push(['ungroup', 'ungroup', 'group.ungroup', false]);
     // (Phones: forward / backward are in the element's More; the bubble keeps copy and delete.)
     if (!multi) items.push(['duplicate', 'dup', 'props.duplicate', false], ...(MOBILE.matches ? [] : [['up', 'up', 'props.forward', false], ['down', 'down', 'props.backward', false]]));
@@ -3373,6 +3469,7 @@
       return;
     }
     if (act === 'open-props') return setSheet('props');
+    if (act === 'select-all') return selectEverything();
     if (act === 'group') return groupSelected();
     if (act === 'ungroup') return ungroupSelected();
     if (act === 'duplicate') duplicateSelected();
@@ -4632,6 +4729,7 @@
     const fromColor = st.colorId;
     const fromSize = st.sizeId; // (before a sold-out size is switched below: the pieces follow from here)
     st.colorId = b.dataset.color;
+    noteColour();
     // The chosen size sold out in this colour: the first size there is.
     if (!sizeOk(st.product, st.colorId, st.product.sizes.find((z) => z.id === st.sizeId))) {
       const next = st.product.sizes.find((z) => sizeOk(st.product, st.colorId, z));
@@ -4988,72 +5086,88 @@
    * areas and ink when the customer last changed something; a switch on its own keeps it.
    */
   async function changeProduct(id, opts = {}) {
-    if (st.switching) return;
+    if (st.switching) return 'busy';
     st.switching = true;
-    try { await switchProduct(id, opts); } finally { st.switching = false; }
+    try { return await switchProduct(id, opts); } finally { st.switching = false; }
   }
+  /** -> 'switched' | 'stayed' (the customer kept the product, or it is the one shown) | 'unknown' (no such product). */
   async function switchProduct(id, { ask = false } = {}) {
     const next = products.find((p) => p.id === id);
-    if (!next || next === st.product) return;
+    if (!next) return 'unknown';
+    if (next === st.product) return 'stayed';
     cancelCrop();
     commit(); // (what is on the canvas now, before reading it)
     const prev = st.product;
     const src = st.origin || originNow();
-    // Which of the design's sides goes on which side of the new product, and what has no room there: known (and asked
-    // about) before anything changes, so the page stays as it was while the question is open (the price lost its
-    // lamination behind it).
-    // Sides of the same name match first (a T-shirt's back stays the hoodie's back), but a product with one side has
-    // only its face: the phone case's one side is called "back", and its design went on a T-shirt's back, the front
-    // left empty. Tester 2, 26 Nov.
-    const pending = src.product.sides.filter((s) => (src.designs[s.id] || []).length).map((s) => s.id);
-    const pairs = new Map(); // new product's side -> the design's side
-    const sameNames = src.product.sides.length > 1;
-    for (const s of next.sides) {
-      if (sameNames && pending.includes(s.id)) {
-        pairs.set(s.id, s.id);
-        pending.splice(pending.indexOf(s.id), 1);
+    // The design's sides, in order: the ones on the product it was (first) placed on, then any side kept from an earlier
+    // switch that had no room for it («محفوظ لو رجعت لمنتج فيه مكان ليه», #97: it was lost at the first edit).
+    const parked = st.parked || {};
+    const mine = src.product.sides.filter((s) => (src.designs[s.id] || []).length).map((s) => ({ id: s.id, name: s.name, objects: src.designs[s.id], area: src.areas[s.id] }));
+    const kept = Object.values(parked.sides || {}).filter((k) => !mine.some((m) => m.id === k.id && src.product.sides.length > 1));
+    // Which side goes on which side of the new product, and what has no room there: known (and asked about) before
+    // anything changes, so the page stays as it was while the question is open (the price lost its lamination behind it).
+    //  - A product with one side takes the front (the first side with a design), whatever its own side is called: the
+    //    phone case's only side is "back", and a T-shirt's back went on it, the front left out (#97).
+    //  - Two-sided to two-sided: sides of the same name match (a T-shirt's back stays the hoodie's back).
+    //  - A kept side goes back to the side of its name when that is free, else to any free side.
+    const pairs = new Map(); // new product's side id -> { objects, area, name, id }
+    const waiting = mine.slice();
+    if (next.sides.length > 1 && src.product.sides.length > 1) {
+      for (const s of next.sides) {
+        const at = waiting.findIndex((m) => m.id === s.id);
+        if (at >= 0) pairs.set(s.id, waiting.splice(at, 1)[0]);
       }
     }
-    for (const s of next.sides) if (!pairs.has(s.id) && pending.length) pairs.set(s.id, pending.shift());
-    // The embroidery layer: to the new product's embroidery spot, or (no embroidery there) left out.
-    const embObjs = src.designs[EMB] || [];
-    const stitched = embObjs.length > 0 && Boolean(src.product.embroidery);
-    const lost = pending.map((sid) => tr(src.product.sides.find((s) => s.id === sid).name));
-    if (stitched && !next.embroidery) lost.push(t('emb.embroidery'));
+    for (const s of next.sides) if (!pairs.has(s.id) && waiting.length) pairs.set(s.id, waiting.shift());
+    const stillKept = [];
+    for (const k of kept) {
+      const free = next.sides.length > 1 ? (next.sides.find((s) => s.id === k.id && !pairs.has(s.id)) || next.sides.find((s) => !pairs.has(s.id))) : null;
+      if (free) pairs.set(free.id, k);
+      else stillKept.push(k);
+    }
+    // The embroidery layer: to the new product's embroidery spot, or (no embroidery there) kept the same way.
+    const emb0 = src.product.embroidery && (src.designs[EMB] || []).length ? { objects: src.designs[EMB], area: src.areas[EMB] } : parked.emb || null;
+    const embLost = Boolean(emb0) && !next.embroidery;
     // A side's design the new product has no room for: asked first, in the page (QA 26 Nov: dropped with only a message
-    // after it). It is kept in the origin, so switching back to a product with room brings it back until something is
-    // changed.
-    if (lost.length && ask && !(await POD.ask({
+    // after it). Sides already kept from before are not asked about again.
+    const lostNow = waiting;
+    const what = [
+      ...(lostNow.length ? [t('msg.noRoomSides', { sides: lostNow.map((m) => tr(m.name)).join(' + ') })] : []),
+      ...(embLost && !parked.emb ? [t('msg.noRoomEmb')] : []),
+    ].join(POD.lang === 'ar' ? ' و' : ' and ');
+    if (what && ask && !(await POD.ask({
       title: t('msg.noRoomTitle', { product: tr(next.name) }),
-      text: t('msg.noRoomConfirm', { product: tr(next.name), sides: lost.join(' + ') }),
+      text: t('msg.noRoomConfirm', { product: tr(next.name), what }),
       yes: t('msg.noRoomYes'),
       no: t('msg.noRoomNo'),
     }))) {
       $('product-select').value = prev.id;
-      return;
+      return 'stayed';
     }
+    st.parked = { sides: Object.fromEntries([...stillKept, ...lostNow].map((k, i) => [`${k.id}:${i}`, { id: k.id, name: k.name, objects: k.objects, area: k.area }])), emb: embLost ? emb0 : null };
     st.options = {}; // options belong to a product
     seedBinding(next);
     seedFold(next);
     const oldInk = src.ink; // (the new product may not have this colour: dark text then follows it)
-    const from = (sid) => src.areas[sid]; // where the customer had moved it, on the product it was made on
     const nextSize = canPick(next.sizes.find((z) => z.id === st.sizeId)) ? st.sizeId : firstPick(next.sizes).id;
     const to = (s) => areaFor(next, s.id, nextSize, null);
+    // Sized by the design's own outline, not by the print area it was started on (js/fit-design.js, #97).
     const mapped = {};
-    for (const s of next.sides) if (pairs.has(s.id)) mapped[s.id] = remap(src.designs[pairs.get(s.id)], from(pairs.get(s.id)), to(s));
-    if (stitched && next.embroidery) mapped[EMB] = remap(embObjs, src.areas[EMB], next.embroidery.area);
-    if (lost.length) toast(t('msg.noRoom', { product: tr(next.name), sides: lost.join(' + ') }));
+    for (const s of next.sides) if (pairs.has(s.id)) mapped[s.id] = window.POD_FIT.fit(pairs.get(s.id).objects, pairs.get(s.id).area, to(s));
+    if (emb0 && next.embroidery) mapped[EMB] = window.POD_FIT.fit(emb0.objects, emb0.area, next.embroidery.area);
+    if (what) toast(t('msg.noRoom', { product: tr(next.name), what }));
     const wasEmb = st.side === EMB;
     st.product = next;
     POD.setMade(POD.isMade(st.product));
     st.designs = mapped;
     st.offsets = {}; // the new product starts at its standard print position
     st.history = {};
-    if (!canPick(next.colors.find((c) => c.id === st.colorId))) {
+    const wantedColour = colourOn(next, prev);
+    if (wantedColour !== st.colorId) {
       // The quantities typed for the colour shown follow to the colour the new product starts on (they were dropped
       // to one piece without a word: QA 26 Nov). Other colours the new product doesn't have go, and that is said.
       const was = st.colorId;
-      st.colorId = firstPick(next.colors).id;
+      st.colorId = wantedColour;
       if (st.qty && st.qty[was] && !st.qty[st.colorId]) {
         st.qty = { ...st.qty, [st.colorId]: st.qty[was] };
         delete st.qty[was];
@@ -5085,6 +5199,26 @@
     st.origin = src; // the next switch starts from the same design
     refreshChrome();
     renderProps();
+    return 'switched';
+  }
+  /**
+   * The colour a product starts on after a switch (owner, 30 Nov 2026: #90 point 4, #97): the colour the customer chose
+   * (`st.wantColour`: the one the design opened on or the last one picked, not one a switch fell back to) by its id;
+   * failing that the same name or the same colour; failing that the lightest the product has. Never a dark colour
+   * the customer didn't choose when a light one is there (white → the clear phone case → the poster came out black,
+   * and black stayed). A laser product's "colours" are its materials: its own first one, unless it has that very one.
+   */
+  function colourOn(next, prev) {
+    const list = next.colors.filter(canPick);
+    if (!list.length) return firstPick(next.colors).id;
+    const want = st.wantColour || prev.colors.find((c) => c.id === st.colorId) || null;
+    if (next.laser) return ((prev.laser && list.find((c) => c.id === st.colorId)) || list[0]).id;
+    if (!want) return list[0].id;
+    const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    const byId = list.find((c) => c.id === want.id);
+    const byName = list.find((c) => (want.name && c.name && (same(c.name.en, want.name.en) || same(c.name.ar, want.name.ar))) || same(c.hex, want.hex));
+    const lightest = list.slice().sort((a, b) => POD.luminance(b.hex) - POD.luminance(a.hex))[0];
+    return (byId || byName || lightest).id;
   }
 
   /** The design as it is now, as a switch's starting point: its product, sides, print areas (where moved) and ink. */
@@ -5095,6 +5229,8 @@
       designs: { ...st.designs },
       areas: Object.fromEntries([...p.sides.map((s) => [s.id, sideDef(s.id).printArea]), ...(p.embroidery ? [[EMB, sideDef(EMB).printArea]] : [])]),
       ink: inkFor(surfaceHex()),
+      colorId: st.colorId, // the colour it was made on (the sheet starts each product on one the design shows on)
+      colorHex: surfaceHex(),
     };
   }
   /**
@@ -5114,6 +5250,8 @@
     return {
       productId: o.product.id,
       ink: o.ink,
+      colorId: o.colorId || null,
+      colorHex: o.colorHex || null,
       sides,
       embroidery,
       now: { productId: st.product.id, colorId: st.colorId, sizeId: st.sizeId },
@@ -5128,9 +5266,11 @@
     /** The mode alone, for showing the button: reads nothing from the canvas (design() saves what is on it first). */
     mode: modeForMore,
     /** «ظبّطه في المحرر»: the editor switches to that product (from the design as first placed). */
+    /** -> 'switched' | 'stayed' | 'unknown' | 'busy' (a switch is already running). */
     openOn: async (productId) => {
-      await changeProduct(productId, { ask: true });
+      const result = await changeProduct(productId, { ask: true });
       $('product-select').value = st.product.id;
+      return result;
     },
   };
 
@@ -5259,6 +5399,7 @@
     const key = e.key.toLowerCase();
     if (mod && key === 'z') { e.preventDefault(); serial(() => stepHistory(e.shiftKey ? 1 : -1))(); return; }
     if (mod && key === 'y') { e.preventDefault(); serial(() => stepHistory(1))(); return; }
+    if (mod && key === 'a') { e.preventDefault(); selectEverything(); return; }
     if (!o) return;
     if (key === 'escape' && $('pv').hidden && $('size-ask').hidden) { e.preventDefault(); deselectAll(); return; }
     if (mod && key === 'd') { e.preventDefault(); duplicateSelected(); return; }
@@ -5889,7 +6030,50 @@
     renderLayers();
     renderCheck();
     renderMerge();
+    renderTools();
     renderQty();
+  }
+  /** The product's own tools: the photo and AI buttons, the stickers, the Library's sticker chip. */
+  let toolsFor = null;
+  const LOGO_WORDS = [
+    ['.tool[data-flyout="upload"] span', 'i18n', 'tool.logo'],
+    ['.tool[data-flyout="upload"]', 'i18nTitle', 'tool.logo.title'],
+    ['#flyout-upload .fly-head h4', 'i18n', 'fly.upload.logo'],
+    ['#dropzone [data-i18n-html]', 'i18nHtml', 'fly.upload.logoDrop'],
+    ['#dropzone .muted', 'i18n', 'fly.upload.logoTypes'],
+  ];
+  function renderTools() {
+    const up = document.querySelector('.tool[data-flyout="upload"]');
+    if (up) up.hidden = noUpload();
+    // Logo files only: the file picker offers them, the panel says so, no import from a link, no background removal.
+    const fi = $('file-input');
+    if (fi) {
+      if (!fi.dataset.accept) fi.dataset.accept = fi.accept;
+      fi.accept = logosOnly() ? '.svg,.pdf,.ai,.eps,image/svg+xml,application/pdf,application/postscript,application/illustrator' : fi.dataset.accept;
+    }
+    // (The button and the panel say "logo", not "photo": their wording keys swapped, so a language change keeps them.)
+    for (const [sel, key, logoKey] of LOGO_WORDS) {
+      const el = document.querySelector(sel);
+      if (!el) continue;
+      const was = `was${key[0].toUpperCase()}${key.slice(1)}`;
+      if (!el.dataset[was]) el.dataset[was] = el.dataset[key];
+      el.dataset[key] = logosOnly() ? logoKey : el.dataset[was];
+    }
+    POD.applyI18n(document.querySelector('.tool[data-flyout="upload"]').parentElement);
+    POD.applyI18n($('flyout-upload'));
+    document.querySelectorAll('#flyout-upload .imp, #flyout-upload .auto-bg, #flyout-upload p[data-i18n="fly.upload.tip"]').forEach((x) => { x.hidden = logosOnly(); });
+    const ai = document.querySelector('.tool[data-flyout="ai"]');
+    if (ai) ai.hidden = !st.aiOn || tools().ai === false;
+    const chip = document.querySelector('#lib-types [data-ltype="sticker"]');
+    if (chip) chip.hidden = engraveOnly();
+    if (toolsFor === st.product.id) return;
+    toolsFor = st.product.id;
+    if ((noUpload() && !$('flyout-upload').hidden) || (tools().ai === false && !$('flyout-ai').hidden)) closeFlyouts();
+    if (engraveOnly() && lib.type === 'sticker') {
+      lib.type = 'all';
+      document.querySelectorAll('#lib-types [data-ltype]').forEach((x) => x.classList.toggle('active', x.dataset.ltype === 'all'));
+    }
+    renderStickers();
   }
 
   // ---------- Pieces: one artwork, several identical items, sizes or colours ----------
@@ -7055,7 +7239,8 @@
   const aiTool = document.querySelector('.tool[data-flyout="ai"]');
   aiTool.hidden = true;
   POD.api('/api/ai/status').then((r) => {
-    aiTool.hidden = !r.enabled;
+    st.aiOn = Boolean(r.enabled);
+    aiTool.hidden = !r.enabled || tools().ai === false;
     $('ai-off').hidden = r.enabled;
     $('ai-on').hidden = !r.enabled;
   }).catch(() => { $('ai-off').hidden = false; $('ai-on').hidden = true; });

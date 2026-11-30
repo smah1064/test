@@ -816,7 +816,8 @@ test('personalised books: create, preview pages, edit, order, print PDF', async 
   const bprev = Buffer.from(await (await admin(`/api/admin/files/${d.id}/book?format=preview-pdf`)).arrayBuffer());
   assert.strictEqual((bprev.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 14, 'every book page');
   assert.strictEqual(buf.subarray(0, 4).toString(), '%PDF');
-  assert.strictEqual((buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 14);
+  // (The print file: the 12 inside pages; the covers print from the spread only. Management, 30 Nov.)
+  assert.strictEqual((buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 12);
 });
 
 test('AI books: one cartoon face for the preview, every page redrawn after the order', async () => {

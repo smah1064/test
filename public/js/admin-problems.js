@@ -8,15 +8,19 @@
  *  - The report: the order and the customer, the delivery day and whether it is still within the 7 days, what happened
  *    and the customer's note, the design they approved next to their own photos (each opens large in the dashboard's
  *    .na-zoom viewer), the messages, and a reply that shows on the customer's page.
- *  - For those with orders.work: «رد على واتساب» (wa.me with the order and the item already typed), «اعملها تاني» (asks
- *    first; the item goes back to Production with what happened as its reason, its spoiled materials recorded as waste;
- *    then the report is solved), «رجّع فلوس» (with `payments`: the Orders screen's refund; a team member's refund waits
- *    for Management and the report stays open) and «اتحلت، مفيش حاجة تتعمل». Opening a new report marks it «بنراجعها»
- *    so the customer sees we're on it. Everyone else sees the report read-only. After each action: the screen is drawn
- *    again first, then the toast.
+ *  - For those with orders.work (owner, 30 Nov 2026: issue #90): «رد على واتساب» first, the main button in the site's
+ *    WhatsApp style (wa.me with the order and the item already typed; the customer was told we reply there within a
+ *    working day), «اعملها تاني» (asks first; the item goes back to Production with what happened as its reason, its
+ *    spoiled materials recorded as waste; then the report is solved), «رجّع فلوس» (with `payments`: the Orders screen's
+ *    refund; a team member's refund waits for Management and the report stays open) and, last, the quiet link «اقفلها
+ *    من غير إجراء»: it asks why in the dashboard's own dialog (one of four reasons; a note with «حاجة تانية»), and the
+ *    reason is kept in the report's history and the activity log. Opening a new report marks it «بنراجعها» so the
+ *    customer sees we're on it. Everyone else sees the report read-only. After each action: the screen is drawn again
+ *    first, then the toast.
+ *  - The menu's «مشاكل العملاء» carries how many reports are open (#prb-count, made here): Today's card says the same.
  *
- * admin.js calls init({ api, ask, toast, can, access, go }) once, show({ auto }) when the tab opens and every 15 s,
- * onLang() on a language switch and reset() on signing out. The server side: src/app.js ("Get help"): GET
+ * admin.js calls init({ api, ask, toast, can, access, go }) once, show({ auto }) when the tab opens and every 15 s
+ * (count() while another screen is open: the badge), onLang() on a language switch and reset() on signing out. The server side: src/app.js ("Get help"): GET
  * /api/admin/problems, PATCH /api/admin/orders/:orderId/problems/:pid, the photos behind the sign-in. The pure helpers at
  * the top need no page; the views need POD only (test/admin-problems.test.js).
  */
@@ -28,6 +32,10 @@ window.AdminProblems = (() => {
   const ENDS = ['remade', 'refunded', 'none'];
   const STATUSES = ['new', 'looking', 'solved'];
   const CHIPS = ['open', 'solved'];
+  /** Why a report is closed with nothing done (the server's own list): one is needed, a note with 'other'. */
+  const CLOSE_WHY = ['whatsapp', 'customerOk', 'notOurs', 'other'];
+  /** What the close dialog still needs: 'pick' (no reason chosen), 'noteNeeded' («حاجة تانية» with no note) or ''. */
+  const closeMissing = (v) => (!v || !CLOSE_WHY.includes(v.reason) ? 'pick' : v.reason === 'other' && !String(v.note || '').trim() ? 'noteNeeded' : '');
   /** Arabic-Indic and Persian digits as 0-9. */
   const latin = (s) => String(s == null ? '' : s)
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
@@ -97,15 +105,19 @@ window.AdminProblems = (() => {
       return d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });
     } catch (e) { return d.toISOString().slice(0, 10); }
   }
-  /** The steps after the report itself (looking, solved…): [{ status, at, by, end }]. */
+  /**
+   * The steps after the report itself (looking, solved…): [{ status, at, by, end }]; one closed with nothing done also
+   * has why ({ reason, note }).
+   */
   function laterSteps(p) {
     const list = ((p && p.history) || []).filter((h) => h && STATUSES.includes(h.status));
     return list.slice(list.length && list[0].status === 'new' ? 1 : 0).map((h) => ({
       status: h.status, at: h.at || '', by: h.by || '',
       end: h.status === 'solved' ? (ENDS.includes(h.resolution) ? h.resolution : ENDS.includes(p.resolution) ? p.resolution : 'none') : '',
+      ...(h.status === 'solved' && CLOSE_WHY.includes(h.reason) ? { reason: h.reason, note: String(h.note || '') } : {}),
     }));
   }
-  const helpers = { KINDS, ENDS, STATUSES, CHIPS, latin, waNumber, waLink, statusOf, isOpen, filterProblems, countsOf, marksLooking, redoReason, exactAmount, whenText, dayText, laterSteps };
+  const helpers = { KINDS, ENDS, STATUSES, CHIPS, CLOSE_WHY, closeMissing, latin, waNumber, waLink, statusOf, isOpen, filterProblems, countsOf, marksLooking, redoReason, exactAmount, whenText, dayText, laterSteps };
 
   // ==================== Words and pieces of the page (POD, no DOM) ====================
   const P = () => window.POD;
@@ -214,20 +226,29 @@ window.AdminProblems = (() => {
       </div>` : '';
     const thread = `<section class="prb-card" data-prb-thread><h3>${esc(t('prb.thread'))}</h3>${notes ? `<ol class="prb-notes">${notes}</ol>` : `<p class="muted">${esc(t('prb.noNotes'))}</p>`}${reply}</section>`;
     const steps = laterSteps(p);
-    const hist = steps.length ? `<section class="prb-card" data-prb-steps><h3>${esc(t('prb.steps'))}</h3><ol class="prb-hist">${steps.map((s) => `<li><b>${esc(s.status === 'solved' ? t('prb.h.solved', { end: t(`prb.end.${s.end}`) }) : t(`prb.h.${s.status}`))}</b>${esc(SEP())}${s.by ? `<bdi dir="auto">${esc(whoName(s.by))}</bdi>${esc(SEP())}` : ''}${esc(whenText(s.at, lang))}</li>`).join('')}</ol></section>` : '';
+    // (Closed with nothing done: why, and the note, as they were given.)
+    const stepWords = (s) => (s.reason && s.end === 'none' ? t('prb.h.closed', { why: t(`prb.why.${s.reason}`) }) : s.status === 'solved' ? t('prb.h.solved', { end: t(`prb.end.${s.end}`) }) : t(`prb.h.${s.status}`));
+    const hist = steps.length ? `<section class="prb-card" data-prb-steps><h3>${esc(t('prb.steps'))}</h3><ol class="prb-hist">${steps.map((s) => `<li${s.reason ? ` data-prb-why="${esc(s.reason)}"` : ''}><b>${esc(stepWords(s))}</b>${esc(SEP())}${s.by ? `<bdi dir="auto">${esc(whoName(s.by))}</bdi>${esc(SEP())}` : ''}${esc(whenText(s.at, lang))}${s.note ? `<p class="prb-why-note" dir="auto">${esc(s.note)}</p>` : ''}</li>`).join('')}</ol></section>` : '';
     // What can be done (orders.work); everyone else reads it.
     let foot;
     if (ctx.work) {
       const wa = waLink(c.phone, t('prb.waText', { name: P().firstName ? P().firstName(c.name || '') : c.name || '', n: customerRef(p.orderNo), item: what }));
-      // (A refund needs a paid order: an item's order not paid yet doesn't offer one.)
-      const unpaid = item && item.payment && item.payment.status && item.payment.status !== 'paid';
-      const acts = [
-        wa ? `<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener" data-prb-wa>${esc(t('prb.a.wa'))}</a>` : `<span class="muted small prb-nowa">${esc(t('prb.noWa'))}</span>`,
+      // (A refund needs a paid order: one not paid yet doesn't offer it, whether the report is about an item or the
+      // whole order. It read the item's payment only, so a whole-order report always offered it: QA #104.)
+      const unpaid = p.orderPaid === false || Boolean(item && item.payment && item.payment.status && item.payment.status !== 'paid');
+      // WhatsApp first, the main button (the site's own WhatsApp button, with its logo); the quiet close link last.
+      const mid = [
         !solved && item ? `<button type="button" class="btn" data-prb="remake">${esc(t('prb.a.remake'))}</button>` : '',
         !solved && ctx.pay && !unpaid ? `<button type="button" class="btn" data-prb="refund">${esc(t('prb.a.refund'))}</button>` : '',
-        !solved ? `<button type="button" class="btn btn-primary" data-prb="none">${esc(t('prb.a.none'))}</button>` : '',
+      ].filter(Boolean);
+      const acts = [
+        wa ? `<a class="btn btn-whatsapp" href="${esc(wa)}" target="_blank" rel="noopener" data-prb-wa>${esc(t('prb.a.wa'))}</a>` : `<span class="muted small prb-nowa">${esc(t('prb.noWa'))}</span>`,
+        ...mid,
+        !solved ? `<button type="button" class="link-btn prb-close" data-prb="none">${esc(t('prb.a.none'))}</button>` : '',
       ].filter(Boolean).join('');
-      foot = `<div class="na-actions prb-actions">${acts}</div>`;
+      // (What the server refused, kept above the buttons until the next action: a toast alone is easy to miss. QA #104.)
+      const refused = ctx.failed ? `<p class="prb-failed" role="alert" data-prb-failed>${esc(ctx.failed)}</p>` : '';
+      foot = `${refused}<div class="na-actions prb-actions" data-prb-mid="${mid.length}">${acts}</div>`;
     } else {
       foot = `<div class="na-actions prb-actions prb-ro"><p class="muted small">${esc(t('prb.readOnly'))}</p></div>`;
     }
@@ -252,6 +273,7 @@ window.AdminProblems = (() => {
     chip: 'open',
     open: null, // the report shown (its id)
     drafts: {}, // report id -> the reply being typed (kept through a redraw)
+    failed: null, // { id, text }: what the server refused on the report shown, until the next action
   };
   let drawnSig = '';
   let busy = false;
@@ -278,15 +300,47 @@ window.AdminProblems = (() => {
   const list = () => (S.data && Array.isArray(S.data.problems) ? S.data.problems : []);
   const byId = (id) => list().find((p) => p.id === id) || null;
   const current = () => (S.open ? byId(S.open) : null);
-  const ctxFor = (p) => ({ work: can('orders.work'), pay: can('payments'), draft: S.drafts[p.id] || '', blob: (u) => blobs.get(u) || '', go: Boolean(o && o.go) });
+  const ctxFor = (p) => ({ work: can('orders.work'), pay: can('payments'), draft: S.drafts[p.id] || '', blob: (u) => blobs.get(u) || '', go: Boolean(o && o.go), failed: S.failed && S.failed.id === p.id ? S.failed.text : '' });
   /** A report changed by the server: put in its place, the counts with it. */
   function put(np) {
     if (!np || !np.id || !S.data) return;
     const i = list().findIndex((p) => p.id === np.id);
     if (i >= 0) S.data.problems[i] = np;
     S.data.counts = countsOf(list());
+    badge(S.data.counts.open);
   }
   const patchProblem = (p, body) => send(`/api/admin/orders/${enc(p.orderId)}/problems/${enc(p.id)}`, 'PATCH', body);
+
+  // ---------- The menu's badge: every open report (new and being looked at), as Today's card counts them ----------
+  let openCount = 0;
+  /** The badge on the menu's «مشاكل العملاء» (made once: the menu's markup is the page's own). */
+  function badgeEl() {
+    if (typeof document === 'undefined') return null;
+    let el = $('prb-count');
+    if (el) return el;
+    const link = document.querySelector('#na-nav [data-tab="problems"]');
+    if (!link) return null;
+    el = document.createElement('span');
+    el.id = 'prb-count';
+    el.className = 'na-badge';
+    el.hidden = true;
+    link.appendChild(el);
+    return el;
+  }
+  function badge(n) {
+    if (n !== undefined) openCount = Number.isInteger(n) && n > 0 ? n : 0;
+    const el = badgeEl();
+    if (!el) return;
+    el.hidden = !openCount;
+    el.textContent = openCount && window.POD ? P().num(openCount) : '';
+    el.title = openCount && window.POD ? `${t('prb.chip.open')}: ${P().num(openCount)}` : '';
+  }
+  /** Another screen is open: the badge alone is brought up to date. */
+  async function count() {
+    if (!o || !can('orders.view')) return;
+    const r = await o.api('/api/admin/problems');
+    badge(countsOf(r && r.problems).open);
+  }
 
   // ---------- Drawing ----------
   const sig = () => JSON.stringify([P().lang, S.data, S.err, S.chip, S.open, can('orders.work'), can('payments')]);
@@ -465,6 +519,7 @@ window.AdminProblems = (() => {
     try {
       S.data = await o.api('/api/admin/problems');
       S.err = '';
+      badge(countsOf(list()).open);
     } catch (e) {
       if (e.status === 401 || e.ownerOnly) throw e;
       S.err = e.message || t('prb.loadFailed');
@@ -476,6 +531,7 @@ window.AdminProblems = (() => {
     const p = byId(id);
     if (!p) return;
     const again = S.open === id && (isPhone() ? Boolean(panelEl()) : true);
+    if (S.open !== id) S.failed = null;
     S.open = id;
     drawLists();
     drawReport({ fresh: !again });
@@ -503,6 +559,7 @@ window.AdminProblems = (() => {
   function closeReport(refocus = true) {
     const id = S.open;
     S.open = null;
+    S.failed = null;
     removePanel();
     drawLists();
     drawReport({ fresh: true });
@@ -519,6 +576,7 @@ window.AdminProblems = (() => {
   async function act(fn, done) {
     if (busy) return;
     busy = true;
+    S.failed = null;
     let ok = false;
     let failed = '';
     try {
@@ -529,6 +587,7 @@ window.AdminProblems = (() => {
       if (!pending(e)) failed = (e && e.message) || String(e);
     }
     try { await load(); } catch (e) { if (e && e.status === 401) { busy = false; return; } }
+    if (failed && S.open) S.failed = { id: S.open, text: failed };
     render({ force: true });
     busy = false;
     if (ok) toast(t(done));
@@ -623,10 +682,53 @@ window.AdminProblems = (() => {
       await patchProblem(p, { status: 'solved', resolution: 'refunded' });
     }, 'prb.done.refunded');
   }
-  async function solveNone() {
+  /**
+   * The close dialog as approved: the dashboard's own dialog (`ask`), its list of reasons shown as four choices to tap
+   * (none chosen at first: one is needed), over the note. The list stays in the form, so the answer is read as usual.
+   */
+  function dressCloseDialog() {
+    const dlg = [...document.querySelectorAll('dialog.ask-form[open]')].pop();
+    const sel = dlg && dlg.querySelector('select[name="reason"]');
+    const field = sel && sel.closest('label');
+    if (!field) return;
+    dlg.id = 'prb-ask';
+    const set = document.createElement('fieldset');
+    set.className = 'prb-reasons';
+    set.innerHTML = `<legend>${esc(t('prb.close.why'))}</legend>${CLOSE_WHY.map((k) => `<label class="prb-reason"><input type="radio" name="prb-why" value="${k}"><span>${esc(t(`prb.why.${k}`))}</span></label>`).join('')}`;
+    field.hidden = true;
+    field.before(set);
+    set.addEventListener('change', (e) => {
+      if (!e.target || e.target.name !== 'prb-why') return;
+      sel.value = e.target.value;
+      set.querySelectorAll('.prb-reason').forEach((l) => l.classList.toggle('on', l.contains(e.target)));
+      const msg = dlg.querySelector('.ask-form-msg');
+      if (msg) msg.hidden = true;
+    });
+    const first = set.querySelector('input');
+    if (first) first.focus({ preventScroll: true });
+  }
+  /** «اقفلها من غير إجراء»: asks why first (a reason; a note with «حاجة تانية»); the server keeps both on the report. */
+  async function closeNone() {
     const p = current();
-    if (!p || !isOpen(p) || !can('orders.work')) return;
-    await act(() => patchProblem(p, { status: 'solved', resolution: 'none' }), 'prb.done.none');
+    if (!p || !isOpen(p) || !can('orders.work') || busy || asking) return;
+    asking = true;
+    let got;
+    try {
+      const asked = o.ask({
+        title: t('prb.close.title'),
+        note: t('prb.close.line'),
+        fields: [
+          { key: 'reason', label: t('prb.close.why'), type: 'select', value: '', options: [{ value: '', label: t('prb.close.choose') }, ...CLOSE_WHY.map((k) => ({ value: k, label: t(`prb.why.${k}`) }))] },
+          { key: 'note', label: t('prb.close.note'), type: 'textarea' },
+        ],
+        ok: t('prb.close.ok'),
+        check: (v) => { const m = closeMissing(v); return m ? t(`prb.close.${m}`) : ''; },
+      });
+      dressCloseDialog();
+      got = await asked;
+    } finally { asking = false; }
+    if (!got) return;
+    await act(() => patchProblem(p, { status: 'solved', resolution: 'none', reason: got.reason, ...(got.note ? { note: got.note } : {}) }), 'prb.done.none');
   }
   function goOrder() {
     const p = current();
@@ -653,7 +755,7 @@ window.AdminProblems = (() => {
     if (a === 'reply') return sendReply(b);
     if (a === 'remake') return remake();
     if (a === 'refund') return refund();
-    if (a === 'none') return solveNone();
+    if (a === 'none') return closeNone();
     if (a === 'order') return goOrder();
   }
   function onInput(e) {
@@ -680,6 +782,8 @@ window.AdminProblems = (() => {
       if (e.key !== 'Escape' || !panelEl() || document.querySelector('dialog[open], .na-zoom')) return;
       closeReport();
     });
+    // (The badge's digits follow the language, whichever screen is open.)
+    document.addEventListener('pod:langchange', () => badge());
     // A computer's window made narrow (or a phone turned): the report moves between beside the list and the panel.
     const mq = window.matchMedia && window.matchMedia('(max-width: 999px)');
     const moved = () => { if (S.open && root() && !root().hidden) drawReport({ force: true }); };
@@ -701,9 +805,12 @@ window.AdminProblems = (() => {
     if (auto && sig() === drawnSig) return;
     render();
   }
+  // (The badge's place in the menu is there before admin.js starts.)
+  badgeEl();
   return {
     init,
     show,
+    count,
     onLang() {
       const box = root();
       if (!box || (!S.data && !S.err)) return;
@@ -717,6 +824,7 @@ window.AdminProblems = (() => {
       asking = false;
       places = null;
       marking.clear();
+      badge(0);
       removePanel();
       for (const u of blobs.values()) { try { URL.revokeObjectURL(u); } catch (e) { /* gone */ } }
       blobs.clear();

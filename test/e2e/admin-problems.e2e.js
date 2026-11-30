@@ -5,7 +5,8 @@
 // delivered order through the customer API (an item with a photo, then the whole order); Management sees Today's card,
 // opens the report (it becomes «بنراجعها»), sees the design beside the customer's photo (opened large), replies (the
 // reply is on the customer's page), has WhatsApp ready, makes the item again (back to the queue, the report solved) and
-// marks another one solved with nothing to do; on a phone the report is full screen in the side panel. Operations sees
+// closes another one without action, saying why (issue #90: test/e2e/problems-90.e2e.js has the dialog's details); on a
+// phone the report is full screen in the side panel. Operations sees
 // no amounts and no refund (it works on orders: the other actions are there); Finance (orders seen, not worked) reads it
 // only, and opening it changes nothing. Arabic and English, 1366 and 360 px, never a sideways scroll.
 // PRB_SHOTS=<dir> saves screenshots there.
@@ -122,8 +123,8 @@ test.after(async () => {
 test('Management (Arabic, computer): Today\'s card, the report beside the list, opened = «بنراجعها», the photo large, a reply, WhatsApp, make it again', { timeout: 120000 }, async () => {
   const { ctx, page } = await signIn('owner', { lang: 'ar', width: 1366 });
   const no = await page.evaluate((n) => POD.orderNo(n), S.order.number);
-  // Today: «مشاكل من العملاء» with the one new report; it opens the tab.
-  const card = page.locator('#tab-today [data-need="problemsNew"]');
+  // Today: «مشاكل من العملاء» with the one open report; it opens the tab.
+  const card = page.locator('#tab-today [data-need="problemsOpen"]');
   await card.waitFor();
   assert.match(await card.textContent(), /١[\s\S]*مشاكل من العملاء/);
   await card.click();
@@ -172,7 +173,9 @@ test('Management (Arabic, computer): Today\'s card, the report beside the list, 
   const text = decodeURIComponent(wa.split('?text=')[1]);
   assert.ok(text.includes(`#${no}`) && text.includes('مج') && text.startsWith('أهلًا Mona'), text);
   assert.strictEqual(await page.locator('#tab-problems [data-prb="refund"]').count(), 1);
-  assert.strictEqual(await page.locator('#tab-problems [data-prb-side] .prb-actions .btn').count(), 4, 'WhatsApp, make it again, refund, solved');
+  // (Issue #90: WhatsApp, make it again and refund are the buttons; closing without action is a quiet link after them.)
+  assert.strictEqual(await page.locator('#tab-problems [data-prb-side] .prb-actions .btn').count(), 3, 'WhatsApp, make it again, refund');
+  assert.strictEqual(await page.locator('#tab-problems [data-prb-side] .prb-actions .link-btn[data-prb="none"]').count(), 1, 'and the close link');
 
   // A reply: shown in the messages and on the customer's page.
   await page.fill('#tab-problems [data-prb-reply]', 'آسفين جدًا يا منى، هنعملهولك تاني');
@@ -207,7 +210,7 @@ test('Management (Arabic, computer): Today\'s card, the report beside the list, 
   await ctx.close();
 });
 
-test('Management (English, phone): the whole order\'s report full screen in the side panel; «Solved, nothing to do»', { timeout: 120000 }, async () => {
+test('Management (English, phone): the whole order\'s report full screen in the side panel; «Close without action» asks why', { timeout: 120000 }, async () => {
   S.whole = await report({ kind: 'missing', note: 'The gift bag is missing' });
   const { ctx, page } = await signIn('owner', { lang: 'en', width: 360 });
   await goTab(page, 'problems');
@@ -227,10 +230,15 @@ test('Management (English, phone): the whole order\'s report full screen in the 
   assert.strictEqual(await page.locator('#prb-panel [data-prb="remake"]').count(), 0, 'nothing to make again for the whole order');
   assert.ok(await noSideScroll(page));
   await shot(page, 'owner-en-360-report');
+  // (Issue #90: closing asks why first, in the dashboard's own dialog; one tap closes nothing.)
   await page.click('#prb-panel [data-prb="none"]');
-  await waitToast(page, /Marked solved/);
+  await page.waitForSelector('dialog#prb-ask[open]');
+  assert.strictEqual((await problem(S.whole)).status, 'looking', 'not closed yet');
+  await page.click('dialog#prb-ask .prb-reason:has(input[value="customerOk"])');
+  await page.click('dialog#prb-ask [value="ok"]');
+  await waitToast(page, /Closed without action/);
   const p = await problem(S.whole);
-  assert.deepStrictEqual([p.status, p.resolution], ['solved', 'none']);
+  assert.deepStrictEqual([p.status, p.resolution, p.history[p.history.length - 1].reason], ['solved', 'none', 'customerOk']);
   assert.match(await page.textContent('#prb-panel [data-prb-solved]'), /Solved: Nothing to do/);
   // ✕ closes it; the keyboard is back on the list.
   await page.click('#prb-panel [data-prb="close"]');
@@ -247,7 +255,7 @@ test('Operations (English computer, Arabic phone): no amounts and no refund; the
   {
     const { ctx, page } = await signIn('operations', { lang: 'en', width: 1366 });
     // (Today: the card for Operations too.)
-    await page.waitForSelector('#tab-today [data-need="problemsNew"]');
+    await page.waitForSelector('#tab-today [data-need="problemsOpen"]');
     await goTab(page, 'problems');
     await page.click(`#tab-problems [data-prb-open="${S.third}"]`);
     await page.waitForSelector('#tab-problems [data-prb-side] [data-prb-status="looking"]');

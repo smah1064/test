@@ -76,6 +76,11 @@
           <button class="bk-nav bk-prev" id="bk-prev" data-i18n-aria="book.prev">‹</button>
           <button class="bk-nav bk-next" id="bk-next" data-i18n-aria="book.next">›</button>
         </div>
+        <!-- QA #101: the drawing wasn't made (the book shows the photo): why, and "Try again" when it can be drawn later. -->
+        <div class="bk-cartoon" id="bk-cartoon" role="status" hidden>
+          <p id="bk-cartoon-text"></p>
+          <button type="button" class="btn btn-sm" id="bk-cartoon-retry" data-i18n="book.cartoonRetry" hidden></button>
+        </div>
         <div class="bk-count muted small" id="bk-count"></div>
         <div class="bk-thumbs" id="bk-thumbs"></div>
         <p class="bk-sample muted small" id="bk-sample" data-i18n="book.sampleNote"></p>
@@ -95,7 +100,9 @@
             <canvas id="bk-canvas" width="600" height="600"></canvas>
             <div class="bk-crop-tools">
               <label class="muted small" for="bk-zoom" data-i18n="book.zoom"></label>
-              <input type="range" id="bk-zoom" min="1" max="4" step="0.01" value="1">
+              <input type="range" id="bk-zoom" min="1" max="8" step="0.01" value="1">
+              <!-- QA #101: a photo lying on its side (no orientation saved in it) is turned here, a quarter turn a tap. -->
+              <button type="button" class="btn btn-sm bk-rotate" id="bk-rotate" data-i18n-aria="book.rotate" data-i18n-title="book.rotate"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button>
               <label class="btn btn-sm" for="bk-file" data-i18n="book.photoChange"></label>
             </div>
             <p class="muted small" data-i18n="book.cropHint"></p>
@@ -123,13 +130,26 @@
         <div class="dp-price"><span class="amount" id="bk-price"></span><span class="muted small" data-i18n="design.priceNote"></span></div>
         <button class="btn btn-primary btn-lg btn-block" id="bk-make" data-i18n="book.make"></button>
         <button class="btn btn-lg btn-block" id="bk-add" data-i18n="design.add" disabled></button>
-        <p class="muted small" style="margin:10px 0 0;line-height:1.5" data-i18n="book.privacy"></p>
+        <!-- QA #101: the book made on this device comes back after a refresh; this starts a new one instead. -->
+        <p class="muted small bk-again" id="bk-again" hidden><span id="bk-again-note" data-i18n="book.restored" hidden></span> <button type="button" class="link-btn" id="bk-new" data-i18n="book.startNew"></button></p>
+        <!-- (Written by book.js: with the AI drawing ticked it also says the photo goes to Google's image service.) -->
+        <p class="muted small" id="bk-privacy" style="margin:10px 0 0;line-height:1.5"></p>
       </aside>
     </div>
   </main>
 
   <footer class="site-footer"><div class="container" data-i18n="footer"></div></footer>
-  <div class="overlay-busy" id="busy" hidden><div><div class="spinner"></div><span id="busy-text"></span></div></div>
+  <!-- QA #101: the wait says what is happening and how long it can take, in a solid box (the words ran over the
+       price), and can be cancelled. -->
+  <div class="overlay-busy bk-busy" id="busy" hidden>
+    <div class="bk-busy-box">
+      <div class="spinner"></div>
+      <p id="busy-text" role="status"></p>
+      <p class="muted small" id="busy-note" hidden></p>
+      <p class="muted small" id="busy-time" aria-hidden="true"></p>
+      <button type="button" class="btn" id="busy-cancel" data-i18n="book.cancel"></button>
+    </div>
+  </div>
 
   <script src="/js/i18n.js"></script>
   <script src="/js/common.js"></script>

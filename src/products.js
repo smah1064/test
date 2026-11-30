@@ -3287,11 +3287,12 @@ PRODUCTS.push(
   // one. It has no 3D file (`no3d`), like the other two while their 3D tab is off.
   // The name area is the blank part of the scalloped plaque: 44 × 30 mm.
 // Colours: on the dark ones (navy, burgundy, black) the engraved name is filled with gold paint so it reads (`ink` gold); every colour has its own photo (`shots` in public/js/photo-mockups.js), as the photo is not recoloured.
+// (The description names no finish: it read «مدهون أخضر هادي» / «أبيض دافي» whichever finish was picked. QA #99, L-2.)
   {
     id: 'mashrabiyalantern',
     category: 'laser',
     name: t('Mashrabiya Lantern', 'فانوس المشربية'),
-    description: t('A tall slim square wooden lantern painted sage green, with fine lattice (mashrabiya) walls, a gold base, a small dome with a gold crescent, a tassel with two wooden beads and a warm LED light. On the front, a scalloped plaque with a gold rim carries your name, engraved in Arabic or English on one or two lines.', 'فانوس خشب مربع وطويل ورفيع مدهون أخضر هادي، بجوانب مشربية رفيعة وقاعدة دهبي وقبة صغيرة عليها هلال دهبي وشرابة بخرزتين خشب وإضاءة LED دافية. في الواجهة لوحة بحواف متموجة وإطار دهبي محفور عليها اسمك، عربي أو إنجليزي، على سطر أو سطرين.'),
+    description: t('A tall slim square wooden lantern, painted in the finish you choose, with fine lattice (mashrabiya) walls, a gold base, a small dome with a gold crescent, a tassel with two wooden beads and a warm LED light. On the front, a scalloped plaque with a gold rim carries your name, engraved in Arabic or English on one or two lines.', 'فانوس خشب مربع وطويل ورفيع مدهون بالتشطيب اللي تختاره، بجوانب مشربية رفيعة وقاعدة دهبي وقبة صغيرة عليها هلال دهبي وشرابة بخرزتين خشب وإضاءة LED دافية. في الواجهة لوحة بحواف متموجة وإطار دهبي محفور عليها اسمك، عربي أو إنجليزي، على سطر أو سطرين.'),
     basePrice: 650,
     colorLabel: t('Finish', 'التشطيب'),
     colors: [
@@ -3333,11 +3334,12 @@ PRODUCTS.push(
   // laser-cut). No 3D file (`no3d`).
   // The name area is the blank part of the long plaque above the front arch: 70 × 16 mm.
 // Colours: on the dark ones (navy, burgundy, black) the engraved name is filled with gold paint so it reads (`ink` gold); every colour has its own photo (`shots` in public/js/photo-mockups.js), as the photo is not recoloured.
+// (The description names no finish: it read «مدهون أخضر هادي» / «أبيض دافي» whichever finish was picked. QA #99, L-2.)
   {
     id: 'mihrablantern',
     category: 'laser',
     name: t('Mihrab Lantern', 'فانوس المحراب'),
-    description: t('A wide square wooden lantern painted warm white, with an arch on each side and star lattice round it, two small mosque shapes and a carved wooden ball on its roof under a silver crescent and star, a tassel, and a warm LED candle inside. Above the front arch, a plaque carries your name or your family name, engraved in Arabic or English on one line.', 'فانوس خشب مربع وعريض مدهون أبيض دافي، بقوس في كل جنب وزخارف نجوم حواليه، وعلى السقف شكلين مساجد صغيرين وكرة خشب محفورة عليها هلال ونجمة فضي، وشرابة وشمعة LED دافية جواه. فوق القوس اللي في الواجهة لوحة محفور عليها اسمك أو اسم عيلتك، عربي أو إنجليزي، على سطر واحد.'),
+    description: t('A wide square wooden lantern, painted in the finish you choose, with an arch on each side and star lattice round it, two small mosque shapes and a carved wooden ball on its roof under a silver crescent and star, a tassel, and a warm LED candle inside. Above the front arch, a plaque carries your name or your family name, engraved in Arabic or English on one line.', 'فانوس خشب مربع وعريض مدهون بالتشطيب اللي تختاره، بقوس في كل جنب وزخارف نجوم حواليه، وعلى السقف شكلين مساجد صغيرين وكرة خشب محفورة عليها هلال ونجمة فضي، وشرابة وشمعة LED دافية جواه. فوق القوس اللي في الواجهة لوحة محفور عليها اسمك أو اسم عيلتك، عربي أو إنجليزي، على سطر واحد.'),
     basePrice: 750,
     colorLabel: t('Finish', 'التشطيب'),
     colors: [

@@ -122,6 +122,7 @@ async function invoiceHtml(ord, lang) {
   // (Made wording per order, as common.js: QA #4.)
   POD.isMade = (x) => ['engrave', 'lasercut', 'cnc'].includes(typeof x === 'string' ? x : (x && x.process) || '');
   POD.tMade = (key, params, made) => POD.t(made && strings[key + '.make'] ? key + '.make' : key, params);
+  POD.tCod = (key, params) => POD.t(key, params);
   const el = () => ({ innerHTML: '', hidden: false, href: '', addEventListener() {} });
   const els = { content: el(), 'inv-actions': el(), 'inv-back': el(), 'inv-print': el() };
   const document = { title: '', getElementById: (id) => els[id], querySelector: () => ({}), createElement: () => ({}), head: { appendChild() {} }, addEventListener() {} };

@@ -5,7 +5,9 @@
 // «بنراجعها», why an item is made again, a refund's amount as typed, Cairo time, the steps after the report), the views
 // (everything a customer or a team member typed is escaped; the buttons and amounts each person may see), the Today card,
 // and the words (public/js/i18n-admin-problems.js): both languages, the same {placeholders}, Egyptian Arabic,
-// «الإدارة» / "Management", never «محل», no "·" in Arabic.
+// «الإدارة» / "Management", never «محل», no "·" in Arabic. Since 30 Nov 2026 (issue #90): «رد على واتساب» is the main
+// button, closing without action is a quiet link that asks why, Today's card counts every open report and says how many
+// waited more than a working day, and Today's quiet cards fold into one line.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -162,6 +164,20 @@ test('the steps after the report: looking and solved, with who and the resolutio
   assert.deepStrictEqual(H.laterSteps({ history: [{ status: 'new', at: '1' }] }), []);
   assert.deepStrictEqual(H.laterSteps({ resolution: 'none', history: [{ status: 'solved', at: '3', resolution: 'remade' }] }), [{ status: 'solved', at: '3', by: '', end: 'remade' }]);
   assert.deepStrictEqual(H.laterSteps({}), []);
+  // Closed without action: why, and the note (issue #90); an unknown reason is left out.
+  const closed = { status: 'solved', resolution: 'none', history: [{ status: 'new', at: '1' }, { status: 'solved', at: '2', by: 'Nour', resolution: 'none', reason: 'other', note: 'He keeps it' }] };
+  assert.deepStrictEqual(H.laterSteps(closed), [{ status: 'solved', at: '2', by: 'Nour', end: 'none', reason: 'other', note: 'He keeps it' }]);
+  assert.deepStrictEqual(H.laterSteps({ history: [{ status: 'solved', at: '2', resolution: 'none', reason: 'whatsapp' }] }), [{ status: 'solved', at: '2', by: '', end: 'none', reason: 'whatsapp', note: '' }]);
+  assert.deepStrictEqual(H.laterSteps({ history: [{ status: 'solved', at: '2', resolution: 'none', reason: 'made up' }] }), [{ status: 'solved', at: '2', by: '', end: 'none' }]);
+});
+
+test('closing without action: one of the four reasons is needed, and a note with «حاجة تانية»', () => {
+  assert.deepStrictEqual(H.CLOSE_WHY, ['whatsapp', 'customerOk', 'notOurs', 'other']);
+  for (const v of [undefined, {}, { reason: '' }, { reason: 'nope' }, { reason: 'toString' }]) assert.strictEqual(H.closeMissing(v), 'pick', JSON.stringify(v));
+  for (const reason of ['whatsapp', 'customerOk', 'notOurs']) assert.strictEqual(H.closeMissing({ reason, note: '' }), '', reason);
+  assert.strictEqual(H.closeMissing({ reason: 'other', note: '' }), 'noteNeeded');
+  assert.strictEqual(H.closeMissing({ reason: 'other', note: '   ' }), 'noteNeeded');
+  assert.strictEqual(H.closeMissing({ reason: 'other', note: 'He keeps it' }), '');
 });
 
 // ---------- The views ----------
@@ -241,7 +257,7 @@ test('views: the report shows the order, the customer, the delivery day and the 
 test('views: Management gets every action; Operations no refund and no amounts; anyone else reads it only', () => {
   const owner = view('ar', (V) => V.reportHtml(report(), OWNER));
   assert.deepStrictEqual(acts(owner), ['none', 'refund', 'remake', 'reply']);
-  assert.match(owner, /<a class="btn" href="https:\/\/wa\.me\/201012345678\?text=[^"]+" target="_blank" rel="noopener" data-prb-wa>رد على واتساب<\/a>/);
+  assert.match(owner, /<a class="btn btn-whatsapp" href="https:\/\/wa\.me\/201012345678\?text=[^"]+" target="_blank" rel="noopener" data-prb-wa>رد على واتساب<\/a>/);
   const text = decodeURIComponent(owner.match(/text=([^"]+)"/)[1]);
   assert.match(text, /^أهلًا Mona، بخصوص المشكلة اللي بلّغت عنها في طلبك ⁦#٢٤٥١⁩ \(مج <x>، أبيض، ١١ أونص\): $/, text);
   const ops = view('ar', (V) => V.reportHtml(report(), OPS));
@@ -256,6 +272,51 @@ test('views: Management gets every action; Operations no refund and no amounts; 
     assert.doesNotMatch(ro, /<textarea|data-prb-wa|wa\.me/);
     assert.match(ro, lang === 'ar' ? /تقدر تشوف المشكلة بس/ : /You can see this problem/);
   }
+});
+
+test('views: «رد على واتساب» first as the main button, «اعملها تاني» and «رجّع فلوس» as they were, the quiet link «اقفلها من غير إجراء» last (issue #90)', () => {
+  const bar = (html) => html.slice(html.indexOf('<div class="na-actions prb-actions"'));
+  const order = (html) => [...bar(html).matchAll(/data-prb-wa|data-prb="(remake|refund|none)"/g)].map((m) => m[1] || 'wa');
+  for (const lang of ['ar', 'en']) {
+    const owner = view(lang, (V) => V.reportHtml(report(), OWNER));
+    assert.deepStrictEqual(order(owner), ['wa', 'remake', 'refund', 'none'], lang);
+    assert.match(bar(owner), /^<div class="na-actions prb-actions" data-prb-mid="2"><a class="btn btn-whatsapp" /, 'WhatsApp is the main button, in the site\'s own style');
+    assert.match(bar(owner), lang === 'ar'
+      ? /<button type="button" class="link-btn prb-close" data-prb="none">اقفلها من غير إجراء<\/button><\/div>\s*$/
+      : /<button type="button" class="link-btn prb-close" data-prb="none">Close without action<\/button><\/div>\s*$/);
+    assert.match(bar(owner), /<button type="button" class="btn" data-prb="remake">/);
+    assert.match(bar(owner), /<button type="button" class="btn" data-prb="refund">/);
+    assert.doesNotMatch(bar(owner), /btn-primary/, 'no red main button any more');
+    assert.doesNotMatch(owner, /اتحلت، مفيش حاجة تتعمل|Solved, nothing to do/);
+    // Operations: no refund, so one button between WhatsApp and the link (it takes the whole row on a phone).
+    const ops = view(lang, (V) => V.reportHtml(report(), OPS));
+    assert.deepStrictEqual(order(ops), ['wa', 'remake', 'none'], lang);
+    assert.match(bar(ops), /data-prb-mid="1"/);
+  }
+  // No WhatsApp number: said in the button's place; the rest in the same order.
+  const noWa = view('ar', (V) => V.reportHtml(report({ customer: { name: 'Mona', phone: '0225551234' } }), OWNER));
+  assert.match(bar(noWa), /^<div class="na-actions prb-actions" data-prb-mid="2"><span class="muted small prb-nowa">/);
+  assert.deepStrictEqual(order(noWa), ['remake', 'refund', 'none']);
+  // The whole order, not paid: nothing between them.
+  const bare = view('ar', (V) => V.reportHtml(report({ item: null }), OPS));
+  assert.deepStrictEqual(order(bare), ['wa', 'none']);
+  assert.match(bar(bare), /data-prb-mid="0"/);
+});
+
+test('views: a report closed without action says why in «اللي حصل بعدها», with the note escaped; an older one keeps its words', () => {
+  const closed = (lang, reason, note) => view(lang, (V) => V.reportHtml(report({ status: 'solved', resolution: 'none', history: [{ status: 'new', at: AT }, { status: 'solved', at: AT, by: 'Nour نور', resolution: 'none', reason, ...(note ? { note } : {}) }] }), OWNER));
+  const ar = closed('ar', 'other', 'كلمته <b>وقال</b> خلاص');
+  assert.match(ar, /<li data-prb-why="other"><b>اتقفلت من غير إجراء: حاجة تانية<\/b>، <bdi dir="auto">Nour نور<\/bdi>، [^<]+<p class="prb-why-note" dir="auto">كلمته &lt;b&gt;وقال&lt;\/b&gt; خلاص<\/p><\/li>/);
+  const en = closed('en', 'whatsapp');
+  assert.match(en, /<li data-prb-why="whatsapp"><b>Closed without action: Sorted out on WhatsApp<\/b> · /);
+  assert.doesNotMatch(en, /prb-why-note/);
+  for (const [reason, words] of [['customerOk', 'العميل قال خلاص'], ['notOurs', 'مش من الطباعة ولا من عندنا'], ['whatsapp', 'اتحلت على واتساب']]) assert.ok(closed('ar', reason).includes(`اتقفلت من غير إجراء: ${words}`), reason);
+  // (Solved before the reasons came in: as it read.)
+  const old = view('ar', (V) => V.reportHtml(report({ status: 'solved', resolution: 'none', history: [{ status: 'new', at: AT }, { status: 'solved', at: AT, by: 'Nour', resolution: 'none' }] }), OWNER));
+  assert.match(old, /<li><b>اتحلت: مفيش حاجة تتعمل<\/b>/);
+  // Solved: only WhatsApp is left of the buttons.
+  assert.deepStrictEqual(acts(ar), ['reply']);
+  assert.match(ar, /data-prb-mid="0"><a class="btn btn-whatsapp"/);
 });
 
 test('views: no «make it again» for the whole order; no refund for an unpaid order; a solved report keeps only WhatsApp and the reply', () => {
@@ -286,22 +347,110 @@ test('views: no note, no photos and no messages each say so, in both languages',
 });
 
 // ---------- Today's card ----------
-function today(data, roles, canTab = () => true) {
-  const window = { POD: fakePod('ar') };
+function today(data, roles, canTab = () => true, lang = 'ar') {
+  const window = { POD: fakePod(lang) };
   vm.runInNewContext(read('js/admin-today.js'), { window, Intl, Date });
   const box = { innerHTML: '' };
   window.AdminToday.render(box, data, { roles, can: canTab });
   return box.innerHTML;
 }
-test('Today: «مشاكل من العملاء» with the number of new reports opens the tab, only while there are some, for those who see the orders', () => {
+const cardOf = (html) => (html.match(/<button type="button" class="na-need[^"]*" data-need="problemsOpen"[\s\S]*?<\/button>/) || [''])[0];
+test('Today: «مشاكل من العملاء» counts every open report (new and being looked at) and opens the tab, only while there are some, for those who see the orders', () => {
   for (const roles of [['owner'], ['operations'], ['finance']]) {
-    const html = today({ counts: { problemsNew: 3, problemsOpen: 5 } }, roles);
-    assert.match(html, /<button type="button" class="na-need urgent[^"]*" data-need="problemsNew" data-go="problems"><span class="n">٣<\/span><b>مشاكل من العملاء<\/b>/, roles.join());
-    assert.doesNotMatch(today({ counts: { problemsNew: 0, problemsOpen: 2 } }, roles), /problemsNew|مشاكل من العملاء/, `${roles}: not at 0`);
-    assert.doesNotMatch(today({ counts: { problemsNew: 3 } }, roles, (tab) => tab !== 'problems'), /problemsNew/, `${roles}: not without the tab`);
+    // (Nothing new, two being looked at: the card stays. It dropped off Today once anyone opened the report.)
+    const html = today({ counts: { problemsNew: 0, problemsOpen: 2, problemsLate: 0 } }, roles);
+    assert.match(html, /<button type="button" class="na-need urgent[^"]*" data-need="problemsOpen" data-go="problems"><span class="n">٢<\/span><b>مشاكل من العملاء<\/b><small>بلاغات مفتوحة من عملاء عن طلبات وصلتهم<\/small>/, roles.join());
+    assert.doesNotMatch(today({ counts: { problemsNew: 0, problemsOpen: 0, problemsLate: 0 } }, roles), /problemsOpen|مشاكل من العملاء/, `${roles}: not at 0 (not among the quiet ones either)`);
+    assert.doesNotMatch(today({ counts: { problemsOpen: 3 } }, roles, (tab) => tab !== 'problems'), /problemsOpen/, `${roles}: not without the tab`);
   }
-  assert.doesNotMatch(today({ counts: { problemsNew: 3 } }, ['catalogue']), /problemsNew/, 'the catalogue doesn\'t see orders');
-  assert.doesNotMatch(today({ counts: {} }, ['owner']), /problemsNew/, 'no number sent: no card');
+  assert.doesNotMatch(today({ counts: { problemsOpen: 3 } }, ['catalogue']), /problemsOpen/, 'the catalogue doesn\'t see orders');
+  assert.doesNotMatch(today({ counts: {} }, ['owner']), /problemsOpen|problemsNew/, 'no number sent: no card');
+  assert.doesNotMatch(today({ counts: { problemsNew: 3 } }, ['owner']), /problemsNew|مشاكل من العملاء/, 'the new ones alone are not the card\'s number any more');
+});
+
+test('Today: the card\'s line says how many waited more than a working day with no reply («٢، واحدة فاتها يوم»), counted as Arabic counts', () => {
+  const hint = (open, late, lang = 'ar') => (cardOf(today({ counts: { problemsOpen: open, problemsLate: late } }, ['owner'], undefined, lang)).match(/<small>([^<]*)<\/small>/) || [])[1];
+  assert.strictEqual(hint(2, 1), '٢، واحدة فاتها يوم');
+  assert.strictEqual(hint(2, 1, 'en'), '2, 1 waiting over a day');
+  assert.strictEqual(hint(5, 2), '٥، اتنين فاتهم يوم');
+  assert.strictEqual(hint(5, 2, 'en'), '5, 2 waiting over a day');
+  assert.strictEqual(hint(7, 3), '٧، ٣ فاتهم يوم');
+  assert.strictEqual(hint(14, 11), '١٤، ١١ فاتهم يوم');
+  assert.strictEqual(hint(14, 11, 'en'), '14, 11 waiting over a day');
+  // One report, and it is the late one: said once.
+  assert.strictEqual(hint(1, 1), 'فاتها يوم');
+  assert.strictEqual(hint(1, 1, 'en'), 'Waiting over a day');
+  // None late (or no number sent): what the card is.
+  assert.strictEqual(hint(3, 0), 'بلاغات مفتوحة من عملاء عن طلبات وصلتهم');
+  assert.strictEqual(hint(3, undefined, 'en'), 'Open reports from customers about an order they received');
+  // (Never more late than open; never a "·" next to the digits.)
+  assert.strictEqual(hint(2, 9), '٢، اتنين فاتهم يوم');
+  for (const [o, l] of [[2, 1], [5, 2], [7, 3], [14, 11]]) for (const lang of ['ar', 'en']) assert.doesNotMatch(hint(o, l, lang), /·/);
+});
+
+test('Today: only the cards with something are shown; the quiet ones fold into one line with their names, and come back when they have something', () => {
+  const counts = { review: 2, late: 0, fresh: 4, toMake: 7, ready: 1, approvals: 3, transfers: 0, billsOverdue: 0, jobsUnpriced: 0, lowStock: 0, problemsOpen: 0 };
+  const html = today({ counts }, ['owner']);
+  const grid = html.slice(html.indexOf('<div class="na-needs">'), html.indexOf('<button type="button" class="na-allgood"'));
+  assert.deepStrictEqual([...grid.matchAll(/data-need="(\w+)"/g)].map((m) => m[1]), ['review', 'fresh', 'toMake', 'ready', 'approvals'], 'the cards with something, in the set\'s order');
+  assert.doesNotMatch(grid, /na-need zero/);
+  // The line: a button, folded, with how many and their names.
+  const line = html.match(/<button type="button" class="na-allgood" data-quiet-toggle aria-expanded="false" aria-controls="na-quiet">[\s\S]*?<\/button>/)[0];
+  assert.match(line, /<span class="ok" aria-hidden="true">✓<\/span><span class="txt"><b>كل ده تمام دلوقتي \(٥\)<\/b><small>طلبات متأخرة · تحويلات مستنية مراجعة · موردين ومطابع ليهم فواتير فات ميعادها · شغل من غير سعر · خامات قربت تخلص<\/small><\/span>/);
+  // Under it, folded: the same cards as the zero cards were (not buttons, «مفيش حاجة دلوقتي»).
+  const quiet = html.slice(html.indexOf('<div class="na-needs na-quiet" id="na-quiet" data-quiet hidden>'));
+  assert.ok(html.includes('<div class="na-needs na-quiet" id="na-quiet" data-quiet hidden>'));
+  assert.deepStrictEqual([...quiet.matchAll(/<div class="na-need zero" data-need="(\w+)"><span class="n" aria-hidden="true">✓<\/span><b>[^<]+<\/b><small>مفيش حاجة دلوقتي<\/small><\/div>/g)].map((m) => m[1]), ['late', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock']);
+  // English, Operations.
+  const ops = today({ counts: { toMake: 7, review: 2, late: 1, ready: 1, houseBack: 0, waitingItem: 0, lowStock: 0 } }, ['operations'], undefined, 'en');
+  assert.match(ops, /<b>All clear right now \(3\)<\/b><small>Back from a printing house: to check · Orders waiting for an item · Materials running low<\/small>/);
+  // A quiet card with something again: back among the others, out of the line.
+  const back = today({ counts: { ...counts, transfers: 2 } }, ['owner']);
+  assert.match(back.slice(0, back.indexOf('class="na-allgood"')), /<button type="button" class="na-need urgent[^"]*" data-need="transfers"/);
+  assert.match(back, /كل ده تمام دلوقتي \(٤\)/);
+  assert.doesNotMatch(back.slice(back.indexOf('class="na-allgood"')), /data-need="transfers"/);
+  // Nothing quiet: no line. Everything quiet: the line alone, under the heading.
+  const busy = today({ counts: { review: 1, late: 1 } }, ['owner']);
+  assert.doesNotMatch(busy, /na-allgood|na-quiet/);
+  const calm = today({ counts: { myPending: 0, noPhoto: 0, pausedDesigns: 0 } }, ['catalogue']);
+  assert.match(calm, /<h2 class="na-h2">محتاج منك دلوقتي<\/h2><button type="button" class="na-allgood"/);
+  assert.match(calm, /كل ده تمام دلوقتي \(٣\)/);
+});
+
+test('Today\'s fold: a tap shows the quiet cards and folds them again; it stays as it was when Today is drawn again', () => {
+  const window = { POD: fakePod('ar') };
+  vm.runInNewContext(read('js/admin-today.js'), { window, Intl, Date });
+  // A stand-in for the page's box: what the fold touches (the line's attribute, the list's `hidden`).
+  const line = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  const list = { hidden: true };
+  let onClick = null;
+  let wired = 0;
+  const box = {
+    innerHTML: '',
+    addEventListener: (type, fn) => { if (type === 'click') { onClick = fn; wired += 1; } },
+    contains: (x) => x === line,
+    querySelector: (sel) => (sel === '[data-quiet]' ? list : null),
+  };
+  const draw = () => window.AdminToday.render(box, { counts: { review: 1, late: 0, fresh: 0 } }, { roles: ['owner'], can: () => true });
+  draw();
+  assert.match(box.innerHTML, /aria-expanded="false"/);
+  assert.match(box.innerHTML, /data-quiet hidden>/);
+  const tap = (target) => onClick({ target: { closest: (sel) => (sel === '[data-quiet-toggle]' ? target : null) } });
+  tap(line);
+  assert.deepStrictEqual([line.attrs['aria-expanded'], list.hidden], ['true', false], 'shown');
+  // Drawn again (new numbers): still open; the listener is put on once.
+  draw();
+  assert.match(box.innerHTML, /aria-expanded="true"/);
+  assert.doesNotMatch(box.innerHTML, /data-quiet hidden>/);
+  assert.strictEqual(wired, 1);
+  tap(line);
+  assert.deepStrictEqual([line.attrs['aria-expanded'], list.hidden], ['false', true], 'folded again');
+  tap(null);
+  assert.strictEqual(list.hidden, true, 'a tap elsewhere does nothing');
+  // Someone else signs in on the same page: folded.
+  tap(line);
+  window.AdminToday.render(box, { counts: { toMake: 1, late: 0 } }, { roles: ['operations'], can: () => true });
+  assert.match(box.innerHTML, /aria-expanded="false"/);
 });
 
 // ---------- The words ----------
@@ -346,18 +495,36 @@ test('the words: what happened, as the customer chose it, and the statuses, as a
   assert.deepStrictEqual(WORDS['prb.a.wa'], ['Reply on WhatsApp', 'رد على واتساب']);
   assert.deepStrictEqual(WORDS['prb.a.remake'], ['Make it again', 'اعملها تاني']);
   assert.deepStrictEqual(WORDS['prb.a.refund'], ['Refund', 'رجّع فلوس']);
-  assert.deepStrictEqual(WORDS['prb.a.none'], ['Solved, nothing to do', 'اتحلت، مفيش حاجة تتعمل']);
+  assert.deepStrictEqual(WORDS['prb.a.none'], ['Close without action', 'اقفلها من غير إجراء']);
   assert.deepStrictEqual(WORDS['prb.design'][1], 'التصميم اللي وافق عليه');
   assert.deepStrictEqual(WORDS['prb.photos'][1], 'صور العميل');
   assert.deepStrictEqual(WORDS['prb.today.title'][1], 'مشاكل من العملاء');
 });
 
+test('the words: closing without action, as approved (issue #90)', () => {
+  assert.deepStrictEqual(WORDS['prb.close.title'], ['Close this problem without action?', 'تقفل المشكلة من غير ما نعمل حاجة؟']);
+  assert.deepStrictEqual(WORDS['prb.close.line'], ['Nothing is remade or refunded. The customer sees it as closed, and the reason is kept in its history.', 'مش هنعملها تاني ومش هنرجّع فلوس. العميل هيشوف إنها اتقفلت، والسبب بيتسجل في سجل المشكلة.']);
+  assert.deepStrictEqual(WORDS['prb.close.why'], ['Why?', 'ليه؟']);
+  assert.deepStrictEqual(WORDS['prb.why.whatsapp'], ['Sorted out on WhatsApp', 'اتحلت على واتساب']);
+  assert.deepStrictEqual(WORDS['prb.why.customerOk'], ['The customer said it is fine', 'العميل قال خلاص']);
+  assert.deepStrictEqual(WORDS['prb.why.notOurs'], ['Not a printing or shop fault', 'مش من الطباعة ولا من عندنا']);
+  assert.deepStrictEqual(WORDS['prb.why.other'], ['Something else', 'حاجة تانية']);
+  assert.deepStrictEqual(WORDS['prb.close.note'], ['Note (needed for "Something else")', 'ملاحظة (لازم لو اخترت «حاجة تانية»)']);
+  assert.deepStrictEqual(WORDS['prb.close.ok'], ['Close it', 'اقفلها']);
+  assert.deepStrictEqual(plain(ALL['me.cancel']), ['Cancel', 'إلغاء']);
+  assert.deepStrictEqual(plain(ALL['sh.allClear']), ['All clear right now ({n})', 'كل ده تمام دلوقتي ({n})']);
+  // The server keeps the same four reasons, and says them in the activity log with the same words.
+  const app = fs.readFileSync(path.join(__dirname, '../src/app.js'), 'utf8');
+  for (const k of H.CLOSE_WHY) assert.ok(app.includes(`${k}: { en: '${WORDS[`prb.why.${k}`][0]}', ar: '${WORDS[`prb.why.${k}`][1]}' }`), k);
+});
+
 test('every words key the screen and the Today card ask for is there (the families made from a key too), and the borrowed ones', () => {
   const used = new Set((SRC.match(/'prb\.[A-Za-z0-9.]+'/g) || []).map((s) => s.slice(1, -1)));
-  const families = { 'prb.kind': H.KINDS, 'prb.end': H.ENDS, 'prb.st': H.STATUSES, 'prb.chip': H.CHIPS, 'prb.h': ['new', 'looking', 'solved'] };
+  const families = { 'prb.kind': H.KINDS, 'prb.end': H.ENDS, 'prb.st': H.STATUSES, 'prb.chip': H.CHIPS, 'prb.h': ['new', 'looking', 'solved'], 'prb.why': H.CLOSE_WHY, 'prb.close': ['pick', 'noteNeeded'], 'prb.today.late': ['one', 'two', 'few', 'many'] };
   for (const [base, ends] of Object.entries(families)) for (const e of ends) used.add(`${base}.${e}`);
   for (const k of (read('js/admin-today.js').match(/'prb\.[A-Za-z0-9.]+'/g) || []).map((s) => s.slice(1, -1))) used.add(k);
-  assert.ok(used.has('prb.today.title') && used.has('prb.today.hint'));
+  assert.ok(used.has('prb.today.title') && used.has('prb.today.hint') && used.has('prb.today.late') && used.has('prb.today.lateOnly'));
+  assert.ok(used.has('prb.close.title') && used.has('prb.h.closed'));
   const missing = [...used].filter((k) => !WORDS[k]);
   assert.deepStrictEqual(missing, []);
   // (Words borrowed from the rest of the dashboard: the Orders screen's refund, closing, the viewer, names.)
@@ -381,8 +548,17 @@ test('the page: in-page dialogs only, no browser boxes; everything shown is esca
   const act = SRC.slice(SRC.indexOf('async function act('), SRC.indexOf('async function sendReply('));
   assert.match(act, /if \(!pending\(e\)\) failed = /);
   assert.ok(act.indexOf('render({ force: true })') < act.indexOf('if (ok) toast(t(done))') && act.indexOf('render({ force: true })') < act.indexOf("toast(failed, 'error')"), 'redraw first, then the toast');
-  const refund = SRC.slice(SRC.indexOf('async function refund()'), SRC.indexOf('async function solveNone()'));
+  const refund = SRC.slice(SRC.indexOf('async function refund()'), SRC.indexOf('function dressCloseDialog()'));
+  assert.ok(refund.length > 500 && refund.length < 4000);
   assert.ok(refund.indexOf("/refunds`, 'POST'") < refund.indexOf("resolution: 'refunded'"), 'the report is solved only after the refund is saved');
+  // Closing without action: the dashboard's own dialog first (why; a note with "something else"), then the report closed
+  // with the reason sent; never on one tap.
+  const close = SRC.slice(SRC.indexOf('async function closeNone()'), SRC.indexOf('function goOrder()'));
+  assert.ok(close.indexOf('o.ask(') > 0 && close.indexOf('o.ask(') < close.indexOf("{ status: 'solved', resolution: 'none', reason: got.reason"), 'ask, then close with the reason');
+  assert.match(close, /if \(!got\) return;/);
+  assert.match(close, /check: \(v\) => \{ const m = closeMissing\(v\);/);
+  assert.match(SRC, /if \(a === 'none'\) return closeNone\(\);/);
+  assert.doesNotMatch(SRC, /resolution: 'none' \}/, 'never closed without its reason');
   // The photos are read with the admin's sign-in.
   assert.match(SRC, /fetch\(url, \{ headers: \{ Authorization: `Bearer \$\{token\(\)\}` \} \}\)/);
 });
@@ -390,7 +566,12 @@ test('the page: in-page dialogs only, no browser boxes; everything shown is esca
 test('the stylesheet keeps to its own screen and panel, with the dashboard\'s shaded rows', () => {
   const css = read('css/admin-problems.css');
   const sels = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]+\{/g, '').match(/[^{}]+(?=\{)/g).map((s) => s.trim()).filter(Boolean);
-  for (const s of sels) for (const one of s.split(',')) assert.match(one.trim(), /^(body\.na )?#(tab-problems|prb-panel)\b/, one.trim());
+  // (#prb-ask: the close dialog, the dashboard's .ask-form with this screen's four reasons. Issue #90.)
+  for (const s of sels) for (const one of s.split(',')) assert.match(one.trim(), /^(body\.na )?#(tab-problems|prb-panel|prb-ask)\b/, one.trim());
+  // The close link is a quiet underlined link, still a full 44 px to tap; WhatsApp takes the whole row on a phone.
+  assert.match(css, /#tab-problems \.prb-close, #prb-panel \.prb-close \{[^}]*min-height: 44px;[^}]*color: var\(--ink-2\);/);
+  assert.match(css, /#prb-panel \.prb-actions \.btn-whatsapp, [^{]*\{ grid-column: 1 \/ -1; \}/);
+  assert.match(css, /#prb-ask \.prb-reason \{[^}]*min-height: 44px;/);
   assert.match(css, /#tab-problems \.na-list > \.na-row:nth-child\(even of \.na-row\):not\(\.is-open\) \{ background-color: #f5f6f8; \}/);
 });
 

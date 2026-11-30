@@ -183,9 +183,15 @@
     return `
       <div class="reo-pick" role="group" aria-label="${esc(t('track.reorderPick'))}">
         <h3>${esc(t('track.reorderPick'))}</h3>
-        <ul>${o.items.map((item, i) => `
-          <li><label><input type="checkbox" data-pick="${esc(item.id)}" data-order="${esc(o.id)}"${pick.has(item.id) ? ' checked' : ''}>
-            <span>${esc(POD.num(i + 1))}. <bdi>${esc(PODAftercare.pickText(item))}</bdi></span></label></li>`).join('')}</ul>
+        <ul>${o.items.map((item, i) => {
+          // (A gift from us is tagged, and says it is charged at its price once ticked, as on the order page: QA #91.)
+          const gift = Boolean(window.PODGifts) && PODGifts.isGift(item);
+          const noteId = `reo-gift-note-${esc(o.id)}-${i}`;
+          return `
+          <li><label><input type="checkbox" data-pick="${esc(item.id)}" data-order="${esc(o.id)}"${gift ? ` aria-describedby="${noteId}"` : ''}${pick.has(item.id) ? ' checked' : ''}>
+            <span>${esc(POD.num(i + 1))}. <bdi>${esc(PODAftercare.pickText(item))}</bdi>${gift ? ` ${PODGifts.tagHtml()}` : ''}</span></label>${gift ? `
+            <p class="reo-gift-note" id="${noteId}" data-gift-note="${esc(item.id)}" aria-live="polite">${pick.has(item.id) ? esc(t('gift.reorderNote')) : ''}</p>` : ''}</li>`;
+        }).join('')}</ul>
         <div class="row">
           <button class="btn btn-sm btn-primary" type="button" data-reorder-picked="${esc(o.id)}"${pick.size ? '' : ' disabled'}>${esc(t('track.reorderAdd', { n: POD.num(pick.size) }))}</button>
           <button class="btn btn-sm" type="button" data-reorder-cancel="${esc(o.id)}">${esc(t('track.reorderCancel'))}</button>
@@ -247,6 +253,8 @@
     if (!r || !r.pick) return;
     if (box.checked) r.pick.add(box.dataset.pick);
     else r.pick.delete(box.dataset.pick);
+    const note = box.closest('li').querySelector('[data-gift-note]');
+    if (note) note.textContent = box.checked ? t('gift.reorderNote') : '';
     const add = $('v-orders').querySelector(`[data-reorder-picked="${CSS.escape(box.dataset.order)}"]`);
     if (add) {
       add.textContent = t('track.reorderAdd', { n: POD.num(r.pick.size) });
@@ -416,7 +424,7 @@
     const box = $('acct-wallet');
     if (!wallet || !(wallet.balance > 0 || (wallet.entries || []).length)) { box.hidden = true; box.innerHTML = ''; return; }
     // (A correction that takes credit off reads so: "Added by the shop · − EGP 3,825" contradicted itself. QA #63.)
-    const why = (e) => t('wallet.why.' + ((e.why || 'manual') === 'manual' && e.amount < 0 ? 'manualOff' : e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' });
+    const why = (e) => t('wallet.why.' + ((e.why || 'manual') === 'manual' && e.amount < 0 ? 'manualOff' : e.why === 'spent' && e.orderNo ? 'spentOn' : e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' });
     box.hidden = false;
     box.innerHTML = `<h2>${esc(t('wallet.title'))}</h2>
       <p class="wallet-balance">${esc(POD.money(wallet.balance || 0))}</p>

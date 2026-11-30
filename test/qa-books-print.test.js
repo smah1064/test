@@ -7,26 +7,25 @@ const test = require('node:test');
 const assert = require('node:assert');
 const books = require('../src/books');
 
-test('every book prints an even number of pages, the back cover last (a blank page before it when needed)', () => {
+test('the inside file: no front or back cover (they print from the cover spread only), a multiple of 4 pages (Management, 30 Nov)', () => {
   for (const book of Object.values(books.BOOKS)) {
     const pages = books.printPages(book);
-    assert.strictEqual(pages.length % 2, 0, `${book.id}: ${pages.length} pages`);
-    assert.strictEqual(book.pages[pages[pages.length - 1]].type, 'back', book.id);
-    assert.strictEqual(book.pages[pages[0]].type, 'cover', book.id);
-    // Every page of the book is in it once, in order; only blanks are added.
-    assert.deepStrictEqual(pages.filter((i) => i !== null), book.pages.map((_, i) => i), book.id);
+    assert.strictEqual(pages.length % 4, 0, `${book.id}: ${pages.length} pages`);
+    const real = pages.filter((i) => i !== null);
+    assert.ok(!real.some((i) => ['cover', 'back'].includes(book.pages[i].type)), `${book.id}: no cover inside`);
+    assert.deepStrictEqual(real, book.pages.map((_, i) => i).filter((i) => !['cover', 'back'].includes(book.pages[i].type)), book.id);
+    // (Blank pages only at the end.)
+    assert.ok(pages.indexOf(null) === -1 || pages.slice(pages.indexOf(null)).every((x) => x === null), book.id);
   }
-  const coloring = books.printPages(books.BOOKS['dream-jobs']);
-  assert.strictEqual(coloring.length, books.BOOKS['dream-jobs'].pages.length + 1);
-  assert.strictEqual(coloring[coloring.length - 2], null, 'the blank page is just before the back cover');
-  assert.deepStrictEqual(books.printPages(books.BOOKS['space-hero']), books.BOOKS['space-hero'].pages.map((_, i) => i), 'an even book is unchanged');
+  assert.strictEqual(books.printPages(books.BOOKS['space-hero']).length, 12, 'the story book: its 12 inside pages');
+  assert.strictEqual(books.printPages(books.BOOKS['dream-jobs']).length, 16, 'the colouring book: 15 and one blank');
 });
 
-test('the colouring book PDF has an even number of pages', { timeout: 120e3 }, async () => {
+test('the colouring book PDF has the inside file\'s pages', { timeout: 120e3 }, async () => {
   const book = books.BOOKS['dream-jobs'];
   const pdf = await books.bookPdf({ book, answers: { name: 'Laila', gender: 'girl' } }, { title: 'test' });
   const count = (pdf.toString('latin1').match(/\/Type \/Page\b/g) || []).length;
-  assert.strictEqual(count % 2, 0, `${count} pages`);
+  assert.strictEqual(count % 4, 0, `${count} pages`);
   assert.strictEqual(count, books.printPages(book).length);
 });
 
@@ -121,7 +120,7 @@ test('admin book card (Arabic): "300 DPI" keeps its order and the line has one k
   assert.ok(text.includes('\u2066٣٠٠ DPI\u2069'), text);
   assert.doesNotMatch(text, /[0-9]/, 'no 0-9 next to ٣');
   assert.match(text, /٣ مم/);
-  assert.strictEqual(loadPOD('en').t('fmt.book-pdf'), 'Book PDF (all pages, 300 DPI, 3 mm bleed)');
+  assert.strictEqual(loadPOD('en').t('fmt.book-pdf'), 'Book PDF, inside pages (the cover is its own file; 300 DPI, 3 mm bleed)');
   // The print size line (admin.js) passes the bleed as text, so it stays in 0-9 like the sizes beside it.
   assert.strictEqual(ar.t('admin.bleed', { mm: '3' }), '+ 3 مم هامش قص');
   assert.match(read('js/admin.js'), /t\('admin\.bleed', \{ mm: String\(/);

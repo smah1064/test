@@ -80,10 +80,13 @@ test('admin forms that add something are sent once: a second submit while busy i
 
   // Ready designs' "Add your own design", Accounts → Expenses "Add" and the coupon form go through it, after
   // preventDefault (a real submit would leave the page).
-  for (const id of ['lib-add', 'cp-form']) {
+  for (const id of ['cp-form']) {
     const re = new RegExp(`\\$\\('${id}'\\)\\.addEventListener\\('submit', \\(e\\) => \\{\\s*e\\.preventDefault\\(\\);\\s*sendOnce\\(\\$\\('${id}'\\), async \\(\\) => \\{`);
     assert.match(ADMIN, re, id);
   }
+  // (Ready designs' form: in js/admin-library.js since stage 4 of the redesign, #67, through the dashboard's own sendOnce.)
+  assert.match(read('js/admin-library.js'), /\$\('lib-add'\)\.addEventListener\('submit', \(e\) => \{\s*e\.preventDefault\(\);\s*H\.sendOnce\(\$\('lib-add'\), async \(\) => \{/);
+  assert.match(ADMIN, /AdminLibrary\.init\(\{[^}]*\bsendOnce\b/);
   // (The expense form: in js/admin-accounts.js, through the dashboard's own sendOnce.)
   assert.match(ACC, /\$\('acc-exp-form'\)\.addEventListener\('submit', \(e\) => \{\s*e\.preventDefault\(\);\s*H\.sendOnce\(\$\('acc-exp-form'\), async \(\) => \{/);
   // The printing house form turns its button off itself; sending to a printing house checks its own busy flag.
@@ -252,8 +255,9 @@ test('names the owner or a customer typed keep their direction: "Print Co.", "ع
   assert.doesNotMatch(ACC, /\$\{esc\(e\.description\)\}/);
   // (A coupon's note: at the end of its usage line since the redesign, QA #67 stage 3.)
   assert.match(ADMIN, /\$\{c\.note \? `\$\{SEP\(\)\}\$\{line\(c\.note\)\}` : ''\}/);
-  assert.match(ADMIN, /<strong>\$\{line\(h\.name\)\}<\/strong>/);
-  assert.match(ADMIN, /\$\{h\.notes \? `<div class="muted small">\$\{line\(h\.notes\)\}<\/div>` : ''\}/);
+  // (A printing house's row in the redesign, QA #67 stage 5: a list row with its name and notes still kept apart.)
+  assert.match(ADMIN, /<div class="tl-l1"><b>\$\{line\(h\.name\)\}<\/b>/);
+  assert.match(ADMIN, /\$\{h\.notes \? `<small>\$\{line\(h\.notes\)\}<\/small>` : ''\}/);
   assert.match(ADMIN, /<dd><bdi dir="ltr">\$\{esc\(c\.email\)\}<\/bdi><\/dd>/);
   assert.match(ADMIN, /<textarea rows="2" maxlength="500" dir="auto" data-send-note=/);
   // Nothing is left as plain esc() of those.

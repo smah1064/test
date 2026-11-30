@@ -100,6 +100,13 @@ test('each role reaches its own screens only (403, not signed out)', async () =>
   assert.strictEqual(await can(cat.token, '/api/admin/catalog'), 200);
   assert.strictEqual(await can(cat.token, '/api/admin/library'), 200);
   assert.strictEqual(await can(cat.token, '/api/admin/orders'), 403);
+  // Products' «من غير تكاليف» (redesign stage 4, #67): Management's list says which products have costs recorded;
+  // Catalogue's never does (it sees no costs, nor whether there are any).
+  assert.strictEqual((await call('/api/admin/pricing/keychain', 'PUT', { costs: { blank: 9 } }, owner)).status, 200);
+  const mine = (await call('/api/admin/catalog', 'GET', undefined, owner)).json.products;
+  assert.strictEqual(mine.find((p) => p.id === 'keychain').costsSet, true);
+  assert.strictEqual(mine.find((p) => p.id === 'tshirt').costsSet, false);
+  assert.ok((await call('/api/admin/catalog', 'GET', undefined, cat.token)).json.products.every((p) => !('costsSet' in p)), 'not for Catalogue');
   for (const t of [fin.token, ops.token, cat.token]) {
     for (const url of ['/api/admin/staff', '/api/admin/preview', '/api/admin/notifications']) assert.strictEqual(await can(t, url), 403, url);
     // (A refused screen doesn't sign them out.)

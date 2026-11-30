@@ -244,6 +244,10 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
 .fin-dlg .acts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 .fin-dlg .acts .btn { min-height: 44px; }
 .fin-dlg .acts .btn-danger { margin-inline-end: auto; }
+/* «قصدك ١٫٥٠ ج.م.؟» (QA #76): each money box typed like "1,5", and the amount it will be saved as. */
+.fin-dlg .fin-cm { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+.fin-dlg .fin-cm li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.fin-dlg .fin-cm b { font-size: 13.5px; color: var(--ink-2); font-weight: 600; }
 .fin-dlg .fin-live { display: grid; gap: 10px; }
 .fin-dlg .fin-live:empty { display: none; }
 .fin-dlg input, .fin-dlg select, .fin-dlg textarea { width: 100%; }
@@ -362,4 +366,108 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
   .fin-tiles .na-num { padding: 12px; } .fin-tiles .na-num b { font-size: 18px; }
   .fin-share .btn { font-size: 13.5px; gap: 4px; }
   .fin-share .btn svg { width: 16px; height: 16px; }
+}
+
+/* #102: a purchase bill read from its photo (js/admin-bill-reader.js): the buttons or the banner above the form, the
+   photo sheet, the marks on what was read (green: read; amber and dashed, with its reason in words: look at it) */
+.fin-br { display: grid; gap: 10px; margin-bottom: 12px; }
+.fin-br p { margin: 0; }
+.fin-br-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.fin-br .btn { min-height: 44px; }
+.fin-br svg, .fin-br-why svg, .fin-br-total svg, .fin-br-saved svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.fin-br-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fin-br-head .fin-br-done { flex: 1 1 280px; font-weight: 700; font-size: 14.5px; }
+.fin-br-done:focus-visible, .fin-br [data-fin-br-off]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fin-br-warn { display: flex; align-items: flex-start; gap: 8px; } .fin-br-warn svg { margin-top: 3px; }
+.fin-br-newsup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--ink); overflow-wrap: anywhere; }
+.fin-br-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.fin-br-pics { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fin-br-thumb { width: 72px; height: 88px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #f1f3f6; overflow: hidden; cursor: zoom-in; }
+.fin-br-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fin-br-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fin-br-thumb[aria-expanded="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+.fin-br-pdf, .fin-br-saved { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.fin-br-saved { min-height: 32px; font-size: 13.5px; color: var(--ink-2); margin-inline-start: 8px; white-space: nowrap; }
+/* (after the form's own rules for a material's line, whose select is tinted blue) */
+.fin-bill .fin-br-ok, .fin-bill .fin-lines tr[data-line] td .fin-br-ok { border-color: #49a873; background-color: #effaf3; }
+.fin-bill .fin-br-chk, .fin-bill .fin-lines tr[data-line] td .fin-br-chk { border: 2px dashed #b77900; background-color: #fff6dc; }
+.fin-br-why { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 13px; font-weight: 600; line-height: 1.5; color: #6b4a00; }
+.fin-br-why svg { margin-top: 2px; }
+.fin-br-info { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
+/* #103: the unit nobody explained yet, asked under its line: the question, its box and «افتكرها» */
+.fin-br-ask { display: grid; gap: 6px; margin-top: 6px; padding: 8px 10px; border: 1px solid #e3c877; border-radius: 10px; background: #fffaf0; }
+.fin-lines .fin-br-ask label { font-size: 13.5px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.fin-br-askrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fin-lines .fin-br-askrow input { width: 110px; flex: 0 1 110px; }
+.fin-br-askrow .btn { min-height: 44px; }
+.fin-br-askerr { display: block; font-size: 13px; font-weight: 600; color: #9b1c12; }
+.fin-br-askerr[hidden] { display: none; }
+/* …and on the supplier's account, what was learned from its bills, folded */
+.fin-br-names { padding: 0; }
+.fin-br-names summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 16px; font-weight: 700; font-size: 15.5px; cursor: pointer; }
+/* (its arrow points along the reading direction while folded, down once open) */
+.fin-br-names summary::before { content: ""; width: 8px; height: 8px; flex: 0 0 auto; border-inline-end: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+[dir="rtl"] .fin-br-names summary::before, .fin-br-names[open] summary::before { transform: rotate(45deg); }
+[dir="rtl"] .fin-br-names[open] summary::before { transform: rotate(-45deg); }
+.fin-br-names summary::-webkit-details-marker { display: none; }
+.fin-br-names summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.fin-br-nameslist { padding: 0 16px 14px; }
+.fin-br-nameslist:empty { display: none; }
+.fin-br-nameslist p { margin: 0; }
+.fin-br-nameslist h3 { margin: 10px 0 2px; font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
+.fin-br-nameslist ul { list-style: none; margin: 0; padding: 0; }
+.fin-br-nameslist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.fin-br-nameslist li:last-child { border-bottom: 0; }
+.fin-br-nameslist li .btn { flex: 0 0 auto; min-height: 44px; min-width: 56px; }
+.fin-br-total { display: flex; align-items: flex-start; justify-content: flex-end; gap: 6px; max-width: 420px; width: 100%; margin: -6px 0 0; margin-inline-start: auto; font-size: 14.5px; font-weight: 700; text-align: end; }
+.fin-br-total[hidden] { display: none; }
+.fin-br-total.ok { color: #0f5c2e; } .fin-br-total.bad { color: #9b1c12; } .fin-br-total svg { margin-top: 3px; }
+.fin-br-pay { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+.fin-br-billpic { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+/* the photo sheet */
+.fin-br-body { display: grid; gap: 10px; }
+.fin-br-view { display: grid; place-items: center; min-height: 160px; background: #f1f3f6; border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.fin-br-view canvas { display: block; max-width: 100%; max-height: min(52vh, 520px); width: auto; height: auto; border-radius: 6px; }
+.fin-br-pdfbox { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; overflow-wrap: anywhere; } .fin-br-pdfbox svg { width: 22px; height: 22px; flex: 0 0 auto; }
+.fin-br-pages, .fin-br-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.fin-br-pages .btn { min-width: 44px; min-height: 44px; padding: 0 12px; }
+/* #103: each page small beside its number, and «قدّم» / «أخّر» to put the page shown in its place */
+.fin-br-pages .btn { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; }
+.fin-br-pages canvas { display: block; height: 44px; width: auto; max-width: 64px; border-radius: 4px; background: #fff; border: 1px solid var(--line); }
+.fin-br-order { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fin-br-order .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.fin-br-order svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.fin-br-tools .btn { min-height: 44px; }
+.fin-br-kept { margin: 0; }
+.fin-br-busy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14.5px; }
+.fin-br-busy:empty { display: none; }
+.fin-br-spin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--ink); animation: spin .9s linear infinite; }
+/* the photo opened large: over the page, or (a wide screen, from the form) beside the form */
+dialog.fin-dlg.fin-br-big { width: min(920px, calc(100vw - 24px)); height: calc(100vh - 24px); max-height: none; padding: 0; overflow: hidden; }
+dialog.fin-dlg.fin-br-big[open] { display: flex; flex-direction: column; }
+dialog.fin-dlg.fin-br-big.side { position: fixed; inset-block: 68px 0; inset-inline: auto 0; margin: 0; height: auto; width: min(520px, 40vw); border-radius: 0; z-index: 19; box-shadow: 0 0 40px rgba(16, 24, 40, .22); }
+.fin-br-bighead { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.fin-br-bighead b { margin-inline-end: auto; font-size: 16px; }
+.fin-br-bighead .btn { min-height: 44px; } .fin-br-bighead .fin-br-x, .fin-br-nav .btn { min-width: 44px; padding: 0; display: inline-grid; place-items: center; }
+.fin-br-nav { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.fin-br-bigbody { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; background: #f1f3f6; padding: 8px; }
+.fin-br-bigbody img { display: block; width: 100%; height: auto; }
+.fin-br-bigbody.zoom img { width: 220%; max-width: none; }
+.fin.fin-br-docked { padding-inline-end: min(536px, calc(40vw + 16px)); }
+.fin-br-docked .fin-lines-wrap { overflow-x: visible; }
+.fin-br-docked .fin-lines thead { display: none; }
+.fin-br-docked .fin-lines tbody, .fin-br-docked .fin-lines tr, .fin-br-docked .fin-lines td { display: block; }
+.fin-br-docked .fin-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.fin-br-docked .fin-lines td { border: 0; padding: 0 !important; width: auto !important; }
+.fin-br-docked .fin-lines td.fin-lc-text, .fin-br-docked .fin-lines td.fin-lc-mat { grid-column: 1 / -1; }
+.fin-br-docked .fin-lines .fin-cl { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
+.fin-br-docked .fin-lines .fin-lt { text-align: start; padding-top: 0 !important; align-self: center; }
+.fin-br-docked .fin-lines .fin-ldel { justify-self: end; align-self: center; }
+.fin-br-docked .fin-grid3 { grid-template-columns: 1fr; }
+@media (max-width: 999px) {
+  .fin-br-btns .btn { flex: 1 1 100%; justify-content: center; }
+  .fin-br-head .btn { flex: 1 1 100%; justify-content: center; }
+  .fin-br-total { max-width: none; justify-content: flex-start; text-align: start; }
+  .fin-br-tools .btn { flex: 1 1 calc(50% - 4px); justify-content: center; }
+  dialog.fin-dlg.fin-br-big { width: 100vw; height: 100%; max-width: 100vw; border-radius: 0; }
 }

@@ -28,7 +28,9 @@ const call = async (url, method = 'GET', body, headers = {}) => {
 };
 const as = (token) => ({ Authorization: `Bearer ${token}` });
 async function start() {
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], problems: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  // (problems: open here. The per-visitor counts now really survive a restart (#96), and this file restarts the app and
+  // sends more than the 15 reports one visitor may send in ten minutes. The photos limit is tested below as it is.)
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
@@ -101,6 +103,7 @@ test('Management: the list with the design and the photos, looking, a reply the 
   await call(`/api/orders/${o.id}/problems/${pid}/photos`, 'POST', await png(300, 200), { ...mine(o), 'Content-Type': 'image/png' });
   const today = (await call('/api/admin/today', 'GET', undefined, as(owner))).json;
   assert.ok(today.counts.problemsNew >= 1);
+  assert.ok(today.counts.problemsOpen >= today.counts.problemsNew, 'every open report (issue #90)');
   const list = (await call('/api/admin/problems', 'GET', undefined, as(owner))).json;
   const row = list.problems.find((x) => x.id === pid);
   assert.strictEqual(row.orderNo, o.number);
@@ -116,6 +119,9 @@ test('Management: the list with the design and the photos, looking, a reply the 
   assert.strictEqual(r.json.status, 'looking');
   r = await call(url, 'PATCH', { reply: 'Sorry! We are making it again.' }, as(owner));
   assert.strictEqual(r.json.notes[0].by, 'shop');
+  // ("Made again" is accepted once the item went back to Production, as «اعملها تاني» sends it: QA #89.)
+  assert.strictEqual((await call(url, 'PATCH', { status: 'solved', resolution: 'remade' }, as(owner))).status, 409);
+  assert.strictEqual((await call(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'queued', redoReason: 'Arrived damaged' }, as(owner))).status, 200);
   r = await call(url, 'PATCH', { status: 'solved', resolution: 'remade' }, as(owner));
   assert.deepStrictEqual([r.json.status, r.json.resolution], ['solved', 'remade']);
   const page = (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
@@ -212,4 +218,38 @@ test('a two-item order: only the remade item gets 7 more days; the other one is 
   await start();
   assert.strictEqual((await call(`/api/orders/${a.id}/problems`, 'POST', { itemId: 'second-item', kind: 'damaged' }, mine(a))).status, 409);
   assert.strictEqual((await call(`/api/orders/${a.id}/problems`, 'POST', { itemId: a.items[0].id, kind: 'damaged' }, mine(a))).status, 201);
+});
+
+// QA #93 and Management's answer (30 Nov): every order is marked delivered in the end, even late, so a shipped order
+// keeps its reports open until it is, and the 7 days run from that day. (The 14 days after shipping are gone.)
+test('shipped but not marked delivered yet: reports stay open, even 90 days later; marked delivered, 7 days from then', async () => {
+  const a = await order();
+  const sh = await call(`/api/admin/orders/${a.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: 'T93', shipped: true }, as(owner));
+  assert.strictEqual(sh.status, 200, sh.text);
+  let p = (await call(`/api/orders/${a.id}`, 'GET', undefined, mine(a))).json;
+  assert.deepStrictEqual([p.help.open, p.help.until], [true, null]);
+  const edit = (fn) => {
+    server.close();
+    const file = path.join(dataDir, 'db.json');
+    const db = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fn(db.orders.find((x) => x.id === a.id));
+    fs.writeFileSync(file, JSON.stringify(db));
+    return start();
+  };
+  // 90 days later, with an expected day long gone: still open (the shop marks it delivered first).
+  await edit((o) => { o.shipment.shippedAt = new Date(Date.now() - 90 * 864e5).toISOString(); o.shipment.eta = new Date(Date.now() - 80 * 864e5).toISOString().slice(0, 10); for (const it of o.items) for (const h of it.history || []) if (h.status === 'shipped') h.at = o.shipment.shippedAt; });
+  p = (await call(`/api/orders/${a.id}`, 'GET', undefined, mine(a))).json;
+  assert.deepStrictEqual([p.help.open, p.help.until], [true, null]);
+  // ...and it is on the dashboard's «طلبات متأخرة», so it isn't forgotten.
+  const today = (await call('/api/admin/today', 'GET', undefined, as(owner))).json;
+  assert.ok(today.counts.late >= 1, JSON.stringify(today.counts));
+  // Marked delivered: 7 days from the delivery.
+  await delivered(a);
+  p = (await call(`/api/orders/${a.id}`, 'GET', undefined, mine(a))).json;
+  assert.ok(Date.parse(p.help.until) > Date.now() + 6.9 * 864e5 && Date.parse(p.help.until) < Date.now() + 7.1 * 864e5);
+  // Eight days after the delivery: closed, and a report is refused.
+  await edit((o) => { o.shipment.deliveredAt = new Date(Date.now() - 8 * 864e5).toISOString(); });
+  p = (await call(`/api/orders/${a.id}`, 'GET', undefined, mine(a))).json;
+  assert.strictEqual(p.help.open, false);
+  assert.strictEqual((await call(`/api/orders/${a.id}/problems`, 'POST', { itemId: a.items[0].id, kind: 'damaged' }, mine(a))).status, 409);
 });

@@ -66,13 +66,16 @@ window.AdminCustomers = (() => {
   const ordNo = (s) => esc(s).replace(/#?(POD-\d+)/g, '<bdi dir="ltr" class="cu-ord">$1</bdi>');
   /** Where an amount in the wallet came from, in today's words, with the note typed with it. */
   function why(e) {
-    const kind = (e.why || 'manual') === 'manual' && e.amount < 0 ? 'manualOff' : e.why || 'manual';
+    // (Credit used on an order names it when the entry carries its number: #98.)
+    const kind = (e.why || 'manual') === 'manual' && e.amount < 0 ? 'manualOff' : e.why === 'spent' && e.orderNo ? 'spentOn' : e.why || 'manual';
     const base = esc(t('wallet.why.' + kind, { n: e.orderNo ? P().orderNo(e.orderNo) : '' }));
     return `${base}${e.note ? `: <bdi dir="auto">${ordNo(e.note)}</bdi>` : ''}`;
   }
-  function walletBox(w) {
+  /** Nobody proved this mobile is theirs yet (no code sent): said wherever the credit is, which follows the number (#98). */
+  const unconfirmedTag = (c) => (c && c.phone && c.phoneConfirmed === false ? ` <span class="na-tag amber" data-cu-unconfirmed>${esc(t('cu.phoneUnconfirmed'))}</span>` : '');
+  function walletBox(w, c) {
     if (!w || !Array.isArray(w.entries)) return '';
-    return `<div class="cu-wallet" data-cu-wallet><b class="cu-wallet-h">${esc(t('cu.wallet', { amount: P().money(w.balance || 0) }))}</b>${w.entries.length ? `<ul>${w.entries.map((e) => `<li><b class="cu-amt">${e.amount < 0 ? '−' : '+'} ${esc(P().money(Math.abs(e.amount)))}</b><span class="cu-why">${why(e)}</span><span class="cu-day">${esc(shortDay(e.at))}</span></li>`).join('')}</ul>` : ''}</div>`;
+    return `<div class="cu-wallet" data-cu-wallet><b class="cu-wallet-h">${esc(t('cu.wallet', { amount: P().money(w.balance || 0) }))}${unconfirmedTag(c)}</b>${w.entries.length ? `<ul>${w.entries.map((e) => `<li><b class="cu-amt">${e.amount < 0 ? '−' : '+'} ${esc(P().money(Math.abs(e.amount)))}</b><span class="cu-why">${why(e)}</span><span class="cu-day">${esc(shortDay(e.at))}</span></li>`).join('')}</ul>` : ''}</div>`;
   }
   function linkBox(c) {
     const link = resetLinks.get(c.id);
@@ -99,7 +102,9 @@ window.AdminCustomers = (() => {
     const since = c.createdAt ? `<span class="cu-sep">${esc(SEP())}</span><span class="cu-since">${esc(t('cu.since', { date: shortDay(c.createdAt) }))}</span>` : '';
     const acts = [
       orders && cfg.canOrders() ? `<button class="btn btn-sm" type="button" data-cu-orders="${esc(c.id)}">${esc(t('cu.theirOrders'))}</button>` : '',
-      cfg.isOwner() && c.phone && P_.payment && P_.payment.prepayOnly ? `<button class="btn btn-sm" type="button" data-cu-credit="${esc(c.id)}">${esc(t('cu.creditBtn'))}</button>` : '',
+      // (Whenever credit can exist: paying in advance, or today's cash-or-transfer mode, where a transfer can leave
+      // credit. Owner, 30 Nov 2026: #90 point 5.)
+      cfg.isOwner() && c.phone && P_.payment && (P_.payment.prepayOnly || P_.payment.choice) ? `<button class="btn btn-sm" type="button" data-cu-credit="${esc(c.id)}">${esc(t('cu.creditBtn'))}</button>` : '',
       cfg.can('customers.contact') ? `<button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button>` : '',
     ].filter(Boolean).join('');
     return `<div class="na-row cu-row${acts ? '' : ' no-acts'}" data-cu-id="${esc(c.id)}">
@@ -108,7 +113,7 @@ window.AdminCustomers = (() => {
         <div class="cu-name"><b dir="auto">${esc(c.name)}</b>${tags}</div>
         <small>${contact}</small>
         <small>${facts}${since}</small>
-        ${walletBox(c.wallet)}
+        ${walletBox(c.wallet, c)}
         ${linkBox(c)}
       </div>
       ${acts ? `<div class="na-acts">${acts}</div>` : ''}
@@ -141,7 +146,7 @@ window.AdminCustomers = (() => {
     dlg.setAttribute('aria-labelledby', 'cu-credit-title');
     dlg.innerHTML = `<form method="dialog" novalidate>
       <h3 id="cu-credit-title">${esc(t('cu.creditTitle'))}</h3>
-      <p class="cu-credit-who"><bdi dir="auto">${esc(c.name)}</bdi>${esc(SEP())}<span data-cu-now></span></p>
+      <p class="cu-credit-who"><bdi dir="auto">${esc(c.name)}</bdi>${esc(SEP())}<span data-cu-now></span>${unconfirmedTag(c)}</p>
       <div class="cu-dir" role="group" aria-label="${esc(t('cu.creditDir'))}">
         <button type="button" class="na-chip on" aria-pressed="true" data-cu-dir="add">${esc(t('cu.creditAdd'))}</button>
         <button type="button" class="na-chip" aria-pressed="false" data-cu-dir="off">${esc(t('cu.creditOff'))}</button>
@@ -187,7 +192,8 @@ window.AdminCustomers = (() => {
       if (e.target.closest('[data-cu-cancel]')) done();
     });
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(); });
-    amount.addEventListener('input', () => { say(''); update(); });
+    let sure = null; // (the comma amount already answered «قصدك …؟»: QA #76)
+    amount.addEventListener('input', () => { sure = null; say(''); update(); });
     note.addEventListener('input', () => say(''));
     let busy = false;
     dlg.querySelector('form').addEventListener('submit', async (e) => {
@@ -197,6 +203,13 @@ window.AdminCustomers = (() => {
       if (r.state === 'empty' || r.state === 'bad') { say(t('cu.creditBad')); amount.focus(); return; }
       if (r.state === 'tooMuch') return;
       if (!note.value.trim()) { say(t('cu.creditWhy')); note.focus(); return; }
+      // "1,5": asked «قصدك ١٫٥٠ ج.م.؟» before it is saved (the owner's decision on QA #76); the same amount saved
+      // again is the answer yes, one changed since is asked about again.
+      if (window.POD_AMOUNT && window.POD_AMOUNT.commaAsDecimal(amount.value) && sure !== amount.value) {
+        sure = amount.value;
+        say(t('ord.commaSure', { amount: P_.money(r.amount), ok: t('cu.creditSave') }));
+        return;
+      }
       busy = true;
       save.disabled = true;
       try {

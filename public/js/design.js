@@ -470,6 +470,9 @@
     $('dp-few').textContent = few ? t('pp.fewLeft', { n: POD.num(few) }) : '';
     $('dp-price').textContent = money(product.basePrice + size.surcharge + layeredExtra());
     $('dp-edit').href = editHref();
+    // "3D and more views" only where there is a 3D view: a lantern has none (`no3d`, as preview.js hides its 3D tab),
+    // and its picture here is already the real photo (QA #99, L-4b).
+    $('dp-preview').hidden = Boolean(product.model && product.model.no3d);
     // A design that is one picture (no words to change): "Make it yours in the editor".
     // (A picture whose words are live text counts: "Change the words".)
     const hasWords = (design.items || []).some((i) => i.kind === 'text' || (i.kind === 'image' && i.words && Array.isArray(i.words.texts) && i.words.texts.length)) || (design.objects || []).some((o) => /text/i.test(o.type || ''));

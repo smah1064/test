@@ -651,7 +651,9 @@
           curve: i.curve || 0,
         });
         const fs = o.fontSize;
-        if (i.glow) o.set({ shadow: new fabric.Shadow({ color: i.glow, blur: fs * 0.42, offsetX: 0, offsetY: 0 }), textFx: 'neon' });
+        // Neon in a ready design: a solid outline in the glow's colour. The soft glow it was printed 23-62% see-through,
+        // so every such design warned "may print patchy" (Management's choice, 30 Nov: the solid outline).
+        if (i.glow) o.set({ stroke: i.glow, strokeWidth: fs * 0.14, strokeUniform: true, paintFirst: 'stroke', strokeLineJoin: 'round', textFx: 'neon' });
         if (i.shadow) o.set({ shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.38)', blur: fs * 0.14, offsetX: fs * 0.06, offsetY: fs * 0.06 }), textFx: 'shadow' });
         if (i.extrude) o.set({ shadow: new fabric.Shadow({ color: i.extrude, blur: 0, offsetX: fs * 0.07, offsetY: fs * 0.07 }), textFx: 'extrude' });
         if (o.width > area.w * 0.94) o.scaleToWidth(area.w * 0.94);

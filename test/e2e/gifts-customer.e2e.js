@@ -139,7 +139,9 @@ for (const lang of ['ar', 'en']) {
         let inv = await invoiceView(page, o);
         assert.strictEqual(inv.rows, 2, 'the mug and the extra');
         const num2 = await page.evaluate(() => POD.num(2));
-        assert.deepStrictEqual(inv.gifts.map((g) => norm(g.name)), [norm(await tx(page, 'gift.invoiceExtra', { name: 'Sticker pack', qty: num2 }))]);
+        // (The quantity once: after the name on a phone, in the quantity column on a computer. QA #99, G-8.)
+        const extraLine = norm(size === 'phone' ? await tx(page, 'gift.invoiceExtra', { name: 'Sticker pack', qty: num2 }) : await tx(page, 'gift.invoiceLine', { name: 'Sticker pack' }));
+        assert.deepStrictEqual(inv.gifts.map((g) => norm(g.name)), [extraLine]);
         assert.strictEqual(norm(inv.gifts[0].amount), await tx(page, 'gift.free'));
         assert.strictEqual(norm(inv.total), norm(total), 'the invoice total as placed');
         assert.strictEqual(inv.scroll, 0);
@@ -166,7 +168,7 @@ for (const lang of ['ar', 'en']) {
 
         inv = await invoiceView(page, o);
         assert.strictEqual(inv.rows, 3, 'the mug, the gift copy and the extra');
-        assert.deepStrictEqual(inv.gifts.map((g) => norm(g.name)), [norm(await tx(page, 'gift.invoiceLine', { name: mugName })), norm(await tx(page, 'gift.invoiceExtra', { name: 'Sticker pack', qty: num2 }))]);
+        assert.deepStrictEqual(inv.gifts.map((g) => norm(g.name)), [norm(await tx(page, 'gift.invoiceLine', { name: mugName })), extraLine]);
         for (const g of inv.gifts) assert.strictEqual(norm(g.amount), await tx(page, 'gift.free'));
         assert.strictEqual(norm(inv.total), norm(total), 'the invoice total unchanged');
         assert.strictEqual(inv.scroll, 0);

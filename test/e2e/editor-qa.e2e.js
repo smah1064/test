@@ -28,8 +28,13 @@ test('undo after a colour change, and a switch to a product without the colour, 
     await page.selectOption('#product-select', 'hoodie');
     await page.waitForFunction(() => window.__editor.st.product.id === 'hoodie');
     await page.waitForTimeout(600);
-    assert.strictEqual(await page.evaluate(() => window.__editor.st.colorId), 'black');
-    assert.strictEqual(await fill(), '#ffffff', 'white text on the black hoodie');
+    // (No white on the hoodie: its lightest colour, never a dark one nobody chose. Owner, 30 Nov 2026: #90 point 4.
+    // It used to fall back to black.)
+    assert.strictEqual(await page.evaluate(() => window.__editor.st.colorId), 'cream');
+    assert.strictEqual(await fill(), '#16181d', 'dark text stays on the cream hoodie');
+    // Black picked on the hoodie: the text follows it.
+    await page.click('#swatches [data-color="black"]');
+    await page.waitForFunction(() => window.__editor.canvas.getObjects()[0].fill.toLowerCase() === '#ffffff');
     assert.deepStrictEqual(page.errors, []);
   } finally {
     await browser.close();

@@ -167,6 +167,11 @@ test('Management (Arabic, computer): the gifts in the order panel; a gift taken 
   assert.strictEqual(await page.locator('#acc-gifts-box').isVisible(), true);
   assert.strictEqual(await page.locator('#acc-gifts tbody tr').count(), 2);
   assert.ok((await page.textContent('#acc-gifts')).includes('Mona Ali منى'));
+  // The mug has no costs filled in: its copy reads «التكلفة لسه مش متسجلة», never «٠ ج.م.» (QA #99, G-6).
+  const costs = await page.$$eval('#acc-gifts tbody tr', (rows) => rows.map((r) => ({ what: r.cells[2].innerText, cost: r.cells[3].innerText.trim(), flagged: Boolean(r.cells[3].querySelector('[data-gift-nocost]')) })));
+  const copyRow = costs.find((c) => !c.what.includes('Keychain'));
+  assert.deepStrictEqual([copyRow.cost, copyRow.flagged], ['التكلفة لسه مش متسجلة', true], JSON.stringify(costs));
+  assert.strictEqual(costs.find((c) => c.what.includes('Keychain')).flagged, false, 'a gift from stock keeps its amount');
   assert.ok(await noSideScroll(page));
   await shot(page, 'owner-ar-1366-accounts');
 

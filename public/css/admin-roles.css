@@ -38,35 +38,77 @@
 .pm-ro { border: 0; padding: 0; margin: 0; min-width: 0; }
 .rv-readonly { margin: 0; line-height: 1.6; }
 
-/* ---------- Staff & roles ---------- */
-.st-intro { background: #f7f8fb; }
-.st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; margin-top: 10px; }
-.st-grid .field { min-width: 0; }
-.st-grid input { width: 100%; }
-.st-roles-pick { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.st-roles-pick legend { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; padding: 0; }
-.st-check { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; cursor: pointer; font-weight: 500; color: var(--ink); min-width: 0; }
+/* ---------- Team and roles (the approved redesign, #67 stage 5): the team first, a row per person with «وقّفه» and
+   «تعديل»; the rest inside «تعديل»; a card per role under the list. The shared parts (.na-toolbar, .na-list / .na-row,
+   .na-tag, .na-card, .na-note, .na-empty, the ask-form dialog) come from admin-shell.css; here only what this screen
+   adds. ---------- */
+body.na #dash[data-screen="staff"] > .page-head { margin-bottom: 2px; }
+#tab-staff { padding-bottom: 28px; }
+.st-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; line-height: 1.6; max-width: 100ch; text-wrap: pretty; }
+.st-count { color: var(--ink-2); font-size: 14px; }
+.st-hint { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.6; font-weight: 400; }
+.st-add-open svg { width: 18px; height: 18px; }
+#tab-staff .na-empty > span { display: block; max-width: 52ch; margin: 0 auto; line-height: 1.6; }
+#tab-staff .st-error { margin-bottom: 14px; }
+/* the add form and the set-up link card */
+.st-add, .st-link { margin-bottom: 14px; display: grid; gap: 12px; }
+.st-card-head { display: grid; gap: 4px; }
+.st-add .na-h2, .st-link .na-h2 { margin: 0; }
+.st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.st-grid .field, .st-edit .field { min-width: 0; margin: 0; display: grid; gap: 4px; }
+.st-grid label, .st-edit .field label { margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); }
+.st-grid input, .st-edit .field input { width: 100%; min-height: 44px; font-size: 15px; }
+.st-form-end { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.st-form-end .btn { min-height: 44px; }
+.st-link { border-color: #b7e2c8; background: #f1faf4; }
+.st-link-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-link-row input { flex: 1 1 260px; width: auto; min-height: 44px; font-size: 13.5px; }
+.st-link-row .btn { min-height: 44px; }
+/* a role's tick box: its name and one short line */
+.st-roles-pick { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.st-roles-pick legend { font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 8px; padding: 0; }
+.st-check { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; background: #fff; cursor: pointer; font-weight: 400; color: var(--ink); min-width: 0; }
 .st-check:has(input:checked) { border-color: var(--ink); background: #f7f8fb; }
 .st-check.is-locked { cursor: not-allowed; }
-.st-check input { width: 16px; height: 16px; margin-top: 3px; flex: none; accent-color: var(--accent); }
+.st-check input { width: 22px; height: 22px; min-height: 0; margin: 1px 0 0; padding: 0; flex: none; accent-color: var(--accent); }
 .st-check > span { display: grid; gap: 2px; min-width: 0; }
-.st-check b { font-size: 14px; }
-.st-check .small { line-height: 1.5; font-weight: 400; }
-.st-list-h { margin: 22px 0 10px; font-size: 18px; }
-.st-list { display: grid; gap: 10px; }
-.st-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; padding: 14px 16px; align-items: start; }
-.st-row.is-off { background: #fafbfc; }
-.st-row.is-off .st-title strong { color: var(--ink-3); }
-.st-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.st-pills { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 4px; }
-.st-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 380px; }
-.st-row > .st-edit, .st-row > .ro-msg { grid-column: 1 / -1; }
-.st-edit { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; display: grid; gap: 4px; }
-.st-edit .field { max-width: 360px; }
-.st-edit-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
-.st-link { border-color: #b7e2c8; background: #f1faf4; }
-.st-link input { width: 100%; margin: 8px 0 10px; font-size: 13px; }
-.st-link-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.st-check b { font-size: 14.5px; }
+.st-check small { color: var(--ink-2); font-size: 13.5px; line-height: 1.6; }
+/* the team: a row per person */
+.st-list { margin-bottom: 22px; }
+.st-list > .st-row { grid-template-columns: auto minmax(0, 1fr) auto; padding: 12px 16px; }
+/* (rows in two shades, as the other lists: Management, 29 Nov) */
+body.na #tab-staff .st-list > .st-row:nth-child(even of .st-row):not(.is-open) { background-color: #f5f6f8; }
+.st-main .na-tag { vertical-align: 1px; }
+.st-main small { margin-top: 2px; }
+.st-row.is-off .st-name { color: var(--ink-3); }
+.st-row.is-off .na-avatar { background: #eef1f6; color: var(--ink-3); }
+.st-row > .st-edit, .st-row > .st-msg { grid-column: 1 / -1; }
+.st-edit { display: grid; gap: 12px; margin-top: 2px; padding-top: 14px; border-top: 1px solid var(--line); }
+.st-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.st-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-more .btn { min-height: 40px; }
+/* what each role sees and does */
+.st-rolegrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.st-rolecard h3 { margin: 0 0 6px; font-size: 16px; }
+.st-rolecard dl { display: grid; gap: 1px; margin: 0; font-size: 14px; line-height: 1.6; }
+.st-rolecard dt { margin-top: 8px; color: var(--ink-2); font-size: 13px; font-weight: 800; }
+.st-rolecard dt:first-child { margin-top: 0; }
+.st-rolecard dt.no { color: #9b1c12; }
+.st-rolecard dd { margin: 0; overflow-wrap: break-word; }
+.st-roles-foot { margin-top: 10px; }
+@media (max-width: 1180px) { .st-rolegrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 999px) {
+  .st-list > .st-row { grid-template-columns: auto minmax(0, 1fr); padding: 12px; }
+  .st-sep { display: none; }
+  .st-last { display: block; }
+  .st-grid, .st-roles-pick, .st-rolegrid { grid-template-columns: minmax(0, 1fr); }
+  .st-foot { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+  .st-more .btn { min-height: 44px; flex: 1 1 auto; }
+  .st-form-end .btn { flex: 1 1 0; }
+  .st-link-row .btn { flex: 1 1 auto; }
+  .st-add-open { min-height: 48px; }
+}
 
 /* ---------- Approvals / My requests ---------- */
 .ap-chips { display: flex; gap: 6px; flex-wrap: wrap; }

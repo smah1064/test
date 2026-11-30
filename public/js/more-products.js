@@ -58,6 +58,7 @@
     ['/js/photo-mockups.js', () => window.POD_PHOTOS],
     ['/js/layers.js', () => window.POD_LAYERS],
     ['/js/design-render.js', () => window.POD_RENDER],
+    ['/js/fit-design.js', () => window.POD_FIT],
   ];
   let heavy = null;
   function loadScript(src) {
@@ -161,7 +162,8 @@
   /** The colour a product starts on: one the design shows up on (dark text never starts on a black hoodie). */
   function startColour(D, p) {
     const list = pickableColours(p);
-    const same = list.find((c) => c.id === D.now.colorId);
+    // (The colour the design was made on, not one a product switch fell back to: #97.)
+    const same = list.find((c) => c.id === (D.colorId || D.now.colorId));
     if (p.laser) return (same || list[0]).id;
     const shows = (c) => inkFor(p.surface || c.hex) === D.ink;
     return ((same && shows(same) && same) || list.find((c) => c.id === 'white' && shows(c)) || list.find(shows) || list[0]).id;
@@ -189,10 +191,17 @@
     const R = window.POD_RENDER;
     const colour = p.colors.find((c) => c.id === colorId) || pickableColours(p)[0];
     const m = mapping(D, p);
-    if (sideId === EMB) return R.stage({ objects: inked(D, p, colour, m.emb.objects), area: m.emb.area }, p, embSide(p), colour, null);
+    // Sized by the design's own outline, as the editor's product switch does (js/fit-design.js, #97): the renderer then
+    // places it as it is (the same area in and out).
+    const F = window.POD_FIT;
+    if (sideId === EMB) {
+      const to = { ...p.embroidery.area };
+      return R.stage({ objects: F.fit(inked(D, p, colour, m.emb.objects), m.emb.area, to), area: to }, p, embSide(p), colour, null);
+    }
     const src = D.sides[m.pairs.get(sideId)];
     const side = p.sides.find((s) => s.id === sideId);
-    return R.stage({ objects: inked(D, p, colour, src.objects), area: src.area }, p, side, colour, sizeId, { options: options || {} });
+    const to = sizeId ? POD.sizedArea(p, side, sizeId) : side.printArea;
+    return R.stage({ objects: F.fit(inked(D, p, colour, src.objects), src.area, to), area: { x: to.x, y: to.y, w: to.w, h: to.h } }, p, side, colour, sizeId, { options: options || {} });
   }
   /** The sides a product gets, print sides first (the side shown on its picture first). */
   function targetSides(D, p) {
