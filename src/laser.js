@@ -244,29 +244,192 @@ async function laserSvg(buf, { widthMm, heightMm, laser, dpi = 254 } = {}) {
 }
 
 const OUTLINE_MIN_AREA_MM2 = 0.02; // engraving outlines keep the dots of Arabic letters (cut tracing drops < 0.25 mm²)
+const OUTLINE_TOL_MM = 0.01; // an outline point this close to the line between its neighbours is left out
+const OUTLINE_REACH = 3; // pixels to each side of an edge in which its antialiasing must end
+const OUTLINE_SOFT_SHARE = 0.1; // a loop with a smaller share of soft (antialiased) edges than this is hard-edged
 const fx = (v) => String(Math.round(v * 1000) / 1000);
+
+/**
+ * One loop of trace() (its pixel corners, not simplified) moved off the pixel grid: one point per pixel edge of the
+ * loop, put on the line between the centre of the filled pixel and the centre of the empty one, where the real edge
+ * crosses it. The order and the number of loops stay the tracer's.
+ *
+ * Where the edge is: an antialiased pixel's alpha is the share of it the ink covers, so along that line the alphas
+ * from the last full pixel to the first empty one add up to the length the ink covers: the edge is that far from the
+ * full pixel (exact for a straight edge at any angle). Where that cannot be read (a stroke or a gap too thin to
+ * reach a full or an empty pixel within OUTLINE_REACH, a sharp corner), the edge is taken where a straight line
+ * between the two alphas crosses 50%, as marching squares does.
+ *
+ * Returns x, y pairs in pixels, and the share of the edges that were soft (not 255 against 0).
+ */
+function softLoop(corners, a, w, h) {
+  const at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? a[y * w + x] : 0);
+  let count = 0;
+  for (let i = 0; i < corners.length; i++) {
+    const p = corners[i];
+    const q = corners[(i + 1) % corners.length];
+    count += Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]);
+  }
+  const xy = new Float64Array(count * 2);
+  let k = 0;
+  let soft = 0;
+  for (let i = 0; i < corners.length; i++) {
+    const p = corners[i];
+    const q = corners[(i + 1) % corners.length];
+    const dx = Math.sign(q[0] - p[0]);
+    const dy = Math.sign(q[1] - p[1]);
+    const steps = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]);
+    for (let s = 0; s < steps; s++) {
+      const mx = p[0] + dx * (s + 0.5); // the middle of this pixel edge
+      const my = p[1] + dy * (s + 0.5);
+      // (The tracer keeps the filled pixel on the same hand all the way round: at (dy, -dx) from the edge.)
+      const ix = Math.floor(mx + dy / 2); // the filled pixel
+      const iy = Math.floor(my - dx / 2);
+      const ux = -dy; // one pixel outwards
+      const uy = dx;
+      const inside = a[iy * w + ix];
+      const outside = at(ix + ux, iy + uy);
+      if (inside < 255 || outside > 0) soft++;
+      // How far the edge is from the centre of the filled pixel, in pixels towards the empty one (between 0 and 1).
+      let e = (inside - 127.5) / (inside - outside);
+      let sum = inside + outside;
+      let clear = true; // the alpha only rises inwards up to a full pixel and only falls outwards down to an empty one
+      let back = 0;
+      for (let v = inside; clear && v < 255;) {
+        back++;
+        const next = at(ix - ux * back, iy - uy * back);
+        clear = next >= v && back <= OUTLINE_REACH;
+        sum += next;
+        v = next;
+      }
+      for (let v = outside, out = 1; clear && v > 0;) {
+        out++;
+        const next = at(ix + ux * out, iy + uy * out);
+        clear = next <= v && out <= OUTLINE_REACH + 1;
+        sum += next;
+        v = next;
+      }
+      const covered = sum / 255 - back - 0.5;
+      if (clear && covered > 0 && covered < 1) e = covered;
+      xy[k++] = mx + dy * (0.5 - e);
+      xy[k++] = my - dx * (0.5 - e);
+    }
+  }
+  return { xy, soft: count ? soft / count : 0 };
+}
+
+/** Douglas–Peucker for a closed loop of x, y pairs (as in trace.js, for points that are not on the pixel grid). */
+function simplifyOutline(xy, tol) {
+  const count = xy.length / 2;
+  const all = () => Array.from({ length: count }, (_, i) => [xy[2 * i], xy[2 * i + 1]]);
+  if (count <= 4 || !(tol > 0)) return all();
+  let far = 0;
+  let best = -1;
+  for (let i = 1; i < count; i++) {
+    const d = (xy[2 * i] - xy[0]) ** 2 + (xy[2 * i + 1] - xy[1]) ** 2;
+    if (d > best) { best = d; far = i; }
+  }
+  const mark = new Uint8Array(count + 1);
+  mark[0] = mark[far] = mark[count] = 1;
+  const tol2 = tol * tol;
+  const spans = [[0, far], [far, count]];
+  while (spans.length) {
+    const [s, e] = spans.pop();
+    if (e - s < 2) continue;
+    const ax = xy[2 * s];
+    const ay = xy[2 * s + 1];
+    const vx = xy[2 * (e % count)] - ax;
+    const vy = xy[2 * (e % count) + 1] - ay;
+    const len2 = vx * vx + vy * vy;
+    let worst = -1;
+    let wi = -1;
+    for (let i = s + 1; i < e; i++) {
+      const px = xy[2 * i] - ax;
+      const py = xy[2 * i + 1] - ay;
+      // (Distance to the stretch between the two ends, not to the endless line through them.)
+      const u = len2 ? Math.max(0, Math.min(1, (px * vx + py * vy) / len2)) : 0;
+      const d = (px - u * vx) ** 2 + (py - u * vy) ** 2;
+      if (d > worst) { worst = d; wi = i; }
+    }
+    if (worst > tol2) { mark[wi] = 1; spans.push([s, wi], [wi, e]); }
+  }
+  const out = [];
+  for (let i = 0; i < count; i++) if (mark[i]) out.push([xy[2 * i], xy[2 * i + 1]]);
+  return out.length >= 3 ? out : all();
+}
+
+/**
+ * Which of these loops (lists of [x, y]) cross another loop or themselves: their indexes. The segments are sorted by
+ * their left end, so each is compared only with those that start before it ends.
+ */
+function crossingLoops(loops) {
+  const segs = [];
+  loops.forEach((p, loop) => {
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i];
+      const b = p[(i + 1) % p.length];
+      segs.push(a[0] <= b[0] ? [a[0], a[1], b[0], b[1], loop] : [b[0], b[1], a[0], a[1], loop]);
+    }
+  });
+  segs.sort((s, u) => s[0] - u[0]);
+  // (Which side of segment s the point x, y is on: the sign.)
+  const side = (s, x, y) => (s[2] - s[0]) * (y - s[1]) - (s[3] - s[1]) * (x - s[0]);
+  const found = new Set();
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    for (let j = i + 1; j < segs.length && segs[j][0] < s[2]; j++) {
+      const u = segs[j];
+      if (side(s, u[0], u[1]) * side(s, u[2], u[3]) < 0 && side(u, s[0], s[1]) * side(u, s[2], s[3]) < 0) found.add(s[4]).add(u[4]);
+    }
+  }
+  return [...found];
+}
 
 /**
  * The engraving as vector outlines, in mm at its real size: closed loops (holes inside), as an SVG (black fill,
  * even-odd) and as a DXF (R12, mm, layer ENGRAVE, y up). For workshops whose software takes outlines rather than an
- * image (a lantern's name on its plaque: src/lantern-pack.js). Traced at the cut resolution (0.08 mm per pixel).
+ * image (a lantern's name on its plaque: src/lantern-pack.js).
+ *
+ * Smooth outlines (QA #99, L-4): the print is traced on its own pixels (no resampling; only an image with a side
+ * over CUT_MAX_PX is scaled down first), then every point of an outline is moved to where the antialiased edge
+ * really is between two pixels (softLoop), and points that add less than OUTLINE_TOL_MM are left out. So a curve is
+ * a polygon within about 0.01 mm of the letter, not pixel steps of 0.08 mm. An image with hard edges (1-bit, no
+ * antialiasing) has nothing between its pixels to find: its loops keep the pixel corners, simplified at half a
+ * pixel. Which loops there are (pieces, holes, their parents) is the tracer's answer, as for the cut lines.
  */
 async function engraveOutlines(buf, { widthMm, heightMm } = {}) {
   const size = await sizeMm(buf, { widthMm, heightMm });
-  const ppm = Math.min(CUT_PX_PER_MM, CUT_MAX_PX / Math.max(size.widthMm, size.heightMm));
-  const w = Math.max(1, Math.round(size.widthMm * ppm));
-  const h = Math.max(1, Math.round(size.heightMm * ppm));
+  const shrink = Math.min(1, CUT_MAX_PX / Math.max(size.meta.width, size.meta.height));
+  const w = Math.max(1, Math.round(size.meta.width * shrink));
+  const h = Math.max(1, Math.round(size.meta.height * shrink));
   const a = await strength(buf, size.meta, w, h);
-  const t = trace(a, w, h, { threshold: 128, simplify: 0.5, minArea: OUTLINE_MIN_AREA_MM2 * ppm * ppm });
   const sx = size.widthMm / w;
   const sy = size.heightMm / h;
+  const t = trace(a, w, h, { threshold: 128, simplify: 0, minArea: OUTLINE_MIN_AREA_MM2 / (sx * sy) });
+  const full = t.contours.map((c) => {
+    let { xy, soft } = softLoop(c.points, a, w, h);
+    const hard = soft < OUTLINE_SOFT_SHARE;
+    if (hard) xy = Float64Array.from(c.points.flat());
+    for (let i = 0; i < xy.length; i += 2) { xy[i] *= sx; xy[i + 1] *= sy; }
+    return { xy, tol: hard ? Math.max(OUTLINE_TOL_MM, Math.min(sx, sy) / 2) : OUTLINE_TOL_MM };
+  });
+  // Leaving points out can make two outlines that pass closer than the tolerance cross (a gap of a fraction of a
+  // pixel between two letters). The full outlines never cross, so the loops that do are done again with half the
+  // tolerance, then a quarter, an eighth, and in the end with every point kept. (Checked on the points as they are
+  // written, to 0.001 mm.)
+  const written = (pts) => pts.map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]);
+  let todo = full.map((_, i) => i);
+  for (let pass = 0; pass < 8 && todo.length; pass++) {
+    for (const i of todo) t.contours[i].points = written(simplifyOutline(full[i].xy, pass < 4 ? full[i].tol / 2 ** pass : 0));
+    todo = crossingLoops(t.contours.map((c) => c.points));
+  }
   const W = size.widthMm;
   const H = size.heightMm;
   const paths = [];
   t.contours.forEach((c, i) => {
     if (c.hole) return;
     const group = [c, ...t.contours.filter((k) => k.parent === i)];
-    paths.push(`<path fill="#000000" fill-rule="evenodd" stroke="none" d="${pathData(group, [sx, sy])}"/>`);
+    paths.push(`<path fill="#000000" fill-rule="evenodd" stroke="none" d="${pathData(group)}"/>`);
   });
   const svg = svgOpen(W, H) + `<g id="engrave">\n${paths.join('\n')}\n</g>\n</svg>\n`;
   const out = [];
@@ -293,7 +456,7 @@ async function engraveOutlines(buf, { widthMm, heightMm } = {}) {
     if (!c.points || c.points.length < 3) continue;
     loops++;
     g(0, 'POLYLINE'); g(8, 'ENGRAVE'); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, 1);
-    for (const [x, y] of c.points) { g(0, 'VERTEX'); g(8, 'ENGRAVE'); g(10, fx(x * sx)); g(20, fx(H - y * sy)); g(30, 0); }
+    for (const [x, y] of c.points) { g(0, 'VERTEX'); g(8, 'ENGRAVE'); g(10, fx(x)); g(20, fx(H - y)); g(30, 0); }
     g(0, 'SEQEND'); g(8, 'ENGRAVE');
   }
   g(0, 'ENDSEC'); g(0, 'EOF');
