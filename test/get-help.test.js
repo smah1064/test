@@ -28,7 +28,9 @@ const call = async (url, method = 'GET', body, headers = {}) => {
 };
 const as = (token) => ({ Authorization: `Bearer ${token}` });
 async function start() {
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], problems: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  // (problems: open here. The per-visitor counts now really survive a restart (#96), and this file restarts the app and
+  // sends more than the 15 reports one visitor may send in ten minutes. The photos limit is tested below as it is.)
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
