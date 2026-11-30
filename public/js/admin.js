@@ -265,8 +265,9 @@
       btn.disabled = false;
     }
   });
-  $('logout').addEventListener('click', () => {
-    if (window.AdminProducts && AdminProducts.busy() && !confirm(t('pm.leaveConfirm'))) return;
+  $('logout').addEventListener('click', async () => {
+    // (A product's changes typed and not saved: asked in the page, as before another screen opens.)
+    if (window.AdminProducts && !(await AdminProducts.mayLeave())) return;
     signOut();
   });
 
@@ -557,7 +558,11 @@
 
   /** Open a screen (side menu, phone bar, the More sheet, Today's cards, the search box): true once it is drawn. */
   async function openTab(next) {
-    if (tab === 'products' && next !== 'products' && window.AdminProducts && AdminProducts.busy() && !confirm(t('pm.leaveConfirm'))) return false;
+    // A product's changes typed and not saved: asked in the page before leaving (redesign stage 4, #67).
+    if (tab === 'products' && next !== 'products' && window.AdminProducts && !(await AdminProducts.mayLeave())) {
+      document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
+      return false;
+    }
     // Prices typed in Accounts and not saved: asked in the page before leaving (admin review A2).
     if (tab === 'accounts' && next !== 'accounts' && window.AdminAccounts && !(await AdminAccounts.mayLeave())) {
       document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === tab));
