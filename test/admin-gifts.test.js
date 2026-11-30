@@ -162,14 +162,18 @@ test('the form checked: the body the server takes, or the first problem with its
   assert.deepStrictEqual(bad({ kind: 'design' }), ['giftDlg.e.kind', 'kind'], 'release 2 is not a choice');
   assert.deepStrictEqual(bad({ itemId: '' }), ['giftDlg.e.item', 'itemId']);
   for (const id of ['b', 'c', 'd', 'e', 'f', 'nope']) assert.deepStrictEqual(bad({ itemId: id }), ['giftDlg.e.item', 'itemId'], id);
-  assert.deepStrictEqual(bad({ qtyCopy: '21' }), ['giftDlg.e.pieces', 'qtyCopy']);
+  // (More than 20 says the most a gift takes, as the server's giftQtyMost; anything else is "a whole number". QA #99, G-10.)
+  assert.deepStrictEqual(bad({ qtyCopy: '21' }), ['giftDlg.e.most', 'qtyCopy']);
+  assert.deepStrictEqual(bad({ qtyCopy: '٢٥' }), ['giftDlg.e.most', 'qtyCopy'], 'in any digits');
   assert.deepStrictEqual(bad({ qtyCopy: '1.5' }), ['giftDlg.e.pieces', 'qtyCopy']);
+  for (const v of ['0', '-3', '', 'abc', '21.5']) assert.deepStrictEqual(bad({ qtyCopy: v }), ['giftDlg.e.pieces', 'qtyCopy'], `${v}: not "20 at most"`);
   assert.deepStrictEqual(bad({ message: 'x'.repeat(201) }), ['giftDlg.e.message', 'message']);
   assert.strictEqual(H.checkGift({ ...base, message: `  ${'x'.repeat(200)}  ` }, ctx).body.message.length, 200, 'spaces round it don\'t count');
   assert.deepStrictEqual(bad({ kind: 'extra', materialId: '' }), ['giftDlg.e.material', 'materialId']);
   for (const id of ['m3', 'm4', 'nope']) assert.deepStrictEqual(bad({ kind: 'extra', materialId: id }), ['giftDlg.e.material', 'materialId'], `${id}: not giftable`);
   assert.deepStrictEqual(bad({ kind: 'extra', materialId: 'm1', qtyExtra: '2.5' }), ['giftDlg.e.pieces', 'qtyExtra'], 'pieces are whole');
-  assert.deepStrictEqual(bad({ kind: 'extra', materialId: 'm1', qtyExtra: '21' }), ['giftDlg.e.pieces', 'qtyExtra'], 'pieces: 1 to 20, as the server');
+  assert.deepStrictEqual(bad({ kind: 'extra', materialId: 'm1', qtyExtra: '21' }), ['giftDlg.e.most', 'qtyExtra'], 'pieces: 20 at most, as the server');
+  assert.strictEqual(H.checkGift({ ...base, kind: 'extra', materialId: 'm2', qtyExtra: '21' }, ctx).body.qty, 21, 'metres are not pieces: no cap at 20');
   assert.deepStrictEqual(bad({ kind: 'extra', materialId: 'm2', qtyExtra: '0.0001' }), ['giftDlg.e.qty', 'qtyExtra']);
 });
 
@@ -194,7 +198,13 @@ test('a server error puts the cursor in its box; the first choices', () => {
   assert.strictEqual(H.fieldOf('materialNotFound'), 'materialId');
   assert.strictEqual(H.fieldOf('giftMessage'), 'message');
   assert.strictEqual(H.fieldOf('giftTooLate'), '');
-  assert.deepStrictEqual(H.firstChoice(ORDER), { kind: 'copy', itemId: '' }, 'several items: Management picks');
+  // (The server's "20 at most" is about the quantity box of the kind sent. QA #99, G-10.)
+  assert.strictEqual(H.fieldOf('giftQtyMost', 'copy'), 'qtyCopy');
+  assert.strictEqual(H.fieldOf('giftQtyMost', 'extra'), 'qtyExtra');
+  assert.strictEqual(H.fieldOf('giftQtyMost'), 'qtyCopy');
+  // (Several items: the first one is chosen, as with one item; before, nothing was. QA #99, G-10.)
+  assert.deepStrictEqual(H.firstChoice(ORDER), { kind: 'copy', itemId: 'a' }, 'several items: the first that can be copied');
+  assert.deepStrictEqual(H.firstChoice({ items: [item('c', { kind: 'book' }), item('g', { kind: 'blank' }), item('a')] }), { kind: 'copy', itemId: 'g' }, 'never one that can\'t be copied');
   assert.deepStrictEqual(H.firstChoice({ items: [item('a'), item('c', { kind: 'book' })] }), { kind: 'copy', itemId: 'a' }, 'the only one: chosen');
   assert.deepStrictEqual(H.firstChoice({ items: [item('c', { kind: 'book' })] }), { kind: 'extra', itemId: '' }, 'nothing to copy: an extra');
 });
@@ -282,6 +292,127 @@ test('an item counted in several colours and sizes: the copy is its first colour
   const text = textOf(view('ar', order));
   assert.ok(text.includes('أسود، M'), text);
   assert.ok(text.includes('بأول لون ومقاس فيها'));
+});
+
+// ---------- QA #99, G-10 ----------
+test('G-10: more than 20 pieces is said as the server says it (giftQtyMost), with the number in the page\'s digits', () => {
+  assert.strictEqual(H.overMost('21'), true);
+  assert.strictEqual(H.overMost('٢١'), true);
+  for (const v of ['20', '1', '0', '21.5', '', 'abc', null]) assert.strictEqual(H.overMost(v), false, String(v));
+  // The same words as the server's (src/i18n.js giftQtyMost), so 21 reads the same checked here or there.
+  const own = WORDS['giftDlg.e.most'];
+  assert.deepStrictEqual(own, ['A gift takes {n} pieces at most. For more, add it again.', 'الهدية الواحدة أقصاها {n} قطعة. لو عايز أكتر، ضيفها مرة تانية.']);
+  const src = fs.readFileSync(path.join(__dirname, '../src/i18n.js'), 'utf8');
+  assert.ok(src.includes(`giftQtyMost: { en: '${own[0]}', ar: '${own[1]}' }`), 'the server\'s giftQtyMost reads the same');
+  assert.doesNotMatch(own[0] + own[1], /above 0|أكبر من صفر/);
+  // The dialog fills {n} with 20 in the page's digits.
+  assert.match(SRC, /showErr\(st, t\(c\.error, \{ n: P\(\)\.num\(MAX_PIECES\) \}\), c\.field\)/);
+  assert.strictEqual(fakePod('ar').t('giftDlg.e.most', { n: fakePod('ar').num(H.MAX_PIECES) }), 'الهدية الواحدة أقصاها ٢٠ قطعة. لو عايز أكتر، ضيفها مرة تانية.');
+  assert.strictEqual(fakePod('en').t('giftDlg.e.most', { n: fakePod('en').num(H.MAX_PIECES) }), 'A gift takes 20 pieces at most. For more, add it again.');
+});
+
+test('G-10, point 1: every text that says when the customer sees the gift follows «مفاجأة» (both kinds, both languages)', () => {
+  const WHEN = { ar: /بعد الاستلام|بعد ما يستلم/, en: /after delivery/i };
+  const NOW = { ar: 'على طول', en: 'straight away' };
+  const hintOf = (html) => textOf(html.match(/<span class="hint" data-gift-msghint>([^<]*)<\/span>/)[1]).trim();
+  const whenOf = (html) => textOf(html.match(/<p class="[^"]*gift-when[^"]*" data-gift-when aria-live="polite">([^<]*)<\/p>/)[1]).trim();
+  /** The dialog's texts without the tick's own label (it says what ticking does, whatever its state). */
+  const rest = (html, lang) => textOf(html).replace(WORDS['giftDlg.surprise'][lang === 'ar' ? 1 : 0], '');
+  for (const lang of ['ar', 'en']) {
+    const i = lang === 'ar' ? 1 : 0;
+    for (const kind of ['copy', 'extra']) {
+      const more = { kind, mats: MATS, materialId: 'm1', itemId: 'a' };
+      // Ticked (as it opens): after delivery, and nothing under the tick (its label says it).
+      const on = view(lang, ORDER, { ...more, surprise: true });
+      assert.match(on, /name="surprise" checked>/);
+      assert.strictEqual(hintOf(on), WORDS['giftDlg.messageHint'][i], `${lang} ${kind}`);
+      assert.match(hintOf(on), WHEN[lang]);
+      assert.strictEqual(whenOf(on), '', `${lang} ${kind}: nothing under the tick while it is ticked`);
+      // Unticked: on the order page straight away; "after delivery" nowhere but in the tick's own label.
+      const off = view(lang, ORDER, { ...more, surprise: false });
+      assert.doesNotMatch(off, /name="surprise" checked/);
+      assert.strictEqual(hintOf(off), WORDS['giftDlg.messageHintNow'][i], `${lang} ${kind}`);
+      assert.strictEqual(whenOf(off), WORDS['giftDlg.notSurprise'][i], `${lang} ${kind}`);
+      assert.ok(hintOf(off).includes(NOW[lang]) && whenOf(off).includes(NOW[lang]), `${lang} ${kind}: straight away`);
+      assert.doesNotMatch(rest(off, lang), WHEN[lang], `${lang} ${kind}: unticked, nothing else says "after delivery"`);
+      assert.match(textOf(off), WHEN[lang], 'the tick\'s label still says what ticking does');
+    }
+  }
+  // Every text of the dialog that speaks of delivery: the three that follow the tick, and no other (the cost line too).
+  const about = pairs.filter(([, [en, ar]]) => WHEN.en.test(en) || WHEN.ar.test(ar)).map(([k]) => k).sort();
+  assert.deepStrictEqual(about, ['giftDlg.messageHint', 'giftDlg.surprise']);
+  for (const k of ['giftDlg.cost', 'giftDlg.costUnknown', 'giftDlg.lead']) assert.doesNotMatch(WORDS[k].join(' '), /deliver|استلام|يستلم/, k);
+  // The tick changed in the open dialog: the texts are drawn again.
+  assert.match(SRC, /if \(name === 'surprise'\) \{ drawWhen\(st\); return; \}/);
+  assert.match(SRC, /function drawWhen\(st\) \{[\s\S]{0,300}hint\.textContent = msgHint\(st\);[\s\S]{0,200}when\.textContent = whenText\(st\);/);
+});
+
+test('G-10, point 2: two cards that read the same say their number in the order; cards that differ stay quiet; the first item is chosen', () => {
+  const numbers = (html) => [...html.matchAll(/data-gift-item="([^"]+)"[\s\S]*?<\/label>/g)].map((m) => [m[1], (m[0].match(/data-gift-itemno>([^<]*)</) || [])[1] || '']);
+  // Two mugs (the same product, colour and size) after a T-shirt: «القطعة ٢ في الطلب» and «القطعة ٣ في الطلب».
+  const two = { ...ORDER, items: [item('t', { productName: { en: 'T-shirt', ar: 'تيشيرت' } }), item('m1'), item('m2')] };
+  assert.deepStrictEqual(numbers(view('ar', two)), [['t', ''], ['m1', 'القطعة ٢ في الطلب'], ['m2', 'القطعة ٣ في الطلب']]);
+  assert.deepStrictEqual(numbers(view('en', two)), [['t', ''], ['m1', 'Item 2 in the order'], ['m2', 'Item 3 in the order']]);
+  // The number is the item's place in the whole order, counting the ones that can't be copied.
+  const mixed = { ...ORDER, items: [item('m1'), item('b', { kind: 'book' }), item('m2')] };
+  assert.deepStrictEqual(numbers(view('en', mixed)), [['m1', 'Item 1 in the order'], ['m2', 'Item 3 in the order']]);
+  // Told apart already (another colour, another size, another product): no number.
+  const apart = { ...ORDER, items: [item('m1'), item('m2', { color: { id: 'black', name: { en: 'Black', ar: 'أسود' } } }), item('m3', { size: { id: '15oz', label: '15oz' } }), item('g', { productName: { en: 'Glass', ar: 'كوباية' } })] };
+  assert.deepStrictEqual(numbers(view('ar', apart)).map((x) => x[1]), ['', '', '', '']);
+  // (The order above: its two mugs are the 1st and the 8th of its items; the glass between them reads differently.)
+  assert.deepStrictEqual(numbers(view('ar', ORDER)), [['a', 'القطعة ١ في الطلب'], ['g', ''], ['h', 'القطعة ٨ في الطلب']]);
+  assert.doesNotMatch(view('ar', { ...ORDER, items: [item('a')] }), /data-gift-itemno/, 'one item: quiet');
+  // The same in several colours and sizes (the first line reads the same): numbered too.
+  const q = [{ color: { name: { en: 'Black', ar: 'أسود' } }, size: { label: 'M' }, qty: 2 }, { color: { name: { en: 'White', ar: 'أبيض' } }, size: { label: 'L' }, qty: 1 }];
+  assert.deepStrictEqual(numbers(view('ar', { ...ORDER, items: [item('s1', { quantities: q }), item('s2', { quantities: q })] })).map((x) => x[1]), ['القطعة ١ في الطلب', 'القطعة ٢ في الطلب']);
+  assert.doesNotMatch(WORDS['giftDlg.itemNo'][1], /·/);
+  // The first item is chosen on every screen (the state has no screen in it): two mugs open with the first ticked.
+  const html = view('ar', two);
+  assert.match(html, /<input type="radio" name="itemId" value="t" checked>/);
+  assert.strictEqual((html.match(/name="itemId" value="[^"]+" checked/g) || []).length, 1, 'one item ticked');
+  const mugs = view('ar', { ...ORDER, items: [item('m1'), item('m2')] });
+  assert.match(mugs, /<input type="radio" name="itemId" value="m1" checked>/);
+  assert.doesNotMatch(SRC, /matchMedia|innerWidth|can\.length === 1/, 'the first choice never depends on the screen or on how many items');
+});
+
+test('G-10, point 3: a copy for an order whose pieces are all made says the order goes back to waiting; an extra never does', () => {
+  const made = (x = {}) => ({ ...ORDER, items: [item('a', { status: 'printed' }), item('g', { kind: 'blank', status: 'printed' })], ...x });
+  assert.strictEqual(H.allMade(made()), true);
+  assert.strictEqual(H.allMade(ORDER), false, 'pieces still queued');
+  assert.strictEqual(H.allMade({ items: [item('a', { status: 'printed' }), item('b', { status: 'printing' })] }), false);
+  for (const s of ['queued', 'printing', 'review', 'awaiting_approval', 'changes_requested']) assert.strictEqual(H.allMade({ items: [item('a', { status: 'printed' }), item('b', { status: s })] }), false, s);
+  assert.strictEqual(H.allMade({ items: [item('a', { status: 'printed' }), item('b', { status: 'queued', cancelled: { at: 'x' } })] }), true, 'a cancelled piece doesn\'t count');
+  assert.strictEqual(H.allMade({ items: [item('a', { status: 'printed' }), item('f', { status: 'queued', gift: { surprise: true } })] }), false, 'an earlier gift still to make: the order is waiting already');
+  assert.strictEqual(H.allMade({ items: [] }), false);
+  assert.strictEqual(H.allMade(null), false);
+  // The note: in the copy's own part (hidden with it when the kind is an extra), role="note", an icon and words.
+  const ar = view('ar', made(), { mats: MATS });
+  const note = ar.match(/<p class="na-note gift-remake" role="note" data-gift-remake><svg[^>]*aria-hidden="true">[\s\S]*?<\/svg><span>([^<]*)<\/span><\/p>/);
+  assert.ok(note, 'a note with role="note" and an icon');
+  assert.strictEqual(note[1], 'الطلب ده كل قطعه جاهزة. الهدية هتتعمل الأول، فالطلب هيرجع «مستني» لحد ما تخلص.');
+  const part = (html, k) => html.slice(html.indexOf(`data-gift-part="${k}"`), k === 'copy' ? html.indexOf('data-gift-part="extra"') : html.indexOf('name="message"'));
+  assert.ok(part(ar, 'copy').includes('data-gift-remake'), 'inside the copy\'s part');
+  assert.ok(!part(ar, 'extra').includes('data-gift-remake'), 'not in the extra\'s part');
+  assert.ok(part(ar, 'copy').indexOf('data-gift-remake') < part(ar, 'copy').indexOf('data-gift-items'), 'before the items, so it is read before saving');
+  assert.ok(textOf(view('en', made(), { mats: MATS })).includes('Every piece of this order is ready. The gift has to be made first, so the order goes back to waiting until it is.'));
+  // An extra from stock (nothing to make): the copy's part, and the note in it, is hidden.
+  const extra = view('ar', made(), { kind: 'extra', mats: MATS });
+  assert.match(extra, /data-gift-part="copy" hidden>/);
+  assert.strictEqual((extra.match(/data-gift-remake/g) || []).length, 1, 'only inside the hidden part');
+  // Pieces still to make: no note. Shipped (too late): the too-late words only.
+  assert.doesNotMatch(view('ar', ORDER), /data-gift-remake/);
+  assert.doesNotMatch(view('ar', made({ shipment: { shippedAt: '2026-11-29T10:00:00Z' } })), /data-gift-remake/);
+  assert.doesNotMatch(view('ar', { ...ORDER, items: [item('a', { status: 'shipped' })] }), /data-gift-remake/);
+  // Nothing to copy at all (a book, made): no copy, so no note.
+  assert.doesNotMatch(view('ar', { ...ORDER, items: [item('d', { kind: 'book', status: 'printed' })] }, { mats: MATS }), /data-gift-remake/);
+  // A note, not another question: no extra step before saving.
+  assert.doesNotMatch(SRC, /\b(confirm|prompt|alert)\(/);
+  assert.doesNotMatch(SRC, /o\.ask\(/);
+  // The styles: the hidden part hides it; the note is not colour alone (icon + words).
+  const css = read('css/admin-gifts.css');
+  assert.match(css, /\.gift-dlg \.gift-part\[hidden\] \{ display: none; \}/);
+  assert.match(css, /\.gift-dlg \.gift-remake \{[^}]*display: flex/);
+  assert.match(css, /\.gift-dlg \.gift-when:empty \{ display: none; \}/);
 });
 
 // ---------- The materials form's «ينفع هدية» ----------
