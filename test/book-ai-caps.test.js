@@ -45,10 +45,10 @@ test.after(() => {
   for (const s of servers) { if (s.closeAllConnections) s.closeAllConnections(); s.close(); }
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
 });
-async function shop(limits) {
+async function shop(limits, more = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-book-caps-'));
   dirs.push(dataDir);
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], designsAll: [OPEN], bookSaves: [OPEN], books: [OPEN], orders: [OPEN], ...limits }, cleanupEvery: 0, requireApproval: false, captcha: null });
+  const app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], designsAll: [OPEN], bookSaves: [OPEN], books: [OPEN], orders: [OPEN], ...limits }, cleanupEvery: 0, requireApproval: false, captcha: null, ...more });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   servers.push(server);
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -249,4 +249,52 @@ test('the same photo again: its drawing is reused, no paid image and no count ag
   // A colouring book with the same photo is drawn in its own style: not the story book's drawing.
   const keys = Object.keys(s.db().cartoonCache);
   assert.deepStrictEqual(keys.map((k) => k[0]), ['s']);
+});
+
+// Management, 30 Nov (#100, point 2b): the cover is drawn for everyone, the book's pages only after payment. An order
+// waiting for a transfer draws no page (it may never be paid, and cancel itself); the payment confirmed, the pages start.
+test('paying in advance: no page is drawn before the payment is confirmed; confirmed, the pages start', async () => {
+  const s = await shop({ cartoon: [{ max: 50, ms: DAY }], cover: [{ max: 50, ms: DAY }] }, { payChoice: true });
+  const token = (await (await s.send('POST', '/api/admin/login', { password: 'secret' })).json()).token;
+  const admin = (method, url, body) => s.send(method, url, body, { Authorization: `Bearer ${token}` });
+  assert.strictEqual((await admin('PUT', '/api/admin/pay-settings', { wallet: '01012345678', instapay: 'shop@instapay', holdHours: 48 })).status, 200);
+  const r = await s.send('POST', '/api/books/space-hero/designs', { answers: ANSWERS, face: await photo('#c08a6a'), aiConsent: true });
+  assert.strictEqual(r.status, 201, await r.clone().text());
+  const d = await r.json();
+  assert.ok(cover(s, d.id), 'the cover: drawn for everyone, before any order');
+  const q = await (await s.send('POST', '/api/cart/quote', { designIds: [d.id] })).json();
+  const o = await s.send('POST', '/api/orders', { customer: CUSTOMER, designIds: [d.id], expectedTotal: q.total, payWith: 'wallet' });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  const order = await o.json();
+  if (!order.payment || order.payment.status === 'paid') return assert.fail(`the order should wait for its transfer: ${JSON.stringify(order.payment)}`);
+  const itemOf = async () => (await (await admin('GET', '/api/admin/orders')).json()).orders.flatMap((x) => x.items).find((it) => it.id === order.items[0].id);
+  calls = 0;
+  await new Promise((done) => setTimeout(done, 1500));
+  let item = await itemOf();
+  assert.strictEqual(item.redraw.status, 'payment', JSON.stringify(item.redraw));
+  assert.strictEqual(calls, 0, 'no page drawn while the transfer is awaited');
+  // The transfer confirmed: the pages start by themselves.
+  const due = Number(order.payment.amount);
+  const paid = await admin('POST', `/api/admin/orders/${order.id}/payments`, { amount: due });
+  assert.strictEqual(paid.status, 200, await paid.clone().text());
+  for (let i = 0; i < 200; i++) {
+    item = await itemOf();
+    if (item.redraw && item.redraw.status === 'done') break;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  assert.strictEqual(item.redraw.status, 'done', JSON.stringify(item.redraw));
+  // (The cover was painted with the preview: the other pages are drawn now.)
+  assert.ok(item.redraw.drawn >= item.redraw.total - 1 && calls >= item.redraw.drawn, `the pages were drawn after the payment (${calls} images, ${JSON.stringify(item.redraw)})`);
+  // A cash-on-delivery order (nothing to wait for): drawn at once, as before.
+  const r2 = await s.send('POST', '/api/books/space-hero/designs', { answers: ANSWERS, face: await photo('#a07050'), aiConsent: true });
+  const d2 = await r2.json();
+  const o2 = await (await s.send('POST', '/api/orders', { customer: { ...CUSTOMER, phone: '01055556667' }, designIds: [d2.id] })).json();
+  if (o2.payment && o2.payment.status !== 'paid' && o2.payment.method !== 'cod') return; // (this shop takes payment in advance only)
+  let item2;
+  for (let i = 0; i < 200; i++) {
+    item2 = (await (await admin('GET', '/api/admin/orders')).json()).orders.flatMap((x) => x.items).find((it) => it.id === o2.items[0].id);
+    if (item2.redraw && ['running', 'done'].includes(item2.redraw.status)) break;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  assert.ok(['running', 'done'].includes(item2.redraw.status), JSON.stringify(item2.redraw));
 });

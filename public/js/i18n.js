@@ -2043,6 +2043,7 @@ window.POD_STRINGS = {
   'book.cartoonRetry': ['Try again', 'جرّب تاني'],
   'book.cartoonLimit': ["You've reached today's cartoon previews; the preview uses the photo. Your book will still be drawn after you order.", 'وصلت لحد معاينات الكرتون النهارده، فالمعاينة بالصورة. الكتاب هيترسم برضه بعد الطلب.'],
   'admin.redraw.queued': ['AI drawing: waiting to start', 'الرسم بالذكاء الاصطناعي: في الانتظار'],
+  'admin.redraw.payment': ['AI drawing: starts when the payment is confirmed', 'الرسم بالذكاء الاصطناعي: هيبدأ لما الدفع يتأكد'],
   'admin.redraw.running': ['AI drawing: {done} of {total} pages', 'الرسم بالذكاء الاصطناعي: {done} من {total} صفحة'],
   'admin.redraw.waiting': ['AI drawing: paused (daily limit), {done} of {total} pages', 'الرسم بالذكاء الاصطناعي: متوقف مؤقتًا (الحد اليومي)، {done} من {total}'],
   'admin.redraw.done': ['AI drawing: done ({done} of {total} pages)', 'الرسم بالذكاء الاصطناعي: خلص ({done} من {total} صفحة)'],

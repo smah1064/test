@@ -3721,6 +3721,26 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     setImmediate(runRedraws);
     return true;
   }
+  /**
+   * The pages of an order's books: drawn now if nothing is waiting for payment, else marked «مستني الدفع» and started
+   * when the payment is confirmed (paidNow). A cancelled order draws nothing.
+   */
+  function bookRedraws(order) {
+    if (!order || order.cancelled) return;
+    for (const item of order.items) {
+      if (item.kind !== 'book') continue;
+      if (!waitsForPayment(order)) { if (!item.redraw || item.redraw.status === 'payment') queueRedraw(order, item); continue; }
+      if (item.redraw) continue;
+      const design = store.getDesign(item.designId);
+      if (!design || !design.aiConsent || !cartoon.enabled()) { queueRedraw(order, item); continue; } // (says why it is off)
+      item.redraw = { status: 'payment', at: new Date().toISOString() };
+      store.save();
+    }
+  }
+  /** A payment was confirmed: the books' pages that waited for it start (after the change is saved). */
+  const paidNow = (orderId) => setImmediate(() => {
+    try { store.sync(); bookRedraws(store.getOrder(orderId)); } catch (e) { console.warn('[redraw] after payment', e.message); }
+  });
   async function runRedraws() {
     if (redrawBusy) return;
     redrawBusy = true;
@@ -3831,6 +3851,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     for (const order of store.listOrders()) {
       for (const item of order.items) {
         const r = item.redraw;
+        if (item.kind === 'book' && r && r.status === 'payment' && !waitsForPayment(order) && !order.cancelled) { queueRedraw(order, item); continue; }
         if (item.kind !== 'book' || !r || !['queued', 'running', 'waiting'].includes(r.status) || redrawQueue.includes(item.id)) continue;
         if (r.claim && r.claim.pid !== process.pid && Date.now() - r.claim.at < REDRAW_STALE) continue;
         redrawQueue.push(item.id);
@@ -4931,8 +4952,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     rememberOrderHere(req, res, order);
     res.status(201).json(customerOrder(order, payFor(order)));
-    // Books: the AI redraws every page with the child, in the background.
-    for (const item of order.items) if (item.kind === 'book') queueRedraw(order, item);
+    // Books: the AI redraws every page with the child, in the background, once the order is paid (Management, 30 Nov:
+    // the cover is drawn for everyone, the pages after payment; #100). Paid on the spot (credit) or cash on delivery:
+    // now.
+    bookRedraws(order);
     // Tell the shop and the customer, after answering: sending never holds up or fails an order.
     // The shop's alerts have an hourly budget for the whole shop; the customer's confirmation is always
     // sent, with a limit per email address (nobody can use the shop to flood someone's inbox).
@@ -5147,6 +5170,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (o.delivery) o.delivery = { ...o.delivery, ...deliveryFor(o.delivery.speed, now), ...(o.delivery.sampleDays ? { sampleDays: o.delivery.sampleDays } : {}), fromPayment: true };
       const extra = round2(got - due);
       if (extra > 0) walletMove(store.db, o.customer && o.customer.phone, extra, 'overpaid', { orderNo: o.number });
+      paidNow(o.id);
       return { status: 'paid', extra: extra > 0 ? extra : 0 };
     }
     p.status = 'partial';
@@ -6264,6 +6288,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const status = payStatusOf(req, order);
     order.payment = { ...(order.payment || { method: 'cod' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
     store.save();
+    if (status === 'paid') paidNow(order.id);
     return { payment: order.payment };
   };
   app.patch('/api/admin/orders/:orderId/payment', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
