@@ -98,6 +98,64 @@ window.AdminRoles = (() => {
   /** The number on the Approvals tab: everyone's waiting changes for an owner, their own for the others. */
   const badgeCount = (acc) => (!acc || !acc.system ? 0 : acc.owner ? acc.pendingApprovals : acc.myPending);
 
+  // ---------- What each role sees and does (the cards and tick boxes of Team and roles) ----------
+  /**
+   * The lines a role's card may say, each next to the facts of the role list (src/roles.js) it rests on: `has`, the
+   * permissions the role holds; `lacks`, the ones it does not; `waits`, routes whose change by the team waits for
+   * Management; `mgmt`, routes only Management may call. The page checks has / lacks against the role's permissions
+   * and leaves a line out when they stop being true, so a card never promises what the roles no longer give; the
+   * routes are checked against the server's list in test/admin-roles-ui.test.js. The words: role.<role>.<part>.<key>.
+   */
+  const ROLE_LINES = {
+    owner: {
+      does: [{ key: 'approve', has: ['approvals', 'prices.edit', 'staff', 'settings'], mgmt: ['PUT /api/admin/pay-settings', 'POST /api/admin/wallets/:phone'] }],
+      never: [],
+    },
+    operations: {
+      does: [{ key: 'work', has: ['review.work', 'production', 'orders.work'], waits: ['POST /api/admin/orders/:orderId/cancel'] }],
+      never: [{ key: 'money', lacks: ['orders.amounts', 'accounts.view', 'prices.edit'] }],
+    },
+    finance: {
+      does: [
+        { key: 'transfers', has: ['payments'] },
+        {
+          key: 'wait',
+          has: ['payments', 'costs.edit', 'expenses.edit', 'coupons.edit'],
+          waits: ['PUT /api/admin/pricing/:productId', 'POST /api/admin/expenses', 'POST /api/admin/coupons', 'POST /api/admin/orders/:orderId/refunds', 'POST /api/admin/orders/:orderId/payments'],
+        },
+        { key: 'suppliers', has: ['payables', 'cash'], waits: ['POST /api/admin/bills', 'POST /api/admin/supplier-payments', 'POST /api/admin/cash/moves'], mgmt: ['PUT /api/admin/finance/settings'] },
+      ],
+      never: [{ key: 'prices', lacks: ['prices.edit', 'settings', 'orders.work', 'production'], mgmt: ['PUT /api/admin/pay-settings'] }],
+    },
+    catalogue: {
+      does: [{ key: 'edit', has: ['catalog.edit', 'library.edit'], waits: ['PUT /api/admin/catalog/:id', 'POST /api/admin/catalog', 'POST /api/admin/library', 'PATCH /api/admin/library/:id'] }],
+      never: [{ key: 'see', lacks: ['orders.view', 'customers.view', 'accounts.view'] }],
+    },
+  };
+  /** The screens a list of permissions opens, in TABS order (Today, own requests and own activity are everyone's: left out). */
+  const screensOf = (perms) => TABS.filter((tab) => TAB_PERM[tab] && perms.has(TAB_PERM[tab]));
+  /**
+   * A role's card: { role, screens (tab ids), everyScreen, amounts (orders with their amounts), does, never (line
+   * keys) }. `list`: the role's permissions as the server sent them (GET /api/admin/staff → roles); without it, the
+   * page's own copy.
+   */
+  function roleCard(role, list) {
+    const perms = new Set(Array.isArray(list) ? list : ROLE_PERMS[role] || []);
+    const lines = ROLE_LINES[role] || { does: [], never: [] };
+    const holds = (l) => (l.has || []).every((p) => perms.has(p)) && (l.lacks || []).every((p) => !perms.has(p));
+    const screens = screensOf(perms);
+    return {
+      role,
+      screens,
+      everyScreen: screens.length === screensOf(new Set(PERMS)).length,
+      amounts: perms.has('orders.amounts'),
+      does: lines.does.filter(holds).map((l) => l.key),
+      never: lines.never.filter(holds).map((l) => l.key),
+    };
+  }
+  /** The roles that confirm customers' transfers: those holding `payments` ({ role: permissions } as the server sent them, or the page's copy). */
+  const payRoles = (byRole) => ROLES.filter((r) => ((byRole && byRole[r]) || ROLE_PERMS[r] || []).includes('payments'));
+
   // ---------- Amounts the server may leave out (Operations never gets prices, totals, costs or profit) ----------
   /** A money value that is really there (a number, or a number as text): never shown as "EGP NaN". */
   const isAmount = (v) => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)));
@@ -247,6 +305,7 @@ window.AdminRoles = (() => {
   return {
     ROLES, PERMS, ROLE_PERMS, LEGACY_PRODUCTS, TAB_PERM, TABS,
     access, can, tabAllowed, tabsFor, pickTab, badgeCount,
+    ROLE_LINES, roleCard, payRoles,
     isAmount, anyAmount,
     isPending, isPendingError, pendingText, pendingError, settle, announce, onPending, wasSaid, inLang,
     cairoTime, cairoDay, resultOf, csvCell, toCsv, activityRows,
