@@ -51,8 +51,8 @@ test('Arabic Activity log and Approvals: typed values keep their digits, the sho
 
     // Activity log.
     await goTab(page, 'activity');
-    await page.waitForSelector('.act-table .act-row');
-    const what = await page.$$eval('.act-row td:nth-child(3) > span:first-child', (els) => els.map((e) => ({ text: e.textContent, dir: getComputedStyle(e).direction })));
+    await page.waitForSelector('#tab-activity .al-row'); // (rows by day since the redesign, #67 stage 5)
+    const what = await page.$$eval('.al-row .al-what', (els) => els.map((e) => ({ text: e.textContent, dir: getComputedStyle(e).direction })));
     assert.strictEqual(what.length, 3);
     assert.strictEqual(what[0].text, `الطلب ١٠٠١ اتشحن، رقم التتبع ${F}7834512690${P}`);
     assert.strictEqual(what[1].text, `مطبعة جديدة ${F}مطبعة 01012345678${P} لـ ٣ منتجات`);
@@ -61,7 +61,7 @@ test('Arabic Activity log and Approvals: typed values keep their digits, the sho
     assert.deepStrictEqual(what.map((w) => w.dir), ['rtl', 'rtl', 'rtl']);
     // The code itself is drawn in one piece, left to right: "BST" left of "1234".
     const order = await page.evaluate(() => {
-      const span = document.querySelectorAll('.act-row td:nth-child(3) > span:first-child')[2];
+      const span = document.querySelectorAll('.al-row .al-what')[2];
       const text = span.firstChild;
       const box = (from, to) => {
         const r = document.createRange();
