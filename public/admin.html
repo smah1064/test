@@ -100,7 +100,8 @@
     </div>
   </header>
   <aside class="na-side" id="na-side" hidden>
-    <a class="na-brand" href="/"><img class="na-brand-logo" alt="" width="55" height="36"><span data-i18n="sh.dashboard"></span></a>
+    <!-- The logo opens the website; «لوحة التحكم» opens the dashboard's home, Today (Management, 30 Nov). -->
+    <div class="na-brand"><a class="na-brand-site" href="/" data-i18n-aria="sh.toSite"><img class="na-brand-logo" alt="" width="55" height="36"></a><a class="na-brand-home" href="/admin" id="na-home"><span data-i18n="sh.dashboard"></span></a></div>
     <nav class="na-nav" id="na-nav" data-i18n-aria="sh.menu">
       <button type="button" class="na-link" data-tab="today" data-icon="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span data-i18n="sh.today"></span></button>
       <div class="na-group" data-group="orders" data-i18n="sh.group.orders"></div>

@@ -600,6 +600,14 @@
     return true;
   }
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { openTab(b.dataset.tab); }));
+  // «لوحة التحكم» beside the logo: the dashboard's home, Today (the logo itself opens the website). A new tab or window
+  // (Ctrl / middle click) opens /admin as a link does.
+  const home = $('na-home');
+  if (home) home.addEventListener('click', (e) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    openTab(AdminRoles.pickTab(access, 'today'));
+  });
   function showTab(next) {
     // (Another screen: a job's card or an order open beside this one closes.)
     if (panel.kind && next !== tab) closePanel();

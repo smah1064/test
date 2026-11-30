@@ -15,6 +15,7 @@ Object.assign(window.POD_STRINGS, {
   'sh.ordersShort': ['Orders', 'الطلبات'],
   'sh.customers': ['Customer accounts', 'حسابات العملاء'],
   'sh.problems': ['Customer problems', 'مشاكل العملاء'],
+  'sh.toSite': ['The website', 'الموقع'],
   'sh.housejobs': ['At printers & workshops', 'عند المطابع والورش'],
   'sh.film': ['DTF film', 'فيلم DTF'],
   'sh.houses': ['Printers & workshops', 'المطابع والورش'],
