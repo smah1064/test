@@ -6213,9 +6213,196 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       cur = store.findItem(req.params.itemId);
       if (cur.order.cancelled) throw new HttpError(409, 'orderCancelled');
       if (!cur.item.house || cur.item.house.state !== 'away') throw new HttpError(409, 'jobMoved');
-      cur.item.house = { ...cur.item.house, state: 'back', backAt: new Date().toISOString() };
+      if (sampleWaits(cur.item.house)) throw new HttpError(409, 'sampleFirst');
+      cur.item.house = { ...cur.item.house, state: 'back', step: 'back', backAt: new Date().toISOString() };
+      houseLog(cur.item.house, req, { kind: 'step', step: 'back' });
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
+  });
+
+  // ---------- «عند الموردين»: jobs at printing houses and workshops (Management's design, 30 Nov) ----------
+  // Moved by hand by the team after talking to the house: sent → the house has it → working → ready → back with us.
+  // The day agreed with the house is typed when sending (never filled in by itself); a job marked «محتاج عينة» waits
+  // for a photo of its first piece, checked by the team, before it can be marked working, ready or back.
+  const HOUSE_STEPS = ['sent', 'received', 'working', 'ready'];
+  /** The day agreed with the printing house: YYYY-MM-DD, a real day, within a year either way. */
+  function houseDueOf(v) {
+    const d = String(v || '').trim();
+    const t = Date.parse(`${d}T12:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== d || Math.abs(t - Date.now()) > 366 * 864e5) throw new HttpError(400, 'houseDue');
+    return d;
+  }
+  /** One line of the job's story: when, who, what. */
+  function houseLog(h, req, entry) {
+    h.log = [...(h.log || []), { at: new Date().toISOString(), by: whoName(req), ...entry }].slice(-80);
+  }
+  /** Marked «محتاج عينة» and its sample photo not yet checked as fine. */
+  const sampleWaits = (h) => Boolean(h && h.needsSample && !(h.sample && h.sample.ok));
+  /** The job at a printing house, for a change (409 when it is no longer there, or the order was cancelled). */
+  function houseJob(req, { back = false } = {}) {
+    const cur = store.findItem(req.params.itemId);
+    if (!cur) throw new HttpError(404, 'itemNotFound');
+    if (cur.order.cancelled) throw new HttpError(409, 'orderCancelled');
+    const h = cur.item.house;
+    if (!h || !(h.state === 'away' || (back && h.state === 'back'))) throw new HttpError(409, 'jobMoved');
+    return cur;
+  }
+  const houseAnswer = (res, cur) => res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
+  app.post('/api/admin/items/:itemId/house-step', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
+    const step = String((req.body || {}).step || '');
+    if (!HOUSE_STEPS.includes(step)) throw new HttpError(400, 'houseStep');
+    let cur;
+    store.mutate(() => {
+      cur = houseJob(req);
+      const h = cur.item.house;
+      if ((step === 'working' || step === 'ready') && sampleWaits(h)) throw new HttpError(409, 'sampleFirst');
+      if ((h.step || 'sent') === step) return;
+      h.step = step;
+      h[`${step}At`] = new Date().toISOString();
+      houseLog(h, req, { kind: 'step', step });
+    });
+    houseAnswer(res, cur);
+  });
+  app.post('/api/admin/items/:itemId/house-plan', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '1kb' }), (req, res) => {
+    const b = req.body || {};
+    const due = 'due' in b ? houseDueOf(b.due) : undefined;
+    let cur;
+    store.mutate(() => {
+      cur = houseJob(req);
+      const h = cur.item.house;
+      if (due !== undefined && due !== h.due) {
+        houseLog(h, req, { kind: 'due', due, was: h.due || null });
+        h.due = due;
+      }
+      if ('needsSample' in b && Boolean(b.needsSample) !== Boolean(h.needsSample)) {
+        h.needsSample = Boolean(b.needsSample);
+        houseLog(h, req, { kind: 'needsSample', on: h.needsSample });
+      }
+    });
+    houseAnswer(res, cur);
+  });
+  app.post('/api/admin/items/:itemId/house-note', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '4kb' }), (req, res) => {
+    const text = String((req.body || {}).text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 500);
+    if (!text) throw new HttpError(400, 'houseNote');
+    let cur;
+    store.mutate(() => {
+      cur = houseJob(req, { back: true });
+      houseLog(cur.item.house, req, { kind: 'note', text });
+    });
+    houseAnswer(res, cur);
+  });
+  // A photo of the first piece, sent by the house on WhatsApp and added by the team.
+  app.post('/api/admin/items/:itemId/house-sample', (req, res, next) => requireAdmin(req, res, next), express.raw({ type: () => true, limit: '15mb' }), asyncRoute(async (req, res) => {
+    houseJob(req);
+    if (!Buffer.isBuffer(req.body) || req.body.length < 100) throw new HttpError(400, 'badImage');
+    let jpg;
+    try {
+      jpg = await sharp()(req.body, { limitInputPixels: 60e6 }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+    } catch (e) { throw new HttpError(400, 'badImage'); }
+    let cur;
+    store.mutate(() => {
+      cur = houseJob(req);
+      const h = cur.item.house;
+      h.samples = h.samples || [];
+      if (h.samples.length >= 12) throw new HttpError(429, 'tooManySamples');
+      const n = h.samples.reduce((m, x) => Math.max(m, x.n), 0) + 1;
+      const dir = path.join(dataDir, 'housesamples', cur.item.id);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, `${n}.jpg`), jpg);
+      h.samples.push({ n, at: new Date().toISOString(), by: whoName(req) });
+      // (A new photo is checked again.)
+      h.sample = null;
+      houseLog(h, req, { kind: 'samplePhoto', n });
+    });
+    houseAnswer(res, cur);
+  }));
+  app.get('/api/admin/items/:itemId/house-sample/:n', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    const cur = store.findItem(req.params.itemId);
+    const n = Number(req.params.n);
+    const h = cur && (cur.item.house || cur.item.houseDone);
+    if (!h || !Number.isInteger(n) || !(h.samples || []).some((x) => x.n === n)) throw new HttpError(404, 'notFound');
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(path.join(dataDir, 'housesamples', cur.item.id, `${n}.jpg`));
+  });
+  /** Whole days from one calendar day to another (YYYY-MM-DD). */
+  const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
+  /**
+   * The «عند الموردين» screen: every job at a printing house or workshop (and back, waiting for its check), the late
+   * ones first, and each house's record: on time, days on average, jobs made again this month, what we owe it.
+   * Costs (`cost`, `owed`) are amounts: people who don't see amounts get the rest.
+   */
+  app.get('/api/admin/house-jobs', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
+    const today = finToday();
+    const month = today.slice(0, 7);
+    const since = new Date(Date.now() - 90 * 864e5).toISOString();
+    const charges = store.db.jobCharges || [];
+    const jobs = [];
+    const rec = {};
+    const of = (id) => (rec[id] ||= { trips: 0, onTime: 0, timed: 0, days: 0, dayN: 0, sentMonth: 0, redosMonth: 0 });
+    for (const order of store.listOrders()) {
+      for (const item of order.items) {
+        for (const r of item.sends || []) if (r.houseId && String(r.at).slice(0, 7) === month && r === (item.sends || []).find((x) => x.houseId === r.houseId && String(x.at).slice(0, 7) === month)) of(r.houseId).sentMonth += 1;
+        for (const r of item.redos || []) if (r.houseId && String(r.at).slice(0, 7) === month) of(r.houseId).redosMonth += 1;
+        const trip = item.house || item.houseDone;
+        if (trip && trip.houseId && trip.at >= since) {
+          const doneAt = trip.readyAt || trip.backAt;
+          const r = of(trip.houseId);
+          if (doneAt) {
+            r.days += (Date.parse(doneAt) - Date.parse(trip.at)) / 864e5;
+            r.dayN += 1;
+            if (trip.due) {
+              r.timed += 1;
+              if (finance.dayOf(doneAt) <= trip.due) r.onTime += 1;
+            }
+          }
+        }
+        const h = item.house;
+        if (!h || order.cancelled) continue;
+        const late = h.state === 'away' && h.step !== 'ready' && h.due && h.due < today ? daysBetween(h.due, today) : 0;
+        const charge = charges.filter((c) => c.itemId === item.id && c.houseId === h.houseId && !c.void).slice(-1)[0];
+        const view = adminItem(order, item, order.items.indexOf(item));
+        jobs.push({
+          itemId: item.id, orderId: order.id, orderNumber: order.number, customer: (view.customer || {}).name || '',
+          productName: item.productName, color: item.color || null, size: item.size || null, quantities: view.quantities || null,
+          pieces: copiesOf(item), preview: (view.sides[0] || {}).previewUrl || null, status: item.status,
+          deliverBy: (order.delivery && order.delivery.by) || null, house: h, late, waitsSample: sampleWaits(h),
+          ...(charge ? { cost: { amount: charge.amount, priced: charge.priced } } : {}),
+        });
+      }
+    }
+    const rank = (j) => (j.late ? 0 : j.house.state === 'back' ? 3 : j.house.step === 'ready' ? 1 : 2);
+    jobs.sort((a, b) => rank(a) - rank(b) || b.late - a.late || String(a.house.due || '9').localeCompare(String(b.house.due || '9')) || String(a.house.at).localeCompare(String(b.house.at)));
+    const parties = finance.partiesOf(store.db);
+    const list = houses().map((h) => {
+      const r = rec[h.id] || of(h.id);
+      const party = parties.find((p) => p.id === `h-${h.id}`);
+      return {
+        id: h.id, name: h.name, whatsapp: h.whatsapp ? dispatch.whatsappDigits(h.whatsapp) : null, notes: h.notes || '',
+        out: jobs.filter((j) => j.house.houseId === h.id).length,
+        onTime: r.timed ? Math.round((r.onTime / r.timed) * 100) : null, timed: r.timed,
+        avgDays: r.dayN ? Math.round((r.days / r.dayN) * 10) / 10 : null,
+        sentMonth: r.sentMonth, redosMonth: r.redosMonth,
+        ...(party ? { owed: finance.partySummary(store.db, party, today).balance } : {}),
+      };
+    });
+    res.json({ today, jobs, houses: list });
+  });
+  // The team's check of the sample: fine (the rest can be made), or a problem (why; the house is told by WhatsApp).
+  app.post('/api/admin/items/:itemId/house-sample-check', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '4kb' }), (req, res) => {
+    const b = req.body || {};
+    const ok = b.ok === true;
+    const note = String(b.note || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+    if (!ok && !note) throw new HttpError(400, 'sampleWhy');
+    let cur;
+    store.mutate(() => {
+      cur = houseJob(req);
+      const h = cur.item.house;
+      const last = (h.samples || []).slice(-1)[0];
+      if (!last) throw new HttpError(409, 'sampleNoPhoto');
+      h.sample = { ok, n: last.n, at: new Date().toISOString(), by: whoName(req), ...(note ? { note } : {}) };
+      houseLog(h, req, { kind: ok ? 'sampleOk' : 'sampleBad', n: last.n, ...(note ? { text: note } : {}) });
+    });
+    houseAnswer(res, cur);
   });
 
   function markShipped(order, req) {
@@ -10908,6 +11095,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/admin/items/:itemId/send', requireAdmin, express.json(), async (req, res, next) => {
     try {
       const { houseId, channel, formats, note } = req.body || {};
+      // («عند الموردين», Management 30 Nov:) the day agreed with the printing house, typed each time, and whether a
+      // photo of the first piece is wanted before the rest is made.
+      const due = req.body && req.body.due ? houseDueOf(req.body.due) : null;
+      const needsSample = Boolean(req.body && req.body.needsSample);
       const found = store.findItem(req.params.itemId);
       if (!found) throw new HttpError(404, 'itemNotFound');
       const { order, item } = found;
@@ -10964,7 +11155,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       if (!files.length) throw new HttpError(400, 'houseNoFiles');
       const view = adminItem(order, item, order.items.indexOf(item));
-      const msg = { house, order, item: view, design, files, note: String(note || '').trim().slice(0, 500), lang, expires };
+      const msg = { house, order, item: needsSample ? { ...view, sample: true } : view, design, files, note: String(note || '').trim().slice(0, 500), lang, expires, due };
       let result;
       if (channel === 'email') {
         // Attach the files when they fit comfortably in an email; the links are always there too.
@@ -11015,7 +11206,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         }
         item.sends = [...(item.sends || []), record].slice(-20);
         // At the printing house until it comes back (QA #42); a job already finished is not sent away.
-        if (!['printed', 'shipped'].includes(item.status)) item.house = { state: 'away', houseId: house.id, houseName: house.name, at: record.at };
+        if (!['printed', 'shipped'].includes(item.status)) {
+          // Sent again to the same house while it is there (a corrected file): its story and sample photos go on.
+          const was = item.house && item.house.state === 'away' && item.house.houseId === house.id ? item.house : null;
+          item.house = {
+            state: 'away', houseId: house.id, houseName: house.name, at: was ? was.at : record.at, step: 'sent', due, needsSample,
+            samples: was ? was.samples || [] : [], sample: null, log: was ? was.log || [] : [],
+          };
+          houseLog(item.house, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
+        }
       });
       res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });
     } catch (e) {

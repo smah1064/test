@@ -125,6 +125,14 @@ const ROUTES = {
   'POST /api/admin/items/:itemId/send': { perm: 'production', label: L('Sent a job to a printing house', 'بعت شغل لمطبعة') },
   // Shelves and printing houses (owner's design, QA #42).
   'POST /api/admin/items/:itemId/house-back': { perm: 'production', label: L('A job came back from the printing house', 'شغل رجع من المطبعة') },
+  // «عند الموردين»: jobs at printing houses and workshops (Management's design, 30 Nov).
+  'GET /api/admin/house-jobs': { perm: 'orders.view' }, // (Finance reads it too, with the costs)
+  'POST /api/admin/items/:itemId/house-step': { perm: 'production', limit: '1kb', label: L('Step of a job at a printing house', 'مرحلة شغل عند المورد') },
+  'POST /api/admin/items/:itemId/house-plan': { perm: 'production', limit: '1kb', label: L('Ready date or sample of a job at a printing house', 'معاد أو عينة شغل عند المورد') },
+  'POST /api/admin/items/:itemId/house-note': { perm: 'production', limit: '4kb', label: L('Note on a job at a printing house', 'ملاحظة على شغل عند المورد') },
+  'POST /api/admin/items/:itemId/house-sample': { perm: 'production', noBody: true, label: L('Sample photo from a printing house', 'صورة عينة من المورد') },
+  'GET /api/admin/items/:itemId/house-sample/:n': { perm: 'orders.view' },
+  'POST /api/admin/items/:itemId/house-sample-check': { perm: 'production', limit: '4kb', label: L('Checked a sample from a printing house', 'فحص عينة من المورد') },
   'POST /api/admin/orders/:orderId/shelf-emptied': { perm: 'production', label: L('Emptied a cancelled order\'s shelf', 'فضّى رف طلب ملغي') },
   'GET /api/admin/shelves': { perm: 'orders.view' },
   'PUT /api/admin/shelves': { perm: 'owner-only', limit: '1kb', label: L('Number of shelves', 'عدد الرفوف') },
@@ -274,6 +282,7 @@ const MONEY_KEYS = new Set([
   'extraSidePrice', 'surcharge', 'packPrice', 'spent', 'profit', 'revenue', 'margin', 'shippingWaived', 'refunded',
   'coupon', // (its code often names the amount: SAVE10)
   'shotRead', // (what a customer's transfer screenshot says: the amounts in it)
+  'owed', // (what we owe a printing house, on «عند الموردين»)
 ]);
 /**
  * A copy without amounts: money keys dropped at any depth ('shipping' only when it is a number).

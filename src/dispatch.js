@@ -106,6 +106,7 @@ const T = {
     thanks: 'Thank you!', subject: (o, p) => `Print job ${o} · ${p}`,
     express: (d) => `⚡ Express order: the customer expects it by ${d}`,
     sample: '🧪 Sample first: print ONE piece first and send us a photo of it. Print the rest only after we confirm.',
+    due: (d) => `📅 Needed ready by: ${d}`,
   },
   ar: {
     dir: 'rtl', hello: (n) => `أهلًا ${n}،`, intro: 'من فضلك اطبعوا الشغل ده لـ إبداع:',
@@ -117,6 +118,7 @@ const T = {
     thanks: 'شكرًا!', subject: (o, p) => `شغل طباعة ${o} · ${p}`,
     express: (d) => `⚡ طلب سريع: لازم يوصل للعميل لحد ${d}`,
     sample: '🧪 عينة الأول: اطبعوا قطعة واحدة بس الأول وابعتولنا صورتها، والباقي يتطبع بعد ما نأكد عليكم.',
+    due: (d) => `📅 مطلوب تبقى جاهزة يوم: ${d}`,
   },
 };
 /** Print methods by their names (the process ids of src/products.js PRODUCTION / METHODS). */
@@ -317,7 +319,7 @@ function jobLines(order, item, design, lang) {
   ].filter(([, v]) => v);
 }
 
-function whatsappText({ house, order, item, design, files, note, lang, expires }) {
+function whatsappText({ house, order, item, design, files, note, lang, expires, due }) {
   const t = T[lang];
   return [
     t.hello(house.name),
@@ -325,6 +327,8 @@ function whatsappText({ house, order, item, design, files, note, lang, expires }
     '',
     ...(isExpress(order) ? [`*${t.express(dayText(order.delivery.by, lang))}*`, ''] : []),
     ...(wantsSample(item) ? [`*${t.sample}*`, ''] : []),
+    // The day agreed with the printing house («عند الموردين»: typed when sending, Management 30 Nov).
+    ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `*${k}:* ${v}`),
     ...(note ? ['', `*${t.note}:* ${note}`] : []),
     '',
@@ -336,7 +340,7 @@ function whatsappText({ house, order, item, design, files, note, lang, expires }
   ].join('\n');
 }
 
-function emailBody({ house, order, item, design, files, note, lang, expires, attached }) {
+function emailBody({ house, order, item, design, files, note, lang, expires, attached, due }) {
   const t = T[lang];
   const rows = jobLines(order, item, design, lang).map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${esc(k)}</td><td style="padding:4px 0;font-weight:600">${esc(v)}</td></tr>`).join('');
   const list = files.map((f) => `<li style="margin:4px 0"><a href="${esc(f.url)}">${esc(f.label)}</a> <span style="color:#888">(${esc(f.name)})</span></li>`).join('');
@@ -344,6 +348,7 @@ function emailBody({ house, order, item, design, files, note, lang, expires, att
 <p>${esc(t.hello(house.name))}</p><p>${esc(t.intro)}</p>
 ${isExpress(order) ? `<p style="background:#fff3bf;color:#7a5800;padding:6px 10px;border-radius:6px;font-weight:700">${esc(t.express(dayText(order.delivery.by, lang)))}</p>` : ''}
 ${wantsSample(item) ? `<p style="background:#e7f5ff;color:#0b4f71;padding:6px 10px;border-radius:6px;font-weight:700">${esc(t.sample)}</p>` : ''}
+${due ? `<p style="font-weight:700">${esc(t.due(dayText(due, lang)))}</p>` : ''}
 <table style="border-collapse:collapse;margin:8px 0 14px">${rows}</table>
 ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
 <p style="margin-bottom:4px"><strong>${esc(t.files)}</strong>${attached ? ` (${esc(t.attached)})` : ''}:</p><ul style="margin-top:0">${list}</ul>
@@ -352,6 +357,7 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
     t.hello(house.name), t.intro, '',
     ...(isExpress(order) ? [t.express(dayText(order.delivery.by, lang)), ''] : []),
     ...(wantsSample(item) ? [t.sample, ''] : []),
+    ...(due ? [t.due(dayText(due, lang)), ''] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `${k}: ${v}`),
     ...(note ? ['', `${t.note}: ${note}`] : []),
     '', `${t.files}${attached ? ` (${t.attached})` : ''}:`,
@@ -361,4 +367,4 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
   return { subject: t.subject(order.number, pick(item.productName, lang)), html, text };
 }
 
-module.exports = { calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
+module.exports = { dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
