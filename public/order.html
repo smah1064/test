@@ -894,15 +894,20 @@
           POD.toast(t('order.linkCopyFailed'));
         }
       }
-      /** "Which items do you want again?": every item ticked to start with. */
+      /** "Which items do you want again?": every item ticked to start with. A gift from Management is tagged «هدية»
+       *  and starts unticked; while it is ticked, the line under it says it is charged at its price (QA #91). */
       function pickHtml(o) {
         const n = picking.size;
         return `
           <div class="card reo-pick" role="group" aria-labelledby="reo-pick-title">
             <h3 id="reo-pick-title">${esc(t('track.reorderPick'))}</h3>
-            <ul>${o.items.map((item, i) => `
-              <li><label><input type="checkbox" data-pick="${esc(item.id)}"${picking.has(item.id) ? ' checked' : ''}>
-                <span>${POD.num(i + 1)}. <bdi>${esc(PODAftercare.pickText(item))}</bdi></span></label></li>`).join('')}</ul>
+            <ul>${o.items.map((item, i) => {
+              const gift = PODGifts.isGift(item);
+              return `
+              <li><label><input type="checkbox" data-pick="${esc(item.id)}"${gift ? ` aria-describedby="reo-gift-note-${i}"` : ''}${picking.has(item.id) ? ' checked' : ''}>
+                <span>${POD.num(i + 1)}. <bdi>${esc(PODAftercare.pickText(item))}</bdi>${gift ? ` ${PODGifts.tagHtml()}` : ''}</span></label>${gift ? `
+                <p class="reo-gift-note" id="reo-gift-note-${i}" data-gift-note="${esc(item.id)}" aria-live="polite">${picking.has(item.id) ? esc(t('gift.reorderNote')) : ''}</p>` : ''}</li>`;
+            }).join('')}</ul>
             ${n ? '' : `<p class="muted small" role="status">${esc(t('track.reorderPickNone'))}</p>`}
             <div class="row">
               <button class="btn btn-primary" type="button" data-act="reorder-picked"${n ? '' : ' disabled'}>${esc(t('track.reorderAdd', { n: POD.num(n) }))}</button>
@@ -960,6 +965,9 @@
         if (box.checked) picking.add(box.dataset.pick);
         else picking.delete(box.dataset.pick);
         // (Only the count and the button change: the ticks stay under the finger.)
+        // A gift's line: «الهدية هتتحسب بسعرها» while it is ticked.
+        const note = box.closest('li').querySelector('[data-gift-note]');
+        if (note) note.textContent = box.checked ? t('gift.reorderNote') : '';
         const add = content.querySelector('[data-act="reorder-picked"]');
         if (add) {
           add.textContent = t('track.reorderAdd', { n: POD.num(picking.size) });

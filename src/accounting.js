@@ -353,7 +353,12 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
       if (it.gift) {
         t.gifts += c.total;
         t.giftCount += 1;
-        giftList.push({ number: o.number, createdAt: o.createdAt, customer: (o.customer && o.customer.name) || '', what: it.productName, cost: round2(c.total) });
+        // Its pieces (QA #94: the CSV's Quantity was empty for a copy), and whether anything says what it cost: with no
+        // costs typed for its product, no materials taken from stock and no printing house's charge, its 0 is "not
+        // recorded yet", not "it cost nothing" (QA #99, G-6).
+        const qty = Number(it.copies) > 0 ? Number(it.copies) : (Array.isArray(it.quantities) ? it.quantities.reduce((n, l) => n + (Number(l && l.qty) || 0), 0) : 0) || 1;
+        const noCost = c.source !== 'actual' && c.source !== 'stock' && c.source !== 'house' && c.source !== 'real' && !c.set;
+        giftList.push({ number: o.number, createdAt: o.createdAt, customer: (o.customer && o.customer.name) || '', what: it.productName, qty, cost: round2(c.total), ...(noCost ? { noCost: true } : {}) });
         return { id: it.id, productId: it.productId, productName: it.productName, size: it.size, sides: (it.sides || []).length, price: 0, status: it.status, cost: c.total, costSource: c.source, gift: true, costParts: c.source === 'actual' ? null : { blank: c.blank, print: c.print, embroidery: c.embroidery || 0, other: c.other } };
       }
       // (Costed fully from stock and a printing house's charge: nothing typed is needed. Review, 29 Nov.)
@@ -458,6 +463,7 @@ const CSV_WORDS = {
     orders: ['Order', 'Date', 'Customer', 'Status', 'Items', 'Products', 'Sales', 'Discount', 'Coupon', 'Shipping charged', 'Total', 'Refunded', 'Item cost', 'Shipping cost', 'Profit'],
     cancelled: ['Cancelled orders', 'Date', 'Customer', 'Total', 'Paid', 'Refunded', 'Reason'],
     gifts: ['Gifts given (order)', 'Date', 'Customer', 'Gift', 'Quantity', 'Cost'],
+    giftNote: 'Note', giftNoCost: 'Cost not recorded yet',
     yes: 'yes', no: 'no', notPaid: 'not paid in time (cancelled by itself)',
     expenses: ['Expenses', 'Date', 'Category', 'Description', 'Amount'],
     inOrdersTag: ' (already in the orders\' costs)',
@@ -469,6 +475,7 @@ const CSV_WORDS = {
     orders: ['الطلب', 'التاريخ', 'العميل', 'الحالة', 'عدد المنتجات', 'المنتجات', 'المبيعات', 'الخصم', 'الكوبون', 'الشحن اللي دفعه العميل', 'الإجمالي', 'اللي اترجع', 'تكلفة المنتجات والطباعة', 'تكلفة الشحن', 'الربح'],
     cancelled: ['الطلبات الملغية', 'التاريخ', 'العميل', 'الإجمالي', 'اتدفع', 'اللي اترجع', 'السبب'],
     gifts: ['الهدايا اللي اتبعتت (الطلب)', 'التاريخ', 'العميل', 'الهدية', 'الكمية', 'التكلفة'],
+    giftNote: 'ملاحظة', giftNoCost: 'التكلفة لسه مش متسجلة',
     yes: 'أيوه', no: 'لأ', notPaid: 'ما اتدفعش في الميعاد (اتلغى لوحده)',
     expenses: ['المصروفات', 'التاريخ', 'النوع', 'الوصف', 'المبلغ'],
     inOrdersTag: ' (محسوبة في تكلفة الطلبات)',
@@ -509,8 +516,11 @@ function reportCsv(r, nameOf, { lang = 'en' } = {}) {
   // Gifts from Management: listed apart (their cost is already in their order's item cost).
   if ((r.gifts || []).length) {
     lines.push('');
-    lines.push(W.gifts.map(q).join(','));
-    for (const g of r.gifts) lines.push([g.number, localDay(g.createdAt), g.customer, productName(g.what), g.qty || '', g.cost].map(q).join(','));
+    // (A gift whose cost isn't recorded: its Cost stays the number in the books, 0, so the column still adds up to
+    // the total below; a Note cell beside it says so. The Note column is there only when a row needs it. G-6.)
+    const notes = r.gifts.some((g) => g.noCost);
+    lines.push([...W.gifts, ...(notes ? [W.giftNote] : [])].map(q).join(','));
+    for (const g of r.gifts) lines.push([g.number, localDay(g.createdAt), g.customer, productName(g.what), g.qty || '', g.cost, ...(notes ? [g.noCost ? W.giftNoCost : ''] : [])].map(q).join(','));
   }
   lines.push('');
   lines.push(W.expenses.map(q).join(','));

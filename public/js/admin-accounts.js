@@ -269,9 +269,11 @@ window.AdminAccounts = (() => {
     const gifts = r.gifts || [];
     const G4 = [t('admin.col.order'), t('admin.col.customer'), t('acc.giftWhat'), t('acc.col.cost')].map(esc);
     const giftQty = (g) => (g.qty ? ` <span class="muted small">×${esc(num(Number(g.qty)))}</span>` : '');
+    // (A gift copy with nothing recorded for its cost: «التكلفة لسه مش متسجلة», never «٠ ج.م.». QA #99, G-6.)
+    const giftCost = (g, tag) => (g.noCost ? `<span class="muted small" data-gift-nocost>${esc(t('acc.giftNoCost'))}</span>` : tag ? `<${tag}>${money(g.cost)}</${tag}>` : money(g.cost));
     const giftsBox = !gifts.length ? '' : `<div class="na-card acc-gifts" id="acc-gifts-box"><h2 class="na-h2">${esc(t('acc.giftsTitle'))}</h2>${phone()
-      ? `<div class="acc-prows" id="acc-gifts">${gifts.map((g) => `<div class="acc-prow"><b><bdi dir="ltr">${esc(g.number)}</bdi> ${line(g.customer)}</b><b>${money(g.cost)}</b><span>${line(tr(g.what))}${giftQty(g)}</span><span>${esc(shortDay(g.createdAt))}</span></div>`).join('')}</div>`
-      : `<table class="acc-tbl" id="acc-gifts"><thead><tr>${G4.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${gifts.map((g) => `<tr><td><b><bdi dir="ltr">${esc(g.number)}</bdi></b><small>${esc(shortDay(g.createdAt))}</small></td><td>${line(g.customer)}</td><td>${line(tr(g.what))}${giftQty(g)}</td><td>${money(g.cost)}</td></tr>`).join('')}</tbody></table>`}</div>`;
+      ? `<div class="acc-prows" id="acc-gifts">${gifts.map((g) => `<div class="acc-prow"><b><bdi dir="ltr">${esc(g.number)}</bdi> ${line(g.customer)}</b>${giftCost(g, 'b')}<span>${line(tr(g.what))}${giftQty(g)}</span><span>${esc(shortDay(g.createdAt))}</span></div>`).join('')}</div>`
+      : `<table class="acc-tbl" id="acc-gifts"><thead><tr>${G4.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${gifts.map((g) => `<tr><td><b><bdi dir="ltr">${esc(g.number)}</bdi></b><small>${esc(shortDay(g.createdAt))}</small></td><td>${line(g.customer)}</td><td>${line(tr(g.what))}${giftQty(g)}</td><td>${giftCost(g)}</td></tr>`).join('')}</tbody></table>`}</div>`;
     return `<div class="acc-kwrap">${kpis}${toRefund}</div>${statement}${byProduct}${giftsBox}`;
   }
   // (Costed from the finance panel too: materials taken from stock, a printing house's charge, or both. QA, 29 Nov.)

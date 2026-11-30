@@ -178,15 +178,21 @@
     const { tr, esc } = window.POD;
     const A = window.PODAftercare;
     const parts = [];
-    if (A.showBreakdown(item)) parts.push(A.qtyText(item));
+    // (A gift from Management reads as on its gift card: «أبيض ساتان، A5 × ١٠٠، ٢ قطعة», its pieces said once. QA #91.)
+    if (A.isGift(item)) parts.push(...A.giftParts(item));
     else {
-      if (item.color && item.color.name) parts.push(tr(item.color.name));
-      if (item.size && item.size.label) parts.push(tr(item.size.label));
+      if (A.showBreakdown(item)) parts.push(A.qtyText(item));
+      else {
+        if (item.color && item.color.name) parts.push(tr(item.color.name));
+        if (item.size && item.size.label) parts.push(tr(item.size.label));
+      }
+      const pieces = A.pieces(item);
+      if (pieces > 1) parts.push(A.piecesText(pieces));
     }
-    const pieces = A.pieces(item);
-    if (pieces > 1) parts.push(A.piecesText(pieces));
     return { name: esc(tr(item.productName)), more: esc(parts.filter(Boolean).join(window.POD.sep())) };
   }
+  /** «هدية» next to a gift item's name in «أنهي قطعة؟» (the order page's own tag: js/i18n-gifts.js), else ''. */
+  const giftTag = (item) => (window.PODAftercare.isGift(item) && window.PODGifts ? ` ${window.PODGifts.tagHtml()}` : '');
   const picOf = (item) => (item && item.sides && item.sides[0] && item.sides[0].previewUrl) || '';
   const kindText = (kind, item) => (KINDS.includes(kind) ? window.POD.tMade('help.kind.' + kind, null, item || false) : '');
 
@@ -312,7 +318,7 @@
       const pic = picOf(item);
       return `<label class="help-pick-item"><input type="radio" name="help-item" id="help-item-${i}" value="${esc(item.id)}"${String(st.itemId) === String(item.id) ? ' checked' : ''}${st.busy ? ' disabled' : ''}>
         ${pic ? `<img src="${esc(pic)}" alt="">` : '<span class="help-pic-none"></span>'}
-        <span class="help-pick-text"><strong>${esc(window.POD.num(i + 1))}. ${line.name}</strong>${line.more ? `<span>${line.more}</span>` : ''}</span></label>`;
+        <span class="help-pick-text"><strong>${esc(window.POD.num(i + 1))}. ${line.name}${giftTag(item)}</strong>${line.more ? `<span>${line.more}</span>` : ''}</span></label>`;
     }).join('');
     const kinds = KINDS.map((k) => `<label class="help-chip"><input type="radio" name="help-kind" id="help-kind-${k}" value="${k}"${st.kind === k ? ' checked' : ''}${st.busy ? ' disabled' : ''}><span data-help-kind="${k}">${esc(kindText(k, chosen))}</span></label>`).join('');
     const about = p ? `<div class="help-report-item help-about">${picOf(chosen) ? `<img src="${esc(picOf(chosen))}" alt="">` : ''}<div><strong>${chosen ? itemLine(chosen).name : esc(t('help.wholeOrder'))}</strong><span class="muted small">${esc(kindText(p.kind, chosen))}</span></div></div>` : '';
