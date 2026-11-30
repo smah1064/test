@@ -36,7 +36,7 @@ window.AdminRoles = (() => {
   /** The tabs, in their order on the page, and the permission each needs. */
   const TAB_PERM = {
     // (Today: everyone's first screen in the new layout, QA #67; the server sends each part only to whom it is for.)
-    today: null, queue: 'production', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
+    today: null, queue: 'production', housejobs: 'orders.view', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
     houses: 'houses.view', accounts: 'accounts.view', parties: 'payables', cash: 'cash', materials: 'stock', coupons: 'coupons.view', customers: 'customers.view', problems: 'orders.view',
     products: 'catalog.view', preview: 'preview', rights: 'rights', staff: 'staff', approvals: null, activity: null, backup: 'backup',
   };

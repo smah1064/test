@@ -234,6 +234,7 @@
     if (window.AdminFinance) AdminFinance.reset();
     if (window.AdminAccounts) AdminAccounts.reset();
     if (window.AdminProblems) AdminProblems.reset();
+    if (window.AdminHouseJobs) AdminHouseJobs.reset();
     if (window.AdminGifts) AdminGifts.reset();
     cashPlacesList = null;
     for (const m of [window.AdminStaff, window.AdminApprovals, window.AdminActivity, window.AdminOrderFilters]) if (m) m.reset();
@@ -355,7 +356,7 @@
   const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'] };
   // (The phone bar's shorter words for two of them.)
   const BAR_WORDS = { orders: 'sh.ordersShort', library: 'sh.libraryShort' };
-  const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count' };
+  const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count', housejobs: 'hj-count' };
   /** Signed in: the dashboard with its menu; signed out (or setting a password): neither. */
   function showDash(on) {
     $('dash').hidden = !on;
@@ -627,6 +628,7 @@
     $('tab-cash').hidden = tab !== 'cash';
     $('tab-materials').hidden = tab !== 'materials';
     $('tab-problems').hidden = tab !== 'problems';
+    $('tab-housejobs').hidden = tab !== 'housejobs';
     $('tab-customers').hidden = tab !== 'customers';
     $('tab-preview').hidden = tab !== 'preview';
     $('tab-rights').hidden = tab !== 'rights';
@@ -2793,6 +2795,7 @@
       await AdminFinance.show(tab, { auto });
     }
     else if (tab === 'problems' && window.AdminProblems) await AdminProblems.show({ auto });
+    else if (tab === 'housejobs' && window.AdminHouseJobs) await AdminHouseJobs.show({ auto });
     else if (tab === 'rights') await AdminRights.show({ auto });
     else if (tab === 'film') {
       const items = (await adminApi('/api/admin/dtf-items')).items;
@@ -2817,6 +2820,8 @@
     if (tab !== 'rights' && can('rights')) AdminRights.count().catch(() => {});
     // «مشاكل العملاء»'s badge: every open report (its own screen counts them while it is open).
     if (tab !== 'problems' && window.AdminProblems && AdminRoles.tabAllowed(access, 'problems')) AdminProblems.count().catch(() => {});
+    // «عند الموردين»'s badge: the jobs late at a printing house (its own screen counts them while it is open).
+    if (tab !== 'housejobs' && window.AdminHouseJobs && AdminRoles.tabAllowed(access, 'housejobs')) AdminHouseJobs.count().catch(() => {});
   }
 
   document.addEventListener('pod:langchange', () => {
@@ -2826,6 +2831,7 @@
     if (tab === 'backup' && window.AdminBackup) AdminBackup.onLang();
     if ((tab === 'parties' || tab === 'cash' || tab === 'materials') && window.AdminFinance) AdminFinance.onLang(tab);
     if (tab === 'problems' && window.AdminProblems) AdminProblems.onLang();
+    if (window.AdminHouseJobs) AdminHouseJobs.onLang(tab === 'housejobs');
     if (tab === 'rights') AdminRights.onLang();
     else AdminRights.badge();
     if (tab === 'queue' && lastQueue) renderQueue(lastQueue);
@@ -4192,6 +4198,7 @@
     });
   }
   // Customers' problem reports (Get help): its own file, the same dialogs and toasts.
+  if (window.AdminHouseJobs) AdminHouseJobs.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), refresh: () => refresh() });
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)
