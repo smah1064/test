@@ -391,7 +391,7 @@ test("another supplier's material, another unit, handwriting: each lowers the li
 
 test('entered before: the same number for the same supplier, or a page already read for a saved bill', () => {
   const dup = draft({ billNo: ' a-1001 ' });
-  assert.deepStrictEqual(dup.duplicate, { billId: 'b1', no: 'A-1001', partyName: 'مصنع المجات', date: '2026-11-02', by: 'number' });
+  assert.deepStrictEqual(dup.duplicate, { billId: 'b1', partyId: 's1', no: 'A-1001', partyName: 'مصنع المجات', date: '2026-11-02', by: 'number' });
   assert.strictEqual(draft({ billNo: '#٧٧' }).duplicate, null, 'a cancelled bill may be entered again');
   assert.strictEqual(draft({ billNo: '55' }).duplicate, null, "another supplier's number 55");
   assert.strictEqual(draft({ billNo: '55', supplier: { name: 'Paper House', phone: null, taxNo: null, matchedId: 's2', sure: 'high' } }).duplicate.billId, 'b3');
@@ -399,7 +399,7 @@ test('entered before: the same number for the same supplier, or a page already r
 
   const h = (s) => crypto.createHash('sha256').update(s).digest('hex');
   const hashes = { [h('page one')]: { billId: 'b3' }, [h('gone')]: { billId: 'deleted' }, [h('void')]: { billId: 'b2' } };
-  assert.deepStrictEqual(draft({}, { hashes, pageHashes: [h('new'), h('page one')] }).duplicate, { billId: 'b3', no: '55', partyName: 'Paper House', date: '2026-11-20', by: 'photo' });
+  assert.deepStrictEqual(draft({}, { hashes, pageHashes: [h('new'), h('page one')] }).duplicate, { billId: 'b3', partyId: 's2', no: '55', partyName: 'Paper House', date: '2026-11-20', by: 'photo' });
   assert.deepStrictEqual(draft({}, { hashes: new Map(Object.entries(hashes)), pageHashes: [h('page one')] }).duplicate.billId, 'b3');
   assert.strictEqual(draft({}, { hashes, pageHashes: [h('new'), h('gone'), h('void'), 'toString'] }).duplicate, null);
   assert.strictEqual(draft({}, { pageHashes: [h('page one')] }).duplicate, null);

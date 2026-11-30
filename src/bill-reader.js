@@ -388,7 +388,7 @@ function check(raw, { parties = [], materials = [], bills = [], today = finance.
   const byPhoto = (pageHashes || []).map(seen).map((x) => x && live.find((b) => b.id === x.billId)).find(Boolean);
   const byNumber = supplier.partyId && no ? live.find((b) => b.partyId === supplier.partyId && b.no && noKey(b.no) === noKey(no)) : null;
   const old = byNumber || byPhoto || null;
-  const duplicate = old ? { billId: old.id, no: old.no || '', partyName: ((parties || []).find((p) => p && p.id === old.partyId) || {}).name || '', date: old.date, by: byNumber ? 'number' : 'photo' } : null;
+  const duplicate = old ? { billId: old.id, partyId: old.partyId, no: old.no || '', partyName: ((parties || []).find((p) => p && p.id === old.partyId) || {}).name || '', date: old.date, by: byNumber ? 'number' : 'photo' } : null;
 
   return { supplier, billNo, date, lines, note, total, payment, duplicate, problems, isReturn: r.isReturn === true, etaUuid: text(r.etaUuid, 80) || null };
 }

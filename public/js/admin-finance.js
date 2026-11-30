@@ -1227,7 +1227,7 @@ window.AdminFinance = (() => {
     async openBill(dup, partyId) {
       if (billTyped(S.bill) && (await modal({ title: t('fin.b.leave'), note: t('fin.b.leaveNote'), ok: t('fin.b.leaveOk'), danger: true, submit: async () => 'leave' })) !== 'leave') return;
       // (The draft names the supplier, not its account: the one whose bills hold this one.)
-      const ids = [...new Set([partyId, ...((S.parties && S.parties.parties) || []).filter((p) => p.name === dup.partyName).map((p) => p.id)].filter(Boolean))];
+      const ids = [...new Set([dup.partyId, partyId, ...((S.parties && S.parties.parties) || []).filter((p) => p.name === dup.partyName).map((p) => p.id)].filter(Boolean))];
       let id = '';
       for (const x of ids) {
         const a = await o.api(`/api/admin/parties/${encodeURIComponent(x)}`).catch((e) => { if (e.status === 401) throw e; return null; });
