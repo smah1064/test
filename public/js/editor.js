@@ -5119,11 +5119,14 @@
       now: { productId: st.product.id, colorId: st.colorId, sizeId: st.sizeId },
       sizePicked: Boolean(st.sizePicked), // (the size shown was chosen by the customer, not just the first one)
       nameList: Boolean(st.mergeList), // (one design, many names: not for the sheet)
-      mode: st.shopEdit ? 'shopEdit' : st.revise ? 'revise' : st.editingCartIndex !== null ? 'cartEdit' : 'new',
+      mode: modeForMore(),
     };
   }
+  const modeForMore = () => (st.shopEdit ? 'shopEdit' : st.revise ? 'revise' : st.editingCartIndex !== null ? 'cartEdit' : 'new');
   window.POD_EDITOR_MORE = {
     design: designForMore,
+    /** The mode alone, for showing the button: reads nothing from the canvas (design() saves what is on it first). */
+    mode: modeForMore,
     /** «ظبّطه في المحرر»: the editor switches to that product (from the design as first placed). */
     openOn: async (productId) => {
       await changeProduct(productId, { ask: true });

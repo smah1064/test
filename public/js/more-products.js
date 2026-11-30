@@ -1239,7 +1239,9 @@
     const ed = window.__editor;
     if (!btn || !more || !ed || !ed.st || !ed.st.product) return false;
     let mode = 'new';
-    try { mode = more.design().mode; } catch (e) { /* shown as for a new design */ }
+    // (Only the mode: asking for the design saves the canvas first, which ran before a ready design had loaded and
+    // changed what the editor's checks saw.)
+    try { mode = typeof more.mode === 'function' ? more.mode() : 'new'; } catch (e) { /* shown as for a new design */ }
     // Not for a new version for an order or the team's edit, booklets, fabric, or a name list (one design, many names).
     const fits = () => {
       const st = ed.st;

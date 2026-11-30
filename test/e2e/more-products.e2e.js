@@ -69,15 +69,18 @@ test('editor (Arabic, 360 px): the button, the sheet, three products added, the 
   try {
     const page = await editor(ctx, EDIT('kidstee'));
     await page.waitForSelector('#mp-entry:not([hidden])', { timeout: 15000 });
-    // Step 1: under Add to cart, full width, its words.
+    // Step 1, on a phone: a floating button over the design with the others (a full-width one under Add to cart took the
+    // design's height: the T-shirt's print area fell under a third of the screen). At 360 px its icon only, the full
+    // name for screen readers; clear of «معاينة حية» and Undo / Redo.
     const entry = await page.evaluate(() => {
       const b = document.getElementById('mp-entry');
-      const add = document.getElementById('add-to-cart').getBoundingClientRect();
-      const r = b.getBoundingClientRect();
-      return { text: b.textContent.trim(), h: r.height, below: r.top >= add.bottom - 1, inFoot: Boolean(b.closest('.panel-foot')) };
+      const R = (e) => e.getBoundingClientRect();
+      const r = R(b);
+      const hit = (q) => r.left < q.right - 0.5 && q.left < r.right - 0.5 && r.top < q.bottom - 0.5 && q.top < r.bottom - 0.5;
+      return { label: b.getAttribute('aria-label'), w: r.width, h: r.height, above: r.bottom <= R(document.querySelector('.panel-foot')).top + 0.5, clear: !['preview-open', 'undo', 'redo'].some((id) => hit(R(document.getElementById(id)))) };
     });
-    assert.strictEqual(entry.text, 'نفس التصميم على منتجات تانية');
-    assert.ok(entry.h >= 44 && entry.below && entry.inFoot, JSON.stringify(entry));
+    assert.strictEqual(entry.label, 'نفس التصميم على منتجات تانية');
+    assert.ok(entry.h >= 44 && entry.w >= 44 && entry.above && entry.clear, JSON.stringify(entry));
 
     // Step 2: the whole screen on a phone; «مقترحة» first; the design fitted on each card.
     await page.click('#mp-entry');
@@ -186,7 +189,9 @@ test('the computer, Arabic and English: a dialog of about 960 px, the check step
     try {
       const page = await editor(ctx, EDIT('kidstee'));
       await page.waitForSelector('#mp-entry:not([hidden])', { timeout: 15000 });
-      assert.strictEqual(await page.textContent('#mp-entry'), lang === 'ar' ? 'نفس التصميم على منتجات تانية' : 'Same design on more products');
+      // (Its full name on a computer; on phones it floats over the design as «منتجات تانية», the full name for readers.)
+      assert.strictEqual((await page.innerText('#mp-entry')).trim(), lang === 'ar' ? 'نفس التصميم على منتجات تانية' : 'Same design on more products');
+      assert.strictEqual(await page.getAttribute('#mp-entry', 'aria-label'), lang === 'ar' ? 'نفس التصميم على منتجات تانية' : 'Same design on more products');
       await page.click('#mp-entry');
       await page.waitForSelector('.mp-card');
       const w = await page.$eval('.mp-sheet', (s) => s.getBoundingClientRect().width);

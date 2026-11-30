@@ -5,6 +5,22 @@
 /* Step 1: under Add to cart. */
 .mp-entry { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; min-height: 44px; font-weight: 700; }
 .mp-entry .mp-ic { flex: none; }
+.mp-entry .mp-short { display: none; }
+/* Phones: a floating button over the design, between «معاينة حية» and Undo / Redo, like them: a full-width button under
+   Add to cart took ~56 px of the design's height (the T-shirt's print area fell to 92 px on a 360 × 740 phone). */
+@media (max-width: 820px) {
+  .panel-foot { position: relative; }
+  /* (Right after Undo / Redo: 8 px from the edge, two 48 px buttons, 8 px gap. «معاينة حية» / "Live preview" is at the
+     other end, and the English one is the longer.) */
+  .panel-foot .mp-entry { position: absolute; bottom: calc(100% + 10px); inset-inline-start: 112px; z-index: 4; width: auto; min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0 12px; gap: 6px; border: 0; border-radius: 999px; background: #fff; color: var(--ink); font-size: 13px; white-space: nowrap; box-shadow: 0 2px 10px rgba(16,24,40,.12); }
+  .panel-foot .mp-entry .mp-long { display: none; }
+  .panel-foot .mp-entry .mp-short { display: inline; }
+  body.sheet-props .panel-foot .mp-entry, body.sheet-product .panel-foot .mp-entry, body.sheet-check .panel-foot .mp-entry { display: none; }
+}
+@media (max-width: 399px) {
+  .panel-foot .mp-entry { width: 44px; padding: 0; }
+  .panel-foot .mp-entry .mp-short { display: none; }
+}
 
 /* The sheet: a dialog of about 960 px on computers, the whole screen on phones. */
 html.mp-open, html.mp-open body { overflow: hidden; }

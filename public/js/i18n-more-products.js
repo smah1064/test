@@ -8,6 +8,7 @@
   Object.assign(S, {
     // Step 1: the editor's button under Add to cart.
     'mp.entry': ['Same design on more products', 'نفس التصميم على منتجات تانية'],
+    'mp.entryShort': ['More products', 'منتجات تانية'], // (phones: the floating button over the design)
     // Step 2: choose the products.
     'mp.title': ['Your design on more products', 'نفس التصميم على منتجات تانية'],
     'mp.sub': ['Pick the products. We place your design on each one to fit.', 'اختار المنتجات، وإحنا هنحط التصميم على كل واحد بالمقاس المناسب.'],
