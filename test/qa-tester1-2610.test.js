@@ -171,8 +171,10 @@ test('sending a sublimation or DTF job ticks the file made for it (mirrored prin
   ctx.RECOMMENDED = grab(/const RECOMMENDED = \{[^\n]*\};/, 'RECOMMENDED');
   ctx.mergeFormats = grab(/function mergeFormats\(item\) \{[\s\S]*?\n {2}\}/, 'mergeFormats');
   ctx.printPdfKey = grab(/const printPdfKey = \(item\) => [^\n]+;/, 'printPdfKey');
-  ctx.sendFormats = grab(/function sendFormats\(item\) \{[\s\S]*?\n {2}\}/, 'sendFormats', ctx);
-  const sendDefaults = grab(/function sendDefaults\(item\) \{[\s\S]*?\n {2}\}/, 'sendDefaults', ctx);
+  // (The item as a whole: the whole list of files; one job of a work plan narrows it, see test/plan-jobs.test.js.)
+  ctx.sendFormatsAll = grab(/function sendFormatsAll\(item\) \{[\s\S]*?\n {2}\}/, 'sendFormatsAll', ctx);
+  ctx.sendFormats = (item) => ctx.sendFormatsAll(item);
+  const sendDefaults = grab(/function sendDefaults\(item, job = null\) \{[\s\S]*?\n {2}\}/, 'sendDefaults', ctx);
   const ticked = (item) => [...sendDefaults(item).formats].sort();
   assert.deepStrictEqual(ticked({ productId: 'mug', process: 'sublimation', sides: [{ id: 'front' }] }), ['png-mirror', 'preview-pdf']);
   assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtf', sides: [{ id: 'front' }, { id: 'back', process: 'dtf' }] }), ['dtf-film', 'preview-pdf']);
