@@ -933,7 +933,10 @@
       }
       // As thick as needed to join letters and dots, but thinner on small words so they stay readable.
       if (bridge && isTextObj(x)) {
-        const w = Math.min(bridge, (x.fontSize || 40) * Math.abs((x.scaleY || 1) * ((o !== x && o.scaleY) || 1)) * 0.09);
+        // (`thicken`: the metal calligraphy's «تخين الحروف», 0 to 2 in steps of 0.5: the outline that much thicker.
+        // Public/js/metal-editor.js; no other product sets it.)
+        const k = 1 + Math.max(0, Math.min(2, Number(x.thicken) || 0));
+        const w = Math.min(bridge * k, (x.fontSize || 40) * Math.abs((x.scaleY || 1) * ((o !== x && o.scaleY) || 1)) * 0.09 * k);
         x.set({ stroke: ink, strokeWidth: w, strokeUniform: true, paintFirst: 'stroke', strokeLineJoin: 'round' });
       }
       x.dirty = true;

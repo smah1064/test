@@ -1,0 +1,51 @@
+diff --git a/public/js/editor.js b/public/js/editor.js
+index 591d251..6038f38 100644
+--- a/public/js/editor.js
++++ b/public/js/editor.js
+@@ -19,7 +19,7 @@
+   const MAX_VECTOR_BYTES = 40 * 1024 * 1024;
+   const HISTORY_LIMIT = 60;
+   const SNAP_PX = 7;
+-  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile'];
++  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile', 'thicken'];
+   const $ = (id) => document.getElementById(id);
+   const { esc, money, toast, t, tr } = POD;
+   const D = window.POD_DESIGN;
+@@ -4494,6 +4494,8 @@
+     return def ? tr(def.name) : o.name || t('panel.shape');
+   }
+   function layerName(o) {
++    const metal = window.POD_METAL_EDITOR && window.POD_METAL_EDITOR.layerName(o);
++    if (metal) return metal;
+     if (isText(o)) {
+       // (Cut by whole characters, with "…" when it's longer: "100%" isn't shown as "1". QA 25 Nov.)
+       const all = Array.from(o.text.replace(/\s+/g, ' '));
+@@ -5687,8 +5689,10 @@
+         if (L.fillHeight) for (const o of objs) if (isText(o) && (o.height * Math.abs(o.scaleY || 1)) / areaH < 0.75) issues.push({ level: 'error', key: 'check.lettersSmall', obj: o, params: { name: layerName(o) } });
+       }
+       measureCut();
+-      if (L.kind === 'cut' && L.pieces === 'one' && st.cutPieces > 1) issues.push({ level: 'warn', key: 'check.cutPieces', obj: null, params: { n: POD.num(st.cutPieces) } });
++      if (L.kind === 'cut' && L.pieces === 'one' && st.cutPieces > 1 && !st.product.metal) issues.push({ level: 'warn', key: 'check.cutPieces', obj: null, params: { n: POD.num(st.cutPieces) } });
+     }
++    // Metal calligraphy (public/js/metal-editor.js): one piece, no thin lines or narrow gaps, the hanging holes open.
++    if (window.POD_METAL_EDITOR) issues.push(...window.POD_METAL_EDITOR.issues());
+     issues.sort((x, y) => (x.level === y.level ? 0 : x.level === 'error' ? -1 : 1));
+     return issues.map((i) => ({ ...i, side: sd }));
+   }
+@@ -7951,6 +7955,8 @@
+           const lines = canvas.getObjects().filter((o) => isText(o) && o.visible !== false && String(o.text || '').trim()).reduce((n, o) => n + String(o.text).split('\n').filter((l) => l.trim()).length, 0);
+           if (plate.lines && lines > plate.lines) stops.push(t('check.nameplateLines'));
+         }
++        // Metal calligraphy: nothing the workshop can't cut (checked afresh here; public/js/metal-editor.js).
++        if (window.POD_METAL_EDITOR) stops.push(...window.POD_METAL_EDITOR.stops());
+         clientChecks.push(...(await reportChecks(s.id, issues)));
+         sidesPayload[s.id] = { editor: { version: fabric.version, objects: await inlineImages(st.designs[s.id]), ...(st.offsets[s.id] ? { offset: st.offsets[s.id] } : {}), ...(st.pattern ? { pattern: { ...st.pattern } } : {}), area: xywh(baseArea(s.id)) } };
+         const withFields = useMerge && mergeSides.some((x) => x.id === s.id);
+@@ -8472,5 +8478,7 @@
+     heldChoice();
+   }
+   schedulePatternPreview(0);
++  // Metal calligraphy: its frame, checks, marks and fixes follow the canvas (public/js/metal-editor.js).
++  if (window.POD_METAL_EDITOR) window.POD_METAL_EDITOR.attach({ canvas, st, rects, withArtworkOnly, commit, renderCheck, t, toast });
+   window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry }; // handy for debugging in the console
+ })();

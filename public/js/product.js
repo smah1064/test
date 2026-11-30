@@ -252,6 +252,12 @@
     // The clothing's size guide (owner, 28 Nov: prepaid and printed to order, so the size must be right).
     if (window.PODSizeGuide) $('pp-size-guide').innerHTML = PODSizeGuide.link(product);
     // A few pieces left (stock counted by the shop).
+    // A product made to order with no express delivery (the metal calligraphy, owner 30 Nov): its own delivery line.
+    const dn = document.querySelector('.delivery-note');
+    if (dn) {
+      dn.dataset.i18n = product.noExpress ? 'metal.standardOnly' : 'delivery.note';
+      dn.textContent = t(dn.dataset.i18n);
+    }
     $('pp-few').hidden = !product.fewLeft;
     $('pp-few').textContent = product.fewLeft ? t('pp.fewLeft', { n: POD.num(product.fewLeft) }) : '';
     renderPicture();

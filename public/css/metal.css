@@ -1,0 +1,8 @@
+/* Metal calligraphy (public/js/metal-editor.js): its panel under the editor's check list. */
+.metal-panel { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 6px; }
+.metal-panel p { margin: 0; font-size: 13px; line-height: 1.6; }
+.metal-panel .metal-bad { color: var(--bad); font-weight: 700; }
+.metal-panel .metal-warn { color: var(--warn); }
+.metal-panel .metal-ok { color: var(--ok); font-weight: 700; }
+.metal-panel .metal-tip { color: var(--ink); background: var(--accent-soft); border-radius: 8px; padding: 6px 8px; }
+.metal-panel .metal-fix { width: 100%; min-height: 40px; border-color: var(--bad); color: var(--bad); background: #fff; }
