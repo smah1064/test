@@ -303,3 +303,35 @@ body.na #tab-orders .mini-items img { width: 44px; height: 44px; border-radius: 
   body.na #tab-orders table.orders tr.order-row > td.oc-order > .muted:first-of-type { display: inline; margin-inline-start: 8px; }
   body.na #tab-orders .ship-toggle { min-height: 44px; }
 }
+
+/* The work plan (Management, 30 Nov): parts × steps, each box a job of its own. */
+body.na .plan-card h3 { margin: 0; }
+body.na .plan-card .plan-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; }
+body.na .plan-card .plan-tools { margin-inline-start: auto; display: flex; gap: 6px; }
+body.na .plan-card .plan-start { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+body.na .plan-grid { display: grid; grid-template-columns: minmax(110px, .7fr) repeat(var(--parts), minmax(0, 1fr)); gap: 8px; }
+body.na .plan-grid .plan-h { font-size: 13.5px; } body.na .plan-grid .plan-h small, body.na .plan-grid .plan-step small { display: block; color: var(--ink-2); font-weight: 400; }
+body.na .plan-grid .plan-step { border: 1px dashed var(--line); border-radius: 10px; padding: 8px; font-size: 13.5px; background: #fafbfc; }
+body.na .plan-cell { border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; font-size: 13.5px; min-width: 0; }
+body.na .plan-cell .plan-state { margin: 4px 0; } body.na .plan-cell .plan-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+body.na .plan-cell.done { border-color: #9bd3a8; background: #f6fcf7; } body.na .plan-cell.away { border-color: #9cc0f0; }
+body.na .plan-cell.next { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft, #fff0eb); } body.na .plan-cell.wait { opacity: .65; }
+body.na .plan-cell.back { border-color: #e0b44c; }
+body.na .pill.plan-ok { background: #e6f4ea; color: #1e6b34; } body.na .pill.plan-next { background: #fff4d6; color: #8a5a00; }
+body.na .plan-send { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; } body.na .plan-send h4 { margin: 0 0 6px; }
+body.na .plan-alldone { margin: 10px 0 0; }
+dialog.plan-dlg { width: min(720px, calc(100vw - 24px)); }
+dialog.plan-dlg fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 12px; padding: 10px 12px; }
+dialog.plan-dlg .plan-ed-step { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; }
+dialog.plan-dlg .plan-ed-sides { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+dialog.plan-dlg .plan-ed-table { overflow-x: auto; }
+dialog.plan-dlg .plan-ed-row { display: grid; grid-template-columns: minmax(100px, 1.4fr) 48px repeat(var(--n, 2), minmax(64px, 1fr)) 40px; gap: 6px; align-items: center; padding: 4px 0; border-top: 1px solid var(--line); font-size: 14px; }
+dialog.plan-dlg .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+dialog.plan-dlg .plan-ed-step label { display: inline-flex; width: auto; margin: 0; }
+dialog.plan-dlg .plan-ed-step select { min-height: 44px; }
+dialog.plan-dlg label.check-chip { display: inline-flex; align-items: center; gap: 6px; width: auto; min-height: 40px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; white-space: nowrap; }
+dialog.plan-dlg input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0; flex: none; }
+dialog.plan-dlg .plan-ed-row.head { border-top: 0; color: var(--ink-2); font-size: 13px; }
+dialog.plan-dlg .plan-ed-row input { width: 100%; min-height: 40px; text-align: center; font-weight: 700; }
+dialog.plan-dlg .plan-ed-row .ok { color: #2b8a3e; } dialog.plan-dlg .plan-ed-row .bad { color: #c92a2a; }
+@media (max-width: 700px) { body.na .plan-grid { grid-template-columns: 1fr; } body.na .plan-grid > div:first-child { display: none; } }
