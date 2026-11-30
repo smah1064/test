@@ -132,6 +132,7 @@ const MESSAGES = {
   billLineText: { en: 'Each line needs what was bought', ar: 'كل سطر محتاج اسم اللي اتشرى' },
   badMaterial: { en: 'That material isn\'t on the list any more', ar: 'الخامة دي مش موجودة في القايمة' },
   badQty: { en: 'Enter a quantity above 0', ar: 'اكتب كمية أكبر من صفر' },
+  giftQtyMost: { en: 'A gift takes {n} pieces at most. For more, add it again.', ar: 'الهدية الواحدة أقصاها {n} قطعة. لو عايز أكتر، ضيفها مرة تانية.' },
   badPaidNow: { en: 'What is paid now can\'t be more than the bill', ar: 'المدفوع دلوقتي ما ينفعش يكون أكتر من الفاتورة' },
   badPlace: { en: 'Choose where the money is paid from (or arrived in)', ar: 'اختار الفلوس اتدفعت منين (أو وصلت فين)' },
   returnText: { en: 'Say what was returned or why the discount was given', ar: 'اكتب إيه اللي رجع أو سبب الخصم' },

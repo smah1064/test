@@ -474,7 +474,8 @@ function publicOrder(order, payment) {
     createdAt: order.createdAt,
     // Placed by a signed-in customer (it's on their account); otherwise a guest's order.
     account: Boolean(order.customerId),
-    status: orderStatus(order),
+    // (A surprise gift not made yet doesn't pull the customer's own pieces back to "not printed yet": QA #99, G-3.)
+    status: orderStatus(forCustomer(order)),
     currency: order.currency || CURRENCY,
     customer: { name: c.name, city: c.city, governorate: governorate(c.governorate)?.name || c.country || null },
     // (A surprise gift stays out of sight until delivery: owner, 29 Nov.)
@@ -493,7 +494,7 @@ function publicOrder(order, payment) {
     cancelled: order.cancelled ? { at: order.cancelled.at } : null,
     refunded: round2((order.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0)),
     shipment: publicShipment(order),
-    timeline: orderTimeline(order),
+    timeline: orderTimeline(forCustomer(order)),
     shop: shopInfo(payment),
     invoice: { number: `INV-${order.number}`, issuedAt: order.createdAt },
     help: helpOf(order),
@@ -6218,9 +6219,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
     return o;
   };
+  const GIFT_MOST = 20;
   const giftQty = (b, piece) => {
     const n = piece ? Number(b.qty) : stock.qtyOf(b.qty, { min: 0.001, max: 1e4 });
-    if (!(n > 0) || (piece && (!Number.isInteger(n) || n > 20))) throw new HttpError(400, 'badQty');
+    if (!(n > 0) || (piece && !Number.isInteger(n))) throw new HttpError(400, 'badQty');
+    // (21 was answered «اكتب كمية أكبر من صفر»: it says the most a gift takes. QA #99, G-10.)
+    if (piece && n > GIFT_MOST) throw new HttpError(400, 'giftQtyMost', { n: GIFT_MOST });
     return n;
   };
   const giftMessage = (b) => {
@@ -6332,6 +6336,25 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     res.locals.summary = enAr(`Took a gift off order #${order.number}`, `شال هدية من الطلب \u2066#${order.number}\u2069`);
     res.json({ ok: true, removed: gone.id });
+  });
+  // The words on a gift's card, put right after it was added (a typo, a name): until the order ships. The card was
+  // readable in a tooltip only and could not be changed without taking the gift off (QA #99, G-9).
+  app.patch('/api/admin/orders/:orderId/gifts/:id', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
+    const order = giftOrderFor(req);
+    const message = giftMessage(req.body || {});
+    let saved;
+    let g;
+    store.mutate(() => {
+      const o = store.getOrder(order.id);
+      if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
+      g = o.items.find((x) => x.id === req.params.id && x.gift) || (o.extras || []).find((x) => x.id === req.params.id && x.gift);
+      if (!g) throw new HttpError(404, 'notFound');
+      g.gift.message = message;
+      saved = o;
+    });
+    res.locals.summary = enAr(`Changed the card of a gift on order #${order.number}`, `غيّر كلام كارت هدية على الطلب \u2066#${order.number}\u2069`);
+    const row = adminOrderRows().find((x) => x.id === saved.id);
+    res.json({ gift: g.designId ? adminItem(saved, g, saved.items.indexOf(g)) : { ...g }, order: row });
   });
   /** What a gift would cost: a copy at the item's costs (stock, typed), an extra at the price its next pieces cost. */
   app.get('/api/admin/gifts/estimate', (req, res, next) => requireAdmin(req, res, next), (req, res) => {

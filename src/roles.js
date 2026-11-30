@@ -93,6 +93,7 @@ const ROUTES = {
   // Gifts from Management (owner's plan, 29 Nov): Management only.
   'POST /api/admin/orders/:orderId/gifts': { perm: 'owner-only', limit: '2kb', label: L('Added a gift to an order', 'ضاف هدية لطلب') },
   'DELETE /api/admin/orders/:orderId/gifts/:id': { perm: 'owner-only', label: L('Took a gift off an order', 'شال هدية من طلب') },
+  'PATCH /api/admin/orders/:orderId/gifts/:id': { perm: 'owner-only', limit: '2kb', label: L('Changed the card of a gift', 'غيّر كلام كارت هدية') },
   'GET /api/admin/gifts/estimate': { perm: 'owner-only' },
   // Customers' problem reports (Get help, owner's option B, 29 Nov): seen with the orders, answered by those who work them.
   'GET /api/admin/problems': { perm: 'orders.view' },

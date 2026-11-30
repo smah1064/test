@@ -463,7 +463,7 @@ const CSV_WORDS = {
     orders: ['Order', 'Date', 'Customer', 'Status', 'Items', 'Products', 'Sales', 'Discount', 'Coupon', 'Shipping charged', 'Total', 'Refunded', 'Item cost', 'Shipping cost', 'Profit'],
     cancelled: ['Cancelled orders', 'Date', 'Customer', 'Total', 'Paid', 'Refunded', 'Reason'],
     gifts: ['Gifts given (order)', 'Date', 'Customer', 'Gift', 'Quantity', 'Cost'],
-    giftNote: 'Note', giftNoCost: 'Cost not recorded yet',
+    giftNote: 'Note', giftNoCost: 'Cost not recorded yet', giftTag: '(gift)',
     yes: 'yes', no: 'no', notPaid: 'not paid in time (cancelled by itself)',
     expenses: ['Expenses', 'Date', 'Category', 'Description', 'Amount'],
     inOrdersTag: ' (already in the orders\' costs)',
@@ -475,7 +475,7 @@ const CSV_WORDS = {
     orders: ['الطلب', 'التاريخ', 'العميل', 'الحالة', 'عدد المنتجات', 'المنتجات', 'المبيعات', 'الخصم', 'الكوبون', 'الشحن اللي دفعه العميل', 'الإجمالي', 'اللي اترجع', 'تكلفة المنتجات والطباعة', 'تكلفة الشحن', 'الربح'],
     cancelled: ['الطلبات الملغية', 'التاريخ', 'العميل', 'الإجمالي', 'اتدفع', 'اللي اترجع', 'السبب'],
     gifts: ['الهدايا اللي اتبعتت (الطلب)', 'التاريخ', 'العميل', 'الهدية', 'الكمية', 'التكلفة'],
-    giftNote: 'ملاحظة', giftNoCost: 'التكلفة لسه مش متسجلة',
+    giftNote: 'ملاحظة', giftNoCost: 'التكلفة لسه مش متسجلة', giftTag: '(هدية)',
     yes: 'أيوه', no: 'لأ', notPaid: 'ما اتدفعش في الميعاد (اتلغى لوحده)',
     expenses: ['المصروفات', 'التاريخ', 'النوع', 'الوصف', 'المبلغ'],
     inOrdersTag: ' (محسوبة في تكلفة الطلبات)',
@@ -505,7 +505,8 @@ function reportCsv(r, nameOf, { lang = 'en' } = {}) {
   };
   const lines = [W.orders.map(q).join(',')];
   for (const o of r.orders) {
-    lines.push([o.number, localDay(o.createdAt), o.customer, W.status[o.status] || o.status, o.items.length, o.items.map((i) => productName(i.productName)).join(' + '), o.subtotal, o.discount, o.coupon || '', o.shipping, o.total, o.refunded || 0, o.itemCost, o.shippingCost, o.profit].map(q).join(','));
+    // (Items: the ones sold, as the totals count them; a gift copy is named with «(هدية)», not counted. QA #99, G-7.)
+    lines.push([o.number, localDay(o.createdAt), o.customer, W.status[o.status] || o.status, o.items.filter((i) => !i.gift).length, o.items.map((i) => `${productName(i.productName)}${i.gift ? ` ${W.giftTag}` : ''}`).join(' + '), o.subtotal, o.discount, o.coupon || '', o.shipping, o.total, o.refunded || 0, o.itemCost, o.shippingCost, o.profit].map(q).join(','));
   }
   // Cancelled orders: no sale, listed apart so the file can be checked without the dashboard (QA #52).
   if ((r.cancelled || []).length) {
