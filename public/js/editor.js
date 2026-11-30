@@ -385,6 +385,13 @@
   if (!params.get('design') && !draftOwnColour && canPick(st.product.colors.find((c) => c.id === params.get('color')))) st.colorId = params.get('color');
   st.colorId = canPick(st.product.colors.find((c) => c.id === st.colorId)) ? st.colorId : firstPick(st.product.colors).id;
   if (libraryDesign) st.openedColor = st.colorId; // (the colour a ready design was opened in: see above)
+  // The colour the customer chose (the one it opened on, then each one picked): what a product switch keeps (colourOn).
+  const noteColour = () => {
+    if (st.product.laser) return; // (a laser product's "colours" are its materials)
+    const c = st.product.colors.find((x) => x.id === st.colorId);
+    if (c) st.wantColour = { id: c.id, hex: c.hex, name: c.name };
+  };
+  noteColour();
   seedBinding(); // a new booklet: bound on the side its language reads from
   seedFold(); // a new folded card or brochure: opens the way its language reads
   // A ready design no longer in the shop: said only when the customer's own version of it isn't here.
@@ -1667,6 +1674,8 @@
       if (!st.switching) st.origin = null;
     }
     st.designs[st.side] = JSON.parse(snap).o;
+    // Everything taken off: a side kept from an earlier product goes too (a new start).
+    if (!st.switching && st.parked && !Object.values(st.designs).some((d) => (d || []).length)) st.parked = null;
     measureCut();
     refreshChrome();
     schedulePatternPreview();
@@ -4632,6 +4641,7 @@
     const fromColor = st.colorId;
     const fromSize = st.sizeId; // (before a sold-out size is switched below: the pieces follow from here)
     st.colorId = b.dataset.color;
+    noteColour();
     // The chosen size sold out in this colour: the first size there is.
     if (!sizeOk(st.product, st.colorId, st.product.sizes.find((z) => z.id === st.sizeId))) {
       const next = st.product.sizes.find((z) => sizeOk(st.product, st.colorId, z));
@@ -4988,72 +4998,88 @@
    * areas and ink when the customer last changed something; a switch on its own keeps it.
    */
   async function changeProduct(id, opts = {}) {
-    if (st.switching) return;
+    if (st.switching) return 'busy';
     st.switching = true;
-    try { await switchProduct(id, opts); } finally { st.switching = false; }
+    try { return await switchProduct(id, opts); } finally { st.switching = false; }
   }
+  /** -> 'switched' | 'stayed' (the customer kept the product, or it is the one shown) | 'unknown' (no such product). */
   async function switchProduct(id, { ask = false } = {}) {
     const next = products.find((p) => p.id === id);
-    if (!next || next === st.product) return;
+    if (!next) return 'unknown';
+    if (next === st.product) return 'stayed';
     cancelCrop();
     commit(); // (what is on the canvas now, before reading it)
     const prev = st.product;
     const src = st.origin || originNow();
-    // Which of the design's sides goes on which side of the new product, and what has no room there: known (and asked
-    // about) before anything changes, so the page stays as it was while the question is open (the price lost its
-    // lamination behind it).
-    // Sides of the same name match first (a T-shirt's back stays the hoodie's back), but a product with one side has
-    // only its face: the phone case's one side is called "back", and its design went on a T-shirt's back, the front
-    // left empty. Tester 2, 26 Nov.
-    const pending = src.product.sides.filter((s) => (src.designs[s.id] || []).length).map((s) => s.id);
-    const pairs = new Map(); // new product's side -> the design's side
-    const sameNames = src.product.sides.length > 1;
-    for (const s of next.sides) {
-      if (sameNames && pending.includes(s.id)) {
-        pairs.set(s.id, s.id);
-        pending.splice(pending.indexOf(s.id), 1);
+    // The design's sides, in order: the ones on the product it was (first) placed on, then any side kept from an earlier
+    // switch that had no room for it («محفوظ لو رجعت لمنتج فيه مكان ليه», #97: it was lost at the first edit).
+    const parked = st.parked || {};
+    const mine = src.product.sides.filter((s) => (src.designs[s.id] || []).length).map((s) => ({ id: s.id, name: s.name, objects: src.designs[s.id], area: src.areas[s.id] }));
+    const kept = Object.values(parked.sides || {}).filter((k) => !mine.some((m) => m.id === k.id && src.product.sides.length > 1));
+    // Which side goes on which side of the new product, and what has no room there: known (and asked about) before
+    // anything changes, so the page stays as it was while the question is open (the price lost its lamination behind it).
+    //  - A product with one side takes the front (the first side with a design), whatever its own side is called: the
+    //    phone case's only side is "back", and a T-shirt's back went on it, the front left out (#97).
+    //  - Two-sided to two-sided: sides of the same name match (a T-shirt's back stays the hoodie's back).
+    //  - A kept side goes back to the side of its name when that is free, else to any free side.
+    const pairs = new Map(); // new product's side id -> { objects, area, name, id }
+    const waiting = mine.slice();
+    if (next.sides.length > 1 && src.product.sides.length > 1) {
+      for (const s of next.sides) {
+        const at = waiting.findIndex((m) => m.id === s.id);
+        if (at >= 0) pairs.set(s.id, waiting.splice(at, 1)[0]);
       }
     }
-    for (const s of next.sides) if (!pairs.has(s.id) && pending.length) pairs.set(s.id, pending.shift());
-    // The embroidery layer: to the new product's embroidery spot, or (no embroidery there) left out.
-    const embObjs = src.designs[EMB] || [];
-    const stitched = embObjs.length > 0 && Boolean(src.product.embroidery);
-    const lost = pending.map((sid) => tr(src.product.sides.find((s) => s.id === sid).name));
-    if (stitched && !next.embroidery) lost.push(t('emb.embroidery'));
+    for (const s of next.sides) if (!pairs.has(s.id) && waiting.length) pairs.set(s.id, waiting.shift());
+    const stillKept = [];
+    for (const k of kept) {
+      const free = next.sides.length > 1 ? (next.sides.find((s) => s.id === k.id && !pairs.has(s.id)) || next.sides.find((s) => !pairs.has(s.id))) : null;
+      if (free) pairs.set(free.id, k);
+      else stillKept.push(k);
+    }
+    // The embroidery layer: to the new product's embroidery spot, or (no embroidery there) kept the same way.
+    const emb0 = src.product.embroidery && (src.designs[EMB] || []).length ? { objects: src.designs[EMB], area: src.areas[EMB] } : parked.emb || null;
+    const embLost = Boolean(emb0) && !next.embroidery;
     // A side's design the new product has no room for: asked first, in the page (QA 26 Nov: dropped with only a message
-    // after it). It is kept in the origin, so switching back to a product with room brings it back until something is
-    // changed.
-    if (lost.length && ask && !(await POD.ask({
+    // after it). Sides already kept from before are not asked about again.
+    const lostNow = waiting;
+    const what = [
+      ...(lostNow.length ? [t('msg.noRoomSides', { sides: lostNow.map((m) => tr(m.name)).join(' + ') })] : []),
+      ...(embLost && !parked.emb ? [t('msg.noRoomEmb')] : []),
+    ].join(POD.lang === 'ar' ? ' و' : ' and ');
+    if (what && ask && !(await POD.ask({
       title: t('msg.noRoomTitle', { product: tr(next.name) }),
-      text: t('msg.noRoomConfirm', { product: tr(next.name), sides: lost.join(' + ') }),
+      text: t('msg.noRoomConfirm', { product: tr(next.name), what }),
       yes: t('msg.noRoomYes'),
       no: t('msg.noRoomNo'),
     }))) {
       $('product-select').value = prev.id;
-      return;
+      return 'stayed';
     }
+    st.parked = { sides: Object.fromEntries([...stillKept, ...lostNow].map((k, i) => [`${k.id}:${i}`, { id: k.id, name: k.name, objects: k.objects, area: k.area }])), emb: embLost ? emb0 : null };
     st.options = {}; // options belong to a product
     seedBinding(next);
     seedFold(next);
     const oldInk = src.ink; // (the new product may not have this colour: dark text then follows it)
-    const from = (sid) => src.areas[sid]; // where the customer had moved it, on the product it was made on
     const nextSize = canPick(next.sizes.find((z) => z.id === st.sizeId)) ? st.sizeId : firstPick(next.sizes).id;
     const to = (s) => areaFor(next, s.id, nextSize, null);
+    // Sized by the design's own outline, not by the print area it was started on (js/fit-design.js, #97).
     const mapped = {};
-    for (const s of next.sides) if (pairs.has(s.id)) mapped[s.id] = remap(src.designs[pairs.get(s.id)], from(pairs.get(s.id)), to(s));
-    if (stitched && next.embroidery) mapped[EMB] = remap(embObjs, src.areas[EMB], next.embroidery.area);
-    if (lost.length) toast(t('msg.noRoom', { product: tr(next.name), sides: lost.join(' + ') }));
+    for (const s of next.sides) if (pairs.has(s.id)) mapped[s.id] = window.POD_FIT.fit(pairs.get(s.id).objects, pairs.get(s.id).area, to(s));
+    if (emb0 && next.embroidery) mapped[EMB] = window.POD_FIT.fit(emb0.objects, emb0.area, next.embroidery.area);
+    if (what) toast(t('msg.noRoom', { product: tr(next.name), what }));
     const wasEmb = st.side === EMB;
     st.product = next;
     POD.setMade(POD.isMade(st.product));
     st.designs = mapped;
     st.offsets = {}; // the new product starts at its standard print position
     st.history = {};
-    if (!canPick(next.colors.find((c) => c.id === st.colorId))) {
+    const wantedColour = colourOn(next, prev);
+    if (wantedColour !== st.colorId) {
       // The quantities typed for the colour shown follow to the colour the new product starts on (they were dropped
       // to one piece without a word: QA 26 Nov). Other colours the new product doesn't have go, and that is said.
       const was = st.colorId;
-      st.colorId = firstPick(next.colors).id;
+      st.colorId = wantedColour;
       if (st.qty && st.qty[was] && !st.qty[st.colorId]) {
         st.qty = { ...st.qty, [st.colorId]: st.qty[was] };
         delete st.qty[was];
@@ -5085,6 +5111,26 @@
     st.origin = src; // the next switch starts from the same design
     refreshChrome();
     renderProps();
+    return 'switched';
+  }
+  /**
+   * The colour a product starts on after a switch (owner, 30 Nov 2026: #90 point 4, #97): the colour the customer chose
+   * (`st.wantColour`: the one the design opened on or the last one picked, not one a switch fell back to) by its id;
+   * failing that the same name or the same colour; failing that the lightest the product has. Never a dark colour
+   * the customer didn't choose when a light one is there (white → the clear phone case → the poster came out black,
+   * and black stayed). A laser product's "colours" are its materials: its own first one, unless it has that very one.
+   */
+  function colourOn(next, prev) {
+    const list = next.colors.filter(canPick);
+    if (!list.length) return firstPick(next.colors).id;
+    const want = st.wantColour || prev.colors.find((c) => c.id === st.colorId) || null;
+    if (next.laser) return ((prev.laser && list.find((c) => c.id === st.colorId)) || list[0]).id;
+    if (!want) return list[0].id;
+    const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    const byId = list.find((c) => c.id === want.id);
+    const byName = list.find((c) => (want.name && c.name && (same(c.name.en, want.name.en) || same(c.name.ar, want.name.ar))) || same(c.hex, want.hex));
+    const lightest = list.slice().sort((a, b) => POD.luminance(b.hex) - POD.luminance(a.hex))[0];
+    return (byId || byName || lightest).id;
   }
 
   /** The design as it is now, as a switch's starting point: its product, sides, print areas (where moved) and ink. */
@@ -5095,6 +5141,8 @@
       designs: { ...st.designs },
       areas: Object.fromEntries([...p.sides.map((s) => [s.id, sideDef(s.id).printArea]), ...(p.embroidery ? [[EMB, sideDef(EMB).printArea]] : [])]),
       ink: inkFor(surfaceHex()),
+      colorId: st.colorId, // the colour it was made on (the sheet starts each product on one the design shows on)
+      colorHex: surfaceHex(),
     };
   }
   /**
@@ -5114,6 +5162,8 @@
     return {
       productId: o.product.id,
       ink: o.ink,
+      colorId: o.colorId || null,
+      colorHex: o.colorHex || null,
       sides,
       embroidery,
       now: { productId: st.product.id, colorId: st.colorId, sizeId: st.sizeId },
@@ -5128,9 +5178,11 @@
     /** The mode alone, for showing the button: reads nothing from the canvas (design() saves what is on it first). */
     mode: modeForMore,
     /** «ظبّطه في المحرر»: the editor switches to that product (from the design as first placed). */
+    /** -> 'switched' | 'stayed' | 'unknown' | 'busy' (a switch is already running). */
     openOn: async (productId) => {
-      await changeProduct(productId, { ask: true });
+      const result = await changeProduct(productId, { ask: true });
       $('product-select').value = st.product.id;
+      return result;
     },
   };
 
