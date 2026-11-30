@@ -73,7 +73,7 @@ async function addMember(role) {
 // The menu's screens in its order, the phone bar's, Today's cards ([data-need]), numbers ([data-num]), shortcuts.
 const EXPECT = {
   owner: {
-    screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'],
+    screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'],
     bar: ['today', 'queue', 'review', 'orders'],
     needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'],
     nums: ['last24', 'paid', 'unpaid', 'printing'],
@@ -81,7 +81,7 @@ const EXPECT = {
     live: ['review', 'fresh', 'toMake', 'ready', 'approvals'],
   },
   operations: {
-    screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'film', 'houses', 'materials', 'approvals', 'activity', 'rights'],
+    screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'materials', 'approvals', 'activity', 'rights'],
     bar: ['today', 'queue', 'review', 'orders'],
     needs: ['toMake', 'review', 'late', 'houseLate', 'ready', 'houseBack', 'waitingItem', 'lowStock'],
     nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'],
@@ -89,7 +89,7 @@ const EXPECT = {
     live: ['toMake', 'review', 'ready'],
   },
   finance: {
-    screens: ['today', 'housejobs', 'orders', 'problems', 'customers', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity'], // (customers: decision 6, #67)
+    screens: ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity'], // (customers: decision 6, #67)
     bar: ['today', 'orders', 'accounts', 'cash'], // (owner, 29 Nov: «الخزنة والبنوك» instead of Coupons, #75)
     needs: ['transfers', 'unpaidOrders', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'],
     nums: ['paid', 'unpaid', 'expenses', 'net'],
