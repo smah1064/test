@@ -49,3 +49,179 @@ index 591d251..6038f38 100644
 +  if (window.POD_METAL_EDITOR) window.POD_METAL_EDITOR.attach({ canvas, st, rects, withArtworkOnly, commit, renderCheck, t, toast });
    window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry }; // handy for debugging in the console
  })();
+diff --git a/test/e2e/metal-calligraphy.e2e.js b/test/e2e/metal-calligraphy.e2e.js
+new file mode 100644
+index 0000000..a08dff0
+--- /dev/null
++++ b/test/e2e/metal-calligraphy.e2e.js
+@@ -0,0 +1,170 @@
++'use strict';
++
++/**
++ * Metal calligraphy wall art in the editor (owner, 30 Nov 2026; docs/metal-calligraphy-plan.md), a draft:
++ *  - hidden, it is not in the shop; shown by the manager (admin API), its editor opens;
++ *  - every design has the frame in the chosen shape, with its 4 hanging holes open; changing the shape changes it;
++ *  - a family name has loose parts: they are listed, ringed in red, and "Add to cart" is blocked; one tap on
++ *    «اربطها بالإطار» joins them and the design goes to the cart (the server's own checks pass: one piece);
++ *  - a verse from the ready designs is locked: the customer can't select or edit it;
++ *  - the product page says standard delivery only; a T-shirt has none of this.
++ * Needs docs/patches/metal-editor.patch applied to public/js/editor.js.
++ *
++ * Run:  node --test test/e2e/metal-calligraphy.e2e.js
++ */
++const test = require('node:test');
++const assert = require('node:assert');
++const { loadPlaywright, startServer, newContext, openEditor } = require('./helpers');
++
++let srv;
++let browser;
++let token;
++test.before(async () => {
++  srv = await startServer();
++  browser = await loadPlaywright().chromium.launch();
++  token = (await (await fetch(`${srv.base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) })).json()).token;
++});
++test.after(async () => {
++  if (browser) await browser.close();
++  if (srv) await srv.close();
++});
++
++const shopIds = async () => (await (await fetch(`${srv.base}/api/products`)).json()).products.map((p) => p.id);
++const show = () => fetch(`${srv.base}/api/admin/catalog/metalcalligraphy`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ status: 'live' }) });
++const report = (page) => page.evaluate(() => { const r = window.POD_METAL_EDITOR.report; return r && { pieces: r.pieces, thin: r.thin.length, narrow: r.narrow.length, covered: r.covered, empty: r.empty }; });
++async function ready(page) {
++  await page.waitForFunction(() => window.POD_METAL_EDITOR && window.POD_METAL_EDITOR.report, null, { timeout: 30000 });
++  await page.waitForTimeout(800);
++}
++
++test('a hidden draft: not in the shop until shown', async () => {
++  assert.ok(!(await shopIds()).includes('metalcalligraphy'));
++  assert.ok((await show()).ok);
++  assert.ok((await shopIds()).includes('metalcalligraphy'));
++});
++
++test('the frame in the chosen shape with its 4 holes; another shape, another frame', { timeout: 120000 }, async () => {
++  await show();
++  const ctx = await newContext(browser);
++  try {
++    const page = await openEditor(ctx, srv.base, 'metalcalligraphy', '&library=metal-mashallah');
++    await ready(page);
++    const frame = () => page.evaluate(() => { const f = window.__editor.canvas.getObjects().find((o) => o.name === 'metal:frame'); return f && { d: JSON.stringify(f.path).length, selectable: f.selectable, evented: f.evented, fillRule: f.fillRule }; });
++    const round = await frame();
++    assert.ok(round, 'a frame');
++    assert.deepStrictEqual({ selectable: round.selectable, evented: round.evented, fillRule: round.fillRule }, { selectable: false, evented: false, fillRule: 'evenodd' });
++    assert.strictEqual((await report(page)).covered, 0, 'the 4 hanging holes are open');
++    await page.click('#prod-options [data-opt="shape"][data-choice="rect"]');
++    await page.waitForFunction((d) => { const f = window.__editor.canvas.getObjects().find((o) => o.name === 'metal:frame'); return f && JSON.stringify(f.path).length !== d; }, round.d, { timeout: 15000 });
++    assert.strictEqual(await page.evaluate(() => window.__editor.canvas.getObjects().filter((o) => o.name === 'metal:frame').length), 1, 'one frame');
++    assert.deepStrictEqual(page.errors, []);
++  } finally {
++    await ctx.close();
++  }
++});
++
++test('loose parts are listed, ringed and block the cart; «اربطها بالإطار» joins them and it goes to the cart', { timeout: 240000 }, async () => {
++  await show();
++  const ctx = await newContext(browser);
++  try {
++    const page = await openEditor(ctx, srv.base, 'metalcalligraphy', '&library=metal-family-ar');
++    await ready(page);
++    const before = await report(page);
++    assert.ok(before.pieces > 1, `loose parts: ${before.pieces} pieces`);
++    assert.ok(await page.evaluate(() => window.__editor.canvas.getObjects().some((o) => o.name === 'metal:mark' && o.excludeFromExport)), 'red rings (not printed)');
++    assert.ok((await page.textContent('#check-list')).includes('falls') || (await page.textContent('#check-list')).length > 0);
++    assert.ok((await page.evaluate(() => window.POD_METAL_EDITOR.stops())).length > 0, 'blocked');
++    await page.click('#add-to-cart');
++    await page.waitForTimeout(2500);
++    assert.ok(!/\/cart/.test(page.url()), 'not added while parts would fall out');
++    // One tap joins them (and closes a narrow gap if there is one).
++    await page.click('#metal-panel [data-metal-fix="links"]');
++    await page.waitForFunction(() => window.POD_METAL_EDITOR.report.pieces === 1, null, { timeout: 30000 });
++    if ((await report(page)).narrow) {
++      await page.click('#metal-panel [data-metal-fix="gaps"]');
++      await page.waitForFunction(() => window.POD_METAL_EDITOR.report.narrow.length === 0, null, { timeout: 30000 });
++    }
++    const after = await report(page);
++    assert.deepStrictEqual(after, { pieces: 1, thin: 0, narrow: 0, covered: 0, empty: false });
++    assert.ok(await page.evaluate(() => window.__editor.canvas.getObjects().some((o) => o.name === 'metal:links' && !o.selectable)), 'the links, shown on the design');
++    assert.deepStrictEqual(await page.evaluate(() => window.POD_METAL_EDITOR.stops()), []);
++    await page.click('#add-to-cart');
++    await page.waitForURL(/\/cart/, { timeout: 90000 });
++    const designId = await page.evaluate(() => JSON.parse(localStorage.getItem('pod-cart-v2'))[0].designId);
++    assert.ok(designId);
++    assert.deepStrictEqual(page.errors, []);
++  } finally {
++    await ctx.close();
++  }
++});
++
++test('a verse from the ready designs is locked: not selectable, not editable', { timeout: 120000 }, async () => {
++  await show();
++  const ctx = await newContext(browser);
++  try {
++    const page = await openEditor(ctx, srv.base, 'metalcalligraphy', '&library=metal-bismillah');
++    await ready(page);
++    const texts = await page.evaluate(() => window.__editor.canvas.getObjects().filter((o) => typeof o.text === 'string').map((o) => ({ selectable: o.selectable, evented: o.evented })));
++    assert.strictEqual(texts.length, 2);
++    assert.ok(texts.every((x) => x.selectable === false && x.evented === false));
++    assert.deepStrictEqual(page.errors, []);
++  } finally {
++    await ctx.close();
++  }
++});
++
++test('the product page: standard delivery only; a T-shirt keeps the express line and has no metal panel', { timeout: 90000 }, async () => {
++  await show();
++  const ctx = await newContext(browser);
++  try {
++    const p = await ctx.newPage();
++    await p.goto(`${srv.base}/product?id=metalcalligraphy`, { waitUntil: 'networkidle' });
++    assert.match(await p.textContent('.delivery-note'), /standard delivery only/i);
++    await p.goto(`${srv.base}/product?id=tshirt`, { waitUntil: 'networkidle' });
++    assert.match(await p.textContent('.delivery-note'), /express/i);
++    const page = await openEditor(ctx, srv.base, 'tshirt');
++    await page.waitForTimeout(1500);
++    assert.strictEqual(await page.evaluate(() => window.__editor.canvas.getObjects().some((o) => /^metal:/.test(o.name || ''))), false);
++    assert.strictEqual(await page.evaluate(() => { const m = document.getElementById('metal-panel'); return Boolean(m && !m.hidden); }), false);
++  } finally {
++    await ctx.close();
++  }
++});
++
++test('quick order: every ready design gets its frame and links, the shape chips work, and it goes to the cart with its shape', { timeout: 600000 }, async () => {
++  await show();
++  const { designs } = require('../../src/library-packs/metal-calligraphy');
++  const ctx = await newContext(browser);
++  try {
++    for (const d of designs) {
++      const page = await ctx.newPage();
++      page.errors = [];
++      page.on('pageerror', (e) => page.errors.push(String(e)));
++      await page.goto(`${srv.base}/design?id=${d.id}`, { waitUntil: 'load' });
++      await page.waitForFunction(() => window.__design && window.__design.current && document.getElementById('dp-spin').hidden, null, { timeout: 60000 });
++      const info = () => page.evaluate(() => { const st = window.__design.current.st; return { ok: st.metal && st.metal.ok, pieces: st.metal && st.metal.pieces, frame: st.canvas.getObjects().filter((o) => o.name === 'metal:frame').length, disabled: document.getElementById('dp-add').disabled }; });
++      const first = await info();
++      assert.deepStrictEqual(first, { ok: true, pieces: 1, frame: 1, disabled: false }, `${d.id}: cuttable as one piece`);
++      const before = await page.getAttribute('#dp-img', 'src');
++      await page.click('#dp-layers [data-opt="shape"][data-choice="rect"]');
++      await page.waitForFunction((b) => document.getElementById('dp-img').src !== b && document.getElementById('dp-spin').hidden, before, { timeout: 60000 });
++      assert.strictEqual((await info()).ok, true, `${d.id}: the rectangle too`);
++      if (d.id === 'metal-family-ar') {
++        // (A design with a sample name asks for the customer's own: typed first.)
++        const b2 = await page.getAttribute('#dp-img', 'src');
++        await page.fill('#dp-name-0', 'الشريف');
++        await page.waitForFunction((b) => document.getElementById('dp-img').src !== b && document.getElementById('dp-spin').hidden, b2, { timeout: 60000 });
++        assert.strictEqual((await info()).ok, true, 'with the customer\'s name');
++        let sent = null;
++        await page.route('**/api/designs', async (route) => { sent = JSON.parse(route.request().postData() || '{}'); await route.continue(); });
++        await page.click('#dp-add');
++        await page.waitForURL(/\/cart/, { timeout: 120000 });
++        assert.deepStrictEqual(sent.options, { shape: 'rect' }, 'the shape goes with the order');
++      }
++      assert.deepStrictEqual(page.errors, [], d.id);
++      await page.close();
++    }
++  } finally {
++    await ctx.close();
++  }
++});

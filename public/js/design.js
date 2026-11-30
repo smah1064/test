@@ -165,6 +165,9 @@
   const ML = window.POD_LAYERS;
   const isLayered = (p) => Boolean(ML && p && p.laser && ML.layersOf(p));
   const layered = () => isLayered(state.product);
+  // Metal calligraphy (owner, 30 Nov): its one option, the frame's shape, as chips in the same panel (no layers).
+  const isMetal = (p) => Boolean(p && p.metal && window.POD_METAL_EDITOR);
+  const metal = () => isMetal(state.product);
   const pickId = (v) => (v && typeof v === 'object' ? v.id : v);
   /** The options' starting picks of a product (`fromLink`: the page's own link is read too). */
   function startOptions(product, fromLink) {
@@ -175,7 +178,7 @@
     }
     return out;
   }
-  state.options = isLayered(state.product) ? startOptions(state.product, true) : null;
+  state.options = isLayered(state.product) || isMetal(state.product) ? startOptions(state.product, true) : null;
   /** The layers the design puts something on (the back board always): known from its items, so the price is right at once. */
   const usedLayers = () => ML.usedLayerIds(state.product, [...(design.items || []), ...(design.objects || [])]);
   /** What the chosen options add to one piece of a size (as optionsPrice in src/products.js: a price is a number or { sizeId: n }). */
@@ -213,13 +216,13 @@
     state.options[id] = choice;
     return true;
   }
-  const layerParams = () => (layered() ? Object.entries(state.options).map(([k, v]) => `&opt-${k}=${encodeURIComponent(v)}`).join('') : '');
+  const layerParams = () => (layered() || metal() ? Object.entries(state.options).map(([k, v]) => `&opt-${k}=${encodeURIComponent(v)}`).join('') : '');
   let layersKey = '';
   /** The layer panel: schemes, a swatch line for each layer in use, and the other options (the frame) as chips. */
   function renderLayers() {
     const box = $('dp-layers');
-    box.hidden = !layered();
-    if (!layered()) {
+    box.hidden = !layered() && !metal();
+    if (!layered() && !metal()) {
       box.innerHTML = '';
       layersKey = '';
       return;
@@ -231,8 +234,8 @@
       return;
     }
     layersKey = key;
-    const used = new Set(usedLayers());
-    const rows = [`<p class="dp-layers-title">${esc(t('layers.title'))}</p>`];
+    const used = new Set(layered() ? usedLayers() : []);
+    const rows = layered() ? [`<p class="dp-layers-title">${esc(t('layers.title'))}</p>`] : [];
     const pal = palettes();
     if (pal.length) {
       rows.push(`<div class="dp-layer-row"><div class="dp-layer-label" id="dp-schemes-label">${esc(t('layers.schemes'))}</div><div class="dp-layer-chips" role="group" aria-labelledby="dp-schemes-label">`
@@ -272,7 +275,7 @@
   }
   $('dp-layers').addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (!b || !layered()) return;
+    if (!b || (!layered() && !metal())) return;
     let changed = false;
     if (b.dataset.palette) {
       const p = palettes().find((x) => x.id === b.dataset.palette);
@@ -371,8 +374,8 @@
     drawnNames = namesKey();
     try {
       const lay = layered();
-      const picks = lay ? { ...state.options } : null;
-      const st = await (lay ? POD_RENDER.stage(personal(), product, side, color, size.id, { options: picks }) : POD_RENDER.stage(personal(), product, side, color, size.id));
+      const picks = lay || metal() ? { ...state.options } : null;
+      const st = await (picks ? POD_RENDER.stage(personal(), product, side, color, size.id, { options: picks }) : POD_RENDER.stage(personal(), product, side, color, size.id));
       const entry = {
         side,
         rects: st.R,
@@ -408,6 +411,13 @@
 
       if (old.startsWith('blob:')) URL.revokeObjectURL(old);
       current = { st, entry };
+      // Metal: a design the quick order can't make cuttable (lines too thin, gaps too narrow) goes to the editor.
+      if (metal()) {
+        const blocked = Boolean(st.metal && !st.metal.ok);
+        $('dp-metal').hidden = !blocked;
+        $('dp-add').disabled = blocked;
+        if (blocked) $('dp-metal').innerHTML = `${esc(t('metal.quickBlocked'))} <a href="${esc(editHref())}">${esc(t('metal.quickEdit'))}</a>`;
+      }
       if (samples.length) {
         // A name much longer than the sample is set smaller to fit its place (public/js/templates.js, fitName): said under the box.
         $('dp-names-long').hidden = !st.objects.some((o) => o.nameScale && o.nameScale < 0.7);
@@ -697,7 +707,7 @@
     busy(true, t('busy.preparing'));
     try {
       await POD_RENDER.addToCart({
-        design: personal(), product: state.product, color: state.color, size: state.size, options: layered() ? picksInUse() : undefined,
+        design: personal(), product: state.product, color: state.color, size: state.size, options: layered() ? picksInUse() : metal() ? { ...state.options } : undefined,
         onProgress: (step) => busy(true, t(step === 'upload' ? 'busy.saving' : step === 'finish' ? 'busy.finishing' : 'busy.preparing')),
       });
       location.href = '/cart?added=1';

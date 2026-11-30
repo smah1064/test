@@ -906,6 +906,8 @@
   const solidPaint = (v) => v != null && v !== '' && v !== 'transparent' && v !== 'none' && !(typeof v === 'string' && /^rgba?\([^)]*,\s*0(\.0+)?\s*\)$/.test(v));
   const isTextObj = (x) => x && (x.type === 'i-text' || x.type === 'text' || x.type === 'textbox');
   function laserTone(o, { ink, light = false, bridge = 0, images = true }) {
+    // (The metal calligraphy's red rings on problems are marks, not artwork: public/js/metal-editor.js.)
+    if (o && o.name === 'metal:mark') return;
     const paint = (x) => {
       if (x.type === 'image') {
         if (!images) return;

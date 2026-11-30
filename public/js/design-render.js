@@ -115,8 +115,13 @@
       objects.forEach((o) => window.POD_FX.laserTone(o, { ink, light: POD.luminance(ink) > POD.luminance(color.hex), bridge }));
     }
     objects.forEach((o) => canvas.add(o));
+    // Metal calligraphy (public/js/metal-editor.js): the frame in the chosen shape, and the repairs a quick order makes
+    // with no fix buttons (narrow gaps closed, loose parts joined, small holes filled); `metal.ok` false: the editor.
+    const metal = product.metal && window.POD_METAL_EDITOR
+      ? window.POD_METAL_EDITOR.prepare(canvas, { product, sizeId: sizeId || product.sizes[0].id, shape: opts && opts.options && opts.options.shape, colorId: color.id, area: rects(sized).trim })
+      : null;
     const pics = await background(product, side, color.hex); // the photo sits on the standard print area
-    return { canvas, product, side: sized, color, objects, pics, R: rects(sized) };
+    return { canvas, product, side: sized, color, objects, pics, R: rects(sized), metal };
   }
   /** Draw with or without the product picture, each object clipped to `clip`. */
   function withMode(st, { pictures, clip }, fn) {
@@ -305,6 +310,8 @@
     const sidesBody = {};
     for (const side of printSides) {
       const st = await stage(design, product, side, color, size.id, { options });
+      // (Metal: never into the cart when the cut would fail; the page says so before, this is the last word.)
+      if (st.metal && !st.metal.ok) throw Object.assign(new Error(POD.t('metal.quickBlocked')), { code: 'metalNotReady' });
       onProgress('render');
       // (Uploaded designs: the full-size original goes into the print, not the screen copy.)
       if (window.POD_DESIGN.usePrintSources) await window.POD_DESIGN.usePrintSources(st.canvas);
