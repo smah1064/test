@@ -88,6 +88,8 @@ test('a T-shirt split in two parts and two steps: sent job by job, steps in orde
   const nour = (await admin('/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344' })).json;
   const amal = (await admin('/api/admin/houses', 'POST', { name: 'ورشة الأمل', whatsapp: '01112223355' })).json;
   assert.strictEqual((await admin(`/api/admin/houses/${nour.id}/prices`, 'PUT', { prices: [{ productId: 'tshirt', sizeId: null, first: 40 }] })).status, 200);
+  // The workshop's own price for embroidery, beside its price for any method (Management: prices per step).
+  assert.strictEqual((await admin(`/api/admin/houses/${amal.id}/prices`, 'PUT', { prices: [{ productId: 'tshirt', sizeId: null, first: 30 }, { productId: 'tshirt', sizeId: null, process: 'embroidery', first: 55 }] })).status, 200);
   const order = await shirtOrder();
   const itemId = order.items[0].id;
   const url = (p, job) => `/api/admin/items/${itemId}/${p}${job ? `?job=${encodeURIComponent(job)}` : ''}`;
@@ -161,6 +163,8 @@ test('a T-shirt split in two parts and two steps: sent job by job, steps in orde
   assert.strictEqual((await send('s2:B', amal.id, { needsSample: true })).status, 200);
   list = (await admin('/api/admin/house-jobs')).json;
   assert.deepStrictEqual(list.jobs.map((j) => j.jobId).sort(), ['s2:A', 's2:B']);
+  // Each part of the embroidery step at the embroidery price: 3 + 2 pieces at 55.
+  assert.strictEqual((await admin(`/api/admin/parties/h-${amal.id}`)).json.summary.balance, 275);
   assert.strictEqual((await admin(url('house-back', 's2:B'), 'POST', {})).json.code, 'sampleFirst');
   assert.strictEqual((await admin(url('house-sample', 's2:B'), 'POST', await photo(), 'image/jpeg')).status, 200);
   assert.strictEqual((await admin(url('house-sample-check', 's2:B'), 'POST', { ok: true })).status, 200);
