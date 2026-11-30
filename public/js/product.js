@@ -206,8 +206,10 @@
     const edit = $('pp-edit-this');
     edit.hidden = !d;
     if (d) {
-      const c = product.colors.find((x) => x.id === d.color && colorOk(x)) || color;
-      edit.href = `/editor?library=${encodeURIComponent(d.id)}&product=${encodeURIComponent(product.id)}&color=${encodeURIComponent(c.id)}`;
+      // A finish the customer picked here wins over the design's own (navy picked, the editor opened the sage lantern:
+      // QA #99, L-2). Nothing picked: the design's own, as before.
+      const c = picked ? color : product.colors.find((x) => x.id === d.color && colorOk(x)) || color;
+      edit.href = `/editor?library=${encodeURIComponent(d.id)}&${q(c)}${pickQ()}`;
       edit.textContent = t('pp.editThis');
     }
     $('pp-gallery').hidden = views.length < 2;
@@ -221,6 +223,9 @@
     renderPicture();
   });
   const q = (c = color) => `product=${encodeURIComponent(product.id)}&color=${encodeURIComponent(c.id)}`;
+  // For a ready design's link to the editor: a finish picked on this page is the customer's choice (`pick=1`), so the
+  // editor opens it even over an older draft of that design left in another finish (QA #99, L-2).
+  const pickQ = () => (picked ? '&pick=1' : '');
   function renderInfo() {
     document.title = `${tr(product.name)} · ${t('brand')}`;
     $('pp-name').textContent = tr(product.name);
@@ -370,9 +375,9 @@
         <div class="body">
           <h3 dir="auto">${esc(tr(d.name))}</h3>
           <div class="pp-actions">${hasFields(d)
-    ? `<a class="btn btn-sm btn-primary" href="/editor?library=${encodeURIComponent(d.id)}&${q(colorFor(d))}">${esc(t('pp.fillIn'))}</a>`
+    ? `<a class="btn btn-sm btn-primary" href="/editor?library=${encodeURIComponent(d.id)}&${q(colorFor(d))}${pickQ()}">${esc(t('pp.fillIn'))}</a>`
     : `<a class="btn btn-sm btn-primary" href="/design?id=${encodeURIComponent(d.id)}&${q(colorFor(d))}">${esc(t('pp.order'))}</a>
-            <a class="btn btn-sm" href="/editor?library=${encodeURIComponent(d.id)}&${q(colorFor(d))}">✏️ ${esc(t('pp.edit'))}</a>`}
+            <a class="btn btn-sm" href="/editor?library=${encodeURIComponent(d.id)}&${q(colorFor(d))}${pickQ()}">✏️ ${esc(t('pp.edit'))}</a>`}
           </div>
         </div>
       </div>`).join('') || `<p class="muted">${esc(t('designs.empty'))}</p>`;
