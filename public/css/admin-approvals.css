@@ -1,0 +1,61 @@
+/*
+ * Admin → Approvals / My requests, the approved redesign (QA #67, stage 5): drawn by js/admin-approvals.js.
+ * The shared parts (toolbar, chips, cards, tags, notes, the empty state, the question's dialog) come from
+ * admin-shell.css and admin-orders.css; here only what this screen adds. Loaded after them.
+ */
+.apv-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; line-height: 1.6; max-width: 100ch; text-wrap: pretty; }
+.apv-toolbar { margin-bottom: 14px; }
+.apv-loading { margin: 0; }
+.apv-load-error { margin: 0 0 12px; }
+
+.apv-list { display: grid; gap: 12px; }
+.apv-card { display: grid; gap: 10px; min-width: 0; }
+.apv-card, .apv-card * { overflow-wrap: anywhere; min-width: 0; }
+/* (decided ones step back a little, the waiting ones are the work) */
+.apv-card.apv-approved, .apv-card.apv-rejected, .apv-card.apv-cancelled { background: #fafbfc; }
+
+.apv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14.5px; }
+.apv-head .na-tag { overflow-wrap: normal; }
+.apv-role { color: var(--ink-2); font-size: 13.5px; }
+.apv-when { margin-inline-start: auto; color: var(--ink-2); font-size: 13.5px; }
+
+.apv-body { display: grid; gap: 8px; }
+.apv-body > * { margin: 0; }
+.apv-sum { font-size: 16px; font-weight: 700; line-height: 1.55; }
+.apv-ord { white-space: nowrap; }
+.apv-dl { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 14.5px; line-height: 1.6; }
+.apv-dl div { display: flex; gap: 6px; }
+.apv-dl dt { color: var(--ink-2); flex: 0 0 auto; }
+.apv-dl dd { margin: 0; font-weight: 600; }
+.apv-old { font-weight: 400; color: var(--ink-2); }
+.apv-details { padding: 8px 10px; border-radius: 8px; background: #f7f8fb; white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
+.apv-card .na-note { line-height: 1.7; }
+.apv-decided, .apv-detail { color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+
+/* A photo that waits: small, a tap makes it bigger. Pictures of the designs a request publishes. */
+.apv-thumb-btn { display: block; justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; cursor: zoom-in; max-width: 100%; }
+.apv-thumb { display: block; max-width: min(260px, 100%); max-height: 260px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+.apv-thumb-btn.big { cursor: zoom-out; }
+.apv-thumb-btn.big .apv-thumb { max-width: 100%; max-height: none; }
+.apv-pics { display: flex; flex-wrap: wrap; gap: 8px; }
+.apv-pic { margin: 0; width: 96px; }
+.apv-pic img { display: block; width: 96px; height: 96px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+.apv-pic figcaption { font-size: 12px; line-height: 1.3; margin-top: 3px; }
+
+/* One line: the note, then the two answers. */
+.apv-decide { display: flex; gap: 8px; align-items: center; }
+.apv-decide input { flex: 1 1 auto; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 15px; }
+.apv-decide .btn { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+.apv-decide .btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.apv-acts { display: flex; }
+.apv-acts .btn { min-height: 36px; }
+.apv-msg { margin: 0; font-weight: 600; }
+
+@media (max-width: 999px) {
+  .apv-lead { font-size: 14.5px; }
+  .apv-when { flex-basis: 100%; margin: 0; }
+  .apv-decide { flex-wrap: wrap; }
+  .apv-decide input { flex-basis: 100%; }
+  .apv-decide .btn { flex: 1 1 0; }
+  .apv-acts .btn { min-height: 44px; }
+}
