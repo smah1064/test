@@ -17,6 +17,8 @@
  *   packFiles(productId)                        [{ name, file }]: the drawings that go in the pack
  *   packReadme(productId, { color, order })     the README text
  *   lanternPackZip(productId, { color, order, extras }) -> Buffer   the ZIP (deflated; UTF-8 names)
+ *   (A metal product, `product.metal`: hasPack is true, orderPackZip makes src/metal-pack.js' job pack, lanternPackZip
+ *   its test-cut sheet.)
  *   orderPackZip(productId, { png, widthMm, heightMm, color, order }) -> Promise<Buffer>
  *       the pack for one order: the drawings plus the customer's name made from the order's print PNG (the plaque's
  *       name area) in three forms: <order>-name-laser.svg (LightBurn, engraving image), <order>-name.svg and
@@ -52,9 +54,11 @@ function packFiles(productId) {
   ].filter(exists);
   return names.map((name) => ({ name, file: path.join(DIR, name) }));
 }
+// (Metal wall art, src/metal-pack.js, rides on the same admin routes: loaded only when asked, it needs no files here.)
+const isMetal = (productId) => require('./metal-pack').hasMetalPack(productId);
 const hasPack = (productId) => {
   const files = packFiles(productId);
-  return Boolean(files && files.some((f) => f.name.endsWith('-body.dxf')));
+  return Boolean(files && files.some((f) => f.name.endsWith('-body.dxf'))) || isMetal(productId);
 };
 
 const WHAT = {
@@ -213,6 +217,7 @@ function zip(entries) {
  * must not clash with the drawings'. `color`, `order`: see packReadme.
  */
 function lanternPackZip(productId, { color = null, order = null, extras = [] } = {}) {
+  if (!model(productId) && isMetal(productId)) return require('./metal-pack').testCutZip(); // (the product-level pack of a metal product: the test cut)
   const files = packFiles(productId);
   if (!files || !hasPack(productId)) return null;
   const taken = new Set(files.map((f) => f.name).concat('README.txt'));
@@ -234,6 +239,7 @@ function lanternPackZip(productId, { color = null, order = null, extras = [] } =
  */
 async function orderPackZip(productId, { png, widthMm, heightMm, color = null, order = null } = {}) {
   if (!hasPack(productId)) return null;
+  if (!model(productId) && isMetal(productId)) return require('./metal-pack').orderPackZip({ png, widthMm, heightMm, color, order, productId });
   if (!Buffer.isBuffer(png)) throw new Error('lantern pack: the order needs its print PNG');
   const laser = require('./laser'); // (sharp and the tracer: loaded only for an order's pack)
   // (More than one lantern in the order: each one's name files carry its piece number, "POD-1016-2-name.dxf", so two
@@ -252,4 +258,4 @@ async function orderPackZip(productId, { png, widthMm, heightMm, color = null, o
   });
 }
 
-module.exports = { hasPack, packFiles, packReadme, lanternPackZip, orderPackZip };
+module.exports = { hasPack, packFiles, packReadme, lanternPackZip, orderPackZip, zip };
