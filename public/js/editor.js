@@ -791,6 +791,29 @@
     setZoom((st.zoom * want) / now);
     centerOnPrint();
   }
+  const isLantern = () => Boolean(st.product && st.product.model && st.product.model.type === 'lantern');
+  /**
+   * A lantern on a phone: the plaque close up while something on it is chosen (QA #99, L-3). The whole lantern shows
+   * when it opens, so the name was about 12 px tall and its handles covered the plaque. Chosen, the view goes to the
+   * plaque (the whole lantern stays in the corner picture); with nothing chosen it goes back to the whole lantern.
+   * A zoom the customer set themselves is left alone, and so are the views that set their own (an open sheet, the
+   * preview, the files being made).
+   */
+  let fingerDown = false;
+  function syncPlaque() {
+    if (!MOBILE.matches || !isLantern()) { st.closeUp = null; return; }
+    if (st.sheet || st.preview || st.exporting || fingerDown) return;
+    const ours = Boolean(st.closeUp) && Math.abs(st.zoom - st.closeUp) < 0.01;
+    if (!ours) st.closeUp = null;
+    const chosen = Boolean(canvas.getActiveObject());
+    if (chosen && !ours && st.zoom <= 1.01) {
+      zoomToPrint();
+      st.closeUp = st.zoom > 1.01 ? st.zoom : null;
+    } else if (!chosen && ours) {
+      st.closeUp = null;
+      setZoom(1);
+    }
+  }
   /**
    * A print area that is small on screen: start a little closer to it, but
    * not so close that the product round it is lost (at most 3x: the corner
@@ -799,7 +822,7 @@
   function autoFocusPrint() {
     // (A lantern opens showing the whole lantern: its plaque is small on purpose, and a 300% zoom onto it hid the
     // lantern it is on. CNC & Laser chat, 29 Nov: #85.)
-    if (st.product && st.product.model && st.product.model.type === 'lantern') return;
+    if (isLantern()) return;
     const stage = $('stage');
     const a = area();
     const vt = canvas.viewportTransform;
@@ -1082,6 +1105,9 @@
     const fan = s.fan && s.fan.r1 > 0 && s.fan.r2 > 0 ? Math.round((1 - s.fan.r2 / s.fan.r1) * 100) : 0;
     let label = fan && !stitched ? t('printAreaFan', { ...dims, pct: POD.num(fan) }) : t(stitched ? 'embArea' : 'printArea', dims);
     if (ctx.measureText(label).width > a.w + 30 * px) label = t('printAreaShort', dims);
+    // (A lantern's plaque seen from far, on a phone: even the short label ran over the plaque's rim. It shows again
+    // close up. QA #99.)
+    if (isLantern() && ctx.measureText(label).width > a.w) label = '';
     const rtl = POD.lang === 'ar';
     ctx.textAlign = rtl ? 'right' : 'left';
     ctx.direction = rtl ? 'rtl' : 'ltr';
@@ -1603,10 +1629,15 @@
     st.openSheetOnSelect = false;
     st.typeOnAdd = false;
     renderFloatBar();
+    syncPlaque();
   }));
+  // (The view moves once the finger is up: moved under a finger still down, the element jumped with it.)
+  canvas.on('mouse:down:before', () => { fingerDown = true; });
+  canvas.on('mouse:up', () => { fingerDown = false; syncPlaque(); });
   let lastCleared = null;
   canvas.on('selection:cleared', (e) => {
     if (st.reselecting) return;
+    syncPlaque();
     lastCleared = { objs: e.deselected || [], at: Date.now(), sheet: st.sheet };
     if (crop) {
       canvas.setActiveObject(crop.cropper);
@@ -2831,8 +2862,11 @@
     if (typeof renderElBar === 'function') renderElBar();
     document.querySelectorAll('[data-sheet]').forEach((b) => b.classList.toggle('open', b.dataset.sheet === mode));
     syncSheetTitle();
+    // (A lantern's plaque close-up is for the whole screen: the sheet's own view of the design area takes over, QA #99.)
+    if (mode && st.closeUp) { if (Math.abs(st.zoom - st.closeUp) < 0.01) st.zoom = 1; st.closeUp = null; }
     requestAnimationFrame(() => {
       fit();
+      if (!mode) syncPlaque();
       // Switched to Embroidery (or back) with the Product sheet open: the zoom was worked out for the small design area
       // above the sheet; with the sheet closed, it is zoomed to the print area again (QA 26 Nov: a phone showed the
       // whole polo with a 1 cm embroidery box).
