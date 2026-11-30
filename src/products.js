@@ -3379,6 +3379,60 @@ PRODUCTS.push(
   },
 );
 
+// ---------- Ayat al-Kursi metal wall art (owner, 30 Nov 2026, via the CNC & Laser chat) ----------
+// A DRAFT (`status: 'hidden'`) until the owner shows it. Ayat al-Kursi (al-Baqarah 2:255) in Arabic calligraphy, laser
+// cut from 2 mm steel sheet in one open piece (two pieces for the two-tone finishes: the centre medallion and the
+// ring), in the traditional teardrop layout: «الله» rising above a round medallion holding «لا إله إلا هو الحي القيوم»,
+// the rest of the verse round it. Hung on spacers, a little off the wall. The owner's laser workshop cuts metal sheet.
+// Still to come before it is shown:
+//   - the artwork: our own, from a calligrapher or a cut-ready file bought with a licence to sell products made from
+//     it (never a competitor's drawing or photos), checked letter by letter against the verse by someone who reads
+//     the Quran, and drawn so every letter, dot and mark touches the rest (or it falls out when cut);
+//   - the workshop's quote (material, finishes, thinnest line it can cut in 2 mm, price per size): the prices and the
+//     finishes below are the shop's proposals until then (changed in admin → Prices);
+//   - a product photo (Creative Claw, with the owner's OK for the credits) and the workshop files per size.
+// Sold as it is (`blank: true`: no editor; the product page has the size, the finish and "Add to cart").
+PRODUCTS.push({
+  id: 'ayatalkursi',
+  category: 'laser',
+  status: 'hidden',
+  name: t('Ayat al-Kursi Metal Wall Art', 'لوحة آية الكرسي معدن'),
+  description: t('Ayat al-Kursi in Arabic calligraphy, laser cut from 2 mm steel: «Allah» rising above a round medallion, the rest of the verse around it. In mirror silver, gold or black, or in two tones. Hung on spacers a little off the wall, so it casts a soft shadow. For the living room, the entrance or a new home.',
+    'آية الكرسي بالخط العربي، مقصوصة ليزر من صاج 2 مم: لفظ الجلالة فوق دائرة في النص، وباقي الآية حواليها. فضي مراية أو دهبي أو أسود، أو لونين. بتتعلق على فواصل بعيد شوية عن الحيطة فبيبان ليها ظل خفيف. للصالون أو المدخل أو بيت جديد.'),
+  basePrice: 4500,
+  blank: true,
+  // (Its own words on the product page, in place of the plain glasses' "sold plain, without printing".)
+  blankNote: t('Made to order by our laser workshop: please allow a few extra days.', 'بتتعمل مخصوص في ورشة الليزر بتاعتنا: محتاجة كام يوم زيادة.'),
+  colorLabel: t('Finish', 'التشطيب'),
+  colors: [
+    { id: 'silver', name: t('Mirror silver', 'فضي مراية'), hex: '#c9ccd1' },
+    { id: 'gold', name: t('Gold', 'دهبي'), hex: '#c9a24a' },
+    { id: 'black', name: t('Black', 'أسود'), hex: '#232326' },
+    { id: 'goldsilver', name: t('Gold centre, silver ring', 'النص دهبي والإطار فضي'), hex: '#d8c08a' },
+    { id: 'silvergold', name: t('Silver centre, gold ring', 'النص فضي والإطار دهبي'), hex: '#b9b3a0' },
+    { id: 'goldblack', name: t('Gold centre, black ring', 'النص دهبي والإطار أسود'), hex: '#7a6630' },
+  ],
+  sizes: [
+    { id: '63', label: t('49 × 63 cm', '49 × 63 سم'), surcharge: 0 },
+    { id: '90', label: t('70 × 90 cm', '70 × 90 سم'), surcharge: 3000 },
+    { id: '115', label: t('90 × 115 cm', '90 × 115 سم'), surcharge: 6500 },
+  ],
+  // (Its picture until the photo: the layout's outline only, no lettering; a 500 × 600 view, the piece 49 × 63.)
+  sides: [{
+    id: 'front',
+    name: t('Front', 'الوش'),
+    svg: sv('<rect width="500" height="600" fill="#2a2b30"/>'
+      + '<g fill="none" stroke="{{C}}" stroke-linecap="round">'
+      + '<circle cx="250" cy="370" r="175" stroke-width="10"/><circle cx="250" cy="370" r="112" stroke-width="7"/>'
+      + '<path d="M250 70 L262 200 Q300 205 312 240 Q330 210 340 250 M250 70 L238 200 Q200 205 188 240 Q170 210 160 250" stroke-width="9"/>'
+      + [-60, -30, 0, 30, 60].map((d) => `<path d="M${250 + d} 300 V440" stroke-width="7"/>`).join('')
+      + '</g>'
+      + '<g fill="none" stroke="{{C}}" stroke-width="3" opacity=".7">' + Array.from({ length: 30 }, (_, i) => { const a = (Math.PI / 180) * (-60 + i * 10); return `<path d="M${(250 + 128 * Math.cos(a)).toFixed(1)} ${(370 + 128 * Math.sin(a)).toFixed(1)} L${(250 + 160 * Math.cos(a)).toFixed(1)} ${(370 + 160 * Math.sin(a)).toFixed(1)}"/>`; }).join('') + '</g>'),
+    printArea: { x: 75, y: 70, w: 350, h: 475 },
+    printWidthIn: cmIn(49),
+  }],
+});
+
 // ---------- UV DTF cup wraps and the plain glasses they go on (owner, 28 Nov 2026) ----------
 // The owner sells the printed UV DTF wrap (a decal on clear film, no background, stuck on cold) and the plain
 // glasses separately. Each wrap size is its own product, because each glass has its own shape and the editor
@@ -3663,6 +3717,8 @@ const PRODUCTION = {
   // (No 3D file yet for the two new lanterns: `no3d` keeps the 3D tab off, so nothing reads `lantern.data`.)
   mashrabiyalantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true } },
   mihrablantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true } },
+  // Ayat al-Kursi metal wall art (30 Nov 2026): laser cut from steel sheet, sold as it is (no 3D).
+  ayatalkursi: { process: 'lasercut', safeIn: 0, bleedIn: 0, model: { type: 'block', depthIn: 0.08, radiusIn: 0, material: 'laser', no3d: true } },
   // UV DTF cup wraps (clear film, cut to each glass) and the plain glasses they go on: turned from each glass's profile.
   uvwrap16: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can16) },
   uvwrap20: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can20) },

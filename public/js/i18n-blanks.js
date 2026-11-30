@@ -2,6 +2,7 @@
  * product page (public/js/product.js). English, Arabic. */
 Object.assign(window.POD_STRINGS, {
   'blank.qty': ['How many?', 'العدد'],
+  'blank.size': ['Size', 'المقاس'],
   'blank.add': ['Add to cart', 'ضيف للسلة'],
   'blank.adding': ['Adding…', 'بنضيف…'],
   'blank.plain': ['Sold plain, without printing.', 'بتتباع سادة، من غير طباعة.'],

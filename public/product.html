@@ -91,8 +91,12 @@
           </div>
           <!-- Plain products sold without printing (product.blank): straight to the cart, no editor -->
           <div class="card pp-blank" id="pp-blank" hidden>
-            <p class="muted small" data-i18n="blank.plain"></p>
+            <p class="muted small" id="pp-blank-note" data-i18n="blank.plain"></p>
             <div class="pp-blank-row">
+              <!-- (More than one size: chosen here. Ayat al-Kursi wall art, 30 Nov.) -->
+              <label class="pp-blank-qty" id="pp-blank-size-box" hidden><span data-i18n="blank.size"></span>
+                <select id="pp-blank-size"></select>
+              </label>
               <label class="pp-blank-qty"><span data-i18n="blank.qty"></span>
                 <select id="pp-blank-qty"></select>
               </label>
