@@ -6074,19 +6074,27 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return {};
     }
   }
+  /**
+   * A saved design's key: its product's id (the first one of that product, as before), or «<product>~<slot>» for each
+   * more one: a customer can keep several designs of the same product (#109, Management 30 Nov: a second mug design
+   * silently replaced the first). Files and the list are by key.
+   */
+  const DRAFT_KEY = /^([a-z0-9-]{1,40})(?:~([a-z0-9]{6,12}))?$/;
   const draftProduct = (req) => {
-    const product = getProduct(req.params.productId);
+    const m = DRAFT_KEY.exec(String(req.params.productId || ''));
+    const product = m && getProduct(m[1]);
     if (!product || product.kind === 'book') throw new HttpError(404, 'notFound');
-    return product;
+    return Object.assign(Object.create(product), { draftKey: m[0] });
   };
+  const keyProduct = (key) => String(key).split('~')[0];
   app.get('/api/account/drafts', (req, res) => {
     const me = signedIn(req);
     const idx = draftIndex(me);
     res.set('Cache-Control', 'private, no-store');
     const drafts = Object.entries(idx)
-      .filter(([pid]) => getProduct(pid))
+      .filter(([key]) => DRAFT_KEY.test(key) && getProduct(keyProduct(key)))
       .sort((a, b) => String(b[1].savedAt).localeCompare(String(a[1].savedAt)))
-      .map(([pid, m]) => ({ productId: pid, productName: getProduct(pid).name, colorId: m.colorId, sizeId: m.sizeId, savedAt: m.savedAt, previewUrl: m.preview ? `/api/account/drafts/${pid}/preview.png?v=${encodeURIComponent(m.savedAt)}` : null }));
+      .map(([key, m]) => ({ key, productId: keyProduct(key), productName: getProduct(keyProduct(key)).name, colorId: m.colorId, sizeId: m.sizeId, savedAt: m.savedAt, previewUrl: m.preview ? `/api/account/drafts/${key}/preview.png?v=${encodeURIComponent(m.savedAt)}` : null }));
     res.json({ drafts });
   });
   app.get('/api/account/drafts/:productId', (req, res) => {
@@ -6096,7 +6104,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Which customer this is (the browser keeps drafts per customer on shared computers).
     res.set('X-Account', me.id);
     const product = draftProduct(req);
-    const file = path.join(draftDir(me), `${product.id}.json`);
+    const file = path.join(draftDir(me), `${product.draftKey}.json`);
     res.set('Cache-Control', 'private, no-store');
     // No draft: an empty answer (not an error the browser logs on every page).
     if (!fs.existsSync(file)) return res.status(204).end();
@@ -6105,7 +6113,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.get('/api/account/drafts/:productId/preview.png', (req, res) => {
     const me = signedIn(req);
     const product = draftProduct(req);
-    const file = path.join(draftDir(me), `${product.id}.png`);
+    const file = path.join(draftDir(me), `${product.draftKey}.png`);
     if (!fs.existsSync(file)) throw new HttpError(404, 'notFound');
     res.set('Cache-Control', 'private, max-age=60, no-transform');
     res.type('png').send(fs.readFileSync(file));
@@ -6130,24 +6138,25 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const png = Buffer.from(m[1], 'base64');
       if (png.length < 3 * 1024 * 1024 && png.subarray(0, 8).equals(PNG_SIGNATURE)) preview = png;
     }
-    const draft = { ...b, productId: product.id, savedAt };
+    const key = product.draftKey;
+    const draft = { ...b, productId: product.id, key, savedAt };
     delete draft.previewDataUrl;
-    writeFileAtomic(path.join(dir, `${product.id}.json`), JSON.stringify(draft));
-    if (preview) writeFileAtomic(path.join(dir, `${product.id}.png`), preview);
-    else fs.rmSync(path.join(dir, `${product.id}.png`), { force: true });
+    writeFileAtomic(path.join(dir, `${key}.json`), JSON.stringify(draft));
+    if (preview) writeFileAtomic(path.join(dir, `${key}.png`), preview);
+    else fs.rmSync(path.join(dir, `${key}.png`), { force: true });
     // (The list of saved designs is read, changed and written while no other copy of the app writes it: 20 saved
     // as 10 pairs at once showed 17. Tester 2, 26 Nov.)
     store.exclusive(() => {
       const idx = draftIndex(me);
       const id40 = (v) => (typeof v === 'string' ? v.slice(0, 40) : '');
-      idx[product.id] = { savedAt, colorId: id40(b.colorId), sizeId: id40(b.sizeId), preview: Boolean(preview) };
+      idx[key] = { savedAt, colorId: id40(b.colorId), sizeId: id40(b.sizeId), preview: Boolean(preview) };
       // Keep the newest drafts only, and none older than DRAFT_DAYS.
       const cutoff = new Date(Date.now() - DRAFT_DAYS * 86400e3).toISOString();
       const sorted = Object.entries(idx).sort((x, y) => String(y[1].savedAt).localeCompare(String(x[1].savedAt)));
       const old = [...sorted.slice(MAX_DRAFTS), ...sorted.slice(0, MAX_DRAFTS).filter(([, m]) => String(m.savedAt) < cutoff)];
-      for (const [pid] of old) {
-        delete idx[pid];
-        for (const ext of ['json', 'png']) fs.rmSync(path.join(dir, `${pid}.${ext}`), { force: true });
+      for (const [k] of old) {
+        delete idx[k];
+        if (DRAFT_KEY.test(k)) for (const ext of ['json', 'png']) fs.rmSync(path.join(dir, `${k}.${ext}`), { force: true });
       }
       writeFileAtomic(path.join(dir, 'index.json'), JSON.stringify(idx));
     });
@@ -6159,13 +6168,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const dir = draftDir(me);
     store.exclusive(() => {
       const idx = draftIndex(me);
-      if (idx[product.id]) {
-        delete idx[product.id];
+      if (idx[product.draftKey]) {
+        delete idx[product.draftKey];
         fs.mkdirSync(dir, { recursive: true });
         writeFileAtomic(path.join(dir, 'index.json'), JSON.stringify(idx));
       }
     });
-    for (const ext of ['json', 'png']) fs.rmSync(path.join(dir, `${product.id}.${ext}`), { force: true });
+    for (const ext of ['json', 'png']) fs.rmSync(path.join(dir, `${product.draftKey}.${ext}`), { force: true });
     res.status(204).end();
   });
 

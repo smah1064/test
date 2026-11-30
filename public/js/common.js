@@ -1066,7 +1066,8 @@
       set: async (productId, draft) => {
         await identify();
         if (who === null || owner() !== (who || '')) return false;
-        return run('readwrite', (s) => s.put({ ...draft, owner: who || undefined }, productId)).then(() => true).catch(() => false);
+        // (Its key kept in it: a product can have several saved designs, «<product>~<slot>». #109.)
+        return run('readwrite', (s) => s.put({ ...draft, key: productId, owner: who || undefined }, productId)).then(() => true).catch(() => false);
       },
       remove: (productId) => run('readwrite', (s) => s.delete(productId)).catch(() => null),
       all: async () => { await identify(); return (await raw.all()).filter(mine); },
@@ -1192,16 +1193,19 @@
       async list() {
         const has = (d) => d && d.designs && Object.values(d.designs).some((objs) => Array.isArray(objs) && objs.length);
         const map = new Map();
+        // (Each saved design by its key: several of the same product are separate cards. #109.)
         for (const d of await local.all()) {
-          if (d && d.productId && has(d)) map.set(d.productId, { productId: d.productId, colorId: d.colorId, sizeId: d.sizeId, savedAt: d.savedAt || '', preview: d.preview instanceof Blob ? d.preview : null });
+          const key = (d && (d.key || d.productId)) || '';
+          if (d && d.productId && has(d)) map.set(key, { key, productId: d.productId, colorId: d.colorId, sizeId: d.sizeId, savedAt: d.savedAt || '', preview: d.preview instanceof Blob ? d.preview : null });
         }
         if (await identify()) {
           try {
             const res = await fetch('/api/account/drafts', { credentials: 'same-origin', signal: withTimeout(8000) });
             const body = res.ok ? await res.json() : null;
             for (const a of (body && body.drafts) || []) {
-              const m = map.get(a.productId);
-              if (!m || String(a.savedAt || '') > String(m.savedAt || '')) map.set(a.productId, { productId: a.productId, colorId: a.colorId, sizeId: a.sizeId, savedAt: a.savedAt || '', previewUrl: a.previewUrl || null, preview: (m && m.preview) || null });
+              const key = a.key || a.productId;
+              const m = map.get(key);
+              if (!m || String(a.savedAt || '') > String(m.savedAt || '')) map.set(key, { key, productId: a.productId, colorId: a.colorId, sizeId: a.sizeId, savedAt: a.savedAt || '', previewUrl: a.previewUrl || null, preview: (m && m.preview) || null });
             }
           } catch (e) { /* offline: this browser's only */ }
         }

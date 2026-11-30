@@ -310,7 +310,18 @@
   // The ready-made design this draft started from (kept in the draft), so opening that design
   // again brings back the customer's own version instead of the original.
   st.libraryId = null;
-  let draft = draftMode ? await POD.drafts.get(st.product.id) : null;
+  // Which saved design this is (#109, Management 30 Nov: a second mug design silently replaced the first): the
+  // product's own slot (its id) as before, or the one asked for («?draft=<product>~<slot>», from «تصميماتي المحفوظة»).
+  // A second design of the same product opened here gets a slot of its own once it is changed (newDraftSlot).
+  const askedKey = params.get('draft');
+  let draftKey = askedKey && new RegExp(`^${st.product.id.replace(/[^a-z0-9-]/g, '')}~[a-z0-9]{6,12}$`).test(askedKey) ? askedKey : st.product.id;
+  function newDraftSlot() {
+    const slot = Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('') + Date.now().toString(36).slice(-3);
+    draftKey = `${st.product.id}~${slot}`;
+    // (A reload goes on with this design, not the one it would have replaced.)
+    try { const u = new URL(location.href); u.searchParams.set('draft', draftKey); history.replaceState(history.state, '', u); } catch (e) { /* not on a page */ }
+  }
+  let draft = draftMode ? await POD.drafts.get(draftKey) : null;
   // The customer's own saved design for this product, kept while something else opens here (a shared design,
   // another ready design): it is replaced only once that one is changed, never just by looking (QA 25 Nov).
   let heldDraft = null;
@@ -322,12 +333,12 @@
   // used when it is newer than the saved draft and belongs to the same customer.
   if (draftMode && !fromShare) {
     try {
-      const raw = localStorage.getItem('pod-rescue:' + st.product.id);
+      const raw = localStorage.getItem('pod-rescue:' + draftKey);
       const r = raw && JSON.parse(raw);
       let me = '';
       try { const v = localStorage.getItem('pod-acct'); me = v && v !== '1' ? v : ''; } catch (e) { /* private mode */ }
       if (r && r.designs && r.acct === me && (!draft || !(Date.parse(draft.savedAt) >= r.at))) draft = { ...r, savedAt: new Date(r.at).toISOString() };
-      else if (r) localStorage.removeItem('pod-rescue:' + st.product.id);
+      else if (r) localStorage.removeItem('pod-rescue:' + draftKey);
     } catch (e) { /* unreadable: ignored */ }
   }
   if (!(draft && draft.designs && Object.values(draft.designs).some((o) => o && o.length))) draft = null;
@@ -1376,8 +1387,8 @@
       clearTimeout(draftTimer);
       draftTimer = null;
       await draftSaving.catch(() => null);
-      await POD.drafts.remove(st.product.id);
-      try { localStorage.removeItem('pod-rescue:' + st.product.id); } catch (err) { /* private mode */ }
+      await POD.drafts.remove(draftKey);
+      try { localStorage.removeItem('pod-rescue:' + draftKey); } catch (err) { /* private mode */ }
       // The same product, colour and size, empty: not the ready-made design, shared design or cart item it came from.
       const u = new URL(location.href);
       for (const k of ['cart', 'library', 'share', 'design', 'revise', 'k', 'rt', 'name']) u.searchParams.delete(k);
@@ -5181,8 +5192,16 @@
     // called "back"), else the first with the design on it.
     const keepSide = prev.sides.length > 1;
     st.side = wasEmb && next.embroidery ? EMB : (keepSide && next.sides.find((s) => s.id === hostOf(st.side))?.id) || next.sides.find((s) => (mapped[s.id] || []).length)?.id || next.sides[0].id;
+    // The design now saves as the new product's (#109): in its own slot when that product already has a saved design,
+    // so switching never writes over it.
+    draftKey = next.id;
+    if (draftMode) {
+      const there = await Promise.race([POD.drafts.get(next.id).catch(() => null), new Promise((r) => setTimeout(() => r(null), 3000))]);
+      if (there && there.designs && Object.values(there.designs).some((o) => o && o.length)) newDraftSlot();
+    }
     const url = new URL(location.href);
     url.searchParams.set('product', next.id);
+    if (draftKey === next.id) url.searchParams.delete('draft');
     history.replaceState(null, '', url);
     renderOptions();
     await Promise.all([applyMockup(), loadObjects(st.designs[st.side])]);
@@ -7608,15 +7627,18 @@
     draftTimer = null;
     if (!draftMode || st.exporting || startingOver) return draftSaving;
     // The customer's own saved design stays until this one is changed (then this one is saved instead).
+    // Changed, it is saved as a design of its own: the saved one stays as it is (#109: it was written over).
     if (heldDraft) {
       if (!st.dirty && !force) return draftSaving;
       heldDraft = null;
       hideHeldBar();
+      newDraftSlot();
     }
     const designs = {};
     for (const s of keptSides()) designs[s.id] = s.id === st.side ? serialize() : (st.designs[s.id] || []);
     const empty = !Object.values(designs).some((o) => o.length);
     const productId = st.product.id;
+    const key = draftKey;
     const meta = { productId, colorId: st.colorId, sizeId: st.sizeId, side: st.side, offsets: { ...st.offsets }, areas: placedAreas(), ...(st.pattern ? { pattern: { ...st.pattern } } : {}), method: st.method, options: st.options || {}, mergeList: st.mergeList || null, qty: st.qty || null, library: st.libraryId || null, libraryNames: st.libraryNames || null, openedColor: st.openedColor || null, sizePicked: Boolean(st.sizePicked), view: viewOk(st.view) ? st.view : null };
     let preview = null;
     if (!empty && !quick) {
@@ -7633,7 +7655,7 @@
       try {
         if (empty) {
           step = 'remove';
-          await inTime(POD.drafts.remove(productId), DRAFT_MS);
+          await inTime(POD.drafts.remove(key), DRAFT_MS);
           return true;
         }
         const inl = {};
@@ -7643,8 +7665,8 @@
         const blob = preview ? await inTime(preview, DRAFT_MS).catch(() => null) : lastPreview;
         if (blob) lastPreview = blob;
         step = 'store';
-        const ok = await inTime(POD.drafts.set(productId, { ...meta, designs: inl, preview: blob, savedAt: new Date().toISOString() }), DRAFT_MS * 2);
-        if (ok && !rescueWritten) try { localStorage.removeItem('pod-rescue:' + productId); } catch (e) { /* private mode */ }
+        const ok = await inTime(POD.drafts.set(key, { ...meta, designs: inl, preview: blob, savedAt: new Date().toISOString() }), DRAFT_MS * 2);
+        if (ok && !rescueWritten) try { localStorage.removeItem('pod-rescue:' + key); } catch (e) { /* private mode */ }
         if (!ok) reportSave('store refused');
         return ok;
       } catch (e) {
@@ -7686,7 +7708,7 @@
       const json = JSON.stringify({ at: Date.now(), acct, productId: st.product.id, colorId: st.colorId, sizeId: st.sizeId, side: st.side, offsets: st.offsets, areas: placedAreas(), pattern: st.pattern || null, method: st.method, options: st.options || {}, qty: st.qty || null, library: st.libraryId || null, libraryNames: st.libraryNames || null, openedColor: st.openedColor || null, sizePicked: Boolean(st.sizePicked), designs });
       // Pictures live in the browser's memory only while the page is open: those designs rely on the real save.
       if (json.includes('"blob:') || json.length > 1500000) return;
-      localStorage.setItem('pod-rescue:' + st.product.id, json);
+      localStorage.setItem('pod-rescue:' + draftKey, json);
       rescueWritten = true;
     } catch (e) { console.warn('[draft] quick copy:', e.message); }
   }
@@ -7704,7 +7726,7 @@
     const to = new URL(a.href, location.href);
     if (to.origin !== location.origin) return;
     e.preventDefault();
-    Promise.race([saveDraft({ quick: true }).then(() => POD.drafts.flush && POD.drafts.flush(st.product.id)), new Promise((r) => setTimeout(r, 3000))])
+    Promise.race([saveDraft({ quick: true }).then(() => POD.drafts.flush && POD.drafts.flush(draftKey)), new Promise((r) => setTimeout(r, 3000))])
       .finally(() => { location.href = to.href; });
   }, true);
 
@@ -8102,8 +8124,8 @@
         const soon = (p) => Promise.race([Promise.resolve(p).catch(() => null), new Promise((r) => setTimeout(r, 3000))]);
         startingOver = true; // (no more draft saves while leaving)
         await soon(draftSaving);
-        await soon(POD.drafts.remove(st.product.id));
-        try { localStorage.removeItem('pod-rescue:' + st.product.id); } catch (err) { /* private mode */ }
+        await soon(POD.drafts.remove(draftKey));
+        try { localStorage.removeItem('pod-rescue:' + draftKey); } catch (err) { /* private mode */ }
       }
       // (An item changed from the cart says "updated", not "added", QA 25 Nov. And Back from the cart doesn't
       // return to this editor address, which names the version before the change: the old text, no longer the cart's.)
@@ -8245,7 +8267,7 @@
       // (Never more than about a minute under "Saving…", whatever the browser does: owner 26 Nov.)
       ok = await inTime(saveDraft({ force: true }), DRAFT_MS * 4).catch(() => false); // (asked for: saved even when nothing was changed)
       // Signed in: wait for the copy on the account too (a few seconds at most), so it opens on the other device.
-      if (ok && POD.drafts.flush) ok = (await Promise.race([POD.drafts.flush(st.product.id).then(() => true, () => true), new Promise((r) => setTimeout(() => r(true), 8000))])) && ok;
+      if (ok && POD.drafts.flush) ok = (await Promise.race([POD.drafts.flush(draftKey).then(() => true, () => true), new Promise((r) => setTimeout(() => r(true), 8000))])) && ok;
     } finally {
       busy(false);
     }
