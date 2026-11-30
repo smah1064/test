@@ -416,10 +416,11 @@ test('Owner: Team and roles (the team first, no Management account in it; add �
     page.on('dialog', (d) => boxes.push(d.message()));
     const toast = (re) => page.waitForFunction((src) => [...document.querySelectorAll('#toast-root .toast')].some((x) => new RegExp(src).test(x.textContent)), re.source);
     await openTab(page, 'staff', '.st-row');
-    // (Management accounts are set in the site's code only: not listed, one line says so. Management's rule, 30 Nov.)
-    assert.strictEqual(await page.locator('.st-row').count(), 3);
-    assert.strictEqual(await page.locator('[data-st-row="u-nour"]').count(), 0, 'no Management account in the list');
-    assert.match(await page.textContent('#st-bycode'), lang === 'en' ? /Management accounts aren't shown here: they are added and changed in the site's code only\./ : /حسابات الإدارة مش بتظهر هنا: بتتضاف وتتغير من كود الموقع بس\./);
+    // (Management accounts are set in the site's code only: listed, with no button to change, turn off or remove them.
+    // Management's rule, 30 Nov.)
+    assert.strictEqual(await page.locator('.st-row').count(), 4);
+    assert.strictEqual(await page.locator('[data-st-row="u-nour"] button').count(), 0, 'nothing to press on a Management account');
+    assert.strictEqual(await page.locator('#st-bycode').count(), 0);
     assert.match(await page.textContent('[data-st-row="u-mona"]'), lang === 'en' ? /Has not set a password yet/ : /لسه ما عملش كلمة السر/);
     assert.match(await page.textContent('[data-st-row="u-omar"]'), lang === 'en' ? /Turned off/ : /متوقف/);
     // The team first: the add form is closed; a new link and removing are inside Edit; a card per role under the list.

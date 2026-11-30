@@ -140,7 +140,6 @@ Object.assign(window.POD_STRINGS, {
   'staff.count.few': ['{n} people on the team', '{n} أشخاص في الفريق'],
   'staff.count.many': ['{n} people on the team', '{n} شخص في الفريق'],
   'staff.none': ['Nobody is on the team yet', 'لسه مفيش حد في الفريق'],
-  'staff.byCode': ['Management accounts aren\'t shown here: they are added and changed in the site\'s code only.', 'حسابات الإدارة مش بتظهر هنا: بتتضاف وتتغير من كود الموقع بس.'],
   'staff.noneText': ['Add the first person and pick a role. They set their own password from a link you send.', 'ضيف أول واحد واختار له دور. هو اللي بيعمل كلمة السر بتاعته من لينك بتبعتهوله.'],
   'staff.addTitle': ['Add a team member', 'ضيف حد للفريق'],
   'staff.addHelp': ['They set their own password from a one-time link you send them (it works for 48 hours). Nobody else sees it.', 'هو اللي بيعمل كلمة السر بتاعته من لينك بيشتغل مرة واحدة بتبعتهوله (صالح ٤٨ ساعة). محدش غيره بيشوفها.'],

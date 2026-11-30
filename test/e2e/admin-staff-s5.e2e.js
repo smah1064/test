@@ -195,13 +195,15 @@ test('Team and roles, Management on a computer: the list first, add with the set
     // The team first: the form is closed, one main action.
     assert.strictEqual(await page.locator('#st-add').count(), 0, 'the add form is closed');
     assert.strictEqual(plain(await page.textContent('#st-add-open')), 'ضيف حد للفريق');
-    assert.strictEqual(plain(await page.textContent('#st-count')), '٤ أشخاص في الفريق');
-    assert.strictEqual(await page.locator('#st-list .st-row').count(), 4);
+    assert.strictEqual(plain(await page.textContent('#st-count')), '٥ أشخاص في الفريق');
+    assert.strictEqual(await page.locator('#st-list .st-row').count(), 5);
     assert.ok(await page.evaluate(() => document.querySelector('#st-list').compareDocumentPosition(document.querySelector('.st-roles')) & Node.DOCUMENT_POSITION_FOLLOWING), 'the role cards come after the team');
     // A row: name, role tags, state, sign-in name, last sign-in; only «وقّفه» and «تعديل».
-    // Management accounts (here, the person signed in) are set in the site's code only: not in the list, one line says so.
-    assert.strictEqual(await row(page, 'sherif').count(), 0);
-    assert.strictEqual(plain(await page.textContent('#st-bycode')), 'حسابات الإدارة مش بتظهر هنا: بتتضاف وتتغير من كود الموقع بس.');
+    // A Management account (here, the person signed in): in the list, with nothing to change, turn off or remove (set in
+    // the site's code only), and no line about it.
+    assert.match(await rowText(page, 'sherif'), /^ش شريف إنت الإدارة شغال اسم الدخول: sherif، آخر دخول /);
+    assert.deepStrictEqual(await acts(page, 'sherif'), []);
+    assert.strictEqual(await page.locator('#st-bycode').count(), 0);
     assert.match(await rowText(page, 'sara'), /^س سارة الحسابات شغال اسم الدخول: sara، آخر دخول .*[٠-٩]+:[٠-٩]{2}/);
     assert.doesNotMatch(await rowText(page, 'sara'), /[0-9]/, 'the page\'s digits');
     assert.deepStrictEqual(await acts(page, 'sara'), ['وقّفه', 'تعديل']);
@@ -257,7 +259,7 @@ test('Team and roles, Management on a computer: the list first, add with the set
     assert.ok(wa.startsWith('https://wa.me/?text=') && decodeURIComponent(wa).endsWith(link), 'WhatsApp carries the link');
     assert.match(decodeURIComponent(wa), /mona\.cat/);
     assert.match(await rowText(page, 'mona'), /منى Mona المنتجات والتصميمات لسه ما عملش كلمة السر/);
-    assert.strictEqual(plain(await page.textContent('#st-count')), '٥ أشخاص في الفريق');
+    assert.strictEqual(plain(await page.textContent('#st-count')), '٦ أشخاص في الفريق');
     await shot(page, 'staff-link-desk-ar');
     await page.click('#st-link [data-st-copy]');
     await waitToast(page, /اللينك اتنسخ/);
@@ -384,7 +386,7 @@ test('Team and roles, Management on a computer: the list first, add with the set
     await waitToast(page, /اتشال منى Mona/);
     await row(page, 'mona').waitFor({ state: 'detached' });
     assert.strictEqual(await member('mona.cat'), null);
-    assert.strictEqual(plain(await page.textContent('#st-count')), '٤ أشخاص في الفريق');
+    assert.strictEqual(plain(await page.textContent('#st-count')), '٥ أشخاص في الفريق');
     assert.strictEqual(await overflow(page), 0);
   } finally {
     await done(page, ctx, 'Management, computer');
@@ -396,7 +398,7 @@ test('Team and roles on a 360 px phone: rows, the forms and the questions fit; n
   try {
     await openTeam(page);
     assert.strictEqual(plain(await page.textContent('#dash-title')), 'الفريق والصلاحيات');
-    assert.strictEqual(await page.locator('#st-list .st-row').count(), 4);
+    assert.strictEqual(await page.locator('#st-list .st-row').count(), 5);
     assert.strictEqual(await overflow(page), 0);
     assert.deepStrictEqual(await small(page), []);
     // The sign-in name and the last sign-in each on their own line; the buttons under them, across the row.
@@ -483,10 +485,10 @@ test('Team and roles in English: the same screen, and the language switches with
     const saraName = (await member('sara')).name;
     assert.strictEqual(plain(await page.textContent('#dash-title')), 'Team and roles');
     assert.strictEqual(plain(await page.textContent('#st-lead')), 'Who signs in to the dashboard, and what each person sees and does.');
-    assert.strictEqual(plain(await page.textContent('#st-count')), '4 people on the team');
+    assert.strictEqual(plain(await page.textContent('#st-count')), '5 people on the team');
     assert.strictEqual(plain(await page.textContent('#st-add-open')), 'Add a team member');
-    assert.strictEqual(await row(page, 'sherif').count(), 0);
-    assert.strictEqual(plain(await page.textContent('#st-bycode')), 'Management accounts aren\'t shown here: they are added and changed in the site\'s code only.');
+    assert.match(await rowText(page, 'sherif'), /شريف You Management Active Sign-in name: sherif · last signed in \d{1,2} \w+, \d{1,2}:\d{2}/);
+    assert.deepStrictEqual(await acts(page, 'sherif'), []);
     assert.deepStrictEqual(await acts(page, 'sara'), ['Turn off', 'Edit']);
     assert.match(await rowText(page, 'omar'), /Operations Turned off/);
     assert.deepStrictEqual(await acts(page, 'omar'), ['Turn on', 'Edit']);

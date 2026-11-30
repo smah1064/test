@@ -48,7 +48,7 @@ window.AdminStaff = (() => {
     return Boolean(a.id ? u.id === a.id : a.name && u.username === a.name);
   };
   const person = (id) => (S.staff || []).find((x) => x.id === id) || null;
-  /** A Management account: set in the site's code (src/owners.js), left out of this screen. */
+  /** A Management account: set in the site's code (src/owners.js); listed here with no buttons. */
   const isMgmt = (u) => Boolean(u && (u.byCode || (Array.isArray(u.roles) && u.roles.includes('owner'))));
   /** A person's roles (an old product manager's account: the catalogue). */
   const rolesOf = (u) => (Array.isArray(u.roles) ? u.roles.filter((r) => AdminRoles.ROLES.includes(r)) : u.role === 'products' ? ['catalogue'] : []);
@@ -186,7 +186,9 @@ window.AdminStaff = (() => {
     const open = S.editing === u.id;
     const busy = S.busy.has(u.id) ? 'disabled' : '';
     const last = u.lastSignIn ? when(u.lastSignIn) : '';
-    const acts = open ? '' : `
+    // (Management accounts are listed, with nothing to change, turn off or remove: they are set in the site's code only.
+    // Management's rule, 30 Nov 2026.)
+    const acts = open || isMgmt(u) ? '' : `
         <div class="na-acts">
           ${mine ? '' : `<button class="btn btn-sm" type="button" data-st-act="${off ? 'on' : 'off'}" ${busy}>${esc(t(off ? 'staff.turnOn' : 'staff.turnOff'))}</button>`}
           <button class="btn btn-sm" type="button" data-st-act="edit" ${busy}>${esc(t('staff.edit'))}</button>
@@ -231,8 +233,7 @@ window.AdminStaff = (() => {
     }
     const keep = typed() || { name: '', username: '', roles: new Set(), focus: '' };
     const draft = editDraft();
-    // (Management accounts are set in the site's code only, never here: Management's rule, 30 Nov 2026. One line says so.)
-    const list = S.staff && S.staff.filter((u) => !isMgmt(u));
+    const list = S.staff;
     el.innerHTML = `
       <p class="st-lead" id="st-lead">${esc(t('staff.lead'))}</p>
       <div class="na-toolbar">
@@ -245,7 +246,6 @@ window.AdminStaff = (() => {
       ${!list ? (S.error ? '' : `<p class="na-loading">${esc(t('pm.loading'))}</p>`)
         : list.length ? `<div class="na-list st-list" id="st-list">${list.map((u) => rowHtml(u, u.id === S.editing ? draft : null)).join('')}</div>`
           : `<div class="na-empty st-none"><b>${esc(t('staff.none'))}</b><span>${esc(t('staff.noneText'))}</span></div>`}
-      ${list ? `<p class="st-hint st-bycode" id="st-bycode">${esc(t('staff.byCode'))}</p>` : ''}
       ${cardsHtml()}`;
     if (S.adding && keep.focus && $(keep.focus)) $(keep.focus).focus({ preventScroll: true });
     S.sig = JSON.stringify([list, S.roles]);
