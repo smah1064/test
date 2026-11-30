@@ -336,7 +336,7 @@ test('the job: the top card (late in red), its story in Cairo time with who did 
   assert.match(html, /class="now" data-hj-log="note"/, 'the latest line is "now"');
   assert.match(html, /data-hj-future="working"><span>شغالين عليها<.*data-hj-future="checked"><span>اتفحصت</s);
   assert.match(html, /<h3>عينة من مطبعة النور<\/h3>/);
-  assert.match(html, /data-hj-photo="\/api\/admin\/items\/a\/house-sample\/1"/);
+  assert.match(html, /data-hj-photo="\/api\/admin\/items\/a\/house-sample\/1\?v=2026-11-23T10%3A05%3A00Z"/, 'a whole item: no ?job=, the time of the photo');
   assert.match(html, /data-hj-verdict="bad">العينة فيها مشكلة: اللون باهت/);
   assert.match(html, /data-hj-tell>قولّهم على واتساب</);
   assert.match(html, /type="file" accept="image\/\*" data-hj-file/);
@@ -379,6 +379,106 @@ test('the whole screen in English: the same parts, English words', () => view('e
   assert.match(html, /jobs out at printers &amp; workshops/);
   assert.doesNotMatch(html, /supplier/i);
   assert.match(html, /We collected it|They have it/);
+}));
+
+// ---------- A work plan's jobs (Management, 30 Nov 2026: one item split between printers and workshops) ----------
+const LINES = [{ size: { label: 'M' }, color: { name: { en: 'Black', ar: 'أسود' } }, qty: 2 }, { size: { label: 'L' }, color: { name: { en: 'Black', ar: 'أسود' } }, qty: 1 }];
+const STAGE = {
+  1: { process: 'dtf', name: { en: 'DTF transfer', ar: 'DTF (نقل حراري)' } },
+  2: { process: 'embroidery', name: { en: 'Embroidery', ar: 'تطريز' } },
+};
+/** One job of a two-step plan, as GET /api/admin/house-jobs sends it: its part's pieces and lines. */
+const pjob = (jobId, extra = {}) => {
+  const [step, part] = jobId.split(':');
+  const n = Number(step.slice(1));
+  return job('p', 'nour', { orderNumber: 'POD-1048', jobId, stage: { n, of: 2, ...STAGE[n], part, parts: 2 }, pieces: 3, quantities: LINES, ...extra });
+};
+
+test('a plan\'s job: its key (item and job, the item alone for a whole item), ?job= on its calls and photos, the part letters', () => {
+  assert.strictEqual(H.keyOf(pjob('s1:A')), 'p~s1:A');
+  assert.strictEqual(H.keyOf(pjob('s2:B')), 'p~s2:B');
+  assert.strictEqual(H.keyOf(JOBS[0]), 'a', 'a whole item: its item id, as before');
+  assert.strictEqual(H.keyOf(null), '');
+  assert.notStrictEqual(H.keyOf(pjob('s1:A')), H.keyOf(pjob('s1:B')), 'two jobs of one item: two keys');
+  assert.strictEqual(H.isPlanned(pjob('s1:A')), true);
+  assert.strictEqual(H.isPlanned(JOBS[0]), false);
+  assert.strictEqual(H.jobQuery(pjob('s1:A')), '?job=s1%3AA');
+  assert.strictEqual(H.jobQuery(JOBS[0]), '');
+  assert.strictEqual(H.sampleUrl(pjob('s2:B'), { n: 2, at: '2026-11-23T10:05:00Z' }), '/api/admin/items/p/house-sample/2?job=s2%3AB&v=2026-11-23T10%3A05%3A00Z');
+  assert.strictEqual(H.sampleUrl(JOBS[0], { n: 1 }), '/api/admin/items/a/house-sample/1');
+  assert.deepStrictEqual('ABCDEFGHIJ'.split('').map((x) => H.partLetter(x, 'ar')), 'أبجدهوزحطي'.split(''));
+  assert.deepStrictEqual(['A', 'B', 'J'].map((x) => H.partLetter(x, 'en')), ['A', 'B', 'J']);
+  assert.strictEqual(H.partLetter('Z', 'ar'), 'Z', 'unknown: as it is');
+  // (The chips and the grouping count each job as its own row.)
+  const list = [pjob('s1:A', { house: { state: 'back', step: 'back' } }), pjob('s1:B', { house: { houseId: 'amal', houseName: 'ورشة الأمل' } })];
+  assert.deepStrictEqual(H.countsOf(list).back, 1);
+  assert.deepStrictEqual(H.groupJobs(list, HOUSES).map((g) => g.jobs.map(H.keyOf)), [['p~s1:A'], ['p~s1:B']]);
+});
+
+test('a plan\'s job in words: «المرحلة ١ من ٢: …» and «دفعة أ: ٣ قطع» (no part when the quantity is not split); English', () => view('ar', (V) => {
+  assert.strictEqual(V.stageWords(pjob('s1:A')), 'المرحلة ١ من ٢: DTF (نقل حراري)');
+  assert.strictEqual(V.stageWords(pjob('s2:B')), 'المرحلة ٢ من ٢: تطريز');
+  assert.strictEqual(V.partWords(pjob('s1:A')), 'دفعة أ: ٣ قطع');
+  assert.strictEqual(V.partWords(pjob('s2:B', { pieces: 2, quantities: LINES.slice(0, 1) })), 'دفعة ب: قطعتين');
+  assert.strictEqual(V.partWords(pjob('s1:A', { stage: { n: 1, of: 2, ...STAGE[1], part: 'A', parts: 1 } })), '', 'one part: no part tag');
+  // (A part of one line: that line's colour and size, not the item's own; several lines: the product only.)
+  assert.strictEqual(V.itemWords(pjob('s1:B', { pieces: 1, quantities: LINES.slice(1) })), 'تيشيرت، أسود، L');
+  assert.strictEqual(V.itemWords(pjob('s1:A')), 'تيشيرت');
+  assert.strictEqual(V.itemWords(JOBS[0]), 'تيشيرت، أسود، M', 'no lines: the item\'s');
+  assert.strictEqual(V.stageWords(JOBS[0]), '');
+  assert.strictEqual(V.stageTags(JOBS[0]), '', 'a whole item: no tags');
+  for (const s of [V.stageWords(pjob('s1:A')), V.partWords(pjob('s1:A'))]) assert.doesNotMatch(s, /[0-9]|·/, s);
+  view('en', (E) => {
+    assert.strictEqual(E.stageWords(pjob('s1:A')), 'Step 1 of 2: DTF transfer');
+    assert.strictEqual(E.partWords(pjob('s1:A')), 'Part A: 3 pieces');
+  });
+}));
+
+test('a plan\'s job as a row: keyed by item and job, its tags; two rows of one item, only the open one marked', () => view('ar', (V) => {
+  const a = pjob('s1:A');
+  const html = V.rowHtml(a, { ...ctxOf(), wa: '201001112222', house: HOUSES[1] });
+  assert.match(html, /data-hj-row="p~s1:A"/);
+  assert.match(html, /data-hj-job="s1:A"/);
+  assert.match(html, /class="hj-row is-planned"/);
+  assert.match(html, /data-hj-open="p~s1:A"/);
+  assert.match(html, /<span class="hj-stage" data-hj-stage><span class="na-tag hj-tag plan" data-hj-stage-n>المرحلة ١ من ٢: DTF \(نقل حراري\)<\/span><span class="na-tag hj-tag plan" data-hj-part>دفعة أ: ٣ قطع<\/span><\/span>/);
+  assert.match(html, /hj-qty">٣ قطع</, 'that part\'s pieces');
+  // Back with us: fine / a problem, keyed by the job.
+  const back = V.rowHtml(pjob('s1:A', { house: { state: 'back', step: 'back' } }), ctxOf());
+  assert.match(back, /data-hj-act="ok" data-hj-id="p~s1:A">سليم ✓<.*data-hj-act="bad" data-hj-id="p~s1:A">فيه مشكلة</s);
+  // A whole item's row: no tags, no job.
+  assert.doesNotMatch(V.rowHtml(JOBS[6], ctxOf()), /data-hj-stage|data-hj-job|is-planned/);
+  // Two jobs of one item at one place: two rows; open = the key of one of them.
+  const g = { house: HOUSES[1], jobs: [pjob('s1:A'), pjob('s1:B')] };
+  const two = V.groupHtml(g, { ...ctxOf(), open: 'p~s1:B' });
+  assert.strictEqual((two.match(/data-hj-row="/g) || []).length, 2);
+  assert.match(two, /class="hj-row is-planned" data-hj-row="p~s1:A"/);
+  assert.match(two, /class="hj-row is-open is-planned" data-hj-row="p~s1:B"/);
+  assert.doesNotMatch(V.groupHtml(g, { ...ctxOf(), open: 'p' }), /is-open/, 'the item id alone opens neither');
+}));
+
+test('a plan\'s job, opened: the tags under its title, its sample photos with ?job=; the check buttons as for any job', () => view('ar', (V) => {
+  const j = pjob('s2:B', { house: { step: 'received', needsSample: true, samples: [{ n: 1, at: '2026-11-23T10:05:00Z', by: 'owner' }], sample: null } });
+  const html = V.jobHtml(j, { ...ctxOf(), house: HOUSES[1] });
+  assert.match(html, /<h2 id="hj-h"><bdi dir="auto">تيشيرت، ٣ قطع</);
+  assert.match(html, /<p class="hj-sub hj-stagebar"><span class="hj-stage" data-hj-stage>.*المرحلة ٢ من ٢: تطريز.*دفعة ب: ٣ قطع/s);
+  assert.match(html, /data-hj-photo="\/api\/admin\/items\/p\/house-sample\/1\?job=s2%3AB&amp;v=2026-11-23T10%3A05%3A00Z"/);
+  const back = V.jobHtml(pjob('s1:A', { house: { state: 'back', step: 'back' } }), { ...ctxOf(), house: HOUSES[1] });
+  assert.match(back, /data-hj="ok">سليم ✓<.*data-hj="bad">فيه مشكلة</s);
+  assert.doesNotMatch(V.jobHtml(JOBS[6], { ...ctxOf(), house: HOUSES[1] }), /hj-stagebar/);
+}));
+
+test('a plan\'s job\'s ready WhatsApp messages name its step and part (Arabic and English); a whole item\'s are as before', () => view('ar', (V) => {
+  const j = pjob('s1:A', { house: { due: '2026-11-28', at: '2026-11-22T09:40:00Z' } });
+  assert.strictEqual(V.waText('ask', j, HOUSES[1]), 'أهلًا مطبعة النور، بخصوص شغلانة طلب ⁦POD-1048⁩ (تيشيرت، ٣ قطع، المرحلة ١ من ٢: DTF (نقل حراري)، دفعة أ) اللي اتبعتتلكم يوم الأحد ٢٢ نوفمبر: وصلت لفين؟ المعاد اللي اتفقنا عليه السبت ٢٨ نوفمبر.');
+  assert.match(V.waText('remind', j, HOUSES[1]), /^أهلًا مطبعة النور، بنفكّركم بشغلانة طلب ⁦POD-1048⁩ \(تيشيرت، ٣ قطع، المرحلة ١ من ٢: DTF \(نقل حراري\)، دفعة أ\) اللي/);
+  assert.match(V.waText('sampleBad', j, HOUSES[1], { why: 'مقلوبة' }), /بخصوص عينة شغلانة طلب ⁦POD-1048⁩ \(تيشيرت، المرحلة ١ من ٢: DTF \(نقل حراري\)، دفعة أ\): فيها مشكلة: مقلوبة\./);
+  const one = pjob('s2:A', { stage: { n: 2, of: 2, ...STAGE[2], part: 'A', parts: 1 } });
+  assert.match(V.waText('ask', one, HOUSES[1]), /\(تيشيرت، ٣ قطع، المرحلة ٢ من ٢: تطريز\) اللي/, 'one part: the step only');
+  for (const s of [V.waText('ask', j, HOUSES[1]), V.waText('remind', j, HOUSES[1])]) assert.doesNotMatch(s, /مورد|·/);
+  view('en', (E) => {
+    assert.strictEqual(E.waText('ask', j, { name: 'Al Nour Press' }), 'Hello Al Nour Press, about the job for order ⁦POD-1048⁩ (T-shirt, 3 pieces, step 1 of 2: DTF transfer, part A) we sent you on Sunday 22 November: how far along is it? The day we agreed is Saturday 28 November.');
+  });
 }));
 
 // ---------- The words ----------

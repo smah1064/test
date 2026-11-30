@@ -94,6 +94,9 @@ Object.assign(window.POD_STRINGS, {
   'hj.noneFound': ['No jobs here', 'مفيش شغلانات هنا'],
   'hj.noneFoundHint': ['Try another filter or clear the search.', 'جرّب فلتر تاني أو امسح البحث.'],
   'hj.badgeTitle': ['Late at printers & workshops: {n}', 'متأخر عند المطابع والورش: {n}'],
+  // a job of a work plan (one part of one step of an item split between printers and workshops, Management 30 Nov)
+  'hj.stage': ['Step {n} of {of}: {method}', 'المرحلة {n} من {of}: {method}'],
+  'hj.part': ['Part {part}: {qty}', 'دفعة {part}: {qty}'],
 
   // ---------- One job ----------
   'hj.jobTitle': ['{item}, {qty}', '{item}، {qty}'],
@@ -176,12 +179,17 @@ Object.assign(window.POD_STRINGS, {
   'hj.bad.label': ['The problem', 'المشكلة'],
   'hj.bad.ok': ['Back to Production', 'رجّعها للإنتاج'],
   'hj.bad.empty': ['Write the problem first.', 'اكتب المشكلة الأول.'],
+  'hj.bad.notePlan': ['This part goes back to the work plan to be sent again, with this reason. The rest of the plan stays as it is.', 'الدفعة دي هترجع لخطة الشغل عشان تتبعت تاني، والسبب ده هيتسجل. باقي الخطة زي ما هو.'],
+  'hj.bad.okPlan': ['Back to be sent again', 'رجّعها تتبعت تاني'],
   'hj.done.received': ['Saved: they have it.', 'اتسجل: استلموا الشغلانة.'],
   'hj.done.working': ['Saved: being made.', 'اتسجل: شغالين عليها.'],
   'hj.done.ready': ['Saved: ready to collect.', 'اتسجل: جاهزة للاستلام.'],
   'hj.done.back': ['Saved: back with us.', 'اتسجل: رجعت عندنا.'],
   'hj.done.checked': ['Done: the job is finished.', 'تمام، الشغلانة خلصت.'],
   'hj.done.redo': ['Back to Production to be made again.', 'رجعت للإنتاج تتعمل تاني.'],
+  'hj.done.jobOk': ['Checked: fine.', 'اتفحصت: سليمة.'],
+  'hj.done.planDone': ['Checked: fine. Every step of the work plan is checked; mark the job finished in Production.', 'اتفحصت: سليمة. كل مراحل خطة الشغل اتفحصت، علّم الشغلانة إنها خلصت من الإنتاج.'],
+  'hj.done.jobRedo': ['It will be sent again from the work plan.', 'هتتبعت تاني من خطة الشغل.'],
   'hj.done.due': ['The agreed day is changed.', 'المعاد اتغيّر.'],
   'hj.done.note': ['The note is saved.', 'الملاحظة اتحفظت.'],
   'hj.done.photo': ['The sample photo is added.', 'صورة العينة اتضافت.'],
@@ -191,9 +199,13 @@ Object.assign(window.POD_STRINGS, {
   'hj.done.needsOff': ['This job no longer needs a sample.', 'الشغلانة دي مش محتاجة عينة.'],
 
   // ---------- Ready WhatsApp messages to the printer or workshop (by its own name) ----------
-  'hj.waMsg.ask': ['Hello {house}, about the job for order {n} ({item}, {qty}) we sent you on {date}: how far along is it? The day we agreed is {due}.', 'أهلًا {house}، بخصوص شغلانة طلب {n} ({item}، {qty}) اللي اتبعتتلكم يوم {date}: وصلت لفين؟ المعاد اللي اتفقنا عليه {due}.'],
-  'hj.waMsg.askNoDue': ['Hello {house}, about the job for order {n} ({item}, {qty}) we sent you on {date}: how far along is it, and when will it be ready?', 'أهلًا {house}، بخصوص شغلانة طلب {n} ({item}، {qty}) اللي اتبعتتلكم يوم {date}: وصلت لفين؟ وهتبقى جاهزة إمتى؟'],
-  'hj.waMsg.remind': ['Hello {house}, a reminder about the job for order {n} ({item}, {qty}) we sent you on {date}: please confirm you have it. The day we agreed is {due}.', 'أهلًا {house}، بنفكّركم بشغلانة طلب {n} ({item}، {qty}) اللي اتبعتتلكم يوم {date}: ياريت تأكدولنا إنها وصلتكم. المعاد اللي اتفقنا عليه {due}.'],
-  'hj.waMsg.remindNoDue': ['Hello {house}, a reminder about the job for order {n} ({item}, {qty}) we sent you on {date}: please confirm you have it, and when it will be ready.', 'أهلًا {house}، بنفكّركم بشغلانة طلب {n} ({item}، {qty}) اللي اتبعتتلكم يوم {date}: ياريت تأكدولنا إنها وصلتكم وهتبقى جاهزة إمتى.'],
-  'hj.waMsg.sampleBad': ['Hello {house}, about the sample for order {n} ({item}): it has a problem: {why}. Please put it right and send us a photo of a new sample before making the rest.', 'أهلًا {house}، بخصوص عينة شغلانة طلب {n} ({item}): فيها مشكلة: {why}. ياريت تظبطوها وتبعتولنا صورة عينة جديدة قبل ما تكملوا الباقي.'],
+  // {job}: a work plan's job, its step and part («، المرحلة ١ من ٢: DTF (نقل حراري)، دفعة أ»); empty for a whole item.
+  'hj.waJob': [', {stage}{part}', '، {stage}{part}'],
+  'hj.waStage': ['step {n} of {of}: {method}', 'المرحلة {n} من {of}: {method}'],
+  'hj.waPart': [', part {part}', '، دفعة {part}'],
+  'hj.waMsg.ask': ['Hello {house}, about the job for order {n} ({item}, {qty}{job}) we sent you on {date}: how far along is it? The day we agreed is {due}.', 'أهلًا {house}، بخصوص شغلانة طلب {n} ({item}، {qty}{job}) اللي اتبعتتلكم يوم {date}: وصلت لفين؟ المعاد اللي اتفقنا عليه {due}.'],
+  'hj.waMsg.askNoDue': ['Hello {house}, about the job for order {n} ({item}, {qty}{job}) we sent you on {date}: how far along is it, and when will it be ready?', 'أهلًا {house}، بخصوص شغلانة طلب {n} ({item}، {qty}{job}) اللي اتبعتتلكم يوم {date}: وصلت لفين؟ وهتبقى جاهزة إمتى؟'],
+  'hj.waMsg.remind': ['Hello {house}, a reminder about the job for order {n} ({item}, {qty}{job}) we sent you on {date}: please confirm you have it. The day we agreed is {due}.', 'أهلًا {house}، بنفكّركم بشغلانة طلب {n} ({item}، {qty}{job}) اللي اتبعتتلكم يوم {date}: ياريت تأكدولنا إنها وصلتكم. المعاد اللي اتفقنا عليه {due}.'],
+  'hj.waMsg.remindNoDue': ['Hello {house}, a reminder about the job for order {n} ({item}, {qty}{job}) we sent you on {date}: please confirm you have it, and when it will be ready.', 'أهلًا {house}، بنفكّركم بشغلانة طلب {n} ({item}، {qty}{job}) اللي اتبعتتلكم يوم {date}: ياريت تأكدولنا إنها وصلتكم وهتبقى جاهزة إمتى.'],
+  'hj.waMsg.sampleBad': ['Hello {house}, about the sample for order {n} ({item}{job}): it has a problem: {why}. Please put it right and send us a photo of a new sample before making the rest.', 'أهلًا {house}، بخصوص عينة شغلانة طلب {n} ({item}{job}): فيها مشكلة: {why}. ياريت تظبطوها وتبعتولنا صورة عينة جديدة قبل ما تكملوا الباقي.'],
 });

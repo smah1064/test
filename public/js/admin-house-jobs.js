@@ -18,6 +18,12 @@
  *    hand, the agreed day, a note, and the ready WhatsApp message. Only those with `production` change anything; the
  *    rest read it.
  *  - The menu's badge (#hj-count, in the page): the late jobs.
+ *  - A work plan's jobs (Management's design, 30 Nov 2026: an item split between printers and workshops by parts and
+ *    steps): each part of each step out is its own row (`jobId`, `stage`), so two rows can share an item; a job is known
+ *    by its key (keyOf: "<item>~s1:A", the item id alone for a whole item) for the rows, the open panel, focus and
+ *    failures. Its tags say «المرحلة ١ من ٢: DTF (نقل حراري)» and, when the quantity is split, «دفعة أ: ٣ قطع»; every
+ *    trip call carries ?job= (the sample photos too), its WhatsApp messages name the step and part, and once it is
+ *    back «سليم ✓» / «فيه مشكلة» check that job only (POST …/jobs/:jobId/check), never the item's status.
  *
  * Words: Management's (30 Nov): a printing house or workshop is «المطبعة / الورشة» (one in general: «المطبعة أو
  * الورشة»; a given one by its own name), never «المورد» / "supplier" (sellers of blanks and materials only).
@@ -171,7 +177,25 @@ window.AdminHouseJobs = (() => {
   }
   /** A moment in Cairo time with its day: «الأحد ٢٢ نوفمبر ١١:٤٠ ص» / "Sunday 22 November 11:40". */
   const whenText = (iso, lang = 'ar') => [dayText(cairoDay(iso), lang), timeText(iso, lang)].filter(Boolean).join(' ');
-  const helpers = { STEPS, CHIPS, latin, stepOf, stepIndex, isLate, chipHas, countsOf, fold, filterJobs, groupJobs, barOf, stateOf, TONE, daysBetween, leftDays, rowAction, nextSteps, futureSteps, needsSampleFirst, onTimeTone, waLink, pluralForm, cairoDay, dayText, timeText, whenText };
+  // A job of a work plan (Management, 30 Nov 2026): one part of one step of an item split between printers and
+  // workshops. It comes with `jobId` ("s1:A") and `stage`; two jobs can share an item, so a job on this screen is known
+  // by its key, never by its item alone.
+  /** A job's key on this screen: "<item>~<job>" for a plan's job, the item id alone for a whole item. */
+  const keyOf = (j) => (!j ? '' : j.jobId ? `${j.itemId}~${j.jobId}` : String(j.itemId || ''));
+  /** One of a work plan's jobs (not a whole item). */
+  const isPlanned = (j) => Boolean(j && j.jobId);
+  /** What a planned job's calls carry: "?job=s1%3AA" ('' for a whole item). */
+  const jobQuery = (j) => (isPlanned(j) ? `?job=${encodeURIComponent(j.jobId)}` : '');
+  const PART_IDS = 'ABCDEFGHIJ'.split('');
+  const AR_PARTS = 'أبجدهوزحطي'.split('');
+  /** A part's letter in the page's language: «أ، ب، ج…» in Arabic, A, B, C… in English. */
+  const partLetter = (id, lang = 'ar') => (lang === 'ar' ? AR_PARTS[PART_IDS.indexOf(id)] || String(id || '') : String(id || ''));
+  /** A sample photo's address: the job's (?job=) for a plan's job; `at` (the photo's time) keeps a later trip's photo 1 apart from an earlier one's. */
+  function sampleUrl(j, x) {
+    const q = [isPlanned(j) ? `job=${encodeURIComponent(j.jobId)}` : '', x && x.at ? `v=${encodeURIComponent(x.at)}` : ''].filter(Boolean).join('&');
+    return `/api/admin/items/${encodeURIComponent(j.itemId)}/house-sample/${x.n}${q ? `?${q}` : ''}`;
+  }
+  const helpers = { STEPS, CHIPS, latin, stepOf, stepIndex, isLate, chipHas, countsOf, fold, filterJobs, groupJobs, barOf, stateOf, TONE, daysBetween, leftDays, rowAction, nextSteps, futureSteps, needsSampleFirst, onTimeTone, waLink, pluralForm, cairoDay, dayText, timeText, whenText, keyOf, isPlanned, jobQuery, partLetter, sampleUrl };
 
   // ==================== Words and pieces of the page (POD, no DOM) ====================
   const P = () => window.POD;
@@ -185,8 +209,13 @@ window.AdminHouseJobs = (() => {
   const orderRef = (n) => (n ? `⁦${n}⁩` : '');
   /** The item in words: its product, colour and size (one line of them), as the dashboard writes an item elsewhere. */
   function itemWords(j) {
-    const one = !(Array.isArray(j.quantities) && j.quantities.filter((l) => l && Number(l.qty) > 0).length > 1);
-    return [P().tr(j.productName), one && j.color ? P().tr(j.color.name) : '', one && j.size ? P().tr(j.size.label) : ''].filter(Boolean).join(SEP());
+    const lines = Array.isArray(j.quantities) ? j.quantities.filter((l) => l && Number(l.qty) > 0) : [];
+    const one = lines.length <= 1;
+    // (One line: its own colour and size, e.g. a work plan's part of 2 L out of an order of M and L.)
+    const line = lines.length === 1 ? lines[0] : {};
+    const color = line.color && line.color.name ? line.color : j.color;
+    const size = line.size && line.size.label ? line.size : j.size;
+    return [P().tr(j.productName), one && color ? P().tr(color.name) : '', one && size ? P().tr(size.label) : ''].filter(Boolean).join(SEP());
   }
   /** How many: «قطعة واحدة / قطعتين / ٣ قطع / ١٢ قطعة»; packs in copies («٢٠٠ نسخة»), as the dashboard counts them. */
   function qtyWords(j) {
@@ -212,10 +241,34 @@ window.AdminHouseJobs = (() => {
     return cairoDay(iso) === today ? t('hj.todayAt', { time: timeText(iso, lang()) }) : dayText(cairoDay(iso), lang());
   }
   const placeName = (j, house) => (house && house.name) || houseOf(j).houseName || '';
+  /** A plan's job: «المرحلة ١ من ٢: DTF (نقل حراري)» / "Step 1 of 2: DTF transfer" ('' for a whole item). */
+  function stageWords(j) {
+    const s = isPlanned(j) && j.stage;
+    if (!s) return '';
+    return t('hj.stage', { n: num(Number(s.n) || 1), of: num(Number(s.of) || 1), method: P().tr(s.name) || String(s.process || '').toUpperCase() });
+  }
+  /** Its part, when the quantity is split: «دفعة أ: ٣ قطع» / "Part A: 3 pieces" ('' otherwise). */
+  function partWords(j) {
+    const s = isPlanned(j) && j.stage;
+    if (!s || !(Number(s.parts) > 1)) return '';
+    return t('hj.part', { part: partLetter(s.part, lang()), qty: qtyWords(j) });
+  }
+  /** The stage and part as tags (a row, the job's head); '' for a whole item. */
+  function stageTags(j) {
+    if (!isPlanned(j) || !j.stage) return '';
+    const part = partWords(j);
+    return `<span class="hj-stage" data-hj-stage>${pill('plan', stageWords(j), ' data-hj-stage-n')}${part ? pill('plan', part, ' data-hj-part') : ''}</span>`;
+  }
+  /** What the WhatsApp messages add for a plan's job: «، المرحلة ١ من ٢: DTF (نقل حراري)، دفعة أ» ('' for a whole item). */
+  function waJob(j) {
+    const s = isPlanned(j) && j.stage;
+    if (!s) return '';
+    return t('hj.waJob', { stage: t('hj.waStage', { n: num(Number(s.n) || 1), of: num(Number(s.of) || 1), method: P().tr(s.name) || String(s.process || '').toUpperCase() }), part: Number(s.parts) > 1 ? t('hj.waPart', { part: partLetter(s.part, lang()) }) : '' });
+  }
   /** A ready WhatsApp message to the printer or workshop (by its own name): 'ask', 'remind' or 'sampleBad'. */
   function waText(kind, j, house, extra = {}) {
     const h = houseOf(j);
-    const base = { house: placeName(j, house), n: orderRef(j.orderNumber), item: itemWords(j), qty: qtyWords(j), date: dayText(cairoDay(h.at), lang()), due: dayText(h.due, lang()) };
+    const base = { house: placeName(j, house), n: orderRef(j.orderNumber), item: itemWords(j), qty: qtyWords(j), job: waJob(j), date: dayText(cairoDay(h.at), lang()), due: dayText(h.due, lang()) };
     if (kind === 'sampleBad') return t('hj.waMsg.sampleBad', { ...base, why: extra.why || (h.sample && h.sample.note) || '' });
     return t(`hj.waMsg.${kind === 'remind' ? 'remind' : 'ask'}${h.due ? '' : 'NoDue'}`, base);
   }
@@ -254,7 +307,8 @@ window.AdminHouseJobs = (() => {
     const h = houseOf(j);
     const late = isLate(j);
     const act = rowAction(j, { work: ctx.work, wa: Boolean(ctx.wa) });
-    const id = esc(j.itemId);
+    // (Its key: two jobs of one item's work plan are two rows.)
+    const id = esc(keyOf(j));
     let action;
     if (act === 'check') action = `<button type="button" class="btn btn-sm" data-hj-act="ok" data-hj-id="${id}">${esc(t('hj.a.ok'))}</button><button type="button" class="btn btn-sm" data-hj-act="bad" data-hj-id="${id}">${esc(t('hj.a.bad'))}</button>`;
     else if (act === 'collect') action = `<button type="button" class="btn btn-sm btn-primary" data-hj-act="back" data-hj-id="${id}">${esc(t('hj.a.collected'))}</button>`;
@@ -262,11 +316,11 @@ window.AdminHouseJobs = (() => {
     else action = `<button type="button" class="btn btn-sm" data-hj-open="${id}">${esc(t('hj.a.open'))}</button>`;
     const cost = ctx.money ? `<span class="hj-c hj-cost" data-hj-cost><small class="hj-lbl">${esc(t('hj.col.cost'))}</small>${j.cost && j.cost.priced !== false ? esc(money(j.cost.amount)) : `<span class="muted">${esc(t('hj.noPrice'))}</span>`}</span>` : '';
     const who = [t('hj.order', { n: orderRef(j.orderNumber) }), j.customer || ''].filter(Boolean);
-    return `<div class="hj-row${late ? ' is-late' : ''}${ctx.open ? ' is-open' : ''}" data-hj-row="${id}" data-hj-at="${stepOf(j)}">
+    return `<div class="hj-row${late ? ' is-late' : ''}${ctx.open ? ' is-open' : ''}${isPlanned(j) ? ' is-planned' : ''}" data-hj-row="${id}" data-hj-at="${stepOf(j)}"${isPlanned(j) ? ` data-hj-job="${esc(j.jobId)}"` : ''}>
       <span class="hj-c hj-job">
         <span class="hj-thumb">${j.preview ? `<img src="${esc(j.preview)}" alt="" loading="lazy">` : I('box')}</span>
         <span class="hj-what"><button type="button" class="hj-name" data-hj-open="${id}"><bdi dir="auto">${esc(itemWords(j))}</bdi></button>
-        <small class="hj-ord">${who.map((w, i) => (i ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</small></span>
+        <small class="hj-ord">${who.map((w, i) => (i ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</small>${stageTags(j)}</span>
       </span>
       <span class="hj-c hj-qty">${esc(qtyWords(j))}</span>
       <span class="hj-c hj-step">${barHtml(j)}${statePill(j, ctx.today)}</span>
@@ -295,7 +349,7 @@ window.AdminHouseJobs = (() => {
         <span class="hj-gpills">${pills}${wa}</span>
       </div>`;
     const cols = `<div class="hj-row hj-cols" aria-hidden="true"><span>${esc(t('hj.col.job'))}</span><span>${esc(t('hj.col.qty'))}</span><span>${esc(t('hj.col.step'))}</span><span>${esc(t('hj.col.sent'))}</span><span>${esc(t('hj.col.due'))}</span>${ctx.money ? `<span>${esc(t('hj.col.cost'))}</span>` : ''}<span></span></div>`;
-    const rows = g.jobs.map((j) => rowHtml(j, { ...ctx, wa: h.whatsapp, house: h, open: ctx.open === j.itemId })).join('');
+    const rows = g.jobs.map((j) => rowHtml(j, { ...ctx, wa: h.whatsapp, house: h, open: Boolean(ctx.open) && ctx.open === keyOf(j) })).join('');
     return `<section class="hj-group${ctx.money ? ' with-cost' : ''}" data-hj-house="${esc(h.id)}">${head}<div class="hj-rows">${cols}${rows}</div></section>`;
   }
 
@@ -350,7 +404,7 @@ window.AdminHouseJobs = (() => {
     const blob = typeof ctx.blob === 'function' ? ctx.blob : () => '';
     let sample = '';
     if (h.needsSample || samples.length || (ctx.work && !back)) {
-      const urls = samples.map((x) => `/api/admin/items/${encodeURIComponent(j.itemId)}/house-sample/${x.n}`);
+      const urls = samples.map((x) => sampleUrl(j, x));
       const got = urls.map((u) => blob(u));
       const all = urls.length && got.every(Boolean) ? ` data-zoom-open="${esc(JSON.stringify(got))}"` : '';
       const pics = samples.length ? `<div class="hj-pics" data-hj-photos>${urls.map((u, k) => `<button type="button" class="hj-pic" data-hj-photo="${esc(u)}" data-zoom-at="${k}" data-zoom-title="${esc(t('hj.sample.title', { house: name }))}" aria-label="${esc(t('hj.sample.photoAria', { n: num(k + 1) }))}"${all}><img alt="" data-hj-src="${esc(u)}"${got[k] ? ` src="${esc(got[k])}"` : ''}></button>`).join('')}</div>` : (h.needsSample ? `<p class="muted hj-nosample">${esc(t('hj.sample.none'))}</p>` : '');
@@ -400,10 +454,11 @@ window.AdminHouseJobs = (() => {
         <div class="na-job-h"><h2 id="hj-h"><bdi dir="auto">${esc(t('hj.jobTitle', { item: itemWords(j), qty: qtyWords(j) }))}</bdi></h2></div>
         <button type="button" class="btn btn-sm na-x" data-hj="close" aria-label="${esc(t('sh.close'))}" title="${esc(t('sh.close'))}">${I('x')}</button>
         <p class="na-job-sub hj-sub">${barHtml(j)}${statePill(j, ctx.today)}</p>
+        ${isPlanned(j) && j.stage ? `<p class="hj-sub hj-stagebar">${stageTags(j)}</p>` : ''}
       </header>
       <div class="na-panel-body hj-body">${top}${story}${sample}${cash}${acts}</div>`;
   }
-  const views = { itemWords, qtyWords, lateWords, leftWords, stateWords, sentWords, waText, logWords, rowHtml, groupHtml, jobHtml, tilesHtml, chipsHtml };
+  const views = { itemWords, qtyWords, lateWords, leftWords, stateWords, stageWords, partWords, stageTags, sentWords, waText, logWords, rowHtml, groupHtml, jobHtml, tilesHtml, chipsHtml };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go, refresh }
@@ -412,14 +467,14 @@ window.AdminHouseJobs = (() => {
     err: '',
     chip: 'all',
     q: '',
-    open: null, // the job shown (its item id)
-    failed: null, // { id, text }: what the server refused on the job shown, until the next action
+    open: null, // the job shown (its key: keyOf)
+    failed: null, // { id, text }: what the server refused on the job shown (id: its key), until the next action
   };
   let drawnSig = '';
   let busy = false;
   let asking = false;
   let lateCount = 0;
-  const blobs = new Map(); // a sample photo's address -> the local picture read with the sign-in
+  const blobs = new Map(); // a sample photo's address (with its job: sampleUrl) -> the local picture read with the sign-in
   const reading = new Set();
 
   const $ = (id) => document.getElementById(id);
@@ -435,7 +490,8 @@ window.AdminHouseJobs = (() => {
   const jobs = () => (S.data && Array.isArray(S.data.jobs) ? S.data.jobs : []);
   const houses = () => (S.data && Array.isArray(S.data.houses) ? S.data.houses : []);
   const today = () => (S.data && S.data.today) || cairoDay(new Date().toISOString());
-  const byId = (id) => jobs().find((j) => j.itemId === id) || null;
+  /** The job with this key (keyOf), or null. */
+  const byId = (key) => (key ? jobs().find((j) => keyOf(j) === key) || null : null);
   const houseFor = (j) => houses().find((h) => h.id === houseOf(j).houseId) || null;
   /** Amounts are shown only when the answer carries them (people without amounts never get them). */
   const showMoney = () => jobs().some((j) => j.cost) || houses().some((h) => 'owed' in h);
@@ -500,13 +556,13 @@ window.AdminHouseJobs = (() => {
     const back = key && box.querySelector(key);
     if (back) back.focus({ preventScroll: true });
   }
-  const ctxFor = (j) => ({ today: today(), work: work(), money: showMoney(), house: houseFor(j), blob: (u) => blobs.get(u) || '', failed: S.failed && S.failed.id === j.itemId ? S.failed.text : '' });
+  const ctxFor = (j) => ({ today: today(), work: work(), money: showMoney(), house: houseFor(j), blob: (u) => blobs.get(u) || '', failed: S.failed && S.failed.id === keyOf(j) ? S.failed.text : '' });
   function paint(el, j, { fresh = false } = {}) {
     const body = el.querySelector('.na-panel-body');
-    const y = body && !fresh && el.dataset.id === j.itemId ? body.scrollTop : 0;
+    const y = body && !fresh && el.dataset.id === keyOf(j) ? body.scrollTop : 0;
     const a = document.activeElement;
     const focusKey = !fresh && a && el.contains(a) && a.dataset ? (a.dataset.hj ? `[data-hj="${a.dataset.hj}"]` : a.dataset.hjStep ? `[data-hj-step="${a.dataset.hjStep}"]` : a.matches('[data-hj-needs]') ? '[data-hj-needs]' : '') : '';
-    el.dataset.id = j.itemId;
+    el.dataset.id = keyOf(j);
     el.innerHTML = jobHtml(j, ctxFor(j));
     const nb = el.querySelector('.na-panel-body');
     if (nb) nb.scrollTop = y;
@@ -635,8 +691,10 @@ window.AdminHouseJobs = (() => {
     let ok = false;
     let failed = '';
     try {
-      await fn();
+      const answer = await fn();
       ok = true;
+      // (`done` may depend on the server's answer, e.g. the last job of a work plan checked.)
+      if (typeof done === 'function') done = done(answer);
     } catch (e) {
       if (e && e.status === 401) { busy = false; return; }
       if (!pending(e)) failed = (e && e.message) || String(e);
@@ -648,25 +706,33 @@ window.AdminHouseJobs = (() => {
     if (ok) toast(t(done));
     else if (failed) toast(failed, 'error');
   }
-  const itemUrl = (id, p) => `/api/admin/items/${enc(id)}/${p}`;
+  /** A trip route for this job: its item's, with ?job= for a plan's job. */
+  const itemUrl = (j, p) => `/api/admin/items/${enc(j.itemId)}/${p}${jobQuery(j)}`;
+  /** A plan's job checked: POST …/jobs/:jobId/check (the item's status is not touched). */
+  const checkUrl = (j) => `/api/admin/items/${enc(j.itemId)}/jobs/${enc(j.jobId)}/check`;
   function markStep(j, step) {
     if (!j || !work()) return;
-    if (step === 'back') return act(() => send(itemUrl(j.itemId, 'house-back'), {}), 'hj.done.back', { id: j.itemId });
-    return act(() => send(itemUrl(j.itemId, 'house-step'), { step }), `hj.done.${step}`, { id: j.itemId });
+    if (step === 'back') return act(() => send(itemUrl(j, 'house-back'), {}), 'hj.done.back', { id: keyOf(j) });
+    return act(() => send(itemUrl(j, 'house-step'), { step }), `hj.done.${step}`, { id: keyOf(j) });
   }
   async function checkOk(j) {
     if (!j || !work() || !isBack(j)) return;
-    await act(() => o.api(`/api/admin/items/${enc(j.itemId)}`, { method: 'PATCH', headers: JSONH(), body: JSON.stringify({ status: 'printed' }) }), 'hj.done.checked', { id: j.itemId });
+    // A plan's job: checked fine (its next step can go); the last one says the whole plan is done.
+    if (isPlanned(j)) return act(() => send(checkUrl(j), { ok: true }), (item) => (item && item.plan && item.plan.done ? 'hj.done.planDone' : 'hj.done.jobOk'), { id: keyOf(j) });
+    await act(() => o.api(`/api/admin/items/${enc(j.itemId)}`, { method: 'PATCH', headers: JSONH(), body: JSON.stringify({ status: 'printed' }) }), 'hj.done.checked', { id: keyOf(j) });
   }
   async function checkBad(j) {
     if (!j || !work() || !isBack(j) || busy || asking) return;
+    const planned = isPlanned(j);
     asking = true;
     let got;
     try {
-      got = await o.ask({ title: t('hj.bad.title'), note: t('hj.bad.note'), fields: [{ key: 'why', label: t('hj.bad.label'), type: 'textarea', maxlength: 300 }], ok: t('hj.bad.ok'), check: (v) => (String(v.why || '').trim() ? '' : t('hj.bad.empty')) });
+      got = await o.ask({ title: t('hj.bad.title'), note: t(planned ? 'hj.bad.notePlan' : 'hj.bad.note'), fields: [{ key: 'why', label: t('hj.bad.label'), type: 'textarea', maxlength: 300 }], ok: t(planned ? 'hj.bad.okPlan' : 'hj.bad.ok'), check: (v) => (String(v.why || '').trim() ? '' : t('hj.bad.empty')) });
     } finally { asking = false; }
     if (!got) return;
-    await act(() => o.api(`/api/admin/items/${enc(j.itemId)}`, { method: 'PATCH', headers: JSONH(), body: JSON.stringify({ status: 'queued', redoReason: String(got.why).trim().slice(0, 300) }) }), 'hj.done.redo', { id: j.itemId });
+    const why = String(got.why).trim().slice(0, 300);
+    if (planned) return act(() => send(checkUrl(j), { ok: false, reason: why }), 'hj.done.jobRedo', { id: keyOf(j) });
+    await act(() => o.api(`/api/admin/items/${enc(j.itemId)}`, { method: 'PATCH', headers: JSONH(), body: JSON.stringify({ status: 'queued', redoReason: why }) }), 'hj.done.redo', { id: keyOf(j) });
   }
   /** The ask dialog's day field as the phone's own date picker (the dashboard's dialog has text fields only). */
   function dressDueDialog(value) {
@@ -692,7 +758,7 @@ window.AdminHouseJobs = (() => {
       got = await asked;
     } finally { asking = false; }
     if (!got) return;
-    await act(() => send(itemUrl(j.itemId, 'house-plan'), { due: latin(got.due) }), 'hj.done.due', { id: j.itemId });
+    await act(() => send(itemUrl(j, 'house-plan'), { due: latin(got.due) }), 'hj.done.due', { id: keyOf(j) });
   }
   async function writeNote(j) {
     if (!j || !work() || busy || asking) return;
@@ -702,7 +768,7 @@ window.AdminHouseJobs = (() => {
       got = await o.ask({ title: t('hj.note.title'), fields: [{ key: 'text', label: t('hj.note.label'), type: 'textarea', maxlength: 500 }], ok: t('hj.note.ok'), check: (v) => (String(v.text || '').trim() ? '' : t('hj.note.empty')) });
     } finally { asking = false; }
     if (!got) return;
-    await act(() => send(itemUrl(j.itemId, 'house-note'), { text: String(got.text).trim() }), 'hj.done.note', { id: j.itemId });
+    await act(() => send(itemUrl(j, 'house-note'), { text: String(got.text).trim() }), 'hj.done.note', { id: keyOf(j) });
   }
   async function sampleBad(j) {
     if (!j || !work() || busy || asking) return;
@@ -713,7 +779,7 @@ window.AdminHouseJobs = (() => {
     } finally { asking = false; }
     if (!got) return;
     // (Saved; then the job shows the problem with «قولّهم على واتساب», the message already typed.)
-    await act(() => send(itemUrl(j.itemId, 'house-sample-check'), { ok: false, note: String(got.why).trim() }), 'hj.done.sampleBad', { id: j.itemId });
+    await act(() => send(itemUrl(j, 'house-sample-check'), { ok: false, note: String(got.why).trim() }), 'hj.done.sampleBad', { id: keyOf(j) });
     const tell = panelEl() && panelEl().querySelector('[data-hj-tell]');
     if (tell) tell.focus({ preventScroll: false });
   }
@@ -721,7 +787,7 @@ window.AdminHouseJobs = (() => {
     if (!j || !file || !work()) return;
     toast(t('hj.sample.uploading'));
     const type = /^image\/(jpeg|png|webp)$/.test(file.type) ? file.type : 'image/jpeg';
-    await act(() => o.api(itemUrl(j.itemId, 'house-sample'), { method: 'POST', headers: { 'Content-Type': type, 'x-lang': P().lang }, body: file }), 'hj.done.photo', { id: j.itemId });
+    await act(() => o.api(itemUrl(j, 'house-sample'), { method: 'POST', headers: { 'Content-Type': type, 'x-lang': P().lang }, body: file }), 'hj.done.photo', { id: keyOf(j) });
   }
 
   // ---------- Events ----------
@@ -755,7 +821,7 @@ window.AdminHouseJobs = (() => {
       if (a === 'note') return writeNote(j);
       if (a === 'ok') return checkOk(j);
       if (a === 'bad') return checkBad(j);
-      if (a === 'sampleOk') return act(() => send(itemUrl(j.itemId, 'house-sample-check'), { ok: true }), 'hj.done.sampleOk', { id: j.itemId });
+      if (a === 'sampleOk') return act(() => send(itemUrl(j, 'house-sample-check'), { ok: true }), 'hj.done.sampleOk', { id: keyOf(j) });
       if (a === 'sampleBad') return sampleBad(j);
       return;
     }
@@ -772,7 +838,7 @@ window.AdminHouseJobs = (() => {
     }
     if (e.target.matches('[data-hj-needs]')) {
       const on = e.target.checked;
-      return act(() => send(itemUrl(j.itemId, 'house-plan'), { needsSample: on }), on ? 'hj.done.needsOn' : 'hj.done.needsOff', { id: j.itemId });
+      return act(() => send(itemUrl(j, 'house-plan'), { needsSample: on }), on ? 'hj.done.needsOn' : 'hj.done.needsOff', { id: keyOf(j) });
     }
   }
   function onInput(e) {

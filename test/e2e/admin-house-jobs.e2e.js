@@ -9,6 +9,9 @@
 // toast) → a note → a new agreed day → a sample photo (read with the sign-in, opened large) → fine → being made → ready →
 // «استلمناها» → «سليم ✓» (off the list). Finance reads it only, in English. Never a page error, never "·" next to a
 // digit in Arabic, never «مورد» / "supplier", never a sideways scroll at 360 px.
+// A work plan (Management, 30 Nov): a T-shirt split in two parts and two steps, step 1's parts at two places: two rows
+// for one item with their tags («المرحلة ١ من ٢: …», «دفعة أ: ٣ قطع»), one job moved and noted without the other,
+// «سليم ✓» checks that job only, «فيه مشكلة» sends it back to the plan, a sample photo read with ?job=; whole items too.
 // HJ_SHOTS=<dir> saves screenshots there (HJ_DSF=2 for sharper ones).
 const test = require('node:test');
 const assert = require('node:assert');
@@ -56,6 +59,19 @@ async function mugOrder(name, copies = 1) {
   const r = await post('/api/orders', { customer: { name, phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas El Akkad St' }, designIds: [d.id], expectedTotal: q.total, approvals: { [d.id]: { proofHash: proof.proofHash } } });
   assert.strictEqual(r.status, 201, await r.clone().text());
   return r.json();
+}
+/** A T-shirt (black, 2 M + 3 L, printed front and back) ordered and approved: { orderId, itemId } (as in plan-card.e2e.js). */
+async function shirtOrder(name) {
+  const side = { editor: { objects: [{ type: 'i-text', text: 'hi' }] } };
+  const r = await (await post('/api/designs', { productId: 'tshirt', color: 'black', size: 'M', quantities: [{ color: 'black', size: 'M', qty: 2 }, { color: 'black', size: 'L', qty: 3 }], sides: { front: side, back: side } })).json();
+  for (const f of r.files) await fetch(`${srv.base}/api/designs/${r.id}/files/${f}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body: f.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : f.includes('print') ? await art(3600, 4800) : await art(60, 72) });
+  await fetch(`${srv.base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } });
+  const q = await (await post('/api/cart/quote', { designIds: [r.id] })).json();
+  const proof = (await (await fetch(`${srv.base}/api/designs/${r.id}/proof`)).json()).proofHash;
+  const o = await post('/api/orders', { customer: { name, phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [r.id], expectedTotal: q.total, approvals: { [r.id]: { proofHash: proof } } });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  const order = await o.json();
+  return { orderId: order.id, itemId: order.items[0].id };
 }
 const day = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 const S = { nour: null, amal: null, orders: [], ids: {} };
@@ -327,4 +343,132 @@ test('Finance (English, computer): reads with amounts, changes nothing', { timeo
   await wordsOk(page, 'ar');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
+});
+
+test('a work plan (Management, 30 Nov): two jobs of one T-shirt are two rows with their tags, each moved and checked on its own; whole items still work', { timeout: 240000 }, async () => {
+  // A T-shirt split in two parts (أ: 2 M + 1 L, ب: 2 L) and two steps (DTF on the back, then embroidery on the front);
+  // step 1's two parts sent to two places.
+  const { orderId, itemId } = await shirtOrder('شركة النيل');
+  await asOwner(`/api/admin/items/${itemId}/plan`, 'PUT', { parts: [{ lines: [{ key: 0, qty: 2 }, { key: 1, qty: 1 }] }, { lines: [{ key: 0, qty: 0 }, { key: 1, qty: 2 }] }], steps: [{ process: 'dtf', sides: ['back'] }, { process: 'embroidery', sides: ['front'] }] });
+  const sendJob = (jobId, houseId, extra = {}) => asOwner(`/api/admin/items/${itemId}/send`, 'POST', { houseId, channel: 'whatsapp', formats: ['pdf'], due: day(3), jobId, ...extra });
+  await sendJob('s1:A', S.nour.id);
+  await sendJob('s1:B', S.amal.id, { due: day(4) });
+  const A = `${itemId}~s1:A`;
+  const B = `${itemId}~s1:B`;
+  const jobOf = async (jobId) => (await asOwner(`/api/admin/orders?ids=${orderId}`)).orders[0].items[0].plan.jobs.find((j) => j.id === jobId);
+  const listed = async (jobId) => (await asOwner('/api/admin/house-jobs')).jobs.find((j) => j.itemId === itemId && j.jobId === jobId) || null;
+
+  const { ctx, page } = await signIn('owner', { lang: 'ar', width: 1366 });
+  const reload = () => goTab(page, 'housejobs');
+  await reload();
+  await page.waitForSelector(`#tab-housejobs [data-hj-row="${A}"]`);
+  // Two rows for one item, each with its step and part.
+  assert.deepStrictEqual((await rowIds(page)).filter((k) => k.startsWith(itemId)).sort(), [A, B].sort());
+  const rowA = page.locator(`#tab-housejobs [data-hj-row="${A}"]`);
+  const rowB = page.locator(`#tab-housejobs [data-hj-row="${B}"]`);
+  assert.strictEqual(await rowA.locator('[data-hj-stage-n]').textContent(), 'المرحلة ١ من ٢: DTF (نقل حراري)');
+  assert.strictEqual(await rowA.locator('[data-hj-part]').textContent(), 'دفعة أ: ٣ قطع');
+  assert.strictEqual(await rowB.locator('[data-hj-part]').textContent(), 'دفعة ب: قطعتين');
+  assert.match(await rowB.locator('.hj-name').textContent(), /، L$/, 'part ب is 2 L: its own size, not the item\'s M');
+  assert.strictEqual(await rowA.locator('.hj-qty').textContent(), '٣ قطع', 'that part\'s pieces');
+  assert.strictEqual(await page.locator(`#tab-housejobs [data-hj-house="${S.nour.id}"] [data-hj-row="${A}"]`).count(), 1, 'under its own place');
+  assert.strictEqual(await page.locator(`#tab-housejobs [data-hj-house="${S.amal.id}"] [data-hj-row="${B}"]`).count(), 1);
+  // The row's WhatsApp reminder names the step and the part.
+  const remind = decodeURIComponent((await rowA.locator('[data-hj-wa="remind"]').getAttribute('href')).split('?text=')[1]);
+  assert.match(remind, /\(تيشيرت[^،]*، ٣ قطع، المرحلة ١ من ٢: DTF \(نقل حراري\)، دفعة أ\)/, remind);
+  await wordsOk(page, 'ar');
+  assert.ok(await noSideScroll(page));
+  await shot(page, 'plan-board-1366', { fullPage: true });
+
+  // Part أ opened: its tags; moved on: part ب stays where it was.
+  await rowA.locator('.hj-name').click();
+  await page.waitForSelector('#hj-panel #hj-h');
+  assert.match(await page.textContent('#hj-panel .hj-stagebar'), /المرحلة ١ من ٢: DTF \(نقل حراري\).*دفعة أ: ٣ قطع/);
+  assert.match(await page.getAttribute(`#tab-housejobs [data-hj-row="${A}"]`, 'class'), /is-open/);
+  assert.doesNotMatch(await page.getAttribute(`#tab-housejobs [data-hj-row="${B}"]`, 'class'), /is-open/);
+  await page.click('#hj-panel [data-hj-step="received"]');
+  await waitToast(page, /اتسجل: استلموا الشغلانة/);
+  assert.strictEqual((await listed('s1:A')).house.step, 'received');
+  assert.strictEqual((await listed('s1:B')).house.step, 'sent', 'the other job did not move');
+  await page.waitForFunction((k) => document.querySelector(`#tab-housejobs [data-hj-row="${k}"] [data-hj-state]`).dataset.hjState === 'received', A);
+  assert.match(await rowA.locator('[data-hj-state]').textContent(), /^استلموا الشغلانة، باقي /);
+  assert.strictEqual(await rowB.locator('[data-hj-state]').textContent(), 'مستني تأكيدهم');
+  assert.match(decodeURIComponent((await page.getAttribute('#hj-panel [data-hj-wa]', 'href')).split('?text=')[1]), /المرحلة ١ من ٢: DTF \(نقل حراري\)، دفعة أ/);
+  // A note on part أ only.
+  await page.click('#hj-panel [data-hj="note"]');
+  await page.waitForSelector('dialog.ask-form[open] textarea');
+  await page.fill('dialog.ask-form[open] textarea', 'الضهر بس');
+  await page.click('dialog.ask-form[open] [value="ok"]');
+  await waitToast(page, /الملاحظة اتحفظت/);
+  assert.ok((await listed('s1:A')).house.log.some((l) => l.kind === 'note' && l.text === 'الضهر بس'));
+  assert.ok(!(await listed('s1:B')).house.log.some((l) => l.kind === 'note'));
+  await shot(page, 'plan-job-1366');
+  // Collected, then «سليم ✓»: that job checked (done), the item itself not finished; off the list, the panel closed.
+  await page.click('#hj-panel [data-hj-step="back"]');
+  await waitToast(page, /اتسجل: رجعت عندنا/);
+  await page.waitForSelector('#hj-panel [data-hj="ok"]');
+  await page.click('#hj-panel [data-hj="ok"]');
+  await waitToast(page, /اتفحصت: سليمة\./);
+  await page.waitForSelector('#hj-panel', { state: 'detached' });
+  assert.ok(!(await rowIds(page)).includes(A));
+  assert.ok((await rowIds(page)).includes(B), 'part ب still out');
+  const doneA = await jobOf('s1:A');
+  assert.strictEqual(doneA.done, true);
+  assert.strictEqual(doneA.trips.slice(-1)[0].state, 'done');
+  const order = (await asOwner(`/api/admin/orders?ids=${orderId}`)).orders[0];
+  assert.notStrictEqual(order.items[0].status, 'printed', 'the item waits for the rest of its plan');
+  assert.strictEqual(order.items[0].plan.done, false);
+
+  // Part ب back with us: «فيه مشكلة» asks why, then it goes back to the plan to be sent again.
+  await asOwner(`/api/admin/items/${itemId}/house-back?job=s1:B`, 'POST', {});
+  // Step 2 of part أ (its step 1 checked) sent with a sample needed: the photo is read with ?job=.
+  await sendJob('s2:A', S.amal.id, { needsSample: true });
+  const A2 = `${itemId}~s2:A`;
+  await reload();
+  await page.waitForSelector(`#tab-housejobs [data-hj-row="${B}"] [data-hj-act="bad"]`);
+  assert.strictEqual(await page.locator(`#tab-housejobs [data-hj-row="${A2}"] [data-hj-stage-n]`).textContent(), 'المرحلة ٢ من ٢: تطريز');
+  await page.click(`#tab-housejobs [data-hj-row="${B}"] [data-hj-act="bad"]`);
+  await page.waitForSelector('dialog.ask-form[open] textarea');
+  assert.match(await page.textContent('dialog.ask-form[open]'), /هترجع لخطة الشغل/);
+  await page.fill('dialog.ask-form[open] textarea', 'الطباعة باهتة');
+  await page.click('dialog.ask-form[open] [value="ok"]');
+  await waitToast(page, /هتتبعت تاني من خطة الشغل/);
+  await page.waitForFunction((k) => !document.querySelector(`#tab-housejobs [data-hj-row="${k}"]`), B);
+  const redoB = await jobOf('s1:B');
+  assert.strictEqual(redoB.done, false);
+  assert.strictEqual(redoB.house, null);
+  assert.strictEqual(redoB.redos.slice(-1)[0].reason, 'الطباعة باهتة');
+  assert.strictEqual(redoB.canSend, true, 'ready to be sent again');
+
+  // The sample of step 2, part أ: added on its panel, read back with its job.
+  await page.click(`#tab-housejobs [data-hj-row="${A2}"] .hj-name`);
+  await page.waitForSelector('#hj-panel [data-hj-file]', { state: 'attached' });
+  await page.setInputFiles('#hj-panel [data-hj-file]', { name: 'sample.png', mimeType: 'image/png', buffer: await art(400, 300, { r: 40, g: 90, b: 160 }) });
+  await waitToast(page, /صورة العينة اتضافت/);
+  await page.waitForFunction(() => { const i = document.querySelector('#hj-panel [data-hj-photos] img'); return i && i.src.startsWith('blob:') && i.naturalWidth > 0; });
+  assert.match(await page.getAttribute('#hj-panel [data-hj-photo]', 'data-hj-photo'), /house-sample\/1\?job=s2%3AA&v=/);
+  assert.strictEqual((await listed('s2:A')).house.samples.length, 1);
+  await page.click('#hj-panel [data-hj="sampleOk"]');
+  await waitToast(page, /العينة تمام/);
+  assert.strictEqual((await listed('s2:A')).house.sample.ok, true);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#hj-panel', { state: 'detached' });
+
+  // A whole item still works as before: the mug collected on the first test, checked fine: finished.
+  await page.click(`#tab-housejobs [data-hj-row="${S.ids.ready}"] [data-hj-act="ok"]`);
+  await waitToast(page, /الشغلانة خلصت/);
+  await page.waitForFunction((k) => !document.querySelector(`#tab-housejobs [data-hj-row="${k}"]`), S.ids.ready);
+  assert.strictEqual((await asOwner(`/api/admin/orders?ids=${S.orders[2].id}`)).orders[0].items[0].status, 'printed');
+  await wordsOk(page, 'ar');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+
+  // On a phone (360 px): the tags fit.
+  const phone = await signIn('operations', { lang: 'ar', width: 360 });
+  await goTab(phone.page, 'housejobs');
+  await phone.page.waitForSelector(`#tab-housejobs [data-hj-row="${A2}"] [data-hj-stage]`);
+  assert.ok(await noSideScroll(phone.page), 'the board fits 360 px');
+  await shot(phone.page, 'plan-board-360', { fullPage: true });
+  assert.deepStrictEqual(phone.page.errors, []);
+  await phone.ctx.close();
 });
