@@ -3559,9 +3559,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       design.version = (design.version || 0) + 1;
     });
   }
+  /**
+   * Why the cartoon wasn't drawn, for the page's words (it said "try another clear photo" for everything: QA #101):
+   * 'later' when it is on our side (the service is busy, its key is refused, it failed or timed out: the same photo
+   * can be tried again in a while), 'photo' when the service answered and gave no picture for this photo.
+   */
+  const cartoonWhy = (design) => {
+    const c = design.cartoon;
+    if (!c || c.status !== 'failed') return {};
+    return { cartoonWhy: ['busy', 'key', 'failed', 'off'].includes(c.reason) ? 'later' : 'photo' };
+  };
   const bookResponse = (design, token) => {
     const { uploadTokenHash, answers, ...pub } = design; // eslint-disable-line no-unused-vars
-    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', pages: bookFor(design.bookId).pages.length, previewUrl: `/files/designs/${design.id}/book-preview.png?v=${design.version}` };
+    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', ...cartoonWhy(design), pages: bookFor(design.bookId).pages.length, previewUrl: `/files/designs/${design.id}/book-preview.png?v=${design.version}` };
   };
 
   app.post('/api/books/:id/designs', (req, res, next) => {
