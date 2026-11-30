@@ -144,3 +144,24 @@ shadow with `shadowDecal`. No ring and cord. Must stay smooth on a phone (outlin
 - Delivery time: the shop promises express delivery in 2 working days on every product; a cut and coated piece
   needs its own time (a checkout change: the main chat's).
 - The powder-coating price.
+
+## The workshop test plate and the three levels (owner, 30 Nov 2026)
+
+The owner asked the laser workshop for its true limits. The test plate (`docs/metal-test-plate/`, 340 × 320 mm, 1.5 mm
+steel, one piece) has lines, slots, holes and links from 0.8 to 3 mm, long 106 mm bars, hanging holes Ø4/5/6 in a
+16 mm band, sharp tips and notches, and lettering made as the site makes it: 7 and 9 at today's safe settings, 8, 10
+and 11 at fine settings (1 mm links, letters as drawn), 15 dots on 1 and 0.8 mm links.
+
+Its result sets the product's limits (`metal` in `src/products.js`: minLineMm, minGapMm, minHoleMm, linkMm), judged
+after powder coating:
+
+| Clean after coating | Level | Limits |
+| --- | --- | --- |
+| 1 mm parts (1.2, 2.2, 12.2, 15.1–15.3) and lettering 8, 10, 11 | Advanced | 1 mm lines and gaps, 1 mm links: fine, crowded designs |
+| Only 1.5 mm parts (1.4, 2.4, 12.4, rows 4–5) | Middle | 1.5 mm |
+| Only 2 mm and up (1.5, 2.5, lettering 7 and 9) | Safe (today) | 2 mm lines and gaps, 2.5 mm links |
+
+Found while making it: a link drawn at the checks' 2 px/mm only touched the dot it held; in the 300 DPI print file a
+hairline was left and the cut file had the dot loose (the job sheet said «2 pieces», the order went to review). The
+editor's repairs now reach 1 mm into what they join (`public/js/metal-editor.js`, OVERLAP), and the server's checks
+ask one pixel less than the editor (`src/preflight.js`), so what the editor passed is not failed on the print file.

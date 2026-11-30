@@ -117,9 +117,21 @@
     objects.forEach((o) => canvas.add(o));
     // Metal calligraphy (public/js/metal-editor.js): the frame in the chosen shape, and the repairs a quick order makes
     // with no fix buttons (narrow gaps closed, loose parts joined, small holes filled); `metal.ok` false: the editor.
-    const metal = product.metal && window.POD_METAL_EDITOR
-      ? window.POD_METAL_EDITOR.prepare(canvas, { product, sizeId: sizeId || product.sizes[0].id, shape: opts && opts.options && opts.options.shape, colorId: color.id, area: rects(sized).trim })
+    // (A card's picture, or a page without the checks: the frame alone, public/js/metal-frame.js; light on a phone.)
+    const metalShape = opts && opts.options && opts.options.shape;
+    const frameOnly = product.metal && (!window.POD_METAL_EDITOR || Boolean(opts && (opts.thumb || opts.frameOnly)));
+    const metal = product.metal && !frameOnly
+      ? window.POD_METAL_EDITOR.prepare(canvas, { product, sizeId: sizeId || product.sizes[0].id, shape: metalShape, colorId: color.id, area: rects(sized).trim })
       : null;
+    if (frameOnly && window.POD_METAL_FRAME) {
+      const F = window.POD_METAL_FRAME;
+      const a = rects(sized).trim;
+      const { W: mmW, H: mmH } = F.panelMm(product, sizeId || product.sizes[0].id);
+      const d = F.framePath(F.shapeOf(metalShape), mmW, mmH, F.spec(product), { s: a.w / mmW, ox: a.x, oy: a.y });
+      const frame = new fabric.Path(d, { name: 'metal:frame', fill: color.ink || color.hex, fillRule: 'evenodd', stroke: null, strokeWidth: 0, selectable: false, evented: false, objectCaching: false });
+      canvas.add(frame);
+      canvas.sendToBack(frame);
+    }
     const pics = await background(product, side, color.hex); // the photo sits on the standard print area
     return { canvas, product, side: sized, color, objects, pics, R: rects(sized), metal };
   }

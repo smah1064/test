@@ -466,7 +466,12 @@ async function metalChecks(design, readFile, product) {
     const mask = new Uint8Array(w * h);
     for (let i = 0; i < mask.length; i++) mask[i] = data[i] >= 128 ? 1 : 0;
     const m = METAL_FRAME.spec(product);
-    const a = METAL_RULES.analyse(mask, w, h, { ppm: METAL_PPM, minLineMm: m.minLineMm, minGapMm: m.minGapMm, minHoleMm: m.minHoleMm });
+    // (The editor judges the drawing itself at the limit plus one pixel; the print file, resampled here, can lose that
+    // pixel along an edge, and a design the editor passed came back «thin» and went to review. Here one pixel less is
+    // asked: the server is the safety net for a part clearly too thin (at 2 px/mm, a straight part passes from 3 px,
+    // 1.5 mm); the editor and the quick order keep the limit itself, with a pixel to spare.)
+    const slack = 1 / METAL_PPM;
+    const a = METAL_RULES.analyse(mask, w, h, { ppm: METAL_PPM, minLineMm: m.minLineMm - slack, minGapMm: m.minGapMm - slack, minHoleMm: m.minHoleMm });
     if (a.pieces > 1) out.push({ id: 'metalPieces', level: 'fail', side: side.id, params: { n: a.pieces } });
     if (a.thin.length) out.push({ id: 'metalThin', level: 'fail', side: side.id, params: { n: a.thin.length } });
     if (a.narrow.length) out.push({ id: 'metalNarrow', level: 'fail', side: side.id, params: { n: a.narrow.length } });

@@ -51,10 +51,10 @@ index 591d251..6038f38 100644
  })();
 diff --git a/test/e2e/metal-calligraphy.e2e.js b/test/e2e/metal-calligraphy.e2e.js
 new file mode 100644
-index 0000000..a08dff0
+index 0000000..30e4430
 --- /dev/null
 +++ b/test/e2e/metal-calligraphy.e2e.js
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,209 @@
 +'use strict';
 +
 +/**
@@ -120,15 +120,50 @@ index 0000000..a08dff0
 +  }
 +});
 +
-+test('loose parts are listed, ringed and block the cart; «اربطها بالإطار» joins them and it goes to the cart', { timeout: 240000 }, async () => {
++test('a ready design opens joined up; loose parts added are listed, ringed (never in a picture) and block the cart; «اربطها بالإطار» joins them and it goes to the cart', { timeout: 240000 }, async () => {
 +  await show();
 +  const ctx = await newContext(browser);
 +  try {
 +    const page = await openEditor(ctx, srv.base, 'metalcalligraphy', '&library=metal-family-ar');
 +    await ready(page);
++    // Opened from the ready designs: repaired as on the quick order (one piece, its links drawn).
++    await page.waitForFunction(() => window.POD_METAL_EDITOR.report && window.POD_METAL_EDITOR.report.pieces === 1 && window.__editor.canvas.getObjects().some((o) => o.name === 'metal:links'), null, { timeout: 30000 });
++    // A word added on its own, above the ring: a loose part.
++    await page.evaluate(() => {
++      const ed = window.__editor;
++      const a = ed.rects().trim;
++      ed.canvas.add(new fabric.Text('نور', { left: a.x + a.w * 0.42, top: a.y + a.h * 0.06, fontSize: a.w * 0.08, fontFamily: 'Amiri', fill: '#1f1f22' }));
++    });
++    await page.waitForFunction(() => window.POD_METAL_EDITOR.report && window.POD_METAL_EDITOR.report.pieces > 1, null, { timeout: 30000 });
++    await page.waitForTimeout(500);
 +    const before = await report(page);
 +    assert.ok(before.pieces > 1, `loose parts: ${before.pieces} pieces`);
 +    assert.ok(await page.evaluate(() => window.__editor.canvas.getObjects().some((o) => o.name === 'metal:mark' && o.excludeFromExport)), 'red rings (not printed)');
++    // The rings are not in any picture made from the canvas (the 3D, the live preview): nothing drawn while exporting.
++    const ringPixels = await page.evaluate(() => {
++      const ed = window.__editor;
++      const c = ed.canvas;
++      const others = c.getObjects().filter((o) => o.name !== 'metal:mark' && o.visible !== false);
++      const bg = [c.backgroundImage, c.backgroundColor, c.overlayImage];
++      others.forEach((o) => { o.visible = false; });
++      c.backgroundImage = null;
++      c.backgroundColor = '';
++      c.overlayImage = null;
++      ed.st.exporting = true;
++      try {
++        const el = c.toCanvasElement(1);
++        const px = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
++        let n = 0;
++        for (let i = 3; i < px.length; i += 4) if (px[i]) n++;
++        return n;
++      } finally {
++        ed.st.exporting = false;
++        others.forEach((o) => { o.visible = true; });
++        [c.backgroundImage, c.backgroundColor, c.overlayImage] = bg;
++        c.requestRenderAll();
++      }
++    });
++    assert.strictEqual(ringPixels, 0, 'no ring drawn in an exported picture');
 +    assert.ok((await page.textContent('#check-list')).includes('falls') || (await page.textContent('#check-list')).length > 0);
 +    assert.ok((await page.evaluate(() => window.POD_METAL_EDITOR.stops())).length > 0, 'blocked');
 +    await page.click('#add-to-cart');
@@ -140,6 +175,10 @@ index 0000000..a08dff0
 +    if ((await report(page)).narrow) {
 +      await page.click('#metal-panel [data-metal-fix="gaps"]');
 +      await page.waitForFunction(() => window.POD_METAL_EDITOR.report.narrow.length === 0, null, { timeout: 30000 });
++    }
++    if ((await report(page)).thin) {
++      await page.click('#metal-panel [data-metal-fix="thicken"]');
++      await page.waitForFunction(() => window.POD_METAL_EDITOR.report.thin.length === 0, null, { timeout: 30000 });
 +    }
 +    const after = await report(page);
 +    assert.deepStrictEqual(after, { pieces: 1, thin: 0, narrow: 0, covered: 0, empty: false });

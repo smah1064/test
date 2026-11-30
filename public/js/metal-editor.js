@@ -22,6 +22,7 @@
   const R = () => window.POD_METAL_RULES;
   const PPM = 2; // the checks' resolution: 2 px per mm (a 2 mm line is 4 px)
   const MARK_STROKE = '#e03131';
+  const OVERLAP = 2; // px (1 mm at 2 px/mm): how far a repair reaches into the parts it joins
   const isMine = (o) => typeof (o && o.name) === 'string' && o.name.startsWith('metal:');
   // The page it works on (a "host"): the editor (attach) or the ready-design page's picture (prepare). Each says
   // its canvas, product, size, shape, colour and where the panel is, and how to draw the design alone.
@@ -149,11 +150,19 @@
       const a = area();
       const { W } = panelMm();
       const k = a.w / W / PPM; // canvas units per mask px
-      const ring = (x, y, r) => new fabric.Circle({
-        name: 'metal:mark', left: a.x + x * k, top: a.y + y * k, radius: Math.max(r * k, 6), originX: 'center', originY: 'center',
-        fill: 'rgba(224,49,49,0.08)', stroke: MARK_STROKE, strokeWidth: 2, strokeUniform: true,
-        selectable: false, evented: false, excludeFromExport: true, objectCaching: false,
-      });
+      const owner = ed;
+      const ring = (x, y, r) => {
+        const c = new fabric.Circle({
+          name: 'metal:mark', left: a.x + x * k, top: a.y + y * k, radius: Math.max(r * k, 6), originX: 'center', originY: 'center',
+          fill: 'rgba(224,49,49,0.08)', stroke: MARK_STROKE, strokeWidth: 2, strokeUniform: true,
+          selectable: false, evented: false, excludeFromExport: true, objectCaching: false,
+        });
+        // (Not in any picture made from the canvas: the 3D, the live preview, the print. Fabric draws every object
+        // there, `excludeFromExport` or not; the 3D showed the rings as solid discs.)
+        const draw = c.render;
+        c.render = function (cx) { if (owner.exporting && owner.exporting()) return; draw.call(this, cx); };
+        return c;
+      };
       const spots = [...(report.looseSpots || []), ...report.thin, ...report.narrow];
       for (const s of spots.slice(0, 60)) ed.canvas.add(ring(s.x, s.y, (s.r || 4) + 6));
       ed.canvas.requestRenderAll();
@@ -273,6 +282,23 @@
     const added = new Uint8Array(w * h);
     let any = 0;
     for (let i = 0; i < added.length; i++) if (cur[i] && !base[i]) { added[i] = 255; any++; }
+    // What is added reaches OVERLAP px into the parts it joins (they are steel there already: nothing changes on the
+    // design). Only touching them at this 2 px/mm, a link met a dot's edge pixel, which the dot may half cover: in the
+    // print file at 300 DPI a hairline was left between them, and the cut file had the dot loose (the job sheet said
+    // «2 pieces»).
+    if (any) {
+      for (let pass = 0; pass < OVERLAP; pass++) {
+        const grow = [];
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+            if (added[i] || !base[i]) continue;
+            if ((x > 0 && added[i - 1]) || (x < w - 1 && added[i + 1]) || (y > 0 && added[i - w]) || (y < h - 1 && added[i + w])) grow.push(i);
+          }
+        }
+        for (const i of grow) added[i] = 255;
+      }
+    }
     const a = area();
     const { W } = panelMm();
     const k = a.w / W / ppm; // canvas units per px
@@ -405,6 +431,7 @@
       renderCheck: ctx.renderCheck,
       t: ctx.t,
       toast: ctx.toast,
+      exporting: () => Boolean(st.exporting),
       frameKey: '',
     };
     ed = host;
@@ -426,7 +453,21 @@
       if (key !== host.frameKey || !frame) setTimeout(() => { if (ed === host && syncFrame()) { host.commit(); schedule(); } }, 0);
       else if (frame.fill !== ink()) frame.set('fill', ink());
     });
-    setTimeout(() => { if (on()) { syncFrame(); schedule(); } }, 0);
+    setTimeout(async () => {
+      if (!on()) return;
+      syncFrame();
+      // A ready design just opened (not one with its links already, from a draft or the cart): repaired as on the
+      // quick order, so a verse doesn't open with 242 red rings the customer can't touch. Its fonts first.
+      const ready = st.libraryId && !host.canvas.getObjects().some((o) => o.name === 'metal:links');
+      if (!ready) return schedule();
+      try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* drawn as it is */ }
+      if (ed !== host || !on()) return;
+      fixes.close = true;
+      fixes.link = true;
+      fixes.thicken = true;
+      const r = repair();
+      if (r.any) host.toast(host.t('metal.linked', { n: POD.num(r.bars) }));
+    }, 0);
   }
 
   /**

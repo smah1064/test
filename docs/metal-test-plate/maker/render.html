@@ -1,0 +1,66 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<script src="/vendor/fabric-5.3.0.min.js"></script>
+<script src="/js/fabric-ext.js"></script>
+<script src="/js/metal-rules.js"></script>
+</head><body>
+<script>
+// A window of the test plate with lettering standing in it, made as the site makes a metal design: the text in the
+// product's tone with its joining outline (public/js/fabric-ext.js laserTone, bridge 2 mm), every loose part joined
+// by the shortest links (public/js/metal-rules.js, as the editor's «اربطها بالإطار»), checked again after.
+function maskOf(el) {
+  const w = el.width; const h = el.height;
+  const px = el.getContext('2d').getImageData(0, 0, w, h).data;
+  const m = new Uint8Array(w * h);
+  for (let i = 0; i < m.length; i++) m[i] = px[i * 4 + 3] >= 128 ? 1 : 0;
+  return { m, w, h };
+}
+window.renderWindow = async function ({ wMm, hMm, border = 3, ppm = 12, items, linkMm = 2.5, bridgeMm = 2 }) {
+  const W = Math.round((wMm + 2 * border) * ppm);
+  const H = Math.round((hMm + 2 * border) * ppm);
+  const c = new fabric.StaticCanvas(null, { width: W, height: H, enableRetinaScaling: false, renderOnAddRemove: false });
+  const ink = '#000000';
+  const b = border * ppm;
+  c.add(new fabric.Path(`M0 0H${W}V${H}H0Z M${b} ${b}V${H - b}H${W - b}V${b}Z`, { fill: ink, fillRule: 'evenodd', objectCaching: false }));
+  const sizes = [];
+  for (const it of items) {
+    const px = it.sizeMm * ppm;
+    await document.fonts.load(`${it.weight || 400} ${Math.round(px)}px "${it.font}"`, it.text);
+    const t = new fabric.Text(it.text, { fontFamily: it.font, fontWeight: it.weight || 400, fontSize: px, lineHeight: it.lineHeight || 1.16, textAlign: 'center', originX: 'center', originY: 'center', left: (border + it.xMm) * ppm, top: (border + it.yMm) * ppm, fill: ink, objectCaching: false });
+    if (it.outline) window.POD_FX.laserTone(t, { ink, bridge: bridgeMm * ppm });
+    c.add(t);
+    const r = t.getBoundingRect(true, true);
+    sizes.push({ wMm: r.width / ppm, hMm: r.height / ppm, leftMm: r.left / ppm - border, topMm: r.top / ppm - border });
+  }
+  c.renderAll();
+  // (Links found at full detail; each drawn from pixel centre to pixel centre and reaching 1 mm into both parts it joins,
+  // so it overlaps them in the full-detail cut file, never just touches.)
+  const LPPM = ppm;
+  const k = LPPM / ppm;
+  const R = window.POD_METAL_RULES;
+  let total = 0;
+  let rep = null;
+  for (let round = 0; round < 4; round++) {
+    const a = maskOf(c.toCanvasElement(k));
+    const bars = R.links(a.m, a.w, a.h, { ppm: LPPM, linkMm, minAreaPx: 1 });
+    if (!bars.length) break;
+    total += bars.length;
+    for (const l of bars) {
+      let x1 = (l.x1 + 0.5) / k; let y1 = (l.y1 + 0.5) / k; let x2 = (l.x2 + 0.5) / k; let y2 = (l.y2 + 0.5) / k;
+      const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const ux = (x2 - x1) / len; const uy = (y2 - y1) / len;
+      const ext = 1 * ppm;
+      x1 -= ux * ext; y1 -= uy * ext; x2 += ux * ext; y2 += uy * ext;
+      c.add(new fabric.Line([x1, y1, x2, y2], { stroke: ink, strokeWidth: linkMm * ppm, strokeLineCap: 'round', objectCaching: false }));
+    }
+    c.renderAll();
+  }
+  const after = maskOf(c.toCanvasElement(k));
+  rep = R.analyse(after.m, after.w, after.h, { ppm: LPPM, minLineMm: 1, minGapMm: 1, minHoleMm: 1, minAreaMm2: 0 });
+  const bars = { length: total };
+  return { png: c.toDataURL('image/png'), wPx: W, hPx: H, bars: bars.length, pieces: rep.pieces, sizes };
+};
+window.ready = true;
+</script>
+</body></html>

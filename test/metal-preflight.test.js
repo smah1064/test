@@ -60,6 +60,14 @@ test('a thin bar fails metalThin', async () => {
   assert.ok(c.params.n >= 1);
 });
 
+test('at the limit: a 2.3 mm bar and a 2.3 mm gap pass (what the editor passed is never failed here; a 1 mm bar still fails, below)', async () => {
+  const y0 = Math.round(cy);
+  const bar = (mm, y) => `<rect x="${cx - 300 * PXMM}" y="${y}" width="${600 * PXMM}" height="${mm * PXMM}"/>`;
+  // Two 10 mm bars 2.3 mm apart, joined to the ring at both ends, and a 2.3 mm bar across below them.
+  const ok = await run({ 'front-print.png': await render(bar(10, y0 - 12.3 * PXMM) + bar(10, y0) + bar(2.3, y0 + 40 * PXMM)) });
+  assert.deepStrictEqual(ok.checks.filter((c) => /^metal(Thin|Narrow)$/.test(c.id)), []);
+});
+
 test('a narrow gap fails metalNarrow', async () => {
   // Two 10 mm bars 2 px (1.3 mm) apart, both joined to the ring on the left, the slit open on the right.
   const y0 = Math.round(cy);

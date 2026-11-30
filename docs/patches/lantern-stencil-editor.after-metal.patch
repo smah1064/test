@@ -1,0 +1,199 @@
+diff --git a/public/js/editor.js b/public/js/editor.js
+index 7b5f96d..4262ac8 100644
+--- a/public/js/editor.js
++++ b/public/js/editor.js
+@@ -19,7 +19,7 @@
+   const MAX_VECTOR_BYTES = 40 * 1024 * 1024;
+   const HISTORY_LIMIT = 60;
+   const SNAP_PX = 7;
+-  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile', 'thicken'];
++  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile', 'thicken', 'stencil'];
+   const $ = (id) => document.getElementById(id);
+   const { esc, money, toast, t, tr } = POD;
+   const D = window.POD_DESIGN;
+@@ -2189,15 +2189,33 @@
+     if (/^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(new TextDecoder().decode(b))) return { type: 'image/svg+xml', ext: '.svg' };
+     return null;
+   }
+-  async function addImageFile(file, { source } = {}) {
++  /**
++   * A photo on a product that takes logo files only (the lanterns): offered as a stencil instead, one tone, in a window
++   * that shows it on the plaque's colours (public/js/stencil.js); what the customer keeps goes on as a logo.
++   */
++  async function asStencil(file, source) {
++    if (!window.POD_STENCIL || (!/^image\/(png|jpeg|webp|gif)$/.test(file.type || '') && !/\.(jpe?g|png|webp|gif)$/i.test(file.name || ''))) return toast(t('msg.logosOnly'), 'error');
++    let out = null;
++    try {
++      out = await window.POD_STENCIL.ask(file, { bg: color().hex, ink: inkOf() });
++    } catch (e) {
++      return toast(t('msg.badImage'), 'error');
++    }
++    if (!out) return;
++    const name = String(file.name || '').replace(/\.[^.]+$/, '').slice(0, 30) || 'photo';
++    return addImageFile(new File([out], `${name}-stencil.png`, { type: 'image/png' }), { source, stencilled: true });
++  }
++  async function addImageFile(file, { source, stencilled = false } = {}) {
+     if (!file) return;
+     if (noUpload()) return toast(t('msg.noPhotos'));
+-    // Logo files only: a photo, or a picture saved with a logo file's name, is refused here; a logo file with a photo
+-    // inside is refused once drawn, by its colours (below).
+-    if (logosOnly() && !isVectorFile(file) && !isSvgFile(file)) return toast(t('msg.logosOnly'), 'error');
+-    if (logosOnly() && isVectorFile(file)) {
+-      const real = await pictureInside(file);
+-      if (real && real.type !== 'image/svg+xml') return toast(t('msg.logosOnly'), 'error');
++    // Logo files only: a photo, or a picture saved with a logo file's name, is offered as a stencil here; a logo file
++    // with a photo inside, once drawn, by its colours (below).
++    if (logosOnly() && !stencilled) {
++      if (!isVectorFile(file) && !isSvgFile(file)) return asStencil(file, source);
++      if (isVectorFile(file)) {
++        const real = await pictureInside(file);
++        if (real && real.type !== 'image/svg+xml') return asStencil(new File([file], file.name.replace(/\.[^.]+$/, '') + real.ext, { type: real.type }), source);
++      }
+     }
+     let photoPx = null;
+     if (isVectorFile(file)) {
+@@ -2235,14 +2253,18 @@
+         m.height = Math.max(1, Math.round(c.height * k));
+         m.getContext('2d').drawImage(c, 0, 0, m.width, m.height);
+         logo = window.POD_LOGO.logoColours(m.getContext('2d').getImageData(0, 0, m.width, m.height).data);
+-        if (logo.photo) return toast(t('msg.logoIsPhoto'), 'error');
++        if (logo.photo && stencilled) return toast(t('msg.logoIsPhoto'), 'error');
++        if (logo.photo) {
++          const png = await new Promise((r) => c.toBlob(r, 'image/png'));
++          return asStencil(new File([png], file.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' }), source);
++        }
+       }
+       // The photo's own pixels for each pixel of the picture (below 1: a small photo drawn bigger), kept when cropped.
+       const photoShare = photoPx && photoPx[0] > 0 && photoPx[0] < c.width ? Math.round((photoPx[0] / c.width) * 1e4) / 1e4 : null;
+       const jpeg = file.type === 'image/jpeg' || (!file.type && /\.jpe?g$/i.test(file.name || ''));
+       const blob = await new Promise((r) => c.toBlob(r, jpeg ? 'image/jpeg' : 'image/png', 0.92));
+       const fimg = await new Promise((resolve) => fabric.Image.fromURL(URL.createObjectURL(blob), resolve));
+-      fimg.set({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image', ...(source ? { importSource: source } : {}), ...(photoShare ? { photoShare } : {}), ...(logo ? { logoFile: true } : {}) });
++      fimg.set({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image', ...(source ? { importSource: source } : {}), ...(photoShare ? { photoShare } : {}), ...(logo ? { logoFile: true } : {}), ...(stencilled ? { stencil: true } : {}) });
+       const a = area();
+       fimg.scale(Math.min((a.w * 0.8) / fimg.width, (a.h * 0.8) / fimg.height));
+       addObject(fimg, { behindText: true });
+@@ -3650,11 +3672,11 @@
+           <div class="mask-grid">${MASKS.map((m) => `<button class="mask-btn ${(o.mask || 'none') === m ? 'active' : ''}" data-mask="${m}" title="${esc(t('mask.' + m))}"><span class="mask-icon mask-${m}"></span><small>${esc(t('mask.' + m))}</small></button>`).join('')}</div>
+         </div>
+         ${o.mask ? `<div class="field"><label>${esc(t('props.border'))}</label>${laser() ? '' : `<div class="color-row"><input type="color" id="p-bordercolor" value="${toHex(o.maskBorderColor)}">${palette('border')}</div>`}<input type="range" id="p-border" min="0" max="12" step="0.5" value="${numv(o.maskBorder)}" aria-label="${esc(t('props.border'))}"></div>` : ''}
+-        ${boostBox(o)}
++        ${o.logoFile ? '' : `${boostBox(o)}
+         <div class="field">
+           <button class="btn btn-sm btn-block" data-act="removebg">✦ ${esc(t('props.removeBg'))}</button>
+           <p class="muted small" style="margin:6px 0 0">${esc(t('props.removeBgHint'))}</p>
+-        </div>`);
++        </div>`}`);
+       html += group('adjust', t('grp.adjust'), `
+         ${['brightness', 'contrast', 'saturation'].map((k) => `<div class="field"><label for="p-${k}">${esc(t('props.' + k))}</label><input type="range" id="p-${k}" data-adjust="${k}" min="-100" max="100" step="5" value="${Math.round(fs[k] * 100)}"></div>`).join('')}
+         <div class="field toggles" ${laser() ? 'hidden' : ''}>
+@@ -5870,7 +5892,8 @@
+     const fi = $('file-input');
+     if (fi) {
+       if (!fi.dataset.accept) fi.dataset.accept = fi.accept;
+-      fi.accept = logosOnly() ? '.svg,.pdf,.ai,.eps,image/svg+xml,application/pdf,application/postscript,application/illustrator' : fi.dataset.accept;
++      // (Photos too: they are offered as a stencil.)
++      fi.accept = logosOnly() ? '.svg,.pdf,.ai,.eps,image/svg+xml,application/pdf,application/postscript,application/illustrator,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp' : fi.dataset.accept;
+     }
+     // (The button and the panel say "logo", not "photo": their wording keys swapped, so a language change keeps them.)
+     for (const [sel, key, logoKey] of LOGO_WORDS) {
+diff --git a/public/js/i18n.js b/public/js/i18n.js
+index f34c883..a6bfc55 100644
+--- a/public/js/i18n.js
++++ b/public/js/i18n.js
+@@ -222,7 +222,7 @@ window.POD_STRINGS = {
+   'fly.upload.types': ['JPG, JPEG, PNG, AI (Illustrator), EPS, WebP or GIF', 'JPG أو JPEG أو PNG أو AI (Illustrator) أو EPS أو WebP أو GIF'],
+   'fly.upload.logo': ['Upload a logo', 'ارفع لوجو'],
+   'fly.upload.logoDrop': ['<strong>Click to choose</strong> or drop a logo file here', '<strong>اضغط للاختيار</strong> أو اسحب ملف اللوجو هنا'],
+-  'fly.upload.logoTypes': ['Logo files only: SVG, PDF, AI (Illustrator) or EPS. No photos.', 'ملفات لوجو بس: SVG أو PDF أو AI (Illustrator) أو EPS. من غير صور.'],
++  'fly.upload.logoTypes': ['Logo files: SVG, PDF, AI (Illustrator) or EPS. A photo can be turned into a one-tone stencil.', 'ملفات لوجو: SVG أو PDF أو AI (Illustrator) أو EPS. والصورة ممكن تتحول لستنسل بلون واحد.'],
+   'fly.upload.tip': [
+     'For a sharp print, use an image at least 1800 px wide for a full-size shirt print. PNGs with transparent backgrounds look best on coloured products.',
+     'عشان الطباعة تطلع واضحة، استخدم صورة عرضها 1800 بكسل على الأقل لطباعة تيشيرت بالحجم الكامل. صور PNG اللي خلفيتها شفافة بتطلع أحلى على المنتجات الملونة.',
+@@ -953,7 +953,7 @@ window.POD_STRINGS = {
+   'msg.lowResConfirm': ['These images are low resolution and may print blurry:\n\n{list}\n\nAdd to cart anyway?', 'الصور دي دقتها قليلة وممكن تتطبع مش واضحة:\n\n{list}\n\nتضيف التصميم للسلة برضه؟'],
+   'msg.lowResToast': ['Heads up: this image is low resolution ({dpi} DPI at this size) and may print blurry.', 'خد بالك: دقة الصورة دي قليلة ({dpi} DPI بالحجم ده) وممكن تتطبع مش واضحة.'],
+   'msg.noPhotos': ['This product is engraved on a small plaque, so it takes no photos: use text, shapes and the stickers for engraving.', 'المنتج ده بيتحفر على لوحة صغيرة، فمينفعش عليه صور: استخدم الكتابة والأشكال وستيكرات الحفر.'],
+-  'msg.logosOnly': ['This product takes logo files only (SVG, PDF, AI or EPS), not photos: it is engraved in one tone on a small plaque.', 'المنتج ده بياخد ملفات لوجو بس (SVG أو PDF أو AI أو EPS)، مش صور: بيتحفر بلون واحد على لوحة صغيرة.'],
++  'msg.logosOnly': ['This product takes logo files (SVG, PDF, AI or EPS) or a photo turned into a stencil: it is engraved in one tone on a small plaque.', 'المنتج ده بياخد ملفات لوجو (SVG أو PDF أو AI أو EPS) أو صورة متحولة لستنسل: بيتحفر بلون واحد على لوحة صغيرة.'],
+   'msg.logoIsPhoto': ['This file has a photo in it, and a photo doesn\'t engrave clearly on this plaque. Use a logo drawn in flat colours.', 'الملف ده فيه صورة، والصورة مش بتطلع واضحة في الحفر على اللوحة دي. استخدم لوجو مرسوم بألوان سادة.'],
+   'msg.logoColours': ['Your logo has several colours: it is engraved in one tone, so its colours will merge. Check how it looks on the plaque.', 'اللوجو فيه كذا لون: هيتحفر بلون واحد، فالألوان هتندمج مع بعض. شوف شكله على اللوحة.'],
+   'msg.badType': ['Please choose a JPG, PNG, WebP, GIF, SVG, PDF, AI or EPS file', 'من فضلك اختار ملف JPG أو PNG أو WebP أو GIF أو SVG أو PDF أو AI أو EPS'],
+diff --git a/test/e2e/lantern-tools.e2e.js b/test/e2e/lantern-tools.e2e.js
+index be3d8c8..8b3d025 100644
+--- a/test/e2e/lantern-tools.e2e.js
++++ b/test/e2e/lantern-tools.e2e.js
+@@ -2,8 +2,10 @@
+ 
+ /**
+  * The lanterns' own editor tools (owner, 29 Nov 2026, via the CNC & Laser chat): a lantern is engraved in one tone on a
+- * small plaque, so its editor takes logo files but no photos (a photo, a photo renamed .pdf and an SVG with a photo in it
+- * are refused; a one-colour SVG logo goes on, marked as a logo file; a logo in several colours goes on with a warning),
++ * small plaque, so its editor takes logo files but no photos: a photo, a photo renamed .pdf and an SVG with a photo in it
++ * open the stencil window instead (public/js/stencil.js: cancelled, nothing goes on; kept, a one-tone stencil goes on,
++ * marked as a logo file and a stencil); a one-colour SVG logo goes on, marked as a logo file; a logo in several colours
++ * goes on with a warning;
+  * has no AI help, offers only the one-tone stickers drawn for engraving and none of the general starting designs.
+  * A T-shirt keeps everything. (PDF, AI and EPS logos are drawn by the server with Ghostscript, as on any product.)
+  *
+@@ -14,6 +16,7 @@ const assert = require('node:assert');
+ const fs = require('fs');
+ const os = require('os');
+ const path = require('path');
++const sharp = require('sharp');
+ const { loadPlaywright, startServer, newContext, openEditor } = require('./helpers');
+ 
+ let srv;
+@@ -48,6 +51,17 @@ async function upload(page, f) {
+   await page.waitForTimeout(2000);
+   return (await page.evaluate(() => window.__editor.canvas.getObjects().filter((o) => o.type === 'image').length)) - before;
+ }
++/** Choose a file that opens the stencil window; keep the stencil or cancel. How many pictures went on. */
++async function viaStencil(page, f, keep) {
++  const before = await page.evaluate(() => window.__editor.canvas.getObjects().filter((o) => o.type === 'image').length);
++  await page.setInputFiles('#file-input', f);
++  await page.waitForSelector('dialog.stencil-dlg[open]', { timeout: 15000 });
++  await page.waitForFunction(() => { const d = document.querySelector('dialog.stencil-dlg'); return d && d.dataset.ready === '1' && !d.querySelector('.stencil-use').disabled; }, null, { timeout: 90000 });
++  await page.click(keep ? 'dialog.stencil-dlg .stencil-use' : 'dialog.stencil-dlg .stencil-cancel');
++  await page.waitForFunction(() => !document.querySelector('dialog.stencil-dlg'), null, { timeout: 15000 });
++  await page.waitForTimeout(1500);
++  return (await page.evaluate(() => window.__editor.canvas.getObjects().filter((o) => o.type === 'image').length)) - before;
++}
+ const images = (page) => page.evaluate(() => window.__editor.canvas.getObjects().filter((o) => o.type === 'image').length);
+ const shown = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s); return Boolean(el) && !el.hidden; }, sel);
+ async function stickerIds(page) {
+@@ -102,12 +116,28 @@ for (const id of ['familyfanous', 'arabesquelantern', 'mashrabiyalantern', 'mihr
+       assert.ok(keys.every((k) => k.startsWith('lib:')), `no general starting designs: ${keys.filter((k) => !k.startsWith('lib:')).join(', ')}`);
+       await page.keyboard.press('Escape');
+ 
+-      // Photos are refused: a PNG, a PNG renamed .pdf, an SVG with a photo in it.
+-      assert.strictEqual(await upload(page, pngFile()), 0, 'a PNG photo is refused');
+-      assert.strictEqual(await upload(page, file('photo.pdf', PNG)), 0, 'a picture renamed .pdf is refused');
+-      assert.doesNotMatch(await toasts(page), /has a photo in it/);
+-      assert.strictEqual(await upload(page, file('photo.svg', photoSvg())), 0, 'an SVG with a photo in it is refused');
+-      assert.match(await toasts(page), /has a photo in it/, 'refused by its colours');
++      // A photo opens the stencil window: a PNG, a PNG renamed .pdf, an SVG with a photo in it. Cancelled: nothing.
++      const mugPng = await sharp(path.join(__dirname, '../../public/img/lifestyle/mug.webp')).resize(480).png().toBuffer();
++      assert.strictEqual(await viaStencil(page, file('mug.png', mugPng), false), 0, 'a PNG photo: cancelled');
++      assert.strictEqual(await viaStencil(page, file('photo.pdf', mugPng), false), 0, 'a picture renamed .pdf: cancelled');
++      assert.strictEqual(await viaStencil(page, file('photo.svg', photoSvg()), true), 1, 'an SVG with a photo in it: kept as a stencil');
++      const sten = await page.evaluate(async () => {
++        const o = window.__editor.canvas.getObjects().find((x) => x.type === 'image');
++        const el = o._originalElement || o.getElement();
++        const c = document.createElement('canvas');
++        c.width = el.naturalWidth || el.width;
++        c.height = el.naturalHeight || el.height;
++        c.getContext('2d').drawImage(el, 0, 0);
++        const r = window.POD_LOGO.logoColours(c.getContext('2d').getImageData(0, 0, c.width, c.height).data);
++        return { stencil: o.stencil, logoFile: o.logoFile, photo: r.photo, colours: r.colours };
++      });
++      assert.deepStrictEqual(sten, { stencil: true, logoFile: true, photo: false, colours: 1 }, 'one tone, marked');
++      // Selected, its panel has no photo tools (improve quality, AI background removal).
++      await page.evaluate(() => { const { canvas } = window.__editor; canvas.setActiveObject(canvas.getObjects().find((x) => x.type === 'image')); canvas.fire('selection:created', { selected: [canvas.getActiveObject()] }); canvas.requestRenderAll(); });
++      await page.waitForTimeout(500);
++      assert.strictEqual(await page.$('[data-act="removebg"]'), null, 'no AI background removal');
++      assert.strictEqual(await page.$('[data-act="boost"]'), null, 'no improve quality');
++      await page.evaluate(() => { const { canvas } = window.__editor; canvas.getObjects().filter((o) => o.type === 'image').forEach((o) => canvas.remove(o)); });
+       // A one-colour logo goes on, marked as a logo file, in the plaque's tone.
+       assert.strictEqual(await upload(page, file('logo.svg', LOGO_SVG)), 1, 'a one-colour SVG logo goes on');
+       assert.strictEqual(await page.evaluate(() => window.__editor.canvas.getObjects().find((o) => o.type === 'image').logoFile), true);
