@@ -233,8 +233,9 @@ window.AdminProblems = (() => {
     let foot;
     if (ctx.work) {
       const wa = waLink(c.phone, t('prb.waText', { name: P().firstName ? P().firstName(c.name || '') : c.name || '', n: customerRef(p.orderNo), item: what }));
-      // (A refund needs a paid order: an item's order not paid yet doesn't offer one.)
-      const unpaid = item && item.payment && item.payment.status && item.payment.status !== 'paid';
+      // (A refund needs a paid order: one not paid yet doesn't offer it, whether the report is about an item or the
+      // whole order. It read the item's payment only, so a whole-order report always offered it: QA #104.)
+      const unpaid = p.orderPaid === false || Boolean(item && item.payment && item.payment.status && item.payment.status !== 'paid');
       // WhatsApp first, the main button (the site's own WhatsApp button, with its logo); the quiet close link last.
       const mid = [
         !solved && item ? `<button type="button" class="btn" data-prb="remake">${esc(t('prb.a.remake'))}</button>` : '',
@@ -245,7 +246,9 @@ window.AdminProblems = (() => {
         ...mid,
         !solved ? `<button type="button" class="link-btn prb-close" data-prb="none">${esc(t('prb.a.none'))}</button>` : '',
       ].filter(Boolean).join('');
-      foot = `<div class="na-actions prb-actions" data-prb-mid="${mid.length}">${acts}</div>`;
+      // (What the server refused, kept above the buttons until the next action: a toast alone is easy to miss. QA #104.)
+      const refused = ctx.failed ? `<p class="prb-failed" role="alert" data-prb-failed>${esc(ctx.failed)}</p>` : '';
+      foot = `${refused}<div class="na-actions prb-actions" data-prb-mid="${mid.length}">${acts}</div>`;
     } else {
       foot = `<div class="na-actions prb-actions prb-ro"><p class="muted small">${esc(t('prb.readOnly'))}</p></div>`;
     }
@@ -270,6 +273,7 @@ window.AdminProblems = (() => {
     chip: 'open',
     open: null, // the report shown (its id)
     drafts: {}, // report id -> the reply being typed (kept through a redraw)
+    failed: null, // { id, text }: what the server refused on the report shown, until the next action
   };
   let drawnSig = '';
   let busy = false;
@@ -296,7 +300,7 @@ window.AdminProblems = (() => {
   const list = () => (S.data && Array.isArray(S.data.problems) ? S.data.problems : []);
   const byId = (id) => list().find((p) => p.id === id) || null;
   const current = () => (S.open ? byId(S.open) : null);
-  const ctxFor = (p) => ({ work: can('orders.work'), pay: can('payments'), draft: S.drafts[p.id] || '', blob: (u) => blobs.get(u) || '', go: Boolean(o && o.go) });
+  const ctxFor = (p) => ({ work: can('orders.work'), pay: can('payments'), draft: S.drafts[p.id] || '', blob: (u) => blobs.get(u) || '', go: Boolean(o && o.go), failed: S.failed && S.failed.id === p.id ? S.failed.text : '' });
   /** A report changed by the server: put in its place, the counts with it. */
   function put(np) {
     if (!np || !np.id || !S.data) return;
@@ -527,6 +531,7 @@ window.AdminProblems = (() => {
     const p = byId(id);
     if (!p) return;
     const again = S.open === id && (isPhone() ? Boolean(panelEl()) : true);
+    if (S.open !== id) S.failed = null;
     S.open = id;
     drawLists();
     drawReport({ fresh: !again });
@@ -554,6 +559,7 @@ window.AdminProblems = (() => {
   function closeReport(refocus = true) {
     const id = S.open;
     S.open = null;
+    S.failed = null;
     removePanel();
     drawLists();
     drawReport({ fresh: true });
@@ -570,6 +576,7 @@ window.AdminProblems = (() => {
   async function act(fn, done) {
     if (busy) return;
     busy = true;
+    S.failed = null;
     let ok = false;
     let failed = '';
     try {
@@ -580,6 +587,7 @@ window.AdminProblems = (() => {
       if (!pending(e)) failed = (e && e.message) || String(e);
     }
     try { await load(); } catch (e) { if (e && e.status === 401) { busy = false; return; } }
+    if (failed && S.open) S.failed = { id: S.open, text: failed };
     render({ force: true });
     busy = false;
     if (ok) toast(t(done));

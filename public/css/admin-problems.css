@@ -126,3 +126,6 @@ body.na #tab-problems .na-list > .na-row.is-open { background-color: var(--accen
   #prb-panel .prb-spec { grid-template-columns: 84px minmax(0, 1fr); }
   #prb-panel .prb-pics { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* What the server refused, written above the buttons until the next action (QA #104). */
+#tab-problems .prb-failed, #prb-panel .prb-failed { margin: 0 0 10px; padding: 10px 12px; border: 1px solid #f1b5a8; border-radius: 10px; background: #fff1ec; color: #8f2a10; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }

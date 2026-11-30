@@ -566,3 +566,51 @@ test('Management (Arabic, phone): WhatsApp across the panel, «اعملها تا
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
+
+// QA #104: a report about the whole order offered «رجّع فلوس» on an order that isn't paid (the rule read the item's
+// payment, and a whole-order report has no item); the refund was then refused and the screen said nothing.
+test('QA #104 (Management, Arabic, 390 px): no refund on an unpaid order\'s whole-order report; a refund the server refuses is said on the screen', { timeout: 180000 }, async () => {
+  // Delivered, cash on delivery, not marked paid.
+  const unpaid = await mugOrder('Nada Adel ندى', { delivered: false });
+  await asOwner(`/api/admin/items/${unpaid.items[0].id}`, 'PATCH', { status: 'printed' });
+  await asOwner(`/api/admin/orders/${unpaid.id}/shipment`, 'PATCH', { courier: 'Bosta', delivered: true });
+  const noPay = await report(unpaid, { kind: 'missing', note: 'الطلب ناقص' });
+  assert.strictEqual((await problem(noPay)).orderPaid, false);
+  // A paid one, to try a refund the server refuses (far more than the order).
+  const paid = await mugOrder('Ola Emad علا');
+  const whole = await report(paid, { kind: 'missing', note: 'الكيس مش موجود' });
+  assert.strictEqual((await problem(whole)).orderPaid, true);
+  const { ctx, page } = await signIn('owner', { lang: 'ar', width: 390 });
+  await goTab(page, 'problems');
+  await page.tap(`#tab-problems [data-prb-open="${noPay}"]`);
+  await page.waitForSelector('#prb-panel .prb-actions [data-prb="none"]');
+  assert.deepStrictEqual((await readActions(page, '#prb-panel')).map((a) => a.what), ['wa', 'none'], 'not paid: nothing to give back');
+  await page.tap('#prb-panel [data-prb="close"]');
+  await page.waitForSelector('#prb-panel', { state: 'detached' });
+  await page.tap(`#tab-problems [data-prb-open="${whole}"]`);
+  await page.waitForSelector('#prb-panel .prb-actions [data-prb="refund"]');
+  await page.tap('#prb-panel [data-prb="refund"]');
+  await page.waitForSelector('dialog.ask-form[open] [name="amount"]');
+  await page.fill('dialog.ask-form [name="amount"]', '99999');
+  await page.tap('dialog.ask-form button[type=submit]');
+  // (The amount is said once more; confirmed, the server refuses it.)
+  await page.waitForFunction(() => /٩٩[٬,]?٩٩٩/.test((document.querySelector('dialog.ask-form h3') || {}).textContent || ''));
+  await page.tap('dialog.ask-form button[type=submit]');
+  await page.waitForSelector('dialog.ask-form', { state: 'detached' });
+  // Said as a message, and written above the buttons until the next action.
+  await page.waitForSelector('#prb-panel [data-prb-failed]');
+  const refused = String(await page.textContent('#prb-panel [data-prb-failed]')).replace(/[\u200e\u200f\u2066-\u2069]/g, '');
+  assert.match(refused, /^اكتب مبلغ أكبر من صفر ولحد /, refused);
+  assert.strictEqual(await page.getAttribute('#prb-panel [data-prb-failed]', 'role'), 'alert');
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll('#toast-root .toast')].some((x) => x.textContent.trim())), 'and as a toast');
+  await fits(page, '#prb-panel');
+  // It goes when the report is closed.
+  await page.tap('#prb-panel [data-prb="close"]');
+  await page.waitForSelector('#prb-panel', { state: 'detached' });
+  await page.tap(`#tab-problems [data-prb-open="${whole}"]`);
+  await page.waitForSelector('#prb-panel .prb-actions [data-prb="refund"]');
+  assert.strictEqual(await page.locator('#prb-panel [data-prb-failed]').count(), 0);
+  assert.notStrictEqual((await problem(whole)).status, 'solved', 'the report stays open');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});

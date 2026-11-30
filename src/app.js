@@ -5277,6 +5277,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       customer: { name: (o.customer && o.customer.name) || '', phone: (o.customer && o.customer.phone) || '' },
       deliveredAt: (o.shipment && o.shipment.deliveredAt) || null,
       withinDays: h.open,
+      // (A refund needs a paid order: said on the report itself, also when it is about the whole order. QA #104.)
+      orderPaid: Boolean(o.payment && o.payment.status === 'paid'),
       item: idx >= 0 ? adminItem(o, o.items[idx], idx) : null,
     };
   };
