@@ -333,6 +333,10 @@ window.AdminLibrary = (() => {
     const ids = new Set(LIB.ids);
     for (const id of [...LIB.picked]) if (!ids.has(id)) LIB.picked.delete(id);
     LIB.html.clear();
+    // (A "⋯" list open when the tiles are drawn again, e.g. by the regular refresh: opened again on the same design
+    // after the redraw, not closed under the person's finger.)
+    const menuWas = LIB.menu;
+    const menuHadFocus = Boolean(libMenuEl && libMenuEl.contains(document.activeElement));
     closeLibMenu();
     if (libIO) libIO.disconnect();
     libWant.clear();
@@ -351,6 +355,10 @@ window.AdminLibrary = (() => {
     observeLibPics(box);
     renderLibChips();
     renderLibBar();
+    if (menuWas) {
+      const dots = box.querySelector(`[data-rd-dots="${CSS.escape(menuWas)}"]`);
+      if (dots) openLibMenu(dots, { focus: menuHadFocus });
+    }
   }
   /** «اعرض ٥٠ كمان»: the next tiles are added after the ones on screen (those are not drawn again). */
   function moreLibRows() {
@@ -519,7 +527,7 @@ window.AdminLibrary = (() => {
   // While the list is open, the tiles can still move (a picture or a words line arriving changes a tile's height): the
   // list follows its button (it was left behind, lying a few px over the button).
   let libMenuWatch = null;
-  function openLibMenu(dots) {
+  function openLibMenu(dots, { focus = true } = {}) {
     const id = dots.dataset.rdDots;
     const d = libById.get(id);
     if (!d) return;
@@ -569,7 +577,7 @@ window.AdminLibrary = (() => {
       }
       libMenuWatch.observe($('lib-list'));
     }
-    libMenuEl.querySelector('[data-rd-menu]').focus({ preventScroll: true });
+    if (focus) libMenuEl.querySelector('[data-rd-menu]').focus({ preventScroll: true });
   }
   /** Under the button, its far edge on the button's; above it when the screen (less the bars at the bottom) has no room. */
   function placeLibMenu(dots) {
