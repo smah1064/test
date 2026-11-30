@@ -1,0 +1,49 @@
+/*
+ * Admin → Backups in the new layout (the approved redesign, QA #67 stage 5: drawn by the UI/UX chat in
+ * docs/uiux/admin-redesign-2026-11-29/money/mod.css). The shared parts (.na-toolbar, .na-list / .na-row, .na-note,
+ * .na-card, .na-empty, .na-fold) come from admin-shell.css; here only what this screen adds (public/js/admin-backup.js).
+ */
+body.na #dash[data-screen="backup"] > .page-head { margin-bottom: 2px; }
+#tab-backup { padding-bottom: 28px; }
+.abk-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; line-height: 1.6; max-width: 100ch; text-wrap: pretty; }
+.abk-hint { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.6; }
+
+/* ---- what the server holds, and the one main action ---- */
+.abk-state { flex: 1 1 240px; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+.abk-state:empty { display: none; }
+.abk-warn { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; line-height: 1.7; }
+.abk-warn svg { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 3px; }
+.abk-error { margin: 0 0 14px; }
+
+/* ---- a backup being made ---- */
+.abk-making { display: grid; gap: 6px; margin: 0 0 14px; }
+.abk-making b { font-size: 15.5px; }
+.abk-making small { color: var(--ink-2); font-size: 13.5px; line-height: 1.6; }
+.abk-bar { height: 8px; border-radius: 4px; background: #eef0f4; overflow: hidden; }
+.abk-bar span { display: block; height: 100%; background: var(--accent); transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) { .abk-bar span { transition: none; } }
+
+/* ---- the copies ---- */
+.na-row.abk-row { grid-template-columns: minmax(0, 1fr) auto; }
+.abk-what { min-width: 0; }
+.abk-row small { overflow-wrap: anywhere; }
+.abk-row .na-acts .btn { min-height: 36px; }
+.abk-get svg { width: 16px; height: 16px; }
+.abk-empty > span { display: block; max-width: 52ch; margin: 0 auto; line-height: 1.6; }
+.abk-kept { margin: 14px 2px; }
+
+/* ---- «الملف مافيهوش إيه؟» ---- */
+.abk-fold > summary { gap: 6px; list-style: none; }
+.abk-fold > summary::-webkit-details-marker { display: none; }
+.abk-fold > summary > svg { flex: 0 0 auto; width: 20px; height: 20px; margin-inline-start: auto; color: var(--ink-3); }
+.abk-fold[open] > summary > svg { transform: rotate(180deg); }
+.abk-fold .in p { margin: 0 0 6px; font-size: 14.5px; line-height: 1.7; }
+.abk-fold .in p:last-child { margin-bottom: 0; }
+.abk-fold .in .abk-hint { font-size: 13.5px; }
+
+@media (max-width: 999px) {
+  .abk-lead { font-size: 14.5px; }
+  .abk-state { flex-basis: 100%; }
+  .na-row.abk-row { grid-template-columns: minmax(0, 1fr); }
+  .abk-row .na-acts .btn { min-height: 44px; flex: 1 1 0; }
+}
