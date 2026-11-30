@@ -109,6 +109,14 @@ body.na #tab-queue #stats .stat.has b { color: var(--accent); }
 body.na #tab-queue #stats .stat span { font-size: 14px; font-weight: 600; color: var(--ink); }
 body.na #tab-queue #stats .stat:not(.has) span { color: var(--ink-2); }
 body.na #tab-queue #stats .pay-noway { margin: 0; }
+/* The buttons as filters (Management, 30 Nov): the one pressed dark with a ring; at 0 faded; «الكل» first. */
+body.na #tab-queue #stats .stat.on { background: var(--ink, #171a21); border-color: var(--ink, #171a21); box-shadow: 0 0 0 3px #e64980; }
+body.na #tab-queue #stats .stat.on span, body.na #tab-queue #stats .stat.on b { color: #fff; }
+body.na #tab-queue #stats .stat.zero:disabled { opacity: .55; cursor: default; }
+body.na #tab-queue #stats .stat .stat-go { font-style: normal; font-size: 12px; opacity: .7; }
+body.na #tab-queue .q-showing { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 12px 0 4px; padding: 10px 14px; background: #fff; border: 1px solid var(--line); border-inline-start: 5px solid var(--ink, #171a21); border-radius: 12px; font-size: 15px; }
+body.na #tab-queue .q-showing .q-all { margin-inline-start: auto; color: var(--accent); font-weight: 700; min-height: 44px; }
+body.na #tab-queue[data-q-filter="late"] .queue-row, body.na #tab-queue[data-q-filter="late"] .queue-list > .queue-row:first-child { border: 2px solid #c92a2a; border-radius: 12px; margin-bottom: 8px; background: #fff; }
 /* the lists: one white box, rows divided by a line */
 body.na #tab-queue #current, body.na #tab-queue #up-next { display: block; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 body.na #tab-queue #current:has(> .card.empty) { background: transparent; border: 0; overflow: visible; }

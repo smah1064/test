@@ -1412,7 +1412,9 @@
   /** Past the day it should arrive by, and not shipped: marked on the row too, not only counted at the top (QA #68). */
   function latePill(item) {
     const d = deliveryOf(item);
-    return d && d.by && String(d.by).slice(0, 10) < ymd(new Date()) && item.status !== 'shipped' ? ` <span class="pill late-pill">${esc(t('admin.now.late'))}</span>` : '';
+    if (!(d && d.by && String(d.by).slice(0, 10) < ymd(new Date()) && item.status !== 'shipped')) return '';
+    // (Production filtered to the late work: the day it was due, said on the row.)
+    return ` <span class="pill late-pill">${esc(qFilter === 'late' ? t('q.lateBy', { date: day(String(d.by).slice(0, 10)) }) : t('admin.now.late'))}</span>`;
   }
   /** Its buttons, in place of the usual next step: "It came back", then "Checked: finished" or "Problem: redo it". */
   function houseButtons(item, big) {
@@ -1462,9 +1464,9 @@
       </div>`;
   }
   let lastGather = [];
-  function renderGather(q) {
-    const list = q.gather || [];
-    lastGather = list;
+  function renderGather(q, only) {
+    lastGather = q.gather || [];
+    const list = only || lastGather;
     const sh = q.shelves || {};
     $('shelves-info').innerHTML = sh.count ? `${esc(t('gather.shelvesUsed', { used: POD.num(sh.used || 0), count: POD.num(sh.count) }))}${role === 'owner' ? ` <button class="link-btn small" type="button" data-shelves-edit>${esc(t('gather.shelvesEdit'))}</button>` : ''}` : '';
     const notes = [];
@@ -1667,41 +1669,93 @@
     const b = e.target.closest('[data-pay-open]');
     if (b) openOrderPanel(b.dataset.payOpen, b);
   });
+  // ---------- Production's filters (Management, 30 Nov 2026: "it goes down to all the work but I don't know which one") ----------
+  // Each button above the lists is a filter: the one pressed stays marked, a line says what is shown with «اعرض الكل»,
+  // and only its work shows (late: only the late jobs and orders, ready to ship apart from waiting for an item). «الكل»
+  // first, marked when the screen opens. Kept while the screen draws itself again every 15 seconds.
+  let qFilter = 'all';
+  /** Which parts of the screen each filter shows (data-q-part in admin.html). */
+  const Q_PARTS = { all: null, late: ['printing', 'print', 'ship'], pay: ['pay'], print: ['print'], printing: ['printing'], ship: ['ship'], waitItem: ['ship'] };
+  const isLateItem = (i, today) => { const d = deliveryOf(i); return Boolean(d && d.by && String(d.by).slice(0, 10) < today); };
+  const isLateOrder = (g, today) => Boolean(g.delivery && g.delivery.by && String(g.delivery.by).slice(0, 10) < today);
   function renderQueue(q) {
-    renderAwaitingPay(q);
-    // What needs the shop now (admin review A5, QA #43): each a button to its list, in place of four print counts
-    // (one of them "Shipped", a running total nobody acts on).
+    // What needs the shop now (admin review A5, QA #43): each a button, in place of four print counts.
     const today = ymd(new Date());
-    const open = [...(q.printing || []), ...(q.waiting || []), ...(q.toShip || [])];
-    const late = open.filter((i) => { const d = deliveryOf(i); return d && d.by && String(d.by).slice(0, 10) < today; }).length;
-    const cards = [
-      ['review', reviewCount || 0, 'admin.now.review', 'tab:review'],
-      ['late', late, 'admin.now.late', '#up-next'],
-      ['pay', (q.awaitingPayment || []).length, 'admin.now.pay', '#awaiting-pay'],
+    const lateItems = (list) => (list || []).filter((i) => isLateItem(i, today));
+    const lateOrders = (q.gather || []).filter((g) => isLateOrder(g, today));
+    const counts = {
+      review: reviewCount || 0,
+      late: lateItems(q.printing).length + lateItems(q.waiting).length + lateOrders.length,
+      pay: new Set((q.awaitingPayment || []).map((i) => i.orderId)).size,
       // (The owner's four counts, QA #42: waiting, printing, orders ready to ship, orders waiting for an item.)
-      ['print', (q.waiting || []).length, 'admin.now.print', '#up-next'],
-      ['printing', (q.printing || []).length, 'admin.now.printing', '#current'],
-      ['ship', (q.gather || []).filter((g) => g.complete).length, 'admin.now.ship', '#to-ship'],
-      ['waitItem', (q.gather || []).filter((g) => !g.complete).length, 'admin.now.waitItem', '#to-ship'],
-    ].filter(([k, n]) => k !== 'pay' || n);
+      print: (q.waiting || []).length,
+      printing: (q.printing || []).length,
+      ship: (q.gather || []).filter((g) => g.complete).length,
+      waitItem: (q.gather || []).filter((g) => !g.complete).length,
+    };
+    const keys = ['all', 'review', 'late', 'pay', 'print', 'printing', 'ship', 'waitItem'].filter((k) => k !== 'pay' || counts.pay || qFilter === 'pay');
     // Paying in advance with no transfer details saved: nobody can order; Management is told where to fix it (QA #30).
     const noWay = POD.payment.prepayOnly && POD.payment.transfer === false && can('payments');
-    $('stats').innerHTML = (noWay ? `<p class="notice pay-noway" style="flex-basis:100%">${esc(t('dpay.noWay'))}</p>` : '') + cards.map(([k, n, label, go]) => `<button type="button" class="card stat stat-act stat-${k}${n ? ' has' : ''}" data-stat-go="${go}"><b>${POD.num(n)}</b><span>${esc(t(label))}</span></button>`).join('');
+    $('stats').innerHTML = (noWay ? `<p class="notice pay-noway" style="flex-basis:100%">${esc(t('dpay.noWay'))}</p>` : '') + keys.map((k) => {
+      const on = qFilter === k;
+      if (k === 'all') return `<button type="button" class="card stat stat-act stat-all${on ? ' on' : ''}" data-q-filter="all" aria-pressed="${on}"><span>${esc(t('q.all'))}</span></button>`;
+      const n = counts[k];
+      // («مستني مراجعتك» opens the Review screen, as before; a button at 0 is faded and does nothing.)
+      const go = k === 'review' ? ' data-stat-go="tab:review"' : ` data-q-filter="${k}" aria-pressed="${on}"`;
+      return `<button type="button" class="card stat stat-act stat-${k}${n ? ' has' : ' zero'}${on ? ' on' : ''}"${go}${!n && !on ? ' disabled' : ''}><b>${POD.num(n)}</b><span>${esc(t(k === 'pay' ? 'admin.now.pay' : `admin.now.${k}`))}</span>${k === 'review' ? '<i class="stat-go" aria-hidden="true">↗</i>' : ''}</button>`;
+    }).join('');
+    const f = qFilter;
+    const shown = {
+      printing: f === 'late' ? lateItems(q.printing) : q.printing,
+      waiting: f === 'late' ? lateItems(q.waiting) : q.waiting,
+      gather: f === 'late' ? lateOrders : f === 'ship' ? (q.gather || []).filter((g) => g.complete) : f === 'waitItem' ? (q.gather || []).filter((g) => !g.complete) : q.gather || [],
+    };
+    renderAwaitingPay(q);
+    // What is shown, with the way back to everything.
+    const line = $('q-showing');
+    if (f === 'all') line.hidden = true;
+    else {
+      const n = counts[f];
+      const unit = ['ship', 'waitItem', 'pay'].includes(f) ? 'q.orders' : 'q.jobs';
+      line.hidden = false;
+      line.innerHTML = `<span>${esc(t('q.showing'))} <b>${esc(t(`q.what.${f}`))}</b> (${esc(POD.plural(unit, n))})</span><button type="button" class="link-btn q-all" data-q-filter="all">${esc(t('q.showAll'))} ✕</button>`;
+    }
+    const parts = Q_PARTS[f];
+    for (const el of document.querySelectorAll('#tab-queue [data-q-part]')) el.hidden = Boolean(parts) && !parts.includes(el.dataset.qPart);
+    if (parts) $('awaiting-pay').hidden = !parts.includes('pay') || !(q.awaitingPayment || []).length;
+    // (Late: a part with nothing late is left out, heading and all.)
+    if (f === 'late') {
+      for (const el of document.querySelectorAll('#tab-queue [data-q-part="printing"]')) el.hidden = !shown.printing.length;
+      for (const el of document.querySelectorAll('#tab-queue [data-q-part="print"]')) el.hidden = !shown.waiting.length;
+      for (const el of document.querySelectorAll('#tab-queue [data-q-part="ship"]')) el.hidden = !shown.gather.length;
+    }
+    $('tab-queue').dataset.qFilter = f;
     const nothing = !q.printing.length && !q.waiting.length;
-    $('current').innerHTML = q.printing.length
-      ? q.printing.map(row).join('')
+    $('current').innerHTML = shown.printing.length
+      ? shown.printing.map(row).join('')
       : `<div class="card empty"><h3>${esc(t(nothing ? 'admin.clearTitle' : 'admin.pressIdle'))}</h3><p class="muted">${esc(t(nothing ? 'admin.clearText' : 'admin.pressIdleText'))}</p></div>`;
     // Express jobs waiting: said at the top, with the first day one is due (they come first in the list. QA #22).
     const express = q.waiting.filter((i) => (deliveryOf(i) || {}).speed === 'express');
     const firstDue = express.map((i) => deliveryOf(i).by).filter(Boolean).sort()[0];
     // (The list's first line, not a pill: QA #67.)
     const expressNote = express.length ? `<p class="queue-express" data-express-waiting>⚡ ${esc(t('admin.expressWaiting', { n: POD.num(express.length), date: firstDue ? day(firstDue) : '' }))}</p>` : '';
-    $('up-next').innerHTML = q.waiting.length ? expressNote + q.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
-    renderGather(q);
+    $('up-next').innerHTML = shown.waiting.length ? (f === 'late' ? '' : expressNote) + shown.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
+    renderGather(q, shown.gather);
+    // (A filter left with nothing, e.g. the last late job finished: said, with the way back.)
+    if (f !== 'all' && !counts[f] && line) line.innerHTML = `<span>${esc(t('q.nothingNow'))}</span><button type="button" class="link-btn q-all" data-q-filter="all">${esc(t('q.showAll'))} ✕</button>`;
     renderReviewNotice();
     if (panel.kind === 'job') drawPanel();
   }
   document.addEventListener('click', (e) => {
+    const qf = e.target.closest('[data-q-filter]');
+    if (qf && !qf.disabled) {
+      // (The same button again: back to everything.)
+      qFilter = qf.dataset.qFilter === qFilter ? 'all' : qf.dataset.qFilter;
+      if (lastQueue) renderQueue(lastQueue);
+      const top = $('stats');
+      if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start' });
+      return;
+    }
     const go = e.target.closest('[data-stat-go]');
     if (go) {
       const to = go.dataset.statGo;
