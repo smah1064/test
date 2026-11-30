@@ -3383,6 +3383,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (book.kind === 'coloring' && photo) store.writeDesignFile(design.id, 'face-line.png', await books.lineArt(photo));
     };
     if (!design.aiConsent || !cartoon.enabled()) return drop('off');
+    // The same photo drawn in the last day (a save cancelled and pressed again, the same photo added twice): its
+    // drawing is used again. It was a second paid image, and another of the parent's four for the day (QA #101).
+    const photoKey = `${book.kind === 'coloring' ? 'c' : 's'}:${crypto.createHash('sha256').update(photo || '').digest('hex')}`;
+    const was = (store.db.cartoonCache || {})[photoKey];
+    const again = was && Date.now() - Date.parse(was.at) < 24 * 3600e3 ? readIf(store.designFile(was.designId, 'face-cartoon.jpg')) : null;
+    if (again) {
+      store.writeDesignFile(design.id, 'face-cartoon.jpg', again);
+      if (book.kind === 'coloring') store.writeDesignFile(design.id, 'face-line.png', await books.lineArt(again));
+      design.cartoon = { status: 'ready', at: new Date().toISOString() };
+      return;
+    }
     if (limiter.hit(`cartoon:${ip}`, LIMITS.cartoon) || limiter.hit('cartoonAll:*', LIMITS.cartoonAll)) return drop('limit');
     if (!takeShopBudget('cartoon', LIMITS.cartoonAll[0].max)) return drop('limit'); // shared by every copy of the app
     try {
@@ -3390,6 +3401,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       store.writeDesignFile(design.id, 'face-cartoon.jpg', face);
       if (book.kind === 'coloring') store.writeDesignFile(design.id, 'face-line.png', await books.lineArt(face));
       design.cartoon = { status: 'ready', at: new Date().toISOString() };
+      store.mutate((db) => {
+        db.cartoonCache ||= {};
+        db.cartoonCache[photoKey] = { designId: design.id, at: design.cartoon.at };
+        // (A day's worth at most: the oldest go.)
+        const all = Object.entries(db.cartoonCache).sort((x, y) => (x[1].at < y[1].at ? -1 : 1));
+        for (const [k] of all.slice(0, Math.max(0, all.length - 400))) delete db.cartoonCache[k];
+        for (const [k, v] of all) if (Date.now() - Date.parse(v.at) > 24 * 3600e3) delete db.cartoonCache[k];
+      });
     } catch (e) {
       console.warn('[cartoon] face failed:', e.reason || '', e.message);
       await drop('failed', e.reason || 'failed');

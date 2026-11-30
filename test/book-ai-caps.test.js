@@ -226,3 +226,27 @@ test('a redraw that paints nothing says "failed" and leaves the customer\'s appr
     mock.on('request', real);
   }
 });
+
+// QA #101: the same photo twice was two paid images (a save cancelled and pressed again makes a second book with the
+// same photo). Its drawing from the last day is used again, and it is not one of the visitor's four.
+test('the same photo again: its drawing is reused, no paid image and no count against the visitor', async () => {
+  const s = await shop({ cartoon: [{ max: 1, ms: DAY }], cover: [{ max: 5, ms: DAY }] });
+  calls = 0;
+  const same = await photo('#c08f6f');
+  const first = await (await s.send('POST', '/api/books/space-hero/designs', { answers: ANSWERS, face: same, aiConsent: true })).json();
+  assert.strictEqual(first.cartoon, 'ready');
+  assert.strictEqual(calls, 2, 'the face and the cover');
+  // The visitor's one face of the day is used up; the same photo in a new book still gets its drawing.
+  const second = await (await s.send('POST', '/api/books/space-hero/designs', { answers: ANSWERS, face: same, aiConsent: true })).json();
+  assert.strictEqual(second.cartoon, 'ready');
+  assert.strictEqual(calls, 3, 'only this book\'s cover was painted');
+  const a = fs.readFileSync(path.join(s.dataDir, 'files', first.id, 'face-cartoon.jpg'));
+  const b = fs.readFileSync(path.join(s.dataDir, 'files', second.id, 'face-cartoon.jpg'));
+  assert.ok(a.equals(b), 'the same drawing');
+  // Another photo: the limit as before.
+  const other = await (await s.send('POST', '/api/books/space-hero/designs', { answers: ANSWERS, face: await photo('#6f5040'), aiConsent: true })).json();
+  assert.strictEqual(other.cartoon, 'limit');
+  // A colouring book with the same photo is drawn in its own style: not the story book's drawing.
+  const keys = Object.keys(s.db().cartoonCache);
+  assert.deepStrictEqual(keys.map((k) => k[0]), ['s']);
+});
