@@ -165,3 +165,13 @@ Found while making it: a link drawn at the checks' 2 px/mm only touched the dot 
 hairline was left and the cut file had the dot loose (the job sheet said «2 pieces», the order went to review). The
 editor's repairs now reach 1 mm into what they join (`public/js/metal-editor.js`, OVERLAP), and the server's checks
 ask one pixel less than the editor (`src/preflight.js`), so what the editor passed is not failed on the print file.
+
+## Real products: how we choose them (owner, 30 Nov 2026)
+
+- The pieces built so far (the six ready designs, the photo) are tests, not the products to sell.
+- The owner sends photos of pieces he likes; each is studied (shape, density, line widths, can the workshop cut it at
+  the level its test plate gives, price), used as inspiration only, never copied.
+- Lettering: free fonts for now (no calligrapher yet).
+- A mix of personal designs (the customer's name) and fixed ones (verses, phrases). Verses always from src/quran, exact.
+- For each product: a picture first, built only after the owner's yes; its photo with his OK on credits first.
+- Nothing goes to the main chat until the owner confirms it (his words, 30 Nov).
