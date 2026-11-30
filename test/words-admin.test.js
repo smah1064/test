@@ -609,7 +609,8 @@ test('the words\' texts: both languages, Egyptian Arabic, the same placeholders,
     assert.deepStrictEqual((en.match(/\{\w+\}/g) || []).sort(), (ar.match(/\{\w+\}/g) || []).sort(), `${k}: same placeholders`);
   }
   // Every status has its line in the admin, and the line's keys exist.
-  const admin = fs.readFileSync(path.join(__dirname, '../public/js/admin.js'), 'utf8');
+  // (Ready designs: js/admin-library.js since stage 4 of the redesign, #67.)
+  const admin = fs.readFileSync(path.join(__dirname, '../public/js/admin-library.js'), 'utf8');
   for (const st of ['ready', 'queued', 'working', 'none', 'failed', 'kept', 'off']) assert.match(admin, new RegExp(`\\n\\s+${st}: \\[`), st);
   for (const k of admin.match(/'rd\.words\.[\w.]+'/g)) assert.ok(window.POD_STRINGS[k.slice(1, -1)] || /why\.$/.test(k.slice(1, -1)), k);
   // The fonts offered to the model are the editor's.

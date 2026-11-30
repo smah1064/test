@@ -4,7 +4,7 @@
  * picture and suggests products. Here each design is checked (name, category, products, the colour it is
  * shown on) with previews drawn by the shop's own renderer, then published (POST …/:batch/publish).
  * Uploads not finished yet are listed so the work can be picked up again or discarded.
- * admin.js calls AdminUploads.init({ api, token, signOut, renderer, categories, published }) once,
+ * admin.js calls AdminUploads.init({ api, ask, token, signOut, renderer, categories, published }) once,
  * show({ auto }) when the Ready designs tab loads or refreshes, and onLang() on a language switch.
  * Everything it shows lives in #lib-up (and the bigger preview, a dialog).
  */
@@ -34,6 +34,16 @@ window.AdminUploads = (() => {
   const itemErr = new Map(); // item id -> why it can't be published: 'noProducts', or the server's code (last try)
 
   const root = () => $('lib-up');
+  /**
+   * A question in the page (the dashboard's own dialog, handed over as cfg.ask; never the browser's box: QA #67): the
+   * question itself is the title, what happens the line under it. True for "yes".
+   */
+  async function askInPage(text, ok, danger) {
+    const s = String(text);
+    const i = s.search(/[?؟](?=\s|$)/); // (a "?" inside a file's name is not the question's end)
+    const [title, note] = i < 0 ? [s, ''] : [s.slice(0, i + 1), s.slice(i + 1).trim()];
+    return Boolean(await cfg.ask({ title, note, fields: [], ok, danger }));
+  }
   const has = (key) => Boolean(window.POD_STRINGS && window.POD_STRINGS[key]);
   const iso = (s) => `⁨${s}⁩`; // a file or product name inside a sentence in the other direction
   const pics = (n) => POD.plural('up.pics', n);
@@ -681,7 +691,7 @@ window.AdminUploads = (() => {
   async function discard(id, btn) {
     const b = S.batch && S.batch.id === id ? S.batch : (S.batches || []).find((x) => x.id === id);
     const file = (b && (b.file || b.id)) || id;
-    if (!confirm(t('up.confirmDiscard', { file: iso(file) }))) return;
+    if (!(await askInPage(t('up.confirmDiscard', { file: iso(file) }), t(S.batch && S.batch.id === id ? 'up.discardBatch' : 'up.discard'), true))) return;
     S.busy = true;
     if (btn) btn.disabled = true;
     if (S.batch) paintBar();
@@ -1186,12 +1196,13 @@ window.AdminUploads = (() => {
     });
   }
 
-  function pickAll() {
+  async function pickAll() {
     const items = S.batch.items;
     const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
     const changed = items.filter((i) => !same(E(i).products, i.picked || []));
     if (!changed.length) return say(() => t('up.pickedAll'));
-    if (!confirm(t('up.confirmPickAll', { what: designs(changed.length) }))) return;
+    if (!(await askInPage(t('up.confirmPickAll', { what: designs(changed.length) }), t('up.pickAll'), false))) return;
+    if (!S.batch || S.batch.items !== items) return; // (the upload was closed meanwhile)
     for (const i of items) {
       const e = E(i);
       e.products = (i.picked || []).slice();
