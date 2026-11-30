@@ -179,3 +179,41 @@ test('Customers: how many gifts each has had from us (so the same person is not 
   assert.strictEqual((await call(`/api/admin/orders/${a.id}/cancel`, 'POST', { reason: 'test' }, as(owner))).status, 200);
   assert.strictEqual(await count(), 1);
 });
+
+// QA #88: an item still in Review gets no gift copy (the copy went straight to the print queue with the design as it
+// was before Review fixed it); once it is approved, the copy is made.
+test('a gift copy of an item still in Review is refused until the item is approved', async () => {
+  const o = await order({ ...CUSTOMER, phone: '01012340088' });
+  const dbFile = path.join(dataDir, 'db.json');
+  const setReview = (status) => {
+    const db = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
+    const it = db.orders.find((x) => x.id === o.id).items[0];
+    it.status = status === 'pending' ? 'review' : 'queued';
+    it.review = { needed: true, reasons: ['embroidery'], status };
+    fs.writeFileSync(dbFile, JSON.stringify(db));
+  };
+  setReview('pending');
+  const item = (await call('/api/admin/orders', 'GET', undefined, as(owner))).json.orders.find((x) => x.id === o.id).items[0];
+  assert.strictEqual(item.status, 'review');
+  const no = await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: item.id, qty: 1 }, { ...as(owner), 'x-lang': 'ar' });
+  assert.strictEqual(no.status, 409, no.text);
+  assert.strictEqual(no.json.code, 'giftInReview');
+  assert.match(no.json.error, /لسه في المراجعة/);
+  assert.strictEqual((await call('/api/admin/orders', 'GET', undefined, as(owner))).json.orders.find((x) => x.id === o.id).items.length, 1, 'nothing added');
+  // Approved: the copy is made, and goes to be printed.
+  setReview('done');
+  const yes = await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: item.id, qty: 1 }, as(owner));
+  assert.strictEqual(yes.status, 201, yes.text);
+  // The dialog: the item shown, not to be picked, and never the first choice.
+  const vm = require('vm');
+  const sandbox = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/admin-gifts.js'), 'utf8'), sandbox);
+  const H = sandbox.window.AdminGifts.helpers;
+  const waiting = { id: 'a', kind: 'product', status: 'review', review: { needed: true, status: 'pending' } };
+  const ready = { id: 'b', kind: 'product', status: 'queued', review: { needed: false, status: 'done' } };
+  assert.strictEqual(H.inReview(waiting), true);
+  assert.strictEqual(H.copyNow(waiting), false);
+  assert.strictEqual(H.copyNow(ready), true);
+  assert.deepStrictEqual({ ...H.firstChoice({ items: [waiting, ready] }) }, { kind: 'copy', itemId: 'b' });
+  assert.strictEqual(H.checkGift({ kind: 'copy', itemId: 'a', qtyCopy: '1', message: '', surprise: true }, { items: [waiting, ready], materials: [] }).error, 'giftDlg.e.review');
+});
