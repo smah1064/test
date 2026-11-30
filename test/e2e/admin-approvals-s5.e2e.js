@@ -175,7 +175,14 @@ test('Management, Arabic, computer: the list, «وافق», «ارفض» asks in
 
     // The transfer more than 5% over the amount due says what approving will do.
     const pay = await text(page, `${card(R.pay)} .apv-pay`);
-    assert.strictEqual(pay, plain(`${money(overAmount)} أكتر من المطلوب بأكتر من ٥٪: مش هيتحسب غير لما توافق. لو وافقت، الطلب يبقى مدفوع والزيادة تتحفظ رصيد في محفظة العميل.`));
+    // (The server sends the amount due and what would be extra: the line names it, and the card shows both amounts.)
+    const over = Math.round((overAmount - dueAmount) * 100) / 100;
+    assert.strictEqual(pay, plain(`${money(overAmount)} أكتر من المطلوب بأكتر من ٥٪: مش هيتحسب غير لما توافق. لو وافقت، الطلب يبقى مدفوع والـ${money(over)} الزيادة تتحفظ رصيد في محفظة العميل.`));
+    const dl = await text(page, `${card(R.pay)} .apv-dl`);
+    assert.ok(dl.includes(plain(`المطلوب: ${money(dueAmount)}`)) || dl.includes(plain(`المطلوب:${money(dueAmount)}`)), dl);
+    assert.ok(dl.includes(plain(money(overAmount))), dl);
+    // The request says how much, for which order, left to right and with no «#».
+    assert.ok(plain(await text(page, `${card(R.pay)} .apv-sum`)).includes(plain(`${money(overAmount)} للطلب ${paidOrder.number}`)), await text(page, `${card(R.pay)} .apv-sum`));
     assert.strictEqual(await page.locator('#tab-approvals .apv-pay').count(), 1, 'only on the transfer');
     assert.strictEqual(await overflow(page), 0);
     await shot(page, 'management-1366-ar');

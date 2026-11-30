@@ -7374,6 +7374,21 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!a.bodyFile) return a.body;
     try { return JSON.parse(fs.readFileSync(path.join(approvalDir, a.bodyFile), 'utf8')); } catch (e) { return null; }
   };
+  /**
+   * A transfer waiting for Management (more than 5% over): what was typed, what the order costs and what would go to
+   * the customer's wallet beyond what is due, as things stand now (the Approvals screen's «المطلوب» and «المبلغ اللي وصل»).
+   */
+  const payFacts = (a) => {
+    if (a.action !== 'POST /api/admin/orders/:orderId/payments') return {};
+    const m = /\/orders\/([^/?#]+)\/payments/.exec(String(a.path || ''));
+    let o = null;
+    try { o = m ? store.getOrder(decodeURIComponent(m[1])) : null; } catch (e) { o = null; }
+    const amount = Number((bodyOf(a) || {}).amount);
+    if (!o || !o.payment || !(amount > 0)) return {};
+    const due = round2(Number(o.payment.amount) || 0);
+    const before = a.status === 'pending' ? receivedOf(o) : null;
+    return { pay: { amount: round2(amount), due, ...(before === null ? {} : { extra: Math.max(0, round2(before + amount - due)) }), order: o.number } };
+  };
   const approvalRow = (a) => ({
     id: a.id, at: a.at, by: a.by, roles: a.roles, action: a.action, label: a.label || null, summary: a.summary,
     details: a.file ? { bytes: a.bytes, type: a.contentType || null } : roles.shortBody(bodyOf(a)),
@@ -7384,6 +7399,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       try { return { thumb: `data:image/webp;base64,${fs.readFileSync(path.join(approvalDir, a.thumb)).toString('base64')}` }; } catch (e) { return {}; }
     })() : {}),
     changes: changesOf(a),
+    ...payFacts(a),
     ...(picsOf(a).length ? { pics: picsOf(a) } : {}),
     ...(changedSince(a) ? { changedSince: true } : {}),
     method: a.method, path: a.path, status: a.status === 'withdrawn' ? 'cancelled' : a.status,
@@ -7749,6 +7765,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const o = store.getOrder(id) || (store.findItem(id) || {}).order;
       return o ? (ar ? `\u2066#${o.number}\u2069` : `#${o.number}`) : '';
     };
+    // A transfer more than 5% over what is due, waiting for Management: how much, for which order («سجّل دفعة: ٣٥٠ ج.م.
+    // للطلب POD-1015»; the order number left to right, with no «#»: the approved redesign, #67 stage 5).
+    if (key === 'POST /api/admin/orders/:orderId/payments') {
+      const o = store.getOrder(p.orderId);
+      const amount = paidAmount(b.amount);
+      if (!o || !amount) return enAr('', '');
+      return enAr(`${moneyIn(amount, 'en')} for ${o.number}`, `${moneyIn(amount, 'ar')} للطلب \u2066${o.number}\u2069`);
+    }
     // The finance panel: who and how much, as the list of approvals shows it.
     if (key === 'POST /api/admin/bills' || key === 'POST /api/admin/supplier-payments' || key === 'POST /api/admin/supplier-returns') {
       const party = finance.partyOf(store.db, String(b.partyId || ''));
