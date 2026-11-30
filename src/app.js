@@ -6439,6 +6439,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.get('/api/admin/house-jobs', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     const today = finToday();
     const month = today.slice(0, 7);
+    // (Cairo's month, as `today` is: just after midnight on the 1st, UTC still says the month before.)
+    const monthOf = (at) => finance.dayOf(at).slice(0, 7);
     const since = new Date(Date.now() - 90 * 864e5).toISOString();
     const charges = store.db.jobCharges || [];
     const jobs = [];
@@ -6446,9 +6448,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const of = (id) => (rec[id] ||= { trips: 0, onTime: 0, timed: 0, days: 0, dayN: 0, sentMonth: 0, redosMonth: 0 });
     for (const order of store.listOrders()) {
       for (const item of order.items) {
-        for (const r of item.sends || []) if (r.houseId && String(r.at).slice(0, 7) === month && r === (item.sends || []).find((x) => x.houseId === r.houseId && String(x.at).slice(0, 7) === month)) of(r.houseId).sentMonth += 1;
+        for (const r of item.sends || []) if (r.houseId && monthOf(r.at) === month && r === (item.sends || []).find((x) => x.houseId === r.houseId && monthOf(x.at) === month)) of(r.houseId).sentMonth += 1;
         const plan = item.plan;
-        for (const r of [...(item.redos || []), ...(plan ? plan.jobs.flatMap((j) => j.redos || []) : [])]) if (r.houseId && String(r.at).slice(0, 7) === month) of(r.houseId).redosMonth += 1;
+        for (const r of [...(item.redos || []), ...(plan ? plan.jobs.flatMap((j) => j.redos || []) : [])]) if (r.houseId && monthOf(r.at) === month) of(r.houseId).redosMonth += 1;
         // (A plan's jobs: each trip counts, the ones checked and the ones out.)
         const trips = plan ? plan.jobs.flatMap((j) => [...(j.trips || []), ...(j.house ? [j.house] : [])]) : [item.house || item.houseDone].filter(Boolean);
         for (const trip of trips) {
