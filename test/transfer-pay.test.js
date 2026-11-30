@@ -216,8 +216,11 @@ test('recording a transfer: exact amounts only; Management takes back a mistake 
   for (const bad of ['-50', '4 25', '1.555', 'abc']) {
     assert.strictEqual((await admin(owner, 'POST', `/api/admin/orders/${o.id}/payments`, { amount: bad })).status, 400, bad);
   }
-  // "1,5" is 1.5, not 15.
-  const small = await admin(owner, 'POST', `/api/admin/orders/${o.id}/payments`, { amount: '1,5' });
+  // "1,5" is never 15. The screen asks «قصدك ١٫٥٠ ج.م.؟» and sends the answer as a plain number; as text nobody was
+  // asked about it, and the server refuses it (the owner's decision on QA #76).
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/orders/${o.id}/payments`, { amount: '1,5' })).status, 400);
+  assert.strictEqual((await adminOrder(o)).payment.received.length, 0);
+  const small = await admin(owner, 'POST', `/api/admin/orders/${o.id}/payments`, { amount: 1.5 });
   assert.strictEqual(small.status, 200, await small.clone().text());
   let a = await adminOrder(o);
   assert.strictEqual(a.payment.received[0].amount, 1.5);
@@ -237,7 +240,9 @@ test('recording a transfer: exact amounts only; Management takes back a mistake 
   assert.strictEqual(a.payment.receivedRemoved.length, 1);
   assert.ok(Math.abs((await wallet()) - (before - Math.round((o.total * 10 + 1.5 - o.total) * 100) / 100)) < 0.01, 'the credit it gave is taken back');
   // The wallet's own change reads amounts exactly too.
-  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${CUSTOMER.phone}`, { amount: '1,5', note: 'x' })).status, 200);
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${CUSTOMER.phone}`, { amount: '1,5', note: 'x' })).status, 400, 'not asked about');
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${CUSTOMER.phone}`, { amount: 1.5, note: 'x' })).status, 200);
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${CUSTOMER.phone}`, { amount: '1,250', note: 'x' })).status, 200, 'thousands: as before');
   assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${CUSTOMER.phone}`, { amount: '1 5', note: 'x' })).status, 400);
 });
 

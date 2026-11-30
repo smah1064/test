@@ -51,7 +51,7 @@ const { PREPAY_ONLY } = require('./payment-wording');
 const dispatch = require('./dispatch');
 const accounting = require('./accounting');
 const finance = require('./finance');
-const { amountText } = require('../public/js/amount-text.js');
+const { amountText, commaAsDecimal } = require('../public/js/amount-text.js');
 const stock = require('./stock');
 const bgremove = require('./bgremove');
 const coupons = require('./coupons');
@@ -5039,7 +5039,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   const exactMoney = (v, { signed = false } = {}) => {
     if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) <= 1e6 && round2(v) === v ? v : NaN;
-    // (The dashboard's one rule for a comma: "1,250" is 1,250 and "1,5" is 1.50. QA #76.)
+    // (The dashboard's one rule for a comma: "1,250" is 1,250. "1,5" is 1.50 on the screen, which asks «قصدك ١٫٥٠
+    // ج.م.؟» and sends the answer as a plain number: as text here it is one nobody was asked about, and refused. QA #76.)
+    if (commaAsDecimal(v, { signed })) return NaN;
     const x = amountText(String(v == null ? '' : v), { signed });
     return x !== null && (signed ? /^-?\d{1,7}(\.\d{1,2})?$/ : /^\d{1,7}(\.\d{1,2})?$/).test(x) ? Number(x) : NaN;
   };

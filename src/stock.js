@@ -16,6 +16,8 @@
  * Pure functions on the shop's data (`db`): the caller runs them inside store.mutate.
  */
 
+const { amountText, commaAsDecimal } = require('../public/js/amount-text.js');
+
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 const text = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -23,9 +25,11 @@ const UNITS = ['piece', 'sheet', 'meter', 'sqm', 'kg', 'liter', 'roll', 'pack'];
 /** A quantity: up to 3 decimals (0.25 m of film), Arabic or English digits; undefined when it isn't one. */
 function qtyOf(v, { min = 0.001, max = 1e7 } = {}) {
   if (typeof v !== 'number' && typeof v !== 'string') return undefined;
-  const s = typeof v === 'string' ? v.trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/[,٬\s]/g, '') : v;
-  if (s === '') return undefined;
-  if (typeof s === 'string' && !/^\d+(\.\d+)?$/.test(s)) return undefined; // (plain digits: not "0x10" or "1e3")
+  // (The dashboard's one rule, as money: "1,250" is 1,250; "0x10" or "1e3" nothing. "1,5" was 15 here: every comma
+  // was dropped. The screen reads it as 1.5, asks, and sends a plain number; as text it is refused. QA #76.)
+  if (commaAsDecimal(v)) return undefined;
+  const s = amountText(v);
+  if (s === null) return undefined;
   const n = Number(s);
   if (!Number.isFinite(n) || n < min || n > max) return undefined;
   if (Math.abs(round3(n) - n) > 1e-9) return undefined;

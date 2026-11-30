@@ -40,7 +40,9 @@ test('the rule: a comma before three digits separates thousands; before one or t
 test('the server, the finance screens and the refund box agree on every case (one rule: no tenfold difference)', () => {
   for (const [typed, egp] of TABLE) {
     const want = egp === null || egp < 0.01 ? undefined : egp;
-    assert.strictEqual(finance.amountOf(typed), want, `server ${typed}`);
+    // (The server takes a comma read as the decimal mark only as the plain number the screen sends after «قصدك …؟».)
+    assert.strictEqual(finance.amountOf(typed), commaAsDecimal(typed) ? undefined : want, `server ${typed}`);
+    if (commaAsDecimal(typed)) assert.strictEqual(finance.amountOf(egp), egp, `server, the answer yes to ${typed}`);
     assert.strictEqual(page.amountOf(typed), want, `finance screens ${typed}`);
     const r = problems.exactAmount(typed);
     if (egp === null || egp >= 1e7) assert.ok(Number.isNaN(r), `refund box ${typed}`);
@@ -69,4 +71,23 @@ test('commaAsDecimal: only a comma read as the decimal mark, the one the finance
     const viaComma = x !== null && /,/.test(typed) && !/[.٫]/.test(typed) && Number(x) !== Number(typed.replace(/,/g, ''));
     assert.strictEqual(commaAsDecimal(typed), viaComma, typed);
   }
+});
+
+// The owner's decision on #76: "The server refuses such a value unless the page sends it already confirmed as a plain
+// number." And a quantity is read by the same rule on the page as on the server ("1,5" m of film was 15 on the page).
+test('the server refuses "1,5" as text (nobody was asked); quantities: the page and the server agree', () => {
+  for (const typed of ['1,5', '1,50', '12,75', '١,٥', ' 1,5 ']) {
+    assert.strictEqual(finance.amountOf(typed), undefined, typed);
+    assert.strictEqual(finance.amountOf(typed, { min: 0.001, places: 3 }), undefined, `a quantity ${typed}`);
+  }
+  assert.strictEqual(finance.amountOf('-1,5', { min: -100 }), undefined, 'a signed box too');
+  assert.strictEqual(finance.amountOf('1,250'), 1250);
+  assert.strictEqual(finance.amountOf('1.5'), 1.5);
+  assert.strictEqual(finance.amountOf(1.5), 1.5);
+  for (const [typed, n] of [['1,5', 1.5], ['1,25', 1.25], ['1,250', 1250], ['0.375', 0.375], ['٢٫٥', 2.5], ['12 500', 12500], ['1,5000', undefined], ['1e3', undefined], ['', undefined]]) {
+    assert.strictEqual(page.qtyOf(typed), n, `page quantity ${typed}`);
+    if (!commaAsDecimal(typed)) assert.strictEqual(finance.amountOf(typed, { min: 0.001, max: 1e7, places: 3 }), n, `server quantity ${typed}`);
+  }
+  // Asked about with the money boxes, and read back as a number.
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(page.commaDoubts([{ name: 'qty', label: 'Quantity', value: '1,5', qty: true }, { name: 'price', label: 'Price', value: '1,250' }]))), [{ name: 'qty', label: 'Quantity', typed: '1,5', amount: 1.5, qty: true }]);
 });

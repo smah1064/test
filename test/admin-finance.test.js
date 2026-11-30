@@ -79,7 +79,7 @@ test('QA #76: the money boxes asked about before saving: a comma read as the dec
   for (const x of H.commaDoubts(boxes)) assert.strictEqual(x.amount, H.amountOf(x.typed));
 });
 
-test('QA #76: every save goes out through send(), which asks first; money boxes are marked, quantities are not', () => {
+test('QA #76: every save goes out through send(), which asks first; money boxes and quantities are marked', () => {
   // One gate: nothing saves around it (o.api is called with a method only there).
   const direct = SRC.split('\n').filter((l) => /o\.api\([^)]*\{\s*method/.test(l));
   assert.strictEqual(direct.length, 1, direct.join('\n'));
@@ -89,10 +89,12 @@ test('QA #76: every save goes out through send(), which asks first; money boxes 
   assert.match(SRC, /savingFrom\(root\(\)\.querySelector\('\[data-fin-bill\]'\), d\.sure, \(\) => send\('\/api\/admin\/bills', 'POST', r\.body\)\)/);
   // The question is the page's own dialog, with the two answers.
   assert.match(SRC, /ok: t\('fin\.cm\.yes'\), cancel: t\('fin\.cm\.change'\)/);
-  // The bill's prices and «مدفوع دلوقتي» are money boxes; a dialog's 'amount' field is one, a 'qty' field is not.
+  // The bill's prices and «مدفوع دلوقتي» are money boxes; a dialog's 'amount' field is one; a 'qty' field is asked about as a quantity.
   assert.match(SRC, /data-fin-money data-l="price"/);
   assert.match(SRC, /data-fin-money data-b="part"/);
-  assert.match(SRC, /f\.type === 'amount' \? ' data-fin-money' : ''/);
+  assert.match(SRC, /f\.type === 'amount' \? ' data-fin-money' : ' data-fin-qty'/);
+  assert.match(SRC, /data-fin-qty data-l="qty"/);
+  assert.match(SRC, /querySelectorAll\('input\[data-fin-money\], input\[data-fin-qty\]'\)/);
   // Every box read as money by a dialog is an 'amount' field (so it is asked about); every quantity a 'qty' field.
   const fieldsOf = (type) => [...SRC.matchAll(new RegExp(`key: (?:'([\\w-]+)'|\`([\\w-]+)-\\$\\{i\\}\`)[^{}]*type: '${type}'`, 'g'))].map((m) => m[1] || m[2]).sort();
   assert.deepStrictEqual([...new Set(fieldsOf('amount'))], ['amount', 'counted', 'extra', 'fee', 'first', 'limit', 'price']);

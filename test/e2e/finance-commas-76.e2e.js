@@ -342,6 +342,25 @@ test('a purchase bill (Management, Arabic, 1366): two such boxes are asked about
   await waitToast(page, /الفاتورة اتحفظت/);
   assert.strictEqual((await lastSave(page, 2)).body.lines[0].price, 2500.5);
   assert.strictEqual(await page.locator(Q).count(), 0);
+
+  // A quantity typed with a comma: 1.5, never 15 (the total said EGP 1,500 for 1,5 × 100), and asked about as a number.
+  await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="${ids.sup}"]`);
+  await page.click('#tab-parties .fin-actions [data-fin="bill-new"]');
+  await page.waitForSelector('[data-fin-bill]');
+  await page.fill('[data-l="text"][data-i="0"]', 'فيلم طباعة');
+  await page.fill('[data-l="qty"][data-i="0"]', '1,5');
+  await page.fill('[name="line-0-price"]', '100');
+  assert.strictEqual(clean(await page.textContent('[data-fin-total]')), await money(page, 150), '1.5 × 100');
+  await page.click('[data-fin-save]');
+  const qq = await asked(page);
+  assert.strictEqual(qq.title, 'قصدك ١٫٥؟');
+  assert.deepStrictEqual(qq.lines.map((l) => l[0]), ['line-0-qty']);
+  assert.strictEqual(clean(qq.lines[0][2]), 'كتبت 1,5 وهتتسجل ١٫٥');
+  await answer(page, true);
+  await waitToast(page, /الفاتورة اتحفظت/);
+  const sq = await lastSave(page, 3);
+  assert.strictEqual(sq.body.lines[0].qty, 1.5);
+  assert.strictEqual(sq.status, 201);
   assert.deepStrictEqual(page.browserDialogs, []);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();

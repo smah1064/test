@@ -76,7 +76,7 @@ window.AdminFinance = (() => {
   function commaDoubts(boxes, sure = []) {
     const A = AMT();
     return (boxes || []).filter((b) => typeof b.value === 'string' && A.commaAsDecimal(b.value) && !sure.includes(commaKey(b)))
-      .map((b) => ({ name: b.name, label: b.label || '', typed: b.value.trim(), amount: Number(A.amountText(b.value)) }));
+      .map((b) => ({ name: b.name, label: b.label || '', typed: b.value.trim(), amount: Number(A.amountText(b.value)), ...(b.qty ? { qty: true } : {}) }));
   }
   const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.isNaN(Date.parse(v)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
   const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -317,8 +317,10 @@ window.AdminFinance = (() => {
   /** A quantity as typed (0.25 m of film, «٢٫٥»): up to 3 decimals, as the server reads it, or undefined. */
   function qtyOf(v, { min = 0.001, max = 1e7 } = {}) {
     if (typeof v !== 'number' && typeof v !== 'string') return undefined;
-    const s = typeof v === 'string' ? latin(v).trim().replace(/[,٬\s]/g, '') : v;
-    if (s === '') return undefined;
+    // (The dashboard's one rule for a comma, as the money boxes and the server: "1,250" is 1,250 and "1,5" is 1.5. It
+    // was 15 here: every comma was dropped, while the server read 1.5. QA #76.)
+    const s = AMT().amountText(v);
+    if (s === null) return undefined;
     const n = Number(s);
     if (!Number.isFinite(n) || n < min || n > max) return undefined;
     if (Math.abs(round3(n) - n) > 1e-9) return undefined;
@@ -566,7 +568,7 @@ window.AdminFinance = (() => {
   /** «لـ» before a name in Arabic: «للخزنة (كاش)» for a name with «ال», «لـ فودافون كاش» otherwise. */
   const arTo = (s) => { const n = String(s == null ? '' : s).trim(); return n.startsWith('ال') ? `لل${n.slice(2)}` : `لـ ${n}`; };
 
-  const helpers = { round2, latin, amountOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
+  const helpers = { round2, latin, amountOf, qtyOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -714,7 +716,7 @@ window.AdminFinance = (() => {
     if (f.type === 'select') input = `<select ${common}>${(f.options || []).map((x) => (x.group ? `<optgroup label="${esc(x.group)}">${x.options.map(opt).join('')}</optgroup>` : opt(x))).join('')}</select>`;
     else if (f.type === 'textarea') input = `<textarea ${common} rows="2" maxlength="${f.maxlength || 300}" dir="auto"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}>${esc(f.value || '')}</textarea>`;
     else if (f.type === 'date') input = `<input type="date" ${common} value="${esc(f.value || '')}" dir="ltr" required>`;
-    else if (f.type === 'amount' || f.type === 'qty') input = `<input type="text" ${common}${f.type === 'amount' ? ' data-fin-money' : ''} inputmode="decimal" autocomplete="off" dir="ltr" maxlength="20" value="${esc(f.value == null ? '' : f.value)}"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}>`;
+    else if (f.type === 'amount' || f.type === 'qty') input = `<input type="text" ${common}${f.type === 'amount' ? ' data-fin-money' : ' data-fin-qty'} inputmode="decimal" autocomplete="off" dir="ltr" maxlength="20" value="${esc(f.value == null ? '' : f.value)}"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}>`;
     else input = `<input type="text" ${common} autocomplete="off" maxlength="${f.maxlength || 120}" dir="${esc(f.dir || 'auto')}"${f.inputmode ? ` inputmode="${esc(f.inputmode)}"` : ''} value="${esc(f.value == null ? '' : f.value)}"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}>`;
     return `<label for="${id}">${esc(f.label)}${hint}${input}</label>`;
   }
@@ -796,8 +798,8 @@ window.AdminFinance = (() => {
   }
   // ---------- «قصدك ١٫٥٠ ج.م.؟»: a comma read as the decimal mark is asked about before saving (QA #76) ----------
   /** A form's money boxes that will be sent: not one of a way of paying that isn't chosen (the bill's «جزء دلوقتي»). */
-  const moneyBoxes = (form) => [...form.querySelectorAll('input[data-fin-money]')].filter((el) => {
-    if (el.disabled) return false;
+  const moneyBoxes = (form) => [...form.querySelectorAll('input[data-fin-money], input[data-fin-qty]')].filter((el) => {
+    if (el.disabled || (el.hasAttribute('data-fin-qty') && el.closest('[hidden]'))) return false; // (a return's quantity shows for a material only)
     const opt = el.closest('.fin-opt');
     return !opt || Boolean(opt.querySelector('input[type="radio"]:checked'));
   });
@@ -818,15 +820,17 @@ window.AdminFinance = (() => {
    */
   async function sureOfCommas(form, sure) {
     if (!form) return true;
-    const boxes = moneyBoxes(form).map((el) => ({ el, name: el.name, label: boxLabel(el), value: el.value }));
+    const boxes = moneyBoxes(form).map((el) => ({ el, name: el.name, label: boxLabel(el), value: el.value, qty: el.hasAttribute('data-fin-qty') }));
     // (An answer is for what the box said then: one changed and saved since is asked about again, even typed back.)
     const now = boxes.map(commaKey);
     for (let i = sure.length - 1; i >= 0; i--) if (!now.includes(sure[i])) sure.splice(i, 1);
     const doubts = commaDoubts(boxes, sure);
     if (!doubts.length) return true;
-    const line = (x) => esc(t('fin.cm.line', { typed: ltr(x.typed), amount: money(x.amount) }));
+    // (A quantity is read back as a number: «كتبت 1,5 وهتتسجل ١٫٥»; money with its «ج.م.».)
+    const said = (x) => (x.qty ? qtyNum(x.amount) : money(x.amount));
+    const line = (x) => esc(t('fin.cm.line', { typed: ltr(x.typed), amount: said(x) }));
     const yes = await modal({
-      title: doubts.length === 1 ? t('fin.cm.title', { amount: money(doubts[0].amount) }) : t('fin.cm.titleMany'),
+      title: doubts.length === 1 ? t('fin.cm.title', { amount: said(doubts[0]) }) : t(doubts.every((x) => x.qty) ? 'fin.cm.titleQty' : 'fin.cm.titleMany'),
       body: `<ul class="fin-cm" data-fin-commas>${doubts.map((x) => `<li data-fin-comma="${esc(x.name)}">${x.label ? `<b>${esc(x.label)}</b>` : ''}<span>${line(x)}</span></li>`).join('')}</ul>
         <p class="muted fin-dlg-note">${esc(t('fin.cm.note'))}</p>`,
       ok: t('fin.cm.yes'), cancel: t('fin.cm.change'),
@@ -1250,7 +1254,7 @@ window.AdminFinance = (() => {
     const lines = d.lines.map((l, i) => { const n = esc(P().num(i + 1)); return `<tr data-line="${i}"${l.materialId ? ' data-fin-matline' : ''}>
         ${withMat ? `<td class="fin-lc-mat"><label><span class="fin-cl">${col('mat')}</span>${matSel(l, i)}</label></td>` : ''}
         <td class="fin-lc-text"><label><span class="fin-cl">${col('text')}</span><input type="text" data-l="text" data-i="${i}" name="line-${i}-text" value="${esc(l.text)}" maxlength="120" dir="auto" autocomplete="off" placeholder="${esc(t('fin.b.textPh'))}" aria-label="${col('text')} ${n}"${comboAttrs(i)}></label>${sugList(i)}</td>
-        <td class="fin-lc-qty"><label><span class="fin-cl">${col('qty')}</span><input type="text" inputmode="decimal" data-l="qty" data-i="${i}" name="line-${i}-qty" value="${esc(l.qty)}" maxlength="12" dir="ltr" autocomplete="off" aria-label="${col('qty')} ${n}"></label></td>
+        <td class="fin-lc-qty"><label><span class="fin-cl">${col('qty')}</span><input type="text" inputmode="decimal" data-fin-qty data-l="qty" data-i="${i}" name="line-${i}-qty" value="${esc(l.qty)}" maxlength="12" dir="ltr" autocomplete="off" aria-label="${col('qty')} ${n}"></label></td>
         <td class="fin-lc-unit"><label><span class="fin-cl">${col('unit')}</span><input type="text" data-l="unit" data-i="${i}" value="${esc(l.unit)}" maxlength="20" dir="auto" placeholder="${esc(t('fin.b.unitPh'))}" aria-label="${col('unit')} ${n}"${l.materialId ? ` readonly title="${esc(t('fin.b.unitLocked'))}"` : ''}></label></td>
         <td class="fin-lc-price"><label><span class="fin-cl">${col('price')}</span><input type="text" inputmode="decimal" data-fin-money data-l="price" data-i="${i}" name="line-${i}-price" value="${esc(l.price)}" maxlength="14" dir="ltr" autocomplete="off" aria-label="${col('price')} ${n}"></label></td>
         <td class="fin-lt"><span class="fin-cl">${col('total')}</span><b data-lt="${i}"></b></td>
@@ -1534,7 +1538,7 @@ window.AdminFinance = (() => {
     const matOf = (id) => (id ? mats.find((m) => m.id === id) || null : null);
     const goods = mats.length ? [{ row: [
       { key: 'materialId', label: t('fin.ret.goods'), type: 'select', value: '', options: [{ v: '', label: t('fin.ret.noGoods') }, ...mats.map((m) => ({ v: m.id, label: m.name }))] },
-      { html: `<label class="fin-retqty" data-fin-retqty hidden>${esc(t('fin.ret.qty'))}<span class="fin-qty-unit"><input type="text" name="qty" inputmode="decimal" autocomplete="off" dir="ltr" maxlength="12"><span class="muted" data-fin-retunit></span></span></label>` },
+      { html: `<label class="fin-retqty" data-fin-retqty hidden>${esc(t('fin.ret.qty'))}<span class="fin-qty-unit"><input type="text" name="qty" data-fin-qty inputmode="decimal" autocomplete="off" dir="ltr" maxlength="12"><span class="muted" data-fin-retunit></span></span></label>` },
     ] }] : [];
     const r = await modal({
       title: t('fin.ret.title', { name: p.name }),
