@@ -52,6 +52,58 @@ test('amounts: Arabic or English digits, thousands marks, at most 2 decimals, wi
   for (const v of ['١٬٢٥٠٫٥', '1,250.50', '35', '0.01', '12.345', '-5', '100000000', '100000001']) assert.strictEqual(H.amountOf(v), server.amountOf(v), v);
 });
 
+test('QA #76: the money boxes asked about before saving: a comma read as the decimal mark, once, until the box changes', () => {
+  const boxes = [
+    { name: 'line-0-price', label: 'سعر الوحدة ١', value: '12,5' },
+    { name: 'line-1-price', label: 'سعر الوحدة ٢', value: '1,250' },
+    { name: 'line-2-price', label: 'سعر الوحدة ٣', value: '3.5' },
+    { name: 'part', label: 'المدفوع دلوقتي', value: ' ١,٥ ' },
+    { name: 'fee', label: '', value: '' },
+  ];
+  assert.deepStrictEqual(H.commaDoubts(boxes), [
+    { name: 'line-0-price', label: 'سعر الوحدة ١', typed: '12,5', amount: 12.5 },
+    { name: 'part', label: 'المدفوع دلوقتي', typed: '١,٥', amount: 1.5 },
+  ]);
+  assert.deepStrictEqual(H.commaDoubts([{ name: 'amount', value: '1,50' }]), [{ name: 'amount', label: '', typed: '1,50', amount: 1.5 }]);
+  // Nothing to ask: thousands commas, points, plain numbers, what is refused anyway (the form says so itself), no boxes.
+  for (const v of ['1,250', '1.5', '١٫٥', '15', '1,5000', '0x10', '', '12,500.50']) assert.deepStrictEqual(H.commaDoubts([{ name: 'amount', value: v }]), [], v);
+  assert.deepStrictEqual(H.commaDoubts([]), []);
+  assert.deepStrictEqual(H.commaDoubts(null), []);
+  // Answered «أيوه، سجّلها»: that box saying the same is not asked about again; changed, or another box, is.
+  const sure = H.commaDoubts(boxes).map((x) => H.commaKey(x));
+  assert.deepStrictEqual(sure, ['line-0-price=12,5', 'part=١,٥']);
+  assert.deepStrictEqual(H.commaDoubts(boxes, sure), []);
+  assert.deepStrictEqual(H.commaDoubts([{ name: 'line-0-price', value: '12,5' }, { name: 'part', value: '2,5' }], sure).map((x) => x.name), ['part']);
+  assert.deepStrictEqual(H.commaDoubts([{ name: 'line-1-price', value: '12,5' }], sure).map((x) => x.name), ['line-1-price'], 'the same text in another box');
+  // What it will be saved as is what the form's own reading gives.
+  for (const x of H.commaDoubts(boxes)) assert.strictEqual(x.amount, H.amountOf(x.typed));
+});
+
+test('QA #76: every save goes out through send(), which asks first; money boxes are marked, quantities are not', () => {
+  // One gate: nothing saves around it (o.api is called with a method only there).
+  const direct = SRC.split('\n').filter((l) => /o\.api\([^)]*\{\s*method/.test(l));
+  assert.strictEqual(direct.length, 1, direct.join('\n'));
+  assert.match(SRC, /async function send\(url, method, body\) \{[\s\S]{0,200}sureOfCommas\(from\.form, from\.sure\)\)\) throw CHANGE;/);
+  // A dialog's submit and the bill's save both run as the save of their form.
+  assert.match(SRC, /savingFrom\(form, sure, \(\) => submit\(valuesOf\(form\), dlg\)\)/);
+  assert.match(SRC, /savingFrom\(root\(\)\.querySelector\('\[data-fin-bill\]'\), d\.sure, \(\) => send\('\/api\/admin\/bills', 'POST', r\.body\)\)/);
+  // The question is the page's own dialog, with the two answers.
+  assert.match(SRC, /ok: t\('fin\.cm\.yes'\), cancel: t\('fin\.cm\.change'\)/);
+  // The bill's prices and «مدفوع دلوقتي» are money boxes; a dialog's 'amount' field is one, a 'qty' field is not.
+  assert.match(SRC, /data-fin-money data-l="price"/);
+  assert.match(SRC, /data-fin-money data-b="part"/);
+  assert.match(SRC, /f\.type === 'amount' \? ' data-fin-money' : ''/);
+  // Every box read as money by a dialog is an 'amount' field (so it is asked about); every quantity a 'qty' field.
+  const fieldsOf = (type) => [...SRC.matchAll(new RegExp(`key: (?:'([\\w-]+)'|\`([\\w-]+)-\\$\\{i\\}\`)[^{}]*type: '${type}'`, 'g'))].map((m) => m[1] || m[2]).sort();
+  assert.deepStrictEqual([...new Set(fieldsOf('amount'))], ['amount', 'counted', 'extra', 'fee', 'first', 'limit', 'price']);
+  assert.deepStrictEqual([...new Set(fieldsOf('qty'))], ['counted', 'lowAt', 'qty']);
+  for (const k of ['amount', 'fee', 'first', 'extra', 'limit']) assert.match(SRC, new RegExp(`amountOf\\(v\\.${k}\\b`), k);
+  for (const k of ['fin.cm.title', 'fin.cm.titleMany', 'fin.cm.line', 'fin.cm.note', 'fin.cm.yes', 'fin.cm.change']) assert.ok(WORDS[k], k);
+  assert.deepStrictEqual(plain(WORDS['fin.cm.title']), ['Did you mean {amount}?', 'قصدك {amount}؟']);
+  assert.deepStrictEqual(plain(WORDS['fin.cm.yes']), ['Yes, save it', 'أيوه، سجّلها']);
+  assert.deepStrictEqual(plain(WORDS['fin.cm.change']), ['Change it', 'عدّلها']);
+});
+
 test('days: real calendar days only; adding days and counting them', () => {
   assert.ok(H.isDay('2026-11-29'));
   assert.ok(!H.isDay('2026-02-30'));

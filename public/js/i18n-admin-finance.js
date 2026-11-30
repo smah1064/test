@@ -636,4 +636,11 @@ Object.assign(window.POD_STRINGS, {
   'fin.pend.dated': ['dated {date}', 'بتاريخ {date}'],
   'fin.pend.paidNow': ['{amount} of it paid now from {place}', 'منها {amount} دلوقتي من {place}'],
   'fin.pend.credit': ['on credit', 'آجل'],
+  // ---------- QA #76: a comma read as the decimal mark ("1,5") is shown back before saving ----------
+  'fin.cm.title': ['Did you mean {amount}?', 'قصدك {amount}؟'],
+  'fin.cm.titleMany': ['Did you mean these amounts?', 'قصدك المبالغ دي؟'],
+  'fin.cm.line': ['You typed {typed}; it will be saved as {amount}', 'كتبت {typed} وهتتسجل {amount}'],
+  'fin.cm.note': ['The comma was read as a decimal point. If that is not what you meant, press "Change it" and type the amount again.', 'الفاصلة اتقرت علامة عشرية. لو مش ده قصدك، دوس «عدّلها» واكتب المبلغ تاني.'],
+  'fin.cm.yes': ['Yes, save it', 'أيوه، سجّلها'],
+  'fin.cm.change': ['Change it', 'عدّلها'],
 });

@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { amountText } = require('../public/js/amount-text.js');
+const { amountText, commaAsDecimal } = require('../public/js/amount-text.js');
 const finance = require('../src/finance');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '../public/js', f), 'utf8');
@@ -45,5 +45,28 @@ test('the server, the finance screens and the refund box agree on every case (on
     const r = problems.exactAmount(typed);
     if (egp === null || egp >= 1e7) assert.ok(Number.isNaN(r), `refund box ${typed}`);
     else assert.strictEqual(r, egp, `refund box ${typed}`);
+  }
+});
+
+test('commaAsDecimal: only a comma read as the decimal mark, the one the finance screens ask about before saving (the owner\'s check-back)', () => {
+  // Asked about: a single comma before one or two digits at the end, in any digits, with spaces or direction marks around.
+  for (const typed of ['1,5', '1,50', '12,75', '12,5', '0,5', '7000,5', '١,٥', '۱,۵', ' 1,5 ', '\u200F1,50\u200F']) {
+    assert.strictEqual(commaAsDecimal(typed), true, typed);
+    assert.notStrictEqual(amountText(typed), null, `${typed} is an amount`);
+  }
+  // Not asked about: thousands commas, a point or «٫», no comma, and whatever is refused anyway.
+  for (const typed of ['1,250', '12,500.50', '1,250,000', '1.5', '١٫٥', '١٬٢٥٠', '12 500', '15', '1,5000', '1,5,0', '1,2.5', ',5', '1,', '١٬٥', '1،5', '-1,5', '0x10', '1e3', 'abc', '']) {
+    assert.strictEqual(commaAsDecimal(typed), false, typed);
+  }
+  for (const v of [1.5, 15, null, undefined, {}, ['1,5']]) assert.strictEqual(commaAsDecimal(v), false, String(v));
+  // (A signed box, the cash book's difference: the same rule after the sign.)
+  assert.strictEqual(commaAsDecimal('-1,5', { signed: true }), true);
+  assert.strictEqual(commaAsDecimal('−1,5', { signed: true }), true);
+  assert.strictEqual(commaAsDecimal('-1,250', { signed: true }), false);
+  // It never changes what the amount is: true exactly when amountText read the comma as ".".
+  for (const [typed] of TABLE) {
+    const x = amountText(typed);
+    const viaComma = x !== null && /,/.test(typed) && !/[.٫]/.test(typed) && Number(x) !== Number(typed.replace(/,/g, ''));
+    assert.strictEqual(commaAsDecimal(typed), viaComma, typed);
   }
 });

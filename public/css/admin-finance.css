@@ -244,6 +244,10 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
 .fin-dlg .acts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 .fin-dlg .acts .btn { min-height: 44px; }
 .fin-dlg .acts .btn-danger { margin-inline-end: auto; }
+/* «قصدك ١٫٥٠ ج.م.؟» (QA #76): each money box typed like "1,5", and the amount it will be saved as. */
+.fin-dlg .fin-cm { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+.fin-dlg .fin-cm li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.fin-dlg .fin-cm b { font-size: 13.5px; color: var(--ink-2); font-weight: 600; }
 .fin-dlg .fin-live { display: grid; gap: 10px; }
 .fin-dlg .fin-live:empty { display: none; }
 .fin-dlg input, .fin-dlg select, .fin-dlg textarea { width: 100%; }
