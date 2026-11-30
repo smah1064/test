@@ -41,7 +41,7 @@
     noCosts: { key: 'noCosts', title: 'sh.n.noCosts', hint: 'sh.n.noCostsHint', go: { tab: 'accounts' }, look: 'warn' },
     myPending: { key: 'myPending', title: 'sh.n.myPending', hint: 'sh.n.myPendingHint', go: { tab: 'approvals' } },
     noPhoto: { key: 'noPhoto', title: 'sh.n.noPhoto', hint: 'sh.n.noPhotoHint', go: { tab: 'products' }, look: 'warn' },
-    paused: { key: 'pausedDesigns', title: 'sh.n.paused', hint: 'sh.n.pausedHint', go: { tab: 'library' } },
+    paused: { key: 'pausedDesigns', title: 'sh.n.paused', hint: 'sh.n.pausedHint', go: { tab: 'library', at: 'paused' } },
     // The finance panel (part 4): suppliers or printing houses with bills past due, jobs at a house with no price yet,
     // materials running low (a warning only: printing never stops for it). Each opens its list already filtered
     // (AdminFinance reads the chip: «متأخر», the houses with jobs without a price, «قرّبت تخلص»).

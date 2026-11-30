@@ -521,7 +521,7 @@
     else if (at === 'new' && g.tab === 'coupons' && can('coupons.edit')) { $('cp-new').click(); focus($('cp-code')); }
     else if (at === 'new' && g.tab === 'products') { const b = document.querySelector('[data-pm-act="new"]'); if (b) b.click(); }
     else if ((at === 'prices' || at === 'expense') && window.AdminAccounts) await AdminAccounts.open(at === 'prices' ? 'prices' : 'expenses', { form: at === 'expense' });
-    else if ((at === 'new' || at === 'zip') && g.tab === 'library') AdminLibrary.open(at);
+    else if ((at === 'new' || at === 'zip' || at === 'paused') && g.tab === 'library') AdminLibrary.open(at);
   }
   $('tab-today').addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');

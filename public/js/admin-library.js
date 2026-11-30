@@ -1101,6 +1101,11 @@ window.AdminLibrary = (() => {
     },
     /** Today's shortcuts: «+ تصميم جاهز» or the zip upload opens with its form in view. */
     open(what) {
+      // (Today's «تصميمات موقوفة مؤقتًا» card: the list on that chip.)
+      if (what === 'paused') {
+        if (LIB.view !== 'paused') { LIB.view = 'paused'; LIB.picked.clear(); renderLibRows(); }
+        return;
+      }
       const id = what === 'zip' ? 'lib-zip' : 'lib-new';
       if ($(id === 'lib-zip' ? 'lib-zip-btn' : 'lib-new-btn').hidden) return;
       setFold(id, { focus: true });

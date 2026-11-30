@@ -7200,6 +7200,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const approvalRow = (a) => ({
     id: a.id, at: a.at, by: a.by, roles: a.roles, action: a.action, label: a.label || null, summary: a.summary,
     details: a.file ? { bytes: a.bytes, type: a.contentType || null } : roles.shortBody(bodyOf(a)),
+    // (Ready designs: every design a waiting request covers, for the «تعديل مستني» tag on its tile; `details` cuts lists to 30.)
+    ...(a.action === 'PATCH /api/admin/library' && Array.isArray((bodyOf(a) || {}).ids) ? { ids: bodyOf(a).ids.slice(0, 2000).map(String) } : {}),
     // A picture waiting: a small copy to look at (the full one is applied as sent).
     ...(a.thumb && a.status !== 'approved' ? (() => {
       try { return { thumb: `data:image/webp;base64,${fs.readFileSync(path.join(approvalDir, a.thumb)).toString('base64')}` }; } catch (e) { return {}; }
