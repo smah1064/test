@@ -425,7 +425,6 @@ function giftsShown(order) {
 // photos, a note) within 7 days of delivery; after that only "Talk to us" (WhatsApp). Management answers it in the
 // dashboard (Customer problems): reply, make it again, refund, or solved.
 const HELP_DAYS = 7;
-const HELP_SHIPPED_DAYS = 14; // (shipped, delivery never recorded: see helpOf)
 const PROBLEM_KINDS = ['print', 'damaged', 'wrong', 'missing', 'other'];
 const PROBLEM_ENDS = ['remade', 'refunded', 'none'];
 /**
@@ -439,15 +438,15 @@ function helpOf(order, now = Date.now(), itemId) {
   const delivered = s.deliveredAt || null;
   const shipped = Boolean(s.shippedAt || delivered || (order.items || []).some((i) => i.status === 'shipped'));
   const daysFrom = (at, days = HELP_DAYS) => (at && Number.isFinite(Date.parse(at)) ? new Date(Date.parse(at) + days * 864e5).toISOString() : null);
-  // Shipped and never marked delivered (common with couriers who collect on delivery): the window still ends, 7 days
-  // after the day it was expected (the shipment's `eta`, to the end of that day) or, with none, 14 days after it was
-  // shipped. It stayed open for ever: a report 90 days later was accepted (QA #93).
-  const shippedAt = s.shippedAt || (order.items || []).flatMap((i) => (i.history || []).filter((h) => h.status === 'shipped').map((h) => h.at)).filter(Boolean).sort().pop() || null;
-  const undelivered = (eta, at) => daysFrom(eta, HELP_DAYS + 1) || daysFrom(at, HELP_SHIPPED_DAYS);
-  const first = delivered ? daysFrom(delivered) : undelivered(s.eta, shippedAt);
+  // Shipped and not marked delivered yet: open, with no end. Every order is marked delivered in the end, even late
+  // (Management, 30 Nov, on QA #93); the 7 days run from that day. The dashboard's «طلبات متأخرة» lists the shipped
+  // orders past their expected day, so none is forgotten.
+  const first = delivered ? daysFrom(delivered) : null;
   const again = (order.items || []).filter((i) => i.again && (i.again.deliveredAt || i.again.shippedAt) && (itemId === undefined || i.id === itemId))
-    .map((i) => (i.again.deliveredAt ? daysFrom(i.again.deliveredAt) : undelivered(null, i.again.shippedAt)));
-  const until = [first, ...again].filter(Boolean).sort().pop() || null;
+    .map((i) => (i.again.deliveredAt ? daysFrom(i.again.deliveredAt) : null));
+  // (A piece made again and not delivered yet keeps its report open too.)
+  const waiting = (!delivered && shipped) || again.some((x) => x === null);
+  const until = waiting ? null : [first, ...again].filter(Boolean).sort().pop() || null;
   return { open: Boolean(!order.cancelled && shipped && (!until || Date.parse(until) > now)), until };
 }
 /** A piece being made again after a problem (QA #80): where it is now, for the customer and Management. */
