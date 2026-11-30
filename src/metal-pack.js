@@ -19,7 +19,8 @@
  */
 const MM_PER_PT = 25.4 / 72;
 const STEEL_G_PER_CM3 = 7.85;
-const MATERIAL = { en: '1.5 mm cold-rolled mild steel (DC01)', ar: 'صاج مدرفل على البارد 1.5 مم DC01' };
+// (Arabic lines keep numbers apart from Latin codes and symbols, so right-to-left text keeps them in order.)
+const MATERIAL = { en: '1.5 mm cold-rolled mild steel (DC01)', ar: 'صاج حديد مدرفل على البارد، سمك 1.5 مم' };
 const SHAPE_NAME = {
   round: { en: 'Round', ar: 'دايرة' },
   arch: { en: 'Arch', ar: 'قوس' },
@@ -153,10 +154,10 @@ function jobSheetPdf(d) {
     const fw = R - fx0;
     const facts = [
       ['Product', 'المنتج', d.product.en, d.product.ar],
-      ['Size and shape', 'المقاس والشكل', `${d.sizeCm} cm, ${d.shape ? d.shape.en : 'shape not found'}`, `${d.sizeCm} سم، ${d.shape ? d.shape.ar : 'الشكل مش معروف'}`],
+      ['Size and shape', 'المقاس والشكل', `${d.sizeCm} cm, ${d.shape ? d.shape.en : 'shape not found'}`, `${d.sizeAr} سم، ${d.shape ? d.shape.ar : 'الشكل مش معروف'}`],
       ['Material', 'الخامة', MATERIAL.en, MATERIAL.ar],
-      ['Finish', 'التشطيب', `Powder coat: ${d.color.en}${d.hex ? ` (${d.hex})` : ''}`, `دهان إلكتروستاتيك: ${d.color.ar || d.color.en}`],
-      ['Standoffs', 'الفواصل', '4 x 20 mm, included', '4 × 20 مم، مرفقة'],
+      ['Finish', 'التشطيب', `Powder coat: ${d.color.en}${d.hex ? ` (${d.hex})` : ''}`, `دهان إلكتروستاتيك ${d.color.ar || d.color.en}`],
+      ['Standoffs', 'الفواصل', '4 x 20 mm, included', '4 فواصل طول الواحد 20 مم، مرفقة'],
       ['Text', 'النص', d.names.en, d.names.ar],
     ];
     let y = py;
@@ -193,10 +194,10 @@ function jobSheetPdf(d) {
     ar('بيانات القص', R - 3, y + 3, { size: 8.5, bold: true });
     y += 21;
     const data = [
-      [`Cut length: ${(d.cutLengthMm / 1000).toFixed(2)} m`, `طول القص: ${(d.cutLengthMm / 1000).toFixed(2)} م`],
-      [`Pierces (closed contours): ${d.pierces}`, `عدد الثقوب البادئة (الخطوط المقفولة): ${d.pierces}`],
-      [`Metal area: ${Math.round(d.areaMm2 / 100) / 100} dm2 (${Math.round(d.areaMm2 / 100)} cm2)`, `مساحة المعدن: ${Math.round(d.areaMm2 / 100)} سم²`],
-      [`Estimated weight: ${d.weightKg.toFixed(2)} kg (steel 7.85 g/cm3 x area x 1.5 mm)`, `الوزن التقديري: ${d.weightKg.toFixed(2)} كجم (صلب 7.85 جم/سم³ × المساحة × 1.5 مم)`],
+      [`Cut length: ${(d.cutLengthMm / 1000).toFixed(2)} m`, `طول القص ${(d.cutLengthMm / 1000).toFixed(2)} متر`],
+      [`Pierces (closed contours): ${d.pierces}`, `نقط بداية القص ${d.pierces}`],
+      [`Metal area: ${Math.round(d.areaMm2 / 100) / 100} dm2 (${Math.round(d.areaMm2 / 100)} cm2)`, `مساحة المعدن ${Math.round(d.areaMm2 / 100)} سنتيمتر مربع`],
+      [`Estimated weight: ${d.weightKg.toFixed(2)} kg (steel 7.85 g/cm3 x area x 1.5 mm)`, `الوزن حوالي ${d.weightKg.toFixed(2)} كيلو`],
     ];
     for (const [e, a] of data) { t(e, L + 3, y, { size: 9, width: W * 0.55 }); ar(a, R - 3, y, { size: 9, maxWidth: W * 0.44 }); y += 13; }
     y += 6;
@@ -209,7 +210,7 @@ function jobSheetPdf(d) {
     const checks = [
       ['One piece, no part loose after cutting.', 'قطعة واحدة، ومفيش جزء سايب بعد القص.'],
       ['Holes open after coating (clear the 4 hanging holes of paint).', 'الفتحات مفتوحة بعد الدهان (نضّفوا فتحات التعليق الأربعة من الدهان).'],
-      ['Compare the size with the sheet: ' + d.sizeCm + ' cm.', 'قارنوا المقاس بالورقة: ' + d.sizeCm + ' سم.'],
+      ['Compare the size with the sheet: ' + d.sizeCm + ' cm.', 'قارنوا المقاس بالورقة: ' + d.sizeAr + ' سم.'],
       ['Files carry no kerf compensation: set it in the laser software.', 'الملفات من غير تعويض عرض القص: اظبطوه في برنامج الليزر.'],
     ];
     for (const [e, a] of checks) { t(`- ${e}`, L + 3, y, { size: 9, width: W * 0.52 }); ar(a, R - 3, y, { size: 9, maxWidth: W * 0.46 }); y += 14; }
@@ -228,7 +229,7 @@ function orderReadme(d) {
   const holesAr = d.holes.map((h, i) => `  ${i + 1}: س ${r1(h.x)} ص ${r1(h.y)} (مم من أعلى الشمال)، قطر ${r1(2 * h.r)} مم`);
   const holesEn = d.holes.map((h, i) => `  ${i + 1}: x ${r1(h.x)}, y ${r1(h.y)} (mm from the top-left), diameter ${r1(2 * h.r)} mm`);
   ar.push(`إبداع · ebda3.me — ملفات ورشة المعدن: ${d.product.ar} — طلب رقم ${d.number}`);
-  ar.push(`المقاس: ${d.sizeCm} سم، الشكل: ${d.shape ? d.shape.ar : 'مش معروف'}.`);
+  ar.push(`المقاس: ${d.sizeAr} سم، الشكل: ${d.shape ? d.shape.ar : 'مش معروف'}.`);
   ar.push(`الخامة: ${MATERIAL.ar}. التشطيب: دهان إلكتروستاتيك ${d.color.ar || d.color.en}${d.hex ? ` (${d.hex})` : ''}، بعد القص.`);
   if (d.names.ar) ar.push(`النص: ${d.names.ar}`);
   ar.push('', 'الملفات:');
@@ -274,7 +275,11 @@ async function orderPackZip({ png, widthMm, heightMm, color = null, order = null
   const base = safe(order && order.number);
   const size = sizeFor(product, widthMm, heightMm);
   const sizeCm = size ? pick(size.label, 'en').replace(/\s*cm\s*$/i, '').replace(/×/g, 'x') : `${r1(widthMm / 10)} x ${r1(heightMm / 10)}`;
-  const finish = color || (product.colors && product.colors[0]) || {};
+  // (In Arabic «عرض 60 في طول 80»: words between the numbers keep them in reading order.)
+  const sizeAr = sizeCm.replace(/^\s*([\d.]+)\s*x\s*([\d.]+)\s*$/, 'عرض $1 في طول $2');
+  // (The product's own colour by its id, so the sheet has its names even when the caller passes only the id.)
+  const own = (product.colors || []).find((c) => color && c.id === color.id);
+  const finish = (color && own ? { ...own, ...color, name: color.name || own.name } : color) || (product.colors && product.colors[0]) || {};
   const colorName = { en: pick(finish.name, 'en') || String(finish.id || ''), ar: pick(finish.name, 'ar') };
   const names = (order && order.names && order.names.length ? order.names : []).map(String);
   const warnings = [];
@@ -283,7 +288,7 @@ async function orderPackZip({ png, widthMm, heightMm, color = null, order = null
   if (shape && cut.contours.holes !== 4) warnings.push({ en: `Only ${cut.contours.holes} of the 4 hanging holes are open in the cut file.`, ar: `${cut.contours.holes} بس من فتحات التعليق الأربعة مفتوحة في ملف القص.` });
   const d = {
     base, number: String((order && order.number) || 'order'), product: { en: pick(product.name, 'en'), ar: pick(product.name, 'ar') },
-    sizeCm, shape: shape ? SHAPE_NAME[shape] : null, color: colorName, hex: finish.hex || '', holes: found.holes || [],
+    sizeCm, sizeAr, shape: shape ? SHAPE_NAME[shape] : null, color: colorName, hex: finish.hex || '', holes: found.holes || [],
     names: { en: names.join(' / '), ar: names.join(' / ') },
     cutLengthMm: cut.cutLengthMm, pierces: cut.pierces, areaMm2: cut.areaMm2,
     weightKg: (cut.areaMm2 / 100) * ((product.metal.thicknessMm || 1.5) / 10) * STEEL_G_PER_CM3 / 1000,

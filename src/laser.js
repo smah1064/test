@@ -809,8 +809,10 @@ function arabicText(doc, text, anchor, y, { size = 9, bold = false, color = '#11
       if (!r.ar) { doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(sz); return { ...r, width: doc.widthOfString(r.text) }; }
       const lay = font.layout(r.text.trim(), [], 'arab', 'ar', 'rtl');
       const gap = sz * 0.25; // a space at either end of an Arabic run
-      const lead = /^\s/.test(r.text) ? gap : 0;
-      const trail = /\s$/.test(r.text) ? gap : 0;
+      // (Drawn right to left: the space after its last word sits on its left, before its first word on its right.
+      // They were the other way round, so «عرض 60» came out «عرض60».)
+      const lead = /\s$/.test(r.text) ? gap : 0;
+      const trail = /^\s/.test(r.text) ? gap : 0;
       return { ...r, lay, k, lead, width: lead + trail + lay.positions.reduce((q, g) => q + g.xAdvance * k, 0) };
     });
   };
