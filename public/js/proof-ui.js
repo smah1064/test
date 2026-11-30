@@ -282,7 +282,7 @@
       <div class="proof">
         <div class="proof-top">
           ${specHtml(proof)}
-          ${proof.version ? `<span class="proof-ver">${esc(t('proof.version', { v: POD.num(proof.version) }))}</span>` : ''}
+          ${/* (Only once there is a second version: «النسخة ١» alone told the customer nothing. Owner, 30 Nov.) */ ''}${Number(proof.version) > 1 ? `<span class="proof-ver">${esc(t('proof.version', { v: POD.num(proof.version) }))}</span>` : ''}
         </div>
         ${checksHtml(proof)}
         ${pages ? pagesHtml(pages) : `

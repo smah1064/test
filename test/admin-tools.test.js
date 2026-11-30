@@ -99,3 +99,9 @@ test('the page: the screens\' parts, their script, wording and styles are in pla
   for (const key of new Set([...js.matchAll(/t\('(tl\.[a-zA-Z0-9.]+)'/g)].map((m) => m[1]))) assert.ok(strings[key], `${key} has its wording`);
   for (const key of new Set([...html.matchAll(/data-i18n="(tl\.[a-zA-Z0-9.]+)"/g)].map((m) => m[1]))) assert.ok(strings[key], `${key} has its wording`);
 });
+
+test('the customer\'s proof shows its version number only once there is a second version (owner, 30 Nov)', () => {
+  const src = read('js/proof-ui.js');
+  assert.match(src, /\$\{Number\(proof\.version\) > 1 \? `<span class="proof-ver">/);
+  assert.doesNotMatch(src, /\$\{proof\.version \? `<span class="proof-ver">/);
+});
