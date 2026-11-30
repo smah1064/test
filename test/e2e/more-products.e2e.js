@@ -167,7 +167,9 @@ test('editor (Arabic, 360 px): the button, the sheet, three products added, the 
     assert.match(await page.textContent('.toast.mp-undo'), /اتضافوا ٤ منتجات للسلة/);
     assert.strictEqual(await page.$('.mp-suggest'), null, 'no suggestions after the sheet');
     assert.strictEqual(await page.textContent('.toast.mp-undo button'), 'تراجع');
-    assert.ok((await page.$eval('.toast.mp-undo button', (b) => b.getBoundingClientRect().height)) >= 44);
+    // (With a short wait: it measured under 44 px once in a full run, right as the toast appeared, and never on its own.
+    // A button that stays smaller still fails here.)
+    await page.waitForFunction(() => { const b = document.querySelector('.toast.mp-undo button'); return b && b.getBoundingClientRect().height >= 44; }, null, { timeout: 5000 });
     assert.strictEqual(await sideways(page), 0);
     // Each item stays a normal cart item (Edit design, Remove, its proof line), and the help line names «على منتج تاني».
     assert.strictEqual(await page.$$eval('[data-entry-for] [data-remove]', (x) => x.length), 4);
