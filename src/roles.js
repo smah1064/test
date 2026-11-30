@@ -214,6 +214,8 @@ const ROUTES = {
   'POST /api/admin/bills': { perm: 'payables', approve: true, limit: '64kb', label: L('Purchase bill', 'فاتورة شراء') },
   'POST /api/admin/bills/read': { perm: 'payables', limit: '30mb', label: L('Read a bill from its photo', 'قرا فاتورة بالصورة') },
   'GET /api/admin/bills/photos/:readId/:n': { perm: 'payables' },
+  'GET /api/admin/parties/:id/bill-names': { perm: 'payables' },
+  'POST /api/admin/parties/:id/bill-names/forget': { perm: 'payables', limit: '2kb', label: L('Removed a learned bill name', 'شال اسم متعلّم من الفواتير') },
   'DELETE /api/admin/bills/:id': { perm: 'payables', approve: true, label: L('Cancelled a purchase bill', 'لغى فاتورة شراء') },
   'POST /api/admin/supplier-payments': { perm: 'payables', approve: true, limit: '4kb', label: L('Paid a supplier', 'دفع لمورد') },
   'DELETE /api/admin/supplier-payments/:id': { perm: 'owner-only', label: L('Took back a supplier payment', 'شال دفعة لمورد') },

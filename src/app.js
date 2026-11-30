@@ -82,6 +82,7 @@ const security = require('./security');
 const books = require('./books');
 const cartoon = require('./cartoon');
 const billReader = require('./bill-reader');
+const billLearning = require('./bill-learning');
 const wordsRoutes = require('./words-routes');
 const photoProductRoutes = require('./photo-product-routes');
 const fanFiles = require('./fan-files');
@@ -10165,6 +10166,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (read && !read.billId) {
         read.billId = saved.id;
         saved.photo = { readId: b.readId, pages: (read.files || []).length };
+        if (read.etaUuid) saved.etaUuid = read.etaUuid;
+        // What the person set or changed against the read is remembered for this supplier's next bill (#103, 2a).
+        const got = billLearning.learn({ aliases: db.billAliases || {}, units: db.billUnits || {} }, { supplierId: p.id, draftLines: read.draftLines || [], savedLines: Array.isArray(b.lines) ? b.lines : [], materials: db.materials || [] });
+        if (got.learned.length) {
+          db.billAliases = got.aliases;
+          db.billUnits = got.units;
+        }
       }
       db.bills.push(saved);
       // Lines naming a material: into stock at their price (first settling pieces used while there was none).
@@ -10268,8 +10276,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       for (const r of Object.values(store.db.billReads || {})) if (r.billId) for (const h of r.hashes || []) known.set(h, { billId: r.billId });
       const parties = finance.partiesOf(store.db);
       const materials = store.db.materials || [];
-      const raw = await billReader.read({ pages: out.pages, context: billReader.contextFor({ parties, materials }) });
-      draft = billReader.check(raw, { parties, materials, bills: store.db.bills || [], today: finToday(), hashes: known, pageHashes: out.hashes });
+      // (What was learned from this shop's own corrections: a supplier's printed names and how its units convert. #103.)
+      const aliases = store.db.billAliases || {};
+      const units = store.db.billUnits || {};
+      const raw = await billReader.read({ pages: out.pages, context: billReader.contextFor({ parties, materials, aliases }) });
+      draft = billReader.check(raw, { parties, materials, bills: store.db.bills || [], today: finToday(), hashes: known, pageHashes: out.hashes, aliases, units });
     } catch (e) {
       drop();
       if (e instanceof billReader.BillReadError) throw new HttpError(e.status, e.key);
@@ -10277,8 +10288,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     store.mutate((db) => {
       db.billReads ||= {};
-      db.billReads[readId] = { at: new Date().toISOString(), hashes: out.hashes, files: out.files, ...whoStamp(req) };
+      // (The lines as read, kept to learn from what the person changes before saving; the e-invoice's id, for duplicates.)
+      const eta = billReader.etaKey(draft.etaUuid);
+      db.billReads[readId] = { at: new Date().toISOString(), hashes: out.hashes, files: out.files, draftLines: draft.draftLines || [], ...(eta ? { etaUuid: eta } : {}), ...whoStamp(req) };
     });
+    delete draft.draftLines;
     res.locals.summary = enAr('Read a bill from its photo', 'قرا فاتورة بالصورة');
     res.json({ readId, photos: billPhotoUrls(readId, out.files.length), draft });
   }));
@@ -10291,6 +10305,24 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!fs.existsSync(full)) throw new HttpError(404, 'notFound');
     res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' });
     res.type(file.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg').send(fs.readFileSync(full));
+  });
+  // What the reader has learned for one supplier (its printed names, its units), and «شيل» for one of them.
+  app.get('/api/admin/parties/:id/bill-names', requireAdmin, (req, res) => {
+    const p = partyFor(req.params.id);
+    res.json(billLearning.listFor({ aliases: store.db.billAliases || {}, units: store.db.billUnits || {} }, p.id, store.db.materials || []));
+  });
+  app.post('/api/admin/parties/:id/bill-names/forget', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
+    const p = partyFor(req.params.id);
+    const b = req.body || {};
+    const out = store.mutate((db) => {
+      const got = billLearning.forget({ aliases: db.billAliases || {}, units: db.billUnits || {} }, b.kind === 'unit' ? { supplierId: p.id, kind: 'unit', materialId: String(b.materialId || ''), unit: String(b.unit || '') } : { supplierId: p.id, kind: 'alias', key: String(b.text || '') });
+      if (!got.forgotten) throw new HttpError(404, 'notFound');
+      db.billAliases = got.aliases;
+      db.billUnits = got.units;
+      return billLearning.listFor(got, p.id, db.materials || []);
+    });
+    res.locals.summary = enAr(`Removed a learned bill ${b.kind === 'unit' ? 'unit' : 'name'} for ${p.name}`, `شال ${b.kind === 'unit' ? 'وحدة' : 'اسم صنف'} متعلّم من فواتير ${p.name}`);
+    res.json(out);
   });
   app.post('/api/admin/bills', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
     const r = saveBill(req);

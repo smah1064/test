@@ -154,3 +154,36 @@ test('who may read, what is refused, and what is cleaned up', async () => {
   process.env.ANTHROPIC_API_KEY = 'test-key';
   assert.strictEqual(off.status, 503);
 });
+
+// #103, 2a: what the person changes against a read is remembered for that supplier. The material picked for a printed
+// name is used on the next read of that supplier's bill, and can be removed from the supplier's account.
+test('a material picked for a printed name is learned for that supplier, used on the next read, and can be forgotten', async () => {
+  answerNow = null;
+  const m = await send('POST', '/api/admin/materials', { name: 'Blank mug 11oz', unit: 'piece', suppliers: [{ partyId: supplier.id, price: 35 }] }, as(owner));
+  assert.ok(m.status === 200 || m.status === 201, await m.clone().text());
+  const mat = await m.json();
+  const material = mat.material || mat;
+  const names = async () => (await send('GET', `/api/admin/parties/${supplier.id}/bill-names`, undefined, as(owner))).json();
+  assert.deepStrictEqual((await names()).aliases, []);
+  // A new photo (another colour): read, the line has no material; the person picks one and saves.
+  const first = await (await send('POST', '/api/admin/bills/read', { pages: [{ type: 'image/jpeg', data: await photo('#d0e8f4') }] }, as(owner))).json();
+  assert.strictEqual(first.draft.lines[0].materialId, null);
+  assert.strictEqual(first.draft.draftLines, undefined, 'kept on the server, not sent to the page');
+  const d = first.draft;
+  const saved = await send('POST', '/api/admin/bills', { partyId: supplier.id, no: 'L-1', date: d.date.value, lines: [{ readLine: 0, materialId: material.id, text: d.lines[0].text, qty: d.lines[0].qty, price: d.lines[0].price }], paidNow: 0, readId: first.readId }, as(owner));
+  assert.strictEqual(saved.status, 201, await saved.clone().text());
+  const learned = await names();
+  assert.deepStrictEqual(learned.aliases.map((x) => [x.materialId, x.materialName]), [[material.id, 'Blank mug 11oz']]);
+  // The next bill of that supplier: the printed name is known.
+  const next = await (await send('POST', '/api/admin/bills/read', { pages: [{ type: 'image/jpeg', data: await photo('#f4d0e8') }] }, as(owner))).json();
+  assert.strictEqual(next.draft.lines[0].materialId, material.id);
+  assert.strictEqual(next.draft.lines[0].learned, true);
+  // Not for someone who does not record bills; removed from the supplier's account by those who do.
+  assert.strictEqual((await send('GET', `/api/admin/parties/${supplier.id}/bill-names`, undefined, as(ops))).status, 403);
+  const gone = await send('POST', `/api/admin/parties/${supplier.id}/bill-names/forget`, { kind: 'alias', text: learned.aliases[0].text }, as(owner));
+  assert.strictEqual(gone.status, 200, await gone.clone().text());
+  assert.deepStrictEqual((await gone.json()).aliases, []);
+  assert.strictEqual((await send('POST', `/api/admin/parties/${supplier.id}/bill-names/forget`, { kind: 'alias', text: learned.aliases[0].text }, as(owner))).status, 404);
+  const after = await (await send('POST', '/api/admin/bills/read', { pages: [{ type: 'image/jpeg', data: await photo('#e8f4d0') }] }, as(owner))).json();
+  assert.strictEqual(after.draft.lines[0].materialId, null);
+});
