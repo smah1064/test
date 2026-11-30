@@ -2449,21 +2449,25 @@
         if (btn) btn.disabled = true;
         // (Said on the section, kept in view, and on its group's chip: waiting for an owner. A new change makes it
         // "not sent yet" again.)
-        S.sent.add(name);
+        markSent(name, e);
         const d = document.querySelector(`#pm-sec-${name} .pm-dirty`);
         if (d) {
           d.textContent = t('ap.waitingHere');
           d.classList.add('pm-waiting');
           d.hidden = false;
         }
-        const foot = document.querySelector(`#pm-sec-${name} .pm-sec-foot`);
-        if (foot) foot.classList.add('is-on');
-        updateGroups();
-        sentNow(e);
         return;
       }
       secError(name, e.message);
     }
+  }
+  /** A section's change went for approval: its bar stays in view, its group's chip gets the blue dot, the lines follow. */
+  function markSent(name, e) {
+    S.sent.add(name);
+    const foot = document.querySelector(`#pm-sec-${name} .pm-sec-foot`);
+    if (foot) foot.classList.add('is-on');
+    updateGroups();
+    sentNow(e);
   }
   function undo(name) {
     setDirty(name, false);
