@@ -386,18 +386,10 @@ function crossingLoops(loops) {
 }
 
 /**
- * The engraving as vector outlines, in mm at its real size: closed loops (holes inside), as an SVG (black fill,
- * even-odd) and as a DXF (R12, mm, layer ENGRAVE, y up). For workshops whose software takes outlines rather than an
- * image (a lantern's name on its plaque: src/lantern-pack.js).
- *
- * Smooth outlines (QA #99, L-4): the print is traced on its own pixels (no resampling; only an image with a side
- * over CUT_MAX_PX is scaled down first), then every point of an outline is moved to where the antialiased edge
- * really is between two pixels (softLoop), and points that add less than OUTLINE_TOL_MM are left out. So a curve is
- * a polygon within about 0.01 mm of the letter, not pixel steps of 0.08 mm. An image with hard edges (1-bit, no
- * antialiasing) has nothing between its pixels to find: its loops keep the pixel corners, simplified at half a
- * pixel. Which loops there are (pieces, holes, their parents) is the tracer's answer, as for the cut lines.
+ * The smooth outlines of the design (see engraveOutlines): the tracer's loops with their points moved onto the real
+ * edge and simplified, in mm, y down. Shared by engraveOutlines and metalCut.
  */
-async function engraveOutlines(buf, { widthMm, heightMm } = {}) {
+async function smoothContours(buf, { widthMm, heightMm } = {}) {
   const size = await sizeMm(buf, { widthMm, heightMm });
   const shrink = Math.min(1, CUT_MAX_PX / Math.max(size.meta.width, size.meta.height));
   const w = Math.max(1, Math.round(size.meta.width * shrink));
@@ -423,15 +415,15 @@ async function engraveOutlines(buf, { widthMm, heightMm } = {}) {
     for (const i of todo) t.contours[i].points = written(simplifyOutline(full[i].xy, pass < 4 ? full[i].tol / 2 ** pass : 0));
     todo = crossingLoops(t.contours.map((c) => c.points));
   }
-  const W = size.widthMm;
-  const H = size.heightMm;
-  const paths = [];
-  t.contours.forEach((c, i) => {
-    if (c.hole) return;
-    const group = [c, ...t.contours.filter((k) => k.parent === i)];
-    paths.push(`<path fill="#000000" fill-rule="evenodd" stroke="none" d="${pathData(group)}"/>`);
-  });
-  const svg = svgOpen(W, H) + `<g id="engrave">\n${paths.join('\n')}\n</g>\n</svg>\n`;
+  return { t, W: size.widthMm, H: size.heightMm };
+}
+
+/**
+ * A DXF (R12, mm, y up, $INSUNITS 4) of closed POLYLINEs: the one DXF writer of engraveOutlines and metalCut.
+ * `layers`: [{ name, color }] (AutoCAD colour numbers); `loops`: [{ layer, points: [[x, y], ...] }] with points in mm,
+ * y DOWN from the top-left (flipped here).
+ */
+function dxfOfLoops(W, H, layers, loops) {
   const out = [];
   const g = (code, v) => out.push(String(code), String(v));
   g(0, 'SECTION'); g(2, 'HEADER');
@@ -445,22 +437,112 @@ async function engraveOutlines(buf, { widthMm, heightMm } = {}) {
   g(0, 'TABLE'); g(2, 'LTYPE'); g(70, 1);
   g(0, 'LTYPE'); g(2, 'CONTINUOUS'); g(70, 0); g(3, 'Solid line'); g(72, 65); g(73, 0); g(40, 0);
   g(0, 'ENDTAB');
-  g(0, 'TABLE'); g(2, 'LAYER'); g(70, 1);
-  g(0, 'LAYER'); g(2, 'ENGRAVE'); g(70, 0); g(62, 7); g(6, 'CONTINUOUS');
+  g(0, 'TABLE'); g(2, 'LAYER'); g(70, layers.length);
+  for (const l of layers) { g(0, 'LAYER'); g(2, l.name); g(70, 0); g(62, l.color); g(6, 'CONTINUOUS'); }
   g(0, 'ENDTAB');
   g(0, 'ENDSEC');
   g(0, 'SECTION'); g(2, 'BLOCKS'); g(0, 'ENDSEC');
   g(0, 'SECTION'); g(2, 'ENTITIES');
-  let loops = 0;
-  for (const c of t.contours) {
+  let count = 0;
+  for (const c of loops) {
     if (!c.points || c.points.length < 3) continue;
-    loops++;
-    g(0, 'POLYLINE'); g(8, 'ENGRAVE'); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, 1);
-    for (const [x, y] of c.points) { g(0, 'VERTEX'); g(8, 'ENGRAVE'); g(10, fx(x)); g(20, fx(H - y)); g(30, 0); }
-    g(0, 'SEQEND'); g(8, 'ENGRAVE');
+    count++;
+    g(0, 'POLYLINE'); g(8, c.layer); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, 1);
+    for (const [x, y] of c.points) { g(0, 'VERTEX'); g(8, c.layer); g(10, fx(x)); g(20, fx(H - y)); g(30, 0); }
+    g(0, 'SEQEND'); g(8, c.layer);
   }
   g(0, 'ENDSEC'); g(0, 'EOF');
-  return { svg, dxf: out.join('\n') + '\n', widthMm: W, heightMm: H, pieces: paths.length, loops };
+  return { dxf: out.join('\n') + '\n', loops: count };
+}
+
+/**
+ * The engraving as vector outlines, in mm at its real size: closed loops (holes inside), as an SVG (black fill,
+ * even-odd) and as a DXF (R12, mm, layer ENGRAVE, y up). For workshops whose software takes outlines rather than an
+ * image (a lantern's name on its plaque: src/lantern-pack.js).
+ *
+ * Smooth outlines (QA #99, L-4): the print is traced on its own pixels (no resampling; only an image with a side
+ * over CUT_MAX_PX is scaled down first), then every point of an outline is moved to where the antialiased edge
+ * really is between two pixels (softLoop), and points that add less than OUTLINE_TOL_MM are left out. So a curve is
+ * a polygon within about 0.01 mm of the letter, not pixel steps of 0.08 mm. An image with hard edges (1-bit, no
+ * antialiasing) has nothing between its pixels to find: its loops keep the pixel corners, simplified at half a
+ * pixel. Which loops there are (pieces, holes, their parents) is the tracer's answer, as for the cut lines.
+ */
+async function engraveOutlines(buf, { widthMm, heightMm } = {}) {
+  const { t, W, H } = await smoothContours(buf, { widthMm, heightMm });
+  const paths = [];
+  t.contours.forEach((c, i) => {
+    if (c.hole) return;
+    const group = [c, ...t.contours.filter((k) => k.parent === i)];
+    paths.push(`<path fill="#000000" fill-rule="evenodd" stroke="none" d="${pathData(group)}"/>`);
+  });
+  const svg = svgOpen(W, H) + `<g id="engrave">\n${paths.join('\n')}\n</g>\n</svg>\n`;
+  const { dxf, loops } = dxfOfLoops(W, H, [{ name: 'ENGRAVE', color: 7 }], t.contours.map((c) => ({ layer: 'ENGRAVE', points: c.points })));
+  return { svg, dxf, widthMm: W, heightMm: H, pieces: paths.length, loops };
+}
+
+const METAL_LAYERS = [{ name: 'OUTSIDE', color: 1 }, { name: 'INSIDE', color: 5 }, { name: 'HOLES', color: 3 }];
+const HOLE_CENTRE_MM = 1; // a hole's contour centre is this close to where the frame's hole is
+const HOLE_SIZE_MM = 0.6; // and its width and height are 2r within this
+
+const loopArea = (p) => {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; s += p[i][0] * q[1] - q[0] * p[i][1]; }
+  return Math.abs(s) / 2;
+};
+const loopLength = (p) => {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; s += Math.hypot(q[0] - p[i][0], q[1] - p[i][1]); }
+  return s;
+};
+
+/** Red hairline SVG (mm) of closed loops grouped by layer id: { OUTSIDE: [points, ...], ... }, points in mm, y down. */
+function svgOfLayers(W, H, layers) {
+  const groups = Object.keys(layers).map((id) => {
+    const paths = layers[id].map((p) => `<path ${CUT_STYLE} d="M${p.map(([x, y]) => `${fx(x)} ${fx(y)}`).join('L')}Z"/>`);
+    return `<g id="${id}">\n${paths.join('\n')}\n</g>`;
+  });
+  return svgOpen(W, H) + groups.join('\n') + '\n</svg>\n';
+}
+
+/**
+ * The cutting file of a metal piece (fibre laser). `buf`: the print PNG whose alpha is the metal, `widthMm` ×
+ * `heightMm` its real size; `holes`: [{ x, y, r }] in mm from the top-left, the frame's hanging holes. The metal is
+ * traced as engraveOutlines does (smooth, on the real edge). Closed POLYLINEs on three DXF layers: OUTSIDE (a piece's
+ * outer boundary; one when the piece is whole), INSIDE (inner cut-outs) and HOLES (inner contours that are the hanging
+ * holes: centre within 1 mm of one of `holes`, size 2r within 0.6 mm). SVG: red hairlines, groups OUTSIDE/INSIDE/HOLES.
+ * cutLengthMm: all contours; pierces: one per closed contour; areaMm2: metal (outer minus inner).
+ */
+async function metalCut(buf, { widthMm, heightMm, holes = [] } = {}) {
+  const { t, W, H } = await smoothContours(buf, { widthMm, heightMm });
+  const free = holes.slice();
+  const layers = { OUTSIDE: [], INSIDE: [], HOLES: [] };
+  let cutLengthMm = 0;
+  let areaMm2 = 0;
+  for (const c of t.contours) {
+    const p = c.points;
+    if (!p || p.length < 3) continue;
+    let layer = 'OUTSIDE';
+    if (c.hole) {
+      layer = 'INSIDE';
+      const xs = p.map((q) => q[0]);
+      const ys = p.map((q) => q[1]);
+      const x0 = Math.min(...xs); const x1 = Math.max(...xs);
+      const y0 = Math.min(...ys); const y1 = Math.max(...ys);
+      const k = free.findIndex((h) => Math.hypot((x0 + x1) / 2 - h.x, (y0 + y1) / 2 - h.y) <= HOLE_CENTRE_MM
+        && Math.abs(x1 - x0 - 2 * h.r) <= HOLE_SIZE_MM && Math.abs(y1 - y0 - 2 * h.r) <= HOLE_SIZE_MM);
+      if (k >= 0) { layer = 'HOLES'; free.splice(k, 1); }
+    }
+    layers[layer].push(p);
+    cutLengthMm += loopLength(p);
+    areaMm2 += (c.hole ? -1 : 1) * loopArea(p);
+  }
+  const loops = METAL_LAYERS.flatMap((l) => layers[l.name].map((points) => ({ layer: l.name, points })));
+  const { dxf } = dxfOfLoops(W, H, METAL_LAYERS, loops);
+  return {
+    dxf, svg: svgOfLayers(W, H, layers), widthMm: W, heightMm: H,
+    cutLengthMm: Math.round(cutLengthMm * 100) / 100, pierces: loops.length, areaMm2: Math.round(areaMm2 * 100) / 100,
+    contours: { outside: layers.OUTSIDE.length, inside: layers.INSIDE.length, holes: layers.HOLES.length },
+  };
 }
 
 /**
@@ -884,4 +966,4 @@ async function assemblyPdf({ title = '', product = '', sizeLabel = '', widthMm =
   return done;
 }
 
-module.exports = { engravePng, cutSvg, laserSvg, cutReport, hasCutLines, layerCutSvg, layerReport, assemblyPdf, engraveOutlines };
+module.exports = { engravePng, cutSvg, laserSvg, cutReport, hasCutLines, layerCutSvg, layerReport, assemblyPdf, engraveOutlines, metalCut, dxfOfLoops, svgOfLayers, arabicText };
