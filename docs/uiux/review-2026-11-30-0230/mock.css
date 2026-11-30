@@ -1,0 +1,24 @@
+/* Mock-up only. Item 1: the complaint's actions; item 3: Today's quiet cards folded into one line. Today's look only. */
+.prb-actions.mm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.prb-actions.mm [data-prb-wa] { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.prb-actions.mm .mm-close { grid-column: 1 / -1; justify-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--ink-2); text-decoration: underline; cursor: pointer; }
+.mm-wa-ico { width: 18px; height: 18px; flex: none; }
+dialog.mm-ask { border: 0; border-radius: 14px; padding: 20px; width: min(460px, calc(100vw - 32px)); box-shadow: var(--shadow); }
+dialog.mm-ask::backdrop { background: rgba(20, 22, 28, .5); }
+dialog.mm-ask h3 { margin: 0 0 6px; font-size: 17px; line-height: 1.5; }
+dialog.mm-ask p { margin: 0 0 12px; color: var(--ink-2); font-size: 14.5px; line-height: 1.6; }
+.mm-reasons { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
+.mm-reasons legend { font-weight: 700; font-size: 14.5px; margin-bottom: 6px; }
+.mm-reasons label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-size: 14.5px; }
+.mm-reasons label.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.mm-reasons input { width: 18px; height: 18px; accent-color: var(--ink); margin: 0; }
+dialog.mm-ask textarea { width: 100%; box-sizing: border-box; min-height: 64px; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+dialog.mm-ask .mm-lbl { display: block; font-weight: 600; font-size: 14px; margin: 0 0 4px; }
+.mm-btns { display: flex; gap: 8px; margin-top: 14px; } .mm-btns .btn { flex: 1; min-height: 44px; }
+.na-allgood { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 10px 16px; min-height: 52px; background: transparent; border: 1px dashed var(--line); border-radius: 14px; font: inherit; color: var(--ink-2); text-align: start; cursor: pointer; }
+.na-allgood .ok { color: var(--ink-3); font-size: 20px; flex: none; }
+.na-allgood .txt { flex: 1; min-width: 0; display: grid; line-height: 1.45; }
+.na-allgood b { font-weight: 600; color: var(--ink-2); font-size: 15px; }
+.na-allgood small { color: var(--ink-3); font-size: 13px; }
+.na-allgood .chev { flex: none; color: var(--ink-3); font-size: 18px; }
+@media (max-width: 999px) { .na-allgood { padding: 8px 12px; min-height: 44px; } .na-allgood small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }
