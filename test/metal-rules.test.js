@@ -193,10 +193,11 @@ test('a real frame from metal-frame.js with many bars and dots: analysed and lin
   let a;
   let l;
   for (let k = 0; k < 2; k++) {
-    const t0 = Date.now();
+    const t0 = process.cpuUsage();
     a = R.analyse(mask, W, H, { ppm });
     l = R.links(mask, W, H, { ppm, linkMm: 2.5 });
-    ms = Math.min(ms, Date.now() - t0);
+    const u = process.cpuUsage(t0);
+    ms = Math.min(ms, (u.user + u.system) / 1000); // CPU time, so other test files running side by side do not count
   }
   console.log(`analyse + links on ${W}x${H}: ${ms} ms, ${a.pieces} pieces, ${l.length} links`);
   assert.ok(a.pieces > 100, `pieces ${a.pieces}`);
