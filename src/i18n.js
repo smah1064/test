@@ -265,7 +265,8 @@ const MESSAGES = {
   cancelShipped: { en: 'A shipped order can\'t be cancelled: record a refund instead.', ar: 'الطلب اللي اتشحن مينفعش يتلغى: سجّل استرجاع فلوس بدل كده.' },
   cancelReason: { en: 'Write why the order is cancelled.', ar: 'اكتب سبب إلغاء الطلب.' },
   refundNotPaid: { en: 'Only a paid order can have a refund.', ar: 'الاسترجاع بيكون على طلب مدفوع بس.' },
-  refundAmount: { en: 'Type an amount above 0 and up to {amount}.', ar: 'اكتب مبلغ أكبر من صفر ولحد {amount}.' },
+  // (No full stop after the amount: «ج.م.» ends with one. QA #92.)
+  refundAmount: { en: 'Type an amount above 0 and up to {amount}', ar: 'اكتب مبلغ أكبر من صفر ولحد {amount}' },
   noteEmpty: { en: 'Write the note first.', ar: 'اكتب الملاحظة الأول.' },
   badDeliveryPrice: { en: 'Type each delivery price as an amount of 0 or more (delivery and express up to 2,000; free from up to 100,000).', ar: 'اكتب كل سعر توصيل كمبلغ من صفر أو أكتر (التوصيل والسريع لحد ٢٬٠٠٠، والمجاني من لحد ١٠٠٬٠٠٠).' },
   etaBeforeOrder: { en: 'The expected delivery can\'t be before the order was placed ({date}).', ar: 'ميعاد التوصيل المتوقع مينفعش يكون قبل يوم الطلب ({date}).' },

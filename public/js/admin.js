@@ -2443,12 +2443,17 @@
         const refundPlaces = await cashPlaces().finally(() => { delete d.asking; });
         // One form: the order's total beside the amount, the note under it, and the amount said back on the button.
         const total = o && AdminRoles.isAmount(o.total) ? money(o.total) : '';
+        // What can still be given back: the total less the refunds recorded (the server's own rule). Checked in the
+        // form, before the "sure?" question: 5,000 on an order of 930 was asked about, then refused beside the
+        // shipping buttons (QA #92).
+        const given = o && Array.isArray(o.refunds) ? o.refunds.reduce((n, r) => n + (AdminRoles.isAmount(r.amount) ? r.amount : 0), 0) : 0;
+        const left = o && AdminRoles.isAmount(o.total) ? Math.round((o.total - given) * 100) / 100 : null;
         const got = await askForm({
           title: t('ord.refundTitle', { n: o ? POD.orderNo(o.number) : '' }),
-          note: total ? t('ord.refundTotal', { total }) : '',
+          note: total ? `${t('ord.refundTotal', { total })}${given > 0 && left != null ? ` ${t('ord.refundLeft', { amount: money(left) })}` : ''}` : '',
           fields: [{ key: 'amount', label: t('ord.refundAsk'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, ...placeField(refundPlaces, 'placeId', t('ord.refundFrom'), o && o.payment && o.payment.method), { key: 'note', label: t('ord.refundNoteAsk'), type: 'text' }],
           ok: t('ord.refundOk'),
-          check: (v) => (exactAmount(v.amount) > 0 ? '' : t('ord.refundBad')),
+          check: (v) => (!(exactAmount(v.amount) > 0) ? t('ord.refundBad') : left != null && exactAmount(v.amount) > left + 0.004 ? t('ord.refundMax', { amount: money(left) }) : ''),
         });
         if (!got) return;
         // The amount said once more before it is saved; "Back" at any step saves nothing (QA #44).
@@ -2470,7 +2475,9 @@
         await fetchOrders();
         rerenderOrders();
       } catch (err) {
-        shipMsg[id] = { text: err.message, ok: false, wait: sentForApproval(err) };
+        // (A refund the server refuses is said where the person is looking, not beside the shipping buttons.)
+        if (url === 'refunds' && !sentForApproval(err)) toast(err.message, 'error');
+        else shipMsg[id] = { text: err.message, ok: false, wait: sentForApproval(err) };
         rerenderOrders();
       }
       return;

@@ -1435,6 +1435,8 @@ window.POD_STRINGS = {
   'ord.cancelOk': ['Cancel the order', 'ألغي الطلب'],
   'ord.refundTitle': ['Record a refund for {n}', 'سجّل استرجاع فلوس للطلب {n}'],
   'ord.refundTotal': ['The order\'s total: {total}', 'إجمالي الطلب: {total}'],
+  'ord.refundLeft': ['Still to give back at most: {amount}', 'أقصى مبلغ لسه ممكن يرجع: {amount}'],
+  'ord.refundMax': ['The most you can give back is {amount}', 'أقصى مبلغ تقدر ترجّعه {amount}'],
   'ord.refundOk': ['Record the refund', 'سجّل الاسترجاع'],
   'ord.refundSure': ['Record a refund of {amount} on order {n}?', 'تسجّل استرجاع {amount} على الطلب {n}؟'],
   'ord.unrefund': ['Remove', 'شيله'],
