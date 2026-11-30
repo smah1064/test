@@ -72,6 +72,9 @@ test('the customer (Arabic, phone): the new piece is being made: a card near the
   await card.waitFor();
   assert.match(await card.textContent(), /القطعة الجديدة[\s\S]*بنعملها تاني دلوقتي/);
   assert.match(await page.textContent('[data-item-again]'), /بنعملها تاني دلوقتي/);
+  // (The tracking box's "Now:" line follows the new piece: it kept saying «وصلك الطلب. بالهنا!». QA #80.)
+  assert.match(await page.textContent('.track-hint'), /بنعمل القطعة الجديدة/);
+  assert.doesNotMatch(await page.textContent('.track-hint'), /بالهنا/);
   const report = page.locator(`#help-report-${S.pid}`);
   assert.match(await report.textContent(), /بتتعمل تاني/);
   assert.doesNotMatch(await report.textContent(), /هنعملها تاني ونبعتهالك/);

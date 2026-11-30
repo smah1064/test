@@ -87,6 +87,10 @@
     'help.step.remaking': ['Being made again', 'بتتعمل تاني'],
     'help.res.remadeDone': ['We made it again and it reached you', 'عملناهالك تاني ووصلتلك'],
     'help.again.title': ['Your new piece', 'القطعة الجديدة'],
+    // (The tracking box's "Now:" line while a new piece is on its way.)
+    'track.now.againMaking': ['We are making your new piece', 'بنعمل القطعة الجديدة'],
+    'track.now.againReady': ['Your new piece is made: it ships soon', 'القطعة الجديدة اتعملت وهتتشحن قريب'],
+    'track.now.againShipped': ['Your new piece has shipped', 'القطعة الجديدة اتشحنت'],
     'help.again.making': ['We are making it again', 'بنعملها تاني دلوقتي'],
     'help.again.ready': ['Made again: it ships soon', 'اتعملت تاني وهتتشحن قريب'],
     'help.again.shipped': ['The new piece shipped on {date}', 'القطعة الجديدة اتشحنت يوم {date}'],

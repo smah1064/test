@@ -229,6 +229,10 @@
       }
       /** The "Now:" line: what the order waits for while items are checked or wait for the customer's approval. */
       function nowText(o, step) {
+        // A piece being made again after delivery (Get help → "Make it again"): the line follows the new piece until
+        // it arrives, not "Delivered. Enjoy it!" (owner, 29 Nov: QA #80).
+        const again = (o.items || []).map((i) => i.again).find((a) => a && a.state !== 'delivered');
+        if (again) return t(again.state === 'shipped' ? 'track.now.againShipped' : again.state === 'ready' ? 'track.now.againReady' : 'track.now.againMaking');
         if (['placed', 'production'].includes(step) && o.status !== 'delivered') {
           const waiting = o.items.filter((i) => i.status === 'awaiting_approval').length;
           if (waiting) return waiting === 1 ? t('track.now.awaitingOne') : t('track.now.awaitingMany', { n: POD.num(waiting) });
