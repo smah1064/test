@@ -246,8 +246,9 @@ test('the invoice: «هدية من إبداع: <name>» for a gift item and «�
     const gifts = rows.filter((r) => /inv-gift/.test(r));
     assert.strictEqual(gifts.length, 3, 'the gift item and the two extras');
     assert.ok(gifts[0].includes(ar ? 'هدية من إبداع: <bdi>قاعدة كوباية</bdi>' : 'Gift from ebda3: <bdi>Coaster</bdi>'), gifts[0]);
-    assert.ok(gifts[1].includes(ar ? 'هدية من إبداع: <bdi>Sticker pack</bdi> × ٢' : 'Gift from ebda3: <bdi>Sticker pack</bdi> × 2'), gifts[1]);
-    assert.ok(gifts[2].includes(ar ? 'هدية من إبداع: <bdi>شريطة</bdi> × مترين' : 'Gift from ebda3: <bdi>Ribbon</bdi> × 2 metres'), gifts[2]);
+    // («× <qty>» is a piece of its own: shown where a phone hides the quantity column. test/gifts-lists.test.js.)
+    assert.ok(gifts[1].includes(ar ? 'هدية من إبداع: <bdi>Sticker pack</bdi> <span class="inv-gift-x">× ٢</span>' : 'Gift from ebda3: <bdi>Sticker pack</bdi> <span class="inv-gift-x">× 2</span>'), gifts[1]);
+    assert.ok(gifts[2].includes(ar ? 'هدية من إبداع: <bdi>شريطة</bdi> <span class="inv-gift-x">× مترين</span>' : 'Gift from ebda3: <bdi>Ribbon</bdi> <span class="inv-gift-x">× 2 metres</span>'), gifts[2]);
     for (const r of gifts) {
       assert.ok(r.includes(`<td class="num"><span class="gift-free">${esc(t('gift.free'))}</span></td>`), r);
       assert.ok(!r.includes(esc(money(0))), `no zero amount: ${r}`);

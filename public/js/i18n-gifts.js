@@ -15,6 +15,8 @@
     'gift.tag': ['Gift', 'هدية'],
     'gift.free': ['Free', 'مجانًا'],
     'gift.quote': ['“{text}”', '«{text}»'],
+    // "Order again": under a gift line while it is ticked (ordering it again means buying it. QA #91).
+    'gift.reorderNote': ['The gift is charged at its price', 'الهدية هتتحسب بسعرها'],
     // The invoice: a line per gift, «مجانًا» as its amount.
     'gift.invoiceLine': ['Gift from ebda3: {name}', 'هدية من إبداع: {name}'],
     'gift.invoiceExtra': ['Gift from ebda3: {name} × {qty}', 'هدية من إبداع: {name} × {qty}'],
@@ -133,8 +135,18 @@
   }
   /** The invoice: «هدية من إبداع: <name>» for a gift item (escaped HTML). */
   const invoiceItemName = (item) => withName('gift.invoiceLine', {}, window.POD.tr(item.productName));
-  /** The invoice: «هدية من إبداع: <name> × <qty>» for a plain extra (escaped HTML). */
-  const invoiceExtraName = (x) => withName('gift.invoiceExtra', { qty: invoiceQty(x) }, window.POD.tr(x.name));
+  /** The invoice: «هدية من إبداع: <name> × <qty>» for a plain extra (escaped HTML). «× <qty>» is one piece that never
+   *  breaks in two («×» on one row, the number on the next), and shows only where the invoice has no quantity column
+   *  (a phone: css/gifts.css), so the quantity is said once (QA #99, G-8). */
+  function invoiceExtraName(x) {
+    const { t, tr, esc } = window.POD;
+    const NAME = '\u2063';
+    const QTY = '\u2064';
+    const html = esc(t('gift.invoiceExtra', { name: NAME, qty: QTY }));
+    const at = html.indexOf(NAME) + 1;
+    const tail = html.slice(at).trim().replace(QTY, () => esc(invoiceQty(x)));
+    return `${html.slice(0, at).replace(NAME, () => `<bdi>${esc(tr(x.name))}</bdi>`)} <span class="inv-gift-x">${tail}</span>`;
+  }
 
   window.PODGifts = { UNITS, isGift, extras, visible, has, messages, pieces, qtyText, invoiceQty, freeHtml, tagHtml, itemMore, cardHtml, invoiceItemName, invoiceExtraName };
 })();

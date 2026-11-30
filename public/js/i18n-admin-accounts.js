@@ -35,6 +35,8 @@ Object.assign(window.POD_STRINGS, {
   'acc.makingSub': ['blank + printing or engraving + packaging', 'الخام + الطباعة أو الحفر + التغليف'],
   'acc.marginLine': ['margin {v}%', 'هامش {v}٪'],
   'acc.approx': ['approximate', 'تقريبي'],
+  // «الهدايا اللي اتبعتت»: a gift copy with nothing recorded for its cost (never «٠ ج.م.»: QA #99, G-6).
+  'acc.giftNoCost': ['Cost not recorded yet', 'التكلفة لسه مش متسجلة'],
   'acc.roughNote.one': ['Profit is approximate: 1 item sold with no costs filled in, so its cost counts as 0.', 'الربح تقريبي: قطعة واحدة اتباعت من غير تكاليف متسجلة، فتكلفتها محسوبة صفر.'],
   'acc.roughNote.two': ['Profit is approximate: 2 items sold with no costs filled in, so their cost counts as 0.', 'الربح تقريبي: قطعتين اتباعوا من غير تكاليف متسجلة، فتكلفتهم محسوبة صفر.'],
   'acc.roughNote.few': ['Profit is approximate: {n} items sold with no costs filled in, so their cost counts as 0.', 'الربح تقريبي: {n} قطع اتباعت من غير تكاليف متسجلة، فتكلفتها محسوبة صفر.'],

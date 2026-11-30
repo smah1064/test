@@ -250,12 +250,33 @@
       const total = this.isNameList(item) ? '' : `<span class="qty-total">${esc(copies != null ? window.POD.plural(window.POD.packWord ? window.POD.packWord(item.quantities) : 'qty.copies', copies) : this.piecesText(n))}</span>`;
       return `<div class="qty-break${inline ? ' qty-inline' : ''}" aria-label="${esc(t('qty.breakdown'))}">${rows}${total}</div>`;
     },
+    /** A free gift from Management (another copy of an item, price 0): the server sends `gift: { message }` on it. */
+    isGift(item) {
+      return Boolean(item && item.gift && typeof item.gift === 'object');
+    },
+    /** A gift copy's details as its gift card says them: colour, size, then its pieces when more than one
+     *  («أبيض ساتان، A5 × ١٠٠، ٢ قطعة»). Its one quantity line (size × pieces) is never drawn as "<size>×<qty>":
+     *  beside a size that itself says "× 100" it read as a size of 100×2 (QA #91). Plain texts. */
+    giftParts(item) {
+      const { tr } = window.POD;
+      const parts = [];
+      if (item.color && item.color.name) parts.push(tr(item.color.name));
+      if (item.size && item.size.label) parts.push(tr(item.size.label));
+      // (Its pieces: its quantity line when it has one, else its copies, as the gift card counts them. An older
+      // copy of 2 carries the line × 2 beside copies: 1.)
+      const groups = this.qtyGroups(item);
+      const sum = groups ? groups.reduce((n, g) => n + g.lines.reduce((m, l) => m + Number(l.qty), 0), 0) : 0;
+      const n = Math.max(1, sum || Number(item.copies) || 1);
+      if (n > 1) parts.push(this.piecesText(n));
+      return parts.filter(Boolean);
+    },
     /** One item in "Which items do you want again?": the product, then its colour and size, or every colour and
      *  size ordered (two of the same product are told apart: QA 25 Nov). Plain text. */
     pickText(item) {
       const { tr } = window.POD;
       const parts = [tr(item.productName)];
-      if (this.showBreakdown(item)) parts.push(this.qtyText(item));
+      if (this.isGift(item)) parts.push(...this.giftParts(item));
+      else if (this.showBreakdown(item)) parts.push(this.qtyText(item));
       else {
         if (item.color && item.color.name) parts.push(tr(item.color.name));
         if (item.size && item.size.label) parts.push(tr(item.size.label));

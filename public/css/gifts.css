@@ -18,9 +18,23 @@
 /* ---------- The items list: «هدية» next to the name, «مجانًا» as the price ---------- */
 .gift-tag { display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border-radius: 999px; background: #fde2db; color: #9f2f12; font-size: 12.5px; font-weight: 700; line-height: 1.6; vertical-align: middle; white-space: nowrap; }
 
+/* ---------- "Order again" and Get help's «أنهي قطعة؟»: the gift's line (QA #91) ---------- */
+/* Under a ticked gift in "Order again": «الهدية هتتحسب بسعرها», in line with the item's words (past the tick box). */
+.reo-gift-note { margin: -2px 0 6px; padding-inline-start: 32px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+/* (Empty while unticked: no room taken, and still there for a screen reader to hear the words arrive.) */
+.reo-gift-note:empty { margin: 0; }
+/* (The help list greys every span under an item's name: the tag keeps its own colour and size.) */
+.help-pick-text .gift-tag { font-size: 12.5px; color: #9f2f12; }
+
 /* ---------- The invoice: a gift line, «مجانًا» as its amount ---------- */
 .inv-table tr.inv-gift td { background: #fff7f4; }
 .inv-table .inv-gift .gift-free { font-size: inherit; }
+/* A plain extra's «× 2» after its name: one piece that never breaks in two, and only where the quantity column is
+   hidden (a phone; styles in invoice.html), so the quantity is said once (QA #99, G-8). */
+.inv-gift-x { display: none; white-space: nowrap; }
+@media screen and (max-width: 560px) {
+  .inv-gift-x { display: inline; }
+}
 @media print {
   .inv-table tr.inv-gift td { background: none; }
 }
