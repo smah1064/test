@@ -5117,6 +5117,8 @@
       sides,
       embroidery,
       now: { productId: st.product.id, colorId: st.colorId, sizeId: st.sizeId },
+      sizePicked: Boolean(st.sizePicked), // (the size shown was chosen by the customer, not just the first one)
+      nameList: Boolean(st.mergeList), // (one design, many names: not for the sheet)
       mode: st.shopEdit ? 'shopEdit' : st.revise ? 'revise' : st.editingCartIndex !== null ? 'cartEdit' : 'new',
     };
   }

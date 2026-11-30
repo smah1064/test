@@ -394,8 +394,7 @@
     // A new design in the editor: the product being designed goes in too (through the editor's own Add to cart).
     const now = productOf(D.now.productId);
     if (S.where === 'editor' && D.mode === 'new' && now) {
-      const ed = window.__editor && window.__editor.st;
-      const picked = Boolean(ed && ed.sizePicked) || !mustPickSize(now);
+      const picked = Boolean(D.sizePicked) || !mustPickSize(now);
       S.cur = { on: true, p: now, colorId: D.now.colorId, sizeId: picked ? D.now.sizeId : null, fixedSize: picked };
     }
     S.opener = document.activeElement;
