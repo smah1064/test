@@ -216,6 +216,9 @@ const FLAGGED = {
   'lan-mash-name-script': [['Sara', 'name']],
   'lan-mash-couple-ar': [['سارة ويوسف', 'names']],
   'lan-mash-family-ar': [['منصور', 'family']],
+  // Metal calligraphy (a draft, 30 Nov): the two family-name designs.
+  'metal-family-ar': [['حسن', 'family']],
+  'metal-family-en': [['The Hassans', 'family', 'Hassans']],
   'lan-mash-the-en': [['The Mansours', 'family', 'Mansours']],
   // Mihrab Lantern (a draft, 29 Nov): six names for its long plaque.
   'lan-mihrab-family-ar': [['عيلة منصور', 'family', 'منصور']],
@@ -247,7 +250,7 @@ test('every flagged design really has its sample text, marked, and nothing else 
     }
   }
   assert.deepStrictEqual(problems, []);
-  assert.strictEqual(Object.keys(FLAGGED).length, 193); // (+ 2 from the two new lanterns' photos, 29 Nov; + 9 names from the product photos, 28 Nov; + 6 pen and wallet designs with a name, 25 Nov; + 13 licensed birthday designs, 27 Nov; + 42 CNC and UV designs, 27 Nov; + 5 UV DTF cup wraps, 28 Nov; + 21 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov; + 6 Mashrabiya lantern names, 29 Nov; + 6 Mihrab lantern names, 29 Nov)
+  assert.strictEqual(Object.keys(FLAGGED).length, 195); // (+ 2 family names on the metal calligraphy draft, 30 Nov; + 2 from the two new lanterns' photos, 29 Nov; + 9 names from the product photos, 28 Nov; + 6 pen and wallet designs with a name, 25 Nov; + 13 licensed birthday designs, 27 Nov; + 42 CNC and UV designs, 27 Nov; + 5 UV DTF cup wraps, 28 Nov; + 21 two-layer wood pieces, 28 Nov; + 9 Ramadan lantern names, 28 Nov; + 6 Mashrabiya lantern names, 29 Nov; + 6 Mihrab lantern names, 29 Nov)
 });
 
 test('the marks are well formed: a known kind, the name part inside the text once, never on {field} designs', () => {

@@ -3379,58 +3379,66 @@ PRODUCTS.push(
   },
 );
 
-// ---------- Ayat al-Kursi metal wall art (owner, 30 Nov 2026, via the CNC & Laser chat) ----------
-// A DRAFT (`status: 'hidden'`) until the owner shows it. Ayat al-Kursi (al-Baqarah 2:255) in Arabic calligraphy, laser
-// cut from 2 mm steel sheet in one open piece (two pieces for the two-tone finishes: the centre medallion and the
-// ring), in the traditional teardrop layout: «الله» rising above a round medallion holding «لا إله إلا هو الحي القيوم»,
-// the rest of the verse round it. Hung on spacers, a little off the wall. The owner's laser workshop cuts metal sheet.
-// Still to come before it is shown:
-//   - the artwork: our own, from a calligrapher or a cut-ready file bought with a licence to sell products made from
-//     it (never a competitor's drawing or photos), checked letter by letter against the verse by someone who reads
-//     the Quran, and drawn so every letter, dot and mark touches the rest (or it falls out when cut);
-//   - the workshop's quote (material, finishes, thinnest line it can cut in 2 mm, price per size): the prices and the
-//     finishes below are the shop's proposals until then (changed in admin → Prices);
-//   - a product photo (Creative Claw, with the owner's OK for the credits) and the workshop files per size.
-// Sold as it is (`blank: true`: no editor; the product page has the size, the finish and "Add to cart").
+// ---------- Metal calligraphy wall art (owner, 30 Nov 2026, via the CNC & Laser chat) ----------
+// A DRAFT (`status: 'hidden'`) until the owner shows it. The Research chat's brief, approved by the owner ("Go with
+// the brief"); the build plan is docs/metal-calligraphy-plan.md. Arabic calligraphy (a ready verse or the customer's
+// own words) cut from 1.5 mm cold-rolled steel on the owner's fibre laser, in ONE piece, powder-coated matte black,
+// gold or bronze, hung on 20 mm standoffs. Every design has a frame in the chosen shape (round, arch, rectangle) with
+// the 4 mounting holes in it (public/js/metal-frame.js); loose parts get bridges to it and the editor stops anything
+// the workshop can't cut (public/js/metal.js). Sizes: 60 × 80 and 75 × 100 cm, the same 3 : 4 shape so one design
+// fits both (the brief's 80 × 100 is 4 : 5). The owner's answers (30 Nov): letters as metal joined to a frame; the
+// shop's free fonts (no calligrapher); these two sizes at 2,200 and 3,200 EGP (until the workshop's quote); 4 holes
+// with the standoffs included; powder coat on mild steel; one-tap fixes; a quick order and the full editor; NO express
+// delivery for it (`noExpress`). The metal limits (`metal`) are conservative, to suit most fibre-laser workshops and
+// powder coating: lines and gaps of at least 2 mm, holes of at least 2 mm, links 2.5 mm (the owner asked for values
+// that work with different workshops; a test cut can relax them).
+const METAL_SHAPE = {
+  id: 'shape',
+  keepDefault: true, // always shown: the workshop cuts the frame from it
+  name: t('Shape', 'الشكل'),
+  choices: [
+    { id: 'round', name: t('Round', 'دايرة'), price: 0 },
+    { id: 'arch', name: t('Arch', 'قوس'), price: 0 },
+    { id: 'rect', name: t('Rectangle', 'مستطيل'), price: 0 },
+  ],
+};
 PRODUCTS.push({
-  id: 'ayatalkursi',
+  id: 'metalcalligraphy',
   category: 'laser',
   status: 'hidden',
-  name: t('Ayat al-Kursi Metal Wall Art', 'لوحة آية الكرسي معدن'),
-  description: t('Ayat al-Kursi in Arabic calligraphy, laser cut from 2 mm steel: «Allah» rising above a round medallion, the rest of the verse around it. In mirror silver, gold or black, or in two tones. Hung on spacers a little off the wall, so it casts a soft shadow. For the living room, the entrance or a new home.',
-    'آية الكرسي بالخط العربي، مقصوصة ليزر من صاج 2 مم: لفظ الجلالة فوق دائرة في النص، وباقي الآية حواليها. فضي مراية أو دهبي أو أسود، أو لونين. بتتعلق على فواصل بعيد شوية عن الحيطة فبيبان ليها ظل خفيف. للصالون أو المدخل أو بيت جديد.'),
-  basePrice: 4500,
-  blank: true,
-  // (Its own words on the product page, in place of the plain glasses' "sold plain, without printing".)
-  blankNote: t('Made to order by our laser workshop: please allow a few extra days.', 'بتتعمل مخصوص في ورشة الليزر بتاعتنا: محتاجة كام يوم زيادة.'),
+  name: t('Metal Calligraphy Wall Art', 'لوحة خط عربي معدن'),
+  description: t('Arabic calligraphy cut from 1.5 mm steel in one piece: a verse, a duaa or your family name, in a round, arched or rectangular frame. Powder-coated matte black, gold or bronze, and hung on standoffs 2 cm off the wall so it casts a soft shadow. For the living room, the entrance or a new home.',
+    'خط عربي مقصوص من صاج 1.5 مم قطعة واحدة: آية أو دعاء أو اسم عيلتك، في إطار دايرة أو قوس أو مستطيل. مدهون إلكتروستاتيك أسود مطفي أو دهبي أو برونز، وبيتعلق على فواصل بعيد عن الحيطة 2 سم فبيبان ليه ظل خفيف. للصالون أو المدخل أو بيت جديد.'),
+  basePrice: 2200,
   colorLabel: t('Finish', 'التشطيب'),
   colors: [
-    { id: 'silver', name: t('Mirror silver', 'فضي مراية'), hex: '#c9ccd1' },
-    { id: 'gold', name: t('Gold', 'دهبي'), hex: '#c9a24a' },
-    { id: 'black', name: t('Black', 'أسود'), hex: '#232326' },
-    { id: 'goldsilver', name: t('Gold centre, silver ring', 'النص دهبي والإطار فضي'), hex: '#d8c08a' },
-    { id: 'silvergold', name: t('Silver centre, gold ring', 'النص فضي والإطار دهبي'), hex: '#b9b3a0' },
-    { id: 'goldblack', name: t('Gold centre, black ring', 'النص دهبي والإطار أسود'), hex: '#7a6630' },
+    { id: 'black', name: t('Matte black', 'أسود مطفي'), hex: '#1f1f22', ink: '#1f1f22' },
+    { id: 'gold', name: t('Gold', 'دهبي'), hex: '#b8913a', ink: '#b8913a' },
+    { id: 'bronze', name: t('Bronze', 'برونز'), hex: '#7b5a3c', ink: '#7b5a3c' },
   ],
   sizes: [
-    { id: '63', label: t('49 × 63 cm', '49 × 63 سم'), surcharge: 0 },
-    { id: '90', label: t('70 × 90 cm', '70 × 90 سم'), surcharge: 3000 },
-    { id: '115', label: t('90 × 115 cm', '90 × 115 سم'), surcharge: 6500 },
+    { id: '60x80', label: t('60 × 80 cm', '60 × 80 سم'), surcharge: 0 },
+    { id: '75x100', label: t('75 × 100 cm', '75 × 100 سم'), surcharge: 1000 },
   ],
-  // (Its picture until the photo: the layout's outline only, no lettering; a 500 × 600 view, the piece 49 × 63.)
+  options: [METAL_SHAPE],
+  cardArt: '<circle cx="250" cy="300" r="120" fill="none" stroke="{{I}}" stroke-width="10"/><rect x="175" y="285" width="150" height="16" rx="8" fill="{{I}}"/><rect x="200" y="320" width="100" height="12" rx="6" fill="{{I}}"/>',
+  // A light wall; the panel (frame and lettering) is drawn on it in its finish by the editor.
   sides: [{
     id: 'front',
     name: t('Front', 'الوش'),
-    svg: sv('<rect width="500" height="600" fill="#2a2b30"/>'
-      + '<g fill="none" stroke="{{C}}" stroke-linecap="round">'
-      + '<circle cx="250" cy="370" r="175" stroke-width="10"/><circle cx="250" cy="370" r="112" stroke-width="7"/>'
-      + '<path d="M250 70 L262 200 Q300 205 312 240 Q330 210 340 250 M250 70 L238 200 Q200 205 188 240 Q170 210 160 250" stroke-width="9"/>'
-      + [-60, -30, 0, 30, 60].map((d) => `<path d="M${250 + d} 300 V440" stroke-width="7"/>`).join('')
-      + '</g>'
-      + '<g fill="none" stroke="{{C}}" stroke-width="3" opacity=".7">' + Array.from({ length: 30 }, (_, i) => { const a = (Math.PI / 180) * (-60 + i * 10); return `<path d="M${(250 + 128 * Math.cos(a)).toFixed(1)} ${(370 + 128 * Math.sin(a)).toFixed(1)} L${(250 + 160 * Math.cos(a)).toFixed(1)} ${(370 + 160 * Math.sin(a)).toFixed(1)}"/>`; }).join('') + '</g>'),
-    printArea: { x: 75, y: 70, w: 350, h: 475 },
-    printWidthIn: cmIn(49),
+    svg: sv('<defs><linearGradient id="mw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1efea"/><stop offset="1" stop-color="#e4e1da"/></linearGradient></defs>'
+      + '<rect width="500" height="600" fill="url(#mw)"/>'),
+    printArea: { x: 85, y: 50, w: 330, h: 440 },
+    printWidthIn: cmIn(60),
   }],
+  laser: { kind: 'cut', bridgeMm: 2, pieces: 'one' },
+  // The metal limits in mm (public/js/metal-frame.js DEFAULTS): the thinnest line of metal, the narrowest gap, the
+  // smallest hole, the links' width, the frame's band, the 4 hanging holes, the standoffs.
+  metal: { thicknessMm: 1.5, minLineMm: 2, minGapMm: 2, minHoleMm: 2, linkMm: 2.5, bandMm: 16, holeMm: 5, standoffMm: 20 },
+  // Cut and powder-coated to order: no express delivery (the owner, 30 Nov).
+  noExpress: true,
+  // Logo files (a photo turned into a stencil), the one-tone stickers, no AI help, no general starting designs.
+  tools: { upload: 'logo', ai: false, stickers: 'engrave', basics: false },
 });
 
 // ---------- UV DTF cup wraps and the plain glasses they go on (owner, 28 Nov 2026) ----------
@@ -3717,8 +3725,9 @@ const PRODUCTION = {
   // (No 3D file yet for the two new lanterns: `no3d` keeps the 3D tab off, so nothing reads `lantern.data`.)
   mashrabiyalantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true } },
   mihrablantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true } },
-  // Ayat al-Kursi metal wall art (30 Nov 2026): laser cut from steel sheet, sold as it is (no 3D).
-  ayatalkursi: { process: 'lasercut', safeIn: 0, bleedIn: 0, model: { type: 'block', depthIn: 0.08, radiusIn: 0, material: 'laser', no3d: true } },
+  // Metal calligraphy wall art (30 Nov 2026): cut from 1.5 mm steel, hung 20 mm off the wall (3D: `metalpanel`, until
+  // it is built `no3d`).
+  metalcalligraphy: { process: 'lasercut', safeIn: 0, bleedIn: 0, model: { type: 'metalpanel', depthIn: 1.5 / 25.4, gapIn: 20 / 25.4, material: 'metal', no3d: true } },
   // UV DTF cup wraps (clear film, cut to each glass) and the plain glasses they go on: turned from each glass's profile.
   uvwrap16: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can16) },
   uvwrap20: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can20) },
@@ -4000,6 +4009,8 @@ const SIZE_PRINT_SCALE = {
   woodinvite: { 'A4-1': 21 / 14.8 },
   // Phone models are different sizes (back of the phone, w × h mm): iPhone 16 71.6 × 147.6 is the reference.
   phonecase: { iphone16pro: 1.006, iphone16promax: 1.094, galaxys25: 0.99, galaxya55: 1.086 },
+  // Metal calligraphy: 75 × 100 cm is the 60 × 80 design 1.25 times as big.
+  metalcalligraphy: { '75x100': 1.25 },
 };
 for (const [pid, sizes] of Object.entries(SIZE_PRINT_SCALE)) {
   const p = PRODUCTS.find((x) => x.id === pid);

@@ -26,7 +26,8 @@ test('every laser product has 4 to 6 templates, in Arabic and English', () => {
   const cnc = new Set(require('../src/library-packs/cnc-uv').designs.map((d) => d.product));
   // (The two-layer wood pieces, 28 Nov, take theirs from src/library-packs/cnc-twolayer.js: the same rule.)
   // (And the Ramadan lanterns from src/library-packs/lanterns.js.)
-  const twoLayer = [...require('../src/library-packs/cnc-twolayer').designs, ...require('../src/library-packs/lanterns').designs];
+  // (And the metal calligraphy from src/library-packs/metal-calligraphy.js, 30 Nov.)
+  const twoLayer = [...require('../src/library-packs/cnc-twolayer').designs, ...require('../src/library-packs/lanterns').designs, ...require('../src/library-packs/metal-calligraphy').designs];
   for (const p of PRODUCTS.filter((x) => x.laser && !cnc.has(x.id))) {
     const mine = [...designs, ...twoLayer].filter((d) => d.product === p.id);
     assert.ok(mine.length >= 4 && mine.length <= 7, `${p.id}: ${mine.length} templates`);

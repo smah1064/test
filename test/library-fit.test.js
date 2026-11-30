@@ -14,6 +14,7 @@ const laserPack = require('../src/library-packs/laser');
 const cncPack = require('../src/library-packs/cnc-uv');
 const twoLayerPack = require('../src/library-packs/cnc-twolayer');
 const lanternPack = require('../src/library-packs/lanterns');
+const metalPack = require('../src/library-packs/metal-calligraphy');
 const wrapPack = require('../src/library-packs/uv-wraps');
 
 const byId = (id) => SEED.find((d) => d.id === id);
@@ -94,7 +95,7 @@ test('no general design on fabric, photo prints, books, laser, CNC or UV product
   // (The two-layer wood pieces, 28 Nov, have their own pack too: src/library-packs/cnc-twolayer.js.)
   // (And the designs copied from the product photos, 28 Nov: each only on its own product. photo-*.js packs.)
   const photoPacks = ['photo-boho', 'photo-badges', 'photo-names'].flatMap((n) => require(`../src/library-packs/${n}`).designs);
-  const own = new Set([...laserPack.designs, ...cncPack.designs, ...twoLayerPack.designs, ...lanternPack.designs, ...photoPacks].map((d) => d.id));
+  const own = new Set([...laserPack.designs, ...cncPack.designs, ...twoLayerPack.designs, ...lanternPack.designs, ...metalPack.designs, ...photoPacks].map((d) => d.id));
   // (The UV DTF cup wraps' own pack is drawn once for all four wraps: src/library-packs/uv-wraps.js.)
   const wraps = new Set(wrapPack.designs.map((d) => d.id));
   for (const p of PRODUCTS.filter((x) => !general(x))) {

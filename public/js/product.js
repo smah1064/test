@@ -286,33 +286,13 @@
   // ---------- Plain products (product.blank): no editor, straight to the cart ----------
   const BLANK_MAX = 20;
   let blankBusy = false;
-  /**
-   * The size a plain product is bought in: the one chosen (when it has more than one, as the Ayat al-Kursi wall art,
-   * 30 Nov), if still in stock in the chosen colour; else the first one that is.
-   */
-  const blankSize = () => {
-    const picked = product.sizes.length > 1 && product.sizes.find((s) => s.id === $('pp-blank-size').value);
-    return (picked && POD.sizeOk(product, color.id, picked) ? picked : null) || product.sizes.find((s) => POD.sizeOk(product, color.id, s)) || null;
-  };
+  /** The size a plain product is bought in: the first one still in stock in the chosen colour. */
+  const blankSize = () => product.sizes.find((s) => POD.sizeOk(product, color.id, s)) || null;
   function renderBlank() {
     const blank = Boolean(product.blank);
     $('pp-blank').hidden = !blank;
     $('pp-choices').hidden = blank;
     if (!blank) return;
-    // Its own words (product.blankNote), else "sold plain, without printing".
-    $('pp-blank-note').textContent = product.blankNote ? tr(product.blankNote) : t('blank.plain');
-    // The size, when there is a choice: each with its price; sold-out ones can't be picked.
-    const many = product.sizes.length > 1;
-    $('pp-blank-size-box').hidden = !many;
-    if (many) {
-      const sizeSel = $('pp-blank-size');
-      const now = blankSize();
-      sizeSel.innerHTML = product.sizes.map((s) => {
-        const ok = POD.sizeOk(product, color.id, s);
-        const label = `${tr(s.label)} · ${money(product.basePrice + (s.surcharge || 0))}${ok ? '' : ` (${t('soldOut')})`}`;
-        return `<option value="${esc(s.id)}"${now && s.id === now.id ? ' selected' : ''}${ok ? '' : ' disabled'}>${esc(label)}</option>`;
-      }).join('');
-    }
     const sel = $('pp-blank-qty');
     const was = Number(sel.value) || 1;
     sel.innerHTML = Array.from({ length: BLANK_MAX }, (_, i) => `<option value="${i + 1}"${i + 1 === was ? ' selected' : ''}>${esc(POD.num(i + 1))}</option>`).join('');
@@ -320,7 +300,7 @@
     $('pp-blank-add').disabled = blankBusy || !size || !colorOk(color);
     $('pp-blank-add').textContent = t(blankBusy ? 'blank.adding' : 'blank.add');
     const qty = Number(sel.value) || 1;
-    $('pp-blank-total').textContent = size && (qty > 1 || many) ? t('blank.total', { price: money((product.basePrice + (size.surcharge || 0)) * qty) }) : '';
+    $('pp-blank-total').textContent = size && qty > 1 ? t('blank.total', { price: money((product.basePrice + (size.surcharge || 0)) * qty) }) : '';
   }
   async function addBlank() {
     const size = blankSize();
@@ -360,7 +340,6 @@
     }
   }
   $('pp-blank-qty').addEventListener('change', renderBlank);
-  $('pp-blank-size').addEventListener('change', renderBlank);
   $('pp-blank-add').addEventListener('click', addBlank);
 
   // Places for the customer's own details ({Name}, {Phone}…), as the editor finds them in a text.

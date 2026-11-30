@@ -22,8 +22,8 @@ const ENGRAVE = SK.STICKERS.filter((s) => s.cat === 'engrave');
 test('every lantern: logo files but no photos, no AI, engraving stickers only, no general starting designs', () => {
   assert.deepStrictEqual(LANTERNS.map((p) => p.id).sort(), ['arabesquelantern', 'familyfanous', 'mashrabiyalantern', 'mihrablantern']);
   for (const p of LANTERNS) assert.deepStrictEqual({ ...p.tools }, { upload: 'logo', ai: false, stickers: 'engrave', basics: false }, p.id);
-  // No other product is touched.
-  assert.deepStrictEqual(PRODUCTS.filter((p) => p.tools).map((p) => p.id).sort(), LANTERNS.map((p) => p.id).sort());
+  // No other product is touched (but the metal calligraphy, 30 Nov, which takes the same tools: its own test).
+  assert.deepStrictEqual(PRODUCTS.filter((p) => p.tools && p.id !== 'metalcalligraphy').map((p) => p.id).sort(), LANTERNS.map((p) => p.id).sort());
 });
 
 test('a lantern is offered only the ten engraving stickers; a T-shirt all of them', () => {
