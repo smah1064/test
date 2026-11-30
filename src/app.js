@@ -4803,7 +4803,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // Cash on delivery (the preview): collected by the courier. Paying in advance (launch, QA #24 / #30): the way the
       // customer chose, waiting for the money, with where to send it as it was when they ordered; printing waits.
       payment,
-      ...(credit ? { creditUsed: credit } : {}),
+      // (`creditFrom`: the wallet it came from, the account's own mobile, not the delivery one: it goes back there. #98)
+      ...(credit ? { creditUsed: credit, creditFrom: walletKey(me && me.phone) } : {}),
       ...(orderKey ? { orderKey } : {}),
       // The order page's secret key: only the customer's links (email, cart, account) carry it.
       linkKey: crypto.randomBytes(16).toString('base64url'),
@@ -4814,7 +4815,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const key = walletKey(me && me.phone);
         const w = key && (db.wallets || {})[key];
         if (!w || w.balance + 0.004 < credit) throw new HttpError(409, 'priceChanged', { total });
-        walletMove(db, me.phone, -credit, 'spent');
+        // (With the order's number, taken under this same lock: «اتخصم من الطلب رقم …».)
+        walletMove(db, me.phone, -credit, 'spent', { orderNo: `POD-${db.nextOrderNumber}` });
       }
       // Checked again under the lock with the latest data: another copy may have just ordered one of these.
       for (const d of designs) {
@@ -5007,7 +5009,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    * the credit taken off at checkout stay hidden, in every payment mode. No code (OTP) is sent yet, so no account is
    * confirmed; the shop still sees and uses the credit from the dashboard.
    */
-  const phoneConfirmed = (me) => !!(me && me.phone && me.phoneConfirmedAt);
+  // (Confirmed for that very number: `phoneConfirmedFor` is the mobile the code was sent to. An account that changes
+  // its mobile is unconfirmed again until the new number gets its own code; it saw, and could spend, the credit of
+  // whatever number it typed. #98)
+  const phoneConfirmed = (me) => !!(me && me.phone && me.phoneConfirmedAt && me.phoneConfirmedFor && walletKey(me.phoneConfirmedFor) === walletKey(me.phone));
+  /** The wallet an order's used credit goes back to: the one it was taken from (orders before #98: the delivery mobile). */
+  const creditHome = (o) => o.creditFrom || (o.customer && o.customer.phone);
   /** The credit a signed-in customer's wallet takes off this total (paying in advance, a confirmed mobile), or 0. */
   function creditFor(req, total) {
     if (!PAYMENT.prepayOnly || !(total > 0)) return 0;
@@ -5358,7 +5365,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const part = receivedOf(o);
         if (part > 0) { walletMove(db, o.customer && o.customer.phone, part, 'partNotCompleted', { orderNo: o.number }); o.payment.toCredit = part; }
         // (Credit it used goes back to the wallet it came from.)
-        if (o.creditUsed > 0) { walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'creditBack', { orderNo: o.number }); o.cancelled.creditBack = o.creditUsed; }
+        if (o.creditUsed > 0) { walletMove(db, creditHome(o), o.creditUsed, 'creditBack', { orderNo: o.number }); o.cancelled.creditBack = o.creditUsed; }
       }
     });
     // The customer is told, by email when they gave one (QA #61).
@@ -6304,7 +6311,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // Paid (in part or all) with the customer's credit: that credit goes back to their wallet, not counted as money to
       // refund (QA #63).
       if (o.creditUsed > 0) {
-        walletMove(db, o.customer && o.customer.phone, o.creditUsed, 'cancelBack', { orderNo: o.number });
+        walletMove(db, creditHome(o), o.creditUsed, 'cancelBack', { orderNo: o.number });
         o.cancelled.creditBack = o.creditUsed;
       }
       // (The pieces not made go back in stock; the made ones only when the person cancelling says so. QA #50.)
@@ -6343,10 +6350,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       // (The credit it gave back is taken again, while the wallet still has it: QA #63.)
       if (o.cancelled.creditBack > 0) {
-        const key = walletKey(o.customer && o.customer.phone);
+        const key = walletKey(creditHome(o));
         const w = key && (db.wallets || {})[key];
         if (!w || w.balance + 0.004 < o.cancelled.creditBack) throw new HttpError(409, 'uncancelCredit');
-        walletMove(db, o.customer.phone, -o.cancelled.creditBack, 'spent', { orderNo: o.number });
+        walletMove(db, creditHome(o), -o.cancelled.creditBack, 'spent', { orderNo: o.number });
       }
       o.cancelledBefore = [...(o.cancelledBefore || []), o.cancelled].filter(Boolean).slice(-5);
       delete o.cancelled;
@@ -9511,6 +9518,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const mine = orders.filter((o) => o.customerId === c.id || (c.phone && o.customer && o.customer.phone === c.phone));
         return {
           ...customers.publicCustomer(c),
+          // (Nobody proved the mobile is theirs yet: said next to the credit, which follows the number. #98)
+          phoneConfirmed: phoneConfirmed(c),
           orders: mine.length,
           spent: round2(mine.reduce((n, o) => n + (o.total || 0), 0)),
           lastOrder: mine.length ? mine[mine.length - 1].createdAt : null,

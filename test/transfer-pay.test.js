@@ -61,6 +61,7 @@ function confirmPhone(phone) {
   const c = (db.customers || []).find((x) => String(x.phone || '').replace(/\D/g, '').endsWith(phone.slice(1)));
   assert.ok(c, `an account for ${phone}`);
   c.phoneConfirmedAt = new Date().toISOString();
+  c.phoneConfirmedFor = c.phone; // (the number the code went to: a changed mobile is unconfirmed again, #98)
   fs.writeFileSync(dbFile, JSON.stringify(db));
 }
 
@@ -300,4 +301,60 @@ test('an account whose mobile is not confirmed sees no credit and none comes off
   assert.ok(!(q.credit > 0), 'no credit taken off');
   // The shop still has it.
   assert.strictEqual((await (await admin(owner, 'GET', `/api/admin/wallets/${phone}`)).json()).balance, 120);
+});
+
+// #98 (UI/UX test, 30 Nov 2026): the confirmed mark belongs to the number the code went to.
+test('a confirmed account that changes its mobile is unconfirmed again: it never sees the other number\'s credit', async () => {
+  const mine = '01133330001';
+  const other = '01133330002';
+  const su = await post('/api/account/signup', { name: 'Hoda', phone: mine, password: 'a-long-password-4' });
+  assert.strictEqual(su.status, 201, await su.clone().text());
+  const cookie = su.headers.get('set-cookie').split(';')[0];
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${mine}`, { amount: 30, note: 'hers' })).status, 200);
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${other}`, { amount: 500, note: 'someone else' })).status, 200);
+  confirmPhone(mine);
+  const wallet = async () => (await fetch(`${base}/api/account/wallet`, { headers: { cookie } })).json();
+  assert.strictEqual((await wallet()).balance, 30);
+  // The other person's mobile typed in «البيانات والعنوان»: saved, and nothing about credit until it gets its own code.
+  const put = await fetch(`${base}/api/account`, { method: 'PUT', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ name: 'Hoda', phone: other }) });
+  assert.strictEqual(put.status, 200, await put.clone().text());
+  assert.deepStrictEqual(await wallet(), { balance: 0, entries: [] });
+  // Back to her own number: confirmed for it, so hers shows again.
+  assert.strictEqual((await fetch(`${base}/api/account`, { method: 'PUT', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ name: 'Hoda', phone: mine }) })).status, 200);
+  assert.strictEqual((await wallet()).balance, 30);
+  // The dashboard says which accounts nobody confirmed.
+  const list = (await (await admin(owner, 'GET', `/api/admin/customers?q=${other}`)).json()).customers;
+  assert.ok(list.every((c) => c.phoneConfirmed === false || c.phone !== other));
+  const hers = (await (await admin(owner, 'GET', `/api/admin/customers?q=${mine}`)).json()).customers.find((c) => c.phone === mine);
+  assert.strictEqual(hers.phoneConfirmed, true);
+});
+
+test('credit used on an order goes back to the wallet it came from, not to the delivery mobile; the entry names the order', async () => {
+  const mine = '01133330011';
+  const delivery = '01277700011';
+  const su = await post('/api/account/signup', { name: 'Karim', phone: mine, password: 'a-long-password-5' });
+  const cookie = su.headers.get('set-cookie').split(';')[0];
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/wallets/${mine}`, { amount: 5000, note: 'test' })).status, 200);
+  confirmPhone(mine);
+  const c = await (await post('/api/designs', { productId: 'bizcards', color: 'gloss', size: '100', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'K' }] } } } })).json();
+  for (const name of c.files) {
+    const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: '#ffffff' } }).png().toBuffer();
+    await fetch(`${base}/api/designs/${c.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': c.uploadToken }, body: name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.includes('print') ? await png(1110, 698) : await png(60, 40) });
+  }
+  const d = await (await fetch(`${base}/api/designs/${c.id}/complete`, { method: 'POST', headers: { 'x-upload-token': c.uploadToken } })).json();
+  const q = await (await post('/api/cart/quote', { designIds: [d.id] }, { cookie })).json();
+  // Delivered to someone else's mobile.
+  const o = await (await post('/api/orders', { customer: { ...CUSTOMER, phone: delivery }, designIds: [d.id], expectedTotal: q.total, payWith: 'transfer' }, { cookie })).json();
+  assert.strictEqual(o.payment.status, 'paid', JSON.stringify(o.payment));
+  const of = async (phone) => (await admin(owner, 'GET', `/api/admin/wallets/${phone}`)).json();
+  const spent = await of(mine);
+  assert.strictEqual(spent.balance, Math.round((5000 - q.total) * 100) / 100);
+  assert.strictEqual(spent.entries.at(-1).why, 'spent');
+  assert.strictEqual(spent.entries.at(-1).orderNo, o.number, 'the entry names the order');
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/orders/${o.id}/cancel`, { reason: 'test' })).status, 200);
+  assert.strictEqual((await of(mine)).balance, 5000, 'back in the account\'s own wallet');
+  assert.strictEqual((await of(delivery)).balance, 0, 'nothing moved to the delivery mobile');
+  // Brought back: taken from the same wallet again.
+  assert.strictEqual((await admin(owner, 'POST', `/api/admin/orders/${o.id}/uncancel`, {})).status, 200);
+  assert.strictEqual((await of(mine)).balance, spent.balance);
 });

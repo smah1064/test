@@ -416,7 +416,7 @@
     const box = $('acct-wallet');
     if (!wallet || !(wallet.balance > 0 || (wallet.entries || []).length)) { box.hidden = true; box.innerHTML = ''; return; }
     // (A correction that takes credit off reads so: "Added by the shop · − EGP 3,825" contradicted itself. QA #63.)
-    const why = (e) => t('wallet.why.' + ((e.why || 'manual') === 'manual' && e.amount < 0 ? 'manualOff' : e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' });
+    const why = (e) => t('wallet.why.' + ((e.why || 'manual') === 'manual' && e.amount < 0 ? 'manualOff' : e.why === 'spent' && e.orderNo ? 'spentOn' : e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' });
     box.hidden = false;
     box.innerHTML = `<h2>${esc(t('wallet.title'))}</h2>
       <p class="wallet-balance">${esc(POD.money(wallet.balance || 0))}</p>
