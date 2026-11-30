@@ -24,7 +24,7 @@
  *
  * admin.js calls init({ api, ask, toast, can, access, go, refresh }) once, show({ auto }) when the tab opens and every
  * 15 s while it is open (count() while another screen is open: the badge), onLang(isOpen) on a language switch and
- * reset() on signing out. The server side: src/app.js («عند الموردين»): GET /api/admin/house-jobs and the
+ * reset() on signing out. The server side: src/app.js («عند المطابع والورش»): GET /api/admin/house-jobs and the
  * /api/admin/items/:itemId/house-* routes (test/house-jobs.test.js). The pure helpers at the top need no page; the
  * views need POD only (test/admin-house-jobs.test.js).
  */
