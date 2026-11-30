@@ -246,7 +246,7 @@ function orderReadme(d) {
   en.push(`ebda3.me — metal workshop files: ${d.product.en} — order ${d.number}`);
   en.push(`Size: ${d.sizeCm} cm, shape: ${d.shape ? d.shape.en : 'not found'}.`);
   en.push(`Material: ${MATERIAL.en}. Finish: powder coat ${d.color.en}${d.hex ? ` (${d.hex})` : ''}, applied after cutting.`);
-  if (d.names.en) en.push(`Text: ${d.names.en}`);
+  if (d.names.all) en.push(`Text: ${d.names.all}`);
   en.push('', 'Files:');
   en.push(`- ${d.base}-cut.dxf: the cutting file (DXF, mm; layers OUTSIDE = the outer edge, INSIDE = inner cut-outs, HOLES = the 4 hanging holes).`);
   en.push(`- ${d.base}-cut.svg: the same cut as SVG in mm (thin red lines = cut).`);
@@ -289,7 +289,13 @@ async function orderPackZip({ png, widthMm, heightMm, color = null, order = null
   const d = {
     base, number: String((order && order.number) || 'order'), product: { en: pick(product.name, 'en'), ar: pick(product.name, 'ar') },
     sizeCm, sizeAr, shape: shape ? SHAPE_NAME[shape] : null, color: colorName, hex: finish.hex || '', holes: found.holes || [],
-    names: { en: names.join(' / '), ar: names.join(' / ') },
+    // (The sheet's English column is in a Latin font: an Arabic name there came out as «c–'bfDb'ò-c6F». Latin names
+    // as they are; an Arabic one is pointed to the Arabic column. The README, plain text, keeps them all.)
+    names: {
+      en: [...names.filter((n) => !/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(n)), ...(names.some((n) => /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(n)) ? ['(Arabic: see right)'] : [])].join(' / '),
+      ar: names.join(' / '),
+      all: names.join(' / '),
+    },
     cutLengthMm: cut.cutLengthMm, pierces: cut.pierces, areaMm2: cut.areaMm2,
     weightKg: (cut.areaMm2 / 100) * ((product.metal.thicknessMm || 1.5) / 10) * STEEL_G_PER_CM3 / 1000,
     warning: warnings.length ? { en: warnings.map((w) => w.en).join(' '), ar: warnings.map((w) => w.ar).join(' ') } : null,

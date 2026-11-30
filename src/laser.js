@@ -796,11 +796,17 @@ function arabicText(doc, text, anchor, y, { size = 9, bold = false, color = '#11
   }
   // Logical runs: Arabic words, and everything else (digits, Latin) as a left-to-right block whose leading and
   // trailing punctuation is split off so a colon after an Arabic label stays next to the label.
+  // Punctuation and spaces alone (": ", " (", ")."), next to Arabic, go right to left as in a browser: the characters
+  // reversed and the brackets mirrored. Drawn left to right they sat on the wrong side: \u00ab\u0641\u062a\u062d\u0627\u062a \u0627\u0644\u062a\u0639\u0644\u064a\u0642 :\u0627\u0644\u0645\u0631\u0643\u0632\u00bb,
+  // \u00ab)\u0646\u0636\u0651\u0641\u0648\u0627 \u2026 \u0627\u0644\u062f\u0647\u0627\u0646(\u00bb.
+  const NEUTRAL = /^[\s:.,;|()[\]{}\u00ab\u00bb\u2013-]+$/;
+  const MIRROR = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '\u00ab': '\u00bb', '\u00bb': '\u00ab' };
+  const rtlNeutral = (s) => [...s].reverse().map((c) => MIRROR[c] || c).join('');
   const logical = [];
   for (const r of text.split(AR_RUN).filter((x) => x !== '')) {
     if (AR_TEST.test(r)) { logical.push({ ar: true, text: r }); continue; }
-    const m = /^([\s:.,;|\u2013-]*)([\s\S]*?)([\s:.,;|\u2013-]*)$/.exec(r);
-    for (const part of [m[1], m[2], m[3]]) if (part) logical.push({ ar: false, text: part });
+    const m = /^([\s:.,;|()[\]{}\u00ab\u00bb\u2013-]*)([\s\S]*?)([\s:.,;|()[\]{}\u00ab\u00bb\u2013-]*)$/.exec(r);
+    for (const part of [m[1], m[2], m[3]]) if (part) logical.push({ ar: false, text: NEUTRAL.test(part) ? rtlNeutral(part) : part });
   }
   const runs = logical.reverse(); // visual order, left to right
   const measure = (sz) => {

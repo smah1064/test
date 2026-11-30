@@ -180,3 +180,55 @@ test('lanternPack delegates metal products and leaves the lanterns alone', async
   assert.ok(files['test-cut.dxf']);
   assert.ok(unzip(lanternPack.lanternPackZip('familyfanous'))['familyfanous-body.dxf']);
 });
+
+// A pretend PDF page that keeps what is written where (Latin runs as text; Arabic runs as glyph paths).
+function fakeDoc() {
+  const calls = [];
+  const doc = {
+    font() { return doc; }, fontSize() { return doc; }, fillColor() { return doc; },
+    widthOfString: (s) => String(s).length * 4,
+    text(s, x) { calls.push({ kind: 'text', s, x }); return doc; },
+    save() { return doc; }, translate(x) { calls.push({ kind: 'glyph', x }); return doc; }, scale() { return doc; }, path() { return doc; }, fill() { return doc; }, restore() { return doc; },
+  };
+  return { doc, calls };
+}
+
+test('Arabic lines in the PDFs: a colon stays after its word, brackets face the right way (right to left)', () => {
+  const run = (s) => {
+    const { doc, calls } = fakeDoc();
+    laser.arabicText(doc, s, 500, 0, { size: 9 });
+    return calls.filter((c) => c.kind === 'text' && String(c.s).trim()).sort((a, b) => a.x - b.x).map((c) => c.s);
+  };
+  // «التعليق: المركز»: drawn left to right as المركز, " :", التعليق (the colon touches التعليق, on its left).
+  assert.deepStrictEqual(run('فتحات التعليق: المركز بالملي'), [' :']);
+  // «(نضّفوا الفتحات).»: left to right ".(" … ")": the bracket on the right opens it.
+  assert.deepStrictEqual(run('الفتحات مفتوحة (نضّفوا الفتحات).'), ['.(', ')']);
+  // Numbers and Latin keep their own order.
+  assert.deepStrictEqual(run('طول القص 6.03 متر'), ['6.03']);
+  assert.ok(run('الملفات: OUTSIDE الحافة').includes('OUTSIDE'));
+});
+
+test('the job sheet: an Arabic name is written in the Arabic column only; the README has it in both', async () => {
+  const png = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W * 2)}" height="${Math.round(H * 2)}"><path fill-rule="evenodd" d="${F.framePath('round', W, H, F.spec(product), { s: 2 })}"/></svg>`)).png().toBuffer();
+  const zip = await lanternPack.orderPackZip('metalcalligraphy', { png, widthMm: W, heightMm: H, color: { id: 'black' }, order: { number: 'POD-7', names: ['عائلة', 'حسن'] } });
+  const files = unzip(zip);
+  const readme = files['README.txt'].toString('utf8');
+  assert.match(readme, /النص: عائلة \/ حسن/);
+  assert.match(readme, /Text: عائلة \/ حسن/);
+  const pdf = files['POD-7-job-sheet.pdf'];
+  const zlib = require('zlib');
+  const streams = [];
+  const s = pdf.toString('latin1');
+  // (Each content stream of the PDF, inflated: "stream\n" … "endstream".)
+  const re = /(?:^|[^d])stream\r?\n/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const from = m.index + m[0].length;
+    const end = s.indexOf('endstream', from);
+    if (end < 0) break;
+    try { streams.push(zlib.inflateSync(Buffer.from(s.slice(from, end), 'latin1')).toString('latin1')); } catch (e) { /* not deflated */ }
+    re.lastIndex = end + 9;
+  }
+  const all = streams.join('\n');
+  assert.ok(/Arabic: see right/.test(all) || /417261626963/i.test(all), 'the English column points to the Arabic one');
+});
