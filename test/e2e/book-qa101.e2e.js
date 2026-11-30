@@ -65,8 +65,13 @@ test.after(() => ai.close());
 const fresh = () => { ai.release(); Object.assign(ai, { mode: 'ok', calls: 0 }); };
 
 /** A photo whose top half is red and bottom half blue (so a turn of it can be seen). */
+// (Each call a photo of its own: the same photo again reuses its drawing, and no call reaches the stand-in.)
+let photos = 0;
 async function photo() {
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="750"><rect width="600" height="375" fill="#d32f2f"/><rect y="375" width="600" height="375" fill="#1e3fd0"/></svg>';
+  photos += 1;
+  // (The page sends its own crop of the photo: the difference is in the middle of the picture, a slightly other blue.)
+  const blue = `#1e3f${(0xd0 - photos * 6).toString(16)}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="750"><rect width="600" height="375" fill="#d32f2f"/><rect y="375" width="600" height="375" fill="${blue}"/></svg>`;
   return { name: 'child.jpg', mimeType: 'image/jpeg', buffer: await sharp(Buffer.from(svg)).jpeg({ quality: 92 }).toBuffer() };
 }
 async function context(browser, lang, viewport) {
@@ -395,6 +400,9 @@ test('kids book (Arabic 1366 px, English): the wait says what is happening and c
     assert.strictEqual(await en.isDisabled('#bk-add'), true);
     ai.release();
     ai.mode = '429';
+    // (Another photo: with the same one, the drawing the cancelled save still finished would be used again.)
+    await en.setInputFiles('#bk-file', await photo());
+    await en.waitForSelector('#bk-crop:not([hidden])');
     await en.click('#bk-make');
     await bookMade(en);
     assert.strictEqual(plain(await en.textContent('#bk-cartoon-text')), "Drawing isn't available right now, so the preview uses the photo. Try again in a little while.");
