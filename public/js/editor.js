@@ -3116,6 +3116,24 @@
   // Group / Ungroup are one step in Undo: the pieces taken off and put back one by one each made a step of their own
   // (the first Undo did nothing, the next emptied the side), and some with positions taken inside the selection
   // before it was selected (Undo after Ungroup put the texts in the corner). QA 25 Nov.
+  /**
+   * Everything on this side that can be picked (the background and locked parts stay where they are), as one
+   * selection: on a phone a box can't be dragged round several things, and a tap picks one (Management, 30 Nov: "I
+   * need to resize the whole block"). On a computer, Ctrl/⌘ + A does the same.
+   */
+  const pickable = () => canvas.getObjects().filter((o) => o.selectable !== false && o.evented !== false && o.visible !== false && o.name !== 'Background' && o.name !== '__cropper' && !o.excludeFromExport);
+  function selectEverything() {
+    const objs = pickable();
+    if (!objs.length) return;
+    st.reselecting = true;
+    canvas.discardActiveObject();
+    st.reselecting = false;
+    canvas.setActiveObject(objs.length === 1 ? objs[0] : new fabric.ActiveSelection(objs, { canvas }));
+    canvas.requestRenderAll();
+    renderProps();
+    renderLayers();
+    renderFloatBar();
+  }
   function groupSelected() {
     const sel = active();
     if (!sel || sel.type !== 'activeSelection') return;
@@ -3200,6 +3218,7 @@
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
     style: '<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3" fill="currentColor"/><circle cx="12" cy="7.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="10" r="1.3" fill="currentColor"/><path d="M12 21a3 3 0 0 1 0-6h2"/>',
     dup: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+    all: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
     up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
     down: '<path d="M12 5v14M5 12l7 7 7-7"/>',
     del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
@@ -3358,7 +3377,10 @@
     const multi = o.type === 'activeSelection';
     const items = [];
     if (isText(o)) items.push(['edit-text', 'edit', 'fb.editText', true]);
-    if (multi) items.push(['group', 'group', 'group.make', false]);
+    // (Several things on the design and not all of them picked: «اختار الكل», so a whole block can be resized or moved.)
+    const all = pickable();
+    if (all.length > 1 && !(multi && canvas.getActiveObjects().length >= all.length)) items.push(['select-all', 'all', 'fb.selectAll', true]);
+    if (multi) items.push(['group', 'group', 'group.make', true]);
     if (o.type === 'group' && !isSticker(o)) items.push(['ungroup', 'ungroup', 'group.ungroup', false]);
     // (Phones: forward / backward are in the element's More; the bubble keeps copy and delete.)
     if (!multi) items.push(['duplicate', 'dup', 'props.duplicate', false], ...(MOBILE.matches ? [] : [['up', 'up', 'props.forward', false], ['down', 'down', 'props.backward', false]]));
@@ -3447,6 +3469,7 @@
       return;
     }
     if (act === 'open-props') return setSheet('props');
+    if (act === 'select-all') return selectEverything();
     if (act === 'group') return groupSelected();
     if (act === 'ungroup') return ungroupSelected();
     if (act === 'duplicate') duplicateSelected();
@@ -5376,6 +5399,7 @@
     const key = e.key.toLowerCase();
     if (mod && key === 'z') { e.preventDefault(); serial(() => stepHistory(e.shiftKey ? 1 : -1))(); return; }
     if (mod && key === 'y') { e.preventDefault(); serial(() => stepHistory(1))(); return; }
+    if (mod && key === 'a') { e.preventDefault(); selectEverything(); return; }
     if (!o) return;
     if (key === 'escape' && $('pv').hidden && $('size-ask').hidden) { e.preventDefault(); deselectAll(); return; }
     if (mod && key === 'd') { e.preventDefault(); duplicateSelected(); return; }

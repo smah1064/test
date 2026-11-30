@@ -908,6 +908,7 @@ window.POD_STRINGS = {
   'bgshape.banner': ['Ribbon', 'شريط'],
   'bgshape.ticket': ['Ticket', 'تذكرة'],
   'fb.editText': ['Edit text', 'تعديل النص'],
+  'fb.selectAll': ['Select all', 'اختار الكل'],
   'fb.style': ['Style', 'تنسيق'],
   'fb.arrange': ['Arrange', 'ترتيب'],
   'group.ungroup': ['Ungroup', 'فك التجميع'],
