@@ -90,7 +90,7 @@
     coupon: { icon: 'plus', label: 'sh.q.coupon', go: { tab: 'coupons', at: 'new' } },
     price: { icon: 'wallet', label: 'sh.q.price', go: { tab: 'accounts', at: 'prices' } },
     product: { icon: 'box', label: 'sh.q.product', go: { tab: 'products', at: 'new' } },
-    member: { icon: 'team', label: 'sh.q.member', go: { tab: 'staff' } },
+    member: { icon: 'team', label: 'sh.q.member', go: { tab: 'staff', at: 'add' } },
     film: { icon: 'film', label: 'sh.q.film', go: { tab: 'film' } },
     house: { icon: 'building', label: 'sh.q.house', go: { tab: 'houses' } },
     find: { icon: 'list', label: 'sh.q.find', go: { tab: 'orders', at: 'search' } },

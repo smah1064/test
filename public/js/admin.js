@@ -541,6 +541,8 @@
     else if (at === 'new' && g.tab === 'products') { const b = document.querySelector('[data-pm-act="new"]'); if (b) b.click(); }
     else if ((at === 'prices' || at === 'expense') && window.AdminAccounts) await AdminAccounts.open(at === 'prices' ? 'prices' : 'expenses', { form: at === 'expense' });
     else if ((at === 'new' || at === 'zip' || at === 'paused') && g.tab === 'library') AdminLibrary.open(at);
+    // (Today's «ضيف حد للفريق»: the Team screen with its add form open; the form waits behind its button now.)
+    else if (at === 'add' && g.tab === 'staff' && window.AdminStaff) AdminStaff.openAdd();
   }
   $('tab-today').addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');
