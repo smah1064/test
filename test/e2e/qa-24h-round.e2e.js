@@ -29,6 +29,8 @@ test('Products › stock per colour and size: saving one box keeps a colleague\'
     await goTab(page, 'products');
     await page.waitForSelector('#pm-root [data-pm-act="edit"][data-id="tshirt"]');
     await page.click('#pm-root [data-pm-act="edit"][data-id="tshirt"]');
+    // (The edit page shows one group of sections at a time, redesign stage 4 of #67: the stock is in its own group.)
+    await page.click('#pm-groups [data-pm-grp="avail"]');
     const box = (c, z) => `.pm-vs .pm-vs-in[data-c="${c}"][data-z="${z}"]`;
     await page.waitForSelector(box('white', 'M'));
     assert.strictEqual(await page.inputValue(box('white', 'S')), '5');

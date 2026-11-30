@@ -7,7 +7,8 @@ const assert = require('node:assert');
 const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 /** The admin page signed in as the owner, with a product open (and its newest copy read, so it's settled). */
-async function openProduct(browser, base, id) {
+// `grp`: the group of sections to put on screen (the edit page shows one group at a time: redesign stage 4, #67).
+async function openProduct(browser, base, id, grp) {
   const ctx = await newContext(browser);
   const page = await ctx.newPage();
   page.on('dialog', (d) => d.accept().catch(() => {}));
@@ -22,7 +23,11 @@ async function openProduct(browser, base, id) {
   await page.waitForSelector(`#pm-root [data-pm-act="edit"][data-id="${id}"]`);
   const latest = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/api/admin/catalog/${id}`));
   await page.click(`#pm-root [data-pm-act="edit"][data-id="${id}"]`);
-  await page.waitForSelector('#pm-sec-tech');
+  await page.waitForSelector('#pm-sec-basics');
+  if (grp) {
+    await page.click(`#pm-groups [data-pm-grp="${grp}"]`);
+    await page.waitForSelector('#pm-sec-tech');
+  }
   await latest;
   await page.waitForTimeout(150);
   return page;
@@ -89,7 +94,7 @@ test('Products › Name and description: fixing one language keeps a colleague\'
 });
 
 test('Products › Technology & embroidery: changing the thread colours keeps a colleague\'s embroidery price (bug 16)', { timeout: 90000 }, async () => {
-  const page = await openProduct(browser, srv.base, 'cap');
+  const page = await openProduct(browser, srv.base, 'cap', 'print');
   const was = (await get('cap')).embroiderySpec;
   assert.strictEqual(was.surcharge, 100);
   assert.strictEqual(await page.inputValue('[name="embPrice"]'), '100');
@@ -120,7 +125,7 @@ test('Products › Technology & embroidery: changing the thread colours keeps a 
 });
 
 test('Products › Print areas: changing the front margin keeps a colleague\'s back side switched off (bug 16)', { timeout: 90000 }, async () => {
-  const page = await openProduct(browser, srv.base, 'tote');
+  const page = await openProduct(browser, srv.base, 'tote', 'print');
   assert.strictEqual(await page.isChecked('[name="on.back"]'), true);
 
   // A colleague switches the back side off meanwhile.

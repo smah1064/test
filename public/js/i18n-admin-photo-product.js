@@ -99,6 +99,8 @@ Object.assign(window.POD_STRINGS, {
   'dw.filesHelp': ['Print the true-size template at 100% (no "fit to page") and wrap it round a cup to check it before showing the product.', 'اطبع القالب بالمقاس الحقيقي على 100% (من غير "ملء الصفحة") ولفّه على كوباية علشان تتأكد قبل ما تظهر المنتج.'],
   'dw.check': ['Dimensions checked', 'المقاسات اتراجعت'],
   'dw.checkHelp': ['Management: wrap the printed template round a real cup. When it fits, press this. The product can only be shown in the shop after this.', 'الإدارة: لفّ القالب المطبوع على كوباية حقيقية، ولما يركب مظبوط دوس هنا. المنتج مش هيقدر يظهر على الموقع غير بعد كده.'],
+  'dw.checkAsk.title': ['Did the printed template fit the real cup?', 'القالب المطبوع ركب على الكوباية الحقيقية مظبوط؟'],
+  'dw.checkAsk.text': ['The product can be shown in the shop after this.', 'المنتج هيقدر يظهر على الموقع بعد كده.'],
   'dw.checkConfirm': ['Did the printed template fit the real cup? The product can be shown in the shop after this.', 'القالب المطبوع ركب على الكوباية الحقيقية مظبوط؟ المنتج هيقدر يظهر على الموقع بعد كده.'],
   'dw.checkedOk': ['Dimensions checked. You can show the product in the shop now.', 'المقاسات اتراجعت. تقدر تظهر المنتج على الموقع دلوقتي.'],
   'dw.checkedBy': ['Dimensions checked by {who} · {when}', 'المقاسات راجعها {who}، {when}'],
