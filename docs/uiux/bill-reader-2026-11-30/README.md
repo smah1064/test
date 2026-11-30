@@ -15,4 +15,4 @@ Design in short: page (camera input `capture="environment"`, upright + shrink to
 block, `output_config.format` json_schema, 45 s timeout, refusal fallback) → server check (amount-text.js numbers, line
 sums vs total, date sanity, IDs exist, duplicates, confidence) → a draft that only fills the form (green read, amber
 check) → the existing bill save (limits, stock) → photo on the bill and statement; corrections remembered per supplier.
-Sent to the main chat on 30 Nov as issue #102 (owner: "Send the bill reader plan and architecture to main chat"). Phase 0 still waits for the photos and a Claude key.
+Sent to the main chat on 30 Nov: phase 1 as issue #102, phases 2 and 3 as issue #103 (owner: "Send main chat later phases as well"). Phase 0 still waits for the photos and a Claude key. Open point for the owner: confirm the privacy-page line before customers' transfer screenshots are read (phase 3c).
