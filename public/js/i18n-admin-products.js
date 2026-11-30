@@ -84,7 +84,7 @@ Object.assign(window.POD_STRINGS, {
   'pm.pausedOk': ['{name} is paused', '{name} اتوقف مؤقتًا'],
   'pm.pausedUntil': ['{name} is paused. It comes back on {date}.', '{name} اتوقف مؤقتًا، وهيرجع يوم {date}.'],
   'pm.stopTitle': ['Stop selling {name}?', 'توقّف بيع {name}؟'],
-  'pm.stop.archive': ['It moves to Archived, and leaves the shop, Accounts → Prices, coupons and printing houses.', 'هيتنقل للأرشيف، ويختفي من الموقع ومن الحسابات ← الأسعار والكوبونات والمطابع.'],
+  'pm.stop.archive': ['It moves to Archived, and leaves the shop, Accounts → Prices, coupons and printers & workshops.', 'هيتنقل للأرشيف، ويختفي من الموقع ومن الحسابات ← الأسعار والكوبونات والمطابع والورش.'],
   'pm.stop.customers': ['Customers who open it see "We no longer sell this product" with similar products to pick from. Saved designs offer to move to a similar product.', 'العملاء اللي يفتحوه هيشوفوا «المنتج ده مبقاش بيتباع» ومعاه منتجات شبهه يختاروا منها، والتصميمات المحفوظة هتعرض تتنقل لمنتج شبهه.'],
   'pm.stop.kept': ['Nothing is deleted: its orders, accounts, photos, prices and change log stay.', 'مفيش حاجة بتتمسح: طلباته وحساباته وصوره وأسعاره وسجل تعديلاته موجودين.'],
   'pm.stop.back': ['You can sell it again any time, with everything as it was.', 'وتقدر ترجّعه للبيع في أي وقت بكل حاجة زي ما كانت.'],
@@ -364,7 +364,7 @@ Object.assign(window.POD_STRINGS, {
 
   // Accounts, coupons, printing houses: archived products still in use there
   'pm.arch.tag': ['Archived', 'في الأرشيف'],
-  'pm.arch.houseHelp': ['You stopped selling it. It stays here while a printing house is set for it.', 'إنت وقّفت بيعه. هيفضل هنا طول ما له مطبعة.'],
+  'pm.arch.houseHelp': ['You stopped selling it. It stays here while a printer or workshop is set for it.', 'إنت وقّفت بيعه. هيفضل هنا طول ما له مطبعة أو ورشة.'],
 
   // Accounts, print queue (other admin bits)
   'acc.col.embroidery': ['Embroidery (stitching)', 'تطريز (خياطة)'],

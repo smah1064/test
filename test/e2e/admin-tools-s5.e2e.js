@@ -188,7 +188,7 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     await goTab(page, 'houses');
     await page.waitForSelector('#house-list .na-empty');
     assert.match(await page.innerText('#house-list'), /مفيش مطابع لسه/);
-    assert.match(await page.innerText('#house-list'), /ضيف أول مطبعة من زرار «إضافة مطبعة»/);
+    assert.match(await page.innerText('#house-list'), /ضيف أول واحدة من زرار «إضافة مطبعة أو ورشة»/);
     assert.strictEqual(await page.isVisible('#house-form'), false, 'the form waits behind its button');
     // Email is not set up on the test server: Management reads what to do, and the setting names as a small line.
     assert.match(await page.innerText('#houses-email-off'), /فالشغل بيتبعت بواتساب بس دلوقتي\. عشان يشتغل: اطلب من اللي ظبط الاستضافة/);
@@ -201,7 +201,7 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     assert.strictEqual(await page.isVisible('#house-add'), false);
     assert.match(await page.innerText('#house-form'), /ملاحظات\s*الفريق بس اللي بيشوفها/);
     await page.click('#house-save');
-    assert.strictEqual(await page.innerText('#house-msg'), 'اكتب اسم المطبعة الأول.');
+    assert.strictEqual(await page.innerText('#house-msg'), 'اكتب اسم المطبعة أو الورشة الأول.');
     await page.fill('#house-name', 'مطبعة النور');
     await page.fill('#house-wa', '0225551234');
     await page.click('#house-save');
@@ -235,9 +235,9 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     const groups = await page.locator('#house-map [data-house-group]').count();
     assert.ok(groups >= 8 && groups <= 11, `a row per group, not per product (${groups})`);
     assert.strictEqual(await page.locator('#house-map [data-map-product]').count(), 0, 'no product boxes until a group is opened');
-    assert.match(await page.innerText('#house-map-n'), /^٠ من \S+ منتج ليهم مطبعة$/);
+    assert.match(await page.innerText('#house-map-n'), /^٠ من \S+ منتج ليهم مطبعة أو ورشة$/);
     const apparel = page.locator('[data-house-group="apparel"]');
-    assert.match(await apparel.innerText(), /لسه من غير مطبعة/);
+    assert.match(await apparel.innerText(), /لسه من غير مطبعة أو ورشة/);
 
     await page.selectOption('[data-map-group="apparel"]', nour.id);
     await page.waitForFunction(() => /بقوا عند/.test((document.querySelector('#toast-root .toast:last-child') || {}).innerText || ''));
@@ -245,7 +245,7 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     assert.match(await toastText(page), new RegExp(`^«ملابس»: ${n.toLocaleString('ar-EG')} منتج بقوا عند .*مطبعة النور.*\\.`));
     assert.strictEqual(await page.locator('#toast-root .toast:last-child .toast-action').innerText(), 'تراجع');
     assert.match(await page.locator(`[data-house="${nour.id}"] [data-house-uses]`).innerText(), new RegExp(`بتطبع ${n.toLocaleString('ar-EG')} منتج`));
-    assert.doesNotMatch(await apparel.innerText(), /لسه من غير مطبعة/);
+    assert.doesNotMatch(await apparel.innerText(), /لسه من غير مطبعة أو ورشة/);
     assert.deepStrictEqual((await asOwner('/api/admin/houses')).groupHouses, { apparel: nour.id });
 
     // Exceptions: each product says "same as the group" until it is changed.
@@ -262,7 +262,7 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.dataset.mapProduct), 'cap', 'the keyboard stays on the box just changed');
     // A second product to no house at all.
     await page.selectOption('[data-map-product="hoodie"]', 'none');
-    await page.waitForFunction(() => /من غير مطبعة \(استثناء\)/.test((document.querySelector('#toast-root .toast:last-child') || {}).innerText || ''));
+    await page.waitForFunction(() => /من غير مطبعة أو ورشة \(استثناء\)/.test((document.querySelector('#toast-root .toast:last-child') || {}).innerText || ''));
     assert.strictEqual(await apparel.locator('[data-house-exc]').innerText(), 'استثناءين');
     assert.deepStrictEqual((await asOwner('/api/admin/houses')).productHouses, { cap: amal.id, hoodie: 'none' });
     await shot(page, 'houses-exceptions-desk-ar');
@@ -302,7 +302,7 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     await goTab(page, 'houses');
     await page.click(`[data-house-edit="${nour.id}"]`);
     assert.strictEqual(await page.inputValue('#house-name'), 'مطبعة النور');
-    assert.strictEqual(await page.innerText('#house-form-title'), 'تعديل المطبعة');
+    assert.strictEqual(await page.innerText('#house-form-title'), 'تعديل المطبعة أو الورشة');
     await page.click('#house-cancel');
 
     // Deleting asks in the page, naming the house and how many products lose it.
@@ -310,7 +310,7 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     await page.waitForSelector('dialog.ask-form[open]');
     const ask = await page.innerText('dialog.ask-form[open]');
     assert.match(ask, /حذف .*مطبعة النور.*؟/);
-    assert.match(ask, new RegExp(`${(n - 1).toLocaleString('ar-EG')} منتج مربوطين بيها هيبقوا من غير مطبعة، وهتحتاج تختار لهم مطبعة تانية\\. الحذف مالوش رجوع\\.`));
+    assert.match(ask, new RegExp(`${(n - 1).toLocaleString('ar-EG')} منتج مربوطين بيها هيبقوا من غير مطبعة أو ورشة، وهتحتاج تختار لهم مطبعة أو ورشة تانية\\. الحذف مالوش رجوع\\.`));
     await shot(page, 'houses-delete-desk-ar');
     await page.click('dialog.ask-form[open] [data-cc-ask="no"]');
     assert.strictEqual(await page.locator('#house-list .house-row').count(), 2, 'kept');
@@ -369,12 +369,12 @@ test('Printing houses: Operations changes them and reads its own line about emai
   try {
     await goTab(e.page, 'houses');
     await e.page.waitForSelector('#house-list .house-row');
-    assert.match(await e.page.innerText('#tab-houses .tl-lead'), /The printing houses we send work to, and who prints each group of products\./);
+    assert.match(await e.page.innerText('#tab-houses .tl-lead'), /The printers & workshops we send work to, and who prints each group of products\./);
     assert.match(await e.page.locator('#house-list .house-row').first().innerText(), /Sent by WhatsApp/);
-    assert.match(await e.page.locator('[data-house-group="apparel"]').innerText(), /Apparel\s*1 exception\s*\d+ products · no printing house yet/);
-    assert.match(await e.page.innerText('#house-map-n'), /^\d+ of \d+ products have a printing house$/);
+    assert.match(await e.page.locator('[data-house-group="apparel"]').innerText(), /Apparel\s*1 exception\s*\d+ products · no printer or workshop yet/);
+    assert.match(await e.page.innerText('#house-map-n'), /^\d+ of \d+ products have a printer or workshop$/);
     await e.page.click('[data-house-open="apparel"]');
-    assert.match(await e.page.innerText('[data-house-in="apparel"] > p'), /This group has no printing house yet\. You can set one for a single product here\./);
+    assert.match(await e.page.innerText('[data-house-in="apparel"] > p'), /This group has no printer or workshop yet\. You can set one for a single product here\./);
     assert.match(await e.page.locator('[data-map-product="tshirt"] option:checked').innerText(), /^Same as the group: not set$/);
     await shot(e.page, 'houses-desk-en');
     clean(e.page);

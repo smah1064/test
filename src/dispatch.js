@@ -327,7 +327,7 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     '',
     ...(isExpress(order) ? [`*${t.express(dayText(order.delivery.by, lang))}*`, ''] : []),
     ...(wantsSample(item) ? [`*${t.sample}*`, ''] : []),
-    // The day agreed with the printing house («عند الموردين»: typed when sending, Management 30 Nov).
+    // The day agreed with the printing house («عند المطابع والورش»: typed when sending, Management 30 Nov).
     ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `*${k}:* ${v}`),
     ...(note ? ['', `*${t.note}:* ${note}`] : []),

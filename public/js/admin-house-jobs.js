@@ -1,4 +1,4 @@
-/* «عند الموردين» (placeholder: the screen is being built). */
+/* «عند المطابع والورش» (placeholder: the screen is being built). */
 window.AdminHouseJobs = (() => {
   'use strict';
   const noop = () => {};

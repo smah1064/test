@@ -69,7 +69,7 @@ test('a job sent with its agreed day and «محتاج عينة»: the steps, the
   const url = (p) => `/api/admin/items/${itemId}/${p}`;
 
   // A day that isn't one: refused, nothing sent.
-  assert.strictEqual((await admin(url('send'), 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: '2026-02-30' })).json.error, 'اختار اليوم اللي المورد اتفق إنها تبقى جاهزة فيه.');
+  assert.strictEqual((await admin(url('send'), 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: '2026-02-30' })).json.error, 'اختار اليوم اللي المطبعة أو الورشة اتفقت إن الشغلانة تبقى جاهزة فيه.');
   const due = day(3);
   const sent = await admin(url('send'), 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due, needsSample: true });
   assert.strictEqual(sent.status, 200, sent.text);

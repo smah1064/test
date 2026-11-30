@@ -606,7 +606,7 @@ const REFUSED_AREAS = {
   accounts: ['Accounts', 'الحسابات'], activity: ['the Activity log', 'سجل النشاط'], approvals: ['Approvals', 'الموافقات'],
   backups: ['the backups', 'النسخ الاحتياطي'], catalog: ['Products', 'المنتجات'], coupons: ['Coupons', 'الكوبونات'],
   customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
-  files: ['the print files', 'ملفات الطباعة'], houses: ['the printing houses', 'المطابع'], library: ['Ready designs', 'التصميمات الجاهزة'],
+  files: ['the print files', 'ملفات الطباعة'], houses: ['the printers & workshops', 'المطابع والورش'], library: ['Ready designs', 'التصميمات الجاهزة'],
   notifications: ['the notifications', 'الإشعارات'], orders: ['All orders', 'كل الطلبات'], 'pay-settings': ['the payment settings', 'إعدادات الدفع'],
   'photo-products': ['the product photos', 'صور المنتجات'], preview: ['the preview links', 'روابط المعاينة'], pricing: ['the prices', 'الأسعار'],
   queue: ['the print queue', 'قائمة الطباعة'], review: ['Review', 'المراجعة'], staff: ['the team', 'الفريق'], takedowns: ['the rights reports', 'بلاغات الحقوق'],
@@ -6220,7 +6220,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
   });
 
-  // ---------- «عند الموردين»: jobs at printing houses and workshops (Management's design, 30 Nov) ----------
+  // ---------- «عند المطابع والورش»: jobs at printing houses and workshops (Management's design, 30 Nov) ----------
   // Moved by hand by the team after talking to the house: sent → the house has it → working → ready → back with us.
   // The day agreed with the house is typed when sending (never filled in by itself); a job marked «محتاج عينة» waits
   // for a photo of its first piece, checked by the team, before it can be marked working, ready or back.
@@ -6327,7 +6327,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** Whole days from one calendar day to another (YYYY-MM-DD). */
   const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
   /**
-   * The «عند الموردين» screen: every job at a printing house or workshop (and back, waiting for its check), the late
+   * The «عند المطابع والورش» screen: every job at a printing house or workshop (and back, waiting for its check), the late
    * ones first, and each house's record: on time, days on average, jobs made again this month, what we owe it.
    * Costs (`cost`, `owed`) are amounts: people who don't see amounts get the rest.
    */
@@ -7088,7 +7088,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (typeof b.houseId === 'string') {
       const h = (store.db.printHouses || []).find((x) => x.id === b.houseId);
       if (h) bits.push(typed(h.name));
-      else if (b.houseId === 'none' && /\/product-houses\b/.test(req.originalUrl)) bits.push({ en: 'no printing house', ar: 'من غير مطبعة' });
+      else if (b.houseId === 'none' && /\/product-houses\b/.test(req.originalUrl)) bits.push({ en: 'no printer or workshop', ar: 'من غير مطبعة أو ورشة' });
     }
     // (A printing house for a group of products: which group.)
     if (/\/group-houses\b/.test(req.originalUrl) && typeof b.category === 'string') {
@@ -9310,7 +9310,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         toMake: items.filter((x) => x.it.status === 'queued' && !x.unpaid).length,
         printing: items.filter((x) => x.it.status === 'printing' && !x.unpaid).length,
         houseBack: items.filter((x) => x.it.house && x.it.house.state === 'back').length,
-        // («عند الموردين»: past the day agreed with the printing house, and not ready yet.)
+        // («عند المطابع والورش»: past the day agreed with the printing house, and not ready yet.)
         houseLate: items.filter((x) => x.it.house && x.it.house.state === 'away' && x.it.house.step !== 'ready' && x.it.house.due && x.it.house.due < finToday()).length,
         // "Gather and ship" orders still waiting for an item (something finished, not all, nothing shipped).
         waitingItem: live.filter((o) => !(o.shipment && o.shipment.shippedAt) && o.items.some((x) => x.status === 'printed') && !o.items.every((x) => x.status === 'printed') && !o.items.some((x) => x.status === 'shipped')).length,
@@ -9633,7 +9633,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     if (first) sendShipped(cur.order, req);
     if (againOut) sendAgainShipped(cur.order, cur.item, req);
-    if (redone) res.locals.summary = enAr(`Printing house ${redone.houseName || ''}: redo #${cur.order.number} · ${(cur.item.productName && cur.item.productName.en) || ''}: ${redone.reason}`, `المطبعة ${redone.houseName || ''}: يتعاد #${cur.order.number}، ${(cur.item.productName && cur.item.productName.ar) || ''}: ${redone.reason}`);
+    if (redone) res.locals.summary = enAr(`Printer or workshop ${redone.houseName || ''}: redo #${cur.order.number} · ${(cur.item.productName && cur.item.productName.en) || ''}: ${redone.reason}`, `المطبعة/الورشة ${redone.houseName || ''}: يتعاد #${cur.order.number}، ${(cur.item.productName && cur.item.productName.ar) || ''}: ${redone.reason}`);
     const o = cur.order;
     const done = o.items.filter((x) => x.status === 'printed' || x.status === 'shipped').length;
     // "Finished": where it goes and how far the order is (said with the way back. QA #42).
@@ -11097,7 +11097,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/admin/items/:itemId/send', requireAdmin, express.json(), async (req, res, next) => {
     try {
       const { houseId, channel, formats, note } = req.body || {};
-      // («عند الموردين», Management 30 Nov:) the day agreed with the printing house, typed each time, and whether a
+      // («عند المطابع والورش», Management 30 Nov:) the day agreed with the printing house, typed each time, and whether a
       // photo of the first piece is wanted before the rest is made.
       const due = req.body && req.body.due ? houseDueOf(req.body.due) : null;
       const needsSample = Boolean(req.body && req.body.needsSample);

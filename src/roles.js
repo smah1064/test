@@ -122,28 +122,28 @@ const ROUTES = {
   'PATCH /api/admin/items/:itemId': { perm: 'production', label: L('Job status', 'حالة الشغل') },
   'GET /api/admin/files/:designId/:side': { perm: 'files' },
   'GET /api/admin/lanterns/:productId/workshop-pack.zip': { perm: 'files' },
-  'POST /api/admin/items/:itemId/send': { perm: 'production', label: L('Sent a job to a printing house', 'بعت شغل لمطبعة') },
+  'POST /api/admin/items/:itemId/send': { perm: 'production', label: L('Sent a job to a printer or workshop', 'بعت شغل لمطبعة أو ورشة') },
   // Shelves and printing houses (owner's design, QA #42).
-  'POST /api/admin/items/:itemId/house-back': { perm: 'production', label: L('A job came back from the printing house', 'شغل رجع من المطبعة') },
-  // «عند الموردين»: jobs at printing houses and workshops (Management's design, 30 Nov).
+  'POST /api/admin/items/:itemId/house-back': { perm: 'production', label: L('A job came back from the printer or workshop', 'شغل رجع من المطبعة/الورشة') },
+  // «عند المطابع والورش»: jobs at printing houses and workshops (Management's design, 30 Nov).
   'GET /api/admin/house-jobs': { perm: 'orders.view' }, // (Finance reads it too, with the costs)
-  'POST /api/admin/items/:itemId/house-step': { perm: 'production', limit: '1kb', label: L('Step of a job at a printing house', 'مرحلة شغل عند المورد') },
-  'POST /api/admin/items/:itemId/house-plan': { perm: 'production', limit: '1kb', label: L('Ready date or sample of a job at a printing house', 'معاد أو عينة شغل عند المورد') },
-  'POST /api/admin/items/:itemId/house-note': { perm: 'production', limit: '4kb', label: L('Note on a job at a printing house', 'ملاحظة على شغل عند المورد') },
-  'POST /api/admin/items/:itemId/house-sample': { perm: 'production', noBody: true, label: L('Sample photo from a printing house', 'صورة عينة من المورد') },
+  'POST /api/admin/items/:itemId/house-step': { perm: 'production', limit: '1kb', label: L('Step of a job at a printer or workshop', 'مرحلة شغل عند المطبعة/الورشة') },
+  'POST /api/admin/items/:itemId/house-plan': { perm: 'production', limit: '1kb', label: L('Ready date or sample of a job at a printer or workshop', 'معاد أو عينة شغل عند المطبعة/الورشة') },
+  'POST /api/admin/items/:itemId/house-note': { perm: 'production', limit: '4kb', label: L('Note on a job at a printer or workshop', 'ملاحظة على شغل عند المطبعة/الورشة') },
+  'POST /api/admin/items/:itemId/house-sample': { perm: 'production', noBody: true, label: L('Sample photo from a printer or workshop', 'صورة عينة من المطبعة/الورشة') },
   'GET /api/admin/items/:itemId/house-sample/:n': { perm: 'orders.view' },
-  'POST /api/admin/items/:itemId/house-sample-check': { perm: 'production', limit: '4kb', label: L('Checked a sample from a printing house', 'فحص عينة من المورد') },
+  'POST /api/admin/items/:itemId/house-sample-check': { perm: 'production', limit: '4kb', label: L('Checked a sample from a printer or workshop', 'فحص عينة من المطبعة/الورشة') },
   'POST /api/admin/orders/:orderId/shelf-emptied': { perm: 'production', label: L('Emptied a cancelled order\'s shelf', 'فضّى رف طلب ملغي') },
   'GET /api/admin/shelves': { perm: 'orders.view' },
   'PUT /api/admin/shelves': { perm: 'owner-only', limit: '1kb', label: L('Number of shelves', 'عدد الرفوف') },
   'GET /api/admin/dtf-items': { perm: 'production' },
   'POST /api/admin/dtf-film': { perm: 'production', label: L('Made a DTF film sheet', 'عمل شيت DTF') },
   'GET /api/admin/houses': { perm: 'houses.view' },
-  'POST /api/admin/houses': { perm: 'houses.edit', label: L('Added a printing house', 'أضاف مطبعة') },
-  'PUT /api/admin/houses/:id': { perm: 'houses.edit', label: L('Changed a printing house', 'عدّل مطبعة') },
-  'DELETE /api/admin/houses/:id': { perm: 'houses.edit', label: L('Removed a printing house', 'شال مطبعة') },
-  'PUT /api/admin/product-houses': { perm: 'houses.edit', label: L('Printing house for a product', 'مطبعة لمنتج') },
-  'PUT /api/admin/group-houses': { perm: 'houses.edit', label: L('Printing house for a group of products', 'مطبعة لمجموعة منتجات') },
+  'POST /api/admin/houses': { perm: 'houses.edit', label: L('Added a printer or workshop', 'أضاف مطبعة/ورشة') },
+  'PUT /api/admin/houses/:id': { perm: 'houses.edit', label: L('Changed a printer or workshop', 'عدّل مطبعة/ورشة') },
+  'DELETE /api/admin/houses/:id': { perm: 'houses.edit', label: L('Removed a printer or workshop', 'شال مطبعة/ورشة') },
+  'PUT /api/admin/product-houses': { perm: 'houses.edit', label: L('Printer or workshop for a product', 'مطبعة/ورشة لمنتج') },
+  'PUT /api/admin/group-houses': { perm: 'houses.edit', label: L('Printer or workshop for a group of products', 'مطبعة/ورشة لمجموعة منتجات') },
   'GET /api/admin/customers': { perm: 'customers.view' },
   'POST /api/admin/customers/:id/reset-link': { perm: 'customers.contact', label: L('Password link for a customer', 'لينك كلمة سر لعميل') },
   'GET /api/admin/takedowns': { perm: 'rights' },
@@ -247,8 +247,8 @@ const ROUTES = {
   'PUT /api/admin/recipes/:productId': { perm: 'payables', limit: '8kb', label: L('A product\'s recipe', 'خامات منتج') },
   'POST /api/admin/stock/count': { perm: 'stock', limit: '2kb', label: L('Stock count', 'جرد خامة') },
   'POST /api/admin/stock/waste': { perm: 'stock', limit: '2kb', label: L('Waste', 'هالك') },
-  'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printing house price list', 'قايمة أسعار مطبعة') },
-  'PATCH /api/admin/job-charges/:id': { perm: 'payables', approve: true, limit: '2kb', label: L('A job\'s cost at a printing house', 'تكلفة شغل في مطبعة') },
+  'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printer or workshop price list', 'قايمة أسعار مطبعة/ورشة') },
+  'PATCH /api/admin/job-charges/:id': { perm: 'payables', approve: true, limit: '2kb', label: L('A job\'s cost at a printer or workshop', 'تكلفة شغل في مطبعة/ورشة') },
   'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },
 
   // The owner's own
@@ -282,7 +282,7 @@ const MONEY_KEYS = new Set([
   'extraSidePrice', 'surcharge', 'packPrice', 'spent', 'profit', 'revenue', 'margin', 'shippingWaived', 'refunded',
   'coupon', // (its code often names the amount: SAVE10)
   'shotRead', // (what a customer's transfer screenshot says: the amounts in it)
-  'owed', // (what we owe a printing house, on «عند الموردين»)
+  'owed', // (what we owe a printer or workshop, on «عند المطابع والورش»)
 ]);
 /**
  * A copy without amounts: money keys dropped at any depth ('shipping' only when it is a number).

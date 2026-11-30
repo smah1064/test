@@ -98,7 +98,7 @@ test('Management (Arabic, computer): a supplier, a bill paid in part, a payment,
   const { ctx, page } = await signIn('owner', { lang: 'ar', width: 1366 });
   await goTab(page, 'parties');
   await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
-  assert.strictEqual(await page.textContent('#dash-title'), 'الموردين والمطابع');
+  assert.strictEqual(await page.textContent('#dash-title'), 'الموردين والمطابع والورش');
   const house = await page.$$eval('#tab-parties .fin-party', (rows) => rows.map((r) => r.querySelector('.fin-name').textContent));
   assert.deepStrictEqual(house, ['مطبعة النور'], 'a printing house is an account by itself');
 

@@ -101,11 +101,11 @@ test('a group\'s house reaches every product in it; one product can be set apart
     await json(await s.admin('PUT', '/api/admin/product-houses', { productId: 'tshirt', houseId: 'none' }));
     const log = (await json(await s.admin('GET', '/api/admin/activity'))).entries;
     const group = log.find((e) => e.path === '/api/admin/group-houses' && e.body.houseId === nour.id);
-    assert.strictEqual(group.summary.en, 'Printing house for a group of products: Apparel, Al Nour');
-    assert.match(group.summary.ar, /مطبعة لمجموعة منتجات: ملابس/);
+    assert.strictEqual(group.summary.en, 'Printer or workshop for a group of products: Apparel, Al Nour');
+    assert.match(group.summary.ar, /مطبعة\/ورشة لمجموعة منتجات: ملابس/);
     const one = log.find((e) => e.path === '/api/admin/product-houses' && e.body.houseId === 'none');
-    assert.match(one.summary.en, /Classic T-Shirt.*no printing house/);
-    assert.match(one.summary.ar, /من غير مطبعة/);
+    assert.match(one.summary.en, /Classic T-Shirt.*no printer or workshop/);
+    assert.match(one.summary.ar, /من غير مطبعة أو ورشة/);
   } finally {
     s.close();
   }

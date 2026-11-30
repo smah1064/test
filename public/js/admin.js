@@ -1033,7 +1033,7 @@
     const ch = (key, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${item.id}" value="${key}" data-send-channel="${item.id}" ${st.channel === key ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(key === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(key === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
     const emailOff = st.channel === 'email' && !housesData.email;
     // A job still to be made goes with the day agreed with the house (typed each time, never filled in by itself:
-    // Management, 30 Nov); a finished one sent again for its files doesn't go to «عند الموردين».
+    // Management, 30 Nov); a finished one sent again for its files doesn't go to «عند المطابع والورش».
     const dueAsked = !['printed', 'shipped'].includes(item.status);
     return `
       <div class="send-panel" data-send-panel="${item.id}">
@@ -1392,7 +1392,7 @@
     if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span></div>`;
     const d = daysSince(h.at);
     // (As approved, QA #68: the days out as a tag, and one line «مطبعة النور، اتبعت ٢٦ نوفمبر».)
-    // («عند الموردين»: where it is there, the agreed day, late, waiting for its sample; the screen has the rest.)
+    // («عند المطابع والورش»: where it is there, the agreed day, late, waiting for its sample; the screen has the rest.)
     const step = h.step && h.step !== 'sent' ? ` <span class="pill house-step">${esc(t(`house.step.${h.step}`))}</span>` : '';
     const late = h.due && h.step !== 'ready' && h.due < ymd(new Date());
     const due = h.due ? ` <span class="pill ${late ? 'late-pill' : 'house-due'}">${esc(t(late ? 'house.lateBy' : 'house.dueOn', { date: day(h.due) }))}</span>` : '';
@@ -2839,7 +2839,7 @@
     if (tab !== 'rights' && can('rights')) AdminRights.count().catch(() => {});
     // «مشاكل العملاء»'s badge: every open report (its own screen counts them while it is open).
     if (tab !== 'problems' && window.AdminProblems && AdminRoles.tabAllowed(access, 'problems')) AdminProblems.count().catch(() => {});
-    // «عند الموردين»'s badge: the jobs late at a printing house (its own screen counts them while it is open).
+    // «عند المطابع والورش»'s badge: the jobs late at a printing house (its own screen counts them while it is open).
     if (tab !== 'housejobs' && window.AdminHouseJobs && AdminRoles.tabAllowed(access, 'housejobs')) AdminHouseJobs.count().catch(() => {});
   }
 

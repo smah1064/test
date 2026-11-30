@@ -102,14 +102,14 @@ test('customer messages are in Egyptian Arabic, not formal Arabic', () => {
 test('server messages to shoppers are in Egyptian Arabic too, with Arabic digits in their own words', () => {
   const { MESSAGES, format } = require('../src/i18n');
   assert.strictEqual(MESSAGES.enhanceBad.ar, 'معرفناش نحسّن الصورة دي.');
-  assert.strictEqual(MESSAGES.houseMany.ar, 'تقدر تحفظ لحد ٥٠ مطبعة بس');
+  assert.strictEqual(MESSAGES.houseMany.ar, 'تقدر تحفظ لحد ٥٠ مطبعة وورشة بس');
   assert.strictEqual(MESSAGES.houseEmailFailed.ar, 'معرفناش نبعت الإيميل. جرّب تاني أو ابعت على واتساب.');
   const FORMAL = /هل تريد|سيتم|تعذّر|تعذر|يمكنك|لم يتم|لم نتمكن|لا يمكن|يجب أن|ليس |لا يوجد|حدث خطأ|الآن|حاليًا|غدًا|أحد التصميمات/;
   const shopper = ['unknownColor', 'unknownSize', 'sidesRequired', 'designAtLeastOne', 'sideEmpty', 'notPng', 'badPng', 'aiOff', 'aiKey', 'aiBusy', 'aiFailed', 'aiRefused', 'aiLimit',
     'enhanceBad', 'artworkBad', 'artworkEmpty', 'tooFast', 'shareNotFound', 'badPhone', 'duplicateDesign', 'designGone', 'designOrdered', 'proofNotFound', 'proofDone', 'serverError', 'houseMany', 'houseEmailFailed'];
   for (const k of shopper) assert.doesNotMatch(MESSAGES[k].ar, FORMAL, k);
-  assert.strictEqual(format('houseMany', {}, 'ar'), 'تقدر تحفظ لحد ٥٠ مطبعة بس');
-  assert.strictEqual(format('houseMany', {}, 'en'), 'You can save up to 50 printing houses');
+  assert.strictEqual(format('houseMany', {}, 'ar'), 'تقدر تحفظ لحد ٥٠ مطبعة وورشة بس');
+  assert.strictEqual(format('houseMany', {}, 'en'), 'You can save up to 50 printers & workshops');
 });
 
 // ---------- 3. Counted words, not "(s)" ----------

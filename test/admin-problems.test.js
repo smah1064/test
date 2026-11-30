@@ -396,14 +396,14 @@ test('Today: only the cards with something are shown; the quiet ones fold into o
   assert.doesNotMatch(grid, /na-need zero/);
   // The line: a button, folded, with how many and their names.
   const line = html.match(/<button type="button" class="na-allgood" data-quiet-toggle aria-expanded="false" aria-controls="na-quiet">[\s\S]*?<\/button>/)[0];
-  assert.match(line, /<span class="ok" aria-hidden="true">✓<\/span><span class="txt"><b>كل ده تمام دلوقتي \(٥\)<\/b><small>طلبات متأخرة · تحويلات مستنية مراجعة · موردين ومطابع ليهم فواتير فات ميعادها · شغل من غير سعر · خامات قربت تخلص<\/small><\/span>/);
+  assert.match(line, /<span class="ok" aria-hidden="true">✓<\/span><span class="txt"><b>كل ده تمام دلوقتي \(٥\)<\/b><small>طلبات متأخرة · تحويلات مستنية مراجعة · موردين ومطابع وورش ليهم فواتير فات ميعادها · شغل من غير سعر · خامات قربت تخلص<\/small><\/span>/);
   // Under it, folded: the same cards as the zero cards were (not buttons, «مفيش حاجة دلوقتي»).
   const quiet = html.slice(html.indexOf('<div class="na-needs na-quiet" id="na-quiet" data-quiet hidden>'));
   assert.ok(html.includes('<div class="na-needs na-quiet" id="na-quiet" data-quiet hidden>'));
   assert.deepStrictEqual([...quiet.matchAll(/<div class="na-need zero" data-need="(\w+)"><span class="n" aria-hidden="true">✓<\/span><b>[^<]+<\/b><small>مفيش حاجة دلوقتي<\/small><\/div>/g)].map((m) => m[1]), ['late', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock']);
   // English, Operations.
   const ops = today({ counts: { toMake: 7, review: 2, late: 1, ready: 1, houseBack: 0, waitingItem: 0, lowStock: 0 } }, ['operations'], undefined, 'en');
-  assert.match(ops, /<b>All clear right now \(3\)<\/b><small>Back from a printing house: to check · Orders waiting for an item · Materials running low<\/small>/);
+  assert.match(ops, /<b>All clear right now \(3\)<\/b><small>Back from a printer or workshop: to check · Orders waiting for an item · Materials running low<\/small>/);
   // A quiet card with something again: back among the others, out of the line.
   const back = today({ counts: { ...counts, transfers: 2 } }, ['owner']);
   assert.match(back.slice(0, back.indexOf('class="na-allgood"')), /<button type="button" class="na-need urgent[^"]*" data-need="transfers"/);

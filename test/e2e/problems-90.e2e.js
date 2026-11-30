@@ -437,7 +437,7 @@ test('Operations (Arabic, phone): the quiet cards in one line of two lines at mo
   assert.ok(t.quiet.length >= 3 && t.quiet.every((n) => n.zero && !n.shown), JSON.stringify(t.quiet));
   assert.strictEqual(t.line.title, `كل ده تمام دلوقتي (${arNum(t.quiet.length)})`);
   assert.strictEqual(t.line.names, t.quiet.map((n) => n.title).join(' · '));
-  assert.match(t.line.names, /راجعة من المطبعة: محتاجة فحص/);
+  assert.match(t.line.names, /راجعة من المطبعة\/الورشة: محتاجة فحص/);
   assert.ok(t.line.h >= 44, `at least 44 px to tap: ${t.line.h}`);
   assert.ok(t.line.w <= 360 - 16 && Math.abs(t.line.w - t.line.gridW) < 2, `as wide as the cards, inside the window: ${t.line.w}`);
   assert.ok(t.line.namesH <= t.line.lineH * 2 + 2, `the names on two lines at most: ${t.line.namesH} of ${t.line.lineH}`);
