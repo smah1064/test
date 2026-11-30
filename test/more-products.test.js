@@ -43,7 +43,11 @@ test('the editor: the button under Add to cart, its words and scripts', () => {
   const html = read('editor.html');
   const foot = html.slice(html.indexOf('<div class="panel-foot"'), html.indexOf('<div class="panel-foot"') + 4000);
   assert.ok(foot.indexOf('id="mp-entry"') > foot.indexOf('id="add-to-cart"'), 'under Add to cart, in the panel foot');
-  assert.match(foot, /<button class="btn btn-block mp-entry" id="mp-entry" type="button" hidden>/);
+  assert.match(foot, /<button class="btn btn-block mp-entry" id="mp-entry" type="button" data-toast-clear data-i18n-aria="mp\.entry" hidden>/);
+  // (Its full name on a computer; on phones a floating «منتجات تانية» over the design, the icon alone under 400 px.)
+  assert.match(foot, /<span class="mp-long" data-i18n="mp\.entry"><\/span><span class="mp-short" data-i18n="mp\.entryShort"><\/span><\/button>/);
+  const css = fs.readFileSync(path.join(__dirname, '../public/css/more-products.css'), 'utf8');
+  assert.match(css, /@media \(max-width: 820px\) \{[^]*?\.panel-foot \.mp-entry \{ position: absolute;/);
   assert.match(html, /<script src="\/js\/i18n\.js"><\/script>\s*<script src="\/js\/i18n-more-products\.js"><\/script>/);
   assert.match(html, /<script src="\/js\/editor\.js"><\/script>\s*<script src="\/js\/more-products\.js"><\/script>/);
   assert.match(html, /href="\/css\/more-products\.css"/);
