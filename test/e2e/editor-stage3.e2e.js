@@ -27,7 +27,8 @@ const layout = (page) => page.evaluate(() => {
   const cv = c.upperCanvasEl.getBoundingClientRect();
   const st = document.getElementById('stage').getBoundingClientRect();
   const R = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
-  const pills = ['side-tabs', 'check-chip', 'undo', 'redo', 'preview-open'].map((id) => ({ id, ...R(document.getElementById(id)) }));
+  // (mp-entry: «نفس التصميم على منتجات تانية», floating with the others on phones since #73.)
+  const pills = ['side-tabs', 'check-chip', 'undo', 'redo', 'preview-open', 'mp-entry'].filter((id) => { const e = document.getElementById(id); return e && !e.hidden && e.offsetParent !== null; }).map((id) => ({ id, ...R(document.getElementById(id)) }));
   return { print: { l: cv.left + a.x * vt[0] + vt[4], t: cv.top + a.y * vt[3] + vt[5], w: a.w * vt[0], h: a.h * vt[3] }, stage: R(document.getElementById('stage')), stageTop: st.top, pills };
 });
 const overlaps = (p, q) => p.l < q.r - 0.5 && q.l < p.r - 0.5 && p.t < q.b - 0.5 && q.t < p.b - 0.5;

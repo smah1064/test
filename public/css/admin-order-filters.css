@@ -62,5 +62,4 @@
   .of-chips { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-bottom: 4px; }
   .of-chips::-webkit-scrollbar { display: none; }
   .of-chips .chip { flex: none; min-height: 44px; }
-  table.orders td.notify-none { display: none; }
 }

@@ -718,6 +718,38 @@
   }
 
   // ---------- UI ----------
+  /**
+   * A question asked in the page, never the browser's own box (site rule): resolves true for `yes`; false for `no`,
+   * Escape or a tap outside. The keyboard goes back where it was.
+   */
+  function ask({ title = '', text = '', yes = '', no = '', danger = false } = {}) {
+    return new Promise((resolve) => {
+      const back = document.activeElement;
+      const d = document.createElement('dialog');
+      d.className = 'pod-ask';
+      d.setAttribute('aria-labelledby', 'pod-ask-h');
+      d.innerHTML = `${title ? `<h2 id="pod-ask-h">${esc(title)}</h2>` : ''}<p${title ? '' : ' id="pod-ask-h"'} dir="auto">${esc(text)}</p>`
+        + `<div class="pod-ask-btns"><button type="button" class="btn ${danger ? 'btn-dark' : 'btn-primary'}" data-ask-yes>${esc(yes || t('ask.yes'))}</button>`
+        + `<button type="button" class="btn" data-ask-no>${esc(no || t('ask.no'))}</button></div>`;
+      let done = false;
+      const end = (answer) => {
+        if (done) return;
+        done = true;
+        try { d.close(); } catch (e) { /* already closed */ }
+        d.remove();
+        if (back && back.isConnected && typeof back.focus === 'function') back.focus({ preventScroll: true });
+        resolve(answer);
+      };
+      d.querySelector('[data-ask-yes]').addEventListener('click', () => end(true));
+      d.querySelector('[data-ask-no]').addEventListener('click', () => end(false));
+      d.addEventListener('cancel', (e) => { e.preventDefault(); end(false); });
+      d.addEventListener('click', (e) => { if (e.target === d) end(false); }); // (the backdrop)
+      document.body.appendChild(d);
+      d.showModal();
+      d.querySelector('[data-ask-no]').focus();
+    });
+  }
+
   function toast(message, type, action) {
     let root = document.getElementById('toast-root');
     if (!root) {
@@ -1515,7 +1547,7 @@
     loadCatalog, assetId, canPick, firstPick, comboOut, comboFew, sizeOk, colorOk, productPicture, thumbFallback, fillMockup, mockupUrl, svgDataUrl, luminance,
     money, date, day, num, orderNo, plural, pluralForm, packCopies, packWord, captcha, fromPrice, sizeNote, firstName,
     productState, backOnDay, backText, similarProducts, similarHref, similarLabel, productHref, showUnavailable,
-    getCart, setCart, getSaved, setSaved, moveItem, designFor, putFile, updateCartBadge, toast, esc, api, drafts, forgetPersonal,
+    getCart, setCart, getSaved, setSaved, moveItem, designFor, putFile, updateCartBadge, toast, ask, esc, api, drafts, forgetPersonal,
     sizedArea, placedArea, sizeView, canvasEdges, drawPattern, wrapOffsets, fabricCm,
     orderKey, orderHeaders, orderPath, payment,
   };

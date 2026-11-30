@@ -85,6 +85,11 @@ test('each role reaches its own screens only (403, not signed out)', async () =>
   assert.strictEqual(await can(fin.token, '/api/admin/orders'), 200);
   assert.strictEqual(await can(fin.token, '/api/admin/catalog'), 403);
   assert.strictEqual(await can(fin.token, '/api/admin/houses'), 403);
+  // Customer accounts and their credit, to read (owner's decision 6, 29 Nov 2026: #67); changing credit stays Management's.
+  assert.strictEqual(await can(fin.token, '/api/admin/customers'), 200);
+  assert.strictEqual(await can(fin.token, '/api/admin/wallets/01012345678'), 200);
+  assert.strictEqual((await call('/api/admin/wallets/01012345678', 'POST', { amount: 10, note: 'x' }, fin.token)).status, 403);
+  assert.strictEqual((await call('/api/admin/customers/nobody/reset-link', 'POST', {}, fin.token)).status, 403);
   assert.strictEqual(await can(ops.token, '/api/admin/orders'), 200);
   assert.strictEqual(await can(ops.token, '/api/admin/queue'), 200);
   assert.strictEqual(await can(ops.token, '/api/admin/houses'), 200);

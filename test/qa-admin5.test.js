@@ -225,35 +225,44 @@ test('admin number boxes: none left as type="number", Accounts reads any digits 
   assert.strictEqual(numProblem(box('١٥ج', '0')), 'num.bad');
   assert.ok(S['num.empty'][0] && S['num.empty'][1] && !/محل/.test(S['num.empty'][1]));
 
-  // The real cost and real shipping boxes of an order, and every price & cost box: number boxes.
+  // The real cost and real shipping boxes of an order, and every price & cost box: number boxes. (Accounts has its
+  // own file since stage 3 of the redesign, #67.)
+  const ACC = read('js/admin-accounts.js');
+  assert.doesNotMatch(ACC, /type="number"/);
   for (const attr of ['data-acc-item-cost', 'data-acc-ship']) {
-    const tag = ADMIN.match(new RegExp(`<input [^>]*${attr}=[^>]*>`))[0];
+    const tag = ACC.match(new RegExp(`<input [^>]*${attr}=[^>]*>`))[0];
     assert.match(tag, /type="text" inputmode="decimal" autocomplete="off" data-num data-min="0"/, attr);
     assert.doesNotMatch(tag, /data-need/, `${attr}: empty means "use the estimate"`);
   }
-  const field = ADMIN.match(/const field = \(pid, key, value, extra = ''\) => `[^\n]+`;/)[0];
+  const field = ACC.match(/const field = \(pid, key, value, label\) => `[^\n]+`;/)[0];
   assert.match(field, /type="text" inputmode="decimal" autocomplete="off" data-num data-need data-min="\$\{priceMin\(key\)\}"/);
   assert.match(field, /value="\$\{esc\(String\(value\)\)\}"/);
   // A real cost: checked before saving (a wrong one is not sent, so the saved cost stays), read with numValue.
-  const change = ADMIN.slice(ADMIN.indexOf('const itemId = el.dataset.accItemCost;'), ADMIN.indexOf("$('acc-ship-save')"));
-  assert.ok(change.indexOf('if (!checkNum(el)) {') > 0 && change.indexOf('if (!checkNum(el)) {') < change.indexOf('await adminApi'));
+  const change = ACC.slice(ACC.indexOf('async function saveRealCost(el) {'), ACC.indexOf('// ==================== 2. Prices and costs'));
+  assert.ok(change.indexOf('if (!H.checkNum(el)) {') > 0 && change.indexOf('if (!H.checkNum(el)) {') < change.indexOf('await H.api'));
   assert.doesNotMatch(change, /el\.value === '' \? null : Number\(el\.value\)/);
-  // The shop's shipping cost: an empty box is a message, not 0 and "Saved".
+  // The shop's shipping cost (the courier's, in Prices and costs now): an empty box is a message, not 0 and "Saved".
   assert.match(read('admin.html'), /id="acc-ship-cost" data-num data-need data-min="0"/);
-  assert.doesNotMatch(ADMIN, /numValue\(\$\('acc-ship-cost'\)\) \|\| 0/);
+  assert.doesNotMatch(ACC, /numValue\(\$\('acc-ship-cost'\)\) \|\| 0/);
+  assert.match(ACC, /if \(!H\.checkNum\(el\)\) \{ el\.reportValidity\(\); return 'error'; \}/);
   // The prices table keeps what is typed; an empty box is not 0.
-  assert.doesNotMatch(ADMIN, /el\.value === '' \? 0 : Number\(el\.value\)/);
-  assert.match(ADMIN, /\(acc\.edits\[pid\] \|\|= \{\}\)\[el\.dataset\.key\] = el\.value;/);
-  const priceNum = grab(ADMIN, /const priceNum = \(raw\) => \{[\s\S]*?\n  \};/, 'priceNum', ctx);
+  assert.doesNotMatch(ACC, /el\.value === '' \? 0 : Number\(el\.value\)/);
+  assert.match(ACC, /\(acc\.edits\[pid\] \|\|= \{\}\)\[el\.dataset\.key\] = el\.value;/);
+  const win = {};
+  vm.runInNewContext(ACC, { window: win, Intl, Date, Math, Number, String, Object, Array, JSON, Set, Map });
+  const { priceNum, unitProfit } = win.AdminAccounts.helpers;
   assert.strictEqual(priceNum('١٢٠٫٥'), 120.5);
   assert.strictEqual(priceNum(' ١٬٢٠٠ '), 1200);
   assert.strictEqual(priceNum('-٢٠'), -20);
   assert.strictEqual(priceNum(''), '');
   assert.ok(Number.isNaN(priceNum('abc')));
   assert.strictEqual(priceNum(75), 75);
-  // Saving a row checks every typed box first; no profit is shown while one is empty.
-  assert.match(ADMIN, /const bad = Object\.keys\(ed\)\.find\(\(k\) => priceProblem\(k, ed\[k\]\)\);\s*if \(bad\) return void showPriceProblem\(p\.id, bad, priceProblem\(bad, ed\[bad\]\)\);/);
-  assert.match(ADMIN, /const known = parts\.every\(Number\.isFinite\);/);
+  // Saving checks every typed box first; no profit is shown while one is empty.
+  assert.match(ACC, /const bad = Object\.keys\(ed\)\.find\(\(k\) => priceProblem\(k, ed\[k\]\)\);\s*if \(bad\) return \{ bad, msg: priceProblem\(bad, ed\[bad\]\) \};/);
+  assert.match(ACC, /if \(problem\) showPriceProblem\(problem\.pid, problem\.bad, problem\.msg\);/);
+  const mug = { basePrice: 250, refSize: 'a', sizes: [{ id: 'a', surcharge: 0, costExtra: 0 }], costs: { blank: 60, printFirst: 25, other: 5 } };
+  assert.strictEqual(unitProfit(mug, { blank: '' }).known, false, 'an emptied box is not 0');
+  assert.strictEqual(unitProfit(mug, { blank: '٧٠' }).profit, 150);
 });
 
 // ---------- Rights requests ----------

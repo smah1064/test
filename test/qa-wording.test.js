@@ -221,6 +221,9 @@ test('admin number boxes take Arabic and Persian digits and the Arabic decimal s
   assert.strictEqual(run.numProblem(box('٠', '0.01')), 'num.above0');
   assert.strictEqual(run.numProblem(box('٢٫٥', '1', true)), 'num.whole');
   assert.strictEqual(run.numProblem(box('abc', '0')), 'num.bad');
-  for (const id of ['cp-value', 'cp-max', 'cp-min', 'cp-uses', 'cp-per', 'exp-amount', 'acc-ship-cost']) assert.match(src, new RegExp(`numValue\\(\\$\\('${id}'\\)\\)`), id);
+  for (const id of ['cp-value', 'cp-max', 'cp-min', 'cp-uses', 'cp-per']) assert.match(src, new RegExp(`numValue\\(\\$\\('${id}'\\)\\)`), id);
+  // (Accounts: js/admin-accounts.js since stage 3 of the redesign, #67; the dashboard's own numValue.)
+  const acc = read('js/admin-accounts.js');
+  for (const id of ['exp-amount', 'acc-ship-cost']) assert.match(acc, new RegExp(`H\\.numValue\\(\\$\\('${id}'\\)\\)`), id);
   for (const k of ['num.bad', 'num.whole', 'num.min']) assert.ok(S[k] && S[k][0] && S[k][1], k);
 });

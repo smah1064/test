@@ -31,6 +31,8 @@
   <link rel="stylesheet" href="/css/admin-problems.css">
   <link rel="stylesheet" href="/css/admin-gifts.css">
   <link rel="stylesheet" href="/css/admin-finance.css">
+  <link rel="stylesheet" href="/css/admin-accounts.css">
+  <link rel="stylesheet" href="/css/admin-coupons-customers.css">
   <style>
     /* Orders: shipping, delivery and payment */
     .pill.delivered { background: #138a4a; color: #fff; }
@@ -283,81 +285,91 @@
       </section>
 
       <section id="tab-accounts" hidden>
-        <div class="tabs acc-subtabs">
-          <button class="btn btn-sm active" data-acc-view="overview" data-i18n="acc.overview"></button>
-          <button class="btn btn-sm" data-acc-view="prices" data-i18n="acc.prices"></button>
-          <button class="btn btn-sm" data-acc-view="expenses" data-i18n="acc.expenses"></button>
+        <!-- Accounts (stage 3 of the redesign, #67): four parts; the lists are drawn by js/admin-accounts.js. -->
+        <p class="acc-lead" data-i18n="acc.lead"></p>
+        <div class="acc-parts" role="tablist" id="acc-parts">
+          <button type="button" role="tab" class="acc-part on" aria-selected="true" data-acc-view="overview"><span class="full" data-i18n="acc.overview"></span><span class="short" data-i18n="acc.part.overview"></span></button>
+          <button type="button" role="tab" class="acc-part" aria-selected="false" data-acc-view="prices"><span class="full" data-i18n="acc.prices"></span><span class="short" data-i18n="acc.part.prices"></span></button>
+          <button type="button" role="tab" class="acc-part" aria-selected="false" data-acc-view="expenses"><span class="full" data-i18n="acc.expenses"></span><span class="short" data-i18n="acc.part.expenses"></span></button>
+          <button type="button" role="tab" class="acc-part" aria-selected="false" data-acc-view="settings" hidden><span class="full" id="acc-settings-full" data-i18n="acc.settings"></span><span class="short" id="acc-settings-short" data-i18n="acc.part.settings"></span></button>
+        </div>
+        <p class="na-note acc-team-note" id="acc-team-note" data-i18n="acc.teamNote" hidden></p>
+
+        <!-- The period: profit and orders, and expenses -->
+        <div class="acc-period" id="acc-period">
+          <div class="na-toolbar acc-tools">
+            <div class="na-chips" id="acc-periods"></div>
+            <button class="btn na-main acc-csv" type="button" id="acc-csv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6 11l6 6 6-6"/><path d="M5 20h14"/></svg><span data-i18n="acc.excel"></span></button>
+            <button class="btn btn-primary na-main acc-exp-open" type="button" id="acc-exp-open" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="acc.exp.title"></span></button>
+          </div>
+          <div class="acc-custom" id="acc-custom" hidden>
+            <label><span data-i18n="acc.from"></span> <input type="date" id="acc-from"></label>
+            <label><span data-i18n="acc.to"></span> <input type="date" id="acc-to"></label>
+          </div>
+          <p class="notice small acc-range-msg" id="acc-range-msg" role="alert" hidden><span data-i18n="acc.rangeBackwards"></span> <button class="btn btn-sm" type="button" id="acc-range-swap" data-i18n="acc.swapDates"></button></p>
         </div>
 
         <div id="acc-overview">
-          <div class="card acc-period">
-            <div class="chips" id="acc-periods"></div>
-            <div class="acc-custom" id="acc-custom" hidden>
-              <label class="small"><span data-i18n="acc.from"></span> <input type="date" id="acc-from"></label>
-              <label class="small"><span data-i18n="acc.to"></span> <input type="date" id="acc-to"></label>
-            </div>
-            <p class="notice small acc-range-msg" id="acc-range-msg" role="alert" hidden><span data-i18n="acc.rangeBackwards"></span> <button class="btn btn-sm" type="button" id="acc-range-swap" data-i18n="acc.swapDates"></button></p>
-            <button class="btn btn-sm" id="acc-csv" data-i18n="acc.csv"></button>
-          </div>
-          <p class="notice" id="acc-missing" hidden style="margin:0 0 12px"></p>
-          <div class="stats acc-stats" id="acc-stats"></div>
-          <div class="card acc-ship">
-            <label for="acc-ship-cost"><strong data-i18n="acc.shipCost"></strong><br><span class="muted small" data-i18n="acc.shipCostHelp"></span></label>
-            <div class="row" style="gap:8px;flex:0 0 auto"><input type="text" inputmode="decimal" autocomplete="off" id="acc-ship-cost" data-num data-need data-min="0" style="width:120px" dir="ltr"><button class="btn btn-sm" id="acc-ship-save" data-i18n="houses.save"></button></div>
-          </div>
-          <div class="card acc-dlv" id="acc-dlv">
-            <div><strong data-i18n="dlvp.title"></strong><br><span class="muted small" data-i18n="dlvp.help"></span></div>
-            <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
-              <div class="field"><label for="dlvp-flat" data-i18n="dlvp.flat"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-flat" data-num data-need data-min="0" data-max="2000" style="width:110px" dir="ltr"></div>
-              <div class="field"><label for="dlvp-free" data-i18n="dlvp.freeOver"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-free" data-num data-need data-need-msg="dlvp.freeEmpty" data-min="0" data-max="100000" style="width:110px" dir="ltr" aria-describedby="dlvp-free-hint"><span class="muted small" id="dlvp-free-hint" data-i18n="dlvp.freeHint"></span></div>
-              <div class="field"><label for="dlvp-express" data-i18n="dlvp.express"></label><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-express" data-num data-need data-min="0" data-max="2000" style="width:110px" dir="ltr"></div>
-              <button class="btn btn-sm" id="dlvp-save" data-i18n="houses.save"></button>
-            </div>
-          </div>
-          <div class="card acc-pay" id="acc-pay" hidden>
-            <div><strong data-i18n="paySet.title"></strong><br><span class="muted small" data-i18n="paySet.help"></span></div>
-            <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
-              <div class="field"><label for="payset-wallet" data-i18n="paySet.wallet"></label><input type="text" inputmode="tel" autocomplete="off" id="payset-wallet" maxlength="20" style="width:150px" dir="ltr"></div>
-              <div class="field"><label for="payset-instapay" data-i18n="paySet.instapay"></label><input type="text" autocomplete="off" id="payset-instapay" maxlength="80" style="width:200px" dir="ltr"></div>
-              <div class="field"><label for="payset-hold" data-i18n="paySet.hold"></label><input type="text" inputmode="numeric" autocomplete="off" id="payset-hold" data-num data-need data-whole data-min="1" data-max="240" style="width:90px" dir="ltr"></div>
-              <button class="btn btn-sm" id="payset-save" data-i18n="houses.save"></button>
-            </div>
-          </div>
-          <h2 class="acc-h" data-i18n="acc.byProduct"></h2>
-          <div class="card" style="overflow-x:auto"><table class="orders acc-table" id="acc-products"></table></div>
-          <div id="acc-gifts-box" hidden>
-            <h2 class="acc-h" data-i18n="acc.giftsTitle"></h2>
-            <div class="card" style="overflow-x:auto"><table class="orders acc-table" id="acc-gifts"></table></div>
-          </div>
-          <h2 class="acc-h" data-i18n="acc.ordersTitle"></h2>
-          <p class="muted small" data-i18n="acc.ordersHelp" style="margin:-4px 0 10px"></p>
-          <div class="card" style="overflow-x:auto"><table class="orders acc-table" id="acc-orders"></table></div>
+          <div class="acc-over" id="acc-over"></div>
+          <h2 class="na-h2 acc-h"><span data-i18n="acc.ordersTitle"></span> <small data-i18n="acc.formula"></small></h2>
+          <div id="acc-orders"></div>
+          <div id="acc-gone"></div>
+          <div class="na-toolbar acc-csv-foot"><button class="btn na-main acc-csv" type="button" data-acc-csv><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6 11l6 6 6-6"/><path d="M5 20h14"/></svg><span data-i18n="acc.excel"></span></button></div>
         </div>
 
         <div id="acc-prices" hidden>
-          <p class="muted small" id="acc-prices-help" style="line-height:1.7;margin:0 0 12px" data-i18n="acc.pricesHelp"></p>
-          <div class="acc-price-tools">
-            <input type="search" id="acc-price-q" autocomplete="off" data-i18n-placeholder="acc.priceSearch" data-i18n-aria-label="acc.priceSearch">
-            <p class="acc-unsaved" id="acc-unsaved" role="status" hidden></p>
-          </div>
-          <div id="acc-price-list"></div>
+          <label class="na-find acc-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="acc-price-q" autocomplete="off" data-i18n-placeholder="acc.priceSearch" data-i18n-aria-label="acc.priceSearch"></label>
+          <label class="acc-courier" for="acc-ship-cost"><span data-i18n="acc.courier"></span><input type="text" inputmode="decimal" autocomplete="off" id="acc-ship-cost" data-num data-need data-min="0" dir="ltr"><i data-i18n="acc.egp"></i></label>
+          <div class="na-chips acc-pchips" id="acc-price-chips"></div>
+          <p class="acc-help" id="acc-prices-help" data-i18n="acc.helpOwner"></p>
+          <div class="acc-plist" id="acc-price-list"></div>
+          <div class="na-savebar acc-savebar" id="acc-savebar" role="status"></div>
         </div>
 
         <div id="acc-expenses" hidden>
-          <form class="card acc-exp-form" id="acc-exp-form">
-            <h2 style="font-size:16px;margin:0 0 10px" data-i18n="acc.addExpense"></h2>
-            <div class="lib-form">
-              <div class="field"><label for="exp-date" data-i18n="acc.date"></label><input type="date" id="exp-date" required></div>
-              <div class="field"><label for="exp-cat" data-i18n="acc.category"></label><select id="exp-cat"></select></div>
-              <div class="field"><label for="exp-desc" data-i18n="acc.description"></label><input type="text" id="exp-desc" dir="auto" maxlength="200"></div>
-              <div class="field"><label for="exp-amount" data-i18n="acc.amount"></label><input type="text" inputmode="decimal" autocomplete="off" id="exp-amount" data-num data-min="0.01" data-max="10000000" required dir="ltr"></div>
-              <div class="field"><label for="exp-place" data-i18n="acc.paidFrom"></label><select id="exp-place"><option value="" data-i18n="acc.paidFromNone"></option></select></div>
+          <form class="na-card acc-exp-form" id="acc-exp-form">
+            <h2 class="na-h2" data-i18n="acc.exp.title"></h2>
+            <div class="acc-exp-grid">
+              <label for="exp-date"><span data-i18n="acc.date"></span><input type="date" id="exp-date" required></label>
+              <label for="exp-cat"><span data-i18n="acc.category"></span><select id="exp-cat"></select></label>
+              <label for="exp-desc" class="w"><span data-i18n="acc.description"></span><input type="text" id="exp-desc" dir="auto" maxlength="200" data-i18n-placeholder="acc.exp.ph"></label>
+              <label for="exp-amount"><span data-i18n="acc.amount"></span><input type="text" inputmode="decimal" autocomplete="off" id="exp-amount" data-num data-min="0.01" data-max="10000000" required dir="ltr"></label>
+              <label for="exp-place"><span data-i18n="acc.paidFrom"></span><select id="exp-place"><option value="" data-i18n="acc.paidFromNone"></option></select></label>
+              <div class="acc-exp-btns"><button class="btn btn-primary" type="submit" id="exp-submit" data-i18n="acc.exp.add"></button><button class="btn acc-exp-cancel" type="button" id="exp-cancel" data-i18n="me.cancel"></button></div>
             </div>
-            <p class="muted small" id="exp-cat-note" data-i18n="acc.expCatNote" hidden></p>
-            <div class="row" style="gap:10px;align-items:center"><button class="btn btn-primary shrink" type="submit" data-i18n="acc.add"></button><span class="small" id="exp-msg"></span></div>
+            <p class="muted small acc-exp-note" id="exp-cat-note" data-i18n="acc.expCatNote" hidden></p>
+            <p class="small acc-exp-msg" id="exp-msg" role="status"></p>
           </form>
-          <p class="muted small" id="acc-exp-period" style="margin:14px 0 8px"></p>
-          <div class="card" style="overflow-x:auto"><table class="orders acc-table" id="acc-exp-list"></table></div>
+          <p class="acc-exp-total" id="acc-exp-period"></p>
+          <div id="acc-exp-list"></div>
+        </div>
+
+        <div id="acc-settings" hidden>
+          <div class="acc-two">
+            <form class="na-card na-form acc-dlv" id="acc-dlv">
+              <div><h2 class="na-h2" data-i18n="dlvp.title"></h2><p class="acc-sub" id="dlvp-help" data-i18n="acc.dlv.lead"></p></div>
+              <div id="dlvp-wait" hidden></div>
+              <label for="dlvp-flat"><span data-i18n="dlvp.flat"></span><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-flat" data-num data-need data-min="0" data-max="2000" dir="ltr"></label>
+              <label for="dlvp-free"><span data-i18n="dlvp.freeOver"></span><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-free" data-num data-need data-need-msg="dlvp.freeEmpty" data-min="0" data-max="100000" dir="ltr" aria-describedby="dlvp-free-hint"><span class="hint" id="dlvp-free-hint" data-i18n="acc.dlv.freeHint"></span></label>
+              <label for="dlvp-express"><span data-i18n="dlvp.express"></span><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-express" data-num data-need data-min="0" data-max="2000" dir="ltr"></label>
+              <div class="acc-form-end"><button class="btn btn-primary" type="submit" id="dlvp-save" data-i18n="acc.save"></button></div>
+            </form>
+            <form class="na-card na-form acc-pay" id="acc-pay" hidden>
+              <div><h2 class="na-h2" data-i18n="acc.pay.title"></h2><p class="acc-sub" data-i18n="acc.pay.lead"></p></div>
+              <p class="na-note warn" id="payset-none" data-i18n="acc.pay.none" hidden></p>
+              <label for="payset-wallet"><span data-i18n="acc.pay.wallet"></span><input type="text" inputmode="tel" autocomplete="off" id="payset-wallet" maxlength="20" dir="ltr" placeholder="01xxxxxxxxx"></label>
+              <label for="payset-instapay"><span data-i18n="acc.pay.instapay"></span><input type="text" autocomplete="off" id="payset-instapay" maxlength="80" dir="ltr" placeholder="name@instapay"></label>
+              <label for="payset-hold"><span data-i18n="acc.pay.hold"></span><input type="text" inputmode="numeric" autocomplete="off" id="payset-hold" class="acc-narrow" data-num data-need data-whole data-min="1" data-max="240" dir="ltr"></label>
+              <p class="na-note" data-i18n="acc.pay.sees"></p>
+              <div class="acc-form-end"><button class="btn btn-primary" type="submit" id="payset-save" data-i18n="acc.save"></button></div>
+              <div class="acc-rules">
+                <h3 data-i18n="acc.pay.who"></h3>
+                <p data-i18n="acc.pay.whoText"></p>
+                <p data-i18n="acc.pay.over"></p>
+                <button class="btn" type="button" data-acc-go="staff" data-i18n="acc.pay.team"></button>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -380,49 +392,60 @@
       <section id="tab-problems" hidden></section>
 
       <section id="tab-coupons" hidden>
-        <form class="card house-form" id="cp-form">
-          <h2 style="font-size:16px;margin:0 0 4px" id="cp-form-title" data-i18n="cp.addTitle"></h2>
-          <p class="muted small" style="margin:0 0 10px;line-height:1.6" data-i18n="cp.help"></p>
+        <!-- Coupons (QA #67 stage 3, owner's approved redesign): the list first, with its chips; «+ كوبون» opens a short form
+             (code, kind, value, Save) and everything else is folded under «حدود وشروط». Drawn by renderCoupons in admin.js. -->
+        <p class="cc-lead" id="cp-lead"></p>
+        <div class="na-toolbar cp-toolbar">
+          <div class="na-chips" id="cp-chips" role="group" data-i18n-aria="cp.chips"></div>
+          <button class="btn btn-primary na-main" type="button" id="cp-new" hidden data-i18n-aria="cp.addTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="cp.new"></span></button>
+        </div>
+        <div id="cp-form-wrap" hidden>
+        <form class="na-card cp-form" id="cp-form">
+          <h2 class="na-h2" id="cp-form-title" data-i18n="cp.addTitle"></h2>
           <input type="hidden" id="cp-id">
-          <div class="lib-form">
-            <div class="field"><label for="cp-code" data-i18n="cp.code"></label><input type="text" id="cp-code" maxlength="24" dir="ltr" required style="text-transform:uppercase" placeholder="EID20"></div>
-            <div class="field"><label for="cp-type" data-i18n="cp.type"></label><select id="cp-type"><option value="percent" data-i18n="cp.percent"></option><option value="fixed" data-i18n="cp.fixed"></option><option value="freeship" data-i18n="cp.freeship"></option></select></div>
-            <div class="field" id="cp-value-f"><label for="cp-value" data-i18n="cp.value"></label><input type="text" inputmode="decimal" autocomplete="off" id="cp-value" data-num data-min="0.01" dir="ltr"></div>
-            <div class="field" id="cp-max-f"><label for="cp-max" data-i18n="cp.maxDiscount"></label><input type="text" inputmode="decimal" autocomplete="off" id="cp-max" data-num data-min="0" dir="ltr"></div>
-          </div>
-          <!-- Limits and conditions: folded (two boxes are needed for a coupon: admin review A22). -->
-          <details class="cp-limits" id="cp-limits">
-            <summary data-i18n="cp.limits"></summary>
-            <div class="lib-form">
-              <div class="field"><label for="cp-min" data-i18n="cp.minOrder"></label><input type="text" inputmode="decimal" autocomplete="off" id="cp-min" data-num data-min="0" dir="ltr"></div>
-              <div class="field"><label for="cp-uses" data-i18n="cp.maxUses"></label><input type="text" inputmode="numeric" autocomplete="off" id="cp-uses" data-num data-min="1" data-whole dir="ltr"></div>
-              <div class="field"><label for="cp-per" data-i18n="cp.perCustomer"></label><input type="text" inputmode="numeric" autocomplete="off" id="cp-per" data-num data-min="1" data-whole dir="ltr"></div>
-              <div class="field"><label for="cp-start" data-i18n="cp.startsOn"></label><input type="date" id="cp-start"></div>
-              <div class="field"><label for="cp-end" data-i18n="cp.endsOn"></label><input type="date" id="cp-end"></div>
+          <div class="na-form cp-grid">
+            <label for="cp-code"><span data-i18n="cp.code"></span><input type="text" id="cp-code" maxlength="24" dir="ltr" required autocomplete="off" style="text-transform:uppercase" placeholder="EID20"></label>
+            <label for="cp-type"><span data-i18n="cp.type"></span><select id="cp-type"><option value="percent" data-i18n="cp.percent"></option><option value="fixed" data-i18n="cp.fixed"></option><option value="freeship" data-i18n="cp.freeship"></option></select></label>
+            <label for="cp-value" id="cp-value-f"><span id="cp-value-l" data-i18n="cp.valuePercent"></span><input type="text" inputmode="decimal" autocomplete="off" id="cp-value" data-num data-min="0.01" data-page-digits dir="ltr"></label>
+            <div class="cp-btns">
+              <button class="btn btn-primary" type="submit" id="cp-save"></button>
+              <button class="btn" type="button" id="cp-cancel" data-i18n="houses.cancel"></button>
             </div>
-            <div class="field"><label data-i18n="cp.appliesTo"></label><div class="chip-row" id="cp-cats"></div><p class="muted small" style="margin:6px 0 0" data-i18n="cp.appliesHelp"></p></div>
-            <label class="check" style="margin-bottom:4px"><input type="checkbox" id="cp-auto"> <span data-i18n="cp.auto"></span></label>
-            <p class="muted small" style="margin:0 0 10px" data-i18n="cp.autoHelp"></p>
-          </details>
-          <div class="field"><label for="cp-note" data-i18n="cp.note"></label><input type="text" id="cp-note" dir="auto" maxlength="200"></div>
-          <label class="check" style="margin-bottom:10px"><input type="checkbox" id="cp-active" checked> <span data-i18n="cp.active"></span></label>
-          <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
-            <button class="btn btn-primary shrink" type="submit" data-i18n="houses.save"></button>
-            <button class="btn shrink" type="button" id="cp-cancel" hidden data-i18n="houses.cancel"></button>
-            <span class="small" id="cp-msg"></span>
           </div>
+          <p class="small cp-msg" id="cp-msg" role="status"></p>
+          <!-- Limits and conditions: folded (two boxes are needed for a coupon: admin review A22). -->
+          <details class="na-fold cp-limits" id="cp-limits">
+            <summary><span class="cp-fold-t"><span data-i18n="cp.limits"></span><small data-i18n="cp.limitsHint"></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <div class="in">
+              <p class="cc-hint" data-i18n="cp.help"></p>
+              <div class="na-form cp-lim">
+                <label for="cp-max" id="cp-max-f"><span data-i18n="cp.maxDiscount"></span><input type="text" inputmode="decimal" autocomplete="off" id="cp-max" data-num data-min="0" data-page-digits dir="ltr"></label>
+                <label for="cp-min"><span data-i18n="cp.minOrder"></span><input type="text" inputmode="decimal" autocomplete="off" id="cp-min" data-num data-min="0" data-page-digits dir="ltr"></label>
+                <label for="cp-uses"><span data-i18n="cp.maxUses"></span><input type="text" inputmode="numeric" autocomplete="off" id="cp-uses" data-num data-min="1" data-whole data-page-digits dir="ltr"></label>
+                <label for="cp-per"><span data-i18n="cp.perCustomer"></span><input type="text" inputmode="numeric" autocomplete="off" id="cp-per" data-num data-min="1" data-whole data-page-digits dir="ltr"></label>
+                <label for="cp-start"><span data-i18n="cp.startsOn"></span><input type="date" id="cp-start"></label>
+                <label for="cp-end"><span data-i18n="cp.endsOn"></span><input type="date" id="cp-end"></label>
+              </div>
+              <div class="cp-cats-f"><b id="cp-cats-l" data-i18n="cp.appliesTo"></b><div class="chip-row" id="cp-cats" role="group" aria-labelledby="cp-cats-l"></div><p class="cc-hint" data-i18n="cp.appliesHelp"></p></div>
+              <label class="cc-check"><input type="checkbox" id="cp-auto"> <span><span data-i18n="cp.auto"></span><small data-i18n="cp.autoHelp"></small></span></label>
+              <label class="cc-check"><input type="checkbox" id="cp-active" checked> <span data-i18n="cp.active"></span></label>
+              <div class="na-form"><label for="cp-note"><span data-i18n="cp.note"></span><input type="text" id="cp-note" dir="auto" maxlength="200" autocomplete="off"></label></div>
+            </div>
+          </details>
         </form>
-        <div class="queue-list" id="cp-list"></div>
+        </div>
+        <div id="cp-list"></div>
       </section>
 
       <section id="tab-customers" hidden>
-        <div class="card" style="padding:16px;margin-bottom:12px">
-          <h2 style="font-size:16px;margin:0 0 4px" data-i18n="cu.title"></h2>
-          <p class="muted small" id="cu-help" style="margin:0 0 10px;line-height:1.6" data-i18n="cu.help"></p>
-          <input type="search" id="cu-q" autocomplete="off" maxlength="80" data-i18n-placeholder="cu.search" style="max-width:360px">
-          <span class="small muted" id="cu-count" style="margin-inline-start:10px"></span>
+        <!-- Customer accounts (QA #67 stage 3): who is listed, the search, and a row per account with its wallet open on it.
+             Drawn by public/js/admin-customers.js; Finance reads the wallets, credit and the reset link are Management's. -->
+        <p class="cc-lead" id="cu-help" data-i18n="cu.help"></p>
+        <div class="na-toolbar cu-toolbar">
+          <label class="na-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="cu-q" autocomplete="off" maxlength="80" data-i18n-placeholder="cu.search" data-i18n-aria="cu.search"></label>
+          <span class="cc-count" id="cu-count" role="status"></span>
         </div>
-        <div class="queue-list" id="cu-list"></div>
+        <div id="cu-list"></div>
       </section>
 
       <section id="tab-products" hidden>
@@ -434,7 +457,7 @@
         <div id="order-filters"></div>
         <div class="card orders-card" style="overflow-x:auto">
           <table class="orders">
-            <thead><tr><th data-i18n="admin.col.order"></th><th data-i18n="admin.col.customer"></th><th data-i18n="admin.col.items"></th><th data-i18n="admin.col.total" id="orders-total-col"></th><th data-i18n="admin.col.status"></th><th data-i18n="notify.col"></th></tr></thead>
+            <thead><tr><th data-i18n="admin.col.order"></th><th data-i18n="admin.col.customer"></th><th data-i18n="admin.col.items"></th><th data-i18n="admin.col.total" id="orders-total-col"></th><th data-i18n="admin.col.status"></th></tr></thead>
             <tbody id="orders"></tbody>
           </table>
           <datalist id="ship-couriers"></datalist>
@@ -467,6 +490,7 @@
   <script src="/js/i18n-admin-backup.js"></script>
   <script src="/js/i18n-admin-shell.js"></script>
   <script src="/js/i18n-admin-finance.js"></script>
+  <script src="/js/i18n-admin-accounts.js"></script>
   <script src="/js/i18n-admin-problems.js"></script>
   <script src="/js/i18n-gifts.js"></script>
   <script src="/js/i18n-admin-gifts.js"></script>
@@ -491,8 +515,11 @@
   <script src="/js/admin-today.js"></script>
   <script src="/js/admin-search.js"></script>
   <script src="/js/admin-finance.js"></script>
+  <script src="/js/admin-accounts.js"></script>
   <script src="/js/admin-problems.js"></script>
   <script src="/js/admin-gifts.js"></script>
+  <script src="/js/admin-coupons.js"></script>
+  <script src="/js/admin-customers.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 </html>

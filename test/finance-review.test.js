@@ -270,3 +270,31 @@ test('a team member\'s bill on credit over the limit waits for Management, with 
   assert.strictEqual((await bill(9000)).status, 202);
   assert.strictEqual((await call('/api/admin/bills', 'POST', { partyId: s.id, date: today, lines: [{ text: 'Paper', qty: 1, price: 9000 }] }, owner)).status, 201, 'Management\'s is saved');
 });
+
+test('money waiting for Management shows greyed in the cash book and on the account, not in any balance, until decided (#75)', async () => {
+  const fin = await addMember('ola', ['finance']);
+  const s = (await call('/api/admin/parties', 'POST', { name: 'Waiting Co' }, owner)).json;
+  const before = (await call('/api/admin/cash', 'GET', undefined, fin)).json;
+  const cashBefore = before.places.find((p) => p.id === 'cash').balance;
+  // Over the limit: a withdrawal and a supplier payment wait.
+  const wd = await call('/api/admin/cash/moves', 'POST', { kind: 'withdraw', placeId: 'cash', date: today, amount: '7,000', reason: 'other', note: 'rent' }, fin);
+  assert.strictEqual(wd.status, 202, wd.text);
+  const pay = await call('/api/admin/supplier-payments', 'POST', { partyId: s.id, amount: 6000, date: today, placeId: 'cash' }, fin);
+  assert.strictEqual(pay.status, 202, pay.text);
+  const cash = (await call('/api/admin/cash', 'GET', undefined, fin)).json;
+  // (Only this test's requests: earlier tests in this file left others waiting.)
+  const mine = (list) => list.filter((m) => [wd.json.approval.id, pay.json.approval.id].includes(m.approvalId));
+  const rows = mine(cash.pending).map((m) => [m.kind, m.placeId, m.amount]);
+  assert.deepStrictEqual(rows.sort(), [['supplier', 'cash', -6000], ['withdraw', 'cash', -7000]].sort());
+  assert.ok(mine(cash.pending).every((m) => m.by === 'OLA'), 'who sent it');
+  assert.strictEqual(cash.places.find((p) => p.id === 'cash').balance, cashBefore, 'not in the balance');
+  const acct = (await call(`/api/admin/parties/${s.id}`, 'GET', undefined, fin)).json;
+  assert.deepStrictEqual(acct.pending.map((x) => [x.kind, x.amount, x.placeId]), [['payment', 6000, 'cash']]);
+  // Refused: gone from both.
+  const list = (await call('/api/admin/approvals', 'GET', undefined, owner)).json.approvals;
+  const id = list.find((x) => x.id === pay.json.approval.id).id;
+  const no = await call(`/api/admin/approvals/${id}/reject`, 'POST', { note: 'not now' }, owner);
+  assert.ok([200, 204].includes(no.status), no.text);
+  assert.strictEqual((await call(`/api/admin/parties/${s.id}`, 'GET', undefined, fin)).json.pending.length, 0);
+  assert.deepStrictEqual(mine((await call('/api/admin/cash', 'GET', undefined, fin)).json.pending).map((m) => m.kind), ['withdraw']);
+});

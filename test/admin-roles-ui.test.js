@@ -72,12 +72,12 @@ const sess = (roles, extra = {}) => ({ ok: true, roles, perms: [...new Set(roles
 test('tabs follow the permissions: each role sees its own, everyone Today, Approvals and Activity', () => {
   const tabs = (s) => plain(R.tabsFor(R.access(s)));
   assert.deepStrictEqual(tabs(sess(['owner'])), ['today', 'queue', 'review', 'orders', 'film', 'library', 'houses', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'products', 'preview', 'rights', 'staff', 'approvals', 'activity', 'backup']);
-  assert.deepStrictEqual(tabs(sess(['finance'])), ['today', 'orders', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'problems', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['finance'])), ['today', 'orders', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'approvals', 'activity']);
   assert.deepStrictEqual(tabs(sess(['operations'])), ['today', 'queue', 'review', 'orders', 'film', 'houses', 'materials', 'customers', 'problems', 'rights', 'approvals', 'activity']);
   // (Catalogue has no Review: customers' proofs are Operations' work, as on the server.)
   assert.deepStrictEqual(tabs(sess(['catalogue'])), ['today', 'library', 'products', 'approvals', 'activity']);
   // Several roles: everything each of them has.
-  assert.deepStrictEqual(tabs(sess(['finance', 'catalogue'])), ['today', 'orders', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'problems', 'products', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['finance', 'catalogue'])), ['today', 'orders', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'products', 'approvals', 'activity']);
   // Everyone starts on Today (the new layout, QA #67); a tab that isn't theirs sends them there too.
   for (const r of ['owner', 'finance', 'operations', 'catalogue']) assert.strictEqual(R.pickTab(R.access(sess([r])), 'today'), 'today', r);
   assert.strictEqual(R.pickTab(R.access(sess(['finance'])), 'queue'), 'today');
@@ -164,7 +164,10 @@ test('the print queue\'s payment lines: amounts when the answer has them, never 
   // The orders table and the customers list look for the amounts the same way.
   assert.match(ADMIN, /const totals = orders\.length \? AdminRoles\.anyAmount\(orders, 'total'\) : can\('orders\.amounts'\);/);
   assert.match(ADMIN, /\$\('orders-total-col'\)\.hidden = !totals;/);
-  assert.match(ADMIN, /AdminRoles\.isAmount\(c\.spent\) \? t\('cu\.orders'/);
+  // (Customer accounts are drawn by admin-customers.js since the redesign, QA #67 stage 3.)
+  const CUST = read('js/admin-customers.js');
+  assert.match(CUST, /const isAmount = \(v\) => \(window\.AdminRoles && AdminRoles\.isAmount \? AdminRoles\.isAmount\(v\)/);
+  assert.match(CUST, /orders && isAmount\(c\.spent\) \? esc\(P_\.money\(c\.spent\)\) : ''/);
   assert.match(ADMIN, /can\('orders\.amounts'\) \? `<button class="btn btn-sm" type="button" data-team-view="invoice"/, 'the invoice (amounts) only for those who see amounts');
   // The customer page: a 30-minute team link for everyone with the orders tab (never the customer's own link).
   assert.match(ADMIN, /data-team-view="order" data-order="\$\{id\}"/);
@@ -339,7 +342,9 @@ test('number boxes: a smallest amount under 1 says "above 0", and a largest amou
   assert.strictEqual(numProblem(box('0', '1')), 'Type 1 or more');
   assert.match(read('admin.html'), /id="exp-amount" data-num data-min="0\.01" data-max="10000000"/);
   // The server's refusal is said, not only written in the small line next to the button.
-  assert.match(ADMIN, /\$\('exp-msg'\)\.textContent = err\.message;\n\s+if \(sentForApproval\(err\)\) return;\n\s+toast\(err\.message, 'error'\);/);
+  // (Accounts: js/admin-accounts.js since stage 3 of the redesign, #67. Sent for approval, the expense shows in the
+  // list as waiting for Management and the form is free again; any other refusal is said out loud too.)
+  assert.match(read('js/admin-accounts.js'), /\$\('exp-msg'\)\.textContent = err\.message;\n[\s\S]*?if \(H\.sentForApproval\(err\)\) \{[\s\S]*?return;\n\s+\}\n\s+H\.toast\(err\.message, 'error'\);/);
 });
 
 // QA #12 (28 Nov): an embroidery job in Review showed no stitch preview, stitch facts or DST until approved.

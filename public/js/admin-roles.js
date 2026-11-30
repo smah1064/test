@@ -27,7 +27,7 @@ window.AdminRoles = (() => {
   /** What each role is for (the server's list decides; this is for the words on the Staff tab and old sessions). */
   const ROLE_PERMS = {
     owner: PERMS.slice(),
-    finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments', 'payables', 'cash', 'stock'],
+    finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments', 'payables', 'cash', 'stock', 'customers.view'],
     operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'rights', 'stock'],
     catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
   };

@@ -361,7 +361,8 @@ function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
     if (e.kind === 'payment') return `${ar ? 'دفعة' : 'Payment'} (${placeName(e.placeId)})${e.ref ? ` ${e.ref}` : ''}`;
     return `${ar ? 'مرتجع / خصم' : 'Return / discount'}: ${e.text}`;
   };
-  const head = ar ? ['التاريخ', 'البيان', 'مدين (علينا)', 'دائن (دفعنا)', 'الرصيد'] : ['Date', 'Details', 'Debit (we owe)', 'Credit (we paid)', 'Balance'];
+  // (Owner's decision, #75: «علينا» / «دفعنا» alone; «مدين/دائن» read the other way round in the shop's own books.)
+  const head = ar ? ['التاريخ', 'البيان', 'علينا', 'دفعنا', 'الرصيد'] : ['Date', 'Details', 'We owe', 'We paid', 'Balance'];
   const lines = [[`${ar ? 'كشف حساب' : 'Statement'}: ${party.name}`], [`${st.from || ''} → ${st.to || ''}`], head,
     [st.from || '', ar ? 'رصيد أول الفترة' : 'Opening balance', '', '', st.opening],
     ...st.lines.map((e) => [e.date, what(e), e.debit || '', e.credit || '', e.balance]),

@@ -160,9 +160,10 @@ test('Management (Arabic, computer): the gifts in the order panel; a gift taken 
 
   // Accounts: «الهدايا» with what they cost, and the list of gifts given.
   await goTab(page, 'accounts');
-  await page.waitForSelector('#acc-stats .acc-stat');
-  await page.waitForFunction(() => /الهدايا/.test(document.querySelector('#acc-stats').textContent));
-  assert.match(await page.textContent('#acc-stats'), /الهدايا[\s\S]*هديتين في طلب واحد/);
+  // (Stage 3 of the redesign, #67: the statement says it under the product and making costs.)
+  await page.waitForSelector('#acc-over .acc-st');
+  await page.waitForFunction(() => /هديتين في طلب واحد/.test(document.querySelector('#acc-over .acc-st').textContent));
+  assert.match(await page.textContent('#acc-over .acc-st'), /تكلفة المنتجات والتنفيذ[\s\S]*هديتين في طلب واحد، محسوبة في التكلفة اللي فوق/);
   assert.strictEqual(await page.locator('#acc-gifts-box').isVisible(), true);
   assert.strictEqual(await page.locator('#acc-gifts tbody tr').count(), 2);
   assert.ok((await page.textContent('#acc-gifts')).includes('Mona Ali منى'));

@@ -223,7 +223,7 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     // Orders: no Total column, no invoice, no "Mark paid"; the shipping work is there.
     await openTab(page, 'orders', '#orders tr.order-row');
     assert.strictEqual(await page.isHidden('#orders-total-col'), true);
-    assert.strictEqual(await page.locator('#orders tr.order-row').first().locator('td').count(), 5);
+    assert.strictEqual(await page.locator('#orders tr.order-row').first().locator('td').count(), 4, 'no Total, no notifications column (#74)');
     await page.click('#orders [data-ship-toggle]');
     await page.waitForSelector('.ship-box');
     // (The order opens beside the list: QA #67.)
@@ -254,7 +254,8 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
 
 test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'finance');
-  assert.deepStrictEqual(await visibleTabs(page), ['today', 'orders', 'problems', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity']);
+  // (Customer accounts too: Finance reads customers and their wallets, owner's decision 6 of #67.)
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'orders', 'problems', 'customers', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity']);
   // (Everyone starts on Today now, QA #67; Finance started on Accounts.)
   assert.strictEqual(await page.isVisible('#tab-today .na-hello'), true, 'Finance starts on Today');
   assert.strictEqual(await page.textContent('#ap-tab-label'), 'My requests');
@@ -273,6 +274,8 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   await page.waitForSelector('#na-panel', { state: 'detached' });
   // A new coupon: sent for approval, the form keeps what was typed, nothing red.
   await openTab(page, 'coupons');
+  // (The list first: «+ كوبون» opens the form. QA #67 stage 3.)
+  await page.click('#cp-new');
   await page.fill('#cp-code', 'EID25');
   await page.fill('#cp-value', '25');
   await page.click('#cp-form button[type=submit]');
@@ -284,24 +287,28 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   assert.strictEqual(await page.textContent('#ap-count'), '2', 'My requests: one more');
   await shot(page, 'fin-coupon-pending-en-1366', false);
   assert.deepStrictEqual(log.filter((r) => r.m === 'POST' && r.p === '/api/admin/coupons').map((r) => r.body.code), ['EID25']);
-  // Accounts → Prices: selling prices are the owners' (read-only); a cost typed and saved waits; the row keeps it.
+  // Accounts → Prices: selling prices are the owners' (read-only); a cost typed and sent waits for an owner. (Stage 3 of
+  // the redesign, #67: one Save bar, «ابعت للموافقة» for a team member; the row goes back to what is saved and its
+  // request is in My requests.)
   await openTab(page, 'accounts');
   await page.click('[data-acc-view="prices"]');
   await page.locator('[data-price-field="mug"][data-key="basePrice"]').waitFor();
   assert.strictEqual(await page.isDisabled('[data-price-field="mug"][data-key="basePrice"]'), true, 'prices read-only for Finance');
   const box = page.locator('[data-price-field="mug"][data-key="blank"]');
   await box.fill('45');
-  await page.click('[data-price-save="mug"]');
+  assert.match(await page.textContent('#acc-savebar [data-price-save-all]'), /Send for approval \(1\)/);
+  await page.click('[data-price-save-all]');
   await page.waitForFunction(() => document.querySelectorAll('.toast.toast-pending').length >= 2);
-  assert.strictEqual(await page.inputValue('[data-price-field="mug"][data-key="blank"]'), '45');
+  await page.waitForSelector('#acc-savebar:not(.on)');
+  assert.deepStrictEqual(log.filter((r) => r.m === 'PUT' && r.p === '/api/admin/pricing/mug').map((r) => r.body), [{ costs: { blank: 45 } }], 'the cost changed only');
   assert.strictEqual(await page.locator('.toast.error').count(), 0);
-  // Expenses: the same.
+  // Expenses: the same; the form is free again (the request is in My requests).
   await page.click('[data-acc-view="expenses"]');
   await page.fill('#exp-amount', '300');
   await page.fill('#exp-desc', 'تغليف');
   await page.click('#acc-exp-form button[type=submit]');
   await page.waitForFunction(() => /Sent to Management/.test(document.getElementById('exp-msg').textContent));
-  assert.strictEqual(await page.inputValue('#exp-amount'), '300');
+  assert.strictEqual(await page.inputValue('#exp-amount'), '');
   assert.strictEqual(await page.textContent('#ap-count'), '4');
   // My requests: their own, with what happened; one still waiting can be cancelled.
   await openTab(page, 'approvals', '.ap-item');
