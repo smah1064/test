@@ -83,7 +83,7 @@ test.after(async () => {
   if (srv) await srv.close();
 });
 
-async function signIn(who, { lang = 'ar', width = 1366 } = {}) {
+async function signIn(who, { lang = 'ar', width = 1366 } = {}) { // who: 'owner' (Management) or 'karim' (Catalogue)
   const phone = width < 1000;
   const ctx = await browser.newContext({ viewport: { width, height: phone ? 780 : 900 }, ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
   await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); } catch (e) { /* ignore */ } }, lang);
@@ -116,7 +116,7 @@ const overflow = (page) => page.evaluate(() => {
 });
 /** Controls on screen (in the screen, an open dialog, a message) shorter than 44 px. */
 const small = (page) => page.evaluate(() => {
-  const els = [...document.querySelectorAll('#tab-products :is(button, a.btn, a.pm-menu-item, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=color]), select, summary), dialog[open] :is(button, input:not([type=hidden]):not([type=radio]):not([type=checkbox]), select), #toast-root button')];
+  const els = [...document.querySelectorAll('#tab-products :is(button, a.btn, a.pm-menu-item, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=color]), select, summary, label.pm-seg-opt, label.pm-mode, label.check, .pm-sw-btn), dialog[open] :is(label.pm-radio, label.pm-tpl, button, input:not([type=hidden]):not([type=radio]):not([type=checkbox]), select), #toast-root button')];
   return els.filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.height && r.height < 43.5; })
     .map((el) => `${el.tagName.toLowerCase()}#${el.id || ''}.${String(el.className).slice(0, 30)}: ${Math.round(el.getBoundingClientRect().height)} "${(el.textContent || el.value || '').trim().slice(0, 24)}"`);
 });
@@ -296,6 +296,497 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     await done(page, ctx, 'the list, Management');
   } catch (e) {
     await shot(page, 'FAILED-list-owner');
+    await ctx.close();
+    throw e;
+  }
+});
+
+const GROUP_NAMES = ['الاسم والصور', 'الأسعار', 'الألوان والمقاسات', 'الإتاحة والمخزون', 'الطباعة', 'السجل ووقف البيع'];
+/** The Save bar of a section: stuck to the bottom of the screen (in view) or resting at the section's end. */
+const footOf = (page, name) => page.evaluate((n) => {
+  const f = document.querySelector(`#pm-sec-${n} .pm-sec-foot`);
+  const r = f.getBoundingClientRect();
+  const bar = document.getElementById('na-bottom');
+  const floor = innerHeight - ((bar && bar.offsetHeight) || 0);
+  return { on: f.classList.contains('is-on'), sticky: getComputedStyle(f).position === 'sticky', inView: r.top >= 0 && r.bottom <= floor + 1, bottom: Math.round(r.bottom), floor };
+}, name);
+
+test('Management, Arabic, 1366 px: the edit page in six groups, Save in view while unsaved, every question in the page', { timeout: 240000 }, async () => {
+  const { ctx, page } = await signIn('owner');
+  try {
+    await openProduct(page, 'tshirt');
+    // The header: name, category, state; the code left it and is one quiet line under the name fields.
+    const head = plain(await page.textContent('#pm-ehead'));
+    assert.match(head, /كل المنتجات.*تيشيرت كلاسيك.*ملابس.*على الموقع.*شوفه على الموقع.*منتج جديد من ده/);
+    assert.doesNotMatch(head, /tshirt/);
+    assert.strictEqual(plain(await page.textContent('#pm-sec-basics .pm-code')), 'كود المنتج: tshirt، ثابت ومش بيتغيّر، وهو اللي في لينك المنتج على الموقع.');
+    // Six groups as chips, one group on screen at a time; photos sit right under the name.
+    assert.deepStrictEqual((await page.$$eval('#pm-groups .na-chip', (els) => els.map((e) => e.textContent))).map(plain), GROUP_NAMES);
+    assert.strictEqual(await page.locator('#pm-root .pm-jump').count(), 0, 'the nine links are gone');
+    assert.deepStrictEqual(await shownSecs(page), ['basics', 'photos']);
+    assert.strictEqual(await page.getAttribute('#pm-groups [data-pm-grp="basics"]', 'aria-pressed'), 'true');
+    await shot(page, 'editor-owner-1366-ar');
+    const SECS = { prices: ['prices'], options: ['colors', 'sizes'], avail: ['avail'], print: ['print', 'tech'], more: ['log', 'danger'], basics: ['basics', 'photos'] };
+    for (const [g, secs] of Object.entries(SECS)) {
+      await group(page, g);
+      assert.deepStrictEqual(await shownSecs(page), secs, g);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] }, g);
+      if (g !== 'basics') await shot(page, `editor-owner-1366-ar-${g}`);
+    }
+    await noKeys(page);
+    // The chips stay on screen when the page scrolls.
+    await group(page, 'print');
+    await page.evaluate(() => scrollTo(0, 900));
+    await page.waitForTimeout(100);
+    const nav = await page.locator('#pm-groups').boundingBox();
+    assert.ok(nav.y >= 0 && nav.y < 120, `the groups stay under the top bar (${nav.y})`);
+    // A link to a section opens its group: "prices" under the sizes.
+    await group(page, 'options');
+    await page.click('#pm-sec-sizes a[href="#pm-sec-prices"]');
+    await page.waitForSelector('.pm-edit[data-grp="prices"]');
+    assert.deepStrictEqual(await shownSecs(page), ['prices']);
+    // Prices: size codes left the table.
+    assert.strictEqual(await page.locator('#pm-sec-prices .pm-pt-row .pm-id').count(), 0);
+
+    // Something not saved: «لسه ما اتحفظش», the Save bar stays at the bottom of the screen, the chip carries a dot.
+    assert.deepStrictEqual(await footOf(page, 'prices').then((f) => [f.on, f.sticky]), [false, false]);
+    assert.strictEqual(await page.locator('#pm-groups .pm-dot').count(), 0);
+    await page.fill('#pm-f-basePrice', '475');
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(100);
+    let foot = await footOf(page, 'prices');
+    assert.deepStrictEqual([foot.on, foot.sticky, foot.inView], [true, true, true], JSON.stringify(foot));
+    assert.strictEqual(plain(await page.textContent('#pm-sec-prices .pm-sec-foot')), 'لسه ما اتحفظشتراجعحفظ');
+    assert.strictEqual(await page.locator('#pm-groups [data-pm-grp="prices"] .pm-dot').count(), 1);
+    assert.strictEqual(await page.locator('#pm-groups .pm-dot').count(), 1);
+    await shot(page, 'editor-owner-1366-ar-unsaved');
+    // (the dot stays on its chip while another group is on screen)
+    await group(page, 'basics');
+    assert.strictEqual(await page.locator('#pm-groups [data-pm-grp="prices"] .pm-dot').count(), 1);
+
+    // Leaving with it unsaved is asked in the page: «كل المنتجات», then the browser's Back.
+    await page.click('#pm-ehead [data-pm-act="back"]');
+    await page.waitForSelector('dialog.pm-ask[open]');
+    await shot(page, 'editor-owner-1366-ar-leave');
+    assert.strictEqual(await answer(page, false), 'تخرج من غير حفظ؟فيه تعديلات على المنتج ده لسه ما اتحفظتش. لو خرجت دلوقتي هتروح. كمّل التعديلاخرج من غير حفظ');
+    assert.strictEqual(await page.locator('#pm-ehead').count(), 1, 'still on the product');
+    await page.goBack();
+    assert.match(await answer(page, false), /تخرج من غير حفظ؟/);
+    assert.strictEqual(await page.locator('#pm-ehead').count(), 1);
+    assert.match(page.url(), /#product=tshirt$/);
+    await group(page, 'prices');
+    assert.strictEqual(await page.inputValue('#pm-f-basePrice'), '475', 'what was typed is still there');
+    // Save: the bar rests again, the dot goes.
+    await page.click('[data-pm-save="prices"]');
+    await waitToast(page, /اتحفظ/);
+    assert.strictEqual((await product('tshirt')).basePrice, 475);
+    foot = await footOf(page, 'prices');
+    assert.deepStrictEqual([foot.on, foot.sticky], [false, false]);
+    assert.strictEqual(await page.locator('#pm-groups .pm-dot').count(), 0);
+
+    // A photo: added on the first group; its delete button sits on the picture's corner and asks in the page.
+    await group(page, 'basics');
+    await page.setInputFiles('#pm-file', { name: 'tee.jpg', mimeType: 'image/jpeg', buffer: await png(900, 900) });
+    await page.waitForSelector('#pm-sec-photos .pm-ph');
+    const corner = await page.evaluate(() => {
+      const li = document.querySelector('#pm-sec-photos .pm-ph');
+      const img = li.querySelector('img').getBoundingClientRect();
+      const del = li.querySelector('[data-ph="del"]').getBoundingClientRect();
+      const row = li.querySelector('.pm-ph-btns').getBoundingClientRect();
+      return { onPicture: del.top >= img.top && del.bottom <= img.bottom && del.left >= img.left && del.right <= img.right, rowHeight: Math.round(row.height) };
+    });
+    assert.strictEqual(corner.onPicture, true);
+    assert.ok(corner.rowHeight < 60, `the buttons under the picture fit one line (${corner.rowHeight})`);
+    await shot(page, 'editor-owner-1366-ar-photo');
+    await page.click('#pm-sec-photos [data-ph="del"]');
+    assert.strictEqual(await answer(page, false), 'تمسح الصورة دي؟هتتشال من صور المنتج على الموقع. إلغاءامسح الصورة');
+    assert.strictEqual(await page.locator('#pm-sec-photos .pm-ph').count(), 1);
+    await page.click('#pm-sec-photos [data-ph="del"]');
+    await answer(page, true);
+    await page.waitForFunction(() => !document.querySelector('#pm-sec-photos .pm-ph'));
+
+    // "Undo all my changes" asks in the page too.
+    await group(page, 'more');
+    await page.click('#pm-sec-danger [data-pm-act="undo-all"]');
+    assert.strictEqual(await answer(page, false), 'تلغي كل التعديلات على تيشيرت كلاسيك؟مينفعش ترجع فيها. إلغاءالغي كل تعديلاتي');
+    await page.click('#pm-sec-danger [data-pm-act="undo-all"]');
+    await answer(page, true);
+    await waitToast(page, /المنتج رجع الأصلي/);
+    // Stop selling from the product's own page answers with «تراجع» as well.
+    await group(page, 'more');
+    await page.click('#pm-sec-danger [data-pm-act="stop"]');
+    await page.click('dialog.pm-dlg [data-dlg-ok]');
+    await waitToast(page, /اتنقل للأرشيف/);
+    await page.click('#toast-root .toast .toast-action');
+    await waitToast(page, /رجع زي ما كان/);
+    assert.strictEqual((await product('tshirt')).status, 'live');
+    await page.click('#pm-ehead [data-pm-act="back"]');
+    await page.waitForSelector('#pm-rows .pm-row');
+
+    // A bigger pack cheaper than a smaller one: asked about in the page on Save; saving anyway stays possible.
+    await openProduct(page, 'brochures');
+    await group(page, 'prices');
+    await page.fill('#pm-f-basePrice', '١٧٥');
+    await page.fill('#pm-f-ps_1', '-١٣٥');
+    await page.waitForSelector('[data-pack-warn] .pack-warn');
+    await page.click('[data-pm-save="prices"]');
+    const asked = await answer(page, false);
+    assert.match(asked, /^تحفظ الأسعار دي برضه؟ ?راجع أسعار الكميات ?١٠ بروشورات \(٣٥ ج\.م\.?\) أرخص من بروشور واحد \(٤٠ ج\.م\.?\)\..*راجع الأسعاراحفظ برضه$/);
+    assert.strictEqual((await product('brochures')).pricesChanged, false, 'not saved');
+    await page.click('[data-pm-save="prices"]');
+    await answer(page, true);
+    await waitToast(page, /اتحفظ/);
+    assert.strictEqual((await product('brochures')).basePrice, 175);
+    // Leaving for good: «اخرج من غير حفظ» goes back to the list.
+    await page.fill('#pm-f-basePrice', '٢٠٠');
+    await page.click('#pm-ehead [data-pm-act="back"]');
+    assert.match(await answer(page, true), /تخرج من غير حفظ؟/);
+    await page.waitForSelector('#pm-rows .pm-row');
+    assert.strictEqual((await product('brochures')).basePrice, 175);
+    await done(page, ctx, 'the edit page, Management');
+  } catch (e) {
+    await shot(page, 'FAILED-editor-owner');
+    await ctx.close();
+    throw e;
+  }
+});
+
+test('AdminProducts.mayLeave(): what admin.js should wait for before another screen opens (asked in the page; yes drops the changes)', { timeout: 120000 }, async () => {
+  const { ctx, page } = await signIn('owner');
+  try {
+    assert.strictEqual(await page.evaluate(() => AdminProducts.mayLeave()), true, 'the list: nothing to ask');
+    await openProduct(page, 'mug');
+    assert.strictEqual(await page.evaluate(() => AdminProducts.mayLeave()), true, 'nothing unsaved: nothing to ask');
+    await group(page, 'prices');
+    await page.fill('#pm-f-basePrice', '260');
+    assert.strictEqual(await page.evaluate(() => AdminProducts.busy()), true);
+    // Asked once however many times it is asked for; "keep editing" answers no and keeps what was typed.
+    let asked = page.evaluate(() => Promise.all([AdminProducts.mayLeave(), AdminProducts.mayLeave()]));
+    await page.waitForSelector('dialog.pm-ask[open]');
+    assert.strictEqual(await page.locator('dialog.pm-ask').count(), 1);
+    assert.match(await answer(page, false), /تخرج من غير حفظ؟/);
+    assert.deepStrictEqual(await asked, [false, false]);
+    assert.strictEqual(await page.inputValue('#pm-f-basePrice'), '260');
+    // Esc is "keep editing" too.
+    asked = page.evaluate(() => AdminProducts.mayLeave());
+    await page.waitForSelector('dialog.pm-ask[open]');
+    await page.keyboard.press('Escape');
+    assert.strictEqual(await asked, false);
+    // "Leave without saving": yes, and what was typed is dropped (the product's page stays for coming back to).
+    asked = page.evaluate(() => AdminProducts.mayLeave());
+    await answer(page, true);
+    assert.strictEqual(await asked, true);
+    assert.strictEqual(await page.evaluate(() => AdminProducts.busy()), false);
+    assert.strictEqual(await page.locator('#pm-groups .pm-dot').count(), 0);
+    assert.strictEqual(plain(await page.inputValue('#pm-f-basePrice')), String((await product('mug')).basePrice));
+    assert.deepStrictEqual(await shownSecs(page), ['prices'], 'the same group stays on screen');
+    await done(page, ctx, 'mayLeave');
+  } catch (e) {
+    await shot(page, 'FAILED-mayleave');
+    await ctx.close();
+    throw e;
+  }
+});
+
+// Another screen opened from the side menu with something unsaved: asked in the page once admin.js waits for
+// AdminProducts.mayLeave() (the main chat's wiring); until then it is the browser's own box, so this part is skipped.
+const WIRED = /AdminProducts\.mayLeave\(/.test(fs.readFileSync(path.join(__dirname, '../../public/js/admin.js'), 'utf8'));
+test('Management: another screen with something unsaved asks in the page (needs admin.js to wait for mayLeave)', { timeout: 120000, skip: !WIRED && 'admin.js still asks with the browser\'s box: see AdminProducts.mayLeave' }, async () => {
+  const { ctx, page } = await signIn('owner');
+  try {
+    await openProduct(page, 'mug');
+    await group(page, 'prices');
+    await page.fill('#pm-f-basePrice', '260');
+    await page.click('#na-nav [data-tab="library"]');
+    assert.match(await answer(page, false), /تخرج من غير حفظ؟/);
+    assert.strictEqual(await page.isVisible('#tab-products'), true, 'still on the product');
+    assert.strictEqual(await page.inputValue('#pm-f-basePrice'), '260');
+    await page.click('#na-nav [data-tab="library"]');
+    await answer(page, true);
+    await page.waitForSelector('#tab-library:not([hidden])');
+    // Back on Products: the product's page, with what was not saved dropped.
+    await goTab(page, 'products');
+    await page.waitForSelector('#pm-ehead');
+    assert.strictEqual(await page.locator('#pm-groups .pm-dot').count(), 0);
+    assert.strictEqual(plain(await page.inputValue('#pm-f-basePrice')), String((await product('mug')).basePrice));
+    await done(page, ctx, 'leaving for another screen');
+  } catch (e) {
+    await shot(page, 'FAILED-leave-screen');
+    await ctx.close();
+    throw e;
+  }
+});
+
+test('Catalogue, Arabic, 1366 px: its own view (no costs, locked prices, «ابعت للإدارة», the state lines)', { timeout: 240000 }, async () => {
+  const { ctx, page } = await signIn('karim');
+  try {
+    // The list: the same screen without costs; its own requests on one line and as a blue tag.
+    assert.strictEqual(plain(await page.textContent('#pm-mine')), 'تعديلين مستنيين موافقة الإدارة.شوف طلباتي');
+    assert.deepStrictEqual((await page.$$eval('#pm-miss button', (els) => els.map((e) => e.textContent))).map(plain), ['من غير صورة٢', 'مقاسات محتاجة مراجعة١'], 'Catalogue never sees costs');
+    assert.doesNotMatch(plain(await page.textContent('#tab-products')), /من غير تكاليف/);
+    assert.ok((await row(page, 'kidstee').locator('.pm-pill-wait.blue').allTextContents()).map(plain).includes('تعديلك مستني الإدارة'));
+    assert.deepStrictEqual((await row(page, 'tshirt').locator('.pm-row-acts > *').allTextContents()).map(plain), ['تعديل', 'إيقاف مؤقت', '⋯']);
+    await page.click('#pm-miss [data-pm-need="check"]');
+    assert.ok((await row(page, 'steel-tumbler').locator('.pm-pill-need').allTextContents()).map(plain).includes('المقاسات مستنية الإدارة'));
+    await page.click('#pm-miss [data-pm-need="check"]');
+    await noKeys(page);
+    assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+    await shot(page, 'list-catalogue-1366-ar');
+
+    // A product: the line saying where changes go; the prices' chip has a lock.
+    await openProduct(page, 'tshirt');
+    assert.strictEqual(plain(await page.textContent('#pm-edit-note')), 'تعديلاتك على المنتج بتتبعت للإدارة، وبتظهر على الموقع بعد ما توافق.');
+    assert.strictEqual(await page.locator('#pm-groups [data-pm-grp="prices"] svg').count(), 1, 'a lock on the prices chip');
+    assert.strictEqual(await page.locator('#pm-groups .na-chip svg').count(), 1);
+    // Prices: plain values, one line saying who sets them, no Save.
+    await group(page, 'prices');
+    assert.strictEqual(plain(await page.textContent('#pm-sec-prices .pm-lock-note')), 'أسعار البيع بتحددها الإدارة بس. تقدر تشوفها هنا، ولو شايف سعر محتاج يتغيّر كلّم الإدارة.');
+    assert.strictEqual(await page.locator('#pm-sec-prices input:not([disabled])').count(), 0);
+    assert.strictEqual(await page.locator('#pm-sec-prices [data-pm-save], #pm-sec-prices .pm-sec-foot').count(), 0);
+    assert.strictEqual(await page.inputValue('#pm-f-basePrice'), String((await product('tshirt')).basePrice));
+    assert.doesNotMatch(plain(await page.textContent('#pm-sec-prices')), /فاضي|التكاليف/);
+    await shot(page, 'editor-catalogue-1366-ar-prices');
+
+    // A colour changed: «لسه ما اتبعتش», Save reads «ابعت للإدارة» with where it goes beside it.
+    await group(page, 'options');
+    assert.strictEqual(plain(await page.textContent('#pm-sec-colors .pm-sec-foot')), 'لسه ما اتبعتشبيتنفّذ بعد موافقة الإدارةتراجعابعت للإدارة');
+    assert.strictEqual(await page.isHidden('#pm-sec-colors .pm-dirty'), true);
+    assert.strictEqual(await page.isVisible('#pm-sec-colors .pm-hint'), true);
+    await page.click('#pm-sec-colors .pm-opt:nth-child(3) .pm-o-soldOut');
+    assert.strictEqual(plain(await page.textContent('#pm-sec-colors .pm-dirty')), 'لسه ما اتبعتش');
+    assert.strictEqual(await page.isHidden('#pm-sec-colors .pm-hint'), true, 'one line at a time');
+    let foot = await footOf(page, 'colors');
+    assert.deepStrictEqual([foot.on, foot.sticky, foot.inView], [true, true, true], JSON.stringify(foot));
+    assert.strictEqual(await page.locator('#pm-groups [data-pm-grp="options"] .pm-dot:not(.is-wait)').count(), 1);
+    await shot(page, 'editor-catalogue-1366-ar-unsent');
+    // Sent: the message with «طلباتي», the section's own line kept in view, a blue dot, and the product's line.
+    await page.click('[data-pm-save="colors"]');
+    await waitToast(page, /اتبعت للإدارة للموافقة/);
+    assert.strictEqual(plain(await page.textContent('#toast-root .toast-pending .toast-action')), 'طلباتي');
+    assert.strictEqual(plain(await page.textContent('#pm-sec-colors .pm-dirty')), 'اتبعت للموافقة: مستني الإدارة');
+    assert.strictEqual(await page.isDisabled('[data-pm-save="colors"]'), true);
+    foot = await footOf(page, 'colors');
+    assert.deepStrictEqual([foot.on, foot.sticky], [true, true]);
+    assert.strictEqual(await page.locator('#pm-groups [data-pm-grp="options"] .pm-dot.is-wait').count(), 1);
+    await page.waitForFunction(() => /تعديل واحد مستني موافقة الإدارة على المنتج ده\. اللي على الموقع دلوقتي هو اللي قبل التعديل\./.test(document.querySelector('#pm-edit-note').textContent));
+    assert.match(plain(await page.textContent('#pm-edit-note')), /شوف طلباتي$/);
+    await shot(page, 'editor-catalogue-1366-ar-sent');
+    assert.strictEqual((await product('tshirt')).colors[2].soldOut, undefined, 'nothing changed in the shop yet');
+    // «شوف طلباتي» opens My requests; nothing is unsaved, so nothing is asked.
+    await page.click('#pm-edit-note [data-pm-act="approvals"]');
+    await page.waitForSelector('#tab-approvals:not([hidden])');
+    await goTab(page, 'products');
+    await page.click('#pm-ehead [data-pm-act="back"]');
+    await page.waitForSelector('#pm-rows .pm-row');
+    // A question whose answer sends a request says so (undoing every change to the paused sweatshirt).
+    await openProduct(page, 'sweatshirt');
+    await group(page, 'more');
+    await page.click('#pm-sec-danger [data-pm-act="undo-all"]');
+    assert.match(await answer(page, false), /مينفعش ترجع فيها\. ?الطلب هيتبعت للإدارة، وبيتنفّذ بعد ما توافق\./);
+    await page.click('#pm-ehead [data-pm-act="back"]');
+    await page.waitForSelector('#pm-rows .pm-row');
+    await page.fill('#pm-q', '');
+    assert.strictEqual(plain(await page.textContent('#pm-mine')), '٣ تعديلات مستنية موافقة الإدارة.شوف طلباتي');
+    assert.ok((await row(page, 'tshirt').locator('.pm-pill-wait').allTextContents()).map(plain).includes('تعديلك مستني الإدارة'));
+    await done(page, ctx, 'Catalogue');
+  } catch (e) {
+    await shot(page, 'FAILED-catalogue');
+    await ctx.close();
+    throw e;
+  }
+});
+
+test('English, 1366 px: Management and Catalogue read the same screens in English', { timeout: 240000 }, async () => {
+  for (const who of ['owner', 'karim']) {
+    const { ctx, page } = await signIn(who, { lang: 'en' });
+    try {
+      const mgmt = who === 'owner';
+      assert.strictEqual(await page.getAttribute('html', 'dir'), 'ltr');
+      const states = (await page.$$eval('#pm-state option', (els) => els.map((e) => e.textContent))).map(plain);
+      assert.strictEqual(states[0], 'Any state');
+      assert.match(states[5], /^Stopped selling \(archived\) \(1\)$/);
+      assert.strictEqual(plain(await page.textContent('#pm-count')), `Showing 50 of ${N.selling} products`);
+      assert.strictEqual(plain(await page.textContent('#pm-more button')), `Show 50 more (${N.selling - 50} left)`);
+      assert.strictEqual(plain(await page.textContent('#pm-miss b')), 'Needs a look:');
+      assert.deepStrictEqual((await page.$$eval('#pm-miss button', (els) => els.map((e) => e.textContent))).map(plain), mgmt ? ['No photo2', 'No costs6', 'Dimensions to check1'] : ['No photo2', 'Dimensions to check1']);
+      assert.match(plain(await page.textContent('#pm-mine')), mgmt ? /^\d changes are waiting for your approval\.Open approvals$/ : /^\d changes are waiting for Management\.My requests$/);
+      const tee = row(page, 'tshirt');
+      assert.deepStrictEqual((await tee.locator('.pm-row-acts > *').allTextContents()).map(plain), ['Edit', 'Pause', '⋯']);
+      assert.strictEqual(await tee.locator('.pm-dots').getAttribute('aria-label'), 'More: Classic T-Shirt');
+      assert.ok((await tee.boundingBox()).height < 80, 'a row is one line');
+      await tee.locator('.pm-dots').click();
+      assert.deepStrictEqual((await tee.locator('.pm-menu-item').allTextContents()).map(plain), ['View in the shop ↗', 'New product from this', 'Stop selling']);
+      await page.keyboard.press('Escape');
+      assert.ok((await row(page, 'kidstee').locator('.pm-pill-wait').allTextContents()).map(plain).includes(mgmt ? 'Change to approve' : 'Waiting for Management'));
+      await page.click('#pm-miss [data-pm-need="check"]');
+      assert.ok((await row(page, 'steel-tumbler').locator('.pm-pill-need').allTextContents()).map(plain).includes(mgmt ? 'Dimensions to check' : 'Dimensions with Management'));
+      await page.click('#pm-miss [data-pm-need="check"]');
+      await page.fill('#pm-q', 'no such product');
+      assert.strictEqual(plain(await page.textContent('#pm-rows .pm-empty')), 'No product matchesTry another word, or clear the search and filters.Clear the search and filters');
+      await page.click('#pm-rows [data-pm-act="clear"]');
+      await noKeys(page);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+      await shot(page, `list-${mgmt ? 'owner' : 'catalogue'}-1366-en`);
+
+      await openProduct(page, 'mug');
+      assert.deepStrictEqual((await page.$$eval('#pm-groups .na-chip', (els) => els.map((e) => e.textContent))).map(plain), ['Name & photos', 'Prices', 'Colours & sizes', 'Availability & stock', 'Printing', 'History & stop selling']);
+      assert.strictEqual(plain(await page.textContent('#pm-sec-basics .pm-code')), 'Product code: mug · Fixed. It is the one in the product\'s link in the shop.');
+      await group(page, 'prices');
+      if (mgmt) {
+        await page.fill('#pm-f-basePrice', '265');
+        assert.strictEqual(plain(await page.textContent('#pm-sec-prices .pm-sec-foot')), 'Not saved yetUndoSave');
+        await page.click('#pm-ehead [data-pm-act="back"]');
+        assert.strictEqual(await answer(page, false), 'Leave without saving?Some changes to this product are not saved yet. Leaving now drops them. Keep editingLeave without saving');
+        await page.click('[data-pm-undo="prices"]');
+      } else {
+        assert.strictEqual(plain(await page.textContent('#pm-sec-prices .pm-lock-note')), 'Only Management sets selling prices. You can see them here; if a price needs changing, tell Management.');
+        assert.strictEqual(plain(await page.textContent('#pm-edit-note')), 'Your changes to the product go to Management and show in the shop once approved.');
+        await group(page, 'avail');
+        assert.strictEqual(plain(await page.textContent('#pm-sec-avail .pm-sec-foot')), 'Not sent yetApplied once Management approvesUndoSend to Management');
+      }
+      for (const g of ['basics', 'options', 'avail', 'print', 'more']) {
+        await group(page, g);
+        assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] }, g);
+      }
+      await noKeys(page);
+      await shot(page, `editor-${mgmt ? 'owner' : 'catalogue'}-1366-en`);
+      await done(page, ctx, `English, ${who}`);
+    } catch (e) {
+      await shot(page, `FAILED-en-${who}`);
+      await ctx.close();
+      throw e;
+    }
+  }
+});
+
+test('Arabic, 360 px phone: Management and Catalogue, the row as a card, chips that slide, Save above the bottom bar, 44 px', { timeout: 300000 }, async () => {
+  for (const who of ['owner', 'karim']) {
+    const { ctx, page } = await signIn(who, { width: 360 });
+    const label = who === 'owner' ? 'owner' : 'catalogue';
+    try {
+      // The list: search on its own line, the state and "+ New product" on the next, chips in one sliding row.
+      const bar = await page.evaluate(() => {
+        const y = (s) => Math.round(document.querySelector(s).getBoundingClientRect().top);
+        return { q: y('#pm-q'), state: y('#pm-state'), add: y('.pm-bar [data-pm-act="new"]'), catsH: Math.round(document.querySelector('#pm-cats').getBoundingClientRect().height) };
+      });
+      assert.ok(bar.q < bar.state && Math.abs(bar.state - bar.add) < 4, JSON.stringify(bar));
+      assert.ok(bar.catsH < 60, `the category chips are one row (${bar.catsH})`);
+      // A row is a card: picture, name and price; its tags; then three 44 px buttons side by side.
+      const card = await page.evaluate(() => {
+        const r = document.querySelector('#pm-rows .pm-row[data-id="tshirt"]');
+        const b = (s) => r.querySelector(s).getBoundingClientRect();
+        const acts = [...r.querySelectorAll('.pm-row-acts > *')].map((x) => x.getBoundingClientRect());
+        return { price: b('.pm-price').top < b('.pm-pills').top, tags: b('.pm-pills').top < acts[0].top, oneLine: acts.every((a) => Math.abs(a.top - acts[0].top) < 2), n: acts.length, line2: getComputedStyle(r.querySelector('.pm-line2')).display };
+      });
+      assert.deepStrictEqual(card, { price: true, tags: true, oneLine: true, n: 3, line2: 'none' });
+      assert.deepStrictEqual(await small(page), []);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+      await shot(page, `list-${label}-360-ar`);
+      // "⋯" under the row, inside the screen; the needs chips filter; the next 50.
+      await row(page, 'tshirt').locator('.pm-dots').click();
+      await row(page, 'tshirt').locator('.pm-menu').waitFor({ state: 'visible' });
+      assert.deepStrictEqual(await small(page), []);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+      await shot(page, `list-${label}-360-ar-menu`);
+      await page.keyboard.press('Escape');
+      await page.click('#pm-miss [data-pm-need="photo"]');
+      assert.deepStrictEqual((await rowIds(page)).sort(), ['kids-cap', 'steel-tumbler']);
+      assert.deepStrictEqual(await small(page), []);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+      await shot(page, `list-${label}-360-ar-needs`);
+      await page.click('#pm-miss [data-pm-need="photo"]');
+      await page.click('#pm-more button');
+      assert.strictEqual((await rowIds(page)).length, 100);
+      // The last row's list opens upwards when there is no room under it.
+      await page.fill('#pm-q', 'steel');
+      if (who === 'owner') {
+        // Pause from the phone: today's dialog with finger-size buttons, then «تراجع».
+        await page.fill('#pm-q', 'cushion');
+        await row(page, 'cushion').locator('[data-pm-act="pause"]').click();
+        await page.waitForSelector('dialog.pm-dlg[open]');
+        assert.deepStrictEqual(await small(page), []);
+        assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+        await shot(page, 'list-owner-360-ar-pause');
+        await page.click('dialog.pm-dlg [data-dlg-ok]');
+        await waitToast(page, /اتوقف مؤقتًا/);
+        assert.deepStrictEqual(await small(page), []);
+        await shot(page, 'list-owner-360-ar-paused');
+        await page.click('#toast-root .toast .toast-action');
+        await waitToast(page, /رجع زي ما كان/);
+        assert.strictEqual((await product('cushion')).status, 'live');
+      }
+
+      // The edit page: every group fits the phone, with nothing to tap under 44 px.
+      await openProduct(page, 'tshirt');
+      await shot(page, `editor-${label}-360-ar`);
+      for (const g of ['basics', 'prices', 'options', 'avail', 'print', 'more']) {
+        await group(page, g);
+        assert.deepStrictEqual(await small(page), [], g);
+        assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] }, g);
+      }
+      const chips = await page.evaluate(() => { const n = document.querySelector('#pm-groups'); return { h: Math.round(n.getBoundingClientRect().height), slides: n.scrollWidth > n.clientWidth }; });
+      assert.ok(chips.h < 70 && chips.slides, `the groups are one sliding row (${JSON.stringify(chips)})`);
+      // Something not saved (Management: a price; Catalogue: a colour): the Save bar sits just above the bottom bar.
+      const sec = who === 'owner' ? 'prices' : 'colors';
+      await group(page, who === 'owner' ? 'prices' : 'options');
+      if (who === 'owner') await page.fill('#pm-f-basePrice', '480');
+      else await page.click('#pm-sec-colors .pm-opt:nth-child(2) .pm-o-soldOut');
+      // (the changed box in the middle of the screen: its section's end, and its Save, are far below)
+      await page.evaluate((x) => document.querySelector(x).scrollIntoView({ block: 'center' }), who === 'owner' ? '#pm-f-basePrice' : '#pm-sec-colors .pm-opt:nth-child(2)');
+      await page.waitForTimeout(150);
+      const foot = await footOf(page, sec);
+      assert.deepStrictEqual([foot.on, foot.sticky, foot.inView], [true, true, true], JSON.stringify(foot));
+      assert.ok(foot.floor - foot.bottom < 3, `the Save bar sits on the bottom bar (${JSON.stringify(foot)})`);
+      assert.match(plain(await page.textContent(`#pm-sec-${sec} .pm-sec-foot`)), who === 'owner' ? /^لسه ما اتحفظشتراجعحفظ$/ : /^لسه ما اتبعتش.*تراجعابعت للإدارة$/);
+      assert.strictEqual(await page.locator('#pm-groups .pm-dot').count(), 1);
+      assert.deepStrictEqual(await small(page), []);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+      await shot(page, `editor-${label}-360-ar-unsaved`);
+      // Leaving asks in the page.
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.click('#pm-ehead [data-pm-act="back"]');
+      await page.waitForSelector('dialog.pm-ask[open]');
+      assert.deepStrictEqual(await small(page), []);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+      await shot(page, `editor-${label}-360-ar-leave`);
+      assert.match(await answer(page, true), /تخرج من غير حفظ؟/);
+      await page.waitForSelector('#pm-rows .pm-row');
+      await noKeys(page);
+      await done(page, ctx, `phone, ${who}`);
+    } catch (e) {
+      await shot(page, `FAILED-phone-${who}`);
+      await ctx.close();
+      throw e;
+    }
+  }
+});
+
+test('360 px without the phone emulation (the browser cannot widen the page to hide what sticks out): nothing wider than the window', { timeout: 120000 }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.boxes = [];
+  page.on('pageerror', (e) => page.errors.push(String(e)));
+  page.on('dialog', (d) => { page.boxes.push(d.message()); d.dismiss().catch(() => {}); });
+  try {
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#tab-today:not([hidden]) .na-hello h1');
+    await goTab(page, 'products');
+    await page.waitForSelector('#pm-rows .pm-row');
+    assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+    await page.click('#pm-miss [data-pm-need="cost"]');
+    assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] }, 'rows with many tags');
+    await openProduct(page, 'kids-cap');
+    for (const g of ['basics', 'prices', 'options', 'avail', 'print', 'more']) {
+      await group(page, g);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] }, g);
+    }
+    await done(page, ctx, '360 px, no emulation');
+  } catch (e) {
+    await shot(page, 'FAILED-360-plain');
     await ctx.close();
     throw e;
   }

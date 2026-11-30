@@ -118,8 +118,12 @@ test('From measurements (Arabic, iPad): a tapered tumbler, its fan drawing and s
       assert.match(res.headers()['content-type'], f.endsWith('svg') ? /svg/ : /pdf/, f);
     }
 
-    // The owner's "Dimensions checked" (the confirm is accepted), then the product can be shown in the shop.
+    // The owner's "Dimensions checked" (asked in the page since redesign stage 4 of #67, no longer the browser's box),
+    // then the product can be shown in the shop.
     await page.click('#pm-sec-measure [data-pm-act="dw-check"]');
+    await page.waitForSelector('dialog.pm-ask[open]');
+    assert.match(await page.textContent('dialog.pm-ask'), /القالب المطبوع ركب على الكوباية الحقيقية مظبوط؟\s*المنتج هيقدر يظهر على الموقع بعد كده\./);
+    await page.click('dialog.pm-ask [data-pm-ask="ok"]');
     await page.waitForSelector('#pm-sec-measure [data-dw-checked]');
     assert.match(await page.textContent('#pm-sec-measure [data-dw-checked]'), /راجعها \u2068?الإدارة/);
     await page.click('#pm-banner [data-pm-act="publish"]');
@@ -137,11 +141,13 @@ test('From measurements (Arabic, iPad): a tapered tumbler, its fan drawing and s
     await page.waitForSelector('#pm-sec-measure [data-dw-unchecked]');
     assert.match(await page.textContent('#pm-sec-measure'), /ارتفاعها ١٠٠ مم/);
 
-    // The list: the badge, and no "New product from this" for it.
+    // The list: measured again, so its row says the dimensions are to check (the «من المقاسات» badge is on the product's
+    // own page only since redesign stage 4 of #67), and no "New product from this" for it.
     await page.click('[data-pm-act="back"]');
     await page.waitForSelector('#pm-root .pm-row[data-id="tapered-tumbler"]');
     const row = page.locator('#pm-root .pm-row[data-id="tapered-tumbler"]');
-    assert.match(await row.textContent(), /من المقاسات/);
+    assert.match(await row.textContent(), /المقاسات محتاجة مراجعتك/);
+    assert.doesNotMatch(await row.textContent(), /من المقاسات/);
     assert.strictEqual(await row.locator('[data-pm-act="copy"]').count(), 0);
     assert.deepStrictEqual(page.errors, []);
   } finally {

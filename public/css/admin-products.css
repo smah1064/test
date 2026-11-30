@@ -503,6 +503,8 @@ body.na:has(#tab-products:not([hidden]) .pm-sec-foot.is-on) #toast-root { bottom
   #pm-root .pm-sec input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]), #pm-root .pm-sec select { min-height: 44px; }
   .pm-sw-btn { width: 44px; height: 44px; }
   .pm-seg-opt span { min-height: 44px; display: flex; align-items: center; }
+  .pm-mode span { min-height: 44px; }
+  #pm-root .pm-sec label.check { min-height: 44px; display: flex; align-items: center; gap: 8px; }
   .pm-chg .link-btn, #pm-log .link-btn, #pm-plog .link-btn, .pm-add > summary { min-height: 44px; display: inline-flex; align-items: center; }
   .pm-dlg .btn, .pm-dlg input:not([type="checkbox"]):not([type="radio"]), .pm-dlg select { min-height: 44px; }
   .pm-radio { min-height: 44px; }

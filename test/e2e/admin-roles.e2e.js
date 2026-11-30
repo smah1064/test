@@ -343,7 +343,8 @@ test('Catalogue: Review read-only, prices read-only, a product change waits for 
   await page.fill('[name="name.en"]', 'Classic Tee');
   await page.click('[data-pm-save="basics"]');
   await page.waitForSelector('.toast.toast-pending');
-  assert.match(await page.textContent('.toast.toast-pending'), /^اتبعت للإدارة للموافقة: تعديل ١ على catalog$/);
+  // (The message offers «طلباتي» on the Products screen: redesign stage 4 of #67.)
+  assert.match(await page.textContent('.toast.toast-pending'), /^اتبعت للإدارة للموافقة: تعديل ١ على catalog\s*طلباتي$/);
   assert.strictEqual(await page.inputValue('[name="name.en"]'), 'Classic Tee', 'the section as typed');
   // Sent: says it's waiting for an owner (not "unsaved": Save again would send the same request twice).
   assert.match(await page.textContent('#pm-sec-basics .pm-dirty'), /اتبعت للموافقة/, 'waiting, said on the section');
