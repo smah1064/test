@@ -50,6 +50,8 @@ Object.assign(window.POD_STRINGS, {
   'invoice.qty.few': ['{n} pieces', '{n} قطع'],
   'invoice.qty.many': ['{n} pieces', '{n} قطعة'],
   'invoice.qty.mixed': ['{pieces} in different colours/sizes (below)', '{pieces} بألوان/مقاسات مختلفة (التفاصيل تحت)'],
+  'invoice.qty.packs': ['{pieces}, as the packs below', '{pieces}، بالباكتات اللي تحت'],
+  'invoice.qty.packSaving': ['Quantity saving: never more than the next pack up', 'خصم الكمية: السعر ما بيزيدش عن الباكت الأكبر'],
   'invoice.qty.same': ['{pieces}, {price} each', '{pieces}، سعر القطعة {price}'],
   'invoice.qty.line': ['× {n} · {price} each', '× {n}، سعر القطعة {price}'],
   'invoice.qty.names': ['{n} names', '{n} اسم'],

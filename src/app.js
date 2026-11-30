@@ -5595,6 +5595,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return { design: copy, token, listKey };
   }
   /** What the cart keeps for a design (the same as the editor and book page put there). */
+  /**
+   * Several packs of one item (300 cards + 100 cards): the label a line shows says them all, "400 cards". It said the
+   * first pack's, "100 cards", wherever only the label is shown (QA #105). null: one pack, or not packs.
+   */
+  const packsLabel = (d) => {
+    const lines = (Array.isArray(d.quantities) ? d.quantities : []).filter((l) => l && Number(l.qty) > 0);
+    if (!lines.length || !lines.every((l) => l.size && l.size.pack && Number(l.size.copies) > 0)) return null;
+    const first = lines[0].size;
+    const total = lines.reduce((n, l) => n + Number(l.qty) * Number(l.size.copies), 0);
+    if (total === Number(first.copies) || !first.label || typeof first.label !== 'object') return null;
+    const swap = (v) => (typeof v === 'string' && v.includes(String(first.copies)) ? v.replace(String(first.copies), String(total)) : null);
+    const label = { en: swap(first.label.en), ar: swap(first.label.ar) };
+    return label.en && label.ar ? label : null;
+  };
   const cartEntry = (d, token, listKey = null) => ({
     designId: d.id,
     ...(d.kind === 'book' ? { bookId: d.bookId, editToken: token } : {}),
@@ -5605,7 +5619,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     productId: d.productId,
     productName: d.productName,
     colorName: d.color.name,
-    sizeLabel: d.size.label,
+    sizeLabel: packsLabel(d) || d.size.label,
     sides: d.kind === 'blank' ? [] : d.sides.map((sd) => sd.name),
     price: d.price,
     // (A photo set's prints are of different sizes and prices: no "price each" in the cart.)

@@ -130,13 +130,19 @@
     const desc = [sides, names].filter(Boolean).join(SEP());
     // (A gift: its name as a gift line, «مجانًا», and no prices on its colour/size lines.)
     const gift = giftItem(item);
+    // Packs whose own prices add up to more than the item costs (400 cards as 300 + 100 never cost more than the
+    // pack of 500): the difference has its own line, so the lines under the item add up to its total. And packs of
+    // one colour are not "in different colours/sizes" (QA #105).
+    const packs = packCopies(lines) != null;
+    const saving = packs && !gift ? round2(lines.reduce((n, l) => n + lineUnit(l) * Number(l.qty), 0) - Number(item.price)) : 0;
+    const oneColour = new Set(lines.map((l) => (l.color && l.color.id) || '')).size === 1;
     const head = `
       <tr class="qty-has-sub${gift ? ' inv-gift' : ''}"${gift ? ' data-inv-gift' : ''}>
         <td class="n">${esc(POD.num(i + 1))}</td>
         <td>
           <div class="prod">${gift ? G().invoiceItemName(item) : esc(tr(item.productName))}</div>
           ${desc ? `<div class="desc">${esc(desc)}</div>` : ''}
-          <div class="copies">${esc(t('invoice.qty.mixed', { pieces: packCopies(lines) != null ? POD.plural(POD.packWord(lines), packCopies(lines)) : piecesText(copies) }))}</div>
+          <div class="copies">${esc(t(packs && oneColour ? 'invoice.qty.packs' : 'invoice.qty.mixed', { pieces: packs ? POD.plural(POD.packWord(lines), packCopies(lines)) : piecesText(copies) }))}</div>
         </td>
         <td class="num opt">${esc(POD.num(copies))}</td>
         <td class="num opt">${unit != null && !gift ? esc(money(unit)) : ''}</td>
@@ -146,14 +152,21 @@
       const u = lineUnit(l);
       const label = [l.color && tr(l.color.name), l.size && tr(l.size.label)].filter(Boolean).join(SEP());
       return `
-      <tr class="inv-sub ${k === lines.length - 1 ? 'last' : ''}">
+      <tr class="inv-sub ${k === lines.length - 1 && !(saving > 0.004) ? 'last' : ''}">
         <td class="n"></td>
         <td><div class="qty-sub-item">${l.color && l.color.hex ? `<span class="qty-dot" style="background:${esc(l.color.hex)}"></span>` : ''}<span>${esc(label)}</span><span class="qty-sub-ph">${esc(gift ? `× ${POD.num(Number(l.qty))}` : t('invoice.qty.line', { n: POD.num(Number(l.qty)), price: money(u) }))}</span></div></td>
         <td class="num opt">${esc(POD.num(Number(l.qty)))}</td>
         <td class="num opt">${gift ? '' : esc(money(u))}</td>
         <td class="num">${gift ? '' : esc(money(round2(u * Number(l.qty))))}</td>
       </tr>`;
-    }).join('');
+    }).join('') + (saving > 0.004 ? `
+      <tr class="inv-sub last" data-inv-pack-saving>
+        <td class="n"></td>
+        <td><div class="qty-sub-item"><span>${esc(t('invoice.qty.packSaving'))}</span></div></td>
+        <td class="num opt"></td>
+        <td class="num opt"></td>
+        <td class="num">${esc(`−${money(saving)}`)}</td>
+      </tr>` : '');
   }
 
   /** A plain extra from ebda3 (sticker pack, keychain…): «هدية من إبداع: <name> × <qty>», «مجانًا» as its amount. */
