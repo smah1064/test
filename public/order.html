@@ -477,7 +477,7 @@
             ${shippingLines(o)}
             <div class="line total"><span>${esc(t('checkout.total'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
             ${o.delivery && dueDay(o) && !delivered && !o.cancelled ? `<p class="dlv-expected">🚚 ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
-            ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered && !o.cancelled ? `<div class="pay-box${POD.payment.prepayOnly ? ' pay-box-ok' : ''}"><strong>${esc(t('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(t('checkout.codText'))}</span></div>` : ''}
+            ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered && !o.cancelled ? `<div class="pay-box"><strong>${esc(POD.tCod('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(POD.tCod('checkout.codText'))}</span></div>` : ''}
             <p class="muted small" style="margin-bottom:0;overflow-wrap:anywhere">${deliverTo}</p>
           </div>
           ${POD.payment.prepayOnly && !team && !o.cancelled ? guaranteeHtml(o) : ''}

@@ -345,16 +345,17 @@ test('the pages\' guarantee parts are hidden, empty and link nowhere until the s
   const order = pub('order.html');
   // (Not on a cancelled order either: nothing will be delivered. #72.)
   assert.match(order, /\$\{POD\.payment\.prepayOnly && !team && !o\.cancelled \? guaranteeHtml\(o\) : ''\}/);
-  assert.match(order, /<div class="pay-box\$\{POD\.payment\.prepayOnly \? ' pay-box-ok' : ''\}">/);
+  // (An order placed with cash on delivery before the switch keeps its own words and its warning box: it read
+  // «الدفع مقدّمًا: ٦٣٥ ج.م. … مفيش حاجة تدفعها للمندوب». QA #99, S-1. Orders paid in advance have their own box.)
+  assert.match(order, /o\.payment\.method === 'cod' && o\.payment\.status !== 'paid' && !delivered && !o\.cancelled \? `<div class="pay-box"><strong>\$\{esc\(POD\.tCod\('order\.payCod', \{ amount: money\(o\.total\) \}\)\)\}<\/strong><span>\$\{esc\(POD\.tCod\('checkout\.codText'\)\)\}<\/span><\/div>`/);
+  assert.match(pub('js/invoice.js'), /o\.payment\.method === 'cod' \? POD\.tCod\('checkout\.cod'\) : `/);
+  assert.match(pub('js/common.js'), /function tCod\(key, params\) \{\n    const pair = \(madeMode && STRINGS\[key \+ '\.make'\]\) \|\| STRINGS\[key\];/);
   assert.strictEqual((order.match(/href="\/guarantee"/g) || []).length, 1, 'one link, in guaranteeHtml');
   // common.js: filled, linked and shown only while on.
   const common = pub('js/common.js');
   assert.match(common, /if \(el\.dataset\.prepayI18n\) el\.textContent = prepayOnly \? t\(el\.dataset\.prepayI18n\) : '';/);
   assert.match(common, /el\.hidden = !prepayOnly;/);
   assert.match(common, /if \(prepayOnly\) prepayParts\(root\);/);
-  // The calm box is green, not the red warning.
-  const css = pub('css/styles.css');
-  assert.match(css, /\.pay-box\.pay-box-ok \{ border: 1px solid #bfe3cd; background: #eef8f1; \}/);
   // The guarantee's page: the shop's own layout (the same header and footer as the privacy page).
   const g = pub('guarantee.html');
   const header = (h) => h.match(/<header class="site-header">[\s\S]*?<\/header>/)[0];

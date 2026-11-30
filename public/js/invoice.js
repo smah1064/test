@@ -203,7 +203,8 @@
     // Cancelled (QA #45): marked at the top, nothing left to pay, any refund shown, and no "made just for you".
     const cancelled = o.cancelled ? o.cancelled : null;
     // (Paid in advance: "Payment in advance · InstaPay", never the stored word. QA #24.)
-    const method = !o.payment || o.payment.method === 'cod' ? t(POD.payment.prepayOnly ? 'invoice.methodPrepay' : 'checkout.cod') : `${t('invoice.methodPrepay')} · ${t('pay.way.' + o.payment.method)}`;
+    // (An order placed with cash on delivery says so whatever the site's switch says today: QA #99, S-1.)
+    const method = !o.payment || o.payment.method === 'cod' ? POD.tCod('checkout.cod') : `${t('invoice.methodPrepay')} · ${t('pay.way.' + o.payment.method)}`;
     const site = shop.url ? shop.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
     const contacts = [
       site && `<li><span>${esc(t('invoice.website'))}:</span> ${ltr(site)}</li>`,

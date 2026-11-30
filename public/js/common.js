@@ -195,6 +195,15 @@
     if (!pair) return key;
     return fill(lang === 'ar' ? arabicDigits(pair[1]) : pair[0], params);
   }
+  /**
+   * The cash-on-delivery wording whatever the site's switch says: for an order placed with cash on delivery before
+   * the site moved to paying in advance. It still is one: its page read «الدفع مقدّمًا: ٦٣٥ ج.م.» (QA #99, S-1).
+   */
+  function tCod(key, params) {
+    const pair = (madeMode && STRINGS[key + '.make']) || STRINGS[key];
+    if (!pair) return key;
+    return fill(lang === 'ar' ? arabicDigits(pair[1]) : pair[0], params);
+  }
   /** Translate for one item: its made wording when `made` (an item, a product or a process name) isn't printed. */
   function tMade(key, params, made) {
     const pair = pairFor(key, typeof made === 'boolean' ? made : isMade(made));
@@ -1540,7 +1549,7 @@
     get lang() {
       return lang;
     },
-    t, tr, arabicDigits, latinDigits, sep, setLang, applyI18n, textDir, tMade, setMade, isMade,
+    t, tCod, tr, arabicDigits, latinDigits, sep, setLang, applyI18n, textDir, tMade, setMade, isMade,
     get made() {
       return madeMode;
     },
