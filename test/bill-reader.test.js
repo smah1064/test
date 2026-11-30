@@ -12,6 +12,7 @@ const path = require('path');
 const sharp = require('sharp');
 const reader = require('../src/bill-reader');
 const finance = require('../src/finance');
+const learning = require('../src/bill-learning');
 
 const TODAY = '2026-11-30';
 const fresh = () => ({
@@ -216,6 +217,8 @@ test('a clean printed bill: the draft the form takes, matched to the supplier an
     billNo: { value: 'B-9', sure: 'high' },
     date: { value: '2026-11-28', sure: 'high' },
     lines: [{ text: 'مج أبيض', qty: 10, price: 35, unit: 'piece', materialId: 'mug', materialName: 'Blank mug', sure: 'high', why: null }],
+    // (What was printed and proposed, line for line: kept with the read for what a saved bill teaches. #103)
+    draftLines: [{ text: 'مج أبيض', materialId: 'mug', unit: 'قطعة' }],
     note: null,
     total: { read: 350, sum: 350, match: true },
     payment: { hint: null, paidNow: null, creditDays: null },
@@ -419,6 +422,214 @@ test('not a bill is refused; the other problems, a return and the payment hint a
     const e = reader.check(raw, { today: TODAY });
     assert.deepStrictEqual([e.supplier.partyId, e.lines, e.total, e.note], [null, [], { read: null, sum: 0, match: false }, null]);
   }
+});
+
+// ---------- What the suppliers taught (#103) ----------
+const NAME = learning.normalise('مج أبيض ١١ أونصة');
+const taught = () => ({ aliases: { s1: { [NAME]: 'mug' } }, units: { s1: { mug: { [learning.unitKey('كرتونة')]: 12 } } } });
+
+test('the context with learned names: listed under their supplier, sorted, the same bytes for the same data', () => {
+  const db = fresh();
+  const aliases = { s1: { 'مج ابيض': 'mug', 'item 4011': 'mug', zebra: 'tape', 'gone thing': 'nothing', 'old film': 'old', '': 'mug', broken: 7 }, s3: { x: 'mug' }, nobody: { y: 'mug' } };
+  const ctx = JSON.parse(reader.contextFor({ ...db, aliases }));
+  assert.deepStrictEqual(ctx.suppliers[0], {
+    id: 's1', name: 'مصنع المجات', phones: ['01012345678', '+201012345678'], materials: [{ id: 'mug', name: 'Blank mug', unit: 'piece', price: 35 }],
+    learned: [{ text: 'item 4011', materialId: 'mug' }, { text: 'zebra', materialId: 'tape' }, { text: 'مج ابيض', materialId: 'mug' }],
+  }, 'no name of a material that is gone or archived');
+  assert.deepStrictEqual(Object.keys(ctx.suppliers[1]), ['id', 'name', 'phones', 'materials'], 'a supplier that taught nothing is written as before');
+  assert.strictEqual(ctx.suppliers.length, 2, 'an archived supplier\'s names go nowhere');
+  // Nothing taught: not one byte differs from the context without learning, so the cached prefix still matches.
+  for (const none of [undefined, null, {}, { s1: {} }, { s1: { 'gone thing': 'nothing' } }, 'x', []]) assert.strictEqual(reader.contextFor({ ...db, aliases: none }), reader.contextFor(db), JSON.stringify(none));
+  // The same names in another order, suppliers in another order: the same text.
+  const shuffled = { s3: aliases.s3, s1: Object.fromEntries(Object.entries(aliases.s1).reverse()) };
+  assert.strictEqual(reader.contextFor({ parties: [...db.parties].reverse(), materials: [...db.materials].reverse(), aliases: shuffled }), reader.contextFor({ ...db, aliases }));
+  assert.strictEqual(reader.contextFor({ ...db, aliases }), reader.contextFor({ ...db, aliases: JSON.parse(JSON.stringify(aliases)) }));
+  // Sorted by the text itself, not by a language's rules: capitals cannot come back, and Arabic follows Latin.
+  const order = JSON.parse(reader.contextFor({ ...db, aliases: { s1: { 'ب': 'mug', b: 'mug', 'ا': 'mug', a: 'mug', 10: 'mug', 9: 'mug' } } })).suppliers[0].learned.map((x) => x.text);
+  assert.deepStrictEqual(order, ['10', '9', 'a', 'b', 'ا', 'ب']);
+  // Only the newest names of a supplier are told (check applies them all): a long list is paid for on every read.
+  const many = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`name ${String(i).padStart(3, '0')}`, 'mug']));
+  const told = JSON.parse(reader.contextFor({ ...db, aliases: { s1: many } })).suppliers[0].learned;
+  assert.deepStrictEqual([told.length, told[0].text, told[39].text], [40, 'name 060', 'name 099']);
+  assert.match(reader.INSTRUCTIONS, /"learned"/, 'the model is told what the list is');
+});
+
+test('a taught name wins over the model\'s guess, for its own supplier, while the material is ours', () => {
+  // The paper prints it dressed up; the model takes it for another supplier's material.
+  const wrong = line({ text: 'مَجّ أبيـض ١١ أونصة', materialId: 'paper', sure: 'medium' });
+  const before = draft({ lines: [wrong] });
+  assert.deepStrictEqual([before.lines[0].materialId, before.lines[0].sure, before.lines[0].why, before.lines[0].learned], ['paper', 'low', 'otherSupplier', undefined]);
+  const d = draft({ lines: [wrong, line({ text: 'مج أبيض ١١ أونصة', materialId: null }), line({ text: 'مج أسود', materialId: null })], total: '1050' }, taught());
+  assert.deepStrictEqual(d.lines[0], { text: 'مَجّ أبيـض ١١ أونصة', qty: 10, price: 35, unit: 'piece', materialId: 'mug', materialName: 'Blank mug', sure: 'medium', why: null, learned: true });
+  assert.deepStrictEqual(d.lines.map((l) => [l.materialId, l.sure, l.learned || false]), [['mug', 'medium', true], ['mug', 'high', true], [null, 'high', false]], 'as sure as the reading was: never more');
+  assert.deepStrictEqual(d.draftLines, [{ text: 'مَجّ أبيـض ١١ أونصة', materialId: 'mug', unit: null }, { text: 'مج أبيض ١١ أونصة', materialId: 'mug', unit: null }, { text: 'مج أسود', materialId: null, unit: null }]);
+  assert.strictEqual(formTotal(d), 1050);
+  // The model agreed: still said as learned. What else lowers a line still does.
+  const agreed = draft({ lines: [line({ text: 'مج أبيض ١١ أونصة', materialId: 'mug', handwritten: true }), line({ text: 'مج أبيض ١١ أونصة', qty: 'x' })], total: null }, taught());
+  assert.deepStrictEqual(agreed.lines.map((l) => [l.materialId, l.sure, l.why, l.learned]), [['mug', 'medium', 'handwritten', true], ['mug', 'low', 'number', true]]);
+  // A name taught for a material only other suppliers list: this supplier's by a person's word, no warning.
+  const others = draft({ lines: [line({ text: 'Item 4011', materialId: null })] }, { aliases: { s1: { 'item 4011': 'paper' } } });
+  assert.deepStrictEqual([others.lines[0].materialId, others.lines[0].sure, others.lines[0].why, others.lines[0].learned], ['paper', 'high', null, true]);
+
+  // Another supplier's bill, or a supplier we could not match: nothing taught applies.
+  const s2 = { name: 'Paper House', phone: null, taxNo: null, matchedId: 's2', sure: 'high' };
+  const stranger = { name: 'New Co', phone: null, taxNo: null, matchedId: null, sure: 'high' };
+  for (const supplier of [s2, stranger]) {
+    const o = draft({ supplier, lines: [line({ text: 'مج أبيض ١١ أونصة', materialId: null })] }, taught());
+    assert.deepStrictEqual([o.lines[0].materialId, o.lines[0].learned], [null, undefined], supplier.name);
+  }
+  // Matched by its phone when the model missed it: taught names apply all the same.
+  const byPhone = draft({ supplier: { name: 'Mugs Factory', phone: '+20 101 234 5678', taxNo: null, matchedId: null, sure: 'high' }, lines: [line({ text: 'مج أبيض ١١ أونصة' })] }, taught());
+  assert.deepStrictEqual([byPhone.supplier.partyId, byPhone.lines[0].materialId, byPhone.lines[0].learned], ['s1', 'mug', true]);
+  // The material deleted or archived since: the model's own answer stands, as if nothing was taught.
+  for (const materialId of ['nothing', 'old']) {
+    const gone = draft({ lines: [line({ text: 'مج أبيض ١١ أونصة', materialId: 'mug' })] }, { aliases: { s1: { [NAME]: materialId } } });
+    assert.deepStrictEqual([gone.lines[0].materialId, gone.lines[0].learned], ['mug', undefined], materialId);
+  }
+  // Data that is not what it should be changes nothing.
+  for (const aliases of [null, 'x', [], { s1: 'x' }, { s1: { [NAME]: 5 } }, { s1: { [NAME]: null } }]) assert.strictEqual(draft({ lines: [line({ text: 'مج أبيض ١١ أونصة' })] }, { aliases }).lines[0].materialId, null);
+});
+
+test('a unit with a known factor is converted: quantity × factor, the total unchanged to the piastre', () => {
+  const cartons = (over = {}) => line({ text: 'مج أبيض ١١ أونصة', qty: '١٠', unit: 'كَرتونة', unitPrice: '120', lineTotal: '1200', materialId: 'mug', unitDiffers: true, ...over });
+  const d = draft({ lines: [cartons()], total: '1200' }, taught());
+  assert.deepStrictEqual(d.lines[0], {
+    text: 'مج أبيض ١١ أونصة', qty: 120, price: 10, unit: 'piece', materialId: 'mug', materialName: 'Blank mug', sure: 'high', why: null,
+    learned: true, converted: { qty: 10, unit: 'كَرتونة', factor: 12, price: 120 },
+  });
+  assert.deepStrictEqual(d.total, { read: 1200, sum: 1200, match: true });
+  assert.strictEqual(formTotal(d), 1200);
+  assert.deepStrictEqual(d.draftLines, [{ text: 'مج أبيض ١١ أونصة', materialId: 'mug', unit: 'كَرتونة' }], 'the unit as printed, for the save to name');
+  // The model did not flag the unit, or the name was not taught: a factor a person gave converts all the same.
+  const quiet = draft({ lines: [cartons({ text: 'Mug', unit: 'كرتونه', unitDiffers: false })], total: '1200' }, { units: taught().units });
+  assert.deepStrictEqual([quiet.lines[0].qty, quiet.lines[0].price, quiet.lines[0].why, quiet.lines[0].converted, quiet.lines[0].learned], [120, 10, null, { qty: 10, unit: 'كرتونه', factor: 12, price: 120 }, undefined]);
+  // A quantity with decimals, a factor with decimals.
+  const film = draft({ lines: [line({ text: 'شريط', qty: '2.5', unit: 'box', unitPrice: '90', lineTotal: '225', materialId: 'tape', unitDiffers: true })], total: '225' }, { units: { s1: { tape: { box: 6 } } } });
+  assert.deepStrictEqual([film.lines[0].qty, film.lines[0].price, film.lines[0].unit, film.lines[0].converted], [15, 15, 'roll', { qty: 2.5, unit: 'box', factor: 6, price: 90 }]);
+  assert.strictEqual(formTotal(film), 225);
+  // The line's own sum is checked as printed, before anything is converted.
+  const off = draft({ lines: [cartons({ lineTotal: '2100' })], total: null }, taught());
+  assert.deepStrictEqual([off.lines[0].qty, off.lines[0].sure, off.lines[0].why], [120, 'low', 'sum']);
+
+  // With a discount, delivery and VAT under converted lines: still the printed total, through the form's own cleaning.
+  const full = draft({
+    lines: [cartons(), line({ text: 'ورق', qty: '5', unitPrice: '20', lineTotal: '100', materialId: 'tape' }), cartons({ text: 'Mug B', qty: '3', unitPrice: '99.96', lineTotal: '299.88' })],
+    discount: '100', delivery: '40', taxShown: '209.98', total: '1749.86',
+  }, taught());
+  assert.deepStrictEqual(full.lines.map((l) => [l.qty, l.unit, l.added || null]).slice(0, 3), [[120, 'piece', null], [5, 'roll', null], [36, 'piece', null]]);
+  assert.deepStrictEqual(full.lines[2].converted, { qty: 3, unit: 'كَرتونة', factor: 12, price: 99.96 });
+  assert.deepStrictEqual(full.total, { read: 1749.86, sum: 1749.86, match: true });
+  assert.strictEqual(formTotal(full), 1749.86);
+  assert.deepStrictEqual(full.draftLines.map((x) => [x.text, x.added || null]), full.lines.map((l) => [l.added ? '' : l.text, l.added || null]), 'one for each line, in order; a line the server added says nothing');
+  for (const x of full.draftLines.filter((y) => y.added)) assert.deepStrictEqual([x.text, x.materialId, x.unit], ['', null, null]);
+});
+
+test('a price that cannot land on the piastre: the line stays as printed, low, and says the factor it knows', () => {
+  const units = { s1: { mug: { [learning.unitKey('كرتونة')]: 36 } } };
+  const d = draft({ lines: [line({ qty: '10', unit: 'كرتونة', unitPrice: '125', lineTotal: '1250', materialId: 'mug', unitDiffers: true })], total: '1250' }, { units });
+  assert.deepStrictEqual(d.lines[0], {
+    text: 'مج أبيض', qty: 10, price: 125, unit: 'piece', materialId: 'mug', materialName: 'Blank mug', sure: 'low', why: 'unit',
+    notConverted: { unit: 'كرتونة', factor: 36, materialUnit: 'piece' },
+  });
+  assert.strictEqual(formTotal(d), 1250);
+  // The same when the model did not flag it: a person said a carton is not a piece.
+  const quiet = draft({ lines: [line({ qty: '10', unit: 'كرتونة', unitPrice: '125', lineTotal: '1250', materialId: 'mug', unitDiffers: false })], total: '1250' }, { units });
+  assert.deepStrictEqual([quiet.lines[0].qty, quiet.lines[0].sure, quiet.lines[0].why, quiet.lines[0].converted], [10, 'low', 'unit', undefined]);
+  // A quantity or a price that was not read: nothing to convert.
+  const unread = draft({ lines: [line({ qty: '', unit: 'كرتونة', unitPrice: '125', lineTotal: null, materialId: 'mug', unitDiffers: true })], total: null }, { units });
+  assert.deepStrictEqual([unread.lines[0].qty, unread.lines[0].why, unread.lines[0].converted, unread.lines[0].notConverted], [null, 'number', undefined, { unit: 'كرتونة', factor: 36, materialUnit: 'piece' }]);
+});
+
+test('no factor known: the line stays low for its unit and says what to ask; nothing changes where nothing was flagged', () => {
+  const d = draft({
+    lines: [
+      line({ unit: 'كرتونة', materialId: 'mug', unitDiffers: true }),
+      line({ unit: null, materialId: 'mug', unitDiffers: true }),
+      line({ unit: 'Piece', materialId: 'mug', unitDiffers: true }),
+      line({ unit: 'كرتونة', materialId: 'mug', unitDiffers: false }),
+      line({ unit: 'كرتونة', materialId: null, unitDiffers: true }),
+      line({ unit: 'دستة', materialId: 'mug', unitDiffers: true }),
+    ],
+    total: null,
+  }, { units: { s1: { mug: { pallet: 500 }, tape: { 'كرتونه': 6 } }, s2: { mug: { 'كرتونه': 36, 'دسته': 12 } } } });
+  assert.deepStrictEqual(d.lines.map((l) => [l.qty, l.sure, l.why, l.askUnit || null]), [
+    [10, 'low', 'unit', { unit: 'كرتونة', materialUnit: 'piece' }],
+    [10, 'low', 'unit', null], // no unit printed: nothing to key a factor on
+    [10, 'low', 'unit', null], // the material's own unit: a factor would mean nothing
+    [10, 'high', null, null], // not flagged, nothing taught: as before #103
+    [10, 'high', null, null], // no material: nothing comes into stock
+    [10, 'low', 'unit', { unit: 'دستة', materialUnit: 'piece' }], // another supplier's dozen is not this one's
+  ]);
+  for (const l of d.lines) assert.strictEqual(l.converted, undefined);
+  // A taught material the model did not choose itself: its flag was not about this material, so a unit written
+  // otherwise is asked about once. Answered 1 (two names for one unit), it is never asked again, and nothing is converted.
+  const named = (over = {}) => line({ text: 'مج أبيض ١١ أونصة', unit: 'قطعة', unitDiffers: false, ...over });
+  const lines = [named({ materialId: null }), named({ materialId: 'paper' }), named({ materialId: 'mug' }), named({ materialId: null, unit: 'PIECE.' }), named({ materialId: null, unit: null })];
+  const unsure = draft({ lines, total: null }, { aliases: taught().aliases });
+  assert.deepStrictEqual(unsure.lines.map((l) => [l.materialId, l.sure, l.why, l.askUnit || null]), [
+    ['mug', 'low', 'unit', { unit: 'قطعة', materialUnit: 'piece' }], ['mug', 'low', 'unit', { unit: 'قطعة', materialUnit: 'piece' }],
+    ['mug', 'high', null, null], ['mug', 'high', null, null], ['mug', 'high', null, null],
+  ]);
+  const same = { s1: { mug: { [learning.unitKey('قطعة')]: 1 } } };
+  const sure = draft({ lines: [...lines, named({ materialId: 'mug', unitDiffers: true })], total: null }, { aliases: taught().aliases, units: same });
+  assert.deepStrictEqual(sure.lines.map((l) => [l.qty, l.price, l.unit, l.sure, l.why, l.askUnit || l.converted || l.notConverted || null]), Array.from({ length: 6 }, () => [10, 35, 'piece', 'high', null, null]));
+  // A supplier we could not match has taught nothing.
+  const stranger = draft({ supplier: { name: 'New Co', phone: null, taxNo: null, matchedId: null, sure: 'high' }, lines: [line({ unit: 'كرتونة', materialId: 'tape', unitDiffers: true })] }, taught());
+  assert.deepStrictEqual([stranger.lines[0].why, stranger.lines[0].askUnit], ['unit', { unit: 'كرتونة', materialUnit: 'roll' }]);
+  // Factors that are not factors are not used.
+  for (const units of [null, 'x', { s1: 'x' }, { s1: { mug: 'x' } }, { s1: { mug: { 'كرتونه': 0 } } }, { s1: { mug: { 'كرتونه': '1,5' } } }, { s1: { mug: { 'كرتونه': 1e9 } } }]) {
+    const bad = draft({ lines: [line({ unit: 'كرتونة', materialId: 'mug', unitDiffers: true })] }, { units });
+    assert.deepStrictEqual([bad.lines[0].qty, bad.lines[0].why, bad.lines[0].askUnit], [10, 'unit', { unit: 'كرتونة', materialUnit: 'piece' }], JSON.stringify(units));
+  }
+});
+
+test('read, corrected and saved once: the next read of the same bill needs no correcting', () => {
+  const db = fresh();
+  // What the model answers both times: no material, cartons flagged.
+  const raw = answer({ lines: [line({ text: 'مَجّ أبيض ١١ أونصة', qty: '10', unit: 'كرتونة', unitPrice: '120', lineTotal: '1200', materialId: null, unitDiffers: true }), line({ text: 'شحن', qty: '1', unitPrice: '50', lineTotal: '50' })], delivery: '30', total: '1280' });
+  const first = reader.check(raw, { ...db, today: TODAY, aliases: {}, units: {} });
+  assert.deepStrictEqual(first.lines.map((l) => [l.materialId, l.qty, l.why, l.added || null]), [[null, 10, null, null], [null, 1, null, null], [null, 1, null, 'delivery']]);
+  // The person names the material, is asked how many in a carton, and saves: 120 pieces at 10.
+  const savedLines = [{ readLine: 0, materialId: 'mug', unitFactor: 12, printedUnit: first.draftLines[0].unit }, { readLine: 1 }, { readLine: 2 }];
+  const kept = JSON.parse(JSON.stringify(first.draftLines)); // (as the store keeps it)
+  const out = learning.learn({ aliases: {}, units: {} }, { supplierId: first.supplier.partyId, draftLines: kept, savedLines, materials: db.materials });
+  assert.deepStrictEqual(out.learned.map((x) => x.kind), ['alias', 'unit']);
+  assert.deepStrictEqual([out.aliases, out.units], [{ s1: { 'مج ابيض 11 اونصه': 'mug' } }, { s1: { mug: { 'كرتونه': 12 } } }]);
+  const stored = JSON.parse(JSON.stringify({ aliases: out.aliases, units: out.units }));
+  const second = reader.check(raw, { ...db, today: TODAY, ...stored });
+  assert.deepStrictEqual(second.lines[0], {
+    text: 'مَجّ أبيض ١١ أونصة', qty: 120, price: 10, unit: 'piece', materialId: 'mug', materialName: 'Blank mug', sure: 'high', why: null,
+    learned: true, converted: { qty: 10, unit: 'كرتونة', factor: 12, price: 120 },
+  });
+  assert.deepStrictEqual(second.total, { read: 1280, sum: 1280, match: true });
+  assert.strictEqual(formTotal(second), 1280);
+  // Saved as it was drafted: nothing more to learn. And the model is told the name from now on.
+  const again = learning.learn(stored, { supplierId: 's1', draftLines: second.draftLines, savedLines: second.lines.map((l, i) => ({ readLine: i, materialId: l.materialId })), materials: db.materials });
+  assert.deepStrictEqual([again.learned, again.aliases, again.units], [[], stored.aliases, stored.units]);
+  assert.deepStrictEqual(JSON.parse(reader.contextFor({ ...db, aliases: stored.aliases })).suppliers[0].learned, [{ text: 'مج ابيض 11 اونصه', materialId: 'mug' }]);
+  // The person forgets it on the supplier's account: the next read is the model's own again.
+  const less = learning.forget(stored, { supplierId: 's1', kind: 'alias', key: learning.listFor(stored, 's1', db.materials).aliases[0].text });
+  assert.deepStrictEqual([reader.check(raw, { ...db, today: TODAY, aliases: less.aliases, units: less.units }).lines[0].materialId, less.forgotten], [null, true]);
+});
+
+test('entered before, by its e-invoice id: surer than the number or the photo', () => {
+  const UUID = '0QH0PSPDVY07ZSXWJ7DKDRDG10';
+  const h = crypto.createHash('sha256').update('page one').digest('hex');
+  const bills = [...fresh().bills, { id: 'b4', partyId: 's2', no: '900', date: '2026-11-25', total: 90, etaUuid: UUID }, { id: 'b5', partyId: 's1', no: '901', date: '2026-11-26', total: 10, etaUuid: 'AAAA-BBBB-CCCC-DDDD-EEEE', void: true }];
+  // The same number as b1 and the same photo as b3, but the id says b4.
+  const d = draft({ billNo: 'A-1001', etaUuid: ` ${UUID.toLowerCase()} ` }, { bills, hashes: { [h]: { billId: 'b3' } }, pageHashes: [h] });
+  assert.deepStrictEqual(d.duplicate, { billId: 'b4', partyId: 's2', no: '900', partyName: 'Paper House', date: '2026-11-25', by: 'uuid' });
+  assert.strictEqual(d.etaUuid, UUID.toLowerCase(), 'the draft still says it as printed');
+  // Written with spaces, dots or a label, in Arabic digits: the same id.
+  for (const etaUuid of ['0QH0 PSPD VY07 ZSXW J7DK DRDG 10', 'UUID: 0qh0pspdvy07zsxwj7dkdrdg10'.slice(6), '٠QH٠PSPDVY٠٧ZSXWJ٧DKDRDG١٠', `${UUID}.`]) assert.strictEqual(draft({ etaUuid }, { bills }).duplicate.by, 'uuid', etaUuid);
+  // Another id, a cancelled bill's id, no id: the number and the photo decide as before.
+  assert.strictEqual(draft({ billNo: 'A-1001', etaUuid: '0QH0PSPDVY07ZSXWJ7DKDRDG11' }, { bills }).duplicate.by, 'number');
+  assert.strictEqual(draft({ etaUuid: 'aaaa-bbbb-cccc-dddd-eeee' }, { bills }).duplicate, null, 'a cancelled bill may be entered again');
+  assert.strictEqual(draft({ etaUuid: null }, { bills, hashes: { [h]: { billId: 'b3' } }, pageHashes: [h] }).duplicate.by, 'photo');
+  // Shorter than 16 characters is no id: two bills without one, or with a misread scrap, are not each other.
+  const scraps = [...fresh().bills, { id: 'b6', partyId: 's2', no: '1', date: '2026-11-25', total: 1, etaUuid: '0A1B-22' }, { id: 'b7', partyId: 's2', no: '2', date: '2026-11-25', total: 1, etaUuid: '' }, { id: 'b8', partyId: 's2', no: '3', date: '2026-11-25', total: 1 }, { id: 'b9', partyId: 's2', no: '4', date: '2026-11-25', total: 1, etaUuid: 12345678901234567890 }, { id: 'b10', partyId: 's2', no: '5', date: '2026-11-25', total: 1, etaUuid: '---------------------' }];
+  for (const etaUuid of ['0A1B-22', '', null, '---------------------', 'ـــــــــــــــــــــــــ', 12345678901234567890]) assert.strictEqual(draft({ etaUuid }, { bills: scraps }).duplicate, null, String(etaUuid));
+  assert.deepStrictEqual([reader.etaKey(' 0qh0-pspd vy07.zsxw/j7dk drdg10 '), reader.etaKey('123456789012345'), reader.etaKey('1234567890123456'), reader.etaKey(null), reader.etaKey('x'.repeat(200)).length], ['0QH0-PSPDVY07ZSXWJ7DKDRDG10', '', '1234567890123456', '', 80]);
 });
 
 // ---------- The photos ----------
