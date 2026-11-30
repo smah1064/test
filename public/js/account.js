@@ -175,6 +175,8 @@
     render();
   });
   const STATUS = { received: 'queued', in_production: 'printing', shipped: 'shipped', delivered: 'delivered' };
+  // (Paid in advance and not paid yet: «مستني الدفع», as on the order page. #107.)
+  const payWaits = (o) => Boolean(o && !o.cancelled && o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid' && o.payment.status !== 'expired');
   // "Order again" per order: { busy, added, skipped, error, pick (item ids being ticked) }, kept across re-renders.
   const reo = {};
   /** "Which items do you want again?" for an order with several items: every item ticked to start with. */
@@ -218,7 +220,7 @@
       <div class="card acct-order">
         <a class="acct-order-pics" href="${href}" tabindex="-1" aria-hidden="true">${pics.slice(0, 3).map((u) => `<img src="${esc(u)}" alt="">`).join('')}${pics.length > 3 ? `<span class="acct-order-more">+${esc(POD.num(pics.length - 3))}</span>` : ''}</a>
         <div class="acct-order-info">
-          <a class="acct-order-title" href="${href}"><strong>${esc(t('order.title', { n: POD.orderNo(o.number) }))}</strong></a> <span class="pill ${STATUS[o.status] || 'queued'}">${esc(t('order.' + (o.status === 'in_review' && (o.items || []).some((i) => i.status === 'awaiting_approval' || i.status === 'changes_requested') ? 'waiting_you' : o.status)))}</span>
+          <a class="acct-order-title" href="${href}"><strong>${esc(t('order.title', { n: POD.orderNo(o.number) }))}</strong></a> <span class="pill ${STATUS[o.status] || 'queued'}">${esc(t('order.' + (payWaits(o) && ['received', 'in_production', 'in_review'].includes(o.status) ? 'payWait' : o.status === 'in_review' && (o.items || []).some((i) => i.status === 'awaiting_approval' || i.status === 'changes_requested') ? 'waiting_you' : o.status)))}</span>
           <div class="muted small">${esc(POD.date(o.createdAt))}${esc(POD.sep())}${esc(o.items.map((i) => tr(i.productName)).join(POD.lang === 'ar' ? '، ' : ', '))}</div>
           ${o.items.filter((i) => PODAftercare.showBreakdown(i)).map((i) => `<div class="acct-order-qty"><span class="acct-qty-name">${esc(tr(i.productName))}</span>${PODAftercare.qtyHtml(i, { inline: true })}</div>`).join('')}
         </div>

@@ -227,6 +227,11 @@
             ${shipmentHtml(o)}
           </section>`;
       }
+      /**
+       * Paid in advance (a transfer) and not paid yet: nothing is made until the payment is confirmed (#107, Management
+       * 30 Nov: fix first). The "Now:" line and the items say so, not «الطباعة هتبدأ قريب» / «في قائمة الطباعة».
+       */
+      const waitsPay = (o) => Boolean(o && !o.cancelled && o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid' && o.payment.status !== 'expired');
       /** The "Now:" line: what the order waits for while items are checked or wait for the customer's approval. */
       function nowText(o, step) {
         // A piece being made again after delivery (Get help → "Make it again"): the line follows the new piece until
@@ -234,6 +239,7 @@
         const again = (o.items || []).map((i) => i.again).find((a) => a && a.state !== 'delivered');
         if (again) return t(again.state === 'shipped' ? 'track.now.againShipped' : again.state === 'ready' ? 'track.now.againReady' : 'track.now.againMaking');
         if (['placed', 'production'].includes(step) && o.status !== 'delivered') {
+          if (waitsPay(o)) return POD.tMade('track.now.payWait', {}, madeOrder(o));
           const waiting = o.items.filter((i) => i.status === 'awaiting_approval').length;
           if (waiting) return waiting === 1 ? t('track.now.awaitingOne') : t('track.now.awaitingMany', { n: POD.num(waiting) });
           // (A kids' book can't be changed by the customer, so not "edit it yourself and send it again". QA #101.)
@@ -458,7 +464,7 @@
               const plain = item.kind === 'blank';
               // A free gift from ebda3 (another copy of an item, price 0): tagged «هدية», «مجانًا» as its price.
               const gift = PODGifts.isGift(item);
-              const label = o.cancelled ? 'item.cancelled' : plain && ['queued', 'printing'].includes(status) ? 'item.preparing' : plain && status === 'printed' ? 'item.ready' : 'item.' + status;
+              const label = o.cancelled ? 'item.cancelled' : waitsPay(o) && ['queued', 'printing'].includes(status) ? (item.kind === 'book' ? 'item.payWaitBook' : 'item.payWait') : plain && ['queued', 'printing'].includes(status) ? 'item.preparing' : plain && status === 'printed' ? 'item.ready' : 'item.' + status;
               return `
               <div class="cart-item">
                 ${pic ? `<img src="${esc(pic)}" alt="">` : '<span></span>'}

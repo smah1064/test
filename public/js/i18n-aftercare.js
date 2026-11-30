@@ -28,6 +28,9 @@
     'track.shipped': ['Shipped', 'تم الشحن'],
     'track.delivered': ['Delivered', 'تم التوصيل'],
     'track.placed.hint': ["We've got your order. Printing starts soon.", 'استلمنا طلبك، والطباعة هتبدأ قريب.'],
+    // (Paid in advance and not paid yet: #107.)
+    'track.now.payWait': ['Waiting for your transfer. Printing starts once it is confirmed.', 'مستنيين تحويلك. الطباعة هتبدأ أول ما الدفع يتأكد.'],
+    'track.now.payWait.make': ['Waiting for your transfer. We start making it once it is confirmed.', 'مستنيين تحويلك. التنفيذ هيبدأ أول ما الدفع يتأكد.'],
     'track.placed.hint.make': ["We've got your order. We start making it soon.", 'استلمنا طلبك، والتنفيذ هيبدأ قريب.'],
     // An order of plain items only (nothing printed: QA 28 Nov).
     'track.placed.hintStock': ["We've got your order. We're getting it ready.", 'استلمنا طلبك، وبنجهّزه.'],

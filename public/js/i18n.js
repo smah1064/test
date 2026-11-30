@@ -1426,6 +1426,7 @@ window.POD_STRINGS = {
   'order.meta.few': ['{status} · placed on {date} · {n} items, each printed individually', '{status}، اتطلب يوم {date}، {n} منتجات وكل واحد بيتطبع لوحده'],
   'order.meta.many': ['{status} · placed on {date} · {n} items, each printed individually', '{status}، اتطلب يوم {date}، {n} منتج وكل واحد بيتطبع لوحده'],
   'order.received': ['Order received', 'تم استلام الطلب'],
+  'order.payWait': ['Waiting for payment', 'مستني الدفع'],
   'order.in_production': ['In production', 'قيد التنفيذ'],
   'order.shipped': ['Shipped', 'تم الشحن'],
   'order.cancelled': ['Cancelled', 'اتلغى'],
@@ -1462,6 +1463,9 @@ window.POD_STRINGS = {
   'order.refunded': ['Refunded to you: {amount}', 'اترجعلك: {amount}'],
   'invoice.refunded': ['Refunded', 'المبلغ اللي اترجع'],
   'item.queued': ['In the print queue', 'في قائمة الطباعة'],
+  // (Paid in advance and not paid yet: nothing is made before the payment is confirmed. #107.)
+  'item.payWait': ['Waiting for payment', 'مستني الدفع'],
+  'item.payWaitBook': ['Starts when the payment is confirmed', 'هيبدأ لما الدفع يتأكد'],
   'item.printing': ['On the press now', 'بيتطبع دلوقتي'],
   'item.printed': ['Printed, packing', 'اتطبع، وبنغلّفه'],
   'item.shipped': ['Shipped', 'تم الشحن'],
