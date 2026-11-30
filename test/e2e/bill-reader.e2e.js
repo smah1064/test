@@ -713,7 +713,7 @@ test('a return, two bills in one photo, more than 60 lines, a PDF, lines typed b
   assert.deepStrictEqual(f.lines[0].marks, {}, 'the line typed by hand is not marked');
   assert.strictEqual(f.note, 'استلمها عمر', 'nothing to add to the note');
   assert.strictEqual(f.check.state, 'bad', 'the typed line is over the bill\'s total');
-  assert.strictEqual(clean(await page.textContent(`${BR} [data-fin-br-warn="two"]`)), 'الصورة فيها أكتر من فاتورة: اتقرت الأولى بس.');
+  assert.strictEqual(clean(await page.textContent(`${BR} [data-fin-br-warn="two"]`)), 'في الصورة دي فاتورتين: اتقرت الأولى بس. صوّر كل واحدة لوحدها.');
   await page.waitForSelector(`${BR} a[data-fin-br-pdf][href^="blob:"]`);
   assert.deepStrictEqual([clean(await page.textContent(`${BR} a[data-fin-br-pdf]`)), await page.getAttribute(`${BR} a[data-fin-br-pdf]`, 'target')], ['افتح ملف الفاتورة (PDF)', '_blank']);
   await shot(page, '24-filled-from-pdf.desk.ar');

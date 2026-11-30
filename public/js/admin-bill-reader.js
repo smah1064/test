@@ -8,12 +8,20 @@
  * chosen), an unknown supplier is offered to be added, a bill entered before is said first. Nothing is saved until the
  * person saves the bill as always; the save carries the read's id, so the photo stays with the bill.
  *
+ * #103: what a supplier taught on its earlier bills shows on the next one. A name it prints that was learned says so
+ * under its line; a line counted in its unit and converted says how («١٠ كرتونة = ٣٦٠ قطعة»); a unit nobody explained
+ * yet is asked about under the line («كام قطعة في الكرتونة؟», «افتكرها») and the answer converts the line in the form.
+ * The save tells the server which line of the read each line was (`readLine`) and the factor answered (`unitFactor`,
+ * `printedUnit`): it learns from the difference. On the supplier's account a folded section lists what was learned,
+ * each with «شيل». In the photo sheet the pages can be put in order («قدّم» / «أخّر»).
+ *
  * Before sending, a photo is turned upright, turned as the person asked, shrunk to 2576 px on its long side and made a
  * JPEG; a PDF goes as it is. The photos are private: read with the dashboard's sign-in and shown as local pictures.
  *
  * admin-finance.js owns the form and its state (the bill being typed): it calls init(bridge) once, drawn(root, bill)
- * each time it draws the tab, live(root, bill, sum) as the totals change, edited(el, bill) when a box is typed in and
- * reset() on signing out. The pure helpers at the top need no page (test/admin-bill-reader.test.js).
+ * each time it draws the tab, live(root, bill, sum) as the totals change, edited(el, bill) when a box is typed in,
+ * material(i, bill) when a line's material was chosen, saving(bill, body) before a bill is sent, namesHtml(party) on a
+ * supplier's account and reset() on signing out. The pure helpers at the top need no page (test/admin-bill-reader.test.js).
  */
 window.AdminBillReader = (() => {
   'use strict';
@@ -49,13 +57,143 @@ window.AdminBillReader = (() => {
     const s = round2(sum);
     return { match: sameTotal(s, read), sum: s, read };
   }
+  // ---------- What a supplier taught (#103): the server's own rules (src/bill-learning.js), mirrored ----------
+  const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+  const MAX_FACTOR = 100000;
+  /** The dashboard's one reader of a typed number (js/amount-text.js), or null without it. */
+  const AMT = () => (typeof window !== 'undefined' && window.POD_AMOUNT) || null;
+  /**
+   * How many of the material's unit one printed unit holds, as a person typed it: above 0, at most 100000, up to 3
+   * decimals; null when it isn't one. ("1,5" is nobody's answer until it is written 1.5: the server's rule for text.)
+   */
+  function factorOf(v) {
+    const A = AMT();
+    if (!A || (typeof v !== 'number' && typeof v !== 'string') || (typeof v === 'string' && A.commaAsDecimal(v))) return null;
+    const s = A.amountText(v);
+    const n = s === null ? NaN : Number(s);
+    if (!Number.isFinite(n) || n < 0.001 || n > MAX_FACTOR || Math.abs(round3(n) - n) > 1e-9) return null;
+    return round3(n);
+  }
+  /**
+   * A line counted in the supplier's unit, in the material's: quantity × factor, and the 2-decimal price that keeps
+   * the line's total to the piastre; null when no such price exists (10 cartons at 125 with 36 in a carton).
+   */
+  function convert({ qty, price, factor } = {}) {
+    const f = factorOf(factor);
+    if (f === null || !isNum(qty) || !isNum(price) || !(qty > 0) || !(price >= 0)) return null;
+    const total = round2(qty * price);
+    const q = round3(qty * f);
+    // (The form's own limits for a quantity and a price.)
+    if (!(q >= 0.001 && q <= 1e6)) return null;
+    const near = round2(total / q);
+    for (const p of [near, round2(near - 0.01), round2(near + 0.01)]) {
+      if (p >= 0 && p <= 1e7 && round2(q * p) === total) return { qty: q, price: p };
+    }
+    return null;
+  }
+  /**
+   * A printed unit as it is compared, the server's rules in short: «كرتونه», « كَرتونة.» and «كرتونة» are one unit.
+   * (Only to decide whether to ask; what is learned is keyed by the server.)
+   */
+  const unitKey = (v) => (typeof v !== 'string' ? '' : v.normalize('NFKC')
+    .replace(/[ؐ-ًؚ-ٰٟـ؜​-‏‪-‮⁠⁦-⁩﻿]/g, '')
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[أإآٱ]/g, 'ا').replace(/[ىی]/g, 'ي').replace(/ة/g, 'ه')
+    .toLowerCase().replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').slice(0, 20));
+  /** The printed unit is the material's own, under one of its names (`names`: the unit's key and its words). */
+  const sameUnit = (printed, names) => { const k = unitKey(printed); return !k || (names || []).some((n) => unitKey(n) === k); };
+  /** A number of the form as typed ('' or unreadable: null). */
+  const typedNum = (v) => { const A = AMT(); const s = A && typeof v === 'string' && v.trim() ? A.amountText(v) : null; return s === null ? null : Number(s); };
+  /**
+   * «افتكرها»: the person said how many of the material's unit the line's printed unit holds. The line is converted
+   * (its quantity and price as text, as the form keeps them) and remembers the factor for the save; 1 says the two
+   * are one unit under two names. Gives { qty, price, factor }, or { error }: 'bad' (not a factor), 'nums' (the line
+   * has no quantity or price to convert), 'cant' (no price lands on the piastre: the line stays as it is).
+   */
+  function answerUnit(l, typed) {
+    const r = l && l.read;
+    if (!r || !r.ask || !r.unit) return { error: 'gone' };
+    const f = factorOf(typed);
+    if (f === null) return { error: 'bad' };
+    const qty = typedNum(l.qty);
+    const price = typedNum(l.price);
+    if (qty === null || price === null) return { error: 'nums' };
+    const c = f === 1 ? { qty, price } : convert({ qty, price, factor: f });
+    if (!c) { r.cant = true; return { error: 'cant' }; }
+    r.conv = { qty, price, factor: f };
+    r.factor = f;
+    delete r.ask;
+    delete r.cant;
+    // (The quantity is the material's now: the doubt about its unit is answered.)
+    if (r.why === 'unit') { r.why = ''; if (r.marks.qty === 'check') r.marks.qty = 'ok'; }
+    l.qty = String(c.qty);
+    l.price = String(c.price);
+    l.priceAuto = false;
+    return { qty: l.qty, price: l.price, factor: f };
+  }
+  /**
+   * A read line's quantity or price typed by hand: the person settled it, so the question, the «=» line and the
+   * factor answered go (what is saved is no longer the printed quantity × that factor). True when something went.
+   */
+  function typedOver(l, key) {
+    const r = l && l.read;
+    if (!r || (key !== 'qty' && key !== 'price')) return false;
+    const had = ['ask', 'conv', 'manual', 'cant', 'factor'].filter((k) => r[k] !== undefined);
+    for (const k of had) delete r[k];
+    return had.length > 0;
+  }
+  /**
+   * A read line's material chosen by hand (`m`: the material now, or null for «مش خامة»): what was said for the
+   * material before goes, and a line converted for it is as printed again. When the printed unit is not the new
+   * material's (`same(printed, m)`) and the numbers are still the read's, the unit is asked about.
+   * Gives { back } ({ qty, price } put back as printed, or null), or null for a line typed by hand.
+   */
+  function materialSet(l, m, same = () => false) {
+    const r = l && l.read;
+    if (!r) return null;
+    const back = r.conv ? { qty: String(r.conv.qty), price: String(r.conv.price) } : null;
+    if (back) { l.qty = back.qty; l.price = back.price; }
+    for (const k of ['learned', 'conv', 'factor', 'ask', 'manual', 'cant']) delete r[k];
+    if (r.why === 'unit') { r.why = ''; if (r.marks.qty === 'check') r.marks.qty = 'ok'; }
+    // (A material's line is in its own unit, set by the form: no longer a box read.)
+    if (m) delete r.marks.unit;
+    if (m && r.unit && r.marks.qty && r.marks.price && !same(r.unit, m)) {
+      r.ask = true;
+      // (One reason a line: a line already doubted for another keeps it, the question says the rest.)
+      if (!Object.values(r.marks).includes('check')) { r.why = 'unit'; r.marks.qty = 'check'; }
+    }
+    return { back };
+  }
+  /**
+   * The save's lines told what the server learns from: where each stood in the read (`readLine`; none for a line
+   * typed by hand), and the factor a person gave for its printed unit (`unitFactor`, `printedUnit`). `body.lines`
+   * are the bill's lines that are not blank, in order (the form's own check).
+   */
+  function withRead(bill, body) {
+    const from = ((bill && bill.lines) || []).filter((l) => !blank(l));
+    const lines = (body && Array.isArray(body.lines)) ? body.lines : [];
+    if (from.length !== lines.length) return body;
+    lines.forEach((s, k) => {
+      const r = from[k].read;
+      if (!r || !Number.isInteger(r.at)) return;
+      s.readLine = r.at;
+      if (isNum(r.factor) && r.unit && s.materialId) { s.unitFactor = r.factor; s.printedUnit = r.unit; }
+    });
+    return body;
+  }
+
   /**
    * One line of the draft as the form keeps a line, with what was read of it: read.marks says, box by box, 'ok' (read
    * from the photo) or 'check' (look at it), read.why the one reason for the 'check' ones, read.info 'added' (a line
    * the server put under the bill's lines) or 'discount' (the bill's discount taken off its price; read.printed: the
    * price as printed). A material the form doesn't have stays «مش خامة», its words as read.
+   *
+   * #103, `at`: the line's place in the draft; read.unit: the unit as printed, when it is known; read.learned: the
+   * material comes from a name this supplier taught; read.conv { qty, price, factor }: the printed quantity and
+   * price of a line converted to the material's unit; read.ask: nobody said yet what the printed unit holds;
+   * read.manual: the factor is known but no price lands on the piastre (settled by hand).
    */
-  function lineFrom(l, { materials = [], word = (u) => u } = {}) {
+  function lineFrom(l, { materials = [], word = (u) => u, at = null } = {}) {
     const m = l && l.materialId ? (materials || []).find((x) => x && x.id === l.materialId && !x.archived) || null : null;
     const qty = isNum(l.qty) ? String(l.qty) : '';
     const price = isNum(l.price) ? String(l.price) : '';
@@ -78,9 +216,17 @@ window.AdminBillReader = (() => {
     for (const k of Object.keys(has)) marks[k] = 'ok';
     for (const k of doubt) marks[k] = 'check';
     const info = l.added ? 'added' : isNum(l.printedPrice) && l.printedPrice !== l.price ? 'discount' : '';
+    // #103: what the supplier taught, and the unit as printed (a line with no material carries it itself).
+    const part = (v) => (m && v && typeof v === 'object' ? v : null);
+    const [conv, ask, not] = [part(l.converted), part(l.askUnit), part(l.notConverted)];
+    const printedUnit = [conv, ask, not].map((x) => (x && typeof x.unit === 'string' ? x.unit.replace(/\s+/g, ' ').trim() : '')).find(Boolean) || (!l.materialId && Number.isInteger(at) ? unit : '');
+    const more = { ...(Number.isInteger(at) ? { at } : {}), ...(printedUnit ? { unit: printedUnit } : {}), ...(m && l.learned === true ? { learned: true } : {}) };
+    if (conv && printedUnit && qty && price && isNum(conv.qty) && isNum(conv.price) && isNum(conv.factor)) more.conv = { qty: conv.qty, price: conv.price, factor: conv.factor };
+    else if (not && printedUnit && isNum(not.factor)) more.manual = not.factor;
+    else if (ask && printedUnit) more.ask = true;
     return {
       materialId: m ? m.id : '', text, qty, unit, price, ...(m ? { unitAuto: true } : {}),
-      read: { marks, why, info, ...(info === 'discount' ? { printed: l.printedPrice } : {}) },
+      read: { marks, why, info, ...(info === 'discount' ? { printed: l.printedPrice } : {}), ...more },
     };
   }
   /** What the bill says about paying, to say under «هتدفعها إزاي؟» (never chosen for the person): { kind, days?, amount? } or null. */
@@ -125,7 +271,8 @@ window.AdminBillReader = (() => {
       partyId: party ? party.id : '',
       no,
       date,
-      lines: (Array.isArray(d.lines) ? d.lines : []).filter((l) => l && typeof l === 'object').map((l) => lineFrom(l, { materials, word })),
+      // (#103: each line keeps its place in the draft, whatever is left out before or after it.)
+      lines: (Array.isArray(d.lines) ? d.lines : []).map((l, at) => (l && typeof l === 'object' ? lineFrom(l, { materials, word, at }) : null)).filter(Boolean),
       note: d.note && typeof d.note === 'object' ? String(d.note[lang === 'en' ? 'en' : 'ar'] || '') : '',
       total: d.total && isNum(d.total.read) ? d.total.read : null,
       pay: payHint(d.payment),
@@ -177,13 +324,27 @@ window.AdminBillReader = (() => {
     if (bill.read.marks[key]) { delete bill.read.marks[key]; changed = true; }
     return changed;
   }
-  const helpers = { MAX_PAGES, MAX_LINES, LONG_SIDE, JPEG_QUALITY, PDF_MAX, WHYS, sendSize, sameTotal, totalState, lineFrom, payHint, warningsOf, noteWith, fillFrom, applyFill, lineDoubt, dropMark, blank };
+  /** The sheet's pages with page `at` one place earlier (-1) or later (1): { pages, at }; at an end, as they were. */
+  function movePage(pages, at, step) {
+    const to = at + (step < 0 ? -1 : 1);
+    const list = (pages || []).slice();
+    if (!(at >= 0 && at < list.length && to >= 0 && to < list.length)) return { pages: list, at };
+    [list[at], list[to]] = [list[to], list[at]];
+    return { pages: list, at: to };
+  }
+  const helpers = {
+    MAX_PAGES, MAX_LINES, LONG_SIDE, JPEG_QUALITY, PDF_MAX, WHYS, MAX_FACTOR, sendSize, sameTotal, totalState, lineFrom, payHint, warningsOf, noteWith, fillFrom, applyFill, lineDoubt, dropMark, blank,
+    factorOf, convert, unitKey, sameUnit, answerUnit, typedOver, materialSet, withRead, movePage,
+  };
 
   // ==================== The page ====================
-  let F = null; // admin-finance.js's side: { api, modal, toast, bill, parties, materials, unitWord, reload, headChanged, render, supplierNew, openBill }
+  // admin-finance.js's side: { api, modal, toast, bill, parties, materials, unitWord, reload, headChanged, render, supplierNew, openBill }
+  // and, for #103: { setLine, live, qtyNum, qtyText, unitMany, per, names, forget }
+  let F = null;
   let off = false; // the server said the reading is not set up (503 aiKey): said under the buttons
   let sheet = null; // the photo sheet: { dlg, via, pages, at, busy }
   let big = null; // the photo opened large: { dlg, srcs, at, docked, opener }
+  let names = { id: '', open: false, list: null, busy: false, err: false }; // a supplier's learned names, on its account (#103)
   const wired = new WeakSet();
   const blobs = new Map(); // a photo's address → { src: its local picture, pdf }
 
@@ -418,7 +579,12 @@ window.AdminBillReader = (() => {
     const view = p.kind === 'pdf'
       ? `<p class="fin-br-pdfbox" data-fin-br-pdfname>${I('image')}<bdi>${esc(t('fin.br.pdf', { name: p.file.name || 'PDF' }))}</bdi></p>`
       : `<canvas data-fin-br-canvas role="img" aria-label="${esc(n > 1 ? t('fin.br.page', { n: P().num(s.at + 1), of: P().num(n) }) : t('fin.br.photo'))}"></canvas>`;
-    const pages = n > 1 ? `<div class="fin-br-pages" role="group" aria-label="${esc(t('fin.br.pages'))}">${s.pages.map((x, k) => `<button type="button" class="btn${k === s.at ? ' btn-primary' : ''}" data-fin-br-at="${k}" aria-pressed="${k === s.at}" aria-label="${esc(t('fin.br.page', { n: P().num(k + 1), of: P().num(n) }))}"${dis}>${esc(P().num(k + 1))}</button>`).join('')}</div>` : '';
+    // (#103: each page small beside its number, so the order shows; «قدّم» / «أخّر» move the page shown, no dragging.)
+    const pages = n > 1 ? `<div class="fin-br-pages" role="group" aria-label="${esc(t('fin.br.pages'))}">${s.pages.map((x, k) => `<button type="button" class="btn${k === s.at ? ' btn-primary' : ''}" data-fin-br-at="${k}" aria-pressed="${k === s.at}" aria-label="${esc(t('fin.br.page', { n: P().num(k + 1), of: P().num(n) }))}"${dis}><canvas data-fin-br-mini="${k}" aria-hidden="true"></canvas><span>${esc(P().num(k + 1))}</span></button>`).join('')}</div>
+      <div class="fin-br-order" role="group" aria-label="${esc(t('fin.br.order'))}">
+        <button type="button" class="btn" data-fin-br-do="earlier" aria-label="${esc(t('fin.br.earlierLabel'))}"${busy || !s.at ? ' disabled' : ''}>${I(P().lang === 'ar' ? 'next' : 'prev')}<span>${esc(t('fin.br.earlier'))}</span></button>
+        <button type="button" class="btn" data-fin-br-do="later" aria-label="${esc(t('fin.br.laterLabel'))}"${busy || s.at >= n - 1 ? ' disabled' : ''}><span>${esc(t('fin.br.later'))}</span>${I(P().lang === 'ar' ? 'prev' : 'next')}</button>
+      </div>` : '';
     const image = p.kind === 'image';
     s.dlg.querySelector('[data-fin-br-body]').innerHTML = `<div class="fin-br-view">${view}</div>${pages}
       <div class="fin-br-tools">
@@ -429,6 +595,7 @@ window.AdminBillReader = (() => {
       </div>
       <p class="muted small fin-br-kept">${esc(t('fin.br.kept'))}</p>`;
     if (image) paint(s.dlg.querySelector('[data-fin-br-canvas]'), p, 1400);
+    s.dlg.querySelectorAll('[data-fin-br-mini]').forEach((c) => { const x = s.pages[Number(c.dataset.finBrMini)]; if (x && x.kind === 'image') paint(c, x, 120); });
     // (The reading: said once to a screen reader, with its own way out.)
     const said = s.dlg.querySelector('[data-fin-br-busy]');
     const now = busy ? 'busy' : s.stopped ? 'stopped' : '';
@@ -518,6 +685,7 @@ window.AdminBillReader = (() => {
         <h3 id="fin-br-h">${esc(t('fin.br.photo'))}</h3>
         <div class="fin-br-body" data-fin-br-body></div>
         <div class="fin-br-busy" data-fin-br-busy role="status" aria-live="polite"></div>
+        <span class="fin-sr" data-fin-br-moved aria-live="polite"></span>
         <p class="na-note bad" data-err role="alert" hidden></p>
         <input type="file" hidden data-fin-br-file="retake" accept="${via === 'camera' ? 'image/*' : 'image/*,application/pdf'}"${via === 'camera' ? ' capture="environment"' : ''}>
         <input type="file" hidden data-fin-br-file="add" accept="image/*">
@@ -540,6 +708,15 @@ window.AdminBillReader = (() => {
       if (!b) return;
       const act = b.dataset.finBrDo;
       if (act === 'rotate') { s.pages[s.at].turns = (s.pages[s.at].turns + 1) % 4; return drawSheet('[data-fin-br-do="rotate"]'); }
+      if (act === 'earlier' || act === 'later') {
+        // (#103: the order shown is the order sent. Said to a screen reader; the cursor stays on a button that still moves.)
+        const moved = movePage(s.pages, s.at, act === 'earlier' ? -1 : 1);
+        s.pages = moved.pages;
+        s.at = moved.at;
+        drawSheet(`[data-fin-br-do="${act}"]:not([disabled]), [data-fin-br-do="earlier"]:not([disabled]), [data-fin-br-do="later"]:not([disabled])`);
+        dlg.querySelector('[data-fin-br-moved]').textContent = t('fin.br.moved', { n: P().num(s.at + 1), of: P().num(s.pages.length) });
+        return;
+      }
       if (act === 'drop') {
         const [gone] = s.pages.splice(s.at, 1);
         if (gone.bmp && gone.bmp.close) gone.bmp.close();
@@ -574,12 +751,13 @@ window.AdminBillReader = (() => {
       await F.modal({ title: t('fin.br.ret.title'), note: t('fin.br.ret.note') });
       return;
     }
-    // Entered before (the same number from this supplier, or this very photo): asked first.
+    // Entered before (the same e-invoice, the same number from this supplier, or this very photo): asked first.
     const dup = draft.duplicate;
     if (dup && dup.billId) {
       const where = dup.no ? t('fin.br.dup.no', { no: ltr(dup.no), name: dup.partyName || '', date: dayText(dup.date) }) : t('fin.br.dup.noNo', { name: dup.partyName || '', date: dayText(dup.date) });
       const go = await F.modal({
-        title: t('fin.br.dup.title'), note: dup.by === 'photo' ? `${where} ${t('fin.br.dup.photo')}` : where,
+        // (#103: the tax authority's own id for the bill is the surest sign: said as that.)
+        title: t(dup.by === 'uuid' ? 'fin.br.dup.uuid' : 'fin.br.dup.title'), note: dup.by === 'photo' ? `${where} ${t('fin.br.dup.photo')}` : where,
         ok: t('fin.br.dup.open'), cancel: t('fin.br.dup.other'), cancelAs: 'other', submit: async () => 'open',
       });
       if (go === 'open') { await F.openBill(dup, (draft.supplier && draft.supplier.partyId) || ''); return; }
@@ -623,6 +801,208 @@ window.AdminBillReader = (() => {
     el.removeAttribute('data-fin-br-mark');
     el.removeAttribute('aria-describedby');
   }
+  // ---------- What the supplier taught, on a line (#103) ----------
+  const matOf = (id) => (id ? (F.materials() || []).find((m) => m && m.id === id) || null : null);
+  const rowOf = (i) => document.querySelector(`#tab-parties [data-fin-bill] tr[data-line="${i}"]`);
+  /** Said to a screen reader when a line changes under the person's hand. */
+  const say = (text) => { const el = document.querySelector('#tab-parties [data-fin-br-say]'); if (el) el.textContent = text || ''; };
+  /** A unit's names in both languages (its key, «قطعة», "pieces"): a bill may print any of them for the same unit. */
+  function unitNames(u) {
+    const W = window.POD_STRINGS || {};
+    return [u, ...[`fin.unit.${u}`, ...['one', 'two', 'few', 'many'].map((f) => `fin.u.${u}.${f}`)].flatMap((k) => W[k] || []).map((x) => String(x).replace('{n}', ''))];
+  }
+  const sameAs = (printed, m) => sameUnit(printed, unitNames(m.unit));
+  /**
+   * A printed unit after «في»: «الكرتونة» for one Arabic word, else as printed, in quotes (a word this page can't
+   * decline). In English: as printed.
+   */
+  const theUnit = (u) => (P().lang !== 'ar' ? u : /^[\u0621-\u064A]{3,}$/.test(u) ? (u.startsWith('ال') ? u : `ال${u}`) : `«${u}»`);
+  /** «١٠ كرتونة = ٣٦٠ قطعة (٣٦ في الكرتونة)»: a line converted to the material's unit (a factor of 1: one unit, two names). */
+  function convText(l, m) {
+    const r = l.read;
+    if (r.conv.factor === 1) return t('fin.br.sameUnit', { unit: r.unit, mat: F.unitWord(m.unit) });
+    return t('fin.br.conv', { n: F.qtyNum(r.conv.qty), unit: r.unit, qty: F.qtyText(typedNum(l.qty) || 0, m.unit), per: F.qtyNum(r.conv.factor), the: theUnit(r.unit) });
+  }
+  /** «كام قطعة في الكرتونة عند مصنع الأمل؟» (what is learned is this supplier's: named once it is chosen). */
+  function askText(d, l, m) {
+    const party = (F.parties() || []).find((x) => x && x.id === d.partyId);
+    const words = { mat: F.unitMany(m.unit), the: theUnit(l.read.unit) };
+    return party ? t('fin.br.ask', { ...words, name: party.name }) : t('fin.br.askNoSup', words);
+  }
+  function askHtml(d, l, m, i) {
+    return `<div class="fin-br-ask" data-fin-br-ask>
+      <label for="fin-br-f-${i}">${esc(askText(d, l, m))}</label>
+      <span class="fin-br-askrow"><input type="text" inputmode="decimal" id="fin-br-f-${i}" data-fin-br-factor="${i}" dir="ltr" maxlength="10" autocomplete="off" enterkeyhint="done" aria-describedby="fin-br-fe-${i}">
+        <button type="button" class="btn" data-fin-br-remember="${i}">${esc(t('fin.br.remember'))}</button></span>
+      <small class="fin-br-askerr" id="fin-br-fe-${i}" data-fin-br-askerr role="alert" hidden></small></div>`;
+  }
+  const infoHtml = (kind, text) => `<small class="fin-br-info" data-fin-br-info="${kind}">${esc(text)}</small>`;
+  /** «ظبّط الكمية والسعر بإيدك»: amber with its icon, like a reason (`alert`: said as it appears). */
+  const handHtml = (kind, text, alert) => `<small class="fin-br-why" data-fin-br-info="${kind}"${alert ? ' role="alert"' : ''}>${I('warn')}<span>${esc(text)}</span></small>`;
+  /**
+   * A line filled from the photo: each box read tinted, and under its item why it needs a look, what the supplier
+   * taught (#103) and where the line comes from. Drawn again whenever the line changes under the person's hand.
+   */
+  function drawLine(tr, d, i, { alert = false } = {}) {
+    tr.querySelectorAll('[data-fin-br-why], [data-fin-br-info], [data-fin-br-ask]').forEach((x) => x.remove());
+    tr.querySelectorAll('[data-fin-br-mark]').forEach(clearMark);
+    const l = d.lines[i];
+    if (!l || !l.read) return;
+    const r = l.read;
+    const id = `fin-br-w-${i}`;
+    for (const [k, level] of Object.entries(r.marks)) {
+      const el = tr.querySelector(`[data-l="${k}"]`);
+      if (el) setMark(el, level, id);
+    }
+    const cell = tr.querySelector('.fin-lc-text');
+    if (!cell) return;
+    const m = matOf(l.materialId);
+    const out = [];
+    if (lineDoubt(l)) out.push(whyHtml(id, r.why || 'check'));
+    if (m && r.unit) {
+      if (r.ask) out.push(askHtml(d, l, m, i));
+      if (r.ask && r.cant) out.push(handHtml('cant', t('fin.br.cant', { per: F.per(m.unit) }), alert));
+      if (r.manual !== undefined) out.push(handHtml('manual', t('fin.br.manual', { the: theUnit(r.unit), qty: F.qtyText(r.manual, m.unit), per: F.per(m.unit) })));
+      if (r.conv) out.push(infoHtml('conv', convText(l, m)));
+    }
+    if (m && r.learned) out.push(infoHtml('learned', t('fin.br.learned')));
+    if (r.info === 'added') out.push(infoHtml('added', t('fin.br.addedInfo')));
+    if (r.info === 'discount') out.push(infoHtml('discount', t('fin.br.discounted', { printed: money(r.printed) })));
+    cell.insertAdjacentHTML('beforeend', out.join(''));
+  }
+  /** «افتكرها» (or Enter in its box): the line converted in the form, or said why not. */
+  function remember(i) {
+    const d = F.bill();
+    const l = d && d.lines[i];
+    const tr = rowOf(i);
+    const input = tr && tr.querySelector('[data-fin-br-factor]');
+    if (!l || !l.read || !input) return;
+    const typed = input.value;
+    const got = answerUnit(l, typed);
+    if (got.error === 'bad' || got.error === 'nums') {
+      const box = tr.querySelector('[data-fin-br-askerr]');
+      box.textContent = got.error === 'bad' ? t('fin.br.askBad') : t('fin.br.askNums');
+      box.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+      return;
+    }
+    if (got.error === 'cant') {
+      // (No price lands on the piastre: the line as it is, the answer still in its box to put right.)
+      drawLine(tr, d, i, { alert: true });
+      const again = tr.querySelector('[data-fin-br-factor]');
+      if (again) { again.value = typed; again.focus(); }
+      return;
+    }
+    if (got.error) return;
+    F.setLine(i, 'qty', got.qty);
+    F.setLine(i, 'price', got.price);
+    drawLine(tr, d, i);
+    F.live();
+    const m = matOf(l.materialId);
+    say(m ? convText(l, m) : '');
+    const q = tr.querySelector('[data-l="qty"]');
+    if (q) q.focus();
+  }
+  /**
+   * A line's material was chosen (the menu, a suggestion, «ده … اللي في المخزون؟»): what the supplier taught about
+   * the one before goes with it, and the printed unit of a read line is asked about when it is not the new one's.
+   */
+  function materialChosen(i, d) {
+    const l = d && d.lines[i];
+    if (!F || !l || !l.read) return;
+    const m = matOf(l.materialId);
+    const got = materialSet(l, m, sameAs);
+    if (got.back) { F.setLine(i, 'qty', got.back.qty); F.setLine(i, 'price', got.back.price); }
+    // («مش خامة» again: the unit as the bill printed it, not an empty box.)
+    if (!m && l.read.unit && !String(l.unit || '').trim()) F.setLine(i, 'unit', l.read.unit);
+    const tr = rowOf(i);
+    if (tr) drawLine(tr, d, i);
+    say(m && l.read.ask ? askText(d, l, m) : '');
+  }
+  /** A bill about to be sent: its lines say where they stood in the read and what was answered (the server learns from it). */
+  const saving = (d, body) => withRead(d, body);
+
+  // ---------- On a supplier's account: what the reader learned from its bills (#103) ----------
+  const namesBox = () => document.querySelector(`#tab-parties [data-fin-br-names="${CSS.escape(names.id)}"] [data-fin-br-nameslist]`);
+  const aliasText = (a) => t('fin.br.names.alias', { text: a.text, name: a.materialName });
+  const unitText = (u) => t('fin.br.names.unit', { unit: u.unit, qty: F.qtyText(u.factor, u.materialUnit), name: u.materialName });
+  function namesBody() {
+    const list = names.list;
+    if (!list) return names.err ? `<p class="na-note bad" data-fin-br-nameserr>${esc(t('fin.br.names.failed'))}</p>` : `<p class="muted small">${esc(t('fin.loading'))}</p>`;
+    if (!list.aliases.length && !list.units.length) return `<p class="muted fin-br-nonames" data-fin-br-nonames>${esc(t('fin.br.names.empty'))}</p>`;
+    const row = (kind, k, text) => `<li><bdi>${esc(text)}</bdi><button type="button" class="btn btn-sm" data-fin-br-forget="${kind}" data-k="${k}" aria-label="${esc(t('fin.br.names.dropLabel', { what: text }))}">${esc(t('fin.br.names.drop'))}</button></li>`;
+    return `${list.aliases.length ? `<h3>${esc(t('fin.br.names.aliases'))}</h3><ul data-fin-br-aliases>${list.aliases.map((a, k) => row('alias', k, aliasText(a))).join('')}</ul>` : ''}
+      ${list.units.length ? `<h3>${esc(t('fin.br.names.units'))}</h3><ul data-fin-br-units>${list.units.map((u, k) => row('unit', k, unitText(u))).join('')}</ul>` : ''}`;
+  }
+  const listOf = (r) => ({ aliases: Array.isArray(r && r.aliases) ? r.aliases : [], units: Array.isArray(r && r.units) ? r.units : [] });
+  /**
+   * «أسماء الأصناف عند المورد ده», folded on a supplier's account (never a printing house's: it sends no bills of
+   * materials). Closed until the person opens it; read from the server each time it is opened.
+   */
+  function namesHtml(party) {
+    if (!F || !party || party.kind === 'house' || party.gone) return '';
+    if (names.id !== party.id) names = { id: party.id, open: false, list: null, busy: false, err: false };
+    return `<details class="na-card fin-br-names" data-fin-br-names="${esc(party.id)}"${names.open ? ' open' : ''}>
+      <summary><span>${esc(t('fin.br.names.title'))}</span></summary>
+      <div class="fin-br-nameslist" data-fin-br-nameslist aria-live="polite">${names.open ? namesBody() : ''}</div></details>`;
+  }
+  async function namesToggled(el) {
+    const id = el.getAttribute('data-fin-br-names');
+    if (id !== names.id) return;
+    names.open = el.open;
+    if (!el.open || names.busy) return;
+    names.busy = true;
+    const box = namesBox();
+    if (box && !names.list) box.innerHTML = namesBody();
+    try {
+      const got = listOf(await F.names(id));
+      if (names.id !== id) return;
+      Object.assign(names, { list: got, err: false });
+    } catch (e) {
+      if (names.id !== id) return;
+      Object.assign(names, { list: null, err: true });
+      if (e && e.status === 401) throw e;
+    } finally {
+      if (names.id === id) {
+        names.busy = false;
+        const now = namesBox();
+        if (now) now.innerHTML = namesBody();
+      }
+    }
+  }
+  /** «شيل»: asked in the page first; then the server forgets it, and the list is the one it answers. */
+  async function forgetName(btn) {
+    const id = names.id;
+    const kind = btn.dataset.finBrForget === 'unit' ? 'unit' : 'alias';
+    const item = names.list && (kind === 'unit' ? names.list.units : names.list.aliases)[Number(btn.dataset.k)];
+    if (!item) return;
+    const body = kind === 'unit' ? { kind, materialId: item.materialId, unit: item.unit } : { kind, text: item.text };
+    const got = await F.modal({
+      title: kind === 'unit' ? t('fin.br.names.askUnit') : t('fin.br.names.askAlias'),
+      note: kind === 'unit' ? t('fin.br.names.askUnitNote', { what: unitText(item) }) : t('fin.br.names.askAliasNote', { what: aliasText(item) }),
+      ok: t('fin.br.names.drop'), danger: true,
+      submit: async () => {
+        try {
+          return { list: await F.forget(id, body) };
+        } catch (e) {
+          // (Removed meanwhile from another screen: gone is what was asked for.)
+          if (e && e.status === 404) return { list: await F.names(id) };
+          throw e;
+        }
+      },
+    });
+    if (!got || !got.list || names.id !== id) return;
+    names.list = listOf(got.list);
+    const box = namesBox();
+    if (!box) return;
+    box.innerHTML = namesBody();
+    F.toast(t('fin.br.names.dropped'));
+    // (The cursor on the «شيل» that took its place, else the first one, else the section's heading.)
+    const left = [...box.querySelectorAll(`[data-fin-br-forget="${kind}"]`)];
+    (left[Math.min(Number(btn.dataset.k), left.length - 1)] || box.querySelector('[data-fin-br-forget]') || box.closest('details').querySelector('summary')).focus();
+  }
+
   function payText(pay) {
     if (!pay) return '';
     const what = pay.kind === 'cash' ? t('fin.br.pay.cash') : pay.kind === 'credit' ? t('fin.br.pay.credit') : pay.kind === 'days' ? P().plural('fin.f.terms', pay.days)
@@ -666,9 +1046,22 @@ window.AdminBillReader = (() => {
         if (input) input.click();
         return;
       }
-      if (e.target.closest('[data-fin-br-supplier]')) caught(addSupplier);
+      if (e.target.closest('[data-fin-br-supplier]')) { caught(addSupplier); return; }
+      // (#103: the unit's answer on a line; «شيل» on the supplier's account.)
+      const keep = e.target.closest('[data-fin-br-remember]');
+      if (keep) { remember(Number(keep.dataset.finBrRemember)); return; }
+      const drop = e.target.closest('[data-fin-br-forget]');
+      if (drop) caught(() => forgetName(drop));
     });
     root.addEventListener('change', (e) => { if (e.target.matches('[data-fin-br-in]')) caught(() => picked(e.target)); });
+    // (Enter in the unit's box answers it: it must not save the bill.)
+    root.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('[data-fin-br-factor]')) return;
+      e.preventDefault();
+      remember(Number(e.target.dataset.finBrFactor));
+    });
+    // (A <details> opening does not bubble: caught on its way down.)
+    root.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('[data-fin-br-names]')) caught(() => namesToggled(e.target)); }, true);
   }
   /** The tab was drawn: the reader's part of the bill form (its buttons or its banner, the marks, the reasons). */
   function drawn(root, d) {
@@ -682,7 +1075,7 @@ window.AdminBillReader = (() => {
       return;
     }
     form.insertAdjacentHTML('beforebegin', topHtml(d));
-    form.querySelector('[data-fin-totals]').insertAdjacentHTML('afterend', '<p class="fin-br-total" data-fin-br-total role="status" hidden></p>');
+    form.querySelector('[data-fin-totals]').insertAdjacentHTML('afterend', '<p class="fin-br-total" data-fin-br-total role="status" hidden></p><span class="fin-sr" data-fin-br-say aria-live="polite"></span>');
     if (big && big.docked) screen.classList.add('fin-br-docked');
     const r = d.read;
     if (!r) return;
@@ -695,21 +1088,7 @@ window.AdminBillReader = (() => {
       if (m.level === 'check') el.insertAdjacentHTML('afterend', whyHtml(id, m.why));
     }
     // The lines: each box read tinted; a line that needs a look says why under its item.
-    form.querySelectorAll('tr[data-line]').forEach((tr) => {
-      const i = Number(tr.dataset.line);
-      const l = d.lines[i];
-      if (!l || !l.read) return;
-      const id = `fin-br-w-${i}`;
-      for (const [k, level] of Object.entries(l.read.marks)) {
-        const el = tr.querySelector(`[data-l="${k}"]`);
-        if (el) setMark(el, level, id);
-      }
-      const cell = tr.querySelector('.fin-lc-text');
-      if (!cell) return;
-      if (lineDoubt(l)) cell.insertAdjacentHTML('beforeend', whyHtml(id, l.read.why || 'check'));
-      if (l.read.info === 'added') cell.insertAdjacentHTML('beforeend', `<small class="fin-br-info" data-fin-br-info="added">${esc(t('fin.br.addedInfo'))}</small>`);
-      if (l.read.info === 'discount') cell.insertAdjacentHTML('beforeend', `<small class="fin-br-info" data-fin-br-info="discount">${esc(t('fin.br.discounted', { printed: money(l.read.printed) }))}</small>`);
-    });
+    form.querySelectorAll('tr[data-line]').forEach((tr) => drawLine(tr, d, Number(tr.dataset.line)));
     // How the bill says it was paid: said only, the person chooses.
     const said = payText(r.pay);
     const legend = form.querySelector('.fin-pay legend');
@@ -734,13 +1113,19 @@ window.AdminBillReader = (() => {
     if (!d || !d.read || !el || !el.dataset) return;
     if (el.dataset.l) {
       const i = Number(el.dataset.i);
-      if (!dropMark(d, el.dataset.l, i)) return;
-      clearMark(el);
+      // (#103: its quantity or price typed by hand: the unit's question and the «=» line go too.)
+      const changed = [dropMark(d, el.dataset.l, i), typedOver(d.lines[i], el.dataset.l)].some(Boolean);
       const tr = el.closest('tr');
-      if (tr && !lineDoubt(d.lines[i])) tr.querySelectorAll('[data-fin-br-why]').forEach((x) => x.remove());
+      if (changed && tr) drawLine(tr, d, i);
       return;
     }
     const k = el.dataset.b;
+    // (#103: another supplier chosen: the unit's question names it, once the form has taken the choice.)
+    if (k === 'partyId') {
+      Promise.resolve().then(() => {
+        if (F.bill() === d) (d.lines || []).forEach((l, i) => { const tr = l.read && l.read.ask ? rowOf(i) : null; if (tr) drawLine(tr, d, i); });
+      });
+    }
     if (!k || !dropMark(d, k)) return;
     clearMark(el);
     const why = el.parentElement && el.parentElement.querySelector('[data-fin-br-why]');
@@ -753,10 +1138,12 @@ window.AdminBillReader = (() => {
     for (const b of blobs.values()) URL.revokeObjectURL(b.src);
     blobs.clear();
     off = false;
+    names = { id: '', open: false, list: null, busy: false, err: false };
   }
   return {
     init(bridge) { F = bridge || null; },
     drawn, live, edited, reset, linkHtml, billPhotoHtml, loadPics, photoClick,
+    material: materialChosen, saving, namesHtml,
     helpers,
   };
 })();

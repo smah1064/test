@@ -1136,6 +1136,7 @@ window.AdminFinance = (() => {
         ${statementHtml(a)}
       </div>
       <div class="na-card fin-open-card"><h2 class="na-h2">${esc(t('fin.open.title'))}</h2>${openBillsHtml(a)}</div>
+      ${reader() && k === 'supplier' ? reader().namesHtml(p) : ''}
       ${limitLine(a.payLimit)}
     </div>`;
   }
@@ -1209,6 +1210,16 @@ window.AdminFinance = (() => {
     parties: () => (S.parties && S.parties.parties) || [],
     materials: () => billMaterials(),
     unitWord: (u) => unitWord(u),
+    // (#103: a line converted to its material's unit in the form, and how its quantities and prices are said.)
+    setLine: (i, k, v) => setLine(i, k, v),
+    live: () => billLive(),
+    qtyNum: (n) => qtyNum(n),
+    qtyText: (n, u) => qtyText(n, u),
+    unitMany: (u) => t(`fin.u.${unitKey(u)}.many`, { n: '' }).trim(),
+    per: (u) => t(`fin.per.${unitKey(u)}`, { price: '' }).trim(),
+    // (…and what the reader learned for a supplier, on its account: read, and one of them forgotten.)
+    names: (id) => o.api(`/api/admin/parties/${encodeURIComponent(id)}/bill-names`),
+    forget: (id, body) => send(`/api/admin/parties/${encodeURIComponent(id)}/bill-names/forget`, 'POST', body),
     reload: () => loadList().catch((e) => { if (e.status === 401) throw e; }),
     headChanged: (d) => partyChosen(d),
     render: () => renderParties(),
@@ -1398,6 +1409,8 @@ window.AdminFinance = (() => {
       d.sure = d.sure || [];
       // (#102: filled from a photo: the read's id goes with the bill, so the photo stays with it.)
       if (d.read && d.read.readId) r.body.readId = d.read.readId;
+      // (#103: …and each line says which line of the read it was, and the unit factor answered: the server learns from it.)
+      if (reader()) reader().saving(d, r.body);
       await savingFrom(root().querySelector('[data-fin-bill]'), d.sure, () => send('/api/admin/bills', 'POST', r.body));
       await after();
       toast(t('fin.b.saved'));
@@ -2030,6 +2043,8 @@ window.AdminFinance = (() => {
       if (m) unit.title = t('fin.b.unitLocked');
       else unit.removeAttribute('title');
     }
+    // (#103: on a line read from a photo, a unit printed otherwise than this material's is asked about.)
+    if (reader()) reader().material(i, S.bill);
   }
   // ---------- «الصنف» suggests the stock's materials (#75) ----------
   /** A stock movement's note as people read it: a gift taken from stock is saved as "gift" (QA #99: it showed as that word). */

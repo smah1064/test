@@ -335,3 +335,258 @@ test('the finance screen\'s side: the reader is asked only for people who record
   assert.deepStrictEqual(out.body, { partyId: 'p1', no: '1287', date: '2026-11-28', lines: [{ text: 'ورق تغليف', qty: 2, unit: '', price: 12.5 }], paidNow: 0, dueDate: '2026-12-30' });
   assert.strictEqual(window2.AdminFinance.helpers.billTyped(bill), true, 'leaving a filled form asks first');
 });
+
+// ==================== #103: what a supplier taught (its names, its units), the pages' order ====================
+const learning = require('../src/bill-learning');
+// (The dashboard's one reader of a typed number, as admin.html loads it before the reader.)
+window.POD_AMOUNT = require('../public/js/amount-text.js');
+const RH = window.AdminBillReader.helpers;
+
+test('#103 a factor and a conversion: the page mirrors the server\'s rule (src/bill-learning.js), fed the same cases', () => {
+  assert.strictEqual(H.MAX_FACTOR, learning.MAX_FACTOR);
+  // A factor: above 0, at most 100000, up to 3 decimals; "1,5" is nobody's answer until it is written 1.5.
+  const factors = [36, 0.5, 0.001, 100000, 33.333, '36', '٣٦', '1,000', '٠٫٥', ' 12 ', 1, '1', 0, -1, 100000.001, 100001, 1.2345, 0.0001, NaN, Infinity, 'abc', '', '1,5', '1e3', '0x10', null, undefined, true, [36], { n: 36 }];
+  for (const v of factors) assert.strictEqual(RH.factorOf(v), learning.factorOf(v), String(v));
+  assert.deepStrictEqual([RH.factorOf('٣٦'), RH.factorOf('0.5'), RH.factorOf('1,5'), RH.factorOf('0')], [36, 0.5, null, null]);
+  // A conversion: the server's own cases, then a sweep of both with the same numbers.
+  const cases = [
+    { qty: 10, price: 120, factor: 12 }, { qty: 2.5, price: 90, factor: 6 }, { qty: 3, price: 99.99, factor: 3 }, { qty: 4, price: 50, factor: 0.5 }, { qty: 5, price: 0, factor: 36 }, { qty: 7, price: 12.5, factor: 1 },
+    { qty: 10, price: 125, factor: 36 }, { qty: 1, price: 100, factor: 3 }, { qty: 100, price: 1, factor: 100000 },
+    { qty: 0, price: 5, factor: 2 }, { qty: -1, price: 5, factor: 2 }, { qty: 1, price: -5, factor: 2 }, { qty: null, price: 5, factor: 2 }, { qty: 1, price: null, factor: 2 }, { qty: '10', price: 120, factor: 12 }, { qty: 1, price: 5, factor: 0 }, { qty: 1, price: 5 }, { qty: Infinity, price: 5, factor: 2 }, { qty: 1, price: NaN, factor: 2 }, undefined,
+  ];
+  for (const c of cases) assert.deepStrictEqual(H.convert(c), learning.convert(c), JSON.stringify(c));
+  assert.deepStrictEqual(H.convert({ qty: 10, price: 120, factor: 12 }), { qty: 120, price: 10 });
+  assert.strictEqual(H.convert({ qty: 10, price: 125, factor: 36 }), null, '1250 over 360 pieces is no price to the piastre');
+  let seed = 11;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  let landed = 0;
+  for (let i = 0; i < 6000; i++) {
+    const c = { qty: (1 + rnd(4000)) / [1, 1, 2, 4, 8][rnd(5)], price: rnd(200000) / 100, factor: [2, 6, 10, 12, 24, 36, 50, 100, 144, 0.5, 2.5, 1, 0.125, 33.333][rnd(14)] };
+    const mine = RH.convert(c);
+    assert.deepStrictEqual(mine ? { ...mine } : null, learning.convert(c), JSON.stringify(c));
+    if (mine) landed += 1;
+  }
+  assert.ok(landed > 500 && landed < 6000, `${landed} landed`);
+});
+
+test('#103 a printed unit against the material\'s own: one unit under its names, another unit otherwise', () => {
+  for (const v of [' كَرتونة ', 'كرتونه', 'Carton.', 'دستة', 'PIECES', '٣ قطع']) assert.strictEqual(H.unitKey(v), learning.unitKey(v), v);
+  for (const v of [null, undefined, 12, '', '  ', {}]) assert.strictEqual(H.unitKey(v), '');
+  const piece = ['piece', 'Piece', 'قطعة', ' pieces', ' قطع'];
+  assert.strictEqual(H.sameUnit('قطعه', piece), true);
+  assert.strictEqual(H.sameUnit('Pieces.', piece), true);
+  assert.strictEqual(H.sameUnit('كرتونة', piece), false);
+  assert.strictEqual(H.sameUnit('', piece), true, 'no unit printed: nothing to ask');
+});
+
+test('#103 a line of the draft keeps its place in the read, the unit as printed and what the supplier taught', () => {
+  // (Called for one line alone, a line says nothing new: the form's state of before.)
+  assert.deepStrictEqual(Object.keys(H.lineFrom(line({ unit: 'رزمة' }), opts).read), ['marks', 'why', 'info']);
+  const f = H.fillFrom(draft({ lines: [
+    line({ unit: 'كرتونة' }),
+    null,
+    line({ materialId: 'm1', unit: 'piece', qty: 360, price: 10, learned: true, converted: { qty: 10, unit: 'كرتونة', factor: 36, price: 360 } }),
+    line({ materialId: 'm1', unit: 'piece', qty: 10, price: 360, sure: 'low', why: 'unit', askUnit: { unit: ' كرتونة ', materialUnit: 'piece' } }),
+    line({ materialId: 'm1', unit: 'piece', qty: 10, price: 125, sure: 'low', why: 'unit', notConverted: { unit: 'كرتونة', factor: 36, materialUnit: 'piece' } }),
+    line({ materialId: 'm1', unit: 'piece', qty: 5, price: 40 }),
+    'junk',
+    line({ unit: null, added: 'tax' }),
+  ] }), opts);
+  assert.deepStrictEqual(f.lines.map((l) => l.read.at), [0, 2, 3, 4, 5, 7], 'each line\'s own place, whatever was left out');
+  const more = (l) => { const { marks, why, info, at, ...rest } = l.read; return rest; };
+  assert.deepStrictEqual(more(f.lines[0]), { unit: 'كرتونة' }, 'no material: the line\'s own unit is the printed one');
+  assert.deepStrictEqual(more(f.lines[1]), { unit: 'كرتونة', learned: true, conv: { qty: 10, price: 360, factor: 36 } });
+  assert.deepStrictEqual([f.lines[1].qty, f.lines[1].price, f.lines[1].unit, f.lines[1].read.marks], ['360', '10', 'قطعة', { materialId: 'ok', text: 'ok', qty: 'ok', price: 'ok' }]);
+  assert.deepStrictEqual(more(f.lines[2]), { unit: 'كرتونة', ask: true });
+  assert.deepStrictEqual([f.lines[2].read.why, f.lines[2].read.marks.qty], ['unit', 'check']);
+  assert.deepStrictEqual(more(f.lines[3]), { unit: 'كرتونة', manual: 36 });
+  assert.deepStrictEqual(more(f.lines[4]), {}, 'a material\'s line with nothing said: the printed unit is not known');
+  assert.deepStrictEqual(more(f.lines[5]), {});
+  // A material the form doesn't have: «مش خامة», so nothing is said about its unit; a broken note is no note.
+  const gone = H.lineFrom(line({ materialId: 'nope', unit: 'piece', learned: true, askUnit: { unit: 'كرتونة' } }), { ...opts, at: 0 });
+  assert.deepStrictEqual(more(gone), {});
+  for (const bad of [{ converted: { qty: 10, unit: 'كرتونة', factor: '36', price: 360 } }, { converted: 'yes' }, { converted: { qty: 10, unit: '', factor: 36, price: 360 } }, { askUnit: { unit: 7 } }, { notConverted: { unit: 'كرتونة' } }]) {
+    const x = more(H.lineFrom(line({ materialId: 'm1', unit: 'piece', ...bad }), { ...opts, at: 0 }));
+    assert.deepStrictEqual([x.conv, x.ask, x.manual], [undefined, undefined, undefined], JSON.stringify(bad));
+  }
+  // The server's own draft, with what it learned: read, converted, and filled.
+  const aliases = { p1: { [learning.normalise('مج ابيض سادة')]: 'm1' } };
+  const units = { p1: { m1: { [learning.unitKey('كرتونة')]: 36 } } };
+  const raw = { supplier: { name: 'مصنع الأمل', phone: null, taxNo: null, matchedId: 'p1', sure: 'high' }, billNo: 'B-1', billNoSure: 'high', date: '2026-11-28', dateSure: 'high', lines: [
+    { text: 'مج أبيض سادة', qty: '10', unit: 'كرتونة', unitPrice: '360', lineTotal: '3600', materialId: null, unitDiffers: false, handwritten: false, sure: 'high' },
+    { text: 'مج أبيض سادة', qty: '10', unit: 'كرتونة', unitPrice: '125', lineTotal: '1250', materialId: 'm1', unitDiffers: true, handwritten: false, sure: 'high' },
+    { text: 'مج تاني', qty: '2', unit: 'دستة', unitPrice: '240', lineTotal: '480', materialId: 'm1', unitDiffers: true, handwritten: false, sure: 'high' },
+  ], discount: null, delivery: null, taxShown: null, total: '5330', paymentHint: null, paidNow: null, creditDays: null, etaUuid: null, isReturn: false, problems: [] };
+  const d = reader.check(raw, { parties: [SUP], materials: [MUG, INK], bills: [], today: '2026-11-30', aliases, units });
+  const g = H.fillFrom(d, opts);
+  assert.deepStrictEqual(g.lines.map((l) => [l.materialId, l.qty, l.price, l.read.at, more(l)]), [
+    ['m1', '360', '10', 0, { unit: 'كرتونة', learned: true, conv: { qty: 10, price: 360, factor: 36 } }],
+    ['m1', '10', '125', 1, { unit: 'كرتونة', learned: true, manual: 36 }],
+    ['m1', '2', '240', 2, { unit: 'دستة', ask: true }],
+  ]);
+});
+
+test('#103 «افتكرها»: the line converted in the form, or said why not; 1 is the same unit', () => {
+  const asked = (over = {}) => H.lineFrom(line({ materialId: 'm1', unit: 'piece', qty: 10, price: 360, sure: 'low', why: 'unit', askUnit: { unit: 'كرتونة', materialUnit: 'piece' }, ...over }), { ...opts, at: 4 });
+  let l = asked();
+  assert.deepStrictEqual(H.answerUnit(l, '٣٦'), { qty: '360', price: '10', factor: 36 });
+  assert.deepStrictEqual([l.qty, l.price, l.priceAuto, l.read.why, l.read.marks.qty, l.read.ask, l.read.factor, plain(l.read.conv)], ['360', '10', false, '', 'ok', undefined, 36, { qty: 10, price: 360, factor: 36 }]);
+  assert.strictEqual(H.lineDoubt(l), false, 'the amber mark goes with the answer');
+  assert.deepStrictEqual(H.answerUnit(l, '36'), { error: 'gone' }, 'answered once');
+  // Not a factor: nothing changes.
+  for (const bad of ['', '0', 'abc', '1,5', '100001', '1.2345', '-3']) {
+    l = asked();
+    assert.deepStrictEqual(H.answerUnit(l, bad), { error: 'bad' }, bad);
+    assert.deepStrictEqual([l.qty, l.price, l.read.ask, l.read.factor, l.read.why], ['10', '360', true, undefined, 'unit']);
+  }
+  // No price lands on the piastre: the line as it is, still asked, nothing remembered.
+  l = asked({ price: 125 });
+  assert.deepStrictEqual(H.answerUnit(l, '36'), { error: 'cant' });
+  assert.deepStrictEqual([l.qty, l.price, l.read.ask, l.read.cant, l.read.factor, l.read.conv, l.read.why, l.read.marks.qty], ['10', '125', true, true, undefined, undefined, 'unit', 'check']);
+  // …and another answer that does land takes that back.
+  assert.deepStrictEqual(H.answerUnit(l, '5'), { qty: '50', price: '25', factor: 5 });
+  assert.strictEqual(l.read.cant, undefined);
+  // The same unit under another name: nothing to convert, and it is remembered as 1.
+  l = asked({ qty: 5, price: 40 });
+  assert.deepStrictEqual(H.answerUnit(l, '1'), { qty: '5', price: '40', factor: 1 });
+  assert.deepStrictEqual([l.read.factor, plain(l.read.conv), l.read.why], [1, { qty: 5, price: 40, factor: 1 }, '']);
+  // A line with no quantity read: nothing to convert yet. Another reason than the unit stays the line's reason.
+  l = asked({ qty: null, why: 'number' });
+  assert.deepStrictEqual(H.answerUnit(l, '36'), { error: 'nums' });
+  l = asked({ why: 'sum' });
+  assert.deepStrictEqual([H.answerUnit(l, '36').factor, l.read.why, l.read.marks.qty], [36, 'sum', 'check']);
+  assert.deepStrictEqual(H.answerUnit({ text: 'by hand', qty: '1', price: '1' }, '36'), { error: 'gone' });
+});
+
+test('#103 a read line typed over or given another material: the question, the «=» line and the factor go; a converted line is as printed again', () => {
+  const asked = () => H.lineFrom(line({ materialId: 'm1', unit: 'piece', qty: 10, price: 360, sure: 'low', why: 'unit', askUnit: { unit: 'كرتونة', materialUnit: 'piece' } }), { ...opts, at: 0 });
+  // Typed over: the quantity or the price, never the item's words.
+  let l = asked();
+  assert.strictEqual(H.typedOver(l, 'text'), false);
+  assert.strictEqual(l.read.ask, true);
+  assert.strictEqual(H.typedOver(l, 'price'), true);
+  assert.strictEqual(l.read.ask, undefined);
+  assert.strictEqual(H.typedOver(l, 'price'), false, 'nothing left to go');
+  l = asked();
+  H.answerUnit(l, '36');
+  assert.strictEqual(H.typedOver(l, 'qty'), true);
+  assert.deepStrictEqual([l.read.conv, l.read.factor, l.qty], [undefined, undefined, '360'], 'the numbers are the person\'s now');
+  assert.strictEqual(H.typedOver({ text: 'by hand' }, 'qty'), false);
+  const manual = H.lineFrom(line({ materialId: 'm1', unit: 'piece', qty: 10, price: 125, sure: 'low', why: 'unit', notConverted: { unit: 'كرتونة', factor: 36 } }), { ...opts, at: 0 });
+  assert.strictEqual(H.typedOver(manual, 'qty'), true);
+  assert.strictEqual(manual.read.manual, undefined);
+
+  // Another material: asked when the printed unit is not its own and the numbers are still the read's.
+  const same = (printed, m) => m.unit === 'liter' && printed === 'لتر';
+  l = H.lineFrom(line({ text: 'مج سيراميك', qty: 4, price: 240, unit: 'دستة' }), { ...opts, at: 0 });
+  l.materialId = 'm1';
+  assert.deepStrictEqual(H.materialSet(l, MUG, same), { back: null });
+  assert.deepStrictEqual([l.read.ask, l.read.why, l.read.marks], [true, 'unit', { text: 'ok', qty: 'check', price: 'ok' }], 'the unit box is the material\'s now, not a box read');
+  // …answered, then another material after all: as printed again, and asked anew; «مش خامة»: nothing asked.
+  H.answerUnit(l, '12');
+  assert.deepStrictEqual([l.qty, l.price], ['48', '20']);
+  assert.deepStrictEqual(H.materialSet(l, INK, same), { back: { qty: '4', price: '240' } });
+  assert.deepStrictEqual([l.qty, l.price, l.read.conv, l.read.factor, l.read.ask, l.read.why], ['4', '240', undefined, undefined, true, 'unit']);
+  assert.deepStrictEqual(H.materialSet(l, null, same), { back: null });
+  assert.deepStrictEqual([l.read.ask, l.read.why, l.read.marks.qty, H.lineDoubt(l)], [undefined, '', 'ok', false]);
+  // The same unit under the material's own name: nothing to ask.
+  l = H.lineFrom(line({ unit: 'لتر' }), { ...opts, at: 0 });
+  H.materialSet(l, INK, same);
+  assert.deepStrictEqual([l.read.ask, l.read.why], [undefined, '']);
+  // A quantity already typed by hand is the person's: not asked about.
+  l = H.lineFrom(line({ unit: 'دستة' }), { ...opts, at: 0 });
+  H.dropMark({ read: {}, lines: [l] }, 'qty', 0);
+  H.materialSet(l, MUG, same);
+  assert.strictEqual(l.read.ask, undefined);
+  // A line doubted for another reason keeps its reason; the question says the rest.
+  l = H.lineFrom(line({ unit: 'دستة', sure: 'low', why: 'sum' }), { ...opts, at: 0 });
+  H.materialSet(l, MUG, same);
+  assert.deepStrictEqual([l.read.ask, l.read.why], [true, 'sum']);
+  // A learned name's note goes with the material it named.
+  l = H.lineFrom(line({ materialId: 'm1', unit: 'piece', learned: true, qty: 360, price: 10, converted: { qty: 10, unit: 'كرتونة', factor: 36, price: 360 } }), { ...opts, at: 0 });
+  assert.deepStrictEqual(H.materialSet(l, null, same), { back: { qty: '10', price: '360' } });
+  assert.deepStrictEqual([l.read.learned, l.read.conv, l.read.unit, l.read.at], [undefined, undefined, 'كرتونة', 0], 'its place in the read and its printed unit stay');
+  assert.strictEqual(H.materialSet({ text: 'by hand' }, MUG, same), null);
+});
+
+test('#103 the save: each line says which line of the read it was, and the factor answered; a line typed by hand says nothing', () => {
+  const fill = H.fillFrom(draft({ lines: [
+    line({ text: 'شريط' }),
+    line({ materialId: 'm1', unit: 'piece', qty: 10, price: 360, sure: 'low', why: 'unit', askUnit: { unit: 'كرتونة', materialUnit: 'piece' } }),
+    line({ text: 'كراتين' }),
+  ] }), opts);
+  const blankLine = { materialId: '', text: '', qty: '1', unit: '', price: '' };
+  const bill = H.applyFill({ partyId: 'p1', no: '', date: '2026-11-30', note: '', mode: 'credit', lines: [{ ...blankLine, text: 'بإيدي أول', price: '3' }] }, fill, { readId: 'a'.repeat(24) });
+  assert.deepStrictEqual(bill.lines.map((l) => (l.read ? l.read.at : null)), [null, 0, 1, 2]);
+  H.answerUnit(bill.lines[2], '36');
+  // A read line removed, a blank line left in the middle, a line added by hand at the end.
+  bill.lines.splice(1, 1);
+  bill.lines.splice(1, 0, { ...blankLine });
+  bill.lines.push({ ...blankLine, text: 'بإيدي آخر', price: '4' });
+  const window2 = { POD_AMOUNT: require('../public/js/amount-text.js') };
+  vm.runInNewContext(FIN, { window: window2, URLSearchParams, Intl, Date, Math, JSON, Number, String, Object, Array, Set, Map, Promise });
+  const body = plain(window2.AdminFinance.helpers.checkBill(bill).body);
+  assert.deepStrictEqual(body.lines.map((l) => Object.keys(l).filter((k) => /read|unitFactor|printedUnit/i.test(k))), [[], [], [], []], 'the form\'s own check says nothing of the read');
+  H.withRead(bill, body);
+  assert.deepStrictEqual(body.lines, [
+    { text: 'بإيدي أول', qty: 1, unit: '', price: 3 },
+    { materialId: 'm1', text: 'ورق تغليف', qty: 360, unit: 'قطعة', price: 10, readLine: 1, unitFactor: 36, printedUnit: 'كرتونة' },
+    { text: 'كراتين', qty: 2, unit: '', price: 12.5, readLine: 2 },
+    { text: 'بإيدي آخر', qty: 1, unit: '', price: 4 },
+  ]);
+  // The photo read again: the old read's lines go, the new ones carry the new read's places.
+  const again = H.applyFill(bill, H.fillFrom(draft({ lines: [line({ text: 'جديد ١' }), line({ text: 'جديد ٢' })] }), opts), { readId: 'b'.repeat(24) });
+  assert.deepStrictEqual(again.lines.map((l) => [l.text, l.read ? l.read.at : null]), [['بإيدي أول', null], ['بإيدي آخر', null], ['جديد ١', 0], ['جديد ٢', 1]]);
+  const body2 = H.withRead(again, plain(window2.AdminFinance.helpers.checkBill(again).body));
+  assert.deepStrictEqual(body2.lines.map((l) => l.readLine), [undefined, undefined, 0, 1]);
+  // A factor without its material (the person took the material away) is nobody's; lines that don't line up: untouched.
+  const lone = { lines: [{ text: 'x', qty: '1', price: '1', read: { at: 3, factor: 12, unit: 'دستة', marks: {} } }] };
+  assert.deepStrictEqual(H.withRead(lone, { lines: [{ text: 'x', qty: 1, price: 1 }] }).lines, [{ text: 'x', qty: 1, price: 1, readLine: 3 }]);
+  assert.deepStrictEqual(H.withRead(lone, { lines: [] }).lines, []);
+  assert.deepStrictEqual(H.withRead({ lines: [{ text: 'by hand', qty: '1', price: '1' }] }, { lines: [{ text: 'by hand', qty: 1, price: 1 }] }).lines, [{ text: 'by hand', qty: 1, price: 1 }]);
+  // The finance screen hands the save to the reader, guarded, right after the read's id.
+  assert.match(FIN, /if \(d\.read && d\.read\.readId\) r\.body\.readId = d\.read\.readId;\n\s+\/\/[^\n]*\n\s+if \(reader\(\)\) reader\(\)\.saving\(d, r\.body\);/);
+  assert.match(FIN, /if \(reader\(\)\) reader\(\)\.material\(i, S\.bill\);/);
+  assert.match(FIN, /\$\{reader\(\) && k === 'supplier' \? reader\(\)\.namesHtml\(p\) : ''\}/, 'on a supplier\'s account only, for people who record bills');
+});
+
+test('#103 the pages\' order: one place earlier or later, never past an end', () => {
+  const pages = ['a', 'b', 'c'];
+  assert.deepStrictEqual(H.movePage(pages, 2, -1), { pages: ['a', 'c', 'b'], at: 1 });
+  assert.deepStrictEqual(H.movePage(pages, 0, 1), { pages: ['b', 'a', 'c'], at: 1 });
+  assert.deepStrictEqual(H.movePage(pages, 0, -1), { pages, at: 0 });
+  assert.deepStrictEqual(H.movePage(pages, 2, 1), { pages, at: 2 });
+  assert.deepStrictEqual(H.movePage(['a'], 0, 1), { pages: ['a'], at: 0 });
+  assert.deepStrictEqual(pages, ['a', 'b', 'c'], 'the list it was given is left as it was');
+});
+
+test('#103 the words and the page: the question, the notes, the section; the learned names go through the finance screen\'s own calls', () => {
+  const ar = (k) => WORDS[k][1];
+  const en = (k) => WORDS[k][0];
+  assert.strictEqual(ar('fin.br.learned'), 'اتعرفت من فواتير المورد ده قبل كده');
+  assert.strictEqual(en('fin.br.learned'), 'Known from this supplier\'s earlier bills');
+  assert.deepStrictEqual([ar('fin.br.remember'), en('fin.br.remember')], ['افتكرها', 'Remember it']);
+  assert.strictEqual(ar('fin.br.conv'), '{n} {unit} = {qty} ({per} في {the})');
+  assert.strictEqual(ar('fin.br.cant'), 'السعر {per} مش بيطلع بالقرش: ظبّط الكمية والسعر بإيدك');
+  assert.match(ar('fin.br.manual'), /بس السعر \{per\} مش بيطلع بالقرش: ظبّط الكمية والسعر بإيدك$/);
+  assert.deepStrictEqual([ar('fin.br.earlier'), ar('fin.br.later')], ['قدّم', 'أخّر']);
+  assert.strictEqual(ar('fin.br.warn.two'), 'في الصورة دي فاتورتين: اتقرت الأولى بس. صوّر كل واحدة لوحدها.');
+  assert.strictEqual(ar('fin.br.dup.uuid'), 'نفس الفاتورة الإلكترونية اتسجلت قبل كده');
+  assert.deepStrictEqual([ar('fin.br.names.title'), ar('fin.br.names.drop')], ['أسماء الأصناف عند المورد ده', 'شيل']);
+  assert.strictEqual(ar('fin.br.names.empty'), 'لسه مفيش. الأسماء بتتسجل لما تصحّح خامة في فاتورة مقرية من الصورة.');
+  assert.strictEqual(ar('fin.br.names.unit'), '{unit} = {qty}، {name}');
+  // The page: the question is its box's label, Enter in it never submits the bill, the section opens folded and is
+  // read when opened, «شيل» asks in the page before the server is told.
+  assert.match(SRC, /<label for="fin-br-f-\$\{i\}">\$\{esc\(askText\(d, l, m\)\)\}<\/label>/);
+  assert.match(SRC, /if \(e\.key !== 'Enter' \|\| !e\.target\.matches \|\| !e\.target\.matches\('\[data-fin-br-factor\]'\)\) return;\n\s+e\.preventDefault\(\);/);
+  assert.match(SRC, /root\.addEventListener\('toggle', [^\n]+, true\);/);
+  assert.match(SRC, /const got = await F\.modal\(\{[\s\S]{0,700}danger: true,[\s\S]{0,200}await F\.forget\(id, body\)/);
+  assert.match(SRC, /party\.kind === 'house' \|\| party\.gone\) return '';/);
+  assert.match(SRC, /data-fin-br-say aria-live="polite"/);
+  assert.match(SRC, /data-fin-br-moved aria-live="polite"/);
+  // (The two routes for the learned names are the finance screen's, with its sign-in and its "signed out".)
+  assert.match(FIN, /names: \(id\) => o\.api\(`\/api\/admin\/parties\/\$\{encodeURIComponent\(id\)\}\/bill-names`\),/);
+  assert.match(FIN, /forget: \(id, body\) => send\(`\/api\/admin\/parties\/\$\{encodeURIComponent\(id\)\}\/bill-names\/forget`, 'POST', body\),/);
+  for (const k of ['material', 'saving', 'namesHtml']) assert.strictEqual(typeof R[k], 'function', k);
+  assert.strictEqual(R.namesHtml({ id: 'p1', kind: 'supplier' }), '', 'nothing before the finance screen gives it the form');
+});
