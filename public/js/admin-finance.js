@@ -37,6 +37,9 @@
  * ("1,5", "12,75") is read as a decimal, and never saved silently: every save here goes out through send(), which asks
  * first, in the page, about the form it comes from (a dialog's money boxes, the bill's prices and «مدفوع دلوقتي»).
  *
+ * A bill read from its photo (#102): js/admin-bill-reader.js fills this form from a draft the server reads off a
+ * supplier's bill; this file gives it the form (readerSide) and calls it where the form is drawn, typed in and saved.
+ *
  * admin.js calls init({ api, ask, toast, can, access, go }) once, show(tab, { auto }) when the tab opens and every 15 s,
  * onLang(tab) on a language switch and reset() on signing out. The server side: src/app.js ("The finance panel"),
  * src/finance.js, src/stock.js. The pure helpers at the top need no page (test/admin-finance.test.js).
@@ -992,7 +995,9 @@ window.AdminFinance = (() => {
     const jobs = new Set((a.jobs || []).map((j) => j.id));
     const lines = st.lines.map((e) => {
       const text = esc(lineText(e, a));
-      const what = e.kind === 'bill' || e.kind === 'payment' || e.kind === 'return' ? `<button type="button" class="fin-link" data-fin="item" data-kind="${e.kind}" data-id="${esc(e.id)}">${text}</button>`
+      // (#102: a bill saved from its photo has the photo beside its name.)
+      const photo = e.kind === 'bill' && reader() ? reader().linkHtml(((a.bills || []).find((b) => b.id === e.id) || {}).photo) : '';
+      const what = e.kind === 'bill' || e.kind === 'payment' || e.kind === 'return' ? `<button type="button" class="fin-link" data-fin="item" data-kind="${e.kind}" data-id="${esc(e.id)}">${text}</button>${photo ? ` ${photo}` : ''}`
         : e.kind === 'job' && jobs.has(e.id) ? `<button type="button" class="fin-link" data-fin="job" data-id="${esc(e.id)}">${text}</button>` : text;
       return row(`fin-line fin-${e.kind}`, dayText(e.date), what, e.debit, e.credit, e.balance);
     }).join('');
@@ -1192,6 +1197,47 @@ window.AdminFinance = (() => {
   const billMaterial = (id) => (id ? billMaterials().find((m) => m.id === id) || null : null);
   /** The materials still used, by name (what a line may name, what «الصنف» suggests). */
   const liveBillMats = () => billMaterials().filter((m) => !m.archived).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  // ---------- A bill read from its photo (#102, js/admin-bill-reader.js) ----------
+  /** The reader, for the people who record bills (the page works the same without its file). */
+  const reader = () => (typeof window !== 'undefined' && window.AdminBillReader && can('payables') ? window.AdminBillReader : null);
+  /** What the reader needs of this screen: the bill being typed, its lists, its dialogs. */
+  const readerSide = {
+    api: (url, opts) => o.api(url, opts),
+    modal: (m) => modal(m),
+    toast: (m, type) => toast(m, type),
+    bill: () => (S.view === 'bill' ? S.bill : null),
+    parties: () => (S.parties && S.parties.parties) || [],
+    materials: () => billMaterials(),
+    unitWord: (u) => unitWord(u),
+    reload: () => loadList().catch((e) => { if (e.status === 401) throw e; }),
+    headChanged: (d) => partyChosen(d),
+    render: () => renderParties(),
+    /** «مورد جديد» filled with the name and number read off the bill; saved: chosen on the bill. Its id, or ''. */
+    async supplierNew(seed) {
+      const d = S.bill;
+      const r = await supplierDialog(null, seed);
+      if (!r || !r.saved || !r.saved.id || S.bill !== d) return '';
+      await loadList().catch((e) => { if (e.status === 401) throw e; });
+      d.partyId = r.saved.id;
+      partyChosen(d);
+      toast(t('fin.sup.saved'));
+      return r.saved.id;
+    },
+    /** A bill entered before (the reader found it): its supplier's account, with the bill open. */
+    async openBill(dup, partyId) {
+      if (billTyped(S.bill) && (await modal({ title: t('fin.b.leave'), note: t('fin.b.leaveNote'), ok: t('fin.b.leaveOk'), danger: true, submit: async () => 'leave' })) !== 'leave') return;
+      // (The draft names the supplier, not its account: the one whose bills hold this one.)
+      const ids = [...new Set([partyId, ...((S.parties && S.parties.parties) || []).filter((p) => p.name === dup.partyName).map((p) => p.id)].filter(Boolean))];
+      let id = '';
+      for (const x of ids) {
+        const a = await o.api(`/api/admin/parties/${encodeURIComponent(x)}`).catch((e) => { if (e.status === 401) throw e; return null; });
+        if (a && (a.bills || []).some((b) => b.id === dup.billId)) { id = x; break; }
+      }
+      if (!id) return toast(t('fin.br.dup.gone'), 'error');
+      await openAccount(id);
+      if (S.view === 'account' && S.partyId === id && S.account) await itemDialog('bill', dup.billId);
+    },
+  };
   /**
    * A line's material choices (#75): the bill's supplier's own materials first («من <supplier>»), once one is chosen,
    * then the others («خامات تانية»); the line's own material even if no longer used.
@@ -1316,6 +1362,8 @@ window.AdminFinance = (() => {
     const save = box.querySelector('[data-fin-save]');
     save.textContent = t(wait ? 'fin.b.send' : 'fin.b.save');
     box.querySelectorAll('.fin-opt').forEach((x) => x.classList.toggle('on', Boolean(x.querySelector('input[type="radio"]:checked'))));
+    // (#102: the lines' sum against the total printed on the bill's photo.)
+    if (reader()) reader().live(root(), d, sums.total);
   }
   function billError(r) {
     S.billErr = r;
@@ -1348,6 +1396,8 @@ window.AdminFinance = (() => {
       if (r.error) return billError(r);
       // (QA #76: a price or «مدفوع دلوقتي» typed like "1,5" is asked about first; what was answered stays with the bill.)
       d.sure = d.sure || [];
+      // (#102: filled from a photo: the read's id goes with the bill, so the photo stays with it.)
+      if (d.read && d.read.readId) r.body.readId = d.read.readId;
       await savingFrom(root().querySelector('[data-fin-bill]'), d.sure, () => send('/api/admin/bills', 'POST', r.body));
       await after();
       toast(t('fin.b.saved'));
@@ -1387,6 +1437,8 @@ window.AdminFinance = (() => {
     const markedWas = sugOpen && sugWas.querySelector('[role="option"][aria-selected="true"]');
     const caret = typing != null ? a.selectionStart : null;
     box.innerHTML = S.view === 'account' ? accountHtml() : S.view === 'bill' ? billHtml() : listHtml();
+    // (#102: the reader's buttons above the form, and its marks on a form filled from a photo.)
+    if (reader()) reader().drawn(box, S.view === 'bill' && S.parties ? S.bill : null);
     if (S.view === 'bill') billLive();
     if (typing != null && itemBox(typing)) {
       const again = itemBox(typing);
@@ -1586,15 +1638,16 @@ window.AdminFinance = (() => {
     const n = Number(s);
     return Number.isInteger(n) && n >= 0 && n <= 365 ? { ok: true, value: n } : { ok: false };
   }
-  async function supplierDialog(p) {
+  /** `seed`: a new supplier's name and mobile to start from (#102: read off a bill's photo). */
+  async function supplierDialog(p, seed = null) {
     const house = Boolean(p && p.kind === 'house');
     const fields = house ? [
       { key: 'termsDays', label: t('fin.sup.terms'), inputmode: 'numeric', dir: 'ltr', value: p.termsDays != null ? String(p.termsDays) : '', maxlength: 3 },
       { key: 'note', label: t('fin.sup.noteHouse'), type: 'textarea', value: p.note || '' },
       { key: 'archived', label: t('fin.sup.archived'), type: 'check', value: Boolean(p.archived) },
     ] : [
-      { key: 'name', label: t('fin.sup.name'), value: (p && p.name) || '', maxlength: 80 },
-      { row: [{ key: 'phone', label: t('fin.sup.phone'), dir: 'ltr', inputmode: 'tel', value: (p && p.phone) || '', maxlength: 30 }, { key: 'whatsapp', label: t('fin.sup.whatsapp'), dir: 'ltr', inputmode: 'tel', value: (p && p.whatsapp) || '', maxlength: 30 }] },
+      { key: 'name', label: t('fin.sup.name'), value: (p && p.name) || (seed && seed.name) || '', maxlength: 80 },
+      { row: [{ key: 'phone', label: t('fin.sup.phone'), dir: 'ltr', inputmode: 'tel', value: (p && p.phone) || (seed && seed.phone) || '', maxlength: 30 }, { key: 'whatsapp', label: t('fin.sup.whatsapp'), dir: 'ltr', inputmode: 'tel', value: (p && p.whatsapp) || '', maxlength: 30 }] },
       { key: 'termsDays', label: t('fin.sup.terms'), inputmode: 'numeric', dir: 'ltr', value: p && p.termsDays != null ? String(p.termsDays) : '', maxlength: 3 },
       { key: 'email', label: t('fin.sup.email'), dir: 'ltr', inputmode: 'email', value: (p && p.email) || '', maxlength: 120 },
       { key: 'note', label: t('fin.sup.note'), type: 'textarea', placeholder: t('fin.sup.notePh'), value: (p && p.note) || '' },
@@ -1668,13 +1721,16 @@ window.AdminFinance = (() => {
       const body = `${dl([[t('fin.bd.date'), esc(dayText(bill.date, { year: true }))], bill.dueDate ? [t('fin.bd.due'), esc(dayText(bill.dueDate, { year: true }))] : null, bill.note ? [t('fin.b.note'), `<bdi>${esc(bill.note)}</bdi>`] : null])}
         <table class="fin-table fin-bill-lines"><thead><tr><th>${esc(t('fin.b.c.text'))}</th><th>${esc(t('fin.b.c.qty'))}</th><th>${esc(t('fin.b.c.price'))}</th><th>${esc(t('fin.b.c.total'))}</th></tr></thead><tbody>
         ${(bill.lines || []).map((l) => `<tr><td><bdi>${esc(l.text)}</bdi>${l.materialId ? ` <span class="na-tag green" data-fin-instock>${esc(t('fin.bd.inStock'))}</span>` : ''}</td><td>${esc(lineQty(l))}</td><td>${esc(money(l.price))}</td><td>${esc(money(l.total != null ? l.total : round2(l.qty * l.price)))}</td></tr>`).join('')}</tbody></table>
-        <div class="fin-totals"><div class="t"><span>${esc(t('fin.b.total'))}</span><b>${esc(money(bill.total))}</b></div></div>`;
+        <div class="fin-totals"><div class="t"><span>${esc(t('fin.b.total'))}</span><b>${esc(money(bill.total))}</b></div></div>
+        ${reader() ? reader().billPhotoHtml(bill.photo) : ''}`;
       // A bill is never changed, only cancelled; «الغي واعمل نسخة» opens a new bill filled from it, to put a typo right.
       const go = await modal({
         title: bill.no ? t('fin.l.bill', { no: ref(bill.no) }) : t('fin.l.billNoNo'),
         body, wide: true,
         extra: a.party.gone ? '' : `<button type="button" class="btn btn-danger" data-fin-void>${esc(t('fin.bd.cancel'))}</button><button type="button" class="btn" data-fin-copy>${esc(t('fin.bd.copy'))}</button>`,
-        onClick: (ev, m) => { if (ev.target.closest('[data-fin-void]')) m.finish('void'); else if (ev.target.closest('[data-fin-copy]')) m.finish('copy'); },
+        // (#102: its photo, read with the sign-in once the dialog is open; pressed: large.)
+        live: (v, dlg) => { if (reader()) reader().loadPics(dlg); return {}; },
+        onClick: (ev, m) => { if (reader() && reader().photoClick(ev)) return; if (ev.target.closest('[data-fin-void]')) m.finish('void'); else if (ev.target.closest('[data-fin-copy]')) m.finish('copy'); },
       });
       if (go !== 'void' && go !== 'copy') return;
       // (A team member's cancel always waits for Management: said before, and the button says it is sent.)
@@ -2086,10 +2142,30 @@ window.AdminFinance = (() => {
     return true;
   }
 
+  /** The bill's supplier chosen (by hand, or read off the bill's photo: #102): what follows it on the form. */
+  function partyChosen(d) {
+    const p = partyById(d.partyId);
+    if (!d.dueTyped && isDay(d.date)) {
+      d.dueDate = defaultDue(d.date, p);
+      root().querySelectorAll('[data-fin-bill] [data-b="dueDate"]').forEach((x) => { x.value = d.dueDate; });
+    }
+    // (Another supplier: its own listed prices for the materials on the bill, and its own materials first. #75)
+    d.lines.forEach((l, i) => { if (l.materialId) suggestPrice(i); });
+    root().querySelectorAll('[data-fin-bill] select[data-l="materialId"]').forEach((x) => { const l = d.lines[Number(x.dataset.i)]; if (l) x.innerHTML = matOptionsHtml(l); });
+    // (And its own way of paying, until one is chosen by hand: a supplier on credit must not be paid from the cash
+    // box by mistake because the bill was started before choosing it.)
+    if (!d.modeTyped) {
+      d.mode = modeFor(p);
+      const radio = root().querySelector(`[data-fin-bill] input[data-b="mode"][value="${d.mode}"]`);
+      if (radio) radio.checked = true;
+    }
+  }
   function onBillInput(e) {
     const d = S.bill;
     const el = e.target;
     if (!d || !el.closest('[data-fin-bill]')) return;
+    // (#102: a box filled from the photo and then typed in is the person's own: its mark goes.)
+    if (reader()) reader().edited(el, d);
     if (el.dataset.l === 'materialId') {
       if (e.type === 'change') {
         pickMaterial(Number(el.dataset.i), el.value);
@@ -2117,23 +2193,7 @@ window.AdminFinance = (() => {
           root().querySelectorAll('[data-fin-bill] [data-b="dueDate"]').forEach((x) => { x.value = d.dueDate; });
         }
       }
-      if (k === 'partyId') {
-        const p = partyById(d.partyId);
-        if (!d.dueTyped && isDay(d.date)) {
-          d.dueDate = defaultDue(d.date, p);
-          root().querySelectorAll('[data-fin-bill] [data-b="dueDate"]').forEach((x) => { x.value = d.dueDate; });
-        }
-        // (Another supplier: its own listed prices for the materials on the bill, and its own materials first. #75)
-        d.lines.forEach((l, i) => { if (l.materialId) suggestPrice(i); });
-        root().querySelectorAll('[data-fin-bill] select[data-l="materialId"]').forEach((x) => { const l = d.lines[Number(x.dataset.i)]; if (l) x.innerHTML = matOptionsHtml(l); });
-        // (And its own way of paying, until one is chosen by hand: a supplier on credit must not be paid from the cash
-        // box by mistake because the bill was started before choosing it.)
-        if (!d.modeTyped) {
-          d.mode = modeFor(p);
-          const radio = root().querySelector(`[data-fin-bill] input[data-b="mode"][value="${d.mode}"]`);
-          if (radio) radio.checked = true;
-        }
-      }
+      if (k === 'partyId') partyChosen(d);
       // (Typing what is paid now, or choosing its place or day, picks that way of paying.)
       const opt = el.closest('.fin-opt');
       if (opt && k !== 'mode') {
@@ -3072,6 +3132,7 @@ window.AdminFinance = (() => {
 
   function init(opts) {
     o = opts || {};
+    if (typeof window !== 'undefined' && window.AdminBillReader) window.AdminBillReader.init(readerSide);
     const pr = root();
     const cr = cashRoot();
     if (pr) {
@@ -3207,6 +3268,7 @@ window.AdminFinance = (() => {
       saving = null;
       loading.clear();
       sheet = null;
+      if (typeof window !== 'undefined' && window.AdminBillReader) window.AdminBillReader.reset();
       if (root()) root().innerHTML = '';
       if (cashRoot()) cashRoot().innerHTML = '';
       if (matRoot()) matRoot().innerHTML = '';
