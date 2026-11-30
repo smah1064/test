@@ -105,19 +105,47 @@ class RateLimiter {
  * RateLimiter whose counts survive a restart (security review 28 Nov: the host stops the app after 5 quiet
  * minutes, and the per-visitor limits — orders, designs, wrong coupon codes — started again from zero). Counted in
  * memory as before; a snapshot is saved to a file in the data folder a moment after a count (and when the app stops)
- * and read back when it starts. Keys are stored hashed (no IP addresses in the file); counts older than a day are
- * dropped; another copy's snapshot is merged in, not overwritten. If the file can't be used, it just counts in memory.
+ * and read back when it starts, and whenever another copy of the app has written it (`sync`): the copies running at
+ * the same time share their counts within about half a second. Keys are stored hashed (no IP addresses in the file);
+ * counts older than a day are dropped. If the file can't be used, it just counts in memory.
  */
 const PERSISTENT = new Set();
 process.once('exit', () => { for (const l of PERSISTENT) if (l.timer) l.save(); });
 class PersistentRateLimiter extends RateLimiter {
-  constructor(file, { delayMs = 2000 } = {}) {
+  constructor(file, { delayMs = 400 } = {}) {
     super();
     this.file = file;
     this.delayMs = delayMs;
     this.timer = null;
-    for (const [k, list] of Object.entries(this.readFile())) this.hits.set(k, list);
+    this.seen = 0; // the file's time when it was last read or written here
+    this.sync();
     PERSISTENT.add(this);
+  }
+  /** Each moment as many times as either side counted it: two tries in the same millisecond are two tries. */
+  static merged(a, b) {
+    const count = new Map();
+    for (const src of [a || [], b || []]) {
+      const here = new Map();
+      for (const tm of src) here.set(tm, (here.get(tm) || 0) + 1);
+      for (const [tm, n] of here) count.set(tm, Math.max(count.get(tm) || 0, n));
+    }
+    return [...count].flatMap(([tm, n]) => Array(n).fill(tm)).sort((x, y) => x - y);
+  }
+  /**
+   * The other copies' counts, taken in whenever the file changed since this copy last looked (one file stat per
+   * count). The host runs more than one copy of the app at a time: each kept its own counts and read the file only
+   * when it started, so one visitor's 16 wrong coupon codes were 8 and 8 and never reached the limit of 15
+   * (live test, 30 Nov 2026: #96).
+   */
+  sync() {
+    let at = 0;
+    try { at = fs.statSync(this.file).mtimeMs; } catch (e) { return; }
+    if (at === this.seen) return;
+    this.seen = at;
+    for (const [k, list] of Object.entries(this.readFile())) {
+      const mine = this.hits.get(k);
+      this.hits.set(k, mine ? PersistentRateLimiter.merged(mine, list).slice(-500) : list);
+    }
   }
   key(k) {
     return sha256(String(k)).toString('base64url').slice(0, 22);
@@ -138,9 +166,11 @@ class PersistentRateLimiter extends RateLimiter {
     }
   }
   check(key, rules) {
+    this.sync();
     return super.check(this.key(key), rules);
   }
   hit(key, rules) {
+    this.sync();
     // (The parent's own check, on the hashed key: this.check would hash it again.)
     const k = this.key(key);
     const r = RateLimiter.prototype.check.call(this, k, rules);
@@ -160,22 +190,18 @@ class PersistentRateLimiter extends RateLimiter {
     this.timer = setTimeout(() => { this.timer = null; this.save(); }, this.delayMs);
     if (this.timer.unref) this.timer.unref();
   }
-  /** Writes the counts (merged with another copy's), atomically; never throws. */
+  /** Writes the counts (merged with the other copies'), atomically; never throws. */
   save() {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     try {
       const now = Date.now();
-      const data = this.readFile();
+      // (What the other copies wrote meanwhile comes into this copy's counts too, then all of it is written.)
+      this.seen = -1;
+      this.sync();
+      const data = {};
       for (const [k, list] of this.hits) {
-        // (Each moment as many times as either copy counted it: two tries in the same millisecond are two tries.)
-        const count = new Map();
-        for (const src of [data[k] || [], list]) {
-          const here = new Map();
-          for (const tm of src) here.set(tm, (here.get(tm) || 0) + 1);
-          for (const [tm, n] of here) count.set(tm, Math.max(count.get(tm) || 0, n));
-        }
-        const merged = [...count].flatMap(([tm, n]) => Array(n).fill(tm)).filter((tm) => now - tm < 24 * 3600e3).sort((a, b) => a - b);
-        if (merged.length) data[k] = merged.slice(-500);
+        const keep = list.filter((tm) => now - tm < 24 * 3600e3);
+        if (keep.length) data[k] = keep.slice(-500);
       }
       const keys = Object.keys(data);
       if (keys.length > 20000) {
@@ -185,6 +211,7 @@ class PersistentRateLimiter extends RateLimiter {
       const tmp = `${this.file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
       fs.writeFileSync(tmp, JSON.stringify(data));
       fs.renameSync(tmp, this.file);
+      try { this.seen = fs.statSync(this.file).mtimeMs; } catch (e) { /* read again next time */ }
     } catch (e) {
       // (Disk full, no permission: the counts stay in memory.)
     }

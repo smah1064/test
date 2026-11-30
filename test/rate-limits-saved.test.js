@@ -36,3 +36,34 @@ test('per-visitor limits survive a restart; the file holds no addresses', () => 
   assert.strictEqual(new PersistentRateLimiter(file).hit('x:1', rules), 0);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+// Live test, 30 Nov 2026 (#96): the host runs more than one copy of the app at once. Each copy counted on its own, so
+// 16 wrong coupon codes from one visitor (8 and 8) never reached the limit of 15. The copies now share their counts.
+test('two copies running together share a visitor\'s counts: the limit is reached once, not once per copy', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-rl2-'));
+  const file = path.join(dir, '.rate-limits.json');
+  const rules = [{ max: 15, ms: 10 * 60e3 }];
+  const a = new PersistentRateLimiter(file, { delayMs: 20 });
+  const b = new PersistentRateLimiter(file, { delayMs: 20 });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let refusedAt = 0;
+  // One visitor, a try every 60 ms, the copies taking turns (as the host hands requests out).
+  for (let i = 1; i <= 20 && !refusedAt; i += 1) {
+    if ((i % 2 ? a : b).hit('couponTry:203.0.113.5', rules)) refusedAt = i;
+    await wait(60);
+  }
+  assert.ok(refusedAt >= 16 && refusedAt <= 17, `refused at try ${refusedAt} (each copy alone would allow 30)`);
+  // Both copies now refuse; another visitor is not affected; a copy started later knows too.
+  assert.ok(a.hit('couponTry:203.0.113.5', rules) > 0 && b.hit('couponTry:203.0.113.5', rules) > 0);
+  assert.strictEqual(a.hit('couponTry:198.51.100.7', rules), 0);
+  await wait(60);
+  assert.ok(new PersistentRateLimiter(file).hit('couponTry:203.0.113.5', rules) > 0);
+  // Tries in the same millisecond on two copies are both counted once each side wrote (never fewer than either saw).
+  const c = new PersistentRateLimiter(file, { delayMs: 5 });
+  const d = new PersistentRateLimiter(file, { delayMs: 5 });
+  for (let i = 0; i < 3; i += 1) { c.hit('orders:192.0.2.9', [{ max: 100, ms: 3600e3 }]); d.hit('orders:192.0.2.9', [{ max: 100, ms: 3600e3 }]); }
+  await wait(80);
+  c.save(); d.save(); c.save();
+  assert.ok(c.check('orders:192.0.2.9', [{ max: 100, ms: 3600e3 }]).list.length >= 3);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
