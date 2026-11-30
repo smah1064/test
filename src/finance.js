@@ -316,9 +316,14 @@ function cleanCashMove(body, { places = [] } = {}) {
 
 // ---------- Printing houses' price lists and job charges (part 2, owner's plan 29 Nov) ----------
 /**
- * A house's price list as sent: [{ productId, sizeId (null: every size), first, extra }]: what the house charges for one
- * piece with one printed side, and for each extra side. At most one line per product and size. Returns { prices } or
- * { error }.
+ * The making methods a price line can be for (Management's decision, 30 Nov 2026: "prices per step: yes"): the keys of
+ * METHOD_NAMES in src/dispatch.js (a test keeps the two the same). A line without one is for any method.
+ */
+const HOUSE_PROCESSES = ['dtg', 'dtf', 'sublimation', 'paper', 'uv', 'canvas', 'textile', 'embroidery', 'engrave', 'lasercut', 'cnc', 'photo', 'book'];
+/**
+ * A house's price list as sent: [{ productId, sizeId (null: every size), process? (absent: any method), first, extra }]:
+ * what the house charges for one piece with one printed side, and for each extra side. At most one line per product,
+ * size and method. Returns { prices } or { error }.
  */
 function cleanHousePrices(list, { products = [] } = {}) {
   if (!Array.isArray(list) || list.length > 500) return { error: 'badPrices' };
@@ -329,21 +334,31 @@ function cleanHousePrices(list, { products = [] } = {}) {
     if (!p) return { error: 'badPrices' };
     const sizeId = x.sizeId == null || x.sizeId === '' ? null : String(x.sizeId);
     if (sizeId && !(p.sizes || []).some((z) => z.id === sizeId)) return { error: 'badPrices' };
+    const process = x.process == null || x.process === '' ? null : x.process;
+    if (process !== null && !HOUSE_PROCESSES.includes(process)) return { error: 'badPrices' };
     const first = amountOf(x.first, { min: 0, max: 1e6 });
     const extra = x.extra == null || x.extra === '' ? 0 : amountOf(x.extra, { min: 0, max: 1e6 });
     if (first === undefined || extra === undefined) return { error: 'badAmount' };
-    const key = `${p.id}|${sizeId || '*'}`;
+    const key = `${p.id}|${sizeId || '*'}|${process || '*'}`;
     if (seen.has(key)) return { error: 'badPrices' };
     seen.add(key);
-    prices.push({ productId: p.id, sizeId, first, extra });
+    prices.push({ productId: p.id, sizeId, ...(process ? { process } : {}), first, extra });
   }
   return { prices };
 }
-/** The house's price for this item: its size's line, else the product's line for every size; null when none. */
-function housePriceFor(db, houseId, item) {
+/**
+ * The house's price for this item, or null when none. With a making method (`process`, e.g. the step's 'embroidery'):
+ * its size's line for that method, else the product's line for every size for that method; then (as with no method)
+ * its size's line for any method, else the product's line for every size and any method. Lines for one method are
+ * used only when that method is asked for.
+ */
+function housePriceFor(db, houseId, item, process) {
   const list = ((db.housePrices || {})[houseId]) || [];
   const size = item.size && (item.size.id || item.size);
-  return list.find((x) => x.productId === item.productId && x.sizeId && x.sizeId === size) || list.find((x) => x.productId === item.productId && !x.sizeId) || null;
+  const how = process ? String(process).toLowerCase() : null;
+  const mine = list.filter((x) => x.productId === item.productId);
+  const pick = (lines) => lines.find((x) => x.sizeId && x.sizeId === size) || lines.find((x) => !x.sizeId) || null;
+  return (how && pick(mine.filter((x) => x.process === how))) || pick(mine.filter((x) => !x.process));
 }
 /** What a job costs from a price line: the first side and each extra side, for every piece. */
 const jobAmount = (price, sides, pieces) => round2((price.first + Math.max(0, sides - 1) * (price.extra || 0)) * Math.max(1, pieces));
@@ -377,5 +392,5 @@ module.exports = {
   round2, dayOf, isDay, addDays, amountOf, PLACE_KINDS, DEFAULT_PLACES, PARTY_FIELDS, MOVE_REASONS,
   cleanParty, partiesOf, partyOf, cleanBill, cleanPayment, cleanReturn, entriesOf, balanceOf, openItems, partySummary,
   statement, placesOf, placeForMethod, cashMoves, placeBalances, cleanCashMove, statementCsv,
-  cleanHousePrices, housePriceFor, jobAmount,
+  HOUSE_PROCESSES, cleanHousePrices, housePriceFor, jobAmount,
 };

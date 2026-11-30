@@ -263,32 +263,42 @@ window.AdminFinance = (() => {
   const REASONS = { deposit: ['capital', 'income', 'other'], withdraw: ['drawings', 'fees', 'other'] };
 
   // ---------- A printing house: its price list and the jobs sent to it (part 2) ----------
-  /** One line per product and size (null: every size), as the server keeps them. */
-  const priceKey = (x) => `${x.productId}|${x.sizeId || '*'}`;
+  /**
+   * The making methods a line can be for (Management's decision, 30 Nov 2026: "prices per step: yes"), as the server
+   * takes them (src/finance.js HOUSE_PROCESSES); a line without one is for any method. Named by 'fin.hp.m.<method>'.
+   */
+  const METHODS = ['dtg', 'dtf', 'sublimation', 'paper', 'uv', 'canvas', 'textile', 'embroidery', 'engrave', 'lasercut', 'cnc', 'photo', 'book'];
+  /** One line per product, size (null: every size) and method (none: any method), as the server keeps them. */
+  const priceKey = (x) => `${x.productId}|${x.sizeId || '*'}${x.process ? `|${x.process}` : ''}`;
+  const housePriceLine = (x) => ({ productId: x.productId, sizeId: x.sizeId || null, ...(x.process ? { process: x.process } : {}), first: x.first, extra: x.extra || 0 });
   /**
    * The price list with one line added or changed (`was`: the key of the line being changed): { prices } to PUT, or
-   * { error: 'fin.hp.e.dup' } when that product already has a line for that size.
+   * { error: 'fin.hp.e.dup' } when that product already has a line for that size (for that size and method:
+   * { error: 'fin.hp.e.dupMethod', process }).
    */
   function putPrice(list, line, was = null) {
-    const next = { productId: line.productId, sizeId: line.sizeId || null, first: line.first, extra: line.extra || 0 };
+    const next = housePriceLine(line);
     const rest = (list || []).filter((x) => priceKey(x) !== was);
-    if (rest.some((x) => priceKey(x) === priceKey(next))) return { error: 'fin.hp.e.dup' };
+    if (rest.some((x) => priceKey(x) === priceKey(next))) return next.process ? { error: 'fin.hp.e.dupMethod', process: next.process } : { error: 'fin.hp.e.dup' };
     const at = was ? (list || []).findIndex((x) => priceKey(x) === was) : -1;
-    const prices = rest.map((x) => ({ productId: x.productId, sizeId: x.sizeId || null, first: x.first, extra: x.extra || 0 }));
+    const prices = rest.map(housePriceLine);
     prices.splice(at >= 0 ? at : prices.length, 0, next);
     return { prices };
   }
-  const dropPrice = (list, key) => (list || []).filter((x) => priceKey(x) !== key).map((x) => ({ productId: x.productId, sizeId: x.sizeId || null, first: x.first, extra: x.extra || 0 }));
+  const dropPrice = (list, key) => (list || []).filter((x) => priceKey(x) !== key).map(housePriceLine);
   /** What a job costs from a price line, as the server makes it: the first side and each extra side, for every piece. */
   const jobAmount = (price, sides, pieces) => round2((price.first + Math.max(0, sides - 1) * (price.extra || 0)) * Math.max(1, pieces));
   /**
-   * A job's cost from the house's list as it is now (its size's line, else the product's line for every size), or null.
-   * The size isn't kept on its own on a job: its text ends with it ("مج سيراميك 11oz").
+   * A job's cost from the house's list as it is now, or null, picked as the server does: with the job's method (when it
+   * carries one) its size's line for that method, else the product's line for every size for that method; then its
+   * size's line for any method, else the product's line for every size and any method. The size isn't kept on its own
+   * on a job: its text ends with it ("مج سيراميك 11oz").
    */
   function listPriceFor(prices, job) {
     const mine = (prices || []).filter((x) => x.productId === job.productId);
     const text = String(job.text || '');
-    const line = mine.find((x) => x.sizeId && text.endsWith(` ${x.sizeId}`)) || mine.find((x) => !x.sizeId);
+    const pick = (lines) => lines.find((x) => x.sizeId && text.endsWith(` ${x.sizeId}`)) || lines.find((x) => !x.sizeId) || null;
+    const line = (job.process && pick(mine.filter((x) => x.process === job.process))) || pick(mine.filter((x) => !x.process));
     return line ? jobAmount(line, Number(job.sides) || 1, Number(job.pieces) || 1) : null;
   }
   /**
@@ -571,7 +581,7 @@ window.AdminFinance = (() => {
   /** «لـ» before a name in Arabic: «للخزنة (كاش)» for a name with «ال», «لـ فودافون كاش» otherwise. */
   const arTo = (s) => { const n = String(s == null ? '' : s).trim(); return n.startsWith('ال') ? `لل${n.slice(2)}` : `لـ ${n}`; };
 
-  const helpers = { round2, latin, amountOf, qtyOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
+  const helpers = { round2, latin, amountOf, qtyOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, METHODS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -1037,6 +1047,10 @@ window.AdminFinance = (() => {
     const n = z && (z.label || z.name);
     return n ? P().tr(n) : String(sizeId);
   };
+  /** A making method's name («تطريز», "Embroidery"); none: «أي طريقة» / "Any method". */
+  const methodName = (process) => (!process ? t('fin.hp.anyMethod') : METHODS.includes(process) ? t(`fin.hp.m.${process}`) : String(process).toUpperCase());
+  /** A line as a sentence names it: «تيشيرت كلاسيك، M، تطريز» (the method only when it has one). */
+  const priceLineName = (x) => [productName(x.productId), sizeName(x.productId, x.sizeId), ...(x.process ? [methodName(x.process)] : [])].join(SEP());
   function houseTiles(a) {
     const s = a.summary || {};
     const bal = round2(s.balance);
@@ -1048,19 +1062,25 @@ window.AdminFinance = (() => {
       ${tile('paidMonth', money(s.paidMonth || 0), t('fin.h.paidMonth'))}
     </div>`;
   }
-  /** The price list in the order people look for it: by product name, "every size" first. */
+  /**
+   * The price list in the order people look for it: by product name, "every size" first, then "any method" first. A
+   * line's method is named when it has one, and «أي طريقة» on the other lines of a product that has lines by method.
+   */
   function priceRows(prices) {
-    return (prices || []).map((x) => ({ ...x, key: priceKey(x), product: productName(x.productId), size: sizeName(x.productId, x.sizeId) }))
-      .sort((a, b) => a.product.localeCompare(b.product) || (a.sizeId ? 1 : 0) - (b.sizeId ? 1 : 0) || a.size.localeCompare(b.size));
+    const byMethod = new Set((prices || []).filter((x) => x.process).map((x) => x.productId));
+    return (prices || []).map((x) => ({ ...x, key: priceKey(x), product: productName(x.productId), size: sizeName(x.productId, x.sizeId), method: x.process || byMethod.has(x.productId) ? methodName(x.process) : '' }))
+      .sort((a, b) => a.product.localeCompare(b.product) || (a.sizeId ? 1 : 0) - (b.sizeId ? 1 : 0) || a.size.localeCompare(b.size)
+        || (a.process ? 1 : 0) - (b.process ? 1 : 0) || a.method.localeCompare(b.method));
   }
   function pricesHtml(a) {
     const rows = priceRows(a.prices);
     const c = (k) => esc(t(`fin.hp.c.${k}`));
+    const methods = rows.some((x) => x.process);
     const table = rows.length ? `<table class="fin-table fin-prices">
-        <thead><tr><th>${c('product')}</th><th>${c('size')}</th><th>${c('first')}</th><th>${c('extra')}</th></tr></thead>
+        <thead><tr><th>${c('product')}</th><th>${c(methods ? 'sizeMethod' : 'size')}</th><th>${c('first')}</th><th>${c('extra')}</th></tr></thead>
         <tbody>${rows.map((x) => `<tr data-fin-price="${esc(x.key)}">
           <td><button type="button" class="fin-link" data-fin="price" data-key="${esc(x.key)}"><bdi>${esc(x.product)}</bdi></button></td>
-          <td>${esc(x.size)}</td>
+          <td>${esc(x.size)}${x.method ? `${esc(SEP())}<span data-fin-method>${esc(x.method)}</span>` : ''}</td>
           <td data-l="${c('first')}">${esc(money(x.first))}</td>
           <td data-l="${c('extra')}">${x.extra > 0 ? esc(money(x.extra)) : '—'}</td></tr>`).join('')}</tbody></table>`
       : `<p class="muted fin-allpaid" data-fin-noprices>${esc(t('fin.hp.none'))}</p>`;
@@ -1805,7 +1825,8 @@ window.AdminFinance = (() => {
   }
   /**
    * A line of a printing house's price list, new or changed (or removed): the product, its size («كل المقاسات» first),
-   * what the house charges for one piece with one printed side and for each extra side. Saving sends the whole list.
+   * the making method it is for («أي طريقة» first, then the methods: one T-shirt can cost one price for DTF and another
+   * for embroidery), what the house charges for one piece with one printed side and for each extra side. Saving sends the whole list.
    */
   async function priceDialog(key) {
     const a = S.account;
@@ -1824,15 +1845,19 @@ window.AdminFinance = (() => {
       return opts;
     };
     const optHtml = (opts, value) => opts.map((x) => `<option value="${esc(x.v)}"${String(x.v) === String(value || '') ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
+    const methodOptions = [{ v: '', label: t('fin.hp.anyMethod') }, ...METHODS.map((m) => ({ v: m, label: methodName(m) }))];
+    // (The line's own method, even when it is no longer offered.)
+    if (line && line.process && !METHODS.includes(line.process)) methodOptions.push({ v: line.process, label: methodName(line.process) });
     let shownFor = line ? line.productId : '';
     const putPrices = (prices) => send(`/api/admin/houses/${encodeURIComponent(p.houseId)}/prices`, 'PUT', { prices });
     const r = await modal({
-      title: line ? t('fin.hp.titleEdit', { product: productName(line.productId) }) : t('fin.hp.titleNew', { name: p.name }),
+      title: line ? t('fin.hp.titleEdit', { product: [productName(line.productId), ...(line.process ? [methodName(line.process)] : [])].join(SEP()) }) : t('fin.hp.titleNew', { name: p.name }),
       fields: [
         { row: [
           { key: 'productId', label: t('fin.hp.product'), type: 'select', value: line ? line.productId : '', options: [{ v: '', label: t('fin.b.pick') }, ...products] },
           { key: 'sizeId', label: t('fin.hp.size'), type: 'select', value: line ? line.sizeId || '' : '', options: sizeOptions(line ? line.productId : '') },
         ] },
+        { key: 'process', label: t('fin.hp.method'), hint: t('fin.hp.methodHint'), type: 'select', value: line ? line.process || '' : '', options: methodOptions },
         { row: [
           { key: 'first', label: t('fin.hp.first'), type: 'amount', value: line ? String(line.first) : '' },
           { key: 'extra', label: t('fin.hp.extra'), type: 'amount', value: line && line.extra > 0 ? String(line.extra) : '' },
@@ -1859,15 +1884,15 @@ window.AdminFinance = (() => {
         if (first === undefined) return { error: t('fin.hp.e.first'), field: 'first' };
         const extra = String(v.extra || '').trim() ? amountOf(v.extra, { min: 0, max: 1e6 }) : 0;
         if (extra === undefined) return { error: t('fin.hp.e.extra'), field: 'extra' };
-        const out = putPrice(list, { productId: v.productId, sizeId: v.sizeId || null, first, extra }, line ? key : null);
-        if (out.error) return { error: t(out.error), field: 'sizeId' };
+        const out = putPrice(list, { productId: v.productId, sizeId: v.sizeId || null, process: v.process || null, first, extra }, line ? key : null);
+        if (out.error) return { error: t(out.error, { method: methodName(out.process) }), field: out.process ? 'process' : 'sizeId' };
         await putPrices(out.prices);
         return 'saved';
       },
     });
     if (r === 'drop') {
       // (One click must not remove a price: asked first, naming the line.)
-      const which = [productName(line.productId), sizeName(line.productId, line.sizeId)].join(SEP());
+      const which = priceLineName(line);
       const sure = await o.ask({ title: t('fin.hp.dropAsk', { product: which }), note: t('fin.hp.dropNote'), fields: [], ok: t('fin.hp.drop'), danger: true });
       if (!sure) return;
       let dropped = false;
