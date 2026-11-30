@@ -72,7 +72,7 @@ async function open(daysAhead = 0) {
 const chips = (page) => page.$$eval('#stats .stat', (els) => els.map((b) => ({ k: b.dataset.qFilter || b.dataset.statGo, on: b.classList.contains('on'), off: b.disabled, text: b.innerText.replace(/\s+/g, ' ').trim() })));
 const visible = (page) => page.$$eval('#tab-queue [data-q-part]', (els) => [...new Set(els.filter((e) => !e.hidden).map((e) => e.dataset.qPart))]);
 const rows = (page) => page.$$eval('#tab-queue [data-job-row]', (els) => els.filter((e) => e.offsetParent).map((e) => e.dataset.jobRow));
-const press = async (page, k) => { await page.click(`#stats [data-q-filter="${k}"]`); await page.waitForFunction((x) => document.querySelector('#tab-queue').dataset.qFilter === x, k); };
+const press = async (page, k) => { await page.click(`#stats [data-q-filter="${k}"]`); await page.waitForFunction((x) => document.querySelector('#tab-queue').dataset.qShowing === x, k); };
 
 test('«الكل» first and marked; a button pressed stays marked and shows only its work; the same one again, everything', { timeout: 120000 }, async () => {
   const { ctx, page } = await open();
@@ -103,17 +103,24 @@ test('«الكل» first and marked; a button pressed stays marked and shows onl
     assert.strictEqual(await page.locator('#to-ship .card').count(), 1);
     assert.match(await page.innerText('#to-ship'), new RegExp(items.readyOrder));
     assert.match(await page.innerText('#q-showing'), /الطلبات الجاهزة للشحن بس \(طلب واحد\)/);
+    // A click on plain text anywhere below (an order's card, the line, the heading) keeps the filter (Management, 30 Nov:
+    // "when I click on any text below anywhere, it cancels the filter").
+    for (const sel of ['#to-ship .card', '#q-showing span', '.gather-head h2']) {
+      await page.locator(sel).first().click({ position: { x: 5, y: 5 } });
+      assert.strictEqual(await page.$eval('#tab-queue', (e) => e.dataset.qShowing), 'ship', sel);
+      assert.deepStrictEqual(await visible(page), ['ship'], sel);
+    }
     // The choice stays when the screen draws itself again (every 15 seconds).
     await page.evaluate(() => document.querySelector('[data-tab="queue"]').click());
     await page.waitForTimeout(800);
     assert.deepStrictEqual((await chips(page)).filter((x) => x.on).map((x) => x.k), ['ship']);
     // The same button again: everything; «اعرض الكل» does the same.
     await page.click('#stats [data-q-filter="ship"]');
-    await page.waitForFunction(() => document.querySelector('#tab-queue').dataset.qFilter === 'all');
+    await page.waitForFunction(() => document.querySelector('#tab-queue').dataset.qShowing === 'all');
     assert.deepStrictEqual((await visible(page)).sort(), ['print', 'printing', 'ship']);
     await press(page, 'print');
     await page.click('#q-showing [data-q-filter="all"]');
-    await page.waitForFunction(() => document.querySelector('#tab-queue').dataset.qFilter === 'all');
+    await page.waitForFunction(() => document.querySelector('#tab-queue').dataset.qShowing === 'all');
     assert.strictEqual(await page.locator('#q-showing').isHidden(), true);
     assert.deepStrictEqual(page.errors, []);
   } finally {
@@ -136,7 +143,7 @@ test('«متأخر»: only the late work, each with the day it was due, in a red
     assert.match(await page.innerText('#q-showing'), /الشغل المتأخر بس \(٣ شغلانات\)/);
     // Back to everything: the short «متأخر» pill again.
     await page.click('#q-showing [data-q-filter="all"]');
-    await page.waitForFunction(() => document.querySelector('#tab-queue').dataset.qFilter === 'all');
+    await page.waitForFunction(() => document.querySelector('#tab-queue').dataset.qShowing === 'all');
     assert.strictEqual((await page.innerText(`[data-job-row="${items.waiting}"] .late-pill`)).trim(), 'متأخر');
     const all = await page.innerText('#tab-queue');
     assert.ok(!/[0-9٠-٩]\s*·|·\s*[0-9٠-٩]/.test(all), 'no «·» next to a digit');

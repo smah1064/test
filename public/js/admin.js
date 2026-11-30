@@ -1755,7 +1755,9 @@
       for (const el of document.querySelectorAll('#tab-queue [data-q-part="print"]')) el.hidden = !shown.waiting.length;
       for (const el of document.querySelectorAll('#tab-queue [data-q-part="ship"]')) el.hidden = !shown.gather.length;
     }
-    $('tab-queue').dataset.qFilter = f;
+    // (Not data-q-filter: that marks the buttons, and a click anywhere on the screen would have counted as one, putting
+    // the filter back to everything. Management, 30 Nov.)
+    $('tab-queue').dataset.qShowing = f;
     const nothing = !q.printing.length && !q.waiting.length;
     $('current').innerHTML = shown.printing.length
       ? shown.printing.map(row).join('')
@@ -1773,7 +1775,7 @@
     if (panel.kind === 'job') drawPanel();
   }
   document.addEventListener('click', (e) => {
-    const qf = e.target.closest('[data-q-filter]');
+    const qf = e.target.closest('button[data-q-filter]');
     if (qf && !qf.disabled) {
       // (The same button again: back to everything.)
       qFilter = qf.dataset.qFilter === qFilter ? 'all' : qf.dataset.qFilter;
