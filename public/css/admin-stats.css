@@ -91,7 +91,7 @@
 .tn-n { background: #f6f8fb; border-radius: 12px; padding: 10px 12px; min-width: 0; }
 .tn-n b { display: block; font-size: 24px; line-height: 1.2; }
 .tn-n span { font-size: 13px; color: #4a5160; }
-.tn-chips { margin: 14px 0 8px; }
+.tn-chips { margin: 14px 0 8px; flex-wrap: wrap; overflow: visible; }
 @media (max-width: 600px) {
   .tn-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tn-n b { font-size: 21px; }
