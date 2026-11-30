@@ -405,6 +405,15 @@
         if (b) { closeSheet(); openTab(b.dataset.go); scrollTo(0, 0); return; }
         if (e.target.closest('[data-more]')) openSheet();
       });
+      // How tall the bar is, for whatever sits just above it (a screen's save bar): a label on two lines makes it
+      // taller than the usual 60 px (Finance's «الخزنة والبنوك»), and a save bar sat partly behind it.
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => {
+          const h = bar.offsetHeight;
+          if (h) document.documentElement.style.setProperty('--na-bottom-h', `${h}px`);
+          else document.documentElement.style.removeProperty('--na-bottom-h');
+        }).observe(bar);
+      }
     }
     const list = barTabs();
     bar.setAttribute('aria-label', t('sh.menu'));

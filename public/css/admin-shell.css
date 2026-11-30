@@ -93,7 +93,7 @@ body.na #dash > .notice { margin: 0 0 12px; }
 .na-scrim { position: fixed; inset: 0; background: rgba(16, 24, 40, .38); z-index: 40; }
 @media (max-width: 999px) {
   .na-side { display: none; }
-  body.na { padding-bottom: 76px; }
+  body.na { padding-bottom: calc(var(--na-bottom-h, 60px) + 16px); }
   .na-top { padding: 10px 0; gap: 8px; }
   .na-top .na-logo { display: block; height: 32px; width: auto; }
   .na-top .na-lang, .na-top .na-out { display: none; }
@@ -164,7 +164,8 @@ details.na-fold > .in { padding: 0 16px 16px; }
   .na-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; } .na-chip { flex: 0 0 auto; min-height: 44px; }
   .na-row { grid-template-columns: auto minmax(0, 1fr); padding: 12px; } .na-row .na-acts { grid-column: 1 / -1; justify-content: stretch; } .na-row .na-acts .btn { flex: 1 1 auto; min-height: 44px; }
   .na-form .two { grid-template-columns: 1fr; }
-  .na-savebar { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); z-index: 5; }
+  /* (--na-bottom-h: the bottom bar's real height, set by admin.js; it is taller when a label takes two lines.) */
+  .na-savebar { bottom: var(--na-bottom-h, calc(60px + env(safe-area-inset-bottom, 0px))); z-index: 5; }
 }
 
 /* ---- an order's stage in Today's latest orders and the search box (the Orders chips' words) ---- */
