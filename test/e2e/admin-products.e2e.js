@@ -526,15 +526,21 @@ test('Catalogue, Arabic, 1366 px: its own view (no costs, locked prices, «اب�
     assert.doesNotMatch(plain(await page.textContent('#tab-products')), /من غير تكاليف/);
     assert.ok((await row(page, 'kidstee').locator('.pm-pill-wait.blue').allTextContents()).map(plain).includes('تعديلك مستني الإدارة'));
     assert.deepStrictEqual((await row(page, 'tshirt').locator('.pm-row-acts > *').allTextContents()).map(plain), ['تعديل', 'إيقاف مؤقت', '⋯']);
+    await shot(page, 'list-catalogue-1366-ar');
+    await row(page, 'tshirt').locator('.pm-dots').click();
+    assert.deepStrictEqual((await row(page, 'tshirt').locator('.pm-menu-item').allTextContents()).map(plain), ['شوفه على الموقع ↗', 'منتج جديد من ده', 'وقف البيع']);
+    await shot(page, 'list-catalogue-1366-ar-menu');
+    await page.keyboard.press('Escape');
     await page.click('#pm-miss [data-pm-need="check"]');
     assert.ok((await row(page, 'steel-tumbler').locator('.pm-pill-need').allTextContents()).map(plain).includes('المقاسات مستنية الإدارة'));
+    await shot(page, 'list-catalogue-1366-ar-needs');
     await page.click('#pm-miss [data-pm-need="check"]');
     await noKeys(page);
     assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
-    await shot(page, 'list-catalogue-1366-ar');
 
     // A product: the line saying where changes go; the prices' chip has a lock.
     await openProduct(page, 'tshirt');
+    await shot(page, 'editor-catalogue-1366-ar');
     assert.strictEqual(plain(await page.textContent('#pm-edit-note')), 'تعديلاتك على المنتج بتتبعت للإدارة، وبتظهر على الموقع بعد ما توافق.');
     assert.strictEqual(await page.locator('#pm-groups [data-pm-grp="prices"] svg').count(), 1, 'a lock on the prices chip');
     assert.strictEqual(await page.locator('#pm-groups .na-chip svg').count(), 1);
@@ -559,6 +565,11 @@ test('Catalogue, Arabic, 1366 px: its own view (no costs, locked prices, «اب�
     assert.deepStrictEqual([foot.on, foot.sticky, foot.inView], [true, true, true], JSON.stringify(foot));
     assert.strictEqual(await page.locator('#pm-groups [data-pm-grp="options"] .pm-dot:not(.is-wait)').count(), 1);
     await shot(page, 'editor-catalogue-1366-ar-unsent');
+    // (leaving with it unsent is asked in the page, as for Management)
+    await page.click('#pm-ehead [data-pm-act="back"]');
+    await page.waitForSelector('dialog.pm-ask[open]');
+    await shot(page, 'editor-catalogue-1366-ar-leave');
+    assert.match(await answer(page, false), /تخرج من غير حفظ؟/);
     // Sent: the message with «طلباتي», the section's own line kept in view, a blue dot, and the product's line.
     await page.click('[data-pm-save="colors"]');
     await waitToast(page, /اتبعت للإدارة للموافقة/);
@@ -697,8 +708,17 @@ test('Arabic, 360 px phone: Management and Catalogue, the row as a card, chips t
       await page.click('#pm-miss [data-pm-need="photo"]');
       await page.click('#pm-more button');
       assert.strictEqual((await rowIds(page)).length, 100);
-      // The last row's list opens upwards when there is no room under it.
-      await page.fill('#pm-q', 'steel');
+      // A row near the bottom of the screen: its list opens upwards, clear of the bottom bar.
+      const low = await page.evaluate(() => {
+        const d = document.querySelector('#pm-rows .pm-row[data-id="mug"] .pm-dots');
+        scrollBy(0, d.getBoundingClientRect().bottom - (innerHeight - document.getElementById('na-bottom').offsetHeight - 12));
+        d.click();
+        const m = d.closest('.pm-row').querySelector('.pm-menu').getBoundingClientRect();
+        return { up: d.closest('.pm-row').querySelector('.pm-menu').classList.contains('is-up'), clear: m.top > 64 && m.bottom <= innerHeight - document.getElementById('na-bottom').offsetHeight };
+      });
+      assert.deepStrictEqual(low, { up: true, clear: true });
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => scrollTo(0, 0));
       if (who === 'owner') {
         // Pause from the phone: today's dialog with finger-size buttons, then «تراجع».
         await page.fill('#pm-q', 'cushion');
@@ -724,8 +744,12 @@ test('Arabic, 360 px phone: Management and Catalogue, the row as a card, chips t
         assert.deepStrictEqual(await small(page), [], g);
         assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] }, g);
       }
-      const chips = await page.evaluate(() => { const n = document.querySelector('#pm-groups'); return { h: Math.round(n.getBoundingClientRect().height), slides: n.scrollWidth > n.clientWidth }; });
-      assert.ok(chips.h < 70 && chips.slides, `the groups are one sliding row (${JSON.stringify(chips)})`);
+      const chips = await page.evaluate(() => {
+        const n = document.querySelector('#pm-groups');
+        const on = n.querySelector('.na-chip.on').getBoundingClientRect();
+        return { h: Math.round(n.getBoundingClientRect().height), slides: n.scrollWidth > n.clientWidth, onInView: on.left >= -1 && on.right <= innerWidth + 1 };
+      });
+      assert.ok(chips.h < 70 && chips.slides && chips.onInView, `the groups are one sliding row, the picked one in view (${JSON.stringify(chips)})`);
       // Something not saved (Management: a price; Catalogue: a colour): the Save bar sits just above the bottom bar.
       const sec = who === 'owner' ? 'prices' : 'colors';
       await group(page, who === 'owner' ? 'prices' : 'options');

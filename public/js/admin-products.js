@@ -505,10 +505,18 @@
     const arch = S.filter === 'archived';
     document.getElementById('pm-count').textContent = !list.length ? '' : arch && shown.length === list.length ? t('pm.countArchived', { n: POD.num(list.length) }) : t('pm.showing', { a: POD.num(shown.length), b: POD.num(list.length) });
     const waits = new Set(waitingAll().map(waitingId).filter(Boolean));
+    // (The rows are drawn again: a row's button that had the keyboard gets it back.)
+    const had = document.activeElement && box.contains(document.activeElement) ? document.activeElement : null;
+    const hadRow = had && had.closest('.pm-row');
     box.classList.toggle('is-empty', !list.length);
     box.innerHTML = list.length ? shown.map((p) => rowHtml(p, waits.has(p.id))).join('')
       : arch && !S.q.trim() && !S.cat && !S.need ? `<div class="na-empty pm-empty"><b>${esc(t('pm.noneArchived'))}</b></div>`
         : `<div class="na-empty pm-empty"><b>${esc(t('pm.noneTitle'))}</b>${esc(t('pm.noneText'))}<div class="pm-empty-btn"><button type="button" class="btn" data-pm-act="clear">${esc(t('pm.clear'))}</button></div></div>`;
+    if (hadRow) {
+      const again = box.querySelector(`.pm-row[data-id="${CSS.escape(hadRow.dataset.id)}"]`);
+      const b = again && ((had.dataset.pmAct && again.querySelector(`.pm-row-acts [data-pm-act="${had.dataset.pmAct}"]`)) || (had.dataset.pmMenu && again.querySelector('.pm-dots')) || again.querySelector('.pm-row-acts .btn'));
+      if (b) b.focus({ preventScroll: true });
+    }
     const left = list.length - shown.length;
     const more = document.getElementById('pm-more');
     more.hidden = left <= 0;
@@ -1232,10 +1240,13 @@
     S.grp = id;
     edit.dataset.grp = id;
     updateGroups();
-    if (!top) return;
     const nav = document.getElementById('pm-groups');
     const head = document.getElementById('pm-ehead');
     if (!nav || !head) return;
+    // (On a phone the chips slide: the one picked comes fully into view.)
+    const on = nav.querySelector('.na-chip.on');
+    if (on && nav.scrollWidth > nav.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!top) return;
     const y = window.scrollY + head.getBoundingClientRect().bottom + 12 - (parseFloat(getComputedStyle(nav).top) || 0);
     if (window.scrollY > y) window.scrollTo(0, Math.max(0, y));
   }
@@ -2886,6 +2897,8 @@
       if (S.view !== 'list' || !S.data || Date.now() - S.loadedAt < 60000) return;
       const ae = document.activeElement;
       if (ae && root.contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) return;
+      // (Nor while a row's "more" list is open: it would close under the finger.)
+      if (root.querySelector('.pm-menu:not([hidden])')) return;
       await load(true);
       renderRows();
       renderLog();
