@@ -504,4 +504,9 @@ async function savePages(dir, pages) {
   return { hashes: out.map((p) => p.hash), files: out.map((p) => p.file), pages: out.map((p) => ({ type: p.type, data: p.data })) };
 }
 
-module.exports = { enabled, MODEL, SCHEMA, INSTRUCTIONS, BillReadError, contextFor, read, check, savePages, etaKey, MAX_PAGES, MAX_PAGE_BYTES };
+module.exports = {
+  enabled, MODEL, SCHEMA, INSTRUCTIONS, BillReadError, contextFor, read, check, savePages, etaKey, MAX_PAGES, MAX_PAGE_BYTES,
+  // Shared with the transfer screenshot reader (src/transfer-reader.js): one client, one call pattern, one way of
+  // reading a printed number and of writing money.
+  getClient, FALLBACK_BETA, numberOf, money,
+};
