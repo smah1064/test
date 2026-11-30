@@ -293,6 +293,13 @@ test('the styles follow the design: a soft accent card (#fff7f4, #f5b8a6 border,
 test('My orders: a gift item is just another item on the card (its picture and name); «اطلب تاني» starts with it unticked', () => {
   assert.match(ACCOUNT_JS, /const pics = o\.items\.map\(\(i\) => i\.sides && i\.sides\[0\] && i\.sides\[0\]\.previewUrl\)\.filter\(Boolean\);/);
   // (Only "Order again" knows gifts: ordering one again means buying it, so it is picked by hand.)
-  assert.deepStrictEqual(ACCOUNT_JS.match(/[^\n]*gift[^\n]*/gi).filter((l) => !/^\s*\/\//.test(l)).length, 2);
+  // (Its list tags the gift and says it is charged once ticked, as the order page's list does: QA #91. Nowhere else.)
+  const lines = ACCOUNT_JS.split('\n');
+  const from = lines.findIndex((l) => /function pickHtml\(o\)/.test(l));
+  const to = lines.findIndex((l, i) => i > from && /function reorderNotice\(id\)/.test(l));
+  const outside = lines.filter((l, i) => /gift/i.test(l) && !/^\s*\/\//.test(l) && !(i > from && i < to));
+  assert.strictEqual(outside.length, 4, outside.join('\n'));
+  assert.match(ACCOUNT_JS, /\$\{gift \? ` \$\{PODGifts\.tagHtml\(\)\}` : ''\}/);
+  assert.match(ACCOUNT_JS, /if \(note\) note\.textContent = box\.checked \? t\('gift\.reorderNote'\) : '';/);
   assert.match(ACCOUNT_JS, /pick: new Set\(o\.items\.filter\(\(it\) => !it\.gift\)/);
 });
