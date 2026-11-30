@@ -7,6 +7,9 @@
 // a double click sends once, the keyboard back on «أضف هدية») and a sticker pack from stock (what is left said; stock
 // goes down); a material unticked meanwhile: the server's words in the dialog. English on a phone (360 px): one column,
 // no sideways scroll, 44 px buttons, a copy and half a metre of ribbon. Operations and Finance never see «أضف هدية».
+// QA #99, G-10 (Arabic on a computer and a phone, English on a phone): the texts that say when the customer sees the
+// gift follow «مفاجأة»; two mugs in one order say their numbers and the first is chosen on both screens; a copy for an
+// order whose pieces are all made says the order goes back to waiting (an extra never does); 21 pieces: "20 at most".
 // GIFT_SHOTS=<dir> saves screenshots there.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -41,8 +44,8 @@ async function addMember(role) {
 const CUSTOMER = { name: 'Mona Ali منى', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas El Akkad St' };
 const MUG = { w: 2590, h: 1049 };
 const art = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 40, b: 40, alpha: 1 } } }).png().toBuffer();
-/** A mug ordered at checkout (not made, not shipped): its order. */
-async function mugOrder() {
+/** A mug designed and approved: its id and its proof. */
+async function mugDesign() {
   const created = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi' }] } } } })).json();
   for (const name of created.files) {
     const body = name.endsWith('-print.png') ? await art(MUG.w, MUG.h) : name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : await art(60, 52);
@@ -50,12 +53,25 @@ async function mugOrder() {
   }
   const d = await (await fetch(`${srv.base}/api/designs/${created.id}/complete`, { method: 'POST', headers: { 'x-upload-token': created.uploadToken } })).json();
   const proof = await (await fetch(`${srv.base}/api/designs/${d.id}/proof`)).json();
-  const q = await (await post('/api/cart/quote', { designIds: [d.id] })).json();
-  const r = await post('/api/orders', { customer: CUSTOMER, designIds: [d.id], expectedTotal: q.total, approvals: { [d.id]: { proofHash: proof.proofHash } } });
+  return { id: d.id, proofHash: proof.proofHash };
+}
+/** Mugs ordered at checkout (not made, not shipped): their order. `n`: how many mugs, each its own item (QA #99, G-10). */
+async function mugOrder(n = 1) {
+  const ds = [];
+  for (let i = 0; i < n; i += 1) ds.push(await mugDesign());
+  const designIds = ds.map((d) => d.id);
+  const q = await (await post('/api/cart/quote', { designIds })).json();
+  const r = await post('/api/orders', { customer: CUSTOMER, designIds, expectedTotal: q.total, approvals: Object.fromEntries(ds.map((d) => [d.id, { proofHash: d.proofHash }])) });
   assert.strictEqual(r.status, 201, await r.clone().text());
   return r.json();
 }
-const S = { a: null, b: null, sup: null, mugMat: null, stickers: null, ribbon: null, kraft: null };
+/** Two mugs in one order, both made (printed): nothing left to make. */
+async function madeOrder() {
+  const o = await mugOrder(2);
+  for (const it of o.items) await asOwner(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printed' });
+  return o;
+}
+const S = { a: null, b: null, two: null, sup: null, mugMat: null, stickers: null, ribbon: null, kraft: null };
 const orderRow = async (id) => (await asOwner(`/api/admin/orders?ids=${id}`)).orders[0];
 const material = async (id) => (await asOwner('/api/admin/materials')).materials.find((m) => m.id === id);
 const cairoDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -142,6 +158,8 @@ test.before(async () => {
   for (const role of Object.keys(PEOPLE)) await addMember(role);
   S.a = await mugOrder();
   S.b = await mugOrder();
+  // (Two mugs in one order, never given a gift here: QA #99, G-10.)
+  S.two = await mugOrder(2);
   // Materials: the blank mug (what one mug uses, so a copy has a cost), stickers (bought: 200 in stock), ribbon by the
   // metre, kraft paper never given. None ticked «ينفع هدية» yet.
   S.sup = (await asOwner('/api/admin/parties', 'POST', { name: 'شركة الأمل للأدوات' })).id;
@@ -231,6 +249,13 @@ test('Management (Arabic, computer): Materials\' «ينفع هدية»; a copy o
   // Too many: said in the dialog, nothing sent.
   await page.fill(`${DLG} [name="qtyCopy"]`, '٢٥');
   assert.strictEqual(await costText(page), 'التكلفة لسه مش معروفة');
+  await page.click(`${DLG} [data-ok]`);
+  // (More than 20 says the most a gift takes, as the server does for 21; the cursor in the box. QA #99, G-10.)
+  assert.strictEqual((await page.textContent(`${DLG} [data-err]`)).trim(), 'الهدية الواحدة أقصاها ٢٠ قطعة. لو عايز أكتر، ضيفها مرة تانية.');
+  assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.name), 'qtyCopy');
+  assert.strictEqual(page.giftPosts, 0);
+  // (Not a number at all: still "a whole number from 1 to 20".)
+  await page.fill(`${DLG} [name="qtyCopy"]`, '١٫٥');
   await page.click(`${DLG} [data-ok]`);
   assert.strictEqual((await page.textContent(`${DLG} [data-err]`)).trim(), 'العدد رقم صحيح من ١ لـ ٢٠.');
   assert.strictEqual(page.giftPosts, 0);
@@ -351,6 +376,162 @@ test('Management (English, phone 360 px): one column, no sideways scroll, 44 px 
   const row = await orderRow(S.b.id);
   assert.deepStrictEqual(row.extras.map((x) => [x.materialId, x.qty, x.gift.message, x.gift.surprise]), [[S.ribbon, 0.5, 'Thank you!', true]]);
   assert.strictEqual(page.giftPosts, 2);
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+// ---------- QA #99, G-10 ----------
+const SAID = {
+  ar: {
+    after: /بعد الاستلام|بعد ما يستلم/,
+    hintAfter: 'بتظهر على كارت الهدية في العلبة وفي صفحة الطلب بعد الاستلام',
+    hintNow: 'بتظهر على كارت الهدية في العلبة وفي صفحة الطلب على طول',
+    now: 'مش مفاجأة: العميل هيشوفها في صفحة طلبه على طول',
+    label: 'مفاجأة: العميل يشوفها بعد الاستلام بس',
+    itemNo: ['القطعة ١ في الطلب', 'القطعة ٢ في الطلب'],
+    remake: 'الطلب ده كل قطعه جاهزة. الهدية هتتعمل الأول، فالطلب هيرجع «مستني» لحد ما تخلص.',
+  },
+  en: {
+    after: /after delivery/i,
+    hintAfter: 'Shown on the gift card in the box and on the order page after delivery',
+    hintNow: 'Shown on the gift card in the box and on the order page straight away',
+    now: 'Not a surprise: the customer sees it on their order page straight away',
+    label: 'Surprise: the customer sees it only after delivery',
+    itemNo: ['Item 1 in the order', 'Item 2 in the order'],
+    remake: 'Every piece of this order is ready. The gift has to be made first, so the order goes back to waiting until it is.',
+  },
+};
+const fits = (page) => page.evaluate(() => { const d = document.querySelector('dialog.gift-dlg'); return d.scrollWidth <= d.clientWidth && document.documentElement.scrollWidth <= innerWidth; });
+/** Ticking or unticking «مفاجأة» as its user does (a tap on a phone). */
+async function setSurprise(page, on) {
+  if (on) await page.check(`${DLG} [name="surprise"]`);
+  else await page.uncheck(`${DLG} [name="surprise"]`);
+}
+/**
+ * Point 1, in the open dialog, for the kind shown: ticked, the message's hint says "after delivery" and nothing stands
+ * under the tick; unticked, both say "on the order page straight away" and nothing but the tick's own label speaks of
+ * delivery; ticked again, as before.
+ */
+async function whenFollowsTheTick(page, lang, kind) {
+  const W = SAID[lang];
+  const hint = async () => (await page.textContent(`${DLG} [data-gift-msghint]`)).trim();
+  const seen = async () => (await page.innerText(DLG)).replace(W.label, '');
+  assert.strictEqual(await page.isChecked(`${DLG} [name="surprise"]`), true, `${kind}: ticked`);
+  assert.strictEqual(await hint(), W.hintAfter, kind);
+  assert.strictEqual(await page.isVisible(`${DLG} [data-gift-when]`), false, `${kind}: nothing under the tick while it is ticked`);
+  await setSurprise(page, false);
+  assert.strictEqual(await hint(), W.hintNow, kind);
+  assert.strictEqual(await page.isVisible(`${DLG} [data-gift-when]`), true, kind);
+  assert.strictEqual((await page.textContent(`${DLG} [data-gift-when]`)).trim(), W.now, kind);
+  assert.doesNotMatch(await seen(), W.after, `${kind}: unticked, nothing but the tick's label says "after delivery"`);
+  assert.ok((await page.innerText(DLG)).includes(W.label), 'the tick keeps its own words');
+  assert.ok(await fits(page), `${kind}: nothing wider than the screen`);
+  await setSurprise(page, true);
+  assert.strictEqual(await hint(), W.hintAfter, `${kind}: ticked again`);
+  assert.strictEqual(await page.isVisible(`${DLG} [data-gift-when]`), false, `${kind}: ticked again`);
+}
+const pickKind = async (page, kind) => {
+  await page.locator(`${DLG} [data-gift-kind="${kind}"]`).click();
+  await page.waitForSelector(`${DLG} [data-gift-part="${kind}"]:not([hidden])`);
+};
+
+for (const width of [1366, 360]) {
+  test(`G-10 (Arabic, ${width} px): the hints follow «مفاجأة»; two mugs say their numbers and the first is chosen; a copy for an order all made says it goes back to waiting`, { timeout: 180000 }, async () => {
+    const W = SAID.ar;
+    const made = await madeOrder();
+    let { ctx, page } = await signIn('owner', { lang: 'ar', width });
+
+    // ---- Point 2: two mugs in one order. Each card says its number; the first is chosen on this screen too. ----
+    await openGiftDialog(page, S.two.id);
+    const [m1, m2] = S.two.items.map((i) => i.id);
+    const cards = await page.$$eval(`${DLG} [data-gift-item]`, (els) => els.map((e) => [e.dataset.giftItem, e.querySelector('b').textContent.trim(), (e.querySelector('[data-gift-itemno]') || { textContent: '' }).textContent.trim(), e.querySelector('input').checked]));
+    assert.deepStrictEqual(cards, [[m1, cards[0][1], W.itemNo[0], true], [m2, cards[0][1], W.itemNo[1], false]], 'the same name, told apart by their numbers; the first chosen');
+    for (const id of [m1, m2]) {
+      assert.strictEqual(await page.isVisible(`${DLG} [data-gift-item="${id}"] [data-gift-itemno]`), true);
+      const b = await page.locator(`${DLG} [data-gift-item="${id}"]`).boundingBox();
+      assert.ok(b.height >= 44 - 0.5 && b.x >= 0 && b.x + b.width <= width, `a card: ${JSON.stringify(b)}`);
+    }
+    // (Chosen without a touch: the cost line already asks about the first mug, and it can be saved as it opens.)
+    const one = await estimate({ orderId: S.two.id, kind: 'copy', itemId: m1, qty: 1 });
+    await waitCost(page, `هتكلفك حوالي ${await money(page, one)}، والعميل: مجانًا`);
+    // The other one can be chosen; then back.
+    await page.locator(`${DLG} [data-gift-item="${m2}"]`).click();
+    assert.deepStrictEqual(await page.$$eval(`${DLG} [name="itemId"]`, (els) => els.map((e) => e.checked)), [false, true]);
+    await page.locator(`${DLG} [data-gift-item="${m1}"]`).click();
+    assert.ok(await fits(page));
+    // (Pieces still to make: nothing about going back to waiting.)
+    assert.strictEqual(await page.$(`${DLG} [data-gift-remake]`), null);
+    await shot(page, `g10-ar-${width}-two-mugs`);
+
+    // ---- Point 1: the hints follow the tick, for a copy and for an extra. ----
+    await whenFollowsTheTick(page, 'ar', 'copy');
+    await pickKind(page, 'extra');
+    await whenFollowsTheTick(page, 'ar', 'extra');
+    await setSurprise(page, false);
+    await shot(page, `g10-ar-${width}-not-a-surprise`);
+    assert.doesNotMatch(await page.innerText(DLG), /·\s*[٠-٩]|[٠-٩]\s*·|محل(?!ي)|المتجر/);
+    await page.locator(`${DLG} [data-close]`).click();
+    await page.waitForSelector('dialog.gift-dlg', { state: 'detached' });
+    assert.strictEqual(page.giftPosts, 0);
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+
+    // ---- Point 3: every piece made. A copy: the note, before saving. An extra: no note. ----
+    ({ ctx, page } = await signIn('owner', { lang: 'ar', width }));
+    await openGiftDialog(page, made.id);
+    const NOTE = `${DLG} [data-gift-remake]`;
+    assert.strictEqual(await page.isChecked(`${DLG} [data-gift-kind="copy"] input`), true);
+    assert.strictEqual(await page.isVisible(NOTE), true, 'a copy: said');
+    assert.strictEqual((await page.textContent(NOTE)).trim(), W.remake);
+    assert.strictEqual(await page.getAttribute(NOTE, 'role'), 'note');
+    assert.strictEqual(await page.isVisible(`${NOTE} svg`), true, 'an icon with the words: not colour alone');
+    const nb = await page.locator(NOTE).boundingBox();
+    assert.ok(nb.x >= 0 && nb.x + nb.width <= width, JSON.stringify(nb));
+    const ib = await page.locator(`${DLG} [data-gift-items]`).boundingBox();
+    assert.ok(nb.y + nb.height <= ib.y + 1, 'above the items: read before saving');
+    assert.ok(await fits(page));
+    await shot(page, `g10-ar-${width}-all-made`);
+    await pickKind(page, 'extra');
+    assert.strictEqual(await page.isVisible(NOTE), false, 'an extra from stock: nothing to make, no note');
+    await pickKind(page, 'copy');
+    assert.strictEqual(await page.isVisible(NOTE), true, 'a copy again: said again');
+    // No other step: one press saves it, and the order waits for the gift (2 of 3 made).
+    await page.locator(`${DLG} [data-ok]`).click();
+    await page.waitForSelector('dialog.gift-dlg', { state: 'detached' });
+    await page.waitForSelector('#na-panel [data-gift-tag]');
+    assert.strictEqual(page.giftPosts, 1, 'saved with one press');
+    const row = await orderRow(made.id);
+    assert.deepStrictEqual(row.items.map((i) => [Boolean(i.gift), i.status]), [[false, 'printed'], [false, 'printed'], [true, 'queued']]);
+    // (Now a piece is waiting to be made: the next gift has nothing new to say.)
+    await openGiftDialog(page, made.id);
+    assert.strictEqual(await page.$(NOTE), null);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('dialog.gift-dlg', { state: 'detached' });
+    assert.ok(await noSideScroll(page));
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+  });
+}
+
+test('G-10 (English, phone 360 px): an extra with «مفاجأة» unticked says "straight away", not "after delivery"; the two mugs say "Item 1 / 2 in the order"', { timeout: 120000 }, async () => {
+  const { ctx, page } = await signIn('owner', { lang: 'en', width: 360 });
+  await openGiftDialog(page, S.two.id);
+  const said = await page.$$eval(`${DLG} [data-gift-item]`, (els) => els.map((e) => [(e.querySelector('[data-gift-itemno]') || { textContent: '' }).textContent.trim(), e.querySelector('input').checked]));
+  assert.deepStrictEqual(said, [[SAID.en.itemNo[0], true], [SAID.en.itemNo[1], false]]);
+  // (The QA picture: English, the extra, the tick off, the hint still "after delivery".)
+  await page.tap(`${DLG} [data-gift-kind="extra"]`);
+  await page.waitForSelector(`${DLG} [data-gift-part="extra"]:not([hidden])`);
+  await whenFollowsTheTick(page, 'en', 'extra');
+  await page.tap(`${DLG} [data-gift-kind="copy"]`);
+  await whenFollowsTheTick(page, 'en', 'copy');
+  await setSurprise(page, false);
+  await page.tap(`${DLG} [data-gift-kind="extra"]`);
+  await shot(page, 'g10-en-360-not-a-surprise');
+  const b = await page.locator(`${DLG} label:has([name="surprise"])`).boundingBox();
+  assert.ok(b.height >= 44 - 0.5, `the tick: ${b.height}`);
+  await page.tap(`${DLG} [data-close]`);
+  await page.waitForSelector('dialog.gift-dlg', { state: 'detached' });
+  assert.strictEqual(page.giftPosts, 0);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

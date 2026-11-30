@@ -8,10 +8,11 @@
  *    in «الخامات والمخزون», taken from stock (whole pieces, 1 to 20; other units up to 3 decimals);
  *  - the two kinds of release 2 are shown greyed, «قريبًا», so Management sees where they will be.
  *
- * A message for the gift card (up to 200 characters), «مفاجأة» (ticked: the customer sees it only after delivery) and
- * what it costs us (GET /api/admin/gifts/estimate, asked again as the choice changes). Saving POSTs it, closes the
- * dialog and hands the server's answer ({ gift, order }) to the caller, who draws the order again and says it. A
- * server error stays in the dialog; a double click sends once.
+ * A message for the gift card (up to 200 characters), «مفاجأة» (ticked: the customer sees it only after delivery;
+ * unticked: on their order page straight away, and the hints say which) and what it costs us (GET
+ * /api/admin/gifts/estimate, asked again as the choice changes). Saving POSTs it, closes the dialog and hands the
+ * server's answer ({ gift, order }) to the caller, who draws the order again and says it. A server error stays in the
+ * dialog; a double click sends once.
  *
  * admin.js calls init({ api, ask, toast, can, access, go }) once and open(order, { from, onDone }) from the order panel's
  * «أضف هدية»; reset() on signing out closes an open dialog. One in-page <dialog> (the finance screens' pattern and
@@ -48,20 +49,29 @@ window.AdminGifts = (() => {
   /** The materials that can be given: ticked «ينفع هدية» and still used; by name. */
   const giftable = (list) => (list || []).filter((m) => m && m.gift === true && !m.archived)
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  /** What was typed as a number (any digits, thousands marks dropped), or undefined. */
+  function numOf(v) {
+    if (typeof v !== 'number' && typeof v !== 'string') return undefined;
+    const s = typeof v === 'string' ? latin(v).trim().replace(/[,٬\s]/g, '') : v;
+    if (s === '') return undefined;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : undefined;
+  }
   /**
    * A quantity as typed (any digits): the number, or undefined. `piece`: a whole number from 1 to 20 (as the server
    * counts pieces); else more than 0, up to 3 decimals (0.5 m of ribbon), at most 10,000.
    */
   function qtyOf(v, { piece = true } = {}) {
-    if (typeof v !== 'number' && typeof v !== 'string') return undefined;
-    const s = typeof v === 'string' ? latin(v).trim().replace(/[,٬\s]/g, '') : v;
-    if (s === '') return undefined;
-    const n = Number(s);
-    if (!Number.isFinite(n) || n <= 0) return undefined;
+    const n = numOf(v);
+    if (n === undefined || n <= 0) return undefined;
     if (piece) return Number.isInteger(n) && n <= MAX_PIECES ? n : undefined;
     if (n > MAX_QTY || Math.abs(round3(n) - n) > 1e-9) return undefined;
     return round3(n);
   }
+  /** More whole pieces than one gift takes (the server's giftQtyMost: 21 is "20 at most", not "a number"). QA #99, G-10. */
+  const overMost = (v) => { const n = numOf(v); return n !== undefined && Number.isInteger(n) && n > MAX_PIECES; };
+  /** The words for a count of pieces that can't be sent. */
+  const piecesError = (v) => (overMost(v) ? 'giftDlg.e.most' : 'giftDlg.e.pieces');
   /** The stepper's next quantity: one more or one less, within what may be sent (else the quantity as it was). */
   function stepQty(v, dir, { piece = true } = {}) {
     const n = qtyOf(v, { piece });
@@ -85,7 +95,7 @@ window.AdminGifts = (() => {
       const it = (items || []).find((x) => x.id === d.itemId);
       if (!it || !copyable(it)) return { error: 'giftDlg.e.item', field: 'itemId' };
       const qty = qtyOf(d.qtyCopy, { piece: true });
-      if (qty === undefined) return { error: 'giftDlg.e.pieces', field: 'qtyCopy' };
+      if (qty === undefined) return { error: piecesError(d.qtyCopy), field: 'qtyCopy' };
       if (message.length > MSG_MAX) return { error: 'giftDlg.e.message', field: 'message' };
       return { body: { kind: 'copy', itemId: it.id, qty, ...tail } };
     }
@@ -93,7 +103,7 @@ window.AdminGifts = (() => {
     if (!m) return { error: 'giftDlg.e.material', field: 'materialId' };
     const piece = m.unit === 'piece';
     const qty = qtyOf(d.qtyExtra, { piece });
-    if (qty === undefined) return { error: piece ? 'giftDlg.e.pieces' : 'giftDlg.e.qty', field: 'qtyExtra' };
+    if (qty === undefined) return { error: piece ? piecesError(d.qtyExtra) : 'giftDlg.e.qty', field: 'qtyExtra' };
     if (message.length > MSG_MAX) return { error: 'giftDlg.e.message', field: 'message' };
     return { body: { kind: 'extra', materialId: m.id, qty, ...tail } };
   }
@@ -104,16 +114,28 @@ window.AdminGifts = (() => {
     const q = new URLSearchParams({ orderId: String(orderId || ''), kind: c.body.kind, ...(c.body.kind === 'copy' ? { itemId: c.body.itemId } : { materialId: c.body.materialId }), qty: String(c.body.qty) });
     return `/api/admin/gifts/estimate?${q.toString()}`;
   }
-  /** The box a server error is about (the cursor goes there), or ''. */
-  const FIELD_OF = { itemNotFound: 'itemId', giftNotCopyable: 'itemId', materialNotFound: 'materialId', notGiftable: 'materialId', giftMessage: 'message' };
-  const fieldOf = (code, kind) => (code === 'badQty' ? (kind === 'extra' ? 'qtyExtra' : 'qtyCopy') : FIELD_OF[code] || '');
-  /** The first choices: a copy when an item can be copied (that item when it is the only one), else an extra. */
+  /** The box a server error is about (the cursor goes there), or ''. 'qty': the quantity of the kind being sent. */
+  const FIELD_OF = { itemNotFound: 'itemId', giftNotCopyable: 'itemId', materialNotFound: 'materialId', notGiftable: 'materialId', giftMessage: 'message', badQty: 'qty', giftQtyMost: 'qty' };
+  const fieldOf = (code, kind) => { const f = FIELD_OF[code] || ''; return f === 'qty' ? (kind === 'extra' ? 'qtyExtra' : 'qtyCopy') : f; };
+  /**
+   * The first choices: a copy of the first item that can be copied, else an extra. (With several items none was
+   * chosen: an order with one item opened with its item ticked, one with two opened with nothing ticked. QA #99, G-10.)
+   */
   function firstChoice(order) {
     const can = ((order && order.items) || []).filter(copyable);
-    return can.length ? { kind: 'copy', itemId: can.length === 1 ? can[0].id : '' } : { kind: 'extra', itemId: '' };
+    return can.length ? { kind: 'copy', itemId: can[0].id } : { kind: 'extra', itemId: '' };
+  }
+  /**
+   * Is every piece of the order made already (printed; a cancelled piece doesn't count)? A copy has to be made first,
+   * so the order goes back to waiting for it: the dialog says so before saving. QA #99, G-10.
+   */
+  const MADE = ['printed', 'shipped'];
+  function allMade(order) {
+    const its = ((order && order.items) || []).filter((i) => i && !i.cancelled);
+    return its.length > 0 && its.every((i) => MADE.includes(i.status));
   }
 
-  const helpers = { MAX_PIECES, MSG_MAX, KINDS, SOON, latin, copyable, tooLate, canGift, giftable, qtyOf, stepQty, cleanMessage, checkGift, estimateUrl, fieldOf, firstChoice };
+  const helpers = { MAX_PIECES, MSG_MAX, KINDS, SOON, latin, copyable, tooLate, canGift, giftable, qtyOf, overMost, stepQty, cleanMessage, checkGift, estimateUrl, fieldOf, firstChoice, allMade };
 
   // ==================== The dialog ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -167,6 +189,7 @@ window.AdminGifts = (() => {
     gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8H8.5a2.5 2.5 0 010-5C11 3 12 8 12 8zM12 8h3.5a2.5 2.5 0 000-5C13 3 12 8 12 8z"/>',
     minus: '<path d="M5 12h14"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   };
   const I = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
@@ -182,13 +205,16 @@ window.AdminGifts = (() => {
       <span class="gift-card-text"><b>${esc(t(`giftDlg.k.${k}`))}</b>${note ? `<small>${esc(note)}</small>` : ''}${soon ? `<span class="na-tag gift-soon">${esc(t('giftDlg.soon'))}</span>` : ''}</span>
     </label>`;
   }
-  function itemCard(it, on) {
+  /** What an item's card reads as (its product, colour and size): two cards that read the same get their numbers. */
+  const cardSays = (it) => { const spec = copySpec(it); return [P().tr(it.productName), spec.text, spec.several ? 1 : 0].join('\u0001'); };
+  /** `no`: the item's number in the order, said only when another card reads the same (two mugs: QA #99, G-10). */
+  function itemCard(it, on, no = 0) {
     const spec = copySpec(it);
     const pic = it.sides && it.sides[0] && it.sides[0].previewUrl;
     return `<label class="gift-card gift-item" data-gift-item="${esc(it.id)}">
       <input type="radio" name="itemId" value="${esc(it.id)}"${on ? ' checked' : ''}>
       ${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="gift-ico">${I('gift')}</span>`}
-      <span class="gift-card-text"><b><bdi>${esc(P().tr(it.productName))}</bdi></b>${spec.text ? `<small><bdi>${esc(spec.text)}</bdi></small>` : ''}${spec.several ? `<small class="gift-first">${esc(t('giftDlg.firstSize'))}</small>` : ''}</span>
+      <span class="gift-card-text"><b><bdi>${esc(P().tr(it.productName))}</bdi></b>${spec.text ? `<small><bdi>${esc(spec.text)}</bdi></small>` : ''}${spec.several ? `<small class="gift-first">${esc(t('giftDlg.firstSize'))}</small>` : ''}${no ? `<small class="gift-itemno" data-gift-itemno>${esc(t('giftDlg.itemNo', { n: P().num(no) }))}</small>` : ''}</span>
     </label>`;
   }
   function stepper(name, value, { id, piece = true, unit = '' } = {}) {
@@ -204,8 +230,14 @@ window.AdminGifts = (() => {
     const left = (st.order.items || []).some((it) => !copyable(it));
     if (!items.length) return `<p class="na-note" data-gift-nocopy>${esc(t('giftDlg.noCopyable'))}</p>`;
     const id = `gift-q${++seq}`;
-    return `<fieldset class="gift-set"><legend>${esc(t('giftDlg.item'))}</legend>
-        <div class="gift-cards gift-items" data-gift-items>${items.map((it) => itemCard(it, it.id === st.itemId)).join('')}</div>
+    const all = st.order.items || [];
+    const same = new Map();
+    for (const it of items) same.set(cardSays(it), (same.get(cardSays(it)) || 0) + 1);
+    // (Every piece made already: the copy sends the order back to waiting, said here, calmly, before saving. In the
+    // copy's own part, so an extra from stock, with nothing to make, never shows it. QA #99, G-10.)
+    const remake = allMade(st.order) && !tooLate(st.order) ? `<p class="na-note gift-remake" role="note" data-gift-remake>${I('info')}<span>${esc(t('giftDlg.remake'))}</span></p>` : '';
+    return `${remake}<fieldset class="gift-set"><legend>${esc(t('giftDlg.item'))}</legend>
+        <div class="gift-cards gift-items" data-gift-items>${items.map((it) => itemCard(it, it.id === st.itemId, same.get(cardSays(it)) > 1 ? all.indexOf(it) + 1 : 0)).join('')}</div>
         ${left ? `<p class="muted small gift-hint" data-gift-notcopyable>${esc(t('giftDlg.notCopyable'))}</p>` : ''}
       </fieldset>
       <div class="gift-qty"><label for="${id}-in">${esc(t('giftDlg.qtyCopy'))} <span class="hint">${esc(t('giftDlg.qtyHint'))}</span></label>${stepper('qtyCopy', st.qtyCopy, { id: `${id}-in` })}</div>`;
@@ -235,6 +267,11 @@ window.AdminGifts = (() => {
       </fieldset>
       <div class="gift-qty"><label for="${id}-in">${esc(t('giftDlg.qtyExtra'))} <span class="hint" data-gift-qtyhint>${esc(t(piece ? 'giftDlg.qtyHint' : 'giftDlg.qtyHintDec'))}</span></label>${stepper('qtyExtra', st.qtyExtra, { id: `${id}-in`, piece, unit: m ? unitName(m.unit) : '' })}</div>`;
   }
+  // (Every text that says when the customer sees the gift follows «مفاجأة»: unticked, the message's hint still said
+  // "after delivery". QA #99, G-10.)
+  const msgHint = (st) => t(st.surprise ? 'giftDlg.messageHint' : 'giftDlg.messageHintNow');
+  /** Under the tick, once it is unticked: the customer sees the gift on their order page straight away. */
+  const whenText = (st) => (st.surprise ? '' : t('giftDlg.notSurprise'));
   function formHtml(st) {
     const order = st.order;
     const late = tooLate(order);
@@ -249,11 +286,12 @@ window.AdminGifts = (() => {
       </fieldset>
       <div class="gift-part" data-gift-part="copy"${st.kind === 'copy' ? '' : ' hidden'}>${copyHtml(st)}</div>
       <div class="gift-part" data-gift-part="extra"${st.kind === 'extra' ? '' : ' hidden'}>${extraHtml(st)}</div>
-      <label for="${msgId}">${esc(t('giftDlg.message'))}<span class="hint">${esc(t('giftDlg.messageHint'))}</span>
+      <label for="${msgId}">${esc(t('giftDlg.message'))}<span class="hint" data-gift-msghint>${esc(msgHint(st))}</span>
         <textarea id="${msgId}" name="message" rows="2" maxlength="${MSG_MAX}" dir="auto" placeholder="${esc(t('giftDlg.messagePh'))}">${esc(st.message)}</textarea>
         <small class="gift-count" data-gift-count aria-live="polite">${esc(t('giftDlg.chars', { n: P().num(st.message.length), max: P().num(MSG_MAX) }))}</small>
       </label>
       <label for="${surId}" class="gift-surprise"><input type="checkbox" id="${surId}" name="surprise"${st.surprise ? ' checked' : ''}> <span>${esc(t('giftDlg.surprise'))}</span></label>
+      <p class="muted small gift-hint gift-when" data-gift-when aria-live="polite">${esc(whenText(st))}</p>
       <p class="gift-cost" data-gift-cost data-state="unknown" aria-live="polite">${esc(t('giftDlg.costUnknown'))}</p>
       <p class="na-note bad" data-err role="alert" hidden></p>
       <div class="acts"><button class="btn" type="button" data-close>${esc(t('me.cancel'))}</button><button class="btn btn-primary" type="submit" data-ok${late ? ' disabled' : ''}>${I('gift')}${esc(t('giftDlg.save'))}</button></div>
@@ -288,6 +326,12 @@ window.AdminGifts = (() => {
     const had = a && box.contains(a) ? (a.name === 'materialId' ? `[name="materialId"][value="${CSS.escape(a.value)}"]` : a.name ? `[name="${CSS.escape(a.name)}"]` : '') : '';
     box.innerHTML = extraHtml(st);
     if (had) { const el = box.querySelector(had); if (el) el.focus(); }
+  }
+  function drawWhen(st) {
+    const hint = st.dlg.querySelector('[data-gift-msghint]');
+    if (hint) hint.textContent = msgHint(st);
+    const when = st.dlg.querySelector('[data-gift-when]');
+    if (when) when.textContent = whenText(st);
   }
   function showPart(st) {
     for (const p of st.dlg.querySelectorAll('[data-gift-part]')) p.hidden = p.dataset.giftPart !== st.kind;
@@ -429,7 +473,7 @@ window.AdminGifts = (() => {
         if (c) c.textContent = t('giftDlg.chars', { n: P().num(st.message.length), max: P().num(MSG_MAX) });
         return; // (the message changes nothing in the cost)
       }
-      if (name === 'surprise') return;
+      if (name === 'surprise') { drawWhen(st); return; } // (nothing in the cost either)
       refreshCost(st, { now: e.type === 'change' && name !== 'qtyCopy' && name !== 'qtyExtra' });
     };
     form.addEventListener('input', changed);
@@ -464,7 +508,7 @@ window.AdminGifts = (() => {
       if (tooLate(st.order)) { showErr(st, t('giftDlg.tooLate')); return; }
       showErr(st, '');
       const c = checkGift(read(st), ctxOf(st));
-      if (c.error) { showErr(st, t(c.error), c.field); return; }
+      if (c.error) { showErr(st, t(c.error, { n: P().num(MAX_PIECES) }), c.field); return; }
       st.busy = true;
       const btn = okBtn();
       btn.disabled = true;
@@ -499,7 +543,7 @@ window.AdminGifts = (() => {
 
     dlg.showModal();
     // The cursor on the first choice to make.
-    const start = (st.kind === 'copy' && !st.itemId && form.querySelector('[name="itemId"]')) || form.querySelector('[name="kind"]:checked') || form.querySelector('[name="kind"]:not(:disabled)');
+    const start = form.querySelector('[name="kind"]:checked') || form.querySelector('[name="kind"]:not(:disabled)');
     if (start) start.focus();
     loadMats(st);
     refreshCost(st, { now: true });
