@@ -246,7 +246,7 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     assert.strictEqual(await page.locator('[data-cu-reset]').count(), 0, 'no reset links for Operations');
     // Printing houses: Operations changes them (houses.edit).
     await openTab(page, 'houses');
-    assert.strictEqual(await page.isVisible('#house-form'), true);
+    assert.strictEqual(await page.isVisible('#house-add'), true); // (the form opens from this button: #67, stage 5)
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
   }

@@ -255,8 +255,9 @@ test('names the owner or a customer typed keep their direction: "Print Co.", "ع
   assert.doesNotMatch(ACC, /\$\{esc\(e\.description\)\}/);
   // (A coupon's note: at the end of its usage line since the redesign, QA #67 stage 3.)
   assert.match(ADMIN, /\$\{c\.note \? `\$\{SEP\(\)\}\$\{line\(c\.note\)\}` : ''\}/);
-  assert.match(ADMIN, /<strong>\$\{line\(h\.name\)\}<\/strong>/);
-  assert.match(ADMIN, /\$\{h\.notes \? `<div class="muted small">\$\{line\(h\.notes\)\}<\/div>` : ''\}/);
+  // (A printing house's row in the redesign, QA #67 stage 5: a list row with its name and notes still kept apart.)
+  assert.match(ADMIN, /<div class="tl-l1"><b>\$\{line\(h\.name\)\}<\/b>/);
+  assert.match(ADMIN, /\$\{h\.notes \? `<small>\$\{line\(h\.notes\)\}<\/small>` : ''\}/);
   assert.match(ADMIN, /<dd><bdi dir="ltr">\$\{esc\(c\.email\)\}<\/bdi><\/dd>/);
   assert.match(ADMIN, /<textarea rows="2" maxlength="500" dir="auto" data-send-note=/);
   // Nothing is left as plain esc() of those.

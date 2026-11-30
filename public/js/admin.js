@@ -155,24 +155,40 @@
     }
   }
 
+  // DTF film in the approved redesign (QA #67, stage 5): one toolbar with the one main action, rows with a 44 px tick,
+  // "N of M chosen" with choose all / none, and the long explanation folded under the list.
+  const FILM_WIDTH_CM = 56;
   function renderFilm(items) {
     for (const id of [...filmPicked]) if (!items.some((i) => i.id === id)) filmPicked.delete(id);
-    $('film-list').innerHTML = items.length
-      ? items.map((it) => `
-        <label class="card queue-row film-row">
-          <input type="checkbox" data-film="${it.id}" ${filmPicked.has(it.id) || (!it.filmBatch && !filmSeen.has(it.id)) ? 'checked' : ''}>
-          <img src="${esc(it.sides[0].previewUrl)}" alt="" ${zoomAttr(it)}>
-          <div>
-            <strong>${esc(tr(it.productName))}</strong> ${pill(it.status)}${expressPill(it)}${samplePill(it)}${giftPill(it)}${piecesPill(it)} ${it.filmBatch ? `<span class="pill printed">${esc(t('admin.onFilm', { id: it.filmBatch.id }))}</span>` : ''}
-            <div class="muted small">${esc([it.orderNumber, t('admin.spec.itemOf', { i: it.position, n: it.of }), ...colourSizeText(it), it.sides.map((sd) => `${tr(sd.name)} ${t('admin.cmSize', { w: POD.num(sd.widthIn * 2.54), h: POD.num(sd.heightIn * 2.54) })}`).join(' + ')].join(SEP()))}</div>
-            ${hasQty(it) ? qtySummary(it) : ''}
-          </div>
-        </label>`).join('')
-      : `<p class="muted">${esc(t('admin.filmNone'))}</p>`;
     // New items start ticked; an item the admin unticked stays unticked across refreshes.
     items.forEach((it) => { if (!filmSeen.has(it.id)) { filmSeen.add(it.id); if (!it.filmBatch) filmPicked.add(it.id); } });
-    $('film-build').disabled = !items.length;
-    $('film-msg').textContent = filmMsg;
+    $('film-lead').textContent = t('tl.film.lead', { w: POD.num(FILM_WIDTH_CM) });
+    $('film-list').innerHTML = items.length
+      ? `<div class="na-list">${items.map((it) => `
+        <label class="na-row tl-tick film-row">
+          <input type="checkbox" data-film="${it.id}" ${filmPicked.has(it.id) ? 'checked' : ''}>
+          <img src="${esc(it.sides[0].previewUrl)}" alt="" ${zoomAttr(it)}>
+          <div class="tl-txt">
+            <div class="tl-l1"><b>${esc(tr(it.productName))}</b>${pill(it.status)}${expressPill(it)}${samplePill(it)}${giftPill(it)}${piecesPill(it)}${it.filmBatch ? `<span class="na-tag green">${esc(t('admin.onFilm', { id: it.filmBatch.id }))}</span>` : ''}</div>
+            <small>${esc([it.orderNumber, t('admin.spec.itemOf', { i: it.position, n: it.of }), ...colourSizeText(it), it.sides.map((sd) => `${tr(sd.name)} ${t('admin.cmSize', { w: POD.num(sd.widthIn * 2.54), h: POD.num(sd.heightIn * 2.54) })}`).join(' + ')].join(SEP()))}</small>
+            ${hasQty(it) ? qtySummary(it) : ''}
+          </div>
+        </label>`).join('')}</div>`
+      : '';
+    $('film-sec').hidden = !items.length;
+    $('film-empty').hidden = Boolean(items.length);
+    $('film-empty').innerHTML = items.length ? '' : `<div class="na-empty"><b>${esc(t('tl.film.empty'))}</b><span>${esc(t('tl.film.emptyHelp'))}</span></div>`;
+    $('film-msg').textContent = filmMsg ? `✓ ${filmMsg}` : '';
+    $('film-msg').hidden = !filmMsg;
+    filmCount(items.length);
+  }
+  /** "2 of 3 chosen", the choose all / none link, and the main button (off with nothing chosen). */
+  function filmCount(all = document.querySelectorAll('#film-list [data-film]').length) {
+    const c = AdminTools.filmCount(filmPicked.size, all);
+    $('film-count').textContent = t('tl.film.count', { n: POD.num(c.picked), all: POD.num(c.all) });
+    $('film-all').textContent = t(c.link === 'none' ? 'tl.film.none' : 'tl.film.all');
+    $('film-all').dataset.pick = c.link;
+    $('film-build').disabled = !c.picked;
   }
 
   /** The last answer of each list, for the refresh's "if it changed" (QA #34). Emptied on sign-out. */
@@ -281,7 +297,8 @@
   }
   const roleNames = (roles) => roles.map((r) => t('role.' + r)).join(POD.lang === 'ar' ? '، ' : ', ');
   /** Parts of the page (admin.html) that change things, and the permission each needs. */
-  const STATIC_PERMS = [['lib-add', 'library.edit'], ['house-form', 'houses.edit'], ['cp-form', 'coupons.edit'], ['notify-card', 'settings']];
+  // (The printing-house form opens from its own button, which only people who may change houses see: renderHouses.)
+  const STATIC_PERMS = [['lib-add', 'library.edit'], ['cp-form', 'coupons.edit'], ['notify-card', 'settings']];
   /**
    * The tabs this person may use (the others are hidden), who is signed in ("Mostafa · Catalogue"), the emergency
    * owner login's warning, and the parts of the screens that need a permission to change things.
@@ -970,7 +987,7 @@
       .filter((f) => !(item.noCutLines && f === 'cut-svg'));
   }
   function sendDefaults(item) {
-    const houseId = (housesData && (housesData.productHouses[item.productId] || (housesData.houses[0] && housesData.houses[0].id))) || '';
+    const houseId = (housesData && ((housesData.effective || {})[item.productId] || (housesData.houses[0] && housesData.houses[0].id))) || '';
     const house = findHouse(houseId);
     // Only files offered for this item (photo sets have no preview PDF).
     const offered = sendFormats(item);
@@ -1005,7 +1022,7 @@
     const st = (sendState[item.id] ||= sendDefaults(item));
     if (!findHouse(st.houseId)) Object.assign(st, sendDefaults(item), { formats: st.formats });
     const house = findHouse(st.houseId);
-    const def = housesData.productHouses[item.productId];
+    const def = (housesData.effective || {})[item.productId];
     const ch = (key, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${item.id}" value="${key}" data-send-channel="${item.id}" ${st.channel === key ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(key === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(key === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
     const emailOff = st.channel === 'email' && !housesData.email;
     return `
@@ -1110,60 +1127,116 @@
   }
   /** A number saved before the check (e.g. 1001234567, 0225551234): wa.me can't open it. */
   const waSavedBad = (digits) => Boolean(digits) && (!/^[1-9]\d{7,14}$/.test(digits) || /^1[0125]\d{8}$/.test(digits) || (/^20/.test(digits) && !/^201[0125]\d{8}$/.test(digits)));
-  const houseMapTyped = {}; // product id -> house picked, waiting for an owner's approval
+  // Printing houses in the approved redesign (QA #67, stage 5): the houses first, as rows; the add form behind its
+  // button; "who prints each product" by group, one choice per group with single products set apart under
+  // «استثناءات»; every change answers with a toast and «تراجع»; deleting asks in the page.
+  const houseTyped = {}; // 'g:<group>' / 'p:<product>' -> the choice sent for Management's approval, shown until decided
+  const houseOpen = new Set(); // the groups whose exceptions are open
+  let houseFormOpen = false;
+  const houseName = (id) => (findHouse(id) || {}).name || '';
   function renderHouses(d) {
-    $('houses-email-off').hidden = d.email;
-    const uses = (id) => Object.values(d.productHouses).filter((h) => h === id).length;
+    const edit = can('houses.edit');
+    const v = AdminTools.view(d, houseTyped);
+    const off = $('houses-email-off');
+    off.hidden = d.email;
+    off.innerHTML = d.email ? '' : `${esc(t('tl.h.emailOff'))} ${esc(t(role === 'owner' ? 'tl.h.emailOffMgmt' : 'tl.h.emailOffTeam'))}${role === 'owner' ? `<small>${esc(t('tl.h.emailOffDev'))}</small>` : ''}`;
+    $('house-add').hidden = !edit || houseFormOpen;
+    $('house-form').hidden = !houseFormOpen;
+    $('house-n').textContent = POD.num(d.houses.length);
+    const prods = (n) => AdminTools.products(n, POD.lang, POD.num);
     $('house-list').innerHTML = d.houses.length
-      ? d.houses.map((h) => `
-        <div class="card house-row">
-          <div>
-            <strong>${line(h.name)}</strong> <span class="pill queued">${esc(t(h.prefer === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}</span>
-            <div class="muted small">${[h.email ? `✉️ <bdi dir="ltr">${esc(h.email)}</bdi>` : '', h.whatsapp ? `💬 <bdi dir="ltr">+${esc(h.whatsapp)}</bdi>${waSavedBad(h.whatsapp) ? ` <span class="pill wa-bad-pill">${esc(t('houses.waCheck'))}</span>` : ''}` : '', esc(t(uses(h.id) === 1 ? 'houses.product1' : 'houses.products', { n: POD.num(uses(h.id)) }))].filter(Boolean).join(SEP())}</div>
-            ${h.notes ? `<div class="muted small">${line(h.notes)}</div>` : ''}
+      ? `<div class="na-list">${d.houses.map((h) => `
+        <div class="na-row tl-plain house-row" data-house="${esc(h.id)}">
+          <div class="tl-txt">
+            <div class="tl-l1"><b>${line(h.name)}</b><span class="na-tag">${esc(t('tl.h.sentBy', { how: t(h.prefer === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp') }))}</span><span class="na-tag${v.uses(h.id) ? ' blue' : ''}" data-house-uses>${esc(v.uses(h.id) ? t('tl.h.prints', { n: prods(v.uses(h.id)) }) : t('tl.h.noProducts'))}</span>${h.whatsapp && waSavedBad(h.whatsapp) ? `<span class="na-tag amber wa-bad-pill">${esc(t('houses.waCheck'))}</span>` : ''}</div>
+            <small>${[h.whatsapp ? `${esc(t('houses.byWhatsApp'))} <bdi dir="ltr">+${esc(h.whatsapp)}</bdi>` : '', h.email ? `<bdi dir="ltr">${esc(h.email)}</bdi>` : ''].filter(Boolean).join(SEP())}</small>
+            ${h.notes ? `<small>${line(h.notes)}</small>` : ''}
           </div>
-          ${can('houses.edit') ? `<div class="row" style="gap:8px;flex:0 0 auto">
+          ${edit ? `<div class="na-acts">
             <button class="btn btn-sm" type="button" data-house-edit="${esc(h.id)}">${esc(t('houses.edit'))}</button>
-            <button class="btn btn-sm" type="button" data-house-del="${esc(h.id)}">${esc(t('houses.delete'))}</button>
+            <button class="btn btn-sm na-danger" type="button" data-house-del="${esc(h.id)}">${esc(t('houses.delete'))}</button>
           </div>` : ''}
-        </div>`).join('')
-      : `<p class="muted">${esc(t('houses.empty'))}</p>`;
-    // (A choice sent for an owner's approval stays picked until it is decided.)
-    const picked = (pid) => (pid in houseMapTyped ? houseMapTyped[pid] : d.productHouses[pid] || '');
-    const opts = (pid) => `<option value="">${esc(t('houses.unset'))}</option>${d.houses.map((h) => `<option value="${esc(h.id)}" ${picked(pid) === h.id ? 'selected' : ''}>${esc(isolate(h.name))}</option>`).join('')}`;
-    $('house-map').innerHTML = d.categories.map((c) => {
-      const prods = d.products.filter((p) => p.category === c.id);
-      if (!prods.length) return '';
-      // An archived product ("stop selling") is only listed while a house is still set for it.
-      return `<h3 class="house-map-cat">${esc(tr(c.name))}</h3><div class="house-map-grid">${prods.map((p) => `
-        <label class="house-map-row"><span>${esc(tr(p.name))}${p.archived ? ` <span class="pill queued" title="${esc(t('pm.arch.houseHelp'))}">${esc(t('pm.arch.tag'))}</span>` : ''}</span><select data-map-product="${esc(p.id)}" ${d.houses.length && can('houses.edit') ? '' : 'disabled'}>${opts(p.id)}</select></label>`).join('')}</div>`;
-    }).join('');
+        </div>`).join('')}</div>`
+      : `<div class="na-empty"><b>${esc(t('tl.h.empty'))}</b>${edit ? `<span>${esc(t('tl.h.emptyHelp'))}</span>` : ''}</div>`;
+    // Who prints each group. (An archived product, "stop selling", is only listed while it is set apart.)
+    $('house-map-sec').hidden = !v.groups.length;
+    $('house-map-n').textContent = t('tl.h.mapCount', { n: POD.num(v.set), all: POD.num(v.total) });
+    const locked = d.houses.length && edit ? '' : 'disabled';
+    const opt = (id, picked, label) => `<option value="${esc(id)}"${picked ? ' selected' : ''}>${esc(label)}</option>`;
+    $('house-map').innerHTML = `<div class="na-list"><div class="tl-map-head"><span>${esc(t('tl.h.colGroup'))}</span><span>${esc(t('tl.h.colWho'))}</span></div>${v.groups.map((g) => {
+      const open = houseOpen.has(g.id);
+      const name = tr(g.name);
+      const same = g.house ? t('tl.h.same', { house: isolate(houseName(g.house)) }) : t('tl.h.sameUnset');
+      return `<div class="na-row tl-plain tl-group" data-house-group="${esc(g.id)}">
+          <div class="tl-txt">
+            <div class="tl-l1"><b>${esc(name)}</b>${g.exceptions ? `<span class="na-tag amber" data-house-exc>${esc(AdminTools.exceptions(g.exceptions, POD.lang, POD.num))}</span>` : ''}</div>
+            <small>${esc(prods(g.products.length))}${g.house ? '' : `${SEP()}${esc(t('tl.h.groupUnset'))}`}</small>
+          </div>
+          <div class="na-acts">
+            <select class="tl-sel" data-map-group="${esc(g.id)}" aria-label="${esc(t('tl.h.groupSel', { group: name }))}" ${locked}>${opt('', !g.house, t('houses.unset'))}${d.houses.map((h) => opt(h.id, g.house === h.id, isolate(h.name))).join('')}</select>
+            <button type="button" class="btn btn-sm" data-house-open="${esc(g.id)}" aria-expanded="${open}">${esc(t('tl.h.exceptions'))} ${open ? '▴' : '▾'}</button>
+          </div>
+        </div>${open ? `<div class="tl-map-in" data-house-in="${esc(g.id)}">
+          <p>${esc(g.house ? t('tl.h.openSet', { group: name, house: isolate(houseName(g.house)) }) : t('tl.h.openUnset'))}</p>
+          ${g.products.map((p) => `<label class="tl-map-p${p.exception ? ' exc' : ''}"><span>${esc(tr(p.name))}${p.archived ? ` <span class="na-tag" title="${esc(t('pm.arch.houseHelp'))}">${esc(t('pm.arch.tag'))}</span>` : ''}</span>
+            <select class="tl-sel" data-map-product="${esc(p.id)}" aria-label="${esc(t('tl.h.productSel', { product: tr(p.name) }))}" ${locked}>${opt('', !p.exception, same)}${d.houses.filter((h) => h.id !== g.house).map((h) => opt(h.id, p.own === h.id, isolate(h.name))).join('')}${g.house ? opt(AdminTools.NONE, p.own === AdminTools.NONE, t('tl.h.noHouse')) : ''}</select></label>`).join('')}
+        </div>` : ''}`;
+    }).join('')}</div>`;
+  }
+  function houseFormShow(h = null) {
+    houseFormOpen = true;
+    $('house-form').reset();
+    $('house-id').value = h ? h.id : '';
+    $('house-name').value = h ? h.name : '';
+    $('house-email').value = (h && h.email) || '';
+    // A number saved before the check goes back without the "+", so saving turns it into a proper one (or says what's wrong).
+    $('house-wa').value = h && h.whatsapp ? (waSavedBad(h.whatsapp) ? '' : '+') + h.whatsapp : '';
+    $('house-prefer').value = h ? h.prefer : 'whatsapp';
+    $('house-notes').value = (h && h.notes) || '';
+    $('house-form-title').textContent = t(h ? 'houses.editTitle' : 'houses.addTitle');
+    houseMsg('');
+    $('house-form').hidden = false;
+    $('house-add').hidden = true;
+    $('house-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    $('house-name').focus({ preventScroll: true });
   }
   function resetHouseForm() {
+    houseFormOpen = false;
     $('house-form').reset();
     $('house-id').value = '';
-    $('house-cancel').hidden = true;
-    $('house-form-title').textContent = t('houses.addTitle');
+    houseMsg('');
+    $('house-form').hidden = true;
+    $('house-add').hidden = !can('houses.edit');
   }
+  function houseMsg(text) {
+    $('house-msg').textContent = text;
+    $('house-msg').hidden = !text;
+  }
+  $('house-add').addEventListener('click', () => houseFormShow());
   $('house-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = $('house-id').value;
     const body = { name: $('house-name').value, email: $('house-email').value, whatsapp: $('house-wa').value, prefer: $('house-prefer').value, notes: $('house-notes').value };
+    if (!body.name.trim()) {
+      houseMsg(t('tl.h.nameFirst'));
+      $('house-name').focus();
+      return;
+    }
     const wa = waProblem(body.whatsapp);
     if (wa) {
-      $('house-msg').textContent = t(wa === 'landline' ? 'houses.waLandline' : 'houses.waLocal');
+      houseMsg(t(wa === 'landline' ? 'houses.waLandline' : 'houses.waLocal'));
       $('house-wa').focus();
       return;
     }
     $('house-save').disabled = true;
     try {
-      await adminApi(id ? `/api/admin/houses/${encodeURIComponent(id)}` : '/api/admin/houses', { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
+      const saved = await adminApi(id ? `/api/admin/houses/${encodeURIComponent(id)}` : '/api/admin/houses', { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
       resetHouseForm();
-      $('house-msg').textContent = t('houses.saved');
-      setTimeout(() => { $('house-msg').textContent = ''; }, 2500);
+      houseToast(t('tl.h.savedName', { name: isolate((saved && saved.name) || body.name.trim()) }));
       renderHouses((housesData = await adminApi('/api/admin/houses')));
     } catch (err) {
-      $('house-msg').textContent = err.message;
+      if (sentForApproval(err)) resetHouseForm();
+      else houseMsg(err.message);
     } finally {
       $('house-save').disabled = false;
     }
@@ -1174,41 +1247,88 @@
     const del = e.target.closest('[data-house-del]');
     const h = findHouse((ed || del || {}).dataset ? (ed || del).dataset.houseEdit || (ed || del).dataset.houseDel : '');
     if (!h) return;
-    if (ed) {
-      $('house-id').value = h.id;
-      $('house-name').value = h.name;
-      $('house-email').value = h.email || '';
-      // A number saved before the check goes back without the "+", so saving turns it into a proper one (or says what's wrong).
-      $('house-wa').value = h.whatsapp ? (waSavedBad(h.whatsapp) ? '' : '+') + h.whatsapp : '';
-      $('house-prefer').value = h.prefer;
-      $('house-notes').value = h.notes || '';
-      $('house-cancel').hidden = false;
-      $('house-form-title').textContent = t('houses.editTitle');
-      $('house-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      $('house-name').focus();
-    // (The dashboard's own question, not the browser's box. QA, 29 Nov.)
-    } else if (await askForm({ title: t('houses.confirmDelete', { name: h.name }), fields: [], ok: t('houses.delete'), danger: true })) {
-      try {
-        await adminApi(`/api/admin/houses/${encodeURIComponent(h.id)}`, { method: 'DELETE' });
-        renderHouses((housesData = await adminApi('/api/admin/houses')));
-      } catch (err) {
-        toast(err.message, 'error');
-      }
+    if (ed) return houseFormShow(h);
+    // (The dashboard's own question, not the browser's box: it names the house and how many products lose it.)
+    const n = AdminTools.view(housesData, houseTyped).uses(h.id);
+    const text = n === 0 ? t('tl.h.delText0') : n === 1 ? t('tl.h.delText1') : t('tl.h.delText', { n: AdminTools.products(n, POD.lang, POD.num) });
+    if ((await AdminCoupons.ask({ title: t('tl.h.delTitle', { name: isolate(h.name) }), text, ok: t('tl.h.delOk'), danger: true, cancel: t('houses.cancel') })) !== 'ok') return;
+    try {
+      await adminApi(`/api/admin/houses/${encodeURIComponent(h.id)}`, { method: 'DELETE' });
+      if ($('house-id').value === h.id) resetHouseForm();
+      renderHouses((housesData = await adminApi('/api/admin/houses')));
+      houseToast(t('tl.h.deleted', { name: isolate(h.name) }));
+    } catch (err) {
+      if (!sentForApproval(err)) toast(err.message, 'error');
     }
   });
+  /** Save one choice (a group's or a product's) and take the server's answer as the new state. */
+  async function putHouse(kind, id, houseId) {
+    const r = await adminApi(kind === 'g' ? '/api/admin/group-houses' : '/api/admin/product-houses', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(kind === 'g' ? { category: id, houseId: houseId || '' } : { productId: id, houseId: houseId || null }) });
+    delete houseTyped[`${kind}:${id}`];
+    Object.assign(housesData, { productHouses: r.productHouses, groupHouses: r.groupHouses, effective: r.effective });
+    return r;
+  }
+  /** One message at a time on this screen: an older «تراجع» would put back a change made before the newest one. */
+  function houseToast(text, undo = null) {
+    document.querySelectorAll('#toast-root .toast').forEach((x) => x.remove());
+    toast(text, null, undo);
+  }
+  const houseUndo = (steps) => ({
+    label: t('tl.undo'),
+    run: async () => {
+      try {
+        for (const [kind, id, houseId] of steps) await putHouse(kind, id, houseId);
+        renderHouses(housesData);
+        houseToast(t('tl.h.undone'));
+      } catch (err) {
+        renderHouses(housesData);
+        if (!sentForApproval(err)) toast(err.message, 'error');
+      }
+    },
+  });
+  $('house-map').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-house-open]');
+    if (!b) return;
+    if (!houseOpen.delete(b.dataset.houseOpen)) houseOpen.add(b.dataset.houseOpen);
+    renderHouses(housesData);
+    const again = document.querySelector(`[data-house-open="${CSS.escape(b.dataset.houseOpen)}"]`);
+    if (again) again.focus({ preventScroll: true });
+  });
   $('house-map').addEventListener('change', async (e) => {
+    const gid = e.target.dataset.mapGroup;
     const pid = e.target.dataset.mapProduct;
-    if (!pid) return;
+    if (!gid && !pid) return;
+    const kind = gid ? 'g' : 'p';
+    const id = gid || pid;
+    const value = e.target.value;
+    const before = AdminTools.view(housesData, houseTyped);
+    const group = before.groups.find((g) => (gid ? g.id === gid : g.products.some((p) => p.id === pid)));
     try {
-      const r = await adminApi('/api/admin/product-houses', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ productId: pid, houseId: e.target.value || null }) });
-      delete houseMapTyped[pid];
-      housesData.productHouses = r.productHouses;
-      renderHouses(housesData);
-      toast(t('houses.saved'));
+      if (gid) {
+        const was = group.house;
+        const r = await putHouse('g', gid, value);
+        const now = AdminTools.view(housesData, houseTyped).groups.find((g) => g.id === gid);
+        const follow = now.products.length - now.exceptions;
+        const kept = now.exceptions === 0 ? '' : ` ${now.exceptions === 1 ? t('tl.h.toastKept1') : t('tl.h.toastKept', { x: AdminTools.exceptions(now.exceptions, POD.lang, POD.num) })}`;
+        const said = value
+          ? (follow === 1 ? t('tl.h.toastGroup1', { group: tr(group.name), house: isolate(houseName(value)) }) : t('tl.h.toastGroup', { group: tr(group.name), n: AdminTools.products(follow, POD.lang, POD.num), house: isolate(houseName(value)) })) + kept
+          : t('tl.h.toastGroupNone', { group: tr(group.name) }) + kept;
+        // (Undo: the group back, then the products that had been set apart to the new house and so followed it.)
+        houseToast(said, houseUndo([['g', gid, was], ...(r.dropped || []).map((x) => ['p', x.productId, x.houseId])]));
+      } else {
+        const p = group.products.find((x) => x.id === pid);
+        await putHouse('p', pid, value);
+        const name = tr(p.name);
+        houseToast(!value ? t('tl.h.toastPBack', { product: name }) : value === AdminTools.NONE ? t('tl.h.toastPNone', { product: name }) : t('tl.h.toastP', { product: name, house: isolate(houseName(value)) }), houseUndo([['p', pid, p.own]]));
+      }
     } catch (err) {
-      if (sentForApproval(err)) houseMapTyped[pid] = e.target.value;
+      if (sentForApproval(err)) houseTyped[`${kind}:${id}`] = value;
       else toast(err.message, 'error');
     }
+    renderHouses(housesData);
+    // (The list was drawn again: the box just changed keeps the keyboard's place.)
+    const again = document.querySelector(gid ? `[data-map-group="${CSS.escape(gid)}"]` : `[data-map-product="${CSS.escape(pid)}"]`);
+    if (again) again.focus({ preventScroll: true });
   });
 
   /** The customer's design (all sides / book pages) as one PDF, to check or send them. */
@@ -2717,13 +2837,23 @@
     if (!id) return;
     if (e.target.checked) filmPicked.add(id);
     else filmPicked.delete(id);
+    filmCount();
+  });
+  $('film-all').addEventListener('click', () => {
+    const all = $('film-all').dataset.pick !== 'none';
+    document.querySelectorAll('#film-list [data-film]').forEach((c) => {
+      c.checked = all;
+      if (all) filmPicked.add(c.dataset.film);
+      else filmPicked.delete(c.dataset.film);
+    });
+    filmCount();
   });
   $('film-build').addEventListener('click', async () => {
     const ids = [...document.querySelectorAll('[data-film]:checked')].map((c) => c.dataset.film);
     if (!ids.length) return;
     const btn = $('film-build');
     btn.disabled = true;
-    btn.textContent = t('admin.filmBuilding');
+    $('film-build-text').textContent = t('admin.filmBuilding');
     try {
       const res = await fetch('/api/admin/dtf-film', {
         method: 'POST',
@@ -2745,8 +2875,8 @@
     } catch (err) {
       toast(err.message, 'error');
     } finally {
-      btn.disabled = false;
-      btn.textContent = t('admin.filmBuild');
+      $('film-build-text').textContent = t('admin.filmBuild');
+      filmCount();
     }
   });
 

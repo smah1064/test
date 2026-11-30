@@ -6816,6 +6816,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (typeof b.houseId === 'string') {
       const h = (store.db.printHouses || []).find((x) => x.id === b.houseId);
       if (h) bits.push(typed(h.name));
+      else if (b.houseId === 'none' && /\/product-houses\b/.test(req.originalUrl)) bits.push({ en: 'no printing house', ar: 'من غير مطبعة' });
+    }
+    // (A printing house for a group of products: which group.)
+    if (/\/group-houses\b/.test(req.originalUrl) && typeof b.category === 'string') {
+      const c = CATEGORIES.find((x) => x.id === b.category);
+      if (c) bits.unshift({ en: c.name.en, ar: c.name.ar });
     }
     // (The tracking number as it is saved: Arabic-Indic digits typed become 0-9.)
     const latin = (x) => x.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
@@ -10645,6 +10651,39 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const houses = () => store.db.printHouses || [];
   const productHouses = () => store.db.productHouses || {};
   const findHouse = (id) => houses().find((h) => h.id === id) || null;
+  // A printing house per group of products (the product's category), with single products set apart (the approved
+  // dashboard redesign, #67: 11 choices in place of one per product). `groupHouses`: category id -> house id.
+  // `productHouses` holds the exceptions only: a product's own house, or NO_HOUSE ("this one goes nowhere, whatever
+  // its group says"). A product with no entry follows its group, so a new product does too.
+  const groupHouses = () => store.db.groupHouses || {};
+  const NO_HOUSE = 'none';
+  const houseOfProduct = (p) => {
+    const own = productHouses()[p.id];
+    if (own) return own === NO_HOUSE ? '' : own;
+    return groupHouses()[p.category] || '';
+  };
+  /** product id -> the house its jobs go to (products with none are left out). */
+  const effectiveHouses = () => Object.fromEntries(PRODUCTS.map((p) => [p.id, houseOfProduct(p)]).filter(([, h]) => h));
+  /**
+   * Once, for choices made before there were groups: a group whose products on sale were ALL set to the same house
+   * becomes that group's choice (and its products follow it), instead of showing as a group "not set" with every
+   * product an exception. Nothing changes about where any job goes.
+   */
+  function houseGroupsOnce() {
+    if (store.db.houseGroupsTidied) return;
+    store.mutate((db) => {
+      db.houseGroupsTidied = true;
+      const own = db.productHouses || {};
+      for (const c of CATEGORIES) {
+        if ((db.groupHouses || {})[c.id]) continue;
+        const onSale = PRODUCTS.filter((p) => p.category === c.id && p.status !== 'removed');
+        const first = onSale.length ? own[onSale[0].id] : '';
+        if (!first || first === NO_HOUSE || !onSale.every((p) => own[p.id] === first)) continue;
+        (db.groupHouses ||= {})[c.id] = first;
+        for (const p of PRODUCTS) if (p.category === c.id && own[p.id] === first) delete own[p.id];
+      }
+    });
+  }
   // Formats made once per item (not once per side).
   const ONCE = new Set(['workshop-zip', 'fold-pdf', 'book-cover', 'preview-pdf', 'book-pdf', 'booklet-pdf', 'booklet-imposed', 'source-pdf', 'proof', 'sheet-pdf', 'sheet-pdf-plain', 'repeat', 'dst', 'stitches', 'photos-zip', 'merge-pdf', 'merge-pdf-marks', 'merge-zip', 'merge-csv', 'merge-names-zip']);
   const SEND_FORMATS = new Set([...Object.keys(FORMATS), ...ONCE]);
@@ -10664,9 +10703,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   };
 
   app.get('/api/admin/houses', requireAdmin, (req, res) => {
+    houseGroupsOnce();
     res.json({
       houses: houses(),
       productHouses: productHouses(),
+      groupHouses: groupHouses(),
+      effective: effectiveHouses(),
       // Archived products only while a house is still set for them.
       products: adminProductList(new Set(Object.keys(productHouses()))),
       categories: CATEGORIES,
@@ -10706,19 +10748,51 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       else db.parties.push({ id: pid, kind: 'house', houseId: gone.id, name: gone.name, whatsapp: gone.whatsapp || '', email: gone.email || '' });
       db.printHouses = houses().filter((h) => h.id !== req.params.id);
       for (const [pid, hid] of Object.entries(productHouses())) if (hid === req.params.id) delete db.productHouses[pid];
+      for (const [cid, hid] of Object.entries(groupHouses())) if (hid === req.params.id) delete db.groupHouses[cid];
     });
     res.json({ ok: true });
   });
+  /**
+   * One product set apart from its group: `houseId` a house, 'none' (no printing house, whatever the group says), or
+   * empty to follow the group again. The group's own choice is never stored as an exception.
+   */
   app.put('/api/admin/product-houses', requireAdmin, express.json(), (req, res) => {
     const { productId, houseId } = req.body || {};
-    if (!getProduct(productId)) throw new HttpError(400, 'unknownProduct');
-    if (houseId && !findHouse(houseId)) throw new HttpError(404, 'houseNotFound');
+    const product = getProduct(productId);
+    if (!product) throw new HttpError(400, 'unknownProduct');
+    const none = houseId === NO_HOUSE;
+    if (houseId && !none && !findHouse(houseId)) throw new HttpError(404, 'houseNotFound');
     store.mutate((db) => {
       db.productHouses ||= {};
-      if (houseId) db.productHouses[productId] = houseId;
-      else delete db.productHouses[productId];
+      const group = (db.groupHouses || {})[product.category] || '';
+      if (!houseId || houseId === group || (none && !group)) delete db.productHouses[productId];
+      else db.productHouses[productId] = houseId;
     });
-    res.json({ productHouses: productHouses() });
+    res.json({ productHouses: productHouses(), groupHouses: groupHouses(), effective: effectiveHouses() });
+  });
+  /**
+   * The house of a whole group. Its exceptions stay as they are, except the ones that now say what the group says
+   * (they follow the group again): `dropped` lists them, so the page's Undo can put them back.
+   */
+  app.put('/api/admin/group-houses', requireAdmin, express.json(), (req, res) => {
+    const { category, houseId } = req.body || {};
+    if (typeof category !== 'string' || !CATEGORIES.some((c) => c.id === category)) throw new HttpError(400, 'unknownGroup');
+    if (houseId && !findHouse(houseId)) throw new HttpError(404, 'houseNotFound');
+    const dropped = store.mutate((db) => {
+      db.groupHouses ||= {};
+      db.productHouses ||= {};
+      if (houseId) db.groupHouses[category] = houseId;
+      else delete db.groupHouses[category];
+      const gone = [];
+      for (const p of PRODUCTS) {
+        const own = p.category === category ? db.productHouses[p.id] : '';
+        if (!own || !(own === houseId || (own === NO_HOUSE && !houseId))) continue;
+        gone.push({ productId: p.id, houseId: own });
+        delete db.productHouses[p.id];
+      }
+      return gone;
+    });
+    res.json({ productHouses: productHouses(), groupHouses: groupHouses(), effective: effectiveHouses(), dropped });
   });
 
   /** Send one item's files to a printing house by email or WhatsApp. */

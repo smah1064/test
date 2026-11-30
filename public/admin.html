@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="/css/admin-gifts.css">
   <link rel="stylesheet" href="/css/admin-finance.css">
   <link rel="stylesheet" href="/css/admin-accounts.css">
+  <link rel="stylesheet" href="/css/admin-tools.css">
   <link rel="stylesheet" href="/css/admin-coupons-customers.css">
   <style>
     /* Orders: shipping, delivery and payment */
@@ -199,15 +200,19 @@
       </section>
 
       <section id="tab-film" hidden>
-        <div class="card" style="padding:18px;margin-bottom:14px">
-          <h2 style="font-size:18px;margin-bottom:6px" data-i18n="admin.filmTitle"></h2>
-          <p class="muted small" style="margin:0 0 12px;line-height:1.6" data-i18n="admin.filmText"></p>
-          <div class="row" style="flex-wrap:wrap">
-            <button class="btn btn-primary shrink" id="film-build" data-i18n="admin.filmBuild"></button>
-            <span class="small" id="film-msg" style="color:var(--ok);font-weight:600"></span>
+        <div class="tl-mod">
+          <div class="na-toolbar">
+            <p class="tl-lead" id="film-lead"></p>
+            <button type="button" class="btn btn-primary na-main" id="film-build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6"/></svg><span id="film-build-text" data-i18n="admin.filmBuild"></span></button>
           </div>
+          <section class="tl-sec" id="film-sec">
+            <h2 class="na-h2"><span data-i18n="tl.film.waiting"></span><small class="tl-count" id="film-count"></small><button type="button" class="tl-linkish" id="film-all"></button></h2>
+            <p class="na-note ok" id="film-msg" role="status" hidden></p>
+            <div id="film-list"></div>
+          </section>
+          <div id="film-empty" hidden></div>
+          <details class="tl-fold" id="film-how"><summary data-i18n="tl.film.how"></summary><p data-i18n="admin.filmText"></p></details>
         </div>
-        <div class="queue-list" id="film-list"></div>
       </section>
 
       <section id="tab-library" hidden>
@@ -269,29 +274,41 @@
       </section>
 
       <section id="tab-houses" hidden>
-        <p class="notice" id="houses-email-off" hidden data-i18n="houses.emailOff" style="margin:0 0 12px"></p>
-        <form class="card house-form" id="house-form">
-          <h2 style="font-size:16px;margin:0 0 4px" id="house-form-title" data-i18n="houses.addTitle"></h2>
-          <p class="muted small" style="margin:0 0 10px;line-height:1.6" data-i18n="houses.addHelp"></p>
-          <input type="hidden" id="house-id">
-          <div class="lib-form">
-            <div class="field"><label for="house-name" data-i18n="houses.name"></label><input type="text" id="house-name" dir="auto" maxlength="80" required></div>
-            <div class="field"><label for="house-email" data-i18n="houses.email"></label><input type="email" id="house-email" maxlength="120" dir="ltr" placeholder="name@example.com"></div>
-            <div class="field"><label for="house-wa" data-i18n="houses.whatsapp"></label><input type="tel" id="house-wa" maxlength="24" dir="ltr" placeholder="01012345678"></div>
-            <div class="field"><label for="house-prefer" data-i18n="houses.prefer"></label><select id="house-prefer"><option value="email" data-i18n="houses.byEmail"></option><option value="whatsapp" data-i18n="houses.byWhatsApp"></option></select></div>
+        <div class="tl-mod">
+          <div class="na-toolbar">
+            <p class="tl-lead" data-i18n="tl.h.lead"></p>
+            <button type="button" class="btn btn-primary na-main" id="house-add" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="houses.addTitle"></span></button>
           </div>
-          <div class="field"><label for="house-notes" data-i18n="houses.notes"></label><input type="text" id="house-notes" dir="auto" maxlength="300"></div>
-          <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
-            <button class="btn btn-primary shrink" type="submit" id="house-save" data-i18n="houses.save"></button>
-            <button class="btn shrink" type="button" id="house-cancel" hidden data-i18n="houses.cancel"></button>
-            <span class="small" id="house-msg"></span>
-          </div>
-        </form>
-        <div class="queue-list" id="house-list"></div>
-        <div class="card" style="padding:18px;margin-top:18px">
-          <h2 style="font-size:16px;margin:0 0 4px" data-i18n="houses.mapTitle"></h2>
-          <p class="muted small" style="margin:0 0 12px;line-height:1.6" data-i18n="houses.mapHelp"></p>
-          <div id="house-map"></div>
+          <p class="na-note warn" id="houses-email-off" hidden></p>
+          <form class="na-card tl-form-card" id="house-form" hidden novalidate>
+            <h2 id="house-form-title" data-i18n="houses.addTitle"></h2>
+            <input type="hidden" id="house-id">
+            <div class="na-form">
+              <div class="two">
+                <label><span data-i18n="houses.name"></span><input type="text" id="house-name" dir="auto" maxlength="80"></label>
+                <label><span data-i18n="houses.prefer"></span><select id="house-prefer"><option value="whatsapp" data-i18n="houses.byWhatsApp"></option><option value="email" data-i18n="houses.byEmail"></option></select></label>
+              </div>
+              <div class="two">
+                <label><span data-i18n="houses.whatsapp"></span><input type="tel" id="house-wa" maxlength="24" dir="ltr" placeholder="01012345678"></label>
+                <label><span data-i18n="houses.email"></span><input type="email" id="house-email" maxlength="120" dir="ltr" placeholder="name@example.com"></label>
+              </div>
+              <label><span><span data-i18n="tl.h.notes"></span> <span class="hint" data-i18n="tl.h.notesHint"></span></span><input type="text" id="house-notes" dir="auto" maxlength="300"></label>
+              <p class="na-note bad" id="house-msg" role="alert" hidden></p>
+            </div>
+            <div class="tl-form-acts">
+              <button class="btn btn-primary" type="submit" id="house-save" data-i18n="houses.save"></button>
+              <button class="btn" type="button" id="house-cancel" data-i18n="houses.cancel"></button>
+            </div>
+          </form>
+          <section class="tl-sec">
+            <h2 class="na-h2"><span data-i18n="houses.tab"></span><small id="house-n"></small></h2>
+            <div id="house-list"></div>
+          </section>
+          <section class="tl-sec" id="house-map-sec">
+            <h2 class="na-h2"><span data-i18n="houses.mapTitle"></span><small id="house-map-n"></small></h2>
+            <p class="na-note" data-i18n="tl.h.mapHelp"></p>
+            <div id="house-map"></div>
+          </section>
         </div>
       </section>
 
@@ -503,6 +520,7 @@
   <script src="/js/i18n-admin-finance.js"></script>
   <script src="/js/i18n-admin-accounts.js"></script>
   <script src="/js/i18n-admin-problems.js"></script>
+  <script src="/js/i18n-admin-tools.js"></script>
   <script src="/js/i18n-gifts.js"></script>
   <script src="/js/i18n-admin-gifts.js"></script>
   <script src="/js/common.js"></script>
@@ -531,6 +549,7 @@
   <script src="/js/admin-problems.js"></script>
   <script src="/js/admin-gifts.js"></script>
   <script src="/js/admin-coupons.js"></script>
+  <script src="/js/admin-tools.js"></script>
   <script src="/js/admin-customers.js"></script>
   <script src="/js/admin-library.js"></script>
   <script src="/js/admin.js"></script>

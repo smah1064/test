@@ -163,6 +163,7 @@ const MESSAGES = {
   houseContact: { en: 'Add an email or a WhatsApp number', ar: 'ضيف إيميل أو رقم واتساب' },
   houseMany: { en: 'You can save up to 50 printing houses', ar: 'تقدر تحفظ لحد ٥٠ مطبعة بس' },
   houseNotFound: { en: 'Printing house not found', ar: 'المطبعة دي مش موجودة' },
+  unknownGroup: { en: 'Unknown group of products', ar: 'مجموعة المنتجات دي مش معروفة' },
   houseChannel: { en: 'Choose email or WhatsApp', ar: 'اختار الإيميل أو واتساب' },
   houseNoEmail: { en: 'This printing house has no email address', ar: 'المطبعة دي مالهاش إيميل' },
   houseNoWhatsApp: { en: 'This printing house has no WhatsApp number', ar: 'المطبعة دي مالهاش رقم واتساب' },

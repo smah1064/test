@@ -135,6 +135,7 @@ const ROUTES = {
   'PUT /api/admin/houses/:id': { perm: 'houses.edit', label: L('Changed a printing house', 'عدّل مطبعة') },
   'DELETE /api/admin/houses/:id': { perm: 'houses.edit', label: L('Removed a printing house', 'شال مطبعة') },
   'PUT /api/admin/product-houses': { perm: 'houses.edit', label: L('Printing house for a product', 'مطبعة لمنتج') },
+  'PUT /api/admin/group-houses': { perm: 'houses.edit', label: L('Printing house for a group of products', 'مطبعة لمجموعة منتجات') },
   'GET /api/admin/customers': { perm: 'customers.view' },
   'POST /api/admin/customers/:id/reset-link': { perm: 'customers.contact', label: L('Password link for a customer', 'لينك كلمة سر لعميل') },
   'GET /api/admin/takedowns': { perm: 'rights' },

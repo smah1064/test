@@ -540,8 +540,6 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
 .print-files-block { margin-bottom: 14px; }
 .print-files .rec { font-weight: 500; opacity: .85; }
 
-.film-row { grid-template-columns: 22px 56px 1fr; cursor: pointer; }
-.film-row input { width: 18px; height: 18px; accent-color: var(--accent); }
 
 /* ---------- Floating bar next to the selection ---------- */
 .float-bar { position: absolute; left: 0; top: 0; z-index: 6; display: flex; gap: 2px; padding: 4px; background: #16181d; border-radius: 12px;
@@ -809,11 +807,6 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
 
 /* Admin: printing houses */
 .house-form { padding: 18px; margin-bottom: 14px; }
-.house-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; flex-wrap: wrap; }
-.house-map-cat { font-size: 14px; margin: 16px 0 8px; }
-.house-map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; }
-.house-map-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
-.house-map-row select { max-width: 55%; }
 .send-panel { border: 1px solid #e7e7e7; border-radius: 12px; padding: 14px; margin: 10px 0; background: #fafafa; }
 .send-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 14px; }
 .send-files, .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
