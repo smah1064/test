@@ -255,6 +255,11 @@ const MESSAGES = {
   tooManyReportPhotos: { en: 'Up to 4 photos for a report.', ar: 'لحد ٤ صور للبلاغ.' },
   problemSolved: { en: 'This report is solved. Talk to us on WhatsApp if something is still wrong.', ar: 'البلاغ ده اتحل. كلّمنا على واتساب لو لسه فيه حاجة.' },
   problemGone: { en: 'This report wasn\'t found.', ar: 'البلاغ ده مش موجود.' },
+  // (Closing a report from the dashboard: issue #90 and QA #89.)
+  problemCloseWhy: { en: 'Choose why it is closed without action.', ar: 'اختار ليه هتتقفل من غير إجراء.' },
+  problemCloseNote: { en: 'Write a note for "Something else".', ar: 'اكتب ملاحظة لو اخترت «حاجة تانية».' },
+  problemRefundFirst: { en: 'Record the refund first.', ar: 'سجّل الفلوس اللي رجعت الأول.' },
+  problemRemakeFirst: { en: 'Send the item back to Production first.', ar: 'رجّع القطعة للإنتاج الأول.' },
   placeHasMoney: { en: 'This place still has money in it. Move it to another place first, then stop using it.', ar: 'المكان ده لسه فيه فلوس. حوّلها لمكان تاني الأول، وبعدين وقّف استخدامه.' },
   notPaidYet: { en: 'This order isn\'t paid yet: mark it paid first.', ar: 'الطلب ده لسه ماتدفعش: علّمه مدفوع الأول.' },
   badWallet: { en: 'Type the Vodafone Cash number as 11 digits starting with 01.', ar: 'اكتب رقم فودافون كاش ١١ رقم بيبدأ بـ ٠١.' },

@@ -101,6 +101,8 @@ Object.assign(window.POD_STRINGS, {
   'sh.latest': ['Latest orders', 'آخر الطلبات'],
   'sh.shortcuts': ['Shortcuts', 'اختصارات'],
   'sh.nothingNow': ['Nothing right now', 'مفيش حاجة دلوقتي'],
+  // (The cards with nothing right now, folded into one line under the others: issue #90.)
+  'sh.allClear': ['All clear right now ({n})', 'كل ده تمام دلوقتي ({n})'],
   'sh.noOrdersYet': ['No orders yet.', 'لسه مفيش طلبات.'],
   'sh.myLatest': ['Your latest changes', 'آخر تعديلاتك'],
   'sh.myLatestNone': ['No changes are waiting. Each change you make shows here with its state.', 'مفيش تعديلات مستنية. كل تعديل بتعمله بيظهر هنا مع حالته.'],

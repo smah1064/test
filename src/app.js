@@ -5199,7 +5199,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...publicProblem(o, p, null),
       photos: (p.photos || []).map((ph) => ({ n: ph.n, at: ph.at, url: `/api/admin/orders/${o.id}/problems/${p.id}/photos/${ph.n}` })),
       notes: (p.notes || []).map((x) => ({ at: x.at, by: x.by === 'customer' ? 'customer' : 'shop', ...(x.byName ? { byName: x.byName } : {}), text: x.text })),
-      history: (p.history || []).map((x) => ({ status: x.status, at: x.at, ...(x.by ? { by: x.by } : {}), ...(x.resolution ? { resolution: x.resolution } : {}) })),
+      history: (p.history || []).map((x) => ({ status: x.status, at: x.at, ...(x.by ? { by: x.by } : {}), ...(x.resolution ? { resolution: x.resolution } : {}), ...(x.reason ? { reason: x.reason } : {}), ...(x.note ? { note: x.note } : {}) })),
       orderId: o.id, orderNo: o.number,
       customer: { name: (o.customer && o.customer.name) || '', phone: (o.customer && o.customer.phone) || '' },
       deliveredAt: (o.shipment && o.shipment.deliveredAt) || null,
@@ -5223,6 +5223,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.set('Cache-Control', 'private, max-age=3600');
     res.sendFile(problemPhoto(order.id, p.id, n));
   });
+  // Closing a report with nothing done asks why (owner, 30 Nov: issue #90): one of these, with a note for "something else".
+  const PROBLEM_CLOSE_WHY = {
+    whatsapp: { en: 'Sorted out on WhatsApp', ar: 'اتحلت على واتساب' },
+    customerOk: { en: 'The customer said it is fine', ar: 'العميل قال خلاص' },
+    notOurs: { en: 'Not a printing or shop fault', ar: 'مش من الطباعة ولا من عندنا' },
+    other: { en: 'Something else', ar: 'حاجة تانية' },
+  };
   app.patch('/api/admin/orders/:orderId/problems/:pid', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '4kb' }), (req, res) => {
     const b = req.body || {};
     const order = orderFor(req);
@@ -5231,6 +5238,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (b.resolution !== undefined && !PROBLEM_ENDS.includes(b.resolution)) throw new HttpError(400, 'badStatus', { list: PROBLEM_ENDS.join(', ') });
     const reply = problemText(b.reply, 1000);
     if (b.status === undefined && !reply) throw new HttpError(400, 'problemNote');
+    // How it ends: closed with nothing done needs its reason (issue #90); "refunded" and "made again" must be true (QA #89).
+    const end = b.status === 'solved' ? (b.resolution || 'none') : null;
+    const why = end === 'none' && typeof b.reason === 'string' ? b.reason : '';
+    const whyNote = end === 'none' ? problemText(b.note, 500) : '';
+    if (end === 'none') {
+      if (!Object.prototype.hasOwnProperty.call(PROBLEM_CLOSE_WHY, why)) throw new HttpError(400, 'problemCloseWhy');
+      if (why === 'other' && !whyNote) throw new HttpError(400, 'problemCloseNote');
+    }
+    // (A refund is for those who handle payments, as the dashboard's «رجّع فلوس» is.)
+    if (end === 'refunded' && !(req.adminWho && req.adminWho.perms && req.adminWho.perms.has('payments'))) throw new HttpError(403, 'noPermission');
     let out;
     let saidEn = '';
     let saidAr = '';
@@ -5239,14 +5256,26 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const p = problemOf(o, req.params.pid);
       const now = new Date().toISOString();
       const who = whoName(req);
-      if (reply) p.notes = [...(p.notes || []), { at: now, by: 'shop', byName: who, text: reply }].slice(-30);
-      if (b.status && (b.status !== p.status || (b.status === 'solved' && (b.resolution || 'none') !== p.resolution))) {
-        p.status = b.status;
-        p.resolution = b.status === 'solved' ? (b.resolution || 'none') : null;
-        p.history = [...(p.history || []), { status: p.status, at: now, by: who, ...(p.resolution ? { resolution: p.resolution } : {}) }].slice(-30);
+      const changes = Boolean(b.status && (b.status !== p.status || (b.status === 'solved' && end !== p.resolution)));
+      if (changes && end === 'refunded' && !(refundedOf(o) > 0)) throw new HttpError(409, 'problemRefundFirst');
+      if (changes && end === 'remade') {
+        // (Sent back to be made after the report came: a new piece after delivery, `again`, or simply made again before it.)
+        const it = p.itemId ? o.items.find((i) => i.id === p.itemId) : null;
+        const since = (at) => Boolean(at) && String(at) >= String(p.at);
+        if (!it || !((it.again && since(it.again.at)) || (it.history || []).some((h) => (h.status === 'queued' || h.status === 'printing') && since(h.at)))) throw new HttpError(409, 'problemRemakeFirst');
       }
-      saidEn = `#${o.number}: ${p.status === 'solved' ? `solved (${p.resolution})` : p.status}${reply ? ', replied' : ''}`;
-      saidAr = `\u2066#${o.number}\u2069: ${p.status === 'solved' ? `اتحلت (${{ remade: 'هتتعمل تاني', refunded: 'اترجعت الفلوس', none: 'مفيش حاجة تتعمل' }[p.resolution]})` : p.status === 'looking' ? 'بنراجعها' : 'جديدة'}${reply ? '، واترد عليها' : ''}`;
+      if (reply) p.notes = [...(p.notes || []), { at: now, by: 'shop', byName: who, text: reply }].slice(-30);
+      let closed = '';
+      if (changes) {
+        p.status = b.status;
+        p.resolution = b.status === 'solved' ? end : null;
+        p.history = [...(p.history || []), { status: p.status, at: now, by: who, ...(p.resolution ? { resolution: p.resolution } : {}), ...(end === 'none' ? { reason: why, ...(whyNote ? { note: whyNote } : {}) } : {}) }].slice(-30);
+        if (end === 'none') closed = why;
+      }
+      const whyEn = closed ? `: ${PROBLEM_CLOSE_WHY[closed].en}${whyNote ? ` (${whyNote})` : ''}` : '';
+      const whyAr = closed ? `: ${PROBLEM_CLOSE_WHY[closed].ar}${whyNote ? ` (${whyNote})` : ''}` : '';
+      saidEn = `#${o.number}: ${closed ? `closed without action${whyEn}` : p.status === 'solved' ? `solved (${p.resolution})` : p.status}${reply ? ', replied' : ''}`;
+      saidAr = `\u2066#${o.number}\u2069: ${closed ? `اتقفلت من غير إجراء${whyAr}` : p.status === 'solved' ? `اتحلت (${{ remade: 'هتتعمل تاني', refunded: 'اترجعت الفلوس', none: 'مفيش حاجة تتعمل' }[p.resolution]})` : p.status === 'looking' ? 'بنراجعها' : 'جديدة'}${reply ? '، واترد عليها' : ''}`;
       out = adminProblem(o, p, req);
     });
     res.locals.summary = enAr(`Customer problem ${saidEn}`, `مشكلة عميل ${saidAr}`);
@@ -8905,11 +8934,26 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       out.payables = { overdue: finance.round2(overdue), dueSoon: finance.round2(dueSoon) };
     }
     if (has('stock')) counts.lowStock = stock.lowStock(store.db).length;
-    // Customers' problem reports (Get help): new ones, and all still open.
+    // Customers' problem reports (Get help): new ones, all still open (Today's card and the menu's badge: issue #90), and
+    // how many of the open ones have waited more than a working day with no reply from us on the report. A working
+    // day is Sunday to Thursday in Cairo (as deliveries count them): sent on one, the same hour of the next one has
+    // passed; sent on a Friday or a Saturday, the whole of the next working day has.
     if (has('orders.view')) {
       const all = store.listOrders().flatMap((o) => o.problems || []);
+      const open = all.filter((p) => p.status !== 'solved');
+      const wallFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+      const wall = (d) => { const x = Object.fromEntries(wallFmt.formatToParts(new Date(d)).map((q) => [q.type, q.value])); return `${x.year}-${x.month}-${x.day}T${x.hour}:${x.minute}:${x.second}`; };
+      const nowWall = wall(Date.now());
+      const overADay = (at) => {
+        if (!at || Number.isNaN(Date.parse(at))) return false;
+        const sent = wall(at);
+        const weekday = new Date(`${sent.slice(0, 10)}T12:00:00Z`).getUTCDay();
+        const next = businessDaysAfter(at, 1);
+        return weekday === 5 || weekday === 6 ? nowWall.slice(0, 10) > next : nowWall > `${next}T${sent.slice(11)}`;
+      };
       counts.problemsNew = all.filter((p) => p.status === 'new').length;
-      counts.problemsOpen = all.filter((p) => p.status !== 'solved').length;
+      counts.problemsOpen = open.length;
+      counts.problemsLate = open.filter((p) => !(p.notes || []).some((x) => x.by === 'shop') && overADay(p.at)).length;
     }
     // (Only once the cash book has started: opening Today doesn't start it.)
     if (has('cash') && store.db.finSettings && store.db.finSettings.startDate) out.cashNow = finance.round2(finance.placeBalances(store.db, finance.cashMoves(store.db, finStart())).reduce((n, x) => n + x.balance, 0));
