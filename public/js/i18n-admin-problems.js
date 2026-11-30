@@ -1,7 +1,7 @@
 /*
  * Admin → «مشاكل العملاء» / "Customer problems" (Get help, owner's option B, 29 Nov 2026; the "Management" screen of the
- * approved design): what a customer reported about an order they received, and Management's answer (a reply, make it
- * again, a refund, or solved). English and Egyptian Arabic; the people who run the shop are «الإدارة» / "Management";
+ * approved design): what a customer reported about an order they received, and Management's answer (a reply on WhatsApp,
+ * make it again, a refund, or closed without action with its reason: issue #90). English and Egyptian Arabic; the people who run the shop are «الإدارة» / "Management";
  * the site is never «محل»; in Arabic the list separator is «، » (never "·" next to digits). The refund dialog borrows
  * the Orders screen's own words (ord.refund…, public/js/i18n.js).
  */
@@ -63,13 +63,14 @@ Object.assign(window.POD_STRINGS, {
   'prb.h.new': ['Reported', 'العميل بلّغ'],
   'prb.h.looking': ['Looking into it', 'بنراجعها'],
   'prb.h.solved': ['Solved: {end}', 'اتحلت: {end}'],
+  'prb.h.closed': ['Closed without action: {why}', 'اتقفلت من غير إجراء: {why}'],
   'prb.readOnly': ['You can see this problem; answering it is for those who work on orders.', 'تقدر تشوف المشكلة بس، الرد عليها للي شغالين على الطلبات.'],
 
   // ---------- What Management does ----------
   'prb.a.wa': ['Reply on WhatsApp', 'رد على واتساب'],
   'prb.a.remake': ['Make it again', 'اعملها تاني'],
   'prb.a.refund': ['Refund', 'رجّع فلوس'],
-  'prb.a.none': ['Solved, nothing to do', 'اتحلت، مفيش حاجة تتعمل'],
+  'prb.a.none': ['Close without action', 'اقفلها من غير إجراء'],
   'prb.noWa': ['The customer\'s phone isn\'t a WhatsApp number.', 'رقم العميل مش رقم واتساب.'],
   'prb.waText': ['Hello {name}, about the problem you reported with order {n} ({item}): ', 'أهلًا {name}، بخصوص المشكلة اللي بلّغت عنها في طلبك {n} ({item}): '],
   'prb.remakeAsk': ['Make {item} of order {n} again?', 'نعمل {item} من الطلب {n} تاني؟'],
@@ -80,9 +81,30 @@ Object.assign(window.POD_STRINGS, {
   'prb.done.reply': ['Reply sent ✓', 'الرد اتبعت ✓'],
   'prb.done.remade': ['Sent back to Production; the problem is solved ✓', 'رجعت للإنتاج والمشكلة اتحلت ✓'],
   'prb.done.refunded': ['Refund recorded; the problem is solved ✓', 'الاسترجاع اتسجّل والمشكلة اتحلت ✓'],
-  'prb.done.none': ['Marked solved ✓', 'اتعلّمت إنها اتحلت ✓'],
+  'prb.done.none': ['Closed without action ✓', 'اتقفلت من غير إجراء ✓'],
+
+  // ---------- Closing without action: the dialog asks why (owner's wording, 30 Nov: issue #90) ----------
+  'prb.close.title': ['Close this problem without action?', 'تقفل المشكلة من غير ما نعمل حاجة؟'],
+  'prb.close.line': ['Nothing is remade or refunded. The customer sees it as closed, and the reason is kept in its history.', 'مش هنعملها تاني ومش هنرجّع فلوس. العميل هيشوف إنها اتقفلت، والسبب بيتسجل في سجل المشكلة.'],
+  'prb.close.why': ['Why?', 'ليه؟'],
+  'prb.why.whatsapp': ['Sorted out on WhatsApp', 'اتحلت على واتساب'],
+  'prb.why.customerOk': ['The customer said it is fine', 'العميل قال خلاص'],
+  'prb.why.notOurs': ['Not a printing or shop fault', 'مش من الطباعة ولا من عندنا'],
+  'prb.why.other': ['Something else', 'حاجة تانية'],
+  'prb.close.note': ['Note (needed for "Something else")', 'ملاحظة (لازم لو اخترت «حاجة تانية»)'],
+  'prb.close.ok': ['Close it', 'اقفلها'],
+  'prb.close.choose': ['Choose a reason', 'اختار السبب'],
+  'prb.close.pick': ['Choose why first.', 'اختار السبب الأول.'],
+  'prb.close.noteNeeded': ['Write a note for "Something else".', 'اكتب ملاحظة لو اخترت «حاجة تانية».'],
 
   // ---------- Today's card ----------
   'prb.today.title': ['Customer problems', 'مشاكل من العملاء'],
-  'prb.today.hint': ['New reports from customers about an order they received', 'بلاغات جديدة من عملاء عن طلبات وصلتهم'],
+  // (Every open report, new or being looked at; the line says how many waited more than a working day with no reply.)
+  'prb.today.hint': ['Open reports from customers about an order they received', 'بلاغات مفتوحة من عملاء عن طلبات وصلتهم'],
+  'prb.today.late': ['{n}, {late}', '{n}، {late}'],
+  'prb.today.late.one': ['1 waiting over a day', 'واحدة فاتها يوم'],
+  'prb.today.late.two': ['2 waiting over a day', 'اتنين فاتهم يوم'],
+  'prb.today.late.few': ['{n} waiting over a day', '{n} فاتهم يوم'],
+  'prb.today.late.many': ['{n} waiting over a day', '{n} فاتهم يوم'],
+  'prb.today.lateOnly': ['Waiting over a day', 'فاتها يوم'],
 });

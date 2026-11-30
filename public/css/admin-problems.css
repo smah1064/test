@@ -2,7 +2,8 @@
  * Admin → «مشاكل العملاء» / "Customer problems" (#tab-problems, public/js/admin-problems.js; the approved design's
  * "Management" screen). The list beside the open report on a computer; on a phone the report opens full screen in the
  * dashboard's shared side panel (.na-panel, admin-orders.css), here #prb-panel. Same colours, fonts and buttons as the
- * rest of the dashboard; every rule is under #tab-problems or #prb-panel.
+ * rest of the dashboard; every rule is under #tab-problems, #prb-panel or #prb-ask (the close dialog: the dashboard's
+ * own .ask-form, with its reasons as four choices to tap).
  */
 
 /* ---- the screen: the list and the report ---- */
@@ -43,6 +44,7 @@ body.na #tab-problems .na-list > .na-row.is-open { background-color: var(--accen
 #tab-problems .prb-report .prb-x { display: none; }
 #tab-problems .prb-report .na-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 10px 16px 12px; border-top: 1px solid var(--line); background: #f6f7f9; }
 #tab-problems .prb-report .na-actions .btn { min-height: 44px; flex: 1 1 auto; }
+#tab-problems .prb-report .na-actions .btn-whatsapp { flex-grow: 2; }
 
 /* ---- the report's parts (beside the list and in the phone's panel) ---- */
 #tab-problems .prb-report .prb-head h2, #prb-panel .prb-head h2 { font-size: 19px; }
@@ -86,6 +88,24 @@ body.na #tab-problems .na-list > .na-row.is-open { background-color: var(--accen
 #tab-problems .prb-hist, #prb-panel .prb-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; color: var(--ink-2); }
 #tab-problems .prb-hist b, #prb-panel .prb-hist b { color: var(--ink); font-weight: 600; }
 #tab-problems .prb-nowa, #prb-panel .prb-nowa { align-self: center; }
+/* closing without action: a quiet underlined link, last (issue #90) */
+#tab-problems .prb-close, #prb-panel .prb-close { flex: 0 0 auto; align-self: center; min-height: 44px; padding: 0 12px; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+#tab-problems .prb-close:hover, #prb-panel .prb-close:hover { color: var(--ink); }
+#tab-problems .prb-close:focus-visible, #prb-panel .prb-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+#tab-problems .prb-why-note, #prb-panel .prb-why-note { margin: 2px 0 0; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---- the close dialog: why, as four choices to tap, over the note ---- */
+#prb-ask .field[hidden] { display: none; }
+#prb-ask p.muted { margin: 0 0 12px; font-size: 14.5px; line-height: 1.6; }
+#prb-ask .prb-reasons { display: grid; gap: 8px; min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
+#prb-ask .prb-reasons legend { margin-bottom: 6px; padding: 0; font-size: 14.5px; font-weight: 700; }
+#prb-ask .prb-reason { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+#prb-ask .prb-reason.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+#prb-ask .prb-reason input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+#prb-ask .prb-reason:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+#prb-ask .field > span { font-size: 14px; font-weight: 600; }
+#prb-ask textarea { box-sizing: border-box; min-height: 64px; padding: 8px 10px; font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; }
+#prb-ask .ask-form-btns .btn { flex: 1 1 0; }
 #tab-problems .prb-ro p, #prb-panel .prb-ro p { margin: 0; }
 
 /* ---- phones: one column; the report full screen in the side panel ---- */
@@ -96,7 +116,10 @@ body.na #tab-problems .na-list > .na-row.is-open { background-color: var(--accen
   #tab-problems .prb-thumb { width: 48px; height: 48px; }
   #prb-panel .prb-head h2 { font-size: 18px; }
   #prb-panel .prb-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  #prb-panel .prb-actions .btn:only-child, #prb-panel .prb-actions .btn-primary:nth-child(odd) { grid-column: 1 / -1; }
+  /* WhatsApp across the top, «اعملها تاني» and «رجّع فلوس» side by side (one of them alone: across), the close link under them */
+  #prb-panel .prb-actions .btn:only-child, #prb-panel .prb-actions .btn-whatsapp, #prb-panel .prb-actions .prb-nowa, #prb-panel .prb-actions .prb-close, #prb-panel .prb-actions[data-prb-mid="1"] .btn { grid-column: 1 / -1; }
+  #prb-panel .prb-actions .btn-whatsapp { min-height: 48px; font-size: 15px; }
+  #prb-panel .prb-actions .prb-close { justify-self: center; }
   #prb-panel .prb-actions.prb-ro { display: block; }
   #prb-panel .prb-spec { grid-template-columns: 84px minmax(0, 1fr); }
   #prb-panel .prb-pics { grid-template-columns: minmax(0, 1fr); }

@@ -357,7 +357,8 @@
     return el ? t(el.dataset.i18n) : tb;
   };
   const badgeOf = (tb) => {
-    const el = BADGES[tb] && $(BADGES[tb]);
+    // («مشاكل العملاء»: its badge, every open report, is made and counted by admin-problems.js.)
+    const el = tb === 'problems' ? $('prb-count') : BADGES[tb] && $(BADGES[tb]);
     return el && !el.hidden && el.textContent ? `<span class="na-badge">${esc(el.textContent)}</span>` : '';
   };
   /** The phone bar's screens for this person: their main role's, the ones they may open. */
@@ -2603,6 +2604,8 @@
     if (tab !== 'review' && can('review.view')) loadReviewCount();
     // The Rights requests tab's badge: how many are still open (for those who handle them).
     if (tab !== 'rights' && can('rights')) AdminRights.count().catch(() => {});
+    // «مشاكل العملاء»'s badge: every open report (its own screen counts them while it is open).
+    if (tab !== 'problems' && window.AdminProblems && AdminRoles.tabAllowed(access, 'problems')) AdminProblems.count().catch(() => {});
   }
 
   document.addEventListener('pod:langchange', () => {

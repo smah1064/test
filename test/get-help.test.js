@@ -101,6 +101,7 @@ test('Management: the list with the design and the photos, looking, a reply the 
   await call(`/api/orders/${o.id}/problems/${pid}/photos`, 'POST', await png(300, 200), { ...mine(o), 'Content-Type': 'image/png' });
   const today = (await call('/api/admin/today', 'GET', undefined, as(owner))).json;
   assert.ok(today.counts.problemsNew >= 1);
+  assert.ok(today.counts.problemsOpen >= today.counts.problemsNew, 'every open report (issue #90)');
   const list = (await call('/api/admin/problems', 'GET', undefined, as(owner))).json;
   const row = list.problems.find((x) => x.id === pid);
   assert.strictEqual(row.orderNo, o.number);
@@ -116,6 +117,9 @@ test('Management: the list with the design and the photos, looking, a reply the 
   assert.strictEqual(r.json.status, 'looking');
   r = await call(url, 'PATCH', { reply: 'Sorry! We are making it again.' }, as(owner));
   assert.strictEqual(r.json.notes[0].by, 'shop');
+  // ("Made again" is accepted once the item went back to Production, as «اعملها تاني» sends it: QA #89.)
+  assert.strictEqual((await call(url, 'PATCH', { status: 'solved', resolution: 'remade' }, as(owner))).status, 409);
+  assert.strictEqual((await call(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'queued', redoReason: 'Arrived damaged' }, as(owner))).status, 200);
   r = await call(url, 'PATCH', { status: 'solved', resolution: 'remade' }, as(owner));
   assert.deepStrictEqual([r.json.status, r.json.resolution], ['solved', 'remade']);
   const page = (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
