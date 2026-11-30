@@ -95,6 +95,7 @@ test('#91: the picker tags a gift «هدية», and a ticked gift says «اله�
   assert.match(GIFTS_CSS, /\.reo-gift-note \{[^}]*padding-inline-start: 32px;[^}]*font-size: 13px;/);
   assert.match(GIFTS_CSS, /\.reo-gift-note:empty \{ margin: 0; \}/);
   assert.match(AFTERCARE_CSS, /\.reo-pick label \{[^}]*min-height: 44px;/);
+  assert.match(AFTERCARE_CSS, /\.reo-pick \.row \.btn \{ min-height: 44px; \}/);
   // Nothing in the note depends on how the order is paid.
   assert.doesNotMatch(EN.POD_STRINGS['gift.reorderNote'].join(' '), /cash|delivery|الاستلام|المندوب|كاش/i);
 });

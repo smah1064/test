@@ -4,7 +4,7 @@
 // - «اطلبه تاني» / "Order again": the gift line has the «هدية» tag and starts unticked; while it is ticked the line under
 //   it says «الهدية هتتحسب بسعرها»; its details read as on the gift card (the pieces as «قطعتين», never "×2").
 // - Get help → «أنهي قطعة؟»: the same tag and words.
-// - A surprise stays out of both lists until the order is delivered.
+// - A surprise stays off the page until the order is delivered (and a problem is reported only after delivery).
 // - The invoice: a plain extra's quantity once: «× 1» after its name on a phone (one piece, on the name's row where it
 //   fits, else whole on the next), in the quantity column on a computer.
 // Arabic on a 390 px phone and English at 1366 (the invoice also in English at 412); never a sideways scroll, and
@@ -59,7 +59,7 @@ async function giftedOrder() {
   for (const id of [o.items[0].id, copy.gift.id]) await asOwner('PATCH', `/api/admin/items/${id}`, { status: 'printed' });
   return { o, gift: copy.gift.id };
 }
-const ship = (o, delivered) => asOwner('PATCH', `/api/admin/orders/${o.id}/shipment`, { courier: 'Aramex', trackingNumber: '1', ...(delivered ? { delivered: true } : {}) });
+const deliver = (o) => asOwner('PATCH', `/api/admin/orders/${o.id}/shipment`, { courier: 'Aramex', trackingNumber: '1', delivered: true });
 async function newPage({ lang, width, height }) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce', ...(width < 600 ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); } catch (e) { /* ignore */ } }, lang);
@@ -119,21 +119,15 @@ for (const view of VIEWS) {
     const { o, gift } = await giftedOrder();
     const { ctx, page } = await newPage(view);
     try {
-      // ---------- Shipped, not delivered yet: the surprise is in neither list ----------
-      await ship(o, false);
+      // ---------- Not delivered yet: the surprise is nowhere on the page (one item: no list to tick, no report yet) ----------
       await openOrder(page, o);
-      await page.waitForSelector('.help-card [data-help-new]', { timeout: 30000 });
-      assert.strictEqual(await page.locator('.order-items .gift-tag').count(), 0, 'the surprise is not in the items yet');
-      await page.click('.help-card [data-help-new]');
-      await page.waitForSelector('dialog.help-sheet[open] .help-pick-item');
-      let help = await helpLines(page);
-      assert.strictEqual(help.length, 1, 'only the mug that was bought');
-      assert.strictEqual(help[0].tag, null);
-      await page.click('#help-x');
-      await page.waitForSelector('dialog.help-sheet[open]', { state: 'detached', timeout: 5000 }).catch(() => {});
+      assert.strictEqual(await page.locator('.order-items .cart-item').count(), 1, 'only the mug that was bought');
+      assert.strictEqual(await page.locator('#content .gift-tag').count(), 0, 'no «هدية» tag yet');
+      assert.strictEqual(await page.locator('[data-act="reorder-item"], [data-help-new]').count(), 0, 'no item of its own to order again or report');
+      assert.ok(!(await page.textContent('#content')).includes('Thank you!'), 'nor its message');
 
       // ---------- Delivered ----------
-      await ship(o, true);
+      await deliver(o);
       await openOrder(page, o);
       const mug = await page.evaluate((n) => POD.tr(n), o.items[0].productName);
       const two = await page.evaluate(() => PODAftercare.piecesText(2));
@@ -178,7 +172,7 @@ for (const view of VIEWS) {
       // Get help → «أنهي قطعة؟».
       await page.click('.help-card [data-help-new]');
       await page.waitForSelector('dialog.help-sheet[open] .help-pick-item');
-      help = await helpLines(page);
+      const help = await helpLines(page);
       assert.strictEqual(help.length, 2);
       assert.deepStrictEqual(help.map((h) => (h.tag == null ? null : norm(h.tag))), [null, tagWord]);
       assert.strictEqual(help[1].tagColor, 'rgb(159, 47, 18)', 'the tag keeps its own colour in the list');
@@ -199,7 +193,7 @@ for (const view of [...VIEWS, { lang: 'en', width: 412, height: 915 }]) {
   const { lang, width } = view;
   test(`${lang}, ${width} px: the invoice says the extra's quantity once, and «× 1» stays in one piece`, { timeout: 120000 }, async () => {
     const { o } = await giftedOrder();
-    await ship(o, true);
+    await deliver(o);
     const { ctx, page } = await newPage(view);
     try {
       await page.goto(`${srv.base}/invoice?id=${o.id}&k=${o.key}`);
@@ -211,7 +205,7 @@ for (const view of [...VIEWS, { lang: 'en', width: 412, height: 915 }]) {
         const qty = row.querySelector('td.opt');
         const lh = parseFloat(getComputedStyle(prod).lineHeight);
         return {
-          name: prod.innerText, x: x.innerText, xShown: getComputedStyle(x).display !== 'none', xBoxes: x.getClientRects().length, nowrap: getComputedStyle(x).whiteSpace,
+          name: prod.innerText, x: x.innerText, xShown: getComputedStyle(x).display !== 'none', xRows: new Set([...x.getClientRects()].map((r) => Math.round(r.top))).size, nowrap: getComputedStyle(x).whiteSpace,
           rows: Math.round(prod.getBoundingClientRect().height / lh), qty: qty.innerText.trim(), qtyShown: getComputedStyle(qty).display !== 'none',
         };
       });
@@ -221,7 +215,7 @@ for (const view of [...VIEWS, { lang: 'en', width: 412, height: 915 }]) {
       if (phone) {
         assert.strictEqual(norm(v.name), norm(await tx(page, 'gift.invoiceExtra', { name: 'سلسلة مفاتيح خشب', qty: one })));
         // (One piece: on the name's row where it fits, else whole on the next one, never «×» alone above its number.)
-        assert.strictEqual(v.xBoxes, 1, '«× 1» in one piece');
+        assert.strictEqual(v.xRows, 1, '«× 1» in one piece');
         assert.ok(v.rows <= 2, `${v.rows} rows`);
       } else {
         assert.strictEqual(norm(v.name), norm(await tx(page, 'gift.invoiceLine', { name: 'سلسلة مفاتيح خشب' })));
