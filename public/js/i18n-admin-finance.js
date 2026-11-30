@@ -492,6 +492,8 @@ Object.assign(window.POD_STRINGS, {
   'fin.ms.d.noLow': ['None', 'مفيش'],
   'fin.ms.d.usedBy': ['Used by', 'بيستخدمها'],
   'fin.ms.d.note': ['Note', 'ملاحظة'],
+  'fin.mh.giftFor': ['Gift for order {n}', 'هدية لطلب {n}'],
+  'fin.mh.gift': ['Gift', 'هدية'],
   'fin.ms.owed': ['{qty} taken with no stock: printing never stops, and their cost is put right to the next bill\'s price.', 'اتسحب {qty} من غير مخزون: الطباعة ما بتقفش، وتكلفتهم هتتظبط على سعر أول فاتورة جاية.'],
   'fin.ms.owedOps': ['{qty} taken with no stock: printing never stops, and the next bill covers them.', 'اتسحب {qty} من غير مخزون: الطباعة ما بتقفش، وأول فاتورة جاية بتغطيهم.'],
   'fin.ms.suppliers': ['Suppliers and their prices', 'الموردين وأسعارهم'],

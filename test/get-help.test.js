@@ -215,3 +215,38 @@ test('a two-item order: only the remade item gets 7 more days; the other one is 
   assert.strictEqual((await call(`/api/orders/${a.id}/problems`, 'POST', { itemId: 'second-item', kind: 'damaged' }, mine(a))).status, 409);
   assert.strictEqual((await call(`/api/orders/${a.id}/problems`, 'POST', { itemId: a.items[0].id, kind: 'damaged' }, mine(a))).status, 201);
 });
+
+// QA #93: shipped, and nobody ever pressed "delivered" (common with couriers who collect on delivery): the window still
+// ends, 7 days after the expected day when the shipment has one, else 14 days after shipping.
+test('shipped but never marked delivered: reports close 14 days after shipping (or 7 days after the expected day)', async () => {
+  const a = await order();
+  const sh = await call(`/api/admin/orders/${a.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: 'T93', shipped: true }, as(owner));
+  assert.strictEqual(sh.status, 200, sh.text);
+  let p = (await call(`/api/orders/${a.id}`, 'GET', undefined, mine(a))).json;
+  assert.strictEqual(p.help.open, true);
+  const left = (Date.parse(p.help.until) - Date.now()) / 864e5;
+  assert.ok(left > 13.9 && left < 14.1, `14 days from shipping (${left})`);
+  // 90 days later: closed, and a report is refused.
+  const edit = (fn) => {
+    server.close();
+    const file = path.join(dataDir, 'db.json');
+    const db = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fn(db.orders.find((x) => x.id === a.id));
+    fs.writeFileSync(file, JSON.stringify(db));
+    return start();
+  };
+  await edit((o) => { o.shipment.shippedAt = new Date(Date.now() - 90 * 864e5).toISOString(); for (const it of o.items) for (const h of it.history || []) if (h.status === 'shipped') h.at = o.shipment.shippedAt; });
+  p = (await call(`/api/orders/${a.id}`, 'GET', undefined, mine(a))).json;
+  assert.strictEqual(p.help.open, false);
+  assert.strictEqual((await call(`/api/orders/${a.id}/problems`, 'POST', { itemId: a.items[0].id, kind: 'damaged' }, mine(a))).status, 409);
+  // With an expected day: 7 days after it (to the end of that day), whatever the shipping day.
+  const eta = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
+  await edit((o) => { o.shipment.eta = eta; });
+  p = (await call(`/api/orders/${a.id}`, 'GET', undefined, mine(a))).json;
+  assert.strictEqual(p.help.open, true, 'expected 3 days ago: still inside its 7 days');
+  assert.strictEqual(p.help.until, new Date(Date.parse(eta) + 8 * 864e5).toISOString());
+  // Marked delivered: 7 days from the delivery, as always.
+  await delivered(a);
+  p = (await call(`/api/orders/${a.id}`, 'GET', undefined, mine(a))).json;
+  assert.ok(Date.parse(p.help.until) > Date.now() + 6.9 * 864e5 && Date.parse(p.help.until) < Date.now() + 7.1 * 864e5);
+});

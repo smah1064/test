@@ -1883,6 +1883,8 @@ window.AdminFinance = (() => {
     }
   }
   // ---------- «الصنف» suggests the stock's materials (#75) ----------
+  /** A stock movement's note as people read it: a gift taken from stock is saved as "gift" (QA #99: it showed as that word). */
+  const moveNote = (h) => (h && h.note === 'gift' ? (h.orderNo ? t('fin.mh.giftFor', { n: P().orderNo ? P().orderNo(h.orderNo) : h.orderNo }) : t('fin.mh.gift')) : (h && h.note) || '');
   const sugBox = (i) => root() && root().querySelector(`[data-fin-bill] [data-fin-sug="${i}"]`);
   const itemBox = (i) => root() && root().querySelector(`[data-fin-bill] [data-l="text"][data-i="${i}"]`);
   /** The suggestions under a line's «الصنف» as it is typed (a line with no material yet): the supplier's own first. */
@@ -2499,7 +2501,7 @@ window.AdminFinance = (() => {
       // (A cancelled bill's lot: what came in left again with the cancel, so its quantity is crossed out.)
       if (h.cancelled) tg = `<span class="na-tag red" data-fin-voidtag>${esc(t('fin.ms.h.cancelled'))}</span>`;
       const money1 = !pay ? '' : h.kind === 'bill' ? (h.unitCost != null ? t('fin.ms.h.price', { price: perUnit(h.unitCost, m.unit) }) : '') : h.cost != null && h.cost > 0.004 ? t('fin.ms.h.cost', { amount: money(h.cost) }) : '';
-      const small = [whenText({ date: h.date, at: h.at }), byName(h.by), h.note, money1].filter(Boolean).join(SEP());
+      const small = [whenText({ date: h.date, at: h.at }), byName(h.by), moveNote(h), money1].filter(Boolean).join(SEP());
       const dir = h.kind === 'count' ? 'count' : h.qty > 0 ? 'in' : 'out';
       const cls = h.cancelled ? 'fin-void-amt' : h.qty > 1e-9 ? 'fin-in-amt' : h.qty < -1e-9 ? 'fin-out-amt' : '';
       // (Management opens a waste or a count to take it back; what an order used or a bill brought is not undone here.)
@@ -2869,7 +2871,7 @@ window.AdminFinance = (() => {
     const waste = kind === 'waste';
     await takeBack({
       title: waste ? t('fin.ms.h.waste') : t('fin.ms.h.count', { qty: qtyText(h.counted, m.unit) }),
-      body: dlHtml([[t('fin.mc.material'), `<bdi>${esc(m.name)}</bdi>`], [t('fin.mw.qty'), esc(signed(h.qty))], [t('fin.bd.date'), esc(whenText({ date: h.date, at: h.at }))], h.by ? [t('fin.wd.by'), `<bdi>${esc(byName(h.by))}</bdi>`] : null, h.note ? [t('fin.b.note'), `<bdi>${esc(h.note)}</bdi>`] : null]),
+      body: dlHtml([[t('fin.mc.material'), `<bdi>${esc(m.name)}</bdi>`], [t('fin.mw.qty'), esc(signed(h.qty))], [t('fin.bd.date'), esc(whenText({ date: h.date, at: h.at }))], h.by ? [t('fin.wd.by'), `<bdi>${esc(byName(h.by))}</bdi>`] : null, h.note ? [t('fin.b.note'), `<bdi>${esc(moveNote(h))}</bdi>`] : null]),
       btn: t(waste ? 'fin.wd.undo' : 'fin.cd.undo'), ask: t(waste ? 'fin.wd.ask' : 'fin.cd.ask'), note: t(waste ? 'fin.wd.askNote' : 'fin.cd.askNote'),
       url: `/api/admin/stock/${waste ? 'waste' : 'counts'}/${encodeURIComponent(id)}`, redraw: matChanged, done: t(waste ? 'fin.wd.undone' : 'fin.cd.undone'),
     });
