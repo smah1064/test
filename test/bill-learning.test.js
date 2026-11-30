@@ -340,3 +340,19 @@ test('names that are also an object\'s own words are only names', () => {
   assert.strictEqual({}.y, undefined);
   assert.strictEqual({}.x, undefined);
 });
+
+// A read line rewritten into another item: the material picked is for what was typed, so the printed name learns nothing.
+test('a read line the person rewrote teaches nothing about the printed name; the same words in another spelling still do', () => {
+  const L = require('../src/bill-learning');
+  const materials = [{ id: 'mug', name: 'Blank mug', unit: 'piece' }, { id: 'tape', name: 'Tape', unit: 'roll' }];
+  const draftLines = [{ text: 'مج أبيض', materialId: null, unit: null }];
+  const base = { supplierId: 's1', draftLines, materials };
+  const rewritten = L.learn({ aliases: {}, units: {} }, { ...base, savedLines: [{ readLine: 0, materialId: 'tape', text: 'شريط لاصق' }] });
+  assert.deepStrictEqual(rewritten.learned, []);
+  assert.deepStrictEqual(rewritten.aliases, {});
+  const same = L.learn({ aliases: {}, units: {} }, { ...base, savedLines: [{ readLine: 0, materialId: 'mug', text: '  مَج  أبيض ' }] });
+  assert.strictEqual(same.learned.length, 1);
+  assert.strictEqual(L.aliasFor(same.aliases, 's1', 'مج أبيض'), 'mug');
+  const noText = L.learn({ aliases: {}, units: {} }, { ...base, savedLines: [{ readLine: 0, materialId: 'mug' }] });
+  assert.strictEqual(noText.learned.length, 1, 'a save without the text learns as before');
+});

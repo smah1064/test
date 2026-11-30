@@ -171,7 +171,10 @@ function learn(data, { supplierId, draftLines, savedLines, materials } = {}) {
     const saved = isId(s.materialId) ? s.materialId : null;
     if (saved && !mats.has(saved)) continue;
 
-    const key = from ? normalise(from.text) : '';
+    // (A read line the person rewrote into another item teaches nothing about the printed name: the material they
+    // then picked is for what they typed, not for what the bill said.)
+    const typed = from && typeof s.text === 'string' ? normalise(s.text) : '';
+    const key = from && !(typed && typed !== normalise(from.text)) ? normalise(from.text) : '';
     if (key) {
       const proposed = isId(from.materialId) ? from.materialId : null;
       const was = isId(own(names, key)) ? names[key] : null;
