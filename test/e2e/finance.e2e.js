@@ -266,7 +266,10 @@ test('Management (Arabic, computer): a supplier, a bill paid in part, a payment,
   await page.click('dialog.fin-dlg [data-ok]');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
   await waitToast(page, /اتسجلت/);
-  assert.strictEqual(await page.textContent('#tab-cash [data-fin-place="bank"] b'), await money(page, -2000));
+  // (The cards are drawn again from the server's answer: waited for, not read the moment the toast shows.)
+  const bankAfter = await money(page, -2000);
+  await page.waitForFunction((want) => (document.querySelector('#tab-cash [data-fin-place="bank"] b') || {}).textContent === want, bankAfter).catch(() => {});
+  assert.strictEqual(await page.textContent('#tab-cash [data-fin-place="bank"] b'), bankAfter);
   assert.match(await page.textContent('#tab-cash .fin-move[data-kind="deposit"]'), /الإدارة حطت فلوس/);
   // A deposit typed by mistake, taken back by Management: the row opens, «شيل الحركة دي» asks first; the place goes back.
   await page.click('#tab-cash [data-fin="depwd"]');
