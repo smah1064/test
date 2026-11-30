@@ -1,35 +1,49 @@
-/* Admin → Rights requests (public/js/admin-rights.js). */
-.tk-intro { padding: 16px 18px; margin-bottom: 14px; }
-.tk-intro h2 { font-size: 17px; margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tk-intro p { margin: 0; line-height: 1.7; }
-.tk-open-n { font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: #8a2b12; }
-.tk-group { font-size: 15px; margin: 18px 0 10px; }
+/*
+ * Admin → Rights requests (public/js/admin-rights.js), the approved redesign (QA #67 stage 5: drawn in
+ * docs/uiux/admin-redesign-2026-11-29/money/mod.css). The shared parts (.na-toolbar, .na-chips, .na-card, .na-tag,
+ * .na-note, .na-empty) come from admin-shell.css; here only what this screen adds.
+ */
+/* ---- the screen's one-line purpose under its title ---- */
+body.na #dash[data-screen="rights"] > .page-head { margin-bottom: 2px; }
+.tk-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; line-height: 1.6; max-width: 100ch; text-wrap: pretty; }
+#tab-rights { padding-bottom: 28px; }
+#tab-rights .na-empty > span { display: block; max-width: 52ch; margin: 0 auto; line-height: 1.6; }
+.tk-error { margin-bottom: 14px; }
+
+/* ---- a request ---- */
 .tk-list { display: grid; gap: 12px; }
-.tk-item { padding: 14px 16px; min-width: 0; }
-.tk-item.is-open { border-inline-start: 4px solid var(--accent); }
-.tk-item.is-done { background: #fbfbfc; }
-.tk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
-.pill.tk-new { background: var(--accent-soft); color: #8a2b12; }
-.pill.tk-done { background: #e3f5ea; color: var(--ok); }
-.tk-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0 0 10px; font-size: 14px; }
-.tk-facts dt { color: var(--ink-3); }
-.tk-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.tk-item { display: grid; gap: 10px; min-width: 0; }
+.tk-item.is-done { background: #fafbfc; }
+.tk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14.5px; }
+.tk-name { font-size: 15.5px; min-width: 0; overflow-wrap: anywhere; }
+.tk-when { margin-inline-start: auto; color: var(--ink-2); font-size: 13.5px; }
+.tk-details { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15.5px; line-height: 1.7; max-height: 320px; overflow-y: auto; }
+.tk-facts { display: grid; gap: 4px; margin: 0; font-size: 14.5px; }
+.tk-facts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px; }
+.tk-facts dt { color: var(--ink-2); }
+.tk-facts dt::after { content: ":"; }
+.tk-facts dd { margin: 0; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .tk-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.tk-link { overflow-wrap: anywhere; word-break: break-all; }
-.tk-acts-inline { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.tk-acts-inline .btn { white-space: normal; text-align: start; }
-.tk-wa { background: #25d366; border-color: #25d366; color: #fff; }
-.tk-details-label { margin-bottom: 4px; }
-.tk-details { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; background: #f6f7f9; border-radius: 10px; padding: 10px 12px; font-size: 14px; max-height: 320px; overflow-y: auto; }
-.tk-note { margin: 12px 0 8px; }
-.tk-note textarea { width: 100%; min-height: 52px; resize: vertical; }
-.tk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tk-link { color: var(--ink); overflow-wrap: anywhere; }
+.tk-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.tk-acts .btn { min-height: 36px; gap: 6px; }
+.tk-acts .btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.tk-decide { display: flex; gap: 8px; align-items: center; }
+.tk-decide input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; font-size: 15px; }
+.tk-decide .btn { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
+.tk-decide .btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .tk-msg { font-weight: 600; }
+.tk-msg:empty { display: none; }
 .tk-msg.ok { color: var(--ok); }
 .tk-msg.bad { color: var(--bad); }
-.tk-all-done { margin: 0 0 6px; }
-@media (max-width: 520px) {
-  .tk-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .tk-facts dd { margin-bottom: 6px; }
-  .tk-acts .btn { flex: 1 1 auto; }
+
+@media (max-width: 999px) {
+  .tk-when { flex-basis: 100%; margin: 0; }
+  .tk-facts > div { grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
+  .tk-facts a { display: inline-flex; align-items: center; min-height: 44px; }
+  .tk-acts .btn { min-height: 44px; flex: 1 1 auto; }
+  .tk-acts .tk-design { flex-basis: 100%; white-space: normal; }
+  .tk-decide { flex-wrap: wrap; }
+  .tk-decide input { flex-basis: 100%; }
+  .tk-decide .btn { flex: 1 1 0; }
 }
