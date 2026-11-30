@@ -7,3 +7,5 @@
 3. Cartoon realism test: **the main chat runs it** (it holds the Gemini key) and reports back to the UI/UX chat.
    Protocol sent in the issue; children's photos and sheets never on GitHub.
 4. Bill reader phase 0: **remind the owner later** (reminder set for 1 Dec, 10:00 Cairo).
+5. Side menu: «عند المطابع والورش» gets a **clock icon** (it shared the truck with «الموردين والمطابع والورش»).
+   Picture: decision-5-housejobs-icon.webp. Owner: "yes send it" (30 Nov, evening). Sent to the main chat.
