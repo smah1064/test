@@ -398,15 +398,23 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
   }
 });
 
-test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away their own owner role, turn someone off), change my password', { timeout: 90000 }, async () => {
+test('Owner: Team and roles (the team first; add → one-time link by WhatsApp, can\'t take away their own owner role, turn someone off, a new link from Edit), change my password', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
+    // (Turning off and a new link ask in the page: the browser's own boxes never open on this screen.)
+    const boxes = [];
+    page.on('dialog', (d) => boxes.push(d.message()));
+    const toast = (re) => page.waitForFunction((src) => [...document.querySelectorAll('#toast-root .toast')].some((x) => new RegExp(src).test(x.textContent)), re.source);
     await openTab(page, 'staff', '.st-row');
     assert.strictEqual(await page.locator('.st-row').count(), 4);
     const me = page.locator('[data-st-row="u-nour"]');
     assert.strictEqual(await me.locator('[data-st-act="off"], [data-st-act="remove"]').count(), 0, 'not themselves');
-    assert.match(await page.textContent('[data-st-row="u-mona"]'), lang === 'en' ? /Hasn’t set a password yet/ : /لسه معملش كلمة السر/);
+    assert.match(await page.textContent('[data-st-row="u-mona"]'), lang === 'en' ? /Has not set a password yet/ : /لسه ما عملش كلمة السر/);
     assert.match(await page.textContent('[data-st-row="u-omar"]'), lang === 'en' ? /Turned off/ : /متوقف/);
+    // The team first: the add form is closed; a new link and removing are inside Edit; a card per role under the list.
+    assert.strictEqual(await page.locator('#st-add').count(), 0);
+    assert.strictEqual(await page.locator('.st-row [data-st-act="link"], .st-row [data-st-act="remove"]').count(), 0);
+    assert.deepStrictEqual(await page.$$eval('.st-rolecard', (els) => els.map((c) => c.dataset.stRole)), ['owner', 'operations', 'finance', 'catalogue']);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: staff`);
     await shot(page, `owner-staff-${lang}-${width}`);
     if (lang === 'en' && width === 1366) {
@@ -415,14 +423,19 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
       assert.deepStrictEqual([await ownerBox.isChecked(), await ownerBox.isDisabled()], [true, true]);
       await me.locator('input[value="finance"]').check();
       await me.locator('[type=submit]').click();
-      await page.waitForFunction(() => /Saved\./.test(document.querySelector('[data-st-row="u-nour"]').textContent));
+      await toast(/Saved\./);
       // (Only what changed is sent: the roles, not the name as the form showed it. QA 25 Nov.)
       assert.deepStrictEqual(log.find((r) => r.m === 'PATCH' && r.p === '/api/admin/staff/u-nour').body, { roles: ['owner', 'finance'] });
-      // Turn Hala off (signed out everywhere).
+      // Turn Hala off (signed out everywhere): asked in the page first.
       await page.click('[data-st-row="u-hala"] [data-st-act="off"]');
+      await page.waitForSelector('dialog.ask-form[open]');
+      assert.match(await page.textContent('dialog.ask-form[open]'), /Turn off .*Hala هالة.*\?\s*They are signed out everywhere/);
+      assert.strictEqual(log.some((r) => r.m === 'PATCH' && r.p === '/api/admin/staff/u-hala'), false, 'nothing sent before the answer');
+      await page.click('dialog.ask-form[open] [data-cc-ask="ok"]');
       await page.waitForSelector('[data-st-row="u-hala"].is-off');
       assert.deepStrictEqual(log.find((r) => r.m === 'PATCH' && r.p === '/api/admin/staff/u-hala').body, { active: false });
-      // Add someone: no password here, a one-time link to send.
+      // Add someone: «Add a team member» opens the form; no password here, a one-time link to send.
+      await page.click('#st-add-open');
       await page.fill('#st-name', 'Sara سارة');
       await page.fill('#st-user', 'Sara.Ops');
       await page.check('#st-add input[value="operations"]');
@@ -436,11 +449,21 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
       const text = decodeURIComponent(wa.slice('https://wa.me/?text='.length));
       assert.match(text, /^Hi Sara, this is your link to set your password for the ebda3 admin \(your username: sara\.ops\)\. It works once, within 48 hours:\n/);
       assert.ok(text.endsWith(link));
+      // The form closes (a fresh one next time), and the card names its person.
+      assert.strictEqual(await page.locator('#st-add').count(), 0);
+      assert.strictEqual(await page.textContent('#st-link h2'), 'Set-up link for Sara سارة');
+      await page.click('#st-add-open');
       assert.strictEqual(await page.inputValue('#st-name'), '', 'a fresh form');
+      await page.click('#st-add [data-st-add-cancel]');
       await shot(page, 'owner-staff-link-en-1366');
-      // A new link (a forgotten password).
+      // A new link (a forgotten password): inside Edit, asked in the page.
+      await page.click('[data-st-row="u-mona"] [data-st-act="edit"]');
       await page.click('[data-st-row="u-mona"] [data-st-act="link"]');
-      await page.waitForFunction(() => /setup=again-mona$/.test(document.getElementById('st-link-url').value));
+      await page.waitForSelector('dialog.ask-form[open]');
+      assert.match(await page.textContent('dialog.ask-form[open]'), /Make a new set-up link for .*Mona منى.*\?\s*Any earlier link stops working\. Also for a forgotten password/);
+      await page.click('dialog.ask-form[open] [data-cc-ask="ok"]');
+      await page.waitForFunction(() => /setup=again-mona$/.test((document.getElementById('st-link-url') || {}).value || ''));
+      assert.strictEqual(await page.textContent('#st-link h2'), 'Set-up link for Mona منى');
       // My password.
       await page.click('#me-btn');
       assert.match(await page.textContent('#me-who'), /Nour نور.* · Management/);
@@ -457,6 +480,7 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
       await page.waitForSelector('.me-dlg', { state: 'detached' });
       assert.deepStrictEqual(log.find((r) => r.p === '/api/admin/me/password').body, { current: 'old-password-1', password: 'a-much-longer-one' });
     }
+    assert.deepStrictEqual(boxes, [], 'no browser boxes on Team and roles');
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
   }

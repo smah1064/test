@@ -126,6 +126,47 @@ test('owners get every permission; the emergency login is marked; the badge coun
   assert.strictEqual(R.access({ perms: [], pendingApprovals: -1, myPending: 'x' }).myPending, 0);
 });
 
+// Team and roles (#67 stage 5): «كل دور بيشوف ويعمل إيه», one card per role, drawn from the role list.
+test('the role cards say only what src/roles.js gives: each line\'s facts hold on the server, and the words exist', () => {
+  const server = require('../src/roles');
+  const { S } = page('en');
+  assert.deepStrictEqual(Object.keys(R.ROLE_LINES).sort(), [...server.ROLES].sort(), 'a card per role');
+  for (const role of server.ROLES) {
+    const perms = new Set(server.ROLE_PERMS[role]);
+    for (const part of ['does', 'never']) {
+      for (const l of R.ROLE_LINES[role][part]) {
+        const at = `${role}.${part}.${l.key}`;
+        for (const p of l.has || []) assert.ok(perms.has(p), `${at}: holds ${p}`);
+        for (const p of l.lacks || []) assert.ok(!perms.has(p), `${at}: does not hold ${p}`);
+        // (Waits: a route of theirs that an owner approves first. Management's alone: no role but Management calls it.)
+        for (const r of l.waits || []) assert.ok(server.ROUTES[r] && server.ROUTES[r].approve === true && perms.has(server.ROUTES[r].perm), `${at}: ${r} waits`);
+        for (const r of l.mgmt || []) assert.strictEqual((server.ROUTES[r] || {}).perm, 'owner-only', `${at}: ${r}`);
+        const [en, ar] = plain(S[`role.${at}`] || []);
+        assert.ok(en && ar, `${at}: words in both languages`);
+      }
+    }
+    // A card with the server's permissions says the same as one with the page's copy.
+    assert.deepStrictEqual(plain(R.roleCard(role, server.ROLE_PERMS[role])), plain(R.roleCard(role)), role);
+  }
+  const card = (role, list) => plain(R.roleCard(role, list));
+  assert.deepStrictEqual([card('owner').everyScreen, card('owner').never], [true, []]);
+  assert.deepStrictEqual(card('catalogue').screens, ['library', 'products']);
+  assert.strictEqual(card('finance').amounts, true);
+  assert.strictEqual(card('operations').amounts, false);
+  assert.ok(!card('operations').screens.includes('accounts') && !card('operations').screens.includes('coupons'));
+  assert.deepStrictEqual(card('finance').does, ['transfers', 'wait', 'suppliers']);
+  // A line stops showing once the role list no longer bears it out (Finance without payments: no "confirms transfers").
+  assert.ok(!card('finance', server.ROLE_PERMS.finance.filter((p) => p !== 'payments')).does.includes('transfers'));
+  assert.ok(!card('operations', [...server.ROLE_PERMS.operations, 'orders.amounts']).never.includes('money'));
+  // Who confirms transfers: the roles that hold `payments` (Finance, and Management, which holds everything).
+  assert.deepStrictEqual(plain(R.payRoles()), ['owner', 'finance']);
+  assert.deepStrictEqual(plain(R.payRoles({ owner: ['payments'], finance: [], operations: ['payments'], catalogue: [] })), ['owner', 'operations']);
+  // The screen asks in the page: no browser boxes, and every value put into the page goes through esc().
+  const src = read('js/admin-staff.js');
+  assert.doesNotMatch(src.replace(/^ \*.*$/gm, ''), /\b(confirm|prompt|alert)\(/);
+  assert.doesNotMatch(src, /\$\{u\.(name|username|id)\}/, 'names only escaped');
+});
+
 // ---------- Amounts left out ----------
 test('amounts: only real numbers are shown; a column only when some row has the amount', () => {
   for (const v of [0, 12.5, -3, '450', ' 7 ']) assert.strictEqual(R.isAmount(v), true, String(v));
@@ -324,7 +365,10 @@ test('the new words: both languages, the same placeholders, Egyptian Arabic, nev
   assert.strictEqual(S['setup.done'][0], 'Done — sign in with your username {username}');
   for (const r of R.ROLES) assert.ok(S[`role.${r}`] && S[`role.${r}.help`], r);
   // Every role's description says what it can do (and Operations: no money).
-  assert.match(S['role.operations.help'][0], /never sees prices, amounts, costs or profit/);
+  // (One short line under each tick box in Team and roles; the full words are on the role cards.)
+  assert.deepStrictEqual(plain(S['role.operations.help']), ['Review, making and shipping; sees no money.', 'مراجعة وتنفيذ وشحن، من غير أي فلوس.']);
+  assert.match(S['role.operations.never.money'][1], /ما بيشوفش أي فلوس: لا أسعار ولا مبالغ ولا أرباح/);
+  assert.match(S['role.finance.help'][1], /تأكيد التحويلات/);
   assert.doesNotMatch(S['role.catalogue.help'][0], /Review/);
   // Only what really waits for an owner is said to (not printing houses or settings).
   for (const k of ['role.rule', 'ap.help']) assert.doesNotMatch(S[k][0], /printing houses or settings|houses and settings/, k);
