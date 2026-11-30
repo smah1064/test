@@ -5249,6 +5249,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // (A refund is for those who handle payments, as the dashboard's «رجّع فلوس» is.)
     if (end === 'refunded' && !(req.adminWho && req.adminWho.perms && req.adminWho.perms.has('payments'))) throw new HttpError(403, 'noPermission');
     let out;
+    let told = null;
     let saidEn = '';
     let saidAr = '';
     store.mutate(() => {
@@ -5274,11 +5275,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       const whyEn = closed ? `: ${PROBLEM_CLOSE_WHY[closed].en}${whyNote ? ` (${whyNote})` : ''}` : '';
       const whyAr = closed ? `: ${PROBLEM_CLOSE_WHY[closed].ar}${whyNote ? ` (${whyNote})` : ''}` : '';
+      // (What the customer is told by email: the reply, and the report's new state. Owner, 29 Nov: QA #80 point 2.)
+      told = { order: o, reply, status: changes ? p.status : '', resolution: changes ? p.resolution : null, itemId: p.itemId || null };
       saidEn = `#${o.number}: ${closed ? `closed without action${whyEn}` : p.status === 'solved' ? `solved (${p.resolution})` : p.status}${reply ? ', replied' : ''}`;
       saidAr = `\u2066#${o.number}\u2069: ${closed ? `اتقفلت من غير إجراء${whyAr}` : p.status === 'solved' ? `اتحلت (${{ remade: 'هتتعمل تاني', refunded: 'اترجعت الفلوس', none: 'مفيش حاجة تتعمل' }[p.resolution]})` : p.status === 'looking' ? 'بنراجعها' : 'جديدة'}${reply ? '، واترد عليها' : ''}`;
       out = adminProblem(o, p, req);
     });
     res.locals.summary = enAr(`Customer problem ${saidEn}`, `مشكلة عميل ${saidAr}`);
+    if (told && (told.reply || told.status) && typeof notify.problemAnswered === 'function') {
+      notify.problemAnswered(forCustomer(told.order), { reply: told.reply, status: told.status, resolution: told.resolution, item: told.itemId ? told.order.items.find((i) => i.id === told.itemId) : null }, { origin: linkBase(req) })
+        .catch((e) => console.warn('[notify] problem answered', e.message));
+    }
     res.json(out);
   });
   app.get('/api/admin/orders/:orderId/proofs/:n', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
@@ -6089,7 +6096,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         if (it.status !== 'shipped') { it.status = 'shipped'; it.history.push({ status: 'shipped', at: now }); }
         if (!it.again.shippedAt) { it.again.shippedAt = now; told = true; }
         if ('courier' in b) it.again.courier = text(b.courier, 60);
-        if ('trackingNumber' in b) it.again.trackingNumber = text(b.trackingNumber, 80);
+        // (Latin digits, as the order's own shipment keeps them: couriers and the English email use them. QA #80.)
+        if ('trackingNumber' in b) it.again.trackingNumber = text(String(b.trackingNumber).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)), 80);
       } else if (b.delivered === true) {
         if (!it.again.shippedAt) throw new HttpError(409, 'againNotShipped');
         it.again.deliveredAt = it.again.deliveredAt || now;

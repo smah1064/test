@@ -282,3 +282,37 @@ test('#61/#63 orderCancelled by the team on an order paid with credit: the credi
   assert.match(sent[0].text, /The credit you used on this order \(EGP\s?325\) is back in your wallet\./);
   assert.doesNotMatch(sent[0].text, /will be refunded/);
 });
+
+// ---------- QA #80 point 2: the shop answered a problem report ----------
+test('#80: the customer is emailed when the shop replies to a problem report or changes it, in their language, with the order link', async () => {
+  const item = { id: 'i1', productName: { en: 'Mug', ar: 'مج' } };
+  // A reply, Arabic.
+  let r = await notify.problemAnswered(order(), { reply: 'آسفين جدًا، هنراجعها ونرد عليك', status: 'looking', resolution: null, item }, { origin: ORIGIN });
+  assert.deepStrictEqual(r, { email: 'sent' });
+  let m = sent.at(-1);
+  assert.strictEqual(m.to, 'mona@example.test');
+  assert.match(m.subject, /طلبك رقم ١٠٠٣: ردّينا على مشكلتك/);
+  for (const x of both(m)) {
+    assert.ok(x.includes('آسفين جدًا، هنراجعها ونرد عليك'), 'the reply itself');
+    assert.ok(x.includes('بنراجع المشكلة اللي بلّغت عنها (مج) دلوقتي'));
+    assert.ok(noDotByDigit(x));
+  }
+  assert.ok(m.html.includes(linkHtml('ar')) && m.text.includes(link('ar')), 'the order link');
+  // Being made again, English, no reply.
+  r = await notify.problemAnswered(order({ lang: 'en' }), { reply: '', status: 'solved', resolution: 'remade', item }, { origin: ORIGIN });
+  m = sent.at(-1);
+  assert.match(m.subject, /Order no\. 1003: news about the problem you reported/);
+  assert.ok(m.text.includes('We are making the piece (Mug) again for you'));
+  assert.ok(m.text.includes(link('en')));
+  // Refunded, and closed.
+  await notify.problemAnswered(order(), { reply: '', status: 'solved', resolution: 'refunded', item }, { origin: ORIGIN });
+  assert.ok(sent.at(-1).text.includes('رجّعنالك فلوسك'));
+  await notify.problemAnswered(order(), { reply: '', status: 'solved', resolution: 'none', item: null }, { origin: ORIGIN });
+  assert.ok(sent.at(-1).text.includes('قفلنا المشكلة اللي بلّغت عنها'));
+  // HTML typed in a reply stays text; no email given: nothing sent.
+  await notify.problemAnswered(order(), { reply: '<b>x</b>', status: '', resolution: null, item }, { origin: ORIGIN });
+  assert.ok(sent.at(-1).html.includes('&lt;b&gt;x&lt;/b&gt;') && !sent.at(-1).html.includes('<b>x</b>'));
+  const before = sent.length;
+  assert.deepStrictEqual(await notify.problemAnswered(order({ customer: { name: 'Mona', phone: '01012345678' } }), { reply: 'hi', status: '', resolution: null, item }, { origin: ORIGIN }), { email: 'skipped', reason: 'noEmail' });
+  assert.strictEqual(sent.length, before);
+});
