@@ -58,7 +58,7 @@ const HOUSE = 'مطبعة النور';
 const MUG = 'مج سادة أبيض ١١ أونص';
 const PAPER = 'ورق سبليميشن A4';
 const ids = {};
-const TODAY = new Date().toISOString().slice(0, 10);
+const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 
 const rawLine = (over = {}) => ({ text: '', qty: '1', unit: null, unitPrice: '1', lineTotal: null, materialId: null, unitDiffers: false, handwritten: false, sure: 'high', ...over });
 /** The raw reading the stand-in gives: a bill of Al-Amal's, on credit, with these lines. */

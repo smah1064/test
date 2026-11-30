@@ -58,7 +58,8 @@ const NILE = 'شركة النيل للورق';
 const MUG = 'مج سادة أبيض ١١ أونص';
 const PAPER = 'ورق سبليميشن A4';
 const ids = {};
-const TODAY = new Date().toISOString().slice(0, 10);
+// (The shop's day, Cairo's: the form fills today's date in Cairo time, which runs 2 hours ahead of UTC.)
+const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 
 /** The raw reading the stand-in gives (as the model would): Al-Amal's bill B-1287, three lines, VAT, on credit. */
 const reading = (over = {}) => ({
