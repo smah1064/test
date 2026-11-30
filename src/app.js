@@ -5266,7 +5266,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const whyEn = closed ? `: ${PROBLEM_CLOSE_WHY[closed].en}${whyNote ? ` (${whyNote})` : ''}` : '';
       const whyAr = closed ? `: ${PROBLEM_CLOSE_WHY[closed].ar}${whyNote ? ` (${whyNote})` : ''}` : '';
       saidEn = `#${o.number}: ${closed ? `closed without action${whyEn}` : p.status === 'solved' ? `solved (${p.resolution})` : p.status}${reply ? ', replied' : ''}`;
-      saidAr = `⁦#${o.number}⁩: ${closed ? `اتقفلت من غير إجراء${whyAr}` : p.status === 'solved' ? `اتحلت (${{ remade: 'هتتعمل تاني', refunded: 'اترجعت الفلوس', none: 'مفيش حاجة تتعمل' }[p.resolution]})` : p.status === 'looking' ? 'بنراجعها' : 'جديدة'}${reply ? '، واترد عليها' : ''}`;
+      saidAr = `\u2066#${o.number}\u2069: ${closed ? `اتقفلت من غير إجراء${whyAr}` : p.status === 'solved' ? `اتحلت (${{ remade: 'هتتعمل تاني', refunded: 'اترجعت الفلوس', none: 'مفيش حاجة تتعمل' }[p.resolution]})` : p.status === 'looking' ? 'بنراجعها' : 'جديدة'}${reply ? '، واترد عليها' : ''}`;
       out = adminProblem(o, p, req);
     });
     res.locals.summary = enAr(`Customer problem ${saidEn}`, `مشكلة عميل ${saidAr}`);

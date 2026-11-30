@@ -102,7 +102,9 @@ body.na #tab-problems .na-list > .na-row.is-open { background-color: var(--accen
 #prb-ask .prb-reason { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14.5px; font-weight: 600; cursor: pointer; }
 #prb-ask .prb-reason.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 #prb-ask .prb-reason input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
-#prb-ask .prb-reason:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* (the keyboard's place only: a tap or a click shows the choice itself) */
+#prb-ask .prb-reason:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+#prb-ask .prb-reason input:focus-visible { outline: none; }
 #prb-ask .field > span { font-size: 14px; font-weight: 600; }
 #prb-ask textarea { box-sizing: border-box; min-height: 64px; padding: 8px 10px; font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; }
 #prb-ask .ask-form-btns .btn { flex: 1 1 0; }
