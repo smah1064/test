@@ -1,1 +1,153 @@
-/* «عند الموردين» (placeholder). */
+/*
+ * Admin → «عند المطابع والورش» / "At printers & workshops" (#tab-housejobs, public/js/admin-house-jobs.js; Management's
+ * approved design, 30 Nov 2026). The board: count tiles, the chips and the search box, a card per printer or workshop
+ * with its jobs as rows (a table on a computer, cards when the screen is narrow); the job opens in the dashboard's
+ * shared side panel (.na-panel, admin-orders.css), here #hj-panel, over the board on a computer and full screen on a
+ * phone. Same colours, fonts, chips, tags and buttons as the rest of the dashboard (admin-shell.css); every rule is
+ * under #tab-housejobs, #hj-panel or #hj-ask (the day dialog: the dashboard's own .ask-form).
+ */
+#tab-housejobs [hidden], #hj-panel [hidden] { display: none !important; }
+#tab-housejobs .hj { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-bottom: 28px; }
+#tab-housejobs .hj-lead { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.6; }
+
+/* ---- the count tiles (each opens its chip) ---- */
+#tab-housejobs .hj-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+#tab-housejobs .hj-tiles:empty { display: none; }
+#tab-housejobs .hj-tile { display: grid; gap: 2px; align-content: start; min-height: 84px; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+#tab-housejobs .hj-tile:hover { border-color: #c9ced8; }
+#tab-housejobs .hj-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#tab-housejobs .hj-tile b { font-size: 26px; line-height: 1.2; }
+#tab-housejobs .hj-tile span { color: var(--ink-2); font-size: 13.5px; line-height: 1.4; }
+#tab-housejobs .hj-tile.red b { color: #c92a2a; } #tab-housejobs .hj-tile.amber b { color: #a35400; }
+#tab-housejobs .hj-tile.blue b { color: #1d4fa8; } #tab-housejobs .hj-tile.green b { color: #0f7a3a; }
+#tab-housejobs .hj-tile.red.hot { border-color: #f5c2c2; background: #fff0f0; }
+
+/* ---- chips and the search box ---- */
+#tab-housejobs .hj-toolbar { margin: 0; }
+#tab-housejobs .hj-toolbar .na-chips { flex: 1 1 520px; }
+#tab-housejobs .hj-find { flex: 0 1 340px; margin-inline-start: auto; }
+#tab-housejobs .hj-find input { -webkit-appearance: none; appearance: none; }
+#tab-housejobs .na-chip .hj-n { font-weight: 600; }
+
+/* ---- a printer's or workshop's card ---- */
+#tab-housejobs .hj-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; container-type: inline-size; }
+#tab-housejobs .hj-group { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+#tab-housejobs .hj-ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+#tab-housejobs .hj-gname { margin: 0; font-size: 17px; font-weight: 800; }
+#tab-housejobs .hj-gmeta { min-width: 0; flex: 1 1 200px; color: var(--ink-2); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tab-housejobs .hj-gpills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+#tab-housejobs .hj-tag { font-size: 12.5px; }
+#tab-housejobs .na-tag.grey { background: #eef0f4; color: #4a5160; }
+.hj-wa { background: #e7f8ee; border-color: #bfe8cf; color: #0f6a3c; font-weight: 700; }
+.hj-wa:hover { background: #d9f3e4; border-color: #a9dcbc; }
+
+/* ---- the rows: a table on a wide screen ---- */
+#tab-housejobs .hj-row { display: grid; grid-template-columns: minmax(0, 2.8fr) minmax(0, .8fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 176px; gap: 10px 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 14px; cursor: pointer; }
+#tab-housejobs .with-cost .hj-row { grid-template-columns: minmax(0, 2.8fr) minmax(0, .8fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .7fr) 176px; }
+/* (the action column the same width in every row, so the columns line up: two buttons fit «سليم ✓» «فيه مشكلة») */
+#tab-housejobs .hj-row.hj-cols { border-top: 0; padding-block: 7px; background: #fafbfc; color: var(--ink-3); font-size: 12.5px; cursor: default; }
+#tab-housejobs .hj-row:nth-child(odd of .hj-row:not(.hj-cols)):not(.is-late):not(.is-open) { background: #f8f9fb; }
+#tab-housejobs .hj-row.is-late { background: #fff7f7; }
+#tab-housejobs .hj-row.is-open { background: var(--accent-soft); }
+@media (hover: hover) { #tab-housejobs .hj-row:not(.hj-cols):hover { background-color: #eef1f5; } }
+#tab-housejobs .hj-c { min-width: 0; }
+#tab-housejobs .hj-lbl { display: none; }
+#tab-housejobs .hj-job { display: flex; align-items: center; gap: 10px; }
+#tab-housejobs .hj-thumb { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 8px; background: #eef0f4; display: grid; place-items: center; overflow: hidden; color: var(--ink-3); }
+#tab-housejobs .hj-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#tab-housejobs .hj-thumb svg { width: 20px; height: 20px; }
+#tab-housejobs .hj-what { display: grid; gap: 1px; min-width: 0; }
+#tab-housejobs .hj-name { display: block; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+#tab-housejobs .hj-name:hover { text-decoration: underline; }
+#tab-housejobs .hj-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+#tab-housejobs .hj-ord { color: var(--ink-2); font-size: 12.5px; overflow-wrap: anywhere; }
+#tab-housejobs .hj-step { display: grid; justify-items: start; gap: 5px; }
+#tab-housejobs .hj-due.late { color: #c92a2a; font-weight: 700; }
+#tab-housejobs .hj-cost { white-space: nowrap; }
+#tab-housejobs .hj-act { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+#tab-housejobs .hj-act .btn { min-height: 36px; white-space: nowrap; }
+#tab-housejobs .hj-legend { margin: 0; }
+
+/* the five-step bar (green done, red where the agreed day has passed) */
+.hj-bar { display: inline-flex; gap: 3px; direction: inherit; }
+.hj-bar i { width: 18px; height: 6px; border-radius: 3px; background: #dde1e8; }
+.hj-bar i.done { background: #2b8a3e; } .hj-bar i.late { background: #c92a2a; }
+
+/* ---- the rows as cards (a narrow screen or a phone) ---- */
+@container (max-width: 860px) {
+  #tab-housejobs .hj-row.hj-cols { display: none; }
+  #tab-housejobs .hj-row, #tab-housejobs .with-cost .hj-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "job job" "step step" "qty cost" "sent due" "act act"; gap: 8px 12px; padding: 12px; }
+  #tab-housejobs .hj-job { grid-area: job; } #tab-housejobs .hj-step { grid-area: step; } #tab-housejobs .hj-qty { grid-area: qty; font-weight: 700; }
+  #tab-housejobs .hj-sent { grid-area: sent; } #tab-housejobs .hj-due { grid-area: due; } #tab-housejobs .hj-cost { grid-area: cost; } #tab-housejobs .hj-act { grid-area: act; }
+  #tab-housejobs .hj-step { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  #tab-housejobs .hj-lbl { display: block; color: var(--ink-3); font-size: 12px; font-weight: 400; }
+  #tab-housejobs .hj-act { justify-content: stretch; }
+  #tab-housejobs .hj-act .btn { flex: 1 1 0; min-height: 44px; white-space: normal; }
+}
+
+/* ---- the job: its cards (in the side panel) ---- */
+#hj-panel .hj-head h2 { font-size: 19px; }
+#hj-panel .hj-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+#hj-panel .hj-card { margin: 0; padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+#hj-panel .hj-card.slim { padding-block: 10px; }
+#hj-panel .hj-card h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+#hj-panel .hj-top.late { border-color: #f5c2c2; background: #fff0f0; }
+#hj-panel .hj-spec { margin: 0; display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 8px 12px; font-size: 14.5px; }
+#hj-panel .hj-spec dt { color: var(--ink-2); font-size: 13.5px; padding-top: 1px; }
+#hj-panel .hj-spec dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+#hj-panel .hj-red { color: #c92a2a; font-weight: 700; }
+#hj-panel .hj-card > p { margin: 8px 0 0; }
+#hj-panel .hj-card > .muted:first-child, #hj-panel .hj-card > h3 + p { margin-top: 0; }
+/* the story: a line with a dot per event, the steps to come in grey */
+#hj-panel .hj-tl { list-style: none; margin: 0; padding: 0; }
+#hj-panel .hj-tl li { position: relative; padding-inline-start: 24px; padding-bottom: 14px; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+#hj-panel .hj-tl li::before { content: ""; position: absolute; inset-inline-start: 2px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: #cfd4dc; }
+#hj-panel .hj-tl li::after { content: ""; position: absolute; inset-inline-start: 6px; top: 18px; bottom: 0; width: 2px; background: var(--line); }
+#hj-panel .hj-tl li:last-child { padding-bottom: 0; } #hj-panel .hj-tl li:last-child::after { display: none; }
+#hj-panel .hj-tl li.done::before { background: #2b8a3e; }
+#hj-panel .hj-tl li.now::before { background: #b35c00; box-shadow: 0 0 0 4px #fff4e0; }
+#hj-panel .hj-tl li.todo { color: var(--ink-3); }
+#hj-panel .hj-tl li small { display: block; color: var(--ink-3); font-size: 12.5px; }
+/* the sample */
+#hj-panel .hj-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+/* (one photo: across the card, as approved; it opens large) */
+#hj-panel .hj-pics:has(> .hj-pic:only-child) { grid-template-columns: minmax(0, 1fr); }
+#hj-panel .hj-pic { display: block; width: 100%; aspect-ratio: 4 / 3; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #2c2f36; cursor: zoom-in; }
+#hj-panel .hj-pic:only-child { aspect-ratio: 16 / 9; }
+#hj-panel .hj-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#hj-panel .hj-pic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#hj-panel .hj-card .na-note { margin-top: 10px; }
+#hj-panel .hj-tell { width: 100%; min-height: 44px; margin-top: 8px; }
+#hj-panel .hj-sacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+#hj-panel .hj-card.slim .hj-sacts { margin-top: 0; }
+#hj-panel .hj-sacts .btn { min-height: 44px; white-space: normal; line-height: 1.3; }
+#hj-panel .hj-sacts .hj-add { grid-column: 1 / -1; margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; }
+#hj-panel .hj-sacts .hj-add svg { width: 18px; height: 18px; flex: 0 0 auto; }
+#hj-panel .hj-sacts .hj-add:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+#hj-panel .hj-switch { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0; padding: 0; font-size: 14px; color: var(--ink); cursor: pointer; }
+#hj-panel .hj-switch input { flex: 0 0 auto; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); }
+#hj-panel .hj-switch b { display: block; font-size: 14.5px; }
+#hj-panel .hj-switch small { display: block; color: var(--ink-2); font-size: 13px; font-weight: 400; line-height: 1.5; }
+/* the buttons, at the end of the job (as approved) */
+#hj-panel .hj-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#hj-panel .hj-acts .btn { min-height: 46px; white-space: normal; line-height: 1.3; }
+#hj-panel .hj-acts .hj-wide { grid-column: 1 / -1; }
+#hj-panel .hj-acts > p { margin: 0; }
+#hj-panel .hj-acts .hj-next { min-height: 50px; font-size: 15.5px; }
+#hj-panel .hj-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+#hj-panel .hj-failed { margin: 0; padding: 10px 12px; border: 1px solid #f1b5a8; border-radius: 10px; background: #fff1ec; color: #8f2a10; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+#hj-panel .hj-ro { margin: 0; text-align: center; }
+#hj-ask input[type="date"] { min-height: 44px; font: inherit; font-size: 15px; }
+
+/* ---- phones ---- */
+@media (max-width: 999px) {
+  #tab-housejobs .hj-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #tab-housejobs .hj-tile:first-child { grid-column: 1 / -1; }
+  #tab-housejobs .hj-tile { min-height: 0; padding: 10px 12px; }
+  #tab-housejobs .hj-tile b { font-size: 22px; }
+  #tab-housejobs .hj-find { flex: 1 1 100%; margin: 0; max-width: none; }
+  #tab-housejobs .hj-ghead { padding: 12px; }
+  #tab-housejobs .hj-gpills { margin-inline-start: 0; }
+  #tab-housejobs .hj-gmeta { flex-basis: 100%; white-space: normal; }
+  #hj-panel .hj-spec { grid-template-columns: 104px minmax(0, 1fr); }
+}

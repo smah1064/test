@@ -1,0 +1,406 @@
+'use strict';
+
+// «عند المطابع والورش» / "At printers & workshops" (public/js/admin-house-jobs.js; Management's approved design, 30 Nov
+// 2026): the pure helpers (the chips and their counts, the search, the jobs grouped by printer or workshop, the five-step
+// bar, the pill's state, a row's one action, the steps still to come, Cairo days and times), the views (lateness and
+// quantity in Egyptian counting, the ready WhatsApp messages by the place's own name, everything typed escaped, the cost
+// column and the buttons only for those who may see or use them), and the words (public/js/i18n-admin-house-jobs.js):
+// both languages, the same {placeholders}, never «مورد» / "supplier" (Management's words, 30 Nov), never «محل», no "·".
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const read = (f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8');
+const sandbox = { window: {} };
+vm.runInNewContext(read('js/admin-house-jobs.js'), sandbox);
+const M = sandbox.window.AdminHouseJobs;
+const plain = (x) => JSON.parse(JSON.stringify(x));
+const H = Object.fromEntries(Object.entries(M.helpers).map(([k, fn]) => [k, typeof fn !== 'function' ? plain(fn) : (...a) => { const r = fn(...a); return r && typeof r === 'object' ? plain(r) : r; }]));
+
+const WORDS = (() => {
+  const window = { POD_STRINGS: {} };
+  vm.runInNewContext(read('js/i18n-admin-house-jobs.js'), { window });
+  return plain(window.POD_STRINGS);
+})();
+/** Every text the admin page loads (i18n.js and the i18n-*.js files), as the page has them. */
+const ALL = (() => {
+  const window = {};
+  window.window = window;
+  const ctx = { window, document: { addEventListener() {} }, localStorage: { getItem: () => null } };
+  vm.runInNewContext(read('js/i18n.js'), ctx);
+  for (const f of fs.readdirSync(path.join(__dirname, '../public/js')).filter((x) => /^i18n-.*\.js$/.test(x))) vm.runInNewContext(read(`js/${f}`), ctx);
+  return window.POD_STRINGS;
+})();
+
+/** A stand-in for POD (common.js) in one language: the real words, the same filling, escaping and digits. */
+function fakePod(lang) {
+  const ar = (s) => String(s).replace(/[0-9]/g, (d) => String.fromCharCode(0x0660 + Number(d)));
+  const num = (n) => new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { maximumFractionDigits: 1 }).format(n);
+  const t = (k, p) => {
+    const pair = ALL[k];
+    if (!pair) return k;
+    const s = lang === 'ar' ? ar(pair[1]) : pair[0];
+    return p ? s.replace(/\{(\w+)\}/g, (_, n) => (p[n] ?? '')) : s;
+  };
+  const form = (n) => (n === 1 ? 'one' : n === 2 ? 'two' : n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many');
+  return {
+    lang, t, num,
+    esc: (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    sep: () => (lang === 'ar' ? '، ' : ' · '),
+    tr: (v) => (v && typeof v === 'object' ? (lang === 'ar' && v.ar ? ar(v.ar) : v[lang] || v.en || '') : v == null ? '' : String(v)),
+    money: (n) => new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-EG', { style: 'currency', currency: 'EGP', minimumFractionDigits: n % 1 ? 2 : 0 }).format(n),
+    plural: (base, n, params) => t(`${base}.${form(n)}`, { ...params, n: num(n) }),
+    packCopies: (lines) => (lines.length && lines.every((l) => l.size && l.size.pack) ? lines.reduce((s, l) => s + l.qty * (l.size.copies || 1), 0) : null),
+    packWord: () => 'qty.copies',
+  };
+}
+function view(lang, fn) {
+  sandbox.window.POD = fakePod(lang);
+  return fn(M.views);
+}
+
+// ---------- A board's worth of jobs, as GET /api/admin/house-jobs sends them (late first) ----------
+const TODAY = '2026-11-30';
+const job = (id, house, extra = {}) => ({
+  itemId: id, orderId: `o-${id}`, orderNumber: `POD-10${id.length}${id.charCodeAt(0) % 10}`, customer: 'منى علي', productName: { en: 'T-shirt', ar: 'تيشيرت' },
+  color: { name: { en: 'Black', ar: 'أسود' } }, size: { label: 'M' }, quantities: null, pieces: 1, preview: null, status: 'queued', deliverBy: null, late: 0, waitsSample: false,
+  ...extra, house: { state: 'away', step: 'sent', houseId: house, houseName: house === 'nour' ? 'مطبعة النور' : 'ورشة الأمل', at: '2026-11-22T09:40:00Z', due: null, needsSample: false, samples: [], sample: null, log: [], ...(extra.house || {}) },
+});
+const JOBS = [
+  job('a', 'nour', { late: 2, pieces: 12, house: { step: 'received', due: '2026-11-28' } }),
+  job('b', 'amal', { late: 4, house: { step: 'working', due: '2026-11-26' } }),
+  job('c', 'nour', { house: { step: 'ready', due: '2026-12-01' } }),
+  job('d', 'nour', { house: { step: 'sent', due: '2026-12-03' } }),
+  job('e', 'amal', { waitsSample: true, house: { step: 'received', due: '2026-12-02', needsSample: true } }),
+  job('f', 'amal', { house: { step: 'working', due: '2026-12-02' } }),
+  job('g', 'nour', { house: { state: 'back', step: 'back', due: '2026-11-29' } }),
+];
+const HOUSES = [
+  { id: 'amal', name: 'ورشة الأمل', whatsapp: '201112223344', notes: '', out: 3, onTime: 72, timed: 10, avgDays: 3.8, sentMonth: 30, redosMonth: 2 },
+  { id: 'nour', name: 'مطبعة النور', whatsapp: '201001112222', notes: 'طباعة DTF وملابس', out: 4, onTime: 91, timed: 20, avgDays: 2.4, sentMonth: 12, redosMonth: 0, owed: 3450 },
+  { id: 'idle', name: 'مطبعة فاضية', whatsapp: null, notes: '', out: 0, onTime: null, timed: 0, avgDays: null, sentMonth: 0, redosMonth: 0 },
+];
+const ids = (list) => list.map((j) => j.itemId);
+
+test('loads without a page: init, show, count, onLang, reset, the helpers and the views', () => {
+  for (const k of ['init', 'show', 'count', 'onLang', 'reset']) assert.strictEqual(typeof M[k], 'function', k);
+  for (const k of ['rowHtml', 'groupHtml', 'jobHtml', 'tilesHtml', 'chipsHtml', 'waText', 'qtyWords', 'lateWords']) assert.strictEqual(typeof M.views[k], 'function', k);
+  assert.deepStrictEqual(H.STEPS, ['sent', 'received', 'working', 'ready', 'back']);
+  assert.deepStrictEqual(H.CHIPS, ['all', 'late', 'sent', 'working', 'ready', 'back', 'sample']);
+});
+
+// ---------- Chips, counts, search ----------
+test('the chips and their counts: late, not confirmed, in progress (has it + being made), ready, back, waiting for a sample', () => {
+  assert.deepStrictEqual(H.countsOf(JOBS), { all: 7, late: 2, sent: 1, working: 4, ready: 1, back: 1, sample: 1 });
+  assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'late')), ['a', 'b']);
+  assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'sent')), ['d']);
+  assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'working')), ['a', 'b', 'e', 'f']);
+  assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'ready')), ['c']);
+  assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'back')), ['g']);
+  assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'sample')), ['e']);
+  assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'all')), ids(JOBS), 'the server\'s order kept');
+  assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'nonsense')), ids(JOBS));
+  assert.deepStrictEqual(H.countsOf(null), { all: 0, late: 0, sent: 0, working: 0, ready: 0, back: 0, sample: 0 });
+  // (Back with us: never late, never waiting for its sample.)
+  assert.strictEqual(H.chipHas(job('x', 'nour', { late: 3, waitsSample: true, house: { state: 'back', step: 'back' } }), 'late'), false);
+  assert.strictEqual(H.chipHas(job('x', 'nour', { late: 3, waitsSample: true, house: { state: 'back', step: 'back' } }), 'sample'), false);
+});
+
+test('the search: the order number (with or without POD-, # or Arabic digits), the place, the customer, the product in either language', () => {
+  const list = [job('a', 'nour', { orderNumber: 'POD-1048', customer: 'Mona Ali', productName: { en: 'Hoodie', ar: 'هودي' } }), job('b', 'amal', { orderNumber: 'POD-1050', customer: 'سارة حسن' })];
+  for (const q of ['1048', 'POD-1048', 'pod-1048', '#1048', '١٠٤٨', ' 1048 ']) assert.deepStrictEqual(ids(H.filterJobs(list, 'all', q)), ['a'], q);
+  assert.deepStrictEqual(ids(H.filterJobs(list, 'all', 'النور')), ['a']);
+  assert.deepStrictEqual(ids(H.filterJobs(list, 'all', 'الامل')), ['b'], 'أ and ا are the same letter to the search');
+  assert.deepStrictEqual(ids(H.filterJobs(list, 'all', 'mona')), ['a']);
+  assert.deepStrictEqual(ids(H.filterJobs(list, 'all', 'ساره')), ['b'], 'ة and ه too');
+  assert.deepStrictEqual(ids(H.filterJobs(list, 'all', 'hoodie')), ['a']);
+  assert.deepStrictEqual(ids(H.filterJobs(list, 'all', 'هودي mona')), ['a'], 'every word');
+  assert.deepStrictEqual(ids(H.filterJobs(list, 'all', 'تيشيرت')), ['b']);
+  assert.deepStrictEqual(ids(H.filterJobs(list, 'all', 'zzz')), []);
+  assert.deepStrictEqual(ids(H.filterJobs(list, 'late', 'النور')), [], 'with the chip');
+});
+
+test('grouped by printer or workshop: in the order of their first job, a place with nothing listed left out', () => {
+  const g = H.groupJobs(JOBS, HOUSES);
+  assert.deepStrictEqual(g.map((x) => x.house.id), ['nour', 'amal'], 'the one with the first (late) job first');
+  assert.deepStrictEqual(ids(g[0].jobs), ['a', 'c', 'd', 'g']);
+  assert.deepStrictEqual(ids(g[1].jobs), ['b', 'e', 'f']);
+  assert.strictEqual(g[0].house.owed, 3450, 'its record with it');
+  // (A place that is no longer in the list: its own name from the job.)
+  const gone = H.groupJobs([job('z', 'old', { house: { houseName: 'مطبعة قديمة' } })], HOUSES);
+  assert.strictEqual(gone[0].house.name, 'مطبعة قديمة');
+  assert.deepStrictEqual(H.groupJobs([], HOUSES), []);
+});
+
+// ---------- One job's state ----------
+test('the five-step bar: green up to where it is, red on the next step when the agreed day has passed', () => {
+  assert.deepStrictEqual(H.barOf(job('x', 'n', { house: { step: 'sent' } })), ['done', 'todo', 'todo', 'todo', 'todo']);
+  assert.deepStrictEqual(H.barOf(job('x', 'n', { late: 2, house: { step: 'received' } })), ['done', 'done', 'late', 'todo', 'todo']);
+  assert.deepStrictEqual(H.barOf(job('x', 'n', { house: { step: 'ready' } })), ['done', 'done', 'done', 'done', 'todo']);
+  assert.deepStrictEqual(H.barOf(job('x', 'n', { house: { state: 'back', step: 'back' } })), ['done', 'done', 'done', 'done', 'done']);
+  assert.deepStrictEqual(H.barOf(job('x', 'n', { house: { step: 'odd' } })), ['done', 'todo', 'todo', 'todo', 'todo'], 'an unknown step reads as sent');
+});
+
+test('the pill\'s state: late first, then back, ready, the sample, the step; its colour', () => {
+  const st = (extra) => H.stateOf(job('x', 'n', extra));
+  assert.strictEqual(st({ late: 1, house: { step: 'sent' } }), 'late');
+  assert.strictEqual(st({ late: 1, waitsSample: true, house: { step: 'received' } }), 'late');
+  assert.strictEqual(st({ house: { state: 'back', step: 'back' } }), 'back');
+  assert.strictEqual(st({ house: { step: 'ready' } }), 'ready');
+  assert.strictEqual(st({ waitsSample: true, house: { step: 'received' } }), 'sample');
+  assert.strictEqual(st({ waitsSample: true, house: { step: 'sent' } }), 'sent', 'not confirmed yet comes first');
+  assert.strictEqual(st({ house: { step: 'working' } }), 'working');
+  assert.deepStrictEqual([H.TONE.late, H.TONE.sent, H.TONE.ready, H.TONE.back, H.TONE.working], ['red', 'amber', 'blue', 'green', 'grey']);
+});
+
+test('a row\'s one action: back → fine / a problem, ready → we collected it, late → ask them, not confirmed → remind them, else open', () => {
+  const w = { work: true, wa: '201001112222' };
+  assert.strictEqual(H.rowAction(JOBS[6], w), 'check');
+  assert.strictEqual(H.rowAction(JOBS[2], w), 'collect');
+  assert.strictEqual(H.rowAction(JOBS[0], w), 'ask');
+  assert.strictEqual(H.rowAction(JOBS[3], w), 'remind');
+  assert.strictEqual(H.rowAction(JOBS[5], w), 'open');
+  assert.strictEqual(H.rowAction(JOBS[0], { work: true }), 'open', 'no WhatsApp number: open');
+  for (const j of JOBS) assert.strictEqual(H.rowAction(j, { work: false, wa: '2010' }), 'open', 'read only: open, nothing else');
+});
+
+test('the steps still to mark by hand and those still to come; the ones a needed sample holds back', () => {
+  assert.deepStrictEqual(H.nextSteps(job('x', 'n', { house: { step: 'sent' } })), ['received', 'working', 'ready', 'back']);
+  assert.deepStrictEqual(H.nextSteps(job('x', 'n', { house: { step: 'working' } })), ['ready', 'back']);
+  assert.deepStrictEqual(H.nextSteps(job('x', 'n', { house: { step: 'ready' } })), ['back']);
+  assert.deepStrictEqual(H.nextSteps(JOBS[6]), []);
+  assert.deepStrictEqual(H.futureSteps(job('x', 'n', { house: { step: 'sent' } })), ['received', 'working', 'ready', 'back', 'checked']);
+  assert.deepStrictEqual(H.futureSteps(job('x', 'n', { house: { step: 'ready' } })), ['back', 'checked']);
+  assert.deepStrictEqual(H.futureSteps(JOBS[6]), ['checked']);
+  assert.strictEqual(H.needsSampleFirst(JOBS[4], 'working'), true);
+  assert.strictEqual(H.needsSampleFirst(JOBS[4], 'back'), true);
+  assert.strictEqual(H.needsSampleFirst(JOBS[4], 'received'), false);
+  assert.strictEqual(H.needsSampleFirst(JOBS[5], 'working'), false);
+});
+
+test('days: whole days between, days left to the agreed day (none once late, ready or without a day), the "on time" colour', () => {
+  assert.strictEqual(H.daysBetween('2026-11-28', '2026-11-30'), 2);
+  assert.strictEqual(H.daysBetween('2026-11-30', '2026-12-02'), 2);
+  assert.strictEqual(H.daysBetween('2027-03-27', '2027-03-29'), 2, 'over a clock change');
+  assert.strictEqual(H.leftDays(JOBS[5], TODAY), 2);
+  assert.strictEqual(H.leftDays(job('x', 'n', { house: { step: 'working', due: TODAY } }), TODAY), 0);
+  assert.strictEqual(H.leftDays(JOBS[0], TODAY), null, 'late');
+  assert.strictEqual(H.leftDays(JOBS[2], TODAY), null, 'ready');
+  assert.strictEqual(H.leftDays(job('x', 'n', { house: { step: 'working' } }), TODAY), null, 'no day');
+  assert.deepStrictEqual([95, 85, 84, 60, 59, 0, null].map(H.onTimeTone), ['green', 'green', 'amber', 'amber', 'red', 'red', '']);
+});
+
+test('Cairo days and times: the day a moment falls on in Cairo, a day in words without a comma, the time', () => {
+  assert.strictEqual(H.cairoDay('2026-11-29T22:30:00Z'), '2026-11-30', 'past midnight in Cairo');
+  assert.strictEqual(H.cairoDay('bad'), '');
+  assert.strictEqual(H.dayText('2026-11-28', 'ar'), 'السبت ٢٨ نوفمبر');
+  assert.strictEqual(H.dayText('2026-11-28', 'en'), 'Saturday 28 November');
+  assert.strictEqual(H.dayText('', 'ar'), '');
+  assert.match(H.timeText('2026-11-22T09:40:00Z', 'ar'), /^١١:٤٠/);
+  assert.strictEqual(H.whenText('2026-11-22T09:40:00Z', 'en'), 'Sunday 22 November 11:40');
+});
+
+test('the WhatsApp link: wa.me/<digits> with the text typed (encoded), none without a number', () => {
+  const link = H.waLink('201001112222', 'أهلًا مطبعة النور، طلب #1048 & كده?');
+  assert.ok(link.startsWith('https://wa.me/201001112222?text='));
+  assert.strictEqual(decodeURIComponent(link.split('?text=')[1]), 'أهلًا مطبعة النور، طلب #1048 & كده?');
+  assert.strictEqual(H.waLink('201001112222'), 'https://wa.me/201001112222');
+  assert.strictEqual(H.waLink(null, 'x'), '');
+  assert.strictEqual(H.waLink('٢٠١٠٠١١١٢٢٢٢', ''), 'https://wa.me/201001112222');
+});
+
+// ---------- Words ----------
+test('lateness, days left and quantities in Egyptian counting (and English)', () => view('ar', (V) => {
+  assert.deepStrictEqual([1, 2, 3, 10, 11, 25].map(V.lateWords), ['متأخر يوم', 'متأخر يومين', 'متأخر ٣ أيام', 'متأخر ١٠ أيام', 'متأخر ١١ يوم', 'متأخر ٢٥ يوم']);
+  assert.deepStrictEqual([0, 1, 2, 4].map(V.leftWords), ['معادها النهارده', 'باقي يوم', 'باقي يومين', 'باقي ٤ أيام']);
+  assert.deepStrictEqual([1, 2, 3, 12].map((n) => V.qtyWords({ pieces: n })), ['قطعة واحدة', 'قطعتين', '٣ قطع', '١٢ قطعة']);
+  assert.strictEqual(V.qtyWords({ pieces: 2, quantities: [{ qty: 2, size: { pack: true, copies: 100 } }] }), '٢٠٠ نسخة', 'packs: their copies');
+  assert.strictEqual(V.stateWords(JOBS[5], TODAY), 'شغالين عليها، باقي يومين');
+  assert.strictEqual(V.stateWords(JOBS[0], TODAY), 'متأخر يومين');
+  assert.strictEqual(V.stateWords(JOBS[3], TODAY), 'مستني تأكيدهم');
+  view('en', (E) => {
+    assert.deepStrictEqual([1, 2, 5].map(E.lateWords), ['1 day late', '2 days late', '5 days late']);
+    assert.deepStrictEqual([1, 12].map((n) => E.qtyWords({ pieces: n })), ['1 piece', '12 pieces']);
+    assert.strictEqual(E.stateWords(JOBS[5], TODAY), 'Being made, 2 days left');
+  });
+}));
+
+test('the ready WhatsApp messages: the place by its own name, the order, the item and how many, the days; Arabic and English', () => view('ar', (V) => {
+  const j = job('a', 'nour', { orderNumber: 'POD-1048', pieces: 12, house: { due: '2026-11-28', at: '2026-11-22T09:40:00Z' } });
+  const ask = V.waText('ask', j, HOUSES[1]);
+  assert.strictEqual(ask, 'أهلًا مطبعة النور، بخصوص شغلانة طلب ⁦POD-1048⁩ (تيشيرت، أسود، M، ١٢ قطعة) اللي اتبعتتلكم يوم الأحد ٢٢ نوفمبر: وصلت لفين؟ المعاد اللي اتفقنا عليه السبت ٢٨ نوفمبر.');
+  assert.match(V.waText('remind', j, HOUSES[1]), /^أهلًا مطبعة النور، بنفكّركم بشغلانة طلب .*ياريت تأكدولنا إنها وصلتكم\. المعاد اللي اتفقنا عليه السبت ٢٨ نوفمبر\.$/);
+  const noDue = job('a', 'nour', { orderNumber: 'POD-1048' });
+  assert.match(V.waText('ask', noDue, HOUSES[1]), /وهتبقى جاهزة إمتى؟$/);
+  assert.match(V.waText('remind', noDue, HOUSES[1]), /وهتبقى جاهزة إمتى\.$/);
+  const bad = job('a', 'nour', { orderNumber: 'POD-1048', house: { sample: { ok: false, n: 1, note: 'اللون باهت' } } });
+  assert.strictEqual(V.waText('sampleBad', bad, HOUSES[1]), 'أهلًا مطبعة النور، بخصوص عينة شغلانة طلب ⁦POD-1048⁩ (تيشيرت، أسود، M): فيها مشكلة: اللون باهت. ياريت تظبطوها وتبعتولنا صورة عينة جديدة قبل ما تكملوا الباقي.');
+  assert.match(V.waText('sampleBad', bad, HOUSES[1], { why: 'مقلوبة' }), /فيها مشكلة: مقلوبة\./);
+  // (No place record: the job's own name for it.)
+  assert.match(V.waText('ask', j, null), /^أهلًا مطبعة النور،/);
+  for (const s of [ask, V.waText('sampleBad', bad, HOUSES[1])]) assert.doesNotMatch(s, /مورد|·/);
+  view('en', (E) => {
+    assert.strictEqual(E.waText('ask', j, { name: 'Al Nour Press' }), 'Hello Al Nour Press, about the job for order ⁦POD-1048⁩ (T-shirt · Black · M, 12 pieces) we sent you on Sunday 22 November: how far along is it? The day we agreed is Saturday 28 November.');
+    assert.doesNotMatch(E.waText('remind', j, { name: 'X' }), /supplier/i);
+  });
+}));
+
+// ---------- The views ----------
+const ctxOf = (extra = {}) => ({ today: TODAY, work: true, money: true, ...extra });
+test('a row: the item, the order and the customer (escaped), how many, the bar and its pill, the days, the cost, one action', () => view('ar', (V) => {
+  const j = job('a', 'nour', { orderNumber: 'POD-1048', customer: '<b>منى</b>', pieces: 12, late: 2, cost: { amount: 680, priced: true }, house: { step: 'received', due: '2026-11-28' } });
+  const html = V.rowHtml(j, { ...ctxOf(), wa: '201001112222', house: HOUSES[1] });
+  assert.match(html, /class="hj-row is-late"/);
+  assert.match(html, /تيشيرت، أسود، M/);
+  assert.match(html, /طلب ⁦POD-1048⁩، <bdi dir="auto">&lt;b&gt;منى&lt;\/b&gt;<\/bdi>/);
+  assert.doesNotMatch(html, /<b>منى/);
+  assert.match(html, /١٢ قطعة/);
+  assert.match(html, /<i class="done"><\/i><i class="done"><\/i><i class="late"><\/i><i class="todo"><\/i><i class="todo"><\/i>/);
+  assert.match(html, /data-hj-state="late">متأخر يومين</);
+  assert.match(html, /class="hj-c hj-due late">.*السبت ٢٨ نوفمبر/s);
+  assert.match(html, /data-hj-cost>.*٦٨٠/s);
+  assert.match(html, /data-hj-wa="ask">اسألهم</);
+  // Not priced: «من غير سعر»; no amounts: no cost at all.
+  assert.match(V.rowHtml({ ...j, cost: { amount: 0, priced: false } }, ctxOf()), /من غير سعر/);
+  assert.doesNotMatch(V.rowHtml({ ...j, cost: undefined }, ctxOf({ money: false })), /data-hj-cost/);
+  // Read only: «افتح», nothing that changes the job.
+  const ro = V.rowHtml(JOBS[6], ctxOf({ work: false }));
+  assert.match(ro, /data-hj-open="g">افتح</);
+  assert.doesNotMatch(ro, /data-hj-act/);
+  assert.match(V.rowHtml(JOBS[6], ctxOf()), /data-hj-act="ok"[^>]*>سليم ✓<.*data-hj-act="bad"[^>]*>فيه مشكلة</s);
+  assert.match(V.rowHtml(JOBS[2], ctxOf()), /data-hj-act="back"[^>]*>استلمناها</);
+  assert.match(V.rowHtml(JOBS[3], { ...ctxOf(), wa: '2010', house: HOUSES[1] }), /data-hj-wa="remind">فكّرهم</);
+  assert.match(V.rowHtml(job('x', 'n', { house: { at: new Date().toISOString() } }), { ...ctxOf(), today: H.cairoDay(new Date().toISOString()) }), /النهارده /);
+  assert.match(V.rowHtml(JOBS[3], ctxOf()), /الأحد ٢٢ نوفمبر/);
+  assert.match(V.rowHtml(job('x', 'n'), ctxOf()), /من غير معاد/);
+}));
+
+test('a place\'s header: its record as pills (on time coloured, days on average, made again, what we owe), its WhatsApp; empty ones left out', () => view('ar', (V) => {
+  const [nour, amal] = H.groupJobs(JOBS, HOUSES);
+  const a = V.groupHtml(nour, ctxOf());
+  assert.match(a, /مطبعة النور/);
+  assert.match(a, /طباعة DTF وملابس<\/bdi>، ٤ شغلانات برة/);
+  assert.match(a, /na-tag hj-tag green"[^>]*data-hj-ontime>في المعاد ٩١٪</);
+  assert.match(a, /data-hj-avg>متوسط ٢٫٤ يوم</);
+  assert.match(a, /data-hj-owed>ليه علينا .*٣٬٤٥٠/);
+  assert.doesNotMatch(a, /data-hj-redos/, 'none made again');
+  assert.match(a, /href="https:\/\/wa\.me\/201001112222"[^>]*data-hj-house-wa>واتساب</);
+  assert.match(a, /<span>التكلفة<\/span>/, 'the cost column');
+  const b = V.groupHtml(amal, ctxOf({ money: false }));
+  assert.match(b, /amber"[^>]*data-hj-ontime>في المعاد ٧٢٪/);
+  assert.match(b, /data-hj-redos>أعاد ٢ من ٣٠ الشهر ده</);
+  assert.doesNotMatch(b, /data-hj-owed|التكلفة|data-hj-cost/, 'no amounts: no cost column, no owed');
+  const bare = V.groupHtml({ house: { ...HOUSES[2], out: 1 }, jobs: [JOBS[5]] }, ctxOf());
+  assert.doesNotMatch(bare, /data-hj-ontime|data-hj-avg|data-hj-house-wa/);
+  assert.match(bare, /شغلانة واحدة برة/);
+  // (Under a day on average: in words, never «متوسط ٠ يوم».)
+  assert.match(V.groupHtml({ house: { ...HOUSES[2], avgDays: 0 }, jobs: [JOBS[5]] }, ctxOf()), /data-hj-avg>متوسط أقل من يوم</);
+  assert.match(V.groupHtml({ house: { ...HOUSES[2], avgDays: 1 }, jobs: [JOBS[5]] }, ctxOf()), /data-hj-avg>متوسط يوم</);
+}));
+
+test('tiles and chips: the counts in Arabic digits, «مستني عينة» only when a job waits for one', () => view('ar', (V) => {
+  const c = H.countsOf(JOBS);
+  const tiles = V.tilesHtml(c);
+  assert.match(tiles, /data-hj-tile="out"><b>٧<\/b><span>شغلانة برة عند المطابع والورش/);
+  assert.match(tiles, /hj-tile red hot" data-hj-chip="late" data-hj-tile="late"><b>٢</);
+  assert.match(tiles, /لسه ما أكدوش الاستلام/);
+  const chips = V.chipsHtml(c, 'late');
+  assert.match(chips, /na-chip on" data-hj-chip="late" aria-pressed="true">متأخر <span class="hj-n">\(٢\)/);
+  assert.match(chips, /مستني عينة <span class="hj-n">\(١\)/);
+  assert.doesNotMatch(V.chipsHtml({ ...c, sample: 0 }, 'all'), /data-hj-chip="sample"/);
+}));
+
+const LOG = [
+  { at: '2026-11-22T09:40:00Z', by: 'أحمد', kind: 'sent', channel: 'whatsapp', files: ['PNG للطباعة', 'صورة المعاينة'], due: '2026-11-28', needsSample: true },
+  { at: '2026-11-22T10:05:00Z', by: 'أحمد', kind: 'step', step: 'received' },
+  { at: '2026-11-23T10:05:00Z', by: 'owner', kind: 'samplePhoto', n: 1 },
+  { at: '2026-11-23T11:05:00Z', by: 'أحمد', kind: 'sampleBad', n: 1, text: 'اللون باهت' },
+  { at: '2026-11-24T11:05:00Z', by: 'أحمد', kind: 'due', due: '2026-11-28', was: '2026-11-27' },
+  { at: '2026-11-25T11:05:00Z', by: 'أحمد', kind: 'note', text: 'الفيلم خلص <باقي> الكبس' },
+];
+test('the job: the top card (late in red), its story in Cairo time with who did it, the steps to come, the sample, the money, the buttons', () => view('ar', (V) => {
+  const j = job('a', 'nour', { orderNumber: 'POD-1048', pieces: 12, late: 2, deliverBy: '2026-12-03', waitsSample: true, cost: { amount: 680, priced: true },
+    house: { step: 'received', due: '2026-11-28', needsSample: true, samples: [{ n: 1, at: '2026-11-23T10:05:00Z', by: 'owner' }], sample: { ok: false, n: 1, note: 'اللون باهت' }, log: LOG } });
+  const html = V.jobHtml(j, { ...ctxOf(), house: HOUSES[1], blob: () => '' });
+  assert.match(html, /<h2 id="hj-h"><bdi dir="auto">تيشيرت، أسود، M، ١٢ قطعة</);
+  assert.match(html, /hj-card hj-top late/);
+  assert.match(html, /class="hj-red" data-hj-due>السبت ٢٨ نوفمبر \(متأخر يومين\)/);
+  assert.match(html, /data-hj-order>⁦POD-1048⁩، <bdi dir="auto">منى علي<\/bdi>، لازم يوصل الخميس ٣ ديسمبر/);
+  assert.match(html, /اتبعتت لـمطبعة النور على واتساب \(PNG للطباعة \+ صورة المعاينة\)، معادها السبت ٢٨ نوفمبر، ومحتاجة عينة الأول/);
+  assert.match(html, /<small>الأحد ٢٢ نوفمبر ١١:٤٠ ص، أحمد<\/small>/, 'Cairo time (UTC+2 in winter)');
+  assert.match(html, /أكدوا الاستلام/);
+  assert.match(html, /المعاد بقى السبت ٢٨ نوفمبر \(كان الجمعة ٢٧ نوفمبر\)/);
+  assert.match(html, /ملاحظة: &quot;الفيلم خلص &lt;باقي&gt; الكبس&quot;/);
+  assert.match(html, /class="now" data-hj-log="note"/, 'the latest line is "now"');
+  assert.match(html, /data-hj-future="working"><span>شغالين عليها<.*data-hj-future="checked"><span>اتفحصت</s);
+  assert.match(html, /<h3>عينة من مطبعة النور<\/h3>/);
+  assert.match(html, /data-hj-photo="\/api\/admin\/items\/a\/house-sample\/1"/);
+  assert.match(html, /data-hj-verdict="bad">العينة فيها مشكلة: اللون باهت/);
+  assert.match(html, /data-hj-tell>قولّهم على واتساب</);
+  assert.match(html, /type="file" accept="image\/\*" data-hj-file/);
+  assert.match(html, /data-hj-needs checked/);
+  assert.match(html, /التكلفة \(من قائمة أسعارهم\)<\/dt><dd data-hj-money><b>.*٦٨٠/);
+  assert.match(html, /data-hj-wa="ask">اسألهم على واتساب \(رسالة جاهزة\)</);
+  assert.match(html, /data-hj="due">غيّر المعاد</);
+  assert.match(html, /data-hj="note">اكتب ملاحظة</);
+  assert.match(html, /btn btn-primary hj-next hj-wide" data-hj-step="working">شغالين عليها</);
+  assert.match(html, /data-hj-step="ready">جاهزة<.*data-hj-step="back">استلمناها</s);
+  // A photo not checked yet: fine / a problem.
+  const wait = V.jobHtml({ ...j, house: { ...j.house, sample: null } }, { ...ctxOf(), house: HOUSES[1] });
+  assert.match(wait, /data-hj="sampleOk">العينة تمام ✓<.*data-hj="sampleBad">العينة فيها مشكلة</s);
+  assert.match(wait, /data-hj-verdict="wait"/);
+  // Read only (Finance): the story and the money, no buttons, no upload, no switch.
+  const ro = V.jobHtml(j, { ...ctxOf({ work: false }), house: HOUSES[1] });
+  for (const re of [/data-hj-step=/, /data-hj="(due|note|ok|bad|sampleOk|sampleBad)"/, /data-hj-file/, /data-hj-needs/, /data-hj-wa=/]) assert.doesNotMatch(ro, re);
+  assert.match(ro, /للقراءة بس/);
+  assert.match(ro, /data-hj-money-card/);
+  // No amounts: no money card.
+  assert.doesNotMatch(V.jobHtml({ ...j, cost: undefined }, { ...ctxOf({ money: false }), house: HOUSES[1] }), /data-hj-money-card|الفلوس/);
+  // Back with us: fine / a problem, a note; no steps, no agreed day to change.
+  const back = V.jobHtml(JOBS[6], { ...ctxOf(), house: HOUSES[1] });
+  assert.match(back, /data-hj="ok">سليم ✓<.*data-hj="bad">فيه مشكلة</s);
+  assert.doesNotMatch(back, /data-hj-step=|data-hj="due"/);
+  // No sample needed and no photos: only the switch (off), for those who work on it.
+  const plainJob = V.jobHtml(JOBS[5], { ...ctxOf(), house: HOUSES[0] });
+  assert.match(plainJob, /hj-card slim" data-hj-sample>/);
+  assert.match(plainJob, /data-hj-needs>/);
+  assert.doesNotMatch(V.jobHtml(JOBS[5], { ...ctxOf({ work: false }), house: HOUSES[0] }), /data-hj-sample/);
+  // No WhatsApp number: said instead of the button.
+  assert.match(V.jobHtml(JOBS[5], { ...ctxOf(), house: HOUSES[2] }), /مفيش رقم واتساب متسجل لـمطبعة فاضية/);
+}));
+
+test('the whole screen in English: the same parts, English words', () => view('en', (V) => {
+  const html = V.groupHtml(H.groupJobs(JOBS, HOUSES)[0], ctxOf()) + V.jobHtml(JOBS[0], { ...ctxOf(), house: HOUSES[1] }) + V.tilesHtml(H.countsOf(JOBS)) + V.chipsHtml(H.countsOf(JOBS), 'all');
+  assert.match(html, /On time 91%/);
+  assert.match(html, /2.4 days on average/);
+  assert.match(html, /Ask them on WhatsApp/);
+  assert.match(html, /jobs out at printers &amp; workshops/);
+  assert.doesNotMatch(html, /supplier/i);
+  assert.match(html, /We collected it|They have it/);
+}));
+
+// ---------- The words ----------
+test('the words: both languages for every key, the same {placeholders}, Egyptian Arabic, never «مورد» / "supplier", «محل» or "·"', () => {
+  const keys = Object.keys(WORDS);
+  assert.ok(keys.length > 100, keys.length);
+  for (const k of keys) {
+    const [en, ar] = WORDS[k];
+    assert.ok(k.startsWith('hj.'), k);
+    assert.ok(en && ar, k);
+    const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+    assert.strictEqual(ph(en), ph(ar), `${k}: the same placeholders`);
+    assert.doesNotMatch(ar, /مورد|محل|المتجر|صاحب الموقع|·/, `${k}: ${ar}`);
+    assert.doesNotMatch(en, /supplier|owner|\bstore\b|\bshop\b/i, `${k}: ${en}`);
+    assert.doesNotMatch(ar, /[0-9]/, `${k}: Arabic digits in Arabic`);
+  }
+  // Every hj.* key the module uses is there.
+  const src = read('js/admin-house-jobs.js');
+  const used = new Set([...src.matchAll(/'(hj\.[\w.]+)'/g)].map((m) => m[1]).filter((k) => !k.endsWith('.')));
+  for (const k of used) assert.ok(WORDS[k] || ['one', 'two', 'few', 'many'].every((f) => WORDS[`${k}.${f}`]), `${k} is missing`);
+  for (const base of ['hj.pieces', 'hj.late', 'hj.left', 'hj.out', 'hj.avg']) for (const f of ['one', 'two', 'few', 'many']) assert.ok(WORDS[`${base}.${f}`], `${base}.${f}`);
+  for (const k of ['sent', 'received', 'working', 'ready', 'back', 'sample']) assert.ok(WORDS[`hj.st.${k}`], k);
+  // The words the module borrows exist in the page's own files.
+  for (const k of ['sh.close', 'me.emergencyName', 'ord.bySystem', 'qty.copies.many']) assert.ok(ALL[k], k);
+});

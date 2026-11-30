@@ -1,6 +1,839 @@
-/* «عند الموردين» (placeholder: the screen is being built). */
+/*
+ * Admin → «عند المطابع والورش» / "At printers & workshops" (#tab-housejobs; Management's approved design, 30 Nov 2026).
+ * Every job that went out from us to a printing house or a workshop: where it has got to, its agreed day, and whether
+ * it is late. Our team moves each job by hand after talking to the place (sent → they have it → being made → ready →
+ * back with us, then checked).
+ *
+ *  - The board: five count tiles (out, late, not confirmed, ready to collect, back and waiting for the check), the
+ *    chips (with «مستني عينة» when any job waits for its sample) and a search box; the jobs grouped by printer or
+ *    workshop (the one with a late job first, as the server sorts the jobs), each with its record (on time, days on
+ *    average, made again this month, what we owe it: amounts only for those who see them) and its WhatsApp. A row: the
+ *    design, the item, the order and the customer, how many, the five-step bar with its pill (red where the agreed day
+ *    has passed), the day it was sent, the agreed day, the cost (amounts only) and one action: a ready WhatsApp message
+ *    (remind them / ask them), «استلمناها», or «سليم ✓» / «فيه مشكلة» once it is back with us.
+ *  - The job (a row clicked): in the dashboard's shared side panel (.na-panel), over the board on a computer and full
+ *    screen on a phone: who has it, the agreed day and how late, the order; «اللي حصل» (its story in Cairo time, who did
+ *    what, the steps still to come in grey); the sample (photos read with the sign-in and opened large in the dashboard's
+ *    viewer, add one with the camera, fine / a problem, «محتاج عينة» on or off); the money (amounts only); the steps by
+ *    hand, the agreed day, a note, and the ready WhatsApp message. Only those with `production` change anything; the
+ *    rest read it.
+ *  - The menu's badge (#hj-count, in the page): the late jobs.
+ *
+ * Words: Management's (30 Nov): a printing house or workshop is «المطبعة / الورشة» (one in general: «المطبعة أو
+ * الورشة»; a given one by its own name), never «المورد» / "supplier" (sellers of blanks and materials only).
+ *
+ * admin.js calls init({ api, ask, toast, can, access, go, refresh }) once, show({ auto }) when the tab opens and every
+ * 15 s while it is open (count() while another screen is open: the badge), onLang(isOpen) on a language switch and
+ * reset() on signing out. The server side: src/app.js («عند الموردين»): GET /api/admin/house-jobs and the
+ * /api/admin/items/:itemId/house-* routes (test/house-jobs.test.js). The pure helpers at the top need no page; the
+ * views need POD only (test/admin-house-jobs.test.js).
+ */
 window.AdminHouseJobs = (() => {
   'use strict';
-  const noop = () => {};
-  return { init: noop, show: async () => {}, count: async () => {}, onLang: noop, reset: noop };
+
+  // ==================== Pure helpers (no page, no POD) ====================
+  const STEPS = ['sent', 'received', 'working', 'ready', 'back'];
+  const CHIPS = ['all', 'late', 'sent', 'working', 'ready', 'back', 'sample'];
+  /** Arabic-Indic and Persian digits as 0-9. */
+  const latin = (s) => String(s == null ? '' : s)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+  const houseOf = (j) => (j && j.house) || {};
+  const isBack = (j) => houseOf(j).state === 'back';
+  /** Where the job is: one of STEPS ('back' once it is back with us). */
+  const stepOf = (j) => (isBack(j) ? 'back' : STEPS.includes(houseOf(j).step) && houseOf(j).step !== 'back' ? houseOf(j).step : 'sent');
+  const stepIndex = (j) => STEPS.indexOf(stepOf(j));
+  const isLate = (j) => !isBack(j) && Number(j && j.late) > 0;
+  /** Does a chip show this job? */
+  function chipHas(j, chip) {
+    const st = stepOf(j);
+    switch (chip) {
+      case 'late': return isLate(j);
+      case 'sent': return st === 'sent';
+      case 'working': return st === 'received' || st === 'working';
+      case 'ready': return st === 'ready';
+      case 'back': return st === 'back';
+      case 'sample': return Boolean(j && j.waitsSample) && !isBack(j);
+      default: return true;
+    }
+  }
+  /** How many jobs each chip shows (and the tiles: out = all). */
+  function countsOf(jobs) {
+    const c = Object.fromEntries(CHIPS.map((k) => [k, 0]));
+    for (const j of jobs || []) for (const k of CHIPS) if (chipHas(j, k)) c[k] += 1;
+    return c;
+  }
+  /** Text as searched: lower case, Latin digits, Arabic letter forms folded, no tatweel or marks. */
+  const fold = (s) => latin(s).toLowerCase()
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ').trim();
+  /** What a job is found by: its order number (with and without "POD-"), the place, the customer, the product. */
+  function haystack(j) {
+    const name = (j && j.productName) || {};
+    const n = String((j && j.orderNumber) || '');
+    return fold([n, n.replace(/^POD-/i, ''), houseOf(j).houseName, j && j.customer, typeof name === 'object' ? [name.en, name.ar].join(' ') : name].join(' | '));
+  }
+  /** The jobs a chip and a search show, in the server's order. */
+  function filterJobs(jobs, chip = 'all', query = '') {
+    const q = fold(query).replace(/^#/, '');
+    const words = q ? q.split(' ').filter(Boolean) : [];
+    return (jobs || []).filter((j) => chipHas(j, CHIPS.includes(chip) ? chip : 'all') && words.every((w) => haystack(j).includes(w)));
+  }
+  /**
+   * The jobs by printer or workshop: [{ house, jobs }], in the order their first job comes (the server puts the late
+   * ones first), a place with nothing listed left out. A job whose place is no longer in the list keeps its own name.
+   */
+  function groupJobs(jobs, houses) {
+    const byId = new Map((houses || []).map((h) => [h.id, h]));
+    const groups = new Map();
+    for (const j of jobs || []) {
+      const h = houseOf(j);
+      const id = h.houseId || `name:${h.houseName || ''}`;
+      if (!groups.has(id)) groups.set(id, { house: byId.get(h.houseId) || { id, name: h.houseName || '', whatsapp: null, out: 0, onTime: null, avgDays: null, redosMonth: 0, sentMonth: 0 }, jobs: [] });
+      groups.get(id).jobs.push(j);
+    }
+    return [...groups.values()];
+  }
+  /** The five-step bar: 'done' up to where the job is, 'late' on the next one when the agreed day has passed, else 'todo'. */
+  function barOf(j) {
+    const at = stepIndex(j);
+    return STEPS.map((s, i) => (i <= at ? 'done' : i === at + 1 && isLate(j) ? 'late' : 'todo'));
+  }
+  /** The pill's state: late first, then back, ready, waiting for the sample, or the step itself. */
+  function stateOf(j) {
+    const st = stepOf(j);
+    if (st === 'back') return 'back';
+    if (isLate(j)) return 'late';
+    if (st === 'ready') return 'ready';
+    if (j && j.waitsSample && st !== 'sent') return 'sample';
+    return st;
+  }
+  const TONE = { late: 'red', sent: 'amber', sample: 'amber', received: 'grey', working: 'grey', ready: 'blue', back: 'green' };
+  /** Whole days from one calendar day to another (YYYY-MM-DD). */
+  const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
+  /** Days left until the agreed day (0 = today), or null (no day, passed, ready or back). */
+  function leftDays(j, today) {
+    const h = houseOf(j);
+    if (!h.due || !today || isBack(j) || stepOf(j) === 'ready' || isLate(j)) return null;
+    const d = daysBetween(today, h.due);
+    return d >= 0 ? d : null;
+  }
+  /** A row's one action: 'check' (back: fine / a problem), 'collect', 'ask' (late), 'remind' (not confirmed) or 'open'. */
+  function rowAction(j, { work = false, wa = false } = {}) {
+    const st = stepOf(j);
+    if (!work) return 'open';
+    if (st === 'back') return 'check';
+    if (st === 'ready') return 'collect';
+    if (isLate(j)) return wa ? 'ask' : 'open';
+    if (st === 'sent') return wa ? 'remind' : 'open';
+    return 'open';
+  }
+  /** The steps that can still be marked by hand: the later ones while it is out ('back' = «استلمناها»). */
+  function nextSteps(j) {
+    if (isBack(j)) return [];
+    return STEPS.slice(stepIndex(j) + 1);
+  }
+  /** The steps still to come, for the story's grey lines ('checked' after back). */
+  function futureSteps(j) {
+    if (isBack(j)) return ['checked'];
+    return [...STEPS.slice(stepIndex(j) + 1), 'checked'].filter((s) => s !== 'sent');
+  }
+  /** A step marked by hand that the server refuses while a needed sample isn't fine yet. */
+  const needsSampleFirst = (j, step) => Boolean(j && j.waitsSample && ['working', 'ready', 'back'].includes(step));
+  /** The colour of the "on time" pill: green from 85%, amber from 60%, red below; '' when there's no record. */
+  const onTimeTone = (p) => (p == null || !Number.isFinite(Number(p)) ? '' : p >= 85 ? 'green' : p >= 60 ? 'amber' : 'red');
+  /** wa.me with the text already typed ('' without a number). */
+  const waLink = (digits, text) => {
+    const d = latin(digits).replace(/\D/g, '');
+    return d ? `https://wa.me/${d}${text ? `?text=${encodeURIComponent(String(text))}` : ''}` : '';
+  };
+  /** Which form a counted word takes ('one', 'two', 'few' 3–10, 'many' 11 and up and fractions). */
+  const pluralForm = (n) => (n === 1 ? 'one' : n === 2 ? 'two' : Number.isInteger(n) && n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many');
+  /** The calendar day of a moment in Cairo (YYYY-MM-DD). */
+  function cairoDay(iso) {
+    const d = new Date(iso);
+    if (!iso || Number.isNaN(d.getTime())) return '';
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); } catch (e) { return d.toISOString().slice(0, 10); }
+  }
+  /** A calendar day in words: "Saturday 28 November" / «السبت ٢٨ نوفمبر». */
+  function dayText(ymd, lang = 'ar') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd || ''))) return '';
+    try {
+      return new Date(`${ymd}T12:00:00Z`).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace('،', '');
+    } catch (e) { return ymd; }
+  }
+  /** The time of a moment in Cairo: "10:15" / «١٠:١٥ ص». */
+  function timeText(iso, lang = 'ar') {
+    const d = new Date(iso);
+    if (!iso || Number.isNaN(d.getTime())) return '';
+    try { return d.toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }
+  }
+  /** A moment in Cairo time with its day: «الأحد ٢٢ نوفمبر ١١:٤٠ ص» / "Sunday 22 November 11:40". */
+  const whenText = (iso, lang = 'ar') => [dayText(cairoDay(iso), lang), timeText(iso, lang)].filter(Boolean).join(' ');
+  const helpers = { STEPS, CHIPS, latin, stepOf, stepIndex, isLate, chipHas, countsOf, fold, filterJobs, groupJobs, barOf, stateOf, TONE, daysBetween, leftDays, rowAction, nextSteps, futureSteps, needsSampleFirst, onTimeTone, waLink, pluralForm, cairoDay, dayText, timeText, whenText };
+
+  // ==================== Words and pieces of the page (POD, no DOM) ====================
+  const P = () => window.POD;
+  const t = (k, p) => P().t(k, p);
+  const esc = (s) => P().esc(s == null ? '' : s);
+  const SEP = () => P().sep();
+  const num = (n) => P().num(n);
+  const lang = () => P().lang;
+  const plural = (base, n, params) => t(`${base}.${pluralForm(n)}`, { ...params, n: num(n) });
+  /** The order as the rest of the dashboard writes it ("POD-1048"), kept in its own direction inside the other one. */
+  const orderRef = (n) => (n ? `⁦${n}⁩` : '');
+  /** The item in words: its product, colour and size (one line of them), as the dashboard writes an item elsewhere. */
+  function itemWords(j) {
+    const one = !(Array.isArray(j.quantities) && j.quantities.filter((l) => l && Number(l.qty) > 0).length > 1);
+    return [P().tr(j.productName), one && j.color ? P().tr(j.color.name) : '', one && j.size ? P().tr(j.size.label) : ''].filter(Boolean).join(SEP());
+  }
+  /** How many: «قطعة واحدة / قطعتين / ٣ قطع / ١٢ قطعة»; packs in copies («٢٠٠ نسخة»), as the dashboard counts them. */
+  function qtyWords(j) {
+    const lines = Array.isArray(j.quantities) ? j.quantities.filter((l) => l && Number(l.qty) > 0) : [];
+    const copies = P().packCopies ? P().packCopies(lines) : null;
+    if (copies != null && P().plural) return P().plural(P().packWord ? P().packWord(lines) : 'qty.copies', copies);
+    return plural('hj.pieces', Math.max(1, Number(j.pieces) || 1));
+  }
+  const lateWords = (n) => plural('hj.late', n);
+  const leftWords = (d) => (d === 0 ? t('hj.left.zero') : plural('hj.left', d));
+  /** The pill's words: «متأخر يومين», «شغالين عليها، باقي يومين», «جاهز للاستلام»… */
+  function stateWords(j, today) {
+    const s = stateOf(j);
+    if (s === 'late') return lateWords(Number(j.late));
+    const words = t(`hj.st.${s}`);
+    const left = s === 'received' || s === 'working' ? leftDays(j, today) : null;
+    return left == null ? words : t('hj.withLeft', { state: words, left: leftWords(left) });
+  }
+  const pill = (tone, text, attrs = '') => `<span class="na-tag hj-tag ${tone}"${attrs}>${esc(text)}</span>`;
+  /** The day it was sent: «النهارده ١٠:١٥ ص» today, else its day «الأحد ٢٢ نوفمبر». */
+  function sentWords(iso, today) {
+    if (!iso) return '';
+    return cairoDay(iso) === today ? t('hj.todayAt', { time: timeText(iso, lang()) }) : dayText(cairoDay(iso), lang());
+  }
+  const placeName = (j, house) => (house && house.name) || houseOf(j).houseName || '';
+  /** A ready WhatsApp message to the printer or workshop (by its own name): 'ask', 'remind' or 'sampleBad'. */
+  function waText(kind, j, house, extra = {}) {
+    const h = houseOf(j);
+    const base = { house: placeName(j, house), n: orderRef(j.orderNumber), item: itemWords(j), qty: qtyWords(j), date: dayText(cairoDay(h.at), lang()), due: dayText(h.due, lang()) };
+    if (kind === 'sampleBad') return t('hj.waMsg.sampleBad', { ...base, why: extra.why || (h.sample && h.sample.note) || '' });
+    return t(`hj.waMsg.${kind === 'remind' ? 'remind' : 'ask'}${h.due ? '' : 'NoDue'}`, base);
+  }
+  /** Who did it ("owner" is the emergency sign-in's id). */
+  const whoName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by === 'system' ? t('ord.bySystem') : String(by));
+  const money = (n) => P().money(Math.round((Number(n) || 0) * 100) / 100);
+
+  const ICONS = {
+    box: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+    x: '<path d="M18 6L6 18M6 6l12 12"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  };
+  const I = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+
+  /** The five-step bar. */
+  function barHtml(j) {
+    const bar = barOf(j);
+    const at = stepIndex(j);
+    return `<span class="hj-bar" role="img" aria-label="${esc(t('hj.barAria', { n: num(at + 1), step: t(`hj.step.${STEPS[at]}`) }))}">${bar.map((s) => `<i class="${s}"></i>`).join('')}</span>`;
+  }
+  function statePill(j, today) {
+    const s = stateOf(j);
+    return pill(TONE[s], stateWords(j, today), ` data-hj-state="${s}"`);
+  }
+  function tilesHtml(c) {
+    const tiles = [['out', 'all', c.all, ''], ['late', 'late', c.late, 'red'], ['sent', 'sent', c.sent, 'amber'], ['ready', 'ready', c.ready, 'blue'], ['back', 'back', c.back, 'green']];
+    return tiles.map(([k, chip, n, tone]) => `<button type="button" class="hj-tile${tone ? ` ${tone}` : ''}${k === 'late' && n ? ' hot' : ''}" data-hj-chip="${chip}" data-hj-tile="${k}"><b>${esc(num(n))}</b><span>${esc(t(`hj.tile.${k}`))}</span></button>`).join('');
+  }
+  function chipsHtml(c, on) {
+    return CHIPS.filter((k) => k !== 'sample' || c.sample > 0)
+      .map((k) => `<button type="button" class="na-chip${on === k ? ' on' : ''}" data-hj-chip="${k}" aria-pressed="${on === k}">${esc(t(`hj.chip.${k}`))}${k === 'all' ? '' : ` <span class="hj-n">(${esc(num(c[k]))})</span>`}</button>`).join('');
+  }
+  /** One job's row. ctx: { today, work (production), money (show the cost column), wa (the place's number), house }. */
+  function rowHtml(j, ctx = {}) {
+    const h = houseOf(j);
+    const late = isLate(j);
+    const act = rowAction(j, { work: ctx.work, wa: Boolean(ctx.wa) });
+    const id = esc(j.itemId);
+    let action;
+    if (act === 'check') action = `<button type="button" class="btn btn-sm" data-hj-act="ok" data-hj-id="${id}">${esc(t('hj.a.ok'))}</button><button type="button" class="btn btn-sm" data-hj-act="bad" data-hj-id="${id}">${esc(t('hj.a.bad'))}</button>`;
+    else if (act === 'collect') action = `<button type="button" class="btn btn-sm btn-primary" data-hj-act="back" data-hj-id="${id}">${esc(t('hj.a.collected'))}</button>`;
+    else if (act === 'ask' || act === 'remind') action = `<a class="btn btn-sm hj-wa" href="${esc(waLink(ctx.wa, waText(act, j, ctx.house)))}" target="_blank" rel="noopener" data-hj-wa="${act}">${esc(t(`hj.a.${act}`))}</a>`;
+    else action = `<button type="button" class="btn btn-sm" data-hj-open="${id}">${esc(t('hj.a.open'))}</button>`;
+    const cost = ctx.money ? `<span class="hj-c hj-cost" data-hj-cost><small class="hj-lbl">${esc(t('hj.col.cost'))}</small>${j.cost && j.cost.priced !== false ? esc(money(j.cost.amount)) : `<span class="muted">${esc(t('hj.noPrice'))}</span>`}</span>` : '';
+    const who = [t('hj.order', { n: orderRef(j.orderNumber) }), j.customer || ''].filter(Boolean);
+    return `<div class="hj-row${late ? ' is-late' : ''}${ctx.open ? ' is-open' : ''}" data-hj-row="${id}" data-hj-at="${stepOf(j)}">
+      <span class="hj-c hj-job">
+        <span class="hj-thumb">${j.preview ? `<img src="${esc(j.preview)}" alt="" loading="lazy">` : I('box')}</span>
+        <span class="hj-what"><button type="button" class="hj-name" data-hj-open="${id}"><bdi dir="auto">${esc(itemWords(j))}</bdi></button>
+        <small class="hj-ord">${who.map((w, i) => (i ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</small></span>
+      </span>
+      <span class="hj-c hj-qty">${esc(qtyWords(j))}</span>
+      <span class="hj-c hj-step">${barHtml(j)}${statePill(j, ctx.today)}</span>
+      <span class="hj-c hj-sent"><small class="hj-lbl">${esc(t('hj.col.sent'))}</small>${esc(sentWords(h.at, ctx.today))}</span>
+      <span class="hj-c hj-due${late ? ' late' : ''}"><small class="hj-lbl">${esc(t('hj.col.due'))}</small>${h.due ? esc(dayText(h.due, lang())) : `<span class="muted">${esc(t('hj.noDue'))}</span>`}</span>
+      ${cost}
+      <span class="hj-c hj-act">${action}</span>
+    </div>`;
+  }
+  /** A printer's or workshop's card: its header (record, WhatsApp) and its jobs. ctx: rowHtml's, plus { open }. */
+  function groupHtml(g, ctx = {}) {
+    const h = g.house;
+    const tone = onTimeTone(h.onTime);
+    const pills = [
+      tone ? pill(tone, t('hj.onTime', { p: num(h.onTime) }), ` title="${esc(t('hj.onTimeHint'))}" data-hj-ontime`) : '',
+      // (Under a day: said in words; «متوسط ٠ يوم» read as a dot.)
+      h.avgDays != null ? pill('grey', Number(h.avgDays) < 1 ? t('hj.avgUnder') : plural('hj.avg', Number(h.avgDays)), ' data-hj-avg') : '',
+      Number(h.redosMonth) > 0 ? pill('red', t('hj.redos', { r: num(h.redosMonth), s: num(Math.max(h.sentMonth || 0, h.redosMonth)) }), ' data-hj-redos') : '',
+      Number(h.owed) > 0 ? pill('amber', t('hj.owed', { amount: money(h.owed) }), ' data-hj-owed') : '',
+    ].filter(Boolean).join('');
+    const wa = h.whatsapp ? `<a class="btn btn-sm hj-wa" href="${esc(waLink(h.whatsapp))}" target="_blank" rel="noopener" data-hj-house-wa>${esc(t('hj.wa'))}</a>` : '';
+    const out = Number(h.out) || g.jobs.length;
+    const head = `<div class="hj-ghead">
+        <h2 class="hj-gname"><bdi dir="auto">${esc(h.name)}</bdi></h2>
+        <span class="hj-gmeta">${h.notes ? `<bdi dir="auto" class="hj-gnotes">${esc(h.notes)}</bdi>${esc(SEP())}` : ''}${esc(plural('hj.out', out))}</span>
+        <span class="hj-gpills">${pills}${wa}</span>
+      </div>`;
+    const cols = `<div class="hj-row hj-cols" aria-hidden="true"><span>${esc(t('hj.col.job'))}</span><span>${esc(t('hj.col.qty'))}</span><span>${esc(t('hj.col.step'))}</span><span>${esc(t('hj.col.sent'))}</span><span>${esc(t('hj.col.due'))}</span>${ctx.money ? `<span>${esc(t('hj.col.cost'))}</span>` : ''}<span></span></div>`;
+    const rows = g.jobs.map((j) => rowHtml(j, { ...ctx, wa: h.whatsapp, house: h, open: ctx.open === j.itemId })).join('');
+    return `<section class="hj-group${ctx.money ? ' with-cost' : ''}" data-hj-house="${esc(h.id)}">${head}<div class="hj-rows">${cols}${rows}</div></section>`;
+  }
+
+  /** One line of the job's story. */
+  function logWords(l, j, house) {
+    const name = placeName(j, house);
+    switch (l.kind) {
+      case 'sent': case 'resent': {
+        let s = t(`hj.log.${l.kind}`, { house: name, channel: t(`hj.ch.${l.channel === 'email' ? 'email' : 'whatsapp'}`) });
+        if (Array.isArray(l.files) && l.files.length) s = t('hj.log.files', { text: s, files: l.files.join(lang() === 'ar' ? ' + ' : ' + ') });
+        if (l.due) s = t('hj.log.withDue', { text: s, day: dayText(l.due, lang()) });
+        if (l.needsSample) s = t('hj.log.withSample', { text: s });
+        return s;
+      }
+      case 'step': return t(`hj.log.step.${STEPS.includes(l.step) && l.step !== 'sent' ? l.step : 'received'}`, { house: name });
+      case 'due': return l.was ? t('hj.log.dueWas', { day: dayText(l.due, lang()), was: dayText(l.was, lang()) }) : t('hj.log.due', { day: dayText(l.due, lang()) });
+      case 'needsSample': return t(l.on ? 'hj.log.sampleOn' : 'hj.log.sampleOff');
+      case 'note': return t('hj.log.note', { text: l.text || '' });
+      case 'samplePhoto': return t('hj.log.samplePhoto');
+      case 'sampleOk': return t('hj.log.sampleOk');
+      case 'sampleBad': return t('hj.log.sampleBad', { text: l.text || '' });
+      default: return '';
+    }
+  }
+  /**
+   * The open job: its head and cards, the same markup over the board and on a phone. ctx: { today, work, money (show the
+   * money card), house (its record), blob(url) (a sample photo already read, as a local picture, or '') }.
+   */
+  function jobHtml(j, ctx = {}) {
+    const h = houseOf(j);
+    const late = isLate(j);
+    const back = isBack(j);
+    const L = lang();
+    const house = ctx.house || null;
+    const name = placeName(j, house);
+    const wa = house && house.whatsapp;
+    // The top card: who has it, the agreed day (late in red), the order.
+    const due = h.due ? (late ? t('hj.dueLate', { day: dayText(h.due, L), late: lateWords(Number(j.late)) }) : dayText(h.due, L)) : t('hj.noDue');
+    const order = [orderRef(j.orderNumber), j.customer || '', j.deliverBy ? t('hj.mustArrive', { day: dayText(j.deliverBy, L) }) : ''].filter(Boolean);
+    const top = `<section class="hj-card hj-top${late ? ' late' : ''}" data-hj-top><dl class="hj-spec">
+        <dt>${esc(t('hj.d.house'))}</dt><dd><b><bdi dir="auto">${esc(name)}</bdi></b></dd>
+        <dt>${esc(t('hj.d.due'))}</dt><dd class="${late ? 'hj-red' : ''}" data-hj-due>${h.due ? esc(due) : `<span class="muted">${esc(due)}</span>`}</dd>
+        <dt>${esc(t('hj.d.order'))}</dt><dd data-hj-order>${order.map((w, i) => (i === 1 ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</dd>
+      </dl></section>`;
+    // «اللي حصل»: the story, oldest first; the steps still to come in grey.
+    const log = (h.log || []).filter((l) => logWords(l, j, house));
+    const lines = log.map((l, i) => `<li class="${i === log.length - 1 && !back ? 'now' : 'done'}" data-hj-log="${esc(l.kind)}"><span dir="auto">${esc(logWords(l, j, house))}</span><small>${esc(t('hj.log.meta', { when: whenText(l.at, L), who: whoName(l.by) }))}</small></li>`).join('');
+    const future = futureSteps(j).map((s) => `<li class="todo" data-hj-future="${s}"><span>${esc(t(`hj.future.${s}`))}</span></li>`).join('');
+    const story = `<section class="hj-card" data-hj-story><h3>${esc(t('hj.happened'))}</h3><ol class="hj-tl">${lines}${future}</ol></section>`;
+    // The sample: shown when one is needed or there are photos; otherwise only the switch (for those who work on it).
+    const samples = h.samples || [];
+    const blob = typeof ctx.blob === 'function' ? ctx.blob : () => '';
+    let sample = '';
+    if (h.needsSample || samples.length || (ctx.work && !back)) {
+      const urls = samples.map((x) => `/api/admin/items/${encodeURIComponent(j.itemId)}/house-sample/${x.n}`);
+      const got = urls.map((u) => blob(u));
+      const all = urls.length && got.every(Boolean) ? ` data-zoom-open="${esc(JSON.stringify(got))}"` : '';
+      const pics = samples.length ? `<div class="hj-pics" data-hj-photos>${urls.map((u, k) => `<button type="button" class="hj-pic" data-hj-photo="${esc(u)}" data-zoom-at="${k}" data-zoom-title="${esc(t('hj.sample.title', { house: name }))}" aria-label="${esc(t('hj.sample.photoAria', { n: num(k + 1) }))}"${all}><img alt="" data-hj-src="${esc(u)}"${got[k] ? ` src="${esc(got[k])}"` : ''}></button>`).join('')}</div>` : (h.needsSample ? `<p class="muted hj-nosample">${esc(t('hj.sample.none'))}</p>` : '');
+      const v = h.sample;
+      const verdict = !samples.length ? ''
+        : !v ? `<p class="na-note warn" data-hj-verdict="wait">${esc(t('hj.sample.waitCheck'))}</p>`
+          : v.ok ? `<p class="na-note ok" data-hj-verdict="ok">${esc(t('hj.sample.wasOk', { who: whoName(v.by), when: whenText(v.at, L) }))}</p>`
+            : `<p class="na-note bad" data-hj-verdict="bad">${esc(t('hj.sample.wasBad', { text: v.note || '' }))}</p>${wa ? `<a class="btn btn-whatsapp hj-tell" href="${esc(waLink(wa, waText('sampleBad', j, house)))}" target="_blank" rel="noopener" data-hj-tell>${esc(t('hj.sample.tell'))}</a>` : ''}`;
+      const acts = ctx.work && !back ? `<div class="hj-sacts">
+          <label class="btn hj-add" data-hj-add><input type="file" accept="image/*" data-hj-file hidden>${I('camera')}<span>${esc(t('hj.sample.add'))}</span></label>
+          ${samples.length && !v ? `<button type="button" class="btn" data-hj="sampleOk">${esc(t('hj.sample.ok'))}</button><button type="button" class="btn" data-hj="sampleBad">${esc(t('hj.sample.bad'))}</button>` : ''}
+        </div>
+        <label class="hj-switch"><input type="checkbox" data-hj-needs${h.needsSample ? ' checked' : ''}><span><b>${esc(t('hj.sample.needs'))}</b><small>${esc(t('hj.sample.needsHint'))}</small></span></label>` : '';
+      const full = h.needsSample || samples.length;
+      sample = `<section class="hj-card${full ? '' : ' slim'}" data-hj-sample>${full ? `<h3>${esc(t('hj.sample.title', { house: name }))}</h3>` : ''}${pics}${verdict}${acts}</section>`;
+    }
+    // The money (amounts only).
+    let cash = '';
+    if (ctx.money) {
+      const c = j.cost;
+      const line = !c ? `<p class="muted">${esc(t('hj.money.none'))}</p>`
+        : c.priced === false ? `<dl class="hj-spec"><dt>${esc(t('hj.money.costPlain'))}</dt><dd><span class="na-tag amber">${esc(t('hj.noPrice'))}</span></dd></dl><p class="muted small">${esc(t('hj.money.noPrice'))}</p>`
+          : `<dl class="hj-spec"><dt>${esc(t('hj.money.cost'))}</dt><dd data-hj-money><b>${esc(money(c.amount))}</b></dd></dl>`;
+      cash = `<section class="hj-card" data-hj-money-card><h3>${esc(t('hj.money'))}</h3>${line}</section>`;
+    }
+    // What can be done (production); everyone else reads it.
+    let acts;
+    if (ctx.work) {
+      const steps = nextSteps(j);
+      // (The next step: the main button, across; the later ones under it, smaller: the team may hear it skipped one.)
+      const stepBtn = (s, main) => `<button type="button" class="btn${main ? ' btn-primary hj-next hj-wide' : ''}" data-hj-step="${s}">${esc(t(s === 'back' ? 'hj.a.collected' : `hj.a.${s}`))}</button>`;
+      const stepBtns = steps.length ? `${stepBtn(steps[0], true)}${steps.length > 1 ? `<div class="hj-steps hj-wide" role="group" aria-label="${esc(t('hj.stepsAria'))}">${steps.slice(1).map((s) => stepBtn(s, false)).join('')}</div>` : ''}` : '';
+      const waKind = stepOf(j) === 'sent' && !late ? 'remind' : 'ask';
+      const waBtn = back ? '' : wa
+        ? `<a class="btn hj-wa hj-wide" href="${esc(waLink(wa, waText(waKind, j, house)))}" target="_blank" rel="noopener" data-hj-wa="${waKind}">${esc(t(waKind === 'remind' ? 'hj.a.waRemind' : 'hj.a.waAsk'))}</a>`
+        : `<p class="muted small hj-wide">${esc(t('hj.noWa', { house: name }))}</p>`;
+      const checks = back ? `<button type="button" class="btn btn-primary" data-hj="ok">${esc(t('hj.a.ok'))}</button><button type="button" class="btn" data-hj="bad">${esc(t('hj.a.bad'))}</button>` : '';
+      const refused = ctx.failed ? `<p class="hj-failed hj-wide" role="alert" data-hj-failed>${esc(ctx.failed)}</p>` : '';
+      acts = `<div class="hj-acts" data-hj-acts>${refused}${waBtn}
+          ${back ? '' : `<button type="button" class="btn" data-hj="due">${esc(t('hj.a.due'))}</button>`}<button type="button" class="btn${back ? ' hj-wide' : ''}" data-hj="note">${esc(t('hj.a.note'))}</button>
+          ${stepBtns}${checks}
+        </div>`;
+    } else {
+      acts = `<p class="muted small hj-ro">${esc(t('hj.readOnly'))}</p>`;
+    }
+    return `<header class="na-panel-head hj-head">
+        <div class="na-job-h"><h2 id="hj-h"><bdi dir="auto">${esc(t('hj.jobTitle', { item: itemWords(j), qty: qtyWords(j) }))}</bdi></h2></div>
+        <button type="button" class="btn btn-sm na-x" data-hj="close" aria-label="${esc(t('sh.close'))}" title="${esc(t('sh.close'))}">${I('x')}</button>
+        <p class="na-job-sub hj-sub">${barHtml(j)}${statePill(j, ctx.today)}</p>
+      </header>
+      <div class="na-panel-body hj-body">${top}${story}${sample}${cash}${acts}</div>`;
+  }
+  const views = { itemWords, qtyWords, lateWords, leftWords, stateWords, sentWords, waText, logWords, rowHtml, groupHtml, jobHtml, tilesHtml, chipsHtml };
+
+  // ==================== The page ====================
+  let o = null; // { api, ask, toast, can, access, go, refresh }
+  const S = {
+    data: null, // GET /api/admin/house-jobs
+    err: '',
+    chip: 'all',
+    q: '',
+    open: null, // the job shown (its item id)
+    failed: null, // { id, text }: what the server refused on the job shown, until the next action
+  };
+  let drawnSig = '';
+  let busy = false;
+  let asking = false;
+  let lateCount = 0;
+  const blobs = new Map(); // a sample photo's address -> the local picture read with the sign-in
+  const reading = new Set();
+
+  const $ = (id) => document.getElementById(id);
+  const root = () => $('tab-housejobs');
+  const panelEl = () => $('hj-panel');
+  const can = (perm) => Boolean(o && o.can && o.can(perm));
+  const work = () => can('production');
+  const pending = (e) => Boolean(window.AdminRoles && window.AdminRoles.isPendingError(e));
+  const toast = (m, type) => (o && o.toast ? o.toast(m, type) : P().toast(m, type));
+  const JSONH = () => ({ 'Content-Type': 'application/json', 'x-lang': P().lang });
+  const send = (url, body) => o.api(url, { method: 'POST', headers: JSONH(), body: JSON.stringify(body || {}) });
+  const enc = encodeURIComponent;
+  const jobs = () => (S.data && Array.isArray(S.data.jobs) ? S.data.jobs : []);
+  const houses = () => (S.data && Array.isArray(S.data.houses) ? S.data.houses : []);
+  const today = () => (S.data && S.data.today) || cairoDay(new Date().toISOString());
+  const byId = (id) => jobs().find((j) => j.itemId === id) || null;
+  const houseFor = (j) => houses().find((h) => h.id === houseOf(j).houseId) || null;
+  /** Amounts are shown only when the answer carries them (people without amounts never get them). */
+  const showMoney = () => jobs().some((j) => j.cost) || houses().some((h) => 'owed' in h);
+  const typingIn = (box) => {
+    const a = document.activeElement;
+    return Boolean(box && a && box.contains(a) && a.matches && a.matches('input[type="search"], input[type="text"], textarea'));
+  };
+
+  // ---------- The menu's badge: the late jobs ----------
+  function badge(n) {
+    if (n !== undefined) lateCount = Number.isInteger(n) && n > 0 ? n : 0;
+    const el = typeof document !== 'undefined' ? $('hj-count') : null;
+    if (!el || !window.POD) return;
+    el.hidden = !lateCount;
+    el.textContent = lateCount ? num(lateCount) : '';
+    el.title = lateCount ? t('hj.badgeTitle', { n: num(lateCount) }) : '';
+  }
+  async function count() {
+    if (!o || !can('orders.view')) return;
+    const r = await o.api('/api/admin/house-jobs');
+    badge(countsOf(r && r.jobs).late);
+  }
+
+  // ---------- Drawing ----------
+  const sig = () => JSON.stringify([P().lang, S.data, S.err, S.chip, S.q, S.open, S.failed, work()]);
+  function shellHtml() {
+    return `<div class="hj" data-hj-screen>
+      <p class="hj-lead">${esc(t('hj.lead'))}</p>
+      <div data-hj-err></div>
+      <div class="hj-tiles" role="group" aria-label="${esc(t('hj.tiles'))}" data-hj-tiles></div>
+      <div class="na-toolbar hj-toolbar">
+        <div class="na-chips" role="group" aria-label="${esc(t('hj.chips'))}" data-hj-chips></div>
+        <label class="na-find hj-find">${I('search')}<input type="search" data-hj-q placeholder="${esc(t('hj.find'))}" aria-label="${esc(t('hj.findAria'))}" autocomplete="off" dir="auto"></label>
+      </div>
+      <div class="hj-groups" data-hj-groups></div>
+      <p class="hj-legend muted small" data-hj-legend>${esc(t('hj.legend'))}</p>
+    </div>`;
+  }
+  function groupsHtml() {
+    if (!S.data) return S.err ? '' : `<p class="na-loading">${esc(t('hj.loading'))}</p>`;
+    if (!jobs().length) return `<div class="na-empty" data-hj-empty><b>${esc(t('hj.none'))}</b>${esc(t('hj.noneHint'))}</div>`;
+    const shown = filterJobs(jobs(), S.chip, S.q);
+    if (!shown.length) return `<div class="na-empty" data-hj-empty="filter"><b>${esc(t('hj.noneFound'))}</b>${esc(t('hj.noneFoundHint'))}</div>`;
+    const ctx = { today: today(), work: work(), money: showMoney(), open: S.open };
+    return groupJobs(shown, houses()).map((g) => groupHtml(g, ctx)).join('');
+  }
+  function drawBoard() {
+    const box = root();
+    if (!box) return;
+    if (!box.querySelector('[data-hj-screen]')) box.innerHTML = shellHtml();
+    const a = document.activeElement;
+    const key = a && box.contains(a) && a.dataset ? (a.dataset.hjChip ? `[data-hj-chip="${CSS.escape(a.dataset.hjChip)}"]${a.dataset.hjTile ? '[data-hj-tile]' : '.na-chip'}` : a.dataset.hjOpen ? `[data-hj-open="${CSS.escape(a.dataset.hjOpen)}"]${a.classList.contains('hj-name') ? '.hj-name' : '.btn'}` : '') : '';
+    const c = countsOf(jobs());
+    box.querySelector('[data-hj-err]').innerHTML = S.err ? `<p class="na-note bad" role="alert">${esc(S.err)}</p>` : '';
+    box.querySelector('[data-hj-tiles]').innerHTML = S.data && jobs().length ? tilesHtml(c) : '';
+    box.querySelector('[data-hj-chips]').innerHTML = S.data && jobs().length ? chipsHtml(c, S.chip) : '';
+    box.querySelector('.hj-toolbar').hidden = !(S.data && jobs().length);
+    box.querySelector('[data-hj-legend]').hidden = !(S.data && jobs().length);
+    const q = box.querySelector('[data-hj-q]');
+    if (q && q.value !== S.q && document.activeElement !== q) q.value = S.q;
+    box.querySelector('[data-hj-groups]').innerHTML = groupsHtml();
+    const back = key && box.querySelector(key);
+    if (back) back.focus({ preventScroll: true });
+  }
+  const ctxFor = (j) => ({ today: today(), work: work(), money: showMoney(), house: houseFor(j), blob: (u) => blobs.get(u) || '', failed: S.failed && S.failed.id === j.itemId ? S.failed.text : '' });
+  function paint(el, j, { fresh = false } = {}) {
+    const body = el.querySelector('.na-panel-body');
+    const y = body && !fresh && el.dataset.id === j.itemId ? body.scrollTop : 0;
+    const a = document.activeElement;
+    const focusKey = !fresh && a && el.contains(a) && a.dataset ? (a.dataset.hj ? `[data-hj="${a.dataset.hj}"]` : a.dataset.hjStep ? `[data-hj-step="${a.dataset.hjStep}"]` : a.matches('[data-hj-needs]') ? '[data-hj-needs]' : '') : '';
+    el.dataset.id = j.itemId;
+    el.innerHTML = jobHtml(j, ctxFor(j));
+    const nb = el.querySelector('.na-panel-body');
+    if (nb) nb.scrollTop = y;
+    const f = focusKey && el.querySelector(focusKey);
+    if (f) f.focus({ preventScroll: true });
+  }
+  function ensurePanel() {
+    let el = panelEl();
+    if (el) return el;
+    const sc = document.createElement('div');
+    sc.id = 'hj-panel-scrim';
+    sc.className = 'na-scrim na-panel-scrim';
+    sc.addEventListener('click', () => closeJob());
+    el = document.createElement('aside');
+    el.id = 'hj-panel';
+    el.className = 'na-panel hj-panel';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'hj-h');
+    el.addEventListener('click', caught(onClick));
+    el.addEventListener('change', caught(onChange));
+    document.body.append(sc, el);
+    document.body.classList.add('na-panel-open');
+    return el;
+  }
+  function removePanel() {
+    const el = panelEl();
+    const sc = $('hj-panel-scrim');
+    if (!el && !sc) return;
+    if (el) el.remove();
+    if (sc) sc.remove();
+    if (!$('na-panel') && !$('prb-panel')) document.body.classList.remove('na-panel-open');
+  }
+  function drawJob(opts = {}) {
+    const box = root();
+    if (S.open && S.data && !byId(S.open)) { S.open = null; S.failed = null; }
+    const j = S.open ? byId(S.open) : null;
+    if (!j || !box || box.hidden) { removePanel(); return; }
+    paint(ensurePanel(), j, opts);
+  }
+  function render(opts = {}) {
+    if (!root()) return;
+    drawBoard();
+    drawJob(opts);
+    drawnSig = sig();
+    loadPhotos();
+  }
+
+  // ---------- The sample photos (behind the sign-in: read with it, kept as local pictures) ----------
+  const token = () => { try { return sessionStorage.getItem('pod-admin-token') || ''; } catch (e) { return ''; } };
+  function fillZoom() {
+    document.querySelectorAll('#hj-panel [data-hj-photos]').forEach((group) => {
+      const btns = [...group.querySelectorAll('[data-hj-photo]')];
+      const got = btns.map((b) => blobs.get(b.dataset.hjPhoto));
+      if (!got.length || got.some((u) => !u)) return;
+      const json = JSON.stringify(got);
+      btns.forEach((b) => b.setAttribute('data-zoom-open', json));
+    });
+  }
+  async function loadPhotos() {
+    const imgs = [...document.querySelectorAll('#hj-panel img[data-hj-src]')];
+    await Promise.all(imgs.map(async (img) => {
+      const url = img.dataset.hjSrc;
+      if (blobs.has(url)) {
+        if (img.getAttribute('src') !== blobs.get(url)) img.src = blobs.get(url);
+        return;
+      }
+      if (reading.has(url)) return;
+      reading.add(url);
+      try {
+        const res = await fetch(url, { headers: { Authorization: `Bearer ${token()}` } });
+        if (res.ok) blobs.set(url, URL.createObjectURL(await res.blob()));
+      } catch (e) { /* shown with the next drawing */ } finally { reading.delete(url); }
+      if (blobs.has(url)) document.querySelectorAll('#hj-panel img[data-hj-src]').forEach((x) => { if (x.dataset.hjSrc === url) x.src = blobs.get(url); });
+    }));
+    fillZoom();
+  }
+
+  // ---------- Reading ----------
+  async function load() {
+    try {
+      S.data = await o.api('/api/admin/house-jobs');
+      S.err = '';
+      badge(countsOf(jobs()).late);
+    } catch (e) {
+      if (e.status === 401 || e.ownerOnly) throw e;
+      S.err = e.message || t('hj.loadFailed');
+    }
+  }
+
+  // ---------- Opening and closing a job ----------
+  function openJob(id) {
+    if (!byId(id)) return;
+    const again = S.open === id && Boolean(panelEl());
+    if (S.open !== id) S.failed = null;
+    S.open = id;
+    drawBoard();
+    drawJob({ fresh: !again });
+    drawnSig = sig();
+    loadPhotos();
+    if (!again) {
+      const x = panelEl() && panelEl().querySelector('[data-hj="close"]');
+      if (x) x.focus({ preventScroll: true });
+    }
+  }
+  function closeJob(refocus = true) {
+    const id = S.open;
+    S.open = null;
+    S.failed = null;
+    removePanel();
+    drawBoard();
+    drawnSig = sig();
+    const back = refocus && id && root() && root().querySelector(`.hj-name[data-hj-open="${CSS.escape(id)}"]`);
+    if (back) back.focus({ preventScroll: true });
+  }
+
+  // ---------- What the team does ----------
+  /**
+   * An action: `fn` talks to the server; then the list is read again and drawn, and only then `done` is said. What the
+   * server refused (e.g. «محتاجة عينة» first) is said in a toast and kept above the job's buttons until the next action.
+   */
+  async function act(fn, done, { id = S.open } = {}) {
+    if (busy) return;
+    busy = true;
+    S.failed = null;
+    let ok = false;
+    let failed = '';
+    try {
+      await fn();
+      ok = true;
+    } catch (e) {
+      if (e && e.status === 401) { busy = false; return; }
+      if (!pending(e)) failed = (e && e.message) || String(e);
+    }
+    try { await load(); } catch (e) { if (e && e.status === 401) { busy = false; return; } }
+    if (failed && id && S.open === id) S.failed = { id, text: failed };
+    render();
+    busy = false;
+    if (ok) toast(t(done));
+    else if (failed) toast(failed, 'error');
+  }
+  const itemUrl = (id, p) => `/api/admin/items/${enc(id)}/${p}`;
+  function markStep(j, step) {
+    if (!j || !work()) return;
+    if (step === 'back') return act(() => send(itemUrl(j.itemId, 'house-back'), {}), 'hj.done.back', { id: j.itemId });
+    return act(() => send(itemUrl(j.itemId, 'house-step'), { step }), `hj.done.${step}`, { id: j.itemId });
+  }
+  async function checkOk(j) {
+    if (!j || !work() || !isBack(j)) return;
+    await act(() => o.api(`/api/admin/items/${enc(j.itemId)}`, { method: 'PATCH', headers: JSONH(), body: JSON.stringify({ status: 'printed' }) }), 'hj.done.checked', { id: j.itemId });
+  }
+  async function checkBad(j) {
+    if (!j || !work() || !isBack(j) || busy || asking) return;
+    asking = true;
+    let got;
+    try {
+      got = await o.ask({ title: t('hj.bad.title'), note: t('hj.bad.note'), fields: [{ key: 'why', label: t('hj.bad.label'), type: 'textarea', maxlength: 300 }], ok: t('hj.bad.ok'), check: (v) => (String(v.why || '').trim() ? '' : t('hj.bad.empty')) });
+    } finally { asking = false; }
+    if (!got) return;
+    await act(() => o.api(`/api/admin/items/${enc(j.itemId)}`, { method: 'PATCH', headers: JSONH(), body: JSON.stringify({ status: 'queued', redoReason: String(got.why).trim().slice(0, 300) }) }), 'hj.done.redo', { id: j.itemId });
+  }
+  /** The ask dialog's day field as the phone's own date picker (the dashboard's dialog has text fields only). */
+  function dressDueDialog(value) {
+    const dlg = [...document.querySelectorAll('dialog.ask-form[open]')].pop();
+    const input = dlg && dlg.querySelector('input[name="due"]');
+    if (!input) return;
+    dlg.id = 'hj-ask';
+    input.type = 'date';
+    input.dir = 'ltr';
+    input.value = value || '';
+    const d = (n) => cairoDay(new Date(Date.now() + n * 864e5).toISOString());
+    input.min = d(-30);
+    input.max = d(365);
+  }
+  const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v;
+  async function changeDue(j) {
+    if (!j || !work() || isBack(j) || busy || asking) return;
+    asking = true;
+    let got;
+    try {
+      const asked = o.ask({ title: t('hj.due.title', { house: placeName(j, houseFor(j)) }), note: t('hj.due.note'), fields: [{ key: 'due', label: t('hj.due.label'), type: 'text', dir: 'ltr', value: houseOf(j).due || '' }], ok: t('hj.due.ok'), check: (v) => (isDay(latin(v.due)) ? '' : t('hj.due.bad')) });
+      dressDueDialog(houseOf(j).due || today());
+      got = await asked;
+    } finally { asking = false; }
+    if (!got) return;
+    await act(() => send(itemUrl(j.itemId, 'house-plan'), { due: latin(got.due) }), 'hj.done.due', { id: j.itemId });
+  }
+  async function writeNote(j) {
+    if (!j || !work() || busy || asking) return;
+    asking = true;
+    let got;
+    try {
+      got = await o.ask({ title: t('hj.note.title'), fields: [{ key: 'text', label: t('hj.note.label'), type: 'textarea', maxlength: 500 }], ok: t('hj.note.ok'), check: (v) => (String(v.text || '').trim() ? '' : t('hj.note.empty')) });
+    } finally { asking = false; }
+    if (!got) return;
+    await act(() => send(itemUrl(j.itemId, 'house-note'), { text: String(got.text).trim() }), 'hj.done.note', { id: j.itemId });
+  }
+  async function sampleBad(j) {
+    if (!j || !work() || busy || asking) return;
+    asking = true;
+    let got;
+    try {
+      got = await o.ask({ title: t('hj.sample.whyTitle'), note: t('hj.sample.whyNote'), fields: [{ key: 'why', label: t('hj.sample.whyLabel'), type: 'textarea', maxlength: 300 }], ok: t('hj.sample.whyOk'), check: (v) => (String(v.why || '').trim() ? '' : t('hj.sample.whyEmpty')) });
+    } finally { asking = false; }
+    if (!got) return;
+    // (Saved; then the job shows the problem with «قولّهم على واتساب», the message already typed.)
+    await act(() => send(itemUrl(j.itemId, 'house-sample-check'), { ok: false, note: String(got.why).trim() }), 'hj.done.sampleBad', { id: j.itemId });
+    const tell = panelEl() && panelEl().querySelector('[data-hj-tell]');
+    if (tell) tell.focus({ preventScroll: false });
+  }
+  async function addPhoto(j, file) {
+    if (!j || !file || !work()) return;
+    toast(t('hj.sample.uploading'));
+    const type = /^image\/(jpeg|png|webp)$/.test(file.type) ? file.type : 'image/jpeg';
+    await act(() => o.api(itemUrl(j.itemId, 'house-sample'), { method: 'POST', headers: { 'Content-Type': type, 'x-lang': P().lang }, body: file }), 'hj.done.photo', { id: j.itemId });
+  }
+
+  // ---------- Events ----------
+  async function onClick(e) {
+    const chip = e.target.closest('[data-hj-chip]');
+    if (chip) {
+      S.chip = CHIPS.includes(chip.dataset.hjChip) ? chip.dataset.hjChip : 'all';
+      drawBoard();
+      drawnSig = sig();
+      return;
+    }
+    if (e.target.closest('a[href]')) return; // (WhatsApp: its own page)
+    const rowAct = e.target.closest('[data-hj-act]');
+    if (rowAct) {
+      const j = byId(rowAct.dataset.hjId);
+      const a = rowAct.dataset.hjAct;
+      if (a === 'ok') return checkOk(j);
+      if (a === 'bad') return checkBad(j);
+      if (a === 'back') return markStep(j, 'back');
+      return;
+    }
+    const open = e.target.closest('[data-hj-open]');
+    if (open) return openJob(open.dataset.hjOpen);
+    const b = e.target.closest('[data-hj], [data-hj-step]');
+    if (b) {
+      const j = S.open ? byId(S.open) : null;
+      if (b.dataset.hjStep) return markStep(j, b.dataset.hjStep);
+      const a = b.dataset.hj;
+      if (a === 'close') return closeJob();
+      if (a === 'due') return changeDue(j);
+      if (a === 'note') return writeNote(j);
+      if (a === 'ok') return checkOk(j);
+      if (a === 'bad') return checkBad(j);
+      if (a === 'sampleOk') return act(() => send(itemUrl(j.itemId, 'house-sample-check'), { ok: true }), 'hj.done.sampleOk', { id: j.itemId });
+      if (a === 'sampleBad') return sampleBad(j);
+      return;
+    }
+    // A click anywhere else on a row opens its job (not on the panel's own parts).
+    const row = e.target.closest('[data-hj-row]');
+    if (row && !e.target.closest('button, a, input, label')) return openJob(row.dataset.hjRow);
+  }
+  async function onChange(e) {
+    const j = S.open ? byId(S.open) : null;
+    if (e.target.matches('[data-hj-file]')) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      return addPhoto(j, file);
+    }
+    if (e.target.matches('[data-hj-needs]')) {
+      const on = e.target.checked;
+      return act(() => send(itemUrl(j.itemId, 'house-plan'), { needsSample: on }), on ? 'hj.done.needsOn' : 'hj.done.needsOff', { id: j.itemId });
+    }
+  }
+  function onInput(e) {
+    if (!e.target.matches || !e.target.matches('[data-hj-q]')) return;
+    S.q = e.target.value;
+    drawBoard();
+    drawnSig = sig();
+  }
+  const caught = (fn) => (e) => Promise.resolve(fn(e)).catch((err) => { if (err && err.status !== 401) toast(err.message || String(err), 'error'); });
+
+  function init(opts) {
+    o = opts || {};
+    const box = root();
+    if (box) {
+      box.addEventListener('click', caught(onClick));
+      box.addEventListener('input', onInput);
+      // Another screen opened: the job's panel closes with this one.
+      if (window.MutationObserver) {
+        new MutationObserver(() => { if (box.hidden && (S.open || panelEl())) { S.open = null; S.failed = null; removePanel(); } }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+      }
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !panelEl() || document.querySelector('dialog[open], .na-zoom')) return;
+      closeJob();
+    });
+  }
+  async function show({ auto = false } = {}) {
+    if (!o) return;
+    const box = root();
+    if (!box) return;
+    if (!can('orders.view')) { box.innerHTML = ''; removePanel(); return; }
+    // (A dialog or the large picture open, the search being typed in, an action under way: left as it is.)
+    if (auto && (busy || asking || document.querySelector('dialog[open], .na-zoom') || typingIn(box))) return;
+    if (!S.data && !S.err) drawBoard();
+    await load();
+    if (auto && sig() === drawnSig) return;
+    render();
+  }
+  return {
+    init,
+    show,
+    count,
+    onLang(isOpen) {
+      badge();
+      const box = root();
+      if (!isOpen || !box || (!S.data && !S.err)) return;
+      box.innerHTML = '';
+      render();
+    },
+    reset() {
+      Object.assign(S, { data: null, err: '', chip: 'all', q: '', open: null, failed: null });
+      drawnSig = '';
+      busy = false;
+      asking = false;
+      badge(0);
+      removePanel();
+      for (const u of blobs.values()) { try { URL.revokeObjectURL(u); } catch (e) { /* gone */ } }
+      blobs.clear();
+      if (root()) root().innerHTML = '';
+    },
+    helpers,
+    views,
+  };
 })();
