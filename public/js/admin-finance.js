@@ -1285,8 +1285,22 @@ window.AdminFinance = (() => {
     const dash = $('dash');
     if (dash) dash.classList.toggle('fin-inner', S.view !== 'list');
     if (!can('payables')) { box.innerHTML = ''; return; }
+    // A bill's «الصنف» being typed in when the tab is drawn again (the list read afresh after the bill before was
+    // saved): the cursor, its suggestions and the one marked stay as they were.
+    const a = document.activeElement;
+    const typing = S.view === 'bill' && a && box.contains(a) && a.matches && a.matches('[data-fin-bill] [data-l="text"]') ? Number(a.dataset.i) : null;
+    const sugWas = typing != null && sugBox(typing);
+    const sugOpen = Boolean(sugWas && !sugWas.hidden);
+    const markedWas = sugOpen && sugWas.querySelector('[role="option"][aria-selected="true"]');
+    const caret = typing != null ? a.selectionStart : null;
     box.innerHTML = S.view === 'account' ? accountHtml() : S.view === 'bill' ? billHtml() : listHtml();
     if (S.view === 'bill') billLive();
+    if (typing != null && itemBox(typing)) {
+      const again = itemBox(typing);
+      again.focus({ preventScroll: true });
+      try { if (caret != null) again.setSelectionRange(caret, caret); } catch (e) { /* not a text box */ }
+      if (sugOpen) drawSug(typing, markedWas ? markedWas.getAttribute('data-fin-sugpick') : null);
+    }
     drawn.parties = sigParties();
   }
   const sigParties = () => JSON.stringify([P().lang, S.view, S.err, S.view === 'account' ? S.account : S.parties, S.custom, S.period, isMgmt()]);
@@ -1870,20 +1884,28 @@ window.AdminFinance = (() => {
   const sugBox = (i) => root() && root().querySelector(`[data-fin-bill] [data-fin-sug="${i}"]`);
   const itemBox = (i) => root() && root().querySelector(`[data-fin-bill] [data-l="text"][data-i="${i}"]`);
   /** The suggestions under a line's «الصنف» as it is typed (a line with no material yet): the supplier's own first. */
-  function drawSug(i) {
+  function drawSug(i, keepId = null) {
     const box = sugBox(i);
     const input = itemBox(i);
     const l = S.bill && S.bill.lines[i];
     if (!box || !input) return;
     const list = l && !l.materialId ? matchMaterials(l.text, liveBillMats(), { partyId: S.bill.partyId, typing: true }) : [];
     if (!list.length) { hideSug(i); return; }
+    // (Drawn again while open, or after the form was: the one marked with the arrows stays marked.)
+    const marked = !box.hidden && box.querySelector('[role="option"][aria-selected="true"]');
+    const keep = marked ? marked.getAttribute('data-fin-sugpick') : keepId;
     box.innerHTML = list.map(({ m }, k) => {
       const price = listedPrice(m, S.bill.partyId);
       return `<div role="option" id="fin-sug-${i}-${k}" class="fin-sug-opt" data-fin-sugpick="${esc(m.id)}" data-i="${i}" aria-selected="false"><bdi>${esc(m.name)}</bdi> <span class="na-tag green">${esc(t('fin.b.fromStock'))}</span>${price != null ? ` <small>${esc(perUnit(price, m.unit))}</small>` : ''}</div>`;
     }).join('');
     box.hidden = false;
     input.setAttribute('aria-expanded', 'true');
-    input.removeAttribute('aria-activedescendant');
+    const again = keep && [...box.querySelectorAll('[role="option"]')].find((x) => x.getAttribute('data-fin-sugpick') === keep);
+    if (again) {
+      again.setAttribute('aria-selected', 'true');
+      again.classList.add('on');
+      input.setAttribute('aria-activedescendant', again.id);
+    } else input.removeAttribute('aria-activedescendant');
   }
   function hideSug(i) {
     const box = sugBox(i);
