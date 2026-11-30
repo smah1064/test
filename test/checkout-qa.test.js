@@ -25,6 +25,7 @@ function fakePod(strings, lang) {
     // (Made wording per order, as common.js: an engraved or CNC piece says "made". QA #4.)
     isMade: (x) => ['engrave', 'lasercut', 'cnc'].includes(typeof x === 'string' ? x : (x && x.process) || ''),
     tMade: (key, params, made) => (made && strings[key + '.make'] ? t(key + '.make', params) : t(key, params)),
+    tCod: (key, params) => t(key, params), // (the cash-on-delivery words whatever the site's switch says)
     tr: (v) => (v && typeof v === 'object' ? v[lang] || v.en || '' : v == null ? '' : String(v)),
     esc: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
     money: (n) => digits(`EGP ${n}`),

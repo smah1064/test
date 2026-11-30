@@ -34,7 +34,7 @@ test('POD.sep: the Arabic comma on Arabic pages, " · " on English ones', () => 
   const re = /const sep = \(\) => [^\n]+;/;
   assert.strictEqual(grab('js/common.js', re, 'sep', { lang: 'ar' })(), '، ');
   assert.strictEqual(grab('js/common.js', re, 'sep', { lang: 'en' })(), ' · ');
-  assert.match(read('js/common.js'), /t, tr, arabicDigits, latinDigits, sep,/);
+  assert.match(read('js/common.js'), /t, tCod, tr, arabicDigits, latinDigits, sep,/);
 });
 
 test('lines with numbers join their parts with the page\'s separator, not a fixed " · "', () => {
@@ -131,7 +131,7 @@ test('no "(s)" plurals; the counted texts come in all four forms', () => {
   assert.match(read('order.html'), /POD\.tMade\(`order\.meta\.\$\{POD\.pluralForm\(o\.items\.length\)\}`, \{ status:/);
   assert.match(read('order.html'), /POD\.plural\('track\.reorderPartial', reo\.added\)/);
   assert.match(read('js/account.js'), /POD\.plural\('track\.reorderPartial', r\.added\)/);
-  assert.match(read('js/admin.js'), /POD\.plural\('admin\.redraw\.kept', r\.failed\.length\)/);
+  assert.match(read('js/admin.js'), /POD\.plural\('admin\.redraw\.kept', failed\.length\)/);
 });
 
 // ---------- 4. The brand in the page title ----------
