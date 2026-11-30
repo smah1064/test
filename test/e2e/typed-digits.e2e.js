@@ -78,9 +78,9 @@ test('Arabic Activity log and Approvals: typed values keep their digits, the sho
 
     // Approvals.
     await goTab(page, 'approvals');
-    await page.waitForSelector('#ap-ap1 .ap-summary');
-    assert.strictEqual(await page.textContent('#ap-ap1 .ap-summary'), `كوبون جديد: ${F}2026${P} (١٥ مرة)`);
-    const dd = await page.$$eval('#ap-ap1 .ap-changes dd', (els) => els.map((e) => e.textContent));
+    await page.waitForSelector('#ap-ap1 .apv-sum');
+    assert.strictEqual(await page.textContent('#ap-ap1 .apv-sum'), `كوبون جديد: ${F}2026${P} (١٥ مرة)`);
+    const dd = await page.$$eval('#ap-ap1 .apv-dl dd', (els) => els.map((e) => e.textContent));
     assert.deepStrictEqual(dd, [`${F}2026${P}`, '١٥']);
     assert.deepStrictEqual(errors, []);
   } finally {

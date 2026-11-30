@@ -310,13 +310,17 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   await page.waitForFunction(() => /Sent to Management/.test(document.getElementById('exp-msg').textContent));
   assert.strictEqual(await page.inputValue('#exp-amount'), '');
   assert.strictEqual(await page.textContent('#ap-count'), '4');
-  // My requests: their own, with what happened; one still waiting can be cancelled.
-  await openTab(page, 'approvals', '.ap-item');
-  assert.deepStrictEqual(await page.$$eval('.ap-item', (els) => els.map((e) => e.dataset.ap)), ['ap1', 'ap3']);
-  assert.strictEqual(await page.locator('.ap-item [data-ap-act="approve"]').count(), 0, 'only owners approve');
+  // My requests: their own, with what happened; one still waiting can be withdrawn (asked in the page first).
+  await openTab(page, 'approvals', '.apv-card');
+  assert.deepStrictEqual(await page.$$eval('.apv-card', (els) => els.map((e) => e.dataset.ap)), ['ap1', 'ap3']);
+  assert.deepStrictEqual(await page.$$eval('#tab-approvals .na-chip', (els) => els.map((e) => e.textContent.trim())), ['Waiting1', 'Answered1', 'All']);
+  assert.strictEqual(await page.locator('.apv-card [data-ap-act="approve"]').count(), 0, 'only owners approve');
   await page.click('#ap-ap1 [data-ap-act="cancel"]');
-  await page.waitForSelector('#ap-ap1.ap-st-cancelled');
-  assert.match(await page.textContent('#ap-ap1'), /Request cancelled/);
+  assert.strictEqual(await page.textContent('dialog.cc-ask[open] h3'), 'Withdraw this request?');
+  await page.click('dialog.cc-ask[open] [data-cc-ask="ok"]');
+  await page.waitForSelector('#ap-ap1[data-ap-st="cancelled"]');
+  assert.match(await page.textContent('#ap-ap1'), /The request is withdrawn/);
+  assert.deepStrictEqual(log.filter((r) => r.m === 'DELETE' && /approvals/.test(r.p)).map((r) => r.p), ['/api/admin/approvals/ap1']);
   await shot(page, 'fin-my-requests-en-1366');
   assert.strictEqual(await page.isHidden('#ap-count'), true, 'nothing of theirs waits now');
   // Activity: their own (no person filter, no Who column).
@@ -365,23 +369,28 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
     assert.deepStrictEqual(tabs, ['today', 'queue', 'review', 'orders', 'problems', 'customers', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup']);
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'Approvals' : 'الموافقات');
     assert.strictEqual(await page.textContent('#ap-count'), lang === 'en' ? '3' : '٣');
-    await openTab(page, 'approvals', '.ap-item');
-    assert.deepStrictEqual(await page.$$eval('.ap-item', (els) => els.map((e) => e.dataset.ap)), ['ap5', 'ap2', 'ap1'], 'waiting, newest first');
+    await openTab(page, 'approvals', '.apv-card');
+    assert.deepStrictEqual(await page.$$eval('.apv-card', (els) => els.map((e) => e.dataset.ap)), ['ap5', 'ap2', 'ap1'], 'waiting, newest first');
     assert.match(await page.textContent('#ap-ap1'), lang === 'en' ? /Hala هالة.*Finance.*Mug: price 250 → 270 EGP.*Base price: 250 → 270/s : /Hala هالة.*الحسابات.*المج: السعر ٢٥٠ ← ٢٧٠/s);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: approvals`);
     await shot(page, `owner-approvals-${lang}-${width}`);
     if (lang === 'en' && width === 1366) {
       await page.click('#ap-ap1 [data-ap-act="approve"]');
-      await page.waitForSelector('#ap-ap1.ap-st-approved');
-      assert.match(await page.textContent('#ap-ap1 .ro-msg'), /Approved: the change is live now/);
+      await page.waitForSelector('#ap-ap1[data-ap-st="approved"]');
+      assert.match(await page.textContent('#ap-ap1 .apv-msg'), /Approved: the change is live now/);
       assert.strictEqual(await page.textContent('#ap-count'), '2');
       await page.click('#ap-ap2 [data-ap-act="approve"]');
-      await page.waitForSelector('#ap-ap2.ap-st-failed');
-      assert.match(await page.textContent('#ap-ap2'), /Approved, but it couldn’t be applied: Product not found/);
+      await page.waitForSelector('#ap-ap2[data-ap-st="failed"]');
+      assert.match(await page.textContent('#ap-ap2'), /Approved, but it could not be applied: Product not found/);
       await page.fill('#ap-note-ap5', 'Keep it for next Eid');
+      // (The note is one line; «ارفض» asks in the page before anything is sent.)
+      assert.strictEqual(await page.locator('#ap-note-ap5').evaluate((el) => el.tagName), 'INPUT');
       await page.click('#ap-ap5 [data-ap-act="reject"]');
-      await page.waitForSelector('#ap-ap5.ap-st-rejected');
-      assert.match(await page.textContent('#ap-ap5'), /Rejected by \u2068Nour نور\u2069, .*Note: \u2068?Keep it for next Eid/s);
+      assert.strictEqual(await page.textContent('dialog.cc-ask[open] h3'), 'Reject this request?');
+      assert.strictEqual(log.filter((r) => /reject/.test(r.p)).length, 0, 'nothing sent before the answer');
+      await page.click('dialog.cc-ask[open] [data-cc-ask="ok"]');
+      await page.waitForSelector('#ap-ap5[data-ap-st="rejected"]');
+      assert.match(await page.textContent('#ap-ap5'), /Rejected by \u2068Nour نور\u2069 · .*Management’s note: \u2068?Keep it for next Eid/s);
       // (The one that failed when approved is still to decide: approve again or refuse.)
       assert.strictEqual(await page.textContent('#ap-count'), '1');
       assert.strictEqual(await page.locator('#ap-ap2 [data-ap-act="approve"]').count(), 1);
@@ -391,7 +400,7 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
       await page.click('[data-ap-view="all"]');
       await page.waitForSelector('#ap-ap4');
       assert.match(await page.textContent('#ap-ap4'), /Why: \u2068?The product changed meanwhile/);
-      assert.match(await page.textContent('#ap-ap3'), /Approved by \u2068Nour نور\u2069, .*Note: \u2068?OK for Eid/s);
+      assert.match(await page.textContent('#ap-ap3'), /Approved by \u2068Nour نور\u2069 · .*Management’s note: \u2068?OK for Eid/s);
     }
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
