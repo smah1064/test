@@ -8,6 +8,8 @@
  *    style. One image per photo; used for every preview page.
  *  - redrawPage(): after an order, redraws one page so the child's head is
  *    painted naturally into the illustration (about 12-15 images per book).
+ *  - redrawCover(): the same for a front cover, which is a full-colour
+ *    painting in both kinds of book; what comes back is checked (coverReport).
  *
  * Off until GEMINI_API_KEY is set. GEMINI_IMAGE_MODEL picks the model and
  * GEMINI_API_BASE points the SDK at another endpoint (tests use a mock).
@@ -134,6 +136,7 @@ async function cartoonFace(photo, styleRef, kind) {
 /**
  * Redraws one book page: `page` already has the child's face roughly placed
  * (so the model knows where and who); the model repaints the head naturally.
+ * For the inside pages: a front cover goes to redrawCover (QA #101).
  */
 async function redrawPage(page, face, kind) {
   const prompt = kind === 'coloring'
@@ -152,4 +155,67 @@ async function redrawPage(page, face, kind) {
   return generate({ prompt, images: [page, face], aspectRatio: '1:1', imageSize: '2K', timeout: 180000 });
 }
 
-module.exports = { enabled, MODEL, callGemini, keyRejected, cartoonFace, redrawPage, CartoonError, STYLE_REFS: { story: path.join(__dirname, 'book-assets', 'space', 'cover.jpg'), coloring: path.join(__dirname, 'book-assets', 'dreams', 'astronaut.png') } };
+// A cover is painted in colour in both kinds of book (the colouring book's too: only its inside pages are line art).
+const COVER_STYLE = {
+  story: 'the same soft gouache style',
+  coloring: 'the same soft, hand-coloured picture book style',
+};
+// A cover that comes back must be big enough to print (short side, px), square, and still in colour.
+const COVER_MIN_PX = 1000;
+const COVER_SQUARE = [0.9, 1.1]; // width / height
+const COVER_COLOUR_KEPT = 0.5; // of the strongly coloured part of the cover that was sent
+
+/** How much of a picture is strongly coloured (0..1): pixels whose channels are 48 or more apart, at 128 x 128. */
+async function colourShare(img) {
+  const { data } = await sharp(img).flatten({ background: '#ffffff' }).toColourspace('srgb').removeAlpha().resize(128, 128, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
+  let n = 0;
+  for (let i = 0; i < data.length; i += 3) if (Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) >= 48) n++;
+  return n / (data.length / 3);
+}
+
+/**
+ * A cheap check of a repainted cover against the cover that was sent: { width, height, colour, sent, ok, why }.
+ * ok: it is a picture, at least COVER_MIN_PX on its short side, square (it is cropped to a square otherwise), and
+ * it kept at least half of the sent cover's strong colour (a cover turned grey or into line art keeps none; the
+ * book's own covers: 0.80 and 0.11 of the picture). It does not judge the likeness, or whether the layout was kept.
+ * why: 'unreadable' | 'small' | 'shape' | 'grey', '' when ok.
+ */
+async function coverReport(img, sent) {
+  let meta;
+  let colour;
+  try {
+    meta = await sharp(img).metadata();
+    colour = await colourShare(img);
+  } catch (e) {
+    return { width: 0, height: 0, colour: 0, sent: 0, ok: false, why: 'unreadable' };
+  }
+  const was = sent ? await colourShare(sent) : 0;
+  const round = (v) => Math.round(v * 1e3) / 1e3;
+  const shape = meta.width / meta.height;
+  const why = Math.min(meta.width, meta.height) < COVER_MIN_PX ? 'small'
+    : shape < COVER_SQUARE[0] || shape > COVER_SQUARE[1] ? 'shape'
+      : colour < Math.max(0.02, was * COVER_COLOUR_KEPT) ? 'grey' : '';
+  return { width: meta.width, height: meta.height, colour: round(colour), sent: round(was), ok: !why, why };
+}
+
+/**
+ * Repaints a book's front cover: `cover` already has the child's face roughly placed, `face` is the child's photo
+ * (the likeness and the colours). A cover is a full-colour painting whatever the book (QA #101: the colouring
+ * book's cover went out with the black-and-white page prompt, and whatever came back was used).
+ * Throws CartoonError 'badCover' when what comes back fails coverReport; the caller then keeps the cover it had.
+ */
+async function redrawCover(cover, face, kind) {
+  const prompt = [
+    'Image 1 is the front cover of a children\'s book: a full-colour painting. The child\'s face in it was pasted in from a photo and looks out of place.',
+    `Repaint only that child's head (face and hair) so it is painted naturally in exactly ${COVER_STYLE[kind] || COVER_STYLE.story}, colours and brushwork as the rest of the cover, looking like the child in image 2 (same face shape, skin tone, eyes, smile and hairstyle, and a hijab or glasses if they wear one).`,
+    'Keep the cover in full colour: do not turn it into a line drawing, a colouring page, grey or black and white.',
+    'Keep the composition, the pose, the clothes, the background, every other object and all the colours exactly the same, and keep the top quarter of the picture as it is: the book\'s title is printed there.',
+    'Do not add any text, letters or numbers.',
+  ].join(' ');
+  const out = await generate({ prompt, images: [cover, face], aspectRatio: '1:1', imageSize: '2K', timeout: 180000 });
+  const report = await coverReport(out, cover);
+  if (!report.ok) throw new CartoonError('badCover', `Image model: the cover came back ${report.why} (${report.width} x ${report.height}, colour ${report.colour} of ${report.sent})`);
+  return out;
+}
+
+module.exports = { enabled, MODEL, callGemini, keyRejected, cartoonFace, redrawPage, redrawCover, coverReport, CartoonError, STYLE_REFS: { story: path.join(__dirname, 'book-assets', 'space', 'cover.jpg'), coloring: path.join(__dirname, 'book-assets', 'dreams', 'astronaut.png') } };
