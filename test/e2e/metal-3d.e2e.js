@@ -69,6 +69,21 @@ function look(page) {
  * the frame path from metal-frame.js over the print area, in the finish colour, with its 4 holes (even-odd).
  */
 async function addFrame(page, shape) {
+  // (With the editor's metal module (docs/patches/metal-editor.patch) the frame follows the shape chosen with the
+  // product's «الشكل» chips, as a customer does it; a frame added by hand would be put back to the chosen shape.)
+  if (await page.evaluate(() => Boolean(window.POD_METAL_EDITOR))) {
+    // (The shape already chosen, round by default: nothing to press; on a phone the chips are in the product sheet.)
+    if (await page.evaluate((sh) => ((window.__editor.st.options || {}).shape || 'round') === sh, shape)) {
+      await page.waitForFunction(() => window.__editor.canvas.getObjects().some((o) => o.name === 'metal:frame'), null, { timeout: 15000 });
+      await page.waitForTimeout(800);
+      return;
+    }
+    const before = await page.evaluate(() => { const f = window.__editor.canvas.getObjects().find((o) => o.name === 'metal:frame'); return f ? JSON.stringify(f.path).length : 0; });
+    await page.click(`#prod-options [data-opt="shape"][data-choice="${shape}"]`);
+    if (shape !== 'round') await page.waitForFunction((b) => { const f = window.__editor.canvas.getObjects().find((o) => o.name === 'metal:frame'); return f && JSON.stringify(f.path).length !== b; }, before, { timeout: 15000 });
+    await page.waitForTimeout(800);
+    return;
+  }
   await page.addScriptTag({ url: '/js/metal-frame.js' });
   await page.evaluate((sh) => {
     const ed = window.__editor;

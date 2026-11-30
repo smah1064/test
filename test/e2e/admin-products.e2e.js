@@ -163,7 +163,9 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     assert.strictEqual(states.length, 6);
     assert.strictEqual(states[0], 'كل الحالات');
     assert.match(states[1], /^على الموقع \([٠-٩]+\)$/);
-    assert.strictEqual(states[2], 'موقوف مؤقتًا (٣)', 'the season pause and the two new products');
+    // (The metal calligraphy is a draft in the code, `status: 'hidden'`: paused here, and with no photo until its
+    // photo is made. Its counts go with it.)
+    assert.strictEqual(states[2], 'موقوف مؤقتًا (٤)', 'the season pause, the two new products and the metal calligraphy draft');
     assert.strictEqual(states[5], 'اتوقف بيعه (الأرشيف) (١)');
     assert.match(plain(await page.textContent('.pm-bar [data-pm-act="new"]')), /^منتج جديد$/);
     assert.strictEqual(await page.locator('#pm-root .pm-top, #pm-root #pm-cat, #pm-root .pm-chips').count(), 0, 'the old top card is gone');
@@ -198,7 +200,7 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     // "Needs a look": three chips with their counts.
     const needs = (await page.$$eval('#pm-miss button', (els) => els.map((e) => e.textContent))).map(plain);
     assert.strictEqual(plain(await page.textContent('#pm-miss b')), 'محتاجة نظرة:');
-    assert.deepStrictEqual(needs, ['من غير صورة٢', 'من غير تكاليف٦', 'مقاسات محتاجة مراجعة١']);
+    assert.deepStrictEqual(needs, ['من غير صورة٣', 'من غير تكاليف٦', 'مقاسات محتاجة مراجعة١']);
     await noKeys(page);
     assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
     await shot(page, 'list-owner-1366-ar');
@@ -239,7 +241,7 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     assert.strictEqual(await row(page, 'steel-tumbler').locator('[data-pm-act="copy"]').count(), 0);
     await shot(page, 'list-owner-1366-ar-needs');
     await page.click('#pm-miss [data-pm-need="photo"]');
-    assert.deepStrictEqual((await rowIds(page)).sort(), ['kids-cap', 'steel-tumbler']);
+    assert.deepStrictEqual((await rowIds(page)).sort(), ['kids-cap', 'metalcalligraphy', 'steel-tumbler']);
     await page.click('#pm-miss [data-pm-need="photo"]');
     assert.strictEqual((await rowIds(page)).length, 50, 'the chip again: off');
 
@@ -522,7 +524,7 @@ test('Catalogue, Arabic, 1366 px: its own view (no costs, locked prices, «اب�
   try {
     // The list: the same screen without costs; its own requests on one line and as a blue tag.
     assert.strictEqual(plain(await page.textContent('#pm-mine')), 'تعديلين مستنيين موافقة الإدارة.شوف طلباتي');
-    assert.deepStrictEqual((await page.$$eval('#pm-miss button', (els) => els.map((e) => e.textContent))).map(plain), ['من غير صورة٢', 'مقاسات محتاجة مراجعة١'], 'Catalogue never sees costs');
+    assert.deepStrictEqual((await page.$$eval('#pm-miss button', (els) => els.map((e) => e.textContent))).map(plain), ['من غير صورة٣', 'مقاسات محتاجة مراجعة١'], 'Catalogue never sees costs');
     assert.doesNotMatch(plain(await page.textContent('#tab-products')), /من غير تكاليف/);
     assert.ok((await row(page, 'kidstee').locator('.pm-pill-wait.blue').allTextContents()).map(plain).includes('تعديلك مستني الإدارة'));
     assert.deepStrictEqual((await row(page, 'tshirt').locator('.pm-row-acts > *').allTextContents()).map(plain), ['تعديل', 'إيقاف مؤقت', '⋯']);
@@ -619,7 +621,7 @@ test('English, 1366 px: Management and Catalogue read the same screens in Englis
       assert.strictEqual(plain(await page.textContent('#pm-count')), `Showing 50 of ${N.selling} products`);
       assert.strictEqual(plain(await page.textContent('#pm-more button')), `Show 50 more (${N.selling - 50} left)`);
       assert.strictEqual(plain(await page.textContent('#pm-miss b')), 'Needs a look:');
-      assert.deepStrictEqual((await page.$$eval('#pm-miss button', (els) => els.map((e) => e.textContent))).map(plain), mgmt ? ['No photo2', 'No costs6', 'Dimensions to check1'] : ['No photo2', 'Dimensions to check1']);
+      assert.deepStrictEqual((await page.$$eval('#pm-miss button', (els) => els.map((e) => e.textContent))).map(plain), mgmt ? ['No photo3', 'No costs6', 'Dimensions to check1'] : ['No photo3', 'Dimensions to check1']);
       assert.match(plain(await page.textContent('#pm-mine')), mgmt ? /^\d changes are waiting for your approval\.Open approvals$/ : /^\d changes are waiting for Management\.My requests$/);
       const tee = row(page, 'tshirt');
       assert.deepStrictEqual((await tee.locator('.pm-row-acts > *').allTextContents()).map(plain), ['Edit', 'Pause', '⋯']);
@@ -701,7 +703,7 @@ test('Arabic, 360 px phone: Management and Catalogue, the row as a card, chips t
       await shot(page, `list-${label}-360-ar-menu`);
       await page.keyboard.press('Escape');
       await page.click('#pm-miss [data-pm-need="photo"]');
-      assert.deepStrictEqual((await rowIds(page)).sort(), ['kids-cap', 'steel-tumbler']);
+      assert.deepStrictEqual((await rowIds(page)).sort(), ['kids-cap', 'metalcalligraphy', 'steel-tumbler']);
       assert.deepStrictEqual(await small(page), []);
       assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
       await shot(page, `list-${label}-360-ar-needs`);
