@@ -192,3 +192,37 @@ test('drawing a book again from the dashboard: the failed pages by the work team
   }
   assert.strictEqual(calls, 0);
 });
+
+// QA #101, point 5: the image service refuses its key while an ordered book is drawn. Nothing new is painted: the
+// dashboard read «خلص (١ من ١٢ صفحة)» (the preview's cover counted), and the customer was asked to approve a "new"
+// book in which nothing had changed.
+test('a redraw that paints nothing says "failed" and leaves the customer\'s approval alone', async () => {
+  const s = await shop({ cartoon: [OPEN], cover: [OPEN], cartoonAll: [{ max: 1e6, ms: DAY }], redrawAll: [{ max: 1e6, ms: DAY }] });
+  const owner = (await (await s.send('POST', '/api/admin/login', { password: 'secret' })).json()).token;
+  const d = await (await s.send('POST', '/api/books/space-hero/designs', { answers: ANSWERS, face: await photo('#d9a27e'), aiConsent: true })).json();
+  assert.ok(cover(s, d.id), 'the preview has its painted cover');
+  const before = s.db().designs[d.id].version;
+  // From here the service answers 403 to everything.
+  const real = mock.listeners('request')[0];
+  mock.removeAllListeners('request');
+  mock.on('request', (req, res) => { req.resume(); res.statusCode = 403; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: { code: 403, message: 'API key not valid', status: 'PERMISSION_DENIED' } })); });
+  try {
+    const proof = await (await s.send('GET', `/api/designs/${d.id}/proof`)).json();
+    const o = await s.send('POST', '/api/orders', { customer: CUSTOMER, designIds: [d.id], approvals: { [d.id]: { proofHash: proof.proofHash } } });
+    assert.strictEqual(o.status, 201, await o.clone().text());
+    const itemId = (await o.json()).items[0].id;
+    let item;
+    for (let i = 0; i < 200; i++) {
+      await new Promise((r) => setTimeout(r, 120));
+      item = (await (await s.send('GET', '/api/admin/orders', undefined, { Authorization: `Bearer ${owner}` })).json()).orders.flatMap((x) => x.items).find((it) => it.id === itemId);
+      if (item.redraw && ['done', 'failed'].includes(item.redraw.status)) break;
+    }
+    assert.strictEqual(item.redraw.status, 'failed', JSON.stringify(item.redraw));
+    assert.strictEqual(item.redraw.failed.length, 11, 'every page but the preview\'s cover stayed as the preview');
+    assert.notStrictEqual(item.status, 'awaiting_approval', 'nothing changed: nothing to approve again');
+    assert.strictEqual(s.db().designs[d.id].version, before, 'the book is the one that was approved');
+  } finally {
+    mock.removeAllListeners('request');
+    mock.on('request', real);
+  }
+});

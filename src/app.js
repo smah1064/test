@@ -3747,6 +3747,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             }
           }
           if (!ok) item.redraw.failed.push(i);
+          else item.redraw.drawn = (item.redraw.drawn || 0) + 1; // (painted by this redraw: the preview's cover isn't)
           item.redraw.claim = { pid: process.pid, at: Date.now() };
           item.redraw.done = pages.filter((p) => fs.existsSync(store.designFile(design.id, `redraw-${p}.jpg`))).length;
           fs.rmSync(store.designFile(design.id, 'book-print.pdf'), { force: true });
@@ -3760,12 +3761,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const preview = await (await books.renderPage(bookData(design), 0, 600)).png().toBuffer();
         if (item.redraw !== pass) continue; // (queued again meanwhile: drawn from the start, not dropped)
         store.writeDesignFile(design.id, 'book-preview.png', preview);
-        item.redraw.status = item.redraw.done ? 'done' : 'failed';
+        // Nothing painted by this redraw (the key refused, the service down): "failed", even with the preview's cover
+        // there. It read «خلص (١ من ١٢ صفحة)», and the customer was sent a "new proof" in which nothing had changed
+        // (QA #101).
+        const drawn = item.redraw.drawn || 0;
+        item.redraw.status = item.redraw.done && (drawn || !item.redraw.failed.length) ? 'done' : 'failed';
         delete item.redraw.claim;
         item.redraw.finishedAt = new Date().toISOString();
-        design.version = (design.version || 0) + 1;
+        if (drawn) design.version = (design.version || 0) + 1; // (the book the customer approved is unchanged otherwise)
         // The pages changed after the customer approved them: they approve the redrawn book before it is printed.
-        if (item.approval && item.redraw.done && !['printing', 'printed', 'shipped'].includes(item.status)) {
+        if (item.approval && drawn && !['printing', 'printed', 'shipped'].includes(item.status)) {
           item.status = 'awaiting_approval';
           item.history.push({ status: item.status, at: new Date().toISOString() });
           newProofLink(item);
