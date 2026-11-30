@@ -19,6 +19,9 @@
     { id: 'wedding', name: { en: 'Wedding', ar: 'فرح' } },
     { id: 'sports', name: { en: 'Sports', ar: 'رياضة' } },
     { id: 'nature', name: { en: 'Nature', ar: 'طبيعة' } },
+    // One-tone drawings made for laser engraving (owner, 29 Nov 2026, the CNC & Laser chat): the only stickers a product
+    // with `tools.stickers: 'engrave'` (the Ramadan lanterns) offers. See ENGRAVE below.
+    { id: 'engrave', name: { en: 'For engraving', ar: 'للحفر' } },
   ];
 
   const S = (id, cat, en, ar, body) => ({ id, cat, name: { en, ar }, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${body}</svg>` });
@@ -264,6 +267,32 @@
       '<path d="M22 40 L18 10 L40 26 Q50 22 60 26 L82 10 L78 40 Q86 56 78 72 Q66 90 50 90 Q34 90 22 72 Q14 56 22 40 Z" fill="#fd7e14"/>' +
       '<ellipse cx="38" cy="54" rx="5" ry="7" fill="#212529"/><ellipse cx="62" cy="54" rx="5" ry="7" fill="#212529"/><path d="M46 66 l4 4 4 -4z" fill="#f783ac"/>' +
       '<path d="M50 70 q-6 8 -12 4 M50 70 q6 8 12 4 M30 64 h-16 M30 68 l-14 4 M70 64 h16 M70 68 l14 4" stroke="#212529" stroke-width="2" fill="none" stroke-linecap="round"/>'),
+    // ---------- For engraving (one tone) ----------
+    // Laser engraving has one tone, so a sticker made of colours turns into a solid blob (a cat loses its eyes, a
+    // rainbow becomes one block). These are drawn in one colour from the start: solid shapes with their details cut
+    // out (fill-rule evenodd) or lines at least 5 units thick (about 1 mm at the size they open on a lantern plaque).
+    S('eng-crescent-star', 'engrave', 'Crescent and star', 'هلال ونجمة',
+      `<path d="M52 10 A40 40 0 1 0 84 74 A32 32 0 1 1 52 10 Z" fill="${INK}"/><path d="${STAR5}" transform="translate(62 20) scale(0.3)" fill="${INK}"/>`),
+    S('eng-crescent', 'engrave', 'Crescent', 'هلال',
+      `<path d="M58 6 A44 44 0 1 0 92 80 A36 36 0 1 1 58 6 Z" fill="${INK}"/>`),
+    S('eng-star8', 'engrave', 'Eight-point star', 'نجمة ثمانية',
+      `<g fill="none" stroke="${INK}" stroke-width="7" stroke-linejoin="round"><path d="M50.0 6.0 L62.9 18.9 L81.1 18.9 L81.1 37.1 L94.0 50.0 L81.1 62.9 L81.1 81.1 L62.9 81.1 L50.0 94.0 L37.1 81.1 L18.9 81.1 L18.9 62.9 L6.0 50.0 L18.9 37.1 L18.9 18.9 L37.1 18.9 Z"/><circle cx="50" cy="50" r="13"/></g>`),
+    S('eng-stars', 'engrave', 'Stars', 'نجوم',
+      `<g fill="${INK}"><path d="${STAR5}" transform="translate(4 30) scale(0.5)"/><path d="${STAR5}" transform="translate(58 8) scale(0.36)"/><path d="${STAR5}" transform="translate(64 62) scale(0.28)"/></g>`),
+    S('eng-lantern', 'engrave', 'Lantern', 'فانوس',
+      `<g fill="none" stroke="${INK}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><circle cx="50" cy="9" r="5"/><path d="M38 28 L50 15 L62 28 Z"/><path d="M34 28 H66"/>` +
+      `<path d="M36 28 L28 46 L28 68 L36 82 H64 L72 68 L72 46 L64 28"/><path d="M50 30 V80 M30 57 H70"/><path d="M38 82 L44 94 H56 L62 82"/></g>`),
+    S('eng-mosque', 'engrave', 'Mosque', 'جامع',
+      `<path fill="${INK}" fill-rule="evenodd" d="M50 6 Q56 13 50 19 Q44 13 50 6 Z M48.5 18 h3 v9 h-3 Z M26 60 Q26 34 50 26 Q74 34 74 60 Z M20 60 H80 V92 H20 Z M43 92 V76 Q43 68 50 66 Q57 68 57 76 V92 Z` +
+      ` M6 92 V40 L10 30 L14 40 V92 Z M86 92 V40 L90 30 L94 40 V92 Z"/>`),
+    S('eng-arch', 'engrave', 'Arch', 'قوس',
+      `<path d="M18 94 V50 Q18 22 50 8 Q82 22 82 50 V94" fill="none" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><path d="M30 94 V54 Q30 34 50 24 Q70 34 70 54 V94" fill="none" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`),
+    S('eng-heart', 'engrave', 'Heart', 'قلب',
+      `<path d="${HEART}" transform="translate(9 10) scale(0.82)" fill="none" stroke="${INK}" stroke-width="8.5" stroke-linejoin="round"/>`),
+    S('eng-divider', 'engrave', 'Divider', 'فاصل',
+      `<g fill="${INK}"><path d="M50 38 L62 50 L50 62 L38 50 Z"/><rect x="4" y="47" width="24" height="6" rx="3"/><rect x="72" y="47" width="24" height="6" rx="3"/><circle cx="33" cy="50" r="3.5"/><circle cx="67" cy="50" r="3.5"/></g>`),
+    S('eng-branch', 'engrave', 'Branch', 'غصن',
+      `<path d="M16 86 L82 20" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><g fill="${INK}"><ellipse cx="30.1" cy="62.8" rx="11" ry="5" transform="rotate(-85 30.1 62.8)"/><ellipse cx="39.2" cy="71.9" rx="11" ry="5" transform="rotate(-5 39.2 71.9)"/><ellipse cx="42.0" cy="51.0" rx="11" ry="5" transform="rotate(-85 42.0 51.0)"/><ellipse cx="51.0" cy="60.0" rx="11" ry="5" transform="rotate(-5 51.0 60.0)"/><ellipse cx="53.8" cy="39.1" rx="11" ry="5" transform="rotate(-85 53.8 39.1)"/><ellipse cx="62.9" cy="48.2" rx="11" ry="5" transform="rotate(-5 62.9 48.2)"/><ellipse cx="65.7" cy="27.2" rx="11" ry="5" transform="rotate(-85 65.7 27.2)"/><ellipse cx="74.8" cy="36.3" rx="11" ry="5" transform="rotate(-5 74.8 36.3)"/><ellipse cx="88.4" cy="13.6" rx="10" ry="5" transform="rotate(-45 88.4 13.6)"/></g>`),
   ];
 
   const urlCache = new Map();
@@ -283,5 +312,15 @@
     });
   }
 
-  window.POD_STICKERS = { CATEGORIES, STICKERS, thumbUrl, makeSticker };
+  /**
+   * The stickers a product offers. A product engraved in one tone (`tools.stickers: 'engrave'`, the Ramadan lanterns)
+   * gets only the one-tone drawings; every other product gets them all.
+   */
+  const engraveOnly = (product) => Boolean(product && product.tools && product.tools.stickers === 'engrave');
+  function forProduct(product) {
+    if (!engraveOnly(product)) return { categories: CATEGORIES, stickers: STICKERS };
+    return { categories: CATEGORIES.filter((c) => c.id === 'engrave'), stickers: STICKERS.filter((x) => x.cat === 'engrave') };
+  }
+
+  window.POD_STICKERS = { CATEGORIES, STICKERS, thumbUrl, makeSticker, forProduct, engraveOnly };
 })();
