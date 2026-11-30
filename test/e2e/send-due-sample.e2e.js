@@ -62,7 +62,7 @@ test('the send form asks for the agreed day and offers «محتاج عينة»; 
     await page.click('#login button[type=submit]');
     await page.waitForSelector('#tab-today:not([hidden]) .na-hello h1');
     // The menu has the new screen, under Production.
-    assert.strictEqual((await page.locator('#na-nav [data-tab="housejobs"]').innerText()).trim(), 'عند الموردين');
+    assert.strictEqual((await page.locator('#na-nav [data-tab="housejobs"]').innerText()).trim(), 'عند المطابع والورش');
     await page.click('[data-tab="queue"]');
     await page.waitForSelector(`[data-job-row="${item}"] [data-send-toggle]`);
     await page.click(`[data-job-row="${item}"] [data-send-toggle]`);
@@ -71,7 +71,7 @@ test('the send form asks for the agreed day and offers «محتاج عينة»; 
     // No day yet: the button waits, and says why.
     const go = page.locator(`#na-panel [data-send-go="${item}"]`);
     assert.ok(await go.isDisabled());
-    assert.match(await page.innerText('#na-panel [data-send-due-hint]'), /اختار اليوم اللي المورد اتفق/);
+    assert.match(await page.innerText('#na-panel [data-send-due-hint]'), /اختار اليوم اللي المطبعة أو الورشة اتفقت/);
     assert.strictEqual(await page.locator(`#na-panel [data-send-due="${item}"]`).inputValue(), '', 'never filled in by itself');
     assert.match(await page.innerText('#na-panel .send-sample'), /محتاج عينة/);
     assert.strictEqual(await page.locator(`#na-panel [data-send-sample="${item}"]`).isChecked(), false);

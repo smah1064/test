@@ -187,7 +187,7 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
   try {
     await goTab(page, 'houses');
     await page.waitForSelector('#house-list .na-empty');
-    assert.match(await page.innerText('#house-list'), /مفيش مطابع لسه/);
+    assert.match(await page.innerText('#house-list'), /مفيش مطابع أو ورش لسه/);
     assert.match(await page.innerText('#house-list'), /ضيف أول واحدة من زرار «إضافة مطبعة أو ورشة»/);
     assert.strictEqual(await page.isVisible('#house-form'), false, 'the form waits behind its button');
     // Email is not set up on the test server: Management reads what to do, and the setting names as a small line.
