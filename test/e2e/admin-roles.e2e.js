@@ -319,10 +319,11 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   assert.match(await page.textContent('#ap-ap1'), /Request cancelled/);
   await shot(page, 'fin-my-requests-en-1366');
   assert.strictEqual(await page.isHidden('#ap-count'), true, 'nothing of theirs waits now');
-  // Activity: their own (no person filter, no Who column).
-  await openTab(page, 'activity', '.act-table');
+  // Activity: their own (no person filter, no name on the rows).
+  await openTab(page, 'activity', '#act-list .act-row');
   assert.strictEqual(await page.locator('#act-who').count(), 0);
-  assert.deepStrictEqual(await page.$$eval('.act-table thead th', (th) => th.length), 3);
+  assert.strictEqual(await page.locator('#act-list .act-row').count(), 1);
+  assert.strictEqual(await page.locator('#act-list .al-who').count(), 0);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
@@ -462,21 +463,30 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
   }
 });
 
-test('Owner: Activity log (newest first, who, filters, CSV), Arabic and English', { timeout: 90000 }, async () => {
+test('Owner: Activity log (newest first, grouped by Cairo day, who, filters, CSV), Arabic and English', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
-    await openTab(page, 'activity', '.act-table');
+    await openTab(page, 'activity', '#act-list .act-row');
     assert.strictEqual(await page.locator('.act-row').count(), 4);
+    // (Days under their own heading: 19:00 UTC on the 24th is 21:00 in Cairo, still the 24th.)
+    assert.deepStrictEqual(await page.$$eval('#act-list .al-group', (els) => els.map((e) => [e.dataset.day, e.querySelectorAll('.act-row').length])), [['2026-11-25', 3], ['2026-11-24', 1]]);
+    assert.match(await page.textContent('#act-list .al-day'), lang === 'en' ? /Wednesday,? 25 November/ : /الأربعاء، ٢٥ نوفمبر/);
     const first = await page.textContent('.act-row:first-child');
-    // (11:00 UTC is 13:00 in Cairo.)
-    assert.match(first, lang === 'en' ? /25 Nov 2026, 13:00.*Mona منى.*Catalogue.*Sent for approval.*Approval/s : /٢٥ نوفمبر ٢٠٢٦.*١:٠٠.*Mona منى.*اتبعت للموافقة/s);
-    assert.match(await page.textContent('.act-row:nth-child(3)'), lang === 'en' ? /Emergency login/ : /دخول طوارئ/);
+    // (11:00 UTC is 13:00 in Cairo: the row says the time only, the day is in the heading.)
+    assert.match(first, lang === 'en' ? /13:00.*Mona منى.*Catalogue.*Sent for approval/s : /١:٠٠.*Mona منى.*اتبعت للموافقة/s);
+    assert.doesNotMatch(first, /Nov|نوفمبر/);
+    // The shared password's sign-in: Management with the emergency tag, once.
+    assert.match(await page.textContent('.act-row:nth-child(3)'), lang === 'en' ? /Management\s*Emergency sign-in/ : /الإدارة\s*دخول طوارئ/);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: activity`);
     await shot(page, `owner-activity-${lang}-${width}`);
     if (lang === 'en' && width === 1366) {
       await page.selectOption('#act-who', 'u-hala');
       await page.waitForFunction(() => document.querySelectorAll('.act-row').length === 1);
       assert.ok(log.some((r) => r.p === '/api/admin/activity' && /who=u-hala/.test(r.q)));
+      // (The date boxes show under «Choose days».)
+      assert.strictEqual(await page.isVisible('#act-from'), false);
+      await page.click('#act-days [data-act-days="custom"]');
+      await page.waitForSelector('#act-dates:not([hidden])');
       await page.fill('#act-from', '2026-11-25');
       await page.fill('#act-to', '2026-11-20');
       await page.dispatchEvent('#act-to', 'change');
@@ -488,16 +498,14 @@ test('Owner: Activity log (newest first, who, filters, CSV), Arabic and English'
       for (let i = 0; i < 50 && !log.some((r) => r.p === '/api/admin/activity' && /from=2026-11-25/.test(r.q) && /to=2026-11-25/.test(r.q)); i++) await page.waitForTimeout(100);
       assert.ok(log.some((r) => r.p === '/api/admin/activity' && /from=2026-11-25/.test(r.q) && /to=2026-11-25/.test(r.q)));
       await page.selectOption('#act-who', '');
-      await page.fill('#act-from', '');
-      await page.fill('#act-to', '');
-      await page.dispatchEvent('#act-to', 'change');
+      await page.click('#act-days [data-act-days="all"]');
       await page.waitForFunction(() => document.querySelectorAll('.act-row').length === 4);
       const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#act-csv')]);
       assert.match(dl.suggestedFilename(), /^activity-\d{4}-\d{2}-\d{2}\.csv$/);
       const csv = fs.readFileSync(await dl.path(), 'utf8');
       const lines = csv.replace(/^﻿/, '').trim().split('\r\n');
       assert.strictEqual(lines.length, 5);
-      assert.strictEqual(lines[0], 'When (Cairo),Time (UTC),Who,Roles,What,Result,HTTP,Method,Path,Approval,Emergency login');
+      assert.strictEqual(lines[0], 'When (Cairo),Time (UTC),Who,Roles,What,Result,HTTP,Method,Path,Approval,Emergency sign-in');
       assert.match(lines[1], /Mona منى,Catalogue,/);
       assert.match(lines[4], /"'=Expense 300 EGP, ""packaging""",Refused,403/, 'quoted, never a formula');
     }

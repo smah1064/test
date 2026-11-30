@@ -1,0 +1,61 @@
+/*
+ * Admin → Activity log in the new layout (the approved redesign, QA #67 stage 5: drawn by the UI/UX chat in
+ * docs/uiux/admin-redesign-2026-11-29/money/mod.css). The shared parts (.na-toolbar, .na-chips, .na-list / .na-row,
+ * .na-tag, .na-note, .na-empty) come from admin-shell.css; here only what this screen adds (public/js/admin-activity.js).
+ */
+body.na #dash[data-screen="activity"] > .page-head { margin-bottom: 2px; }
+#tab-activity { padding-bottom: 28px; }
+.al-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; line-height: 1.6; max-width: 100ch; text-wrap: pretty; }
+
+/* ---- the person, the days, the file ---- */
+.al-select { width: auto; min-width: 200px; max-width: 100%; height: 44px; min-height: 44px; padding-block: 0; font-size: 15px; border-radius: 12px; }
+.al-tools .na-chip { min-height: 44px; }
+.na-toolbar .al-quiet { font-weight: 600; }
+.al-dates { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; }
+.al-dates[hidden] { display: none; }
+.al-dates label { display: grid; gap: 4px; font-size: 14px; font-weight: 700; align-content: end; }
+.al-dates input { width: 170px; height: 44px; min-height: 44px; padding-block: 0; font-size: 15px; }
+.al-range { margin: 0 0 14px; }
+.al-total { margin: 0 0 8px; color: var(--ink-2); font-size: 15px; }
+.al-loading { margin: 0; color: var(--ink-2); }
+
+/* ---- a day and its lines ---- */
+.al-day { margin: 18px 2px 8px; color: var(--ink-2); font-size: 14.5px; }
+.al-group:first-child .al-day { margin-top: 0; }
+.na-row.al-row { grid-template-columns: 78px minmax(0, 1fr); padding-block: 10px; }
+.al-time { color: var(--ink-2); font-size: 14px; white-space: nowrap; }
+.al-body { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+.al-what { grid-column: 1; font-size: 15px; overflow-wrap: anywhere; }
+.al-ord { font-weight: 700; white-space: nowrap; }
+.al-row small.al-by { grid-column: 1; }
+/* (computers: the name under the line, the result at the row's end) */
+.al-meta { display: contents; }
+.al-row small.al-who { grid-column: 1; overflow-wrap: anywhere; }
+.al-who b { font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
+.al-who .na-tag { font-size: 12.5px; margin-inline-start: 4px; }
+.al-res { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+.al-older { display: flex; justify-content: center; margin: 14px 0 0; }
+.al-older .btn { min-height: 44px; }
+
+/* ---- nothing to show ---- */
+.al-empty > span { display: block; max-width: 52ch; margin: 0 auto; line-height: 1.6; }
+.al-empty-act { margin-top: 14px; }
+.al-empty-act .btn { min-height: 44px; }
+
+@media (max-width: 999px) {
+  .al-lead { font-size: 14.5px; }
+  /* (phones: the person, the days, then the list; the file's button comes after the list) */
+  #tab-activity { display: flex; flex-direction: column; }
+  #tab-activity[hidden] { display: none; }
+  .al-tools { display: contents; }
+  .al-select { width: 100%; margin-bottom: 10px; }
+  .al-tools .na-chips { margin-bottom: 14px; }
+  .na-toolbar.al-tools .al-quiet { order: 9; margin-top: 14px; flex: 0 0 auto; }
+  .al-dates label { flex: 1 1 0; min-width: 0; }
+  .al-dates input { width: 100%; }
+  .na-row.al-row { grid-template-columns: 62px minmax(0, 1fr); padding-block: 10px; }
+  /* (the name and the result tag on one line under what happened) */
+  .al-body { display: block; }
+  .al-what, .al-row small.al-by { display: block; }
+  .al-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px; }
+}
