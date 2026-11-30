@@ -15,3 +15,13 @@ Standing rules from the owner for this chat (on top of `docs/handoff/uiux.md` an
 
 Folders: `review-2026-11-28` (whole-site review, parked), `payment-step-2026-11-28` (the pay step and his side in
 the dashboard), `order-gathering-2026-11-28` (items kept together, shelves), `admin-review-2026-11-28`.
+
+## Owner's rules added 30 Nov 2026 (from the main branch's CLAUDE.md)
+
+- Wording: «مورد / الموردين» / "supplier" only for sellers of blank products and raw materials. Printers and workshops
+  (printing, CNC, laser, embroidery) are «المطبعة / الورشة», plural «المطابع والورش» / "printer / workshop". Never call a
+  printer or workshop a supplier.
+- One answer per decision across chats: before asking the owner anything, check the issue's comments and CLAUDE.md
+  for an answer he already gave (possibly in another chat); if he answered elsewhere, post his answer on the issue.
+- Show a picture first, code only after his yes (UI/UX already works this way).
+- Phone "same design on more products" button: keep the icon as built (30 Nov, decision 1b). Don't raise it again.
