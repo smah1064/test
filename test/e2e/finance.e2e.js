@@ -613,6 +613,41 @@ test('Management (Arabic, computer): a printing house\'s price list; a job sent 
   await waitToast(page, /السعر اتشال/);
   await page.waitForSelector('#tab-parties [data-fin-price="tshirt|*"]', { state: 'detached' });
   assert.deepStrictEqual((await asOwner(`/api/admin/houses/${house.id}/prices`, 'GET')).prices, [{ productId: 'mug', sizeId: null, first: 85, extra: 45 }], 'the whole list saved');
+  // A price for one making method (Management's decision, 30 Nov: "prices per step: yes"): mugs by UV at 95, beside
+  // the price for any method; the method named in the list, and «أي طريقة» on the other mug line.
+  await page.click('#tab-parties [data-fin="price-new"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  assert.strictEqual(await page.$eval(dlg('process'), (s) => s.options[0].textContent), 'أي طريقة', '«any method» first');
+  assert.strictEqual(await page.inputValue(dlg('process')), '');
+  assert.ok((await page.$$eval(`${dlg('process')} option`, (os) => os.map((x) => x.textContent))).includes('تطريز'));
+  await page.selectOption(dlg('productId'), 'mug');
+  await page.selectOption(dlg('process'), 'uv');
+  await page.fill(dlg('first'), '95');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await page.waitForSelector('#tab-parties [data-fin-price="mug|*|uv"]');
+  assert.match(await page.textContent('#tab-parties [data-fin-price="mug|*|uv"] td:nth-child(2)'), /^كل المقاسات، طباعة UV$/);
+  assert.match(await page.textContent('#tab-parties [data-fin-price="mug|*"] td:nth-child(2)'), /^كل المقاسات، أي طريقة$/);
+  assert.match(await page.textContent('#tab-parties .fin-prices thead'), /المقاس والطريقة/);
+  // The same product, size and method again: said, naming the method; nothing sent.
+  await page.click('#tab-parties [data-fin="price-new"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  await page.selectOption(dlg('productId'), 'mug');
+  await page.selectOption(dlg('process'), 'uv');
+  await page.fill(dlg('first'), '99');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg [data-err]:not([hidden])');
+  assert.match(await page.textContent('dialog.fin-dlg [data-err]'), /ليه سعر بالمقاس ده بطريقة «طباعة UV» خلاص/);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  // Opened again: its method chosen.
+  await page.click('#tab-parties [data-fin="price"][data-key="mug|*|uv"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  assert.strictEqual(await page.inputValue(dlg('process')), 'uv');
+  assert.match(await page.textContent('dialog.fin-dlg h3'), /مج سيراميك، طباعة UV/);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  assert.deepStrictEqual((await asOwner(`/api/admin/houses/${house.id}/prices`, 'GET')).prices, [{ productId: 'mug', sizeId: null, first: 85, extra: 45 }, { productId: 'mug', sizeId: null, process: 'uv', first: 95, extra: 0 }]);
 
   // Two jobs sent to the house: a mug (on the list: 85) and a T-shirt (no price on the list).
   const mug = await orderOf('mug');
