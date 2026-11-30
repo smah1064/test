@@ -15,4 +15,4 @@ Design in short: page (camera input `capture="environment"`, upright + shrink to
 block, `output_config.format` json_schema, 45 s timeout, refusal fallback) → server check (amount-text.js numbers, line
 sums vs total, date sanity, IDs exist, duplicates, confidence) → a draft that only fills the form (green read, amber
 check) → the existing bill save (limits, stock) → photo on the bill and statement; corrections remembered per supplier.
-Not sent to the main chat yet (phase 0 first; sending needs the owner's OK).
+Sent to the main chat on 30 Nov as issue #102 (owner: "Send the bill reader plan and architecture to main chat"). Phase 0 still waits for the photos and a Claude key.
