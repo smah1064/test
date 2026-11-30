@@ -236,7 +236,9 @@
         if (['placed', 'production'].includes(step) && o.status !== 'delivered') {
           const waiting = o.items.filter((i) => i.status === 'awaiting_approval').length;
           if (waiting) return waiting === 1 ? t('track.now.awaitingOne') : t('track.now.awaitingMany', { n: POD.num(waiting) });
-          if (o.items.some((i) => i.status === 'changes_requested')) return t('track.now.changes');
+          // (A kids' book can't be changed by the customer, so not "edit it yourself and send it again". QA #101.)
+          const toChange = o.items.filter((i) => i.status === 'changes_requested');
+          if (toChange.length) return t(toChange.every((i) => i.kind === 'book') ? 'track.now.changesBook' : 'track.now.changes');
           if (o.items.some((i) => i.status === 'review')) return t('track.now.review');
           // Nothing printed in it (plain glasses only): no "printing starts soon" (QA 28 Nov).
           if (step === 'placed' && o.items.length && o.items.every((i) => i.kind === 'blank')) return t('track.placed.hintStock');
@@ -301,7 +303,9 @@
           // Editor-made items: the customer can make the change and send the new version themselves.
           const editable = !team && item.kind === 'product' && /^[0-9a-f-]{36}$/i.test(item.designId || '');
           const edit = editable ? `<p>${esc(t('item.editHint'))}</p><a class="btn btn-sm btn-primary" href="/editor?design=${encodeURIComponent(item.designId)}&revise=${encodeURIComponent(order.id + '.' + item.id)}${key ? `&k=${encodeURIComponent(key)}` : ''}">${esc(t('item.editResend'))}</a>` : '';
-          body = `${n ? `<p><strong>${esc(t(n.mine ? 'item.yourNote' : 'item.shopNote', { note: '\u2063' })).replace('\u2063', () => `<bdi>${esc(n.note)}</bdi>`)}</strong></p>` : ''}${edit}<p class="${editable ? 'muted small' : ''}">${esc(t(editable ? 'item.changesOrWait' : 'item.changesHint'))}</p>`;
+          // (A kids' book: the team gets in touch and makes the change. QA #101.)
+          const book = item.kind === 'book' ? `<p>${esc(t('item.changesBook'))}</p>` : '';
+          body = `${n ? `<p><strong>${esc(t(n.mine ? 'item.yourNote' : 'item.shopNote', { note: '\u2063' })).replace('\u2063', () => `<bdi>${esc(n.note)}</bdi>`)}</strong></p>` : ''}${edit}${book}<p class="${editable ? 'muted small' : ''}">${esc(t(editable ? 'item.changesOrWait' : 'item.changesHint'))}</p>`;
         }
         return `<div class="item-proof-state ${item.status}">${body}</div>`;
       }
@@ -357,7 +361,10 @@
         if (item.status === 'awaiting_approval' || item.status === 'changes_requested') return '';
         if (item.status === 'review' && (item.approvals || []).some((h) => h && h.action === 'revised' && h.at > a.at)) return '';
         // (The shop's own edit printed without asking: approved by the shop, not "you approved it". QA 25 Nov.)
-        return `<div class="item-approved"><span>✓ ${esc(t(a.via === 'shop-edit' ? 'item.approvedByShop' : 'item.approvedOn', { date: POD.date(a.at), v: POD.num(a.version || 1) }))}</span>${a.sample ? `<span class="item-sample">${esc(t('item.sampleFirst'))}</span>` : ''}</div>`;
+        // QA #101: a kids' book whose pages are still being drawn (item.redraw, when the site sends it): "approved",
+        // then «مستني موافقتك» seconds later, came as a surprise. Said under the approval.
+        const drawing = item.kind === 'book' && item.redraw && ['queued', 'running', 'waiting'].includes(item.redraw.status);
+        return `<div class="item-approved"><span>✓ ${esc(t(a.via === 'shop-edit' ? 'item.approvedByShop' : 'item.approvedOn', { date: POD.date(a.at), v: POD.num(a.version || 1) }))}</span>${a.sample ? `<span class="item-sample">${esc(t('item.sampleFirst'))}</span>` : ''}</div>${drawing ? `<p class="muted small item-book-drawing">${esc(t('book.afterOrder'))}</p>` : ''}`;
       }
 
       function render() {

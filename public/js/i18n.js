@@ -2014,7 +2014,9 @@ window.POD_STRINGS = {
   'book.photoSaved': ['Photo added', 'الصورة اتضافت'],
   'book.zoom': ['Zoom', 'تكبير'],
   'book.cropHint': ['Drag and zoom so the face fills the oval: hairline at the top, chin at the bottom, eyes on the dotted line.', 'اسحب وكبّر لحد ما الوش يملأ البيضاوي: أول الشعر فوق، والدقن تحت، والعينين على الخط المنقّط.'],
-  'book.badPhoto': ['Please choose a JPG or PNG photo.', 'من فضلك اختار صورة JPG أو PNG.'],
+  // (WebP photos are taken too: the message said "JPG or PNG". QA #101.)
+  'book.badPhoto': ['Please choose a JPG, PNG or WebP photo.', 'من فضلك اختار صورة JPG أو PNG أو WebP.'],
+  'book.rotate': ['Turn the photo', 'لفّ الصورة'],
   'book.photoTooBig': ['This photo is too big (over 25 MB). Please choose a smaller copy of it.', 'الصورة دي كبيرة قوي (أكتر من 25 ميجا). اختار نسخة أصغر منها.'],
   // The face in the oval has too few of the photo's own pixels for the size it prints in the book (as the photo prints
   // page warns). The customer can keep it or pick another photo.
@@ -2026,8 +2028,19 @@ window.POD_STRINGS = {
   'book.lowResKeep': ['Use this one anyway', 'كمّل بالصورة دي'],
   'book.aiTitle': ['Draw my child as a cartoon (recommended)', 'ارسم طفلي كرتون (موصى به)'],
   'book.aiText': ["Your child's photo is sent to Google's AI service to draw their face in the book's style. After you order, every page is redrawn with your child. Google doesn't use it to train its models, and we delete the photo 30 days after the book is shipped.", 'صورة طفلك بتتبعت لخدمة الذكاء الاصطناعي من Google عشان ترسم وشه بنفس ستايل الكتاب، وبعد الطلب كل صفحة بتترسم من جديد بطفلك. Google ما بتستخدمهاش لتدريب نماذجها، واحنا بنمسح الصورة بعد 30 يوم من شحن الكتاب.'],
-  'book.drawing': ['Drawing your child into the cover… (about 30 seconds)', 'بنرسم طفلك على الغلاف… (حوالي 30 ثانية)'],
+  // The wait (QA #101: it said "about 30 seconds" for up to three minutes, with no way out): what is happening, how
+  // long it can take, the time so far, and Cancel.
+  'book.drawing': ['Drawing your child into the cover…', 'بنرسم طفلك على الغلاف…'],
+  'book.drawingNote': ['This usually takes about half a minute, and sometimes two or three minutes. Please keep this page open.', 'ده بياخد في العادي حوالي نص دقيقة، وساعات دقيقتين أو تلاتة. خلّي الصفحة مفتوحة.'],
+  'book.makingNote': ['Still working on it. Please keep this page open.', 'لسه شغالين عليه. خلّي الصفحة مفتوحة.'],
+  'book.waitLong': ['This is taking longer than usual. You can keep waiting, or cancel and try again in a little while.', 'ده واخد وقت أطول من المعتاد. ممكن تستنى شوية كمان، أو تلغي وتجرّب بعد شوية.'],
+  'book.waitTime': ['Time so far: {time}', 'الوقت لحد دلوقتي: {time}'],
+  'book.cancel': ['Cancel', 'إلغاء'],
+  'book.cancelled': ['Cancelled. You can change anything and try again.', 'اتلغى. تقدر تغيّر أي حاجة وتجرّب تاني.'],
   'book.cartoonFailed': ["We couldn't draw the cartoon this time, so the preview uses the photo. Try another clear, front-facing photo.", 'ما قدرناش نرسم الكرتون المرة دي، فالمعاينة بالصورة. جرّب صورة تانية واضحة والوش للكاميرا.'],
+  // Not drawn for a reason on our side (the drawing service busy or down): the same photo can be tried again (QA #101).
+  'book.cartoonLater': ["Drawing isn't available right now, so the preview uses the photo. Try again in a little while.", 'الرسم مش متاح دلوقتي، فالمعاينة بالصورة. جرّب كمان شوية.'],
+  'book.cartoonRetry': ['Try again', 'جرّب تاني'],
   'book.cartoonLimit': ["You've reached today's cartoon previews; the preview uses the photo. Your book will still be drawn after you order.", 'وصلت لحد معاينات الكرتون النهارده، فالمعاينة بالصورة. الكتاب هيترسم برضه بعد الطلب.'],
   'admin.redraw.queued': ['AI drawing: waiting to start', 'الرسم بالذكاء الاصطناعي: في الانتظار'],
   'admin.redraw.running': ['AI drawing: {done} of {total} pages', 'الرسم بالذكاء الاصطناعي: {done} من {total} صفحة'],
@@ -2074,6 +2087,15 @@ window.POD_STRINGS = {
   'book.yourChild': ['Your child', 'طفلك'],
   'book.symbolsOut': ['These symbols can\'t be printed in the book and will be left out: { } [ ] |', 'الرموز دي مش هتتطبع في الكتاب وهتتشال: { } [ ] |'],
   'book.dedicationHint': ['e.g. To our hero, with love from Baba and Mama', 'اكتبها بالإنجليزي (الكتاب بالإنجليزي)، مثال: To our hero, with love from Baba and Mama'],
+  // The book made on this device, shown again after a refresh or on a later visit (QA #101).
+  'book.restored': ['This is the book you made earlier on this device.', 'ده الكتاب اللي عملته قبل كده على الجهاز ده.'],
+  'book.startNew': ['Start a new book', 'ابدأ كتاب جديد'],
+  'book.startNewAsk': ['Start a new book?', 'تبدأ كتاب جديد؟'],
+  'book.startNewText': ["The book on screen won't be kept. Your answers stay, and you add a photo again.", 'الكتاب اللي قدامك مش هيتحفظ. إجاباتك هتفضل، وهتضيف صورة من جديد.'],
+  // With the AI drawing ticked, said before the privacy line (QA #101: it didn't mention Google).
+  'book.privacyAi': ["Because you chose the AI drawing, your child's photo is sent to Google's image service to be drawn.", 'عشان اخترت الرسم بالذكاء الاصطناعي، صورة طفلك بتتبعت لخدمة الصور بتاعة Google عشان تترسم.'],
+  // An AI book in the cart or just ordered (QA #101: a second approval came as a surprise).
+  'book.afterOrder': ['After you order we draw every page with your child and send it to you to approve before printing.', 'بعد الطلب هنرسم كل الصفحات بطفلك ونبعتلك تشوفها وتوافق قبل الطباعة.'],
   'book.privacy': ["Your child's photo is used only to print this book and is deleted automatically 30 days after the book is shipped (or after 7 days if you don't order).", 'صورة طفلك بتُستخدم لطباعة الكتاب ده بس، وبتتمسح تلقائيًا بعد 30 يوم من شحن الكتاب (أو بعد 7 أيام لو ما طلبتش).'],
   'fmt.booklet-imposed': ['Booklet, imposed for saddle stitching (PDF)', 'الكتيب مترتب للطباعة والتدبيس (PDF)'],
   'fmt.booklet-pdf': ['Booklet, all pages in order (PDF)', 'الكتيب كل الصفحات بالترتيب (PDF)'],

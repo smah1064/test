@@ -179,6 +179,8 @@ Object.assign(window.POD_STRINGS, {
   'item.editResend': ['Edit the design and send it again', 'عدّل التصميم وابعته تاني'],
   'item.changesOrWait': ['Or leave it to us: we’ll make the changes and send you a new proof.', 'أو سيبها علينا: هنعمل التعديلات ونبعتلك بروفة جديدة.'],
   'item.revisedSent': ['Your new version was sent. We’ll check it and send you its proof.', 'النسخة الجديدة اتبعتت. هنراجعها ونبعتلك البروفة بتاعتها.'],
+  // (A kids' book can't be edited by the customer. QA #101.)
+  'item.changesBook': ['We’ll get in touch and change it.', 'هنتواصل معاك ونعدّلها.'],
   'item.changesHint': ['We’ll send you a new proof once the changes are made.', 'هنبعتلك بروفة جديدة بعد التعديلات.'],
   'item.shopNote': ['Note from our team: {note}', 'ملاحظة من فريقنا: {note}'],
   'item.yourNote': ['You asked: {note}', 'طلبك: {note}'],
