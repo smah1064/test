@@ -218,4 +218,13 @@ async function redrawCover(cover, face, kind) {
   return out;
 }
 
-module.exports = { enabled, MODEL, callGemini, keyRejected, cartoonFace, redrawPage, redrawCover, coverReport, CartoonError, STYLE_REFS: { story: path.join(__dirname, 'book-assets', 'space', 'cover.jpg'), coloring: path.join(__dirname, 'book-assets', 'dreams', 'astronaut.png') } };
+// The art style the cartoon face is drawn in: the book's own picture, the girl's for a girl (it was the boy's for
+// everyone: QA #101; Management, 30 Nov).
+const STYLE_REFS = {
+  story: path.join(__dirname, 'book-assets', 'space', 'cover.jpg'),
+  storyGirl: path.join(__dirname, 'book-assets', 'space', 'cover-girl.jpg'),
+  coloring: path.join(__dirname, 'book-assets', 'dreams', 'astronaut.png'),
+  coloringGirl: path.join(__dirname, 'book-assets', 'dreams', 'astronaut-girl.png'),
+};
+const styleRef = (kind, gender) => STYLE_REFS[`${kind === 'coloring' ? 'coloring' : 'story'}${gender === 'girl' ? 'Girl' : ''}`];
+module.exports = { enabled, MODEL, callGemini, keyRejected, cartoonFace, redrawPage, redrawCover, coverReport, CartoonError, STYLE_REFS, styleRef };

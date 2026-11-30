@@ -3375,8 +3375,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     };
   };
   /** The AI cartoon face for previews: once per photo, within the daily limits. */
-  async function makeCartoon(design, ip) {
+  /** `free`: a boy/girl switch, drawn again in the other style, not counted against the parent's four a day (Management, 30 Nov). */
+  async function makeCartoon(design, ip, { free = false } = {}) {
     const book = bookFor(design.bookId);
+    const gender = design.answers && design.answers.gender === 'girl' ? 'girl' : 'boy';
     const photo = readIf(store.designFile(design.id, 'face.jpg'));
     const drop = async (status, reason) => {
       fs.rmSync(store.designFile(design.id, 'face-cartoon.jpg'), { force: true });
@@ -3386,22 +3388,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!design.aiConsent || !cartoon.enabled()) return drop('off');
     // The same photo drawn in the last day (a save cancelled and pressed again, the same photo added twice): its
     // drawing is used again. It was a second paid image, and another of the parent's four for the day (QA #101).
-    const photoKey = `${book.kind === 'coloring' ? 'c' : 's'}:${crypto.createHash('sha256').update(photo || '').digest('hex')}`;
+    const photoKey = `${book.kind === 'coloring' ? 'c' : 's'}:${gender === 'girl' ? 'g:' : ''}${crypto.createHash('sha256').update(photo || '').digest('hex')}`;
     const was = (store.db.cartoonCache || {})[photoKey];
     const again = was && Date.now() - Date.parse(was.at) < 24 * 3600e3 ? readIf(store.designFile(was.designId, 'face-cartoon.jpg')) : null;
     if (again) {
       store.writeDesignFile(design.id, 'face-cartoon.jpg', again);
       if (book.kind === 'coloring') store.writeDesignFile(design.id, 'face-line.png', await books.lineArt(again));
-      design.cartoon = { status: 'ready', at: new Date().toISOString() };
+      design.cartoon = { status: 'ready', gender, at: new Date().toISOString() };
       return;
     }
-    if (limiter.hit(`cartoon:${ip}`, LIMITS.cartoon) || limiter.hit('cartoonAll:*', LIMITS.cartoonAll)) return drop('limit');
+    if ((!free && limiter.hit(`cartoon:${ip}`, LIMITS.cartoon)) || limiter.hit('cartoonAll:*', LIMITS.cartoonAll)) return drop('limit');
     if (!takeShopBudget('cartoon', LIMITS.cartoonAll[0].max)) return drop('limit'); // shared by every copy of the app
     try {
-      const face = await cartoon.cartoonFace(photo, fs.readFileSync(cartoon.STYLE_REFS[book.kind === 'coloring' ? 'coloring' : 'story']), book.kind);
+      const face = await cartoon.cartoonFace(photo, fs.readFileSync(cartoon.styleRef(book.kind, gender)), book.kind);
       store.writeDesignFile(design.id, 'face-cartoon.jpg', face);
       if (book.kind === 'coloring') store.writeDesignFile(design.id, 'face-line.png', await books.lineArt(face));
-      design.cartoon = { status: 'ready', at: new Date().toISOString() };
+      design.cartoon = { status: 'ready', gender, at: new Date().toISOString() };
       store.mutate((db) => {
         db.cartoonCache ||= {};
         db.cartoonCache[photoKey] = { designId: design.id, at: design.cartoon.at };
@@ -3568,8 +3570,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     // New photo, or the AI choice changed: make (or drop) the cartoon face.
     // With the AI, the cover is painted right away (the other pages after the order), at the same time as the cartoon face.
+    // (Boy switched to girl or back, with a cartoon already drawn: drawn again in the other book's style, free of the
+    // parent's four a day. Management, 30 Nov, #101.)
+    const otherStyle = !face && !consentChanged && consent && cartoon.enabled() && answersChanged && genderBefore !== undefined
+      && design.cartoon && design.cartoon.status === 'ready' && (design.cartoon.gender || 'boy') !== (design.answers.gender === 'girl' ? 'girl' : 'boy');
     await Promise.all([
-      face || consentChanged || (consent && cartoon.enabled() && !(design.cartoon && design.cartoon.status === 'ready')) ? makeCartoon(design, ip) : null,
+      otherStyle ? makeCartoon(design, ip, { free: true })
+        : face || consentChanged || (consent && cartoon.enabled() && !(design.cartoon && design.cartoon.status === 'ready')) ? makeCartoon(design, ip) : null,
       redrawCover(design, ip),
     ]);
     if (design.orderId) throw new HttpError(409, 'designOrdered');

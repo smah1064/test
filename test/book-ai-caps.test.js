@@ -67,29 +67,33 @@ test('one visitor: as many AI covers a day as cartoon faces, and none once the f
   const put = (body) => s.send('PUT', `/api/books/designs/${d.id}`, { aiConsent: true, ...body }, { 'x-edit-token': d.editToken });
   assert.strictEqual(calls, 2, 'the face and the cover (cover 1 of 2)');
   assert.ok(cover(s, d.id));
-  // Boy to girl: the cover is painted again (cover 2 of 2); back to boy: the day's covers are used up.
+  // Boy to girl: the cartoon is drawn again in the girl book's style, free of the parent's four a day (Management,
+  // 30 Nov), and the cover is painted again (cover 2 of 2). Back to boy: the boy's drawing of this photo is reused
+  // (no paid image), and the day's covers are used up.
   assert.strictEqual((await put({ answers: { ...ANSWERS, gender: 'girl' } })).status, 200);
-  assert.strictEqual(calls, 3);
+  assert.strictEqual(calls, 4, 'the girl cartoon and the cover');
   assert.ok(cover(s, d.id));
+  assert.strictEqual(s.db().designs[d.id].cartoon.gender, 'girl');
   assert.strictEqual((await put({ answers: ANSWERS })).status, 200);
-  assert.strictEqual(calls, 3, 'no third cover for this visitor today');
+  assert.strictEqual(calls, 4, 'no third cover for this visitor today, and the boy drawing reused');
+  assert.strictEqual(s.db().designs[d.id].cartoon.gender, 'boy');
   assert.ok(!cover(s, d.id), 'the book shows its own cover with the drawn face');
-  // A new photo: the second (and last) face of the day; still no cover.
+  // A new photo: the second (and last) face of the day (the girl redraw didn't count); still no cover.
   let saved = await put({ answers: ANSWERS, face: await photo('#b58b6b') });
   assert.strictEqual(saved.status, 200);
   assert.strictEqual((await saved.json()).cartoon, 'ready');
-  assert.strictEqual(calls, 4);
+  assert.strictEqual(calls, 5);
   // Another photo: «وصلت لحد معاينات الكرتون النهارده», and nothing is painted at all (covers were, 15 times).
   for (const bg of ['#a37a5c', '#8f6a50', '#7a5a44']) {
     saved = await put({ answers: ANSWERS, face: await photo(bg) });
     assert.strictEqual(saved.status, 200);
     assert.strictEqual((await saved.json()).cartoon, 'limit');
   }
-  assert.strictEqual(calls, 4, 'two faces and two covers for the day, whatever is saved after');
+  assert.strictEqual(calls, 5, 'two faces, the free girl redraw and two covers for the day, whatever is saved after');
   // A second book of the same visitor: the same allowance.
   const again = await s.send('POST', '/api/books/space-hero/designs', { answers: ANSWERS, face: await photo('#d9a27e'), aiConsent: true });
   assert.strictEqual(again.status, 201);
-  assert.strictEqual(calls, 4);
+  assert.strictEqual(calls, 5);
 });
 
 test('previews take a third of the day\'s pages at most: the rest is kept for books that were ordered', async () => {
@@ -297,4 +301,13 @@ test('paying in advance: no page is drawn before the payment is confirmed; confi
     await new Promise((done) => setTimeout(done, 100));
   }
   assert.ok(['running', 'done'].includes(item2.redraw.status), JSON.stringify(item2.redraw));
+});
+
+test('the cartoon\'s style picture: the girl book\'s own for a girl (it was the boy\'s for everyone, QA #101)', () => {
+  const cartoon = require('../src/cartoon');
+  assert.match(cartoon.styleRef('story', 'girl'), /space[\\/]cover-girl\.jpg$/);
+  assert.match(cartoon.styleRef('story', 'boy'), /space[\\/]cover\.jpg$/);
+  assert.match(cartoon.styleRef('coloring', 'girl'), /dreams[\\/]astronaut-girl\.png$/);
+  assert.match(cartoon.styleRef('coloring', undefined), /dreams[\\/]astronaut\.png$/);
+  for (const k of Object.values(cartoon.STYLE_REFS)) assert.ok(fs.existsSync(k), k);
 });
