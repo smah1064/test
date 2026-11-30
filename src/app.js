@@ -6410,6 +6410,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     store.mutate((db) => {
       const o = store.getOrder(order.id);
       if (!o.cancelled) throw new HttpError(409, 'orderNotCancelled');
+      // (A book whose child's photo was removed after the cancel can't be printed any more: QA #100.)
+      if (o.items.some((it) => it.kind === 'book' && (db.designs[it.designId] || {}).photoRemoved)) throw new HttpError(409, 'uncancelBookPhoto');
       // (Its coupon use was given back: brought back only while the coupon still has room for it. QA #50.)
       const cp = o.coupon && (db.coupons || []).find((x) => (o.coupon.id ? x.id === o.coupon.id : x.code === o.coupon.code));
       if (cp && cp.maxUses && coupons.usesOf(db.orders, cp) >= cp.maxUses) throw new HttpError(409, 'uncancelCoupon', { code: cp.code });
@@ -10988,6 +10990,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.use(notFound);
 
   // ---------- Housekeeping ----------
+  const BOOK_CANCELLED_DAYS = 7;
   // Unordered designs (abandoned carts) and old share links are removed so
   // the disk cannot fill up. Ordered designs are kept.
   const runCleanup = () => {
@@ -11013,16 +11016,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           if (fs.statSync(file).mtimeMs < old) fs.rmSync(file, { force: true });
         }
       } catch (e) { /* no uploads yet */ }
-      // Children's photos in books: removed 30 days after the book was shipped.
+      // Children's photos in books: removed 30 days after the book was shipped, and 7 days after its order was
+      // cancelled (by hand, or by itself when it wasn't paid in time). A cancelled order kept the photo for ever: it
+      // is "ordered", so the clean-up of designs never ordered skipped it, and it never ships (QA #100). The parent
+      // is promised: 30 days after shipping, or 7 days if not ordered.
       const monthAgo = Date.now() - 30 * 864e5;
+      const weekAgo = Date.now() - BOOK_CANCELLED_DAYS * 864e5;
       const due = store.mutate((db) => {
         const ids = [];
         for (const order of db.orders) {
+          const cancelledAt = order.cancelled ? Date.parse(order.cancelled.at) : NaN;
           for (const item of order.items) {
-            if (item.kind !== 'book' || item.status !== 'shipped') continue;
-            const shipped = (item.history || []).find((h) => h.status === 'shipped');
+            if (item.kind !== 'book') continue;
             const design = db.designs[item.designId];
-            if (!design || design.photoRemoved || !shipped || Date.parse(shipped.at) > monthAgo) continue;
+            if (!design || design.photoRemoved) continue;
+            const shipped = item.status === 'shipped' ? (item.history || []).find((h) => h.status === 'shipped') : null;
+            const old = shipped ? Date.parse(shipped.at) <= monthAgo : cancelledAt <= weekAgo;
+            if (!old) continue;
             design.photoRemoved = true;
             ids.push(design.id);
           }
@@ -11037,7 +11047,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           if (/^(face.*|redraw-\d+\.jpg|book-.*\.(pdf|png))$/.test(f)) fs.rmSync(store.designFile(id, f), { force: true });
         }
       }
-      if (due.length) console.log(`[cleanup] removed the child's photo from ${due.length} shipped book(s)`);
+      if (due.length) console.log(`[cleanup] removed the child's photo from ${due.length} shipped or cancelled book(s)`);
       const goneViews = views.cleanup();
       if (goneViews) console.log(`[cleanup] removed ${goneViews} view-only link(s) not updated for 60 days`);
       return security.cleanup({ store, sharesDir });

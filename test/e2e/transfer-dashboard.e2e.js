@@ -143,3 +143,56 @@ test('"Save it as credit" on an unpaid order: "1,5" is asked about, then saved a
     await ctx.close();
   }
 });
+
+// QA #92: a refund over what is left was first asked about ("Record a refund of EGP 5,000 on order …?") and then
+// refused beside the shipping buttons. The form says the most that can be given back before any question.
+test('a refund over what is left is refused in the form, before the "sure?" question; what is left is said after a first refund', { timeout: 150000 }, async () => {
+  const o = await placeOrder();
+  const token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
+  const auth = { Authorization: `Bearer ${token}` };
+  assert.strictEqual((await post(`/api/admin/orders/${o.id}/payments`, { amount: o.total }, auth)).status, 200);
+  const refunds = async () => (await (await fetch(`${srv.base}/api/admin/orders?ids=${o.id}`, { headers: auth })).json()).orders[0].refunds || [];
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'en'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const said = (s) => String(s || '').replace(/[  ]/g, ' ');
+  try {
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#dash:not([hidden])');
+    await goTab(page, 'orders');
+    const row = page.locator(`[data-ship-toggle="${o.id}"]:visible`).first();
+    await row.waitFor({ timeout: 15000 });
+    await row.click();
+    await page.waitForSelector(`#na-panel.na-panel-order [data-ord-refund="${o.id}"]`);
+    await page.click(`#na-panel [data-ord-refund="${o.id}"]`);
+    await page.waitForSelector('dialog.ask-form[open] [name="amount"]');
+    await page.fill('dialog.ask-form [name="amount"]', '5000');
+    await page.click('dialog.ask-form button[type=submit]');
+    assert.match(said(await page.textContent('dialog.ask-form .ask-form-msg')), new RegExp(`^The most you can give back is EGP ?${o.total}`));
+    assert.strictEqual(await page.locator('dialog.ask-form [name="amount"]').count(), 1, 'still the form: no "sure?" question');
+    assert.deepStrictEqual(await refunds(), []);
+    // An amount within it: asked once more, then recorded.
+    await page.fill('dialog.ask-form [name="amount"]', '100');
+    await page.click('dialog.ask-form button[type=submit]');
+    await page.waitForFunction(() => /Record a refund of EGP.?100 on order/.test((document.querySelector('dialog.ask-form h3') || {}).textContent || ''));
+    await page.click('dialog.ask-form button[type=submit]');
+    await page.waitForFunction((id) => (document.querySelector('#na-panel .ord-refunds') || {}).textContent, o.id, { timeout: 10000 });
+    assert.deepStrictEqual((await refunds()).map((r) => r.amount), [100]);
+    // Again: what is left is said, and the whole total is now too much.
+    await page.click(`#na-panel [data-ord-refund="${o.id}"]`);
+    await page.waitForSelector('dialog.ask-form[open] [name="amount"]');
+    assert.match(said(await page.textContent('dialog.ask-form')), new RegExp(`Still to give back at most: EGP ?${o.total - 100}`));
+    await page.fill('dialog.ask-form [name="amount"]', String(o.total));
+    await page.click('dialog.ask-form button[type=submit]');
+    assert.match(said(await page.textContent('dialog.ask-form .ask-form-msg')), new RegExp(`^The most you can give back is EGP ?${o.total - 100}`));
+    await page.click('dialog.ask-form [data-ask-close]');
+    assert.deepStrictEqual((await refunds()).map((r) => r.amount), [100]);
+    assert.deepStrictEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});

@@ -115,6 +115,7 @@ const MESSAGES = {
   badShelves: { en: 'Type a whole number of shelves from 1 to 500', ar: 'اكتب عدد الرفوف رقم صحيح من ١ لـ ٥٠٠' },
   shelfInUse: { en: 'Shelf {n} has an order on it: the number can\'t be lower than {n}', ar: 'رف {n} عليه طلب: العدد مينفعش يقل عن {n}' },
   uncancelCoupon: { en: 'The coupon {code} has no room left for this order (its use went to another order after the cancel), so it can\'t be brought back as it is', ar: 'الكوبون {code} مابقاش فيه مكان للطلب ده (اتستخدم في طلب تاني بعد الإلغاء)، فمش هينفع يرجع زي ما هو' },
+  uncancelBookPhoto: { en: 'This order has a personalised book, and the child\'s photo was removed 7 days after the cancel, as parents are promised. The book has to be ordered again.', ar: 'الطلب ده فيه كتاب باسم الطفل، وصورة الطفل اتمسحت بعد ٧ أيام من الإلغاء زي ما بنوعد الأهل. الكتاب لازم يتطلب من جديد.' },
   couponUsedUp: { en: 'This coupon has been fully used', ar: 'الكوبون ده خلص' },
   couponUsedByYou: { en: 'You have already used this coupon', ar: 'انت استخدمت الكوبون ده قبل كده' },
   couponMinOrder: { en: 'This coupon needs an order of at least {amount}', ar: 'الكوبون ده محتاج طلب بـ {amount} على الأقل' },
