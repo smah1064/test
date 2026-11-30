@@ -8,7 +8,11 @@
  * empty, outsideSafe, semiTransparent, blankPages, fontNoArabic, fanMismatch, fanTemplate; fontFallback,
  * lowResImage, tinyText and fileType come from the editor through mergeClientChecks).
  */
+const fs = require('fs');
+const path = require('path');
 const sharp = require('sharp');
+const METAL_FRAME = require('../public/js/metal-frame');
+const METAL_RULES = require('../public/js/metal-rules');
 const { pageSides } = require('./products');
 const drinkGeom = require('../public/js/drinkware-geom');
 
@@ -425,6 +429,115 @@ async function letterSetChecks(design, readFile, product) {
   return out;
 }
 
+// ---------- Metal calligraphy: one piece of steel, and the verses never changed ----------
+const METAL_PPM = 2; // the mask is judged at 2 px per mm
+const METAL_MAX_PX = 8e6;
+
+/**
+ * 11. Products cut from one piece of metal (`product.metal`; metal calligraphy wall art, 30 Nov 2026): the print
+ * PNG's alpha, taken to 2 px/mm of the side's physical size and cut at 128, goes through public/js/metal-rules.js
+ * (the editor's own rules). Fails send the item to the shop's review. Ids (params): metalPieces (n: pieces of
+ * metal, more than one), metalThin (n: thin spots, lines under `metal.minLineMm`), metalNarrow (n: gaps between
+ * parts under `metal.minGapMm`). Small enclosed holes do not fail: the editor fills them.
+ */
+async function metalChecks(design, readFile, product) {
+  if (!product || !product.metal || typeof readFile !== 'function') return [];
+  const out = [];
+  for (const side of Array.isArray(design.sides) ? design.sides : []) {
+    const bleed = Number(side.bleedIn) || 0;
+    const physW = (Number(side.widthIn) + 2 * bleed) * MM_PER_IN;
+    const physH = (Number(side.heightIn) + 2 * bleed) * MM_PER_IN;
+    if (!(physW > 0) || !(physH > 0)) continue;
+    let buf;
+    try {
+      buf = await readFile(`${side.id}-print.png`);
+    } catch (e) {
+      continue; // (checkSide already fails a missing file)
+    }
+    const w = Math.round(physW * METAL_PPM);
+    const h = Math.round(physH * METAL_PPM);
+    if (!Buffer.isBuffer(buf) || w < 8 || h < 8 || w * h > METAL_MAX_PX) continue;
+    let data;
+    try {
+      data = await sharp(buf, { limitInputPixels: MAX_PIXELS }).ensureAlpha().extractChannel(3).resize(w, h, { fit: 'fill' }).raw().toBuffer();
+    } catch (e) {
+      continue;
+    }
+    const mask = new Uint8Array(w * h);
+    for (let i = 0; i < mask.length; i++) mask[i] = data[i] >= 128 ? 1 : 0;
+    const m = METAL_FRAME.spec(product);
+    const a = METAL_RULES.analyse(mask, w, h, { ppm: METAL_PPM, minLineMm: m.minLineMm, minGapMm: m.minGapMm, minHoleMm: m.minHoleMm });
+    if (a.pieces > 1) out.push({ id: 'metalPieces', level: 'fail', side: side.id, params: { n: a.pieces } });
+    if (a.thin.length) out.push({ id: 'metalThin', level: 'fail', side: side.id, params: { n: a.thin.length } });
+    if (a.narrow.length) out.push({ id: 'metalNarrow', level: 'fail', side: side.id, params: { n: a.narrow.length } });
+  }
+  return out;
+}
+
+/** The verses the shop offers, exactly as saved from Tanzil (src/quran/*.txt, whitespace collapsed), and the phrases. */
+let METAL_TEXTS = null;
+function metalTexts() {
+  if (METAL_TEXTS) return METAL_TEXTS;
+  const dir = path.join(__dirname, 'quran');
+  const verses = [];
+  const bySource = {};
+  for (const f of fs.readdirSync(dir)) {
+    if (!/^\d+-\d+\.txt$/.test(f)) continue;
+    const text = fs.readFileSync(path.join(dir, f), 'utf8').trim().replace(/\s+/g, ' ');
+    verses.push(text);
+    bySource[f] = text.split(' ');
+  }
+  // «الْحَمْدُ لِلَّهِ» opens 1:2; «مَا شَاءَ اللَّهُ» is in 18:39 (the words are taken from the files, never typed here).
+  const phrases = [];
+  const hamd = bySource['1-2.txt'];
+  if (hamd) phrases.push(hamd.slice(0, 2).join(' '));
+  const kahf = bySource['18-39.txt'];
+  if (kahf) {
+    const i = kahf.findIndex((x, k) => x === 'مَا' && kahf[k + 1] === 'شَاءَ');
+    if (i >= 0) phrases.push(kahf.slice(i, i + 3).join(' '));
+  }
+  METAL_TEXTS = new Set([...verses, ...phrases]);
+  return METAL_TEXTS;
+}
+
+/**
+ * 12. THE VERSE RULE (owner, 30 Nov 2026): a verse is never changed, not one word fewer or more, not one letter or
+ * mark. The text objects marked `lockLayer` (the ready designs' locked items) of a side, in their saved order and
+ * joined with single spaces, must be EXACTLY (no Unicode normalising) one of the verses in src/quran/*.txt or one of
+ * the phrases «الْحَمْدُ لِلَّهِ», «مَا شَاءَ اللَّهُ»; otherwise metalVerse fails (params name: the text). A side with no
+ * locked text is the customer's own and is not checked. Only for products with `metal`.
+ */
+async function metalVerseChecks(design, readFile, product) {
+  if (!product || !product.metal || typeof readFile !== 'function') return [];
+  let editor;
+  try {
+    editor = JSON.parse(String(await readFile('editor.json')));
+  } catch (e) {
+    return [];
+  }
+  if (!editor || typeof editor !== 'object') return [];
+  const known = metalTexts();
+  const out = [];
+  for (const side of Array.isArray(design.sides) ? design.sides : []) {
+    const ed = editor[side.id];
+    if (!ed || !Array.isArray(ed.objects)) continue;
+    const locked = [];
+    const walk = (objs, depth) => {
+      if (!Array.isArray(objs) || depth > 20) return;
+      for (const o of objs) {
+        if (!o || typeof o !== 'object' || o.visible === false) continue;
+        if (Array.isArray(o.objects)) walk(o.objects, depth + 1);
+        if (o.lockLayer === true && typeof o.text === 'string' && /text/i.test(String(o.type || ''))) locked.push(o.text.trim().replace(/\s+/g, ' '));
+      }
+    };
+    walk(ed.objects, 0);
+    if (!locked.length) continue;
+    const joined = locked.join(' ');
+    if (!known.has(joined)) out.push({ id: 'metalVerse', level: 'fail', side: side.id, params: { name: textName(joined) } });
+  }
+  return out;
+}
+
 /**
  * 10. A product that takes no photos (`tools.upload`: false takes no pictures at all, 'logo' takes logo files only;
  * the Ramadan lanterns, engraved in one tone on a small plaque; owner, 29 Nov 2026): a photo in the layout fails
@@ -516,6 +629,12 @@ async function preflight(design, { readFile, product } = {}) {
     // (Only warnings: a layout that can't be read never fails the print files' own checks.)
   }
   try {
+    checks.push(...(await metalVerseChecks(design, readFile, product)));
+    checks.push(...(await metalChecks(design, readFile, product)));
+  } catch (e) {
+    // (Metal checks that can't run are left to the shop's own review.)
+  }
+  try {
     checks.push(...(await noPhotoChecks(design, readFile, product)));
   } catch (e) {
     // (A layout that can't be read is not checked for photos.)
@@ -596,6 +715,8 @@ module.exports = {
   preflight,
   dpiLimits,
   mergeClientChecks,
+  metalChecks,
+  metalVerseChecks,
   statusOf,
   ARABIC_FOR,
   THRESHOLDS: { DPI_FAIL, DPI_WARN, ASPECT_TOLERANCE, ALPHA_EMPTY, ALPHA_VISIBLE, ALPHA_SOLID, SEMI_WARN_PERCENT, FAN_TOLERANCE },
