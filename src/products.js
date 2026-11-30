@@ -3729,7 +3729,7 @@ const PRODUCTION = {
   mihrablantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true } },
   // Metal calligraphy wall art (30 Nov 2026): cut from 1.5 mm steel, hung 20 mm off the wall (3D: `metalpanel`, until
   // it is built `no3d`).
-  metalcalligraphy: { process: 'lasercut', safeIn: 0, bleedIn: 0, model: { type: 'metalpanel', depthIn: 1.5 / 25.4, gapIn: 20 / 25.4, material: 'metal', no3d: true } },
+  metalcalligraphy: { process: 'lasercut', safeIn: 0, bleedIn: 0, model: { type: 'metalpanel', depthIn: 1.5 / 25.4, gapIn: 20 / 25.4, material: 'metal' } },
   // UV DTF cup wraps (clear film, cut to each glass) and the plain glasses they go on: turned from each glass's profile.
   uvwrap16: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can16) },
   uvwrap20: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can20) },

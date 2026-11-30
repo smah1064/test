@@ -2837,6 +2837,150 @@ async function buildLayered(m, color, tex, renderer, product, options, sizeId) {
   return g;
 }
 
+let metalFrameLoading = null;
+/** The metal panel's frame geometry (public/js/metal-frame.js, window.POD_METAL_FRAME), loaded once when first needed. */
+function loadMetalFrame() {
+  if (window.POD_METAL_FRAME) return Promise.resolve(window.POD_METAL_FRAME);
+  if (!metalFrameLoading) {
+    metalFrameLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = '/js/metal-frame.js';
+      s.async = true;
+      s.onload = () => (window.POD_METAL_FRAME ? resolve(window.POD_METAL_FRAME) : reject(new Error('metal-frame.js did not load')));
+      s.onerror = () => reject(new Error('metal-frame.js did not load'));
+      document.head.appendChild(s);
+    }).catch((e) => {
+      metalFrameLoading = null;
+      throw e;
+    });
+  }
+  return metalFrameLoading;
+}
+/** Powder-coat finishes of the metal panel (owner-approved mock-up, 30 Nov 2026), by the product colour's id. */
+const METAL_FINISH = {
+  black: { color: '#1c1c1f', roughness: 0.62, metalness: 0.3 },
+  gold: { color: '#c19a45', roughness: 0.38, metalness: 0.85 },
+  bronze: { color: '#7d5a3a', roughness: 0.42, metalness: 0.8 },
+};
+function metalMaterial(color) {
+  const f = METAL_FINISH[color && color.id] || { color: (color && color.hex) || '#7d7d80', roughness: 0.5, metalness: 0.6 };
+  return new THREE.MeshStandardMaterial({ ...f, envMapIntensity: 1 });
+}
+/**
+ * Which frame shape a design has and where its 4 hanging holes are, read from the design's own pixels (the product's
+ * `shape` option does not reach the viewer from the editor): each shape's hole centres (metal-frame.js holes()) are
+ * tested on the alpha mask: clear at the centre, steel all round it. The best fit wins; `hint` (options.shape) decides
+ * a tie or a design with no frame.
+ */
+function metalHoles(F, spec, crop, Wmm, Hmm, hint) {
+  const sc = Math.min(1, 900 / Math.max(crop.width, crop.height));
+  const cw = Math.max(2, Math.round(crop.width * sc));
+  const ch = Math.max(2, Math.round(crop.height * sc));
+  const c = canvas(cw, ch);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(crop, 0, 0, cw, ch);
+  const d = ctx.getImageData(0, 0, cw, ch).data;
+  const pxPerMm = cw / Wmm;
+  const solid = (x, y) => {
+    const ix = Math.round(x * pxPerMm);
+    const iy = Math.round(y * pxPerMm);
+    return ix >= 0 && iy >= 0 && ix < cw && iy < ch && d[(iy * cw + ix) * 4 + 3] >= 128;
+  };
+  let best = null;
+  for (const shape of F.SHAPES) {
+    const hs = F.holes(shape, Wmm, Hmm, spec);
+    let score = 0;
+    for (const hl of hs) {
+      if (solid(hl.x, hl.y)) continue;
+      let ring = 0;
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        if (solid(hl.x + Math.cos(a) * (hl.r + 1.2), hl.y + Math.sin(a) * (hl.r + 1.2))) ring++;
+      }
+      score += ring / 8;
+    }
+    const pref = shape === hint ? 0.01 : 0;
+    if (!best || score + pref > best.score) best = { shape, score: score + pref, holes: hs };
+  }
+  return best;
+}
+/** A standoff: a steel post from the wall to the back of the panel, a screw through its hole, a wider cap in front. */
+function metalStandoff(x, y, backZ, wallZ, frontZ, spec, steel) {
+  const IN = 1 / 25.4;
+  const g = new THREE.Group();
+  const len = backZ - wallZ;
+  const seg = phoneSized() ? 14 : 24;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(6 * IN, 6 * IN, len, seg), steel);
+  post.rotation.x = Math.PI / 2;
+  post.position.z = wallZ + len / 2;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(7.5 * IN, 7.5 * IN, 4 * IN, seg), steel);
+  cap.rotation.x = Math.PI / 2;
+  cap.position.z = frontZ + 2 * IN;
+  const sr = (spec.holeMm / 2 - 0.4) * IN;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(sr, sr, frontZ - backZ + 0.002, 10), steel);
+  shaft.rotation.x = Math.PI / 2;
+  shaft.position.z = (frontZ + backZ) / 2;
+  g.add(post, shaft, cap);
+  g.position.set(x, y, 0);
+  return g;
+}
+/**
+ * The metal calligraphy panel (owner-approved look, 30 Nov 2026): only the cut-out design (frame and lettering, no
+ * board) extruded at its real thickness, powder-coated in the chosen finish, on 4 steel standoffs at the frame's
+ * hanging holes, `m.gapIn` in front of a light wall that takes a soft shadow (a decal, no shadow maps: cheap on phones).
+ */
+async function metalPanel(color, crop, w, h, m, renderer, product, options) {
+  const IN = 1 / 25.4;
+  const depth = m.depthIn || 1.5 * IN;
+  const gap = m.gapIn || 20 * IN;
+  const mat = metalMaterial(color);
+  const mats = { face: mat, edge: mat };
+  const g = new THREE.Group();
+  let F = null;
+  try {
+    F = await loadMetalFrame();
+  } catch (e) {
+    console.warn('3D preview: metal-frame.js did not load', e);
+  }
+  const spec = F ? F.spec(product) : { holeMm: 5, bandMm: 16 };
+  const Wmm = w / IN;
+  const Hmm = h / IN;
+  const o = crop ? await designOutline(crop, w, phoneSized() ? 420 : 640).catch(traceFailed) : null;
+  let holes = [];
+  if (o) {
+    g.add(extrudeShapes(solidShapes(o.list), depth, mats));
+    if (F) {
+      const hit = metalHoles(F, spec, crop, Wmm, Hmm, options && options.shape);
+      // (No frame found in the picture, and no shape told: nothing to hang it on, so no standoffs.)
+      if (hit.score >= 2 || (options && options.shape)) holes = hit.holes;
+    }
+  } else {
+    // Nothing designed yet: a plain blank panel with its holes in the corners.
+    g.add(cutSheet(roundedRect(w, h, 4 * IN), depth, mats));
+    if (F) holes = F.holes('rect', Wmm, Hmm, spec);
+  }
+  const steel = new THREE.MeshStandardMaterial({ color: '#b9bcc0', roughness: 0.3, metalness: 1, envMapIntensity: 1 });
+  const backZ = -depth / 2;
+  const frontZ = depth / 2;
+  const wallZ = backZ - gap;
+  for (const hl of holes) g.add(metalStandoff((hl.x - Wmm / 2) * IN, (Hmm / 2 - hl.y) * IN, backZ, wallZ, frontZ, spec, steel));
+  // The wall, and the panel's soft shadow on it (drawn a little bigger than the panel so it is not cut at the edge).
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.3, h * 1.2), new THREE.MeshStandardMaterial({ color: '#ece8e0', roughness: 0.95, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide }));
+  wall.position.z = wallZ;
+  g.add(wall);
+  if (o) {
+    const pad = 0.1;
+    const pc = canvas(crop.width * (1 + 2 * pad), crop.height * (1 + 2 * pad));
+    pc.getContext('2d').drawImage(crop, crop.width * pad, crop.height * pad);
+    const decal = shadowDecal(pc, null, w * (1 + 2 * pad), h * (1 + 2 * pad), gap, renderer);
+    decal.position.z = wallZ + 0.004;
+    g.add(decal);
+  }
+  g.userData.noFloorShadow = true;
+  g.rotation.y = -0.3;
+  return g;
+}
+
 /** Every laser product (engraved or cut); cut ones come back as a promise (the outline is traced). */
 function buildLaser(m, color, tex, renderer, product, options, sizeId) {
   if (m.type === 'layered') return buildLayered(m, color, tex, renderer, product, options, sizeId);
@@ -2847,6 +2991,7 @@ function buildLaser(m, color, tex, renderer, product, options, sizeId) {
   const painted = look === 'wood' && (color.id === 'white' || color.board === 'painted');
   const crop = designCrop(t);
   if (m.type === 'puzzle') return laserPuzzle(color, crop, w, h, m, renderer);
+  if (m.type === 'metalpanel') return metalPanel(color, crop, w, h, m, renderer, product, options);
   const mats = look === 'clear' ? null : laserMats(look, color.hex, renderer, painted);
   if (m.type === 'cutout') return laserCutout(mats || laserMats('acrylic', color.hex, renderer), crop, w, h, m, renderer);
   if (m.type === 'pad') return laserCoasters(mats, crop, w, h, m, renderer);
@@ -2981,7 +3126,8 @@ export function mount(container, { product, color, textures, spin = true, viewSc
     const center = box.getCenter(new THREE.Vector3());
     o.position.sub(center);
     const sh = o.userData.shadow;
-    scene.add(sh ? contactShadow(sh[0], -size.y / 2 - 0.05, sh[1]) : contactShadow(Math.max(size.x, size.z) * 1.6, -size.y / 2 - 0.05));
+    // (A panel hung on a wall has its own shadow on the wall and none on the floor.)
+    if (!o.userData.noFloorShadow) scene.add(sh ? contactShadow(sh[0], -size.y / 2 - 0.05, sh[1]) : contactShadow(Math.max(size.x, size.z) * 1.6, -size.y / 2 - 0.05));
     // A smaller size of the product (viewScale < 1) stays as far away as the biggest one: it looks smaller. (Never
     // below 60% of the view: a 20 cm window sticker was drawn at 30% of the 70 cm one, too small to see. Owner, 26 Nov.)
     const vs = Math.max(0.6, Math.min(1, viewScale || 1));
