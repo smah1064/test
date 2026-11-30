@@ -741,7 +741,7 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
 .bk-page { position: relative; display: grid; place-items: center; }
 .bk-page img { width: 100%; max-width: 640px; aspect-ratio: 1; height: auto; display: block; border-radius: 6px; box-shadow: 0 10px 30px rgba(20, 24, 33, .18); background: #fff; transition: opacity .2s; }
 .bk-page .spinner { position: absolute; }
-.bk-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 10px rgba(0, 0, 0, .18); font-size: 26px; line-height: 1; cursor: pointer; color: var(--ink); }
+.bk-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 10px rgba(0, 0, 0, .18); font-size: 26px; line-height: 1; cursor: pointer; color: var(--ink); }
 .bk-nav:disabled { opacity: .35; cursor: default; }
 .bk-prev { inset-inline-start: 8px; }
 .bk-next { inset-inline-end: 8px; }
@@ -774,6 +774,25 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
 
 .bk-ai { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; margin: 0 0 14px; cursor: pointer; background: #fff; }
 .bk-ai input { margin-top: 4px; flex: none; }
+/* QA #101, the kids' book page. The wait: its words in a solid box (they ran over the price behind them), with the
+   time so far and Cancel. */
+.bk-busy .bk-busy-box { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(20, 24, 33, .18); padding: 20px 18px 16px; width: min(340px, calc(100vw - 32px)); text-align: center; }
+.bk-busy-box p { margin: 0 0 6px; line-height: 1.5; overflow-wrap: anywhere; }
+.bk-busy-box .small { font-weight: 500; }
+.bk-busy-box .btn { margin-top: 8px; min-height: 44px; min-width: 120px; }
+/* The drawing that wasn't made (the book shows the photo), said under the page, with "Try again". */
+.bk-cartoon { margin: 10px auto 0; max-width: 640px; padding: 10px 12px; border: 1px solid #f3d9a4; border-radius: 10px; background: #fff6e5; color: #7a4a00; font-size: 13.5px; line-height: 1.6; }
+.bk-cartoon p { margin: 0; }
+.bk-cartoon .btn { margin-top: 8px; min-height: 44px; }
+/* "Start a new book", under the buttons. */
+.bk-again { margin: 10px 0 0; line-height: 1.5; }
+.bk-again .link-btn { font: inherit; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
+/* Things to tap are at least 44 px: the text boxes and the photo buttons were 40 and less (the page arrows, above, 42). */
+.bk-panel input[type=text], .bk-panel input[type=date] { min-height: 44px; }
+.bk-photo .btn, .bk-crop-tools .btn, .bk-photo-saved .btn, .bk-lowres-actions .btn { min-height: 44px; }
+.bk-crop-tools { flex-wrap: wrap; }
+.bk-crop-tools input[type=range] { min-width: 90px; }
+.bk-rotate { min-width: 44px; padding-inline: 10px; }
 
 .queue-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .queue-details { grid-column: 1 / -1; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; min-width: 0; }

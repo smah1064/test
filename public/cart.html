@@ -279,6 +279,8 @@
             <button type="button" class="link-btn proof-ok-more" id="proof-ok-more" aria-expanded="false" aria-controls="proof-ok-note" data-i18n="checkout.proofOkMore"></button>
           </div>
           <div class="proof-ok-note" id="proof-ok-note" hidden></div>
+          <!-- QA #101: a kids' book with the AI drawing is drawn in full after the order and sent back to approve. -->
+          <p class="muted small" id="proof-ok-book" style="margin:0;line-height:1.5" data-i18n="book.afterOrder" hidden></p>
         </div>
         <button class="btn btn-primary btn-lg btn-block" id="place-order" type="submit" data-i18n="checkout.place" aria-describedby="approve-status sel-nothing"></button>
         <!-- Paying in advance (src/payment-wording.js): the money-back guarantee, by the button -->
@@ -548,6 +550,19 @@
       const saveApprovals = () => {
         try { sessionStorage.setItem(APPROVALS_KEY, JSON.stringify(Object.fromEntries(approvals))); } catch (e) { /* private mode */ }
       };
+      // QA #101: a kids' book with the AI drawing is drawn in full after the order and sent back for a second approval,
+      // which came as a surprise: said by the tick. Whether a book was made with the drawing is asked from the site
+      // with the book's own key (kept with its cart item), once per book.
+      const aiBooks = new Map(); // designId -> true | false, or a promise while it is asked
+      function learnAiBooks(cart) {
+        for (const it of cart) {
+          if (!it.bookId || !it.editToken || aiBooks.has(it.designId)) continue;
+          const id = it.designId;
+          aiBooks.set(id, POD.api('/api/books/designs/' + encodeURIComponent(id), { headers: { 'x-edit-token': it.editToken } })
+            .then((d) => Boolean(d && d.aiConsent && d.cartoon !== 'off'), () => false)
+            .then((ai) => { aiBooks.set(id, ai); if (ai) updateApproval(); }));
+        }
+      }
       let placing = false;
       // Items the shop can't make right now (hidden or sold-out product, colour or size: admin → Products),
       // from its last prices: designId -> the shop's message. They block the order until removed or saved for later.
@@ -818,6 +833,8 @@
         document.getElementById('proof-ok').classList.toggle('nudge', nudged);
         document.getElementById('proof-ok-nudge').hidden = !nudged;
         document.getElementById('proof-ok-changed').hidden = !own.some((it) => changed.has(it.designId));
+        learnAiBooks(own);
+        document.getElementById('proof-ok-book').hidden = !own.some((it) => aiBooks.get(it.designId) === true);
         // "Details": the colours on screen and on paper (photo prints: on photo paper; kids books: no editor view).
         const photos = own.some((it) => Array.isArray(proofOf(it.designId).photos));
         const prints = own.filter((it) => !Array.isArray(proofOf(it.designId).photos));
