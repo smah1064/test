@@ -411,6 +411,7 @@ const MESSAGES = {
   expenseGone: { en: 'This expense was already deleted.', ar: 'المصروف ده اتمسح قبل كده.' },
   couponGone: { en: 'This coupon was deleted.', ar: 'الكوبون ده اتمسح.' },
   jobMoved: { en: 'Someone else moved this job meanwhile: the list is up to date now.', ar: 'حد تاني غيّر حالة الشغلانة دي في نفس الوقت: القايمة اتحدّثت.' },
+  ownerByCode: { en: 'Management accounts are added and changed in the site\'s code only, not from the dashboard.', ar: 'حسابات الإدارة بتتضاف وتتغير من كود الموقع بس، مش من لوحة التحكم.' },
   houseDue: { en: 'Choose the day the printer or workshop agreed to have it ready.', ar: 'اختار اليوم اللي المطبعة أو الورشة اتفقت إن الشغلانة تبقى جاهزة فيه.' },
   houseStep: { en: 'Choose where the job is now.', ar: 'اختار الشغلانة وصلت لفين.' },
   houseNote: { en: 'Write the note first.', ar: 'اكتب الملاحظة الأول.' },

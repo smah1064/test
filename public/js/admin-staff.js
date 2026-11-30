@@ -48,6 +48,8 @@ window.AdminStaff = (() => {
     return Boolean(a.id ? u.id === a.id : a.name && u.username === a.name);
   };
   const person = (id) => (S.staff || []).find((x) => x.id === id) || null;
+  /** A Management account: set in the site's code (src/owners.js), left out of this screen. */
+  const isMgmt = (u) => Boolean(u && (u.byCode || (Array.isArray(u.roles) && u.roles.includes('owner'))));
   /** A person's roles (an old product manager's account: the catalogue). */
   const rolesOf = (u) => (Array.isArray(u.roles) ? u.roles.filter((r) => AdminRoles.ROLES.includes(r)) : u.role === 'products' ? ['catalogue'] : []);
   const permsBy = () => S.roles || AdminRoles.ROLE_PERMS;
@@ -117,7 +119,8 @@ window.AdminStaff = (() => {
 
   // ---------- Drawing ----------
   function roleChecks(prefix, picked, lockOwner) {
-    return roleOrder().map((r) => `
+    // (Nobody is made Management from here: it is set in the site's code.)
+    return roleOrder().filter((r) => r !== 'owner').map((r) => `
       <label class="st-check${lockOwner && r === 'owner' ? ' is-locked' : ''}">
         <input type="checkbox" name="${esc(prefix)}-role" value="${r}" ${picked.has(r) ? 'checked' : ''} ${lockOwner && r === 'owner' ? 'disabled' : ''}>
         <span><b>${esc(t('role.' + r))}</b><small>${esc(t('role.' + r + '.help'))}</small></span>
@@ -228,7 +231,8 @@ window.AdminStaff = (() => {
     }
     const keep = typed() || { name: '', username: '', roles: new Set(), focus: '' };
     const draft = editDraft();
-    const list = S.staff;
+    // (Management accounts are set in the site's code only, never here: Management's rule, 30 Nov 2026. One line says so.)
+    const list = S.staff && S.staff.filter((u) => !isMgmt(u));
     el.innerHTML = `
       <p class="st-lead" id="st-lead">${esc(t('staff.lead'))}</p>
       <div class="na-toolbar">
@@ -241,6 +245,7 @@ window.AdminStaff = (() => {
       ${!list ? (S.error ? '' : `<p class="na-loading">${esc(t('pm.loading'))}</p>`)
         : list.length ? `<div class="na-list st-list" id="st-list">${list.map((u) => rowHtml(u, u.id === S.editing ? draft : null)).join('')}</div>`
           : `<div class="na-empty st-none"><b>${esc(t('staff.none'))}</b><span>${esc(t('staff.noneText'))}</span></div>`}
+      ${list ? `<p class="st-hint st-bycode" id="st-bycode">${esc(t('staff.byCode'))}</p>` : ''}
       ${cardsHtml()}`;
     if (S.adding && keep.focus && $(keep.focus)) $(keep.focus).focus({ preventScroll: true });
     S.sig = JSON.stringify([list, S.roles]);
