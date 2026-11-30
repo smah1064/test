@@ -10,8 +10,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createApp } = require('../src/app');
-// (Management accounts are set in the code only, src/owners.js: these sign-in names stand for that list here.)
-const OWNERS_IN_CODE = ['owner2', 'owner3', 'owner16', 'owner26', 'owner41', 'typed1', 'typed2'];
+// (The protected Management accounts, src/owners.js: these sign-in names stand for them here.)
+const PROTECTED = ['boss41'];
 
 let server;
 let base;
@@ -40,7 +40,7 @@ const addMember = async (username, roles) => {
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-roles-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, owners: OWNERS_IN_CODE });
+  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, protectedStaff: PROTECTED });
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
@@ -435,7 +435,7 @@ test('QA admin round: a deeply nested request is refused and never stops the sho
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('QA admin round: coupon codes as they will be made, one waiting request per code; a Management account isn\'t changed from the dashboard, even its own row', async () => {
+test('QA admin round: coupon codes as they will be made, one waiting request per code; owners keep their sign-in editing their own row', async () => {
   const fin = await addMember('fin16', ['finance']);
   const r = await call('/api/admin/coupons', 'POST', { code: 'blackfriday', type: 'percent', value: 15 }, fin.token);
   assert.strictEqual(r.status, 202, r.text);
@@ -443,7 +443,7 @@ test('QA admin round: coupon codes as they will be made, one waiting request per
   assert.strictEqual((await call('/api/admin/coupons', 'POST', { code: 'BlackFriday', type: 'percent', value: 20 }, fin.token)).json.code, 'couponWaiting');
   const o = await addMember('owner16', ['owner']);
   const ch = await call(`/api/admin/staff/${o.id}`, 'PATCH', { roles: ['owner', 'finance'] }, o.token);
-  assert.strictEqual(ch.json.code, 'ownerByCode');
+  assert.strictEqual(ch.status, 200);
   assert.strictEqual((await call('/api/admin/session', 'GET', undefined, o.token)).status, 200, 'still signed in');
   // Operations: no coupon (its code often names the amount) in what they get.
   assert.strictEqual(require('../src/roles').withoutAmounts({ orders: [{ coupon: 'SAVE10', items: [{ coupon: { code: 'SAVE10', discount: 10 } }] }] }).orders[0].coupon, undefined);
@@ -490,7 +490,7 @@ test('QA admin round, last wave: costs never wiped, wrong sign-ins logged, big r
 
 test('QA admin round, final wave: an owner can\'t take over another owner (demote, set password, promote)', async () => {
   const o = await addMember('owner26', ['owner']);
-  assert.strictEqual((await call(`/api/admin/staff/${o.id}`, 'PATCH', { roles: ['finance'] }, owner)).json.code, 'ownerByCode');
+  assert.strictEqual((await call(`/api/admin/staff/${o.id}`, 'PATCH', { roles: ['finance'] }, owner)).status, 200);
   assert.strictEqual((await call(`/api/admin/staff/${o.id}/password`, 'PUT', { password: 'taken-over-12345' }, owner)).json.code, 'ownerPasswordLink');
 });
 
@@ -549,45 +549,55 @@ test('approvals: cups from measurements are described in words, a re-measure as 
   assert.ok(!/Top diameter/.test(t2), 'unchanged numbers are left out');
 });
 
-test('Management accounts are set in the code only: the dashboard can\'t make, change, switch off, remove or re-link one', async () => {
-  // Not listed in the code: the Management role is refused, on a new person and on someone already on the team.
-  assert.strictEqual((await call('/api/admin/staff', 'POST', { name: 'Not Listed', username: 'notlisted1', roles: ['owner'] }, owner)).json.code, 'ownerByCode');
-  const m = await addMember('plain41', ['finance']);
-  assert.strictEqual((await call(`/api/admin/staff/${m.id}`, 'PATCH', { roles: ['owner'] }, owner)).json.code, 'ownerByCode');
-  assert.deepStrictEqual((await call('/api/admin/staff', 'GET', undefined, owner)).json.staff.find((u) => u.id === m.id).roles, ['finance']);
-  // A Management account: nothing about it changes from the dashboard, by any Management person.
-  const o = await addMember('owner41', ['owner']);
-  for (const [method, url, body] of [
-    ['PATCH', `/api/admin/staff/${o.id}`, { name: 'Renamed' }],
-    ['PATCH', `/api/admin/staff/${o.id}`, { active: false }],
-    ['PATCH', `/api/admin/staff/${o.id}`, { roles: ['finance'] }],
-    ['POST', `/api/admin/staff/${o.id}/setup-link`, {}],
-    ['DELETE', `/api/admin/staff/${o.id}`, undefined],
-  ]) {
-    const r = await call(url, method, body, owner);
-    assert.strictEqual(r.status, 403, `${method} ${JSON.stringify(body)}: ${r.text}`);
-    assert.strictEqual(r.json.code, 'ownerByCode');
-    assert.match(r.json.error, /code only/);
+test('the protected Management accounts: listed, never changed, turned off, removed or re-linked from the dashboard; Management adds other Management', async () => {
+  // Management adds another Management member, and can change or remove them like anyone else.
+  const other = await addMember('mgmt42', ['owner']);
+  let row = (await call('/api/admin/staff', 'GET', undefined, owner)).json.staff.find((u) => u.id === other.id);
+  assert.deepStrictEqual([row.roles, row.locked], [['owner'], undefined]);
+  assert.strictEqual((await call(`/api/admin/staff/${other.id}`, 'PATCH', { name: 'Renamed' }, owner)).status, 200);
+  assert.strictEqual((await call(`/api/admin/staff/${other.id}`, 'DELETE', undefined, owner)).status, 204);
+  // A protected one: in the list, marked; nothing about it changes from the dashboard, whoever asks.
+  const boss = await addMember('boss41', ['owner']);
+  const second = await addMember('mgmt43', ['owner']);
+  row = (await call('/api/admin/staff', 'GET', undefined, owner)).json.staff.find((u) => u.id === boss.id);
+  assert.deepStrictEqual([row.roles, row.locked, row.active], [['owner'], true, true]);
+  for (const who of [owner, second.token]) {
+    for (const [method, url, body] of [
+      ['PATCH', `/api/admin/staff/${boss.id}`, { name: 'Renamed' }],
+      ['PATCH', `/api/admin/staff/${boss.id}`, { active: false }],
+      ['PATCH', `/api/admin/staff/${boss.id}`, { roles: ['finance'] }],
+      ['POST', `/api/admin/staff/${boss.id}/setup-link`, {}],
+      ['DELETE', `/api/admin/staff/${boss.id}`, undefined],
+    ]) {
+      const r = await call(url, method, body, who);
+      assert.strictEqual(r.status, 403, `${method} ${JSON.stringify(body)}: ${r.text}`);
+      assert.strictEqual(r.json.code, 'staffProtected');
+    }
   }
-  const row = (await call('/api/admin/staff', 'GET', undefined, owner)).json.staff.find((u) => u.id === o.id);
-  assert.deepStrictEqual([row.name, row.active, row.roles, row.byCode], ['OWNER41', true, ['owner'], true]);
-  assert.strictEqual((await call('/api/admin/session', 'GET', undefined, o.token)).status, 200, 'still signed in');
+  assert.strictEqual((await call(`/api/admin/staff/${boss.id}/password`, 'PUT', { password: 'taken-over-12345' }, owner)).json.code, 'ownerPasswordLink');
+  row = (await call('/api/admin/staff', 'GET', undefined, owner)).json.staff.find((u) => u.id === boss.id);
+  assert.deepStrictEqual([row.name, row.roles, row.active], ['BOSS41', ['owner'], true]);
+  assert.strictEqual((await call('/api/admin/session', 'GET', undefined, boss.token)).status, 200, 'still signed in');
+  // Their own password, still theirs to change.
+  assert.strictEqual((await call('/api/admin/me/password', 'PUT', { current: 'boss41-long-password', password: 'boss41-new-long-password' }, boss.token)).status, 200);
 });
 
-test('a sign-in name added to the code list is Management from the next start, signed out once', async () => {
+test('a protected sign-in name that isn\'t Management yet becomes Management at the next start, signed out once', async () => {
   const m = await addMember('promoted1', ['catalogue']);
-  // The site starts again with the name in its code list (the same data).
-  const app2 = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, owners: [...OWNERS_IN_CODE, 'promoted1'] });
+  const app2 = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, protectedStaff: [...PROTECTED, 'promoted1'] });
   const s2 = await new Promise((resolve) => { const s = app2.listen(0, () => resolve(s)); });
   try {
     const b2 = `http://127.0.0.1:${s2.address().port}`;
     const get = (url, token) => fetch(b2 + url, { headers: { Authorization: `Bearer ${token}` } });
     assert.strictEqual((await get('/api/admin/session', m.token)).status, 401, 'signed out once');
     const login = await fetch(`${b2}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'promoted1', password: 'promoted1-long-password' }) });
-    const t = (await login.json()).token;
-    const session = await (await get('/api/admin/session', t)).json();
+    const session = await (await get('/api/admin/session', (await login.json()).token)).json();
     assert.strictEqual(session.role, 'owner');
   } finally {
     s2.close();
   }
+});
+
+test('the protected accounts in the code are the two Management named by Management', () => {
+  assert.deepStrictEqual(require('../src/owners').PROTECTED, ['ezzat', 'sherif']);
 });

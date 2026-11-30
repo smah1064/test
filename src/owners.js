@@ -1,18 +1,17 @@
 'use strict';
 
 /**
- * Management («الإدارة»): the accounts with full access are set here, in the code, never from the dashboard
- * (Management's rule, 30 Nov 2026: "it is unethical that the dashboard lets anyone edit or delete them"). The dashboard
- * can't add, edit, switch off, remove or send a set-up link to a Management account, and can't give the Management role.
+ * The protected Management («الإدارة») accounts (Management's rule, 30 Nov 2026): these two are Management for good.
+ * The dashboard shows them in the team list with nothing to change, turn off or remove, and the server refuses any
+ * change to them (rename, roles, turning off, removing, a new set-up link, a password typed by someone else). Each of
+ * them still changes their own password from «غيّر كلمة السر».
  *
- * The Management accounts made before this rule stay as they are (their role is kept in the data, locked).
+ * Other Management accounts are added, changed and removed from the dashboard («الفريق والصلاحيات») like anyone else,
+ * by Management.
  *
- * To make someone Management:
- *   1. Add them from the dashboard («الفريق والأدوار» → «ضيف حد للفريق») with any role, and send them their link, so
- *      they choose their own password.
- *   2. Put their sign-in name below (lower case, as in the dashboard) and publish: they are Management from the next
- *      start of the site, signed out once so they sign in again with it.
+ * A sign-in name listed here (lower case, as in the dashboard) is made Management at the site's next start if it isn't
+ * already. To protect another account, add its sign-in name here and publish.
  */
-const OWNERS = [];
+const PROTECTED = ['ezzat', 'sherif'];
 
-module.exports = { OWNERS };
+module.exports = { PROTECTED };

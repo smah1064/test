@@ -43,7 +43,7 @@ const { coverPrice } = require('./pack-price');
 const i18n = require('./i18n');
 const { FIELDS, langOf, format } = i18n;
 const roles = require('./roles');
-const { OWNERS } = require('./owners');
+const { PROTECTED } = require('./owners');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
 const ai = require('./ai');
@@ -754,7 +754,7 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, prepayOnly = PREPAY_ONLY, payChoice = false, owners = [] }) {
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, prepayOnly = PREPAY_ONLY, payChoice = false, protectedStaff = PROTECTED }) {
   if (!adminPassword) throw new Error('adminPassword is required');
   // How the shop takes payment, for the pages' and messages' wording (src/payment-wording.js; tests set it here).
   // (Both, while testing: cash on delivery, or paying in advance by transfer for whoever chooses it. Owner, 29 Nov.)
@@ -7466,19 +7466,21 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return {
       id: u.id, name: u.name, username: u.username, roles: rs, role: roles.mainRole(rs), active: u.active !== false,
       createdAt: u.createdAt, lastSignIn: u.lastSignIn || null, setupPending: !u.hash,
-      // (Management: set in the code only, src/owners.js; the Team screen leaves it out, other screens still name it.)
-      ...(rs.includes('owner') ? { byCode: true } : {}),
+      // (One of the protected Management accounts, src/owners.js: listed with nothing to change, turn off or remove.)
+      ...(isLocked(u) ? { locked: true } : {}),
     };
   };
-  // ---------- Management accounts: in the code only (src/owners.js; Management's rule, 30 Nov 2026) ----------
-  const OWNER_NAMES = new Set([...OWNERS, ...owners].map((x) => String(x).trim().toLowerCase()).filter(Boolean));
+  // ---------- The protected Management accounts (src/owners.js; Management's rule, 30 Nov 2026) ----------
+  const LOCKED_NAMES = new Set(protectedStaff.map((x) => String(x).trim().toLowerCase()).filter(Boolean));
   const isOwnerAccount = (u) => Boolean(u) && roles.rolesOf(u).includes('owner');
-  /** The sign-in names listed in the code become Management at start (signed out once, to sign in with it). */
+  /** Never changed, turned off or removed from the dashboard. */
+  const isLocked = (u) => Boolean(u) && LOCKED_NAMES.has(String(u.username || '').toLowerCase());
+  /** A protected sign-in name not Management yet becomes Management at start (signed out once, to sign in with it). */
   function ownersFromCode() {
-    if (!OWNER_NAMES.size || !(store.db.staff || []).some((u) => OWNER_NAMES.has(u.username) && !isOwnerAccount(u))) return;
+    if (!LOCKED_NAMES.size || !(store.db.staff || []).some((u) => isLocked(u) && !isOwnerAccount(u))) return;
     store.mutate((db) => {
       for (const u of db.staff || []) {
-        if (!OWNER_NAMES.has(u.username) || isOwnerAccount(u)) continue;
+        if (!isLocked(u) || isOwnerAccount(u)) continue;
         u.roles = ['owner'];
         delete u.role;
         u.everOwner = true;
@@ -7518,8 +7520,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const rs = roles.cleanRoles(b.roles !== undefined ? b.roles : b.role !== undefined ? b.role : ['catalogue']);
     if (!name || !/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username) || !rs) throw new HttpError(400, 'badStaff');
     if (b.password !== undefined && !staffPassword(b.password, { username, name })) throw new HttpError(400, 'passwordTooShort');
-    // (The Management role only for a sign-in name listed in the code.)
-    if (rs.includes('owner') && !OWNER_NAMES.has(username)) throw new HttpError(403, 'ownerByCode');
     if (b.password !== undefined && rs.includes('owner')) throw new HttpError(403, 'ownerPasswordLink');
     const s = b.password === undefined ? newSetup(req) : null;
     const user = {
@@ -7546,8 +7546,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const user = store.mutate((db) => {
       const u = (db.staff || []).find((x) => x.id === req.params.id);
       if (!u) throw new HttpError(404, 'notFound');
-      // (A Management account isn't changed from the dashboard, and nobody is made Management from it.)
-      if (isOwnerAccount(u) || (rs && rs.includes('owner') && !OWNER_NAMES.has(u.username))) throw new HttpError(403, 'ownerByCode');
+      // (A protected Management account isn't changed from the dashboard.)
+      if (isLocked(u)) throw new HttpError(403, 'staffProtected');
       const before = JSON.stringify([roles.rolesOf(u), u.active !== false]);
       // (Made an owner while on a password someone else typed: they choose their own first, with a set-up link.)
       // Checked before anything changes: a refused change keeps nothing, not even the new name (QA 25 Nov).
@@ -7577,7 +7577,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const user = store.mutate((db) => {
       const u = (db.staff || []).find((x) => x.id === req.params.id);
       if (!u) throw new HttpError(404, 'notFound');
-      if (isOwnerAccount(u)) throw new HttpError(403, 'ownerByCode');
+      if (isLocked(u)) throw new HttpError(403, 'staffProtected');
       // (A link for someone switched off wouldn't work: turn them on first.)
       if (u.active === false) throw new HttpError(409, 'staffOffLink');
       u.setup = s.setup;
@@ -7604,7 +7604,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   app.delete('/api/admin/staff/:id', requireAdmin, (req, res) => {
     if (req.params.id === req.adminWho.id) throw new HttpError(400, 'staffSelf');
-    if (isOwnerAccount(staffAll().find((x) => x.id === req.params.id))) throw new HttpError(403, 'ownerByCode');
+    if (isLocked(staffAll().find((x) => x.id === req.params.id))) throw new HttpError(403, 'staffProtected');
     store.mutate((db) => {
       const before = (db.staff || []).length;
       db.staff = (db.staff || []).filter((x) => x.id !== req.params.id);

@@ -199,11 +199,9 @@ test('Team and roles, Management on a computer: the list first, add with the set
     assert.strictEqual(await page.locator('#st-list .st-row').count(), 5);
     assert.ok(await page.evaluate(() => document.querySelector('#st-list').compareDocumentPosition(document.querySelector('.st-roles')) & Node.DOCUMENT_POSITION_FOLLOWING), 'the role cards come after the team');
     // A row: name, role tags, state, sign-in name, last sign-in; only «وقّفه» and «تعديل».
-    // A Management account (here, the person signed in): in the list, with nothing to change, turn off or remove (set in
-    // the site's code only), and no line about it.
     assert.match(await rowText(page, 'sherif'), /^ش شريف إنت الإدارة شغال اسم الدخول: sherif، آخر دخول /);
-    assert.deepStrictEqual(await acts(page, 'sherif'), []);
-    assert.strictEqual(await page.locator('#st-bycode').count(), 0);
+    // (Sherif is one of the two protected Management accounts, src/owners.js: nothing to change, turn off or remove.)
+    assert.deepStrictEqual(await acts(page, 'sherif'), [], 'a protected Management account: no buttons');
     assert.match(await rowText(page, 'sara'), /^س سارة الحسابات شغال اسم الدخول: sara، آخر دخول .*[٠-٩]+:[٠-٩]{2}/);
     assert.doesNotMatch(await rowText(page, 'sara'), /[0-9]/, 'the page\'s digits');
     assert.deepStrictEqual(await acts(page, 'sara'), ['وقّفه', 'تعديل']);
@@ -226,7 +224,7 @@ test('Team and roles, Management on a computer: the list first, add with the set
     assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'st-name');
     // The same short line under each tick box as the page's role words.
     const shorts = await page.$$eval('#st-add .st-check', (els) => els.map((l) => [l.querySelector('input').value, l.querySelector('b').textContent, l.querySelector('small').textContent]));
-    assert.deepStrictEqual(shorts.map((s) => s[0]), ['operations', 'finance', 'catalogue'], 'no Management tick box: it is set in the code');
+    assert.deepStrictEqual(shorts.map((s) => s[0]), ['owner', 'operations', 'finance', 'catalogue']);
     for (const [r, name, line] of shorts) {
       assert.strictEqual(name, ROLES.ROLE_NAMES[r].ar);
       assert.strictEqual(line, await page.evaluate((k) => POD.t(k), `role.${r}.help`));
@@ -305,9 +303,9 @@ test('Team and roles, Management on a computer: the list first, add with the set
     await sara.locator('.st-edit').waitFor({ state: 'detached' });
     assert.deepStrictEqual((await member('sara')).roles, ['finance']);
     assert.deepStrictEqual(page.asked.filter((x) => !x.startsWith('GET')), [`PATCH /api/admin/staff/${ids.sara}`]);
-    // Nobody is made Management from here: no such tick box when editing someone.
+    // Management can make someone else Management: the box is offered when editing.
     await row(page, 'sara').locator('[data-st-act="edit"]').click();
-    assert.strictEqual(await row(page, 'sara').locator('.st-edit input[value="owner"]').count(), 0);
+    assert.strictEqual(await row(page, 'sara').locator('.st-edit input[value="owner"]').count(), 1);
     await row(page, 'sara').locator('[data-st-act="cancel"]').click();
     assert.strictEqual(await page.locator('#st-list .st-edit').count(), 0);
 
@@ -488,7 +486,6 @@ test('Team and roles in English: the same screen, and the language switches with
     assert.strictEqual(plain(await page.textContent('#st-count')), '5 people on the team');
     assert.strictEqual(plain(await page.textContent('#st-add-open')), 'Add a team member');
     assert.match(await rowText(page, 'sherif'), /شريف You Management Active Sign-in name: sherif · last signed in \d{1,2} \w+, \d{1,2}:\d{2}/);
-    assert.deepStrictEqual(await acts(page, 'sherif'), []);
     assert.deepStrictEqual(await acts(page, 'sara'), ['Turn off', 'Edit']);
     assert.match(await rowText(page, 'omar'), /Operations Turned off/);
     assert.deepStrictEqual(await acts(page, 'omar'), ['Turn on', 'Edit']);

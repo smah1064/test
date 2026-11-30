@@ -48,8 +48,8 @@ window.AdminStaff = (() => {
     return Boolean(a.id ? u.id === a.id : a.name && u.username === a.name);
   };
   const person = (id) => (S.staff || []).find((x) => x.id === id) || null;
-  /** A Management account: set in the site's code (src/owners.js); listed here with no buttons. */
-  const isMgmt = (u) => Boolean(u && (u.byCode || (Array.isArray(u.roles) && u.roles.includes('owner'))));
+  /** One of the protected Management accounts (src/owners.js): listed here with no buttons. */
+  const isLocked = (u) => Boolean(u && u.locked);
   /** A person's roles (an old product manager's account: the catalogue). */
   const rolesOf = (u) => (Array.isArray(u.roles) ? u.roles.filter((r) => AdminRoles.ROLES.includes(r)) : u.role === 'products' ? ['catalogue'] : []);
   const permsBy = () => S.roles || AdminRoles.ROLE_PERMS;
@@ -119,8 +119,7 @@ window.AdminStaff = (() => {
 
   // ---------- Drawing ----------
   function roleChecks(prefix, picked, lockOwner) {
-    // (Nobody is made Management from here: it is set in the site's code.)
-    return roleOrder().filter((r) => r !== 'owner').map((r) => `
+    return roleOrder().map((r) => `
       <label class="st-check${lockOwner && r === 'owner' ? ' is-locked' : ''}">
         <input type="checkbox" name="${esc(prefix)}-role" value="${r}" ${picked.has(r) ? 'checked' : ''} ${lockOwner && r === 'owner' ? 'disabled' : ''}>
         <span><b>${esc(t('role.' + r))}</b><small>${esc(t('role.' + r + '.help'))}</small></span>
@@ -186,9 +185,8 @@ window.AdminStaff = (() => {
     const open = S.editing === u.id;
     const busy = S.busy.has(u.id) ? 'disabled' : '';
     const last = u.lastSignIn ? when(u.lastSignIn) : '';
-    // (Management accounts are listed, with nothing to change, turn off or remove: they are set in the site's code only.
-    // Management's rule, 30 Nov 2026.)
-    const acts = open || isMgmt(u) ? '' : `
+    // (The protected Management accounts are listed with nothing to change, turn off or remove: Management's rule, 30 Nov.)
+    const acts = open || isLocked(u) ? '' : `
         <div class="na-acts">
           ${mine ? '' : `<button class="btn btn-sm" type="button" data-st-act="${off ? 'on' : 'off'}" ${busy}>${esc(t(off ? 'staff.turnOn' : 'staff.turnOff'))}</button>`}
           <button class="btn btn-sm" type="button" data-st-act="edit" ${busy}>${esc(t('staff.edit'))}</button>
