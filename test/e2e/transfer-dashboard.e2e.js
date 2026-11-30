@@ -88,3 +88,58 @@ test('the payment box: screenshot, amount, what it will do, confirm; part then f
     await ctx.close();
   }
 });
+
+// QA #76: «سجّله رصيد للعميل» on an order that was not paid in time read "1,5" as EGP 15 (it kept the digits and
+// dropped the comma). It reads the amount as every other money box does, and asks before a comma is saved as a
+// decimal mark (the owner's decision).
+test('"Save it as credit" on an unpaid order: "1,5" is asked about, then saved as 1.50, never 15', { timeout: 150000 }, async () => {
+  const fs = require('fs');
+  const path = require('path');
+  const o = await placeOrder();
+  // The hold ends (moved into the past in the data, as time passing would).
+  const dbFile = path.join(srv.dataDir, 'db.json');
+  const db = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
+  db.orders.find((x) => x.id === o.id).payment.dueAt = new Date(Date.now() - 60e3).toISOString();
+  fs.writeFileSync(dbFile, JSON.stringify(db));
+  const token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
+  const balance = async () => (await (await fetch(`${srv.base}/api/admin/wallets/01098765432`, { headers: { Authorization: `Bearer ${token}` } })).json()).balance || 0;
+  const before = await balance();
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'en'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  try {
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#dash:not([hidden])');
+    await goTab(page, 'orders');
+    const row = page.locator(`[data-ship-toggle="${o.id}"]:visible`).first();
+    await row.waitFor({ timeout: 15000 });
+    await row.click();
+    await page.waitForSelector(`#na-panel.na-panel-order [data-dpay-credit="${o.id}"]`);
+    // The hint under the amount reads it the same way (it said "more than due" for 15).
+    await page.click(`[data-dpay-credit="${o.id}"]`);
+    await page.waitForSelector('dialog.ask-form[open]');
+    await page.fill('dialog.ask-form [name="amount"]', '1,5');
+    await page.click('dialog.ask-form button[type=submit]');
+    assert.match(await page.textContent('dialog.ask-form .ask-form-msg'), /^Did you mean EGP\s?1\.50?\? The comma was read as a decimal point\. Press "Save it as credit" again/);
+    assert.strictEqual(await balance(), before, 'nothing saved before the answer');
+    // Not an amount: refused as before.
+    await page.fill('dialog.ask-form [name="amount"]', '1,5000');
+    await page.click('dialog.ask-form button[type=submit]');
+    assert.match(await page.textContent('dialog.ask-form .ask-form-msg'), /Write the amount/);
+    // The amount typed again: asked again; pressed again: saved as 1.50.
+    await page.fill('dialog.ask-form [name="amount"]', '1,5');
+    await page.click('dialog.ask-form button[type=submit]');
+    assert.match(await page.textContent('dialog.ask-form .ask-form-msg'), /^Did you mean EGP\s?1\.50?\?/);
+    await page.click('dialog.ask-form button[type=submit]');
+    await page.waitForSelector('dialog.ask-form', { state: 'detached' });
+    await page.waitForFunction(() => [...document.querySelectorAll('.na-toast, .toast')].some((x) => /credit|wallet/i.test(x.textContent)), null, { timeout: 10000 });
+    assert.strictEqual(Math.round((await balance() - before) * 100), 150, '1.50, never 15');
+    assert.deepStrictEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});

@@ -192,7 +192,8 @@ window.AdminCustomers = (() => {
       if (e.target.closest('[data-cu-cancel]')) done();
     });
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(); });
-    amount.addEventListener('input', () => { say(''); update(); });
+    let sure = null; // (the comma amount already answered «قصدك …؟»: QA #76)
+    amount.addEventListener('input', () => { sure = null; say(''); update(); });
     note.addEventListener('input', () => say(''));
     let busy = false;
     dlg.querySelector('form').addEventListener('submit', async (e) => {
@@ -202,6 +203,13 @@ window.AdminCustomers = (() => {
       if (r.state === 'empty' || r.state === 'bad') { say(t('cu.creditBad')); amount.focus(); return; }
       if (r.state === 'tooMuch') return;
       if (!note.value.trim()) { say(t('cu.creditWhy')); note.focus(); return; }
+      // "1,5": asked «قصدك ١٫٥٠ ج.م.؟» before it is saved (the owner's decision on QA #76); the same amount saved
+      // again is the answer yes, one changed since is asked about again.
+      if (window.POD_AMOUNT && window.POD_AMOUNT.commaAsDecimal(amount.value) && sure !== amount.value) {
+        sure = amount.value;
+        say(t('ord.commaSure', { amount: P_.money(r.amount), ok: t('cu.creditSave') }));
+        return;
+      }
       busy = true;
       save.disabled = true;
       try {

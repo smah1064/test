@@ -1802,7 +1802,7 @@
     const p = o.payment || {};
     const due = Number(p.amount) || 0;
     const got = sumReceived(p);
-    const n = Number(POD.latinDigits(String(typed || '')).replace(/[^\d.]/g, ''));
+    const n = exactAmount(typed); // (read as it will be saved: "1,5" is 1.50 here too, never 15. QA #76)
     if (!n || n <= 0) return '';
     const total = Math.round((got + n) * 100) / 100;
     if (total > due * 1.05 + 0.004 && role !== 'owner') return t('dpay.hint.approval', { amount: money(n) });
@@ -1897,6 +1897,23 @@
   const exactAmount = (v) => {
     const x = POD_AMOUNT.amountText(String(v == null ? '' : v));
     return x !== null && /^\d{1,7}(\.\d{1,2})?$/.test(x) ? Number(x) : NaN;
+  };
+  /**
+   * A form's check that asks before a comma is saved as a decimal mark (the owner's decision on QA #76: "1,5" is never
+   * saved without «قصدك ١٫٥٠ ج.م.؟»). The first press of the button with such an amount shows the question in the
+   * form; the same amount pressed again is the answer yes; an amount changed since is asked about again.
+   */
+  const commaSure = (check, okKey) => {
+    let sure = null;
+    return (v) => {
+      const typed = String(v.amount || '');
+      if (typed !== sure) sure = null; // (an answer is for the amount it was asked about)
+      const bad = check(v);
+      if (bad) return bad;
+      if (!POD_AMOUNT.commaAsDecimal(typed) || sure === typed) return '';
+      sure = typed;
+      return t('ord.commaSure', { amount: money(exactAmount(typed)), ok: t(okKey) });
+    };
   };
   /** Who did it, in words ("owner" is the emergency login's id: it read «عن طريق owner». Admin review A19.) */
   const whoName = (by) => (!by ? '' : by === 'owner' ? t('me.emergencyName') : by === 'system' ? t('ord.bySystem') : by);
@@ -2346,10 +2363,10 @@
       const o = orderById(cr.dataset.dpayCredit);
       if (!o || !o.customer || !o.customer.phone) return;
       const got = await askForm({ title: t('dpay.creditTitle', { n: POD.orderNo(o.number) }), fields: [{ key: 'amount', label: t('dpay.amount'), type: 'text', inputmode: 'decimal', dir: 'ltr' }, { key: 'note', label: t('dpay.creditNote'), type: 'text' }], ok: t('dpay.saveCredit'),
-        check: (v) => (Number(POD.latinDigits(String(v.amount || '')).replace(/[^\d.]/g, '')) > 0 ? '' : t('ord.refundBad')) });
+        check: commaSure((v) => (exactAmount(v.amount) > 0 ? '' : t('ord.refundBad')), 'dpay.saveCredit') });
       if (!got) return;
       try {
-        await adminApi(`/api/admin/wallets/${encodeURIComponent(o.customer.phone)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: Number(POD.latinDigits(got.amount).replace(/[^\d.]/g, '')), note: got.note || t('dpay.creditDefault', { n: o.number }), orderId: o.id }) });
+        await adminApi(`/api/admin/wallets/${encodeURIComponent(o.customer.phone)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: exactAmount(got.amount), note: got.note || t('dpay.creditDefault', { n: o.number }), orderId: o.id }) });
         toast(t('dpay.creditSaved'));
       } catch (err) { toast(err.message, 'error'); }
       return;

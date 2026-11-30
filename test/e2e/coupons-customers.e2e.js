@@ -371,8 +371,34 @@ test('Customer accounts, Management: rows, the wallet open, «طلباته», no
           assert.match(plain(await page.textContent('dialog.cu-credit [data-cu-after]')), /الرصيد بعد الحفظ: ١٥/);
           await page.click('dialog.cu-credit [data-cu-save]');
           assert.strictEqual(plain(await page.textContent('dialog.cu-credit .ask-form-msg')), 'اكتب السبب.');
-          await page.click('dialog.cu-credit [data-cu-cancel]');
+          // "1,5": «قصدك ١٫٥٠ ج.م.؟» before anything is saved (QA #76); an amount changed since is asked about again;
+          // the same amount saved again is the answer yes.
+          await page.fill('#cu-credit-note', 'تعويض');
+          await page.fill('#cu-credit-amount', '1,5');
+          await page.click('dialog.cu-credit [data-cu-save]');
+          assert.match(plain(await page.textContent('dialog.cu-credit .ask-form-msg')), /^قصدك ١٫٥٠\s?ج\.م\.؟ الفاصلة اتقرت علامة عشرية\. دوس «احفظ الرصيد» تاني/);
+          assert.strictEqual(await balance(), 10, 'nothing saved before the answer');
+          await page.fill('#cu-credit-amount', '2,5');
+          assert.strictEqual(await page.isHidden('dialog.cu-credit .ask-form-msg'), true, 'the question goes when the amount changes');
+          await page.click('dialog.cu-credit [data-cu-save]');
+          assert.match(plain(await page.textContent('dialog.cu-credit .ask-form-msg')), /^قصدك ٢٫٥٠\s?ج\.م\.؟/);
           assert.strictEqual(await balance(), 10);
+          await page.click('dialog.cu-credit [data-cu-save]');
+          await page.waitForSelector('dialog.cu-credit', { state: 'detached' });
+          assert.strictEqual(await balance(), 12.5, '"2,5" is 2.50, never 25');
+          await page.waitForFunction(() => /المحفظة: ١٢٫٥/.test(document.querySelector('#cu-list').textContent.replace(/[\u200e\u200f]/g, '')));
+          // (Taken off again the same way, so the rest of the walk sees the balance it expects.)
+          await mona.locator('[data-cu-credit]').click();
+          await page.click('dialog.cu-credit [data-cu-dir="off"]');
+          await page.fill('#cu-credit-amount', '2,5');
+          await page.fill('#cu-credit-note', 'تصحيح');
+          await page.click('dialog.cu-credit [data-cu-save]');
+          assert.match(plain(await page.textContent('dialog.cu-credit .ask-form-msg')), /^قصدك ٢٫٥٠\s?ج\.م\.؟/);
+          await page.click('dialog.cu-credit [data-cu-save]');
+          await page.waitForSelector('dialog.cu-credit', { state: 'detached' });
+          assert.strictEqual(await balance(), 10);
+          entries = 5;
+          await page.waitForFunction(() => /المحفظة: ١٠\s/.test(document.querySelector('#cu-list').textContent.replace(/[\u200e\u200f]/g, '')));
         } else {
           await page.click('dialog.cu-credit [data-cu-cancel]');
         }
@@ -413,7 +439,7 @@ test('Customer accounts, Finance reads wallets (no credit, no reset link); Opera
         const mona = page.locator('#cu-list .cu-row', { hasText: MONA.name });
         if (role === 'finance') {
           assert.match(plain(await mona.locator('.cu-wallet-h').textContent()), lang === 'ar' ? /المحفظة: ١٠/ : /Wallet: EGP\s?10/, 'Finance reads the wallet (decision 6)');
-          assert.strictEqual(await mona.locator('.cu-wallet li').count(), 3);
+          assert.strictEqual(await mona.locator('.cu-wallet li').count(), 5); // (the two comma amounts of the test before: QA #76)
           assert.match(list, lang === 'ar' ? /ج\.م/ : /EGP/);
         } else {
           assert.strictEqual(await page.locator('#cu-list .cu-wallet').count(), 0, 'no wallet for Operations');

@@ -1441,6 +1441,7 @@ window.POD_STRINGS = {
   'ord.refundSure': ['Record a refund of {amount} on order {n}?', 'تسجّل استرجاع {amount} على الطلب {n}؟'],
   'ord.unrefund': ['Remove', 'شيله'],
   'ord.unrefundSure': ['Remove the refund of {amount} on order {n}? (It stays in the Activity log.)', 'تشيل استرجاع {amount} من الطلب {n}؟ (هيفضل في سجل النشاط.)'],
+  'ord.commaSure': ['Did you mean {amount}? The comma was read as a decimal point. Press "{ok}" again to save it, or correct the amount.', 'قصدك {amount}؟ الفاصلة اتقرت علامة عشرية. دوس «{ok}» تاني عشان تتسجل، أو عدّل المبلغ.'],
   'ord.refundBad': ['Write the amount given back in numbers, like 150 or 99.50 (no minus sign).', 'اكتب المبلغ اللي اترجع بالأرقام، زي ١٥٠ أو ٩٩٫٥٠ (من غير علامة ناقص).'],
   'ord.cancelAsk': ['Cancel order {n}? Write why (the team sees it; the customer\'s page says it was cancelled):', 'تلغي الطلب {n}؟ اكتب السبب (الفريق بس اللي بيشوفه، وصفحة العميل هتقول إن الطلب اتلغى):'],
   'ord.cancelledOn': ['Cancelled on {date} by {who}', 'اتلغى يوم {date} عن طريق {who}'],
