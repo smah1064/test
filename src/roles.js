@@ -282,6 +282,8 @@ function withoutAmounts(v, depth = 0) {
   for (const [k, x] of Object.entries(v)) {
     if (MONEY_KEYS.has(k) && !(k === 'total' && listCount)) continue;
     if (k === 'shipping' && typeof x === 'number') continue;
+    // (A book's drawing progress: its `total` is pages, not money. The work team read «خلص (١٢ من ٠ صفحة)». QA #100.)
+    if (k === 'redraw' && x && typeof x === 'object' && !Array.isArray(x) && typeof x.status === 'string') { out[k] = { ...x }; continue; }
     out[k] = withoutAmounts(x, depth + 1);
   }
   return out;

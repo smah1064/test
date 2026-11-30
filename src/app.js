@@ -699,6 +699,8 @@ const DEFAULT_LIMITS = {
   // AI cartoon faces for book previews (one image each): per visitor and for the whole shop.
   cartoon: [{ max: Number(process.env.CARTOON_DAILY_LIMIT) || 4, ms: 24 * 3600e3 }],
   cartoonAll: [{ max: Number(process.env.CARTOON_GLOBAL_DAILY_LIMIT) || 150, ms: 24 * 3600e3 }],
+  // The AI cover of a preview (one image each): per visitor, as many as cartoon faces (QA #100).
+  cover: [{ max: Number(process.env.CARTOON_DAILY_LIMIT) || 4, ms: 24 * 3600e3 }],
   // AI page redraws after orders (about 12-15 per book), for the whole shop.
   redrawAll: [{ max: Number(process.env.REDRAW_DAILY_PAGES) || 450, ms: 24 * 3600e3 }],
   // WhatsApp/email alerts for the whole shop, so fake orders cannot flood the owner's phone.
@@ -3392,13 +3394,21 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    * order, which then skips it): a pasted face is what customers judge the book by first.
    * The real photo is the likeness; within the shop's daily drawing budget.
    */
-  async function redrawCover(design) {
+  async function redrawCover(design, ip) {
     const book = bookFor(design.bookId);
     const i = book.pages.findIndex((p) => p.type === 'cover' && p.face);
     if (i < 0 || !design.aiConsent || !cartoon.enabled()) return;
     const file = store.designFile(design.id, `redraw-${i}.jpg`);
     const photo = readIf(store.designFile(design.id, 'face.jpg'));
     if (fs.existsSync(file) || !photo) return;
+    // A paid image like the cartoon face, and it had no limit per visitor: 15 saves painted 15 covers, also after
+    // «وصلت لحد معاينات الكرتون النهارده» (QA #100). As many covers a day as cartoon faces, and none once the faces'
+    // allowance is used up (the book then shows the photo's own face, as it does without the AI).
+    if (design.cartoon && design.cartoon.status === 'limit') return;
+    if (limiter.hit(`cover:${ip}`, LIMITS.cover)) return;
+    // Previews take a third of the day's pages at most: the rest is kept for books that were ordered (one visitor's
+    // previews used the whole day's budget, and a paid book stopped at «اتوقف (حد اليوم)»).
+    if (!takeShopBudget('redrawPreview', Math.max(1, Math.floor(LIMITS.redrawAll[0].max / 3)))) return;
     if (limiter.hit('redrawAll:*', LIMITS.redrawAll) || !takeShopBudget('redraw', LIMITS.redrawAll[0].max)) return;
     try {
       const data = { ...bookData(design, { withRedraws: false }), face: photo };
@@ -3533,7 +3543,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // With the AI, the cover is painted right away (the other pages after the order), at the same time as the cartoon face.
     await Promise.all([
       face || consentChanged || (consent && cartoon.enabled() && !(design.cartoon && design.cartoon.status === 'ready')) ? makeCartoon(design, ip) : null,
-      redrawCover(design),
+      redrawCover(design, ip),
     ]);
     if (design.orderId) throw new HttpError(409, 'designOrdered');
     fs.rmSync(store.designFile(design.id, 'book-print.pdf'), { force: true });
@@ -3654,7 +3664,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const redrawQueue = [];
   let redrawBusy = false;
   const REDRAW_STALE = 5 * 60e3; // a claim not renewed for this long: that copy stopped
-  function queueRedraw(order, item, { force = false } = {}) {
+  function queueRedraw(order, item, { force = false, retry = false } = {}) {
     const design = store.getDesign(item.designId);
     if (!design || design.kind !== 'book' || design.photoRemoved) return false;
     if (!design.aiConsent || !cartoon.enabled()) {
@@ -3663,11 +3673,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       store.save();
       return false;
     }
-    if (!force && item.redraw && ['done', 'queued', 'running'].includes(item.redraw.status)) return false;
+    if (!force && !retry && item.redraw && ['done', 'queued', 'running'].includes(item.redraw.status)) return false;
     const book = bookFor(design.bookId);
     const pages = book.pages.map((p, i) => (p.face ? i : -1)).filter((i) => i >= 0);
     if (force) for (const i of pages) fs.rmSync(store.designFile(design.id, `redraw-${i}.jpg`), { force: true });
-    item.redraw = { status: 'queued', total: pages.length, done: 0, failed: [], at: new Date().toISOString() };
+    // (retry: the pages already painted stay; only the missing ones are tried again.)
+    item.redraw = { status: 'queued', total: pages.length, done: pages.filter((i) => fs.existsSync(store.designFile(design.id, `redraw-${i}.jpg`))).length, failed: [], at: new Date().toISOString() };
     store.save();
     if (!redrawQueue.includes(item.id)) redrawQueue.push(item.id);
     setImmediate(runRedraws);
@@ -3696,6 +3707,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           return true;
         });
         if (!mine) { redrawQueue.shift(); continue; }
+        const pass = item.redraw;
         const pages = book.pages.map((p, i) => (p.face ? i : -1)).filter((i) => i >= 0);
         let waited = false;
         for (const i of pages) {
@@ -3733,10 +3745,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           store.save();
         }
         if (waited) continue;
+        // (The preview first, the status last: the book said "done" while its preview was still being made, and a
+        // "draw again" pressed in that moment was dropped from the queue with this pass. QA #100.)
+        const preview = await (await books.renderPage(bookData(design), 0, 600)).png().toBuffer();
+        if (item.redraw !== pass) continue; // (queued again meanwhile: drawn from the start, not dropped)
+        store.writeDesignFile(design.id, 'book-preview.png', preview);
         item.redraw.status = item.redraw.done ? 'done' : 'failed';
         delete item.redraw.claim;
         item.redraw.finishedAt = new Date().toISOString();
-        store.writeDesignFile(design.id, 'book-preview.png', await (await books.renderPage(bookData(design), 0, 600)).png().toBuffer());
         design.version = (design.version || 0) + 1;
         // The pages changed after the customer approved them: they approve the redrawn book before it is printed.
         if (item.approval && item.redraw.done && !['printing', 'printed', 'shipped'].includes(item.status)) {
@@ -9110,12 +9126,26 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
 
   // Redraw a book's pages again (after fixing the AI key, or if the shop wants a fresh try).
-  app.post('/api/admin/items/:itemId/redraw', requireAdmin, (req, res) => {
+  // { only: 'failed' }: the pages that stayed as the preview are tried again (the work team may: a few images the
+  // book was meant to have). Without it every page is painted again, the cover too: 12 to 14 paid images and the
+  // customer approves the book again, so that is Management's (QA #100: it was one tap for anyone).
+  // Never once printing has started: the pages swapped under the printer, the PDF was refused and the job stuck.
+  app.post('/api/admin/items/:itemId/redraw', requireAdmin, express.json({ limit: '1kb' }), (req, res) => {
     const found = store.findItem(req.params.itemId);
     if (!found || found.item.kind !== 'book') throw new HttpError(404, 'itemNotFound');
+    const { order, item } = found;
+    const failedOnly = (req.body || {}).only === 'failed';
+    if (!failedOnly && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'redrawAllOwner');
+    if (order.cancelled) throw new HttpError(409, 'orderCancelled');
+    if (['printing', 'printed', 'shipped'].includes(item.status)) throw new HttpError(409, 'redrawStarted');
+    if (item.redraw && ['queued', 'running', 'waiting'].includes(item.redraw.status)) throw new HttpError(409, 'redrawRunning');
+    if (failedOnly && !(item.redraw && (item.redraw.failed || []).length)) throw new HttpError(409, 'redrawNoneFailed');
     if (!cartoon.enabled()) throw new HttpError(400, 'aiOff');
-    queueRedraw(found.order, found.item, { force: true });
-    res.json({ ok: true, redraw: found.item.redraw });
+    queueRedraw(order, item, failedOnly ? { retry: true } : { force: true });
+    res.locals.summary = failedOnly
+      ? enAr(`Tried the pages kept as preview again, order #${order.number}`, `جرّب تاني الصفحات اللي فضلت زي المعاينة، الطلب \u2066#${order.number}\u2069`)
+      : enAr(`Drew every page of a book again, order #${order.number}`, `رسم كل صفحات كتاب من جديد، الطلب \u2066#${order.number}\u2069`);
+    res.json({ ok: true, redraw: item.redraw });
   });
   app.patch('/api/admin/items/:itemId', requireAdmin, express.json(), (req, res) => {
     const { status, process: method } = req.body || {};

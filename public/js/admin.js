@@ -723,9 +723,16 @@
     if (!r) return esc(t('admin.redraw.off'));
     if (r.status === 'off' && r.reason === 'aiOff') return esc(t('admin.redraw.offAi'));
     const line = esc(t('admin.redraw.' + r.status, { done: POD.num(r.done || 0), total: POD.num(r.total || 0) }));
-    const kept = r.failed && r.failed.length ? `${SEP()}${esc(POD.plural('admin.redraw.kept', r.failed.length))}` : '';
-    const again = ['done', 'failed'].includes(r.status) ? ` <button class="btn btn-sm" data-redraw="${esc(item.id)}">${esc(t('admin.redraw.again'))}</button>` : '';
-    return line + kept + again;
+    // Which pages stayed as the preview (their number in the book's file, the cover being 1), not only how many.
+    const failed = (r.failed || []).map((i) => POD.num(i + 1));
+    const kept = failed.length ? `${SEP()}${esc(POD.plural('admin.redraw.kept', failed.length))} <span class="muted" data-redraw-pages>(${esc(t('admin.redraw.keptPages', { list: failed.join(POD.lang === 'ar' ? '، ' : ', ') }))})</span>` : '';
+    // Drawn again only before printing starts (the pages swapped under the printer and the job stuck). The pages that
+    // failed: the work team may try them again. The whole book again (12 to 14 paid images, and the customer approves
+    // it again): Management only, asked first. It was one tap for anyone (QA #100).
+    const open = ['done', 'failed'].includes(r.status) && !['printing', 'printed', 'shipped'].includes(item.status);
+    const retry = open && failed.length ? ` <button class="btn btn-sm" data-redraw="${esc(item.id)}" data-only="failed" data-n="${failed.length}">${esc(t('admin.redraw.retry'))}</button>` : '';
+    const again = open && role === 'owner' ? ` <button class="btn btn-sm" data-redraw="${esc(item.id)}" data-n="${Number(r.total) || 0}">${esc(t('admin.redraw.again'))}</button>` : '';
+    return line + kept + retry + again;
   }
   function placementText(o) {
     const parts = [];
@@ -3924,9 +3931,16 @@
     }
     const rbtn = e.target.closest('[data-redraw]');
     if (rbtn) {
+      // Paid images: said and asked before anything is drawn.
+      const only = rbtn.dataset.only === 'failed';
+      const n = POD.num(Number(rbtn.dataset.n) || 0);
+      const sure = await askForm(only
+        ? { title: t('admin.redraw.retryAsk'), note: t('admin.redraw.retryNote', { n }), fields: [], ok: t('admin.redraw.retry') }
+        : { title: t('admin.redraw.againAsk'), note: t('admin.redraw.againNote', { n }), fields: [], ok: t('admin.redraw.againOk') });
+      if (!sure) return;
       rbtn.disabled = true;
       try {
-        await adminApi('/api/admin/items/' + encodeURIComponent(rbtn.dataset.redraw) + '/redraw', { method: 'POST' });
+        await adminApi('/api/admin/items/' + encodeURIComponent(rbtn.dataset.redraw) + '/redraw', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(only ? { only: 'failed' } : {}) });
         toast(t('admin.redraw.started'));
         await refresh();
       } catch (err) {
