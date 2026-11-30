@@ -2103,7 +2103,7 @@ window.POD_STRINGS = {
   'fmt.source-pdf': ['Customer\'s original PDF', 'ملف الـ PDF الأصلي من العميل'],
   // (In Arabic "300 DPI" read "DPI 300" and sat next to "٣ مم": the number and its unit are kept left to right
   // (\u2066…\u2069, invisible) and every number is in Arabic digits.)
-  'fmt.book-pdf': ['Book PDF (all pages, 300 DPI, 3 mm bleed)', 'ملف الكتاب PDF (كل الصفحات، \u2066٣٠٠ DPI\u2069، هامش قص ٣ مم)'],
+  'fmt.book-pdf': ['Book PDF, inside pages (the cover is its own file; 300 DPI, 3 mm bleed)', 'ملف الكتاب PDF، الصفحات الداخلية (الغلاف ملف لوحده؛ \u2066٣٠٠ DPI\u2069، هامش قص ٣ مم)'],
   'admin.bookFiles': ['Book print file', 'ملف طباعة الكتاب'],
   'method.dtg': ['DTG', 'DTG'],
   'method.dtf': ['DTF', 'DTF'],

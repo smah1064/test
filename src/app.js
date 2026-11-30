@@ -9676,7 +9676,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           const data = bookData(design);
           const pages = books.printPages(data.book);
           const jpg = async (i) => (await books.renderPage(data, i, books.PRINT_PX)).jpeg({ quality: 92 }).toBuffer();
-          const spec = bookCover.coverSpec({ trimWmm: books.TRIM_IN * 25.4, trimHmm: books.TRIM_IN * 25.4, pages: Math.max(2, pages.length - 2), cover: design.size && design.size.id === 'hard' ? 'hard' : 'soft', rtl: false });
+          const spec = bookCover.coverSpec({ trimWmm: books.TRIM_IN * 25.4, trimHmm: books.TRIM_IN * 25.4, pages: Math.max(2, pages.length), /* (the inside file's pages: covers left out) */ cover: design.size && design.size.id === 'hard' ? 'hard' : 'soft', rtl: false });
           store.writeDesignFile(designId, 'book-cover.pdf', await bookCover.coverSpreadPdf({ front: await jpg(0), back: await jpg(data.book.pages.length - 1), title: '', label: `${order ? order.number + ' · ' : ''}${pickEn(design.productName)}`, pdfTitle: title }, spec));
         }
         return { path: cover, name: `${title}-cover-spread.pdf` };

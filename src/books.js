@@ -1196,17 +1196,20 @@ async function pageJpeg(data, index, px, quality = 82) {
  * just before the back cover, which then prints on the back of the last sheet (QA 25 Nov: the colouring
  * book had 17 pages, so its back cover printed on the front of the 9th sheet).
  */
+/**
+ * The pages of the inside file, in order: every page but the front and back covers, which print only from the cover
+ * spread (Management, 30 Nov, #101: the cover was in both files, so it could be printed twice). A stapled booklet
+ * needs a multiple of 4 pages: blank pages (null) make up the rest, at the end. Story book: 12 pages; colouring
+ * book: 15, and one blank.
+ */
 function printPages(book) {
-  const list = book.pages.map((_, i) => i);
-  if (list.length % 2) {
-    const back = book.pages[book.pages.length - 1].type === 'back';
-    list.splice(back ? list.length - 1 : list.length, 0, null);
-  }
+  const list = book.pages.map((_, i) => i).filter((i) => !(i === 0 && book.pages[i].type === 'cover') && !(i === book.pages.length - 1 && book.pages[i].type === 'back'));
+  while (list.length % 4) list.push(null);
   return list;
 }
 
 /**
- * Print-ready PDF: every page at 300 DPI with 1/8" bleed, 8 x 8" trim, an even number of pages (printPages).
+ * Print-ready PDF of the inside pages: 300 DPI with 1/8" bleed, 8 x 8" trim, a multiple of 4 pages (printPages).
  * Every page carries its TrimBox and BleedBox, so prepress software knows where to cut. `marks: true` adds a
  * 0.4" margin with crop marks at the trim corners (the same marks as printfiles.printPdf) and a page-number slug.
  */
