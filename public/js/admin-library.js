@@ -513,8 +513,12 @@ window.AdminLibrary = (() => {
     if (dots) dots.setAttribute('aria-expanded', 'false');
     LIB.menu = '';
     if (libMenuEl) libMenuEl.hidden = true;
+    if (libMenuWatch) libMenuWatch.disconnect();
     if (focus && dots) dots.focus({ preventScroll: true });
   }
+  // While the list is open, the tiles can still move (a picture or a words line arriving changes a tile's height): the
+  // list follows its button (it was left behind, lying a few px over the button).
+  let libMenuWatch = null;
   function openLibMenu(dots) {
     const id = dots.dataset.rdDots;
     const d = libById.get(id);
@@ -556,6 +560,15 @@ window.AdminLibrary = (() => {
     LIB.menu = id;
     dots.setAttribute('aria-expanded', 'true');
     placeLibMenu(dots);
+    if (window.ResizeObserver) {
+      if (!libMenuWatch) {
+        libMenuWatch = new ResizeObserver(() => {
+          const now = LIB.menu && $('lib-list').querySelector(`[data-rd-dots="${CSS.escape(LIB.menu)}"]`);
+          if (now && libMenuEl && !libMenuEl.hidden) placeLibMenu(now);
+        });
+      }
+      libMenuWatch.observe($('lib-list'));
+    }
     libMenuEl.querySelector('[data-rd-menu]').focus({ preventScroll: true });
   }
   /** Under the button, its far edge on the button's; above it when the screen (less the bars at the bottom) has no room. */

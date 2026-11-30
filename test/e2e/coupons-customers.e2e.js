@@ -322,7 +322,9 @@ test('Customer accounts, Management: rows, the wallet open, «طلباته», no
       assert.match(text, lang === 'ar' ? /طلب واحد، [^،]*ج\.م\.‏?، آخر طلب/ : /1 order · EGP[\s\d,.]+ · last order/);
       assert.match(text, lang === 'ar' ? /عنده حساب من/ : /account since/);
       // The wallet, open on the row, in columns: amount, where it came from, the day.
-      assert.match(plain(await mona.locator('.cu-wallet-h').textContent()), lang === 'ar' ? new RegExp(`المحفظة: ${AR(bal)}\\s`) : new RegExp(`Wallet: EGP\\s?${bal}$`));
+      assert.match(plain(await mona.locator('.cu-wallet-h').textContent()), lang === 'ar' ? new RegExp(`المحفظة: ${AR(bal)}\\s`) : new RegExp(`Wallet: EGP\\s?${bal}( |$)`));
+      // (Nobody confirmed this mobile by a code yet: said next to the credit, which follows the number. #98)
+      assert.match(plain(await mona.locator('.cu-wallet-h [data-cu-unconfirmed]').textContent()), lang === 'ar' ? /الموبايل لسه ماتأكدش/ : /Mobile not confirmed/);
       const lines = await mona.locator('.cu-wallet li').evaluateAll((els) => els.map((li) => [...li.children].map((c) => c.textContent.replace(/[\u200e\u200f]/g, '').trim())));
       assert.strictEqual(lines.length, entries);
       assert.ok(lines.every((l) => l.length === 3), JSON.stringify(lines));

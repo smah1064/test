@@ -673,12 +673,16 @@ test('Management, Arabic, 360 px phone: 2 tiles a row, the "⋯" list never cut 
     }
     // (no room under the button: the list opens above it, not under the phone's bar)
     const low = tile(page, ids[4]).locator('.rd-dots');
-    await low.evaluate((el) => { const r = el.getBoundingClientRect(); scrollBy(0, r.bottom - (innerHeight - 70)); });
-    await low.click();
+    // (Scrolled and tapped in one go, in the page: a Playwright click may scroll the button back to the middle first,
+    // where the list rightly opens downwards: this check then failed about one run in four.)
+    await low.evaluate((el) => { const r = el.getBoundingClientRect(); scrollBy(0, r.bottom - (innerHeight - 70)); el.click(); });
     await page.waitForSelector('#lib-menu:not([hidden])');
     await menuReachable(page, '"⋯" at the bottom of the screen');
-    const above = await page.evaluate(() => document.getElementById('lib-menu').getBoundingClientRect().bottom <= document.querySelector('#lib-list .rd-dots[aria-expanded="true"]').getBoundingClientRect().top);
-    assert.strictEqual(above, true, 'opens upwards');
+    // (Above its button, and it stays so when the tiles move under it: a picture arriving shifted the button up and
+    // left the list lying over it; it now follows within a frame.)
+    await page.waitForFunction(() => document.getElementById('lib-menu').getBoundingClientRect().bottom <= document.querySelector('#lib-list .rd-dots[aria-expanded="true"]').getBoundingClientRect().top, null, { timeout: 3000 }).catch(() => assert.fail('opens upwards'));
+    await page.waitForTimeout(400);
+    assert.strictEqual(await page.evaluate(() => document.getElementById('lib-menu').getBoundingClientRect().bottom <= document.querySelector('#lib-list .rd-dots[aria-expanded="true"]').getBoundingClientRect().top), true, 'stays above its button');
     // A tap on «صورة أكبر» works from there.
     await page.locator('#lib-menu [data-rd-menu="bigger"]').tap();
     await page.waitForSelector('dialog.rd-viewer[open]');
