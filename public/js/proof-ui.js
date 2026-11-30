@@ -6,6 +6,9 @@
   'use strict';
   const { esc, t, tr } = POD;
   const cm = (inches) => POD.num(Math.round(inches * 2.54 * 10) / 10);
+  // An engraved, laser-cut or CNC piece is made, not printed: its proof takes the '.make' wording of a text, per proof,
+  // as the cart lists printed and made items together (QA #99, L-4a: «اللي هيتطبع» under an engraved lantern).
+  const tm = (proof, key, params) => POD.tMade(key, params, (proof && proof.process) || '');
 
   /** Total pieces: copies, or the sum of the colour/size lines, else 1. */
   function pieces(proof) {
@@ -36,7 +39,7 @@
     .map((part) => part.replace(/\d+/g, (d) => POD.num(Number(d)))).join(POD.lang === 'ar' ? '، ' : ', ');
   /** "3 names" with the Arabic counting forms (2 / 3–10 / the rest). */
   const namesText = (n) => t(n === 2 ? 'proof.names.two' : n % 100 >= 3 && n % 100 <= 10 ? 'proof.names.few' : 'proof.names.many', { n: POD.num(n) });
-  function checkText(c, sideNames) {
+  function checkText(c, sideNames, proof) {
     const params = { ...(c.params || {}) };
     // The customer's own text keeps its own direction inside the sentence (mixed Arabic / English).
     if (typeof params.name === 'string') params.name = `\u2068${params.name.replace(/^“([\s\S]*)”$/, '$1')}\u2069`;
@@ -61,7 +64,7 @@
     for (const k of ['dpi', 'mm', 'percent', 'pt', 'widthPx', 'heightPx', 'expectedW', 'expectedH', 'minDpi', 'n', 'max', 'total']) {
       if (typeof params[k] === 'number') params[k] = POD.num(params[k]);
     }
-    let msg = t(key, params);
+    let msg = tm(proof, key, params);
     if (msg === key) msg = t('pf.unknown', { id: c.id });
     return c.side && sideNames[c.side] ? t('proof.onSide', { side: sideNames[c.side], msg }) : msg;
   }
@@ -74,9 +77,9 @@
   };
   const icon = (name) => `<svg class="pf-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 
-  function reviewWhy(review) {
+  function reviewWhy(review, proof) {
     const reasons = (review && Array.isArray(review.reasons) ? review.reasons : []).filter((r) => r !== 'preflight');
-    const words = reasons.map((r) => { const k = 'proof.reason.' + r; const s = t(k); return s === k ? '' : s; }).filter(Boolean);
+    const words = reasons.map((r) => { const k = 'proof.reason.' + r; const s = tm(proof, k); return s === k ? '' : s; }).filter(Boolean);
     return words.length ? `<span class="pf-why">${esc(t('proof.reviewWhy', { list: words.join(POD.lang === 'ar' ? '، ' : ', ') }))}</span>` : '';
   }
 
@@ -95,7 +98,7 @@
     const list = (arr) => {
       const seen = new Set();
       const lines = arr.filter((c) => !(c.id === 'outsideSafe' && !(c.params && c.params.name) && !Number(c.params && c.params.mm) && named.has(c.side)))
-        .map((c) => ({ c, text: checkText(c, sideNames) })).filter((x) => !seen.has(x.text) && seen.add(x.text));
+        .map((c) => ({ c, text: checkText(c, sideNames, proof) })).filter((x) => !seen.has(x.text) && seen.add(x.text));
       return lines.length ? `<ul>${lines.map(({ c, text }) => `<li class="pf-li-${c.level === 'fail' ? 'fail' : c.level === 'warn' ? 'warn' : 'info'}">${esc(text)}</li>`).join('')}</ul>` : '';
     };
     const lead = { pass: 'proof.st.passText', warn: 'proof.st.warnText', fail: 'proof.st.failText' }[status];
@@ -106,11 +109,11 @@
           <strong class="pf-head">${esc(POD.tMade('proof.st.' + status, null, proof.process || ''))}</strong>
           ${status === 'pass' && !problems.length ? `<p>${esc(POD.tMade(lead, null, proof.process || ''))}</p>` : `<p>${esc(POD.tMade(lead, null, proof.process || ''))}</p>${list(problems)}`}
           ${list(infos)}
-          ${status === 'fail' && review ? `<p class="pf-review-line">${esc(t('proof.review'))} ${reviewWhy(proof.review)}</p>` : ''}
+          ${status === 'fail' && review ? `<p class="pf-review-line">${esc(tm(proof, 'proof.review'))} ${reviewWhy(proof.review, proof)}</p>` : ''}
         </div>
       </div>`;
     if (review && status !== 'fail') {
-      out += `<div class="pf-box pf-review" role="note">${icon('info')}<div><strong>${esc(t('proof.review'))}</strong> ${reviewWhy(proof.review)}</div></div>`;
+      out += `<div class="pf-box pf-review" role="note">${icon('info')}<div><strong>${esc(tm(proof, 'proof.review'))}</strong> ${reviewWhy(proof.review, proof)}</div></div>`;
     }
     return out;
   }
@@ -139,7 +142,7 @@
     // Embroidered chest with a printed back: both ways are listed.
     const procs = [...new Set([proof.method === 'embroidery' ? 'embroidery' : proof.process, ...(proof.sides || []).map((s) => s.process)].filter(Boolean))]
       .map((p) => 'proof.process.' + p).filter((k) => t(k) !== k);
-    if (procs.length) rows.push([t('proof.method'), esc(procs.map((k) => t(k)).join(' + '))]);
+    if (procs.length) rows.push([tm(proof, 'proof.method'), esc(procs.map((k) => t(k)).join(' + '))]);
     return `<dl class="proof-spec">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   }
 
@@ -227,10 +230,10 @@
       <figure class="proof-side">
         <div class="proof-pics">
           ${s.previewUrl ? `<div class="proof-pic"><span class="proof-cap">${esc(t('proof.onProduct'))}</span><div class="proof-mock"><img src="${esc(s.previewUrl)}" alt="${esc(t('proof.mockupAlt', { product, side: name }))}" loading="lazy"></div></div>` : ''}
-          ${s.artworkUrl ? `<div class="proof-pic"><div class="proof-cap-row"><span class="proof-cap">${esc(t('proof.printFile'))}</span>
+          ${s.artworkUrl ? `<div class="proof-pic"><div class="proof-cap-row"><span class="proof-cap">${esc(tm(proof, 'proof.printFile'))}</span>
               <button type="button" class="proof-bg-btn" data-proof-bg aria-pressed="${dark}" title="${esc(t('proof.bgDarkHelp'))}">${BG_ICON}<span>${esc(t('proof.bgDark'))}</span></button></div>
             <div class="proof-art-box${dark ? ' is-dark' : ''}" data-proof-art="${esc(s.artworkUrl)}"><a class="proof-art" href="${esc(s.artworkUrl)}" target="_blank" rel="noopener" title="${esc(t('proof.openFull'))}">
-              <img src="${esc(s.artworkUrl)}" alt="${esc(t('proof.artAlt', { side: name }))}" loading="lazy">${guides}
+              <img src="${esc(s.artworkUrl)}" alt="${esc(tm(proof, 'proof.artAlt', { side: name }))}" loading="lazy">${guides}
             </a></div></div>` : ''}
         </div>
         <figcaption>
@@ -283,16 +286,16 @@
         </div>
         ${checksHtml(proof)}
         ${pages ? pagesHtml(pages) : `
-          <h4 class="proof-h">${esc(t('proof.sides'))}</h4>
+          <h4 class="proof-h">${esc(tm(proof, 'proof.sides'))}</h4>
           <div class="proof-sides">${sides.map((s) => sideHtml(proof, s)).join('')}</div>
-          ${proof.photos ? '' : `<p class="proof-legend"><span class="proof-chk" aria-hidden="true"></span>${esc(t('proof.checker'))}${anyBleed ? ` ${esc(t('proof.trimLegend'))}` : ''}</p>`}`}
+          ${proof.photos ? '' : `<p class="proof-legend"><span class="proof-chk" aria-hidden="true"></span>${esc(tm(proof, 'proof.checker'))}${anyBleed ? ` ${esc(t('proof.trimLegend'))}` : ''}</p>`}`}
         ${mergeHtml(proof.merge)}
       </div>`;
   }
 
-  /** The screen-vs-ink limitation: always shown next to an approval. */
-  function screenNote({ printColours = true } = {}) {
-    return `<p class="proof-screen-note">${icon('info')}<span>${esc(t('proof.screenNote'))}${printColours ? ` ${esc(t('proof.printColoursNote'))}` : ''}</span></p>`;
+  /** The screen-vs-ink limitation: always shown next to an approval. `made`: only made pieces to approve (no ink, no paper). */
+  function screenNote({ printColours = true, made = false } = {}) {
+    return `<p class="proof-screen-note">${icon('info')}<span>${esc(POD.tMade('proof.screenNote', null, Boolean(made)))}${printColours ? ` ${esc(POD.tMade('proof.printColoursNote', null, Boolean(made)))}` : ''}</span></p>`;
   }
 
   window.PODProof = { html, screenNote, checksHtml, pieces };

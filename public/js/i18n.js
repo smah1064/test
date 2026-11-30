@@ -2331,4 +2331,7 @@ window.POD_STRINGS = {
   'item.queued.make': ['In the making queue', 'في قائمة التنفيذ'],
   'item.printing.make': ['Being made now', 'بيتعمل دلوقتي'],
   'item.printed.make': ['Made, packing', 'خلص، وبنغلّفه'],
+  // The cart's proof line and the checks under it said printing for an engraved lantern (QA #99, L-4a).
+  'cart.proofLine.check.make': ['Our team checks it before making it', 'فريقنا هيراجعه قبل التنفيذ'],
+  'pf.fieldText.make': ['{name} contains a name-list field in { } that would be made as it is.', '{name} فيه خانة بين { } هتتنفذ زي ما هي.'],
 };
