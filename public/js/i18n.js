@@ -1468,7 +1468,7 @@ window.POD_STRINGS = {
   'order.payCod': ['Cash on delivery: {amount}', 'الدفع عند الاستلام: {amount}'],
   'order.payCod.prepay': ['Payment in advance: {amount}', 'الدفع مقدّمًا: {amount}'],
   'order.notFound': ['Order not found', 'الطلب ده مش موجود'],
-  'order.back': ['Back to the shop', 'العودة للمتجر'],
+  'order.back': ['Back to the site', 'العودة للموقع'],
 
   // ---------- Admin ----------
   'admin.pageTitle': ['Production · ebda3', 'الإنتاج · إبداع'],

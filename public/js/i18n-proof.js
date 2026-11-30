@@ -154,7 +154,7 @@ Object.assign(window.POD_STRINGS, {
   'proofPage.goneText': ['It may have expired or already been used, or we sent you a newer proof. Check our latest message, or open your order page to see where things are.', 'ممكن يكون انتهى أو اتستخدم قبل كده، أو بعتنالك بروفة أحدث. شوف آخر رسالة مننا، أو افتح صفحة طلبك علشان تعرف وصلنا لفين.'],
   'proofPage.noToken': ['This page needs the link from your email or WhatsApp message.', 'الصفحة دي محتاجة اللينك اللي في الإيميل أو رسالة الواتساب.'],
   'proofPage.notWaiting': ['This proof does not need your decision right now. Status: {status}', 'البروفة دي مش محتاجة قرارك دلوقتي. الحالة: {status}'],
-  'proofPage.home': ['Back to the shop', 'العودة للمتجر'],
+  'proofPage.home': ['Back to the site', 'العودة للموقع'],
   // The link was replaced by a newer proof while the page was open
   'proofPage.replaced': ['We sent you a newer proof', 'بعتنالك بروفة أحدث'],
   'proofPage.replacedText': ['While this page was open, our team sent a newer version of this proof, so this link stopped working and your answer was not sent. Open your order page, or the link in our latest message, to see the new proof and answer there.', 'وإنت فاتح الصفحة دي، فريقنا بعت نسخة أحدث من البروفة، علشان كده اللينك ده وقف وردّك ماتبعتش. افتح صفحة طلبك، أو اللينك اللي في آخر رسالة مننا، علشان تشوف البروفة الجديدة وترد عليها هناك.'],
@@ -173,6 +173,9 @@ Object.assign(window.POD_STRINGS, {
   'item.changes_requested': ['Changes needed', 'محتاج تعديلات'],
   'item.reviewHint': ['We check this design before printing and will contact you if anything needs changing.', 'بنراجع التصميم ده قبل الطباعة وهنكلمك لو فيه حاجة محتاجة تتغير.'],
   'item.awaitingHint': ['We made a new proof for you. Please check it and approve it so we can print.', 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان نطبع.'],
+  // (A piece that is made, not printed: an engraved lantern. QA #99, L-4.)
+  'item.reviewHint.make': ['We check this design before making it and will contact you if anything needs changing.', 'بنراجع التصميم ده قبل التنفيذ وهنكلمك لو فيه حاجة محتاجة تتغير.'],
+  'item.awaitingHint.make': ['We made a new proof for you. Please check it and approve it so we can make it.', 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان ننفّذ.'],
   'item.awaitingLinkSent': ['We sent you a link by email or WhatsApp to check and approve it. Can’t find it? Message us.', 'بعتنالك لينك على الإيميل أو الواتساب علشان تراجعها وتوافق عليها. مش لاقيه؟ كلّمنا.'],
   'item.openProof': ['Check and approve the proof', 'راجع البروفة ووافق عليها'],
   'item.editHint': ['You can make the change yourself: open the design, fix it and send the new version. We check it and send you its proof.', 'تقدر تعمل التعديل بنفسك: افتح التصميم، عدّله وابعت النسخة الجديدة. هنراجعها ونبعتلك البروفة بتاعتها.'],
@@ -188,4 +191,5 @@ Object.assign(window.POD_STRINGS, {
   'item.approvedOn': ['Approved on {date} (version {v})', 'وافقت عليها يوم {date} (النسخة {v})'],
   'item.approvedByShop': ['Adjusted and approved by the shop on {date} (version {v})', 'إبداع ظبطتها ووافقت عليها يوم {date} (النسخة {v})'],
   'item.sampleFirst': ['A sample is printed first', 'هتتطبع عينة الأول'],
+  'item.sampleFirst.make': ['A sample is made first', 'هتتنفذ عينة الأول'],
 });

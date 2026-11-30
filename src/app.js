@@ -81,6 +81,7 @@ const designUpload = new Proxy({}, { get: (t, k) => (designUploadMod ||= require
 const security = require('./security');
 const books = require('./books');
 const cartoon = require('./cartoon');
+const billReader = require('./bill-reader');
 const wordsRoutes = require('./words-routes');
 const photoProductRoutes = require('./photo-product-routes');
 const fanFiles = require('./fan-files');
@@ -379,6 +380,8 @@ function publicItem(item) {
     proofUrl: item.status === 'awaiting_approval' && item.proofToken ? `/proof?t=${item.proofToken}` : null,
     merge: item.merge ? { count: item.merge.count, columns: item.merge.columns } : null,
     gift: item.gift ? { message: item.gift.message || '' } : null,
+    // (A book whose pages are still being drawn: the order page says a second approval is coming. QA #101.)
+    redraw: item.redraw && typeof item.redraw.status === 'string' ? { status: item.redraw.status } : null,
   };
 }
 
@@ -703,6 +706,9 @@ const DEFAULT_LIMITS = {
   cover: [{ max: Number(process.env.CARTOON_DAILY_LIMIT) || 4, ms: 24 * 3600e3 }],
   // AI page redraws after orders (about 12-15 per book), for the whole shop.
   redrawAll: [{ max: Number(process.env.REDRAW_DAILY_PAGES) || 450, ms: 24 * 3600e3 }],
+  // A bill read from its photo (a paid call each): per person, and for the whole shop a day.
+  billRead: [{ max: 30, ms: 3600e3 }],
+  billReadAll: [{ max: Number(process.env.BILL_READ_DAILY_LIMIT) || 300, ms: 24 * 3600e3 }],
   // WhatsApp/email alerts for the whole shop, so fake orders cannot flood the owner's phone.
   notify: [{ max: 30, ms: 3600e3 }, { max: 200, ms: 24 * 3600e3 }],
   couponTry: [{ max: 15, ms: 10 * 60e3 }, { max: 60, ms: 24 * 3600e3 }], // coupon codes that didn't work, per visitor
@@ -10122,6 +10128,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       db.bills ||= [];
       if (db.bills.length >= 50000) throw new HttpError(400, 'tooMany');
       const saved = { id: crypto.randomUUID(), partyId: p.id, ...bill, createdAt: now, ...whoStamp(req) };
+      // (Filled from a photo: the photo stays with the bill, shown on it and on the statement. #102.)
+      const read = typeof b.readId === 'string' && READ_ID.test(b.readId) ? (db.billReads || {})[b.readId] : null;
+      if (read && !read.billId) {
+        read.billId = saved.id;
+        saved.photo = { readId: b.readId, pages: (read.files || []).length };
+      }
       db.bills.push(saved);
       // Lines naming a material: into stock at their price (first settling pieces used while there was none).
       for (const l of saved.lines) if (l.materialId) stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.price, date: saved.date, source: 'bill', billId: saved.id, partyId: p.id, at: now, id: crypto.randomUUID() });
@@ -10194,6 +10206,60 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     ? (lang === 'ar' ? `أول جرد ${arTo(placeName(m.placeId, 'ar'))}: فيها ${moneyIn(m.counted, 'ar')}` : `First count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')} in it`)
     : (lang === 'ar' ? `جرد ${placeName(m.placeId, 'ar')}: فيها ${moneyIn(m.counted, 'ar')}${m.amount ? `، ${m.amount < 0 ? 'عجز' : 'زيادة'} ${moneyIn(Math.abs(m.amount), 'ar')}` : '، مظبوطة'}` : `Count of ${placeName(m.placeId, 'en')}: ${moneyIn(m.counted, 'en')}${m.amount ? `, ${m.amount < 0 ? 'short' : 'over'} by ${moneyIn(Math.abs(m.amount), 'en')}` : ', matches'}`))
     : m.kind === 'transfer' ? `${lang === 'ar' ? 'تحويل' : 'Transfer'} ${moneyIn(m.amount, lang)}: ${placeName(m.from, lang)} ${lang === 'ar' ? '←' : '→'} ${placeName(m.to, lang)}` : `${m.kind === 'deposit' ? (lang === 'ar' ? 'إيداع' : 'Deposit') : (lang === 'ar' ? 'سحب' : 'Withdrawal')} ${moneyIn(Math.abs(m.amount), lang)}: ${placeName(m.placeId, lang)}${m.note ? ` (${m.note})` : ''}`);
+  // ---------- A bill read from its photo (#102, the owner's plan of 30 Nov) ----------
+  // The photo (or PDF) of a supplier's bill is read into a DRAFT that fills «فاتورة شراء جديدة»: nothing is saved here
+  // but the photo itself, kept privately and linked to the bill when a person saves it (see saveBill). The reading and
+  // every check on what was read are src/bill-reader.js.
+  const billPhotosDir = path.join(dataDir, 'bill-photos');
+  const READ_ID = /^[0-9a-f]{24}$/;
+  const billPhotoUrls = (readId, n) => Array.from({ length: n }, (_, i) => `/api/admin/bills/photos/${readId}/${i + 1}`);
+  app.post('/api/admin/bills/read', requireAdmin, express.json({ limit: '30mb' }), asyncRoute(async (req, res) => {
+    if (!billReader.enabled()) throw new HttpError(503, 'aiKey');
+    const sent = (req.body || {}).pages;
+    if (!Array.isArray(sent) || !sent.length || sent.length > billReader.MAX_PAGES) throw new HttpError(400, 'billPhotoBad');
+    const uploads = sent.map((p) => {
+      if (!p || typeof p.data !== 'string' || !/^[A-Za-z0-9+/=\s]+$/.test(p.data.slice(0, 2000))) throw new HttpError(400, 'billPhotoBad');
+      return { type: String(p.type || ''), data: Buffer.from(p.data, 'base64') };
+    });
+    // (A paid call each: so many an hour per person, and a cap for the day shared by every copy of the app.)
+    rateLimit(req, 'billRead', (req.adminWho && req.adminWho.id) || 'owner');
+    if (!takeShopBudget('billRead', LIMITS.billReadAll[0].max)) throw new HttpError(429, 'tooManyWait', { min: 60 });
+    const readId = crypto.randomBytes(12).toString('hex');
+    const dir = path.join(billPhotosDir, readId);
+    const drop = () => fs.rmSync(dir, { recursive: true, force: true });
+    let draft;
+    let out;
+    try {
+      out = await billReader.savePages(dir, uploads);
+      // (The same photo as a bill already saved: said as a duplicate.)
+      const known = new Map();
+      for (const r of Object.values(store.db.billReads || {})) if (r.billId) for (const h of r.hashes || []) known.set(h, { billId: r.billId });
+      const parties = finance.partiesOf(store.db);
+      const materials = store.db.materials || [];
+      const raw = await billReader.read({ pages: out.pages, context: billReader.contextFor({ parties, materials }) });
+      draft = billReader.check(raw, { parties, materials, bills: store.db.bills || [], today: finToday(), hashes: known, pageHashes: out.hashes });
+    } catch (e) {
+      drop();
+      if (e instanceof billReader.BillReadError) throw new HttpError(e.status, e.key);
+      throw e;
+    }
+    store.mutate((db) => {
+      db.billReads ||= {};
+      db.billReads[readId] = { at: new Date().toISOString(), hashes: out.hashes, files: out.files, ...whoStamp(req) };
+    });
+    res.locals.summary = enAr('Read a bill from its photo', 'قرا فاتورة بالصورة');
+    res.json({ readId, photos: billPhotoUrls(readId, out.files.length), draft });
+  }));
+  // The photo, for the people who record bills (never public: with the dashboard's sign-in only).
+  app.get('/api/admin/bills/photos/:readId/:n', requireAdmin, (req, res) => {
+    const r = READ_ID.test(req.params.readId) ? (store.db.billReads || {})[req.params.readId] : null;
+    const file = r && (r.files || [])[Number(req.params.n) - 1];
+    if (!file || !/^page-\d\.(jpg|pdf)$/.test(file)) throw new HttpError(404, 'notFound');
+    const full = path.join(billPhotosDir, req.params.readId, file);
+    if (!fs.existsSync(full)) throw new HttpError(404, 'notFound');
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' });
+    res.type(file.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg').send(fs.readFileSync(full));
+  });
   app.post('/api/admin/bills', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
     const r = saveBill(req);
     res.locals.summary = enAr(finSaid.bill(r, 'en'), finSaid.bill(r, 'ar'));
@@ -11093,6 +11159,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         }
       }
       if (due.length) console.log(`[cleanup] removed the child's photo from ${due.length} shipped or cancelled book(s)`);
+      // Bill photos read and never saved as a bill: removed after 7 days (one waiting for Management's approval stays).
+      try {
+        const waiting = new Set((store.db.approvals || []).filter((a) => ['pending', 'applying', 'failed'].includes(a.status) && a.body && a.body.readId).map((a) => a.body.readId));
+        const oldReads = Object.entries(store.db.billReads || {}).filter(([id, r]) => !r.billId && !waiting.has(id) && Date.parse(r.at) < Date.now() - 7 * 864e5).map(([id]) => id);
+        if (oldReads.length) {
+          store.mutate((db) => { for (const id of oldReads) delete db.billReads[id]; });
+          for (const id of oldReads) if (/^[0-9a-f]{24}$/.test(id)) fs.rmSync(path.join(dataDir, 'bill-photos', id), { recursive: true, force: true });
+        }
+      } catch (e) { console.warn('[cleanup] bill photos', e.message); }
       const goneViews = views.cleanup();
       if (goneViews) console.log(`[cleanup] removed ${goneViews} view-only link(s) not updated for 60 days`);
       return security.cleanup({ store, sharesDir });

@@ -292,12 +292,12 @@
         if (!REVIEW_STATES.includes(item.status)) return '';
         let body = '';
         if (item.status === 'review') {
-          body = `<p>${esc(t('item.reviewHint'))}</p>`;
+          body = `<p>${esc(POD.tMade('item.reviewHint', null, item))}</p>`;
         } else if (item.status === 'awaiting_approval') {
           const url = item.proofUrl || item.proofLink;
           const link = typeof url === 'string' && /^\/proof\?t=[\w-]+$/.test(url) ? url : null;
           // (The proof page's "back to my order" then works on any phone: the link carries the order's key.)
-          body = `<p>${esc(t('item.awaitingHint'))}</p>${team ? '' : link ? `<a class="btn btn-sm btn-primary" href="${esc(link + (key ? `&k=${encodeURIComponent(key)}` : ''))}">${esc(t('item.openProof'))}</a>` : `<p>${esc(t('item.awaitingLinkSent'))}</p>`}`;
+          body = `<p>${esc(POD.tMade('item.awaitingHint', null, item))}</p>${team ? '' : link ? `<a class="btn btn-sm btn-primary" href="${esc(link + (key ? `&k=${encodeURIComponent(key)}` : ''))}">${esc(t('item.openProof'))}</a>` : `<p>${esc(t('item.awaitingLinkSent'))}</p>`}`;
         } else {
           const n = changesNote(item);
           // Editor-made items: the customer can make the change and send the new version themselves.
@@ -364,7 +364,7 @@
         // QA #101: a kids' book whose pages are still being drawn (item.redraw, when the site sends it): "approved",
         // then «مستني موافقتك» seconds later, came as a surprise. Said under the approval.
         const drawing = item.kind === 'book' && item.redraw && ['queued', 'running', 'waiting'].includes(item.redraw.status);
-        return `<div class="item-approved"><span>✓ ${esc(t(a.via === 'shop-edit' ? 'item.approvedByShop' : 'item.approvedOn', { date: POD.date(a.at), v: POD.num(a.version || 1) }))}</span>${a.sample ? `<span class="item-sample">${esc(t('item.sampleFirst'))}</span>` : ''}</div>${drawing ? `<p class="muted small item-book-drawing">${esc(t('book.afterOrder'))}</p>` : ''}`;
+        return `<div class="item-approved"><span>✓ ${esc(t(a.via === 'shop-edit' ? 'item.approvedByShop' : 'item.approvedOn', { date: POD.date(a.at), v: POD.num(a.version || 1) }))}</span>${a.sample ? `<span class="item-sample">${esc(POD.tMade('item.sampleFirst', null, item))}</span>` : ''}</div>${drawing ? `<p class="muted small item-book-drawing">${esc(t('book.afterOrder'))}</p>` : ''}`;
       }
 
       function render() {
