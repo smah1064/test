@@ -60,6 +60,9 @@ Object.assign(window.POD_STRINGS, {
   // Checked before it is sent
   'giftDlg.e.kind': ['Choose what kind of gift.', 'اختار نوع الهدية.'],
   'giftDlg.e.item': ['Choose the item.', 'اختار القطعة.'],
+  'giftDlg.e.review': ['This item is still in Review: add its copy once it is approved.', 'القطعة دي لسه في المراجعة: ضيف نسختها بعد ما تتوافق.'],
+  'giftDlg.inReview': ['Still in Review', 'لسه في المراجعة'],
+  'giftDlg.inReviewHint': ['A copy can be added once it is approved.', 'تقدر تضيف نسخة بعد ما تتوافق.'],
   'giftDlg.e.material': ['Choose what to give.', 'اختار هتدي إيه.'],
   'giftDlg.e.pieces': ['How many: a whole number from 1 to 20.', 'العدد رقم صحيح من ١ لـ ٢٠.'],
   // (More than 20: the server's own words for it, giftQtyMost. QA #99, G-10.)

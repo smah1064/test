@@ -245,6 +245,7 @@ const MESSAGES = {
   notWaitingPayment: { en: 'This order isn\'t waiting for a payment.', ar: 'الطلب ده مش مستني دفع.' },
   recipeBlanksOnly: { en: 'A product\'s materials are its blank items only (the mug, the T-shirt…), one set per piece. Printing supplies are in the printing cost.', ar: 'خامات المنتج هي القطع السادة بس (المج، التيشيرت…)، لكل قطعة. مستلزمات الطباعة محسوبة في تكلفة الطباعة.' },
   giftTooLate: { en: 'This order has shipped or was cancelled: a gift can go with their next order.', ar: 'الطلب ده اتشحن أو اتلغى: الهدية ممكن تروح مع طلبهم الجاي.' },
+  giftInReview: { en: 'This item is still in Review. Add the gift copy once it is approved, so the copy is made from the approved design.', ar: 'القطعة دي لسه في المراجعة. ضيف نسخة الهدية بعد ما تتوافق، عشان النسخة تتعمل من التصميم المعتمد.' },
   giftNotCopyable: { en: 'This item can\'t be copied as a gift (a name list, a photo set, a book or a gift itself).', ar: 'القطعة دي ماينفعش تتعمل منها نسخة هدية (قايمة أسامي أو مجموعة صور أو كتاب أو هدية أصلًا).' },
   notGiftable: { en: 'This material isn\'t ticked «Can be given as a gift» in Materials.', ar: 'الخامة دي مش متعلّم عليها «ينفع هدية» في الخامات.' },
   materialNotFound: { en: 'This material wasn\'t found.', ar: 'الخامة دي مش موجودة.' },

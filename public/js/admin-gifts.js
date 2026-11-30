@@ -39,6 +39,9 @@ window.AdminGifts = (() => {
   const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
   /** Can a copy of this item be a gift? Not a gift itself, not a name list (merge), a product or a plain item. */
   const copyable = (it) => Boolean(it) && !it.gift && !it.merge && COPY_KINDS.includes(it.kind || 'product');
+  /** Still in Review: no gift copy until it is approved (the copy is then made from the approved design. QA #88). */
+  const inReview = (it) => Boolean(it) && (it.status === 'review' || Boolean(it.review && it.review.needed && it.review.status === 'pending'));
+  const copyNow = (it) => copyable(it) && !inReview(it);
   /** Too late for a gift: the order was cancelled, or it has shipped (as the server: shipped, or an item shipped). */
   const tooLate = (order) => !order || Boolean(order.cancelled)
     || Boolean(order.shipment && (order.shipment.shippedAt || order.shipment.deliveredAt))
@@ -94,6 +97,7 @@ window.AdminGifts = (() => {
     if (d.kind === 'copy') {
       const it = (items || []).find((x) => x.id === d.itemId);
       if (!it || !copyable(it)) return { error: 'giftDlg.e.item', field: 'itemId' };
+      if (inReview(it)) return { error: 'giftDlg.e.review', field: 'itemId' };
       const qty = qtyOf(d.qtyCopy, { piece: true });
       if (qty === undefined) return { error: piecesError(d.qtyCopy), field: 'qtyCopy' };
       if (message.length > MSG_MAX) return { error: 'giftDlg.e.message', field: 'message' };
@@ -115,14 +119,14 @@ window.AdminGifts = (() => {
     return `/api/admin/gifts/estimate?${q.toString()}`;
   }
   /** The box a server error is about (the cursor goes there), or ''. 'qty': the quantity of the kind being sent. */
-  const FIELD_OF = { itemNotFound: 'itemId', giftNotCopyable: 'itemId', materialNotFound: 'materialId', notGiftable: 'materialId', giftMessage: 'message', badQty: 'qty', giftQtyMost: 'qty' };
+  const FIELD_OF = { itemNotFound: 'itemId', giftNotCopyable: 'itemId', giftInReview: 'itemId', materialNotFound: 'materialId', notGiftable: 'materialId', giftMessage: 'message', badQty: 'qty', giftQtyMost: 'qty' };
   const fieldOf = (code, kind) => { const f = FIELD_OF[code] || ''; return f === 'qty' ? (kind === 'extra' ? 'qtyExtra' : 'qtyCopy') : f; };
   /**
    * The first choices: a copy of the first item that can be copied, else an extra. (With several items none was
    * chosen: an order with one item opened with its item ticked, one with two opened with nothing ticked. QA #99, G-10.)
    */
   function firstChoice(order) {
-    const can = ((order && order.items) || []).filter(copyable);
+    const can = ((order && order.items) || []).filter(copyNow); // (an item still in Review can't be copied yet: #88)
     return can.length ? { kind: 'copy', itemId: can[0].id } : { kind: 'extra', itemId: '' };
   }
   /**
@@ -135,7 +139,7 @@ window.AdminGifts = (() => {
     return its.length > 0 && its.every((i) => MADE.includes(i.status));
   }
 
-  const helpers = { MAX_PIECES, MSG_MAX, KINDS, SOON, latin, copyable, tooLate, canGift, giftable, qtyOf, overMost, stepQty, cleanMessage, checkGift, estimateUrl, fieldOf, firstChoice, allMade };
+  const helpers = { MAX_PIECES, MSG_MAX, KINDS, SOON, latin, copyable, inReview, copyNow, tooLate, canGift, giftable, qtyOf, overMost, stepQty, cleanMessage, checkGift, estimateUrl, fieldOf, firstChoice, allMade };
 
   // ==================== The dialog ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -211,10 +215,11 @@ window.AdminGifts = (() => {
   function itemCard(it, on, no = 0) {
     const spec = copySpec(it);
     const pic = it.sides && it.sides[0] && it.sides[0].previewUrl;
-    return `<label class="gift-card gift-item" data-gift-item="${esc(it.id)}">
-      <input type="radio" name="itemId" value="${esc(it.id)}"${on ? ' checked' : ''}>
+    const wait = inReview(it);
+    return `<label class="gift-card gift-item${wait ? ' gift-wait' : ''}" data-gift-item="${esc(it.id)}"${wait ? ' data-gift-inreview' : ''}>
+      <input type="radio" name="itemId" value="${esc(it.id)}"${on && !wait ? ' checked' : ''}${wait ? ' disabled' : ''}>
       ${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="gift-ico">${I('gift')}</span>`}
-      <span class="gift-card-text"><b><bdi>${esc(P().tr(it.productName))}</bdi></b>${spec.text ? `<small><bdi>${esc(spec.text)}</bdi></small>` : ''}${spec.several ? `<small class="gift-first">${esc(t('giftDlg.firstSize'))}</small>` : ''}${no ? `<small class="gift-itemno" data-gift-itemno>${esc(t('giftDlg.itemNo', { n: P().num(no) }))}</small>` : ''}</span>
+      <span class="gift-card-text"><b><bdi>${esc(P().tr(it.productName))}</bdi></b>${spec.text ? `<small><bdi>${esc(spec.text)}</bdi></small>` : ''}${spec.several ? `<small class="gift-first">${esc(t('giftDlg.firstSize'))}</small>` : ''}${wait ? `<small class="gift-inreview"><span class="na-tag amber">${esc(t('giftDlg.inReview'))}</span> ${esc(t('giftDlg.inReviewHint'))}</small>` : ''}${no ? `<small class="gift-itemno" data-gift-itemno>${esc(t('giftDlg.itemNo', { n: P().num(no) }))}</small>` : ''}</span>
     </label>`;
   }
   function stepper(name, value, { id, piece = true, unit = '' } = {}) {

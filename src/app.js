@@ -6300,6 +6300,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // ---------- Gifts from Management (owner's plan, 29 Nov; release 1: a copy of an item, a plain extra) ----------
   const GIFT_ITEM_KINDS = new Set(['product', 'blank']);
   const giftCopyable = (it) => !it.gift && !it.merge && GIFT_ITEM_KINDS.has(it.kind || 'product');
+  const giftInReview = (it) => it.status === 'review' || Boolean(it.review && it.review.needed && it.review.status === 'pending');
   const giftOrderFor = (req) => {
     const o = orderFor(req);
     if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
@@ -6341,6 +6342,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const src = order.items.find((x) => x.id === String(b.itemId || ''));
       if (!src) throw new HttpError(404, 'itemNotFound');
       if (!giftCopyable(src)) throw new HttpError(409, 'giftNotCopyable');
+      // An item still in Review (embroidery, a warned file, a sample first): no copy yet. The copy went straight to the
+      // print queue with the design as it was before Review fixed it, past the rule that warned jobs are looked at
+      // (#39). Once it is approved, the copy is made from the approved version (QA #88).
+      if (giftInReview(src)) throw new HttpError(409, 'giftInReview');
       const qty = giftQty(b, true);
       const d = store.getDesign(src.designId);
       if (!d || !fs.existsSync(store.designDir(d.id))) throw new HttpError(409, 'giftNotCopyable');
