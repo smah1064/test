@@ -942,7 +942,8 @@ window.POD_STRINGS = {
   'draft.restored': ['Your saved design is back.', 'رجّعنالك تصميمك المحفوظ.'],
   'draft.startNew': ['Start a new design', 'ابدأ تصميم جديد'],
   // A shared or ready design opened while the customer has their own saved design for the product.
-  'draft.heldNote': ['Your own saved design for this product is kept. If you change this one, it will be saved in its place.', 'تصميمك المحفوظ للمنتج ده لسه محفوظ. لو غيّرت في التصميم ده، هيتحفظ مكانه.'],
+  // (Changed, this one is saved as a design of its own next to it: #109.)
+  'draft.heldNote': ['Your own saved design for this product is kept. If you change this one, it is saved as a new design next to it.', 'تصميمك المحفوظ للمنتج ده لسه محفوظ. لو غيّرت في التصميم ده، هيتحفظ كتصميم جديد جنبه.'],
   'draft.heldOpen': ['Open my saved design', 'افتح تصميمي المحفوظ'],
   'draft.startNewConfirm': ['Start a new design? Your saved design for this product will be deleted.', 'تبدأ تصميم جديد؟ تصميمك المحفوظ للمنتج ده هيتمسح.'],
   'draft.keep': ['Keep my saved design', 'احتفظ بتصميمي المحفوظ'],
