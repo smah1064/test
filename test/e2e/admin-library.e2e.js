@@ -8,7 +8,8 @@
 //   tiles 50 at a time («ظاهر ٥٠ من ٧٣١ تصميم»); a tile's picture (420 px, tap = bigger), name, theme, state, one
 //   main button and "⋯"; tick several → the bar → the question in the page → the answer with «تراجع»;
 //   «علّم على الكل (n)» then one question for all of them; «الممسوحة» with its line; «إعداد العرض» behind its quiet
-//   button; a share link added; a zip uploaded, checked (its report of what was left out) and discarded in the page.
+//   button; a share link added; a zip uploaded, checked (its report of what was left out) and published; another
+//   discarded, asked in the page.
 // - Catalogue: the line that says changes go to Management, the sentence added to every question, a change sent
 //   (nothing changes on the site, the tile says it waits, the line counts it), no «إعداد العرض».
 // Management in Arabic and English on a computer (1366 px) and both roles in Arabic on a 360 px phone: no browser
@@ -443,7 +444,7 @@ test('Management: tick several → the bar → the question in the page → «ت
   }
 });
 
-test('Management: the two forms (a share link added, a zip checked with its report and discarded in the page) and «إعداد العرض»', { timeout: 240000 }, async () => {
+test('Management: the two forms (a share link added; a zip checked with its report and published, another discarded in the page) and «إعداد العرض»', { timeout: 240000 }, async () => {
   const { ctx, page } = await signIn('owner');
   try {
     await openLibrary(page);
@@ -779,7 +780,19 @@ test('360 px without a phone\'s settings: the page itself is no wider than the s
 test('Catalogue: changes go to Management (the line, the sentence in every question, a change sent and waiting), no «إعداد العرض»', { timeout: 240000 }, async () => {
   const { ctx, page } = await signIn('catalogue');
   try {
-    await openLibrary(page);
+    // Today's shortcuts open the screen with the right form under the toolbar.
+    await page.click('#tab-today .na-quick [data-go="library"][data-go-at="zip"]');
+    await page.waitForSelector('#lib-list .rd-tile');
+    await page.waitForSelector('#lib-zip:not([hidden]) [data-up-choose]');
+    assert.strictEqual(await page.isVisible('#lib-new'), false);
+    await shot(page, 'catalogue-desk-ar-zip');
+    await goTab(page, 'today');
+    await page.click('#tab-today .na-quick [data-go="library"][data-go-at="new"]');
+    await page.waitForSelector('#lib-new:not([hidden]) #lib-share');
+    assert.strictEqual(await page.isVisible('#lib-zip'), false);
+    assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'lib-share');
+    await shot(page, 'catalogue-desk-ar-add');
+    await page.click('#lib-new [data-rd-fold-close]');
     // Nothing of كريم's waits yet: the one quiet line. (منى's request is hers.)
     assert.strictEqual(plain(await page.textContent('#lib-mine .rd-mine span')), 'أي تعديل هنا بيتبعت للإدارة، وبيتنفّذ بعد ما توافق عليه.');
     assert.strictEqual(await page.locator('#lib-mine .btn').count(), 0);
@@ -832,12 +845,21 @@ test('Catalogue: changes go to Management (the line, the sentence in every quest
     // «امسح» from "⋯": the same added sentence.
     await page.evaluate(() => document.querySelectorAll('#toast-root .toast').forEach((x) => x.remove()));
     await tile(page, d4).locator('.rd-dots').click();
+    await page.waitForSelector('#lib-menu:not([hidden])');
+    await shot(page, 'catalogue-desk-ar-menu');
     await page.click('#lib-menu [data-rd-menu="delete"]');
     await page.waitForSelector('dialog.ask-form[open]');
     assert.match((await question(page)).note, /الطلب هيتبعت للإدارة، وبيتنفّذ بعد ما توافق\.$/);
     await page.click('dialog.ask-form[open] [data-ask-close]');
     assert.strictEqual(await overflow(page), 0);
     assert.deepStrictEqual(await stickingOut(page), []);
+    // «الممسوحة»: Catalogue may ask to bring one back.
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.click('#lib-chips [data-rd-filter="deleted"]');
+    assert.deepStrictEqual((await tileIds(page)).sort(), S.removed.slice().sort());
+    assert.deepStrictEqual((await tile(page, S.removed[0]).locator('.rd-acts .btn').allTextContents()).map(plain), ['رجّعه']);
+    await shot(page, 'catalogue-desk-ar-removed');
+    await page.click('#lib-chips [data-rd-filter="all"]');
 
     // «شوف طلباتي» opens the person's own requests.
     await page.evaluate(() => scrollTo(0, 0));
@@ -884,6 +906,11 @@ test('Catalogue, Arabic, 360 px phone: the same, nothing sticking out, 44 px to 
     await page.locator('#lib-new-btn').tap();
     await phoneChecks(page, 'the add form');
     await shot(page, 'catalogue-m360-ar-add');
+    await page.locator('#lib-zip-btn').tap();
+    await page.waitForSelector('#lib-up [data-up-choose]');
+    await phoneChecks(page, 'the zip form');
+    await shot(page, 'catalogue-m360-ar-zip');
+    await page.locator('#lib-zip [data-rd-fold-close]').tap();
     await page.locator('#lib-chips [data-rd-filter="deleted"]').scrollIntoViewIfNeeded();
     await page.locator('#lib-chips [data-rd-filter="deleted"]').tap();
     assert.deepStrictEqual((await tileIds(page)).sort(), S.removed.slice().sort());

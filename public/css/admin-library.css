@@ -92,7 +92,7 @@
 .rd-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; }
 .rd-tile {
   position: relative; display: flex; flex-direction: column; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 14px;
-  content-visibility: auto; contain-intrinsic-size: auto 340px; /* hundreds of tiles: only the ones on screen are laid out */
+  content-visibility: auto; contain-intrinsic-size: auto 208px auto 340px; /* hundreds of tiles: only the ones on screen are laid out */
 }
 /* (drawn inside the tile's own edge: the tiles off screen are not painted outside their box) */
 .rd-tile.is-picked { border-color: var(--ink); outline: 1px solid var(--ink); outline-offset: -2px; }
@@ -188,7 +188,7 @@ body.na:has(#tab-library:not([hidden]) #lib-bar:not([hidden])) #toast-root { bot
   .rd-shown-acts { margin-inline-start: 0; }
   .rd-pickall { min-height: 44px; }
   .rd-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .rd-tile { contain-intrinsic-size: auto 320px; }
+  .rd-tile { contain-intrinsic-size: auto 158px auto 320px; }
   .rd-main { padding: 8px 10px; }
   .rd-acts { padding: 0 10px 10px; gap: 6px; }
   .rd-acts .btn { min-height: 44px; padding-inline: 6px; }

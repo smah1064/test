@@ -37,7 +37,7 @@ window.AdminLibrary = (() => {
 
   let lastLibrary = null;
   const LIB_PAGE = 50;
-  const LIB = { limit: LIB_PAGE, limitKey: '', view: 'all', q: '', cat: '', prod: '', art: '', sort: 'new', ids: [], html: new Map(), picked: new Set(), sig: '', drawn: false, ruleBusy: false, bulkBusy: false, menu: '', fold: '' };
+  const LIB = { limit: LIB_PAGE, limitKey: '', view: 'all', q: '', cat: '', prod: '', art: '', sort: 'new', ids: [], html: new Map(), picked: new Set(), sig: '', drawn: false, ruleBusy: false, bulkBusy: false, menu: '', fold: '', who: '' };
   const libById = new Map();
   const libHay = new Map();
 
@@ -109,7 +109,8 @@ window.AdminLibrary = (() => {
       out.n += 1;
       const one = /^\/api\/admin\/library\/([^/]+)$/.exec(path);
       if (one && !['settings', 'uploads', 'words'].includes(one[1])) out.ids.add(decodeURIComponent(one[1]));
-      const ids = a.details && Array.isArray(a.details.ids) ? a.details.ids : [];
+      // (Several at once: the request's short copy lists its first 30 designs; `ids`, all of them, if the server sends it.)
+      const ids = Array.isArray(a.ids) ? a.ids : a.details && Array.isArray(a.details.ids) ? a.details.ids : [];
       for (const id of ids) if (typeof id === 'string' && !/^… \d+ more$/.test(id)) out.ids.add(id);
     }
     return out;
@@ -422,8 +423,15 @@ window.AdminLibrary = (() => {
     // "New this week", "Uploaded" and "On no product" (not paused, but the rule or the catalogue leaves them nowhere) only when there are some.
     const some = new Set(['week', 'uploaded', 'none']);
     const box = $('lib-chips');
-    box.innerHTML = ['all', 'week', 'uploaded', 'live', 'paused', 'none', 'deleted'].filter((v) => !some.has(v) || n[v] || LIB.view === v)
+    const html = ['all', 'week', 'uploaded', 'live', 'paused', 'none', 'deleted'].filter((v) => !some.has(v) || n[v] || LIB.view === v)
       .map((v) => `<button type="button" class="na-chip rd-chip-${v}${LIB.view === v ? ' on' : ''}" data-rd-filter="${v}" aria-pressed="${LIB.view === v}">${esc(t('rd.f.' + v))}<small class="rd-chip-n">${esc(POD.num(n[v]))}</small></button>`).join('');
+    // (drawn again only when something changed: the keyboard stays on its chip, a click is never lost to a refresh)
+    if (box.dataset.sig !== html) {
+      const had = box.contains(document.activeElement);
+      box.dataset.sig = html;
+      box.innerHTML = html;
+      if (had) { const on = box.querySelector('.na-chip.on'); if (on) on.focus({ preventScroll: true }); }
+    }
     // (On a phone the chips are one line that slides: the one chosen is brought into view.)
     if (box.dataset.view !== LIB.view) {
       box.dataset.view = LIB.view;
@@ -475,7 +483,7 @@ window.AdminLibrary = (() => {
           : `<button class="btn rd-act" type="button" data-rd-act="pause" data-id="${id}">${esc(t('rd.pause'))}</button>`;
     const dots = edit && st !== 'deleted' ? `<button class="btn rd-dots" type="button" data-rd-dots="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('rd.moreFor', { name }))}"><span aria-hidden="true">⋯</span></button>` : '';
     const waiting = WAIT.ids.has(d.id) ? `<span class="na-tag blue rd-pill-wait">${esc(t(forApproval() ? 'rd.tagWaitTeam' : 'rd.tagWaitMine'))}</span>` : '';
-    return `<article class="rd-row rd-tile rd-is-${st}${LIB.picked.has(d.id) ? ' is-picked' : ''}" data-rd-row="${id}"${need ? ' data-rd-need' : ''}>
+    return `<article class="rd-tile rd-is-${st}${LIB.picked.has(d.id) ? ' is-picked' : ''}" data-rd-row="${id}"${need ? ' data-rd-need' : ''}>
         ${edit ? `<label class="rd-tick"><input type="checkbox" class="rd-pick" data-rd-pick="${id}" ${LIB.picked.has(d.id) ? 'checked' : ''} aria-label="${esc(t('rd.pick', { name }))}"><span aria-hidden="true"></span></label>` : ''}
         <button type="button" class="rd-thumb" data-rd-view="${id}" aria-label="${esc(t('rd.bigger', { name }))}">${libPicHtml(d)}</button>
         <div class="rd-main">
@@ -533,7 +541,7 @@ window.AdminLibrary = (() => {
         const items = [...libMenuEl.querySelectorAll('[data-rd-menu]')];
         const i = items.indexOf(document.activeElement);
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
-        else if (e.key === 'Tab') closeLibMenu();
+        else if (e.key === 'Tab') closeLibMenu({ focus: true }); // (Tab then carries on from the tile's button)
       });
       tabEl.appendChild(libMenuEl);
     }
@@ -732,6 +740,7 @@ window.AdminLibrary = (() => {
   function renderLibBar() {
     if (!can('library.edit')) {
       $('lib-all').innerHTML = '';
+      $('lib-all').dataset.sig = '';
       $('lib-bar').hidden = true;
       return;
     }
@@ -747,8 +756,7 @@ window.AdminLibrary = (() => {
       if (had) { const x = allBox.querySelector('[data-rd-pickall]'); if (x) x.focus({ preventScroll: true }); }
     }
     const bar = $('lib-bar');
-    bar.hidden = !picked.length;
-    bar.innerHTML = picked.length ? `<span class="rd-bar-what" role="status">${esc(t('rd.picked', { what: libWhat(picked.length) }))}</span>
+    const barHtml = picked.length ? `<span class="rd-bar-what" role="status">${esc(t('rd.picked', { what: libWhat(picked.length) }))}</span>
       <div class="rd-bar-acts">
         ${btn('pause', 'rd.pick.pause', libFor('pause', picked).length)}
         ${btn('show', 'rd.pick.show', libFor('show', picked).length, 'rd-btn-show')}
@@ -756,7 +764,11 @@ window.AdminLibrary = (() => {
         ${btn('back', 'rd.pick.back', libFor('back', picked).length)}
         <button type="button" class="btn rd-unpick" data-rd-bulk="unpick">${esc(t('rd.unpick'))}</button>
       </div>` : '';
-    if (LIB.menu) closeLibMenu(); // (the bar may now lie where the list was)
+    if (bar.dataset.sig !== barHtml) { bar.dataset.sig = barHtml; bar.innerHTML = barHtml; }
+    if (bar.hidden !== !picked.length) {
+      bar.hidden = !picked.length;
+      if (LIB.menu) closeLibMenu(); // (the bar may now lie where the list was)
+    }
   }
   /** The question in the page: today's words, the question as the title; a team member is told it goes to Management. */
   async function libAsk(text, ok, danger) {
@@ -801,6 +813,9 @@ window.AdminLibrary = (() => {
       renderLibrary(await H.api('/api/admin/library'));
       const none = act === 'show' ? ids.filter((id) => libById.has(id) && libState(libById.get(id)) === 'none').length : 0;
       toast(none ? t('rd.done.showSomeNone', { what: libWhat(changed), none: POD.num(none), setting: libSetting() }) : t('rd.done.' + act, { what: libWhat(changed) }), '', libUndoAction(ids, act));
+      // (the bar is gone and the list was drawn again: the keyboard carries on at «علّم على الكل»)
+      const all = $('lib-all').querySelector('[data-rd-pickall]');
+      if (all && (!document.activeElement || document.activeElement === document.body)) all.focus({ preventScroll: true });
     } catch (err) {
       // (Sent for Management's approval: said once by the dashboard; the line at the top counts it, the tiles say
       // they wait, and the ticks go: the request is out.)
@@ -950,8 +965,6 @@ window.AdminLibrary = (() => {
       LIB.view = b.dataset.rdFilter;
       LIB.picked.clear();
       renderLibRows();
-      const on = $('lib-chips').querySelector('.na-chip.on');
-      if (on) on.focus({ preventScroll: true });
     });
     let libTyping = null;
     $('lib-q').addEventListener('input', () => {
@@ -1053,6 +1066,16 @@ window.AdminLibrary = (() => {
     },
     /** The screen opened (or its 15-second refresh). */
     async show({ auto = false } = {}) {
+      // (Someone else signed in on this page: their own waiting requests, no ticks of the last person's.)
+      const a = H.access();
+      const me = a ? JSON.stringify([Boolean(a.owner), a.shown || '', a.roles || []]) : '';
+      if (me !== LIB.who) {
+        LIB.who = me;
+        LIB.picked.clear();
+        WAIT.n = 0;
+        WAIT.ids = new Set();
+        WAIT.at = 0;
+      }
       measureNav();
       renderLibAdds();
       renderLibMine();

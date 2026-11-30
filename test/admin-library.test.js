@@ -114,6 +114,8 @@ test('requests waiting for Management: counted for this screen, and the designs 
   ]);
   assert.strictEqual(w.n, 5);
   assert.deepStrictEqual([...w.ids].sort(), ['cnc-cal-bismillah', 'eid one', 'x1', 'x2']);
+  // (the full list of a request for several, when the server sends one, wins over the short copy's first 30)
+  assert.deepStrictEqual([...L.waiting([{ status: 'pending', path: '/api/admin/library', ids: ['a', 'b', 'c'], details: { ids: ['a', '… 2 more'] } }]).ids].sort(), ['a', 'b', 'c']);
   assert.deepStrictEqual(L.waiting(null).n, 0);
 });
 
