@@ -1356,6 +1356,8 @@ window.AdminFinance = (() => {
     S.bill = null;
     renderParties();
     await load();
+    // (Moved on while it loaded, e.g. a new bill opened right after saving one: left as it is, not drawn over.)
+    if (S.view !== 'account' || S.partyId !== id) return;
     renderParties();
     window.scrollTo(0, 0);
   }
@@ -2918,7 +2920,8 @@ window.AdminFinance = (() => {
     }
     if (act === 'bill-new') {
       if (!S.parties) await loadList().catch(() => {});
-      startBill(id || (S.view === 'account' && S.account ? S.account.party.id : ''));
+      // (The account still loading: its supplier all the same.)
+      startBill(id || (S.view === 'account' ? (S.account ? S.account.party.id : S.partyId || '') : ''));
       renderParties();
       window.scrollTo(0, 0);
       const first = root().querySelector(id ? '[data-l="text"]' : '[data-b="partyId"]');
@@ -3004,7 +3007,8 @@ window.AdminFinance = (() => {
       pr.addEventListener('focusout', (e) => {
         if (!e.target.matches('[data-fin-bill] [data-l="text"]')) return;
         const el = e.target;
-        setTimeout(() => { if (document.activeElement !== el) hideSug(Number(el.dataset.i)); }, 150);
+        // (That same box only: one gone from the page, a bill saved or closed, must not hide the next bill's line.)
+        setTimeout(() => { if (el.isConnected && document.activeElement !== el) hideSug(Number(el.dataset.i)); }, 150);
       });
     }
     if (cr) cr.addEventListener('click', caught(onCashClick));
