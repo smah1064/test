@@ -103,9 +103,10 @@ const usesBy = (orders, coupon, phone) => orders.filter((o) => usedOn(o, coupon)
  * Returns { ok: true, discount, freeShipping, eligible, lines } or { ok: false, reason, params }.
  * A coupon that takes nothing off this cart is refused rather than applied (so an order never uses
  * it up for nothing): a discount that rounds to 0 pounds (1% of a 30 EGP cart), or free shipping
- * when `shipping` (the cart's shipping before any coupon, when the caller gives it) is already 0.
+ * when `shipping` (the cart's shipping before any coupon, when the caller gives it) is already 0. Nor one that
+ * makes the cart dearer: `shippingAfter(discount)` is the shipping once the discount is off.
  */
-function apply(coupon, { lines, orders = [], phone = null, shipping = null }) {
+function apply(coupon, { lines, orders = [], phone = null, shipping = null, shippingAfter = null }) {
   if (!coupon || !coupon.active) return { ok: false, reason: 'couponNotFound' };
   const day = today();
   if (coupon.startsOn && day < coupon.startsOn) return { ok: false, reason: 'couponNotYet', params: { date: coupon.startsOn } };
@@ -127,6 +128,15 @@ function apply(coupon, { lines, orders = [], phone = null, shipping = null }) {
   // Free shipping takes the shipping off, not the items (its discount is 0).
   if (!freeShipping && !(discount > 0)) return { ok: false, reason: 'couponNoDiscount' };
   if (freeShipping && typeof shipping === 'number' && !(shipping > 0)) return { ok: false, reason: 'couponShipFree' };
+  // Free delivery is judged after the discount (#82), so a small coupon can take the cart under the free-delivery
+  // amount and bring the delivery back: when that costs more than it takes off, the order would be DEARER with the
+  // coupon (6% off EGP 950 with free delivery from 900: 968 instead of 950. QA #87). Refused, with both totals.
+  if (!freeShipping && typeof shipping === 'number' && typeof shippingAfter === 'function') {
+    const after = shippingAfter(discount);
+    if (typeof after === 'number' && after - shipping > discount + 0.009) {
+      return { ok: false, reason: 'couponCostsMore', params: { was: round2(subtotal + shipping), now: round2(subtotal - discount + after) } };
+    }
+  }
   return { ok: true, discount, freeShipping, eligible, lines: lineIdx };
 }
 

@@ -120,6 +120,7 @@ const MESSAGES = {
   couponMinOrder: { en: 'This coupon needs an order of at least {amount}', ar: 'الكوبون ده محتاج طلب بـ {amount} على الأقل' },
   couponNoItems: { en: 'This coupon does not apply to the items in your cart', ar: 'الكوبون ده مش على المنتجات اللي في السلة' },
   couponNoDiscount: { en: 'This coupon doesn\'t lower the price of this cart', ar: 'الكوبون ده مش بيقلل سعر السلة دي' },
+  couponCostsMore: { en: 'This coupon makes delivery no longer free: you\'d pay {now} instead of {was}. Add a little more to your cart and try it again.', ar: 'الكوبون ده هيخلّي التوصيل مش مجاني، فهتدفع {now} بدل {was}. زوّد حاجة بسيطة على السلة وجرّبه تاني.' },
   couponShipFree: { en: 'Shipping on this cart is already free, so this coupon doesn\'t lower its price', ar: 'الشحن على السلة دي مجاني أصلًا، فالكوبون ده مش بيقلل سعرها' },
   badAmount: { en: 'Enter an amount from 0.01 to 10,000,000', ar: 'اكتب مبلغ من ٠٫٠١ لحد ١٠٬٠٠٠٬٠٠٠' },
   badDate: { en: 'Enter a valid date', ar: 'اكتب تاريخًا صحيحًا' },

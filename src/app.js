@@ -4319,7 +4319,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (e && e.phones.size < 8) e.phones.add(phone);
   }
   /** Why a real coupon can't be used on a cart as it is now; a change to the cart can make it usable. */
-  const CART_COUPON_REASONS = ['couponMinOrder', 'couponNoItems', 'couponNoDiscount', 'couponShipFree'];
+  const CART_COUPON_REASONS = ['couponMinOrder', 'couponNoItems', 'couponNoDiscount', 'couponShipFree', 'couponCostsMore'];
   app.post('/api/cart/quote', express.json({ limit: '20kb' }), (req, res) => {
     // Coupon codes that don't work count per visitor (codes can't be guessed by trying thousands);
     // a working code re-checked on every cart visit doesn't.
@@ -4387,7 +4387,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const me = typed && currentCustomer(req);
       const phone = typed && ((me && normalizeEgyptMobile(me.phone || '') === typed) || phoneCheckAllowed(req.ip, typed)) ? typed : null;
       const found = findCoupon(code);
-      const r = coupons.apply(found, { lines, orders: store.listOrders(), ...(phone ? { phone } : {}), shipping: lines.length ? shippingFor(subtotal) : 0 });
+      const r = coupons.apply(found, { lines, orders: store.listOrders(), ...(phone ? { phone } : {}), shipping: lines.length ? shippingFor(subtotal) : 0, shippingAfter: (d) => (lines.length ? shippingFor(round2(subtotal - d)) : 0) });
       // (The code as the shop keeps it: "SALE50" typed is the coupon SALE-50.)
       if (r.ok) coupon = { code: (found && found.code) || code, discount: r.discount, freeShipping: r.freeShipping };
       else {
@@ -4752,7 +4752,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const lines = designs.map((d, i) => couponLine(d, items[i].price));
     let applied = null;
     if (code) {
-      const r = coupons.apply(findCoupon(code), { lines, orders: store.listOrders(), phone: c.phone, shipping: shippingFor(subtotal) });
+      const r = coupons.apply(findCoupon(code), { lines, orders: store.listOrders(), phone: c.phone, shipping: shippingFor(subtotal), shippingAfter: (d) => shippingFor(round2(subtotal - d)) });
       if (!r.ok) throw new HttpError(409, r.reason, r.params || {});
     }
     // Best value wins (owner, 26 Nov): the typed code, or an automatic coupon that saves more (one per order).

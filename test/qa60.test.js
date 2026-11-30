@@ -48,10 +48,12 @@ test('free delivery is judged after the coupon: a typed discount under the line 
   const plain = await (await post('/api/cart/quote', { designIds: [d.id] })).json();
   assert.ok(plain.subtotal >= plain.freeShippingOver, `${plain.subtotal} ≥ ${plain.freeShippingOver}`);
   assert.strictEqual(plain.shipping, 0);
-  assert.strictEqual((await admin('/api/admin/coupons', { method: 'POST', body: JSON.stringify({ code: 'FIX50', type: 'fixed', value: 50, active: true }) })).status, 201);
+  // (EGP 200 off: more than the delivery it brings back. A coupon smaller than that delivery would make the order
+  // dearer and is refused: QA #87, test/free-delivery-after-coupon.test.js.)
+  assert.strictEqual((await admin('/api/admin/coupons', { method: 'POST', body: JSON.stringify({ code: 'FIX50', type: 'fixed', value: 200, active: true }) })).status, 201);
   const q = await (await post('/api/cart/quote', { designIds: [d.id], couponCode: 'FIX50' })).json();
-  assert.strictEqual(q.discount, 50);
-  const after = plain.subtotal - 50;
+  assert.strictEqual(q.discount, 200);
+  const after = plain.subtotal - 200;
   assert.strictEqual(q.baseShipping, after >= plain.freeShippingOver ? 0 : plain.shippingFlat, 'delivery judged on the items after the discount');
   assert.strictEqual(q.total, after + q.baseShipping);
   const o = await post('/api/orders', { customer: CUSTOMER, designIds: [d.id], couponCode: 'FIX50', expectedTotal: q.total });
