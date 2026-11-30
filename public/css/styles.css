@@ -2359,6 +2359,10 @@ b.gift-tag { padding: 1px 8px; border-radius: 999px; font-size: 13px; }
 .ord-items li.is-gift { padding: 2px 6px; margin-inline-start: -6px; background: #fff7f4; border-radius: 8px; }
 .ord-items .gift-off { margin-inline-start: 6px; white-space: nowrap; }
 .gift-add-row { margin-top: 8px; }
+/* The card's words under the gift, whole (they were in a tooltip only: QA #99, G-9). */
+.ord-items .gift-card-msg { display: block; margin-top: 2px; font-size: .85rem; overflow-wrap: anywhere; }
+.ord-items .gift-card-msg .link-btn { white-space: nowrap; }
+@media (max-width: 760px) { .ord-items .gift-card-msg .link-btn { display: inline-flex; align-items: center; min-height: 44px; } }
 .pack-gift { margin: 10px 0; padding: 10px 12px; background: #fff7f4; border: 1px solid #f5b8a6; border-radius: 10px; }
 .pack-gift p { margin: 4px 0 0; white-space: pre-wrap; line-height: 1.6; }
 .gift-card-print { display: none; }

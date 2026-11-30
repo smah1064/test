@@ -52,6 +52,10 @@ test('a lantern job: the workshop pack first on its card and ticked to send; the
     const fmts = await page.$$eval(`#na-panel [data-download*="/${r.id}/front?format="]`, (els) => els.map((e) => [/format=([\w-]+)/.exec(e.getAttribute('data-download'))[1], e.classList.contains('btn-primary')]));
     assert.deepStrictEqual(fmts[0], ['workshop-zip', true], JSON.stringify(fmts));
     assert.ok(fmts.some(([f]) => f === 'laser-svg'), 'the LightBurn file is still there');
+    // (One "recommended" on the card, the pack: the LightBurn file said it too. QA #99, L-4.)
+    assert.deepStrictEqual(fmts.filter(([, rec]) => rec).map(([f]) => f), ['workshop-zip']);
+    assert.strictEqual(await page.locator('#na-panel .print-files .rec').count(), 1);
+    assert.ok(!fmts.some(([f]) => f === 'cut-svg'), 'the plaque is engraved, not cut: no cut-lines file');
     assert.match(await page.textContent('#na-panel [data-workshop-pack]'), /ملف الورشة كامل \(ZIP\)/);
     // The download itself.
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#na-panel [data-workshop-pack] [data-download]')]);
@@ -61,6 +65,7 @@ test('a lantern job: the workshop pack first on its card and ticked to send; the
     await page.waitForSelector('#na-panel [data-send-format]');
     const sendFmts = await page.$$eval('#na-panel [data-send-format]', (els) => els.map((e) => [e.value, e.checked]));
     assert.deepStrictEqual(sendFmts[0], ['workshop-zip', true], JSON.stringify(sendFmts));
+    assert.ok(!sendFmts.some(([f]) => f === 'cut-svg'), `no cut-lines file to send for a plaque that isn't cut: ${JSON.stringify(sendFmts)}`);
     await page.click('#na-panel [data-panel-close]');
     await page.waitForSelector('#na-panel', { state: 'detached' });
 

@@ -915,11 +915,13 @@
           <button class="btn btn-sm btn-primary" data-download="${esc(s.printUrl)}?format=workshop-zip" title="${esc(t('admin.workshopPackHint'))}">⬇ ${esc(t('fmt.workshop-zip'))} <span class="rec">· ${esc(t('admin.recommended'))}</span></button>
         </div>
       </div>` : '';
+    // (One file is "recommended" on a card: a folded sheet's or a lantern's pack, said above. Two were: QA #99, L-4.)
+    const only = item.foldSheet || (item.workshopPack && item.sides[0] === s);
     return packBlock + mergeBlock + bookletBlock + foldBlock + `
       <div class="print-files-block">
         <div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(item.calendar ? t('admin.calendarFiles') : t('admin.files', { side: tr(s.name) }))}</div>
         <div class="print-files">
-          ${formats.filter((f) => !s.fan || /^fan-/.test(f)).map((f) => `<button class="btn btn-sm ${f === rec && !item.foldSheet ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${f === rec && !item.foldSheet ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
+          ${formats.filter((f) => !s.fan || /^fan-/.test(f)).map((f) => `<button class="btn btn-sm ${f === rec && !only ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${f === rec && !only ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
         </div>
         ${s.fan ? `<details class="small" style="margin-top:6px"><summary>${esc(t('admin.flatFiles'))}</summary><div class="print-files" style="margin-top:6px">${formats.filter((f) => !/^fan-/.test(f)).map((f) => `<button class="btn btn-sm" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}</button>`).join('')}</div></details>` : ''}
       </div>`;
@@ -956,7 +958,9 @@
     const sent = procs.includes('uv') ? uvFormats(item, all).filter((f) => !(item.mirrored && f === 'svg')) : all;
     // A folded item: its flat sheet first; a cut item: its cut lines too (print production, 28 Nov); a lantern: its whole
     // workshop pack first (#84).
-    return [...new Set([...(item.workshopPack ? ['workshop-zip'] : []), ...(item.foldSheet ? ['fold-pdf'] : []), ...sent, ...(item.cutFormats || [])])].filter((f) => !item.calendar || ['pdf', 'pdf-marks', 'preview-pdf'].includes(f));
+    return [...new Set([...(item.workshopPack ? ['workshop-zip'] : []), ...(item.foldSheet ? ['fold-pdf'] : []), ...sent, ...(item.cutFormats || [])])].filter((f) => !item.calendar || ['pdf', 'pdf-marks', 'preview-pdf'].includes(f))
+      // (An engraving with no cut line, a lantern's plaque: no cut-lines file to send, as on its job card. QA #99, L-4.)
+      .filter((f) => !(item.noCutLines && f === 'cut-svg'));
   }
   function sendDefaults(item) {
     const houseId = (housesData && (housesData.productHouses[item.productId] || (housesData.houses[0] && housesData.houses[0].id))) || '';
@@ -1950,8 +1954,8 @@
         ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
           ? `<select id="askf-${i}" name="${esc(f.key)}">${(f.options || []).map((x) => `<option value="${esc(x.value)}"${x.value === f.value ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
           : f.type === 'textarea'
-          ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="500" dir="auto"></textarea>`
-          : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}">`}</label>`)).join('')}
+          ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="${Number(f.maxlength) || 500}" dir="auto">${esc(f.value || '')}</textarea>`
+          : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}"${f.value ? ` value="${esc(f.value)}"` : ''}>`}</label>`)).join('')}
         <p class="ask-form-msg small" role="alert" hidden></p>
         <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(t('me.cancel'))}</button></div>
       </form>`;
@@ -1978,8 +1982,18 @@
   // Gifts from Management (Gifts release 1): a gift can be added or taken off only by an owner, before shipping.
   const giftsOpen = (o) => role === 'owner' && !o.cancelled && !isShipped(o);
   function giftTag(g) {
-    const title = [g.surprise ? t('gift.surpriseHint') : '', g.message ? `${t('gift.message')}: ${g.message}` : ''].filter(Boolean).join('\n');
+    // (The card's words are written out under the gift, see giftCard: a tooltip can't be read on a phone. QA #99, G-9.)
+    const title = g.surprise ? t('gift.surpriseHint') : '';
     return ` <span class="pill gift-tag" data-gift-tag${title ? ` title="${esc(title)}"` : ''}>${esc(t('gift.tag'))}${g.surprise ? ` <span class="muted">${esc(t('gift.surprise'))}</span>` : ''}</span>`;
+  }
+  /**
+   * The words on a gift's card, written out under it, and for Management «عدّل كلام الكارت» until the order ships
+   * (they were in a tooltip only, and could not be put right without taking the gift off: QA #99, G-9).
+   */
+  function giftCard(o, id, g, open) {
+    const m = String((g && g.message) || '');
+    if (!m && !open) return '';
+    return `<span class="gift-card-msg" data-gift-msg="${esc(id)}">${m ? `<span class="muted">${esc(t('gift.message'))}:</span> <bdi dir="auto">${esc(m)}</bdi>` : `<span class="muted">${esc(t('gift.noMessage'))}</span>`}${open ? ` <button class="link-btn small" type="button" data-gift-edit="${esc(id)}" data-order="${esc(o.id)}">${esc(t(m ? 'gift.editMessage' : 'gift.addMessage'))}</button>` : ''}</span>`;
   }
   const giftRemove = (o, id) => `<button class="link-btn small gift-off" type="button" data-gift-remove="${esc(id)}" data-order="${esc(o.id)}">${esc(t('gift.remove'))}</button>`;
   // ("2 pieces" / «قطعتين»: the customer pages' words for a unit, js/i18n-gifts.js.)
@@ -1987,8 +2001,8 @@
   function orderFacts(o) {
     const c = o.customer || {};
     const open = giftsOpen(o);
-    const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}</li>`).join('');
-    const extras = (o.extras || []).map((x) => `<li class="is-gift" data-gift-extra="${esc(x.id)}"><bdi>${esc(x.name)}</bdi> <span class="muted">${esc(extraQty(x))}</span>${giftTag(x.gift || {})}${open ? ` ${giftRemove(o, x.id)}` : ''}</li>`).join('');
+    const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}${i.gift ? giftCard(o, i.id, i.gift, open) : ''}</li>`).join('');
+    const extras = (o.extras || []).map((x) => `<li class="is-gift" data-gift-extra="${esc(x.id)}"><bdi>${esc(x.name)}</bdi> <span class="muted">${esc(extraQty(x))}</span>${giftTag(x.gift || {})}${open ? ` ${giftRemove(o, x.id)}` : ''}${giftCard(o, x.id, x.gift || {}, open)}</li>`).join('');
     const add = open ? `<div class="gift-add-row"><button class="btn btn-sm" type="button" data-gift-add="${esc(o.id)}">${esc(t('gift.add'))}</button></div>` : '';
     return `<dl class="spec ord-facts">
         <dt>${esc(t('admin.col.items'))}</dt><dd><ol class="ord-items">${items}${extras}</ol>${add}</dd>
@@ -2417,6 +2431,23 @@
     if (giftAdd) {
       const o = orderById(giftAdd.dataset.giftAdd);
       if (o && window.AdminGifts) AdminGifts.open(o, { from: giftAdd, onDone: async () => { await fetchOrders(); rerenderOrders(); toast(t('gift.added')); } });
+      return;
+    }
+    const giftEdit = e.target.closest('[data-gift-edit]');
+    if (giftEdit) {
+      const d = giftEdit.dataset;
+      const o = orderById(d.order);
+      const g = o && ([...(o.items || []), ...(o.extras || [])].find((x) => x.id === d.giftEdit) || {}).gift;
+      if (!g || d.busy) return;
+      const got = await askForm({ title: t('gift.editMessageTitle'), note: t(g.surprise ? 'gift.editMessageNoteSurprise' : 'gift.editMessageNote'), fields: [{ key: 'message', label: t('gift.message'), type: 'textarea', value: g.message || '', maxlength: 200 }], ok: t('gift.saveMessage') });
+      if (!got) return;
+      d.busy = '1';
+      try {
+        await adminApi(`/api/admin/orders/${encodeURIComponent(d.order)}/gifts/${encodeURIComponent(d.giftEdit)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ message: got.message }) });
+        toast(t('gift.messageSaved'));
+        await fetchOrders();
+        rerenderOrders();
+      } catch (err) { toast(err.message, 'error'); } finally { delete d.busy; }
       return;
     }
     const giftOff = e.target.closest('[data-gift-remove]');
