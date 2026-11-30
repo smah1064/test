@@ -119,7 +119,8 @@ test('a colouring book whose pages come back grey: none is used, every page stay
   assert.ok(coverAtPreview, 'the colour cover was painted for the preview');
   assert.deepStrictEqual(asked.slice(0, 2).sort(), ['cover', 'face'], 'the preview: the face, and the cover with the cover\'s own prompt');
   assert.ok(asked.slice(2).every((k) => k === 'page'), 'after the order: the inside pages (the cover was done)');
-  assert.strictEqual(asked.length, 2 + INSIDE.length * 2, 'each page tried twice');
+  // (A picture that came back and was refused was paid for: it is not asked for a second time.)
+  assert.strictEqual(asked.length, 2 + INSIDE.length, 'each page asked for once');
   assert.deepStrictEqual([...item.redraw.failed].sort((a, b) => a - b), INSIDE, JSON.stringify(item.redraw));
   assert.strictEqual(item.redraw.done, 1, 'only the cover');
   for (const i of INSIDE) assert.ok(!fs.existsSync(s.file(d.id, `redraw-${i}.jpg`)), `page ${i}: no grey page was kept`);
@@ -157,7 +158,7 @@ test('a colouring book whose cover comes back grey: the preview keeps its own co
   assert.strictEqual(coverAtPreview, false, 'no grey cover in the preview');
   assert.ok(!fs.existsSync(s.file(d.id, 'redraw-0.jpg')), 'nor in the ordered book');
   assert.deepStrictEqual(item.redraw.failed, [0], JSON.stringify(item.redraw));
-  assert.strictEqual(asked.filter((k) => k === 'cover').length, 3, 'once for the preview, twice after the order');
+  assert.strictEqual(asked.filter((k) => k === 'cover').length, 2, 'once for the preview, once after the order');
   assert.strictEqual(item.redraw.done, INSIDE.length);
   // The cover that is shown and printed is the book's own colour cover.
   const page = await sharp(Buffer.from(await (await fetch(`${s.base}/api/books/designs/${d.id}/pages/0.jpg?v=qa101`)).arrayBuffer())).stats();

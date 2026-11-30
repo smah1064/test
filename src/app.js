@@ -3369,6 +3369,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       answers: design.answers,
       lang: design.lang,
       face: readIf(f('face-cartoon.jpg')) || readIf(f('face.jpg')),
+      photo: readIf(f('face.jpg')), // the colouring book's own cover is painted: it takes the photo, not the line-art cartoon (QA #101)
       faceLine: readIf(f('face-line.png')),
       redrawn,
     };
@@ -3438,7 +3439,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     try {
       const data = { ...bookData(design, { withRedraws: false }), face: photo };
       const input = await (await books.renderPage(data, i, 1024, { noText: true })).jpeg({ quality: 90 }).toBuffer();
-      const img = await cartoon.redrawPage(input, photo, book.kind);
+      // (The cover in its own colours, checked: it went out with the black-and-white page's prompt. QA #101.)
+      const img = await cartoon.redrawCover(input, photo, book.kind);
       store.writeDesignFile(design.id, `redraw-${i}.jpg`, await sharp()(img).resize(2048, 2048, { fit: 'cover' }).jpeg({ quality: 93 }).toBuffer());
     } catch (e) {
       console.warn('[redraw] preview cover failed:', e.reason || '', e.message);
@@ -3758,17 +3760,28 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             waited = true;
             break;
           }
-          const data = bookData(design, { withRedraws: false });
+          // The cover: its own prompt, painted from the photo. A colouring page: cleaned to black on white and checked;
+          // one that still has grey or colour stays the preview page and is listed as such (QA #101).
+          const isCover = book.pages[i].type === 'cover';
+          const lineArtPage = book.kind === 'coloring' && !isCover;
+          const coverPhoto = isCover ? readIf(store.designFile(design.id, 'face.jpg')) : null;
+          const data = { ...bookData(design, { withRedraws: false }), ...(coverPhoto ? { face: coverPhoto } : {}) };
           const input = await (await books.renderPage(data, i, 1024, { noText: true })).jpeg({ quality: 90 }).toBuffer();
           let ok = false;
           for (let attempt = 0; attempt < 2 && !ok; attempt++) {
             try {
-              const img = await cartoon.redrawPage(input, data.face, book.kind);
+              let img = isCover ? await cartoon.redrawCover(input, data.face, book.kind) : await cartoon.redrawPage(input, data.face, book.kind);
+              if (lineArtPage) {
+                img = await books.cleanLineArt(img);
+                const report = await books.lineArtReport(img);
+                if (!report.ok) throw Object.assign(new Error(`not line art (${report.why}): grey ${report.grey}, colour ${report.colour}, grey lines ${report.greyLines}`), { reason: 'notLineArt' });
+              }
               store.writeDesignFile(design.id, `redraw-${i}.jpg`, await sharp()(img).resize(2048, 2048, { fit: 'cover' }).jpeg({ quality: 93 }).toBuffer());
               ok = true;
             } catch (e) {
               console.warn(`[redraw] ${design.id} page ${i} attempt ${attempt + 1}:`, e.reason || '', e.message);
-              if (e.reason === 'off' || e.reason === 'key') break;
+              // (A picture that came back and was refused by our check was paid for: not asked for a second time.)
+              if (e.reason === 'off' || e.reason === 'key' || e.reason === 'badCover' || e.reason === 'notLineArt') break;
             }
           }
           if (!ok) item.redraw.failed.push(i);
