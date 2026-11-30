@@ -6829,7 +6829,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       maxPhotos: catalog.MAX_PHOTOS,
       today: catalog.today(), // the shop's day: the earliest a pause can end
       mockup: { width: MOCKUP_WIDTH, height: MOCKUP_HEIGHT },
-      products: PRODUCTS.map(adminProduct),
+      // `costsSet`: for the list's «من غير تكاليف» (redesign stage 4, #67), only for people who see the accounts
+      // (Catalogue never sees costs, nor whether there are any).
+      products: req.adminWho.perms.has('accounts.view')
+        ? PRODUCTS.map((p) => ({ ...adminProduct(p), costsSet: Boolean(store.db.costs && store.db.costs[p.id]) }))
+        : PRODUCTS.map(adminProduct),
       log: (store.db.catalogLog || []).slice(-50).reverse(),
     });
   });
