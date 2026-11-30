@@ -458,7 +458,8 @@ async function captionRoom(base, px) {
 const FACE_W = 720;
 const FACE_H = 900;
 // How big the face crop is drawn for a face spot of height h (% of the page): a photo face (story pages, covers) is
-// PHOTO_FACE x h tall after its top PHOTO_TRIM (the hairline) is cut off; a line-art face (colouring pages) LINE_FACE x h.
+// PHOTO_FACE x h tall after its top PHOTO_TRIM (the hairline) is cut off; a line-art face (colouring pages) about
+// LINE_FACE x h: as big as the drawn head takes, up to LINE_FACE_MOST x h (drawnHead).
 const PHOTO_FACE = 1.2;
 const PHOTO_TRIM = 0.1;
 const LINE_FACE = 1.18;
@@ -536,32 +537,384 @@ async function storyFaceLayers(base, face, px, [cx, cy, h, eyes]) {
   ];
 }
 
-/** Line-art version of the face, with lines fading out at the oval's edge. */
-async function lineFaceImage(faceLine, fw, fh, feather = 0.06) {
-  const lines = await sharp(faceLine).resize(fw, fh, { fit: 'fill' }).blur(Math.max(0.5, fw / 170)).threshold(236).toColourspace('b-w').raw().toBuffer();
-  const mask = await ovalMask(fw, fh, 0.88, feather);
-  const alpha = Buffer.alloc(fw * fh);
-  for (let i = 0; i < alpha.length; i++) alpha[i] = Math.round(((255 - lines[i]) * mask[i]) / 255);
-  return sharp({ create: { width: fw, height: fh, channels: 3, background: '#111111' } }).joinChannel(alpha, { raw: { width: fw, height: fh, channels: 1 } }).png().toBuffer();
+// ---------- Line-art faces (colouring pages) ----------
+// QA #101: the pasted line face printed thin and grey (its lines were blurred after the threshold: sharp does the
+// threshold first, whatever order they are asked for in), smaller than the drawn face, with pieces of the drawn face
+// left round it and a white oval cut into the hair and ears beside it. Now the lines are redrawn in solid black at
+// the page's own line weight, the drawn features are taken off by their own shape (measured on the picture), and
+// the face is sized to the drawn head.
+/** The weight of a pasted face's lines, as a share of the page width: the pages' own lines are 0.44-0.61% (measured). */
+const LINE_WEIGHT = 0.0055;
+// The part of the face crop that goes into a drawn head: the features (brows to mouth), not the child's own hairline
+// and jaw (the drawn hair and head stay). An oval in the crop: centre and radii as shares of its width and height.
+const FEATURES = { cx: 0.5, cy: 0.56, rx: 0.45, ry: 0.34 };
+/** The most a line face is enlarged to fill a drawn head (x the face spot's height). */
+const LINE_FACE_MOST = 1.65;
+
+/** Exact distance (px) from every pixel to the nearest pixel set in `on` (Felzenszwalb & Huttenlocher's transform). */
+function distanceTo(on, w, h) {
+  const INF = 1e20;
+  const n = Math.max(w, h);
+  const f = new Float64Array(n);
+  const o = new Float64Array(n);
+  const z = new Float64Array(n + 1);
+  const v = new Int32Array(n);
+  const d = new Float32Array(w * h);
+  const sq = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) sq[i] = on[i] ? 0 : INF;
+  const run = (len) => {
+    let k = 0;
+    v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1; q < len; q++) {
+      let s;
+      for (;;) {
+        const p = v[k];
+        s = ((f[q] + q * q) - (f[p] + p * p)) / (2 * q - 2 * p);
+        if (s <= z[k] && k > 0) k--; else break;
+      }
+      k++;
+      v[k] = q; z[k] = s; z[k + 1] = INF;
+    }
+    k = 0;
+    for (let q = 0; q < len; q++) {
+      while (z[k + 1] < q) k++;
+      o[q] = (q - v[k]) * (q - v[k]) + f[v[k]];
+    }
+  };
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) f[y] = sq[y * w + x];
+    run(h);
+    for (let y = 0; y < h; y++) sq[y * w + x] = o[y];
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) f[x] = sq[y * w + x];
+    run(w);
+    for (let x = 0; x < w; x++) d[y * w + x] = Math.sqrt(o[x]);
+  }
+  return d;
 }
 
-/** Layers that put the child's line-art face into a drawn colouring-page face. */
-async function lineFaceLayers(faceLine, px, [cx, cy, h, eyes]) {
+/**
+ * Line art (dark lines on white, any size) redrawn `fw` x `fh` px in solid black with clean edges, its lines made
+ * `weight` px wide where they were thinner (they are never thinned: thin lines would break). A layer for composite().
+ * `keep(u, v)`: how much of the drawing is wanted at a point of the picture (0..1, both from 0 to 1); towards 0 the
+ * lines taper to a point and end, they do not fade to grey. A line (a joined piece of the drawing) that lies nearly
+ * all where nothing is wanted is left out whole: its last sliver along the edge would be a stray mark.
+ */
+async function inkLines(lines, fw, fh, weight, keep = null) {
+  // Small faces (previews) are drawn bigger and scaled down, so thin lines keep smooth edges.
+  const S = Math.max(1, Math.min(3, Math.ceil(360 / fh)));
+  const W = fw * S;
+  const H = fh * S;
+  // (A little blur before the lines are read: a traced photo's edges are rough.)
+  const src = await sharp(lines).flatten({ background: '#ffffff' }).greyscale().resize(W, H, { fit: 'fill', kernel: 'cubic' }).blur(Math.max(0.5, W / 900)).toColourspace('b-w').raw().toBuffer();
+  const ink = new Uint8Array(W * H);
+  const paper = new Uint8Array(W * H);
+  let any = 0;
+  for (let i = 0; i < W * H; i++) {
+    if (src[i] < 128) { ink[i] = 1; any++; } else paper[i] = 1;
+  }
+  const alpha = Buffer.alloc(W * H);
+  if (any && keep) {
+    const seen = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) {
+      if (!ink[i] || seen[i]) continue;
+      const part = [i];
+      seen[i] = 1;
+      let wanted = 0;
+      for (let c = 0; c < part.length; c++) {
+        const j = part[c];
+        const x = j % W;
+        const y = (j - x) / W;
+        if (keep((x + 0.5) / W, (y + 0.5) / H) >= 1) wanted++;
+        for (const n of [x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1, y > 0 ? j - W : -1, y < H - 1 ? j + W : -1]) {
+          if (n >= 0 && ink[n] && !seen[n]) { seen[n] = 1; part.push(n); }
+        }
+      }
+      if (wanted < part.length * 0.1) for (const j of part) { ink[j] = 0; paper[j] = 1; any--; }
+    }
+  }
+  if (any) {
+    const out = distanceTo(ink, W, H); // from the paper to the nearest line
+    const into = distanceTo(paper, W, H); // inside a line, to its edge
+    // The lines' own weight: the middle of a line is half its width from the edge (the median of the middles).
+    const mids = [];
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x;
+        const m = into[i];
+        if (m && m >= into[i - 1] && m >= into[i + 1] && m >= into[i - W] && m >= into[i + W]) mids.push(m);
+      }
+    }
+    mids.sort((p, q) => p - q);
+    const own = mids.length ? 2 * mids[Math.floor(mids.length / 2)] - 1 : 1;
+    const want = weight * S;
+    const grow = Math.max(0, (want - own) / 2);
+    const depth = grow + Math.min(want, Math.max(own, 1)) / 2; // the middle of a grown line, from its edge
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        // How far inside the grown line this pixel is (filled shapes count as lines of the wanted weight).
+        const e = Math.min(depth, grow + (ink[i] ? into[i] - 0.5 : 0.5 - out[i]));
+        if (e <= -0.5) continue;
+        const k = keep ? keep((x + 0.5) / W, (y + 0.5) / H) : 1;
+        if (k <= 0) continue;
+        const a = 0.5 + e - (1 - Math.min(1, k)) * (depth + 0.5);
+        if (a > 0) alpha[i] = a >= 1 ? 255 : Math.round(a * 255);
+      }
+    }
+  }
+  const small = S === 1 ? alpha : await sharp(alpha, { raw: { width: W, height: H, channels: 1 } }).resize(fw, fh, { fit: 'fill', kernel: 'cubic' }).toColourspace('b-w').raw().toBuffer();
+  return inkLayer(small, fw, fh, 0);
+}
+/** One flat tone (0 black, 255 white) shown where `alpha` says (1 byte per px), as a layer for composite(). */
+function inkLayer(alpha, w, h, tone) {
+  const rgba = Buffer.alloc(w * h * 4, tone);
+  for (let i = 0; i < w * h; i++) rgba[i * 4 + 3] = alpha[i];
+  return { input: rgba, raw: { width: w, height: h, channels: 4 } };
+}
+const ramp = (v, from, to) => (v <= from ? 0 : v >= to ? 1 : (v - from) / (to - from));
+
+/** The whole line-art face (hair, jaw and all) for a page of its own, its lines ending just inside the crop's edges. */
+function lineFaceImage(faceLine, fw, fh, px) {
+  const keep = (u, v) => 1 - ramp(Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5)) / 0.5, 0.93, 1);
+  return inkLines(faceLine, fw, fh, LINE_WEIGHT * px, keep);
+}
+
+/**
+ * The drawn head of a colouring page, measured on the picture itself (once per picture): the skin (the white the face
+ * spot's centre is in, up to the head's and hair's outlines), the features drawn on it (everything the skin encloses:
+ * eyes, brows, nose, mouth, cheeks) and how big a face fits. null when the head is not closed round the spot.
+ * In px of a 1024 px page: { x0, y0, w, h, features (1 = take off), room (distance to the head's outline), fit }.
+ */
+const HEAD_PX = 1024;
+const heads = new Map();
+function drawnHead(file, spot) {
+  const key = `${file}|${spot.join(',')}`;
+  if (!heads.has(key)) heads.set(key, measureHead(file, spot).catch((e) => { heads.delete(key); throw e; }));
+  return heads.get(key);
+}
+async function measureHead(file, [cx, cy, h, eyes]) {
+  const W = HEAD_PX;
+  const P = (v) => Math.round((v / 100) * W);
+  const page = await sharp(path.join(ASSETS, file)).resize(W, W).flatten({ background: '#ffffff' }).greyscale().toColourspace('b-w').raw().toBuffer();
+  const x0 = Math.max(0, P(cx - 1.7 * h));
+  const y0 = Math.max(0, P(cy - 1.4 * h));
+  const w = Math.min(W, P(cx + 1.7 * h)) - x0;
+  const hh = Math.min(W, P(cy + 1.2 * h)) - y0;
+  const line = new Uint8Array(w * hh);
+  for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) line[y * w + x] = page[(y + y0) * W + x + x0] < 150 ? 1 : 0;
+  const flood = (mark, stack, wall) => {
+    let edge = false;
+    while (stack.length) {
+      const j = stack.pop();
+      const x = j % w;
+      const y = (j - x) / w;
+      if (x === 0 || y === 0 || x === w - 1 || y === hh - 1) edge = true;
+      for (const n of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, y > 0 ? j - w : -1, y < hh - 1 ? j + w : -1]) {
+        if (n >= 0 && !mark[n] && !wall(n)) { mark[n] = 1; stack.push(n); }
+      }
+    }
+    return edge;
+  };
+  // The skin: the white round the spot's centre.
+  const skin = new Uint8Array(w * hh);
+  let stack = [];
+  const r = Math.max(3, P(h * 0.12));
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const x = P(cx) - x0 + dx;
+      const y = P(cy) - y0 + dy;
+      if (dx * dx + dy * dy > r * r || x < 0 || y < 0 || x >= w || y >= hh || line[y * w + x] || skin[y * w + x]) continue;
+      skin[y * w + x] = 1;
+      stack.push(y * w + x);
+    }
+  }
+  if (!stack.length || flood(skin, stack, (n) => line[n])) return null; // no white at the spot, or the head is open
+  // Outside: everything else that reaches the window's edge (the head's outline, hair, the rest of the picture).
+  const outside = new Uint8Array(w * hh);
+  stack = [];
+  for (let i = 0; i < w * hh; i++) {
+    const x = i % w;
+    const y = (i - x) / w;
+    if ((x === 0 || y === 0 || x === w - 1 || y === hh - 1) && !skin[i]) { outside[i] = 1; stack.push(i); }
+  }
+  flood(outside, stack, (n) => skin[n]);
+  // The features: what the skin encloses, near the spot (an ear's inner line, far to the side, stays).
+  const features = new Uint8Array(w * hh);
+  const near = (x, y) => Math.hypot((x + x0 - P(cx)) / P(eyes / 2 + 0.6 * h), (y + y0 - P(cy)) / P(0.95 * h)) <= 1;
+  const seen = new Uint8Array(w * hh);
+  for (let i = 0; i < w * hh; i++) {
+    if (skin[i] || outside[i] || seen[i]) continue;
+    const part = [i];
+    seen[i] = 1;
+    let sx = 0;
+    let sy = 0;
+    for (let c = 0; c < part.length; c++) {
+      const j = part[c];
+      const x = j % w;
+      const y = (j - x) / w;
+      sx += x; sy += y;
+      for (const n of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, y > 0 ? j - w : -1, y < hh - 1 ? j + w : -1]) {
+        if (n >= 0 && !seen[n] && !skin[n] && !outside[n]) { seen[n] = 1; part.push(n); }
+      }
+    }
+    if (near(sx / part.length, sy / part.length)) for (const j of part) features[j] = 1;
+  }
+  // (Their soft edges too: a few px into the skin, never into the outline.)
+  const toFeature = distanceTo(features, w, hh);
+  for (let i = 0; i < w * hh; i++) if (!features[i] && !outside[i] && toFeature[i] <= 3) features[i] = 1;
+  const room = distanceTo(outside, w, hh);
+  // The biggest face whose features fit the skin: the features' oval (FEATURES) inside the head, clear of its outline.
+  const clear = (LINE_WEIGHT * W) * 1.5;
+  const fits = (fh, oy) => {
+    const fw = fh * (FACE_W / FACE_H);
+    let inside = 0;
+    let all = 0;
+    for (let a = 0; a < 48; a++) {
+      for (const k of [1, 0.6]) {
+        const x = Math.round(P(cx) - x0 + Math.cos((a / 48) * 2 * Math.PI) * FEATURES.rx * fw * k);
+        const y = Math.round(oy - y0 + Math.sin((a / 48) * 2 * Math.PI) * FEATURES.ry * fh * k);
+        all++;
+        if (x >= 0 && y >= 0 && x < w && y < hh && room[y * w + x] >= clear) inside++;
+      }
+    }
+    return inside / all >= 0.94; // (a tip of the fringe may reach in: the lines end before it)
+  };
+  let fit = null;
+  for (let k = LINE_FACE_MOST; k >= 0.8 && !fit; k -= 0.05) {
+    // Tried at the spot's own height first, then a little lower and higher.
+    for (const dy of [0, 0.04, -0.04, 0.08, -0.08, 0.12, -0.12, 0.16]) {
+      const oy = ((cy + dy * h) / 100) * W;
+      if (fits(((k * h) / 100) * W, oy)) { fit = { k, cy: cy + dy * h }; break; }
+    }
+  }
+  return fit && { x0, y0, w, h: hh, features, room, clear, fit };
+}
+
+/**
+ * Layers that put the child's line-art face into a drawn colouring-page face: the drawn features are taken off
+ * (their own shapes, nothing beside them), then the child's features are drawn inside the head, their lines ending
+ * before its outline. `file`: the page's picture (for drawnHead).
+ */
+async function lineFaceLayers(faceLine, px, spot, file) {
+  const [cx, cy, h, eyes] = spot;
   const P = (v) => (v / 100) * px;
-  const ew = Math.round(P(Math.max(eyes + 8, 1.05 * h)));
-  const eh = Math.round(P(h * 1.02));
-  const erase = await sharp({ create: { width: ew, height: eh, channels: 3, background: '#ffffff' } })
-    .joinChannel(await ovalMask(ew, eh, 0.97, 0.015), { raw: { width: ew, height: eh, channels: 1 } }).png().toBuffer();
-  const fh = Math.round(P(h * LINE_FACE));
+  const head = file ? await drawnHead(file, spot).catch(() => null) : null;
+  const oval = (u, v) => 1 - ramp(Math.hypot((u - FEATURES.cx) / FEATURES.rx, (v - FEATURES.cy) / FEATURES.ry), 0.8, 1);
+  if (!head) {
+    // A head that could not be measured (none of the book's pictures): the features' oval is whitened, as before.
+    const ew = Math.round(P(Math.max(eyes + 8, 1.05 * h)));
+    const eh = Math.round(P(h * 1.02));
+    const erase = await sharp({ create: { width: ew, height: eh, channels: 3, background: '#ffffff' } })
+      .joinChannel(await ovalMask(ew, eh, 0.97, 0.015), { raw: { width: ew, height: eh, channels: 1 } }).png().toBuffer();
+    const fh = Math.round(P(h * LINE_FACE));
+    const fw = Math.round(fh * (FACE_W / FACE_H));
+    return [
+      { input: erase, left: Math.round(P(cx) - ew / 2), top: Math.round(P(cy) - eh / 2) },
+      { ...(await inkLines(faceLine, fw, fh, LINE_WEIGHT * px, oval)), left: Math.round(P(cx) - fw / 2), top: Math.round(P(cy) - fh / 2 + P(h * 0.02)) },
+    ];
+  }
+  const s = px / HEAD_PX;
+  // 1. The drawn features, whitened.
+  const ew = Math.max(1, Math.round(head.w * s));
+  const eh = Math.max(1, Math.round(head.h * s));
+  const gone = Buffer.alloc(head.w * head.h);
+  for (let i = 0; i < gone.length; i++) gone[i] = head.features[i] ? 255 : 0;
+  const mask = await sharp(gone, { raw: { width: head.w, height: head.h, channels: 1 } }).resize(ew, eh, { fit: 'fill', kernel: 'cubic' }).linear(2, -64).toColourspace('b-w').raw().toBuffer();
+  // 2. The child's features, as big as the head takes, drawn only on its skin.
+  const fh = Math.round(P(h * head.fit.k));
   const fw = Math.round(fh * (FACE_W / FACE_H));
+  const left = Math.round(P(cx) - fw / 2);
+  const top = Math.round(P(head.fit.cy) - FEATURES.cy * fh);
+  const keep = (u, v) => {
+    const o = oval(u, v);
+    if (!o) return 0;
+    // Where this point of the face lands in the measured head, and how far that is from the head's outline.
+    const x = Math.round((left + u * fw) / s - head.x0);
+    const y = Math.round((top + v * fh) / s - head.y0);
+    if (x < 0 || y < 0 || x >= head.w || y >= head.h) return 0;
+    return o * ramp(head.room[y * head.w + x], head.clear * 0.6, head.clear * 1.6);
+  };
   return [
-    { input: erase, left: Math.round(P(cx) - ew / 2), top: Math.round(P(cy) - eh / 2) },
-    { input: await lineFaceImage(faceLine, fw, fh), left: Math.round(P(cx) - fw / 2), top: Math.round(P(cy) - fh / 2 + P(h * 0.02)) },
+    { ...inkLayer(mask, ew, eh, 255), left: Math.round(head.x0 * s), top: Math.round(head.y0 * s) },
+    { ...(await inkLines(faceLine, fw, fh, LINE_WEIGHT * px, keep)), left, top },
   ];
 }
 
-/** Photo -> colouring-book line art (difference of Gaussians at a low resolution, specks removed). */
-async function lineArt(buf, outW = FACE_W, outH = FACE_H, { work = 360, s1 = 2, k = 1.8, share = 0.08, min = 40, pre = 5, soft = 1.2, tiles = 6 } = {}) {
+// ---------- Clean line art ----------
+/**
+ * The levels that make a line drawing black on white, from its own tones (`hist`: how many pixels of each grey,
+ * 0-255). Its ink is its darkest 1%, its paper the tone 60% of it is darker than (paper is most of a drawing).
+ * { black, white }: at or under `black` a pixel goes black, at or over `white` white, evenly in between; the two sit
+ * round the middle between ink and paper, so a line's soft edge stays where it was and the line keeps its weight
+ * (one threshold, or levels at fixed greys, thinned the lines of a pale drawing). A shadow lighter than `white` goes,
+ * a faint line darker than it stays. A picture with no such two tones (a flat grey page) gets fixed levels, which
+ * leave its grey grey.
+ */
+function lineLevels(hist) {
+  let total = 0;
+  for (const n of hist) total += n;
+  const tone = (share) => {
+    let seen = 0;
+    for (let v = 0; v < 256; v++) {
+      seen += hist[v];
+      if (seen >= total * share) return v;
+    }
+    return 255;
+  };
+  const ink = tone(0.01);
+  const paper = tone(0.6);
+  if (paper - ink < 96) return { black: 104, white: 200, ink, paper, own: false };
+  return { black: ink + 0.3 * (paper - ink), white: ink + 0.75 * (paper - ink), ink, paper, own: true };
+}
+const levelled = (v, { black, white }) => (v <= black ? 0 : v >= white ? 255 : Math.round(((v - black) * 255) / (white - black)));
+
+/**
+ * Whether a picture is line art already. It must be all of: without colour (at most 3% of it coloured), mostly light
+ * paper (55% of it at 200 or lighter), drawn in a dark ink (its darkest 1% at 140 or darker), and two-tone: at most
+ * 12% of it between its ink and its paper (the lines' edges; a photo of a face is mostly such mid-tones, also on a
+ * white wall). Grey lines on off-white paper count. { white, black, mid, colour }: those shares of the picture.
+ * (Strict on purpose: a photo taken for line art would be flattened to blots; line art taken for a photo is only
+ * traced, as it always was.)
+ */
+async function lineArtLike(buf) {
+  const { data } = await sharp(buf).flatten({ background: '#ffffff' }).toColourspace('srgb').removeAlpha().resize(256, 256, { fit: 'inside' }).raw().toBuffer({ resolveWithObject: true });
+  const n = data.length / 3;
+  const hist = new Array(256).fill(0);
+  const grey = new Uint8Array(n);
+  let tinted = 0;
+  for (let i = 0; i < n; i++) {
+    grey[i] = luma(data[i * 3], data[i * 3 + 1], data[i * 3 + 2]);
+    hist[grey[i]]++;
+    if (coloured(data[i * 3], data[i * 3 + 1], data[i * 3 + 2])) tinted++;
+  }
+  const levels = lineLevels(hist);
+  let white = 0;
+  let black = 0;
+  for (const v of grey) {
+    if (v >= 200) white++;
+    else if (v <= levels.black) black++;
+  }
+  const out = { white: white / n, black: black / n, mid: (n - white - black) / n, colour: tinted / n };
+  return { ...out, lineArt: levels.own && levels.ink <= 140 && out.colour <= 0.03 && out.white >= 0.55 && out.black >= 0.01 && out.mid <= 0.12 };
+}
+
+/**
+ * Photo -> colouring-book line art (difference of Gaussians at a low resolution, specks removed).
+ * A picture that is line art already (the AI's colouring-book face) is not traced again but cleaned to black on
+ * white: tracing drew both edges of each bold line and hollowed its filled shapes (QA #101). `trace: true` traces
+ * whatever it is given, as before.
+ */
+async function lineArt(buf, outW = FACE_W, outH = FACE_H, { work = 360, s1 = 2, k = 1.8, share = 0.08, min = 40, pre = 5, soft = 1.2, tiles = 6, trace = false } = {}) {
+  if (!trace && (await lineArtLike(buf)).lineArt) {
+    const px = await sharp(buf).flatten({ background: '#ffffff' }).greyscale().resize(outW, outH, { fit: 'cover' }).toColourspace('b-w').raw().toBuffer();
+    const hist = new Array(256).fill(0);
+    for (const v of px) hist[v]++;
+    const levels = lineLevels(hist);
+    for (let i = 0; i < px.length; i++) px[i] = levelled(px[i], levels);
+    return sharp(px, { raw: { width: outW, height: outH, channels: 1 } }).toColourspace('b-w').png().toBuffer();
+  }
   const ww = work;
   const wh = Math.round((work * outH) / outW);
   const raw = (b, w = ww, h = wh) => sharp(b, { raw: { width: w, height: h, channels: 1 } });
@@ -593,6 +946,106 @@ async function lineArt(buf, outW = FACE_W, outH = FACE_H, { work = 360, s1 = 2, 
   const up = await grey(raw(px).resize(outW, outH, { kernel: 'cubic' }).blur((outW / ww) * 0.6));
   for (let i = 0; i < up.length; i++) up[i] = up[i] < 110 ? 0 : up[i] > 190 ? 255 : Math.round(((up[i] - 110) * 255) / 80);
   return raw(up, outW, outH).png().toBuffer();
+}
+
+// A redrawn colouring page (QA #101: grey pages came back from the image service and were printed as they were).
+const REPORT_PX = 1024; // the size a page is measured at
+const WIDER_THAN_A_LINE = 6; // px at that size: an area more than twice this across is not a line (lines: 4.5-10 px)
+const coloured = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) >= 40 && Math.max(r, g, b) >= 64;
+const luma = (r, g, b) => Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+/** The part of `mask` (w x h, 1 = in) that is wider than a line: what is left after its thin parts are taken off. */
+function areas(mask, w, h, r = WIDER_THAN_A_LINE) {
+  const not = new Uint8Array(w * h);
+  let any = false;
+  for (let i = 0; i < w * h; i++) {
+    if (mask[i]) any = true; else not[i] = 1;
+  }
+  const out = new Uint8Array(w * h);
+  if (!any) return out;
+  const deep = distanceTo(not, w, h);
+  const core = new Uint8Array(w * h);
+  any = false;
+  for (let i = 0; i < w * h; i++) if (deep[i] > r) { core[i] = 1; any = true; }
+  if (!any) return out;
+  const near = distanceTo(core, w, h);
+  for (let i = 0; i < w * h; i++) if (mask[i] && near[i] <= r + 1) out[i] = 1;
+  return out;
+}
+/** A page at the measuring size: its RGB, where it is coloured in areas (not lines), and the greys of the rest. */
+async function measured(buffer) {
+  const W = REPORT_PX;
+  const rgb = await sharp(buffer).flatten({ background: '#ffffff' }).toColourspace('srgb').removeAlpha().resize(W, W, { fit: 'fill' }).raw().toBuffer();
+  const tint = new Uint8Array(W * W);
+  for (let i = 0; i < W * W; i++) tint[i] = coloured(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]) ? 1 : 0;
+  const colourAreas = areas(tint, W, W);
+  const hist = new Array(256).fill(0);
+  let kept = false;
+  for (let i = 0; i < W * W; i++) {
+    if (colourAreas[i]) kept = true; else hist[luma(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2])]++;
+  }
+  return { W, rgb, colourAreas, anyColour: kept, hist };
+}
+
+/**
+ * A redrawn colouring page forced to clean black on white: grey or tinted paper and light shadows go white, grey and
+ * coloured lines go black (lineLevels); the lines keep their weight, a faint thin line stays. PNG, the size it came in.
+ * What cannot be made into lines is left as it is, for lineArtReport to find: an area filled with colour stays in
+ * colour, an area of mid grey stays grey. So: clean it, then ask lineArtReport whether the result may be printed.
+ */
+async function cleanLineArt(buffer) {
+  const { W, colourAreas, anyColour, hist } = await measured(buffer);
+  const levels = lineLevels(hist);
+  const { data, info } = await sharp(buffer).flatten({ background: '#ffffff' }).toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const w = info.width;
+  const h = info.height;
+  const grey = anyColour ? null : Buffer.alloc(w * h);
+  for (let y = 0; y < h; y++) {
+    const my = Math.min(W - 1, Math.floor((y * W) / h)) * W;
+    for (let x = 0; x < w; x++) {
+      if (anyColour && colourAreas[my + Math.min(W - 1, Math.floor((x * W) / w))]) continue;
+      const i = (y * w + x) * 3;
+      const v = levelled(luma(data[i], data[i + 1], data[i + 2]), levels);
+      if (grey) grey[y * w + x] = v; else data[i] = data[i + 1] = data[i + 2] = v;
+    }
+  }
+  if (grey) return sharp(grey, { raw: { width: w, height: h, channels: 1 } }).toColourspace('b-w').png({ compressionLevel: 4 }).toBuffer();
+  return sharp(data, { raw: { width: w, height: h, channels: 3 } }).png({ compressionLevel: 4 }).toBuffer();
+}
+
+/**
+ * Whether a colouring page is black lines on white paper, measured at 1024 px. Shares of the page, 0..1:
+ *  - white (paper, >= 232), black (ink, <= 48);
+ *  - grey: areas of grey (between the two) wider than a line; colour: areas of colour wider than a line;
+ *  - greyLines: how much of the ink is grey, not black (0..1 of what is not paper): the lines' soft edges on a clean
+ *    page (the book's own pages: 0.16-0.26), nearly all of it when the lines themselves are grey.
+ * ok: grey <= 0.2% and colour <= 0.2% of the page (a 1 cm patch is 0.23%), greyLines <= 0.5, white >= 50% (the
+ * book's own pages: 84-90%), black >= 2% (theirs: 8-14%). `why`: the first of these that failed, '' when ok.
+ * Meant for a page after cleanLineArt; a page straight from the image service usually fails on its soft grey.
+ */
+const LINE_ART_OK = { grey: 0.002, colour: 0.002, greyLines: 0.5, white: 0.5, black: 0.02 };
+async function lineArtReport(buffer) {
+  const { W, rgb, colourAreas } = await measured(buffer);
+  const n = W * W;
+  const mid = new Uint8Array(n);
+  let white = 0;
+  let black = 0;
+  let colour = 0;
+  let soft = 0;
+  for (let i = 0; i < n; i++) {
+    if (colourAreas[i]) { colour++; continue; }
+    const v = luma(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]);
+    if (v >= 232) white++;
+    else if (v <= 48) black++;
+    else { mid[i] = 1; soft++; }
+  }
+  const greyAreas = areas(mid, W, W);
+  let grey = 0;
+  for (let i = 0; i < n; i++) grey += greyAreas[i];
+  const round = (v) => Math.round(v * 1e4) / 1e4;
+  const out = { white: round(white / n), black: round(black / n), grey: round(grey / n), colour: round(colour / n), greyLines: round(soft / Math.max(1, soft + black)) };
+  const L = LINE_ART_OK;
+  const why = out.colour > L.colour ? 'colour' : out.grey > L.grey ? 'grey' : out.white < L.white ? 'dark' : out.black < L.black ? 'empty' : out.greyLines > L.greyLines ? 'greyLines' : '';
+  return { ...out, ok: !why, why };
 }
 
 // ---------- Pages ----------
@@ -629,8 +1082,11 @@ function panel(px, x, y, w, h, opacity = 0.88) {
 /**
  * One page of a book as an image `px` wide (square, including bleed).
  * `data`: { book, answers, lang, face (photo square), faceLine (line art) }.
+ * `photo` (optional): the child's own photo, for the colouring book's cover. That cover is a colour painting, and
+ * with the AI's consent `face` is the cartoon face, which is line art for this book: pasted on the cover it was a
+ * white mask with a drawing on it (QA #101). Without `photo` the cover takes `face`, as before.
  */
-async function renderPage({ book, answers, face, faceLine, redrawn }, index, px, { noText = false } = {}) {
+async function renderPage({ book, answers, face, faceLine, redrawn, photo }, index, px, { noText = false } = {}) {
   const lang = 'en'; // the books are printed in English
   const page = book.pages[index];
   const P = (v) => Math.round((v / 100) * px);
@@ -654,10 +1110,10 @@ async function renderPage({ book, answers, face, faceLine, redrawn }, index, px,
   }
 
   // The child's face, inside the drawn face.
-  if (!redraw && page.face && (face || faceLine)) {
+  if (!redraw && page.face && (face || faceLine || photo)) {
     const useLine = coloring && page.type !== 'cover';
-    if (useLine && faceLine) layers.push(...(await lineFaceLayers(faceLine, px, page.face)));
-    else if (!useLine && face) layers.push(...(await storyFaceLayers(base, face, px, page.face)));
+    if (useLine && faceLine) layers.push(...(await lineFaceLayers(faceLine, px, page.face, pictureFile(book, page, answers))));
+    else if (!useLine && (face || photo)) layers.push(...(await storyFaceLayers(base, (coloring && photo) || face, px, page.face)));
   }
 
   const put = (t, cx, top) => layers.push({ input: t.img, left: Math.round(cx - t.w / 2), top: Math.round(top) });
@@ -710,7 +1166,7 @@ async function renderPage({ book, answers, face, faceLine, redrawn }, index, px,
     if (page.type === 'belongs' && faceLine) {
       const fh = P(50);
       const fw = Math.round(fh * (FACE_W / FACE_H));
-      layers.push({ input: await lineFaceImage(faceLine, fw, fh, 0.05), left: Math.round(px / 2 - fw / 2), top: P(18) });
+      layers.push({ ...(await lineFaceImage(faceLine, fw, fh, px)), left: Math.round(px / 2 - fw / 2), top: P(18) });
     }
     // The caption below the frame and the row of circles, on a clean white band, in hollow letters to colour.
     await captionBand(fill(page.caption[lang], answers, lang), P(90.5), px * 0.84);
@@ -814,5 +1270,7 @@ function publicBook(book) {
 module.exports = {
   BOOKS, TRIM_IN, BLEED_IN, PAGE_IN, PRINT_PX, FRUITS, ANIMALS, OLDEST_BIRTHDAY,
   cleanAnswers, fill, formatDate, renderPage, pageJpeg, bookPdf, printPages, lineArt, publicBook, loadFonts, facePrint,
+  // QA #101: line art that is checked and cleaned.
+  lineArtLike, cleanLineArt, lineArtReport, LINE_ART_OK, drawnHead, LINE_WEIGHT,
   companionPath: (id) => (Object.hasOwn(FRUITS, id) || Object.hasOwn(ANIMALS, id) ? path.join(ASSETS, 'companions', `${id}.png`) : null),
 };
