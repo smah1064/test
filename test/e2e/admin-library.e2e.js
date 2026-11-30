@@ -675,7 +675,10 @@ test('Management, Arabic, 360 px phone: 2 tiles a row, the "⋯" list never cut 
     const low = tile(page, ids[4]).locator('.rd-dots');
     // (Scrolled and tapped in one go, in the page: a Playwright click may scroll the button back to the middle first,
     // where the list rightly opens downwards: this check then failed about one run in four.)
-    await low.evaluate((el) => { const r = el.getBoundingClientRect(); scrollBy(0, r.bottom - (innerHeight - 70)); el.click(); });
+    // (The scroll lands first, then the tap: the list closes itself on a scroll, and a scroll event arriving just
+    // after the tap closed it again about one run in five.)
+    await low.evaluate((el) => new Promise((done) => { const r = el.getBoundingClientRect(); scrollBy(0, r.bottom - (innerHeight - 70)); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 120))); }));
+    await low.evaluate((el) => el.click());
     await page.waitForSelector('#lib-menu:not([hidden])');
     await menuReachable(page, '"⋯" at the bottom of the screen');
     // (Above its button, and it stays so when the tiles move under it: a picture arriving shifted the button up and
