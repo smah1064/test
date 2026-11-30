@@ -1949,6 +1949,22 @@
     const m = Math.floor((ms % 3600e3) / 60e3);
     return t('dpay.left', { h: POD.num(h), m: POD.num(m) });
   };
+  /**
+   * What each screenshot says, read in the background (#103, 3c): the first line is what is written in it, the others
+   * what to look at. «استخدم المبلغ ده» only fills the amount box: the team still checks the money arrived and confirms.
+   */
+  function shotReads(o, may) {
+    const id = esc(o.id);
+    return ((o.payment && o.payment.proofs) || []).filter((x) => x.shotRead).map((x) => {
+      const r = x.shotRead;
+      const tag = `<span class="na-tag" title="${esc(POD.date(x.at))}">${esc(t('dpay.read.shot', { n: POD.num(x.n) }))}</span>`;
+      if (r.error) return `<div class="dpay-read" data-dpay-read="${x.n}">${tag} <span class="muted">${esc(t(r.error === 'limit' ? 'dpay.read.limit' : 'dpay.read.failed'))}</span></div>`;
+      const lines = Array.isArray(r.lines && r.lines[POD.lang]) ? r.lines[POD.lang] : [];
+      const use = may && typeof r.amount === 'number' && r.amount > 0 ? ` <button type="button" class="btn btn-sm" data-dpay-use="${id}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.read.use'))}</button>` : '';
+      return `<div class="dpay-read" data-dpay-read="${x.n}">${tag} <span dir="auto">${esc(lines[0] || '')}</span>${use}
+        ${lines.slice(1).map((l) => `<p class="na-note warn small dpay-read-warn" dir="auto">${esc(l)}</p>`).join('')}</div>`;
+    }).join('');
+  }
   /** The transfer's box in the order's panel (owner's approved screens, 28 Nov: QA #30). */
   function transferBox(o) {
     const id = esc(o.id);
@@ -1978,7 +1994,7 @@
     }
     return `<div class="dpay" data-dpay="${id}">
       <p><b>${esc(t(st === 'check' ? 'dpay.checkTitle' : st === 'approval' ? 'dpay.approvalTitle' : 'dpay.waitTitle'))}</b></p>
-      ${shots ? `<div class="dpay-shots">${shots}</div>` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
+      ${shots ? `<div class="dpay-shots">${shots}</div>${shotReads(o, may)}` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
       <dl class="spec small">
         <dt>${esc(t('dpay.payingBy'))}</dt><dd>${esc(way)}${SEP()}<bdi dir="ltr">${esc(p.payTo || '')}</bdi></dd>
         <dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? `${SEP()}${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>
@@ -2439,6 +2455,17 @@
     if (shotBtn) {
       const img = shotBtn.querySelector('img');
       if (img && img.src) { const box = document.createElement('div'); box.id = 'tap-zoom'; box.className = 'tap-zoom'; box.innerHTML = `<img src="${esc(img.src)}" alt="">`; box.addEventListener('click', () => box.remove()); document.body.appendChild(box); }
+      return;
+    }
+    // «استخدم المبلغ ده»: the amount read from a screenshot goes into the box (nothing is recorded until the team presses).
+    const use = e.target.closest('[data-dpay-use]');
+    if (use) {
+      const box = document.querySelector(`[data-dpay-amt="${CSS.escape(use.dataset.dpayUse)}"]`);
+      if (box) {
+        box.value = use.dataset.amount;
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        box.focus();
+      }
       return;
     }
     const rec = e.target.closest('[data-dpay-record]');

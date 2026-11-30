@@ -273,6 +273,7 @@ const MONEY_KEYS = new Set([
   'unitCost', 'owedUnit', 'stockValue', 'suppliers', 'recipeCosts', // (materials and stock: what they cost, and who sells them at what)
   'extraSidePrice', 'surcharge', 'packPrice', 'spent', 'profit', 'revenue', 'margin', 'shippingWaived', 'refunded',
   'coupon', // (its code often names the amount: SAVE10)
+  'shotRead', // (what a customer's transfer screenshot says: the amounts in it)
 ]);
 /**
  * A copy without amounts: money keys dropped at any depth ('shipping' only when it is a number).

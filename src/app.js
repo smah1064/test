@@ -82,6 +82,7 @@ const security = require('./security');
 const books = require('./books');
 const cartoon = require('./cartoon');
 const billReader = require('./bill-reader');
+const transferReader = require('./transfer-reader');
 const billLearning = require('./bill-learning');
 const wordsRoutes = require('./words-routes');
 const photoProductRoutes = require('./photo-product-routes');
@@ -709,6 +710,8 @@ const DEFAULT_LIMITS = {
   // A bill read from its photo (a paid call each): per person, and for the whole shop a day.
   billRead: [{ max: 30, ms: 3600e3 }],
   billReadAll: [{ max: Number(process.env.BILL_READ_DAILY_LIMIT) || 300, ms: 24 * 3600e3 }],
+  // Customers' transfer screenshots read in the background, for the whole shop a day (#103, 3c).
+  shotReadAll: [{ max: Number(process.env.SHOT_READ_DAILY_LIMIT) || 300, ms: 24 * 3600e3 }],
   // WhatsApp/email alerts for the whole shop, so fake orders cannot flood the owner's phone.
   notify: [{ max: 30, ms: 3600e3 }, { max: 200, ms: 24 * 3600e3 }],
   couponTry: [{ max: 15, ms: 10 * 60e3 }, { max: 60, ms: 24 * 3600e3 }], // coupon codes that didn't work, per visitor
@@ -5204,7 +5207,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const dir = path.join(dataDir, 'payproofs', o.id);
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, `${n}.jpg`), jpg);
-      o.payment.proofs.push({ n, at: new Date().toISOString() });
+      o.payment.proofs.push({ n, at: new Date().toISOString(), hash: crypto.createHash('sha256').update(jpg).digest('hex') });
       o.payment.notFound = null;
       if (o.payment.status === 'awaiting') o.payment.status = 'checking';
       order = o;
@@ -5212,7 +5215,53 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Management is told a transfer waits, like a new order (owner, 28 Nov).
     notify.transferWaiting(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] transfer', e.message));
     res.json(customerOrder(order, payFor(order)));
+    // Read in the background, for the team's payment box (#103, 3c; Management's yes, 30 Nov). It never confirms
+    // anything: the team still confirms that the money arrived (Finance), and more than 5% over waits for Management.
+    readShot(order.id, n, jpg).catch((e) => console.warn('[transfer read]', e.message));
   }));
+  /**
+   * A transfer screenshot, read by the AI: what is written in it and what to look at (the amount against what is
+   * due, a number that isn't ours, a date before the order, the same receipt on another order, an edited look). Kept
+   * on the screenshot (`shotRead`: hidden from people who don't see amounts); the same picture is read once.
+   */
+  async function readShot(orderId, n, jpg) {
+    if (!transferReader.enabled()) return;
+    const hash = crypto.createHash('sha256').update(jpg).digest('hex');
+    const cached = (store.db.shotReads || {})[hash];
+    let raw = cached && cached.raw;
+    let failed = null;
+    if (!raw) {
+      if (limiter.hit('shotReadAll:*', LIMITS.shotReadAll) || !takeShopBudget('shotRead', LIMITS.shotReadAll[0].max)) failed = 'limit';
+      else {
+        try {
+          raw = await transferReader.read(jpg);
+        } catch (e) {
+          failed = e.kind || 'failed';
+        }
+      }
+    }
+    store.mutate((db) => {
+      const o = db.orders && store.getOrder(orderId);
+      const shot = o && o.payment && (o.payment.proofs || []).find((x) => x.n === n);
+      if (!shot) return;
+      if (!raw) { shot.shotRead = { error: failed, at: new Date().toISOString() }; return; }
+      if (!cached) {
+        db.shotReads ||= {};
+        db.shotReads[hash] = { raw, at: new Date().toISOString() };
+        // (The latest 2,000 kept.)
+        const all = Object.entries(db.shotReads).sort((x, y) => (x[1].at < y[1].at ? -1 : 1));
+        for (const [k] of all.slice(0, Math.max(0, all.length - 2000))) delete db.shotReads[k];
+      }
+      const st = paySettings();
+      const others = [];
+      for (const x of store.listOrders()) {
+        if (x.id === o.id || !x.payment) continue;
+        for (const pr of x.payment.proofs || []) others.push({ orderNumber: x.number, reference: pr.shotRead && pr.shotRead.reference, hash: pr.hash });
+      }
+      const checked = transferReader.check(raw, { due: Number(o.payment.amount) || 0, orderAt: o.createdAt, shopTo: [st.wallet, st.instapay].filter(Boolean), others, hash, today: accounting.localDay(new Date().toISOString()) });
+      shot.shotRead = { ...checked, lines: { en: transferReader.messages(checked, 'en'), ar: transferReader.messages(checked, 'ar') }, at: new Date().toISOString() };
+    });
+  }
   // ---------- Get help: the customer's problem reports (owner's option B, 29 Nov) ----------
   const problemText = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max);
   const problemOf = (o, pid) => {
