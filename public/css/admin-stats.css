@@ -1,0 +1,73 @@
+/* Admin → «الإحصائيات» (public/js/admin-stats.js; Management's approved picture, 30 Nov 2026). */
+#tab-stats { --st-line: #e3e6ec; --st-soft: #7b8394; --st-red: #c92a2a; --st-amber: #b35c00; --st-green: #2b8a3e; }
+#tab-stats .st-lead { margin: 0 0 10px; }
+#tab-stats .st-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+#tab-stats .st-periods { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+#tab-stats .st-custom { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+#tab-stats .st-custom input { font: inherit; padding: 4px 8px; border: 1px solid var(--st-line); border-radius: 8px; }
+#tab-stats .st-excel { margin-inline-start: auto; }
+#tab-stats .st-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+#tab-stats .st-tile { background: #fff; border: 1px solid var(--st-line); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+#tab-stats .st-tile.money { background: #fbfcff; }
+#tab-stats .st-tile b { display: block; font-size: 26px; line-height: 1.25; }
+#tab-stats .st-tile span { color: #4a5160; font-size: 13.5px; }
+#tab-stats .st-tile i { font-style: normal; font-size: 12.5px; font-weight: 700; margin-inline-start: 6px; }
+#tab-stats .st-good, #tab-stats .st-green { color: var(--st-green); }
+#tab-stats .st-bad, #tab-stats .st-red { color: var(--st-red); }
+#tab-stats .st-amber { color: var(--st-amber); }
+#tab-stats .st-same { color: var(--st-soft); }
+#tab-stats .st-lists { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+#tab-stats .st-lists.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#tab-stats .st-box { background: #fff; border: 1px solid var(--st-line); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+#tab-stats .st-box h3 { margin: 0 0 8px; font-size: 15.5px; }
+#tab-stats .st-box h3 small { display: block; color: var(--st-soft); font-weight: 400; font-size: 12px; }
+#tab-stats .st-li { display: flex; justify-content: space-between; gap: 8px; width: 100%; font: inherit; font-size: 13.5px; padding: 5px 0; border: 0; border-top: 1px solid #f0f1f4; background: none; color: inherit; text-align: start; }
+#tab-stats button.st-li { cursor: pointer; }
+#tab-stats button.st-li:hover span { text-decoration: underline; }
+#tab-stats .st-box h3 + .st-li { border-top: 0; }
+#tab-stats .st-li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#tab-stats .st-li b { white-space: nowrap; }
+#tab-stats .st-tablebar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+#tab-stats .st-find { flex: 1 1 220px; max-width: 360px; font: inherit; padding: 6px 10px; border: 1px solid var(--st-line); border-radius: 10px; }
+#tab-stats .st-tablebar select { width: auto; flex: 0 0 auto; font: inherit; padding: 6px 8px; border: 1px solid var(--st-line); border-radius: 10px; background: #fff; }
+#tab-stats .st-tablewrap { overflow-x: auto; background: #fff; border: 1px solid var(--st-line); border-radius: 14px; }
+#tab-stats .st-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+#tab-stats .st-table th, #tab-stats .st-table td { padding: 8px 10px; text-align: start; border-top: 1px solid #eef0f4; white-space: nowrap; }
+#tab-stats .st-table thead th { border-top: 0; background: #fafbfc; color: var(--st-soft); font-weight: 400; }
+#tab-stats .st-table th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+#tab-stats .st-table th.on button { color: #171a21; font-weight: 700; }
+#tab-stats .st-table tbody tr { cursor: pointer; }
+#tab-stats .st-table tbody tr:hover, #tab-stats .st-table tbody tr:focus-visible { background: #f6f8fb; }
+#tab-stats .st-tag { display: inline-block; border-radius: 999px; padding: 0 8px; font-size: 11.5px; font-weight: 700; }
+#tab-stats .t-red { background: #fde2e1; color: #b42318; }
+#tab-stats .t-amber { background: #fff4d6; color: #8a5a00; }
+#tab-stats .t-green { background: #e6f4ea; color: #1e6b34; }
+#tab-stats .st-spark { display: inline-flex; gap: 2px; align-items: flex-end; height: 18px; direction: ltr; }
+#tab-stats .st-spark i { width: 5px; background: #9cc0f0; border-radius: 2px; display: block; }
+#tab-stats .st-detail h2 { font-size: 24px; margin: 6px 0 12px; }
+#tab-stats .st-detail h2 small { font-size: 14px; color: var(--st-soft); font-weight: 400; }
+#tab-stats .st-back { margin-bottom: 4px; }
+#tab-stats .st-two { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin-bottom: 12px; }
+#tab-stats .st-bars { display: flex; gap: 10px; align-items: flex-end; height: 170px; padding: 8px 4px 0; border-bottom: 1px solid var(--st-line); direction: ltr; }
+#tab-stats .st-bars div { flex: 1; text-align: center; font-size: 11.5px; color: var(--st-soft); }
+#tab-stats .st-bars b { display: block; font-size: 11.5px; color: #4a5160; min-height: 16px; }
+#tab-stats .st-bars i { display: block; background: #1c5fb8; border-radius: 6px 6px 0 0; margin: 0 auto 4px; width: 70%; min-height: 2px; }
+#tab-stats .st-hbar { display: grid; grid-template-columns: 80px 1fr 56px; gap: 8px; align-items: center; font-size: 13px; margin: 6px 0; }
+#tab-stats .st-hbar .b { display: block; height: 12px; }
+#tab-stats .st-hbar .b i { display: block; height: 12px; border-radius: 6px; background: #ca3d1a; }
+#tab-stats .st-hbar b { text-align: end; }
+@media (max-width: 999px) {
+  #tab-stats .st-tiles, #tab-stats .st-lists, #tab-stats .st-lists.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tab-stats .st-two { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  #tab-stats .st-tile b { font-size: 21px; }
+  #tab-stats .st-lists, #tab-stats .st-lists.three { grid-template-columns: 1fr; }
+  #tab-stats .st-excel { margin-inline-start: 0; }
+}
+/* (A phone: everything to tap at least 44 px.) */
+@media (max-width: 999px) {
+  #tab-stats .na-chip, #tab-stats .st-excel, #tab-stats .st-back, #tab-stats button.st-li, #tab-stats .st-find, #tab-stats .st-tablebar select, #tab-stats .st-custom input { min-height: 44px; }
+  #tab-stats button.st-li { align-items: center; }
+  #tab-stats .st-table th button { min-height: 44px; }
+}

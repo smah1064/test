@@ -235,6 +235,7 @@
     if (window.AdminAccounts) AdminAccounts.reset();
     if (window.AdminProblems) AdminProblems.reset();
     if (window.AdminHouseJobs) AdminHouseJobs.reset();
+    if (window.AdminStats) AdminStats.reset();
     if (window.AdminGifts) AdminGifts.reset();
     cashPlacesList = null;
     for (const m of [window.AdminStaff, window.AdminApprovals, window.AdminActivity, window.AdminOrderFilters]) if (m) m.reset();
@@ -637,6 +638,7 @@
     $('tab-materials').hidden = tab !== 'materials';
     $('tab-problems').hidden = tab !== 'problems';
     $('tab-housejobs').hidden = tab !== 'housejobs';
+    $('tab-stats').hidden = tab !== 'stats';
     $('tab-customers').hidden = tab !== 'customers';
     $('tab-preview').hidden = tab !== 'preview';
     $('tab-rights').hidden = tab !== 'rights';
@@ -3099,6 +3101,7 @@
     }
     else if (tab === 'problems' && window.AdminProblems) await AdminProblems.show({ auto });
     else if (tab === 'housejobs' && window.AdminHouseJobs) await AdminHouseJobs.show({ auto });
+    else if (tab === 'stats' && window.AdminStats) await AdminStats.show({ auto });
     else if (tab === 'rights') await AdminRights.show({ auto });
     else if (tab === 'film') {
       const items = (await adminApi('/api/admin/dtf-items')).items;
@@ -3135,6 +3138,7 @@
     if ((tab === 'parties' || tab === 'cash' || tab === 'materials') && window.AdminFinance) AdminFinance.onLang(tab);
     if (tab === 'problems' && window.AdminProblems) AdminProblems.onLang();
     if (window.AdminHouseJobs) AdminHouseJobs.onLang(tab === 'housejobs');
+    if (window.AdminStats) AdminStats.onLang(tab === 'stats');
     if (tab === 'rights') AdminRights.onLang();
     else AdminRights.badge();
     if (tab === 'queue' && lastQueue) renderQueue(lastQueue);
@@ -4502,6 +4506,7 @@
   }
   // Customers' problem reports (Get help): its own file, the same dialogs and toasts.
   if (window.AdminHouseJobs) AdminHouseJobs.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), refresh: () => refresh() });
+  if (window.AdminStats) AdminStats.init({ api: adminApi, toast, can });
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)

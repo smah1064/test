@@ -45,6 +45,7 @@ const { FIELDS, langOf, format } = i18n;
 const roles = require('./roles');
 const { PROTECTED } = require('./owners');
 const plans = require('./plans');
+const stats = require('./stats');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
 const ai = require('./ai');
@@ -10342,6 +10343,52 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
     return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: d(req.query.from), to: d(req.query.to) });
   };
+  // ---------- «الإحصائيات» (Management's approved picture, 30 Nov): totals, four lists, every product, one product ----------
+  // Money from the Accounts report (the same as «الحسابات»), counts and problems from the orders. Amounts are hidden from
+  // people who don't see them (revenue, cost, profit, margin, avgOrder).
+  const statsPeriod = (req) => {
+    const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+    const from = d(req.query.from);
+    const to = d(req.query.to);
+    const live = store.listOrders().filter((o) => !o.cancelled);
+    const reportOf = (f, t) => accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: f, to: t });
+    return { from, to, live, report: reportOf(from, to), reportOf, orders: live.filter((o) => stats.within(finance.dayOf, o, from, to)) };
+  };
+  app.get('/api/admin/stats', requireAdmin, (req, res) => {
+    const p = statsPeriod(req);
+    const today = finToday();
+    // (The period to compare with: the page sends the like-for-like one, e.g. the same days of last month; else the
+    // same number of days just before.)
+    const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+    const prev = d(req.query.pfrom) && d(req.query.pto) ? { from: d(req.query.pfrom), to: d(req.query.pto) } : stats.previous(p.from, p.to);
+    const catalog = PRODUCTS.filter((x) => x.status !== 'removed').map((x) => ({ id: x.id, name: x.name, category: x.category }));
+    const products = stats.productsOf({ report: p.report, orders: p.orders, allOrders: p.live, catalog, dayOf: finance.dayOf, today });
+    res.json({
+      from: p.from, to: p.to, today,
+      totals: stats.totalsOf(p.report, p.orders),
+      ...(prev ? { previous: { ...prev, totals: stats.totalsOf(p.reportOf(prev.from, prev.to), p.live.filter((o) => stats.within(finance.dayOf, o, prev.from, prev.to))) } } : {}),
+      products,
+      lists: stats.listsOf(products, new Set(catalog.map((x) => x.id))),
+      reason: stats.topReason(p.orders),
+      categories: CATEGORIES.filter((c) => catalog.some((x) => x.category === c.id)).map((c) => ({ id: c.id, name: c.name })),
+      lowMargin: stats.LOW_MARGIN,
+    });
+  });
+  // The product table as a file for Excel (money columns only for people who see amounts).
+  app.get('/api/admin/stats.csv', requireAdmin, (req, res) => {
+    const p = statsPeriod(req);
+    const catalog = PRODUCTS.filter((x) => x.status !== 'removed').map((x) => ({ id: x.id, name: x.name }));
+    const products = stats.productsOf({ report: p.report, orders: p.orders, allOrders: p.live, catalog, dayOf: finance.dayOf, today: finToday() });
+    const lang = langOf(req);
+    const who = req.adminWho;
+    res.set('Content-Disposition', `attachment; filename="statistics-${p.from || 'start'}-to-${p.to || 'today'}.csv"`);
+    res.type('text/csv; charset=utf-8').send(stats.statsCsv(products, { lang, amounts: Boolean(who && who.perms.has('orders.amounts')), nameOf: (v) => (v && typeof v === 'object' ? v[lang] || v.en : v) }));
+  });
+  app.get('/api/admin/stats/products/:productId', requireAdmin, (req, res) => {
+    const p = statsPeriod(req);
+    const houseNames = new Map(houses().map((h) => [h.id, h.name]));
+    res.json(stats.productDetail({ productId: req.params.productId, report: p.report, orders: p.orders, allOrders: p.live, dayOf: finance.dayOf, today: finToday(), houseNames }));
+  });
   // (With the cash book's places: an expense can say where it was paid from, and comes off that place.)
   app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: accounting.EXPENSE_CATEGORIES, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
   app.get('/api/admin/accounts.csv', requireAdmin, (req, res) => {
