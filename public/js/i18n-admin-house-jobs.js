@@ -119,6 +119,7 @@ Object.assign(window.POD_STRINGS, {
   'hj.d.house': ['Printer or workshop', 'المطبعة أو الورشة'],
   'hj.d.due': ['Agreed day', 'المعاد المتفق عليه'],
   'hj.d.order': ['Order', 'طلب'],
+  'hj.d.sku': ['Code', 'الكود'],
   'hj.d.customer': ['Customer\'s day', 'معاد العميل'],
   'hj.d.sent': ['Sent', 'اتبعتت'],
   'hj.mustArrive': ['must reach the customer {day}', 'لازم يوصل {day}'],

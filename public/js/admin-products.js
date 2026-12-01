@@ -63,6 +63,7 @@
     waiting: [], // changes waiting for approval (Management: everyone's; a team member: their own)
     grp: 'basics', // the group of sections on screen in the edit page
     sent: new Set(), // sections whose change was sent for approval and waits
+    skuAll: null, // the product whose codes table was opened in full («اعرض الكل», #136)
   };
   const PAGE = 50;
   const pics = { designed: {}, lifestyle: {} };
@@ -88,6 +89,20 @@
   const isRtl = () => document.documentElement.dir === 'rtl';
   const back = () => (isRtl() ? '→' : '←');
   const fwd = () => (isRtl() ? '←' : '→');
+  const latinDigits = (s) => String(s || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  // ---------- Product codes (SKU, #136; Management's decision of 1 Dec 2026) ----------
+  // The product's number, then its colour's, then its size's («1001-02-02»); the colour or the size left out when the
+  // product has only one (src/sku.js codeOf, mirrored here). Latin digits, left to right, in a grey chip (.na-sku).
+  const skuChip = (code) => (code ? `<bdi class="na-sku" dir="ltr">${esc(code)}</bdi>` : '');
+  function skuCode(P, c, z) {
+    const s = P && P.sku;
+    if (!s) return '';
+    const parts = [String(s.n)];
+    if ((P.colors || []).length > 1 && c && s.colors && s.colors[c.id]) parts.push(s.colors[c.id]);
+    if ((P.sizes || []).length > 1 && z && s.sizes && s.sizes[z.id]) parts.push(s.sizes[z.id]);
+    return parts.join('-');
+  }
+  const SKU_SHOWN = 16; // the codes table's rows before «اعرض الكل»
   const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
   // A deleted added product stays in the server's list until it restarts (old orders), with no edit: leave it out.
   const products = () => (S.data ? S.data.products.filter((p) => p.builtIn || p.edit) : []);
@@ -456,7 +471,10 @@
   };
   const matchesQ = (p) => {
     const q = norm(S.q.trim());
-    return !q || [p.id, p.name.en, p.name.ar, p.base].some((v) => norm(v).includes(q));
+    // (Its product code too, #136: «1001», or a whole code «1001-02-02» finds its product.)
+    const code = /^(\d{4})(?:[-\s/]?\d{2}){0,2}$/.exec(latinDigits(q));
+    if (code && p.sku && String(p.sku.n) === code[1]) return true;
+    return !q || [p.id, p.name.en, p.name.ar, p.base, p.sku ? String(p.sku.n) : ''].some((v) => norm(v).includes(q));
   };
   const needOk = (p) => !S.need || needsOf(p).includes(S.need);
 
@@ -560,7 +578,7 @@
           <img src="${esc(picOf(p))}" alt="" loading="lazy">
         </button>
         <div class="pm-row-main">
-          <div class="pm-row-title"><strong>${esc(tr(p.name))}</strong></div>
+          <div class="pm-row-title"><strong>${esc(tr(p.name))}</strong>${p.sku ? skuChip(String(p.sku.n)) : ''}</div>
           <span class="pm-line2">${esc(line2)}</span>
         </div>
         <span class="pm-price">${esc(t('pm.priceFrom', { price: priceFrom(p) }))}</span>
@@ -1095,6 +1113,7 @@
     S.dirty.clear();
     S.sent.clear();
     S.grp = grp;
+    if (S.skuAll !== P.id) S.skuAll = null;
     S.resets.clear();
     S.previewHex = null;
     initModels(P, SECTIONS);
@@ -1198,7 +1217,8 @@
   const saveWord = () => t(sends() ? 'pm.send' : 'pm.save');
   const unsavedWord = () => t(sends() ? 'pm.unsent' : 'pm.unsaved');
 
-  function sec(name, title, help, body, { save = true, locked = false } = {}) {
+  // `after`: drawn under the body, outside the read-only fieldset (the codes table's «اعرض الكل» works for everyone).
+  function sec(name, title, help, body, { save = true, locked = false, after = '' } = {}) {
     const dirty = S.dirty.has(name);
     const sent = !dirty && S.sent.has(name);
     // Without catalog.edit the page is for looking: no Save, every box and button in the section off (the
@@ -1209,14 +1229,14 @@
     // (While something here is not saved, or waits for Management, the bar stays at the bottom of the screen.)
     return `<section class="card pm-sec${locked ? ' is-locked' : ''}" data-sec="${name}" data-in="${groupOf(name)}" id="pm-sec-${name}">
       <header class="pm-sec-head"><h3>${esc(title)}</h3>${help ? `<p class="muted small">${esc(help)}</p>` : ''}</header>
-      <div class="pm-sec-body">${looking ? `<fieldset class="pm-ro" disabled>${body}</fieldset>` : body}</div>
+      <div class="pm-sec-body">${looking ? `<fieldset class="pm-ro" disabled>${body}</fieldset>` : body}${after}</div>
       <p class="pm-err" role="alert" hidden></p>
       ${save ? `<div class="pm-sec-foot${dirty || sent ? ' is-on' : ''}"><span class="pm-dirty small${sent ? ' pm-waiting' : ''}" ${dirty || sent ? '' : 'hidden'}>${esc(sent ? t('ap.waitingHere') : unsavedWord())}</span>${sends() ? `<span class="pm-hint small">${esc(t('pm.sendHint'))}</span>` : ''}<button class="btn" type="button" data-pm-undo="${name}" ${dirty ? '' : 'hidden'}>${esc(t('pm.discard'))}</button><button class="btn btn-primary" type="button" data-pm-save="${name}" ${dirty ? '' : 'disabled'}>${esc(saveWord())}</button></div>` : ''}
     </section>`;
   }
 
   const SEC_RENDER = {
-    basics: (P) => sec('basics', t('pm.s.basics'), '', basicsBody(P)),
+    basics: (P) => sec('basics', t('pm.s.basics'), '', basicsBody(P), { after: skuCard(P) }),
     avail: (P) => sec('avail', t('pm.s.avail'), t('pm.s.availHelp'), availBody(P)),
     colors: (P) => sec('colors', t('pm.s.colors'), t('pm.s.colorsHelp'), colorsBody(P)),
     sizes: (P) => sec('sizes', t('pm.s.sizes'), t('pm.s.sizesHelp'), sizesBody(P)),
@@ -1525,6 +1545,30 @@
       ${fld('category', t('pm.category'), `<select id="${fieldId('category')}" name="category" ${rc ? 'disabled' : ''}>${S.data.categories.map((c) => `<option value="${esc(c.id)}" ${P.category === c.id ? 'selected' : ''}>${esc(tr(c.name))}</option>`).join('')}</select>`, rc ? `<span class="pm-chg">${esc(t('pm.willReset'))}</span>` : mark(e.category !== undefined, 'category'))}
     </div>
     <p class="pm-code">${esc(t('pm.codeLine'))} <bdi dir="ltr">${esc(P.id)}</bdi><span>${esc(t('pm.codeNote'))}</span></p>`;
+  }
+  /**
+   * «أكواد المنتج (SKU)» (#136, the approved mock-up): the product's number and the rule, and the code of every colour ×
+   * size in the product's order; past 16 rows the rest wait behind «اعرض الكل (٤٢)».
+   */
+  function skuCard(P) {
+    if (!P || !P.sku) return '';
+    const colors = (P.colors || []).length ? P.colors : [null];
+    const sizes = (P.sizes || []).length ? P.sizes : [null];
+    const rows = colors.flatMap((c) => sizes.map((z) => [c, z]));
+    const manyC = (P.colors || []).length > 1;
+    const manyS = (P.sizes || []).length > 1;
+    const rule = t(manyC && manyS ? 'pm.sku.ruleBoth' : manyC ? 'pm.sku.ruleColour' : manyS ? 'pm.sku.ruleSize' : 'pm.sku.ruleNone');
+    const all = S.skuAll === P.id || rows.length <= SKU_SHOWN;
+    const tr1 = ([c, z], i) => `<tr data-pm-sku-row${!all && i >= SKU_SHOWN ? ' hidden' : ''}><td>${skuChip(skuCode(P, c, z))}</td><td>${c ? esc(tr(c.name)) : '—'}</td><td>${z ? `<bdi>${esc(tr(z.label))}</bdi>` : '—'}</td></tr>`;
+    return `<div class="pm-sku" id="pm-sku">
+      <h4>${esc(t('pm.sku.title'))}</h4>
+      <p class="muted small">${esc(t('pm.sku.lead'))} ${skuChip(String(P.sku.n))}${esc(rule)}${esc(t('pm.sku.where'))}</p>
+      <div class="pm-sku-wrap"><table class="pm-sku-tbl">
+        <thead><tr><th scope="col">${esc(t('pm.sku.code'))}</th><th scope="col">${esc(t('pm.f.colour'))}</th><th scope="col">${esc(t('pm.sku.size'))}</th></tr></thead>
+        <tbody>${rows.map(tr1).join('')}</tbody>
+      </table></div>
+      ${all ? '' : `<button type="button" class="btn btn-sm pm-sku-all" data-pm-act="sku-all" aria-controls="pm-sku">${esc(t('pm.sku.all', { n: POD.num(rows.length) }))}</button>`}
+    </div>`;
   }
   /**
    * A name or description { en, ar } to save: the language(s) changed here (compared with what the section showed,
@@ -2716,6 +2760,17 @@
         setDirty('avail');
         return syncVariant();
       case 'undo-all': return undoAll();
+      case 'sku-all': {
+        // (Opened in place: the basics typed and not saved stay as they are.)
+        S.skuAll = S.P && S.P.id;
+        const box = document.getElementById('pm-sku');
+        if (!box) return undefined;
+        box.querySelectorAll('[data-pm-sku-row][hidden]').forEach((r) => { r.hidden = false; });
+        const first = box.querySelectorAll('[data-pm-sku-row]')[SKU_SHOWN];
+        a.remove();
+        if (first) { const f = first.querySelector('.na-sku'); if (f) { f.tabIndex = -1; f.focus({ preventScroll: true }); } }
+        return undefined;
+      }
       default: return undefined;
     }
   }

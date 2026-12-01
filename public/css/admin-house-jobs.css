@@ -63,6 +63,9 @@
 #tab-housejobs .hj-name:hover { text-decoration: underline; }
 #tab-housejobs .hj-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 #tab-housejobs .hj-ord { color: var(--ink-2); font-size: 12.5px; overflow-wrap: anywhere; }
+/* the item's product codes (#136): small grey chips under its name, as in the job's panel */
+.hj-skus { display: flex; flex-wrap: wrap; gap: 3px 4px; margin: 2px 0 1px; min-width: 0; }
+#hj-panel .hj-skus { margin: 0; }
 #tab-housejobs .hj-step { display: grid; justify-items: start; gap: 5px; }
 #tab-housejobs .hj-step .hj-tag { max-width: 100%; white-space: normal; line-height: 1.4; overflow-wrap: anywhere; }
 /* the customer's day at risk: under the agreed day, in red */

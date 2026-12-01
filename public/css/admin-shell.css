@@ -243,3 +243,8 @@ body.na #tab-materials .na-list > .na-row:nth-child(even of .na-row):not(.is-ope
 .na-me > span:not(.na-avatar) { min-width: 0; flex: 1 1 auto; }
 .na-me small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .na-me-menu > summary { max-width: 100%; }
+
+/* ---------- Product codes (SKU, #136; the approved mock-up): one small grey chip wherever a code is shown ----------
+   Latin digits, left to right, kept in their own direction inside Arabic text (products, the printers' board, search). */
+.na-sku { display: inline-block; font: 600 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; direction: ltr; unicode-bidi: isolate; background: #eef1f6; color: #2b3140; border-radius: 6px; padding: 1px 7px; white-space: nowrap; vertical-align: baseline; }
+.na-res .na-sku { flex: none; }
