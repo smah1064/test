@@ -73,9 +73,32 @@ window.AdminCustomers = (() => {
   }
   /** Nobody proved this mobile is theirs yet (no code sent): said wherever the credit is, which follows the number (#98). */
   const unconfirmedTag = (c) => (c && c.phone && c.phoneConfirmed === false ? ` <span class="na-tag amber" data-cu-unconfirmed>${esc(t('cu.phoneUnconfirmed'))}</span>` : '');
+  const walletLines = (w) => (w.entries.length ? `<ul>${w.entries.map((e) => `<li><b class="cu-amt">${e.amount < 0 ? '−' : '+'} ${esc(P().money(Math.abs(e.amount)))}</b><span class="cu-why">${why(e)}</span><span class="cu-day">${esc(shortDay(e.at))}</span></li>`).join('')}</ul>` : '');
   function walletBox(w, c) {
     if (!w || !Array.isArray(w.entries)) return '';
-    return `<div class="cu-wallet" data-cu-wallet><b class="cu-wallet-h">${esc(t('cu.wallet', { amount: P().money(w.balance || 0) }))}${unconfirmedTag(c)}</b>${w.entries.length ? `<ul>${w.entries.map((e) => `<li><b class="cu-amt">${e.amount < 0 ? '−' : '+'} ${esc(P().money(Math.abs(e.amount)))}</b><span class="cu-why">${why(e)}</span><span class="cu-day">${esc(shortDay(e.at))}</span></li>`).join('')}</ul>` : ''}</div>`;
+    return `<div class="cu-wallet" data-cu-wallet><b class="cu-wallet-h">${esc(t('cu.wallet', { amount: P().money(w.balance || 0) }))}${unconfirmedTag(c)}</b>${walletLines(w)}</div>`;
+  }
+  /** The number's credit goes in the yellow box (not the account's own) while the mobile isn't confirmed. #57 */
+  const creditApart = (c) => Boolean(c.samePhone && c.phone && c.phoneConfirmed === false && c.wallet && Array.isArray(c.wallet.entries));
+  /**
+   * Guest orders with the same mobile, nobody having proved the number is this account's (no SMS code yet): a yellow
+   * box apart, never counted as the account's own (#57, Management's OK of 1 Dec 2026 from the picture):
+   * «بنفس رقم الموبايل، ومش متأكدين إنه صاحب الحساب», «١ طلب كضيف (POD-1002، ١٬٠٢٥ ج.م.)، رصيد ١٢٠ ج.م.» (amounts
+   * only for people who see money) and what to check before giving details or using the credit.
+   */
+  function samePhoneBox(c) {
+    const s = c.samePhone;
+    if (!s || !(Number(s.orders) > 0)) return '';
+    const P_ = P();
+    const inside = [(s.numbers || []).map((n) => `<bdi dir="ltr" class="cu-ord">${esc(n)}</bdi>`).join(esc(SEP())) + (Number(s.orders) > (s.numbers || []).length ? '…' : ''), isAmount(s.spent) ? esc(P_.money(s.spent)) : ''].filter(Boolean).join(esc(SEP()));
+    const credit = creditApart(c);
+    const line = [`${esc(P_.plural('cu.same.orders', Number(s.orders)))}${inside ? ` (${inside})` : ''}`, credit ? esc(t('cu.same.credit', { amount: P_.money(c.wallet.balance || 0) })) : ''].filter(Boolean).join(esc(SEP()));
+    return `<div class="na-note warn cu-same" data-cu-same>
+      <span class="na-tag amber cu-same-tag"${credit ? ' data-cu-unconfirmed' : ''}>${esc(t('cu.same.tag'))}</span>
+      <p class="cu-same-line">${line}</p>
+      <p class="cu-same-check">${esc(t('cu.same.check'))}</p>
+      ${credit ? `<div class="cu-wallet in-same" data-cu-wallet>${walletLines(c.wallet)}</div>` : ''}
+    </div>`;
   }
   function linkBox(c) {
     const link = resetLinks.get(c.id);
@@ -93,8 +116,9 @@ window.AdminCustomers = (() => {
       + (c.hasPassword === false && !linked.google && !linked.facebook ? `<span class="na-tag amber">${esc(t('cu.noPassword'))}</span>` : '');
     const contact = [c.phone ? `<bdi dir="ltr">${esc(c.phone)}</bdi>` : '', c.email ? `<bdi dir="ltr">${esc(c.email)}</bdi>` : ''].filter(Boolean).join(esc(SEP())) || '—';
     const orders = Number(c.orders) || 0;
+    // (With guest orders on the same mobile, the count says it is the account's own: #57.)
     const facts = [
-      orders ? esc(P_.plural('cu.orderCount', orders)) : esc(t('cu.noOrders')),
+      c.samePhone ? esc(t('cu.ownOrders', { n: P_.num(orders) })) : orders ? esc(P_.plural('cu.orderCount', orders)) : esc(t('cu.noOrders')),
       orders && isAmount(c.spent) ? esc(P_.money(c.spent)) : '',
       c.lastOrder ? esc(t('cu.last', { date: shortDay(c.lastOrder) })) : '',
       c.gifts ? `<span class="pill gift-tag" data-cu-gifts>${esc(P_.plural('cu.gifts', c.gifts))}</span>` : '',
@@ -113,7 +137,8 @@ window.AdminCustomers = (() => {
         <div class="cu-name"><b dir="auto">${esc(c.name)}</b>${tags}</div>
         <small>${contact}</small>
         <small>${facts}${since}</small>
-        ${walletBox(c.wallet, c)}
+        ${samePhoneBox(c)}
+        ${creditApart(c) ? '' : walletBox(c.wallet, c)}
         ${linkBox(c)}
       </div>
       ${acts ? `<div class="na-acts">${acts}</div>` : ''}

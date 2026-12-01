@@ -157,3 +157,92 @@ test('the words of the two screens: both languages, «الإدارة», no «م�
   for (const m of HTML.matchAll(/data-i18n(?:-placeholder|-aria)?="((?:cp|cu)\.[\w.]+)"/g)) used.add(m[1]);
   for (const k of used) assert.ok(S[k], `missing ${k}`);
 });
+
+// ---- GET /api/admin/customers: guest orders with the account's mobile apart (#57, Management's decision of 1 Dec) ----
+test('customers: a guest order with an account\'s mobile is under samePhone (not its orders); a signed-in order is its own; no amounts for a role without money', async () => {
+  const os = require('os');
+  const sharp = require('sharp');
+  const { createApp } = require('../src/app');
+  const OPEN = { max: 1e6, ms: 1000 };
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-cu57-'));
+  const app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false, prepayOnly: true });
+  const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (url, body, headers = {}) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const admin = (tok, method, url, body) => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const cookieOf = (r) => r.headers.getSetCookie().map((x) => x.split(';')[0]).find((x) => x.startsWith('pod_c='));
+  try {
+    const owner = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
+    assert.strictEqual((await admin(owner, 'PUT', '/api/admin/pay-settings', { wallet: '01012345678', instapay: 'shop@instapay', holdHours: 24 })).status, 200);
+    const st = await (await admin(owner, 'POST', '/api/admin/staff', { name: 'Karim', username: 'karim', roles: ['operations'] })).json();
+    assert.strictEqual((await post('/api/admin/setup', { token: new URL(st.setupLink, base).searchParams.get('setup'), password: 'karim-long-password-1' })).status, 200);
+    const ops = (await (await post('/api/admin/login', { username: 'karim', password: 'karim-long-password-1' })).json()).token;
+    const design = async (cookie) => {
+      const c = await (await post('/api/designs', { productId: 'tote', color: 'natural', size: 'one', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi' }] } } } }, cookie ? { Cookie: cookie } : {})).json();
+      for (const f of c.files) {
+        const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: '#ffffff' } }).png().toBuffer();
+        await fetch(`${base}/api/designs/${c.id}/files/${f}`, { method: 'PUT', headers: { 'x-upload-token': c.uploadToken }, body: f.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : f.includes('print') ? await png(1200, 1200) : await png(60, 60) });
+      }
+      await fetch(`${base}/api/designs/${c.id}/complete`, { method: 'POST', headers: { 'x-upload-token': c.uploadToken } });
+      return c.id;
+    };
+    const order = async (phone, cookie) => {
+      const ids = [await design(cookie)];
+      const q = await (await post('/api/cart/quote', { designIds: ids })).json();
+      const r = await post('/api/orders', { customer: { name: 'Someone', phone, governorate: 'cairo', city: 'X', address: '1 Street' }, designIds: ids, expectedTotal: q.total, payWith: 'transfer' }, cookie ? { Cookie: cookie } : {});
+      assert.strictEqual(r.status, 201, await r.clone().text());
+      return r.json();
+    };
+    const list = async (tok, q) => {
+      const r = await admin(tok, 'GET', `/api/admin/customers?q=${encodeURIComponent(q)}`);
+      assert.strictEqual(r.status, 200, await r.clone().text());
+      return (await r.json()).customers;
+    };
+    // An account made with someone else's mobile; that someone ordered as a guest.
+    const su = await post('/api/account/signup', { name: 'Stranger', phone: '01002223344', password: 'a-long-password-1' });
+    assert.strictEqual(su.status, 201, await su.clone().text());
+    const guest = await order('01002223344');
+    let [c] = await list(owner, 'Stranger');
+    assert.strictEqual(c.orders, 0, 'the guest order is not the account\'s own');
+    assert.strictEqual(c.spent, 0);
+    assert.strictEqual(c.lastOrder, null);
+    assert.strictEqual(c.phoneConfirmed, false);
+    assert.deepStrictEqual(Object.keys(c.samePhone).sort(), ['lastOrder', 'numbers', 'orders', 'spent']);
+    assert.strictEqual(c.samePhone.orders, 1);
+    assert.deepStrictEqual(c.samePhone.numbers, [guest.number]);
+    assert.strictEqual(c.samePhone.spent, guest.total);
+    // Signed in: the account's own order; the guest one stays apart.
+    const mine = await order('01002223344', cookieOf(su));
+    [c] = await list(owner, '01002223344');
+    assert.strictEqual(c.orders, 1);
+    assert.strictEqual(c.spent, mine.total);
+    assert.strictEqual(c.samePhone.orders, 1);
+    assert.deepStrictEqual(c.samePhone.numbers, [guest.number]);
+    // Operations sees no money: no amount inside samePhone either.
+    const [o] = await list(ops, 'Stranger');
+    assert.ok(!('spent' in o) && !('wallet' in o), JSON.stringify(o));
+    assert.deepStrictEqual(Object.keys(o.samePhone).sort(), ['lastOrder', 'numbers', 'orders']);
+    assert.deepStrictEqual(o.samePhone.numbers, [guest.number]);
+    // Only its own orders: no samePhone at all.
+    const own = await post('/api/account/signup', { name: 'Owna', phone: '01005556677', password: 'a-long-password-1' });
+    await order('01005556677', cookieOf(own));
+    const [w] = await list(owner, 'Owna');
+    assert.strictEqual(w.orders, 1);
+    assert.ok(!('samePhone' in w));
+  } finally {
+    server.close();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('the yellow box\'s words (#57): both languages, as in the approved picture', () => {
+  const ar = (k) => S[k][1];
+  assert.strictEqual(ar('cu.same.tag'), 'بنفس رقم الموبايل، ومش متأكدين إنه صاحب الحساب');
+  assert.strictEqual(ar('cu.same.check'), 'اتأكد إن اللي بيكلمك هو صاحب الرقم قبل ما تدي أي تفاصيل أو تستخدم الرصيد.');
+  assert.strictEqual(S['cu.same.check'][0], 'Check the caller owns this number before giving details or using the credit.');
+  assert.strictEqual(S['cu.same.tag'][0], 'Same mobile number, not confirmed as this account\'s');
+  assert.strictEqual(ar('cu.ownOrders'), 'طلبات من الحساب نفسه: {n}');
+  const src = read('js/admin-customers.js');
+  assert.match(src, /class="na-note warn cu-same"/, 'the dashboard\'s own yellow note');
+  assert.match(src, /creditApart\(c\) \? '' : walletBox\(c\.wallet, c\)/, 'the credit in the yellow box while the number is not confirmed');
+});

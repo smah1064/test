@@ -691,6 +691,12 @@ window.POD_STRINGS = {
   'cu.gifts.one': ['1 gift from us', 'هدية واحدة مننا'], 'cu.gifts.two': ['2 gifts from us', 'هديتين مننا'], 'cu.gifts.few': ['{n} gifts from us', '{n} هدايا مننا'], 'cu.gifts.many': ['{n} gifts from us', '{n} هدية مننا'],
   'cu.orderCount.one': ['1 order', 'طلب واحد'], 'cu.orderCount.two': ['2 orders', 'طلبين'], 'cu.orderCount.few': ['{n} orders', '{n} طلبات'], 'cu.orderCount.many': ['{n} orders', '{n} طلب'],
   'cu.noOrders': ['No orders yet', 'لسه ما طلبش'],
+  // Guest orders with the same mobile, the number not confirmed as this account's (#57, Management's OK of 1 Dec 2026).
+  'cu.ownOrders': ['Orders from this account itself: {n}', 'طلبات من الحساب نفسه: {n}'],
+  'cu.same.tag': ['Same mobile number, not confirmed as this account\'s', 'بنفس رقم الموبايل، ومش متأكدين إنه صاحب الحساب'],
+  'cu.same.orders.one': ['{n} guest order', '{n} طلب كضيف'], 'cu.same.orders.two': ['{n} guest orders', 'طلبين كضيف'], 'cu.same.orders.few': ['{n} guest orders', '{n} طلبات كضيف'], 'cu.same.orders.many': ['{n} guest orders', '{n} طلب كضيف'],
+  'cu.same.credit': ['credit {amount}', 'رصيد {amount}'],
+  'cu.same.check': ['Check the caller owns this number before giving details or using the credit.', 'اتأكد إن اللي بيكلمك هو صاحب الرقم قبل ما تدي أي تفاصيل أو تستخدم الرصيد.'],
   'cu.last': ['last order {date}', 'آخر طلب {date}'],
   'cu.noPassword': ['No password', 'من غير كلمة مرور'],
   'cu.resetBtn': ['Password reset link', 'رابط تغيير كلمة المرور'],

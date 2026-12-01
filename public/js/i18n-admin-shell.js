@@ -94,6 +94,8 @@ Object.assign(window.POD_STRINGS, {
   'sh.found.orderCount.two': ['2 orders', 'طلبين'],
   'sh.found.orderCount.few': ['{n} orders', '{n} طلبات'],
   'sh.found.orderCount.many': ['{n} orders', '{n} طلب'],
+  // Guest orders with the account's mobile, not confirmed as theirs (#57): apart from its own.
+  'sh.found.samePhone': ['+{n} with the same mobile', '+{n} بنفس رقم الموبايل'],
   'sh.found.allOrders': ['See every order for "{q}"', 'شوف كل الطلبات لـ«{q}»'],
 
   // ---------- Today ----------
