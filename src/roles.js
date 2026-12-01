@@ -23,13 +23,17 @@ const PERMS = [
   'payables', 'cash', 'stock',
   // «التسويق» (Management's decision 4, 1 Dec 2026, #139): visitors, sources, campaigns and sales per channel.
   'marketing.view',
+  // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142, §7): the books to read; receipts, cheques and photos; reviewing
+  // the sub-boxes; payroll (Management only); the books' setup (Management only).
+  'books.view', 'books.edit', 'boxes.review', 'payroll', 'books.setup',
 ];
 const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing'];
 const ROLE_PERMS = {
   owner: PERMS,
   // (Customer accounts and their credit, to read: owner's decision 6, 29 Nov 2026, #67. Adding or correcting credit and
   // the password link stay Management's.)
-  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view'],
+  // (acct: and the books, to read and to record receipts and cheques: never payroll, the sub-boxes' review or the setup. #142)
+  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view', 'books.view', 'books.edit'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
   operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
@@ -294,6 +298,21 @@ const ROUTES = {
   'GET /api/admin/marketing.csv': { perm: 'marketing.view' },
   'GET /api/admin/marketing/settings': { perm: 'marketing.view' },
   'PUT /api/admin/marketing/settings': { perm: 'owner-only', limit: '1kb', label: L('Marketing tools (Google Analytics)', 'أدوات التسويق (جوجل أناليتكس)') },
+  // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142; src/acct-routes.js). Stage 1: the books, reports, setup.
+  'GET /api/admin/books/home': { perm: 'books.view' },
+  'GET /api/admin/books/report': { perm: 'books.view' },
+  'GET /api/admin/books/lines': { perm: 'books.view' },
+  'GET /api/admin/books/accounts': { perm: 'books.view' },
+  'GET /api/admin/books/excel': { perm: 'books.view' },
+  'GET /api/admin/books/setup': { perm: 'books.setup' },
+  'PUT /api/admin/books/opening': { perm: 'books.setup', limit: '16kb', label: L('Books: start date and opening balances', 'الدفاتر: يوم البداية وأرصدة البداية') },
+  'PUT /api/admin/books/categories': { perm: 'books.setup', limit: '16kb', label: L('Books: expense categories', 'الدفاتر: بنود المصروفات') },
+  'PUT /api/admin/books/lock': { perm: 'books.setup', limit: '1kb', label: L('Books: month lock', 'الدفاتر: قفل الشهور') },
+  'POST /api/admin/books/manual': { perm: 'books.setup', limit: '8kb', label: L('Books: manual entry', 'الدفاتر: قيد يدوي') },
+  'DELETE /api/admin/books/manual/:id': { perm: 'books.setup', label: L('Books: cancelled a manual entry', 'الدفاتر: لغى قيد يدوي') },
+  'POST /api/admin/books/monthly/:id/confirm': { perm: 'expenses.edit', approve: true, limit: '2kb', label: L('Confirmed a monthly expense', 'أكّد مصروف شهري') },
+  'POST /api/admin/books/monthly/:id/skip': { perm: 'books.setup', limit: '1kb', label: L('Skipped a monthly expense', 'فوّت مصروف شهري') },
+  'POST /api/admin/expenses/:id/paid': { perm: 'expenses.edit', approve: true, limit: '1kb', label: L('An expense paid', 'مصروف اتدفع') },
 };
 const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : method} ${routePath}`] || { perm: 'owner-only' };
 

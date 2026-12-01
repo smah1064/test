@@ -1,0 +1,181 @@
+# «الدفاتر» The books: decisions and their reasons
+
+Every decision about how the books are built, numbered. Each one says when, who decided, the question, the options
+considered, the choice, the reason, and what it costs or rules out. Management's decisions are on issue #142 (read
+all its comments); the plan is `README.md`; the code is explained in `how-it-works.md`.
+
+A decision that changes gets a **new** entry that names the one it replaces ("Replaces D-n"); the old entry stays,
+marked "Replaced by D-m". Nothing here is ever erased.
+
+---
+
+## Management's decisions (the plan's big choices)
+
+### D-1. The books are worked out from the records, not typed
+- **Date / who:** 1 Dec 2026, Management (#142, answer 1), drawn up by the main chat (plan §2).
+- **Question:** Does the team type journal entries (debit / credit), or does the system make them?
+- **Options:** (a) a separate journal the team types; (b) entries made and stored when each record is saved;
+  (c) entries worked out from the records every time they are read.
+- **Choice:** (c). `src/ledger.js` turns the shop's records into entries on every read (cached until the data
+  file changes). Only what has no other home is stored: the opening balances, a manual entry, the year close.
+- **Reason:** nobody types debit or credit (Management's words: "the system makes the entries itself"); the books
+  can never drift from the screens, because an edited or voided record changes its entry on the next read; every
+  line keeps a link to its source record, so every number opens down to its receipt.
+- **Cost:** the rules run again after every change to the data file. They are kept fast (a test: a year of 5,000
+  orders reports in under a second) and cached by the file's stamp. A rule changed in the code changes past
+  entries too; the month lock (D-3) and the year close keep closed periods from moving unnoticed.
+
+### D-2. Void, never delete
+- **Date / who:** 1 Dec 2026, plan §5.2 (Management approved the plan).
+- **Question:** What happens when a money record (an expense, a payment to a supplier, a return, a cash
+  movement) is taken back?
+- **Options:** (a) delete it (what the screens did before); (b) mark it `void` and keep it.
+- **Choice:** (b): `void: { at, by, byName, why? }`, as bills already had. Lists hide voided records; the books
+  skip them; a receipt keeps its number and shows «ملغي».
+- **Reason:** a receipt number is never reused and the history of money is never lost; the activity log and the
+  books can always explain what happened.
+- **Cost:** every place that reads these lists must skip `void` ones (done in `src/finance.js`,
+  `src/accounting.js`, `src/ledger.js` and the limit checks in `src/app.js`).
+
+### D-3. The month lock
+- **Date / who:** 1 Dec 2026, plan §2.
+- **Question:** How do the worked-out books stay stable once a month has been handed to the accountant?
+- **Choice:** Management closes months in «إعداد الدفاتر» (`books.closedThrough: 'YYYY-MM'`). The server refuses
+  any money record dated in a closed month (new, changed or voided) with `409 monthClosed`, until Management
+  reopens it.
+- **Reason:** D-1 means an old record changed would change old reports; the lock makes that impossible by mistake.
+- **Cost:** a late bill for a closed month needs Management to reopen the month (or to date it in an open one).
+
+### D-4. Two views of profit, both kept
+- **Date / who:** 1 Dec 2026, plan §2.
+- **Choice:** today's «الأرباح والطلبات» (by order date, costs per product) stays as it is; the books follow
+  accounting rules (a sale counts when the order ships, costs when they happen). The reports say so in one line.
+- **Reason:** Management uses the quick view daily; the accountant needs the rule-based one. Neither replaces the
+  other.
+
+### D-5. Prepayment only
+- **Date / who:** 1 Dec 2026, owner's standing rule (CLAUDE.md).
+- **Choice:** nothing in the books depends on cash on delivery. Old `cod` orders predate 1 Dec; one marked paid
+  after the start date would post to the cash box like a transfer (plan §4), but none is expected.
+
+### D-6. A books start date and opening balances, set by Management later
+- **Date / who:** 1 Dec 2026, Management (#142, "last four answers", 4).
+- **Choice:** only records dated on or after `books.startDate` make entries; everything before is summed up by the
+  opening balances, entered once in «إعداد الدفاتر». Until a start date is set, the books' screens show «حدد تاريخ
+  بداية الدفاتر» and the reports stay empty.
+
+### D-7. Who sees what
+- **Date / who:** 1 Dec 2026, Management (#142; plan §7).
+- **Choice:** new permissions `books.view`, `books.edit` (Management and Finance), `boxes.review`, `payroll`,
+  `books.setup` (Management only). Finance never sees a person's pay: salaries are one line per month for anyone
+  without `payroll`, in every screen, answer and Excel. Operations sees no amounts.
+
+---
+
+## Decisions made while building (this chat)
+
+### D-8. Records dated before the start date
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1).
+- **Question:** What happens to an order paid before the start date and shipped after it? To stock bought before?
+- **Options:** (a) leave every record of an "old" order out of the books, whatever its date; (b) every event
+  counts by its own date, and the opening balance holds what the earlier events left.
+- **Choice:** (b). Each event (a payment, a refund, a shipment, a stock movement…) counts by its own Cairo day.
+  Events before the start date make no entries; for the four accounts the system keeps by itself (materials stock
+  1300, customers' advance payments 2300, wallet credit 2310, refunds due 2320) the opening amount is worked out
+  from those earlier events and shown greyed in «إعداد الدفاتر», the way the picture shows the stock. Everything
+  else (cash per place, machines, owed to us, owed to suppliers and printers & workshops, the partners' capital)
+  is typed.
+- **Reason:** money is real: a transfer that arrives after the start date must be in the cash place, and an order
+  shipped after it is a sale of that period. With (a) the cash in the books would differ from the cash book, and
+  the always-balanced cross-checks (place = cash book, 2310 = wallets, 1300 = stock) would not hold. Orders
+  shipped before the start date are not sales in the books, as Management said.
+- **Cost:** an order placed before the start date and shipped after it counts as a sale after it. With
+  «ابدأ الدفاتر من جديد» before launch, only test orders are in that position.
+
+### D-9. The courier's cost is counted once
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1).
+- **Question:** The plan counts the courier's cost when an order ships (Dr 5300 / Cr 2500), and also lists expenses
+  of the category «شحن» under 5300. Both together count the same courier twice.
+- **Options:** (a) both, as written; (b) only the expenses; (c) the cost at shipping, and an expense «شحن» is the
+  courier being paid (it settles 2500).
+- **Choice:** (c). An expense of a category whose account is 5300 posts Dr 2500 / Cr the place.
+- **Reason:** the owner complained on 29 Nov that the courier's invoice paid as "shipping" was counted twice in
+  «الأرباح والطلبات»; that screen now leaves those expenses out of the profit. The books do the same, and every
+  order carries its courier cost at shipping (its `actualShipping`, else the usual cost).
+- **Cost:** if the courier's real invoices differ from the costs at shipping, 2500 shows the difference; the
+  accountant settles it with a manual entry.
+
+### D-10. A capital deposit or drawing with no partner
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1).
+- **Question:** Capital and drawings now name the partner (`partnerId`, plan §5.4). What about the ones recorded
+  before that field existed?
+- **Choice:** shared 50 / 50 between Ezzat and Sherif (their agreed shares), and flagged `noPartner` in the ledger.
+- **Reason:** the shares are 50 / 50 (#142, answer 9); nothing else is known about them.
+
+### D-11. A first count of a place after the start date
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1).
+- **Question:** The cash book treats a place's first count as its starting amount. The plan says it posts nothing
+  once the books have opening balances. What if a place is counted for the first time after the start date (a
+  new place)?
+- **Choice:** it posts like any count: money found is other income (4500), money short is a cash difference
+  (6995), flagged «أول جرد». Before the start date it posts nothing (the opening balance covers it).
+- **Reason:** the place's balance in the books must stay equal to the cash book's (the cross-check); the flag
+  tells the accountant to move it to capital with a manual entry if that is what it was.
+
+### D-12. An order shipped with less money held than its total
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1).
+- **Question:** At shipping the plan takes the order's total out of 2300. What if part of the money was already
+  given back before shipping, or the order was not fully paid?
+- **Choice:** the shipment takes what the order holds in 2300 (up to its total). The rest is a refund before
+  shipping (4400) up to what was refunded, and anything still missing is owed to us (1350, named with the order).
+- **Reason:** 2300 stays the real money held for each order, never negative; the difference is explained.
+
+### D-13. A cancelled order's money still to give back
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1), following plan §4.
+- **Choice:** at the cancel, whatever the order still holds in 2300 (after its credit went back to the wallet,
+  which is written a moment later and is applied first) moves to 2320 «مبالغ مستحقة للعملاء». Later refunds
+  take from 2320.
+- **Reason:** what the customer paid in money stays visible until it is refunded (as «لسه هيترجع» in today's
+  screen), and credit that went back to the wallet is not counted twice.
+
+### D-14. Account codes for places and boxes follow their order
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1), from plan §3.
+- **Choice:** the cash places are 1101, 1102… in the order of `finance.placesOf` (archived places keep their slot);
+  sub-boxes are 1150, 1151… in the order of `db.boxes`. Typed lines (opening, manual) store the code.
+- **Reason:** places and boxes are archived, never removed, so the order and the codes stay put.
+- **Cost:** reordering the places in «الخزنة والبنوك» would renumber them; the screen there never reorders
+  (new places are added at the end).
+
+### D-15. Expense categories as data, today's ids kept
+- **Date / who:** 1 Dec 2026, plan §3.
+- **Choice:** `db.expenseCategories [{ id, code, name { en, ar }, archived?, monthly? }]`. Until Management saves
+  the list, the default (today's ids `materials printing shipping marketing rent salaries equipment other`
+  plus the picture's `utilities bankFees government transport hospitality packaging`) is used. A new category
+  gets the next free 69xx code and the id `c<code>`. A category is archived, never removed (old expenses keep it).
+- **Names:** the picture's words: إيجار، كهربا ومية ونت، مرتبات، إعلانات، شحن، تغليف، أجهزة وصيانة، مصاريف بنك
+  ودفع، حكومة، مواصلات، ضيافة، خامات، طباعة، أخرى.
+
+### D-16. Monthly expenses are proposed, then confirmed
+- **Date / who:** 1 Dec 2026, Management (#142, answer 8) and plan §6.
+- **Choice:** a category may carry `monthly: { amount, day (1–28), placeId?, rough? }`. Each month, from its day,
+  «مستني منك» shows it with «أكّد» (it becomes an ordinary expense, the amount can be changed) or «فوّت»; seven
+  days before, it shows as coming. What was done is kept in `db.monthlyDue`. The last three months are shown.
+- **Reason:** "recurring expenses are recorded each month and confirmed": nothing counts until a person says so.
+- **Why days 1–28:** every month has them.
+
+### D-17. Rounding
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1).
+- **Choice:** every line is rounded to piastres (2 decimals) when an entry is made, and an entry whose two sides
+  differ by more than half a piastre is a programming error (it throws). A 50 / 50 split gives the first partner
+  the amount rounded down and the second the rest, so they add up exactly.
+
+### D-18. The opening must balance before it is saved
+- **Date / who:** 1 Dec 2026, plan §4 (opening balances).
+- **Choice:** the server refuses an unbalanced opening (`409 openingUnbalanced` with the difference). The partners'
+  capital is normally what makes it balance (what we have − what we owe).
+
+### D-19. Salaries are redacted on the server, not hidden on the screen
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1), for D-7.
+- **Choice:** for anyone without `payroll`, the server answers with the salaries' lines (6300, 2400 and the payroll
+  records) folded into one line per month, with no name: `ledger.redactBooks` and `accountLedger(…, { redact })`.
+- **Reason:** what the browser never receives cannot leak (a test scans every answer for the employees' names).

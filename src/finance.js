@@ -114,7 +114,11 @@ function cleanBill(body, { materials = [] } = {}) {
     if (price === undefined) return { error: 'badAmount' };
     // (A line for a material is in the material's own unit: it comes into stock as typed, so "2 cartons" of a material
     // counted in pieces would be 2 pieces. Review, 29 Nov.)
-    lines.push({ ...(mat ? { materialId: mat.id } : {}), text: what, qty, unit: mat ? mat.unit : text(l.unit, 20), price, total: round2(qty * price) });
+    // (acct: a line with no material may name the account it goes to in the books, e.g. 6500 for a repair; the
+    // default is materials used, 5100. Accounting plan §5.5.)
+    const account = !mat && l.account != null && l.account !== '' ? String(l.account) : null;
+    if (account && !/^(1500|5[1-5]00|6\d{3})$/.test(account)) return { error: 'badAccount' };
+    lines.push({ ...(mat ? { materialId: mat.id } : {}), text: what, qty, unit: mat ? mat.unit : text(l.unit, 20), price, total: round2(qty * price), ...(account ? { account } : {}) });
   }
   const total = round2(lines.reduce((n, l) => n + l.total, 0));
   if (!(total > 0)) return { error: 'badAmount' };
@@ -153,8 +157,9 @@ function entriesOf(db, partyId) {
   const out = [];
   for (const b of db.bills || []) if (b.partyId === partyId && !b.void) out.push({ id: b.id, kind: 'bill', date: b.date, at: b.createdAt, debit: b.total, credit: 0, no: b.no || '', lines: b.lines, dueDate: b.dueDate || null });
   for (const j of db.jobCharges || []) if (j.partyId === partyId && !j.void) out.push({ id: j.id, kind: 'job', date: j.date, at: j.createdAt, debit: j.amount, credit: 0, orderNo: j.orderNo || '', text: j.text || '' });
-  for (const p of db.supPayments || []) if (p.partyId === partyId) out.push({ id: p.id, kind: 'payment', date: p.date, at: p.createdAt, debit: 0, credit: p.amount, placeId: p.placeId, ref: p.ref || '', note: p.note || '' });
-  for (const r of db.supReturns || []) if (r.partyId === partyId) out.push({ id: r.id, kind: 'return', date: r.date, at: r.createdAt, debit: 0, credit: r.amount, text: r.text });
+  // (acct: a voided payment or return is kept, never deleted, and counts nowhere: §5.2 of the accounting plan.)
+  for (const p of db.supPayments || []) if (p.partyId === partyId && !p.void) out.push({ id: p.id, kind: 'payment', date: p.date, at: p.createdAt, debit: 0, credit: p.amount, placeId: p.placeId, ref: p.ref || '', note: p.note || '' });
+  for (const r of db.supReturns || []) if (r.partyId === partyId && !r.void) out.push({ id: r.id, kind: 'return', date: r.date, at: r.createdAt, debit: 0, credit: r.amount, text: r.text });
   // (The same day: what we owe before what we paid, so the running balance never shows paying before buying.)
   const order = { bill: 0, job: 1, return: 2, payment: 3 };
   return out.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind] || String(a.at || '').localeCompare(String(b.at || '')));
@@ -249,7 +254,8 @@ function cashMoves(db, startDay) {
     for (const [i, r] of (p.received || []).entries()) {
       const d = dayOf(r.at);
       if (!after(d) || !(Number(r.amount) > 0)) continue;
-      out.push({ id: `pay-${o.id}-${i}`, kind: 'customer', date: d, at: r.at, placeId: r.placeId || placeForMethod(db, p.method), amount: round2(r.amount), orderNo: o.number, orderId: o.id });
+      // (acct: by the payment's own id, so a row never shifts when another is taken back: §5.1.)
+      out.push({ id: `pay-${o.id}-${r.id || i}`, kind: 'customer', date: d, at: r.at, placeId: r.placeId || placeForMethod(db, p.method), amount: round2(r.amount), orderNo: o.number, orderId: o.id });
     }
     for (const r of o.refunds || []) {
       const d = dayOf(r.at);
@@ -258,10 +264,15 @@ function cashMoves(db, startDay) {
     }
   }
   const names = new Map(partiesOf(db).map((x) => [x.id, x.name]));
-  for (const s of db.supPayments || []) if (after(s.date)) out.push({ id: s.id, kind: 'supplier', date: s.date, at: s.createdAt, placeId: s.placeId, amount: -s.amount, partyId: s.partyId, party: names.get(s.partyId) || '', ref: s.ref || '' });
-  for (const e of db.expenses || []) if (e.placeId && after(e.date)) out.push({ id: `exp-${e.id}`, kind: 'expense', date: e.date, at: e.createdAt, placeId: e.placeId, amount: -e.amount, category: e.category, text: e.description || '' });
+  for (const s of db.supPayments || []) if (after(s.date) && !s.void) out.push({ id: s.id, kind: 'supplier', date: s.date, at: s.createdAt, placeId: s.placeId, amount: -s.amount, partyId: s.partyId, party: names.get(s.partyId) || '', ref: s.ref || '' });
+  for (const e of db.expenses || []) {
+    if (e.void) continue;
+    if (e.placeId && after(e.date)) out.push({ id: `exp-${e.id}`, kind: 'expense', date: e.date, at: e.createdAt, placeId: e.placeId, amount: -e.amount, category: e.category, text: e.description || '' });
+    // (acct: typed with no place and paid later with «اتدفع»: out of the place on the day it was paid. §5.3.)
+    else if (!e.placeId && e.paid && e.paid.placeId && after(e.paid.date)) out.push({ id: `exp-${e.id}-paid`, kind: 'expense', date: e.paid.date, at: e.paid.at, placeId: e.paid.placeId, amount: -e.amount, category: e.category, text: e.description || '' });
+  }
   for (const m of db.cashMoves || []) {
-    if (!after(m.date)) continue;
+    if (!after(m.date) || m.void) continue;
     if (m.kind === 'transfer') {
       // (A fee taken on the way: what arrives is the amount less the fee; the fee is a cost of its own.)
       out.push({ id: `${m.id}-out`, kind: 'transfer', date: m.date, at: m.createdAt, placeId: m.from, amount: -m.amount, to: m.to, text: m.note || '', ...(m.fee ? { fee: m.fee } : {}) });

@@ -1,0 +1,104 @@
+# «الدفاتر» The books: glossary
+
+The words the screens use, in Arabic and English, each with its meaning in one plain line, then every account of the
+chart. The screens put the plain word first and the technical one after it when useful (plan §12): «قائمة الدخل
+(الأرباح والخسائر)», «الميزانية (اللي لينا واللي علينا)»; «مدين / دائن» appear only in the ledger and the Excel.
+
+## Words
+
+| Arabic | English | Meaning |
+|---|---|---|
+| الدفاتر | The books | Everything this part builds: the entries, the reports and their records. |
+| خلاصة الفلوس | Money summary | The first books screen: all the money now, the month's profit, where the money is, what waits for you. |
+| قيد | Entry | One movement in the books: two or more lines whose debits equal their credits. |
+| قيد يدوي | Manual entry | An entry Management types for something no record covers (a correction, a settlement). |
+| مدين | Debit | The left side of a line. Increases what we have and what we spend; decreases what we owe and what we earn. |
+| دائن | Credit | The right side of a line. Increases what we owe, the partners' capital and what we earn. |
+| حساب | Account | A named place in the books with a code (1101 the cash box, 4100 sales…). |
+| دليل الحسابات | Chart of accounts | The list of all accounts and their codes (below). |
+| حساب فرعي | Sub-account / sub-ledger | One account split by person or company: each supplier under 2100, each staff member under 1400. |
+| رصيد | Balance | What an account adds up to on a day. |
+| أرصدة أول المدة / أرصدة البداية | Opening balances | What we had and owed on the books' start date, entered once. |
+| يوم البداية | Start date | The first day the books count. Records before it are summed up by the opening balances. |
+| قائمة الدخل (الأرباح والخسائر) | Income statement (profit and loss) | Sales and other income, less costs and expenses, for a period. |
+| الميزانية (اللي لينا واللي علينا) | Balance sheet | What we have, what we owe, and the partners' share, on a day. Always balanced. |
+| دفتر الأستاذ | General ledger | Every account with its lines and running balance. |
+| ميزان المراجعة | Trial balance | Every account's debit and credit totals: they must be equal. |
+| مجمل الربح | Gross profit | Sales less the cost of what was sold. |
+| صافي المكسب | Net profit | Gross profit less the expenses. |
+| تكلفة المبيعات | Cost of sales | What making and sending the orders cost: materials, printers & workshops, the courier, waste, gifts. |
+| المصروفات | Expenses | The running costs: rent, salaries, ads, utilities… |
+| بند مصروف | Expense category | A kind of expense, with its own account (إيجار 6100…). Management adds and renames them. |
+| مصروف متكرر / شهري | Monthly expense | One that comes back every month (rent): proposed on its day, counted once confirmed. |
+| قفل الشهر | Month lock | A closed month: no money record dated in it can be added, changed or voided until Management reopens it. |
+| ملغي | Void | A record taken back: kept, never deleted, and counted nowhere. |
+| اتدفع | Paid | The action that records when an expense typed with no place was paid, and from where. |
+| إيصال | Receipt | A numbered paper for every money movement (stage 2): «س-» in, «ص-» out. |
+| صندوق فرعي | Sub cash box | Money a staff member holds and spends from, reviewed by Management after (stage 2). |
+| شيك | Cheque | Received or paid, with its due date and status (stage 3). |
+| سلفة | Advance | Money given to a staff member ahead of their salary, taken back later (stage 4). |
+| قسيمة المرتب | Payslip | A person's pay for a month, with what was added and taken off (stage 4). |
+| إهلاك | Depreciation | A machine's cost spread over its life, a part each month (stage 5). |
+| مجمع الإهلاك | Accumulated depreciation | The depreciation counted so far, taken off the machines' cost. |
+| رأس المال | Capital | What a partner put into the business. |
+| مسحوبات | Drawings | What a partner took out of the business for themselves. |
+| أرباح محتجزة | Retained profit | Profit of past years kept in the business, after the year close. |
+| قفل السنة | Year close | Moving a finished year's income and expenses into retained profit (stage 5). |
+| متوازن | Balanced | Debits equal credits. |
+| مستني منك | Waiting for you | The list of things that need a person: monthly expenses to confirm, reviews, cheques due… |
+| من غير مبلغ متسجل | No amount recorded | An order marked paid with the status button, no amount typed: the books count the amount due, flagged. |
+| طلب ملغي | Cancelled order | A flag on a printer's or workshop's charge for an order cancelled after the work was done. |
+
+## The chart of accounts (plan §3; `src/ledger.js` FIXED, places, boxes, categories)
+
+| Code | Arabic | English | Kind |
+|---|---|---|---|
+| 1101… | الخزنة، البنك، فودافون كاش، إنستاباي، وأي مكان تاني | Cash box, Bank, Vodafone Cash, InstaPay, and any other place | Asset, one per cash place, in order |
+| 1150… | صندوق <الاسم> | <name>'s box | Asset, one per sub-box (stage 2) |
+| 1200 | شيكات تحت التحصيل | Cheques to collect | Asset |
+| 1300 | المخزون (الخامات) | Materials stock | Asset |
+| 1350 | لينا عند الغير | Owed to us | Asset |
+| 1400 | سلف العاملين | Staff advances | Asset, per employee |
+| 1410 | مبالغ على العاملين | Owed by staff | Asset, per staff member |
+| 1500 | الماكينات والأجهزة | Machines and equipment | Asset |
+| 1590 | مجمع الإهلاك | Accumulated depreciation | Asset (minus) |
+| 2100 | الموردين | Suppliers | Liability, per supplier |
+| 2150 | المطابع والورش | Printers & workshops | Liability, per printer or workshop |
+| 2200 | شيكات تحت الدفع | Cheques to pay | Liability |
+| 2300 | دفعات مقدمة من العملاء | Customers' advance payments | Liability |
+| 2310 | أرصدة العملاء (المحفظة) | Customers' wallet credit | Liability |
+| 2320 | مبالغ مستحقة للعملاء | Refunds due to customers | Liability |
+| 2400 | مرتبات مستحقة | Salaries to pay | Liability |
+| 2500 | مصروفات مستحقة | Other amounts to pay | Liability |
+| 3100 | رأس مال عزت | Ezzat's capital | Equity |
+| 3110 | مسحوبات عزت | Ezzat's drawings | Equity (minus) |
+| 3200 | رأس مال شريف | Sherif's capital | Equity |
+| 3210 | مسحوبات شريف | Sherif's drawings | Equity (minus) |
+| 3300 | أرباح محتجزة | Retained profit | Equity |
+| 4100 | المبيعات | Sales | Income |
+| 4200 | التوصيل اللي اتحصّل | Delivery charged | Income |
+| 4300 | الخصومات | Discounts | Income (minus) |
+| 4400 | مرتجعات ومبالغ اترجعت | Refunds after delivery | Income (minus) |
+| 4500 | إيرادات تانية | Other income | Income |
+| 5100 | الخامات المستخدمة | Materials used | Cost of sales |
+| 5200 | الطباعة والتنفيذ عند المطابع والورش | Printers & workshops | Cost of sales |
+| 5300 | تكلفة الشحن | Courier cost | Cost of sales |
+| 5400 | هالك وفروق جرد | Waste and stock differences | Cost of sales |
+| 5500 | تكلفة الهدايا | Gifts | Cost of sales |
+| 6100 | إيجار | Rent | Expense |
+| 6200 | كهربا ومية ونت | Electricity, water & internet | Expense |
+| 6300 | مرتبات | Salaries | Expense |
+| 6400 | إعلانات | Ads | Expense |
+| 6500 | أجهزة وصيانة | Equipment & repairs | Expense |
+| 6600 | مصاريف بنك ودفع | Bank & payment fees | Expense |
+| 6700 | حكومة | Government | Expense |
+| 6800 | مواصلات | Transport | Expense |
+| 6900 | ضيافة | Hospitality | Expense |
+| 6901… | (a category Management adds) | | Expense |
+| 6910 | تغليف | Packaging | Expense |
+| 6950 | أخرى | Other | Expense |
+| 6990 | الإهلاك | Depreciation | Expense |
+| 6995 | فروق الخزنة | Cash differences | Expense |
+
+"Minus" accounts sit on the other side of their group: discounts and refunds reduce income, drawings reduce the
+partners' equity, accumulated depreciation reduces the machines.
