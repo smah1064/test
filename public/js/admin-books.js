@@ -1,0 +1,698 @@
+/*
+ * Admin → «الحسابات» → the second row of tabs, «الدفاتر» (the books; Management's approved plan and pictures, 1 Dec
+ * 2026, issue #142; docs/accounting/README.md §8, pictures acc-1, acc-7, acc-8). Guide: docs/accounting/how-it-works.md,
+ * "public/js/admin-books.js".
+ *
+ *  - The row: «خلاصة الفلوس» · «التقارير» · «إعداد الدفاتر» (Management only) in stage 1; the boxes, receipts, cheques,
+ *    payroll and partners join as their stages are built. Tabs the person may not see are left out. On a phone (600 px
+ *    or less) the four most used show and «المزيد» opens the rest (Management, #142: "the 4 most used, then المزيد").
+ *  - «خلاصة الفلوس» (acc-1): the totals, where the money is, «مستني منك» (the monthly expenses to confirm…), the month in
+ *    a few lines, the cards to each part. Before a start date: «حدد تاريخ بداية الدفاتر».
+ *  - «التقارير» (acc-7): income statement, balance sheet, general ledger, trial balance; this month, last month, this
+ *    year, from–to; «⬇ Excel للمحاسب»; print / PDF. Every amount opens its account's lines, and each line its record.
+ *  - «إعداد الدفاتر» (acc-8, Management): the start date and opening balances (with the balance check; stock and the
+ *    customers' money worked out, greyed: decision D-8), the approval limit, the expense categories and the monthly ones,
+ *    the month lock, manual entries.
+ *
+ * Row 1 («البيع والمصاريف») is js/admin-accounts.js; only one of the two rows has a tab selected. admin.js calls
+ * init(host) once, show({ auto }) while «الحسابات» is open and a books tab is chosen, onLang(), reset(); admin-accounts.js
+ * calls leave() when a row-1 tab is chosen. The server: src/acct-routes.js. The pure helpers at the top need no page
+ * (test/acct-books-ui.test.js).
+ */
+window.AdminBooks = (() => {
+  'use strict';
+
+  // ==================== Pure helpers (no page) ====================
+  /**
+   * Every books tab, in the picture's order, with who may see it and whether its stage is built yet. `mgmt`: the tag
+   * «الإدارة بس». `stage`: the stage that builds it (a tab shows once its stage is in the code: BUILT).
+   */
+  const VIEWS = [
+    { id: 'home', perm: 'books.view', stage: 1 },
+    { id: 'boxes', perm: 'books.view', stage: 2 },
+    { id: 'receipts', perm: 'books.view', stage: 2 },
+    { id: 'cheques', perm: 'books.view', stage: 3 },
+    { id: 'payroll', perm: 'payroll', stage: 4, mgmt: true },
+    { id: 'partners', perm: 'books.setup', stage: 5, mgmt: true },
+    { id: 'reports', perm: 'books.view', stage: 1 },
+    { id: 'setup', perm: 'books.setup', stage: 1, mgmt: true },
+  ];
+  /** The stages in the code. */
+  const BUILT = 1;
+  /** On a phone, the four most used first (then «المزيد»). */
+  const PHONE_FIRST = ['home', 'reports', 'receipts', 'boxes'];
+  /** The tabs this person sees, in order. */
+  const viewsFor = (can) => VIEWS.filter((v) => v.stage <= BUILT && can(v.perm));
+  /** On a phone: the four shown and the rest behind «المزيد» (the chosen one is always shown). */
+  function phoneSplit(views, current) {
+    const ids = views.map((v) => v.id);
+    const first = PHONE_FIRST.filter((id) => ids.includes(id));
+    for (const id of ids) if (first.length < 4 && !first.includes(id)) first.push(id);
+    if (current && ids.includes(current) && !first.includes(current)) first[first.length - 1] = current;
+    const shown = ids.filter((id) => first.includes(id));
+    return { shown, more: ids.filter((id) => !first.includes(id)) };
+  }
+  const REPORTS = ['income', 'balance', 'ledger', 'trial'];
+  const PERIODS = ['month', 'lastMonth', 'year', 'custom'];
+  const CAIRO = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const todayOf = (d = new Date()) => CAIRO.format(d);
+  const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.isNaN(Date.parse(v));
+  const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  /** The query of a period chip (the server works the days out the same way: src/ledger.js periodRange). */
+  const periodQuery = (period, from, to) => `period=${encodeURIComponent(period)}${period === 'custom' ? `&from=${encodeURIComponent(from || '')}&to=${encodeURIComponent(to || '')}` : ''}`;
+  /** An amount typed in any digits, with thousands marks; undefined when it isn't one (the shared rule, amount-text.js). */
+  function amountOf(v, { min = 0 } = {}) {
+    const A = (typeof window !== 'undefined' && window.POD_AMOUNT) || null;
+    if (v === '' || v == null) return undefined;
+    if (A && A.commaAsDecimal && A.commaAsDecimal(v)) return undefined;
+    const s = A ? A.amountText(v) : String(v).trim();
+    if (s === null || s === '') return undefined;
+    const n = Number(s);
+    if (!Number.isFinite(n) || n < min || n > 1e8 || Math.abs(round2(n) - n) > 1e-9) return undefined;
+    return round2(n);
+  }
+  /**
+   * The opening as typed on the screen: the lines it makes and its check against the worked-out ones (as the server
+   * checks it: src/ledger.js openingCheck). form: { places: { id: v }, owed: [{ name, amount }], parties: { id: v },
+   * capital: { ezzat, sherif } }; auto: { code: signed amount }. { have, owe, capital, diff, balanced, bad }.
+   */
+  function openingSums(form, auto = {}) {
+    let have = 0;
+    let owe = 0;
+    let capital = 0;
+    let bad = null;
+    const add = (v, key) => {
+      if (v === '' || v == null) return 0;
+      const n = amountOf(v);
+      if (n === undefined) { bad = bad || key; return 0; }
+      return n;
+    };
+    for (const [id, v] of Object.entries(form.places || {})) have += add(v, `place-${id}`);
+    for (const [i, x] of (form.owed || []).entries()) have += add(x && x.amount, `owed-${i}`);
+    for (const [id, v] of Object.entries(form.parties || {})) owe += add(v, `party-${id}`);
+    for (const [id, v] of Object.entries(form.capital || {})) capital += add(v, `capital-${id}`);
+    for (const v of Object.values(auto)) { if (v >= 0) have += v; else owe += -v; }
+    have = round2(have);
+    owe = round2(owe);
+    capital = round2(capital);
+    const diff = round2(have - owe - capital);
+    return { have, owe, capital, diff, balanced: Math.abs(diff) < 0.005 && !bad, bad };
+  }
+  /** The months that may be closed: the last 18 that have ended, newest first ('YYYY-MM'). */
+  function closableMonths(today = todayOf()) {
+    const out = [];
+    let [y, m] = today.split('-').map(Number);
+    for (let i = 0; i < 18; i++) {
+      m -= 1;
+      if (m === 0) { m = 12; y -= 1; }
+      out.push(`${y}-${String(m).padStart(2, '0')}`);
+    }
+    return out;
+  }
+  /** A manual entry's lines as typed: their sums and whether they balance (each line a debit or a credit). */
+  function manualSums(lines) {
+    let d = 0;
+    let c = 0;
+    let bad = false;
+    for (const l of lines) {
+      const dv = l.debit === '' || l.debit == null ? 0 : amountOf(l.debit);
+      const cv = l.credit === '' || l.credit == null ? 0 : amountOf(l.credit);
+      if (dv === undefined || cv === undefined || (dv > 0 && cv > 0) || (!l.account && (dv || cv))) bad = true;
+      d += dv || 0;
+      c += cv || 0;
+    }
+    d = round2(d);
+    c = round2(c);
+    return { debit: d, credit: c, diff: round2(d - c), balanced: !bad && d > 0 && Math.abs(d - c) < 0.005, bad };
+  }
+  const helpers = { VIEWS, BUILT, viewsFor, phoneSplit, periodQuery, amountOf, openingSums, closableMonths, manualSums, REPORTS, PERIODS };
+  if (typeof document === 'undefined') return { helpers };
+
+  // ==================== The screen ====================
+  let H = null; // the host (admin.js): api, ask, toast, can, access, go, sentForApproval
+  const S = {
+    view: null, period: 'month', from: '', to: '', report: 'income', home: null, rep: null, lines: null, account: null, setup: null,
+    form: null, manual: null, drawn: '', busy: false,
+  };
+  const $ = (id) => document.getElementById(id);
+  const P = () => window.POD;
+  const t = (k, p) => P().t(k, p);
+  const esc = (s) => P().esc(s);
+  const ar = () => P().lang === 'ar';
+  const tr = (v) => (v && typeof v === 'object' ? v[P().lang] || v.en || v.ar || '' : v == null ? '' : String(v));
+  const money = (n) => P().money(round2(n));
+  /** A number for a table: digits of the page's language, thousands marks, no currency; a minus in brackets. */
+  const num = (n, { brackets = false } = {}) => {
+    const v = round2(n);
+    const s = new Intl.NumberFormat(ar() ? 'ar-EG' : 'en-EG', { maximumFractionDigits: 2 }).format(Math.abs(v));
+    return v < 0 ? (brackets ? `(${s})` : `−${s}`) : s;
+  };
+  const boxNum = (v) => (v === '' || v == null ? '' : ar() ? P().arabicDigits(String(v)) : String(v));
+  const can = (perm) => Boolean(H && H.can(perm));
+  const owner = () => Boolean(H && H.access() && H.access().owner);
+  const phone = () => window.matchMedia('(max-width: 600px)').matches;
+  const longDay = (d) => (isDay(d) ? new Date(`${d}T12:00:00Z`).toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
+  const shortDay = (d) => (isDay(d) ? new Date(`${d}T12:00:00Z`).toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '');
+  const monthName = (ym) => (/^\d{4}-\d{2}$/.test(ym || '') ? new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
+  const mgmtTag = () => `<span class="ac-mgmt">${esc(t('bk.mgmtOnly'))}</span>`;
+  const active = () => S.view !== null;
+
+  // ---------- Loading ----------
+  async function load() {
+    if (S.view === 'home') S.home = await H.api('/api/admin/books/home');
+    else if (S.view === 'reports') {
+      S.rep = await H.api(`/api/admin/books/report?kind=${encodeURIComponent(S.report)}&${periodQuery(S.period, S.from, S.to)}`);
+      S.lines = S.account ? await H.api(`/api/admin/books/lines?account=${encodeURIComponent(S.account)}&${periodQuery(S.period, S.from, S.to)}`) : null;
+    } else if (S.view === 'setup') {
+      S.setup = await H.api(`/api/admin/books/setup${S.form && isDay(S.form.startDate) && S.form.startDate !== (S.setup || {}).startDate ? `?start=${encodeURIComponent(S.form.startDate)}` : ''}`);
+      if (!S.form) S.form = formFrom(S.setup);
+    }
+  }
+  async function show({ auto = false } = {}) {
+    if (!active()) return;
+    const views = viewsFor(can);
+    if (!views.some((v) => v.id === S.view)) S.view = views.length ? views[0].id : null;
+    if (!active()) return;
+    // The 15-second refresh never redraws while something is typed here or a dialog is open.
+    const a = document.activeElement;
+    if (auto && a && a.closest && a.closest('#bk-root') && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;
+    if (auto && document.querySelector('dialog[open]')) return;
+    if (auto && S.view === 'setup') return;
+    await load();
+    const sig = JSON.stringify([S.view, P().lang, S.home, S.rep, S.lines, S.setup, S.report, S.period]);
+    if (auto && sig === S.drawn) return;
+    S.drawn = sig;
+    render();
+  }
+  const refresh = () => show().catch((e) => { if (e && e.status !== 401 && !e.pending) H.toast(e.message, 'error'); });
+
+  // ---------- The frame: the second row, and hiding row 1's parts ----------
+  function renderRow() {
+    const row = $('bk-row');
+    const box = $('bk-parts');
+    if (!row || !box) return;
+    const views = viewsFor(can);
+    row.hidden = !views.length;
+    const split = phone() ? phoneSplit(views, S.view) : { shown: views.map((v) => v.id), more: [] };
+    const pill = (v) => `<button type="button" role="tab" class="acc-part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-books-view="${v.id}">${esc(t(`bk.tab.${v.id}`))}${v.mgmt && !phone() ? ` ${mgmtTag()}` : ''}</button>`;
+    box.innerHTML = split.shown.map((id) => pill(VIEWS.find((v) => v.id === id))).join('')
+      + (split.more.length ? `<button type="button" class="acc-part bk-more" data-books-more aria-haspopup="dialog">${esc(t('bk.more'))} <span aria-hidden="true">▾</span></button>` : '');
+  }
+  function render() {
+    renderRow();
+    const root = $('bk-root');
+    if (!root) return;
+    root.hidden = !active();
+    // (Row 1's own lead, period and parts step aside while a books tab is open: js/admin-accounts.js frame().)
+    if (window.AdminAccounts && AdminAccounts.frame) AdminAccounts.frame();
+    if (!active()) { root.innerHTML = ''; return; }
+    const body = S.view === 'home' ? homeHtml() : S.view === 'reports' ? reportsHtml() : S.view === 'setup' ? setupHtml() : '';
+    root.innerHTML = `<p class="fin-lead bk-lead">${esc(t(`bk.lead.${S.view}`))}</p>${body}`;
+    if (S.view === 'setup') liveOpening();
+  }
+
+  // ==================== «خلاصة الفلوس» (acc-1) ====================
+  function notStarted() {
+    return `<div class="na-card bk-start"><h2 class="na-h2">${esc(t('bk.start.title'))}</h2><p class="muted">${esc(t('bk.start.text'))}</p>${can('books.setup') ? `<button class="btn btn-primary" type="button" data-books-go="setup">${esc(t('bk.start.go'))}</button>` : `<p class="na-note">${esc(t('bk.start.team'))}</p>`}</div>`;
+  }
+  const tile = (v, label, sub = '', cls = '') => `<div class="na-num ${cls}"><b>${v}</b><span>${esc(label)}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  function homeHtml() {
+    const h = S.home;
+    if (!h) return '';
+    if (!h.started) return notStarted();
+    const m = h.money;
+    const mo = h.month;
+    const partner = (mo.partners || [])[0];
+    const waitN = (h.waiting || []).filter((w) => w.status === 'due').length;
+    const tiles = `<div class="na-nums bk-tiles">
+      ${tile(money(m.total), t('bk.home.allMoney'), esc(m.boxes.length ? t('bk.home.inPlaces', { n: num(m.places.length), b: num(m.boxes.length) }) : t('bk.home.inPlacesOnly', { n: num(m.places.length) })))}
+      ${tile(money(mo.net), t('bk.home.profit', { month: monthName(mo.from.slice(0, 7)) }), esc(t('bk.home.profitSub', { sales: num(mo.sales), each: num(partner ? partner.amount : 0) })), mo.net >= 0 ? 'good' : 'bad')}
+      ${tile(num(waitN), t('bk.home.waiting'), esc(t('bk.home.waitingSub')), waitN ? 'warn' : '')}
+    </div>`;
+    const places = m.places.map((p) => tile(money(p.balance), tr(p.name), '')).join('') + m.boxes.map((b) => `<div class="na-num box"><span class="na-tag blue">${esc(t('bk.home.box'))}</span><b>${money(b.balance)}</b><span>${esc(b.name || '')}</span></div>`).join('');
+    const where = `<div class="na-card"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.home.where'))}</h2><span class="muted small">${esc(t('bk.home.whereSub'))}</span></div>
+      <div class="na-nums ac-places">${places}<div class="na-num bk-total"><b>${money(m.total)}</b><span>${esc(t('bk.home.total'))}</span>${m.boxes.length ? `<small>${esc(t('bk.home.boxesTotal', { v: money(m.boxesTotal) }))}</small>` : ''}</div></div></div>`;
+    const rows = (h.waiting || []).map((w) => (w.kind === 'monthly' ? (w.status === 'due'
+      ? `<div class="na-row" data-bk-wait="${esc(w.id)}"><span class="ac-ico amber" aria-hidden="true">↻</span><div><b>${esc(t('bk.wait.monthlyDue', { name: tr(w.name), month: monthName(w.month), v: money(w.amount) }))}</b><small>${esc(t(w.rough ? 'bk.wait.monthlyRough' : 'bk.wait.monthlySub', { day: shortDay(w.day) }))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-confirm="${esc(w.id)}">${esc(t('bk.wait.confirm'))}</button>${can('books.setup') ? `<button class="btn btn-sm" type="button" data-bk-skip="${esc(w.id)}">${esc(t('bk.wait.skip'))}</button>` : ''}</div></div>`
+      : `<div class="na-row"><span class="ac-ico" aria-hidden="true">↻</span><div><b>${esc(t('bk.wait.monthlySoon', { name: tr(w.name), month: monthName(w.month), v: money(w.amount), day: shortDay(w.day) }))}</b><small>${esc(t('bk.wait.monthlySoonSub'))}</small></div><div class="na-acts"></div></div>`) : '')).join('');
+    const waiting = `<div class="na-card"><h2 class="na-h2">${esc(t('bk.home.waitingTitle'))}</h2>${rows ? `<div class="na-list ac-list">${rows}</div>` : `<p class="muted">${esc(t('bk.home.nothing'))}</p>`}</div>`;
+    const lines = `<div class="na-card"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.home.monthLines', { month: monthName(mo.from.slice(0, 7)) }))}<small>${esc(t('bk.home.fromTo', { from: shortDay(mo.from), to: shortDay(mo.to) }))}</small></h2><button class="link-btn ac-link small" type="button" data-books-go="reports">${esc(t('bk.home.fullReports'))}</button></div>
+      <table class="ac-st"><tbody>
+        <tr><td>${esc(t('bk.st.revenue'))}</td><td>${num(mo.revenue)}</td></tr>
+        <tr><td>${esc(t('bk.st.cost'))}</td><td class="neg">${num(-mo.costTotal, { brackets: true })}</td></tr>
+        <tr class="t"><td>${esc(t('bk.st.gross'))}</td><td>${num(mo.gross)}</td></tr>
+        <tr><td>${esc(mo.salaries ? t('bk.st.expensesSal', { v: num(mo.salaries) }) : t('bk.st.expenses'))}</td><td class="neg">${num(-mo.expenses, { brackets: true })}</td></tr>
+        <tr class="big ${mo.net >= 0 ? 'g' : 'r'}"><td>${esc(t('bk.st.net'))}</td><td>${num(mo.net)}</td></tr>
+        ${(mo.partners || []).map((p) => `<tr><td class="in">${esc(t('bk.st.partnerShare', { name: tr(p.name), pct: num(Math.round(p.share * 100)) }))}</td><td>${num(p.amount)}</td></tr>`).join('')}
+      </tbody></table><p class="muted small bk-note">${esc(t('bk.home.opens'))}</p></div>`;
+    const cards = [
+      ['reports', '📊', 'bk.card.reports', 'bk.card.reportsSub', h.balanced ? t('bk.card.balanced') : t('bk.card.notBalanced')],
+      ...(can('books.setup') ? [['setup', '⚙️', 'bk.card.setup', 'bk.card.setupSub', null]] : []),
+    ].map(([v, ico, k, sub, em]) => `<button type="button" class="bk-card" data-books-go="${v}"><b><span aria-hidden="true">${ico}</span> ${esc(t(k))}</b><span>${esc(t(sub))}</span><em>${em ? esc(em) : mgmtTag()}</em></button>`).join('')
+      + `<button type="button" class="bk-card dash" data-books-row1="expenses"><b><span aria-hidden="true">💸</span> ${esc(t('bk.card.expenses'))}</b><span>${esc(t('bk.card.expensesSub'))}</span><em>${esc(t('bk.card.expensesEm'))}</em></button>`;
+    return `${tiles}${where}<div class="ac-grid2 wide">${waiting}${lines}</div><h2 class="na-h2">${esc(t('bk.home.parts'))}</h2><div class="ac-menu">${cards}</div>`;
+  }
+
+  // ==================== «التقارير» (acc-7) ====================
+  const chip = (attr, v, label, on) => `<button type="button" class="na-chip${on ? ' on' : ''}" ${attr}="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
+  function reportsHtml() {
+    const r = S.rep;
+    const tools = `<div class="na-toolbar bk-tools"><div class="na-chips" role="group" aria-label="${esc(t('bk.rep.which'))}">${REPORTS.map((k) => chip('data-bk-report', k, t(`bk.rep.${k}`), S.report === k)).join('')}</div>
+      <div class="ac-acts bk-acts"><button class="btn" type="button" data-bk-print>${esc(t('bk.rep.print'))}</button><button class="btn btn-dark" type="button" data-bk-excel>${esc(t('bk.rep.excel'))}</button></div></div>
+      <div class="na-toolbar bk-tools"><div class="na-chips" role="group" aria-label="${esc(t('bk.rep.period'))}">${PERIODS.map((k) => chip('data-bk-period', k, t(`bk.per.${k}`), S.period === k)).join('')}</div>
+      ${S.period === 'custom' ? `<div class="bk-custom"><label><span>${esc(t('bk.per.from'))}</span> <input type="date" id="bk-from" value="${esc(S.from)}"></label><label><span>${esc(t('bk.per.to'))}</span> <input type="date" id="bk-to" value="${esc(S.to)}"></label></div>` : ''}</div>`;
+    if (!r) return tools;
+    if (!r.started) return `${tools}${notStarted()}`;
+    let main = '';
+    if (r.kind === 'income') main = incomeHtml(r.report, r);
+    else if (r.kind === 'balance') main = balanceHtml(r.report, r);
+    else if (r.kind === 'trial') main = trialHtml(r.report, r, false);
+    else main = trialHtml(r.report, r, true);
+    const drill = S.lines ? drillHtml(S.lines) : '';
+    return `${tools}<p class="muted small bk-why">${esc(t('bk.rep.twoViews'))}</p><div class="${drill ? 'ac-grid2' : ''} bk-rep">${main}${drill}</div>`;
+  }
+  const rangeWords = (r) => (r.from ? t('bk.rep.fromTo', { from: longDay(r.from), to: longDay(r.to) }) : t('bk.rep.until', { to: longDay(r.to) }));
+  const accRow = (code, name, v, { cls = 'in', neg = false } = {}) => `<tr class="${S.account === code ? 'on' : ''}"><td class="${cls}"><button type="button" class="bk-lnk" data-bk-acc="${esc(code)}">${esc(tr(name))}</button></td><td class="${neg && v ? 'neg' : ''}">${num(neg ? -v : v, { brackets: neg })}</td></tr>`;
+  function incomeHtml(x, r) {
+    return `<div class="na-card"><h2 class="na-h2">${esc(t('bk.rep.income'))}<small>${esc(rangeWords(r))} · ${esc(t('bk.rep.egp'))}</small></h2><table class="ac-st"><tbody>
+      <tr class="h"><td>${esc(t('bk.st.revenue'))}</td><td></td></tr>
+      ${x.income.map((l) => accRow(l.code, l.name, l.amount)).join('') || `<tr><td class="in muted">${esc(t('bk.st.none'))}</td><td></td></tr>`}
+      <tr class="t"><td>${esc(t('bk.st.revenueTotal'))}</td><td>${num(x.revenue)}</td></tr>
+      <tr class="h"><td>${esc(t('bk.st.costOfSales'))}</td><td></td></tr>
+      ${x.cost.map((l) => accRow(l.code, l.name, l.amount, { neg: true })).join('') || `<tr><td class="in muted">${esc(t('bk.st.none'))}</td><td></td></tr>`}
+      <tr class="t"><td>${esc(t('bk.st.gross'))}</td><td>${num(x.gross)}</td></tr>
+      <tr class="h"><td>${esc(t('bk.st.expenses'))}</td><td></td></tr>
+      ${x.expense.map((l) => accRow(l.code, l.name, l.amount, { neg: true })).join('') || `<tr><td class="in muted">${esc(t('bk.st.none'))}</td><td></td></tr>`}
+      <tr class="t"><td>${esc(t('bk.st.expensesTotal'))}</td><td class="neg">${num(-x.expenses, { brackets: true })}</td></tr>
+      <tr class="big ${x.net >= 0 ? 'g' : 'r'}"><td>${esc(t('bk.st.net'))}</td><td>${num(x.net)}</td></tr>
+      ${x.partners.map((p) => `<tr><td class="in">${esc(t('bk.st.partnerShare', { name: tr(p.name), pct: num(Math.round(p.share * 100)) }))}</td><td>${num(p.amount)}</td></tr>`).join('')}
+    </tbody></table></div>`;
+  }
+  function balanceHtml(x, r) {
+    const sec = (title, rows, total) => `<tr class="h"><td>${esc(title)}</td><td></td></tr>${rows.map((l) => accRow(l.code, l.name, l.amount)).join('') || `<tr><td class="in muted">${esc(t('bk.st.none'))}</td><td></td></tr>`}<tr class="t"><td>${esc(t('bk.st.total'))}</td><td>${num(total)}</td></tr>`;
+    return `<div class="na-card"><h2 class="na-h2">${esc(t('bk.rep.balance'))}<small>${esc(t('bk.rep.onDay', { d: longDay(r.to) }))} · ${esc(t('bk.rep.egp'))}</small></h2><table class="ac-st"><tbody>
+      ${sec(t('bk.bs.have'), x.assets, x.totalAssets)}
+      ${sec(t('bk.bs.owe'), x.liabilities, x.totalLiabilities)}
+      <tr class="h"><td>${esc(t('bk.bs.equity'))}</td><td></td></tr>
+      ${x.equity.map((l) => accRow(l.code, l.name, l.amount)).join('')}
+      <tr><td class="in">${esc(t('bk.bs.profit'))}</td><td>${num(x.profit)}</td></tr>
+      <tr class="t"><td>${esc(t('bk.st.total'))}</td><td>${num(x.totalEquity)}</td></tr>
+      <tr class="big"><td>${esc(t('bk.bs.oweAndEquity'))}</td><td>${num(round2(x.totalLiabilities + x.totalEquity))}${x.balanced ? ' ✓' : ''}</td></tr>
+    </tbody></table></div>`;
+  }
+  /** The trial balance, or the general ledger's list of accounts (each opens to its lines). */
+  function trialHtml(x, r, asLedger) {
+    const rows = x.rows.map((l) => `<tr class="${S.account === l.code ? 'on' : ''}"><td class="bk-code">${esc(boxNum(l.code))}</td><td><button type="button" class="bk-lnk" data-bk-acc="${esc(l.code)}">${esc(tr(l.name))}</button></td>${asLedger ? `<td class="n">${num(l.opening)}</td>` : ''}<td class="n">${num(l.debit)}</td><td class="n">${num(l.credit)}</td><td class="n">${l.closingDebit ? num(l.closingDebit) : ''}</td><td class="n">${l.closingCredit ? num(l.closingCredit) : ''}</td></tr>`).join('');
+    const head = `<tr><th>${esc(t('bk.tb.code'))}</th><th>${esc(t('bk.tb.account'))}</th>${asLedger ? `<th class="n">${esc(t('bk.tb.opening'))}</th>` : ''}<th class="n">${esc(t('bk.tb.debit'))}</th><th class="n">${esc(t('bk.tb.credit'))}</th><th class="n">${esc(t('bk.tb.closeDebit'))}</th><th class="n">${esc(t('bk.tb.closeCredit'))}</th></tr>`;
+    const foot = `<tr><td></td><td>${esc(t('bk.st.total'))}</td>${asLedger ? '<td></td>' : ''}<td class="n">${num(x.debit)}</td><td class="n">${num(x.credit)}</td><td class="n">${num(x.closingDebit)}</td><td class="n">${num(x.closingCredit)}</td></tr>`;
+    return `<div class="na-card"><h2 class="na-h2">${esc(t(asLedger ? 'bk.rep.ledger' : 'bk.rep.trial'))}<small>${esc(rangeWords(r))} · ${esc(t('bk.rep.egp'))}</small></h2>${asLedger ? `<p class="muted small">${esc(t('bk.rep.ledgerHint'))}</p>` : ''}
+      <div class="bk-scroll"><table class="fin-table bk-tb"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
+      <p class="ac-balance ${x.balanced ? '' : 'bad'}">${esc(x.balanced ? t('bk.tb.balanced', { v: money(x.debit) }) : t('bk.tb.notBalanced', { v: money(round2(x.debit - x.credit)) }))}</p></div>`;
+  }
+  /** One account's lines: report → account → n lines → the record. */
+  function drillHtml(g) {
+    const kindWord = (s) => (s && s.kind ? t(`bk.src.${s.kind}`) : '');
+    const rows = g.lines.map((l) => {
+      const src = l.src || {};
+      const label = [kindWord(src), src.label].filter(Boolean).join(' ');
+      const open = src.go ? `<button type="button" class="ac-link bk-src" data-bk-go='${esc(JSON.stringify(src.go))}'>${esc(label || t('bk.src.open'))}</button>` : esc(label);
+      const flag = l.flag ? ` <span class="na-tag amber">${esc(t(`bk.flag.${l.flag}`))}</span>` : '';
+      return `<tr><td>${esc(shortDay(l.date))} · <bdi dir="auto">${esc(tr(l.memo))}</bdi>${l.party || l.name ? ` <small class="muted">${esc(l.name || '')}</small>` : ''}${flag}</td><td>${open}</td><td class="n">${l.debit ? num(l.debit) : `(${num(l.credit)})`}</td><td class="n muted">${num(l.balance)}</td></tr>`;
+    }).join('');
+    const rep = t(`bk.rep.${S.report}`);
+    return `<div class="na-card bk-drill"><div class="ac-head"><h2 class="na-h2">${esc(tr(g.account.name))} <small>${esc(boxNum(g.account.code))}</small></h2><button class="btn btn-sm" type="button" data-bk-acc-close>${esc(t('bk.drill.close'))}</button></div>
+      <div class="ac-drill"><span class="s">${esc(rep)}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(tr(g.account.name))}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(t('bk.drill.n', { n: num(g.lines.length) }))}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(t('bk.drill.record'))}</span></div>
+      <table class="entry"><thead><tr><th>${esc(t('bk.drill.what'))}</th><th>${esc(t('bk.drill.from'))}</th><th class="n">${esc(t('bk.drill.amount'))}</th><th class="n">${esc(t('bk.drill.balance'))}</th></tr></thead>
+      <tbody><tr><td colspan="3" class="muted">${esc(t('bk.drill.opening'))}</td><td class="n muted">${num(g.opening)}</td></tr>${rows || `<tr><td colspan="4" class="muted">${esc(t('bk.drill.none'))}</td></tr>`}</tbody>
+      <tfoot><tr><td colspan="3">${esc(t('bk.drill.closing'))}</td><td class="n">${num(g.closing)}</td></tr></tfoot></table></div>`;
+  }
+
+  // ==================== «إعداد الدفاتر» (acc-8) ====================
+  /** The opening form from what is saved: places, owed to us, parties, capital. */
+  function formFrom(s) {
+    const lines = (s.opening && s.opening.lines) || [];
+    const places = {};
+    for (const p of s.places) { const l = lines.find((x) => x.account === p.code && x.side === 'debit'); places[p.id] = l ? String(l.amount) : ''; }
+    const owed = lines.filter((l) => l.account === '1350').map((l) => ({ name: l.name || '', amount: String(l.amount) }));
+    const parties = {};
+    for (const p of s.parties) { const l = lines.find((x) => x.party === p.id); parties[p.id] = l ? String(l.amount) : ''; }
+    const capital = {};
+    for (const p of s.partners) { const l = lines.find((x) => x.account === p.capital); capital[p.id] = l ? String(l.amount) : ''; }
+    return { startDate: s.startDate || todayOf(), places, owed: owed.length ? owed : [{ name: '', amount: '' }], parties, capital };
+  }
+  const amountBox = (key, value, label, hint = '', { ro = false } = {}) => `<label class="ac-f"><span>${esc(label)}</span><span class="ac-in${ro ? ' ro' : ''}"><input type="text" inputmode="decimal" autocomplete="off" dir="ltr" data-bk-open="${esc(key)}" value="${esc(boxNum(value))}"${ro ? ' readonly tabindex="-1"' : ''} aria-label="${esc(label)}"><span class="u">${esc(t('bk.egp'))}</span></span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}</label>`;
+  function setupHtml() {
+    const s = S.setup;
+    const f = S.form;
+    if (!s || !f) return '';
+    const autoRows = Object.entries(s.auto || {}).map(([code, v]) => {
+      const a = (s.accounts || []).find((x) => x.code === code);
+      return amountBox(`auto-${code}`, String(Math.abs(v)), tr(a ? a.name : code), t(code === '1300' ? 'bk.op.autoStock' : 'bk.op.autoCustomers'), { ro: true });
+    }).join('');
+    const partiesShown = s.parties.filter((p) => f.parties[p.id] !== '' || S.showAllParties);
+    const opening = `<div class="na-card bk-opening"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.op.title'))}<small>${esc(t('bk.op.sub'))}</small></h2>
+        <label class="ac-f bk-startday"><span>${esc(t('bk.op.startDay'))}</span><input type="date" id="bk-start" value="${esc(f.startDate)}"></label></div>
+      ${s.startDate ? `<p class="na-note">${esc(t(s.opening.byName ? 'bk.op.saved' : 'bk.op.savedNoName', { d: longDay(s.startDate), who: s.opening.byName || '' }))}</p>` : ''}
+      <div class="ac-sec bk-first"><h3>${esc(t('bk.op.money'))} <small>${esc(t('bk.op.moneySub'))}</small></h3>
+        <div class="ac-fgrid">${s.places.map((p) => amountBox(`place-${p.id}`, f.places[p.id], tr(p.name))).join('')}</div></div>
+      <div class="ac-sec"><h3>${esc(t('bk.op.rest'))}</h3>
+        <div class="ac-fgrid two">${autoRows}
+        ${f.owed.map((x, i) => `<div class="bk-owed"><label class="ac-f"><span>${esc(t('bk.op.owedName'))}</span><input type="text" dir="auto" maxlength="80" data-bk-owed-name="${i}" value="${esc(x.name)}"></label>${amountBox(`owed-${i}`, x.amount, t('bk.op.owedToUs'))}</div>`).join('')}
+        </div><button class="link-btn ac-link" type="button" data-bk-owed-add>${esc(t('bk.op.owedAdd'))}</button></div>
+      <div class="ac-sec"><h3>${esc(t('bk.op.parties'))} <small id="bk-parties-sum"></small></h3>
+        <div class="ac-fgrid two">${partiesShown.map((p) => amountBox(`party-${p.id}`, f.parties[p.id], p.name, t(p.kind === 'house' ? 'bk.op.house' : 'bk.op.supplier'))).join('')}</div>
+        ${s.parties.length > partiesShown.length ? `<button class="link-btn ac-link" type="button" data-bk-parties-all>${esc(t('bk.op.partiesAll', { n: num(s.parties.length) }))}</button>` : ''}</div>
+      <div class="ac-sec"><h3>${esc(t('bk.op.capital'))} <small>${esc(t('bk.op.capitalSub'))}</small></h3>
+        <div class="ac-fgrid two">${s.partners.map((p) => amountBox(`capital-${p.id}`, f.capital[p.id], tr(p.name))).join('')}</div></div>
+      <p class="ac-balance" id="bk-balance" role="status"></p>
+      <p class="na-note" data-bk-later>${esc(t('bk.op.later'))}</p>
+      <div class="ac-acts bk-save"><button class="btn" type="button" data-bk-open-cancel>${esc(t('bk.cancel'))}</button><button class="btn btn-primary" type="button" data-bk-open-save>${esc(t('bk.op.save'))}</button></div></div>`;
+    const limit = `<div class="na-card"><h2 class="na-h2">${esc(t('bk.lim.title'))}</h2>
+      <label class="ac-f"><span>${esc(t('bk.lim.label'))}</span><span class="ac-in"><input type="text" inputmode="decimal" dir="ltr" id="bk-limit" value="${esc(boxNum(s.payLimit))}"><span class="u">${esc(t('bk.egp'))}</span></span><span class="hint">${esc(t('bk.lim.hint'))}</span></label>
+      <div class="ac-acts bk-save"><button class="btn" type="button" data-bk-limit-save>${esc(t('bk.save'))}</button></div></div>`;
+    const cats = s.categories.filter((c) => !c.archived);
+    const placeName = (id) => { const p = s.places.find((x) => x.id === id); return p ? tr(p.name) : ''; };
+    const monthly = cats.filter((c) => c.monthly);
+    const catsCard = `<div class="na-card"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.cat.title'))}</h2><span class="muted small">${esc(t('bk.cat.rename'))}</span></div>
+      <div class="ac-cats">${cats.map((c) => `<button type="button" class="ac-cat${c.monthly ? ' rep' : ''}" data-bk-cat="${esc(c.id)}">${esc(tr(c.name))}${c.monthly ? ' ↻' : ''}<i aria-hidden="true">✎</i></button>`).join('')}<button type="button" class="ac-cat add" data-bk-cat-add>${esc(t('bk.cat.add'))}</button></div>
+      <div class="ac-sec"><h3>${esc(t('bk.mon.title'))} <small>${esc(t('bk.mon.sub'))}</small></h3>
+        <table class="entry"><tbody>${monthly.map((c) => `<tr><td>${esc(tr(c.name))}</td><td>${esc(t('bk.mon.day', { d: num(c.monthly.day) }))}</td><td class="n">${c.monthly.rough ? `${esc(t('bk.mon.about', { v: num(c.monthly.amount) }))}<br><small class="muted">${esc(t('bk.mon.roughSub'))}</small>` : num(c.monthly.amount)}${c.monthly.placeId ? `<br><small class="muted">${esc(placeName(c.monthly.placeId))}</small>` : ''}</td><td class="n"><button class="btn btn-sm" type="button" data-bk-mon="${esc(c.id)}">${esc(t('bk.edit'))}</button></td></tr>`).join('')}
+        <tr><td colspan="4"><button class="link-btn ac-link" type="button" data-bk-mon-add>${esc(t('bk.mon.add'))}</button></td></tr></tbody></table></div></div>`;
+    const months = closableMonths(s.today);
+    const lock = `<div class="na-card"><h2 class="na-h2">${esc(t('bk.lock.title'))}<small>${esc(s.closedThrough ? t('bk.lock.now', { m: monthName(s.closedThrough) }) : t('bk.lock.none'))}</small></h2>
+      <p class="muted small">${esc(t('bk.lock.sub'))}</p>
+      <div class="ac-acts"><label class="ac-f"><span>${esc(t('bk.lock.upTo'))}</span><select id="bk-lock-month">${months.map((m) => `<option value="${m}"${m === s.closedThrough ? ' selected' : ''}>${esc(monthName(m))}</option>`).join('')}</select></label>
+      <button class="btn" type="button" data-bk-lock>${esc(t('bk.lock.close'))}</button>${s.closedThrough ? `<button class="btn" type="button" data-bk-unlock>${esc(t('bk.lock.open'))}</button>` : ''}</div></div>`;
+    const manual = manualHtml(s);
+    return `<div class="ac-grid2 wide bk-setup">${opening}<div>${limit}${catsCard}${lock}</div></div>${manual}`;
+  }
+  function manualHtml(s) {
+    const m = S.manual || (S.manual = { date: s.today, memo: '', lines: [{ account: '', debit: '', credit: '' }, { account: '', debit: '', credit: '' }] });
+    const opts = (sel) => `<option value="">${esc(t('bk.man.pick'))}</option>${s.accounts.filter((a) => !a.archived).map((a) => `<option value="${esc(a.code)}"${a.code === sel ? ' selected' : ''}>${esc(boxNum(a.code))} · ${esc(tr(a.name))}</option>`).join('')}`;
+    const sums = manualSums(m.lines);
+    const list = (s.manual || []).map((x) => `<tr><td>${esc(shortDay(x.date))}</td><td><bdi dir="auto">${esc(x.memo)}</bdi><br><small class="muted">${esc(x.byName || '')}</small></td><td class="n">${num(x.lines.reduce((n, l) => n + (l.debit || 0), 0))}</td><td class="n"><button class="btn btn-sm" type="button" data-bk-man-void="${esc(x.id)}">${esc(t('bk.man.void'))}</button></td></tr>`).join('');
+    return `<div class="na-card bk-manual"><h2 class="na-h2">${esc(t('bk.man.title'))} ${mgmtTag()}<small>${esc(t('bk.man.sub'))}</small></h2>
+      <div class="ac-fgrid two"><label class="ac-f"><span>${esc(t('bk.man.date'))}</span><input type="date" id="bk-man-date" value="${esc(m.date)}"></label><label class="ac-f"><span>${esc(t('bk.man.memo'))}</span><input type="text" dir="auto" maxlength="200" id="bk-man-memo" value="${esc(m.memo)}"></label></div>
+      <div class="bk-scroll"><table class="entry bk-man-lines"><thead><tr><th>${esc(t('bk.tb.account'))}</th><th class="n">${esc(t('bk.tb.debit'))}</th><th class="n">${esc(t('bk.tb.credit'))}</th></tr></thead><tbody>
+      ${m.lines.map((l, i) => `<tr><td><select data-bk-man-acc="${i}" aria-label="${esc(t('bk.tb.account'))}">${opts(l.account)}</select></td><td class="n"><input type="text" inputmode="decimal" dir="ltr" data-bk-man-d="${i}" value="${esc(boxNum(l.debit))}" aria-label="${esc(t('bk.tb.debit'))}"></td><td class="n"><input type="text" inputmode="decimal" dir="ltr" data-bk-man-c="${i}" value="${esc(boxNum(l.credit))}" aria-label="${esc(t('bk.tb.credit'))}"></td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="ac-acts"><button class="link-btn ac-link" type="button" data-bk-man-add>${esc(t('bk.man.addLine'))}</button><span class="muted small" id="bk-man-sum">${esc(sums.balanced ? t('bk.man.balanced', { v: num(sums.debit) }) : t('bk.man.diff', { v: num(sums.diff) }))}</span><button class="btn btn-primary" type="button" data-bk-man-save>${esc(t('bk.man.save'))}</button></div>
+      ${list ? `<div class="ac-sec"><h3>${esc(t('bk.man.list'))}</h3><table class="entry"><tbody>${list}</tbody></table></div>` : ''}</div>`;
+  }
+  /** The opening's balance line, redrawn as people type. */
+  function liveOpening() {
+    const el = $('bk-balance');
+    if (!el || !S.form || !S.setup) return;
+    const x = openingSums(S.form, S.setup.auto || {});
+    el.classList.toggle('bad', !x.balanced);
+    el.textContent = x.bad ? t('bk.op.badAmount') : x.balanced ? t('bk.op.balanced', { have: num(x.have), owe: num(x.owe), cap: num(x.capital) }) : t('bk.op.notBalanced', { have: num(x.have), owe: num(x.owe), cap: num(x.capital), diff: num(x.diff) });
+    const ps = $('bk-parties-sum');
+    if (ps) ps.textContent = x.owe ? t('bk.op.partiesSum', { v: num(x.owe - Object.values(S.setup.auto || {}).filter((v) => v < 0).reduce((n, v) => n - v, 0)) }) : '';
+  }
+  async function saveOpening() {
+    const f = S.form;
+    const x = openingSums(f, S.setup.auto || {});
+    if (!isDay(f.startDate)) return void H.toast(t('bk.op.needDay'), 'error');
+    if (!x.balanced) return void H.toast(x.bad ? t('bk.op.badAmount') : t('bk.op.notBalancedShort', { diff: num(x.diff) }), 'error');
+    const body = {
+      startDate: f.startDate,
+      places: Object.fromEntries(Object.entries(f.places).map(([k, v]) => [k, v === '' ? 0 : amountOf(v)])),
+      owedToUs: f.owed.filter((o) => o.amount !== '').map((o) => ({ name: o.name, amount: amountOf(o.amount) })),
+      parties: Object.fromEntries(Object.entries(f.parties).filter(([, v]) => v !== '').map(([k, v]) => [k, amountOf(v)])),
+      capital: Object.fromEntries(Object.entries(f.capital).map(([k, v]) => [k, v === '' ? 0 : amountOf(v)])),
+    };
+    await send('/api/admin/books/opening', 'PUT', body, t('bk.op.savedToast'));
+    S.form = null;
+  }
+
+  // ---------- Talking to the server ----------
+  async function send(url, method, body, said) {
+    if (S.busy) return null;
+    S.busy = true;
+    try {
+      const r = await H.api(url, { method, headers: { 'Content-Type': 'application/json', 'x-lang': P().lang }, body: body === undefined ? undefined : JSON.stringify(body) });
+      if (said) H.toast(said);
+      return r;
+    } catch (e) {
+      if (H.sentForApproval && H.sentForApproval(e)) return 'pending';
+      if (e && e.status !== 401) H.toast(e.message, 'error');
+      return null;
+    } finally {
+      S.busy = false;
+      S.drawn = '';
+      await refresh();
+    }
+  }
+  const placeOptions = () => ((S.setup && S.setup.places) || (S.home && S.home.money && S.home.money.places) || []).map((p) => ({ value: p.id, label: tr(p.name) }));
+  async function confirmMonthly(id) {
+    const w = ((S.home && S.home.waiting) || []).find((x) => x.id === id);
+    if (!w) return;
+    const places = (S.home.money.places || []).map((p) => ({ value: p.id, label: tr(p.name) }));
+    const v = await H.ask({
+      title: t('bk.conf.title', { name: tr(w.name), month: monthName(w.month) }),
+      note: t('bk.conf.note'),
+      fields: [
+        { key: 'amount', label: t('bk.conf.amount'), value: boxNum(w.amount), inputmode: 'decimal', dir: 'ltr' },
+        { key: 'placeId', label: t('bk.conf.place'), type: 'select', options: [...places, { value: '', label: t('bk.conf.notPaid') }], value: w.placeId || '' },
+      ],
+      ok: t('bk.wait.confirm'),
+      check: (x) => (amountOf(x.amount) === undefined || !(amountOf(x.amount) > 0) ? t('bk.e.amount') : ''),
+    });
+    if (!v) return;
+    await send(`/api/admin/books/monthly/${encodeURIComponent(id)}/confirm`, 'POST', { amount: amountOf(v.amount), placeId: v.placeId || null }, t('bk.conf.done'));
+  }
+  async function editCategory(id) {
+    const s = S.setup;
+    const c = id ? s.categories.find((x) => x.id === id) : null;
+    const v = await H.ask({
+      title: t(c ? 'bk.cat.editTitle' : 'bk.cat.addTitle'),
+      fields: [
+        { key: 'ar', label: t('bk.cat.nameAr'), value: c ? c.name.ar : '', dir: 'rtl' },
+        { key: 'en', label: t('bk.cat.nameEn'), value: c ? c.name.en : '', dir: 'ltr' },
+        ...(c ? [{ key: 'archived', label: t('bk.cat.archive'), type: 'check' }] : []),
+      ],
+      ok: t('bk.save'),
+      check: (x) => (!x.ar && !x.en ? t('bk.e.name') : ''),
+    });
+    if (!v) return;
+    const list = s.categories.map((x) => (x.id === id ? { ...x, name: { ar: v.ar, en: v.en }, ...(v.archived ? { archived: true } : {}) } : x));
+    if (!c) list.push({ name: { ar: v.ar, en: v.en } });
+    await send('/api/admin/books/categories', 'PUT', { categories: list }, t('bk.cat.saved'));
+  }
+  async function editMonthly(id) {
+    const s = S.setup;
+    const cats = s.categories.filter((c) => !c.archived);
+    const c = id ? cats.find((x) => x.id === id) : null;
+    const m = (c && c.monthly) || {};
+    const v = await H.ask({
+      title: t(c ? 'bk.mon.editTitle' : 'bk.mon.addTitle'),
+      note: t('bk.mon.note'),
+      fields: [
+        ...(c ? [] : [{ key: 'cat', label: t('bk.mon.cat'), type: 'select', options: cats.filter((x) => !x.monthly).map((x) => ({ value: x.id, label: tr(x.name) })) }]),
+        { key: 'amount', label: t('bk.mon.amount'), value: m.amount ? boxNum(m.amount) : '', inputmode: 'decimal', dir: 'ltr' },
+        { key: 'day', label: t('bk.mon.dayLabel'), value: m.day ? boxNum(m.day) : '1', inputmode: 'numeric', dir: 'ltr' },
+        { key: 'placeId', label: t('bk.conf.place'), type: 'select', options: [{ value: '', label: t('bk.mon.noPlace') }, ...placeOptions()], value: m.placeId || '' },
+        { key: 'rough', label: t('bk.mon.rough'), type: 'check' },
+        ...(c ? [{ key: 'stop', label: t('bk.mon.stop'), type: 'check' }] : []),
+      ],
+      ok: t('bk.save'),
+      check: (x) => {
+        if (x.stop) return '';
+        if (!(amountOf(x.amount) > 0)) return t('bk.e.amount');
+        const d = Number(amountOf(x.day));
+        return Number.isInteger(d) && d >= 1 && d <= 28 ? '' : t('bk.e.day');
+      },
+    });
+    if (!v) return;
+    const target = c ? c.id : v.cat;
+    const list = s.categories.map((x) => {
+      if (x.id !== target) return x;
+      const { monthly, ...rest } = x;
+      return v.stop ? rest : { ...rest, monthly: { amount: amountOf(v.amount), day: Number(amountOf(v.day)), ...(v.placeId ? { placeId: v.placeId } : {}), ...(v.rough ? { rough: true } : {}) } };
+    });
+    await send('/api/admin/books/categories', 'PUT', { categories: list }, t('bk.mon.saved'));
+  }
+  async function saveManual() {
+    const m = S.manual;
+    const sums = manualSums(m.lines);
+    if (!isDay(m.date)) return void H.toast(t('bk.op.needDay'), 'error');
+    if (!m.memo.trim()) return void H.toast(t('bk.e.memo'), 'error');
+    if (!sums.balanced) return void H.toast(t('bk.man.diff', { v: num(sums.diff) }), 'error');
+    const lines = m.lines.filter((l) => l.account && (l.debit !== '' || l.credit !== '')).map((l) => ({ account: l.account, ...(l.debit !== '' ? { debit: amountOf(l.debit) } : {}), ...(l.credit !== '' ? { credit: amountOf(l.credit) } : {}) }));
+    const r = await send('/api/admin/books/manual', 'POST', { date: m.date, memo: m.memo.trim(), lines }, t('bk.man.saved'));
+    if (r && r.id) { S.manual = null; render(); }
+  }
+  function download() {
+    const b = document.createElement('button');
+    b.dataset.download = `/api/admin/books/excel?${periodQuery(S.period, S.from, S.to)}`;
+    b.hidden = true;
+    document.body.appendChild(b);
+    b.click();
+    b.remove();
+    H.toast(t('bk.rep.excelToast'));
+  }
+  /** The «المزيد» sheet on a phone: the tabs that didn't fit. */
+  async function moreSheet() {
+    const split = phoneSplit(viewsFor(can), S.view);
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ask-form bk-sheet';
+    dlg.innerHTML = `<form method="dialog"><h3>${esc(t('bk.more'))}</h3><div class="bk-sheet-list">${split.more.map((id) => `<button type="button" class="btn btn-block" data-books-view="${id}">${esc(t(`bk.tab.${id}`))}${VIEWS.find((v) => v.id === id).mgmt ? ` ${mgmtTag()}` : ''}</button>`).join('')}</div><div class="row ask-form-btns"><button class="btn" type="button" data-sheet-close>${esc(t('bk.close'))}</button></div></form>`;
+    document.body.appendChild(dlg);
+    const done = () => { dlg.close(); dlg.remove(); };
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(); });
+    dlg.addEventListener('click', (e) => {
+      if (e.target.closest('[data-sheet-close]')) return done();
+      const b = e.target.closest('[data-books-view]');
+      if (b) { done(); open(b.dataset.booksView); }
+    });
+    dlg.showModal();
+  }
+
+  // ==================== Moving around ====================
+  /** A books tab chosen (from the row, a card, Today): row 1 steps aside. */
+  async function open(view) {
+    if (window.AdminAccounts && AdminAccounts.mayLeave && S.view === null && !(await AdminAccounts.mayLeave())) return;
+    if (S.view !== view) S.account = null;
+    S.view = view;
+    S.drawn = '';
+    render();
+    await refresh();
+  }
+  /** A row-1 tab chosen: the books step aside. */
+  function leave() {
+    if (!active()) return;
+    S.view = null;
+    S.drawn = '';
+    render();
+  }
+
+  // ==================== Events ====================
+  function init(host) {
+    H = host;
+    const tab = $('tab-accounts');
+    if (!tab) return;
+    tab.addEventListener('click', async (e) => {
+      const v = e.target.closest('[data-books-view]');
+      if (v && v.closest('#bk-parts')) return void open(v.dataset.booksView);
+      if (e.target.closest('[data-books-more]')) return void moreSheet();
+      const root = e.target.closest('#bk-root');
+      if (!root) return;
+      const go = e.target.closest('[data-books-go]');
+      if (go) return void open(go.dataset.booksGo);
+      const r1 = e.target.closest('[data-books-row1]');
+      if (r1 && window.AdminAccounts) { leave(); return void AdminAccounts.open(r1.dataset.booksRow1); }
+      const rep = e.target.closest('[data-bk-report]');
+      if (rep) { S.report = rep.dataset.bkReport; S.account = null; S.lines = null; render(); return void refresh(); }
+      const per = e.target.closest('[data-bk-period]');
+      if (per) {
+        S.period = per.dataset.bkPeriod;
+        if (S.period === 'custom' && !S.from) { const d = todayOf(); S.from = `${d.slice(0, 8)}01`; S.to = d; }
+        render();
+        return void refresh();
+      }
+      const acc = e.target.closest('[data-bk-acc]');
+      if (acc) { S.account = acc.dataset.bkAcc; return void refresh(); }
+      if (e.target.closest('[data-bk-acc-close]')) { S.account = null; S.lines = null; return void render(); }
+      const src = e.target.closest('[data-bk-go]');
+      if (src) {
+        let g = null;
+        try { g = JSON.parse(src.dataset.bkGo); } catch (err) { g = null; }
+        if (!g) return;
+        if (g.tab === 'accounts' && g.books) return void open(g.books);
+        if (g.tab === 'accounts' && g.view && window.AdminAccounts) { leave(); return void AdminAccounts.open(g.view); }
+        return void H.go(g);
+      }
+      if (e.target.closest('[data-bk-excel]')) return void download();
+      if (e.target.closest('[data-bk-print]')) return void window.print();
+      const conf = e.target.closest('[data-bk-confirm]');
+      if (conf) return void confirmMonthly(conf.dataset.bkConfirm);
+      const skip = e.target.closest('[data-bk-skip]');
+      if (skip) return void send(`/api/admin/books/monthly/${encodeURIComponent(skip.dataset.bkSkip)}/skip`, 'POST', {}, t('bk.wait.skipped'));
+      if (e.target.closest('[data-bk-owed-add]')) { S.form.owed.push({ name: '', amount: '' }); return void render(); }
+      if (e.target.closest('[data-bk-parties-all]')) { S.showAllParties = true; return void render(); }
+      if (e.target.closest('[data-bk-open-cancel]')) { S.form = formFrom(S.setup); return void render(); }
+      if (e.target.closest('[data-bk-open-save]')) return void saveOpening();
+      if (e.target.closest('[data-bk-limit-save]')) {
+        const n = amountOf($('bk-limit').value);
+        if (n === undefined) return void H.toast(t('bk.e.amount'), 'error');
+        return void send('/api/admin/finance/settings', 'PUT', { payLimit: n }, t('bk.lim.saved'));
+      }
+      const cat = e.target.closest('[data-bk-cat]');
+      if (cat) return void editCategory(cat.dataset.bkCat);
+      if (e.target.closest('[data-bk-cat-add]')) return void editCategory(null);
+      const mon = e.target.closest('[data-bk-mon]');
+      if (mon) return void editMonthly(mon.dataset.bkMon);
+      if (e.target.closest('[data-bk-mon-add]')) return void editMonthly(null);
+      if (e.target.closest('[data-bk-lock]')) return void send('/api/admin/books/lock', 'PUT', { closedThrough: $('bk-lock-month').value }, t('bk.lock.closed'));
+      if (e.target.closest('[data-bk-unlock]')) return void send('/api/admin/books/lock', 'PUT', { closedThrough: null }, t('bk.lock.opened'));
+      if (e.target.closest('[data-bk-man-add]')) { S.manual.lines.push({ account: '', debit: '', credit: '' }); return void render(); }
+      if (e.target.closest('[data-bk-man-save]')) return void saveManual();
+      const mv = e.target.closest('[data-bk-man-void]');
+      if (mv) {
+        const ok = await H.ask({ title: t('bk.man.voidTitle'), note: t('bk.man.voidNote'), fields: [], ok: t('bk.man.void'), danger: true });
+        if (ok) await send(`/api/admin/books/manual/${encodeURIComponent(mv.dataset.bkManVoid)}`, 'DELETE', undefined, t('bk.man.voided'));
+      }
+    });
+    tab.addEventListener('input', (e) => {
+      const el = e.target;
+      if (!el.closest || !el.closest('#bk-root')) return;
+      if (el.dataset.bkOpen) {
+        const [kind, ...rest] = el.dataset.bkOpen.split('-');
+        const id = rest.join('-');
+        if (kind === 'place') S.form.places[id] = el.value.trim();
+        else if (kind === 'party') S.form.parties[id] = el.value.trim();
+        else if (kind === 'capital') S.form.capital[id] = el.value.trim();
+        else if (kind === 'owed') S.form.owed[Number(id)].amount = el.value.trim();
+        liveOpening();
+        return;
+      }
+      if (el.dataset.bkOwedName !== undefined) { S.form.owed[Number(el.dataset.bkOwedName)].name = el.value; return; }
+      if (el.id === 'bk-man-memo') { S.manual.memo = el.value; return; }
+      const mi = el.dataset.bkManD ?? el.dataset.bkManC;
+      if (mi !== undefined) {
+        S.manual.lines[Number(mi)][el.dataset.bkManD !== undefined ? 'debit' : 'credit'] = el.value.trim();
+        const sums = manualSums(S.manual.lines);
+        $('bk-man-sum').textContent = sums.balanced ? t('bk.man.balanced', { v: num(sums.debit) }) : t('bk.man.diff', { v: num(sums.diff) });
+      }
+    });
+    tab.addEventListener('change', async (e) => {
+      const el = e.target;
+      if (!el.closest || !el.closest('#bk-root')) return;
+      if (el.id === 'bk-start' && S.form) {
+        S.form.startDate = el.value;
+        S.drawn = '';
+        // (The worked-out opening depends on the day: asked again.)
+        try { const s = await H.api(`/api/admin/books/setup?start=${encodeURIComponent(el.value)}`); S.setup = { ...S.setup, auto: s.auto }; } catch (err) { /* kept */ }
+        render();
+        return;
+      }
+      if (el.id === 'bk-from' || el.id === 'bk-to') {
+        S[el.id === 'bk-from' ? 'from' : 'to'] = el.value;
+        if (isDay(S.from) && isDay(S.to) && S.from <= S.to) refresh();
+        return;
+      }
+      if (el.id === 'bk-man-date') { S.manual.date = el.value; return; }
+      if (el.dataset.bkManAcc !== undefined) { S.manual.lines[Number(el.dataset.bkManAcc)].account = el.value; }
+    });
+    const mq = window.matchMedia('(max-width: 600px)');
+    const redraw = () => { if (active() && !$('tab-accounts').hidden) render(); else renderRow(); };
+    if (mq.addEventListener) mq.addEventListener('change', redraw); else if (mq.addListener) mq.addListener(redraw);
+  }
+  function reset() {
+    Object.assign(S, { view: null, period: 'month', from: '', to: '', report: 'income', home: null, rep: null, lines: null, account: null, setup: null, form: null, manual: null, drawn: '', busy: false, showAllParties: false });
+    if ($('bk-root')) { $('bk-root').innerHTML = ''; $('bk-root').hidden = true; }
+    if ($('bk-parts')) $('bk-parts').innerHTML = '';
+  }
+  return {
+    init,
+    show,
+    onLang() { S.drawn = ''; if (active()) render(); else renderRow(); },
+    reset,
+    open,
+    leave,
+    active,
+    /** Row 2 drawn (admin-accounts.js asks when it draws its own frame). */
+    row: renderRow,
+    helpers,
+  };
+})();

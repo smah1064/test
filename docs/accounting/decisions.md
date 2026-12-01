@@ -179,3 +179,31 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Choice:** for anyone without `payroll`, the server answers with the salaries' lines (6300, 2400 and the payroll
   records) folded into one line per month, with no name: `ledger.redactBooks` and `accountLedger(…, { redact })`.
 - **Reason:** what the browser never receives cannot leak (a test scans every answer for the employees' names).
+
+### D-20. The books' server words live in the books' own file
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1).
+- **Question:** The refusals (`monthClosed`, `openingUnbalanced`…) need words in both languages. They belong in
+  `src/i18n.js` MESSAGES, which is shared and not one of the files this chat may change.
+- **Choice:** `src/acct-routes.js` keeps them in `WORDS` and adds them to `MESSAGES` when it loads.
+- **Reason:** every books word stays in one place, and the shared table is untouched (nothing for the main chat to
+  merge by hand).
+
+### D-21. A tab shows only once its stage is built
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1).
+- **Choice:** the second row lists all eight tabs of the picture in `VIEWS`, each with its stage; only built ones show
+  (`BUILT` in `public/js/admin-books.js`). The «خلاصة الفلوس» tiles and cards likewise show only what exists.
+- **Reason:** a tab that opens onto nothing would look broken; all five stages go live together anyway, so the full
+  row is what the team will see at release.
+
+### D-22. Where the books' parts sit on a phone
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1), from Management's answer "the 4 most used, then
+  «المزيد»" (#142).
+- **Choice:** the four first are «خلاصة الفلوس», «الصناديق الفرعية», «الإيصالات», «التقارير» (the daily ones); the rest
+  are in the «المزيد» sheet; the tab chosen always shows in the row. On a phone every button and box of the books is
+  at least 44 px tall and nothing scrolls sideways (the browser test checks both).
+
+### D-23. Expense categories show their data names everywhere
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 1), following D-15.
+- **Choice:** the expense form and the expenses list in «المصروفات» name a category from the data list (so a rename in
+  «إعداد الدفاتر» shows at once); the page's old words are used only if the data has no name.
+- **Cost:** today's old names («خامات ومنتجات», «إيجار وفواتير»…) become the picture's («خامات»، «إيجار»…).

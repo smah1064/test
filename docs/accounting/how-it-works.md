@@ -42,6 +42,12 @@ types debit or credit.** One pure module turns those records into the books ever
 | `src/ledger.js` | The pure part: chart of accounts, posting rules, start date and opening, month lock, the four reports, drill-down, redaction of salaries, void. No Express, no file system. | `build`, `chart`, `trialBalance`, `incomeStatement`, `balanceSheet`, `accountLedger`, `moneyNow`, `cleanOpening`, `openingCheck`, `autoOpeningFor`, `cleanManual`, `cleanCategories`, `categoriesOf`, `locked`, `voidRecord`, `redactBooks`, `periodRange`, `addRule` | `src/acct-routes.js`, `src/acct-excel.js`, the tests |
 | `src/acct-routes.js` | Every new route (`mount(app, deps)`, like `src/marketing-routes.js`); the month lock check; the approval checks for Finance's money changes; the one-time migration giving each recorded transfer an id. | `mount`, `monthlyList`, `sourceInfo` | `src/app.js` (wiring) |
 | `src/acct-excel.js` | «⬇ Excel للمحاسب»: a real `.xlsx` (Office Open XML, written with `zipStore` from `src/merge-data.js`; no new dependency), Arabic and right to left for the Arabic dashboard. | `workbook(books, { lang, from, to })`, `xlsx(sheets)` | the route `GET /api/admin/books/excel` |
+| `public/js/admin-books.js` | The screens of the second row of tabs, «الدفاتر», inside «الحسابات» (`window.AdminBooks`): the row itself (tabs by permission; on a phone the four most used and «المزيد»), «خلاصة الفلوس», «التقارير» with drill-down, «إعداد الدفاتر». Pure helpers at the top (no page): `viewsFor`, `phoneSplit`, `openingSums`, `manualSums`, `closableMonths`, `periodQuery`, `amountOf`. | `init(host)`, `show({ auto })`, `onLang()`, `reset()`, `open(view)`, `leave()`, `active()`, `row()` | `public/js/admin.js` (wiring), `public/js/admin-accounts.js` (`leave`, `row`, `active`) |
+| `public/js/i18n-admin-books.js` | Every word of those screens, English and Egyptian Arabic, from the approved pictures (`bk.*` keys). | | `public/admin.html` |
+| `public/css/admin-books.css` | The screens' styles: the approved mock-up's own rules (`docs/accounting/mockup/css.js`, scoped to `#bk-root`), then the rows, cards, drill-down, phones (one column, 44 px controls) and print (only the report). | | `public/admin.html` |
+| `test/acct-fixture.js` | A generated shop (seeded random orders, payments, wallets, refunds, cancels, bills, stock, cash moves, expenses) for the tests and screenshots. | `generated(seed, { orders, days, start })` | the tests |
+| `test/acct-books-ui.test.js` | The screen's pure helpers and its words (both languages, the same placeholders, the wording rules, every key used has words). | | `npm test` |
+| `test/e2e/acct-books.e2e.js` | The screens in Chromium: Management sets the opening (refused unbalanced), the home, a monthly expense confirmed, the reports' drill-down, row 1 ↔ row 2, Finance without setup, Operations without «الحسابات», a phone in both languages (nothing sideways, 44 px). `BOOKS_SHOTS=<dir>` saves screenshots. | | `npm run test:e2e` |
 | `test/acct-ledger.test.js` | Every posting rule, the always-balanced generated shop, the cross-checks, the reports, the opening, the month lock. | | `npm test` |
 | `test/acct-routes.test.js` | The routes through the real app: permissions, Finance never sees a person's pay, Operations sees no amounts, voids, the lock, the Excel read back. | | `npm test` |
 | `test/acct-docs.test.js` | Fails when a books file has no opening comment, or a file, collection or route is not described here. | | `npm test` |
@@ -54,6 +60,10 @@ types debit or credit.** One pure module turns those records into the books ever
 | `src/accounting.js` | `report()` skips voided expenses and cash moves; `cleanExpense(body, { categories })` accepts the categories as data. | §5.2, §3 |
 | `src/roles.js` | The new permissions `books.view`, `books.edit`, `boxes.review`, `payroll`, `books.setup`; Finance gets `books.view` and `books.edit`; every new route in `ROUTES`. | §7 |
 | `public/js/admin-roles.js` | The same permissions on the dashboard side. | §7 |
+| `public/js/admin-accounts.js` | Row 1 steps aside while a books tab is open (`renderFrame` asks `AdminBooks.active()`; `switchPart` calls `AdminBooks.leave()`); `frame()` exported; the expense form's categories and the expenses list take their names from the categories' data (`catName`). | §8, §3 |
+| `public/js/admin-finance.js`, `public/js/i18n-admin-finance.js` | «إيداع أو سحب»: capital and drawings are chosen per partner («الإدارة حطت فلوس: عزت»), sent with `partnerId`; the cash book's rows name the partner. | §5.4 |
+| `public/admin.html` | The two rows of tabs inside «الحسابات» (`.ac-rows`: row 1 «البيع والمصاريف» with today's `#acc-parts`, row 2 «الدفاتر» `#bk-parts`), `#bk-root`, and the style and script tags (each marked `acct:`). | §8 |
+| `test/finance.test.js`, `test/finance-review.test.js`, `test/admin-finance.test.js`, `test/e2e/finance.e2e.js`, `test/e2e/finance-review-75.e2e.js` | A capital deposit or drawing now names its partner (the rule of §5.4); one more check that one without is refused. | §5.4 |
 
 ## 3. Data (`store.db`)
 
@@ -206,4 +216,40 @@ bank as capital: Dr 1102 5,000 · Cr 3200 5,000.
 
 ## 8. The wiring in shared files (`// acct:`; for the main chat to review)
 
-Described here as it is made, each in a commit titled `Wiring (main chat to review): …`. (Stage 1, in progress.)
+Every line is marked `// acct:` (or `/* acct: */` inside a line), in commits titled `Wiring (main chat to review): …`.
+
+### `src/app.js` (stage 1)
+
+| Where | Change | Why |
+|---|---|---|
+| top, `require` | `const acctRoutes = require('./acct-routes')` | the books' routes |
+| after `whoStamp` (finance section) | `const acct = acctRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, dataDir, finSettings, whoStamp, enAr, moneyIn, langOf })` and `Object.assign(APPROVAL_CHECKS, acct.approvalChecks)` | mounts every books route after the money helpers exist; Finance's monthly confirm and «اتدفع» over the limit wait for Management like today's money changes |
+| `recordPayment` | each new `payment.received[]` entry gets `id: crypto.randomUUID()` | §5.1 (old entries: a one-time migration in `acct-routes.mount`) |
+| `POST /api/admin/expenses` | categories from `acct.categoryIds()`; `acct.lockCheck(expense.date)`; `...whoStamp(req)` on the record | §3, §2, §5.3 |
+| `DELETE /api/admin/expenses/:id`, `/supplier-payments/:id`, `/supplier-returns/:id`, `/cash/moves/:id` | `acct.voidRecord(kind, id, req)` instead of `splice` / `filter`; `acct.lockCheck(record.date)` first; a voided record is "already gone" (404) | §5.2, §2 |
+| `DELETE /api/admin/bills/:id` | `acct.lockCheck(bill.date)` | §2 |
+| `saveBill`, `savePayment`, `saveReturn`, `saveCashMove` | `acct.lockCheck(date)` after the record is read | §2 |
+| `paidToday`, `returnedToday`, `takenToday`, `putToday`, `countedToday`, `placeNow`, the cash list's `counted`, the expense delete's approval check | skip `void` records | §5.2: a voided record counts nowhere |
+| `refundCheck` | the limit is `accounting.cashPaid(order) − refunded` instead of `order.total − refunded` | §5.7: **a rule change**: credit from the wallet is given back to the wallet, never as money |
+| `POST /api/admin/orders/:orderId/refunds` | `acct.lockCheck(today)` | §2 |
+| `GET /api/admin/accounts` | `categories` from the data list (ids, archived ones left out), and `categoryList` (with names) | §3 |
+
+### `public/js/admin.js` (stage 1)
+
+| Where | Change |
+|---|---|
+| `reset` on signing out (~236) | `AdminBooks.reset()` |
+| `show` of a tab (~3242) | while a books tab is open, «الحسابات» shows `AdminBooks.show({ auto })` instead of `AdminAccounts.show` |
+| `onLang` (~3304) | `AdminBooks.onLang()` |
+| `init` (~4663) | `AdminBooks.init({ api, ask, toast, can, access, go, sentForApproval })` |
+
+No change to `public/js/editor.js` or `public/js/i18n.js`. The server words of the books' refusals are added to
+`src/i18n.js` MESSAGES from `src/acct-routes.js` itself (`WORDS`), so that shared file is not edited (D-20).
+
+## 9. Tests
+
+`npm test` runs `test/acct-ledger.test.js` (every posting rule, start date and opening, manual entries, the lock,
+the reports, the redaction, the always-balanced generated shops cross-checked with the cash book, stock, wallets and
+statements, the two profit views, the biggest case, the Excel read back), `test/acct-routes.test.js` (the routes
+through the real app), `test/acct-books-ui.test.js` and `test/acct-docs.test.js`. `PREVIEW_LOCK=off npm run
+test:e2e` runs `test/e2e/acct-books.e2e.js`.
