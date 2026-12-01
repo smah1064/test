@@ -5614,7 +5614,34 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // The customer is told, by email when they gave one (QA #61).
     for (const o of ended) notify.orderCancelled(forCustomer(o), {}).catch((e) => console.warn('[notify] expired', e.message));
   }
-  if (cleanupEvery) setInterval(() => { try { expireUnpaid(); } catch (e) { console.warn('[expire unpaid]', e.message); } }, 5 * 60e3).unref();
+  /**
+   * #61 (the owner's choice C, point 4): a reminder email a few hours before an unpaid order's hold ends: 6 hours with
+   * the 24-hour hold, a quarter of the hold when it is set shorter. Once per order (payment.remindedAt); not once part
+   * has arrived, nor for paid, expired or cancelled orders; only customers who gave an email (customerEmail checks).
+   */
+  function remindUnpaid() {
+    const now = Date.now();
+    const due = store.listOrders().filter((o) => {
+      if (!isPrepaid(o) || o.cancelled || !o.payment.dueAt || o.payment.remindedAt) return false;
+      if (['paid', 'expired', 'partial'].includes(o.payment.status) || receivedOf(o) > 0) return false;
+      const left = Date.parse(o.payment.dueAt) - now;
+      const before = Math.min(6, (Number(o.payment.holdHours) || 24) / 4) * 3600e3;
+      return left > 0 && left <= before && Boolean(o.customer && o.customer.email);
+    });
+    if (!due.length) return [];
+    const sent = [];
+    store.mutate(() => {
+      for (const x of due) {
+        const o = store.getOrder(x.id);
+        if (!o || o.payment.remindedAt) continue;
+        o.payment.remindedAt = new Date(now).toISOString();
+        sent.push(o);
+      }
+    });
+    for (const o of sent) notify.paymentReminder(forCustomer(o), {}).catch((e) => console.warn('[notify] reminder', e.message));
+    return sent.map((o) => o.number);
+  }
+  if (cleanupEvery) setInterval(() => { try { expireUnpaid(); } catch (e) { console.warn('[expire unpaid]', e.message); } try { remindUnpaid(); } catch (e) { console.warn('[remind unpaid]', e.message); } }, 5 * 60e3).unref();
 
   // ---------- After a guest order: keep it on a new account (owner's OK, UX item 8, 26 Nov) ----------
   // The order page offers "Save your orders": the order's own name, mobile and email, and a password typed there.
@@ -11904,6 +11931,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
   };
   app.locals.cleanup = runCleanup;
+  app.locals.remindUnpaid = remindUnpaid;
   app.locals.auth = auth;
   app.locals.store = store;
   if (cleanupEvery) {

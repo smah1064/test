@@ -316,3 +316,27 @@ test('#80: the customer is emailed when the shop replies to a problem report or 
   assert.deepStrictEqual(await notify.problemAnswered(order({ customer: { name: 'Mona', phone: '01012345678' } }), { reply: 'hi', status: '', resolution: null, item }, { origin: ORIGIN }), { email: 'skipped', reason: 'noEmail' });
   assert.strictEqual(sent.length, before);
 });
+
+// ---------- QA #61, point 4: the reminder before the hold ends ----------
+test('#61: the reminder says the order is held until when (Cairo time), how much, both ways, and the screenshot', async () => {
+  const r = await notify.paymentReminder(order(), { origin: ORIGIN });
+  assert.strictEqual(r.email, 'sent');
+  const m = sent.find((x) => x.to === 'mona@example.test');
+  assert.match(m.subject, /^إبداع: طلبك رقم ١٠٠٣ محجوز لحد ٣٠ نوفمبر/);
+  for (const s of both(m)) {
+    assert.match(s, /طلبك رقم ١٠٠٣ محجوز لحد ٣٠ نوفمبر/);
+    assert.match(s, /١٢:٠٠/, 'Cairo time');
+    assert.match(s, /حوّل ٤٢٥ ج\.م\. على فودافون كاش/);
+    assert.match(s, /ارفع صورة \(سكرين شوت\) من رسالة التحويل على صفحة طلبك/);
+    assert.match(s, /الطلب هيتلغي لوحده/);
+    assert.ok(noDotByDigit(s));
+  }
+  sent = [];
+  await notify.paymentReminder(order({ lang: 'en' }), { origin: ORIGIN });
+  assert.match(sent[0].subject, /^Your order no\. 1003 is held until 30 November/);
+  assert.match(sent[0].text, /Send EGP\s?425 by Vodafone Cash to 01012345678 or InstaPay to ebda3@instapay/);
+  // No email given: nothing sent.
+  sent = [];
+  assert.strictEqual((await notify.paymentReminder(order({ customer: { name: 'Mona', phone: '01012345678' } }), { origin: ORIGIN })).email, 'skipped');
+  assert.strictEqual(sent.length, 0);
+});

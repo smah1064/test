@@ -918,6 +918,34 @@ function orderCancelled(order, { origin } = {}) {
   });
 }
 
+/**
+ * The hold is ending soon and nothing has arrived (#61, the owner's choice C, point 4): once per order, a few hours
+ * before payment.dueAt, in the order's language and Cairo time: held until when, how much, both ways with their
+ * numbers, the screenshot on the order page. Not for orders paid, part-paid or cancelled (the caller checks).
+ */
+function paymentReminder(order, { origin } = {}) {
+  return customerEmail('payment reminder', order, origin, (lang, links) => {
+    const p = order.payment || {};
+    const n = custNo(order.number, lang);
+    const ar = lang === 'ar';
+    const due = round2(p.amount != null ? p.amount : order.total);
+    const by = cairoTime(p.dueAt, lang);
+    const send = { text: sendMoneyLine(order, lang, { amount: due }), html: sendMoneyLine(order, lang, { amount: due, html: true }) };
+    const shot = { text: screenshotLine(lang, links.track), html: screenshotLine(lang, links.track, { html: true }) };
+    return customerCard(order, lang, {
+      icon: '⏰',
+      subject: ar ? `إبداع: طلبك رقم ${n} محجوز لحد ${by}` : `Your order no. ${n} is held until ${by} · ebda3`,
+      paras: [
+        ar ? `طلبك رقم ${n} محجوز لحد ${by}. لسه ماوصلناش تحويلك.` : `Your order no. ${n} is held until ${by}. We haven't received your transfer yet.`,
+        payWays(p).length ? send : '',
+        shot,
+        ar ? 'لو التحويل ماوصلش لحد المعاد ده، الطلب هيتلغي لوحده.' : 'If the transfer does not arrive by then, the order is cancelled on its own.',
+      ],
+      buttons: [[links.track, W[lang].track]],
+    });
+  });
+}
+
 /** Money given back on an order (`refund` = { amount, ... } as recorded in order.refunds): the amount, and the total so far. */
 function refundRecorded(order, refund, { origin } = {}) {
   return customerEmail('refund', order, origin, (lang, links) => {
@@ -994,4 +1022,4 @@ function problemAnswered(order, what, { origin } = {}) {
   });
 }
 
-module.exports = { problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+module.exports = { paymentReminder, problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
