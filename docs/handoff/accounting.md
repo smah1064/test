@@ -85,19 +85,66 @@ At the end of every stage:
    must pass, the old tests as well as yours.
 2. Check every screen of the stage against its picture at 1366 and 360 px, in Arabic and English, as the
    person who may see it and as one who may not (Management, Finance, a box holder, Operations).
-3. Push the stage to your branch (so nothing is lost) and tell Management in your own chat what the stage
+3. Bring the documentation up to date (below): `how-it-works.md`, `decisions.md`, `stages.md`,
+   `glossary.md` and the comments in the code.
+4. Push the stage to your branch (so nothing is lost) and tell Management in your own chat what the stage
    does, what you tested and what you saw. No issue, no `[MERGE]` yet.
 
 After stage 5, run the whole check again across all five stages (the "always balanced" test with a big
 generated shop, the biggest case, the Finance privacy scan, start again), then ask Management to open
 **one** issue: `[MERGE] <your branch>: Accounting stages 1–5 (the books)`, with the exact commit SHA to merge,
 the commits, what changes for the team, the tests and their results, screenshots of every screen compared with
-the approved pictures, and the list of the `Wiring (main chat to review)` commits. The main chat reviews the
+the approved pictures, the list of the `Wiring (main chat to review)` commits, and the four documents of
+«Documentation» below (with what changed in them since stage 1). The main chat reviews the
 wiring line by line, merges that exact commit, runs its full test run, releases once, checks the live site and
 comments `Live at <commit>` on your issue and on #142.
 
 Tests to write with each stage are in §11 of the plan; the "always balanced" test, the place / stock / wallet /
 party cross-checks and the Finance privacy scan come with stage 1 and grow with each stage.
+
+## Documentation (Management's rule, 1 Dec 2026): part of the work, not an extra
+Management's words: "every thing the accounting in other chat does to code to be documented very well. So other
+human beings later can understand how its built and the reasoning behind it". Write it for a developer or an
+accountant who joins later, knows nothing of these chats, and has only the repository. Plain English, short
+sentences, the Arabic words in brackets where the screens use them. Keep it up to date in the same commit as
+the code it describes: a stage is not finished until its documentation is.
+
+1. **`docs/accounting/how-it-works.md`, the guide to the code.** It covers:
+   - the big picture, with a simple diagram: the shop's records → `src/ledger.js` → the entries → the
+     reports, screens and Excel;
+   - every file you add or change: what it does, its main functions, and who calls them;
+   - every new `store.db` collection: its fields, their meaning, who writes them and who reads them;
+   - every route: its method and path, who may call it (permission), what it takes and what it answers;
+   - how the posting works, step by step, with one worked example per kind of record (a real-looking order,
+     refund, bill, box expense, cheque, payroll month), showing the debit and credit lines it makes;
+   - how to do the common changes: add an expense category, add a posting rule, add a report column, add a
+     permission;
+   - the wiring in `src/app.js` and `public/js/admin.js`: each `// acct:` change, where it is and why.
+2. **`docs/accounting/decisions.md`, why it is built this way.** One short entry per decision, numbered
+   (D-1, D-2…), each with: the date; who decided (Management on #142, or this chat); the question; the options
+   considered; the choice; the reason; and what it costs or rules out. Include the plan's big choices (the
+   books worked out from the records instead of typed; void instead of delete; the month lock; the two profit
+   views; prepayment only) and every choice you make while building, small or large (a field name, a rounding
+   rule, how a corner case is posted). When you change your mind, add a new entry that replaces the old one;
+   never erase the history.
+3. **`docs/accounting/stages.md`, what each stage did.** For each stage: what was built, the files, the
+   tests added, what was checked by hand and on which screens, what is known to be missing or limited, and
+   anything left for a later stage.
+4. **`docs/accounting/glossary.md`, the words.** Every accounting term in Arabic and English as the screens use
+   it, with its meaning in one plain line (مدين / debit, دائن / credit, قيد / entry, ميزان المراجعة / trial
+   balance, إهلاك / depreciation, سلفة / advance…), and every account code of the chart.
+5. **In the code itself:**
+   - every new file starts with a comment that says what it is for and points to its section in
+     `how-it-works.md`;
+   - every posting rule has a comment giving the rule in words, the plan section (for example `§4 refunds`) and
+     the decision number when one applies;
+   - anything not obvious says *why*, not only what (for example why a cancelled order's printer charge stays
+     owed);
+   - every test says in its title what it proves.
+6. **A check:** `test/acct-docs.test.js` fails when any `src/ledger.js`, `src/acct-*.js` or
+   `public/js/admin-books*.js` file has no opening comment, is missing from `how-it-works.md`, or when a
+   `store.db` collection or route added by you is not described there. The main chat will not merge without
+   the documentation, and reviews it with the code.
 
 ## Rules
 - **Ask Management before opening a `[MERGE]` issue or sending anything to the main chat** (his rule of 28 Nov):

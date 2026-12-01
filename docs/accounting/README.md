@@ -374,8 +374,16 @@ chat's review, full test run, one release and the live check. The steps per stag
 5. **Partners, assets, year close, start again (stage 5):** partners page, assets and depreciation, year close,
    «ابدأ الدفاتر من جديد».
 
+**Documentation (Management's rule, 1 Dec 2026):** everything built is documented so that people who join later
+understand how it is built and why: `how-it-works.md` (the guide to the code), `decisions.md` (every decision
+with its reason), `stages.md` (what each stage did), `glossary.md` (the words), and comments in the code. The
+details are in the brief (`docs/handoff/accounting.md`, «Documentation»). A stage is not finished until its
+documentation is.
+
 ## 11. Tests (with every stage; full `npm test` and `PREVIEW_LOCK=off npm run test:e2e` at the end of each stage and before the `[MERGE]`)
 
+- **Documentation** (`test/acct-docs.test.js`): every new file has its opening comment and is described in
+  `how-it-works.md`, with every new collection and route.
 - **Every posting rule** (one unit test per row of §4): a small shop with that record → exactly the expected
   lines, dated right, linked to its source.
 - **Always balanced:** a generated shop (random orders, payments, refunds, cancels, expiries, wallets, bills,
