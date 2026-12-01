@@ -266,6 +266,10 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
       const govs = new Map(GOVERNORATES.map((g) => [g.id, g.name]));
       return res.type('text/csv; charset=utf-8').send(marketing.customersCsv(v, lang, (id, l) => (govs.get(id) || {})[l] || id));
     }
+    if (req.query.part === 'campaigns') {
+      res.set('Content-Disposition', `attachment; filename="campaigns-${from || 'start'}-to-${to || 'today'}.csv"`);
+      return res.type('text/csv; charset=utf-8').send(marketing.campaignsCsv(viewOf(from, to), lang));
+    }
     return res.type('text/csv; charset=utf-8').send(marketing.channelsCsv(viewOf(from, to), lang));
   });
   const settingsOut = () => {

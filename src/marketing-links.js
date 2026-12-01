@@ -145,6 +145,7 @@ function mount(app, { store, guard, HttpError, products, categories, marketing, 
       campaigns,
       coupons: (store.db.coupons || []).filter((c) => c.active !== false).map((c) => ({ id: c.id, code: c.code })),
       places: Object.keys(PLACES),
+      categories: categories(),
     });
   });
   const targetSets = () => ({ products: new Set(products().map((p) => p.id)), categories: new Set(categories().map((c) => c.id)) });

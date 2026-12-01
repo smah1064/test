@@ -340,6 +340,13 @@ const CSV_WORDS = {
   ar: { channel: 'المصدر', visits: 'زيارات', uniques: 'زائر مختلف', paidOrders: 'طلبات مدفوعة', bought: 'اشتروا من الزوار ٪', sales: 'المبيعات (ج.م.)', newCustomers: 'عملاء جداد', total: 'الإجمالي',
     ch: { instagram: 'إنستجرام', facebook: 'فيسبوك', tiktok: 'تيك توك', google: 'جوجل', direct: 'واتساب ومباشر', influencer: 'مؤثرين', print: 'مطبوعات (QR)', other: 'تاني' } },
 };
+/** The campaigns table as a file for Excel (stage 3). */
+function campaignsCsv(view, lang = 'ar') {
+  const w = CSV_WORDS[lang] || CSV_WORDS.ar;
+  const head = lang === 'en' ? ['Campaign', 'Channel', 'Visits', 'Orders', 'Sales (EGP)', 'New customers'] : ['الحملة', 'القناة', 'زيارات', 'طلبات', 'المبيعات (ج.م.)', 'عملاء جداد'];
+  const rows = [head, ...view.campaigns.map((c) => [c.campaign, w.ch[c.channel] || c.channel, c.visits, c.orders, c.sales, c.newCustomers || 0])];
+  return `\ufeff${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+}
 /** The sources table as a file for Excel (with a BOM, so Excel reads the Arabic). */
 function channelsCsv(view, lang = 'ar') {
   const w = CSV_WORDS[lang] || CSV_WORDS.ar;
@@ -374,4 +381,4 @@ function customersCsv(view, lang = 'ar', govName = (id) => id) {
 
 const validDay = (v) => (DAY_RE.test(String(v || '')) ? String(v) : null);
 
-module.exports = { ordersSums, overview, channelsCsv, salesOf, isPaid, customerOf, channelOf, validDay, cartsSums, cartsOfDay, customersSums, customersCsv, viewsVsSales, noResults, VIEWS_MIN, LOW_RATE };
+module.exports = { ordersSums, overview, channelsCsv, campaignsCsv, salesOf, isPaid, customerOf, channelOf, validDay, cartsSums, cartsOfDay, customersSums, customersCsv, viewsVsSales, noResults, VIEWS_MIN, LOW_RATE };
