@@ -102,6 +102,9 @@ test('the shop: every product numbered from 1001 in catalogue order; codes on th
   assert.ok(s.orders.some((x) => x.id === o.id));
   const byProduct = (await admin(`/api/admin/search?q=${n}`)).json;
   assert.strictEqual(byProduct.products[0].id, 'tshirt');
+  // The accountant's file: each item with its codes.
+  const csv = await (await fetch(`${base}/api/admin/accounts.csv?from=2020-01-01&to=2099-12-31`, { headers: { Authorization: `Bearer ${token}` } })).text();
+  assert.ok(csv.includes(`[${want.join(' ')}]`), csv.slice(0, 600));
   // The numbers are kept: the same after a restart from the saved data.
   const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'db.json'), 'utf8')).skus;
   assert.strictEqual(saved.products.tshirt.n, n);

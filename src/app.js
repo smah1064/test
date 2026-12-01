@@ -10607,7 +10607,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.get('/api/admin/accounts.csv', requireAdmin, (req, res) => {
     const r = reportFor(req);
     res.set('Content-Disposition', `attachment; filename="accounts-${r.from || 'start'}-to-${r.to || 'today'}.csv"`);
-    res.type('text/csv; charset=utf-8').send(accounting.reportCsv(r, nameOf, { lang: langOf(req) }));
+    // (Each item with its product code, for the accountant: #136.)
+    const codes = new Map(store.listOrders().flatMap((o) => o.items.map((it) => { const x = itemSkus(it); return [it.id, x.skuLines ? [...new Set(x.skuLines.map((l) => l.sku))].join(' ') : x.sku || '']; })));
+    res.type('text/csv; charset=utf-8').send(accounting.reportCsv(r, nameOf, { lang: langOf(req), skuOf: (id) => codes.get(id) || '' }));
   });
   // (Only a cost sent clears or sets it: a request without the field changed nothing but cleared the saved cost. An
   // explicit null or empty clears it, as the dashboard's emptied box does. QA 26 Nov.)
