@@ -131,3 +131,71 @@ test('a flood is capped: one visitor\'s hits in a day are limited', () => {
 test('merge adds numbers at any depth', () => {
   assert.deepStrictEqual(merge({ a: 1, b: { c: 2 } }, { a: 2, b: { c: 3, d: 1 }, e: { f: 4 } }), { a: 3, b: { c: 5, d: 1 }, e: { f: 4 } });
 });
+
+// ---------- Review fixes (1 Dec) ----------
+test('a salt already there is never replaced: every copy reads the same one', () => {
+  const dir = tmp();
+  const day = '2026-12-01';
+  fs.writeFileSync(path.join(dir, `salt-${day}.txt`), 'a'.repeat(64));
+  const A = new AnalyticsStore({ dir, now: () => at('2026-12-01T10:00:00Z'), flushMs: 0 });
+  assert.strictEqual(A.saltOf(day), 'a'.repeat(64));
+  assert.strictEqual(fs.readFileSync(path.join(dir, `salt-${day}.txt`), 'utf8'), 'a'.repeat(64));
+  assert.deepStrictEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.tmp')), [], 'no leftovers');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('two copies closing the same day count it once; a copy that finds it being closed waits', () => {
+  const dir = tmp();
+  let now = at('2026-11-30T10:00:00Z');
+  const A = new AnalyticsStore({ dir, now: () => now, flushMs: 0 });
+  const B = new AnalyticsStore({ dir, now: () => now, flushMs: 0 });
+  A.record({ k: 'a', e: 'view', p: '/' });
+  B.record({ k: 'b', e: 'view', p: '/' });
+  now = at('2026-12-01T10:00:00Z');
+  // B is closing it (its lock): A leaves it.
+  fs.writeFileSync(path.join(dir, '2026-11-30.json.lock'), '');
+  A.closeDays({ force: true });
+  assert.ok(fs.existsSync(path.join(dir, 'hits-2026-11-30.jsonl')), 'left for the copy that holds the lock');
+  fs.unlinkSync(path.join(dir, '2026-11-30.json.lock'));
+  A.closeDays({ force: true });
+  B.closeDays({ force: true });
+  A.closeDay('2026-11-30');
+  assert.strictEqual(A.totals('2026-11-30', '2026-11-30').uniques, 2, 'counted once');
+  assert.deepStrictEqual(fs.readdirSync(dir).filter((f) => /closing|lock|^hits-2026-11-30/.test(f)), []);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a step alone never starts a visit; a late hit into a closed day updates the month', () => {
+  const t0 = at('2026-11-10T08:00:00Z');
+  const T = summarize([{ k: 'A', t: t0, e: 'view', p: '/' }, { k: 'A', t: t0 + 45 * MIN, e: 'cart', p: '/editor' }, { k: 'B', t: t0, e: 'checkout', p: '/cart' }]);
+  assert.strictEqual(T.visits, 1, 'the cart 45 minutes later is not a visit');
+  assert.strictEqual(T.funnel.cart, 2, 'its step still counts');
+  const dir = tmp();
+  let now = at('2026-11-10T10:00:00Z');
+  const A = new AnalyticsStore({ dir, now: () => now, flushMs: 0 });
+  A.record({ k: 'a', e: 'view', p: '/' });
+  now = at('2026-12-02T10:00:00Z');
+  A.closeDays({ force: true });
+  assert.strictEqual(A.totals('2026-11-01', '2026-11-30').views, 1);
+  const later = Date.now() + 5000;
+  fs.appendFileSync(path.join(dir, 'hits-2026-11-10.jsonl'), `${JSON.stringify({ t: at('2026-11-10T20:00:00Z'), k: 'z', e: 'view', p: '/' })}\n`);
+  A.closeDays({ force: true });
+  fs.utimesSync(path.join(dir, '2026-11-10.json'), later / 1000, later / 1000);
+  A.closeDays({ force: true });
+  assert.strictEqual(A.totals('2026-11-01', '2026-11-30').views, 2, 'the month summary follows the day');
+  assert.strictEqual(A.totals('2010-01-01', '2026-11-30').views, 2, 'a period from long before counting began');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('today\'s file is read a piece at a time: lines added between two reads are counted', () => {
+  const dir = tmp();
+  const A = new AnalyticsStore({ dir, now: () => at('2026-12-01T10:00:00Z'), flushMs: 0 });
+  A.record({ k: 'a', e: 'view', p: '/' });
+  assert.strictEqual(A.totals('2026-12-01', '2026-12-01').views, 1);
+  A.record({ k: 'b', e: 'view', p: '/' });
+  fs.appendFileSync(path.join(dir, 'hits-2026-12-01.jsonl'), `${JSON.stringify({ t: at('2026-12-01T10:00:00Z'), k: 'c', e: 'view', p: '/' })}\n{"half`);
+  assert.strictEqual(A.totals('2026-12-01', '2026-12-01').views, 3);
+  fs.appendFileSync(path.join(dir, 'hits-2026-12-01.jsonl'), `":1}\n`);
+  assert.strictEqual(A.totals('2026-12-01', '2026-12-01').uniques, 3, 'a broken line is skipped');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

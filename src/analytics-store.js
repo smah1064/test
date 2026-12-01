@@ -30,7 +30,7 @@ const VISIT_GAP = 30 * 60e3;
 const DESIGN_PAGES = new Set(['/editor', '/book', '/photos']);
 /** Hits kept for one visitor in a day, and for the whole day (a flood never fills the disk). */
 const MAX_PER_KEY = 600;
-const MAX_PER_DAY = 400000;
+const MAX_PER_DAY = 150000;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** An empty day's totals. */
@@ -65,6 +65,11 @@ function summarize(hits) {
     let firstChannel = null;
     const closeVisit = () => { if (visit) T.duration += Math.max(0, visit.last - visit.start); };
     for (const h of list) {
+      // (A step alone (cart, checkout) never starts a visit: only a page does. Review, 1 Dec.)
+      if (h.e !== 'view' && (!visit || h.t - visit.last >= VISIT_GAP)) {
+        if (h.e === 'cart' || h.e === 'checkout' || h.e === 'editor' || h.e === 'product') seen.add(h.e);
+        continue;
+      }
       if (!visit || h.t - visit.last >= VISIT_GAP) {
         closeVisit();
         const ch = h.c || 'direct';
@@ -151,17 +156,20 @@ class AnalyticsStore {
   saltOf(day) {
     if (this.salts.has(day)) return this.salts.get(day);
     const file = path.join(this.dir, `salt-${day}.txt`);
-    let salt = null;
+    // (Written whole to a file of our own, then linked under the day's name: another copy never reads half a salt,
+    // and nobody overwrites the one that was there first. Review, 1 Dec.)
+    let salt = crypto.randomBytes(32).toString('hex');
+    const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     try {
-      salt = crypto.randomBytes(32).toString('hex');
-      fs.writeFileSync(file, salt, { flag: 'wx' });
+      fs.writeFileSync(tmp, salt);
+      fs.linkSync(tmp, file);
     } catch (e) {
-      salt = null;
-      try { salt = fs.readFileSync(file, 'utf8').trim(); } catch (er) { /* none */ }
-      if (!/^[0-9a-f]{64}$/.test(salt || '')) {
-        salt = crypto.randomBytes(32).toString('hex');
-        try { fs.writeFileSync(file, salt); } catch (er) { /* kept in memory only */ }
-      }
+      let read = '';
+      for (let i = 0; i < 5 && !/^[0-9a-f]{64}$/.test(read); i++) { try { read = fs.readFileSync(file, 'utf8').trim(); } catch (er) { read = ''; } }
+      // (Unreadable: this copy keeps its own in memory, and the file is left alone.)
+      if (/^[0-9a-f]{64}$/.test(read)) salt = read;
+    } finally {
+      unlink(tmp);
     }
     // (Only today's salt is kept in memory: yesterday's goes with its file when the day closes.)
     for (const d of this.salts.keys()) if (d !== day) this.salts.delete(d);
@@ -224,17 +232,7 @@ class AnalyticsStore {
     try { names = fs.readdirSync(this.dir); } catch (e) { return; }
     for (const f of names) {
       const hm = /^hits-(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f);
-      if (hm && hm[1] < today) {
-        const day = hm[1];
-        const out = path.join(this.dir, `${day}.json`);
-        const hits = readHits(path.join(this.dir, f));
-        const before = readJson(out);
-        // (Another copy may have closed the day already, and a late hit landed after: added to its totals.)
-        const totals = before ? merge(before, summarize(hits)) : summarize(hits);
-        writeJson(out, { ...totals, day });
-        this.closed.delete(day);
-        unlink(path.join(this.dir, f));
-      }
+      if (hm && hm[1] < today) this.closeDay(hm[1]);
     }
     // (Salts of closed days: gone with them.)
     for (const f of names) {
@@ -251,11 +249,42 @@ class AnalyticsStore {
       const file = path.join(this.dir, `${m}.json`);
       const days = names.filter((f) => f.startsWith(`${m}-`) && /^\d{4}-\d{2}-\d{2}\.json$/.test(f));
       const have = readJson(file);
-      if (have && have.daysCount === days.length) continue;
+      // (Rebuilt when a day was added, or changed after the summary: a late hit merged into a closed day.)
+      const mtime = (f) => { try { return fs.statSync(path.join(this.dir, f)).mtimeMs; } catch (e) { return 0; } };
+      const newest = Math.max(0, ...days.map(mtime));
+      if (have && have.daysCount === days.length && mtime(`${m}.json`) >= newest) continue;
       let sum = emptyTotals();
       for (const f of days) { const d = readJson(path.join(this.dir, f)); if (d) { const { day, ...rest } = d; sum = merge(sum, rest); } }
       writeJson(file, { ...sum, month: m, daysCount: days.length });
       this.closed.delete(m);
+    }
+  }
+
+  /**
+   * One day over: its hits summed into its totals file. Several copies of the app may try at once: each first takes
+   * the hits file for itself (renamed: only one succeeds), and the totals file is changed under a lock. A hit written
+   * after the rename starts a new hits file, closed the next time. (Review, 1 Dec.)
+   */
+  closeDay(day) {
+    const lock = path.join(this.dir, `${day}.json.lock`);
+    try { if (Date.now() - fs.statSync(lock).mtimeMs > 120e3) unlink(lock); } catch (e) { /* no lock */ }
+    let fd = null;
+    try { fd = fs.openSync(lock, 'wx'); } catch (e) { return; } // (another copy is closing it: next time)
+    try {
+      const mine = path.join(this.dir, `hits-${day}.jsonl.closing-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+      try { fs.renameSync(path.join(this.dir, `hits-${day}.jsonl`), mine); } catch (e) { return; }
+      const out = path.join(this.dir, `${day}.json`);
+      const before = readJson(out);
+      const now = summarize(readHits(mine));
+      // (Closed already, and a late hit came after: added to its totals.)
+      const { day: d0, ...rest } = before || {};
+      writeJson(out, { ...(before ? merge(rest, now) : now), day });
+      this.closed.delete(day);
+      this.closed.delete(day.slice(0, 7));
+      unlink(mine);
+    } finally {
+      try { fs.closeSync(fd); } catch (e) { /* closed */ }
+      unlink(lock);
     }
   }
 
@@ -277,14 +306,29 @@ class AnalyticsStore {
     let size = -1;
     try { size = fs.statSync(file).size; } catch (e) { /* none yet */ }
     const waiting = this.buffer.filter((h) => cairoDay(h.t) === day);
-    const c = this.openCache.get(day);
-    if (c && c.size === size && !waiting.length) return c.totals;
-    const totals = summarize([...(size >= 0 ? readHits(file) : []), ...waiting]);
-    if (!waiting.length) {
-      this.openCache.clear();
-      this.openCache.set(day, { size, totals });
+    // (Only the lines added since the last read are read: the day's file is never read whole again. Review, 1 Dec.)
+    let c = this.openCache.get(day);
+    if (!c || size < c.size) c = { size: 0, hits: [], rest: '', totals: null };
+    if (size > c.size) {
+      let fd = null;
+      try {
+        fd = fs.openSync(file, 'r');
+        const buf = Buffer.alloc(size - c.size);
+        const n = fs.readSync(fd, buf, 0, buf.length, c.size);
+        const lines = (c.rest + buf.subarray(0, n).toString('utf8')).split('\n');
+        c.rest = lines.pop();
+        for (const line of lines) { if (line) { try { c.hits.push(JSON.parse(line)); } catch (e) { /* a broken line */ } } }
+        c.size += n;
+        c.totals = null;
+      } catch (e) { /* gone meanwhile: closed */ } finally { if (fd !== null) fs.closeSync(fd); }
     }
-    return totals;
+    this.openCache.clear();
+    this.openCache.set(day, c);
+    if (!waiting.length) {
+      if (!c.totals) c.totals = summarize(c.hits);
+      return c.totals;
+    }
+    return summarize([...c.hits, ...waiting]);
   }
 
   /** The earliest day with anything counted, or null. */
@@ -303,7 +347,9 @@ class AnalyticsStore {
     this.closeDays();
     const today = this.today();
     const last = to && DAY_RE.test(to) && to < today ? to : today;
-    let first = from && DAY_RE.test(from) ? from : this.firstDay() || today;
+    const since = this.firstDay() || today;
+    // (Nothing was counted before the first day: a period starting years earlier starts there.)
+    let first = from && DAY_RE.test(from) && from > since ? from : since;
     let sum = emptyTotals();
     let guard = 0;
     while (first <= last && guard++ < 4000) {

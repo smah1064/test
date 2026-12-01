@@ -97,11 +97,34 @@ window.PODMarketing = (() => {
     if (!fresh && landing) return { ch: 'direct', at: now };
     return fresh;
   }
+  /**
+   * Pages whose address can carry a private key (an order's, a proof's, a shared design's, a password link) or a
+   * customer's own design or photos (the editor, the kids book, photo prints): Google Analytics never runs there and
+   * the consent message waits for another page. Our own counter counts them (path only). (Review, 1 Dec: a key in an address
+   * sent to Google would open the order for anyone who can read the reports.)
+   */
+  const PRIVATE_PAGES = new Set(['/order', '/proof', '/share', '/view', '/account', '/invoice', '/statement', '/editor', '/book', '/photos']);
+  /**
+   * The page as Google may see it: the path, and from the address only the campaign words and a product's, design's
+   * or category's id (never anything else). `ref`: the referring site's address, kept to its origin.
+   */
+  function gaPage(loc, ref) {
+    const u = new URL(loc);
+    const keep = new URLSearchParams();
+    const p = u.pathname.toLowerCase().replace(/\.html$/, '').replace(/\/+$/, '') || '/';
+    for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) if (u.searchParams.get(k)) keep.set(k, u.searchParams.get(k).slice(0, 120));
+    const id = p === '/product' || p === '/design' ? u.searchParams.get('id') : p === '/designs' ? u.searchParams.get('cat') : '';
+    if (id && /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(id)) keep.set(p === '/designs' ? 'cat' : 'id', id);
+    const q = keep.toString();
+    let referrer = '';
+    try { const r = ref ? new URL(ref) : null; if (r && r.origin !== u.origin) referrer = `${r.origin}/`; } catch (e) { referrer = ''; }
+    return { private: PRIVATE_PAGES.has(p), location: `${u.origin}${u.pathname}${q ? `?${q}` : ''}`, referrer };
+  }
   /** Consent: a choice counts only for the tools it was asked about ('ga' now; asked again when pixels are added). */
   const CONSENT_FOR = 'ga';
   const decided = (c) => Boolean(c && c.v === CONSENT_FOR && (c.a === 'yes' || c.a === 'no'));
 
-  const helpers = { classify, paramsOf, nextSource, cleanHost, decided, CONSENT_FOR };
+  const helpers = { classify, paramsOf, nextSource, cleanHost, decided, gaPage, CONSENT_FOR };
   if (typeof document === 'undefined' || typeof window === 'undefined' || !window.POD) return { helpers };
 
   // ==================== The page ====================
@@ -177,13 +200,16 @@ window.PODMarketing = (() => {
   const GA_ID = /^G-[A-Z0-9]{4,16}$/;
   function startGa(id) {
     if (!GA_ID.test(id || '') || document.getElementById('pod-ga')) return;
+    const pg = gaPage(location.href, document.referrer);
+    if (pg.private) return;
     window.dataLayer = window.dataLayer || [];
     // (gtag as Google writes it: arguments objects, not arrays.)
     window.gtag = window.gtag || function gtag() { window.dataLayer.push(arguments); }; // eslint-disable-line prefer-rest-params
     window.gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' });
     window.gtag('consent', 'update', { analytics_storage: 'granted' });
     window.gtag('js', new Date());
-    window.gtag('config', id);
+    // (Only the page's path and campaign words, and the referring site's origin: never the rest of an address.)
+    window.gtag('config', id, { page_location: pg.location, page_referrer: pg.referrer });
     const s = document.createElement('script');
     s.id = 'pod-ga';
     s.async = true;
@@ -224,6 +250,7 @@ window.PODMarketing = (() => {
   async function consent() {
     config = await loadConfig();
     if (!config || !config.ga4) return; // (GA4 off: no message, nothing loads.)
+    if (gaPage(location.href, '').private) return; // (A page with a private key: no message, nothing loads.)
     const c = read(localStorage, 'pod-consent');
     if (!decided(c)) return showBar();
     if (c.a === 'yes') startGa(config.ga4);

@@ -35,6 +35,29 @@ const EVENTS = new Set(['view', 'cart', 'checkout']);
 /** The campaign words and click ids read from a landing page (anything else in its address is never sent or kept). */
 const PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'fbclid', 'gclid', 'gbraid', 'wbraid', 'ttclid'];
 const GA4_RE = /^G-[A-Z0-9]{4,16}$/;
+/** Beacons kept from one address: a minute and a Cairo day (a flood from one address never crowds out the others). */
+const PER_IP_MINUTE = 120;
+const PER_IP_DAY = 3000;
+
+/** Counts beacons per address, in memory (each copy of the app its own): true while the address is under its limits. */
+function ipLimiter(now = () => Date.now()) {
+  let day = '';
+  const seen = new Map(); // ip → { day, min, minAt }
+  return (ip) => {
+    const t = now();
+    const d = cairoDay(t);
+    if (d !== day || seen.size > 100000) { seen.clear(); day = d; }
+    const k = String(ip || '');
+    const r = seen.get(k) || { day: 0, min: 0, minAt: t };
+    if (t - r.minAt >= 60e3) { r.min = 0; r.minAt = t; }
+    seen.set(k, r);
+    // (Only beacons taken count: a refused one uses up nothing.)
+    if (r.day >= PER_IP_DAY || r.min >= PER_IP_MINUTE) return false;
+    r.day += 1;
+    r.min += 1;
+    return true;
+  };
+}
 
 /** A page's path as counted: '/product', '/' … or null when it isn't one of the site's pages. */
 function pageOf(p) {
@@ -66,6 +89,7 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
   };
   const previewOn = () => Boolean(store.db && store.db.preview && store.db.preview.on);
   const dayOf = (iso) => cairoDay(Date.parse(iso) || 0);
+  const underLimit = ipLimiter();
   const closer = setInterval(() => { try { A.closeDays(); } catch (e) { console.warn('[analytics] closing days', e.message); } }, 10 * 60e3);
   if (closer.unref) closer.unref();
 
@@ -79,6 +103,7 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
       store.sync();
       const ua = String(req.get('user-agent') || '');
       if (channels.isBot(ua)) return;
+      if (!underLimit(req.ip)) return;
       if (previewOn() && !settings().countPreview) return;
       let b = req.body;
       if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { return; } }
@@ -119,7 +144,7 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     const to = marketing.validDay(req.query.to);
     return from && to && from > to ? { from: to, to: from } : { from, to };
   };
-  const viewOf = (from, to) => marketing.overview(A.totals(from, to), marketing.ordersSums({ orders: store.listOrders(), from, to, dayOf }));
+  const viewOf = (from, to) => marketing.overview(A.totals(from, to), marketing.ordersSums({ orders: store.listOrders(), accounts: store.db.customers || [], from, to, dayOf }));
   app.get('/api/admin/marketing', guard, (req, res) => {
     const { from, to } = periodOf(req);
     const pfrom = marketing.validDay(req.query.pfrom);
@@ -173,4 +198,4 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
   };
 }
 
-module.exports = { mount, pageOf, paramsOf, PAGES };
+module.exports = { mount, pageOf, paramsOf, ipLimiter, PAGES, PER_IP_MINUTE, PER_IP_DAY };

@@ -185,3 +185,27 @@ test('the sums alone: an order without a source counts as «تاني»; a custom
   assert.strictEqual(v.totals.bought, 0, 'no visitors: no share, not Infinity');
   assert.deepStrictEqual(v.channels.map((c) => c.channel), ['other']);
 });
+
+test('one address cannot flood the counter: 120 beacons a minute at most', async () => {
+  const { ipLimiter, PER_IP_MINUTE, PER_IP_DAY } = require('../src/marketing-routes');
+  let t = Date.parse('2026-12-01T10:00:00Z');
+  const ok = ipLimiter(() => t);
+  let n = 0;
+  for (let i = 0; i < 200; i++) if (ok('1.1.1.1')) n++;
+  assert.strictEqual(n, PER_IP_MINUTE);
+  assert.ok(ok('2.2.2.2'), 'another address is not held back');
+  let day = n;
+  for (let m = 1; m < 60; m++) { t += 60e3; for (let i = 0; i < 200; i++) if (ok('1.1.1.1')) day++; }
+  assert.strictEqual(day, PER_IP_DAY, 'and a day');
+  t = Date.parse('2026-12-02T10:00:00Z');
+  assert.ok(ok('1.1.1.1'), 'the next day starts again');
+});
+
+test('a guest order and a later signed-in order with the same confirmed mobile are one customer', () => {
+  const dayOf = (iso) => iso.slice(0, 10);
+  const accounts = [{ id: 'acc1', phone: '01012345678', phoneConfirmedAt: '2026-11-01T00:00:00Z', phoneConfirmedFor: '+201012345678' }];
+  const guest = { id: 'g', createdAt: '2026-10-05T10:00:00Z', customer: { phone: '01012345678' }, total: 100, payment: { status: 'paid', paidAt: '2026-10-05T10:00:00Z' } };
+  const later = { id: 's', createdAt: '2026-12-01T10:00:00Z', customerId: 'acc1', customer: { phone: '01012345678' }, total: 100, payment: { status: 'paid', paidAt: '2026-12-01T10:00:00Z' } };
+  assert.strictEqual(ordersSums({ orders: [guest, later], accounts, from: '2026-12-01', to: '2026-12-31', dayOf }).newCustomers, 0, 'not new in December');
+  assert.strictEqual(ordersSums({ orders: [guest, later], accounts: [{ ...accounts[0], phoneConfirmedAt: null }], from: '2026-12-01', to: '2026-12-31', dayOf }).newCustomers, 1, 'a mobile not confirmed: two customers, as the customers\' screen');
+});

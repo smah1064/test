@@ -141,6 +141,15 @@ test('the consent message: only while Google Analytics is on; nothing from Googl
   await p.waitForSelector('#pod-ga', { state: 'attached' });
   await settle(p);
   assert.strictEqual(await p.$('#mk-consent'), null, 'asked once');
+  // Google sees the page without the rest of its address; a page with a private key never loads it.
+  await p.goto(`${srv.base}/product?id=mug&utm_source=ig&secret=XYZ`, { waitUntil: 'load' });
+  await p.waitForSelector('#pod-ga', { state: 'attached' });
+  const cfg = await p.evaluate(() => window.dataLayer.filter((a) => a[0] === 'config').map((a) => a[2]));
+  assert.deepStrictEqual(cfg, [{ page_location: `${srv.base}/product?utm_source=ig&id=mug`, page_referrer: '' }]);
+  await p.goto(`${srv.base}/order?id=nope&k=SECRETKEY`, { waitUntil: 'load' });
+  await settle(p);
+  assert.strictEqual(await p.$('#pod-ga'), null, 'no Google on an order page');
+  assert.ok(!ctx.google.some((u) => /SECRET|XYZ/.test(u)), 'no private word ever reached Google');
   assert.deepStrictEqual(p.errors, []);
   await ctx.close();
   // «لا، شكرًا»: no script now or later, no message again (English).

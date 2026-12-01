@@ -14,6 +14,7 @@
  *    orders without one count as «تاني».
  */
 const { CHANNELS } = require('./channels');
+const { normalizeEgyptMobile } = require('./egypt');
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -24,8 +25,25 @@ const inDays = (day, from, to) => (!from || day >= from) && (!to || day <= to);
 const salesOf = (o) => round2((Number(o.total) || 0) - (o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0));
 /** Whether an order counts as paid (never a cancelled one). */
 const isPaid = (o) => Boolean(o && !o.cancelled && o.payment && o.payment.status === 'paid');
-/** Who bought: the account, else the phone. */
-const customerOf = (o) => (o.customerId ? `a:${o.customerId}` : o.customer && o.customer.phone ? `p:${o.customer.phone}` : `o:${o.id}`);
+const mobile = (v) => normalizeEgyptMobile(v) || String(v || '');
+/**
+ * Accounts whose mobile is confirmed by a code: mobile → account id. Their guest orders with that mobile are theirs,
+ * as the customers' screen counts them (src/app.js ordersOfAccount; review, 1 Dec).
+ */
+function confirmedPhones(accounts) {
+  const out = new Map();
+  for (const c of accounts || []) {
+    if (c && c.id && c.phone && c.phoneConfirmedAt && c.phoneConfirmedFor && mobile(c.phoneConfirmedFor) === mobile(c.phone)) out.set(mobile(c.phone), c.id);
+  }
+  return out;
+}
+/** Who bought: the account, else the account whose confirmed mobile it is, else the mobile. */
+const customerOf = (o, phones = new Map()) => {
+  if (o.customerId) return `a:${o.customerId}`;
+  const p = o.customer && o.customer.phone ? mobile(o.customer.phone) : '';
+  if (p && phones.has(p)) return `a:${phones.get(p)}`;
+  return p ? `p:${p}` : `o:${o.id}`;
+};
 /** The order's channel and campaign (from its source; none: «تاني»). */
 const channelOf = (o) => (o.source && CHANNELS.includes(o.source.channel) ? o.source.channel : 'other');
 
@@ -34,13 +52,14 @@ const channelOf = (o) => (o.source && CHANNELS.includes(o.source.channel) ? o.so
  * channels: { ch: { orders, sales, newCustomers } }, campaigns: [{ campaign, channel, orders, sales }] }.
  * `dayOf(iso)`: the Cairo day of a time (as «الحسابات»).
  */
-function ordersSums({ orders, from, to, dayOf }) {
+function ordersSums({ orders, from, to, dayOf, accounts = [] }) {
+  const phones = confirmedPhones(accounts);
   const paidDay = (o) => dayOf((o.payment && o.payment.paidAt) || o.createdAt);
   // Each customer's first paid order (over all time): who is new in the period, and where they came from.
   const first = new Map();
   for (const o of orders) {
     if (!isPaid(o)) continue;
-    const k = customerOf(o);
+    const k = customerOf(o, phones);
     const d = paidDay(o);
     const f = first.get(k);
     if (!f || d < f.day || (d === f.day && String(o.createdAt) < String(f.order.createdAt))) first.set(k, { day: d, order: o });

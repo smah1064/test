@@ -685,7 +685,10 @@
     }
     updateCartBadge();
     if (ok) cartToAccount();
-    if (ok) {
+    // (Not while the account's cart from another device is merged in: nobody added anything here. Review, 1 Dec.)
+    let merging = false;
+    try { merging = cartMerging; } catch (e) { /* not set up yet */ }
+    if (ok && !merging) {
       const added = items.filter((it) => it && !it.later && !before.has(it.designId)).length;
       if (added) document.dispatchEvent(new CustomEvent('pod:cartchange', { detail: { added } }));
     }

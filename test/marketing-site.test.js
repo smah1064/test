@@ -86,3 +86,12 @@ test('the new words: both languages, Egyptian Arabic, never «محل»', () => {
   }
   assert.strictEqual(S['mk.consent.text'][1], 'بنستخدم جوجل أناليتكس عشان نفهم الموقع بيتزار إزاي ونحسّنه. موافق؟', 'the words of picture m8');
 });
+
+test('Google sees only the page\'s path and campaign words, never a private key; private pages never load it', () => {
+  const g = (u, r = '') => H.gaPage(u, r);
+  assert.deepStrictEqual(g('https://ebda3.me/order?id=ab12&k=SECRETKEY'), { private: true, location: 'https://ebda3.me/order', referrer: '' });
+  for (const p of ['/order', '/proof?t=x', '/share?id=x', '/view?id=x', '/account?reset=x', '/editor?design=x', '/book', '/photos']) assert.strictEqual(g(`https://ebda3.me${p}`).private, true, p);
+  assert.deepStrictEqual(g('https://ebda3.me/product?id=mug&utm_source=ig&fbclid=abc&phone=0100', 'https://ebda3.me/order?id=1&k=SECRET'), { private: false, location: 'https://ebda3.me/product?utm_source=ig&id=mug', referrer: '' });
+  assert.deepStrictEqual(g('https://ebda3.me/', 'https://l.facebook.com/l.php?u=https%3A%2F%2Febda3.me&h=SECRET'), { private: false, location: 'https://ebda3.me/', referrer: 'https://l.facebook.com/' });
+  assert.strictEqual(g('https://ebda3.me/designs?cat=ramadan&q=x').location, 'https://ebda3.me/designs?cat=ramadan');
+});
