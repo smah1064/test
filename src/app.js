@@ -48,6 +48,7 @@ const plans = require('./plans');
 const skus = require('./sku');
 const printers = require('./printers');
 const marketingRoutes = require('./marketing-routes');
+const acctRoutes = require('./acct-routes'); // acct: «الدفاتر» (#142)
 const stats = require('./stats');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
@@ -5290,7 +5291,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const p = o.payment;
     // (Where it arrived, as chosen by whoever confirmed it: the cash book counts it in that place.)
     const placeId = placeChosen(req.body && req.body.placeId);
-    p.received = [...(p.received || []), { amount, at: now.toISOString(), ...(placeId ? { placeId } : {}), by: req.adminWho ? req.adminWho.id : null, name: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) }];
+    p.received = [...(p.received || []), { id: crypto.randomUUID() /* acct: its own id, §5.1 */, amount, at: now.toISOString(), ...(placeId ? { placeId } : {}), by: req.adminWho ? req.adminWho.id : null, name: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) }];
     p.notFound = null;
     const got = receivedOf(o);
     const due = round2(Number(p.amount) || 0);
@@ -6818,7 +6819,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const refundCheck = (order, b) => {
     if (!order.payment || order.payment.status !== 'paid') throw new HttpError(409, 'refundNotPaid');
     const amount = accounting.money(b.amount, { min: 0.01 });
-    const left = round2(order.total - refundedOf(order));
+    const left = round2(accounting.cashPaid(order) - refundedOf(order)); // acct: up to the money received, not the total (§5.7)
     if (amount === null || amount === undefined || amount > left) throw new HttpError(400, 'refundAmount', { amount: left });
     return amount;
   };
@@ -7064,6 +7065,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     store.mutate(() => {
       const o = store.getOrder(order.id);
       const amount = refundCheck(o, b);
+      acct.lockCheck(finance.dayOf(new Date().toISOString())); // acct: month lock (§2)
       const placeId = placeChosen(b.placeId);
       r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req), ...(placeId ? { placeId } : {}) };
       o.refunds = [...(o.refunds || []), r];
@@ -8700,7 +8702,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const { error } = accounting.cleanExpense(req.body || {});
       if (error) throw new HttpError(400, error);
     },
-    'DELETE /api/admin/expenses/:id': (req) => { if (!(store.db.expenses || []).some((e) => e.id === req.params.id)) throw new HttpError(404, 'notFound'); },
+    'DELETE /api/admin/expenses/:id': (req) => { if (!(store.db.expenses || []).some((e) => e.id === req.params.id && !e.void /* acct: */)) throw new HttpError(404, 'notFound'); },
   };
   Object.assign(APPROVAL_CHECKS, photoProducts.approvalChecks);
   const readBody = (req, res, route) => new Promise((resolve, reject) => {
@@ -10640,7 +10642,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json(stats.productDetail({ productId: req.params.productId, report: p.report, orders: p.orders, allOrders: p.live, dayOf: finance.dayOf, today: finToday(), houseNames }));
   });
   // (With the cash book's places: an expense can say where it was paid from, and comes off that place.)
-  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: accounting.EXPENSE_CATEGORIES, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
+  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: acct.categoryList().filter((c) => !c.archived).map((c) => c.id), categoryList: acct.categoryList() /* acct: categories as data (§3) */, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
   app.get('/api/admin/accounts.csv', requireAdmin, (req, res) => {
     const r = reportFor(req);
     res.set('Content-Disposition', `attachment; filename="accounts-${r.from || 'start'}-to-${r.to || 'today'}.csv"`);
@@ -10676,8 +10678,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ ok: true });
   });
   app.post('/api/admin/expenses', requireAdmin, express.json(), (req, res) => {
-    const { expense, error } = accounting.cleanExpense(req.body || {});
+    const { expense, error } = accounting.cleanExpense(req.body || {}, { categories: acct.categoryIds() }); // acct: categories as data (§3)
     if (error) throw new HttpError(400, error);
+    acct.lockCheck(expense.date); // acct: month lock (§2)
     // (Paid from a place in the cash book: it comes off that place's balance. Optional, as before.)
     const pid = req.body && req.body.placeId;
     if (pid) {
@@ -10687,17 +10690,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const created = store.mutate((db) => {
       db.expenses ||= [];
       if (db.expenses.length >= 5000) throw new HttpError(400, 'badCost');
-      const e = { id: crypto.randomUUID(), ...expense, createdAt: new Date().toISOString() };
+      const e = { id: crypto.randomUUID(), ...expense, createdAt: new Date().toISOString(), ...whoStamp(req) }; // acct: who recorded it (§5.3)
       db.expenses.push(e);
       return e;
     });
     res.status(201).json(created);
   });
   app.delete('/api/admin/expenses/:id', requireAdmin, (req, res) => {
+    const was = (store.db.expenses || []).find((e) => e.id === req.params.id && !e.void); // acct:
+    if (was) acct.lockCheck(was.date); // acct: month lock (§2)
     store.mutate((db) => {
       // (Already deleted: said so, e.g. a second approved request to delete it.)
-      if (!(db.expenses || []).some((e) => e.id === req.params.id)) throw new HttpError(404, 'expenseGone');
-      db.expenses = (db.expenses || []).filter((e) => e.id !== req.params.id);
+      if (!(db.expenses || []).some((e) => e.id === req.params.id && !e.void)) throw new HttpError(404, 'expenseGone'); // acct: a voided one is gone
+      acct.voidRecord('expense', req.params.id, req); // acct: void, never delete (§5.2)
     });
     res.json({ ok: true });
   });
@@ -10735,12 +10740,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // (The day's total is what was ENTERED today, whatever date was typed: back-dating several payments slipped past it.
   // Security review, 29 Nov. Transfer fees count as money taken out; a count's difference either way counts too.)
   const enteredToday = (x) => x.createdAt && finance.dayOf(x.createdAt) === finToday();
-  const paidToday = (partyId) => (store.db.supPayments || []).filter((x) => x.partyId === partyId && enteredToday(x)).reduce((n, x) => n + x.amount, 0);
+  const paidToday = (partyId) => (store.db.supPayments || []).filter((x) => x.partyId === partyId && !x.void /* acct: */ && enteredToday(x)).reduce((n, x) => n + x.amount, 0);
   const billedToday = (partyId) => (store.db.bills || []).filter((x) => x.partyId === partyId && !x.void && enteredToday(x)).reduce((n, x) => n + x.total, 0);
-  const returnedToday = (partyId) => (store.db.supReturns || []).filter((x) => x.partyId === partyId && enteredToday(x)).reduce((n, x) => n + x.amount, 0);
-  const takenToday = (placeId) => (store.db.cashMoves || []).filter((x) => enteredToday(x) && ((x.kind === 'withdraw' && x.placeId === placeId) || (x.kind === 'transfer' && x.from === placeId && x.fee))).reduce((n, x) => n + (x.kind === 'withdraw' ? -x.amount : x.fee), 0);
-  const putToday = (placeId) => (store.db.cashMoves || []).filter((x) => enteredToday(x) && x.kind === 'deposit' && x.placeId === placeId).reduce((n, x) => n + x.amount, 0);
-  const countedToday = (placeId) => (store.db.cashMoves || []).filter((x) => enteredToday(x) && x.kind === 'count' && !x.start && x.placeId === placeId).reduce((n, x) => n + Math.abs(x.amount), 0);
+  const returnedToday = (partyId) => (store.db.supReturns || []).filter((x) => x.partyId === partyId && !x.void /* acct: */ && enteredToday(x)).reduce((n, x) => n + x.amount, 0);
+  const takenToday = (placeId) => (store.db.cashMoves || []).filter((x) => !x.void /* acct: */ && enteredToday(x) && ((x.kind === 'withdraw' && x.placeId === placeId) || (x.kind === 'transfer' && x.from === placeId && x.fee))).reduce((n, x) => n + (x.kind === 'withdraw' ? -x.amount : x.fee), 0);
+  const putToday = (placeId) => (store.db.cashMoves || []).filter((x) => !x.void /* acct: */ && enteredToday(x) && x.kind === 'deposit' && x.placeId === placeId).reduce((n, x) => n + x.amount, 0);
+  const countedToday = (placeId) => (store.db.cashMoves || []).filter((x) => !x.void /* acct: */ && enteredToday(x) && x.kind === 'count' && !x.start && x.placeId === placeId).reduce((n, x) => n + Math.abs(x.amount), 0);
   /**
    * A team member's date: not in the future, and not more than 45 days back (older, or before the cash book started,
    * is Management's: it changes statements already sent). Management may enter any date.
@@ -10751,6 +10756,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return day <= today && day >= finance.addDays(today, -45);
   };
   const whoStamp = (req) => ({ by: req.adminWho ? req.adminWho.id : null, byName: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) });
+  // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142): the books' routes, the month lock and their approval checks.
+  const acct = acctRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, dataDir, finSettings, whoStamp, enAr, moneyIn, langOf }); // acct:
+  Object.assign(APPROVAL_CHECKS, acct.approvalChecks); // acct:
 
   app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
   app.put('/api/admin/finance/settings', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
@@ -10900,6 +10908,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const p = partyFor(b.partyId);
     const { bill, error } = finance.cleanBill(b, { materials: store.db.materials || [] });
     if (error) throw new HttpError(400, error);
+    acct.lockCheck(bill.date); // acct: month lock (§2)
     // How it is paid: all now, part now (the rest on credit), or on credit (nothing now).
     const paidNow = b.paidNow === 'all' ? bill.total : b.paidNow == null || b.paidNow === '' || b.paidNow === 0 ? 0 : finance.amountOf(b.paidNow);
     if (paidNow === undefined || paidNow > bill.total + 0.004) throw new HttpError(400, 'badPaidNow');
@@ -10940,6 +10949,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const p = partyFor(b.partyId);
     const { payment, error } = finance.cleanPayment(b, { places: finance.placesOf(store.db) });
     if (error) throw new HttpError(400, error);
+    acct.lockCheck(payment.date); // acct: month lock (§2)
     return store.mutate((db) => {
       db.supPayments ||= [];
       const saved = { id: crypto.randomUUID(), partyId: p.id, ...payment, createdAt: new Date().toISOString(), ...whoStamp(req) };
@@ -10952,6 +10962,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const p = partyFor(b.partyId);
     const { ret, error } = finance.cleanReturn(b, { materials: store.db.materials || [] });
     if (error) throw new HttpError(400, error);
+    acct.lockCheck(ret.date); // acct: month lock (§2)
     return store.mutate((db) => {
       db.supReturns ||= [];
       const saved = { id: crypto.randomUUID(), partyId: p.id, ...ret, createdAt: new Date().toISOString(), ...whoStamp(req) };
@@ -10964,7 +10975,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** A place's balance in the book now, and whether it was ever counted (the first count is its starting amount). */
   const placeNow = (placeId) => {
     const moves = finance.cashMoves(store.db, finStart());
-    return { balance: finance.round2(moves.filter((m) => m.placeId === placeId).reduce((n, m) => n + m.amount, 0)), counted: (store.db.cashMoves || []).some((m) => m.kind === 'count' && m.placeId === placeId) };
+    return { balance: finance.round2(moves.filter((m) => m.placeId === placeId).reduce((n, m) => n + m.amount, 0)), counted: (store.db.cashMoves || []).some((m) => m.kind === 'count' && !m.void /* acct: */ && m.placeId === placeId) };
   };
   /** A count: the difference between the money found and the book (a shortage is negative). */
   const countOf = (move) => {
@@ -10974,6 +10985,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   function saveCashMove(req) {
     const { move, error } = finance.cleanCashMove(req.body, { places: finance.placesOf(store.db) });
     if (error) throw new HttpError(400, error);
+    acct.lockCheck(move.date); // acct: month lock (§2)
     finStart();
     return store.mutate((db) => {
       db.cashMoves ||= [];
@@ -11079,6 +11091,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.status(201).json(r);
   });
   app.delete('/api/admin/bills/:id', requireAdmin, (req, res) => {
+    const was = (store.db.bills || []).find((x) => x.id === req.params.id && !x.void); // acct:
+    if (was) acct.lockCheck(was.date); // acct: month lock (§2)
     const out = store.mutate((db) => {
       const b = (db.bills || []).find((x) => x.id === req.params.id && !x.void);
       if (!b) throw new HttpError(404, 'billGone');
@@ -11098,10 +11112,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.status(201).json(r);
   });
   app.delete('/api/admin/supplier-payments/:id', requireAdmin, (req, res) => {
-    const out = store.mutate((db) => {
-      const i = (db.supPayments || []).findIndex((x) => x.id === req.params.id);
-      if (i < 0) throw new HttpError(404, 'paymentGone');
-      return db.supPayments.splice(i, 1)[0];
+    const was = (store.db.supPayments || []).find((x) => x.id === req.params.id && !x.void); // acct:
+    if (was) acct.lockCheck(was.date); // acct: month lock (§2)
+    const out = store.mutate(() => {
+      const r = acct.voidRecord('supPayment', req.params.id, req); // acct: void, never delete (§5.2)
+      if (!r) throw new HttpError(404, 'paymentGone');
+      return r;
     });
     const p = finance.partyOf(store.db, out.partyId);
     res.locals.summary = enAr(`Took back a payment to ${p ? p.name : ''}: ${moneyIn(out.amount, 'en')}`, `شال دفعة لـ ${p ? p.name : ''}: ${moneyIn(out.amount, 'ar')}`);
@@ -11109,10 +11125,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   // Taken back by Management (owner's decision, 29 Nov): the return leaves the account; goods it sent back return to stock.
   app.delete('/api/admin/supplier-returns/:id', requireAdmin, (req, res) => {
+    const was = (store.db.supReturns || []).find((x) => x.id === req.params.id && !x.void); // acct:
+    if (was) acct.lockCheck(was.date); // acct: month lock (§2)
     const out = store.mutate((db) => {
-      const i = (db.supReturns || []).findIndex((x) => x.id === req.params.id);
-      if (i < 0) throw new HttpError(404, 'notFound');
-      const r = db.supReturns.splice(i, 1)[0];
+      const r = acct.voidRecord('supReturn', req.params.id, req); // acct: void, never delete (§5.2)
+      if (!r) throw new HttpError(404, 'notFound');
       const mv = r.moveId && (db.stockMoves || []).find((x) => x.id === r.moveId && !x.undone);
       if (mv) stock.undoMove(db, mv, new Date().toISOString());
       return r;
@@ -11173,7 +11190,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const list = place ? moves.filter((m) => m.placeId === place) : moves;
     const limit = Math.min(2000, Math.max(50, Number(req.query.limit) || 300));
     // (Each place says whether it was ever counted: its first count is its starting amount.)
-    const counted = new Set((store.db.cashMoves || []).filter((m) => m.kind === 'count').map((m) => m.placeId));
+    const counted = new Set((store.db.cashMoves || []).filter((m) => m.kind === 'count' && !m.void /* acct: */).map((m) => m.placeId));
     const waiting = pendingCash().filter((m) => !place || m.placeId === place || m.from === place || m.to === place);
     res.json({ startDate: start, places: finance.placeBalances(store.db, moves).map((x) => ({ ...x, counted: counted.has(x.id) })), moves: list.slice(0, limit), more: list.length > limit, total: finance.round2(moves.reduce((n, m) => n + m.amount, 0)), payLimit: finSettings().payLimit, pending: waiting });
   });
@@ -11181,10 +11198,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // (A transfer is listed as two lines, "<id>-out" and "<id>-in": either takes back the whole transfer.)
   app.delete('/api/admin/cash/moves/:id', requireAdmin, (req, res) => {
     const id = String(req.params.id).replace(/-(out|in)$/, '');
-    const out = store.mutate((db) => {
-      const i = (db.cashMoves || []).findIndex((x) => x.id === id);
-      if (i < 0) throw new HttpError(404, 'notFound');
-      return db.cashMoves.splice(i, 1)[0];
+    const was = (store.db.cashMoves || []).find((x) => x.id === id && !x.void); // acct:
+    if (was) acct.lockCheck(was.date); // acct: month lock (§2)
+    const out = store.mutate(() => {
+      const r = acct.voidRecord('cashMove', id, req); // acct: void, never delete (§5.2)
+      if (!r) throw new HttpError(404, 'notFound');
+      return r;
     });
     res.locals.summary = enAr(`Took back: ${cashSaid(out, 'en')}`, `شال: ${cashSaid(out, 'ar')}`);
     res.json({ ok: true });
