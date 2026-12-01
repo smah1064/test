@@ -148,6 +148,19 @@
       if (list) list.hidden = !fold.open;
     });
   }
+  // «الأرقام» for Catalogue: a number or a product's name opens the Products screen at its list or at the product. The
+  // list or product is handed to the Products screen (AdminProducts.preset) before admin.js opens the screen from
+  // data-go: on the page itself, in the capture phase, so it is there before Today's own click handler runs.
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('[data-today-catalogue] [data-tc-pick]') : null;
+      if (!b || !window.AdminProducts || typeof window.AdminProducts.preset !== 'function') return;
+      const at = String(b.dataset.tcPick).indexOf(':');
+      const kind = b.dataset.tcPick.slice(0, at);
+      const value = b.dataset.tcPick.slice(at + 1);
+      window.AdminProducts.preset(kind === 'product' ? { id: value } : kind === 'need' ? { need: value } : { filter: value });
+    }, true);
+  }
   const goAttrs = (go) => `data-go="${esc(go.tab)}"${go.chip ? ` data-go-chip="${esc(go.chip)}"` : ''}${go.pay ? ` data-go-pay="${esc(go.pay)}"` : ''}${go.at ? ` data-go-at="${esc(go.at)}"` : ''}`;
 
   /** The day as people say it, in Cairo: «الأحد، ٢٩ نوفمبر ٢٠٢٦» / "Sunday 29 November 2026". */
@@ -156,6 +169,56 @@
     try {
       return new Intl.DateTimeFormat(ar ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date());
     } catch (e) { return ''; }
+  }
+
+  /**
+   * «الأرقام» for Catalogue (Management's approved picture and refinements, 1 Dec 2026): products and ready designs now
+   * (each number opens its list), then for the period chosen the best and least sold products, the ones customers
+   * complain about most (with the main reason) and the ready designs used most in orders; a period with no orders
+   * says so in one quiet line. Counts only, never money. The period chips are the orders card's own (`tn`).
+   */
+  function catalogueHtml(c, can) {
+    const n = c.now || {};
+    const prod = can('products');
+    const tile = (k, v, label, pick, look) => {
+      const cls = `tn-n tc-n${look ? ' ' + look : ''}`;
+      const inner = `<b>${esc(num(v || 0))}</b><span>${esc(t(label))}</span>`;
+      const go = k === 'designs' ? (can('library') ? 'data-go="library"' : '') : prod ? `data-go="products" data-tc-pick="${esc(pick)}"` : '';
+      return go ? `<button type="button" class="${cls}" data-tc="${k}" ${go}>${inner}</button>` : `<div class="${cls}" data-tc="${k}">${inner}</div>`;
+    };
+    const hasDesigns = Number.isInteger(n.designs);
+    const tiles = tile('live', n.live, 'tc.live', 'filter:live') + tile('off', n.off, 'tc.off', 'filter:paused')
+      + tile('noPhoto', n.noPhoto, 'tc.noPhoto', 'need:photo', n.noPhoto > 0 ? 'warn' : '') + (hasDesigns ? tile('designs', n.designs, 'tc.designs') : '');
+    const chips = TN_PERIODS.map((p) => `<button type="button" class="na-chip${tn.period === p ? ' on' : ''}" aria-pressed="${tn.period === p}" data-tn-period="${p}">${esc(t('st.period.' + p))}</button>`).join('');
+    // A row: a product's name (it opens the product) and its number.
+    const row = (x, label, value, look) => {
+      const inner = `<span><bdi>${esc(label)}</bdi></span><b${look ? ` class="${look}"` : ''}>${esc(value)}</b>`;
+      return prod && x && x.id ? `<button type="button" class="tc-li" data-tc-product="${esc(x.id)}" data-go="products" data-tc-pick="product:${esc(x.id)}">${inner}</button>` : `<div class="tc-li">${inner}</div>`;
+    };
+    const box = (k, title, sub, rows, none) => `<div class="tc-box" data-tc-list="${k}"><h3>${esc(title)}<small>${esc(sub)}</small></h3>${rows || `<p class="tc-none">${esc(none)}</p>`}</div>`;
+    const ar = P().lang === 'ar';
+    const kind = (k) => t(`prb.kind.${['print', 'damaged', 'wrong', 'missing', 'other'].includes(k) ? k : 'other'}`);
+    const periods = TN_PERIODS.map((p) => {
+      const d = (c.periods || {})[p] || {};
+      let body;
+      if (!(d.orders > 0)) body = `<p class="tc-quiet" data-tc-quiet>${esc(t('tc.quiet'))}</p>`;
+      else {
+        // (Only the first row says the word: «٦٤٠ قطعة», «٣ شكاوي»; the rest just the number.)
+        const top = (d.top || []).map((x, i) => row(x, `${num(i + 1)}. ${P().tr(x.name)}`, i ? num(x.pieces) : P().plural('st.pieces', x.pieces))).join('');
+        const least = (d.least || []).map((x) => row(x, P().tr(x.name), num(x.pieces), x.pieces === 0 ? 'red' : '')).join('');
+        const said = d.complaints || [];
+        const complaints = said.map((x, i) => row(x, P().tr(x.name), i ? num(x.n) : P().plural('tc.complaints', x.n), i ? '' : 'red')).join('')
+          + (said.length && d.reason ? `<div class="tc-li tc-reason" data-tc-reason><span>${esc(t('st.topReason'))}</span><b>${esc(kind(d.reason))}</b></div>` : '');
+        const list = (d.designs || []).map((x) => `${ar ? '«' : '“'}${P().tr(x.name)}${ar ? '»' : '”'} (${num(x.n)})`).join(ar ? '، ' : ', ');
+        const designs = hasDesigns && list ? `<p class="tn-sub tc-designs" data-tc-designs>${esc(t('tc.designsLine', { when: t('tc.when.' + p), list }))}</p>` : '';
+        body = `<div class="tc-three">${box('top', t('st.list.best'), t('st.list.best.sub'), top, t('st.none.best'))}${box('least', t('st.list.least'), t('tc.least.sub'), least, t('tc.none.least'))}${box('complaints', t('tc.complaints'), t('tc.complaints.sub'), complaints, t('tc.none.complaints'))}</div>${designs}`;
+      }
+      return `<div class="tc-period" data-tn-row="${p}"${tn.period === p ? '' : ' hidden'}>${body}</div>`;
+    }).join('');
+    return `<div class="na-card tn-card tc-card" data-today-catalogue><h2 class="na-h2 tn-h"><span>${esc(t('tn.title'))}</span></h2>
+        <p class="tn-sub">${esc(t('tc.now'))}</p>
+        <div class="tn-row tc-tiles${hasDesigns ? '' : ' tc-three-tiles'}">${tiles}</div>
+        <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${periods}</div>`;
   }
 
   /** One order's stage as a pill (the Orders chips' own words), "late" next to it. */
@@ -192,7 +255,8 @@
     if (fold.who !== who) Object.assign(fold, { open: false, who });
     const quiet = zero.length ? `<button type="button" class="na-allgood" data-quiet-toggle aria-expanded="${fold.open}" aria-controls="na-quiet"><span class="ok" aria-hidden="true">✓</span><span class="txt"><b>${esc(t('sh.allClear', { n: num(zero.length) }))}</b><small>${zero.map((n) => esc(t(n.title))).join(' · ')}</small></span><span class="chev" aria-hidden="true">${icon('down')}</span></button><div class="na-needs na-quiet" id="na-quiet" data-quiet${fold.open ? '' : ' hidden'}>${zero.map((n) => needHtml(n)).join('')}</div>` : '';
     const needs = `${liveCards ? `<div class="na-needs">${liveCards}</div>` : ''}${quiet}`;
-    const nums = S.nums.map((k) => {
+    // (Catalogue's «الأرقام» card has the products and designs: «نظرة سريعة» doesn't say them again. 1 Dec.)
+    const nums = S.nums.filter((k) => !(d.catalogue && (k === 'productsLive' || k === 'designs'))).map((k) => {
       const v = NUM[k].from(d);
       if (v == null) return '';
       const label = typeof NUM[k].label === 'function' ? NUM[k].label(d) : NUM[k].label;
@@ -227,7 +291,7 @@
         <p class="tn-sub">${esc(t('tn.now'))}</p>
         <div class="tn-row">${cell('openOrders', n.orders, 'tn.openOrders')}${cell('openJobs', n.jobs, 'tn.openJobs')}${cell('openPieces', n.pieces, 'tn.openPieces')}${cell('atHouses', n.atHouses, 'tn.atHouses')}</div>
         <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${rows}</div>`;
-    }
+    } else if (d.catalogue && d.catalogue.now) numbers = catalogueHtml(d.catalogue, can);
     box.innerHTML = `<div class="na-hello"><h1>${esc(name ? t('sh.hello', { name }) : t('sh.today'))}</h1><span>${esc(dayText())}</span></div>
       ${numbers}
       ${needs ? `<div><h2 class="na-h2">${esc(t('sh.needs'))}</h2>${needs}</div>` : ''}

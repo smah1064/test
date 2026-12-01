@@ -2889,6 +2889,15 @@
     });
   }
 
+  /**
+   * Today's «الأرقام» for Catalogue (1 Dec): the list or product a number or a name opens, handed over just before
+   * admin.js opens this screen; show() uses it once. { filter: 'live' | 'paused' | …, need: 'photo' | …, id: product }.
+   */
+  let picked = null;
+  function preset(p) {
+    picked = p && typeof p === 'object' ? { filter: String(p.filter || ''), need: String(p.need || ''), id: String(p.id || ''), at: Date.now() } : null;
+  }
+
   /** The tab opened (or the 15 s refresh): load once, then leave the screen alone while it's in use. */
   async function show({ auto = false } = {}) {
     if (!root) return;
@@ -2904,9 +2913,21 @@
       renderLog();
       return;
     }
-    if (S.view === 'edit' && S.P) return;
+    // (Asked for from Today's «الأرقام» just now: a list or a product; a product's page with unsaved changes stays.)
+    const want = picked && Date.now() - picked.at < 10000 && !(S.view === 'edit' && S.dirty.size) ? picked : null;
+    picked = null;
+    if (S.view === 'edit' && S.P && !want) return;
     if (!S.data) renderList();
     await load(Boolean(S.data) && Date.now() - S.loadedAt > 60000);
+    if (want) {
+      if (want.id && products().some((p) => p.id === want.id && canEdit(p))) return openEdit(want.id);
+      Object.assign(S, { q: '', cat: '', filter: FILTERS[want.filter] ? want.filter : 'all', need: NEEDS.includes(want.need) ? want.need : '', P: null });
+      S.dirty.clear();
+      S.sent.clear();
+      if (/#product=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+      renderList();
+      return undefined;
+    }
     const m = /#product=([a-z0-9-]+)/.exec(location.hash);
     if (m && products().some((p) => p.id === m[1] && canEdit(p))) {
       history.replaceState(null, '', location.pathname + location.search);
@@ -2958,5 +2979,5 @@
     if (root) root.innerHTML = '';
   }
 
-  window.AdminProducts = { init, show, onLang, reset: reset_, busy: () => S.view === 'edit' && S.dirty.size > 0, mayLeave: mayLeaveScreen, packWarnHtml };
+  window.AdminProducts = { init, show, onLang, preset, reset: reset_, busy: () => S.view === 'edit' && S.dirty.size > 0, mayLeave: mayLeaveScreen, packWarnHtml };
 })();
