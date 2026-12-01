@@ -9516,10 +9516,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     Object.assign(picIndex, { at: Date.now(), keys });
     return keys;
   };
-  /** A product with no picture at all: no photo uploaded, no shop photo of it (or of the product it was made from). */
+  /**
+   * A product with no picture of its own: no photo uploaded, no shop photo of this very product. (One made from another
+   * still showing that one's picture has none: the owner's meaning of «من غير صورة», as the Products screen counts it.)
+   */
   /** Arabic-Indic and Persian digits as 0-9 (a number typed on an Arabic keyboard). */
   const latinDigits = (v) => String(v || '').replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0));
-  const noPicture = (p) => !(Array.isArray(p.photos) && p.photos.length) && !p.mainPhoto && !picKeys().has(p.drink ? p.id : p.base || p.id);
+  const noPicture = (p) => !(Array.isArray(p.photos) && p.photos.length) && !p.mainPhoto && !picKeys().has(p.id) && !(p.drinkware && (p.drinkware.shootId || p.drinkware.photo));
   const libraryOfOld = new Map();
   app.get('/api/admin/today', adminGate, (req, res) => {
     const who = req.adminWho;
