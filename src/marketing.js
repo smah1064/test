@@ -206,10 +206,12 @@ function cartsSums({ designs = {}, accountCarts = [], snapshots = {}, now = Date
   // see it), then carts of visitors with no account (numbers only).
   const inAccount = new Set();
   for (const ac of accountCarts) {
-    const items = (ac.items || []).filter((it) => !it.later).map((it) => designs[it.designId]).filter((d) => d && !d.orderId);
+    // (Only what is still in the cart: a design gone, ordered or saved for later says nothing about when it was left.)
+    const live = (ac.items || []).filter((it) => !it.later && designs[it.designId] && !designs[it.designId].orderId);
+    const items = live.map((it) => designs[it.designId]);
     for (const d of items) inAccount.add(d.id);
     if (!items.length) continue;
-    const last = Math.max(...(ac.items || []).filter((it) => !it.later).map((it) => Date.parse(it.addedAt) || 0));
+    const last = Math.max(...live.map((it) => Date.parse(it.addedAt) || 0));
     if (now - last < DAY_MS || !inDays(dayOf(new Date(last).toISOString()), from, to)) continue;
     out.list.push({ who: 'account', name: (ac.customer && ac.customer.name) || '', phone: (ac.customer && ac.customer.phone) || '', items: items.map((d) => d.productName || d.productId), value: round2(items.reduce((n, d) => n + (Number(d.price) || 0), 0)), last: new Date(last).toISOString() });
   }
