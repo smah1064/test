@@ -83,7 +83,7 @@
     // (A gift copy of 2 carries one quantity line × 2 and no copies.)
     const copies = gift ? G().pieces(item) : Math.max(1, Number(item.copies) || lines.reduce((n, l) => n + Number(l.qty), 0) || 1);
     // A plain item (sold unprinted) has no print side (QA 28 Nov).
-    const sides = item.kind === 'blank' ? '' : (item.sides || []).map((s) => tr(s.name)).filter(Boolean).join(' + ');
+    const sides = item.kind === 'blank' ? '' : POD.sidesText(item.sides);
     if (lines.length > 1) return mixedRows(item, i, lines, copies, sides);
     const unit = item.unitPrice != null ? Number(item.unitPrice) : round2(Number(item.price) / copies);
     const one = lines[0];

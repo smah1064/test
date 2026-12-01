@@ -462,6 +462,16 @@
     return t(`${base}.${pluralForm(n)}`, { ...params, n: num(n) });
   }
 
+  /**
+   * An item's sides or pages, joined ("Front + Back"); a booklet's many pages as their count («٣٢ صفحة»), not 32 names
+   * in a row (Management, 1 Dec 2026). `sides`: the item's sides ({ name }) or their names.
+   */
+  function sidesText(sides, sep = ' + ') {
+    const list = (sides || []).filter(Boolean);
+    if (list.length > 4) return plural('sides.pages', list.length);
+    return list.map((s) => tr(s && typeof s === 'object' && 'name' in s ? s.name : s)).filter(Boolean).join(sep);
+  }
+
   // ---------- Prices of sizes ----------
   /** The lowest price of a product (its cheapest size that can be picked): "from …" on cards and pages. */
   function fromPrice(p) {
@@ -1584,7 +1594,7 @@
     get lang() {
       return lang;
     },
-    t, tr, arabicDigits, latinDigits, sep, setLang, applyI18n, textDir, tMade, setMade, isMade,
+    t, tr, arabicDigits, latinDigits, sep, setLang, applyI18n, textDir, tMade, setMade, isMade, sidesText,
     get made() {
       return madeMode;
     },

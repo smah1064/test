@@ -48,6 +48,10 @@ test('a 32-page booklet\'s job card: cover + numbered pages, one print line, one
       await pg.click('#login button[type=submit]');
       await pg.waitForSelector('#tab-today:not([hidden]) .na-hello h1');
       await goTab(pg, 'queue');
+      // The queue row: the pages counted («٣٢ صفحة»), not 32 names in a row (Management, 1 Dec 2026).
+      const row = await pg.textContent(`[data-job-row="${item}"]`);
+      assert.match(row, /٣٢ صفحة/, row);
+      assert.doesNotMatch(row, /صفحة ٢ \+|صفحة ٣١/, row);
       await pg.click(`[data-job-row="${item}"] [data-toggle-item]`);
       await pg.waitForSelector('#na-panel .na-pages');
       const seen = await pg.evaluate(() => {

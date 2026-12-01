@@ -85,7 +85,7 @@ const L = {
     guarMore: 'تفاصيل الضمان',
     courier: 'شركة الشحن', trackingNumber: 'رقم التتبع', trackingLink: 'تتبع الشحنة عند شركة الشحن', eta: 'الاستلام المتوقع',
     invoice: 'الفاتورة', copies: (n) => arCount(n, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة'), order: 'الطلب', orderNo: 'طلب رقم',
-    pieces: (n) => arCount(n, 'قطعة واحدة', 'قطعتين', 'قطع', 'قطعة'), photos: (n) => arCount(n, 'صورة واحدة', 'صورتين', 'صور', 'صورة'),
+    pages: (n) => arCount(n, 'صفحة واحدة', 'صفحتين', 'صفحات', 'صفحة'), pieces: (n) => arCount(n, 'قطعة واحدة', 'قطعتين', 'قطع', 'قطعة'), photos: (n) => arCount(n, 'صورة واحدة', 'صورتين', 'صور', 'صورة'),
     names: (n) => `قائمة أسماء: ${arCount(n, 'اسم واحد', 'اسمين', 'أسماء', 'اسم')}`, listSep: '، ',
     delivery: 'التوصيل', express: '⚡ توصيل سريع', expressAdmin: '⚡ توصيل سريع: خلال يومين عمل',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ توصيل سريع' : 'توصيل عادي'} خلال ${arCount(d.days, 'يوم', 'يومين', 'أيام', 'يوم')} عمل (حتى ${by})`,
@@ -110,7 +110,7 @@ const L = {
     guarMore: 'Guarantee details',
     courier: 'Courier', trackingNumber: 'Tracking number', trackingLink: 'Track the parcel with the courier', eta: 'Expected delivery',
     invoice: 'Invoice', copies: (n) => `${n} cop${n === 1 ? 'y' : 'ies'}`, order: 'Order', orderNo: 'Order no.',
-    pieces: (n) => enCount(n, 'piece'), photos: (n) => enCount(n, 'photo'), names: (n) => `Name list: ${enCount(n, 'name')}`, listSep: ', ',
+    pages: (n) => enCount(n, 'page'), pieces: (n) => enCount(n, 'piece'), photos: (n) => enCount(n, 'photo'), names: (n) => `Name list: ${enCount(n, 'name')}`, listSep: ', ',
     delivery: 'Delivery', express: '⚡ Express delivery', expressAdmin: '⚡ EXPRESS: deliver within 2 business days',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${d.days} business day${d.days === 1 ? '' : 's'} (by ${by})`,
     deliveryAfterPay: (d) => { const n = Number(d.days) || 5; return `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${n} business day${n === 1 ? '' : 's'} of confirmed payment`; },
@@ -161,7 +161,8 @@ function itemLine(it, lang) {
   const photoset = it.kind === 'photoset';
   // A plain item (sold unprinted, kind 'blank'): no print side, and pieces rather than copies (QA 28 Nov).
   const blank = it.kind === 'blank';
-  const sides = photoset || blank ? '' : (it.sides || []).map((s) => name(s && s.name)).filter(Boolean).join(t.sides);
+  // (A booklet's many pages: their count, «٣٢ صفحة», not 32 names. Management, 1 Dec 2026.)
+  const sides = photoset || blank ? '' : (it.sides || []).length > 4 ? t.pages(it.sides.length) : (it.sides || []).map((s) => name(s && s.name)).filter(Boolean).join(t.sides);
   const lines = Array.isArray(it.quantities) ? it.quantities.filter((l) => l && Number(l.qty) > 0) : [];
   const parts = [name(it.productName)];
   if (lines.length) {

@@ -262,8 +262,7 @@ test('3, 5, 6a. cards: the size on its own grey line; five rows, "How it works" 
           assert.ok(m.howAfterStrip, `${where}: "How it works" right after the points, before the picture tiles`);
           assert.ok(m.howH < 450, `${where}: the three steps compact (${m.howH}px; 536 to 603 before)`);
           assert.ok(m.stepText >= 13, `${where}: the steps readable (${m.stepText}px)`);
-          if (mode === 'on') assert.strictEqual(codOn(m.step3), null, `${where}: step 3 in the prepay words: ${m.step3}`);
-          else assert.ok(codOn(m.step3), `${where}: step 3 as today`);
+          assert.strictEqual(codOn(m.step3), null, `${where}: step 3 in the words of paying in advance: ${m.step3}`);
           // 6a. "See all": four pills, at least 44 px tall.
           assert.strictEqual(m.more.length, 4, `${where}: "See all" next to four rows`);
           for (const a of m.more) {

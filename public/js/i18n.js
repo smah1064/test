@@ -1963,6 +1963,11 @@ window.POD_STRINGS = {
   'admin.spec.product': ['Product', 'المنتج'],
   'admin.spec.colourSize': ['Colour / size', 'اللون / المقاس'],
   'admin.spec.print': ['{side} print', 'طباعة {side}'],
+  // An item's pages counted (a booklet): POD.sidesText.
+  'sides.pages.one': ['1 page', 'صفحة واحدة'],
+  'sides.pages.two': ['2 pages', 'صفحتين'],
+  'sides.pages.few': ['{n} pages', '{n} صفحات'],
+  'sides.pages.many': ['{n} pages', '{n} صفحة'],
   'admin.spec.printAll': ['Print, all {n} pages', 'طباعة كل الصفحات ({n})'],
   'admin.spec.printSome': ['Print, {n} pages', 'طباعة {n} صفحة'],
   'admin.pageFiles': ['Each page on its own ({n} pages)', 'ملفات كل صفحة لوحدها ({n} صفحة)'],

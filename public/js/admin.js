@@ -170,7 +170,7 @@
           <img src="${esc(it.sides[0].previewUrl)}" alt="" ${zoomAttr(it)}>
           <div class="tl-txt">
             <div class="tl-l1"><b>${esc(tr(it.productName))}</b>${pill(it.status)}${expressPill(it)}${samplePill(it)}${giftPill(it)}${piecesPill(it)}${it.filmBatch ? `<span class="na-tag green">${esc(t('admin.onFilm', { id: it.filmBatch.id }))}</span>` : ''}</div>
-            <small>${esc([it.orderNumber, t('admin.spec.itemOf', { i: it.position, n: it.of }), ...colourSizeText(it), it.sides.map((sd) => `${tr(sd.name)} ${t('admin.cmSize', { w: POD.num(sd.widthIn * 2.54), h: POD.num(sd.heightIn * 2.54) })}`).join(' + ')].join(SEP()))}</small>
+            <small>${esc([it.orderNumber, t('admin.spec.itemOf', { i: it.position, n: it.of }), ...colourSizeText(it), (it.sides.length > 4 ? POD.sidesText(it.sides) : it.sides.map((sd) => `${tr(sd.name)} ${t('admin.cmSize', { w: POD.num(sd.widthIn * 2.54), h: POD.num(sd.heightIn * 2.54) })}`).join(' + '))].join(SEP()))}</small>
             ${hasQty(it) ? qtySummary(it) : ''}
           </div>
         </label>`).join('')}</div>`
@@ -1750,7 +1750,7 @@
           <strong>${esc(tr(item.productName))}</strong> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}
           ${houseLine(item)}${planLine(item)}
           ${sampleNote(item)}
-          <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
+          <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [POD.sidesText(item.sides)])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
           ${item.sends && item.sends.length && !item.house ? sendHistory(item) : ''}
         </div>
