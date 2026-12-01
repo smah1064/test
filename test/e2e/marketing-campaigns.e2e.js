@@ -161,3 +161,16 @@ test('ad spend typed once in «الحسابات» («إعلانات» with its c
   assert.strictEqual(await r.page.$('[data-mk-tile="cac"]'), null);
   await r.ctx.close();
 });
+
+test('coupon results on «الكوبونات»\'s rows (once admin.js shows them: the stage 3 [MERGE] list)', async (t) => {
+  const adminJs = await (await fetch(`${srv.base}/js/admin.js`)).text();
+  if (!/AdminMarketing\.couponLine/.test(adminJs)) { t.skip('admin.js not wired yet'); return; }
+  const now = new Date().toISOString();
+  srv.store.mutate((db) => db.orders.push({ id: 'cp1', number: 'POD-cp1', createdAt: now, customer: { name: 'z', phone: '01077770000' }, items: [], subtotal: 300, discount: 30, shipping: 0, total: 270, payment: { status: 'paid', paidAt: now }, coupon: { code: 'SARA10' } }));
+  const { ctx, page } = await open();
+  await goTab(page, 'coupons');
+  await page.waitForSelector('[data-mk-cp="SARA10"]');
+  assert.strictEqual((await page.innerText('[data-mk-cp="SARA10"]')).replace(/[\u200e\u200f\u061c\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim(), 'اتستخدم مرة في طلب مدفوع، مبيعاتها ٢٧٠ ج.م.، خصم ٣٠ ج.م.');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
