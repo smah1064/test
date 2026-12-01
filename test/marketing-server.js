@@ -1,0 +1,87 @@
+'use strict';
+
+/**
+ * Tests only: the real shop (createApp) with the «التسويق» routes in front of it, wired the way src/app.js will wire
+ * them (the [MERGE] issue's list: mount before the pages; the order's source; the page policy). Until the main chat
+ * wires src/app.js (this branch must not edit it), the Marketing tests run against this. The gate stands in for
+ * src/app.js's adminGate: who is signed in (the Management password or a team member), and the route's permission
+ * from src/roles.js, as adminGate decides it.
+ */
+const express = require('express');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createApp } = require('../src/app');
+const roles = require('../src/roles');
+const security = require('../src/security');
+const marketingRoutes = require('../src/marketing-routes');
+
+const OPEN_LIMITS = Object.fromEntries(['designs', 'designsAll', 'orders', 'shares', 'artwork', 'draftSave'].map((k) => [k, [{ max: 1e6, ms: 1000 }]]));
+
+/** An outer app: the Marketing routes, then the shop. `options`: more createApp options. */
+function buildApp(options = {}) {
+  const dataDir = options.dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'pod-mk-'));
+  const inner = createApp({ dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options, dataDir });
+  const { store, auth } = inner.locals;
+  const outer = express();
+  outer.set('trust proxy', 1);
+  outer.disable('x-powered-by');
+  const HttpError = class extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } };
+  const guard = (req, res, next) => {
+    store.sync();
+    const token = security.bearer(req);
+    let who = null;
+    if (auth.verify(token)) who = { id: 'owner', roles: ['owner'], role: 'owner', perms: roles.permsOf(['owner']) };
+    else {
+      const u = auth.verifyStaff(token, (store.db.staff || []).filter((x) => x.active !== false && x.hash));
+      if (u) { const rs = roles.rolesOf(u); who = { id: u.id, roles: rs, role: roles.mainRole(rs), perms: roles.permsOf(rs) }; }
+    }
+    if (!who) return res.status(401).json({ error: 'signInAgain' });
+    const route = roles.routeOf(req.method, req.route.path);
+    const ok = route.perm === 'owner-only' ? who.role === 'owner' : !route.perm || who.perms.has(route.perm);
+    if (!ok) return res.status(403).json({ error: 'noPermission' });
+    req.adminWho = who;
+    return next();
+  };
+  const mk = marketingRoutes.mount(outer, { store, dataDir, guard, HttpError });
+  // (src/app.js: the order keeps its source, as the [MERGE] issue asks: `source: marketing.cleanSource(req.body.source)`.)
+  outer.post('/api/orders', express.json({ limit: '100kb' }), (req, res, next) => {
+    const src = mk.cleanSource(req.body && req.body.source);
+    if (src) {
+      const send = res.json.bind(res);
+      res.json = (body) => {
+        if (body && body.id && res.statusCode < 300) store.mutate((db) => { const o = (db.orders || []).find((x) => x.id === body.id); if (o) o.source = src; });
+        return send(body);
+      };
+    }
+    // (The body was read here: the shop's own body reader sees req._body and keeps it.)
+    next();
+  });
+  // (src/app.js sendPage: the page policy with the tools that are on.)
+  outer.use((req, res, next) => {
+    const set = res.set.bind(res);
+    res.set = (k, v) => (k === 'Content-Security-Policy' && typeof v === 'string' && v.includes("script-src 'self'") ? set(k, mk.csp(v)) : v === undefined ? set(k) : set(k, v));
+    next();
+  });
+  outer.use(inner);
+  return { app: outer, inner, store, dataDir, marketing: mk };
+}
+
+/** The outer app on a free port: { base, dataDir, store, marketing, close() }. */
+async function startServer(options = {}) {
+  const b = buildApp(options);
+  const server = await new Promise((resolve) => { const s = b.app.listen(0, '127.0.0.1', () => resolve(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  return {
+    ...b,
+    base,
+    async close() {
+      b.marketing.close();
+      if (server.closeAllConnections) server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+      fs.rmSync(b.dataDir, { recursive: true, force: true });
+    },
+  };
+}
+
+module.exports = { buildApp, startServer };
