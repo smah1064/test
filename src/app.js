@@ -835,6 +835,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const lines = Array.isArray(item.quantities) && item.quantities.length ? item.quantities.map((l) => ({ sku: skus.codeOf(store.db, product, id(l.color) || id(item.color), id(l.size) || id(item.size)), qty: l.qty })) : null;
     return { ...(one ? { sku: one } : {}), ...(lines && new Set(lines.map((l) => l.sku)).size > 1 ? { skuLines: lines } : {}) };
   };
+  /** A plan's part (some of the item's lines): those lines' codes only, as itemSkus gives them. */
+  const partSkus = (item, lines) => {
+    const product = getProduct(item.productId);
+    const id = (v) => (v && typeof v === 'object' ? v.id : v) || null;
+    const codes = product ? lines.map((l) => ({ sku: skus.codeOf(store.db, product, id(l.color) || id(item.color), id(l.size) || id(item.size)), qty: l.qty })).filter((l) => l.sku) : [];
+    if (!codes.length) return {};
+    return new Set(codes.map((l) => l.sku)).size > 1 ? { sku: codes[0].sku, skuLines: codes } : { sku: codes[0].sku };
+  };
   const adminItem = (order, item, index) => {
     const base = { ...adminItemBase(order, item, index), ...printHints(item, store), ...itemSkus(item) };
     const names = item.merge && item.status !== 'shipped' && !(item.plan && plans.allDone(item.plan)) ? mergeNames(item) : null;
@@ -6576,8 +6584,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           jobs.push({
             itemId: item.id, orderId: order.id, orderNumber: order.number, customer: (view.customer || {}).name || '',
             productName: item.productName, color: item.color || null, size: item.size || null,
-            // (Its product code, #136.)
-            ...(view.sku ? { sku: view.sku } : {}), ...(view.skuLines ? { skuLines: view.skuLines } : {}),
+            // (Its product code, #136; a plan's part, its own lines' codes only.)
+            ...(lines && item.quantities && item.quantities.length ? partSkus(item, lines) : { ...(view.sku ? { sku: view.sku } : {}), ...(view.skuLines ? { skuLines: view.skuLines } : {}) }),
             quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : view.quantities || null,
             pieces: lines ? lines.reduce((n, l) => n + l.qty, 0) : copiesOf(item), preview: (view.sides[0] || {}).previewUrl || null, status: item.status,
             // (Packs: «٣ باكوهات (٣٠٠ نسخة)», the same words as the work plan's, #118.)
@@ -11584,6 +11592,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // The message says the job only: its method, its sides, its part's pieces, and which step of how many.
         const lines = plans.partLines(item, plan, job.part, copiesOf(item));
         view = { ...view, process: step.process, method: null, quantities: item.quantities && item.quantities.length ? lines : null, copies: lines.reduce((n, l) => n + l.qty, 0) };
+        // (Its own lines' product codes, #136.)
+        if (item.quantities && item.quantities.length) { delete view.skuLines; Object.assign(view, partSkus(item, lines)); }
         msgDesign = { ...design, sides: design.sides.filter((sd) => step.sides.includes(sd.id)) };
         stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || {})[lang] || step.process };
         if (rows) {
