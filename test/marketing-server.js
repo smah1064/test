@@ -64,6 +64,17 @@ function wrap(inner, dataDir) {
     // (The body was read here: the shop's own body reader sees req._body and keeps it.)
     next();
   });
+  // (Stage 2, src/app.js POST /api/designs: a design saved for the cart keeps today's visitor key: `cartKey:
+  // marketing.visitorKey(req)` in the design record.)
+  outer.post('/api/designs', (req, res, next) => {
+    const key = mk.visitorKey(req);
+    const send = res.json.bind(res);
+    res.json = (body) => {
+      if (body && body.id && res.statusCode === 201) store.mutate((db) => { if (db.designs[body.id]) db.designs[body.id].cartKey = key; });
+      return send(body);
+    };
+    next();
+  });
   // (src/app.js sendPage: the page policy with the tools that are on.)
   outer.use((req, res, next) => {
     const set = res.set.bind(res);

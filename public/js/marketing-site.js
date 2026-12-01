@@ -170,6 +170,30 @@ window.PODMarketing = (() => {
     return { ch: s.ch, ...(s.camp ? { camp: s.camp } : {}), ...(s.partner ? { partner: s.partner } : {}), ...(s.paid ? { paid: true } : {}) };
   }
 
+  // ---------- Searches (stage 2) ----------
+  // The home page says what was searched for and how many products it found (pod:search, on every key): sent once the
+  // visitor stops typing for 2 seconds, or leaves the page, and the same words only once per page.
+  let searchTimer = null;
+  let searchNow = null;
+  const searchSent = new Set();
+  function sendSearch() {
+    if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+    const s = searchNow;
+    searchNow = null;
+    if (!s || searchSent.has(s.q)) return;
+    searchSent.add(s.q);
+    send({ ev: 'search', p: path(), s: s.q, n: s.n });
+  }
+  document.addEventListener('pod:search', (e) => {
+    const d = e.detail || {};
+    const q = typeof d.q === 'string' ? d.q.trim().slice(0, 60) : '';
+    if (q.length < 2) return;
+    searchNow = { q, n: Math.max(0, Number(d.n) || 0) };
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(sendSearch, 2000);
+  });
+  window.addEventListener('pagehide', sendSearch);
+
   // ---------- Steps on the path to purchase ----------
   document.addEventListener('pod:cartchange', (e) => { if (e.detail && e.detail.added > 0) send({ ev: 'cart', p: path() }); });
   function watchCheckout() {

@@ -164,3 +164,15 @@
   #tab-marketing .mk-note { font-size: 13.5px; }
   #tab-marketing .mk-tabs button { padding: 10px 12px; }
 }
+/* Stage 2: «السلات والعملاء» (picture m3), searches with no results, products opened but rarely bought. */
+#tab-marketing .st-tiles.mk-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#tab-marketing .st-two.mk-even { grid-template-columns: 1fr 1fr; }
+#tab-marketing .mk-gap2 { margin-top: 22px; }
+#tab-marketing [data-mk-box="abandoned"] { margin-bottom: 14px; }
+#tab-marketing .mk-table td em.st-tag { font-style: normal; }
+#tab-marketing .st-li.mk-vs small { display: block; }
+#tab-marketing .st-card-h > span { min-width: 0; }
+@media (max-width: 999px) {
+  #tab-marketing .st-tiles.mk-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tab-marketing .st-two.mk-even { grid-template-columns: 1fr; }
+}

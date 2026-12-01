@@ -228,6 +228,8 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     const orders = store.listOrders();
     const carts = marketing.cartsSums({ designs: store.db.designs || {}, accountCarts: accountCarts(), snapshots: cartSnapshots(), from, to, dayOf });
     const customers = marketing.customersSums({ orders, accounts: store.db.customers || [], from, to, dayOf, today: A.today(), profitOf: seesProfit ? profits() : null });
+    const govs = new Map(GOVERNORATES.map((g) => [g.id, g.name]));
+    for (const g of customers.governorates) if (govs.has(g.id)) g.name = govs.get(g.id);
     if (!seesPhones) {
       for (const r of carts.list) delete r.phone;
       for (const r of customers.top) delete r.phone;

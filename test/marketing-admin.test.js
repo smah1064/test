@@ -33,7 +33,8 @@ test('the words: both languages, the same placeholders, Egyptian Arabic; every p
   for (const [k, v] of Object.entries(S)) {
     const [en, ar] = v;
     assert.ok(en && ar, k);
-    assert.deepStrictEqual((en.match(/\{\w+\}/g) || []).sort(), (ar.match(/\{\w+\}/g) || []).sort(), `${k}: same placeholders`);
+    // (Arabic's one and two say the number in the word: «مرتين», «طلبين», «من ساعة».)
+    if (!/\.(one|two)$/.test(k)) assert.deepStrictEqual((en.match(/\{\w+\}/g) || []).sort(), (ar.match(/\{\w+\}/g) || []).sort(), `${k}: same placeholders`);
     assert.doesNotMatch(ar, /محل|المتجر|الزبون|سيتم|يمكنك|لا يوجد|حاليًا|تعذر/, k);
   }
   const { PAGES } = require('../src/marketing-routes');

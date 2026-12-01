@@ -21,7 +21,7 @@ window.AdminMarketing = (() => {
   'use strict';
 
   // ==================== Pure helpers (no page) ====================
-  const SUBS = ['overview', 'visitors', 'tools'];
+  const SUBS = ['overview', 'visitors', 'carts', 'tools'];
   const CHANNELS = ['instagram', 'facebook', 'tiktok', 'google', 'direct', 'influencer', 'print', 'other'];
   /** The path to purchase's rows: [step, n, width %, drop % or null]. The drop from the step before, when fewer reached it. */
   function funnelRows(funnel) {
@@ -45,13 +45,21 @@ window.AdminMarketing = (() => {
     if (p === '/designs' && id) return ['mkt.page.designsOf', { cat: id }];
     return [`mkt.page.${p === '/' ? 'home' : p.replace(/^\//, '')}`, {}];
   }
-  const helpers = { funnelRows, duration, pageWords, SUBS, CHANNELS };
+  /** How long ago, in the words of «آخر تعديل»: [key, { n }] (hours under a day, then yesterday, then days). */
+  function agoOf(iso, now = Date.now()) {
+    const h = Math.max(0, Math.floor((now - Date.parse(iso)) / 3600e3));
+    if (h < 1) return ['mkt.ago.now', {}];
+    if (h < 24) return ['mkt.ago.hours', { n: h }];
+    const d = Math.floor(h / 24);
+    return d === 1 ? ['mkt.ago.yesterday', {}] : ['mkt.ago.days', { n: d }];
+  }
+  const helpers = { funnelRows, duration, pageWords, agoOf, SUBS, CHANNELS };
   if (typeof document === 'undefined') return { helpers };
 
   // ==================== The screen ====================
   let H = null; // the host: api, toast, can
   let wired = false; // admin.js called init
-  const st = { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, products: null, saving: false };
+  const st = { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, products: null, saving: false, cust: null, custKey: '', custAt: 0 };
   const $ = (id) => document.getElementById(id);
   const P = () => window.POD;
   const t = (k, p) => P().t(k, p);
@@ -91,6 +99,19 @@ window.AdminMarketing = (() => {
     if (!st.products) {
       // (The products' names for the most visited pages: the site's own list.)
       try { st.products = new Map(((await P().api('/api/products')).products || []).map((p) => [p.id, p.name])); } catch (e) { st.products = new Map(); }
+    }
+  }
+  /** «السلات والعملاء»'s numbers for the period (stage 2). */
+  async function loadCustomers(force) {
+    const key = query(range());
+    if (!force && st.cust && st.custKey === key && Date.now() - st.custAt < 60000) return;
+    try {
+      st.cust = await H.api(`/api/admin/marketing/customers?${key}`);
+      st.custKey = key;
+      st.custAt = Date.now();
+      st.failed = false;
+    } catch (e) {
+      st.failed = true;
     }
   }
   async function loadSettings() {
@@ -160,8 +181,13 @@ window.AdminMarketing = (() => {
     const rows = list.map((c) => li(`${line(c.campaign)} <small class="muted">(${esc(chName(c.channel))})</small>`, esc(money(c.sales)))).join('');
     return box('campaigns', t('mkt.camp.title'), t('mkt.camp.sub'), rows || none('mkt.none.campaigns'));
   }
+  /** «دوّروا عليها ومش لاقيينها» (stage 2): searches in the site that found nothing, most asked first. */
+  function noResults() {
+    const rows = (st.data.noResults || []).slice(0, 5).map((r) => li(line(r.words), esc(P().plural('mkt.times', r.times)))).join('');
+    return box('noResults', t('mkt.nores.title'), t('mkt.nores.sub'), rows || none('mkt.none.noResults'));
+  }
   function overview() {
-    return `${overviewTiles()}<div class="st-two">${funnel()}${sources()}</div><div class="mk-one">${campaigns()}</div>`;
+    return `${overviewTiles()}<div class="st-two">${funnel()}${sources()}</div><div class="st-two mk-even">${campaigns()}${noResults()}</div>`;
   }
   function countriesNote() {
     const T = st.data.totals;
@@ -206,9 +232,59 @@ window.AdminMarketing = (() => {
     const rows = (st.data.pages || []).slice(0, 5).map((p) => { const [k, prm] = pageWords(p.page, productName); return li(line(t(k, prm)), esc(num(p.views))); }).join('');
     return box('pages', t('mkt.pages.title'), '', rows || none('mkt.none.visits'));
   }
-  function visitors() {
-    return `${visitorTiles()}${sourcesTable()}<div class="mk-one mk-gap">${topPages()}</div><div class="mk-note" data-mk-note>${t('mkt.how')}</div>`;
+  /** «منتجات بتتفتح كتير وبتتباع قليل» (stage 2): openings against paid orders, the lowest share first. */
+  function viewsBox() {
+    const list = st.data.views || [];
+    const tag = (r) => `<em class="st-tag ${r.low ? 't-red' : 't-green'}">${esc(t(r.low ? 'mkt.vs.low' : 'mkt.vs.ok'))}</em>`;
+    let body;
+    if (!list.length) body = none('mkt.none.views');
+    else if (phone()) body = list.map((r) => `<div class="st-li mk-vs" data-mk-vs="${esc(r.id)}"><span>${line(productName(r.id) || r.id)}<small class="muted"> ${esc(t('mkt.vs.line', { v: num(r.views), b: num(r.bought) }))}</small></span><b>${esc(pct(r.rate))} ${tag(r)}</b></div>`).join('');
+    else body = `<div class="st-tablewrap flat"><table class="st-table mk-table"><thead><tr><th>${esc(t('mkt.vs.product'))}</th><th>${esc(t('mkt.vs.views'))}</th><th>${esc(t('mkt.vs.bought'))}</th><th>${esc(t('mkt.vs.rate'))}</th><th></th></tr></thead><tbody>${list.map((r) => `<tr data-mk-vs="${esc(r.id)}"><td>${line(productName(r.id) || r.id)}</td><td>${esc(num(r.views))}</td><td>${esc(num(r.bought))}</td><td>${esc(pct(r.rate))}</td><td>${tag(r)}</td></tr>`).join('')}</tbody></table></div>`;
+    return box('views', t('mkt.vs.title'), t('mkt.vs.sub'), body);
   }
+  function visitors() {
+    return `${visitorTiles()}${sourcesTable()}<div class="st-two mk-gap">${viewsBox()}${topPages()}</div><div class="mk-note" data-mk-note>${t('mkt.how')}</div>`;
+  }
+  // ---------- «السلات والعملاء» (stage 2, picture m3) ----------
+  function carts() {
+    const d = st.cust;
+    if (!d) return `<p class="na-loading">${esc(t('st.loading'))}</p>`;
+    const C = d.carts;
+    const U = d.customers;
+    const cartTiles = `<div class="st-tiles mk-three">
+      ${tile('open', esc(num(C.open)), t('mkt.c.open'), C.open ? note(t('mkt.c.in', { v: money(C.openValue) })) : '')}
+      ${tile('abandoned', esc(num(C.abandoned)), t('mkt.c.abandoned', { when: t('mkt.when.' + st.period) }), C.abandoned ? note(t('mkt.c.in', { v: money(C.abandonedValue) })) : '')}
+      ${tile('avgCart', esc(money(C.avgCart)), t('mkt.c.avg'), '', 'money')}
+    </div>`;
+    const ago = (iso) => { const [k, p] = agoOf(iso); return p.n != null ? P().plural(k, p.n) : t(k); };
+    const whoCell = (r) => (r.who === 'account'
+      ? `<b>${line(r.name || t('mkt.c.someone'))}</b><br><small class="muted">${esc(t('mkt.c.signed'))}${r.phone ? ` · <bdi dir="ltr">${esc(r.phone)}</bdi>` : ''}</small>`
+      : `<b>${esc(t('mkt.c.guest'))}</b>`);
+    const items = (r) => line(r.items.slice(0, 4).map((x) => P().tr(x) || x).join(ar() ? '، ' : ', ') + (r.items.length > 4 ? ' …' : ''));
+    let list;
+    if (!C.list.length) list = none('mkt.none.carts');
+    else if (phone()) list = `<div class="st-cards flat">${C.list.map((r) => `<div class="st-card" data-mk-cart="${r.who}"><span class="st-card-h"><span>${whoCell(r)}</span><b>${esc(money(r.value))}</b></span><span class="st-card-sub">${items(r)} · ${esc(ago(r.last))}</span></div>`).join('')}</div>`;
+    else list = `<div class="st-tablewrap flat"><table class="st-table mk-table"><thead><tr><th>${esc(t('mkt.c.who'))}</th><th>${esc(t('mkt.c.items'))}</th><th>${esc(t('mkt.c.value'))}</th><th>${esc(t('mkt.c.last'))}</th></tr></thead><tbody>${C.list.map((r) => `<tr data-mk-cart="${r.who}"><td>${whoCell(r)}</td><td>${items(r)}</td><td>${esc(money(r.value))}</td><td>${esc(ago(r.last))}</td></tr>`).join('')}</tbody></table></div>`;
+    const rough = U.rough ? ` <em class="st-tag t-grey">${esc(t('mkt.u.rough'))}</em>` : '';
+    const custTiles = `<div class="st-tiles">
+      ${tile('avgOrder', esc(money(U.avgOrder)), t('mkt.tile.avgOrder'), '', 'money')}
+      ${tile('perCustomer', esc(num(U.perCustomer)), t('mkt.u.per'), note(t('mkt.u.since')))}
+      ${tile('repeat', esc(pct(U.repeat)), t('mkt.u.repeat'), note(t('mkt.u.repeatNote')))}
+      ${tile('newReturning', `${esc(num(U.newOrders))} / ${esc(num(U.returningOrders))}`, t('mkt.u.newReturning'))}
+      ${tile('ltvSales', `${esc(money(U.ltvSales))}${rough}`, t('mkt.u.ltvSales'), note(t('mkt.u.ltvSalesNote')), 'money')}
+      ${'ltvProfit' in U ? tile('ltvProfit', `${esc(money(U.ltvProfit))} <em class="st-tag t-grey">${esc(t('mkt.u.mgmt'))}</em>${rough}`, t('mkt.u.ltvProfit'), note(t('mkt.u.ltvProfitNote')), 'money') : ''}
+      ${tile('customers', esc(num(U.customers)), t('mkt.u.total'))}
+    </div>`;
+    const top = U.top.map((c) => li(line(c.name || t('mkt.c.someone')), esc(`${P().plural('mkt.u.orders', c.orders)} · ${money(c.sales)}`))).join('');
+    const govName = (g) => (g.id === 'rest' ? t('mkt.u.govRest') : g.id === 'other' || !g.name ? t('mkt.u.govNone') : P().tr(g.name));
+    const govs = U.governorates.map((g) => li(esc(govName(g)), esc(pct(g.share)))).join('');
+    return `<h3 class="st-h">${esc(t('mkt.c.title'))}</h3>${cartTiles}
+      ${box('abandoned', t('mkt.c.listTitle'), t('mkt.c.listSub'), list)}
+      <h3 class="st-h mk-gap2">${esc(t('mkt.u.title'))}</h3>${custTiles}
+      <div class="st-two">${box('top', t('mkt.u.top'), t('mkt.u.topSub'), top || none('mkt.none.customers'))}${box('governorates', t('mkt.u.gov'), t('mkt.u.govSub', { when: t('mkt.when.' + st.period) }), govs || none('mkt.none.customers'))}</div>
+      <div class="mk-note" data-mk-note>${t('mkt.u.note')}</div>`;
+  }
+
   // ---------- «الأدوات» ----------
   const stateTag = (on) => `<em class="st-tag ${on ? 't-green' : 't-grey'}">${esc(t(on ? 'mkt.on' : 'mkt.off'))}</em>`;
   function tools() {
@@ -236,7 +312,8 @@ window.AdminMarketing = (() => {
     const lead = st.sub === 'visitors' ? `${t('mkt.lead.visitors')}${st.data && st.data.tools && st.data.tools.ga4 ? ` ${t('mkt.lead.visitorsGa')}` : ''}` : t('mkt.lead.' + st.sub);
     let body;
     if (st.sub === 'tools') body = st.settings ? tools() : `<p class="na-loading">${esc(t('st.loading'))}</p>`;
-    else if (!st.data) body = `<p class="na-loading">${esc(st.failed ? t('mkt.failed') : t('st.loading'))}</p>`;
+    else if (st.sub !== 'carts' && !st.data) body = `<p class="na-loading">${esc(st.failed ? t('mkt.failed') : t('st.loading'))}</p>`;
+    else if (st.sub === 'carts') body = `${periodBar()}${st.failed ? `<p class="st-red small">${esc(t('mkt.failed'))}</p>` : ''}${carts()}`;
     else body = `${periodBar()}${st.failed ? `<p class="st-red small">${esc(t('mkt.failed'))}</p>` : ''}${st.sub === 'visitors' ? visitors() : overview()}`;
     const keepGa = el.querySelector('#mk-ga-id');
     const typed = keepGa && document.activeElement === keepGa ? keepGa.value : null;
@@ -248,13 +325,14 @@ window.AdminMarketing = (() => {
     if (!H) return;
     if (!st.data && !st.settings) render();
     if (st.sub === 'tools') { if (!auto || !st.settings) await loadSettings(); }
+    else if (st.sub === 'carts') await loadCustomers(!auto);
     else await load(!auto);
     if (auto && document.activeElement && document.activeElement.closest && document.activeElement.closest('#tab-marketing input')) return;
     render();
   }
   function download() {
     const b = document.createElement('button');
-    b.dataset.download = `/api/admin/marketing.csv?${query(range())}&lang=${P().lang}`;
+    b.dataset.download = `/api/admin/marketing.csv?${query(range())}&lang=${P().lang}${st.sub === 'carts' ? '&part=customers' : ''}`;
     b.hidden = true;
     document.body.appendChild(b);
     b.click();
@@ -293,7 +371,7 @@ window.AdminMarketing = (() => {
         st.period = per.dataset.mkPeriod;
         if (st.period === 'custom' && !st.from) { const r = S().rangeOf('month'); st.from = r.from; st.to = r.to; }
         render();
-        await load(true);
+        await (st.sub === 'carts' ? loadCustomers(true) : load(true));
         render();
         return;
       }
@@ -309,7 +387,7 @@ window.AdminMarketing = (() => {
       const day = e.target.closest('[data-mk-day]');
       if (!day) return;
       st[day.dataset.mkDay] = /^\d{4}-\d{2}-\d{2}$/.test(day.value) ? day.value : '';
-      await load(true);
+      await (st.sub === 'carts' ? loadCustomers(true) : load(true));
       render();
     });
     if (typeof window.matchMedia === 'function') {
@@ -320,7 +398,7 @@ window.AdminMarketing = (() => {
   }
   function onLang(isOpen) { if (isOpen) render(); }
   function reset() {
-    Object.assign(st, { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, saving: false });
+    Object.assign(st, { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, saving: false, cust: null, custKey: '', custAt: 0 });
     const el = section();
     if (el) el.innerHTML = '';
   }
