@@ -217,3 +217,5 @@
 #tab-marketing .mk-xrow small { display: block; color: var(--st-soft); font-size: 12px; }
 #tab-marketing .mk-xrow span { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 #tab-marketing [data-mk-part="spend"] { margin-bottom: 14px; }
+/* Stage 3: a coupon's results on its row in «الكوبونات» (outside this tab). */
+.mk-cp-line { display: block; color: #1e6b34; }

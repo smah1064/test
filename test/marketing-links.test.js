@@ -158,3 +158,16 @@ test('ad spend through the shop: an expense keeps its channel; Management sees s
   const mo = (await call(`/api/admin/marketing?from=${day}&to=${day}`, { token: mk })).json.totals;
   assert.ok(!('spend' in mo) && !('cac' in mo) && !('roas' in mo));
 });
+
+test('coupon results: uses, sales and discount from paid orders, for whoever sees coupons', async () => {
+  const now = new Date().toISOString();
+  S.store.mutate((db) => db.orders.push(
+    { id: 'c9', number: 'POD-c9', createdAt: now, customer: { name: 'z', phone: '01077770000' }, items: [], subtotal: 300, discount: 30, shipping: 0, total: 270, payment: { status: 'paid', paidAt: now }, coupon: { code: 'SARA10' } },
+    { id: 'c10', number: 'POD-c10', createdAt: now, customer: { name: 'z', phone: '01077770001' }, items: [], subtotal: 300, discount: 30, shipping: 0, total: 270, payment: { status: 'awaiting' }, coupon: { code: 'SARA10' } },
+  ));
+  const r = (await call('/api/admin/marketing/coupons', { token: owner })).json.results;
+  // (s2 from the influencers' test, 200, no discount typed; c9 270 with 30 off; c10 not paid.)
+  assert.deepStrictEqual(r.SARA10, { uses: 2, sales: 470, discount: 30 });
+  const fin = (await call('/api/admin/login', { method: 'POST', body: { username: 'fady', password: 'fady-long-password' } })).json.token;
+  assert.strictEqual((await call('/api/admin/marketing/coupons', { token: fin })).status, 200, 'Finance sees coupons, and their results');
+});

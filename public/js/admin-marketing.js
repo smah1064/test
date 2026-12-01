@@ -590,6 +590,19 @@ window.AdminMarketing = (() => {
     if (el) el.innerHTML = '';
   }
 
+  // ---------- Coupon results on «الكوبونات»'s rows (stage 3, §8) ----------
+  // admin.js: loadCoupons() awaits loadCouponResults(adminApi); each coupon row adds couponLine(coupon).
+  let couponResults = {};
+  async function loadCouponResults(api) {
+    try { couponResults = ((await api('/api/admin/marketing/coupons')) || {}).results || {}; } catch (e) { couponResults = {}; }
+  }
+  /** «اتستخدم ٥ مرات في طلبات مدفوعة، مبيعاتها ١٬٤٦٠ ج.م.، خصم ١٤٦ ج.م.» (or nothing yet). */
+  function couponLine(c) {
+    const r = c && couponResults[String(c.code || '').toUpperCase()];
+    if (!r || !r.uses || !window.POD) return '';
+    return `<small class="mk-cp-line" data-mk-cp="${esc(c.code)}">${esc(`${P().plural('mkt.cp.uses', r.uses)}${SEP()}${t('mkt.cp.salesOf', { v: money(r.sales) })}${SEP()}${t('mkt.cp.discount', { v: money(r.discount) })}`)}</small>`;
+  }
+
   // ---------- Finance's expense form: an advertising expense's channel and campaign (stage 3, picture m5) ----------
   // Shown under «النوع» only for «إعلانات»; sent with the expense (admin-accounts.js asks expenseFields()). «الحملات
   // والمؤثرين» reads them back (decision 3: typed once).
@@ -683,6 +696,6 @@ window.AdminMarketing = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { selfWire(); setupExpense(); });
   else { selfWire(); setupExpense(); }
 
-  return { init, show, onLang, reset, helpers, expenseFields };
+  return { init, show, onLang, reset, helpers, expenseFields, loadCouponResults, couponLine };
 })();
 if (typeof module !== 'undefined') module.exports = window.AdminMarketing;

@@ -294,6 +294,12 @@ Object.assign(window.POD_STRINGS, {
   'mkt.exp.ch.influencer': ['Influencer', 'مؤثر'],
   'mkt.exp.ch.print': ['Print', 'مطبوعات'],
   'mkt.exp.ch.other': ['Other', 'تاني'],
+  'mkt.cp.uses.one': ['used once in a paid order', 'اتستخدم مرة في طلب مدفوع'],
+  'mkt.cp.uses.two': ['used twice in paid orders', 'اتستخدم مرتين في طلبات مدفوعة'],
+  'mkt.cp.uses.few': ['used {n} times in paid orders', 'اتستخدم {n} مرات في طلبات مدفوعة'],
+  'mkt.cp.uses.many': ['used {n} times in paid orders', 'اتستخدم {n} مرة في طلبات مدفوعة'],
+  'mkt.cp.salesOf': ['their sales {v}', 'مبيعاتها {v}'],
+  'mkt.cp.discount': ['discount given {v}', 'خصم {v}'],
   'mkt.none.campaignsAll': ['No campaign brought visits or orders in this period yet.', 'لسه مفيش حملة جابت زيارات أو طلبات في الفترة دي.'],
 
   // Tools

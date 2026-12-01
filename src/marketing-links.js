@@ -198,6 +198,21 @@ function mount(app, { store, guard, HttpError, products, categories, marketing, 
     res.set('Content-Disposition', `attachment; filename="qr-${code}.png"`);
     res.type('image/png').send(png);
   });
+  // Coupon results (stage 3, §8: "added to «الكوبونات» rows"): since the start, from paid orders only: how often each
+  // coupon was used, the sales of those orders, the discount given. For everyone who sees «الكوبونات».
+  app.get('/api/admin/marketing/coupons', guard, (req, res) => {
+    store.sync();
+    const results = {};
+    for (const o of store.listOrders()) {
+      if (!marketing.isPaid(o) || !o.coupon || !o.coupon.code) continue;
+      const k = String(o.coupon.code).toUpperCase();
+      const r = results[k] || (results[k] = { uses: 0, sales: 0, discount: 0 });
+      r.uses += 1;
+      r.sales = Math.round((r.sales + marketing.salesOf(o)) * 100) / 100;
+      r.discount = Math.round((r.discount + (Number(o.discount) || 0)) * 100) / 100;
+    }
+    res.json({ results });
+  });
   // Influencers: name, handle, their link's code and their coupon.
   app.post('/api/admin/marketing/partners', guard, express.json({ limit: '2kb' }), (req, res) => {
     const b = req.body || {};
