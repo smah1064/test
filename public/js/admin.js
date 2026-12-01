@@ -819,7 +819,7 @@
         ${brief ? '' : `<dt>${esc(t('admin.spec.order'))}</dt><dd>${esc(item.orderNumber)}${SEP()}${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</dd>
         <dt>${esc(t('admin.spec.product'))}</dt><dd>${esc(tr(item.productName))}</dd>`}
         ${hasQty(item) ? `<dt>${esc(t('adminQty.title'))}</dt><dd class="qty-dd">${qtyTable(item)}</dd>` : `<dt>${esc(t('admin.spec.colourSize'))}</dt><dd>${esc(tr(item.color.name))} <span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(item.color.hex)}"></span>${SEP()}${esc(tr(item.size.label))}</dd>`}
-        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : item.sides.map((s) => `<dt>${esc(t('admin.spec.print', { side: tr(s.name) }))}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
+        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : printGroups(item).map(({ label, s }) => `<dt>${esc(label)}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
         ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>${embFacts(item)}</dd>` : ''}
         ${item.merge ? `<dt>${esc(t('admin.mergeCopies'))}</dt><dd><strong>${esc(t('admin.mergeSpec', { n: POD.num(item.merge.count), cols: item.merge.columns.join(', ') }))}</strong></dd>` : ''}
         ${item.pattern ? `<dt>${esc(t('admin.pattern'))}</dt><dd><strong>${esc(t('admin.patternSpec', { tile: item.pattern.tileCm, repeat: t('pat.' + item.pattern.repeat), w: item.pattern.fabricCm[0], h: item.pattern.fabricCm[1] }))}</strong></dd>` : ''}
@@ -830,7 +830,7 @@
     : (item.sides || []).some((sd) => sd.fan)
       // (A tapered cup: the fan instruction instead of the flat one, not under it. QA 28 Nov.)
       ? `<strong style="color:var(--warn)">${esc(`${hasStr('method.' + item.process) ? t('method.' + item.process) : String(item.process).toUpperCase()}. ${t('process.fan')}`)}</strong>`
-      : esc(t(item.kind === 'photoset' ? 'process.photo' : item.kind === 'book' ? 'process.book' : 'process.' + item.process))}
+      : esc(t(item.kind === 'photoset' ? 'process.photo' : item.kind === 'book' ? 'process.book' : item.paged ? 'process.booklet' : 'process.' + item.process))}
           ${processesOf(item).includes('dtg') && anyDark(item) ? `<div class="small" style="color:var(--warn);margin-top:4px">${esc(t('admin.darkHint'))}</div>` : ''}
           ${item.filmBatch ? `<div><span class="pill printed">${esc(t('admin.onFilm', { id: item.filmBatch.id }))}</span></div>` : ''}
         </dd>` : ''}
@@ -838,6 +838,20 @@
         ${item.kind === 'gangsheet' && item.sides[0] ? `<dt>${esc(t('admin.spec.print', { side: tr(item.sides[0].name) }))}</dt><dd>${esc(listed(t('admin.sheetInfo', { w: POD.num(item.sides[0].widthIn * 2.54), l: POD.num(Math.round(item.sides[0].heightIn * 2.54)), n: POD.num(item.pieces || 0), dpi: item.sides[0].dpi || '?' })))}</dd>` : ''}
         ${brief ? '' : `${customerFacts(c)}${payLines(item)}`}
       </dl>`;
+  }
+  /**
+   * The print lines of the specs: one per side; a booklet's or a calendar's pages with the same size, pixels and
+   * placement are one line («طباعة كل الصفحات (٣٢)»), not 32 lines alike (Management, 1 Dec 2026).
+   */
+  function printGroups(item) {
+    const one = (s) => ({ label: t('admin.spec.print', { side: tr(s.name) }), s });
+    const sides = item.sides || [];
+    if (sides.length <= 4) return sides.map(one);
+    const key = (s) => [s.widthIn, s.heightIn, s.bleedIn, s.widthPx, s.heightPx, s.dpi, JSON.stringify(s.offsetCm || null)].join('|');
+    const groups = new Map();
+    for (const s of sides) { const k = key(s); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+    return [...groups.values()].map((list) => (list.length === 1 ? one(list[0])
+      : { label: list.length === sides.length ? t('admin.spec.printAll', { n: POD.num(list.length) }) : list.length <= 3 ? t('admin.spec.print', { side: list.map((s) => tr(s.name)).join(POD.lang === 'ar' ? '، ' : ', ') }) : t('admin.spec.printSome', { n: POD.num(list.length) }), s: list[0] }));
   }
   /** The customer's address, phone and email (in the job card: folded under «العميل والعنوان»). */
   function customerFacts(c) {
@@ -956,15 +970,21 @@
         </div>
       </div>` : '';
     // (One file is "recommended" on a card: a folded sheet's or a lantern's pack, said above. Two were: QA #99, L-4.)
-    const only = item.foldSheet || (item.workshopPack && item.sides[0] === s);
-    return packBlock + mergeBlock + bookletBlock + foldBlock + `
+    const only = item.foldSheet || (item.workshopPack && item.sides[0] === s) || item.paged;
+    // A booklet's pages one by one: folded under one line, the whole booklet's files above are the ones to use
+    // (Management, 1 Dec 2026: 32 pages showed 160 buttons and 32 «موصى به»).
+    const sides = item.sides || [];
+    const fold = item.paged && sides.length > 4;
+    const open = fold && sides[0] === s ? `<details class="pages-files"><summary>${esc(t('admin.pageFiles', { n: POD.num(sides.length) }))}</summary>` : '';
+    const close = fold && sides[sides.length - 1] === s ? '</details>' : '';
+    return packBlock + mergeBlock + bookletBlock + foldBlock + open + `
       <div class="print-files-block">
         <div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(item.calendar ? t('admin.calendarFiles') : t('admin.files', { side: tr(s.name) }))}</div>
         <div class="print-files">
           ${formats.filter((f) => !s.fan || /^fan-/.test(f)).map((f) => `<button class="btn btn-sm ${f === rec && !only ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${f === rec && !only ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
         </div>
         ${s.fan ? `<details class="small" style="margin-top:6px"><summary>${esc(t('admin.flatFiles'))}</summary><div class="print-files" style="margin-top:6px">${formats.filter((f) => !/^fan-/.test(f)).map((f) => `<button class="btn btn-sm" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}</button>`).join('')}</div></details>` : ''}
-      </div>`;
+      </div>${close}`;
   }
 
   // ---------- Sending items to printing houses ----------
@@ -2244,6 +2264,11 @@
     const title = tr(item.productName);
     const zoomIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>';
     const pics = shots.length ? `<div class="na-shot">${shots.map((x, k) => `<button type="button" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))}${shots.length > 1 ? ` (${esc(tr(x.name))})` : ''}"><img src="${esc(x.previewUrl)}" alt=""><span class="cap">${zoomIcon}${esc(t('job.enlarge'))}</span></button>`).join('')}</div>` : '';
+    // Many pages (a booklet, a calendar): the cover large and every page small with its number under it, each opening
+    // the large viewer at that page; one column each squeezed them into thin strips (Management, 1 Dec 2026).
+    const many = shots.length > 4;
+    const pages = many ? `<div class="na-pages"><button type="button" class="na-pages-cover" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="0" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))} (${esc(tr(shots[0].name))})"><img src="${esc(shots[0].previewUrl)}" alt=""><span class="cap">${zoomIcon}${esc(t('job.browse', { n: POD.num(shots.length) }))}</span></button>
+      <div class="na-pages-grid" role="list">${shots.map((x, k) => `<button type="button" role="listitem" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(tr(x.name))}"><img src="${esc(x.previewUrl)}" alt="" loading="lazy"><span>${esc(POD.num(k + 1))}</span></button>`).join('')}</div></div>` : '';
     const files = (item.sides || []).map((x) => printFiles(item, x)).join('') + previewFile(item);
     const c = item.customer || {};
     const sent = item.house || item.plan ? '' : sendHistory(item);
@@ -2259,7 +2284,7 @@
         ${houseLine(item)}${sampleNote(item)}
       </header>
       <div class="na-panel-body">
-        <section class="na-card na-job-top${shots.length === 1 ? ' one' : ''}">${pics}<div class="na-job-spec"><h3>${esc(t('job.spec'))}</h3>${spec(item, true)}${jobSkus(item)}</div></section>
+        <section class="na-card na-job-top${shots.length === 1 ? ' one' : ''}${many ? ' many' : ''}">${many ? pages : pics}<div class="na-job-spec"><h3>${esc(t('job.spec'))}</h3>${spec(item, true)}${jobSkus(item)}</div></section>
         ${importInfo(item) ? `<section class="na-card">${importInfo(item)}</section>` : ''}
         ${files.trim() ? `<section class="na-card na-job-files">${files}</section>` : ''}
         ${!item.plan && (sent || sendOpen.has(item.id)) ? `<section class="na-card na-job-send">${sent}${sendPanel(item)}</section>` : ''}
