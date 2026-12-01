@@ -46,6 +46,7 @@
     cat: '',
     staffOpen: false,
     staff: null,
+    team: {}, // { [username or shown name]: { shown, mgmt } } from the team list (Management): who made a change
     newStaff: null, // { username, password } just made: shown once
     dirty: new Set(),
     colors: null, // colours being edited [{ id, name, hex, added, state }]
@@ -242,21 +243,11 @@
     if (!editing()) return '';
     return n ? noteLine(`${waitingText(n)} ${t('pm.wait.mgmtHere')}`, { warn: true, btn: t('pm.wait.mine') }) : noteLine(t('pm.wait.noneHere'));
   }
-  /** "Sent to Management for approval: …" (said by admin-roles.js) gets a "My requests" button. */
-  function pendingLink(e) {
-    const list = document.querySelectorAll('#toast-root .toast.toast-pending');
-    const el = [...list].reverse().find((x) => !x.querySelector('button') && (!e || x.textContent === e.message));
-    if (!el) return;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'toast-action';
-    b.textContent = t('pm.wait.mineShort');
-    b.addEventListener('click', () => { el.remove(); goTab('approvals'); });
-    el.append(' ', b);
-  }
-  /** A change went for approval: the waiting line and tags follow, and the message offers "My requests". */
-  function sentNow(e) {
-    pendingLink(e);
+  /**
+   * A change went for approval: the waiting line and tags follow. (The message, with «طلباتي», is admin-roles.js's:
+   * one for every screen. #124.)
+   */
+  function sentNow() {
     reloadLater();
   }
 
@@ -293,7 +284,7 @@
   }
   // Arabic: "·" next to Arabic digits reads as the zero "٠": the Arabic comma there (POD.sep).
   const SEP = () => (POD.sep ? POD.sep() : ' · ');
-  const pausedText = (p) => [t('pm.st.paused'), p.hiddenReason ? t('pm.reason.' + p.hiddenReason) : ''].filter(Boolean).join(' · ');
+  const pausedText = (p) => [t('pm.st.paused'), p.hiddenReason ? t('pm.reason.' + p.hiddenReason) : ''].filter(Boolean).join(SEP());
   function whyHidden(p) {
     if (isArchived(p)) return t('pm.st.retired');
     if (isNew(p)) return t('pm.st.new');
@@ -373,8 +364,19 @@
     return pill('pm-pill-muted', t('pm.stock.n', { n: POD.num(p.stock) }));
   }
   const noteOf = (p) => (p.hiddenNote && (isPaused(p) || isArchived(p)) ? (NOTE_KEYS[p.hiddenNote] ? t(NOTE_KEYS[p.hiddenNote]) : p.hiddenNote) : '');
-  /** Who made a change: "owner" in the shop's own words, a staff member's name as given. */
-  const whoName = (w) => (w === 'owner' ? t('pm.who.owner') : w || '—');
+  /**
+   * Who made a change, as the dashboard names people: Management (the shared password's "owner", or anyone with the
+   * Management role) is «الإدارة»; a team member is their shown name («كريم»), never their sign-in name. The names come
+   * with the list (GET /api/admin/catalog `people`: { [username]: { shown, mgmt } }) or, for Management, from the team
+   * list; a name not found is shown as it came.
+   */
+  function whoName(w) {
+    if (!w) return '—';
+    if (w === 'owner') return t('pm.who.owner');
+    const p = (S.data && S.data.people && S.data.people[w]) || S.team[w];
+    if (!p) return w;
+    return p.mgmt ? t('pm.who.owner') : p.shown || w;
+  }
   const lastChange = (p) => (p.updatedAt ? t('pm.lastChange', { who: '\u2068' + whoName(p.updatedBy || (p.edit && p.edit.updatedBy)) + '\u2069', when: when(p.updatedAt) }) : '');
   const priceFrom = (p) => {
     const on = p.sizes.filter((z) => !z.off);
@@ -388,7 +390,7 @@
     if (S.data && !force) return S.data;
     S.loading = (async () => {
       try {
-        const [d] = await Promise.all([api('/api/admin/catalog'), loadPics(), loadWaiting()]);
+        const [d] = await Promise.all([api('/api/admin/catalog'), loadPics(), loadWaiting(), loadTeam()]);
         S.data = d;
         S.loadedAt = Date.now();
         return S.data;
@@ -397,6 +399,20 @@
       }
     })();
     return S.loading;
+  }
+  /** The team's names (Management only: the list needs the team permission), for «آخر تعديل» and the history. */
+  async function loadTeam() {
+    if (!can('staff')) return;
+    try {
+      const r = await api('/api/admin/staff');
+      const team = {};
+      for (const u of (r && r.staff) || []) {
+        const who = { shown: u.name || u.username, mgmt: (u.roles || [u.role]).includes('owner') };
+        team[u.username] = who;
+        if (u.name && !team[u.name]) team[u.name] = who; // (some changes carry the shown name)
+      }
+      S.team = team;
+    } catch (e) { /* the names as they came */ }
   }
   function putProduct(P) {
     if (!S.data) return;
@@ -490,9 +506,9 @@
     const inState = byQ.filter(FILTERS[S.filter]);
     const cats = [{ id: '', name: t('pm.allCats') }, ...S.data.categories.map((c) => ({ id: c.id, name: tr(c.name) }))];
     setHtml(document.getElementById('pm-cats'), cats.map((c) => `<button type="button" class="na-chip${S.cat === c.id ? ' on' : ''}" data-pm-cat="${esc(c.id)}" aria-pressed="${S.cat === c.id}">${esc(c.name)}<small>${esc(POD.num((c.id ? inState.filter((p) => p.category === c.id) : inState).length))}</small></button>`).join(''));
-    // What products on sale still lack, as chips that filter the list.
+    // What products on sale still lack, as chips that filter the list (counted within the search, as the list is).
     const counts = {};
-    for (const p of all) for (const k of needsOf(p)) counts[k] = (counts[k] || 0) + 1;
+    for (const p of byQ) for (const k of needsOf(p)) counts[k] = (counts[k] || 0) + 1;
     const keys = NEEDS.filter((k) => counts[k] || S.need === k);
     setHtml(document.getElementById('pm-miss'), keys.length
       ? `<b>${esc(t('pm.need.title'))}</b>${keys.map((k) => `<button type="button" class="${S.need === k ? 'on' : ''}" data-pm-need="${k}" aria-pressed="${S.need === k}">${esc(t('pm.need.' + (k === 'check' ? 'checkChip' : k)))}<small>${esc(POD.num(counts[k] || 0))}</small></button>`).join('')}`
@@ -576,10 +592,21 @@
     row.classList.toggle('is-menu', open);
     m.classList.remove('is-up');
     if (!open) return;
-    // No room under the row (the end of the list, the phone's bottom bar): it opens upwards.
+    // Anchored to its own button, 5 px from it, as a tile's list is (a phone's row is a tall card: placed by the row,
+    // a list opening upwards sat under the product above and read as its list. #124).
+    const place = (up) => {
+      const r = row.getBoundingClientRect();
+      const b = dots.getBoundingClientRect();
+      m.style.insetInlineEnd = `${Math.max(4, Math.round(isRtl() ? b.left - r.left : r.right - b.right))}px`;
+      m.style.top = up ? 'auto' : `${Math.round(b.bottom - r.top + 5)}px`;
+      m.style.bottom = up ? `${Math.round(r.bottom - b.top + 5)}px` : 'auto';
+      m.classList.toggle('is-up', up);
+    };
+    place(false);
+    // No room under the button (the end of the list, the phone's bottom bar): it opens upwards.
     const under = document.getElementById('na-bottom');
     const floor = window.innerHeight - ((under && under.offsetHeight) || 0);
-    if (m.getBoundingClientRect().bottom > floor - 4 && dots.getBoundingClientRect().top - m.offsetHeight > 76) m.classList.add('is-up');
+    if (m.getBoundingClientRect().bottom > floor - 4 && dots.getBoundingClientRect().top - m.offsetHeight > 76) place(true);
   }
 
   // ---------- Change log ----------
@@ -597,7 +624,7 @@
       const said = parts.filter((x) => LOG_STATUS[x]).map((x) => t(LOG_STATUS[x]));
       const rest = parts.filter((x) => !LOG_STATUS[x]);
       if (rest.length) said.push(t('pm.log.changed', { what: rest.map((x) => t('pm.w.' + x)).join(POD.lang === 'ar' ? '، ' : ', ') }));
-      return said.join(' · ');
+      return said.join(SEP());
     }
     return s;
   }
@@ -607,7 +634,7 @@
     return `<ul class="pm-log-list">${rows.map((l) => {
       const p = products().find((x) => x.id === l.productId);
       return `<li><span class="pm-log-when">${esc(when(l.at))}</span>
-        <span><b dir="auto">${esc(whoName(l.who))}</b>${l.approvedBy ? ` <span class="muted">(${esc(t('act.approvedBy', { name: `\u2068${whoName(l.approvedBy)}\u2069` }))})</span>` : ''} · ${onlyId ? '' : `${p && canEdit(p) ? `<button type="button" class="link-btn" data-pm-act="edit" data-id="${esc(l.productId)}">${esc(tr(p.name))}</button>` : `<bdi dir="ltr">${esc(l.productId)}</bdi>`} · `}${esc(logWhat(l.what))}</span></li>`;
+        <span><b dir="auto">${esc(whoName(l.who))}</b>${l.approvedBy ? ` <span class="muted">(${esc(t('act.approvedBy', { name: `\u2068${whoName(l.approvedBy)}\u2069` }))})</span>` : ''}${esc(SEP())}${onlyId ? '' : `${p && canEdit(p) ? `<button type="button" class="link-btn" data-pm-act="edit" data-id="${esc(l.productId)}">${esc(tr(p.name))}</button>` : `<bdi dir="ltr">${esc(l.productId)}</bdi>`}${esc(SEP())}`}${esc(logWhat(l.what))}</span></li>`;
     }).join('')}</ul>`;
   }
   function renderLog() {
@@ -766,7 +793,15 @@
   /** Back in the shop: a paused product ("Show in the shop") or an archived one ("Sell again"). */
   async function showInShop(p, then) {
     const again = isArchived(p);
-    if (isDrink(p) && DW().needsCheck(p)) return void toast(t('dw.notChecked'), 'error');
+    if (isDrink(p) && DW().needsCheck(p)) {
+      // Management checks the dimensions: offered here, instead of an error telling them only Management can (#124).
+      if (!owner()) return void toast(t('dw.notChecked'), 'error');
+      if (!(await ask({ title: t('dw.showAsk'), text: t('dw.showAskText'), ok: t('dw.showAskOk') }))) return undefined;
+      if (S.view === 'edit' && S.P && S.P.id === p.id) return void jumpTo('measure');
+      await openEdit(p.id, null, { grp: 'print' });
+      if (S.view === 'edit' && S.P && S.P.id === p.id) jumpTo('measure');
+      return undefined;
+    }
     try {
       const P = await saveStatus(p, { status: 'live' });
       toast(P.visible ? t(again ? 'pm.soldAgainOk' : 'pm.shownOk', { name: tr(P.name) }) : t('pm.shownButHidden', { why: whyHidden(P) }), P.visible ? undefined : 'error');

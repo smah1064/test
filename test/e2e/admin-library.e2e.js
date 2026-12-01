@@ -834,7 +834,8 @@ test('Catalogue: changes go to Management (the line, the sentence in every quest
     // Sent, not done: said once, nothing changed on the site, the line counts it, the tiles say they wait.
     await page.waitForFunction(() => [...document.querySelectorAll('#toast-root .toast')].some((x) => /اتبعت للإدارة للموافقة/.test(x.textContent)));
     assert.strictEqual(await page.locator('#toast-root .toast.error').count(), 0, 'not an error');
-    assert.strictEqual(await page.locator('#toast-root .toast-action').count(), 0, 'nothing to undo: nothing was done');
+    // (nothing to undo, nothing was done: the message's one button is «طلباتي», as on Products. #124)
+    assert.deepStrictEqual((await page.locator('#toast-root .toast-action').allTextContents()).map(plain), ['طلباتي'], 'nothing to undo: nothing was done');
     assert.strictEqual(await waitingCount(), waitingBefore + 1);
     for (const id of [b, c]) assert.strictEqual((await design(id)).deleted, false, id);
     await page.waitForFunction(() => /تعديل واحد مستني موافقة الإدارة\./.test(document.getElementById('lib-mine').textContent));
@@ -928,5 +929,217 @@ test('Catalogue, Arabic, 360 px phone: the same, nothing sticking out, 44 px to 
     await shot(page, 'catalogue-m360-ar-removed');
   } finally {
     await done(page, ctx, 'Catalogue, Arabic, phone');
+  }
+});
+
+// ---------- The UI/UX review of stage 4 (#124) and the loading tile (#110) ----------
+/** Search the gallery and wait for the design's tile. */
+async function findTile(page, id) {
+  await page.fill('#lib-q', id);
+  await page.waitForSelector(`#lib-list .rd-tile[data-rd-row="${id}"]`, { state: 'attached' });
+}
+/** A tile's tags: inside the tile, nothing cut off. */
+const tagsFit = (page, id) => page.evaluate((x) => {
+  const el = document.querySelector(`#lib-list .rd-tile[data-rd-row="${CSS.escape(x)}"]`);
+  el.scrollIntoView({ block: 'center' });
+  const tl = el.getBoundingClientRect();
+  return [...el.querySelectorAll('.rd-pills .na-tag')].map((g) => {
+    const r = g.getBoundingClientRect();
+    return { text: g.textContent, inside: r.left >= tl.left - 0.5 && r.right <= tl.right + 0.5, whole: g.scrollWidth <= g.clientWidth + 1 };
+  });
+}, id);
+/** The phone's bar of ticked designs: its height, its buttons on one line, nothing cut off, and the words shown. */
+const barShape = (page) => page.evaluate(() => {
+  const bar = document.getElementById('lib-bar');
+  const bs = [...bar.querySelectorAll('[data-rd-bulk]:not(.rd-unpick)')];
+  const tops = bs.map((b) => Math.round(b.getBoundingClientRect().top));
+  return {
+    h: Math.round(bar.getBoundingClientRect().height),
+    oneLine: tops.every((y) => Math.abs(y - tops[0]) < 2),
+    short: bs.every((b) => b.getBoundingClientRect().height < 48),
+    whole: bs.every((b) => b.scrollWidth <= b.clientWidth + 1),
+    words: bs.map((b) => b.innerText.replace(/[‎‏⁦-⁩]/g, '').trim()),
+  };
+});
+
+test('#124, 360 px phone: a tile\'s long tag wraps inside it; the bar of ticked designs keeps three actions on one line', { timeout: 240000 }, async () => {
+  const { ctx, page } = await signIn('owner', { width: 360 });
+  let paused = '';
+  try {
+    await openLibrary(page);
+    // 3. منى's waiting change: «تعديل مستني موافقتك» whole, inside its tile (it was cut off at the tile's edge).
+    await findTile(page, S.monaAsked);
+    await page.waitForSelector(`#lib-list .rd-tile[data-rd-row="${S.monaAsked}"] .rd-pill-wait`, { state: 'attached' });
+    const tags = await tagsFit(page, S.monaAsked);
+    assert.ok(tags.some((g) => g.text === 'تعديل مستني موافقتك'), JSON.stringify(tags));
+    assert.ok(tags.every((g) => g.inside && g.whole), `every tag inside its tile, nothing cut off: ${JSON.stringify(tags)}`);
+    await phoneChecks(page, 'the waiting tag');
+    await shot(page, 'p124-wait-tag-m360-ar');
+    await page.fill('#lib-q', '');
+    await page.waitForFunction(() => document.querySelectorAll('#lib-list .rd-tile').length === 50);
+
+    // 10. Three designs ticked, one of them paused: pause (2), show (1), delete (3) on one line under «المتعلّم عليه».
+    const ids = await seedTiles(page);
+    paused = ids[1];
+    await asOwner('/api/admin/library', 'PATCH', { ids: [paused], hidden: true });
+    await page.reload();
+    await page.waitForSelector('#lib-list .rd-tile');
+    for (const id of ids.slice(0, 3)) await tick(page, id); // (the click brings the tile into view; a tile redrawn meanwhile is found again)
+    await page.waitForSelector('#lib-bar [data-rd-bulk="show"]');
+    // (above the phone's own bar, also after a reload on this screen)
+    const bars = await page.evaluate(() => ({ bar: document.getElementById('lib-bar').getBoundingClientRect().bottom, nav: document.getElementById('na-bottom').getBoundingClientRect().top }));
+    assert.ok(bars.bar <= bars.nav, `the bar is above the phone's bar: ${JSON.stringify(bars)}`);
+    const shape = await barShape(page);
+    assert.deepStrictEqual(shape.words, ['إيقاف مؤقت (٢)', 'اظهرهم (١)', 'امسح (٣)']);
+    assert.ok(shape.oneLine && shape.short && shape.whole, JSON.stringify(shape));
+    assert.ok(shape.h <= 120, `two lines, not three (${shape.h} px; it was 181)`);
+    assert.strictEqual(await page.getAttribute('#lib-bar [data-rd-bulk="show"]', 'aria-label'), 'اظهرهم على الموقع (١)', 'the full words for a screen reader');
+    await phoneChecks(page, 'three actions');
+    await shot(page, 'p124-bar-m360-ar');
+    await page.locator('#lib-bar [data-rd-bulk="unpick"]').tap();
+  } finally {
+    if (paused) await asOwner('/api/admin/library', 'PATCH', { ids: [paused], hidden: false });
+    await done(page, ctx, '#124 phone');
+  }
+  // On a computer the bar keeps the full words.
+  const desk = await signIn('owner');
+  try {
+    await openLibrary(desk.page);
+    const ids = await seedTiles(desk.page);
+    await asOwner('/api/admin/library', 'PATCH', { ids: [ids[0]], hidden: true });
+    paused = ids[0];
+    await desk.page.reload();
+    await desk.page.waitForSelector('#lib-list .rd-tile');
+    await tick(desk.page, ids[0]);
+    assert.strictEqual(await desk.page.locator('#lib-bar [data-rd-bulk="show"]').innerText(), 'اظهرهم على الموقع (١)');
+  } finally {
+    await asOwner('/api/admin/library', 'PATCH', { ids: [paused], hidden: false });
+    await done(desk.page, desk.ctx, '#124 computer bar');
+  }
+});
+
+test('#124: one "sent to Management" message for Ready designs and Products (dark, with «طلباتي»); one message at a time, none left on another screen', { timeout: 240000 }, async () => {
+  // 5. Catalogue pauses a design: the same message as Products', with «طلباتي».
+  {
+    const { ctx, page } = await signIn('catalogue');
+    let asked = '';
+    try {
+      await openLibrary(page);
+      const ids = await seedTiles(page);
+      asked = ids[6];
+      await tile(page, asked).locator('[data-rd-act="pause"]').click();
+      await page.waitForSelector('dialog.ask-form[open]', { timeout: 2000 }).catch(() => {});
+      if (await page.locator('dialog.ask-form[open]').count()) await answerYes(page);
+      await waitToast(page, 'اتبعت للإدارة للموافقة');
+      assert.strictEqual(await page.locator('#toast-root .toast').count(), 1);
+      assert.strictEqual(plain(await page.textContent('#toast-root .toast-pending .toast-action')), 'طلباتي');
+      const colours = await page.evaluate(() => {
+        const x = document.createElement('div');
+        x.style.color = 'var(--ink)';
+        document.body.append(x);
+        const ink = getComputedStyle(x).color;
+        x.remove();
+        return { ink, msg: getComputedStyle(document.querySelector('#toast-root .toast-pending')).backgroundColor };
+      });
+      assert.strictEqual(colours.msg, colours.ink, 'the dashboard\'s dark message');
+      await shot(page, 'p124-lib-sent-desk-ar');
+      await page.click('#toast-root .toast-pending .toast-action');
+      await page.waitForSelector('#tab-approvals:not([hidden])');
+      assert.strictEqual(await page.locator('#toast-root .toast').count(), 0);
+    } finally {
+      // (its request withdrawn: the other tests count منى's alone)
+      const mine = (await asOwner('/api/admin/approvals?status=pending')).approvals.filter((a) => a.status === 'pending' && a.path === `/api/admin/library/${encodeURIComponent(asked)}`);
+      for (const a of mine) await asOwner(`/api/admin/approvals/${a.id}/reject`, 'POST', {});
+      await done(page, ctx, '#124 catalogue message');
+    }
+  }
+  // 11. Management pauses two designs one after the other: one message (the second); another screen: none.
+  const { ctx, page } = await signIn('owner');
+  const ids = [];
+  try {
+    await openLibrary(page);
+    ids.push(...(await seedTiles(page)).slice(7, 9));
+    for (const id of ids) {
+      await tile(page, id).locator('[data-rd-act="pause"]').click();
+      await waitToast(page, `«${(await design(id)).name.ar}» اتوقف مؤقتًا`);
+    }
+    assert.strictEqual(await page.locator('#toast-root .toast').count(), 1, 'the first message, with its «تراجع», went when the second came');
+    assert.strictEqual(await page.locator('#toast-root .toast .toast-action').count(), 1);
+    await goTab(page, 'products');
+    await page.waitForSelector('#pm-rows .pm-row');
+    assert.strictEqual(await page.locator('#toast-root .toast').count(), 0, 'another screen: no old messages');
+  } finally {
+    if (ids.length) await asOwner('/api/admin/library', 'PATCH', { ids, hidden: false });
+    await done(page, ctx, '#124 one message');
+  }
+});
+
+/** The first tile's picture area: what it shows, and whether the loading tile fills it. */
+const picArea = (page, id) => page.evaluate((x) => {
+  const el = document.querySelector(`#lib-list .rd-tile[data-rd-row="${CSS.escape(x)}"]`);
+  const th = el.querySelector('.rd-thumb').getBoundingClientRect();
+  const w = el.querySelector('.rd-ph-wait');
+  const r = w && w.getBoundingClientRect();
+  const cs = w && getComputedStyle(w);
+  return {
+    wait: Boolean(w),
+    fills: Boolean(r && Math.abs(r.width - th.width) < 2 && Math.abs(r.height - th.height) < 2 && r.height > 100),
+    grey: Boolean(cs && /gradient/.test(cs.backgroundImage)),
+    anim: cs ? cs.animationName : '',
+    fail: (el.querySelector('.rd-ph-fail') || {}).textContent || '',
+    img: Boolean(el.querySelector('.rd-thumb img')),
+    rest: Boolean(el.querySelector('.rd-title strong').textContent && el.querySelector('.rd-pills .na-tag') && el.querySelector('.rd-acts .btn')),
+  };
+}, id);
+
+test('#110: while a tile\'s picture is drawn it is a soft grey loading tile (still with reduced motion), then the picture; a picture that can\'t be drawn says so; computer and phone', { timeout: 300000 }, async () => {
+  for (const [width, lang] of [[1366, 'ar'], [360, 'ar'], [1366, 'en']]) {
+    // Slow: the drawing scripts take 4 s to come.
+    {
+      const { ctx, page } = await signIn('owner', { width, lang });
+      try {
+        await page.route('**/js/design-render.js*', async (route) => { await new Promise((r) => setTimeout(r, 4000)); await route.continue(); });
+        await openLibrary(page);
+        const [first] = await seedTiles(page);
+        const now = await picArea(page, first);
+        assert.deepStrictEqual(now, { wait: true, fills: true, grey: true, anim: 'rd-wait', fail: '', img: false, rest: true }, `${width} ${lang}: the loading tile`);
+        await shot(page, `p110-loading-${width}-${lang}`);
+        await tile(page, first).locator('.rd-thumb img').waitFor({ timeout: 60000 });
+        const after = await picArea(page, first);
+        assert.deepStrictEqual([after.wait, after.img, after.fail], [false, true, ''], `${width} ${lang}: the picture replaced it`);
+      } finally {
+        await done(page, ctx, `#110 slow ${width} ${lang}`);
+      }
+    }
+    // Failing: the drawing scripts never come.
+    {
+      const { ctx, page } = await signIn('owner', { width, lang });
+      try {
+        await page.route('**/js/design-render.js*', (route) => route.abort());
+        await openLibrary(page);
+        const [first] = await seedTiles(page);
+        await page.waitForSelector(`#lib-list .rd-tile[data-rd-row="${first}"] .rd-ph-fail`, { timeout: 60000 });
+        const now = await picArea(page, first);
+        assert.deepStrictEqual([now.wait, now.img, now.fail, now.rest], [false, false, lang === 'ar' ? 'مش قادرين نعرض الصورة' : 'Couldn\'t show the picture', true], `${width} ${lang}: said on the tile`);
+        if (width < 1000) await phoneChecks(page, 'pictures that failed');
+        else assert.strictEqual(await overflow(page), 0);
+        await shot(page, `p110-failed-${width}-${lang}`);
+        // (The browser's own error for the blocked script is not the page's: page errors stay none.)
+      } finally {
+        await done(page, ctx, `#110 failed ${width} ${lang}`);
+      }
+    }
+  }
+  // prefers-reduced-motion: the same grey tile, standing still.
+  const { ctx, page } = await signIn('owner');
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/js/design-render.js*', async (route) => { await new Promise((r) => setTimeout(r, 4000)); await route.continue(); });
+    await openLibrary(page);
+    const [first] = await seedTiles(page);
+    const now = await picArea(page, first);
+    assert.deepStrictEqual([now.wait, now.fills, now.grey, now.anim], [true, true, true, 'none']);
+  } finally {
+    await done(page, ctx, '#110 reduced motion');
   }
 });

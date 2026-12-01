@@ -178,7 +178,16 @@ window.AdminRoles = (() => {
   const pendingText = (approval) => t(approval && approval.already ? 'ap.already' : 'ap.sent', { summary: inLang(approval && approval.summary) || t('ap.aChange') });
   const said = new Map(); // message -> when it was said (a caller's red toast with the same words is left out)
   let hook = null;
-  /** Neutral toast (not red), shown a little longer than the usual one: the summary can be long. */
+  /** The dashboard's messages: one at a time (an older one, with its «تراجع», goes when a new one comes. #124). */
+  function clearToasts() {
+    const root = typeof document !== 'undefined' && document.getElementById('toast-root');
+    if (root) [...root.children].forEach((x) => x.remove());
+  }
+  /**
+   * "Sent to Management for approval: …", the same message on every screen (Products, Ready designs, …): the
+   * dashboard's dark message (not red), shown a little longer than the usual one (the summary can be long), with
+   * «طلباتي» opening My requests (when this person has that screen). #124.
+   */
   function neutralToast(message) {
     let root = document.getElementById('toast-root');
     if (!root) {
@@ -188,9 +197,19 @@ window.AdminRoles = (() => {
       root.setAttribute('aria-live', 'polite');
       document.body.appendChild(root);
     }
+    clearToasts();
     const el = document.createElement('div');
     el.className = 'toast toast-pending';
     el.textContent = message;
+    const tab = document.querySelector('[data-tab="approvals"]:not([hidden])');
+    if (tab && typeof el.append === 'function') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'toast-action';
+      b.textContent = t('ap.mine');
+      b.addEventListener('click', () => { el.remove(); tab.click(); });
+      el.append(' ', b);
+    }
     root.appendChild(el);
     setTimeout(() => el.remove(), 6000);
   }
@@ -234,9 +253,26 @@ window.AdminRoles = (() => {
   if (window.POD && typeof window.POD.toast === 'function' && !window.POD.toast.rolesAware) {
     const base = window.POD.toast;
     // (Its button too, e.g. "Undo": it was dropped here, so the dashboard's undo never showed. QA #42.)
-    const toast = (message, type, action) => (type === 'error' && wasSaid(message) ? undefined : base(message, type, action));
+    // (One message at a time: the one before goes, with its button. #124)
+    const toast = (message, type, action) => {
+      if (type === 'error' && wasSaid(message)) return undefined;
+      clearToasts();
+      return base(message, type, action);
+    };
     toast.rolesAware = true;
     window.POD.toast = toast;
+  }
+  // Another screen of the dashboard (admin.js's showTab sets #dash's data-screen): the messages of the one before go.
+  if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+    const watchScreen = () => {
+      const dash = document.getElementById('dash');
+      if (!dash) return;
+      // (only a different screen: the same one drawn again keeps its message)
+      new MutationObserver((recs) => { if (recs.some((r) => r.oldValue !== dash.dataset.screen)) clearToasts(); })
+        .observe(dash, { attributes: true, attributeFilter: ['data-screen'], attributeOldValue: true });
+    };
+    if (document.getElementById('dash')) watchScreen();
+    else document.addEventListener('DOMContentLoaded', watchScreen);
   }
 
   // ---------- Times and the activity log ----------

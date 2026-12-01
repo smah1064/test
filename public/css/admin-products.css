@@ -492,6 +492,11 @@ body.na:has(#tab-products:not([hidden]) .pm-sec-foot.is-on) #toast-root { bottom
   .pm-sec-foot .btn-primary { flex: 1 1 auto; }
   .pm-sec-foot .pm-dirty, .pm-sec-foot .pm-hint { font-size: 13px; }
   .pm-sec-foot .pm-dirty { white-space: nowrap; }
+  /* sent and waiting: the line above a full-width button, as approved (they shared a line and the button wrapped. #124) */
+  .pm-sec-foot:has(.pm-dirty.pm-waiting:not([hidden])) { flex-wrap: wrap; }
+  .pm-sec-foot .pm-dirty.pm-waiting { flex: 1 1 100%; white-space: normal; margin-inline-end: 0; }
+  .pm-sec-foot:has(.pm-dirty.pm-waiting:not([hidden])) .btn-primary { flex: 1 1 100%; }
+  body.na:has(#tab-products:not([hidden]) .pm-sec-foot.is-on .pm-dirty.pm-waiting:not([hidden])) #toast-root { bottom: calc(var(--pm-under, 60px) + 112px); }
   body.na:has(#tab-products:not([hidden]) .pm-sec-foot.is-on) #toast-root { bottom: calc(var(--pm-under, 60px) + 76px); }
   .pm-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .pm-ph-btns { flex-wrap: wrap; justify-content: center; }

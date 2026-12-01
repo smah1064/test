@@ -243,12 +243,14 @@ test('HTTP 202 pending: an error marked pending, said once in a neutral toast, t
   // A caller that didn't look for `pending` and shows its message as an error: left out (said already).
   POD.toast(err.message, 'error');
   assert.strictEqual(root.children.length, 1);
+  // Another message: one at a time, it takes the place of the one before (#124).
   POD.toast('Something else went wrong', 'error');
-  assert.strictEqual(root.children.length, 2);
-  assert.strictEqual(root.children[1].className, 'toast error');
+  assert.strictEqual(root.children.length, 1);
+  assert.strictEqual(root.children[0].className, 'toast error');
   // Announced twice (an error passed along): said once.
   R2.announce(err);
-  assert.strictEqual(root.children.length, 2);
+  assert.strictEqual(root.children.length, 1);
+  assert.strictEqual(root.children[0].className, 'toast error');
   assert.deepStrictEqual(seen, ['ap1']);
 });
 

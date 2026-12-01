@@ -815,3 +815,273 @@ test('360 px without the phone emulation (the browser cannot widen the page to h
     throw e;
   }
 });
+
+// ---------- The UI/UX review of stage 4 (#124) ----------
+/** Where a row's open "⋯" list sits against its own button: the gap under / above it, and its far edge against the button's. */
+const menuAt = (page, id) => page.evaluate((x) => {
+  const r = document.querySelector(`#pm-rows .pm-row[data-id="${x}"]`);
+  const d = r.querySelector('.pm-dots').getBoundingClientRect();
+  const m = r.querySelector('.pm-menu').getBoundingClientRect();
+  const rtl = document.documentElement.dir === 'rtl';
+  return { up: r.querySelector('.pm-menu').classList.contains('is-up'), gapUnder: Math.round(m.top - d.bottom), gapAbove: Math.round(d.top - m.bottom), edge: Math.round(rtl ? m.left - d.left : d.right - m.right) };
+}, id);
+/** Scroll a row's "⋯" to just above the phone's bottom bar (or the window's bottom) and open its list. */
+async function openLowMenu(page, id) {
+  await page.evaluate((x) => {
+    const d = document.querySelector(`#pm-rows .pm-row[data-id="${x}"] .pm-dots`);
+    const bar = document.getElementById('na-bottom');
+    scrollBy(0, d.getBoundingClientRect().bottom - (innerHeight - ((bar && bar.offsetHeight) || 0) - 14));
+  }, id);
+  await row(page, id).locator('.pm-dots').click();
+  await row(page, id).locator('.pm-menu').waitFor({ state: 'visible' });
+}
+async function signInAs(username, pass, { lang = 'ar', width = 1366 } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+  await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); } catch (e) { /* ignore */ } }, lang);
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.boxes = [];
+  page.on('pageerror', (e) => page.errors.push(String(e)));
+  page.on('dialog', (d) => { page.boxes.push(d.message()); d.dismiss().catch(() => {}); });
+  await page.goto(`${srv.base}/admin`);
+  await page.fill('#username', username);
+  await page.fill('#password', pass);
+  await page.click('#login button[type=submit]');
+  await page.waitForSelector('#tab-today:not([hidden]) .na-hello h1');
+  await goTab(page, 'products');
+  await page.waitForSelector('#pm-rows .pm-row');
+  return { ctx, page };
+}
+const toastCount = (page) => page.locator('#toast-root .toast').count();
+/** Search, and wait for the product's row (with only a few others). */
+const searchFor = async (page, q, id = q) => {
+  await page.fill('#pm-q', q);
+  await page.waitForFunction((x) => document.querySelector(`#pm-rows .pm-row[data-id="${x}"]`) && document.querySelectorAll('#pm-rows .pm-row').length < 10, id);
+};
+// (Does the server name the people with the list, GET /api/admin/catalog `people`? It needs src/app.js: see whoName.)
+let PEOPLE_SENT = null;
+
+test('#124, computer, Arabic and English: "⋯" on its own button, «آخر تعديل» by name, needs that follow the search, the check offered, one message at a time', { timeout: 300000 }, async () => {
+  // A Management member with her own sign-in, and a Catalogue change approved: «آخر تعديل» names the person.
+  const m = await asOwner('/api/admin/staff', 'POST', { username: 'nadia', name: 'Nadia نادية', roles: ['owner'] });
+  const set = await post('/api/admin/setup', { token: new URL(m.setupLink, srv.base).searchParams.get('setup'), password: 'nadia-long-password' });
+  assert.strictEqual(set.status, 200, await set.clone().text());
+  const nadiaToken = (await (await post('/api/admin/login', { username: 'nadia', password: 'nadia-long-password' })).json()).token;
+  const own = await call('/api/admin/catalog/hoodie', 'PUT', { lowStockAt: 4 }, nadiaToken);
+  assert.strictEqual(own.status, 200, await own.clone().text());
+  const asked = await call('/api/admin/catalog/apron', 'PUT', { description: { en: 'An apron for the kitchen.', ar: 'مريلة للمطبخ.' } }, karimToken);
+  assert.strictEqual(asked.status, 202, await asked.clone().text());
+  await asOwner(`/api/admin/approvals/${(await asked.json()).approval.id}/approve`, 'POST', {});
+  assert.strictEqual((await product('hoodie')).updatedBy, 'nadia', 'the server keeps the sign-in name');
+  assert.strictEqual((await product('apron')).updatedBy, 'karim');
+  PEOPLE_SENT = Boolean((await asOwner('/api/admin/catalog')).people);
+
+  for (const lang of ['ar', 'en']) {
+    const { ctx, page } = await signIn('owner', { lang });
+    const n = (v) => (lang === 'ar' ? ar(v) : String(v));
+    try {
+      // 1. "⋯": under its own button, 5 px from it, its far edge with the button's; near the window's bottom, above it.
+      await row(page, 'tshirt').locator('.pm-dots').click();
+      let at = await menuAt(page, 'tshirt');
+      assert.ok(!at.up && Math.abs(at.gapUnder - 5) <= 1 && Math.abs(at.edge) <= 1, JSON.stringify(at));
+      await page.keyboard.press('Escape');
+      const ids = await rowIds(page);
+      await openLowMenu(page, ids[ids.length - 1]);
+      at = await menuAt(page, ids[ids.length - 1]);
+      assert.ok(at.up && Math.abs(at.gapAbove - 5) <= 1 && Math.abs(at.edge) <= 1, JSON.stringify(at));
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => scrollTo(0, 0));
+
+      // 9. «محتاجة نظرة»: the counts follow the search (six without costs in all; the mug alone when it is searched).
+      const need = (k) => page.locator(`#pm-miss [data-pm-need="${k}"] small`).textContent();
+      assert.strictEqual(await need('cost'), n(6));
+      await page.fill('#pm-q', 'mug');
+      await page.waitForFunction(() => document.querySelectorAll('#pm-rows .pm-row').length < 10);
+      assert.strictEqual(await need('cost'), n(1));
+      assert.strictEqual(await page.locator('#pm-miss [data-pm-need="check"]').count(), 0, 'no tumbler in this search');
+      await searchFor(page, 'tumbler', 'steel-tumbler');
+      assert.strictEqual(await need('check'), n(1));
+
+      // 8. «اظهره على الموقع» on the tumbler whose dimensions aren't checked: Management is offered the check.
+      await row(page, 'steel-tumbler').locator('[data-pm-act="show"]').click();
+      const q = await answer(page, true);
+      assert.match(q, lang === 'ar' ? /^راجع المقاسات الأولمقاسات المنتج ده لسه ما اتراجعتش\. أول ما تراجعها، يقدر يظهر على الموقع\. ?إلغاءافتح المراجعة$/
+        : /^Check the dimensions firstThis product's dimensions aren't checked yet\. Once you check them, it can be shown in the shop\. ?CancelOpen the check$/);
+      await page.waitForSelector('.pm-edit[data-grp="print"] #pm-sec-measure');
+      assert.strictEqual(await page.isVisible('#pm-sec-measure'), true);
+      assert.strictEqual(await page.locator('#toast-root .toast.error').count(), 0, 'no error');
+      // 7. The banner says where the check is: «الطباعة» (not «المقاسات», which reads as the sizes' «الألوان والمقاسات»).
+      assert.strictEqual(plain(await page.textContent('.dw-banner-note')), lang === 'ar'
+        ? 'منتج جديد من المقاسات: الإدارة تراجع المقاسات الأول (في «الطباعة»)، وبعدين يقدر يظهر على الموقع.'
+        : 'New product from measurements: Management checks its dimensions first (in Printing), then it can be shown in the shop.');
+      assert.strictEqual((await product('steel-tumbler')).status, 'hidden', 'still not in the shop');
+      await page.click('#pm-ehead [data-pm-act="back"]');
+      await page.waitForSelector('#pm-rows .pm-row');
+
+      // 2. «آخر تعديل»: Management (her own sign-in too) is «الإدارة»; a team member by their name, not the sign-in name.
+      await openProduct(page, 'hoodie');
+      assert.match(plain(await page.textContent('#pm-ehead')), lang === 'ar' ? /آخر تعديل: الإدارة، / : /Last change: Management · /);
+      assert.doesNotMatch(plain(await page.textContent('#pm-ehead')), /nadia/i);
+      await page.click('#pm-ehead [data-pm-act="back"]');
+      await page.waitForSelector('#pm-rows .pm-row');
+      await openProduct(page, 'apron');
+      assert.match(plain(await page.textContent('#pm-ehead')), lang === 'ar' ? /آخر تعديل: Karim كريم، / : /Last change: Karim كريم · /);
+      // (the product's history: the same names)
+      await group(page, 'more');
+      assert.match(plain(await page.textContent('#pm-plog')), /Karim كريم/);
+      assert.doesNotMatch(plain(await page.textContent('#pm-plog')), /\bkarim\b/);
+      await page.click('#pm-ehead [data-pm-act="back"]');
+      await page.waitForSelector('#pm-rows .pm-row');
+
+      // 6. A paused product's tag: «موقوف مؤقتًا، …» in Arabic (a «·» there reads as the zero «٠»).
+      await searchFor(page, 'sweatshirt');
+      assert.strictEqual(plain(await row(page, 'sweatshirt').locator('.pm-pill-hidden').textContent()), lang === 'ar' ? 'موقوف مؤقتًا، مش موسمه' : 'Paused · Out of season');
+
+      // 11. One message at a time (the one before goes, with its «تراجع»), and none left on another screen.
+      if (lang === 'ar') {
+        for (const id of ['cushion', 'poster']) {
+          await searchFor(page, id);
+          await row(page, id).locator('[data-pm-act="pause"]').click();
+          await page.click('dialog.pm-dlg [data-dlg-ok]');
+          await page.waitForSelector('dialog.pm-dlg', { state: 'detached' });
+          await waitToast(page, new RegExp(`${(await product(id)).name.ar}.*اتوقف مؤقتًا`));
+        }
+        assert.strictEqual(await toastCount(page), 1, 'the message with «تراجع» went when the next came');
+        assert.ok(plain(await page.textContent('#toast-root .toast')).includes((await product('poster')).name.ar));
+        await goTab(page, 'today');
+        assert.strictEqual(await toastCount(page), 0, 'another screen: no old messages');
+        await goTab(page, 'products');
+        for (const id of ['cushion', 'poster']) await asOwner(`/api/admin/catalog/${id}`, 'PUT', { status: 'live' });
+      }
+      await noKeys(page);
+      await done(page, ctx, `#124 computer ${lang}`);
+    } catch (e) {
+      await shot(page, `FAILED-124-computer-${lang}`);
+      await ctx.close();
+      throw e;
+    }
+  }
+  // Her own sign-in reads the same: «الإدارة».
+  const { ctx, page } = await signInAs('nadia', 'nadia-long-password');
+  try {
+    await openProduct(page, 'hoodie');
+    assert.match(plain(await page.textContent('#pm-ehead')), /آخر تعديل: الإدارة، /);
+    await done(page, ctx, '#124 nadia');
+  } catch (e) {
+    await ctx.close();
+    throw e;
+  }
+});
+
+test('#124, Catalogue: «اظهره على الموقع» on unchecked dimensions still says only Management can check them', { timeout: 120000 }, async () => {
+  const { ctx, page } = await signIn('karim');
+  try {
+    await searchFor(page, 'tumbler', 'steel-tumbler');
+    await row(page, 'steel-tumbler').locator('[data-pm-act="show"]').click();
+    await waitToast(page, /الإدارة بس اللي تقدر تراجعها/);
+    assert.strictEqual(await page.locator('dialog.pm-ask').count(), 0);
+    await done(page, ctx, '#124 catalogue');
+  } catch (e) {
+    await ctx.close();
+    throw e;
+  }
+});
+
+test('#124, Catalogue: «آخر تعديل» by name for Catalogue too (once the server sends the names with the list)', { timeout: 120000 }, async (t) => {
+  if (!PEOPLE_SENT) return t.skip('GET /api/admin/catalog sends no `people` yet (src/app.js, owned by the main session)');
+  const { ctx, page } = await signIn('karim');
+  try {
+    await openProduct(page, 'hoodie');
+    assert.match(plain(await page.textContent('#pm-ehead')), /آخر تعديل: الإدارة، /);
+    await page.click('#pm-ehead [data-pm-act="back"]');
+    await page.waitForSelector('#pm-rows .pm-row');
+    await openProduct(page, 'apron');
+    assert.match(plain(await page.textContent('#pm-ehead')), /آخر تعديل: Karim كريم، /);
+    await done(page, ctx, '#124 catalogue names');
+  } catch (e) {
+    await ctx.close();
+    throw e;
+  }
+  return undefined;
+});
+
+test('#124, Arabic, 360 px phone: "⋯" on its own button above the bottom bar, «آخر تعديل» by name, needs that follow the search, Catalogue\'s sent bar and message', { timeout: 300000 }, async () => {
+  {
+    const { ctx, page } = await signIn('owner', { width: 360 });
+    try {
+      // 1. The fifth row's "⋯" just above the bottom bar: its list opens upwards, 5 px above its own button (it was
+      // placed by the whole card, 66 px up, under the "⋯" of the product above).
+      const ids = await rowIds(page);
+      await openLowMenu(page, ids[4]);
+      const at = await menuAt(page, ids[4]);
+      assert.ok(at.up && Math.abs(at.gapAbove - 5) <= 1 && Math.abs(at.edge) <= 1, JSON.stringify(at));
+      assert.deepStrictEqual(await small(page), []);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+      await shot(page, 'p124-menu-360-ar');
+      await page.keyboard.press('Escape');
+      // ... and a row high on the screen: under its button.
+      await page.evaluate(() => scrollTo(0, 0));
+      await row(page, 'tshirt').locator('.pm-dots').click();
+      const under = await menuAt(page, 'tshirt');
+      assert.ok(!under.up && Math.abs(under.gapUnder - 5) <= 1 && Math.abs(under.edge) <= 1, JSON.stringify(under));
+      await page.keyboard.press('Escape');
+      // 9. The needs chips follow the search.
+      await page.fill('#pm-q', 'mug');
+      await page.waitForFunction(() => document.querySelectorAll('#pm-rows .pm-row').length < 10);
+      assert.strictEqual(await page.locator('#pm-miss [data-pm-need="cost"] small').textContent(), '١');
+      // 2. «آخر تعديل» names the person.
+      await openProduct(page, 'apron');
+      assert.match(plain(await page.textContent('#pm-ehead')), /آخر تعديل: Karim كريم، /);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+      await done(page, ctx, '#124 phone owner');
+    } catch (e) {
+      await shot(page, 'FAILED-124-phone-owner');
+      await ctx.close();
+      throw e;
+    }
+  }
+  {
+    // 4 and 5. Catalogue sends a change: the dark message with «طلباتي»; the status line above a full-width button.
+    const { ctx, page } = await signIn('karim', { width: 360 });
+    try {
+      await openProduct(page, 'tshirt');
+      await group(page, 'options');
+      await page.click('#pm-sec-colors .pm-opt:nth-child(2) .pm-o-soldOut');
+      await page.click('[data-pm-save="colors"]');
+      await waitToast(page, /اتبعت للإدارة للموافقة/);
+      await page.waitForSelector('#pm-sec-colors .pm-dirty.pm-waiting:not([hidden])');
+      await page.waitForTimeout(250);
+      const bar = await page.evaluate(() => {
+        const f = document.querySelector('#pm-sec-colors .pm-sec-foot');
+        const st = f.querySelector('.pm-dirty').getBoundingClientRect();
+        const b = f.querySelector('[data-pm-save]').getBoundingClientRect();
+        const pad = parseFloat(getComputedStyle(f).paddingLeft) + parseFloat(getComputedStyle(f).paddingRight);
+        const ts = document.querySelector('#toast-root .toast-pending').getBoundingClientRect();
+        return { above: st.bottom <= b.top, full: Math.abs(b.width - (f.clientWidth - pad)) < 2, oneLine: b.height < 48, clear: ts.bottom <= st.top + 1 };
+      });
+      assert.deepStrictEqual(bar, { above: true, full: true, oneLine: true, clear: true });
+      assert.strictEqual(plain(await page.textContent('#toast-root .toast-pending .toast-action')), 'طلباتي');
+      const colours = await page.evaluate(() => {
+        const x = document.createElement('div');
+        x.style.color = 'var(--ink)';
+        document.body.append(x);
+        const ink = getComputedStyle(x).color;
+        x.remove();
+        return { ink, msg: getComputedStyle(document.querySelector('#toast-root .toast-pending')).backgroundColor };
+      });
+      assert.strictEqual(colours.msg, colours.ink, 'the dashboard\'s dark message, as approved');
+      assert.deepStrictEqual(await small(page), []);
+      assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
+      await shot(page, 'p124-catalogue-sent-360-ar');
+      // «طلباتي» opens My requests (nothing unsaved: nothing asked), and the message goes.
+      await page.click('#toast-root .toast-pending .toast-action');
+      await page.waitForSelector('#tab-approvals:not([hidden])');
+      assert.strictEqual(await toastCount(page), 0);
+      await done(page, ctx, '#124 phone catalogue');
+    } catch (e) {
+      await shot(page, 'FAILED-124-phone-catalogue');
+      await ctx.close();
+      throw e;
+    }
+  }
+});
