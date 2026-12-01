@@ -98,7 +98,9 @@ for (const [lang, width] of [['ar', 390], ['ar', 1366], ['en', 390], ['en', 1366
       // (No orders at all on this server: every period is the same as the one before.)
       for (const p of ['month', 'today', 'week', 'quarter', 'year']) {
         if (p !== 'month') await page.click(`#tab-stats [data-st-period="${p}"]`);
-        await page.waitForFunction((pp) => { const c = document.querySelector('#tab-stats .na-chip.on'); return c && c.dataset.stPeriod === pp && document.querySelector('#tab-stats [data-st-tile="orders"] .st-same'); }, p);
+        // (Waits for this period's own words: the last period's numbers can still be on screen while these load.)
+        await page.waitForFunction(([pp, want]) => { const c = document.querySelector('#tab-stats .na-chip.on'); const n = document.querySelector('#tab-stats [data-st-tile="orders"] .st-same'); return c && c.dataset.stPeriod === pp && n && n.innerText.trim() === want; }, [p, SAME[lang][p]], { timeout: 15000 })
+          .catch(async () => { throw new Error(`${p}: «${await page.evaluate(() => (document.querySelector('#tab-stats [data-st-tile="orders"]') || {}).innerText)}»`); });
         const tile = '#tab-stats [data-st-tile="orders"]';
         assert.strictEqual((await page.innerText(`${tile} .st-same`)).trim(), SAME[lang][p], p);
         assert.strictEqual((await page.innerText(`${tile} > span`)).trim(), LABEL[lang], `${p}: the label alone`);
