@@ -26,12 +26,43 @@ function previous(from, to) {
   return { from: day(a - days * 864e5), to: day(a - 864e5) };
 }
 
+/**
+ * Whether a line of the Accounts report was costed with no costs filled in for its product (its cost counts as 0): the
+ * line Accounts counts in totals.missingCosts («تقريبي»). Not a gift, no admin's correction or full real cost, no copy of
+ * the costs taken when it was ordered, and nothing typed for the parts the stock or a printer's charge didn't cover.
+ * (`item`: the order's own item, which holds that copy.)
+ */
+function noCostLine(line, item) {
+  if (!line || line.gift || line.costSource === 'actual' || line.costSource === 'real') return false;
+  if (item && item.costAtOrder) return false;
+  const c = line.costParts || {};
+  const typed = (line.costSource === 'stock' ? 0 : Number(c.blank) || 0) + (line.costSource === 'house' ? 0 : Number(c.print) || 0) + (Number(c.embroidery) || 0) + (Number(c.other) || 0);
+  return typed === 0;
+}
+/** Each product's lines in the report and how many of them have no costs: Map(productId → { lines, noCost }). */
+function costedOf(report, orders) {
+  const items = new Map(orders.flatMap((o) => o.items.map((it) => [it.id, it])));
+  const out = new Map();
+  for (const r of report.orders || []) {
+    for (const x of r.items || []) {
+      if (x.gift) continue;
+      const c = out.get(x.productId) || { lines: 0, noCost: 0 };
+      c.lines += 1;
+      if (noCostLine(x, items.get(x.id))) c.noCost += 1;
+      out.set(x.productId, c);
+    }
+  }
+  return out;
+}
+
 /** Whether an order was placed in a period (Cairo days, as the report counts them). */
 const within = (dayOf, o, from, to) => { const d = dayOf(o.createdAt); return (!from || d >= from) && (!to || d <= to); };
 
 /**
- * The totals of one period: { orders, jobs, products, pieces, revenue, profit, avgOrder, problemRate }.
- * `report` is the Accounts report of that period; `orders` its orders (not cancelled).
+ * The totals of one period: { orders, jobs, products, pieces, revenue, profit, avgOrder, problemRate, missingCosts,
+ * noCostProducts }. `report` is the Accounts report of that period; `orders` its orders (not cancelled).
+ * missingCosts: items sold with no costs filled in (the Accounts report's own count: the profit is approximate, as
+ * «الحسابات» says); noCostProducts: how many different products they are.
  */
 function totalsOf(report, orders) {
   const t = report.totals || {};
@@ -46,16 +77,20 @@ function totalsOf(report, orders) {
     profit: round2(t.grossProfit || 0),
     avgOrder: orders.length ? round2((t.revenue || 0) / orders.length) : 0,
     problemRate: orders.length ? round1((withProblem / orders.length) * 100) : 0,
+    missingCosts: t.missingCosts || 0,
+    noCostProducts: [...costedOf(report, orders).values()].filter((c) => c.noCost).length,
   };
 }
 
 /**
  * Every product sold in the period, and the catalogue's live products that sold nothing:
- * [{ productId, productName, orders, pieces, revenue, cost, profit, margin, problems, problemRate, trend }].
- * `trend`: pieces in each of the last 6 months (oldest first), whatever the period.
+ * [{ productId, productName, orders, pieces, revenue, cost, profit, margin, noCost, problems, problemRate, trend }].
+ * `trend`: pieces in each of the last 6 months (oldest first), whatever the period. `noCost`: its items sold with no
+ * costs filled in (their cost counts as 0, so its profit is approximate); none of them costed: no margin (null).
  */
 function productsOf({ report, orders, allOrders, catalog, dayOf, today, lateIds = new Set() }) {
   const money = new Map((report.products || []).map((p) => [p.productId, p]));
+  const costed = costedOf(report, orders);
   const rows = new Map();
   const row = (pid, name) => {
     if (!rows.has(pid)) rows.set(pid, { productId: pid, productName: name, orders: 0, pieces: 0, problems: 0, orderIds: new Set(), problemOrders: new Set(), lateOrders: new Set() });
@@ -93,9 +128,12 @@ function productsOf({ report, orders, allOrders, catalog, dayOf, today, lateIds 
     const cost = round2(mo.cost || 0);
     const profit = round2(revenue - cost);
     const n = r.orderIds.size;
+    const c = costed.get(r.productId) || { lines: 0, noCost: 0 };
     return {
       productId: r.productId, productName: r.productName, category: catOf.get(r.productId) || null, orders: n, pieces: r.pieces, revenue, cost, profit,
-      margin: revenue ? round1((profit / revenue) * 100) : null,
+      // (No costs at all: a margin would be the whole price, so none is given.)
+      margin: revenue && !(c.lines && c.noCost === c.lines) ? round1((profit / revenue) * 100) : null,
+      noCost: c.noCost,
       problems: r.problemOrders.size, problemRate: n ? round1((r.problemOrders.size / n) * 100) : 0,
       // (Orders of it that reached the customer after the promised day.)
       late: r.lateOrders.size,
@@ -177,19 +215,24 @@ function productDetail({ productId, report, orders, allOrders, dayOf, today, hou
     return out;
   })();
   const n = new Set(items.map(({ o }) => o.id)).size;
+  const c = costedOf(report, orders).get(productId) || { lines: 0, noCost: 0 };
+  const allNoCost = Boolean(c.lines) && c.noCost === c.lines;
   return {
     productId, orders: n, pieces, trend,
+    // (Items sold with no costs filled in, of how many: the profit is approximate; all of them: unknown.)
+    costed: { lines: c.lines, noCost: c.noCost },
     sizes: [...bySize.values()].sort((a, b) => b.pieces - a.pieces),
     colors: [...byColor.values()].sort((a, b) => b.pieces - a.pieces),
     money: {
       revenue: round2(p.sales || 0), cost: round2(p.cost || 0), profit: round2((p.sales || 0) - (p.cost || 0)),
-      margin: p.sales ? round1((((p.sales || 0) - (p.cost || 0)) / p.sales) * 100) : null,
+      margin: p.sales && !allNoCost ? round1((((p.sales || 0) - (p.cost || 0)) / p.sales) * 100) : null,
       perPiece: { price: per(p.sales || 0), blank: per(sum((x) => x.costParts && x.costParts.blank)), print: per(sum((x) => x.costParts && (Number(x.costParts.print) || 0) + (Number(x.costParts.embroidery) || 0))), other: per(sum((x) => x.costParts && x.costParts.other)), cost: per(p.cost || 0), profit: per((p.sales || 0) - (p.cost || 0)) },
     },
     problems: {
       orders: new Set(orders.filter((o) => problems.some((x) => (o.problems || []).includes(x)) || o.items.some((it) => it.productId === productId && it.again)).map((o) => o.id)).size,
       remade: problems.filter((x) => x.resolution === 'remade').length,
-      refunded: problems.filter((x) => x.resolution === 'refunded').length,
+      // (A count, not an amount: not named `refunded`, which the dashboard drops for people who don't see amounts.)
+      refundedCount: problems.filter((x) => x.resolution === 'refunded').length,
       reason: (most(problems.map((x) => x.kind)) || {}).value || null,
     },
     madeAt: [...madeAt.entries()].sort((a, b) => b[1] - a[1]).map(([id, count]) => ({ houseId: id, name: houseNames.get(id) || null, jobs: count, late: lateAt.get(id) || 0, share: madeTotal ? Math.round((count / madeTotal) * 100) : 0 })),
@@ -345,7 +388,7 @@ function serviceOf({ orders, allOrders, from, to, dayOf, today }) {
     complaints: {
       kinds: [...byKind.entries()].sort((a, b) => b[1] - a[1]).map(([kind, n]) => ({ kind, n })),
       remade: complaints.filter((x) => x.p.resolution === 'remade').length,
-      refunded: complaints.filter((x) => x.p.resolution === 'refunded').length,
+      refundedCount: complaints.filter((x) => x.p.resolution === 'refunded').length,
       open: complaints.filter((x) => x.p.status !== 'solved').length,
     },
     noDue,
@@ -445,4 +488,4 @@ function numbersOf({ live, dayOf, today }) {
   return { now: { orders: open.length, jobs: working.length, pieces: working.reduce((n, it) => n + piecesOf(it), 0), atHouses: out.length }, periods };
 }
 
-module.exports = { numbersOf, tripsOf, tripTiming, orderTiming, serviceOf, housesOf, houseDetail, LOW_MARGIN, piecesOf, previous, within, totalsOf, productsOf, listsOf, productDetail, topReason, statsCsv };
+module.exports = { noCostLine, numbersOf, tripsOf, tripTiming, orderTiming, serviceOf, housesOf, houseDetail, LOW_MARGIN, piecesOf, previous, within, totalsOf, productsOf, listsOf, productDetail, topReason, statsCsv };

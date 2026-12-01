@@ -5,6 +5,9 @@
 // product table sorted by a column and searched, a product opened (pieces month by month, sizes and colours, the money
 // in a piece, problems, where it was made) and back; Operations sees the counts and no money anywhere; on a phone
 // nothing sideways and nothing under 44 px to tap. No page error. STATS_SHOTS=<dir> saves screenshots there.
+// Issue #123: a late share says its base («١ من شغلانة واحدة معادها جه»); the mug has no costs, so the profit says
+// «تقريبي» and the mug has no margin («من غير تكاليف»); a job's order is «POD-…»; Operations never reads «ليس رقمًا»;
+// on a phone the products and the printers and workshops are rows (a sort box, a tap opens them), no table.
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
@@ -79,13 +82,19 @@ test('Management: the tiles, the lists, the table sorted and searched, a product
     assert.deepStrictEqual(await tiles(page), ['orders', 'jobs', 'products', 'pieces', 'revenue', 'profit', 'avgOrder', 'lateOrderRate', 'lateJobRate', 'complaints', 'remade']);
     // Nothing promised has come due yet: «—»; the late job at the workshop: 100% (1 of 1).
     assert.match(await page.innerText('#tab-stats [data-st-tile="lateOrderRate"]'), /^—/);
-    assert.match(await page.innerText('#tab-stats [data-st-tile="lateJobRate"]'), /^١٠٠٪\s*\(١ من ١\)/);
+    assert.match(await page.innerText('#tab-stats [data-st-tile="lateJobRate"]'), /^١٠٠٪\s*\(١ من شغلانة واحدة معادها جه\)/);
+    // (No costs filled in for the mug: the profit is approximate, and says how many products.)
+    assert.match(await page.innerText('#tab-stats [data-st-tile="profit"]'), /تقريبي/);
+    assert.match(await page.innerText('#tab-stats [data-st-nocost]'), /^المكسب تقريبي: منتج واحد اتباع من غير تكاليف متسجلة/);
+    assert.doesNotMatch(await page.innerText('#tab-stats [data-st-tile="revenue"]'), /تقريبي/);
     assert.match(await page.innerText('#tab-stats [data-st-tile="orders"]'), /^٣\s*طلب/);
     assert.match(await page.innerText('#tab-stats [data-st-tile="revenue"]'), /ج\.م/);
     assert.strictEqual(await page.locator('#tab-stats .st-box[data-st-list]').count(), 7);
-    assert.match(await page.innerText('#tab-stats [data-st-list="lateHouses"]'), /١\. ورشة الأمل\s*١٠٠٪ \(١ من ١\)، متوسط يومين/);
+    assert.match(await page.innerText('#tab-stats [data-st-list="lateHouses"]'), /١\. ورشة الأمل\s*١٠٠٪\s*\(١ من شغلانة واحدة معادها جه\)، متوسط يومين/);
     assert.match(await page.innerText('#tab-stats [data-st-list="lateOrders"]'), /مفيش طلب اتأخر على العميل/);
-    assert.match(await page.innerText('#tab-stats [data-st-part="houses"]'), /ورشة الأمل/);
+    assert.match(await page.innerText('#tab-stats [data-st-part="houses"]'), /ورشة الأمل[^]*١٠٠٪\s*١ من شغلانة واحدة معادها جه/);
+    assert.match(await page.innerText('#tab-stats [data-st-latenote]'), /^«اتأخر» محسوبة من الشغلانات اللي معادها جه بس/);
+    assert.match(await page.innerText('#tab-stats [data-st-part="products"] tr[data-st-product="mug"]'), /من غير تكاليف/);
     assert.match(await page.innerText('#tab-stats [data-st-list="best"]'), /١\. .*\n?.*٣ قطع/);
     await shot(page, 'stats-desk');
 
@@ -109,6 +118,8 @@ test('Management: the tiles, the lists, the table sorted and searched, a product
     assert.strictEqual(await page.locator('#tab-stats .st-bars > div').count(), 6);
     assert.match(await page.innerText('#tab-stats .st-detail h2'), /٣ قطع في ٣ طلبات/);
     assert.match(await page.innerText('#tab-stats [data-st-part="money"]'), /متوسط سعر البيع/);
+    assert.match(await page.innerText('#tab-stats [data-st-part="money"]'), /من غير تكاليف[^]*المكسب\s*—[^]*مفيش تكاليف متسجلة للمنتج ده/);
+    assert.match(await page.innerText('#tab-stats .st-detail h2'), /من غير تكاليف/);
     assert.match(await page.innerText('#tab-stats [data-st-part="problems"]'), /اتعمل عند\s*ورشة الأمل ١٠٠٪ \(اتأخر ١\)/);
     await shot(page, 'stats-product');
     await page.click('#tab-stats [data-st-back]');
@@ -119,6 +130,8 @@ test('Management: the tiles, the lists, the table sorted and searched, a product
     await page.waitForSelector('#tab-stats [data-st-house-detail]');
     assert.match(await page.innerText('#tab-stats [data-st-house-detail] h2'), /ورشة الأمل.*شغلانة واحدة، اتأخر منهم ١/);
     assert.match(await page.innerText('#tab-stats [data-st-part="jobs"] tbody tr.late'), /يومين/);
+    // (The order as elsewhere on the dashboard: «POD-1001», not «١٠٠١».)
+    assert.match((await page.innerText('#tab-stats [data-st-part="jobs"] tbody tr.late td')).trim(), /^POD-\d+$/);
     await shot(page, 'stats-house');
     await page.click('#tab-stats [data-st-back]');
     await page.waitForSelector('#tab-stats .st-table');
@@ -144,10 +157,14 @@ test('Operations: the counts, no money anywhere', { timeout: 120000 }, async () 
     assert.ok(!/تكلفة شغلها/.test(await page.innerText('#tab-stats [data-st-part="houses"]')));
     const text = await page.innerText('#tab-stats');
     assert.ok(!/ج\.م|المبيعات|المكسب|التكلفة/.test(text), text.slice(0, 400));
+    assert.doesNotMatch(text, /ليس رقمًا|NaN|تقريبي/);
     await page.click('#tab-stats tr[data-st-product="mug"]');
     await page.waitForSelector('#tab-stats .st-detail');
     assert.strictEqual(await page.locator('#tab-stats [data-st-part="money"]').count(), 0);
     assert.ok(!/ج\.م/.test(await page.innerText('#tab-stats')));
+    // (A count, not money: «رجّعنا فلوس ٠», never «ليس رقمًا». Issue #123, 5.1.)
+    assert.match(await page.innerText('#tab-stats [data-st-part="problems"]'), /رجّعنا فلوس\s*٠/);
+    assert.doesNotMatch(await page.innerText('#tab-stats'), /ليس رقمًا|NaN|undefined/);
     assert.deepStrictEqual(page.errors, []);
   } finally {
     await ctx.close();
@@ -167,7 +184,32 @@ test('On a phone: nothing sideways, nothing under 44 px to tap', { timeout: 1200
     };
     await check();
     await shot(page, 'stats-phone');
-    await page.click('#tab-stats tr[data-st-product="mug"]');
+    // Rows, not tables that scroll sideways (issue #123, 5.2 and 7): the products and the printers and workshops.
+    assert.strictEqual(await page.locator('#tab-stats table').count(), 0);
+    assert.strictEqual(await page.locator('#tab-stats [data-st-part="houses"] .st-card[data-st-house]').count(), 1);
+    assert.match(await page.innerText('#tab-stats [data-st-part="houses"] .st-card'), /ورشة الأمل[^]*١ من شغلانة واحدة معادها جه[^]*شغلانات/);
+    assert.match(await page.innerText('#tab-stats [data-st-part="products"] .st-card[data-st-product="mug"]'), /مج[^]*القطع\s*٣[^]*نسبة المكسب\s*من غير تكاليف/);
+    // The sort box: by name, then the direction.
+    const cards = () => page.$$eval('#tab-stats [data-st-part="products"] .st-card', (els) => els.map((e) => e.dataset.stProduct));
+    await page.click('#tab-stats [data-st-unsold]');
+    assert.strictEqual((await cards())[0], 'mug');
+    await page.selectOption('#tab-stats [data-st-sel]', 'name');
+    const byName = await cards();
+    assert.notStrictEqual(byName[0], 'mug');
+    await page.click('#tab-stats [data-st-dir]');
+    assert.deepStrictEqual(await cards(), [...byName].reverse());
+    await check();
+    await page.click('#tab-stats [data-st-unsold]');
+    // A printer or workshop opened: its jobs as rows, the order as «POD-…».
+    await page.click('#tab-stats .st-card[data-st-house]');
+    await page.waitForSelector('#tab-stats [data-st-house-detail]');
+    assert.strictEqual(await page.locator('#tab-stats table').count(), 0);
+    assert.match(await page.innerText('#tab-stats [data-st-part="jobs"] .st-card.late'), /^POD-\d+/);
+    await check();
+    await shot(page, 'stats-phone-house');
+    await page.click('#tab-stats [data-st-back]');
+    await page.waitForSelector('#tab-stats .st-cards');
+    await page.click('#tab-stats .st-card[data-st-product="mug"]');
     await page.waitForSelector('#tab-stats .st-detail');
     await check();
     await shot(page, 'stats-phone-product');
