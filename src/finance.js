@@ -277,7 +277,7 @@ function cashMoves(db, startDay) {
       // (A fee taken on the way: what arrives is the amount less the fee; the fee is a cost of its own.)
       out.push({ id: `${m.id}-out`, kind: 'transfer', date: m.date, at: m.createdAt, placeId: m.from, amount: -m.amount, to: m.to, text: m.note || '', ...(m.fee ? { fee: m.fee } : {}) });
       out.push({ id: `${m.id}-in`, kind: 'transfer', date: m.date, at: m.createdAt, placeId: m.to, amount: round2(m.amount - (m.fee || 0)), from: m.from, text: m.note || '', ...(m.fee ? { fee: m.fee } : {}) });
-    } else out.push({ id: m.id, kind: m.kind, date: m.date, at: m.createdAt, placeId: m.placeId, amount: m.amount, text: m.note || '', ...(m.reason ? { reason: m.reason } : {}), ...(m.kind === 'count' ? { counted: m.counted, start: Boolean(m.start) } : {}) });
+    } else out.push({ id: m.id, kind: m.kind, date: m.date, at: m.createdAt, placeId: m.placeId, amount: m.amount, text: m.note || '', ...(m.reason ? { reason: m.reason } : {}), ...(m.partnerId ? { partnerId: m.partnerId } : {}) /* acct: */, ...(m.kind === 'count' ? { counted: m.counted, start: Boolean(m.start) } : {}) });
   }
   return out.sort((a, b) => b.date.localeCompare(a.date) || String(b.at || '').localeCompare(String(a.at || '')));
 }
@@ -290,6 +290,8 @@ function placeBalances(db, moves) {
  * income, not an expense), other income, bank or wallet fees (a cost), or something else.
  */
 const MOVE_REASONS = ['capital', 'drawings', 'income', 'fees', 'other'];
+/** acct: the partners whose capital and drawings are kept apart (Management's decision 9, #142: Ezzat and Sherif). */
+const PARTNER_IDS = ['ezzat', 'sherif'];
 /**
  * A movement typed in the cash book: a transfer { from, to, amount, fee? }, a deposit / withdrawal { placeId, amount,
  * reason }, or a count { placeId, counted } (the real money found in a place; the difference with the book is saved
@@ -314,7 +316,10 @@ function cleanCashMove(body, { places = [] } = {}) {
     if (!live(b.placeId)) return { error: 'badPlace' };
     const reason = b.reason === undefined || b.reason === '' ? 'other' : b.reason;
     if (!MOVE_REASONS.includes(reason) || (b.kind === 'deposit' && (reason === 'drawings' || reason === 'fees')) || (b.kind === 'withdraw' && (reason === 'capital' || reason === 'income'))) return { error: 'badReason' };
-    return { move: { kind: b.kind, date: b.date, placeId: b.placeId, amount: b.kind === 'deposit' ? amount : -amount, reason, ...(note ? { note } : {}) } };
+    // (acct: capital and drawings name the partner, Ezzat or Sherif: their accounts are apart in the books. §5.4.)
+    const partner = reason === 'capital' || reason === 'drawings' ? PARTNER_IDS.find((x) => x === b.partnerId) : null;
+    if ((reason === 'capital' || reason === 'drawings') && !partner) return { error: 'badPartner' };
+    return { move: { kind: b.kind, date: b.date, placeId: b.placeId, amount: b.kind === 'deposit' ? amount : -amount, reason, ...(partner ? { partnerId: partner } : {}), ...(note ? { note } : {}) } };
   }
   if (b.kind === 'count') {
     const counted = amountOf(b.counted, { min: 0 });
@@ -400,7 +405,7 @@ function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
 }
 
 module.exports = {
-  round2, dayOf, isDay, addDays, amountOf, PLACE_KINDS, DEFAULT_PLACES, PARTY_FIELDS, MOVE_REASONS,
+  round2, dayOf, isDay, addDays, amountOf, PLACE_KINDS, DEFAULT_PLACES, PARTY_FIELDS, MOVE_REASONS, PARTNER_IDS,
   cleanParty, partiesOf, partyOf, cleanBill, cleanPayment, cleanReturn, entriesOf, balanceOf, openItems, partySummary,
   statement, placesOf, placeForMethod, cashMoves, placeBalances, cleanCashMove, statementCsv,
   HOUSE_PROCESSES, cleanHousePrices, housePriceFor, jobAmount,

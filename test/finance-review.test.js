@@ -99,7 +99,7 @@ test('a printing house\'s job cost: a team member\'s small change is saved; one 
 });
 
 test('a cash place with money in it is not archived; once it is empty it can be', async () => {
-  assert.strictEqual((await call('/api/admin/cash/moves', 'POST', { kind: 'deposit', placeId: 'vodafone', date: today, amount: 250, reason: 'capital' }, owner)).status, 201);
+  assert.strictEqual((await call('/api/admin/cash/moves', 'POST', { kind: 'deposit', placeId: 'vodafone', date: today, amount: 250, reason: 'capital', partnerId: 'ezzat' }, owner)).status, 201);
   const cur = (await call('/api/admin/finance/settings', 'GET', undefined, owner)).json.places;
   const without = cur.filter((p) => p.id !== 'vodafone');
   const no = await call('/api/admin/cash/places', 'PUT', { places: without }, owner);

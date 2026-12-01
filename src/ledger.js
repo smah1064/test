@@ -715,10 +715,44 @@ function monthly(lines) {
   }
   return [...by.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
-/** The books as a person without `payroll` may read them: no person's pay in any line. */
+/**
+ * The books as a person without `payroll` may read them (D-19): every entry that touches pay (the salaries' accounts
+ * 6300 and 2400, or a payroll record) is folded with the others of its month into ONE entry «مرتبات <الشهر>», its
+ * lines summed per account, with no name, no person and no description. So the journal, the ledger, the reports and
+ * the Excel can never show what one person earns: there is nothing per person left to show.
+ */
 function redactBooks(books) {
-  const entries = books.entries.map((e) => (PAYROLL_SOURCES.has(e.source && e.source.type) ? { ...e, memo: L(`Salaries ${e.date.slice(0, 7)}`, `مرتبات ${e.date.slice(0, 7)}`), source: { type: 'salaries', id: e.date.slice(0, 7) }, lines: e.lines.map((l) => { const { party, name, ...rest } = l; return l.account === '1400' || l.account === '1410' ? rest : rest; }) } : e));
-  return { ...books, entries };
+  const touches = (e) => PAYROLL_SOURCES.has(e.source && e.source.type) || e.lines.some((l) => PAYROLL_ACCOUNTS.has(l.account));
+  const months = new Map();
+  const entries = [];
+  for (const e of books.entries) {
+    if (!touches(e)) { entries.push(e); continue; }
+    const m = e.date.slice(0, 7);
+    let x = months.get(m);
+    if (!x) {
+      x = { id: `salaries-${m}`, date: e.date, at: e.at, source: { type: 'salaries', id: m }, memo: L(`Salaries ${m}`, `مرتبات ${m}`), sums: new Map() };
+      months.set(m, x);
+      entries.push(x);
+    }
+    if (e.date > x.date) { x.date = e.date; x.at = e.at; }
+    for (const l of e.lines) {
+      const k = l.account;
+      const v = x.sums.get(k) || { debit: 0, credit: 0 };
+      v.debit = round2(v.debit + l.debit);
+      v.credit = round2(v.credit + l.credit);
+      x.sums.set(k, v);
+    }
+  }
+  for (const x of months.values()) {
+    // (Per account, the net on its side: what the month moved, as one line.)
+    x.lines = [...x.sums.entries()].map(([account, v]) => {
+      const net = round2(v.debit - v.credit);
+      return { account, debit: net > 0 ? net : 0, credit: net < 0 ? -net : 0, salaries: true };
+    }).filter((l) => l.debit > 0 || l.credit > 0);
+    delete x.sums;
+  }
+  const kept = entries.filter((e) => e.lines.length).sort((a, b) => a.date.localeCompare(b.date) || (a.id === 'opening' ? -1 : b.id === 'opening' ? 1 : String(a.at || '').localeCompare(String(b.at || ''))) || a.id.localeCompare(b.id));
+  return { ...books, entries: kept, redacted: true };
 }
 
 /** A period by its chip: this month, last month, this year, or from–to. */

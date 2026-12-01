@@ -260,7 +260,7 @@ test('Management (Arabic, computer): a supplier, a bill paid in part, a payment,
   // Management puts 3,000 in the bank (its reason said).
   await page.click('#tab-cash [data-fin="depwd"]');
   await page.waitForSelector('dialog.fin-dlg[open]');
-  await page.selectOption(dlg('kind'), 'deposit:capital');
+  await page.selectOption(dlg('kind'), 'deposit:capital:ezzat');
   await page.selectOption(dlg('placeId'), 'bank');
   await page.fill(dlg('amount'), '3000');
   await page.click('dialog.fin-dlg [data-ok]');

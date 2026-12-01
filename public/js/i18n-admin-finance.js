@@ -363,6 +363,9 @@ Object.assign(window.POD_STRINGS, {
   'fin.dw.withdraw': ['Withdrawal (money out)', 'سحب (فلوس خارجة)'],
   'fin.dw.place': ['Place', 'المكان'],
   'fin.r.capital': ['Management put money in', 'الإدارة حطت فلوس'],
+  // (acct: capital and drawings name the partner, accounting plan §5.4.)
+  'fin.partner.ezzat': ['Ezzat', 'عزت'],
+  'fin.partner.sherif': ['Sherif', 'شريف'],
   'fin.r.income': ['Income not from an order', 'دخل مش من طلب'],
   'fin.r.depositOther': ['Other money in', 'فلوس داخلة تانية'],
   'fin.r.drawings': ['Management took money out', 'الإدارة سحبت فلوس'],

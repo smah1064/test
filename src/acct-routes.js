@@ -21,6 +21,34 @@ const finance = require('./finance');
 const ledger = require('./ledger');
 const excel = require('./acct-excel');
 
+/**
+ * The books' server messages (refusals), in both languages. Added to src/i18n.js MESSAGES when this file loads, so
+ * the shared table is not edited and every books word stays here (how-it-works.md §2).
+ */
+const WORDS = {
+  monthClosed: { en: 'That month is closed in the books ({month}). Management can reopen it in «Books setup».', ar: 'الشهر ده مقفول في الدفاتر ({month}). الإدارة تقدر تفتحه من «إعداد الدفاتر».' },
+  badPartner: { en: 'Choose whose money it is: Ezzat or Sherif.', ar: 'اختار الفلوس دي بتاعة مين: عزت ولا شريف.' },
+  openingUnbalanced: { en: 'The opening balances don\'t balance yet: the difference is {diff}. Check the partners\' capital.', ar: 'أرصدة البداية لسه مش متوازنة: الفرق {diff}. راجع رأس مال الشريكين.' },
+  badOpening: { en: 'An opening line isn\'t right. Check the accounts and amounts.', ar: 'في سطر في أرصدة البداية مش مظبوط. راجع الحسابات والمبالغ.' },
+  badParty: { en: 'That supplier or printer / workshop isn\'t in the list.', ar: 'المورد أو المطبعة/الورشة دي مش موجودة في القايمة.' },
+  badCategories: { en: 'The expense categories couldn\'t be saved. Try again.', ar: 'بنود المصروفات ماتحفظتش. جرّب تاني.' },
+  categoryName: { en: 'Write the category\'s name.', ar: 'اكتب اسم البند.' },
+  badMonthlyDay: { en: 'The day of a monthly expense is from 1 to 28.', ar: 'يوم المصروف الشهري من ١ لـ ٢٨.' },
+  tooManyCategories: { en: 'There is no room for another category.', ar: 'مفيش مكان لبند تاني.' },
+  manualMemo: { en: 'Write what the entry is for.', ar: 'اكتب القيد ده عشان إيه.' },
+  manualLines: { en: 'An entry has at least two lines.', ar: 'القيد لازم يكون فيه سطرين على الأقل.' },
+  manualLine: { en: 'Each line is either a debit or a credit, not both.', ar: 'كل سطر يا مدين يا دائن، مش الاتنين.' },
+  manualUnbalanced: { en: 'The debits and credits differ by {diff}.', ar: 'المدين والدائن بينهم فرق {diff}.' },
+  badAccount: { en: 'Choose an account from the list.', ar: 'اختار حساب من القايمة.' },
+  badMonth: { en: 'Choose a month.', ar: 'اختار شهر.' },
+  monthNotOver: { en: 'Only a month that has ended can be closed.', ar: 'ينفع تقفل شهر خلص بس.' },
+  monthlyDone: { en: 'This monthly expense was already confirmed or skipped.', ar: 'المصروف الشهري ده اتأكّد أو اتفوّت قبل كده.' },
+  expensePaid: { en: 'This expense is already paid.', ar: 'المصروف ده اتدفع قبل كده.' },
+  booksNotStarted: { en: 'Set the books\' start date first, in «Books setup».', ar: 'حدد تاريخ بداية الدفاتر الأول، من «إعداد الدفاتر».' },
+  badReport: { en: 'Unknown report.', ar: 'تقرير مش معروف.' },
+};
+Object.assign(require('./i18n').MESSAGES, WORDS);
+
 const MONTHS_BACK = 3;
 const pad2 = (n) => String(n).padStart(2, '0');
 const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`; };
@@ -311,7 +339,8 @@ function mount(app, deps) {
       const b = req.body || {};
       const amount = b.amount == null || b.amount === '' ? m.amount : finance.amountOf(b.amount);
       if (amount === undefined) throw new HttpError(400, 'badAmount');
-      if (overLimit(amount)) return {};
+      // (Kept as the server will save it: the amount said, so Management approves the number shown.)
+      if (overLimit(amount)) { req.body = { ...b, amount }; return {}; }
       const e = confirmMonthly(req);
       req.res.locals.summary = monthlySaid(e);
       return { answer: e };
@@ -319,7 +348,7 @@ function mount(app, deps) {
     'POST /api/admin/expenses/:id/paid': (req) => {
       const e = (store.db.expenses || []).find((x) => x.id === req.params.id && !x.void);
       if (!e) throw new HttpError(404, 'expenseGone');
-      if (overLimit(e.amount)) return {};
+      if (overLimit(e.amount)) { req.body = { ...(req.body || {}), amount: e.amount }; return {}; }
       const out = payExpense(req);
       return { answer: out };
     },
@@ -335,4 +364,4 @@ function mount(app, deps) {
   };
 }
 
-module.exports = { mount, monthlyList, sourceInfo };
+module.exports = { mount, monthlyList, sourceInfo, WORDS };
