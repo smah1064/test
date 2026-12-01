@@ -8,7 +8,7 @@ No page errors, nothing sideways, no «ليس رقمًا».
 Confirmed live: #129 (Today folded on phones, remembered after reload), #109 option A (no delete box; the product page offers
 «صمّم واحد جديد»), #122 (stopwatch icon), #123 (customer's day on the printers' board, sample check, phone tiles), #124, #110.
 
-Top fixes (not sent; waiting for the owner):
+Top fixes (approved by the owner 1 Dec ~10:05 Cairo; sent as https://github.com/smah1064/test/issues/134):
 1. Today on phones: Catalogue's own «الأرقام» card (7cab218) is not folded (first task at 616 px on 360); and in English the
    folded line wraps into 4 lines (109 px) with «·» starting a line.
 2. Product page with a saved design: «كمّل تصميمي» keeps the blank-product line («افتح المصمم على منتج فاضي…»,
