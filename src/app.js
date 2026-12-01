@@ -2415,6 +2415,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const design = {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
+      // «التسويق» stage 2: today's anonymous visitor key: designs with the same key are one cart.
+      cartKey: marketing.visitorKey(req),
       status: 'uploading',
       uploadTokenHash: sha(token),
       // A name list's names are customers' data: read back only with this key (kept with the cart item), the team's
@@ -10678,6 +10680,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/admin/expenses', requireAdmin, express.json(), (req, res) => {
     const { expense, error } = accounting.cleanExpense(req.body || {});
     if (error) throw new HttpError(400, error);
+    // «التسويق» stage 3: an «إعلانات» expense keeps its channel and campaign or influencer (picture m5).
+    Object.assign(expense, marketing.adFields(req.body, expense.category));
     // (Paid from a place in the cash book: it comes off that place's balance. Optional, as before.)
     const pid = req.body && req.body.placeId;
     if (pid) {
