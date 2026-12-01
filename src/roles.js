@@ -292,6 +292,13 @@ const ROUTES = {
   'GET /api/admin/marketing/settings': { perm: 'marketing.view' },
   // (Stage 2: carts and customers; mobiles and the value in profit only for Management.)
   'GET /api/admin/marketing/customers': { perm: 'marketing.view' },
+  // (Stage 3: campaign links, their QR codes and influencers: the «التسويق» role works on them, decision 4.)
+  'GET /api/admin/marketing/links': { perm: 'marketing.view' },
+  'POST /api/admin/marketing/links': { perm: 'marketing.view', limit: '2kb', label: L('New campaign link', 'رابط حملة جديد') },
+  'DELETE /api/admin/marketing/links/:code': { perm: 'marketing.view', label: L('Stopped a campaign link', 'وقّف رابط حملة') },
+  'GET /api/admin/marketing/links/:code/qr.png': { perm: 'marketing.view' },
+  'POST /api/admin/marketing/partners': { perm: 'marketing.view', limit: '2kb', label: L('New influencer', 'مؤثر جديد') },
+  'PATCH /api/admin/marketing/partners/:id': { perm: 'marketing.view', limit: '2kb', label: L('Changed an influencer', 'عدّل مؤثر') },
   'PUT /api/admin/marketing/settings': { perm: 'owner-only', limit: '1kb', label: L('Marketing tools (Google Analytics)', 'أدوات التسويق (جوجل أناليتكس)') },
 };
 const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : method} ${routePath}`] || { perm: 'owner-only' };

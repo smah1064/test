@@ -296,6 +296,16 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     res.json(settingsOut());
   });
 
+  // ---------- Stage 3: campaign links (/go/<code>), their QR codes, influencers (src/marketing-links.js) ----------
+  require('./marketing-links').mount(app, {
+    store, guard, HttpError, marketing, dayOf,
+    totals: (f, t) => A.totals(f, t),
+    products: () => { const P = require('./products').PRODUCTS; const cat = require('./catalog'); return P.filter((p) => cat.visible(p)).map((p) => ({ id: p.id, name: p.name })); },
+    categories: () => require('./library').CATEGORIES.map((c) => ({ id: c.id, name: c.name })),
+    // (The site's own address: SITE_URL when Hostinger sets it, else the address the dashboard was opened on.)
+    siteBase: (req) => String(process.env.SITE_URL || '').replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`,
+  });
+
   return {
     analytics: A,
     /** A new order's source, from what the order form sent (body.source), or null. */

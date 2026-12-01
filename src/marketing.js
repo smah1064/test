@@ -84,7 +84,7 @@ function ordersSums({ orders, from, to, dayOf, accounts = [] }) {
     const camp = o.source && o.source.campaign;
     if (camp) {
       const key = `${c}|${camp}`;
-      const r = camps.get(key) || { campaign: camp, channel: c, orders: 0, sales: 0 };
+      const r = camps.get(key) || { campaign: camp, channel: c, orders: 0, sales: 0, newCustomers: 0 };
       r.orders += 1;
       r.sales += s;
       camps.set(key, r);
@@ -94,6 +94,10 @@ function ordersSums({ orders, from, to, dayOf, accounts = [] }) {
     if (!inDays(day, from, to)) continue;
     out.newCustomers += 1;
     ch(channelOf(order)).newCustomers += 1;
+    // (Stage 3: a campaign's new customers are those whose first paid order came by it.)
+    const camp = order.source && order.source.campaign;
+    const r = camp && camps.get(`${channelOf(order)}|${camp}`);
+    if (r) r.newCustomers = (r.newCustomers || 0) + 1;
   }
   out.sales = round2(out.sales);
   out.avgOrder = out.paidOrders ? round2(out.sales / out.paidOrders) : 0;
@@ -129,7 +133,7 @@ function overview(t, o) {
   for (const [key, visits] of Object.entries(t.campaigns || {})) {
     const [channel, ...rest] = key.split('|');
     const campaign = rest.join('|');
-    const r = camps.get(key) || { campaign, channel, orders: 0, sales: 0, visits: 0 };
+    const r = camps.get(key) || { campaign, channel, orders: 0, sales: 0, newCustomers: 0, visits: 0 };
     r.visits += visits;
     camps.set(key, r);
   }
@@ -149,7 +153,7 @@ function overview(t, o) {
       ['cart', (t.funnel || {}).cart || 0], ['checkout', (t.funnel || {}).checkout || 0], ['ordered', o.ordered], ['paid', o.paidOrders],
     ],
     channels,
-    campaigns: [...camps.values()].sort((a, b) => b.sales - a.sales || b.visits - a.visits).slice(0, 10),
+    campaigns: [...camps.values()].sort((a, b) => b.sales - a.sales || b.visits - a.visits).slice(0, 30),
     pages: top(t.pages, 10).map(([page, views]) => ({ page, views })),
     products: top(t.products, 10).map(([id, views]) => ({ id, views })),
     countries: top(countries, 4).map(([code, n]) => ({ code, share: pct(n, cAll) })),

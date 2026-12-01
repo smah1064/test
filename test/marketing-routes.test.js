@@ -100,7 +100,7 @@ test('sales, paid orders and new customers come from paid orders only, on the da
   assert.deepStrictEqual([ig.paidOrders, ig.sales, ig.newCustomers], [2, 900, 2]);
   const g = d.channels.find((c) => c.channel === 'google');
   assert.deepStrictEqual([g.paidOrders, g.sales, g.newCustomers], [1, 400, 0]);
-  assert.deepStrictEqual(d.campaigns[0], { campaign: 'dec-hoodies', channel: 'instagram', orders: 2, sales: 900, visits: 1 });
+  assert.deepStrictEqual(d.campaigns[0], { campaign: 'dec-hoodies', channel: 'instagram', orders: 2, sales: 900, newCustomers: 2, visits: 1 });
   // The period before: asked for with pfrom/pto.
   const from = cairoDay(Date.now() - 45 * 864e5);
   const to = cairoDay(Date.now() - 30 * 864e5);
