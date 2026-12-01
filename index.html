@@ -108,6 +108,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-displ
 .views .s{display:none}
 .hint{font-size:11.5px;color:var(--ink);opacity:.75;text-shadow:0 0 6px rgba(255,255,255,.7);transition:opacity .6s}
 .hint.gone{opacity:0}
+body.walk .hud,body.walk #labels{display:none}
 
 #fallback{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:var(--paper)}
 #fallback p{max-width:44ch;line-height:1.5}
@@ -207,6 +208,8 @@ const H1 = 6.3;   // FF ceiling / underside of roof slab
 const R0 = 6.6;   // roof level
 const NORTH = new THREE.Vector2(0.545, -0.839); // from the drawing's north arrow (33° off the plot axis)
 
+// ?walk renders the eye-level walkthrough frame by frame (used to make the camera-move video)
+const WALK = new URLSearchParams(location.search).has('walk');
 const app = document.getElementById('app');
 const canvas = document.getElementById('scene');
 
@@ -391,7 +394,7 @@ function fillOpening(g, axis, o, c, s, h){
   const put = (u1, u2, v1, v2, half, mat, opt) => axis === 'x' ? box(g, u1, u2, v1, v2, c - half, c + half, mat, opt) : box(g, c - half, c + half, v1, v2, u1, u2, mat, opt);
   const f = 0.05;
   if (o.k === 'entry') {
-    put(o.a + f, o.b - f, s, h - f, 0.03, M.doorWood);
+    if (!WALK) put(o.a + f, o.b - f, s, h - f, 0.03, M.doorWood);
     put(o.a, o.a + f, s, h, 0.06, M.bronze); put(o.b - f, o.b, s, h, 0.06, M.bronze); put(o.a, o.b, h - f, h, 0.06, M.bronze);
     put(o.b - 0.22, o.b - 0.18, s + 0.6, s + 1.6, 0.07, M.bronze);
     return;
@@ -544,7 +547,8 @@ function buildUnit(main){
 
   if (main) {
     // interior doors, drawn open like the plan's door swings
-    leaf(g, 4.68, 14.9, 1, 0, 0.88); leaf(g, 5.88, 14.1, 1, 0, 0.8); leaf(g, 2.94, 13.72, -1, 0, 0.74);
+    leaf(g, 4.68, 13.95, 1, 0, 0.88); leaf(g, 5.88, 14.1, 1, 0, 0.8);
+    if (WALK) box(g, 4.25, 4.3, 0, 2.35, 16.1, 17.0, M.doorWood);   // front door standing open leaf(g, 2.94, 13.72, -1, 0, 0.74);
     leaf(g, 2.8, 17.05, 0, 1, 0.82); leaf(g, 1.55, 19.0, 0, -1, 0.72);
     // dining
     box(g, 0.85, 3.3, 0, 0.012, 6.9, 10.15, M.rug, { cast: false });
@@ -1041,7 +1045,59 @@ const hint = document.getElementById('hint');
 canvas.addEventListener('pointerdown', () => hint.classList.add('gone'), { once: true });
 window.addEventListener('hashchange', () => { const m = location.hash.slice(1); if (VIEWS[m] && m !== state.mode) applyMode(m); });
 
-const start = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'exterior';
-applyMode(start, 'instant');
-requestAnimationFrame(frame);
+/* ---------------- eye-level walkthrough (only with ?walk) ----------------
+   From the front door at 1.5 m eye height: entrance lobby → kitchen → living / dining
+   (view to the lagoon) → back through the hall → bedroom 01. The camera eases to a slow drift in each room.
+   Heading: 0 = towards the lagoon (−z), 90 = towards the side garden (+x), 180 = towards the street. */
+const WALK_KEYS = [
+  // t (s), x, z, heading
+  [0.0, 3.8, 18.5, 0], [2.0, 3.8, 16.6, 0], [4.0, 3.78, 15.9, -6],                 // front door → entrance lobby
+  [6.0, 3.85, 13.6, -12], [7.5, 3.95, 12.45, -60], [9.5, 3.95, 12.1, -80],          // kitchen
+  [11.0, 4.15, 10.6, -35], [12.5, 4.35, 9.5, -10], [15.0, 4.5, 8.9, 15], [17.0, 4.6, 8.75, 45], // living / dining
+  [19.0, 4.55, 9.7, 140], [20.5, 4.25, 11.3, 178], [22.0, 3.9, 13.2, 175],          // back through the hall
+  [23.2, 3.85, 14.4, 120], [24.2, 4.3, 14.42, 92], [25.4, 5.15, 14.45, 150], [26.6, 5.18, 15.4, 170], // suite door, dressing
+  [28.2, 5.4, 16.05, 125], [30.0, 5.5, 16.3, 112],                                  // bedroom 01
+];
+const WALK_ROOMS = { 'entrance-lobby': 0, 'kitchen': 9.2, 'living-dining': 14.0, 'bedroom-01': 30 };
+function monotone(ts, ys){ // Fritsch–Carlson monotone cubic: never overshoots past a key, so the camera keeps clear of walls
+  const n = ts.length, d = [], m = new Array(n);
+  for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (ts[i + 1] - ts[i]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) { if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; } const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b; if (h > 9) { const k = 3 / Math.sqrt(h); m[i] = k * a * d[i]; m[i + 1] = k * b * d[i]; } }
+  return t => {
+    if (t <= ts[0]) return ys[0]; if (t >= ts[n - 1]) return ys[n - 1];
+    let i = 0; while (t > ts[i + 1]) i++;
+    const hh = ts[i + 1] - ts[i], u = (t - ts[i]) / hh, u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * ys[i] + (u3 - 2 * u2 + u) * hh * m[i] + (-2 * u3 + 3 * u2) * ys[i + 1] + (u3 - u2) * hh * m[i + 1];
+  };
+}
+if (WALK) {
+  document.body.classList.add('walk');
+  const T_ = WALK_KEYS.map(k => k[0]), fx = monotone(T_, WALK_KEYS.map(k => k[1])), fz = monotone(T_, WALK_KEYS.map(k => k[2])), fh = monotone(T_, WALK_KEYS.map(k => k[3]));
+  state.labels = false; applyMode('exterior', 'instant'); controls.enabled = false;
+  // interior light for eye-level frames: warm ceiling lights, less sky in the reflections
+  for (const m of Object.values(M)) if (m.isMeshStandardMaterial && m !== M.lagoon && m !== M.pool && m !== M.glass) m.envMapIntensity = 0.18;
+  scene.add(new THREE.HemisphereLight(0xFFF3E2, 0xD8C8AE, 0.55));
+  for (const [x, z] of [[3.8, 15.6], [3.8, 13.4], [4.4, 11.6], [1.7, 12.0], [2.0, 8.4], [5.6, 8.4], [5.2, 14.2], [6.6, 17.0], [6.9, 14.1]]) {
+    const L = new THREE.PointLight(0xFFE2BC, 7, 6, 2); L.position.set(x, 2.75, z); scene.add(L);
+  }
+  renderer.toneMappingExposure = 1.15;
+  camera.fov = 58; camera.near = 0.05; camera.updateProjectionMatrix();
+  const EYE = 1.5, PITCH = THREE.MathUtils.degToRad(-4);
+  window.__walk = {
+    duration: T_[T_.length - 1], rooms: WALK_ROOMS,
+    frame(t, type = 'image/jpeg'){
+      const h = THREE.MathUtils.degToRad(fh(t)), x = fx(t), z = fz(t);
+      camera.position.set(x, EYE, z);
+      camera.lookAt(x + Math.sin(h) * Math.cos(PITCH), EYE + Math.sin(PITCH), z - Math.cos(h) * Math.cos(PITCH));
+      renderer.render(scene, camera);
+      return canvas.toDataURL(type, 0.92);
+    },
+  };
+} else {
+  const start = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'exterior';
+  applyMode(start, 'instant');
+  requestAnimationFrame(frame);
+}
 </script>

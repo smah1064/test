@@ -30,3 +30,9 @@ Then visit <http://localhost:8000>. The page loads three.js from jsDelivr. It ne
 - `index.html`: the whole app (three.js r160, no build step).
 - `plan-f050r.jpg`: the ground-floor unit drawing, rotated to the plot axis.
 - `plan-f050r-first.jpg`, `plan-f050r-roof.jpg`: the first-floor and roof plans, in the same frame.
+
+## Walkthrough camera move
+
+`index.html?walk` turns the page into a frame renderer for an eye-level walkthrough. The camera is at 1.5 m and starts at the open front door. It passes through the entrance lobby, the kitchen and the living/dining room, then goes back through the hall to bedroom 01, easing to a slow drift in each room. The path is `WALK_KEYS` in `index.html`.
+
+To render one frame per room (`stills`) or the full 30-second camera move (`video`), run `tools/render-walkthrough.js`.
