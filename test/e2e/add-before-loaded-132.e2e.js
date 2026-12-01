@@ -29,8 +29,11 @@ test('«أضف إلى السلة» pressed while the ready design is still loadi
       assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /ضيف حاجة الأول|أضف حاجة الأول/);
     }
     // One press: it ends in the cart once the design is there.
-    await page.waitForFunction(() => (POD.getCart ? POD.getCart() : []).length === 1 || /\/cart/.test(location.pathname), null, { timeout: 90000 });
-    const cart = await page.evaluate(() => (POD.getCart ? POD.getCart() : []));
+    // (Adding goes on to the cart page: read the cart once that page has loaded, not while it is changing.)
+    await page.waitForURL(/\/cart/, { timeout: 90000 });
+    await page.waitForLoadState('load');
+    await page.waitForFunction(() => window.POD && POD.getCart && POD.getCart().length >= 1, null, { timeout: 15000 });
+    const cart = await page.evaluate(() => POD.getCart());
     assert.strictEqual(cart.length, 1, JSON.stringify(cart).slice(0, 200));
     assert.ok(early, 'pressed before the design was on the product');
     assert.deepStrictEqual(errors, []);
