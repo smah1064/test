@@ -389,7 +389,8 @@ window.AdminMarketing = (() => {
   /** Where the spend is typed: Finance's expense form, «إعلانات» with its two fields (picture m5). */
   function expenseBox() {
     if (!st.links.spend) return '';
-    const row = (a, b) => li(esc(a), esc(b));
+    // (Label above its words: the channels' list is long and wraps on a phone.)
+    const row = (a, b) => `<div class="mk-xrow"><small>${esc(a)}</small><span>${esc(b)}</span></div>`;
     return box('expense', t('mkt.s.boxTitle'), t('mkt.s.boxSub'), `${row(t('mkt.s.boxType'), t('acc.cat.marketing'))}${row(t('mkt.exp.channel'), AD_CHANNELS.map((c) => t('mkt.exp.ch.' + c)).join(SEP()))}${row(t('mkt.exp.campaign'), t('mkt.s.boxCampaign'))}<p class="small muted">${esc(t('mkt.s.boxNote'))}</p>${H && H.go ? `<button type="button" class="btn btn-sm" data-mk-goexp>${esc(t('mkt.s.boxGo'))}</button>` : ''}`);
   }
   function campaignsTab() {
@@ -462,7 +463,7 @@ window.AdminMarketing = (() => {
   function render() {
     const el = section();
     if (!el || !H) return;
-    const lead = st.sub === 'visitors' ? `${t('mkt.lead.visitors')}${st.data && st.data.tools && st.data.tools.ga4 ? ` ${t('mkt.lead.visitorsGa')}` : ''}` : t('mkt.lead.' + st.sub);
+    const lead = st.sub === 'campaigns' && st.links && st.links.spend ? t('mkt.lead.campaignsSpend') : st.sub === 'visitors' ? `${t('mkt.lead.visitors')}${st.data && st.data.tools && st.data.tools.ga4 ? ` ${t('mkt.lead.visitorsGa')}` : ''}` : t('mkt.lead.' + st.sub);
     let body;
     if (st.sub === 'tools') body = st.settings ? tools() : `<p class="na-loading">${esc(t('st.loading'))}</p>`;
     else if (st.sub === 'campaigns') body = `${periodBar()}${st.failed ? `<p class="st-red small">${esc(t('mkt.failed'))}</p>` : ''}${campaignsTab()}`;

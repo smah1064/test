@@ -20,6 +20,7 @@ Object.assign(window.POD_STRINGS, {
   'mkt.lead.visitorsGa': ['Google Analytics runs too, but only for visitors who agreed.', 'جوجل أناليتكس بيشتغل كمان، بس عند اللي وافقوا.'],
   'mkt.lead.carts': ['Carts: people who put something in and didn’t finish. Customers: how much they buy, whether they come back, and what they are worth over time.', 'السلات: اللي حطّوا حاجة وماكملوش. العملاء: بيشتروا بكام، وبيرجعوا ولا لأ، ويسووا كام على المدى الطويل.'],
   'mkt.lead.campaigns': ['Campaign links and influencers: every link counts its own visits, orders, sales and new customers.', 'روابط الحملات والمؤثرين: كل رابط بيتحسب عليه زياراته وطلباته ومبيعاته وعملاؤه الجداد.'],
+  'mkt.lead.campaignsSpend': ['Ad spend comes from “Accounts → Expenses” (type “Marketing & ads”), so nothing is typed twice.', 'مصروف الإعلانات بييجي من «الحسابات ← المصروفات» (نوع «تسويق وإعلانات»)، فمفيش حاجة بتتكتب مرتين.'],
   'mkt.lead.tools': ['The tracking tools and the consent message visitors see. Only Management can change them.', 'أدوات التتبع، ورسالة الموافقة اللي بتظهر للزوار. الإدارة بس تقدر تغيّرها.'],
   'mkt.failed': ['The marketing numbers could not be loaded. Try again.', 'معرفناش نجيب أرقام التسويق. جرّب تاني.'],
 

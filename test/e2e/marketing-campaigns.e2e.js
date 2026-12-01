@@ -117,3 +117,47 @@ test('the «التسويق» role makes links; English and a phone: nothing side
     await o.ctx.close();
   }
 });
+
+test('ad spend typed once in «الحسابات» («إعلانات» with its channel and influencer) shows in «الحملات والمؤثرين» for Management only', async () => {
+  const { ctx, page } = await open();
+  await goTab(page, 'accounts');
+  await page.click('#acc-parts [data-acc-view="expenses"]');
+  await page.waitForSelector('#acc-exp-form');
+  if (!(await page.isVisible('#exp-cat'))) await page.click('#exp-new, [data-acc-expnew]').catch(() => {});
+  await page.selectOption('#exp-cat', 'rent');
+  assert.strictEqual(await page.isVisible('#exp-ad'), false, 'only for «إعلانات»');
+  await page.selectOption('#exp-cat', 'marketing');
+  await page.waitForSelector('#exp-ad:not([hidden])');
+  assert.deepStrictEqual(await page.$$eval('#exp-ad-ch .mk-exp-chip span', (s) => s.map((x) => x.innerText.trim())), ['إنستجرام', 'فيسبوك', 'تيك توك', 'جوجل', 'مؤثر', 'مطبوعات', 'تاني']);
+  await page.click('#exp-ad-ch .mk-exp-chip:has(input[value="influencer"]) span');
+  await page.fill('#exp-ad-camp', 'sarastyle');
+  await page.fill('#exp-desc', 'سارة: ستوري ديسمبر');
+  await page.fill('#exp-amount', '٧٠٠');
+  await shot(page, 'ar-1366-expense-form');
+  await page.click('#exp-submit');
+  await page.waitForFunction(() => /سارة: ستوري ديسمبر/.test(document.getElementById('acc-exp-list').textContent));
+  const e = (srv.store.db.expenses || []).find((x) => x.description === 'سارة: ستوري ديسمبر');
+  assert.deepStrictEqual([e.category, e.amount, e.channel, e.campaign], ['marketing', 700, 'influencer', 'sarastyle']);
+  // Back to Marketing: the spend, and what Sara was paid.
+  await goTab(page, 'marketing');
+  await page.click('[data-mk-sub="campaigns"]');
+  await page.waitForSelector('[data-mk-tile="spend"]');
+  assert.match(await page.innerText('[data-mk-tile="spend"]'), /٧٠٠[\s\S]*مصروف الإعلانات والمؤثرين/);
+  assert.match(await page.innerText('[data-mk-part="spend"]'), /مؤثر\s*‏?٧٠٠/);
+  assert.match(await page.innerText('[data-mk-partner="sarastyle"]'), /٧٠٠/);
+  assert.match(await page.innerText('[data-mk-box="expense"]'), /مصروف الإعلانات بيتسجّل في «الفلوس»/);
+  await shot(page, 'ar-1366-campaigns-spend');
+  await page.click('[data-mk-sub="overview"]');
+  await page.waitForSelector('[data-mk-tile="cac"]');
+  assert.match(await page.innerText('[data-mk-tile="roas"]'), /العائد على الإعلانات/);
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+  // The «التسويق» role: no spend anywhere.
+  const r = await open({ who: 'marketing' });
+  assert.strictEqual(await r.page.$('[data-mk-tile="spend"]'), null);
+  assert.strictEqual(await r.page.$('[data-mk-box="expense"]'), null);
+  await r.page.click('[data-mk-sub="overview"]');
+  await r.page.waitForSelector('[data-mk-tile="visits"]');
+  assert.strictEqual(await r.page.$('[data-mk-tile="cac"]'), null);
+  await r.ctx.close();
+});
