@@ -4,26 +4,31 @@
  * it is late. Our team moves each job by hand after talking to the place (sent → they have it → being made → ready →
  * back with us, then checked).
  *
- *  - The board: five count tiles (out, late, not confirmed, ready to collect, back and waiting for the check), the
- *    chips (with «مستني عينة» when any job waits for its sample) and a search box; the jobs grouped by printer or
- *    workshop (the one with a late job first, as the server sorts the jobs), each with its record (on time, days on
- *    average, made again this month, what we owe it: amounts only for those who see them) and its WhatsApp. A row: the
- *    design, the item, the order and the customer, how many, the five-step bar with its pill (red where the agreed day
- *    has passed), the day it was sent, the agreed day, the cost (amounts only) and one action: a ready WhatsApp message
- *    (remind them / ask them), «استلمناها», or «سليم ✓» / «فيه مشكلة» once it is back with us.
+ *  - The board: five count tiles (out, late or after the customer's day, not confirmed, ready to collect, back and
+ *    waiting for the check; one line of five on a phone), the chips (with «العينة وصلت» when a sample photo waits for
+ *    our check and «مستني عينة» when a job waits for its sample) and a search box; the jobs grouped by printer or
+ *    workshop (the jobs whose customer's day is at risk first, then as the server sorts them, late first), each with
+ *    its record (on time, days on average, made again this month, what we owe it: amounts only for those who see them)
+ *    and its WhatsApp. A row: the design, the item, the order and the customer, how many, the five-step bar with its
+ *    pill (red where the agreed day has passed), the red tag «بعد معاد العميل» / «فات معاد العميل» when the agreed day
+ *    is later than the customer's delivery day (`deliverBy`) or that day has gone by (#123), the day it was sent, the
+ *    agreed day (with «العميل لازم يستلم …» then), the cost (amounts only) and one action: a ready WhatsApp message
+ *    (remind them / ask them), «شوف العينة» (its sample is here), «استلمناها», or «سليمة ✓» / «فيها مشكلة» once it is
+ *    back with us.
  *  - The job (a row clicked): in the dashboard's shared side panel (.na-panel), over the board on a computer and full
  *    screen on a phone: who has it, the agreed day and how late, the order; «اللي حصل» (its story in Cairo time, who did
  *    what, the steps still to come in grey); the sample (photos read with the sign-in and opened large in the dashboard's
  *    viewer, add one with the camera, fine / a problem, «محتاج عينة» on or off); the money (amounts only); the steps by
- *    hand, the agreed day, a note, and the ready WhatsApp message. Only those with `production` change anything; the
- *    rest read it.
- *  - The menu's badge (#hj-count, in the page): the late jobs.
+ *    hand (those the server refuses while a needed sample isn't fine are off, with the reason; checking the sample is
+ *    the main action then), the agreed day, a note, and the ready WhatsApp message. Only those with `production`
+ *    change anything (and get the WhatsApp messages); the rest read it.
+ *  - The menu's badge (#hj-count, in the page): the late jobs and those after the customer's day (the "late" tile).
  *  - A work plan's jobs (Management's design, 30 Nov 2026: an item split between printers and workshops by parts and
  *    steps): each part of each step out is its own row (`jobId`, `stage`), so two rows can share an item; a job is known
  *    by its key (keyOf: "<item>~s1:A", the item id alone for a whole item) for the rows, the open panel, focus and
  *    failures. Its tags say «المرحلة ١ من ٢: DTF (نقل حراري)» and, when the quantity is split, «دفعة أ: ٣ قطع»; every
  *    trip call carries ?job= (the sample photos too), its WhatsApp messages name the step and part, and once it is
- *    back «سليم ✓» / «فيه مشكلة» check that job only (POST …/jobs/:jobId/check), never the item's status.
+ *    back «سليمة ✓» / «فيها مشكلة» check that job only (POST …/jobs/:jobId/check), never the item's status.
  *
  * Words: Management's (30 Nov): a printing house or workshop is «المطبعة / الورشة» (one in general: «المطبعة أو
  * الورشة»; a given one by its own name), never «المورد» / "supplier" (sellers of blanks and materials only).
@@ -39,7 +44,7 @@ window.AdminHouseJobs = (() => {
 
   // ==================== Pure helpers (no page, no POD) ====================
   const STEPS = ['sent', 'received', 'working', 'ready', 'back'];
-  const CHIPS = ['all', 'late', 'sent', 'working', 'ready', 'back', 'sample'];
+  const CHIPS = ['all', 'late', 'sent', 'working', 'ready', 'back', 'sampleIn', 'sample'];
   /** Arabic-Indic and Persian digits as 0-9. */
   const latin = (s) => String(s == null ? '' : s)
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
@@ -50,23 +55,44 @@ window.AdminHouseJobs = (() => {
   const stepOf = (j) => (isBack(j) ? 'back' : STEPS.includes(houseOf(j).step) && houseOf(j).step !== 'back' ? houseOf(j).step : 'sent');
   const stepIndex = (j) => STEPS.indexOf(stepOf(j));
   const isLate = (j) => !isBack(j) && Number(j && j.late) > 0;
-  /** Does a chip show this job? */
-  function chipHas(j, chip) {
+  const isDayStr = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+  /**
+   * The job against the day the customer must get the order (`deliverBy`; Management, #123): 'past' when that day has
+   * gone and the job is still out, 'after' when the day agreed with the printer or workshop is later than it, '' when
+   * it is fine (or back with us, or there is no customer's day).
+   */
+  function customerRisk(j, today) {
+    const by = isDayStr(j && j.deliverBy) ? j.deliverBy : '';
+    if (!by || isBack(j)) return '';
+    if (isDayStr(today) && by < today) return 'past';
+    const due = houseOf(j).due;
+    return isDayStr(due) && due > by ? 'after' : '';
+  }
+  /** Red on the board and counted in the menu's badge: late for its agreed day, or the customer's day at risk. */
+  const isHot = (j, today) => isLate(j) || Boolean(customerRisk(j, today));
+  /** Its sample photo is here and waits for our check (fine or a problem): it's our turn, not the printer's. */
+  const sampleIn = (j) => {
+    const h = houseOf(j);
+    return !isBack(j) && Boolean(h.needsSample) && Array.isArray(h.samples) && h.samples.length > 0 && !h.sample;
+  };
+  /** Does a chip show this job? (`today`: for the customer's day gone by.) */
+  function chipHas(j, chip, today) {
     const st = stepOf(j);
     switch (chip) {
-      case 'late': return isLate(j);
+      case 'late': return isHot(j, today);
       case 'sent': return st === 'sent';
       case 'working': return st === 'received' || st === 'working';
       case 'ready': return st === 'ready';
       case 'back': return st === 'back';
-      case 'sample': return Boolean(j && j.waitsSample) && !isBack(j);
+      case 'sampleIn': return sampleIn(j);
+      case 'sample': return Boolean(j && j.waitsSample) && !isBack(j) && !sampleIn(j);
       default: return true;
     }
   }
   /** How many jobs each chip shows (and the tiles: out = all). */
-  function countsOf(jobs) {
+  function countsOf(jobs, today) {
     const c = Object.fromEntries(CHIPS.map((k) => [k, 0]));
-    for (const j of jobs || []) for (const k of CHIPS) if (chipHas(j, k)) c[k] += 1;
+    for (const j of jobs || []) for (const k of CHIPS) if (chipHas(j, k, today)) c[k] += 1;
     return c;
   }
   /** Text as searched: lower case, Latin digits, Arabic letter forms folded, no tatweel or marks. */
@@ -81,10 +107,14 @@ window.AdminHouseJobs = (() => {
     return fold([n, n.replace(/^POD-/i, ''), houseOf(j).houseName, j && j.customer, typeof name === 'object' ? [name.en, name.ar].join(' ') : name].join(' | '));
   }
   /** The jobs a chip and a search show, in the server's order. */
-  function filterJobs(jobs, chip = 'all', query = '') {
+  function filterJobs(jobs, chip = 'all', query = '', today = '') {
     const q = fold(query).replace(/^#/, '');
     const words = q ? q.split(' ').filter(Boolean) : [];
-    return (jobs || []).filter((j) => chipHas(j, CHIPS.includes(chip) ? chip : 'all') && words.every((w) => haystack(j).includes(w)));
+    return (jobs || []).filter((j) => chipHas(j, CHIPS.includes(chip) ? chip : 'all', today) && words.every((w) => haystack(j).includes(w)));
+  }
+  /** The board's order: the jobs whose customer's day is at risk first, the rest as the server sorts them (late first). */
+  function orderJobs(jobs, today) {
+    return (jobs || []).map((j, i) => [j, i]).sort((a, b) => (customerRisk(b[0], today) ? 1 : 0) - (customerRisk(a[0], today) ? 1 : 0) || a[1] - b[1]).map((x) => x[0]);
   }
   /**
    * The jobs by printer or workshop: [{ house, jobs }], in the order their first job comes (the server puts the late
@@ -106,16 +136,18 @@ window.AdminHouseJobs = (() => {
     const at = stepIndex(j);
     return STEPS.map((s, i) => (i <= at ? 'done' : i === at + 1 && isLate(j) ? 'late' : 'todo'));
   }
-  /** The pill's state: late first, then back, ready, waiting for the sample, or the step itself. */
+  /** The pill's state: back, late, the sample here for our check, ready, waiting for the sample, or the step itself. */
   function stateOf(j) {
     const st = stepOf(j);
     if (st === 'back') return 'back';
     if (isLate(j)) return 'late';
+    if (sampleIn(j)) return 'sampleIn';
     if (st === 'ready') return 'ready';
     if (j && j.waitsSample && st !== 'sent') return 'sample';
     return st;
   }
-  const TONE = { late: 'red', sent: 'amber', sample: 'amber', received: 'grey', working: 'grey', ready: 'blue', back: 'green' };
+  // (Blue: our turn, as «جاهزة للاستلام».)
+  const TONE = { late: 'red', sent: 'amber', sample: 'amber', sampleIn: 'blue', received: 'grey', working: 'grey', ready: 'blue', back: 'green' };
   /** Whole days from one calendar day to another (YYYY-MM-DD). */
   const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
   /** Days left until the agreed day (0 = today), or null (no day, passed, ready or back). */
@@ -125,13 +157,18 @@ window.AdminHouseJobs = (() => {
     const d = daysBetween(today, h.due);
     return d >= 0 ? d : null;
   }
-  /** A row's one action: 'check' (back: fine / a problem), 'collect', 'ask' (late), 'remind' (not confirmed) or 'open'. */
-  function rowAction(j, { work = false, wa = false } = {}) {
+  /**
+   * A row's one action: 'check' (back: fine / a problem), 'sample' (its sample photo is here: open it), 'collect',
+   * 'ask' (late, or the customer's day at risk), 'remind' (not confirmed) or 'open'.
+   */
+  function rowAction(j, { work = false, wa = false, today = '' } = {}) {
     const st = stepOf(j);
     if (!work) return 'open';
     if (st === 'back') return 'check';
-    if (st === 'ready') return 'collect';
-    if (isLate(j)) return wa ? 'ask' : 'open';
+    if (sampleIn(j)) return 'sample';
+    // (Collecting is refused while a needed sample isn't fine.)
+    if (st === 'ready') return j.waitsSample ? 'open' : 'collect';
+    if (isHot(j, today)) return wa ? 'ask' : 'open';
     if (st === 'sent') return wa ? 'remind' : 'open';
     return 'open';
   }
@@ -195,7 +232,7 @@ window.AdminHouseJobs = (() => {
     const q = [isPlanned(j) ? `job=${encodeURIComponent(j.jobId)}` : '', x && x.at ? `v=${encodeURIComponent(x.at)}` : ''].filter(Boolean).join('&');
     return `/api/admin/items/${encodeURIComponent(j.itemId)}/house-sample/${x.n}${q ? `?${q}` : ''}`;
   }
-  const helpers = { STEPS, CHIPS, latin, stepOf, stepIndex, isLate, chipHas, countsOf, fold, filterJobs, groupJobs, barOf, stateOf, TONE, daysBetween, leftDays, rowAction, nextSteps, futureSteps, needsSampleFirst, onTimeTone, waLink, pluralForm, cairoDay, dayText, timeText, whenText, keyOf, isPlanned, jobQuery, partLetter, sampleUrl };
+  const helpers = { STEPS, CHIPS, latin, stepOf, stepIndex, isLate, customerRisk, isHot, sampleIn, chipHas, countsOf, fold, filterJobs, orderJobs, groupJobs, barOf, stateOf, TONE, daysBetween, leftDays, rowAction, nextSteps, futureSteps, needsSampleFirst, onTimeTone, waLink, pluralForm, cairoDay, dayText, timeText, whenText, keyOf, isPlanned, jobQuery, partLetter, sampleUrl };
 
   // ==================== Words and pieces of the page (POD, no DOM) ====================
   const P = () => window.POD;
@@ -294,38 +331,52 @@ window.AdminHouseJobs = (() => {
     const s = stateOf(j);
     return pill(TONE[s], stateWords(j, today), ` data-hj-state="${s}"`);
   }
+  /** The customer's day at risk: the red tag «بعد معاد العميل» / «فات معاد العميل» ('' when it is fine). */
+  function customerTag(j, today) {
+    const risk = customerRisk(j, today);
+    return risk ? pill('red', t(`hj.cust.${risk}`), ` data-hj-cust="${risk}"`) : '';
+  }
+  /** «العميل لازم يستلم الخميس ٣ ديسمبر» (or «كان لازم…» once gone by), '' when the customer's day is not at risk. */
+  function customerDayWords(j, today) {
+    const risk = customerRisk(j, today);
+    return risk ? t(risk === 'past' ? 'hj.custDayPast' : 'hj.custDay', { day: dayText(j.deliverBy, lang()) }) : '';
+  }
   function tilesHtml(c) {
     const tiles = [['out', 'all', c.all, ''], ['late', 'late', c.late, 'red'], ['sent', 'sent', c.sent, 'amber'], ['ready', 'ready', c.ready, 'blue'], ['back', 'back', c.back, 'green']];
-    return tiles.map(([k, chip, n, tone]) => `<button type="button" class="hj-tile${tone ? ` ${tone}` : ''}${k === 'late' && n ? ' hot' : ''}" data-hj-chip="${chip}" data-hj-tile="${k}"><b>${esc(num(n))}</b><span>${esc(t(`hj.tile.${k}`))}</span></button>`).join('');
+    // (A phone: one line of five, each with its short name.)
+    return tiles.map(([k, chip, n, tone]) => `<button type="button" class="hj-tile${tone ? ` ${tone}` : ''}${k === 'late' && n ? ' hot' : ''}" data-hj-chip="${chip}" data-hj-tile="${k}"><b>${esc(num(n))}</b><span class="hj-tile-l">${esc(t(`hj.tile.${k}`))}</span><span class="hj-tile-s">${esc(t(`hj.tileShort.${k}`))}</span></button>`).join('');
   }
   function chipsHtml(c, on) {
-    return CHIPS.filter((k) => k !== 'sample' || c.sample > 0)
+    return CHIPS.filter((k) => !['sample', 'sampleIn'].includes(k) || c[k] > 0)
       .map((k) => `<button type="button" class="na-chip${on === k ? ' on' : ''}" data-hj-chip="${k}" aria-pressed="${on === k}">${esc(t(`hj.chip.${k}`))}${k === 'all' ? '' : ` <span class="hj-n">(${esc(num(c[k]))})</span>`}</button>`).join('');
   }
   /** One job's row. ctx: { today, work (production), money (show the cost column), wa (the place's number), house }. */
   function rowHtml(j, ctx = {}) {
     const h = houseOf(j);
     const late = isLate(j);
-    const act = rowAction(j, { work: ctx.work, wa: Boolean(ctx.wa) });
+    const risk = customerRisk(j, ctx.today);
+    const act = rowAction(j, { work: ctx.work, wa: Boolean(ctx.wa), today: ctx.today });
     // (Its key: two jobs of one item's work plan are two rows.)
     const id = esc(keyOf(j));
     let action;
     if (act === 'check') action = `<button type="button" class="btn btn-sm" data-hj-act="ok" data-hj-id="${id}">${esc(t('hj.a.ok'))}</button><button type="button" class="btn btn-sm" data-hj-act="bad" data-hj-id="${id}">${esc(t('hj.a.bad'))}</button>`;
+    else if (act === 'sample') action = `<button type="button" class="btn btn-sm btn-primary" data-hj-see="${id}">${esc(t('hj.a.see'))}</button>`;
     else if (act === 'collect') action = `<button type="button" class="btn btn-sm btn-primary" data-hj-act="back" data-hj-id="${id}">${esc(t('hj.a.collected'))}</button>`;
     else if (act === 'ask' || act === 'remind') action = `<a class="btn btn-sm hj-wa" href="${esc(waLink(ctx.wa, waText(act, j, ctx.house)))}" target="_blank" rel="noopener" data-hj-wa="${act}">${esc(t(`hj.a.${act}`))}</a>`;
     else action = `<button type="button" class="btn btn-sm" data-hj-open="${id}">${esc(t('hj.a.open'))}</button>`;
     const cost = ctx.money ? `<span class="hj-c hj-cost" data-hj-cost><small class="hj-lbl">${esc(t('hj.col.cost'))}</small>${j.cost && j.cost.priced !== false ? esc(money(j.cost.amount)) : `<span class="muted">${esc(t('hj.noPrice'))}</span>`}</span>` : '';
     const who = [t('hj.order', { n: orderRef(j.orderNumber) }), j.customer || ''].filter(Boolean);
-    return `<div class="hj-row${late ? ' is-late' : ''}${ctx.open ? ' is-open' : ''}${isPlanned(j) ? ' is-planned' : ''}" data-hj-row="${id}" data-hj-at="${stepOf(j)}"${isPlanned(j) ? ` data-hj-job="${esc(j.jobId)}"` : ''}>
+    const custDay = customerDayWords(j, ctx.today);
+    return `<div class="hj-row${late || risk ? ' is-late' : ''}${ctx.open ? ' is-open' : ''}${isPlanned(j) ? ' is-planned' : ''}" data-hj-row="${id}" data-hj-at="${stepOf(j)}"${isPlanned(j) ? ` data-hj-job="${esc(j.jobId)}"` : ''}>
       <span class="hj-c hj-job">
         <span class="hj-thumb">${j.preview ? `<img src="${esc(j.preview)}" alt="" loading="lazy">` : I('box')}</span>
         <span class="hj-what"><button type="button" class="hj-name" data-hj-open="${id}"><bdi dir="auto">${esc(itemWords(j))}</bdi></button>
         <small class="hj-ord">${who.map((w, i) => (i ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</small>${stageTags(j)}</span>
       </span>
       <span class="hj-c hj-qty">${esc(qtyWords(j))}</span>
-      <span class="hj-c hj-step">${barHtml(j)}${statePill(j, ctx.today)}</span>
+      <span class="hj-c hj-step">${barHtml(j)}${statePill(j, ctx.today)}${customerTag(j, ctx.today)}</span>
       <span class="hj-c hj-sent"><small class="hj-lbl">${esc(t('hj.col.sent'))}</small>${esc(sentWords(h.at, ctx.today))}</span>
-      <span class="hj-c hj-due${late ? ' late' : ''}"><small class="hj-lbl">${esc(t('hj.col.due'))}</small>${h.due ? esc(dayText(h.due, lang())) : `<span class="muted">${esc(t('hj.noDue'))}</span>`}</span>
+      <span class="hj-c hj-due${late || risk === 'after' ? ' late' : ''}"><small class="hj-lbl">${esc(t('hj.col.due'))}</small>${h.due ? esc(dayText(h.due, lang())) : `<span class="muted">${esc(t('hj.noDue'))}</span>`}${custDay ? `<small class="hj-custday" data-hj-custday>${esc(custDay)}</small>` : ''}</span>
       ${cost}
       <span class="hj-c hj-act">${action}</span>
     </div>`;
@@ -388,10 +439,14 @@ window.AdminHouseJobs = (() => {
     const wa = house && house.whatsapp;
     // The top card: who has it, the agreed day (late in red), the order.
     const due = h.due ? (late ? t('hj.dueLate', { day: dayText(h.due, L), late: lateWords(Number(j.late)) }) : dayText(h.due, L)) : t('hj.noDue');
-    const order = [orderRef(j.orderNumber), j.customer || '', j.deliverBy ? t('hj.mustArrive', { day: dayText(j.deliverBy, L) }) : ''].filter(Boolean);
-    const top = `<section class="hj-card hj-top${late ? ' late' : ''}" data-hj-top><dl class="hj-spec">
+    // (The customer's day at risk: its own red line with the tag; otherwise in grey with the order.)
+    const risk = customerRisk(j, ctx.today);
+    const order = [orderRef(j.orderNumber), j.customer || '', j.deliverBy && !risk ? t('hj.mustArrive', { day: dayText(j.deliverBy, L) }) : ''].filter(Boolean);
+    const cust = risk ? `<dt>${esc(t('hj.d.customer'))}</dt><dd class="hj-red" data-hj-custday>${esc(customerDayWords(j, ctx.today))} ${customerTag(j, ctx.today)}</dd>` : '';
+    const top = `<section class="hj-card hj-top${late || risk ? ' late' : ''}" data-hj-top><dl class="hj-spec">
         <dt>${esc(t('hj.d.house'))}</dt><dd><b><bdi dir="auto">${esc(name)}</bdi></b></dd>
-        <dt>${esc(t('hj.d.due'))}</dt><dd class="${late ? 'hj-red' : ''}" data-hj-due>${h.due ? esc(due) : `<span class="muted">${esc(due)}</span>`}</dd>
+        <dt>${esc(t('hj.d.due'))}</dt><dd class="${late || risk === 'after' ? 'hj-red' : ''}" data-hj-due>${h.due ? esc(due) : `<span class="muted">${esc(due)}</span>`}</dd>
+        ${cust}
         <dt>${esc(t('hj.d.order'))}</dt><dd data-hj-order>${order.map((w, i) => (i === 1 ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</dd>
       </dl></section>`;
     // «اللي حصل»: the story, oldest first; the steps still to come in grey.
@@ -412,10 +467,14 @@ window.AdminHouseJobs = (() => {
       const verdict = !samples.length ? ''
         : !v ? `<p class="na-note warn" data-hj-verdict="wait">${esc(t('hj.sample.waitCheck'))}</p>`
           : v.ok ? `<p class="na-note ok" data-hj-verdict="ok">${esc(t('hj.sample.wasOk', { who: whoName(v.by), when: whenText(v.at, L) }))}</p>`
-            : `<p class="na-note bad" data-hj-verdict="bad">${esc(t('hj.sample.wasBad', { text: v.note || '' }))}</p>${wa ? `<a class="btn btn-whatsapp hj-tell" href="${esc(waLink(wa, waText('sampleBad', j, house)))}" target="_blank" rel="noopener" data-hj-tell>${esc(t('hj.sample.tell'))}</a>` : ''}`;
+            : `<p class="na-note bad" data-hj-verdict="bad">${esc(t('hj.sample.wasBad', { text: v.note || '' }))}</p>${wa && ctx.work ? `<a class="btn btn-whatsapp hj-tell" href="${esc(waLink(wa, waText('sampleBad', j, house)))}" target="_blank" rel="noopener" data-hj-tell>${esc(t('hj.sample.tell'))}</a>` : ''}`;
+      // (While the sample holds the job back, checking it is the main action: «العينة تمام ✓» once the photo is here,
+      // else adding the photo once they have the job.)
+      const checkNow = sampleIn(j);
+      const addMain = Boolean(j.waitsSample) && !checkNow && stepOf(j) !== 'sent';
       const acts = ctx.work && !back ? `<div class="hj-sacts">
-          <label class="btn hj-add" data-hj-add><input type="file" accept="image/*" data-hj-file hidden>${I('camera')}<span>${esc(t('hj.sample.add'))}</span></label>
-          ${samples.length && !v ? `<button type="button" class="btn" data-hj="sampleOk">${esc(t('hj.sample.ok'))}</button><button type="button" class="btn" data-hj="sampleBad">${esc(t('hj.sample.bad'))}</button>` : ''}
+          <label class="btn${addMain ? ' btn-primary' : ''} hj-add" data-hj-add><input type="file" accept="image/*" data-hj-file hidden>${I('camera')}<span>${esc(t('hj.sample.add'))}</span></label>
+          ${samples.length && !v ? `<button type="button" class="btn${checkNow ? ' btn-primary' : ''}" data-hj="sampleOk">${esc(t('hj.sample.ok'))}</button><button type="button" class="btn" data-hj="sampleBad">${esc(t('hj.sample.bad'))}</button>` : ''}
         </div>
         <label class="hj-switch"><input type="checkbox" data-hj-needs${h.needsSample ? ' checked' : ''}><span><b>${esc(t('hj.sample.needs'))}</b><small>${esc(t('hj.sample.needsHint'))}</small></span></label>` : '';
       const full = h.needsSample || samples.length;
@@ -434,9 +493,18 @@ window.AdminHouseJobs = (() => {
     let acts;
     if (ctx.work) {
       const steps = nextSteps(j);
-      // (The next step: the main button, across; the later ones under it, smaller: the team may hear it skipped one.)
-      const stepBtn = (s, main) => `<button type="button" class="btn${main ? ' btn-primary hj-next hj-wide' : ''}" data-hj-step="${s}">${esc(t(s === 'back' ? 'hj.a.collected' : `hj.a.${s}`))}</button>`;
-      const stepBtns = steps.length ? `${stepBtn(steps[0], true)}${steps.length > 1 ? `<div class="hj-steps hj-wide" role="group" aria-label="${esc(t('hj.stepsAria'))}">${steps.slice(1).map((s) => stepBtn(s, false)).join('')}</div>` : ''}` : '';
+      // (The next step: the main button, across; the later ones under it, smaller: the team may hear it skipped one.
+      // The steps the server refuses while a needed sample isn't fine are off, with the reason above them; the sample
+      // is the main action then, in its card.)
+      const held = steps.filter((s) => needsSampleFirst(j, s));
+      const why = held.length ? `<p class="hj-why hj-wide" id="hj-why" data-hj-why>${esc(t(sampleIn(j) ? 'hj.sampleFirst' : 'hj.sampleFirstPhoto'))}</p>` : '';
+      const stepWords = (s) => esc(t(s === 'back' ? 'hj.a.collected' : `hj.a.${s}`));
+      const stepBtn = (s, main) => (needsSampleFirst(j, s)
+        ? `<button type="button" class="btn" data-hj-step="${s}" disabled aria-describedby="hj-why">${stepWords(s)}</button>`
+        : `<button type="button" class="btn${main ? ' btn-primary hj-next hj-wide' : ''}" data-hj-step="${s}">${stepWords(s)}</button>`);
+      const mainStep = steps.length && !needsSampleFirst(j, steps[0]) ? steps[0] : '';
+      const rest = mainStep ? steps.slice(1) : steps;
+      const stepBtns = `${mainStep ? stepBtn(mainStep, true) : ''}${why}${rest.length ? `<div class="hj-steps hj-wide" role="group" aria-label="${esc(t('hj.stepsAria'))}">${rest.map((s) => stepBtn(s, false)).join('')}</div>` : ''}`;
       const waKind = stepOf(j) === 'sent' && !late ? 'remind' : 'ask';
       const waBtn = back ? '' : wa
         ? `<a class="btn hj-wa hj-wide" href="${esc(waLink(wa, waText(waKind, j, house)))}" target="_blank" rel="noopener" data-hj-wa="${waKind}">${esc(t(waKind === 'remind' ? 'hj.a.waRemind' : 'hj.a.waAsk'))}</a>`
@@ -458,7 +526,7 @@ window.AdminHouseJobs = (() => {
       </header>
       <div class="na-panel-body hj-body">${top}${story}${sample}${cash}${acts}</div>`;
   }
-  const views = { itemWords, qtyWords, lateWords, leftWords, stateWords, stageWords, partWords, stageTags, sentWords, waText, logWords, rowHtml, groupHtml, jobHtml, tilesHtml, chipsHtml };
+  const views = { itemWords, qtyWords, lateWords, leftWords, stateWords, stageWords, partWords, stageTags, sentWords, waText, logWords, customerTag, customerDayWords, rowHtml, groupHtml, jobHtml, tilesHtml, chipsHtml };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go, refresh }
@@ -512,7 +580,7 @@ window.AdminHouseJobs = (() => {
   async function count() {
     if (!o || !can('orders.view')) return;
     const r = await o.api('/api/admin/house-jobs');
-    badge(countsOf(r && r.jobs).late);
+    badge(countsOf(r && r.jobs, r && r.today).late);
   }
 
   // ---------- Drawing ----------
@@ -533,7 +601,7 @@ window.AdminHouseJobs = (() => {
   function groupsHtml() {
     if (!S.data) return S.err ? '' : `<p class="na-loading">${esc(t('hj.loading'))}</p>`;
     if (!jobs().length) return `<div class="na-empty" data-hj-empty><b>${esc(t('hj.none'))}</b>${esc(t('hj.noneHint'))}</div>`;
-    const shown = filterJobs(jobs(), S.chip, S.q);
+    const shown = orderJobs(filterJobs(jobs(), S.chip, S.q, today()), today());
     if (!shown.length) return `<div class="na-empty" data-hj-empty="filter"><b>${esc(t('hj.noneFound'))}</b>${esc(t('hj.noneFoundHint'))}</div>`;
     const ctx = { today: today(), work: work(), money: showMoney(), open: S.open };
     return groupJobs(shown, houses()).map((g) => groupHtml(g, ctx)).join('');
@@ -543,8 +611,8 @@ window.AdminHouseJobs = (() => {
     if (!box) return;
     if (!box.querySelector('[data-hj-screen]')) box.innerHTML = shellHtml();
     const a = document.activeElement;
-    const key = a && box.contains(a) && a.dataset ? (a.dataset.hjChip ? `[data-hj-chip="${CSS.escape(a.dataset.hjChip)}"]${a.dataset.hjTile ? '[data-hj-tile]' : '.na-chip'}` : a.dataset.hjOpen ? `[data-hj-open="${CSS.escape(a.dataset.hjOpen)}"]${a.classList.contains('hj-name') ? '.hj-name' : '.btn'}` : '') : '';
-    const c = countsOf(jobs());
+    const key = a && box.contains(a) && a.dataset ? (a.dataset.hjChip ? `[data-hj-chip="${CSS.escape(a.dataset.hjChip)}"]${a.dataset.hjTile ? '[data-hj-tile]' : '.na-chip'}` : a.dataset.hjOpen ? `[data-hj-open="${CSS.escape(a.dataset.hjOpen)}"]${a.classList.contains('hj-name') ? '.hj-name' : '.btn'}` : a.dataset.hjSee ? `[data-hj-see="${CSS.escape(a.dataset.hjSee)}"]` : '') : '';
+    const c = countsOf(jobs(), today());
     box.querySelector('[data-hj-err]').innerHTML = S.err ? `<p class="na-note bad" role="alert">${esc(S.err)}</p>` : '';
     box.querySelector('[data-hj-tiles]').innerHTML = S.data && jobs().length ? tilesHtml(c) : '';
     box.querySelector('[data-hj-chips]').innerHTML = S.data && jobs().length ? chipsHtml(c, S.chip) : '';
@@ -646,7 +714,7 @@ window.AdminHouseJobs = (() => {
     try {
       S.data = await o.api('/api/admin/house-jobs');
       S.err = '';
-      badge(countsOf(jobs()).late);
+      badge(countsOf(jobs(), today()).late);
     } catch (e) {
       if (e.status === 401 || e.ownerOnly) throw e;
       S.err = e.message || t('hj.loadFailed');
@@ -654,7 +722,8 @@ window.AdminHouseJobs = (() => {
   }
 
   // ---------- Opening and closing a job ----------
-  function openJob(id) {
+  /** Open a job in the side panel; `sample`: at its sample (the row's «شوف العينة»), its first photo focused. */
+  function openJob(id, { sample = false } = {}) {
     if (!byId(id)) return;
     const again = S.open === id && Boolean(panelEl());
     if (S.open !== id) S.failed = null;
@@ -663,8 +732,17 @@ window.AdminHouseJobs = (() => {
     drawJob({ fresh: !again });
     drawnSig = sig();
     loadPhotos();
+    const el = panelEl();
+    const card = sample && el && el.querySelector('[data-hj-sample]');
+    if (card) {
+      const body = el.querySelector('.na-panel-body');
+      if (body) body.scrollTop = Math.max(0, card.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 8);
+      const pic = card.querySelector('[data-hj-photo]');
+      if (pic) pic.focus({ preventScroll: true });
+      return;
+    }
     if (!again) {
-      const x = panelEl() && panelEl().querySelector('[data-hj="close"]');
+      const x = el && el.querySelector('[data-hj="close"]');
       if (x) x.focus({ preventScroll: true });
     }
   }
@@ -809,6 +887,8 @@ window.AdminHouseJobs = (() => {
       if (a === 'back') return markStep(j, 'back');
       return;
     }
+    const see = e.target.closest('[data-hj-see]');
+    if (see) return openJob(see.dataset.hjSee, { sample: true });
     const open = e.target.closest('[data-hj-open]');
     if (open) return openJob(open.dataset.hjOpen);
     const b = e.target.closest('[data-hj], [data-hj-step]');
