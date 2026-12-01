@@ -34,10 +34,8 @@ const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const art = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 40, b: 40, alpha: 1 } } }).png().toBuffer();
 /** The code of a product in a colour and a size, as src/sku.js codeOf makes it (from the catalogue's answer). */
 function codeOf(p, c, z) {
-  const parts = [String(p.sku.n)];
-  if (p.colors.length > 1 && c) parts.push(p.sku.colors[c]);
-  if (p.sizes.length > 1 && z) parts.push(p.sku.sizes[z]);
-  return parts.join('-');
+  // Always three parts (#137, Management 1 Dec): 01 for a product with no colour or size list.
+  return `${p.sku.n}-${p.colors.length ? p.sku.colors[c] : '01'}-${p.sizes.length ? p.sku.sizes[z] : '01'}`;
 }
 async function order(productId, color, size, quantities) {
   const d = await (await post('/api/designs', { productId, color, size, ...(quantities ? { quantities } : {}), sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi' }] } } } })).json();
@@ -191,7 +189,7 @@ for (const lang of ['ar', 'en']) {
   }
 }
 
-test('2b. fewer than 16 codes: no button; one colour (the mug): the code leaves the colour out; Catalogue sees the card', { timeout: 120000 }, async () => {
+test('2b. fewer than 16 codes: no button; one colour (the mug): still three parts (#137); Catalogue sees the card', { timeout: 120000 }, async () => {
   const { ctx, page } = await signIn('karim', { lang: 'ar' });
   await goTab(page, 'products');
   await page.waitForSelector('#pm-rows .pm-row[data-id="mug"]');
@@ -200,7 +198,7 @@ test('2b. fewer than 16 codes: no button; one colour (the mug): the code leaves 
   const want = C.mug.colors.flatMap((c) => C.mug.sizes.map((z) => codeOf(C.mug, c.id, z.id)));
   assert.strictEqual(C.mug.colors.length, 1);
   assert.deepStrictEqual(await page.locator('#pm-sku tbody tr:visible td:first-child').allTextContents(), want);
-  assert.ok(want.every((c) => /^\d{4}-\d{2}$/.test(c)), want.join());
+  assert.ok(want.every((c) => /^\d{4}-\d{2}-\d{2}$/.test(c)), want.join());
   assert.strictEqual(await page.locator('#pm-sku [data-pm-act="sku-all"]').count(), 0);
   // (The approved line for every product, Management 1 Dec: not a line of its own for one colour.)
   assert.match(await page.textContent('#pm-sku p'), /بعده رقم اللون \(حسب ترتيبه في المنتج\)، وبعده رقم المقاس/);
@@ -273,3 +271,25 @@ for (const lang of ['ar', 'en']) {
     });
   }
 }
+
+// #140: the codes card says they show on the job card and in the stock: they do.
+test('6. the job card (Production → «التفاصيل والملفات») and a product\'s stock boxes show the codes (#140)', { timeout: 120000 }, async () => {
+  const { ctx, page } = await signIn('owner', { lang: 'ar' });
+  await goTab(page, 'queue');
+  await page.waitForSelector(`[data-toggle-item="${C.teeItem}"]`, { state: 'attached' });
+  await page.evaluate((id) => document.querySelector(`[data-toggle-item="${id}"]`).click(), C.teeItem);
+  await page.waitForSelector('#na-panel [data-job-sku]');
+  assert.deepStrictEqual(await page.locator('#na-panel [data-job-sku] .na-sku').allTextContents(), C.teeCodes);
+  // A product's stock grid: each box with its code (the card closed first).
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#na-panel-scrim', { state: 'hidden' }).catch(() => {});
+  await goTab(page, 'products');
+  await page.waitForSelector('#pm-rows .pm-row[data-id="tshirt"]');
+  await page.click('#pm-rows .pm-row[data-id="tshirt"] [data-pm-act="edit"].btn');
+  await page.waitForSelector('#pm-sku');
+  const boxes = await page.$$eval('.pm-vs .pm-vs-cellw', (els) => els.map((w) => ({ c: w.querySelector('input').dataset.c, z: w.querySelector('input').dataset.z, code: (w.querySelector('[data-pm-vs-sku]') || {}).textContent })));
+  assert.ok(boxes.length >= 4);
+  for (const b of boxes) assert.strictEqual(b.code, codeOf(C.tshirt, b.c, b.z), JSON.stringify(b));
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});

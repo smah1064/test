@@ -48,8 +48,10 @@
 
   let box = null;
   let lastFocus = null;
-  function close() {
+  let backDone = null; // (the phone's Back closes the guide first, not the page: #141)
+  function close(byBack) {
     if (!box) return;
+    if (backDone) { const done = backDone; backDone = null; if (byBack !== true) done(); }
     box.remove();
     box = null;
     document.removeEventListener('keydown', onKey);
@@ -92,6 +94,7 @@
         </div>
       </div>`;
     document.body.appendChild(box);
+    if (window.POD && POD.backStep) backDone = POD.backStep(() => close(true));
     document.addEventListener('keydown', onKey);
     box.addEventListener('click', (e) => {
       if (e.target === box || e.target.closest('[data-sg-close]')) { close(); return; }

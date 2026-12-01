@@ -37,7 +37,7 @@ test('print position: what the label says is what is saved for the printer, at b
         const go = page.locator('#size-ask-ok');
         if (await go.count()) await go.click();
       }
-      await page.waitForURL(/\/cart/, { timeout: 60000 }).catch(async (e) => { await page.screenshot({ path: '/tmp/claude-0/-home-user-test/7e5212d9-4ce3-5c7b-86ef-eb402ef66f5a/scratchpad/p117.png' }); throw e; });
+      await page.waitForURL(/\/cart/, { timeout: 60000 }).catch(async (e) => { await page.screenshot({ path: require('path').join(require('os').tmpdir(), 'place-cm-117.png') }); throw e; });
       await page.waitForLoadState('load');
       const id = await page.evaluate(() => POD.getCart().slice(-1)[0].designId);
       const d = await (await fetch(`${srv.base}/api/designs/${id}`)).json();

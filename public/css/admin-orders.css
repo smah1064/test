@@ -363,3 +363,5 @@ dialog.plan-dlg .plan-ed-table .plan-ed-row > * { display: flex; align-items: ce
 dialog.plan-dlg .plan-ed-table .plan-ed-row.head > * { border-top: 0; color: var(--ink-2); font-size: 13px; white-space: nowrap; gap: 4px; }
 dialog.plan-dlg .plan-ed-table .plan-ed-row > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--card, #fff); padding-inline-end: 6px; }
 dialog.plan-dlg .plan-ed-table .plan-ed-row input { width: 4.8em; max-width: none; }
+/* #140: the product codes on the job card. */
+.na-job-sku { margin: 8px 0 0; font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }

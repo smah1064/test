@@ -526,3 +526,6 @@ body.na:has(#tab-products:not([hidden]) .pm-sec-foot.is-on) #toast-root { bottom
   .pm-radio { min-height: 44px; }
   dialog.pm-ask .ask-form-btns .btn { flex: 1 1 auto; }
 }
+/* #140: each stock box with its product code under it. */
+.pm-vs-cellw { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.pm-vs-sku { font: 600 10.5px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #6b7280; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }

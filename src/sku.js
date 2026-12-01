@@ -4,8 +4,10 @@
  * Product codes (SKU), Management's decision of 1 Dec 2026 (#136): plain numbers, product-colour-size, e.g. 1001-02-02 =
  * product 1001 (the classic T-shirt), its colour 02 (black), its size 02 (M). Given automatically in catalogue order and
  * fixed: a new product, colour or size gets the next free number, and a number is never reused (a product taken off
- * sale keeps its own). Colours and sizes are numbered per product. A product with one colour (or one size) leaves that
- * part out (the white mug in its one size: 1006-01). Customers never see them.
+ * sale keeps its own). Colours and sizes are numbered per product. Always three parts, even for a product with one
+ * colour or one size (the white mug 11 oz: 1006-01-01), so a code never changes shape or meaning when a colour or a
+ * size is added later (Management, 1 Dec 2026, #137; it replaced "a part left out when there is one"). Each order item
+ * keeps the code it was given when ordered. Customers never see them.
  *
  * Kept in the store as db.skus = { next, products: { [productId]: { n, colors: { id: k }, sizes: { id: k }, nc, ns } } }.
  */
@@ -48,14 +50,21 @@ function numbersOf(db, product) {
   return { n: e.n, colors: two(e.colors), sizes: two(e.sizes) };
 }
 
-/** The code of a product in a colour and a size: «1001-02-02»; the colour or the size left out when it has only one. */
+/**
+ * The code of a product in a colour and a size: always «1001-02-02» (#137). A product with no colour list (or no size
+ * list) takes 01 for that part; a colour or size not numbered (unknown) gives no code.
+ */
 function codeOf(db, product, colorId, sizeId) {
   const e = db && db.skus && db.skus.products && product && db.skus.products[product.id];
   if (!e) return null;
-  const parts = [String(e.n)];
-  if ((product.colors || []).length > 1 && colorId && Object.hasOwn(e.colors, colorId)) parts.push(pad(e.colors[colorId]));
-  if ((product.sizes || []).length > 1 && sizeId && Object.hasOwn(e.sizes, sizeId)) parts.push(pad(e.sizes[sizeId]));
-  return parts.join('-');
+  const part = (list, map, id) => {
+    if (!(list || []).length) return pad(1);
+    const k = id && Object.hasOwn(map, id) ? map[id] : (list.length === 1 && Object.hasOwn(map, list[0].id) ? map[list[0].id] : null);
+    return k ? pad(k) : null;
+  };
+  const c = part(product.colors, e.colors, colorId);
+  const z = part(product.sizes, e.sizes, sizeId);
+  return c && z ? `${e.n}-${c}-${z}` : null;
 }
 
 /** Typed in a search: «1001», «1001-02» or «1001-02-02» (Arabic digits too, spaces or no dashes allowed). Or null. */

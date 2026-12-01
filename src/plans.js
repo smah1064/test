@@ -25,7 +25,7 @@ const partName = (id, lang) => (lang === 'ar' ? AR_PARTS[PART_IDS.indexOf(id)] |
 
 /** The item's quantity as lines (a size and colour each, or the whole when it has none): { key, size, color, qty }. */
 function linesOf(item, copies) {
-  if (Array.isArray(item.quantities) && item.quantities.length) return item.quantities.map((l, key) => ({ key, size: l.size || null, color: l.color || null, qty: Number(l.qty) || 0 }));
+  if (Array.isArray(item.quantities) && item.quantities.length) return item.quantities.map((l, key) => ({ key, size: l.size || null, color: l.color || null, qty: Number(l.qty) || 0, ...(l.sku ? { sku: l.sku } : {}) }));
   return [{ key: 0, size: item.size || null, color: item.color || null, qty: Math.max(1, Number(copies) || 1) }];
 }
 
@@ -109,7 +109,7 @@ const allDone = (plan) => Boolean(plan && (plan.jobs || []).length && plan.jobs.
 function partLines(item, plan, partId, copies) {
   const part = (plan.parts || []).find((p) => p.id === partId);
   const lines = linesOf(item, copies);
-  return part ? part.lines.filter((l) => l.qty > 0).map((l) => { const x = lines.find((y) => y.key === l.key) || {}; return { size: x.size, color: x.color, qty: l.qty }; }) : [];
+  return part ? part.lines.filter((l) => l.qty > 0).map((l) => { const x = lines.find((y) => y.key === l.key) || {}; return { size: x.size, color: x.color, qty: l.qty, ...(x.sku ? { sku: x.sku } : {}) }; }) : [];
 }
 const partPieces = (item, plan, partId, copies) => partLines(item, plan, partId, copies).reduce((n, l) => n + l.qty, 0);
 /**

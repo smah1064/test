@@ -2,7 +2,8 @@
 
 // Product codes (#136, Management's decision of 1 Dec 2026): plain numbers, product-colour-size (1001-02-02), given
 // automatically in catalogue order and fixed (a new product, colour or size gets the next free number; none is reused);
-// colours and sizes numbered per product; a part left out when the product has one colour or one size.
+// colours and sizes numbered per product; always three parts, even with one colour or one size (#137, Management 1 Dec),
+// and each order item keeps the code it was given.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -22,14 +23,21 @@ test('numbers: in catalogue order, fixed, the next free one for something new; c
   assert.strictEqual(skus.needs(db, [tee, mug]), false);
   assert.strictEqual(skus.ensure(db, [tee, mug]), false, 'nothing new: nothing written');
   assert.strictEqual(skus.codeOf(db, tee, 'black', 'M'), '1001-02-02');
-  assert.strictEqual(skus.codeOf(db, mug, 'white', '11oz'), '1002', 'one colour and one size: the product number only');
+  assert.strictEqual(skus.codeOf(db, mug, 'white', '11oz'), '1002-01-01', 'one colour and one size: still three parts (#137)');
   // A colour added later (first in the list) and a new product: the next free numbers; nothing moves.
   const tee2 = { ...tee, colors: [{ id: 'red' }, ...tee.colors] };
   const cap = { id: 'cap', colors: [{ id: 'navy' }, { id: 'black' }], sizes: [{ id: 'one' }] };
   skus.ensure(db, [tee2, cap, mug]);
   assert.strictEqual(skus.codeOf(db, tee2, 'black', 'M'), '1001-02-02', 'black is still 02');
   assert.strictEqual(skus.codeOf(db, tee2, 'red', 'S'), '1001-03-01', 'red gets 03');
-  assert.strictEqual(skus.codeOf(db, cap, 'black', 'one'), '1003-02');
+  assert.strictEqual(skus.codeOf(db, cap, 'black', 'one'), '1003-02-01');
+  // #137: a one-colour product given a second colour later: its codes keep their shape and meaning.
+  const mug2 = { ...mug, colors: [...mug.colors, { id: 'black' }] };
+  skus.ensure(db, [tee2, cap, mug2]);
+  assert.strictEqual(skus.codeOf(db, mug2, 'white', '11oz'), '1002-01-01', 'the white mug keeps its code');
+  assert.strictEqual(skus.codeOf(db, mug2, 'black', '11oz'), '1002-02-01');
+  assert.strictEqual(skus.codeOf(db, { id: 'hat', colors: [], sizes: [] }, null, null), null, 'not numbered yet');
+  assert.strictEqual(skus.codeOf(db, tee2, 'purple', 'M'), null, 'a colour the product doesn\'t have');
   assert.deepStrictEqual(skus.numbersOf(db, tee2), { n: 1001, colors: { white: '01', black: '02', red: '03' }, sizes: { S: '01', M: '02' } });
   // A product taken off the catalogue keeps its number; a new one doesn't take it.
   skus.ensure(db, [tee2, mug, { id: 'hat', colors: [], sizes: [] }]);
@@ -43,10 +51,11 @@ let server;
 let base;
 let dataDir;
 let token;
+let app;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-sku-'));
   const OPEN = { max: 1e6, ms: 1000 };
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -84,6 +93,8 @@ test('the shop: every product numbered from 1001 in catalogue order; codes on th
   const want = [`${n}-${black}-${tee.sku.sizes.M}`, `${n}-${black}-${tee.sku.sizes.L}`];
   const item = (await admin('/api/admin/orders')).json.orders.find((x) => x.id === o.id).items[0];
   assert.deepStrictEqual(item.skuLines.map((l) => l.sku), want, 'each line its code');
+  // #137: the codes are kept on the order itself when it is placed.
+  assert.deepStrictEqual(app.locals.store.getOrder(o.id).items[0].quantities.map((l) => l.sku), want, 'saved on the order');
 
   // The printer's message names the codes.
   const house = (await admin('/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344' })).json;

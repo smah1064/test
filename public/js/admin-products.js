@@ -91,16 +91,17 @@
   const fwd = () => (isRtl() ? '←' : '→');
   const latinDigits = (s) => String(s || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
   // ---------- Product codes (SKU, #136; Management's decision of 1 Dec 2026) ----------
-  // The product's number, then its colour's, then its size's («1001-02-02»); the colour or the size left out when the
-  // product has only one (src/sku.js codeOf, mirrored here). Latin digits, left to right, in a grey chip (.na-sku).
+  // The product's number, then its colour's, then its size's («1001-02-02»), always all three, even with one colour or
+  // one size (Management, 1 Dec 2026, #137: a code never changes shape when a colour or size is added; src/sku.js
+  // codeOf, mirrored here). Latin digits, left to right, in a grey chip (.na-sku).
   const skuChip = (code) => (code ? `<bdi class="na-sku" dir="ltr">${esc(code)}</bdi>` : '');
   function skuCode(P, c, z) {
     const s = P && P.sku;
     if (!s) return '';
-    const parts = [String(s.n)];
-    if ((P.colors || []).length > 1 && c && s.colors && s.colors[c.id]) parts.push(s.colors[c.id]);
-    if ((P.sizes || []).length > 1 && z && s.sizes && s.sizes[z.id]) parts.push(s.sizes[z.id]);
-    return parts.join('-');
+    const part = (list, map, x) => (!(list || []).length ? '01' : x && map && map[x.id] ? map[x.id] : '');
+    const cc = part(P.colors, s.colors, c);
+    const zz = part(P.sizes, s.sizes, z);
+    return cc && zz ? `${s.n}-${cc}-${zz}` : '';
   }
   const SKU_SHOWN = 16; // the codes table's rows before «اعرض الكل»
   const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
@@ -1673,7 +1674,9 @@
     const cell = (c, z) => {
       const v = vs[`${c.id}|${z.id}`];
       const label = t('pm.vs.cell', { colour: tr(c.name), size: tr(z.label) });
-      return `<input class="pm-vs-in" name="${esc(vsName(c.id, z.id))}" value="${typeof v === 'number' ? v : ''}" ${numAttrs({ min: 0, whole: true })} aria-label="${esc(label)}" title="${esc(label)}" data-c="${esc(c.id)}" data-z="${esc(z.id)}">`;
+      // (Each box with its product code under it, as the codes card says: #140.)
+      const code = skuCode(P, c, z);
+      return `<span class="pm-vs-cellw"><input class="pm-vs-in" name="${esc(vsName(c.id, z.id))}" value="${typeof v === 'number' ? v : ''}" ${numAttrs({ min: 0, whole: true })} aria-label="${esc(label)}" title="${esc(label)}" data-c="${esc(c.id)}" data-z="${esc(z.id)}">${code ? `<bdi class="pm-vs-sku" dir="ltr" data-pm-vs-sku>${esc(code)}</bdi>` : ''}</span>`;
     };
     const sw = (c) => `<span class="pm-sw pm-sw-sm" style="background:${esc(c.hex)}" aria-hidden="true"></span>`;
     const tools = `
