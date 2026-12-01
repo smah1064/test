@@ -70,8 +70,10 @@ never showed it. So in every run, whatever your main area:
   panel, «عند المطابع والورش», the invoice, the order page, the customer's emails and WhatsApp texts; at 1366 px
   and at 360 px; Arabic and English. Look at every screenshot yourself.
 - "Works but looks broken" IS a bug; file it like any other: pictures squeezed, cut or too small to see; the same
-  line repeated many times; more than one «موصى به» on a card; more than about 20 buttons on one card; text cut
-  off or overlapping; sideways scroll; a list with no end (no folding, no paging).
+  line repeated many times; more than one «موصى به» in one group of files (Management, 1 Dec 2026, #160: one per
+  group is right, e.g. embroidery on the front and print on the back each have their own, since they go to two
+  machines; two in the same group, or two that point at the same print, are a bug); more than about 20 buttons on
+  one card; text cut off or overlapping; sideways scroll; a list with no end (no folding, no paging).
 
 **Areas.**
 
