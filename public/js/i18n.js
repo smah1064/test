@@ -374,7 +374,8 @@ window.POD_STRINGS = {
   'pp.scratch': ['Start from scratch', 'صمّم من الصفر'],
   'pp.continue': ['Continue my design', 'كمّل تصميمي'],
   'pp.newOne': ['Design a new one', 'صمّم واحد جديد'],
-  'pp.newOneText': ['Your saved design stays as it is.', 'تصميمك المحفوظ هيفضل زي ما هو.'],
+  'pp.continueText': ['Open your saved design and carry on where you left off.', 'افتح تصميمك المحفوظ وكمّل من مكان ما وقفت.'],
+  'pp.newOneText': ['A blank product: add your text, photos and shapes. Your saved design stays as it is.', 'منتج فاضي: ضيف كلامك وصورك وأشكالك. تصميمك المحفوظ هيفضل زي ما هو.'],
   'pp.scratchText': ['Open the designer with a blank product: add your text, photos and shapes.', 'افتح المصمم على منتج فاضي: ضيف كلامك وصورك وأشكالك.'],
   'pp.readyTitle': ['Choose a ready design', 'اختار تصميم جاهز'],
   'pp.readyText': ['Order it as it is, or edit it: change the words, colours or add your photo.', 'اطلبه زي ما هو، أو عدّل فيه: غيّر الكلام أو الألوان أو ضيف صورتك.'],
@@ -1455,7 +1456,7 @@ window.POD_STRINGS = {
   'ord.cancel': ['Cancel order', 'إلغاء الطلب'],
   'ord.cancelStock': ['Pieces not made yet go back in stock.', 'القطع اللي لسه ما اتعملتش بترجع للمخزون.'],
   // (#120) Work out at a printer or workshop when the order is cancelled.
-  'ord.cancelAway': ['{house} has work of this order now ({n}): call them to stop, and collect what is ours. It stays on «At printers & workshops» until it is back.', 'فيه شغل عند {house} دلوقتي ({n}): كلّمهم يوقفوا ورجّع حاجتنا. هيفضل في «عند المطابع والورش» لحد ما يرجع.'],
+  'ord.cancelAway': ['{house} has work of this order now ({n}): call them to stop, and collect what is ours. It stays on “At printers & workshops” until it is back.', 'فيه شغل عند {house} دلوقتي ({n}): كلّمهم يوقفوا ورجّع حاجتنا. هيفضل في «عند المطابع والورش» لحد ما يرجع.'],
   'house.nJobs.one': ['1 job', 'شغلانة واحدة'],
   'house.nJobs.two': ['2 jobs', 'شغلانتين'],
   'house.nJobs.few': ['{n} jobs', '{n} شغلانات'],
@@ -1757,7 +1758,7 @@ window.POD_STRINGS = {
   // (#123 2.3: plain words; the place to set it is enough for Management.)
   'houses.emailOff': ['Email sending is not set up yet, so jobs can only go by WhatsApp for now. Email is set up in the website hosting\'s settings (Hostinger).', 'الإرسال بالإيميل لسه متظبطش، فالشغل يتبعت بواتساب بس دلوقتي. الإيميل بيتظبط من إعدادات استضافة الموقع (Hostinger).'],
   'houses.addWhatsApp': ['This printer or workshop has no WhatsApp number, and email isn\'t set up: add its WhatsApp number to send.', 'المطبعة أو الورشة دي مالهاش رقم واتساب، والإيميل مش متظبط: ضيف رقم الواتساب بتاعها عشان تبعت.'],
-  'houses.goHouses': ['Open «Printers & workshops»', 'افتح «المطابع والورش»'],
+  'houses.goHouses': ['Open “Printers & workshops”', 'افتح «المطابع والورش»'],
   'houses.custDay': ['The customer gets it by {date}', 'العميل لازم يستلم {date}'],
   'houses.duePast': ['The agreed day must be today or later.', 'المعاد لازم يكون النهارده أو بعده.'],
   'houses.afterCustomer': ['This day is after the order must reach the customer ({date}).', 'المعاد ده بعد ما لازم الطلب يوصل للعميل ({date}).'],

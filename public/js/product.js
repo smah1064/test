@@ -268,6 +268,8 @@
       $('pp-emb-text').textContent = t('pp.embText', { price: money(product.embroidery.surcharge) });
     }
     $('pp-scratch-title').textContent = t(hasDraft ? 'pp.continue' : 'pp.scratch');
+    // (With a saved design this choice opens it, the blank one is «صمّم واحد جديد»: issue #134.)
+    $('pp-scratch-text').textContent = t(hasDraft ? 'pp.continueText' : 'pp.scratchText');
     // Something saved for this product: a new design next to it too (#109, Management 1 Dec); the saved one stays.
     $('pp-new').hidden = !hasDraft;
     if (hasDraft) $('pp-new').href = `/editor?${q()}&fresh=1`;

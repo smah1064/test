@@ -37,7 +37,7 @@ Object.assign(window.POD_STRINGS, {
   'giftDlg.leftNeg': ['Below zero: {qty}', 'بالسالب: {qty}'],
   'giftDlg.qtyExtra': ['How many?', 'الكمية'],
   'giftDlg.qtyHintDec': ['A number like 1 or 0.5', 'رقم زي ١ أو ٠٫٥'],
-  'giftDlg.noMats': ['Nothing can be given from stock yet. In Materials and stock, tick «Can be given as a gift» on what you give.', 'لسه مفيش حاجة من المخزون تنفع هدية. من «الخامات والمخزون» علّم على «ينفع هدية» في الحاجات اللي بتديها.'],
+  'giftDlg.noMats': ['Nothing can be given from stock yet. In Materials and stock, tick “Can be given as a gift” on what you give.', 'لسه مفيش حاجة من المخزون تنفع هدية. من «الخامات والمخزون» علّم على «ينفع هدية» في الحاجات اللي بتديها.'],
   'giftDlg.goMats': ['Open Materials and stock', 'افتح «الخامات والمخزون»'],
   'giftDlg.matsLoading': ['Getting the materials…', 'بنجيب الخامات…'],
   'giftDlg.matsFailed': ['The materials didn\'t load.', 'الخامات ماتحمّلتش.'],

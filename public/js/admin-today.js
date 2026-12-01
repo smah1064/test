@@ -123,8 +123,9 @@
   }
   // The quiet cards' fold: open or not, for this person (kept while Today is drawn again with new numbers).
   const fold = { open: false, who: '' };
-  // «الأرقام»: the period chosen on the card (kept while Today is drawn again). On a phone the orders' card is folded
-  // into one line (owner, 1 Dec 2026: issue #129); `open` is the last choice, kept on the phone (folded until opened).
+  // «الأرقام»: the period chosen on the card (kept while Today is drawn again). On a phone the card is folded into one
+  // line (owner, 1 Dec 2026: issue #129; Catalogue's card too, issue #134); `open` is the last choice, kept on the phone
+  // (folded until opened). Both cards share the choice and its key: a person sees one of them, never both.
   const tn = { period: 'month', open: null };
   const TN_OPEN = 'pod-today-numbers-open';
   function tnSaved() {
@@ -134,6 +135,19 @@
     try { if (window.localStorage) window.localStorage.setItem(TN_OPEN, open ? '1' : '0'); } catch (e) { /* not kept */ }
   }
   const TN_PERIODS = ['today', 'week', 'month', 'year'];
+  /**
+   * The line «الأرقام» folds into on a phone (600 px and narrower; hidden on wider screens): the title, the numbers and
+   * the arrow, one button that opens `<id>-body`. Each number stays with its words and the separator after it, so the
+   * line breaks only between them and never starts with «·» (issue #134); in English, where the numbers would take
+   * more than two lines beside the title, the title goes above them (admin-stats.css).
+   * (The shared separator: «·» next to Arabic digits reads as «٠».)
+   */
+  function foldLine(id, items) {
+    if (tn.open == null) tn.open = tnSaved();
+    const sep = (P().sep ? P().sep() : ' · ').replace(/\s+$/, '');
+    const brief = items.map(([v, label], i) => `<span class="tn-fold-i"><b>${esc(num(v || 0))}</b> ${esc(t(label))}${i < items.length - 1 ? `<span class="tn-fold-sep">${esc(sep)}</span>` : ''}</span>`).join(' ');
+    return `<h2 class="na-h2 tn-fold-h"><button type="button" class="tn-fold" data-tn-fold aria-expanded="${tn.open}" aria-controls="${id}-body" aria-labelledby="${id}-fold-t" aria-describedby="${id}-fold-n"><span class="tn-fold-t" id="${id}-fold-t">${esc(t('tn.title'))}</span><span class="tn-fold-n" id="${id}-fold-n">${brief}</span><span class="tn-fold-chev" aria-hidden="true">${icon('down')}</span></button></h2>`;
+  }
   const wired = typeof WeakSet === 'function' ? new WeakSet() : null;
   /** One tap on the line shows the quiet cards or folds them again (the line stays where it is). */
   function wire(box) {
@@ -154,7 +168,7 @@
         tn.open = !tn.open;
         tnSave(tn.open);
         f.setAttribute('aria-expanded', String(tn.open));
-        const card = f.closest('[data-today-numbers]');
+        const card = f.closest('.tn-foldable');
         if (card) card.classList.toggle('tn-shut', !tn.open);
         return;
       }
@@ -233,10 +247,13 @@
       }
       return `<div class="tc-period" data-tn-row="${p}"${tn.period === p ? '' : ' hidden'}>${body}</div>`;
     }).join('');
-    return `<div class="na-card tn-card tc-card" data-today-catalogue><h2 class="na-h2 tn-h"><span>${esc(t('tn.title'))}</span></h2>
+    // On a phone: one line «الأرقام  ١٢١ منتج على الموقع، ٠ من غير صورة، ٦٧٤ تصميم جاهز  ⌄» (issue #134), like the
+    // orders' card; the computer as it was.
+    const fold = foldLine('tc', [[n.live, 'tc.fold.live'], [n.noPhoto, 'tc.fold.noPhoto']].concat(hasDesigns ? [[n.designs, 'tc.fold.designs']] : []));
+    return `<div class="na-card tn-card tc-card tn-foldable${tn.open ? '' : ' tn-shut'}" data-today-catalogue>${fold}<div class="tn-body" id="tc-body"><h2 class="na-h2 tn-h tn-h-bare"><span>${esc(t('tn.title'))}</span></h2>
         <p class="tn-sub">${esc(t('tc.now'))}</p>
         <div class="tn-row tc-tiles${hasDesigns ? '' : ' tc-three-tiles'}">${tiles}</div>
-        <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${periods}</div>`;
+        <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${periods}</div></div>`;
   }
 
   /** One order's stage as a pill (the Orders chips' own words), "late" next to it. */
@@ -307,12 +324,7 @@
       const more = can('stats') ? `<button type="button" class="tl-linkish tn-more" data-go="stats">${esc(t('tn.more'))}</button>` : '';
       // On a phone (600 px and narrower) the card starts as one line, a button: «الأرقام  ٩ طلب مفتوح، ١٩ قطعة في
       // الشغل، ٨ عند المطابع والورش  ⌄» (issue #129); the line is hidden on wider screens, where the card is as it was.
-      // (The shared separator: «·» next to Arabic digits reads as «٠».)
-      if (tn.open == null) tn.open = tnSaved();
-      const sep = P().sep ? P().sep() : ' · ';
-      const brief = [[n.orders, 'tn.openOrders'], [n.pieces, 'tn.openPieces'], [n.atHouses, 'tn.fold.atHouses']]
-        .map(([v, label]) => `<span class="tn-fold-i"><b>${esc(num(v || 0))}</b> ${esc(t(label))}</span>`).join(`<span class="tn-fold-sep">${esc(sep)}</span>`);
-      const fold = `<h2 class="na-h2 tn-fold-h"><button type="button" class="tn-fold" data-tn-fold aria-expanded="${tn.open}" aria-controls="tn-body" aria-labelledby="tn-fold-t" aria-describedby="tn-fold-n"><span class="tn-fold-t" id="tn-fold-t">${esc(t('tn.title'))}</span><span class="tn-fold-n" id="tn-fold-n">${brief}</span><span class="tn-fold-chev" aria-hidden="true">${icon('down')}</span></button></h2>`;
+      const fold = foldLine('tn', [[n.orders, 'tn.openOrders'], [n.pieces, 'tn.openPieces'], [n.atHouses, 'tn.fold.atHouses']]);
       numbers = `<div class="na-card tn-card tn-foldable${tn.open ? '' : ' tn-shut'}" data-today-numbers>${fold}<div class="tn-body" id="tn-body"><h2 class="na-h2 tn-h${more ? '' : ' tn-h-bare'}"><span>${esc(t('tn.title'))}</span>${more}</h2>
         <p class="tn-sub">${esc(t('tn.now'))}</p>
         <div class="tn-row">${cell('openOrders', n.orders, 'tn.openOrders')}${cell('openJobs', n.jobs, 'tn.openJobs')}${cell('openPieces', n.pieces, 'tn.openPieces')}${cell('atHouses', n.atHouses, 'tn.atHouses')}</div>

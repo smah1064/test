@@ -211,6 +211,8 @@ test('Management sees the orders\' «الأرقام», not Catalogue\'s', { time
 test('a phone (390 px): tiles two by two, the boxes one under another, the chips wrap, nothing sideways', { timeout: 60000 }, async () => {
   const { ctx, page } = await open({ width: 390 });
   try {
+    // (On a phone the card starts folded into one line: issue #134, test/e2e/admin-today-numbers-fold.e2e.js.)
+    await page.tap(`${CARD} [data-tn-fold]`);
     await page.waitForSelector(`${CARD} .tc-period:not([hidden]) .tc-box`);
     assert.ok(await noSideScroll(page));
     const boxes = await page.$$eval(`${CARD} [data-tc]`, (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width)]; }));
