@@ -1084,7 +1084,7 @@
         ${noWay ? `<p class="notice small" style="margin:0 0 10px" data-send-noway>${esc(t('houses.addWhatsApp'))} <button type="button" class="tl-linkish" data-go-tab="houses">${esc(t('houses.goHouses'))}</button></p>${access && access.owner ? `<p class="muted small" style="margin:0 0 10px">${esc(t('houses.emailOff'))}</p>` : ''}`
           : emailOff ? `<p class="notice small" style="margin:0 0 10px">${esc(t(access && access.owner ? 'houses.emailOff' : 'houses.emailOffTeam'))}</p>` : ''}
         <div class="field"><label>${esc(t('houses.files'))}</label>
-          <div class="send-files">${sendFormats(item, job).map((f) => `<label class="check-chip"><input type="checkbox" data-send-format="${key}" value="${f}" ${st.formats.has(f) ? 'checked' : ''}> ${esc(t('fmt.' + f))}</label>`).join('')}</div>
+          <div class="send-files">${sendFormats(item, job).map((f) => `<label class="check-chip"><input type="checkbox" data-send-format="${key}" value="${f}" ${st.formats.has(f) ? 'checked' : ''}> ${esc(sendFileWords(item, job, f))}</label>`).join('')}</div>
         </div>
         ${dueAsked ? `<div class="send-grid">
           <div class="field"><label for="send-due-${key}">${esc(t('houses.due'))}</label><input type="date" id="send-due-${key}" data-send-due="${key}" value="${esc(st.due)}" min="${ymd(new Date())}" required>${custDay ? `<small class="muted send-custday" data-send-custday>${esc(t('houses.custDay', { date: day(custDay) }))}</small>` : ''}</div>
@@ -1974,7 +1974,25 @@
   }
   const planOf = (item) => item.plan || null;
   /** The item's pieces as the plan splits them (its size lines, else its copies): one piece can't be split (#118). */
-  const planPieces = (item) => (item.merge ? 1 : item.planSuggest && item.planSuggest.parts && item.planSuggest.parts[0] ? item.planSuggest.parts[0].lines.reduce((n, l) => n + (Number(l.qty) || 0), 0) : 2);
+  const planPieces = (item) => (item.planSuggest && item.planSuggest.parts && item.planSuggest.parts[0] ? item.planSuggest.parts[0].lines.reduce((n, l) => n + (Number(l.qty) || 0), 0) : 2);
+  /** A file to send, as the form names it: a part of a split names list gets its own names only (#119). */
+  function sendFileWords(item, job, f) {
+    const pt = job && item.plan && /^merge-/.test(f) ? item.plan.parts.find((x) => x.id === job.part) : null;
+    return pt && pt.rows ? t('fmt.partNames', { names: t('plan.namesOnly', { from: POD.num(pt.rows.from + 1), to: POD.num(pt.rows.to) }), file: t('fmt.' + f).replace(/^(All names|كل الأسماء) · /, '') }) : t('fmt.' + f);
+  }
+  /** A part's quantity: packs as «٣ باكوهات (٣٠٠ نسخة)» like «عند المطابع والورش» (#118), else «٣ قطع». */
+  const partQty = (pt) => (pt && pt.packText ? tr(pt.packText) : POD.plural('gather.pieces', pt ? pt.pieces : 0));
+  /**
+   * A names list split into parts (#119): the part's names, in the list's order: «الأسماء ١–٣: أحمد سمير، منى علي، سارة
+   * حسن» (the first 6, then «…»); just the numbers when the names aren't here (a list over 200).
+   */
+  function partNames(item, rows) {
+    if (!rows) return '';
+    const all = Array.isArray(item.mergeNames) ? item.mergeNames : [];
+    const list = all.length >= rows.to ? all.slice(rows.from, rows.to).filter(Boolean) : [];
+    const shown = list.slice(0, 6).join(POD.lang === 'ar' ? '، ' : ', ') + (list.length > 6 ? '…' : '');
+    return t(shown ? 'plan.names' : 'plan.namesOnly', { from: POD.num(rows.from + 1), to: POD.num(rows.to), list: shown });
+  }
   /** One box of the grid: where the job is, and what to do with it. */
   function planCell(item, job, plan) {
     const h = job.house;
@@ -2008,7 +2026,7 @@
     // (#123 3.1 / #118: the box says its part and step, for a phone where the grid stacks.)
     const pt = plan.parts.find((x) => x.id === job.part);
     const sn = plan.steps.findIndex((x) => x.id === job.step) + 1;
-    const tag = `<small class="plan-cell-tag">${esc([plan.steps.length > 1 ? t('plan.stepShort', { n: POD.num(sn) }) : '', plan.parts.length > 1 ? t('plan.part', { p: partLetter(job.part), n: POD.plural('gather.pieces', pt ? pt.pieces : 0) }) : ''].filter(Boolean).join(SEP()))}</small>`;
+    const tag = `<small class="plan-cell-tag">${esc([plan.steps.length > 1 ? t('plan.stepShort', { n: POD.num(sn) }) : '', plan.parts.length > 1 ? t('plan.part', { p: partLetter(job.part), n: partQty(pt) }) : ''].filter(Boolean).join(SEP()))}</small>`;
     return `<div class="plan-cell${cls}" data-plan-job="${esc(job.id)}">${plan.parts.length > 1 || plan.steps.length > 1 ? tag : ''}<b>${where ? `<bdi>${esc(where)}</bdi>` : esc(t('plan.nowhere'))}</b><div class="plan-state">${state}</div>${redo}${acts ? `<div class="plan-acts">${acts}</div>` : ''}</div>`;
   }
   function planCard(item) {
@@ -2026,7 +2044,7 @@
     }
     const doneN = plan.jobs.filter((j) => j.done).length;
     const started = plan.jobs.some((j) => j.done || j.house || (j.trips || []).length || (j.redos || []).length);
-    const head = plan.parts.map((pt) => `<div class="plan-h"><b>${esc(t('plan.part', { p: partLetter(pt.id), n: POD.plural('gather.pieces', pt.pieces) }))}</b>${pt.show.some((l) => l.color || l.size) ? `<small>${esc(pt.show.map((l) => `${[l.color && tr(l.color.name), l.size && tr(l.size.label)].filter(Boolean).join(SEP())} ×${POD.num(l.qty)}`).join(POD.lang === 'ar' ? '؛ ' : '; '))}</small>` : ''}</div>`).join('');
+    const head = plan.parts.map((pt) => `<div class="plan-h"><b>${esc(t('plan.part', { p: partLetter(pt.id), n: partQty(pt) }))}</b>${pt.show.some((l) => l.color || l.size) ? `<small>${esc(pt.show.map((l) => `${[l.color && tr(l.color.name), l.size && tr(l.size.label)].filter(Boolean).join(SEP())} ×${POD.num(l.qty)}`).join(POD.lang === 'ar' ? '؛ ' : '; '))}</small>` : ''}${pt.rows ? `<small class="plan-names" data-plan-names="${esc(pt.id)}">${esc(partNames(item, pt.rows))}</small>` : ''}</div>`).join('');
     const rows = plan.steps.map((st, i) => `<div class="plan-step"><b>${esc(t('plan.step', { n: POD.num(i + 1), name: stepWord(st.process) }))}</b><small>${esc(st.sides.map((sid) => tr(((item.sides || []).find((x) => x.id === sid) || {}).name || sid)).join(SEP()))}</small></div>${plan.parts.map((pt) => planCell(item, plan.jobs.find((j) => j.id === `${st.id}:${pt.id}`), plan)).join('')}`).join('');
     // The send forms opened from the boxes, under the grid, each named.
     const forms = plan.jobs.filter((j) => sendOpen.has(sendKey(item, j))).map((j) => {
@@ -2064,6 +2082,16 @@
     const sides = item.sides || [];
     const num = (v) => { const n = Number(POD.latinDigits(String(v || '').trim() || '0')); return Number.isInteger(n) && n >= 0 ? n : NaN; };
     const sums = () => lines.map((l, k) => st.parts.reduce((n, pt) => n + (Number.isFinite(pt[k]) ? pt[k] : NaN), 0));
+    // (A names list: which names each part takes, in order, as the numbers are typed. #119.)
+    const namesPreview = () => {
+      let from = 0;
+      return [esc(t('plan.namesNote')), ...st.parts.map((pt, j) => {
+        const n = pt.reduce((m, v) => m + (Number.isFinite(v) ? v : 0), 0);
+        const rows = { from, to: from + n };
+        from += n;
+        return n > 0 ? `<b>${esc(t('plan.partShort', { p: partLetter('ABCDEFGHIJ'[j]) }))}:</b> ${esc(partNames(item, rows))}` : '';
+      })].filter(Boolean).join('<br>');
+    };
     const draw = () => {
       const tot = sums();
       dlg.innerHTML = `<h2 id="plan-dlg-h">${esc(t('plan.editTitle'))}</h2>
@@ -2075,7 +2103,8 @@
         <fieldset class="plan-ed-parts"><legend>${esc(t('plan.parts'))}</legend>
           <div class="plan-ed-table" role="table" style="--n:${st.parts.length}"><div class="plan-ed-row head" role="row"><span role="columnheader">${esc(t('plan.line'))}</span><span role="columnheader">${esc(t('plan.all'))}</span>${st.parts.map((_, j) => `<span role="columnheader">${esc(t('plan.partShort', { p: partLetter('ABCDEFGHIJ'[j]) }))}${st.parts.length > 1 ? ` <button type="button" class="link-btn" data-pe-rmpart="${j}" aria-label="${esc(t('plan.remove'))}">✕</button>` : ''}</span>`).join('')}</div>
           ${lines.map((l, k) => `<div class="plan-ed-row" role="row"><span role="cell">${esc(qtyLineWords(item, l.key))}</span><span role="cell">${esc(POD.num(l.all))}</span>${st.parts.map((pt, j) => `<span role="cell"><input type="text" inputmode="numeric" dir="ltr" data-pe-qty="${j}:${k}" value="${Number.isFinite(pt[k]) ? pt[k] : ''}" aria-label="${esc(`${t('plan.partShort', { p: partLetter('ABCDEFGHIJ'[j]) })}، ${qtyLineWords(item, l.key)}`)}"></span>`).join('')}<b role="cell" class="${tot[k] === l.all ? 'ok' : 'bad'}" data-pe-sum="${k}">${Number.isFinite(tot[k]) ? esc(POD.num(tot[k])) : '?'}</b></div>`).join('')}</div>
-          ${item.merge || lines.reduce((n, l) => n + l.all, 0) < 2 ? '' : `<div class="row"><button type="button" class="btn btn-sm" data-pe-addpart${st.parts.length >= 10 ? ` disabled title="${esc(t('plan.maxParts'))}"` : ''}>＋ ${esc(t('plan.addPart'))}</button>${st.parts.length >= 10 ? `<span class="muted small">${esc(t('plan.maxParts'))}</span>` : ''}<button type="button" class="btn btn-sm" data-pe-half>${esc(t('plan.half'))}</button></div>`}</fieldset>
+          ${item.merge && st.parts.length > 1 ? `<p class="muted small plan-ed-names" data-pe-names>${namesPreview()}</p>` : ''}
+          ${lines.reduce((n, l) => n + l.all, 0) < 2 ? '' : `<div class="row"><button type="button" class="btn btn-sm" data-pe-addpart${st.parts.length >= 10 ? ` disabled title="${esc(t('plan.maxParts'))}"` : ''}>＋ ${esc(t('plan.addPart'))}</button>${st.parts.length >= 10 ? `<span class="muted small">${esc(t('plan.maxParts'))}</span>` : ''}<button type="button" class="btn btn-sm" data-pe-half>${esc(t('plan.half'))}</button></div>`}</fieldset>
         <p class="na-note bad" data-pe-msg role="alert" hidden></p>
         <div class="row ask-btns"><button type="button" class="btn" data-pe-cancel>${esc(t('staff.cancel'))}</button><button type="button" class="btn btn-primary" data-pe-save>${esc(t('plan.save'))}</button></div>`;
     };
@@ -2100,6 +2129,8 @@
       const tot = sums()[k];
       const b = dlg.querySelector(`[data-pe-sum="${k}"]`);
       if (b) { b.textContent = Number.isFinite(tot) ? POD.num(tot) : '?'; b.className = tot === lines[k].all ? 'ok' : 'bad'; }
+      const names = dlg.querySelector('[data-pe-names]');
+      if (names) names.innerHTML = namesPreview();
     });
     dlg.addEventListener('click', async (e) => {
       const b = e.target.closest('button');

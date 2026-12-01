@@ -574,6 +574,8 @@ window.POD_STRINGS = {
   'fmt.merge-zip': ['One PDF per name (ZIP)', 'PDF لكل اسم (ZIP)'],
   'fmt.merge-names-zip': ['Names only (ZIP of PNGs, to print over a plain base)', 'الأسماء بس (ZIP صور PNG، للطباعة فوق تصميم ثابت)'],
   'fmt.merge-csv': ['Name list (CSV)', 'قائمة الأسماء (CSV)'],
+  // (One part of a split names list: its own names only, #119.)
+  'fmt.partNames': ['{names} only · {file}', '{names} بس · {file}'],
   'admin.mergeCopies': ['Copies', 'النسخ'],
   'admin.mergeSpec': ['{n} copies, each with its own name (list: {cols})', '{n} نسخة، كل نسخة باسمها (القائمة: {cols})'],
   'admin.bookletFiles': ['Booklet · {n} pages designed', 'كتيب · الصفحات المتصممة: {n}'],
@@ -1811,6 +1813,10 @@ window.POD_STRINGS = {
   'plan.sentWhole': ['Sent as a whole: it can be split once it is back.', 'اتبعتت كاملة: تتقسم بعد ما ترجع.'],
   'plan.part': ['Part {p}: {n}', 'دفعة {p}: {n}'],
   'plan.partShort': ['Part {p}', 'دفعة {p}'],
+  // A names list split into parts (#119, Management 1 Dec): each part its own names, in order.
+  'plan.names': ['Names {from}–{to}: {list}', 'الأسماء {from}–{to}: {list}'],
+  'plan.namesOnly': ['Names {from}–{to}', 'الأسماء {from}–{to}'],
+  'plan.namesNote': ['The names are split in order: part A takes the first ones, part B the next.', 'الأسماء بتتقسم بالترتيب: دفعة أ تاخد أولها، ودفعة ب اللي بعدها.'],
   'plan.step': ['Step {n}: {name}', 'المرحلة {n}: {name}'],
   'plan.sent': ['Sent, not confirmed yet', 'اتبعتت، مستنية تأكيدهم'],
   'plan.back': ['Back: check it', 'رجعت: افحصها'],

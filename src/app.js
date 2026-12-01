@@ -806,18 +806,28 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const store = new Store(dataDir);
   // What customers pay for delivery: the owner's saved prices, read afresh each time (QA #16).
   setDeliveryProvider(() => store.db.deliveryPrices || null);
-  // (A names list: the list's names in order, short, for the plan's parts on the dashboard: «١ أحمد سمير». #119.)
+  // (A names list: its names in order, short, for the work plan on the dashboard: which names each part takes. #119.
+  // Read once per design; an ordered design's list doesn't change, and a corrected file is a new version.)
+  const mergeNamesCache = new Map();
   const mergeNames = (item) => {
-    if (!item.merge || !item.plan) return null;
-    let list;
-    try { list = JSON.parse(fs.readFileSync(store.designFile(item.designId, 'merge.json'), 'utf8')); } catch (e) { return null; }
-    const vc = item.merge.variantCols || {};
-    return (list.rows || []).slice(0, 1000).map((r) => (r || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' ').slice(0, 60));
+    const d = store.getDesign(item.designId);
+    const key = `${item.designId}:${(d && d.version) || 1}`;
+    if (!mergeNamesCache.has(key)) {
+      let names = null;
+      try {
+        const list = JSON.parse(fs.readFileSync(store.designFile(item.designId, 'merge.json'), 'utf8'));
+        const vc = (d && d.merge && d.merge.variantCols) || item.merge.variantCols || {};
+        names = (list.rows || []).slice(0, 200).map((r) => (r || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' ').slice(0, 60));
+      } catch (e) { /* no list saved */ }
+      if (mergeNamesCache.size > 500) mergeNamesCache.clear();
+      mergeNamesCache.set(key, names);
+    }
+    return mergeNamesCache.get(key);
   };
   const adminItem = (order, item, index) => {
     const base = { ...adminItemBase(order, item, index), ...printHints(item, store) };
-    const names = base.plan && base.plan.parts.some((p) => p.rows) ? mergeNames(item) : null;
-    return names ? { ...base, plan: { ...base.plan, parts: base.plan.parts.map((p) => (p.rows ? { ...p, names: names.slice(p.rows.from, p.rows.to) } : p)) } } : base;
+    const names = item.merge && item.status !== 'shipped' && !(item.plan && plans.allDone(item.plan)) ? mergeNames(item) : null;
+    return names ? { ...base, mergeNames: names } : base;
   };
   const app = express();
   // The dashboard's lists (QA #34): compressed, and the 15-second refresh of an unchanged list answered "the same as
