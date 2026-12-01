@@ -7,7 +7,7 @@ the unpaid-order reminder email text (#61). No page errors, nothing sideways.
 
 Confirmed: #134 (all four points), #135.
 
-Top fixes (not sent; waiting for the owner):
+Top fixes (1 and 2 approved by the owner 1 Dec ~21:00 Cairo, sent as https://github.com/smah1064/test/issues/150; 3 not sent):
 1. HIGH: a product code written into Arabic text shows backwards (1001-02-02 → 02-02-1001): the printer's WhatsApp
    message (`dispatch.js` jobLines, «*الكود:* …», also the plain-text copy), the accountant's Arabic file
    (`accounting.js` reportCsv «name [code]»), the search's «شوف كل الطلبات لـ«…»» link. Cause: digits after Arabic letters

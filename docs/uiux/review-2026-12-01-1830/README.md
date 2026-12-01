@@ -15,7 +15,7 @@ table, one print line per side, the order page's per-colour size lists, the invo
 Still open from the afternoon (waiting for the owner): codes backwards in Arabic texts (dispatch.js jobLines unchanged at
 20730cf), and «شوف كل الطلبات» for a code opening an empty list.
 
-New:
+New (approved by the owner 1 Dec ~21:00 Cairo; sent with the afternoon points 1 and 2 as https://github.com/smah1064/test/issues/150):
 1. LOW–MEDIUM: on the job card the codes sit in a separate block («الكود: 1001-01-05 1001-01-04 …», 10 codes, 5 rows on a
    phone), not next to their colour and size; the colour × size table has no codes. Proposed: each size chip carries its code
    under it, and the block goes. Picture: `review-1dec-evening.webp`.
