@@ -1013,7 +1013,8 @@ test('printing houses: per-product default, send by email or WhatsApp with signe
     const d = await makeDesign({ sides: { front: SIDE, back: SIDE } });
     const order = await (await post('/api/orders', { customer: CUSTOMER, designIds: [d.id] })).json();
     const itemId = order.items[0].id;
-    const send = (body, lang = 'en') => admin(`/api/admin/items/${itemId}/send`, { method: 'POST', headers: { 'x-lang': lang }, body: JSON.stringify(body) });
+    // (A job still to be made goes with the day agreed with the printer: today here. #123.)
+    const send = (body, lang = 'en') => admin(`/api/admin/items/${itemId}/send`, { method: 'POST', headers: { 'x-lang': lang }, body: JSON.stringify({ due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), ...body }) });
 
     // Email without Brevo set up: a clear message.
     r = await send({ houseId: tees.id, channel: 'email', formats: ['pdf', 'preview-pdf'] });

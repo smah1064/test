@@ -111,7 +111,7 @@ const arabic = (s) => String(s).replace(/\d/g, (d) => String.fromCharCode(0x0660
 const sorted = (o) => Object.keys(o).sort();
 
 // The orders' counts (people with orders.view), and the parts each further permission adds.
-const ORDER_COUNTS = ['late', 'fresh', 'ready', 'waitingCustomer', 'toMake', 'printing', 'houseBack', 'houseLate', 'waitingItem', 'shippedToday', 'last24', 'shelves', 'problemsNew', 'problemsOpen', 'problemsLate'];
+const ORDER_COUNTS = ['late', 'fresh', 'ready', 'waitingCustomer', 'toMake', 'printing', 'houseBack', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'waitingItem', 'shippedToday', 'last24', 'shelves', 'problemsNew', 'problemsOpen', 'problemsLate'];
 const ROW = ['id', 'number', 'createdAt', 'name', 'phone', 'stage', 'late', 'pay', 'items'];
 
 test('Today: each role gets only what its screens open', async () => {

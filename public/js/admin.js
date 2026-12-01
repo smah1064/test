@@ -1063,9 +1063,14 @@
     const def = (housesData.effective || {})[item.productId];
     const ch = (key, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${key}" value="${key}" data-send-channel="${key}" ${st.channel === key ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(key === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(key === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
     const emailOff = st.channel === 'email' && !housesData.email;
+    // (#123 2.3: email not set up and no WhatsApp number for this place: the way out is its number, not Hostinger.)
+    const noWay = emailOff && !(house && house.whatsapp);
     // A job still to be made goes with the day agreed with the house (typed each time, never filled in by itself:
     // Management, 30 Nov); a finished one sent again for its files doesn't go to «عند المطابع والورش».
     const dueAsked = !['printed', 'shipped'].includes(item.status);
+    // (#123 1.1: the customer's day beside it, and a warning when the agreed day is after it.)
+    const custDay = ((deliveryOf(item) || {}).by || '').slice(0, 10);
+    const tooLate = Boolean(dueAsked && st.due && custDay && st.due > custDay);
     return `
       <div class="send-panel" data-send-panel="${key}">
         <div class="send-grid">
@@ -1074,18 +1079,22 @@
           </div>
           <div class="field"><label>${esc(t('houses.via'))}</label><div class="chip-row">${ch('email', Boolean(house && house.email))}${ch('whatsapp', Boolean(house && house.whatsapp))}</div></div>
         </div>
-        ${emailOff ? `<p class="notice small" style="margin:0 0 10px">${esc(t(access && access.owner ? 'houses.emailOff' : 'houses.emailOffTeam'))}</p>` : ''}
+        ${noWay ? `<p class="notice small" style="margin:0 0 10px" data-send-noway>${esc(t('houses.addWhatsApp'))} <button type="button" class="tl-linkish" data-go-tab="houses">${esc(t('houses.goHouses'))}</button></p>${access && access.owner ? `<p class="muted small" style="margin:0 0 10px">${esc(t('houses.emailOff'))}</p>` : ''}`
+          : emailOff ? `<p class="notice small" style="margin:0 0 10px">${esc(t(access && access.owner ? 'houses.emailOff' : 'houses.emailOffTeam'))}</p>` : ''}
         <div class="field"><label>${esc(t('houses.files'))}</label>
           <div class="send-files">${sendFormats(item, job).map((f) => `<label class="check-chip"><input type="checkbox" data-send-format="${key}" value="${f}" ${st.formats.has(f) ? 'checked' : ''}> ${esc(t('fmt.' + f))}</label>`).join('')}</div>
         </div>
         ${dueAsked ? `<div class="send-grid">
-          <div class="field"><label for="send-due-${key}">${esc(t('houses.due'))}</label><input type="date" id="send-due-${key}" data-send-due="${key}" value="${esc(st.due)}" min="${ymd(new Date())}" required></div>
+          <div class="field"><label for="send-due-${key}">${esc(t('houses.due'))}</label><input type="date" id="send-due-${key}" data-send-due="${key}" value="${esc(st.due)}" min="${ymd(new Date())}" required>${custDay ? `<small class="muted send-custday" data-send-custday>${esc(t('houses.custDay', { date: day(custDay) }))}</small>` : ''}</div>
           <div class="field"><label class="check-chip send-sample"><input type="checkbox" data-send-sample="${key}" ${st.needsSample ? 'checked' : ''}> ${esc(t('houses.needsSample'))}</label></div>
         </div>` : ''}
         <div class="field"><label>${esc(t('houses.note'))}</label><textarea rows="2" maxlength="500" dir="auto" data-send-note="${key}">${esc(st.note)}</textarea></div>
-        ${dueAsked && !st.due ? `<p class="muted small" style="margin:0 0 8px" data-send-due-hint>${esc(t('houses.dueNeeded'))}</p>` : ''}
+        ${job && item.plan && (item.plan.steps.find((x) => x.id === job.step) || {}).process === 'embroidery' && !sendFormats(item, job).some((f) => f === 'dst' || f === 'stitches') ? `<p class="notice warn small" style="margin:0 0 8px" data-send-nostitch>${esc(t('plan.noStitchFile'))}</p>` : ''}
+        ${dueAsked && !st.due ? `<p class="muted small" style="margin:0 0 8px" data-send-due-hint>${esc(t(st.duePast ? 'houses.duePast' : 'houses.dueNeeded'))}</p>` : ''}
+        ${tooLate ? `<p class="notice warn small" style="margin:0 0 8px" data-send-too-late>${esc(t('houses.afterCustomer', { date: day(custDay) }))}</p>` : ''}
         <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
-          <button class="btn btn-primary shrink" type="button" data-send-go="${key}" ${st.busy || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : 'houses.sendNow'))}</button>
+          ${st.sent ? `<span class="pill ok" data-send-done>${esc(t('houses.sentDone'))}</span><button class="btn btn-sm" type="button" data-send-again="${key}">${esc(t('houses.sendAgain'))}</button>`
+            : `<button class="btn btn-primary shrink" type="button" data-send-go="${key}" ${st.busy || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : 'houses.sendNow'))}</button>`}
           <span class="small send-msg">${st.msg || ''}</span>
         </div>
       </div>`;
@@ -1105,6 +1114,19 @@
       if (!inCard) openPanel('job', id.split('~')[0], tog);
       else rerenderQueue();
       if (sendOpen.has(id)) { const f = document.querySelector(`#na-panel [data-send-panel="${CSS.escape(id)}"], #na-panel .send-panel`); if (f) f.scrollIntoView({ block: 'nearest' }); }
+      return;
+    }
+    // «ابعت تاني»: asked first, then the form is ready to send again (a corrected file, another place).
+    const again = e.target.closest('[data-send-again]');
+    if (again) {
+      const ast = sendState[again.dataset.sendAgain];
+      if (!ast) return;
+      const ok = await askForm({ title: t('houses.sendAgainAsk'), ok: t('houses.sendAgain'), fields: [] }).catch(() => null);
+      if (!ok) return;
+      ast.sent = false;
+      ast.msg = '';
+      rerenderQueue();
+      if (panel.kind === 'job') drawPanel(true);
       return;
     }
     const btn = e.target.closest('[data-send-go]');
@@ -1127,6 +1149,8 @@
       item.sends = r.item.sends;
       item.house = r.item.house;
       item.plan = r.item.plan;
+      // (#123 2.1: sent, the form says so and «إرسال» is gone: a second press sent it again.)
+      st.sent = true;
       const house = findHouse(st.houseId);
       if (r.whatsappUrl) {
         if (win) { win.opener = null; win.location.href = r.whatsappUrl; }
@@ -1148,7 +1172,13 @@
     const id = el.dataset.sendHouse || el.dataset.sendChannel || el.dataset.sendFormat || el.dataset.sendDue || el.dataset.sendSample;
     if (!id || !sendState[id]) return;
     const st = sendState[id];
-    if (el.dataset.sendDue) st.due = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : '';
+    if (el.dataset.sendDue) {
+      // (#123 2.2: a typed past day is refused here too, not taken and «متأخر» at once.)
+      const v = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : '';
+      // (An empty box after a refused day keeps saying why: the box is drawn again empty and its change comes again.)
+      if (v) st.duePast = v < ymd(new Date());
+      st.due = v && !st.duePast ? v : '';
+    }
     else if (el.dataset.sendSample) st.needsSample = el.checked;
     else if (el.dataset.sendHouse) {
       st.houseId = el.value;
@@ -1702,7 +1732,10 @@
   let qFilter = 'all';
   /** Which parts of the screen each filter shows (data-q-part in admin.html). */
   const Q_PARTS = { all: null, late: ['printing', 'print', 'ship'], pay: ['pay'], print: ['print'], printing: ['printing'], ship: ['ship'], waitItem: ['ship'] };
-  const isLateItem = (i, today) => { const d = deliveryOf(i); return Boolean(d && d.by && String(d.by).slice(0, 10) < today); };
+  // Late: past the customer's day, or (#123 4.1 / #114) out at a printer or workshop past the day agreed with it and not
+  // ready yet, as its own row and «عند المطابع والورش» say.
+  const lateAtHouse = (i, today) => [i.house, ...((i.plan && i.plan.jobs) || []).map((j) => j.house)].some((h) => h && h.state === 'away' && h.step !== 'ready' && h.due && h.due < today);
+  const isLateItem = (i, today) => { const d = deliveryOf(i); return Boolean(d && d.by && String(d.by).slice(0, 10) < today) || lateAtHouse(i, today); };
   const isLateOrder = (g, today) => Boolean(g.delivery && g.delivery.by && String(g.delivery.by).slice(0, 10) < today);
   function renderQueue(q) {
     // What needs the shop now (admin review A5, QA #43): each a button, in place of four print counts.
@@ -1916,6 +1949,16 @@
   // from its box (its own place, agreed day, sample, cost), back, checked «سليمة ✓» or «فيها مشكلة» (sent again). The item
   // is finished when every box is checked. Saved on the server (PUT …/plan) before anything is sent.
   const STEP_KEYS = ['dtf', 'dtg', 'sublimation', 'embroidery', 'uv', 'paper', 'canvas', 'textile', 'engrave', 'lasercut', 'cnc', 'photo', 'book'];
+  // (#123 3.2: the methods that fit the item, not all 13 for a mug: its own, and the others of its kind of product.)
+  const STEP_FAMILIES = [['dtf', 'dtg', 'embroidery', 'textile'], ['sublimation', 'uv'], ['engrave', 'lasercut', 'cnc', 'uv'], ['paper', 'photo', 'canvas', 'book']];
+  function stepKeysFor(item, keep = []) {
+    const own = [...new Set([item.process, ...(item.sides || []).map((sd) => sd.process), item.method === 'embroidery' ? 'embroidery' : null].filter(Boolean).map((p) => String(p).toLowerCase()))];
+    const cloth = own.some((p) => ['dtf', 'dtg', 'textile', 'embroidery'].includes(p));
+    const fam = STEP_FAMILIES.filter((f) => own.some((p) => f.includes(p)) && (cloth || !f.includes('embroidery'))).flat();
+    const ok = new Set([...own, ...fam, ...keep]);
+    const list = STEP_KEYS.filter((k) => ok.has(k));
+    return list.length ? list : STEP_KEYS;
+  }
   const stepWord = (process) => t(`fin.hp.m.${process}`);
   const partLetter = (id) => (POD.lang === 'ar' ? 'أبجدهوزحطي'['ABCDEFGHIJ'.indexOf(id)] || id : id);
   /** A quantity line's words: colour and size (or «الكمية» for an item without sizes). */
@@ -1925,6 +1968,8 @@
     return w || [item.color && tr(item.color.name), item.size && tr(item.size.label)].filter(Boolean).join(SEP()) || t('plan.qty');
   }
   const planOf = (item) => item.plan || null;
+  /** The item's pieces as the plan splits them (its size lines, else its copies): one piece can't be split (#118). */
+  const planPieces = (item) => (item.merge ? 1 : item.planSuggest && item.planSuggest.parts && item.planSuggest.parts[0] ? item.planSuggest.parts[0].lines.reduce((n, l) => n + (Number(l.qty) || 0), 0) : 2);
   /** One box of the grid: where the job is, and what to do with it. */
   function planCell(item, job, plan) {
     const h = job.house;
@@ -1948,14 +1993,18 @@
     } else if (job.canSend) {
       state = `<span class="pill plan-next">${esc(t('plan.ready'))}</span>`;
       cls = ' next';
-      if (mine) acts = `<button type="button" class="btn btn-sm btn-primary" data-send-toggle="${esc(key)}" aria-expanded="${sendOpen.has(key)}">📤 ${esc(t('plan.send'))}</button>`;
+      if (mine) acts = `<button type="button" class="btn btn-sm btn-primary" data-send-toggle="${esc(key)}" aria-expanded="${sendOpen.has(key)}">📤 ${esc(plan.parts.length > 1 ? t('plan.sendPart', { p: partLetter(job.part) }) : t('plan.send'))}</button>`;
     } else {
       const n = plan.steps.findIndex((x) => x.id === job.step);
       state = `<span class="pill">${esc(t('plan.waitStep', { n: POD.num(n) }))}</span>`;
       cls = ' wait';
     }
     const redo = !job.done && !h && (job.redos || []).length ? `<div class="muted small">${esc(t('plan.redoneFor', { why: job.redos[job.redos.length - 1].reason }))}</div>` : '';
-    return `<div class="plan-cell${cls}" data-plan-job="${esc(job.id)}"><b>${where ? `<bdi>${esc(where)}</bdi>` : esc(t('plan.nowhere'))}</b><div class="plan-state">${state}</div>${redo}${acts ? `<div class="plan-acts">${acts}</div>` : ''}</div>`;
+    // (#123 3.1 / #118: the box says its part and step, for a phone where the grid stacks.)
+    const pt = plan.parts.find((x) => x.id === job.part);
+    const sn = plan.steps.findIndex((x) => x.id === job.step) + 1;
+    const tag = `<small class="plan-cell-tag">${esc([plan.steps.length > 1 ? t('plan.stepShort', { n: POD.num(sn) }) : '', plan.parts.length > 1 ? t('plan.part', { p: partLetter(job.part), n: POD.plural('gather.pieces', pt ? pt.pieces : 0) }) : ''].filter(Boolean).join(SEP()))}</small>`;
+    return `<div class="plan-cell${cls}" data-plan-job="${esc(job.id)}">${plan.parts.length > 1 || plan.steps.length > 1 ? tag : ''}<b>${where ? `<bdi>${esc(where)}</bdi>` : esc(t('plan.nowhere'))}</b><div class="plan-state">${state}</div>${redo}${acts ? `<div class="plan-acts">${acts}</div>` : ''}</div>`;
   }
   function planCard(item) {
     const plan = planOf(item);
@@ -1967,12 +2016,12 @@
       const two = sug && sug.steps.length > 1;
       return `<section class="na-card plan-card" data-plan="${id}"><h3>${esc(t('plan.title'))}</h3>
         <p class="muted small">${esc(item.house ? t('plan.sentWhole') : two ? t('plan.suggestTwo', { a: stepWord(sug.steps[0].process), b: stepWord(sug.steps[1].process) }) : t('plan.whole'))}</p>
-        ${item.house ? '' : `<div class="row plan-start">${two ? `<button type="button" class="btn btn-primary" data-plan-use="${id}">${esc(t('plan.useSuggest'))}</button>` : ''}<button type="button" class="btn" data-plan-edit="${id}" data-plan-mode="split">✂ ${esc(t('plan.split'))}</button><button type="button" class="btn" data-plan-edit="${id}" data-plan-mode="step">＋ ${esc(t('plan.addStep'))}</button></div>`}
+        ${item.house ? '' : `<div class="row plan-start">${two ? `<button type="button" class="btn btn-primary" data-plan-use="${id}">${esc(t('plan.useSuggest'))}</button>` : ''}${planPieces(item) > 1 ? `<button type="button" class="btn" data-plan-edit="${id}" data-plan-mode="split">✂ ${esc(t('plan.split'))}</button>` : ''}<button type="button" class="btn" data-plan-edit="${id}" data-plan-mode="step">＋ ${esc(t('plan.addStep'))}</button></div>`}
       </section>`;
     }
     const doneN = plan.jobs.filter((j) => j.done).length;
     const started = plan.jobs.some((j) => j.done || j.house || (j.trips || []).length || (j.redos || []).length);
-    const head = plan.parts.map((pt) => `<div class="plan-h"><b>${esc(t('plan.part', { p: partLetter(pt.id), n: POD.plural('gather.pieces', pt.pieces) }))}</b><small>${esc(pt.show.map((l) => `${[l.color && tr(l.color.name), l.size && tr(l.size.label)].filter(Boolean).join(SEP())} ×${POD.num(l.qty)}`).join(POD.lang === 'ar' ? '؛ ' : '; '))}</small></div>`).join('');
+    const head = plan.parts.map((pt) => `<div class="plan-h"><b>${esc(t('plan.part', { p: partLetter(pt.id), n: POD.plural('gather.pieces', pt.pieces) }))}</b>${pt.show.some((l) => l.color || l.size) ? `<small>${esc(pt.show.map((l) => `${[l.color && tr(l.color.name), l.size && tr(l.size.label)].filter(Boolean).join(SEP())} ×${POD.num(l.qty)}`).join(POD.lang === 'ar' ? '؛ ' : '; '))}</small>` : ''}</div>`).join('');
     const rows = plan.steps.map((st, i) => `<div class="plan-step"><b>${esc(t('plan.step', { n: POD.num(i + 1), name: stepWord(st.process) }))}</b><small>${esc(st.sides.map((sid) => tr(((item.sides || []).find((x) => x.id === sid) || {}).name || sid)).join(SEP()))}</small></div>${plan.parts.map((pt) => planCell(item, plan.jobs.find((j) => j.id === `${st.id}:${pt.id}`), plan)).join('')}`).join('');
     // The send forms opened from the boxes, under the grid, each named.
     const forms = plan.jobs.filter((j) => sendOpen.has(sendKey(item, j))).map((j) => {
@@ -2014,14 +2063,14 @@
       const tot = sums();
       dlg.innerHTML = `<h2 id="plan-dlg-h">${esc(t('plan.editTitle'))}</h2>
         <fieldset class="plan-ed-steps"><legend>${esc(t('plan.steps'))}</legend>${st.steps.map((x, i) => `<div class="plan-ed-step" data-i="${i}"><b>${esc(POD.num(i + 1))}.</b>
-          <label><span class="sr-only">${esc(t('plan.method'))}</span><select data-pe-proc="${i}">${STEP_KEYS.map((k) => `<option value="${k}"${x.process === k ? ' selected' : ''}>${esc(stepWord(k))}</option>`).join('')}</select></label>
+          <label><span class="sr-only">${esc(t('plan.method'))}</span><select data-pe-proc="${i}">${stepKeysFor(item, [x.process]).map((k) => `<option value="${k}"${x.process === k ? ' selected' : ''}>${esc(stepWord(k))}</option>`).join('')}</select></label>
           <span class="plan-ed-sides">${esc(t('plan.on'))} ${sides.map((sd) => `<label class="check-chip"><input type="checkbox" data-pe-side="${i}" value="${esc(sd.id)}"${x.sides.includes(sd.id) ? ' checked' : ''}> ${esc(tr(sd.name))}</label>`).join('')}</span>
           ${st.steps.length > 1 ? `<button type="button" class="btn btn-sm" data-pe-rmstep="${i}" aria-label="${esc(t('plan.remove'))}">✕</button>` : ''}</div>`).join('')}
           <button type="button" class="btn btn-sm" data-pe-addstep>＋ ${esc(t('plan.addStep'))}</button></fieldset>
         <fieldset class="plan-ed-parts"><legend>${esc(t('plan.parts'))}</legend>
           <div class="plan-ed-table" role="table" style="--n:${st.parts.length}"><div class="plan-ed-row head" role="row"><span role="columnheader">${esc(t('plan.line'))}</span><span role="columnheader">${esc(t('plan.all'))}</span>${st.parts.map((_, j) => `<span role="columnheader">${esc(t('plan.partShort', { p: partLetter('ABCDEFGHIJ'[j]) }))}${st.parts.length > 1 ? ` <button type="button" class="link-btn" data-pe-rmpart="${j}" aria-label="${esc(t('plan.remove'))}">✕</button>` : ''}</span>`).join('')}</div>
           ${lines.map((l, k) => `<div class="plan-ed-row" role="row"><span role="cell">${esc(qtyLineWords(item, l.key))}</span><span role="cell">${esc(POD.num(l.all))}</span>${st.parts.map((pt, j) => `<span role="cell"><input type="text" inputmode="numeric" dir="ltr" data-pe-qty="${j}:${k}" value="${Number.isFinite(pt[k]) ? pt[k] : ''}" aria-label="${esc(`${t('plan.partShort', { p: partLetter('ABCDEFGHIJ'[j]) })}، ${qtyLineWords(item, l.key)}`)}"></span>`).join('')}<b role="cell" class="${tot[k] === l.all ? 'ok' : 'bad'}" data-pe-sum="${k}">${Number.isFinite(tot[k]) ? esc(POD.num(tot[k])) : '?'}</b></div>`).join('')}</div>
-          <div class="row"><button type="button" class="btn btn-sm" data-pe-addpart>＋ ${esc(t('plan.addPart'))}</button><button type="button" class="btn btn-sm" data-pe-half>${esc(t('plan.half'))}</button></div></fieldset>
+          ${item.merge || lines.reduce((n, l) => n + l.all, 0) < 2 ? '' : `<div class="row"><button type="button" class="btn btn-sm" data-pe-addpart${st.parts.length >= 10 ? ` disabled title="${esc(t('plan.maxParts'))}"` : ''}>＋ ${esc(t('plan.addPart'))}</button>${st.parts.length >= 10 ? `<span class="muted small">${esc(t('plan.maxParts'))}</span>` : ''}<button type="button" class="btn btn-sm" data-pe-half>${esc(t('plan.half'))}</button></div>`}</fieldset>
         <p class="na-note bad" data-pe-msg role="alert" hidden></p>
         <div class="row ask-btns"><button type="button" class="btn" data-pe-cancel>${esc(t('staff.cancel'))}</button><button type="button" class="btn btn-primary" data-pe-save>${esc(t('plan.save'))}</button></div>`;
     };

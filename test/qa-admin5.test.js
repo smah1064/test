@@ -165,7 +165,7 @@ test('a printing house gets "Embroidery + DTG" for a real order with a printed f
     assert.strictEqual(item.method, 'embroidery');
     assert.deepStrictEqual(item.sides.map((s) => [s.id, s.process]), [['front', 'dtg'], ['emb', 'embroidery'], ['back', 'dtg']]);
     for (const [lang, re] of [['en', /\*Print method:\* Embroidery \+ DTG \(direct to garment\)/], ['ar', /\*طريقة الطباعة:\* تطريز \+ DTG \(طباعة مباشرة على القماش\)/]]) {
-      const sent = await post(`/api/admin/items/${item.id}/send`, { houseId: house.id, channel: 'whatsapp', formats: ['png'] }, { ...H, 'x-lang': lang });
+      const sent = await post(`/api/admin/items/${item.id}/send`, { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['png'] }, { ...H, 'x-lang': lang });
       assert.strictEqual(sent.status, 200, await sent.clone().text());
       const text = new URL((await sent.json()).whatsappUrl).searchParams.get('text');
       assert.match(text, re, lang);

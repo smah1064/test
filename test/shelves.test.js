@@ -137,7 +137,7 @@ test('a printing house: away when sent, "back" to be checked, finished or made a
   const h = await (await admin('POST', '/api/admin/houses', { name: 'Al-Nour', whatsapp: '01011112222' })).json();
   const o = await order(2);
   const it = o.items[0];
-  const sent = await admin('POST', `/api/admin/items/${it.id}/send`, { houseId: h.id, channel: 'whatsapp', formats: ['png'] });
+  const sent = await admin('POST', `/api/admin/items/${it.id}/send`, { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['png'] });
   assert.strictEqual(sent.status, 200, await sent.clone().text());
   let row = (await queue()).waiting.find((i) => i.id === it.id);
   assert.strictEqual(row.house.state, 'away');

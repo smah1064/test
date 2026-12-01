@@ -41,7 +41,8 @@ test.before(async () => {
   const day = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
   const h = await asOwner('/api/admin/houses', 'POST', { name: 'ورشة الأمل', whatsapp: '01112223355' });
   const itemId = orders[0].items[0].id;
-  await asOwner(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(-2) });
+  await asOwner(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(0) });
+  await asOwner(`/api/admin/items/${itemId}/house-plan`, 'POST', { due: day(-2) });
   await asOwner(`/api/admin/items/${itemId}/house-back`, 'POST', {});
   const made = await asOwner('/api/admin/staff', 'POST', { name: 'Karim كريم', username: 'karim', roles: ['operations'] });
   await post('/api/admin/setup', { token: new URL(made.setupLink, srv.base).searchParams.get('setup'), password: 'karim-long-password' });

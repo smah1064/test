@@ -94,7 +94,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     assert.strictEqual(await waiting.locator('[data-gather-ship]').count(), 0);
     // The second item at a printing house: away, back, checked: the order is complete.
     const h = await asOwner('/api/admin/houses', 'POST', { name: 'Al-Nour', whatsapp: '01011112222' });
-    await asOwner(`/api/admin/items/${big.items[1].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['png'] });
+    await asOwner(`/api/admin/items/${big.items[1].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['png'] });
     await page.reload();
     await page.waitForSelector('#dash:not([hidden])');
     await goTab(page, 'queue');
@@ -190,7 +190,7 @@ test('as approved (QA #68): a finished one-item order reads "One item: ready"; a
   await asOwner(`/api/admin/items/${one.items[0].id}`, 'PATCH', { status: 'printed' });
   const two = await placeOrder(2, 'House Test');
   const h = await asOwner('/api/admin/houses', 'POST', { name: 'Al-Amal', whatsapp: '01011112222' });
-  await asOwner(`/api/admin/items/${two.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['png'] });
+  await asOwner(`/api/admin/items/${two.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['png'] });
   const { ctx, page } = await signIn();
   try {
     const card = page.locator(`[data-gather="${one.id}"]`);

@@ -185,7 +185,9 @@ test('a trip is kept when the item is finished and shipped, and counted for its 
   const h = (await admin('/api/admin/houses', 'POST', { name: 'ورشة الأمل', whatsapp: '01112223355' })).json;
   const order = await mugOrder();
   const itemId = order.items[0].id;
-  assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(-2) })).status, 200);
+  // (Sent for today, then the agreed day moved back two days: a send can't take a past day, #123 2.2.)
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(0) })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-plan`, 'POST', { due: day(-2) })).status, 200);
   assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-back`, 'POST', {})).status, 200);
   for (const status of ['printed', 'shipped']) assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status })).status, 200, status);
   const today = day(0);

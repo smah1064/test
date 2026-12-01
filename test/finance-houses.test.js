@@ -62,7 +62,7 @@ test('a house\'s price list; a job sent goes on its account at that price, once;
 
   const order = await mugOrder();
   const itemId = order.items[0].id;
-  const send = () => admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'] });
+  const send = () => admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] });
   assert.strictEqual((await send()).status, 200);
   assert.strictEqual((await send()).status, 200, 'sent again (the same trip)');
   let acc = (await admin(`/api/admin/parties/h-${h.id}`)).json;
@@ -101,7 +101,7 @@ test('a house with no price for the product: the job is on its account at 0, mar
   const h = (await admin('/api/admin/houses', 'POST', { name: 'Cairo Tees', whatsapp: '01099990000' })).json;
   const order = await mugOrder();
   const itemId = order.items[0].id;
-  assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'] })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] })).status, 200);
   const acc = (await admin(`/api/admin/parties/h-${h.id}`)).json;
   assert.strictEqual(acc.jobs[0].amount, 0);
   assert.strictEqual(acc.jobs[0].priced, false);
@@ -182,7 +182,7 @@ test('a job with several sizes: each size at its own price; a cancelled order is
   assert.strictEqual((await fetch(`${base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } })).status, 200);
   const q = await (await post('/api/cart/quote', { designIds: [r.id] })).json();
   const order = await (await post('/api/orders', { customer: CUSTOMER, designIds: [r.id], expectedTotal: q.total })).json();
-  const sent = await admin(`/api/admin/items/${order.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'] });
+  const sent = await admin(`/api/admin/items/${order.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] });
   assert.strictEqual(sent.status, 200, sent.text);
   const acc = (await admin(`/api/admin/parties/h-${h.id}`)).json;
   assert.strictEqual(acc.jobs[0].amount, 2 * 50 + 3 * 80, '2 M at 50 and 3 L at 80');
@@ -191,7 +191,7 @@ test('a job with several sizes: each size at its own price; a cancelled order is
   const other = await mugOrder();
   const c = await admin(`/api/admin/orders/${other.id}/cancel`, 'POST', { reason: 'test' });
   assert.ok([200, 202].includes(c.status), c.text);
-  const no = await admin(`/api/admin/items/${other.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'] });
+  const no = await admin(`/api/admin/items/${other.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] });
   assert.strictEqual(no.status, 409);
   assert.match(no.json.error, /cancelled/);
 });
@@ -201,7 +201,7 @@ test('back from a printing house, marked done, then undone from the toast: it is
   await admin(`/api/admin/houses/${h.id}/prices`, 'PUT', { prices: [{ productId: 'mug', sizeId: null, first: 60 }] });
   const order = await mugOrder();
   const itemId = order.items[0].id;
-  assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'] })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] })).status, 200);
   assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-back`, 'POST', {})).status, 200);
   const q = async () => (await admin('/api/admin/queue')).json;
   const find = (data) => Object.values(data).flat().find((i) => i && i.id === itemId);

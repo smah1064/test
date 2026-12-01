@@ -63,6 +63,8 @@ function cleanPlan(item, body, copies) {
   const sides = (item.sides || []).map((s) => s.id);
   if (!Array.isArray(b.parts) || !b.parts.length || b.parts.length > MAX_PARTS) throw bad('planParts');
   if (!Array.isArray(b.steps) || !b.steps.length || b.steps.length > MAX_STEPS) throw bad('planSteps');
+  // (A names list split into parts sent every part the whole list (#119): not split until each part has its own names.)
+  if (item.merge && b.parts.length > 1) throw bad('planSplitNames');
   const parts = b.parts.map((p, i) => {
     const got = new Map();
     for (const l of (p && Array.isArray(p.lines) ? p.lines : [])) {

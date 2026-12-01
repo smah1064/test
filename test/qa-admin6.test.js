@@ -428,7 +428,7 @@ test('a real embroidery order: the WhatsApp message to the printing house names 
     assert.deepStrictEqual(item.emb.colors.map((c) => c.name), ['Red', 'Lime', 'Gold'], 'what the admin lists');
     const want = { en: '*Thread colours, in sewing order:* 1. Red #d01c1f → 2. Lime #9ccc3a → 3. Gold #c9a227', ar: '*ألوان الخيط بترتيب التطريز:* ١. أحمر ‎#d01c1f ← ٢. أخضر فاتح ‎#9ccc3a ← ٣. دهبي ‎#c9a227' };
     for (const lang of ['en', 'ar']) {
-      const sent = await post(`/api/admin/items/${item.id}/send`, { houseId: house.id, channel: 'whatsapp', formats: ['dst', 'stitches'] }, { ...H, 'x-lang': lang });
+      const sent = await post(`/api/admin/items/${item.id}/send`, { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['dst', 'stitches'] }, { ...H, 'x-lang': lang });
       assert.strictEqual(sent.status, 200, await sent.clone().text());
       const text = new URL((await sent.json()).whatsappUrl).searchParams.get('text');
       assert.ok(text.includes(want[lang]), text);

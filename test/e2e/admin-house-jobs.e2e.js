@@ -75,7 +75,7 @@ async function shirtOrder(name) {
 }
 const day = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 const S = { nour: null, amal: null, orders: [], ids: {} };
-const send = (key, houseId, extra = {}) => asOwner(`/api/admin/items/${S.ids[key]}/send`, 'POST', { houseId, channel: 'whatsapp', formats: ['pdf'], ...extra });
+const send = (key, houseId, extra = {}) => asOwner(`/api/admin/items/${S.ids[key]}/send`, 'POST', { houseId, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'], ...extra });
 const step = (key, s) => asOwner(`/api/admin/items/${S.ids[key]}/house-step`, 'POST', { step: s });
 
 async function signIn(role, { lang = 'ar', width = 1366, height } = {}) {
@@ -350,7 +350,7 @@ test('a work plan (Management, 30 Nov): two jobs of one T-shirt are two rows wit
   // step 1's two parts sent to two places.
   const { orderId, itemId } = await shirtOrder('شركة النيل');
   await asOwner(`/api/admin/items/${itemId}/plan`, 'PUT', { parts: [{ lines: [{ key: 0, qty: 2 }, { key: 1, qty: 1 }] }, { lines: [{ key: 0, qty: 0 }, { key: 1, qty: 2 }] }], steps: [{ process: 'dtf', sides: ['back'] }, { process: 'embroidery', sides: ['front'] }] });
-  const sendJob = (jobId, houseId, extra = {}) => asOwner(`/api/admin/items/${itemId}/send`, 'POST', { houseId, channel: 'whatsapp', formats: ['pdf'], due: day(3), jobId, ...extra });
+  const sendJob = (jobId, houseId, extra = {}) => asOwner(`/api/admin/items/${itemId}/send`, 'POST', { houseId, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'], due: day(3), jobId, ...extra });
   await sendJob('s1:A', S.nour.id);
   await sendJob('s1:B', S.amal.id, { due: day(4) });
   const A = `${itemId}~s1:A`;

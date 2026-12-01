@@ -9465,6 +9465,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         houseBack: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'back').length,
         // («عند المطابع والورش»: past the day agreed with the printing house, and not ready yet.)
         houseLate: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'away' && h.step !== 'ready' && h.due && h.due < finToday()).length,
+        // (#123 1.1: out at a printer or workshop for a day after the customer's; 1.2: a sample photo waiting for our check.)
+        houseAfterCustomer: live.flatMap((o) => o.items.flatMap((it) => tripsOut(it).filter((h) => h.state === 'away' && h.due && o.delivery && o.delivery.by && h.due > String(o.delivery.by).slice(0, 10)))).length,
+        sampleArrived: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'away' && h.needsSample && (h.samples || []).length && !h.sample).length,
         // "Gather and ship" orders still waiting for an item (something finished, not all, nothing shipped).
         waitingItem: live.filter((o) => !(o.shipment && o.shipment.shippedAt) && o.items.some((x) => x.status === 'printed') && !o.items.every((x) => x.status === 'printed') && !o.items.some((x) => x.status === 'shipped')).length,
         shippedToday: store.listOrders().filter((o) => o.shipment && o.shipment.shippedAt && accounting.localDay(o.shipment.shippedAt) === today).length,
@@ -11328,6 +11331,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const found = store.findItem(req.params.itemId);
       if (!found) throw new HttpError(404, 'itemNotFound');
       const { order, item } = found;
+      // (#123 2.2 and 2.4: a job still to be made goes with an agreed day, today or later: a typed past day made it
+      // «متأخر» the moment it was sent, and one without a day showed «من غير معاد».)
+      if (!['printed', 'shipped'].includes(item.status)) {
+        if (!due) throw new HttpError(400, 'houseDue');
+        if (due < finToday()) throw new HttpError(400, 'houseDuePast');
+      }
       // (Not for a cancelled order, nor one still waiting for its money: it would be made, and charged. Review, 29 Nov.)
       if (order.cancelled) throw new HttpError(409, 'orderCancelled');
       if (waitsForPayment(order)) throw new HttpError(409, 'notPaidYet');

@@ -471,7 +471,7 @@ test('the other money boxes (Management, Arabic, 1366): a return, a printing hou
 
   // A job sent to the house, its cost put right to "90,5".
   const order = await mugOrder();
-  await asOwner(`/api/admin/items/${order.items[0].id}/send`, 'POST', { houseId: ids.house, channel: 'whatsapp', formats: ['pdf'] });
+  await asOwner(`/api/admin/items/${order.items[0].id}/send`, 'POST', { houseId: ids.house, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] });
   await page.click('#tab-parties [data-fin="back"]');
   await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
   await page.click(`#tab-parties [data-fin-party="h-${ids.house}"] .fin-name`);

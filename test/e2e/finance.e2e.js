@@ -652,7 +652,7 @@ test('Management (Arabic, computer): a printing house\'s price list; a job sent 
   // Two jobs sent to the house: a mug (on the list: 85) and a T-shirt (no price on the list).
   const mug = await orderOf('mug');
   const tee = await orderOf('tshirt');
-  for (const o of [mug, tee]) await asOwner(`/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['pdf'] });
+  for (const o of [mug, tee]) await asOwner(`/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] });
   // The list: a house with jobs without a price is tagged (when the server counts them for the list).
   await page.click('#tab-parties [data-fin="back"]');
   await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
@@ -714,7 +714,7 @@ test('Management (Arabic, computer): a printing house\'s price list; a job sent 
   const mugItem = mug.items[0].id;
   await asOwner(`/api/admin/items/${mugItem}/house-back`, 'POST', {});
   await asOwner(`/api/admin/items/${mugItem}`, 'PATCH', { status: 'queued', redoReason: 'colours off' });
-  await asOwner(`/api/admin/items/${mugItem}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['pdf'] });
+  await asOwner(`/api/admin/items/${mugItem}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] });
   await page.click('#tab-parties [data-fin-period="month"]');
   await page.waitForFunction(() => document.querySelectorAll('#tab-parties [data-fin-jobs] .fin-jrow').length === 3);
   const redo = page.locator('#tab-parties [data-fin-jobs] .fin-jrow').first();
