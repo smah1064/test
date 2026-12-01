@@ -304,6 +304,9 @@
   <script src="/js/i18n-cart.js"></script>
   <script src="/js/i18n-more-products.js"></script>
   <script src="/js/common.js"></script>
+  <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
+  <script src="/js/i18n-marketing.js"></script>
+  <script src="/js/marketing-site.js"></script>
   <script src="/js/site-search.js"></script>
   <script src="/js/proof-ui.js"></script>
   <script src="/js/i18n-size-guide.js"></script>
@@ -2024,7 +2027,9 @@
           const order = await POD.api('/api/orders', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(POD.payment.prepayOnly || payChoiceOn() ? { payWith: payChosen() } : {}), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}) }),
+            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(POD.payment.prepayOnly || payChoiceOn() ? { payWith: payChosen() } : {}), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}),
+              // («التسويق»: where this visitor came from, for exact sales per channel; no personal data. docs/marketing/README.md §3.)
+              ...(window.PODMarketing && PODMarketing.source && PODMarketing.source() ? { source: PODMarketing.source() } : {}) }),
           });
           goToOrder(order);
         } catch (err) {
