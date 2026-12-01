@@ -105,11 +105,16 @@ for (const [lang, width] of [['ar', 390], ['ar', 1366], ['en', 390], ['en', 1366
         assert.strictEqual((await page.innerText(`${tile} .st-same`)).trim(), SAME[lang][p], p);
         assert.strictEqual((await page.innerText(`${tile} > span`)).trim(), LABEL[lang], `${p}: the label alone`);
         // Its own line, under the label.
-        const where = await page.$eval(tile, (e) => {
+        // (Measured on the tile on screen then: a redraw can replace it between finding and measuring, which read a
+        // removed one, display '' and no size.)
+        const where = await (await page.waitForFunction((sel) => {
+          const e = document.querySelector(sel);
+          const same = e && e.isConnected && e.querySelector('.st-same');
+          if (!same || !same.isConnected) return null;
           const l = e.querySelector(':scope > span').getBoundingClientRect();
-          const n = e.querySelector('.st-same').getBoundingClientRect();
-          return { below: n.top >= l.bottom - 1, display: getComputedStyle(e.querySelector('.st-same')).display, inside: n.right <= e.getBoundingClientRect().right + 1 };
-        });
+          const n = same.getBoundingClientRect();
+          return { below: n.top >= l.bottom - 1, display: getComputedStyle(same).display, inside: n.right <= e.getBoundingClientRect().right + 1 };
+        }, tile, { timeout: 15000 })).jsonValue();
         assert.deepStrictEqual(where, { below: true, display: 'block', inside: true }, p);
         // Only the first tile says it.
         assert.strictEqual(await page.locator('#tab-stats .st-same').count(), 1, p);
