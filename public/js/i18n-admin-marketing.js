@@ -62,8 +62,8 @@ Object.assign(window.POD_STRINGS, {
   // Where visitors come from
   'mkt.src.title': ['Where they come from', 'جايين منين'],
   'mkt.src.sub': ['visits and sales from each source', 'الزيارات والمبيعات من كل مصدر'],
-  'mkt.nVisits.one': ['1 visit', '{n} زيارة'],
-  'mkt.nVisits.two': ['2 visits', '{n} زيارة'],
+  'mkt.nVisits.one': ['{n} visit', '{n} زيارة'],
+  'mkt.nVisits.two': ['{n} visits', '{n} زيارة'],
   'mkt.nVisits.few': ['{n} visits', '{n} زيارة'],
   'mkt.nVisits.many': ['{n} visits', '{n} زيارة'],
   'mkt.ch.instagram': ['Instagram', 'إنستجرام'],
