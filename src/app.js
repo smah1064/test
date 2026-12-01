@@ -6328,9 +6328,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!found) throw new HttpError(404, 'itemNotFound');
     let cur;
     store.mutate(() => {
-      cur = houseJob(req);
+      cur = houseJob(req, { cancelled: true });
       if (cur.h.state !== 'away') throw new HttpError(409, 'jobMoved');
-      if (sampleWaits(cur.h)) throw new HttpError(409, 'sampleFirst');
+      // (Cancelled: back whatever the sample, the work is called off.)
+      if (sampleWaits(cur.h) && !cur.order.cancelled) throw new HttpError(409, 'sampleFirst');
       Object.assign(cur.h, { state: 'back', step: 'back', backAt: new Date().toISOString() });
       houseLog(cur.h, req, { kind: 'step', step: 'back' });
     });
@@ -6368,10 +6369,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** Where a trip's sample photos are kept: the item's folder, a folder per job for a plan's jobs. */
   const sampleDir = (item, job) => path.join(dataDir, 'housesamples', item.id, ...(job ? [job.id.replace(/[^A-Za-z0-9]/g, '-')] : []));
   /** The job at a printing house, for a change (409 when it is no longer there, or the order was cancelled). */
-  function houseJob(req, { back = false } = {}) {
+  function houseJob(req, { back = false, cancelled = false } = {}) {
     const cur = store.findItem(req.params.itemId);
     if (!cur) throw new HttpError(404, 'itemNotFound');
-    if (cur.order.cancelled) throw new HttpError(409, 'orderCancelled');
+    // (A cancelled order's job still out stays the shop's to follow: its step, a note, «رجعت» once collected. #120.)
+    if (cur.order.cancelled && !cancelled) throw new HttpError(409, 'orderCancelled');
     const { job, h } = tripOf(cur.item, req);
     if (!h || !(h.state === 'away' || (back && h.state === 'back'))) throw new HttpError(409, 'jobMoved');
     return { ...cur, job, h };
@@ -6382,7 +6384,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!HOUSE_STEPS.includes(step)) throw new HttpError(400, 'houseStep');
     let cur;
     store.mutate(() => {
-      cur = houseJob(req);
+      cur = houseJob(req, { cancelled: true });
       const h = cur.h;
       if ((step === 'working' || step === 'ready') && sampleWaits(h)) throw new HttpError(409, 'sampleFirst');
       if ((h.step || 'sent') === step) return;
@@ -6415,7 +6417,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!text) throw new HttpError(400, 'houseNote');
     let cur;
     store.mutate(() => {
-      cur = houseJob(req, { back: true });
+      cur = houseJob(req, { back: true, cancelled: true });
       houseLog(cur.h, req, { kind: 'note', text });
     });
     houseAnswer(res, cur);
@@ -6549,8 +6551,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             }
           }
         }
-        if (order.cancelled) continue;
-        const out = plan ? plan.jobs.filter((j) => j.house).map((j) => ({ job: j, h: j.house })) : item.house ? [{ job: null, h: item.house }] : [];
+        // A cancelled order: its jobs still out stay here, marked, until they are back with us (#120); nothing else.
+        const out = (plan ? plan.jobs.filter((j) => j.house).map((j) => ({ job: j, h: j.house })) : item.house ? [{ job: null, h: item.house }] : [])
+          .filter((x) => !order.cancelled || x.h.state === 'away');
         if (!out.length) continue;
         const view = adminItem(order, item, order.items.indexOf(item));
         for (const { job, h } of out) {
@@ -6566,6 +6569,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             // (Packs: «٣ باكوهات (٣٠٠ نسخة)», the same words as the work plan's, #118.)
             ...((pk) => (pk ? { packText: pk } : {}))(dispatch.packCount({ productId: item.productId, size: item.size, quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : item.quantities, copies: lines ? lines.reduce((n, l) => n + l.qty, 0) : copiesOf(item) })),
             deliverBy: (order.delivery && order.delivery.by) || null, house: h, late, waitsSample: sampleWaits(h),
+            ...(order.cancelled ? { cancelled: true } : {}),
             // (One job of a plan: which step of how many, its method, and its part.)
             ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length } } : {}),
             ...(charge ? { cost: { amount: charge.amount, priced: charge.priced } } : {}),

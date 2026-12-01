@@ -368,7 +368,9 @@ window.AdminHouseJobs = (() => {
     // (Its key: two jobs of one item's work plan are two rows.)
     const id = esc(keyOf(j));
     let action;
-    if (act === 'check') action = `<button type="button" class="btn btn-sm" data-hj-act="ok" data-hj-id="${id}">${esc(t('hj.a.ok'))}</button><button type="button" class="btn btn-sm" data-hj-act="bad" data-hj-id="${id}">${esc(t('hj.a.bad'))}</button>`;
+    // A cancelled order's job still out (#120): call them off and collect; «استلمناها» takes it off the board.
+    if (j.cancelled) action = `<button type="button" class="btn btn-sm btn-primary" data-hj-act="back" data-hj-id="${id}">${esc(t('hj.a.collected'))}</button>`;
+    else if (act === 'check') action = `<button type="button" class="btn btn-sm" data-hj-act="ok" data-hj-id="${id}">${esc(t('hj.a.ok'))}</button><button type="button" class="btn btn-sm" data-hj-act="bad" data-hj-id="${id}">${esc(t('hj.a.bad'))}</button>`;
     else if (act === 'sample') action = `<button type="button" class="btn btn-sm btn-primary" data-hj-see="${id}">${esc(t('hj.a.see'))}</button>`;
     else if (act === 'collect') action = `<button type="button" class="btn btn-sm btn-primary" data-hj-act="back" data-hj-id="${id}">${esc(t('hj.a.collected'))}</button>`;
     else if (act === 'ask' || act === 'remind') action = `<a class="btn btn-sm hj-wa" href="${esc(waLink(ctx.wa, waText(act, j, ctx.house)))}" target="_blank" rel="noopener" data-hj-wa="${act}">${esc(t(`hj.a.${act}`))}</a>`;
@@ -383,7 +385,7 @@ window.AdminHouseJobs = (() => {
         <small class="hj-ord">${who.map((w, i) => (i ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</small>${stageTags(j)}</span>
       </span>
       <span class="hj-c hj-qty">${qtyCell(j)}</span>
-      <span class="hj-c hj-step">${barHtml(j)}${statePill(j, ctx.today)}${customerTag(j, ctx.today)}</span>
+      <span class="hj-c hj-step">${barHtml(j)}${j.cancelled ? pill('late', t('hj.cancelled'), ' data-hj-cancelled') : `${statePill(j, ctx.today)}${customerTag(j, ctx.today)}`}</span>
       <span class="hj-c hj-sent"><small class="hj-lbl">${esc(t('hj.col.sent'))}</small>${esc(sentWords(h.at, ctx.today))}</span>
       <span class="hj-c hj-due${late || risk === 'after' ? ' late' : ''}"><small class="hj-lbl">${esc(t('hj.col.due'))}</small>${h.due ? esc(dayText(h.due, lang())) : `<span class="muted">${esc(t('hj.noDue'))}</span>`}${custDay ? `<small class="hj-custday" data-hj-custday>${esc(custDay)}</small>` : ''}</span>
       ${cost}

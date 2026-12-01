@@ -1453,6 +1453,12 @@ window.POD_STRINGS = {
   'order.cancelled': ['Cancelled', 'اتلغى'],
   'ord.cancel': ['Cancel order', 'إلغاء الطلب'],
   'ord.cancelStock': ['Pieces not made yet go back in stock.', 'القطع اللي لسه ما اتعملتش بترجع للمخزون.'],
+  // (#120) Work out at a printer or workshop when the order is cancelled.
+  'ord.cancelAway': ['{house} has work of this order now ({n}): call them to stop, and collect what is ours. It stays on «At printers & workshops» until it is back.', 'فيه شغل عند {house} دلوقتي ({n}): كلّمهم يوقفوا ورجّع حاجتنا. هيفضل في «عند المطابع والورش» لحد ما يرجع.'],
+  'house.nJobs.one': ['1 job', 'شغلانة واحدة'],
+  'house.nJobs.two': ['2 jobs', 'شغلانتين'],
+  'house.nJobs.few': ['{n} jobs', '{n} شغلانات'],
+  'house.nJobs.many': ['{n} jobs', '{n} شغلانة'],
   'ord.restockMade': ['The pieces already made go back on the shelf too (they can be sold again)', 'القطع اللي اتعملت ترجع الرف كمان (ينفع تتباع تاني)'],
   'ord.cancelReason': ['Why (the team sees it; the customer\'s page says it was cancelled)', 'السبب (الفريق بس اللي بيشوفه، وصفحة العميل بتقول إنه اتلغى)'],
   'ord.cancelOk': ['Cancel the order', 'ألغي الطلب'],

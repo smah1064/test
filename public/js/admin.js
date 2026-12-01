@@ -3027,7 +3027,14 @@
         const made = o && (o.items || []).some((i) => i.status === 'printed');
         const fields = [{ key: 'reason', label: t('ord.cancelReason'), type: 'textarea' }];
         if (made) fields.push({ key: 'restockMade', label: t('ord.restockMade'), type: 'check' });
-        const got = await askForm({ title: t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }), note: t('ord.cancelStock'), fields, ok: t('ord.cancelOk'), danger: true });
+        // Work out at a printer or workshop now: said first, with where (#120); those jobs stay on «عند المطابع والورش».
+        const out = new Map();
+        for (const it of (o && o.items) || []) {
+          const trips = it.plan ? (it.plan.jobs || []).map((j) => j.house) : [it.house];
+          for (const h of trips) if (h && h.state === 'away') out.set(h.houseName || '', (out.get(h.houseName || '') || 0) + 1);
+        }
+        const awayNote = [...out.entries()].map(([name, n]) => t('ord.cancelAway', { house: name, n: POD.plural('house.nJobs', n) })).join(' ');
+        const got = await askForm({ title: t('ord.cancelAsk', { n: o ? POD.orderNo(o.number) : '' }), note: [awayNote, t('ord.cancelStock')].filter(Boolean).join(' '), fields, ok: t('ord.cancelOk'), danger: true });
         if (!got) return;
         url = 'cancel';
         body = { reason: got.reason, ...(got.restockMade ? { restockMade: true } : {}) };

@@ -36,6 +36,8 @@ Object.assign(window.POD_STRINGS, {
   'hj.find': ['Search by order number, printer or workshop, customer or product…', 'دوّر برقم الطلب أو اسم المطبعة أو الورشة أو العميل أو المنتج…'],
   'hj.findAria': ['Search the jobs at printers & workshops', 'دوّر في الشغل اللي عند المطابع والورش'],
   'hj.col.job': ['Job', 'الشغلانة'],
+  // (#120) The order was cancelled while this job was out.
+  'hj.cancelled': ['Order cancelled: call them off, collect ours', 'الطلب اتلغى: كلّمهم يوقفوا ورجّع حاجتنا'],
   'hj.col.qty': ['Quantity', 'الكمية'],
   'hj.col.step': ['Step', 'المرحلة'],
   'hj.col.sent': ['Sent', 'اتبعتت'],

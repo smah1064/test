@@ -198,3 +198,26 @@ test('a job already sent as a whole is split only once it is back; a plan can be
   assert.strictEqual(cleared.json.plan, null);
   assert.ok(cleared.json.planSuggest);
 });
+
+// #120: an order cancelled while its work is out at a printer or workshop: the job stays on «عند المطابع والورش»,
+// marked cancelled, its step and notes can still be kept, and «رجعت» takes it off; nothing else is changed on it.
+test('a cancelled order\'s job out stays on the board, marked; it can be marked back, then it is gone', async () => {
+  const qa = (await admin('/api/admin/houses', 'POST', { name: 'ورشة QA', whatsapp: '01112223366' })).json;
+  const order = await shirtOrder();
+  const itemId = order.items[0].id;
+  const r = await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: qa.id, channel: 'whatsapp', formats: ['pdf'], due: day(2) });
+  assert.strictEqual(r.status, 200, r.text);
+  assert.strictEqual((await admin(`/api/admin/orders/${order.id}/cancel`, 'POST', { reason: 'العميل لغى' })).status, 200);
+  let list = (await admin('/api/admin/house-jobs')).json.jobs.filter((j) => j.itemId === itemId);
+  assert.strictEqual(list.length, 1, 'still on the board');
+  assert.strictEqual(list[0].cancelled, true);
+  // Its step and a note: kept. Its day: not (the order is cancelled).
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-step`, 'POST', { step: 'working' })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-note`, 'POST', { text: 'اتصلنا بيهم يوقفوا' })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-plan`, 'POST', { due: day(4) })).json.code, 'orderCancelled');
+  // Collected: off the board.
+  const back = await admin(`/api/admin/items/${itemId}/house-back`, 'POST', {});
+  assert.strictEqual(back.status, 200, back.text);
+  list = (await admin('/api/admin/house-jobs')).json.jobs.filter((j) => j.itemId === itemId);
+  assert.strictEqual(list.length, 0);
+});
