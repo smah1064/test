@@ -74,7 +74,7 @@ test('Management: no start date yet, the opening refused while unbalanced, then 
   const { ctx, page } = await open();
   await goTab(page, 'accounts');
   await page.waitForSelector('#bk-parts [data-books-view="home"]');
-  assert.deepStrictEqual(await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'reports', 'setup']);
+  assert.deepStrictEqual(await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'reports', 'setup']);
   assert.match(await page.textContent('#bk-parts [data-books-view="setup"]'), /الإدارة بس/);
   await books(page, 'home');
   await page.waitForSelector('#bk-root .bk-start');
@@ -145,7 +145,7 @@ test('Finance sees the home and the reports, never the setup; Operations has no 
   const fin = await open({ who: 'hoda' });
   await goTab(fin.page, 'accounts');
   await fin.page.waitForSelector('#bk-parts [data-books-view]');
-  assert.deepStrictEqual(await fin.page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'reports']);
+  assert.deepStrictEqual(await fin.page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'reports']);
   await books(fin.page, 'home');
   await fin.page.waitForSelector('#bk-root .bk-tiles');
   assert.strictEqual(await fin.page.locator('#bk-root [data-books-go="setup"]').count(), 0);
@@ -156,14 +156,19 @@ test('Finance sees the home and the reports, never the setup; Operations has no 
   await ops.ctx.close();
 });
 
-test('a phone, in Arabic and English: nothing sideways, buttons at least 44 px, the tabs fit (no «المزيد» with three)', async () => {
+test('a phone, in Arabic and English: nothing sideways, buttons at least 44 px, four tabs then «المزيد»', async () => {
   for (const lang of ['ar', 'en']) {
     const { ctx, page } = await open({ width: 360, lang });
     await goTab(page, 'accounts');
     await page.waitForSelector('#bk-parts [data-books-view]');
-    assert.strictEqual(await page.locator('#bk-parts [data-books-more]').count(), 0);
+    assert.deepStrictEqual(await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'reports']);
+    assert.strictEqual(await page.locator('#bk-parts [data-books-more]').count(), 1);
     for (const v of ['home', 'reports', 'setup']) {
-      await books(page, v);
+      if (v === 'setup') {
+        await page.click('#bk-parts [data-books-more]');
+        await page.click('dialog.bk-sheet [data-books-view="setup"]');
+        await page.waitForSelector('#bk-root .bk-opening');
+      } else await books(page, v);
       await page.waitForTimeout(300);
       await phoneChecks(page, `${lang} ${v}`);
       await shot(page, `${v}-360-${lang}`);

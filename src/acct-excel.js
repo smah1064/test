@@ -66,7 +66,8 @@ const W = {
     opening: 'رصيد أول الفترة', closing: 'رصيد آخر الفترة', closingDebit: 'رصيد مدين', closingCredit: 'رصيد دائن', total: 'المجموع',
     revenue: 'الإيرادات', cost: 'تكلفة المبيعات', gross: 'مجمل الربح', expenses: 'المصروفات', net: 'صافي المكسب', share: 'نصيب',
     assets: 'اللي عندنا', liabilities: 'اللي علينا', equity: 'حق الشركاء', profit: 'أرباح الفترة', liabEq: 'اللي علينا + حق الشركاء',
-    period: 'الفترة', from: 'من', to: 'لحد', on: 'يوم', note: 'البيع بيتحسب يوم الشحن، والتكاليف يوم ما بتحصل (مش زي «الأرباح والطلبات» اللي بتحسب بتاريخ الطلب).',
+    period: 'الفترة', from: 'من', to: 'لحد', on: 'يوم',
+    receipts: 'الإيصالات', no: 'الرقم', kind: 'النوع', who: 'مين', place: 'المكان', amount: 'المبلغ', how: 'اتعمل', state: 'الحالة', in: 'استلام', out: 'صرف', manual: 'بإيدك', auto: 'لوحده', void: 'ملغي', waiting: 'مستني مراجعة', note: 'البيع بيتحسب يوم الشحن، والتكاليف يوم ما بتحصل (مش زي «الأرباح والطلبات» اللي بتحسب بتاريخ الطلب).',
   },
   en: {
     journal: 'Journal', trial: 'Trial balance', income: 'Income statement', balance: 'Balance sheet', ledger: 'General ledger',
@@ -74,7 +75,8 @@ const W = {
     opening: 'Opening balance', closing: 'Closing balance', closingDebit: 'Closing debit', closingCredit: 'Closing credit', total: 'Total',
     revenue: 'Income', cost: 'Cost of sales', gross: 'Gross profit', expenses: 'Expenses', net: 'Net profit', share: 'Share of',
     assets: 'What we have', liabilities: 'What we owe', equity: "Partners' equity", profit: 'Profit of the period', liabEq: 'What we owe + partners\' equity',
-    period: 'Period', from: 'From', to: 'To', on: 'On', note: 'A sale counts on the day it ships and costs on the day they happen (unlike «Profit & orders», which goes by the order date).',
+    period: 'Period', from: 'From', to: 'To', on: 'On',
+    receipts: 'Receipts', no: 'Number', kind: 'Kind', who: 'Who', place: 'Place', amount: 'Amount', how: 'Made', state: 'State', in: 'In', out: 'Out', manual: 'By hand', auto: 'Automatic', void: 'Cancelled', waiting: 'Waiting for review', note: 'A sale counts on the day it ships and costs on the day they happen (unlike «Profit & orders», which goes by the order date).',
   },
 };
 
@@ -82,7 +84,7 @@ const W = {
  * The accountant's workbook for a period: { lang ('ar' | 'en'), from, to }. `books` is ledger.build()'s answer as the
  * reader may see it (ledger.redactBooks for anyone without `payroll`). Returns the .xlsx as a Buffer.
  */
-function workbook(books, { lang = 'ar', from = null, to = null } = {}) {
+function workbook(books, { lang = 'ar', from = null, to = null, receipts = null } = {}) {
   const L = lang === 'en' ? 'en' : 'ar';
   const w = W[L];
   const nm = (n) => (n && typeof n === 'object' ? n[L] || n.en : n || '');
@@ -131,12 +133,20 @@ function workbook(books, { lang = 'ar', from = null, to = null } = {}) {
     gl.push({ bold: true, cells: ['', w.closing, '', a.debit, a.credit, a.closing] }, []);
   }
 
+  // الإيصالات (stage 2): every receipt of the period, in or out, with its place and whether it was written by hand.
+  const extra = [];
+  if (receipts) {
+    const rr = [periodRow, [], { bold: true, cells: [w.no, w.date, w.kind, w.who, w.memo, w.place, w.amount, w.how, w.state] }];
+    for (const r of receipts) rr.push([r.no, r.date, r.dir === 'in' ? w.in : w.out, r.who || '', nm(r.what), r.placeName ? nm(r.placeName) : '', r.dir === 'in' ? r.amount : -r.amount, r.manual ? w.manual : w.auto, r.void ? w.void : r.waiting ? w.waiting : '']);
+    extra.push({ name: w.receipts, rows: rr, widths: [12, 12, 10, 26, 40, 22, 14, 10, 14] });
+  }
   return xlsx([
     { name: w.journal, rows: journal, widths: [12, 24, 40, 10, 30, 22, 14, 14, 18] },
     { name: w.trial, rows: trial, widths: [10, 34, 14, 14, 14, 14, 14] },
     { name: w.income, rows: income, widths: [10, 40, 16] },
     { name: w.balance, rows: balance, widths: [10, 40, 16] },
     { name: w.ledger, rows: gl, widths: [12, 40, 22, 14, 14, 14] },
+    ...extra,
   ], { rtl: L === 'ar' });
 }
 

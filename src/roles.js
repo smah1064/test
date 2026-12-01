@@ -313,6 +313,24 @@ const ROUTES = {
   'POST /api/admin/books/monthly/:id/confirm': { perm: 'expenses.edit', approve: true, limit: '2kb', label: L('Confirmed a monthly expense', 'أكّد مصروف شهري') },
   'POST /api/admin/books/monthly/:id/skip': { perm: 'books.setup', limit: '1kb', label: L('Skipped a monthly expense', 'فوّت مصروف شهري') },
   'POST /api/admin/expenses/:id/paid': { perm: 'expenses.edit', approve: true, limit: '1kb', label: L('An expense paid', 'مصروف اتدفع') },
+  // acct: stage 2, receipts (Management and Finance; photos also for a box holder's own box, checked in the route).
+  'GET /api/admin/books/receipts': { perm: 'books.view' },
+  'GET /api/admin/books/receipts/:no': { perm: 'books.view' },
+  'POST /api/admin/books/receipts': { perm: 'books.edit', approve: true, limit: '4kb', label: L('Receipt written by hand', 'إيصال بالإيد') },
+  'DELETE /api/admin/books/receipts/:no': { perm: 'owner-only', label: L('Cancelled a receipt written by hand', 'لغى إيصال بالإيد') },
+  'POST /api/admin/books/receipts/:no/photos': { perm: null, raw: '6mb', label: L('A photo on a receipt', 'صورة على إيصال') },
+  'GET /api/admin/books/receipts/:no/photos/:n': { perm: null },
+  'DELETE /api/admin/books/receipts/:no/photos/:n': { perm: null, label: L('Removed a photo from a receipt', 'شال صورة من إيصال') },
+  // acct: stage 2, sub-boxes: Management reviews (boxes.review); Finance reads; a holder uses only their own («صندوقي»).
+  'GET /api/admin/books/boxes': { perm: 'books.view' },
+  'POST /api/admin/books/boxes': { perm: 'boxes.review', limit: '2kb', label: L('New sub-box', 'صندوق فرعي جديد') },
+  'POST /api/admin/books/boxes/:id/refill': { perm: 'boxes.review', limit: '1kb', label: L('Refilled a sub-box', 'زوّد صندوق فرعي') },
+  'POST /api/admin/books/boxes/:id/close': { perm: 'boxes.review', limit: '1kb', label: L('Closed a sub-box', 'قفل صندوق فرعي') },
+  'POST /api/admin/books/box-expenses/:id/approve': { perm: 'boxes.review', limit: '1kb', label: L('Approved a box expense', 'اعتمد مصروف صندوق') },
+  'POST /api/admin/books/box-expenses/:id/reject': { perm: 'boxes.review', limit: '1kb', label: L('Rejected a box expense', 'رفض مصروف صندوق') },
+  'POST /api/admin/books/box-expenses/:id/decide': { perm: 'boxes.review', limit: '1kb', label: L('Decided a box expense over the limit', 'قرّر مصروف صندوق فوق الحد') },
+  'GET /api/admin/books/mybox': { perm: null },
+  'POST /api/admin/books/mybox/expenses': { perm: null, limit: '2kb', label: L('Expense from my box', 'مصروف من صندوقي') },
 };
 const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : method} ${routePath}`] || { perm: 'owner-only' };
 

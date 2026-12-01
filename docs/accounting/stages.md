@@ -38,3 +38,42 @@ were under 44 px on a phone, an empty income section showed nothing.
 **Known limits, left for later stages:** the receipt numbers, sub-boxes, cheques, payroll, partners and machines,
 year close and «ابدأ الدفاتر من جديد» (stages 2–5), so their tabs, tiles and opening lines are not shown yet (D-21).
 The morning message (stage 3) and the receipts sheets of the Excel come with their stages.
+
+## Stage 2: receipts and sub-boxes (built 2 Dec 2026)
+
+**What was built (plan §10.2):**
+- Receipt numbers for every money record from the books' start date (D-24, D-25): «س-» in, «ص-» out, one series each,
+  never reused, a voided record keeps its number; existing records get theirs at start-up. Receipts written by hand
+  (in or out of a place, against an account; Finance's over the limit waits for Management; cancelled by Management
+  only, kept as «ملغي»). Photos: up to 5 per receipt, JPEG ≤ 1600 px, for Management and Finance (and a box holder
+  their own box's), behind the sign-in; in every backup.
+- Sub-boxes: Management opens a box for a team member with money from a place; the holder records expenses from
+  «صندوقي» on «اليوم» with photos from the camera; Management approves (it counts as an expense then) or rejects with
+  a reason (owed by the person: 1410, taken from the salary in stage 4); an expense over the limit waits before it is
+  paid and is decided «ادفع من الخزنة الرئيسية» or «زوّد الصندوق الأول» (the receipt names the box); refill with the
+  approved total; close. The new account 1450 holds what waits for review (D-28).
+- Screens: «الصناديق الفرعية» (acc-2), «صندوقي» (acc-2 phone), «الإيصالات» (acc-3); «خلاصة الفلوس» shows the boxes, what
+  waits for review, the requests over the limit and the cards; the opening takes each box's money; the Excel gets the
+  «الإيصالات» sheet.
+
+**Files:** new `src/acct-receipts.js`, `src/acct-boxes.js`, `public/js/admin-books-boxes.js`,
+`public/js/admin-books-receipts.js`; changed `src/acct-routes.js`, `src/ledger.js` (1450, the boxes in the opening,
+the collections), `src/acct-excel.js` (receipts sheet), `src/roles.js` (the routes), `src/backup.js` (comment),
+`public/js/admin-books.js` (the parts registry, photos, the home's stage-2 parts), `public/js/admin-today.js`
+(«صندوقي»), `public/js/i18n-admin-books.js`, `public/css/admin-books.css`, `public/admin.html` (the two scripts); wiring
+in `src/app.js`: the team list passed to the mount.
+
+**Tests added:** `test/acct-boxes.test.js` (11: numbering, every box rule, the balanced shop with boxes and manual
+receipts, and the routes with their permissions); `test/e2e/acct-boxes.e2e.js` (4: «صندوقي» on a phone with a photo and
+a request over the limit, Management's review both ways and the refill, the receipts with a voucher, a photo and a
+receipt by hand, the phone layout in both languages). The stage-1 tests now expect five tabs (four and «المزيد» on a
+phone).
+
+**Checked by hand:** «الصناديق الفرعية», «الإيصالات» with a receipt open, «صندوقي» opened from «اليوم», and «خلاصة الفلوس»,
+in Chromium at 1366 and 360 px, Arabic and English, against acc-2, acc-2-phone and acc-3. Found and fixed: the
+numbers were taken only on the next write (now also at start-up and before the list is read); the review buttons were
+36 px on a phone; a box now opens under the list by itself (the one with a request, else the most waiting), as in the
+picture.
+
+**Known limits:** a holder can't take back a photo once sent (Management or Finance can); the box statement is the
+browser's print of the box (D-27). Salaries taking back what is owed come with stage 4.

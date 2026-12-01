@@ -207,3 +207,77 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Choice:** the expense form and the expenses list in «المصروفات» name a category from the data list (so a rename in
   «إعداد الدفاتر» shows at once); the page's old words are used only if the data has no name.
 - **Cost:** today's old names («خامات ومنتجات», «إيجار وفواتير»…) become the picture's («خامات»، «إيجار»…).
+
+### D-24. Receipt numbers are taken in the write that saves the record, by one wrapper
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 2).
+- **Question:** The plan says a number is taken under the store's lock when a money record is made. There are a dozen
+  money routes in `src/app.js` (payments, refunds, expenses, bills, supplier payments, cash moves…).
+- **Options:** (a) a line in each money route; (b) number the records on read; (c) one wrapper around `store.mutate`
+  that, after each change, numbers every money record that has none, in the order they were made.
+- **Choice:** (c), in `src/acct-routes.js` (`assignMissing` in `src/acct-receipts.js`).
+- **Reason:** every write already holds the lock, so the number is taken in the same locked write as the record (never
+  twice, never reused); no money route needs a change, so a new money route can't forget it; (b) would make numbers
+  that could change. Records are numbered only from the books' start date.
+- **Cost:** the money records are scanned on every write (a few milliseconds for a year of orders; the biggest-case
+  test covers it).
+
+### D-25. Which records get a receipt
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 2), from plan §6.
+- **Choice:** in: a transfer recorded on an order, a deposit, money back from a closed box, a receipt by hand in; out:
+  a refund, an expense paid from a place (when it was paid, for one typed with no place), a payment to a supplier or a
+  printer / workshop, a withdrawal, a transfer between places (one receipt, out of the place it left), money given to
+  a box, a box expense, a receipt by hand out. No receipt: a count (no money changes hands), an order marked paid with
+  no amount typed (nothing was counted), a box expense over the limit until it is paid.
+
+### D-26. A receipt's number shown in English
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 2).
+- **Choice:** stored as «س-00214» / «ص-00132» (one form in the data); the Arabic page shows «س-٠٠٢١٤», the English page
+  "IN-00214" / "OUT-00132"; the search finds either.
+
+### D-27. Print and PDF from the browser; WhatsApp as a message
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 2).
+- **Question:** The pictures show «اطبع», «PDF» and «واتساب» on a receipt, and «كشف الصندوق (PDF)» on a box.
+- **Choice:** print and PDF use the browser's print (which saves a PDF), showing only the voucher or the box; WhatsApp
+  opens a message with the receipt's words (number, day, who, amount, what for). No file is sent outside.
+- **Reason:** the voucher is already drawn exactly; a server-made PDF with Arabic shaping comes with the payslips
+  (stage 4), where a file must reach a worker without a login.
+
+### D-28. A box expense waiting for review sits in 1450, not in the box
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 2).
+- **Question:** The plan posts nothing while a box expense waits for review. But the money has left the box: its
+  balance in the books would then be higher than what is in it, and the balance sheet picture shows «مصروفات صناديق
+  مستنية المراجعة ٢٬٧٦٠» as a line of its own.
+- **Choice:** a new asset account 1450 «مصروفات صناديق مستنية المراجعة». Spent: Dr 1450 / Cr the box. Approved: Dr
+  the category / Cr 1450. Rejected: Dr 1410 / Cr 1450.
+- **Reason:** the box in the books always equals the money in it (a test checks it), the expense still counts only
+  once approved (Management's answer 2), and the balance sheet reads as the picture.
+
+### D-29. An approved box expense counts on the day it was approved
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 2), from Management's answer 2 ("counts as an expense once
+  approved").
+- **Cost:** an expense spent on 30 Nov and approved on 2 Dec is December's expense; its receipt keeps 30 Nov.
+
+### D-30. "Refill first" refills by what the box lacks, and the expense is approved at once
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 2), from the picture («يتحول ٤٬٥٠٠ ج.م. من الخزنة للصندوق
+  (إيصال تزويد)، وبعدين يدفع الـ ٥٬٨٠٠ منه»).
+- **Choice:** the refill is the expense less what is left in the box (nothing if it has enough); the expense is then
+  paid from the box and approved in the same step, since Management said yes before it was paid.
+
+### D-31. Photos before a number
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 2).
+- **Question:** A request over the limit has no receipt number until it is paid, but the picture shows its photo (the
+  supplier's quote).
+- **Choice:** its photos are kept under `x-<the expense's id>`; when it gets its number they move to it.
+
+### D-32. Who sees receipt photos
+- **Date / who:** 1 Dec 2026, Management's decision 7 (#142), with the holder's own box (the «صندوقي» picture shows the
+  holder's own photos).
+- **Choice:** Management and Finance (`books.edit`) see and add every receipt's photos; a box holder sees and adds the
+  photos of their own box's expenses only; nobody else, and never through a public address (`private, no-store`). The
+  server keeps each photo as a JPEG of at most 1600 px without its hidden details (camera, place).
+
+### D-33. A box expense within the limit must fit in the box
+- **Date / who:** 1 Dec 2026, the accounting chat (stage 2).
+- **Choice:** an expense within the limit larger than what is left is refused («الصندوق فيه … بس»); Management then
+  refills the box. Over the limit, Management's two ways cover a box that lacks the money.
+- **Reason:** the box can't pay what it doesn't hold, and its balance never goes below zero.

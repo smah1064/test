@@ -2,7 +2,8 @@
 
 /**
  * Backups of the shop's data folder: orders, customers, coupons, the team and approvals (db.json), customers'
- * designs and print files, product photos and uploaded designs, shares, the activity log. One compressed archive
+ * designs and print files, product photos and uploaded designs, shares, the activity log, and (acct: the books, #142)
+ * the receipts' and cheques' photos in receipts/. One compressed archive
  * (.tar.gz: any size, opens with 7-Zip, macOS, Windows 11 and every Linux) is made in the background, so a big
  * folder never meets the host's time limit for a request, and kept in DATA_DIR/backups/ until downloaded.
  *

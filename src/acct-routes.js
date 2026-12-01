@@ -20,6 +20,10 @@ const crypto = require('crypto');
 const finance = require('./finance');
 const ledger = require('./ledger');
 const excel = require('./acct-excel');
+const fs = require('fs');
+const path = require('path');
+const receipts = require('./acct-receipts');
+const boxes = require('./acct-boxes');
 
 /**
  * The books' server messages (refusals), in both languages. Added to src/i18n.js MESSAGES when this file loads, so
@@ -46,10 +50,29 @@ const WORDS = {
   expensePaid: { en: 'This expense is already paid.', ar: 'المصروف ده اتدفع قبل كده.' },
   booksNotStarted: { en: 'Set the books\' start date first, in «Books setup».', ar: 'حدد تاريخ بداية الدفاتر الأول، من «إعداد الدفاتر».' },
   badReport: { en: 'Unknown report.', ar: 'تقرير مش معروف.' },
+  // Stage 2: receipts and sub-boxes.
+  badDir: { en: 'Choose money in or money out.', ar: 'اختار استلام ولا صرف.' },
+  receiptText: { en: 'Write who it is from or to, and what for.', ar: 'اكتب من مين أو لمين، وعن إيه.' },
+  receiptGone: { en: 'That receipt isn\'t there.', ar: 'الإيصال ده مش موجود.' },
+  photoMax: { en: 'A receipt has at most 5 photos.', ar: 'الإيصال آخره ٥ صور.' },
+  photoBad: { en: 'Send a photo (JPEG, PNG or WebP) under 5 MB.', ar: 'ابعت صورة (JPEG أو PNG أو WebP) أقل من ٥ ميجا.' },
+  badHolder: { en: 'Choose a team member.', ar: 'اختار حد من الفريق.' },
+  boxExists: { en: 'This person already has a box: refill it instead.', ar: 'الشخص ده معاه صندوق بالفعل: زوّده بدل ما تفتح واحد جديد.' },
+  boxGone: { en: 'That box isn\'t there (or it is closed).', ar: 'الصندوق ده مش موجود (أو اتقفل).' },
+  noBox: { en: 'You have no box.', ar: 'معاكش صندوق.' },
+  badCategory: { en: 'Choose a category.', ar: 'اختار البند.' },
+  boxExpenseText: { en: 'Write what it was for.', ar: 'اكتب اتصرف في إيه.' },
+  boxNotEnough: { en: 'The box has only {left}: Management refills it, or pays it from the main cash box.', ar: 'الصندوق فيه {left} بس: الإدارة تزوّده، أو تدفعه من الخزنة الرئيسية.' },
+  boxExpenseDone: { en: 'This expense was already reviewed.', ar: 'المصروف ده اتراجع قبل كده.' },
+  rejectWhy: { en: 'Write why it is rejected (the person sees it).', ar: 'اكتب ليه اترفض (الشخص هيشوفه).' },
+  badWay: { en: 'Choose how it is paid.', ar: 'اختار هيتدفع إزاي.' },
+  nothingToRefill: { en: 'Nothing approved since the last refill.', ar: 'مفيش حاجة اتعتمدت من آخر تزويد.' },
 };
 Object.assign(require('./i18n').MESSAGES, WORDS);
 
 const MONTHS_BACK = 3;
+/** Receipt rows later stages add (cheques cleared, salaries paid, advances): (db) => [row]. */
+const RECEIPT_ROWS = [];
 const pad2 = (n) => String(n).padStart(2, '0');
 const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`; };
 
@@ -91,6 +114,8 @@ function sourceInfo(db, s) {
     case 'expense': return { kind: 'expense', label: '', go: { tab: 'accounts', view: 'expenses' } };
     case 'manual': return { kind: 'manual', label: '', go: { tab: 'accounts', books: 'setup' } };
     case 'opening': return { kind: 'opening', label: '', go: { tab: 'accounts', books: 'setup' } };
+    case 'boxMove': case 'boxExpense': return { kind: s.type, label: s.receiptNo || '', go: { tab: 'accounts', books: 'boxes', id: s.boxId } };
+    case 'manualReceipt': return { kind: 'manualReceipt', label: s.receiptNo || '', go: { tab: 'accounts', books: 'receipts', no: s.receiptNo } };
     default: return { kind: s.type, label: '' };
   }
 }
@@ -133,14 +158,24 @@ function mount(app, deps) {
     const tb = ledger.trialBalance(b, {});
     const now = ledger.moneyNow(db, b);
     const waiting = [];
+    // Sub-boxes (Management, who reviews them): requests over the limit first, then what waits for review per box.
+    const openBoxes = (db.boxes || []).filter((x) => !x.closedAt);
+    const states = openBoxes.map((x) => ({ box: x, st: boxes.boxState(db, x) }));
+    const review = { n: states.reduce((n, x) => n + x.st.waitingN, 0), amount: ledger.round2(states.reduce((n, x) => n + x.st.waiting, 0)), requests: states.reduce((n, x) => n + x.st.requests.length, 0), requestsAmount: ledger.round2(states.reduce((n, x) => n + x.st.requests.reduce((m, r) => m + r.amount, 0), 0)), per: states.filter((x) => x.st.waitingN).map((x) => ({ boxId: x.box.id, name: x.box.name, n: x.st.waitingN, amount: x.st.waiting })) };
+    if (can(req, 'boxes.review')) {
+      for (const x of states) for (const r of x.st.requests) waiting.push({ kind: 'boxRequest', id: r.id, boxId: x.box.id, name: x.box.name, amount: r.amount, text: r.text, left: x.st.left, limit: limitNow() });
+      if (review.n) waiting.push({ kind: 'boxReview', n: review.n, amount: review.amount, per: review.per });
+    }
     for (const m of monthlyList(db, t)) if (m.status === 'due' || m.status === 'soon') waiting.push({ kind: 'monthly', ...m });
     out.money = now;
     out.month = { from: month.from, to: month.to, revenue: inc.revenue, sales: (inc.income.find((r) => r.code === '4100') || {}).amount || 0, costTotal: inc.costTotal, gross: inc.gross, expenses: inc.expenses, salaries: (inc.expense.find((r) => r.code === '6300') || {}).amount || 0, net: inc.net, partners: inc.partners };
     out.waiting = waiting;
-    out.review = { n: 0, amount: 0 };
+    out.review = review;
+    out.money.boxes = out.money.boxes.map((x) => { const s2 = (states.find((y) => y.box.id === x.id) || {}).st || {}; return { ...x, waiting: s2.waiting || 0, waitingN: s2.waitingN || 0, almostOut: Boolean(s2.almostOut) }; });
     out.cheques = { n: 0 };
     out.balanced = tb.balanced;
-    out.counts = { receipts: { in: 0, out: 0 }, boxes: (db.boxes || []).filter((x) => !x.closedAt).length };
+    const monthRec = receiptList(db).filter((r) => r.date >= month.from && r.date <= month.to);
+    out.counts = { receipts: { in: monthRec.filter((r) => r.dir === 'in').length, out: monthRec.filter((r) => r.dir === 'out').length }, boxes: openBoxes.length, boxesWaiting: review.n };
     res.json(out);
   });
 
@@ -179,7 +214,9 @@ function mount(app, deps) {
     if (!b.startDate) throw new HttpError(409, 'booksNotStarted');
     const range = rangeOf(req.query || {});
     const lang = deps.langOf ? deps.langOf(req) : 'ar';
-    const buf = excel.workbook(b, { lang, ...range, payroll: can(req, 'payroll') });
+    const placeName = (id) => (id ? { ar: nameOfPlace(id), en: nameOfPlace(id, 'en') } : null);
+    const rec = receiptList(store.db).filter((r) => (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to)).map((r) => ({ ...r, placeName: placeName(r.placeId) || (r.boxId ? { ar: `صندوق ${r.who}`, en: `${r.who}'s box` } : null) }));
+    const buf = excel.workbook(b, { lang, ...range, payroll: can(req, 'payroll'), receipts: rec });
     res.set('Content-Disposition', `attachment; filename="books-${range.from || b.startDate}-to-${range.to || today()}.xlsx"`);
     res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(buf);
   });
@@ -196,6 +233,7 @@ function mount(app, deps) {
       opening: { at: (bk.opening || {}).at || null, byName: (bk.opening || {}).byName || '', lines: typed },
       auto, check: ledger.openingCheck(db, typed, auto),
       places: finance.placesOf(db).filter((p) => !p.archived).map((p) => ({ id: p.id, kind: p.kind, name: p.name, code: ledger.placeCode(db, p.id) })),
+      boxes: (db.boxes || []).filter((b) => !b.closedAt).map((b) => ({ id: b.id, name: b.name, code: ledger.boxCode(db, b.id) })),
       parties: finance.partiesOf(db).filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, kind: p.kind, name: p.name })),
       partners: ledger.PARTNERS,
       categories: ledger.categoriesOf(db),
@@ -330,6 +368,362 @@ function mount(app, deps) {
     res.json(e);
   });
 
+  // ==================== Receipt numbers (stage 2; D-24) ====================
+  // Every write numbers the money records it made (src/acct-receipts.js assignMissing), under the store's lock and in
+  // the same write, so no money route of src/app.js has to ask for a number itself.
+  if (!store.mutate.acctReceipts) {
+    const plain = store.mutate.bind(store);
+    store.mutate = function mutateWithReceipts(fn) {
+      return plain((db) => {
+        const out = fn ? fn(db) : undefined;
+        if (receipts.assignMissing(db)) movePhotos(db);
+        return out;
+      });
+    };
+    store.mutate.acctReceipts = true;
+  }
+  /** Numbers for records saved without one (before this code, or by a copy of the site without it): one write. */
+  const numberNow = () => {
+    const since = (store.db.books || {}).startDate;
+    if (since && receipts.moneyRecords(store.db, since).some((x) => !x.holder.receiptNo)) store.mutate(() => {});
+  };
+  numberNow();
+  const photosDir = path.join(deps.dataDir || '.', 'receipts');
+  /** Photos kept under 'x-<id>' before a box expense had its number: moved to the number once it has one (D-31). */
+  function movePhotos(db) {
+    for (const x of db.boxExpenses || []) {
+      const key = `x-${x.id}`;
+      const list = (db.receiptPhotos || {})[key];
+      if (!x.receiptNo || !list) continue;
+      const to = receipts.keyOf(x.receiptNo);
+      try {
+        fs.mkdirSync(path.join(photosDir, to), { recursive: true });
+        for (const p of list) fs.renameSync(path.join(photosDir, key, `${p.n}.jpg`), path.join(photosDir, to, `${p.n}.jpg`));
+        fs.rmSync(path.join(photosDir, key), { recursive: true, force: true });
+      } catch (e) { continue; }
+      db.receiptPhotos[x.receiptNo] = list;
+      delete db.receiptPhotos[key];
+    }
+  }
+  const staffOf = () => (deps.staff ? deps.staff() : []).map((u) => ({ id: u.id, name: u.name || u.username, username: u.username, disabled: u.active === false }));
+  const limitNow = () => Number((deps.finSettings ? deps.finSettings() : { payLimit: 5000 }).payLimit || 0);
+  const nameOfPlace = (id, lang = 'ar') => { const p = finance.placesOf(store.db).find((x) => x.id === id); return p ? (typeof p.name === 'object' ? p.name[lang] || p.name.en : p.name) : ''; };
+
+  /**
+   * Every receipt, newest first: [{ no, dir, date, who, what, placeId?, boxId?, amount, photos, manual, void, waiting,
+   * source }]. Worked out from the records that carry a number (src/acct-receipts.js).
+   */
+  function receiptList(db) {
+    const out = [];
+    const photos = db.receiptPhotos || {};
+    const add = (no, x) => { if (no) out.push({ no, dir: receipts.dirOfNo(no), photos: (photos[no] || []).length, ...x }); };
+    const partyName = new Map(finance.partiesOf(db).map((p) => [p.id, p.name]));
+    for (const o of db.orders || []) {
+      const c = (o.customer && o.customer.name) || '';
+      for (const r of (o.payment && o.payment.received) || []) add(r.receiptNo, { date: finance.dayOf(r.at), at: r.at, who: c, what: { en: `Order ${o.number}`, ar: `طلب ${o.number}` }, placeId: r.placeId || finance.placeForMethod(db, o.payment.method), amount: r.amount, source: { type: 'payment', id: o.id, no: o.number } });
+      for (const r of o.refunds || []) add(r.receiptNo, { date: finance.dayOf(r.at), at: r.at, who: c, what: { en: `Refund on order ${o.number}`, ar: `استرجاع على الطلب ${o.number}` }, placeId: r.placeId || finance.placeForMethod(db, (o.payment || {}).method), amount: r.amount, source: { type: 'refund', id: o.id, no: o.number } });
+    }
+    const cat = (id) => ledger.categoryOf(db, id).name;
+    for (const e of db.expenses || []) {
+      const no = e.receiptNo || (e.paid && e.paid.receiptNo);
+      add(no, { date: e.paid && e.paid.receiptNo ? e.paid.date : e.date, at: e.createdAt, who: e.description || '', what: cat(e.category), placeId: e.placeId || (e.paid && e.paid.placeId), amount: e.amount, void: Boolean(e.void), by: e.byName || '', source: { type: 'expense', id: e.id } });
+    }
+    for (const p of db.supPayments || []) add(p.receiptNo, { date: p.date, at: p.createdAt, who: partyName.get(p.partyId) || '', what: { en: 'Payment on account', ar: 'دفعة من حسابه' }, placeId: p.placeId, amount: p.amount, void: Boolean(p.void), by: p.byName || '', source: { type: 'supPayment', id: p.id, partyId: p.partyId } });
+    for (const m of db.cashMoves || []) {
+      if (!m.receiptNo) continue;
+      const partner = ledger.partnerOf(m.partnerId);
+      const what = m.kind === 'transfer' ? { en: `Transfer to ${nameOfPlace(m.to, 'en')}`, ar: `تحويل لـ ${nameOfPlace(m.to)}` } : { en: m.reason || m.kind, ar: { capital: 'رأس مال', drawings: 'سحب شريك', income: 'دخل تاني', fees: 'رسوم بنك أو محفظة', other: m.kind === 'deposit' ? 'فلوس داخلة' : 'سحب' }[m.reason] || '' };
+      add(m.receiptNo, { date: m.date, at: m.createdAt, who: partner ? partner.name : m.note || '', what, placeId: m.kind === 'transfer' ? m.from : m.placeId, amount: Math.abs(m.amount), void: Boolean(m.void), by: m.byName || '', source: { type: 'cashMove', id: m.id } });
+    }
+    const boxName = new Map((db.boxes || []).map((b) => [b.id, b.name]));
+    for (const m of db.boxMoves || []) add(m.receiptNo, { date: m.date, at: m.createdAt, who: boxName.get(m.boxId) || '', what: m.kind === 'close' ? { en: 'Box closed: money back', ar: 'قفل الصندوق: الباقي رجع' } : { en: 'Money for the box', ar: 'تزويد الصندوق' }, placeId: m.placeId, amount: m.amount, by: m.byName || '', source: { type: 'boxMove', id: m.id, boxId: m.boxId } });
+    for (const x of db.boxExpenses || []) add(x.receiptNo, { date: x.date, at: x.createdAt, who: boxName.get(x.boxId) || '', what: { en: x.text, ar: x.text }, boxId: x.paidFromPlace ? null : x.boxId, fromBox: x.boxId, placeId: x.paidFromPlace || null, amount: x.amount, waiting: x.status === 'waiting', rejected: x.status === 'rejected', category: cat(x.categoryId), source: { type: 'boxExpense', id: x.id, boxId: x.boxId } });
+    for (const r of db.manualReceipts || []) add(r.receiptNo, { date: r.date, at: r.createdAt, who: r.party ? (partyName.get(r.party) || r.party) : '', what: { en: r.text, ar: r.text }, placeId: r.placeId, amount: r.amount, manual: true, void: Boolean(r.void), by: r.byName || '', source: { type: 'manualReceipt', id: r.id } });
+    for (const fn of RECEIPT_ROWS) out.push(...fn(db));
+    return out.sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
+  }
+  /** Who may see a receipt's photos: Management and Finance; a box holder their own box's (decision 7). */
+  const mayPhotos = (req, row) => can(req, 'books.edit') || Boolean(row && row.fromBox && (boxes.boxOf(store.db, row.fromBox) || {}).holderStaffId === (req.adminWho || {}).id);
+  /**
+   * A receipt by its number; or, for a box expense over the limit that has no number yet (it waits before paying),
+   * 'x-<expense id>': its photos are kept under that key and shown with the expense once it is numbered (D-31).
+   */
+  const findReceipt = (no) => {
+    if (/^x-[0-9a-f-]{36}$/.test(no)) {
+      const x = (store.db.boxExpenses || []).find((e) => e.id === no.slice(2));
+      return x ? { no, dir: 'out', date: x.date, who: (boxes.boxOf(store.db, x.boxId) || {}).name || '', what: { en: x.text, ar: x.text }, fromBox: x.boxId, amount: x.amount, source: { type: 'boxExpense', id: x.id, boxId: x.boxId } } : null;
+    }
+    return receiptList(store.db).find((r) => r.no === no) || null;
+  };
+
+  app.get('/api/admin/books/receipts', guard, (req, res) => {
+    numberNow();
+    const q = req.query || {};
+    const range = rangeOf(q);
+    let list = receiptList(store.db).filter((r) => (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to));
+    const counts = { all: list.length, in: list.filter((r) => r.dir === 'in').length, out: list.filter((r) => r.dir === 'out').length, manual: list.filter((r) => r.manual).length, waiting: list.filter((r) => r.waiting).length };
+    if (q.chip === 'in' || q.chip === 'out') list = list.filter((r) => r.dir === q.chip);
+    if (q.chip === 'manual') list = list.filter((r) => r.manual);
+    if (q.chip === 'waiting') list = list.filter((r) => r.waiting);
+    const find = String(q.q || '').trim().toLowerCase();
+    if (find) list = list.filter((r) => [r.no, r.who, r.what && r.what.ar, r.what && r.what.en, r.source && r.source.no, String(r.amount)].some((v) => String(v || '').toLowerCase().includes(find)));
+    const size = 50;
+    const page = Math.max(1, Number(q.page) || 1);
+    const placeNames = Object.fromEntries(finance.placesOf(store.db).map((p) => [p.id, typeof p.name === 'object' ? p.name : { ar: p.name, en: p.name }]));
+    res.json({ startDate: (store.db.books || {}).startDate || null, counts, total: list.length, page, pages: Math.max(1, Math.ceil(list.length / size)), receipts: list.slice((page - 1) * size, page * size), payLimit: limitNow(), placeNames });
+  });
+  /** One receipt: the voucher's details, its photos, and its entry (the lines the books made from it). */
+  app.get('/api/admin/books/receipts/:no', guard, (req, res) => {
+    const row = findReceipt(String(req.params.no));
+    if (!row) throw new HttpError(404, 'receiptGone');
+    const b = booksFor(req);
+    const lines = b.entries.filter((e) => e.source && e.source.type === row.source.type && (e.source.id === row.source.id) && (!e.source.receiptNo || e.source.receiptNo === row.no))
+      .flatMap((e) => e.lines.map((l) => ({ ...l, date: e.date, memo: e.memo })));
+    const names = new Map(b.accounts.map((a) => [a.code, a.name]));
+    res.json({ receipt: row, photos: ((store.db.receiptPhotos || {})[row.no] || []).map((p) => ({ n: p.n, at: p.at })), entry: lines.map((l) => ({ ...l, name: names.get(l.account) || l.account })), placeName: row.placeId ? { ar: nameOfPlace(row.placeId), en: nameOfPlace(row.placeId, 'en') } : null });
+  });
+  /** «+ إيصال بإيدك»: a receipt written by hand (in or out of a place, against an account). */
+  function saveManualReceipt(req) {
+    const { receipt, error } = receipts.cleanManual(store.db, req.body, { accounts: ledger.chart(store.db) });
+    if (error) throw new HttpError(400, error);
+    lockCheck(receipt.date);
+    return store.mutate((db) => {
+      db.manualReceipts ||= [];
+      const r = { id: crypto.randomUUID(), ...receipt, createdAt: new Date().toISOString(), ...who(req) };
+      db.manualReceipts.push(r);
+      return r;
+    });
+  }
+  const manualSaid = (r) => say(`Receipt ${r.receiptNo} by hand: ${money(r.amount, 'en')}`, `إيصال بإيدك ${r.receiptNo}: ${money(r.amount, 'ar')}`);
+  app.post('/api/admin/books/receipts', guard, express.json({ limit: '4kb' }), (req, res) => {
+    const r = saveManualReceipt(req);
+    res.locals.summary = manualSaid(r);
+    res.status(201).json(r);
+  });
+  app.delete('/api/admin/books/receipts/:no', guard, (req, res) => {
+    const r = (store.db.manualReceipts || []).find((x) => x.receiptNo === req.params.no && !x.void);
+    if (!r) throw new HttpError(404, 'receiptGone');
+    lockCheck(r.date);
+    store.mutate((db) => { const x = db.manualReceipts.find((y) => y.id === r.id); x.void = { at: new Date().toISOString(), ...who(req) }; });
+    res.locals.summary = say(`Cancelled receipt ${r.receiptNo}`, `لغى الإيصال ${r.receiptNo}`);
+    res.json({ ok: true });
+  });
+  // ---- Photos: up to 5 per receipt, Management and Finance (and a box holder their own box's) ----
+  app.post('/api/admin/books/receipts/:no/photos', guard, express.raw({ type: () => true, limit: '6mb' }), async (req, res, next) => {
+    try {
+      const row = findReceipt(String(req.params.no));
+      if (!row) throw new HttpError(404, 'receiptGone');
+      if (!mayPhotos(req, row)) throw new HttpError(403, 'noPermission');
+      const buf = req.body;
+      if (!Buffer.isBuffer(buf) || !buf.length || buf.length > receipts.MAX_PHOTO_BYTES) throw new HttpError(400, 'photoBad');
+      const head = buf.subarray(0, 12);
+      const isImg = (head[0] === 0xff && head[1] === 0xd8) || head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) || (head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WEBP');
+      if (!isImg) throw new HttpError(400, 'photoBad');
+      // (Kept as a JPEG at most 1600 px, its hidden details (place, camera) dropped: what is kept is the picture.)
+      let jpg;
+      try { jpg = await require('sharp')(buf).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer(); } catch (e) { throw new HttpError(400, 'photoBad'); }
+      const key = receipts.keyOf(row.no) || row.no;
+      const n = store.mutate((db) => {
+        db.receiptPhotos ||= {};
+        const list = db.receiptPhotos[row.no] || [];
+        if (list.length >= receipts.MAX_PHOTOS) throw new HttpError(409, 'photoMax');
+        const next = list.reduce((m, p) => Math.max(m, p.n), 0) + 1;
+        fs.mkdirSync(path.join(photosDir, key), { recursive: true });
+        fs.writeFileSync(path.join(photosDir, key, `${next}.jpg`), jpg);
+        db.receiptPhotos[row.no] = [...list, { n: next, at: new Date().toISOString(), by: (req.adminWho || {}).id || null }];
+        return next;
+      });
+      res.locals.summary = say(`A photo on receipt ${row.no}`, `صورة على الإيصال ${row.no}`);
+      res.status(201).json({ n });
+    } catch (e) { next(e); }
+  });
+  app.get('/api/admin/books/receipts/:no/photos/:n', guard, (req, res) => {
+    const row = findReceipt(String(req.params.no));
+    if (!row) throw new HttpError(404, 'receiptGone');
+    if (!mayPhotos(req, row)) throw new HttpError(403, 'noPermission');
+    const n = Number(req.params.n);
+    if (!((store.db.receiptPhotos || {})[row.no] || []).some((p) => p.n === n)) throw new HttpError(404, 'notFound');
+    res.set('Cache-Control', 'private, no-store');
+    res.type('image/jpeg').send(fs.readFileSync(path.join(photosDir, receipts.keyOf(row.no) || row.no, `${n}.jpg`)));
+  });
+  app.delete('/api/admin/books/receipts/:no/photos/:n', guard, (req, res) => {
+    const row = findReceipt(String(req.params.no));
+    if (!row) throw new HttpError(404, 'receiptGone');
+    if (!mayPhotos(req, row)) throw new HttpError(403, 'noPermission');
+    const n = Number(req.params.n);
+    store.mutate((db) => {
+      const list = (db.receiptPhotos || {})[row.no] || [];
+      if (!list.some((p) => p.n === n)) throw new HttpError(404, 'notFound');
+      db.receiptPhotos[row.no] = list.filter((p) => p.n !== n);
+    });
+    // (The file goes too: a photo taken back by mistake is not kept anywhere.)
+    try { fs.rmSync(path.join(photosDir, receipts.keyOf(row.no) || row.no, `${n}.jpg`), { force: true }); } catch (e) { /* gone */ }
+    res.locals.summary = say(`Removed a photo from receipt ${row.no}`, `شال صورة من الإيصال ${row.no}`);
+    res.json({ ok: true });
+  });
+
+  // ==================== «الصناديق الفرعية» (Management: boxes.review; Finance reads) ====================
+  const boxFor = (id, { open = true } = {}) => {
+    const b = boxes.boxOf(store.db, String(id || ''));
+    if (!b || (open && b.closedAt)) throw new HttpError(404, 'boxGone');
+    return b;
+  };
+  const expenseFor = (id) => {
+    const x = (store.db.boxExpenses || []).find((e) => e.id === id && !e.void);
+    if (!x) throw new HttpError(404, 'notFound');
+    return x;
+  };
+  /** A box as the screens show it: its numbers and, when asked, its expenses (newest first) with their photos. */
+  function boxView(db, b, { full = false } = {}) {
+    const st = boxes.boxState(db, b);
+    const holder = staffOf().find((s) => s.id === b.holderStaffId);
+    const out = { id: b.id, name: b.name, job: b.job || '', holderStaffId: b.holderStaffId, holder: holder ? holder.name : b.name, placeId: b.placeId, since: ((db.boxMoves || []).find((m) => m.boxId === b.id && m.kind === 'fund') || {}).date || null, closedAt: b.closedAt || null, ...st };
+    if (full) {
+      const photos = db.receiptPhotos || {};
+      out.expenses = (db.boxExpenses || []).filter((x) => x.boxId === b.id && !x.void).map((x) => ({ ...x, category: ledger.categoryOf(db, x.categoryId).name, photoKey: x.receiptNo || `x-${x.id}`, photos: (photos[x.receiptNo || `x-${x.id}`] || []).map((p) => p.n) })).sort((a, c) => c.date.localeCompare(a.date) || String(c.createdAt).localeCompare(String(a.createdAt)));
+      out.moves = (db.boxMoves || []).filter((m) => m.boxId === b.id && !m.void).sort((a, c) => c.date.localeCompare(a.date));
+    }
+    return out;
+  }
+  app.get('/api/admin/books/boxes', guard, (req, res) => {
+    const db = store.db;
+    const list = (db.boxes || []).filter((b) => !b.closedAt || req.query.closed === '1').map((b) => boxView(db, b));
+    const sum = (k) => ledger.round2(list.reduce((n, x) => n + (x[k] || 0), 0));
+    const one = req.query.id ? (db.boxes || []).find((b) => b.id === req.query.id) : null;
+    res.json({
+      boxes: list, totals: { given: sum('given'), spent: sum('spent'), left: sum('left'), waiting: sum('waiting'), approvedSinceRefill: sum('approvedSinceRefill') },
+      box: one ? boxView(db, one, { full: true }) : null, limit: limitNow(),
+      staff: can(req, 'boxes.review') ? staffOf().filter((s) => !s.disabled && !boxes.holderBox(db, s.id)) : [],
+      places: finance.placesOf(db).filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      categories: ledger.categoriesOf(db).filter((c) => !c.archived),
+      review: can(req, 'boxes.review'),
+    });
+  });
+  /** «+ صندوق جديد»: a box for a staff member, with its first money from a place. */
+  app.post('/api/admin/books/boxes', guard, express.json({ limit: '2kb' }), (req, res) => {
+    const { box, fund, error } = boxes.cleanNewBox(store.db, req.body, { staff: staffOf(), today: today() });
+    if (error) throw new HttpError(400, error);
+    lockCheck(fund.date);
+    const out = store.mutate((db) => {
+      db.boxes ||= [];
+      db.boxMoves ||= [];
+      if (boxes.holderBox(db, box.holderStaffId)) throw new HttpError(409, 'boxExists');
+      const b = { id: crypto.randomUUID(), ...box, createdAt: new Date().toISOString(), ...who(req) };
+      db.boxes.push(b);
+      db.boxMoves.push({ id: crypto.randomUUID(), boxId: b.id, ...fund, createdAt: b.createdAt, ...who(req) });
+      return b;
+    });
+    res.locals.summary = say(`New box for ${out.name}: ${money(fund.amount, 'en')}`, `صندوق جديد لـ ${out.name}: ${money(fund.amount, 'ar')}`);
+    res.status(201).json(boxView(store.db, out, { full: true }));
+  });
+  /** «زوّد الصندوق بـ …»: the approved total since the last refill (or an amount typed), from a place. */
+  app.post('/api/admin/books/boxes/:id/refill', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const b = boxFor(req.params.id);
+    const st = boxes.boxState(store.db, b);
+    const body = req.body || {};
+    const amount = body.amount == null || body.amount === '' ? st.approvedSinceRefill : finance.amountOf(body.amount);
+    if (!(amount > 0)) throw new HttpError(400, amount === 0 ? 'nothingToRefill' : 'badAmount');
+    const placeId = body.placeId || b.placeId;
+    if (!finance.placesOf(store.db).some((p) => p.id === placeId && !p.archived)) throw new HttpError(400, 'badPlace');
+    const date = finance.isDay(body.date) ? body.date : today();
+    lockCheck(date);
+    store.mutate((db) => { db.boxMoves ||= []; db.boxMoves.push({ id: crypto.randomUUID(), boxId: b.id, kind: 'refill', amount, placeId, date, createdAt: new Date().toISOString(), ...who(req) }); });
+    res.locals.summary = say(`Refilled ${b.name}'s box: ${money(amount, 'en')}`, `زوّد صندوق ${b.name}: ${money(amount, 'ar')}`);
+    res.json(boxView(store.db, boxes.boxOf(store.db, b.id), { full: true }));
+  });
+  /** «اقفل الصندوق»: what is left goes back to a place; the box keeps its history. */
+  app.post('/api/admin/books/boxes/:id/close', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const b = boxFor(req.params.id);
+    const st = boxes.boxState(store.db, b);
+    const placeId = (req.body || {}).placeId || b.placeId;
+    if (!finance.placesOf(store.db).some((p) => p.id === placeId && !p.archived)) throw new HttpError(400, 'badPlace');
+    lockCheck(today());
+    store.mutate((db) => {
+      const x = db.boxes.find((y) => y.id === b.id);
+      if (st.left > 0) db.boxMoves.push({ id: crypto.randomUUID(), boxId: b.id, kind: 'close', amount: st.left, placeId, date: today(), createdAt: new Date().toISOString(), ...who(req) });
+      x.closedAt = new Date().toISOString();
+    });
+    res.locals.summary = say(`Closed ${b.name}'s box (${money(st.left, 'en')} back)`, `قفل صندوق ${b.name} (رجع ${money(st.left, 'ar')})`);
+    res.json({ ok: true });
+  });
+  /** Approve an expense spent from a box (it counts as an expense now: Management's answer 2). */
+  app.post('/api/admin/books/box-expenses/:id/approve', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const x = expenseFor(req.params.id);
+    if (x.status !== 'waiting') throw new HttpError(409, 'boxExpenseDone');
+    lockCheck(today());
+    store.mutate((db) => { const e = db.boxExpenses.find((y) => y.id === x.id); e.status = 'approved'; e.review = { at: new Date().toISOString(), ...who(req) }; });
+    res.locals.summary = say(`Approved a box expense: ${x.text} (${money(x.amount, 'en')})`, `اعتمد مصروف صندوق: ${x.text} (${money(x.amount, 'ar')})`);
+    res.json({ ok: true });
+  });
+  /** Reject it (why is required): the person owes it, taken from their salary (decision 5c). */
+  app.post('/api/admin/books/box-expenses/:id/reject', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const x = expenseFor(req.params.id);
+    if (x.status !== 'waiting' && x.status !== 'request') throw new HttpError(409, 'boxExpenseDone');
+    const why = String((req.body || {}).why || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!why) throw new HttpError(400, 'rejectWhy');
+    lockCheck(today());
+    store.mutate((db) => { const e = db.boxExpenses.find((y) => y.id === x.id); e.status = x.status === 'request' ? 'refused' : 'rejected'; e.review = { at: new Date().toISOString(), ...who(req), why }; });
+    res.locals.summary = say(`Rejected a box expense: ${x.text} (${why})`, `رفض مصروف صندوق: ${x.text} (${why})`);
+    res.json({ ok: true });
+  });
+  /**
+   * An expense over the limit, waiting BEFORE it is paid: Management chooses how (decision 5, the two ways):
+   * { way: 'main', placeId } paid from that place, or { way: 'refill', placeId } the box refilled by what it lacks first.
+   * Either way the receipt names the box it was for.
+   */
+  app.post('/api/admin/books/box-expenses/:id/decide', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const x = expenseFor(req.params.id);
+    if (x.status !== 'request') throw new HttpError(409, 'boxExpenseDone');
+    const b = boxFor(x.boxId);
+    const body = req.body || {};
+    if (body.way !== 'main' && body.way !== 'refill') throw new HttpError(400, 'badWay');
+    const placeId = body.placeId || b.placeId;
+    if (!finance.placesOf(store.db).some((p) => p.id === placeId && !p.archived)) throw new HttpError(400, 'badPlace');
+    lockCheck(today());
+    const st = boxes.boxState(store.db, b);
+    const now = new Date().toISOString();
+    store.mutate((db) => {
+      const e = db.boxExpenses.find((y) => y.id === x.id);
+      if (body.way === 'main') {
+        Object.assign(e, { status: 'approved', paidFromPlace: placeId, review: { at: now, ...who(req), way: 'main' } });
+      } else {
+        const lack = ledger.round2(Math.max(0, x.amount - st.left));
+        if (lack > 0) db.boxMoves.push({ id: crypto.randomUUID(), boxId: b.id, kind: 'refill', amount: lack, placeId, date: today(), createdAt: now, ...who(req), forExpense: x.id });
+        // (Paid from the box once it has the money: approved at once, Management having said yes before paying.)
+        Object.assign(e, { status: 'approved', date: today(), createdAt: new Date(Date.parse(now) + 1).toISOString(), review: { at: new Date(Date.parse(now) + 2).toISOString(), ...who(req), way: 'refill' } });
+      }
+    });
+    res.locals.summary = say(`Approved before paying: ${x.text} (${money(x.amount, 'en')}, ${body.way === 'main' ? 'from the main cash box' : 'box refilled first'})`, `وافق قبل الدفع: ${x.text} (${money(x.amount, 'ar')}، ${body.way === 'main' ? 'من الخزنة الرئيسية' : 'الصندوق اتزوّد الأول'})`);
+    res.json({ ok: true });
+  });
+
+  // ==================== «صندوقي»: a holder's own box (anyone signed in; only their own) ====================
+  app.get('/api/admin/books/mybox', guard, (req, res) => {
+    const b = boxes.holderBox(store.db, (req.adminWho || {}).id);
+    if (!b) return res.json({ box: null });
+    const v = boxView(store.db, b, { full: true });
+    // (Their own rejected ones, and what they owe: Management's reason shown to them.)
+    res.json({ box: { ...v, owed: v.rejected, moves: undefined }, limit: limitNow(), categories: ledger.categoriesOf(store.db).filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name })) });
+  });
+  app.post('/api/admin/books/mybox/expenses', guard, express.json({ limit: '2kb' }), (req, res) => {
+    const b = boxes.holderBox(store.db, (req.adminWho || {}).id);
+    if (!b) throw new HttpError(404, 'noBox');
+    const { expense, error } = boxes.cleanExpense(store.db, req.body, { today: today(), limit: limitNow() });
+    if (error) throw new HttpError(400, error);
+    lockCheck(expense.date);
+    const st = boxes.boxState(store.db, b);
+    // (Within the limit it is paid from the box, so the box must have it; over the limit Management decides first.)
+    if (expense.status === 'waiting' && expense.amount > st.left + 0.004) throw new HttpError(409, 'boxNotEnough', { left: money(st.left, deps.langOf ? deps.langOf(req) : 'ar') });
+    const out = store.mutate((db) => {
+      db.boxExpenses ||= [];
+      const x = { id: crypto.randomUUID(), boxId: b.id, ...expense, createdAt: new Date().toISOString(), ...who(req) };
+      db.boxExpenses.push(x);
+      return x;
+    });
+    res.locals.summary = say(`Box expense: ${out.text} (${money(out.amount, 'en')})${out.status === 'request' ? ', waits for Management before paying' : ''}`, `مصروف صندوق: ${out.text} (${money(out.amount, 'ar')})${out.status === 'request' ? '، مستني موافقة الإدارة قبل الدفع' : ''}`);
+    res.status(201).json(out);
+  });
+
   // ==================== Approval checks (src/app.js APPROVAL_CHECKS) ====================
   // A team member's money change up to the limit Management set goes through at once; more waits (as today).
   const overLimit = (amount) => Number(amount) > Number((deps.finSettings ? deps.finSettings() : { payLimit: 5000 }).payLimit || 0);
@@ -345,6 +739,15 @@ function mount(app, deps) {
       req.res.locals.summary = monthlySaid(e);
       return { answer: e };
     },
+    // A manual receipt by Finance: up to the limit at once; more waits for Management (as every money change).
+    'POST /api/admin/books/receipts': (req) => {
+      const { receipt, error } = receipts.cleanManual(store.db, req.body, { accounts: ledger.chart(store.db) });
+      if (error) throw new HttpError(400, error);
+      if (overLimit(receipt.amount)) return {};
+      const r = saveManualReceipt(req);
+      req.res.locals.summary = manualSaid(r);
+      return { answer: r };
+    },
     'POST /api/admin/expenses/:id/paid': (req) => {
       const e = (store.db.expenses || []).find((x) => x.id === req.params.id && !x.void);
       if (!e) throw new HttpError(404, 'expenseGone');
@@ -355,6 +758,7 @@ function mount(app, deps) {
   };
 
   return {
+    receiptList: () => receiptList(store.db),
     approvalChecks,
     lockCheck,
     books,
@@ -364,4 +768,4 @@ function mount(app, deps) {
   };
 }
 
-module.exports = { mount, monthlyList, sourceInfo, WORDS };
+module.exports = { mount, monthlyList, sourceInfo, WORDS, addReceiptRows: (fn) => RECEIPT_ROWS.push(fn) };

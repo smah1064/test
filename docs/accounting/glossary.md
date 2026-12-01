@@ -35,6 +35,13 @@ chart. The screens put the plain word first and the technical one after it when 
 | اتدفع | Paid | The action that records when an expense typed with no place was paid, and from where. |
 | إيصال | Receipt | A numbered paper for every money movement (stage 2): «س-» in, «ص-» out. |
 | صندوق فرعي | Sub cash box | Money a staff member holds and spends from, reviewed by Management after (stage 2). |
+| صندوقي | My box | The holder's own box, a card on their «اليوم»: what is left, what waits, the form to add an expense with a photo. |
+| تزويد الصندوق | Refill | Money given to a box again, normally the approved total since the last refill. |
+| طلب قبل الدفع | Request before paying | A box expense over the limit (5,000): it waits for Management before it is paid. |
+| اتعتمد / اترفض | Approved / rejected | Management's review of a box expense after it was spent. A rejected one is owed by the person. |
+| إيصال استلام نقدية | Cash received | A numbered receipt «س-» for money in. |
+| إيصال صرف نقدية | Cash paid | A numbered receipt «ص-» for money out. |
+| إيصال بإيدك | Receipt by hand | A receipt written by hand for money no other screen records. |
 | شيك | Cheque | Received or paid, with its due date and status (stage 3). |
 | سلفة | Advance | Money given to a staff member ahead of their salary, taken back later (stage 4). |
 | قسيمة المرتب | Payslip | A person's pay for a month, with what was added and taken off (stage 4). |
@@ -60,6 +67,7 @@ chart. The screens put the plain word first and the technical one after it when 
 | 1350 | لينا عند الغير | Owed to us | Asset |
 | 1400 | سلف العاملين | Staff advances | Asset, per employee |
 | 1410 | مبالغ على العاملين | Owed by staff | Asset, per staff member |
+| 1450 | مصروفات صناديق مستنية المراجعة | Box expenses waiting for review | Asset (stage 2, D-28) |
 | 1500 | الماكينات والأجهزة | Machines and equipment | Asset |
 | 1590 | مجمع الإهلاك | Accumulated depreciation | Asset (minus) |
 | 2100 | الموردين | Suppliers | Liability, per supplier |

@@ -38,7 +38,7 @@ window.AdminBooks = (() => {
     { id: 'setup', perm: 'books.setup', stage: 1, mgmt: true },
   ];
   /** The stages in the code. */
-  const BUILT = 1;
+  const BUILT = 2;
   /** On a phone, the four most used first (then «المزيد»). */
   const PHONE_FIRST = ['home', 'reports', 'receipts', 'boxes'];
   /** The tabs this person sees, in order. */
@@ -88,6 +88,7 @@ window.AdminBooks = (() => {
       return n;
     };
     for (const [id, v] of Object.entries(form.places || {})) have += add(v, `place-${id}`);
+    for (const [id, v] of Object.entries(form.boxes || {})) have += add(v, `box-${id}`);
     for (const [i, x] of (form.owed || []).entries()) have += add(x && x.amount, `owed-${i}`);
     for (const [id, v] of Object.entries(form.parties || {})) owe += add(v, `party-${id}`);
     for (const [id, v] of Object.entries(form.capital || {})) capital += add(v, `capital-${id}`);
@@ -157,8 +158,16 @@ window.AdminBooks = (() => {
   const mgmtTag = () => `<span class="ac-mgmt">${esc(t('bk.mgmtOnly'))}</span>`;
   const active = () => S.view !== null;
 
+  // ---------- Parts in their own files (stage 2 on: js/admin-books-boxes.js, js/admin-books-receipts.js) ----------
+  /**
+   * A part registers { load(kit), html(kit), click(e, kit) → true when handled, input(e, kit), change(e, kit),
+   * after(root, kit) } under its tab's id; `kit` (below) is what it may use of this file.
+   */
+  const PARTS = {};
+  let kit = null;
   // ---------- Loading ----------
   async function load() {
+    if (PARTS[S.view]) { S.part = await PARTS[S.view].load(kit); return; }
     if (S.view === 'home') S.home = await H.api('/api/admin/books/home');
     else if (S.view === 'reports') {
       S.rep = await H.api(`/api/admin/books/report?kind=${encodeURIComponent(S.report)}&${periodQuery(S.period, S.from, S.to)}`);
@@ -179,7 +188,7 @@ window.AdminBooks = (() => {
     if (auto && document.querySelector('dialog[open]')) return;
     if (auto && S.view === 'setup') return;
     await load();
-    const sig = JSON.stringify([S.view, P().lang, S.home, S.rep, S.lines, S.setup, S.report, S.period]);
+    const sig = JSON.stringify([S.view, P().lang, S.home, S.rep, S.lines, S.setup, S.report, S.period, S.part]);
     if (auto && sig === S.drawn) return;
     S.drawn = sig;
     render();
@@ -206,9 +215,11 @@ window.AdminBooks = (() => {
     // (Row 1's own lead, period and parts step aside while a books tab is open: js/admin-accounts.js frame().)
     if (window.AdminAccounts && AdminAccounts.frame) AdminAccounts.frame();
     if (!active()) { root.innerHTML = ''; return; }
-    const body = S.view === 'home' ? homeHtml() : S.view === 'reports' ? reportsHtml() : S.view === 'setup' ? setupHtml() : '';
+    const body = PARTS[S.view] ? PARTS[S.view].html(kit) : S.view === 'home' ? homeHtml() : S.view === 'reports' ? reportsHtml() : S.view === 'setup' ? setupHtml() : '';
     root.innerHTML = `<p class="fin-lead bk-lead">${esc(t(`bk.lead.${S.view}`))}</p>${body}`;
     if (S.view === 'setup') liveOpening();
+    if (PARTS[S.view] && PARTS[S.view].after) PARTS[S.view].after(root, kit);
+    loadPhotos(root);
   }
 
   // ==================== «خلاصة الفلوس» (acc-1) ====================
@@ -224,15 +235,24 @@ window.AdminBooks = (() => {
     const mo = h.month;
     const partner = (mo.partners || [])[0];
     const waitN = (h.waiting || []).filter((w) => w.status === 'due').length;
+    const rv = h.review || { n: 0, amount: 0, requests: 0, requestsAmount: 0 };
+    // (Stage 2: the box expenses waiting for review, and a request over the limit, as the picture's third tile.)
+    const third = rv.n || rv.requests
+      ? tile(money(rv.amount), t('bk.home.review'), esc([t('bk.home.reviewSub', { n: num(rv.n) }), rv.requests ? t('bk.home.reviewReq', { v: num(rv.requestsAmount) }) : ''].filter(Boolean).join(ar() ? '، ' : ' · ')), 'warn')
+      : tile(num(waitN), t('bk.home.waiting'), esc(t('bk.home.waitingSub')), waitN ? 'warn' : '');
     const tiles = `<div class="na-nums bk-tiles">
       ${tile(money(m.total), t('bk.home.allMoney'), esc(m.boxes.length ? t('bk.home.inPlaces', { n: num(m.places.length), b: num(m.boxes.length) }) : t('bk.home.inPlacesOnly', { n: num(m.places.length) })))}
       ${tile(money(mo.net), t('bk.home.profit', { month: monthName(mo.from.slice(0, 7)) }), esc(t('bk.home.profitSub', { sales: num(mo.sales), each: num(partner ? partner.amount : 0) })), mo.net >= 0 ? 'good' : 'bad')}
-      ${tile(num(waitN), t('bk.home.waiting'), esc(t('bk.home.waitingSub')), waitN ? 'warn' : '')}
+      ${third}
     </div>`;
-    const places = m.places.map((p) => tile(money(p.balance), tr(p.name), '')).join('') + m.boxes.map((b) => `<div class="na-num box"><span class="na-tag blue">${esc(t('bk.home.box'))}</span><b>${money(b.balance)}</b><span>${esc(b.name || '')}</span></div>`).join('');
+    const places = m.places.map((p) => tile(money(p.balance), tr(p.name), '')).join('') + m.boxes.map((b) => `<div class="na-num box${b.almostOut ? ' warn' : ''}"><span class="na-tag blue">${esc(t('bk.home.box'))}</span>${b.almostOut ? ` <span class="na-tag amber">${esc(t('bk.box.almostOut'))}</span>` : ''}<b>${money(b.balance)}</b><span>${esc(b.name || '')}</span>${b.waitingN ? `<small>${esc(t('bk.home.boxWaiting', { v: num(b.waiting), n: num(b.waitingN) }))}</small>` : ''}</div>`).join('');
     const where = `<div class="na-card"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.home.where'))}</h2><span class="muted small">${esc(t('bk.home.whereSub'))}</span></div>
       <div class="na-nums ac-places">${places}<div class="na-num bk-total"><b>${money(m.total)}</b><span>${esc(t('bk.home.total'))}</span>${m.boxes.length ? `<small>${esc(t('bk.home.boxesTotal', { v: money(m.boxesTotal) }))}</small>` : ''}</div></div></div>`;
-    const rows = (h.waiting || []).map((w) => (w.kind === 'monthly' ? (w.status === 'due'
+    const rows = (h.waiting || []).map((w) => (w.kind === 'boxRequest'
+      ? `<div class="na-row" data-bk-wait="${esc(w.id)}"><span class="ac-ico amber" aria-hidden="true">✋</span><div><b>${esc(t('bk.wait.request', { name: w.name, v: money(w.amount) }))}</b><small>${esc(t('bk.wait.requestSub', { text: w.text, limit: num(w.limit), left: num(w.left) }))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-box-go="${esc(w.boxId)}">${esc(t('bk.wait.decide'))}</button></div></div>`
+      : w.kind === 'boxReview'
+      ? `<div class="na-row"><span class="ac-ico amber" aria-hidden="true">🧾</span><div><b>${esc(t('bk.wait.review', { n: num(w.n), v: money(w.amount) }))}</b><small>${esc(w.per.map((x) => `${x.name} ${num(x.n)}`).join(ar() ? '، ' : ' · '))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-box-go="${esc((w.per[0] || {}).boxId || '')}">${esc(t('bk.wait.reviewGo'))}</button></div></div>`
+      : w.kind === 'monthly' ? (w.status === 'due'
       ? `<div class="na-row" data-bk-wait="${esc(w.id)}"><span class="ac-ico amber" aria-hidden="true">↻</span><div><b>${esc(t('bk.wait.monthlyDue', { name: tr(w.name), month: monthName(w.month), v: money(w.amount) }))}</b><small>${esc(t(w.rough ? 'bk.wait.monthlyRough' : 'bk.wait.monthlySub', { day: shortDay(w.day) }))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-confirm="${esc(w.id)}">${esc(t('bk.wait.confirm'))}</button>${can('books.setup') ? `<button class="btn btn-sm" type="button" data-bk-skip="${esc(w.id)}">${esc(t('bk.wait.skip'))}</button>` : ''}</div></div>`
       : `<div class="na-row"><span class="ac-ico" aria-hidden="true">↻</span><div><b>${esc(t('bk.wait.monthlySoon', { name: tr(w.name), month: monthName(w.month), v: money(w.amount), day: shortDay(w.day) }))}</b><small>${esc(t('bk.wait.monthlySoonSub'))}</small></div><div class="na-acts"></div></div>`) : '')).join('');
     const waiting = `<div class="na-card"><h2 class="na-h2">${esc(t('bk.home.waitingTitle'))}</h2>${rows ? `<div class="na-list ac-list">${rows}</div>` : `<p class="muted">${esc(t('bk.home.nothing'))}</p>`}</div>`;
@@ -246,6 +266,8 @@ window.AdminBooks = (() => {
         ${(mo.partners || []).map((p) => `<tr><td class="in">${esc(t('bk.st.partnerShare', { name: tr(p.name), pct: num(Math.round(p.share * 100)) }))}</td><td>${num(p.amount)}</td></tr>`).join('')}
       </tbody></table><p class="muted small bk-note">${esc(t('bk.home.opens'))}</p></div>`;
     const cards = [
+      ['boxes', '🧰', 'bk.card.boxes', 'bk.card.boxesSub', t('bk.card.boxesEm', { n: num((h.counts || {}).boxes || 0), w: num((h.counts || {}).boxesWaiting || 0) })],
+      ['receipts', '🧾', 'bk.card.receipts', 'bk.card.receiptsSub', t('bk.card.receiptsEm', { month: monthName(mo.from.slice(0, 7)), i: num(((h.counts || {}).receipts || {}).in || 0), o: num(((h.counts || {}).receipts || {}).out || 0) })],
       ['reports', '📊', 'bk.card.reports', 'bk.card.reportsSub', h.balanced ? t('bk.card.balanced') : t('bk.card.notBalanced')],
       ...(can('books.setup') ? [['setup', '⚙️', 'bk.card.setup', 'bk.card.setupSub', null]] : []),
     ].map(([v, ico, k, sub, em]) => `<button type="button" class="bk-card" data-books-go="${v}"><b><span aria-hidden="true">${ico}</span> ${esc(t(k))}</b><span>${esc(t(sub))}</span><em>${em ? esc(em) : mgmtTag()}</em></button>`).join('')
@@ -334,11 +356,13 @@ window.AdminBooks = (() => {
     const places = {};
     for (const p of s.places) { const l = lines.find((x) => x.account === p.code && x.side === 'debit'); places[p.id] = l ? String(l.amount) : ''; }
     const owed = lines.filter((l) => l.account === '1350').map((l) => ({ name: l.name || '', amount: String(l.amount) }));
+    const boxesF = {};
+    for (const b of s.boxes || []) { const l = lines.find((x) => x.account === b.code && x.side === 'debit'); boxesF[b.id] = l ? String(l.amount) : ''; }
     const parties = {};
     for (const p of s.parties) { const l = lines.find((x) => x.party === p.id); parties[p.id] = l ? String(l.amount) : ''; }
     const capital = {};
     for (const p of s.partners) { const l = lines.find((x) => x.account === p.capital); capital[p.id] = l ? String(l.amount) : ''; }
-    return { startDate: s.startDate || todayOf(), places, owed: owed.length ? owed : [{ name: '', amount: '' }], parties, capital };
+    return { startDate: s.startDate || todayOf(), places, boxes: boxesF, owed: owed.length ? owed : [{ name: '', amount: '' }], parties, capital };
   }
   const amountBox = (key, value, label, hint = '', { ro = false } = {}) => `<label class="ac-f"><span>${esc(label)}</span><span class="ac-in${ro ? ' ro' : ''}"><input type="text" inputmode="decimal" autocomplete="off" dir="ltr" data-bk-open="${esc(key)}" value="${esc(boxNum(value))}"${ro ? ' readonly tabindex="-1"' : ''} aria-label="${esc(label)}"><span class="u">${esc(t('bk.egp'))}</span></span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}</label>`;
   function setupHtml() {
@@ -354,7 +378,7 @@ window.AdminBooks = (() => {
         <label class="ac-f bk-startday"><span>${esc(t('bk.op.startDay'))}</span><input type="date" id="bk-start" value="${esc(f.startDate)}"></label></div>
       ${s.startDate ? `<p class="na-note">${esc(t(s.opening.byName ? 'bk.op.saved' : 'bk.op.savedNoName', { d: longDay(s.startDate), who: s.opening.byName || '' }))}</p>` : ''}
       <div class="ac-sec bk-first"><h3>${esc(t('bk.op.money'))} <small>${esc(t('bk.op.moneySub'))}</small></h3>
-        <div class="ac-fgrid">${s.places.map((p) => amountBox(`place-${p.id}`, f.places[p.id], tr(p.name))).join('')}</div></div>
+        <div class="ac-fgrid">${s.places.map((p) => amountBox(`place-${p.id}`, f.places[p.id], tr(p.name))).join('')}${(s.boxes || []).map((b) => amountBox(`box-${b.id}`, f.boxes[b.id], t('bk.op.box', { name: b.name }))).join('')}</div></div>
       <div class="ac-sec"><h3>${esc(t('bk.op.rest'))}</h3>
         <div class="ac-fgrid two">${autoRows}
         ${f.owed.map((x, i) => `<div class="bk-owed"><label class="ac-f"><span>${esc(t('bk.op.owedName'))}</span><input type="text" dir="auto" maxlength="80" data-bk-owed-name="${i}" value="${esc(x.name)}"></label>${amountBox(`owed-${i}`, x.amount, t('bk.op.owedToUs'))}</div>`).join('')}
@@ -365,7 +389,7 @@ window.AdminBooks = (() => {
       <div class="ac-sec"><h3>${esc(t('bk.op.capital'))} <small>${esc(t('bk.op.capitalSub'))}</small></h3>
         <div class="ac-fgrid two">${s.partners.map((p) => amountBox(`capital-${p.id}`, f.capital[p.id], tr(p.name))).join('')}</div></div>
       <p class="ac-balance" id="bk-balance" role="status"></p>
-      <p class="na-note" data-bk-later>${esc(t('bk.op.later'))}</p>
+      <p class="na-note" data-bk-later>${esc(t('bk.op.laterS2'))}</p>
       <div class="ac-acts bk-save"><button class="btn" type="button" data-bk-open-cancel>${esc(t('bk.cancel'))}</button><button class="btn btn-primary" type="button" data-bk-open-save>${esc(t('bk.op.save'))}</button></div></div>`;
     const limit = `<div class="na-card"><h2 class="na-h2">${esc(t('bk.lim.title'))}</h2>
       <label class="ac-f"><span>${esc(t('bk.lim.label'))}</span><span class="ac-in"><input type="text" inputmode="decimal" dir="ltr" id="bk-limit" value="${esc(boxNum(s.payLimit))}"><span class="u">${esc(t('bk.egp'))}</span></span><span class="hint">${esc(t('bk.lim.hint'))}</span></label>
@@ -417,6 +441,7 @@ window.AdminBooks = (() => {
     const body = {
       startDate: f.startDate,
       places: Object.fromEntries(Object.entries(f.places).map(([k, v]) => [k, v === '' ? 0 : amountOf(v)])),
+      boxes: Object.fromEntries(Object.entries(f.boxes || {}).map(([k, v]) => [k, v === '' ? 0 : amountOf(v)])),
       owedToUs: f.owed.filter((o) => o.amount !== '').map((o) => ({ name: o.name, amount: amountOf(o.amount) })),
       parties: Object.fromEntries(Object.entries(f.parties).filter(([, v]) => v !== '').map(([k, v]) => [k, amountOf(v)])),
       capital: Object.fromEntries(Object.entries(f.capital).map(([k, v]) => [k, v === '' ? 0 : amountOf(v)])),
@@ -548,6 +573,59 @@ window.AdminBooks = (() => {
     dlg.showModal();
   }
 
+  // ==================== Photos (behind the sign-in: read with it, kept as local pictures) ====================
+  const blobs = new Map();
+  const token = () => { try { return sessionStorage.getItem('pod-admin-token') || ''; } catch (e) { return ''; } };
+  const photoUrl = (no, n) => `/api/admin/books/receipts/${encodeURIComponent(no)}/photos/${n}`;
+  async function photoOf(url) {
+    if (blobs.has(url)) return blobs.get(url);
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token()}` } });
+    if (!res.ok) throw new Error(String(res.status));
+    const src = URL.createObjectURL(await res.blob());
+    blobs.set(url, src);
+    return src;
+  }
+  /** A receipt's photo, small, filled in after drawing (img[data-bk-photo="<no>|<n>"]); a click opens it large. */
+  const photoTag = (no, n, cls = '') => `<button type="button" class="bk-ph ${cls}" data-bk-ph-open="${esc(no)}|${n}" aria-label="${esc(t('bk.ph.open'))}"><img alt="" data-bk-photo="${esc(no)}|${n}"></button>`;
+  async function loadPhotos(scope) {
+    for (const img of (scope || document).querySelectorAll('img[data-bk-photo]:not([data-done])')) {
+      img.setAttribute('data-done', '');
+      const [no, n] = img.dataset.bkPhoto.split('|');
+      photoOf(photoUrl(no, n)).then((src) => { img.src = src; }).catch(() => { img.closest('.bk-ph')?.classList.add('gone'); });
+    }
+  }
+  /** A photo taken or chosen: made at most 1600 px and a JPEG in the browser (plan §8), then sent. */
+  async function shrink(file) {
+    const bmp = await createImageBitmap(file).catch(() => null);
+    if (!bmp) return file;
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise((r) => c.toBlob((b) => r(b || file), 'image/jpeg', 0.82));
+  }
+  async function uploadPhoto(no, file) {
+    const blob = await shrink(file);
+    return H.api(`/api/admin/books/receipts/${encodeURIComponent(no)}/photos`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+  }
+  async function openPhoto(no, n) {
+    const src = await photoOf(photoUrl(no, n)).catch(() => null);
+    if (!src) return;
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ask-form bk-photo-big';
+    dlg.innerHTML = `<form method="dialog"><img alt="" src="${src}"><div class="row ask-form-btns"><button class="btn" value="cancel">${esc(t('bk.close'))}</button></div></form>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.showModal();
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-bk-ph-open]');
+    if (!b) return;
+    const [no, n] = b.dataset.bkPhOpen.split('|');
+    openPhoto(no, n);
+  });
+
   // ==================== Moving around ====================
   /** A books tab chosen (from the row, a card, Today): row 1 steps aside. */
   async function open(view) {
@@ -579,6 +657,9 @@ window.AdminBooks = (() => {
       if (!root) return;
       const go = e.target.closest('[data-books-go]');
       if (go) return void open(go.dataset.booksGo);
+      const bg = e.target.closest('[data-bk-box-go]');
+      if (bg) { S.boxId = bg.dataset.bkBoxGo || null; return void open('boxes'); }
+      if (PARTS[S.view] && PARTS[S.view].click && (await PARTS[S.view].click(e, kit))) return;
       const r1 = e.target.closest('[data-books-row1]');
       if (r1 && window.AdminAccounts) { leave(); return void AdminAccounts.open(r1.dataset.booksRow1); }
       const rep = e.target.closest('[data-bk-report]');
@@ -636,10 +717,12 @@ window.AdminBooks = (() => {
     tab.addEventListener('input', (e) => {
       const el = e.target;
       if (!el.closest || !el.closest('#bk-root')) return;
+      if (PARTS[S.view] && PARTS[S.view].input) { PARTS[S.view].input(e, kit); return; }
       if (el.dataset.bkOpen) {
         const [kind, ...rest] = el.dataset.bkOpen.split('-');
         const id = rest.join('-');
         if (kind === 'place') S.form.places[id] = el.value.trim();
+        else if (kind === 'box') S.form.boxes[id] = el.value.trim();
         else if (kind === 'party') S.form.parties[id] = el.value.trim();
         else if (kind === 'capital') S.form.capital[id] = el.value.trim();
         else if (kind === 'owed') S.form.owed[Number(id)].amount = el.value.trim();
@@ -658,6 +741,7 @@ window.AdminBooks = (() => {
     tab.addEventListener('change', async (e) => {
       const el = e.target;
       if (!el.closest || !el.closest('#bk-root')) return;
+      if (PARTS[S.view] && PARTS[S.view].change) { await PARTS[S.view].change(e, kit); return; }
       if (el.id === 'bk-start' && S.form) {
         S.form.startDate = el.value;
         S.drawn = '';
@@ -678,8 +762,14 @@ window.AdminBooks = (() => {
     const redraw = () => { if (active() && !$('tab-accounts').hidden) render(); else renderRow(); };
     if (mq.addEventListener) mq.addEventListener('change', redraw); else if (mq.addListener) mq.addListener(redraw);
   }
+  /** What a part in its own file may use (see PARTS). */
+  kit = {
+    get H() { return H; }, S, t, esc, tr, money, num, boxNum, longDay, shortDay, monthName, can, owner, phone, ar, send, render, refresh: () => refresh(), open, mgmtTag,
+    amountOf, chip, periodQuery, todayOf, isDay, round2, tile, photoTag, loadPhotos, uploadPhoto, notStarted,
+  };
   function reset() {
-    Object.assign(S, { view: null, period: 'month', from: '', to: '', report: 'income', home: null, rep: null, lines: null, account: null, setup: null, form: null, manual: null, drawn: '', busy: false, showAllParties: false });
+    Object.assign(S, { view: null, period: 'month', from: '', to: '', report: 'income', home: null, rep: null, lines: null, account: null, setup: null, form: null, manual: null, drawn: '', busy: false, showAllParties: false, part: null, boxId: null });
+    for (const p of Object.values(PARTS)) if (p.reset) p.reset();
     if ($('bk-root')) { $('bk-root').innerHTML = ''; $('bk-root').hidden = true; }
     if ($('bk-parts')) $('bk-parts').innerHTML = '';
   }
@@ -693,6 +783,9 @@ window.AdminBooks = (() => {
     active,
     /** Row 2 drawn (admin-accounts.js asks when it draws its own frame). */
     row: renderRow,
+    /** A part in its own file (js/admin-books-*.js) registers its tab here. */
+    register(id, part) { PARTS[id] = part; },
+    kit: () => kit,
     helpers,
   };
 })();

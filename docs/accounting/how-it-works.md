@@ -42,12 +42,17 @@ types debit or credit.** One pure module turns those records into the books ever
 | `src/ledger.js` | The pure part: chart of accounts, posting rules, start date and opening, month lock, the four reports, drill-down, redaction of salaries, void. No Express, no file system. | `build`, `chart`, `trialBalance`, `incomeStatement`, `balanceSheet`, `accountLedger`, `moneyNow`, `cleanOpening`, `openingCheck`, `autoOpeningFor`, `cleanManual`, `cleanCategories`, `categoriesOf`, `locked`, `voidRecord`, `redactBooks`, `periodRange`, `addRule` | `src/acct-routes.js`, `src/acct-excel.js`, the tests |
 | `src/acct-routes.js` | Every new route (`mount(app, deps)`, like `src/marketing-routes.js`); the month lock check; the approval checks for Finance's money changes; the one-time migration giving each recorded transfer an id. | `mount`, `monthlyList`, `sourceInfo` | `src/app.js` (wiring) |
 | `src/acct-excel.js` | «⬇ Excel للمحاسب»: a real `.xlsx` (Office Open XML, written with `zipStore` from `src/merge-data.js`; no new dependency), Arabic and right to left for the Arabic dashboard. | `workbook(books, { lang, from, to })`, `xlsx(sheets)` | the route `GET /api/admin/books/excel` |
+| `src/acct-receipts.js` | Receipt numbers (stage 2): «س-٠٠٠٠١» in and «ص-٠٠٠٠١» out, one series each, given by `assignMissing(db)` to every money record without one, in the order they were made (D-24); which records get one (D-25); a receipt by hand (`cleanManual`) and its posting rule; the photos' limits and folder keys. | `assignMissing`, `moneyRecords`, `addSource`, `cleanManual`, `keyOf`, `numberOf` | `src/acct-routes.js` (which runs `assignMissing` inside every `store.mutate`) |
+| `src/acct-boxes.js` | Sub cash boxes (stage 2): a box's numbers (`boxState`), a new box and a holder's expense as sent (`cleanNewBox`, `cleanExpense`), and the boxes' posting rules (registered with `ledger.addRule`). | `boxState`, `boxOf`, `holderBox`, `cleanNewBox`, `cleanExpense` | `src/acct-routes.js` |
+| `public/js/admin-books-boxes.js` | «الصناديق الفرعية» (acc-2): the rule line, the boxes table, one box open (its numbers, a request over the limit with its two ways, «زوّد الصندوق بـ …», its expenses with ✓ / ✗, the statement to print, close), and «صندوقي» (acc-2 phone): the card on «اليوم» and the sheet it opens (the form with photos from the camera, made ≤ 1600 px in the browser). | `todayCard(host)`, `openMine()`; registers `boxes` with `AdminBooks.register` | `public/js/admin-books.js`, `public/js/admin-today.js` |
+| `public/js/admin-books-receipts.js` | «الإيصالات» (acc-3): the list (chips, period, search, 50 a page), one receipt (the voucher as it prints, print / PDF / WhatsApp, its photos up to 5, its entry), «+ إيصال بإيدك». | registers `receipts` with `AdminBooks.register` | `public/js/admin-books.js` |
 | `public/js/admin-books.js` | The screens of the second row of tabs, «الدفاتر», inside «الحسابات» (`window.AdminBooks`): the row itself (tabs by permission; on a phone the four most used and «المزيد»), «خلاصة الفلوس», «التقارير» with drill-down, «إعداد الدفاتر». Pure helpers at the top (no page): `viewsFor`, `phoneSplit`, `openingSums`, `manualSums`, `closableMonths`, `periodQuery`, `amountOf`. | `init(host)`, `show({ auto })`, `onLang()`, `reset()`, `open(view)`, `leave()`, `active()`, `row()` | `public/js/admin.js` (wiring), `public/js/admin-accounts.js` (`leave`, `row`, `active`) |
 | `public/js/i18n-admin-books.js` | Every word of those screens, English and Egyptian Arabic, from the approved pictures (`bk.*` keys). | | `public/admin.html` |
 | `public/css/admin-books.css` | The screens' styles: the approved mock-up's own rules (`docs/accounting/mockup/css.js`, scoped to `#bk-root`), then the rows, cards, drill-down, phones (one column, 44 px controls) and print (only the report). | | `public/admin.html` |
 | `test/acct-fixture.js` | A generated shop (seeded random orders, payments, wallets, refunds, cancels, bills, stock, cash moves, expenses) for the tests and screenshots. | `generated(seed, { orders, days, start })` | the tests |
 | `test/acct-books-ui.test.js` | The screen's pure helpers and its words (both languages, the same placeholders, the wording rules, every key used has words). | | `npm test` |
 | `test/e2e/acct-books.e2e.js` | The screens in Chromium: Management sets the opening (refused unbalanced), the home, a monthly expense confirmed, the reports' drill-down, row 1 ↔ row 2, Finance without setup, Operations without «الحسابات», a phone in both languages (nothing sideways, 44 px). `BOOKS_SHOTS=<dir>` saves screenshots. | | `npm run test:e2e` |
+| `test/acct-boxes.test.js` | Stage 2: receipt numbers, every box posting rule, the always-balanced shop with boxes and manual receipts, and the routes through the real app (who may open, spend, review; over the limit both ways; refill and close; photos and who sees them; manual receipts; the list; the Excel sheet). | | `npm test` |
 | `test/acct-ledger.test.js` | Every posting rule, the always-balanced generated shop, the cross-checks, the reports, the opening, the month lock. | | `npm test` |
 | `test/acct-routes.test.js` | The routes through the real app: permissions, Finance never sees a person's pay, Operations sees no amounts, voids, the lock, the Excel read back. | | `npm test` |
 | `test/acct-docs.test.js` | Fails when a books file has no opening comment, or a file, collection or route is not described here. | | `npm test` |
@@ -62,6 +67,8 @@ types debit or credit.** One pure module turns those records into the books ever
 | `public/js/admin-roles.js` | The same permissions on the dashboard side. | §7 |
 | `public/js/admin-accounts.js` | Row 1 steps aside while a books tab is open (`renderFrame` asks `AdminBooks.active()`; `switchPart` calls `AdminBooks.leave()`); `frame()` exported; the expense form's categories and the expenses list take their names from the categories' data (`catName`). | §8, §3 |
 | `public/js/admin-finance.js`, `public/js/i18n-admin-finance.js` | «إيداع أو سحب»: capital and drawings are chosen per partner («الإدارة حطت فلوس: عزت»), sent with `partnerId`; the cash book's rows name the partner. | §5.4 |
+| `public/js/admin-today.js` | «اليوم» holds an empty `[data-bk-today]` box after the greeting; once drawn, `AdminBooksBoxes.todayCard` fills it with «صندوقي» for someone who holds a box (stage 2). | Management, #142: two cards on «اليوم», no new menu item |
+| `src/backup.js` | Its comment names the receipts' photos (the whole data folder was already in every backup, `receipts/` included). | plan §6 |
 | `public/admin.html` | The two rows of tabs inside «الحسابات» (`.ac-rows`: row 1 «البيع والمصاريف» with today's `#acc-parts`, row 2 «الدفاتر» `#bk-parts`), `#bk-root`, and the style and script tags (each marked `acct:`). | §8 |
 | `test/finance.test.js`, `test/finance-review.test.js`, `test/admin-finance.test.js`, `test/e2e/finance.e2e.js`, `test/e2e/finance-review-75.e2e.js` | A capital deposit or drawing now names its partner (the rule of §5.4); one more check that one without is refused. | §5.4 |
 
@@ -75,6 +82,14 @@ The books add only what has no other home. Every list record has `id`, `createdA
 | `books` | `{ startDate 'YYYY-MM-DD', closedThrough 'YYYY-MM' \| null, opening: { at, by, byName, lines: [{ account, amount, side 'debit'\|'credit', party?, name?, place?, partner? }] }, manual: [{ id, date, memo, lines: [{ account, debit, credit, party? }], void? }] }` | `PUT /api/admin/books/opening`, `PUT /api/admin/books/lock`, `POST/DELETE /api/admin/books/manual` | `ledger.build`, `ledger.locked` |
 | `expenseCategories` | `[{ id, code, name { en, ar }, archived?, monthly?: { amount, day 1–28, placeId?, rough? } }]` (absent: today's list, `ledger.DEFAULT_CATEGORIES`) | `PUT /api/admin/books/categories` | `ledger.chart`, `ledger.expenseAccount`, the expense form, the monthly list |
 | `monthlyDue` | `[{ id, categoryId, month 'YYYY-MM', amount, status 'confirmed'\|'skipped', expenseId?, at, by, byName }]` | `POST /api/admin/books/monthly/:id/confirm`, `…/skip` | `acct-routes.monthlyList` |
+| `manualReceipts` | `[{ id, dir 'in'\|'out', date, placeId, account, party?, amount, text, receiptNo, void?, createdAt, by, byName }]` | `POST /api/admin/books/receipts`, `DELETE …/:no` (void) | the receipts list, the ledger (`mr-<id>`) |
+| `receiptPhotos` | `{ '<receiptNo or x-<boxExpenseId>>': [{ n, at, by }] }`; the files are `DATA_DIR/receipts/<key>/<n>.jpg` (`in-00214`, `out-00132`, `x-<id>`), JPEG ≤ 1600 px | `POST/DELETE /api/admin/books/receipts/:no/photos` | the receipts' and boxes' screens |
+| `boxes` | `[{ id, holderStaffId, name, job?, placeId (refills from), closedAt?, createdAt, by, byName }]`; one open box per person | `POST /api/admin/books/boxes`, `…/:id/close` | `acct-boxes.boxState`, the chart (`1150 + its index`), «خلاصة الفلوس» |
+| `boxMoves` | `[{ id, boxId, kind 'fund'\|'refill'\|'close', amount, placeId, date, receiptNo, forExpense?, createdAt, by, byName }]` | open, refill, close, and a decided request ("refill first") | the ledger (`bm-<id>`), `boxState` |
+| `boxExpenses` | `[{ id, boxId, date, amount, categoryId, text, status 'waiting'\|'approved'\|'rejected'\|'request'\|'refused', review?: { at, by, byName, why?, way? }, paidFromPlace?, receiptNo, createdAt, by, byName }]` | `POST /api/admin/books/mybox/expenses` (the holder), approve / reject / decide (Management) | the ledger (`bx-<id>`, `bx-<id>-ok`, `bx-<id>-no`), `boxState`, «صندوقي» |
+| `books.receiptSeq` | `{ in, out }`: the last number of each series | `acct-receipts.assignMissing` | the same |
+
+Fields added in stage 2: `receiptNo` on `orders[].payment.received[]`, `orders[].refunds[]`, `expenses[]` (or `expenses[].paid.receiptNo` when paid later), `supPayments[]`, `cashMoves[]` (not counts), `boxMoves[]`, `boxExpenses[]`, `manualReceipts[]`.
 
 Fields added to existing records:
 
@@ -104,6 +119,22 @@ Fields added to existing records:
 | `POST /api/admin/books/monthly/:id/confirm` | `expenses.edit`, approval over the limit | `{ amount?, placeId?, date? }`; `id` is `<categoryId>:<YYYY-MM>` | the expense made (D-16) |
 | `POST /api/admin/books/monthly/:id/skip` | `books.setup` | – | `{ ok }` |
 | `POST /api/admin/expenses/:id/paid` | `expenses.edit`, approval over the limit | `{ placeId, date? }` | the expense with `paid` («اتدفع», §5.3) |
+| `GET /api/admin/books/receipts` | `books.view` | `chip` all \| in \| out \| manual \| waiting, `q`, `page`, the period | `{ counts, total, page, pages, receipts: [{ no, dir, date, who, what, placeId?, boxId?, fromBox?, amount, photos, manual?, void?, waiting?, source }], placeNames, payLimit }` |
+| `GET /api/admin/books/receipts/:no` | `books.view` | – | `{ receipt, photos: [{ n, at }], entry: [lines], placeName }` |
+| `POST /api/admin/books/receipts` | `books.edit`, approval over the limit | `{ dir, date, placeId, account, party?, amount, text }` | the receipt with its number |
+| `DELETE /api/admin/books/receipts/:no` | Management | – | `{ ok }` (a manual receipt voided: it keeps its number) |
+| `POST /api/admin/books/receipts/:no/photos` | signed in; checked: `books.edit`, or the holder of the box it belongs to | the image (raw, ≤ 6 MB; JPEG, PNG or WebP) | `{ n }`; at most 5 (`409 photoMax`) |
+| `GET /api/admin/books/receipts/:no/photos/:n` | the same check | – | the JPEG (`Cache-Control: private, no-store`) |
+| `DELETE /api/admin/books/receipts/:no/photos/:n` | the same check | – | `{ ok }` (the file is removed too) |
+| `GET /api/admin/books/boxes` | `books.view` | `id?` (one box in full), `closed=1?` | `{ boxes, totals, box?, limit, staff (Management), places, categories, review }` |
+| `POST /api/admin/books/boxes` | `boxes.review` | `{ holderStaffId, job?, amount, placeId, date? }` | the box (its first money is a `fund` move with an out receipt) |
+| `POST /api/admin/books/boxes/:id/refill` | `boxes.review` | `{ amount? (default: approved since the last refill), placeId?, date? }` | the box |
+| `POST /api/admin/books/boxes/:id/close` | `boxes.review` | `{ placeId? }` | `{ ok }` (what is left goes back, in receipt) |
+| `POST /api/admin/books/box-expenses/:id/approve` | `boxes.review` | – | `{ ok }` |
+| `POST /api/admin/books/box-expenses/:id/reject` | `boxes.review` | `{ why }` (required) | `{ ok }` (a request over the limit becomes `refused`) |
+| `POST /api/admin/books/box-expenses/:id/decide` | `boxes.review` | `{ way 'main'\|'refill', placeId }` | `{ ok }` (D-30) |
+| `GET /api/admin/books/mybox` | signed in (their own box only) | – | `{ box: { …numbers, owed, expenses } \| null, limit, categories }` |
+| `POST /api/admin/books/mybox/expenses` | signed in (their own box only) | `{ amount, categoryId, text, date? }` | the expense (`waiting`, or `request` over the limit; `409 boxNotEnough` when the box lacks it within the limit) |
 
 "Approval over the limit": a team member's change up to the limit Management set (`finSettings.payLimit`,
 5,000 by default) goes through at once; above it, it waits in «الموافقات» like today's money changes. The checks are
@@ -179,6 +210,25 @@ Dr 1300 1,800 · Dr 5100 50 · Cr 2100 (مصنع الأمل) 1,850. A payment of
 **Worked example.** Rent 12,000 paid from the cash box: Dr 6100 12,000 · Cr 1101 12,000. Sherif puts 5,000 in the
 bank as capital: Dr 1102 5,000 · Cr 3200 5,000.
 
+### Sub-boxes and manual receipts (`src/acct-boxes.js`, `src/acct-receipts.js`; plan §4 "New records")
+
+| Record | Entry |
+|---|---|
+| Money given to a box (opened, refilled) | Dr the box (1150 + its index) / Cr the place |
+| A box expense spent (waiting for review) | Dr 1450 «مصروفات صناديق مستنية المراجعة» / Cr the box, on the day spent (D-28) |
+| …approved | Dr the category's account / Cr 1450, on the day approved (D-29) |
+| …rejected | Dr 1410 «مبالغ على العاملين» (sub-ledger: the holder) / Cr 1450 |
+| Over the limit, "pay from the main cash box" | Dr the category / Cr the place chosen (the box untouched; the receipt names the box) |
+| Over the limit, "refill first" | a refill of what the box lacks (Dr box / Cr place), then the expense from the box, approved at once |
+| A box closed | Dr the place / Cr the box, for what is left |
+| A receipt by hand, in / out | Dr the place / Cr the account chosen; out: the reverse |
+
+**Worked example.** Ahmed's box gets 8,000 from the cash box: Dr 1150 8,000 · Cr 1101 8,000 (receipt ص-…). He records
+«بنزين» 320: Dr 1450 320 · Cr 1150 320 (receipt ص-…, «مستني مراجعة»). Management approves it two days later: Dr 6800
+320 · Cr 1450 320. He records «غدا للفريق» 350 and Management rejects it: Dr 1410 (Ahmed) 350 · Cr 1450 350, taken from
+his salary in stage 4. He asks for 5,800 of vinyl (over the 5,000 limit) with 1,300 left; Management chooses «زوّد
+الصندوق الأول»: Dr 1150 4,500 · Cr 1101 4,500, then Dr 1450 5,800 · Cr 1150 5,800 and Dr 5100 5,800 · Cr 1450 5,800.
+
 ### Stored entries
 
 - **The opening** (one entry dated the start date): the lines Management typed plus the worked-out ones (D-8). It
@@ -232,6 +282,7 @@ Every line is marked `// acct:` (or `/* acct: */` inside a line), in commits tit
 | `paidToday`, `returnedToday`, `takenToday`, `putToday`, `countedToday`, `placeNow`, the cash list's `counted`, the expense delete's approval check | skip `void` records | §5.2: a voided record counts nowhere |
 | `refundCheck` | the limit is `accounting.cashPaid(order) − refunded` instead of `order.total − refunded` | §5.7: **a rule change**: credit from the wallet is given back to the wallet, never as money |
 | `POST /api/admin/orders/:orderId/refunds` | `acct.lockCheck(today)` | §2 |
+| the mount (stage 2) | `staff: staffList` added to the mount's deps | the sub-boxes need the team list (who can hold a box) |
 | `GET /api/admin/accounts` | `categories` from the data list (ids, archived ones left out), and `categoryList` (with names) | §3 |
 
 ### `public/js/admin.js` (stage 1)
@@ -242,6 +293,9 @@ Every line is marked `// acct:` (or `/* acct: */` inside a line), in commits tit
 | `show` of a tab (~3242) | while a books tab is open, «الحسابات» shows `AdminBooks.show({ auto })` instead of `AdminAccounts.show` |
 | `onLang` (~3304) | `AdminBooks.onLang()` |
 | `init` (~4663) | `AdminBooks.init({ api, ask, toast, can, access, go, sentForApproval })` |
+
+Receipt numbers need no line in the money routes: `src/acct-routes.js` wraps `store.mutate` once so that every write
+numbers the money records it made, under the lock and in the same write (D-24).
 
 No change to `public/js/editor.js` or `public/js/i18n.js`. The server words of the books' refusals are added to
 `src/i18n.js` MESSAGES from `src/acct-routes.js` itself (`WORDS`), so that shared file is not edited (D-20).

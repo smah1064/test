@@ -53,6 +53,8 @@ const FIXED = [
   { code: '1350', kind: 'asset', name: L('Owed to us', 'لينا عند الغير'), sub: 'name' },
   { code: '1400', kind: 'asset', name: L('Staff advances', 'سلف العاملين'), sub: 'employee' },
   { code: '1410', kind: 'asset', name: L('Owed by staff', 'مبالغ على العاملين'), sub: 'staff' },
+  // (Stage 2, D-28: a sub-box's expense spent and not reviewed yet: out of the box, not an expense until approved.)
+  { code: '1450', kind: 'asset', name: L('Box expenses waiting for review', 'مصروفات صناديق مستنية المراجعة') },
   { code: '1500', kind: 'asset', name: L('Machines and equipment', 'الماكينات والأجهزة'), sub: 'asset' },
   { code: '1590', kind: 'asset', minus: true, name: L('Accumulated depreciation', 'مجمع الإهلاك'), sub: 'asset' },
   { code: '2100', kind: 'liability', name: L('Suppliers', 'الموردين'), sub: 'party' },
@@ -531,6 +533,13 @@ function cleanOpening(db, body) {
     if (!code || a === undefined) return { error: code ? 'badAmount' : 'badPlace' };
     if (a > 0) lines.push({ account: code, amount: a, side: 'debit', place: pid });
   }
+  // (Stage 2: the money in each sub-box on the start day.)
+  for (const [bid, v] of Object.entries(b.boxes || {})) {
+    const code = boxCode(db, bid);
+    const a = amt(v);
+    if (!code || a === undefined) return { error: code ? 'badAmount' : 'boxGone' };
+    if (a > 0) lines.push({ account: code, amount: a, side: 'debit', box: bid });
+  }
   for (const x of Array.isArray(b.owedToUs) ? b.owedToUs.slice(0, 50) : []) {
     const a = amt(x && x.amount);
     if (a === undefined) return { error: 'badAmount' };
@@ -793,7 +802,7 @@ function voidRecord(db, kind, id, who = {}, why = '') {
  * The store.db collections the books add (docs/accounting/how-it-works.md §3 describes each; test/acct-docs.test.js
  * checks that every one written by a books file is listed here and described there).
  */
-const COLLECTIONS = ['books', 'expenseCategories', 'monthlyDue'];
+const COLLECTIONS = ['books', 'expenseCategories', 'monthlyDue', 'manualReceipts', 'receiptPhotos', 'boxes', 'boxMoves', 'boxExpenses'];
 
 module.exports = {
   COLLECTIONS, PARTNERS, partnerOf, KINDS, FIXED, DEFAULT_CATEGORIES, AUTO_OPENING, PAYROLL_ACCOUNTS, VOIDABLE,
