@@ -79,7 +79,6 @@ test('customer messages are in Egyptian Arabic, not formal Arabic', () => {
   const formal = Object.entries(S).filter(([k, v]) => Array.isArray(v) && !ADMIN.test(k) && FORMAL.test(v[1] || '')).map(([k]) => k);
   assert.deepStrictEqual(formal, []);
   const want = {
-    'draft.startNewConfirm': 'تبدأ تصميم جديد؟ تصميمك المحفوظ للمنتج ده هيتمسح.',
     'draft.restored': 'رجّعنالك تصميمك المحفوظ.',
     'draft.saveTitle': 'احفظ التصميم في تصميماتي المحفوظة. هتفضل هنا وتقدر تكمّله في أي وقت.', // (Save stays in the editor: redesign stage 2)
     'draft.saveFailed': 'معرفناش نحفظ التصميم على الجهاز ده.',

@@ -319,19 +319,21 @@
     const slot = Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('') + Date.now().toString(36).slice(-3);
     draftKey = `${st.product.id}~${slot}`;
     // (A reload goes on with this design, not the one it would have replaced.)
-    try { const u = new URL(location.href); u.searchParams.set('draft', draftKey); history.replaceState(history.state, '', u); } catch (e) { /* not on a page */ }
+    try { const u = new URL(location.href); u.searchParams.set('draft', draftKey); u.searchParams.delete('fresh'); history.replaceState(history.state, '', u); } catch (e) { /* not on a page */ }
   }
   let draft = draftMode ? await POD.drafts.get(draftKey) : null;
   // The customer's own saved design for this product, kept while something else opens here (a shared design,
   // another ready design): it is replaced only once that one is changed, never just by looking (QA 25 Nov).
   let heldDraft = null;
-  if (fromShare && draft) {
+  // «ابدأ تصميم جديد» (#109, Management 1 Dec, option A): a fresh design next to the saved one, which is kept as it is.
+  const fresh = params.get('fresh') === '1';
+  if ((fromShare || fresh) && draft) {
     heldDraft = draft;
     draft = null;
   }
   // A quick copy written while leaving the page (the browser may close before the real save finishes):
   // used when it is newer than the saved draft and belongs to the same customer.
-  if (draftMode && !fromShare) {
+  if (draftMode && !fromShare && !fresh) {
     try {
       const raw = localStorage.getItem('pod-rescue:' + draftKey);
       const r = raw && JSON.parse(raw);
@@ -1357,8 +1359,8 @@
     return true;
   }
   /**
-   * A saved design was opened: say so, and offer to start a new design instead
-   * (the saved one is deleted after a confirmation).
+   * A saved design was opened: say so, and offer to start a new design next to it (#109, Management 1 Dec, option A:
+   * nothing is deleted; the new one is saved as a design of its own once it is changed).
    */
   function draftChoice(fixed) {
     const bar = document.createElement('div');
@@ -1382,20 +1384,21 @@
       if (!b) return;
       clearTimeout(timer);
       if (b.dataset.draft === 'keep') return hide();
-      if (!confirm(t('draft.startNewConfirm'))) return;
-      startingOver = true; // no autosave while starting over
+      // (The saved design's last changes are written first; then it stays as it is.)
       clearTimeout(draftTimer);
       draftTimer = null;
       await draftSaving.catch(() => null);
-      await POD.drafts.remove(draftKey);
-      try { localStorage.removeItem('pod-rescue:' + draftKey); } catch (err) { /* private mode */ }
-      // The same product, colour and size, empty: not the ready-made design, shared design or cart item it came from.
+      if (st.dirty) await Promise.resolve(saveDraft({ force: true })).catch(() => null);
+      startingOver = true; // no autosave while leaving
+      // A fresh copy of what it came from: the ready design (with its names) or the plain product, same colour and size.
       const u = new URL(location.href);
-      for (const k of ['cart', 'library', 'share', 'design', 'revise', 'k', 'rt', 'name']) u.searchParams.delete(k);
+      for (const k of ['cart', 'library', 'share', 'design', 'revise', 'k', 'rt', 'name', 'draft']) u.searchParams.delete(k);
       u.searchParams.set('product', st.product.id);
+      if (st.libraryId) u.searchParams.set('library', st.libraryId);
       u.searchParams.set('color', st.colorId);
       if (st.sizePicked) u.searchParams.set('size', st.sizeId);
-      location.replace(u.toString());
+      u.searchParams.set('fresh', '1');
+      location.assign(u.toString());
     });
   }
   /**

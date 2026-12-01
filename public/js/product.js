@@ -268,6 +268,9 @@
       $('pp-emb-text').textContent = t('pp.embText', { price: money(product.embroidery.surcharge) });
     }
     $('pp-scratch-title').textContent = t(hasDraft ? 'pp.continue' : 'pp.scratch');
+    // Something saved for this product: a new design next to it too (#109, Management 1 Dec); the saved one stays.
+    $('pp-new').hidden = !hasDraft;
+    if (hasDraft) $('pp-new').href = `/editor?${q()}&fresh=1`;
     // Products that print a list of names (variable data).
     $('pp-names').hidden = !product.merge;
     if (product.merge) {

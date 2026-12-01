@@ -373,6 +373,8 @@ window.POD_STRINGS = {
   'pp.sizes': ['Sizes: {list}', 'المقاسات: {list}'],
   'pp.scratch': ['Start from scratch', 'صمّم من الصفر'],
   'pp.continue': ['Continue my design', 'كمّل تصميمي'],
+  'pp.newOne': ['Design a new one', 'صمّم واحد جديد'],
+  'pp.newOneText': ['Your saved design stays as it is.', 'تصميمك المحفوظ هيفضل زي ما هو.'],
   'pp.scratchText': ['Open the designer with a blank product: add your text, photos and shapes.', 'افتح المصمم على منتج فاضي: ضيف كلامك وصورك وأشكالك.'],
   'pp.readyTitle': ['Choose a ready design', 'اختار تصميم جاهز'],
   'pp.readyText': ['Order it as it is, or edit it: change the words, colours or add your photo.', 'اطلبه زي ما هو، أو عدّل فيه: غيّر الكلام أو الألوان أو ضيف صورتك.'],
@@ -948,7 +950,6 @@ window.POD_STRINGS = {
   // (Changed, this one is saved as a design of its own next to it: #109.)
   'draft.heldNote': ['Your own saved design for this product is kept. If you change this one, it is saved as a new design next to it.', 'تصميمك المحفوظ للمنتج ده لسه محفوظ. لو غيّرت في التصميم ده، هيتحفظ كتصميم جديد جنبه.'],
   'draft.heldOpen': ['Open my saved design', 'افتح تصميمي المحفوظ'],
-  'draft.startNewConfirm': ['Start a new design? Your saved design for this product will be deleted.', 'تبدأ تصميم جديد؟ تصميمك المحفوظ للمنتج ده هيتمسح.'],
   'draft.keep': ['Keep my saved design', 'احتفظ بتصميمي المحفوظ'],
   // Counted (POD.plural('draft.fixedOutside', n)); the plain key reads right for any number.
   'draft.fixedOutside': ['Moved back into the print area (they had slipped outside): {n}', 'عناصر كانت خرجت برّه منطقة الطباعة ورجّعناها جوّاها: {n}'],
@@ -1888,7 +1889,7 @@ window.POD_STRINGS = {
   'q.lateBy': ['Late: due {date}', 'متأخر: كان لازم يوصل {date}'],
   // Keeping an order's items together (owner's design, 28 Nov: QA #42). «رف», never "box".
   'gather.title': ['Gather and ship orders', 'تجميع وشحن الطلبات'],
-  'gather.single': ['One item: ships as soon as it is finished', 'قطعة واحدة: تتشحن أول ما تخلص'],
+  'gather.single': ['One item: ships as soon as it is finished', 'منتج واحد: يتشحن أول ما يخلص'],
   'gather.singleReady': ['One item: ready', 'قطعة واحدة: جاهز'],
   'gather.tag': ['Order {n}: {done} of {of} finished', 'طلب {n}: {done} من {of} خلصوا'],
   'gather.shelf': ['Shelf {n}', 'رف {n}'],
