@@ -126,12 +126,12 @@ test.before(async () => {
     S.orders.push(o);
     S.ids[k] = o.items[0].id;
   }
-  // Amal: one ready to collect, one back with us, one being made (no agreed day).
+  // Amal: one ready to collect, one back with us, one being made (every job now goes with its agreed day: #123 2.4).
   await send('ready', S.amal.id, { due: day(4) });
   await step('ready', 'ready');
   await send('back', S.amal.id, { due: day(1) });
   await asOwner(`/api/admin/items/${S.ids.back}/house-back`, 'POST', {});
-  await send('working', S.amal.id);
+  await send('working', S.amal.id, { due: day(5) });
   await step('working', 'working');
   // Nour: one late (they have it; the agreed day was two days ago), one waiting for its sample.
   await send('late', S.nour.id, { due: day(3) });
@@ -180,7 +180,7 @@ test('Management (Arabic, computer): the board, grouped by place, the late job f
   // The other rows' one action.
   assert.strictEqual(await page.textContent(`[data-hj-row="${S.ids.back}"] [data-hj-act="ok"]`), 'سليمة ✓');
   assert.strictEqual(await page.textContent(`[data-hj-row="${S.ids.ready}"] [data-hj-act="back"]`), 'استلمناها');
-  assert.match(await page.textContent(`[data-hj-row="${S.ids.working}"] .hj-due`), /من غير معاد/);
+  assert.doesNotMatch(await page.textContent(`[data-hj-row="${S.ids.working}"] .hj-due`), /من غير معاد/);
   assert.strictEqual(await page.textContent(`[data-hj-row="${S.ids.sample}"] [data-hj-state]`), 'مستني تأكيدهم');
   assert.match(await page.textContent(`[data-hj-row="${S.ids.sample}"] .hj-sent`), /النهارده/);
   await wordsOk(page, 'ar');
