@@ -90,7 +90,7 @@ test('«نظرة عامة»: the tiles, the path to purchase, where they come fr
   const { ctx, page } = await open();
   assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['نظرة عامة', 'الزوار والمصادر', 'السلات والعملاء', 'الحملات والمؤثرين', 'الأدوات']);
   assert.match(await page.innerText('#tab-marketing .st-periods .na-chip.on'), /الشهر ده/);
-  assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['visits', 'uniques', 'paidOrders', 'sales', 'avgOrder', 'newCustomers']);
+  assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['visits', 'uniques', 'paidOrders', 'sales', 'avgOrder', 'newCustomers', 'cac', 'roas'], 'stage 3: the cost of a new customer and the return, for Management');
   assert.match(await page.innerText('[data-mk-tile="visits"]'), /^٦\s*زيارة/);
   assert.match(await page.innerText('[data-mk-tile="uniques"]'), /^٦\s*زائر مختلف/);
   assert.match(await page.innerText('[data-mk-tile="paidOrders"]'), /٢\s*طلب مدفوع\s*اشتروا: ٣٣٫٣٪ من الزوار/);
