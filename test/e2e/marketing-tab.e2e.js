@@ -116,7 +116,7 @@ test('«الزوار والمصادر»: the tiles, every source with its total,
   const { ctx, page } = await open();
   await page.click('[data-mk-sub="visitors"]');
   await page.waitForSelector('#tab-marketing [data-mk-part="sources"]');
-  assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['visits', 'uniques', 'views', 'perVisit', 'mobile', 'egypt', 'duration']);
+  assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['visits', 'uniques', 'views', 'perVisit', 'mobile', 'egypt', 'wa', 'duration']);
   assert.match(await page.innerText('[data-mk-tile="mobile"]'), /٨٣٫٣٪/);
   assert.match(await page.innerText('[data-mk-tile="egypt"]'), /٨٣٫٣٪[\s\S]*السعودية/);
   const rows = await page.$$eval('#tab-marketing [data-mk-ch]', (r) => r.map((x) => x.dataset.mkCh));
