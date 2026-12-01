@@ -311,6 +311,10 @@ function tripTiming(trip, dayOf, today) {
 /** Redo events of an item at a day: the item's own, its plan jobs', a new piece after delivery. */
 const redosOf = (item) => [...(item.redos || []), ...(item.plan && item.plan.jobs ? item.plan.jobs.flatMap((j) => j.redos || []) : []), ...(item.again && item.again.at ? [{ at: item.again.at, again: true }] : [])];
 
+/** A customer's problems on an item that were solved by making it again («اتعملت تاني»): made by the shop or a printer or
+ * workshop, delivered or not (the redo records above miss a shop-made item sent back before delivery: issue #130). */
+const remadeFor = (o, item) => (o.problems || []).filter((p) => p.resolution === 'remade' && (p.itemId ? p.itemId === item.id : o.items.length === 1));
+
 /**
  * An order against the day we promised the customer (delivery.by, an arrival day): { judged, late, lateDays, open,
  * reason } where reason is 'house' (a printer or workshop was late on it), 'redo' (something was made again) or 'ours'
@@ -335,7 +339,9 @@ function orderTiming(o, dayOf, today) {
  *  - Late orders: orders placed in the period, judged against the promised day (not yet due and not arrived: not counted).
  *  - Late jobs: trips sent to a printer or workshop in the period, judged against the agreed day.
  *  - Complaints: customers' reports («مشاكل العملاء») made in the period, by reason and how they ended.
- *  - Remade: items made again in the period.
+ *  - Remade: items made again in the period: a redo record (a printer's or workshop's job, a new piece after delivery)
+ *    or a customer's problem on it solved «اتعملت تاني», dated as the complaints card dates it (when it was reported), so
+ *    the tile and the card agree (issue #130). Each item once, however many records its remake left.
  */
 function serviceOf({ orders, allOrders, from, to, dayOf, today }) {
   const lateList = [];
@@ -359,7 +365,7 @@ function serviceOf({ orders, allOrders, from, to, dayOf, today }) {
         if (tm.judged) judgedJobs += 1;
         if (tm.late) lateJobs += 1;
       }
-      if (redosOf(it).some((r) => inPeriod(dayOf(r.at), from, to))) remade += 1;
+      if (redosOf(it).some((r) => inPeriod(dayOf(r.at), from, to)) || remadeFor(o, it).some((p) => inPeriod(dayOf(p.at), from, to))) remade += 1;
     }
     for (const p of o.problems || []) if (inPeriod(dayOf(p.at), from, to)) complaints.push({ p, o });
   }

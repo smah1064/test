@@ -73,6 +73,10 @@ test('the four lists: best, least (live products), comes back a lot (2+ problem 
   assert.deepStrictEqual(l.returns, ['b']);
   // (d earns little too, but sells less than the middle product.)
   assert.deepStrictEqual(l.lowMargin, ['b']);
+  // (No costs filled in: no margin, so never "earns little", however much it sells. Issue #126.)
+  const nc = stats.listsOf([{ ...p('f', 90, null), noCost: 3 }, ...rows], new Set(['a', 'f']));
+  assert.strictEqual(nc.best[0], 'f');
+  assert.deepStrictEqual(nc.lowMargin, ['b']);
 });
 
 test('the screen\'s numbers: totals, the product table, one product; amounts hidden from people who don\'t see them', async () => {
@@ -220,6 +224,26 @@ test('the period\'s service numbers and each printer or workshop: late share, da
   assert.deepStrictEqual(hd.products.map((p) => [p.productId, p.pieces, p.late]), [['tshirt', 10, 1], ['mug', 1, 1]]);
 });
 
+test('made again: a problem solved «اتعملت تاني» counts, made by the shop and not delivered too; each item once (#130)', () => {
+  const item = (id, extra = {}) => ({ id, productId: 'mug', productName: { en: 'M', ar: 'م' }, copies: 1, ...extra });
+  // o1: made by the shop, shipped, not delivered, sent back to Production: no redo record, only the problem's resolution.
+  const o1 = { id: 'o1', number: 1, createdAt: '2026-11-10T10:00:00Z', shipment: { shippedAt: null }, items: [item('i1'), item('i2')],
+    problems: [{ id: 'p1', at: '2026-11-20T10:00:00Z', itemId: 'i1', kind: 'print', status: 'solved', resolution: 'remade' }] };
+  // o2: delivered, made again (a new piece: `again`) and the problem solved remade: one item, not two.
+  const o2 = { id: 'o2', number: 2, createdAt: '2026-11-11T10:00:00Z', shipment: { deliveredAt: '2026-11-15T10:00:00Z' }, items: [item('i3', { again: { at: '2026-11-21T10:00:00Z', n: 1 } })],
+    problems: [{ id: 'p2', at: '2026-11-21T09:00:00Z', itemId: 'i3', kind: 'damaged', status: 'solved', resolution: 'remade' }] };
+  // o3: a problem refunded, another still open, one reopened after "remade" (no resolution any more): not made again.
+  const o3 = { id: 'o3', number: 3, createdAt: '2026-11-12T10:00:00Z', items: [item('i4'), item('i5')],
+    problems: [{ id: 'p3', at: '2026-11-22T10:00:00Z', itemId: 'i4', kind: 'print', status: 'solved', resolution: 'refunded' }, { id: 'p4', at: '2026-11-22T10:00:00Z', itemId: 'i5', kind: 'print', status: 'looking', resolution: null }] };
+  // o4: remade, reported last month: not this period's.
+  const o4 = { id: 'o4', number: 4, createdAt: '2026-10-01T10:00:00Z', items: [item('i6')], problems: [{ id: 'p5', at: '2026-10-05T10:00:00Z', itemId: 'i6', kind: 'print', status: 'solved', resolution: 'remade' }] };
+  const all = [o1, o2, o3, o4];
+  const sv = stats.serviceOf({ orders: all.slice(0, 3), allOrders: all, from: '2026-11-01', to: TODAY, dayOf, today: TODAY });
+  assert.strictEqual(sv.totals.remade, 2);
+  assert.strictEqual(sv.complaints.remade, sv.totals.remade, 'the tile and the complaints card agree');
+  assert.strictEqual(stats.serviceOf({ orders: [o4], allOrders: all, from: '2026-10-01', to: '2026-10-31', dayOf, today: TODAY }).totals.remade, 1);
+});
+
 test('a trip is kept when the item is finished and shipped, and counted for its printer or workshop', async () => {
   const day = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
   const h = (await admin('/api/admin/houses', 'POST', { name: 'ورشة الأمل', whatsapp: '01112223355' })).json;
@@ -258,4 +282,20 @@ test('«الأرقام» on «اليوم»: in the works now, and today / this w
   assert.deepStrictEqual(n.periods.week, { orders: 2, jobs: 3, products: 2, pieces: 9 }, 'Saturday 28 Nov to Monday 30 Nov');
   assert.deepStrictEqual(n.periods.month, { orders: 3, jobs: 4, products: 3, pieces: 10 });
   assert.deepStrictEqual(n.periods.year, { orders: 4, jobs: 5, products: 3, pieces: 11 });
+});
+
+test('made by the shop, shipped, not delivered, sent back and solved «اتعملت تاني»: the tile and the complaints card both say 1 (#130)', async () => {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const counts = async () => { const r = (await admin(`/api/admin/stats?from=${today}&to=${today}`)).json; return [r.totals.remade, r.complaints.remade]; };
+  const [tile0, card0] = await counts();
+  const o = await mugOrder();
+  const itemId = o.items[0].id;
+  for (const status of ['printed', 'shipped']) assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status })).status, 200, status);
+  const rep = await fetch(`${base}/api/orders/${o.id}/problems`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-order-key': o.key }, body: JSON.stringify({ itemId, kind: 'print' }) });
+  assert.strictEqual(rep.status, 201, await rep.clone().text());
+  const pid = (await rep.json()).problemId;
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'The print is not like the design' })).status, 200);
+  const solved = await admin(`/api/admin/orders/${o.id}/problems/${pid}`, 'PATCH', { status: 'solved', resolution: 'remade' });
+  assert.strictEqual(solved.status, 200, solved.text);
+  assert.deepStrictEqual(await counts(), [tile0 + 1, card0 + 1]);
 });

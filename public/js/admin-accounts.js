@@ -855,9 +855,17 @@ window.AdminAccounts = (() => {
     render();
     await refresh();
   }
-  /** From Today: a part opened ("Change a price", "Record an expense" with its form ready). */
-  async function open(part, { form = false } = {}) {
+  /**
+   * From Today: a part opened ("Change a price", "Record an expense" with its form ready). `noCost`: the prices showing
+   * the products with no costs, as «سجّل التكاليف» under the overview does (Statistics' own note, issue #126).
+   */
+  async function open(part, { form = false, noCost = false } = {}) {
     if (form) acc.expForm = true;
+    if (noCost && part === 'prices') {
+      acc.priceCat = 'nocost';
+      acc.priceShown = PAGE;
+      if (acc.view === 'prices') render();
+    }
     await switchPart(part);
     if (form) {
       render();
