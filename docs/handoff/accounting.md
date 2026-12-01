@@ -9,8 +9,8 @@ first and shown to Management before code.
 
 ## Getting the code
 The site's code is on the live branch `ccr-ca2b0d23-u6zfx5`, not `main`. Start your assigned branch from it:
-`git fetch origin ccr-ca2b0d23-u6zfx5 && git checkout -B <your assigned branch> FETCH_HEAD`, and before each
-`[MERGE]` merge it in again (`git fetch origin ccr-ca2b0d23-u6zfx5 && git merge FETCH_HEAD`) so the main chat
+`git fetch origin ccr-ca2b0d23-u6zfx5 && git checkout -B <your assigned branch> FETCH_HEAD`, and after each
+stage merge it in again (`git fetch origin ccr-ca2b0d23-u6zfx5 && git merge FETCH_HEAD`) so the main chat
 gets no conflicts. `npm install`, then `npm test` and `PREVIEW_LOCK=off npm run test:e2e` (Playwright's Chromium
 is preinstalled in cloud sessions).
 
@@ -54,33 +54,50 @@ You may edit with care (small, clearly marked changes, each with a test):
 Coordinate with the marketing chat: its stage 3 adds two fields (`channel`, `campaign`) to the expense form in
 `admin-finance.js`. Merge the live branch in before you change that form, and keep its fields.
 
-Never edit (say what you need in your `[MERGE]` issue; the main chat wires it): `src/app.js`,
-`public/js/admin.js`, `public/js/editor.js`, `public/js/i18n.js`. What the main chat will wire for you:
+**The shared big files (`src/app.js`, `public/js/admin.js`).** All five stages go live together at the end
+(Management, 1 Dec 2026), so you must test the whole thing working, wiring included. You may therefore make the
+wiring in `src/app.js` and `public/js/admin.js` yourself, on your branch only, under these limits:
+- only the wiring listed below, nothing else in those files;
+- each change as small as possible, marked with a `// acct:` comment, and kept in commits of its own titled
+  `Wiring (main chat to review): …`, so the main chat can read every line before merging;
+- after each stage, merge the live branch in (`git fetch origin ccr-ca2b0d23-u6zfx5 && git merge FETCH_HEAD`)
+  and fix any conflict in those files right away, keeping the live branch's lines and re-adding yours.
+Never edit `public/js/editor.js` or `public/js/i18n.js` (none expected; say so in the `[MERGE]` issue if you
+need them). The wiring:
 - `src/app.js`: require and mount `acct-routes`; the §5 fixes that live in app.js: an `id` on each
   `payment.received[]` entry (and the one-time migration), the `DELETE` routes for expenses, supplier payments,
   supplier returns and cash moves calling your void function instead of `splice`, the expense route keeping
   `by` / `byName` and the new «اتدفع», capital and drawings requiring `partnerId`, the refund limit checking
   money received; the month lock check (`ledger.locked(db, day)`) on every money route; taking a receipt number
-  when a money record is made (`receipts.take(db, dir)`); your routes' approval checks, which you export from
-  `acct-routes.js` (`approvalChecks(deps)`) for the main chat to add to `APPROVAL_CHECKS`.
+  when a money record is made (`receipts.take(db, dir)`); your routes' approval checks, exported from
+  `acct-routes.js` (`approvalChecks(deps)`) and added to `APPROVAL_CHECKS`.
 - `public/js/admin.js`: the hooks for `AdminBooks` (as for AdminStats and AdminMarketing: reset ~238, show
   ~3252, onLang ~3290, init ~4659), and the second tab row inside «الحسابات».
-- `public/js/i18n.js`: only if a word is needed outside the dashboard (none expected).
-Give the exact function names, their arguments, and the line each call goes after, so wiring is mechanical.
 
-## Order of work
-Releases R1 → R5 in §10 of the plan (R1: the §5 fixes, the chart, posting today's records, start date and
-opening balances, month lock, manual entry, the four reports with drill-down and Excel, the two tab rows,
-«خلاصة الفلوس», categories as data). One `[MERGE]` issue per release:
-`[MERGE] <your branch>: Accounting R<n> (<what>)`, with the exact commit SHA to merge, the commits, what changed
-for the team, the tests run and their results (full `npm test` and `PREVIEW_LOCK=off npm run test:e2e` on your
-branch), screenshots at 1366 and 360 px in Arabic and English compared with the approved pictures, and the
-wiring list above. The main chat merges that exact commit, wires, runs the full test run, releases, and comments
-`Live at <commit>` on your issue and on #142. Start the next release from the live branch after that.
+## Order of work: five stages on your branch, one release at the end (Management, 1 Dec 2026)
+Build stages 1 → 5 of §10 in the plan, one after the other, all on your branch. **Nothing goes live until all
+five are finished and tested together.** Stage 1: the §5 fixes, the chart, posting today's records, start date
+and opening balances, month lock, manual entry, the four reports with drill-down and Excel, the two tab rows,
+«خلاصة الفلوس», categories as data.
 
-Tests to write with each release are in §11 of the plan; the "always balanced" test with a generated shop, the
-place / stock / wallet / party cross-checks and the Finance privacy scan come with R1 and grow with each
-release.
+At the end of every stage:
+1. Merge the live branch in (above), then run the full `npm test` and `PREVIEW_LOCK=off npm run test:e2e`; all
+   must pass, the old tests as well as yours.
+2. Check every screen of the stage against its picture at 1366 and 360 px, in Arabic and English, as the
+   person who may see it and as one who may not (Management, Finance, a box holder, Operations).
+3. Push the stage to your branch (so nothing is lost) and tell Management in your own chat what the stage
+   does, what you tested and what you saw. No issue, no `[MERGE]` yet.
+
+After stage 5, run the whole check again across all five stages (the "always balanced" test with a big
+generated shop, the biggest case, the Finance privacy scan, start again), then ask Management to open
+**one** issue: `[MERGE] <your branch>: Accounting stages 1–5 (the books)`, with the exact commit SHA to merge,
+the commits, what changes for the team, the tests and their results, screenshots of every screen compared with
+the approved pictures, and the list of the `Wiring (main chat to review)` commits. The main chat reviews the
+wiring line by line, merges that exact commit, runs its full test run, releases once, checks the live site and
+comments `Live at <commit>` on your issue and on #142.
+
+Tests to write with each stage are in §11 of the plan; the "always balanced" test, the place / stock / wallet /
+party cross-checks and the Finance privacy scan come with stage 1 and grow with each stage.
 
 ## Rules
 - **Ask Management before opening a `[MERGE]` issue or sending anything to the main chat** (his rule of 28 Nov):

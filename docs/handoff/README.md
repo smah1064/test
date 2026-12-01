@@ -19,7 +19,8 @@ Rules for every chat on the second account:
 
 - Never push to `ccr-ca2b0d23-u6zfx5`, never deploy, never change Hostinger. The site deploys from that branch.
 - Never edit `src/app.js`, `public/js/editor.js`, `public/js/i18n.js`, `public/js/admin.js` on a branch meant for
-  merging: say what is needed in the issue and the main chat wires it.
+  merging: say what is needed in the issue and the main chat wires it (one exception: the accounting chat makes its own
+  marked wiring there for the main chat to review, see `accounting.md`).
 - No secrets in the repository or in issues: no passwords, keys, invitation links, customers' data.
 - Read `CLAUDE.md` first: the owner's standing decisions apply to everyone.
 

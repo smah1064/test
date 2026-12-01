@@ -227,7 +227,7 @@ or printer / workshop's sub-ledger.
 | Opening balances (one entry dated `startDate`) | Dr every asset / Cr every liability and each partner's capital. It must balance; the screen shows «متوازنة ✓» or the difference, and refuses to save while unbalanced |
 | Year close (Management, from «إعداد الدفاتر», once the year's months are closed) | Income and expense accounts to 3300. The partners page shows each partner's 50 % of the year's profit |
 
-## 5. Fixes needed first (release 1; small, careful, each with a test)
+## 5. Fixes needed first (stage 1; small, careful, each with a test)
 
 The inventory of today's money records found gaps that would make the books wrong. Fix them before posting:
 1. **`payment.received[]` entries get an `id`** (a one-time migration gives the old ones ids). Cash-book row ids
@@ -243,7 +243,7 @@ The inventory of today's money records found gaps that would make the books wron
 6. **A cancelled order's printer / workshop charges stay owed** (the house did the work) but are flagged in the
    ledger «طلب ملغي». Nothing else changes there.
 7. **The refund limit checks money received** (`cashPaid`), not the order total (`refundCheck` app.js:6818).
-   Raise this one on the `[MERGE]` issue: it is a rule change in `src/app.js`, wired by the main chat.
+   Name it in the `[MERGE]` issue: it is a rule change in `src/app.js`, made in a `Wiring (main chat to review)` commit.
 
 ## 6. Data (store.db; every list record has `id`, `createdAt`, `by`, `byName`, and `approvedBy` when approved)
 
@@ -354,23 +354,27 @@ today's (`APPROVAL_CHECKS` and the 5,000 limit `overPayLimit`, both in `src/app.
 A test lists every key of `store.db` and checks each is either wiped or kept on purpose (so a new collection
 added later must be placed in one list).
 
-## 10. Releases (each: its own `[MERGE]` issue, then the main chat's full test run, release and live check)
+## 10. Stages (built and tested one by one on the accounting chat's branch; all five go live together)
 
-1. **The books (R1):** the fixes of §5; the chart; the posting rules for today's records (§4 tables 1–3); start
+Management's decision (1 Dec 2026): the five stages are built and tested thoroughly on the branch, and the main
+chat releases them **at one time, once stage 5 is finished**. One `[MERGE]` issue at the end, then the main
+chat's review, full test run, one release and the live check. The steps per stage are in the brief.
+
+1. **The books (stage 1):** the fixes of §5; the chart; the posting rules for today's records (§4 tables 1–3); start
    date and opening balances; month lock; manual entry; the four reports with drill-down and the Excel; the
    menu's two tab rows (phone «المزيد»); «خلاصة الفلوس» with what exists so far; categories as data and the
    monthly ones.
-2. **Receipts and sub-boxes (R2):** receipt numbers for every money record, manual receipts, photos; boxes,
+2. **Receipts and sub-boxes (stage 2):** receipt numbers for every money record, manual receipts, photos; boxes,
    box expenses, review after spending, the over-5,000 request with its two ways, refill, owed by staff;
    «صندوقي» on «اليوم».
-3. **Cheques (R3):** both directions, statuses, photos, the 3-day reminder (on «مستني منك» and the morning
+3. **Cheques (stage 3):** both directions, statuses, photos, the 3-day reminder (on «مستني منك» and the morning
    message to Management, using `src/notify.js`).
-4. **Payroll (R4):** employees, advances (both ways), payroll month, approval, paying, deductions (incl. owed by
+4. **Payroll (stage 4):** employees, advances (both ways), payroll month, approval, paying, deductions (incl. owed by
    staff), payslips («مرتبي», PDF, the WhatsApp link); Finance sees the total only.
-5. **Partners, assets, year close, start again (R5):** partners page, assets and depreciation, year close,
+5. **Partners, assets, year close, start again (stage 5):** partners page, assets and depreciation, year close,
    «ابدأ الدفاتر من جديد».
 
-## 11. Tests (with every release; full `npm test` and `PREVIEW_LOCK=off npm run test:e2e` before each `[MERGE]`)
+## 11. Tests (with every stage; full `npm test` and `PREVIEW_LOCK=off npm run test:e2e` at the end of each stage and before the `[MERGE]`)
 
 - **Every posting rule** (one unit test per row of §4): a small shop with that record → exactly the expected
   lines, dated right, linked to its source.
