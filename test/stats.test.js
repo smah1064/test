@@ -113,6 +113,16 @@ test('the screen\'s numbers: totals, the product table, one product; amounts hid
   const sd = await call('operations', `/api/admin/stats/products/mug?from=${today}&to=${today}`);
   assert.strictEqual(sd.json.pieces, 2);
   assert.ok(!('money' in sd.json) || !('perPiece' in sd.json.money));
+  // (Counts stay counts: «رجّعنا فلوس» was «ليس رقمًا» for Operations, its `refunded` dropped as money. Issue #123, 5.1.)
+  assert.strictEqual(sd.json.problems.refundedCount, 0);
+  assert.strictEqual(s.json.complaints.refundedCount, 0);
+  // No costs filled in for the mug: the profit is approximate, one product without costs, and the mug has no margin.
+  assert.ok(r.json.totals.missingCosts >= 2);
+  assert.strictEqual(r.json.totals.noCostProducts, 1);
+  assert.strictEqual(mug.noCost, 2);
+  assert.strictEqual(mug.margin, null);
+  assert.deepStrictEqual(d.json.costed, { lines: 2, noCost: 2 });
+  assert.strictEqual(d.json.money.margin, null);
 
   // The file for Excel: Arabic headings, money columns only for people who see amounts.
   const csv = async (who) => (await fetch(`${base}/api/admin/stats.csv?from=${today}&to=${today}`, { headers: { Authorization: `Bearer ${tokens[who]}`, 'x-lang': 'ar' } })).text();
@@ -122,6 +132,36 @@ test('the screen\'s numbers: totals, the product table, one product; amounts hid
   const plain = await csv('operations');
   assert.ok(!/المبيعات|المكسب/.test(plain));
   assert.match(plain.split('\r\n')[0], /^\ufeff?المنتج,الطلبات,القطع,طلبات فيها مشكلة/);
+});
+
+test('items sold with no costs filled in: counted per product; none costed → no margin; some → still a margin (approximate)', () => {
+  const zero = { blank: 0, print: 0, embroidery: 0, other: 0 };
+  const orders = [
+    { id: 'o1', createdAt: '2026-11-10T10:00:00Z', items: [{ id: 'i1', productId: 'mug', copies: 1 }, { id: 'i2', productId: 'tee', copies: 1, costAtOrder: { blank: 50, print: 50, total: 100, set: true } }] },
+    { id: 'o2', createdAt: '2026-11-11T10:00:00Z', items: [{ id: 'i3', productId: 'tee', copies: 1 }, { id: 'i4', productId: 'cap', copies: 1 }, { id: 'i5', productId: 'pen', copies: 1 }] },
+  ];
+  const report = {
+    totals: { revenue: 600, grossProfit: 290, missingCosts: 3 },
+    products: [{ productId: 'mug', sales: 100, cost: 0 }, { productId: 'tee', sales: 300, cost: 100 }, { productId: 'cap', sales: 100, cost: 10 }, { productId: 'pen', sales: 100, cost: 0 }],
+    orders: [
+      { items: [{ id: 'i1', productId: 'mug', costSource: 'current', costParts: zero }, { id: 'i2', productId: 'tee', costSource: 'order', costParts: { ...zero, blank: 50, print: 50 } }] },
+      // (i4: costed only by a printer's charge, nothing typed: no costs yet. i5: the admin's own cost: costed.)
+      { items: [{ id: 'i3', productId: 'tee', costSource: 'current', costParts: zero }, { id: 'i4', productId: 'cap', costSource: 'house', costParts: { ...zero, print: 10 } }, { id: 'i5', productId: 'pen', costSource: 'actual', costParts: null }, { id: 'g', productId: 'mug', gift: true, costSource: 'current', costParts: zero }] },
+    ],
+  };
+  assert.strictEqual(stats.noCostLine({ costSource: 'stock', costParts: { ...zero, blank: 30 } }, {}), true, 'materials from stock, nothing typed');
+  assert.strictEqual(stats.noCostLine({ costSource: 'current', costParts: { ...zero, other: 5 } }, {}), false);
+  const t = stats.totalsOf(report, orders);
+  assert.deepStrictEqual([t.missingCosts, t.noCostProducts], [3, 3]);
+  const rows = stats.productsOf({ report, orders, allOrders: orders, catalog: [], dayOf, today: TODAY });
+  const by = Object.fromEntries(rows.map((p) => [p.productId, p]));
+  assert.deepStrictEqual([by.mug.noCost, by.mug.margin], [1, null]);
+  assert.deepStrictEqual([by.tee.noCost, by.tee.margin], [1, 66.7]);
+  assert.deepStrictEqual([by.cap.noCost, by.cap.margin], [1, null]);
+  assert.deepStrictEqual([by.pen.noCost, by.pen.margin], [0, 100]);
+  const d = stats.productDetail({ productId: 'tee', report, orders, allOrders: orders, dayOf, today: TODAY, houseNames: new Map() });
+  assert.deepStrictEqual([d.costed, d.money.margin], [{ lines: 2, noCost: 1 }, 66.7]);
+  assert.strictEqual(stats.productDetail({ productId: 'mug', report, orders, allOrders: orders, dayOf, today: TODAY, houseNames: new Map() }).money.margin, null);
 });
 
 // ---------- Delays, complaints, printers and workshops (Management's second picture, 30 Nov) ----------
@@ -167,7 +207,7 @@ test('the period\'s service numbers and each printer or workshop: late share, da
   assert.deepStrictEqual(sv.totals, { lateOrders: 1, judgedOrders: 2, lateOrderRate: 50, lateJobs: 2, judgedJobs: 3, lateJobRate: 66.7, complaints: 1, complaintOrders: 1, remade: 1 });
   assert.deepStrictEqual(sv.late.reasons, { house: 1, redo: 0, ours: 0 });
   assert.deepStrictEqual([sv.late.express, sv.late.open, sv.late.avgDays, sv.late.topProduct.productId], [1, 0, 2, 'tshirt']);
-  assert.deepStrictEqual(sv.complaints, { kinds: [{ kind: 'print', n: 1 }], remade: 1, refunded: 0, open: 0 });
+  assert.deepStrictEqual(sv.complaints, { kinds: [{ kind: 'print', n: 1 }], remade: 1, refundedCount: 0, open: 0 });
   assert.strictEqual(sv.noDue, 1);
   const hs = stats.housesOf({ allOrders: all, houses: [{ id: 'a', name: 'ورشة الأمل' }], charges: [{ houseId: 'a', date: '2026-11-11', amount: 300 }, { houseId: 'a', date: '2026-10-01', amount: 999 }, { houseId: 'a', date: '2026-11-12', amount: 50, void: true }], from: '2026-11-01', to: TODAY, dayOf, today: TODAY });
   const a = hs.find((h) => h.houseId === 'a');

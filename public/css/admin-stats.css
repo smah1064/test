@@ -97,3 +97,33 @@
   .tn-n b { font-size: 21px; }
 }
 @media (max-width: 999px) { .tn-more, .tn-chips .na-chip { min-height: 44px; } }
+/* Issue #123 (owner's OK, 30 Nov): approximate profit, a late share's base, rows on a phone. */
+#tab-stats .t-grey { background: #eceef3; color: #4a5160; }
+#tab-stats .st-tile em.st-tag, #tab-stats .st-box h3 em.st-tag { font-style: normal; font-size: 11.5px; font-weight: 700; line-height: 1.6; vertical-align: middle; }
+#tab-stats .st-tile.rough b, #tab-stats .st-li b.rough { color: #4a5160; }
+#tab-stats .st-rough { margin: -4px 0 14px; line-height: 1.7; }
+#tab-stats .st-box .st-rough { margin: 8px 0 0; font-size: 13px; }
+#tab-stats .st-rough .link-btn { font: inherit; font-weight: 700; }
+#tab-stats .st-li2 { flex-wrap: wrap; row-gap: 0; }
+#tab-stats .st-li .st-sub { flex-basis: 100%; color: var(--st-soft); font-size: 12.5px; }
+#tab-stats .st-table .st-base { display: block; color: var(--st-soft); font-size: 11.5px; margin-top: 2px; }
+#tab-stats .st-sortbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+#tab-stats .st-sortbar label { display: flex; gap: 6px; align-items: center; flex: 1 1 auto; font-size: 13.5px; color: #4a5160; white-space: nowrap; }
+#tab-stats .st-sortbar select { flex: 1 1 auto; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--st-line); border-radius: 10px; background: #fff; }
+#tab-stats .st-cards { display: grid; gap: 8px; }
+#tab-stats .st-card { display: block; width: 100%; font: inherit; color: inherit; text-align: start; background: #fff; border: 1px solid var(--st-line); border-radius: 14px; padding: 10px 12px; }
+#tab-stats button.st-card { cursor: pointer; }
+#tab-stats .st-card.late { background: #fff8f6; }
+#tab-stats .st-cards.flat .st-card { border-radius: 10px; }
+#tab-stats .st-card-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#tab-stats .st-card-h b { min-width: 0; overflow-wrap: anywhere; font-size: 14.5px; }
+#tab-stats .st-card-sub { display: block; color: var(--st-soft); font-size: 12.5px; margin-top: 2px; }
+#tab-stats .st-card-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; margin-top: 8px; }
+#tab-stats .st-pair { display: flex; flex-direction: column; min-width: 0; }
+#tab-stats .st-pair small { color: var(--st-soft); font-size: 11.5px; line-height: 1.3; }
+#tab-stats .st-pair b { font-size: 13.5px; overflow-wrap: anywhere; }
+@media (max-width: 999px) {
+  #tab-stats .st-sortbar select, #tab-stats .st-sortbar .btn, #tab-stats .st-rough .link-btn { min-height: 44px; }
+  #tab-stats .st-rough .link-btn { display: inline-flex; align-items: center; }
+  #tab-stats .st-card { min-height: 44px; }
+}
