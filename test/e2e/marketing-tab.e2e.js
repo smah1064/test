@@ -143,6 +143,8 @@ test('«الأدوات»: Management saves Google Analytics; the consent message
   await page.click('[data-mk-ga] button[type=submit]');
   await page.waitForFunction(() => /شغّال/.test(document.querySelector('[data-mk-tool="ga4"] h3').innerText));
   assert.strictEqual(await page.inputValue('#mk-ga-id'), 'G-TEST12345');
+  // (Stage 2: the WhatsApp button's card; this test server has no SHOP_WHATSAPP number.)
+  assert.match(await page.innerText('[data-mk-tool="wa"]'), /زرار الواتساب في صفحات الموقع\s*مقفول[\s\S]*مفيش رقم واتساب متسجل[\s\S]*اعرض الزرار/);
   assert.match(await page.innerText('[data-mk-consent-preview]'), /بنستخدم جوجل أناليتكس[\s\S]*موافق[\s\S]*لا، شكرًا[\s\S]*التفاصيل/);
   const role = await page.innerText('[data-mk-box="role"]');
   assert.match(role, /المكسب والتكاليف والحسابات\s*✗ لأ/);
