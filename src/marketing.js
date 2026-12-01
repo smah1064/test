@@ -220,7 +220,7 @@ function cartsSums({ designs = {}, accountCarts = [], snapshots = {}, now = Date
     if (!items.length) continue;
     const last = Math.max(...live.map((it) => Date.parse(it.addedAt) || 0));
     if (now - last < DAY_MS || !inDays(dayOf(new Date(last).toISOString()), from, to)) continue;
-    out.list.push({ who: 'account', name: (ac.customer && ac.customer.name) || '', phone: (ac.customer && ac.customer.phone) || '', items: items.map((d) => d.productName || d.productId), value: round2(items.reduce((n, d) => n + (Number(d.price) || 0), 0)), last: new Date(last).toISOString() });
+    out.list.push({ who: 'account', id: (ac.customer && ac.customer.id) || '', name: (ac.customer && ac.customer.name) || '', phone: (ac.customer && ac.customer.phone) || '', items: items.map((d) => d.productName || d.productId), value: round2(items.reduce((n, d) => n + (Number(d.price) || 0), 0)), last: new Date(last).toISOString() });
   }
   for (const g of groups.values()) {
     if (g.ordered || now - g.last < DAY_MS || g.ids.some((id) => inAccount.has(id)) || !inDays(dayOf(new Date(g.last).toISOString()), from, to)) continue;
@@ -429,4 +429,4 @@ function customersCsv(view, lang = 'ar', govName = (id) => id) {
 
 const validDay = (v) => (DAY_RE.test(String(v || '')) ? String(v) : null);
 
-module.exports = { AD_CHANNELS, adFields, spendSums, ordersSums, overview, channelsCsv, campaignsCsv, salesOf, isPaid, customerOf, channelOf, validDay, cartsSums, cartsOfDay, customersSums, customersCsv, viewsVsSales, noResults, VIEWS_MIN, LOW_RATE };
+module.exports = { confirmedPhones, AD_CHANNELS, adFields, spendSums, ordersSums, overview, channelsCsv, campaignsCsv, salesOf, isPaid, customerOf, channelOf, validDay, cartsSums, cartsOfDay, customersSums, customersCsv, viewsVsSales, noResults, VIEWS_MIN, LOW_RATE };

@@ -94,7 +94,7 @@ function paramsOf(q) {
  * deps: { store, dataDir, guard (the dashboard's gate: sets req.adminWho), HttpError, analytics? (an AnalyticsStore;
  * made here in DATA_DIR/analytics), ownHost? }.
  */
-function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHost = '' }) {
+function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHost = '', customer = null }) {
   const A = analytics || new AnalyticsStore({ dir: path.join(dataDir, 'analytics') });
   const settings = () => {
     const m = (store.db && store.db.marketing) || {};
@@ -234,9 +234,14 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     const customers = marketing.customersSums({ orders, accounts: store.db.customers || [], from, to, dayOf, today: A.today(), profitOf: seesProfit ? profits() : null });
     const govs = new Map(GOVERNORATES.map((g) => [g.id, g.name]));
     for (const g of customers.governorates) if (govs.has(g.id)) g.name = govs.get(g.id);
+    // (Stage 4: each signed-in cart's «الرسائل» column, and «رجعوا واشتروا بعد التذكير». The «التسويق» role sees the
+    // mobiles of customers who agreed to messages only.)
+    msgs.decorateCarts(carts.list, req);
+    carts.afterReminder = msgs.reminderResults(from, to);
     if (!seesPhones) {
-      for (const r of carts.list) delete r.phone;
-      for (const r of customers.top) delete r.phone;
+      const agreed = msgs.agreedPhones();
+      for (const r of carts.list) if (r.consent !== 'on') delete r.phone;
+      for (const r of customers.top) if (!r.phone || !agreed.has(r.phone)) delete r.phone;
     }
     return { from, to, today: A.today(), carts, customers };
   }
@@ -284,7 +289,7 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
   const settingsOut = () => {
     const s = settings();
     const m = (store.db && store.db.marketing) || {};
-    return { ga4: m.ga4 || '', ga4On: Boolean(s.ga4), countPreview: s.countPreview, wa: s.wa, waNumber: Boolean(waNumber()) };
+    return { ga4: m.ga4 || '', ga4On: Boolean(s.ga4), countPreview: s.countPreview, wa: s.wa, waNumber: Boolean(waNumber()), ...msgs.settingsOut() };
   };
   app.get('/api/admin/marketing/settings', guard, (req, res) => {
     store.sync();
@@ -300,14 +305,30 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     }
     if ('countPreview' in b) next.countPreview = b.countPreview === true;
     if ('wa' in b) next.wa = b.wa === true;
+    // (Stage 4: the direct-marketing licence number from the Personal Data Protection Center (no messages without it),
+    // and the cart reminder's two switches.)
+    if ('licence' in b) {
+      const l = String(b.licence == null ? '' : b.licence).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069]/g, '').trim();
+      if (l.length > 60) throw new HttpError(400, 'mkBadLicence');
+      next.licence = l;
+    }
+    if ('cartEmail' in b) next.cartEmail = b.cartEmail === true;
+    if ('cartWa' in b) next.cartWa = b.cartWa === true;
     store.mutate((db) => { db.marketing = { ...(db.marketing || {}), ...next }; });
     const said = [];
     if ('ga4' in next) said.push(next.ga4 ? ['Google Analytics on', 'جوجل أناليتكس شغّال'] : ['Google Analytics off', 'جوجل أناليتكس مقفول']);
     if ('wa' in next) said.push(next.wa ? ['WhatsApp button on', 'زرار الواتساب شغّال'] : ['WhatsApp button off', 'زرار الواتساب مقفول']);
+    if ('licence' in next) said.push(next.licence ? ['marketing licence number saved', 'رقم ترخيص التسويق اتسجّل'] : ['marketing licence number removed', 'رقم ترخيص التسويق اتشال']);
+    if ('cartEmail' in next) said.push(next.cartEmail ? ['cart reminder email on', 'إيميل تذكير السلة شغّال'] : ['cart reminder email off', 'إيميل تذكير السلة مقفول']);
+    if ('cartWa' in next) said.push(next.cartWa ? ['cart WhatsApp button on', 'زرار واتساب السلة شغّال'] : ['cart WhatsApp button off', 'زرار واتساب السلة مقفول']);
     if ('countPreview' in next) said.push(next.countPreview ? ['preview visits counted', 'زيارات المعاينة بتتعد'] : ['preview visits not counted', 'زيارات المعاينة مش بتتعد']);
     res.locals.summary = { en: `Marketing tools: ${said.map((x) => x[0]).join(', ') || 'no change'}`, ar: `أدوات التسويق: ${said.map((x) => x[1]).join('، ') || 'من غير تغيير'}` };
     res.json(settingsOut());
   });
+
+  // ---------- Stage 4: messages (src/marketing-messages.js) ----------
+  const siteBase = (req) => String(process.env.SITE_URL || '').replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`;
+  const msgs = require('./marketing-messages').mount(app, { store, dataDir, guard, HttpError, customer, siteBase });
 
   // ---------- Stage 3: campaign links (/go/<code>), their QR codes, influencers (src/marketing-links.js) ----------
   require('./marketing-links').mount(app, {
@@ -331,7 +352,17 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     keepCartDays: () => keepCartDays(),
     /** A page's Content-Security-Policy with the outside tools that are on (none while they're all off). */
     csp: (policy) => security.withTools(policy, { ga4: Boolean(settings().ga4) }),
-    close: () => { clearInterval(closer); A.close(); },
+    /** Stage 4, POST /api/orders once the order is made: the «ابعتولي عروض وأخبار» box at checkout, when ticked. */
+    consentAtOrder: msgs.consentAtOrder,
+    /** Stage 4, POST /api/account/signup once the account is made: the same box on the sign-up form. */
+    consentAtSignup: msgs.consentAtSignup,
+    /** Stage 4, POST /api/account/delete once the account is gone: no more messages; its contact details dropped. */
+    forgetCustomer: msgs.forgetCustomer,
+    /** Stage 4: who is signed in on the site (src/app.js currentCustomer), for the account page's switch. */
+    useCustomer: msgs.useCustomer,
+    /** Tests: send the next offer email / the cart reminders due now. */
+    messages: msgs,
+    close: () => { clearInterval(closer); msgs.close(); A.close(); },
   };
 }
 
