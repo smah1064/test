@@ -183,6 +183,9 @@ test('the sums alone: an order without a source counts as «تاني»; a custom
   assert.deepStrictEqual([s.paidOrders, s.sales, s.newCustomers, s.channels.other.orders], [3, 300, 2, 3]);
   const v = overview({ uniques: 0, visits: 0, views: 0 }, s);
   assert.strictEqual(v.totals.bought, 0, 'no visitors: no share, not Infinity');
+  // (The host sends no country: «—», not «0% from Egypt»; unknown ones are left out of the share.)
+  assert.strictEqual(overview({ uniques: 3, countries: { XX: 3 } }, s).totals.egypt, null);
+  assert.strictEqual(overview({ uniques: 4, countries: { XX: 2, EG: 1, SA: 1 } }, s).totals.egypt, 50);
   assert.deepStrictEqual(v.channels.map((c) => c.channel), ['other']);
 });
 

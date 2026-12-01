@@ -113,7 +113,9 @@ function overview(t, o) {
   const pct = (a, b) => (b ? round1((a / b) * 100) : 0);
   const devs = t.devices || {};
   const devAll = (devs.mobile || 0) + (devs.desktop || 0) + (devs.tablet || 0);
-  const countries = t.countries || {};
+  // (Countries only where the address said one: an unknown one ('XX') is left out, and with none known the tile says
+  // «—». The live site's host sends no country today. Review, 1 Dec.)
+  const countries = Object.fromEntries(Object.entries(t.countries || {}).filter(([c]) => c !== 'XX'));
   const cAll = Object.values(countries).reduce((n, v) => n + v, 0);
   const channels = CHANNELS.map((c) => {
     const v = (t.channels || {})[c] || {};
@@ -135,7 +137,7 @@ function overview(t, o) {
       perVisit: t.visits ? round1(t.views / t.visits) : 0,
       avgDuration: t.visits ? Math.round((t.duration || 0) / t.visits / 1000) : 0,
       mobile: pct(devs.mobile || 0, devAll), desktop: pct(devs.desktop || 0, devAll), tablet: pct(devs.tablet || 0, devAll),
-      egypt: pct(countries.EG || 0, cAll),
+      egypt: cAll ? pct(countries.EG || 0, cAll) : null,
       paidOrders: o.paidOrders, bought: pct(o.paidOrders, t.uniques || 0), sales: o.sales, avgOrder: o.avgOrder,
       newCustomers: o.newCustomers, ordered: o.ordered, expired: o.expired,
     },

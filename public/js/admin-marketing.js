@@ -167,10 +167,11 @@ window.AdminMarketing = (() => {
     const T = st.data.totals;
     let names = null;
     try { names = new Intl.DisplayNames([ar() ? 'ar' : 'en'], { type: 'region' }); } catch (e) { names = null; }
+    if (T.egypt == null) return '';
     const others = (st.data.countries || []).filter((c) => c.code !== 'EG' && c.code !== 'XX').slice(0, 2);
     const rest = Math.max(0, Math.round((100 - T.egypt - others.reduce((n, c) => n + c.share, 0)) * 10) / 10);
     const parts = others.map((c) => `${names ? names.of(c.code) : c.code} ${pct(c.share)}`);
-    if (rest > 0 && T.uniques) parts.push(`${t('mkt.others')} ${pct(rest)}`);
+    if (rest > 0) parts.push(`${t('mkt.others')} ${pct(rest)}`);
     return parts.length ? note(parts.join(' · ')) : '';
   }
   function visitorTiles() {
