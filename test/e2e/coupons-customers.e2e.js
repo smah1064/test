@@ -45,7 +45,8 @@ async function addMember(role) {
   tokens[role] = (await (await post('/api/admin/login', { username: p.username, password: password(role) })).json()).token;
 }
 const MONA = { name: 'منى علي', phone: '01012345678' };
-async function placeOrder() {
+/** Mona's order, placed while signed in to her account: her own (a guest one with her mobile is shown apart: #57). */
+async function placeOrder(cookie) {
   const r = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi' }] } } } })).json();
   for (const f of r.files) {
     const body = f.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : f.includes('print') ? await png(2590, 1049) : await png(60, 72);
@@ -54,7 +55,7 @@ async function placeOrder() {
   await fetch(`${srv.base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } });
   const q = await (await post('/api/cart/quote', { designIds: [r.id] })).json();
   const proof = (await (await fetch(`${srv.base}/api/designs/${r.id}/proof`)).json()).proofHash;
-  const o = await post('/api/orders', { customer: { ...MONA, governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [r.id], expectedTotal: q.total, approvals: { [r.id]: { proofHash: proof } }, payWith: 'wallet' });
+  const o = await post('/api/orders', { customer: { ...MONA, governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [r.id], expectedTotal: q.total, approvals: { [r.id]: { proofHash: proof } }, payWith: 'wallet' }, { Cookie: cookie });
   assert.strictEqual(o.status, 201, await o.clone().text());
   return o.json();
 }
@@ -65,11 +66,13 @@ test.before(async () => {
   srv = await startServer({ prepayOnly: true });
   ownerToken = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
   for (const role of Object.keys(PEOPLE)) await addMember(role);
+  let monaCookie = '';
   for (const [name, phone] of [[MONA.name, MONA.phone], ['يوسف إبراهيم', '01155501234'], ['Noha Samir', '01277705566']]) {
     const r = await post('/api/account/signup', { name, phone, password: `${phone}-long-password` });
     assert.strictEqual(r.status, 201, await r.clone().text());
+    if (phone === MONA.phone) monaCookie = r.headers.getSetCookie().map((x) => x.split(';')[0]).find((x) => x.startsWith('pod_c='));
   }
-  const o = await placeOrder();
+  const o = await placeOrder(monaCookie);
   await asOwner(`/api/admin/wallets/${MONA.phone}`, 'POST', { amount: 25, note: `Late transfer for ${o.number}` });
   await asOwner(`/api/admin/wallets/${MONA.phone}`, 'POST', { amount: -10, note: 'اتسجل ١٠ ج.م. أكتر من اللي وصل' });
   await asOwner('/api/admin/coupons', 'POST', { code: 'EID20', type: 'percent', value: 20, maxDiscount: 150, note: 'عرض العيد', active: true });

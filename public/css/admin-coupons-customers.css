@@ -77,6 +77,13 @@ dialog.cc-ask .ask-form-btns .cc-ask-alt { margin-inline-end: auto; }
 .cu-wallet li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; }
 .cu-amt { white-space: nowrap; }
 .cu-day { color: var(--ink-2); font-size: 13.5px; white-space: nowrap; }
+/* guest orders with the same mobile, not confirmed as the account's (#57): the shell's yellow note */
+.cu-row .cu-same { display: grid; gap: 4px; justify-items: start; max-width: 660px; margin-top: 8px; line-height: 1.7; }
+.cu-same-tag { font-weight: 700; border: 1px solid #e3b95a; border-radius: 12px; white-space: normal; }
+.cu-same p { margin: 0; }
+.cu-same-line { color: var(--ink); }
+.cu-same-check { font-size: 13.5px; }
+.cu-wallet.in-same { justify-self: stretch; max-width: none; margin-top: 4px; padding: 6px 0 0; border: 0; border-top: 1px solid #f1d28a; border-radius: 0; background: transparent; font-size: 14px; }
 /* the password link, made by Management */
 .cu-row .cu-link { margin-top: 8px; padding: 10px; border-radius: 10px; background: #f8f9fb; border: 1px solid var(--line); max-width: 560px; }
 .cu-link p { margin: 0 0 4px; color: var(--ink-2); font-size: 13.5px; }
@@ -117,6 +124,7 @@ dialog.cu-credit [data-cu-save]:disabled { opacity: .45; cursor: not-allowed; }
   .cu-since { display: block; }
   .cu-wallet li { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 4px; }
   .cu-wallet li + li { border-top: 1px solid #b9e2c8; }
+  .cu-wallet.in-same li + li { border-top-color: #f1d28a; }
   .cu-link input { min-height: 44px; }
   .cu-link-acts .btn { min-height: 44px; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; }
   dialog.cc-ask .ask-form-btns .btn { flex: 1 1 auto; }

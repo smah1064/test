@@ -49,6 +49,7 @@ body.na #dash > .notice { margin: 0 0 12px; }
 .na-res:hover, .na-res.on { background: #f3f4f7; }
 .na-res small { color: var(--ink-2); }
 .na-res .pill, .na-res .na-res-end { margin-inline-start: auto; }
+.na-res .na-res-same { color: #6b4a00; font-weight: 600; } /* guest orders with the same mobile (#57) */
 .na-res-all { color: var(--accent); font-weight: 700; }
 /* An order: its number on one line ("POD-" and "1007" were split on a 360 px phone); the name takes the space left and
    is cut with "…". #72. */

@@ -254,12 +254,21 @@ window.AdminHouseJobs = (() => {
     const size = line.size && line.size.label ? line.size : j.size;
     return [P().tr(j.productName), one && color ? P().tr(color.name) : '', one && size ? P().tr(size.label) : ''].filter(Boolean).join(SEP());
   }
-  /** How many: «قطعة واحدة / قطعتين / ٣ قطع / ١٢ قطعة»; packs in copies («٢٠٠ نسخة»), as the dashboard counts them. */
+  /**
+   * How many: «قطعة واحدة / قطعتين / ٣ قطع / ١٢ قطعة»; packs as the server words them, packs and copies together
+   * («٣ باكوهات (٣٠٠ نسخة)», #118, Management's OK of 1 Dec), else in copies («٢٠٠ نسخة»), as the dashboard counts them.
+   */
   function qtyWords(j) {
+    if (j && j.packText && (j.packText.ar || j.packText.en)) return P().tr(j.packText);
     const lines = Array.isArray(j.quantities) ? j.quantities.filter((l) => l && Number(l.qty) > 0) : [];
     const copies = P().packCopies ? P().packCopies(lines) : null;
     if (copies != null && P().plural) return P().plural(P().packWord ? P().packWord(lines) : 'qty.copies', copies);
     return plural('hj.pieces', Math.max(1, Number(j.pieces) || 1));
+  }
+  /** The quantity column: packs' two halves each kept on one line, «٣ باكوهات» / «(٣٠٠ نسخة)» (#118). */
+  function qtyCell(j) {
+    const parts = esc(qtyWords(j)).split(/ (?=\()/);
+    return parts.length > 1 ? parts.map((x) => `<span class="hj-nw">${x}</span>`).join(' ') : parts[0];
   }
   const lateWords = (n) => plural('hj.late', n);
   const leftWords = (d) => (d === 0 ? t('hj.left.zero') : plural('hj.left', d));
@@ -373,7 +382,7 @@ window.AdminHouseJobs = (() => {
         <span class="hj-what"><button type="button" class="hj-name" data-hj-open="${id}"><bdi dir="auto">${esc(itemWords(j))}</bdi></button>
         <small class="hj-ord">${who.map((w, i) => (i ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</small>${stageTags(j)}</span>
       </span>
-      <span class="hj-c hj-qty">${esc(qtyWords(j))}</span>
+      <span class="hj-c hj-qty">${qtyCell(j)}</span>
       <span class="hj-c hj-step">${barHtml(j)}${statePill(j, ctx.today)}${customerTag(j, ctx.today)}</span>
       <span class="hj-c hj-sent"><small class="hj-lbl">${esc(t('hj.col.sent'))}</small>${esc(sentWords(h.at, ctx.today))}</span>
       <span class="hj-c hj-due${late || risk === 'after' ? ' late' : ''}"><small class="hj-lbl">${esc(t('hj.col.due'))}</small>${h.due ? esc(dayText(h.due, lang())) : `<span class="muted">${esc(t('hj.noDue'))}</span>`}${custDay ? `<small class="hj-custday" data-hj-custday>${esc(custDay)}</small>` : ''}</span>
