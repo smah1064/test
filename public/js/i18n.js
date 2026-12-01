@@ -1113,6 +1113,7 @@ window.POD_STRINGS = {
   'msg.removeBgNone': ['No plain background found around the edges of this picture.', 'ملقيناش خلفية سادة حوالين حواف الصورة دي.'],
 
   // Print check & guides
+  'check.fieldsOverlap': ['{a} and {b} are on top of each other and would print as one: move one of them.', '{a} و{b} فوق بعض وهيتطبعوا متداخلين: حرّك واحد منهم.'],
   'check.title': ['Print check', 'فحص الطباعة'],
   'check.ok': ['Ready to print', 'جاهز للطباعة'],
   'check.issues': ['{n} to check', '{n} للمراجعة'],

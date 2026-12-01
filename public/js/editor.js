@@ -5645,6 +5645,20 @@
       const hidden = pts.filter((pt) => above.some((x) => solid(x, pt))).length;
       if (hidden >= pts.length * 0.6) issues.push({ level: 'error', key: 'check.hidden', obj: o, params: { name: layerName(o) } });
     });
+    // Two name-list fields on top of each other print as one smudge («{CNapany}», QA #115).
+    {
+      const flds = objs.filter((o) => isText(o) && /\{[^{}\n]+\}/.test(String(o.text || '')));
+      flds.forEach((o, i) => {
+        const r = absRect(o);
+        const hit = flds.slice(i + 1).find((x) => {
+          const q = absRect(x);
+          const w = Math.min(r.left + r.width, q.left + q.width) - Math.max(r.left, q.left);
+          const h = Math.min(r.top + r.height, q.top + q.height) - Math.max(r.top, q.top);
+          return w > Math.min(r.width, q.width) * 0.2 && h > Math.min(r.height, q.height) * 0.3;
+        });
+        if (hit) issues.push({ level: 'warn', key: 'check.fieldsOverlap', obj: hit, params: { a: layerName(o), b: layerName(hit) } });
+      });
+    }
     // A name-list field ({Name}) on a product without name lists would print as it is.
     if (!st.product.merge) {
       for (const o of objs) if (isText(o) && hasShopField(o.text)) issues.push({ level: 'error', key: 'check.fieldText', obj: o, params: { name: layerName(o) } });
@@ -6938,18 +6952,51 @@
     });
     addObject(obj);
     // A second field goes a line under the last one (name, then title, then phone), not on top of it, which printed the
-    // two over each other on every card (#115); above the first one when there's no room under.
+    // two over each other on every card (#115). When the next line would leave the print area (a fifth and sixth field
+    // on a business card: company, city), the fields are made smaller and spaced again to fit, instead of starting
+    // again over the first ones (QA, 1 Dec); when the customer has moved them about, the new one takes a free spot,
+    // smaller if it has to.
     if (fields.length) {
-      const a = area();
+      // (Inside the safe zone, the green line: text past it is flagged «قريب أوي من الحافة».)
+      const a = rects().safe.w > 0 ? rects().safe : area();
       const gap = Math.round(a.h * 0.03);
       const box = (x) => { x.setCoords(); return x.getBoundingRect(true, true); };
+      const mid = (b) => b.left + b.width / 2;
+      const moveTo = (x, top, cx) => { const b = box(x); x.set({ top: x.top + (top - b.top), left: x.left + (cx - mid(b)) }); x.setCoords(); };
       const last = box(fields[fields.length - 1]);
-      const first = box(fields.reduce((m, x) => (box(x).top < box(m).top ? x : m), fields[0]));
       const nb = box(obj);
-      let top = last.top + last.height + gap;
-      if (top + nb.height > a.y + a.h) top = Math.max(a.y, first.top - gap - nb.height);
-      obj.set({ top: obj.top + (top - nb.top), left: obj.left + (last.left + last.width / 2 - (nb.left + nb.width / 2)) });
-      obj.setCoords();
+      const under = last.top + last.height + gap;
+      const column = fields.every((f) => Math.abs(mid(box(f)) - mid(last)) < 2);
+      if (under + nb.height <= a.y + a.h) moveTo(obj, under, mid(last));
+      else if (column) {
+        // The column, top to bottom, then the new one, made smaller together so all fit, spaced a line apart.
+        const all = [...fields].sort((p, q) => box(p).top - box(q).top).concat(obj);
+        const tall = () => all.reduce((m, x) => m + box(x).height, 0) + gap * (all.length - 1);
+        // (A text's height doesn't shrink exactly with its size: measured again until the column is inside.)
+        for (let n = 0; n < 4 && tall() > a.h; n++) {
+          const k = (a.h - gap * (all.length - 1)) / (tall() - gap * (all.length - 1)) - 0.01;
+          all.forEach((x) => x.set({ fontSize: Math.max(4, x.fontSize * k) }));
+        }
+        let y = Math.max(a.y, Math.min(box(all[0]).top, a.y + a.h - tall()));
+        for (const x of all) { moveTo(x, y, mid(last)); y += box(x).height + gap; }
+      } else {
+        // A free spot down the print area, at its size, else smaller; else above the first, as before.
+        const taken = fields.map(box);
+        const clear = (t, h) => taken.every((b) => t + h + gap / 2 <= b.top || t >= b.top + b.height + gap / 2);
+        const size0 = obj.fontSize;
+        let done = false;
+        for (const k of [1, 0.8, 0.65, 0.5]) {
+          obj.set({ fontSize: size0 * k });
+          const h = box(obj).height;
+          for (let t = a.y; t + h <= a.y + a.h && !done; t += Math.max(2, gap / 2)) if (clear(t, h)) { moveTo(obj, t, mid(last)); done = true; }
+          if (done) break;
+        }
+        if (!done) {
+          obj.set({ fontSize: size0 });
+          const first = taken.reduce((m, b) => (b.top < m.top ? b : m), taken[0]);
+          moveTo(obj, Math.max(a.y, first.top - gap - box(obj).height), mid(last));
+        }
+      }
       canvas.requestRenderAll();
     }
     commit();
