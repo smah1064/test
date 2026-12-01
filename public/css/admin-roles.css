@@ -19,8 +19,8 @@
 .ro-ok { color: var(--ok); font-weight: 700; line-height: 1.6; }
 .me-dlg .ro-err { margin: 0; }
 
-/* ---------- A change sent for an owner's approval: a neutral toast (not red) ---------- */
-.toast.toast-pending { background: #24406b; }
+/* ---------- A change sent for an owner's approval: the dashboard's dark message (not red), as approved (#124) ---------- */
+.toast.toast-pending { background: var(--ink); }
 .ship-msg.wait { color: var(--ink-2); }
 
 /* ---------- Shared ---------- */

@@ -101,6 +101,8 @@ Object.assign(window.POD_STRINGS, {
   'rd.close': ['Close', 'اقفل'],
   'rd.loading': ['Loading…', 'بيحمّل…'],
   'rd.picFail': ['No picture for this design.', 'مفيش صورة للتصميم ده.'],
+  // A tile whose picture couldn't be drawn (#110).
+  'rd.picCant': ['Couldn\'t show the picture', 'مش قادرين نعرض الصورة'],
 
   // After one design changes
   'rd.pausedOk': ['“{name}” is paused', '«{name}» اتوقف مؤقتًا'],
@@ -117,6 +119,7 @@ Object.assign(window.POD_STRINGS, {
   'rd.unpick': ['Untick all', 'شيل العلامات'],
   'rd.pick.pause': ['Pause ({n})', 'إيقاف مؤقت ({n})'],
   'rd.pick.show': ['Show in the shop ({n})', 'اظهرهم على الموقع ({n})'],
+  'rd.pick.showShort': ['Show ({n})', 'اظهرهم ({n})'],
   'rd.pick.delete': ['Delete ({n})', 'امسح ({n})'],
   'rd.pick.back': ['Bring back ({n})', 'رجّعهم ({n})'],
   'rd.confirm.pause.one': ['Pause this design? It leaves the shop for now; you can show it again any time.', 'توقّف التصميم ده مؤقتًا؟ هيختفي من الموقع لحد ما تظهره تاني.'],

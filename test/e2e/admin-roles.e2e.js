@@ -282,7 +282,8 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   await page.fill('#cp-value', '25');
   await page.click('#cp-form button[type=submit]');
   await page.waitForSelector('.toast.toast-pending');
-  assert.match(await page.textContent('.toast.toast-pending'), /^Sent to Management for approval: Change 1 to coupons$/);
+  // (the same message on every screen, with «My requests»: #124)
+  assert.match(await page.textContent('.toast.toast-pending'), /^Sent to Management for approval: Change 1 to coupons\s*My requests$/);
   assert.strictEqual(await page.inputValue('#cp-code'), 'EID25', 'the form as typed');
   assert.match(await page.textContent('#cp-msg'), /Sent to Management for approval/);
   assert.strictEqual(await page.locator('.toast.error').count(), 0);
@@ -300,7 +301,9 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   await box.fill('45');
   assert.match(await page.textContent('#acc-savebar [data-price-save-all]'), /Send for approval \(1\)/);
   await page.click('[data-price-save-all]');
-  await page.waitForFunction(() => document.querySelectorAll('.toast.toast-pending').length >= 2);
+  // (the coupon's message went with its screen; one message at a time: #124)
+  await page.waitForSelector('.toast.toast-pending');
+  assert.strictEqual(await page.locator('#toast-root .toast').count(), 1);
   await page.waitForSelector('#acc-savebar:not(.on)');
   assert.deepStrictEqual(log.filter((r) => r.m === 'PUT' && r.p === '/api/admin/pricing/mug').map((r) => r.body), [{ costs: { blank: 45 } }], 'the cost changed only');
   assert.strictEqual(await page.locator('.toast.error').count(), 0);

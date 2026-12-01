@@ -105,7 +105,12 @@ Object.assign(window.POD_STRINGS, {
   'dw.checkedOk': ['Dimensions checked. You can show the product in the shop now.', 'المقاسات اتراجعت. تقدر تظهر المنتج على الموقع دلوقتي.'],
   'dw.checkedBy': ['Dimensions checked by {who} · {when}', 'المقاسات راجعها {who}، {when}'],
   'dw.notChecked': ['The dimensions aren\'t checked yet. Only Management can check them; the product can be shown in the shop only after that.', 'المقاسات لسه ما اتراجعتش. الإدارة بس اللي تقدر تراجعها، والمنتج مش هيظهر على الموقع غير بعدها.'],
-  'dw.bannerCheck': ['New product from measurements: Management checks the dimensions first (in Measurements below), then it can be shown in the shop.', 'منتج جديد من المقاسات: الإدارة تراجع المقاسات الأول (تحت في المقاسات)، وبعدين يقدر يظهر على الموقع.'],
+  // (The check is in the «الطباعة» group; «الألوان والمقاسات» is the sizes'. #124)
+  'dw.bannerCheck': ['New product from measurements: Management checks its dimensions first (in Printing), then it can be shown in the shop.', 'منتج جديد من المقاسات: الإدارة تراجع المقاسات الأول (في «الطباعة»)، وبعدين يقدر يظهر على الموقع.'],
+  // «اظهره على الموقع» on a product whose dimensions aren't checked yet, for Management: the check is offered (#124).
+  'dw.showAsk': ['Check the dimensions first', 'راجع المقاسات الأول'],
+  'dw.showAskText': ['This product\'s dimensions aren\'t checked yet. Once you check them, it can be shown in the shop.', 'مقاسات المنتج ده لسه ما اتراجعتش. أول ما تراجعها، يقدر يظهر على الموقع.'],
+  'dw.showAskOk': ['Open the check', 'افتح المراجعة'],
   'dw.v.kind': ['Kind', 'النوع'],
   'dw.v.cup': ['Cup', 'الكوباية'],
   'dw.v.cupVal': ['{h} mm tall · top Ø {top} mm · bottom Ø {bottom} mm', 'ارتفاع {h} مم، القطر من فوق {top} مم، ومن تحت {bottom} مم'],

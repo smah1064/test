@@ -25,8 +25,8 @@ window.AdminLibrary = (() => {
 
   const { esc, t, tr } = POD;
   const $ = (id) => document.getElementById(id);
-  // (A "·" next to Arabic-Indic digits reads as the zero «٠»: the Arabic page separates with the Arabic comma.)
-  const SEP = () => (POD.lang === 'ar' ? '، ' : ' · ');
+  // (A "·" next to Arabic-Indic digits reads as the zero «٠»: the Arabic page separates with the Arabic comma, POD.sep.)
+  const SEP = () => (POD.sep ? POD.sep() : POD.lang === 'ar' ? '، ' : ' · ');
   const JSON_HEADERS = { 'Content-Type': 'application/json' };
   let H = null; // what admin.js hands over (see init)
   const can = (perm) => Boolean(H && H.can(perm));
@@ -661,7 +661,8 @@ window.AdminLibrary = (() => {
   function libPic(d) {
     const key = libPicKey(d);
     if (!libPics.has(key)) {
-      libPics.set(key, (d.kind === 'template' ? drawLibPic(d) : Promise.resolve(null)).catch(() => null).then((p) => {
+      // (A picture that couldn't be drawn is false: the tile says so instead of staying grey. #110)
+      libPics.set(key, (d.kind === 'template' ? drawLibPic(d) : Promise.resolve(null)).catch(() => false).then((p) => {
         libPicDone.set(key, p);
         return p;
       }));
@@ -676,10 +677,13 @@ window.AdminLibrary = (() => {
   function libPicHtml(d) {
     if (d.preview) return `<img src="${esc(d.preview)}" alt="" loading="lazy" decoding="async">`;
     const key = libPicKey(d);
-    if (!libPicDone.has(key)) return '<span class="rd-ph rd-ph-wait" aria-hidden="true"></span>';
+    // While it is drawn: the soft grey loading tile with its shimmer (#110, owner's choice 2a).
+    if (!libPicDone.has(key)) return `<span class="rd-ph rd-ph-wait" role="img" aria-label="${esc(t('rd.loading'))}"></span>`;
     const p = libPicDone.get(key);
+    if (p === false) return libPicFailHtml();
     return p ? `<img src="${esc(p.crop)}" alt="" decoding="async">` : '<span class="rd-ph" aria-hidden="true">Aa</span>';
   }
+  const libPicFailHtml = () => `<span class="rd-ph rd-ph-fail">${esc(t('rd.picCant'))}</span>`;
   // Tiles waiting for a picture that are on screen (or nearly), drawn in the order they come.
   const libWant = new Set();
   let libIO = null;
@@ -767,7 +771,8 @@ window.AdminLibrary = (() => {
     }
     const shown = LIB.ids.map((id) => libById.get(id)).filter(Boolean);
     const picked = shown.filter((d) => LIB.picked.has(d.id));
-    const btn = (act, key, n, cls = '') => (n ? `<button type="button" class="btn ${cls}" data-rd-bulk="${act}" ${LIB.bulkBusy ? 'disabled' : ''}>${esc(t(key, { n: POD.num(n) }))}</button>` : '');
+    // (A phone's bar keeps its buttons on one line: «اظهرهم على الموقع (١)» is «اظهرهم (١)» there. #124)
+    const btn = (act, key, n, cls = '', short = '') => (n ? `<button type="button" class="btn ${cls}" data-rd-bulk="${act}" ${LIB.bulkBusy ? 'disabled' : ''}${short ? ` aria-label="${esc(t(key, { n: POD.num(n) }))}"` : ''}>${short ? `<span class="rd-wide">${esc(t(key, { n: POD.num(n) }))}</span><span class="rd-narrow">${esc(t(short, { n: POD.num(n) }))}</span>` : esc(t(key, { n: POD.num(n) }))}</button>` : '');
     const allBox = $('lib-all');
     const allHtml = shown.length ? `<label class="check rd-pickall"><input type="checkbox" data-rd-pickall ${picked.length === shown.length ? 'checked' : ''}> ${esc(t('rd.pickAll', { n: POD.num(shown.length) }))}</label>` : '';
     if (allBox.dataset.sig !== allHtml) {
@@ -780,7 +785,7 @@ window.AdminLibrary = (() => {
     const barHtml = picked.length ? `<span class="rd-bar-what" role="status">${esc(t('rd.picked', { what: libWhat(picked.length) }))}</span>
       <div class="rd-bar-acts">
         ${btn('pause', 'rd.pick.pause', libFor('pause', picked).length)}
-        ${btn('show', 'rd.pick.show', libFor('show', picked).length, 'rd-btn-show')}
+        ${btn('show', 'rd.pick.show', libFor('show', picked).length, 'rd-btn-show', 'rd.pick.showShort')}
         ${btn('delete', 'rd.pick.delete', libFor('delete', picked).length, 'rd-danger')}
         ${btn('back', 'rd.pick.back', libFor('back', picked).length)}
         <button type="button" class="btn rd-unpick" data-rd-bulk="unpick">${esc(t('rd.unpick'))}</button>
@@ -788,6 +793,8 @@ window.AdminLibrary = (() => {
     if (bar.dataset.sig !== barHtml) { bar.dataset.sig = barHtml; bar.innerHTML = barHtml; }
     if (bar.hidden !== !picked.length) {
       bar.hidden = !picked.length;
+      // (Above the phone's own bar: measured again now, as a reload drew this screen before that bar was there.)
+      if (picked.length) measureNav();
       if (LIB.menu) closeLibMenu(); // (the bar may now lie where the list was)
     }
   }
@@ -963,6 +970,11 @@ window.AdminLibrary = (() => {
       const btn = e.target.closest('[data-rd-act]');
       if (btn) libAct(btn.dataset.id, btn.dataset.rdAct, btn);
     });
+    // A tile's picture that doesn't load (a preview gone, a broken file): said on the tile, not left grey (#110).
+    $('lib-list').addEventListener('error', (e) => {
+      const img = e.target;
+      if (img && img.tagName === 'IMG' && img.parentNode && img.closest('.rd-thumb')) img.outerHTML = libPicFailHtml();
+    }, true);
     $('lib-list').addEventListener('change', (e) => {
       const box = e.target.closest('[data-rd-pick]');
       if (!box) return;
