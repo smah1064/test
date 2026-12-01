@@ -7789,7 +7789,9 @@
       newDraftSlot();
     }
     if (untouched) {
-      if (!st.dirty && !force) return Promise.resolve('waiting');
+      // (A colour, size or way of printing chosen is a change too: the customer's choice, kept.)
+      const same = typeof untouched !== 'object' || (st.colorId === untouched.colorId && st.sizeId === untouched.sizeId && st.method === untouched.method);
+      if (!st.dirty && !force && same) return Promise.resolve('waiting');
       untouched = false;
     }
     const designs = {};
@@ -8664,6 +8666,7 @@
   // Opening is not changing: the customer's own saved design is kept until this one is changed; a ready (or shared)
   // design opened with nothing saved here waits for a change too (#138).
   if (heldDraft || untouched) st.dirty = false;
+  if (untouched) untouched = { colorId: st.colorId, sizeId: st.sizeId, method: st.method }; // (as opened)
   if (heldDraft) heldChoice();
   schedulePatternPreview(0);
   window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry }; // handy for debugging in the console

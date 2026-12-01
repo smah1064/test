@@ -1566,6 +1566,19 @@
    * kept in them.
    */
   const stepOf = (st) => (st && Number.isInteger(st.podStep) ? st.podStep : 0);
+  // A step taken off by the site itself (something closed with ✕) is not the person pressing Back: when that lands
+  // after the next thing has opened (a dialog closed and another opened at once), it must not close the new one.
+  // (Registered first, so it is known before any step's own listener runs.)
+  let selfBacks = 0;
+  let selfTimer = null;
+  let popBySite = false;
+  window.addEventListener('popstate', () => { popBySite = selfBacks > 0; if (popBySite) selfBacks -= 1; });
+  function backBySite() {
+    selfBacks += 1;
+    clearTimeout(selfTimer);
+    selfTimer = setTimeout(() => { selfBacks = 0; }, 1000); // (a step that went nowhere doesn't swallow a real Back)
+    history.back();
+  }
   function backStep(close) {
     let depth;
     try {
@@ -1574,7 +1587,7 @@
     } catch (e) { return () => {}; }
     let open = true;
     const onPop = (e) => {
-      if (!open || stepOf(e.state) >= depth) return;
+      if (!open || popBySite || stepOf(e.state) >= depth) return;
       open = false;
       window.removeEventListener('popstate', onPop);
       try { close(); } catch (err) { /* already gone */ }
@@ -1587,7 +1600,7 @@
       // (Once the click that closed it and what follows it are done: a screen opened by the same answer, such as the
       // product editor after «افتح المراجعة», has added its own step by then and this one is left alone. Not when the
       // page is being left either.)
-      setTimeout(() => { if (!leavingPage && stepOf(history.state) === depth) history.back(); }, 0);
+      setTimeout(() => { if (!leavingPage && stepOf(history.state) === depth) backBySite(); }, 0);
     };
   }
   let leavingPage = false;

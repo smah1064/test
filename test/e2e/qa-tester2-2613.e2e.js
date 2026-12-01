@@ -76,7 +76,7 @@ test('a ready design opened before follows the colour on its page; one recoloure
     return page.evaluate(() => window.__editor.st.colorId);
   };
   try {
-    // Opened once on white, nothing changed: kept on this device as the customer's copy.
+    // Opened once on white, nothing changed: not kept (#138), so the page's own colour is used next time.
     const page = await openEditor(ctx, srv.base, 'tshirt', '&library=st-gaming-lvl-99&color=white');
     await page.waitForFunction(() => window.__editor.canvas.getObjects().length > 0);
     await page.waitForTimeout(1500);
