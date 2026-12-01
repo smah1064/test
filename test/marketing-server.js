@@ -21,8 +21,6 @@ const OPEN_LIMITS = Object.fromEntries(['designs', 'designsAll', 'orders', 'shar
 /** An outer app: the Marketing routes, then the shop. `options`: more createApp options. */
 function buildApp(options = {}) {
   const dataDir = options.dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'pod-mk-'));
-  // (As test/e2e/helpers.js: an order placed through the server without a way to pay arrives paid; paying in advance
-  // is the only way, so the test shop gets where to pay below.)
   const inner = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options, dataDir });
   // (Once src/app.js mounts the routes itself, the shop is used as it is.)
   if (inner.locals.marketing) return { app: inner, inner, store: inner.locals.store, dataDir, marketing: inner.locals.marketing };
@@ -66,17 +64,6 @@ function wrap(inner, dataDir) {
     // (The body was read here: the shop's own body reader sees req._body and keeps it.)
     next();
   });
-  // (Stage 2, src/app.js POST /api/designs: a design saved for the cart keeps today's visitor key: `cartKey:
-  // marketing.visitorKey(req)` in the design record.)
-  outer.post('/api/designs', (req, res, next) => {
-    const key = mk.visitorKey(req);
-    const send = res.json.bind(res);
-    res.json = (body) => {
-      if (body && body.id && res.statusCode === 201) store.mutate((db) => { if (db.designs[body.id]) db.designs[body.id].cartKey = key; });
-      return send(body);
-    };
-    next();
-  });
   // (src/app.js sendPage: the page policy with the tools that are on.)
   outer.use((req, res, next) => {
     const set = res.set.bind(res);
@@ -92,8 +79,11 @@ async function startServer(options = {}) {
   const b = buildApp(options);
   const server = await new Promise((resolve) => { const s = b.app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
+  // Paying in advance (the only way since 1 Dec 2026) needs where to pay: a test shop gets the owner's details, as in
+  // test/e2e/helpers.js (an order placed at checkout names its way and waits for the money).
   if (!options.noPayDetails) {
-    const { token } = await (await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) })).json();
+    const login = await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: options.adminPassword || 'secret' }) });
+    const { token } = await login.json();
     await fetch(`${base}/api/admin/pay-settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wallet: '01012345678', instapay: 'shop@instapay', holdHours: 48 }) });
   }
   return {
