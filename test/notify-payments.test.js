@@ -340,3 +340,12 @@ test('#61: the reminder says the order is held until when (Cairo time), how much
   assert.strictEqual((await notify.paymentReminder(order({ customer: { name: 'Mona', phone: '01012345678' } }), { origin: ORIGIN })).email, 'skipped');
   assert.strictEqual(sent.length, 0);
 });
+
+test('#61: sent in the background (no request) and no SITE_URL: the links use the address the order was placed from', async () => {
+  await notify.paymentReminder(order({ site: 'https://ebda3.me', linkKey: 'k123' }), {});
+  const m = sent.find((x) => x.to === 'mona@example.test');
+  assert.match(m.html, /href="https:\/\/ebda3\.me\/order\?id=/, 'the order page\'s button');
+  sent = [];
+  await notify.orderCancelled(order({ site: 'https://ebda3.me', linkKey: 'k123', status: 'cancelled' }), {});
+  assert.match(sent.find((x) => x.to === 'mona@example.test').html, /https:\/\/ebda3\.me\//);
+});

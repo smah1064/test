@@ -5018,6 +5018,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // The order page's secret key: only the customer's links (email, cart, account) carry it.
       linkKey: crypto.randomBytes(16).toString('base64url'),
       lang: langOf(req),
+      // The shop's address the order was placed from: the links in emails sent later in the background (the reminder
+      // before the hold ends, the cancel when it ran out), when SITE_URL isn't set (QA #61).
+      ...(linkBase(req) ? { site: linkBase(req) } : {}),
     }, (db) => {
       // The credit is taken from the wallet here, under the lock (it was spent by another order meanwhile: refused).
       if (credit) {

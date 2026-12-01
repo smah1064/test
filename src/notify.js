@@ -800,7 +800,7 @@ async function customerEmail(kind, order, origin, build) {
     const to = order && order.customer && String(order.customer.email || '').trim();
     if (!to) return { email: 'skipped', reason: 'noEmail' };
     if (!emailReady()) return { email: 'skipped', reason: 'emailOff' };
-    const base = (cfg.siteUrl || String(origin || '')).replace(/\/+$/, '');
+    const base = (cfg.siteUrl || String(origin || '') || String(order.site || '')).replace(/\/+$/, ''); // (order.site: QA #61)
     const links = { track: orderLink(base, order), invoice: orderLink(base, order, 'invoice'), base };
     const lang = order.lang === 'en' ? 'en' : 'ar';
     const { subject, html, text } = build(lang, links);
