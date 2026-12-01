@@ -55,10 +55,10 @@ test.after(async () => {
   if (srv) await srv.close();
 });
 
-async function open({ who = 'owner', width = 1366 } = {}) {
+async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
   const phone = width < 1000;
   const ctx = await browser.newContext({ viewport: { width, height: phone ? 780 : 900 }, ...(phone ? { hasTouch: true } : {}) });
-  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* ignore */ } });
+  await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); } catch (e) { /* ignore */ } }, lang);
   const page = await ctx.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
@@ -109,6 +109,9 @@ test('Management: the tiles, the lists, the table sorted and searched, a product
     assert.notStrictEqual((await rows())[0], 'mug');
     await page.fill('#tab-stats [data-st-find]', 'couplemugs');
     assert.deepStrictEqual(await rows(), ['couplemugs']);
+    // (The Arabic screen searched in English: the mug's English name finds it. Issue #128.)
+    await page.fill('#tab-stats [data-st-find]', 'Ceramic Mug');
+    assert.deepStrictEqual(await rows(), ['mug']);
     await page.fill('#tab-stats [data-st-find]', '');
     assert.strictEqual(await page.evaluate(() => document.activeElement.matches('[data-st-find]')), true);
 
@@ -143,6 +146,48 @@ test('Management: the tiles, the lists, the table sorted and searched, a product
     assert.match(await page.innerText('#tab-stats [data-st-tile="orders"]'), /↑ اللي قبلها: ٠/);
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#tab-stats [data-st-excel]')]);
     assert.match(file.suggestedFilename(), /^statistics-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/);
+    assert.deepStrictEqual(page.errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('English: no costs instead of a margin, Arabic names searched, this week against last week\'s same days, the costs filled in', { timeout: 120000 }, async () => {
+  const { ctx, page } = await open({ lang: 'en' });
+  try {
+    // (No costs for the mug: «no costs yet», never 100%; the profit approximate. Issue #126.)
+    assert.match(await page.innerText('#tab-stats [data-st-tile="profit"]'), /approximate/);
+    assert.match(await page.innerText('#tab-stats [data-st-nocost]'), /^Profit is approximate: 1 product sold with no costs filled in/);
+    const mugRow = await page.innerText('#tab-stats [data-st-part="products"] tr[data-st-product="mug"]');
+    assert.match(mugRow, /no costs yet/);
+    assert.doesNotMatch(mugRow, /100%/);
+    assert.match(await page.innerText('#tab-stats [data-st-list="lowMargin"]'), /No product that sells a lot earns under 20%/);
+    // (The English screen searched in Arabic, letters loosely: «مج», «سيراميك». Issue #128.)
+    const rows = () => page.$$eval('#tab-stats .st-table tbody tr[data-st-product]', (els) => els.map((e) => e.dataset.stProduct));
+    await page.fill('#tab-stats [data-st-find]', 'مج سيراميك');
+    assert.deepStrictEqual(await rows(), ['mug']);
+    await page.fill('#tab-stats [data-st-find]', 'سيرأميك');
+    assert.deepStrictEqual(await rows(), ['mug']);
+    await page.fill('#tab-stats [data-st-find]', '');
+
+    // This week: compared with last week's Saturday → the same weekday (from − 7 … to − 7). Issue #125.
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+    const back7 = (d) => new Date(Date.parse(`${d}T12:00:00Z`) - 7 * 864e5).toISOString().slice(0, 10);
+    const sat = new Date(Date.parse(`${today}T12:00:00Z`) - ((new Date(`${today}T12:00:00Z`).getUTCDay() + 1) % 7) * 864e5).toISOString().slice(0, 10);
+    const [req] = await Promise.all([page.waitForRequest((r) => r.url().includes('/api/admin/stats?') && r.url().includes(`from=${sat}`)), page.click('#tab-stats [data-st-period="week"]')]);
+    const q = new URL(req.url()).searchParams;
+    assert.deepStrictEqual([q.get('from'), q.get('to'), q.get('pfrom'), q.get('pto')], [sat, today, back7(sat), back7(today)]);
+    await page.waitForFunction(() => /This week/i.test(document.querySelector('#tab-stats .na-chip.on').innerText));
+    assert.match(await page.innerText('#tab-stats [data-st-tile="orders"]'), /↑ the period before: 0/);
+
+    // One product with no costs: says so, no margin, and the way to fill them in («Prices & costs», no-cost products).
+    await page.click('#tab-stats tr[data-st-product="mug"]');
+    await page.waitForSelector('#tab-stats .st-detail');
+    assert.match(await page.innerText('#tab-stats .st-detail h2'), /no costs yet/);
+    assert.doesNotMatch(await page.innerText('#tab-stats .st-detail h2'), /100%/);
+    assert.match(await page.innerText('#tab-stats [data-st-part="money"]'), /No costs are filled in for this product/);
+    await page.click('#tab-stats [data-st-part="money"] [data-st-fill]');
+    await page.waitForSelector('#tab-accounts:not([hidden]) #acc-prices:not([hidden]) [data-acc-chip="nocost"].on');
     assert.deepStrictEqual(page.errors, []);
   } finally {
     await ctx.close();

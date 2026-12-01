@@ -58,6 +58,9 @@ window.AdminStats = (() => {
     if (!r.from || !r.to) return null;
     if (period === 'month') return { from: back(r.from, 1), to: back(r.to, 1) };
     if (period === 'year') return { from: back(r.from, 12), to: back(r.to, 12) };
+    // (This week, Saturday → today, against last week's Saturday → the same weekday: not the days just before, which
+    // were last week's end, its Friday included. Issue #125.)
+    if (period === 'week') return { from: addDays(r.from, -7), to: addDays(r.to, -7) };
     const days = Math.round((at(r.to) - at(r.from)) / 864e5) + 1;
     return { from: addDays(r.from, -days), to: addDays(r.from, -1) };
   }
@@ -74,10 +77,22 @@ window.AdminStats = (() => {
     if (AS_DIFF.includes(key)) return { dir, good, diff: Math.round(Math.abs(cur - prev) * 10) / 10 };
     return { dir, good, pct: prev ? Math.round(Math.abs((cur - prev) / prev) * 100) : null };
   }
-  /** The table's rows: searched (either name or the id), one category, sorted by a column (names by the page's language). */
+  /** Text searched loosely, as the dashboard's main search does: case, marks and Arabic letter forms (أ/إ/آ → ا, ى → ي, ة → ه) don't matter. */
+  const fold = (v) => String(v == null ? '' : v).toLowerCase().normalize('NFKC')
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/\s+/g, ' ').trim();
+  /**
+   * The table's rows: searched (the Arabic and English names whatever the page's language, and the id: issue #128), one
+   * category, sorted by a column (names by the page's language).
+   */
   function rowsOf(products, { q = '', cat = 'all', sort = 'pieces', dir = 'desc', name = (p) => p.productId } = {}) {
-    const want = String(q || '').trim().toLowerCase();
-    const hit = (p) => (cat === 'all' || p.category === cat) && (!want || [name(p), p.productId].some((x) => String(x || '').toLowerCase().includes(want)));
+    const want = fold(q);
+    const names = (p) => {
+      const n = p.productName;
+      return [name(p), p.productId, ...(n && typeof n === 'object' ? [n.ar, n.en] : [n])];
+    };
+    const hit = (p) => (cat === 'all' || p.category === cat) && (!want || names(p).some((x) => fold(x).includes(want)));
     const val = (p) => (sort === 'name' ? name(p) : p[sort] == null ? -Infinity : Number(p[sort]) || 0);
     const sign = dir === 'asc' ? 1 : -1;
     return products.filter(hit).map((p, i) => [p, i]).sort((a, b) => {
@@ -87,7 +102,7 @@ window.AdminStats = (() => {
       return c * sign || a[1] - b[1];
     }).map((x) => x[0]);
   }
-  const helpers = { rangeOf, previousOf, change, rowsOf, back };
+  const helpers = { rangeOf, previousOf, change, rowsOf, back, fold };
   if (typeof document === 'undefined') return { helpers };
 
   // ==================== The screen ====================
@@ -192,7 +207,7 @@ window.AdminStats = (() => {
     const words = T.noCostProducts ? P().plural('st.noCostNote', T.noCostProducts) : P().plural('acc.roughNote', T.missingCosts);
     return `<p class="na-note st-rough" data-st-nocost>${esc(words)}${fillButton()}</p>`;
   }
-  const fillButton = () => (H.go && H.can && H.can('accounts') ? ` <button type="button" class="link-btn" data-st-fill>${esc(t('st.fillCosts'))}</button>` : '');
+  const fillButton = () => (H.go && H.can && H.can('accounts.view') ? ` <button type="button" class="link-btn" data-st-fill>${esc(t('st.fillCosts'))}</button>` : '');
   function list(key, rows, empty, extra = '') {
     const body = rows.length ? rows.join('') : `<p class="muted small st-none">${esc(empty)}</p>`;
     return `<div class="st-box" data-st-list="${key}"><h3>${esc(t('st.list.' + key))}<small>${esc(t('st.list.' + key + '.sub', { n: num(st.data.lowMargin) }))}</small></h3>${body}${extra}</div>`;
@@ -452,7 +467,13 @@ window.AdminStats = (() => {
       // (A phone: the direction next to the sort box.)
       if (e.target.closest('[data-st-dir]')) { st.dir = st.dir === 'asc' ? 'desc' : 'asc'; return render(); }
       if (e.target.closest('[data-st-hdir]')) { st.hdir = st.hdir === 'asc' ? 'desc' : 'asc'; return render(); }
-      if (e.target.closest('[data-st-fill]') && H.go) return H.go({ tab: 'accounts', at: 'prices' });
+      // («سجّل التكاليف»: «الأسعار والتكاليف» showing the products with no costs, as the note in «الحسابات» does. Issue #126.)
+      if (e.target.closest('[data-st-fill]') && H.go) {
+        await H.go({ tab: 'accounts' });
+        const acc = $('tab-accounts');
+        if (acc && !acc.hidden && window.AdminAccounts && AdminAccounts.open) await AdminAccounts.open('prices', { noCost: true });
+        return undefined;
+      }
       if (e.target.closest('[data-st-back]')) { st.product = null; st.detail = null; st.house = null; st.houseDetail = null; return render(); }
       const house = e.target.closest('[data-st-house]');
       if (house) return openHouse(house.dataset.stHouse);
