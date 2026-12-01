@@ -178,7 +178,9 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     assert.strictEqual(plain(await page.textContent('#pm-more button')), `اعرض ٥٠ كمان (فاضل ${ar(N.selling - 50)})`);
     // A row: one line. Picture, name and category, the price in its own column, the state tag, then three buttons.
     const tee = row(page, 'tshirt');
-    assert.strictEqual(plain(await tee.locator('.pm-row-title').textContent()), 'تيشيرت كلاسيك', 'no code in the row');
+    // (The name, then the product's number in its grey chip, #136; not the link's code «tshirt».)
+    assert.strictEqual(plain(await tee.locator('.pm-row-title strong').textContent()), 'تيشيرت كلاسيك');
+    assert.strictEqual(plain(await tee.locator('.pm-row-title').textContent()), `تيشيرت كلاسيك${(await product('tshirt')).sku.n}`, 'the product number, not the link code');
     assert.strictEqual(plain(await tee.locator('.pm-line2').textContent()), 'ملابس');
     assert.match(plain(await tee.locator('.pm-price').textContent()), /^من ٤٥٠ ج\.م\.?$/);
     assert.deepStrictEqual((await tee.locator('.pm-pills .na-tag').allTextContents()).map(plain), ['على الموقع']);

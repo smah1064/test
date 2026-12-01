@@ -100,11 +100,19 @@ window.AdminHouseJobs = (() => {
     .replace(/[ً-ٰٟـ]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
     .replace(/\s+/g, ' ').trim();
-  /** What a job is found by: its order number (with and without "POD-"), the place, the customer, the product. */
+  /**
+   * The item's product codes (#136, «1001-02-02»): each line's when its colours or sizes differ (each code once), else
+   * the item's own; [] when it has none.
+   */
+  function skusOf(j) {
+    const lines = Array.isArray(j && j.skuLines) ? [...new Set(j.skuLines.map((l) => l && l.sku).filter(Boolean))] : [];
+    return lines.length ? lines : j && j.sku ? [String(j.sku)] : [];
+  }
+  /** What a job is found by: its order number (with and without "POD-"), the place, the customer, the product, its codes. */
   function haystack(j) {
     const name = (j && j.productName) || {};
     const n = String((j && j.orderNumber) || '');
-    return fold([n, n.replace(/^POD-/i, ''), houseOf(j).houseName, j && j.customer, typeof name === 'object' ? [name.en, name.ar].join(' ') : name].join(' | '));
+    return fold([n, n.replace(/^POD-/i, ''), houseOf(j).houseName, j && j.customer, typeof name === 'object' ? [name.en, name.ar].join(' ') : name, ...skusOf(j)].join(' | '));
   }
   /** The jobs a chip and a search show, in the server's order. */
   function filterJobs(jobs, chip = 'all', query = '', today = '') {
@@ -232,7 +240,7 @@ window.AdminHouseJobs = (() => {
     const q = [isPlanned(j) ? `job=${encodeURIComponent(j.jobId)}` : '', x && x.at ? `v=${encodeURIComponent(x.at)}` : ''].filter(Boolean).join('&');
     return `/api/admin/items/${encodeURIComponent(j.itemId)}/house-sample/${x.n}${q ? `?${q}` : ''}`;
   }
-  const helpers = { STEPS, CHIPS, latin, stepOf, stepIndex, isLate, customerRisk, isHot, sampleIn, chipHas, countsOf, fold, filterJobs, orderJobs, groupJobs, barOf, stateOf, TONE, daysBetween, leftDays, rowAction, nextSteps, futureSteps, needsSampleFirst, onTimeTone, waLink, pluralForm, cairoDay, dayText, timeText, whenText, keyOf, isPlanned, jobQuery, partLetter, sampleUrl };
+  const helpers = { STEPS, CHIPS, latin, stepOf, stepIndex, isLate, customerRisk, isHot, sampleIn, chipHas, countsOf, fold, filterJobs, orderJobs, groupJobs, barOf, stateOf, TONE, daysBetween, leftDays, rowAction, nextSteps, futureSteps, needsSampleFirst, onTimeTone, waLink, pluralForm, cairoDay, dayText, timeText, whenText, keyOf, isPlanned, jobQuery, partLetter, sampleUrl, skusOf };
 
   // ==================== Words and pieces of the page (POD, no DOM) ====================
   const P = () => window.POD;
@@ -253,6 +261,11 @@ window.AdminHouseJobs = (() => {
     const color = line.color && line.color.name ? line.color : j.color;
     const size = line.size && line.size.label ? line.size : j.size;
     return [P().tr(j.productName), one && color ? P().tr(color.name) : '', one && size ? P().tr(size.label) : ''].filter(Boolean).join(SEP());
+  }
+  /** The item's codes as small grey chips (Latin digits, left to right), or ''. */
+  function skuHtml(j) {
+    const list = skusOf(j);
+    return list.length ? `<span class="hj-skus" data-hj-sku>${list.map((c) => `<bdi class="na-sku" dir="ltr">${esc(c)}</bdi>`).join(' ')}</span>` : '';
   }
   /**
    * How many: «قطعة واحدة / قطعتين / ٣ قطع / ١٢ قطعة»; packs as the server words them, packs and copies together
@@ -381,7 +394,7 @@ window.AdminHouseJobs = (() => {
     return `<div class="hj-row${late || risk ? ' is-late' : ''}${ctx.open ? ' is-open' : ''}${isPlanned(j) ? ' is-planned' : ''}" data-hj-row="${id}" data-hj-at="${stepOf(j)}"${isPlanned(j) ? ` data-hj-job="${esc(j.jobId)}"` : ''}>
       <span class="hj-c hj-job">
         <span class="hj-thumb">${j.preview ? `<img src="${esc(j.preview)}" alt="" loading="lazy">` : I('box')}</span>
-        <span class="hj-what"><button type="button" class="hj-name" data-hj-open="${id}"><bdi dir="auto">${esc(itemWords(j))}</bdi></button>
+        <span class="hj-what"><button type="button" class="hj-name" data-hj-open="${id}"><bdi dir="auto">${esc(itemWords(j))}</bdi></button>${skuHtml(j)}
         <small class="hj-ord">${who.map((w, i) => (i ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</small>${stageTags(j)}</span>
       </span>
       <span class="hj-c hj-qty">${qtyCell(j)}</span>
@@ -456,6 +469,7 @@ window.AdminHouseJobs = (() => {
     const cust = risk ? `<dt>${esc(t('hj.d.customer'))}</dt><dd class="hj-red" data-hj-custday>${esc(customerDayWords(j, ctx.today))} ${customerTag(j, ctx.today)}</dd>` : '';
     const top = `<section class="hj-card hj-top${late || risk ? ' late' : ''}" data-hj-top><dl class="hj-spec">
         <dt>${esc(t('hj.d.house'))}</dt><dd><b><bdi dir="auto">${esc(name)}</bdi></b></dd>
+        ${skusOf(j).length ? `<dt>${esc(t('hj.d.sku'))}</dt><dd>${skuHtml(j)}</dd>` : ''}
         <dt>${esc(t('hj.d.due'))}</dt><dd class="${late || risk === 'after' ? 'hj-red' : ''}" data-hj-due>${h.due ? esc(due) : `<span class="muted">${esc(due)}</span>`}</dd>
         ${cust}
         <dt>${esc(t('hj.d.order'))}</dt><dd data-hj-order>${order.map((w, i) => (i === 1 ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</dd>
@@ -537,7 +551,7 @@ window.AdminHouseJobs = (() => {
       </header>
       <div class="na-panel-body hj-body">${top}${story}${sample}${cash}${acts}</div>`;
   }
-  const views = { itemWords, qtyWords, lateWords, leftWords, stateWords, stageWords, partWords, stageTags, sentWords, waText, logWords, customerTag, customerDayWords, rowHtml, groupHtml, jobHtml, tilesHtml, chipsHtml };
+  const views = { itemWords, qtyWords, lateWords, leftWords, stateWords, stageWords, partWords, stageTags, sentWords, waText, logWords, customerTag, customerDayWords, rowHtml, groupHtml, jobHtml, tilesHtml, chipsHtml, skuHtml };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go, refresh }

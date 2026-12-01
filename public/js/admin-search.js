@@ -52,7 +52,8 @@
       const orders = (r.orders || []).map((o) => item({ kind: 'order', number: o.number, id: o.id }, `<b class="na-res-no"><bdi>${esc(o.number)}</bdi></b><span class="na-res-who"><bdi>${esc(o.name)}</bdi>${o.phone ? ` <small dir="ltr">${esc(o.phone)}</small>` : ''}</span>${stagePill(o)}`)).join('');
       const more = r.orderCount > (r.orders || []).length ? item({ kind: 'orders', q }, `<span class="na-res-all">${esc(t('sh.found.allOrders', { q }))}</span>`) : '';
       const customers = (r.customers || []).map((c) => item({ kind: 'customer', q: c.phone || c.name }, `<span><bdi>${esc(c.name)}</bdi>${c.phone ? ` <small dir="ltr">${esc(c.phone)}</small>` : ''}</span><small class="na-res-end">${esc(P().plural('sh.found.orderCount', c.orders || 0, { n: P().num(c.orders || 0) }))}${c.samePhone ? ` <span class="na-res-same" data-same-phone>${esc(t('sh.found.samePhone', { n: P().num(c.samePhone) }))}</span>` : ''}</small>`)).join('');
-      const products = (r.products || []).map((p) => item({ kind: 'product', id: p.id, q: P().tr(p.name) }, `<span><bdi>${esc(P().tr(p.name))}</bdi></span>`)).join('');
+      // (A product with its number in the grey code chip, #136: Latin digits, left to right.)
+      const products = (r.products || []).map((p) => item({ kind: 'product', id: p.id, q: P().tr(p.name) }, `<span><bdi>${esc(P().tr(p.name))}</bdi></span>${p.sku ? `<bdi class="na-sku" dir="ltr" data-sku>${esc(p.sku)}</bdi>` : ''}`)).join('');
       const html = part('sh.found.orders', orders + more) + part('sh.found.customers', customers) + part('sh.found.products', products);
       box.innerHTML = html || `<p class="na-none">${esc(t('sh.found.none', { q }))}</p>`;
       open();

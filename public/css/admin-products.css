@@ -207,6 +207,17 @@ dialog.pm-ask .ask-form-btns .btn { flex: 0 1 auto; min-width: 96px; }
 body.na:has(#tab-products:not([hidden]) .pm-sec-foot.is-on) #toast-root { bottom: 84px; }
 .pm-code { margin: 14px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); }
 .pm-code bdi { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--ink); }
+/* Product codes (SKU, #136): the card under the code line, its table of every colour × size (the approved mock-up). */
+.pm-row-title .na-sku { align-self: center; }
+.pm-sku { margin: 14px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.pm-sku h4 { margin: 0; font-size: 15.5px; }
+.pm-sku > p { margin: 4px 0 0; line-height: 1.7; }
+.pm-sku-wrap { overflow-x: auto; }
+.pm-sku-tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 8px; }
+.pm-sku-tbl th, .pm-sku-tbl td { border-top: 1px solid var(--line); padding: 6px 8px; text-align: start; }
+.pm-sku-tbl th { font-weight: 700; }
+.pm-sku-tbl .na-sku { background: transparent; padding: 0; }
+.pm-sku-all { margin-top: 8px; }
 /* Prices that only Management changes: plain values, not grey boxes, with one line saying so. */
 .pm-lock-note { margin: 0 0 14px; }
 .pm-sec.is-locked input:disabled { border-color: transparent; background: #f3f4f7; color: var(--ink); opacity: 1; -webkit-text-fill-color: var(--ink); font-weight: 700; }
