@@ -680,6 +680,9 @@ test('Management, Arabic, 360 px phone: 2 tiles a row, the "⋯" list never cut 
     await low.evaluate((el) => new Promise((done) => { const r = el.getBoundingClientRect(); scrollBy(0, r.bottom - (innerHeight - 70)); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 120))); }));
     await low.evaluate((el) => el.click());
     await page.waitForSelector('#lib-menu:not([hidden])');
+    // (The list follows its button within a frame; on a loaded machine the page was still settling from the scroll
+    // when it was measured, with the list placed for the old position: waited for, as a person sees it. Gate flake.)
+    await page.waitForFunction(() => { const r = document.getElementById('lib-menu').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, null, { timeout: 3000 }).catch(() => {});
     await menuReachable(page, '"⋯" at the bottom of the screen');
     // (Above its button, and it stays so when the tiles move under it: a picture arriving shifted the button up and
     // left the list lying over it; it now follows within a frame.)
