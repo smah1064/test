@@ -281,3 +281,64 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Choice:** an expense within the limit larger than what is left is refused («الصندوق فيه … بس»); Management then
   refills the box. Over the limit, Management's two ways cover a box that lacks the money.
 - **Reason:** the box can't pay what it doesn't hold, and its balance never goes below zero.
+
+### D-34. A cheque is against an account or a supplier, printer or workshop
+- **Date / who:** 2 Dec 2026, the accounting chat (stage 3).
+- **Choice:** a cheque names a party (a supplier or a printer / workshop: its account 2100 or 2150 and its statement)
+  or an account of the chart (owed to us 1350, other income 4500, an expense, a partner's capital…); never a place, a
+  box or the cheques' own accounts. A cheque from a customer for an order is recorded against 1350 or 4500 with the
+  order in its note (orders are paid by transfer: D-5).
+
+### D-35. A cheque's receipt is made when it is recorded
+- **Date / who:** 2 Dec 2026, the accounting chat (stage 3), from the receipts picture (a cheque's receipt «س-…» into
+  «شيكات تحت التحصيل»).
+- **Choice:** one receipt per cheque, when it is received (in) or written (out). Clearing or cashing it is a status,
+  with no second receipt; the bank's movement shows in the cash book and the books.
+
+### D-36. The order of a cheque's statuses
+- **Date / who:** 2 Dec 2026, the accounting chat (stage 3).
+- **Choice:** received: held → deposited → cleared or bounced (held may go straight to cleared or bounced; deposited may
+  go back to held, a deposit typed by mistake). Paid: issued → cashed, bounced or cancelled. Cleared, cashed, bounced and
+  cancelled are final: a new cheque is recorded for a new attempt. A bank is required for deposited, cleared and cashed.
+
+### D-37. Cheques on the supplier's statement and in the cash book
+- **Date / who:** 2 Dec 2026, the accounting chat (stage 3).
+- **Question:** a cheque paid to a supplier changes what we owe them; one cleared changes the bank. Today's screens
+  («الموردين والمطابع والورش», «الخزنة والبنوك») didn't know cheques.
+- **Choice:** `src/finance.js` lists them: on the party's statement (paid like a payment, a refund cheque from them the
+  reverse, bounced or cancelled ones count for nothing) and in the cash book (cleared in, cashed out).
+- **Reason:** the books and the screens must agree (the cross-checks test it).
+
+### D-38. The morning message, and how it is sent
+- **Date / who:** 2 Dec 2026, the accounting chat (stage 3), for decision 5 ("a reminder 3 days before the due date")
+  and plan §10.3 ("the morning message to Management, using src/notify.js").
+- **Question:** `src/notify.js` has no daily message and doesn't export its WhatsApp sender; it isn't one of the files
+  this chat may change.
+- **Choice:** the message is sent from `src/acct-routes.js`: the email with `notify.emailTo` to `ADMIN_EMAIL`, the
+  WhatsApp with the same CallMeBot settings and address notify.js uses for Management's alerts (`CALLMEBOT_PHONE`,
+  `CALLMEBOT_APIKEY`). Once a day after 8:00 Cairo time; `books.morningSent` keeps it to one even with two copies of the
+  site; each cheque listed is marked `remindedAt` (shown as «التنبيه: اتبعت … ✓»).
+- **Cost:** a second copy of the CallMeBot call (six lines). If the main chat prefers, notify.js can export a small
+  `adminMessage(text)` and this calls it instead: said in the `[MERGE]` issue.
+
+### D-39. Who records and moves cheques
+- **Date / who:** 1 Dec 2026, Management (#142, answer C): Finance records cheques and moves them through their
+  statuses; Management sees everything and gets the same reminders.
+- **Choice:** `books.edit` (Finance and Management) records and moves them; a cheque we pay over the limit waits for
+  Management like any payment; one received never waits (no money leaves). Their photos are for Management and Finance.
+
+### D-40. Receipts that pay a salary name no one for Finance
+- **Date / who:** 2 Dec 2026, the accounting chat (found by stage 2's full test run, fixed in stage 3), for D-7 and
+  D-19.
+- **Question:** the receipts list (and the Excel's «الإيصالات» sheet) showed each money record's description, and an
+  expense typed under «مرتبات» often names the person paid.
+- **Choice:** for anyone without `payroll`, a receipt that pays a salary (an expense whose category's account is 6300;
+  stage 4's salaries and advances) shows «مرتبات <الشهر>» and no name, in the list, the one receipt, the search and the
+  Excel. Management sees them in full.
+
+### D-41. «الخزنة والبنوك» lists the books' own money moves
+- **Date / who:** 2 Dec 2026, the accounting chat (stage 3).
+- **Question:** stage 2's boxes and receipts by hand (and stage 4's advances and salaries) move money in and out of
+  the places, but the cash book screen only knew today's records: its balances would differ from «خلاصة الفلوس».
+- **Choice:** `finance.cashMoves` lists them too (with their own row words: «فلوس لصندوق فرعي»، «إيصال بالإيد»،
+  «مرتبات»). A salary or an advance shows only «مرتبات <الشهر>» or «سلفة» with no name (Finance sees this screen).

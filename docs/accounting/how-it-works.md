@@ -44,6 +44,10 @@ types debit or credit.** One pure module turns those records into the books ever
 | `src/acct-excel.js` | «⬇ Excel للمحاسب»: a real `.xlsx` (Office Open XML, written with `zipStore` from `src/merge-data.js`; no new dependency), Arabic and right to left for the Arabic dashboard. | `workbook(books, { lang, from, to })`, `xlsx(sheets)` | the route `GET /api/admin/books/excel` |
 | `src/acct-receipts.js` | Receipt numbers (stage 2): «س-٠٠٠٠١» in and «ص-٠٠٠٠١» out, one series each, given by `assignMissing(db)` to every money record without one, in the order they were made (D-24); which records get one (D-25); a receipt by hand (`cleanManual`) and its posting rule; the photos' limits and folder keys. | `assignMissing`, `moneyRecords`, `addSource`, `cleanManual`, `keyOf`, `numberOf` | `src/acct-routes.js` (which runs `assignMissing` inside every `store.mutate`) |
 | `src/acct-boxes.js` | Sub cash boxes (stage 2): a box's numbers (`boxState`), a new box and a holder's expense as sent (`cleanNewBox`, `cleanExpense`), and the boxes' posting rules (registered with `ledger.addRule`). | `boxState`, `boxOf`, `holderBox`, `cleanNewBox`, `cleanExpense` | `src/acct-routes.js` |
+| `src/acct-cheques.js` | Cheques (stage 3): received and paid, their statuses and which may follow which (`NEXT`), a cheque and a status move as sent (`cleanCheque`, `cleanMove`), the reminders (`dueSoon`, 3 days), the totals; their posting rules (`ledger.addRule`) and their receipt (`receipts.addSource`). | `cleanCheque`, `cleanMove`, `dueSoon`, `daysTo`, `isOpen`, `totals`, `NEXT` | `src/acct-routes.js` |
+| `public/js/admin-books-cheques.js` | «الشيكات» (acc-4): received / paid tabs, the four totals, the reminder strips, the table with the next move, one cheque open (its path, front and back photos, details, its receipt). | registers `cheques` with `AdminBooks.register` | `public/js/admin-books.js` |
+| `test/acct-cheques.test.js` | Stage 3: every cheque posting rule, the statement and cash book following the cheques, the statuses' order, the reminders, the routes with their permissions, the month lock, the morning message. | | `npm test` |
+| `test/e2e/acct-cheques.e2e.js` | Stage 3 in Chromium: Finance records a cheque, takes it to the bank and clears it, pays one to a supplier, adds a photo; the home's reminder; the phone. | | `npm run test:e2e` |
 | `public/js/admin-books-boxes.js` | «الصناديق الفرعية» (acc-2): the rule line, the boxes table, one box open (its numbers, a request over the limit with its two ways, «زوّد الصندوق بـ …», its expenses with ✓ / ✗, the statement to print, close), and «صندوقي» (acc-2 phone): the card on «اليوم» and the sheet it opens (the form with photos from the camera, made ≤ 1600 px in the browser). | `todayCard(host)`, `openMine()`; registers `boxes` with `AdminBooks.register` | `public/js/admin-books.js`, `public/js/admin-today.js` |
 | `public/js/admin-books-receipts.js` | «الإيصالات» (acc-3): the list (chips, period, search, 50 a page), one receipt (the voucher as it prints, print / PDF / WhatsApp, its photos up to 5, its entry), «+ إيصال بإيدك». | registers `receipts` with `AdminBooks.register` | `public/js/admin-books.js` |
 | `public/js/admin-books.js` | The screens of the second row of tabs, «الدفاتر», inside «الحسابات» (`window.AdminBooks`): the row itself (tabs by permission; on a phone the four most used and «المزيد»), «خلاصة الفلوس», «التقارير» with drill-down, «إعداد الدفاتر». Pure helpers at the top (no page): `viewsFor`, `phoneSplit`, `openingSums`, `manualSums`, `closableMonths`, `periodQuery`, `amountOf`. | `init(host)`, `show({ auto })`, `onLang()`, `reset()`, `open(view)`, `leave()`, `active()`, `row()` | `public/js/admin.js` (wiring), `public/js/admin-accounts.js` (`leave`, `row`, `active`) |
@@ -67,6 +71,8 @@ types debit or credit.** One pure module turns those records into the books ever
 | `public/js/admin-roles.js` | The same permissions on the dashboard side. | §7 |
 | `public/js/admin-accounts.js` | Row 1 steps aside while a books tab is open (`renderFrame` asks `AdminBooks.active()`; `switchPart` calls `AdminBooks.leave()`); `frame()` exported; the expense form's categories and the expenses list take their names from the categories' data (`catName`). | §8, §3 |
 | `public/js/admin-finance.js`, `public/js/i18n-admin-finance.js` | «إيداع أو سحب»: capital and drawings are chosen per partner («الإدارة حطت فلوس: عزت»), sent with `partnerId`; the cash book's rows name the partner. | §5.4 |
+| `src/finance.js` (stage 3) | `entriesOf` lists a party's cheques (paid: like a payment; received from them: the reverse; a bounced or cancelled one counts for nothing); `cashMoves` lists a cheque cleared into the bank or cashed from it, and also the books' own money records: money given to a sub-box and back, a box expense paid from a place, receipts by hand, advances and salaries paid (these two name no one: D-19); `statementCsv` names cheques. | so the supplier's statement and «الخزنة والبنوك» still equal the books (the cross-checks; D-37, D-41) |
+| `public/js/admin-finance.js`, `public/js/i18n-admin-finance.js` (stage 3) | A cheque's line on a statement («شيك …») and in the cash book. | the same |
 | `public/js/admin-today.js` | «اليوم» holds an empty `[data-bk-today]` box after the greeting; once drawn, `AdminBooksBoxes.todayCard` fills it with «صندوقي» for someone who holds a box (stage 2). | Management, #142: two cards on «اليوم», no new menu item |
 | `src/backup.js` | Its comment names the receipts' photos (the whole data folder was already in every backup, `receipts/` included). | plan §6 |
 | `public/admin.html` | The two rows of tabs inside «الحسابات» (`.ac-rows`: row 1 «البيع والمصاريف» with today's `#acc-parts`, row 2 «الدفاتر» `#bk-parts`), `#bk-root`, and the style and script tags (each marked `acct:`). | §8 |
@@ -87,6 +93,8 @@ The books add only what has no other home. Every list record has `id`, `createdA
 | `boxes` | `[{ id, holderStaffId, name, job?, placeId (refills from), closedAt?, createdAt, by, byName }]`; one open box per person | `POST /api/admin/books/boxes`, `…/:id/close` | `acct-boxes.boxState`, the chart (`1150 + its index`), «خلاصة الفلوس» |
 | `boxMoves` | `[{ id, boxId, kind 'fund'\|'refill'\|'close', amount, placeId, date, receiptNo, forExpense?, createdAt, by, byName }]` | open, refill, close, and a decided request ("refill first") | the ledger (`bm-<id>`), `boxState` |
 | `boxExpenses` | `[{ id, boxId, date, amount, categoryId, text, status 'waiting'\|'approved'\|'rejected'\|'request'\|'refused', review?: { at, by, byName, why?, way? }, paidFromPlace?, receiptNo, createdAt, by, byName }]` | `POST /api/admin/books/mybox/expenses` (the holder), approve / reject / decide (Management) | the ledger (`bx-<id>`, `bx-<id>-ok`, `bx-<id>-no`), `boxState`, «صندوقي» |
+| `cheques` | `[{ id, dir 'in'\|'out', no, bank, name, partyId?, account, amount, date, dueDate, note?, status (in: held, deposited, cleared, bounced; out: issued, cashed, bounced, cancelled), placeId?, history: [{ status, date, placeId?, at, by, byName }], receiptNo, remindedAt?, createdAt, by, byName }]`; photos in `receiptPhotos['c-<id>']` | `POST /api/admin/books/cheques`, `…/:id/status`; `remindedAt` by the morning message | the ledger (`chq-<id>`, `chq-<id>-<n>`), the statement and cash book, the home, the receipts |
+| `books.morningSent` | the last day the morning message went | the morning message | the same (never twice a day, even with two copies of the site) |
 | `books.receiptSeq` | `{ in, out }`: the last number of each series | `acct-receipts.assignMissing` | the same |
 
 Fields added in stage 2: `receiptNo` on `orders[].payment.received[]`, `orders[].refunds[]`, `expenses[]` (or `expenses[].paid.receiptNo` when paid later), `supPayments[]`, `cashMoves[]` (not counts), `boxMoves[]`, `boxExpenses[]`, `manualReceipts[]`.
@@ -133,6 +141,9 @@ Fields added to existing records:
 | `POST /api/admin/books/box-expenses/:id/approve` | `boxes.review` | – | `{ ok }` |
 | `POST /api/admin/books/box-expenses/:id/reject` | `boxes.review` | `{ why }` (required) | `{ ok }` (a request over the limit becomes `refused`) |
 | `POST /api/admin/books/box-expenses/:id/decide` | `boxes.review` | `{ way 'main'\|'refill', placeId }` | `{ ok }` (D-30) |
+| `GET /api/admin/books/cheques` | `books.view` | `dir` in \| out, `id?` | `{ dir, list, totals: { in, out }, counts, due (within 3 days), one?, bank, places, parties, accounts, payLimit }` |
+| `POST /api/admin/books/cheques` | `books.edit`, approval over the limit for one we pay | `{ dir, no, bank, name, partyId? \| account?, amount, date, dueDate, note? }` | the cheque, with its receipt number |
+| `POST /api/admin/books/cheques/:id/status` | `books.edit` | `{ status, date, placeId? }` (a bank for deposited, cleared, cashed) | the cheque; `400 chequeStatus` when that move isn't allowed |
 | `GET /api/admin/books/mybox` | signed in (their own box only) | – | `{ box: { …numbers, owed, expenses } \| null, limit, categories }` |
 | `POST /api/admin/books/mybox/expenses` | signed in (their own box only) | `{ amount, categoryId, text, date? }` | the expense (`waiting`, or `request` over the limit; `409 boxNotEnough` when the box lacks it within the limit) |
 
@@ -229,6 +240,28 @@ bank as capital: Dr 1102 5,000 · Cr 3200 5,000.
 his salary in stage 4. He asks for 5,800 of vinyl (over the 5,000 limit) with 1,300 left; Management chooses «زوّد
 الصندوق الأول»: Dr 1150 4,500 · Cr 1101 4,500, then Dr 1450 5,800 · Cr 1150 5,800 and Dr 5100 5,800 · Cr 1450 5,800.
 
+### Cheques (`src/acct-cheques.js`; plan §4)
+
+| Record | Entry |
+|---|---|
+| Received (held) | Dr 1200 «شيكات تحت التحصيل» / Cr the account chosen (a party, 1350, 4500…) |
+| Deposited | nothing (a status; the bank is noted) |
+| Cleared | Dr the bank / Cr 1200 |
+| Bounced (received) | Dr the account again / Cr 1200 |
+| Paid (issued) | Dr the account (a supplier, a printer or workshop, an expense…) / Cr 2200 «شيكات تحت الدفع» |
+| Cashed | Dr 2200 / Cr the bank |
+| Bounced or cancelled (paid) | Dr 2200 / Cr the account again |
+
+**Worked example.** شركة الندى gives us a cheque of 15,000 for their orders, due in 6 days: Dr 1200 15,000 · Cr 1350
+(الندى) 15,000 (receipt س-…). Three days before the date it is on «مستني منك» and in the morning message. Finance
+deposits it in the bank, then marks it cleared: Dr 1102 15,000 · Cr 1200 15,000. Had it bounced: Dr 1350 15,000 · Cr
+1200 15,000 (they owe it again).
+
+The morning message (D-38): every 15 minutes the site checks whether it is past 8:00 in Cairo and today's message has
+not gone; it then lists the cheques due within 3 days, marks them `remindedAt`, and sends one email (via
+`notify.emailTo`) and one WhatsApp (the same CallMeBot settings as Management's other alerts). It runs only where timers
+run (`cleanupEvery`).
+
 ### Stored entries
 
 - **The opening** (one entry dated the start date): the lines Management typed plus the worked-out ones (D-8). It
@@ -283,6 +316,7 @@ Every line is marked `// acct:` (or `/* acct: */` inside a line), in commits tit
 | `refundCheck` | the limit is `accounting.cashPaid(order) − refunded` instead of `order.total − refunded` | §5.7: **a rule change**: credit from the wallet is given back to the wallet, never as money |
 | `POST /api/admin/orders/:orderId/refunds` | `acct.lockCheck(today)` | §2 |
 | the mount (stage 2) | `staff: staffList` added to the mount's deps | the sub-boxes need the team list (who can hold a box) |
+| the mount (stage 3) | `timers: Boolean(cleanupEvery)` added to the mount's deps | the morning message runs only where the site's other timers run (not in tests) |
 | `GET /api/admin/accounts` | `categories` from the data list (ids, archived ones left out), and `categoryList` (with names) | §3 |
 
 ### `public/js/admin.js` (stage 1)

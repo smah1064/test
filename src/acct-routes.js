@@ -24,6 +24,7 @@ const fs = require('fs');
 const path = require('path');
 const receipts = require('./acct-receipts');
 const boxes = require('./acct-boxes');
+const cheques = require('./acct-cheques');
 
 /**
  * The books' server messages (refusals), in both languages. Added to src/i18n.js MESSAGES when this file loads, so
@@ -64,6 +65,11 @@ const WORDS = {
   boxExpenseText: { en: 'Write what it was for.', ar: 'اكتب اتصرف في إيه.' },
   boxNotEnough: { en: 'The box has only {left}: Management refills it, or pays it from the main cash box.', ar: 'الصندوق فيه {left} بس: الإدارة تزوّده، أو تدفعه من الخزنة الرئيسية.' },
   boxExpenseDone: { en: 'This expense was already reviewed.', ar: 'المصروف ده اتراجع قبل كده.' },
+  chequeNo: { en: 'Write the cheque\'s number.', ar: 'اكتب رقم الشيك.' },
+  chequeBank: { en: 'Write the bank.', ar: 'اكتب البنك.' },
+  chequeName: { en: 'Write who it is from or to.', ar: 'اكتب من مين أو لمين.' },
+  chequeStatus: { en: 'That cheque can\'t move to this status now.', ar: 'الشيك ده مينفعش يتحوّل للحالة دي دلوقتي.' },
+  chequeGone: { en: 'That cheque isn\'t there.', ar: 'الشيك ده مش موجود.' },
   rejectWhy: { en: 'Write why it is rejected (the person sees it).', ar: 'اكتب ليه اترفض (الشخص هيشوفه).' },
   badWay: { en: 'Choose how it is paid.', ar: 'اختار هيتدفع إزاي.' },
   nothingToRefill: { en: 'Nothing approved since the last refill.', ar: 'مفيش حاجة اتعتمدت من آخر تزويد.' },
@@ -115,6 +121,7 @@ function sourceInfo(db, s) {
     case 'manual': return { kind: 'manual', label: '', go: { tab: 'accounts', books: 'setup' } };
     case 'opening': return { kind: 'opening', label: '', go: { tab: 'accounts', books: 'setup' } };
     case 'boxMove': case 'boxExpense': return { kind: s.type, label: s.receiptNo || '', go: { tab: 'accounts', books: 'boxes', id: s.boxId } };
+    case 'cheque': return { kind: 'cheque', label: s.no || '', go: { tab: 'accounts', books: 'cheques', id: s.id } };
     case 'manualReceipt': return { kind: 'manualReceipt', label: s.receiptNo || '', go: { tab: 'accounts', books: 'receipts', no: s.receiptNo } };
     default: return { kind: s.type, label: '' };
   }
@@ -166,13 +173,19 @@ function mount(app, deps) {
       for (const x of states) for (const r of x.st.requests) waiting.push({ kind: 'boxRequest', id: r.id, boxId: x.box.id, name: x.box.name, amount: r.amount, text: r.text, left: x.st.left, limit: limitNow() });
       if (review.n) waiting.push({ kind: 'boxReview', n: review.n, amount: review.amount, per: review.per });
     }
+    // Cheques due within 3 days (or late): the reminders (decision 5), for whoever records cheques.
+    const due = cheques.dueSoon(db, t);
+    if (can(req, 'books.edit')) {
+      const bankNow = (pid) => (now.places.find((p) => p.id === pid) || {}).balance;
+      for (const c of due) waiting.push({ kind: 'cheque', id: c.id, dir: c.dir, no: c.no, name: c.name, amount: c.amount, dueDate: c.dueDate, days: cheques.daysTo(c.dueDate, t), status: c.status, ...(c.dir === 'out' ? { bank: bankNow(c.placeId || (finance.placesOf(db).find((p) => p.kind === 'bank') || {}).id) } : {}) });
+    }
     for (const m of monthlyList(db, t)) if (m.status === 'due' || m.status === 'soon') waiting.push({ kind: 'monthly', ...m });
     out.money = now;
     out.month = { from: month.from, to: month.to, revenue: inc.revenue, sales: (inc.income.find((r) => r.code === '4100') || {}).amount || 0, costTotal: inc.costTotal, gross: inc.gross, expenses: inc.expenses, salaries: (inc.expense.find((r) => r.code === '6300') || {}).amount || 0, net: inc.net, partners: inc.partners };
     out.waiting = waiting;
     out.review = review;
     out.money.boxes = out.money.boxes.map((x) => { const s2 = (states.find((y) => y.box.id === x.id) || {}).st || {}; return { ...x, waiting: s2.waiting || 0, waitingN: s2.waitingN || 0, almostOut: Boolean(s2.almostOut) }; });
-    out.cheques = { n: 0 };
+    out.cheques = { n: due.length, in: ledger.round2(due.filter((c) => c.dir === 'in').reduce((n, c) => n + c.amount, 0)), out: ledger.round2(due.filter((c) => c.dir === 'out').reduce((n, c) => n + c.amount, 0)), countIn: (db.cheques || []).filter((c) => c.dir === 'in' && !c.void).length, countOut: (db.cheques || []).filter((c) => c.dir === 'out' && !c.void).length };
     out.balanced = tb.balanced;
     const monthRec = receiptList(db).filter((r) => r.date >= month.from && r.date <= month.to);
     out.counts = { receipts: { in: monthRec.filter((r) => r.dir === 'in').length, out: monthRec.filter((r) => r.dir === 'out').length }, boxes: openBoxes.length, boxesWaiting: review.n };
@@ -215,7 +228,7 @@ function mount(app, deps) {
     const range = rangeOf(req.query || {});
     const lang = deps.langOf ? deps.langOf(req) : 'ar';
     const placeName = (id) => (id ? { ar: nameOfPlace(id), en: nameOfPlace(id, 'en') } : null);
-    const rec = receiptList(store.db).filter((r) => (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to)).map((r) => ({ ...r, placeName: placeName(r.placeId) || (r.boxId ? { ar: `صندوق ${r.who}`, en: `${r.who}'s box` } : null) }));
+    const rec = receiptsFor(req, receiptList(store.db)).filter((r) => (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to)).map((r) => ({ ...r, placeName: placeName(r.placeId) || (r.boxId ? { ar: `صندوق ${r.who}`, en: `${r.who}'s box` } : null) }));
     const buf = excel.workbook(b, { lang, ...range, payroll: can(req, 'payroll'), receipts: rec });
     res.set('Content-Disposition', `attachment; filename="books-${range.from || b.startDate}-to-${range.to || today()}.xlsx"`);
     res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(buf);
@@ -426,7 +439,7 @@ function mount(app, deps) {
     const cat = (id) => ledger.categoryOf(db, id).name;
     for (const e of db.expenses || []) {
       const no = e.receiptNo || (e.paid && e.paid.receiptNo);
-      add(no, { date: e.paid && e.paid.receiptNo ? e.paid.date : e.date, at: e.createdAt, who: e.description || '', what: cat(e.category), placeId: e.placeId || (e.paid && e.paid.placeId), amount: e.amount, void: Boolean(e.void), by: e.byName || '', source: { type: 'expense', id: e.id } });
+      add(no, { date: e.paid && e.paid.receiptNo ? e.paid.date : e.date, at: e.createdAt, who: e.description || '', what: cat(e.category), category: e.category, placeId: e.placeId || (e.paid && e.paid.placeId), amount: e.amount, void: Boolean(e.void), by: e.byName || '', source: { type: 'expense', id: e.id } });
     }
     for (const p of db.supPayments || []) add(p.receiptNo, { date: p.date, at: p.createdAt, who: partyName.get(p.partyId) || '', what: { en: 'Payment on account', ar: 'دفعة من حسابه' }, placeId: p.placeId, amount: p.amount, void: Boolean(p.void), by: p.byName || '', source: { type: 'supPayment', id: p.id, partyId: p.partyId } });
     for (const m of db.cashMoves || []) {
@@ -439,9 +452,17 @@ function mount(app, deps) {
     for (const m of db.boxMoves || []) add(m.receiptNo, { date: m.date, at: m.createdAt, who: boxName.get(m.boxId) || '', what: m.kind === 'close' ? { en: 'Box closed: money back', ar: 'قفل الصندوق: الباقي رجع' } : { en: 'Money for the box', ar: 'تزويد الصندوق' }, placeId: m.placeId, amount: m.amount, by: m.byName || '', source: { type: 'boxMove', id: m.id, boxId: m.boxId } });
     for (const x of db.boxExpenses || []) add(x.receiptNo, { date: x.date, at: x.createdAt, who: boxName.get(x.boxId) || '', what: { en: x.text, ar: x.text }, boxId: x.paidFromPlace ? null : x.boxId, fromBox: x.boxId, placeId: x.paidFromPlace || null, amount: x.amount, waiting: x.status === 'waiting', rejected: x.status === 'rejected', category: cat(x.categoryId), source: { type: 'boxExpense', id: x.id, boxId: x.boxId } });
     for (const r of db.manualReceipts || []) add(r.receiptNo, { date: r.date, at: r.createdAt, who: r.party ? (partyName.get(r.party) || r.party) : '', what: { en: r.text, ar: r.text }, placeId: r.placeId, amount: r.amount, manual: true, void: Boolean(r.void), by: r.byName || '', source: { type: 'manualReceipt', id: r.id } });
+    for (const c of db.cheques || []) add(c.receiptNo, { date: c.date, at: c.createdAt, who: c.name, what: { en: `Cheque ${c.no} · ${c.bank}`, ar: `شيك ${c.no}، ${c.bank}` }, chequeAccount: c.dir === 'in' ? '1200' : '2200', amount: c.amount, void: Boolean(c.void), by: c.byName || '', chequeId: c.id, source: { type: 'cheque', id: c.id } });
     for (const fn of RECEIPT_ROWS) out.push(...fn(db));
     return out.sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
   }
+  /**
+   * A receipt as someone without `payroll` may read it (D-19, D-40): one that pays a salary (an expense under a
+   * category whose account is 6300, and stage 4's salaries and advances) names no one and says «مرتبات <الشهر>».
+   */
+  const PAY_RECEIPTS = new Set(['salaryPaid', 'advance']);
+  const isPayReceipt = (r) => PAY_RECEIPTS.has(r.source && r.source.type) || (r.source && r.source.type === 'expense' && ledger.categoryOf(store.db, r.category).code === '6300');
+  const receiptsFor = (req, list) => (can(req, 'payroll') ? list : list.map((r) => (isPayReceipt(r) ? { ...r, who: '', what: { en: `Salaries ${r.date.slice(0, 7)}`, ar: `مرتبات ${r.date.slice(0, 7)}` }, salaries: true } : r)));
   /** Who may see a receipt's photos: Management and Finance; a box holder their own box's (decision 7). */
   const mayPhotos = (req, row) => can(req, 'books.edit') || Boolean(row && row.fromBox && (boxes.boxOf(store.db, row.fromBox) || {}).holderStaffId === (req.adminWho || {}).id);
   /**
@@ -453,6 +474,10 @@ function mount(app, deps) {
       const x = (store.db.boxExpenses || []).find((e) => e.id === no.slice(2));
       return x ? { no, dir: 'out', date: x.date, who: (boxes.boxOf(store.db, x.boxId) || {}).name || '', what: { en: x.text, ar: x.text }, fromBox: x.boxId, amount: x.amount, source: { type: 'boxExpense', id: x.id, boxId: x.boxId } } : null;
     }
+    if (/^c-[0-9a-f-]{36}$/.test(no)) {
+      const c = (store.db.cheques || []).find((x) => x.id === no.slice(2));
+      return c ? { no, dir: c.dir, date: c.date, who: c.name, what: { en: `Cheque ${c.no}`, ar: `شيك ${c.no}` }, amount: c.amount, chequeId: c.id, source: { type: 'cheque', id: c.id } } : null;
+    }
     return receiptList(store.db).find((r) => r.no === no) || null;
   };
 
@@ -460,7 +485,7 @@ function mount(app, deps) {
     numberNow();
     const q = req.query || {};
     const range = rangeOf(q);
-    let list = receiptList(store.db).filter((r) => (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to));
+    let list = receiptsFor(req, receiptList(store.db)).filter((r) => (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to));
     const counts = { all: list.length, in: list.filter((r) => r.dir === 'in').length, out: list.filter((r) => r.dir === 'out').length, manual: list.filter((r) => r.manual).length, waiting: list.filter((r) => r.waiting).length };
     if (q.chip === 'in' || q.chip === 'out') list = list.filter((r) => r.dir === q.chip);
     if (q.chip === 'manual') list = list.filter((r) => r.manual);
@@ -474,8 +499,9 @@ function mount(app, deps) {
   });
   /** One receipt: the voucher's details, its photos, and its entry (the lines the books made from it). */
   app.get('/api/admin/books/receipts/:no', guard, (req, res) => {
-    const row = findReceipt(String(req.params.no));
-    if (!row) throw new HttpError(404, 'receiptGone');
+    const found = findReceipt(String(req.params.no));
+    if (!found) throw new HttpError(404, 'receiptGone');
+    const [row] = receiptsFor(req, [found]);
     const b = booksFor(req);
     const lines = b.entries.filter((e) => e.source && e.source.type === row.source.type && (e.source.id === row.source.id) && (!e.source.receiptNo || e.source.receiptNo === row.no))
       .flatMap((e) => e.lines.map((l) => ({ ...l, date: e.date, memo: e.memo })));
@@ -724,6 +750,110 @@ function mount(app, deps) {
     res.status(201).json(out);
   });
 
+  // ==================== «الشيكات» (stage 3; Finance records them and moves them: Management's answer C) ====================
+  const chequeFor = (id) => {
+    const c = (store.db.cheques || []).find((x) => x.id === id && !x.void);
+    if (!c) throw new HttpError(404, 'chequeGone');
+    return c;
+  };
+  app.get('/api/admin/books/cheques', guard, (req, res) => {
+    const db = store.db;
+    const t = today();
+    const dir = req.query.dir === 'out' ? 'out' : 'in';
+    const photos = db.receiptPhotos || {};
+    const view = (c) => ({ ...c, days: cheques.daysTo(c.dueDate, t), open: cheques.isOpen(c), photos: (photos[`c-${c.id}`] || []).map((p) => p.n), next: cheques.NEXT[c.dir][c.status] || [] });
+    const list = (db.cheques || []).filter((c) => c.dir === dir && !c.void).map(view).sort((a, b) => (Number(b.open) - Number(a.open)) || a.dueDate.localeCompare(b.dueDate));
+    const one = req.query.id ? (db.cheques || []).find((c) => c.id === req.query.id && !c.void) : null;
+    res.json({
+      dir, list, totals: { in: cheques.totals(db, 'in'), out: cheques.totals(db, 'out') }, counts: { in: (db.cheques || []).filter((c) => c.dir === 'in' && !c.void).length, out: (db.cheques || []).filter((c) => c.dir === 'out' && !c.void).length },
+      due: cheques.dueSoon(db, t).map(view), one: one ? view(one) : null, today: t,
+      bank: ledger.moneyNow(db, books()).places.filter((p) => p.kind === 'bank'),
+      places: finance.placesOf(db).filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      parties: finance.partiesOf(db).filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      accounts: ledger.chart(db).filter((a) => cheques.allowedAccounts(db).includes(a.code) && a.code !== '2100' && a.code !== '2150').map((a) => ({ code: a.code, name: a.name })),
+      payLimit: limitNow(),
+    });
+  });
+  function saveCheque(req) {
+    const { cheque, error } = cheques.cleanCheque(store.db, req.body);
+    if (error) throw new HttpError(400, error);
+    lockCheck(cheque.date);
+    return store.mutate((db) => {
+      db.cheques ||= [];
+      const now = new Date().toISOString();
+      const c = { id: crypto.randomUUID(), ...cheque, history: [{ status: cheque.status, date: cheque.date, at: now, ...who(req) }], createdAt: now, ...who(req) };
+      db.cheques.push(c);
+      return c;
+    });
+  }
+  const chequeSaid = (c) => say(`Cheque ${c.no} ${c.dir === 'in' ? 'received from' : 'paid to'} ${c.name}: ${money(c.amount, 'en')}, due ${c.dueDate}`, `شيك ${c.no} ${c.dir === 'in' ? 'من' : 'لـ'} ${c.name}: ${money(c.amount, 'ar')}، ميعاده ${c.dueDate}`);
+  app.post('/api/admin/books/cheques', guard, express.json({ limit: '2kb' }), (req, res) => {
+    const c = saveCheque(req);
+    res.locals.summary = chequeSaid(c);
+    res.status(201).json(c);
+  });
+  /** A cheque moved through its statuses: { status, date, placeId? } (deposited, cleared, bounced; cashed, cancelled). */
+  app.post('/api/admin/books/cheques/:id/status', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const c = chequeFor(req.params.id);
+    const { move, error } = cheques.cleanMove(store.db, c, req.body);
+    if (error) throw new HttpError(400, error);
+    lockCheck(move.date);
+    const out = store.mutate((db) => {
+      const x = db.cheques.find((y) => y.id === c.id);
+      if (!(cheques.NEXT[x.dir][x.status] || []).includes(move.status)) throw new HttpError(409, 'chequeStatus');
+      x.status = move.status;
+      if (move.placeId) x.placeId = move.placeId;
+      x.history = [...(x.history || []), { ...move, at: new Date().toISOString(), ...who(req) }];
+      return x;
+    });
+    const words = { deposited: ['deposited', 'اتودع'], cleared: ['cleared', 'اتصرف'], cashed: ['cashed', 'اتصرف'], bounced: ['bounced', 'رجع'], cancelled: ['cancelled', 'اتلغى'], held: ['back in hand', 'رجع في إيدنا'] }[move.status];
+    res.locals.summary = say(`Cheque ${c.no} ${words[0]}`, `الشيك ${c.no} ${words[1]}`);
+    res.json(out);
+  });
+
+  // ---- The morning message to Management: cheques due within 3 days (decision 5; plan §10.3) ----
+  /**
+   * Once a day, from 8:00 Cairo time, Management gets one message (email, and WhatsApp when it is set up) listing the
+   * cheques due within 3 days; each cheque listed is marked `remindedAt`. Under the store's lock, so two copies of the
+   * site never send it twice (`books.morningSent`). Only where timers run (not in tests). D-38.
+   */
+  async function morning({ force = false } = {}) {
+    const t = today();
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: process.env.SHOP_TIMEZONE || 'Africa/Cairo', hour: '2-digit', hour12: false }).format(new Date()));
+    if (!force && (hour < 8 || ((store.db.books || {}).morningSent === t))) return null;
+    let list = [];
+    store.mutate((db) => {
+      if (!force && (db.books || {}).morningSent === t) return;
+      list = cheques.dueSoon(db, t);
+      db.books = { ...(db.books || {}), morningSent: t };
+      for (const c of db.cheques || []) if (list.some((x) => x.id === c.id)) c.remindedAt = t;
+    });
+    if (!list.length) return { sent: false, n: 0 };
+    const lang = process.env.ADMIN_LANG === 'en' ? 'en' : 'ar';
+    const line = (c) => {
+      const d = cheques.daysTo(c.dueDate, t);
+      const when = lang === 'ar' ? (d < 0 ? `متأخر ${-d} يوم` : d === 0 ? 'النهارده' : `بعد ${d} يوم`) : (d < 0 ? `${-d} days late` : d === 0 ? 'today' : `in ${d} days`);
+      return lang === 'ar' ? `• شيك ${c.no} ${c.dir === 'in' ? 'من' : 'لـ'} ${c.name}: ${money(c.amount, 'ar')}، ميعاده ${c.dueDate} (${when})` : `• Cheque ${c.no} ${c.dir === 'in' ? 'from' : 'to'} ${c.name}: ${money(c.amount, 'en')}, due ${c.dueDate} (${when})`;
+    };
+    const head = lang === 'ar' ? `🏦 شيكات ميعادها خلال ٣ أيام (${list.length})` : `🏦 Cheques due within 3 days (${list.length})`;
+    const text = [head, ...list.map(line)].join('\n');
+    const notify = deps.notify || require('./notify');
+    const sent = {};
+    try { if (process.env.ADMIN_EMAIL && notify.emailReady && notify.emailReady()) { await notify.emailTo(process.env.ADMIN_EMAIL, lang === 'ar' ? `إبداع · ${head}` : `ebda3 · ${head}`, `<pre dir="auto" style="font:14px/1.6 Arial,sans-serif;white-space:pre-wrap">${text.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]))}</pre>`, text); sent.email = true; } } catch (e) { console.warn('[books] morning email', e.message); }
+    // (WhatsApp the way src/notify.js sends Management's alerts (CallMeBot, the same settings), D-38.)
+    try {
+      const phone = (process.env.CALLMEBOT_PHONE || '').trim();
+      const key = (process.env.CALLMEBOT_APIKEY || '').trim();
+      if (phone && key) {
+        const url = `${(process.env.CALLMEBOT_URL || 'https://api.callmebot.com/whatsapp.php').trim()}?phone=${encodeURIComponent(phone)}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(key)}`;
+        const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+        sent.whatsApp = r.ok;
+      }
+    } catch (e) { console.warn('[books] morning WhatsApp', e.message); }
+    return { sent: true, n: list.length, text, ...sent };
+  }
+  if (deps.timers) setInterval(() => { morning().catch((e) => console.warn('[books] morning', e.message)); }, 15 * 60e3).unref();
+
   // ==================== Approval checks (src/app.js APPROVAL_CHECKS) ====================
   // A team member's money change up to the limit Management set goes through at once; more waits (as today).
   const overLimit = (amount) => Number(amount) > Number((deps.finSettings ? deps.finSettings() : { payLimit: 5000 }).payLimit || 0);
@@ -748,6 +878,15 @@ function mount(app, deps) {
       req.res.locals.summary = manualSaid(r);
       return { answer: r };
     },
+    // A cheque by Finance: one we pay over the limit waits for Management (as every payment); a received one never does.
+    'POST /api/admin/books/cheques': (req) => {
+      const { cheque, error } = cheques.cleanCheque(store.db, req.body);
+      if (error) throw new HttpError(400, error);
+      if (cheque.dir === 'out' && overLimit(cheque.amount)) return {};
+      const c = saveCheque(req);
+      req.res.locals.summary = chequeSaid(c);
+      return { answer: c };
+    },
     'POST /api/admin/expenses/:id/paid': (req) => {
       const e = (store.db.expenses || []).find((x) => x.id === req.params.id && !x.void);
       if (!e) throw new HttpError(404, 'expenseGone');
@@ -759,6 +898,7 @@ function mount(app, deps) {
 
   return {
     receiptList: () => receiptList(store.db),
+    morning,
     approvalChecks,
     lockCheck,
     books,

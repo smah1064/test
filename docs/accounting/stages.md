@@ -77,3 +77,27 @@ picture.
 
 **Known limits:** a holder can't take back a photo once sent (Management or Finance can); the box statement is the
 browser's print of the box (D-27). Salaries taking back what is owed come with stage 4.
+
+## Stage 3: cheques (built 2 Dec 2026)
+
+**What was built (plan §10.3):** cheques received and paid, post-dated ones too, against a party or an account (D-34),
+each with its receipt when recorded (D-35); their statuses in order (D-36) with the bank named; their posting rules; the
+supplier's statement and the cash book following them (D-37); front and back photos (Management and Finance); the
+reminder 3 days before (and late ones) on «مستني منك», on the cheques' strip and in the morning message to Management
+(D-38); «خلاصة الفلوس» gets the fourth tile («٢ شيك ميعادهم خلال ٣ أيام») and the cheques' card; the screen «الشيكات»
+(acc-4).
+
+**Files:** new `src/acct-cheques.js`, `public/js/admin-books-cheques.js`; changed `src/acct-routes.js` (routes,
+receipts, home, morning message), `src/finance.js` (statement and cash book), `src/roles.js`, `src/ledger.js`
+(collections), `public/js/admin-books.js` (the tab, the home), `public/js/admin-books-receipts.js` (a cheque's receipt,
+opened from the cheque), `public/js/admin-finance.js` and its words (a cheque's line), `public/js/i18n-admin-books.js`,
+`public/css/admin-books.css`, `public/admin.html`; wiring in `src/app.js`: `timers` passed to the mount.
+
+**Tests added:** `test/acct-cheques.test.js` (9), `test/e2e/acct-cheques.e2e.js` (3); the tab lists of the earlier
+tests now include «الشيكات».
+
+**Checked by hand:** «الشيكات» (received and paid, one opened with its photo), the home's reminder, at 1366 and 360 px,
+Arabic and English, as Finance and Management.
+
+**Known limits:** the morning message's WhatsApp mirrors notify.js's sender (D-38). A cheque from a customer for an order
+is noted, not linked to the order.

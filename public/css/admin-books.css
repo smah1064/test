@@ -262,8 +262,8 @@
 
 /* ---- Print / PDF: only the report ---- */
 @media print {
-  body:not(.bk-print-voucher):not(.bk-print-box) * { visibility: hidden; }
-  body:not(.bk-print-voucher):not(.bk-print-box) #bk-root .bk-rep, body:not(.bk-print-voucher):not(.bk-print-box) #bk-root .bk-rep * { visibility: visible; }
+  body:not(.bk-print-voucher):not(.bk-print-box):not(.bk-print-cheque) * { visibility: hidden; }
+  body:not(.bk-print-voucher):not(.bk-print-box):not(.bk-print-cheque) #bk-root .bk-rep, body:not(.bk-print-voucher):not(.bk-print-box):not(.bk-print-cheque) #bk-root .bk-rep * { visibility: visible; }
   #bk-root .bk-rep { position: absolute; inset: 0 0 auto 0; }
   #bk-root .bk-lnk { text-decoration: none; }
 }
@@ -349,3 +349,29 @@ dialog.bk-mysheet .bk-sheet-head .btn { min-height: 44px; }
   body.bk-print-box #bk-box button { display: none; }
 }
 .bk-mine .na-num small { display: block; color: #4a5160; font-size: 12.5px; margin-top: 2px; }
+
+/* ---- Stage 3: cheques ---- */
+#bk-root .bk-cq-who { justify-content: flex-start; }
+#bk-root .bk-strip { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; border: 1px solid #f1d28a; background: #fffcf2; font-size: 14px; line-height: 1.7; }
+#bk-root .bk-strip.ok { border-color: #a9dcbc; background: #eaf7ef; }
+#bk-root .bk-strip.bad { border-color: #f0b8b1; background: #fdf3f2; }
+#bk-root .bk-cq tbody tr { cursor: pointer; }
+#bk-root .bk-cq tr.on td { background: #fff8e6; }
+#bk-root .bk-cq tr.rej td { background: #fdf3f2; }
+#bk-root .bk-cq td small { display: block; color: #4a5160; font-size: 12.5px; }
+#bk-root .bk-cq td small.bad { color: #b42318; }
+.bk-ph.chq { width: 52px; height: 34px; }
+.bk-ph.big.chq { width: 220px; height: 120px; }
+#bk-root .bk-addph.chq { width: 220px; height: 120px; }
+#bk-root .bk-cq-sides { margin-top: 10px; }
+#bk-root .ac-flow .na-tag.cur { outline: 2px solid #171a21; outline-offset: 1px; }
+#bk-root .ac-flow .na-tag.off { background: #fff; border: 1px dashed #c9ced8; color: #7b8394; }
+@media (max-width: 600px) {
+  .bk-ph.big.chq, #bk-root .bk-addph.chq { width: 100%; max-width: 320px; }
+}
+@media print {
+  body.bk-print-cheque * { visibility: hidden; }
+  body.bk-print-cheque #bk-cone, body.bk-print-cheque #bk-cone * { visibility: visible; }
+  body.bk-print-cheque #bk-cone { position: absolute; inset: 0 0 auto 0; }
+  body.bk-print-cheque #bk-cone button { display: none; }
+}

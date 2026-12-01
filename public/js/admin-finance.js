@@ -994,6 +994,8 @@ window.AdminFinance = (() => {
     }
     if (e.kind === 'job') return [t('fin.l.job', { no: orderRef(e.orderNo) }), e.text].filter(Boolean).join(SEP());
     if (e.kind === 'payment') return [t('fin.l.payment'), placeName(e.placeId, a.places), e.ref ? ltr(e.ref) : ''].filter(Boolean).join(SEP());
+    // (acct: a cheque paid to them, or one they gave us, recorded in «الشيكات». Accounting stage 3.)
+    if (e.kind === 'cheque') return t('fin.l.cheque', { no: ltr(e.no || '') });
     return [t('fin.l.return'), e.text].filter(Boolean).join(SEP());
   }
   function statementHtml(a) {
@@ -2265,6 +2267,12 @@ window.AdminFinance = (() => {
         const v = countView(m.counted, m.counted - m.amount, true);
         return { text: [t('fin.m.count', { amount: money(m.counted) }), m.text].filter(Boolean).join(SEP()), tag: t('fin.tag.count'), state: v };
       }
+      // (acct: a cheque cleared into the bank or cashed from it, recorded in «الشيكات». Accounting stage 3.)
+      case 'cheque': return { text: [t('fin.m.cheque'), m.text].filter(Boolean).join(SEP()), tag: '' };
+      // (acct: the books' sub-boxes, receipts by hand, salaries and advances (no name: D-19). Accounting stages 2 and 4.)
+      case 'box': return { text: [t(`fin.m.box.${m.boxKind}`), m.text].filter(Boolean).join(SEP()), tag: '' };
+      case 'receipt': return { text: [t('fin.m.receipt'), m.text].filter(Boolean).join(SEP()), tag: '' };
+      case 'salary': return { text: [t('fin.m.salary'), m.text].filter(Boolean).join(SEP()), tag: '' };
       default: return { text: m.text || m.kind, tag: '' };
     }
   }

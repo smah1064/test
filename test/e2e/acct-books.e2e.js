@@ -74,7 +74,7 @@ test('Management: no start date yet, the opening refused while unbalanced, then 
   const { ctx, page } = await open();
   await goTab(page, 'accounts');
   await page.waitForSelector('#bk-parts [data-books-view="home"]');
-  assert.deepStrictEqual(await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'reports', 'setup']);
+  assert.deepStrictEqual(await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'cheques', 'reports', 'setup']);
   assert.match(await page.textContent('#bk-parts [data-books-view="setup"]'), /الإدارة بس/);
   await books(page, 'home');
   await page.waitForSelector('#bk-root .bk-start');
@@ -145,7 +145,7 @@ test('Finance sees the home and the reports, never the setup; Operations has no 
   const fin = await open({ who: 'hoda' });
   await goTab(fin.page, 'accounts');
   await fin.page.waitForSelector('#bk-parts [data-books-view]');
-  assert.deepStrictEqual(await fin.page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'reports']);
+  assert.deepStrictEqual(await fin.page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'cheques', 'reports']);
   await books(fin.page, 'home');
   await fin.page.waitForSelector('#bk-root .bk-tiles');
   assert.strictEqual(await fin.page.locator('#bk-root [data-books-go="setup"]').count(), 0);

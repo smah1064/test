@@ -19,6 +19,8 @@ window.AdminBooksReceipts = (() => {
   const CHIPS = ['all', 'in', 'out', 'manual', 'waiting'];
 
   async function load(k) {
+    // (Opened from elsewhere, e.g. a cheque's receipt: that receipt, whatever the period.)
+    if (k.S.receiptNo) { R.open = k.S.receiptNo; k.S.receiptNo = null; }
     const q = `chip=${R.chip}&page=${R.page}&q=${encodeURIComponent(R.q)}&${k.periodQuery(k.S.period, k.S.from, k.S.to)}`;
     const list = await k.H.api(`/api/admin/books/receipts?${q}`);
     R.one = R.open ? await k.H.api(`/api/admin/books/receipts/${encodeURIComponent(R.open)}`).catch(() => null) : null;
@@ -36,7 +38,7 @@ window.AdminBooksReceipts = (() => {
       <div class="ac-acts bk-acts"><button class="btn" type="button" data-bk-excel>${esc(t('bk.rc.excel'))}</button>${k.can('books.edit') ? `<button class="btn btn-dark" type="button" data-bk-rnew>${esc(t('bk.rc.new'))}</button>` : ''}</div></div>
       ${k.S.period === 'custom' ? `<div class="bk-custom"><label><span>${esc(t('bk.per.from'))}</span> <input type="date" id="bk-from" value="${esc(k.S.from)}"></label><label><span>${esc(t('bk.per.to'))}</span> <input type="date" id="bk-to" value="${esc(k.S.to)}"></label></div>` : ''}
       <label class="na-find bk-find"><input type="search" data-bk-rq value="${esc(R.q)}" placeholder="${esc(t('bk.rc.find'))}" aria-label="${esc(t('bk.rc.find'))}"></label>`;
-    const placeOf = (r) => (r.placeId ? k.tr((d.placeNames || {})[r.placeId]) || '' : r.boxId ? t('bk.rc.box', { name: r.who }) : '');
+    const placeOf = (r) => (r.placeId ? k.tr((d.placeNames || {})[r.placeId]) || '' : r.boxId ? t('bk.rc.box', { name: r.who }) : r.chequeAccount ? t(r.chequeAccount === '1200' ? 'bk.rc.chequesIn' : 'bk.rc.chequesOut') : '');
     const rows = d.receipts.map((r) => `<tr class="${R.open === r.no ? 'on' : ''}${r.void ? ' void' : ''}" data-bk-ropen="${esc(r.no)}" tabindex="0">
       <td class="bk-no">${esc(shownNo(k, r.no))}</td><td>${esc(k.shortDay(r.date))}</td>
       <td><span class="na-tag ${r.dir === 'in' ? 'green' : 'red'}">${esc(t(r.dir === 'in' ? 'bk.rc.in' : 'bk.rc.out'))}</span></td>

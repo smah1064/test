@@ -13,7 +13,7 @@ const vm = require('vm');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8');
 const SRC = read('js/admin-books.js');
-const ALL_SRC = ['js/admin-books.js', 'js/admin-books-boxes.js', 'js/admin-books-receipts.js'].map(read).join('\n');
+const ALL_SRC = ['js/admin-books.js', 'js/admin-books-boxes.js', 'js/admin-books-receipts.js', 'js/admin-books-cheques.js'].map(read).join('\n');
 const window = { POD_AMOUNT: require('../public/js/amount-text.js') };
 vm.runInNewContext(SRC, { window, Intl, Date, Math, JSON, Number, String, Object, Array, Set, Map, encodeURIComponent });
 const B = window.AdminBooks;
@@ -34,8 +34,8 @@ test('loads without a page: the helpers only', () => {
 test('§7 the tabs each person sees: Management all built ones, Finance no setup, Operations none', () => {
   const ids = (perms) => plain(H.viewsFor((p) => perms.includes(p))).map((v) => v.id);
   const all = ['books.view', 'books.edit', 'boxes.review', 'payroll', 'books.setup'];
-  assert.deepStrictEqual(ids(all), ['home', 'boxes', 'receipts', 'reports', 'setup'], 'stages 1 and 2, in the picture\'s order');
-  assert.deepStrictEqual(ids(['books.view', 'books.edit']), ['home', 'boxes', 'receipts', 'reports'], 'Finance');
+  assert.deepStrictEqual(ids(all), ['home', 'boxes', 'receipts', 'cheques', 'reports', 'setup'], 'stages 1 to 3, in the picture\'s order');
+  assert.deepStrictEqual(ids(['books.view', 'books.edit']), ['home', 'boxes', 'receipts', 'cheques', 'reports'], 'Finance');
   assert.deepStrictEqual(ids(['orders.view', 'production']), [], 'Operations');
   // Every tab of the picture is there, in its order, Management-only where the picture says so.
   assert.deepStrictEqual(plain(H.VIEWS).map((v) => v.id), ['home', 'boxes', 'receipts', 'cheques', 'payroll', 'partners', 'reports', 'setup']);
@@ -109,10 +109,13 @@ test('every word key the screen uses has its words', () => {
   for (const c of ['waiting', 'approved', 'rejected', 'request', 'refused']) used.add(`bk.my.st.${c}`);
   for (const c of ['all', 'in', 'out', 'manual', 'waiting']) used.add(`bk.rc.chip.${c}`);
   for (const v of plain(H.VIEWS)) used.add(`bk.tab.${v.id}`);
-  for (const v of ['home', 'reports', 'setup', 'boxes', 'receipts']) used.add(`bk.lead.${v}`);
+  for (const v of ['home', 'reports', 'setup', 'boxes', 'receipts', 'cheques']) used.add(`bk.lead.${v}`);
+  for (const d of ['in', 'out']) for (const st of d === 'in' ? ['held', 'deposited', 'cleared', 'bounced'] : ['issued', 'cashed', 'bounced', 'cancelled']) used.add(`bk.cq.st.${d}.${st}`);
+  for (const st of ['deposited', 'cleared', 'bounced', 'cashed', 'cancelled']) { used.add(`bk.cq.do.${st}`); used.add(`bk.cq.ask.${st}`); used.add(`bk.cq.askNote.${st}`); used.add(`bk.cq.done.${st}`); }
+  for (const d of ['in', 'out']) used.add(`bk.cq.tab.${d}`);
   for (const p of plain(H.PERIODS)) used.add(`bk.per.${p}`);
   for (const r of plain(H.REPORTS)) used.add(`bk.rep.${r}`);
-  for (const s of ['order', 'payment', 'refund', 'wallet', 'bill', 'supPayment', 'supReturn', 'jobCharge', 'stockMove', 'stockLot', 'cashMove', 'expense', 'manual', 'opening', 'salaries', 'boxMove', 'boxExpense', 'manualReceipt']) used.add(`bk.src.${s}`);
+  for (const s of ['order', 'payment', 'refund', 'wallet', 'bill', 'supPayment', 'supReturn', 'jobCharge', 'stockMove', 'stockLot', 'cashMove', 'expense', 'manual', 'opening', 'salaries', 'boxMove', 'boxExpense', 'manualReceipt', 'cheque']) used.add(`bk.src.${s}`);
   for (const f of ['noAmount', 'cancelledOrder', 'noPartner']) used.add(`bk.flag.${f}`);
   for (const k of used) assert.ok(WORDS[k], `${k} has words`);
 });

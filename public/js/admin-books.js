@@ -38,7 +38,7 @@ window.AdminBooks = (() => {
     { id: 'setup', perm: 'books.setup', stage: 1, mgmt: true },
   ];
   /** The stages in the code. */
-  const BUILT = 2;
+  const BUILT = 3;
   /** On a phone, the four most used first (then «المزيد»). */
   const PHONE_FIRST = ['home', 'reports', 'receipts', 'boxes'];
   /** The tabs this person sees, in order. */
@@ -244,6 +244,7 @@ window.AdminBooks = (() => {
       ${tile(money(m.total), t('bk.home.allMoney'), esc(m.boxes.length ? t('bk.home.inPlaces', { n: num(m.places.length), b: num(m.boxes.length) }) : t('bk.home.inPlacesOnly', { n: num(m.places.length) })))}
       ${tile(money(mo.net), t('bk.home.profit', { month: monthName(mo.from.slice(0, 7)) }), esc(t('bk.home.profitSub', { sales: num(mo.sales), each: num(partner ? partner.amount : 0) })), mo.net >= 0 ? 'good' : 'bad')}
       ${third}
+      ${h.cheques && (h.cheques.countIn || h.cheques.countOut) ? tile(t('bk.home.chequesN', { n: num(h.cheques.n) }), t('bk.home.chequesDue'), esc(t('bk.home.chequesSub', { i: num(h.cheques.in), o: num(h.cheques.out) })), h.cheques.n ? 'warn' : '') : ''}
     </div>`;
     const places = m.places.map((p) => tile(money(p.balance), tr(p.name), '')).join('') + m.boxes.map((b) => `<div class="na-num box${b.almostOut ? ' warn' : ''}"><span class="na-tag blue">${esc(t('bk.home.box'))}</span>${b.almostOut ? ` <span class="na-tag amber">${esc(t('bk.box.almostOut'))}</span>` : ''}<b>${money(b.balance)}</b><span>${esc(b.name || '')}</span>${b.waitingN ? `<small>${esc(t('bk.home.boxWaiting', { v: num(b.waiting), n: num(b.waitingN) }))}</small>` : ''}</div>`).join('');
     const where = `<div class="na-card"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.home.where'))}</h2><span class="muted small">${esc(t('bk.home.whereSub'))}</span></div>
@@ -252,6 +253,8 @@ window.AdminBooks = (() => {
       ? `<div class="na-row" data-bk-wait="${esc(w.id)}"><span class="ac-ico amber" aria-hidden="true">✋</span><div><b>${esc(t('bk.wait.request', { name: w.name, v: money(w.amount) }))}</b><small>${esc(t('bk.wait.requestSub', { text: w.text, limit: num(w.limit), left: num(w.left) }))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-box-go="${esc(w.boxId)}">${esc(t('bk.wait.decide'))}</button></div></div>`
       : w.kind === 'boxReview'
       ? `<div class="na-row"><span class="ac-ico amber" aria-hidden="true">🧾</span><div><b>${esc(t('bk.wait.review', { n: num(w.n), v: money(w.amount) }))}</b><small>${esc(w.per.map((x) => `${x.name} ${num(x.n)}`).join(ar() ? '، ' : ' · '))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-box-go="${esc((w.per[0] || {}).boxId || '')}">${esc(t('bk.wait.reviewGo'))}</button></div></div>`
+      : w.kind === 'cheque'
+      ? `<div class="na-row"><span class="ac-ico ${w.dir === 'in' ? 'blue' : 'green'}" aria-hidden="true">🏦</span><div><b>${esc(t(w.dir === 'in' ? 'bk.wait.chequeIn' : 'bk.wait.chequeOut', { name: w.name, v: money(w.amount), d: longDay(w.dueDate) }))}</b><small>${esc([w.days < 0 ? t('bk.cq.late', { n: num(-w.days) }) : w.days === 0 ? t('bk.cq.today') : t(w.days === 1 ? 'bk.cq.tomorrow' : w.days === 2 ? 'bk.cq.in2' : 'bk.cq.inDays', { n: num(w.days) }), w.dir === 'in' ? t(w.status === 'held' ? 'bk.wait.chequeHeld' : 'bk.wait.chequeDeposited') : w.bank != null ? t(w.bank >= w.amount ? 'bk.cq.bankOk' : 'bk.cq.bankShort', { v: money(w.bank) }) : ''].filter(Boolean).join(ar() ? '، ' : ' · '))}</small></div><div class="na-acts"><button class="btn btn-sm" type="button" data-bk-cheque-go="${esc(w.id)}">${esc(t(w.dir === 'in' && w.status === 'held' ? 'bk.cq.do.deposited' : 'bk.wait.open'))}</button></div></div>`
       : w.kind === 'monthly' ? (w.status === 'due'
       ? `<div class="na-row" data-bk-wait="${esc(w.id)}"><span class="ac-ico amber" aria-hidden="true">↻</span><div><b>${esc(t('bk.wait.monthlyDue', { name: tr(w.name), month: monthName(w.month), v: money(w.amount) }))}</b><small>${esc(t(w.rough ? 'bk.wait.monthlyRough' : 'bk.wait.monthlySub', { day: shortDay(w.day) }))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-confirm="${esc(w.id)}">${esc(t('bk.wait.confirm'))}</button>${can('books.setup') ? `<button class="btn btn-sm" type="button" data-bk-skip="${esc(w.id)}">${esc(t('bk.wait.skip'))}</button>` : ''}</div></div>`
       : `<div class="na-row"><span class="ac-ico" aria-hidden="true">↻</span><div><b>${esc(t('bk.wait.monthlySoon', { name: tr(w.name), month: monthName(w.month), v: money(w.amount), day: shortDay(w.day) }))}</b><small>${esc(t('bk.wait.monthlySoonSub'))}</small></div><div class="na-acts"></div></div>`) : '')).join('');
@@ -268,6 +271,7 @@ window.AdminBooks = (() => {
     const cards = [
       ['boxes', '🧰', 'bk.card.boxes', 'bk.card.boxesSub', t('bk.card.boxesEm', { n: num((h.counts || {}).boxes || 0), w: num((h.counts || {}).boxesWaiting || 0) })],
       ['receipts', '🧾', 'bk.card.receipts', 'bk.card.receiptsSub', t('bk.card.receiptsEm', { month: monthName(mo.from.slice(0, 7)), i: num(((h.counts || {}).receipts || {}).in || 0), o: num(((h.counts || {}).receipts || {}).out || 0) })],
+      ['cheques', '🏦', 'bk.card.cheques', 'bk.card.chequesSub', t('bk.card.chequesEm', { i: num((h.cheques || {}).countIn || 0), o: num((h.cheques || {}).countOut || 0) })],
       ['reports', '📊', 'bk.card.reports', 'bk.card.reportsSub', h.balanced ? t('bk.card.balanced') : t('bk.card.notBalanced')],
       ...(can('books.setup') ? [['setup', '⚙️', 'bk.card.setup', 'bk.card.setupSub', null]] : []),
     ].map(([v, ico, k, sub, em]) => `<button type="button" class="bk-card" data-books-go="${v}"><b><span aria-hidden="true">${ico}</span> ${esc(t(k))}</b><span>${esc(t(sub))}</span><em>${em ? esc(em) : mgmtTag()}</em></button>`).join('')
@@ -657,6 +661,8 @@ window.AdminBooks = (() => {
       if (!root) return;
       const go = e.target.closest('[data-books-go]');
       if (go) return void open(go.dataset.booksGo);
+      const cg = e.target.closest('[data-bk-cheque-go]');
+      if (cg) { S.chequeId = cg.dataset.bkChequeGo; return void open('cheques'); }
       const bg = e.target.closest('[data-bk-box-go]');
       if (bg) { S.boxId = bg.dataset.bkBoxGo || null; return void open('boxes'); }
       if (PARTS[S.view] && PARTS[S.view].click && (await PARTS[S.view].click(e, kit))) return;

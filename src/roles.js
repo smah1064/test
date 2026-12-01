@@ -329,6 +329,10 @@ const ROUTES = {
   'POST /api/admin/books/box-expenses/:id/approve': { perm: 'boxes.review', limit: '1kb', label: L('Approved a box expense', 'اعتمد مصروف صندوق') },
   'POST /api/admin/books/box-expenses/:id/reject': { perm: 'boxes.review', limit: '1kb', label: L('Rejected a box expense', 'رفض مصروف صندوق') },
   'POST /api/admin/books/box-expenses/:id/decide': { perm: 'boxes.review', limit: '1kb', label: L('Decided a box expense over the limit', 'قرّر مصروف صندوق فوق الحد') },
+  // acct: stage 3, cheques: Finance records them and moves them through their statuses (Management's answer C).
+  'GET /api/admin/books/cheques': { perm: 'books.view' },
+  'POST /api/admin/books/cheques': { perm: 'books.edit', approve: true, limit: '2kb', label: L('Recorded a cheque', 'سجّل شيك') },
+  'POST /api/admin/books/cheques/:id/status': { perm: 'books.edit', limit: '1kb', label: L('A cheque\'s status', 'حالة شيك') },
   'GET /api/admin/books/mybox': { perm: null },
   'POST /api/admin/books/mybox/expenses': { perm: null, limit: '2kb', label: L('Expense from my box', 'مصروف من صندوقي') },
 };

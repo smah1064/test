@@ -141,9 +141,9 @@ test('always balanced with boxes and manual receipts: a generated shop stays bal
   assert.ok(Math.abs(t.get('1450').after - waiting) < 0.01, '1450 = what waits for review');
   assert.deepStrictEqual(linesOf(b, 'mr-mr1'), ['1101:1800/0', '4500:0/1800']);
   assert.deepStrictEqual(linesOf(b, 'mr-mr2'), ['1350:300/0', '1102:0/300']);
-  // The places still equal the cash book plus the boxes' money moves and manual receipts.
+  // The places still equal the cash book (which lists the boxes' money and the receipts by hand).
   const book = finance.placeBalances(db, finance.cashMoves(db, START));
-  const extra = { cash: -10000 - 500 + 1800, bank: -3000 - 6000 - 300 };
+  const extra = {}; // (the cash book lists the boxes' money and the receipts by hand too: equal at once)
   for (const p of book) {
     const want = (p.id === 'cash' ? 50000 : 0) + p.balance + (extra[p.id] || 0);
     assert.ok(Math.abs(t.get(ledger.placeCode(db, p.id)).after - want) < 0.02, `${p.id}: ${t.get(ledger.placeCode(db, p.id)).after} = ${want}`);

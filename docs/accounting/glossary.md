@@ -43,6 +43,15 @@ chart. The screens put the plain word first and the technical one after it when 
 | إيصال صرف نقدية | Cash paid | A numbered receipt «ص-» for money out. |
 | إيصال بإيدك | Receipt by hand | A receipt written by hand for money no other screen records. |
 | شيك | Cheque | Received or paid, with its due date and status (stage 3). |
+| ميعاد الصرف | Due date | The day a cheque may be cashed. |
+| بتاريخ مؤجل | Post-dated | A cheque whose due date is later than today. |
+| في إيدنا | In our hands | A cheque received, not yet taken to the bank. |
+| اتودع | Deposited | Taken to the bank, waiting to clear. |
+| اتصرف | Cleared / cashed | The money moved: into our bank (received) or out of it (paid). |
+| مرتجع | Bounced | The bank refused it: the money is owed again. |
+| شيكات تحت التحصيل | Cheques to collect | Cheques received and not cleared (account 1200). |
+| شيكات تحت الدفع | Cheques to pay | Cheques we wrote and not cashed (account 2200). |
+| التنبيه / رسالة الصبح | Reminder / morning message | Three days before a cheque's date: on «مستني منك» and in Management's morning message. |
 | سلفة | Advance | Money given to a staff member ahead of their salary, taken back later (stage 4). |
 | قسيمة المرتب | Payslip | A person's pay for a month, with what was added and taken off (stage 4). |
 | إهلاك | Depreciation | A machine's cost spread over its life, a part each month (stage 5). |
