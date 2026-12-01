@@ -14,7 +14,7 @@ async function shop(env = {}, opts = {}) {
   for (const [k, v] of Object.entries(env)) { was[k] = process.env[k]; if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-applinks-'));
   if (opts.config) fs.writeFileSync(path.join(dataDir, 'app-config.json'), JSON.stringify(opts.config));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, previewStart: Boolean(opts.private) });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, previewStart: Boolean(opts.private) });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   return {

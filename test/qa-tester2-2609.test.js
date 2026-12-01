@@ -13,7 +13,7 @@ const OPEN = { max: 1e6, ms: 1000 };
 const servers = [];
 async function start(limits) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa2609-'));
-  const app = createApp({ dataDir: dir, adminPassword: 'secret', limits: { designs: [OPEN], designsAll: [OPEN], views: [OPEN], ...limits }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret', limits: { designs: [OPEN], designsAll: [OPEN], views: [OPEN], ...limits }, cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   servers.push({ server, dir });
   return `http://127.0.0.1:${server.address().port}`;

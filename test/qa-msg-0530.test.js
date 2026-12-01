@@ -148,7 +148,7 @@ test('invoice: the customer\'s name and city are isolated, not given their own d
 
 test('EPS without %%EndComments is drawn at full size, like one with it', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa-msg-'));
-  const app = createApp({ dataDir, adminPassword: 'pw', cleanupEvery: 0, requireApproval: false, limits: { artwork: [{ max: 1e6, ms: 1000 }] } });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'pw', cleanupEvery: 0, requireApproval: false, limits: { artwork: [{ max: 1e6, ms: 1000 }] } });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const sharp = require('sharp');

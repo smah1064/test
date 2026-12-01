@@ -473,7 +473,7 @@
                 ${pic ? `<img src="${esc(pic)}" alt="">` : '<span></span>'}
                 <div>
                   <h3>${POD.num(i + 1)}. ${esc(tr(item.productName))}${gift ? ` ${PODGifts.tagHtml()}` : ''}</h3>
-                  <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : esc((item.sides || []).map((s) => tr(s.name)).join(' + '))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
+                  <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : esc(POD.sidesText(item.sides))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
                   ${breakdown ? PODAftercare.qtyHtml(item) : ''}
                   <div class="status-label st-${esc(status)}" style="margin-top:10px"${again ? ' data-item-again' : ''}>${esc(again ? PODHelp.againText(again) : POD.tMade(label, null, item))}</div>
                   ${delivered || o.cancelled ? '' : proofStateHtml(item)}
@@ -493,17 +493,16 @@
             ${shippingLines(o)}
             <div class="line total"><span>${esc(t('checkout.total'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
             ${o.delivery && dueDay(o) && !delivered && !o.cancelled ? `<p class="dlv-expected">🚚 ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
-            ${money$ && o.payment && o.payment.method === 'cod' && o.payment.status !== 'paid' && !delivered && !o.cancelled ? `<div class="pay-box"><strong>${esc(POD.tCod('order.payCod', { amount: money(o.total) }))}</strong><span>${esc(POD.tCod('checkout.codText'))}</span></div>` : ''}
             <p class="muted small" style="margin-bottom:0;overflow-wrap:anywhere">${deliverTo}</p>
           </div>
-          ${POD.payment.prepayOnly && !team && !o.cancelled ? guaranteeHtml(o) : ''}
+          ${!team && !o.cancelled ? guaranteeHtml(o) : ''}
           ${!team && (o.accountOffer || offerDone) ? '<div id="acct-offer-slot"></div>' : ''}
           ${shopWa() && !team ? `<div class="order-wa"><p>${esc(t('order.waText'))}</p><a class="btn btn-whatsapp" id="order-wa" target="_blank" rel="noopener" href="${esc(whatsappLink(o))}">${esc(t('order.waButton'))}</a></div>` : ''}`;
         placeOffer(o);
         helpAfterRender();
       }
 
-      // ---------- The money-back guarantee (paying in advance only: src/payment-wording.js; owner's decision, 26 Nov) ----------
+      // ---------- The money-back guarantee (owner's decision, 26 Nov) ----------
       // How to use it: a photo and the order number on WhatsApp or by email, within 7 days of delivery.
       function guaranteeHtml(o) {
         return `<div class="card guar-card">
@@ -1066,7 +1065,7 @@
             ? await POD.api('/api/orders/' + encodeURIComponent(orderId) + '/team', { headers: { 'x-team-view': team } })
             : await POD.api('/api/orders/' + encodeURIComponent(orderId), { headers: POD.orderHeaders(key) });
           error = null;
-          // Cash on delivery or paid in advance: the page's payment wording (src/payment-wording.js).
+          // The ways to pay (paid in advance only): whether the transfer details are saved.
           if (order.shop) POD.payment.set(order.shop.payment);
           if (!team && order.key && order.key !== key) key = order.key;
           // The link in the address bar carries the key (copied from there, it still opens the order).

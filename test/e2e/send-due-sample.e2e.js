@@ -11,7 +11,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, pickHouse } = require('./helpers');
 
 let srv;
 let browser;
@@ -66,8 +66,10 @@ test('the send form asks for the agreed day and offers «محتاج عينة»; 
     await page.click('[data-tab="queue"]');
     await page.waitForSelector(`[data-job-row="${item}"] [data-send-toggle]`);
     await page.click(`[data-job-row="${item}"] [data-send-toggle]`);
-    await page.waitForSelector(`#na-panel [data-send-house="${item}"]`);
-    assert.strictEqual(await page.locator(`#na-panel [data-send-house="${item}"]`).inputValue(), house.id);
+    // (None picked by itself, #143: the team picks.)
+    await page.waitForSelector(`#na-panel [data-send-card="${house.id}"]`);
+    assert.strictEqual(await page.locator(`#na-panel [data-send-house="${item}"]:checked`).count(), 0);
+    await pickHouse(page, item, house.id);
     // No day yet: the button waits, and says why.
     const go = page.locator(`#na-panel [data-send-go="${item}"]`);
     assert.ok(await go.isDisabled());

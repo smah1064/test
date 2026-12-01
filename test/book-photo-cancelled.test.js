@@ -22,7 +22,7 @@ let base;
 let token;
 test.before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-book-cancel-'));
-  app = createApp({ dataDir: dir, adminPassword: 'secret', limits: { designs: [OPEN], designsAll: [OPEN], bookSaves: [OPEN], orders: [OPEN] }, cleanupEvery: 0 });
+  app = createApp({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret', limits: { designs: [OPEN], designsAll: [OPEN], bookSaves: [OPEN], orders: [OPEN] }, cleanupEvery: 0 });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   token = (await (await send('POST', '/api/admin/login', { password: 'secret' })).json()).token;

@@ -21,7 +21,9 @@ const OPEN_LIMITS = Object.fromEntries(['designs', 'designsAll', 'orders', 'shar
 /** An outer app: the Marketing routes, then the shop. `options`: more createApp options. */
 function buildApp(options = {}) {
   const dataDir = options.dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'pod-mk-'));
-  const inner = createApp({ dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options, dataDir });
+  // (As test/e2e/helpers.js: an order placed through the server without a way to pay arrives paid; paying in advance
+  // is the only way, so the test shop gets where to pay below.)
+  const inner = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options, dataDir });
   // (Once src/app.js mounts the routes itself, the shop is used as it is.)
   if (inner.locals.marketing) return { app: inner, inner, store: inner.locals.store, dataDir, marketing: inner.locals.marketing };
   return { ...wrap(inner, dataDir), dataDir };
@@ -101,6 +103,10 @@ async function startServer(options = {}) {
   const b = buildApp(options);
   const server = await new Promise((resolve) => { const s = b.app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
+  if (!options.noPayDetails) {
+    const { token } = await (await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) })).json();
+    await fetch(`${base}/api/admin/pay-settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wallet: '01012345678', instapay: 'shop@instapay', holdHours: 48 }) });
+  }
   return {
     ...b,
     base,

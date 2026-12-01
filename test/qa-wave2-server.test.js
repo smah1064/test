@@ -21,7 +21,7 @@ let dataDir;
 let owner;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa-wave2-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await (await post('/api/admin/login', { password: 'secret-owner-pass' })).json()).token;
@@ -133,7 +133,7 @@ test('booklet PDFs: a daily budget for the whole shop, so the disk can\'t be fil
   const mb = one.length / 1048576;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-pdfbudget-'));
   // Room for two of these PDFs a day.
-  const app = createApp({ dataDir: dir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, limits: { pdfPagesMB: mb * 2.5 } });
+  const app = createApp({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, limits: { pdfPagesMB: mb * 2.5 } });
   const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   try {
     const url = `http://127.0.0.1:${srv.address().port}/api/artwork/pages`;

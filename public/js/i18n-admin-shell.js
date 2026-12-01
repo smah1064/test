@@ -180,6 +180,7 @@ Object.assign(window.POD_STRINGS, {
   'job.customer': ['Customer and address', 'العميل والعنوان'],
   'job.enlarge': ['Enlarge', 'كبّر'],
   'job.enlargeAria': ['Open the picture large', 'كبّر الصورة'],
+  'job.browse': ['Browse all {n} pages', 'اتصفح الـ {n} صفحة'],
   // A picture opened large.
   'zoom.bigger': ['Tap the picture to make it bigger', 'دوس على الصورة عشان تكبّرها أكتر'],
   'zoom.fit': ['Tap again to fit', 'دوس تاني عشان ترجع'],

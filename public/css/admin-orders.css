@@ -35,6 +35,17 @@
 .na-shot .cap { position: absolute; inset-inline-end: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(23, 26, 33, .74); color: #fff; font-size: 13px; font-weight: 600; }
 .na-shot .cap svg { width: 15px; height: 15px; }
 .na-shot button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.na-pages { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; }
+.na-pages button { border: 0; padding: 0; background: #f1f3f6; border-radius: 8px; overflow: hidden; cursor: zoom-in; display: block; position: relative; }
+.na-pages button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.na-pages-cover img { width: 100%; height: 300px; object-fit: contain; display: block; }
+.na-pages-cover .cap { position: absolute; inset-inline-end: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(23, 26, 33, .74); color: #fff; font-size: 13px; font-weight: 600; }
+.na-pages-cover .cap svg { width: 15px; height: 15px; }
+.na-pages-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; max-height: 300px; overflow-y: auto; padding: 2px; }
+.na-pages-grid img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; display: block; background: #fff; }
+details.pages-files { margin-top: 10px; border: 1px solid #e3e6ec; border-radius: 10px; padding: 8px 12px; }
+details.pages-files > summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 4px 0; }
+.na-pages-grid span { display: block; font-size: 12px; font-weight: 700; color: #4a5160; padding: 2px 0; text-align: center; }
 .na-panel dl.spec { margin: 0; display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 8px 12px; font-size: 14.5px; }
 .na-panel dl.spec dt { color: var(--ink-2); font-size: 13.5px; padding-top: 1px; }
 .na-panel dl.spec dd { margin: 0; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
@@ -242,6 +253,8 @@ body.na #tab-orders .mini-items img { width: 44px; height: 44px; border-radius: 
   .na-panel .na-actions { padding-inline: 12px; }
   .na-panel .na-actions .btn { flex: 1 1 0; white-space: normal; line-height: 1.3; padding-inline: 8px; }
   .na-job-top.one { grid-template-columns: minmax(0, 1fr); }
+  .na-pages { grid-template-columns: minmax(0, 1fr); }
+  .na-pages-grid { grid-auto-flow: column; grid-auto-columns: 64px; grid-template-columns: none; max-height: none; overflow-x: auto; overflow-y: hidden; }
   .na-shot img, .na-job-top.one .na-shot img { height: 300px; object-fit: contain; }
   .na-panel dl.spec, .na-job-top.one dl.spec { grid-template-columns: 92px minmax(0, 1fr); gap: 8px 12px; }
   .na-job-top.one dl.spec dt { margin-top: 0; }
@@ -365,3 +378,57 @@ dialog.plan-dlg .plan-ed-table .plan-ed-row > :first-child { position: sticky; i
 dialog.plan-dlg .plan-ed-table .plan-ed-row input { width: 4.8em; max-width: none; }
 /* #140: the product codes on the job card. */
 .na-job-sku { margin: 8px 0 0; font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+
+/* «مين يطبع كل منتج»: several printers / workshops per product (#143, the approved pictures). */
+#house-map .pr-lead { background: #f3f4f7; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.8; margin: 0 0 12px; }
+#house-map .pr-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+#house-map .pr-q { flex: 1 1 220px; min-height: 44px; }
+#house-map .pr-c { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+#house-map .pr-bulk .btn, #house-map .pr-bulk .link-btn, #house-map .pr-form .btn, #house-map .pr-form select { min-height: 44px; }
+#house-map .pr-warn-chip { background: #fff4d6; border-color: #f0d58a; color: #8a5a00; }
+#house-map .pr-warn-chip.on { background: #8a5a00; color: #fff; border-color: #8a5a00; }
+#house-map .pr-bulk { background: #fff8e6; border: 1px solid #f3d9a4; border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+#house-map .pr-list { background: #fff; border: 1px solid var(--line, #e3e6ec); border-radius: 14px; }
+#house-map .pr-row { display: grid; grid-template-columns: auto 56px minmax(150px, 210px) 1fr; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid #f0f1f4; }
+#house-map .pr-row:first-child { border-top: 0; }
+#house-map .pr-row.sel { background: #fbfcff; }
+#house-map .pr-c input { width: 18px; height: 18px; }
+#house-map .pr-pic { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: #eef1f6; display: block; }
+#house-map .pr-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#house-map .pr-n a { color: inherit; text-decoration: none; }
+#house-map .pr-n a:hover b { text-decoration: underline; }
+#house-map .pr-n small { display: block; color: #6b7280; font-size: 12.5px; }
+#house-map .pr-n small a { color: #2563eb; }
+#house-map .pr-l { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#house-map .pr-p { display: inline-flex; align-items: center; border: 1px solid #d5d9e1; border-radius: 12px; background: #fff; }
+#house-map .pr-p-main { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; font: inherit; font-size: 13.5px; padding: 6px 4px 6px 10px; padding-inline: 10px 4px; cursor: pointer; color: inherit; min-height: 44px; }
+#house-map .pr-p-main[disabled] { cursor: default; }
+#house-map .pr-k { background: #eef1f6; border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 600; }
+#house-map .pr-x { border: 0; background: none; color: #9aa0ab; padding: 6px 12px; min-height: 44px; min-width: 44px; cursor: pointer; font: inherit; }
+#house-map .pr-x:hover { color: #b42318; }
+#house-map .pr-add { border: 1px dashed #b9bfcb; background: none; border-radius: 12px; padding: 6px 10px; font: inherit; font-size: 13px; color: #4a5160; min-height: 44px; cursor: pointer; }
+#house-map .pr-warn { background: #fde2e1; color: #b42318; border-radius: 10px; padding: 5px 10px; font-size: 13px; font-weight: 600; }
+#house-map .pr-form { grid-column: 1 / -1; border: 1px solid #d5d9e1; border-radius: 14px; padding: 12px 14px; background: #fff; box-shadow: 0 8px 24px rgba(16, 24, 40, .08); margin: 4px 0 6px; max-width: 520px; }
+#house-map .pr-bulk + .pr-form { margin: 0 0 10px; }
+#house-map .pr-form h4 { margin: 0 0 6px; }
+#house-map .pr-lbl { display: block; font-weight: 700; font-size: 13px; margin: 8px 0 4px; }
+#house-map .pr-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 700px) {
+  #house-map .pr-row { grid-template-columns: auto 48px 1fr; }
+  #house-map .pr-pic { width: 48px; height: 48px; }
+  #house-map .pr-l { grid-column: 1 / -1; }
+}
+
+/* The send panel's comparison (#143): the product's printers / workshops for this kind of work, side by side. */
+.send-panel .sc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 6px 0 4px; }
+.send-panel .sc { display: flex; gap: 8px; border: 1.5px solid #d5d9e1; border-radius: 14px; padding: 10px 12px; cursor: pointer; background: #fff; }
+.send-panel .sc:has(input:checked) { border-color: #171a21; box-shadow: 0 0 0 2px #171a21 inset; }
+.send-panel .sc input[type=radio] { width: 18px; height: 18px; margin-top: 3px; flex: none; }
+.send-panel .sc-h { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.send-panel .sc-g { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.send-panel .sc-g small { display: block; color: #6b7280; font-size: 12px; }
+.send-panel .sc-g b { font-size: 15px; }
+.send-panel .sc-g i { display: block; font-style: normal; color: #9aa0ab; font-size: 11.5px; }
+.send-panel .sc-t { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: #eceef3; color: #4a5160; }
+.send-panel .sc-t.g { background: #e6f4ea; color: #1e6b34; }
+.send-panel .sc-t.a { background: #fff4d6; color: #8a5a00; }

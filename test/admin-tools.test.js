@@ -81,7 +81,10 @@ test('the page: the screens\' parts, their script, wording and styles are in pla
   assert.match(html, /<form class="na-card tl-form-card" id="house-form" hidden novalidate>/);
   assert.doesNotMatch(html, /houses\.addHelp|houses\.mapHelp|admin\.filmTitle/);
   // The job's send form asks where the product goes (its own choice or its group's), not the per-product list.
-  assert.match(js, /\(housesData\.effective \|\| \{\}\)\[item\.productId\]/);
+  // (#143, Management 1 Dec: none picked by itself; the send form compares the product's own printers / workshops.)
+  assert.doesNotMatch(js, /\(housesData\.effective \|\| \{\}\)\[item\.productId\]/);
+  assert.match(js, /\/api\/admin\/items\/\$\{encodeURIComponent\(item\.id\)\}\/printers/);
+  assert.ok(html.indexOf('/js/admin-printers.js') > 0 && html.indexOf('/js/admin-printers.js') < html.indexOf('/js/admin.js"'), 'the products\' printers screen loaded before the dashboard');
   assert.doesNotMatch(js, /housesData\.productHouses\[item\.productId\]/);
   // Every change on the houses screen that can be put back offers it; deleting asks in the page.
   assert.match(js, /AdminCoupons\.ask\(\{ title: t\('tl\.h\.delTitle'/);

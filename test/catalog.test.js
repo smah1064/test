@@ -20,7 +20,7 @@ let dataDir;
 let owner;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-catalog-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await (await post('/api/admin/login', { password: 'secret-owner-pass' })).json()).token;
@@ -571,7 +571,7 @@ test('archived products leave Accounts → Prices, the coupon and printing-house
   const cp = await admin('/api/admin/coupons', 'POST', { code: 'PENCIL10', type: 'percent', value: 10, products: ['pencilcase'] });
   assert.strictEqual(cp.status, 201, await cp.clone().text());
   const house = await (await admin('/api/admin/houses', 'POST', { name: 'Bag House', email: 'bags@house.example', prefer: 'email' })).json();
-  assert.strictEqual((await admin('/api/admin/product-houses', 'PUT', { productId: 'lunchbag', houseId: house.id })).status, 200);
+  assert.strictEqual((await admin('/api/admin/product-printers/lunchbag', 'PUT', { printers: [{ houseId: house.id }] })).status, 200);
   for (const id of ['deskmat', 'pencilcase', 'lunchbag']) assert.strictEqual((await put(`/api/admin/catalog/${id}`, { status: 'removed' })).status, 200);
 
   const pricing = await (await admin('/api/admin/pricing')).json();
@@ -591,7 +591,7 @@ test('archived products leave Accounts → Prices, the coupon and printing-house
   assert.ok(!houses.products.some((p) => p.id === 'pencilcase'));
   assert.strictEqual(houses.products.find((p) => p.id === 'lunchbag').archived, true, 'kept while a house is set for it');
   // The house no longer set: it leaves that list too.
-  await admin('/api/admin/product-houses', 'PUT', { productId: 'lunchbag', houseId: null });
+  await admin('/api/admin/product-printers/lunchbag', 'PUT', { printers: [] });
   assert.ok(!(await (await admin('/api/admin/houses')).json()).products.some((p) => p.id === 'lunchbag'));
   // The Products screen keeps them all (its Archived filter).
   const cat = await (await admin('/api/admin/catalog')).json();

@@ -35,7 +35,7 @@ const as = (token, lang) => ({ Authorization: `Bearer ${token}`, ...(lang ? { 'x
 const teamLogin = (username) => ({ username, password: `${username}-long-password-1` });
 const login = async (body) => (await call('/api/admin/login', 'POST', body)).json.token;
 async function start({ team = false } = {}) {
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], problems: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], problems: [OPEN] }, cleanupEvery: 0, requireApproval: false });
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = await login({ password: 'secret-owner-pass' });

@@ -274,7 +274,7 @@ test('the marks are well formed: a known kind, the name part inside the text onc
 test('the marks reach the shop: /api/library and /api/library/:id keep them', async () => {
   const { createApp } = require('../src/app');
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-ownname-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0 });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0 });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   try {

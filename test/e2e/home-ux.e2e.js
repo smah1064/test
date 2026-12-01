@@ -1,10 +1,9 @@
 'use strict';
 
-// The home page, owner's OK on the mock-ups (27 Nov), on phones (Pixel 7 and 360px), in Arabic and English, with the
-// launch switch off (today: cash on delivery) and on (paying in advance only, src/payment-wording.js):
-//   1. The four points under the banner: today's four (and the lower "why order here" box) exactly as before while
-//      off; from launch: pay in advance (the ways to pay), the 7-day guarantee (a link to its page), the real delivery
-//      days and the proof, the lower box not shown, and nothing promises cash on delivery.
+// The home page, owner's OK on the mock-ups (27 Nov), on phones (Pixel 7 and 360px), in Arabic and English (paying in
+// advance is the only way since 1 Dec 2026):
+//   1. The four points under the banner: pay in advance (the ways to pay), the 7-day guarantee (a link to its page),
+//      the real delivery days and the proof; no lower "why order here" box, and nothing promises cash on delivery.
 //   2. The categories above "All products": one row that is swiped, a fade at its end edge until the end is reached,
 //      the chosen one in view, and the heading names the chosen category (computers: the chips wrap, as before).
 //   3. Product cards: the size or pack on its own small grey line under the price, its words unchanged.
@@ -25,7 +24,8 @@ let on;
 let browser;
 let devices;
 test.before(async () => {
-  [off, on] = await Promise.all([startServer(), startServer({ prepayOnly: true })]);
+  // (Two shops, alike since 1 Dec 2026: paying in advance is the only way.)
+  [off, on] = await Promise.all([startServer(), startServer()]);
   const pw = loadPlaywright();
   devices = pw.devices;
   browser = await pw.chromium.launch();
@@ -77,45 +77,32 @@ const readStrip = () => {
     prepayList: lists.length === 1 && lists[0].classList.contains('hm-trust-prepay'),
     points: lists.flatMap((ul) => [...ul.querySelectorAll('li')].filter(shown).map((li) => [li.querySelector('strong').textContent, li.querySelector('small').textContent])),
     links: [...document.querySelectorAll('.hm-trust a')].filter(shown).map((a) => { const r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), h: r.height, text: a.textContent.trim() }; }),
-    benefits: shown(document.querySelector('.hm-benefits')),
-    // (Today's four in today's words, as the strings say.)
-    today: ['delivery', 'proof', 'one', 'pay'].map((k) => [POD.t(`hm.trust.${k}T`), POD.t(`hm.trust.${k}S`)]),
-    hidden: [...document.querySelectorAll('.hm-trust-prepay, .hm-trust-prepay [data-prepay-only]')].every((el) => el.hidden && !el.textContent.trim()),
+    benefits: Boolean(document.querySelector('.hm-benefits')),
     guarLinks: [...document.querySelectorAll('a[href]')].filter((a) => /\/guarantee/.test(a.getAttribute('href'))).length,
   };
 };
 
 const LAUNCH = {
-  ar: [['ادفع مقدّمًا', 'كارت، فودافون كاش، إنستاباي'], ['ضمان ٧ أيام', 'نعملهالك تاني أو ترجعلك فلوسك'], ['توصيل خلال يومين', 'بالسريع، أو ٥ أيام للعادي'], ['هتشوف البروفة', 'قبل ما نطبع']],
-  en: [['Pay in advance', 'Card, Vodafone Cash or InstaPay'], ['7-day guarantee', 'Made again or your money back'], ['Delivery in 2 days', 'Express, or 5 days standard'], ['You see the proof', 'before we print']],
-};
-const TODAY = {
-  ar: [['توصيل لكل محافظات مصر', 'وسريع خلال يومين عمل'], ['بتشوف البروفة', 'قبل ما نطبع'], ['من قطعة واحدة', 'لحد آلاف'], ['دفع آمن', 'والسعر واضح من الأول']],
-  en: [['Delivery all over Egypt', 'Express in 2 business days'], ['You see the proof', 'before we print'], ['From one piece', 'to thousands'], ['Safe payment', 'and a clear price up front']],
+  ar: [['ادفع مقدّمًا', 'فودافون كاش أو إنستاباي'], ['ضمان ٧ أيام', 'نعملهالك تاني أو ترجعلك فلوسك'], ['توصيل خلال يومين', 'بالسريع، أو ٥ أيام للعادي'], ['هتشوف البروفة', 'قبل ما نطبع']],
+  en: [['Pay in advance', 'Vodafone Cash or InstaPay'], ['7-day guarantee', 'Made again or your money back'], ['Delivery in 2 days', 'Express, or 5 days standard'], ['You see the proof', 'before we print']],
 };
 const norm = (pairs) => pairs.map((p) => p.map((s) => s.replace(/\s+/g, ' ')));
 
-test('1. the points under the banner: today\'s while off; pay in advance, the guarantee, the real days and the proof while on', { timeout: 240000 }, async () => {
+test('1. the points under the banner: pay in advance (the only way since 1 Dec 2026), the guarantee, the real days and the proof', { timeout: 240000 }, async () => {
   // (The launch wording names the shop's settings: 2 days express, 5 standard.)
   assert.deepStrictEqual(DELIVERY_DAYS, { standard: 5, express: 2 }, 'the delivery days the words below expect');
   for (const [devName, dev] of PHONES()) {
     for (const lang of ['ar', 'en']) {
-      for (const [mode, srv] of [['off', off], ['on', on]]) {
-        const where = `${mode} ${lang} ${devName}`;
+      {
+        const srv = on;
+        const where = `${lang} ${devName}`;
         const ctx = await context(lang, dev);
         try {
           const page = await home(ctx, srv);
           const s = await page.evaluate(readStrip);
           assert.strictEqual(s.lists, 1, `${where}: one row of points`);
           assert.strictEqual(s.points.length, 4, `${where}: four points`);
-          if (mode === 'off') {
-            assert.deepStrictEqual(norm(s.points), TODAY[lang], `${where}: today's four, word for word`);
-            assert.deepStrictEqual(s.points, s.today, `${where}: today's strings`);
-            assert.ok(!s.prepayList && s.hidden, `${where}: the launch points hidden and empty`);
-            assert.strictEqual(s.guarLinks, 0, `${where}: nothing links to the guarantee`);
-            assert.ok(s.benefits, `${where}: the lower box as today`);
-            assert.ok(/الدفع عند الاستلام|Cash on delivery/.test(await page.locator('.hm-benefits').innerText()), `${where}: the lower box's words as today`);
-          } else {
+          {
             assert.ok(s.prepayList, `${where}: the launch points`);
             assert.deepStrictEqual(norm(s.points), LAUNCH[lang], `${where}: the launch words`);
             assert.deepStrictEqual(s.links.map((l) => l.href), ['/guarantee'], `${where}: the guarantee point links to its page`);
@@ -144,8 +131,6 @@ test('1. the points under the banner: today\'s while off; pay in advance, the gu
       }
     }
   }
-  // /guarantee only while on.
-  assert.strictEqual((await fetch(`${off.base}/guarantee`)).status, 404);
   assert.strictEqual((await fetch(`${on.base}/guarantee`)).status, 200);
 });
 
@@ -277,8 +262,7 @@ test('3, 5, 6a. cards: the size on its own grey line; five rows, "How it works" 
           assert.ok(m.howAfterStrip, `${where}: "How it works" right after the points, before the picture tiles`);
           assert.ok(m.howH < 450, `${where}: the three steps compact (${m.howH}px; 536 to 603 before)`);
           assert.ok(m.stepText >= 13, `${where}: the steps readable (${m.stepText}px)`);
-          if (mode === 'on') assert.strictEqual(codOn(m.step3), null, `${where}: step 3 in the prepay words: ${m.step3}`);
-          else assert.ok(codOn(m.step3), `${where}: step 3 as today`);
+          assert.strictEqual(codOn(m.step3), null, `${where}: step 3 in the words of paying in advance: ${m.step3}`);
           // 6a. "See all": four pills, at least 44 px tall.
           assert.strictEqual(m.more.length, 4, `${where}: "See all" next to four rows`);
           for (const a of m.more) {

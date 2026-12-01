@@ -219,7 +219,7 @@ test('after the 7 days: only "Talk to us" (phone and computer, Arabic and Englis
   const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
   saved.shipment = { ...saved.shipment, shippedAt: ago(9), deliveredAt: ago(8) };
   fs.writeFileSync(file, JSON.stringify(db));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0 });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0 });
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   try {

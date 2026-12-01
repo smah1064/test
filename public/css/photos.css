@@ -8,7 +8,7 @@
 .ph-lead { font-size: 16px; line-height: 1.7; margin: 0 0 8px; max-width: 56ch; }
 .ph-from { margin: 0; }
 .ph-from .amount { font-size: 20px; font-weight: 800; }
-/* Delivery terms: the express pill as before, then shipping and cash on delivery. */
+/* Delivery terms: the express pill as before, then shipping and paying in advance. */
 .ph-terms { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 .ph-terms li:first-child { justify-self: start; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); font-weight: 600; margin-bottom: 2px; }
 .ph-hero-art { position: relative; height: 190px; max-width: 300px; width: 100%; justify-self: center; }

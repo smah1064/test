@@ -16,7 +16,7 @@ const LIMITS = { views: [OPEN] };
 const servers = [];
 async function start(opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-views-'));
-  const app = createApp({ dataDir: dir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0, requireApproval: false, ...opts });
+  const app = createApp({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0, requireApproval: false, ...opts });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   servers.push({ server, dir });
   return { base: `http://127.0.0.1:${server.address().port}`, dir, app };

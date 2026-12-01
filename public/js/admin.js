@@ -170,7 +170,7 @@
           <img src="${esc(it.sides[0].previewUrl)}" alt="" ${zoomAttr(it)}>
           <div class="tl-txt">
             <div class="tl-l1"><b>${esc(tr(it.productName))}</b>${pill(it.status)}${expressPill(it)}${samplePill(it)}${giftPill(it)}${piecesPill(it)}${it.filmBatch ? `<span class="na-tag green">${esc(t('admin.onFilm', { id: it.filmBatch.id }))}</span>` : ''}</div>
-            <small>${esc([it.orderNumber, t('admin.spec.itemOf', { i: it.position, n: it.of }), ...colourSizeText(it), it.sides.map((sd) => `${tr(sd.name)} ${t('admin.cmSize', { w: POD.num(sd.widthIn * 2.54), h: POD.num(sd.heightIn * 2.54) })}`).join(' + ')].join(SEP()))}</small>
+            <small>${esc([it.orderNumber, t('admin.spec.itemOf', { i: it.position, n: it.of }), ...colourSizeText(it), (it.sides.length > 4 ? POD.sidesText(it.sides) : it.sides.map((sd) => `${tr(sd.name)} ${t('admin.cmSize', { w: POD.num(sd.widthIn * 2.54), h: POD.num(sd.heightIn * 2.54) })}`).join(' + '))].join(SEP()))}</small>
             ${hasQty(it) ? qtySummary(it) : ''}
           </div>
         </label>`).join('')}</div>`
@@ -575,7 +575,7 @@
     if (typeof r.emailReady === 'boolean') emailReady = r.emailReady;
     setAccess(r, r.shown || r.name);
     sessionAt = Date.now();
-    // Cash on delivery or paid in advance: the orders' payment lines (src/payment-wording.js).
+    // The ways to pay (paid in advance only): whether the transfer details are saved.
     if (r.payment) POD.payment.set(r.payment);
     $('weak-pw').hidden = !(role === 'owner' && r.weakPassword);
   }
@@ -819,7 +819,7 @@
         ${brief ? '' : `<dt>${esc(t('admin.spec.order'))}</dt><dd>${esc(item.orderNumber)}${SEP()}${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</dd>
         <dt>${esc(t('admin.spec.product'))}</dt><dd>${esc(tr(item.productName))}</dd>`}
         ${hasQty(item) ? `<dt>${esc(t('adminQty.title'))}</dt><dd class="qty-dd">${qtyTable(item)}</dd>` : `<dt>${esc(t('admin.spec.colourSize'))}</dt><dd>${esc(tr(item.color.name))} <span class="dot" style="display:inline-block;vertical-align:middle;background:${esc(item.color.hex)}"></span>${SEP()}${esc(tr(item.size.label))}</dd>`}
-        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : item.sides.map((s) => `<dt>${esc(t('admin.spec.print', { side: tr(s.name) }))}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
+        ${item.kind === 'blank' ? `<dt>${esc(t('admin.plainQty'))}</dt><dd><strong class="qty-pieces">${esc(piecesText(plainCount(item)))}</strong></dd>` : item.kind === 'photoset' ? `<dt>${esc(t('fmt.photos-zip'))}</dt><dd>${esc(listed(t('admin.photoFiles', { n: counted('admin.photos', (item.photos || []).length), prints: counted('admin.prints', (item.photos || []).reduce((n, p) => n + p.copies, 0)) })))}${SEP()}${esc(t('admin.photoSpec'))}${item.sides[0] && item.sides[0].dpi && item.sides[0].dpi < 150 ? `<div class="small" style="color:var(--warn);margin-top:4px">⚠ ${esc(t('admin.photoLowRes'))}</div>` : ''}</dd>` : printGroups(item).map(({ label, s }) => `<dt>${esc(label)}</dt><dd>${item.printedSheets ? `<strong>${esc(tr(item.printedSheets))}</strong><div class="muted small">${esc(t('admin.artArea'))}: ` : ''}<bdi dir="ltr">${cm(s.widthIn)} × ${cm(s.heightIn)} cm (${s.widthIn} × ${s.heightIn} in)</bdi>${item.printedSheets ? '</div>' : ''}${s.bleedIn ? ` <bdi>${esc(t('admin.bleed', { mm: String(Math.round(s.bleedIn * 25.4)) /* in 0-9 like the sizes and pixels beside it (QA 25 Nov: ٣ next to 20.3 and 300) */ }))}</bdi>` : ''}${SEP()}<bdi dir="ltr">${s.widthPx} × ${s.heightPx} px · ${s.dpi} DPI · sRGB</bdi>${s.offsetCm ? `<div class="placement-note">📍 ${esc(t('admin.placement', { v: placementText(s.offsetCm) }))}</div>` : ''}</dd>`).join('')}
         ${item.emb ? `<dt>${esc(t('admin.emb'))}</dt><dd>${embFacts(item)}</dd>` : ''}
         ${item.merge ? `<dt>${esc(t('admin.mergeCopies'))}</dt><dd><strong>${esc(t('admin.mergeSpec', { n: POD.num(item.merge.count), cols: item.merge.columns.join(', ') }))}</strong></dd>` : ''}
         ${item.pattern ? `<dt>${esc(t('admin.pattern'))}</dt><dd><strong>${esc(t('admin.patternSpec', { tile: item.pattern.tileCm, repeat: t('pat.' + item.pattern.repeat), w: item.pattern.fabricCm[0], h: item.pattern.fabricCm[1] }))}</strong></dd>` : ''}
@@ -830,7 +830,7 @@
     : (item.sides || []).some((sd) => sd.fan)
       // (A tapered cup: the fan instruction instead of the flat one, not under it. QA 28 Nov.)
       ? `<strong style="color:var(--warn)">${esc(`${hasStr('method.' + item.process) ? t('method.' + item.process) : String(item.process).toUpperCase()}. ${t('process.fan')}`)}</strong>`
-      : esc(t(item.kind === 'photoset' ? 'process.photo' : item.kind === 'book' ? 'process.book' : 'process.' + item.process))}
+      : esc(t(item.kind === 'photoset' ? 'process.photo' : item.kind === 'book' ? 'process.book' : item.paged ? 'process.booklet' : 'process.' + item.process))}
           ${processesOf(item).includes('dtg') && anyDark(item) ? `<div class="small" style="color:var(--warn);margin-top:4px">${esc(t('admin.darkHint'))}</div>` : ''}
           ${item.filmBatch ? `<div><span class="pill printed">${esc(t('admin.onFilm', { id: item.filmBatch.id }))}</span></div>` : ''}
         </dd>` : ''}
@@ -838,6 +838,20 @@
         ${item.kind === 'gangsheet' && item.sides[0] ? `<dt>${esc(t('admin.spec.print', { side: tr(item.sides[0].name) }))}</dt><dd>${esc(listed(t('admin.sheetInfo', { w: POD.num(item.sides[0].widthIn * 2.54), l: POD.num(Math.round(item.sides[0].heightIn * 2.54)), n: POD.num(item.pieces || 0), dpi: item.sides[0].dpi || '?' })))}</dd>` : ''}
         ${brief ? '' : `${customerFacts(c)}${payLines(item)}`}
       </dl>`;
+  }
+  /**
+   * The print lines of the specs: one per side; a booklet's or a calendar's pages with the same size, pixels and
+   * placement are one line («طباعة كل الصفحات (٣٢)»), not 32 lines alike (Management, 1 Dec 2026).
+   */
+  function printGroups(item) {
+    const one = (s) => ({ label: t('admin.spec.print', { side: tr(s.name) }), s });
+    const sides = item.sides || [];
+    if (sides.length <= 4) return sides.map(one);
+    const key = (s) => [s.widthIn, s.heightIn, s.bleedIn, s.widthPx, s.heightPx, s.dpi, JSON.stringify(s.offsetCm || null)].join('|');
+    const groups = new Map();
+    for (const s of sides) { const k = key(s); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+    return [...groups.values()].map((list) => (list.length === 1 ? one(list[0])
+      : { label: list.length === sides.length ? t('admin.spec.printAll', { n: POD.num(list.length) }) : list.length <= 3 ? t('admin.spec.print', { side: list.map((s) => tr(s.name)).join(POD.lang === 'ar' ? '، ' : ', ') }) : t('admin.spec.printSome', { n: POD.num(list.length) }), s: list[0] }));
   }
   /** The customer's address, phone and email (in the job card: folded under «العميل والعنوان»). */
   function customerFacts(c) {
@@ -854,9 +868,9 @@
     const p = item.payment;
     let html = '';
     if (p && p.status === 'paid') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd><span class="pill pay-paid">${esc(t('admin.paidPill'))}</span>${total ? ` ${esc(t('admin.paidNothing', { amount: total }))}` : ''}</dd>`;
-    else if (p && p.method === 'cod') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(total ? t('admin.collect', { amount: total }) : t('ship.cod'))}</dd>`;
     // (Paid in advance, not paid yet: the way and what is waited for. QA #24.)
-    else if (p && p.method) html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(t('pay.waitingLine', { way: PAY_WAY(p.method), amount: total }))}</dd>`;
+    // (Orders from before 1 Dec 2026, paid on delivery, have no line: no way to wait for.)
+    else if (p && ['transfer', 'wallet', 'instapay', 'online'].includes(p.method)) html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(t('pay.waitingLine', { way: PAY_WAY(p.method), amount: total }))}</dd>`;
     // (A free-delivery coupon says what it did, not "-EGP 0". QA #19.)
     if (item.coupon) html += `<dt>${esc(t('coupon.discount'))}</dt><dd><bdi dir="ltr">${esc(item.coupon.code)}</bdi>${item.coupon.freeShipping ? `${SEP()}${esc(t('coupon.freeDelivery', { amount: AdminRoles.isAmount(item.coupon.shippingWaived) ? money(item.coupon.shippingWaived) : '' }).replace(/ \(\)$/, ''))}` : AdminRoles.isAmount(item.coupon.discount) && item.coupon.discount > 0 ? `${SEP()}-${esc(money(item.coupon.discount))}` : ''}</dd>`;
     return html;
@@ -935,7 +949,7 @@
       <div class="print-files-block">
         <div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(t('admin.bookletFiles', { n: POD.num(item.sides.length) }))}</div>
         <div class="print-files">
-          ${['booklet-imposed', 'booklet-pdf', ...(item.pdfSource ? ['source-pdf'] : [])].map((f, k) => `<button class="btn btn-sm ${k === 0 ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${k === 0 ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
+          ${['booklet-pdf', 'booklet-imposed', ...(item.pdfSource ? ['source-pdf'] : [])].map((f, k) => `<button class="btn btn-sm ${k === 0 ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${k === 0 ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
         </div>
       </div>` : '';
     // A folded item (card, brochure, folder): the whole piece as one flat sheet with fold marks, shown with the first side.
@@ -956,15 +970,21 @@
         </div>
       </div>` : '';
     // (One file is "recommended" on a card: a folded sheet's or a lantern's pack, said above. Two were: QA #99, L-4.)
-    const only = item.foldSheet || (item.workshopPack && item.sides[0] === s);
-    return packBlock + mergeBlock + bookletBlock + foldBlock + `
+    const only = item.foldSheet || (item.workshopPack && item.sides[0] === s) || item.paged;
+    // A booklet's pages one by one: folded under one line, the whole booklet's files above are the ones to use
+    // (Management, 1 Dec 2026: 32 pages showed 160 buttons and 32 «موصى به»).
+    const sides = item.sides || [];
+    const fold = item.paged && sides.length > 4;
+    const open = fold && sides[0] === s ? `<details class="pages-files"><summary>${esc(t('admin.pageFiles', { n: POD.num(sides.length) }))}</summary>` : '';
+    const close = fold && sides[sides.length - 1] === s ? '</details>' : '';
+    return packBlock + mergeBlock + bookletBlock + foldBlock + open + `
       <div class="print-files-block">
         <div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(item.calendar ? t('admin.calendarFiles') : t('admin.files', { side: tr(s.name) }))}</div>
         <div class="print-files">
           ${formats.filter((f) => !s.fan || /^fan-/.test(f)).map((f) => `<button class="btn btn-sm ${f === rec && !only ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${f === rec && !only ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
         </div>
         ${s.fan ? `<details class="small" style="margin-top:6px"><summary>${esc(t('admin.flatFiles'))}</summary><div class="print-files" style="margin-top:6px">${formats.filter((f) => !/^fan-/.test(f)).map((f) => `<button class="btn btn-sm" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}</button>`).join('')}</div></details>` : ''}
-      </div>`;
+      </div>${close}`;
   }
 
   // ---------- Sending items to printing houses ----------
@@ -1007,7 +1027,9 @@
     // A tapered cup: its fan files first (QA 28 Nov: the flat PDF went, which prints as a rectangle).
     if (item.sides.some((sd) => sd.fan)) return ['fan-pdf', 'fan-png', 'fan-mirror', 'preview-pdf', 'pdf', 'png'];
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
-    if (item.paged) return ['booklet-imposed', 'booklet-pdf', ...(item.pdfSource ? ['source-pdf'] : []), 'preview-pdf'];
+    // Booklets: all pages in order first and recommended; the printer's machine arranges them for stapling itself
+    // (Management, 1 Dec 2026). The arranged file stays for a printer without that.
+    if (item.paged) return ['booklet-pdf', 'booklet-imposed', ...(item.pdfSource ? ['source-pdf'] : []), 'preview-pdf'];
     const more = procs.flatMap((p) => FORMATS_BY_METHOD[p] || ['png', 'pdf-marks', 'png-mirror', 'tiff']).concat(item.sides.some((sd) => sd.hasSvg) ? ['svg'] : []);
     const all = [...new Set(['pdf', 'preview-pdf', ...more, ...(item.pattern ? ['repeat'] : [])])];
     const sent = procs.includes('uv') ? uvFormats(item, all).filter((f) => !(item.mirrored && f === 'svg')) : all;
@@ -1018,7 +1040,8 @@
       .filter((f) => !(item.noCutLines && f === 'cut-svg'));
   }
   function sendDefaults(item, job = null) {
-    const houseId = (housesData && ((housesData.effective || {})[item.productId] || (housesData.houses[0] && housesData.houses[0].id))) || '';
+    // (None picked by itself: the team chooses from the comparison, #143. Sent again: the same place, below.)
+    const houseId = '';
     const house = findHouse(houseId);
     // Only files offered for this item (photo sets have no preview PDF).
     const offered = sendFormats(item, job);
@@ -1031,7 +1054,7 @@
     // the wrong way round on the transfer. Tester 1, 26 Nov.)
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
     const transfer = !item.kind && !item.merge && procs.length === 1 && ['sublimation', 'dtf'].includes(procs[0]) ? RECOMMENDED[procs[0]] : null;
-    const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-imposed'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...(item.uvWhite ? ['uv-white'] : [])];
+    const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-pdf'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...(item.uvWhite ? ['uv-white'] : [])];
     // (Sent again while it is at the same house: its agreed day and sample choice as they are. Else a sample when the
     // customer asked for one.)
     const trip = job ? job.house : item.house;
@@ -1052,6 +1075,51 @@
   function sendButton(item, big) {
     return `<button class="btn ${big ? 'btn-lg shrink' : 'btn-sm'}" data-send-toggle="${item.id}" type="button">📤 ${esc(t('houses.send'))}</button>`;
   }
+  /** The comparison of the printers / workshops that can make this job (#143), asked for once per open form. */
+  function loadCompare(item, job, key) {
+    const st = sendState[key];
+    st.cmp = null;
+    adminApi(`/api/admin/items/${encodeURIComponent(item.id)}/printers${job ? `?job=${encodeURIComponent(job.id)}` : ''}`)
+      .then((r) => { st.cmp = r; })
+      .catch(() => { st.cmp = { kinds: [], choices: [], others: [], failed: true }; })
+      .finally(() => { rerenderQueue(); if (panel.kind === 'job') drawPanel(); });
+  }
+  /**
+   * «لمين؟»: the product's printers / workshops that do this kind of work, side by side (price of this job from their
+   * list, our jobs there now, on time, last time), none ticked: the team picks (#143). With none set for the product,
+   * every printer / workshop, said so, with a way to set them.
+   */
+  function sendChoices(st, key) {
+    const cmp = st.cmp;
+    if (!cmp) return `<p class="muted small" data-send-cmp-loading>${esc(t('pr.s.loading'))}</p>`;
+    const kindName = (k) => { const n = ((housesData && housesData.kindNames) || {})[k]; return n ? (POD.lang === 'ar' ? n.ar : n.en) : String(k).toUpperCase(); };
+    const kind = cmp.kinds.map(kindName).join(' + ');
+    const own = cmp.choices.length > 0;
+    // (A place sent to before stays offered: sent again, it is that one.)
+    const list = own ? cmp.choices : housesData.houses.map((h) => ({ id: h.id, name: h.name, all: true }));
+    const priced = list.filter((c) => typeof c.price === 'number');
+    const low = priced.length > 1 ? Math.min(...priced.map((c) => c.price)) : null;
+    const card = (c) => {
+      const tags = [
+        low !== null && c.price === low ? `<span class="sc-t g">${esc(t('pr.s.cheapest'))}</span>` : '',
+        c.timed >= 3 && c.onTime !== null && c.onTime < 80 ? `<span class="sc-t a">${esc(t('pr.s.late'))}</span>` : '',
+        !c.all && !c.lastAt ? `<span class="sc-t">${esc(t('pr.s.new'))}</span>` : '',
+      ].join('');
+      const cell = (label, value, note = '') => `<div><small>${esc(label)}</small><b>${value}</b>${note ? `<i>${esc(note)}</i>` : ''}</div>`;
+      const facts = c.all ? '' : `<div class="sc-g">
+        ${'price' in c ? cell(t('pr.s.price'), c.price === null ? '—' : esc(POD.money(c.price)), c.price === null ? t('pr.s.noPrice') : c.unitPrice ? `${POD.num(c.pieces)} × ${POD.money(c.unitPrice)}` : '') : ''}
+        ${cell(t('pr.s.out'), esc(c.out ? t('pr.s.jobs', { n: POD.num(c.out) }) : t('pr.s.noJobs')))}
+        ${cell(t('pr.s.onTime'), c.onTime === null ? '—' : esc(`${POD.num(c.onTime)}٪`.replace('٪', POD.lang === 'ar' ? '٪' : '%')), c.timed ? t('pr.s.onTimeOf', { n: POD.num(c.timed) }) : '')}
+        ${cell(t('pr.s.last'), esc(c.lastAt ? day(String(c.lastAt).slice(0, 10)) : t('pr.s.never')))}
+      </div>`;
+      return `<label class="sc" data-send-card="${esc(c.id)}"><input type="radio" name="send-house-${esc(key)}" data-send-house="${esc(key)}" value="${esc(c.id)}"${st.houseId === c.id ? ' checked' : ''}>
+        <div class="sc-b"><div class="sc-h"><b>${esc(isolate(c.name))}</b>${tags}</div>${facts}</div></label>`;
+    };
+    return `<p class="muted small" style="margin:0 0 4px">${esc(own ? t('pr.s.whoHelp', { kind }) : t('pr.s.none', { kind }))}${own ? '' : ` <button type="button" class="tl-linkish" data-go-tab="houses">${esc(t('pr.s.setUp'))}</button>`}</p>
+      <div class="sc-list" role="radiogroup" aria-label="${esc(t('pr.s.who'))}">${list.map(card).join('')}</div>
+      ${cmp.others.length ? `<p class="muted small" data-send-others>${esc(t('pr.s.others', { kind, list: cmp.others.map((o) => `${isolate(o.name)} (${o.kinds.map(kindName).join('، ')})`).join('، ') }))}</p>` : ''}
+      ${own && !st.houseId ? `<p class="muted small" style="margin:2px 0 0">${esc(t('pr.s.equal'))}</p>` : ''}`;
+  }
   /** The send form, for the item as a whole or for one job of its work plan (a key of its own: item~job). */
   function sendPanel(item, job = null) {
     const key = sendKey(item, job);
@@ -1060,11 +1128,12 @@
       return `<div class="send-panel"><p class="muted small" style="margin:0 0 8px">${esc(t('houses.none'))}</p><button class="btn btn-sm" type="button" data-go-tab="houses">${esc(t('houses.goSetup'))}</button></div>`;
     }
     const st = (sendState[key] ||= sendDefaults(item, job));
-    if (!findHouse(st.houseId)) Object.assign(st, sendDefaults(item, job), { formats: st.formats });
+    // (A place deleted since it was picked: back to none picked. None picked yet is not that.)
+    if (st.houseId && !findHouse(st.houseId)) Object.assign(st, sendDefaults(item, job), { formats: st.formats, cmp: undefined });
     const house = findHouse(st.houseId);
-    const def = (housesData.effective || {})[item.productId];
+    if (st.cmp === undefined) loadCompare(item, job, key);
     const ch = (key, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${key}" value="${key}" data-send-channel="${key}" ${st.channel === key ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(key === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(key === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
-    const emailOff = st.channel === 'email' && !housesData.email;
+    const emailOff = Boolean(house) && st.channel === 'email' && !housesData.email;
     // (#123 2.3: email not set up and no WhatsApp number for this place: the way out is its number, not Hostinger.)
     const noWay = emailOff && !(house && house.whatsapp);
     // A job still to be made goes with the day agreed with the house (typed each time, never filled in by itself:
@@ -1075,10 +1144,8 @@
     const tooLate = Boolean(dueAsked && st.due && custDay && st.due > custDay);
     return `
       <div class="send-panel" data-send-panel="${key}">
+        <div class="field send-who"><label>${esc(t('pr.s.who'))}</label>${sendChoices(st, key)}</div>
         <div class="send-grid">
-          <div class="field"><label>${esc(t('houses.sendTo'))}</label>
-            <select data-send-house="${key}">${housesData.houses.map((h) => `<option value="${esc(h.id)}" ${h.id === st.houseId ? 'selected' : ''}>${esc(isolate(h.name))}${h.id === def ? `${esc(SEP())}${esc(t('houses.default'))}` : ''}</option>`).join('')}</select>
-          </div>
           <div class="field"><label>${esc(t('houses.via'))}</label><div class="chip-row">${ch('email', Boolean(house && house.email))}${ch('whatsapp', Boolean(house && house.whatsapp))}</div></div>
         </div>
         ${noWay ? `<p class="notice small" style="margin:0 0 10px" data-send-noway>${esc(t('houses.addWhatsApp'))} <button type="button" class="tl-linkish" data-go-tab="houses">${esc(t('houses.goHouses'))}</button></p>${access && access.owner ? `<p class="muted small" style="margin:0 0 10px">${esc(t('houses.emailOff'))}</p>` : ''}`
@@ -1096,7 +1163,7 @@
         ${tooLate ? `<p class="notice warn small" style="margin:0 0 8px" data-send-too-late>${esc(t('houses.afterCustomer', { date: day(custDay) }))}</p>` : ''}
         <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
           ${st.sent ? `<span class="pill ok" data-send-done>${esc(t('houses.sentDone'))}</span><button class="btn btn-sm" type="button" data-send-again="${key}">${esc(t('houses.sendAgain'))}</button>`
-            : `<button class="btn btn-primary shrink" type="button" data-send-go="${key}" ${st.busy || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : 'houses.sendNow'))}</button>`}
+            : `<button class="btn btn-primary shrink" type="button" data-send-go="${key}" ${st.busy || !house || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : house ? 'houses.sendNow' : 'pr.s.pickFirst'))}</button>`}
           <span class="small send-msg">${st.msg || ''}</span>
         </div>
       </div>`;
@@ -1228,6 +1295,8 @@
     $('house-form').hidden = !houseFormOpen;
     $('house-n').textContent = POD.num(d.houses.length);
     const prods = (n) => AdminTools.products(n, POD.lang, POD.num);
+    // (How many products each one makes: from the products' own lists, #143.)
+    v.uses = (id) => Object.values(d.printers || {}).filter((l) => l.some((x) => x.houseId === id)).length;
     $('house-list').innerHTML = d.houses.length
       ? `<div class="na-list">${d.houses.map((h) => `
         <div class="na-row tl-plain house-row" data-house="${esc(h.id)}">
@@ -1242,30 +1311,16 @@
           </div>` : ''}
         </div>`).join('')}</div>`
       : `<div class="na-empty"><b>${esc(t('tl.h.empty'))}</b>${edit ? `<span>${esc(t('tl.h.emptyHelp'))}</span>` : ''}</div>`;
-    // Who prints each group. (An archived product, "stop selling", is only listed while it is set apart.)
-    $('house-map-sec').hidden = !v.groups.length;
-    $('house-map-n').textContent = t('tl.h.mapCount', { n: POD.num(v.set), all: POD.num(v.total) });
-    const locked = d.houses.length && edit ? '' : 'disabled';
-    const opt = (id, picked, label) => `<option value="${esc(id)}"${picked ? ' selected' : ''}>${esc(label)}</option>`;
-    $('house-map').innerHTML = `<div class="na-list"><div class="tl-map-head"><span>${esc(t('tl.h.colGroup'))}</span><span>${esc(t('tl.h.colWho'))}</span></div>${v.groups.map((g) => {
-      const open = houseOpen.has(g.id);
-      const name = tr(g.name);
-      const same = g.house ? t('tl.h.same', { house: isolate(houseName(g.house)) }) : t('tl.h.sameUnset');
-      return `<div class="na-row tl-plain tl-group" data-house-group="${esc(g.id)}">
-          <div class="tl-txt">
-            <div class="tl-l1"><b>${esc(name)}</b>${g.exceptions ? `<span class="na-tag amber" data-house-exc>${esc(AdminTools.exceptions(g.exceptions, POD.lang, POD.num))}</span>` : ''}</div>
-            <small>${esc(prods(g.products.length))}${g.house ? '' : `${SEP()}${esc(t('tl.h.groupUnset'))}`}</small>
-          </div>
-          <div class="na-acts">
-            <select class="tl-sel" data-map-group="${esc(g.id)}" aria-label="${esc(t('tl.h.groupSel', { group: name }))}" ${locked}>${opt('', !g.house, t('houses.unset'))}${d.houses.map((h) => opt(h.id, g.house === h.id, isolate(h.name))).join('')}</select>
-            <button type="button" class="btn btn-sm" data-house-open="${esc(g.id)}" aria-expanded="${open}">${esc(t('tl.h.exceptions'))} ${open ? '▴' : '▾'}</button>
-          </div>
-        </div>${open ? `<div class="tl-map-in" data-house-in="${esc(g.id)}">
-          <p>${esc(g.house ? t('tl.h.openSet', { group: name, house: isolate(houseName(g.house)) }) : t('tl.h.openUnset'))}</p>
-          ${g.products.map((p) => `<label class="tl-map-p${p.exception ? ' exc' : ''}"><span>${esc(tr(p.name))}${p.archived ? ` <span class="na-tag" title="${esc(t('pm.arch.houseHelp'))}">${esc(t('pm.arch.tag'))}</span>` : ''}</span>
-            <select class="tl-sel" data-map-product="${esc(p.id)}" aria-label="${esc(t('tl.h.productSel', { product: tr(p.name) }))}" ${locked}>${opt('', !p.exception, same)}${d.houses.filter((h) => h.id !== g.house).map((h) => opt(h.id, p.own === h.id, isolate(h.name))).join('')}${g.house ? opt(AdminTools.NONE, p.own === AdminTools.NONE, t('tl.h.noHouse')) : ''}</select></label>`).join('')}
-        </div>` : ''}`;
-    }).join('')}</div>`;
+    // Who makes each product (#143, Management 1 Dec 2026): several printers / workshops per product, each with the
+    // kinds of work it does for it (admin-printers.js).
+    $('house-map-sec').hidden = false;
+    AdminPrinters.render($('house-map'), d, {
+      t, esc, tr, isolate, edit, api: adminApi, pending: sentForApproval,
+      // (A list changed: each printer's «بتطبع … منتج» above follows.)
+      changed: () => renderHouses(d),
+      // (The product's page in «المنتجات».)
+      openProduct: (id) => { if (window.AdminProducts && AdminProducts.preset) AdminProducts.preset({ id }); const b = document.querySelector('#na-nav [data-tab="products"]'); if (b) b.click(); },
+    });
   }
   function houseFormShow(h = null) {
     houseFormOpen = true;
@@ -1333,7 +1388,8 @@
     if (!h) return;
     if (ed) return houseFormShow(h);
     // (The dashboard's own question, not the browser's box: it names the house and how many products lose it.)
-    const n = AdminTools.view(housesData, houseTyped).uses(h.id);
+    // (From the products' own lists, #143.)
+    const n = Object.values(housesData.printers || {}).filter((l) => l.some((x) => x.houseId === h.id)).length;
     const text = n === 0 ? t('tl.h.delText0') : n === 1 ? t('tl.h.delText1') : t('tl.h.delText', { n: AdminTools.products(n, POD.lang, POD.num) });
     if ((await AdminCoupons.ask({ title: t('tl.h.delTitle', { name: isolate(h.name) }), text, ok: t('tl.h.delOk'), danger: true, cancel: t('houses.cancel') })) !== 'ok') return;
     try {
@@ -1694,7 +1750,7 @@
           <strong>${esc(tr(item.productName))}</strong> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}
           ${houseLine(item)}${planLine(item)}
           ${sampleNote(item)}
-          <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [item.sides.map((s) => tr(s.name)).join(' + ')])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
+          <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [POD.sidesText(item.sides)])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
           ${item.sends && item.sends.length && !item.house ? sendHistory(item) : ''}
         </div>
@@ -1759,7 +1815,7 @@
     };
     const keys = ['all', 'review', 'late', 'pay', 'print', 'printing', 'ship', 'waitItem'].filter((k) => k !== 'pay' || counts.pay || qFilter === 'pay');
     // Paying in advance with no transfer details saved: nobody can order; Management is told where to fix it (QA #30).
-    const noWay = POD.payment.prepayOnly && POD.payment.transfer === false && can('payments');
+    const noWay = POD.payment.transfer === false && can('payments');
     $('stats').innerHTML = (noWay ? `<p class="notice pay-noway" style="flex-basis:100%">${esc(t('dpay.noWay'))}</p>` : '') + keys.map((k) => {
       const on = qFilter === k;
       if (k === 'all') return `<button type="button" class="card stat stat-act stat-all${on ? ' on' : ''}" data-q-filter="all" aria-pressed="${on}"><span>${esc(t('q.all'))}</span></button>`;
@@ -2208,6 +2264,11 @@
     const title = tr(item.productName);
     const zoomIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>';
     const pics = shots.length ? `<div class="na-shot">${shots.map((x, k) => `<button type="button" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))}${shots.length > 1 ? ` (${esc(tr(x.name))})` : ''}"><img src="${esc(x.previewUrl)}" alt=""><span class="cap">${zoomIcon}${esc(t('job.enlarge'))}</span></button>`).join('')}</div>` : '';
+    // Many pages (a booklet, a calendar): the cover large and every page small with its number under it, each opening
+    // the large viewer at that page; one column each squeezed them into thin strips (Management, 1 Dec 2026).
+    const many = shots.length > 4;
+    const pages = many ? `<div class="na-pages"><button type="button" class="na-pages-cover" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="0" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))} (${esc(tr(shots[0].name))})"><img src="${esc(shots[0].previewUrl)}" alt=""><span class="cap">${zoomIcon}${esc(t('job.browse', { n: POD.num(shots.length) }))}</span></button>
+      <div class="na-pages-grid" role="list">${shots.map((x, k) => `<button type="button" role="listitem" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(tr(x.name))}"><img src="${esc(x.previewUrl)}" alt="" loading="lazy"><span>${esc(POD.num(k + 1))}</span></button>`).join('')}</div></div>` : '';
     const files = (item.sides || []).map((x) => printFiles(item, x)).join('') + previewFile(item);
     const c = item.customer || {};
     const sent = item.house || item.plan ? '' : sendHistory(item);
@@ -2223,7 +2284,7 @@
         ${houseLine(item)}${sampleNote(item)}
       </header>
       <div class="na-panel-body">
-        <section class="na-card na-job-top${shots.length === 1 ? ' one' : ''}">${pics}<div class="na-job-spec"><h3>${esc(t('job.spec'))}</h3>${spec(item, true)}${jobSkus(item)}</div></section>
+        <section class="na-card na-job-top${shots.length === 1 ? ' one' : ''}${many ? ' many' : ''}">${many ? pages : pics}<div class="na-job-spec"><h3>${esc(t('job.spec'))}</h3>${spec(item, true)}${jobSkus(item)}</div></section>
         ${importInfo(item) ? `<section class="na-card">${importInfo(item)}</section>` : ''}
         ${files.trim() ? `<section class="na-card na-job-files">${files}</section>` : ''}
         ${!item.plan && (sent || sendOpen.has(item.id)) ? `<section class="na-card na-job-send">${sent}${sendPanel(item)}</section>` : ''}
@@ -2375,13 +2436,15 @@
     const st = payState(o);
     const way = t('dpay.way');
     const due = Number(p.amount) || 0;
+    // (People without amounts (Operations) get the payment's state and way only: it read «اتدفع ٠ ج.م.». 1 Dec 2026.)
+    const hasAmt = AdminRoles.isAmount(p.amount);
     const got = sumReceived(p);
     const may = can('payments');
     const shots = (p.proofs || []).map((x) => `<button type="button" class="dpay-shot" data-proof="${id}" data-n="${x.n}" title="${esc(t('dpay.shot'))}"><img alt="" data-proof-src="/api/admin/orders/${id}/proofs/${x.n}"><span class="small">${esc(POD.date(x.at))}</span></button>`).join('');
     // (Management can take back a transfer recorded by mistake: QA #58.)
     const lines = (p.received || []).map((r, i) => `<li>${esc(money(r.amount))}${SEP()}${esc(t('dpay.confirmedBy', { who: whoName(r.name), date: POD.date(r.at) }))}${role === 'owner' ? ` <button class="link-btn small" type="button" data-dpay-unrecord="${id}" data-n="${i}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.unrecord'))}</button>` : ''}</li>`).join('');
     if (st === 'paid') {
-      return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(t('dpay.paid', { amount: money(due) }))}</b>
+      return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(hasAmt ? t('dpay.paid', { amount: money(due) }) : `${t('admin.paidPill')}${SEP()}${way}`)}</b>
         ${o.delivery && o.delivery.by ? `<p class="small">${esc(t('dpay.paidFrom', { date: day(o.delivery.by) }))}</p>` : ''}
         ${got > due + 0.004 ? `<p class="small">${esc(t('dpay.extraSaved', { extra: money(got - due) }))}</p>` : ''}
         <ul class="small dpay-lines">${lines}</ul>${shots ? `<div class="dpay-shots">${shots}</div>` : ''}</div>`;
@@ -2400,7 +2463,7 @@
       ${shots ? `<div class="dpay-shots">${shots}</div>${shotReads(o, may)}` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
       <dl class="spec small">
         <dt>${esc(t('dpay.payingBy'))}</dt><dd>${esc(way)}${SEP()}<bdi dir="ltr">${esc(p.payTo || '')}</bdi></dd>
-        <dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? `${SEP()}${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>
+        ${hasAmt ? `<dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? `${SEP()}${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>` : ''}
         ${p.dueAt ? `<dt>${esc(t('dpay.heldUntil'))}</dt><dd>${esc(POD.date(p.dueAt))}${leftTime(p.dueAt) ? ` (${esc(leftTime(p.dueAt))})` : ''}</dd>` : ''}
       </dl>
       ${lines ? `<ul class="small dpay-lines">${lines}</ul>` : ''}
@@ -2616,10 +2679,6 @@
           : `<button class="btn btn-sm ${isShipped(o) ? 'btn-primary' : ''}" data-ship-delivered="${id}" data-value="1">${esc(t('ship.markDelivered'))}</button>`}` : ''}
         <span class="ship-msg ${m ? (m.wait ? 'wait' : m.ok ? 'ok' : 'bad') : ''}" aria-live="polite">${m ? esc(m.text) : ''}</span>
       </div>
-      ${prepaid(o) ? '' : `<div class="ship-pay">
-        <strong>${esc(t('ship.payment'))}:</strong> <span>${esc(t('ship.cod'))}</span> ${payPill(o)}
-        ${can('payments') ? `<button class="btn btn-sm" data-pay="${id}" data-value="${isPaid(o) ? 'pending' : 'paid'}">${esc(t(isPaid(o) ? 'ship.markUnpaid' : 'ship.markPaid'))}</button>` : ''}
-      </div>`}
       ${orderExtras(o)}
     </div>`;
   }
@@ -3098,24 +3157,6 @@
         rerenderOrders();
       }
       return;
-    }
-    const pay = e.target.closest('[data-pay]');
-    if (pay) {
-      const id = pay.dataset.pay;
-      const o = orderById(id);
-      pay.disabled = true;
-      try {
-        const r = await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/payment`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: pay.dataset.value }),
-        });
-        if (o) o.payment = r.payment || { ...(o.payment || {}), status: pay.dataset.value };
-        shipMsg[id] = { text: t(pay.dataset.value === 'paid' ? 'ship.paidSaved' : 'ship.unpaidSaved'), ok: true };
-      } catch (err) {
-        shipMsg[id] = { text: err.message, ok: false, wait: sentForApproval(err) };
-      }
-      rerenderOrders();
     }
   });
   // ---------- Ready-made designs ----------

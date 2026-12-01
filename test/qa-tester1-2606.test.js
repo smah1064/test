@@ -25,7 +25,7 @@ const start = (a) => new Promise((resolve) => { const s = a.listen(0, () => reso
 const at = (s) => `http://127.0.0.1:${s.address().port}`;
 test.before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-t1-2606-'));
-  const opts = { dataDir: dir, adminPassword: 'secret', limits: LIMITS, cleanupEvery: 0, requireApproval: false };
+  const opts = { ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret', limits: LIMITS, cleanupEvery: 0, requireApproval: false };
   A = await start(createApp(opts));
   B = await start(createApp(opts));
   const code = `const { createApp } = require(${JSON.stringify(path.join(__dirname, '../src/app'))});

@@ -91,6 +91,8 @@ test('a campaign link: counted, remembered for the order, and the paid order cou
   await p.click('#place-order');
   await p.waitForURL(/\/order\?/, { timeout: 60000 });
   assert.deepStrictEqual(sent.source, { ch: 'instagram', camp: 'eid-mugs', paid: true });
+  // (Paying in advance is the only way: the order names its way, and the source goes with it.)
+  assert.strictEqual(sent.payWith, 'transfer');
   await settle(p);
   n = await numbers();
   assert.deepStrictEqual(n.funnel.slice(0, 5).map(([, v]) => v), [1, 0, 0, 1, 1], 'the cart and the checkout counted');

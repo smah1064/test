@@ -128,7 +128,7 @@ window.AdminCustomers = (() => {
       orders && cfg.canOrders() ? `<button class="btn btn-sm" type="button" data-cu-orders="${esc(c.id)}">${esc(t('cu.theirOrders'))}</button>` : '',
       // (Whenever credit can exist: paying in advance, or today's cash-or-transfer mode, where a transfer can leave
       // credit. Owner, 30 Nov 2026: #90 point 5.)
-      cfg.isOwner() && c.phone && P_.payment && (P_.payment.prepayOnly || P_.payment.choice) ? `<button class="btn btn-sm" type="button" data-cu-credit="${esc(c.id)}">${esc(t('cu.creditBtn'))}</button>` : '',
+      cfg.isOwner() && c.phone && P_.payment ? `<button class="btn btn-sm" type="button" data-cu-credit="${esc(c.id)}">${esc(t('cu.creditBtn'))}</button>` : '',
       cfg.can('customers.contact') ? `<button class="btn btn-sm" type="button" data-cu-reset="${esc(c.id)}">${esc(t('cu.resetBtn'))}</button>` : '',
     ].filter(Boolean).join('');
     return `<div class="na-row cu-row${acts ? '' : ' no-acts'}" data-cu-id="${esc(c.id)}">

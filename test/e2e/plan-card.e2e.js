@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, pickHouse } = require('./helpers');
 
 const SHOTS = process.env.PLAN_SHOTS || '';
 let srv;
@@ -119,7 +119,7 @@ test('split the quantity, add a step, send a box, check it, the next step opens,
     await page.waitForSelector('#na-panel .plan-send .send-panel');
     assert.match(await page.innerText('#na-panel .plan-send h4'), /إرسال المرحلة ١، دفعة أ/);
     const key = `${item}~s1:A`;
-    await page.selectOption(`#na-panel [data-send-house="${key}"]`, nour.id);
+    await pickHouse(page, key, nour.id);
     await page.fill(`#na-panel [data-send-due="${key}"]`, day(3));
     await page.locator(`#na-panel [data-send-due="${key}"]`).dispatchEvent('change');
     await page.click(`#na-panel [data-send-go="${key}"]`);

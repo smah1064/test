@@ -7,7 +7,7 @@
  *  - percent: a percentage off the items it applies to (optionally capped)
  *  - fixed:   an amount off those items (never more than they cost)
  *  - freeship: free shipping
- * Discounts are whole pounds (see discountOf), so cash on delivery never needs piastres.
+ * Discounts are whole pounds (see discountOf), so a transfer never needs piastres.
  * Conditions: active, start and end dates (Cairo days), minimum order (items
  * total), total number of uses, uses per customer (by mobile number), and
  * which products or categories it applies to (all when none chosen).
