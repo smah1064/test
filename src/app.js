@@ -242,7 +242,10 @@ function cleanOffset(product, side, sizeId, offset) {
   const clamp = (v, lo, hi) => Math.round(Math.min(Math.max(Number(v) || 0, Math.min(lo, 0)), Math.max(hi, 0)));
   const dx = clamp(offset.dx, z.x - a.x, z.x + z.w - a.w - a.x);
   const dy = clamp(offset.dy, z.y - a.y, z.y + z.h - a.h - a.y);
-  return dx || dy ? { dx, dy } : null;
+  // The half-centimetres the customer was shown («٢ سم شمال»), kept to be printed as said (#117); checked in offsetCm.
+  const half = (v) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 100 && Number.isInteger(v * 2) ? v : null);
+  const cm = offset.cm && typeof offset.cm === 'object' && half(offset.cm.x) !== null && half(offset.cm.y) !== null ? { x: offset.cm.x, y: offset.cm.y } : null;
+  return dx || dy ? { dx, dy, ...(cm ? { cm } : {}) } : null;
 }
 /** Embroidery: the stitch box moved from its standard spot, kept on the side's printable zone. */
 /**
@@ -283,7 +286,11 @@ function offsetCm(product, side, sizeId, o) {
   const perCm = printAreaFor(product, side.id, sizeId).w / (side.printWidthIn * 2.54);
   // (Halves away from zero, left the same as right, as the editor says it: #117.)
   const r = (v) => (Math.sign(v) * Math.round(Math.abs(v / perCm) * 2)) / 2 || 0;
-  return { x: r(o.dx), y: r(o.dy) };
+  const own = { x: r(o.dx), y: r(o.dy) };
+  // What the customer was shown wins when it is within half a centimetre of ours: the page and the server measure from
+  // slightly different numbers, and at a limit one said «٢ سم» while 2.5 cm was printed (#117, QA 1 Dec).
+  const shown = o.cm;
+  return shown && Math.abs(shown.x - own.x) <= 0.5 && Math.abs(shown.y - own.y) <= 0.5 ? { x: shown.x || 0, y: shown.y || 0 } : own;
 }
 
 // ---------- Places for a customer's details ----------

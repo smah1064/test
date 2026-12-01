@@ -1212,6 +1212,11 @@
     if (typeof hideFloatBar === 'function') hideFloatBar();
     return true;
   }
+  /** The print position in half centimetres, as the customer is told it and as it is printed (#117). */
+  const halfCm = (v) => (Math.sign(v) * Math.round(Math.abs(v) * 2)) / 2 || 0;
+  const placedCm = (id) => { const o = st.offsets[id]; const u = areaUnitsPerCm(id); return o ? { x: halfCm(o.dx / u), y: halfCm(o.dy / u) } : null; };
+  /** The offset sent with the design: the area's move, and the half centimetres said on screen. */
+  const offsetOut = (id) => (st.offsets[id] ? { ...st.offsets[id], cm: placedCm(id) } : null);
   function renderPlacement() {
     const box = $('place-field');
     if (!box) return;
@@ -1220,10 +1225,9 @@
     if (!z) return;
     const o = st.offsets[st.side] || { dx: 0, dy: 0 };
     const u = areaUnitsPerCm();
-    // (To the nearest half centimetre, left the same as right: «٢٫٥ سم شمال» as saved and printed, not «٢». #117.)
-    const half = (v) => (Math.sign(v) * Math.round(Math.abs(v) * 2)) / 2 || 0;
-    const x = half(o.dx / u);
-    const y = half(o.dy / u);
+    // (To the nearest half centimetre, left the same as right, and the same number is sent to be printed: #117.)
+    const x = halfCm(o.dx / u);
+    const y = halfCm(o.dy / u);
     const parts = [];
     if (y) parts.push(t(y > 0 ? 'area.lower' : 'area.higher', { n: POD.num(Math.abs(y)) }));
     if (x) parts.push(t(x > 0 ? 'area.right' : 'area.left', { n: POD.num(Math.abs(x)) }));
@@ -7637,7 +7641,7 @@
       for (const sd of sides) {
         await showSide(sd.id);
         // (Fabrics: the repeat style and tile size go with it, as with a design for the cart: QA 25 Nov.)
-        sidesPayload[sd.id] = { objects: await inlineImages(st.designs[sd.id]), ...(st.offsets[sd.id] ? { offset: st.offsets[sd.id] } : {}), ...(st.pattern ? { pattern: { repeat: st.pattern.repeat, tileCm: st.pattern.tileCm } } : {}), area: xywh(baseArea(sd.id)) };
+        sidesPayload[sd.id] = { objects: await inlineImages(st.designs[sd.id]), ...(st.offsets[sd.id] ? { offset: offsetOut(sd.id) } : {}), ...(st.pattern ? { pattern: { repeat: st.pattern.repeat, tileCm: st.pattern.tileCm } } : {}), area: xywh(baseArea(sd.id)) };
         previews[sd.id] = await toDataUrl(URL.createObjectURL(await exportPreview()));
       }
       await showSide(original);
@@ -8058,7 +8062,7 @@
           if (plate.lines && lines > plate.lines) stops.push(t('check.nameplateLines'));
         }
         clientChecks.push(...(await reportChecks(s.id, issues)));
-        sidesPayload[s.id] = { editor: { version: fabric.version, objects: await inlineImages(st.designs[s.id]), ...(st.offsets[s.id] ? { offset: st.offsets[s.id] } : {}), ...(st.pattern ? { pattern: { ...st.pattern } } : {}), area: xywh(baseArea(s.id)) } };
+        sidesPayload[s.id] = { editor: { version: fabric.version, objects: await inlineImages(st.designs[s.id]), ...(st.offsets[s.id] ? { offset: offsetOut(s.id) } : {}), ...(st.pattern ? { pattern: { ...st.pattern } } : {}), area: xywh(baseArea(s.id)) } };
         const withFields = useMerge && mergeSides.some((x) => x.id === s.id);
         if (withFields) {
           await printSources(); // (full-size artwork in the name-list prints too)

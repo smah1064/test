@@ -24,3 +24,14 @@ test('the offset in cm: halves away from zero, left the same as right, as the ed
   }
   assert.deepStrictEqual(offsetCm(product, side, sizeId, { dx: 0, dy: 0 }), { x: 0, y: 0 });
 });
+
+test('the half-centimetres the page showed are printed as shown, unless far from where the design really is', () => {
+  const product = getProduct('hoodie');
+  const side = product.sides.find((s) => s.id === 'front');
+  const sizeId = product.sizes[0].id;
+  const u = printAreaFor(product, side.id, sizeId).w / (side.printWidthIn * 2.54);
+  // 2.25 cm measured here, «٢ سم» on the page (its own numbers a hair under): the 2 shown is what is printed.
+  assert.deepStrictEqual(offsetCm(product, side, sizeId, { dx: -2.25 * u, dy: 0, cm: { x: -2, y: 0 } }), { x: -2, y: 0 });
+  // A number that doesn't match where the design is: the server's own measure.
+  assert.deepStrictEqual(offsetCm(product, side, sizeId, { dx: -2.25 * u, dy: 0, cm: { x: -9, y: 0 } }), { x: -2.5, y: 0 });
+});
