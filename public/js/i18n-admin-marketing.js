@@ -191,6 +191,16 @@ Object.assign(window.POD_STRINGS, {
   'mkt.none.customers': ['No paid orders yet.', 'لسه مفيش طلبات مدفوعة.'],
   'mkt.u.note': ['<b>Customer value is “approximate”</b> until we have at least 6 months of sales. <b>The Marketing role</b> sees sales and the average order, not profit or costs.', '<b>قيمة العميل «تقريبي»</b> لحد ما يبقى عندنا ٦ شهور بيع على الأقل. <b>دور التسويق</b> بيشوف المبيعات ومتوسط الطلب، ومش بيشوف المكسب ولا التكاليف.'],
 
+  'mkt.tile.wa': ['pressed the WhatsApp button', 'ضغطوا زرار الواتساب'],
+  'mkt.tile.waOrders': ['{n} of them ordered after', '{n} منهم طلبوا بعدها'],
+  'mkt.wa.title': ['WhatsApp button on the site’s pages', 'زرار الواتساب في صفحات الموقع'],
+  'mkt.wa.number': ['The number: from the site’s settings (SHOP_WHATSAPP)', 'الرقم: من إعدادات الموقع (SHOP_WHATSAPP)'],
+  'mkt.wa.noNumber': ['No WhatsApp number set (SHOP_WHATSAPP in Hostinger): the button does not show.', 'مفيش رقم واتساب متسجل (SHOP_WHATSAPP في Hostinger): الزرار مش بيظهر.'],
+  'mkt.wa.show': ['Show the button', 'اعرض الزرار'],
+  'mkt.wa.help': ['Presses are counted in “Visitors & sources”. It doesn’t show in the editor, the kids book, photo prints or the cart.', 'الضغطات بتتعد في «الزوار والمصادر». مش بيظهر في صفحة التصميم وكتاب الأطفال وطباعة الصور والسلة.'],
+  'mkt.wa.onDone': ['Saved: the WhatsApp button shows on the site.', 'اتحفظ: زرار الواتساب ظاهر في الموقع.'],
+  'mkt.wa.offDone': ['Saved: the WhatsApp button is hidden.', 'اتحفظ: زرار الواتساب اتشال من الموقع.'],
+
   // Tools
   'mkt.on': ['On', 'شغّال'],
   'mkt.off': ['Off', 'مقفول'],

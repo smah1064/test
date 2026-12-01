@@ -211,6 +211,7 @@ window.AdminMarketing = (() => {
       ${tile('perVisit', esc(num(T.perVisit)), t('mkt.tile.perVisit'))}
       ${tile('mobile', esc(pct(T.mobile)), t('mkt.tile.mobile'), T.visits ? note(t('mkt.tile.mobileNote', { d: pct(T.desktop), t: pct(T.tablet) })) : '')}
       ${tile('egypt', esc(pct(T.egypt)), t('mkt.tile.egypt'), countriesNote())}
+      ${tile('wa', esc(num(T.waClicks)), t('mkt.tile.wa'), T.waOrders ? note(t('mkt.tile.waOrders', { n: num(T.waOrders) })) : '')}
       ${tile('duration', esc(duration(T.avgDuration, num, ar())), t('mkt.tile.duration'))}
     </div>`;
   }
@@ -305,7 +306,13 @@ window.AdminMarketing = (() => {
       li(esc(t('mkt.role.money')), `<span class="st-red">✗ ${esc(t('mkt.role.no'))}</span>`),
       li(esc(t('mkt.role.phones')), `<span class="st-amber">${esc(t('mkt.role.agreed'))}</span>`),
     ].join(''));
-    return `<div class="mk-tools">${ga}</div><div class="st-two mk-tools-two">${consent}${role}</div>`;
+    // («كلّمنا واتساب», stage 2: on or off; the number is the site's own, SHOP_WHATSAPP in Hostinger.)
+    const waOn = s.wa !== false && s.waNumber;
+    const waBody = owner
+      ? `<label class="mk-switch-row"><input type="checkbox" data-mk-wa${s.wa !== false ? ' checked' : ''}${st.saving ? ' disabled' : ''}> <span>${esc(t('mkt.wa.show'))}</span></label>`
+      : '';
+    const waCard = `<div class="st-box mk-tool" data-mk-tool="wa"><h3>${esc(t('mkt.wa.title'))} ${stateTag(waOn)}</h3><div class="mk-input${s.waNumber ? '' : ' off'}">${esc(t(s.waNumber ? 'mkt.wa.number' : 'mkt.wa.noNumber'))}</div>${waBody}<p class="small muted">${esc(t('mkt.wa.help'))}</p>${owner ? '' : `<p class="small muted">${esc(t('mkt.mgmtOnly'))}</p>`}</div>`;
+    return `<div class="mk-tools">${ga}${waCard}</div><div class="st-two mk-tools-two">${consent}${role}</div>`;
   }
 
   function render() {
@@ -386,6 +393,20 @@ window.AdminMarketing = (() => {
       saveGa(form);
     });
     el.addEventListener('change', async (e) => {
+      const waBox = e.target.closest('[data-mk-wa]');
+      if (waBox) {
+        st.saving = true;
+        try {
+          st.settings = await H.api('/api/admin/marketing/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wa: waBox.checked }) });
+          if (H.toast) H.toast(t(waBox.checked ? 'mkt.wa.onDone' : 'mkt.wa.offDone'));
+        } catch (er) {
+          if (H.toast) H.toast(er.message || t('mkt.failed'), 'error');
+        } finally {
+          st.saving = false;
+          render();
+        }
+        return;
+      }
       const day = e.target.closest('[data-mk-day]');
       if (!day) return;
       st[day.dataset.mkDay] = /^\d{4}-\d{2}-\d{2}$/.test(day.value) ? day.value : '';

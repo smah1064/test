@@ -64,7 +64,7 @@ function ordersSums({ orders, from, to, dayOf, accounts = [] }) {
     const f = first.get(k);
     if (!f || d < f.day || (d === f.day && String(o.createdAt) < String(f.order.createdAt))) first.set(k, { day: d, order: o });
   }
-  const out = { ordered: 0, expired: 0, paidOrders: 0, sales: 0, avgOrder: 0, newCustomers: 0, channels: {}, campaigns: [] };
+  const out = { ordered: 0, expired: 0, paidOrders: 0, sales: 0, avgOrder: 0, newCustomers: 0, waOrders: 0, channels: {}, campaigns: [] };
   const ch = (c) => out.channels[c] || (out.channels[c] = { orders: 0, sales: 0, newCustomers: 0 });
   const camps = new Map();
   for (const o of orders) {
@@ -77,6 +77,8 @@ function ordersSums({ orders, from, to, dayOf, accounts = [] }) {
     const c = channelOf(o);
     out.paidOrders += 1;
     out.sales += s;
+    // (Pressed the WhatsApp button in the 30 days before ordering: «منهم طلبوا بعدها».)
+    if (o.source && o.source.wa) out.waOrders += 1;
     ch(c).orders += 1;
     ch(c).sales += s;
     const camp = o.source && o.source.campaign;
@@ -140,6 +142,7 @@ function overview(t, o) {
       egypt: cAll ? pct(countries.EG || 0, cAll) : null,
       paidOrders: o.paidOrders, bought: pct(o.paidOrders, t.uniques || 0), sales: o.sales, avgOrder: o.avgOrder,
       newCustomers: o.newCustomers, ordered: o.ordered, expired: o.expired,
+      waClicks: t.waUniques || 0, waOrders: o.waOrders || 0,
     },
     funnel: [
       ['visited', t.uniques || 0], ['product', (t.funnel || {}).product || 0], ['editor', (t.funnel || {}).editor || 0],

@@ -176,3 +176,5 @@
   #tab-marketing .st-tiles.mk-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #tab-marketing .st-two.mk-even { grid-template-columns: 1fr; }
 }
+#tab-marketing .mk-switch-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; cursor: pointer; min-height: 44px; }
+#tab-marketing .mk-switch-row input { width: 20px; height: 20px; }

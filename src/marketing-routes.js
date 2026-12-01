@@ -34,7 +34,7 @@ const { AnalyticsStore, cairoDay } = require('./analytics-store');
 
 /** The site's pages that are counted (the path as the visitor sees it, without .html). */
 const PAGES = new Set(['/', '/product', '/design', '/designs', '/editor', '/cart', '/account', '/order', '/photos', '/book', '/guarantee', '/privacy', '/rights', '/share', '/view', '/proof', '/404']);
-const EVENTS = new Set(['view', 'cart', 'checkout', 'search']);
+const EVENTS = new Set(['view', 'cart', 'checkout', 'search', 'wa']);
 /** The campaign words and click ids read from a landing page (anything else in its address is never sent or kept). */
 const PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'fbclid', 'gclid', 'gbraid', 'wbraid', 'ttclid'];
 const GA4_RE = /^G-[A-Z0-9]{4,16}$/;
@@ -98,8 +98,11 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
   const A = analytics || new AnalyticsStore({ dir: path.join(dataDir, 'analytics') });
   const settings = () => {
     const m = (store.db && store.db.marketing) || {};
-    return { ga4: GA4_RE.test(m.ga4 || '') ? m.ga4 : null, countPreview: m.countPreview === true };
+    // (The «كلّمنا واتساب» button: on unless Management turned it off, and only with the site's number, SHOP_WHATSAPP.)
+    return { ga4: GA4_RE.test(m.ga4 || '') ? m.ga4 : null, countPreview: m.countPreview === true, wa: m.wa !== false };
   };
+  /** The site's WhatsApp number (Hostinger's SHOP_WHATSAPP), digits only, or ''. */
+  const waNumber = () => String(process.env.SHOP_WHATSAPP || '').replace(/[^\d]/g, '');
   const previewOn = () => Boolean(store.db && store.db.preview && store.db.preview.on);
   const dayOf = (iso) => cairoDay(Date.parse(iso) || 0);
   const underLimit = ipLimiter();
@@ -157,7 +160,7 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     store.sync();
     res.set('Cache-Control', 'no-cache');
     const s = settings();
-    res.json({ ga4: s.ga4 });
+    res.json({ ga4: s.ga4, wa: s.wa && waNumber() ? waNumber() : null });
   });
 
   // ---------- The dashboard ----------
@@ -265,11 +268,14 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     }
     return res.type('text/csv; charset=utf-8').send(marketing.channelsCsv(viewOf(from, to), lang));
   });
-  app.get('/api/admin/marketing/settings', guard, (req, res) => {
-    store.sync();
+  const settingsOut = () => {
     const s = settings();
     const m = (store.db && store.db.marketing) || {};
-    res.json({ ga4: m.ga4 || '', ga4On: Boolean(s.ga4), countPreview: s.countPreview });
+    return { ga4: m.ga4 || '', ga4On: Boolean(s.ga4), countPreview: s.countPreview, wa: s.wa, waNumber: Boolean(waNumber()) };
+  };
+  app.get('/api/admin/marketing/settings', guard, (req, res) => {
+    store.sync();
+    res.json(settingsOut());
   });
   app.put('/api/admin/marketing/settings', guard, express.json({ limit: '1kb' }), (req, res) => {
     const b = req.body || {};
@@ -280,10 +286,14 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
       next.ga4 = id;
     }
     if ('countPreview' in b) next.countPreview = b.countPreview === true;
+    if ('wa' in b) next.wa = b.wa === true;
     store.mutate((db) => { db.marketing = { ...(db.marketing || {}), ...next }; });
-    res.locals.summary = { en: `Marketing tools: Google Analytics ${next.ga4 ? 'on' : next.ga4 === '' ? 'off' : 'unchanged'}`, ar: `أدوات التسويق: جوجل أناليتكس ${next.ga4 ? 'شغّال' : next.ga4 === '' ? 'مقفول' : 'زي ما هو'}` };
-    const s = settings();
-    res.json({ ga4: (store.db.marketing || {}).ga4 || '', ga4On: Boolean(s.ga4), countPreview: s.countPreview });
+    const said = [];
+    if ('ga4' in next) said.push(next.ga4 ? ['Google Analytics on', 'جوجل أناليتكس شغّال'] : ['Google Analytics off', 'جوجل أناليتكس مقفول']);
+    if ('wa' in next) said.push(next.wa ? ['WhatsApp button on', 'زرار الواتساب شغّال'] : ['WhatsApp button off', 'زرار الواتساب مقفول']);
+    if ('countPreview' in next) said.push(next.countPreview ? ['preview visits counted', 'زيارات المعاينة بتتعد'] : ['preview visits not counted', 'زيارات المعاينة مش بتتعد']);
+    res.locals.summary = { en: `Marketing tools: ${said.map((x) => x[0]).join(', ') || 'no change'}`, ar: `أدوات التسويق: ${said.map((x) => x[1]).join('، ') || 'من غير تغيير'}` };
+    res.json(settingsOut());
   });
 
   return {

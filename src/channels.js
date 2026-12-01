@@ -133,7 +133,7 @@ function cleanSource(v) {
   if (!channel) return null;
   const campaign = cleanWord(v.camp != null ? v.camp : v.campaign);
   const partner = cleanWord(v.partner);
-  return { channel, ...(campaign ? { campaign } : {}), ...(partner ? { partner } : {}), ...(v.paid === true ? { paid: true } : {}) };
+  return { channel, ...(campaign ? { campaign } : {}), ...(partner ? { partner } : {}), ...(v.paid === true ? { paid: true } : {}), ...(v.wa === true ? { wa: true } : {}) };
 }
 
 module.exports = { CHANNELS, classify, isBot, deviceOf, cleanSource, cleanWord, cleanHost };

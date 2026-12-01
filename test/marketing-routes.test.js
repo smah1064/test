@@ -143,20 +143,20 @@ test('who sees the tab: Management and «التسويق»; the tools are Managem
 
 test('Google Analytics: off until Management types its ID; then the site gets it and pages may load Google\'s script', async () => {
   const csp = async () => (await call('/')).headers.get('content-security-policy');
-  assert.deepStrictEqual((await call('/api/m/config')).json, { ga4: null });
+  assert.deepStrictEqual((await call('/api/m/config')).json, { ga4: null, wa: null });
   assert.ok(!(await csp()).includes('googletagmanager'), 'only our own site while it is off');
   assert.strictEqual((await call('/api/admin/marketing/settings', { method: 'PUT', body: { ga4: 'not-an-id' }, token: owner })).status, 400);
   const put = await call('/api/admin/marketing/settings', { method: 'PUT', body: { ga4: 'g-abcdef1234' }, token: owner });
   assert.strictEqual(put.status, 200, put.text);
-  assert.deepStrictEqual(put.json, { ga4: 'G-ABCDEF1234', ga4On: true, countPreview: false });
-  assert.deepStrictEqual((await call('/api/m/config')).json, { ga4: 'G-ABCDEF1234' });
+  assert.deepStrictEqual(put.json, { ga4: 'G-ABCDEF1234', ga4On: true, countPreview: false, wa: true, waNumber: false });
+  assert.deepStrictEqual((await call('/api/m/config')).json, { ga4: 'G-ABCDEF1234', wa: null });
   const policy = await csp();
   assert.match(policy, /script-src 'self'[^;]* https:\/\/www\.googletagmanager\.com/);
   assert.match(policy, /connect-src [^;]*google-analytics\.com/);
   assert.strictEqual((await call(`/api/admin/marketing?from=${today()}&to=${today()}`, { token: owner })).json.tools.ga4, true);
   // Off again: the ID emptied.
   await call('/api/admin/marketing/settings', { method: 'PUT', body: { ga4: '' }, token: owner });
-  assert.deepStrictEqual((await call('/api/m/config')).json, { ga4: null });
+  assert.deepStrictEqual((await call('/api/m/config')).json, { ga4: null, wa: null });
   assert.ok(!(await csp()).includes('googletagmanager'));
 });
 
