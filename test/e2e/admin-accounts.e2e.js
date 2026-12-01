@@ -124,7 +124,8 @@ async function answer(page, yes) {
 const noKeys = async (page) => assert.doesNotMatch(await page.textContent('#tab-accounts'), /\bacc\.[a-z]|dlvp\.|undefined|NaN/, 'no raw keys');
 
 test.before(async () => {
-  srv = await startServer();
+  // (No transfer details saved yet: the settings part asks for them.)
+  srv = await startServer({ noPayDetails: true });
   ownerToken = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
   for (const role of Object.keys(PEOPLE)) await addMember(role);
   financeToken = (await (await post('/api/admin/login', { username: 'sara', password: password('finance') })).json()).token;

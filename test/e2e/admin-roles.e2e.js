@@ -213,10 +213,12 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the queue or the job card');
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: queue`);
     await shot(page, `ops-queue-${lang}-${width}`);
-    // How the order is paid, without an amount: the order's own box, opened from the card's «اعرض الطلب».
+    // The order's own panel, opened from the card's «اعرض الطلب»: paid in advance (the only way since 1 Dec 2026), so
+    // no box to collect or mark paid on delivery, and no amount.
     await page.click('#na-panel [data-show-order]');
-    await page.waitForSelector('#na-panel.na-panel-order .ship-pay');
-    assert.match(await page.textContent('#na-panel .ship-pay'), lang === 'en' ? /Cash on delivery/ : /الدفع عند الاستلام/);
+    await page.waitForSelector('#na-panel.na-panel-order');
+    assert.strictEqual(await page.locator('#na-panel .ship-pay, #na-panel [data-pay]').count(), 0);
+    assert.doesNotMatch(await page.textContent('#na-panel'), /Cash on delivery|الدفع عند الاستلام/);
     assert.doesNotMatch(await page.textContent('#na-panel'), /EGP|ج\.م|NaN|undefined/, 'no amounts in the order');
     await page.click('#na-panel [data-panel-close]');
     await page.waitForSelector('#na-panel', { state: 'detached' });
@@ -254,7 +256,7 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
   }
 });
 
-test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
+test('Finance: orders with amounts, read-only; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'finance');
   // (Customer accounts too: Finance reads customers and their wallets, owner's decision 6 of #67.)
   assert.deepStrictEqual(await visibleTabs(page), ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity']);
@@ -262,13 +264,13 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
   assert.strictEqual(await page.isVisible('#tab-today .na-hello'), true, 'Finance starts on Today');
   assert.strictEqual(await page.textContent('#ap-tab-label'), 'My requests');
   assert.strictEqual(await page.textContent('#ap-count'), '1');
-  // Orders: the Total column and Mark paid, no shipping buttons (orders read-only).
+  // Orders: the Total column, no shipping buttons (orders read-only); no "mark paid on delivery" since 1 Dec 2026.
   await openTab(page, 'orders', '#orders tr.order-row');
   assert.strictEqual(await page.isVisible('#orders-total-col'), true);
   assert.match(await page.textContent('#orders'), /EGP/);
   await page.click('#orders [data-ship-toggle]');
   await page.waitForSelector('.ship-box');
-  assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 1);
+  assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 0);
   assert.strictEqual(await page.locator('.ship-box [data-ship-save], .ship-box [data-ship-shipped], .ship-box [data-ship-delivered]').count(), 0);
   assert.strictEqual(await page.locator('.ship-box input[data-ship-field]:not([disabled])').count(), 0);
   // (The order is open beside the list, over a dimmed page: closed before going on. QA #67.)
