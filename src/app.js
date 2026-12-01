@@ -7491,6 +7491,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         ? PRODUCTS.map((p) => ({ ...adminProduct(p), costsSet: Boolean(store.db.costs && store.db.costs[p.id]) }))
         : PRODUCTS.map(adminProduct),
       log: (store.db.catalogLog || []).slice(-50).reverse(),
+      // Who made a change, as the dashboard names them (#124: «آخر تعديل: الإدارة» / a team member's shown name, never
+      // a sign-in name): { [username]: { shown, mgmt } } for the people named in the list and its log.
+      people: (() => {
+        const named = new Set([...PRODUCTS.map((p) => (catalogEdits()[p.id] || {}).updatedBy), ...(store.db.catalogLog || []).slice(-50).flatMap((l) => [l.who, l.approvedBy])].filter(Boolean));
+        return Object.fromEntries(staffAll().filter((u) => named.has(u.username) || named.has(u.name)).map((u) => [u.username, { shown: u.name || u.username, ...(roles.rolesOf(u).includes('owner') ? { mgmt: true } : {}) }]));
+      })(),
     });
   });
   app.get('/api/admin/catalog/:id', requireCatalog, (req, res) => {
