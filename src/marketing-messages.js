@@ -27,7 +27,7 @@ const fs = require('fs');
 const path = require('path');
 const notify = require('./notify');
 const marketing = require('./marketing');
-const { normalizeEgyptMobile } = require('./egypt');
+const { normalizeEgyptMobile, GOVERNORATES } = require('./egypt');
 const { cairoDay } = require('./analytics-store');
 
 const DAY_MS = 864e5;
@@ -502,6 +502,7 @@ function mount(app, { store, dataDir, guard, HttpError, customer = null, siteBas
     // (Everyone known: accounts and everyone who bought, as «عميل لحد النهارده».)
     const everyone = new Set(accounts().filter((a) => a && a.id).map((a) => `a:${a.id}`));
     for (const o of orders) if (marketing.isPaid(o)) everyone.add(marketing.customerOf(o, phones));
+    for (const k of P.keys()) everyone.add(k);
     const q = String(req.query.q || '').trim().toLowerCase().slice(0, 60);
     const qPhone = normalizeEgyptMobile(q) || '';
     const rows = [...P.values()].filter((p) => !q || (p.name && p.name.toLowerCase().includes(q)) || (qPhone && p.phone === qPhone))
@@ -511,8 +512,8 @@ function mount(app, { store, dataDir, guard, HttpError, customer = null, siteBas
     return {
       licence: Boolean(licence()), emailReady: notify.emailReady(), cartEmail: cartEmailOn(), cartWa: cartWaOn(),
       perDay: EMAILS_PER_DAY,
-      tiles: { agreed: [...P.values()].filter((p) => p.on).length, people: Math.max(everyone.size, [...P.values()].filter((p) => p.on).length), email: emails.length, wa: thisMonth.length - emails.length, opened: emails.length ? Math.round((emails.filter((m) => m.opened).length / emails.length) * 100) : null, after },
-      audience: { all: aud.all, bought: aud.bought, idle90: aud.idle90, govs: [...aud.govs.entries()].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n) },
+      tiles: { agreed: [...P.values()].filter((p) => p.on).length, people: everyone.size, email: emails.length, wa: thisMonth.length - emails.length, opened: emails.length ? Math.round((emails.filter((m) => m.opened).length / emails.length) * 100) : null, after },
+      audience: { all: aud.all, bought: aud.bought, idle90: aud.idle90, govs: [...aud.govs.entries()].map(([id, n]) => ({ id, n, name: (GOVERNORATES.find((g) => g.id === id) || {}).name || null })).sort((a, b) => b.n - a.n) },
       offers,
       log: rows,
     };

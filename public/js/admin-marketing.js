@@ -21,7 +21,7 @@ window.AdminMarketing = (() => {
   'use strict';
 
   // ==================== Pure helpers (no page) ====================
-  const SUBS = ['overview', 'visitors', 'carts', 'campaigns', 'tools'];
+  const SUBS = ['overview', 'visitors', 'carts', 'messages', 'campaigns', 'tools'];
   /** Where a campaign link is posted (src/marketing-links.js PLACES), in the picture's order. */
   const PLACES = ['ig-post', 'ig-ad', 'tiktok', 'fb-ad', 'influencer', 'wa-status', 'flyer'];
   const CHANNELS = ['instagram', 'facebook', 'tiktok', 'google', 'direct', 'influencer', 'print', 'other'];
@@ -61,7 +61,7 @@ window.AdminMarketing = (() => {
   // ==================== The screen ====================
   let H = null; // the host: api, toast, can
   let wired = false; // admin.js called init
-  const st = { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, products: null, saving: false, cust: null, custKey: '', custAt: 0, links: null, linksKey: '', linksAt: 0, made: null, form: { target: 'home', place: 'ig-post', campaign: '', partner: '' }, partnerForm: null, busy: false };
+  const st = { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, products: null, saving: false, cust: null, custKey: '', custAt: 0, links: null, linksKey: '', linksAt: 0, made: null, form: { target: 'home', place: 'ig-post', campaign: '', partner: '' }, partnerForm: null, busy: false, msgs: null, msgsAt: 0, mq: '', offer: { aud: 'all', gov: '', email: true, wa: true, text: '' }, openOffer: null, offerList: null };
   const $ = (id) => document.getElementById(id);
   const P = () => window.POD;
   const t = (k, p) => P().t(k, p);
@@ -134,8 +134,20 @@ window.AdminMarketing = (() => {
       try { st.products = new Map(((await P().api('/api/products')).products || []).map((p) => [p.id, p.name])); } catch (e) { st.products = new Map(); }
     }
   }
+  /** «الرسائل»'s numbers, offers and consent record (stage 4). */
+  async function loadMessages(force) {
+    if (!force && st.msgs && Date.now() - st.msgsAt < 60000) return;
+    try {
+      st.msgs = await H.api(`/api/admin/marketing/messages${st.mq ? `?q=${encodeURIComponent(st.mq)}` : ''}`);
+      st.msgsAt = Date.now();
+      st.failed = false;
+    } catch (e) {
+      st.failed = true;
+    }
+    if (!st.settings) await loadSettings();
+  }
   /** The open inner tab's numbers, again. */
-  const reloadSub = (force) => (st.sub === 'carts' ? loadCustomers(force) : st.sub === 'campaigns' ? loadLinks(force) : load(force));
+  const reloadSub = (force) => (st.sub === 'carts' ? loadCustomers(force) : st.sub === 'campaigns' ? loadLinks(force) : st.sub === 'messages' ? loadMessages(force) : load(force));
   async function loadSettings() {
     try { st.settings = await H.api('/api/admin/marketing/settings'); } catch (e) { st.settings = st.settings || null; }
   }
@@ -283,9 +295,10 @@ window.AdminMarketing = (() => {
     if (!d) return `<p class="na-loading">${esc(t('st.loading'))}</p>`;
     const C = d.carts;
     const U = d.customers;
-    const cartTiles = `<div class="st-tiles mk-three">
+    const cartTiles = `<div class="st-tiles${C.afterReminder ? '' : ' mk-three'}">
       ${tile('open', esc(num(C.open)), t('mkt.c.open'), C.open ? note(t('mkt.c.in', { v: money(C.openValue) })) : '')}
       ${tile('abandoned', esc(num(C.abandoned)), t('mkt.c.abandoned', { when: t('mkt.when.' + st.period) }), C.abandoned ? note(t('mkt.c.in', { v: money(C.abandonedValue) })) : '')}
+      ${C.afterReminder ? tile('afterReminder', esc(num(C.afterReminder.orders)), t('mkt.c.afterReminder'), note(t('mkt.c.afterSales', { v: money(C.afterReminder.sales) })), 'money') : ''}
       ${tile('avgCart', esc(money(C.avgCart)), t('mkt.c.avg'), '', 'money')}
     </div>`;
     const ago = (iso) => { const [k, p] = agoOf(iso); return p.n != null ? P().plural(k, p.n) : t(k); };
@@ -293,10 +306,19 @@ window.AdminMarketing = (() => {
       ? `<b>${line(r.name || t('mkt.c.someone'))}</b><br><small class="muted">${esc(t('mkt.c.signed'))}${r.phone ? `${SEP()}<bdi dir="ltr">${esc(r.phone)}</bdi>` : ''}</small>`
       : `<b>${esc(t('mkt.c.guest'))}</b>`);
     const items = (r) => line(r.items.slice(0, 4).map((x) => P().tr(x) || x).join(ar() ? '، ' : ', ') + (r.items.length > 4 ? ' …' : ''));
+    // (Stage 4, the «الرسائل» column: agreed or not, the reminder, and the team's WhatsApp button with the text ready.)
+    const msgTag = (r) => (r.who !== 'account' ? '—' : r.consent === 'on' ? `<em class="st-tag t-green">${esc(t('mkt.m.agreed'))}</em>` : `<em class="st-tag t-grey">${esc(t('mkt.m.notAgreed'))}</em>`);
+    const msgState = (r) => {
+      if (r.who !== 'account') return `<span class="muted small">${esc(t('mkt.c.guestNote'))}</span>`;
+      if (r.consent !== 'on') return `<span class="muted small">${esc(t('mkt.c.cantSend'))}</span>`;
+      const said = r.reminder === 'sent' ? `<span class="st-good small">✓ ${esc(t('mkt.c.rem.sent'))}</span>` : r.reminder ? `<span class="muted small">${esc(t('mkt.c.rem.' + r.reminder))}</span>` : '';
+      const wa = r.wa ? ` <a class="btn btn-sm mk-wa-btn${r.waDone ? ' done' : ''}" href="${esc(r.wa)}" target="_blank" rel="noopener" data-mk-cartwa="${esc(r.key)}">${r.waDone ? '✓ ' : ''}${esc(t('mkt.m.wa'))}</a>` : '';
+      return `${said}${wa}`;
+    };
     let list;
     if (!C.list.length) list = none('mkt.none.carts');
-    else if (phone()) list = `<div class="st-cards flat">${C.list.map((r) => `<div class="st-card" data-mk-cart="${r.who}"><span class="st-card-h"><span>${whoCell(r)}</span><b>${esc(money(r.value))}</b></span><span class="st-card-sub">${items(r)}${SEP()}${esc(ago(r.last))}</span></div>`).join('')}</div>`;
-    else list = `<div class="st-tablewrap flat"><table class="st-table mk-table"><thead><tr><th>${esc(t('mkt.c.who'))}</th><th>${esc(t('mkt.c.items'))}</th><th>${esc(t('mkt.c.value'))}</th><th>${esc(t('mkt.c.last'))}</th></tr></thead><tbody>${C.list.map((r) => `<tr data-mk-cart="${r.who}"><td>${whoCell(r)}</td><td>${items(r)}</td><td>${esc(money(r.value))}</td><td>${esc(ago(r.last))}</td></tr>`).join('')}</tbody></table></div>`;
+    else if (phone()) list = `<div class="st-cards flat">${C.list.map((r) => `<div class="st-card" data-mk-cart="${r.who}"><span class="st-card-h"><span>${whoCell(r)}</span><b>${esc(money(r.value))}</b></span><span class="st-card-sub">${items(r)}${SEP()}${esc(ago(r.last))}</span><span class="st-card-sub mk-cart-msg">${r.who === 'account' ? `${msgTag(r)} ` : ''}${msgState(r)}</span></div>`).join('')}</div>`;
+    else list = `<div class="st-tablewrap flat"><table class="st-table mk-table"><thead><tr><th>${esc(t('mkt.c.who'))}</th><th>${esc(t('mkt.c.items'))}</th><th>${esc(t('mkt.c.value'))}</th><th>${esc(t('mkt.c.last'))}</th><th>${esc(t('mkt.c.msgs'))}</th><th></th></tr></thead><tbody>${C.list.map((r) => `<tr data-mk-cart="${r.who}"><td>${whoCell(r)}</td><td>${items(r)}</td><td>${esc(money(r.value))}</td><td>${esc(ago(r.last))}</td><td>${msgTag(r)}</td><td class="mk-cart-msg">${msgState(r)}</td></tr>`).join('')}</tbody></table></div>`;
     const rough = U.rough ? ` <em class="st-tag t-grey">${esc(t('mkt.u.rough'))}</em>` : '';
     const custTiles = `<div class="st-tiles">
       ${tile('avgOrder', esc(money(U.avgOrder)), t('mkt.tile.avgOrder'), '', 'money')}
@@ -315,6 +337,138 @@ window.AdminMarketing = (() => {
       <h3 class="st-h mk-gap2">${esc(t('mkt.u.title'))}</h3>${custTiles}
       <div class="st-two">${box('top', t('mkt.u.top'), t('mkt.u.topSub'), top || none('mkt.none.customers'))}${box('governorates', t('mkt.u.gov'), t('mkt.u.govSub', { when: t('mkt.when.' + st.period) }), govs || none('mkt.none.customers'))}</div>
       <div class="mk-note" data-mk-note>${t('mkt.u.note')}</div>`;
+  }
+
+  // ---------- «الرسائل» (stage 4, picture m4) ----------
+  const when = (iso) => {
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '—';
+    const loc = ar() ? 'ar-EG' : 'en-GB';
+    return `${d.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })}${ar() ? '، ' : ', '}${d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })}`;
+  };
+  const govLabel = (g) => (g && g.name ? P().tr(g.name) : t('mkt.u.govNone'));
+  /** How many an offer would go to now, with the chips chosen. */
+  function audienceN() {
+    const A = st.msgs.audience;
+    if (st.offer.aud === 'gov') { const g = A.govs.find((x) => x.id === st.offer.gov); return g ? g.n : 0; }
+    return A[st.offer.aud] || 0;
+  }
+  function offerBox() {
+    const M = st.msgs;
+    const A = M.audience;
+    const O = st.offer;
+    const chip = (attr, val, on, label, disabled) => `<button type="button" class="mk-chip${on ? ' on' : ''}" aria-pressed="${on}" ${attr}="${val}"${disabled ? ' disabled' : ''}>${esc(label)}</button>`;
+    const auds = [
+      chip('data-mk-aud', 'all', O.aud === 'all', t('mkt.m.aud.all', { n: num(A.all) })),
+      chip('data-mk-aud', 'bought', O.aud === 'bought', t('mkt.m.aud.bought', { n: num(A.bought) })),
+      chip('data-mk-aud', 'idle90', O.aud === 'idle90', t('mkt.m.aud.idle90', { n: num(A.idle90) })),
+      chip('data-mk-aud', 'gov', O.aud === 'gov', O.aud === 'gov' && O.gov ? `${govLabel(A.govs.find((g) => g.id === O.gov))} (${num(audienceN())})` : t('mkt.m.aud.gov')),
+    ].join('');
+    const govPick = O.aud === 'gov'
+      ? `<select data-mk-gov aria-label="${esc(t('mkt.m.aud.gov'))}"><option value="">${esc(t('mkt.m.govPick'))}</option>${A.govs.map((g) => `<option value="${esc(g.id)}"${g.id === O.gov ? ' selected' : ''}>${esc(`${govLabel(g)} (${num(g.n)})`)}</option>`).join('')}</select>`
+      : '';
+    const ways = [
+      chip('data-mk-way', 'email', O.email && M.emailReady, t('mkt.m.byEmail'), !M.emailReady),
+      chip('data-mk-way', 'wa', O.wa, t('mkt.m.byWa')),
+    ].join('');
+    const n = audienceN();
+    const ready = M.licence && O.text.trim().length >= 2 && n > 0 && ((O.email && M.emailReady) || O.wa) && !st.busy;
+    return box('offer', t('mkt.m.offer'), '', `<form class="mk-form" data-mk-oform novalidate>
+      <label>${esc(t('mkt.m.who'))}</label><div class="mk-chips" role="group">${auds}</div>${govPick}
+      <label>${esc(t('mkt.m.how'))}</label><div class="mk-chips" role="group">${ways}</div>${M.emailReady ? '' : `<p class="small muted">${esc(t('mkt.m.noEmail'))}</p>`}
+      <label for="mk-o-text">${esc(t('mkt.m.text'))}</label><textarea id="mk-o-text" data-mk-otext rows="4" maxlength="1000" dir="auto" placeholder="${esc(t('mkt.m.textPh'))}">${esc(O.text)}</textarea>
+      <div class="mk-stopline">${esc(t('mkt.m.stopAdded'))}</div>
+      <div class="mk-form-btns"><button type="submit" class="btn btn-primary"${ready ? '' : ' disabled'}>${esc(P().plural('mkt.m.sendTo', n))}</button> <button type="button" class="btn" data-mk-otest${M.licence && O.text.trim().length >= 2 && !st.busy ? '' : ' disabled'}>${esc(t('mkt.m.test'))}</button></div>
+      <p class="small st-red" data-mk-oerr hidden></p>
+    </form>${M.offers.length ? `<h4 class="mk-sub-h">${esc(t('mkt.m.sent'))}</h4>${M.offers.map(offerRow).join('')}` : ''}`);
+  }
+  function offerRow(o) {
+    const first = o.text.split('\n')[0];
+    const parts = [];
+    if (o.email) parts.push(t('mkt.m.emailProgress', { done: num(o.sent), total: num(o.total) }) + (o.next < o.total ? ` ${t('mkt.m.going')}` : ''));
+    if (o.wa) parts.push(t('mkt.m.waProgress', { done: num(o.waDone), total: num(o.total) }));
+    const open = st.openOffer === o.id;
+    let list = '';
+    if (open && st.offerList && st.offerList.id === o.id) {
+      list = st.offerList.list.length ? `<div class="mk-walist">${st.offerList.list.map((r) => `<div class="mk-waline" data-mk-waline="${esc(r.key)}"><span><b>${line(r.name || t('mkt.c.someone'))}</b> <bdi dir="ltr" class="muted small">${esc(r.phone)}</bdi></span><span>${r.on ? `<a class="btn btn-sm mk-wa-btn${r.done ? ' done' : ''}" href="${esc(r.wa)}" target="_blank" rel="noopener" data-mk-owa="${esc(r.key)}">${r.done ? '✓ ' : ''}${esc(t('mkt.m.wa'))}</a> <button type="button" class="btn btn-sm" data-mk-stop="${esc(r.key)}">${esc(t('mkt.m.markStop'))}</button>` : `<em class="st-tag t-red">${esc(t('mkt.m.stopped'))}</em>`}</span></div>`).join('')}</div>` : none('mkt.m.noWaList');
+    }
+    return `<div class="mk-offer" data-mk-offer="${esc(o.id)}"><div class="mk-offer-h"><span><b>${line(first.length > 60 ? `${first.slice(0, 58)}…` : first)}</b><br><small class="muted">${esc(when(o.at))}${SEP()}${esc(parts.join(SEP()))}</small></span>${o.wa ? `<button type="button" class="btn btn-sm" data-mk-olist="${esc(o.id)}" aria-expanded="${open}">${esc(t(open ? 'mkt.m.hideList' : 'mkt.m.waList'))}</button>` : ''}</div>${list}</div>`;
+  }
+  function reminderBox() {
+    const M = st.msgs;
+    const owner = isOwner();
+    const sw = (key, on, label) => `<label class="mk-switch-row"><input type="checkbox" data-mk-set="${key}"${on ? ' checked' : ''}${owner && !st.saving ? '' : ' disabled'}> <span>${esc(label)}</span></label>`;
+    const sample = `${t('mkt.m.cartSample')}<br><span class="muted">${esc(t('mkt.m.stopShort'))}</span>`;
+    return box('reminder', t('mkt.m.cart'), t('mkt.m.cartSub'), `${sw('cartEmail', M.cartEmail, t('mkt.m.cartEmail'))}${sw('cartWa', M.cartWa, t('mkt.m.cartWa'))}${owner ? '' : `<p class="small muted">${esc(t('mkt.mgmtOnly'))}</p>`}<div class="mk-text small">${sample}</div>`);
+  }
+  function consentLog() {
+    const L = st.msgs.log;
+    const tag = (r) => `<em class="st-tag ${r.on ? 't-green' : 't-red'}">${esc(t(r.on ? 'mkt.m.agreed' : 'mkt.m.stopped'))}</em>`;
+    const who = (r) => (r.name ? line(r.name) : `<span class="muted">${esc(t(r.where === 'deleted' ? 'mkt.m.gone' : 'mkt.c.someone'))}</span>`);
+    const act = (r) => (r.on ? `<button type="button" class="btn btn-sm" data-mk-stop="${esc(r.key)}">${esc(t('mkt.m.markStop'))}</button>` : '');
+    let body;
+    if (!L.length) body = none(st.mq ? 'mkt.m.noMatch' : 'mkt.m.noConsent');
+    else if (phone()) body = `<div class="st-cards flat">${L.map((r) => `<div class="st-card" data-mk-consent="${esc(r.key)}"><span class="st-card-h"><span>${who(r)}</span>${tag(r)}</span><span class="st-card-sub">${esc(when(r.at))}${SEP()}${esc(t('mkt.m.where.' + r.where))}</span>${r.on ? `<span class="st-card-sub">${act(r)}</span>` : ''}</div>`).join('')}</div>`;
+    else body = `<div class="st-tablewrap flat"><table class="st-table mk-table"><thead><tr><th>${esc(t('mkt.c.who'))}</th><th>${esc(t('mkt.m.state'))}</th><th>${esc(t('mkt.m.when'))}</th><th>${esc(t('mkt.m.whereH'))}</th><th></th></tr></thead><tbody>${L.map((r) => `<tr data-mk-consent="${esc(r.key)}"><td>${who(r)}</td><td>${tag(r)}</td><td>${esc(when(r.at))}</td><td>${esc(t('mkt.m.where.' + r.where))}</td><td>${act(r)}</td></tr>`).join('')}</tbody></table></div>`;
+    const search = `<form class="mk-search" data-mk-msearch role="search"><input type="search" name="q" value="${esc(st.mq)}" placeholder="${esc(t('mkt.m.searchPh'))}" aria-label="${esc(t('mkt.m.searchPh'))}" dir="auto" maxlength="60"><button type="submit" class="btn btn-sm">${esc(t('mkt.m.search'))}</button></form>`;
+    return box('consentLog', t('mkt.m.log'), t('mkt.m.logSub'), `${search}${body}`);
+  }
+  function messagesTab() {
+    const M = st.msgs;
+    if (!M) return `<p class="na-loading">${esc(st.failed ? t('mkt.failed') : t('st.loading'))}</p>`;
+    const T = M.tiles;
+    const tiles = `<div class="st-tiles">
+      ${tile('agreed', esc(num(T.agreed)), t('mkt.m.tAgreed'), note(t('mkt.m.ofAll', { n: num(T.people) })))}
+      ${tile('sent', esc(num(T.email + T.wa)), t('mkt.m.tSent'), note(`${t('mkt.m.email', { n: num(T.email) })}${SEP()}${t('mkt.m.waN', { n: num(T.wa) })}`))}
+      ${tile('opened', esc(T.opened == null ? '—' : pct(T.opened)), t('mkt.m.tOpened'))}
+      ${tile('after', `${esc(num(T.after.orders))} <small class="mk-small">${esc(t('mkt.m.orderWord'))}</small>`, t('mkt.m.tAfter'), note(money(T.after.sales)), 'money')}
+    </div>`;
+    const warn = M.licence ? '' : `<div class="mk-note mk-warn" data-mk-nolicence>${t('mkt.m.noLicence')}</div>`;
+    return `${warn}${tiles}<div class="st-two">${offerBox()}${reminderBox()}</div>${consentLog()}<div class="mk-note">${t('mkt.m.note')}</div>`;
+  }
+  async function sendOffer(test) {
+    const O = st.offer;
+    const err = section().querySelector('[data-mk-oerr]');
+    if (!test) {
+      const n = audienceN();
+      if (!window.confirm(P().plural('mkt.m.sure', n))) return;
+    }
+    st.busy = true;
+    render();
+    try {
+      if (test) {
+        const r = await H.api('/api/admin/marketing/offers/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: O.text, email: O.email && st.msgs.emailReady, lang: P().lang }) });
+        if (H.toast) H.toast(r.emailed ? t('mkt.m.testSent', { to: r.emailed }) : t('mkt.m.testWa'));
+        if (O.wa && r.waText) window.open(`https://wa.me/?text=${encodeURIComponent(r.waText)}`, '_blank', 'noopener');
+      } else {
+        const r = await H.api('/api/admin/marketing/offers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: O.text, email: O.email && st.msgs.emailReady, wa: O.wa, aud: O.aud, gov: O.gov }) });
+        st.offer.text = '';
+        if (H.toast) H.toast(P().plural('mkt.m.sentToast', r.total));
+        if (r.wa) { st.openOffer = r.id; await loadOfferList(r.id); }
+      }
+      await loadMessages(true);
+    } catch (e) {
+      if (err) { err.textContent = e.message || t('mkt.failed'); err.hidden = false; }
+      if (H.toast) H.toast(e.message || t('mkt.failed'), 'error');
+    } finally {
+      st.busy = false;
+      render();
+    }
+  }
+  async function loadOfferList(id) {
+    try { st.offerList = await H.api(`/api/admin/marketing/offers/${encodeURIComponent(id)}`); } catch (e) { st.offerList = null; }
+  }
+  async function markStop(key) {
+    if (!window.confirm(t('mkt.m.stopSure'))) return;
+    try {
+      await H.api('/api/admin/marketing/consent/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+      if (H.toast) H.toast(t('mkt.m.stopDone'));
+      if (st.openOffer) await loadOfferList(st.openOffer);
+      await loadMessages(true);
+    } catch (e) {
+      if (H.toast) H.toast(e.message || t('mkt.failed'), 'error');
+    }
+    render();
   }
 
   // ---------- «الحملات والمؤثرين» (stage 3, picture m5) ----------
@@ -457,7 +611,12 @@ window.AdminMarketing = (() => {
       ? `<label class="mk-switch-row"><input type="checkbox" data-mk-wa${s.wa !== false ? ' checked' : ''}${st.saving ? ' disabled' : ''}> <span>${esc(t('mkt.wa.show'))}</span></label>`
       : '';
     const waCard = `<div class="st-box mk-tool" data-mk-tool="wa"><h3>${esc(t('mkt.wa.title'))} ${stateTag(waOn)}</h3><div class="mk-input${s.waNumber ? '' : ' off'}">${esc(t(s.waNumber ? 'mkt.wa.number' : 'mkt.wa.noNumber'))}</div>${waBody}<p class="small muted">${esc(t('mkt.wa.help'))}</p>${owner ? '' : `<p class="small muted">${esc(t('mkt.mgmtOnly'))}</p>`}</div>`;
-    return `<div class="mk-tools">${ga}${waCard}</div><div class="st-two mk-tools-two">${consent}${role}</div>`;
+    // (Stage 4: the direct-marketing licence number; without it no message is sent.)
+    const lic = owner
+      ? `<form class="mk-ga" data-mk-lic><label for="mk-lic">${esc(t('mkt.lic.number'))}</label><span class="mk-ga-row"><input id="mk-lic" name="licence" dir="auto" autocomplete="off" spellcheck="false" maxlength="60" value="${esc(s.licence || '')}"><button type="submit" class="btn btn-sm btn-primary"${st.saving ? ' disabled' : ''}>${esc(t('mkt.save'))}</button></span></form>`
+      : `<div class="mk-input${s.licence ? '' : ' off'}">${esc(t('mkt.lic.number'))}: <bdi dir="auto">${esc(s.licence || '—')}</bdi></div>`;
+    const licCard = `<div class="st-box mk-tool" data-mk-tool="licence"><h3>${esc(t('mkt.lic.title'))} ${stateTag(Boolean(s.licence))}</h3>${lic}<p class="small muted">${esc(t('mkt.lic.help'))}</p>${owner ? '' : `<p class="small muted">${esc(t('mkt.mgmtOnly'))}</p>`}</div>`;
+    return `<div class="mk-tools">${ga}${waCard}${licCard}</div><div class="st-two mk-tools-two">${consent}${role}</div>`;
   }
 
   function render() {
@@ -467,13 +626,15 @@ window.AdminMarketing = (() => {
     let body;
     if (st.sub === 'tools') body = st.settings ? tools() : `<p class="na-loading">${esc(t('st.loading'))}</p>`;
     else if (st.sub === 'campaigns') body = `${periodBar()}${st.failed ? `<p class="st-red small">${esc(t('mkt.failed'))}</p>` : ''}${campaignsTab()}`;
+    else if (st.sub === 'messages') body = messagesTab();
     else if (st.sub !== 'carts' && !st.data) body = `<p class="na-loading">${esc(st.failed ? t('mkt.failed') : t('st.loading'))}</p>`;
     else if (st.sub === 'carts') body = `${periodBar()}${st.failed ? `<p class="st-red small">${esc(t('mkt.failed'))}</p>` : ''}${carts()}`;
     else body = `${periodBar()}${st.failed ? `<p class="st-red small">${esc(t('mkt.failed'))}</p>` : ''}${st.sub === 'visitors' ? visitors() : overview()}`;
-    const keepGa = el.querySelector('#mk-ga-id');
-    const typed = keepGa && document.activeElement === keepGa ? keepGa.value : null;
+    // (A box being typed in keeps its words and the cursor when the tab draws again.)
+    const focused = document.activeElement && document.activeElement.id && el.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) ? document.activeElement : null;
+    const keep = focused ? { id: focused.id, v: focused.value, a: focused.selectionStart, b: focused.selectionEnd } : null;
     el.innerHTML = `<p class="muted st-lead">${esc(lead)}</p>${tabs()}${body}`;
-    if (typed != null) { const f = el.querySelector('#mk-ga-id'); if (f) { f.value = typed; f.focus(); } }
+    if (keep) { const f = document.getElementById(keep.id); if (f) { f.value = keep.v; f.focus(); try { f.setSelectionRange(keep.a, keep.b); } catch (e) { /* not text */ } } }
   }
 
   async function show({ auto } = {}) {
@@ -481,7 +642,7 @@ window.AdminMarketing = (() => {
     if (!st.data && !st.settings) render();
     if (st.sub === 'tools') { if (!auto || !st.settings) await loadSettings(); }
     else await reloadSub(!auto);
-    if (auto && document.activeElement && document.activeElement.closest && document.activeElement.closest('#tab-marketing input')) return;
+    if (auto && document.activeElement && document.activeElement.closest && document.activeElement.closest('#tab-marketing input, #tab-marketing textarea, #tab-marketing select')) return;
     render();
   }
   function download() {
@@ -510,6 +671,22 @@ window.AdminMarketing = (() => {
     }
   }
 
+  /** One of «الأدوات»'s settings (Management): saved, then the open tab drawn again. */
+  async function saveSetting(body, done) {
+    st.saving = true;
+    render();
+    try {
+      st.settings = await H.api('/api/admin/marketing/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (H.toast) H.toast(t(done));
+      if (st.sub === 'messages') await loadMessages(true);
+    } catch (e) {
+      if (H.toast) H.toast(e.message || t('mkt.failed'), 'error');
+    } finally {
+      st.saving = false;
+      render();
+    }
+  }
+
   function init(host) {
     // (Called by admin.js, or by this file itself until admin.js is wired: the first one wins.)
     if (host && host.fromAdmin !== false) wired = true;
@@ -530,6 +707,35 @@ window.AdminMarketing = (() => {
         return;
       }
       if (e.target.closest('[data-mk-excel]')) download();
+      // («الرسائل», stage 4.)
+      const aud = e.target.closest('[data-mk-aud]');
+      if (aud) { st.offer.aud = aud.dataset.mkAud; if (st.offer.aud !== 'gov') st.offer.gov = ''; render(); return; }
+      const way = e.target.closest('[data-mk-way]');
+      if (way) { const k = way.dataset.mkWay; st.offer[k] = !st.offer[k]; render(); return; }
+      if (e.target.closest('[data-mk-otest]')) { sendOffer(true); return; }
+      const olist = e.target.closest('[data-mk-olist]');
+      if (olist) {
+        const id = olist.dataset.mkOlist;
+        st.openOffer = st.openOffer === id ? null : id;
+        if (st.openOffer) await loadOfferList(id);
+        render();
+        return;
+      }
+      const stop = e.target.closest('[data-mk-stop]');
+      if (stop) { markStop(stop.dataset.mkStop); return; }
+      const owa = e.target.closest('[data-mk-owa]');
+      if (owa && st.openOffer) {
+        // (The link opens WhatsApp with the text; this counts it as sent.)
+        H.api(`/api/admin/marketing/offers/${encodeURIComponent(st.openOffer)}/wa`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: owa.dataset.mkOwa }) })
+          .then(() => { const r = st.offerList && st.offerList.list.find((x) => x.key === owa.dataset.mkOwa); if (r) r.done = true; st.msgsAt = 0; return loadMessages(true); }).then(render).catch(() => {});
+        return;
+      }
+      const cwa = e.target.closest('[data-mk-cartwa]');
+      if (cwa) {
+        H.api('/api/admin/marketing/carts/wa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: cwa.dataset.mkCartwa }) })
+          .then(() => { st.custAt = 0; return loadCustomers(true); }).then(render).catch(() => {});
+        return;
+      }
       const place = e.target.closest('[data-mk-place]');
       if (place) { st.form.place = place.dataset.mkPlace; render(); return; }
       if (e.target.closest('[data-mk-goexp]') && H.go) { await H.go({ tab: 'accounts' }); return; }
@@ -543,12 +749,23 @@ window.AdminMarketing = (() => {
     el.addEventListener('input', (e) => {
       const f = e.target.closest('[data-mk-lf]');
       if (f) st.form[f.dataset.mkLf] = f.value;
+      const ot = e.target.closest('[data-mk-otext]');
+      if (ot) {
+        const was = st.offer.text.trim().length >= 2;
+        st.offer.text = ot.value;
+        if (was !== st.offer.text.trim().length >= 2) render();
+      }
     });
     el.addEventListener('submit', (e) => {
       const lform = e.target.closest('[data-mk-lform]');
       if (lform) { e.preventDefault(); makeLink(lform); return; }
       const pform = e.target.closest('[data-mk-pform]');
       if (pform) { e.preventDefault(); savePartner(pform); return; }
+      if (e.target.closest('[data-mk-oform]')) { e.preventDefault(); sendOffer(false); return; }
+      const ms = e.target.closest('[data-mk-msearch]');
+      if (ms) { e.preventDefault(); st.mq = String(ms.querySelector('input').value || '').trim(); loadMessages(true).then(render); return; }
+      const lic = e.target.closest('[data-mk-lic]');
+      if (lic) { e.preventDefault(); saveSetting({ licence: lic.querySelector('input').value }, 'mkt.lic.saved'); return; }
       const form = e.target.closest('[data-mk-ga]');
       if (!form) return;
       e.preventDefault();
@@ -557,6 +774,10 @@ window.AdminMarketing = (() => {
     el.addEventListener('change', async (e) => {
       const lf = e.target.closest('select[data-mk-lf]');
       if (lf) { st.form[lf.dataset.mkLf] = lf.value; return; }
+      const gov = e.target.closest('[data-mk-gov]');
+      if (gov) { st.offer.gov = gov.value; render(); return; }
+      const set = e.target.closest('[data-mk-set]');
+      if (set) { await saveSetting({ [set.dataset.mkSet]: set.checked }, set.checked ? 'mkt.m.onDone' : 'mkt.m.offDone'); return; }
       const waBox = e.target.closest('[data-mk-wa]');
       if (waBox) {
         st.saving = true;
@@ -585,7 +806,7 @@ window.AdminMarketing = (() => {
   }
   function onLang(isOpen) { if (isOpen) render(); }
   function reset() {
-    Object.assign(st, { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, saving: false, cust: null, custKey: '', custAt: 0, links: null, linksKey: '', linksAt: 0, made: null, form: { target: 'home', place: 'ig-post', campaign: '', partner: '' }, partnerForm: null, busy: false });
+    Object.assign(st, { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, saving: false, cust: null, custKey: '', custAt: 0, links: null, linksKey: '', linksAt: 0, made: null, form: { target: 'home', place: 'ig-post', campaign: '', partner: '' }, partnerForm: null, busy: false, msgs: null, msgsAt: 0, mq: '', offer: { aud: 'all', gov: '', email: true, wa: true, text: '' }, openOffer: null, offerList: null });
     const el = section();
     if (el) el.innerHTML = '';
   }
