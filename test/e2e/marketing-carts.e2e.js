@@ -125,7 +125,7 @@ test('a search on the home page that finds nothing reaches «دوّروا علي
 
 test('«السلات والعملاء» for Management (Arabic, a computer): carts, the abandoned list, customers', async () => {
   const { ctx, page } = await open();
-  assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['نظرة عامة', 'الزوار والمصادر', 'السلات والعملاء', 'الأدوات']);
+  assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['نظرة عامة', 'الزوار والمصادر', 'السلات والعملاء', 'الحملات والمؤثرين', 'الأدوات']);
   assert.match(await page.innerText('[data-mk-tile="open"]'), /^١\s*سلة مفتوحة دلوقتي\s*فيها ‏?٤٥٠/);
   assert.match(await page.innerText('[data-mk-tile="abandoned"]'), /^٢\s*سلة اتسابت في آخر ٣ شهور\s*فيها ‏?٨٣٠/);
   const rows = await page.$$eval('[data-mk-box="abandoned"] tbody tr', (r) => r.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
