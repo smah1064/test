@@ -307,6 +307,11 @@
   const draftMode = !params.get('design') && !!(POD.drafts && idbOk);
   let restoredDraft = false;
   let bootDone = false; // autosave starts once the editor has loaded
+  // The ready design opened here is on the product (it loads after the editor shows, and slowly on a weak signal):
+  // «أضف إلى السلة» pressed before that waits for it instead of saying "add something first" (#132).
+  let designReady = false;
+  let markDesignReady = () => {};
+  const designReadyNow = new Promise((resolve) => { markDesignReady = () => { designReady = true; resolve(); }; });
   // The ready-made design this draft started from (kept in the draft), so opening that design
   // again brings back the customer's own version instead of the original.
   st.libraryId = null;
@@ -7880,6 +7885,14 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('size-ask').hidden) $('size-ask').hidden = true; });
   }
   $('add-to-cart').addEventListener('click', serial(async () => {
+    if (!designReady) {
+      // (Said, and the press kept: it goes on once the design is there.)
+      const btn = $('add-to-cart');
+      btn.setAttribute('aria-busy', 'true');
+      toast(t('ed.designLoading'));
+      await Promise.race([designReadyNow, new Promise((r) => setTimeout(r, 90000))]);
+      btn.removeAttribute('aria-busy');
+    }
     cancelCrop();
     commit();
     canvas.discardActiveObject();
@@ -8473,12 +8486,16 @@
     });
   }
   if (libraryDesign) {
-    if (libraryDesign.kind === 'template') {
-      await addTemplate({ id: libraryDesign.id, items: libraryDesign.items, aspect: libraryDesign.aspect });
-      canvas.discardActiveObject();
-    } else {
-      await loadObjects(remap(libraryDesign.objects || [], libraryDesign.area || area(), area()));
-      commit();
+    try {
+      if (libraryDesign.kind === 'template') {
+        await addTemplate({ id: libraryDesign.id, items: libraryDesign.items, aspect: libraryDesign.aspect });
+        canvas.discardActiveObject();
+      } else {
+        await loadObjects(remap(libraryDesign.objects || [], libraryDesign.area || area(), area()));
+        commit();
+      }
+    } finally {
+      markDesignReady();
     }
     canvas.requestRenderAll();
     // Opening it is the starting point: Undo can't take the design off again (QA 26 Nov: one tap emptied the
@@ -8491,6 +8508,7 @@
     toast(t('design.loaded'));
     scheduleDraft();
   }
+  markDesignReady(); // (nothing to load, or loaded above)
   // Opening is not changing: the customer's own saved design is kept until this one is changed.
   if (heldDraft) {
     st.dirty = false;

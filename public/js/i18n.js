@@ -951,6 +951,7 @@ window.POD_STRINGS = {
   'draft.saveFailed': ['Could not save the design on this device.', 'معرفناش نحفظ التصميم على الجهاز ده.'],
   'draft.saveOff': ['This design isn\'t kept as a draft here. Add it to the cart to keep it.', 'التصميم ده مش بيتحفظ كمسودة هنا. ضيفه للسلة عشان تحتفظ بيه.'],
   'draft.restored': ['Your saved design is back.', 'رجّعنالك تصميمك المحفوظ.'],
+  'ed.designLoading': ['Loading the design… it goes in the cart once it is here.', 'بنجهّز التصميم… هيتضاف للسلة أول ما يخلص.'],
   'draft.startNew': ['Start a new design', 'ابدأ تصميم جديد'],
   // A shared or ready design opened while the customer has their own saved design for the product.
   // (Changed, this one is saved as a design of its own next to it: #109.)
