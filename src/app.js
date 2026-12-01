@@ -6123,7 +6123,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
 
   // Drafts saved to the customer's account, so a design started on the phone opens on the laptop.
   const draftDir = (cust) => path.join(store.dataDir, 'accounts', cust.id, 'drafts');
-  const MAX_DRAFTS = 20;
+  // (50, and never one deleted to make room: the customer is asked which to delete. #127, Management 1 Dec.)
+  const MAX_DRAFTS = 50;
   const DRAFT_DAYS = 120; // drafts not touched for this long are forgotten
   const writeFileAtomic = (file, data) => {
     const tmp = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
@@ -6202,6 +6203,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (png.length < 3 * 1024 * 1024 && png.subarray(0, 8).equals(PNG_SIGNATURE)) preview = png;
     }
     const key = product.draftKey;
+    // A new saved design with the list full: refused with the list, so the customer picks one to delete (#127).
+    const cutoff0 = new Date(Date.now() - DRAFT_DAYS * 86400e3).toISOString();
+    const have = Object.entries(draftIndex(me)).filter(([k, m]) => k !== key && DRAFT_KEY.test(k) && getProduct(keyProduct(k)) && String(m.savedAt) >= cutoff0);
+    if (have.length >= MAX_DRAFTS && !draftIndex(me)[key]) {
+      throw Object.assign(new HttpError(409, 'draftsFull', { max: MAX_DRAFTS }), { extra: {
+        max: MAX_DRAFTS,
+        drafts: have.sort((x, y) => String(y[1].savedAt).localeCompare(String(x[1].savedAt))).map(([k, m]) => ({ key: k, productId: keyProduct(k), productName: getProduct(keyProduct(k)).name, savedAt: m.savedAt, previewUrl: m.preview ? `/api/account/drafts/${k}/preview.png?v=${encodeURIComponent(m.savedAt)}` : null })),
+      } });
+    }
     const draft = { ...b, productId: product.id, key, savedAt };
     delete draft.previewDataUrl;
     writeFileAtomic(path.join(dir, `${key}.json`), JSON.stringify(draft));
@@ -6213,10 +6223,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const idx = draftIndex(me);
       const id40 = (v) => (typeof v === 'string' ? v.slice(0, 40) : '');
       idx[key] = { savedAt, colorId: id40(b.colorId), sizeId: id40(b.sizeId), preview: Boolean(preview) };
-      // Keep the newest drafts only, and none older than DRAFT_DAYS.
+      // None older than DRAFT_DAYS. (Two saves of new designs at the same moment can pass the check above together: the
+      // list may hold a few more than MAX_DRAFTS then; nothing is deleted to make room.)
       const cutoff = new Date(Date.now() - DRAFT_DAYS * 86400e3).toISOString();
-      const sorted = Object.entries(idx).sort((x, y) => String(y[1].savedAt).localeCompare(String(x[1].savedAt)));
-      const old = [...sorted.slice(MAX_DRAFTS), ...sorted.slice(0, MAX_DRAFTS).filter(([, m]) => String(m.savedAt) < cutoff)];
+      const old = Object.entries(idx).filter(([, m]) => String(m.savedAt) < cutoff);
       for (const [k] of old) {
         delete idx[k];
         if (DRAFT_KEY.test(k)) for (const ext of ['json', 'png']) fs.rmSync(path.join(dir, `${k}.${ext}`), { force: true });
@@ -12066,7 +12076,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return f ? { ...err.params, field: f[l] } : err.params || {};
     };
     const both = req.adminWho && req.adminWho.approvalId ? { errorText: { en: format(key, named('en'), 'en'), ar: format(key, named('ar'), 'ar') } } : {};
-    res.status(status).json({ error: message, code: key || undefined, ...field, ...both });
+    // (What the page needs to go on, e.g. the saved designs to pick one from when the list is full: #127.)
+    const extra = err instanceof HttpError && err.extra && typeof err.extra === 'object' ? err.extra : {};
+    res.status(status).json({ ...extra, error: message, code: key || undefined, ...field, ...both });
   });
 
   return app;

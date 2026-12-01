@@ -951,6 +951,12 @@ window.POD_STRINGS = {
   'draft.saveFailed': ['Could not save the design on this device.', 'معرفناش نحفظ التصميم على الجهاز ده.'],
   'draft.saveOff': ['This design isn\'t kept as a draft here. Add it to the cart to keep it.', 'التصميم ده مش بيتحفظ كمسودة هنا. ضيفه للسلة عشان تحتفظ بيه.'],
   'draft.restored': ['Your saved design is back.', 'رجّعنالك تصميمك المحفوظ.'],
+  // The account's saved designs full (#127): which one to delete, asked in the page.
+  'draft.fullTitle': ['You have {max} saved designs, the most: delete one to save this one', 'وصلت لأقصى عدد ({max}) من التصميمات المحفوظة: امسح واحد عشان تحفظ ده'],
+  'draft.fullText': ['Nothing is deleted without you. Until then, this design is kept on this device only.', 'مفيش حاجة بتتمسح من غيرك. لحد ما تختار، التصميم ده محفوظ على الجهاز ده بس.'],
+  'draft.fullDelete': ['Delete', 'امسح'],
+  'draft.fullLater': ['Not now', 'مش دلوقتي'],
+  'draft.fullSaved': ['Deleted. This design is saved now.', 'اتمسح، والتصميم ده اتحفظ.'],
   'ed.designLoading': ['Loading the design… it goes in the cart once it is here.', 'بنجهّز التصميم… هيتضاف للسلة أول ما يخلص.'],
   'draft.startNew': ['Start a new design', 'ابدأ تصميم جديد'],
   // A shared or ready design opened while the customer has their own saved design for the product.

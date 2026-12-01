@@ -1407,6 +1407,41 @@
     });
   }
   /**
+   * The account's saved designs are full (#127, Management 1 Dec: 50, never one deleted silently): ask which one to
+   * delete, in the page. Once one is deleted, this design is saved. Asked once (again after «حفظ»).
+   */
+  let fullAsked = false;
+  window.addEventListener('pod:draftsfull', (e) => {
+    if (fullAsked || !e.detail || e.detail.key !== draftKey) return;
+    fullAsked = true;
+    const d = document.createElement('dialog');
+    d.className = 'pod-ask drafts-full';
+    d.setAttribute('aria-labelledby', 'drafts-full-h');
+    const row = (x) => `<li data-full-row="${esc(x.key)}">${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" width="44" height="44" loading="lazy">` : '<span class="df-noimg"></span>'}<span class="df-name"><b>${esc(tr(x.productName))}</b><small class="muted">${esc(POD.day(String(x.savedAt || '').slice(0, 10)))}</small></span><button type="button" class="btn btn-sm" data-full-del="${esc(x.key)}">${esc(t('draft.fullDelete'))}</button></li>`;
+    d.innerHTML = `<h2 id="drafts-full-h">${esc(t('draft.fullTitle', { max: POD.num(e.detail.max || 50) }))}</h2>
+      <p class="muted small">${esc(t('draft.fullText'))}</p>
+      <ul class="df-list">${e.detail.drafts.map(row).join('')}</ul>
+      <div class="pod-ask-btns"><button type="button" class="btn" data-full-later>${esc(t('draft.fullLater'))}</button></div>`;
+    const end = () => { try { d.close(); } catch (err) { /* closed */ } d.remove(); };
+    d.addEventListener('cancel', (ev) => { ev.preventDefault(); end(); });
+    d.addEventListener('click', async (ev) => {
+      if (ev.target.closest('[data-full-later]')) return end();
+      const b = ev.target.closest('[data-full-del]');
+      if (!b) return;
+      b.disabled = true;
+      await POD.drafts.remove(b.dataset.fullDel);
+      end();
+      fullAsked = false;
+      // (Room now: this design goes up.)
+      await Promise.resolve(saveDraft({ force: true })).catch(() => null);
+      if (POD.drafts.flush) await POD.drafts.flush(draftKey);
+      toast(t('draft.fullSaved'));
+    });
+    document.body.appendChild(d);
+    d.showModal();
+    d.querySelector('[data-full-later]').focus();
+  });
+  /**
    * A shared or ready design opened while the customer has their own saved design for this product: say it is
    * kept (until this one is changed), with a way back to it.
    */
@@ -8270,6 +8305,7 @@
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(unscroll, 300));
 
   $('save-draft').addEventListener('click', serial(async () => {
+    fullAsked = false; // (a full account is asked about again)
     commit();
     // Editing a cart item (or an ordered item to send again): saving means that, there is no separate draft.
     if (st.editingCartIndex !== null || st.revise) return $('add-to-cart').click();

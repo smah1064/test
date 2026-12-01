@@ -1114,6 +1114,15 @@
         const { preview, ...rest } = draft;
         const body = JSON.stringify({ ...rest, previewDataUrl: await blobToDataUrl(preview) });
         const res = await fetch(url(productId), { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Account': account }, body, keepalive: body.length < 60000 });
+        if (res.status === 409) {
+          const why = await res.json().catch(() => ({}));
+          // The account's saved designs are full (#127): nothing is deleted to make room; the page asks which one to
+          // delete (the design stays in this browser meanwhile, and goes up once there is room).
+          if (why && why.code === 'draftsFull') {
+            window.dispatchEvent(new CustomEvent('pod:draftsfull', { detail: { key: productId, max: why.max, drafts: Array.isArray(why.drafts) ? why.drafts : [] } }));
+            return false;
+          }
+        }
         if (res.ok || res.status === 409) setPending(productId, null);
         return res.ok;
       } catch (e) {
