@@ -280,7 +280,8 @@ function placementEn(o) {
 function offsetCm(product, side, sizeId, o) {
   if (!o) return null;
   const perCm = printAreaFor(product, side.id, sizeId).w / (side.printWidthIn * 2.54);
-  const r = (v) => Math.round((v / perCm) * 2) / 2;
+  // (Halves away from zero, left the same as right, as the editor says it: #117.)
+  const r = (v) => (Math.sign(v) * Math.round(Math.abs(v / perCm) * 2)) / 2 || 0;
   return { x: r(o.dx), y: r(o.dy) };
 }
 
@@ -2325,7 +2326,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const eo = cleanEmbOffset(side, emb, ed.offset);
         editor[EMB] = { ...ed, offset: eo || undefined };
         const perCm = emb.area.w / (emb.widthIn * 2.54);
-        const cm = (v) => Math.round((v / perCm) * 2) / 2;
+        const cm = (v) => (Math.sign(v) * Math.round(Math.abs(v / perCm) * 2)) / 2 || 0;
         storedSides.push({ id: EMB, name, on: side.id, widthIn: emb.widthIn, heightIn: emb.heightIn, bleedIn: 0, process: 'embroidery', ...(eo ? { offsetCm: { x: cm(eo.dx), y: cm(eo.dy) } } : {}) });
       };
       if (!sideIds.includes(side.id)) {
@@ -12084,4 +12085,4 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   return app;
 }
 
-module.exports = { createApp, ITEM_STATUSES };
+module.exports = { createApp, ITEM_STATUSES, offsetCm };

@@ -1170,7 +1170,10 @@
     const z = zoneOf(id);
     if (!z) return { dx: 0, dy: 0 };
     const a = baseArea(id);
-    const clamp = (v, lo, hi) => Math.round(Math.min(Math.max(v, Math.min(lo, 0)), Math.max(hi, 0)));
+    // (Rounded the same way left and right: -22.5 went to -22 and +22.5 to 23, so the far left said «٢ سم» and the far
+    // right «٢٫٥ سم» for the same distance. #117.)
+    const sym = (v) => Math.sign(v) * Math.round(Math.abs(v)) || 0;
+    const clamp = (v, lo, hi) => sym(Math.min(Math.max(v, Math.min(lo, 0)), Math.max(hi, 0)));
     return { dx: clamp(dx, z.x - a.x, z.x + z.w - a.w - a.x), dy: clamp(dy, z.y - a.y, z.y + z.h - a.h - a.y) };
   }
   /** Where the centre guides are while dragging the print area. */
@@ -1217,8 +1220,10 @@
     if (!z) return;
     const o = st.offsets[st.side] || { dx: 0, dy: 0 };
     const u = areaUnitsPerCm();
-    const x = Math.round((o.dx / u) * 2) / 2;
-    const y = Math.round((o.dy / u) * 2) / 2;
+    // (To the nearest half centimetre, left the same as right: «٢٫٥ سم شمال» as saved and printed, not «٢». #117.)
+    const half = (v) => (Math.sign(v) * Math.round(Math.abs(v) * 2)) / 2 || 0;
+    const x = half(o.dx / u);
+    const y = half(o.dy / u);
     const parts = [];
     if (y) parts.push(t(y > 0 ? 'area.lower' : 'area.higher', { n: POD.num(Math.abs(y)) }));
     if (x) parts.push(t(x > 0 ? 'area.right' : 'area.left', { n: POD.num(Math.abs(x)) }));
