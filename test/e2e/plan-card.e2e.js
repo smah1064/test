@@ -74,6 +74,21 @@ test('split the quantity, add a step, send a box, check it, the next step opens,
     await page.click('#na-panel [data-plan-mode="split"]');
     await page.waitForSelector('dialog.plan-dlg[open]');
     assert.strictEqual(await page.locator('dialog.plan-dlg [data-pe-qty]').count(), 4);
+    // #121 (QA, 1 Dec): each part's box sits under its own heading, narrow; on a 360 px phone too (scrolled to it).
+    const lined = () => page.evaluate(() => {
+      const heads = [...document.querySelectorAll('dialog.plan-dlg .plan-ed-row.head > *')];
+      return [0, 1].map((j) => {
+        const box = document.querySelector(`dialog.plan-dlg [data-pe-qty="${j}:0"]`);
+        box.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const h = heads[j + 2].getBoundingClientRect();
+        const b = box.getBoundingClientRect();
+        return { head: [Math.round(h.left), Math.round(h.right)], box: [Math.round(b.left), Math.round(b.right)], under: b.left >= h.left - 1 && b.right <= h.right + 1, w: Math.round(b.width) };
+      });
+    });
+    for (const c of await lined()) { assert.ok(c.under, JSON.stringify(c)); assert.ok(c.w <= 90, JSON.stringify(c)); }
+    await page.setViewportSize({ width: 360, height: 780 });
+    for (const c of await lined()) assert.ok(c.under, `phone: ${JSON.stringify(c)}`);
+    await page.setViewportSize({ width: 1366, height: 900 });
     await page.fill('dialog.plan-dlg [data-pe-qty="0:1"]', '٣');
     assert.strictEqual(await page.innerText('dialog.plan-dlg [data-pe-sum="1"]'), '٤');
     await page.click('dialog.plan-dlg [data-pe-save]');

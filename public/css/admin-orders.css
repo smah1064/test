@@ -353,3 +353,13 @@ dialog.plan-dlg .plan-ed-parts .row { flex-wrap: wrap; }
 
 /* A product code (#136): Latin digits, left to right, in a small grey chip. */
 .ord-sku { font: 600 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; direction: ltr; unicode-bidi: isolate; background: #eef1f6; color: #2b3140; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
+
+/* #121 (QA, 1 Dec): the split table is one grid (the heading and every line share its columns), so each part's box
+   sits under its own heading; the boxes are about four digits wide; the line's name stays in view while the parts
+   scroll sideways on a phone. */
+dialog.plan-dlg .plan-ed-table { display: grid; grid-template-columns: minmax(7em, max-content) minmax(3em, max-content) repeat(var(--n, 2), minmax(4.8em, max-content)) minmax(2.6em, max-content); gap: 0 8px; align-items: stretch; overflow-x: auto; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row { display: contents; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row > * { display: flex; align-items: center; padding: 4px 0; border-top: 1px solid var(--line); min-width: 0; font-size: 14px; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row.head > * { border-top: 0; color: var(--ink-2); font-size: 13px; white-space: nowrap; gap: 4px; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--card, #fff); padding-inline-end: 6px; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row input { width: 4.8em; max-width: none; }
