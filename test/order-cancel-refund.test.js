@@ -75,6 +75,8 @@ test('cancel: only before shipping, with a reason; the jobs leave the queue, the
 
 test('refund: only on a paid order, up to what is left; Accounts takes it off; the customer sees it', async () => {
   const order = await placeOrder();
+  // (Tests: placed without a way to pay, it arrives paid; back to not paid first.)
+  assert.strictEqual((await admin('PATCH', `/api/admin/orders/${order.id}/payment`, { status: 'pending' })).status, 200);
   assert.strictEqual((await admin('POST', `/api/admin/orders/${order.id}/refunds`, { amount: 10 })).status, 409, 'not paid yet');
   assert.strictEqual((await admin('PATCH', `/api/admin/orders/${order.id}/payment`, { status: 'paid' })).status, 200);
   assert.strictEqual((await admin('POST', `/api/admin/orders/${order.id}/refunds`, { amount: 0 })).status, 400);

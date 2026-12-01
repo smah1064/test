@@ -69,7 +69,7 @@ test('tracking, shipping details, delivery, payment and order again', async () =
   assert.strictEqual(got.shop.name.en, 'ebda3');
   assert.strictEqual(got.items[0].unitPrice, got.items[0].price);
   assert.strictEqual(got.shipment, null);
-  assert.strictEqual(got.payment.status, 'pending');
+  assert.strictEqual(got.payment.status, 'paid', '(tests: placed without a way to pay, it arrives paid in advance)');
   // In the account's order history.
   const mine = await (await fetch(base + '/api/account/orders', { headers: { Cookie: cookie } })).json();
   assert.strictEqual(mine.orders[0].id, order.id);

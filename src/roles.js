@@ -296,6 +296,7 @@ const MONEY_KEYS = new Set([
   'owed', // (what we owe a printer or workshop, on «عند المطابع والورش»)
   'avgOrder', 'perPiece', // (the statistics: the average order, money per piece)
 ]);
+const PAY_SHOWN = ['method', 'status', 'dueAt', 'paidAt', 'holdHours', 'payTo', 'payToAll', 'claim', 'notFound', 'proofs'];
 /**
  * A copy without amounts: money keys dropped at any depth ('shipping' only when it is a number).
  * A list's own `total` (the answer's top level: how many there are) is a count and stays; an order's
@@ -309,6 +310,9 @@ function withoutAmounts(v, depth = 0) {
   for (const [k, x] of Object.entries(v)) {
     if (MONEY_KEYS.has(k) && !(k === 'total' && listCount)) continue;
     if (k === 'shipping' && typeof x === 'number') continue;
+    // (A payment's money in every form, paid in advance: what was sent, what is left, the extra, the credit and its
+    // record. Only how and where to pay, and its state, stay: the team link showed «٩٧٥» to Operations, 1 Dec 2026.)
+    if (k === 'payment' && x && typeof x === 'object' && !Array.isArray(x)) { out[k] = PAY_SHOWN.reduce((o, f) => (f in x ? { ...o, [f]: withoutAmounts(x[f], depth + 1) } : o), {}); continue; }
     // (A book's drawing progress: its `total` is pages, not money. The work team read «خلص (١٢ من ٠ صفحة)». QA #100.)
     if (k === 'redraw' && x && typeof x === 'object' && !Array.isArray(x) && typeof x.status === 'string') { out[k] = { ...x }; continue; }
     out[k] = withoutAmounts(x, depth + 1);

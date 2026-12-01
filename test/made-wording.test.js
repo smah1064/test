@@ -51,14 +51,12 @@ test('the guarantee is neutral for everyone; the slogans stay', () => {
 
 test('the pages choose: one product (editor, design page) by setMade, several items (cart, order, proof) per item', () => {
   const common = read('public/js/common.js');
-  const STRINGS = { a: ['print', 'طباعة'], 'a.make': ['make', 'تنفيذ'], b: ['B', 'ب'], 'b.prepay': ['B pre', 'ب مقدم'], 'b.make.prepay': ['B made pre', 'ب تنفيذ مقدم'] };
-  const pairFor = vm.runInNewContext(`const STRINGS = ${JSON.stringify(STRINGS)}; let prepayOnly = PRE;\n${common.match(/ {2}function pairFor\(key, made\) \{[\s\S]*?\n {2}\}\n/)[0]}\npairFor`.replace('PRE', 'false'), {});
+  // (One wording per text since 1 Dec 2026, paying in advance being the only way: made, else the text.)
+  const STRINGS = { a: ['print', 'طباعة'], 'a.make': ['make', 'تنفيذ'], b: ['B', 'ب'] };
+  const pairFor = vm.runInNewContext(`const STRINGS = ${JSON.stringify(STRINGS)};\n${common.match(/ {2}function pairFor\(key, made\) \{[\s\S]*?\n {2}\}\n/)[0]}\npairFor`, {});
   assert.strictEqual(pairFor('a', true)[0], 'make');
   assert.strictEqual(pairFor('a', false)[0], 'print');
   assert.strictEqual(pairFor('b', true)[0], 'B');
-  const pre = vm.runInNewContext(`const STRINGS = ${JSON.stringify(STRINGS)}; let prepayOnly = true;\n${common.match(/ {2}function pairFor\(key, made\) \{[\s\S]*?\n {2}\}\n/)[0]}\npairFor`, {});
-  assert.strictEqual(pre('b', true)[0], 'B made pre');
-  assert.strictEqual(pre('b', false)[0], 'B pre');
   assert.match(common, /const MADE_PROCESSES = \['engrave', 'lasercut', 'cnc'\];/);
   const editor = read('public/js/editor.js');
   assert.ok((editor.match(/POD\.setMade\(POD\.isMade\(st\.product\)\);/g) || []).length >= 4, 'the editor, each time its product is set');
