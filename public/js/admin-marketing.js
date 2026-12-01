@@ -74,6 +74,8 @@ window.AdminMarketing = (() => {
   const PHONE = '(max-width: 600px)';
   const phone = () => typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches;
   const line = (v) => `<bdi dir="auto">${esc(v)}</bdi>`;
+  // (Between numbers: English keeps « · »; Arabic says «، », the site's wording rule: no «·» next to a number.)
+  const SEP = () => (ar() ? '، ' : ' · ');
 
   // ---------- Data ----------
   const range = () => S().rangeOf(st.period, { from: st.from, to: st.to });
@@ -173,7 +175,7 @@ window.AdminMarketing = (() => {
   const chName = (c) => t('mkt.ch.' + c);
   const chSub = (r) => t(r.channel === 'google' && r.paidVisits ? 'mkt.chs.googlePaid' : 'mkt.chs.' + r.channel);
   function sources() {
-    const rows = st.data.channels.map((r) => li(`${esc(chName(r.channel))} <small class="muted">${esc(chSub(r))}</small>`, `<bdi>${esc(P().plural('mkt.nVisits', r.visits))}</bdi> · <bdi>${esc(money(r.sales))}</bdi>`)).join('');
+    const rows = st.data.channels.map((r) => li(`${esc(chName(r.channel))} <small class="muted">${esc(chSub(r))}</small>`, `<bdi>${esc(P().plural('mkt.nVisits', r.visits))}</bdi>${SEP()}<bdi>${esc(money(r.sales))}</bdi>`)).join('');
     return box('sources', t('mkt.src.title'), t('mkt.src.sub'), rows || none('mkt.none.visits'));
   }
   function campaigns() {
@@ -198,7 +200,7 @@ window.AdminMarketing = (() => {
     const rest = Math.max(0, Math.round((100 - T.egypt - others.reduce((n, c) => n + c.share, 0)) * 10) / 10);
     const parts = others.map((c) => `${names ? names.of(c.code) : c.code} ${pct(c.share)}`);
     if (rest > 0) parts.push(`${t('mkt.others')} ${pct(rest)}`);
-    return parts.length ? note(parts.join(' · ')) : '';
+    return parts.length ? note(parts.join(SEP())) : '';
   }
   function visitorTiles() {
     const T = st.data.totals;
@@ -258,12 +260,12 @@ window.AdminMarketing = (() => {
     </div>`;
     const ago = (iso) => { const [k, p] = agoOf(iso); return p.n != null ? P().plural(k, p.n) : t(k); };
     const whoCell = (r) => (r.who === 'account'
-      ? `<b>${line(r.name || t('mkt.c.someone'))}</b><br><small class="muted">${esc(t('mkt.c.signed'))}${r.phone ? ` · <bdi dir="ltr">${esc(r.phone)}</bdi>` : ''}</small>`
+      ? `<b>${line(r.name || t('mkt.c.someone'))}</b><br><small class="muted">${esc(t('mkt.c.signed'))}${r.phone ? `${SEP()}<bdi dir="ltr">${esc(r.phone)}</bdi>` : ''}</small>`
       : `<b>${esc(t('mkt.c.guest'))}</b>`);
     const items = (r) => line(r.items.slice(0, 4).map((x) => P().tr(x) || x).join(ar() ? '، ' : ', ') + (r.items.length > 4 ? ' …' : ''));
     let list;
     if (!C.list.length) list = none('mkt.none.carts');
-    else if (phone()) list = `<div class="st-cards flat">${C.list.map((r) => `<div class="st-card" data-mk-cart="${r.who}"><span class="st-card-h"><span>${whoCell(r)}</span><b>${esc(money(r.value))}</b></span><span class="st-card-sub">${items(r)} · ${esc(ago(r.last))}</span></div>`).join('')}</div>`;
+    else if (phone()) list = `<div class="st-cards flat">${C.list.map((r) => `<div class="st-card" data-mk-cart="${r.who}"><span class="st-card-h"><span>${whoCell(r)}</span><b>${esc(money(r.value))}</b></span><span class="st-card-sub">${items(r)}${SEP()}${esc(ago(r.last))}</span></div>`).join('')}</div>`;
     else list = `<div class="st-tablewrap flat"><table class="st-table mk-table"><thead><tr><th>${esc(t('mkt.c.who'))}</th><th>${esc(t('mkt.c.items'))}</th><th>${esc(t('mkt.c.value'))}</th><th>${esc(t('mkt.c.last'))}</th></tr></thead><tbody>${C.list.map((r) => `<tr data-mk-cart="${r.who}"><td>${whoCell(r)}</td><td>${items(r)}</td><td>${esc(money(r.value))}</td><td>${esc(ago(r.last))}</td></tr>`).join('')}</tbody></table></div>`;
     const rough = U.rough ? ` <em class="st-tag t-grey">${esc(t('mkt.u.rough'))}</em>` : '';
     const custTiles = `<div class="st-tiles">
@@ -275,7 +277,7 @@ window.AdminMarketing = (() => {
       ${'ltvProfit' in U ? tile('ltvProfit', `${esc(money(U.ltvProfit))} <em class="st-tag t-grey">${esc(t('mkt.u.mgmt'))}</em>${rough}`, t('mkt.u.ltvProfit'), note(t('mkt.u.ltvProfitNote')), 'money') : ''}
       ${tile('customers', esc(num(U.customers)), t('mkt.u.total'))}
     </div>`;
-    const top = U.top.map((c) => li(line(c.name || t('mkt.c.someone')), esc(`${P().plural('mkt.u.orders', c.orders)} · ${money(c.sales)}`))).join('');
+    const top = U.top.map((c) => li(line(c.name || t('mkt.c.someone')), esc(`${P().plural('mkt.u.orders', c.orders)}${SEP()}${money(c.sales)}`))).join('');
     const govName = (g) => (g.id === 'rest' ? t('mkt.u.govRest') : g.id === 'other' || !g.name ? t('mkt.u.govNone') : P().tr(g.name));
     const govs = U.governorates.map((g) => li(esc(govName(g)), esc(pct(g.share)))).join('');
     return `<h3 class="st-h">${esc(t('mkt.c.title'))}</h3>${cartTiles}

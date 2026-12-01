@@ -130,13 +130,13 @@ test('«السلات والعملاء» for Management (Arabic, a computer): car
   assert.match(await page.innerText('[data-mk-tile="abandoned"]'), /^٢\s*سلة اتسابت في آخر ٣ شهور\s*فيها ‏?٨٣٠/);
   const rows = await page.$$eval('[data-mk-box="abandoned"] tbody tr', (r) => r.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
   assert.strictEqual(rows.length, 2);
-  assert.match(rows[0], /^منى علي مسجّل · 01023456789 ماج أبيض، تيشيرت كلاسيك ‏?٥٢٠ ج\.م\.‏? من يومين$/);
+  assert.match(rows[0], /^منى علي مسجّل، 01023456789 ماج أبيض، تيشيرت كلاسيك ‏?٥٢٠ ج\.م\.‏? من يومين$/);
   assert.match(rows[1], /^زائر من غير حساب كاب ‏?٣١٠ ج\.م\.‏? امبارح$/);
   assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['open', 'abandoned', 'avgCart', 'avgOrder', 'perCustomer', 'repeat', 'newReturning', 'ltvSales', 'ltvProfit', 'customers']);
   assert.match(await page.innerText('[data-mk-tile="repeat"]'), /٥٠٪/);
   assert.match(await page.innerText('[data-mk-tile="ltvSales"]'), /تقريبي/);
   assert.match(await page.innerText('[data-mk-tile="ltvProfit"]'), /الإدارة بس/);
-  assert.match(await page.innerText('[data-mk-box="top"]'), /منى علي\s*طلبين ·[\s\S]*كريم حسن\s*طلب واحد ·/);
+  assert.match(await page.innerText('[data-mk-box="top"]'), /منى علي\s*طلبين،[\s\S]*كريم حسن\s*طلب واحد،/);
   assert.match(await page.innerText('[data-mk-box="governorates"]'), /القاهرة\s*٦٦٫٧٪[\s\S]*الجيزة\s*٣٣٫٣٪/, 'three orders of the same price');
   assert.match(await page.innerText('[data-mk-tile="newReturning"]'), /^٣ \/ ٠/, 'all three customers\' orders are new in the last 3 months');
   assert.match(await page.innerText('#tab-marketing [data-mk-note]'), /قيمة العميل «تقريبي»/);
