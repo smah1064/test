@@ -97,6 +97,29 @@
   .tn-n b { font-size: 21px; }
 }
 @media (max-width: 999px) { .tn-more, .tn-chips .na-chip { min-height: 44px; } }
+/* «الأرقام» for Catalogue (Management's approved picture, 1 Dec): every number and product name opens its list. */
+.tc-tiles.tc-three-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+button.tn-n { border: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; width: 100%; }
+button.tn-n:hover { background: #edf1f7; }
+button.tn-n:focus-visible, .tc-li:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tn-n.warn b { color: #b35c00; }
+.tc-period[hidden] { display: none; }
+.tc-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tc-box { border: 1px solid #eef0f4; border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.tc-box h3 { font-size: 14px; margin: 0 0 6px; }
+.tc-box h3 small { display: block; font-weight: 400; color: #7b8394; font-size: 12px; }
+.tc-li { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; font: inherit; font-size: 13.5px; color: inherit; text-align: start; padding: 4px 0; border: 0; border-top: 1px solid #f0f1f4; background: none; min-width: 0; }
+.tc-box h3 + .tc-li { border-top: 0; }
+.tc-li span { min-width: 0; overflow-wrap: anywhere; }
+.tc-li b { white-space: nowrap; }
+button.tc-li { cursor: pointer; }
+button.tc-li:hover span { text-decoration: underline; }
+.tc-li .red { color: #c92a2a; }
+.tc-none { margin: 0; font-size: 13px; color: #7b8394; }
+.tc-quiet { margin: 4px 0 0; padding: 14px 12px; border: 1px dashed #e3e6ec; border-radius: 12px; font-size: 14px; color: #7b8394; text-align: center; }
+.tc-designs { margin: 14px 0 0; }
+@media (max-width: 700px) { .tc-three { grid-template-columns: 1fr; } }
+@media (max-width: 999px) { button.tc-li { min-height: 44px; } }
 /* Issue #123 (owner's OK, 30 Nov): approximate profit, a late share's base, rows on a phone. */
 #tab-stats .t-grey { background: #eceef3; color: #4a5160; }
 #tab-stats .st-tile em.st-tag, #tab-stats .st-box h3 em.st-tag { font-style: normal; font-size: 11.5px; font-weight: 700; line-height: 1.6; vertical-align: middle; }

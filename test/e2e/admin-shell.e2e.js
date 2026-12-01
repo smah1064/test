@@ -100,7 +100,8 @@ const EXPECT = {
     screens: ['today', 'products', 'library', 'approvals', 'activity'],
     bar: ['today', 'products', 'library'],
     needs: ['myPending', 'noPhoto', 'pausedDesigns'],
-    nums: ['productsLive', 'designs'],
+    // (Their «الأرقام» card has the products and designs; «نظرة سريعة» doesn't repeat them: Management, 1 Dec.)
+    nums: [],
     quick: ['products', 'library', 'library'],
     live: ['myPending'],
   },
