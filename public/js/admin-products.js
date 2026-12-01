@@ -1555,9 +1555,8 @@
     const colors = (P.colors || []).length ? P.colors : [null];
     const sizes = (P.sizes || []).length ? P.sizes : [null];
     const rows = colors.flatMap((c) => sizes.map((z) => [c, z]));
-    const manyC = (P.colors || []).length > 1;
-    const manyS = (P.sizes || []).length > 1;
-    const rule = t(manyC && manyS ? 'pm.sku.ruleBoth' : manyC ? 'pm.sku.ruleColour' : manyS ? 'pm.sku.ruleSize' : 'pm.sku.ruleNone');
+    // (One line for every product, as approved: Management kept it over a line per kind of product, 1 Dec.)
+    const rule = t('pm.sku.ruleBoth');
     const all = S.skuAll === P.id || rows.length <= SKU_SHOWN;
     const tr1 = ([c, z], i) => `<tr data-pm-sku-row${!all && i >= SKU_SHOWN ? ' hidden' : ''}><td>${skuChip(skuCode(P, c, z))}</td><td>${c ? esc(tr(c.name)) : '—'}</td><td>${z ? `<bdi>${esc(tr(z.label))}</bdi>` : '—'}</td></tr>`;
     return `<div class="pm-sku" id="pm-sku">

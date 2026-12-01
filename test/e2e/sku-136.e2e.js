@@ -202,7 +202,8 @@ test('2b. fewer than 16 codes: no button; one colour (the mug): the code leaves 
   assert.deepStrictEqual(await page.locator('#pm-sku tbody tr:visible td:first-child').allTextContents(), want);
   assert.ok(want.every((c) => /^\d{4}-\d{2}$/.test(c)), want.join());
   assert.strictEqual(await page.locator('#pm-sku [data-pm-act="sku-all"]').count(), 0);
-  assert.match(await page.textContent('#pm-sku p'), /لون واحد، فمفيش رقم لون/);
+  // (The approved line for every product, Management 1 Dec: not a line of its own for one colour.)
+  assert.match(await page.textContent('#pm-sku p'), /بعده رقم اللون \(حسب ترتيبه في المنتج\)، وبعده رقم المقاس/);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
