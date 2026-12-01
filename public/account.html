@@ -118,6 +118,8 @@
           <div class="field"><label for="up-phone" data-i18n="checkout.phone"></label><input id="up-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="01xxxxxxxxx" maxlength="30" required></div>
           <div class="field"><label for="up-email" data-i18n="acct.emailOptional"></label><input id="up-email" type="email" autocomplete="email" dir="ltr" maxlength="200"></div>
           <div class="field"><label for="up-pass" data-i18n="acct.newPassword"></label><input id="up-pass" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></div>
+          <!-- «التسويق» stage 4: the unticked «ابعتولي عروض وأخبار» box (as at checkout, picture m9). -->
+          <div data-mk-offers="signup"></div>
           <div class="captcha-box" id="cap-up"></div>
           <button class="btn btn-primary btn-block" type="submit" data-i18n="acct.create"></button>
           <p class="muted small" style="margin:10px 0 0;line-height:1.6" data-i18n="acct.why"></p>
@@ -167,6 +169,8 @@
         <div class="field"><label for="pf-address" data-i18n="checkout.address"></label><textarea id="pf-address" dir="auto" rows="2" maxlength="300"></textarea></div>
         <div class="field"><label for="pf-notes" data-i18n="checkout.notes"></label><input type="text" id="pf-notes" dir="auto" maxlength="500"></div>
         <button class="btn btn-primary" type="submit" data-i18n="houses.save"></button>
+        <!-- «التسويق» stage 4: offers and news on or off (saved at once; not part of the form's Save). -->
+        <div data-mk-consent-switch hidden style="margin-top:16px"></div>
       </form>
       <!-- Password, and Delete my account below it: one card, two forms (Enter in one never sends the other). -->
       <div class="card acct-card" id="v-security" hidden>

@@ -298,6 +298,7 @@ function mount(app, { store, dataDir, guard, HttpError, customer = null, siteBas
       ...(who.name ? { name: String(who.name).slice(0, 120) } : {}),
       ...(phone ? { phone } : {}),
       ...(who.email ? { email: String(who.email).slice(0, 200) } : {}),
+      ...(who.orderId ? { orderId: String(who.orderId) } : {}),
     };
     store.mutate((d) => { d.mkConsent ||= []; d.mkConsent.push(row); });
     return row;
@@ -309,14 +310,16 @@ function mount(app, { store, dataDir, guard, HttpError, customer = null, siteBas
     try {
       if (!req || !req.body || req.body.offers !== true || !order) return;
       const c = order.customer || {};
-      record(true, 'checkout', { customerId: order.customerId, name: c.name, phone: c.phone, email: c.email }, order.lang);
+      if ((db().mkConsent || []).some((r) => r.orderId === order.id)) return;
+      record(true, 'checkout', { customerId: order.customerId, name: c.name, phone: c.phone, email: c.email, orderId: order.id }, req.body.offersLang === 'ar' || req.body.offersLang === 'en' ? req.body.offersLang : order.lang);
     } catch (e) { console.warn('[marketing] consent at checkout', e.message); }
   }
   /** src/app.js, POST /api/account/signup, once the account is made: the same box on the sign-up form, when ticked. */
   function consentAtSignup(req, cust) {
     try {
       if (!req || !req.body || req.body.offers !== true || !cust) return;
-      record(true, 'signup', { customerId: cust.id, name: cust.name, phone: cust.phone, email: cust.email }, req.body.lang);
+      if ((db().mkConsent || []).some((r) => r.customerId === cust.id && r.where === 'signup')) return;
+      record(true, 'signup', { customerId: cust.id, name: cust.name, phone: cust.phone, email: cust.email }, req.body.offersLang || req.body.lang);
     } catch (e) { console.warn('[marketing] consent at sign-up', e.message); }
   }
   /**
@@ -332,7 +335,8 @@ function mount(app, { store, dataDir, guard, HttpError, customer = null, siteBas
         for (const r of d.mkConsent) {
           if (r.customerId === cust.id || (phone && r.phone === phone)) { delete r.name; delete r.email; delete r.phone; if (!r.customerId) r.customerId = cust.id; }
         }
-        if (d.mkConsent.some((r) => r.customerId === cust.id)) d.mkConsent.push({ id: crypto.randomBytes(8).toString('hex'), at: new Date().toISOString(), on: false, where: 'deleted', lang: 'ar', customerId: cust.id });
+        const mine = d.mkConsent.filter((r) => r.customerId === cust.id);
+        if (mine.length && mine[mine.length - 1].where !== 'deleted') d.mkConsent.push({ id: crypto.randomBytes(8).toString('hex'), at: new Date().toISOString(), on: false, where: 'deleted', lang: 'ar', customerId: cust.id });
       });
     } catch (e) { console.warn('[marketing] forgetting a customer', e.message); }
   }
