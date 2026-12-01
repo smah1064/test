@@ -16,7 +16,7 @@ let server;
 let base;
 test.before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-t1-2607-'));
-  const app = createApp({ dataDir: dir, adminPassword: 'secret', limits: { couponTry: [{ max: 3, ms: 60e3 }] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret', limits: { couponTry: [{ max: 3, ms: 60e3 }] }, cleanupEvery: 0, requireApproval: false });
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
 });

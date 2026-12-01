@@ -47,7 +47,7 @@ test.before(async () => {
   process.env.ANTHROPIC_API_KEY = 'test-key';
   const { createApp } = require('../src/app');
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-shots-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', cleanupEvery: 0, captcha: null, payChoice: true, limits: { designs: [{ max: 1e6, ms: 1000 }], orders: [{ max: 1e6, ms: 1000 }] } });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', cleanupEvery: 0, captcha: null, payChoice: true, limits: { designs: [{ max: 1e6, ms: 1000 }], orders: [{ max: 1e6, ms: 1000 }] } });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await (await send('POST', '/api/admin/login', { password: 'secret' })).json()).token;

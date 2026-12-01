@@ -25,8 +25,8 @@ function fakePod(strings, lang) {
     // (Made wording per order, as common.js: an engraved or CNC piece says "made". QA #4.)
     isMade: (x) => ['engrave', 'lasercut', 'cnc'].includes(typeof x === 'string' ? x : (x && x.process) || ''),
     tMade: (key, params, made) => (made && strings[key + '.make'] ? t(key + '.make', params) : t(key, params)),
-    tCod: (key, params) => t(key, params), // (the cash-on-delivery words whatever the site's switch says)
     tr: (v) => (v && typeof v === 'object' ? v[lang] || v.en || '' : v == null ? '' : String(v)),
+    sidesText: (sides) => (sides || []).map((s) => (s && typeof s === 'object' && 'name' in s ? s.name : s)).map((v) => (v && typeof v === 'object' ? v[lang] || v.en || '' : String(v || ''))).filter(Boolean).join(' + '),
     esc: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
     money: (n) => digits(`EGP ${n}`),
     num: (n) => digits(n),
@@ -34,8 +34,8 @@ function fakePod(strings, lang) {
     date: (d) => String(d),
     api: async () => { throw new Error('no network'); },
     orderKey: (id, k) => k || '', orderHeaders: (k) => (k ? { 'x-order-key': k } : {}), orderPath: (p, id, k) => `/${p}?id=${encodeURIComponent(id)}${k ? `&k=${k}` : ''}`,
-    // (Cash on delivery, as during the preview: src/payment-wording.js.)
-    payment: { prepayOnly: false, set() {} },
+    // (Paying in advance is the only way since 1 Dec 2026.)
+    payment: { prepayOnly: true, set() {} },
   };
 }
 
@@ -99,20 +99,20 @@ const ORDER = {
   status: 'shipped', customer: { name: 'منى', city: 'الدقي', governorate: { en: 'Giza', ar: 'الجيزة' } },
   items: [{ productName: { en: 'Business cards', ar: 'كروت شخصية' }, color: { name: { en: 'Matte', ar: 'مطفي' } }, size: { label: '100' }, sides: [{ name: { en: 'Front', ar: 'الأمام' } }], price: 450, copies: 3, unitPrice: 150, merge: { count: 3 } }],
   subtotal: 450, discount: 0, coupon: 'SHIPFREE', shipping: 0, delivery: { speed: 'standard', fee: 0 }, total: 450,
-  payment: { method: 'cod', status: 'pending' }, shipment: { shippedAt: '2026-11-22T10:00:00Z', deliveredAt: null },
+  payment: { method: 'instapay', status: 'awaiting', amount: 450 }, shipment: { shippedAt: '2026-11-22T10:00:00Z', deliveredAt: null },
 };
 
-test('invoice: a delivered cash-on-delivery order is paid, with nothing left to pay', async () => {
+test('invoice: paid in advance (the only way since 1 Dec 2026): not paid yet, the amount due and the way; once paid, nothing left to pay', async () => {
   const before = await invoiceHtml(ORDER, 'en');
   assert.match(before, /Not paid yet/);
-  assert.match(before, /Amount due on delivery/);
-  const delivered = { ...ORDER, status: 'delivered', shipment: { ...ORDER.shipment, deliveredAt: '2026-11-24T10:00:00Z' } };
-  const en = await invoiceHtml(delivered, 'en');
-  assert.match(en, /Paid on delivery/);
-  assert.doesNotMatch(en, /Not paid yet|Amount due on delivery/);
-  const ar = await invoiceHtml(delivered, 'ar');
-  assert.match(ar, /اتدفع عند الاستلام/);
-  assert.doesNotMatch(ar, /لم يُدفع بعد|المبلغ المطلوب عند الاستلام/);
+  assert.match(before, /Amount due/);
+  assert.match(before, /Payment in advance · InstaPay/);
+  assert.doesNotMatch(before, /on delivery|Cash/i);
+  const paid = { ...ORDER, status: 'delivered', payment: { ...ORDER.payment, status: 'paid', paidAt: '2026-11-21T10:00:00Z' }, shipment: { ...ORDER.shipment, deliveredAt: '2026-11-24T10:00:00Z' } };
+  const en = await invoiceHtml(paid, 'en');
+  assert.doesNotMatch(en, /Not paid yet|Amount due/);
+  const ar = await invoiceHtml(paid, 'ar');
+  assert.doesNotMatch(ar, /عند الاستلام|لسه ما اتدفعش|المبلغ المطلوب/);
 });
 
 test('invoice: a free-shipping coupon has its line; Arabic copies counted 3–10 in the plural', async () => {
@@ -154,7 +154,7 @@ test('new texts exist in English and Egyptian Arabic', () => {
   vm.runInNewContext(read('js/i18n.js'), { window });
   for (const f of ['js/i18n-aftercare.js', 'js/i18n-proof.js', 'js/i18n-invoice.js']) vm.runInNewContext(read(f), { window });
   const strings = window.POD_STRINGS; // i18n.js sets its own object
-  for (const k of ['order.waiting_you', 'proofPage.doneRejectEdit', 'proofPage.toOrderEdit', 'invoice.paidOnDelivery', 'invoice.copies.few', 'invoice.qty.names.few', 'proof.names.few']) {
+  for (const k of ['order.waiting_you', 'proofPage.doneRejectEdit', 'proofPage.toOrderEdit', 'invoice.methodPrepay', 'invoice.copies.few', 'invoice.qty.names.few', 'proof.names.few']) {
     assert.ok(Object.prototype.toString.call(strings[k]) === '[object Array]' && strings[k].length === 2 && strings[k].every((v) => typeof v === 'string' && v.trim()), k);
     assert.match(strings[k][1], /[؀-ۿ]/, k);
   }

@@ -25,10 +25,13 @@ const OPEN_LIMITS = Object.fromEntries(
   ['designs', 'designsAll', 'orders', 'shares', 'artwork', 'draftSave'].map((k) => [k, [{ max: 1e6, ms: 1000 }]]),
 );
 
-/** `options`: more createApp options (e.g. { prepayOnly: true }: the shop as it will talk about paying from launch). */
+/**
+ * `options`: more createApp options. (Tests: an order placed through the server without a way to pay arrives paid in
+ * advance and confirmed; one placed at checkout names its way and waits for the money, as on the real site.)
+ */
 async function startServer(options = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-e2e-'));
-  const shop = createApp({ dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options });
+  const shop = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options });
   // («التسويق», stage 1: until src/app.js mounts src/marketing-routes.js itself (the [MERGE] issue's list), its routes are
   // put in front of the shop here, so the site's counter has its server. Once app.locals.marketing exists, nothing is added.)
   const mk = shop.locals.marketing ? null : require('../marketing-server').wrap(shop, dataDir);
@@ -37,8 +40,9 @@ async function startServer(options = {}) {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
   const base = `http://127.0.0.1:${server.address().port}`;
-  // Paying in advance needs where to pay (the owner's details, QA #24 / #30): a test shop gets some.
-  if (options.prepayOnly || options.payChoice) {
+  // Paying in advance (the only way) needs where to pay (the owner's details, QA #24 / #30): a test shop gets some,
+  // unless the test is about a shop without them (noPayDetails).
+  if (!options.noPayDetails) {
     const login = await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: options.adminPassword || 'secret' }) });
     const { token } = await login.json();
     await fetch(`${base}/api/admin/pay-settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wallet: '01012345678', instapay: 'shop@instapay', holdHours: 48 }) });
@@ -328,3 +332,15 @@ async function switchLang(page) {
   }
 }
 module.exports.switchLang = switchLang;
+
+/**
+ * The send form (#143): pick a printer or workshop from the comparison (none is picked by itself). `houseId` the one
+ * to pick; without it, the first card. Waits until it is ticked.
+ */
+async function pickHouse(page, key, houseId) {
+  const card = houseId ? `#na-panel [data-send-panel="${key}"] [data-send-card="${houseId}"]` : `#na-panel [data-send-panel="${key}"] [data-send-card]`;
+  await page.waitForSelector(card);
+  await page.locator(card).first().click();
+  await page.waitForFunction(([k, h]) => { const r = document.querySelector(`#na-panel [data-send-house="${k}"]:checked`); return r && (!h || r.value === h); }, [key, houseId || '']);
+}
+module.exports.pickHouse = pickHouse;

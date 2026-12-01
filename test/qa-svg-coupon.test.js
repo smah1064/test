@@ -212,7 +212,7 @@ let app;
 let token;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa-svg-coupon-'));
-  app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN], couponTry: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN], couponTry: [OPEN] }, cleanupEvery: 0, requireApproval: false });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;

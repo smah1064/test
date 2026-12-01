@@ -214,7 +214,7 @@ test('the order page: the card above the items (before the tracking), «هدية
   assert.match(ORDER, /<h3>\$\{POD\.num\(i \+ 1\)\}\. \$\{esc\(tr\(item\.productName\)\)\}\$\{gift \? ` \$\{PODGifts\.tagHtml\(\)\}` : ''\}<\/h3>/);
   assert.match(ORDER, /<div class="price">\$\{money\$ && gift \? PODGifts\.freeHtml\(\) : money\$ \? /);
   // The totals are the server's, as before (nothing about gifts in the summary).
-  const summary = ORDER.slice(ORDER.indexOf('<div class="card summary"'), ORDER.indexOf('${POD.payment.prepayOnly && !team && !o.cancelled ? guaranteeHtml(o)'));
+  const summary = ORDER.slice(ORDER.indexOf('<div class="card summary"'), ORDER.indexOf('${!team && !o.cancelled ? guaranteeHtml(o)'));
   assert.ok(summary.length > 200);
   assert.doesNotMatch(summary, /gift/i);
   assert.match(summary, /money\(o\.subtotal\)[\s\S]*money\(o\.total\)/);

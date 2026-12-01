@@ -46,12 +46,12 @@ const roles = require('./roles');
 const { PROTECTED } = require('./owners');
 const plans = require('./plans');
 const skus = require('./sku');
+const printers = require('./printers');
 const stats = require('./stats');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
 const ai = require('./ai');
 const notify = require('./notify');
-const { PREPAY_ONLY } = require('./payment-wording');
 const dispatch = require('./dispatch');
 const accounting = require('./accounting');
 const finance = require('./finance');
@@ -399,7 +399,7 @@ function publicItem(item) {
   };
 }
 
-/** `payment`: how the shop takes payment ({ prepayOnly }, src/payment-wording.js), for the order page's and invoice's wording. */
+/** `payment`: how the shop takes payment (in advance only, Management 1 Dec 2026: no cash on delivery), for the order page's and invoice's wording. */
 const prepaidUnpaid = (o) => Boolean(o && o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid');
 /** What the customer sees of a payment: the amounts and states, never who on the team recorded them. */
 function customerPayment(p) {
@@ -573,7 +573,7 @@ function orderTimeline(order) {
   ];
 }
 /** The shop's own details, for invoices and the tracking page (and how it takes payment: see publicOrder). */
-function shopInfo(payment = { prepayOnly: PREPAY_ONLY }) {
+function shopInfo(payment = { prepayOnly: true }) {
   return {
     name: { en: 'ebda3', ar: 'إبداع' },
     url: notify.siteUrl() || null,
@@ -803,15 +803,15 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, prepayOnly = PREPAY_ONLY, payChoice = false, protectedStaff = PROTECTED }) {
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED }) {
   if (!adminPassword) throw new Error('adminPassword is required');
-  // How the shop takes payment, for the pages' and messages' wording (src/payment-wording.js; tests set it here).
-  // (Both, while testing: cash on delivery, or paying in advance by transfer for whoever chooses it. Owner, 29 Nov.)
-  const PAYMENT = Object.freeze({ prepayOnly: Boolean(prepayOnly), ...(!prepayOnly && payChoice ? { choice: true } : {}) });
-  /** The wording for one order: an order paid by transfer talks about paying in advance, whatever the shop's mode. */
-  const payFor = (o) => ({ prepayOnly: Boolean(PAYMENT.prepayOnly || (PAYMENT.choice && o && o.payment && o.payment.method && o.payment.method !== 'cod')) });
-  /** Checkout in "both" mode: the customer chose to pay by transfer. */
-  const choseTransfer = (body) => Boolean(PAYMENT.choice && body && typeof body.payWith === 'string' && body.payWith !== 'cod');
+  // How the shop takes payment: in advance only, by Vodafone Cash or InstaPay (Management, 1 Dec 2026: cash on delivery
+  // is gone, before the launch too). (`prepayOnly` stays in what the pages are told, for pages loaded before this.)
+  const PAYMENT = Object.freeze({ prepayOnly: true });
+  const payFor = () => PAYMENT;
+  // Tests only (never set by server.js): an order sent without a way to pay arrives as paid in advance and confirmed,
+  // so the tests of what happens after payment don't each pay first. Orders that name a way to pay go the real way.
+  const arrivesPaid = (body) => Boolean(ordersArrivePaid && !(body && body.payWith));
   const store = new Store(dataDir);
   // What customers pay for delivery: the owner's saved prices, read afresh each time (QA #16).
   setDeliveryProvider(() => store.db.deliveryPrices || null);
@@ -1301,8 +1301,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       mockup: { width: MOCKUP_WIDTH, height: MOCKUP_HEIGHT },
       pricing: { extraSide: EXTRA_SIDE_PRICE, shipping: deliveryPrices().flat, freeShippingOver: deliveryPrices().freeOver },
       delivery: { standardDays: DELIVERY_DAYS.standard, expressDays: DELIVERY_DAYS.express, expressFee: expressFee() },
-      // Paying in advance only (from launch) or cash on delivery (the preview): the pages' wording.
-      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly || PAYMENT.choice ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
+      // Paying in advance only: the pages' wording, and whether the transfer details are saved.
+      payment: { ...PAYMENT, transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false },
       categories: CATEGORIES,
       governorates: GOVERNORATES,
       contact: { whatsapp: notify.shopWhatsApp() || null },
@@ -4835,7 +4835,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return res.status(200).json(customerOrder(already, payFor(already)));
     }
     // Paying in advance: the way to pay is chosen and open before anything else is checked (QA #24 / #30).
-    if (PAYMENT.prepayOnly || choseTransfer(body)) prepayFor(req, 0);
+    if (!arrivesPaid(body)) prepayFor(req, 0);
     const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
     const c = {
       name: cleanString(customer.name, 'name', { max: 120 }),
@@ -5006,7 +5006,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const me = currentCustomer(req);
     // Wallet credit (signed in, paying in advance): taken off what is paid, checked again under the lock below.
     const credit = creditFor(req, total);
-    const payment = PAYMENT.prepayOnly || choseTransfer(req.body) ? prepayFor(req, round2(total - credit), { credit }) : { method: 'cod', status: 'pending' };
+    const payment = arrivesPaid(req.body)
+      ? { method: 'transfer', status: 'paid', amount: round2(total - credit), ...(credit ? { credit } : {}), paidAt: now, received: [], proofs: [] }
+      : prepayFor(req, round2(total - credit), { credit });
     const order = store.createOrder({
       id: crypto.randomUUID(),
       createdAt: now,
@@ -5019,8 +5021,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       shipping,
       delivery,
       total,
-      // Cash on delivery (the preview): collected by the courier. Paying in advance (launch, QA #24 / #30): the way the
-      // customer chose, waiting for the money, with where to send it as it was when they ordered; printing waits.
+      // Paid in advance (QA #24 / #30; the only way since 1 Dec 2026): the way the customer chose, waiting for the money,
+      // with where to send it as it was when they ordered; printing waits.
       payment,
       // (`creditFrom`: the wallet it came from, the account's own mobile, not the delivery one: it goes back there. #98)
       ...(credit ? { creditUsed: credit, creditFrom: walletKey(me && me.phone) } : {}),
@@ -5075,8 +5077,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     rememberOrderHere(req, res, order);
     res.status(201).json(customerOrder(order, payFor(order)));
     // Books: the AI redraws every page with the child, in the background, once the order is paid (Management, 30 Nov:
-    // the cover is drawn for everyone, the pages after payment; #100). Paid on the spot (credit) or cash on delivery:
-    // now.
+    // the cover is drawn for everyone, the pages after payment; #100). Paid on the spot (wallet credit): now.
     bookRedraws(order);
     // Tell the shop and the customer, after answering: sending never holds up or fails an order.
     // The shop's alerts have an hourly budget for the whole shop; the customer's confirmation is always
@@ -5090,7 +5091,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       store.save();
       return;
     }
-    notify.orderPlaced(order, { origin: linkBase(req), lang: order.lang, admin: toShop, customer: toCustomer, prepayOnly: payFor(order).prepayOnly })
+    notify.orderPlaced(order, { origin: linkBase(req), lang: order.lang, admin: toShop, customer: toCustomer })
       .then((result) => {
         order.notifications = { ...result, at: new Date().toISOString() };
         store.save();
@@ -5241,7 +5242,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const creditHome = (o) => o.creditFrom || (o.customer && o.customer.phone);
   /** The credit a signed-in customer's wallet takes off this total (paying in advance, a confirmed mobile), or 0. */
   function creditFor(req, total) {
-    if (!PAYMENT.prepayOnly || !(total > 0)) return 0;
+    if (!(total > 0)) return 0;
     const me = currentCustomer(req);
     if (!phoneConfirmed(me)) return 0;
     const bal = walletOf(me.phone).balance || 0;
@@ -6297,7 +6298,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (typeof notify.orderShipped !== 'function') return;
     const siteUrl = linkBase(req);
     Promise.resolve()
-      .then(() => notify.orderShipped(forCustomer(order), { siteUrl, prepayOnly: payFor(order).prepayOnly }))
+      .then(() => notify.orderShipped(forCustomer(order), { siteUrl }))
       .then((result) => {
         order.notifications = { ...(order.notifications || {}), shipped: { ...(result || {}), at: new Date().toISOString() } };
         store.save();
@@ -6778,7 +6779,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
     if (!order) throw new HttpError(404, 'orderNotFound');
     const status = payStatusOf(req, order);
-    order.payment = { ...(order.payment || { method: 'cod' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
+    order.payment = { ...(order.payment || { method: 'transfer' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
     store.save();
     if (status === 'paid') paidNow(order.id);
     return { payment: order.payment };
@@ -7420,8 +7421,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const list = store.db.approvals || [];
     res.json({
       ok: true, id: w.id, role: w.role, roles: w.roles, perms: [...w.perms], emailReady: notify.emailReady(),
-      // (The dashboard's payment lines: nothing to collect on delivery once the shop takes payment in advance.)
-      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly || PAYMENT.choice ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
+      // (The dashboard's payment lines: paid in advance, nothing to collect on delivery.)
+      payment: { ...PAYMENT, transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false },
       ...(w.emergency ? { emergency: true, weakPassword: auth.weak } : { name: w.name, shown: w.shown || w.name }),
       ...approvalCounts(w),
     });
@@ -8512,7 +8513,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     },
     // Marked paid with the status button, nothing typed: paid in advance, the whole amount would enter the books with
     // no place and no check, so a team member's waits for Management (record the transfer instead, which is checked
-    // against what is due). Cash on delivery, or back to not paid: at once. Review, 29 Nov.
+    // against what is due). Back to not paid (or an order from before 1 Dec 2026 paid on delivery): at once. Review, 29 Nov.
     'PATCH /api/admin/orders/:orderId/payment': (req) => {
       const order = orderFor(req);
       if (payStatusOf(req, order) === 'paid' && isPrepaid(order) && order.payment.status !== 'paid') return {};
@@ -11380,6 +11381,53 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (own) return own === NO_HOUSE ? '' : own;
     return groupHouses()[p.category] || '';
   };
+  /**
+   * Each printer / workshop's record with us (#143, the send panel's comparison): jobs it has now (away), on time in
+   * its last 20 jobs that had an agreed day and came back, and when it last had one.
+   */
+  function houseRecords() {
+    const rec = {};
+    const timed = {};
+    const of = (id) => (rec[id] ||= { out: 0, onTime: 0, timed: 0, lastAt: null });
+    for (const order of store.listOrders()) {
+      for (const item of order.items) {
+        const plan = item.plan;
+        const trips = plan ? plan.jobs.flatMap((j) => [...(j.trips || []), ...(j.house ? [j.house] : [])]) : [item.houseDone, item.house].filter(Boolean);
+        for (const trip of trips) {
+          if (!trip || !trip.houseId) continue;
+          const r = of(trip.houseId);
+          if (trip.state === 'away' && !order.cancelled) r.out += 1;
+          if (trip.at && (!r.lastAt || trip.at > r.lastAt)) r.lastAt = trip.at;
+          const doneAt = trip.readyAt || trip.backAt;
+          if (doneAt && trip.due) (timed[trip.houseId] ||= []).push({ at: trip.at || '', ok: finance.dayOf(doneAt) <= trip.due });
+        }
+      }
+    }
+    for (const [id, list] of Object.entries(timed)) {
+      const last = list.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 20);
+      Object.assign(of(id), { timed: last.length, onTime: last.filter((x) => x.ok).length });
+    }
+    return rec;
+  }
+  /**
+   * What a job costs at a printer / workshop from its price list: each size at its own price, a plan's step at its
+   * method's price when the list has one. { amount, priced, unit (one price for every line), pieces, sides }.
+   */
+  function jobListCost(item, houseId, plan, job, step) {
+    const sides = step ? Math.max(1, step.sides.length) : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length);
+    const partLines = job ? plans.partLines(item, plan, job.part, copiesOf(item)) : null;
+    const pieces = partLines ? partLines.reduce((n, l) => n + l.qty, 0) : copiesOf(item);
+    // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov).
+    const lines = partLines ? partLines.map((l) => ({ qty: l.qty, size: l.size || item.size }))
+      : item.quantities && item.quantities.length ? item.quantities.map((l) => ({ qty: l.qty, size: l.size }))
+        : item.kind === 'photoset' && Array.isArray(item.photos) ? item.photos.map((ph) => ({ qty: ph.copies, size: ph.size })) : [{ qty: pieces, size: item.size }];
+    // (A step at its own price when the list has one for that method: Management, 30 Nov.)
+    const priced = lines.map((l) => ({ ...l, price: finance.housePriceFor(store.db, houseId, { productId: item.productId, size: l.size }, step ? step.process : undefined) }));
+    const price = priced.every((l) => l.price) ? priced[0].price : null;
+    const amount = price ? finance.round2(priced.reduce((n, l) => n + finance.jobAmount(l.price, sides, Number(l.qty) || 0), 0)) : 0;
+    const same = price && priced.every((l) => l.price === price);
+    return { amount, priced: Boolean(price), price, sides, pieces, ...(same && sides === 1 ? { unit: price.first } : {}) };
+  }
   /** product id -> the house its jobs go to (products with none are left out). */
   const effectiveHouses = () => Object.fromEntries(PRODUCTS.map((p) => [p.id, houseOfProduct(p)]).filter(([, h]) => h));
   /**
@@ -11429,18 +11477,107 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     };
   })();
 
+  // Several printers / workshops per product (#143): the lists made once from the group choices made before.
+  const printersOnce = () => { if (!store.db.productPrinters) store.mutate((db) => printers.migrate(db, PRODUCTS, { none: NO_HOUSE })); };
+  /** A product's photo for the dashboard's lists (small), or null. */
+  const productPhoto = (p) => {
+    const k = p.base || p.id;
+    for (const dir of ['designed', 'lifestyle']) if (fs.existsSync(path.join(__dirname, '..', 'public', 'img', dir, `${k}.webp`))) return `/img-w/320/${dir}/${k}.webp`;
+    return null;
+  };
   app.get('/api/admin/houses', requireAdmin, (req, res) => {
     houseGroupsOnce();
+    printersOnce();
+    const lists = store.db.productPrinters || {};
     res.json({
       houses: houses(),
       productHouses: productHouses(),
       groupHouses: groupHouses(),
       effective: effectiveHouses(),
+      // (#143) Each product's printers / workshops, each with the kinds of work it does for it.
+      printers: lists,
       // Archived products only while a house is still set for them.
-      products: adminProductList(new Set(Object.keys(productHouses()))),
+      products: adminProductList(new Set([...Object.keys(productHouses()), ...Object.keys(lists)])).map((p) => {
+        const full = getProduct(p.id);
+        return { ...p, kinds: printers.kindsOf(full), photo: full ? productPhoto(full) : null, sku: full ? (skus.numbersOf(store.db, full) || {}).n || null : null };
+      }),
+      kindNames: Object.fromEntries(finance.HOUSE_PROCESSES.map((k) => [k, dispatch.METHOD_NAMES[k] || { en: k, ar: k }])),
       categories: CATEGORIES,
       email: notify.emailReady(),
     });
+  });
+  /** One product's printers / workshops (#143): [{ houseId, kinds }], each place once. */
+  app.put('/api/admin/product-printers/:productId', requireAdmin, express.json(), (req, res) => {
+    const product = getProduct(req.params.productId);
+    if (!product) throw new HttpError(400, 'unknownProduct');
+    printersOnce();
+    const { list, error } = printers.clean((req.body || {}).printers, product, new Set(houses().map((h) => h.id)));
+    if (error) throw new HttpError(400, error);
+    store.mutate((db) => {
+      db.productPrinters ||= {};
+      if (list.length) db.productPrinters[product.id] = list;
+      else delete db.productPrinters[product.id];
+    });
+    res.locals.summary = enAr(`Printers of ${pickEn(product.name)}: ${list.map((x) => (findHouse(x.houseId) || {}).name).join(', ') || 'none'}`, `مطابع وورش ${(product.name && product.name.ar) || product.id}: ${list.map((x) => (findHouse(x.houseId) || {}).name).join('، ') || 'ولا واحدة'}`);
+    res.json({ printers: store.db.productPrinters || {} });
+  });
+  /**
+   * Several products at once (#143): `add` a place (with the kinds of work ticked; each product keeps only the ones it
+   * is made with, none of them: left out and named in `skipped`), or `remove` a place from all of them.
+   */
+  app.post('/api/admin/product-printers', requireAdmin, express.json(), (req, res) => {
+    const b = req.body || {};
+    const ids = Array.isArray(b.productIds) ? [...new Set(b.productIds.filter((x) => typeof x === 'string'))].slice(0, 300) : [];
+    const list = ids.map((id) => getProduct(id)).filter(Boolean);
+    if (!list.length) throw new HttpError(400, 'unknownProduct');
+    const add = b.add && typeof b.add === 'object' ? b.add : null;
+    const remove = typeof b.remove === 'string' ? b.remove : '';
+    if (!add === !remove) throw new HttpError(400, 'badPrinters');
+    const houseId = add ? String(add.houseId || '') : remove;
+    if (!findHouse(houseId)) throw new HttpError(404, 'houseNotFound');
+    printersOnce();
+    const skipped = [];
+    store.mutate((db) => {
+      db.productPrinters ||= {};
+      for (const p of list) {
+        const cur = (db.productPrinters[p.id] || []).filter((x) => x.houseId !== houseId);
+        if (add) {
+          const own = printers.kindsOf(p);
+          const want = Array.isArray(add.kinds) && add.kinds.length ? add.kinds.map((k) => String(k).toLowerCase()).filter((k) => own.includes(k)) : own;
+          if (!want.length) { skipped.push(p.id); if (cur.length) db.productPrinters[p.id] = [...(db.productPrinters[p.id] || [])]; continue; }
+          db.productPrinters[p.id] = [...cur, { houseId, kinds: want }];
+        } else if (cur.length) db.productPrinters[p.id] = cur;
+        else delete db.productPrinters[p.id];
+      }
+    });
+    const h = findHouse(houseId);
+    res.locals.summary = enAr(`${add ? 'Added' : 'Removed'} ${h.name} ${add ? 'to' : 'from'} ${list.length - skipped.length} products`, `${add ? 'اتضافت' : 'اتشالت'} ${h.name} ${add ? 'لـ' : 'من'} ${list.length - skipped.length} منتج`);
+    res.json({ printers: store.db.productPrinters || {}, skipped });
+  });
+  /**
+   * Who can make this job (#143): the product's printers / workshops that do its kind of work, side by side with their
+   * price for it (their price list), how many of our jobs they have now, on time in their last 20 jobs with an agreed
+   * day, and when they last had one. `others`: the product's places that don't do this kind of work. None is picked.
+   */
+  app.get('/api/admin/items/:itemId/printers', requireAdmin, (req, res) => {
+    const found = store.findItem(req.params.itemId);
+    if (!found) throw new HttpError(404, 'itemNotFound');
+    const { order, item } = found;
+    printersOnce();
+    const plan = item.plan || null;
+    const job = plan && req.query.job ? plan.jobs.find((j) => j.id === req.query.job) : null;
+    if (req.query.job && !job) throw new HttpError(404, 'jobNotFound');
+    const step = job ? plan.steps.find((x) => x.id === job.step) : null;
+    const kinds = step ? [step.process] : dispatch.processesOf(item);
+    const can = printers.forKinds(store.db, item.productId, kinds);
+    const rec = houseRecords();
+    const choices = can.map((x) => ({ x, h: findHouse(x.houseId) })).filter((c) => c.h).map(({ x, h }) => {
+      const r = rec[h.id] || {};
+      const cost = jobListCost(item, h.id, plan, job, step);
+      return { id: h.id, name: h.name, price: cost.priced ? cost.amount : null, ...(cost.unit ? { unitPrice: cost.unit, pieces: cost.pieces } : {}), out: r.out || 0, onTime: r.timed ? Math.round((r.onTime / r.timed) * 100) : null, timed: r.timed || 0, lastAt: r.lastAt || null, kinds: x.kinds || [] };
+    });
+    const others = printers.listOf(store.db, item.productId).filter((x) => !can.includes(x)).map((x) => ({ id: x.houseId, name: (findHouse(x.houseId) || {}).name || '', kinds: x.kinds })).filter((x) => x.name);
+    res.json({ kinds, choices, others, orderNumber: order.number });
   });
   app.post('/api/admin/houses', requireAdmin, express.json(), (req, res) => {
     const { house, error } = dispatch.cleanHouse(req.body);
@@ -11476,6 +11613,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       db.printHouses = houses().filter((h) => h.id !== req.params.id);
       for (const [pid, hid] of Object.entries(productHouses())) if (hid === req.params.id) delete db.productHouses[pid];
       for (const [cid, hid] of Object.entries(groupHouses())) if (hid === req.params.id) delete db.groupHouses[cid];
+      printers.dropHouse(db, req.params.id);
     });
     res.json({ ok: true });
   });
@@ -11656,17 +11794,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
           if (!open) {
             const redoSame = Boolean(lastRedo && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
-            const sides = step ? Math.max(1, step.sides.length) : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length);
-            const partLines = job ? plans.partLines(item, plan, job.part, copiesOf(item)) : null;
-            const pieces = partLines ? partLines.reduce((n, l) => n + l.qty, 0) : copiesOf(item);
-            // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov).
-            const lines = partLines ? partLines.map((l) => ({ qty: l.qty, size: l.size || item.size }))
-              : item.quantities && item.quantities.length ? item.quantities.map((l) => ({ qty: l.qty, size: l.size }))
-                : item.kind === 'photoset' && Array.isArray(item.photos) ? item.photos.map((ph) => ({ qty: ph.copies, size: ph.size })) : [{ qty: pieces, size: item.size }];
-            // (A step at its own price when the list has one for that method: Management, 30 Nov.)
-            const priced = lines.map((l) => ({ ...l, price: finance.housePriceFor(store.db, house.id, { productId: item.productId, size: l.size }, step ? step.process : undefined) }));
-            const price = priced.every((l) => l.price) ? priced[0].price : null;
-            const listAmount = price ? finance.round2(priced.reduce((n, l) => n + finance.jobAmount(l.price, sides, Number(l.qty) || 0), 0)) : 0;
+            const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
             const size = item.size && (item.size.id || item.size);
             charges.push({
               id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
@@ -12004,9 +12132,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   app.get(/^\/(?:([a-z0-9-]+)(?:\.html)?)?$/, (req, res, next) => {
     const name = req.params[0] || 'index';
-    // The money-back guarantee's page is there only while the shop takes payment in advance (src/payment-wording.js;
-    // owner's decision, 26 Nov): otherwise it is not found, like any unknown address (and never served as a file).
-    if (name === 'guarantee' && !PAYMENT.prepayOnly && !PAYMENT.choice) return notFound(req, res, () => res.status(404).end());
     const html = pageFor(name);
     if (!html) return next();
     const preview = (name === 'product' || name === 'design' || name === 'book') && previewFor(name, req);

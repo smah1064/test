@@ -27,7 +27,7 @@ const unzip = (buf) => Object.fromEntries(readZip(buf).map((f) => [f.path, f.dat
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-lantern-ws-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-pass-123', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false, captcha: null });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-pass-123', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false, captcha: null });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   token = (await (await post('/api/admin/login', { password: 'secret-pass-123' })).json()).token;

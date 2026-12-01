@@ -11,7 +11,7 @@ const { createApp } = require('../src/app');
 
 test('a share with no size chosen yet doesn\'t name one; a chosen size is still shown', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa1501-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (url, body) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

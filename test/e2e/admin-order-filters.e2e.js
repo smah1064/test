@@ -226,7 +226,9 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
   await settled(page);
   assert.strictEqual(await page.textContent('#of-more-n'), '1');
   await page.selectOption('#of-pay', 'paid');
-  assert.deepStrictEqual(await rows(page), [O.delivered.number]);
+  // (Paid in advance, the only way since 1 Dec 2026: a test order placed without a way to pay arrives paid; the one
+  // marked paid by hand too.)
+  assert.deepStrictEqual(await rows(page), [O.ready.number, O.delivered.number]);
   await page.selectOption('#of-pay', '');
   await page.selectOption('#of-gov', '');
   await page.selectOption('#of-speed', 'express');

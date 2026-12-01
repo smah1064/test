@@ -13,7 +13,6 @@
 const { GOVERNORATES } = require('./egypt');
 const { getProduct } = require('./products');
 const { arabicDigits } = require('./i18n');
-const { PREPAY_ONLY } = require('./payment-wording');
 
 const env = (k) => (process.env[k] || '').trim();
 const config = () => ({
@@ -66,7 +65,7 @@ const enCount = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const L = {
   ar: {
     newOrder: 'طلب جديد', items: (n) => arCount(n, 'منتج واحد', 'منتجين', 'منتجات', 'منتج'), brand: 'إبداع',
-    total: 'الإجمالي', subtotal: 'المنتجات', discount: 'الخصم', shipping: 'الشحن', free: 'مجاني', cod: 'الدفع عند الاستلام',
+    total: 'الإجمالي', subtotal: 'المنتجات', discount: 'الخصم', shipping: 'الشحن', free: 'مجاني',
     customer: 'العميل', phone: 'الموبايل', email: 'البريد', address: 'العنوان', notes: 'ملاحظات',
     openAdmin: 'افتح لوحة الإنتاج', track: 'تابع طلبك',
     thanksSubject: (n) => `تم استلام طلبك رقم ${n} · إبداع`,
@@ -76,18 +75,17 @@ const L = {
     adminSubject: (n, total) => `طلب جديد ${n} · ${total}`,
     sides: ' + ', dir: 'rtl', test: 'رسالة تجريبية من متجرك: الإشعارات شغالة ✅',
     shippedSubject: (n) => `طلبك رقم ${n} في الطريق ليك · إبداع`,
-    shippedBody: 'طلبك اتشحن وفي الطريق ليك! جهّز المبلغ للمندوب عند الاستلام.',
     shippedBodyPaid: 'طلبك اتشحن وفي الطريق ليك!',
-    // Paying in advance only (src/payment-wording.js, from launch): nothing for the courier.
+    // Paid in advance (the only way since 1 Dec 2026): nothing for the courier.
     prepay: 'الدفع مقدّمًا', shippedBodyPrepay: 'طلبك اتشحن وفي الطريق ليك! ومفيش حاجة تدفعها للمندوب.',
-    // The money-back guarantee (paying in advance only; owner's decision, 26 Nov): how to use it.
+    // The money-back guarantee (owner's decision, 26 Nov): how to use it.
     guarTitle: '🛡️ ضمان استرجاع الفلوس',
     // (The guarantee in words that fit every piece, printed, engraved or cut: owner's decision, 28 Nov. QA #4.)
     guarHow: (n, wa, mail) => `لو القطعة مش زي التصميم، أو وصلت بايظة أو غلط: صوّرها وابعت الصورة مع رقم الطلب ${n} على واتساب${wa ? ` (${wa})` : ''} أو الإيميل${mail ? ` (${mail})` : ''} خلال ${num(7, 'ar')} أيام من ما الطلب يوصلك، واختار: نعملهالك تاني ببلاش أو ترجعلك فلوسك. ومش محتاج ترجّع القطعة.`,
     guarMore: 'تفاصيل الضمان',
     courier: 'شركة الشحن', trackingNumber: 'رقم التتبع', trackingLink: 'تتبع الشحنة عند شركة الشحن', eta: 'الاستلام المتوقع',
     invoice: 'الفاتورة', copies: (n) => arCount(n, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة'), order: 'الطلب', orderNo: 'طلب رقم',
-    pieces: (n) => arCount(n, 'قطعة واحدة', 'قطعتين', 'قطع', 'قطعة'), photos: (n) => arCount(n, 'صورة واحدة', 'صورتين', 'صور', 'صورة'),
+    pages: (n) => arCount(n, 'صفحة واحدة', 'صفحتين', 'صفحات', 'صفحة'), pieces: (n) => arCount(n, 'قطعة واحدة', 'قطعتين', 'قطع', 'قطعة'), photos: (n) => arCount(n, 'صورة واحدة', 'صورتين', 'صور', 'صورة'),
     names: (n) => `قائمة أسماء: ${arCount(n, 'اسم واحد', 'اسمين', 'أسماء', 'اسم')}`, listSep: '، ',
     delivery: 'التوصيل', express: '⚡ توصيل سريع', expressAdmin: '⚡ توصيل سريع: خلال يومين عمل',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ توصيل سريع' : 'توصيل عادي'} خلال ${arCount(d.days, 'يوم', 'يومين', 'أيام', 'يوم')} عمل (حتى ${by})`,
@@ -95,7 +93,7 @@ const L = {
   },
   en: {
     newOrder: 'New order', items: (n) => enCount(n, 'item'), brand: 'ebda3',
-    total: 'Total', subtotal: 'Items', discount: 'Discount', shipping: 'Shipping', free: 'Free', cod: 'Cash on delivery',
+    total: 'Total', subtotal: 'Items', discount: 'Discount', shipping: 'Shipping', free: 'Free',
     customer: 'Customer', phone: 'Mobile', email: 'Email', address: 'Address', notes: 'Notes',
     openAdmin: 'Open the production dashboard', track: 'Track your order',
     thanksSubject: (n) => `We received your order no. ${n} · ebda3`,
@@ -105,7 +103,6 @@ const L = {
     adminSubject: (n, total) => `New order ${n} · ${total}`,
     sides: ' + ', dir: 'ltr', test: 'Test message from your shop: notifications are working ✅',
     shippedSubject: (n) => `Your order no. ${n} is on its way · ebda3`,
-    shippedBody: 'Your order has shipped and is on its way to you! Please have the amount ready for the courier on delivery.',
     shippedBodyPaid: 'Your order has shipped and is on its way to you!',
     prepay: 'Payment in advance', shippedBodyPrepay: 'Your order has shipped and is on its way to you! There is nothing to pay the courier.',
     guarTitle: '🛡️ Money-back guarantee',
@@ -113,7 +110,7 @@ const L = {
     guarMore: 'Guarantee details',
     courier: 'Courier', trackingNumber: 'Tracking number', trackingLink: 'Track the parcel with the courier', eta: 'Expected delivery',
     invoice: 'Invoice', copies: (n) => `${n} cop${n === 1 ? 'y' : 'ies'}`, order: 'Order', orderNo: 'Order no.',
-    pieces: (n) => enCount(n, 'piece'), photos: (n) => enCount(n, 'photo'), names: (n) => `Name list: ${enCount(n, 'name')}`, listSep: ', ',
+    pages: (n) => enCount(n, 'page'), pieces: (n) => enCount(n, 'piece'), photos: (n) => enCount(n, 'photo'), names: (n) => `Name list: ${enCount(n, 'name')}`, listSep: ', ',
     delivery: 'Delivery', express: '⚡ Express delivery', expressAdmin: '⚡ EXPRESS: deliver within 2 business days',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${d.days} business day${d.days === 1 ? '' : 's'} (by ${by})`,
     deliveryAfterPay: (d) => { const n = Number(d.days) || 5; return `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${n} business day${n === 1 ? '' : 's'} of confirmed payment`; },
@@ -164,7 +161,8 @@ function itemLine(it, lang) {
   const photoset = it.kind === 'photoset';
   // A plain item (sold unprinted, kind 'blank'): no print side, and pieces rather than copies (QA 28 Nov).
   const blank = it.kind === 'blank';
-  const sides = photoset || blank ? '' : (it.sides || []).map((s) => name(s && s.name)).filter(Boolean).join(t.sides);
+  // (A booklet's many pages: their count, «٣٢ صفحة», not 32 names. Management, 1 Dec 2026.)
+  const sides = photoset || blank ? '' : (it.sides || []).length > 4 ? t.pages(it.sides.length) : (it.sides || []).map((s) => name(s && s.name)).filter(Boolean).join(t.sides);
   const lines = Array.isArray(it.quantities) ? it.quantities.filter((l) => l && Number(l.qty) > 0) : [];
   const parts = [name(it.productName)];
   if (lines.length) {
@@ -208,16 +206,14 @@ const deliveryText = (order, lang) => {
 };
 const addressOf = (c, lang) => [c.address, c.city, govName(c.governorate, lang)].filter(Boolean).join(lang === 'ar' ? '، ' : ', ');
 
-/** How the order is paid, after its total: cash on delivery (the preview) or in advance (from launch). */
-const payWord = (t, prepayOnly) => (prepayOnly ? t.prepay : t.cod);
+/** How the order is paid, after its total: in advance (the only way since 1 Dec 2026). */
+const payWord = (t) => t.prepay;
 
 /**
- * The money-back guarantee, for the customer's emails while the shop takes payment in advance (owner's decision,
- * 26 Nov): how to use it (a photo and the order number on WhatsApp or by email, within 7 days of delivery) and a
- * link to its page. Empty otherwise: the emails are as they were.
+ * The money-back guarantee, for the customer's emails (owner's decision, 26 Nov): how to use it (a photo and the
+ * order number on WhatsApp or by email, within 7 days of delivery) and a link to its page.
  */
-function guarantee(order, lang, base, prepayOnly) {
-  if (!prepayOnly) return { html: '', text: '' };
+function guarantee(order, lang, base) {
   const t = L[lang];
   const cfg = config();
   const wa = cfg.shopWhatsApp ? `wa.me/${cfg.shopWhatsApp}` : '';
@@ -234,13 +230,13 @@ function guarantee(order, lang, base, prepayOnly) {
 }
 
 // ---------- Messages ----------
-function adminWhatsAppText(order, links, lang, prepayOnly) {
+function adminWhatsAppText(order, links, lang) {
   const t = L[lang];
   const c = order.customer;
   const lines = [
     `🛒 ${t.newOrder} ${order.number}`,
     order.delivery && order.delivery.speed === 'express' ? t.expressAdmin : '',
-    `${t.items(order.items.length)} · ${t.total} ${money(order.total, lang)} (${payWord(t, prepayOnly)})`,
+    `${t.items(order.items.length)} · ${t.total} ${money(order.total, lang)} (${payWord(t)})`,
     deliveryText(order, lang),
     `${c.name} · ${c.phone}`,
     addressOf(c, lang),
@@ -252,9 +248,9 @@ function adminWhatsAppText(order, links, lang, prepayOnly) {
   return lines.filter(Boolean).join('\n').slice(0, 1500);
 }
 
-function emailHtml(order, links, lang, forAdmin, prepayOnly) {
+function emailHtml(order, links, lang, forAdmin) {
   const t = L[lang];
-  const guar = forAdmin ? '' : guarantee(order, lang, links.base, prepayOnly).html;
+  const guar = forAdmin ? '' : guarantee(order, lang, links.base).html;
   const c = order.customer;
   const rows = order.items.map((it, i) => `
     <tr>
@@ -282,7 +278,7 @@ function emailHtml(order, links, lang, forAdmin, prepayOnly) {
         ${sum(t.subtotal, money(order.subtotal, lang))}
         ${order.discount ? sum(`${t.discount} (${order.coupon ? order.coupon.code : ''})`, `-${money(order.discount, lang)}`) : ''}
         ${sum(order.delivery && order.delivery.speed === 'express' ? `${t.shipping} (${t.express})` : t.shipping, order.shipping ? money(order.shipping, lang) : t.free)}
-        ${sum(`${t.total} (${payWord(t, prepayOnly)})`, money(order.total, lang), true)}
+        ${sum(`${t.total} (${payWord(t)})`, money(order.total, lang), true)}
       </table>
       ${order.delivery ? `<p style="margin:12px 0 0;font-weight:700">🚚 ${esc(deliveryText(order, lang))}</p>` : ''}
       ${details}${guar}
@@ -290,7 +286,7 @@ function emailHtml(order, links, lang, forAdmin, prepayOnly) {
     </div>
   </div></body></html>`;
 }
-const emailText = (order, links, lang, forAdmin, prepayOnly) => {
+const emailText = (order, links, lang, forAdmin) => {
   const t = L[lang];
   const c = order.customer;
   return [
@@ -302,10 +298,10 @@ const emailText = (order, links, lang, forAdmin, prepayOnly) => {
     `${t.subtotal}: ${money(order.subtotal, lang)}`,
     ...(order.discount ? [`${t.discount}${order.coupon ? ` (${order.coupon.code})` : ''}: -${money(order.discount, lang)}`] : []),
     `${order.delivery && order.delivery.speed === 'express' ? `${t.shipping} (${t.express})` : t.shipping}: ${order.shipping ? money(order.shipping, lang) : t.free}`,
-    `${t.total} (${payWord(t, prepayOnly)}): ${money(order.total, lang)}`,
+    `${t.total} (${payWord(t)}): ${money(order.total, lang)}`,
     deliveryText(order, lang),
     forAdmin ? `${t.customer}: ${c.name} · ${c.phone}${c.email ? ' · ' + c.email : ''}\n${t.address}: ${addressOf(c, lang)}${c.notes ? `\n${t.notes}: ${c.notes}` : ''}` : `${t.address}: ${addressOf(c, lang)}`,
-    ...(!forAdmin && prepayOnly ? ['', guarantee(order, lang, links.base, prepayOnly).text] : []),
+    ...(!forAdmin ? ['', guarantee(order, lang, links.base).text] : []),
     '',
     forAdmin ? links.admin : links.track,
   ].filter((x) => x !== undefined).join('\n');
@@ -425,7 +421,7 @@ function orderLink(base, order, page = 'order') {
 }
 
 /** Send every configured notification for a new order. Returns a result per channel. */
-async function orderPlaced(order, { origin, lang, admin = true, customer = true, prepayOnly = PREPAY_ONLY }) {
+async function orderPlaced(order, { origin, lang, admin = true, customer = true }) {
   const cfg = config();
   const base = cfg.siteUrl || origin || '';
   const links = { admin: base ? `${base}/admin` : '', track: orderLink(base, order), base };
@@ -444,9 +440,9 @@ async function orderPlaced(order, { origin, lang, admin = true, customer = true,
   };
   const st = status();
   await Promise.all([
-    run('adminWhatsApp', admin && st.adminWhatsApp, () => sendWhatsApp(cfg, adminWhatsAppText(order, links, adminLang, prepayOnly))),
-    run('adminEmail', admin && st.adminEmail, () => sendEmail(cfg, cfg.adminEmail, L[adminLang].adminSubject(order.number, money(order.total, adminLang)), emailHtml(order, links, adminLang, true, prepayOnly), emailText(order, links, adminLang, true, prepayOnly))),
-    run('customerEmail', customer && st.customerEmail && Boolean(order.customer.email), () => sendEmail(cfg, order.customer.email, L[custLang].thanksSubject(custNo(order.number, custLang)), emailHtml(order, links, custLang, false, prepayOnly), emailText(order, links, custLang, false, prepayOnly))),
+    run('adminWhatsApp', admin && st.adminWhatsApp, () => sendWhatsApp(cfg, adminWhatsAppText(order, links, adminLang))),
+    run('adminEmail', admin && st.adminEmail, () => sendEmail(cfg, cfg.adminEmail, L[adminLang].adminSubject(order.number, money(order.total, adminLang)), emailHtml(order, links, adminLang, true), emailText(order, links, adminLang, true))),
+    run('customerEmail', customer && st.customerEmail && Boolean(order.customer.email), () => sendEmail(cfg, order.customer.email, L[custLang].thanksSubject(custNo(order.number, custLang)), emailHtml(order, links, custLang, false), emailText(order, links, custLang, false))),
   ]);
   return result;
 }
@@ -618,12 +614,12 @@ function etaText(eta, lang) {
   }
 }
 
-function shippedContent(order, links, lang, prepayOnly) {
+function shippedContent(order, links, lang) {
   const t = L[lang];
   const c = order.customer || {};
   const sh = order.shipment || {};
   const paid = order.payment && order.payment.status === 'paid';
-  const body = paid ? t.shippedBodyPaid : prepayOnly ? t.shippedBodyPrepay : t.shippedBody;
+  const body = paid ? t.shippedBodyPaid : t.shippedBodyPrepay;
   const trackingUrl = httpUrl(sh.trackingUrl);
   const facts = [
     sh.courier ? [t.courier, sh.courier] : null,
@@ -632,7 +628,7 @@ function shippedContent(order, links, lang, prepayOnly) {
   ].filter(Boolean);
   const items = (order.items || []).map((it, i) => `${num(i + 1, lang)}. ${safeLine(it, lang)}`);
   const end = lang === 'ar' ? 'left' : 'right';
-  const guar = guarantee(order, lang, links.base, prepayOnly);
+  const guar = guarantee(order, lang, links.base);
   const button = (href, label, primary) => `<a href="${esc(href)}" style="${primary ? 'background:#ca3d1a;color:#fff;' : 'background:#fff;color:#16181d;border:1px solid #d5d8de;'}text-decoration:none;padding:11px 18px;border-radius:10px;display:inline-block;font-weight:700;margin:0 0 8px">${esc(label)}</a>`;
   const html = `<!doctype html><html lang="${lang}" dir="${t.dir}"><body style="margin:0;background:#f4f5f7;font-family:Tahoma,Arial,sans-serif;color:#16181d">
   <div style="max-width:560px;margin:0 auto;padding:24px 16px">
@@ -643,7 +639,7 @@ function shippedContent(order, links, lang, prepayOnly) {
       <p style="margin:0 0 12px;font-weight:700">${esc(t.orderNo)} ${esc(custNo(order.number, lang))}</p>
       ${facts.length ? `<table style="width:100%;border-collapse:collapse;margin:0 0 12px;background:#f8f9fb;border-radius:10px">${facts.map(([k, v]) => `<tr><td style="padding:8px 12px;color:#555">${esc(k)}</td><td style="padding:8px 12px;text-align:${end};font-weight:700"><bdi>${esc(v)}</bdi></td></tr>`).join('')}</table>` : ''}
       <table style="width:100%;border-collapse:collapse">${items.map((line) => `<tr><td style="padding:8px 0;border-bottom:1px solid #eee">${esc(line)}</td></tr>`).join('')}</table>
-      <p style="margin:12px 0 0;font-weight:700">${esc(t.total)}${paid ? '' : ` (${esc(payWord(t, prepayOnly))})`}: ${esc(money(order.total, lang))}</p>${guar.html}
+      <p style="margin:12px 0 0;font-weight:700">${esc(t.total)}${paid ? '' : ` (${esc(payWord(t))})`}: ${esc(money(order.total, lang))}</p>${guar.html}
       <p style="margin:20px 0 0">${[
         trackingUrl ? button(trackingUrl, t.trackingLink, true) : '',
         links.track ? button(links.track, t.track, !trackingUrl) : '',
@@ -661,7 +657,7 @@ function shippedContent(order, links, lang, prepayOnly) {
     '',
     ...items,
     '',
-    `${t.total}${paid ? '' : ` (${payWord(t, prepayOnly)})`}: ${money(order.total, lang)}`,
+    `${t.total}${paid ? '' : ` (${payWord(t)})`}: ${money(order.total, lang)}`,
     ...(guar.text ? ['', guar.text, ''] : []),
     links.track ? `${t.track}: ${links.track}` : '',
     links.invoice ? `${t.invoice}: ${links.invoice}` : '',
@@ -674,7 +670,7 @@ function shippedContent(order, links, lang, prepayOnly) {
  * order page and the invoice), in the language they ordered in. Never throws.
  * Returns { email: 'sent' | 'skipped' | 'failed', reason? }.
  */
-async function orderShipped(order, { siteUrl, prepayOnly = PREPAY_ONLY } = {}) {
+async function orderShipped(order, { siteUrl } = {}) {
   try {
     const cfg = config();
     const to = order && order.customer && String(order.customer.email || '').trim();
@@ -683,7 +679,7 @@ async function orderShipped(order, { siteUrl, prepayOnly = PREPAY_ONLY } = {}) {
     const base = (cfg.siteUrl || String(siteUrl || '')).replace(/\/+$/, '');
     const links = { track: orderLink(base, order), invoice: orderLink(base, order, 'invoice'), base };
     const lang = order.lang === 'en' ? 'en' : 'ar';
-    const { subject, html, text } = shippedContent(order, links, lang, prepayOnly);
+    const { subject, html, text } = shippedContent(order, links, lang);
     await sendEmail(cfg, to, subject, html, text);
     return { email: 'sent' };
   } catch (e) {

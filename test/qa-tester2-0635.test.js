@@ -14,7 +14,7 @@ const i18n = require('../src/i18n');
 
 async function shop(opts = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa0635-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, ...opts });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, ...opts });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   return { base, close: () => { server.close(); fs.rmSync(dataDir, { recursive: true, force: true }); } };

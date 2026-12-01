@@ -246,7 +246,9 @@ test('names the owner or a customer typed keep their direction: "Print Co.", "ع
   assert.match(ADMIN, /📤 \$\{tIsolated\('houses\.sentLine', \{ channel: [^}]+\}, \{ house: x\.houseName \}\)\}/);
   // (Options of a <select> can't hold a <bdi>: isolating marks.)
   assert.strictEqual(grab(ADMIN, /const isolate = \(v\) => [^\n]+;/, 'isolate')('Print Co.'), '⁨Print Co.⁩');
-  assert.match(ADMIN, /\$\{esc\(isolate\(h\.name\)\)\}\$\{h\.id === def/);
+  // (#143: the send panel's printer cards and the printers screen's place list, names kept apart the same way.)
+  assert.match(ADMIN, /<div class="sc-h"><b>\$\{esc\(isolate\(c\.name\)\)\}<\/b>/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-printers.js'), 'utf8'), /' selected' : ''\}>\$\{esc\(ctx\.isolate\(h\.name\)\)\}/);
   const line = grab(ADMIN, /const line = \(v\) => [^\n]+;/, 'line', { esc });
   assert.strictEqual(line('=SUM(A1)'), '<bdi dir="auto">=SUM(A1)</bdi>');
   // (Then, when it was paid from a place of the cash book, that place under it.)
@@ -397,7 +399,7 @@ test('sending an embroidery job ticks the stitch file and the picture of the sti
 test('a real embroidery order: the WhatsApp message to the printing house names its thread colours (both languages)', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-admin6-'));
   const open = [{ max: 1e6, ms: 1000 }];
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, limits: { designs: open, orders: open } });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, limits: { designs: open, orders: open } });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (url, body, headers = {}) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });

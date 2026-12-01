@@ -570,10 +570,11 @@ test('Management (Arabic, phone): WhatsApp across the panel, «اعملها تا
 // QA #104: a report about the whole order offered «رجّع فلوس» on an order that isn't paid (the rule read the item's
 // payment, and a whole-order report has no item); the refund was then refused and the screen said nothing.
 test('QA #104 (Management, Arabic, 390 px): no refund on an unpaid order\'s whole-order report; a refund the server refuses is said on the screen', { timeout: 180000 }, async () => {
-  // Delivered, cash on delivery, not marked paid.
+  // Delivered, then marked not paid (a test order arrives paid; the button sets it back).
   const unpaid = await mugOrder('Nada Adel ندى', { delivered: false });
   await asOwner(`/api/admin/items/${unpaid.items[0].id}`, 'PATCH', { status: 'printed' });
   await asOwner(`/api/admin/orders/${unpaid.id}/shipment`, 'PATCH', { courier: 'Bosta', delivered: true });
+  await asOwner(`/api/admin/orders/${unpaid.id}/payment`, 'PATCH', { status: 'pending' });
   const noPay = await report(unpaid, { kind: 'missing', note: 'الطلب ناقص' });
   assert.strictEqual((await problem(noPay)).orderPaid, false);
   // A paid one, to try a refund the server refuses (far more than the order).

@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, pickHouse } = require('./helpers');
 
 let srv;
 let browser;
@@ -67,8 +67,7 @@ test('the send form: the customer\'s day, a past day refused, sent once, «اب�
   try {
     await page.waitForSelector(`[data-job-row="${item}"] [data-send-toggle]`);
     await page.click(`[data-job-row="${item}"] [data-send-toggle]`);
-    await page.waitForSelector(`#na-panel [data-send-house="${item}"]`);
-    await page.selectOption(`#na-panel [data-send-house="${item}"]`, nour.id);
+    await pickHouse(page, item, nour.id);
     assert.match(await page.innerText('#na-panel [data-send-custday]'), /العميل لازم يستلم/);
     const setDay = async (v) => { await page.fill(`#na-panel [data-send-due="${item}"]`, v); await page.locator(`#na-panel [data-send-due="${item}"]`).dispatchEvent('change'); };
     // After the customer's day: warned (sending stays possible).
@@ -91,7 +90,7 @@ test('the send form: the customer\'s day, a past day refused, sent once, «اب�
     await page.waitForSelector(`#na-panel [data-send-go="${item}"]`);
     // Email only, email not set up: the way out is the place's WhatsApp number.
     const delta = (await asOwner('/api/admin/houses')).houses.find((h) => h.name === 'Delta Sublimation');
-    await page.selectOption(`#na-panel [data-send-house="${item}"]`, delta.id);
+    await pickHouse(page, item, delta.id);
     await page.waitForSelector('#na-panel [data-send-noway]');
     assert.match(await page.innerText('#na-panel [data-send-noway]'), /ضيف رقم الواتساب بتاعها/);
     assert.deepStrictEqual(page.errors, []);

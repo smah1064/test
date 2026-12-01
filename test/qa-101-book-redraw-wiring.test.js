@@ -76,7 +76,7 @@ async function shop() {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-book-101-'));
   dirs.push(dataDir);
   const limits = { designs: [OPEN], designsAll: [OPEN], bookSaves: [OPEN], books: [OPEN], orders: [OPEN], cartoon: [OPEN], cover: [OPEN], cartoonAll: [{ max: 1e6, ms: DAY }], redrawAll: [{ max: 1e6, ms: DAY }] };
-  const app = createApp({ dataDir, adminPassword: 'secret', limits, cleanupEvery: 0, requireApproval: false, captcha: null });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits, cleanupEvery: 0, requireApproval: false, captcha: null });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   servers.push(server);
   const base = `http://127.0.0.1:${server.address().port}`;

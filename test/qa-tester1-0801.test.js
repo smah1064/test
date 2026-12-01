@@ -11,7 +11,7 @@ const { createApp } = require('../src/app');
 
 test('a file sent to a made-up design is refused before its body is read (no memory held)', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa0801-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   try {
     // Says 100 MB, sends 1 KB and waits: the answer must come without the rest.
@@ -43,7 +43,7 @@ test('packs count copies: sizes carry their copies, and quantity lines are marke
   for (const id of ['windowstickers', 'photobook', 'tshirt']) assert.ok(by(id).sizes.every((z) => z.copies === undefined), id);
 
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa0801p-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
@@ -64,7 +64,7 @@ test('packs count copies: sizes carry their copies, and quantity lines are marke
 
 test('rights requests: kept, listed newest first for the owner only, and marked handled', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa0801t-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const call = (url, method, body, token) => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -93,7 +93,7 @@ test('rights requests: kept, listed newest first for the owner only, and marked 
 test('a shared fabric design keeps its repeat style and tile size (QA tester 2, 25 Nov)', async () => {
   const sharp = require('sharp');
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa0801s-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
@@ -134,7 +134,7 @@ test('what the editor warned about (past the edge, embroidery) reaches the proof
 
 test('links to a product, a ready design, a kids book and a shared design preview as themselves (WhatsApp)', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa0801o-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const meta = (html, prop) => [...html.matchAll(new RegExp(`<meta property="${prop}" content="([^"]*)">`, 'g'))].map((m) => m[1]);

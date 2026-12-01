@@ -34,7 +34,7 @@ test('POD.sep: the Arabic comma on Arabic pages, " · " on English ones', () => 
   const re = /const sep = \(\) => [^\n]+;/;
   assert.strictEqual(grab('js/common.js', re, 'sep', { lang: 'ar' })(), '، ');
   assert.strictEqual(grab('js/common.js', re, 'sep', { lang: 'en' })(), ' · ');
-  assert.match(read('js/common.js'), /t, tCod, tr, arabicDigits, latinDigits, sep,/);
+  assert.match(read('js/common.js'), /t, tr, arabicDigits, latinDigits, sep,/);
 });
 
 test('lines with numbers join their parts with the page\'s separator, not a fixed " · "', () => {

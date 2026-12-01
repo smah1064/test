@@ -14,12 +14,12 @@ account (brief written by that chat, 28 Nov 2026, with notes from the main chat 
   anything big goes live; number the decisions you need. He answers by number.
 - Wording: friendly Egyptian Arabic. Never call the site «محل». Layouts work at 360 px, mirrored in RTL, no
   sideways scroll, thumb-size buttons (44 px).
-- Prepayment only at launch: no new UI that depends on cash on delivery; point out COD texts. The switch is
-  `src/payment-wording.js` PREPAY_ONLY (off). Payment methods: card, Vodafone Cash, InstaPay.
+- Paying in advance is the only way (Management, 1 Dec 2026: cash on delivery removed, before the launch too):
+  Vodafone Cash or InstaPay transfer; a card joins later. No UI or text may offer or promise cash on delivery.
 - Money-back guarantee (owner's decision): print not matching the preview, or a damaged or wrong item; the
   customer chooses a free reprint or a refund; within 7 days of delivery; photo + order number by WhatsApp or
-  email, no return; refund the same way within 7 days. Change of mind is not covered. Behind the PREPAY switch;
-  `/guarantee` is 404 while it is off.
+  email, no return; refund the same way within 7 days. Change of mind is not covered. Shown since 1 Dec 2026
+  (home page, ready design, editor, checkout, order page, emails, and its own page `/guarantee`).
 - Marvel license: see CLAUDE.md. Official files only, art unchanged, © lines kept. The name is a separate text
   layer; Marvel lettering is never repainted.
 - Credits: Creative Claw is connected on the MAIN account only. If a mock-up or photo needs it, ask in a
@@ -46,6 +46,12 @@ account (brief written by that chat, 28 Nov 2026, with notes from the main chat 
 - Breakpoints: MOBILE ≤ 820, DESK ≥ 1200. i18n entries are `'key': ['English', 'Arabic']`; `.prepay` variants
   and `data-prepay-only` / `data-prepay-hide` follow the switch.
 - Mock-ups: drawn inside a real shop page with Playwright, published as private artifact pages for the owner.
+- Hardest case in every 6-hourly review (Management, 1 Dec 2026). A 32-page booklet's job card squeezed its pages
+  into thin strips and showed 163 download buttons; reviews with small samples never saw it. Each review also
+  looks at the screens the team uses every day (dashboard: «الإنتاج» job card, order panel, «المراجعة», send panel)
+  and the customer's cart, order page and invoice with the BIGGEST order: a 32-page booklet, the 13-page calendar,
+  a full kids book, 100 names, 10 quantity lines, long names. Recommend fixes for anything squeezed, repeated,
+  cut, endless or with too many buttons, ranked with the rest (dashboard changes go to the main chat by issue).
 
 ## 3. Done and live
 

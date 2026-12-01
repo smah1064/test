@@ -11,7 +11,7 @@ const { createApp } = require('../src/app');
 
 test('design artwork and the link preview are sent with no-transform; other photos are not held back', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-cdnart-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   try {

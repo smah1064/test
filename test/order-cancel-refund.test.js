@@ -17,7 +17,7 @@ let dataDir;
 let token;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-cancel-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
@@ -75,6 +75,8 @@ test('cancel: only before shipping, with a reason; the jobs leave the queue, the
 
 test('refund: only on a paid order, up to what is left; Accounts takes it off; the customer sees it', async () => {
   const order = await placeOrder();
+  // (Tests: placed without a way to pay, it arrives paid; back to not paid first.)
+  assert.strictEqual((await admin('PATCH', `/api/admin/orders/${order.id}/payment`, { status: 'pending' })).status, 200);
   assert.strictEqual((await admin('POST', `/api/admin/orders/${order.id}/refunds`, { amount: 10 })).status, 409, 'not paid yet');
   assert.strictEqual((await admin('PATCH', `/api/admin/orders/${order.id}/payment`, { status: 'paid' })).status, 200);
   assert.strictEqual((await admin('POST', `/api/admin/orders/${order.id}/refunds`, { amount: 0 })).status, 400);

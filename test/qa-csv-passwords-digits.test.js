@@ -78,7 +78,7 @@ test('Accounts CSV: English (the default and from the English dashboard) uses th
 /** The Accounts CSV as the dashboard downloads it (x-lang: the dashboard's language), from a shop with one expense. */
 async function accountsCsv(langs) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-acc-csv-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
@@ -156,7 +156,7 @@ test('customer passwords: not their own mobile number (any spelling), email or n
 
 test('customer passwords: the API refuses them at sign-up, change and reset, in both languages; old ones still sign in', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-cust-pw-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (url, body, headers = {}) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });

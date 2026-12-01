@@ -158,6 +158,9 @@ const ROUTES = {
   'DELETE /api/admin/houses/:id': { perm: 'houses.edit', label: L('Removed a printer or workshop', 'شال مطبعة/ورشة') },
   'PUT /api/admin/product-houses': { perm: 'houses.edit', label: L('Printer or workshop for a product', 'مطبعة/ورشة لمنتج') },
   'PUT /api/admin/group-houses': { perm: 'houses.edit', label: L('Printer or workshop for a group of products', 'مطبعة/ورشة لمجموعة منتجات') },
+  'PUT /api/admin/product-printers/:productId': { perm: 'houses.edit', label: L('Printers and workshops of a product', 'مطابع وورش منتج') },
+  'POST /api/admin/product-printers': { perm: 'houses.edit', label: L('Printers and workshops of several products', 'مطابع وورش كذا منتج') },
+  'GET /api/admin/items/:itemId/printers': { perm: 'production' },
   'GET /api/admin/customers': { perm: 'customers.view' },
   'POST /api/admin/customers/:id/reset-link': { perm: 'customers.contact', label: L('Password link for a customer', 'لينك كلمة سر لعميل') },
   'GET /api/admin/takedowns': { perm: 'rights' },
@@ -307,6 +310,7 @@ const MONEY_KEYS = new Set([
   'owed', // (what we owe a printer or workshop, on «عند المطابع والورش»)
   'avgOrder', 'perPiece', // (the statistics: the average order, money per piece)
 ]);
+const PAY_SHOWN = ['method', 'status', 'dueAt', 'paidAt', 'holdHours', 'payTo', 'payToAll', 'claim', 'notFound', 'proofs'];
 /**
  * A copy without amounts: money keys dropped at any depth ('shipping' only when it is a number).
  * A list's own `total` (the answer's top level: how many there are) is a count and stays; an order's
@@ -320,6 +324,9 @@ function withoutAmounts(v, depth = 0) {
   for (const [k, x] of Object.entries(v)) {
     if (MONEY_KEYS.has(k) && !(k === 'total' && listCount)) continue;
     if (k === 'shipping' && typeof x === 'number') continue;
+    // (A payment's money in every form, paid in advance: what was sent, what is left, the extra, the credit and its
+    // record. Only how and where to pay, and its state, stay: the team link showed «٩٧٥» to Operations, 1 Dec 2026.)
+    if (k === 'payment' && x && typeof x === 'object' && !Array.isArray(x)) { out[k] = PAY_SHOWN.reduce((o, f) => (f in x ? { ...o, [f]: withoutAmounts(x[f], depth + 1) } : o), {}); continue; }
     // (A book's drawing progress: its `total` is pages, not money. The work team read «خلص (١٢ من ٠ صفحة)». QA #100.)
     if (k === 'redraw' && x && typeof x === 'object' && !Array.isArray(x) && typeof x.status === 'string') { out[k] = { ...x }; continue; }
     out[k] = withoutAmounts(x, depth + 1);

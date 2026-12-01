@@ -418,7 +418,6 @@
    */
   let wallet = null;
   async function loadWallet() {
-    if (!POD.payment.prepayOnly) { $('acct-wallet').hidden = true; return; }
     try { wallet = await POD.api('/api/account/wallet'); } catch (e) { wallet = null; }
     renderWallet();
   }

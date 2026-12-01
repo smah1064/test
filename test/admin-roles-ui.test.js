@@ -187,22 +187,25 @@ function grab(src, re, name, ctx) {
 test('the print queue\'s payment lines: amounts when the answer has them, never "EGP NaN" without', () => {
   const { POD } = page('en');
   const ADMIN = read('js/admin.js');
-  const payLines = grab(ADMIN, / {2}function payLines\(item\) \{[\s\S]*?\n {2}\}\n/, 'payLines', { POD, esc: POD.esc, t: POD.t, money: POD.money, SEP: () => ' · ', AdminRoles: R });
-  const cod = { payment: { method: 'cod', status: 'pending' }, coupon: { code: 'EID20', discount: 50 }, orderTotal: 450 };
-  assert.match(payLines(cod), /collect EGP\s?450/);
-  assert.match(payLines(cod), /EID20<\/bdi> · -EGP\s?50/);
+  const payLines = grab(ADMIN, / {2}function payLines\(item\) \{[\s\S]*?\n {2}\}\n/, 'payLines', { POD, esc: POD.esc, t: POD.t, money: POD.money, SEP: () => ' · ', AdminRoles: R, PAY_WAY: (m) => POD.t('pay.way.' + m) });
+  // (Paid in advance, the only way since 1 Dec 2026: waiting for the transfer, with the amount.)
+  const waiting = { payment: { method: 'instapay', status: 'awaiting' }, coupon: { code: 'EID20', discount: 50 }, orderTotal: 450 };
+  assert.match(payLines(waiting), /InstaPay/);
+  assert.match(payLines(waiting), /EGP\s?450/);
+  assert.match(payLines(waiting), /EID20<\/bdi> · -EGP\s?50/);
   // A free-delivery coupon says what it did, not "-EGP 0" (QA #19).
-  const free = payLines({ payment: { method: 'cod', status: 'pending' }, coupon: { code: 'FREESHIP', discount: 0, freeShipping: true, shippingWaived: 75 }, orderTotal: 1150 });
+  const free = payLines({ payment: { method: 'transfer', status: 'awaiting' }, coupon: { code: 'FREESHIP', discount: 0, freeShipping: true, shippingWaived: 75 }, orderTotal: 1150 });
   assert.match(free, /FREESHIP<\/bdi> · free delivery \(EGP\s?75\)/);
   assert.doesNotMatch(free, /-EGP\s?0/);
   // Operations: the server leaves the amounts out.
-  const none = payLines({ payment: { method: 'cod', status: 'pending' }, coupon: { code: 'EID20' } });
+  const none = payLines({ payment: { method: 'transfer', status: 'awaiting' }, coupon: { code: 'EID20' } });
   assert.doesNotMatch(none, /NaN|EGP|undefined/);
-  assert.match(none, /Cash on delivery/);
   assert.match(none, /EID20<\/bdi><\/dd>/);
-  const paid = payLines({ payment: { method: 'cod', status: 'paid' } });
+  const paid = payLines({ payment: { method: 'transfer', status: 'paid' } });
   assert.match(paid, /pay-paid/);
   assert.doesNotMatch(paid, /NaN|EGP|nothing to collect/);
+  // An order from before 1 Dec 2026 (paid on delivery): no payment line, and never a raw key.
+  assert.doesNotMatch(payLines({ payment: { method: 'cod', status: 'pending' } }), /pay\.way|Cash on delivery/);
   assert.strictEqual(payLines({}), '');
   // The orders table and the customers list look for the amounts the same way.
   assert.match(ADMIN, /const totals = orders\.length \? AdminRoles\.anyAmount\(orders, 'total'\) : can\('orders\.amounts'\);/);
