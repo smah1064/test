@@ -254,6 +254,7 @@
   #bk-root .bk-acts .btn { flex: 1 1 0; min-height: 44px; }
   #bk-root .ac-list .na-row { grid-template-columns: auto minmax(0, 1fr); }
   #bk-root .ac-list .na-row .na-acts { grid-column: 1 / -1; justify-content: flex-start; }
+  #bk-root .na-chips { flex-wrap: wrap; overflow: visible; }
   #bk-root .na-chip, #bk-root .ac-cat, #bk-root .btn, #bk-root .ac-acts .btn, #bk-root .entry input, #bk-root .entry select, #bk-root .ac-f select, #bk-root .ac-f input { min-height: 44px; }
   #bk-root .bk-man-lines input { width: 90px; }
 }
