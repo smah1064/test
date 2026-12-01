@@ -957,6 +957,7 @@ window.POD_STRINGS = {
   'draft.fullDelete': ['Delete', 'امسح'],
   'draft.fullLater': ['Not now', 'مش دلوقتي'],
   'draft.fullSaved': ['Deleted. This design is saved now.', 'اتمسح، والتصميم ده اتحفظ.'],
+  'msg.svgHtml': ['This file has parts we can\'t print. Export it again as PDF or PNG, or convert its text to outlines.', 'الملف ده فيه أجزاء ماينفعش نطبعها. صدّره من البرنامج تاني كـ PDF أو PNG، أو حوّل الكلام لخطوط (outlines).'],
   'ed.designLoading': ['Loading the design… it goes in the cart once it is here.', 'بنجهّز التصميم… هيتضاف للسلة أول ما يخلص.'],
   'draft.startNew': ['Start a new design', 'ابدأ تصميم جديد'],
   // A shared or ready design opened while the customer has their own saved design for the product.

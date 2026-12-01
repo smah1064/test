@@ -2321,6 +2321,9 @@
     if (file.size > MAX_UPLOAD_BYTES) return toast(t('msg.tooBig'), 'error');
     // SVG: the browser draws it as a picture (no scripts, no outside files) at full upload size.
     if (svg && file.type !== 'image/svg+xml') file = new File([file], file.name, { type: 'image/svg+xml' });
+    // An SVG with HTML inside (foreignObject: draw.io and some tools write text that way) can't be drawn into a print
+    // file: said in the customer's words, not the browser's "Tainted canvases" (#108).
+    if (svg && /<(?:[\w-]+:)?foreignObject[\s>/]/i.test(await file.text().catch(() => ''))) return toast(t('msg.svgHtml'), 'error');
     const srcUrl = URL.createObjectURL(file);
     try {
       const img = await loadHtmlImage(srcUrl);
@@ -2344,7 +2347,14 @@
       // The photo's own pixels for each pixel of the picture (below 1: a small photo drawn bigger), kept when cropped.
       const photoShare = photoPx && photoPx[0] > 0 && photoPx[0] < c.width ? Math.round((photoPx[0] / c.width) * 1e4) / 1e4 : null;
       const jpeg = file.type === 'image/jpeg' || (!file.type && /\.jpe?g$/i.test(file.name || ''));
-      const blob = await new Promise((r) => c.toBlob(r, jpeg ? 'image/jpeg' : 'image/png', 0.92));
+      let blob;
+      try {
+        blob = await new Promise((r) => c.toBlob(r, jpeg ? 'image/jpeg' : 'image/png', 0.92));
+      } catch (err) {
+        // (Anything else that "taints" the picture: the same plain words, #108.)
+        if (err && err.name === 'SecurityError') throw new Error(t('msg.svgHtml'));
+        throw err;
+      }
       const fimg = await new Promise((resolve) => fabric.Image.fromURL(URL.createObjectURL(blob), resolve));
       fimg.set({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image', ...(source ? { importSource: source } : {}), ...(photoShare ? { photoShare } : {}), ...(logo ? { logoFile: true } : {}) });
       const a = area();
