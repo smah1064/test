@@ -241,7 +241,9 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     await openTab(page, 'customers', '#cu-list .cu-row');
     text = await page.textContent('#cu-list');
     assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts for customers');
-    assert.match(text, lang === 'en' ? /2 orders · last/ : /طلبين، آخر/, 'the orders counted, no total');
+    // (One placed signed in, one as a guest with the same mobile: shown apart until the number is confirmed, #57.)
+    assert.match(text, lang === 'en' ? /Orders from this account itself: 1/ : /طلبات من الحساب نفسه: ١/, 'the account\'s own orders counted, no total');
+    assert.match(text, lang === 'en' ? /1 guest order/ : /١ طلب كضيف/, 'the same-mobile guest order apart, no amount');
     // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
     assert.strictEqual(await page.locator('[data-cu-reset]').count(), 0, 'no reset links for Operations');
     // Printing houses: Operations changes them (houses.edit).
