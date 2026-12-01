@@ -59,6 +59,20 @@ you cannot create issues, put the bug in full in your final summary and tell the
 
 In every area also do the bilingual checks (list B).
 
+**Biggest case, every run (Management, 1 Dec 2026).** A 32-page booklet's job card squeezed its pages into thin
+strips, repeated one print line 32 times and showed 163 download buttons with 33 «موصى به»; small test orders
+never showed it. So in every run, whatever your main area:
+
+- Order at least two products at their BIGGEST through the public API: a 32-page booklet, the 13-page calendar,
+  a full kids book, a names list of 100, 10 quantity lines (colours × sizes), a very long name and address, a
+  product with every option. Rotate which ones each run so all of them come round.
+- Open each such order on EVERY screen that shows it: «الإنتاج» job card, the order panel, «المراجعة», the send
+  panel, «عند المطابع والورش», the invoice, the order page, the customer's emails and WhatsApp texts; at 1366 px
+  and at 360 px; Arabic and English. Look at every screenshot yourself.
+- "Works but looks broken" IS a bug; file it like any other: pictures squeezed, cut or too small to see; the same
+  line repeated many times; more than one «موصى به» on a card; more than about 20 buttons on one card; text cut
+  off or overlapping; sideways scroll; a list with no end (no folding, no paging).
+
 **Areas.**
 
 - 0 Shop pages: home (hero, tiles, rows, search, catalogue), product page (gallery, ready designs, size

@@ -46,6 +46,12 @@ account (brief written by that chat, 28 Nov 2026, with notes from the main chat 
 - Breakpoints: MOBILE ≤ 820, DESK ≥ 1200. i18n entries are `'key': ['English', 'Arabic']`; `.prepay` variants
   and `data-prepay-only` / `data-prepay-hide` follow the switch.
 - Mock-ups: drawn inside a real shop page with Playwright, published as private artifact pages for the owner.
+- Hardest case in every 6-hourly review (Management, 1 Dec 2026). A 32-page booklet's job card squeezed its pages
+  into thin strips and showed 163 download buttons; reviews with small samples never saw it. Each review also
+  looks at the screens the team uses every day (dashboard: «الإنتاج» job card, order panel, «المراجعة», send panel)
+  and the customer's cart, order page and invoice with the BIGGEST order: a 32-page booklet, the 13-page calendar,
+  a full kids book, 100 names, 10 quantity lines, long names. Recommend fixes for anything squeezed, repeated,
+  cut, endless or with too many buttons, ranked with the rest (dashboard changes go to the main chat by issue).
 
 ## 3. Done and live
 
