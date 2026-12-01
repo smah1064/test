@@ -147,7 +147,9 @@ test('«السلات والعملاء» for Management (Arabic, a computer): car
 
 test('«الزوار والمصادر»: products opened a lot but rarely bought', async () => {
   const { ctx, page } = await open({ sub: 'visitors' });
-  const rows = await page.$$eval('[data-mk-box="views"] tbody tr', (r) => r.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
+  // (Cell by cell: the tab draws again when its numbers arrive, and a row read at that moment has no spaces.)
+  await page.waitForTimeout(400);
+  const rows = await page.$$eval('[data-mk-box="views"] tbody tr', (r) => r.map((x) => [...x.cells].map((c) => c.textContent.trim()).filter(Boolean).join(' ')));
   assert.strictEqual(rows.length, 2);
   assert.match(rows[0], /^هودي ٢٠ ٠ ٠٪ قليلة أوي$/);
   assert.match(rows[1], /^مج سيراميك ٢٥ ٢ ٨٪ كويسة$/, 'two paid orders this month');
