@@ -86,6 +86,8 @@ async function switchProduct(page, id) {
   await page.waitForFunction((pid) => window.__editor.st.product.id === pid, id, { timeout: 15000 });
 }
 async function switchSize(page, id) {
+  // (The product's sizes are drawn just after it is switched: wait for this one's button, under load too.)
+  await page.waitForFunction((sid) => window.__editor.st.sizeId === sid || Boolean(document.querySelector(`#sizes [data-size="${CSS.escape(sid)}"]`)), id, { timeout: 15000 });
   await page.evaluate((sid) => {
     if (window.__editor.st.sizeId === sid) return;
     document.querySelector(`#sizes [data-size="${CSS.escape(sid)}"]`).click();
