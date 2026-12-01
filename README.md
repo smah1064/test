@@ -14,18 +14,19 @@ Then visit <http://localhost:8000>. The page loads three.js from jsDelivr. It ne
 
 | View | What it shows |
 | --- | --- |
-| Exterior | Both halves of the twin villa on their plots, with the garden, plunge pools, beach and lagoon. |
-| Ground floor | A cut-away of the ground floor, labelled with each room's clear area. |
-| First floor | A cut-away of the first floor (concept layout). |
-| Plan check | A top-down view with the original drawing multiplied over the model and the drawing's dimension strings. |
+| Exterior | Both halves of the twin villa on their plots, with the pool, the parking for two cars, the beach and the lagoon. |
+| Ground floor | A cut-away of the ground floor, labelled with the room sizes printed on the sheet. |
+| First floor | A cut-away of the first floor: the master suite, bedrooms 02 and 03, bathroom 02 and the 22 m² terrace. |
+| Plan check | A top-down view of each floor (Ground, First, Roof) with the original sheet multiplied over the model. |
 
-## What comes from where
+## Sources
 
-- **From the drawing:** the plot outline (254.98 m², 10.21 m to the lagoon, 24.13 m deep, 11.02 m to the street) and the setbacks (6.11, 4.22, 2.50, 2.29, 5.09, 3.16 and 10.30 m). Also every ground-floor wall, opening, door swing, the U-shaped stair and the furniture layout. The sheet was straightened (it is drawn 33° off north) and scaled with its own dimension strings. Accuracy is about ±10 cm.
-- **From the brochure:** four bedrooms plus nanny's quarters, two storeys, and the white render with rubble-stone cladding, bronze railings, timber pergola and roof terrace. The pool position comes from the site plan.
-- **Concept (not drawn anywhere I had):** the first-floor layout, the roof terrace and the stair head. They sit on the ground-floor structure and stair, and they're labelled as concept in the page.
+- **Ground floor:** the dimensioned unit drawing for F-050-R ("Annex 2"). It gives the plot outline (254.98 m², 10.21 m to the lagoon, 24.13 m deep, 11.02 m to the street) and the setbacks (6.11, 4.22, 2.50, 2.29, 5.09, 3.16 and 10.30 m). It also gives every wall, opening, door swing, the stair and the furniture. The sheet is drawn 33° off north; I straightened it and scaled it using its own dimensions. Accuracy is about ±10 cm.
+- **First floor and roof:** the Water Twin (Right) floor-plan sheet. I scaled it from its printed room sizes and lined it up with the ground floor on the stair, which sits in the same place on every floor. The pool, the parking for two cars, the room names and sizes, the built-up area (200 m²) and the terraces (100 m²) also come from this sheet.
+- **Facade:** the brochure render. It shows white render with rubble-stone cladding, bronze railings and timber pergolas.
 
 ## Files
 
 - `index.html`: the whole app (three.js r160, no build step).
-- `plan-f050r.jpg`: the ground-floor drawing, rotated to the plot axis, used for the plan check overlay.
+- `plan-f050r.jpg`: the ground-floor unit drawing, rotated to the plot axis.
+- `plan-f050r-first.jpg`, `plan-f050r-roof.jpg`: the first-floor and roof plans, in the same frame.

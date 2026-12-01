@@ -84,7 +84,10 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-displ
   padding:8px 11px;border-radius:999px;cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:inline-flex;gap:7px;align-items:center}
 .chip::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid var(--muted)}
 .chip[aria-pressed="true"]::before{background:var(--accent);border-color:var(--accent)}
-.chip:focus-visible,.views button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chip:focus-visible,.views button:focus-visible,.floors button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.floors{display:flex;gap:2px;padding:3px;border-radius:999px}
+.floors button{appearance:none;border:0;background:transparent;color:var(--ink);font:500 12px/1 var(--f-display);padding:7px 10px;border-radius:999px;cursor:pointer}
+.floors button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 
 .mid{position:relative;min-height:0}
 .sched{position:absolute;left:0;top:0;width:300px;max-height:100%;overflow:auto;padding:14px 16px 12px;display:grid;gap:10px;align-content:start}
@@ -131,8 +134,8 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-displ
     <div class="top">
       <header class="tb panel">
         <div class="tb-row"><span class="tb-unit">F-050-R</span><span class="tb-type">TW-A</span></div>
-        <div class="tb-sub">Water Twin · The Island · lagoon view</div>
-        <div class="tb-meta"><span>Plot <b>254.98 m²</b></span><span><b>4</b> bed + nanny</span></div>
+        <div class="tb-sub">Water Twin (Right) · The Island</div>
+        <div class="tb-meta"><span>Plot <b>254.98 m²</b></span><span>Built <b>200 m²</b></span><span><b>4</b> bed + nanny</span></div>
       </header>
       <div class="right">
         <div class="compass panel" title="North">
@@ -149,6 +152,9 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-displ
           <button class="chip" id="t-labels" type="button" aria-pressed="true">Labels</button>
           <button class="chip" id="t-sched" type="button" aria-pressed="false" aria-controls="sched">Schedule</button>
           <button class="chip" id="t-drawing" type="button" aria-pressed="true" hidden>Drawing</button>
+          <div class="floors panel" id="floors" role="group" aria-label="Floor to check" hidden>
+            <button type="button" data-floor="G" id="f-g">Ground</button><button type="button" data-floor="F" id="f-f">First</button><button type="button" data-floor="R" id="f-r">Roof</button>
+          </div>
         </div>
       </div>
     </div>
@@ -328,6 +334,9 @@ const M = {
   metal:      std(0xB9BDBE, { roughness: 0.5, metalness: 0.4 }),
   canvas:     std(0xEDE4D3, { roughness: 1, side: THREE.DoubleSide }),
   massing:    std(0xECE7DE, { roughness: 0.95 }),
+  carA:       std(0xE6E9EB, { roughness: 0.3, metalness: 0.35 }),
+  carB:       std(0x46505A, { roughness: 0.3, metalness: 0.4 }),
+  carGlass:   std(0x232B31, { roughness: 0.15, metalness: 0.2 }),
   poche:      new THREE.MeshBasicMaterial({ color: 0x1D2427 }),
 };
 M.stone.userData.uv = 2.0; M.deck.userData.uv = 2.0; M.floorWood.userData.uv = 2.4;
@@ -353,7 +362,7 @@ function box(g, x1, x2, y1, y2, z1, z2, mat, opt = {}){
   m.castShadow = opt.cast !== false; m.receiveShadow = opt.receive !== false;
   g.add(m); return m;
 }
-const ctx = { caps: null };
+const ctx = { caps: null, capY: H0 };
 // Wall running along `axis` from a to b, thickness t1..t2 on the other axis, from y0 to y1.
 // Openings: {a, b, k:'glass'|'window'|'door'|'entry', sill, head} with sill/head measured from floor level fl.
 function W(g, axis, a, b, t1, t2, y0, y1, ops = [], mat = M.render, fl){
@@ -361,9 +370,10 @@ function W(g, axis, a, b, t1, t2, y0, y1, ops = [], mat = M.render, fl){
   const seg = (u1, u2, v1, v2) => {
     if (u2 - u1 < 0.004 || v2 - v1 < 0.004) return;
     if (axis === 'x') box(g, u1, u2, v1, v2, t1, t2, mat); else box(g, t1, t2, v1, v2, u1, u2, mat);
-    if (ctx.caps && Math.abs(v2 - H0) < 1e-3) {
-      if (axis === 'x') box(ctx.caps, u1, u2, H0, H0 + 0.02, t1, t2, M.poche, { cast: false, receive: false });
-      else box(ctx.caps, t1, t2, H0, H0 + 0.02, u1, u2, M.poche, { cast: false, receive: false });
+    if (ctx.caps && Math.abs(v2 - ctx.capY) < 1e-3) {
+      const y = ctx.capY;
+      if (axis === 'x') box(ctx.caps, u1, u2, y, y + 0.02, t1, t2, M.poche, { cast: false, receive: false });
+      else box(ctx.caps, t1, t2, y, y + 0.02, u1, u2, M.poche, { cast: false, receive: false });
     }
   };
   let cur = a;
@@ -444,6 +454,7 @@ function bed(g, x1, x2, z1, z2, headAt, y0 = 0){ // headAt: 'z1' | 'z2' | 'x1' |
   const hb = 0.08, pil = 0.45;
   if (headAt === 'z1') { box(g, x1, x2, y0, y0 + 1.1, z1 - hb, z1, M.fabricDark); box(g, x1 + 0.1, x2 - 0.1, y0 + 0.55, y0 + 0.68, z1 + 0.08, z1 + pil, M.porcelain); box(g, x1 + 0.02, x2 - 0.02, y0 + 0.55, y0 + 0.6, z1 + (z2 - z1) * 0.55, z2 - 0.02, M.fabric); }
   if (headAt === 'z2') { box(g, x1, x2, y0, y0 + 1.1, z2, z2 + hb, M.fabricDark); box(g, x1 + 0.1, x2 - 0.1, y0 + 0.55, y0 + 0.68, z2 - pil, z2 - 0.08, M.porcelain); box(g, x1 + 0.02, x2 - 0.02, y0 + 0.55, y0 + 0.6, z1 + 0.02, z1 + (z2 - z1) * 0.45, M.fabric); }
+  if (headAt === 'x2') { box(g, x2, x2 + hb, y0, y0 + 1.1, z1, z2, M.fabricDark); box(g, x2 - pil, x2 - 0.08, y0 + 0.55, y0 + 0.68, z1 + 0.1, z2 - 0.1, M.porcelain); box(g, x1 + 0.02, x1 + (x2 - x1) * 0.45, y0 + 0.55, y0 + 0.6, z1 + 0.02, z2 - 0.02, M.fabric); }
   if (headAt === 'x1') { box(g, x1 - hb, x1, y0, y0 + 1.1, z1, z2, M.fabricDark); box(g, x1 + 0.08, x1 + pil, y0 + 0.55, y0 + 0.68, z1 + 0.1, z2 - 0.1, M.porcelain); box(g, x1 + (x2 - x1) * 0.55, x2 - 0.02, y0 + 0.55, y0 + 0.6, z1 + 0.02, z2 - 0.02, M.fabric); }
 }
 function toilet(g, x, z, face, y0 = 0){ // face: direction the user faces when seated
@@ -476,11 +487,11 @@ function lounger(g, x1, x2, z1, z2, y0, alongZ = true){
 /* ---------------- the unit ---------------- */
 // main = F-050-R with interiors and labels; the twin (F-050-L) reuses this, mirrored, as an empty shell.
 function buildUnit(main){
-  const G = { gf: new THREE.Group(), slab1: new THREE.Group(), ff: new THREE.Group(), slab2: new THREE.Group(), roof: new THREE.Group(), caps: new THREE.Group() };
-  ctx.caps = main ? G.caps : null;
+  const G = { gf: new THREE.Group(), slab1: new THREE.Group(), ff: new THREE.Group(), slab2: new THREE.Group(), roof: new THREE.Group(), caps: new THREE.Group(), capsF: new THREE.Group() };
+  ctx.caps = main ? G.caps : null; ctx.capY = H0;
   let g = G.gf;
 
-  /* ===== GROUND FLOOR — from the drawing ===== */
+  /* ===== GROUND FLOOR — from the dimensioned unit drawing F-050-R ===== */
   // floors (to wall centrelines so nothing gaps)
   const fl = (x1, x2, z1, z2, m) => box(g, x1, x2, -0.15, 0, z1, z2, m, { cast: false });
   fl(0, 7.8, 6.11, 10.66, M.floorStone);       // living + dining
@@ -569,90 +580,117 @@ function buildUnit(main){
     // nanny wing
     bed(g, 0.74, 1.62, 17.25, 19.0, 'z2'); box(g, 2.45, 2.94, 0, 2.2, 18.1, 19.0, M.furnWood);
     vanity(g, 0.74, 1.2, 19.6, 20.2); toilet(g, 1.6, 20.45, 'z-'); shower(g, 2.1, 2.94, 19.95, 20.76, ['x', 2.1, 2.94, 19.95]);
+    // terrace: two lounge chairs and a side table, as on the sheet
+    for (const x of [0.85, 2.6]) { box(g, x - 0.38, x + 0.38, 0, 0.4, 4.6, 5.36, M.fabric); box(g, x - 0.38, x + 0.38, 0.4, 0.8, 5.2, 5.36, M.fabric); }
+    cyl(g, 1.72, 5.05, 0.24, 0, 0.45, M.furnWood, 18);
   }
 
-  /* ===== FIRST-FLOOR SLAB (+ balcony), nanny-wing roof ===== */
+  /* ===== FIRST-FLOOR SLAB: roof of the ground floor, floor of the first ===== */
   const stairHole = rect(5.28, 10.85, 8.31, 13.0);
-  slab(G.slab1, [[0, 4.22], [7.95, 4.22], [7.95, 10.6], [8.53, 10.6], [8.53, 19.0], [0, 19.0]], [stairHole], F1, F1 - H0, M.render);
-  box(G.slab1, 0.46, 4.9, H0, F1, 19.0, 21.0, M.render);
+  slab(G.slab1, [[0, 4.22], [7.95, 4.22], [7.95, 10.6], [8.53, 10.6], [8.53, 19.0], [4.9, 19.0], [4.9, 21.0], [0, 21.0], [0, 16.86], [1.27, 16.86], [1.27, 13.67], [0, 13.67]], [stairHole], F1, F1 - H0, M.render);
 
-  /* ===== FIRST FLOOR — concept (not in the drawing) ===== */
+  /* ===== FIRST FLOOR — Water Twin (Right) sheet, lined up with the ground floor on the stair =====
+     Master suite at the lagoon end beside the party wall, 22 m² terrace on the garden side under a
+     pergola, bedroom 02 over bedroom 01, bedroom 03 over the nanny wing and the entrance. */
   g = G.ff;
+  ctx.caps = main ? G.capsF : null; ctx.capY = H1;
   const ffl = (x1, x2, z1, z2, m) => box(g, x1, x2, F1, F1 + 0.02, z1, z2, m, { cast: false });
-  ffl(0.12, 4.36, 6.22, 10.66, M.floorWood); ffl(4.36, 7.73, 6.22, 10.66, M.floorWood);
-  ffl(0.12, 3.06, 10.66, 13.61, M.tile); ffl(0.12, 3.06, 13.61, 15.31, M.tile);
-  ffl(3.06, 5.28, 10.66, 13.05, M.floorStone); ffl(3.06, 4.66, 13.05, 15.31, M.floorStone);
-  ffl(0.12, 4.66, 15.31, 18.78, M.floorWood); ffl(4.66, 8.31, 13.05, 15.16, M.tile); ffl(4.66, 8.31, 15.16, 18.78, M.floorWood);
-  ffl(0.12, 7.35, 4.3, 6.0, M.deck);                                                        // balcony
-  ffl(0.66, 4.42, 19.0, 20.8, M.roofTile);                                                  // rear terrace
-  if (main) { W(g, 'z', 6.0, 19.0, -0.12, 0.12, F1, H1); W(g, 'z', 4.22, 6.0, -0.12, 0.12, F1, R0); }
-  W(g, 'z', 4.22, 6.0, 7.35, 7.95, F1, R0, [], M.stone);                                   // fin continues up, framing the balcony
-  W(g, 'x', 0.12, 4.3, 6.0, 6.22, F1, H1, [{ a: 0.45, b: 4.0, k: 'glass', head: 2.7 }]);
-  W(g, 'x', 4.3, 7.73, 5.95, 6.22, F1, H1, [{ a: 4.75, b: 7.35, k: 'glass', head: 2.7 }], M.stone);
-  W(g, 'z', 5.95, 10.82, 7.73, 7.95, F1, H1, [{ a: 8.0, b: 9.6, k: 'window', sill: 0.9, head: 2.4 }], M.stone);
-  W(g, 'x', 7.95, 8.53, 10.6, 10.82, F1, H1);
-  W(g, 'z', 10.6, 19.0, 8.31, 8.53, F1, H1, [{ a: 11.2, b: 12.7, k: 'window', sill: 0.4, head: 2.7 }, { a: 13.6, b: 14.5, k: 'window', sill: 1.5, head: 2.3 }, { a: 16.0, b: 18.0, k: 'window', sill: 0.9, head: 2.4 }]);
-  W(g, 'x', 0.12, 8.31, 18.78, 19.0, F1, H1, [{ a: 1.0, b: 3.8, k: 'glass', head: 2.6 }, { a: 5.6, b: 7.8, k: 'window', sill: 0.9, head: 2.4 }]);
-  W(g, 'x', 0.12, 7.73, 10.6, 10.72, F1, H1, [{ a: 0.5, b: 1.3, k: 'door' }, { a: 3.2, b: 4.1, k: 'door' }, { a: 4.45, b: 5.2, k: 'door' }]);
-  W(g, 'z', 6.22, 10.6, 4.3, 4.42, F1, H1);
-  W(g, 'z', 10.72, 13.55, 3.0, 3.12, F1, H1);
-  W(g, 'x', 0.12, 3.12, 13.55, 13.67, F1, H1);
-  W(g, 'z', 13.67, 15.25, 3.0, 3.12, F1, H1, [{ a: 14.0, b: 14.8, k: 'door' }]);
-  W(g, 'x', 0.12, 3.12, 15.25, 15.37, F1, H1);
-  W(g, 'z', 12.98, 18.78, 4.6, 4.72, F1, H1, [{ a: 13.95, b: 14.85, k: 'door' }]);
-  W(g, 'x', 4.72, 8.31, 12.98, 13.12, F1, H1);
-  W(g, 'z', 13.12, 15.1, 5.8, 5.92, F1, H1, [{ a: 14.1, b: 14.9, k: 'door' }]);
-  W(g, 'x', 4.72, 8.31, 15.1, 15.22, F1, H1, [{ a: 4.8, b: 5.7, k: 'door' }]);
+  ffl(0.12, 3.96, 4.3, 7.29, M.deck);          // balcony in front of the master bedroom
+  ffl(3.96, 7.37, 4.3, 10.71, M.deck);         // terrace, 22 m²
+  ffl(0.12, 3.86, 7.29, 11.82, M.floorWood);   // master bedroom
+  ffl(3.86, 4.91, 10.71, 11.82, M.floorStone); ffl(3.14, 4.91, 11.82, 15.11, M.floorStone); ffl(4.91, 5.8, 13.05, 15.11, M.floorStone); ffl(4.91, 5.28, 10.71, 13.05, M.floorStone);
+  ffl(1.31, 3.14, 11.82, 14.46, M.floorWood);  // dressing room
+  ffl(1.31, 3.14, 14.46, 16.97, M.tile);       // master bathroom
+  ffl(5.8, 8.42, 13.05, 15.11, M.tile);        // bathroom 02
+  ffl(4.47, 8.42, 15.11, 18.89, M.floorWood);  // bedroom 02
+  ffl(3.14, 4.47, 15.11, 16.97, M.floorStone); // corridor to bedroom 03
+  ffl(0.12, 4.47, 16.97, 20.89, M.floorWood);  // bedroom 03
+  // exterior walls
+  if (main) { W(g, 'z', 5.5, 11.93, -0.12, 0.12, F1, H1); W(g, 'z', 16.86, 21.0, -0.12, 0.12, F1, H1); W(g, 'z', 4.22, 5.5, -0.12, 0.12, F1, F1 + 1.1); }
+  W(g, 'x', 0.12, 3.96, 7.18, 7.4, F1, H1, [{ a: 0.6, b: 3.3, k: 'glass', head: 2.7 }], M.stone);   // master bedroom, stone-clad volume
+  W(g, 'z', 7.4, 11.93, 3.75, 3.96, F1, H1, [], M.stone);                                            // its side, facing the terrace
+  W(g, 'x', 0.12, 3.75, 11.71, 11.93, F1, H1, [{ a: 2.15, b: 3.0, k: 'door' }]);                    // master → dressing room
+  W(g, 'z', 11.93, 16.86, 1.2, 1.42, F1, H1, [{ a: 15.45, b: 16.1, k: 'window', sill: 1.5 }]);     // light-well side
+  W(g, 'x', 0.12, 4.34, 16.86, 17.08, F1, H1, [{ a: 3.38, b: 4.28, k: 'door' }]);                   // bedroom 03
+  W(g, 'x', 0.12, 4.6, 20.78, 21.0, F1, H1, [{ a: 1.15, b: 3.6, k: 'window', sill: 0.9, head: 2.4 }]);
+  W(g, 'z', 15.0, 21.0, 4.34, 4.6, F1, H1);
+  W(g, 'x', 4.6, 8.53, 18.78, 19.0, F1, H1, [{ a: 5.45, b: 7.55, k: 'window', sill: 0.9, head: 2.4 }]);
+  W(g, 'z', 10.6, 19.0, 8.31, 8.53, F1, H1, [{ a: 14.1, b: 14.65, k: 'window', sill: 1.5 }]);
+  W(g, 'x', 3.96, 8.53, 10.6, 10.82, F1, H1, [{ a: 4.02, b: 4.92, k: 'glass', head: 2.4 }]);       // landing → terrace door
+  W(g, 'x', 0.12, 1.2, 13.47, 13.67, F1, F1 + 0.3);                                                   // kerb on the kitchen roof
+  // terrace edge: the stone fin and side parapet stop at balustrade height
+  W(g, 'z', 4.22, 6.0, 7.37, 7.95, F1, F1 + 1.1, [], M.stone);
+  W(g, 'z', 6.0, 10.6, 7.65, 7.95, F1, F1 + 1.1);
+  railing(g, [0.12, 4.33], [7.37, 4.33], F1, 1.05);
+  // partitions
+  W(g, 'z', 10.82, 12.98, 4.85, 4.97, F1, H1, [{ a: 10.9, b: 11.8, k: 'door' }]);                   // stair door
+  W(g, 'x', 4.85, 8.31, 12.98, 13.12, F1, H1);
+  W(g, 'z', 11.93, 16.86, 3.06, 3.22, F1, H1, [{ a: 13.5, b: 14.35, k: 'door' }]);                  // landing → dressing room
+  W(g, 'x', 1.42, 3.06, 14.4, 14.52, F1, H1, [{ a: 2.2, b: 3.0, k: 'door' }]);                      // dressing → master bathroom
+  W(g, 'z', 13.12, 15.0, 5.72, 5.88, F1, H1, [{ a: 13.9, b: 14.75, k: 'door' }]);                   // bathroom 02
+  W(g, 'x', 4.6, 8.31, 15.0, 15.22, F1, H1, [{ a: 4.68, b: 5.55, k: 'door' }]);                     // bedroom 02
+  ctx.caps = null;
   stair(g, F1, R0, false);
-  railing(g, [0.12, 4.33], [7.35, 4.33], F1, 1.05);                                        // balcony
-  W(g, 'x', 0.46, 4.42, 20.8, 21.0, F1, F1 + 0.2); W(g, 'z', 19.0, 20.8, 0.46, 0.66, F1, F1 + 0.2);
-  railing(g, [0.66, 20.9], [4.42, 20.9], F1 + 0.2, 0.9); railing(g, [0.56, 19.05], [0.56, 20.8], F1 + 0.2, 0.9);
-  W(g, 'z', 19.0, 21.0, 4.42, 4.9, F1, F1 + 1.1, [], M.stone);
   if (main) {
     const y = F1;
-    bed(g, 1.25, 3.15, 8.45, 10.58, 'z2', y); box(g, 0.7, 1.15, y, y + 0.5, 10.1, 10.58, M.furnWood); box(g, 3.25, 3.7, y, y + 0.5, 10.1, 10.58, M.furnWood);
-    box(g, 3.7, 4.28, y, y + 2.4, 6.9, 9.5, M.furnWood);                                      // master wardrobe wall
-    box(g, 0.5, 1.2, y, y + 0.42, 6.6, 7.3, M.fabric);                                       // reading chair
-    vanity(g, 0.12, 0.7, 11.2, 12.8, y); box(g, 0.95, 2.65, y, y + 0.55, 12.75, 13.5, M.porcelain); toilet(g, 2.6, 12.0, 'x-', y);
-    shower(g, 2.15, 2.97, 10.75, 11.6, ['x', 2.15, 2.97, 11.6], y);
-    bed(g, 5.2, 6.8, 8.55, 10.58, 'z2', y); box(g, 7.05, 7.7, y, y + 0.75, 6.6, 7.9, M.furnWood); chair(g, 6.82, 7.25, 'x+', y);
-    vanity(g, 0.12, 1.2, 13.7, 14.2, y); toilet(g, 1.7, 14.85, 'z-', y); shower(g, 2.2, 2.97, 13.7, 15.22, ['z', 2.2, 2.97, 13.7], y);
-    box(g, 0.15, 1.0, y, y + 0.42, 15.9, 18.3, M.fabric); box(g, 0.15, 0.35, y + 0.42, y + 0.82, 15.9, 18.3, M.fabric);
-    cyl(g, 1.9, 17.1, 0.4, y, y + 0.36, M.furnWood, 28); box(g, 3.0, 3.7, y, y + 0.42, 16.7, 17.5, M.fabricDark);
-    bed(g, 5.7, 7.3, 15.28, 17.35, 'z1', y); box(g, 5.2, 5.6, y, y + 0.5, 15.25, 15.7, M.furnWood); box(g, 7.4, 7.8, y, y + 0.5, 15.25, 15.7, M.furnWood);
-    box(g, 4.72, 5.8, y, y + 2.3, 13.12, 13.72, M.furnWood);
-    toilet(g, 7.1, 13.45, 'z+', y); shower(g, 7.7, 8.31, 13.12, 13.8, ['z', 7.7, 8.31, 13.8], y); vanity(g, 7.78, 8.31, 13.95, 14.95, y);
-    lounger(g, 1.4, 2.05, 19.15, 20.75, y + 0.02); lounger(g, 2.5, 3.15, 19.15, 20.75, y + 0.02);
+    leaf(g, 4.85, 10.9, -1, 0, 0.85, y); leaf(g, 3.06, 13.5, -1, 0, 0.8, y); leaf(g, 2.2, 14.52, 0, 1, 0.75, y);
+    leaf(g, 5.88, 13.9, 1, 0, 0.8, y); leaf(g, 5.55, 15.22, 0, 1, 0.85, y); leaf(g, 4.28, 17.08, 0, 1, 0.85, y); leaf(g, 3.0, 11.71, 0, -1, 0.8, y);
+    // master bedroom
+    bed(g, 0.15, 2.25, 8.7, 10.5, 'x1', y); box(g, 0.15, 0.6, y, y + 0.5, 8.15, 8.6, M.furnWood); box(g, 0.15, 0.6, y, y + 0.5, 10.6, 11.05, M.furnWood);
+    box(g, 3.22, 3.75, y, y + 0.5, 7.6, 11.5, M.furnWood); box(g, 3.44, 3.48, y + 0.9, y + 1.7, 8.9, 10.3, M.black);
+    // dressing room + master bathroom
+    box(g, 1.42, 2.05, y, y + 2.3, 12.0, 14.3, M.furnWood);
+    vanity(g, 1.42, 1.95, 14.6, 15.25, y); toilet(g, 1.8, 15.7, 'x+', y); shower(g, 1.8, 3.06, 16.15, 16.86, ['x', 1.8, 3.06, 16.15], y);
+    // bathroom 02 (stacked on bathroom 01)
+    vanity(g, 5.9, 6.5, 13.12, 13.65, y); toilet(g, 7.0, 13.45, 'z+', y); shower(g, 7.6, 8.31, 13.9, 15.0, ['z', 13.9, 15.0, 7.6], y);
+    // bedroom 02
+    bed(g, 6.2, 8.25, 16.4, 18.2, 'x2', y); box(g, 7.8, 8.25, y, y + 0.5, 15.85, 16.3, M.furnWood); box(g, 7.8, 8.25, y, y + 0.5, 18.3, 18.7, M.furnWood);
+    box(g, 4.62, 5.05, y, y + 2.3, 16.0, 18.7, M.furnWood); box(g, 5.9, 7.6, y, y + 0.5, 15.25, 15.6, M.furnWood);
+    // bedroom 03
+    bed(g, 0.15, 2.2, 18.3, 20.1, 'x1', y); box(g, 0.15, 0.55, y, y + 0.5, 17.75, 18.2, M.furnWood); box(g, 0.15, 0.55, y, y + 0.5, 20.2, 20.65, M.furnWood);
+    box(g, 3.9, 4.34, y, y + 2.3, 17.9, 20.7, M.furnWood); box(g, 0.7, 2.9, y, y + 0.75, 17.1, 17.55, M.furnWood);
   }
 
   /* ===== ROOF SLAB ===== */
-  slab(G.slab2, [[0, 6.0], [7.95, 6.0], [7.95, 10.6], [8.53, 10.6], [8.53, 19.0], [0, 19.0]], [stairHole], R0, R0 - H1, M.render);
+  slab(G.slab2, [[0, 6.83], [3.96, 6.83], [3.96, 10.6], [8.53, 10.6], [8.53, 19.0], [4.6, 19.0], [4.6, 21.0], [0, 21.0], [0, 16.86], [1.2, 16.86], [1.2, 11.93], [0, 11.93]], [stairHole], R0, R0 - H1, M.render);
 
-  /* ===== ROOF — concept: terrace, stair head, pergola ===== */
+  /* ===== ROOF — 78 m² terrace, stair head, pergola over the first-floor terrace, AC yard ===== */
   g = G.roof;
-  box(g, 0.12, 7.73, R0, R0 + 0.02, 6.22, 10.6, M.roofTile, { cast: false }); box(g, 0.12, 4.6, R0, R0 + 0.02, 10.6, 13.3, M.roofTile, { cast: false });
-  W(g, 'x', 0, 7.95, 6.0, 6.22, R0, 7.0); W(g, 'z', 6.22, 10.82, 7.73, 7.95, R0, 7.0); W(g, 'x', 7.95, 8.53, 10.6, 10.82, R0, 7.0);
-  W(g, 'z', 13.3, 19.0, 8.31, 8.53, R0, 7.0); W(g, 'x', 0, 8.31, 18.78, 19.0, R0, 7.0);
-  if (main) { W(g, 'z', 6.0, 19.0, -0.12, 0.12, R0, 7.0); railing(g, [0, 6.22], [0, 13.3], 7.0, 0.9); }
-  railing(g, [0.12, 6.11], [7.84, 6.11], 7.0, 0.9); railing(g, [7.84, 6.11], [7.84, 10.6], 7.0, 0.9);
-  railing(g, [0.12, 13.3], [4.6, 13.3], R0, 1.05);
-  // stair head
-  W(g, 'x', 4.6, 8.53, 10.6, 10.8, R0, 9.0, [{ a: 4.8, b: 5.8, k: 'glass', head: 2.25 }], M.render, R0);
-  W(g, 'z', 10.8, 13.3, 4.6, 4.8, R0, 9.0); W(g, 'x', 4.8, 8.53, 13.1, 13.3, R0, 9.0); W(g, 'z', 10.8, 13.1, 8.31, 8.53, R0, 9.0);
+  const PH = 7.0;
+  const rt = (x1, x2, z1, z2) => box(g, x1, x2, R0, R0 + 0.02, z1, z2, M.roofTile, { cast: false });
+  rt(0.12, 3.76, 7.03, 11.83); rt(3.76, 4.6, 10.6, 11.83); rt(1.42, 4.6, 11.83, 16.76); rt(4.6, 8.31, 13.3, 18.78);
+  W(g, 'x', 0, 3.96, 6.83, 7.03, R0, PH); W(g, 'z', 7.03, 10.6, 3.76, 3.96, R0, PH);
+  W(g, 'x', 0, 1.42, 11.73, 11.93, R0, PH); W(g, 'z', 11.93, 16.86, 1.2, 1.42, R0, PH);
+  W(g, 'z', 13.3, 19.0, 8.31, 8.53, R0, PH); W(g, 'x', 4.6, 8.31, 18.78, 19.0, R0, PH);
+  railing(g, [0.12, 6.93], [3.86, 6.93], PH, 0.9); railing(g, [3.86, 6.93], [3.86, 10.6], PH, 0.9);
+  railing(g, [0.12, 11.83], [1.31, 11.83], PH, 0.9); railing(g, [1.31, 11.93], [1.31, 16.76], PH, 0.9);
+  railing(g, [8.42, 13.3], [8.42, 18.78], PH, 0.9); railing(g, [4.6, 18.89], [8.31, 18.89], PH, 0.9);
+  // AC yard over bedroom 03, screened off from the terrace
+  const SC = R0 + 1.2;
+  W(g, 'x', 0, 4.6, 16.76, 16.96, R0, SC); W(g, 'z', 16.96, 21.0, 4.4, 4.6, R0, SC); W(g, 'x', 0, 4.4, 20.8, 21.0, R0, SC);
+  if (main) { W(g, 'z', 6.83, 11.93, -0.12, 0.12, R0, PH); W(g, 'z', 16.76, 21.0, -0.12, 0.12, R0, SC); railing(g, [0, 7.03], [0, 11.73], PH, 0.9); }
+  for (const x of [1.0, 2.3, 3.58]) { box(g, x - 0.43, x + 0.43, R0, R0 + 0.7, 17.15, 17.5, M.metal); box(g, x - 0.43, x + 0.43, R0, R0 + 0.7, 20.1, 20.45, M.metal); }
+  box(g, 0.2, 0.55, R0, R0 + 0.7, 18.4, 19.25, M.metal);
+  // stair head, door onto the terrace on its west side
+  W(g, 'z', 10.6, 13.3, 4.6, 4.8, R0, 9.0, [{ a: 10.8, b: 11.7, k: 'glass', head: 2.25 }], M.render, R0);
+  W(g, 'x', 4.8, 8.53, 10.6, 10.8, R0, 9.0); W(g, 'x', 4.8, 8.53, 13.1, 13.3, R0, 9.0); W(g, 'z', 10.8, 13.1, 8.31, 8.53, R0, 9.0);
   box(g, 4.5, 8.63, 9.0, 9.24, 10.5, 13.4, M.render);
   box(g, 5.27, 5.29, R0, R0 + 1.0, 12.1, 12.98, M.glass, { cast: false }); box(g, 5.28, 7.3, R0, R0 + 1.0, 11.95, 12.1, M.render);
-  // timber pergola over the lounge area
-  for (const [x, z] of [[0.5, 7.0], [4.1, 7.0], [0.5, 10.2], [4.1, 10.2]]) box(g, x - 0.07, x + 0.07, R0, 9.05, z - 0.07, z + 0.07, M.timber);
-  box(g, 0.3, 4.3, 8.85, 9.05, 6.93, 7.07, M.timber); box(g, 0.3, 4.3, 8.85, 9.05, 10.13, 10.27, M.timber);
-  for (let x = 0.45; x <= 4.16; x += 0.31) box(g, x - 0.03, x + 0.03, 9.05, 9.2, 6.7, 10.5, M.timber);
-  // service roof: condensers + solar water heater
-  box(g, 5.6, 6.5, R0, R0 + 0.8, 16.2, 16.6, M.metal); box(g, 6.8, 7.7, R0, R0 + 0.8, 16.2, 16.6, M.metal);
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.8, 18), M.metal); tank.rotation.z = Math.PI / 2; tank.position.set(2.4, R0 + 1.2, 17.8); tank.castShadow = true; g.add(tank);
-  const panel = box(g, 1.5, 3.3, R0 + 0.5, R0 + 0.55, 16.4, 17.6, M.black); panel.rotation.x = 0.55;
+  // timber pergola over the first-floor terrace (slats run across, as on the roof sheet)
+  for (const z of [6.9, 10.45]) box(g, 7.15, 7.31, F1, R0, z - 0.08, z + 0.08, M.timber);
+  box(g, 3.96, 7.37, R0 - 0.3, R0, 6.82, 6.98, M.timber); box(g, 3.96, 7.37, R0 - 0.3, R0, 10.37, 10.53, M.timber); box(g, 7.15, 7.31, R0 - 0.3, R0, 6.82, 10.53, M.timber);
+  for (let z = 7.3; z < 10.3; z += 0.53) box(g, 3.96, 7.31, R0 - 0.1, R0 + 0.04, z - 0.05, z + 0.05, M.timber);
   if (main) {
-    box(g, 0.8, 2.9, R0, R0 + 0.4, 9.5, 10.1, M.cushion); box(g, 0.8, 2.9, R0 + 0.4, R0 + 0.75, 9.95, 10.1, M.cushion);
-    cyl(g, 1.85, 8.65, 0.45, R0, R0 + 0.4, M.furnWood, 28);
-    lounger(g, 5.0, 5.65, 6.6, 8.5, R0); lounger(g, 6.1, 6.75, 6.6, 8.5, R0);
+    // lounge over the master bedroom
+    box(g, 0.26, 1.06, R0, R0 + 0.42, 8.2, 10.25, M.cushion); box(g, 0.26, 0.45, R0 + 0.42, R0 + 0.8, 8.2, 10.25, M.cushion);
+    cyl(g, 2.1, 9.35, 0.55, R0, R0 + 0.4, M.furnWood, 28); cyl(g, 2.55, 8.7, 0.24, R0, R0 + 0.45, M.furnWood, 20);
+    chair(g, 1.95, 7.75, 'z+', R0); chair(g, 1.95, 10.95, 'z-', R0);
+    // dining for six
+    cyl(g, 6.7, 14.35, 0.75, R0 + 0.72, R0 + 0.76, M.furnWood, 32); cyl(g, 6.7, 14.35, 0.1, R0, R0 + 0.72, M.bronze, 12);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; cyl(g, 6.7 + Math.cos(a) * 1.05, 14.35 + Math.sin(a) * 1.05, 0.22, R0, R0 + 0.46, M.fabric, 16); }
+    // outdoor kitchen counter
+    box(g, 5.52, 8.31, R0, R0 + 0.9, 16.63, 17.27, M.stone); box(g, 7.65, 8.31, R0, R0 + 0.9, 17.27, 18.55, M.stone);
+    box(g, 5.5, 8.31, R0 + 0.9, R0 + 0.95, 16.6, 17.3, M.counter); box(g, 7.62, 8.31, R0 + 0.9, R0 + 0.95, 17.3, 18.55, M.counter);
   }
 
   for (const k of Object.keys(G)) mergeGroup(G[k]);
@@ -672,11 +710,17 @@ function stair(g, y0, y1, solid){
 /* ---------------- site ---------------- */
 const site = new THREE.Group();
 const PLOT = [[0, 0], [10.21, -0.3], [11.02, 24.13], [0, 24.13]]; // 10.21 to the lagoon, 24.13 deep, 11.02 to the street
-const POOL = [1.0, 1.0, 5.0, 3.0];                                 // plunge pool: position from the site plan, approximate
+const POOL = [4.15, 0.45, 8.05, 3.45];                             // plunge pool, from the Water Twin sheet (approx. 3.9 × 3.0)
 function hedge(g, x1, z1, x2, z2, h, w = 0.5){
   const L = Math.hypot(x2 - x1, z2 - z1), m = new THREE.Mesh(new THREE.BoxGeometry(w, h, L), M.hedge);
   m.position.set((x1 + x2) / 2, -0.15 + h / 2, (z1 + z2) / 2); m.rotation.y = Math.atan2(x2 - x1, z2 - z1);
   m.castShadow = m.receiveShadow = true; g.add(m);
+}
+function car(g, cx, cz, paint){
+  box(g, cx - 0.92, cx + 0.92, 0.1, 0.78, cz - 2.3, cz + 2.3, paint);
+  box(g, cx - 0.8, cx + 0.8, 0.78, 1.3, cz - 1.15, cz + 0.95, M.carGlass);
+  box(g, cx - 0.78, cx + 0.78, 1.3, 1.36, cz - 1.0, cz + 0.8, paint);
+  for (const dx of [-0.82, 0.82]) for (const dz of [-1.45, 1.45]) { const w = cyl(g, cx + dx, cz + dz, 0.33, 0, 0.24, M.black, 16); w.rotation.z = Math.PI / 2; w.position.y = 0.18; }
 }
 function plotSite(s){ // s = +1 for F-050-R, -1 for the mirrored twin plot
   const g = new THREE.Group();
@@ -688,12 +732,11 @@ function plotSite(s){ // s = +1 for F-050-R, -1 for the mirrored twin plot
   slab(g, rect(...[hole[0][0], hole[0][1], hole[2][0], hole[2][1]]), [rect(Math.min(px1 * s, px2 * s), pz1, Math.max(px1 * s, px2 * s), pz2)], -0.09, 0.08, M.coping);
   box(g, ...X(px1, px2), -0.19, -0.13, pz1, pz2, M.pool, { cast: false });
   const pave = (a, b, z1, z2) => box(g, ...X(a, b), -0.15, -0.12, z1, z2, M.paving, { cast: false });
-  pave(3.18, 4.42, 17.07, 24.13); pave(0.46, 3.18, 21.0, 24.13); pave(0.12, 1.27, 13.67, 16.85); pave(7.95, 8.9, 4.22, 6.0);
+  pave(3.18, 4.42, 17.07, 24.13); pave(0.12, 1.27, 13.67, 16.85); pave(8.35, 9.9, 0.15, 2.9); pave(4.9, 10.5, 19.0, 24.13);
   hedge(g, 10.21 * s, -0.3, 11.02 * s, 24.13, 1.5, 0.6);
   hedge(g, 0.4 * s, -0.02, 8.3 * s, -0.25, 0.55, 0.4);
-  lounger(g, ...X(5.7, 6.35), 1.15, 3.05, -0.15); lounger(g, ...X(6.65, 7.3), 1.15, 3.05, -0.15);
-  const ux = 8.3 * s; cyl(g, ux, 2.1, 0.03, -0.15, 2.3, M.furnWood, 8);
-  const can = new THREE.Mesh(new THREE.ConeGeometry(1.4, 0.5, 8, 1, true), M.canvas); can.position.set(ux, 2.35, 2.1); can.castShadow = true; g.add(can);
+  lounger(g, ...X(8.45, 9.85), 0.4, 1.05, -0.12, false); lounger(g, ...X(8.45, 9.85), 1.5, 2.15, -0.12, false);
+  car(g, 6.35 * s, 21.65, s > 0 ? M.carA : M.carB); car(g, 9.05 * s, 21.65, s > 0 ? M.carB : M.carA);
   mergeGroup(g);
   return g;
 }
@@ -735,21 +778,24 @@ function tree(g, x, z, s = 1){
 const planting = new THREE.Group();
 palm(planting, 13.0, 8.5, 8.0, 0.14, 0.4); palm(planting, -11.4, -2.2, 7.2, 0.18, 2.7); palm(planting, 14.2, 15.5, 6.6, 0.1, 1.2);
 palm(planting, -12.6, 6.0, 7.6, 0.12, 3.6); palm(planting, -17.5, -5.0, 6.4, 0.2, 5.0); palm(planting, 22.0, -3.0, 7.0, 0.16, 2.0);
-tree(planting, 9.6, 21.8, 1.0); tree(planting, -9.4, 22.4, 1.1); tree(planting, 12.8, 12.0, 0.9); tree(planting, -12.8, 15.5, 1.0);
+tree(planting, 2.0, 22.7, 0.8); tree(planting, -2.0, 22.9, 0.85); tree(planting, 9.3, 9.7, 0.7); tree(planting, -9.3, 9.9, 0.72); tree(planting, 12.8, 12.0, 0.9); tree(planting, -12.8, 15.5, 1.0);
+palm(planting, 9.8, 17.8, 6.4, 0.12, 1.0); palm(planting, -9.8, 18.2, 6.8, 0.1, 4.0);
 
 /* ---------------- assemble ---------------- */
 const R = buildUnit(true);
 const T = buildUnit(false);
 const twin = new THREE.Group(); twin.scale.x = -1;
 for (const k of ['gf', 'slab1', 'ff', 'slab2', 'roof']) twin.add(T[k]);
-scene.add(site, planting, R.gf, R.slab1, R.ff, R.slab2, R.roof, R.caps, twin);
+scene.add(site, planting, R.gf, R.slab1, R.ff, R.slab2, R.roof, R.caps, R.capsF, twin);
 
-// original drawing, for the plan check (multiplied over the model, so white paper vanishes)
-const overlay = new THREE.Mesh(new THREE.PlaneGeometry(13, 26), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.MultiplyBlending, premultipliedAlpha: true, depthWrite: false, toneMapped: false, fog: false }));
-overlay.geometry.rotateX(-Math.PI / 2); overlay.position.set(5.5, 3.36, 12); overlay.renderOrder = 5; overlay.visible = false;
-scene.add(overlay);
-let overlayReady = false;
-new THREE.TextureLoader().load('plan-f050r.jpg', t => { t.colorSpace = THREE.SRGBColorSpace; overlay.material.map = t; overlay.material.needsUpdate = true; overlayReady = true; applyMode(state.mode, false); }, undefined, () => { document.getElementById('t-drawing').title = 'Drawing image not available'; });
+// original sheets, for the plan check (multiplied over the model, so white paper vanishes)
+// G = dimensioned unit drawing; F and R = Water Twin (Right) sheet, registered to the model on the stair
+const SHEETS = { G: { src: 'plan-f050r.jpg', y: 3.36 }, F: { src: 'plan-f050r-first.jpg', y: 6.72 }, R: { src: 'plan-f050r-roof.jpg', y: 9.4 } };
+for (const [k, sh] of Object.entries(SHEETS)) {
+  sh.mesh = new THREE.Mesh(new THREE.PlaneGeometry(13, 26), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.MultiplyBlending, premultipliedAlpha: true, depthWrite: false, toneMapped: false, fog: false }));
+  sh.mesh.geometry.rotateX(-Math.PI / 2); sh.mesh.position.set(5.5, sh.y, 12); sh.mesh.renderOrder = 5; sh.mesh.visible = false; scene.add(sh.mesh);
+  new THREE.TextureLoader().load(sh.src, t => { t.colorSpace = THREE.SRGBColorSpace; sh.mesh.material.map = t; sh.mesh.material.needsUpdate = true; sh.ready = true; if (state.mode === 'plan') applyMode('plan', false); });
+}
 
 // dimension strings from the drawing (values are the drawing's own; lines are drawn where the model measures them)
 const dims = new THREE.Group();
@@ -814,39 +860,43 @@ function label(html, x, y, z, set, cls = ''){
   const el = document.createElement('div'); el.className = 'lbl ' + cls; el.innerHTML = html; el.hidden = true; layer.appendChild(el);
   labels.push({ el, p: new THREE.Vector3(x, y, z), set });
 }
-const area = r => (r[1] - r[0]) * (r[3] - r[2]);
-const GF_ROOMS = [
-  ['Living', [3.8, 7.65, 6.22, 10.6], [5.5, 8.4]],
-  ['Dining', [0.12, 3.8, 6.22, 10.6], [2.1, 10.35]],
-  ['Kitchen', [0.12, 2.96, 10.72, 13.45], [1.75, 12.1]],
-  ['Hall + stair', [3.0, 8.31, 10.72, 12.98], [4.15, 11.7]],
-  ['Guest WC', [1.5, 2.94, 13.67, 15.2]],
-  ['Laundry', [1.5, 2.96, 15.34, 16.85], [2.2, 16.3]],
-  ['Entrance hall', [3.1, 4.45, 12.98, 16.95], [3.78, 15.6]],
-  ['Dressing', [4.68, 5.75, 13.12, 15.0], [5.2, 14.4]],
-  ['En-suite', [5.88, 8.31, 13.12, 15.0], [6.9, 14.5]],
-  ['Bedroom 1', [4.68, 8.31, 15.23, 18.78], [6.85, 18.4]],
-  ['Nanny room', [0.72, 2.94, 17.05, 19.0], [2.0, 18.0]],
-  ['Nanny bath', [0.72, 2.94, 19.14, 20.76]],
-  ['Covered terrace', [0.12, 7.35, 4.22, 6.0], null, true],
-  ['Entry passage', [3.18, 4.42, 17.07, 21.0], [3.8, 20.2], true],
-];
-const FF_ROOMS = [
-  ['Master bedroom', [0.12, 4.3, 6.22, 10.6], [2.2, 7.6]],
-  ['Bedroom 3', [4.42, 7.73, 6.22, 10.6], [6.1, 7.6]],
-  ['Master bath', [0.12, 3.0, 10.72, 13.55], [1.6, 12.2]],
-  ['Landing', [3.12, 5.28, 10.72, 12.98], [4.2, 11.85]],
-  ['Family bath', [0.12, 3.0, 13.67, 15.25], [1.4, 14.5]],
-  ['Family lounge', [0.12, 4.6, 15.37, 18.78], [2.5, 16.3]],
-  ['Dressing', [4.72, 5.8, 13.12, 15.1], [5.25, 14.4]],
-  ['En-suite', [5.92, 8.31, 13.12, 15.1], [6.9, 14.5]],
-  ['Bedroom 4', [4.72, 8.31, 15.22, 18.78], [6.5, 18.1]],
-  ['Balcony', [0.12, 7.35, 4.3, 6.0], null, true],
-  ['Rear terrace', [0.66, 4.42, 19.0, 20.8], null, true],
-];
+// Room names and sizes as printed on the Water Twin (Right) sheet; [name, size, m², label x, label z, outdoor]
+const ROOMS = {
+  gf: [
+    ['Living / dining', '7.50 × 4.20', 31.5, 3.8, 8.6],
+    ['Kitchen', '2.90 × 2.70', 7.83, 1.75, 12.1],
+    ['Guest toilet', '1.40 × 1.70', 2.38, 2.22, 14.4],
+    ['Lobby', '1.00 × 1.65', 1.65, 2.3, 16.1],
+    ['Entrance lobby', '1.45 × 1.75', 2.54, 3.8, 15.9],
+    ['Bathroom 01', '2.40 × 1.60', 3.84, 7.0, 14.3],
+    ['Bedroom 01', '3.60 × 3.45', 12.42, 6.6, 18.3],
+    ["Nanny's room", '2.20 × 2.00', 4.4, 1.95, 18.1],
+    ["Nanny's bathroom", '2.20 × 1.50', 3.3, 1.55, 19.95],
+    ['Covered terrace', 'measured', 12.9, 3.7, 5.0, true],
+    ['Pool', '≈ 3.90 × 3.00', 11.7, 6.1, 1.95, true],
+    ['Parking', '2 cars', null, 7.7, 23.4, true],
+  ],
+  ff: [
+    ['Master bedroom', '3.60 × 4.20', 15.12, 2.3, 7.9],
+    ['Dressing room', '1.60 × 2.55', 4.08, 2.45, 13.2],
+    ['Master bathroom', '1.60 × 2.40', 3.84, 2.45, 15.0],
+    ['Bedroom 02', '3.60 × 3.45', 12.42, 5.9, 17.4],
+    ['Bathroom 02', '2.40 × 1.60', 3.84, 6.75, 14.35],
+    ['Bedroom 03', '4.25 × 3.60', 15.3, 3.0, 19.4],
+    ['Terrace', '22 m²', 22, 5.6, 7.6, true],
+  ],
+  rf: [
+    ['Roof terrace', '78 m²', 78, 2.9, 14.0, true],
+    ['Lounge', null, null, 1.6, 8.4, true],
+    ['Dining', null, null, 6.7, 15.5, true],
+    ['AC yard', null, null, 2.4, 18.9, true],
+    ['Pergola', 'over terrace', null, 5.6, 8.6, true],
+  ],
+};
 const fmt = a => a.toFixed(1) + ' m²';
-for (const [n, r, lp, out] of GF_ROOMS) { const [x, z] = lp || [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2]; label(`<span>${n}</span><span class="a">${fmt(area(r))}</span>`, x, 1.0, z, 'gf', out ? 'out' : ''); }
-for (const [n, r, lp, out] of FF_ROOMS) { const [x, z] = lp || [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2]; label(`<span>${n}</span><span class="a">${fmt(area(r))}</span>`, x, F1 + 1.0, z, 'ff', out ? 'out' : ''); }
+const LY = { gf: 1.0, ff: F1 + 1.0, rf: R0 + 1.1 };
+for (const [set, list] of Object.entries(ROOMS)) for (const [n, size, , x, z, out] of list)
+  label(`<span>${n}</span>${size ? `<span class="a">${size}</span>` : ''}`, x, LY[set], z, set, out ? 'out' : '');
 for (const [v, a, b] of DIMS) label(v, (a[0] + b[0]) / 2, 3.4, (a[1] + b[1]) / 2, 'dim', 'dim');
 label('Lagoon', 3, -0.4, -14, 'ext', 'ctx'); label('Beach', -6, -0.1, -4.6, 'ext', 'ctx');
 label('F-050-R', 4.3, 10.2, 12.0, 'ext', 'tag'); label('F-050-L · twin', -4.3, 10.2, 12.0, 'ext', 'tag twin');
@@ -854,22 +904,26 @@ label('F-050-R', 4.3, 10.2, 12.0, 'ext', 'tag'); label('F-050-L · twin', -4.3, 
 /* ---------------- views ---------------- */
 const VIEWS = {
   exterior: { target: [1.8, 3.6, 9.5], dir: [0.62, 0.3, -1.0], r: 14.5, fov: 40, portrait: { target: [1.6, 3.6, 10.0], dir: [0.7, 0.32, -1.0], w: 8.6, h: 9 }, show: ['planting', 'gf', 'slab1', 'ff', 'slab2', 'roof', 'twin'], labels: ['ext'],
-    note: 'Ground floor from drawing F-050-R · upper floor and roof are a concept' },
+    note: 'Built from the F-050-R drawing and the Water Twin floor plans' },
   ground:   { target: [4.3, 0.4, 13.1], dir: [0.62, 1.25, -0.52], r: 10.8, fov: 40, portrait: { target: [4.3, 0.4, 12.4], dir: [0.16, 1.45, -0.62], w: 6.6, h: 13 }, show: ['planting', 'gf'], labels: ['gf'],
     note: 'Ground floor as drawn · walls cut at ceiling height' },
   first:    { target: [4.3, 3.6, 12.6], dir: [0.62, 1.25, -0.52], r: 10.6, fov: 40, portrait: { target: [4.3, 3.6, 12.2], dir: [0.16, 1.45, -0.62], w: 6.6, h: 12.6 }, show: ['planting', 'gf', 'slab1', 'ff'], labels: ['ff'],
-    note: 'First floor is a concept · the drawing shows the ground floor only' },
-  plan:     { target: [5.3, 0, 12.7], dir: [0, 1, 0.0004], r: 0, fov: 22, show: ['gf', 'caps', 'dims'], labels: ['dim'],
-    note: 'Original drawing laid over the model · dimensions in metres' },
+    note: 'First floor from the Water Twin (Right) sheet' },
+  plan:     { target: [5.3, 0, 12.7], dir: [0, 1, 0.0004], r: 0, fov: 22, show: [], labels: [], note: '' },
 };
-const groups = { planting, gf: R.gf, slab1: R.slab1, ff: R.ff, slab2: R.slab2, roof: R.roof, caps: R.caps, twin, dims };
+const PLAN = {
+  G: { show: ['gf', 'caps', 'dims'], labels: ['dim'], note: 'Unit drawing laid over the model · dimensions in metres' },
+  F: { show: ['gf', 'slab1', 'ff', 'capsF'], labels: ['ff'], note: 'First-floor sheet laid over the model' },
+  R: { show: ['gf', 'slab1', 'ff', 'slab2', 'roof'], labels: ['rf'], note: 'Roof sheet laid over the model' },
+};
+const groups = { planting, gf: R.gf, slab1: R.slab1, ff: R.ff, slab2: R.slab2, roof: R.roof, caps: R.caps, capsF: R.capsF, twin, dims };
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.09;
 controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 3; controls.maxDistance = 160;
 controls.screenSpacePanning = true; controls.zoomSpeed = 0.9;
 
-const state = { mode: 'exterior', labels: true, drawing: true, anim: null };
+const state = { mode: 'exterior', labels: true, drawing: true, floor: 'G', anim: null };
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function fitDistance(v, P){
@@ -884,9 +938,12 @@ function viewPose(mode){
   return { target: t, pos: t.clone().addScaledVector(d, fitDistance(v, P)), fov: v.fov };
 }
 function applyMode(mode, animate = true){
-  const v = VIEWS[mode]; state.mode = mode;
+  state.mode = mode;
+  const v = mode === 'plan' ? Object.assign({}, VIEWS.plan, PLAN[state.floor]) : VIEWS[mode];
   for (const [k, g] of Object.entries(groups)) g.visible = v.show.includes(k);
-  overlay.visible = mode === 'plan' && state.drawing && overlayReady;
+  for (const [k, sh] of Object.entries(SHEETS)) sh.mesh.visible = mode === 'plan' && state.floor === k && state.drawing && !!sh.ready;
+  const fl = document.getElementById('floors'); fl.hidden = mode !== 'plan';
+  fl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.floor === state.floor)));
   for (const L of labels) L.on = state.labels && v.labels.includes(L.set);
   for (const L of labels) L.el.hidden = !L.on;
   controls.enableRotate = mode !== 'plan';
@@ -913,27 +970,30 @@ function stepAnim(now){
 /* ---------------- schedule panel ---------------- */
 const sched = document.getElementById('sched');
 function rows(list){
-  return list.map(([n, r, , out]) => `<tr class="${out ? 'out' : ''}"><td>${n}</td><td class="v">${fmt(area(r))}</td></tr>`).join('');
+  return list.filter(r => r[2] != null).map(([n, size, a, , , out]) => `<tr class="${out ? 'out' : ''}"><td>${n}${size ? `<span class="src">${size}${/^[\d≈]/.test(size) && !/m²/.test(size) ? ' m' : ''}</span>` : ''}</td><td class="v">${fmt(a)}</td></tr>`).join('');
 }
+const SRC = `<p>Ground-floor walls, openings and setbacks follow the dimensioned drawing for F-050-R (Annex 2), to about ±10 cm. The first floor and roof follow the Water Twin (Right) sheet, scaled from its room sizes and lined up with the ground floor on the stair. Facade materials follow the brochure image.</p>`;
 function renderSchedule(){
   const m = state.mode;
   if (m === 'exterior') {
     sched.innerHTML = `<h2>At a glance</h2>
       <table>
-        <tr><td>Plot<span class="src">drawing</span></td><td class="v">254.98 m²</td></tr>
-        <tr><td>Ground floor, gross<span class="src">measured from drawing</span></td><td class="v">≈ 106 m²</td></tr>
-        <tr><td>First floor, gross<span class="src">concept</span></td><td class="v">≈ 108 m²</td></tr>
-        <tr><td>Covered terrace + balcony</td><td class="v">≈ 25 m²</td></tr>
-        <tr><td>Roof terrace<span class="src">concept</span></td><td class="v">≈ 48 m²</td></tr>
-        <tr><td>Bedrooms<span class="src">brochure</span></td><td class="v">4 + nanny</td></tr>
-      </table>
-      <p>Ground-floor walls, openings, furniture and setbacks follow the sales drawing (Annex 2), scaled to its own dimension strings, to about ±10 cm. The drawing has no upper floor, so the first floor, roof terrace and the stone-and-render facade are a concept based on the Water Twin brochure image.</p>`;
+        <tr><td>Built-up area<span class="src">Water Twin sheet</span></td><td class="v">200 m²</td></tr>
+        <tr><td>Terraces<span class="src">22 m² first floor + 78 m² roof</span></td><td class="v">100 m²</td></tr>
+        <tr><td>Plot<span class="src">unit drawing</span></td><td class="v">254.98 m²</td></tr>
+        <tr><td>Bedrooms</td><td class="v">4 + nanny</td></tr>
+        <tr><td>Parking</td><td class="v">2 cars</td></tr>
+      </table>${SRC}`;
   } else if (m === 'ground') {
-    sched.innerHTML = `<h2>Ground floor · from drawing</h2><table>${rows(GF_ROOMS)}</table><p>Clear floor areas measured off the drawing, ±0.3 m². Outdoor spaces in grey.</p>`;
+    sched.innerHTML = `<h2>Ground floor</h2><table>${rows(ROOMS.gf)}</table><p>Room sizes in metres as printed on the sheet. Outdoor spaces in grey.</p>`;
   } else if (m === 'first') {
-    sched.innerHTML = `<h2>First floor · concept</h2><table>${rows(FF_ROOMS)}</table><p>Laid out over the ground-floor structure and stair, with three bedrooms to match the brochure’s four in total. Not from the drawing.</p>`;
+    sched.innerHTML = `<h2>First floor</h2><table>${rows(ROOMS.ff)}</table><p>Room sizes in metres as printed on the sheet. The terrace sits on the roof of the living room, under a timber pergola.</p>`;
+  } else if (state.floor === 'G') {
+    sched.innerHTML = `<h2>Ground floor · dimensions</h2><table>${DIMS.map(([v, , , n]) => `<tr><td>${n}</td><td class="v">${v} m</td></tr>`).join('')}</table><p>Black wall caps are the model; grey linework is the original sheet. Turn <b>Drawing</b> off to see the model alone.</p>`;
+  } else if (state.floor === 'F') {
+    sched.innerHTML = `<h2>First floor · sheet check</h2><table>${rows(ROOMS.ff)}</table><p>The sheet is lined up on the stair, which stacks exactly on the ground floor’s. Black caps are the model’s walls.</p>`;
   } else {
-    sched.innerHTML = `<h2>Dimensions on the drawing</h2><table>${DIMS.map(([v, , , n]) => `<tr><td>${n}</td><td class="v">${v} m</td></tr>`).join('')}</table><p>The black wall caps are the model; the grey linework is the original sheet. Turn <b>Drawing</b> off to see the model alone.</p>`;
+    sched.innerHTML = `<h2>Roof · sheet check</h2><table>${rows(ROOMS.rf)}</table><p>Lounge over the master bedroom, dining and an outdoor kitchen behind the stair head, and a screened yard for seven AC units over bedroom 03.</p>`;
   }
 }
 
@@ -973,6 +1033,7 @@ document.querySelectorAll('.views button').forEach(b => b.addEventListener('clic
 const tLabels = document.getElementById('t-labels'), tSched = document.getElementById('t-sched'), tDraw = document.getElementById('t-drawing');
 tLabels.addEventListener('click', () => { state.labels = !state.labels; tLabels.setAttribute('aria-pressed', String(state.labels)); applyMode(state.mode, false); });
 tDraw.addEventListener('click', () => { state.drawing = !state.drawing; applyMode(state.mode, false); });
+document.querySelectorAll('#floors button').forEach(b => b.addEventListener('click', () => { state.floor = b.dataset.floor; applyMode('plan', false); }));
 function setSched(open){ sched.hidden = !open; tSched.setAttribute('aria-pressed', String(open)); }
 tSched.addEventListener('click', () => setSched(sched.hidden));
 setSched(window.matchMedia('(min-width: 900px)').matches);
