@@ -5,13 +5,13 @@
 // two places (one late, one ready, one back with us, one waiting for its sample, one being made): Management sees the
 // board on a computer (the tiles, the jobs grouped by place, the late one first in red, the badge, the record and what we
 // owe), the chips and the search, and collects a ready job. On a phone, Operations (no amounts: no cost column, no owed
-// pill) opens a job and moves it through: they have it → refused while the sample is needed (the server's words in a
-// toast) → a note → a new agreed day → a sample photo (read with the sign-in, opened large) → fine → being made → ready →
-// «استلمناها» → «سليم ✓» (off the list). Finance reads it only, in English. Never a page error, never "·" next to a
+// pill) opens a job and moves it through: they have it → the later steps off while the sample is needed, with the
+// reason (#123) → a note → a new agreed day → a sample photo (read with the sign-in, opened large; «العينة تمام ✓» the
+// main action) → fine → being made → ready → «استلمناها» → «سليمة ✓» (off the list). Finance reads it only, in English. Never a page error, never "·" next to a
 // digit in Arabic, never «مورد» / "supplier", never a sideways scroll at 360 px.
 // A work plan (Management, 30 Nov): a T-shirt split in two parts and two steps, step 1's parts at two places: two rows
 // for one item with their tags («المرحلة ١ من ٢: …», «دفعة أ: ٣ قطع»), one job moved and noted without the other,
-// «سليم ✓» checks that job only, «فيه مشكلة» sends it back to the plan, a sample photo read with ?job=; whole items too.
+// «سليمة ✓» checks that job only, «فيها مشكلة» sends it back to the plan, a sample photo read with ?job=; whole items too.
 // HJ_SHOTS=<dir> saves screenshots there (HJ_DSF=2 for sharper ones).
 const test = require('node:test');
 const assert = require('node:assert');
@@ -178,7 +178,7 @@ test('Management (Arabic, computer): the board, grouped by place, the late job f
   assert.match(await nour.locator('[data-hj-cost]').first().textContent(), /٨٥/);
   assert.match(await nour.locator('[data-hj-house-wa]').getAttribute('href'), /^https:\/\/wa\.me\/201112223344$/);
   // The other rows' one action.
-  assert.strictEqual(await page.textContent(`[data-hj-row="${S.ids.back}"] [data-hj-act="ok"]`), 'سليم ✓');
+  assert.strictEqual(await page.textContent(`[data-hj-row="${S.ids.back}"] [data-hj-act="ok"]`), 'سليمة ✓');
   assert.strictEqual(await page.textContent(`[data-hj-row="${S.ids.ready}"] [data-hj-act="back"]`), 'استلمناها');
   assert.match(await page.textContent(`[data-hj-row="${S.ids.working}"] .hj-due`), /من غير معاد/);
   assert.strictEqual(await page.textContent(`[data-hj-row="${S.ids.sample}"] [data-hj-state]`), 'مستني تأكيدهم');
@@ -243,10 +243,13 @@ test('Operations on a phone (360 px, no amounts): a job moved through every step
   // They have it.
   await page.click('#hj-panel [data-hj-step="received"]');
   await waitToast(page, /اتسجل: استلموا الشغلانة/);
-  // Being made: refused while the sample is needed and not fine (the server's words).
-  await page.click('#hj-panel [data-hj-step="working"]');
-  await waitToast(page, /محتاجة عينة/);
-  assert.match(await page.textContent('#hj-panel [data-hj-failed]'), /محتاجة عينة/);
+  // Being made, ready, collected: off while the sample is needed and not fine, with the reason (#123); adding the
+  // photo is the main action.
+  await page.waitForSelector('#hj-panel [data-hj-step="working"][disabled]');
+  for (const st of ['working', 'ready', 'back']) assert.ok(await page.isDisabled(`#hj-panel [data-hj-step="${st}"]`), st);
+  assert.strictEqual(await page.textContent('#hj-panel [data-hj-why]'), 'مستنيين صورة العينة منهم، وبعدها نقول إنها تمام');
+  assert.strictEqual(await page.locator('#hj-panel .hj-next').count(), 0);
+  assert.match(await page.getAttribute('#hj-panel [data-hj-add]', 'class'), /btn-primary/);
   assert.strictEqual((await asOwner('/api/admin/house-jobs')).jobs.find((j) => j.itemId === id).house.step, 'received');
   // A note.
   await page.click('#hj-panel [data-hj="note"]');
@@ -274,6 +277,8 @@ test('Operations on a phone (360 px, no amounts): a job moved through every step
   await page.click('.na-zoom [data-zx]');
   await page.waitForSelector('.na-zoom', { state: 'detached' });
   assert.ok(await page.isVisible('#hj-panel [data-hj-verdict="wait"]'));
+  assert.strictEqual(await page.textContent('#hj-panel [data-hj-why]'), 'مستنيين نقول إن العينة تمام');
+  assert.match(await page.getAttribute('#hj-panel [data-hj="sampleOk"]', 'class'), /btn-primary/, 'the sample check is the main action');
   // Fine; then being made, ready, collected.
   await page.click('#hj-panel [data-hj="sampleOk"]');
   await waitToast(page, /العينة تمام/);
@@ -403,7 +408,7 @@ test('a work plan (Management, 30 Nov): two jobs of one T-shirt are two rows wit
   assert.ok((await listed('s1:A')).house.log.some((l) => l.kind === 'note' && l.text === 'الضهر بس'));
   assert.ok(!(await listed('s1:B')).house.log.some((l) => l.kind === 'note'));
   await shot(page, 'plan-job-1366');
-  // Collected, then «سليم ✓»: that job checked (done), the item itself not finished; off the list, the panel closed.
+  // Collected, then «سليمة ✓»: that job checked (done), the item itself not finished; off the list, the panel closed.
   await page.click('#hj-panel [data-hj-step="back"]');
   await waitToast(page, /اتسجل: رجعت عندنا/);
   await page.waitForSelector('#hj-panel [data-hj="ok"]');
@@ -419,7 +424,7 @@ test('a work plan (Management, 30 Nov): two jobs of one T-shirt are two rows wit
   assert.notStrictEqual(order.items[0].status, 'printed', 'the item waits for the rest of its plan');
   assert.strictEqual(order.items[0].plan.done, false);
 
-  // Part ب back with us: «فيه مشكلة» asks why, then it goes back to the plan to be sent again.
+  // Part ب back with us: «فيها مشكلة» asks why, then it goes back to the plan to be sent again.
   await asOwner(`/api/admin/items/${itemId}/house-back?job=s1:B`, 'POST', {});
   // Step 2 of part أ (its step 1 checked) sent with a sample needed: the photo is read with ?job=.
   await sendJob('s2:A', S.amal.id, { needsSample: true });

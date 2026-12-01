@@ -88,12 +88,12 @@ test('loads without a page: init, show, count, onLang, reset, the helpers and th
   for (const k of ['init', 'show', 'count', 'onLang', 'reset']) assert.strictEqual(typeof M[k], 'function', k);
   for (const k of ['rowHtml', 'groupHtml', 'jobHtml', 'tilesHtml', 'chipsHtml', 'waText', 'qtyWords', 'lateWords']) assert.strictEqual(typeof M.views[k], 'function', k);
   assert.deepStrictEqual(H.STEPS, ['sent', 'received', 'working', 'ready', 'back']);
-  assert.deepStrictEqual(H.CHIPS, ['all', 'late', 'sent', 'working', 'ready', 'back', 'sample']);
+  assert.deepStrictEqual(H.CHIPS, ['all', 'late', 'sent', 'working', 'ready', 'back', 'sampleIn', 'sample']);
 });
 
 // ---------- Chips, counts, search ----------
 test('the chips and their counts: late, not confirmed, in progress (has it + being made), ready, back, waiting for a sample', () => {
-  assert.deepStrictEqual(H.countsOf(JOBS), { all: 7, late: 2, sent: 1, working: 4, ready: 1, back: 1, sample: 1 });
+  assert.deepStrictEqual(H.countsOf(JOBS), { all: 7, late: 2, sent: 1, working: 4, ready: 1, back: 1, sampleIn: 0, sample: 1 });
   assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'late')), ['a', 'b']);
   assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'sent')), ['d']);
   assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'working')), ['a', 'b', 'e', 'f']);
@@ -102,7 +102,7 @@ test('the chips and their counts: late, not confirmed, in progress (has it + bei
   assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'sample')), ['e']);
   assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'all')), ids(JOBS), 'the server\'s order kept');
   assert.deepStrictEqual(ids(H.filterJobs(JOBS, 'nonsense')), ids(JOBS));
-  assert.deepStrictEqual(H.countsOf(null), { all: 0, late: 0, sent: 0, working: 0, ready: 0, back: 0, sample: 0 });
+  assert.deepStrictEqual(H.countsOf(null), { all: 0, late: 0, sent: 0, working: 0, ready: 0, back: 0, sampleIn: 0, sample: 0 });
   // (Back with us: never late, never waiting for its sample.)
   assert.strictEqual(H.chipHas(job('x', 'nour', { late: 3, waitsSample: true, house: { state: 'back', step: 'back' } }), 'late'), false);
   assert.strictEqual(H.chipHas(job('x', 'nour', { late: 3, waitsSample: true, house: { state: 'back', step: 'back' } }), 'sample'), false);
@@ -269,7 +269,7 @@ test('a row: the item, the order and the customer (escaped), how many, the bar a
   const ro = V.rowHtml(JOBS[6], ctxOf({ work: false }));
   assert.match(ro, /data-hj-open="g">افتح</);
   assert.doesNotMatch(ro, /data-hj-act/);
-  assert.match(V.rowHtml(JOBS[6], ctxOf()), /data-hj-act="ok"[^>]*>سليم ✓<.*data-hj-act="bad"[^>]*>فيه مشكلة</s);
+  assert.match(V.rowHtml(JOBS[6], ctxOf()), /data-hj-act="ok"[^>]*>سليمة ✓<.*data-hj-act="bad"[^>]*>فيها مشكلة</s);
   assert.match(V.rowHtml(JOBS[2], ctxOf()), /data-hj-act="back"[^>]*>استلمناها</);
   assert.match(V.rowHtml(JOBS[3], { ...ctxOf(), wa: '2010', house: HOUSES[1] }), /data-hj-wa="remind">فكّرهم</);
   assert.match(V.rowHtml(job('x', 'n', { house: { at: new Date().toISOString() } }), { ...ctxOf(), today: H.cairoDay(new Date().toISOString()) }), /النهارده /);
@@ -303,7 +303,8 @@ test('a place\'s header: its record as pills (on time coloured, days on average,
 test('tiles and chips: the counts in Arabic digits, «مستني عينة» only when a job waits for one', () => view('ar', (V) => {
   const c = H.countsOf(JOBS);
   const tiles = V.tilesHtml(c);
-  assert.match(tiles, /data-hj-tile="out"><b>٧<\/b><span>شغلانة برة عند المطابع والورش/);
+  assert.match(tiles, /data-hj-tile="out"><b>٧<\/b><span class="hj-tile-l">شغلانة برة عند المطابع والورش<\/span><span class="hj-tile-s">برة<\/span>/);
+  assert.match(tiles, /<span class="hj-tile-l">متأخرة أو بعد معاد العميل<\/span><span class="hj-tile-s">متأخرة<\/span>/, 'the late tile counts the customer\'s day at risk too');
   assert.match(tiles, /hj-tile red hot" data-hj-chip="late" data-hj-tile="late"><b>٢</);
   assert.match(tiles, /لسه ما أكدوش الاستلام/);
   const chips = V.chipsHtml(c, 'late');
@@ -345,22 +346,39 @@ test('the job: the top card (late in red), its story in Cairo time with who did 
   assert.match(html, /data-hj-wa="ask">اسألهم على واتساب \(رسالة جاهزة\)</);
   assert.match(html, /data-hj="due">غيّر المعاد</);
   assert.match(html, /data-hj="note">اكتب ملاحظة</);
-  assert.match(html, /btn btn-primary hj-next hj-wide" data-hj-step="working">شغالين عليها</);
-  assert.match(html, /data-hj-step="ready">جاهزة<.*data-hj-step="back">استلمناها</s);
-  // A photo not checked yet: fine / a problem.
+  // (Waiting for a new sample: the steps the server refuses are off, with the reason; none is the main button.)
+  assert.match(html, /data-hj-why>مستنيين صورة العينة منهم، وبعدها نقول إنها تمام</);
+  assert.match(html, /<button type="button" class="btn" data-hj-step="working" disabled aria-describedby="hj-why">شغالين عليها<.*data-hj-step="ready" disabled[^>]*>جاهزة للاستلام<.*data-hj-step="back" disabled[^>]*>استلمناها</s);
+  assert.doesNotMatch(html, /hj-next/);
+  assert.match(html, /class="btn btn-primary hj-add"/, 'adding the new photo is the main action');
+  // No sample needed: the next step is the main button, the later ones under it.
+  const free = V.jobHtml({ ...j, waitsSample: false, house: { ...j.house, needsSample: false, samples: [], sample: null } }, { ...ctxOf(), house: HOUSES[1] });
+  assert.match(free, /btn btn-primary hj-next hj-wide" data-hj-step="working">شغالين عليها</);
+  assert.match(free, /data-hj-step="ready">جاهزة للاستلام<.*data-hj-step="back">استلمناها</s);
+  assert.doesNotMatch(free, /disabled|data-hj-why/);
+  // A photo not checked yet: fine / a problem, «العينة تمام ✓» the main action; the steps off with «مستنيين نقول إن العينة تمام».
   const wait = V.jobHtml({ ...j, house: { ...j.house, sample: null } }, { ...ctxOf(), house: HOUSES[1] });
-  assert.match(wait, /data-hj="sampleOk">العينة تمام ✓<.*data-hj="sampleBad">العينة فيها مشكلة</s);
+  assert.match(wait, /class="btn btn-primary" data-hj="sampleOk">العينة تمام ✓<.*data-hj="sampleBad">العينة فيها مشكلة</s);
   assert.match(wait, /data-hj-verdict="wait"/);
+  assert.match(wait, /data-hj-why>مستنيين نقول إن العينة تمام</);
+  assert.match(wait, /data-hj-step="working" disabled/);
+  assert.doesNotMatch(wait, /hj-next|btn-primary hj-add/);
+  // Not confirmed yet, a sample needed: «استلموا الشغلانة» is still the main button; the rest off.
+  const sent = V.jobHtml({ ...j, late: 0, house: { ...j.house, step: 'sent', samples: [], sample: null } }, { ...ctxOf(), house: HOUSES[1] });
+  assert.match(sent, /btn btn-primary hj-next hj-wide" data-hj-step="received">استلموا الشغلانة</);
+  assert.match(sent, /data-hj-step="working" disabled/);
+  assert.doesNotMatch(sent, /btn-primary hj-add/);
   // Read only (Finance): the story and the money, no buttons, no upload, no switch.
   const ro = V.jobHtml(j, { ...ctxOf({ work: false }), house: HOUSES[1] });
-  for (const re of [/data-hj-step=/, /data-hj="(due|note|ok|bad|sampleOk|sampleBad)"/, /data-hj-file/, /data-hj-needs/, /data-hj-wa=/]) assert.doesNotMatch(ro, re);
+  for (const re of [/data-hj-step=/, /data-hj="(due|note|ok|bad|sampleOk|sampleBad)"/, /data-hj-file/, /data-hj-needs/, /data-hj-wa=/, /data-hj-tell/]) assert.doesNotMatch(ro, re);
+  assert.match(ro, /data-hj-verdict="bad">العينة فيها مشكلة: اللون باهت/, 'the problem is read, without «قولّهم على واتساب»');
   assert.match(ro, /للقراءة بس/);
   assert.match(ro, /data-hj-money-card/);
   // No amounts: no money card.
   assert.doesNotMatch(V.jobHtml({ ...j, cost: undefined }, { ...ctxOf({ money: false }), house: HOUSES[1] }), /data-hj-money-card|الفلوس/);
   // Back with us: fine / a problem, a note; no steps, no agreed day to change.
   const back = V.jobHtml(JOBS[6], { ...ctxOf(), house: HOUSES[1] });
-  assert.match(back, /data-hj="ok">سليم ✓<.*data-hj="bad">فيه مشكلة</s);
+  assert.match(back, /data-hj="ok">سليمة ✓<.*data-hj="bad">فيها مشكلة</s);
   assert.doesNotMatch(back, /data-hj-step=|data-hj="due"/);
   // No sample needed and no photos: only the switch (off), for those who work on it.
   const plainJob = V.jobHtml(JOBS[5], { ...ctxOf(), house: HOUSES[0] });
@@ -379,6 +397,89 @@ test('the whole screen in English: the same parts, English words', () => view('e
   assert.match(html, /jobs out at printers &amp; workshops/);
   assert.doesNotMatch(html, /supplier/i);
   assert.match(html, /We collected it|They have it/);
+}));
+
+// ---------- The customer's delivery day (#123, 1.1) and a sample here for our check (#123, 1.2) ----------
+test('the customer\'s day: after it (the printer\'s day later), gone by, or fine; red, counted as late, sorted to the top', () => {
+  const after = job('x', 'amal', { orderNumber: 'POD-1014', deliverBy: '2026-12-03', house: { step: 'sent', due: '2026-12-05' } });
+  const past = job('y', 'nour', { deliverBy: '2026-11-29', house: { step: 'working', due: '2026-12-02' } });
+  const fine = job('z', 'nour', { deliverBy: '2026-12-08', house: { step: 'working', due: '2026-12-05' } });
+  const same = job('w', 'nour', { deliverBy: '2026-12-05', house: { step: 'working', due: '2026-12-05' } });
+  assert.strictEqual(H.customerRisk(after, TODAY), 'after');
+  assert.strictEqual(H.customerRisk(past, TODAY), 'past');
+  assert.strictEqual(H.customerRisk(fine, TODAY), '');
+  assert.strictEqual(H.customerRisk(same, TODAY), '', 'ready on the customer\'s day: fine');
+  assert.strictEqual(H.customerRisk(job('v', 'nour', { deliverBy: '2026-12-03', house: { step: 'working' } }), TODAY), '', 'no agreed day');
+  assert.strictEqual(H.customerRisk(job('u', 'nour', { deliverBy: null, house: { due: '2026-12-05' } }), TODAY), '', 'no customer\'s day');
+  assert.strictEqual(H.customerRisk({ ...past, house: { ...past.house, state: 'back', step: 'back' } }, TODAY), '', 'back with us');
+  assert.strictEqual(H.customerRisk(after, ''), 'after', 'without today: the days compared still');
+  // Counted with the late ones (the tile, the chip, the menu's badge), the late at the printer too.
+  const list = [JOBS[0], fine, after, JOBS[5], past];
+  assert.strictEqual(H.countsOf(list, TODAY).late, 3);
+  assert.deepStrictEqual(ids(H.filterJobs(list, 'late', '', TODAY)), ['a', 'x', 'y']);
+  assert.strictEqual(H.isHot(after, TODAY), true);
+  assert.strictEqual(H.isHot(fine, TODAY), false);
+  // To the top, the rest in the server's order.
+  assert.deepStrictEqual(ids(H.orderJobs(list, TODAY)), ['x', 'y', 'a', 'z', 'f']);
+  assert.deepStrictEqual(ids(H.orderJobs(JOBS, TODAY)), ids(JOBS), 'none at risk: the server\'s order');
+  // Its row's one action: ask them (with a number).
+  assert.strictEqual(H.rowAction(after, { work: true, wa: '2010', today: TODAY }), 'ask');
+  assert.strictEqual(H.rowAction(fine, { work: true, wa: '2010', today: TODAY }), 'open');
+});
+
+test('the customer\'s day as the board and the job show it: «بعد معاد العميل» in red, «العميل لازم يستلم …»; English', () => view('ar', (V) => {
+  const after = job('x', 'amal', { orderNumber: 'POD-1014', deliverBy: '2026-12-03', house: { step: 'sent', due: '2026-12-05' } });
+  const row = V.rowHtml(after, { ...ctxOf(), wa: '201112223344', house: HOUSES[0] });
+  assert.match(row, /class="hj-row is-late"/);
+  assert.match(row, /<span class="na-tag hj-tag red" data-hj-cust="after">بعد معاد العميل<\/span>/);
+  assert.match(row, /class="hj-c hj-due late">.*السبت ٥ ديسمبر<small class="hj-custday" data-hj-custday>العميل لازم يستلم الخميس ٣ ديسمبر<\/small>/s);
+  assert.match(row, /data-hj-wa="ask">اسألهم</);
+  const past = V.rowHtml(job('y', 'nour', { deliverBy: '2026-11-29', house: { step: 'working', due: '2026-12-02' } }), ctxOf());
+  assert.match(past, /data-hj-cust="past">فات معاد العميل</);
+  assert.match(past, /data-hj-custday>العميل كان لازم يستلم الأحد ٢٩ نوفمبر</);
+  assert.doesNotMatch(past, /class="hj-c hj-due late"/, 'the printer\'s day is not the late one');
+  const fine = V.rowHtml(job('z', 'nour', { deliverBy: '2026-12-08', house: { step: 'working', due: '2026-12-05' } }), ctxOf());
+  assert.doesNotMatch(fine, /data-hj-cust|data-hj-custday|is-late/);
+  // The job: its own red line with the tag, the agreed day in red; otherwise «لازم يوصل …» with the order, as before.
+  const html = V.jobHtml(after, { ...ctxOf(), house: HOUSES[0] });
+  assert.match(html, /hj-card hj-top late/);
+  assert.match(html, /class="hj-red" data-hj-due>السبت ٥ ديسمبر</);
+  assert.match(html, /<dt>معاد العميل<\/dt><dd class="hj-red" data-hj-custday>العميل لازم يستلم الخميس ٣ ديسمبر <span class="na-tag hj-tag red" data-hj-cust="after">بعد معاد العميل</);
+  assert.doesNotMatch(html, /لازم يوصل/);
+  assert.match(V.jobHtml(job('z', 'nour', { deliverBy: '2026-12-08', house: { step: 'working', due: '2026-12-05' } }), { ...ctxOf(), house: HOUSES[1] }), /لازم يوصل الثلاثاء ٨ ديسمبر/);
+  view('en', (E) => {
+    const en = E.rowHtml(after, ctxOf());
+    assert.match(en, /data-hj-cust="after">After the customer&#39;s day</);
+    assert.match(en, /data-hj-custday>The customer must get it Thursday 3 December</);
+  });
+}));
+
+test('a sample here for our check: «العينة وصلت: شوفها», its own chip, the row opens the sample; not once checked', () => view('ar', (V) => {
+  const pic = [{ n: 1, at: '2026-11-23T10:05:00Z', by: 'أحمد' }];
+  const here = job('s', 'nour', { waitsSample: true, house: { step: 'received', due: '2026-12-02', needsSample: true, samples: pic, sample: null } });
+  const waiting = job('t', 'nour', { waitsSample: true, house: { step: 'received', due: '2026-12-02', needsSample: true } });
+  const bad = job('u', 'nour', { waitsSample: true, house: { step: 'received', due: '2026-12-02', needsSample: true, samples: pic, sample: { ok: false, n: 1, note: 'باهت' } } });
+  const ok = job('v', 'nour', { house: { step: 'working', due: '2026-12-02', needsSample: true, samples: pic, sample: { ok: true, n: 1 } } });
+  assert.deepStrictEqual([here, waiting, bad, ok].map(H.sampleIn), [true, false, false, false]);
+  assert.strictEqual(H.sampleIn({ ...here, house: { ...here.house, state: 'back', step: 'back' } }), false);
+  assert.deepStrictEqual([here, waiting, bad, ok].map(H.stateOf), ['sampleIn', 'sample', 'sample', 'working']);
+  assert.strictEqual(H.TONE.sampleIn, 'blue');
+  const c = H.countsOf([here, waiting, bad, ok]);
+  assert.strictEqual(c.sampleIn, 1);
+  assert.strictEqual(c.sample, 2, 'waiting on them: no photo yet, or a new one after a problem');
+  assert.deepStrictEqual(ids(H.filterJobs([here, waiting, bad, ok], 'sampleIn')), ['s']);
+  assert.strictEqual(H.rowAction(here, { work: true, wa: '2010' }), 'sample');
+  assert.strictEqual(H.rowAction({ ...here, late: 2 }, { work: true, wa: '2010' }), 'sample', 'before asking a late one');
+  assert.strictEqual(H.rowAction(here, { work: false, wa: '2010' }), 'open');
+  // Collecting is refused while the sample isn't fine: the ready row opens the job instead.
+  assert.strictEqual(H.rowAction(job('r', 'nour', { waitsSample: true, house: { step: 'ready', needsSample: true } }), { work: true }), 'open');
+  const row = V.rowHtml(here, { ...ctxOf(), wa: '2010', house: HOUSES[1] });
+  assert.match(row, /na-tag hj-tag blue" data-hj-state="sampleIn">العينة وصلت: شوفها</);
+  assert.match(row, /class="btn btn-sm btn-primary" data-hj-see="s">شوف العينة</);
+  assert.doesNotMatch(row, /فكّرهم|مستني تأكيدهم/);
+  assert.match(V.chipsHtml(c, 'all'), /data-hj-chip="sampleIn" aria-pressed="false">العينة وصلت <span class="hj-n">\(١\)/);
+  assert.doesNotMatch(V.chipsHtml({ ...c, sampleIn: 0 }, 'all'), /data-hj-chip="sampleIn"/);
+  view('en', (E) => assert.match(E.rowHtml(here, ctxOf()), /data-hj-state="sampleIn">The sample is here: look at it</));
 }));
 
 // ---------- A work plan's jobs (Management, 30 Nov 2026: one item split between printers and workshops) ----------
@@ -445,7 +546,7 @@ test('a plan\'s job as a row: keyed by item and job, its tags; two rows of one i
   assert.match(html, /hj-qty">٣ قطع</, 'that part\'s pieces');
   // Back with us: fine / a problem, keyed by the job.
   const back = V.rowHtml(pjob('s1:A', { house: { state: 'back', step: 'back' } }), ctxOf());
-  assert.match(back, /data-hj-act="ok" data-hj-id="p~s1:A">سليم ✓<.*data-hj-act="bad" data-hj-id="p~s1:A">فيه مشكلة</s);
+  assert.match(back, /data-hj-act="ok" data-hj-id="p~s1:A">سليمة ✓<.*data-hj-act="bad" data-hj-id="p~s1:A">فيها مشكلة</s);
   // A whole item's row: no tags, no job.
   assert.doesNotMatch(V.rowHtml(JOBS[6], ctxOf()), /data-hj-stage|data-hj-job|is-planned/);
   // Two jobs of one item at one place: two rows; open = the key of one of them.
@@ -464,7 +565,7 @@ test('a plan\'s job, opened: the tags under its title, its sample photos with ?j
   assert.match(html, /<p class="hj-sub hj-stagebar"><span class="hj-stage" data-hj-stage>.*المرحلة ٢ من ٢: تطريز.*دفعة ب: ٣ قطع/s);
   assert.match(html, /data-hj-photo="\/api\/admin\/items\/p\/house-sample\/1\?job=s2%3AB&amp;v=2026-11-23T10%3A05%3A00Z"/);
   const back = V.jobHtml(pjob('s1:A', { house: { state: 'back', step: 'back' } }), { ...ctxOf(), house: HOUSES[1] });
-  assert.match(back, /data-hj="ok">سليم ✓<.*data-hj="bad">فيه مشكلة</s);
+  assert.match(back, /data-hj="ok">سليمة ✓<.*data-hj="bad">فيها مشكلة</s);
   assert.doesNotMatch(V.jobHtml(JOBS[6], { ...ctxOf(), house: HOUSES[1] }), /hj-stagebar/);
 }));
 
@@ -500,7 +601,13 @@ test('the words: both languages for every key, the same {placeholders}, Egyptian
   const used = new Set([...src.matchAll(/'(hj\.[\w.]+)'/g)].map((m) => m[1]).filter((k) => !k.endsWith('.')));
   for (const k of used) assert.ok(WORDS[k] || ['one', 'two', 'few', 'many'].every((f) => WORDS[`${k}.${f}`]), `${k} is missing`);
   for (const base of ['hj.pieces', 'hj.late', 'hj.left', 'hj.out', 'hj.avg']) for (const f of ['one', 'two', 'few', 'many']) assert.ok(WORDS[`${base}.${f}`], `${base}.${f}`);
-  for (const k of ['sent', 'received', 'working', 'ready', 'back', 'sample']) assert.ok(WORDS[`hj.st.${k}`], k);
+  for (const k of ['sent', 'received', 'working', 'ready', 'back', 'sample', 'sampleIn']) assert.ok(WORDS[`hj.st.${k}`], k);
+  for (const k of ['out', 'late', 'sent', 'ready', 'back']) assert.ok(WORDS[`hj.tileShort.${k}`], k);
+  for (const k of ['after', 'past']) assert.ok(WORDS[`hj.cust.${k}`], k);
+  // One wording per step on this screen (#123): «استلمناها», «سليمة ✓», «جاهزة للاستلام».
+  const ar = Object.values(WORDS).map((x) => x[1]).join('\n');
+  assert.doesNotMatch(ar, /استلمته منهم|سليم ✓|سليم: خلص|جاهز للاستلام|فيه مشكلة/);
+  for (const k of ['hj.st.ready', 'hj.chip.ready', 'hj.a.ready', 'hj.future.ready', 'hj.step.ready']) assert.strictEqual(WORDS[k][1], 'جاهزة للاستلام', k);
   // The words the module borrows exist in the page's own files.
   for (const k of ['sh.close', 'me.emergencyName', 'ord.bySystem', 'qty.copies.many']) assert.ok(ALL[k], k);
 });
