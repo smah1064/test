@@ -1584,8 +1584,10 @@
       if (!open) return;
       open = false;
       window.removeEventListener('popstate', onPop);
-      // (A moment later, and not when the close also sends the person to another page: Back then would undo that.)
-      setTimeout(() => { if (!leavingPage && stepOf(history.state) === depth) history.back(); }, 40);
+      // (Once the click that closed it and what follows it are done: a screen opened by the same answer, such as the
+      // product editor after «افتح المراجعة», has added its own step by then and this one is left alone. Not when the
+      // page is being left either.)
+      setTimeout(() => { if (!leavingPage && stepOf(history.state) === depth) history.back(); }, 0);
     };
   }
   let leavingPage = false;
