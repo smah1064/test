@@ -123,8 +123,16 @@
   }
   // The quiet cards' fold: open or not, for this person (kept while Today is drawn again with new numbers).
   const fold = { open: false, who: '' };
-  // «الأرقام»: the period chosen on the card (kept while Today is drawn again).
-  const tn = { period: 'month' };
+  // «الأرقام»: the period chosen on the card (kept while Today is drawn again). On a phone the orders' card is folded
+  // into one line (owner, 1 Dec 2026: issue #129); `open` is the last choice, kept on the phone (folded until opened).
+  const tn = { period: 'month', open: null };
+  const TN_OPEN = 'pod-today-numbers-open';
+  function tnSaved() {
+    try { return !!(window.localStorage && window.localStorage.getItem(TN_OPEN) === '1'); } catch (e) { return false; }
+  }
+  function tnSave(open) {
+    try { if (window.localStorage) window.localStorage.setItem(TN_OPEN, open ? '1' : '0'); } catch (e) { /* not kept */ }
+  }
   const TN_PERIODS = ['today', 'week', 'month', 'year'];
   const wired = typeof WeakSet === 'function' ? new WeakSet() : null;
   /** One tap on the line shows the quiet cards or folds them again (the line stays where it is). */
@@ -138,6 +146,16 @@
         tn.period = chip.dataset.tnPeriod;
         for (const c of box.querySelectorAll('[data-tn-period]')) { const on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }
         for (const r of box.querySelectorAll('[data-tn-row]')) r.hidden = r.dataset.tnRow !== tn.period;
+        return;
+      }
+      // «الأرقام» folded into one line on a phone: one tap opens the card, another folds it (and the phone keeps it).
+      const f = e.target && e.target.closest ? e.target.closest('[data-tn-fold]') : null;
+      if (f && box.contains(f)) {
+        tn.open = !tn.open;
+        tnSave(tn.open);
+        f.setAttribute('aria-expanded', String(tn.open));
+        const card = f.closest('[data-today-numbers]');
+        if (card) card.classList.toggle('tn-shut', !tn.open);
         return;
       }
       const b = e.target && e.target.closest ? e.target.closest('[data-quiet-toggle]') : null;
@@ -287,10 +305,18 @@
       const chips = TN_PERIODS.map((p) => `<button type="button" class="na-chip${tn.period === p ? ' on' : ''}" aria-pressed="${tn.period === p}" data-tn-period="${p}">${esc(t('st.period.' + (p === 'year' ? 'year' : p)))}</button>`).join('');
       const rows = TN_PERIODS.map((p) => { const c = d.numbers.periods[p] || {}; return `<div class="tn-row" data-tn-row="${p}"${tn.period === p ? '' : ' hidden'}>${cell('orders', c.orders || 0, 'st.tile.orders')}${cell('jobs', c.jobs || 0, 'tn.jobs')}${cell('products', c.products || 0, 'tn.products')}${cell('pieces', c.pieces || 0, 'st.tile.pieces')}</div>`; }).join('');
       const more = can('stats') ? `<button type="button" class="tl-linkish tn-more" data-go="stats">${esc(t('tn.more'))}</button>` : '';
-      numbers = `<div class="na-card tn-card" data-today-numbers><h2 class="na-h2 tn-h"><span>${esc(t('tn.title'))}</span>${more}</h2>
+      // On a phone (600 px and narrower) the card starts as one line, a button: «الأرقام  ٩ طلب مفتوح، ١٩ قطعة في
+      // الشغل، ٨ عند المطابع والورش  ⌄» (issue #129); the line is hidden on wider screens, where the card is as it was.
+      // (The shared separator: «·» next to Arabic digits reads as «٠».)
+      if (tn.open == null) tn.open = tnSaved();
+      const sep = P().sep ? P().sep() : ' · ';
+      const brief = [[n.orders, 'tn.openOrders'], [n.pieces, 'tn.openPieces'], [n.atHouses, 'tn.fold.atHouses']]
+        .map(([v, label]) => `<span class="tn-fold-i"><b>${esc(num(v || 0))}</b> ${esc(t(label))}</span>`).join(`<span class="tn-fold-sep">${esc(sep)}</span>`);
+      const fold = `<h2 class="na-h2 tn-fold-h"><button type="button" class="tn-fold" data-tn-fold aria-expanded="${tn.open}" aria-controls="tn-body" aria-labelledby="tn-fold-t" aria-describedby="tn-fold-n"><span class="tn-fold-t" id="tn-fold-t">${esc(t('tn.title'))}</span><span class="tn-fold-n" id="tn-fold-n">${brief}</span><span class="tn-fold-chev" aria-hidden="true">${icon('down')}</span></button></h2>`;
+      numbers = `<div class="na-card tn-card tn-foldable${tn.open ? '' : ' tn-shut'}" data-today-numbers>${fold}<div class="tn-body" id="tn-body"><h2 class="na-h2 tn-h${more ? '' : ' tn-h-bare'}"><span>${esc(t('tn.title'))}</span>${more}</h2>
         <p class="tn-sub">${esc(t('tn.now'))}</p>
         <div class="tn-row">${cell('openOrders', n.orders, 'tn.openOrders')}${cell('openJobs', n.jobs, 'tn.openJobs')}${cell('openPieces', n.pieces, 'tn.openPieces')}${cell('atHouses', n.atHouses, 'tn.atHouses')}</div>
-        <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${rows}</div>`;
+        <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${rows}</div></div>`;
     } else if (d.catalogue && d.catalogue.now) numbers = catalogueHtml(d.catalogue, can);
     box.innerHTML = `<div class="na-hello"><h1>${esc(name ? t('sh.hello', { name }) : t('sh.today'))}</h1><span>${esc(dayText())}</span></div>
       ${numbers}
