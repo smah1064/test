@@ -290,6 +290,8 @@ const ROUTES = {
   'GET /api/admin/marketing': { perm: 'marketing.view' },
   'GET /api/admin/marketing.csv': { perm: 'marketing.view' },
   'GET /api/admin/marketing/settings': { perm: 'marketing.view' },
+  // (Stage 2: carts and customers; mobiles and the value in profit only for Management.)
+  'GET /api/admin/marketing/customers': { perm: 'marketing.view' },
   'PUT /api/admin/marketing/settings': { perm: 'owner-only', limit: '1kb', label: L('Marketing tools (Google Analytics)', 'أدوات التسويق (جوجل أناليتكس)') },
 };
 const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : method} ${routePath}`] || { perm: 'owner-only' };
