@@ -127,7 +127,8 @@ test('accounts: saving a real cost never redraws the cost box being typed in', (
 
 test('admin item details: only numbers and units sit in the left-to-right part of the print size', () => {
   const src = read('js/admin.js');
-  const line = src.match(/item\.sides\.map\(\(s\) => `<dt>\$\{esc\(t\('admin\.spec\.print'[^\n]*/)[0];
+  // (One line per side, or per group of pages alike on a booklet: printGroups, 1 Dec 2026.)
+  const line = src.match(/printGroups\(item\)\.map\(\(\{ label, s \}\) => `<dt>\$\{esc\(label\)\}[^\n]*/)[0];
   const ltr = [...line.matchAll(/<bdi dir="ltr">([\s\S]*?)<\/bdi>/g)].map((m) => m[1]);
   assert.strictEqual(ltr.length, 2);
   for (const part of ltr) assert.doesNotMatch(part, /admin\.bleed|t\(/, part);
