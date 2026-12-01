@@ -3444,6 +3444,8 @@
     ]);
     couponData = d;
     cpMine = mine && Array.isArray(mine.approvals) ? mine.approvals.filter((a) => a.status === 'pending' && /^\/api\/admin\/coupons(\/|\?|$)/.test(String(a.path || ''))) : [];
+    // «التسويق» stage 3: each coupon's results (uses, sales, discount given) for its row.
+    if (window.AdminMarketing) await AdminMarketing.loadCouponResults(adminApi);
     renderCoupons(couponData);
   }
   function renderCoupons(d) {
@@ -3478,6 +3480,7 @@
           ${(c.waiting || []).map((w) => `<small class="cp-waiting" data-cp-waiting>${esc(tr(w.summary))}${!mgmt && mineIds.has(w.id) ? ` ${withdraw(w.id, c.code)}` : ''}</small>`).join('')}
           <small>${esc(couponSummary(c))}</small>
           <small>${esc(couponUsage(c))}${c.note ? `${SEP()}${line(c.note)}` : ''}</small>
+          ${window.AdminMarketing ? AdminMarketing.couponLine(c) : ''}
         </div>
         ${edit ? `<div class="na-acts">
           <button class="btn btn-sm" type="button" data-cp-toggle="${esc(c.id)}">${esc(t(c.active ? 'cp.pause' : 'cp.resume'))}</button>
@@ -4658,7 +4661,7 @@
   if (window.AdminHouseJobs) AdminHouseJobs.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), refresh: () => refresh() });
   if (window.AdminStats) AdminStats.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   // «التسويق» (#139, stage 1).
-  if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can });
+  if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)

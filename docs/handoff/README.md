@@ -8,7 +8,7 @@ limit. Chats on different accounts cannot message each other: they work together
 | Account | Chats | May push to |
 |---|---|---|
 | Main | Main chat (merging, test gate, deploys), Print shop, CNC & laser, Superhero license | `ccr-ca2b0d23-u6zfx5` (main chat only, after the full gate) |
-| Second | QA tester, Security review, UI/UX, Phone apps, Research, Videos (`videos.md`), Marketing (`marketing.md`) | its own branch only: the `claude/…` branch the session was given (see below) |
+| Second | QA tester, Security review, UI/UX, Phone apps, Research, Videos (`videos.md`), Marketing (`marketing.md`), Accounting (`accounting.md`) | its own branch only: the `claude/…` branch the session was given (see below) |
 
 **Which branch.** A cloud session may push only to the branch it was assigned when it started (a name like
 `claude/<words>`). Use that branch for all your work: wherever a brief says `uiux/…`, `apps/…`, `security/…`
@@ -19,7 +19,8 @@ Rules for every chat on the second account:
 
 - Never push to `ccr-ca2b0d23-u6zfx5`, never deploy, never change Hostinger. The site deploys from that branch.
 - Never edit `src/app.js`, `public/js/editor.js`, `public/js/i18n.js`, `public/js/admin.js` on a branch meant for
-  merging: say what is needed in the issue and the main chat wires it.
+  merging: say what is needed in the issue and the main chat wires it (one exception: the accounting chat makes its own
+  marked wiring there for the main chat to review, see `accounting.md`).
 - No secrets in the repository or in issues: no passwords, keys, invitation links, customers' data.
 - Read `CLAUDE.md` first: the owner's standing decisions apply to everyone.
 
