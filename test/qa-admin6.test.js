@@ -252,7 +252,8 @@ test('names the owner or a customer typed keep their direction: "Print Co.", "ع
   const line = grab(ADMIN, /const line = \(v\) => [^\n]+;/, 'line', { esc });
   assert.strictEqual(line('=SUM(A1)'), '<bdi dir="auto">=SUM(A1)</bdi>');
   // (Then, when it was paid from a place of the cash book, that place under it.)
-  assert.match(ACC, /<b class="acc-exp-desc">\$\{line\(e\.description \|\| t\('acc\.cat\.' \+ e\.category\)\)\}<\/b><small>\$\{cat\(e\.category\)\}[^\n]*\$\{place\}<\/small>/);
+  // (The category's name from the categories' data since the books, #142 §3: catName.)
+  assert.match(ACC, /<b class="acc-exp-desc">\$\{line\(e\.description \|\| catName\(e\.category\)\)\}<\/b><small>\$\{cat\(e\.category\)\}[^\n]*\$\{place\}<\/small>/);
   assert.match(ACC, /const line = \(v\) => `<bdi dir="auto">\$\{esc\(v\)\}<\/bdi>`;/);
   assert.doesNotMatch(ACC, /\$\{esc\(e\.description\)\}/);
   // (A coupon's note: at the end of its usage line since the redesign, QA #67 stage 3.)
