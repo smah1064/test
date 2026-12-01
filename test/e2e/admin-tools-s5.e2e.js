@@ -231,71 +231,59 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     await goTab(page, 'houses');
     await page.waitForSelector(`#house-list [data-house="${amal.id}"]`);
 
-    // Who prints each group: one row and one choice per group.
-    const groups = await page.locator('#house-map [data-house-group]').count();
-    assert.ok(groups >= 8 && groups <= 11, `a row per group, not per product (${groups})`);
-    assert.strictEqual(await page.locator('#house-map [data-map-product]').count(), 0, 'no product boxes until a group is opened');
-    assert.match(await page.innerText('#house-map-n'), /^٠ من \S+ منتج ليهم مطبعة أو ورشة$/);
-    const apparel = page.locator('[data-house-group="apparel"]');
-    assert.match(await apparel.innerText(), /لسه من غير مطبعة أو ورشة/);
-
-    await page.selectOption('[data-map-group="apparel"]', nour.id);
-    await page.waitForFunction(() => /بقوا عند/.test((document.querySelector('#toast-root .toast:last-child') || {}).innerText || ''));
-    const n = APPAREL.length;
-    assert.match(await toastText(page), new RegExp(`^«ملابس»: ${n.toLocaleString('ar-EG')} منتج بقوا عند .*مطبعة النور.*\\.`));
-    assert.strictEqual(await page.locator('#toast-root .toast:last-child .toast-action').innerText(), 'تراجع');
-    assert.match(await page.locator(`[data-house="${nour.id}"] [data-house-uses]`).innerText(), new RegExp(`بتطبع ${n.toLocaleString('ar-EG')} منتج`));
-    assert.doesNotMatch(await apparel.innerText(), /لسه من غير مطبعة أو ورشة/);
-    assert.deepStrictEqual((await asOwner('/api/admin/houses')).groupHouses, { apparel: nour.id });
-
-    // Exceptions: each product says "same as the group" until it is changed.
-    await page.click('[data-house-open="apparel"]');
-    await page.waitForSelector('[data-house-in="apparel"]');
-    assert.match(await page.innerText('[data-house-in="apparel"] > p'), /كل منتجات «ملابس» عند .*مطبعة النور.*، إلا اللي تغيّره هنا\./);
-    assert.strictEqual(await page.locator('[data-house-in="apparel"] [data-map-product]').count(), n);
-    assert.match(await page.locator('[data-map-product="cap"] option:checked').innerText(), /^زي المجموعة: .*مطبعة النور/);
-    await page.selectOption('[data-map-product="cap"]', amal.id);
-    await page.waitForFunction(() => /استثناء/.test((document.querySelector('#toast-root .toast:last-child') || {}).innerText || ''));
-    assert.match(await toastText(page), /: .*ورشة تطريز الأمل.* \(استثناء\)\./);
-    assert.strictEqual(await page.locator('.tl-map-p.exc').count(), 1);
-    assert.strictEqual(await apparel.locator('[data-house-exc]').innerText(), 'استثناء واحد');
-    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.dataset.mapProduct), 'cap', 'the keyboard stays on the box just changed');
-    // A second product to no house at all.
-    await page.selectOption('[data-map-product="hoodie"]', 'none');
-    await page.waitForFunction(() => /من غير مطبعة أو ورشة \(استثناء\)/.test((document.querySelector('#toast-root .toast:last-child') || {}).innerText || ''));
-    assert.strictEqual(await apparel.locator('[data-house-exc]').innerText(), 'استثناءين');
-    assert.deepStrictEqual((await asOwner('/api/admin/houses')).productHouses, { cap: amal.id, hoodie: 'none' });
-    await shot(page, 'houses-exceptions-desk-ar');
-    // «تراجع» on the toast puts the last change back.
-    await page.click('#toast-root .toast:last-child .toast-action');
-    await page.waitForFunction(() => (document.querySelector('[data-house-group="apparel"] [data-house-exc]') || {}).innerText === 'استثناء واحد');
-    assert.deepStrictEqual((await asOwner('/api/admin/houses')).productHouses, { cap: amal.id });
-    // Back to "same as the group" by hand.
-    await page.selectOption('[data-map-product="cap"]', amal.id);
-    await page.selectOption('[data-map-product="sweatshirt"]', amal.id);
-    await page.waitForFunction(() => (document.querySelector('[data-house-group="apparel"] [data-house-exc]') || {}).innerText === 'استثناءين');
-    await page.selectOption('[data-map-product="sweatshirt"]', '');
-    await page.waitForFunction(() => /رجع زي مجموعته/.test((document.querySelector('#toast-root .toast:last-child') || {}).innerText || ''));
-
-    // The group moved to the exception's own house: that product follows its group again; Undo brings both back.
-    await page.selectOption('[data-map-group="apparel"]', amal.id);
-    await page.waitForFunction(() => !document.querySelector('[data-house-group="apparel"] [data-house-exc]'));
+    // Who makes each product (#143, Management 1 Dec 2026): a row per product with its photo, a link to its page, its
+    // printers / workshops each with the work it does; several products at once; none picked by itself at sending.
+    await page.waitForSelector('#house-map [data-pr-row="tshirt"]');
+    assert.ok(await page.locator('#house-map [data-pr-row]').count() > 50, 'a row per product');
+    assert.ok(await page.locator('#house-map [data-pr-row="tshirt"] .pr-pic img').count(), 'the product\'s photo beside its name');
+    assert.strictEqual(await page.getAttribute('#house-map [data-pr-row="tshirt"] [data-pr-site]', 'href'), '/product?id=tshirt');
+    assert.match(await page.innerText('#house-map [data-pr-row="tshirt"]'), /مفيش مطبعة ولا ورشة/);
+    // One product: Nour for DTF.
+    await page.click('#house-map [data-pr-add="tshirt"]');
+    await page.waitForSelector('#house-map [data-pr-form]');
+    await page.selectOption('#house-map [data-pr-house]', nour.id);
+    await page.check('#house-map [data-pr-kind][value="dtf"]');
+    await page.click('#house-map [data-pr-save]');
+    await page.waitForSelector(`#house-map [data-pr-chip="tshirt|${nour.id}"]`);
+    assert.deepStrictEqual((await asOwner('/api/admin/houses')).printers.tshirt, [{ houseId: nour.id, kinds: ['dtf'] }]);
+    assert.match(await page.locator(`[data-house="${nour.id}"] [data-house-uses]`).innerText(), /بتطبع منتج واحد|بتطبع ١ منتج/);
+    // Several at once: Amal added to the hoodie and the cap, then taken off the cap.
+    for (const id of ['hoodie', 'cap']) await page.check(`#house-map [data-pr-tick="${id}"]`);
+    await page.waitForSelector('#house-map [data-pr-bulk]');
+    assert.match(await page.innerText('#house-map [data-pr-bulk]'), /اخترت ٢ منتج/);
+    await page.click('#house-map [data-pr-bulk-add]');
+    await page.selectOption('#house-map [data-pr-form] [data-pr-house]', amal.id);
+    await page.check('#house-map [data-pr-form] [data-pr-kind][value="dtf"]');
+    await page.click('#house-map [data-pr-save]');
+    await page.waitForSelector(`#house-map [data-pr-chip="hoodie|${amal.id}"]`);
+    await page.waitForSelector(`#house-map [data-pr-chip="cap|${amal.id}"]`);
     let d = await asOwner('/api/admin/houses');
-    assert.deepStrictEqual([d.groupHouses, d.productHouses], [{ apparel: amal.id }, {}]);
-    await page.click('#toast-root .toast:last-child .toast-action');
-    await page.waitForFunction(() => (document.querySelector('[data-house-group="apparel"] [data-house-exc]') || {}).innerText === 'استثناء واحد');
-    d = await asOwner('/api/admin/houses');
-    assert.deepStrictEqual([d.groupHouses, d.productHouses], [{ apparel: nour.id }, { cap: amal.id }], 'exactly as before');
-    assert.match(await page.innerText('#house-map-n'), new RegExp(`^${n.toLocaleString('ar-EG')} من `));
+    assert.deepStrictEqual([d.printers.hoodie, d.printers.cap], [[{ houseId: amal.id, kinds: ['dtf'] }], [{ houseId: amal.id, kinds: ['dtf'] }]]);
+    await page.click(`#house-map [data-pr-drop="cap|${amal.id}"]`);
+    await page.waitForSelector(`#house-map [data-pr-chip="cap|${amal.id}"]`, { state: 'detached' });
+    assert.strictEqual((await asOwner('/api/admin/houses')).printers.cap, undefined);
+    // «من غير مطبعة»: only the products with none.
+    await page.click('#house-map [data-pr-none-only]');
+    assert.strictEqual(await page.locator('#house-map [data-pr-row="tshirt"]').count(), 0);
+    assert.ok(await page.locator('#house-map [data-pr-row="cap"]').count());
+    await page.click('#house-map [data-pr-none-only]');
     await shot(page, 'houses-desk-ar');
+    // The name opens the product's page in «المنتجات».
+    await page.click('#house-map [data-pr-row="tshirt"] .pr-n [data-pr-open]');
+    await page.waitForSelector('#pm-ehead');
+    await goTab(page, 'houses');
 
-    // A job's send form picks the house by itself: the group's, or the product's own.
+    // A job's send form: the T-shirt's printers that do DTF, side by side; none picked until the team picks one.
     const item = await dtfItem('سارة محمود');
     await page.click('[data-tab="queue"]');
     await page.waitForSelector(`[data-job-row="${item}"] [data-send-toggle]`);
     await page.click(`[data-job-row="${item}"] [data-send-toggle]`);
-    await page.waitForSelector(`#na-panel [data-send-house="${item}"]`);
-    assert.strictEqual(await page.locator(`#na-panel [data-send-house="${item}"]`).inputValue(), nour.id, 'the T-shirt goes to its group\'s house, not to the first house in the list');
+    await page.waitForSelector(`#na-panel [data-send-card="${nour.id}"]`);
+    assert.strictEqual(await page.locator('#na-panel [data-send-card]').count(), 1, 'only the T-shirt\'s own printer for DTF');
+    assert.strictEqual(await page.locator(`#na-panel [data-send-house="${item}"]:checked`).count(), 0, 'none picked by itself');
+    assert.strictEqual(await page.isDisabled(`#na-panel [data-send-go="${item}"]`), true);
+    await page.click(`#na-panel [data-send-card="${nour.id}"]`);
+    await page.waitForFunction((id) => document.querySelector(`#na-panel [data-send-house="${id}"]:checked`), item);
     await page.click('#na-panel [data-panel-close]');
 
     // Editing a house: the same form, filled.
@@ -310,7 +298,7 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     await page.waitForSelector('dialog.ask-form[open]');
     const ask = await page.innerText('dialog.ask-form[open]');
     assert.match(ask, /حذف .*مطبعة النور.*؟/);
-    assert.match(ask, new RegExp(`${(n - 1).toLocaleString('ar-EG')} منتج مربوطين بيها هيبقوا من غير مطبعة أو ورشة، وهتحتاج تختار لهم مطبعة أو ورشة تانية\\. الحذف مالوش رجوع\\.`));
+    assert.match(ask, /مربوط.* بيها .*الحذف مالوش رجوع\./, 'it names the products it makes');
     await shot(page, 'houses-delete-desk-ar');
     await page.click('dialog.ask-form[open] [data-cc-ask="no"]');
     assert.strictEqual(await page.locator('#house-list .house-row').count(), 2, 'kept');
@@ -319,8 +307,8 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     await page.waitForFunction(() => document.querySelectorAll('#house-list .house-row').length === 1);
     assert.match(await toastText(page), /مطبعة النور.* اتحذفت\./);
     d = await asOwner('/api/admin/houses');
-    assert.deepStrictEqual([d.groupHouses, d.productHouses], [{}, { cap: amal.id }]);
-    assert.match(await page.locator('[data-house-group="apparel"]').innerText(), /استثناء واحد/);
+    assert.ok(!Object.values(d.printers).some((l) => l.some((x) => x.houseId === nour.id)), 'out of every product\'s list');
+    assert.deepStrictEqual(d.printers.hoodie, [{ houseId: amal.id, kinds: ['dtf'] }], 'the others stay');
     clean(page);
   } finally {
     await ctx.close();
@@ -337,9 +325,13 @@ test('Printing houses: Operations changes them and reads its own line about emai
     assert.strictEqual(await o.page.isVisible('#house-form'), false);
     assert.match(await o.page.innerText('#houses-email-off'), /الإدارة تقدر تظبطه\./);
     assert.doesNotMatch(await o.page.innerText('#houses-email-off'), /BREVO|Hostinger/);
-    await o.page.selectOption('[data-map-group="stationery"]', amal.id);
-    await o.page.waitForFunction(() => /بقوا عند|بقى عند/.test((document.querySelector('#toast-root .toast:last-child') || {}).innerText || ''));
-    assert.strictEqual((await asOwner('/api/admin/houses')).groupHouses.stationery, amal.id);
+    // (Operations sets who makes a product too: #143.)
+    await o.page.waitForSelector('#house-map [data-pr-add="mug"]');
+    await o.page.click('#house-map [data-pr-add="mug"]');
+    await o.page.selectOption('#house-map [data-pr-form] [data-pr-house]', amal.id);
+    await o.page.click('#house-map [data-pr-save]');
+    await o.page.waitForSelector(`#house-map [data-pr-chip="mug|${amal.id}"]`);
+    assert.strictEqual((await asOwner('/api/admin/houses')).printers.mug[0].houseId, amal.id);
     clean(o.page);
   } finally {
     await o.ctx.close();
@@ -349,13 +341,11 @@ test('Printing houses: Operations changes them and reads its own line about emai
   try {
     await goTab(p.page, 'houses');
     await p.page.waitForSelector('#house-list .house-row');
-    await p.page.click('[data-house-open="apparel"]');
-    await p.page.waitForSelector('[data-house-in="apparel"]');
+    await p.page.waitForSelector('#house-map [data-pr-row="tshirt"]');
     await phoneFit(p.page, '#tab-houses button, #tab-houses select');
-    // One product under the other, each box the full width.
-    const boxes = await p.page.locator('[data-house-in="apparel"] .tl-map-p').evaluateAll((els) => els.slice(0, 2).map((e) => e.getBoundingClientRect()).map((b) => ({ x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width) })));
-    assert.strictEqual(boxes[0].x, boxes[1].x);
-    assert.ok(boxes[1].y > boxes[0].y && boxes[0].w > 280);
+    // On a phone each product's printers go under its name, the full width.
+    const r = await p.page.locator('#house-map [data-pr-row="tshirt"]').evaluate((row) => ({ name: row.querySelector('.pr-n').getBoundingClientRect(), list: row.querySelector('.pr-l').getBoundingClientRect() }));
+    assert.ok(r.list.top >= r.name.bottom - 1 && r.list.width > 280, JSON.stringify(r));
     await shot(p.page, 'houses-exceptions-m360-ar');
     await p.page.click('#house-add');
     await phoneFit(p.page, '#house-form input, #house-form select, #house-form button');
@@ -369,13 +359,11 @@ test('Printing houses: Operations changes them and reads its own line about emai
   try {
     await goTab(e.page, 'houses');
     await e.page.waitForSelector('#house-list .house-row');
-    assert.match(await e.page.innerText('#tab-houses .tl-lead'), /The printers & workshops we send work to, and who prints each group of products\./);
+    assert.match(await e.page.innerText('#tab-houses .tl-lead'), /The printers & workshops we send work to, and who makes each product\./);
     assert.match(await e.page.locator('#house-list .house-row').first().innerText(), /Sent by WhatsApp/);
-    assert.match(await e.page.locator('[data-house-group="apparel"]').innerText(), /Apparel\s*1 exception\s*\d+ products · no printer or workshop yet/);
-    assert.match(await e.page.innerText('#house-map-n'), /^\d+ of \d+ products have a printer or workshop$/);
-    await e.page.click('[data-house-open="apparel"]');
-    assert.match(await e.page.innerText('[data-house-in="apparel"] > p'), /This group has no printer or workshop yet\. You can set one for a single product here\./);
-    assert.match(await e.page.locator('[data-map-product="tshirt"] option:checked').innerText(), /^Same as the group: not set$/);
+    await e.page.waitForSelector('#house-map [data-pr-row="sweatshirt"]');
+    assert.match(await e.page.innerText('#house-map-n'), /^\d+ products, \d+ of them without a printer or workshop$/);
+    assert.match(await e.page.innerText('#house-map [data-pr-row="sweatshirt"]'), /No printer or workshop: this product's jobs can't be sent/);
     await shot(e.page, 'houses-desk-en');
     clean(e.page);
   } finally {

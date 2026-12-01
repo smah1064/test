@@ -323,3 +323,15 @@ async function switchLang(page) {
   }
 }
 module.exports.switchLang = switchLang;
+
+/**
+ * The send form (#143): pick a printer or workshop from the comparison (none is picked by itself). `houseId` the one
+ * to pick; without it, the first card. Waits until it is ticked.
+ */
+async function pickHouse(page, key, houseId) {
+  const card = houseId ? `#na-panel [data-send-panel="${key}"] [data-send-card="${houseId}"]` : `#na-panel [data-send-panel="${key}"] [data-send-card]`;
+  await page.waitForSelector(card);
+  await page.locator(card).first().click();
+  await page.waitForFunction(([k, h]) => { const r = document.querySelector(`#na-panel [data-send-house="${k}"]:checked`); return r && (!h || r.value === h); }, [key, houseId || '']);
+}
+module.exports.pickHouse = pickHouse;

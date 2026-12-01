@@ -46,6 +46,7 @@ const roles = require('./roles');
 const { PROTECTED } = require('./owners');
 const plans = require('./plans');
 const skus = require('./sku');
+const printers = require('./printers');
 const stats = require('./stats');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
@@ -11380,6 +11381,53 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (own) return own === NO_HOUSE ? '' : own;
     return groupHouses()[p.category] || '';
   };
+  /**
+   * Each printer / workshop's record with us (#143, the send panel's comparison): jobs it has now (away), on time in
+   * its last 20 jobs that had an agreed day and came back, and when it last had one.
+   */
+  function houseRecords() {
+    const rec = {};
+    const timed = {};
+    const of = (id) => (rec[id] ||= { out: 0, onTime: 0, timed: 0, lastAt: null });
+    for (const order of store.listOrders()) {
+      for (const item of order.items) {
+        const plan = item.plan;
+        const trips = plan ? plan.jobs.flatMap((j) => [...(j.trips || []), ...(j.house ? [j.house] : [])]) : [item.houseDone, item.house].filter(Boolean);
+        for (const trip of trips) {
+          if (!trip || !trip.houseId) continue;
+          const r = of(trip.houseId);
+          if (trip.state === 'away' && !order.cancelled) r.out += 1;
+          if (trip.at && (!r.lastAt || trip.at > r.lastAt)) r.lastAt = trip.at;
+          const doneAt = trip.readyAt || trip.backAt;
+          if (doneAt && trip.due) (timed[trip.houseId] ||= []).push({ at: trip.at || '', ok: finance.dayOf(doneAt) <= trip.due });
+        }
+      }
+    }
+    for (const [id, list] of Object.entries(timed)) {
+      const last = list.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 20);
+      Object.assign(of(id), { timed: last.length, onTime: last.filter((x) => x.ok).length });
+    }
+    return rec;
+  }
+  /**
+   * What a job costs at a printer / workshop from its price list: each size at its own price, a plan's step at its
+   * method's price when the list has one. { amount, priced, unit (one price for every line), pieces, sides }.
+   */
+  function jobListCost(item, houseId, plan, job, step) {
+    const sides = step ? Math.max(1, step.sides.length) : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length);
+    const partLines = job ? plans.partLines(item, plan, job.part, copiesOf(item)) : null;
+    const pieces = partLines ? partLines.reduce((n, l) => n + l.qty, 0) : copiesOf(item);
+    // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov).
+    const lines = partLines ? partLines.map((l) => ({ qty: l.qty, size: l.size || item.size }))
+      : item.quantities && item.quantities.length ? item.quantities.map((l) => ({ qty: l.qty, size: l.size }))
+        : item.kind === 'photoset' && Array.isArray(item.photos) ? item.photos.map((ph) => ({ qty: ph.copies, size: ph.size })) : [{ qty: pieces, size: item.size }];
+    // (A step at its own price when the list has one for that method: Management, 30 Nov.)
+    const priced = lines.map((l) => ({ ...l, price: finance.housePriceFor(store.db, houseId, { productId: item.productId, size: l.size }, step ? step.process : undefined) }));
+    const price = priced.every((l) => l.price) ? priced[0].price : null;
+    const amount = price ? finance.round2(priced.reduce((n, l) => n + finance.jobAmount(l.price, sides, Number(l.qty) || 0), 0)) : 0;
+    const same = price && priced.every((l) => l.price === price);
+    return { amount, priced: Boolean(price), price, sides, pieces, ...(same && sides === 1 ? { unit: price.first } : {}) };
+  }
   /** product id -> the house its jobs go to (products with none are left out). */
   const effectiveHouses = () => Object.fromEntries(PRODUCTS.map((p) => [p.id, houseOfProduct(p)]).filter(([, h]) => h));
   /**
@@ -11429,18 +11477,107 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     };
   })();
 
+  // Several printers / workshops per product (#143): the lists made once from the group choices made before.
+  const printersOnce = () => { if (!store.db.productPrinters) store.mutate((db) => printers.migrate(db, PRODUCTS, { none: NO_HOUSE })); };
+  /** A product's photo for the dashboard's lists (small), or null. */
+  const productPhoto = (p) => {
+    const k = p.base || p.id;
+    for (const dir of ['designed', 'lifestyle']) if (fs.existsSync(path.join(__dirname, '..', 'public', 'img', dir, `${k}.webp`))) return `/img-w/320/${dir}/${k}.webp`;
+    return null;
+  };
   app.get('/api/admin/houses', requireAdmin, (req, res) => {
     houseGroupsOnce();
+    printersOnce();
+    const lists = store.db.productPrinters || {};
     res.json({
       houses: houses(),
       productHouses: productHouses(),
       groupHouses: groupHouses(),
       effective: effectiveHouses(),
+      // (#143) Each product's printers / workshops, each with the kinds of work it does for it.
+      printers: lists,
       // Archived products only while a house is still set for them.
-      products: adminProductList(new Set(Object.keys(productHouses()))),
+      products: adminProductList(new Set([...Object.keys(productHouses()), ...Object.keys(lists)])).map((p) => {
+        const full = getProduct(p.id);
+        return { ...p, kinds: printers.kindsOf(full), photo: full ? productPhoto(full) : null, sku: full ? (skus.numbersOf(store.db, full) || {}).n || null : null };
+      }),
+      kindNames: Object.fromEntries(finance.HOUSE_PROCESSES.map((k) => [k, dispatch.METHOD_NAMES[k] || { en: k, ar: k }])),
       categories: CATEGORIES,
       email: notify.emailReady(),
     });
+  });
+  /** One product's printers / workshops (#143): [{ houseId, kinds }], each place once. */
+  app.put('/api/admin/product-printers/:productId', requireAdmin, express.json(), (req, res) => {
+    const product = getProduct(req.params.productId);
+    if (!product) throw new HttpError(400, 'unknownProduct');
+    printersOnce();
+    const { list, error } = printers.clean((req.body || {}).printers, product, new Set(houses().map((h) => h.id)));
+    if (error) throw new HttpError(400, error);
+    store.mutate((db) => {
+      db.productPrinters ||= {};
+      if (list.length) db.productPrinters[product.id] = list;
+      else delete db.productPrinters[product.id];
+    });
+    res.locals.summary = enAr(`Printers of ${pickEn(product.name)}: ${list.map((x) => (findHouse(x.houseId) || {}).name).join(', ') || 'none'}`, `مطابع وورش ${(product.name && product.name.ar) || product.id}: ${list.map((x) => (findHouse(x.houseId) || {}).name).join('، ') || 'ولا واحدة'}`);
+    res.json({ printers: store.db.productPrinters || {} });
+  });
+  /**
+   * Several products at once (#143): `add` a place (with the kinds of work ticked; each product keeps only the ones it
+   * is made with, none of them: left out and named in `skipped`), or `remove` a place from all of them.
+   */
+  app.post('/api/admin/product-printers', requireAdmin, express.json(), (req, res) => {
+    const b = req.body || {};
+    const ids = Array.isArray(b.productIds) ? [...new Set(b.productIds.filter((x) => typeof x === 'string'))].slice(0, 300) : [];
+    const list = ids.map((id) => getProduct(id)).filter(Boolean);
+    if (!list.length) throw new HttpError(400, 'unknownProduct');
+    const add = b.add && typeof b.add === 'object' ? b.add : null;
+    const remove = typeof b.remove === 'string' ? b.remove : '';
+    if (!add === !remove) throw new HttpError(400, 'badPrinters');
+    const houseId = add ? String(add.houseId || '') : remove;
+    if (!findHouse(houseId)) throw new HttpError(404, 'houseNotFound');
+    printersOnce();
+    const skipped = [];
+    store.mutate((db) => {
+      db.productPrinters ||= {};
+      for (const p of list) {
+        const cur = (db.productPrinters[p.id] || []).filter((x) => x.houseId !== houseId);
+        if (add) {
+          const own = printers.kindsOf(p);
+          const want = Array.isArray(add.kinds) && add.kinds.length ? add.kinds.map((k) => String(k).toLowerCase()).filter((k) => own.includes(k)) : own;
+          if (!want.length) { skipped.push(p.id); if (cur.length) db.productPrinters[p.id] = [...(db.productPrinters[p.id] || [])]; continue; }
+          db.productPrinters[p.id] = [...cur, { houseId, kinds: want }];
+        } else if (cur.length) db.productPrinters[p.id] = cur;
+        else delete db.productPrinters[p.id];
+      }
+    });
+    const h = findHouse(houseId);
+    res.locals.summary = enAr(`${add ? 'Added' : 'Removed'} ${h.name} ${add ? 'to' : 'from'} ${list.length - skipped.length} products`, `${add ? 'اتضافت' : 'اتشالت'} ${h.name} ${add ? 'لـ' : 'من'} ${list.length - skipped.length} منتج`);
+    res.json({ printers: store.db.productPrinters || {}, skipped });
+  });
+  /**
+   * Who can make this job (#143): the product's printers / workshops that do its kind of work, side by side with their
+   * price for it (their price list), how many of our jobs they have now, on time in their last 20 jobs with an agreed
+   * day, and when they last had one. `others`: the product's places that don't do this kind of work. None is picked.
+   */
+  app.get('/api/admin/items/:itemId/printers', requireAdmin, (req, res) => {
+    const found = store.findItem(req.params.itemId);
+    if (!found) throw new HttpError(404, 'itemNotFound');
+    const { order, item } = found;
+    printersOnce();
+    const plan = item.plan || null;
+    const job = plan && req.query.job ? plan.jobs.find((j) => j.id === req.query.job) : null;
+    if (req.query.job && !job) throw new HttpError(404, 'jobNotFound');
+    const step = job ? plan.steps.find((x) => x.id === job.step) : null;
+    const kinds = step ? [step.process] : dispatch.processesOf(item);
+    const can = printers.forKinds(store.db, item.productId, kinds);
+    const rec = houseRecords();
+    const choices = can.map((x) => ({ x, h: findHouse(x.houseId) })).filter((c) => c.h).map(({ x, h }) => {
+      const r = rec[h.id] || {};
+      const cost = jobListCost(item, h.id, plan, job, step);
+      return { id: h.id, name: h.name, price: cost.priced ? cost.amount : null, ...(cost.unit ? { unitPrice: cost.unit, pieces: cost.pieces } : {}), out: r.out || 0, onTime: r.timed ? Math.round((r.onTime / r.timed) * 100) : null, timed: r.timed || 0, lastAt: r.lastAt || null, kinds: x.kinds || [] };
+    });
+    const others = printers.listOf(store.db, item.productId).filter((x) => !can.includes(x)).map((x) => ({ id: x.houseId, name: (findHouse(x.houseId) || {}).name || '', kinds: x.kinds })).filter((x) => x.name);
+    res.json({ kinds, choices, others, orderNumber: order.number });
   });
   app.post('/api/admin/houses', requireAdmin, express.json(), (req, res) => {
     const { house, error } = dispatch.cleanHouse(req.body);
@@ -11476,6 +11613,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       db.printHouses = houses().filter((h) => h.id !== req.params.id);
       for (const [pid, hid] of Object.entries(productHouses())) if (hid === req.params.id) delete db.productHouses[pid];
       for (const [cid, hid] of Object.entries(groupHouses())) if (hid === req.params.id) delete db.groupHouses[cid];
+      printers.dropHouse(db, req.params.id);
     });
     res.json({ ok: true });
   });
@@ -11656,17 +11794,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
           if (!open) {
             const redoSame = Boolean(lastRedo && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
-            const sides = step ? Math.max(1, step.sides.length) : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length);
-            const partLines = job ? plans.partLines(item, plan, job.part, copiesOf(item)) : null;
-            const pieces = partLines ? partLines.reduce((n, l) => n + l.qty, 0) : copiesOf(item);
-            // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov).
-            const lines = partLines ? partLines.map((l) => ({ qty: l.qty, size: l.size || item.size }))
-              : item.quantities && item.quantities.length ? item.quantities.map((l) => ({ qty: l.qty, size: l.size }))
-                : item.kind === 'photoset' && Array.isArray(item.photos) ? item.photos.map((ph) => ({ qty: ph.copies, size: ph.size })) : [{ qty: pieces, size: item.size }];
-            // (A step at its own price when the list has one for that method: Management, 30 Nov.)
-            const priced = lines.map((l) => ({ ...l, price: finance.housePriceFor(store.db, house.id, { productId: item.productId, size: l.size }, step ? step.process : undefined) }));
-            const price = priced.every((l) => l.price) ? priced[0].price : null;
-            const listAmount = price ? finance.round2(priced.reduce((n, l) => n + finance.jobAmount(l.price, sides, Number(l.qty) || 0), 0)) : 0;
+            const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
             const size = item.size && (item.size.id || item.size);
             charges.push({
               id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,

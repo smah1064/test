@@ -1018,7 +1018,8 @@
       .filter((f) => !(item.noCutLines && f === 'cut-svg'));
   }
   function sendDefaults(item, job = null) {
-    const houseId = (housesData && ((housesData.effective || {})[item.productId] || (housesData.houses[0] && housesData.houses[0].id))) || '';
+    // (None picked by itself: the team chooses from the comparison, #143. Sent again: the same place, below.)
+    const houseId = '';
     const house = findHouse(houseId);
     // Only files offered for this item (photo sets have no preview PDF).
     const offered = sendFormats(item, job);
@@ -1052,6 +1053,51 @@
   function sendButton(item, big) {
     return `<button class="btn ${big ? 'btn-lg shrink' : 'btn-sm'}" data-send-toggle="${item.id}" type="button">📤 ${esc(t('houses.send'))}</button>`;
   }
+  /** The comparison of the printers / workshops that can make this job (#143), asked for once per open form. */
+  function loadCompare(item, job, key) {
+    const st = sendState[key];
+    st.cmp = null;
+    adminApi(`/api/admin/items/${encodeURIComponent(item.id)}/printers${job ? `?job=${encodeURIComponent(job.id)}` : ''}`)
+      .then((r) => { st.cmp = r; })
+      .catch(() => { st.cmp = { kinds: [], choices: [], others: [], failed: true }; })
+      .finally(() => { rerenderQueue(); if (panel.kind === 'job') drawPanel(); });
+  }
+  /**
+   * «لمين؟»: the product's printers / workshops that do this kind of work, side by side (price of this job from their
+   * list, our jobs there now, on time, last time), none ticked: the team picks (#143). With none set for the product,
+   * every printer / workshop, said so, with a way to set them.
+   */
+  function sendChoices(st, key) {
+    const cmp = st.cmp;
+    if (!cmp) return `<p class="muted small" data-send-cmp-loading>${esc(t('pr.s.loading'))}</p>`;
+    const kindName = (k) => { const n = ((housesData && housesData.kindNames) || {})[k]; return n ? (POD.lang === 'ar' ? n.ar : n.en) : String(k).toUpperCase(); };
+    const kind = cmp.kinds.map(kindName).join(' + ');
+    const own = cmp.choices.length > 0;
+    // (A place sent to before stays offered: sent again, it is that one.)
+    const list = own ? cmp.choices : housesData.houses.map((h) => ({ id: h.id, name: h.name, all: true }));
+    const priced = list.filter((c) => typeof c.price === 'number');
+    const low = priced.length > 1 ? Math.min(...priced.map((c) => c.price)) : null;
+    const card = (c) => {
+      const tags = [
+        low !== null && c.price === low ? `<span class="sc-t g">${esc(t('pr.s.cheapest'))}</span>` : '',
+        c.timed >= 3 && c.onTime !== null && c.onTime < 80 ? `<span class="sc-t a">${esc(t('pr.s.late'))}</span>` : '',
+        !c.all && !c.lastAt ? `<span class="sc-t">${esc(t('pr.s.new'))}</span>` : '',
+      ].join('');
+      const cell = (label, value, note = '') => `<div><small>${esc(label)}</small><b>${value}</b>${note ? `<i>${esc(note)}</i>` : ''}</div>`;
+      const facts = c.all ? '' : `<div class="sc-g">
+        ${'price' in c ? cell(t('pr.s.price'), c.price === null ? '—' : esc(POD.money(c.price)), c.price === null ? t('pr.s.noPrice') : c.unitPrice ? `${POD.num(c.pieces)} × ${POD.money(c.unitPrice)}` : '') : ''}
+        ${cell(t('pr.s.out'), esc(c.out ? t('pr.s.jobs', { n: POD.num(c.out) }) : t('pr.s.noJobs')))}
+        ${cell(t('pr.s.onTime'), c.onTime === null ? '—' : esc(`${POD.num(c.onTime)}٪`.replace('٪', POD.lang === 'ar' ? '٪' : '%')), c.timed ? t('pr.s.onTimeOf', { n: POD.num(c.timed) }) : '')}
+        ${cell(t('pr.s.last'), esc(c.lastAt ? day(String(c.lastAt).slice(0, 10)) : t('pr.s.never')))}
+      </div>`;
+      return `<label class="sc" data-send-card="${esc(c.id)}"><input type="radio" name="send-house-${esc(key)}" data-send-house="${esc(key)}" value="${esc(c.id)}"${st.houseId === c.id ? ' checked' : ''}>
+        <div class="sc-b"><div class="sc-h"><b>${esc(isolate(c.name))}</b>${tags}</div>${facts}</div></label>`;
+    };
+    return `<p class="muted small" style="margin:0 0 4px">${esc(own ? t('pr.s.whoHelp', { kind }) : t('pr.s.none', { kind }))}${own ? '' : ` <button type="button" class="tl-linkish" data-go-tab="houses">${esc(t('pr.s.setUp'))}</button>`}</p>
+      <div class="sc-list" role="radiogroup" aria-label="${esc(t('pr.s.who'))}">${list.map(card).join('')}</div>
+      ${cmp.others.length ? `<p class="muted small" data-send-others>${esc(t('pr.s.others', { kind, list: cmp.others.map((o) => `${isolate(o.name)} (${o.kinds.map(kindName).join('، ')})`).join('، ') }))}</p>` : ''}
+      ${own && !st.houseId ? `<p class="muted small" style="margin:2px 0 0">${esc(t('pr.s.equal'))}</p>` : ''}`;
+  }
   /** The send form, for the item as a whole or for one job of its work plan (a key of its own: item~job). */
   function sendPanel(item, job = null) {
     const key = sendKey(item, job);
@@ -1060,11 +1106,12 @@
       return `<div class="send-panel"><p class="muted small" style="margin:0 0 8px">${esc(t('houses.none'))}</p><button class="btn btn-sm" type="button" data-go-tab="houses">${esc(t('houses.goSetup'))}</button></div>`;
     }
     const st = (sendState[key] ||= sendDefaults(item, job));
-    if (!findHouse(st.houseId)) Object.assign(st, sendDefaults(item, job), { formats: st.formats });
+    // (A place deleted since it was picked: back to none picked. None picked yet is not that.)
+    if (st.houseId && !findHouse(st.houseId)) Object.assign(st, sendDefaults(item, job), { formats: st.formats, cmp: undefined });
     const house = findHouse(st.houseId);
-    const def = (housesData.effective || {})[item.productId];
+    if (st.cmp === undefined) loadCompare(item, job, key);
     const ch = (key, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${key}" value="${key}" data-send-channel="${key}" ${st.channel === key ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(key === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(key === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
-    const emailOff = st.channel === 'email' && !housesData.email;
+    const emailOff = Boolean(house) && st.channel === 'email' && !housesData.email;
     // (#123 2.3: email not set up and no WhatsApp number for this place: the way out is its number, not Hostinger.)
     const noWay = emailOff && !(house && house.whatsapp);
     // A job still to be made goes with the day agreed with the house (typed each time, never filled in by itself:
@@ -1075,10 +1122,8 @@
     const tooLate = Boolean(dueAsked && st.due && custDay && st.due > custDay);
     return `
       <div class="send-panel" data-send-panel="${key}">
+        <div class="field send-who"><label>${esc(t('pr.s.who'))}</label>${sendChoices(st, key)}</div>
         <div class="send-grid">
-          <div class="field"><label>${esc(t('houses.sendTo'))}</label>
-            <select data-send-house="${key}">${housesData.houses.map((h) => `<option value="${esc(h.id)}" ${h.id === st.houseId ? 'selected' : ''}>${esc(isolate(h.name))}${h.id === def ? `${esc(SEP())}${esc(t('houses.default'))}` : ''}</option>`).join('')}</select>
-          </div>
           <div class="field"><label>${esc(t('houses.via'))}</label><div class="chip-row">${ch('email', Boolean(house && house.email))}${ch('whatsapp', Boolean(house && house.whatsapp))}</div></div>
         </div>
         ${noWay ? `<p class="notice small" style="margin:0 0 10px" data-send-noway>${esc(t('houses.addWhatsApp'))} <button type="button" class="tl-linkish" data-go-tab="houses">${esc(t('houses.goHouses'))}</button></p>${access && access.owner ? `<p class="muted small" style="margin:0 0 10px">${esc(t('houses.emailOff'))}</p>` : ''}`
@@ -1096,7 +1141,7 @@
         ${tooLate ? `<p class="notice warn small" style="margin:0 0 8px" data-send-too-late>${esc(t('houses.afterCustomer', { date: day(custDay) }))}</p>` : ''}
         <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
           ${st.sent ? `<span class="pill ok" data-send-done>${esc(t('houses.sentDone'))}</span><button class="btn btn-sm" type="button" data-send-again="${key}">${esc(t('houses.sendAgain'))}</button>`
-            : `<button class="btn btn-primary shrink" type="button" data-send-go="${key}" ${st.busy || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : 'houses.sendNow'))}</button>`}
+            : `<button class="btn btn-primary shrink" type="button" data-send-go="${key}" ${st.busy || !house || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : house ? 'houses.sendNow' : 'pr.s.pickFirst'))}</button>`}
           <span class="small send-msg">${st.msg || ''}</span>
         </div>
       </div>`;
@@ -1228,6 +1273,8 @@
     $('house-form').hidden = !houseFormOpen;
     $('house-n').textContent = POD.num(d.houses.length);
     const prods = (n) => AdminTools.products(n, POD.lang, POD.num);
+    // (How many products each one makes: from the products' own lists, #143.)
+    v.uses = (id) => Object.values(d.printers || {}).filter((l) => l.some((x) => x.houseId === id)).length;
     $('house-list').innerHTML = d.houses.length
       ? `<div class="na-list">${d.houses.map((h) => `
         <div class="na-row tl-plain house-row" data-house="${esc(h.id)}">
@@ -1242,30 +1289,16 @@
           </div>` : ''}
         </div>`).join('')}</div>`
       : `<div class="na-empty"><b>${esc(t('tl.h.empty'))}</b>${edit ? `<span>${esc(t('tl.h.emptyHelp'))}</span>` : ''}</div>`;
-    // Who prints each group. (An archived product, "stop selling", is only listed while it is set apart.)
-    $('house-map-sec').hidden = !v.groups.length;
-    $('house-map-n').textContent = t('tl.h.mapCount', { n: POD.num(v.set), all: POD.num(v.total) });
-    const locked = d.houses.length && edit ? '' : 'disabled';
-    const opt = (id, picked, label) => `<option value="${esc(id)}"${picked ? ' selected' : ''}>${esc(label)}</option>`;
-    $('house-map').innerHTML = `<div class="na-list"><div class="tl-map-head"><span>${esc(t('tl.h.colGroup'))}</span><span>${esc(t('tl.h.colWho'))}</span></div>${v.groups.map((g) => {
-      const open = houseOpen.has(g.id);
-      const name = tr(g.name);
-      const same = g.house ? t('tl.h.same', { house: isolate(houseName(g.house)) }) : t('tl.h.sameUnset');
-      return `<div class="na-row tl-plain tl-group" data-house-group="${esc(g.id)}">
-          <div class="tl-txt">
-            <div class="tl-l1"><b>${esc(name)}</b>${g.exceptions ? `<span class="na-tag amber" data-house-exc>${esc(AdminTools.exceptions(g.exceptions, POD.lang, POD.num))}</span>` : ''}</div>
-            <small>${esc(prods(g.products.length))}${g.house ? '' : `${SEP()}${esc(t('tl.h.groupUnset'))}`}</small>
-          </div>
-          <div class="na-acts">
-            <select class="tl-sel" data-map-group="${esc(g.id)}" aria-label="${esc(t('tl.h.groupSel', { group: name }))}" ${locked}>${opt('', !g.house, t('houses.unset'))}${d.houses.map((h) => opt(h.id, g.house === h.id, isolate(h.name))).join('')}</select>
-            <button type="button" class="btn btn-sm" data-house-open="${esc(g.id)}" aria-expanded="${open}">${esc(t('tl.h.exceptions'))} ${open ? '▴' : '▾'}</button>
-          </div>
-        </div>${open ? `<div class="tl-map-in" data-house-in="${esc(g.id)}">
-          <p>${esc(g.house ? t('tl.h.openSet', { group: name, house: isolate(houseName(g.house)) }) : t('tl.h.openUnset'))}</p>
-          ${g.products.map((p) => `<label class="tl-map-p${p.exception ? ' exc' : ''}"><span>${esc(tr(p.name))}${p.archived ? ` <span class="na-tag" title="${esc(t('pm.arch.houseHelp'))}">${esc(t('pm.arch.tag'))}</span>` : ''}</span>
-            <select class="tl-sel" data-map-product="${esc(p.id)}" aria-label="${esc(t('tl.h.productSel', { product: tr(p.name) }))}" ${locked}>${opt('', !p.exception, same)}${d.houses.filter((h) => h.id !== g.house).map((h) => opt(h.id, p.own === h.id, isolate(h.name))).join('')}${g.house ? opt(AdminTools.NONE, p.own === AdminTools.NONE, t('tl.h.noHouse')) : ''}</select></label>`).join('')}
-        </div>` : ''}`;
-    }).join('')}</div>`;
+    // Who makes each product (#143, Management 1 Dec 2026): several printers / workshops per product, each with the
+    // kinds of work it does for it (admin-printers.js).
+    $('house-map-sec').hidden = false;
+    AdminPrinters.render($('house-map'), d, {
+      t, esc, tr, isolate, edit, api: adminApi, pending: sentForApproval,
+      // (A list changed: each printer's «بتطبع … منتج» above follows.)
+      changed: () => renderHouses(d),
+      // (The product's page in «المنتجات».)
+      openProduct: (id) => { if (window.AdminProducts && AdminProducts.preset) AdminProducts.preset({ id }); const b = document.querySelector('#na-nav [data-tab="products"]'); if (b) b.click(); },
+    });
   }
   function houseFormShow(h = null) {
     houseFormOpen = true;
@@ -1333,7 +1366,8 @@
     if (!h) return;
     if (ed) return houseFormShow(h);
     // (The dashboard's own question, not the browser's box: it names the house and how many products lose it.)
-    const n = AdminTools.view(housesData, houseTyped).uses(h.id);
+    // (From the products' own lists, #143.)
+    const n = Object.values(housesData.printers || {}).filter((l) => l.some((x) => x.houseId === h.id)).length;
     const text = n === 0 ? t('tl.h.delText0') : n === 1 ? t('tl.h.delText1') : t('tl.h.delText', { n: AdminTools.products(n, POD.lang, POD.num) });
     if ((await AdminCoupons.ask({ title: t('tl.h.delTitle', { name: isolate(h.name) }), text, ok: t('tl.h.delOk'), danger: true, cancel: t('houses.cancel') })) !== 'ok') return;
     try {
