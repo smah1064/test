@@ -463,7 +463,8 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
   /* The money-back guarantee's line (paying in advance only): its own row under the price and the buttons. */
   .panel-foot:has(> .guar-line:not([hidden])) { flex-wrap: wrap; row-gap: 4px; }
   .panel-foot:has(> .guar-line:not([hidden])) .price-line { flex-basis: 0; }
-  .panel-foot > .guar-line { flex: 0 0 100%; margin: 0; font-size: 12px; }
+  /* (One line on phones: the design keeps its room for its notes, the whole sentence on the guarantee's page.) */
+  .panel-foot > .guar-line { flex: 0 0 100%; margin: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .flyout {
     position: fixed; inset-inline: 0; bottom: 0; top: auto; width: auto; margin: 0;
