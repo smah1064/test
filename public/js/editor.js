@@ -6920,7 +6920,9 @@
     const arabic = D.ARABIC_RE.test(sample);
     const font = arabic ? 'Cairo' : 'Montserrat';
     await D.ensureFont(font, 'bold', 'normal');
-    addObject(new fabric.IText(token, {
+    // The fields already on this side, in the order they were added (before this one).
+    const fields = canvas.getObjects().filter((x) => isText(x) && /\{[^{}\n]+\}/.test(String(srcText(x))));
+    const obj = new fabric.IText(token, {
       name: token,
       fontFamily: font,
       fontWeight: 'bold',
@@ -6929,7 +6931,23 @@
       fill: inkFor(surfaceHex()),
       textAlign: 'center',
       mergeFit: 0.9,
-    }));
+    });
+    addObject(obj);
+    // A second field goes a line under the last one (name, then title, then phone), not on top of it, which printed the
+    // two over each other on every card (#115); above the first one when there's no room under.
+    if (fields.length) {
+      const a = area();
+      const gap = Math.round(a.h * 0.03);
+      const box = (x) => { x.setCoords(); return x.getBoundingRect(true, true); };
+      const last = box(fields[fields.length - 1]);
+      const first = box(fields.reduce((m, x) => (box(x).top < box(m).top ? x : m), fields[0]));
+      const nb = box(obj);
+      let top = last.top + last.height + gap;
+      if (top + nb.height > a.y + a.h) top = Math.max(a.y, first.top - gap - nb.height);
+      obj.set({ top: obj.top + (top - nb.top), left: obj.left + (last.left + last.width / 2 - (nb.left + nb.width / 2)) });
+      obj.setCoords();
+      canvas.requestRenderAll();
+    }
     commit();
   }
   function downloadExample() {
