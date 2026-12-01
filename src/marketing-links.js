@@ -106,7 +106,7 @@ function partnerStats({ partners, couponCodes, partnerVisits = {}, orders, from,
  * deps: { store, guard, HttpError, products() → [{ id, name }], categories() → [{ id, name }], marketing (src/marketing.js),
  * totals(from, to), dayOf, siteBase(req) → 'https://ebda3.me' }.
  */
-function mount(app, { store, guard, HttpError, products, categories, marketing, totals, dayOf, siteBase }) {
+function mount(app, { store, guard, HttpError, products, categories, marketing, totals, dayOf, siteBase, seesCosts = () => false }) {
   const db = () => store.db.marketing || {};
   const links = () => (Array.isArray(db().links) ? db().links : []);
   const partners = () => (Array.isArray(db().partners) ? db().partners : []);
@@ -139,9 +139,18 @@ function mount(app, { store, guard, HttpError, products, categories, marketing, 
     const campaigns = view.campaigns.map((c) => ({ ...c, place: placeOf.get(`${c.channel}|${c.campaign}`) || null }));
     const stats = partnerStats({ partners: partners(), couponCodes: couponCodes(), partnerVisits: t.partners, orders, from, to, dayOf, isPaid: marketing.isPaid, salesOf: marketing.salesOf, customerOf: (o) => marketing.customerOf(o) });
     const codes = couponCodes();
+    // (Ad spend and what each influencer was paid, from Finance's «إعلانات» expenses: Management's only, decision 4.)
+    const spend = seesCosts(req) ? marketing.spendSums({ expenses: store.db.expenses || [], from, to, view }) : null;
+    const paidTo = (p) => (spend ? (spend.byCampaign[p.code] || 0) + (p.name && p.name.toLowerCase() !== p.code ? spend.byCampaign[p.name.toLowerCase()] || 0 : 0) : undefined);
     res.json({
+      ...(spend ? { spend: { total: spend.total, unassigned: spend.unassigned, cac: spend.cac, roas: spend.roas, paidSales: spend.paidSales, channels: spend.channels } } : {}),
       links: links().filter((l) => !l.off).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 50).map((l) => out(l, req)),
-      partners: partners().map((p) => ({ ...p, couponCode: codes.get(p.coupon) || '', url: `${siteBase(req)}/go/${p.code}`, ...stats.find((s) => s.id === p.id) })),
+      partners: partners().map((p) => {
+        const s = stats.find((x) => x.id === p.id) || {};
+        const paid = paidTo(p);
+        return { ...p, couponCode: codes.get(p.coupon) || '', url: `${siteBase(req)}/go/${p.code}`, ...s, ...(spend ? { paid, cac: paid && s.newCustomers ? Math.round((paid / s.newCustomers) * 100) / 100 : null } : {}) };
+      }),
+      campaignNames: [...new Set([...links().map((l) => l.campaign), ...partners().map((p) => p.code)])].slice(0, 100),
       campaigns,
       coupons: (store.db.coupons || []).filter((c) => c.active !== false).map((c) => ({ id: c.id, code: c.code })),
       places: Object.keys(PLACES),

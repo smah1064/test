@@ -199,3 +199,13 @@
 @media (max-width: 600px) {
   #tab-marketing .mk-out { flex-direction: column; align-items: flex-start; }
 }
+/* Stage 3: the two fields of an «إعلانات» expense in «الحسابات» (outside this tab: the expense form). */
+.mk-exp { border: 0; padding: 0; margin: 0; min-width: 0; }
+.mk-exp legend { font-size: 13px; font-weight: 700; color: #4a5160; padding: 0; margin-bottom: 6px; }
+.mk-exp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.mk-exp-chip { position: relative; display: inline-flex; }
+.mk-exp-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mk-exp-chip span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid #e3e6ec; border-radius: 999px; background: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+.mk-exp-chip input:checked + span { background: #171a21; color: #fff; border-color: #171a21; }
+.mk-exp-chip input:focus-visible + span { outline: 2px solid #ca3d1a; outline-offset: 2px; }
+@media (max-width: 999px) { .mk-exp-chip span { min-height: 44px; } }

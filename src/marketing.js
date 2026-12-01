@@ -329,6 +329,54 @@ function noResults(searches = {}) {
     .sort((a, b) => b.times - a.times || a.words.localeCompare(b.words)).slice(0, 8);
 }
 
+// ==================== Stage 3: ad spend from Finance's «إعلانات» expenses (§7; decision 3) ====================
+/** The channels an advertising expense is filed under (Finance's form, picture m5). */
+const AD_CHANNELS = ['instagram', 'facebook', 'tiktok', 'google', 'influencer', 'print', 'other'];
+/**
+ * The two fields an expense of type «إعلانات» keeps (src/app.js POST /api/admin/expenses adds them): { channel,
+ * campaign } checked, or {} for another type or nothing chosen.
+ */
+function adFields(body, category) {
+  if (category !== 'marketing' || !body || typeof body !== 'object') return {};
+  const channel = AD_CHANNELS.includes(body.channel) ? body.channel : null;
+  const campaign = typeof body.campaign === 'string' ? body.campaign.normalize('NFKC').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+  return { ...(channel ? { channel } : {}), ...(campaign ? { campaign } : {}) };
+}
+/**
+ * Ad spend for a period, read from Finance's expenses of type «إعلانات» (nothing typed twice): the total, per channel
+ * (old expenses with no channel: «unassigned»), per campaign or influencer, and with the period's channels (from
+ * overview()) the cost of a new customer and the return per channel. Management's only (a cost: decision 4).
+ */
+function spendSums({ expenses = [], from, to, view }) {
+  const list = expenses.filter((e) => e && e.category === 'marketing' && inDays(String(e.date || ''), from, to));
+  const byChannel = {};
+  const byCampaign = {};
+  let total = 0;
+  for (const e of list) {
+    const a = Number(e.amount) || 0;
+    total += a;
+    const ch = e.channel || 'unassigned';
+    byChannel[ch] = round2((byChannel[ch] || 0) + a);
+    if (e.campaign) { const k = e.campaign.toLowerCase(); byCampaign[k] = round2((byCampaign[k] || 0) + a); }
+  }
+  total = round2(total);
+  const T = view.totals;
+  const chRow = (c) => view.channels.find((r) => r.channel === c) || { sales: 0, newCustomers: 0 };
+  const channels = Object.entries(byChannel).filter(([c]) => c !== 'unassigned').map(([c, spend]) => {
+    const r = chRow(c);
+    return { channel: c, spend, newCustomers: r.newCustomers, cac: r.newCustomers ? round2(spend / r.newCustomers) : null, sales: r.sales, roas: spend ? round1(r.sales / spend) : null };
+  }).sort((a, b) => b.spend - a.spend);
+  return {
+    total,
+    unassigned: byChannel.unassigned || 0,
+    cac: T.newCustomers && total ? round2(total / T.newCustomers) : null,
+    roas: total ? round1(T.sales / total) : null,
+    paidSales: round2(channels.reduce((n, c) => n + c.sales, 0)),
+    channels,
+    byCampaign,
+  };
+}
+
 /** A CSV cell. */
 const cell = (v) => {
   const s = String(v == null ? '' : v);
@@ -381,4 +429,4 @@ function customersCsv(view, lang = 'ar', govName = (id) => id) {
 
 const validDay = (v) => (DAY_RE.test(String(v || '')) ? String(v) : null);
 
-module.exports = { ordersSums, overview, channelsCsv, campaignsCsv, salesOf, isPaid, customerOf, channelOf, validDay, cartsSums, cartsOfDay, customersSums, customersCsv, viewsVsSales, noResults, VIEWS_MIN, LOW_RATE };
+module.exports = { AD_CHANNELS, adFields, spendSums, ordersSums, overview, channelsCsv, campaignsCsv, salesOf, isPaid, customerOf, channelOf, validDay, cartsSums, cartsOfDay, customersSums, customersCsv, viewsVsSales, noResults, VIEWS_MIN, LOW_RATE };

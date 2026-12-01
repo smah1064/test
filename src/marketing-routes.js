@@ -169,6 +169,7 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     const to = marketing.validDay(req.query.to);
     return from && to && from > to ? { from: to, to: from } : { from, to };
   };
+  const seesCosts = (req) => Boolean(req.adminWho && req.adminWho.perms && req.adminWho.perms.has && req.adminWho.perms.has('accounts.view'));
   const viewOf = (from, to, more = false) => {
     const t = A.totals(from, to);
     const orders = store.listOrders();
@@ -247,7 +248,15 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     const pfrom = marketing.validDay(req.query.pfrom);
     const pto = marketing.validDay(req.query.pto);
     const view = viewOf(from, to, true);
-    const prev = pfrom && pto ? { from: pfrom, to: pto, totals: viewOf(pfrom, pto).totals } : null;
+    const prevView = pfrom && pto ? viewOf(pfrom, pto) : null;
+    const prev = prevView ? { from: pfrom, to: pto, totals: prevView.totals } : null;
+    // (Stage 3: ad spend, the cost of a new customer and the return on ads, from Finance's «إعلانات» expenses: a cost,
+    // so for those who see the books only, never the «التسويق» role. Decision 4.)
+    if (seesCosts(req)) {
+      const sp = marketing.spendSums({ expenses: store.db.expenses || [], from, to, view });
+      Object.assign(view.totals, { spend: sp.total, cac: sp.cac, roas: sp.roas });
+      if (prev) { const pp = marketing.spendSums({ expenses: store.db.expenses || [], from: pfrom, to: pto, view: prevView }); Object.assign(prev.totals, { spend: pp.total, cac: pp.cac, roas: pp.roas }); }
+    }
     const s = settings();
     res.json({
       from, to, today: A.today(), since: A.firstDay(), ...view,
@@ -302,7 +311,7 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
 
   // ---------- Stage 3: campaign links (/go/<code>), their QR codes, influencers (src/marketing-links.js) ----------
   require('./marketing-links').mount(app, {
-    store, guard, HttpError, marketing, dayOf,
+    store, guard, HttpError, marketing, dayOf, seesCosts,
     totals: (f, t) => A.totals(f, t),
     products: () => { const P = require('./products').PRODUCTS; const cat = require('./catalog'); return P.filter((p) => cat.visible(p)).map((p) => ({ id: p.id, name: p.name })); },
     categories: () => require('./library').CATEGORIES.map((c) => ({ id: c.id, name: c.name })),
@@ -314,6 +323,8 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
     analytics: A,
     /** A new order's source, from what the order form sent (body.source), or null. */
     cleanSource: channels.cleanSource,
+    /** Stage 3: an expense's two fields for type «إعلانات» ({ channel, campaign } or {}), for POST /api/admin/expenses. */
+    adFields: marketing.adFields,
     /** Today's anonymous key of the visitor making this request (a design saved for the cart carries it: stage 2). */
     visitorKey: (req) => A.keyOf(req.ip, String(req.get('user-agent') || '')),
     /** Tests: keep the carts of days 8–29 days ago now. */

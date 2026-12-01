@@ -113,3 +113,48 @@ test('who: the «التسويق» role makes links and influencers; Finance does
   assert.strictEqual((await call('/api/admin/marketing/links', { method: 'POST', body: { target: { kind: 'home' }, place: 'flyer', campaign: 'x' } })).status, 401);
   assert.strictEqual((await call('/api/admin/marketing/links/expo-flyer/qr.png')).status, 401);
 });
+
+// ---------- Ad spend (Finance's «إعلانات» expenses; Management only) ----------
+const M = require('../src/marketing');
+
+test('ad spend: the two fields of an «إعلانات» expense; spend, cost of a new customer, return, per channel', () => {
+  assert.deepStrictEqual(M.adFields({ channel: 'instagram', campaign: '  December   hoodies ' }, 'marketing'), { channel: 'instagram', campaign: 'December hoodies' });
+  assert.deepStrictEqual(M.adFields({ channel: 'billboard' }, 'marketing'), {});
+  assert.deepStrictEqual(M.adFields({ channel: 'instagram' }, 'rent'), {}, 'only for ads');
+  const view = { totals: { sales: 38400, newCustomers: 71 }, channels: [{ channel: 'instagram', sales: 13600, newCustomers: 27 }, { channel: 'influencer', sales: 1760, newCustomers: 6 }] };
+  const expenses = [
+    { date: '2026-12-02', category: 'marketing', amount: 3800, channel: 'instagram', campaign: 'December hoodies' },
+    { date: '2026-12-03', category: 'marketing', amount: 700, channel: 'influencer', campaign: 'sarastyle' },
+    { date: '2026-12-03', category: 'marketing', amount: 300, campaign: 'old' }, // (before the channel was asked)
+    { date: '2026-12-04', category: 'rent', amount: 5000 },
+    { date: '2026-11-30', category: 'marketing', amount: 999, channel: 'instagram' },
+  ];
+  const s = M.spendSums({ expenses, from: '2026-12-01', to: '2026-12-31', view });
+  assert.deepStrictEqual([s.total, s.unassigned, s.cac, s.roas, s.paidSales], [4800, 300, 67.61, 8, 15360]);
+  assert.deepStrictEqual(s.channels, [{ channel: 'instagram', spend: 3800, newCustomers: 27, cac: 140.74, sales: 13600, roas: 3.6 }, { channel: 'influencer', spend: 700, newCustomers: 6, cac: 116.67, sales: 1760, roas: 2.5 }]);
+  assert.strictEqual(s.byCampaign.sarastyle, 700);
+  assert.strictEqual(M.spendSums({ expenses: [], from: '2026-12-01', to: '2026-12-31', view }).cac, null, 'nothing spent: no cost, not 0');
+});
+
+test('ad spend through the shop: an expense keeps its channel; Management sees spend and what an influencer was paid; the role never', async () => {
+  const day = today();
+  const e = await call('/api/admin/expenses', { method: 'POST', token: owner, body: { date: day, category: 'marketing', amount: 700, description: 'Sara', channel: 'influencer', campaign: 'Sara' } });
+  assert.strictEqual(e.status, 201, e.text);
+  const saved = (S.store.db.expenses || []).find((x) => x.id === e.json.id);
+  assert.deepStrictEqual([saved.channel, saved.campaign], ['influencer', 'Sara']);
+  await call('/api/admin/expenses', { method: 'POST', token: owner, body: { date: day, category: 'marketing', amount: 1000, channel: 'instagram', campaign: 'Valentine mugs' } });
+  const r = (await call(`/api/admin/marketing/links?from=${day}&to=${day}`, { token: owner })).json;
+  assert.strictEqual(r.spend.total, 1700);
+  assert.deepStrictEqual(r.spend.channels.map((c) => [c.channel, c.spend]), [['instagram', 1000], ['influencer', 700]]);
+  const sara = r.partners.find((p) => p.name === 'Sara');
+  assert.strictEqual(sara.paid, 700, 'paid to her: the expense named her');
+  const o = (await call(`/api/admin/marketing?from=${day}&to=${day}`, { token: owner })).json.totals;
+  assert.strictEqual(o.spend, 1700);
+  assert.ok(o.cac > 0 && o.roas > 0);
+  // The «التسويق» role: none of it.
+  const mk = (await call('/api/admin/login', { method: 'POST', body: { username: 'mona', password: 'mona-long-password' } })).json.token;
+  const m = await call(`/api/admin/marketing/links?from=${day}&to=${day}`, { token: mk });
+  assert.ok(!('spend' in m.json) && !m.json.partners.some((p) => 'paid' in p || 'cac' in p), 'no spend for the role');
+  const mo = (await call(`/api/admin/marketing?from=${day}&to=${day}`, { token: mk })).json.totals;
+  assert.ok(!('spend' in mo) && !('cac' in mo) && !('roas' in mo));
+});

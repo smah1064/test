@@ -163,7 +163,8 @@ window.AdminMarketing = (() => {
     const dir = cur > before ? 'up' : cur < before ? 'down' : 'same';
     if (dir === 'same') return first ? `<i class="st-same">${esc(t('st.same.' + st.period))}</i>` : '';
     const arrow = dir === 'up' ? '↑' : '↓';
-    const cls = dir === 'up' ? 'st-good' : 'st-bad';
+    // (A new customer costing less is good news.)
+    const cls = (dir === 'up') !== (key === 'cac') ? 'st-good' : 'st-bad';
     const vs = first ? ` ${t('st.vs.' + st.period)}` : '';
     if (key === 'bought') return `<i class="${cls}">${esc(`${arrow} ${t('mkt.points', { n: num(Math.round(Math.abs(cur - before) * 10) / 10) })}${vs}`)}</i>`;
     if (!before) return `<i class="${cls}">${esc(`${arrow} ${t('st.before', { n: key === 'sales' || key === 'avgOrder' ? money(before) : num(before) })}`)}</i>`;
@@ -181,7 +182,15 @@ window.AdminMarketing = (() => {
       ${tile('sales', esc(money(T.sales)), t('mkt.tile.sales'), moveText('sales', false), 'money')}
       ${tile('avgOrder', esc(money(T.avgOrder)), t('mkt.tile.avgOrder'), moveText('avgOrder', false), 'money')}
       ${tile('newCustomers', esc(num(T.newCustomers)), t('mkt.tile.newCustomers'), moveText('newCustomers', false))}
+      ${'spend' in T ? spendTiles(T) : ''}
     </div>`;
+  }
+  /** The cost of a new customer and the return on ads (stage 3; Management only: the server sends them to it alone). */
+  function spendTiles(T) {
+    const cac = T.cac == null ? '—' : money(T.cac);
+    const roas = T.roas == null ? '—' : t('mkt.s.times', { n: num(T.roas) });
+    return `${tile('cac', esc(cac), t('mkt.s.cac'), T.cac == null ? note(t('mkt.s.noSpend')) : `${moveText('cac', false)}${note(t('mkt.s.cacNote', { s: money(T.spend), n: num(T.newCustomers) }))}`, 'money')}
+      ${tile('roas', esc(roas), t('mkt.s.roas'), T.roas == null ? '' : note(t('mkt.s.roasNote', { n: num(T.roas) })), 'money')}`;
   }
   const box = (key, title, sub, body) => `<div class="st-box" data-mk-box="${key}"><h3>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</h3>${body}</div>`;
   const li = (a, b, cls = '') => `<div class="st-li"><span>${a}</span><b class="${cls}">${b}</b></div>`;
@@ -313,13 +322,15 @@ window.AdminMarketing = (() => {
   function partnersBox() {
     const L = st.links;
     const list = (L.partners || []).filter((p) => p.active !== false);
-    const cols = ['name', 'link', 'visits', 'orders', 'sales', 'newCustomers'];
+    const money2 = (v) => (v == null ? '—' : money(v));
+    const paidCols = Boolean(L.spend);
+    const cols = ['name', 'link', 'visits', 'orders', 'sales', 'newCustomers', ...(paidCols ? ['paid', 'cac'] : [])];
     const linkCell = (p) => `<code dir="ltr">${esc(p.url.replace(/^https?:\/\//, ''))}</code>${p.couponCode ? `<br><code dir="ltr">${esc(p.couponCode)}</code>` : ''}`;
     const nameCell = (p) => `<b>${line(p.name)}</b>${p.handle ? `<br><small class="muted" dir="ltr">@${esc(p.handle)}</small>` : ''}`;
     let body;
     if (!list.length) body = none('mkt.none.partners');
-    else if (phone()) body = `<div class="st-cards flat">${list.map((p) => `<div class="st-card" data-mk-partner="${esc(p.code)}"><span class="st-card-h"><span>${nameCell(p)}</span><span>${linkCell(p)}</span></span><span class="st-card-g">${['visits', 'orders', 'sales', 'newCustomers'].map((k) => `<span class="st-pair"><small>${esc(t('mkt.p.' + k))}</small><b>${esc(k === 'sales' ? money(p[k]) : num(p[k]))}</b></span>`).join('')}</span></div>`).join('')}</div>`;
-    else body = `<div class="st-tablewrap flat"><table class="st-table mk-table"><thead><tr>${cols.map((c) => `<th>${esc(t('mkt.p.' + c))}</th>`).join('')}</tr></thead><tbody>${list.map((p) => `<tr data-mk-partner="${esc(p.code)}"><td>${nameCell(p)}</td><td>${linkCell(p)}</td><td>${esc(num(p.visits))}</td><td>${esc(num(p.orders))}</td><td>${esc(money(p.sales))}</td><td>${esc(num(p.newCustomers))}</td></tr>`).join('')}</tbody></table></div>`;
+    else if (phone()) body = `<div class="st-cards flat">${list.map((p) => `<div class="st-card" data-mk-partner="${esc(p.code)}"><span class="st-card-h"><span>${nameCell(p)}</span><span>${linkCell(p)}</span></span><span class="st-card-g">${['visits', 'orders', 'sales', 'newCustomers', ...(paidCols ? ['paid', 'cac'] : [])].map((k) => `<span class="st-pair"><small>${esc(t('mkt.p.' + k))}</small><b>${esc(k === 'sales' ? money(p[k]) : k === 'paid' || k === 'cac' ? money2(p[k]) : num(p[k]))}</b></span>`).join('')}</span></div>`).join('')}</div>`;
+    else body = `<div class="st-tablewrap flat"><table class="st-table mk-table"><thead><tr>${cols.map((c) => `<th>${esc(t('mkt.p.' + c))}</th>`).join('')}</tr></thead><tbody>${list.map((p) => `<tr data-mk-partner="${esc(p.code)}"><td>${nameCell(p)}</td><td>${linkCell(p)}</td><td>${esc(num(p.visits))}</td><td>${esc(num(p.orders))}</td><td>${esc(money(p.sales))}</td><td>${esc(num(p.newCustomers))}</td>${paidCols ? `<td>${esc(money2(p.paid))}</td><td>${esc(money2(p.cac))}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
     const f = st.partnerForm;
     const form = f ? `<form class="mk-form mk-pform" data-mk-pform>
         <label for="mk-p-name">${esc(t('mkt.p.formName'))}</label><input id="mk-p-name" name="name" maxlength="60" required value="${esc(f.name || '')}">
@@ -356,9 +367,34 @@ window.AdminMarketing = (() => {
     if (phone()) return `<h3 class="st-h">${esc(t('mkt.cp.title'))}</h3><div class="st-cards" data-mk-part="campaigns">${list.map((c) => `<div class="st-card"><span class="st-card-h"><b>${line(c.campaign)}</b><small class="muted">${esc(where(c))}</small></span><span class="st-card-g">${['visits', 'orders', 'sales', 'newCustomers'].map((k) => `<span class="st-pair"><small>${esc(t('mkt.cp.' + k))}</small><b>${esc(k === 'sales' ? money(c[k]) : num(c[k] || 0))}</b></span>`).join('')}</span></div>`).join('')}</div>`;
     return `<h3 class="st-h">${esc(t('mkt.cp.title'))}</h3><div class="st-tablewrap" data-mk-part="campaigns"><table class="st-table mk-table"><thead><tr>${cols.map((c) => `<th>${esc(t('mkt.cp.' + c))}</th>`).join('')}</tr></thead><tbody>${list.map((c) => `<tr><td>${line(c.campaign)}</td><td>${esc(where(c))}</td><td>${esc(num(c.visits))}</td><td>${esc(num(c.orders))}</td><td>${esc(money(c.sales))}</td><td>${esc(num(c.newCustomers || 0))}</td></tr>`).join('')}</tbody></table></div>`;
   }
+  /** Spend, the cost of a new customer, the return; each channel we spent on (Management only: picture m5). */
+  function spendPart() {
+    const s = st.links.spend;
+    if (!s) return '';
+    const tiles = `<div class="st-tiles">
+      ${tile('spend', esc(money(s.total)), t('mkt.s.spend'), note(t('mkt.s.fromExpenses')), 'money')}
+      ${tile('cac', esc(s.cac == null ? '—' : money(s.cac)), t('mkt.s.cac'), '', 'money')}
+      ${tile('roas', esc(s.roas == null ? '—' : t('mkt.s.times', { n: num(s.roas) })), t('mkt.s.roas'), note(t('mkt.s.roasAll')), 'money')}
+      ${tile('paidSales', esc(money(s.paidSales)), t('mkt.s.paidSales'), '', 'money')}
+    </div>${s.unassigned ? `<p class="na-note small" data-mk-unassigned>${esc(t('mkt.s.unassigned', { v: money(s.unassigned) }))}</p>` : ''}`;
+    const cols = ['channel', 'spend', 'newCustomers', 'cac', 'sales', 'roas'];
+    const weak = (c) => (c.roas != null && c.roas < 2 ? ` <em class="st-tag t-amber">${esc(t('mkt.s.weak'))}</em>` : '');
+    const cell = (c, k) => (k === 'channel' ? `<b>${esc(t('mkt.exp.ch.' + c.channel))}</b>` : k === 'newCustomers' ? esc(num(c[k])) : k === 'roas' ? `${esc(c.roas == null ? '—' : t('mkt.s.times', { n: num(c.roas) }))}${weak(c)}` : esc(c[k] == null ? '—' : money(c[k])));
+    let table;
+    if (!s.channels.length) table = `<div class="st-box">${none('mkt.none.spend')}</div>`;
+    else if (phone()) table = `<div class="st-cards" data-mk-part="spend">${s.channels.map((c) => `<div class="st-card"><span class="st-card-h">${cell(c, 'channel')}<span>${cell(c, 'roas')}</span></span><span class="st-card-g">${['spend', 'newCustomers', 'cac', 'sales'].map((k) => `<span class="st-pair"><small>${esc(t('mkt.s.col.' + k))}</small><b>${cell(c, k)}</b></span>`).join('')}</span></div>`).join('')}</div>`;
+    else table = `<div class="st-tablewrap" data-mk-part="spend"><table class="st-table mk-table"><thead><tr>${cols.map((c) => `<th>${esc(t('mkt.s.col.' + c))}</th>`).join('')}</tr></thead><tbody>${s.channels.map((c) => `<tr data-mk-spend="${c.channel}">${cols.map((k) => `<td>${cell(c, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return `${tiles}<h3 class="st-h">${esc(t('mkt.s.perChannel'))}</h3>${table}`;
+  }
+  /** Where the spend is typed: Finance's expense form, «إعلانات» with its two fields (picture m5). */
+  function expenseBox() {
+    if (!st.links.spend) return '';
+    const row = (a, b) => li(esc(a), esc(b));
+    return box('expense', t('mkt.s.boxTitle'), t('mkt.s.boxSub'), `${row(t('mkt.s.boxType'), t('acc.cat.marketing'))}${row(t('mkt.exp.channel'), AD_CHANNELS.map((c) => t('mkt.exp.ch.' + c)).join(SEP()))}${row(t('mkt.exp.campaign'), t('mkt.s.boxCampaign'))}<p class="small muted">${esc(t('mkt.s.boxNote'))}</p>${H && H.go ? `<button type="button" class="btn btn-sm" data-mk-goexp>${esc(t('mkt.s.boxGo'))}</button>` : ''}`);
+  }
   function campaignsTab() {
     if (!st.links) return `<p class="na-loading">${esc(t('st.loading'))}</p>`;
-    return `${partnersBox()}<div class="st-two mk-even mk-gap">${makerBox()}</div>${campaignsTable()}`;
+    return `${spendPart()}${partnersBox()}<div class="st-two mk-even mk-gap">${makerBox()}${expenseBox()}</div>${campaignsTable()}`;
   }
   async function makeLink(form) {
     const F = st.form;
@@ -495,6 +531,7 @@ window.AdminMarketing = (() => {
       if (e.target.closest('[data-mk-excel]')) download();
       const place = e.target.closest('[data-mk-place]');
       if (place) { st.form.place = place.dataset.mkPlace; render(); return; }
+      if (e.target.closest('[data-mk-goexp]') && H.go) { await H.go({ tab: 'accounts' }); return; }
       if (e.target.closest('[data-mk-pnew]')) { st.partnerForm = {}; render(); const f = $('mk-p-name'); if (f) f.focus(); return; }
       if (e.target.closest('[data-mk-pcancel]')) { st.partnerForm = null; render(); return; }
       const copy = e.target.closest('[data-mk-copy]');
@@ -552,6 +589,57 @@ window.AdminMarketing = (() => {
     if (el) el.innerHTML = '';
   }
 
+  // ---------- Finance's expense form: an advertising expense's channel and campaign (stage 3, picture m5) ----------
+  // Shown under «النوع» only for «إعلانات»; sent with the expense (admin-accounts.js asks expenseFields()). «الحملات
+  // والمؤثرين» reads them back (decision 3: typed once).
+  const AD_CHANNELS = ['instagram', 'facebook', 'tiktok', 'google', 'influencer', 'print', 'other'];
+  let adNames = false;
+  function drawExpenseFields() {
+    const box = $('exp-ad-ch');
+    if (!box || !window.POD) return;
+    const was = (box.querySelector('input:checked') || {}).value || '';
+    box.innerHTML = AD_CHANNELS.map((c) => `<label class="mk-exp-chip"><input type="radio" name="exp-ad-ch" value="${c}"${was === c ? ' checked' : ''}><span>${esc(t('mkt.exp.ch.' + c))}</span></label>`).join('');
+    const legend = document.querySelector('#exp-ad legend');
+    if (legend) legend.textContent = t('mkt.exp.channel');
+    const lab = document.querySelector('label[for="exp-ad-camp"] span');
+    if (lab) lab.textContent = t('mkt.exp.campaign');
+  }
+  function followCategory() {
+    const cat = $('exp-cat');
+    const wrap = $('exp-ad');
+    if (!cat || !wrap) return;
+    wrap.hidden = cat.value !== 'marketing';
+    // (Suggestions: the campaigns and influencers made in «الحملات والمؤثرين», for those who may see them.)
+    if (!wrap.hidden && !adNames && H && H.can && H.can('marketing.view')) {
+      adNames = true;
+      H.api('/api/admin/marketing/links').then((r) => {
+        const list = $('exp-ad-names');
+        if (list) list.innerHTML = (r.campaignNames || []).map((n) => `<option value="${esc(n)}"></option>`).join('');
+      }).catch(() => { adNames = false; });
+    }
+  }
+  /** What admin-accounts.js sends with an expense: { channel, campaign } for «إعلانات», else nothing. */
+  function expenseFields() {
+    const cat = $('exp-cat');
+    if (!cat || cat.value !== 'marketing') return {};
+    const ch = document.querySelector('#exp-ad-ch input:checked');
+    const camp = ($('exp-ad-camp') || {}).value || '';
+    return { ...(ch ? { channel: ch.value } : {}), ...(camp.trim() ? { campaign: camp.trim() } : {}) };
+  }
+  function setupExpense() {
+    const cat = $('exp-cat');
+    const form = $('acc-exp-form');
+    if (!cat || !form || form.dataset.mkReady) return;
+    form.dataset.mkReady = '1';
+    drawExpenseFields();
+    cat.addEventListener('change', followCategory);
+    // (A fresh form after saving keeps the type: shown again for «إعلانات».)
+    form.addEventListener('reset', () => setTimeout(followCategory, 0));
+    new MutationObserver(followCategory).observe(cat, { childList: true });
+    document.addEventListener('pod:langchange', drawExpenseFields);
+    followCategory();
+  }
+
   // ---------- Until admin.js is wired: the tab looks after itself ----------
   // (The menu's «التسويق» button sets #dash's data-screen through admin.js's showTab; this section is shown and drawn
   // then. admin.js's own hooks, once wired, do the same; both together do no harm.)
@@ -591,9 +679,9 @@ window.AdminMarketing = (() => {
     follow();
     document.addEventListener('pod:langchange', () => { if (!wired && !el.hidden) render(); });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', selfWire);
-  else selfWire();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { selfWire(); setupExpense(); });
+  else { selfWire(); setupExpense(); }
 
-  return { init, show, onLang, reset, helpers };
+  return { init, show, onLang, reset, helpers, expenseFields };
 })();
 if (typeof module !== 'undefined') module.exports = window.AdminMarketing;

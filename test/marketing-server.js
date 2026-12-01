@@ -75,6 +75,17 @@ function wrap(inner, dataDir) {
     };
     next();
   });
+  // (Stage 3, src/app.js POST /api/admin/expenses: an expense of type «إعلانات» keeps its channel and campaign:
+  // `Object.assign(expense, marketing.adFields(req.body, expense.category))` before it is saved.)
+  outer.post('/api/admin/expenses', express.json(), (req, res, next) => {
+    const extra = mk.adFields(req.body, req.body && req.body.category);
+    const send = res.json.bind(res);
+    res.json = (body) => {
+      if (body && body.id && res.statusCode === 201 && Object.keys(extra).length) store.mutate((db) => { const e = (db.expenses || []).find((x) => x.id === body.id); if (e) Object.assign(e, extra); });
+      return send(body && body.id ? { ...body, ...extra } : body);
+    };
+    next();
+  });
   // (src/app.js sendPage: the page policy with the tools that are on.)
   outer.use((req, res, next) => {
     const set = res.set.bind(res);
