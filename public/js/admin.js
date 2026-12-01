@@ -1479,6 +1479,9 @@
     const sz = big ? 'btn-lg' : 'btn-sm';
     if (!can('production')) return '';
     if (item.house.state === 'back') return `<button class="btn ${sz} btn-primary" data-item="${item.id}" data-status="printed">${esc(t('house.checkedOk'))}</button><button class="btn ${sz}" data-item="${item.id}" data-status="queued" data-redo="1">${esc(t('house.redo'))}</button>`;
+    // (While its sample isn't fine yet the server refuses «استلمناها»: greyed out with the reason, as on «عند المطابع والورش».)
+    const h = item.house;
+    if (h && h.needsSample && !(h.sample && h.sample.ok)) return `<button class="btn ${sz}" data-house-back="${item.id}" disabled title="${esc(t('house.sampleFirst'))}">${esc(t('house.cameBack'))}</button> <span class="muted small">${esc(t('house.sampleFirst'))}</span> <button type="button" class="tl-linkish" data-go-tab="housejobs">${esc(t('house.track'))}</button>`;
     return `<button class="btn ${sz} btn-primary" data-house-back="${item.id}">${esc(t('house.cameBack'))}</button>`;
   }
   /** "Classic T-Shirt is finished. Put it on Shelf 7. Order POD-1007 is complete: 3 of 3, pack it." */

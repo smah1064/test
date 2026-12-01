@@ -104,7 +104,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     await away.click();
     const ok = page.locator(`[data-item="${big.items[1].id}"][data-status="printed"]`);
     await ok.waitFor();
-    assert.match(await ok.textContent(), /Checked: finished/);
+    assert.match(await ok.textContent(), /Fine ✓/);
     assert.strictEqual(await page.locator(`[data-item="${big.items[1].id}"][data-redo]`).count(), 1, 'and "Problem: redo it"');
     await ok.click();
     await page.waitForFunction(() => /Order \d+ is complete: 2 of 2, pack it/.test((document.getElementById('toast-root') || {}).textContent || ''), null, { timeout: 10000 });
