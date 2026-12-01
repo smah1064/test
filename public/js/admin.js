@@ -2190,6 +2190,11 @@
       toast(err.message, 'error');
     }
   });
+  /** The item's product codes on its job card (#140), as on «عند المطابع والورش»: one, or each line's. */
+  function jobSkus(item) {
+    const list = [...new Set(item.skuLines ? item.skuLines.map((l) => l.sku) : item.sku ? [item.sku] : [])].filter(Boolean);
+    return list.length ? `<p class="na-job-sku" data-job-sku><span class="muted">${esc(t('hj.d.sku'))}:</span> ${list.map((c) => `<bdi class="na-sku" dir="ltr">${esc(c)}</bdi>`).join(' ')}</p>` : '';
+  }
   function jobPanelHtml(id) {
     const item = itemById(id);
     if (!item || IN_REVIEW.has(item.status) || item.status === 'printed' || item.status === 'shipped') return '';
@@ -2214,7 +2219,7 @@
         ${houseLine(item)}${sampleNote(item)}
       </header>
       <div class="na-panel-body">
-        <section class="na-card na-job-top${shots.length === 1 ? ' one' : ''}">${pics}<div class="na-job-spec"><h3>${esc(t('job.spec'))}</h3>${spec(item, true)}</div></section>
+        <section class="na-card na-job-top${shots.length === 1 ? ' one' : ''}">${pics}<div class="na-job-spec"><h3>${esc(t('job.spec'))}</h3>${spec(item, true)}${jobSkus(item)}</div></section>
         ${importInfo(item) ? `<section class="na-card">${importInfo(item)}</section>` : ''}
         ${files.trim() ? `<section class="na-card na-job-files">${files}</section>` : ''}
         ${!item.plan && (sent || sendOpen.has(item.id)) ? `<section class="na-card na-job-send">${sent}${sendPanel(item)}</section>` : ''}

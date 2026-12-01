@@ -838,15 +838,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const product = getProduct(item.productId);
     if (!product) return {};
     const id = (v) => (v && typeof v === 'object' ? v.id : v) || null;
-    const one = skus.codeOf(store.db, product, id(item.color), id(item.size));
-    const lines = Array.isArray(item.quantities) && item.quantities.length ? item.quantities.map((l) => ({ sku: skus.codeOf(store.db, product, id(l.color) || id(item.color), id(l.size) || id(item.size)), qty: l.qty })) : null;
+    // (The code the item was given when ordered first: it never changes afterwards, #137.)
+    const one = item.sku || skus.codeOf(store.db, product, id(item.color), id(item.size));
+    const lines = Array.isArray(item.quantities) && item.quantities.length ? item.quantities.map((l) => ({ sku: l.sku || skus.codeOf(store.db, product, id(l.color) || id(item.color), id(l.size) || id(item.size)), qty: l.qty })) : null;
     return { ...(one ? { sku: one } : {}), ...(lines && new Set(lines.map((l) => l.sku)).size > 1 ? { skuLines: lines } : {}) };
   };
   /** A plan's part (some of the item's lines): those lines' codes only, as itemSkus gives them. */
   const partSkus = (item, lines) => {
     const product = getProduct(item.productId);
     const id = (v) => (v && typeof v === 'object' ? v.id : v) || null;
-    const codes = product ? lines.map((l) => ({ sku: skus.codeOf(store.db, product, id(l.color) || id(item.color), id(l.size) || id(item.size)), qty: l.qty })).filter((l) => l.sku) : [];
+    const codes = product ? lines.map((l) => ({ sku: l.sku || skus.codeOf(store.db, product, id(l.color) || id(item.color), id(l.size) || id(item.size)), qty: l.qty })).filter((l) => l.sku) : [];
     if (!codes.length) return {};
     return new Set(codes.map((l) => l.sku)).size > 1 ? { sku: codes[0].sku, skuLines: codes } : { sku: codes[0].sku };
   };
@@ -4955,6 +4956,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Keep what each item cost to make today (when the costs are filled in), for the accounts.
     const costs = store.db.costs || {};
     for (const it of items) if (costs[it.productId]) it.costAtOrder = accounting.itemCostFrom(costs, it);
+    // Each item keeps its product code(s) as given today (#137): the order, its job cards and the messages already sent
+    // never change when the product changes later.
+    for (const it of items) {
+      const p = getProduct(it.productId);
+      const idOf = (v) => (v && typeof v === 'object' ? v.id : v) || null;
+      const one = p && skus.codeOf(store.db, p, idOf(it.color), idOf(it.size));
+      if (one) it.sku = one;
+      if (p && Array.isArray(it.quantities)) for (const l of it.quantities) { const c = skus.codeOf(store.db, p, idOf(l.color) || idOf(it.color), idOf(l.size) || idOf(it.size)); if (c) l.sku = c; }
+    }
     const subtotal = round2(items.reduce((sum, i) => sum + i.price, 0));
     // A coupon code typed at checkout (checked again under the lock below, where uses are counted).
     const code = coupons.normCode(body.couponCode);
