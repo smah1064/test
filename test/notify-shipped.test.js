@@ -36,7 +36,7 @@ const order = (over = {}) => ({
   id: '3f1d2c4b-0000-4000-8000-000000000001', number: 'POD-1001', createdAt: '2026-11-20T10:00:00Z', lang: 'en',
   customer: { name: 'Mona', phone: '01012345678', email: 'mona@example.test', governorate: 'cairo', city: 'Nasr City', address: '1 St' },
   items: [item(), item({ id: 'i2', productName: { en: 'Mug', ar: 'مج' }, copies: 3, price: 600 })],
-  subtotal: 1050, shipping: 60, total: 1110, payment: { method: 'cod', status: 'pending' },
+  subtotal: 1050, shipping: 60, total: 1110, payment: { method: 'instapay', status: 'awaiting', amount: 1110 },
   shipment: { courier: 'Bosta', trackingNumber: 'BST-778899', trackingUrl: 'https://bosta.co/tracking-shipment/?track_num=BST-778899', eta: '2026-11-26', shippedAt: '2026-11-23T09:00:00Z', deliveredAt: null },
   ...over,
 });
@@ -63,7 +63,9 @@ test('sends the shipped email with the courier, tracking and links', async () =>
     assert.match(part, /2026/);
   }
   assert.match(body.htmlContent, /dir="ltr"/);
-  assert.match(body.textContent, /Cash on delivery/);
+  // (Paid in advance, the only way since 1 Dec 2026: never cash on delivery.)
+  assert.match(body.textContent, /Payment in advance/);
+  assert.doesNotMatch(body.textContent, /Cash on delivery|have the amount ready/i);
 });
 
 test('SITE_URL wins over the passed siteUrl, and works without a shipment', async () => {

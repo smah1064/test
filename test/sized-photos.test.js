@@ -66,17 +66,17 @@ test('the home page: sized photos with srcset, 8 products first, the four points
   assert.match(html, /srcset="\$\{\[320, 480, 800, 1200\]/);
   assert.match(html, /const FIRST = 8;/);
   assert.match(html, /data-show-all/);
-  const trust = html.indexOf('class="hm-trust"');
+  const trust = html.indexOf('class="hm-trust hm-trust-prepay"');
   assert.ok(trust > html.indexOf('class="hm-hero"') && trust < html.indexOf('id="hm-tiles"'), 'between the banner and the tiles');
   const strings = {};
   require('vm').runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/i18n.js'), 'utf8'), { window: strings });
-  for (const k of ['hm.trustLabel', 'hm.trust.deliveryT', 'hm.trust.proofT', 'hm.trust.oneT', 'hm.trust.payT', 'hm.trust.payS', 'home.showAll', 'home.showing']) {
+  for (const k of ['hm.trustLabel', 'hm.trust2.deliveryT', 'hm.trust2.proofT', 'hm.trust2.guarT', 'hm.trust2.payT', 'hm.trust2.payS', 'home.showAll', 'home.showing']) {
     const pair = strings.POD_STRINGS[k];
     assert.ok(pair && pair[0] && pair[1], k);
     assert.doesNotMatch(pair[1], /محل/, k);
   }
-  // No payment method is promised (cash on delivery now, payment in advance from launch).
-  assert.doesNotMatch(strings.POD_STRINGS['hm.trust.payS'].join(' '), /cash|استلام|مقدم/i);
+  // Paying in advance (the only way since 1 Dec 2026), by the ways the shop offers; never cash on delivery.
+  assert.doesNotMatch(strings.POD_STRINGS['hm.trust2.payS'].join(' '), /cash on delivery|استلام|card|كارت/i);
 });
 
 test('small text on the home cards is readable, and the price note shows on phones (UX item F)', () => {
