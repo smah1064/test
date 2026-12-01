@@ -6013,7 +6013,7 @@
     const sum = $('buy-sum');
     if (sum) {
       const copies = packs() && !(p.merge && st.mergeList) ? copiesIn(qtyLines()) : null;
-      const pieces = p.merge && st.mergeList ? t('buy.names', { n: POD.num(mergeCount()) }) : copies != null ? POD.plural(packWordHere(), copies) : plural('qty.unitPieces', qtyTotal());
+      const pieces = p.merge && st.mergeList ? POD.plural('buy.names', mergeCount()) : copies != null ? POD.plural(packWordHere(), copies) : plural('qty.unitPieces', qtyTotal());
       sum.classList.toggle('ask', askSize);
       sum.hidden = p.kind === 'book';
       // (Packs: the pack is the size, "100 cards"; the count only when more than one pack is ordered.)
@@ -6769,7 +6769,7 @@
     const label = (i) => String(L.rows[i][0] || '').slice(0, 40) || t('merge.emptyValue');
     body.innerHTML = `
       <div class="merge-sum">
-        <span><strong>${esc(t(few(L.rows.length) ? 'merge.countFew' : 'merge.count', { n: POD.num(L.rows.length) }))}</strong>${esc(POD.sep ? POD.sep() : ' · ')}${esc(L.fileName || '')}</span>
+        <span><strong>${esc(POD.plural('merge.count', L.rows.length))}</strong>${esc(POD.sep ? POD.sep() : ' · ')}${esc(L.fileName || '')}</span>
         <button class="btn btn-sm" data-merge="remove">${esc(t('merge.remove'))}</button>
       </div>
       ${L.truncated ? `<p class="small merge-warn">${esc(t('merge.truncated', { n: POD.num(L.total), max: POD.num(L.rows.length) }))}</p>` : ''}

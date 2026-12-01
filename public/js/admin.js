@@ -406,6 +406,8 @@
     $('na-name').textContent = access ? name || roleWords : '';
     // (The emergency login's name already says it is Management's: said once.)
     $('na-role').textContent = access && name && !access.emergency ? roleWords : '';
+    // (Cut with «…» when long, #116: the whole name and role on hover.)
+    $('na-name').title = [$('na-name').textContent, $('na-role').textContent].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ', ');
     $('na-avatar').textContent = access ? Array.from(name || roleWords || ' ')[0] : '';
     // The logo in the page's language.
     const logo = `/img/logo-${POD.lang === 'en' ? 'en' : 'ar'}-header.svg`;

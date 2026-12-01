@@ -238,3 +238,7 @@ body.na #tab-materials .na-list > .na-row:nth-child(even of .na-row):not(.is-ope
   body.na #acc-exp-list > tbody > tr > td:only-child { grid-column: 1 / -1; grid-row: 1; }
   body.na #acc-exp-list > tbody > tr:nth-child(even) { background-color: #f5f6f8; }
 }
+/* #116: a long name (or «Management (emergency login)») stays inside the side menu, cut with «…», the whole name on hover. */
+.na-me > span:not(.na-avatar) { min-width: 0; flex: 1 1 auto; }
+.na-me small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.na-me-menu > summary { max-width: 100%; }

@@ -538,6 +538,7 @@ window.POD_STRINGS = {
   'merge.loaded.few': ['{n} names loaded', 'اتحمّل {n} أسماء'],
   'merge.count': ['{n} copies', '{n} نسخة'],
   'merge.countFew': ['{n} copies', '{n} نسخ'],
+  'merge.count.one': ['1 copy', 'نسخة واحدة'], 'merge.count.two': ['2 copies', 'نسختين'], 'merge.count.few': ['{n} copies', '{n} نسخ'], 'merge.count.many': ['{n} copies', '{n} نسخة'],
   'merge.remove': ['Remove list', 'شيل القائمة'],
   'merge.truncated': ['Your file has {n} rows; the first {max} are used. Split bigger lists into more orders.', 'الملف فيه {n} صف؛ هنستخدم أول {max}. قسّم القوائم الأكبر على أكتر من طلب.'],
   'merge.insert': ['Insert a field', 'ضيف حقل'],
@@ -1013,6 +1014,8 @@ window.POD_STRINGS = {
   'buy.sizes': ['several sizes', 'كذا مقاس'],
   'buy.pickSize': ['choose a size', 'اختار المقاس'],
   'buy.names': ['{n} names', '{n} اسم'],
+  // (#112: counted, as the cart does: «اسم واحد»، «اسمين»، «٥ أسماء»، «١١ اسم»; "1 name".)
+  'buy.names.one': ['1 name', 'اسم واحد'], 'buy.names.two': ['2 names', 'اسمين'], 'buy.names.few': ['{n} names', '{n} أسماء'], 'buy.names.many': ['{n} names', '{n} اسم'],
   'ed.saved': ['Saved', 'اتحفظ'],
   'el.done': ['Done', 'تم'],
   'check.nothing': ['Nothing to check yet', 'لسه مفيش حاجة تتفحص'],
