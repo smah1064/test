@@ -100,7 +100,7 @@ function cleanHouse(input) {
 const T = {
   en: {
     dir: 'ltr', hello: (n) => `Hello ${n},`, intro: 'Please print the following job for ebda3:',
-    cm: 'cm', order: 'Order', product: 'Product', colour: 'Colour / size', method: 'Print method', sides: 'Print areas', qty: 'Quantity',
+    cm: 'cm', order: 'Order', product: 'Product', sku: 'Code', colour: 'Colour / size', method: 'Print method', sides: 'Print areas', qty: 'Quantity',
     threads: 'Thread colours, in sewing order', next: ' → ', options: 'Options',
     mirror: 'Mirrored print', mirrored: 'YES: the file named "mirrored" is already mirrored, print it as it is (do not mirror again)',
     placement: (v) => `moved ${v} from the standard position, see the preview PDF`,
@@ -114,7 +114,7 @@ const T = {
   },
   ar: {
     dir: 'rtl', hello: (n) => `أهلًا ${n}،`, intro: 'من فضلك اطبعوا الشغل ده لـ إبداع:',
-    cm: 'سم', order: 'الطلب', product: 'المنتج', colour: 'اللون / المقاس', method: 'طريقة الطباعة', sides: 'أماكن الطباعة', qty: 'الكمية',
+    cm: 'سم', order: 'الطلب', product: 'المنتج', sku: 'الكود', colour: 'اللون / المقاس', method: 'طريقة الطباعة', sides: 'أماكن الطباعة', qty: 'الكمية',
     threads: 'ألوان الخيط بترتيب التطريز', next: ' ← ', options: 'الاختيارات',
     mirror: 'طباعة معكوسة', mirrored: 'أيوه: الملف اللي اسمه «mirrored» معكوس جاهز، اطبعوه زي ما هو (من غير عكس تاني)',
     placement: (v) => `متحرك ${v} عن المكان القياسي، شوف ملف المعاينة`,
@@ -329,6 +329,8 @@ function jobLines(order, item, design, lang) {
   return [
     [t.order, `${order.number} (${digits(item.position, lang)}/${digits(order.items.length, lang)})`],
     [t.product, pick(item.productName, lang)],
+    // Its product code (#136): one, or each line's when its colours or sizes differ.
+    [t.sku, item.skuLines ? [...new Set(item.skuLines.map((l) => l.sku))].join(lang === 'ar' ? '، ' : ', ') : item.sku || ''],
     // Several colours / sizes: every line with its count (S×2, 2XL×1), not the design's first size. In
     // Arabic the comma is already inside each line (أبيض، M ×٣٠), so the lines are kept apart with "؛".
     [t.colour, Array.isArray(item.quantities) && item.quantities.length

@@ -45,6 +45,7 @@ const { FIELDS, langOf, format } = i18n;
 const roles = require('./roles');
 const { PROTECTED } = require('./owners');
 const plans = require('./plans');
+const skus = require('./sku');
 const stats = require('./stats');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
@@ -825,8 +826,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     return mergeNamesCache.get(key);
   };
+  /** An item's product codes (#136): the item's own, and each size and colour line's. */
+  const itemSkus = (item) => {
+    const product = getProduct(item.productId);
+    if (!product) return {};
+    const id = (v) => (v && typeof v === 'object' ? v.id : v) || null;
+    const one = skus.codeOf(store.db, product, id(item.color), id(item.size));
+    const lines = Array.isArray(item.quantities) && item.quantities.length ? item.quantities.map((l) => ({ sku: skus.codeOf(store.db, product, id(l.color) || id(item.color), id(l.size) || id(item.size)), qty: l.qty })) : null;
+    return { ...(one ? { sku: one } : {}), ...(lines && new Set(lines.map((l) => l.sku)).size > 1 ? { skuLines: lines } : {}) };
+  };
   const adminItem = (order, item, index) => {
-    const base = { ...adminItemBase(order, item, index), ...printHints(item, store) };
+    const base = { ...adminItemBase(order, item, index), ...printHints(item, store), ...itemSkus(item) };
     const names = item.merge && item.status !== 'shipped' && !(item.plan && plans.allDone(item.plan)) ? mergeNames(item) : null;
     return names ? { ...base, mergeNames: names } : base;
   };
@@ -909,6 +919,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       libraryCatalogChanged();
     }
     accounting.applyPricing(PRODUCTS, store.db.pricing);
+    // Product codes (#136): a number for every product, colour and size not numbered yet, kept for good.
+    if (skus.needs(store.db, PRODUCTS)) store.mutate((db) => skus.ensure(db, PRODUCTS));
   };
   syncCatalog();
   app.disable('x-powered-by');
@@ -6564,6 +6576,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           jobs.push({
             itemId: item.id, orderId: order.id, orderNumber: order.number, customer: (view.customer || {}).name || '',
             productName: item.productName, color: item.color || null, size: item.size || null,
+            // (Its product code, #136.)
+            ...(view.sku ? { sku: view.sku } : {}), ...(view.skuLines ? { skuLines: view.skuLines } : {}),
             quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : view.quantities || null,
             pieces: lines ? lines.reduce((n, l) => n + l.qty, 0) : copiesOf(item), preview: (view.sides[0] || {}).previewUrl || null, status: item.status,
             // (Packs: «٣ باكوهات (٣٠٠ نسخة)», the same words as the work plan's, #118.)
@@ -7393,7 +7407,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const pr = (store.db.pricing || {})[p.id] || {};
     // The built-in prices, so the screen can show what "back to the original" gives.
     const d = accounting.defaultsFor(p.id);
-    return { ...row, ...(lanternPack.hasPack(p.id) ? { workshopPack: true } : {}), pricesChanged: Boolean(Object.keys(pr).length), original: { ...row.original, ...(d ? { prices: { basePrice: d.basePrice, extraSidePrice: d.extraSidePrice, sizes: d.sizes } } : {}) } };
+    // (Its product codes, #136: the product's number and each colour's and size's.)
+    return { ...row, ...(lanternPack.hasPack(p.id) ? { workshopPack: true } : {}), sku: skus.numbersOf(store.db, p), pricesChanged: Boolean(Object.keys(pr).length), original: { ...row.original, ...(d ? { prices: { basePrice: d.basePrice, extraSidePrice: d.extraSidePrice, sizes: d.sizes } } : {}) } };
   };
   // Top-level fields of an edit and the keys each one holds (a field sent with its default value clears it).
   // The status carries its pause details (reason, note, return day): sending a status clears the
@@ -9679,7 +9694,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (has('orders.view')) {
       const OF = orderFilters().AdminOrderFilters;
       // (Nothing to look for, "--" or "+20" half typed: no orders, not every order.)
-      const list = OF.parseQuery(q).words.length ? OF.apply(adminOrderRows(), OF.sanitize({ q }), { coupons: has('orders.amounts') }).list : [];
+      let list = OF.parseQuery(q).words.length ? OF.apply(adminOrderRows(), OF.sanitize({ q }), { coupons: has('orders.amounts') }).list : [];
+      // A product code (#136, «1001-02-02», or the start of one): the orders with an item of it too, after the rest.
+      // (A bare «1001» is an order's number first: orders by code only once a colour or size is typed, «1001-02».)
+      const code = skus.readCode(q);
+      if (code && code.includes('-')) {
+        const ids = new Set(store.listOrders().filter((o) => o.items.some((it) => { const x = itemSkus(it); return [x.sku, ...(x.skuLines || []).map((l) => l.sku)].some((c) => c && (c === code || c.startsWith(`${code}-`))); })).map((o) => o.id));
+        const have = new Set(list.map((o) => o.id));
+        list = [...list, ...adminOrderRows().filter((o) => ids.has(o.id) && !have.has(o.id))];
+      }
       out.orderCount = list.length;
       out.orders = list.slice(0, 6).map((o) => shortOrder(o, who, OF));
     }
@@ -9703,9 +9726,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     if (has('catalog.view')) {
       const k = looseName(q);
-      const found = PRODUCTS.filter((p) => p.status !== 'removed' && (String(p.id).toLowerCase().includes(q.toLowerCase()) || [p.name && p.name.en, p.name && p.name.ar].some((n) => n && looseName(n).includes(k))));
+      // (Its product code too, #136: «1001» or «1001-02-02» finds the T-shirt, first.)
+      const code = skus.readCode(q);
+      const byCode = code ? PRODUCTS.filter((p) => p.status !== 'removed' && String((skus.numbersOf(store.db, p) || {}).n) === code.split('-')[0]) : [];
+      const found = [...byCode, ...PRODUCTS.filter((p) => p.status !== 'removed' && !byCode.includes(p) && (String(p.id).toLowerCase().includes(q.toLowerCase()) || [p.name && p.name.en, p.name && p.name.ar].some((n) => n && looseName(n).includes(k))))];
       out.productCount = found.length;
-      out.products = found.slice(0, 5).map((p) => ({ id: p.id, name: p.name, category: p.category, status: p.status || 'live' }));
+      out.products = found.slice(0, 5).map((p) => ({ id: p.id, name: p.name, category: p.category, status: p.status || 'live', ...(skus.numbersOf(store.db, p) ? { sku: String(skus.numbersOf(store.db, p).n) } : {}) }));
     }
     res.json(out);
   });

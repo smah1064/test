@@ -408,7 +408,9 @@ test('Search: orders by number (also in Arabic digits), name, phone and product;
     const c = await search(cat, q);
     assert.deepStrictEqual(sorted(c), ['productCount', 'products', 'q'], q);
     assert.ok(c.products.length <= 5);
-    assert.deepStrictEqual(c.products.find((x) => x.id === 'tote'), { id: 'tote', name: { en: 'Canvas Tote Bag', ar: 'شنطة قماش' }, category: 'accessories', status: 'live' }, q);
+    const tote = c.products.find((x) => x.id === 'tote');
+    assert.match(tote.sku, /^1\d{3}$/, 'its product number (#136)');
+    assert.deepStrictEqual({ ...tote, sku: undefined }, { id: 'tote', name: { en: 'Canvas Tote Bag', ar: 'شنطة قماش' }, category: 'accessories', status: 'live', sku: undefined }, q);
   }
   assert.deepStrictEqual(sorted(await search(cat, digits)), ['productCount', 'products', 'q'], 'no orders for the catalogue');
   // An order's products are searched too (the Orders screen's own search).
