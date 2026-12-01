@@ -53,6 +53,9 @@ test('name-list fields: the second and third go under the first, not on top of i
     assert.strictEqual(six.length, 6);
     for (let i = 1; i < six.length; i++) assert.ok(six[i].top >= six[i - 1].bottom - 1, `${six[i].text} over ${six[i - 1].text}: ${JSON.stringify(six)}`);
     assert.deepStrictEqual(six.map((b) => b.text), ['{Name}', '{Title}', '{Phone}', '{Email}', '{Company}', '{City}'], 'in the order added');
+    // All six the same size (the sixth came out bigger than the five made smaller before it: QA on #115).
+    const sizes = await page.evaluate(() => window.__editor.canvas.getObjects().filter((o) => /\{/.test(o.text || '')).map((o) => o.fontSize * Math.abs(o.scaleY || 1)));
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) < 0.6, JSON.stringify(sizes));
     // Two fields moved on top of each other: the print check says so.
     const warned = await page.evaluate(() => {
       const c = window.__editor.canvas;
@@ -63,6 +66,8 @@ test('name-list fields: the second and third go under the first, not on top of i
       return new Promise((r) => setTimeout(() => r(document.body.innerText), 1200));
     });
     assert.match(warned, /on top of each other and would print as one|فوق بعض وهيتطبعوا متداخلين/);
+    // The names in Arabic quotes on the Arabic page (#135: they were “…”).
+    if (/فوق بعض وهيتطبعوا متداخلين/.test(warned)) assert.match(warned, /«\u2068?\{Name\}\u2069?» و«\u2068?\{/, warned.slice(0, 300));
     assert.deepStrictEqual(errors, []);
   } finally {
     await ctx.close();

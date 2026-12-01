@@ -1558,7 +1558,61 @@
   /** "/order?id=…&k=…" (or /invoice): the key only when there is one. */
   const orderPath = (page, id, key) => `/${page}?id=${encodeURIComponent(id)}${typeof key === 'string' && ORDER_KEY_RE.test(key) ? `&k=${encodeURIComponent(key)}` : ''}`;
 
+  /**
+   * The phone's Back closes what is open over the page first (a card, a dialog, a sheet) instead of leaving the page
+   * (#141). `backStep(close)` is called when something opens: it adds a step to the history; Back takes that step and
+   * calls `close()`. It returns `done()`, called when the thing is closed another way (✕, Esc, a button): the step is
+   * taken off again. Steps nest (a dialog over a card); the page's own history state (the product editor's `pm`) is
+   * kept in them.
+   */
+  const stepOf = (st) => (st && Number.isInteger(st.podStep) ? st.podStep : 0);
+  function backStep(close) {
+    let depth;
+    try {
+      depth = stepOf(history.state) + 1;
+      history.pushState({ ...(history.state && typeof history.state === 'object' ? history.state : {}), podStep: depth }, '');
+    } catch (e) { return () => {}; }
+    let open = true;
+    const onPop = (e) => {
+      if (!open || stepOf(e.state) >= depth) return;
+      open = false;
+      window.removeEventListener('popstate', onPop);
+      try { close(); } catch (err) { /* already gone */ }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      if (!open) return;
+      open = false;
+      window.removeEventListener('popstate', onPop);
+      // (A moment later, and not when the close also sends the person to another page: Back then would undo that.)
+      setTimeout(() => { if (!leavingPage && stepOf(history.state) === depth) history.back(); }, 40);
+    };
+  }
+  let leavingPage = false;
+  window.addEventListener('beforeunload', () => { leavingPage = true; setTimeout(() => { leavingPage = false; }, 1500); });
+  // Every <dialog> on every page (the dashboard's forms and questions, the editor's, the shop's): Back closes it.
+  // (A dialog taken out of the page without closing gives its step back too.)
+  (() => {
+    if (typeof MutationObserver !== 'function') return;
+    const steps = new Map();
+    const opened = (d) => {
+      if (steps.has(d)) return;
+      steps.set(d, backStep(() => { steps.delete(d); if (d.open) d.close(); }));
+      d.addEventListener('close', function onClose() { d.removeEventListener('close', onClose); const done = steps.get(d); steps.delete(d); if (done) done(); });
+    };
+    const gone = (node) => {
+      for (const [d, done] of steps) if (node === d || (node.contains && node.contains(d))) { steps.delete(d); done(); }
+    };
+    new MutationObserver((list) => {
+      for (const m of list) {
+        if (m.type === 'attributes' && m.target.tagName === 'DIALOG' && m.target.open) opened(m.target);
+        if (m.type === 'childList') m.removedNodes.forEach((n) => { if (n.nodeType === 1 && steps.size) gone(n); });
+      }
+    }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+  })();
+
   window.POD = {
+    backStep,
     get lang() {
       return lang;
     },

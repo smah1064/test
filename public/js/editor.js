@@ -361,6 +361,10 @@
     }
   }
   if (libraryDesign) { st.libraryId = params.get('library'); st.libraryNames = typedNames; }
+  // A ready design (or a shared one) opened with nothing of the customer's here: saved as theirs only once they change
+  // it, add it to the cart or press «حفظ», never just by looking (#138: it was saved on opening, so «تصميمك المحفوظ»
+  // and «كمّل تصميمي» showed up for a design they had only looked at).
+  let untouched = Boolean((libraryDesign || fromShare) && !draft && !heldDraft);
   if (draft) {
     // (Its view-only link, so the next saves update it.)
     if (draft.view && /^[A-Za-z0-9_-]{12}$/.test(draft.view.id || '') && /^[A-Za-z0-9_-]{32}$/.test(draft.view.key || '')) st.view = { id: draft.view.id, key: draft.view.key };
@@ -2665,7 +2669,21 @@
   // with nothing chosen and no tool open it shows the Text list.)
   // (Booklets and other products with pages keep the earlier layout: their pages and page tabs need the room. QA 26 Nov.)
   const docked = () => DESK.matches && !(st.product && st.product.paged);
+  /**
+   * The phone's Back closes the open sheet (a tool's list, or the chosen element's settings) before it leaves the
+   * editor (#141: Back on the Text sheet went to the product page). One step in the history while something is open.
+   */
+  // (The open step is kept on the function itself: syncDock can run before this part of the file has.)
+  function syncBack() {
+    if (!MOBILE.matches || !window.POD || !POD.backStep) return;
+    const flyOpen = [...document.querySelectorAll('.flyout')].some((f) => !f.hidden && !f.classList.contains('dock-default'));
+    let open = flyOpen;
+    try { open = open || Boolean(canvas.getActiveObject()); } catch (e) { return; } // (before the canvas is made)
+    if (open && !syncBack.step) syncBack.step = POD.backStep(() => { syncBack.step = null; closeFlyouts(); deselectAll(); });
+    else if (!open && syncBack.step) { const done = syncBack.step; syncBack.step = null; done(); }
+  }
   function syncDock() {
+    syncBack();
     const dock = $('props-dock');
     if (!dock) return;
     const desk = docked();
@@ -4572,7 +4590,9 @@
       const all = Array.from(o.text.replace(/\s+/g, ' '));
       // (In its own direction, between isolates: "Happy Birthday 2026!" kept its "!" at its end on the Arabic page, and
       // a cut Arabic line its "…" at its own end on the English one. QA 26 Nov.)
-      return `“\u2068${all.length > 28 ? `${all.slice(0, 27).join('')}…` : all.join('')}\u2069”`;
+      // (Arabic quotes «…» on the Arabic page, “…” on the English one: #135.)
+      const [qo, qc] = POD.lang === 'ar' ? ['«', '»'] : ['“', '”'];
+      return `${qo}\u2068${all.length > 28 ? `${all.slice(0, 27).join('')}…` : all.join('')}\u2069${qc}`;
     }
     // (A ready design's picture: "Design picture", not its file name "art:trees-holly-plaid". Owner, 26 Nov.)
     if (/^art:/.test(o.name || '')) return t('layer.art');
@@ -5514,7 +5534,7 @@
    */
   async function reportChecks(sideId, issues) {
     // Text layers are named “like this” in the layers list; the warning texts add their own quotes.
-    const short = (v) => String(v || '').replace(/^“([\s\S]*)”$/, '$1').slice(0, 60);
+    const short = (v) => String(v || '').replace(/^[“«]([\s\S]*)[”»]$/, '$1').slice(0, 60);
     const out = [];
     for (const i of issues) {
       if (i.key === 'check.lowres') out.push({ id: 'lowResImage', level: 'fail', side: sideId, params: { name: short(i.params.name), dpi: i.params.dpi } });
@@ -5935,7 +5955,8 @@
   document.addEventListener('focusout', (e) => { if (e.target.id === 'p-text') setTimeout(() => paintSampleNote(st.issues), 0); });
   canvas.on('text:editing:entered', () => paintSampleNote(st.issues));
   canvas.on('text:editing:exited', () => paintSampleNote(st.issues));
-  canvas.on('selection:cleared', () => { st.freshText = null; paintSampleNote(st.issues); });
+  canvas.on('selection:cleared', () => { st.freshText = null; paintSampleNote(st.issues); syncBack(); });
+  canvas.on('selection:created', () => syncBack());
   canvas.on('selection:updated', () => paintSampleNote(st.issues));
   canvas.on('selection:created', () => paintSampleNote(st.issues));
   $('check-list').addEventListener('click', (e) => {
@@ -6950,6 +6971,12 @@
       textAlign: 'center',
       mergeFit: 0.9,
     });
+    // (The size of the last field, so a column of fields stays even: the sixth came out bigger than the five before
+    // it, which had been made smaller to fit. QA on #115.)
+    if (fields.length) {
+      const last = fields[fields.length - 1];
+      obj.set({ fontSize: Math.min(obj.fontSize, last.fontSize * Math.abs(last.scaleY || 1)) });
+    }
     addObject(obj);
     // A second field goes a line under the last one (name, then title, then phone), not on top of it, which printed the
     // two over each other on every card (#115). When the next line would leave the print area (a fifth and sixth field
@@ -7756,10 +7783,14 @@
     // The customer's own saved design stays until this one is changed (then this one is saved instead).
     // Changed, it is saved as a design of its own: the saved one stays as it is (#109: it was written over).
     if (heldDraft) {
-      if (!st.dirty && !force) return draftSaving;
+      if (!st.dirty && !force) return Promise.resolve('waiting');
       heldDraft = null;
       hideHeldBar();
       newDraftSlot();
+    }
+    if (untouched) {
+      if (!st.dirty && !force) return Promise.resolve('waiting');
+      untouched = false;
     }
     const designs = {};
     for (const s of keptSides()) designs[s.id] = s.id === st.side ? serialize() : (st.designs[s.id] || []);
@@ -7806,7 +7837,7 @@
   function scheduleDraft() {
     if (!draftMode) return;
     clearTimeout(draftTimer);
-    draftTimer = setTimeout(() => { saveDraft().then((ok) => setSavedMark(ok ? 'saved' : 'failed')); }, 600);
+    draftTimer = setTimeout(() => { saveDraft().then((ok) => setSavedMark(ok === 'waiting' ? 'waiting' : ok ? 'saved' : 'failed')); }, 600);
   }
   /**
    * The mark beside the logo on phones: "Saved" once the design is kept on this device (it saves itself a moment
@@ -7816,7 +7847,8 @@
   function setSavedMark(state) {
     const mark = $('ed-saved');
     if (!mark) return;
-    const show = draftMode && !st.shopEdit && !st.revise && st.editingCartIndex === null && designedSides().length > 0 && state !== 'failed';
+    // (Not while an opened design waits for a first change: nothing of it is saved yet, #138.)
+    const show = draftMode && !st.shopEdit && !st.revise && st.editingCartIndex === null && designedSides().length > 0 && state !== 'failed' && state !== 'waiting';
     mark.hidden = !show;
     if (show) $('ed-saved-text').textContent = t('ed.saved');
   }
@@ -8629,11 +8661,10 @@
     scheduleDraft();
   }
   markDesignReady(); // (nothing to load, or loaded above)
-  // Opening is not changing: the customer's own saved design is kept until this one is changed.
-  if (heldDraft) {
-    st.dirty = false;
-    heldChoice();
-  }
+  // Opening is not changing: the customer's own saved design is kept until this one is changed; a ready (or shared)
+  // design opened with nothing saved here waits for a change too (#138).
+  if (heldDraft || untouched) st.dirty = false;
+  if (heldDraft) heldChoice();
   schedulePatternPreview(0);
   window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry }; // handy for debugging in the console
 })();

@@ -1849,6 +1849,8 @@
   const keyOf = (el) => (el && el.dataset ? Object.entries(el.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('') : '');
   function openPanel(kind, id, from) {
     const again = panel.kind === kind && panel.id === id;
+    // The phone's Back closes the card or the order's panel first, not the dashboard (#141).
+    if (!panel.kind && window.POD && POD.backStep) panel.back = POD.backStep(() => closePanel(true));
     panel.kind = kind;
     panel.id = id;
     // (A button inside the panel itself is gone once the panel changes: the one that opened it first stays.)
@@ -1857,9 +1859,11 @@
     const x = document.querySelector('#na-panel [data-panel-close]');
     if (x && !again) x.focus({ preventScroll: true });
   }
-  function closePanel() {
+  function closePanel(byBack) {
+    byBack = byBack === true;
     const back = panel.from;
     const key = panel.fromKey;
+    if (panel.back) { const done = panel.back; panel.back = null; if (!byBack) done(); }
     panel.kind = '';
     panel.id = '';
     panel.from = null;
@@ -1889,7 +1893,7 @@
       const sc = document.createElement('div');
       sc.id = 'na-panel-scrim';
       sc.className = 'na-scrim na-panel-scrim';
-      sc.addEventListener('click', closePanel);
+      sc.addEventListener('click', () => closePanel());
       el = document.createElement('aside');
       el.id = 'na-panel';
       el.setAttribute('role', 'dialog');
