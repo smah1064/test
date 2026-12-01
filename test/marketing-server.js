@@ -22,6 +22,13 @@ const OPEN_LIMITS = Object.fromEntries(['designs', 'designsAll', 'orders', 'shar
 function buildApp(options = {}) {
   const dataDir = options.dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'pod-mk-'));
   const inner = createApp({ dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options, dataDir });
+  // (Once src/app.js mounts the routes itself, the shop is used as it is.)
+  if (inner.locals.marketing) return { app: inner, inner, store: inner.locals.store, dataDir, marketing: inner.locals.marketing };
+  return { ...wrap(inner, dataDir), dataDir };
+}
+
+/** The shop `inner` with the Marketing routes in front: { app, inner, store, marketing }. */
+function wrap(inner, dataDir) {
   const { store, auth } = inner.locals;
   const outer = express();
   outer.set('trust proxy', 1);
@@ -64,7 +71,7 @@ function buildApp(options = {}) {
     next();
   });
   outer.use(inner);
-  return { app: outer, inner, store, dataDir, marketing: mk };
+  return { app: outer, inner, store, marketing: mk };
 }
 
 /** The outer app on a free port: { base, dataDir, store, marketing, close() }. */
@@ -84,4 +91,4 @@ async function startServer(options = {}) {
   };
 }
 
-module.exports = { buildApp, startServer };
+module.exports = { buildApp, startServer, wrap };
