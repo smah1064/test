@@ -277,6 +277,12 @@ window.PODMarketing = (() => {
     });
     document.body.appendChild(bar);
     placeWa();
+    // (The message's height changes as its text wraps, fonts load, the phone turns or the language switches: the
+    // WhatsApp button follows it, never under it.)
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(() => { if (bar) placeWa(); else ro.disconnect(); });
+      ro.observe(bar);
+    }
   }
   async function consent() {
     config = await getConfig();
