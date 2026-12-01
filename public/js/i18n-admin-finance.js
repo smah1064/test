@@ -132,7 +132,7 @@ Object.assign(window.POD_STRINGS, {
   // (Prices per making method, Management's decision 30 Nov 2026; the names as src/dispatch.js METHOD_NAMES writes them.)
   'fin.hp.c.sizeMethod': ['Size and method', 'المقاس والطريقة'],
   'fin.hp.method': ['Method', 'طريقة الشغل'],
-  'fin.hp.methodHint': ['A price for one method only (embroidery, DTF…); «Any method» covers the others.', 'سعر لطريقة واحدة بس (تطريز، DTF…)؛ و«أي طريقة» للباقي.'],
+  'fin.hp.methodHint': ['A price for one method only (embroidery, DTF…); “Any method” covers the others.', 'سعر لطريقة واحدة بس (تطريز، DTF…)؛ و«أي طريقة» للباقي.'],
   'fin.hp.anyMethod': ['Any method', 'أي طريقة'],
   'fin.hp.m.dtg': ['DTG (direct to garment)', 'DTG (طباعة مباشرة على القماش)'],
   'fin.hp.m.dtf': ['DTF transfer', 'DTF (نقل حراري)'],

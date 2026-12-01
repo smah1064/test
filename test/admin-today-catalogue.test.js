@@ -39,6 +39,7 @@ function fakePod(lang) {
     tr: (v) => (v && typeof v === 'object' ? v[lang] || v.en || '' : String(v || '')),
     plural: (base, n, params) => t(`${base}.${form(n)}`, { ...params, n: num(n) }),
     money: (n) => `${n} EGP`,
+    sep: () => (lang === 'ar' ? '، ' : ' · '),
   };
 }
 function today(data, { roles = ['catalogue'], lang = 'ar', can = () => true } = {}) {
@@ -64,7 +65,11 @@ const data = (now, month = busy) => ({
   catalogue: { now, periods: { today: quiet, week: busy, month, year: busy } },
   mine: [],
 });
-const card = (html) => (html.match(/<div class="na-card tn-card tc-card" data-today-catalogue>[\s\S]*$/) || [''])[0];
+const card = (html) => (html.match(/<div class="na-card tn-card tc-card[^"]*" data-today-catalogue>[\s\S]*$/) || [''])[0];
+// (The card without the line it folds into on a phone, and that line.)
+const FOLD_H = /<h2 class="na-h2 tn-fold-h">[\s\S]*?<\/h2>/;
+const body = (html) => card(html).replace(FOLD_H, '');
+const line = (html) => text((html.match(FOLD_H) || [''])[0].replace(/<span class="tn-fold-sep">([^<]*)<\/span>/g, '$1'));
 
 test('the tiles: the four numbers, the no-photo one in the warning colour, each opening its list; no designs tile without designs', () => {
   const html = today(data({ live: 121, off: 4, noPhoto: 7, designs: 718 }));
@@ -114,7 +119,7 @@ test('«نظرة سريعة» leaves out the products and designs for whoever ha
 
 test('English: the same card in English words and digits', () => {
   const html = card(today(data({ live: 121, off: 4, noPhoto: 7, designs: 718 }), { lang: 'en' }));
-  const all = text(html);
+  const all = text(body(html));
   assert.match(all, /^The numbers Products and designs now 121 products live on the site 4 products paused 7 products without a photo 718 ready designs live Today This week This month This year/);
   assert.match(all, /Best sellers by pieces 1\. Classic T-shirt 640 pieces 2\. Mug 410/);
   assert.match(all, /Customers complain about these most from “Customer problems” Kids T-shirt 3 complaints Magic mug 2 Most common reason The print doesn't match the design/);
@@ -136,4 +141,19 @@ test('the words: every tc.* text in English and Egyptian Arabic, with the same {
     assert.match(v[1], /[؀-ۿ]/, `${k}: Arabic`);
     assert.doesNotMatch(v[1], /·/, `${k}: no "·" in Arabic`);
   }
+});
+
+test('on a phone the card folds into one line (issue #134): the live products, the ones with no photo, the ready designs', () => {
+  const ar = card(today(data({ live: 121, off: 4, noPhoto: 0, designs: 674 })));
+  assert.match(ar, /^<div class="na-card tn-card tc-card tn-foldable tn-shut" data-today-catalogue><h2 class="na-h2 tn-fold-h"><button type="button" class="tn-fold" data-tn-fold aria-expanded="false" aria-controls="tc-body" aria-labelledby="tc-fold-t" aria-describedby="tc-fold-n">/);
+  assert.strictEqual(line(ar), 'الأرقام ١٢١ منتج على الموقع، ٠ من غير صورة، ٦٧٤ تصميم جاهز');
+  // Each number with its words and the separator after it, one piece: the line breaks only between them.
+  assert.match(ar, /<span class="tn-fold-i"><b>١٢١<\/b> منتج على الموقع<span class="tn-fold-sep">،<\/span><\/span> <span class="tn-fold-i"><b>٠<\/b> من غير صورة<span class="tn-fold-sep">،<\/span><\/span> <span class="tn-fold-i"><b>٦٧٤<\/b> تصميم جاهز<\/span><\/span>/);
+  // The card itself under it, its body opened by the line; on a phone the title is said once, on the line.
+  assert.match(ar, /<div class="tn-body" id="tc-body"><h2 class="na-h2 tn-h tn-h-bare"><span>الأرقام<\/span><\/h2>/);
+  const en = card(today(data({ live: 121, off: 4, noPhoto: 7, designs: 674 }), { lang: 'en' }));
+  assert.strictEqual(line(en), 'The numbers 121 products live · 7 without a photo · 674 ready designs');
+  assert.match(en, /<span class="tn-fold-i"><b>121<\/b> products live<span class="tn-fold-sep"> ·<\/span><\/span> <span class="tn-fold-i">/);
+  // No ready designs for this person: two numbers.
+  assert.strictEqual(line(card(today(data({ live: 1, off: 0, noPhoto: 0 })))), 'الأرقام ١ منتج على الموقع، ٠ من غير صورة');
 });

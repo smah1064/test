@@ -170,7 +170,7 @@ window.AdminStats = (() => {
     return `<div class="st-bar"><div class="na-chips st-periods" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${custom}<button type="button" class="btn btn-sm st-excel" data-st-excel>⬇ ${esc(t('st.excel'))}</button></div>`;
   }
   function moveText(key, mv, first, prev) {
-    if (!mv || mv.dir === 'same') return mv && first ? `<i class="st-same">${esc(t('st.same'))}</i>` : '';
+    if (!mv || mv.dir === 'same') return mv && first ? `<i class="st-same">${esc(t('st.same.' + st.period))}</i>` : '';
     const arrow = mv.dir === 'up' ? '↑' : '↓';
     // (Nothing before: no percentage, the period before's number instead.)
     if (mv.pct === null) return `<i class="${mv.good ? 'st-good' : 'st-bad'}">${esc(`${arrow} ${t('st.before', { n: num(prev) })}`)}</i>`;

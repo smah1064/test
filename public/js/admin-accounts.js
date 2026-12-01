@@ -764,7 +764,9 @@ window.AdminAccounts = (() => {
   async function deleteExpense(id) {
     const e = acc.report.expenses.find((x) => x.id === id);
     if (!e) return;
-    const what = `«${e.description || t('acc.cat.' + e.category)}»${SEP()}${money(e.amount)}${SEP()}${longDay(e.date)}.`;
+    // (English quotes in English: “…”; Arabic keeps «…». Issue #135.)
+    const [qa, qb] = ar() ? ['«', '»'] : ['“', '”'];
+    const what = `${qa}${e.description || t('acc.cat.' + e.category)}${qb}${SEP()}${money(e.amount)}${SEP()}${longDay(e.date)}.`;
     // (An expense already in the orders' costs never came off the profit: deleting it doesn't change it either.)
     const net = e.inOrders ? t(owner() ? 'acc.del.gone' : 'acc.del.wait') : t(owner() ? 'acc.del.net' : 'acc.del.netWait', { v: money(e.amount) });
     const ok = await H.ask({ title: t('acc.del.title'), note: `${what} ${net}`, fields: [], ok: t('acc.del.ok'), danger: true });

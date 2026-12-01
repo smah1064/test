@@ -71,8 +71,10 @@ test('two mugs from the same ready design: «ابدأ تصميم جديد» keep
     await page.goto(`${srv.base}/product?id=mug`);
     await page.waitForSelector('#pp-new:not([hidden])');
     assert.match(await page.innerText('#pp-scratch-title'), /كمّل تصميمي/);
+    // (Each choice says what it opens: issue #134; test/e2e/p134-product-stats.e2e.js has both languages.)
+    assert.strictEqual(await page.innerText('#pp-scratch-text'), 'افتح تصميمك المحفوظ وكمّل من مكان ما وقفت.');
     assert.match(await page.innerText('#pp-new'), /صمّم واحد جديد/);
-    assert.match(await page.innerText('#pp-new'), /تصميمك المحفوظ هيفضل زي ما هو/);
+    assert.match(await page.innerText('#pp-new'), /منتج فاضي: ضيف كلامك وصورك وأشكالك\. تصميمك المحفوظ هيفضل زي ما هو\./);
     await page.click('#pp-new');
     await page.waitForURL(/fresh=1/);
     await page.waitForFunction(() => window.__editor && window.__editor.st && window.__editor.st.product);

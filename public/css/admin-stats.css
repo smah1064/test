@@ -16,6 +16,8 @@
 #tab-stats .st-bad, #tab-stats .st-red { color: var(--st-red); }
 #tab-stats .st-amber { color: var(--st-amber); }
 #tab-stats .st-same { color: var(--st-soft); }
+/* (No change: a note on its own line under the label, not read as part of its words. Issue #134.) */
+#tab-stats .st-tile i.st-same { display: block; margin-inline-start: 0; margin-top: 2px; }
 #tab-stats .st-lists { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 #tab-stats .st-lists.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #tab-stats .st-box { background: #fff; border: 1px solid var(--st-line); border-radius: 14px; padding: 12px 14px; min-width: 0; }
@@ -97,8 +99,8 @@
   .tn-n b { font-size: 21px; }
 }
 @media (max-width: 999px) { .tn-more, .tn-chips .na-chip { min-height: 44px; } }
-/* On a phone the orders' «الأرقام» card is folded into one line, a button that opens it (owner, 1 Dec 2026: issue
-   #129). Wider than 600 px the line is hidden and the card is as it was. (Catalogue's card, tc-*, is not folded.) */
+/* On a phone «الأرقام» is folded into one line, a button that opens it (owner, 1 Dec 2026: issue #129; Catalogue's
+   card too, issue #134). Wider than 600 px the line is hidden and the card is as it was. */
 .tn-fold-h { display: none; }
 @media (max-width: 600px) {
   .tn-foldable { padding: 0; }
@@ -117,6 +119,16 @@
   .tn-fold-chev { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #f1f3f6; color: #4a5160; }
   .tn-fold-chev svg { width: 18px; height: 18px; transition: transform .15s; }
   .tn-fold[aria-expanded="true"] .tn-fold-chev svg { transform: rotate(180deg); }
+  /* English (issue #134): each number stays with its words and the separator after it, so a line never starts with
+     «·»; where the numbers would take more than two lines beside the title, the title goes above them and they get
+     the whole width. (Arabic as it was.) */
+  html[lang="en"] .tn-fold-i { white-space: nowrap; }
+}
+@media (max-width: 520px) {
+  html[lang="en"] .tn-fold { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; }
+  html[lang="en"] .tn-fold-t { grid-column: 1; grid-row: 1; }
+  html[lang="en"] .tn-fold-n { grid-column: 1 / -1; grid-row: 2; }
+  html[lang="en"] .tn-fold-chev { grid-column: 2; grid-row: 1; align-self: center; }
 }
 /* «الأرقام» for Catalogue (Management's approved picture, 1 Dec): every number and product name opens its list. */
 .tc-tiles.tc-three-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
