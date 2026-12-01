@@ -935,7 +935,7 @@
       <div class="print-files-block">
         <div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(t('admin.bookletFiles', { n: POD.num(item.sides.length) }))}</div>
         <div class="print-files">
-          ${['booklet-imposed', 'booklet-pdf', ...(item.pdfSource ? ['source-pdf'] : [])].map((f, k) => `<button class="btn btn-sm ${k === 0 ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${k === 0 ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
+          ${['booklet-pdf', 'booklet-imposed', ...(item.pdfSource ? ['source-pdf'] : [])].map((f, k) => `<button class="btn btn-sm ${k === 0 ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${k === 0 ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
         </div>
       </div>` : '';
     // A folded item (card, brochure, folder): the whole piece as one flat sheet with fold marks, shown with the first side.
@@ -1007,7 +1007,9 @@
     // A tapered cup: its fan files first (QA 28 Nov: the flat PDF went, which prints as a rectangle).
     if (item.sides.some((sd) => sd.fan)) return ['fan-pdf', 'fan-png', 'fan-mirror', 'preview-pdf', 'pdf', 'png'];
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
-    if (item.paged) return ['booklet-imposed', 'booklet-pdf', ...(item.pdfSource ? ['source-pdf'] : []), 'preview-pdf'];
+    // Booklets: all pages in order first and recommended; the printer's machine arranges them for stapling itself
+    // (Management, 1 Dec 2026). The arranged file stays for a printer without that.
+    if (item.paged) return ['booklet-pdf', 'booklet-imposed', ...(item.pdfSource ? ['source-pdf'] : []), 'preview-pdf'];
     const more = procs.flatMap((p) => FORMATS_BY_METHOD[p] || ['png', 'pdf-marks', 'png-mirror', 'tiff']).concat(item.sides.some((sd) => sd.hasSvg) ? ['svg'] : []);
     const all = [...new Set(['pdf', 'preview-pdf', ...more, ...(item.pattern ? ['repeat'] : [])])];
     const sent = procs.includes('uv') ? uvFormats(item, all).filter((f) => !(item.mirrored && f === 'svg')) : all;
@@ -1032,7 +1034,7 @@
     // the wrong way round on the transfer. Tester 1, 26 Nov.)
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
     const transfer = !item.kind && !item.merge && procs.length === 1 && ['sublimation', 'dtf'].includes(procs[0]) ? RECOMMENDED[procs[0]] : null;
-    const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-imposed'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...(item.uvWhite ? ['uv-white'] : [])];
+    const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-pdf'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...(item.uvWhite ? ['uv-white'] : [])];
     // (Sent again while it is at the same house: its agreed day and sample choice as they are. Else a sample when the
     // customer asked for one.)
     const trip = job ? job.house : item.house;
