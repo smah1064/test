@@ -21,8 +21,10 @@ const PERMS = [
   'prices.edit', 'staff', 'preview', 'settings', 'approvals', 'activity.all', 'backup',
   // The finance panel (owner's plan, 29 Nov): suppliers and printing houses we pay, and the cash book.
   'payables', 'cash', 'stock',
+  // «التسويق» (Management's decision 4, 1 Dec 2026, #139): visitors, sources, campaigns and sales per channel.
+  'marketing.view',
 ];
-const ROLES = ['owner', 'finance', 'operations', 'catalogue'];
+const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing'];
 const ROLE_PERMS = {
   owner: PERMS,
   // (Customer accounts and their credit, to read: owner's decision 6, 29 Nov 2026, #67. Adding or correcting credit and
@@ -32,12 +34,16 @@ const ROLE_PERMS = {
   operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
   catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
+  // («التسويق», Management's decision 4, 1 Dec 2026: the Marketing tab and coupons (a coupon's change waits for
+  // Management, as for everyone outside it); not costs, profit, the books or the settings in «الأدوات».)
+  marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],
 };
 const ROLE_NAMES = {
   owner: { en: 'Management', ar: 'الإدارة' },
   finance: { en: 'Finance', ar: 'الحسابات' },
   operations: { en: 'Operations', ar: 'التشغيل' },
   catalogue: { en: 'Catalogue', ar: 'المنتجات والتصميمات' },
+  marketing: { en: 'Marketing', ar: 'التسويق' },
 };
 
 /** A staff record's roles (older records: role 'products' = catalogue). */
@@ -282,6 +288,12 @@ const ROUTES = {
   'GET /api/admin/notifications': { perm: 'settings' },
   'POST /api/admin/notifications/test': { perm: 'settings', label: L('Test message', 'رسالة تجربة') },
   'PUT /api/admin/library/settings': { perm: 'settings', label: L('Text-only designs setting', 'إعداد تصميمات الكلام بس') },
+  // «التسويق» (Management, 1 Dec 2026, #139; src/marketing-routes.js): the tab for Management and the «التسويق» role; its
+  // tools («الأدوات»: Google Analytics) Management's alone.
+  'GET /api/admin/marketing': { perm: 'marketing.view' },
+  'GET /api/admin/marketing.csv': { perm: 'marketing.view' },
+  'GET /api/admin/marketing/settings': { perm: 'marketing.view' },
+  'PUT /api/admin/marketing/settings': { perm: 'owner-only', limit: '1kb', label: L('Marketing tools (Google Analytics)', 'أدوات التسويق (جوجل أناليتكس)') },
 };
 const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : method} ${routePath}`] || { perm: 'owner-only' };
 

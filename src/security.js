@@ -43,6 +43,23 @@ function pageCsp(html, { captcha = false } = {}) {
   ].join('; ');
 }
 
+/**
+ * A page's policy with the outside tools that are switched on in «التسويق» → «الأدوات» (Management's decisions,
+ * 1 Dec 2026): Google Analytics 4 may load its script and send its counts. With every tool off the policy is unchanged:
+ * only our own site. (The script itself is added to the page only after the visitor presses «موافق».)
+ */
+const GA_SCRIPT = 'https://www.googletagmanager.com';
+const GA_CONNECT = 'https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com';
+function withTools(policy, { ga4 = false } = {}) {
+  if (!policy || !ga4) return policy;
+  return String(policy).split('; ').map((d) => {
+    if (d.startsWith('script-src ')) return `${d} ${GA_SCRIPT}`;
+    if (d.startsWith('connect-src ')) return `${d} ${GA_CONNECT}`;
+    if (d.startsWith('img-src ')) return `${d} https://*.google-analytics.com ${GA_SCRIPT}`;
+    return d;
+  }).join('; ');
+}
+
 /** For everything that isn't a page (JSON, images, SVGs): nothing may run. */
 const RESOURCE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox";
 
@@ -875,4 +892,4 @@ function cleanup({ store, sharesDir, designDays = 30, uploadingHours = 24, share
   return { designs, shares };
 }
 
-module.exports = { pageCsp, inlineScriptHashes, securityHeaders, RateLimiter, PersistentRateLimiter, SharedLimiter, AdminAuth, weakPassword, bearer, sanitizeSvg, cleanup };
+module.exports = { pageCsp, withTools, inlineScriptHashes, securityHeaders, RateLimiter, PersistentRateLimiter, SharedLimiter, AdminAuth, weakPassword, bearer, sanitizeSvg, cleanup };

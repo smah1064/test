@@ -31,7 +31,11 @@ const OPEN_LIMITS = Object.fromEntries(
  */
 async function startServer(options = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-e2e-'));
-  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options });
+  const shop = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options });
+  // («التسويق», stage 1: until src/app.js mounts src/marketing-routes.js itself (the [MERGE] issue's list), its routes are
+  // put in front of the shop here, so the site's counter has its server. Once app.locals.marketing exists, nothing is added.)
+  const mk = shop.locals.marketing ? null : require('../marketing-server').wrap(shop, dataDir);
+  const app = mk ? mk.app : shop;
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
@@ -47,6 +51,7 @@ async function startServer(options = {}) {
     base,
     dataDir,
     async close() {
+      if (mk) mk.marketing.close();
       if (server.closeAllConnections) server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
       fs.rmSync(dataDir, { recursive: true, force: true });

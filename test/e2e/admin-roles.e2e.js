@@ -259,7 +259,7 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
 test('Finance: orders with amounts, read-only; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'finance');
   // (Customer accounts too: Finance reads customers and their wallets, owner's decision 6 of #67.)
-  assert.deepStrictEqual(await visibleTabs(page), ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'activity']);
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'coupons', 'accounts', 'parties', 'cash', 'materials', 'approvals', 'activity']);
   // (Everyone starts on Today now, QA #67; Finance started on Accounts.)
   assert.strictEqual(await page.isVisible('#tab-today .na-hello'), true, 'Finance starts on Today');
   assert.strictEqual(await page.textContent('#ap-tab-label'), 'My requests');
@@ -374,7 +374,7 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
     const tabs = await visibleTabs(page);
-    assert.deepStrictEqual(tabs, ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'products', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup']);
+    assert.deepStrictEqual(tabs, ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'products', 'library', 'marketing', 'coupons', 'accounts', 'parties', 'cash', 'materials', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup']);
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'Approvals' : 'الموافقات');
     assert.strictEqual(await page.textContent('#ap-count'), lang === 'en' ? '3' : '٣');
     await openTab(page, 'approvals', '.apv-card');
@@ -431,7 +431,7 @@ test('Owner: Team and roles (the team first; add → one-time link by WhatsApp, 
     // The team first: the add form is closed; a new link and removing are inside Edit; a card per role under the list.
     assert.strictEqual(await page.locator('#st-add').count(), 0);
     assert.strictEqual(await page.locator('.st-row [data-st-act="link"], .st-row [data-st-act="remove"]').count(), 0);
-    assert.deepStrictEqual(await page.$$eval('.st-rolecard', (els) => els.map((c) => c.dataset.stRole)), ['owner', 'operations', 'finance', 'catalogue']);
+    assert.deepStrictEqual(await page.$$eval('.st-rolecard', (els) => els.map((c) => c.dataset.stRole)), ['owner', 'operations', 'finance', 'catalogue', 'marketing']);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: staff`);
     await shot(page, `owner-staff-${lang}-${width}`);
     if (lang === 'en' && width === 1366) {

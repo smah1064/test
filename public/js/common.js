@@ -638,6 +638,8 @@
   }
   function writeRaw(items) {
     let ok = true;
+    // («التسويق», Management 1 Dec 2026: pod:cartchange says how many items came into the cart, for the path to purchase.)
+    const before = new Set(rawCart().filter((it) => !it.later).map((it) => it.designId));
     try {
       localStorage.setItem(CART_KEY, JSON.stringify(items));
     } catch (e) {
@@ -646,6 +648,13 @@
     }
     updateCartBadge();
     if (ok) cartToAccount();
+    // (Not while the account's cart from another device is merged in: nobody added anything here. Review, 1 Dec.)
+    let merging = false;
+    try { merging = cartMerging; } catch (e) { /* not set up yet */ }
+    if (ok && !merging) {
+      const added = items.filter((it) => it && !it.later && !before.has(it.designId)).length;
+      if (added) document.dispatchEvent(new CustomEvent('pod:cartchange', { detail: { added } }));
+    }
     return ok;
   }
   const getCart = () => rawCart().filter((it) => !it.later);

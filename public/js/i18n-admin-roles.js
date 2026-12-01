@@ -31,11 +31,14 @@ Object.assign(window.POD_STRINGS, {
   'role.finance': ['Finance', 'الحسابات'],
   'role.operations': ['Operations', 'التشغيل'],
   'role.catalogue': ['Catalogue', 'المنتجات والتصميمات'],
+  // («التسويق», Management's decision 4, 1 Dec 2026, #139: the picture «دور التسويق في الفريق».)
+  'role.marketing': ['Marketing', 'التسويق'],
   // (The one short line under a role's tick box in Team and roles.)
   'role.owner.help': ['Every screen, and approving the team’s changes.', 'كل الشاشات، والموافقة على تعديلات الفريق.'],
   'role.finance.help': ['Confirming transfers; costs, expenses and coupons.', 'تأكيد التحويلات، والتكاليف والمصروفات والكوبونات.'],
   'role.operations.help': ['Review, making and shipping; sees no money.', 'مراجعة وتنفيذ وشحن، من غير أي فلوس.'],
   'role.catalogue.help': ['Products and ready designs.', 'المنتجات والتصميمات الجاهزة.'],
+  'role.marketing.help': ['Visitors, sources, sales per channel and coupons; sees no costs or profit.', 'الزوار والمصادر والمبيعات من كل مصدر والكوبونات، من غير التكاليف والمكسب.'],
   // (The cards «كل دور بيشوف ويعمل إيه»: each line rests on the facts next to its key in admin-roles.js, ROLE_LINES.)
   'role.owner.does.approve': ['Approves the team’s changes; changes selling prices, the team, the settings and the payment details; adds or corrects a customer’s credit.', 'بتوافق على تعديلات الفريق، وبتغيّر أسعار البيع والفريق والإعدادات وبيانات الدفع، وبتضيف أو تصحّح رصيد عميل.'],
   'role.operations.does.work': ['Reviews designs, makes the jobs and ships at once. Cancelling an order waits for Management’s approval.', 'بيراجع التصميمات وينفّذ الشغل ويشحن على طول. إلغاء طلب بيستنى موافقة الإدارة.'],
@@ -46,6 +49,8 @@ Object.assign(window.POD_STRINGS, {
   'role.finance.never.prices': ['Changes selling prices or the payment details, or works on orders (making, shipping).', 'ما بيغيّرش أسعار البيع ولا بيانات الدفع، ولا شغل الطلبات (تنفيذ وشحن).'],
   'role.catalogue.does.edit': ['Adds and edits products and designs; they wait for Management’s approval.', 'بيضيف ويعدّل منتجات وتصميمات، وبتستنى موافقة الإدارة.'],
   'role.catalogue.never.see': ['Sees orders, customers or accounts.', 'ما بيشوفش الطلبات ولا العملاء ولا الحسابات.'],
+  'role.marketing.does.see': ['Sees the Marketing tab: visitors, where they come from, sales and the average order per channel. Coupons wait for Management’s approval; the tools (Google Analytics) are Management’s.', 'بيشوف «التسويق»: الزوار وجايين منين، والمبيعات ومتوسط الطلب من كل مصدر. الكوبونات بتستنى موافقة الإدارة، والأدوات (جوجل أناليتكس) للإدارة بس.'],
+  'role.marketing.never.money': ['Sees costs, profit or the accounts.', 'ما بيشوفش التكاليف ولا المكسب ولا الحسابات.'],
   'role.rule': ['When anyone outside Management changes products, ready designs, coupons, expenses or costs, the change waits for Management’s approval (selling prices and settings are Management’s alone). Daily order work (review, printing, shipping, printers & workshops, replying to customers) happens right away and is logged.', 'أي تعديل من حد برّه الإدارة على المنتجات أو التصميمات الجاهزة أو الكوبونات أو المصاريف أو التكاليف بيستنى موافقة الإدارة (وأسعار البيع والإعدادات للإدارة بس). وشغل الطلبات اليومي (المراجعة والطباعة والشحن والمطابع والورش والرد على العملاء) بيتنفذ على طول وبيتسجل.'],
   'role.reviewReadOnly': ['Read only: approving a proof or asking for changes is for Operations and Management.', 'للعرض بس: الموافقة على البروفة أو طلب تعديلات للتشغيل والإدارة.'],
   'role.view': ['Open', 'افتح'],

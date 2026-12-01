@@ -1,0 +1,372 @@
+/*
+ * Admin → «التسويق» / "Marketing" (#tab-marketing), stage 1 (Management's approved plan and pictures, 1 Dec 2026,
+ * issue #139; docs/marketing/README.md and pictures/m1, m2, m7).
+ *
+ *  - «نظرة عامة»: the period chips and Excel (as «الإحصائيات»), the tiles against the period before (visits, unique
+ *    visitors, paid orders and the share who bought, paid sales, the average order, new customers), the path to purchase
+ *    (unique visitors → opened a product → started designing → cart → checkout → ordered → paid), where visitors come
+ *    from, and the campaigns that brought sales.
+ *  - «الزوار والمصادر»: visits, pages, phone or computer, countries, the visit's length; every source with its visits,
+ *    paid orders, sales and new customers; the most visited pages; how a source is known.
+ *  - «الأدوات»: Google Analytics (Management types its ID; the role sees it), the consent message as visitors see it,
+ *    and what the «التسويق» role sees.
+ *  Later stages add carts and customers, messages, campaigns and influencers, occasions, and the other tools.
+ *
+ * admin.js calls init({ api, toast, can }) once, show({ auto }) when the tab opens (and every 15 s while open: nothing
+ * is fetched unless a minute has passed), onLang(isOpen) on a language switch and reset() on signing out. Until admin.js
+ * is wired (the [MERGE] issue's list), the tab looks after itself: it opens when the menu's «التسويق» is chosen (#dash's
+ * data-screen) and asks the server with the signed-in token. Server: src/marketing-routes.js.
+ */
+window.AdminMarketing = (() => {
+  'use strict';
+
+  // ==================== Pure helpers (no page) ====================
+  const SUBS = ['overview', 'visitors', 'tools'];
+  const CHANNELS = ['instagram', 'facebook', 'tiktok', 'google', 'direct', 'influencer', 'print', 'other'];
+  /** The path to purchase's rows: [step, n, width %, drop % or null]. The drop from the step before, when fewer reached it. */
+  function funnelRows(funnel) {
+    const top = Math.max(1, ...(funnel || []).map(([, n]) => n));
+    return (funnel || []).map(([step, n], i) => {
+      const prev = i ? funnel[i - 1][1] : null;
+      const drop = prev && n < prev ? Math.round(100 - (n / prev) * 100) : null;
+      return [step, n, Math.max(n ? 3 : 0, Math.round((n / top) * 100)), drop];
+    });
+  }
+  /** Seconds as «٢ د ٤٠ ث» / "2 m 40 s" (numbers through `num`). */
+  function duration(s, num, ar) {
+    const m = Math.floor((Number(s) || 0) / 60);
+    const r = (Number(s) || 0) % 60;
+    return ar ? `${m ? `${num(m)} د ` : ''}${num(r)} ث` : `${m ? `${m} m ` : ''}${r} s`;
+  }
+  /** A counted page's words: [key, params] for t() (a product's name, a category's id). */
+  function pageWords(page, productName) {
+    const [p, id] = String(page).split(':');
+    if (p === '/product' && id) return ['mkt.page.productOf', { name: productName(id) || id }];
+    if (p === '/designs' && id) return ['mkt.page.designsOf', { cat: id }];
+    return [`mkt.page.${p === '/' ? 'home' : p.replace(/^\//, '')}`, {}];
+  }
+  const helpers = { funnelRows, duration, pageWords, SUBS, CHANNELS };
+  if (typeof document === 'undefined') return { helpers };
+
+  // ==================== The screen ====================
+  let H = null; // the host: api, toast, can
+  let wired = false; // admin.js called init
+  const st = { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, products: null, saving: false };
+  const $ = (id) => document.getElementById(id);
+  const P = () => window.POD;
+  const t = (k, p) => P().t(k, p);
+  const esc = (s) => P().esc(s);
+  const ar = () => P().lang === 'ar';
+  const num = (n) => (n == null || !Number.isFinite(Number(n)) ? '—' : P().num(n));
+  const money = (n) => P().money(Number(n) || 0);
+  const pct = (n) => { const v = num(n); return v === '—' ? v : ar() ? `${v}٪` : `${v}%`; };
+  const S = () => window.AdminStats && window.AdminStats.helpers;
+  const section = () => $('tab-marketing');
+  const isOwner = () => Boolean(H && H.can && H.can('approvals'));
+  const PHONE = '(max-width: 600px)';
+  const phone = () => typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches;
+  const line = (v) => `<bdi dir="auto">${esc(v)}</bdi>`;
+
+  // ---------- Data ----------
+  const range = () => S().rangeOf(st.period, { from: st.from, to: st.to });
+  function query(r, prev) {
+    const q = new URLSearchParams();
+    if (r.from) q.set('from', r.from);
+    if (r.to) q.set('to', r.to);
+    if (prev) { q.set('pfrom', prev.from); q.set('pto', prev.to); }
+    return q.toString();
+  }
+  async function load(force) {
+    const r = range();
+    const key = query(r, S().previousOf(st.period, r));
+    if (!force && st.data && st.key === key && Date.now() - st.loadedAt < 60000) return;
+    try {
+      st.data = await H.api(`/api/admin/marketing?${key}`);
+      st.key = key;
+      st.loadedAt = Date.now();
+      st.failed = false;
+    } catch (e) {
+      st.failed = true;
+    }
+    if (!st.products) {
+      // (The products' names for the most visited pages: the site's own list.)
+      try { st.products = new Map(((await P().api('/api/products')).products || []).map((p) => [p.id, p.name])); } catch (e) { st.products = new Map(); }
+    }
+  }
+  async function loadSettings() {
+    try { st.settings = await H.api('/api/admin/marketing/settings'); } catch (e) { st.settings = st.settings || null; }
+  }
+  const productName = (id) => { const n = st.products && st.products.get(id); return n ? P().tr(n) : ''; };
+
+  // ---------- Parts ----------
+  function tabs() {
+    return `<div class="mk-tabs" role="tablist" aria-label="${esc(t('sh.marketing'))}">${SUBS.map((s) => `<button type="button" role="tab" class="${st.sub === s ? 'on' : ''}" aria-selected="${st.sub === s}" data-mk-sub="${s}">${esc(t('mkt.tab.' + s))}</button>`).join('')}</div>`;
+  }
+  function periodBar() {
+    const chips = ['today', 'week', 'month', 'quarter', 'year', 'custom'].map((p) => `<button type="button" class="na-chip${st.period === p ? ' on' : ''}" aria-pressed="${st.period === p}" data-mk-period="${p}">${esc(t('st.period.' + p))}</button>`).join('');
+    const custom = st.period === 'custom'
+      ? `<span class="st-custom"><label>${esc(t('st.from'))} <input type="date" data-mk-day="from" value="${esc(st.from)}"></label><label>${esc(t('st.to'))} <input type="date" data-mk-day="to" value="${esc(st.to)}"></label></span>`
+      : '';
+    return `<div class="st-bar"><div class="na-chips st-periods" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${custom}<button type="button" class="btn btn-sm st-excel" data-mk-excel>⬇ ${esc(t('st.excel'))}</button></div>`;
+  }
+  /** "↑ 18% vs last month" under a tile (as «الإحصائيات»); `points` for a share (↑ 0.4 points). */
+  function moveText(key, first) {
+    const d = st.data;
+    const cur = d.totals[key];
+    const before = d.previous && d.previous.totals ? d.previous.totals[key] : null;
+    if (before == null || cur == null) return '';
+    // (Visitors before the counter started: nothing to compare with, not "0 before".)
+    if (VISITOR_KEYS.includes(key) && (!d.since || d.previous.to < d.since)) return '';
+    const dir = cur > before ? 'up' : cur < before ? 'down' : 'same';
+    if (dir === 'same') return first ? `<i class="st-same">${esc(t('st.same.' + st.period))}</i>` : '';
+    const arrow = dir === 'up' ? '↑' : '↓';
+    const cls = dir === 'up' ? 'st-good' : 'st-bad';
+    const vs = first ? ` ${t('st.vs.' + st.period)}` : '';
+    if (key === 'bought') return `<i class="${cls}">${esc(`${arrow} ${t('mkt.points', { n: num(Math.round(Math.abs(cur - before) * 10) / 10) })}${vs}`)}</i>`;
+    if (!before) return `<i class="${cls}">${esc(`${arrow} ${t('st.before', { n: key === 'sales' || key === 'avgOrder' ? money(before) : num(before) })}`)}</i>`;
+    return `<i class="${cls}">${esc(`${arrow} ${pct(Math.round(Math.abs((cur - before) / before) * 100))}${vs}`)}</i>`;
+  }
+  const VISITOR_KEYS = ['visits', 'uniques', 'bought'];
+  const tile = (key, big, label, extra = '', cls = '') => `<div class="st-tile${cls ? ` ${cls}` : ''}" data-mk-tile="${key}"><b>${big}</b><span>${esc(label)}</span>${extra}</div>`;
+  const note = (text) => `<i class="st-same">${esc(text)}</i>`;
+  function overviewTiles() {
+    const T = st.data.totals;
+    return `<div class="st-tiles">
+      ${tile('visits', esc(num(T.visits)), t('mkt.tile.visits'), moveText('visits', true))}
+      ${tile('uniques', esc(num(T.uniques)), t('mkt.tile.uniques'), moveText('uniques', true))}
+      ${tile('paidOrders', `${esc(num(T.paidOrders))} <small class="mk-small">${esc(t('mkt.tile.paidOrdersSmall'))}</small>`, t('mkt.tile.bought', { p: pct(T.bought) }), moveText('bought', false))}
+      ${tile('sales', esc(money(T.sales)), t('mkt.tile.sales'), moveText('sales', false), 'money')}
+      ${tile('avgOrder', esc(money(T.avgOrder)), t('mkt.tile.avgOrder'), moveText('avgOrder', false), 'money')}
+      ${tile('newCustomers', esc(num(T.newCustomers)), t('mkt.tile.newCustomers'), moveText('newCustomers', false))}
+    </div>`;
+  }
+  const box = (key, title, sub, body) => `<div class="st-box" data-mk-box="${key}"><h3>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</h3>${body}</div>`;
+  const li = (a, b, cls = '') => `<div class="st-li"><span>${a}</span><b class="${cls}">${b}</b></div>`;
+  const none = (k) => `<p class="muted small st-none">${esc(t(k))}</p>`;
+  function funnel() {
+    const rows = funnelRows(st.data.funnel).map(([step, n, w, drop]) => `<div class="mk-fun-r" data-mk-step="${step}"><span class="mk-fun-l">${esc(t('mkt.fun.' + step))}</span><span class="mk-fun-track"><i style="width:${w}%"></i></span><b>${esc(num(n))}</b><small>${drop == null ? '' : `<span class="${drop >= 50 ? 'st-red' : 'st-amber'}">${esc(t('mkt.fun.drop', { p: pct(drop) }))}</span>`}</small></div>`).join('');
+    const T = st.data.totals;
+    const foot = `${t('mkt.fun.note')}${T.expired ? ` ${P().plural('mkt.fun.expired', T.expired)}` : ''}`;
+    return box('funnel', t('mkt.fun.title'), t('mkt.fun.sub', { when: t('mkt.when.' + st.period) }), `<div class="mk-fun">${rows}</div><p class="small muted mk-fun-foot">${esc(foot)}</p>`);
+  }
+  const chName = (c) => t('mkt.ch.' + c);
+  const chSub = (r) => t(r.channel === 'google' && r.paidVisits ? 'mkt.chs.googlePaid' : 'mkt.chs.' + r.channel);
+  function sources() {
+    const rows = st.data.channels.map((r) => li(`${esc(chName(r.channel))} <small class="muted">${esc(chSub(r))}</small>`, `<bdi>${esc(P().plural('mkt.nVisits', r.visits))}</bdi> · <bdi>${esc(money(r.sales))}</bdi>`)).join('');
+    return box('sources', t('mkt.src.title'), t('mkt.src.sub'), rows || none('mkt.none.visits'));
+  }
+  function campaigns() {
+    const list = st.data.campaigns.filter((c) => c.sales > 0);
+    const rows = list.map((c) => li(`${line(c.campaign)} <small class="muted">(${esc(chName(c.channel))})</small>`, esc(money(c.sales)))).join('');
+    return box('campaigns', t('mkt.camp.title'), t('mkt.camp.sub'), rows || none('mkt.none.campaigns'));
+  }
+  function overview() {
+    return `${overviewTiles()}<div class="st-two">${funnel()}${sources()}</div><div class="mk-one">${campaigns()}</div>`;
+  }
+  function countriesNote() {
+    const T = st.data.totals;
+    let names = null;
+    try { names = new Intl.DisplayNames([ar() ? 'ar' : 'en'], { type: 'region' }); } catch (e) { names = null; }
+    if (T.egypt == null) return '';
+    const others = (st.data.countries || []).filter((c) => c.code !== 'EG' && c.code !== 'XX').slice(0, 2);
+    const rest = Math.max(0, Math.round((100 - T.egypt - others.reduce((n, c) => n + c.share, 0)) * 10) / 10);
+    const parts = others.map((c) => `${names ? names.of(c.code) : c.code} ${pct(c.share)}`);
+    if (rest > 0) parts.push(`${t('mkt.others')} ${pct(rest)}`);
+    return parts.length ? note(parts.join(' · ')) : '';
+  }
+  function visitorTiles() {
+    const T = st.data.totals;
+    return `<div class="st-tiles">
+      ${tile('visits', esc(num(T.visits)), t('mkt.tile.visits'))}
+      ${tile('uniques', esc(num(T.uniques)), t('mkt.tile.uniques'))}
+      ${tile('views', esc(num(T.views)), t('mkt.tile.views'))}
+      ${tile('perVisit', esc(num(T.perVisit)), t('mkt.tile.perVisit'))}
+      ${tile('mobile', esc(pct(T.mobile)), t('mkt.tile.mobile'), T.visits ? note(t('mkt.tile.mobileNote', { d: pct(T.desktop), t: pct(T.tablet) })) : '')}
+      ${tile('egypt', esc(pct(T.egypt)), t('mkt.tile.egypt'), countriesNote())}
+      ${tile('duration', esc(duration(T.avgDuration, num, ar())), t('mkt.tile.duration'))}
+    </div>`;
+  }
+  function sourcesTable() {
+    const d = st.data;
+    const T = d.totals;
+    const cols = ['source', 'visits', 'uniques', 'paidOrders', 'bought', 'sales', 'newCustomers'];
+    if (!d.channels.length) return `<h3 class="st-h">${esc(t('mkt.table.title'))}</h3><div class="st-box">${none('mkt.none.visits')}</div>`;
+    const cells = (r) => [num(r.visits), num(r.uniques), num(r.paidOrders), pct(r.bought), money(r.sales), num(r.newCustomers)];
+    if (phone()) {
+      const pair = (k, v) => `<span class="st-pair"><small>${esc(t('mkt.col.' + k))}</small><b>${esc(v)}</b></span>`;
+      const cards = d.channels.map((r) => `<div class="st-card" data-mk-ch="${r.channel}"><span class="st-card-h"><b>${esc(chName(r.channel))}</b><small class="muted">${esc(chSub(r))}</small></span><span class="st-card-g">${cells(r).map((v, i) => pair(cols[i + 1], v)).join('')}</span></div>`).join('');
+      return `<h3 class="st-h">${esc(t('mkt.table.title'))}</h3><div class="st-cards" data-mk-part="sources">${cards}<div class="st-card mk-total"><span class="st-card-h"><b>${esc(t('mkt.total'))}</b></span><span class="st-card-g">${[num(T.visits), num(T.uniques), num(T.paidOrders), pct(T.bought), money(T.sales), num(T.newCustomers)].map((v, i) => pair(cols[i + 1], v)).join('')}</span></div></div>`;
+    }
+    const head = cols.map((c) => `<th>${esc(t('mkt.col.' + c))}</th>`).join('');
+    const body = d.channels.map((r) => `<tr data-mk-ch="${r.channel}"><td><b>${esc(chName(r.channel))}</b><br><small class="muted">${esc(chSub(r))}</small></td>${cells(r).map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('');
+    const foot = `<tr><td><b>${esc(t('mkt.total'))}</b></td>${[num(T.visits), num(T.uniques), num(T.paidOrders), pct(T.bought), money(T.sales), num(T.newCustomers)].map((v) => `<td><b>${esc(v)}</b></td>`).join('')}</tr>`;
+    return `<h3 class="st-h">${esc(t('mkt.table.title'))}</h3><div class="st-tablewrap" data-mk-part="sources"><table class="st-table mk-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>`;
+  }
+  function topPages() {
+    const rows = (st.data.pages || []).slice(0, 5).map((p) => { const [k, prm] = pageWords(p.page, productName); return li(line(t(k, prm)), esc(num(p.views))); }).join('');
+    return box('pages', t('mkt.pages.title'), '', rows || none('mkt.none.visits'));
+  }
+  function visitors() {
+    return `${visitorTiles()}${sourcesTable()}<div class="mk-one mk-gap">${topPages()}</div><div class="mk-note" data-mk-note>${t('mkt.how')}</div>`;
+  }
+  // ---------- «الأدوات» ----------
+  const stateTag = (on) => `<em class="st-tag ${on ? 't-green' : 't-grey'}">${esc(t(on ? 'mkt.on' : 'mkt.off'))}</em>`;
+  function tools() {
+    const s = st.settings || { ga4: '', ga4On: false };
+    const owner = isOwner();
+    const field = owner
+      ? `<form class="mk-ga" data-mk-ga><label for="mk-ga-id">${esc(t('mkt.ga.id'))}</label><span class="mk-ga-row"><input id="mk-ga-id" name="ga4" dir="ltr" autocomplete="off" spellcheck="false" maxlength="20" placeholder="G-XXXXXXXXXX" value="${esc(s.ga4 || '')}"><button type="submit" class="btn btn-sm btn-primary"${st.saving ? ' disabled' : ''}>${esc(t('mkt.save'))}</button></span><span class="small st-red" data-mk-ga-err hidden></span></form>`
+      : `<div class="mk-input${s.ga4 ? '' : ' off'}">${esc(t('mkt.ga.id'))}: <bdi dir="ltr">${esc(s.ga4 || '—')}</bdi></div>`;
+    const ga = `<div class="st-box mk-tool" data-mk-tool="ga4"><h3>${esc(t('mkt.ga.title'))} ${stateTag(s.ga4On)}</h3>${field}<p class="small muted">${esc(t('mkt.ga.help'))}</p>${owner ? '' : `<p class="small muted">${esc(t('mkt.mgmtOnly'))}</p>`}</div>`;
+    const consent = box('consent', t('mkt.consent.title'), t('mkt.consent.sub'), `<div class="mk-text" data-mk-consent-preview><p>${esc(t('mk.consent.text'))}</p><span class="mk-chip on">${esc(t('mk.consent.yes'))}</span> <span class="mk-chip">${esc(t('mk.consent.no'))}</span> <span class="small mk-u">${esc(t('mk.consent.details'))}</span></div><p class="small muted">${esc(t('mkt.consent.when'))}</p>`);
+    const yes = (k) => `<span class="st-good">✓ ${esc(t(k))}</span>`;
+    const role = box('role', t('mkt.role.title'), t('mkt.role.sub'), [
+      li(esc(t('mkt.role.visitors')), yes('mkt.role.sees')),
+      li(esc(t('mkt.role.sales')), yes('mkt.role.sees')),
+      li(esc(t('mkt.role.work')), yes('mkt.role.works')),
+      li(esc(t('mkt.role.money')), `<span class="st-red">✗ ${esc(t('mkt.role.no'))}</span>`),
+      li(esc(t('mkt.role.phones')), `<span class="st-amber">${esc(t('mkt.role.agreed'))}</span>`),
+    ].join(''));
+    return `<div class="mk-tools">${ga}</div><div class="st-two mk-tools-two">${consent}${role}</div>`;
+  }
+
+  function render() {
+    const el = section();
+    if (!el || !H) return;
+    const lead = st.sub === 'visitors' ? `${t('mkt.lead.visitors')}${st.data && st.data.tools && st.data.tools.ga4 ? ` ${t('mkt.lead.visitorsGa')}` : ''}` : t('mkt.lead.' + st.sub);
+    let body;
+    if (st.sub === 'tools') body = st.settings ? tools() : `<p class="na-loading">${esc(t('st.loading'))}</p>`;
+    else if (!st.data) body = `<p class="na-loading">${esc(st.failed ? t('mkt.failed') : t('st.loading'))}</p>`;
+    else body = `${periodBar()}${st.failed ? `<p class="st-red small">${esc(t('mkt.failed'))}</p>` : ''}${st.sub === 'visitors' ? visitors() : overview()}`;
+    const keepGa = el.querySelector('#mk-ga-id');
+    const typed = keepGa && document.activeElement === keepGa ? keepGa.value : null;
+    el.innerHTML = `<p class="muted st-lead">${esc(lead)}</p>${tabs()}${body}`;
+    if (typed != null) { const f = el.querySelector('#mk-ga-id'); if (f) { f.value = typed; f.focus(); } }
+  }
+
+  async function show({ auto } = {}) {
+    if (!H) return;
+    if (!st.data && !st.settings) render();
+    if (st.sub === 'tools') { if (!auto || !st.settings) await loadSettings(); }
+    else await load(!auto);
+    if (auto && document.activeElement && document.activeElement.closest && document.activeElement.closest('#tab-marketing input')) return;
+    render();
+  }
+  function download() {
+    const b = document.createElement('button');
+    b.dataset.download = `/api/admin/marketing.csv?${query(range())}&lang=${P().lang}`;
+    b.hidden = true;
+    document.body.appendChild(b);
+    b.click();
+    b.remove();
+    if (H.toast) H.toast(t('st.excelToast'));
+  }
+  async function saveGa(form) {
+    const input = form.querySelector('[name="ga4"]');
+    const err = form.querySelector('[data-mk-ga-err]');
+    const id = String(input.value || '').trim().toUpperCase();
+    if (id && !/^G-[A-Z0-9]{4,16}$/.test(id)) { err.textContent = t('mkt.ga.bad'); err.hidden = false; input.focus(); return; }
+    st.saving = true;
+    try {
+      st.settings = await H.api('/api/admin/marketing/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ga4: id }) });
+      if (H.toast) H.toast(t(id ? 'mkt.ga.saved' : 'mkt.ga.offDone'));
+    } catch (e) {
+      if (H.toast) H.toast(e.message || t('mkt.failed'), 'error');
+    } finally {
+      st.saving = false;
+      render();
+    }
+  }
+
+  function init(host) {
+    // (Called by admin.js, or by this file itself until admin.js is wired: the first one wins.)
+    if (host && host.fromAdmin !== false) wired = true;
+    H = host;
+    const el = section();
+    if (!el || el.dataset.mkReady) return;
+    el.dataset.mkReady = '1';
+    el.addEventListener('click', async (e) => {
+      const sub = e.target.closest('[data-mk-sub]');
+      if (sub) { st.sub = sub.dataset.mkSub; render(); await show({}); return; }
+      const per = e.target.closest('[data-mk-period]');
+      if (per) {
+        st.period = per.dataset.mkPeriod;
+        if (st.period === 'custom' && !st.from) { const r = S().rangeOf('month'); st.from = r.from; st.to = r.to; }
+        render();
+        await load(true);
+        render();
+        return;
+      }
+      if (e.target.closest('[data-mk-excel]')) download();
+    });
+    el.addEventListener('submit', (e) => {
+      const form = e.target.closest('[data-mk-ga]');
+      if (!form) return;
+      e.preventDefault();
+      saveGa(form);
+    });
+    el.addEventListener('change', async (e) => {
+      const day = e.target.closest('[data-mk-day]');
+      if (!day) return;
+      st[day.dataset.mkDay] = /^\d{4}-\d{2}-\d{2}$/.test(day.value) ? day.value : '';
+      await load(true);
+      render();
+    });
+    if (typeof window.matchMedia === 'function') {
+      const mq = window.matchMedia(PHONE);
+      const redraw = () => { if (st.data && !el.hidden) render(); };
+      if (mq.addEventListener) mq.addEventListener('change', redraw); else if (mq.addListener) mq.addListener(redraw);
+    }
+  }
+  function onLang(isOpen) { if (isOpen) render(); }
+  function reset() {
+    Object.assign(st, { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, saving: false });
+    const el = section();
+    if (el) el.innerHTML = '';
+  }
+
+  // ---------- Until admin.js is wired: the tab looks after itself ----------
+  // (The menu's «التسويق» button sets #dash's data-screen through admin.js's showTab; this section is shown and drawn
+  // then. admin.js's own hooks, once wired, do the same; both together do no harm.)
+  function selfHost() {
+    const token = () => { try { return sessionStorage.getItem('pod-admin-token') || ''; } catch (e) { return ''; } };
+    const perms = () => { try { const s = JSON.parse(sessionStorage.getItem('pod-mk-perms') || 'null'); return new Set(s || []); } catch (e) { return new Set(); } };
+    return {
+      fromAdmin: false,
+      api: (url, o = {}) => P().api(url, { ...o, headers: { ...(o.headers || {}), Authorization: `Bearer ${token()}` } }),
+      toast: (m, kind) => (P().toast ? P().toast(m, kind) : undefined),
+      can: (p) => perms().has(p),
+    };
+  }
+  function selfWire() {
+    const dash = $('dash');
+    const el = section();
+    if (!dash || !el) return;
+    // A device where a team member signed in to the dashboard is never counted on the site (docs/marketing §1).
+    const markStaff = () => { if (!dash.hidden) { try { localStorage.setItem('pod-staff', '1'); } catch (e) { /* private mode */ } } };
+    let timer = null;
+    const follow = async () => {
+      markStaff();
+      const on = dash.dataset.screen === 'marketing' && !dash.hidden;
+      if (wired) return;
+      el.hidden = !on;
+      if (on) {
+        // (Who is signed in, for what the tools card offers: the session's permissions.)
+        if (!H) {
+          init(selfHost());
+          try { const s = await selfHost().api('/api/admin/session'); sessionStorage.setItem('pod-mk-perms', JSON.stringify(s.perms || [])); } catch (e) { /* signed out */ }
+        }
+        await show({});
+        if (!timer) timer = setInterval(() => { if (!el.hidden && !wired) show({ auto: true }); }, 15000);
+      }
+    };
+    new MutationObserver(follow).observe(dash, { attributes: true, attributeFilter: ['data-screen', 'hidden'] });
+    follow();
+    document.addEventListener('pod:langchange', () => { if (!wired && !el.hidden) render(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', selfWire);
+  else selfWire();
+
+  return { init, show, onLang, reset, helpers };
+})();
+if (typeof module !== 'undefined') module.exports = window.AdminMarketing;

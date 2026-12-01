@@ -47,6 +47,7 @@ const { PROTECTED } = require('./owners');
 const plans = require('./plans');
 const skus = require('./sku');
 const printers = require('./printers');
+const marketingRoutes = require('./marketing-routes');
 const stats = require('./stats');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
@@ -967,6 +968,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     next();
   });
+
+  // «التسويق» (Management, 1 Dec 2026, #139): the visitor counter, the tab's data, the tools. Mounted before the preview
+  // gate, the pages and the static files; adminGate is defined further down, hence the wrapper.
+  const marketing = marketingRoutes.mount(app, { store, dataDir, guard: (req, res, next) => adminGate(req, res, next), HttpError });
+  app.locals.marketing = marketing;
 
   // The dashboard's address however it is typed (/admin/, /Admin, /admin.html): the dashboard itself.
   app.get(/^\/admin(?:\.html)?\/?$/i, (req, res, next) => (req.path === '/admin' ? next() : res.redirect(301, '/admin')));
@@ -5030,6 +5036,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // The order page's secret key: only the customer's links (email, cart, account) carry it.
       linkKey: crypto.randomBytes(16).toString('base64url'),
       lang: langOf(req),
+      // «التسويق»: where the visitor came from (the order form sends pod-src), for exact sales per channel.
+      ...(marketing.cleanSource(req.body.source) ? { source: marketing.cleanSource(req.body.source) } : {}),
       // The shop's address the order was placed from: the links in emails sent later in the background (the reminder
       // before the hold ends, the cancel when it ran out), when SITE_URL isn't set (QA #61).
       ...(linkBase(req) ? { site: linkBase(req) } : {}),
@@ -12053,7 +12061,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const CAPTCHA_PAGES = new Set(['cart', 'account', 'editor']);
   const sendPage = (res, name, html) => {
     res.set('Cache-Control', 'no-cache');
-    res.set('Content-Security-Policy', pageCsp.get(name));
+    // (The page policy with the marketing tools that are on: unchanged while Google Analytics is off.)
+    res.set('Content-Security-Policy', marketing.csp(pageCsp.get(name)));
     res.type('html').send(html);
   };
   // ---------- Link previews (WhatsApp, Facebook) ----------

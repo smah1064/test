@@ -13,7 +13,7 @@
 window.AdminRoles = (() => {
   'use strict';
 
-  const ROLES = ['owner', 'finance', 'operations', 'catalogue'];
+  const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing'];
   const PERMS = [
     'orders.view', 'orders.amounts', 'orders.work', 'review.view', 'review.work', 'production', 'files',
     'houses.view', 'houses.edit', 'customers.view', 'customers.contact', 'rights', 'catalog.view', 'catalog.edit',
@@ -23,6 +23,8 @@ window.AdminRoles = (() => {
     'payables', 'cash',
     // (Part 3: materials and stock; counts and waste by Operations and Finance.)
     'stock',
+    // («التسويق», Management's decision 4, 1 Dec 2026, #139.)
+    'marketing.view',
   ];
   /** What each role is for (the server's list decides; this is for the words on the Staff tab and old sessions). */
   const ROLE_PERMS = {
@@ -30,6 +32,7 @@ window.AdminRoles = (() => {
     finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments', 'payables', 'cash', 'stock', 'customers.view'],
     operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'rights', 'stock'],
     catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
+    marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],
   };
   /** A product manager's sign-in from before roles (the old server lets them use the catalogue routes only). */
   const LEGACY_PRODUCTS = ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'];
@@ -37,7 +40,7 @@ window.AdminRoles = (() => {
   const TAB_PERM = {
     // (Today: everyone's first screen in the new layout, QA #67; the server sends each part only to whom it is for.)
     today: null, queue: 'production', housejobs: 'orders.view', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
-    houses: 'houses.view', accounts: 'accounts.view', parties: 'payables', cash: 'cash', materials: 'stock', coupons: 'coupons.view', customers: 'customers.view', problems: 'orders.view', stats: 'orders.view',
+    houses: 'houses.view', accounts: 'accounts.view', parties: 'payables', cash: 'cash', materials: 'stock', coupons: 'coupons.view', customers: 'customers.view', problems: 'orders.view', stats: 'orders.view', marketing: 'marketing.view',
     products: 'catalog.view', preview: 'preview', rights: 'rights', staff: 'staff', approvals: null, activity: null, backup: 'backup',
   };
   const TABS = Object.keys(TAB_PERM);
@@ -87,7 +90,7 @@ window.AdminRoles = (() => {
   function tabAllowed(acc, tab) {
     if (!acc || !(tab in TAB_PERM)) return false;
     if (tab === 'approvals' || tab === 'activity' || tab === 'today') return acc.system;
-    if (tab === 'staff' || tab === 'backup' || tab === 'parties' || tab === 'cash' || tab === 'materials' || tab === 'problems' || tab === 'housejobs' || tab === 'stats') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
+    if (tab === 'staff' || tab === 'backup' || tab === 'parties' || tab === 'cash' || tab === 'materials' || tab === 'problems' || tab === 'housejobs' || tab === 'stats' || tab === 'marketing') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
     return can(acc, TAB_PERM[tab]);
   }
   const tabsFor = (acc) => TABS.filter((tab) => tabAllowed(acc, tab));
@@ -130,6 +133,11 @@ window.AdminRoles = (() => {
     catalogue: {
       does: [{ key: 'edit', has: ['catalog.edit', 'library.edit'], waits: ['PUT /api/admin/catalog/:id', 'POST /api/admin/catalog', 'POST /api/admin/library', 'PATCH /api/admin/library/:id'] }],
       never: [{ key: 'see', lacks: ['orders.view', 'customers.view', 'accounts.view'] }],
+    },
+    // («التسويق», Management's decision 4, 1 Dec 2026, #139: the picture «دور التسويق في الفريق».)
+    marketing: {
+      does: [{ key: 'see', has: ['marketing.view', 'coupons.view'], waits: ['POST /api/admin/coupons'], mgmt: ['PUT /api/admin/marketing/settings'] }],
+      never: [{ key: 'money', lacks: ['accounts.view', 'orders.amounts', 'costs.edit', 'expenses.edit', 'settings'] }],
     },
   };
   /** The screens a list of permissions opens, in TABS order (Today, own requests and own activity are everyone's: left out). */

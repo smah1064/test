@@ -236,6 +236,7 @@
     if (window.AdminProblems) AdminProblems.reset();
     if (window.AdminHouseJobs) AdminHouseJobs.reset();
     if (window.AdminStats) AdminStats.reset();
+    if (window.AdminMarketing) AdminMarketing.reset();
     if (window.AdminGifts) AdminGifts.reset();
     cashPlacesList = null;
     for (const m of [window.AdminStaff, window.AdminApprovals, window.AdminActivity, window.AdminOrderFilters]) if (m) m.reset();
@@ -354,7 +355,7 @@
   // ---------- The new layout (owner's approved redesign: QA #67, stage 1) ----------
   // A side menu by groups on a computer; on a phone a bottom bar with the role's main screens and «المزيد» for the
   // rest; one search box at the top; Today first. The screens themselves are the ones the old tabs opened.
-  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'] };
+  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'], marketing: ['today', 'marketing', 'coupons'] };
   // (The phone bar's shorter words for two of them.)
   const BAR_WORDS = { orders: 'sh.ordersShort', library: 'sh.libraryShort' };
   const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count', housejobs: 'hj-count' };
@@ -384,7 +385,7 @@
   function barTabs() {
     if (!access) return [];
     const roles = access.roles || [];
-    const main = access.owner ? 'owner' : ['operations', 'finance', 'catalogue'].find((r) => roles.includes(r)) || 'owner';
+    const main = access.owner ? 'owner' : ['operations', 'finance', 'catalogue', 'marketing'].find((r) => roles.includes(r)) || 'owner';
     return (BAR[main] || BAR.owner).filter((tb) => AdminRoles.tabAllowed(access, tb));
   }
   /** The menu's group names only over a group with something this person may open; who is signed in; the phone bar. */
@@ -641,6 +642,7 @@
     $('tab-problems').hidden = tab !== 'problems';
     $('tab-housejobs').hidden = tab !== 'housejobs';
     $('tab-stats').hidden = tab !== 'stats';
+    if ($('tab-marketing')) $('tab-marketing').hidden = tab !== 'marketing';
     $('tab-customers').hidden = tab !== 'customers';
     $('tab-preview').hidden = tab !== 'preview';
     $('tab-rights').hidden = tab !== 'rights';
@@ -3248,6 +3250,7 @@
     else if (tab === 'problems' && window.AdminProblems) await AdminProblems.show({ auto });
     else if (tab === 'housejobs' && window.AdminHouseJobs) await AdminHouseJobs.show({ auto });
     else if (tab === 'stats' && window.AdminStats) await AdminStats.show({ auto });
+    else if (tab === 'marketing' && window.AdminMarketing) await AdminMarketing.show({ auto });
     else if (tab === 'rights') await AdminRights.show({ auto });
     else if (tab === 'film') {
       const items = (await adminApi('/api/admin/dtf-items')).items;
@@ -3285,6 +3288,7 @@
     if (tab === 'problems' && window.AdminProblems) AdminProblems.onLang();
     if (window.AdminHouseJobs) AdminHouseJobs.onLang(tab === 'housejobs');
     if (window.AdminStats) AdminStats.onLang(tab === 'stats');
+    if (window.AdminMarketing) AdminMarketing.onLang(tab === 'marketing');
     if (tab === 'rights') AdminRights.onLang();
     else AdminRights.badge();
     if (tab === 'queue' && lastQueue) renderQueue(lastQueue);
@@ -4653,6 +4657,8 @@
   // Customers' problem reports (Get help): its own file, the same dialogs and toasts.
   if (window.AdminHouseJobs) AdminHouseJobs.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), refresh: () => refresh() });
   if (window.AdminStats) AdminStats.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
+  // «التسويق» (#139, stage 1).
+  if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can });
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)
