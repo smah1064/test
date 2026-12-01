@@ -23,7 +23,7 @@ let dataDir;
 let owner;
 
 async function start() {
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0, requireApproval: false });
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
@@ -288,7 +288,7 @@ test('a team link works on every copy of the shop and after a restart (nothing k
   const ops = await addMember('opscopies', ['operations']);
   const t = await teamLink(order.id, ops.token);
   // A second copy of the app on the same data folder.
-  const app2 = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0, requireApproval: false });
+  const app2 = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0, requireApproval: false });
   const server2 = await new Promise((resolve) => { const s = app2.listen(0, () => resolve(s)); });
   try {
     const r = await fetch(`http://127.0.0.1:${server2.address().port}/api/orders/${order.id}/team`, { headers: { 'x-team-view': t.ticket, Cookie: t.cookie } });

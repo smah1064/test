@@ -341,7 +341,7 @@ details.font-picker[open] summary { border-bottom: 1px solid var(--line); }
 .pay-box { border: 2px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 12px 0; background: var(--accent-soft); }
 .pay-box strong { display: block; }
 .pay-box span { font-size: 13px; color: var(--ink-2); }
-/* Paying in advance only (src/payment-wording.js; owner's decisions, 26 Nov): the order page's payment box is calm
+/* Paying in advance (the only way; owner's decisions, 26 Nov): the order page's payment box is calm
    (paid already, nothing for the courier), the ways to pay under the checkout's, and the money-back guarantee's
    line (under Add to cart), link (home), badge (by Place order) and card (order page). */
 .pay-box .pay-methods { display: block; margin-top: 2px; font-weight: 700; }

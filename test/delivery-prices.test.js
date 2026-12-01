@@ -17,7 +17,7 @@ let base;
 let dataDir;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-dlvp-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -46,7 +46,7 @@ test('the owner changes the delivery prices; the shop and the prices sent to the
   const shop = await (await call('GET', '/api/products')).json();
   assert.deepStrictEqual([shop.pricing.shipping, shop.pricing.freeShippingOver, shop.delivery.expressFee], [60, 1000, 120]);
   // Saved: a restarted app (the same data folder) keeps them.
-  const again = createApp({ dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false });
+  const again = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false });
   assert.ok(again);
   assert.strictEqual(products.shippingFor(10), 60);
 });

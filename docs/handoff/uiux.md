@@ -14,12 +14,12 @@ account (brief written by that chat, 28 Nov 2026, with notes from the main chat 
   anything big goes live; number the decisions you need. He answers by number.
 - Wording: friendly Egyptian Arabic. Never call the site «محل». Layouts work at 360 px, mirrored in RTL, no
   sideways scroll, thumb-size buttons (44 px).
-- Prepayment only at launch: no new UI that depends on cash on delivery; point out COD texts. The switch is
-  `src/payment-wording.js` PREPAY_ONLY (off). Payment methods: card, Vodafone Cash, InstaPay.
+- Paying in advance is the only way (Management, 1 Dec 2026: cash on delivery removed, before the launch too):
+  Vodafone Cash or InstaPay transfer; a card joins later. No UI or text may offer or promise cash on delivery.
 - Money-back guarantee (owner's decision): print not matching the preview, or a damaged or wrong item; the
   customer chooses a free reprint or a refund; within 7 days of delivery; photo + order number by WhatsApp or
-  email, no return; refund the same way within 7 days. Change of mind is not covered. Behind the PREPAY switch;
-  `/guarantee` is 404 while it is off.
+  email, no return; refund the same way within 7 days. Change of mind is not covered. Shown since 1 Dec 2026
+  (home page, ready design, editor, checkout, order page, emails, and its own page `/guarantee`).
 - Marvel license: see CLAUDE.md. Official files only, art unchanged, © lines kept. The name is a separate text
   layer; Marvel lettering is never repainted.
 - Credits: Creative Claw is connected on the MAIN account only. If a mock-up or photo needs it, ask in a

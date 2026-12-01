@@ -33,7 +33,7 @@ const OPEN = [{ max: 1e6, ms: 1000 }];
 
 async function start(limits = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-t1-2614-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner', limits: { designs: OPEN, orders: OPEN, couponTry: OPEN, accountSignup: OPEN, accountLogin: OPEN, ...limits }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner', limits: { designs: OPEN, orders: OPEN, couponTry: OPEN, accountSignup: OPEN, accountLogin: OPEN, ...limits }, cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   return { base, close: () => { server.close(); fs.rmSync(dataDir, { recursive: true, force: true }); } };
@@ -110,7 +110,7 @@ function copy(dataDir) {
     const { createApp } = require(${JSON.stringify(path.join(__dirname, '../src/app'))});
     const open = [{ max: 1e6, ms: 1000 }];
     const limits = Object.fromEntries(['designs', 'designsAll', 'shares', 'views'].map((k) => [k, open]));
-    const s = createApp({ dataDir: ${JSON.stringify(dataDir)}, adminPassword: 'secret', limits, cleanupEvery: 0, requireApproval: false }).listen(0, '127.0.0.1', () => console.log('PORT ' + s.address().port));`;
+    const s = createApp({ ordersArrivePaid: true, dataDir: ${JSON.stringify(dataDir)}, adminPassword: 'secret', limits, cleanupEvery: 0, requireApproval: false }).listen(0, '127.0.0.1', () => console.log('PORT ' + s.address().port));`;
   const child = spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
   return new Promise((resolve, reject) => {
     let out = '';

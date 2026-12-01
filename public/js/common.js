@@ -115,57 +115,21 @@
   }
 
   // ---------- How the shop takes payment ----------
-  // Cash on delivery during the preview; paying in advance only from launch (src/payment-wording.js). The server
-  // says which (/api/products, an order's `shop.payment`, the dashboard's session). While it is in advance, a text
-  // with a prepay wording ('key.prepay' next to 'key' in i18n.js) shows that one instead: no page promises cash
-  // on delivery. Otherwise every text is as it always was.
-  let prepayOnly = false;
+  // In advance only, by Vodafone Cash or InstaPay (Management, 1 Dec 2026: no cash on delivery). The server says
+  // whether the transfer details are saved (/api/products, an order's `shop.payment`, the dashboard's session).
   let ways = {};
   const payment = {
-    get prepayOnly() {
-      return prepayOnly;
-    },
-    /** Paying in advance: a transfer can be made (the shop saved its details), and online (not yet: QA #30). */
+    get prepayOnly() { return true; },
+    /** A transfer can be made (the shop saved its details); online (a card) is not offered yet (QA #30). */
     get transfer() { return ways.transfer; },
     get online() { return ways.online; },
-    /** Both, while testing (owner, 29 Nov): cash on delivery, or paying in advance by transfer, chosen at checkout. */
-    get choice() { return Boolean(ways.choice); },
-    /** From the server's `payment` ({ prepayOnly }): the texts already on the page that change, change. */
+    /** From the server's `payment`: pages that offer the ways to pay are told when they change. */
     set(info) {
       const was = ways;
-      ways = { transfer: info && info.transfer, online: info && info.online, choice: Boolean(info && info.choice) };
-      const next = Boolean(info && info.prepayOnly);
-      if (next === prepayOnly) {
-        // (The ways to pay changed, the wording didn't: pages that offer them are told.)
-        if (was.transfer !== ways.transfer || Boolean(was.choice) !== ways.choice) document.dispatchEvent(new CustomEvent('pod:paymentchange', { detail: { prepayOnly } }));
-        return;
-      }
-      prepayOnly = next;
-      document.querySelectorAll('[data-i18n]').forEach((el) => {
-        if (STRINGS[el.dataset.i18n + '.prepay']) el.textContent = t(el.dataset.i18n);
-      });
-      prepayParts(document);
-      document.dispatchEvent(new CustomEvent('pod:paymentchange', { detail: { prepayOnly } }));
+      ways = { transfer: info && info.transfer, online: info && info.online };
+      if (was.transfer !== ways.transfer || was.online !== ways.online) document.dispatchEvent(new CustomEvent('pod:paymentchange', { detail: { prepayOnly: true } }));
     },
   };
-
-  /**
-   * Parts of a page there only while paying in advance (the money-back guarantee, the ways to pay: owner's
-   * decisions, 26 Nov): `data-prepay-only`, hidden and empty in the page. Then they get their words
-   * (`data-prepay-i18n`) and, for a link, its address (`data-prepay-href`); otherwise they stay hidden and empty.
-   */
-  function prepayParts(root) {
-    root.querySelectorAll('[data-prepay-only]').forEach((el) => {
-      if (el.dataset.prepayI18n) el.textContent = prepayOnly ? t(el.dataset.prepayI18n) : '';
-      if (el.dataset.prepayHref) {
-        if (prepayOnly) el.setAttribute('href', el.dataset.prepayHref);
-        else el.removeAttribute('href');
-      }
-      el.hidden = !prepayOnly;
-    });
-    // (And the parts that give way to them: today's words, hidden once paying in advance.)
-    root.querySelectorAll('[data-prepay-hide]').forEach((el) => { el.hidden = prepayOnly; });
-  }
 
   // ---------- Made, not printed (owner's decision, 28 Nov; QA #4) ----------
   // Engraved, laser-cut and CNC pieces (and any later way of making that isn't printing) are not printed: a text
@@ -185,22 +149,12 @@
     document.dispatchEvent(new CustomEvent('pod:madechange', { detail: { made: madeMode } }));
   }
   function pairFor(key, made) {
-    return (made && prepayOnly && STRINGS[key + '.make.prepay']) || (made && STRINGS[key + '.make'])
-      || (prepayOnly && STRINGS[key + '.prepay']) || STRINGS[key];
+    return (made && STRINGS[key + '.make']) || STRINGS[key];
   }
 
   /** Translate a UI string key. */
   function t(key, params) {
     const pair = pairFor(key, madeMode);
-    if (!pair) return key;
-    return fill(lang === 'ar' ? arabicDigits(pair[1]) : pair[0], params);
-  }
-  /**
-   * The cash-on-delivery wording whatever the site's switch says: for an order placed with cash on delivery before
-   * the site moved to paying in advance. It still is one: its page read «الدفع مقدّمًا: ٦٣٥ ج.م.» (QA #99, S-1).
-   */
-  function tCod(key, params) {
-    const pair = (madeMode && STRINGS[key + '.make']) || STRINGS[key];
     if (!pair) return key;
     return fill(lang === 'ar' ? arabicDigits(pair[1]) : pair[0], params);
   }
@@ -227,7 +181,6 @@
     root.querySelectorAll('[data-i18n-title]').forEach((el) => (el.title = t(el.dataset.i18nTitle)));
     root.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
     root.querySelectorAll('[data-i18n-placeholder]').forEach((el) => (el.placeholder = t(el.dataset.i18nPlaceholder)));
-    if (prepayOnly) prepayParts(root);
     const titleKey = document.body && document.body.dataset.titleKey;
     if (titleKey) document.title = t(titleKey);
   }
@@ -1631,7 +1584,7 @@
     get lang() {
       return lang;
     },
-    t, tCod, tr, arabicDigits, latinDigits, sep, setLang, applyI18n, textDir, tMade, setMade, isMade,
+    t, tr, arabicDigits, latinDigits, sep, setLang, applyI18n, textDir, tMade, setMade, isMade,
     get made() {
       return madeMode;
     },

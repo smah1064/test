@@ -52,7 +52,6 @@ const stats = require('./stats');
 const thumbs = require('./thumbs');
 const ai = require('./ai');
 const notify = require('./notify');
-const { PREPAY_ONLY } = require('./payment-wording');
 const dispatch = require('./dispatch');
 const accounting = require('./accounting');
 const finance = require('./finance');
@@ -400,7 +399,7 @@ function publicItem(item) {
   };
 }
 
-/** `payment`: how the shop takes payment ({ prepayOnly }, src/payment-wording.js), for the order page's and invoice's wording. */
+/** `payment`: how the shop takes payment (in advance only, Management 1 Dec 2026: no cash on delivery), for the order page's and invoice's wording. */
 const prepaidUnpaid = (o) => Boolean(o && o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid');
 /** What the customer sees of a payment: the amounts and states, never who on the team recorded them. */
 function customerPayment(p) {
@@ -574,7 +573,7 @@ function orderTimeline(order) {
   ];
 }
 /** The shop's own details, for invoices and the tracking page (and how it takes payment: see publicOrder). */
-function shopInfo(payment = { prepayOnly: PREPAY_ONLY }) {
+function shopInfo(payment = { prepayOnly: true }) {
   return {
     name: { en: 'ebda3', ar: 'إبداع' },
     url: notify.siteUrl() || null,
@@ -804,15 +803,15 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, prepayOnly = PREPAY_ONLY, payChoice = false, protectedStaff = PROTECTED }) {
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED }) {
   if (!adminPassword) throw new Error('adminPassword is required');
-  // How the shop takes payment, for the pages' and messages' wording (src/payment-wording.js; tests set it here).
-  // (Both, while testing: cash on delivery, or paying in advance by transfer for whoever chooses it. Owner, 29 Nov.)
-  const PAYMENT = Object.freeze({ prepayOnly: Boolean(prepayOnly), ...(!prepayOnly && payChoice ? { choice: true } : {}) });
-  /** The wording for one order: an order paid by transfer talks about paying in advance, whatever the shop's mode. */
-  const payFor = (o) => ({ prepayOnly: Boolean(PAYMENT.prepayOnly || (PAYMENT.choice && o && o.payment && o.payment.method && o.payment.method !== 'cod')) });
-  /** Checkout in "both" mode: the customer chose to pay by transfer. */
-  const choseTransfer = (body) => Boolean(PAYMENT.choice && body && typeof body.payWith === 'string' && body.payWith !== 'cod');
+  // How the shop takes payment: in advance only, by Vodafone Cash or InstaPay (Management, 1 Dec 2026: cash on delivery
+  // is gone, before the launch too). (`prepayOnly` stays in what the pages are told, for pages loaded before this.)
+  const PAYMENT = Object.freeze({ prepayOnly: true });
+  const payFor = () => PAYMENT;
+  // Tests only (never set by server.js): an order sent without a way to pay arrives as paid in advance and confirmed,
+  // so the tests of what happens after payment don't each pay first. Orders that name a way to pay go the real way.
+  const arrivesPaid = (body) => Boolean(ordersArrivePaid && !(body && body.payWith));
   const store = new Store(dataDir);
   // What customers pay for delivery: the owner's saved prices, read afresh each time (QA #16).
   setDeliveryProvider(() => store.db.deliveryPrices || null);
@@ -1302,8 +1301,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       mockup: { width: MOCKUP_WIDTH, height: MOCKUP_HEIGHT },
       pricing: { extraSide: EXTRA_SIDE_PRICE, shipping: deliveryPrices().flat, freeShippingOver: deliveryPrices().freeOver },
       delivery: { standardDays: DELIVERY_DAYS.standard, expressDays: DELIVERY_DAYS.express, expressFee: expressFee() },
-      // Paying in advance only (from launch) or cash on delivery (the preview): the pages' wording.
-      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly || PAYMENT.choice ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
+      // Paying in advance only: the pages' wording, and whether the transfer details are saved.
+      payment: { ...PAYMENT, transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false },
       categories: CATEGORIES,
       governorates: GOVERNORATES,
       contact: { whatsapp: notify.shopWhatsApp() || null },
@@ -4836,7 +4835,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return res.status(200).json(customerOrder(already, payFor(already)));
     }
     // Paying in advance: the way to pay is chosen and open before anything else is checked (QA #24 / #30).
-    if (PAYMENT.prepayOnly || choseTransfer(body)) prepayFor(req, 0);
+    if (!arrivesPaid(body)) prepayFor(req, 0);
     const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
     const c = {
       name: cleanString(customer.name, 'name', { max: 120 }),
@@ -5007,7 +5006,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const me = currentCustomer(req);
     // Wallet credit (signed in, paying in advance): taken off what is paid, checked again under the lock below.
     const credit = creditFor(req, total);
-    const payment = PAYMENT.prepayOnly || choseTransfer(req.body) ? prepayFor(req, round2(total - credit), { credit }) : { method: 'cod', status: 'pending' };
+    const payment = arrivesPaid(req.body)
+      ? { method: 'transfer', status: 'paid', amount: round2(total - credit), ...(credit ? { credit } : {}), paidAt: now, received: [], proofs: [] }
+      : prepayFor(req, round2(total - credit), { credit });
     const order = store.createOrder({
       id: crypto.randomUUID(),
       createdAt: now,
@@ -5020,8 +5021,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       shipping,
       delivery,
       total,
-      // Cash on delivery (the preview): collected by the courier. Paying in advance (launch, QA #24 / #30): the way the
-      // customer chose, waiting for the money, with where to send it as it was when they ordered; printing waits.
+      // Paid in advance (QA #24 / #30; the only way since 1 Dec 2026): the way the customer chose, waiting for the money,
+      // with where to send it as it was when they ordered; printing waits.
       payment,
       // (`creditFrom`: the wallet it came from, the account's own mobile, not the delivery one: it goes back there. #98)
       ...(credit ? { creditUsed: credit, creditFrom: walletKey(me && me.phone) } : {}),
@@ -5076,8 +5077,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     rememberOrderHere(req, res, order);
     res.status(201).json(customerOrder(order, payFor(order)));
     // Books: the AI redraws every page with the child, in the background, once the order is paid (Management, 30 Nov:
-    // the cover is drawn for everyone, the pages after payment; #100). Paid on the spot (credit) or cash on delivery:
-    // now.
+    // the cover is drawn for everyone, the pages after payment; #100). Paid on the spot (wallet credit): now.
     bookRedraws(order);
     // Tell the shop and the customer, after answering: sending never holds up or fails an order.
     // The shop's alerts have an hourly budget for the whole shop; the customer's confirmation is always
@@ -5091,7 +5091,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       store.save();
       return;
     }
-    notify.orderPlaced(order, { origin: linkBase(req), lang: order.lang, admin: toShop, customer: toCustomer, prepayOnly: payFor(order).prepayOnly })
+    notify.orderPlaced(order, { origin: linkBase(req), lang: order.lang, admin: toShop, customer: toCustomer })
       .then((result) => {
         order.notifications = { ...result, at: new Date().toISOString() };
         store.save();
@@ -5242,7 +5242,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const creditHome = (o) => o.creditFrom || (o.customer && o.customer.phone);
   /** The credit a signed-in customer's wallet takes off this total (paying in advance, a confirmed mobile), or 0. */
   function creditFor(req, total) {
-    if (!PAYMENT.prepayOnly || !(total > 0)) return 0;
+    if (!(total > 0)) return 0;
     const me = currentCustomer(req);
     if (!phoneConfirmed(me)) return 0;
     const bal = walletOf(me.phone).balance || 0;
@@ -6298,7 +6298,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (typeof notify.orderShipped !== 'function') return;
     const siteUrl = linkBase(req);
     Promise.resolve()
-      .then(() => notify.orderShipped(forCustomer(order), { siteUrl, prepayOnly: payFor(order).prepayOnly }))
+      .then(() => notify.orderShipped(forCustomer(order), { siteUrl }))
       .then((result) => {
         order.notifications = { ...(order.notifications || {}), shipped: { ...(result || {}), at: new Date().toISOString() } };
         store.save();
@@ -6779,7 +6779,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const order = UUID_RE.test(req.params.orderId) && store.getOrder(req.params.orderId);
     if (!order) throw new HttpError(404, 'orderNotFound');
     const status = payStatusOf(req, order);
-    order.payment = { ...(order.payment || { method: 'cod' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
+    order.payment = { ...(order.payment || { method: 'transfer' }), status, ...(status === 'paid' ? { paidAt: new Date().toISOString() } : { paidAt: null }) };
     store.save();
     if (status === 'paid') paidNow(order.id);
     return { payment: order.payment };
@@ -7421,8 +7421,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const list = store.db.approvals || [];
     res.json({
       ok: true, id: w.id, role: w.role, roles: w.roles, perms: [...w.perms], emailReady: notify.emailReady(),
-      // (The dashboard's payment lines: nothing to collect on delivery once the shop takes payment in advance.)
-      payment: { ...PAYMENT, ...(PAYMENT.prepayOnly || PAYMENT.choice ? { transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false } : {}) },
+      // (The dashboard's payment lines: paid in advance, nothing to collect on delivery.)
+      payment: { ...PAYMENT, transfer: Boolean(paySettings().wallet || paySettings().instapay), online: false },
       ...(w.emergency ? { emergency: true, weakPassword: auth.weak } : { name: w.name, shown: w.shown || w.name }),
       ...approvalCounts(w),
     });
@@ -8513,7 +8513,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     },
     // Marked paid with the status button, nothing typed: paid in advance, the whole amount would enter the books with
     // no place and no check, so a team member's waits for Management (record the transfer instead, which is checked
-    // against what is due). Cash on delivery, or back to not paid: at once. Review, 29 Nov.
+    // against what is due). Back to not paid (or an order from before 1 Dec 2026 paid on delivery): at once. Review, 29 Nov.
     'PATCH /api/admin/orders/:orderId/payment': (req) => {
       const order = orderFor(req);
       if (payStatusOf(req, order) === 'paid' && isPrepaid(order) && order.payment.status !== 'paid') return {};
@@ -12132,9 +12132,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   app.get(/^\/(?:([a-z0-9-]+)(?:\.html)?)?$/, (req, res, next) => {
     const name = req.params[0] || 'index';
-    // The money-back guarantee's page is there only while the shop takes payment in advance (src/payment-wording.js;
-    // owner's decision, 26 Nov): otherwise it is not found, like any unknown address (and never served as a file).
-    if (name === 'guarantee' && !PAYMENT.prepayOnly && !PAYMENT.choice) return notFound(req, res, () => res.status(404).end());
     const html = pageFor(name);
     if (!html) return next();
     const preview = (name === 'product' || name === 'design' || name === 'book') && previewFor(name, req);

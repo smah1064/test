@@ -40,7 +40,7 @@ async function mug(base, text = 'hi') {
 
 test('an offer this phone already had: after the order says so, the cart\'s price check uses the phone, and the order goes through', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-t2-2610a-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner', limits: OPEN_LIMITS, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner', limits: OPEN_LIMITS, cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (url, body, headers = {}) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
@@ -85,7 +85,7 @@ test('a name from Google sign-in loses hidden direction marks (as a typed one do
     const claims = { iss: 'https://accounts.google.com', aud: 'cid', exp: Math.floor(Date.now() / 1000) + 600, email_verified: true, sub: 'g-77', email: 'mark@example.com', name: '‮evil‬ Name‏' };
     return new Response(JSON.stringify({ id_token: `${b64({ alg: 'RS256' })}.${b64(claims)}.sig` }), { status: 200 });
   };
-  const app = createApp({ dataDir: dir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, requireApproval: false, oauthConfig: { google: { clientId: 'cid', clientSecret: 'sec' }, facebook: null }, oauthFetch });
+  const app = createApp({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, requireApproval: false, oauthConfig: { google: { clientId: 'cid', clientSecret: 'sec' }, facebook: null }, oauthFetch });
   const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const B = `http://127.0.0.1:${srv.address().port}`;
   const get = (u, cookie) => fetch(B + u, { redirect: 'manual', headers: cookie ? { cookie } : {} });
@@ -110,7 +110,7 @@ function copy(dataDir) {
     const { createApp } = require(${JSON.stringify(path.join(__dirname, '../src/app'))});
     const open = [{ max: 1e6, ms: 1000 }];
     const limits = Object.fromEntries(['designs', 'designsAll', 'orders', 'draftSave', 'accountSignup', 'accountLogin'].map((k) => [k, open]));
-    const s = createApp({ dataDir: ${JSON.stringify(dataDir)}, adminPassword: 'secret', limits, cleanupEvery: 0, requireApproval: false }).listen(0, '127.0.0.1', () => console.log('PORT ' + s.address().port));`;
+    const s = createApp({ ordersArrivePaid: true, dataDir: ${JSON.stringify(dataDir)}, adminPassword: 'secret', limits, cleanupEvery: 0, requireApproval: false }).listen(0, '127.0.0.1', () => console.log('PORT ' + s.address().port));`;
   const child = spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
   return new Promise((resolve, reject) => {
     let out = '';

@@ -1,11 +1,10 @@
 'use strict';
 
-// Paying in advance only, from launch (src/payment-wording.js; wording prepared with the owner's OK, 26 Nov, kept
-// off until the owner says so). The shop both ways, on a phone, in Arabic and English: switched off, the home
-// page, a ready design, the cart, an order, its invoice and the photos page say cash on delivery as today, with no
-// word of the money-back guarantee and no way to its page; switched on, nothing on them promises cash on delivery,
-// the new words are there, the guarantee is on the home page, a ready design, the editor, checkout and the order
-// page (with its own page), the ways to pay are named, and the order page's payment box is calm, not red.
+// Paying in advance is the only way (Management, 1 Dec 2026: cash on delivery removed). On a phone, in Arabic and
+// English: nothing on the home page, a ready design, the cart, an order, its invoice or the photos page promises
+// cash on delivery, the words of paying in advance are there, the guarantee is on the home page, a ready design, the
+// editor, checkout and the order page (with its own page), the ways to pay are named, and the order page's payment
+// box is calm, not red.
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
@@ -148,10 +147,10 @@ const GUARANTEE_PAGE = {
 };
 const WA = { off: { ar: '(الدفع عند الاستلام)', en: '(cash on delivery)' }, on: { ar: '(الدفع مقدّمًا)', en: '(payment in advance)' } };
 
-for (const prepayOnly of [false, true]) {
+for (const prepayOnly of [true]) {
   const mode = prepayOnly ? 'on' : 'off';
-  test(`prepay switch ${mode}: home, ready design, cart, order, invoice and photos (phone, Arabic and English)`, { timeout: 240000 }, async () => {
-    const srv = await startServer(prepayOnly ? { prepayOnly: true } : {});
+  test(`paying in advance only (${mode}): home, ready design, cart, order, invoice and photos (phone, Arabic and English)`, { timeout: 240000 }, async () => {
+    const srv = await startServer();
     const browser = await loadPlaywright().chromium.launch();
     try {
       const order = await placeOrder(srv.base);

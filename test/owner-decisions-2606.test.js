@@ -18,7 +18,7 @@ let server;
 let base;
 test.before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-owner-2606-'));
-  const app = createApp({ dataDir: dir, adminPassword: 'secret', limits: { designs: [OPEN], designsAll: [OPEN], removeBg: [OPEN], removeBgAll: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret', limits: { designs: [OPEN], designsAll: [OPEN], removeBg: [OPEN], removeBgAll: [OPEN] }, cleanupEvery: 0, requireApproval: false });
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
 });

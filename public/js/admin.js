@@ -575,7 +575,7 @@
     if (typeof r.emailReady === 'boolean') emailReady = r.emailReady;
     setAccess(r, r.shown || r.name);
     sessionAt = Date.now();
-    // Cash on delivery or paid in advance: the orders' payment lines (src/payment-wording.js).
+    // The ways to pay (paid in advance only): whether the transfer details are saved.
     if (r.payment) POD.payment.set(r.payment);
     $('weak-pw').hidden = !(role === 'owner' && r.weakPassword);
   }
@@ -868,9 +868,9 @@
     const p = item.payment;
     let html = '';
     if (p && p.status === 'paid') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd><span class="pill pay-paid">${esc(t('admin.paidPill'))}</span>${total ? ` ${esc(t('admin.paidNothing', { amount: total }))}` : ''}</dd>`;
-    else if (p && p.method === 'cod') html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(total ? t('admin.collect', { amount: total }) : t('ship.cod'))}</dd>`;
     // (Paid in advance, not paid yet: the way and what is waited for. QA #24.)
-    else if (p && p.method) html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(t('pay.waitingLine', { way: PAY_WAY(p.method), amount: total }))}</dd>`;
+    // (Orders from before 1 Dec 2026, paid on delivery, have no line: no way to wait for.)
+    else if (p && ['transfer', 'wallet', 'instapay', 'online'].includes(p.method)) html = `<dt>${esc(t('admin.spec.payment'))}</dt><dd>${esc(t('pay.waitingLine', { way: PAY_WAY(p.method), amount: total }))}</dd>`;
     // (A free-delivery coupon says what it did, not "-EGP 0". QA #19.)
     if (item.coupon) html += `<dt>${esc(t('coupon.discount'))}</dt><dd><bdi dir="ltr">${esc(item.coupon.code)}</bdi>${item.coupon.freeShipping ? `${SEP()}${esc(t('coupon.freeDelivery', { amount: AdminRoles.isAmount(item.coupon.shippingWaived) ? money(item.coupon.shippingWaived) : '' }).replace(/ \(\)$/, ''))}` : AdminRoles.isAmount(item.coupon.discount) && item.coupon.discount > 0 ? `${SEP()}-${esc(money(item.coupon.discount))}` : ''}</dd>`;
     return html;
@@ -1815,7 +1815,7 @@
     };
     const keys = ['all', 'review', 'late', 'pay', 'print', 'printing', 'ship', 'waitItem'].filter((k) => k !== 'pay' || counts.pay || qFilter === 'pay');
     // Paying in advance with no transfer details saved: nobody can order; Management is told where to fix it (QA #30).
-    const noWay = POD.payment.prepayOnly && POD.payment.transfer === false && can('payments');
+    const noWay = POD.payment.transfer === false && can('payments');
     $('stats').innerHTML = (noWay ? `<p class="notice pay-noway" style="flex-basis:100%">${esc(t('dpay.noWay'))}</p>` : '') + keys.map((k) => {
       const on = qFilter === k;
       if (k === 'all') return `<button type="button" class="card stat stat-act stat-all${on ? ' on' : ''}" data-q-filter="all" aria-pressed="${on}"><span>${esc(t('q.all'))}</span></button>`;
@@ -2677,10 +2677,6 @@
           : `<button class="btn btn-sm ${isShipped(o) ? 'btn-primary' : ''}" data-ship-delivered="${id}" data-value="1">${esc(t('ship.markDelivered'))}</button>`}` : ''}
         <span class="ship-msg ${m ? (m.wait ? 'wait' : m.ok ? 'ok' : 'bad') : ''}" aria-live="polite">${m ? esc(m.text) : ''}</span>
       </div>
-      ${prepaid(o) ? '' : `<div class="ship-pay">
-        <strong>${esc(t('ship.payment'))}:</strong> <span>${esc(t('ship.cod'))}</span> ${payPill(o)}
-        ${can('payments') ? `<button class="btn btn-sm" data-pay="${id}" data-value="${isPaid(o) ? 'pending' : 'paid'}">${esc(t(isPaid(o) ? 'ship.markUnpaid' : 'ship.markPaid'))}</button>` : ''}
-      </div>`}
       ${orderExtras(o)}
     </div>`;
   }
@@ -3159,24 +3155,6 @@
         rerenderOrders();
       }
       return;
-    }
-    const pay = e.target.closest('[data-pay]');
-    if (pay) {
-      const id = pay.dataset.pay;
-      const o = orderById(id);
-      pay.disabled = true;
-      try {
-        const r = await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/payment`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: pay.dataset.value }),
-        });
-        if (o) o.payment = r.payment || { ...(o.payment || {}), status: pay.dataset.value };
-        shipMsg[id] = { text: t(pay.dataset.value === 'paid' ? 'ship.paidSaved' : 'ship.unpaidSaved'), ok: true };
-      } catch (err) {
-        shipMsg[id] = { text: err.message, ok: false, wait: sentForApproval(err) };
-      }
-      rerenderOrders();
     }
   });
   // ---------- Ready-made designs ----------

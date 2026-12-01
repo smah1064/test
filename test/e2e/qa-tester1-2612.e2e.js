@@ -107,7 +107,7 @@ test('editor: a print-position arrow turns off when the area can\'t go further t
 
 test('a robot check that can\'t load says so (sign-up), not "complete the security check"', { timeout: 60000 }, async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-cap-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', cleanupEvery: 0, captcha: { siteKey: '1x00000000000000000000AA', secret: 'test-secret' } });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', cleanupEvery: 0, captcha: { siteKey: '1x00000000000000000000AA', secret: 'test-secret' } });
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const ctx = await newContext(browser);

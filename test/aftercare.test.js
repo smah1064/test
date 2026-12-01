@@ -19,7 +19,7 @@ let dataDir;
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-after-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: LIMITS, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: LIMITS, cleanupEvery: 0, requireApproval: false });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -183,7 +183,7 @@ test('drafts kept on the account (open on another device)', async () => {
 test('admin: an order still in review cannot be marked shipped; delivery dates must be real; Arabic digits find customers', async () => {
   const { createApp: make } = require('../src/app');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-ship-gate-'));
-  const app = make({ dataDir: dir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false, limits: { designs: [{ max: 1e6, ms: 1000 }], orders: [{ max: 1e6, ms: 1000 }] } });
+  const app = make({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false, limits: { designs: [{ max: 1e6, ms: 1000 }], orders: [{ max: 1e6, ms: 1000 }] } });
   const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const b = `http://127.0.0.1:${srv.address().port}`;
   try {
@@ -217,7 +217,7 @@ test('admin: an order still in review cannot be marked shipped; delivery dates m
 test('admin: review actions only on jobs in review; bad dates, formats and costs are refused (no 500s)', async () => {
   const { createApp: make } = require('../src/app');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-admin-guards-'));
-  const app = make({ dataDir: dir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false, limits: { designs: [{ max: 1e6, ms: 1000 }], orders: [{ max: 1e6, ms: 1000 }] } });
+  const app = make({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false, limits: { designs: [{ max: 1e6, ms: 1000 }], orders: [{ max: 1e6, ms: 1000 }] } });
   const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const b = `http://127.0.0.1:${srv.address().port}`;
   try {

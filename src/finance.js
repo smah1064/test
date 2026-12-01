@@ -224,7 +224,7 @@ const DEFAULT_PLACES = [
 const placesOf = (db) => (db.cashPlaces && db.cashPlaces.length ? db.cashPlaces : DEFAULT_PLACES);
 /**
  * Where a customer's payment arrives, by how they paid: the wallet (Vodafone Cash; also "transfer", which is sent to
- * the wallet first, as the checkout says), InstaPay, a card to the bank, else the cash box (cash on delivery).
+ * the wallet first, as the checkout says), InstaPay, a card to the bank, else the cash box (orders from before 1 Dec 2026 paid on delivery).
  */
 function placeForMethod(db, method) {
   const kind = method === 'wallet' || method === 'transfer' ? 'wallet' : method === 'instapay' ? 'instapay' : method === 'card' || method === 'online' ? 'bank' : 'cash';

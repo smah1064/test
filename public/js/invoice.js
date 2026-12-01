@@ -208,16 +208,12 @@
     // column's side (<bdi>, not dir="auto" on the paragraph, which moved an English name to the left
     // of the Arabic invoice). Returned escaped.
     const place = [c.city && `<bdi>${esc(c.city)}</bdi>`, esc(tr(c.governorate))].filter(Boolean).join(esc(comma));
-    // Cash on delivery: once delivered, the courier has collected it.
-    const delivered = o.status === 'delivered' || Boolean(o.shipment && o.shipment.deliveredAt);
-    const cod = !o.payment || o.payment.method === 'cod';
-    const paidOnDelivery = cod && delivered && !(o.payment && o.payment.status === 'paid');
-    const paid = (o.payment && o.payment.status === 'paid') || paidOnDelivery;
+    const paid = Boolean(o.payment && o.payment.status === 'paid');
     // Cancelled (QA #45): marked at the top, nothing left to pay, any refund shown, and no "made just for you".
     const cancelled = o.cancelled ? o.cancelled : null;
-    // (Paid in advance: "Payment in advance · InstaPay", never the stored word. QA #24.)
-    // (An order placed with cash on delivery says so whatever the site's switch says today: QA #99, S-1.)
-    const method = !o.payment || o.payment.method === 'cod' ? POD.tCod('checkout.cod') : `${t('invoice.methodPrepay')} · ${t('pay.way.' + o.payment.method)}`;
+    // (Paid in advance, the only way: "Payment in advance · InstaPay", never the stored word. QA #24.)
+    const way = o.payment && ['wallet', 'instapay', 'transfer', 'credit', 'online'].includes(o.payment.method) ? t('pay.way.' + o.payment.method) : '';
+    const method = way ? `${t('invoice.methodPrepay')} · ${way}` : t('invoice.methodPrepay');
     const site = shop.url ? shop.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
     const contacts = [
       site && `<li><span>${esc(t('invoice.website'))}:</span> ${ltr(site)}</li>`,
@@ -257,7 +253,7 @@
           <div>
             <h2>${esc(t('invoice.payment'))}</h2>
             <p>${esc(method)}</p>
-            <span class="inv-pay-status ${cancelled ? 'cancelled' : paid ? 'paid' : 'pending'}">${esc(t(cancelled ? 'invoice.cancelledMark' : paidOnDelivery ? 'invoice.paidOnDelivery' : paid ? 'invoice.paid' : 'invoice.unpaid'))}</span>
+            <span class="inv-pay-status ${cancelled ? 'cancelled' : paid ? 'paid' : 'pending'}">${esc(t(cancelled ? 'invoice.cancelledMark' : paid ? 'invoice.paid' : 'invoice.unpaid'))}</span>
           </div>
         </section>
 
@@ -305,7 +301,7 @@
         ? await POD.api('/api/orders/' + encodeURIComponent(orderId) + '/team', { headers: { 'x-team-view': team } })
         : await POD.api('/api/orders/' + encodeURIComponent(orderId), { headers: POD.orderHeaders(key) });
       if (!team && order.key) key = order.key;
-      // Cash on delivery or paid in advance: the invoice's payment wording (src/payment-wording.js).
+      // The ways to pay (paid in advance only).
       if (order.shop) POD.payment.set(order.shop.payment);
       error = null;
     } catch (e) {

@@ -399,7 +399,7 @@ test('sending an embroidery job ticks the stitch file and the picture of the sti
 test('a real embroidery order: the WhatsApp message to the printing house names its thread colours (both languages)', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-admin6-'));
   const open = [{ max: 1e6, ms: 1000 }];
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, limits: { designs: open, orders: open } });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, limits: { designs: open, orders: open } });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (url, body, headers = {}) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });

@@ -40,7 +40,7 @@ const addMember = async (username, roles) => {
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-roles-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, protectedStaff: PROTECTED });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, protectedStaff: PROTECTED });
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
@@ -584,7 +584,7 @@ test('the protected Management accounts: listed, never changed, turned off, remo
 
 test('a protected sign-in name that isn\'t Management yet becomes Management at the next start, signed out once', async () => {
   const m = await addMember('promoted1', ['catalogue']);
-  const app2 = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, protectedStaff: [...PROTECTED, 'promoted1'] });
+  const app2 = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, protectedStaff: [...PROTECTED, 'promoted1'] });
   const s2 = await new Promise((resolve) => { const s = app2.listen(0, () => resolve(s)); });
   try {
     const b2 = `http://127.0.0.1:${s2.address().port}`;

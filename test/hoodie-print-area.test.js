@@ -189,7 +189,7 @@ test('designs saved before the move: POD.placedArea says where their objects are
 test('a saved design keeps the area its objects were placed in (sent by the shop\'s renderer and the editor)', async () => {
   const { createApp } = require('../src/app');
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-hoodie-area-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [{ max: 1e6, ms: 1000 }], designsAll: [{ max: 1e6, ms: 1000 }] }, cleanupEvery: 0 });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: { designs: [{ max: 1e6, ms: 1000 }], designsAll: [{ max: 1e6, ms: 1000 }] }, cleanupEvery: 0 });
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   try {

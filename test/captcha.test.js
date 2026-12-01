@@ -26,7 +26,7 @@ let dataDir;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-captcha-'));
   const limits = Object.fromEntries(['designs', 'orders', 'accountSignup', 'accountLogin', 'accountLoginId', 'accountForgot', 'accountForgotId'].map((k) => [k, [OPEN]]));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits, cleanupEvery: 0, requireApproval: false, captcha: CFG, captchaFetch: fakeCloudflare });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits, cleanupEvery: 0, requireApproval: false, captcha: CFG, captchaFetch: fakeCloudflare });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });

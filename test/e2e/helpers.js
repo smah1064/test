@@ -25,16 +25,20 @@ const OPEN_LIMITS = Object.fromEntries(
   ['designs', 'designsAll', 'orders', 'shares', 'artwork', 'draftSave'].map((k) => [k, [{ max: 1e6, ms: 1000 }]]),
 );
 
-/** `options`: more createApp options (e.g. { prepayOnly: true }: the shop as it will talk about paying from launch). */
+/**
+ * `options`: more createApp options. (Tests: an order placed through the server without a way to pay arrives paid in
+ * advance and confirmed; one placed at checkout names its way and waits for the money, as on the real site.)
+ */
 async function startServer(options = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-e2e-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
   const base = `http://127.0.0.1:${server.address().port}`;
-  // Paying in advance needs where to pay (the owner's details, QA #24 / #30): a test shop gets some.
-  if (options.prepayOnly || options.payChoice) {
+  // Paying in advance (the only way) needs where to pay (the owner's details, QA #24 / #30): a test shop gets some,
+  // unless the test is about a shop without them (noPayDetails).
+  if (!options.noPayDetails) {
     const login = await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: options.adminPassword || 'secret' }) });
     const { token } = await login.json();
     await fetch(`${base}/api/admin/pay-settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wallet: '01012345678', instapay: 'shop@instapay', holdHours: 48 }) });

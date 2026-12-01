@@ -14,7 +14,7 @@ const { PRODUCTS } = require('../src/products');
 function start(seed = null) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-house-groups-'));
   if (seed) fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify(seed));
-  const app = createApp({ dataDir: dir, adminPassword: 'secret', cleanupEvery: 0 });
+  const app = createApp({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret', cleanupEvery: 0 });
   return new Promise((resolve) => {
     const server = app.listen(0, async () => {
       const base = `http://127.0.0.1:${server.address().port}`;

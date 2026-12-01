@@ -119,7 +119,8 @@ test('admin.js: no browser boxes on these screens; pausing and deleting ask in t
   assert.doesNotMatch(cuSrc, /\bconfirm\(|\bprompt\(|\balert\(/);
   assert.match(cuSrc, /amount: \(off \? -1 : 1\) \* r\.amount/, 'take off is sent as a negative amount (no server change)');
   // Credit: Management only, and only while paying in advance is on; the reset link: customers.contact.
-  assert.match(cuSrc, /cfg\.isOwner\(\) && c\.phone && P_\.payment && \(P_\.payment\.prepayOnly \|\| P_\.payment\.choice\)/);
+  // (Paying in advance is the only way since 1 Dec 2026: the credit button whenever the shop's payment is known.)
+  assert.match(cuSrc, /cfg\.isOwner\(\) && c\.phone && P_\.payment \? `<button class="btn btn-sm" type="button" data-cu-credit=/);
   assert.match(cuSrc, /cfg\.can\('customers\.contact'\)/);
 });
 
@@ -165,7 +166,7 @@ test('customers: a guest order with an account\'s mobile is under samePhone (not
   const { createApp } = require('../src/app');
   const OPEN = { max: 1e6, ms: 1000 };
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-cu57-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false, prepayOnly: true });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false, prepayOnly: true });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (url, body, headers = {}) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });

@@ -113,8 +113,8 @@ Waiting for the owner:
 
 Known and accepted (not bugs): the cart, design and share pages draw a right-opening card the left-opening way
 (as booklets always did); the book cover spread's binding sizes are assumptions printed on the sheet until the
-binder confirms; name-list orders of folded items get no flat fold sheet yet; cash on delivery is still shown
-during the preview and goes at launch (`src/payment-wording.js` PREPAY_ONLY).
+binder confirms; name-list orders of folded items get no flat fold sheet yet. (Cash on delivery was removed on
+1 Dec 2026: paying in advance by Vodafone Cash or InstaPay is the only way.)
 
 Small things noticed and not done: «عيد ميلاد» finds 27 designs and «عيد الميلاد» 26.
 
