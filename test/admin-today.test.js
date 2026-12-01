@@ -156,8 +156,17 @@ test('Today: each role gets only what its screens open', async () => {
 
   // Catalogue: products and designs only; no orders at all.
   assert.strictEqual(c.name, 'Sara');
-  assert.deepStrictEqual(sorted(c), ['counts', 'date', 'mine', 'name']);
+  assert.deepStrictEqual(sorted(c), ['catalogue', 'counts', 'date', 'mine', 'name']);
   assert.deepStrictEqual(sorted(c.counts), ['designs', 'myPending', 'noPhoto', 'pausedDesigns', 'productsLive']);
+  // Their «الأرقام» card (Management, 1 Dec): products and ready designs now, and per period; counts only, no amounts.
+  assert.deepStrictEqual(sorted(c.catalogue.now), ['designs', 'live', 'noPhoto', 'off']);
+  assert.strictEqual(c.catalogue.now.live, o.counts.productsLive);
+  assert.strictEqual(c.catalogue.now.noPhoto, o.counts.noPhoto);
+  assert.strictEqual(c.catalogue.now.designs, o.counts.designs);
+  assert.deepStrictEqual(sorted(c.catalogue.periods), ['month', 'today', 'week', 'year']);
+  assert.deepStrictEqual(sorted(c.catalogue.periods.month), ['complaints', 'designs', 'least', 'orders', 'reason', 'top']);
+  assert.ok(!/"(total|price|amount|revenue|profit|spent)"/.test(JSON.stringify(c.catalogue)), 'no amounts');
+  assert.strictEqual(o.catalogue, undefined, 'Management has the orders card instead');
   assert.strictEqual(c.latest, undefined);
   for (const k of ['productsLive', 'noPhoto', 'designs', 'pausedDesigns']) assert.strictEqual(c.counts[k], o.counts[k], k);
 
@@ -365,10 +374,12 @@ test('Search: orders by number (also in Arabic digits), name, phone and product;
   assert.ok(s.orders.length >= 1 && s.orders.every((x) => x.name === 'Salma Fathy'));
   assert.strictEqual(s.orderCount, s.orders.length);
   assert.strictEqual(s.customerCount, 1);
-  assert.deepStrictEqual(sorted(s.customers[0]), ['email', 'id', 'name', 'orders', 'phone']);
+  // (Her order was placed as a guest with the account's mobile, not confirmed by a code: apart, not as hers. #57.)
+  assert.deepStrictEqual(sorted(s.customers[0]), ['email', 'id', 'name', 'orders', 'phone', 'samePhone']);
   assert.strictEqual(s.customers[0].name, 'Salma Fathy');
   assert.strictEqual(s.customers[0].phone, '01122223333');
-  assert.strictEqual(s.customers[0].orders, 1);
+  assert.strictEqual(s.customers[0].orders, 0);
+  assert.strictEqual(s.customers[0].samePhone, 1);
   assert.deepStrictEqual(s.products, []);
 
   // By phone, written the international way: the order and the account.

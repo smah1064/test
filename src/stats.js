@@ -488,4 +488,55 @@ function numbersOf({ live, dayOf, today }) {
   return { now: { orders: open.length, jobs: working.length, pieces: working.reduce((n, it) => n + piecesOf(it), 0), atHouses: out.length }, periods };
 }
 
-module.exports = { noCostLine, numbersOf, tripsOf, tripTiming, orderTiming, serviceOf, housesOf, houseDetail, LOW_MARGIN, piecesOf, previous, within, totalsOf, productsOf, listsOf, productDetail, topReason, statsCsv };
+/**
+ * «الأرقام» for Catalogue (Management's approved picture and answers, 1 Dec): the products and ready designs now, and per
+ * period (today, this week, this month, this year) the best sellers by pieces, the weakest live products (none added in
+ * the last 30 days: a new product with no sales isn't a weak one yet), the products customers complain about most and
+ * the main reason, and the ready designs used most in orders. Counts only, never amounts.
+ *  products: [{ id, name, live, addedOn }] (live: on the site; addedOn: YYYY-MM-DD or null), libraryOf(item) → the
+ *  ready design's id or null, designName(id) → { en, ar } or null.
+ */
+function catalogueOf({ live, products, now, dayOf, today, libraryOf, designName }) {
+  const sat = (() => { const d = new Date(`${today}T12:00:00Z`); return new Date(d.getTime() - ((d.getUTCDay() + 1) % 7) * DAY).toISOString().slice(0, 10); })();
+  const starts = { today, week: sat, month: `${today.slice(0, 7)}-01`, year: `${today.slice(0, 4)}-01-01` };
+  const monthAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 30 * DAY).toISOString().slice(0, 10);
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const nameOf = (id) => (byId.get(id) || {}).name || { en: id, ar: id };
+  const periods = {};
+  for (const [k, from] of Object.entries(starts)) {
+    const os = live.filter((o) => inPeriod(dayOf(o.createdAt), from, today));
+    const pieces = new Map();
+    const designs = new Map();
+    for (const o of os) {
+      for (const it of o.items) {
+        pieces.set(it.productId, (pieces.get(it.productId) || 0) + piecesOf(it));
+        const lib = libraryOf(it);
+        if (lib) designs.set(lib, (designs.get(lib) || 0) + 1);
+      }
+    }
+    // Complaints reported in the period, each on its item's product (a report on the whole order of one item: that one).
+    const complaints = new Map();
+    const kinds = [];
+    for (const o of live) {
+      for (const p of o.problems || []) {
+        if (!inPeriod(dayOf(p.at), from, today)) continue;
+        const it = p.itemId ? o.items.find((x) => x.id === p.itemId) : o.items.length === 1 ? o.items[0] : null;
+        if (!it) continue;
+        complaints.set(it.productId, (complaints.get(it.productId) || 0) + 1);
+        kinds.push(p.kind);
+      }
+    }
+    const old = products.filter((p) => p.live && !(p.addedOn && p.addedOn > monthAgo));
+    periods[k] = {
+      orders: os.length,
+      top: [...pieces.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => ({ id, name: nameOf(id), pieces: n })),
+      least: old.map((p) => ({ id: p.id, name: p.name, pieces: pieces.get(p.id) || 0 })).sort((a, b) => a.pieces - b.pieces || String(a.id).localeCompare(String(b.id))).slice(0, 5),
+      complaints: [...complaints.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ id, name: nameOf(id), n })),
+      reason: (most(kinds) || {}).value || null,
+      designs: [...designs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ id, name: designName(id) || { en: id, ar: id }, n })),
+    };
+  }
+  return { now, periods };
+}
+
+module.exports = { noCostLine, numbersOf, catalogueOf, tripsOf, tripTiming, orderTiming, serviceOf, housesOf, houseDetail, LOW_MARGIN, piecesOf, previous, within, totalsOf, productsOf, listsOf, productDetail, topReason, statsCsv };

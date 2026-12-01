@@ -423,7 +423,6 @@ const MESSAGES = {
   planSteps: { en: 'Each step needs its method and at least one part of the design.', ar: 'كل مرحلة محتاجة نوعها وجزء واحد من التصميم على الأقل.' },
   staffProtected: { en: 'This Management account is protected: it can\'t be changed, turned off or removed from the dashboard.', ar: 'حساب الإدارة ده محمي: ما ينفعش يتعدل أو يتوقف أو يتشال من لوحة التحكم.' },
   houseDue: { en: 'Choose the day the printer or workshop agreed to have it ready.', ar: 'اختار اليوم اللي المطبعة أو الورشة اتفقت إن الشغلانة تبقى جاهزة فيه.' },
-  planSplitNames: { en: 'A names list can\'t be split into parts yet: each part would get the whole list. Add steps only.', ar: 'قائمة الأسامي لسه ماينفعش تتقسم دفعات: كل دفعة هتاخد القائمة كلها. ضيف مراحل بس.' },
   houseDuePast: { en: 'The agreed day must be today or later.', ar: 'المعاد لازم يكون النهارده أو بعده.' },
   houseStep: { en: 'Choose where the job is now.', ar: 'اختار الشغلانة وصلت لفين.' },
   houseNote: { en: 'Write the note first.', ar: 'اكتب الملاحظة الأول.' },

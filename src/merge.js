@@ -124,11 +124,20 @@ function pdf(lays, rows, { marks = false, title = '', label = null, stream = nul
   return done;
 }
 
-/** Writes the whole print PDF (every copy) to `file`. */
+/** The rows to make: `rows` ({ from, to }) kept within the list, else every one of `count`. */
+const rangeOf = (rows, count) => {
+  const from = rows ? Math.max(0, Math.min(count, Number(rows.from) || 0)) : 0;
+  const to = rows ? Math.max(from, Math.min(count, Number(rows.to) || 0)) : count;
+  return { from, to };
+};
+
+/** Writes the whole print PDF (every copy, or one part's: `opts.rows`) to `file`. */
 async function writePdf(lays, count, file, opts = {}) {
   const tmp = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+  // (`rows`: one part's names only, { from, to }: a names list split between printers, #119.)
+  const { from, to } = rangeOf(opts.rows, count);
   try {
-    await pdf(lays, Array.from({ length: count }, (_, i) => i), { ...opts, stream: fs.createWriteStream(tmp) });
+    await pdf(lays, Array.from({ length: to - from }, (_, i) => from + i), { ...opts, stream: fs.createWriteStream(tmp) });
     fs.renameSync(tmp, file);
   } finally {
     fs.rmSync(tmp, { force: true });
@@ -219,9 +228,10 @@ async function writeZip(file, entries, { maxBytes = MAX_ZIP_BYTES } = {}) {
 }
 
 /** One PDF per copy, in a ZIP, named "0001-Ahmed-Ali.pdf". */
-async function writeZipOfPdfs(lays, count, rows, file, { title = '', nameColumn = 0 } = {}) {
+async function writeZipOfPdfs(lays, count, rows, file, { title = '', nameColumn = 0, only = null } = {}) {
+  const { from, to } = rangeOf(only, count);
   async function* entries() {
-    for (let r = 0; r < count; r++) {
+    for (let r = from; r < to; r++) {
       const who = fileSlug(rows[r] && (rows[r][nameColumn] || rows[r].find(Boolean)));
       yield { name: `${String(r + 1).padStart(4, '0')}${who ? `-${who}` : ''}.pdf`, data: await pdf(lays, [r], { title: `${title} · copy ${r + 1}` }) };
     }
@@ -234,7 +244,7 @@ async function writeZipOfPdfs(lays, count, rows, file, { title = '', nameColumn 
  * named "0007-Ahmed-10-L.png", with where they go (for printing names and
  * numbers as separate transfers). `extra(r)` adds the size / colour to the name.
  */
-async function writeZipOfNames(design, read, rows, file, { extra = () => '' } = {}) {
+async function writeZipOfNames(design, read, rows, file, { extra = () => '', only = null } = {}) {
   const entries = [];
   for (const [id, m] of Object.entries(design.merge.sides)) {
     const pics = splitPngs(read(`${id}-merge.bin`), { max: design.merge.count });
@@ -242,7 +252,8 @@ async function writeZipOfNames(design, read, rows, file, { extra = () => '' } = 
     const dpi = side && side.dpi ? side.dpi : 300;
     // The size / colour columns are added once by `extra` (not again as part of the name).
     const vc = design.merge.variantCols || {};
-    for (let r = 0; r < pics.length; r++) {
+    const { from, to } = rangeOf(only, pics.length);
+    for (let r = from; r < to; r++) {
       const who = fileSlug((rows[r] || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' '));
       const data = await sharp()(pics[r]).withDensity(dpi).png().toBuffer();
       entries.push({ name: `${Object.keys(design.merge.sides).length > 1 ? `${id}/` : ''}${String(r + 1).padStart(4, '0')}${who ? `-${who}` : ''}${extra(r) ? `-${fileSlug(extra(r), 20)}` : ''}.png`, data });

@@ -63,8 +63,6 @@ function cleanPlan(item, body, copies) {
   const sides = (item.sides || []).map((s) => s.id);
   if (!Array.isArray(b.parts) || !b.parts.length || b.parts.length > MAX_PARTS) throw bad('planParts');
   if (!Array.isArray(b.steps) || !b.steps.length || b.steps.length > MAX_STEPS) throw bad('planSteps');
-  // (A names list split into parts sent every part the whole list (#119): not split until each part has its own names.)
-  if (item.merge && b.parts.length > 1) throw bad('planSplitNames');
   const parts = b.parts.map((p, i) => {
     const got = new Map();
     for (const l of (p && Array.isArray(p.lines) ? p.lines : [])) {
@@ -114,5 +112,20 @@ function partLines(item, plan, partId, copies) {
   return part ? part.lines.filter((l) => l.qty > 0).map((l) => { const x = lines.find((y) => y.key === l.key) || {}; return { size: x.size, color: x.color, qty: l.qty }; }) : [];
 }
 const partPieces = (item, plan, partId, copies) => partLines(item, plan, partId, copies).reduce((n, l) => n + l.qty, 0);
+/**
+ * A names-list item split into parts (#119, Management 1 Dec): each part has its own names, in the list's order, part A
+ * the first ones, part B the next. The rows as { from, to } (from included, to not; 0 = the list's first row), or null
+ * when the item isn't split (the whole list) or the part is unknown.
+ */
+function partRows(plan, partId) {
+  if (!plan || !Array.isArray(plan.parts) || plan.parts.length < 2) return null;
+  let from = 0;
+  for (const p of plan.parts) {
+    const n = (p.lines || []).reduce((m, l) => m + (Number(l.qty) || 0), 0);
+    if (p.id === partId) return n > 0 ? { from, to: from + n } : null;
+    from += n;
+  }
+  return null;
+}
 
-module.exports = { partName, STEP_PROCESSES, MAX_PARTS, MAX_STEPS, linesOf, suggest, cleanPlan, jobOf, before, canSend, started, allDone, partLines, partPieces, stepIndex };
+module.exports = { partName, STEP_PROCESSES, MAX_PARTS, MAX_STEPS, linesOf, suggest, cleanPlan, jobOf, before, canSend, started, allDone, partLines, partPieces, partRows, stepIndex };

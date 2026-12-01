@@ -86,10 +86,14 @@ test('Today: jobs out for a day after the customer\'s, and samples waiting for o
   assert.strictEqual((await admin('/api/admin/today')).json.counts.sampleArrived, before.sampleArrived);
 });
 
-test('a names list can get steps but not parts (#119)', () => {
+test('a names list split into parts: each part has its own rows, in order (#119, Management 1 Dec)', () => {
   const plans = require('../src/plans');
-  const item = { merge: { rows: 5 }, copies: 500, sides: [{ id: 'front' }], process: 'paper' };
-  assert.throws(() => plans.cleanPlan(item, { parts: [{ lines: [{ key: 0, qty: 300 }] }, { lines: [{ key: 0, qty: 200 }] }], steps: [{ process: 'paper', sides: ['front'] }] }, 500), { code: 'planSplitNames' });
-  const ok = plans.cleanPlan(item, { parts: [{ lines: [{ key: 0, qty: 500 }] }], steps: [{ process: 'paper', sides: ['front'] }, { process: 'uv', sides: ['front'] }] }, 500);
-  assert.strictEqual(ok.jobs.length, 2);
+  const item = { merge: { count: 5 }, sides: [{ id: 'front' }], process: 'paper' };
+  const plan = plans.cleanPlan(item, { parts: [{ lines: [{ key: 0, qty: 3 }] }, { lines: [{ key: 0, qty: 2 }] }], steps: [{ process: 'paper', sides: ['front'] }, { process: 'uv', sides: ['front'] }] }, 5);
+  assert.strictEqual(plan.jobs.length, 4);
+  assert.deepStrictEqual(plans.partRows(plan, 'A'), { from: 0, to: 3 });
+  assert.deepStrictEqual(plans.partRows(plan, 'B'), { from: 3, to: 5 });
+  // Not split: the whole list (no rows).
+  const whole = plans.cleanPlan(item, { parts: [{ lines: [{ key: 0, qty: 5 }] }], steps: [{ process: 'paper', sides: ['front'] }] }, 5);
+  assert.strictEqual(plans.partRows(whole, 'A'), null);
 });

@@ -644,7 +644,13 @@ function planView(item) {
   return {
     ...plan,
     steps: plan.steps.map((st) => ({ ...st, name: dispatch.METHOD_NAMES[st.process] || { en: st.process, ar: st.process } })),
-    parts: plan.parts.map((pt) => ({ ...pt, pieces: plans.partPieces(item, plan, pt.id, copies), show: plans.partLines(item, plan, pt.id, copies) })),
+    // (A names list split into parts: each part's own rows, #119.)
+    parts: plan.parts.map((pt) => {
+      const show = plans.partLines(item, plan, pt.id, copies);
+      // (Packs: «٣ باكوهات (٣٠٠ نسخة)», as «عند المطابع والورش» says them, #118.)
+      const packText = dispatch.packCount({ productId: item.productId, size: item.size, quantities: item.quantities && item.quantities.length ? show : null, copies: show.reduce((n, l) => n + l.qty, 0) });
+      return { ...pt, pieces: plans.partPieces(item, plan, pt.id, copies), show, ...(packText ? { packText } : {}), ...(item.merge && plans.partRows(plan, pt.id) ? { rows: plans.partRows(plan, pt.id) } : {}) };
+    }),
     jobs: plan.jobs.map((j) => ({ ...j, canSend: plans.canSend(plan, j) })),
     done: plans.allDone(plan),
   };
@@ -800,7 +806,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const store = new Store(dataDir);
   // What customers pay for delivery: the owner's saved prices, read afresh each time (QA #16).
   setDeliveryProvider(() => store.db.deliveryPrices || null);
-  const adminItem = (order, item, index) => ({ ...adminItemBase(order, item, index), ...printHints(item, store) });
+  // (A names list: the list's names in order, short, for the plan's parts on the dashboard: «١ أحمد سمير». #119.)
+  const mergeNames = (item) => {
+    if (!item.merge || !item.plan) return null;
+    let list;
+    try { list = JSON.parse(fs.readFileSync(store.designFile(item.designId, 'merge.json'), 'utf8')); } catch (e) { return null; }
+    const vc = item.merge.variantCols || {};
+    return (list.rows || []).slice(0, 1000).map((r) => (r || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' ').slice(0, 60));
+  };
+  const adminItem = (order, item, index) => {
+    const base = { ...adminItemBase(order, item, index), ...printHints(item, store) };
+    const names = base.plan && base.plan.parts.some((p) => p.rows) ? mergeNames(item) : null;
+    return names ? { ...base, plan: { ...base.plan, parts: base.plan.parts.map((p) => (p.rows ? { ...p, names: names.slice(p.rows.from, p.rows.to) } : p)) } } : base;
+  };
   const app = express();
   // The dashboard's lists (QA #34): compressed, and the 15-second refresh of an unchanged list answered "the same as
   // before" (304) instead of the whole list again (6 MB at 1,230 orders, every 15 seconds).
@@ -2135,16 +2153,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
   };
 
-  /** The name-list downloads: every copy in one PDF (with or without crop marks), one PDF per copy, the list. */
-  async function makeMergeFile(design, format, base) {
+  /**
+   * The name-list downloads: every copy in one PDF (with or without crop marks), one PDF per copy, the list. With
+   * `rows` ({ from, to }), one part's names only: a names list split between printers and workshops (#119).
+   */
+  async function makeMergeFile(design, format, base, rows = null) {
     const files = { 'merge-pdf': 'merge-print.pdf', 'merge-pdf-marks': 'merge-print-marks.pdf', 'merge-zip': 'merge-copies.zip', 'merge-csv': 'merge-list.csv', 'merge-names-zip': 'merge-names.zip' };
     const list = design.merge && readMergeList(design);
     if (!list || !Object.hasOwn(files, format)) throw new HttpError(404, 'notFound');
     const n = design.merge.count;
-    const target = store.designFile(design.id, files[format]);
+    const part = rows && Number.isInteger(rows.from) && Number.isInteger(rows.to) && rows.from >= 0 && rows.to <= n && rows.from < rows.to && !(rows.from === 0 && rows.to === n) ? rows : null;
+    // (A part's file has its rows in its name: «merge-print.r1-3.pdf», rows 1 to 3.)
+    const fileName = part ? files[format].replace(/\.(\w+)$/, `.r${part.from + 1}-${part.to}.$1`) : files[format];
+    const target = store.designFile(design.id, fileName);
     if (!fs.existsSync(target)) {
       if (format === 'merge-csv') {
-        store.writeDesignFile(design.id, files[format], merge.csv(list.columns, list.rows));
+        store.writeDesignFile(design.id, fileName, merge.csv(list.columns, part ? list.rows.slice(part.from, part.to) : list.rows));
       } else {
         const read = (name) => fs.readFileSync(store.designFile(design.id, name));
         const product = getProduct(design.productId);
@@ -2154,25 +2178,25 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const variant = (r) => [vc.size >= 0 ? (list.rows[r] || [])[vc.size] : '', vc.color >= 0 ? (list.rows[r] || [])[vc.color] : ''].filter(Boolean).join(' ');
         const label = (r) => [(list.rows[r] || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' / '), variant(r)].filter(Boolean).join(' · ');
         if (format === 'merge-names-zip') {
-          await merge.writeZipOfNames(design, read, list.rows, target, { extra: variant });
-          return { path: target, name: `${base}-${n}-names-only.zip` };
+          await merge.writeZipOfNames(design, read, list.rows, target, { extra: variant, only: part });
+          return { path: target, name: `${base}-${part ? `names-${part.from + 1}-${part.to}-of-${n}` : `${n}-names`}-only.zip` };
         }
         const lays = await merge.layers(design, read, { keepAlpha: garment });
         if (format === 'merge-zip') {
           try {
-            await merge.writeZipOfPdfs(lays, n, list.rows, target, { title: base });
+            await merge.writeZipOfPdfs(lays, n, list.rows, target, { title: base, only: part });
           } catch (e) {
             if (e.code === 'ZIP_TOO_BIG') throw new HttpError(413, 'mergeZipTooBig');
             throw e;
           }
         } else {
-          await merge.writePdf(lays, n, target, { marks: format === 'merge-pdf-marks', title: base, label });
+          await merge.writePdf(lays, n, target, { marks: format === 'merge-pdf-marks', title: base, label, rows: part });
         }
       }
     }
     const ext = { 'merge-pdf': 'pdf', 'merge-pdf-marks': 'pdf', 'merge-zip': 'zip', 'merge-csv': 'csv', 'merge-names-zip': 'zip' }[format];
     const suffix = { 'merge-pdf': '', 'merge-pdf-marks': '-cropmarks', 'merge-zip': '-separate', 'merge-csv': '-list', 'merge-names-zip': '-only' }[format];
-    return { path: target, name: `${base}-${n}-names${suffix}.${ext}` };
+    return { path: target, name: `${base}-${part ? `names-${part.from + 1}-${part.to}-of-${n}` : `${n}-names`}${suffix}.${ext}` };
   }
 
   /**
@@ -2375,6 +2399,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...(imported.length ? { imports: imported, rightsConfirmedAt: new Date().toISOString() } : {}),
       ...(pattern ? { pattern } : {}),
       ...(readyFrom ? { readyFrom } : {}),
+      // (The ready design it was made from, changed or not: Catalogue's «الأرقام» counts the ready designs used. 1 Dec.)
+      ...(libIds.length === 1 && typeof libIds[0] === 'string' ? { fromLibrary: libIds[0].slice(0, 80) } : {}),
       ...(licIds.length ? { licensed: licIds[0], ...(licensed.isDraft({ licensed: licIds[0] }) ? { licensedDraft: true } : {}) } : {}),
     };
     design.price = designPrice({ ...design, status: 'ready' });
@@ -6516,6 +6542,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             productName: item.productName, color: item.color || null, size: item.size || null,
             quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : view.quantities || null,
             pieces: lines ? lines.reduce((n, l) => n + l.qty, 0) : copiesOf(item), preview: (view.sides[0] || {}).previewUrl || null, status: item.status,
+            // (Packs: «٣ باكوهات (٣٠٠ نسخة)», the same words as the work plan's, #118.)
+            ...((pk) => (pk ? { packText: pk } : {}))(dispatch.packCount({ productId: item.productId, size: item.size, quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : item.quantities, copies: lines ? lines.reduce((n, l) => n + l.qty, 0) : copiesOf(item) })),
             deliverBy: (order.delivery && order.delivery.by) || null, house: h, late, waitsSample: sampleWaits(h),
             // (One job of a plan: which step of how many, its method, and its part.)
             ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length } } : {}),
@@ -9467,6 +9495,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** Arabic-Indic and Persian digits as 0-9 (a number typed on an Arabic keyboard). */
   const latinDigits = (v) => String(v || '').replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0));
   const noPicture = (p) => !(Array.isArray(p.photos) && p.photos.length) && !p.mainPhoto && !picKeys().has(p.drink ? p.id : p.base || p.id);
+  const libraryOfOld = new Map();
   app.get('/api/admin/today', adminGate, (req, res) => {
     const who = req.adminWho;
     const has = (perm) => who.perms.has(perm);
@@ -9577,6 +9606,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       counts.designs = designs.filter((d) => !d.hidden).length;
       counts.pausedDesigns = designs.filter((d) => d.hidden).length;
     }
+    // «الأرقام» for Catalogue (Management's approved picture and answers, 1 Dec): products and ready designs, counts only.
+    // (Whoever sees orders has the orders' «الأرقام» card instead.)
+    if (has('catalog.view') && !has('orders.view')) {
+      // (Designs made before 1 Dec don't say which ready design they came from: their saved editor does, read once.)
+      const libraryOf = (it) => {
+        const d = store.getDesign(it.designId);
+        if (!d) return null;
+        if (d.fromLibrary || d.readyFrom) return d.fromLibrary || d.readyFrom;
+        if (!libraryOfOld.has(d.id)) {
+          let id = null;
+          try {
+            const ed = JSON.parse(fs.readFileSync(store.designFile(d.id, 'editor.json'), 'utf8'));
+            const ids = [...new Set(Object.values(ed || {}).map((x) => x && x.library).filter((x) => typeof x === 'string'))];
+            id = ids.length === 1 ? ids[0] : null;
+          } catch (e) { /* no editor saved */ }
+          libraryOfOld.set(d.id, id);
+        }
+        return libraryOfOld.get(d.id);
+      };
+      const designName = (id) => { const d = library.get(id); return d && d.name ? d.name : null; };
+      out.catalogue = stats.catalogueOf({
+        live: store.listOrders().filter((o) => !o.cancelled),
+        products: selling.map((p) => ({ id: p.id, name: p.name, live: p.status !== 'hidden', addedOn: p.createdAt ? finance.dayOf(p.createdAt) : null })),
+        now: { live: selling.filter((p) => p.status !== 'hidden').length, off: selling.filter((p) => p.status === 'hidden').length, noPhoto: selling.filter(noPicture).length, ...(has('library.view') ? { designs: counts.designs } : {}) },
+        dayOf: finance.dayOf, today: finToday(), libraryOf, designName,
+      });
+    }
     res.json(out);
   });
   app.get('/api/admin/search', adminGate, (req, res) => {
@@ -9607,7 +9663,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       out.customerCount = found.length;
       out.customers = found.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 5).map((c) => ({
         id: c.id, name: c.name || '', phone: c.phone || '', email: c.email || '',
-        orders: orders.filter((o) => o.customerId === c.id || (c.phone && o.customer && o.customer.phone === c.phone)).length,
+        // (The account's own orders; guest ones with the same mobile apart until the number is confirmed: #57.)
+        ...(({ own, samePhone }) => ({ orders: own.length, ...(samePhone.length ? { samePhone: samePhone.length } : {}) }))(ordersOfAccount(c, orders)),
       }));
     }
     if (has('catalog.view')) {
@@ -9930,7 +9987,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (item && item.process && item.process !== 'embroidery') return item.process;
     return (side && side.process) || design.process || (product && product.process) || null;
   }
-  async function makeFile(design, sideId, format, { now = false } = {}) {
+  async function makeFile(design, sideId, format, { now = false, rows = null } = {}) {
     // Only finished designs (their files were checked when they were completed). (A gift copy made on the first day
     // of gifts says "ordered": it is finished too.)
     if (design.status && design.status !== 'ready' && !(design.status === 'ordered' && design.gift)) throw new HttpError(404, 'notFound');
@@ -9976,7 +10033,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       return { path: target, name: `${order ? order.number : 'design'}-${design.productId}-preview.pdf` };
     }
-    if (format && format.startsWith('merge-')) return makeMergeFile(design, format, base.replace(`-${sideId}`, ''));
+    if (format && format.startsWith('merge-')) return makeMergeFile(design, format, base.replace(`-${sideId}`, ''), rows);
     // A lantern's whole workshop pack (#84): its drawings, the assembly sheet, the slot test and this order's name
     // (LightBurn, SVG and DXF outlines), named with the order number. Made again when the design changes.
     if (format === 'workshop-zip') {
@@ -10195,6 +10252,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
 
   // ---------- Customers (admin): find a customer, help with a forgotten password ----------
+  /**
+   * An account's orders (#57, Management's decision of 1 Dec): its own are those placed while signed in to it; guest
+   * orders with the same mobile count too only once the number is confirmed by a code. Until then they are `samePhone`:
+   * shown apart, «بنفس رقم الموبايل، ومش متأكدين إنه صاحب الحساب», so nobody takes them (or the number's credit) for the
+   * account holder's.
+   */
+  const ordersOfAccount = (c, orders) => {
+    const sure = phoneConfirmed(c);
+    const own = [];
+    const samePhone = [];
+    for (const o of orders) {
+      if (o.customerId === c.id) own.push(o);
+      else if (c.phone && o.customer && o.customer.phone === c.phone) (sure ? own : samePhone).push(o);
+    }
+    return { own, samePhone };
+  };
   app.get('/api/admin/customers', requireAdmin, (req, res) => {
     const q = String(req.query.q || '').trim().toLowerCase().slice(0, 80);
     let digits = q.replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0)).replace(/\D/g, '');
@@ -10208,7 +10281,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
       .slice(0, 200)
       .map((c) => {
-        const mine = orders.filter((o) => o.customerId === c.id || (c.phone && o.customer && o.customer.phone === c.phone));
+        const { own: mine, samePhone } = ordersOfAccount(c, orders);
         return {
           ...customers.publicCustomer(c),
           // (Nobody proved the mobile is theirs yet: said next to the credit, which follows the number. #98)
@@ -10216,6 +10289,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           orders: mine.length,
           spent: round2(mine.reduce((n, o) => n + (o.total || 0), 0)),
           lastOrder: mine.length ? mine[mine.length - 1].createdAt : null,
+          // Guest orders with the same mobile, the number not confirmed as theirs (#57): apart, never as theirs.
+          ...(samePhone.length ? { samePhone: { orders: samePhone.length, numbers: samePhone.slice(-5).reverse().map((o) => o.number), spent: round2(samePhone.reduce((n, o) => n + (o.total || 0), 0)), lastOrder: samePhone[samePhone.length - 1].createdAt } } : {}),
           // Gifts they've had from Management (so the same person isn't gifted every time).
           gifts: mine.filter((o) => !o.cancelled).reduce((n, o) => n + (o.items || []).filter((x) => x.gift).length + (o.extras || []).length, 0),
           // The wallet's credit and where it came from (QA #30).
@@ -11253,6 +11328,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     'workshop-zip': t('Workshop pack (ZIP): drawings, assembly and the name', 'ملف الورشة كامل (ZIP): الرسومات والتركيب والاسم'),
     'merge-pdf': t('All names (PDF, one page per copy)', 'كل الأسماء (PDF، صفحة لكل نسخة)'), 'merge-pdf-marks': t('All names (PDF with crop marks)', 'كل الأسماء (PDF بعلامات القص)'), 'merge-zip': t('One PDF per name (ZIP)', 'ملف PDF لكل اسم (ZIP)'), 'merge-csv': t('Names list (CSV)', 'قائمة الأسماء (CSV)'), 'merge-names-zip': t('Names only (ZIP of PNGs)', 'الأسماء بس (ZIP صور PNG)'),
   };
+  /** One part's names files (#119): «الأسماء ١–٣ من ٥ (PDF، صفحة لكل نسخة)» / "Names 1–3 of 5 (PDF, one page per copy)". */
+  const MERGE_PART_LABELS = (() => {
+    const which = (rows, of, lang) => (lang === 'ar' ? i18n.arabicDigits(`الأسماء ${rows.from + 1}–${rows.to} من ${of}`) : `Names ${rows.from + 1}–${rows.to} of ${of}`);
+    const make = (en, ar) => (rows, of, lang) => `${which(rows, of, lang)} ${lang === 'ar' ? ar : en}`;
+    return {
+      'merge-pdf': make('(PDF, one page per copy)', '(PDF، صفحة لكل نسخة)'), 'merge-pdf-marks': make('(PDF with crop marks)', '(PDF بعلامات القص)'),
+      'merge-zip': make('(ZIP, one PDF per name)', '(ZIP، ملف PDF لكل اسم)'), 'merge-csv': make('(list, CSV)', '(قائمة CSV)'), 'merge-names-zip': make('(names only, ZIP of PNGs)', '(الأسماء بس، ZIP صور PNG)'),
+    };
+  })();
 
   app.get('/api/admin/houses', requireAdmin, (req, res) => {
     houseGroupsOnce();
@@ -11391,6 +11475,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const step = job ? plan.steps.find((x) => x.id === job.step) : null;
       const resend = Boolean(job && job.house && job.house.state === 'away');
       if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
+      // A names list split into parts: this part's names only, in its files and its message (#119, Management 1 Dec).
+      const rows = job && design.merge ? plans.partRows(plan, job.part) : null;
       const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
       const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
 
@@ -11411,18 +11497,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         for (const sideId of sideIds) {
           let f;
           try {
-            f = await makeFile(design, sideId, format);
+            f = await makeFile(design, sideId, format, { rows: format.startsWith('merge-') ? rows : null });
           } catch (e) {
             // A side without a vector file (e.g. a photo-only side): send the others.
             if (format === 'svg' && e.status === 404) continue;
             throw e;
           }
-          const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format });
+          const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format, ...(rows && format.startsWith('merge-') ? { rows } : {}) });
           expires = link.expires;
           // (A booklet's "صفحة 2" in the Arabic message: Arabic digits, as in its print-areas line. QA 26 Nov.)
           const sideName = (design.sides.find((sd) => sd.id === sideId).name || {})[lang] || pickEn(design.sides.find((sd) => sd.id === sideId).name);
           const sideLabel = !ONCE.has(format) && design.sides.length > 1 ? ` · ${lang === 'ar' ? i18n.arabicDigits(sideName) : sideName}` : '';
-          files.push({ format, side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${FILE_LABELS[format] ? FILE_LABELS[format][lang] : format}${sideLabel}`, url: `${siteUrl}/dl/${link.token}` });
+          // (A part's names: «الأسماء ١–٣ من ٥ (PDF، صفحة لكل نسخة)», not «كل الأسماء».)
+          const partLabel = rows && format.startsWith('merge-') && MERGE_PART_LABELS[format] ? MERGE_PART_LABELS[format](rows, design.merge.count, lang) : null;
+          files.push({ format, side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${partLabel || (FILE_LABELS[format] ? FILE_LABELS[format][lang] : format)}${sideLabel}`, url: `${siteUrl}/dl/${link.token}` });
         }
       }
       if (!files.length) throw new HttpError(400, 'houseNoFiles');
@@ -11435,6 +11523,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         view = { ...view, process: step.process, method: null, quantities: item.quantities && item.quantities.length ? lines : null, copies: lines.reduce((n, l) => n + l.qty, 0) };
         msgDesign = { ...design, sides: design.sides.filter((sd) => step.sides.includes(sd.id)) };
         stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || {})[lang] || step.process };
+        if (rows) {
+          const list = readMergeList(design);
+          const vc = design.merge.variantCols || {};
+          const nameOf = (r) => ((list && list.rows[r]) || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' ');
+          stage.names = { from: rows.from + 1, to: rows.to, of: design.merge.count, list: Array.from({ length: Math.min(10, rows.to - rows.from) }, (_, i) => nameOf(rows.from + i)).filter(Boolean), more: Math.max(0, rows.to - rows.from - 10) };
+        }
       }
       const msg = { house, order, item: needsSample ? { ...view, sample: true } : view, design: msgDesign, files, note: String(note || '').trim().slice(0, 500), lang, expires, due, stage };
       let result;
@@ -11522,7 +11616,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!link) throw new HttpError(404, 'linkExpired');
       const design = UUID_RE.test(link.designId) && store.getDesign(link.designId);
       if (!design || !design.orderId) throw new HttpError(404, 'linkExpired');
-      const f = await makeFile(design, link.side, link.format);
+      const f = await makeFile(design, link.side, link.format, { rows: link.rows || null });
       res.set('Cache-Control', 'private, no-store');
       res.set('X-Robots-Tag', 'noindex');
       res.download(f.path, f.name);

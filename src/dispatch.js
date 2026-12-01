@@ -34,9 +34,10 @@ const pick = (v, lang) => {
 
 // ---------- Signed download links ----------
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
-function signLink(key, { designId, side, format, days = LINK_DAYS }) {
+function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS }) {
   const exp = Math.floor(Date.now() / 1000) + days * 86400;
-  const body = b64(JSON.stringify({ d: designId, s: side, f: format, e: exp }));
+  // (`rows`: one part's names of a names list split between printers, #119: [from, to].)
+  const body = b64(JSON.stringify({ d: designId, s: side, f: format, e: exp, ...(rows ? { r: [rows.from, rows.to] } : {}) }));
   const sig = b64(crypto.createHmac('sha256', key).update(body).digest()).slice(0, 32);
   return { token: `${body}.${sig}`, expires: new Date(exp * 1000).toISOString() };
 }
@@ -53,7 +54,8 @@ function readLink(key, token) {
     return null;
   }
   if (!p || typeof p.e !== 'number' || p.e * 1000 < Date.now()) return null;
-  return { designId: String(p.d), side: String(p.s), format: String(p.f) };
+  const rows = Array.isArray(p.r) && p.r.length === 2 && p.r.every((n) => Number.isInteger(n) && n >= 0) && p.r[0] < p.r[1] ? { from: p.r[0], to: p.r[1] } : null;
+  return { designId: String(p.d), side: String(p.s), format: String(p.f), ...(rows ? { rows } : {}) };
 }
 
 // ---------- Printing houses ----------
@@ -108,6 +110,7 @@ const T = {
     sample: '🧪 Sample first: print ONE piece first and send us a photo of it. Print the rest only after we confirm.',
     due: (d) => `📅 Needed ready by: ${d}`,
     stage: (x) => `🔁 Step ${x.n} of ${x.of}: ${x.method}${x.part ? `, part ${x.part}` : ''}.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`,
+    names: (x) => `📋 Names ${x.from}–${x.to} of ${x.of} (this part only)${x.list.length ? `: ${x.list.join(', ')}${x.more ? ` and ${x.more} more` : ''}` : ''}.`,
   },
   ar: {
     dir: 'rtl', hello: (n) => `أهلًا ${n}،`, intro: 'من فضلك اطبعوا الشغل ده لـ إبداع:',
@@ -121,6 +124,7 @@ const T = {
     sample: '🧪 عينة الأول: اطبعوا قطعة واحدة بس الأول وابعتولنا صورتها، والباقي يتطبع بعد ما نأكد عليكم.',
     due: (d) => `📅 مطلوب تبقى جاهزة يوم: ${d}`,
     stage: (x) => `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`,
+    names: (x) => `📋 الأسماء ${digits(x.from, 'ar')}–${digits(x.to, 'ar')} من ${digits(x.of, 'ar')} (الدفعة دي بس)${x.list.length ? `: ${x.list.join('، ')}${x.more ? ` و${digits(x.more, 'ar')} كمان` : ''}` : ''}.`,
   },
 };
 /** Print methods by their names (the process ids of src/products.js PRODUCTION / METHODS). */
@@ -240,6 +244,24 @@ function quantityText(item, lang) {
 }
 
 /**
+ * A pack product's quantity as the dashboard says it (#118, Management 1 Dec): the packs first, the copies after,
+ * «٣ باكوهات (٣٠٠ نسخة)» / "3 packs (300 copies)". Null when it isn't counted in packs of one size (clothes count
+ * pieces: «٣ قطع» stays), so the screens keep their own words.
+ */
+function packCountText(item, lang) {
+  const given = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : null;
+  const lines = (given || [{ size: item.size, qty: item.copies || 1 }]).filter((l) => (Number(l.qty) || 0) > 0);
+  const product = PRODUCTS.find((p) => p.id === item.productId);
+  const sizeOf = (l) => (l.size && product && product.sizes.find((z) => z.id === (l.size.id || l.size))) || null;
+  const perPack = (l) => { const z = sizeOf(l); const c = Number((z && z.pack && z.copies) || (l.size && l.size.pack && l.size.copies) || 0); return c > 0 ? c : 0; };
+  if (!lines.length || new Set(lines.map((l) => perPack(l))).size !== 1 || !perPack(lines[0])) return null;
+  const unit = (((sizeOf(lines[0]) || {}).unit || (lines[0].size && lines[0].size.unit)) === 'piece') ? 'piece' : 'copy';
+  const n = lines.reduce((k, l) => k + (Number(l.qty) || 0), 0);
+  return `${countText(n, 'pack', lang)} (${countText(n * perPack(lines[0]), unit, lang)})`;
+}
+const packCount = (item) => { const en = packCountText(item, 'en'); return en ? { en, ar: packCountText(item, 'ar') } : null; };
+
+/**
  * Colour and size together: "White · 325 ml" / "أبيض، ٣٢٥ مل". In Arabic a "·" next to ١٢٣ reads badly
  * (QA 25 Nov), so the Arabic comma joins them there.
  */
@@ -332,7 +354,7 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     // The day agreed with the printing house («عند المطابع والورش»: typed when sending, Management 30 Nov).
     ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
     // (One step of a job split between printers and workshops: which, Management 30 Nov.)
-    ...(stage ? [`*${t.stage(stage)}*`, ''] : []),
+    ...(stage ? [`*${t.stage(stage)}*`, ...(stage.names ? [`*${t.names(stage.names)}*`] : []), ''] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `*${k}:* ${v}`),
     ...(note ? ['', `*${t.note}:* ${note}`] : []),
     '',
@@ -354,6 +376,7 @@ ${isExpress(order) ? `<p style="background:#fff3bf;color:#7a5800;padding:6px 10p
 ${wantsSample(item) ? `<p style="background:#e7f5ff;color:#0b4f71;padding:6px 10px;border-radius:6px;font-weight:700">${esc(t.sample)}</p>` : ''}
 ${due ? `<p style="font-weight:700">${esc(t.due(dayText(due, lang)))}</p>` : ''}
 ${stage ? `<p style="font-weight:700">${esc(t.stage(stage))}</p>` : ''}
+${stage && stage.names ? `<p style="font-weight:700">${esc(t.names(stage.names))}</p>` : ''}
 <table style="border-collapse:collapse;margin:8px 0 14px">${rows}</table>
 ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
 <p style="margin-bottom:4px"><strong>${esc(t.files)}</strong>${attached ? ` (${esc(t.attached)})` : ''}:</p><ul style="margin-top:0">${list}</ul>
@@ -363,7 +386,7 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
     ...(isExpress(order) ? [t.express(dayText(order.delivery.by, lang)), ''] : []),
     ...(wantsSample(item) ? [t.sample, ''] : []),
     ...(due ? [t.due(dayText(due, lang)), ''] : []),
-    ...(stage ? [t.stage(stage), ''] : []),
+    ...(stage ? [t.stage(stage), ...(stage.names ? [t.names(stage.names)] : []), ''] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `${k}: ${v}`),
     ...(note ? ['', `${t.note}: ${note}`] : []),
     '', `${t.files}${attached ? ` (${t.attached})` : ''}:`,
@@ -373,4 +396,4 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
   return { subject: t.subject(order.number, pick(item.productName, lang)), html, text };
 }
 
-module.exports = { METHOD_NAMES, dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
+module.exports = { packCount, METHOD_NAMES, dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
