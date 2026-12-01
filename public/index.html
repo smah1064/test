@@ -759,6 +759,8 @@
       const rank = (p) => { const r = tier(p); return r <= 3 ? r + madeAt(p, qs) / 1000 : r; };
         if (ts.length) list = list.map((p, i) => [rank(p), i, p]).sort((x, y) => x[0] - y[0] || (x[0] > 3 && x[0] !== 5 ? (x[2].occasionRank || 99) - (y[2].occasionRank || 99) : 0) || x[1] - y[1]).map((x) => x[2]);
         document.getElementById('home-count').textContent = searching && list.length ? POD.plural('home.found', list.length, { q: q.trim() }) : '';
+        // («التسويق», stage 2: what was searched for and how many products it found, for «دوّروا عليها ومش لاقيينها».)
+        if (searching) document.dispatchEvent(new CustomEvent('pod:search', { detail: { q: q.trim(), n: list.length } }));
         // A search that finds nothing: «جرّب دول:» under the message, the top best sellers (the same cards), then a few
         // ready designs and the link to all of them (owner's OK, UX item 4, 27 Nov).
         let before = '';

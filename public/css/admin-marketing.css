@@ -164,3 +164,58 @@
   #tab-marketing .mk-note { font-size: 13.5px; }
   #tab-marketing .mk-tabs button { padding: 10px 12px; }
 }
+/* Stage 2: «السلات والعملاء» (picture m3), searches with no results, products opened but rarely bought. */
+#tab-marketing .st-tiles.mk-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#tab-marketing .st-two.mk-even { grid-template-columns: 1fr 1fr; }
+#tab-marketing .mk-gap2 { margin-top: 22px; }
+#tab-marketing [data-mk-box="abandoned"] { margin-bottom: 14px; }
+#tab-marketing .mk-table td em.st-tag { font-style: normal; }
+#tab-marketing .st-li.mk-vs small { display: block; }
+#tab-marketing .st-card-h > span { min-width: 0; }
+@media (max-width: 999px) {
+  #tab-marketing .st-tiles.mk-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tab-marketing .st-two.mk-even { grid-template-columns: 1fr; }
+}
+#tab-marketing .mk-switch-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; cursor: pointer; min-height: 44px; }
+#tab-marketing .mk-switch-row input { width: 20px; height: 20px; }
+/* Stage 3: «الحملات والمؤثرين» (picture m5): the link maker, its QR, the influencer form. */
+#tab-marketing [data-mk-box="partners"] { margin-bottom: 12px; }
+#tab-marketing .mk-form { display: grid; gap: 6px; }
+#tab-marketing .mk-form label { font-size: 13px; color: #4a5160; font-weight: 700; margin-top: 6px; }
+#tab-marketing .mk-form input, #tab-marketing .mk-form select { font: inherit; font-size: 14px; padding: 8px 12px; border: 1px solid var(--st-line); border-radius: 10px; background: #fff; min-width: 0; width: 100%; box-sizing: border-box; }
+#tab-marketing .mk-form-btns { margin-top: 8px; }
+#tab-marketing .mk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#tab-marketing button.mk-chip { font: inherit; cursor: pointer; background: #fff; color: #171a21; min-height: 36px; }
+#tab-marketing button.mk-chip.on { background: #171a21; color: #fff; }
+#tab-marketing .mk-out { display: flex; gap: 14px; align-items: center; margin-top: 14px; padding: 12px; border: 1px dashed var(--st-line); border-radius: 12px; }
+#tab-marketing .mk-out code { font-size: 14px; background: #f1f3f6; border-radius: 6px; padding: 2px 8px; display: inline-block; margin-bottom: 8px; word-break: break-all; }
+#tab-marketing .mk-qr { width: 120px; height: 120px; flex: none; border: 1px solid #171a21; border-radius: 10px; padding: 4px; background: #fff; }
+#tab-marketing .mk-table code { font-size: 12.5px; background: #f1f3f6; border-radius: 6px; padding: 1px 6px; }
+#tab-marketing .mk-add { margin-top: 10px; }
+#tab-marketing .mk-pform { margin-top: 12px; padding-top: 10px; border-top: 1px solid #eef0f4; max-width: 460px; }
+@media (max-width: 999px) {
+  #tab-marketing button.mk-chip, #tab-marketing .mk-form input, #tab-marketing .mk-form select, #tab-marketing .mk-out .btn, #tab-marketing .mk-add, #tab-marketing .mk-form .btn { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  #tab-marketing .mk-out { flex-direction: column; align-items: flex-start; }
+}
+/* Stage 3: the two fields of an «إعلانات» expense in «الحسابات» (outside this tab: the expense form). */
+.mk-exp { border: 0; padding: 0; margin: 0 0 4px; min-width: 0; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 16px; }
+.mk-exp legend { float: inline-start; width: 100%; }
+.mk-exp > label { flex: 1 1 220px; max-width: 360px; }
+.mk-exp legend { font-size: 13px; font-weight: 700; color: #4a5160; padding: 0; margin-bottom: 6px; }
+.mk-exp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.mk-exp-chip { position: relative; display: inline-flex; }
+/* (The expense form makes every input 44 px and full width: not these hidden radios, which would cover the chips.) */
+.mk-exp-chip input, .acc-exp-grid .mk-exp-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; margin: 0; pointer-events: none; }
+.mk-exp-chip span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid #e3e6ec; border-radius: 999px; background: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+.mk-exp-chip input:checked + span { background: #171a21; color: #fff; border-color: #171a21; }
+.mk-exp-chip input:focus-visible + span { outline: 2px solid #ca3d1a; outline-offset: 2px; }
+@media (max-width: 999px) { .mk-exp-chip span { min-height: 44px; } }
+#tab-marketing .mk-xrow { padding: 6px 0; border-top: 1px solid #f0f1f4; }
+#tab-marketing .st-box h3 + .mk-xrow { border-top: 0; }
+#tab-marketing .mk-xrow small { display: block; color: var(--st-soft); font-size: 12px; }
+#tab-marketing .mk-xrow span { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+#tab-marketing [data-mk-part="spend"] { margin-bottom: 14px; }
+/* Stage 3: a coupon's results on its row in «الكوبونات» (outside this tab). */
+.mk-cp-line { display: block; color: #1e6b34; }

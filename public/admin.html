@@ -373,6 +373,10 @@
             <div class="acc-exp-grid">
               <label for="exp-date"><span data-i18n="acc.date"></span><input type="date" id="exp-date" required></label>
               <label for="exp-cat"><span data-i18n="acc.category"></span><select id="exp-cat"></select></label>
+              <!-- «التسويق» stage 3 (picture m5): an advertising expense's channel and campaign or influencer; drawn and shown
+                   only for «إعلانات» by admin-marketing.js, sent by admin-accounts.js -->
+              <fieldset class="w mk-exp" id="exp-ad" hidden><legend data-i18n="mkt.exp.channel"></legend><div class="mk-exp-chips" id="exp-ad-ch"></div>
+                <label for="exp-ad-camp"><span data-i18n="mkt.exp.campaign"></span><input type="text" id="exp-ad-camp" dir="auto" maxlength="60" list="exp-ad-names" autocomplete="off"><datalist id="exp-ad-names"></datalist></label></fieldset>
               <label for="exp-desc" class="w"><span data-i18n="acc.description"></span><input type="text" id="exp-desc" dir="auto" maxlength="200" data-i18n-placeholder="acc.exp.ph"></label>
               <label for="exp-amount"><span data-i18n="acc.amount"></span><input type="text" inputmode="decimal" autocomplete="off" id="exp-amount" data-num data-min="0.01" data-max="10000000" required dir="ltr"></label>
               <label for="exp-place"><span data-i18n="acc.paidFrom"></span><select id="exp-place"><option value="" data-i18n="acc.paidFromNone"></option></select></label>

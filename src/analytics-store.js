@@ -38,6 +38,10 @@ function emptyTotals() {
   return {
     views: 0, visits: 0, uniques: 0, duration: 0, paidVisits: 0,
     pages: {}, products: {}, channels: {}, campaigns: {}, partners: {}, devices: {}, countries: {},
+    // (Stage 2: what visitors searched for in the site: words → { times, none } (none: times nothing was found).)
+    searches: {},
+    // (Stage 2: presses of the «كلّمنا واتساب» button, and the visitors who pressed it.)
+    wa: 0, waUniques: 0,
     funnel: { product: 0, editor: 0, cart: 0, checkout: 0 },
   };
 }
@@ -66,6 +70,20 @@ function summarize(hits) {
     const closeVisit = () => { if (visit) T.duration += Math.max(0, visit.last - visit.start); };
     for (const h of list) {
       // (A step alone (cart, checkout) never starts a visit: only a page does. Review, 1 Dec.)
+      if (h.e === 'wa') {
+        T.wa += 1;
+        if (!seen.has('wa')) { seen.add('wa'); T.waUniques += 1; }
+        continue;
+      }
+      if (h.e === 'search') {
+        // (A search: counted under its words, whether or not it found something; never a visit or a step.)
+        if (typeof h.s === 'string' && h.s) {
+          const r = T.searches[h.s] || (T.searches[h.s] = { times: 0, none: 0 });
+          r.times += 1;
+          if (!h.n) r.none += 1;
+        }
+        continue;
+      }
       if (h.e !== 'view' && (!visit || h.t - visit.last >= VISIT_GAP)) {
         if (h.e === 'cart' || h.e === 'checkout' || h.e === 'editor' || h.e === 'product') seen.add(h.e);
         continue;
@@ -99,7 +117,7 @@ function summarize(hits) {
     // (Each later step counts the earlier ones as reached: an order placed straight from a shared link still went
     // through the cart.)
     if (seen.has('checkout')) seen.add('cart');
-    for (const s of seen) T.funnel[s] += 1;
+    for (const s of seen) if (s in T.funnel) T.funnel[s] += 1;
   }
   return T;
 }

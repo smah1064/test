@@ -22,9 +22,46 @@ const OPEN_LIMITS = Object.fromEntries(['designs', 'designsAll', 'orders', 'shar
 function buildApp(options = {}) {
   const dataDir = options.dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'pod-mk-'));
   const inner = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options, dataDir });
-  // (Once src/app.js mounts the routes itself, the shop is used as it is.)
-  if (inner.locals.marketing) return { app: inner, inner, store: inner.locals.store, dataDir, marketing: inner.locals.marketing };
+  // (Once src/app.js mounts the routes itself (stage 1, merged), only the later stages' lines not wired yet stand in
+  // front of the shop: see laterStages.)
+  if (inner.locals.marketing) {
+    const outer = express();
+    outer.set('trust proxy', 1);
+    outer.disable('x-powered-by');
+    laterStages(outer, inner.locals.marketing, inner.locals.store);
+    outer.use(inner);
+    return { app: outer, inner, store: inner.locals.store, dataDir, marketing: inner.locals.marketing };
+  }
   return { ...wrap(inner, dataDir), dataDir };
+}
+
+/**
+ * The lines the later stages' [MERGE] issues ask src/app.js for, standing in until they are wired; each does nothing
+ * once src/app.js does it itself.
+ *  - Stage 2, POST /api/designs: a design saved for the cart keeps today's visitor key (`cartKey:
+ *    marketing.visitorKey(req)` in the design record).
+ *  - Stage 3, POST /api/admin/expenses: an expense of type «إعلانات» keeps its channel and campaign
+ *    (`Object.assign(expense, marketing.adFields(req.body, expense.category))` before it is saved).
+ */
+function laterStages(outer, mk, store) {
+  outer.post('/api/admin/expenses', express.json(), (req, res, next) => {
+    const extra = mk.adFields(req.body, req.body && req.body.category);
+    const send = res.json.bind(res);
+    res.json = (body) => {
+      if (body && body.id && res.statusCode === 201 && Object.keys(extra).length) store.mutate((db) => { const e = (db.expenses || []).find((x) => x.id === body.id); if (e) Object.assign(e, extra); });
+      return send(body && body.id ? { ...body, ...extra } : body);
+    };
+    next();
+  });
+  outer.post('/api/designs', (req, res, next) => {
+    const key = mk.visitorKey(req);
+    const send = res.json.bind(res);
+    res.json = (body) => {
+      if (body && body.id && res.statusCode === 201) store.mutate((db) => { const d = db.designs[body.id]; if (d && !d.cartKey) d.cartKey = key; });
+      return send(body);
+    };
+    next();
+  });
 }
 
 /** The shop `inner` with the Marketing routes in front: { app, inner, store, marketing }. */
@@ -51,6 +88,7 @@ function wrap(inner, dataDir) {
     return next();
   };
   const mk = marketingRoutes.mount(outer, { store, dataDir, guard, HttpError });
+  laterStages(outer, mk, store);
   // (src/app.js: the order keeps its source, as the [MERGE] issue asks: `source: marketing.cleanSource(req.body.source)`.)
   outer.post('/api/orders', express.json({ limit: '100kb' }), (req, res, next) => {
     const src = mk.cleanSource(req.body && req.body.source);

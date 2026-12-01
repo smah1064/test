@@ -1020,7 +1020,9 @@ window.AdminAccounts = (() => {
           expCatNote();
         };
         try {
-          await H.api('/api/admin/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': P().lang }, body: JSON.stringify({ date: $('exp-date').value, category: $('exp-cat').value, description: $('exp-desc').value, amount: Number(H.numValue($('exp-amount'))), ...($('exp-place').value ? { placeId: $('exp-place').value } : {}) }) });
+          await H.api('/api/admin/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': P().lang }, body: JSON.stringify({ date: $('exp-date').value, category: $('exp-cat').value, description: $('exp-desc').value, amount: Number(H.numValue($('exp-amount'))), ...($('exp-place').value ? { placeId: $('exp-place').value } : {}),
+            // («التسويق» stage 3: an advertising expense's channel and campaign or influencer, picture m5.)
+            ...(window.AdminMarketing && AdminMarketing.expenseFields ? AdminMarketing.expenseFields() : {}) }) });
           fresh();
           $('exp-msg').textContent = '';
           H.toast(t('acc.exp.saved'));
