@@ -10301,8 +10301,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           lastOrder: mine.length ? mine[mine.length - 1].createdAt : null,
           // Guest orders with the same mobile, the number not confirmed as theirs (#57): apart, never as theirs.
           ...(samePhone.length ? { samePhone: { orders: samePhone.length, numbers: samePhone.slice(-5).reverse().map((o) => o.number), spent: round2(samePhone.reduce((n, o) => n + (o.total || 0), 0)), lastOrder: samePhone[samePhone.length - 1].createdAt } } : {}),
-          // Gifts they've had from Management (so the same person isn't gifted every time).
-          gifts: mine.filter((o) => !o.cancelled).reduce((n, o) => n + (o.items || []).filter((x) => x.gift).length + (o.extras || []).length, 0),
+          // Gifts they've had from Management (so the same person isn't gifted every time): the mobile's guest orders
+          // too, so nobody is gifted twice because an account isn't confirmed yet (#57).
+          gifts: [...mine, ...samePhone].filter((o) => !o.cancelled).reduce((n, o) => n + (o.items || []).filter((x) => x.gift).length + (o.extras || []).length, 0),
           // The wallet's credit and where it came from (QA #30).
           // (Only for people who see money: Operations saw each customer's credit. QA #65.)
           ...(seesMoney && c.phone && walletOf(c.phone).entries.length ? { wallet: { balance: walletOf(c.phone).balance, entries: walletOf(c.phone).entries.slice(-10).reverse().map((e) => ({ amount: e.amount, at: e.at, why: e.why, ...(e.orderNo ? { orderNo: e.orderNo } : {}), ...(e.note ? { note: e.note } : {}), ...(e.name ? { name: e.name } : {}) })) } } : {}),
