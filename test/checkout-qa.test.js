@@ -26,6 +26,7 @@ function fakePod(strings, lang) {
     isMade: (x) => ['engrave', 'lasercut', 'cnc'].includes(typeof x === 'string' ? x : (x && x.process) || ''),
     tMade: (key, params, made) => (made && strings[key + '.make'] ? t(key + '.make', params) : t(key, params)),
     tr: (v) => (v && typeof v === 'object' ? v[lang] || v.en || '' : v == null ? '' : String(v)),
+    sidesText: (sides) => (sides || []).map((s) => (s && typeof s === 'object' && 'name' in s ? s.name : s)).map((v) => (v && typeof v === 'object' ? v[lang] || v.en || '' : String(v || ''))).filter(Boolean).join(' + '),
     esc: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
     money: (n) => digits(`EGP ${n}`),
     num: (n) => digits(n),

@@ -2436,13 +2436,15 @@
     const st = payState(o);
     const way = t('dpay.way');
     const due = Number(p.amount) || 0;
+    // (People without amounts (Operations) get the payment's state and way only: it read «اتدفع ٠ ج.م.». 1 Dec 2026.)
+    const hasAmt = AdminRoles.isAmount(p.amount);
     const got = sumReceived(p);
     const may = can('payments');
     const shots = (p.proofs || []).map((x) => `<button type="button" class="dpay-shot" data-proof="${id}" data-n="${x.n}" title="${esc(t('dpay.shot'))}"><img alt="" data-proof-src="/api/admin/orders/${id}/proofs/${x.n}"><span class="small">${esc(POD.date(x.at))}</span></button>`).join('');
     // (Management can take back a transfer recorded by mistake: QA #58.)
     const lines = (p.received || []).map((r, i) => `<li>${esc(money(r.amount))}${SEP()}${esc(t('dpay.confirmedBy', { who: whoName(r.name), date: POD.date(r.at) }))}${role === 'owner' ? ` <button class="link-btn small" type="button" data-dpay-unrecord="${id}" data-n="${i}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.unrecord'))}</button>` : ''}</li>`).join('');
     if (st === 'paid') {
-      return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(t('dpay.paid', { amount: money(due) }))}</b>
+      return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(hasAmt ? t('dpay.paid', { amount: money(due) }) : `${t('admin.paidPill')}${SEP()}${way}`)}</b>
         ${o.delivery && o.delivery.by ? `<p class="small">${esc(t('dpay.paidFrom', { date: day(o.delivery.by) }))}</p>` : ''}
         ${got > due + 0.004 ? `<p class="small">${esc(t('dpay.extraSaved', { extra: money(got - due) }))}</p>` : ''}
         <ul class="small dpay-lines">${lines}</ul>${shots ? `<div class="dpay-shots">${shots}</div>` : ''}</div>`;
@@ -2461,7 +2463,7 @@
       ${shots ? `<div class="dpay-shots">${shots}</div>${shotReads(o, may)}` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
       <dl class="spec small">
         <dt>${esc(t('dpay.payingBy'))}</dt><dd>${esc(way)}${SEP()}<bdi dir="ltr">${esc(p.payTo || '')}</bdi></dd>
-        <dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? `${SEP()}${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>
+        ${hasAmt ? `<dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? `${SEP()}${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>` : ''}
         ${p.dueAt ? `<dt>${esc(t('dpay.heldUntil'))}</dt><dd>${esc(POD.date(p.dueAt))}${leftTime(p.dueAt) ? ` (${esc(leftTime(p.dueAt))})` : ''}</dd>` : ''}
       </dl>
       ${lines ? `<ul class="small dpay-lines">${lines}</ul>` : ''}
