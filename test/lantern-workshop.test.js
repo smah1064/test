@@ -76,7 +76,7 @@ test('an ordered lantern\'s job offers the whole workshop pack, named with the o
   // «ابعت للمطبعة»: the same ZIP, by WhatsApp with a signed link that downloads it without signing in.
   const house = await (await post('/api/admin/houses', { name: 'Laser Workshop', whatsapp: '010 1234 5678', prefer: 'whatsapp' }, as(token))).json();
   await fetch(`${base}/api/admin/orders/${order.id}/payment`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', ...as(token) }, body: JSON.stringify({ status: 'paid' }) });
-  const sent = await post(`/api/admin/items/${job.id}/send`, { houseId: house.id, channel: 'whatsapp', formats: ['workshop-zip'] }, { ...as(token), 'x-lang': 'ar' });
+  const sent = await post(`/api/admin/items/${job.id}/send`, { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['workshop-zip'] }, { ...as(token), 'x-lang': 'ar' });
   assert.strictEqual(sent.status, 200, await sent.clone().text());
   const text = decodeURIComponent((await sent.json()).whatsappUrl.split('?text=')[1]);
   assert.match(text, /ملف الورشة كامل \(ZIP\)/);

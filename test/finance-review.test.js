@@ -83,7 +83,7 @@ test('a printing house\'s job cost: a team member\'s small change is saved; one 
   const h = (await call('/api/admin/houses', 'POST', { name: 'Limit House', whatsapp: '01112223399' }, owner)).json;
   const o = await prepaidOrder();
   assert.strictEqual((await call(`/api/admin/orders/${o.id}/payment`, 'PATCH', { status: 'paid' }, owner)).status, 200);
-  const sent = await call(`/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'] }, owner);
+  const sent = await call(`/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] }, owner);
   assert.strictEqual(sent.status, 200, sent.text);
   const job = (await call(`/api/admin/parties/h-${h.id}`, 'GET', undefined, owner)).json.jobs[0];
   const small = await call(`/api/admin/job-charges/${job.id}`, 'PATCH', { amount: 300 }, fin);
@@ -94,7 +94,7 @@ test('a printing house\'s job cost: a team member\'s small change is saved; one 
   assert.strictEqual((await call(`/api/admin/parties/h-${h.id}`, 'GET', undefined, owner)).json.summary.balance, 300, 'still 300');
   // A waiting order is not sent to a house.
   const o2 = await prepaidOrder();
-  const no = await call(`/api/admin/items/${o2.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'] }, owner);
+  const no = await call(`/api/admin/items/${o2.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] }, owner);
   assert.strictEqual(no.status, 409);
 });
 
