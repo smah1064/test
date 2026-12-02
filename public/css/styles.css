@@ -1606,7 +1606,9 @@ html[dir="ltr"] .hm-tile-link span { display: inline-block; transform: scaleX(-1
 .qty-more svg { width: 16px; height: 16px; }
 /* The quantity table fits the computer's side panel (it ran past its edge with six sizes). */
 .qty-grid th .qty-sw:only-child, .qty-grid th .qty-sw:first-child:nth-last-child(2) { margin-inline-end: 0; }
-.panel .qty-grid .qty-in { width: 38px; min-width: 34px; }
+/* A 4-digit count is read whole (QA #180: the panel's general input padding left 14 px, so «100» showed «10»): the box
+   keeps its own small padding and room for 4 digits; a wide grid scrolls inside its box. */
+.qty-grid input.qty-in, .panel .qty-grid input.qty-in { width: 52px; min-width: 50px; padding-inline: 3px; }
 .panel .qty-grid td { padding: 2px; }
 
 @media (max-width: 820px) {
