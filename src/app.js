@@ -8328,6 +8328,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return out;
   };
   const changesOf = (a) => {
+    if (Array.isArray(a.shownChanges)) return a.shownChanges; // acct: #198 the books' changes, labelled
     if (a.action === 'POST /api/admin/photo-products/from-measurements' || a.action === 'PUT /api/admin/catalog/:id/drinkware') {
       const b = bodyOf(a);
       if (b && typeof b === 'object' && !Array.isArray(b)) return drinkwareChanges(a, b);
@@ -8800,7 +8801,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return res.status(202).json({ pending: true, already: true, approval: { ...approvalRow(waitingSame), already: true }, ...(checked.extra || {}) });
     }
     const id = crypto.randomBytes(8).toString('hex');
-    const about = approvalAbout(key, req);
+    const about = checked.about || approvalAbout(key, req); // acct: #198 the books' cards in words
     const label = route.label || enAr(key, key);
     const a = {
       id, at: new Date().toISOString(), status: 'pending',
@@ -8810,6 +8811,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       lang: langOf(req), sameHash,
       ...(moneyNow(key, req.originalUrl) !== undefined ? { before: moneyNow(key, req.originalUrl) } : {}),
       ...(raw ? { file: `${id}.bin`, bytes: req.body.length } : { body: req.body === undefined ? null : req.body }),
+      ...(Array.isArray(checked.changes) ? { shownChanges: checked.changes } : {}), // acct: #198
     };
     // (A big change waits in its own file: the shop's data file stays small, so every save stays quick.)
     const text = raw ? '' : JSON.stringify(a.body);
