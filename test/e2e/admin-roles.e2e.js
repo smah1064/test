@@ -513,7 +513,7 @@ test('Owner: Activity log (newest first, grouped by Cairo day, who, filters, CSV
     assert.match(await page.textContent('#act-list .al-day'), lang === 'en' ? /Wednesday,? 25 November/ : /الأربعاء، ٢٥ نوفمبر/);
     const first = await page.textContent('.act-row:first-child');
     // (11:00 UTC is 13:00 in Cairo: the row says the time only, the day is in the heading.)
-    assert.match(first, lang === 'en' ? /13:00.*Mona منى.*Catalogue.*Sent for approval/s : /١:٠٠.*Mona منى.*اتبعت للموافقة/s);
+    assert.match(first, lang === 'en' ? /1:00 pm.*Mona منى.*Catalogue.*Sent for approval/s : /١:٠٠.*Mona منى.*اتبعت للموافقة/s);
     assert.doesNotMatch(first, /Nov|نوفمبر/);
     // The shared password's sign-in: Management with the emergency tag, once.
     assert.match(await page.textContent('.act-row:nth-child(3)'), lang === 'en' ? /Management\s*Emergency sign-in/ : /الإدارة\s*دخول طوارئ/);

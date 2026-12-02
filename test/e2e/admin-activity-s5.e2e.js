@@ -397,7 +397,7 @@ test('English once: the headings, the tags, the order number, and the switch to 
     assert.deepStrictEqual(await page.$$eval('#act-days .na-chip', (els) => els.map((e) => e.textContent.trim())), ['All', 'Today', 'Last 7 days', 'Choose days']);
     assert.strictEqual(plain(await page.textContent('#act-csv')), 'Download for Excel');
     assert.match(plain(await page.textContent('#act-count')), /^\d+ entries, Cairo time$/);
-    for (const x of await page.$$eval('#act-list .al-time', (els) => els.map((e) => e.textContent.trim()))) assert.match(x, /^\d{1,2}:\d{2}$/, x);
+    for (const x of await page.$$eval('#act-list .al-time', (els) => els.map((e) => e.textContent.trim()))) assert.match(x, /^\d{1,2}:\d{2} (am|pm)$/, x);
     const job = row(page, 'Job status');
     assert.match(plain(await job.locator('.al-what').textContent()), new RegExp(`^Job status: ${ORDER.number} · .+: printed$`));
     assert.strictEqual(plain(await row(page, 'EID20').locator('.al-who').textContent()), 'Sherif شريف · Management');

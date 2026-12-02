@@ -386,7 +386,7 @@ test('Management, English, the shared password: the same screen in English, the 
     assert.strictEqual(await text(page, '#tab-approvals .apv-lead'), 'The team’s changes to products and money wait here. Nothing changes on the site until Management approves.');
     assert.deepStrictEqual(await chips(page), ['Waiting1', 'All']);
     assert.deepStrictEqual(await cards(page), [`${R.cancel}:pending`]);
-    assert.match(await text(page, card(R.cancel)), /^Waiting أحمد Operations Sent \d+ \w+ · \d+:\d{2} Cancel an order: cancel POD-\d+: العميل طلب الإلغاء بالتليفون reason: ?العميل طلب الإلغاء بالتليفون/);
+    assert.match(await text(page, card(R.cancel)), /^Waiting أحمد Operations Sent \d+ \w+ · \d+:\d{2} (am|pm) Cancel an order: cancel POD-\d+: العميل طلب الإلغاء بالتليفون reason: ?العميل طلب الإلغاء بالتليفون/);
     assert.strictEqual(await page.getAttribute(`#ap-note-${R.cancel}`, 'placeholder'), 'A note for أحمد (optional)');
     assert.deepStrictEqual(await page.$$eval(`${card(R.cancel)} .apv-decide .btn`, (els) => els.map((e) => e.textContent.trim())), ['Approve', 'Reject']);
     assert.strictEqual(await overflow(page), 0);
