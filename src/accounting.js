@@ -415,7 +415,8 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
   // Expenses for what each order already counts (its product costs and its shipping cost) still left the cash box, but
   // don't come off the profit a second time (owner, 29 Nov: the courier's invoice, paid as "shipping", was counted
   // twice). Rent, salaries, ads, equipment and the rest come off as before.
-  const exp = (expenses || []).filter((e) => inRange(e.date)).sort((a, b) => b.date.localeCompare(a.date)).map((e) => (IN_ORDERS.has(e.category) ? { ...e, inOrders: true } : e));
+  // (acct: a voided expense is kept, never deleted, and counts nowhere: §5.2 of the accounting plan.)
+  const exp = (expenses || []).filter((e) => !e.void && inRange(e.date)).sort((a, b) => b.date.localeCompare(a.date)).map((e) => (IN_ORDERS.has(e.category) ? { ...e, inOrders: true } : e));
   const expensesTotal = exp.filter((e) => !e.inOrders).reduce((n, e) => n + e.amount, 0);
   const inOrdersTotal = exp.filter((e) => e.inOrders).reduce((n, e) => n + e.amount, 0);
   // Losses and money that is neither a sale nor an expense typed (review, 29 Nov): materials spoiled or found short
@@ -428,7 +429,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
   let cashDiff = 0;
   let otherIncome = 0;
   for (const m of cashMoves || []) {
-    if (!m.date || !inDays(m.date)) continue;
+    if (!m.date || !inDays(m.date) || m.void) continue;
     if (m.kind === 'transfer' && m.fee) fees += Number(m.fee) || 0;
     if (m.kind === 'withdraw' && m.reason === 'fees') fees += Math.abs(Number(m.amount) || 0);
     if (m.kind === 'deposit' && m.reason === 'income') otherIncome += Number(m.amount) || 0;
@@ -534,13 +535,17 @@ function reportCsv(r, nameOf, { lang = 'en', skuOf = null } = {}) {
 }
 
 const EXPENSE_CATEGORIES = ['materials', 'printing', 'shipping', 'marketing', 'rent', 'salaries', 'equipment', 'other'];
-function cleanExpense(body) {
+/**
+ * An expense as sent. `categories` (acct: the categories are data now, db.expenseCategories via src/ledger.js; today's
+ * ids kept): the ids allowed; an unknown one is 'other', as before.
+ */
+function cleanExpense(body, { categories = EXPENSE_CATEGORIES } = {}) {
   const date = String((body && body.date) || '');
   // A real calendar day (2026-02-30 is refused).
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) return { error: 'badDate' };
   const amount = money(body.amount, { min: 0.01 });
   if (amount === null || amount === undefined) return { error: 'badAmount' };
-  const category = EXPENSE_CATEGORIES.includes(body.category) ? body.category : 'other';
+  const category = categories.includes(body.category) ? body.category : 'other';
   const description = String(body.description || '').trim().slice(0, 200);
   return { expense: { date, amount, category, description } };
 }

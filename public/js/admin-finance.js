@@ -261,6 +261,8 @@ window.AdminFinance = (() => {
   const takenThatDay = (moves, placeId, date) => round2((moves || []).filter((m) => m.kind === 'withdraw' && m.placeId === placeId && m.date === date).reduce((n, m) => n - m.amount, 0));
   /** A deposit's or a withdrawal's reasons (the server refuses any other pairing). */
   const REASONS = { deposit: ['capital', 'income', 'other'], withdraw: ['drawings', 'fees', 'other'] };
+  /** acct: the partners (src/ledger.js PARTNERS; Management's decision 9, #142). */
+  const PARTNERS = ['ezzat', 'sherif'];
 
   // ---------- A printing house: its price list and the jobs sent to it (part 2) ----------
   /**
@@ -992,6 +994,9 @@ window.AdminFinance = (() => {
     }
     if (e.kind === 'job') return [t('fin.l.job', { no: orderRef(e.orderNo) }), e.text].filter(Boolean).join(SEP());
     if (e.kind === 'payment') return [t('fin.l.payment'), placeName(e.placeId, a.places), e.ref ? ltr(e.ref) : ''].filter(Boolean).join(SEP());
+    // (acct: a cheque paid to them, or one they gave us, recorded in «الشيكات». Accounting stage 3.)
+    if (e.kind === 'cheque') return t('fin.l.cheque', { no: ltr(e.no || '') });
+    if (e.kind === 'asset') return t('fin.l.asset', { name: e.text || '' }); // (acct: a machine bought on credit. Stage 5.)
     return [t('fin.l.return'), e.text].filter(Boolean).join(SEP());
   }
   function statementHtml(a) {
@@ -2256,16 +2261,25 @@ window.AdminFinance = (() => {
       case 'supplier': return { text: [t('fin.m.supplier', { name: m.party || '' }), m.ref ? ltr(m.ref) : ''].filter(Boolean).join(SEP()), tag: t('fin.tag.supplier') };
       case 'expense': return { text: [t('fin.m.expense'), m.text].filter(Boolean).join(SEP()), tag: t('fin.tag.expense') };
       case 'transfer': return { text: [t('fin.m.transfer', { from: name(m.from || m.placeId), to: name(m.to || m.placeId) }), m.fee ? t('fin.m.fee', { amount: money(m.fee) }) : '', m.text].filter(Boolean).join(SEP()), tag: t('fin.tag.transfer') };
-      case 'deposit': return { text: [t(reasonKey('deposit', m.reason)), m.text].filter(Boolean).join(SEP()), tag: '' };
-      case 'withdraw': return { text: [t(reasonKey('withdraw', m.reason)), m.text].filter(Boolean).join(SEP()), tag: '' };
+      case 'deposit': return { text: [t(reasonKey('deposit', m.reason)) + partnerOf(m), m.text].filter(Boolean).join(SEP()), tag: '' };
+      case 'withdraw': return { text: [t(reasonKey('withdraw', m.reason)) + partnerOf(m), m.text].filter(Boolean).join(SEP()), tag: '' };
       case 'count': {
         if (m.start) return { text: [t('fin.m.countStart'), m.text].filter(Boolean).join(SEP()), tag: t('fin.tag.count') };
         const v = countView(m.counted, m.counted - m.amount, true);
         return { text: [t('fin.m.count', { amount: money(m.counted) }), m.text].filter(Boolean).join(SEP()), tag: t('fin.tag.count'), state: v };
       }
+      // (acct: a cheque cleared into the bank or cashed from it, recorded in «الشيكات». Accounting stage 3.)
+      case 'cheque': return { text: [t('fin.m.cheque'), m.text].filter(Boolean).join(SEP()), tag: '' };
+      // (acct: the books' sub-boxes, receipts by hand, salaries and advances (no name: D-19). Accounting stages 2 and 4.)
+      case 'box': return { text: [t(`fin.m.box.${m.boxKind}`), m.text].filter(Boolean).join(SEP()), tag: '' };
+      case 'receipt': return { text: [t('fin.m.receipt'), m.text].filter(Boolean).join(SEP()), tag: '' };
+      case 'salary': return { text: [t('fin.m.salary'), m.text].filter(Boolean).join(SEP()), tag: '' };
+      case 'asset': return { text: [t(m.amount > 0 ? 'fin.m.assetSold' : 'fin.m.asset'), m.text].filter(Boolean).join(SEP()), tag: '' }; // (acct: stage 5)
       default: return { text: m.text || m.kind, tag: '' };
     }
   }
+  /** acct: «: عزت» after capital or drawings that name the partner. */
+  const partnerOf = (m) => (m.partnerId && PARTNERS.includes(m.partnerId) ? `: ${t(`fin.partner.${m.partnerId}`)}` : '');
   const reasonKey = (kind, reason) => (reason === 'capital' || reason === 'income' || reason === 'drawings' || reason === 'fees' ? `fin.r.${reason}` : kind === 'deposit' ? 'fin.m.deposit' : 'fin.m.withdraw');
   /** A count's difference as a tag: short (red), over (green), matches (green). */
   const countTag = (v) => tag(v.key === 'match' ? t('fin.ct.match') : t(`fin.ct.${v.key}`, { amount: money(Math.abs(v.diff)) }), v.key === 'short' ? 'red' : 'green');
@@ -2405,11 +2419,15 @@ window.AdminFinance = (() => {
   async function depositDialog() {
     const c = S.cash;
     // (What and why in one list: a deposit's reasons, a withdrawal's reasons.)
-    const kinds = ['deposit', 'withdraw'].map((k) => ({ group: t(`fin.dw.${k}`), options: REASONS[k].map((r) => ({ v: `${k}:${r}`, label: t(r === 'other' ? (k === 'deposit' ? 'fin.r.depositOther' : 'fin.r.withdrawOther') : `fin.r.${r}`) })) }));
+    // (acct: capital and drawings name the partner, Ezzat or Sherif: one choice each, «الإدارة حطت فلوس: عزت».
+    // Accounting plan §5.4: their accounts are apart in the books.)
+    const kinds = ['deposit', 'withdraw'].map((k) => ({ group: t(`fin.dw.${k}`), options: REASONS[k].flatMap((r) => (r === 'capital' || r === 'drawings'
+      ? PARTNERS.map((pid) => ({ v: `${k}:${r}:${pid}`, label: `${t(`fin.r.${r}`)}: ${t(`fin.partner.${pid}`)}` }))
+      : [{ v: `${k}:${r}`, label: t(r === 'other' ? (k === 'deposit' ? 'fin.r.depositOther' : 'fin.r.withdrawOther') : `fin.r.${r}`) }])) }));
     const r = await modal({
       title: t('fin.dw.title'),
       fields: [
-        { row: [{ key: 'kind', label: t('fin.dw.kind'), type: 'select', value: 'deposit:capital', options: kinds }, { key: 'placeId', label: t('fin.dw.place'), type: 'select', options: placeOptions(c.places), value: placeChip(S.cashChip) ? S.cashChip : defaultPlace(c.places) }] },
+        { row: [{ key: 'kind', label: t('fin.dw.kind'), type: 'select', value: 'deposit:capital:ezzat' /* acct: */, options: kinds }, { key: 'placeId', label: t('fin.dw.place'), type: 'select', options: placeOptions(c.places), value: placeChip(S.cashChip) ? S.cashChip : defaultPlace(c.places) }] },
         { row: [{ key: 'amount', label: t('fin.pay.amount'), type: 'amount' }, { key: 'date', label: t('fin.pay.date'), type: 'date', value: today() }] },
         { key: 'note', label: t('fin.dw.note'), type: 'textarea', maxlength: 200, placeholder: t('fin.dw.notePh') },
       ],
@@ -2428,8 +2446,8 @@ window.AdminFinance = (() => {
         if (n === undefined) return { error: t('fin.e.amount'), field: 'amount' };
         if (!v.placeId) return { error: t('fin.e.place'), field: 'placeId' };
         if (!isDay(v.date)) return { error: t('fin.e.date'), field: 'date' };
-        const [kind, reason] = String(v.kind).split(':');
-        await send('/api/admin/cash/moves', 'POST', { kind: kind === 'withdraw' ? 'withdraw' : 'deposit', reason: reason || 'other', placeId: v.placeId, amount: n, date: v.date, ...(v.note.trim() ? { note: v.note.trim() } : {}) });
+        const [kind, reason, partnerId] = String(v.kind).split(':');
+        await send('/api/admin/cash/moves', 'POST', { kind: kind === 'withdraw' ? 'withdraw' : 'deposit', reason: reason || 'other', ...(partnerId ? { partnerId } : {}) /* acct: */, placeId: v.placeId, amount: n, date: v.date, ...(v.note.trim() ? { note: v.note.trim() } : {}) });
         return 'saved';
       },
     });

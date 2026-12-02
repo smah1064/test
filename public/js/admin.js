@@ -233,6 +233,7 @@
     if (window.AdminRights) AdminRights.reset();
     if (window.AdminFinance) AdminFinance.reset();
     if (window.AdminAccounts) AdminAccounts.reset();
+    if (window.AdminBooks) AdminBooks.reset(); // acct: «الدفاتر» (#142)
     if (window.AdminProblems) AdminProblems.reset();
     if (window.AdminHouseJobs) AdminHouseJobs.reset();
     if (window.AdminStats) AdminStats.reset();
@@ -3293,6 +3294,7 @@
       renderQueue((lastQueue = q));
     } else if (tab === 'review') await loadReview();
     else if (tab === 'houses') renderHouses((housesData = await adminApi('/api/admin/houses')));
+    else if (tab === 'accounts' && window.AdminBooks && AdminBooks.active()) await AdminBooks.show({ auto }); // acct: a books tab is open (#142)
     else if (tab === 'accounts' && window.AdminAccounts) await AdminAccounts.show({ auto });
     else if (tab === 'coupons') await loadCoupons();
     else if (tab === 'customers') await loadCustomers({ auto });
@@ -3354,6 +3356,7 @@
     if (tab === 'library') AdminLibrary.onLang();
     if (tab === 'houses' && housesData) renderHouses(housesData);
     if (tab === 'accounts' && window.AdminAccounts) AdminAccounts.onLang();
+    if (window.AdminBooks) AdminBooks.onLang(); // acct: «الدفاتر» (#142)
     if (tab === 'coupons' && couponData) renderCoupons(couponData);
     if (tab === 'customers' && customerData) renderCustomers(customerData);
     if (tab === 'staff') AdminStaff.onLang();
@@ -4715,6 +4718,8 @@
   // Customers' problem reports (Get help): its own file, the same dialogs and toasts.
   if (window.AdminHouseJobs) AdminHouseJobs.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), refresh: () => refresh() });
   if (window.AdminStats) AdminStats.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
+  // acct: «الدفاتر», the second row of tabs inside «الحسابات» (Management's plan, 1 Dec 2026, #142).
+  if (window.AdminBooks) AdminBooks.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g), sentForApproval }); // acct:
   // «التسويق» (#139, stage 1).
   if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });

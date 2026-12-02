@@ -268,7 +268,7 @@ test('3. a Finance member over the limit (Arabic, 1366): the withdrawal and the 
   // A withdrawal of 7,000: sent for approval; at once a greyed row, the balance as it was.
   await page.click('#tab-cash [data-fin="depwd"]');
   await page.waitForSelector('dialog.fin-dlg[open]');
-  await page.selectOption(dlg('kind'), 'withdraw:drawings');
+  await page.selectOption(dlg('kind'), 'withdraw:drawings:sherif');
   await page.selectOption(dlg('placeId'), 'cash');
   await page.fill(dlg('amount'), '7000');
   await page.fill(dlg('note'), 'سحب للبيت');

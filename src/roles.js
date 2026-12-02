@@ -23,13 +23,17 @@ const PERMS = [
   'payables', 'cash', 'stock',
   // «التسويق» (Management's decision 4, 1 Dec 2026, #139): visitors, sources, campaigns and sales per channel.
   'marketing.view',
+  // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142, §7): the books to read; receipts, cheques and photos; reviewing
+  // the sub-boxes; payroll (Management only); the books' setup (Management only).
+  'books.view', 'books.edit', 'boxes.review', 'payroll', 'books.setup',
 ];
 const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing'];
 const ROLE_PERMS = {
   owner: PERMS,
   // (Customer accounts and their credit, to read: owner's decision 6, 29 Nov 2026, #67. Adding or correcting credit and
   // the password link stay Management's.)
-  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view'],
+  // (acct: and the books, to read and to record receipts and cheques: never payroll, the sub-boxes' review or the setup. #142)
+  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view', 'books.view', 'books.edit'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
   operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
@@ -319,6 +323,66 @@ const ROUTES = {
   'POST /api/admin/marketing/occasions': { perm: 'owner-only', limit: '4kb', label: L('New occasion', 'موسم جديد') },
   'PUT /api/admin/marketing/occasions/:id': { perm: 'owner-only', limit: '4kb', label: L('Changed an occasion', 'عدّل موسم') },
   'DELETE /api/admin/marketing/occasions/:id': { perm: 'owner-only', label: L('Removed an occasion', 'شال موسم') },
+  // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142; src/acct-routes.js). Stage 1: the books, reports, setup.
+  'GET /api/admin/books/home': { perm: 'books.view' },
+  'GET /api/admin/books/report': { perm: 'books.view' },
+  'GET /api/admin/books/lines': { perm: 'books.view' },
+  'GET /api/admin/books/accounts': { perm: 'books.view' },
+  'GET /api/admin/books/excel': { perm: 'books.view' },
+  'GET /api/admin/books/setup': { perm: 'books.setup' },
+  'PUT /api/admin/books/opening': { perm: 'books.setup', limit: '16kb', label: L('Books: start date and opening balances', 'الدفاتر: يوم البداية وأرصدة البداية') },
+  'PUT /api/admin/books/categories': { perm: 'books.setup', limit: '16kb', label: L('Books: expense categories', 'الدفاتر: بنود المصروفات') },
+  'PUT /api/admin/books/lock': { perm: 'books.setup', limit: '1kb', label: L('Books: month lock', 'الدفاتر: قفل الشهور') },
+  'POST /api/admin/books/manual': { perm: 'books.setup', limit: '8kb', label: L('Books: manual entry', 'الدفاتر: قيد يدوي') },
+  'DELETE /api/admin/books/manual/:id': { perm: 'books.setup', label: L('Books: cancelled a manual entry', 'الدفاتر: لغى قيد يدوي') },
+  'POST /api/admin/books/monthly/:id/confirm': { perm: 'expenses.edit', approve: true, limit: '2kb', label: L('Confirmed a monthly expense', 'أكّد مصروف شهري') },
+  'POST /api/admin/books/monthly/:id/skip': { perm: 'books.setup', limit: '1kb', label: L('Skipped a monthly expense', 'فوّت مصروف شهري') },
+  'POST /api/admin/expenses/:id/paid': { perm: 'expenses.edit', approve: true, limit: '1kb', label: L('An expense paid', 'مصروف اتدفع') },
+  // acct: stage 2, receipts (Management and Finance; photos also for a box holder's own box, checked in the route).
+  'GET /api/admin/books/receipts': { perm: 'books.view' },
+  'GET /api/admin/books/receipts/:no': { perm: 'books.view' },
+  'POST /api/admin/books/receipts': { perm: 'books.edit', approve: true, limit: '4kb', label: L('Receipt written by hand', 'إيصال بالإيد') },
+  'DELETE /api/admin/books/receipts/:no': { perm: 'owner-only', label: L('Cancelled a receipt written by hand', 'لغى إيصال بالإيد') },
+  'POST /api/admin/books/receipts/:no/photos': { perm: null, raw: '6mb', label: L('A photo on a receipt', 'صورة على إيصال') },
+  'GET /api/admin/books/receipts/:no/photos/:n': { perm: null },
+  'DELETE /api/admin/books/receipts/:no/photos/:n': { perm: null, label: L('Removed a photo from a receipt', 'شال صورة من إيصال') },
+  // acct: stage 2, sub-boxes: Management reviews (boxes.review); Finance reads; a holder uses only their own («صندوقي»).
+  'GET /api/admin/books/boxes': { perm: 'books.view' },
+  'POST /api/admin/books/boxes': { perm: 'boxes.review', limit: '2kb', label: L('New sub-box', 'صندوق فرعي جديد') },
+  'POST /api/admin/books/boxes/:id/refill': { perm: 'boxes.review', limit: '1kb', label: L('Refilled a sub-box', 'زوّد صندوق فرعي') },
+  'POST /api/admin/books/boxes/:id/close': { perm: 'boxes.review', limit: '1kb', label: L('Closed a sub-box', 'قفل صندوق فرعي') },
+  'POST /api/admin/books/box-expenses/:id/approve': { perm: 'boxes.review', limit: '1kb', label: L('Approved a box expense', 'اعتمد مصروف صندوق') },
+  'POST /api/admin/books/box-expenses/:id/reject': { perm: 'boxes.review', limit: '1kb', label: L('Rejected a box expense', 'رفض مصروف صندوق') },
+  'POST /api/admin/books/box-expenses/:id/decide': { perm: 'boxes.review', limit: '1kb', label: L('Decided a box expense over the limit', 'قرّر مصروف صندوق فوق الحد') },
+  // acct: stage 3, cheques: Finance records them and moves them through their statuses (Management's answer C).
+  'GET /api/admin/books/cheques': { perm: 'books.view' },
+  'POST /api/admin/books/cheques': { perm: 'books.edit', approve: true, limit: '2kb', label: L('Recorded a cheque', 'سجّل شيك') },
+  'POST /api/admin/books/cheques/:id/status': { perm: 'books.edit', limit: '1kb', label: L('A cheque\'s status', 'حالة شيك') },
+  // acct: stage 4, payroll: Management only (salaries are private, D-7); «مرتبي» for the person themselves.
+  'GET /api/admin/books/payroll': { perm: 'payroll' },
+  'POST /api/admin/books/employees': { perm: 'payroll', limit: '2kb', label: L('New employee', 'موظف جديد') },
+  'PUT /api/admin/books/employees/:id': { perm: 'payroll', limit: '2kb', label: L('Employee details', 'بيانات موظف') },
+  'POST /api/admin/books/advances': { perm: 'payroll', limit: '1kb', label: L('An advance', 'سلفة') },
+  'PUT /api/admin/books/payroll/:month': { perm: 'payroll', limit: '32kb', quiet: true, label: L('Salaries draft', 'مسودة المرتبات') },
+  'POST /api/admin/books/payroll/:month/approve': { perm: 'payroll', limit: '1kb', label: L('Approved a month\'s salaries', 'اعتمد مرتبات شهر') },
+  'POST /api/admin/books/payroll/:month/reopen': { perm: 'payroll', limit: '1kb', label: L('Reopened a month\'s salaries', 'فتح مرتبات شهر تاني') },
+  'POST /api/admin/books/payroll/:month/pay': { perm: 'payroll', limit: '1kb', label: L('Paid salaries', 'دفع مرتبات') },
+  'GET /api/admin/books/payroll/:month/slip/:employeeId.pdf': { perm: 'payroll' },
+  'POST /api/admin/books/payroll/:month/slip/:employeeId/link': { perm: 'payroll', limit: '1kb', label: L('Payslip link for WhatsApp', 'لينك قسيمة للواتساب') },
+  'GET /api/admin/books/myslips': { perm: null },
+  // (Public: the payslip a signed WhatsApp link opens, no sign-in; checked by its token in src/acct-routes.js.)
+  'GET /api/admin/payslip': { perm: null },
+  'GET /api/admin/books/myslips/:month.pdf': { perm: null },
+  // (Stage 5: «الشركاء والأصول», the year close and «ابدأ الدفاتر من جديد»: Management only, like the setup.)
+  'GET /api/admin/books/partners': { perm: 'books.setup' },
+  'POST /api/admin/books/assets': { perm: 'books.setup', limit: '2kb', label: L('New machine', 'أصل جديد') },
+  'POST /api/admin/books/assets/:id/dispose': { perm: 'books.setup', limit: '1kb', label: L('Machine sold or thrown away', 'أصل اتباع أو اترمى') },
+  'DELETE /api/admin/books/assets/:id': { perm: 'books.setup', label: L('Took back a machine', 'لغى أصل') },
+  'PUT /api/admin/books/year-close': { perm: 'books.setup', limit: '1kb', label: L('Closed a year', 'قفل سنة') },
+  'DELETE /api/admin/books/year-close/:year': { perm: 'books.setup', label: L('Reopened a year', 'فتح سنة تاني') },
+  'POST /api/admin/books/start-again': { perm: 'books.setup', limit: '1kb', label: L('Started the books again', 'بدأ الدفاتر من جديد') },
+  'GET /api/admin/books/mybox': { perm: null },
+  'POST /api/admin/books/mybox/expenses': { perm: null, limit: '2kb', label: L('Expense from my box', 'مصروف من صندوقي') },
 };
 const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : method} ${routePath}`] || { perm: 'owner-only' };
 

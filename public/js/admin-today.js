@@ -331,11 +331,17 @@
         <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${rows}</div></div>`;
     } else if (d.catalogue && d.catalogue.now) numbers = catalogueHtml(d.catalogue, can);
     box.innerHTML = `<div class="na-hello"><h1>${esc(name ? t('sh.hello', { name }) : t('sh.today'))}</h1><span>${esc(dayText())}</span></div>
+      <div class="bk-today" data-bk-today><div data-bk-today-box hidden></div><div data-bk-today-slips hidden></div></div>
       ${numbers}
       ${needs ? `<div><h2 class="na-h2">${esc(t('sh.needs'))}</h2>${needs}</div>` : ''}
       ${nums ? `<div><h2 class="na-h2">${esc(t('sh.glance'))}</h2><div class="na-nums">${nums}</div></div>` : ''}
       ${left || quick ? `<div class="na-cols">${left || '<div></div>'}${quick ? `<div class="na-card"><h2 class="na-h2">${esc(t('sh.shortcuts'))}</h2><div class="na-quick">${quick}</div></div>` : ''}</div>` : ''}`;
     wire(box);
+    // (acct: «صندوقي» for a staff member who holds a sub-box (Management, #142: a card on «اليوم», no new menu item);
+    // nothing for anyone else. Drawn by js/admin-books-boxes.js, which asks the server for the person's own box.)
+    if (window.AdminBooksBoxes && AdminBooksBoxes.todayCard) AdminBooksBoxes.todayCard(box.querySelector('[data-bk-today-box]'));
+    // (acct: «مرتبي», the person's own payslips when their login is linked to an employee: js/admin-books-payroll.js.)
+    if (window.AdminBooksPayroll && AdminBooksPayroll.todayCard) AdminBooksPayroll.todayCard(box.querySelector('[data-bk-today-slips]'));
   }
 
   window.AdminToday = { render, setFor, SETS, NEED };

@@ -263,7 +263,9 @@ test('the limit counts the day: what was already paid to an account, or taken fr
   assert.deepStrictEqual(H.REASONS, { deposit: ['capital', 'income', 'other'], withdraw: ['drawings', 'fees', 'other'] });
   // (The same pairs the server takes.)
   const server = require('../src/finance');
-  for (const [kind, reasons] of Object.entries(H.REASONS)) for (const reason of reasons) assert.ok(server.cleanCashMove({ kind, reason, placeId: 'cash', amount: 5, date: '2026-11-29' }, { places: server.DEFAULT_PLACES }).move, `${kind} ${reason}`);
+  // (Capital and drawings name the partner since the accounting plan §5.4: the form sends one with them.)
+  for (const [kind, reasons] of Object.entries(H.REASONS)) for (const reason of reasons) assert.ok(server.cleanCashMove({ kind, reason, placeId: 'cash', amount: 5, date: '2026-11-29', ...(reason === 'capital' || reason === 'drawings' ? { partnerId: 'ezzat' } : {}) }, { places: server.DEFAULT_PLACES }).move, `${kind} ${reason}`);
+  assert.strictEqual(server.cleanCashMove({ kind: 'deposit', reason: 'capital', placeId: 'cash', amount: 5, date: '2026-11-29' }, { places: server.DEFAULT_PLACES }).error, 'badPartner', 'capital with no partner is refused');
 });
 
 test('phone numbers typed in Arabic digits reach the server as 0-9 (it keeps only digits)', () => {

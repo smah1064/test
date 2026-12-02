@@ -137,6 +137,14 @@ window.AdminAccounts = (() => {
     const year = d.slice(0, 4) !== ymd(new Date()).slice(0, 4);
     return new Date(d + 'T12:00:00Z').toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
   };
+  /**
+   * acct: an expense category's name: from the categories' data (Management adds and renames them, #142 §3), else this
+   * page's own words for today's ids.
+   */
+  const catName = (id) => {
+    const c = ((acc.report && acc.report.categoryList) || []).find((x) => x.id === id);
+    return c && c.name ? tr(c.name) : t('acc.cat.' + id);
+  };
   const rangeQuery = () => { const [f, to] = periodRange(acc.period, acc); return `from=${encodeURIComponent(f || '')}&to=${encodeURIComponent(to || '')}`; };
   const cls = (n) => (n < 0 ? 'neg' : '');
 
@@ -179,8 +187,10 @@ window.AdminAccounts = (() => {
   }
   function renderFrame() {
     const team = !owner();
+    // (acct: a tab of the second row, «الدفاتر», is open: row 1 has none chosen and its parts step aside. #142)
+    const books = Boolean(window.AdminBooks && AdminBooks.active());
     document.querySelectorAll('#acc-parts [data-acc-view]').forEach((b) => {
-      const on = b.dataset.accView === acc.view;
+      const on = !books && b.dataset.accView === acc.view;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
       if (b.dataset.accView === 'settings') b.hidden = !seesSettings();
@@ -188,12 +198,15 @@ window.AdminAccounts = (() => {
     // (Finance sees the delivery prices only: the part is named after them.)
     setWords($('acc-settings-full'), team ? 'acc.settingsTeam' : 'acc.settings');
     setWords($('acc-settings-short'), team ? 'acc.part.delivery' : 'acc.part.settings');
-    $('acc-team-note').hidden = !team;
-    const periodShown = acc.view === 'overview' || acc.view === 'expenses';
+    $('acc-team-note').hidden = !team || books;
+    const lead = document.querySelector('#tab-accounts > .acc-lead');
+    if (lead) lead.hidden = books;
+    if (window.AdminBooks && AdminBooks.row) AdminBooks.row();
+    const periodShown = !books && (acc.view === 'overview' || acc.view === 'expenses');
     $('acc-period').hidden = !periodShown;
     $('acc-csv').hidden = acc.view !== 'overview';
     $('acc-exp-open').hidden = !(acc.view === 'expenses' && can('expenses.edit') && phone() && !acc.expForm);
-    for (const v of ['overview', 'prices', 'expenses', 'settings']) $('acc-' + v).hidden = acc.view !== v;
+    for (const v of ['overview', 'prices', 'expenses', 'settings']) $('acc-' + v).hidden = books || acc.view !== v;
     if (periodShown) renderPeriod();
   }
   function renderPeriod() {
@@ -719,8 +732,14 @@ window.AdminAccounts = (() => {
     form.hidden = !mayAdd || (phone() && !acc.expForm);
     $('exp-cancel').hidden = !phone();
     setWords($('exp-submit'), owner() ? 'acc.exp.add' : 'acc.exp.send');
-    if (!$('exp-cat').options.length) $('exp-cat').innerHTML = (r.categories || []).map((c) => `<option value="${esc(c)}">${esc(t('acc.cat.' + c))}</option>`).join('');
-    else [...$('exp-cat').options].forEach((o) => { o.textContent = t('acc.cat.' + o.value); });
+    // (acct: the categories are data now, with their names: Management adds and renames them in «إعداد الدفاتر». #142 §3)
+    const catSig = JSON.stringify(r.categories || []);
+    if ($('exp-cat').dataset.sig !== catSig + P().lang) {
+      const keep = $('exp-cat').value;
+      $('exp-cat').innerHTML = (r.categories || []).map((c) => `<option value="${esc(c)}">${esc(catName(c))}</option>`).join('');
+      if (keep && (r.categories || []).includes(keep)) $('exp-cat').value = keep;
+      $('exp-cat').dataset.sig = catSig + P().lang;
+    }
     expCatNote();
     // Paid from (the cash book's places; optional): the choice kept through a redraw.
     if (r.places) {
@@ -741,18 +760,18 @@ window.AdminAccounts = (() => {
     $('acc-exp-period').innerHTML = `${esc(t('acc.exp.total', { period, total: '\u0001' })).replace('\u0001', `<b>${money((r.totals.expenses || 0) + (r.totals.expensesInOrders || 0))}</b>`)}${rangeBackwards(acc) ? ` ${esc(t('acc.rangeBackwards'))}` : ''}`;
     const [from, until] = [f, to];
     const inPeriod = (d) => (!from || d >= from) && (!until || d <= until);
-    const cat = (c) => esc(t('acc.cat.' + c));
+    const cat = (c) => esc(catName(c));
     // A team member's own expenses waiting for Management: first, not counted yet, with «اسحب الطلب».
     const waiting = acc.waiting.expenses.map((a) => ({ a, e: a.details && typeof a.details === 'object' ? a.details : {} }))
       .filter(({ e }) => !e.date || inPeriod(String(e.date)));
-    const waitRows = waiting.map(({ a, e }) => `<div class="na-row acc-exp wait" data-acc-wait="${esc(a.id)}"><span class="acc-date">${esc(longDay(String(e.date || '')))}</span><div><b>${line(e.description || t('acc.cat.' + (e.category || 'other')))}</b><small>${cat(e.category || 'other')} ${tag('amber', 'acc.tag.wait')}</small></div><div class="na-acts"><b class="acc-amt">${money(e.amount)}</b><button class="btn btn-sm" type="button" data-acc-withdraw="${esc(a.id)}" data-what="${esc(t('acc.wd.expense', { what: e.description || t('acc.cat.' + (e.category || 'other')), v: money(e.amount) }))}">${esc(t('acc.wd.btn'))}</button></div></div>`);
+    const waitRows = waiting.map(({ a, e }) => `<div class="na-row acc-exp wait" data-acc-wait="${esc(a.id)}"><span class="acc-date">${esc(longDay(String(e.date || '')))}</span><div><b>${line(e.description || catName(e.category || 'other'))}</b><small>${cat(e.category || 'other')} ${tag('amber', 'acc.tag.wait')}</small></div><div class="na-acts"><b class="acc-amt">${money(e.amount)}</b><button class="btn btn-sm" type="button" data-acc-withdraw="${esc(a.id)}" data-what="${esc(t('acc.wd.expense', { what: e.description || catName(e.category || 'other'), v: money(e.amount) }))}">${esc(t('acc.wd.btn'))}</button></div></div>`);
     const rows = r.expenses.map((e) => {
       const del = acc.waiting.deletes[e.id];
       const place = e.placeId && acc.placeNames && acc.placeNames[e.placeId] ? `${SEP()}${esc(t('acc.paidFromShort', { place: acc.placeNames[e.placeId] }))}` : '';
       const act = del
         ? `${tag('amber', 'acc.delWaiting')}<button class="btn btn-sm" type="button" data-acc-withdraw="${esc(del.id)}" data-what="">${esc(t('acc.wd.btn'))}</button>`
         : can('expenses.edit') ? `<button class="btn btn-sm na-danger" type="button" data-exp-del="${esc(e.id)}">${esc(t('acc.delete'))}</button>` : '';
-      return `<div class="na-row acc-exp" data-exp="${esc(e.id)}"><span class="acc-date">${esc(longDay(e.date))}</span><div><b class="acc-exp-desc">${line(e.description || t('acc.cat.' + e.category))}</b><small>${cat(e.category)}${e.inOrders ? `${SEP()}${esc(t('acc.expInOrdersTag'))}` : ''}${place}</small></div><div class="na-acts"><b class="acc-amt">${money(e.amount)}</b>${act}</div></div>`;
+      return `<div class="na-row acc-exp" data-exp="${esc(e.id)}"><span class="acc-date">${esc(longDay(e.date))}</span><div><b class="acc-exp-desc">${line(e.description || catName(e.category))}</b><small>${cat(e.category)}${e.inOrders ? `${SEP()}${esc(t('acc.expInOrdersTag'))}` : ''}${place}</small></div><div class="na-acts"><b class="acc-amt">${money(e.amount)}</b>${act}</div></div>`;
     });
     const all = waitRows.concat(rows);
     $('acc-exp-list').innerHTML = all.length ? `<div class="na-list">${all.join('')}</div>`
@@ -766,7 +785,7 @@ window.AdminAccounts = (() => {
     if (!e) return;
     // (English quotes in English: “…”; Arabic keeps «…». Issue #135.)
     const [qa, qb] = ar() ? ['«', '»'] : ['“', '”'];
-    const what = `${qa}${e.description || t('acc.cat.' + e.category)}${qb}${SEP()}${money(e.amount)}${SEP()}${longDay(e.date)}.`;
+    const what = `${qa}${e.description || catName(e.category)}${qb}${SEP()}${money(e.amount)}${SEP()}${longDay(e.date)}.`;
     // (An expense already in the orders' costs never came off the profit: deleting it doesn't change it either.)
     const net = e.inOrders ? t(owner() ? 'acc.del.gone' : 'acc.del.wait') : t(owner() ? 'acc.del.net' : 'acc.del.netWait', { v: money(e.amount) });
     const ok = await H.ask({ title: t('acc.del.title'), note: `${what} ${net}`, fields: [], ok: t('acc.del.ok'), danger: true });
@@ -850,8 +869,11 @@ window.AdminAccounts = (() => {
 
   // ==================== Moving around ====================
   async function switchPart(view) {
-    if (view === acc.view) return;
-    if (acc.view === 'prices' && !(await mayLeave())) return;
+    // (acct: from a books tab back to row 1: the books step aside, and the part is drawn even when it was the last one.)
+    const books = Boolean(window.AdminBooks && AdminBooks.active());
+    if (books) AdminBooks.leave();
+    if (view === acc.view && !books) return;
+    if (acc.view === 'prices' && view !== 'prices' && !(await mayLeave())) return;
     acc.view = view;
     acc.drawn = '';
     render();
@@ -1064,6 +1086,8 @@ window.AdminAccounts = (() => {
     init,
     show,
     onLang() { acc.drawn = ''; render(); },
+    /** acct: the frame drawn again (js/admin-books.js, when a books tab opens or closes). */
+    frame() { if (document.getElementById('acc-parts')) renderFrame(); },
     reset,
     mayLeave,
     open,
