@@ -1,0 +1,461 @@
+/*
+ * Admin → «المخزن» (the warehouse; Management's decisions of 2 Dec 2026 and his yes to the pictures on 3 Dec 2026,
+ * issue #202; docs/warehouse/README.md §5, pictures docs/warehouse/pictures/wh-1 … wh-9). Guide:
+ * docs/warehouse/how-it-works.md, "The screens".
+ *
+ *  - The row of parts (picture wh-1): «الرئيسية» · «الأصناف» · «استلام» · «صرف» · «الورش» · «جرد» · «قائمة الشراء» ·
+ *    «ملصقات QR» · «التقارير», each with the number waiting in it. Parts the person may not open are left out.
+ *  - «الرئيسية» (here): the numbers, today's to-dos, what is running low, ours at printers & workshops, the latest
+ *    notes. Every other part is in its own file (js/admin-warehouse-*.js) and registers here (`register`).
+ *  - The kit (`kit`): what a part may use of this file: the server (`api`), words, numbers, tags, the shared scan
+ *    sheet (a label's QR with the phone's camera, or a name or code typed), printing, the home's data.
+ *
+ * admin.js calls init(host) once, show({ auto }) while «المخزن» is open, onLang(), reset(). The server:
+ * src/warehouse-routes.js. The pure helpers at the top need no page (test/wh-ui.test.js).
+ */
+window.AdminWarehouse = (() => {
+  'use strict';
+
+  // ==================== Pure helpers (no page) ====================
+  /** The parts, in the picture's order, and the permission each needs (the server checks each route again). */
+  const VIEWS = [
+    { id: 'home', perm: 'wh' },
+    { id: 'items', perm: 'wh' },
+    { id: 'in', perm: 'wh' },
+    { id: 'out', perm: 'wh' },
+    { id: 'ws', perm: 'wh' },
+    { id: 'count', perm: 'wh' },
+    { id: 'buy', perm: 'wh' },
+    { id: 'qr', perm: 'wh.labels' },
+    { id: 'rep', perm: 'wh' },
+  ];
+  /** The parts this person sees: those whose file is on the page (home always), and the permission. */
+  const viewsFor = (can, built) => VIEWS.filter((v) => (v.id === 'home' || built.includes(v.id)) && can(v.perm));
+  /** The number on each part's button, from the home's to-dos (0: none shown). */
+  function badges(todo) {
+    const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+    const d = todo || {};
+    return {
+      in: n(d.toReceive),
+      out: n(d.toIssue) + n(d.usedWithoutNote),
+      ws: n(d.workshopsDue),
+      count: n(d.countsOpen) + (d.monthCountDue ? 1 : 0) + (d.spotDue ? 1 : 0),
+      buy: n(d.toBuy),
+    };
+  }
+  /** What a QR label holds, read back (src/wh-labels.js readQr): { materialId, variantId } or null. */
+  function readQr(text) {
+    const s = String(text || '').trim();
+    if (!s.startsWith('WH1:')) return null;
+    const [a, b = '', more] = s.slice(4).split(':');
+    if (more !== undefined || !a) return null;
+    try { return { materialId: decodeURIComponent(a), variantId: decodeURIComponent(b) }; } catch (e) { return null; }
+  }
+  const CAIRO = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
+  /** Cairo's day (the warehouse's days are Cairo's: src/finance.js dayOf). */
+  const todayOf = (d = new Date()) => CAIRO.format(d);
+  const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.isNaN(Date.parse(v));
+  const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+  /** A quantity typed in any digits (Arabic or English, a dot or «٫» for a part): a number ≥ min, or undefined. */
+  function qtyOf(v, { min = 0, max = 1e6 } = {}) {
+    if (v === '' || v == null) return undefined;
+    const s = String(v).trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/٫/g, '.').replace(/[,،\s]/g, '');
+    if (!/^\d+(\.\d+)?$/.test(s)) return undefined;
+    const n = Number(s);
+    if (!Number.isFinite(n) || n < min || n > max) return undefined;
+    return round3(n);
+  }
+
+  // ==================== The page ====================
+  let H = null;
+  const S = { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, latest: null };
+  const PARTS = {};
+  const STATE = {};
+  const $ = (id) => document.getElementById(id);
+  const P = () => window.POD;
+  const t = (k, p) => P().t(k, p);
+  const esc = (s) => P().esc(s);
+  const ar = () => P().lang === 'ar';
+  const tr = (v) => (v && typeof v === 'object' ? v[P().lang] || v.en || v.ar || '' : v == null ? '' : String(v));
+  const can = (perm) => Boolean(H && H.can(perm));
+  const owner = () => Boolean(H && H.access() && H.access().owner);
+  const phone = () => window.matchMedia('(max-width: 700px)').matches;
+  /** A number in the page's digits (Arabic-Indic in Arabic), up to 3 decimals; a minus as «−». */
+  const num = (n, d = 3) => {
+    const v = Number(n) || 0;
+    const s = new Intl.NumberFormat(ar() ? 'ar-EG' : 'en-US', { maximumFractionDigits: d }).format(Math.abs(v));
+    return v < -1e-9 ? `−${s}` : s;
+  };
+  const money = (n) => P().money(Math.round((Number(n) || 0) * 100) / 100);
+  const day = (d) => (isDay(d) ? new Date(`${d}T12:00:00Z`).toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '');
+  const longDay = (d) => (isDay(d) ? new Date(`${d}T12:00:00Z`).toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : '');
+  /** When something happened: «النهارده ١٠:٤٠ ص», «امبارح ٤:٢٠ م», else the day (Cairo's). */
+  function when(at) {
+    if (!at) return '';
+    const d = new Date(at);
+    if (Number.isNaN(d.getTime())) return '';
+    const dd = todayOf(d);
+    const time = d.toLocaleTimeString(ar() ? 'ar-EG' : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
+    const today = todayOf();
+    const yest = todayOf(new Date(Date.now() - 864e5));
+    if (dd === today) return t('wh.todayAt', { time });
+    if (dd === yest) return t('wh.yesterdayAt', { time });
+    return day(dd);
+  }
+  /** Who did something: the name, or «الإدارة» for the shared password. */
+  const who = (n) => (n && typeof n === 'object' ? tr(n) : n === 'owner' || !n ? t('wh.byMgmt') : String(n));
+  /** A note's number, read left to right in both languages. */
+  const noteNo = (no) => `<span class="note-no">${esc(no || '')}</span>`;
+  const code = (c) => (c ? `<bdi class="l">${esc(c)}</bdi>` : '');
+  const tag = (text, cls = '') => `<span class="tg ${cls}">${esc(text)}</span>`;
+  const mgTag = () => `<span class="mg">${esc(t('wh.mgOnly'))}</span>`;
+  const KIND_CLS = { blank: 'blue', supply: 'violet', packaging: '', ready: 'green' };
+  const MODE_CLS = { stock: 'green', perOrder: 'violet', house: 'blue' };
+  const kindTag = (k) => (k ? tag(t(`wh.kind.${k}`), KIND_CLS[k] || '') : '');
+  const modeTag = (m) => (m ? tag(t(`wh.mode.${m}`), MODE_CLS[m] || '') : '');
+  const NOTE_CLS = { receipt: 'green', issue: 'amber', bulk: 'violet', handover: 'blue', back: 'blue', return: 'green', waste: 'red', count: '' };
+  const noteTag = (type) => tag(t(`wh.note.${type}`), NOTE_CLS[type] || '');
+  const unit = (u) => t(`fin.unit.${u || 'piece'}`);
+  const ico = (e, cls = '') => `<span class="ico ${cls}" aria-hidden="true">${e}</span>`;
+  const KIND_ICO = { blank: '👕', supply: '🎞️', packaging: '📦', ready: '🎁' };
+  const btn = (label, attrs = '', cls = '') => `<button type="button" class="btn btn-sm ${cls}" ${attrs}>${esc(label)}</button>`;
+  /** A row of a list: an icon, a title and a line under it, and what goes on its side. */
+  const row = (icon, title, sub = '', side = '', attrs = '') => `<div class="wrow" ${attrs}>${icon}<div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div>${side}</div>`;
+  /** A number box (the home's and a count's): the number, what it is, a line under it. */
+  const numBox = (v, label, sub = '', cls = '') => `<div class="wnum ${cls}"><b>${v}</b><span>${esc(label)}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  /** A table that stacks into cards on a phone: cols [[label, cls]], rows [{ cells, cls, attrs }], foot cells. */
+  const table = (cols, rows, foot = null, cls = 'stack') => `<table class="wt ${cls}"><thead><tr>${cols.map((c) => `<th class="${c[1] || ''}">${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr class="${r.cls || ''}" ${r.attrs || ''}>${r.cells.map((c, i) => `<td class="${(cols[i] && cols[i][1]) || ''}" data-l="${esc(cols[i] ? cols[i][0] : '')}">${c}</td>`).join('')}</tr>`).join('')}</tbody>${foot ? `<tfoot><tr>${foot.map((c, i) => `<td class="${(cols[i] && cols[i][1]) || ''}">${c}</td>`).join('')}</tr></tfoot>` : ''}</table>`;
+  const rule = (icon, html, cls = '') => `<div class="rule ${cls}"><span aria-hidden="true">${icon}</span><span>${html}</span></div>`;
+  const empty = (text) => `<p class="muted small wh-empty">${esc(text)}</p>`;
+
+  // ---------- The stock items, from the home's data ----------
+  const items = () => ((S.home && S.home.items) || []);
+  const itemOf = (id) => items().find((m) => m.id === id) || null;
+  const lineOf = (m, vid) => (m ? (m.lines || []).find((l) => l.id === (vid || '')) || null : null);
+  /** A line's colour and size in words: «أبيض M». */
+  const linePart = (l) => (l ? [tr(l.color), tr(l.size)].filter(Boolean).join(' ') : '');
+  /** A stock item's line in words: «تيشيرت قطن سادة · أبيض M» (the item alone when it has one line). */
+  function lineName(materialId, variantId) {
+    const m = itemOf(materialId);
+    if (!m) return '';
+    const part = variantId ? linePart(lineOf(m, variantId)) : '';
+    return part ? `${m.name} · ${part}` : m.name;
+  }
+  /** Lines named for a note: «تيشيرت أبيض M ×٢، مج ×١». */
+  function linesSaid(lines, max = 3) {
+    const list = (lines || []).map((l) => `${lineName(l.materialId, l.variantId) || '—'} ×${num(l.qty != null ? l.qty : (l.good || 0) + (l.spoiled || 0) + (l.missing || 0) + (l.unused || 0))}`);
+    const sep = ar() ? '، ' : ', ';
+    return list.length > max ? `${list.slice(0, max).join(sep)}${sep}${t('wh.andMore', { n: num(list.length - max) })}` : list.join(sep);
+  }
+  /** A place's name: our warehouse, or a printer & workshop. */
+  const placeName = (id) => { const p = ((S.home && S.home.places) || []).find((x) => x.id === id); return p ? tr(p.name) : ''; };
+  const partyName = (id) => { const p = ((S.home && S.home.parties) || []).find((x) => x.id === id); return p ? tr(p.name) : ''; };
+  const me = () => (S.home && S.home.me) || { perms: [] };
+  /** The person's own warehouse permission (as the server sent it: the ticks taken into account). */
+  const has = (perm) => (me().perms || []).includes(perm) || can(perm);
+  const seesQty = () => has('wh.qty');
+  const seesPrices = () => has('wh.prices');
+
+  // ---------- The scan sheet (picture wh-9): the camera, or a name or code typed ----------
+  /**
+   * Opens the scan sheet; resolves with { materialId, variantId, name, line, code } picked, or null. The camera opens
+   * when the browser can read a QR (BarcodeDetector); else, or always, a name or a code typed finds the line.
+   */
+  function scan({ title = '' } = {}) {
+    return new Promise((resolve) => {
+      const dlg = document.createElement('dialog');
+      dlg.className = 'wh-scan whm';
+      const cam = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+      dlg.innerHTML = `<form method="dialog" class="wh-scan-in">
+        <div class="whead"><h2>${esc(title || t('wh.scan.title'))}</h2><button type="button" class="btn btn-sm" data-wh-scan-close aria-label="${esc(t('wh.close'))}">✕</button></div>
+        ${cam ? `<div class="wh-cam" hidden><video playsinline muted></video><div class="wh-cam-frame" aria-hidden="true"></div></div><button type="button" class="btn btn-block" data-wh-scan-cam>📷 ${esc(t('wh.scan.camera'))}</button>` : ''}
+        <label class="f" for="wh-scan-q">${esc(t('wh.scan.type'))}</label>
+        <input id="wh-scan-q" class="wh-in" type="search" autocomplete="off" dir="auto" placeholder="${esc(t('wh.scan.placeholder'))}">
+        <p class="muted small wh-scan-msg" role="status"></p>
+        <div class="wrows wh-scan-list" hidden></div>
+      </form>`;
+      document.body.appendChild(dlg);
+      let stream = null;
+      let timer = null;
+      let seq = 0;
+      const stop = () => { if (timer) clearInterval(timer); timer = null; if (stream) stream.getTracks().forEach((x) => x.stop()); stream = null; };
+      const done = (v) => { stop(); try { dlg.close(); } catch (e) { /* closed */ } dlg.remove(); resolve(v); };
+      const msg = dlg.querySelector('.wh-scan-msg');
+      const list = dlg.querySelector('.wh-scan-list');
+      let found = [];
+      const draw = () => {
+        list.hidden = !found.length;
+        list.innerHTML = found.map((m, i) => `<button type="button" class="wrow wh-pick" data-wh-pick="${i}"><span class="ico" aria-hidden="true">${KIND_ICO[(itemOf(m.materialId) || {}).kind] || '📦'}</span><div><b>${esc(m.name)}${m.line ? ` · ${esc(m.line)}` : ''}</b><small>${code(m.code)}</small></div><span class="q">›</span></button>`).join('');
+      };
+      const look = async (q) => {
+        const my = ++seq;
+        if (String(q || '').trim().length < 2) { found = []; msg.textContent = ''; return draw(); }
+        try {
+          const r = await H.api(`/api/admin/warehouse/scan?q=${encodeURIComponent(q)}&lang=${P().lang}`);
+          if (my !== seq) return;
+          found = (r && r.matches) || [];
+          msg.textContent = found.length ? '' : t('wh.scan.none');
+          // (A label read by the camera names one line: picked at once.)
+          if (found.length === 1 && found[0].how === 'qr') return done(found[0]);
+          draw();
+        } catch (e) { if (my === seq) msg.textContent = e.message; }
+      };
+      const q = dlg.querySelector('#wh-scan-q');
+      let deb = null;
+      q.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(() => look(q.value), 250); });
+      dlg.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-wh-scan-close]')) return done(null);
+        const p = e.target.closest('[data-wh-pick]');
+        if (p) return done(found[Number(p.dataset.whPick)] || null);
+        if (e.target.closest('[data-wh-scan-cam]')) {
+          const box = dlg.querySelector('.wh-cam');
+          const video = box.querySelector('video');
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+            video.srcObject = stream;
+            await video.play();
+            box.hidden = false;
+            e.target.closest('[data-wh-scan-cam]').hidden = true;
+            const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+            let busy = false;
+            timer = setInterval(async () => {
+              if (busy || !stream) return;
+              busy = true;
+              try {
+                const codes = await det.detect(video);
+                const raw = codes && codes[0] && codes[0].rawValue;
+                if (raw) { stop(); box.hidden = true; q.value = raw; await look(raw); }
+              } catch (err) { /* a frame not ready */ }
+              busy = false;
+            }, 300);
+          } catch (err) { msg.textContent = t('wh.scan.noCamera'); }
+        }
+      });
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
+      dlg.showModal();
+      q.focus();
+    });
+  }
+
+  // ---------- Printing (a slip, a label sheet, a list) ----------
+  /** Prints `html` on a page of its own (the warehouse's styles, the page's language and direction). */
+  function print(html, { title = '', css = '' } = {}) {
+    const f = document.createElement('iframe');
+    f.className = 'wh-print-frame';
+    f.setAttribute('aria-hidden', 'true');
+    f.style.cssText = 'position:fixed;inset-inline-start:-9999px;top:0;width:800px;height:600px;border:0;';
+    document.body.appendChild(f);
+    const doc = f.contentDocument;
+    doc.open();
+    doc.write(`<!doctype html><html lang="${P().lang}" dir="${ar() ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(title)}</title><link rel="stylesheet" href="/css/admin-warehouse.css"><style>body{font-family:system-ui,'Segoe UI',Tahoma,sans-serif;margin:0;padding:12mm;color:#171a21}${css}</style></head><body><div class="whm wh-printing">${html}</div></body></html>`);
+    doc.close();
+    const go = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { /* blocked */ } setTimeout(() => f.remove(), 60000); };
+    if (doc.readyState === 'complete') setTimeout(go, 300); else f.addEventListener('load', () => setTimeout(go, 100));
+    return f;
+  }
+  /** A WhatsApp message with `text` (to `phone` when known): wa.me opens the app or the web. */
+  function whatsapp(text, phoneNo = '') {
+    const p = String(phoneNo || '').replace(/\D/g, '').replace(/^0/, '20');
+    window.open(`https://wa.me/${p}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  }
+
+  // ---------- Loading ----------
+  async function loadHome() {
+    S.home = await H.api('/api/admin/warehouse');
+    S.homeAt = Date.now();
+  }
+  async function load({ auto = false } = {}) {
+    // (The home's data (the items, the places, the to-dos) is what every part names its lines by: kept fresh.)
+    if (!S.home || S.view === 'home' || auto || Date.now() - S.homeAt > 15000) await loadHome();
+    if (PARTS[S.view] && PARTS[S.view].load) {
+      const v = S.view;
+      const d = await PARTS[v].load(kit);
+      if (S.view === v) { S.part = d; S.partView = v; }
+    }
+  }
+  /** The tab is open: draws it with fresh data. `auto`: the dashboard's own refresh (not while someone types). */
+  async function show({ auto = false } = {}) {
+    const root = $('wh-root');
+    if (!root) return;
+    const views = viewsFor(can, Object.keys(PARTS));
+    if (!S.view || !views.some((v) => v.id === S.view)) S.view = 'home';
+    if (auto) {
+      const a = document.activeElement;
+      if (a && a.closest && a.closest('#wh-root') && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;
+      if (PARTS[S.view] && PARTS[S.view].busy && PARTS[S.view].busy(kit)) return;
+      if (document.querySelector('dialog[open]')) return;
+    }
+    if (!S.drawn) render();
+    await load({ auto });
+    render();
+  }
+  const refresh = () => show().catch((e) => { if (e && e.status !== 401 && !e.pending) H.toast(e.message, 'error'); });
+  /** Opens a part (with what it should show: `opts`, kept in its state). */
+  function open(view, opts = null) {
+    if (opts && typeof opts === 'object') Object.assign(state(view), opts);
+    if (S.view !== view) { S.view = view; S.part = null; S.partView = null; }
+    render();
+    try { sessionStorage.setItem('pod-wh-view', view); } catch (e) { /* private mode */ }
+    window.scrollTo({ top: 0 });
+    return refresh();
+  }
+  /** A part's own state (kept while the page is open). */
+  const state = (view) => (STATE[view] ||= {});
+
+  // ---------- Drawing ----------
+  function partsRow() {
+    const views = viewsFor(can, Object.keys(PARTS));
+    const b = badges(S.home && S.home.todo);
+    return `<div class="parts" role="tablist" aria-label="${esc(t('wh.title'))}">${views.map((v) => `<button type="button" role="tab" class="part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-wh-view="${v.id}">${esc(t(`wh.tab.${v.id}`))}${b[v.id] ? ` <span class="n">${num(b[v.id])}</span>` : ''}</button>`).join('')}</div>`;
+  }
+  function render() {
+    const root = $('wh-root');
+    if (!root) return;
+    S.drawn = S.view || 'home';
+    let body = '';
+    if (!S.home) body = `<p class="muted">${esc(t('wh.loading'))}</p>`;
+    else if (S.view === 'home') body = homeHtml();
+    else if (PARTS[S.view]) body = S.partView === S.view || !PARTS[S.view].load ? PARTS[S.view].html(kit, S.part) : `<p class="muted">${esc(t('wh.loading'))}</p>`;
+    const lead = t(`wh.lead.${S.view || 'home'}`);
+    root.innerHTML = `<div class="whm">${lead && !lead.startsWith('wh.lead.') ? `<p class="lead">${esc(lead)}</p>` : ''}${partsRow()}<div class="wh-body" data-wh-part="${esc(S.view || 'home')}">${body}</div></div>`;
+    if (S.home && PARTS[S.view] && PARTS[S.view].after && S.partView === S.view) PARTS[S.view].after(root, kit, S.part);
+  }
+
+  // ---------- «الرئيسية» (picture wh-1) ----------
+  function homeHtml() {
+    const h = S.home;
+    const d = h.todo || {};
+    const live = items().filter((m) => !m.archived);
+    const lines = live.reduce((n, m) => n + (m.lines || []).length, 0);
+    const perOrder = live.reduce((n, m) => n + (m.lines || []).filter((l) => l.mode === 'perOrder').length, 0);
+    const lowList = (h.low || []).map((x) => ({ m: itemOf(x.materialId), l: lineOf(itemOf(x.materialId), x.variantId) })).filter((x) => x.m && x.l);
+    // (Ours at printers & workshops: each place's pieces, from the items' lines.)
+    const at = new Map();
+    for (const m of live) for (const l of m.lines || []) for (const [pid, q] of Object.entries(l.byPlace || {})) if (q > 1e-9) { const x = at.get(pid) || { pieces: 0, lines: [] }; x.pieces = round3(x.pieces + q); x.lines.push({ m, l, q }); at.set(pid, x); }
+    const atPieces = [...at.values()].reduce((n, x) => n + x.pieces, 0);
+    const nums = `<div class="wnums${seesPrices() ? '' : ' four'}">
+      ${numBox(t('wh.home.items', { n: num(live.length) }), t('wh.home.inWarehouse'), esc(t('wh.home.linesSub', { n: num(lines), p: num(perOrder) })))}
+      ${seesQty() ? numBox(num(lowList.length), t('wh.home.low'), esc(t('wh.home.lowSub')), lowList.length ? 'warn' : '') : ''}
+      ${numBox(num(d.toBuy || 0), t('wh.home.toBuy'), esc(t('wh.home.toBuySub')), d.toBuy ? 'warn' : '')}
+      ${seesQty() ? numBox(t('wh.home.pieces', { n: num(atPieces) }), t('wh.home.atWorkshops'), esc(t('wh.home.atWorkshopsSub', { n: num(at.size), due: num(d.workshopsDue || 0) }))) : ''}
+      ${seesPrices() ? `<div class="wnum lock"><b>${esc(money(live.reduce((n, m) => n + (Number(m.stockValue) || 0), 0)))}</b><span>${esc(t('wh.home.value'))}</span><small>${mgTag()}</small></div>` : ''}
+    </div>`;
+    const todo = [];
+    // (A part not on the page yet has no button.)
+    const go = (view, label, cls = 'btn-dark', extra = '') => (!PARTS[view] ? '' : `<div class="wacts"><button type="button" class="btn btn-sm ${cls}" data-wh-view="${view}" ${extra}>${esc(label)}</button></div>`);
+    if (h.opening && (h.opening.toCount || []).length && has('wh.count')) todo.push(row(ico('🧮', 'amber'), esc(t('wh.todo.opening', { n: num(h.opening.toCount.length) })), esc(t('wh.todo.openingSub')), go('count', t('wh.todo.openingGo'))));
+    if (d.toReceive) todo.push(row(ico('📦', 'blue'), esc(t('wh.todo.toReceive', { n: num(d.toReceive) })), esc(t('wh.todo.toReceiveSub')), has('wh.receive') ? go('in', t('wh.todo.toReceiveGo')) : ''));
+    if (d.toIssue) todo.push(row(ico('🧵', 'amber'), esc(t('wh.todo.toIssue', { n: num(d.toIssue) })), esc(d.waitingStock ? t('wh.todo.toIssueShort', { n: num(d.waitingStock) }) : t('wh.todo.toIssueSub')), has('wh.issue') ? go('out', t('wh.todo.toIssueGo')) : ''));
+    if (d.usedWithoutNote) todo.push(row(ico('⚠️', 'red'), esc(t('wh.todo.used', { n: num(d.usedWithoutNote) })), esc(t('wh.todo.usedSub')), has('wh.issue') ? go('out', t('wh.todo.usedGo'), '') : ''));
+    if (d.workshopsDue) todo.push(row(ico('🏭', 'violet'), esc(t('wh.todo.wsDue', { n: num(d.workshopsDue) })), esc(t('wh.todo.wsDueSub')), go('ws', t('wh.todo.wsDueGo'), '')));
+    if (d.monthCountDue) todo.push(row(ico('🗓️', 'amber'), esc(t('wh.todo.month')), esc(t('wh.todo.monthSub')), has('wh.count') ? go('count', t('wh.todo.countGo'), '') : ''));
+    if (d.spotDue) todo.push(row(ico('🔍', 'green'), esc(t('wh.todo.spot')), esc(t('wh.todo.spotSub')), has('wh.count') ? go('count', t('wh.todo.countGo'), '') : ''));
+    if (d.countsOpen) todo.push(row(ico('🧮'), esc(t('wh.todo.countsOpen', { n: num(d.countsOpen) })), '', go('count', t('wh.todo.open'), '')));
+    const waits = (d.countsWaiting || 0) + (d.wasteWaiting || 0) + (d.gapsWaiting || 0);
+    if (waits) todo.push(row(ico('✋', 'amber'), esc(t('wh.todo.waitsMgmt', { n: num(waits) })), esc(t('wh.todo.waitsMgmtSub')), owner() ? `<div class="wacts"><button type="button" class="btn btn-sm" data-wh-approvals>${esc(t('wh.todo.approvalsGo'))}</button></div>` : ''));
+    if (d.waitingBill && seesPrices()) todo.push(row(ico('🧾', 'amber'), esc(t('wh.todo.waitingBill', { n: num(d.waitingBill) })), esc(t('wh.todo.waitingBillSub')), go('in', t('wh.todo.open'), '')));
+    const lowHtml = lowList.slice(0, 6).map(({ m, l }) => row(l.hex ? `<span class="sw" style="background:${esc(l.hex)};width:18px;height:18px" aria-hidden="true"></span>` : ico(KIND_ICO[m.kind] || '📦'), esc(lineName(m.id, l.id)),
+      esc(t('wh.home.lowLine', { shelf: num(l.shelf), res: num(l.reserved), at: num(l.lowAt) })), `<div class="q"><b style="color:${l.available < 0 ? '#b42318' : '#8a5a00'}">${num(l.available)}</b><small>${esc(t('wh.available'))}</small></div>`, `data-wh-item="${esc(m.id)}"`)).join('');
+    const atHtml = [...at.entries()].map(([pid, x]) => row(ico('🏭'), esc(placeName(pid) || partyName(pid) || pid), esc(x.lines.slice(0, 3).map((y) => `${lineName(y.m.id, y.l.id)} ×${num(y.q)}`).join(ar() ? '، ' : ', ')), `<div class="q"><b>${num(x.pieces)}</b><small>${esc(t('wh.pieces'))}</small></div>`)).join('');
+    const latest = (h.latest || []).map((n) => ({
+      cells: [`${noteNo(n.no)} ${noteTag(n.type)}`, esc(noteSaid(n)), esc(who(n.by)), esc(when(n.at)), seesQty() ? `<span class="n">${esc(noteQty(n))}</span>` : ''],
+    }));
+    return `${nums}
+      <div class="g2">
+        <div class="wcard"><h2>${esc(t('wh.home.todo'))}<small>${esc(t('wh.home.todoSub', { day: longDay(todayOf()) }))}</small></h2>
+          ${todo.length ? `<div class="wrows">${todo.join('')}</div>` : `<div class="rule ok"><span aria-hidden="true">✓</span><span>${esc(t('wh.home.nothing'))}</span></div>`}</div>
+        <div class="stack">
+          ${seesQty() ? `<div class="wcard"><div class="whead"><h2>${esc(t('wh.home.low'))}</h2>${PARTS.buy ? `<button type="button" class="link small btn-link" data-wh-view="buy">${esc(t('wh.home.fullBuy'))}</button>` : ''}</div>${lowHtml ? `<div class="wrows">${lowHtml}</div>` : empty(t('wh.home.noLow'))}</div>` : ''}
+          ${seesQty() ? `<div class="wcard"><div class="whead"><h2>${esc(t('wh.home.atWorkshops'))}</h2><span class="muted small">${esc(t('wh.home.stillOurs'))}</span></div>${atHtml ? `<div class="wrows">${atHtml}</div>` : empty(t('wh.home.noneOut'))}</div>` : ''}
+        </div>
+      </div>
+      <div class="wcard" style="margin-top:14px"><div class="whead"><h2>${esc(t('wh.home.latest'))}</h2><span class="muted small">${esc(t('wh.home.latestSub'))}</span></div>
+        ${latest.length ? table([[t('wh.col.note')], [t('wh.col.what')], [t('wh.col.by')], [t('wh.col.when')], [seesQty() ? t('wh.col.qty') : '', 'n']], latest) : empty(t('wh.home.noNotes'))}
+      </div>
+      ${can('stock') ? `<p class="small wh-old"><button type="button" class="link btn-link" data-wh-old>${esc(t('wh.oldMaterials'))} ${ar() ? '←' : '→'}</button></p>` : ''}`;
+  }
+  /** What a note is about, in a few words. */
+  function noteSaid(n) {
+    const lines = linesSaid(n.lines, 2);
+    const ord = n.orderNo ? `${n.orderNo} · ` : '';
+    if (n.type === 'receipt') return `${partyName(n.partyId) || ''}${n.partyId ? ' · ' : ''}${lines}`;
+    if (n.type === 'bulk') return `${lines} ← ${t(`wh.to.${n.to || 'printing'}`)}`;
+    if (n.type === 'handover' || n.type === 'back') return `${placeName(n.partyId) || partyName(n.partyId) || ''} · ${ord}${lines}`;
+    if (n.type === 'count') return `${t(`wh.countKind.${n.opening ? 'opening' : n.kind || 'free'}`)}${ar() ? '، ' : ' · '}${t('wh.linesN', { n: num((n.lines || []).length) })}`;
+    if (n.type === 'waste') return `${n.reason || ''}${n.reason ? ' · ' : ''}${lines}`;
+    return `${ord}${lines}`;
+  }
+  /** A note's pieces, in or out (+ / −). */
+  function noteQty(n) {
+    const sum = (n.lines || []).reduce((s, l) => s + (Number(l.qty) || 0) + (Number(l.good) || 0) + (Number(l.unused) || 0) + (Number(l.spoiled) || 0) + (Number(l.missing) || 0), 0);
+    if (n.type === 'count') return '±';
+    const sign = ['receipt', 'return', 'back'].includes(n.type) ? '+' : '−';
+    return `${sign}${num(sum)}`;
+  }
+
+  // ---------- The kit: what a part may use ----------
+  const kit = {
+    api: (url, o) => H.api(url, o), t, esc, tr, ar, num, money, day, longDay, when, who, can, has, owner, phone, seesQty, seesPrices,
+    noteNo, code, tag, mgTag, kindTag, modeTag, noteTag, unit, ico, btn, row, numBox, table, rule, empty, KIND_ICO,
+    items, itemOf, lineOf, linePart, lineName, linesSaid, placeName, partyName, me, qtyOf, round3, todayOf, isDay, readQr,
+    home: () => S.home, state, open, refresh, render, reloadHome: loadHome, scan, print, whatsapp,
+    ask: (o) => H.ask(o), toast: (m, k) => H.toast(m, k), sentForApproval: (e) => Boolean(H.sentForApproval && H.sentForApproval(e)),
+    go: (g) => H.go && H.go(g),
+    /** A request that changes something: the answer, or null after saying why it failed (or that it waits for Management). */
+    async send(url, body, { method = 'POST', raw = false, headers = {} } = {}) {
+      if (S.busy) return null;
+      S.busy = true;
+      try {
+        return await H.api(url, { method, headers: raw ? headers : { 'Content-Type': 'application/json', ...headers }, body: raw ? body : JSON.stringify(body || {}) });
+      } catch (e) {
+        if (!kit.sentForApproval(e)) H.toast(e.message, 'error');
+        return null;
+      } finally { S.busy = false; }
+    },
+  };
+
+  // ---------- Events ----------
+  function init(host) {
+    H = host;
+    const tab = $('tab-warehouse');
+    if (!tab) return;
+    try { const v = sessionStorage.getItem('pod-wh-view'); if (v && VIEWS.some((x) => x.id === v)) S.view = v; } catch (e) { /* private mode */ }
+    tab.addEventListener('click', async (e) => {
+      const root = e.target.closest('#wh-root');
+      if (!root) return;
+      const v = e.target.closest('[data-wh-view]');
+      if (v) return void open(v.dataset.whView);
+      if (e.target.closest('[data-wh-approvals]')) return void kit.go('approvals');
+      // (The older «الخامات والمخزون» screen stays for the products' recipes, W-19: its menu item is hidden beside «المخزن».)
+      if (e.target.closest('[data-wh-old]')) return void kit.go('materials');
+      if (PARTS[S.view] && PARTS[S.view].click && (await PARTS[S.view].click(e, kit, S.part))) return;
+      const it = e.target.closest('[data-wh-item]');
+      if (it && PARTS.items) return void open('items', { itemId: it.dataset.whItem });
+    });
+    for (const type of ['input', 'change', 'keydown', 'submit']) {
+      tab.addEventListener(type, (e) => {
+        if (!e.target.closest('#wh-root')) return;
+        const p = PARTS[S.view];
+        if (p && p[type]) p[type](e, kit, S.part);
+      });
+    }
+  }
+  function reset() {
+    Object.assign(S, { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false });
+    for (const k of Object.keys(STATE)) delete STATE[k];
+    for (const p of Object.values(PARTS)) if (p.reset) p.reset();
+    if ($('wh-root')) $('wh-root').innerHTML = '';
+  }
+  return {
+    init,
+    show,
+    onLang() { S.drawn = ''; if ($('tab-warehouse') && !$('tab-warehouse').hidden) render(); },
+    reset,
+    open,
+    /** A part in its own file (js/admin-warehouse-*.js) registers here: { load, html, after, click, input, change, busy, reset }. */
+    register(id, part) { PARTS[id] = part; },
+    kit: () => kit,
+    helpers: { VIEWS, viewsFor, badges, readQr, qtyOf, todayOf, isDay, round3 },
+  };
+})();
+if (typeof module !== 'undefined') module.exports = window.AdminWarehouse;
