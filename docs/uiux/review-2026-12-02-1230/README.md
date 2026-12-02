@@ -12,7 +12,7 @@ The books haven't been started in the test data: every screen but «الصناد
 
 For the owner: choose the books' start day and the opening balances in «إعداد الدفاتر».
 
-Top fixes (not sent; waiting for the owner):
+Top fixes (both approved by the owner 2 Dec ~15:15 Cairo and sent as https://github.com/smah1064/test/issues/186):
 1. LOW–MEDIUM, small: «الحسابات» on a phone: two rows of tabs (4 + 4 + «المزيد») and a 3-line lead take about half the
    first screen before anything usable. Proposed: while a books tab is open on a phone, row 1 «البيع والمصاريف» folds to one
    line; the lead goes under an «ⓘ».
