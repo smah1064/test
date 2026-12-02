@@ -358,7 +358,7 @@ not closed yet + his share of 3300. The two balances add up to «حق الشرك
   says whether what we have equals what we owe plus the partners' share (it always should).
 - `trialBalance`: every account with movement, its opening, debits, credits and closing on its side.
 - `accountLedger(code, { from, to, party, redact })`: the general ledger of one account: the opening, each line with
-  its source and running balance, the closing. With `redact`, the salaries' accounts are one line per month (D-19).
+  its source and running balance, the closing. With `redact`, the salaries' accounts are one line per day (D-19, D-55).
 - `moneyNow`: each cash place and box with its balance in the books («الفلوس فين؟»).
 
 ## 7. Common changes

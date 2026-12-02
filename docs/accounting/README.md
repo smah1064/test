@@ -290,7 +290,7 @@ A number is never reused; a voided record keeps its number («ملغي»).
 | partners and assets page | ✓ only | – | – |
 
 People without `orders.amounts` (Operations) never see any of it. `roles.withoutAmounts` keeps working for
-the shared answers. Finance's ledger rows for 6300 and 2400 show «مرتبات <الشهر>» as one line per month, never a
+the shared answers. Finance's ledger rows for 6300 and 2400 show «مرتبات <الشهر>» as one line per day (D-55; it was per month), never a
 person (the server leaves the people out for anyone without `payroll`). Every new route goes in `src/roles.js`
 `ROUTES` (unknown routes are owner-only). Money-changing routes for Finance use `approve: true` with checks like
 today's (`APPROVAL_CHECKS` and the 5,000 limit `overPayLimit`, both in `src/app.js`). The activity log gets every change.

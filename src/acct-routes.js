@@ -79,6 +79,7 @@ const WORDS = {
   badEmployee: { en: 'Choose an employee.', ar: 'اختار موظف.' },
   badMonths: { en: 'Spread it over 2 to 24 months.', ar: 'قسّطها على من ٢ لـ ٢٤ شهر.' },
   payrollApproved: { en: 'This month is approved: reopen it first.', ar: 'الشهر ده اتعتمد: افتحه الأول.' },
+  payrollNegative: { en: 'A salary comes out below zero: the deductions are more than the pay. Fix it before approving.', ar: 'في مرتب طالع بالسالب: الخصومات أكتر من المرتب. صلّحه قبل الاعتماد.' },
   payrollNotApproved: { en: 'Approve the month first.', ar: 'اعتمد الشهر الأول.' },
   payrollPaid: { en: 'Someone was already paid this month: it can\'t be reopened.', ar: 'في حد اتدفعله الشهر ده: مينفعش يتفتح تاني.' },
   overNet: { en: 'More than what is left to pay ({left}).', ar: 'أكتر من الباقي ({left}).' },
@@ -529,7 +530,8 @@ function mount(app, deps) {
   const isPayReceipt = (r) => PAY_RECEIPTS.has(r.source && r.source.type) || (r.source && r.source.type === 'expense' && ledger.categoryOf(store.db, r.category).code === '6300');
   const receiptsFor = (req, list) => (can(req, 'payroll') ? list : list.map((r) => (isPayReceipt(r) ? { ...r, who: '', what: { en: `Salaries ${r.date.slice(0, 7)}`, ar: `مرتبات ${r.date.slice(0, 7)}` }, salaries: true } : r)));
   /** Who may see a receipt's photos: Management and Finance; a box holder their own box's (decision 7). */
-  const mayPhotos = (req, row) => can(req, 'books.edit') || Boolean(row && row.fromBox && (boxes.boxOf(store.db, row.fromBox) || {}).holderStaffId === (req.adminWho || {}).id);
+  // (A salary or advance receipt's photo (a signed slip names the person): Management only, like payroll. #181 review.)
+  const mayPhotos = (req, row) => (row && isPayReceipt(row) && !can(req, 'payroll') ? false : can(req, 'books.edit') || Boolean(row && row.fromBox && (boxes.boxOf(store.db, row.fromBox) || {}).holderStaffId === (req.adminWho || {}).id));
   /**
    * A receipt by its number; or, for a box expense over the limit that has no number yet (it waits before paying),
    * 'x-<expense id>': its photos are kept under that key and shown with the expense once it is numbered (D-31).
@@ -635,7 +637,9 @@ function mount(app, deps) {
     const n = Number(req.params.n);
     if (!((store.db.receiptPhotos || {})[row.no] || []).some((p) => p.n === n)) throw new HttpError(404, 'notFound');
     res.set('Cache-Control', 'private, no-store');
-    res.type('image/jpeg').send(fs.readFileSync(path.join(photosDir, receipts.keyOf(row.no) || row.no, `${n}.jpg`)));
+    const file = path.join(photosDir, receipts.keyOf(row.no) || row.no, `${n}.jpg`);
+    if (!fs.existsSync(file)) throw new HttpError(404, 'notFound'); // (a photo listed but its file gone: 404, not 500)
+    res.type('image/jpeg').send(fs.readFileSync(file));
   });
   app.delete('/api/admin/books/receipts/:no/photos/:n', guard, (req, res) => {
     const row = findReceipt(String(req.params.no));
@@ -1013,6 +1017,9 @@ function mount(app, deps) {
       const cur = db.payrolls[month];
       if (cur && cur.status === 'approved') throw new HttpError(409, 'payrollApproved');
       const lines = payroll.draftLines(db, month, (cur && cur.typed) || {});
+      // (A line below zero (deductions over the pay) is not approved: the books would take an advance back that nobody
+      // was paid. #181 review.)
+      if (lines.some((l) => l.gross < 0 || l.net < 0)) throw new HttpError(400, 'payrollNegative');
       db.payrolls[month] = { status: 'approved', typed: (cur && cur.typed) || {}, lines, approvedAt: new Date().toISOString(), ...who(req) };
       return payroll.monthTotals({ lines });
     });
@@ -1258,11 +1265,25 @@ function mount(app, deps) {
         throw new HttpError(500, 'startBackup');
       }
       const w = who(req);
-      const removed = store.mutate((db) => reset.wipe(db, { startDate: b.startDate || null, by: w.byName }));
+      // (Right before the wipe, inside the same lock: the data exactly as it is, written next to the shop's data, read
+      // back and checked; kept out of the backups' clean-up, so nothing recorded while the backup ran is lost. #181
+      // review.)
+      let snapshot = null;
+      const removed = store.mutate((db) => {
+        if (deps.dataDir) {
+          const dir = path.join(deps.dataDir, 'books-start-again');
+          fs.mkdirSync(dir, { recursive: true });
+          const text = JSON.stringify(db);
+          snapshot = path.join(dir, `db-before-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+          fs.writeFileSync(snapshot, text);
+          if (fs.readFileSync(snapshot, 'utf8') !== text) throw new HttpError(500, 'startBackup');
+        }
+        return reset.wipe(db, { startDate: b.startDate || null, by: w.byName });
+      });
       if (deps.dataDir) fs.rmSync(path.join(deps.dataDir, 'receipts'), { recursive: true, force: true });
       const n = Object.values(removed).reduce((x, v) => x + v, 0) - 1;
       res.locals.summary = say(`Started the books again (backup ${made.name}; ${n} test records wiped)`, `بدأ الدفاتر من جديد (نسخة احتياطية ${made.name}، اتمسح ${n} تسجيل تجربة)`);
-      res.json({ ok: true, backup: made.name, removed, startDate: store.db.books.startDate });
+      res.json({ ok: true, backup: made.name, snapshot: snapshot ? path.basename(snapshot) : null, removed, startDate: store.db.books.startDate });
     } catch (e) { next(e); }
   });
 

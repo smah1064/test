@@ -5673,6 +5673,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const due = round2(Number(p.amount) || 0);
       const before = receivedOf(o);
       gone = p.received[n];
+      if (gone && gone.at) acct.lockCheck(finance.dayOf(gone.at)); // (month lock, #181 review)
       const after = round2(before - (Number(gone.amount) || 0));
       const credited = round2(Math.max(0, before - due) - Math.max(0, after - due));
       if (credited > 0) {
@@ -7132,6 +7133,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const o = store.getOrder(order.id);
       gone = (o.refunds || []).find((r) => r.id === req.params.refundId);
       if (!gone) throw new HttpError(404, 'notFound');
+      if (gone.at) acct.lockCheck(finance.dayOf(gone.at)); // (month lock, #181 review)
       o.refunds = o.refunds.filter((r) => r.id !== gone.id);
       o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req) }].slice(-20);
       order = o;
@@ -11236,7 +11238,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   app.get('/api/admin/cash', requireAdmin, (req, res) => {
     const start = finStart();
-    const moves = finance.cashMoves(store.db, start);
+    // (Salaries and advances: one line per day and place for anyone without payroll, so the cash book never shows one
+    // person's pay (Management's rule: Finance sees the salaries' total only). #181 review.)
+    const seesPay = Boolean(req.adminWho && (req.adminWho.role === 'owner' || (req.adminWho.perms && req.adminWho.perms.has('payroll'))));
+    const raw = finance.cashMoves(store.db, start);
+    const moves = seesPay ? raw : (() => {
+      const out = [];
+      const by = new Map();
+      for (const m of raw) {
+        if (m.kind !== 'salary') { out.push(m); continue; }
+        const k = `${m.date}|${m.placeId}`;
+        let x = by.get(k);
+        if (!x) { x = { id: `sal-${m.date}-${m.placeId}`, kind: 'salary', date: m.date, at: m.at, placeId: m.placeId, amount: 0, text: '' }; by.set(k, x); out.push(x); }
+        x.amount = finance.round2(x.amount + m.amount);
+        if (String(m.at || '') > String(x.at || '')) x.at = m.at;
+      }
+      return out;
+    })();
     const place = typeof req.query.place === 'string' ? req.query.place : '';
     const list = place ? moves.filter((m) => m.placeId === place) : moves;
     const limit = Math.min(2000, Math.max(50, Number(req.query.limit) || 300));
@@ -11334,6 +11352,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
   };
   app.patch('/api/admin/job-charges/:id', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
+    // (The month lock: a charge in a closed month stays as it was. #181 review.)
+    const was = (store.db.jobCharges || []).find((x) => x.id === req.params.id && !x.void);
+    if (was) acct.lockCheck(was.date || finance.dayOf(was.createdAt));
     const out = saveJobCharge(req);
     res.locals.summary = jobChargeSaid(out);
     res.json(out);
@@ -11429,6 +11450,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // Taken back by Management (owner's decision, 29 Nov): a waste entry's pieces go back to stock; a count is undone (a
   // shortage's pieces back, a surplus's lot out) and leaves the list. The activity log keeps what was taken back.
   app.delete('/api/admin/stock/waste/:id', requireAdmin, (req, res) => {
+    const wasMv = (store.db.stockMoves || []).find((x) => x.id === req.params.id && x.kind === 'waste' && !x.undone);
+    if (wasMv) acct.lockCheck(wasMv.date || finance.dayOf(wasMv.createdAt)); // (month lock, #181 review)
     const mv = store.mutate((db) => stock.undoWaste(db, req.params.id, new Date().toISOString()));
     if (!mv) throw new HttpError(404, 'notFound');
     const m = stock.materialOf(store.db, mv.materialId);
@@ -11436,6 +11459,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ ok: true });
   });
   app.delete('/api/admin/stock/counts/:id', requireAdmin, (req, res) => {
+    const wasCount = (store.db.stockCounts || []).find((x) => x.id === req.params.id);
+    if (wasCount) acct.lockCheck(wasCount.date || finance.dayOf(wasCount.createdAt)); // (month lock, #181 review)
     const c = store.mutate((db) => stock.undoCount(db, req.params.id, new Date().toISOString()));
     if (!c) throw new HttpError(404, 'notFound');
     const m = stock.materialOf(store.db, c.materialId);

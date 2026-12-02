@@ -340,18 +340,22 @@ test('the income statement, the balance sheet and the general ledger of a small 
   assert.strictEqual(tb.debit, tb.credit);
 });
 
-test('D-19: without payroll, the salaries\' lines are one line per month with no name', () => {
+test('D-19, D-55: without payroll, the salaries\' lines are one line per day with no name, each on its own date', () => {
   const db = shop({ expenses: [
     { id: 'e1', date: '2026-12-02', amount: 4000, category: 'salaries', placeId: 'cash', description: 'مرتب أحمد' },
-    { id: 'e2', date: '2026-12-05', amount: 3000, category: 'salaries', placeId: 'cash', description: 'مرتب منى' },
+    { id: 'e2', date: '2026-12-02', amount: 3000, category: 'salaries', placeId: 'cash', description: 'مرتب منى' },
+    { id: 'e3', date: '2026-12-05', amount: 500, category: 'salaries', placeId: 'cash', description: 'سلفة كريم' },
   ] });
   const b = ledger.build(db);
   const full = ledger.accountLedger(b, '6300', {});
-  assert.strictEqual(full.lines.length, 2);
+  assert.strictEqual(full.lines.length, 3);
   const red = ledger.accountLedger(b, '6300', { redact: true });
-  assert.strictEqual(red.lines.length, 1);
-  assert.strictEqual(red.lines[0].debit, 7000);
-  assert.ok(!JSON.stringify(red).includes('أحمد') && !JSON.stringify(red).includes('منى'));
+  assert.deepStrictEqual(red.lines.map((l) => [l.date, l.debit]), [['2026-12-02', 7000], ['2026-12-05', 500]]);
+  assert.ok(!/أحمد|منى|كريم/.test(JSON.stringify(red)));
+  // (D-55: folded onto the month's last date, Finance's balance sheet on 3 December left out the 7,000 paid on the 2nd.)
+  const mid = (books) => ledger.balanceSheet(books, { to: '2026-12-03' });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(mid(ledger.redactBooks(b)).totals || mid(ledger.redactBooks(b)))), JSON.parse(JSON.stringify(mid(b).totals || mid(b))));
+  assert.ok(!/أحمد|منى|كريم/.test(JSON.stringify(ledger.redactBooks(b))));
 });
 
 test('D-4: the two profit views differ only by timing, and by how much (a fixed example)', () => {

@@ -348,7 +348,8 @@ function adFields(body, category) {
  * overview()) the cost of a new customer and the return per channel. Management's only (a cost: decision 4).
  */
 function spendSums({ expenses = [], from, to, view }) {
-  const list = expenses.filter((e) => e && e.category === 'marketing' && inDays(String(e.date || ''), from, to));
+  // (A voided expense counts nowhere: the books void instead of deleting, #181 review.)
+  const list = expenses.filter((e) => e && !e.void && e.category === 'marketing' && inDays(String(e.date || ''), from, to));
   const byChannel = {};
   const byCampaign = {};
   let total = 0;

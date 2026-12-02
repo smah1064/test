@@ -459,3 +459,35 @@ marked "Replaced by D-m". Nothing here is ever erased.
   named in `src/acct-reset.js` KEEP with its reason; a test fails when a new collection is in neither list. The typed
   word is «ابدأ من جديد» (or "start again" in English); the new start day is optional.
 
+
+### D-55. Finance's salaries folded per day, not per month; the opening never folded
+- **Date / who:** 2 Dec 2026, the main chat, reviewing the `[MERGE]` (#181) before the release.
+- **Question:** D-19 folded every pay entry of a month into one entry dated on the month's last pay date, and the
+  opening balances were folded with them when they had a 2400 or 6300 line. Finance's balance sheet on a day in the
+  middle of a month then left out advances and salaries already paid (and, with such an opening, the whole opening).
+- **Choice:** for anyone without `payroll`, pay entries are folded **per day** (one entry «مرتبات <الشهر>» per date,
+  summed per account, no name, no person, no description), and the opening, a year's close and a manual entry are
+  **never folded**: they keep their own date and lines; only a name or person on a 6300 / 2400 line is taken off.
+  `accountLedger(…, { redact })` folds 6300 and 2400 per day the same way. The cash book (`GET /api/admin/cash`) folds
+  salary and advance lines per day and place for anyone without `payroll` (it listed each one with its amount).
+- **Reason:** Management's rule is that Finance sees the salaries' total and never a name or payslip (decision 8);
+  a total per day keeps that and keeps every date, so Finance's reports equal Management's on any day.
+- **Test:** `test/acct-ledger.test.js` (D-19, D-55) and `test/acct-review-181.test.js`.
+
+### D-56. The review's other fixes (#181)
+- **Month lock:** also checked when a printer's / workshop's charge is changed (`PATCH /api/admin/job-charges/:id`),
+  when waste or a stock count is taken back, and when a customer's payment or a refund is taken back (each on the
+  stored record's date).
+- **Payroll:** a month with a line below zero (deductions over the pay) is refused at «اعتماد» (`payrollNegative`):
+  the books would otherwise take an advance back that nobody was paid.
+- **Photos of a salary or advance receipt:** Management only (`payroll`); Finance keeps the others.
+- **A photo listed but its file gone:** 404, not a server error.
+- **Marketing's ad spend** (`src/marketing.js` `spendSums`) skips a voided «إعلانات» expense (void, never delete,
+  §5.2, made it count again).
+- **Start again** writes the data exactly as it is to `DATA_DIR/books-start-again/db-before-<time>.json` inside the
+  same lock right before the wipe, reads it back and checks it (stops if it differs); that folder is not in the
+  backups' clean-up. The full backup is still made first.
+- **Left for later (noted, not blocking):** a customer's payment or refund taken back is still removed rather than
+  voided (its receipt number goes with it; the activity log and `refundsRemoved` keep it); Finance's new money
+  records accept any date in an open month (the older money routes limit a team member to the last 45 days); an
+  archived expense category is still accepted by `cleanExpense`; the payslip PDF's unit line uses today's rate.

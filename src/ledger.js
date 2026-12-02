@@ -747,14 +747,16 @@ function accountLedger(books, code, { from = null, to = null, party = null, reda
 /** The accounts whose lines may name a person's pay: shown to Finance as «مرتبات <الشهر>», one line per month (§7). */
 const PAYROLL_ACCOUNTS = new Set(['6300', '2400']);
 const PAYROLL_SOURCES = new Set(['payroll', 'salaryPaid', 'advance', 'payrollBack']);
+// (Folded per DAY, not per month (main chat's review of #181, D-55): a month folded onto its last date moved advances,
+// payments and even the opening balances, so Finance's balance sheet on a day mid-month was wrong. A day keeps every
+// date right and still shows no name, no person and no description.)
 function monthly(lines) {
   const by = new Map();
   for (const l of lines) {
-    const m = l.date.slice(0, 7);
-    const x = by.get(m) || { entryId: `salaries-${m}`, date: `${m}-01`, memo: { en: `Salaries ${m}`, ar: `مرتبات ${m}` }, source: { type: 'salaries', id: m }, debit: 0, credit: 0, salaries: true };
+    const m = l.date;
+    const x = by.get(m) || { entryId: `salaries-${m}`, date: m, memo: { en: `Salaries ${m.slice(0, 7)}`, ar: `مرتبات ${m.slice(0, 7)}` }, source: { type: 'salaries', id: m }, debit: 0, credit: 0, salaries: true };
     x.debit = round2(x.debit + l.debit);
     x.credit = round2(x.credit + l.credit);
-    if (l.date > x.date) x.date = l.date;
     by.set(m, x);
   }
   return [...by.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -765,20 +767,32 @@ function monthly(lines) {
  * lines summed per account, with no name, no person and no description. So the journal, the ledger, the reports and
  * the Excel can never show what one person earns: there is nothing per person left to show.
  */
+// (D-55, the main chat's review of #181: folded per DAY, so every date stays right; and the opening balances, a year's
+// close and a manual entry are never folded: they keep their own date and lines, only a name or person on a pay line
+// is taken off.)
+const KEEP_WHOLE = new Set(['opening', 'yearClose', 'manual']);
 function redactBooks(books) {
   const touches = (e) => PAYROLL_SOURCES.has(e.source && e.source.type) || e.lines.some((l) => PAYROLL_ACCOUNTS.has(l.account));
   const months = new Map();
   const entries = [];
   for (const e of books.entries) {
     if (!touches(e)) { entries.push(e); continue; }
-    const m = e.date.slice(0, 7);
+    if (KEEP_WHOLE.has(e.source && e.source.type)) {
+      entries.push({ ...e, lines: e.lines.map((l) => {
+        if (!PAYROLL_ACCOUNTS.has(l.account)) return l;
+        const { name, party, ...rest } = l; // eslint-disable-line no-unused-vars
+        return rest;
+      }) });
+      continue;
+    }
+    const m = e.date;
     let x = months.get(m);
     if (!x) {
-      x = { id: `salaries-${m}`, date: e.date, at: e.at, source: { type: 'salaries', id: m }, memo: L(`Salaries ${m}`, `مرتبات ${m}`), sums: new Map() };
+      x = { id: `salaries-${m}`, date: e.date, at: e.at, source: { type: 'salaries', id: m }, memo: L(`Salaries ${m.slice(0, 7)}`, `مرتبات ${m.slice(0, 7)}`), sums: new Map() };
       months.set(m, x);
       entries.push(x);
     }
-    if (e.date > x.date) { x.date = e.date; x.at = e.at; }
+    if (String(e.at || '') > String(x.at || '')) x.at = e.at;
     for (const l of e.lines) {
       const k = l.account;
       const v = x.sums.get(k) || { debit: 0, credit: 0 };
