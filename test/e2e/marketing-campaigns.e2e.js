@@ -53,7 +53,7 @@ const noSideways = (page) => page.evaluate(() => document.documentElement.scroll
 
 test('Management adds an influencer and makes a campaign link with its QR; a visitor by it is counted under it', async () => {
   const { ctx, page } = await open();
-  assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['نظرة عامة', 'الزوار والمصادر', 'السلات والعملاء', 'الرسائل', 'الحملات والمؤثرين', 'الأدوات']);
+  assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['نظرة عامة', 'الزوار والمصادر', 'السلات والعملاء', 'الرسائل', 'الحملات والمؤثرين', 'المواسم', 'الأدوات']);
   // An influencer, with her coupon.
   await page.click('[data-mk-pnew]');
   await page.fill('#mk-p-name', 'سارة');

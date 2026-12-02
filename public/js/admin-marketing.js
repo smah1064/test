@@ -576,7 +576,7 @@ window.AdminMarketing = (() => {
   async function occLink(id) {
     const o = st.occ.occasions.find((x) => x.id === id);
     const year = o.date.slice(0, 4);
-    st.form = { target: occTarget(o), place: 'ig-post', campaign: `${(o.name.en || o.id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${year}`, partner: '' };
+    st.form = { target: occTarget(o), place: 'ig-post', campaign: `${(o.name.en || o.id).toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${year}`, partner: '' };
     st.sub = 'campaigns';
     render();
     await loadLinks(true);
