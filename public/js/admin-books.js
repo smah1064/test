@@ -169,7 +169,14 @@ window.AdminBooks = (() => {
   let kit = null;
   // ---------- Loading ----------
   async function load() {
-    if (PARTS[S.view]) { S.part = await PARTS[S.view].load(kit); return; }
+    if (PARTS[S.view]) {
+      // (The data is kept with the tab it is for: a late answer for a tab already left is dropped, and a tab is never
+      // drawn with another tab's data while its own is on the way.)
+      const v = S.view;
+      const d = await PARTS[v].load(kit);
+      if (S.view === v) { S.part = d; S.partView = v; }
+      return;
+    }
     if (S.view === 'home') S.home = await H.api('/api/admin/books/home');
     else if (S.view === 'reports') {
       S.rep = await H.api(`/api/admin/books/report?kind=${encodeURIComponent(S.report)}&${periodQuery(S.period, S.from, S.to)}`);
@@ -217,10 +224,10 @@ window.AdminBooks = (() => {
     // (Row 1's own lead, period and parts step aside while a books tab is open: js/admin-accounts.js frame().)
     if (window.AdminAccounts && AdminAccounts.frame) AdminAccounts.frame();
     if (!active()) { root.innerHTML = ''; return; }
-    const body = PARTS[S.view] ? PARTS[S.view].html(kit) : S.view === 'home' ? homeHtml() : S.view === 'reports' ? reportsHtml() : S.view === 'setup' ? setupHtml() : '';
+    const body = PARTS[S.view] ? (S.partView === S.view ? PARTS[S.view].html(kit) : '') : S.view === 'home' ? homeHtml() : S.view === 'reports' ? reportsHtml() : S.view === 'setup' ? setupHtml() : '';
     root.innerHTML = `<p class="fin-lead bk-lead">${esc(t(`bk.lead.${S.view}`))}</p>${body}`;
     if (S.view === 'setup') liveOpening();
-    if (PARTS[S.view] && PARTS[S.view].after) PARTS[S.view].after(root, kit);
+    if (PARTS[S.view] && PARTS[S.view].after && S.partView === S.view) PARTS[S.view].after(root, kit);
     loadPhotos(root);
   }
 
@@ -855,7 +862,7 @@ window.AdminBooks = (() => {
     amountOf, chip, periodQuery, todayOf, isDay, round2, tile, photoTag, loadPhotos, uploadPhoto, notStarted,
   };
   function reset() {
-    Object.assign(S, { view: null, period: 'month', from: '', to: '', report: 'income', home: null, rep: null, lines: null, account: null, setup: null, form: null, manual: null, drawn: '', busy: false, showAllParties: false, part: null, boxId: null, restartWord: '', restartDate: '' });
+    Object.assign(S, { view: null, period: 'month', from: '', to: '', report: 'income', home: null, rep: null, lines: null, account: null, setup: null, form: null, manual: null, drawn: '', busy: false, showAllParties: false, part: null, partView: null, boxId: null, restartWord: '', restartDate: '' });
     for (const p of Object.values(PARTS)) if (p.reset) p.reset();
     if ($('bk-root')) { $('bk-root').innerHTML = ''; $('bk-root').hidden = true; }
     if ($('bk-parts')) $('bk-parts').innerHTML = '';

@@ -177,3 +177,22 @@ test('a phone, in Arabic and English: nothing sideways, buttons at least 44 px, 
     await ctx.close();
   }
 });
+
+test('every tab one after another, both ways: each draws only with its own data (no page error)', async () => {
+  const { ctx, page } = await open();
+  await goTab(page, 'accounts');
+  await page.waitForSelector('#bk-parts [data-books-view]');
+  const views = await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView));
+  assert.strictEqual(views.length, 8);
+  for (const v of [...views, ...[...views].reverse()]) {
+    await page.click(`#bk-parts [data-books-view="${v}"]`);
+    await page.waitForFunction((x) => document.querySelector(`#bk-parts [data-books-view="${x}"].on`) && document.querySelector('#bk-root .bk-lead'), v);
+    await page.waitForTimeout(150);
+  }
+  // (Quickly, without waiting for each tab's data: a late answer must not draw over the next tab.)
+  for (const v of ['payroll', 'cheques', 'partners', 'boxes', 'payroll', 'receipts']) await page.click(`#bk-parts [data-books-view="${v}"]`);
+  await page.waitForTimeout(1500);
+  assert.match(await page.textContent('#bk-root .bk-lead'), /إيصال/);
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
