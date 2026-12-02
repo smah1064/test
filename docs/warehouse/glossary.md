@@ -1,0 +1,51 @@
+# «المخزن» Glossary: every warehouse word in Arabic and English
+
+The words used on the screens, in the notes and in these documents. Arabic is friendly Egyptian Arabic, as the
+dashboard speaks; English is plain. Kept up to date at every stage.
+
+| Arabic | English | Meaning |
+|---|---|---|
+| المخزن | Warehouse | The menu item and the role. Also our one place of stock (`main`). |
+| أمين المخزن | Storekeeper | The person with the «المخزن» role. |
+| صنف | Stock item | Something we keep: a blank, a printing supply, packaging, or a ready-made piece. |
+| مقاس ولون | Size × colour (variant) | One line of a blank: one colour in one size, with its product code. |
+| كود | Code | The product code (product-colour-size, e.g. `1001-02-03`) or a stock item's own code. |
+| خامة سادة | Blank | A plain product we print on (T-shirt, mug…). |
+| مستلزمات طباعة | Printing supply | Film, ink, paper, powder: used by the printing room. |
+| تغليف | Packaging | Cartons, bags, tape, tissue: used at the packing table. |
+| جاهز / قطعة جاهزة | Ready-made / a ready piece | A finished printed piece on the shelf that can fill a matching order. |
+| طريقة التوفير | Supply mode | How we get an item: we stock it / bought per order / the workshop brings it. |
+| بنخزّنه | We stock it | Kept on the shelf, reserved for paid orders. |
+| بيتشترى مع الطلب | Bought per order | Never on the shelf: a paid order needing it adds a «to buy» line. |
+| الورشة بتوفّره | The workshop brings it | The printer or workshop supplies the blank itself; no stock move. |
+| على الرف | On the shelf | What is physically in our warehouse. |
+| محجوز | Reserved | Held for paid orders not issued yet. |
+| متاح | Available | On the shelf − reserved. |
+| عند المطابع والورش | At printers & workshops | Our goods handed over for a job, still ours until they come back. |
+| حد التنبيه | Warning level | When available is at or under it, the item shows «قرب يخلص» and goes on the «to buy» list. |
+| قرب يخلص | Running low | Available at or under its warning level (a warning, never a block). |
+| قائمة الشراء | «To buy» list | Every per-order need and every low item, grouped by usual supplier, to send or print. |
+| إذن | Note | Every move in or out: a number, who made it, when, and why. |
+| إذن استلام (IN) | Receipt note | What the storekeeper counted arriving from a supplier. |
+| مطابقة الفاتورة | Bill match | Finance's bill lines set against the receipt note; a difference is flagged. |
+| وصلت ومستنية فاتورة | Received, bill not entered | Goods counted in before Finance entered the bill (in the books: a liability until matched). |
+| إذن صرف (OUT) | Issue note | Pieces taken off the shelf for an order item. |
+| اتصرف بدون إذن | Used without a note | An item marked done before anything was issued: taken anyway, waiting for the storekeeper to confirm. |
+| مستني الخامة | Waiting for stock | A paid item whose blank is not on the shelf (it can still be issued). |
+| صرف للتشغيل (BLK) | Bulk issue | A roll, a box or a bundle of supplies or packaging handed to the printing room or the packing table: used. |
+| تسليم لورشة (WS) | Workshop hand-over | Our blanks handed to a printer or workshop for a job, with a printed or WhatsApp slip. |
+| استلام من ورشة (WR) | Back from a workshop | What came back: good / spoiled / missing. |
+| سليم / بايظ / ناقص | Good / spoiled / missing | The three counts of a workshop return. |
+| فرق ورشة | Workshop gap | Spoiled + missing pieces: Management decides, the workshop pays or our waste. |
+| مرتجع (RT) | Customer return | A piece a customer sent back: to stock (plain or unused) or waste (printed). |
+| هالك (WST) | Waste | Pieces spoiled or lost, with a reason and a photo. |
+| جرد (CNT) | Count | Counting what is on the shelf. |
+| جرد أعمى | Blind count | The person counting never sees the expected number. |
+| جرد آخر الشهر | Month-end count | A full count before the month is locked. |
+| جرد الأسبوع | Weekly spot check | About 5 items a week picked by the system. |
+| فرق جرد | Count difference | Counted − expected; waits for Management when the tick says so. |
+| ملصق QR | QR label | A label on a shelf or box: item, size and colour, code, QR. |
+| امسح | Scan | Open the phone camera to read a label. |
+| الصلاحيات | Permissions (ticks) | What a role may do; Management ticks and unticks each one. |
+| غرفة الطباعة | Printing room | Where printing supplies are issued to. |
+| ترابيزة التغليف | Packing table | Where packaging is issued to. |
