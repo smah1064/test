@@ -10757,7 +10757,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   };
   const whoStamp = (req) => ({ by: req.adminWho ? req.adminWho.id : null, byName: whoName(req), ...(req.adminWho && req.adminWho.approvalId ? { approvedBy: req.adminWho.approvedBy || null } : {}) });
   // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142): the books' routes, the month lock and their approval checks.
-  const acct = acctRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, dataDir, finSettings, whoStamp, enAr, moneyIn, langOf, staff: staffList, timers: Boolean(cleanupEvery) }); // acct:
+  const acct = acctRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, dataDir, finSettings, whoStamp, enAr, moneyIn, langOf, staff: staffList, timers: Boolean(cleanupEvery), linkKey: auth.statementKey, siteUrl: notify.siteUrl }); // acct:
   Object.assign(APPROVAL_CHECKS, acct.approvalChecks); // acct:
 
   app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
