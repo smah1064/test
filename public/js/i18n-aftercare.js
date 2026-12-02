@@ -77,6 +77,13 @@
     'track.copied': ['Tracking number copied ✓', 'رقم التتبّع اتنسخ ✓'],
     'track.copyFailed': ["Couldn't copy. Select the number and copy it.", 'معرفناش ننسخ. حدّد الرقم وانسخه.'],
     'track.link': ['Track with the courier', 'تابع مع شركة الشحن'],
+    // Paying by transfer: «انسخ» beside the amount, the Vodafone Cash number and the InstaPay address (#171, the
+    // owner's approved picture, 2 Dec). The amount is copied as a plain number, as a wallet app wants it.
+    'payCopy.amount': ['Amount', 'المبلغ'],
+    'payCopy.left': ['Amount left', 'المبلغ الباقي'],
+    'payCopy.copy': ['Copy', 'انسخ'],
+    'payCopy.copied': ['Copied ✓', 'اتنسخ ✓'],
+    'payCopy.copyWhat': ['Copy {what}', 'انسخ {what}'],
     'track.eta': ['Expected delivery', 'التوصيل المتوقع'],
     'track.deliveredOn': ['Delivered on', 'اتسلّم يوم'],
     'track.shippedOn': ['Shipped on', 'اتشحن يوم'],

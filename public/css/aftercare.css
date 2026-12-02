@@ -95,7 +95,12 @@
 .qty-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .18); flex: none; }
 .qty-color { font-weight: 700; color: var(--ink); }
 .qty-sizes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 2px; min-width: 0; }
-.qty-size { white-space: nowrap; }
+/* A long size wraps inside its column (a booklet's «٣٢ صفحة × نسخة واحدة · من الشمال (إنجليزي) ×٢» needed 276 px in
+   232 and the order page scrolled sideways: QA #165). The «×٢» stays on the line of the label's last word (nothing to
+   break between them), and the lines start on the page's own side. */
+.qty-size { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; text-align: left; }
+[dir="rtl"] .qty-size { text-align: right; }
+.qty-size .qty-x { white-space: nowrap; }
 .qty-x { font-variant-numeric: tabular-nums; }
 .qty-sep { color: var(--ink-3); }
 .qty-total { font-weight: 700; color: var(--ink); }
