@@ -737,7 +737,7 @@
   const piecesPill = (item) => (hasQty(item) ? ` <span class="qty-pieces">${esc(countText(item))}</span>` : item.kind === 'blank' ? ` <span class="qty-pieces">${esc(piecesText(plainCount(item)))}</span>` : '');
   /** "Black · M" for one piece, or nothing when the summary below lists the colours and sizes. */
   const colourSizeText = (item) => (hasQty(item) ? [] : [tr(item.color.name), tr(item.size.label), ...(item.kind === 'blank' ? [piecesText(plainCount(item))] : [])]);
-  const anyDark = (item) => (qtyLines(item).length ? qtyLines(item).some((l) => l.color && isDark(l.color.hex)) : isDark(item.color.hex));
+  const anyDark = (item) => (qtyLines(item).length ? qtyLines(item).some((l) => l.color && isDark(l.color.hex)) : Boolean(item.color && isDark(item.color.hex)));
 
   /** One line the customer typed (Arabic, English or both): its own direction, so it is never scrambled. */
   const line = (v) => `<bdi dir="auto">${esc(v)}</bdi>`;

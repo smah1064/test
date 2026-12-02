@@ -117,7 +117,7 @@ Object.assign(window.POD_STRINGS, {
   'sh.n.lateHint': ['Past their expected day', 'عدّت ميعاد الاستلام المتوقع'],
   'sh.n.fresh': ['New orders', 'طلبات جديدة'],
   'sh.n.freshHint': ['No work started yet', 'لسه ما بدأش فيها شغل'],
-  'sh.n.toMake': ['Items waiting to be made', 'قطع مستنية التنفيذ'],
+  'sh.n.toMake': ['Items waiting to be made', 'شغلانات مستنية التنفيذ'],
   'sh.n.toMakeHint': ['In the work queue', 'في قائمة الشغل'],
   'sh.n.toMakeHintOps': ['Express first', 'ابدأ بالسريع الأول'],
   'sh.n.ready': ['Orders ready to ship', 'طلبات جاهزة للشحن'],

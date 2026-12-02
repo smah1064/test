@@ -42,11 +42,15 @@ function status() {
 }
 
 // ---------- Text helpers ----------
-/** A number in the message language: Arabic-Indic digits in Arabic (like money()), Latin in English. */
+/**
+ * A number in the message language: Arabic-Indic digits in Arabic (like money()), Latin in English, grouped as the
+ * site's pages write them («١٠٬٠٠٠», "10,000"; not "10000 copies". QA #149).
+ */
 function num(n, lang) {
-  if (lang !== 'ar') return String(n);
+  // (Not a number: as it is, as before.)
+  if (lang !== 'ar' && (n == null || n === '' || !Number.isFinite(Number(n)))) return String(n);
   try {
-    return new Intl.NumberFormat('ar-EG').format(n);
+    return new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-US').format(n);
   } catch (e) {
     return String(n);
   }
@@ -61,7 +65,7 @@ function custNo(number, lang) {
 }
 /** Arabic counting (as on the rest of the shop): 1 and 2 have their own words, 3–10 (103–110…) the plural, others the singular. */
 const arCount = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${num(n, 'ar')} ${few}` : `${num(n, 'ar')} ${many}`);
-const enCount = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const enCount = (n, word) => `${num(n, 'en')} ${word}${n === 1 ? '' : 's'}`;
 const L = {
   ar: {
     newOrder: 'طلب جديد', items: (n) => arCount(n, 'منتج واحد', 'منتجين', 'منتجات', 'منتج'), brand: 'إبداع',
@@ -109,7 +113,7 @@ const L = {
     guarHow: (n, wa, mail) => `If the item doesn't match your design, or arrives damaged or wrong: send a photo of it with your order number ${n} on WhatsApp${wa ? ` (${wa})` : ''} or by email${mail ? ` (${mail})` : ''} within 7 days of delivery, and choose: we make it again free, or you get your money back. No need to send the item back.`,
     guarMore: 'Guarantee details',
     courier: 'Courier', trackingNumber: 'Tracking number', trackingLink: 'Track the parcel with the courier', eta: 'Expected delivery',
-    invoice: 'Invoice', copies: (n) => `${n} cop${n === 1 ? 'y' : 'ies'}`, order: 'Order', orderNo: 'Order no.',
+    invoice: 'Invoice', copies: (n) => `${num(n, 'en')} cop${n === 1 ? 'y' : 'ies'}`, order: 'Order', orderNo: 'Order no.',
     pages: (n) => enCount(n, 'page'), pieces: (n) => enCount(n, 'piece'), photos: (n) => enCount(n, 'photo'), names: (n) => `Name list: ${enCount(n, 'name')}`, listSep: ', ',
     delivery: 'Delivery', express: '⚡ Express delivery', expressAdmin: '⚡ EXPRESS: deliver within 2 business days',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${d.days} business day${d.days === 1 ? '' : 's'} (by ${by})`,
