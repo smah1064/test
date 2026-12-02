@@ -1179,6 +1179,11 @@
   }
   const rerenderQueue = () => lastQueue && renderQueue(lastQueue);
   const itemById = (id) => lastQueue && [...lastQueue.printing, ...lastQueue.waiting, ...lastQueue.toShip].find((i) => i.id === id);
+  /** An item of any order loaded in the dashboard (a past one too), else from the work lists. */
+  const anyItem = (id) => {
+    for (const o of [...(lastOrders || []), ...orderCache.values()]) { const it = (o.items || []).find((i) => i.id === id); if (it) return it; }
+    return itemById(id) || null;
+  };
   document.addEventListener('click', async (e) => {
     const go = e.target.closest('[data-go-tab]');
     if (go) { document.querySelector(`[data-tab="${go.dataset.goTab}"]`).click(); return; }
@@ -1896,6 +1901,13 @@
       return;
     }
   });
+  // An item's details and files from its order's panel (any order, past ones too).
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-item-files]');
+    if (!b) return;
+    panel.orderId = b.dataset.order || '';
+    openPanel('files', b.dataset.itemFiles, b);
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-toggle-item]');
     if (!b) return;
@@ -1943,10 +1955,11 @@
   /** Draw the panel's job or order again (fresh: just opened, from the top); closed when it is gone. */
   function drawPanel(fresh = false) {
     if (!panel.kind) return;
-    const html = panel.kind === 'job' ? jobPanelHtml(panel.id) : orderPanelHtml(panel.id);
+    const html = panel.kind === 'job' ? jobPanelHtml(panel.id) : panel.kind === 'files' ? filesPanelHtml(panel.id) : orderPanelHtml(panel.id);
     if (!html) {
       // (An order not loaded yet: asked for, then drawn. A job finished or gone from the lists: the card closes.)
       if (panel.kind === 'order' && !orderById(panel.id)) { loadPanelOrder(panel.id); return; }
+      if (panel.kind === 'files' && panel.orderId && !orderById(panel.orderId)) { loadPanelOrder(panel.orderId); return; }
       closePanel();
       return;
     }
@@ -2305,6 +2318,38 @@
   }
 
   /**
+   * Any item's details and files, from its order's panel: a past order too (shipped, delivered, cancelled), which has
+   * left «الإنتاج» (Management, 2 Dec 2026: "how can I see past orders with all details and files?"). The job card's
+   * pictures, spec, codes and every file, with what was sent to printers & workshops; nothing that changes the order.
+   */
+  function filesPanelHtml(id) {
+    const item = anyItem(id);
+    if (!item) return '';
+    const shots = (item.sides || []).filter((x) => x.previewUrl);
+    const urls = shots.map((x) => x.previewUrl);
+    const title = tr(item.productName);
+    const many = shots.length > 4;
+    const pics = shots.length ? (many
+      ? `<div class="na-pages"><button type="button" class="na-pages-cover" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="0" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))} (${esc(tr(shots[0].name))})"><img src="${esc(shots[0].previewUrl)}" alt=""><span class="cap">${esc(t('job.browse', { n: POD.num(shots.length) }))}</span></button>
+      <div class="na-pages-grid" role="list">${shots.map((x, k) => `<button type="button" role="listitem" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(tr(x.name))}"><img src="${esc(x.previewUrl)}" alt="" loading="lazy"><span>${esc(POD.num(k + 1))}</span></button>`).join('')}</div></div>`
+      : `<div class="na-shot">${shots.map((x, k) => `<button type="button" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))}${shots.length > 1 ? ` (${esc(tr(x.name))})` : ''}"><img src="${esc(x.previewUrl)}" alt=""><span class="cap">${esc(t('job.enlarge'))}</span></button>`).join('')}</div>`) : '';
+    const files = item.filesGone ? (can('files') ? `<p class="notice small" data-files-gone>${esc(t('admin.filesGoneBook'))}</p>` : '')
+      : (item.sides || []).map((x) => printFiles(item, x)).join('') + previewFile(item);
+    const sent = (item.sends || []).length ? sendHistory(item) : '';
+    return `<header class="na-panel-head na-job-head">
+        <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${pill(item.status)}${procTag(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
+        ${panelX()}
+        <div class="na-job-sub"><span>${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of })].join(SEP()))}</span> <button class="link-btn" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.backToOrder'))}</button></div>
+      </header>
+      <div class="na-panel-body" data-files-panel="${esc(item.id)}">
+        <section class="na-card na-job-top${shots.length === 1 ? ' one' : ''}${many ? ' many' : ''}">${pics}<div class="na-job-spec"><h3>${esc(t('job.spec'))}</h3>${spec(item, true)}${jobSkus(item)}</div></section>
+        ${importInfo(item) ? `<section class="na-card">${importInfo(item)}</section>` : ''}
+        ${files.trim() ? `<section class="na-card na-job-files">${files}</section>` : ''}
+        ${sent ? `<section class="na-card na-job-send">${sent}</section>` : ''}
+      </div>`;
+  }
+
+  /**
    * One order (QA #67, approved «افتح الطلب»): the dashboard's own order box beside the list, each part in its own card,
    * every real button working there (shipping, payment, cancel, refunds, notes). From All orders, the work queue
    * («سجّل الشحن», «اعرض الطلب», «راجع الدفع»), Today and the search box.
@@ -2623,7 +2668,7 @@
     const open = giftsOpen(o);
     // (Each item's product code, #136: «1001-02-02», or each line's when its colours or sizes differ.)
     const skuChips = (i) => [...new Set(i.skuLines ? i.skuLines.map((l) => l.sku) : i.sku ? [i.sku] : [])].map((c) => ` <span class="ord-sku" dir="ltr" data-ord-sku>${esc(c)}</span>`).join('');
-    const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${skuChips(i)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}${i.gift ? giftCard(o, i.id, i.gift, open) : ''}</li>`).join('');
+    const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${skuChips(i)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}${i.gift ? giftCard(o, i.id, i.gift, open) : ''} <button class="link-btn small ord-files" type="button" data-item-files="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('admin.details'))}</button></li>`).join('');
     const extras = (o.extras || []).map((x) => `<li class="is-gift" data-gift-extra="${esc(x.id)}"><bdi>${esc(x.name)}</bdi> <span class="muted">${esc(extraQty(x))}</span>${giftTag(x.gift || {})}${open ? ` ${giftRemove(o, x.id)}` : ''}${giftCard(o, x.id, x.gift || {}, open)}</li>`).join('');
     const add = open ? `<div class="gift-add-row"><button class="btn btn-sm" type="button" data-gift-add="${esc(o.id)}">${esc(t('gift.add'))}</button></div>` : '';
     return `<dl class="spec ord-facts">

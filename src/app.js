@@ -865,7 +865,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return new Set(codes.map((l) => l.sku)).size > 1 ? { sku: codes[0].sku, skuLines: codes } : { sku: codes[0].sku };
   };
   const adminItem = (order, item, index) => {
-    const base = { ...adminItemBase(order, item, index), ...printHints(item, store), ...itemSkus(item) };
+    const base = { ...adminItemBase(order, item, index), ...printHints(item, store), ...itemSkus(item),
+      // (A kids book's files are made from the child's photos, deleted after shipping: its card says so instead of
+      // offering downloads that can't be made any more.)
+      ...(item.kind === 'book' && ((store.db.designs || {})[item.designId] || {}).photoRemoved ? { filesGone: true } : {}) };
     const names = item.merge && item.status !== 'shipped' && !(item.plan && plans.allDone(item.plan)) ? mergeNames(item) : null;
     return names ? { ...base, mergeNames: names } : base;
   };

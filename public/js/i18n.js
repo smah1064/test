@@ -1775,6 +1775,8 @@ window.POD_STRINGS = {
   'admin.pressIdle': ['Nothing is being made right now', 'مفيش حاجة بتتعمل دلوقتي'],
   'admin.pressIdleText': ['Press "Start" on any waiting item below. Several items can be made at the same time.', 'دوس «ابدأ» على أي منتج تحت، ممكن أكتر من منتج يتعملوا في نفس الوقت.'],
   'admin.details': ['Details & files', 'التفاصيل والملفات'],
+  'admin.backToOrder': ['Back to the order', 'ارجع للطلب'],
+  'admin.filesGoneBook': ['This book\'s files were deleted after it shipped, with the child\'s photos (the customer\'s privacy). The details stay.', 'ملفات الكتاب ده اتمسحت بعد ما اتشحن، مع صور الطفل (خصوصية العميل). التفاصيل موجودة.'],
   'admin.hideDetails': ['Hide details', 'إخفاء التفاصيل'],
   'admin.toShip': ['Done, ready to ship', 'خلص وجاهز للشحن'],
   'admin.clearTitle': ['The work queue is clear', 'قائمة الشغل فاضية'],
