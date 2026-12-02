@@ -148,7 +148,7 @@ test('Google Analytics: off until Management types its ID; then the site gets it
   assert.strictEqual((await call('/api/admin/marketing/settings', { method: 'PUT', body: { ga4: 'not-an-id' }, token: owner })).status, 400);
   const put = await call('/api/admin/marketing/settings', { method: 'PUT', body: { ga4: 'g-abcdef1234' }, token: owner });
   assert.strictEqual(put.status, 200, put.text);
-  assert.deepStrictEqual(put.json, { ga4: 'G-ABCDEF1234', ga4On: true, countPreview: false, wa: true, waNumber: false });
+  assert.deepStrictEqual(put.json, { ga4: 'G-ABCDEF1234', ga4On: true, countPreview: false, wa: true, waNumber: false, licence: '', cartEmail: true, cartWa: true });
   assert.deepStrictEqual((await call('/api/m/config')).json, { ga4: 'G-ABCDEF1234', wa: null });
   const policy = await csp();
   assert.match(policy, /script-src 'self'[^;]* https:\/\/www\.googletagmanager\.com/);

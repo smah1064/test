@@ -305,6 +305,20 @@ const ROUTES = {
   'POST /api/admin/marketing/partners': { perm: 'marketing.view', limit: '2kb', label: L('New influencer', 'مؤثر جديد') },
   'PATCH /api/admin/marketing/partners/:id': { perm: 'marketing.view', limit: '2kb', label: L('Changed an influencer', 'عدّل مؤثر') },
   'PUT /api/admin/marketing/settings': { perm: 'owner-only', limit: '1kb', label: L('Marketing tools (Google Analytics)', 'أدوات التسويق (جوجل أناليتكس)') },
+  // Stage 4, messages (src/marketing-messages.js): the role sends offers and marks a WhatsApp «وقف»; the licence number
+  // and the cart reminder's switches are settings (Management only, above).
+  'GET /api/admin/marketing/messages': { perm: 'marketing.view' },
+  'POST /api/admin/marketing/offers': { perm: 'marketing.view', limit: '8kb', label: L('Offer message sent', 'رسالة عروض اتبعتت') },
+  'POST /api/admin/marketing/offers/test': { perm: 'marketing.view', limit: '8kb', label: L('Offer message: a test to myself', 'رسالة عروض: تجربة لنفسي') },
+  'GET /api/admin/marketing/offers/:id': { perm: 'marketing.view' },
+  'POST /api/admin/marketing/offers/:id/wa': { perm: 'marketing.view', limit: '1kb' },
+  'POST /api/admin/marketing/consent/stop': { perm: 'marketing.view', limit: '1kb', label: L('Messages stopped for a customer', 'وقف الرسائل لعميل') },
+  'POST /api/admin/marketing/carts/wa': { perm: 'marketing.view', limit: '1kb' },
+  // Stage 5, occasions (src/marketing-occasions.js): the role sees them and uses their buttons; Management changes them.
+  'GET /api/admin/marketing/occasions': { perm: 'marketing.view' },
+  'POST /api/admin/marketing/occasions': { perm: 'owner-only', limit: '4kb', label: L('New occasion', 'موسم جديد') },
+  'PUT /api/admin/marketing/occasions/:id': { perm: 'owner-only', limit: '4kb', label: L('Changed an occasion', 'عدّل موسم') },
+  'DELETE /api/admin/marketing/occasions/:id': { perm: 'owner-only', label: L('Removed an occasion', 'شال موسم') },
 };
 const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : method} ${routePath}`] || { perm: 'owner-only' };
 

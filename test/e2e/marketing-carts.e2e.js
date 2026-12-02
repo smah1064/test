@@ -125,14 +125,14 @@ test('a search on the home page that finds nothing reaches «دوّروا علي
 
 test('«السلات والعملاء» for Management (Arabic, a computer): carts, the abandoned list, customers', async () => {
   const { ctx, page } = await open();
-  assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['نظرة عامة', 'الزوار والمصادر', 'السلات والعملاء', 'الحملات والمؤثرين', 'الأدوات']);
+  assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['نظرة عامة', 'الزوار والمصادر', 'السلات والعملاء', 'الرسائل', 'الحملات والمؤثرين', 'المواسم', 'الأدوات']);
   assert.match(await page.innerText('[data-mk-tile="open"]'), /^١\s*سلة مفتوحة دلوقتي\s*فيها ‏?٤٥٠/);
   assert.match(await page.innerText('[data-mk-tile="abandoned"]'), /^٢\s*سلة اتسابت في آخر ٣ شهور\s*فيها ‏?٨٣٠/);
   const rows = await page.$$eval('[data-mk-box="abandoned"] tbody tr', (r) => r.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
   assert.strictEqual(rows.length, 2);
-  assert.match(rows[0], /^منى علي مسجّل، 01023456789 ماج أبيض، تيشيرت كلاسيك ‏?٥٢٠ ج\.م\.‏? من يومين$/);
-  assert.match(rows[1], /^زائر من غير حساب كاب ‏?٣١٠ ج\.م\.‏? امبارح$/);
-  assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['open', 'abandoned', 'avgCart', 'avgOrder', 'perCustomer', 'repeat', 'newReturning', 'ltvSales', 'ltvProfit', 'customers']);
+  assert.match(rows[0], /^منى علي مسجّل، 01023456789 ماج أبيض، تيشيرت كلاسيك ‏?٥٢٠ ج\.م\.‏? من يومين مش موافق مينفعش نبعتله \(ماوافقش\)$/, "stage 4: the «الرسائل» column (she never ticked the box)");
+  assert.match(rows[1], /^زائر من غير حساب كاب ‏?٣١٠ ج\.م\.‏? امبارح — مش معروف: أرقام بس$/);
+  assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['open', 'abandoned', 'afterReminder', 'avgCart', 'avgOrder', 'perCustomer', 'repeat', 'newReturning', 'ltvSales', 'ltvProfit', 'customers']);
   assert.match(await page.innerText('[data-mk-tile="repeat"]'), /٥٠٪/);
   assert.match(await page.innerText('[data-mk-tile="ltvSales"]'), /تقريبي/);
   assert.match(await page.innerText('[data-mk-tile="ltvProfit"]'), /الإدارة بس/);

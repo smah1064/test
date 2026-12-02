@@ -217,6 +217,8 @@
         </div>
         <div class="field"><label for="address" data-i18n="checkout.address"></label><textarea id="address" name="address" rows="2" maxlength="300" autocomplete="street-address" dir="auto" data-i18n-placeholder="checkout.addressPh" required></textarea></div>
         <div class="field"><label for="notes" data-i18n="checkout.notes"></label><input type="text" id="notes" name="notes" maxlength="500" dir="auto"></div>
+        <!-- «التسويق» stage 4 (picture m9): the unticked «ابعتولي عروض وأخبار» box, drawn by marketing-site.js. -->
+        <div data-mk-offers="checkout"></div>
 
         <div class="coupon-box">
           <!-- "Have a discount code?": one small link that opens the field (kept open with a code in use or a word about one) -->
@@ -1989,7 +1991,9 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, payWith: payChosen(), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}),
               // («التسويق»: where this visitor came from, for exact sales per channel; no personal data. docs/marketing/README.md §3.)
-              ...(window.PODMarketing && PODMarketing.source && PODMarketing.source() ? { source: PODMarketing.source() } : {}) }),
+              ...(window.PODMarketing && PODMarketing.source && PODMarketing.source() ? { source: PODMarketing.source() } : {}),
+              // (Stage 4: offers: true only when the customer ticked «ابعتولي عروض وأخبار» themselves.)
+              ...(window.PODMarketing && PODMarketing.offers ? PODMarketing.offers('checkout') : {}) }),
           });
           goToOrder(order);
         } catch (err) {

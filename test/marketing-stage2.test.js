@@ -127,7 +127,7 @@ test('the route: carts and customers; mobiles and profit for Management only; Ex
   const r = await call(`/api/admin/marketing/customers?${q}`, { token: owner });
   assert.strictEqual(r.status, 200, r.text);
   assert.deepStrictEqual([r.json.carts.open, r.json.carts.abandoned], [1, 1]);
-  assert.deepStrictEqual(r.json.carts.list[0], { who: 'account', name: 'Mona Ali', phone: '01023456789', items: ['White mug'], value: 520, last: r.json.carts.list[0].last });
+  assert.deepStrictEqual(r.json.carts.list[0], { who: 'account', name: 'Mona Ali', phone: '01023456789', items: ['White mug'], value: 520, last: r.json.carts.list[0].last, key: 'a:cust1', consent: 'none' });
   assert.strictEqual(r.json.customers.customers, 1);
   assert.ok('ltvProfit' in r.json.customers, 'Management sees the value in profit');
   assert.deepStrictEqual(r.json.customers.governorates, [{ id: 'cairo', share: 100, name: { en: 'Cairo', ar: 'القاهرة' } }]);
