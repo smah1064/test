@@ -28,8 +28,8 @@ window.AdminBooksPartners = (() => {
     const rows = [`<tr><td>${esc(t('bk.pa.startCapital', { d: k.longDay(start) }))}</td><td>${num(p.startCapital)}</td></tr>`];
     for (const m of p.moves) {
       rows.push(m.kind === 'drawings'
-        ? `<tr><td>${esc(t('bk.pa.drew'))} <small class="muted">(${esc(k.longDay(m.date))}${m.receiptNo ? ` · ${esc(k.boxNum(m.receiptNo))}` : ''})</small></td><td class="neg">${neg(k, m.amount)}</td></tr>`
-        : `<tr class="g"><td>${esc(t('bk.pa.added'))} <small class="muted">(${esc(k.longDay(m.date))}${m.receiptNo ? ` · ${esc(k.boxNum(m.receiptNo))}` : ''})</small></td><td>+ ${num(m.amount)}</td></tr>`);
+        ? `<tr><td>${esc(t('bk.pa.drew'))} <small class="muted">(${esc(k.longDay(m.date))}${m.receiptNo ? ` · ${esc(k.shownNo(m.receiptNo))}` : ''})</small></td><td class="neg">${neg(k, m.amount)}</td></tr>`
+        : `<tr class="g"><td>${esc(t('bk.pa.added'))} <small class="muted">(${esc(k.longDay(m.date))}${m.receiptNo ? ` · ${esc(k.shownNo(m.receiptNo))}` : ''})</small></td><td>+ ${num(m.amount)}</td></tr>`);
     }
     if (p.fromYears) rows.push(`<tr class="${p.fromYears >= 0 ? 'g' : ''}"><td>${esc(t('bk.pa.fromYears'))}</td><td class="${p.fromYears < 0 ? 'neg' : ''}">${p.fromYears < 0 ? neg(k, -p.fromYears) : `+ ${num(p.fromYears)}`}</td></tr>`);
     for (const m of p.months) {
@@ -51,15 +51,17 @@ window.AdminBooksPartners = (() => {
     const cards = `<p class="na-note warn bk-mgmt-note">${esc(t('bk.pa.mgmtOnly'))}</p><div class="ac-grid2">${d.partners.map((p) => partnerCard(k, p, d.startDate)).join('')}</div>
       <p class="muted small bk-pa-sum">${esc(t('bk.pa.sum', { v: k.money(Math.round(sum * 100) / 100) }))}</p>`;
     const head = ['name', 'bought', 'cost', 'life', 'monthly', 'spent', 'value'].map((c) => `<th class="${['cost', 'monthly', 'spent', 'value'].includes(c) ? 'n' : ''}">${esc(t(`bk.pa.col.${c}`))}</th>`).join('');
+    // (#193: on a phone each machine is a card: its name and value today first, the rest with their labels.)
+    const L = (c) => ` data-l="${esc(t(`bk.pa.col.${c}`))}"`;
     const rows = d.assets.map((a) => {
       const bought = a.opening ? t('bk.pa.inOpening') : k.monthName(a.date.slice(0, 7));
       const state = a.disposed ? `<span class="na-tag ${a.disposed.price ? 'green' : ''}">${esc(t(a.disposed.price ? 'bk.pa.sold' : 'bk.pa.thrown', { d: k.shortDay(a.disposed.date) }))}</span>` : a.done ? `<span class="na-tag">${esc(t('bk.pa.done'))}</span>` : '';
-      return `<tr class="${a.disposed ? 'void' : ''}"><td><button type="button" class="link-btn ac-link bk-pa-open" data-bk-asset="${esc(a.id)}"><b>${esc(a.name)}</b></button>${state}</td><td>${esc(bought)}</td><td class="n">${num(a.cost)}</td><td>${esc(life(k, a.lifeMonths))}</td><td class="n">${a.done || a.disposed ? '—' : num(a.monthly)}</td><td class="n">${neg(k, a.spent)}</td><td class="n"><b>${num(a.value)}</b></td></tr>`;
+      return `<tr class="${a.disposed ? 'void' : ''}"><td class="c-head"><button type="button" class="link-btn ac-link bk-pa-open" data-bk-asset="${esc(a.id)}"><b>${esc(a.name)}</b></button>${state}</td><td class="c-sm"${L('bought')}>${esc(bought)}</td><td class="n c-sm"${L('cost')}>${num(a.cost)}</td><td class="c-sm"${L('life')}>${esc(life(k, a.lifeMonths))}</td><td class="n c-sm"${L('monthly')}>${a.done || a.disposed ? '—' : num(a.monthly)}</td><td class="n c-sm"${L('spent')}>${neg(k, a.spent)}</td><td class="n c-amt"${L('value')}><b>${num(a.value)}</b></td></tr>`;
     }).join('');
     const tt = d.assetTotals;
-    const foot = `<tr><td>${esc(t('bk.pa.total'))}</td><td></td><td class="n">${num(tt.cost)}</td><td></td><td class="n">${k.money(tt.monthly)}</td><td class="n">${neg(k, tt.spent)}</td><td class="n">${k.money(tt.value)}</td></tr>`;
+    const foot = `<tr><td class="c-head"><b>${esc(t('bk.pa.total'))}</b></td><td></td><td class="n c-sm"${L('cost')}>${num(tt.cost)}</td><td></td><td class="n c-sm"${L('monthly')}>${k.money(tt.monthly)}</td><td class="n c-sm"${L('spent')}>${neg(k, tt.spent)}</td><td class="n c-amt"${L('value')}>${k.money(tt.value)}</td></tr>`;
     const machines = `<div class="na-card"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.pa.machines'))}<small>${esc(t('bk.pa.machinesSub'))}</small></h2><button class="btn btn-sm btn-dark" type="button" data-bk-asset-new>${esc(t('bk.pa.newAsset'))}</button></div>
-      ${d.assets.length ? `<div class="bk-scroll"><table class="fin-table bk-pa-tab"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>` : `<p class="muted">${esc(t('bk.pa.noAssets'))}</p>`}
+      ${d.assets.length ? `<div class="bk-scroll"><table class="fin-table bk-pa-tab bk-cards"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>` : `<p class="muted">${esc(t('bk.pa.noAssets'))}</p>`}
       <p class="na-note bk-pa-ex">${esc(t('bk.pa.example'))}</p></div>`;
     return `${cards}${machines}`;
   }
@@ -76,8 +78,10 @@ window.AdminBooksPartners = (() => {
         note: t(kind === 'drawings' ? 'bk.pa.drawNote' : 'bk.pa.capitalNote'),
         fields: [{ key: 'amount', label: t('bk.pr.amount'), inputmode: 'decimal', dir: 'ltr' }, { key: 'placeId', label: t(kind === 'drawings' ? 'bk.box.from' : 'bk.pa.into'), type: 'select', options: placeOpts(k, d) }, { key: 'date', label: t('bk.cq.on'), value: k.todayOf(), dir: 'ltr' }, { key: 'note', label: t('bk.pa.noteField') }],
         ok: t('bk.save'),
-        check: (x) => (!(k.amountOf(x.amount) > 0) ? t('bk.e.amount') : ''),
+        check: (x) => k.amountErr(x.amount),
       });
+      // (#187: a drawing that would take the place below zero is asked about first: «الخزنة فيها ١٥ ج.م. بس، متأكد؟».)
+      if (v && kind === 'drawings' && !(await k.placeOk(d.places, v.placeId, k.amountOf(v.amount)))) return true;
       if (v) await k.send('/api/admin/cash/moves', 'POST', { kind: kind === 'drawings' ? 'withdraw' : 'deposit', reason: kind, partnerId, placeId: v.placeId, amount: k.amountOf(v.amount), date: v.date, ...(v.note && v.note.trim() ? { note: v.note.trim() } : {}) }, t('bk.pa.moveSaved'));
       return true;
     }
@@ -92,11 +96,12 @@ window.AdminBooksPartners = (() => {
           { key: 'date', label: t('bk.pa.boughtOn'), value: k.todayOf(), dir: 'ltr' }, { key: 'from', label: t('bk.pa.from'), type: 'select', options: from },
         ],
         ok: t('bk.save'),
-        check: (x) => (!x.name ? t('bk.e.name') : !(k.amountOf(x.cost) > 0) ? t('bk.e.amount') : !(k.amountOf(x.years) > 0) ? t('bk.pa.e.life') : ''),
+        check: (x) => (!x.name ? t('bk.e.name') : k.amountErr(x.cost) ? k.amountErr(x.cost) : !(k.amountOf(x.years) > 0) ? t('bk.pa.e.life') : ''),
       });
       if (!v) return true;
       const yrs = k.amountOf(v.years);
       const [w, id] = String(v.from).split(':');
+      if (w === 'p' && !(await k.placeOk(d.places, id, k.amountOf(v.cost)))) return true;
       await k.send('/api/admin/books/assets', 'POST', { name: v.name, cost: k.amountOf(v.cost), lifeMonths: Math.round(yrs * 12), scrap: v.scrap ? k.amountOf(v.scrap) : 0, date: v.date, ...(w === 'p' ? { placeId: id } : { partyId: id }) }, t('bk.pa.assetSaved'));
       return true;
     }
@@ -111,7 +116,7 @@ window.AdminBooksPartners = (() => {
         note: t('bk.pa.goneNote', { v: k.money(a.value) }),
         fields: [{ key: 'what', label: t('bk.pa.what'), type: 'select', options: what }, { key: 'date', label: t('bk.cq.on'), value: k.todayOf(), dir: 'ltr' }, { key: 'price', label: t('bk.pa.price'), inputmode: 'decimal', dir: 'ltr' }, { key: 'placeId', label: t('bk.pa.into'), type: 'select', options: placeOpts(k, d) }],
         ok: t('bk.save'),
-        check: (x) => (x.what === 'sold' && !(k.amountOf(x.price) > 0) ? t('bk.e.amount') : ''),
+        check: (x) => (x.what === 'sold' ? k.amountErr(x.price) : ''),
       });
       if (!v) return true;
       if (v.what === 'back') await k.send(`/api/admin/books/assets/${encodeURIComponent(a.id)}`, 'DELETE', undefined, t('bk.pa.takenBack'));

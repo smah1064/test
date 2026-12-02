@@ -60,7 +60,7 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); };
 const books = async (page, view) => {
   await page.click(`#bk-parts [data-books-view="${view}"]`);
-  await page.waitForSelector(`#bk-root:not([hidden]) .bk-lead`);
+  await page.waitForSelector(`#bk-root:not([hidden]) .bk-leadbox`); // (#186: on a phone the lead itself waits behind «ⓘ»)
 };
 /** Nothing sideways, and every button and box in the books at least 44 px tall on a phone. */
 async function phoneChecks(page, where) {

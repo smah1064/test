@@ -183,7 +183,7 @@ test('a phone, in Arabic and English: the boxes and the receipts fit, buttons at
     assert.strictEqual(await page.locator('#bk-parts [data-books-more]').count(), 1);
     for (const v of ['boxes', 'receipts']) {
       await page.click(`#bk-parts [data-books-view="${v}"]`);
-      await page.waitForSelector('#bk-root .bk-lead');
+      await page.waitForSelector('#bk-root .bk-leadbox'); // (#186: on a phone the lead waits behind «ⓘ»)
       await page.waitForTimeout(400);
       await phoneChecks(page, '#bk-root', `${lang} ${v}`);
       await shot(page, `${v}-360-${lang}`);

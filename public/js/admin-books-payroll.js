@@ -43,6 +43,9 @@ window.AdminBooksPayroll = (() => {
     if (!d.lines.length) return `${tools}<div class="na-card"><p class="muted">${esc(t('bk.pr.none'))}</p><button class="btn btn-primary" type="button" data-bk-pemp>${esc(t('bk.pr.employee'))}</button></div>${notes(k)}`;
     const tiles = `<div class="na-nums">${k.tile(money(tt.gross), t('bk.pr.t.month', { month: k.monthName(d.month) }), esc(t('bk.pr.t.monthSub', { n: num(tt.people) })))}${k.tile(money(tt.advanceBack + tt.owedBack + tt.otherDeduct), t('bk.pr.t.taken'), esc(t('bk.pr.t.takenSub', { a: num(tt.advanceBack), d: num(tt.owedBack + tt.otherDeduct) })))}${k.tile(money(tt.paid), t('bk.pr.t.paid', { n: num(tt.paidFull) }), '', 'good')}${k.tile(money(tt.left), t('bk.pr.t.left', { n: num(tt.people - tt.paidFull) }), '', tt.left > 0 ? 'warn' : '')}</div>`;
     const box = (l, f, ph) => `<input type="text" inputmode="decimal" dir="ltr" class="bk-pin" data-bk-pt="${esc(l.employeeId)}|${f}" value="${esc(k.boxNum((P.typed[l.employeeId] || {})[f] ?? (l[f] || '')))}" placeholder="${esc(ph || '')}" aria-label="${esc(t(`bk.pr.col.${f}`))}">`;
+    // (#193: on a phone each person is a card: the name and the net first, the parts with their labels, «ادفع» and the
+    // payslip full width.)
+    const L = (c) => ` data-l="${esc(t(`bk.pr.col.${c}`))}"`;
     const rows = d.lines.map((l) => {
       const paid = l.paidAmount >= l.net - 0.004 && l.net > 0;
       const unitsLine = l.pay && l.pay.kind !== 'monthly' ? (draft ? `<span class="bk-units">${box(l, 'units', '0')} × ${num(l.pay.rate)}</span>` : `<small>${esc(t(l.pay.kind === 'daily' ? 'bk.pr.daysX' : 'bk.pr.piecesX', { n: num(l.units || 0), r: num(l.pay.rate) }))}</small>`) : '';
@@ -51,14 +54,14 @@ window.AdminBooksPayroll = (() => {
       const owed = l.owedBack ? `<span class="bad">− ${num(l.owedBack)}</span><small class="bad">${esc(t('bk.pr.owedWhy'))}</small>` : '';
       const pay = draft ? '<span class="muted">—</span>' : paid ? `<span class="na-tag green">${esc(t('bk.pr.paidOn', { d: k.shortDay((l.paid.slice(-1)[0] || {}).date) }))}</span><small>${esc(k.tr(((d.places.find((p) => p.id === (l.paid.slice(-1)[0] || {}).placeId)) || {}).name))}</small>` : `<button class="btn btn-sm btn-dark" type="button" data-bk-ppay="${esc(l.employeeId)}">${esc(t('bk.pr.pay'))}</button>${l.paidAmount ? `<small>${esc(t('bk.pr.paidPart', { v: num(l.paidAmount) }))}</small>` : ''}`;
       const slip = draft ? '' : l.login ? `<small>${esc(t('bk.pr.inAccount'))}</small><button class="btn btn-sm" type="button" data-bk-pslip="${esc(l.employeeId)}">${esc(t('bk.pr.waSmall'))}</button>` : `<button class="btn btn-sm bk-wa-btn" type="button" data-bk-pslip="${esc(l.employeeId)}">${esc(t('bk.pr.waSend'))}</button>`;
-      return `<tr class="${l.owedBack ? 'rej' : ''}"><td><b>${esc(l.name)}</b><small>${esc(l.job)}</small>${l.login ? '' : `<span class="na-tag amber">${esc(t('bk.pr.noLogin'))}</span>`}</td>
-        <td>${kindTag(k, l)}${unitsLine}</td><td class="n">${num(l.base)}</td><td class="n">${draft ? box(l, 'extra', '0') : l.extra ? `+ ${num(l.extra)}` : '—'}</td>
-        <td class="n">${l.advanceBack ? `− ${num(l.advanceBack)}` : '—'}${advNote}</td><td class="n">${owed}${ded || (owed ? '' : '—')}</td>
-        <td class="n"><b>${money(l.net)}</b></td><td>${pay}</td><td>${slip}</td></tr>`;
+      return `<tr class="${l.owedBack ? 'rej' : ''}"><td class="c-head"><b>${esc(l.name)}</b><small>${esc(l.job)}</small>${l.login ? '' : `<span class="na-tag amber">${esc(t('bk.pr.noLogin'))}</span>`}</td>
+        <td class="c-sm"${L('kind')}>${kindTag(k, l)}${unitsLine}</td><td class="n c-sm"${L('base')}>${num(l.base)}</td><td class="n c-sm"${L('extra')}>${draft ? box(l, 'extra', '0') : l.extra ? `+ ${num(l.extra)}` : '—'}</td>
+        <td class="n c-sm"${L('advanceBack')}>${l.advanceBack ? `− ${num(l.advanceBack)}` : '—'}${advNote}</td><td class="n c-sm"${L('deduct')}>${owed}${ded || (owed ? '' : '—')}</td>
+        <td class="n c-amt"${L('net')}><b>${money(l.net)}</b></td><td class="c-acts${draft ? ' none' : ''}">${pay}</td><td class="c-acts${slip ? '' : ' none'}">${slip}</td></tr>`;
     }).join('');
     const head = ['employee', 'kind', 'base', 'extra', 'advanceBack', 'deduct', 'net', 'pay', 'slip'].map((c) => `<th class="${['base', 'extra', 'advanceBack', 'deduct', 'net'].includes(c) ? 'n' : ''}">${esc(t(`bk.pr.col.${c}`))}</th>`).join('');
-    const foot = `<tr><td>${esc(t('bk.pr.total', { n: num(tt.people) }))}</td><td></td><td class="n">${num(tt.base)}</td><td class="n">+ ${num(tt.extra)}</td><td class="n">− ${num(tt.advanceBack)}</td><td class="n">− ${num(tt.owedBack + tt.otherDeduct)}</td><td class="n">${money(tt.net)}</td><td colspan="2">${draft ? `<button class="btn btn-primary" type="button" data-bk-papprove>${esc(t('bk.pr.approve'))}</button>` : tt.left > 0.004 ? `<button class="btn btn-primary" type="button" data-bk-ppayall>${esc(t('bk.pr.payAll', { n: num(tt.people - tt.paidFull), v: num(tt.left) }))}</button>` : `<span class="na-tag green">${esc(t('bk.pr.allPaid'))}</span>`}${!draft && tt.paid === 0 ? ` <button class="link-btn ac-link" type="button" data-bk-preopen>${esc(t('bk.pr.reopen'))}</button>` : ''}</td></tr>`;
-    const table = `<div class="na-card">${draft ? `<p class="na-note">${esc(t('bk.pr.draftNote'))}</p>` : ''}<div class="bk-scroll"><table class="fin-table bk-pr"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div></div>`;
+    const foot = `<tr><td class="c-head"><b>${esc(t('bk.pr.total', { n: num(tt.people) }))}</b></td><td></td><td class="n c-sm"${L('base')}>${num(tt.base)}</td><td class="n c-sm"${L('extra')}>+ ${num(tt.extra)}</td><td class="n c-sm"${L('advanceBack')}>− ${num(tt.advanceBack)}</td><td class="n c-sm"${L('deduct')}>− ${num(tt.owedBack + tt.otherDeduct)}</td><td class="n c-amt"${L('net')}>${money(tt.net)}</td><td colspan="2" class="c-acts">${draft && d.month > k.todayOf().slice(0, 7) ? `<small class="muted">${esc(t('bk.pr.futureNote'))}</small>` : draft ? `<button class="btn btn-primary" type="button" data-bk-papprove>${esc(t('bk.pr.approve'))}</button>` : tt.left > 0.004 ? `<button class="btn btn-primary" type="button" data-bk-ppayall>${esc(t('bk.pr.payAll', { n: num(tt.people - tt.paidFull), v: num(tt.left) }))}</button>` : `<span class="na-tag green">${esc(t('bk.pr.allPaid'))}</span>`}${!draft && tt.paid === 0 ? ` <button class="link-btn ac-link" type="button" data-bk-preopen>${esc(t('bk.pr.reopen'))}</button>` : ''}</td></tr>`;
+    const table = `<div class="na-card">${draft ? `<p class="na-note">${esc(t('bk.pr.draftNote'))}</p>` : ''}<div class="bk-scroll"><table class="fin-table bk-pr bk-cards"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div></div>`;
     return `${tools}${tiles}${table}<div class="ac-grid2">${advanceCard(k, d)}<div>${notes(k)}</div></div>`;
   }
   function notes(k) {
@@ -113,6 +116,7 @@ window.AdminBooksPayroll = (() => {
         fields: [{ key: 'placeId', label: t('bk.box.from'), type: 'select', options: d.places.map((p) => ({ value: p.id, label: k.tr(p.name) })), value: (l && l.payPlaceId) || P.adv.placeId }, { key: 'date', label: t('bk.cq.on'), value: k.todayOf(), dir: 'ltr' }],
         ok: t('bk.pr.pay'),
       });
+      if (v && !(await k.placeOk(d.places, v.placeId, l ? k.round2(l.net - l.paidAmount) : d.totals.left))) return true;
       if (v) await k.send(`/api/admin/books/payroll/${d.month}/pay`, 'POST', { ...(l ? { employeeId: l.employeeId } : { all: true }), placeId: v.placeId, date: v.date }, t('bk.pr.paid'));
       return true;
     }
@@ -137,7 +141,7 @@ window.AdminBooksPayroll = (() => {
           { key: 'payPlaceId', label: t('bk.pr.payFrom'), type: 'select', options: d.places.map((p) => ({ value: p.id, label: k.tr(p.name) })) },
         ],
         ok: t('bk.save'),
-        check: (x) => (!x.name ? t('bk.e.name') : !(k.amountOf(x.amount) > 0) ? t('bk.e.amount') : ''),
+        check: (x) => (!x.name ? t('bk.e.name') : k.amountErr(x.amount)),
       });
       if (!v) return true;
       const amount = k.amountOf(v.amount);
@@ -172,7 +176,9 @@ window.AdminBooksPayroll = (() => {
     const a = P.adv;
     const amount = k.amountOf(a.amount);
     if (!a.employeeId) return void k.H.toast(k.t('bk.pr.pickWho'), 'error');
-    if (!(amount > 0)) return void k.H.toast(k.t('bk.e.amount'), 'error');
+    if (!(amount > 0)) return void k.H.toast(k.amountErr(a.amount), 'error');
+    // (#187: an advance that would take the place below zero is asked about first.)
+    if (!(await k.placeOk((k.S.part || {}).places, a.placeId, amount))) return;
     const r = await k.send('/api/admin/books/advances', 'POST', { employeeId: a.employeeId, amount, placeId: a.placeId, date: k.todayOf(), plan: a.plan === 'months' ? { kind: 'months', months: Number(k.amountOf(a.months)) } : { kind: 'next' } }, k.t('bk.pr.advSaved'));
     if (r && r.id) { P.adv = { ...P.adv, employeeId: '', amount: '' }; k.render(); }
   });

@@ -50,6 +50,8 @@ async function startServer(options = {}) {
   return {
     base,
     dataDir,
+    // (The shop's store, for a test that needs a state the screens can no longer make, e.g. data from before a fix.)
+    store: shop.locals.store,
     async close() {
       if (mk) mk.marketing.close();
       if (server.closeAllConnections) server.closeAllConnections();

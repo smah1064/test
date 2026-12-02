@@ -71,6 +71,28 @@ window.AdminBooks = (() => {
     if (!Number.isFinite(n) || n < min || n > 1e8 || Math.abs(round2(n) - n) > 1e-9) return undefined;
     return round2(n);
   }
+  /** The most an amount may be (the server's own limit, src/finance.js MAX). */
+  const MAX_AMOUNT = 1e8;
+  /**
+   * What is wrong with an amount typed (#188): '' when it is one above 0, 'big' when it is a number over the most an
+   * amount may be (its own message, «المبلغ كبير أوي»), 'bad' otherwise (empty, zero, below zero, letters).
+   */
+  function amountProblem(v) {
+    if (amountOf(v) > 0) return '';
+    const A = (typeof window !== 'undefined' && window.POD_AMOUNT) || null;
+    const s = v === '' || v == null ? '' : A ? A.amountText(v) : String(v).trim().replace(/,/g, '');
+    const n = s === null || s === '' ? NaN : Number(s);
+    return Number.isFinite(n) && n > MAX_AMOUNT ? 'big' : 'bad';
+  }
+  /**
+   * Would taking `amount` out of a place leave it below zero (#187)? The place's balance in the books (sent with the
+   * places as `balance`; null before the books start: nothing to check).
+   */
+  function overdraw(places, placeId, amount) {
+    const p = (places || []).find((x) => x.id === placeId);
+    if (!p || typeof p.balance !== 'number' || !(amount > 0)) return null;
+    return amount > p.balance + 0.004 ? p : null;
+  }
   /**
    * The opening as typed on the screen: the lines it makes and its check against the worked-out ones (as the server
    * checks it: src/ledger.js openingCheck). form: { places: { id: v }, owed: [{ name, amount }], parties: { id: v },
@@ -128,7 +150,7 @@ window.AdminBooks = (() => {
     c = round2(c);
     return { debit: d, credit: c, diff: round2(d - c), balanced: !bad && d > 0 && Math.abs(d - c) < 0.005, bad };
   }
-  const helpers = { VIEWS, BUILT, viewsFor, phoneSplit, periodQuery, amountOf, openingSums, closableMonths, manualSums, REPORTS, PERIODS };
+  const helpers = { VIEWS, BUILT, viewsFor, phoneSplit, periodQuery, amountOf, amountProblem, overdraw, MAX_AMOUNT, openingSums, closableMonths, manualSums, REPORTS, PERIODS };
   if (typeof document === 'undefined') return { helpers };
 
   // ==================== The screen ====================
@@ -151,6 +173,8 @@ window.AdminBooks = (() => {
     return v < 0 ? (brackets ? `(${s})` : `−${s}`) : s;
   };
   const boxNum = (v) => (v === '' || v == null ? '' : ar() ? P().arabicDigits(String(v)) : String(v));
+  /** A receipt's number as people read it: «س-٠٠٢١٤» in Arabic, "IN-00214" / "OUT-00132" in English. */
+  const shownNo = (no) => (ar() ? boxNum(no) : String(no || '').replace(/^س-/, 'IN-').replace(/^ص-/, 'OUT-'));
   const can = (perm) => Boolean(H && H.can(perm));
   const owner = () => Boolean(H && H.access() && H.access().owner);
   const phone = () => window.matchMedia('(max-width: 600px)').matches;
@@ -158,6 +182,20 @@ window.AdminBooks = (() => {
   const shortDay = (d) => (isDay(d) ? new Date(`${d}T12:00:00Z`).toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '');
   const monthName = (ym) => (/^\d{4}-\d{2}$/.test(ym || '') ? new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
   const mgmtTag = () => `<span class="ac-mgmt">${esc(t('bk.mgmtOnly'))}</span>`;
+  /** An amount's problem as words for a form's check (#188): '' when it is fine. */
+  const amountErr = (v) => { const p = amountProblem(v); return p === 'big' ? t('bk.e.amountBig', { v: money(MAX_AMOUNT) }) : p ? t('bk.e.amount') : ''; };
+  /** Who recorded something: the name, or «الإدارة» / "Management" for the shared password (#185). */
+  const whoName = (n) => (n && typeof n === 'object' ? tr(n) : n === 'owner' ? t('bk.byMgmt') : n || '');
+  /**
+   * Before money leaves a place (#187): when it would take the place below zero, ask first, saying what it holds
+   * («الخزنة فيها ١٥ ج.م. بس، متأكد؟»). A confirm, not a refusal: a bank can be overdrawn for real. true: go on.
+   */
+  async function placeOk(places, placeId, amount) {
+    const p = overdraw(places, placeId, amount);
+    if (!p) return true;
+    const v = await H.ask({ title: t('bk.od.title'), note: t(p.balance < 0 ? 'bk.od.noteNeg' : 'bk.od.note', { place: tr(p.name), v: money(Math.abs(p.balance)), amount: money(amount), after: money(round2(p.balance - amount)) }), fields: [], ok: t('bk.od.ok'), danger: true });
+    return Boolean(v);
+  }
   const active = () => S.view !== null;
 
   // ---------- Parts in their own files (stage 2 on: js/admin-books-boxes.js, js/admin-books-receipts.js) ----------
@@ -215,6 +253,30 @@ window.AdminBooks = (() => {
     const pill = (v) => `<button type="button" role="tab" class="acc-part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-books-view="${v.id}">${esc(t(`bk.tab.${v.id}`))}${v.mgmt && !phone() ? ` ${mgmtTag()}` : ''}</button>`;
     box.innerHTML = split.shown.map((id) => pill(VIEWS.find((v) => v.id === id))).join('')
       + (split.more.length ? `<button type="button" class="acc-part bk-more" data-books-more aria-haspopup="dialog">${esc(t('bk.more'))} <span aria-hidden="true">▾</span></button>` : '');
+    foldRow1();
+  }
+  /**
+   * #186 (Management approved the picture, 2 Dec): on a phone, while a books tab is open, row 1 «البيع والمصاريف» folds
+   * into one line that opens on a tap (aria-expanded); choosing a row-1 tab opens it as before. The classes are set
+   * at any width; css/admin-books.css folds only at 600 px or less, so a computer and a tablet are unchanged.
+   */
+  function foldRow1() {
+    const parts = $('acc-parts');
+    const row = parts && parts.closest('.ac-prow');
+    if (!row) return;
+    let btn = row.querySelector('.bk-fold1');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bk-fold1';
+      btn.setAttribute('data-bk-fold', '');
+      btn.setAttribute('aria-controls', 'acc-parts');
+      row.insertBefore(btn, row.firstChild);
+    }
+    btn.innerHTML = `<b>${esc(t('bk.row1'))}</b><span><span class="bk-fold-sub">${esc(t('bk.fold.row1Sub'))}</span> <span aria-hidden="true">${S.row1Open ? '▴' : '▾'}</span></span>`;
+    btn.setAttribute('aria-expanded', String(Boolean(S.row1Open)));
+    row.classList.toggle('bk-folded', active());
+    row.classList.toggle('bk-unfolded', active() && Boolean(S.row1Open));
   }
   function render() {
     renderRow();
@@ -225,7 +287,8 @@ window.AdminBooks = (() => {
     if (window.AdminAccounts && AdminAccounts.frame) AdminAccounts.frame();
     if (!active()) { root.innerHTML = ''; return; }
     const body = PARTS[S.view] ? (S.partView === S.view ? PARTS[S.view].html(kit) : '') : S.view === 'home' ? homeHtml() : S.view === 'reports' ? reportsHtml() : S.view === 'setup' ? setupHtml() : '';
-    root.innerHTML = `<p class="fin-lead bk-lead">${esc(t(`bk.lead.${S.view}`))}</p>${body}`;
+    // (#186: on a phone the lead waits behind «ⓘ» next to the open tab's name; on a computer it shows as before.)
+    root.innerHTML = `<div class="bk-leadbox${S.leadOpen ? ' open' : ''}"><p class="bk-tabname"><b>${esc(t(`bk.tab.${S.view}`))}</b><button type="button" class="bk-info" data-bk-info aria-controls="bk-lead" aria-expanded="${Boolean(S.leadOpen)}" aria-label="${esc(t('bk.info'))}">ⓘ</button></p><p class="fin-lead bk-lead" id="bk-lead">${esc(t(`bk.lead.${S.view}`))}</p></div>${body}`;
     if (S.view === 'setup') liveOpening();
     if (PARTS[S.view] && PARTS[S.view].after && S.partView === S.view) PARTS[S.view].after(root, kit);
     loadPhotos(root);
@@ -255,13 +318,16 @@ window.AdminBooks = (() => {
       ${third}
       ${h.cheques && (h.cheques.countIn || h.cheques.countOut) ? tile(t('bk.home.chequesN', { n: num(h.cheques.n) }), t('bk.home.chequesDue'), esc(t('bk.home.chequesSub', { i: num(h.cheques.in), o: num(h.cheques.out) })), h.cheques.n ? 'warn' : '') : ''}
     </div>`;
-    const places = m.places.map((p) => tile(money(p.balance), tr(p.name), '')).join('') + m.boxes.map((b) => `<div class="na-num box${b.almostOut ? ' warn' : ''}"><span class="na-tag blue">${esc(t('bk.home.box'))}</span>${b.almostOut ? ` <span class="na-tag amber">${esc(t('bk.box.almostOut'))}</span>` : ''}<b>${money(b.balance)}</b><span>${esc(b.name || '')}</span>${b.waitingN ? `<small>${esc(t('bk.home.boxWaiting', { v: num(b.waiting), n: num(b.waitingN) }))}</small>` : ''}</div>`).join('');
+    // (#187: a place below zero in red, with what it means.)
+    const places = m.places.map((p) => (p.balance < -0.004 ? tile(money(p.balance), tr(p.name), esc(t('bk.home.negSub')), 'bad bk-neg') : tile(money(p.balance), tr(p.name), ''))).join('') + m.boxes.map((b) => `<div class="na-num box${b.almostOut ? ' warn' : ''}"><span class="na-tag blue">${esc(t('bk.home.box'))}</span>${b.almostOut ? ` <span class="na-tag amber">${esc(t('bk.box.almostOut'))}</span>` : ''}<b>${money(b.balance)}</b><span>${esc(b.name || '')}</span>${b.waitingN ? `<small>${esc(t('bk.home.boxWaiting', { v: num(b.waiting), n: num(b.waitingN) }))}</small>` : ''}</div>`).join('');
     const where = `<div class="na-card"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.home.where'))}</h2><span class="muted small">${esc(t('bk.home.whereSub'))}</span></div>
       <div class="na-nums ac-places">${places}<div class="na-num bk-total"><b>${money(m.total)}</b><span>${esc(t('bk.home.total'))}</span>${m.boxes.length ? `<small>${esc(t('bk.home.boxesTotal', { v: money(m.boxesTotal) }))}</small>` : ''}</div></div></div>`;
-    const rows = (h.waiting || []).map((w) => (w.kind === 'boxRequest'
+    const rows = (h.waiting || []).map((w) => (w.kind === 'negative'
+      ? `<div class="na-row bk-negrow" data-bk-neg="${esc(w.placeId)}"><span class="ac-ico red" aria-hidden="true">⚠</span><div><b>${esc(t('bk.wait.negative', { place: tr(w.name), v: money(w.balance) }))}</b><small>${esc(t(w.placeKind === 'bank' ? 'bk.wait.negativeBank' : 'bk.wait.negativeSub'))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-go='${esc(JSON.stringify({ tab: 'accounts', books: 'reports', account: w.code }))}'>${esc(t('bk.wait.negativeGo'))}</button></div></div>`
+      : w.kind === 'boxRequest'
       ? `<div class="na-row" data-bk-wait="${esc(w.id)}"><span class="ac-ico amber" aria-hidden="true">✋</span><div><b>${esc(t('bk.wait.request', { name: w.name, v: money(w.amount) }))}</b><small>${esc(t('bk.wait.requestSub', { text: w.text, limit: num(w.limit), left: num(w.left) }))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-box-go="${esc(w.boxId)}">${esc(t('bk.wait.decide'))}</button></div></div>`
       : w.kind === 'boxReview'
-      ? `<div class="na-row"><span class="ac-ico amber" aria-hidden="true">🧾</span><div><b>${esc(t('bk.wait.review', { n: num(w.n), v: money(w.amount) }))}</b><small>${esc(w.per.map((x) => `${x.name} ${num(x.n)}`).join(ar() ? '، ' : ' · '))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-box-go="${esc((w.per[0] || {}).boxId || '')}">${esc(t('bk.wait.reviewGo'))}</button></div></div>`
+      ? `<div class="na-row"><span class="ac-ico amber" aria-hidden="true">🧾</span><div><b>${esc(t('bk.wait.review', { n: num(w.n), v: money(w.amount) }))}</b><small>${esc(w.per.map((x) => `${x.name} ${num(x.n)}${x.closed ? ` (${t('bk.box.closedTag')})` : ''}`).join(ar() ? '، ' : ' · '))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-box-go="${esc((w.per[0] || {}).boxId || '')}">${esc(t('bk.wait.reviewGo'))}</button></div></div>`
       : w.kind === 'payroll'
       ? `<div class="na-row"><span class="ac-ico" aria-hidden="true">👥</span><div><b>${esc(w.status === 'approved' ? t('bk.wait.payrollPay', { month: monthName(w.month), n: num(w.paidFull), of: num(w.people) }) : t('bk.wait.payrollApprove', { month: monthName(w.month), n: num(w.people) }))}</b><small>${esc(w.status === 'approved' ? t('bk.wait.payrollLeft', { v: money(w.left) }) : t('bk.wait.payrollMgmt'))}</small></div><div class="na-acts"><button class="btn btn-sm" type="button" data-books-go="payroll">${esc(t(w.status === 'approved' ? 'bk.pr.pay' : 'bk.wait.open'))}</button></div></div>`
       : w.kind === 'cheque'
@@ -353,7 +419,8 @@ window.AdminBooks = (() => {
     const kindWord = (s) => (s && s.kind ? t(`bk.src.${s.kind}`) : '');
     const rows = g.lines.map((l) => {
       const src = l.src || {};
-      const label = [kindWord(src), src.label].filter(Boolean).join(' ');
+      // (#189: a receipt's number as people read it: «ص-٠٠٠٠٢» / "OUT-00002"; one that rides with an order's line after it.)
+      const label = [kindWord(src), /^[سص]-\d+$/.test(src.label || '') ? shownNo(src.label) : src.label, src.receiptNo && src.label !== src.receiptNo ? `· ${shownNo(src.receiptNo)}` : ''].filter(Boolean).join(' ');
       const open = src.go ? `<button type="button" class="ac-link bk-src" data-bk-go='${esc(JSON.stringify(src.go))}'>${esc(label || t('bk.src.open'))}</button>` : esc(label);
       const flag = l.flag ? ` <span class="na-tag amber">${esc(t(`bk.flag.${l.flag}`))}</span>` : '';
       return `<tr><td>${esc(shortDay(l.date))} · <bdi dir="auto">${esc(tr(l.memo))}</bdi>${l.party || l.name ? ` <small class="muted">${esc(l.name || '')}</small>` : ''}${flag}</td><td>${open}</td><td class="n">${l.debit ? num(l.debit) : `(${num(l.credit)})`}</td><td class="n muted">${num(l.balance)}</td></tr>`;
@@ -389,10 +456,11 @@ window.AdminBooks = (() => {
     const ms = f.machines || [];
     const tot = ms.reduce((n, m) => ({ cost: n.cost + (amountOf(m.cost || '') || 0), spent: n.spent + (amountOf(m.spent || '') || 0) }), { cost: 0, spent: 0 });
     const inp = (i, k, v, label, extra = '') => `<input type="text" ${k === 'name' ? 'dir="auto" maxlength="80"' : 'inputmode="decimal" dir="ltr"'} data-bk-mach="${i}|${k}" value="${esc(k === 'name' ? v : boxNum(v))}" aria-label="${esc(label)}"${extra}>`;
-    const rows = ms.map((m, i) => `<tr><td>${inp(i, 'name', m.name, t('bk.pa.col.name'))}</td><td class="n">${inp(i, 'cost', m.cost, t('bk.pa.col.cost'))}</td><td>${inp(i, 'years', m.years, t('bk.pa.lifeYears'))}</td><td class="n">${inp(i, 'spent', m.spent, t('bk.op.machSpent'))}</td><td class="n" data-bk-mach-val="${i}">${num(machVal(m))}</td></tr>`).join('');
+    const L = (key) => ` data-l="${esc(t(key))}"`;
+    const rows = ms.map((m, i) => `<tr><td class="c-full"${L('bk.pa.col.name')}>${inp(i, 'name', m.name, t('bk.pa.col.name'))}</td><td class="n c-half"${L('bk.pa.col.cost')}>${inp(i, 'cost', m.cost, t('bk.pa.col.cost'))}</td><td class="c-half"${L('bk.pa.lifeYears')}>${inp(i, 'years', m.years, t('bk.pa.lifeYears'))}</td><td class="n c-half"${L('bk.op.machSpent')}>${inp(i, 'spent', m.spent, t('bk.op.machSpent'))}</td><td class="n c-half"${L('bk.op.machValue')} data-bk-mach-val="${i}">${num(machVal(m))}</td></tr>`).join('');
     return `<div class="ac-sec"><h3>${esc(t('bk.pa.machines'))} <small>${esc(t('bk.op.machSub'))}</small></h3>
-      <div class="bk-scroll"><table class="entry bk-mach"><thead><tr><th>${esc(t('bk.pa.col.name'))}</th><th class="n">${esc(t('bk.pa.col.cost'))}</th><th>${esc(t('bk.pa.lifeYears'))}</th><th class="n">${esc(t('bk.op.machSpent'))}</th><th class="n">${esc(t('bk.op.machValue'))}</th></tr></thead>
-      <tbody>${rows}<tr><td><button class="link-btn ac-link" type="button" data-bk-mach-add>${esc(t('bk.op.machAdd'))}</button></td><td class="n"><b id="bk-mach-cost">${num(round2(tot.cost))}</b></td><td></td><td class="n"><b id="bk-mach-spent">${tot.spent ? `(${num(round2(tot.spent))})` : '—'}</b></td><td class="n"><b id="bk-mach-value">${num(round2(tot.cost - tot.spent))}</b></td></tr></tbody></table></div></div>`;
+      <div class="bk-scroll"><table class="entry bk-mach bk-cards"><thead><tr><th>${esc(t('bk.pa.col.name'))}</th><th class="n">${esc(t('bk.pa.col.cost'))}</th><th>${esc(t('bk.pa.lifeYears'))}</th><th class="n">${esc(t('bk.op.machSpent'))}</th><th class="n">${esc(t('bk.op.machValue'))}</th></tr></thead>
+      <tbody>${rows}<tr><td class="c-full"><button class="link-btn ac-link" type="button" data-bk-mach-add>${esc(t('bk.op.machAdd'))}</button></td><td class="n c-half"${L('bk.pa.col.cost')}><b id="bk-mach-cost">${num(round2(tot.cost))}</b></td><td></td><td class="n c-half"${L('bk.op.machSpent')}><b id="bk-mach-spent">${tot.spent ? `(${num(round2(tot.spent))})` : '—'}</b></td><td class="n c-half"${L('bk.op.machValue')}><b id="bk-mach-value">${num(round2(tot.cost - tot.spent))}</b></td></tr></tbody></table></div></div>`;
   }
   /** Stage 5: «قفل السنة» (D-53): a year that ended, its months closed, the year before it closed. */
   function yearCloseHtml(s) {
@@ -431,7 +499,7 @@ window.AdminBooks = (() => {
     const partiesShown = s.parties.filter((p) => f.parties[p.id] !== '' || S.showAllParties);
     const opening = `<div class="na-card bk-opening"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.op.title'))}<small>${esc(t('bk.op.sub'))}</small></h2>
         <label class="ac-f bk-startday"><span>${esc(t('bk.op.startDay'))}</span><input type="date" id="bk-start" value="${esc(f.startDate)}"></label></div>
-      ${s.startDate ? `<p class="na-note">${esc(t(s.opening.byName ? 'bk.op.saved' : 'bk.op.savedNoName', { d: longDay(s.startDate), who: s.opening.byName || '' }))}</p>` : ''}
+      ${s.startDate ? `<p class="na-note">${esc(t(s.opening.byName ? 'bk.op.saved' : 'bk.op.savedNoName', { d: longDay(s.startDate), who: whoName(s.opening.byName) }))}</p>` : ''}
       <div class="ac-sec bk-first"><h3>${esc(t('bk.op.money'))} <small>${esc(t('bk.op.moneySub'))}</small></h3>
         <div class="ac-fgrid">${s.places.map((p) => amountBox(`place-${p.id}`, f.places[p.id], tr(p.name))).join('')}${(s.boxes || []).map((b) => amountBox(`box-${b.id}`, f.boxes[b.id], t('bk.op.box', { name: b.name }))).join('')}</div></div>
       ${machinesHtml(f)}
@@ -469,11 +537,11 @@ window.AdminBooks = (() => {
     const m = S.manual || (S.manual = { date: s.today, memo: '', lines: [{ account: '', debit: '', credit: '' }, { account: '', debit: '', credit: '' }] });
     const opts = (sel) => `<option value="">${esc(t('bk.man.pick'))}</option>${s.accounts.filter((a) => !a.archived).map((a) => `<option value="${esc(a.code)}"${a.code === sel ? ' selected' : ''}>${esc(boxNum(a.code))} · ${esc(tr(a.name))}</option>`).join('')}`;
     const sums = manualSums(m.lines);
-    const list = (s.manual || []).map((x) => `<tr><td>${esc(shortDay(x.date))}</td><td><bdi dir="auto">${esc(x.memo)}</bdi><br><small class="muted">${esc(x.byName || '')}</small></td><td class="n">${num(x.lines.reduce((n, l) => n + (l.debit || 0), 0))}</td><td class="n"><button class="btn btn-sm" type="button" data-bk-man-void="${esc(x.id)}">${esc(t('bk.man.void'))}</button></td></tr>`).join('');
+    const list = (s.manual || []).map((x) => `<tr><td>${esc(shortDay(x.date))}</td><td><bdi dir="auto">${esc(x.memo)}</bdi><br><small class="muted">${esc(whoName(x.byName))}</small></td><td class="n">${num(x.lines.reduce((n, l) => n + (l.debit || 0), 0))}</td><td class="n"><button class="btn btn-sm" type="button" data-bk-man-void="${esc(x.id)}">${esc(t('bk.man.void'))}</button></td></tr>`).join('');
     return `<div class="na-card bk-manual"><h2 class="na-h2">${esc(t('bk.man.title'))} ${mgmtTag()}<small>${esc(t('bk.man.sub'))}</small></h2>
       <div class="ac-fgrid two"><label class="ac-f"><span>${esc(t('bk.man.date'))}</span><input type="date" id="bk-man-date" value="${esc(m.date)}"></label><label class="ac-f"><span>${esc(t('bk.man.memo'))}</span><input type="text" dir="auto" maxlength="200" id="bk-man-memo" value="${esc(m.memo)}"></label></div>
-      <div class="bk-scroll"><table class="entry bk-man-lines"><thead><tr><th>${esc(t('bk.tb.account'))}</th><th class="n">${esc(t('bk.tb.debit'))}</th><th class="n">${esc(t('bk.tb.credit'))}</th></tr></thead><tbody>
-      ${m.lines.map((l, i) => `<tr><td><select data-bk-man-acc="${i}" aria-label="${esc(t('bk.tb.account'))}">${opts(l.account)}</select></td><td class="n"><input type="text" inputmode="decimal" dir="ltr" data-bk-man-d="${i}" value="${esc(boxNum(l.debit))}" aria-label="${esc(t('bk.tb.debit'))}"></td><td class="n"><input type="text" inputmode="decimal" dir="ltr" data-bk-man-c="${i}" value="${esc(boxNum(l.credit))}" aria-label="${esc(t('bk.tb.credit'))}"></td></tr>`).join('')}
+      <div class="bk-scroll"><table class="entry bk-man-lines bk-cards"><thead><tr><th>${esc(t('bk.tb.account'))}</th><th class="n">${esc(t('bk.tb.debit'))}</th><th class="n">${esc(t('bk.tb.credit'))}</th></tr></thead><tbody>
+      ${m.lines.map((l, i) => `<tr><td class="c-full"><select data-bk-man-acc="${i}" aria-label="${esc(t('bk.tb.account'))}">${opts(l.account)}</select></td><td class="n c-half" data-l="${esc(t('bk.tb.debit'))}"><input type="text" inputmode="decimal" dir="ltr" data-bk-man-d="${i}" value="${esc(boxNum(l.debit))}" aria-label="${esc(t('bk.tb.debit'))}"></td><td class="n c-half" data-l="${esc(t('bk.tb.credit'))}"><input type="text" inputmode="decimal" dir="ltr" data-bk-man-c="${i}" value="${esc(boxNum(l.credit))}" aria-label="${esc(t('bk.tb.credit'))}"></td></tr>`).join('')}
       </tbody></table></div>
       <div class="ac-acts"><button class="link-btn ac-link" type="button" data-bk-man-add>${esc(t('bk.man.addLine'))}</button><span class="muted small" id="bk-man-sum">${esc(sums.balanced ? t('bk.man.balanced', { v: num(sums.debit) }) : t('bk.man.diff', { v: num(sums.diff) }))}</span><button class="btn btn-primary" type="button" data-bk-man-save>${esc(t('bk.man.save'))}</button></div>
       ${list ? `<div class="ac-sec"><h3>${esc(t('bk.man.list'))}</h3><table class="entry"><tbody>${list}</tbody></table></div>` : ''}</div>`;
@@ -551,9 +619,10 @@ window.AdminBooks = (() => {
         { key: 'placeId', label: t('bk.conf.place'), type: 'select', options: [...places, { value: '', label: t('bk.conf.notPaid') }], value: w.placeId || '' },
       ],
       ok: t('bk.wait.confirm'),
-      check: (x) => (amountOf(x.amount) === undefined || !(amountOf(x.amount) > 0) ? t('bk.e.amount') : ''),
+      check: (x) => amountErr(x.amount),
     });
     if (!v) return;
+    if (v.placeId && !(await placeOk(S.home.money.places, v.placeId, amountOf(v.amount)))) return;
     await send(`/api/admin/books/monthly/${encodeURIComponent(id)}/confirm`, 'POST', { amount: amountOf(v.amount), placeId: v.placeId || null }, t('bk.conf.done'));
   }
   async function editCategory(id) {
@@ -593,7 +662,7 @@ window.AdminBooks = (() => {
       ok: t('bk.save'),
       check: (x) => {
         if (x.stop) return '';
-        if (!(amountOf(x.amount) > 0)) return t('bk.e.amount');
+        if (amountErr(x.amount)) return amountErr(x.amount);
         const d = Number(amountOf(x.day));
         return Number.isInteger(d) && d >= 1 && d <= 28 ? '' : t('bk.e.day');
       },
@@ -700,7 +769,8 @@ window.AdminBooks = (() => {
   /** A books tab chosen (from the row, a card, Today): row 1 steps aside. */
   async function open(view) {
     if (window.AdminAccounts && AdminAccounts.mayLeave && S.view === null && !(await AdminAccounts.mayLeave())) return;
-    if (S.view !== view) S.account = null;
+    if (S.view !== view) { S.account = null; S.leadOpen = false; }
+    S.row1Open = false;
     S.view = view;
     S.drawn = '';
     render();
@@ -710,6 +780,7 @@ window.AdminBooks = (() => {
   function leave() {
     if (!active()) return;
     S.view = null;
+    S.row1Open = false;
     S.drawn = '';
     render();
   }
@@ -723,8 +794,16 @@ window.AdminBooks = (() => {
       const v = e.target.closest('[data-books-view]');
       if (v && v.closest('#bk-parts')) return void open(v.dataset.booksView);
       if (e.target.closest('[data-books-more]')) return void moreSheet();
+      if (e.target.closest('[data-bk-fold]')) { S.row1Open = !S.row1Open; return void foldRow1(); }
       const root = e.target.closest('#bk-root');
       if (!root) return;
+      const info = e.target.closest('[data-bk-info]');
+      if (info) {
+        S.leadOpen = !S.leadOpen;
+        info.setAttribute('aria-expanded', String(S.leadOpen));
+        info.closest('.bk-leadbox').classList.toggle('open', S.leadOpen);
+        return;
+      }
       const go = e.target.closest('[data-books-go]');
       if (go) return void open(go.dataset.booksGo);
       const cg = e.target.closest('[data-bk-cheque-go]');
@@ -751,7 +830,14 @@ window.AdminBooks = (() => {
         let g = null;
         try { g = JSON.parse(src.dataset.bkGo); } catch (err) { g = null; }
         if (!g) return;
-        if (g.tab === 'accounts' && g.books) return void open(g.books);
+        if (g.tab === 'accounts' && g.books) {
+          // (The record itself opens: a receipt by its number, a box, a cheque. #189)
+          if (g.books === 'receipts' && g.no) S.receiptNo = g.no;
+          if (g.books === 'boxes' && g.id) S.boxId = g.id;
+          if (g.books === 'cheques' && g.id) S.chequeId = g.id;
+          if (g.books === 'reports' && g.account) { S.report = 'ledger'; S.period = 'month'; S.account = g.account; S.view = 'reports'; S.drawn = ''; render(); return void refresh(); }
+          return void open(g.books);
+        }
         if (g.tab === 'accounts' && g.view && window.AdminAccounts) { leave(); return void AdminAccounts.open(g.view); }
         return void H.go(g);
       }
@@ -859,10 +945,10 @@ window.AdminBooks = (() => {
   /** What a part in its own file may use (see PARTS). */
   kit = {
     get H() { return H; }, S, t, esc, tr, money, num, boxNum, longDay, shortDay, monthName, can, owner, phone, ar, send, render, refresh: () => refresh(), open, mgmtTag,
-    amountOf, chip, periodQuery, todayOf, isDay, round2, tile, photoTag, loadPhotos, uploadPhoto, notStarted,
+    amountOf, chip, periodQuery, todayOf, isDay, round2, tile, photoTag, loadPhotos, uploadPhoto, notStarted, amountErr, whoName, placeOk, shownNo,
   };
   function reset() {
-    Object.assign(S, { view: null, period: 'month', from: '', to: '', report: 'income', home: null, rep: null, lines: null, account: null, setup: null, form: null, manual: null, drawn: '', busy: false, showAllParties: false, part: null, partView: null, boxId: null, restartWord: '', restartDate: '' });
+    Object.assign(S, { row1Open: false, leadOpen: false, view: null, period: 'month', from: '', to: '', report: 'income', home: null, rep: null, lines: null, account: null, setup: null, form: null, manual: null, drawn: '', busy: false, showAllParties: false, part: null, partView: null, boxId: null, restartWord: '', restartDate: '' });
     for (const p of Object.values(PARTS)) if (p.reset) p.reset();
     if ($('bk-root')) { $('bk-root').innerHTML = ''; $('bk-root').hidden = true; }
     if ($('bk-parts')) $('bk-parts').innerHTML = '';
