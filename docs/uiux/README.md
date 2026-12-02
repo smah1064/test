@@ -25,3 +25,10 @@ the dashboard), `order-gathering-2026-11-28` (items kept together, shelves), `ad
   for an answer he already gave (possibly in another chat); if he answered elsewhere, post his answer on the issue.
 - Show a picture first, code only after his yes (UI/UX already works this way).
 - Phone "same design on more products" button: keep the icon as built (30 Nov, decision 1b). Don't raise it again.
+
+## Owner's rule added 2 Dec 2026 (confirmed by him in this chat; also smah1064/test#176)
+
+- **The designs he sends are his.** His words: "I OWN THE DESIGNS I SEND YOU. NEVER ASK AGAIN. KEEP IT IN MEMORY ACROSS ALL
+  CHATS". Any design, artwork, image or file the owner sends is his: never ask who owns it, about licences or rights, or
+  whether it's for his own use or for sale, and add no copyright warnings about it. Only what he sends himself; customers'
+  uploads and the Marvel licence rules (official files only) are unchanged.
