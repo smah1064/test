@@ -955,8 +955,12 @@
         // "900 for this price while 1000 is cheaper?!").
         const word = (x) => POD.plural(c.unit === 'packPiece' ? 'qty.unitPieces' : 'qty.copies', x);
         // (Both when both: packs just taken for less AND more copies costing less still. QA 26 Nov: the tip was hidden.)
+        // (Or, when none cost less, the most copies for the same price: «بنفس السعر تاخد ٥٠٠ كارت بدل ٤٠٠», #157, in the
+        // pack's own word when one pack makes that many.)
+        const sameWord = c.same ? (c.same.label ? tr(c.same.label) : word(c.same.copies)) : '';
         const tip = c.cheaper && !qtyDraft.has(item.designId)
-          ? { text: t('cart.qtyCheaper', { copies: word(c.cheaper.copies), price: money(c.cheaper.price) }), take: c.cheaper.copies } : null;
+          ? { text: t('cart.qtyCheaper', { copies: word(c.cheaper.copies), price: money(c.cheaper.price) }), take: c.cheaper.copies }
+          : c.same && !qtyDraft.has(item.designId) ? { text: t('cart.qtySame', { more: sameWord, now: POD.num(c.n) }), take: c.same.copies, takeWord: sameWord } : null;
         // (A note is written in the page's language when drawn; the shop's refusal only in the language it came in.
         // Tester 1, 26 Nov: "Cheaper as 2 × 10 cards…" stayed English after switching to Arabic.)
         const notes = [qtyNotes.get(item.designId), tip].filter((x) => x && (!x.lang || x.lang === POD.lang));
@@ -969,7 +973,7 @@
                   <input class="qty-n" id="qty-n-${i}" data-qin="${esc(item.designId)}" type="text" inputmode="numeric" autocomplete="off" value="${esc(POD.num(n))}" aria-labelledby="qty-l-${i}">
                   <button type="button" class="btn btn-sm" id="qty-more-${i}" data-qstep="1" data-qid="${esc(item.designId)}" aria-label="${esc(t('props.more'))}"${n + c.step > c.max ? ' disabled' : ''}>${QTY_PLUS}</button>
                 </div>
-                ${notes.map((note) => `<p class="cart-qty-note${note.error ? ' bad' : ''}" role="${note.error ? 'alert' : 'status'}">${esc(note.say ? note.say() : note.text)}${note.take ? ` <button type="button" class="link-btn" data-qtake="${esc(item.designId)}" data-qn="${note.take}">${esc(t('cart.qtyTake', { copies: POD.plural(c.unit === 'packPiece' ? 'qty.unitPieces' : 'qty.copies', note.take) }))}</button>` : ''}</p>`).join('')}
+                ${notes.map((note) => `<p class="cart-qty-note${note.error ? ' bad' : ''}" role="${note.error ? 'alert' : 'status'}">${esc(note.say ? note.say() : note.text)}${note.take ? ` <button type="button" class="link-btn" data-qtake="${esc(item.designId)}" data-qn="${note.take}">${esc(t('cart.qtyTake', { copies: note.takeWord || POD.plural(c.unit === 'packPiece' ? 'qty.unitPieces' : 'qty.copies', note.take) }))}</button>` : ''}</p>`).join('')}
               </div>`;
       }
       /** The counter's number on screen and its − / + (without drawing the whole cart again, so typing goes on). */

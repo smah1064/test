@@ -6442,6 +6442,72 @@
       }
     }
   }
+  /**
+   * More copies for the same price (Management approved 2 Dec 2026, #157): 400 cards cost what 500 do (the shop never
+   * charges more than the cheapest packs that make at least as many), so say so with a one-tap change. One colour and
+   * kind of pack; the most copies, up to the biggest pack more, that cost no more than now. null: nothing to say.
+   */
+  function sameMore() {
+    const p = st.product;
+    if (!packs() || (p.merge && st.mergeList) || p.kind === 'book') return null;
+    const lines = qtyLines();
+    const groups = lines.length ? packGroups(lines) : null;
+    if (!groups || groups.length !== 1) return null;
+    const g = groups[0];
+    const fam = p.sizes.filter((z) => counted(z) && z.family === g.family && sizeOk(p, g.color, z) && !z.off && !z.soldOut);
+    if (!fam.length) return null;
+    const copies = copiesIn(g.lines);
+    const now = cappedTotal(lines);
+    const step = Math.min(...fam.map((z) => z.copies));
+    const biggest = Math.max(...fam.map((z) => z.copies));
+    // The packs that make c copies, at their price (sizes mixed, or one size n times).
+    const picksFor = (c) => {
+      if (mix().sizes) {
+        const m = cheapestPacks(c, fam);
+        return m ? { picks: [...m], cost: [...m].reduce((a, [id, n]) => a + unitPrice(id) * n, 0) } : null;
+      }
+      let best = null;
+      for (const z of fam) {
+        const n = c / z.copies;
+        if (Number.isInteger(n) && n >= 1 && n <= 1000 && (!best || unitPrice(z.id) * n < best.cost)) best = { picks: [[z.id, n]], cost: unitPrice(z.id) * n };
+      }
+      return best;
+    };
+    let found = null;
+    for (let k = 1, c = copies + step; k <= 40 && c <= 10000 && c <= copies + biggest; k++, c += step) {
+      const b = picksFor(c);
+      if (!b) continue;
+      if (b.cost < now - 0.5) return null; // cheaper: the shop's other tip says that
+      if (b.cost <= now + 0.5) found = { color: g.color, copies: c, from: copies, picks: b.picks, pack: fam.find((z) => z.copies === c) || null };
+    }
+    return found;
+  }
+  /** The tip line under the quantity box (#157), or nothing. */
+  function sameMoreHtml() {
+    const m = sameMore();
+    if (!m) return '';
+    // (In the product's own word when one pack makes that many: «٥٠٠ كارت», not «٥٠٠ نسخة».)
+    const more = m.pack ? tr(m.pack.label) : POD.plural(packWordHere(), m.copies);
+    return `<p class="small qty-same" role="status">${esc(t('qty.sameMore', { more, now: POD.num(m.from) }))} <button type="button" class="link-btn" data-qsame="${m.copies}">${esc(t('cart.qtyTake', { copies: more }))}</button></p>`;
+  }
+  /** Drawn again while a box is typed in (the table itself is not redrawn then). */
+  function paintSame() {
+    const box = $('qty-field');
+    if (!box) return;
+    const old = box.querySelector('.qty-same');
+    const html = sameMoreHtml();
+    if (old) old.outerHTML = html || '';
+    else if (html) { const sum = box.querySelector('.qty-sum'); if (sum) sum.insertAdjacentHTML('afterend', html); }
+  }
+  /** «خليها ٥٠٠ كارت»: the packs that make that many, at the same price. */
+  function takeSame(copies) {
+    const m = sameMore();
+    if (!m || m.copies !== copies) return;
+    if (!mix().sizes && m.picks.length === 1 && m.picks[0][0] !== st.sizeId) changeSize(m.picks[0][0]);
+    st.qty = { [m.color]: Object.fromEntries(m.picks) };
+    refreshChrome();
+    renderQty({ force: true });
+  }
   let qtyRedraw = false;
   let qtyPressAt = 0;
   if ($('qty-field')) $('qty-field').addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('.qty-in')) qtyPressAt = performance.now(); }, true);
@@ -6527,6 +6593,7 @@
         </table></div>
         ${mix().colors && colors.length < p.colors.length ? `<select class="qty-add" id="qty-add"><option value="">${esc(t('qty.addColour'))}</option>${p.colors.filter((c) => !g[c.id] && !c.soldOut).map((c) => `<option value="${c.id}">${esc(tr(c.name))}</option>`).join('')}</select>` : ''}`}
       <p class="small qty-sum">${esc(qtySumText())}</p>
+      ${sameMoreHtml()}
       ${total > 1 ? `<p class="muted small" style="margin:2px 0 0;line-height:1.5">${esc(t(packs() ? 'qty.helpPacks' : mix().sizes || mix().colors ? 'qty.help' : 'qty.helpSame'))}</p>` : ''}`;
   }
   function redrawQtyIfLeft() {
@@ -6644,8 +6711,11 @@
       refreshPrice();
       const sum = $('qty-field').querySelector('.qty-sum');
       if (sum) sum.textContent = qtySumText();
+      paintSame();
     });
     $('qty-field').addEventListener('click', (e) => {
+      const same = e.target.closest('[data-qsame]');
+      if (same) { takeSame(Number(same.dataset.qsame)); return; }
       if (e.target.closest('[data-qgrid]')) {
         st.qtyGridOpen = true;
         renderQty({ force: true });

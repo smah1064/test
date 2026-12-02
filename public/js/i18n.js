@@ -1270,6 +1270,8 @@ window.POD_STRINGS = {
   'cart.qtyPack': ['Cheaper as {pack}, so we changed it for you.', 'أرخص كـ {pack}، فغيّرناها لك.'],
   'cart.qtyCheaper': ['Tip: {copies} cost only {price}.', 'نصيحة: {copies} بـ {price} بس.'],
   'cart.qtyTake': ['Make it {copies}', 'خليها {copies}'],
+  'cart.qtySame': ['For the same price you get {more} instead of {now}.', 'بنفس السعر تاخد {more} بدل {now}.'],
+  'qty.sameMore': ['For the same price you get {more} instead of {now}.', 'بنفس السعر تاخد {more} بدل {now}.'],
   'cart.qtyTotalChanged': ['Your new quantity changed the total. Check it, then press “Place order” again.', 'الكمية الجديدة غيّرت الإجمالي. راجعه واضغط «تأكيد الطلب» تاني.'],
   'cart.note': [
     'Change how many with <strong>−</strong> and <strong>+</strong>. Other sizes or colours of the same design? Use <strong>Edit design</strong> and set the quantities under the product; the price covers every piece. <strong>Duplicate</strong> starts a separate design from this one.',

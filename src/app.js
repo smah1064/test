@@ -5947,6 +5947,25 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return null;
   }
   /**
+   * More copies for the same price (Management approved 2 Dec 2026, #157): 400 cards cost what 500 do, since the shop
+   * never charges more than the cheapest packs making at least as many. The most copies, up to the biggest pack more,
+   * that cost no more than now: { copies, price, label? } (label: the one pack that makes that many). null when a few
+   * more copies cost less (cheaperMore says that) or none cost the same.
+   */
+  function sameMore(product, family, prices, copies, step, price) {
+    let found = null;
+    for (let k = 1, c = copies + step; k <= 40 && c <= MAX_PACK_COPIES && c <= copies + Math.max(...family.map(packSize)); k++, c += step) {
+      const b = bestPacks(product, family, prices, c);
+      if (!b) continue;
+      if (b.price < price - 0.5) return null;
+      if (b.price <= price + 0.5) {
+        const one = family.find((z) => packSize(z) === c && prices.get(z.id) != null);
+        found = { copies: c, price: b.price, ...(one ? { label: one.label } : {}) };
+      }
+    }
+    return found;
+  }
+  /**
    * The cart's − / + for a design (owner, 26 Nov): { n, step, max, unit, cheaper? } where n counts pieces, or copies for
    * packs (in steps of the family's smallest pack), and `cheaper` a few more copies that cost less. null: changed in
    * the editor.
@@ -5962,7 +5981,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const step = Math.min(...family.map(packSize));
     const now = designPrice({ ...d, orderId: null, status: 'ready' });
     const cheaper = now == null ? null : cheaperMore(product, family, packPrices(d, cl.colour, family), cl.copies, step, now);
-    return { n: cl.copies, step, max: MAX_PACK_COPIES, unit: cl.size.unit === 'piece' ? 'packPiece' : 'copy', ...(cheaper ? { cheaper } : {}) };
+    // (#157: when none cost less, the most copies costing the same.)
+    const same = now == null || cheaper ? null : sameMore(product, family, packPrices(d, cl.colour, family), cl.copies, step, now);
+    return { n: cl.copies, step, max: MAX_PACK_COPIES, unit: cl.size.unit === 'piece' ? 'packPiece' : 'copy', ...(cheaper ? { cheaper } : {}), ...(same ? { same } : {}) };
   }
   /** The design with these packs (or pieces) instead: price and pieces as the shop counts them. */
   function withPicks(x, product, colour, picks) {
