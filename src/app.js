@@ -49,6 +49,8 @@ const skus = require('./sku');
 const printers = require('./printers');
 const marketingRoutes = require('./marketing-routes');
 const acctRoutes = require('./acct-routes'); // acct: «الدفاتر» (#142)
+const warehouseRoutes = require('./warehouse-routes'); // wh: «المخزن» (#202)
+const warehouse = require('./warehouse'); // wh:
 const stats = require('./stats');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
@@ -7242,7 +7244,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const staffList = () => staffAll().filter((u) => u.active !== false && u.hash);
   const whoOf = (u) => {
     const rs = roles.rolesOf(u);
-    return { id: u.id, name: u.username, shown: u.name || u.username, roles: rs, role: roles.mainRole(rs), perms: roles.permsOf(rs) };
+    return { id: u.id, name: u.username, shown: u.name || u.username, roles: rs, role: roles.mainRole(rs), perms: roles.permsOf(rs, roles.permCtx(store.db, u)) }; // wh: the storekeeper's ticks, the Operations cover
   };
   const emergencyWho = () => ({ id: 'owner', name: 'owner', roles: ['owner'], role: 'owner', perms: roles.permsOf(['owner']), emergency: true });
   /** Changes still to decide (waiting, or failed when approved): the owner's count, and the person's own. */
@@ -7271,7 +7273,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const [k, id] = String(run).split('.');
       const r = sameText(k, replayKey) && approvalRuns.get(id);
       if (!r) throw new HttpError(401, 'signInAgain');
-      who = { ...r.who, perms: roles.permsOf(r.who.roles), approvalId: id, approvedBy: r.by, approvedByEmergency: r.byEmergency };
+      who = { ...r.who, perms: roles.permsOf(r.who.roles, roles.permCtx(store.db, staffAll().find((u) => u.id === r.who.id))), approvalId: id, approvedBy: r.by, approvedByEmergency: r.byEmergency }; // wh:
     } else {
       const token = security.bearer(req);
       if (auth.verify(token)) who = emergencyWho();
@@ -7822,7 +7824,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // (The team's password check: src/passwords.js, with the list customers' passwords use too.)
   app.get('/api/admin/staff', requireAdmin, (req, res) => res.json({
     staff: staffAll().map(staffRow),
-    roles: roles.ROLES.map((id) => ({ id, name: roles.ROLE_NAMES[id], perms: roles.ROLE_PERMS[id] })),
+    roles: roles.ROLES.map((id) => ({ id, name: roles.ROLE_NAMES[id], perms: roles.rolePermsOf(id, store.db.rolePerms) })), // wh: the storekeeper's ticks as Management saved them
   }));
   // { name, username, roles } -> a set-up link to send them; ({ password } sets it straight away instead).
   // (The team member as they were before the change, for the activity line.)
@@ -7880,7 +7882,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // (Not you: an owner adding a role to their own row stays signed in; they keep the owner role anyway.)
         if (u.id !== req.adminWho.id) u.gen = (u.gen || 0) + 1;
         // Their changes still waiting are cancelled (switched off), or the ones their new roles can't make.
-        const perms = roles.permsOf(roles.rolesOf(u));
+        const perms = roles.permsOf(roles.rolesOf(u), roles.permCtx(db, u)); // wh:
         cancelOpenOf(db, u.id, req.adminWho, (a) => u.active === false || !perms.has((roles.ROUTES[a.action] || {}).perm),
           u.active === false ? 'switched off' : 'role changed');
       }
@@ -8895,7 +8897,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const person = staffAll().find((u) => u.id === a.by.id);
     const nowRoles = person ? roles.rolesOf(person) : [];
     const need = (roles.ROUTES[a.action] || {}).perm;
-    if (!person || person.active === false || (need && !roles.permsOf(nowRoles).has(need))) {
+    if (!person || person.active === false || (need && !roles.permsOf(nowRoles, roles.permCtx(store.db, person)).has(need))) { // wh:
       const done = store.mutate((db) => {
         const x = (db.approvals || []).find((y) => y.id === a.id);
         x.status = 'failed';
@@ -10814,6 +10816,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142): the books' routes, the month lock and their approval checks.
   const acct = acctRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, dataDir, finSettings, whoStamp, enAr, moneyIn, langOf, staff: staffList, timers: Boolean(cleanupEvery), linkKey: auth.statementKey, siteUrl: notify.siteUrl }); // acct:
   Object.assign(APPROVAL_CHECKS, acct.approvalChecks); // acct:
+  // wh: «المخزن» (Management's decisions of 2 Dec 2026, #202; docs/warehouse/how-it-works.md §4).
+  const whRoutes = warehouseRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, products: () => PRODUCTS, getProduct, parties: () => finance.partiesOf(store.db), lockCheck: acct.lockCheck, whoName, isLocked }); // wh:
+  Object.assign(APPROVAL_CHECKS, whRoutes.approvalChecks); // wh:
 
   app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
   app.put('/api/admin/finance/settings', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
@@ -11407,7 +11412,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (db.materials.some((m) => m.id !== (cur && cur.id) && !m.archived && m.name.toLowerCase() === material.name.toLowerCase())) throw new HttpError(409, 'materialExists');
       if (cur) {
         const i = db.materials.findIndex((m) => m.id === cur.id);
-        db.materials[i] = { ...material, id: cur.id, createdAt: cur.createdAt, updatedAt: new Date().toISOString() };
+        db.materials[i] = { ...warehouse.keepOf(cur), ...material, id: cur.id, createdAt: cur.createdAt, updatedAt: new Date().toISOString() }; // wh: its kind, product, sizes × colours and supply mode stay
         return db.materials[i];
       }
       if (db.materials.length >= 2000) throw new HttpError(400, 'tooMany');
