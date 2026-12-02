@@ -126,3 +126,16 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **Tests:** `test/wh-reports.test.js`, `test/wh-reports-routes.test.js`.
 - **Left for stage 6:** the reports' screens (and printing the count sheet), with their browser tests, after
   Management's reply on the pictures.
+
+## Review of stages 3–6 (server)
+- **When:** 2 Dec 2026, an independent review of the server for stages 3 to 6, before the screens.
+- **What it found and what was done (W-61 to W-66):** a count's difference cut at zero (a shortage turned into a
+  surplus); a line counted in two counts at once (both differences put in); a hand-over after the item was issued
+  (the same piece moved twice); a ready-made piece for an item at a workshop; a done item whose spares came back, or
+  whose hand-over was cancelled, never taking them; a set back after a customer return putting the returned pieces
+  back twice; Finance's older undo taking back a warehouse note's waste or count; a hand-over cancelled for pieces the
+  workshop no longer held; a count's system number on the stock item's page; labels worked out again for every line.
+  Each is fixed, with a test of the case it found.
+- **Tests:** `test/wh-fixes.test.js` (one test per finding); `test/wh-workshops.test.js` «review, 2 Dec…»;
+  `test/wh-control.test.js` and `test/wh-control-routes.test.js` (a line in one count at a time; blind on the item's
+  page).

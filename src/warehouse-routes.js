@@ -92,6 +92,9 @@ const WORDS = {
   whCountLine: { en: 'That line isn\'t one of this count\'s (or it was sent twice).', ar: 'السطر ده مش من سطور الجرد ده (أو اتبعت مرتين).' },
   whCountGone: { en: 'That count isn\'t there.', ar: 'الجرد ده مش موجود.' },
   whCountClosed: { en: 'That count is closed: every line was counted.', ar: 'الجرد ده اتقفل: كل سطوره اتجردت.' },
+  whReadyHanded: { en: 'Pieces were handed over to a workshop for it: it is being made there.', ar: 'اتسلم لورشة قطع عشانها: بتتعمل هناك.' },
+  whCountBusy: { en: '{name} is being counted already ({no}): it is counted there.', ar: '{name} بيتجرد دلوقتي ({no}): بيتجرد هناك.' },
+  whNotAtHouse: { en: 'The workshop holds only {have} of {name} from us now: check what it has.', ar: 'الورشة معاها {have} بس من {name} بتوعنا دلوقتي: راجع اللي معاها.' },
   whCountSaved: { en: 'That line was already counted. Management can have it counted again.', ar: 'السطر ده اتجرد قبل كده. الإدارة تقدر تطلب إنه يتجرد تاني.' },
   whCountDecided: { en: 'Nothing of that count waits for a decision.', ar: 'مفيش حاجة في الجرد ده مستنية قرار.' },
   whCountDecision: { en: 'Decide each line waiting: approve, count again, or reject.', ar: 'قرر كل سطر مستني: موافقة، ولا يتجرد تاني، ولا رفض.' },
@@ -216,7 +219,8 @@ function mount(app, deps) {
       // (Which bill a lot came from: with the money only.)
       lots: (db.stockLots || []).filter(mine2).slice(-300).reverse().map((l) => ({ id: l.id, qty: l.qty, left: l.left, unitCost: l.unitCost, date: l.date, source: l.source, variantId: stock.variantOf(l), placeId: stock.placeOf(l), ...(l.void || l.voided ? { void: true } : {}), ...(perms(req).has('wh.prices') && l.billId ? { billId: l.billId } : {}) })),
       counts: (db.stockCounts || []).filter(mine2).slice(-100).reverse(),
-      notes: (db.stockNotes || []).filter((n) => (n.lines || []).some(mine2)).slice(-100).reverse().map(noteRow),
+      // (A count's lines blind here too, as on the count screen: review, 2 Dec.)
+      notes: (db.stockNotes || []).filter((n) => (n.lines || []).some(mine2)).slice(-100).reverse().map((n) => (n.type === 'count' ? countRow(n, req) : noteRow(n))),
     }));
   });
 
@@ -555,6 +559,8 @@ function mount(app, deps) {
     const date = day(at);
     lockCheck(date);
     const n = store.mutate((db) => {
+      // (Issued already, or done: its pieces are with production, never handed over again from our shelf. Review, 2 Dec.)
+      if (stock.tookFor(db, f.item.id) || f.item.status === 'printed' || f.item.status === 'shipped') throw new HttpError(409, 'whIssued');
       const r = whHouse.cleanHandover(db, b, { parties: parties(), productOf });
       if (r.error) throw new HttpError(r.error === 'materialGone' ? 404 : 400, r.error, r.params || {});
       // (Due back: as sent, else the day agreed when the job was sent to that workshop.)
@@ -565,6 +571,12 @@ function mount(app, deps) {
     res.locals.summary = L(`Handed over ${n.no} to ${who.en} for order ${n.orderNo}: ${linesSaid(n.lines, 'en')}`, `تسليم لورشة ${n.no} لـ${who.ar} لطلب ${n.orderNo}: ${linesSaid(n.lines, 'ar')}`);
     res.status(201).json(view(req, { note: hoRow(n) }));
   });
+  /** Pieces back on our shelf for a hand-over's item done meanwhile: what it still takes of them, taken now (whHouse.takeBack). */
+  const takeBackFor = (db, ho, lines, { date, at, by }) => {
+    const f = store.findItem(ho.itemId);
+    if (!f || !lines.length) return [];
+    return whHouse.takeBack(db, { order: f.order, item: f.item, args: useArgsOf(f.order, f.item), lines, date, at, by, newId: uuid });
+  };
   // A hand-over made by mistake (nothing came back yet): its pieces back on our shelf.
   app.post('/api/admin/warehouse/handovers/:id/cancel', guard, (req, res) => {
     const at = new Date().toISOString();
@@ -574,7 +586,8 @@ function mount(app, deps) {
       const ho = whHouse.noteOf(db, req.params.id, 'handover');
       if (!ho) throw new HttpError(404, 'whHandoverGone');
       const r = whHouse.cancelHandover(db, ho, { date, at, by: whoName(req), newId: uuid });
-      if (r.error) throw new HttpError(409, r.error);
+      if (r.error) throw new HttpError(409, r.error, r.params || {});
+      takeBackFor(db, ho, ho.lines, { date, at, by: whoName(req) });
       return r;
     });
     const who = partyName(n.partyId);
@@ -590,8 +603,10 @@ function mount(app, deps) {
       const ho = whHouse.noteOf(db, req.params.id, 'handover');
       if (!ho) throw new HttpError(404, 'whHandoverGone');
       const r = whHouse.cleanBack(db, ho, req.body);
-      if (r.error) throw new HttpError(r.error === 'whHandoverCancelled' ? 409 : 400, r.error, r.params || {});
-      return { ho, n: whHouse.applyBack(db, ho, { ...r, date, at, by: whoName(req), newId: uuid }) };
+      if (r.error) throw new HttpError(r.error === 'whHandoverCancelled' || r.error === 'whNotAtHouse' ? 409 : 400, r.error, r.params || {});
+      const n = whHouse.applyBack(db, ho, { ...r, date, at, by: whoName(req), newId: uuid });
+      takeBackFor(db, ho, r.lines.filter((l) => l.unused > 0).map((l) => ({ materialId: l.materialId, variantId: l.variantId, qty: l.unused })), { date, at, by: whoName(req) });
+      return { ho, n };
     });
     const { ho, n } = out;
     const who = partyName(n.partyId);
@@ -704,7 +719,7 @@ function mount(app, deps) {
     const date = day(at);
     const n = store.mutate((db) => {
       const r = whControl.startCount(db, { kind: b.kind, lines: b.lines, date, at, by: whoName(req), newId: uuid, productOf });
-      if (r.error) throw new HttpError(400, r.error);
+      if (r.error) throw new HttpError(r.error === 'whCountBusy' ? 409 : 400, r.error, r.params || {});
       return r.note;
     });
     res.locals.summary = L(`Started ${kindSaid[n.kind].en} ${n.no}: ${n.lines.length} line${n.lines.length === 1 ? '' : 's'}`, `بدأ ${kindSaid[n.kind].ar} ${n.no}: ${arNum(n.lines.length)} سطر`);

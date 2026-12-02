@@ -69,12 +69,15 @@ function heldFor(db, itemId) {
   return out;
 }
 /**
- * What an item still takes from our shelf (src/stock.js planForItem, less what was given to it through workshops):
- * [{ materialId, variantId, qty }]. The same list it reserves, is issued and takes when it is done.
+ * What an item still takes from our shelf (src/stock.js planForItem, less what was given to it through workshops, and
+ * less what it took already: issued, or taken when it was done): [{ materialId, variantId, qty }]. The same list it
+ * reserves, is issued and takes when it is done.
  */
 function planLeft(db, item, args) {
   const plan = stock.planForItem(db, item, args);
   const held = heldFor(db, item.id);
+  // (Review, 2 Dec: what it took counts too, so pieces handed over after it was issued are not counted twice.)
+  for (const mv of db.stockMoves || []) if (mv.itemId === item.id && mv.kind === 'use' && !mv.undone && !mv.workshop && !mv.custBack) held.set(keyOf(mv.materialId, stock.variantOf(mv)), round3((held.get(keyOf(mv.materialId, stock.variantOf(mv))) || 0) + mv.qty));
   if (!held.size) return plan;
   return plan.map((l) => {
     const k = keyOf(l.materialId, l.variantId);
@@ -154,10 +157,23 @@ function applyHandover(db, { party, order, item, jobId = null, due = null, lines
     ...(due ? { due } : {}), lines: rows, date, at, status: 'out', ...(by ? { by } : {}), ...(note ? { note } : {}),
   });
 }
+/** What a workshop holds from us of a line now (its place). */
+const atHouse = (db, placeId, materialId, variantId) => {
+  const m = stock.materialOf(db, materialId);
+  return round3(stock.lotsOf(db, materialId, { variantId: m ? slotVariant(m, variantId) : undefined, placeId }).reduce((n, x) => n + x.left, 0));
+};
 /** A hand-over made by mistake, before anything came back: its pieces back on our shelf. Returns the note, or { error }. */
 function cancelHandover(db, ho, { date, at, by = null, newId }) {
   if (ho.status === 'cancelled') return { error: 'whHandoverCancelled' };
   if (backsOf(db, ho.id).length) return { error: 'whHandoverBack' };
+  // (Checked before anything moves: only what the workshop's place holds can come back.)
+  for (const l of ho.lines) {
+    const have = atHouse(db, ho.partyId, l.materialId, l.variantId);
+    if (have + 1e-9 < l.qty) {
+      const m = stock.materialOf(db, l.materialId);
+      return { error: 'whNotAtHouse', params: { name: m ? m.name : '', have: Math.max(0, have) } };
+    }
+  }
   for (const l of ho.lines) {
     const m = stock.materialOf(db, l.materialId);
     const vid = slotVariant(m, l.variantId);
@@ -165,6 +181,26 @@ function cancelHandover(db, ho, { date, at, by = null, newId }) {
   }
   Object.assign(ho, { status: 'cancelled', cancelled: { at, date, ...(by ? { by } : {}) } });
   return ho;
+}
+
+/**
+ * Pieces back on our shelf for an item done meanwhile (its hand-over cancelled, or pieces back unused): when it was done
+ * it took less from our shelf, as they were at the workshop for it. What it still takes of them is taken now, as when it
+ * was done (`use`, no note: «اتصرف بدون إذن»). `lines`: [{ materialId, variantId, qty }] back. Returns the moves made.
+ */
+function takeBack(db, { order, item, args, lines, date, at, by = null, newId }) {
+  if (item.status !== 'printed' && item.status !== 'shipped') return [];
+  const left = new Map(planLeft(db, item, args).map((l) => [keyOf(l.materialId, l.variantId), l]));
+  const out = [];
+  for (const l of lines) {
+    const p = left.get(keyOf(l.materialId, l.variantId));
+    const qty = round3(Math.min(p ? p.qty : 0, l.qty));
+    if (!(qty > 1e-9)) continue;
+    p.qty = round3(p.qty - qty);
+    const m = stock.materialOf(db, l.materialId);
+    out.push(stock.consume(db, { materialId: l.materialId, qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo: order.number, by, variantId: slotVariant(m, l.variantId), placeId: MAIN }));
+  }
+  return out;
 }
 
 // ---------- Back from a workshop (WR) ----------
@@ -192,6 +228,8 @@ function cleanBack(db, ho, body) {
     const n = round3(BACK_KINDS.reduce((x, k) => x + row[k], 0));
     const m = stock.materialOf(db, out.materialId);
     if (n > out.left + 1e-9) return { error: 'whBackTooMany', params: { name: m ? m.name : '', left: out.left } };
+    const have = atHouse(db, ho.partyId, out.materialId, vid);
+    if (n > have + 1e-9) return { error: 'whNotAtHouse', params: { name: m ? m.name : '', have: Math.max(0, have) } };
     if (n > 1e-9) lines.push(row);
   }
   if (!lines.length) return { error: 'whBackEmpty' };
@@ -290,5 +328,5 @@ function handoverView(db, ho) {
 
 module.exports = {
   BACK_KINDS, keyOf, noteOf, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt,
-  cleanLines, cleanHandover, applyHandover, cancelHandover, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
+  cleanLines, cleanHandover, applyHandover, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
 };

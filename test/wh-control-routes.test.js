@@ -98,6 +98,14 @@ test('a blind count by the storekeeper: the difference waits for Management, his
   assert.deepStrictEqual([r.json.note.status, r.json.note.lines[0].status, r.json.note.lines[0].counted], ['waiting', 'waiting', 9]);
   assert.ok(!keysOf(r.json).has('system') && !keysOf(r.json).has('diff') && !keysOf(r.json).has('value'), 'still blind once saved: the system\'s number is Management\'s (W-48)');
   assert.strictEqual(shelf(), 10, 'nothing moves before Management decides');
+  // (Blind on the stock item's page too: review, 2 Dec.)
+  const page = (await call(`/api/admin/warehouse/items/${mat}`, 'GET', undefined, keeper)).json;
+  assert.ok(page.notes.some((x) => x.id === cnt.id));
+  assert.ok(!keysOf(page.notes).has('system') && !keysOf(page.notes).has('diff') && !keysOf(page.notes).has('tries'));
+  assert.ok(keysOf((await call(`/api/admin/warehouse/items/${mat}`)).json.notes).has('system'), 'Management sees it');
+  // (A line is in one count at a time.)
+  r = await call('/api/admin/warehouse/counts', 'POST', { kind: 'free', lines: [{ materialId: mat, variantId: vid }] });
+  assert.deepStrictEqual([r.status, r.json.code], [409, 'whCountBusy']);
   assert.strictEqual((await call(`/api/admin/warehouse/counts/${cnt.id}/lines`, 'POST', { lines: [{ materialId: mat, variantId: vid, counted: 8 }] }, keeper)).json.code, 'whCountClosed');
   let home = (await call('/api/admin/warehouse', 'GET', undefined, keeper)).json;
   assert.strictEqual(home.todo.countsWaiting, 1);

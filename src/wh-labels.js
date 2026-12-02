@@ -46,29 +46,42 @@ function linesFor(db, m, productOf) {
  */
 function labelsFor(db, productOf, { materialIds = [], variantIds = null, noteId = null, copies = 1, lang = 'ar' } = {}) {
   const n = Math.min(50, Math.max(1, Math.floor(Number(copies) || 1)));
+  const MAX = 500;
   const out = [];
+  // (Each stock item's lines worked out once; nothing more once the sheet is full. Review, 2 Dec.)
+  const known = new Map();
+  const linesOf = (m) => {
+    if (!known.has(m.id)) known.set(m.id, linesFor(db, m, productOf));
+    return known.get(m.id);
+  };
   const push = (m, vid, times) => {
-    const g = linesFor(db, m, productOf).find((x) => x.id === vid);
+    const g = linesOf(m).find((x) => x.id === vid);
     if (!g) return;
     const l = labelOf(db, m, g, lang);
-    for (let i = 0; i < times; i += 1) out.push(l);
+    for (let i = 0; i < times && out.length < MAX; i += 1) out.push(l);
   };
   if (noteId) {
     const note = (db.stockNotes || []).find((x) => x.id === noteId);
     if (!note) return { error: 'whNoteGone' };
     for (const l of note.lines || []) {
+      if (out.length >= MAX) break;
       const m = stock.materialOf(db, l.materialId);
       if (m) push(m, typeof l.variantId === 'string' ? l.variantId : '', note.type === 'receipt' ? Math.min(50, Math.max(1, Math.ceil(Number(l.qty) || 1))) : n);
     }
-    return { labels: out.slice(0, 500) };
+    return { labels: out };
   }
   if (!Array.isArray(materialIds) || !materialIds.length) return { error: 'whLabelsEmpty' };
+  const items = [];
   for (const id of materialIds.slice(0, 200)) {
     const m = stock.materialOf(db, String(id));
     if (!m) return { error: 'materialGone' };
-    for (const g of linesFor(db, m, productOf)) if (!variantIds || variantIds.includes(g.id)) push(m, g.id, n);
+    items.push(m);
   }
-  return { labels: out.slice(0, 500) };
+  for (const m of items) {
+    if (out.length >= MAX) break;
+    for (const g of linesOf(m)) if (!variantIds || variantIds.includes(g.id)) push(m, g.id, n);
+  }
+  return { labels: out };
 }
 /**
  * A scan or a search: [{ materialId, variantId, name, line, code, how: 'qr'|'code'|'name' }] (up to 20). Archived stock

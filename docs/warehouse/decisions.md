@@ -382,7 +382,8 @@ refinements and the rules the plan left to the build, each with its reason. None
   to-dos from 3 days before the month's end until it is done; **the week's spot check**: 5 lines picked at random,
   weighted 1 + the line's moves in the 30 days before the week began (at most 20) + 5 × its count differences in the
   90 days before it (at most 3), seeded by the week, so the list is the same all week (Monday to Sunday, ISO weeks);
-  **lines the person chooses**. The month's and the week's open count is given back rather than started twice.
+  **lines the person chooses**. The month's and the week's count not finished yet (to count, or waiting for
+  Management) is given back rather than started twice; a line is in one count at a time (W-61).
   **Blind:** the person counting never sees the system's number on the count, not before saving a line and not after
   (so a line counted again is still blind): only what they counted and whether it matched. Management sees the
   system's number, the difference and its value, to decide. The system's number is read when the line is saved.
@@ -497,6 +498,60 @@ refinements and the rules the plan left to the build, each with its reason. None
 - **Choice:** every line the month's count covers, to print and fill in: the kind (blanks first), the name, the code,
   the unit, and nothing the system expects (blind). For whoever may count (`wh.count`).
 - **Test:** `test/wh-reports.test.js` «… the count sheet…»; `test/wh-reports-routes.test.js`.
+
+### W-61. A line in one count at a time; a difference never cut at zero
+- **Date / who:** 2 Dec 2026, the Warehouse chat, from the independent review of stages 3–6.
+- **Choice:** a line still to count, to count again or waiting for Management in one count is in no other: the month's
+  count and the week's spot check leave it to the count it is in; chosen lines that hold one are refused
+  (`whCountBusy`, naming that count). A waiting difference Management approves after the line was counted again
+  somewhere else since (Finance's older count) is out of date: the line goes back to be counted again (its try kept,
+  `stale`), nothing put in. An approved difference moves the shelf by exactly that many pieces from where it is now,
+  even below zero (pieces owed): it is never cut at zero.
+- **Why:** counted in two counts, both differences went in (the shelf moved twice); and a shortage of 1 approved
+  while the shelf was at −2 became a surplus of 2.
+- **Test:** `test/wh-fixes.test.js` «finding 1…», «finding 2…»; `test/wh-control.test.js` «counts…»;
+  `test/wh-control-routes.test.js`.
+
+### W-62. What an item took counts in what it still takes; no hand-over once it was issued
+- **Date / who:** 2 Dec 2026, the Warehouse chat, from the review.
+- **Choice:** what an item still takes (`planLeft`, W-47) is its recipe less what is at a workshop for it, the good
+  pieces made there, and what it took already (issued, or taken when it was done). An item whose materials were issued
+  or taken, or that is done, is not handed over to a workshop (`whIssued`): its pieces are with production.
+- **Why:** a hand-over after the issue moved the same piece twice: once to production, once to the workshop.
+- **Test:** `test/wh-fixes.test.js` «finding 3…»; `test/wh-workshops.test.js` «review, 2 Dec…».
+
+### W-63. Pieces back on our shelf for a done item
+- **Date / who:** 2 Dec 2026, the Warehouse chat, from the review.
+- **Choice:** an item done while pieces were at a workshop for it took less from our shelf (they were counted as
+  given to it). When some come back to our shelf (unused, or the hand-over cancelled), what the item still takes of
+  them is taken at once, as when it is done (`use`, no note: «اتصرف بدون إذن»). Spoiled and missing pieces stay the
+  gap, Management's (W-10); they are not taken again.
+- **Why:** the item's materials went missing from its cost and the pieces stayed on the shelf.
+- **Test:** `test/wh-fixes.test.js` «finding 5…»; `test/wh-workshops.test.js` «review, 2 Dec…».
+
+### W-64. No ready-made piece for an item at a workshop
+- **Date / who:** 2 Dec 2026, the Warehouse chat, from the review.
+- **Choice:** an item with pieces handed over to a workshop for it, or made there, is being made: no ready-made piece is
+  offered or issued for it (`whReadyHanded`).
+- **Test:** `test/wh-fixes.test.js` «finding 4…».
+
+### W-65. Set back after a customer return
+- **Date / who:** 2 Dec 2026, the Warehouse chat, from the review.
+- **Choice:** an item set back to be made after some of its pieces came back from the customer (RT, W-51): those
+  pieces are settled by their return (back on the shelf through their own lot, thrown away, or kept as a sample).
+  They are neither put back on the shelf again (set back by mistake) nor made waste (remade): their use stays, marked
+  `custBack`, split from a move that took more. The item takes its materials again when it is done again.
+- **Why:** a returned piece was put back twice (21 on a shelf of 20).
+- **Test:** `test/wh-fixes.test.js` «finding 6…».
+
+### W-66. Notes are changed only through the warehouse; a workshop gives back only what it holds
+- **Date / who:** 2 Dec 2026, the Warehouse chat, from the review.
+- **Choice:** Finance's older «undo» of waste and of a count (`DELETE /api/admin/stock/waste/:id`, `…/counts/:id`)
+  leaves a move or a count made by a warehouse note alone (404): its note would still say it happened. A hand-over
+  cancelled, or what comes back from a workshop, is checked against what the workshop's place holds before anything
+  moves (`whNotAtHouse`). A count's lines are blind on the stock item's page too (W-48). Labels: each item's lines are
+  worked out once, and the sheet stops at 500.
+- **Test:** `test/wh-fixes.test.js` «finding 7…», «finding 9…»; `test/wh-control-routes.test.js`.
 
 ## Open questions
 

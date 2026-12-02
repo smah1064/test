@@ -273,7 +273,7 @@ function cleanRecipe(list, { materials = [] } = {}) {
  * Has an item taken its materials (issued, or done)? (wh: the good pieces a workshop gave back for it, stage 3, are its
  * pieces made, not its taking: they don't count here.)
  */
-const tookFor = (db, itemId) => (db.stockMoves || []).some((x) => x.itemId === itemId && x.kind === 'use' && !x.undone && !x.workshop);
+const tookFor = (db, itemId) => (db.stockMoves || []).some((x) => x.itemId === itemId && x.kind === 'use' && !x.undone && !x.workshop && !x.custBack);
 /**
  * An item done: its product's recipe taken from stock (once; a redo after it was done takes again, as waste of the
  * first). Returns the moves made (none without a recipe, or when already taken).
@@ -411,7 +411,25 @@ function itemLines(m, item, qty) {
  */
 function itemBack(db, itemId, { remade, at, note = '' }) {
   let n = 0;
-  for (const mv of (db.stockMoves || []).filter((x) => x.itemId === itemId && x.kind === 'use' && !x.undone)) {
+  // (wh: stage 4: pieces a customer sent back (a return note, RT) are settled by it already: on the shelf again through
+  // their own lot, or thrown away or kept as a sample. Neither put back again nor made waste: their moves stay used,
+  // marked `custBack`, and count as taken no more, so the item takes its materials again when it is done again.)
+  const back = new Map();
+  const key = (m, v) => `${m} ${v}`;
+  for (const r of db.stockNotes || []) if (r.type === 'return' && r.itemId === itemId) for (const l of r.lines || []) back.set(key(l.materialId, l.variantId), round3((back.get(key(l.materialId, l.variantId)) || 0) + l.qty));
+  // (those an earlier set back marked already)
+  for (const mv of db.stockMoves || []) if (mv.itemId === itemId && mv.custBack && !mv.undone && back.has(key(mv.materialId, variantOf(mv)))) back.set(key(mv.materialId, variantOf(mv)), round3(back.get(key(mv.materialId, variantOf(mv))) - mv.qty));
+  for (const mv of (db.stockMoves || []).filter((x) => x.itemId === itemId && x.kind === 'use' && !x.undone && !x.custBack)) {
+    const k = key(mv.materialId, variantOf(mv));
+    const r = Math.min(back.get(k) || 0, mv.qty);
+    if (r > 1e-9) {
+      back.set(k, round3(back.get(k) - r));
+      if (r < mv.qty - 1e-9) splitMove(db, mv, r).custBack = true;
+      else {
+        mv.custBack = true;
+        continue;
+      }
+    }
     // (wh: pieces the storekeeper issued for it (a note) are with production, not on the shelf: set back by mistake,
     // they stay issued, and the item takes nothing more when it is done again.)
     if (!remade && mv.noteId) continue;
@@ -423,6 +441,38 @@ function itemBack(db, itemId, { remade, at, note = '' }) {
     undoMove(db, mv, at);
   }
   return n;
+}
+/**
+ * wh: stage 4: `qty` pieces of a move carved off into a move of their own (`<id>-r<n>`, the same fields): its owed
+ * pieces first, then its last lots. The two cost what the one did. Returns the new move.
+ */
+function splitMove(db, mv, qty) {
+  let need = round3(qty);
+  const part = { ...mv, id: `${mv.id}-r${(db.stockMoves || []).filter((x) => x.splitFrom === mv.id).length + 1}`, qty: need, cost: 0, lots: [], splitFrom: mv.id };
+  delete part.owed;
+  delete part.owedUnit;
+  if (mv.owed > 1e-9) {
+    const t = round3(Math.min(mv.owed, need));
+    Object.assign(part, { owed: t, owedUnit: mv.owedUnit || 0 });
+    part.cost += t * (mv.owedUnit || 0);
+    mv.owed = round3(mv.owed - t);
+    need = round3(need - t);
+  }
+  for (let i = (mv.lots || []).length - 1; i >= 0 && need > 1e-9; i -= 1) {
+    const u = mv.lots[i];
+    const t = round3(Math.min(u.qty, need));
+    part.lots.unshift({ ...u, qty: t });
+    part.cost += t * u.unitCost;
+    u.qty = round3(u.qty - t);
+    need = round3(need - t);
+    if (u.qty <= 1e-9) mv.lots.splice(i, 1);
+  }
+  part.cost = round2(part.cost);
+  mv.cost = round2(mv.cost - part.cost);
+  mv.qty = round3(mv.qty - qty);
+  if (!(mv.owed > 1e-9)) { delete mv.owed; delete mv.owedUnit; }
+  db.stockMoves.push(part);
+  return part;
 }
 /** A stock move taken back: what it took goes back into the lots it came from; pieces it owed are no longer owed. */
 function undoMove(db, mv, at) {
@@ -439,11 +489,14 @@ function undoMove(db, mv, at) {
  * itself leaves the list. Returns what was taken back, or null.
  */
 function undoWaste(db, moveId, at) {
-  const mv = (db.stockMoves || []).find((x) => x.id === moveId && x.kind === 'waste' && !x.undone);
+  // (wh: waste from a warehouse note (WST, a workshop's gap, a remade item's workshop pieces) is not taken back here:
+  // its note would still say it happened, and pieces at a workshop would be left with no note to move them.)
+  const mv = (db.stockMoves || []).find((x) => x.id === moveId && x.kind === 'waste' && !x.undone && !x.noteId);
   return mv ? undoMove(db, mv, at) : null;
 }
 function undoCount(db, countId, at) {
-  const i = (db.stockCounts || []).findIndex((c) => c.id === countId);
+  // (wh: a count from a warehouse note (the first count, a CNT) is not taken back here, as waste above.)
+  const i = (db.stockCounts || []).findIndex((c) => c.id === countId && !c.noteId);
   if (i < 0) return null;
   const c = db.stockCounts[i];
   const out = (db.stockMoves || []).find((x) => x.id === `${countId}-out` && !x.undone);
@@ -481,5 +534,5 @@ module.exports = {
   cleanRecipe, useForItem, itemBack, itemMaterialCost, recipeCost, lowStock, voidBillLots, lotsOf, undoMove, undoWaste, undoCount,
   // wh: «المخزن»
   MAIN, variantOf, placeOf, inSlot, transfer, variantKey, byVariant, modeOfVariant, itemLines, voidLots, repriceLot, familyOf, splitLot, planForItem,
-  tookFor,
+  tookFor, splitMove,
 };

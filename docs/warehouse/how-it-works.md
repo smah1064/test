@@ -239,13 +239,16 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   (W-43). Due back: the day typed, else the day agreed when the job was sent to that workshop.
 - **An item with a hand-over** (W-44): what is still at a workshop for it, and the good pieces a workshop gave back for
   it, count as given (`heldFor`). It reserves, is issued and takes when it is done only the rest (`planLeft`, used by
-  `reservations`, `issueItem` and the item-done step); fully handed over, issuing says `whHandedOver`. Remade (its
-  first pieces spoiled), the good pieces become waste and the item takes again.
+  `reservations`, `issueItem` and the item-done step; less what it took already, W-62); fully handed over, issuing
+  says `whHandedOver`. Remade (its first pieces spoiled), the good pieces become waste and the item takes again. Once
+  issued, taken or done, it is not handed over (`whIssued`). Done while pieces were out: what comes back to our shelf
+  (unused, or a cancelled hand-over) is taken by it as far as it still takes (`takeBack`, W-63).
 - **Back** (WR, W-45): against a hand-over, in one go or several, never more than is still out. Good: used for its
   item there and then, from the workshop's place (`kind: 'use'`, `workshop`), through 1320 until the order ships, as
   any item's materials. Unused (spares): back on our shelf. Spoiled and missing: the gap, left at the workshop's place,
   `status: 'waiting'`, valued at the pieces' cost (first in, first out at that place). The hand-over is `back` once
-  nothing of it is out. A hand-over made by mistake is cancelled before anything came back.
+  nothing of it is out. A hand-over made by mistake is cancelled before anything came back. Both are checked against
+  what the workshop's place holds before anything moves (`whNotAtHouse`, W-66).
 - **The gap** (W-46): Management's alone (`approvals`; no tick changes it), in «الموافقات» as a card of its own (not a
   held request: the choice is his to make, not a change to approve as asked). The whole gap at once, or each line's
   pieces shared between the two: the workshop pays (a `charge` move: Dr 2150 with its party / Cr 1300; a credit line on
@@ -259,23 +262,27 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   **The week's spot check:** 5 lines, picked by a random number seeded by the ISO week (`2026-W49`), each line weighted
   1 + its moves in the 30 days before the week's Monday (at most 20) + 5 × its count differences in the 90 days before
   it (at most 3, the first count aside): the same list all week. **A count of chosen lines** takes any of them. One
-  month's count and one week's spot check open at a time.
+  month's count and one week's spot check not finished at a time; a line in one count at a time (W-61: the month's and
+  the week's leave out a line another count holds; chosen lines holding one are refused, `whCountBusy`).
 - **Saving lines** (W-48, W-49): the system's number is read then (our shelf); a match is `ok`; a difference is put in
   at once (`stock.countStock` with the note's id: a shortage at first in, first out cost, Dr 5400; a surplus at the
   zero-stock price, Cr 5400) or, with the person's «فرق الجرد محتاج موافقة», waits with its value. Management:
-  approve (the difference moved from the shelf as it is then), count again (the line open again, blind, its try kept
-  in `tries`), reject. A line saved can't be saved again unless Management asks for it.
-- **Blind:** `countView` drops the system's number from a line not counted; the routes drop it, the difference, the
-  value and the tries for everyone but Management (`approvals`).
+  approve (the difference moved from the shelf as it is then, never cut at zero; counted again instead when the line
+  was counted elsewhere since, W-61), count again (the line open again, blind, its try kept in `tries`), reject. A line
+  saved can't be saved again unless Management asks for it.
+- **Blind:** `countView` drops the system's number from a line not counted; the routes (the count screens and the stock
+  item's page) drop it, the difference, the value and the tries for everyone but Management (`approvals`).
 - **Waste** (W-50): lines from our shelf, a reason, photos; taken at once (Dr 5400 / Cr 1300, first in first out; owed
   when the shelf has none), or, with the person's «الهالك محتاج موافقة», waiting with its value (the pieces stay) until
   Management approves or rejects.
 - **Customer returns** (W-51): what an order's item used (its `use` moves) less what came back already, once the order
   shipped or was cancelled. Back to stock: a lot at the piece's average cost (`custReturn`), Dr 1300 / Cr the account its
-  use went to; waste or a sample: recorded only.
+  use went to; waste or a sample: recorded only. The item set back afterwards: its returned pieces stay used
+  (`custBack`), neither put back again nor made waste (W-65).
 - **Ready-made pieces** (W-52): a `ready` stock item of the item's product and of its ready design's library design
   (`designId` = the design's `readyFrom`), holding every size × colour the item takes (`stock.itemLines`): issued as an
-  OUT note with `ready: true`; the item then takes nothing more (`stock.tookFor`).
+  OUT note with `ready: true`; the item then takes nothing more (`stock.tookFor`). Not for an item with pieces at a
+  workshop (W-64).
 
 ### QR labels (stage 5; `src/wh-labels.js`; W-54, W-55)
 - **A label's QR** holds `WH1:<stock item id>:<size × colour id>`, each part URI-encoded (`white|M` → `white%7CM`); a
@@ -358,6 +365,12 @@ Nothing yet: the «المخزن» menu item and screens come after Management's 
   item's pieces (an owed piece settled) is not carried to the returned lot.
 - A job sent to a workshop without a hand-over slip still works as before: the item takes its blanks from our shelf
   when it is done (and shows as «اتصرف بدون إذن»).
+- `store.mutate` does not undo what its function changed when the function throws (only a failed write is undone).
+  Every warehouse change checks everything first and changes nothing until all is well (the review of 2 Dec found
+  none that change and then refuse); new code in the shared files should keep to that.
+- Finance's older count (`POST /api/admin/stock/count`) is not stopped by a warehouse count in progress (W-61): a
+  difference waiting for Management on a line Finance counted since is counted again rather than put in.
+- A bulk issue (W-40) takes any stock item, blanks too (a test print); an order's blanks are issued with the order.
 
 ## 8. Tests
 `node --test test/wh-*.test.js` (with the full `npm test`). What each proves is in its first lines and test names;

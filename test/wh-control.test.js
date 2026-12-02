@@ -68,6 +68,13 @@ test('counts: what is counted; the month\'s, the week\'s and chosen lines; one o
   assert.deepStrictEqual([month.kind, month.month, month.status, month.lines.length, month.lines.every((l) => l.status === 'open')], ['month', '2026-12', 'open', 7, true]);
   assert.strictEqual(whControl.startCount(db, { kind: 'month', ...ctx(13), productOf }).note.id, month.id, 'the month\'s count already open comes back');
   assert.deepStrictEqual(whControl.monthCount(db, D), { month: '2026-12', due: '2026-12-31', noteId: month.id, status: 'open', done: false });
+  // (A line is in one count at a time (review, 2 Dec): the month's holds every line now: no spot check, no chosen line.)
+  assert.strictEqual(err({ kind: 'spot' }), 'whCountEmpty');
+  const busy = whControl.startCount(db, { kind: 'free', lines: [{ materialId: 'm-tee', variantId: W_M }], ...ctx(), productOf });
+  assert.deepStrictEqual([busy.error, busy.params.no], ['whCountBusy', month.no]);
+  const shelf = (l) => stock.stockOf(db, l.materialId, { variantId: l.variantId, placeId: stock.MAIN }).qty;
+  whControl.saveCount(db, month, { lines: month.lines.map((l) => ({ materialId: l.materialId, variantId: l.variantId, counted: Math.max(0, shelf(l)) })), ...ctx(12) });
+  assert.strictEqual(month.status, 'done');
   // (The spot check: up to 5 lines; the same all week, whatever moves during it.)
   const spot = whControl.spotPick(db, D, productOf);
   assert.deepStrictEqual([spot.week, spot.from, spot.lines.length], ['2026-W49', '2026-11-30', 5]);
@@ -77,8 +84,9 @@ test('counts: what is counted; the month\'s, the week\'s and chosen lines; one o
   assert.deepStrictEqual(whControl.spotPick(db, '2026-12-06', productOf), spot);
   const s = whControl.startCount(db, { kind: 'spot', ...ctx(), productOf }).note;
   assert.deepStrictEqual([s.week, s.lines.map(key)], ['2026-W49', spot.lines.map(key)]);
-  const free = whControl.startCount(db, { kind: 'free', lines: [{ materialId: 'm-tee', variantId: W_M }, { materialId: 'm-tee', variantId: W_M }], ...ctx(), productOf }).note;
-  assert.deepStrictEqual(free.lines.map(key), [`m-tee|${W_M}`], 'a line sent twice is counted once');
+  const other = whControl.countableLines(db, productOf).find((l) => !spot.lines.map(key).includes(key(l)));
+  const free = whControl.startCount(db, { kind: 'free', lines: [other, other].map((l) => ({ materialId: l.materialId, variantId: l.variantId })), ...ctx(), productOf }).note;
+  assert.deepStrictEqual(free.lines.map(key), [key(other)], 'a line sent twice is counted once');
 });
 
 test('a blind count: no system number until saved; a match done, a difference put in at once (5400), or waiting for Management: approve, count again, reject', () => {

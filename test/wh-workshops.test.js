@@ -194,3 +194,38 @@ test('a hand-over made by mistake is cancelled (its pieces back on the shelf); d
   const out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
   assert.deepStrictEqual(out.toIssue.find((x) => x.itemId === itemId).lines.map((l) => l.qty), [1]);
 });
+
+test('review, 2 Dec: an issued item is not handed over again; a done item takes what comes back unused, or from a cancelled hand-over', async () => {
+  // (Issued: its mug is with production; a hand-over would count it twice.)
+  let order = await mugOrder();
+  let itemId = order.items[0].id;
+  let s = shelf();
+  let r = await call('/api/admin/warehouse/issue', 'POST', { itemId }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  assert.strictEqual(shelf(), s - 1);
+  r = await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: 1 }] }, keeper);
+  assert.deepStrictEqual([r.status, r.json.code, shelf()], [409, 'whIssued', s - 1]);
+  assert.deepStrictEqual((await call(`/api/admin/warehouse/handover/plan?itemId=${itemId}`, 'GET', undefined, keeper)).json.lines, [], 'nothing left to hand over');
+  // (Two handed over for one mug, done while they are out: it takes nothing then; both back unused: it takes one now.)
+  order = await mugOrder();
+  itemId = order.items[0].id;
+  s = shelf();
+  const ho = (await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: 2 }] }, keeper)).json.note;
+  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  assert.strictEqual(shelf(), s - 2);
+  r = await call(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: mat, variantId: vid, unused: 2 }] }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  assert.strictEqual(shelf(), s - 1, 'the done mug took its blank once the spares came back');
+  assert.deepStrictEqual(db().stockMoves.filter((x) => x.itemId === itemId && x.kind === 'use' && !x.undone).map((x) => [x.qty, Boolean(x.noteId), Boolean(x.workshop)]), [[1, false, false]]);
+  // (Cancelled after the item was done: the same.)
+  order = await mugOrder();
+  itemId = order.items[0].id;
+  s = shelf();
+  const ho2 = (await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: 1 }] }, keeper)).json.note;
+  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  assert.strictEqual((await call(`/api/admin/warehouse/handovers/${ho2.id}/cancel`, 'POST', undefined, keeper)).status, 200);
+  assert.strictEqual(shelf(), s - 1);
+  assert.strictEqual((await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: 1 }] }, keeper)).json.code, 'whIssued', 'done: not handed over');
+  const b = books();
+  assert.strictEqual(b.b1300, b.value);
+});
