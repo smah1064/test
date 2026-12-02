@@ -339,3 +339,30 @@ test('the transfer\'s screenshot, once chosen, survives a language switch: its n
     await ctx.close();
   }
 });
+
+test('#156: in the real dashboard, the send panel for a black-and-white DTG T-shirt ticks the card\'s transparent PNG and the white underbase', { timeout: 120000 }, async () => {
+  // (The send panel lists the files once there is a printer to send to.)
+  await asOwner('/api/admin/houses', 'POST', { name: 'مطبعة الشمس', whatsapp: '010 2345 6789', prefer: 'whatsapp' });
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  try {
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#tab-today:not([hidden]) .na-hello h1');
+    await goTab(page, 'queue');
+    const item = S.tee.items[0].id;
+    await page.click(`[data-job-row="${item}"] [data-toggle-item]`);
+    await page.waitForSelector('#na-panel [data-send-toggle]');
+    await page.click('#na-panel [data-send-toggle]');
+    await page.waitForSelector('#na-panel [data-send-format]', { state: 'attached' });
+    const ticked = await page.$$eval('#na-panel [data-send-format]', (els) => els.filter((e) => e.checked).map((e) => e.value).sort());
+    assert.deepStrictEqual(ticked, ['dtg-white', 'png', 'preview-pdf'], JSON.stringify(ticked));
+    assert.deepStrictEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
