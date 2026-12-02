@@ -49,7 +49,12 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | فرق الجرد محتاج موافقة / الهالك محتاج موافقة | Count differences need approval / Waste needs approval | The storekeeper's two flags (ticked at the start): a difference or waste waits for Management. |
 | فيه قطعة جاهزة على الرف | A ready-made piece is on the shelf | Stage 4: a paid item of a ready design whose finished piece we hold: issued instead of made. |
 | ملصق QR | QR label | A label on a shelf or box: item, size and colour, code, QR. |
-| امسح | Scan | Open the phone camera to read a label. |
+| امسح | Scan | Open the phone camera to read a label. Stage 5: a scan, a code or a name typed are looked up the same way. |
+| قيمة المخزون | Stock value | Stage 6: what our stock is worth, on the shelf, at workshops and on the way (= account 1300); for whom sees prices. |
+| حركة الصنف | Item moves | Stage 6: every piece in, out and moved for one stock item over a period, with what we held after each. |
+| خسائر الورش | Workshops' losses | Stage 6: per printer & workshop: handed over, back good / unused / spoiled / missing, who paid the gap. |
+| بطيء الحركة | Slow-moving | Stage 6: on our shelf and not used for the days asked. |
+| كشف الجرد | Count sheet | Stage 6: every line of the month's count to print and fill in, blind. |
 | الصلاحيات | Permissions (ticks) | What a role may do; Management ticks and unticks each one. |
 | غرفة الطباعة | Printing room | Where printing supplies are issued to. |
 | ترابيزة التغليف | Packing table | Where packaging is issued to. |

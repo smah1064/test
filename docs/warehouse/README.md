@@ -7,7 +7,7 @@ brief: `docs/handoff/warehouse.md`).
 **Where it stands** (kept up to date by the Warehouse chat; each stage in `stages.md`): the pictures of the 9 screens
 were drawn on 2 Dec 2026 (`pictures/`) and wait for Management's yes; on his words "Can you start coding and when i
 reply back you do the changes?" (2 Dec 2026, posted on #202) the server rules and routes are built stage by stage
-(stages 1–4 so far), and the screens follow his reply on the pictures. Management's rule (CLAUDE.md, 30 Nov) stays: a
+(stages 1–6), and the screens follow his reply on the pictures. Management's rule (CLAUDE.md, 30 Nov) stays: a
 picture first, the screens' code only after his yes.
 
 ## 1. What exists today (build on it, do not start again)

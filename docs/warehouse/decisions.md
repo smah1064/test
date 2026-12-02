@@ -107,7 +107,8 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 
 ### W-18. QR labels, scanned with a phone
 - **Date / who:** 2 Dec 2026, Management (#202, answer 18).
-- **Test:** stage 5.
+- **Test:** stage 5: `test/wh-reports.test.js` «QR labels…», `test/wh-reports-routes.test.js` (how: W-54, W-55); the
+  label sheet and the camera with the screens.
 
 ### W-19. Finance's «الخامات والمخزون» moves into «المخزن»
 - **Date / who:** 2 Dec 2026, Management (#202, answer 19).
@@ -440,6 +441,62 @@ refinements and the rules the plan left to the build, each with its reason. None
   (`gapsWaiting`, `countsWaiting`, `wasteWaiting`), the open counts, and whether the month's count and the week's spot
   check are due.
 - **Test:** `test/wh-control-routes.test.js`.
+
+### W-54. What a QR label holds
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 5), from W-18 and plan §3.7.
+- **Choice:** a label shows the stock item's name, its size × colour, its code (the product code for a blank or a
+  ready-made piece) and a QR holding `WH1:<stock item id>:<size × colour id>` (each part URI-encoded). Labels for chosen
+  stock items (each line, as many copies as asked, up to 50) or for a receipt note (one per piece that arrived, up to 50
+  a line). A «الورشة بتوفّره» line holding nothing gets none.
+- **Why:** short, so it reads from a small sticker; read only by the warehouse's own screens, which open the camera
+  (plan §3.7), so it needs no web address; the version prefix lets a later label change its form and still read the
+  old ones. Drawing the QR and the camera's reader are the screens' (after Management's reply on the pictures).
+- **Test:** `test/wh-reports.test.js` «QR labels…»; `test/wh-reports-routes.test.js`.
+
+### W-55. A scan, a code or a name: one lookup
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 5), from plan §3.7 ("search by name or code works everywhere").
+- **Choice:** `GET /api/admin/warehouse/scan?q=` reads a label's QR (its line), else a product code (every stock
+  item's line with it: a blank and a ready-made piece may share one), else a stock item's name or code in part (two
+  letters at least; Arabic read without diacritics, أ/إ/آ as ا, ى as ي, ة as ه, Arabic digits as English). Archived
+  items only by their label. Twenty at most.
+- **Test:** `test/wh-reports.test.js` «QR labels…»; `test/wh-reports-routes.test.js`.
+
+### W-56. The stock's value: for whom sees prices
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 6), from plan §6 ("stock value (Finance, Management)") and W-14.
+- **Choice:** `GET /api/admin/warehouse/reports/value` needs «يشوف الأسعار وقيمة المخزون» (`wh.prices`: Finance,
+  Management, a storekeeper only when ticked). Every stock item and line: on our shelf, at printers & workshops, on the
+  way, all; by kind; the whole, which is what account 1300 holds (pieces owed count against it).
+- **Test:** `test/wh-reports.test.js` «the stock's value…» (= 1300); `test/wh-reports-routes.test.js` (403 for the
+  storekeeper).
+
+### W-57. Moves per item
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 6), from plan §6.
+- **Choice:** one stock item over a period: every piece in (a bill, a receipt, a count's surplus, a customer return…),
+  out (used, waste, a count's shortage, a supplier return, a workshop's gap it pays) and moved (between places or sizes
+  × colours: still ours, so it changes nothing), with its note's number, order and who; what we held before the period,
+  after each move and at its end (every place). A cancelled bill's lot and a move taken back are listed, marked, and
+  count for nothing. Prices only with the prices tick (W-14).
+- **Test:** `test/wh-reports.test.js` «one item's moves…» (its end = the stock); `test/wh-reports-routes.test.js`.
+
+### W-58. Losses per workshop
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 6), from plan §6 and W-10.
+- **Choice:** per printer & workshop over a period (by the hand-over's and the return's day): handed over, back good,
+  unused, spoiled, missing, still out now; the gaps the workshop paid and our waste (pieces and cost) and those waiting
+  for Management; the loss rate: (spoiled + missing) ÷ what came back. The most spoiled and missing first.
+- **Test:** `test/wh-reports.test.js` «losses per workshop…».
+
+### W-59. Slow-moving lines
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 6), from plan §6.
+- **Choice:** lines on our shelf not used (for an item, in bulk, or handed to a workshop) for the days asked (60 by
+  default, 7 to 365), and in stock since before then; with the day last used, what is on the shelf and its value, the
+  most value first.
+- **Test:** `test/wh-reports.test.js` «slow-moving lines…».
+
+### W-60. The month-end count sheet
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 6), from plan §6 and W-48.
+- **Choice:** every line the month's count covers, to print and fill in: the kind (blanks first), the name, the code,
+  the unit, and nothing the system expects (blind). For whoever may count (`wh.count`).
+- **Test:** `test/wh-reports.test.js` «… the count sheet…»; `test/wh-reports-routes.test.js`.
 
 ## Open questions
 

@@ -35,6 +35,8 @@ const whIn = require('./wh-receive');
 const whOut = require('./wh-issue');
 const whHouse = require('./wh-house');
 const whControl = require('./wh-control');
+const whLabels = require('./wh-labels');
+const whReports = require('./wh-reports');
 const fs = require('fs');
 const path = require('path');
 
@@ -104,6 +106,9 @@ const WORDS = {
   whReturnTo: { en: 'Choose where each line goes: back to stock, waste, or kept as a sample.', ar: 'اختار كل سطر رايح فين: يرجع المخزن، ولا هالك، ولا يتشال عينة.' },
   whReturnTooMany: { en: 'More than the item used of «{name}»: {left} at most.', ar: 'أكتر من اللي القطعة استخدمته من «{name}»: {left} بالكتير.' },
   whNoReady: { en: 'No ready-made piece of this design and size is on the shelf.', ar: 'مفيش قطعة جاهزة من التصميم والمقاس ده على الرف.' },
+  // (Stages 5 and 6)
+  whNoteGone: { en: 'That warehouse note isn\'t there.', ar: 'الإذن ده مش موجود.' },
+  whLabelsEmpty: { en: 'Choose the stock items to print labels for.', ar: 'اختار الأصناف اللي هتطبع لها ملصقات.' },
 };
 Object.assign(require('./i18n').MESSAGES, WORDS);
 
@@ -111,8 +116,10 @@ Object.assign(require('./i18n').MESSAGES, WORDS);
 const QTY_KEYS = new Set(['shelf', 'reserved', 'available', 'atWorkshops', 'byPlace', 'low', 'lowLines', 'lowAt', 'qty', 'left', 'counted', 'diff', 'owed', 'systemBefore', 'lowCount',
   'onTheWay', 'fromBill', 'early', 'noBill', 'billed', 'need', 'short', 'matched',
   'good', 'spoiled', 'missing', 'unused', 'pieces', 'charged', 'wasted', 'held',
-  'system']);
-const MONEY_KEYS = new Set(['value', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts', 'chargedCost', 'wastedCost']);
+  'system',
+  'held', 'heldBefore', 'heldAfter', 'totalIn', 'totalOut', 'handed', 'stillOut', 'gapWaiting', 'lossRate']);
+const MONEY_KEYS = new Set(['value', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts', 'chargedCost', 'wastedCost',
+  'gapWaitingCost']);
 function strip(v, keys, depth = 0) {
   if (depth > 12 || v === null || typeof v !== 'object') return v;
   if (Array.isArray(v)) return v.map((x) => strip(x, keys, depth + 1));
@@ -852,6 +859,45 @@ function mount(app, deps) {
       counts: whControl.waitingCounts(db).map((n) => countRow(n, req)),
       waste: whControl.waitingWaste(db).map(wasteRow),
     }));
+  });
+
+  // ---------- Stage 5: QR labels and scanning; stage 6: reports ----------
+  const many = (v) => (Array.isArray(v) ? v : v === undefined || v === '' ? [] : [v]).map(String);
+  const langOf = (req) => (req.query.lang === 'en' ? 'en' : 'ar');
+  // Labels to print: ?materialId=…(&materialId=…)&variantId=…&copies=, or ?noteId= (a receipt note: one per piece).
+  app.get('/api/admin/warehouse/labels', guard, (req, res) => {
+    const vids = many(req.query.variantId);
+    const r = whLabels.labelsFor(store.db, productOf, { materialIds: many(req.query.materialId), variantIds: vids.length ? vids : null, noteId: req.query.noteId ? String(req.query.noteId) : null, copies: req.query.copies, lang: langOf(req) });
+    if (r.error) throw new HttpError(r.error === 'whLabelsEmpty' ? 400 : 404, r.error);
+    res.json({ labels: r.labels });
+  });
+  // A scan, or a code or a name typed: ?q=.
+  app.get('/api/admin/warehouse/scan', guard, (req, res) => {
+    res.json({ matches: whLabels.lookup(store.db, productOf, String(req.query.q || '').slice(0, 300), langOf(req)) });
+  });
+  const period = (req) => {
+    const p = whReports.periodOf(req.query);
+    if (p.error) throw new HttpError(400, p.error);
+    return p;
+  };
+  app.get('/api/admin/warehouse/reports/value', guard, (req, res) => {
+    res.json(view(req, { at: new Date().toISOString(), ...whReports.stockValue(store.db, productOf) }));
+  });
+  app.get('/api/admin/warehouse/reports/moves', guard, (req, res) => {
+    const m = itemFor(req.query.materialId);
+    const r = whReports.movesOf(store.db, m.id, period(req));
+    res.json(view(req, { materialId: m.id, name: m.name, unit: m.unit, ...r, moves: r.moves.map((x) => ({ ...x, ...(x.partyId ? { partyName: partyName(x.partyId) } : {}) })) }));
+  });
+  app.get('/api/admin/warehouse/reports/workshops', guard, (req, res) => {
+    const p = period(req);
+    res.json(view(req, { ...p, houses: whReports.houseLosses(store.db, p).map((r) => ({ ...r, partyName: partyName(r.partyId) })) }));
+  });
+  app.get('/api/admin/warehouse/reports/slow', guard, (req, res) => {
+    const days = Math.min(365, Math.max(7, Math.floor(Number(req.query.days) || 60)));
+    res.json(view(req, { days, lines: whReports.slowLines(store.db, productOf, { days, today: day(new Date().toISOString()) }) }));
+  });
+  app.get('/api/admin/warehouse/reports/count-sheet', guard, (req, res) => {
+    res.json(whReports.countSheet(store.db, productOf, { today: day(new Date().toISOString()) }));
   });
 
   // ---------- Photos on a note: the spoiled pieces of a return from a workshop (stage 3), a waste note (stage 4) ----------

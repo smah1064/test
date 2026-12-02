@@ -10,8 +10,8 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 | 2 | Receipt notes and bill matching, reservations, issue, bulk issue, «to buy», «مستني الخامة» | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
 | 3 | Workshop hand-over slips, returns, the gap decision | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
 | 4 | Blind counts, waste with a photo, customer returns, ready-made pieces, approvals | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
-| 5 | QR labels and scanning | Not started |
-| 6 | Reports | Not started |
+| 5 | QR labels and scanning | Server (what a label holds, labels to print, the lookup) built and tested (2 Dec 2026); the label sheet and the camera wait for his reply on the pictures |
+| 6 | Reports | Server built and tested (2 Dec 2026); screens wait for his reply on the pictures |
 
 ## Stage 0: pictures
 - **What:** the 9 screens of plan §5 drawn inside the real dashboard (signed in as Management on a test shop),
@@ -107,3 +107,22 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
   with its photo; a customer return from the order; «فيه قطعة جاهزة على الرف» on the production card; Management's
   cards in «الموافقات» for a count's difference and waste) with their browser tests, after Management's reply on the
   pictures.
+
+## Stage 5: QR labels and scanning
+- **Started:** 2 Dec 2026, right after stage 4's server, under the same words of Management's.
+- **Server (done):** `src/wh-labels.js`: what a label's QR holds (W-54), labels for stock items or a receipt note, one
+  lookup for a scan, a code or a name (W-55); the routes `labels` and `scan`.
+- **Tests:** `test/wh-reports.test.js` («QR labels…»), `test/wh-reports-routes.test.js`.
+- **Left for stage 5:** drawing the QR on the label sheet (A4 stickers or a label printer) and the phone camera on the
+  receive, issue, return and count screens (the browser's `BarcodeDetector` where it has one, else a small reader kept
+  in `public/vendor/` with its licence, as `fabric` is), with their browser tests, after Management's reply on the
+  pictures.
+
+## Stage 6: reports
+- **Started:** 2 Dec 2026, right after stage 5's server.
+- **Server (done):** `src/wh-reports.js`: the stock's value for whom sees prices (W-56), moves per item (W-57), losses
+  per workshop (W-58), slow-moving lines (W-59), the month-end count sheet (W-60); the routes under
+  `/api/admin/warehouse/reports/`.
+- **Tests:** `test/wh-reports.test.js`, `test/wh-reports-routes.test.js`.
+- **Left for stage 6:** the reports' screens (and printing the count sheet), with their browser tests, after
+  Management's reply on the pictures.
