@@ -146,12 +146,12 @@ test('a refund\'s amount is read exactly as typed (Arabic digits, one decimal ma
 test('times are Cairo\'s: a report at 22:30 UTC on 28 Nov is 29 Nov 00:30; the year only when it isn\'t this year', () => {
   const now = new Date('2026-11-29T10:00:00Z');
   const en = H.whenText('2026-11-28T22:30:00Z', 'en', now);
-  assert.match(en, /^29 Nov,? 0?0:30$/, en);
+  assert.match(en, /^29 Nov,? 12:30 am$/, en);
   const ar = H.whenText('2026-11-28T22:30:00Z', 'ar', now);
   assert.match(ar, /٢٩ نوفمبر/, ar);
   assert.doesNotMatch(ar, /[0-9]|·/, `${ar}: Arabic digits, no "·"`);
   assert.doesNotMatch(en, /2026/);
-  assert.match(H.whenText('2025-12-31T23:30:00Z', 'en', now), /^1 Jan,? 0?1:30$/, 'already 2026 in Cairo: this year, no year');
+  assert.match(H.whenText('2025-12-31T23:30:00Z', 'en', now), /^1 Jan,? 1:30 am$/, 'already 2026 in Cairo: this year, no year');
   assert.match(H.whenText('2025-12-30T10:00:00Z', 'en', now), /30 Dec 2025/);
   assert.strictEqual(H.dayText('2026-11-27T23:00:00Z', 'en', now), '28 Nov');
   assert.strictEqual(H.whenText('', 'en'), '');
