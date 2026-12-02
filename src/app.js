@@ -51,6 +51,7 @@ const marketingRoutes = require('./marketing-routes');
 const acctRoutes = require('./acct-routes'); // acct: «الدفاتر» (#142)
 const warehouseRoutes = require('./warehouse-routes'); // wh: «المخزن» (#202)
 const warehouse = require('./warehouse'); // wh:
+const whIn = require('./wh-receive'); // wh: stage 2, receiving
 const stats = require('./stats');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
@@ -9492,13 +9493,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     else writeBatch({ ...b, items: left });
     res.json({ published, skipped });
   });
+  /**
+   * wh: what an order item takes from stock when it is made (src/stock.js useForItem; the warehouse reserves and issues
+   * the same, src/wh-issue.js): pieces (a pack of 100 cards is 100 cards), printed sides (none for a plain item), and
+   * whether a printing house printed it (its printing consumables are its own). Moved here unchanged from the item-done
+   * step.
+   */
+  function whUseArgs(o, it) {
+    const lines = it.quantities && it.quantities.length ? it.quantities.map((l) => ({ qty: l.qty, size: l.size })) : [{ qty: copiesOf(it), size: it.size }];
+    // (The pack's size from the product: an item of one size keeps only its id and label.)
+    const prodNow = getProduct(it.productId);
+    const packCopies = (z) => {
+      const def = z && prodNow && (prodNow.sizes || []).find((x) => x.id === z.id);
+      const pk = z && z.pack ? z : def && def.pack ? def : null;
+      return pk && pk.copies ? Number(pk.copies) : 1;
+    };
+    const pieces = lines.reduce((n, l) => n + (Number(l.qty) || 0) * packCopies(l.size), 0);
+    const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
+    return { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length, atHouse };
+  }
   app.get('/api/admin/queue', requireAdmin, (req, res) => {
     const all = [];
+    const whWait = whRoutes.waitingMap(); // wh: the items whose share of the shelf isn't there (never a block)
     for (const order of store.listOrders()) {
       if (order.cancelled) continue; // (a cancelled order's jobs are not made: QA #9)
       // (Paid in advance and not paid yet: waits apart, never printed. QA #24.)
       const unpaid = waitsForPayment(order);
-      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null } } : {}) }));
+      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null } } : {}), ...(whWait.has(item.id) ? { waitingStock: whWait.get(item.id) } : {}) })); // wh: «مستني الخامة»
     }
     // Oldest first. Several items can be on the presses at once, in any order.
     const byAge = (a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position;
@@ -10004,19 +10025,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // stock they are still taken, at the highest listed price, and put right by the next bill.
       if (status === 'printed') {
         const nowAt = new Date().toISOString();
-        // (Pieces: a pack of 100 cards is 100 cards; sides: the printed ones, none for a plain item. Printed at a
-        // printing house: its printing consumables are its own.)
-        const lines = it.quantities && it.quantities.length ? it.quantities.map((l) => ({ qty: l.qty, size: l.size })) : [{ qty: copiesOf(it), size: it.size }];
-        // (The pack's size from the product: an item of one size keeps only its id and label.)
-        const prodNow = getProduct(it.productId);
-        const packCopies = (z) => {
-          const def = z && prodNow && (prodNow.sizes || []).find((x) => x.id === z.id);
-          const pk = z && z.pack ? z : def && def.pack ? def : null;
-          return pk && pk.copies ? Number(pk.copies) : 1;
-        };
-        const pieces = lines.reduce((n, l) => n + (Number(l.qty) || 0) * packCopies(l.size), 0);
-        const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
-        stock.useForItem(store.db, it, { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length, atHouse, date: finance.dayOf(nowAt), at: nowAt, newId: () => crypto.randomUUID(), orderNo: o.number, by: whoName(req) });
+        // (wh: what it takes is worked out by whUseArgs, below: the warehouse reserves and issues the same. Issued
+        // already by the warehouse («إذن صرف»): nothing more is taken.)
+        stock.useForItem(store.db, it, { ...whUseArgs(o, it), date: finance.dayOf(nowAt), at: nowAt, newId: () => crypto.randomUUID(), orderNo: o.number, by: whoName(req) }); // wh:
       }
       // Finished, or to be made again: no longer at a printing house (QA #42). (The trip kept for the statistics: made
       // again when a reason was given.)
@@ -10817,7 +10828,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const acct = acctRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, dataDir, finSettings, whoStamp, enAr, moneyIn, langOf, staff: staffList, timers: Boolean(cleanupEvery), linkKey: auth.statementKey, siteUrl: notify.siteUrl }); // acct:
   Object.assign(APPROVAL_CHECKS, acct.approvalChecks); // acct:
   // wh: «المخزن» (Management's decisions of 2 Dec 2026, #202; docs/warehouse/how-it-works.md §4).
-  const whRoutes = warehouseRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, products: () => PRODUCTS, getProduct, parties: () => finance.partiesOf(store.db), lockCheck: acct.lockCheck, whoName, isLocked }); // wh:
+  const whRoutes = warehouseRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, products: () => PRODUCTS, getProduct, parties: () => finance.partiesOf(store.db), lockCheck: acct.lockCheck, whoName, isLocked,
+    orders: () => store.listOrders(), waitsForPayment, useArgsOf: whUseArgs }); // wh: (stage 2: the paid items to make, and what each takes)
   Object.assign(APPROVAL_CHECKS, whRoutes.approvalChecks); // wh:
 
   app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
@@ -10975,6 +10987,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (paidNow > 0 && !finance.placesOf(store.db).some((x) => x.id === b.placeId && !x.archived)) throw new HttpError(400, 'badPlace');
     if (paidNow < bill.total && !bill.dueDate) bill.dueDate = finance.addDays(bill.date, p.termsDays || 0);
     const now = new Date().toISOString();
+    // wh: a receipt note Finance matches this bill to (the storekeeper counted the goods in before it was entered).
+    const whNote = b.receiptId ? whIn.noteOf(store.db, String(b.receiptId)) : null; // wh:
+    if (b.receiptId && (!whNote || whNote.partyId !== p.id)) throw new HttpError(400, 'whReceiptGone'); // wh:
     return store.mutate((db) => {
       db.bills ||= [];
       if (db.bills.length >= 50000) throw new HttpError(400, 'tooMany');
@@ -11003,7 +11018,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         l.assetId = a.id;
       }
       // Lines naming a material: into stock at their price (first settling pieces used while there was none).
-      for (const l of saved.lines) if (l.materialId) stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.price, date: saved.date, source: 'bill', billId: saved.id, partyId: p.id, at: now, id: crypto.randomUUID() });
+      // (wh: a stock item the warehouse runs: «في الطريق» until the storekeeper counts it in, src/wh-receive.js.)
+      for (const l of saved.lines) if (l.materialId) stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.price, date: saved.date, source: 'bill', billId: saved.id, partyId: p.id, at: now, id: crypto.randomUUID(), placeId: whIn.billPlace(db, l.materialId, p.id) }); // wh:
+      if (whNote) saved.matched = whIn.matchNote(db, whNote, saved, { date: saved.date > whNote.date ? saved.date : whNote.date, at: now, newId: () => crypto.randomUUID() }); // wh:
       let pay = null;
       if (paidNow > 0) {
         db.supPayments ||= [];
@@ -11036,7 +11053,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       db.supReturns ||= [];
       const saved = { id: crypto.randomUUID(), partyId: p.id, ...ret, createdAt: new Date().toISOString(), ...whoStamp(req) };
       // (Goods sent back leave stock, oldest first, as a 'return': not waste, so not a loss in Accounts.)
-      if (ret.materialId) saved.moveId = stock.consume(db, { materialId: ret.materialId, qty: ret.qty, kind: 'return', date: ret.date, at: saved.createdAt, id: crypto.randomUUID(), note: ret.text, by: whoName(req) }).id;
+      if (ret.materialId) saved.moveId = stock.consume(db, { materialId: ret.materialId, qty: ret.qty, kind: 'return', date: ret.date, at: saved.createdAt, id: crypto.randomUUID(), note: ret.text, by: whoName(req), placeId: whIn.returnPlace(db, ret.materialId, p.id, ret.qty) }).id; // wh: billed, never delivered: from what is on the way
       db.supReturns.push(saved);
       return { ret: saved, party: { id: p.id, name: p.name, ...finance.partySummary(db, p, finToday()) } };
     });
@@ -11167,6 +11184,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!b) throw new HttpError(404, 'billGone');
       b.void = { at: new Date().toISOString(), ...whoStamp(req) };
       // (Its stock: what is still there goes; what was already used stays used, at what it cost.)
+      whIn.unmatchBill(db, b.id, { at: b.void.at }); // wh: what the storekeeper counted in stays on the shelf, with no bill
       stock.voidBillLots(db, b.id, b.void.at);
       // (A machine bought with it goes with it: D-50.)
       for (const a of db.assets || []) if (!a.void && a.from && a.from.billId === b.id) a.void = { at: b.void.at, ...whoStamp(req), withBill: b.id };
