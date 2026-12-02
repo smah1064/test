@@ -160,3 +160,11 @@ and English, as Management and Finance (no tab).
 **Known limits:** a machine bought on credit is typed on the partners page, not in the bills' screen (D-50). Start again
 keeps the receipt counters (D-54).
 
+## Screenshots for the [MERGE] issue (2 Dec 2026)
+
+`docs/accounting/screens/`: every books screen with made-up example data (the same as the preview script), at 1366 px
+in Arabic and English and at 360 px in Arabic, plus «اليوم» with «صندوقي» and «مرتبي» on a phone. Compare each with its
+approved picture in `docs/accounting/pictures/`. Taking them found one bug, fixed before the merge: moving straight from
+one books tab to another drew the new tab once with the last tab's data (a page error); a browser test now walks every
+tab both ways.
+
