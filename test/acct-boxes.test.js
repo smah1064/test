@@ -277,8 +277,15 @@ test('refill with the approved total, then close: what is left goes back', async
   assert.strictEqual(r.json.left, st.left + st.approvedSinceRefill);
   assert.strictEqual(r.json.approvedSinceRefill, 0);
   assert.strictEqual((await call(`/api/admin/books/boxes/${boxId}/refill`, 'POST', {}, owner)).json.code, 'nothingToRefill');
+  // (#191: not while a spend of it waits for a decision: the 4,999 spent above waits for review.)
+  const waiting = (await call(`/api/admin/books/boxes?id=${boxId}`, 'GET', undefined, owner)).json.box.expenses.filter((x) => x.status === 'waiting');
+  assert.strictEqual(waiting.length, 1);
+  const refused = await call(`/api/admin/books/boxes/${boxId}/close`, 'POST', { placeId: 'cash' }, owner);
+  assert.strictEqual(refused.status, 409);
+  assert.strictEqual(refused.json.code, 'boxWaitingOne');
+  assert.strictEqual((await call(`/api/admin/books/box-expenses/${waiting[0].id}/approve`, 'POST', {}, owner)).status, 200);
   const c = await call(`/api/admin/books/boxes/${boxId}/close`, 'POST', { placeId: 'cash' }, owner);
-  assert.strictEqual(c.status, 200);
+  assert.strictEqual(c.status, 200, c.text);
   assert.strictEqual((await call('/api/admin/books/mybox', 'GET', undefined, ahmed)).json.box, null);
   const t = await call('/api/admin/books/report?kind=balance&period=all', 'GET', undefined, owner);
   assert.ok(!t.json.report.assets.some((a) => a.code === '1150'), 'the box holds nothing');

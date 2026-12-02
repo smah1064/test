@@ -25,12 +25,14 @@ const arDigits = (s) => String(s).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d
 /** A month 'YYYY-MM' in words. */
 const monthWords = (ym, lang) => { const [y, m] = ym.split('-').map(Number); return lang === 'ar' ? `${MONTHS_AR[m - 1]} ${arDigits(y)}` : `${MONTHS_EN[m - 1]} ${y}`; };
 const dayWords = (d, lang) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return ''; const [y, m, dd] = d.split('-').map(Number); return lang === 'ar' ? `${arDigits(dd)} ${MONTHS_AR[m - 1]} ${arDigits(y)}` : `${dd} ${MONTHS_EN[m - 1]} ${y}`; };
-/** An amount with thousands marks (٬ in Arabic) and the currency. */
+/** An amount with thousands marks and the currency: «١,٠٢٧.٥٠ ج.م.» / "EGP 1,027.50". */
 function moneyText(n, lang) {
   const v = Math.round((Number(n) || 0) * 100) / 100;
   const s = v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
-  // (The Cairo font has no «٬»: the thousands mark is a plain comma, as the pictures show «٥,٠٠٠».)
-  return lang === 'ar' ? `${arDigits(s).replace('.', '٫')} ج.م.` : `EGP ${s}`;
+  // (The PDF draws «٬» and «٫» with the Latin Cairo, which has neither (src/calendar-grid.js puts only Arabic letters
+  // and digits in the Arabic one): the thousands mark is a plain comma, as the pictures show «٥,٠٠٠», and the decimal
+  // mark a plain point, «١,٠٢٧.٥٠» (#200; it printed a box).)
+  return lang === 'ar' ? `${arDigits(s)} ج.م.` : `EGP ${s}`;
 }
 
 const W = {

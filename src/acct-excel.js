@@ -137,7 +137,7 @@ function workbook(books, { lang = 'ar', from = null, to = null, receipts = null 
   const extra = [];
   if (receipts) {
     const rr = [periodRow, [], { bold: true, cells: [w.no, w.date, w.kind, w.who, w.memo, w.place, w.amount, w.how, w.state] }];
-    for (const r of receipts) rr.push([r.no, r.date, r.dir === 'in' ? w.in : w.out, r.who || '', nm(r.what), r.placeName ? nm(r.placeName) : '', r.dir === 'in' ? r.amount : -r.amount, r.manual ? w.manual : w.auto, r.void ? w.void : r.waiting ? w.waiting : '']);
+    for (const r of receipts) rr.push([r.no, r.date, r.dir === 'in' ? w.in : w.out, nm(r.who), /* (#185: a partner's name is { en, ar }) */ nm(r.what), r.placeName ? nm(r.placeName) : '', r.dir === 'in' ? r.amount : -r.amount, r.manual ? w.manual : w.auto, r.void ? w.void : r.waiting ? w.waiting : '']);
     extra.push({ name: w.receipts, rows: rr, widths: [12, 12, 10, 26, 40, 22, 14, 10, 14] });
   }
   return xlsx([
