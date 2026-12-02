@@ -23,3 +23,16 @@
   .mk-consent-btns button { padding: 10px 16px; }
 }
 @media print { .mk-consent { display: none !important; } }
+/* «كلّمنا واتساب» (stage 2, picture m8): a green round button with its label at the bottom of the page, on the side
+   the page starts from (the right in Arabic, the left in English); lifted above the consent message while it shows. */
+.mk-wa {
+  position: fixed; z-index: 89; inset-inline-start: 16px; bottom: calc(16px + env(safe-area-inset-bottom) + var(--mk-wa-lift, 0px));
+  display: flex; align-items: center; gap: 10px; flex-direction: row-reverse; text-decoration: none;
+  transition: bottom .2s ease;
+}
+.mk-wa-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #25d366; box-shadow: 0 6px 18px rgba(0, 0, 0, .22); flex: none; }
+.mk-wa-label { background: #fff; color: #171a21; font-weight: 700; font-size: 15px; padding: 9px 16px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0, 0, 0, .14); white-space: nowrap; }
+.mk-wa:hover .mk-wa-icon { background: #1ebe5b; }
+.mk-wa:focus-visible { outline: none; }
+.mk-wa:focus-visible .mk-wa-icon { outline: 3px solid #171a21; outline-offset: 3px; }
+@media print { .mk-wa { display: none !important; } }

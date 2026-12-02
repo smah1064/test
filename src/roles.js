@@ -297,6 +297,17 @@ const ROUTES = {
   'GET /api/admin/marketing': { perm: 'marketing.view' },
   'GET /api/admin/marketing.csv': { perm: 'marketing.view' },
   'GET /api/admin/marketing/settings': { perm: 'marketing.view' },
+  // (Stage 2: carts and customers; mobiles and the value in profit only for Management.)
+  'GET /api/admin/marketing/customers': { perm: 'marketing.view' },
+  // (Stage 3: campaign links, their QR codes and influencers: the «التسويق» role works on them, decision 4.)
+  'GET /api/admin/marketing/links': { perm: 'marketing.view' },
+  'POST /api/admin/marketing/links': { perm: 'marketing.view', limit: '2kb', label: L('New campaign link', 'رابط حملة جديد') },
+  'DELETE /api/admin/marketing/links/:code': { perm: 'marketing.view', label: L('Stopped a campaign link', 'وقّف رابط حملة') },
+  'GET /api/admin/marketing/links/:code/qr.png': { perm: 'marketing.view' },
+  // (Coupon results on «الكوبونات»'s rows: for everyone who sees coupons.)
+  'GET /api/admin/marketing/coupons': { perm: 'coupons.view' },
+  'POST /api/admin/marketing/partners': { perm: 'marketing.view', limit: '2kb', label: L('New influencer', 'مؤثر جديد') },
+  'PATCH /api/admin/marketing/partners/:id': { perm: 'marketing.view', limit: '2kb', label: L('Changed an influencer', 'عدّل مؤثر') },
   'PUT /api/admin/marketing/settings': { perm: 'owner-only', limit: '1kb', label: L('Marketing tools (Google Analytics)', 'أدوات التسويق (جوجل أناليتكس)') },
   // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142; src/acct-routes.js). Stage 1: the books, reports, setup.
   'GET /api/admin/books/home': { perm: 'books.view' },

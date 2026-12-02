@@ -8,4 +8,7 @@ Object.assign(window.POD_STRINGS, {
   'mk.consent.yes': ['OK', 'موافق'],
   'mk.consent.no': ['No, thanks', 'لا، شكرًا'],
   'mk.consent.details': ['Details', 'التفاصيل'],
+  // The WhatsApp button (stage 2, picture m8) and the first line it writes.
+  'mk.wa.label': ['Chat on WhatsApp', 'كلّمنا واتساب'],
+  'mk.wa.text': ['Hello ebda3 👋 I have a question about:', 'أهلًا إبداع 👋 عندي سؤال عن:'],
 });

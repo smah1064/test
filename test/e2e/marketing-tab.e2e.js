@@ -88,9 +88,9 @@ test('the menu: a «التسويق» group between «الكتالوج» and «ا
 
 test('«نظرة عامة»: the tiles, the path to purchase, where they come from, the campaigns (Arabic, a computer)', async () => {
   const { ctx, page } = await open();
-  assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['نظرة عامة', 'الزوار والمصادر', 'الأدوات']);
+  assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['نظرة عامة', 'الزوار والمصادر', 'السلات والعملاء', 'الحملات والمؤثرين', 'الأدوات']);
   assert.match(await page.innerText('#tab-marketing .st-periods .na-chip.on'), /الشهر ده/);
-  assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['visits', 'uniques', 'paidOrders', 'sales', 'avgOrder', 'newCustomers']);
+  assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['visits', 'uniques', 'paidOrders', 'sales', 'avgOrder', 'newCustomers', 'cac', 'roas'], 'stage 3: the cost of a new customer and the return, for Management');
   assert.match(await page.innerText('[data-mk-tile="visits"]'), /^٦\s*زيارة/);
   assert.match(await page.innerText('[data-mk-tile="uniques"]'), /^٦\s*زائر مختلف/);
   assert.match(await page.innerText('[data-mk-tile="paidOrders"]'), /٢\s*طلب مدفوع\s*اشتروا: ٣٣٫٣٪ من الزوار/);
@@ -116,7 +116,7 @@ test('«الزوار والمصادر»: the tiles, every source with its total,
   const { ctx, page } = await open();
   await page.click('[data-mk-sub="visitors"]');
   await page.waitForSelector('#tab-marketing [data-mk-part="sources"]');
-  assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['visits', 'uniques', 'views', 'perVisit', 'mobile', 'egypt', 'duration']);
+  assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['visits', 'uniques', 'views', 'perVisit', 'mobile', 'egypt', 'wa', 'duration']);
   assert.match(await page.innerText('[data-mk-tile="mobile"]'), /٨٣٫٣٪/);
   assert.match(await page.innerText('[data-mk-tile="egypt"]'), /٨٣٫٣٪[\s\S]*السعودية/);
   const rows = await page.$$eval('#tab-marketing [data-mk-ch]', (r) => r.map((x) => x.dataset.mkCh));
@@ -143,6 +143,8 @@ test('«الأدوات»: Management saves Google Analytics; the consent message
   await page.click('[data-mk-ga] button[type=submit]');
   await page.waitForFunction(() => /شغّال/.test(document.querySelector('[data-mk-tool="ga4"] h3').innerText));
   assert.strictEqual(await page.inputValue('#mk-ga-id'), 'G-TEST12345');
+  // (Stage 2: the WhatsApp button's card; this test server has no SHOP_WHATSAPP number.)
+  assert.match(await page.innerText('[data-mk-tool="wa"]'), /زرار الواتساب في صفحات الموقع\s*مقفول[\s\S]*مفيش رقم واتساب متسجل[\s\S]*اعرض الزرار/);
   assert.match(await page.innerText('[data-mk-consent-preview]'), /بنستخدم جوجل أناليتكس[\s\S]*موافق[\s\S]*لا، شكرًا[\s\S]*التفاصيل/);
   const role = await page.innerText('[data-mk-box="role"]');
   assert.match(role, /المكسب والتكاليف والحسابات\s*✗ لأ/);
@@ -173,7 +175,7 @@ test('English, and a phone: nothing sideways, the sources as rows, every button 
   for (const [lang, width] of [['en', 1366], ['ar', 390], ['en', 390], ['ar', 360]]) {
     const { ctx, page } = await open({ lang, width });
     if (lang === 'en') {
-      assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['Overview', 'Visitors & sources', 'Tools']);
+      assert.deepStrictEqual(await page.$$eval('#tab-marketing .mk-tabs button', (b) => b.map((x) => x.innerText.trim())), ['Overview', 'Visitors & sources', 'Carts & customers', 'Campaigns & influencers', 'Tools']);
       assert.match(await page.innerText('[data-mk-box="funnel"] h3'), /The path to purchase/);
     }
     assert.ok(await noSideways(page), `${lang} ${width}: overview`);

@@ -167,8 +167,35 @@ window.PODMarketing = (() => {
   function source() {
     const s = read(localStorage, 'pod-src');
     if (!s || !s.ch || Date.now() - (Number(s.at) || 0) > SRC_DAYS * 864e5) return null;
-    return { ch: s.ch, ...(s.camp ? { camp: s.camp } : {}), ...(s.partner ? { partner: s.partner } : {}), ...(s.paid ? { paid: true } : {}) };
+    // (Pressed «كلّمنا واتساب» in the 30 days before: the order says so, for «منهم طلبوا بعدها».)
+    const wa = read(localStorage, 'pod-wa');
+    const waRecent = Boolean(wa && Date.now() - (Number(wa.at) || 0) < SRC_DAYS * 864e5);
+    return { ch: s.ch, ...(s.camp ? { camp: s.camp } : {}), ...(s.partner ? { partner: s.partner } : {}), ...(s.paid ? { paid: true } : {}), ...(waRecent ? { wa: true } : {}) };
   }
+
+  // ---------- Searches (stage 2) ----------
+  // The home page says what was searched for and how many products it found (pod:search, on every key): sent once the
+  // visitor stops typing for 2 seconds, or leaves the page, and the same words only once per page.
+  let searchTimer = null;
+  let searchNow = null;
+  const searchSent = new Set();
+  function sendSearch() {
+    if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+    const s = searchNow;
+    searchNow = null;
+    if (!s || searchSent.has(s.q)) return;
+    searchSent.add(s.q);
+    send({ ev: 'search', p: path(), s: s.q, n: s.n });
+  }
+  document.addEventListener('pod:search', (e) => {
+    const d = e.detail || {};
+    const q = typeof d.q === 'string' ? d.q.trim().slice(0, 60) : '';
+    if (q.length < 2) return;
+    searchNow = { q, n: Math.max(0, Number(d.n) || 0) };
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(sendSearch, 2000);
+  });
+  window.addEventListener('pagehide', sendSearch);
 
   // ---------- Steps on the path to purchase ----------
   document.addEventListener('pod:cartchange', (e) => { if (e.detail && e.detail.added > 0) send({ ev: 'cart', p: path() }); });
@@ -187,6 +214,8 @@ window.PODMarketing = (() => {
 
   // ---------- The consent message and Google Analytics 4 ----------
   let config = null;
+  let configP = null;
+  const getConfig = () => (configP || (configP = loadConfig()));
   async function loadConfig() {
     const cached = read(sessionStorage, 'pod-mk-config');
     if (cached && Date.now() - cached.at < 10 * 60e3) return cached.c;
@@ -243,12 +272,20 @@ window.PODMarketing = (() => {
       write(localStorage, 'pod-consent', { v: CONSENT_FOR, a: yes ? 'yes' : 'no', at: Date.now() });
       bar.remove();
       bar = null;
+      placeWa();
       if (yes) startGa(config && config.ga4); else stopGa();
     });
     document.body.appendChild(bar);
+    placeWa();
+    // (The message's height changes as its text wraps, fonts load, the phone turns or the language switches: the
+    // WhatsApp button follows it, never under it.)
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(() => { if (bar) placeWa(); else ro.disconnect(); });
+      ro.observe(bar);
+    }
   }
   async function consent() {
-    config = await loadConfig();
+    config = await getConfig();
     if (!config || !config.ga4) return; // (GA4 off: no message, nothing loads.)
     if (gaPage(location.href, '').private) return; // (A page with a private key: no message, nothing loads.)
     const c = read(localStorage, 'pod-consent');
@@ -256,7 +293,49 @@ window.PODMarketing = (() => {
     if (c.a === 'yes') startGa(config.ga4);
     return undefined;
   }
-  document.addEventListener('pod:langchange', drawBar);
+  document.addEventListener('pod:langchange', () => { drawBar(); drawWa(); });
+
+  // ---------- «كلّمنا واتساب» (stage 2, picture m8; Management confirmed it, 1 Dec 2026) ----------
+  // A button at the bottom of the site's pages that opens WhatsApp with the site's number (SHOP_WHATSAPP) and a first
+  // line ready. Not on the pages where the bottom of the screen is the visitor's work (the editor, the kids book, photo
+  // prints, the cart). Turned off in «التسويق» → «الأدوات». A press is counted (no personal data), and remembered in
+  // this browser for 30 days so an order after it says so.
+  const NO_WA = new Set(['/editor', '/book', '/photos', '/cart']);
+  let wa = null;
+  function waLink() {
+    const id = idOf();
+    const page = `${location.origin}${path() === '/' ? '/' : path()}${id ? `?${path() === '/designs' ? 'cat' : 'id'}=${encodeURIComponent(id)}` : ''}`;
+    return `https://wa.me/${config.wa}?text=${encodeURIComponent(`${t('mk.wa.text')}\n${page}`)}`;
+  }
+  function drawWa() {
+    if (!wa || !config || !config.wa) return;
+    wa.href = waLink();
+    wa.setAttribute('aria-label', t('mk.wa.label'));
+    wa.querySelector('.mk-wa-label').textContent = t('mk.wa.label');
+  }
+  /** Above the consent message while it is there, so neither hides the other. */
+  function placeWa() {
+    if (!wa) return;
+    wa.style.setProperty('--mk-wa-lift', bar ? `${bar.offsetHeight + 12}px` : '0px');
+  }
+  async function showWa() {
+    const c = await getConfig();
+    if (!c || !/^\d{8,15}$/.test(c.wa || '') || NO_WA.has(path()) || document.getElementById('mk-wa')) return;
+    config = config || c;
+    wa = document.createElement('a');
+    wa.id = 'mk-wa';
+    wa.className = 'mk-wa';
+    wa.target = '_blank';
+    wa.rel = 'noopener';
+    wa.innerHTML = '<span class="mk-wa-label"></span><span class="mk-wa-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.4.7 4.7 1.9 6.7L3 29l6.9-2.1c1.9 1.1 4 1.6 6.1 1.6 7 0 12.7-5.6 12.7-12.6S23 3 16 3zm0 23.2c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4.1 1.2 1.2-4-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.6C5.3 9.8 10.1 5.1 16 5.1s10.7 4.7 10.7 10.6S21.9 26.2 16 26.2zm5.9-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.7c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7c0 1.6 1.2 3.1 1.3 3.3s2.3 3.5 5.6 4.9c2.1.9 2.9 1 3.9.8.6-.1 1.9-.8 2.2-1.5s.3-1.3.2-1.5-.3-.2-.7-.4z"/></svg></span>';
+    wa.addEventListener('click', () => {
+      send({ ev: 'wa', p: path() });
+      write(localStorage, 'pod-wa', { at: Date.now() });
+    });
+    drawWa();
+    document.body.appendChild(wa);
+    placeWa();
+  }
 
   function start() {
     // (The stylesheet with the same version stamp as this script.)
@@ -270,6 +349,7 @@ window.PODMarketing = (() => {
     view();
     watchCheckout();
     consent();
+    showWa();
   }
   // (After the page has loaded: the beacon never delays it.)
   if (document.readyState === 'complete') setTimeout(start, 0);
