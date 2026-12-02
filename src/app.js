@@ -9513,6 +9513,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
     return { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length, atHouse };
   }
+  /** wh: stage 4, the library design an item's ready design was added from, unchanged, for a ready-made piece (W-52). */
+  function whReadyOf(o, it) {
+    const d = it && it.designId ? store.getDesign(it.designId) : null;
+    return d && readyDesign(d) ? d.readyFrom : null;
+  }
   /**
    * wh: stage 3, a work plan's job (Management, 30 Nov): its part's pieces, as an item of their own, and what they take
    * (the warehouse's hand-over slip for that job). Null when the item has no plan or no such job.
@@ -10844,7 +10849,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // wh: «المخزن» (Management's decisions of 2 Dec 2026, #202; docs/warehouse/how-it-works.md §4).
   const whRoutes = warehouseRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, products: () => PRODUCTS, getProduct, parties: () => finance.partiesOf(store.db), lockCheck: acct.lockCheck, whoName, isLocked,
     orders: () => store.listOrders(), waitsForPayment, useArgsOf: whUseArgs, // wh: (stage 2: the paid items to make, and what each takes)
-    jobArgsOf: whJobArgs, dataDir, sharp }); // wh: (stage 3: a work plan's job; the notes' photos)
+    jobArgsOf: whJobArgs, dataDir, sharp, // wh: (stage 3: a work plan's job; the notes' photos)
+    readyOf: whReadyOf }); // wh: (stage 4: an item's ready design, for a ready-made piece)
   Object.assign(APPROVAL_CHECKS, whRoutes.approvalChecks); // wh:
 
   app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
