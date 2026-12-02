@@ -234,6 +234,7 @@
     if (window.AdminFinance) AdminFinance.reset();
     if (window.AdminAccounts) AdminAccounts.reset();
     if (window.AdminBooks) AdminBooks.reset(); // acct: «الدفاتر» (#142)
+    if (window.AdminWarehouse) AdminWarehouse.reset(); // wh: «المخزن» (#202)
     if (window.AdminProblems) AdminProblems.reset();
     if (window.AdminHouseJobs) AdminHouseJobs.reset();
     if (window.AdminStats) AdminStats.reset();
@@ -356,7 +357,7 @@
   // ---------- The new layout (owner's approved redesign: QA #67, stage 1) ----------
   // A side menu by groups on a computer; on a phone a bottom bar with the role's main screens and «المزيد» for the
   // rest; one search box at the top; Today first. The screens themselves are the ones the old tabs opened.
-  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'], marketing: ['today', 'marketing', 'coupons'] };
+  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'], marketing: ['today', 'marketing', 'coupons'], warehouse: ['today', 'warehouse', 'queue'] }; // wh: the storekeeper's bar
   // (The phone bar's shorter words for two of them.)
   const BAR_WORDS = { orders: 'sh.ordersShort', library: 'sh.libraryShort' };
   const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count', housejobs: 'hj-count' };
@@ -386,7 +387,7 @@
   function barTabs() {
     if (!access) return [];
     const roles = access.roles || [];
-    const main = access.owner ? 'owner' : ['operations', 'finance', 'catalogue', 'marketing'].find((r) => roles.includes(r)) || 'owner';
+    const main = access.owner ? 'owner' : ['operations', 'finance', 'catalogue', 'marketing', 'warehouse'].find((r) => roles.includes(r)) || 'owner'; // wh: + warehouse
     return (BAR[main] || BAR.owner).filter((tb) => AdminRoles.tabAllowed(access, tb));
   }
   /** The menu's group names only over a group with something this person may open; who is signed in; the phone bar. */
@@ -397,6 +398,12 @@
     const seesMoney = ['orders.amounts', 'payments', 'accounts.view', 'payables', 'cash'].some((p) => can(p));
     const after = document.querySelector(`#na-nav [data-tab="${seesMoney ? 'cash' : 'houses'}"]`);
     if (mat && after && after.nextElementSibling !== mat) after.after(mat);
+    // wh: «المخزن» under the production tools, after the printers & workshops (picture wh-1); «الخامات والمخزون» moves
+    // into it (W-19): its menu item is hidden for whoever opens «المخزن» (the older screen stays a link inside it).
+    const whLink = document.querySelector('#na-nav [data-tab="warehouse"]');
+    const houses = document.querySelector('#na-nav [data-tab="houses"]');
+    if (whLink && houses && houses.nextElementSibling !== whLink) houses.after(whLink);
+    if (mat && whLink && !whLink.hidden) mat.hidden = true;
     document.querySelectorAll('#na-nav .na-group').forEach((g) => {
       let n = g.nextElementSibling;
       let any = false;
@@ -640,6 +647,7 @@
     $('tab-parties').hidden = tab !== 'parties';
     $('tab-cash').hidden = tab !== 'cash';
     $('tab-materials').hidden = tab !== 'materials';
+    if ($('tab-warehouse')) $('tab-warehouse').hidden = tab !== 'warehouse'; // wh:
     $('tab-problems').hidden = tab !== 'problems';
     $('tab-housejobs').hidden = tab !== 'housejobs';
     $('tab-stats').hidden = tab !== 'stats';
@@ -3304,6 +3312,7 @@
       if (tab === 'cash') cashPlacesList = null; // (renamed or new places are offered with the next payment)
       await AdminFinance.show(tab, { auto });
     }
+    else if (tab === 'warehouse' && window.AdminWarehouse) await AdminWarehouse.show({ auto }); // wh: «المخزن»
     else if (tab === 'problems' && window.AdminProblems) await AdminProblems.show({ auto });
     else if (tab === 'housejobs' && window.AdminHouseJobs) await AdminHouseJobs.show({ auto });
     else if (tab === 'stats' && window.AdminStats) await AdminStats.show({ auto });
@@ -3357,6 +3366,7 @@
     if (tab === 'houses' && housesData) renderHouses(housesData);
     if (tab === 'accounts' && window.AdminAccounts) AdminAccounts.onLang();
     if (window.AdminBooks) AdminBooks.onLang(); // acct: «الدفاتر» (#142)
+    if (window.AdminWarehouse) AdminWarehouse.onLang(); // wh: «المخزن»
     if (tab === 'coupons' && couponData) renderCoupons(couponData);
     if (tab === 'customers' && customerData) renderCustomers(customerData);
     if (tab === 'staff') AdminStaff.onLang();
@@ -4720,6 +4730,8 @@
   if (window.AdminStats) AdminStats.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   // acct: «الدفاتر», the second row of tabs inside «الحسابات» (Management's plan, 1 Dec 2026, #142).
   if (window.AdminBooks) AdminBooks.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g), sentForApproval }); // acct:
+  // wh: «المخزن», a menu item of its own (Management's plan and pictures, #202).
+  if (window.AdminWarehouse) AdminWarehouse.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), sentForApproval }); // wh:
   // «التسويق» (#139, stage 1).
   if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
