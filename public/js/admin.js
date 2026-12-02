@@ -1062,7 +1062,10 @@
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
     // (DTG: the transparent PNG the job card recommends, and the white underbase when any piece is a dark colour, as
     // the card says. QA #156: the plain PDF was ticked and no white layer for black T-shirts.)
-    const transfer = !item.kind && !item.merge && procs.length === 1 && ['sublimation', 'dtf', 'dtg'].includes(procs[0]) && offered.includes(RECOMMENDED[procs[0]]) ? RECOMMENDED[procs[0]] : null;
+    // (A normal product: the dashboard's data says kind "product" (src/app.js adminItem), a test item may have none.
+    // QA #156 again: `!item.kind` never matched in the real dashboard.)
+    const plainProduct = !item.kind || item.kind === 'product';
+    const transfer = plainProduct && !item.merge && procs.length === 1 && ['sublimation', 'dtf', 'dtg'].includes(procs[0]) && offered.includes(RECOMMENDED[procs[0]]) ? RECOMMENDED[procs[0]] : null;
     const underbase = transfer === 'png' && procs[0] === 'dtg' && anyDark(item) && offered.includes('dtg-white') ? ['dtg-white'] : [];
     const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-pdf'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...underbase, ...(item.uvWhite ? ['uv-white'] : [])];
     // (Sent again while it is at the same house: its agreed day and sample choice as they are. Else a sample when the

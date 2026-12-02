@@ -376,6 +376,8 @@ test('Management, Arabic, 1366 px: the edit page in six groups, Save in view whi
     await shot(page, 'editor-owner-1366-ar-leave');
     assert.strictEqual(await answer(page, false), 'تخرج من غير حفظ؟فيه تعديلات على المنتج ده لسه ما اتحفظتش. لو خرجت دلوقتي هتروح. كمّل التعديلاخرج من غير حفظ');
     assert.strictEqual(await page.locator('#pm-ehead').count(), 1, 'still on the product');
+    // (Before the browser's Back: the question just answered has taken its own Back step off, however busy the machine.)
+    await page.waitForFunction(() => !(history.state && Number.isInteger(history.state.podStep)), null, { timeout: 15000 });
     await page.goBack();
     assert.match(await answer(page, false), /تخرج من غير حفظ؟/);
     assert.strictEqual(await page.locator('#pm-ehead').count(), 1);

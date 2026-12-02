@@ -4098,10 +4098,15 @@ for (const [key, zone] of Object.entries(MOVE_ZONES)) {
  * Unknown options or choices are refused (null + error).
  */
 function cleanOptions(product, raw) {
-  if (!product.options || !raw || typeof raw !== 'object') return { options: null };
+  if (!product.options) return { options: null };
+  if (!raw || typeof raw !== 'object') raw = {};
   const out = {};
   for (const opt of product.options) {
-    const want = raw[opt.id];
+    let want = raw[opt.id];
+    // An option always shown (a calendar's year: the months printed depend on it) is kept even when the customer left
+    // it on its first choice: the editor sends only what was tapped (QA #178: the default 2027 never reached the order).
+    // (Not a layer's colour: the editor always sends those, with their start colour.)
+    if ((want == null || want === '') && opt.keepDefault && !opt.layer && opt.choices.length) want = opt.choices[0].id;
     if (want == null || want === '') continue;
     const choice = opt.choices.find((c) => c.id === String(want));
     if (!choice) return { error: true };

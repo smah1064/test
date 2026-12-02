@@ -71,8 +71,15 @@ test('#168: with the WhatsApp button on, the footer\'s last links can be tapped,
       // (The consent message, if any, is answered first: it lifts the button.)
       const no = page.locator('[data-mk-consent="no"], [data-mk-no]');
       if (await no.count()) await no.first().click().catch(() => {});
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await page.waitForTimeout(250);
+      // (At the very bottom, and still there once the page stopped growing: a product page fills in after it loads.)
+      let last = -1;
+      for (let k = 0; k < 40; k += 1) {
+        const h = await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); return document.documentElement.scrollHeight; });
+        await page.waitForTimeout(250);
+        const atEnd = await page.evaluate(() => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1);
+        if (atEnd && h === last) break;
+        last = h;
+      }
       const hidden = await page.evaluate(() => {
         const btn = document.getElementById('mk-wa').getBoundingClientRect();
         const links = [...document.querySelectorAll('footer a')].filter((a) => a.offsetParent);
