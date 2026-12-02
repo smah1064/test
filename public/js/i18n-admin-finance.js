@@ -249,7 +249,7 @@ Object.assign(window.POD_STRINGS, {
   // («ده أصل (ماكينة)» on a bill's line, D-50, Management 2 Dec 2026.)
   'fin.b.asset': ['This is an asset (a machine)', 'ده أصل (ماكينة)'],
   'fin.b.assetYears': ['How many years does it last?', 'عمره كام سنة؟'],
-  'fin.b.assetHint': ['The books spread its price over these years («الشركاء والأصول»).', 'الدفاتر هتوزّع تمنه على السنين دي («الشركاء والأصول»).'],
+  'fin.b.assetHint': ['The books spread its price over these years (“Partners & assets”).', 'الدفاتر هتوزّع تمنه على السنين دي («الشركاء والأصول»).'],
   'fin.e.assetYears': ['Line {n}: type how many years the machine lasts (1 to 50).', 'السطر {n}: اكتب عمر الماكينة بالسنين (من ١ لـ ٥٠).'],
   'fin.e.total': ['The bill\'s total is zero.', 'إجمالي الفاتورة صفر.'],
   'fin.e.part': ['Write what is paid now: more than zero and less than the total.', 'اكتب المدفوع دلوقتي: أكبر من صفر وأقل من الإجمالي.'],
