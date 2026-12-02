@@ -214,3 +214,18 @@ test('sizes that are not packs of copies (banner sizes, photo-book pages) count 
     assert.strictEqual(r.cheaper, undefined);
   }
 });
+
+test('#157: 400 business cards cost what 500 do: the cart says so, in the pack\'s own word, and takes 500 in one tap', async () => {
+  const { design, key } = await makeDesign({ productId: 'bizcards', color: 'matte', size: '100' });
+  const four = await (await setQty(design.id, { copies: 400 }, key)).json();
+  assert.strictEqual(four.count.n, 400);
+  assert.strictEqual(four.count.cheaper, undefined, 'none cost less');
+  assert.strictEqual(four.count.same.copies, 500, JSON.stringify(four.count));
+  assert.match(four.count.same.label.ar, /500 كارت/);
+  // 500: nothing more for the same price.
+  const five = await (await setQty(design.id, { copies: 500 }, key)).json();
+  assert.strictEqual(five.count.n, 500);
+  assert.strictEqual(five.count.same, undefined, JSON.stringify(five.count));
+  // The same price: what 500 cost is what 400 cost.
+  assert.strictEqual(five.entry.price, four.count.same.price, JSON.stringify(five.entry));
+});

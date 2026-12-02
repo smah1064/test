@@ -60,6 +60,18 @@
     .placed-actions .btn { flex: 1 1 220px; }
     .dlv-top { margin: 8px 0 0; font-size: 16px; font-weight: 700; color: var(--ink); }
     .placed .dlv-top { font-size: 17px; }
+    /* Paying by transfer: the amount, the Vodafone Cash number and the InstaPay address, one box each with «انسخ» at
+       its end (#171, the owner's approved picture). A phone: the name over the value, the button beside both (44 px);
+       wider: one row. The value stays left to right and large enough to read; a long address wraps in its box. */
+    .pay-state .pm-to { display: grid; gap: 8px; margin: 8px 0 2px; }
+    .pay-state .pm-to-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k b" "v b"; align-items: center; gap: 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+    .pay-state .pm-to-k { grid-area: k; font-size: 13.5px; line-height: 1.4; }
+    .pay-state .pm-to-v { grid-area: v; justify-self: start; max-width: 100%; min-width: 0; font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+    .pay-state .pm-copy { grid-area: b; min-height: 44px; min-width: 76px; padding-inline: 14px; font-size: 15px; font-weight: 700; }
+    .pay-state .pm-copy.is-copied { background: #15803d; border-color: #15803d; color: #fff; }
+    @media (min-width: 560px) {
+      .pay-state .pm-to-line { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "k v b"; gap: 0 14px; padding: 8px 10px 8px 14px; }
+    }
   </style>
 </head>
 <body data-title-key="order.pageTitle">
@@ -138,6 +150,8 @@
         delivered: '<path d="M3 10 12 3l9 7v11H3z"/><path d="m8.5 14.5 2.5 2.5 4.5-5"/>',
       };
       let order = null;
+      let payFile = null; // the transfer's screenshot, chosen and not sent yet (QA #173)
+      let paySending = false;
       let error = null;
       // "Order again" state, kept across the auto-refresh re-renders.
       const reo = { busy: false, added: 0, skipped: null, error: null };
@@ -335,7 +349,16 @@
         const h = POD.num(p.holdHours || 24);
         // (One transfer card: both the wallet number and the InstaPay address, whichever the shop has set.)
         const all = p.payToAll && (p.payToAll.wallet || p.payToAll.instapay) ? Object.entries(p.payToAll) : [[p.method, p.payTo]];
-        const to = `<span class="pm-to">${all.map(([k, v]) => `<span class="pm-to-line"><span class="muted">${esc(t('pay.way.' + k))}:</span> <bdi dir="ltr"><b>${esc(v || '')}</b></bdi></span>`).join('')}</span>`;
+        // The amount, the Vodafone Cash number and the InstaPay address, each with «انسخ» at its end (#171, the owner's
+        // approved picture, 2 Dec): one tap copies the value as a wallet app wants it (the amount a plain number in
+        // Latin digits, no «ج.م.»). Only the lines that are set; after a part payment, the amount left.
+        const plainAmount = (n) => String(Math.round((Number(n) || 0) * 100) / 100);
+        const copyLine = (label, value) => `<span class="pm-to-line"><span class="pm-to-k muted">${esc(label)}</span> <bdi dir="ltr" class="pm-to-v"><b>${esc(value)}</b></bdi> <button class="btn btn-sm pm-copy" type="button" data-pay-copy="${esc(value)}" aria-label="${esc(t('payCopy.copyWhat', { what: label }))}">${esc(t('payCopy.copy'))}</button></span>`;
+        const toLines = (amount, rest) => [
+          ...(Number(amount) > 0 ? [copyLine(t(rest ? 'payCopy.left' : 'payCopy.amount'), plainAmount(amount))] : []),
+          ...all.filter(([, v]) => v).map(([k, v]) => copyLine(t('pay.way.' + k), String(v))),
+        ];
+        const to = (amount, rest = false) => `<span class="pm-to">${toLines(amount, rest).join('')}<span class="visually-hidden" role="status" data-pay-copied></span></span>`;
         const upload = (again) => `<span class="pm-up"><input type="file" accept="image/*" id="pay-shot" hidden><button class="btn" type="button" data-pay-pick>${esc(t('pay.pick'))}</button><span class="pm-picked muted small" id="pay-picked"></span><button class="btn btn-primary" type="button" data-pay-send disabled>${esc(t(again ? 'pay.sentRest' : 'pay.sent'))}</button></span>`;
         if (p.status === 'paid') {
           // (Paid from the wallet, in all or in part, says so: "Paid EGP 0 by transfer" did not. QA #63.)
@@ -348,15 +371,15 @@
           return `<div class="pay-state off" data-prepay-box><h3>${esc(t('pay.expiredTitle'))}</h3><p>${esc(t(p.toCredit ? 'pay.expiredPartText' : 'pay.expiredText', { h }))}</p>${p.toCredit ? `<p>${esc(t('pay.expiredCredit', { amount: money(p.toCredit) }))}</p>` : ''}<span class="pm-ref"><button type="button" class="btn btn-primary" data-act="reorder">${esc(t('pay.orderAgain'))}</button></span></div>`;
         }
         if (p.notFound) {
-          return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.notFoundTitle'))}</h3><p>${esc(t('pay.notFoundText', { amount: money(p.left || p.amount) }))}</p><ol><li>${esc(t('pay.numberTo'))} ${to}</li><li>${esc(t('pay.upload'))} ${upload(false)}</li></ol><p class="small">${esc(t('pay.stillHeld', { h }))}</p></div>`;
+          return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.notFoundTitle'))}</h3><p>${esc(t('pay.notFoundText', { amount: money(p.left || p.amount) }))}</p><ol><li>${esc(t('pay.numberTo'))} ${to(p.left || p.amount)}</li><li>${esc(t('pay.upload'))} ${upload(false)}</li></ol><p class="small">${esc(t('pay.stillHeld', { h }))}</p></div>`;
         }
         if (p.status === 'partial') {
-          return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.partialTitle', { got: money(p.received), left: money(p.left) }))}</h3><ol><li>${esc(t('pay.sendRest'))} ${to}</li><li>${esc(t('pay.uploadSecond'))} ${upload(true)}</li></ol><p class="small">${esc(t('pay.partialHold', { h }))}${p.dueAt ? ` ${esc(t('pay.payBy', { date: POD.date(p.dueAt) }))}` : ''}</p></div>`;
+          return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.partialTitle', { got: money(p.received), left: money(p.left) }))}</h3><ol><li>${esc(t('pay.sendRest'))} ${to(p.left, true)}</li><li>${esc(t('pay.uploadSecond'))} ${upload(true)}</li></ol><p class="small">${esc(t('pay.partialHold', { h }))}${p.dueAt ? ` ${esc(t('pay.payBy', { date: POD.date(p.dueAt) }))}` : ''}</p></div>`;
         }
         if (p.status === 'checking') {
           return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.checking'))}</h3><p>${esc(t('pay.checkingHours'))}</p><p class="small">${esc(t('pay.anotherShot'))} ${upload(false)}</p></div>`;
         }
-        return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.waitingFor', { amount: money(p.amount != null ? p.amount : o.total) }))}</h3><ol><li>${esc(t('pay.sendBy'))} ${to}</li><li>${esc(t('pay.upload'))} ${upload(false)}</li></ol><p class="small">${esc(t('pay.held', { h }))} ${esc(t('pay.checkingHours'))}${p.dueAt ? ` ${esc(t('pay.payBy', { date: POD.date(p.dueAt) }))}` : ''}</p></div>`;
+        return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.waitingFor', { amount: money(p.amount != null ? p.amount : o.total) }))}</h3><ol><li>${esc(t('pay.sendBy'))} ${to(p.amount != null ? p.amount : o.total)}</li><li>${esc(t('pay.upload'))} ${upload(false)}</li></ol><p class="small">${esc(t('pay.held', { h }))} ${esc(t('pay.checkingHours'))}${p.dueAt ? ` ${esc(t('pay.payBy', { date: POD.date(p.dueAt) }))}` : ''}</p></div>`;
       }
       function shownStatus(o) {
         if (o.status === 'in_review' && o.items.some((i) => i.status === 'awaiting_approval' || i.status === 'changes_requested')) return 'waiting_you';
@@ -500,6 +523,7 @@
           ${shopWa() && !team ? `<div class="order-wa"><p>${esc(t('order.waText'))}</p><a class="btn btn-whatsapp" id="order-wa" target="_blank" rel="noopener" href="${esc(whatsappLink(o))}">${esc(t('order.waButton'))}</a></div>` : ''}`;
         placeOffer(o);
         helpAfterRender();
+        showPayFile();
       }
 
       // ---------- The money-back guarantee (owner's decision, 26 Nov) ----------
@@ -993,35 +1017,100 @@
           add.disabled = !picking.size;
         }
       });
+      // «انسخ» beside the amount, the number and the address (#171): copied, the button says «اتنسخ ✓» in green for two
+      // seconds (and the box's status line tells a screen reader). Where copying is refused (an old browser, a page
+      // without permission) the value is selected instead, for the phone's own Copy, and the button stays as it was.
+      const payCopyTimers = new WeakMap();
+      async function copyPay(btn) {
+        const value = btn.dataset.payCopy || '';
+        const line = btn.closest('.pm-to-line');
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+          await navigator.clipboard.writeText(value);
+        } catch (err) {
+          const shown = line && line.querySelector('.pm-to-v b');
+          if (shown) {
+            const range = document.createRange();
+            range.selectNodeContents(shown);
+            getSelection().removeAllRanges();
+            getSelection().addRange(range);
+          }
+          return;
+        }
+        const box = btn.closest('.pm-to');
+        // (One green button at a time: the one just tapped.)
+        if (box) {
+          box.querySelectorAll('.pm-copy.is-copied').forEach((b) => {
+            if (b === btn) return;
+            clearTimeout(payCopyTimers.get(b));
+            b.classList.remove('is-copied');
+            b.textContent = t('payCopy.copy');
+          });
+        }
+        btn.classList.add('is-copied');
+        btn.textContent = t('payCopy.copied');
+        const said = box && box.querySelector('[data-pay-copied]');
+        if (said) {
+          said.textContent = '';
+          requestAnimationFrame(() => { said.textContent = t('payCopy.copied'); });
+        }
+        clearTimeout(payCopyTimers.get(btn));
+        payCopyTimers.set(btn, setTimeout(() => {
+          btn.classList.remove('is-copied');
+          btn.textContent = t('payCopy.copy');
+          if (said) said.textContent = '';
+        }, 2000));
+      }
+      content.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pay-copy]');
+        if (b) copyPay(b);
+      });
       // The transfer's screenshot (owner, 28 Nov: QA #30): chosen, then sent with "I have sent it".
       content.addEventListener('click', (e) => {
         if (team) return;
         if (e.target.closest('[data-pay-pick]')) { const f = document.getElementById('pay-shot'); if (f) f.click(); }
       });
+      // The picture chosen is kept here, not only in the box: switching the language (or the 30-second refresh) draws
+      // the box again, and the choice stays, its name shown and «بعتّ التحويل» ready (QA #173). (payFile: with `order`.)
+      function showPayFile() {
+        const input = document.getElementById('pay-shot');
+        const send = content.querySelector('[data-pay-send]');
+        if (!input || !send) return;
+        if (payFile && !(input.files && input.files[0])) {
+          try { const dt = new DataTransfer(); dt.items.add(payFile); input.files = dt.files; } catch (err) { /* kept in payFile: sent from there */ }
+        }
+        const label = document.getElementById('pay-picked');
+        if (label) label.textContent = payFile ? payFile.name : '';
+        send.disabled = !payFile || paySending;
+      }
       content.addEventListener('change', (e) => {
         if (e.target.id !== 'pay-shot') return;
-        const f = e.target.files && e.target.files[0];
-        const send = content.querySelector('[data-pay-send]');
-        const label = document.getElementById('pay-picked');
-        if (label) label.textContent = f ? f.name : '';
-        if (send) send.disabled = !f;
+        payFile = (e.target.files && e.target.files[0]) || null;
+        showPayFile();
       });
       content.addEventListener('click', async (e) => {
         const send = e.target.closest('[data-pay-send]');
         if (!send || team) return;
-        const f = (document.getElementById('pay-shot') || {}).files && document.getElementById('pay-shot').files[0];
+        const input = document.getElementById('pay-shot');
+        const f = (input && input.files && input.files[0]) || payFile;
         if (!f) return;
         if (f.size > 12 * 1024 * 1024) return POD.toast(t('pay.tooBig'), 'error');
         send.disabled = true;
+        paySending = true;
         try {
           const res = await fetch('/api/orders/' + encodeURIComponent(orderId) + '/proof', { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream', 'x-lang': POD.lang, ...POD.orderHeaders(key) }, body: f });
           const body = await res.json().catch(() => null);
           if (!res.ok) throw new Error((body && body.error) || t('msg.requestFailed', { status: res.status }));
           order = body;
+          payFile = null;
+          paySending = false;
           POD.toast(t('pay.thanks'));
           render();
         } catch (err) {
-          send.disabled = false;
+          paySending = false;
+          // (The page may have been drawn again meanwhile: the button now on it.)
+          const now = content.querySelector('[data-pay-send]');
+          if (now) now.disabled = !f;
           POD.toast(err.message, 'error');
         }
       });

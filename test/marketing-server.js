@@ -28,7 +28,7 @@ function buildApp(options = {}) {
     const outer = express();
     outer.set('trust proxy', 1);
     outer.disable('x-powered-by');
-    laterStages(outer, inner.locals.marketing, inner.locals.store);
+    laterStages(outer, inner.locals.marketing, inner.locals.store, inner);
     outer.use(inner);
     return { app: outer, inner, store: inner.locals.store, dataDir, marketing: inner.locals.marketing };
   }
@@ -43,7 +43,49 @@ function buildApp(options = {}) {
  *  - Stage 3, POST /api/admin/expenses: an expense of type «إعلانات» keeps its channel and campaign
  *    (`Object.assign(expense, marketing.adFields(req.body, expense.category))` before it is saved).
  */
-function laterStages(outer, mk, store) {
+function laterStages(outer, mk, store, inner) {
+  // Stage 4: who is signed in on the site (src/app.js: marketing.useCustomer((req) => currentCustomer(req))).
+  if (mk.useCustomer && inner && inner.locals.auth) {
+    const customers = require('../src/customers');
+    const crypto = require('crypto');
+    mk.useCustomer((req) => {
+      const tok = customers.tokenFrom(req);
+      if (!tok) return null;
+      const out = store.db.signedOut;
+      if (out && Object.prototype.hasOwnProperty.call(out, crypto.createHash('sha256').update(String(tok)).digest('base64url').slice(0, 32))) return null;
+      return customers.readSession(inner.locals.auth.customerKey, tok, (id) => (store.db.customers || []).find((c) => c.id === id));
+    });
+  }
+  // Stage 4: the «ابعتولي عروض وأخبار» box at checkout and sign-up, and a deleted account (each a line after the
+  // order / the account is made / gone).
+  if (mk.consentAtOrder) {
+    outer.post('/api/orders', express.json({ limit: '100kb' }), (req, res, next) => {
+      const send = res.json.bind(res);
+      res.json = (body) => {
+        if (body && body.id && res.statusCode === 201) { store.sync(); const o = (store.db.orders || []).find((x) => x.id === body.id) || (store.listOrders ? store.listOrders().find((x) => x.id === body.id) : null); if (o) mk.consentAtOrder(req, o); }
+        return send(body);
+      };
+      next();
+    });
+    outer.post('/api/account/signup', express.json({ limit: '10kb' }), (req, res, next) => {
+      const send = res.json.bind(res);
+      res.json = (body) => {
+        if (body && body.customer && res.statusCode === 201) { store.sync(); const c = (store.db.customers || []).find((x) => x.id === body.customer.id); if (c) mk.consentAtSignup(req, c); }
+        return send(body);
+      };
+      next();
+    });
+    outer.post('/api/account/delete', express.json({ limit: '10kb' }), (req, res, next) => {
+      const tok = require('../src/customers').tokenFrom(req);
+      const who = tok && inner && inner.locals.auth ? require('../src/customers').readSession(inner.locals.auth.customerKey, tok, (id) => (store.db.customers || []).find((c) => c.id === id)) : null;
+      const send = res.json.bind(res);
+      res.json = (body) => {
+        if (who && body && body.ok && res.statusCode < 300) mk.forgetCustomer(who);
+        return send(body);
+      };
+      next();
+    });
+  }
   outer.post('/api/admin/expenses', express.json(), (req, res, next) => {
     const extra = mk.adFields(req.body, req.body && req.body.category);
     const send = res.json.bind(res);
@@ -88,7 +130,7 @@ function wrap(inner, dataDir) {
     return next();
   };
   const mk = marketingRoutes.mount(outer, { store, dataDir, guard, HttpError });
-  laterStages(outer, mk, store);
+  laterStages(outer, mk, store, inner);
   // (src/app.js: the order keeps its source, as the [MERGE] issue asks: `source: marketing.cleanSource(req.body.source)`.)
   outer.post('/api/orders', express.json({ limit: '100kb' }), (req, res, next) => {
     const src = mk.cleanSource(req.body && req.body.source);

@@ -316,7 +316,10 @@ window.PODMarketing = (() => {
   /** Above the consent message while it is there, so neither hides the other. */
   function placeWa() {
     if (!wa) return;
-    wa.style.setProperty('--mk-wa-lift', bar ? `${bar.offsetHeight + 12}px` : '0px');
+    const lift = bar ? `${bar.offsetHeight + 12}px` : '0px';
+    wa.style.setProperty('--mk-wa-lift', lift);
+    const room = document.getElementById('mk-wa-room');
+    if (room) room.style.setProperty('--mk-wa-lift', lift);
   }
   async function showWa() {
     const c = await getConfig();
@@ -333,9 +336,77 @@ window.PODMarketing = (() => {
       write(localStorage, 'pod-wa', { at: Date.now() });
     });
     drawWa();
+    // (#168: an empty block at the end of the page, as tall as the button needs, so nothing at the bottom stays under it.)
+    const room = document.createElement('div');
+    room.id = 'mk-wa-room';
+    room.className = 'mk-wa-room';
+    room.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(room);
     document.body.appendChild(wa);
     placeWa();
   }
+
+  // ---------- «ابعتولي عروض وأخبار» (stage 4, picture m9) ----------
+  // An unticked box at checkout and on the sign-up form (a placeholder [data-mk-offers="checkout" | "signup"] in the
+  // page); the order or the account sends offers: true only when it is ticked (src/marketing-messages.js keeps the
+  // choice with its exact words). On the account page ([data-mk-consent-switch]) the same box turns it on or off.
+  function drawOffers() {
+    document.querySelectorAll('[data-mk-offers], [data-mk-consent-switch]').forEach((el) => {
+      if (!el.querySelector('input')) {
+        el.innerHTML = `<label class="mk-offers"><input type="checkbox"><span><b class="mk-offers-t"></b><small class="mk-offers-s"></small></span></label>${el.hasAttribute('data-mk-consent-switch') ? '<p class="small mk-offers-msg" role="status" aria-live="polite"></p>' : ''}`;
+      }
+      el.querySelector('.mk-offers-t').textContent = t('mk.offers.label');
+      el.querySelector('.mk-offers-s').textContent = t('mk.offers.sub');
+    });
+  }
+  /** The order's or the account's part: { offers: true, offersLang } when the box named `where` is ticked, else {}. */
+  function offers(where) {
+    const box = document.querySelector(`[data-mk-offers="${where}"] input`);
+    return box && box.checked ? { offers: true, offersLang: P.lang } : {};
+  }
+  /** The account page's switch: shown once the customer is signed in, with their choice now. */
+  async function drawSwitch() {
+    const el = document.querySelector('[data-mk-consent-switch]');
+    if (!el) return;
+    drawOffers();
+    try {
+      const r = await fetch('/api/m/consent', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      // (The answer is always read, a 401 too: an unread one keeps the page "loading" for the browser.)
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) { el.hidden = true; return; }
+      el.querySelector('input').checked = Boolean(body.on);
+      el.hidden = false;
+    } catch (e) { el.hidden = true; }
+  }
+  function watchSwitch() {
+    const el = document.querySelector('[data-mk-consent-switch]');
+    if (!el) return;
+    el.hidden = true;
+    el.addEventListener('change', async (e) => {
+      const box = e.target.closest('input');
+      if (!box) return;
+      const msg = el.querySelector('.mk-offers-msg');
+      box.disabled = true;
+      try {
+        const r = await fetch('/api/m/consent', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ on: box.checked, lang: P.lang }) });
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(String(r.status));
+        box.checked = Boolean(body.on);
+        msg.textContent = t(box.checked ? 'mk.offers.onDone' : 'mk.offers.offDone');
+      } catch (er) {
+        box.checked = !box.checked;
+        msg.textContent = t('mk.offers.failed');
+      } finally {
+        box.disabled = false;
+      }
+    });
+    // (Signing in on the page, or opening the profile, shows it with the account's choice.)
+    document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-acct-view="profile"]')) drawSwitch(); });
+    drawSwitch();
+  }
+  document.addEventListener('pod:langchange', drawOffers);
+  // (Drawn as the script runs: the box is part of the form, never added after the visitor started filling it.)
+  drawOffers();
 
   function start() {
     // (The stylesheet with the same version stamp as this script.)
@@ -350,11 +421,12 @@ window.PODMarketing = (() => {
     watchCheckout();
     consent();
     showWa();
+    watchSwitch();
   }
   // (After the page has loaded: the beacon never delays it.)
   if (document.readyState === 'complete') setTimeout(start, 0);
   else window.addEventListener('load', () => setTimeout(start, 0), { once: true });
 
-  return { helpers, source, send };
+  return { helpers, source, send, offers };
 })();
 if (typeof module !== 'undefined') module.exports = window.PODMarketing;

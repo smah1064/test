@@ -84,13 +84,32 @@ details.pages-files > summary { cursor: pointer; font-weight: 700; font-size: 14
 .na-panel-order .ship-box > .dpay.dpay-off { border-color: var(--line); background: #f4f5f7; }
 .na-panel-order .ship-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; }
 .na-panel-order .ship-steps li { padding: 8px 6px; font-size: 12.5px; }
-.na-panel-order .ship-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.na-panel-order .ship-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 .na-panel-order .ship-fields .field { margin: 0; }
 .na-panel-order .ship-fields input { min-height: 44px; }
 .na-panel-order .ship-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .na-panel-order .btn { min-height: 44px; }
 .na-panel-order .ord-extras .link-btn { min-height: 44px; display: inline-flex; align-items: center; }
 .na-panel-order .ord-notes-box input { min-height: 44px; }
+/* Nothing in the panel wider than the panel (QA #151, #163): a grid's own column was as wide as its widest unbreakable
+   line (a long email in the shipping note made the order 414 px on a 360 px phone and cut the address off; a booklet's
+   quantity chip pushed «المنتجات» past the card). One column that can shrink, every card in it too, and long words
+   (emails, links, names) broken where they must be. */
+.na-panel-body, .na-panel-order .ship-box { grid-template-columns: minmax(0, 1fr); }
+.na-panel-body > *, .na-panel-order .ship-box > * { min-width: 0; }
+.na-panel-order .ship-box, .na-panel-order .ship-box p, .na-panel-order .ship-box .small, .na-panel-order .ship-msg { overflow-wrap: anywhere; }
+/* (…but never inside a button, a label or a field: «ضيف ملاحظة» was squeezed to one letter a line on a phone, its row
+   letting it shrink once any word could break. Management, 2 Dec 2026. They wrap between words only, and a field gives
+   way to its button.) */
+.na-panel-order .ship-box button, .na-panel-order .ship-box .btn, .na-panel-order .ship-box label, .na-panel-order .ship-box select { overflow-wrap: normal; word-break: normal; }
+.na-panel-order .ship-box .row > .btn, .na-panel-order .ship-box .row > button { flex: 0 0 auto; max-width: 100%; }
+.na-panel-order .ship-box .row > input, .na-panel-order .ship-box .row > select { min-width: 0; }
+.na-panel-order .ship-steps li { min-width: 0; }
+.na-panel-order .ship-fields > * { min-width: 0; }
+.na-panel-order .ord-items, .na-panel-order .ord-items > li { min-width: 0; max-width: 100%; }
+.na-panel-order .gift-card-msg, .na-panel-order .again-row > span { overflow-wrap: anywhere; }
+/* On a phone the products take the card's whole width, under their label (QA #163). */
+@media (max-width: 560px) { .na-panel dl.ord-facts > dt:first-of-type, .na-panel dl.ord-facts > dd:first-of-type { grid-column: 1 / -1; } }
 
 /* ==================== a picture opened large ==================== */
 .na-zoom { position: fixed; inset: 0; z-index: 60; background: #10141c; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -260,8 +279,8 @@ body.na #tab-orders .mini-items img { width: 44px; height: 44px; border-radius: 
   .na-job-top.one dl.spec dt { margin-top: 0; }
   .na-job-files .print-files .btn { min-height: 44px; }
   .na-panel .link-btn { min-height: 44px; display: inline-flex; align-items: center; }
-  .na-panel-order .ship-steps { grid-template-columns: 1fr 1fr; }
-  .na-panel-order .ship-fields { grid-template-columns: 1fr; }
+  .na-panel-order .ship-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .na-panel-order .ship-fields { grid-template-columns: minmax(0, 1fr); }
   /* Production */
   body.na #tab-queue #stats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   body.na #tab-queue #stats::-webkit-scrollbar { display: none; }
@@ -417,6 +436,36 @@ dialog.plan-dlg .plan-ed-table .plan-ed-row input { width: 4.8em; max-width: non
   #house-map .pr-row { grid-template-columns: auto 48px 1fr; }
   #house-map .pr-pic { width: 48px; height: 48px; }
   #house-map .pr-l { grid-column: 1 / -1; }
+}
+/* Folded by group (#158, Management 2 Dec 2026): «محتاجين مطبعة أو ورشة» first, then a line per group that opens. */
+#house-map .pr-fold-note { margin: -2px 0 12px; font-size: 13.5px; color: #6b7280; }
+#house-map .pr-need { background: #fff8e6; border: 1px solid #f3d9a4; border-radius: 14px; padding: 10px 10px 6px; margin-bottom: 16px; }
+#house-map .pr-need-h { margin: 2px 4px 10px; font-size: 16px; font-weight: 800; color: #8a5a00; }
+#house-map .pr-need .pr-list { border-color: #f0dfb5; }
+#house-map .pr-more { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--accent, #ca3d1a); cursor: pointer; margin-top: 4px; }
+#house-map .pr-more:hover { text-decoration: underline; }
+#house-map .pr-groups-h { margin: 0 4px 8px; font-size: 14px; font-weight: 700; color: #4a5160; }
+#house-map .pr-grp { background: #fff; border: 1px solid var(--line, #e3e6ec); border-radius: 14px; margin-bottom: 8px; overflow: hidden; }
+#house-map .pr-grp > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 14px; font-size: 16px; cursor: pointer; }
+#house-map .pr-grp > summary::-webkit-details-marker { display: none; }
+#house-map .pr-grp > summary:focus-visible { outline: 2px solid var(--accent, #ca3d1a); outline-offset: -2px; border-radius: 14px; }
+#house-map .pr-chev { width: 20px; height: 20px; flex: none; color: #6b7280; transition: transform .15s; }
+html[dir=rtl] #house-map .pr-chev { transform: scaleX(-1); }
+#house-map .pr-grp[open] .pr-chev, html[dir=rtl] #house-map .pr-grp[open] .pr-chev { transform: rotate(90deg); }
+#house-map .pr-g-t { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
+#house-map .pr-g-name { font-weight: 800; }
+#house-map .pr-g-n { color: #6b7280; }
+#house-map .pr-g-st { margin-inline-start: auto; font-size: 14px; font-weight: 700; border-radius: 10px; padding: 4px 10px; }
+#house-map .pr-g-st.ok { background: #e3f6ea; color: #15803d; }
+#house-map .pr-g-st.warn { background: #fff4d6; color: #8a5a00; border: 1px solid #f0d58a; }
+#house-map .pr-grp[open] > summary { border-bottom: 1px solid #f0f1f4; background: #fafbfc; }
+#house-map .pr-grp .pr-list { border: 0; border-radius: 0; }
+#house-map .pr-grp .pr-list:empty { display: none; }
+@media (max-width: 700px) {
+  /* (On a phone the state goes under the group's name, lined up with it.) */
+  #house-map .pr-need { padding: 8px 5px 4px; }
+  #house-map .pr-grp > summary { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 8px; }
+  #house-map .pr-g-st { grid-column: 2; justify-self: start; margin-inline-start: 0; }
 }
 
 /* The send panel's comparison (#143): the product's printers / workshops for this kind of work, side by side. */

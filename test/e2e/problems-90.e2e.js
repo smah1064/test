@@ -249,7 +249,7 @@ test('Management (Arabic, computer): Today shows the cards with something and on
   assert.ok(t2.live.some((n) => n.key === 'ready' && n.button && n.shown));
   assert.ok(!t2.quiet.some((n) => n.key === 'ready') && !/طلبات جاهزة للشحن/.test(t2.line.names));
   // (And the other way: nothing is waiting to be made any more, so that card went quiet.)
-  assert.ok(t.live.some((n) => n.key === 'toMake') && t2.quiet.some((n) => n.key === 'toMake') && /قطع مستنية التنفيذ/.test(t2.line.names));
+  assert.ok(t.live.some((n) => n.key === 'toMake') && t2.quiet.some((n) => n.key === 'toMake') && /شغلانات مستنية التنفيذ/.test(t2.line.names));
   assert.strictEqual(t2.line.names, t2.quiet.map((n) => n.title).join(' · '));
   assert.strictEqual(t2.line.title, `كل ده تمام دلوقتي (${arNum(t2.quiet.length)})`);
   assert.strictEqual(t2.line.expanded, 'true', 'still open');

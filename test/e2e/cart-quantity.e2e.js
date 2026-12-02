@@ -94,7 +94,8 @@ test('menus added before the key: 10 copies become one 10-pack (a copy of the de
     const [nine] = await cartNow(page);
     assert.strictEqual(nine.designId, ten.designId, 'changed in place with its key');
     assert.ok(nine.price <= ten.price + 0.001, `9 copies ${nine.price} > 10 copies ${ten.price}`);
-    assert.strictEqual(await page.$('[data-qtake]'), null, 'no "cheaper" tip');
+    // …but ten cost the same as nine, so the cart says so and offers ten (Management approved 2 Dec 2026, #157).
+    assert.match(await page.textContent('.cart-qty-note'), /For the same price you get 10 copies instead of 9\. Make it 10 copies/);
     assert.deepStrictEqual(errors, []);
   } finally {
     await ctx.close();

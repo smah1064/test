@@ -318,10 +318,27 @@ function calendarSheetsText(productId, side, lang) {
     : `each sheet ${size(pages[0])}, ${n} sheets (cover + 12 months)`;
 }
 
+/**
+ * A booklet's pages (QA #146): «٣٢ صفحة، كل صفحة ١٤٫٨ × ٢١ سم», not 32 names each with its size (755 characters of
+ * the message). The size's pages when the product is paged (all are printed, designed or not), else the designed ones.
+ */
+function pagesText(item, design, lang) {
+  const product = PRODUCTS.find((p) => p.id === (item.productId || design.productId));
+  const list = (design.sides || []).filter((s) => s.widthIn && s.process !== 'embroidery');
+  if (list.length <= 4 && !(product && product.paged)) return '';
+  const sizeId = item.size && (item.size.id || item.size);
+  const z = product && product.paged ? (product.sizes || []).find((x) => x.id === sizeId) : null;
+  const n = (z && z.pages) || list.length;
+  if (!list.length || n <= 4) return '';
+  const each = `${digits(cm(list[0].widthIn), lang)} × ${digits(cm(list[0].heightIn), lang)} ${T[lang].cm}`;
+  const same = list.every((s) => cm(s.widthIn) === cm(list[0].widthIn) && cm(s.heightIn) === cm(list[0].heightIn));
+  return lang === 'ar' ? `${digits(n, lang)} ${n % 100 >= 3 && n % 100 <= 10 ? 'صفحات' : 'صفحة'}${same ? `، كل صفحة ${each}` : ''}` : `${n} pages${same ? `, each ${each}` : ''}`;
+}
+
 /** The job's facts, in the admin's language. */
 function jobLines(order, item, design, lang) {
   const t = T[lang];
-  const sheets = calendarSheetsText(item.productId || design.productId, (design.sides || [])[0], lang);
+  const sheets = calendarSheetsText(item.productId || design.productId, (design.sides || [])[0], lang) || pagesText(item, design, lang);
   const sides = sheets || (design.sides || [])
     .filter((s) => s.widthIn)
     .map((s) => `${pick(s.name, lang)} ${digits(cm(s.widthIn), lang)} × ${digits(cm(s.heightIn), lang)} ${t.cm}${s.offsetCm ? ` (${t.placement(placement(s.offsetCm, lang))})` : ''}`)

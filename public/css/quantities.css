@@ -51,6 +51,23 @@
 .qty-sum .qty-grp > b { color: var(--ink); }
 .qty-sum .qty-chip { background: #f1f3f6; border-radius: 6px; padding: 0 6px; color: var(--ink-2); font-weight: 600; }
 .qty-sum .qty-chip b { color: var(--ink); font-weight: 800; }
+/* A long size (a booklet's «٣٢ صفحة × نسخة واحدة · من الشمال (إنجليزي) ×٢») wraps inside its column instead of running
+   past the card: the group and its chips can be as narrow as the column (QA #163). */
+.qty-sum .qty-grp { min-width: 0; max-width: 100%; }
+.qty-sum .qty-grp > * { min-width: 0; }
+.qty-sum .qty-chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+/* The job card's «القطع المطلوبة» table fits its card on a phone (QA #169): a booklet's long size
+   («٣٢ صفحة × نسخة واحدة · من الشمال (إنجليزي)») wraps inside its chip, with the «×٢» kept whole beside it, so the
+   «العدد» column and the total stay in view (511 px in a 298 px box before; an English «100 cards» chip and its
+   headers 330 px). Anything still wider scrolls sideways inside the box instead of being cut off. */
+.qty-prod { overflow-x: auto; overflow-y: hidden; }
+.qty-prod .qty-sizes { min-width: 0; }
+.qty-prod .qty-size { white-space: normal; min-width: 0; max-width: 100%; }
+.qty-prod .qty-size span { min-width: 0; overflow-wrap: anywhere; }
+.qty-prod .qty-size b { flex: none; display: flex; align-items: center; white-space: nowrap; }
+/* (The cart's and the proof's chips too: the same long size, one line per colour.) */
+.qty-line .qty-chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.qty-line .qty-chip b { white-space: nowrap; }
 .qty-orders { display: grid; gap: 6px; margin-top: 6px; }
 .qty-orders .qty-oi { font-size: 12.5px; line-height: 1.45; }
 .qty-orders .qty-oi > strong { font-size: 12.5px; }
@@ -58,4 +75,7 @@
 @media (max-width: 640px) {
   .spec dd.qty-dd { grid-column: 1 / -1; }
   .qty-prod th, .qty-prod td { padding-inline: 7px; }
+  /* («المقاس × العدد» / "Size × pieces" and a long colour name on two lines rather than past the card: QA #169.) */
+  .qty-prod th, .qty-prod .qty-color { white-space: normal; }
+  .qty-prod .qty-color { overflow-wrap: anywhere; }
 }
