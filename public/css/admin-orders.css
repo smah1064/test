@@ -84,13 +84,26 @@ details.pages-files > summary { cursor: pointer; font-weight: 700; font-size: 14
 .na-panel-order .ship-box > .dpay.dpay-off { border-color: var(--line); background: #f4f5f7; }
 .na-panel-order .ship-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; }
 .na-panel-order .ship-steps li { padding: 8px 6px; font-size: 12.5px; }
-.na-panel-order .ship-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.na-panel-order .ship-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 .na-panel-order .ship-fields .field { margin: 0; }
 .na-panel-order .ship-fields input { min-height: 44px; }
 .na-panel-order .ship-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .na-panel-order .btn { min-height: 44px; }
 .na-panel-order .ord-extras .link-btn { min-height: 44px; display: inline-flex; align-items: center; }
 .na-panel-order .ord-notes-box input { min-height: 44px; }
+/* Nothing in the panel wider than the panel (QA #151, #163): a grid's own column was as wide as its widest unbreakable
+   line (a long email in the shipping note made the order 414 px on a 360 px phone and cut the address off; a booklet's
+   quantity chip pushed «المنتجات» past the card). One column that can shrink, every card in it too, and long words
+   (emails, links, names) broken where they must be. */
+.na-panel-body, .na-panel-order .ship-box { grid-template-columns: minmax(0, 1fr); }
+.na-panel-body > *, .na-panel-order .ship-box > * { min-width: 0; }
+.na-panel-order .ship-box, .na-panel-order .ship-box p, .na-panel-order .ship-box .small, .na-panel-order .ship-msg { overflow-wrap: anywhere; }
+.na-panel-order .ship-steps li { min-width: 0; }
+.na-panel-order .ship-fields > * { min-width: 0; }
+.na-panel-order .ord-items, .na-panel-order .ord-items > li { min-width: 0; max-width: 100%; }
+.na-panel-order .gift-card-msg, .na-panel-order .again-row > span { overflow-wrap: anywhere; }
+/* On a phone the products take the card's whole width, under their label (QA #163). */
+@media (max-width: 560px) { .na-panel dl.ord-facts > dt:first-of-type, .na-panel dl.ord-facts > dd:first-of-type { grid-column: 1 / -1; } }
 
 /* ==================== a picture opened large ==================== */
 .na-zoom { position: fixed; inset: 0; z-index: 60; background: #10141c; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -260,8 +273,8 @@ body.na #tab-orders .mini-items img { width: 44px; height: 44px; border-radius: 
   .na-job-top.one dl.spec dt { margin-top: 0; }
   .na-job-files .print-files .btn { min-height: 44px; }
   .na-panel .link-btn { min-height: 44px; display: inline-flex; align-items: center; }
-  .na-panel-order .ship-steps { grid-template-columns: 1fr 1fr; }
-  .na-panel-order .ship-fields { grid-template-columns: 1fr; }
+  .na-panel-order .ship-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .na-panel-order .ship-fields { grid-template-columns: minmax(0, 1fr); }
   /* Production */
   body.na #tab-queue #stats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   body.na #tab-queue #stats::-webkit-scrollbar { display: none; }

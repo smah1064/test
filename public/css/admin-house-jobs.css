@@ -36,6 +36,9 @@
 #tab-housejobs .hj-ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 #tab-housejobs .hj-gname { margin: 0; font-size: 17px; font-weight: 800; }
 #tab-housejobs .hj-gmeta { min-width: 0; flex: 1 1 200px; color: var(--ink-2); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (Notes in the other script are cut at their own end, not their beginning: the notes' <bdi dir="auto"> clips itself. QA #152.
+   On a phone the line wraps instead, below.) */
+@media (min-width: 1000px) { #tab-housejobs .hj-gnotes { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; } }
 #tab-housejobs .hj-gpills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
 #tab-housejobs .hj-tag { font-size: 12.5px; }
 #tab-housejobs .na-tag.grey { background: #eef0f4; color: #4a5160; }

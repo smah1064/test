@@ -385,6 +385,10 @@ test('sending an embroidery job ticks the stitch file and the picture of the sti
   ctx.FORMATS_BY_METHOD = grab(ADMIN, /const FORMATS_BY_METHOD = \{[\s\S]*?\n {2}\};/, 'FORMATS_BY_METHOD');
   ctx.mergeFormats = grab(ADMIN, /function mergeFormats\(item\) \{[\s\S]*?\n {2}\}/, 'mergeFormats');
   ctx.printPdfKey = grab(ADMIN, /const printPdfKey = \(item\) => [^\n]+;/, 'printPdfKey');
+  ctx.RECOMMENDED = grab(ADMIN, /const RECOMMENDED = \{[^\n]+\};/, 'RECOMMENDED');
+  ctx.qtyLines = grab(ADMIN, /const qtyLines = \(item\) => [^\n]+;/, 'qtyLines');
+  ctx.isDark = grab(ADMIN, /const isDark = \(hex\) => \{[\s\S]*?\n {2}\};/, 'isDark');
+  ctx.anyDark = grab(ADMIN, /const anyDark = \(item\) => [^\n]+;/, 'anyDark', ctx);
   // (The item as a whole: the whole list of files; one job of a work plan narrows it, see test/plan-jobs.test.js.)
   ctx.sendFormatsAll = grab(ADMIN, /function sendFormatsAll\(item\) \{[\s\S]*?\n {2}\}/, 'sendFormatsAll', ctx);
   ctx.sendFormats = (item) => ctx.sendFormatsAll(item);
@@ -393,7 +397,10 @@ test('sending an embroidery job ticks the stitch file and the picture of the sti
   assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'embroidery', method: 'embroidery', sides: [{ id: 'emb', process: 'embroidery' }] }), ['dst', 'preview-pdf', 'stitches']);
   // With a printed back: its print PDF too.
   assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'embroidery', method: 'embroidery', sides: [{ id: 'emb', process: 'embroidery' }, { id: 'back', process: 'dtg' }] }), ['dst', 'pdf', 'preview-pdf', 'stitches']);
-  assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', sides: [{ id: 'front' }] }), ['pdf', 'preview-pdf']);
+  // DTG: the job card's recommended transparent PNG, and the white underbase on a dark shirt (QA #156).
+  assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', color: { hex: '#ffffff' }, sides: [{ id: 'front' }] }), ['png', 'preview-pdf']);
+  assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', color: { hex: '#111111' }, sides: [{ id: 'front' }] }), ['dtg-white', 'png', 'preview-pdf']);
+  assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', color: { hex: '#ffffff' }, quantities: [{ color: { hex: '#ffffff' }, qty: 2 }, { color: { hex: '#000000' }, qty: 3 }], sides: [{ id: 'front' }] }), ['dtg-white', 'png', 'preview-pdf']);
 });
 
 test('a real embroidery order: the WhatsApp message to the printing house names its thread colours (both languages)', async () => {

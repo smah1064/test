@@ -153,6 +153,9 @@
         if (!f.houseId) { S.msg = t('pr.f.needHouse'); draw(); return; }
         if (f.mode !== 'bulk-remove' && !f.kinds.size) { S.msg = t('pr.f.needKind'); draw(); return; }
         try {
+          // (Products left out of a "for all" save are said in the same message as "Saved": two toasts in a row hid the
+          // first at once. QA #153.)
+          let skipped = [];
           if (f.mode === 'add' || f.mode === 'edit') {
             const list = listOf(f.pid).filter((x) => x.houseId !== f.houseId);
             const at = listOf(f.pid).findIndex((x) => x.houseId === f.houseId);
@@ -164,11 +167,11 @@
             if (r && r.pending) { POD.toast(t('pr.sentForApproval')); S.form = null; draw(); return; }
             data.printers = r.printers;
             if (ctx.changed) ctx.changed();
-            const skipped = (r.skipped || []).map((id) => ctx.tr((products().find((p) => p.id === id) || {}).name || id));
-            if (skipped.length) POD.toast(t('pr.skipped', { list: skipped.join('، ') }));
+            skipped = (r.skipped || []).map((id) => ctx.tr((products().find((p) => p.id === id) || {}).name || id));
             S.sel.clear();
           }
-          POD.toast(t('pr.saved'));
+          // «اتحفظ. اتسابوا (مش بيتعملوا بالشغل ده): فلايرز» / "Saved. Left out (not made with that work): Flyers".
+          POD.toast(skipped.length ? `${t('pr.saved')}. ${t('pr.skipped', { list: skipped.join(POD.lang === 'ar' ? '، ' : ', ') })}` : t('pr.saved'));
           S.form = null;
           S.msg = '';
           draw();

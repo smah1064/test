@@ -6006,8 +6006,12 @@
   function designedSides() {
     return allSides().filter((s) => shownOn(s.id) > 0);
   }
-  /** How many sides of the product carry something (the embroidery counts as the side it is on), as the shop prices it. */
-  const decoratedCount = () => new Set(designedSides().map((s) => hostOf(s.id))).size;
+  /**
+   * How many sides of the product are printed, as the shop prices it. Embroidery is its own price (the product's
+   * embroidery surcharge), so a side that is only stitched is not a printed side (Management, 1 Dec 2026, QA #159).
+   */
+  const printedHosts = () => new Set(designedSides().filter((s) => s.id !== EMB).map((s) => hostOf(s.id)));
+  const decoratedCount = () => printedHosts().size;
   /**
    * More copies never cost less than fewer (owner, 27 Nov: 900 envelopes as 500 + 4 × 100 were 2,450 while 1,000 were
    * 2,100): each colour's packs of one family cost at most the cheapest packs that make at least as many copies. The
@@ -6133,7 +6137,11 @@
     const notes = [];
     refreshPrice(notes);
     if (embFee) notes.push(t('emb.fee', { price: money(embFee) }));
-    if (activeSides().length > 1 && perSide > 0) notes.push(n > 1 ? t('price.bothSides') : t('price.addSide', { price: money(perSide) }));
+    // (Embroidered on one side and printed on another: say what is really done, not "both sides printed". QA #159.)
+    const embOnly = embFee && emb() && n > 0 && !printedHosts().has(emb().side);
+    const sideName = (id) => tr((allSides().find((x) => x.id === id) || {}).name || '');
+    if (embOnly) notes.push(t('price.embAndPrint', { emb: sideName(emb().side), print: [...printedHosts()].map(sideName).join(' + ') }));
+    else if (activeSides().length > 1 && perSide > 0) notes.push(n > 1 ? t('price.bothSides') : t('price.addSide', { price: money(perSide) }));
     // (Products sold in packs show each pack's own price on its chip: no add-on note.)
     if (size.surcharge && !p.sizes.some((z) => z.surcharge < 0)) notes.push(`${tr(size.label)} ${addOn(size.surcharge)}`);
     $('price-note').textContent = notes.join(POD.sep ? POD.sep() : ' · ');

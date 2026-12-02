@@ -187,7 +187,7 @@ test('order messages count packs in copies: 1 × 200 + 1 × 1000 business cards 
   };
   await notify.orderPlaced(order({ items: [cards] }), { origin: '', lang: 'en' });
   const wa = sent.find((s) => s.kind === 'whatsapp').text;
-  assert.match(wa, /Business Cards · White · 1200 copies \(200 cards ×1, 1000 cards ×1\)/);
+  assert.match(wa, /Business Cards · White · 1,200 copies \(200 cards ×1, 1000 cards ×1\)/);
   assert.doesNotMatch(wa, /2 pieces/);
 });
 

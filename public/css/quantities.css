@@ -51,6 +51,11 @@
 .qty-sum .qty-grp > b { color: var(--ink); }
 .qty-sum .qty-chip { background: #f1f3f6; border-radius: 6px; padding: 0 6px; color: var(--ink-2); font-weight: 600; }
 .qty-sum .qty-chip b { color: var(--ink); font-weight: 800; }
+/* A long size (a booklet's «٣٢ صفحة × نسخة واحدة · من الشمال (إنجليزي) ×٢») wraps inside its column instead of running
+   past the card: the group and its chips can be as narrow as the column (QA #163). */
+.qty-sum .qty-grp { min-width: 0; max-width: 100%; }
+.qty-sum .qty-grp > * { min-width: 0; }
+.qty-sum .qty-chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 .qty-orders { display: grid; gap: 6px; margin-top: 6px; }
 .qty-orders .qty-oi { font-size: 12.5px; line-height: 1.45; }
 .qty-orders .qty-oi > strong { font-size: 12.5px; }

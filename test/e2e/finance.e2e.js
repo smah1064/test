@@ -671,7 +671,7 @@ test('Management (Arabic, computer): a printing house\'s price list; a job sent 
   assert.strictEqual((await jobRow(page, tee.number).locator('[data-fin-cost]').textContent()).trim(), '—');
   assert.strictEqual(await jobRow(page, mug.number).locator('[data-fin-cost]').textContent(), await money(page, 85));
   assert.match(await jobRow(page, mug.number).textContent(), /عندها/);
-  assert.match(await jobRow(page, mug.number).textContent(), /مج سيراميك 11oz، وش واحد/);
+  assert.match(await jobRow(page, mug.number).textContent(), /مج سيراميك 325 مل، وش واحد/);
   assert.strictEqual(await jobRow(page, mug.number).locator('[data-fin-noprice]').count(), 0);
   assert.strictEqual(await tileText(page, 'balance'), await money(page, 85));
   assert.strictEqual(await tileText(page, 'jobsMonth'), await page.evaluate(() => POD.num(2)));
