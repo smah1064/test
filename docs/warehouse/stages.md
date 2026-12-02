@@ -9,7 +9,7 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 | 1 | Items, variants, places, role and ticks, the move into «المخزن», the first count | Server rules and routes built and tested (2 Dec 2026, Management's "start coding"); screens wait for his reply on the pictures |
 | 2 | Receipt notes and bill matching, reservations, issue, bulk issue, «to buy», «مستني الخامة» | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
 | 3 | Workshop hand-over slips, returns, the gap decision | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
-| 4 | Blind counts, waste with a photo, customer returns, ready-made pieces, approvals | Not started |
+| 4 | Blind counts, waste with a photo, customer returns, ready-made pieces, approvals | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
 | 5 | QR labels and scanning | Not started |
 | 6 | Reports | Not started |
 
@@ -86,4 +86,24 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **Left for stage 3:** the screens (the hand-over slip from the send panel, printable and on WhatsApp; the return
   screen with good / spoiled / missing / unused and photos; Management's gap card in «الموافقات»; the workshop's
   statement line in Finance's screen; the «الورش» tab) with their browser tests, after Management's reply on the
+  pictures.
+
+## Stage 4: control
+- **Started:** 2 Dec 2026, right after stage 3's server, under the same words of Management's (server first, screens
+  after his reply on the pictures).
+- **Server (done):**
+  - `src/wh-control.js`: blind counts: the month's full count, the week's spot check of 5 lines picked by the system,
+    lines chosen (W-48); a difference put in at once or waiting for Management: approve, count again, reject (W-49);
+    waste with a reason and photos, at once or once approved (W-50); customer returns back to stock at their own cost
+    (W-51); ready-made pieces for a matching paid item (W-52).
+  - `src/warehouse-routes.js`: the routes of `how-it-works.md` §4 (stage 4), the system's number on a count for
+    Management alone, Management's list of what waits (W-53), the home's to-dos for counts and waste.
+  - `src/roles.js` (the routes), `src/ledger.js` (`FIXED_CODES` exported; a return to stock is Dr 1300 / Cr the
+    account its use went to, the rule in `src/wh-control.js`).
+  - Wiring in `src/app.js` (`// wh:`, listed in `how-it-works.md` §6, stage 4).
+- **Tests:** `test/wh-control.test.js` (6), `test/wh-control-routes.test.js` (2); `test/wh-out.test.js` and
+  `test/wh-workshops.test.js` now take "today" as Cairo's day.
+- **Left for stage 4:** the screens (the count screen, blind, with the week's spot check and the month's count; waste
+  with its photo; a customer return from the order; «فيه قطعة جاهزة على الرف» on the production card; Management's
+  cards in «الموافقات» for a count's difference and waste) with their browser tests, after Management's reply on the
   pictures.

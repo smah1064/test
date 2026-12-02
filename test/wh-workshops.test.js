@@ -176,7 +176,7 @@ test('a hand-over from the job\'s panel (the Operations cover), the return with 
 test('a hand-over made by mistake is cancelled (its pieces back on the shelf); due back today is on the home screen', async () => {
   const order = await mugOrder();
   const itemId = order.items[0].id;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = require('../src/finance').dayOf(new Date().toISOString()); // (Cairo's day, as the warehouse's)
   let r = await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, due: today, lines: [{ materialId: mat, variantId: vid, qty: 1 }] }, keeper);
   assert.strictEqual(r.status, 201, r.text);
   const ho = r.json.note;

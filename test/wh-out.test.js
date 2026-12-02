@@ -58,7 +58,7 @@ async function mugOrder() {
   assert.strictEqual(o.status, 201, await o.clone().text());
   return o.json();
 }
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => require('../src/finance').dayOf(new Date().toISOString()); // (Cairo's day, as every money record)
 const shelf = () => stock.stockOf(db(), mat, { variantId: vid, placeId: 'main' }).qty;
 const books = () => { ledger._clearCache(); const d = db(); const t = ledger.totals(ledger.build(d)); const v = (c) => Math.round((((t.get(c) || {}).after) || 0) * 100) / 100; return { b1300: v('1300'), b2120: v('2120'), value: Math.round(d.materials.reduce((s, m) => s + stock.stockOf(d, m.id).value, 0) * 100) / 100, owed: (d.stockMoves || []).filter((x) => x.owed > 0 && !x.undone).reduce((s, x) => s + x.owed * x.owedUnit, 0) }; };
 

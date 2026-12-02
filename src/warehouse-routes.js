@@ -34,6 +34,7 @@ const wh = require('./warehouse');
 const whIn = require('./wh-receive');
 const whOut = require('./wh-issue');
 const whHouse = require('./wh-house');
+const whControl = require('./wh-control');
 const fs = require('fs');
 const path = require('path');
 
@@ -83,13 +84,34 @@ const WORDS = {
   whJob: { en: 'That job isn\'t one of this item\'s work plan.', ar: 'الشغلانة دي مش من خطة الشغل بتاعة القطعة دي.' },
   whPhotoNote: { en: 'Photos go with a return from a workshop or a waste note.', ar: 'الصور بتتحط على استلام من ورشة أو إذن هالك.' },
   whTooManyPhotos: { en: 'Six photos at most on one note.', ar: 'ست صور بالكتير على الإذن الواحد.' },
+  // (Stage 4)
+  whCountKind: { en: 'Choose the count: the month\'s full count, the week\'s spot check, or lines you choose.', ar: 'اختار الجرد: جرد آخر الشهر، ولا الجرد المفاجئ بتاع الأسبوع، ولا سطور إنت تختارها.' },
+  whCountEmpty: { en: 'Nothing to count: no stock item has had its first count yet, or no line was chosen.', ar: 'مفيش حاجة تتجرد: مفيش صنف اتعمله الجرد الأول، أو ما اخترتش سطور.' },
+  whCountLine: { en: 'That line isn\'t one of this count\'s (or it was sent twice).', ar: 'السطر ده مش من سطور الجرد ده (أو اتبعت مرتين).' },
+  whCountGone: { en: 'That count isn\'t there.', ar: 'الجرد ده مش موجود.' },
+  whCountClosed: { en: 'That count is closed: every line was counted.', ar: 'الجرد ده اتقفل: كل سطوره اتجردت.' },
+  whCountSaved: { en: 'That line was already counted. Management can have it counted again.', ar: 'السطر ده اتجرد قبل كده. الإدارة تقدر تطلب إنه يتجرد تاني.' },
+  whCountDecided: { en: 'Nothing of that count waits for a decision.', ar: 'مفيش حاجة في الجرد ده مستنية قرار.' },
+  whCountDecision: { en: 'Decide each line waiting: approve, count again, or reject.', ar: 'قرر كل سطر مستني: موافقة، ولا يتجرد تاني، ولا رفض.' },
+  whWasteReason: { en: 'Write why it is waste (torn, stained, a misprint…).', ar: 'اكتب سبب الهالك (مقطوع، متبقّع، طباعة غلط…).' },
+  whWasteEmpty: { en: 'Write at least one line: what is waste and how many.', ar: 'اكتب سطر واحد على الأقل: إيه الهالك وكام.' },
+  whWasteGone: { en: 'That waste note isn\'t there.', ar: 'إذن الهالك ده مش موجود.' },
+  whWasteDecided: { en: 'That waste was already decided.', ar: 'الهالك ده اتقرر قبل كده.' },
+  whReturnNotShipped: { en: 'A customer return is for an order that was shipped (or cancelled).', ar: 'المرتجع بيكون لطلب اتشحن (أو اتلغى).' },
+  whReturnEmpty: { en: 'Write what came back: how many of each line, and where it goes.', ar: 'اكتب اللي رجع: كام من كل سطر، ورايح فين.' },
+  whReturnNothing: { en: 'Nothing of our stock went into that item, so nothing goes back to stock.', ar: 'القطعة دي ما خدتش حاجة من المخزن، فمفيش حاجة ترجع له.' },
+  whReturnLine: { en: 'That line isn\'t one this item used.', ar: 'السطر ده مش من اللي القطعة دي استخدمته.' },
+  whReturnTo: { en: 'Choose where each line goes: back to stock, waste, or kept as a sample.', ar: 'اختار كل سطر رايح فين: يرجع المخزن، ولا هالك، ولا يتشال عينة.' },
+  whReturnTooMany: { en: 'More than the item used of «{name}»: {left} at most.', ar: 'أكتر من اللي القطعة استخدمته من «{name}»: {left} بالكتير.' },
+  whNoReady: { en: 'No ready-made piece of this design and size is on the shelf.', ar: 'مفيش قطعة جاهزة من التصميم والمقاس ده على الرف.' },
 };
 Object.assign(require('./i18n').MESSAGES, WORDS);
 
 /** Quantities and money in the answers (taken out for a person without the tick). */
 const QTY_KEYS = new Set(['shelf', 'reserved', 'available', 'atWorkshops', 'byPlace', 'low', 'lowLines', 'lowAt', 'qty', 'left', 'counted', 'diff', 'owed', 'systemBefore', 'lowCount',
   'onTheWay', 'fromBill', 'early', 'noBill', 'billed', 'need', 'short', 'matched',
-  'good', 'spoiled', 'missing', 'unused', 'pieces', 'charged', 'wasted', 'held']);
+  'good', 'spoiled', 'missing', 'unused', 'pieces', 'charged', 'wasted', 'held',
+  'system']);
 const MONEY_KEYS = new Set(['value', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts', 'chargedCost', 'wastedCost']);
 function strip(v, keys, depth = 0) {
   if (depth > 12 || v === null || typeof v !== 'object') return v;
@@ -104,7 +126,7 @@ const arNum = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]).
 function mount(app, deps) {
   const { store, guard, HttpError, express, products, getProduct, parties, lockCheck, whoName, isLocked } = deps;
   const { orders = () => [], waitsForPayment = () => false, useArgsOf = () => ({ pieces: 1, sides: 0, atHouse: false }) } = deps;
-  const { jobArgsOf = () => null, dataDir = null, sharp = null } = deps;
+  const { jobArgsOf = () => null, dataDir = null, sharp = null, readyOf = () => null } = deps;
   const day = finance.dayOf; // (Cairo's day, as every money record)
   const productOf = (id) => (id ? getProduct(id) || null : null);
   const perms = (req) => (req.adminWho && req.adminWho.perms) || new Set();
@@ -142,7 +164,8 @@ function mount(app, deps) {
     return `${m.name} ${part}`;
   };
   const NOTE_MORE = ['itemId', 'orderNo', 'to', 'afterUse', 'usedAt', 'partyId', 'billId', 'note',
-    'houseId', 'jobId', 'due', 'handoverId', 'handoverNo', 'gap', 'decision', 'photos', 'cancelled'];
+    'houseId', 'jobId', 'due', 'handoverId', 'handoverNo', 'gap', 'decision', 'photos', 'cancelled',
+    'kind', 'month', 'week', 'reason', 'decided', 'ready'];
   const noteRow = (n) => ({ id: n.id, no: n.no, type: n.type, ...(n.opening ? { opening: true } : {}), date: n.date, at: n.at, by: n.by || null, status: n.status, lines: n.lines || [], ...(n.approvedBy ? { approvedBy: n.approvedBy } : {}),
     ...Object.fromEntries(NOTE_MORE.filter((k) => n[k] !== undefined && n[k] !== null && n[k] !== '').map((k) => [k, n[k]])) });
 
@@ -160,6 +183,8 @@ function mount(app, deps) {
         waitingStock: whOut.waitingItems(db, held).size, toBuy: whOut.toBuy(db, items, held).length,
         // (Stage 3: hand-overs due back by today, and gaps waiting for Management.)
         workshopsDue: whHouse.openHandovers(db).filter((n) => n.due && n.due <= day(new Date().toISOString())).length, gapsWaiting: whHouse.waitingGaps(db).length,
+        // (Stage 4: the counts open, what waits for Management, and the month's full count from 3 days before its end.)
+        ...countsTodo(db),
       },
       me: mine(req),
       kinds: wh.KINDS, modes: wh.MODES, units: stock.UNITS,
@@ -597,6 +622,236 @@ function mount(app, deps) {
     };
     const decided = (db.stockNotes || []).filter((n) => n.type === 'back' && n.decision);
     res.json(view(req, { waiting: whHouse.waitingGaps(db).map(withHandover), decided: decided.slice(-50).reverse().map(withHandover) }));
+  });
+
+  // ---------- Stage 4: counts «الجرد», waste «هالك», customer returns «مرتجع», ready-made pieces, the approvals ----------
+  /** A line's name and code, for the screens: «تيشيرت سادة أبيض M», «TS-WH-M». */
+  const lineInfo = (materialId, variantId) => {
+    const m = stock.materialOf(store.db, materialId);
+    if (!m) return { name: L(materialId, materialId), code: '' };
+    const vid = typeof variantId === 'string' ? variantId : '';
+    const g = wh.linesOf(store.db, m, m.productId ? productOf(m.productId) : null).find((x) => x.id === vid);
+    return { name: L(lineName(m, vid, 'en'), lineName(m, vid, 'ar')), code: (g && g.code) || '', unit: m.unit || 'piece' };
+  };
+  const named = (lines) => (lines || []).map((l) => ({ ...l, ...lineInfo(l.materialId, l.variantId) }));
+  /**
+   * A count as the screens show it: blind (W-48). The system's number and the difference only for Management (who
+   * decides them); the person counting sees what they counted and whether it matched, so a line counted again is
+   * still blind.
+   */
+  const BLIND = new Set(['system', 'diff', 'value', 'tries']);
+  const countRow = (n, req) => {
+    const v = whControl.countView(n);
+    const row = { ...noteRow(v), lines: named(v.lines) };
+    if (perms(req).has('approvals')) return row;
+    return { ...row, lines: row.lines.map((l) => {
+      const x = { ...l };
+      for (const k of BLIND) delete x[k];
+      if (l.tries) x.tries = Array.isArray(l.tries) ? l.tries.length : l.tries;
+      return x;
+    }) };
+  };
+  const wasteRow = (n) => ({ ...noteRow(n), lines: named(n.lines) });
+  const countNotes = (db) => (db.stockNotes || []).filter((n) => n.type === 'count' && !n.opening);
+  /** The home's to-dos (stage 4). The month's full count shows from 3 days before the month's end until it is done. */
+  function countsTodo(db) {
+    const today = day(new Date().toISOString());
+    const month = whControl.monthCount(db, today);
+    const week = whControl.weekOf(today);
+    const counts = countNotes(db);
+    const anyLine = wh.openedIds(db).size > 0;
+    return {
+      countsOpen: counts.filter((n) => n.status === 'open').length,
+      monthCountDue: anyLine && !month.done && Number(month.due.slice(8)) - Number(today.slice(8)) <= 3,
+      spotDue: anyLine && !counts.some((n) => n.kind === 'spot' && n.week === week),
+      countsWaiting: whControl.waitingCounts(db).length,
+      wasteWaiting: whControl.waitingWaste(db).length,
+    };
+  }
+  app.get('/api/admin/warehouse/counts', guard, (req, res) => {
+    const db = store.db;
+    const today = day(new Date().toISOString());
+    const spot = whControl.spotPick(db, today, productOf);
+    const counts = countNotes(db);
+    const spotNote = counts.find((n) => n.kind === 'spot' && n.week === spot.week);
+    res.json(view(req, {
+      me: mine(req),
+      month: whControl.monthCount(db, today),
+      spot: { week: spot.week, from: spot.from, lines: named(spot.lines), noteId: spotNote ? spotNote.id : null },
+      open: counts.filter((n) => n.status !== 'done').map((n) => countRow(n, req)),
+      done: counts.filter((n) => n.status === 'done').slice(-30).reverse().map((n) => countRow(n, req)),
+      // (For a count of the storekeeper's choosing: every line the warehouse counts.)
+      lines: named(whControl.countableLines(db, productOf)),
+    }));
+  });
+  app.get('/api/admin/warehouse/counts/:id', guard, (req, res) => {
+    const n = countNotes(store.db).find((x) => x.id === req.params.id);
+    if (!n) throw new HttpError(404, 'whCountGone');
+    res.json(view(req, { me: mine(req), note: countRow(n, req) }));
+  });
+  const kindSaid = { month: L('month-end count', 'جرد آخر الشهر'), spot: L('spot check', 'جرد مفاجئ'), free: L('count', 'جرد') };
+  // A count started «جرد»: { kind: 'month'|'spot'|'free', lines?: [{ materialId, variantId }] (free) }.
+  app.post('/api/admin/warehouse/counts', guard, express.json({ limit: '64kb' }), (req, res) => {
+    const b = req.body || {};
+    const at = new Date().toISOString();
+    const date = day(at);
+    const n = store.mutate((db) => {
+      const r = whControl.startCount(db, { kind: b.kind, lines: b.lines, date, at, by: whoName(req), newId: uuid, productOf });
+      if (r.error) throw new HttpError(400, r.error);
+      return r.note;
+    });
+    res.locals.summary = L(`Started ${kindSaid[n.kind].en} ${n.no}: ${n.lines.length} line${n.lines.length === 1 ? '' : 's'}`, `بدأ ${kindSaid[n.kind].ar} ${n.no}: ${arNum(n.lines.length)} سطر`);
+    res.status(201).json(view(req, { note: countRow(n, req) }));
+  });
+  // Counted lines saved: { lines: [{ materialId, variantId, counted }] }. A difference is put in at once, or waits for
+  // Management when the person's «فرق الجرد محتاج موافقة» is ticked (W-49).
+  app.post('/api/admin/warehouse/counts/:id/lines', guard, express.json({ limit: '256kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const needsOk = perms(req).has('wh.countNeedsOk');
+    const out = store.mutate((db) => {
+      const note = countNotes(db).find((x) => x.id === req.params.id);
+      if (!note) throw new HttpError(404, 'whCountGone');
+      const r = whControl.saveCount(db, note, { lines: (req.body || {}).lines, needsOk, date, at, by: whoName(req), newId: uuid });
+      if (r.error) throw new HttpError(r.error === 'whCountClosed' || r.error === 'whCountSaved' ? 409 : 400, r.error);
+      return r;
+    });
+    const { note, saved } = out;
+    const off = saved.filter((l) => l.status !== 'ok');
+    const waiting = off.filter((l) => l.status === 'waiting').length;
+    res.locals.summary = L(`Counted ${saved.length} line${saved.length === 1 ? '' : 's'} of ${note.no}: ${off.length ? `${off.length} with a difference${waiting ? ', waiting for Management' : ', put in'}` : 'all match'}`,
+      `جرد ${arNum(saved.length)} سطر من ${note.no}: ${off.length ? `${arNum(off.length)} فيهم فرق${waiting ? '، مستني الإدارة' : '، اتسجل'}` : 'كله مظبوط'}`);
+    res.json(view(req, { note: countRow(note, req) }));
+  });
+  // Management's decision on a count's differences: { all: 'approve'|'again'|'reject' } or { lines: [{ materialId,
+  // variantId, decision }] }.
+  app.post('/api/admin/warehouse/counts/:id/decide', guard, express.json({ limit: '64kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const note = countNotes(db).find((x) => x.id === req.params.id);
+      if (!note) throw new HttpError(404, 'whCountGone');
+      const r = whControl.decideCount(db, note, req.body, { date, at, by: whoName(req), newId: uuid });
+      if (r.error) throw new HttpError(r.error === 'whCountDecided' ? 409 : 400, r.error);
+      return r.note;
+    });
+    const c = (st) => n.lines.filter((l) => l.decided && l.decided.at === at && l.decided.decision === st).length;
+    res.locals.summary = L(`Count ${n.no} decided: ${c('approve')} approved, ${c('again')} to count again, ${c('reject')} rejected`, `جرد ${n.no} اتقرر: ${arNum(c('approve'))} موافقة، ${arNum(c('again'))} يتجرد تاني، ${arNum(c('reject'))} رفض`);
+    res.json(view(req, { note: countRow(n, req) }));
+  });
+
+  app.get('/api/admin/warehouse/waste', guard, (req, res) => {
+    const db = store.db;
+    const notes = (db.stockNotes || []).filter((n) => n.type === 'waste');
+    res.json(view(req, { me: mine(req), waiting: whControl.waitingWaste(db).map(wasteRow), notes: notes.slice(-100).reverse().map(wasteRow) }));
+  });
+  // Waste «هالك»: { lines: [{ materialId, variantId, qty }], reason, note? }; its photo next (the photos route). Taken
+  // off the shelf at once, or once Management approves when the person's «الهالك محتاج موافقة» is ticked (W-50).
+  app.post('/api/admin/warehouse/waste', guard, express.json({ limit: '16kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const needsOk = perms(req).has('wh.wasteNeedsOk');
+    const n = store.mutate((db) => {
+      const r = whControl.cleanWaste(db, req.body, { productOf });
+      if (r.error) throw new HttpError(r.error === 'materialGone' ? 404 : 400, r.error, r.params || {});
+      return whControl.applyWaste(db, { ...r, needsOk, date, at, by: whoName(req), newId: uuid });
+    });
+    res.locals.summary = L(`Waste ${n.no} (${n.reason}): ${linesSaid(n.lines, 'en')}${n.status === 'waiting' ? '; waiting for Management' : ''}`, `هالك ${n.no} (${n.reason}): ${linesSaid(n.lines, 'ar')}${n.status === 'waiting' ? '؛ مستني الإدارة' : ''}`);
+    res.status(201).json(view(req, { note: wasteRow(n) }));
+  });
+  // Management's decision on waste waiting: { approve: true|false, why? }.
+  app.post('/api/admin/warehouse/waste/:id/decide', guard, express.json({ limit: '2kb' }), (req, res) => {
+    const b = req.body || {};
+    if (typeof b.approve !== 'boolean') throw new HttpError(400, 'badRequest');
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const note = (db.stockNotes || []).find((x) => x.id === req.params.id && x.type === 'waste');
+      if (!note) throw new HttpError(404, 'whWasteGone');
+      const r = whControl.decideWaste(db, note, { approve: b.approve, why: b.why, date, at, by: whoName(req), newId: uuid });
+      if (r.error) throw new HttpError(409, r.error);
+      return r.note;
+    });
+    res.locals.summary = L(`Waste ${n.no} ${b.approve ? 'approved' : 'rejected'}`, `هالك ${n.no} ${b.approve ? 'اتوافق عليه' : 'اترفض'}`);
+    res.json(view(req, { note: wasteRow(n) }));
+  });
+
+  /** An order's item, whatever its state (a customer return comes after it shipped). */
+  const anyItemFor = (itemId) => {
+    const f = store.findItem(String(itemId || ''));
+    if (!f) throw new HttpError(404, 'whItemGone');
+    return f;
+  };
+  // What an item used and can come back «مرتجع»: ?itemId=.
+  app.get('/api/admin/warehouse/returns', guard, (req, res) => {
+    const f = anyItemFor(req.query.itemId);
+    const db = store.db;
+    res.json(view(req, {
+      itemId: f.item.id, orderNo: f.order.number, productName: itemName(f.order, f.item),
+      shipped: Boolean(f.order.cancelled || (f.order.shipment && f.order.shipment.shippedAt)),
+      lines: named(whControl.returnable(db, f.item.id).map((l) => ({ materialId: l.materialId, variantId: l.variantId, qty: l.qty, unitCost: l.unitCost }))),
+      notes: (db.stockNotes || []).filter((n) => n.type === 'return' && n.itemId === f.item.id).map((n) => ({ ...noteRow(n), lines: named(n.lines) })),
+    }));
+  });
+  const toSaid = { stock: L('back to stock', 'رجع المخزن'), waste: L('waste', 'هالك'), sample: L('kept as a sample', 'اتشال عينة') };
+  // A customer return: { itemId, lines: [{ materialId, variantId, qty, to: 'stock'|'waste'|'sample' }], reason? } (W-51).
+  app.post('/api/admin/warehouse/returns', guard, express.json({ limit: '8kb' }), (req, res) => {
+    const b = req.body || {};
+    const f = anyItemFor(b.itemId);
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const r = whControl.cleanReturn(db, f.order, f.item.id, b);
+      if (r.error) throw new HttpError(r.error === 'whReturnNotShipped' ? 409 : 400, r.error, r.params || {});
+      return whControl.applyReturn(db, { order: f.order, item: f.item, ...r, date, at, by: whoName(req), newId: uuid });
+    });
+    const said = (l) => n.lines.map((x) => `${lineInfo(x.materialId, x.variantId).name[l]} × ${l === 'ar' ? arNum(x.qty) : x.qty} ${toSaid[x.to][l]}`).join(l === 'ar' ? '، ' : ', ');
+    res.locals.summary = L(`Customer return ${n.no} for order ${n.orderNo}: ${said('en')}`, `مرتجع ${n.no} لطلب ${n.orderNo}: ${said('ar')}`);
+    res.status(201).json(view(req, { note: { ...noteRow(n), lines: named(n.lines) } }));
+  });
+
+  /** Paid items to be made whose ready-made piece is on our shelf (W-52). */
+  const readyItems = (db) => {
+    const out = [];
+    for (const x of openItems()) {
+      const from = readyOf(x.order, x.item);
+      const r = from ? whControl.readyFor(db, x.item, from, x.args) : null;
+      if (r) out.push({ itemId: x.item.id, orderNo: x.order.number, productName: itemName(x.order, x.item), materialId: r.materialId, lines: named(r.lines.map((l) => ({ materialId: r.materialId, variantId: l.variantId, qty: l.qty }))) });
+    }
+    return out;
+  };
+  app.get('/api/admin/warehouse/ready', guard, (req, res) => {
+    res.json(view(req, { me: mine(req), items: readyItems(store.db) }));
+  });
+  // A ready-made piece issued for an item «قطعة جاهزة»: { itemId }.
+  app.post('/api/admin/warehouse/ready', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const f = openItemFor((req.body || {}).itemId);
+    if (f.item.status !== 'queued' && f.item.status !== 'printing') throw new HttpError(409, 'whIssued');
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const r = store.mutate((db) => {
+      const x = whControl.useReady(db, { order: f.order, item: f.item, readyFrom: readyOf(f.order, f.item), args: useArgsOf(f.order, f.item), date, at, by: whoName(req), newId: uuid });
+      if (x.error) throw new HttpError(409, x.error);
+      return x;
+    });
+    res.locals.summary = L(`Ready-made piece ${r.note.no} for order ${f.order.number}: ${linesSaid(r.note.lines, 'en')}`, `قطعة جاهزة ${r.note.no} لطلب ${f.order.number}: ${linesSaid(r.note.lines, 'ar')}`);
+    res.status(201).json(view(req, { note: { ...noteRow(r.note), lines: named(r.note.lines) } }));
+  });
+
+  // Management's «الموافقات» for the warehouse: workshops' gaps, count differences and waste waiting (W-53).
+  app.get('/api/admin/warehouse/approvals', guard, (req, res) => {
+    const db = store.db;
+    res.json(view(req, {
+      gaps: whHouse.waitingGaps(db).map((n) => ({ ...backRow(n), lines: named(n.lines) })),
+      counts: whControl.waitingCounts(db).map((n) => countRow(n, req)),
+      waste: whControl.waitingWaste(db).map(wasteRow),
+    }));
   });
 
   // ---------- Photos on a note: the spoiled pieces of a return from a workshop (stage 3), a waste note (stage 4) ----------

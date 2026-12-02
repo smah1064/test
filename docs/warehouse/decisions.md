@@ -78,7 +78,7 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 ### W-12. Ready-made products: internal only
 - **Date / who:** 2 Dec 2026, Management (#202, answer 12).
 - **Choice:** customers see nothing different; a ready piece fills a matching paid item.
-- **Test:** stage 4.
+- **Test:** stage 4: `test/wh-control.test.js` «a ready-made piece…», `test/wh-control-routes.test.js` (how: W-52).
 
 ### W-13. Reordering: a warning only
 - **Date / who:** 2 Dec 2026, Management (#202, answer 13).
@@ -97,7 +97,8 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 
 ### W-16. Counting: a full count at month end + weekly spot checks picked by the system
 - **Date / who:** 2 Dec 2026, Management (#202, answer 16).
-- **Test:** stage 4.
+- **Test:** stage 4: `test/wh-control.test.js` «counts…», «a blind count…»; `test/wh-control-routes.test.js` (how: W-48,
+  W-49).
 
 ### W-17. The first count is the opening
 - **Date / who:** 2 Dec 2026, Management (#202, answer 17).
@@ -116,7 +117,7 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 ### W-20. Customer returns
 - **Date / who:** 2 Dec 2026, Management (#202, answer 20).
 - **Choice:** back to stock (plain or unused) or waste (printed).
-- **Test:** stage 4.
+- **Test:** stage 4: `test/wh-control.test.js` «a customer return…», `test/wh-control-routes.test.js` (how: W-51).
 
 ### W-21. Zero stock never blocks
 - **Date / who:** 2 Dec 2026, Management (#202, answer 21; also his decision of 29 Nov).
@@ -372,6 +373,73 @@ refinements and the rules the plan left to the build, each with its reason. None
 - **Choice:** a return from a workshop (and, in stage 4, a waste note) takes up to six photos, kept as JPEG (at most
   1600 px) in `data/whphotos/<note>/`; shown on Management's gap card.
 - **Test:** `test/wh-workshops.test.js` (201 on the return, 400 on a slip, the photo served).
+
+### W-48. Counts: blind; the month's, the week's, or chosen lines
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 4), from W-16 and plan §3.3.7.
+- **Choice:** a count (CNT-…) is one of three: **the month's full count** (every line of every stock item the
+  warehouse runs: first counted, not archived; a «الورشة بتوفّره» line only while it holds pieces), on the home's
+  to-dos from 3 days before the month's end until it is done; **the week's spot check**: 5 lines picked at random,
+  weighted 1 + the line's moves in the 30 days before the week began (at most 20) + 5 × its count differences in the
+  90 days before it (at most 3), seeded by the week, so the list is the same all week (Monday to Sunday, ISO weeks);
+  **lines the person chooses**. The month's and the week's open count is given back rather than started twice.
+  **Blind:** the person counting never sees the system's number on the count, not before saving a line and not after
+  (so a line counted again is still blind): only what they counted and whether it matched. Management sees the
+  system's number, the difference and its value, to decide. The system's number is read when the line is saved.
+- **Why:** plan §3.3.7 ("the expected number is never shown"). The item's own screen still shows the shelf to whoever
+  has «يشوف الكميات» (W-14): Management unticks it for a storekeeper who should count fully blind.
+- **Test:** `test/wh-control.test.js` «weeks…», «counts…», «a blind count…»; `test/wh-control-routes.test.js` (blind
+  for the storekeeper once saved).
+
+### W-49. A count's difference: put in at once, or waiting for Management: approve, count again, reject
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 4), from W-14 and plan §3.3.7.
+- **Choice:** a line that matches is done. A difference is put in at once, as Finance's counts always were: a shortage
+  at its first in, first out cost, Dr 5400 / Cr 1300; a surplus a lot at the zero-stock price, Dr 1300 / Cr 5400. When
+  the person's «فرق الجرد محتاج موافقة» is ticked (a storekeeper's starting tick; Management, Finance and Operations
+  have no such flag), the line waits, with its value, on Management's card: per line or all at once, **approve** (the
+  difference put in now, against the shelf as it is then, so pieces in and out meanwhile stay), **count again** (the
+  line is open again, its try kept), or **reject** (nothing moves). The count is done when no line is open or waiting.
+- **Why:** «count again» is a choice no held request can make (an approval replays the request as asked), so the
+  decision is made on the card itself, as the gap's (W-46).
+- **Test:** `test/wh-control.test.js` «a blind count…»; `test/wh-control-routes.test.js` (403 for the storekeeper;
+  Management's own count at once; 1300 = the stock's value).
+
+### W-50. Waste: a reason, lines and photos; at once or once approved
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 4), from W-14 and plan §3.3.6.
+- **Choice:** a waste note (WST-…) has lines from our shelf, a reason (required) and up to six photos (W-47). Taken at
+  once at first in, first out cost (Dr 5400 / Cr 1300); when the person's «الهالك محتاج موافقة» is ticked it waits
+  with its value and the pieces stay on the shelf until Management approves (taken then) or rejects (nothing moves,
+  with his reason if he gives one).
+- **Test:** `test/wh-control.test.js` «waste…»; `test/wh-control-routes.test.js` (the photo; 403 for the storekeeper).
+
+### W-51. A customer return: what the item used, back at its own cost
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 4), from W-20 and plan §3.3.5.
+- **Choice:** a return (RT-…) is against an order's item, once the order shipped or was cancelled (its cost is then out
+  of 1320), and only for what the item used (its use moves, less what already came back). Each line goes **back to
+  stock** (plain or unused: a lot on our shelf at the piece's own average cost, `source: 'custReturn'`, Dr 1300 / Cr
+  the account its use went to: 5100, 5500 for a gift extra, or its bulk account), **waste** or **kept as a sample**
+  (printed: recorded only, its cost stays used).
+- **Why:** a returned blank is worth what it cost; a printed piece was already a cost of the sale.
+- **Test:** `test/wh-control.test.js` «a customer return…»; `test/wh-control-routes.test.js` (refused before the order
+  ships or is cancelled; nothing left the second time).
+
+### W-52. A ready-made piece fills a matching paid item
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 4), from W-12 and plan §3.5.
+- **Choice:** a ready stock item (`kind: 'ready'`) names its product and its design (`designId`: the library design it
+  is printed with). A paid item to be made whose design is that library design added unchanged (`readyFrom`, the
+  shop's own rule for a ready design), of the same product, with every size × colour it takes on our shelf, is listed
+  (`GET /api/admin/warehouse/ready`); issuing the piece (an OUT note marked `ready`, by whoever may issue) takes it from
+  the shelf as the item's materials (through 1320 until the order ships), and the item takes nothing more when done.
+  Customers see nothing different.
+- **Test:** `test/wh-control.test.js` «a ready-made piece…»; `test/wh-control-routes.test.js` (none for a design of the
+  customer's own).
+
+### W-53. The warehouse's approvals in one list
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 4), from plan §5 (screen 6).
+- **Choice:** `GET /api/admin/warehouse/approvals` (Management) lists what waits for him: workshops' gaps, count
+  differences, waste; each is decided on its own card (W-46, W-49, W-50). The home's to-dos count what waits
+  (`gapsWaiting`, `countsWaiting`, `wasteWaiting`), the open counts, and whether the month's count and the week's spot
+  check are due.
+- **Test:** `test/wh-control-routes.test.js`.
 
 ## Open questions
 

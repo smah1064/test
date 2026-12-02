@@ -37,13 +37,17 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | استلام من ورشة (WR) | Back from a workshop | What came back: good / spoiled / missing, and (stage 3) unused. |
 | سليم / بايظ / ناقص | Good / spoiled / missing | The counts of a workshop return: good is used for the order's item; spoiled and missing are the gap. |
 | فرق ورشة | Workshop gap | Spoiled + missing pieces: Management decides, the workshop pays or our waste. |
-| مرتجع (RT) | Customer return | A piece a customer sent back: to stock (plain or unused) or waste (printed). |
+| مرتجع (RT) | Customer return | A piece a customer sent back: to stock (plain or unused) or waste (printed). Stage 4: only once the order shipped or was cancelled; back to stock at its own cost. |
+| رجع المخزن / اتشال عينة | Back to stock / kept as a sample | Stage 4: where a customer return's line goes (or «هالك», waste). |
 | هالك (WST) | Waste | Pieces spoiled or lost, with a reason and a photo. |
 | جرد (CNT) | Count | Counting what is on the shelf. |
-| جرد أعمى | Blind count | The person counting never sees the expected number. |
+| جرد أعمى | Blind count | The person counting never sees the expected number, before saving or after (only Management does). |
 | جرد آخر الشهر | Month-end count | A full count before the month is locked. |
-| جرد الأسبوع | Weekly spot check | About 5 items a week picked by the system. |
+| جرد الأسبوع / جرد مفاجئ | Weekly spot check | 5 lines a week picked by the system (more often those that move a lot or had a difference); the same all week. |
 | فرق جرد | Count difference | Counted − expected; waits for Management when the tick says so. |
+| يتجرد تاني | Count again | Stage 4: Management's decision on a difference: the line is counted again, still blind. |
+| فرق الجرد محتاج موافقة / الهالك محتاج موافقة | Count differences need approval / Waste needs approval | The storekeeper's two flags (ticked at the start): a difference or waste waits for Management. |
+| فيه قطعة جاهزة على الرف | A ready-made piece is on the shelf | Stage 4: a paid item of a ready design whose finished piece we hold: issued instead of made. |
 | ملصق QR | QR label | A label on a shelf or box: item, size and colour, code, QR. |
 | امسح | Scan | Open the phone camera to read a label. |
 | الصلاحيات | Permissions (ticks) | What a role may do; Management ticks and unticks each one. |

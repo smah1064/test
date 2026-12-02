@@ -38,6 +38,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `src/wh-receive.js` | Stage 2, receiving: where a bill's pieces wait (`billPlace`), the receipt price, a receipt note (`cleanReceipt`, `applyReceipt`), matching a bill to a note (`matchNote`), a bill cancelled (`unmatchBill`), what the screens show (`receiptView`, `billView`, `toReceive`, `waitingNotes`), a supplier return's place (`returnPlace`), and the books' rule for 2120. |
 | `src/wh-issue.js` | Stage 2, stock out: what paid items reserve (`reservations`), «مستني الخامة» (`waitingItems`), issuing (`issueItem`), «اتصرف بدون إذن» (`usedWithoutNote`, `confirmUsed`), bulk issue (`cleanBulk`, `applyBulk`, `BULK_ACCOUNT`), the «to buy» list (`toBuy`, `usualSupplier`). |
 | `src/wh-house.js` | Stage 3, our blanks at printers & workshops: hand-overs (`cleanHandover`, `applyHandover`, `cancelHandover`), what came back (`cleanBack`, `applyBack`, `linesLeft`), Management's decision on a gap (`cleanDecision`, `applyDecision`), what counts as given to an item already (`heldFor`, `planLeft`), the lists (`openHandovers`, `waitingGaps`, `handoverView`), a gap's value (`costAt`). |
+| `src/wh-control.js` | Stage 4, control: counts (`countableLines`, `spotPick`, `monthCount`, `startCount`, `saveCount`, `decideCount`, `countView`, `waitingCounts`, `weekOf`), waste (`cleanWaste`, `applyWaste`, `decideWaste`, `waitingWaste`), customer returns (`returnable`, `cleanReturn`, `applyReturn`, and the books' rule for a return to stock), ready-made pieces (`readyFor`, `useReady`). |
 | `src/warehouse-routes.js` | The routes (§4), mounted by `src/app.js`; its own server messages (`WORDS`, added to `src/i18n.js` MESSAGES when it loads); takes quantities and money out of every answer for a person without the tick; the approval check of the first count; `waitingMap()` for the production list. |
 | `test/wh-stock.test.js` | Stock per size × colour and place, transfers, the first count, the books. |
 | `test/wh-items.test.js` | Stock items, sizes × colours, codes, modes, warning levels, places, the ticks. |
@@ -46,14 +47,16 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `test/wh-issue.test.js` | Stage 2 stock out: reservations, «مستني الخامة», «to buy», issuing, set back and remade, «اتصرف بدون إذن», bulk issue in the books. |
 | `test/wh-out.test.js` | Stage 2 through the real app: receipts and Finance's bill matched, issuing, the production list's flag, bulk, to buy, who may do what, the books. |
 | `test/wh-house.test.js` | Stage 3: hand-overs checked and applied (never in the books), an item with a hand-over reserving and taking only the rest, returns in one go or several (good, unused, the gap), a remade item, Management's decision whole or piece by piece (2150 with its statement, 5400), a hand-over cancelled. |
+| `test/wh-control.test.js` | Stage 4: ISO weeks; what a count covers; the month's, the week's and chosen counts; blind; a difference at once or waiting (approve, count again, reject) and the books; waste at once or once decided; a customer return (only once shipped, only what was used, at its own cost: 1300 / 5100); a ready-made piece. |
+| `test/wh-control-routes.test.js` | Stage 4 through the real app: the storekeeper's blind count waiting for Management (his alone), Management's own count at once, waste with its photo waiting, a customer return once the order is cancelled, no ready-made piece for a customer's own design, the home's to-dos, the activity lines, 1300 = the stock's value. |
 | `test/wh-workshops.test.js` | Stage 3 through the real app: the slip's suggested lines, the Operations cover handing over, not issued again, the return and its photo, done taking nothing more, the gap in «الموافقات» for Management alone, the workshop's statement, a hand-over cancelled, the due-today to-do. |
 
 ### Changed files (with care, each change marked `wh:`)
 | File | What changed |
 |---|---|
 | `src/stock.js` | Slots: `variantId` / `placeId` on lots, moves and counts (absent = `''` / `main`); `lotsOf`, `stockOf`, `consume`, `countStock`, `addLot` take a slot; `settleOwed` settles an owed piece only from its own size × colour and place; `voidLots` takes moved pieces with their lot; new `transfer` (stage 2: only one bill's pieces, `billId`, and extra fields on the moved lots); `useForItem` takes each size × colour from its own line and nothing for «الورشة بتوفّره», and (stage 2) works from `planForItem` and takes a `noteId`, (stage 3) a `plan` (what is left once the workshops' pieces are counted) and ignores the good pieces a workshop gave back (`tookFor`); `itemBack` leaves an issued item's pieces issued when it is set back by mistake; `lowStock` looks at our shelf; stage 2 adds `repriceLot`, `familyOf`, `splitLot`. Every older caller (no slot) behaves as before. |
-| `src/roles.js` | Role `warehouse` («المخزن»); permissions `wh`, `wh.count`, `wh.waste` and the ticks `wh.*`; `WH_TICKS` (the ticks, their names and where they start); `permsOf(roles, ctx)` reads Management's saved ticks (`db.rolePerms.warehouse`) and the Operations cover (`staff[].extraPerms`); `rolePermsOf`, `permCtx`, `warehouseTicks`; Finance and Operations get their warehouse permissions; the routes of §4. Stage 3: the cover's tick brings hand-overs with it (`COVER_WITH`, W-42). |
-| `src/ledger.js` | A `transfer` move is never posted. Stage 2: account 2120 «بضاعة وصلت ولم تصل فاتورتها» (liability, per supplier; kept by the system, so in `AUTO_OPENING`), account 5150 «التغليف المستخدم» (cost; W-22), and a stock move may name its account (`account`: a bulk issue of packaging). Stage 3: a `charge` move (a workshop's gap it pays for) is Dr 2150 with its party / Cr 1300. |
+| `src/roles.js` | Role `warehouse` («المخزن»); permissions `wh`, `wh.count`, `wh.waste` and the ticks `wh.*`; `WH_TICKS` (the ticks, their names and where they start); `permsOf(roles, ctx)` reads Management's saved ticks (`db.rolePerms.warehouse`) and the Operations cover (`staff[].extraPerms`); `rolePermsOf`, `permCtx`, `warehouseTicks`; Finance and Operations get their warehouse permissions; the routes of §4. Stage 3: the cover's tick brings hand-overs with it (`COVER_WITH`, W-42). Stage 4: the routes. |
+| `src/ledger.js` | A `transfer` move is never posted. Stage 2: account 2120 «بضاعة وصلت ولم تصل فاتورتها» (liability, per supplier; kept by the system, so in `AUTO_OPENING`), account 5150 «التغليف المستخدم» (cost; W-22), and a stock move may name its account (`account`: a bulk issue of packaging). Stage 3: a `charge` move (a workshop's gap it pays for) is Dr 2150 with its party / Cr 1300. Stage 4: `FIXED_CODES` exported (a customer return goes back to the account its use went to; the rule itself is in `src/wh-control.js`). |
 | `src/finance.js` | Stage 3: a workshop's statement lists the gaps charged to it (`kind: 'gap'`, a credit: off what we owe it), in the screen and the CSV («خامات على الورشة»). |
 | `src/acct-routes.js`, `public/js/i18n-admin-books.js` | Stage 2: a books line from a warehouse note (`source.type: 'stockNote'`) shows its number and opens the stock item; its name «إذن مخزن» / "Warehouse note". |
 | `src/acct-reset.js` | «ابدأ الدفاتر من جديد» wipes `stockNotes` with the stock records; keeps `rolePerms` and `stockNoteNos` (a note number is never given twice). |
@@ -61,15 +64,16 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `public/js/admin-roles.js` | The page's copy of the roles: `warehouse`, the `wh.*` permissions, Finance's and Operations' new ones, the role card's lines. |
 | `public/js/i18n-admin-roles.js` | The role's name, its one-line help and its card's lines, Arabic and English. |
 | `test/admin-roles.test.js`, `test/acct-reset.test.js` | Their fixed lists now include the new role and `stockNotes`. |
+| `test/wh-out.test.js`, `test/wh-workshops.test.js` | Stage 4: "today" is Cairo's day, as the warehouse's (they failed between midnight in Cairo and midnight UTC). |
 
 ## 3. Data (`store.db`)
 
 | Where | What |
 |---|---|
 | `materials[]` | Each stock item. New, all optional: `kind` (`blank`/`supply`/`packaging`/`ready`; absent: a blank if a recipe uses it, else a supply), `mode` (`stock`/`perOrder`/`house`; absent: `stock`), `productId` (a blank or ready-made piece linked to a product), `designId` (a ready-made piece's design), `variants: [{ id, colorId, sizeId, mode?, lowAt? }]` (the product's whole grid, saved when the item is saved or first counted; `mode`/`lowAt` only where Management set one). |
-| `stockLots[]` | May have `variantId` (a size × colour, `"white\|M"`; absent = `''`, the single line) and `placeId` (absent = `main`; `h-…` a workshop; `w-<partyId>` on the way from a supplier). A lot moved by a transfer: `source: 'transfer'`, `fromLot`, the same `unitCost`, `date`, `billId`; `noteId` (the note that moved it); `receivedIn` (counted in against a bill by that receipt note). Stage 2: a lot counted in with no bill: `source: 'receipt'`, `noteId`, `receipt: { noteId, partyId, price, date, at, afterBill? }`; matched to a bill: `matched: { billId, lotId, date, at }` (`unmatched: […]` once that bill was cancelled); a bill's lot on the way that a note's pieces covered: `matchedOut`; a lot cut in two: `splitFrom`; a lot that stayed when its bill was cancelled: `wasBill`, `wasFromLot`. |
-| `stockMoves[]`, `stockCounts[]` | May have `variantId` and `placeId` as lots. A transfer: a move `{ kind: 'transfer', qty, value, from, to, parts, noteId? }`. A first count's counts: `opening: true, noteId`. Stage 2: a use issued with a note: `noteId`; a bulk issue: `kind: 'use'`, `note: 'bulk:printing'` or `'bulk:packing'`, `bulk`, `noteId`, `account` (`5150` for packaging). Stage 3: the good pieces a workshop gave back: `kind: 'use'`, `itemId`, `placeId` (the workshop), `workshop` (its party id), `noteId` (the WR); a gap the workshop pays: `kind: 'charge'`, `partyId`, `noteId`; a gap that is our waste: `kind: 'waste'`, `noteId`. |
-| `stockNotes[]` | The warehouse's notes: `{ id, no, type, lines, date, at, by, status, … }`. First count: `type: 'count'`, `opening: true`, lines `{ materialId, variantId, counted, diff, systemBefore?, valueBefore?, valueAfter?, unsplit? }`, `approvedBy?`. Receipt (IN): `partyId`, `billId?`, `note?`, lines `{ materialId, variantId, qty, price, fromBill, early }`. Issue (OUT): `itemId`, `orderNo`, `moveIds`, lines `{ materialId, variantId, qty, owed? }`; confirmed after the item took its materials: `afterUse: true`, `usedAt`. Bulk (BLK): `to`, `note?`, lines `{ materialId, variantId, qty, moveId, owed? }`. Hand-over (WS): `partyId` (`h-…`), `houseId`, `itemId`, `orderNo`, `jobId?`, `due?`, `note?`, lines `{ materialId, variantId, qty, moveId }`, `status` `out`/`back`/`cancelled` (`cancelled: { at, date, by }`). Back from a workshop (WR): `handoverId`, `handoverNo`, `partyId`, `houseId`, `itemId`, `orderNo`, `note?`, lines `{ materialId, variantId, good, spoiled, missing, unused, goodMoveId?, unusedMoveId? }`, `status` `waiting` (a gap) or `done`, `gap: { lines: [{ materialId, variantId, spoiled, missing, cost }], pieces, cost }`, `decision: { date, at, by, lines: [{ materialId, variantId, charged, wasted, chargedCost, wastedCost, chargedMoveId?, wastedMoveId? }], chargedCost, wastedCost }`, `photos: [{ n, at, by }]` (the files in `data/whphotos/<note id>/<n>.jpg`). |
+| `stockLots[]` | May have `variantId` (a size × colour, `"white\|M"`; absent = `''`, the single line) and `placeId` (absent = `main`; `h-…` a workshop; `w-<partyId>` on the way from a supplier). A lot moved by a transfer: `source: 'transfer'`, `fromLot`, the same `unitCost`, `date`, `billId`; `noteId` (the note that moved it); `receivedIn` (counted in against a bill by that receipt note). Stage 2: a lot counted in with no bill: `source: 'receipt'`, `noteId`, `receipt: { noteId, partyId, price, date, at, afterBill? }`; matched to a bill: `matched: { billId, lotId, date, at }` (`unmatched: […]` once that bill was cancelled); a bill's lot on the way that a note's pieces covered: `matchedOut`; a lot cut in two: `splitFrom`; a lot that stayed when its bill was cancelled: `wasBill`, `wasFromLot`. Stage 4: a customer return to stock: `source: 'custReturn'`, `noteId`, `itemId`, `orderNo`, `account` (where its use went). |
+| `stockMoves[]`, `stockCounts[]` | May have `variantId` and `placeId` as lots. A transfer: a move `{ kind: 'transfer', qty, value, from, to, parts, noteId? }`. A first count's counts: `opening: true, noteId`. Stage 2: a use issued with a note: `noteId`; a bulk issue: `kind: 'use'`, `note: 'bulk:printing'` or `'bulk:packing'`, `bulk`, `noteId`, `account` (`5150` for packaging). Stage 3: the good pieces a workshop gave back: `kind: 'use'`, `itemId`, `placeId` (the workshop), `workshop` (its party id), `noteId` (the WR); a gap the workshop pays: `kind: 'charge'`, `partyId`, `noteId`; a gap that is our waste: `kind: 'waste'`, `noteId`. Stage 4: a count's difference: a count (`stockCounts[]`) with `noteId`; waste from a WST note: `kind: 'waste'`, `noteId`; a ready-made piece: `kind: 'use'`, `itemId`, `noteId`. |
+| `stockNotes[]` | The warehouse's notes: `{ id, no, type, lines, date, at, by, status, … }`. First count: `type: 'count'`, `opening: true`, lines `{ materialId, variantId, counted, diff, systemBefore?, valueBefore?, valueAfter?, unsplit? }`, `approvedBy?`. Receipt (IN): `partyId`, `billId?`, `note?`, lines `{ materialId, variantId, qty, price, fromBill, early }`. Issue (OUT): `itemId`, `orderNo`, `moveIds`, lines `{ materialId, variantId, qty, owed? }`; confirmed after the item took its materials: `afterUse: true`, `usedAt`. Bulk (BLK): `to`, `note?`, lines `{ materialId, variantId, qty, moveId, owed? }`. Hand-over (WS): `partyId` (`h-…`), `houseId`, `itemId`, `orderNo`, `jobId?`, `due?`, `note?`, lines `{ materialId, variantId, qty, moveId }`, `status` `out`/`back`/`cancelled` (`cancelled: { at, date, by }`). Back from a workshop (WR): `handoverId`, `handoverNo`, `partyId`, `houseId`, `itemId`, `orderNo`, `note?`, lines `{ materialId, variantId, good, spoiled, missing, unused, goodMoveId?, unusedMoveId? }`, `status` `waiting` (a gap) or `done`, `gap: { lines: [{ materialId, variantId, spoiled, missing, cost }], pieces, cost }`, `decision: { date, at, by, lines: [{ materialId, variantId, charged, wasted, chargedCost, wastedCost, chargedMoveId?, wastedMoveId? }], chargedCost, wastedCost }`, `photos: [{ n, at, by }]` (the files in `data/whphotos/<note id>/<n>.jpg`). Stage 4: a count (CNT, not the first): `kind` `month`/`spot`/`free`, `month?`, `week?` (`2026-W49`), `status` `open`/`waiting`/`done`, lines `{ materialId, variantId, status (open, recount, ok, applied, waiting, rejected), counted?, system?, diff?, value?, countedAt?, countedBy?, decided?: { decision, at, date, by }, tries?: [{ counted, system, diff, countedAt, countedBy, decided }] }`. Waste (WST): `reason`, `note?`, `status` `done`/`waiting`/`rejected`, lines `{ materialId, variantId, qty, value? (while waiting), moveId?, cost?, owed? }`, `decided?: { approve, at, date, by, why? }`, `photos`. Customer return (RT): `itemId`, `orderNo`, `reason?`, lines `{ materialId, variantId, qty, to (stock/waste/sample), lotId?, unitCost? }`. A ready-made piece: an issue note (OUT) with `ready: true`. |
 | `stockNoteNos` | The counters: `{ CNT: 2, IN: 5, OUT: 9, BLK: 1, … }`. Never reset. |
 | `bills[].matched` | Stage 2: `[{ materialId, qty }]` when Finance matched the bill to a receipt note on entering it. |
 | `rolePerms` | `{ warehouse: ['wh.qty', …] }`: Management's ticks for the storekeeper (absent: the starting ticks). |
@@ -107,12 +111,26 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `POST /api/admin/warehouse/gaps/:id` | `approvals` (Management) | Stage 3: Management's decision `{ pays: 'house'\|'waste' }` or `{ lines: [{ materialId, variantId, house, waste }] }` (each line's spoiled + missing shared out) → `{ note }`. 404 `whGapGone`; 409 `whGapDecided`; 400 `whGapLines`. |
 | `POST /api/admin/warehouse/notes/:id/photos` | `wh`, and `wh.workshop` for a return (`wh.waste` for a waste note, stage 4) | Stage 3: an image (the request's body, up to 15 MB) → 201 `{ photos }`: kept as a JPEG of at most 1600 px; six at most (429 `whTooManyPhotos`); on another kind of note 400 `whPhotoNote`. |
 | `GET /api/admin/warehouse/notes/:id/photos/:n` | `wh` | Stage 3: the photo. |
+| `GET /api/admin/warehouse/counts` | `wh` | Stage 4: the month's count (`month`, `due`, `noteId`, `status`, `done`), the week's spot check (`week`, `from`, its 5 lines, `noteId` once started), the counts open or waiting, the last 30 done, and every line a count may cover (for a count of chosen lines), each named with its code. |
+| `GET /api/admin/warehouse/counts/:id` | `wh` | Stage 4: one count. |
+| `POST /api/admin/warehouse/counts` | `wh.count` | Stage 4: `{ kind: 'month'\|'spot'\|'free', lines? (free): [{ materialId, variantId }] }` → 201 `{ note }` (CNT-…; the month's or the week's open count comes back as it is). 400 `whCountKind`, `whCountEmpty`, `whCountLine`. |
+| `POST /api/admin/warehouse/counts/:id/lines` | `wh.count` | Stage 4: `{ lines: [{ materialId, variantId, counted }] }` → `{ note }`. A difference is put in at once, or waits for Management when the person's «فرق الجرد محتاج موافقة» is ticked (W-49). 404 `whCountGone`; 400 `whCountEmpty`, `whCountLine`, `badQty`; 409 `whCountClosed`, `whCountSaved`. The month lock applies. |
+| `POST /api/admin/warehouse/counts/:id/decide` | `approvals` (Management) | Stage 4: `{ all: 'approve'\|'again'\|'reject' }` or `{ lines: [{ materialId, variantId, decision }] }` → `{ note }`. 409 `whCountDecided`; 400 `whCountDecision`. |
+| `GET /api/admin/warehouse/waste` | `wh` | Stage 4: the waste waiting and the last 100 waste notes. |
+| `POST /api/admin/warehouse/waste` | `wh.waste` | Stage 4: `{ lines: [{ materialId, variantId, qty }], reason, note? }` → 201 `{ note }` (WST-…), done or waiting (the person's «الهالك محتاج موافقة»); its photos next (the photos route). 400 `whWasteReason`, `whWasteEmpty`, `whNotOpened`, `whHouseBrings`, `whVariant`, `badQty`. The month lock applies. |
+| `POST /api/admin/warehouse/waste/:id/decide` | `approvals` (Management) | Stage 4: `{ approve: true\|false, why? }` → `{ note }`. 404 `whWasteGone`; 409 `whWasteDecided`; 400 `badRequest`. |
+| `GET /api/admin/warehouse/returns?itemId=` | `wh` | Stage 4: what an order's item used and can still come back (named, with its unit cost), whether the order shipped (or was cancelled), its earlier returns. |
+| `POST /api/admin/warehouse/returns` | `wh.returns` | Stage 4: `{ itemId, lines: [{ materialId, variantId, qty, to: 'stock'\|'waste'\|'sample' }], reason? }` → 201 `{ note }` (RT-…). 409 `whReturnNotShipped`; 400 `whReturnEmpty`, `whReturnNothing`, `whReturnLine`, `whReturnTo`, `whReturnTooMany` (`{ name, left }`), `badQty`. The month lock applies. |
+| `GET /api/admin/warehouse/ready` | `wh` | Stage 4: the paid items to be made whose ready-made piece is on our shelf, each with its lines. |
+| `POST /api/admin/warehouse/ready` | `wh.issue` | Stage 4: `{ itemId }` → 201 `{ note }` (OUT-…, `ready: true`). 409 `whNoReady`, `whIssued`, `whOrderCancelled`, `whNotPaid`; 404 `whItemGone`. |
+| `GET /api/admin/warehouse/approvals` | `approvals` (Management) | Stage 4: what waits for him (W-53): `gaps`, `counts` (with the system's number, the difference and its value), `waste` (with its value and photos). The home's `todo` adds `countsOpen`, `monthCountDue`, `spotDue`, `countsWaiting`, `wasteWaiting`. |
 
 **What a person sees:** every answer passes through `view()`: without `wh.prices` the money keys (`value`, `stockValue`,
 `suppliers`, `unitCost`, `cost`, `price`, …) are taken out; without `wh.qty` the quantities (`shelf`, `available`,
 `reserved`, `atWorkshops`, `onTheWay`, `counted`, `diff`, `noBill`, `need`, stage 3's `good`, `spoiled`, `missing`,
 `unused`, `pieces`, `charged`, `wasted`, …; stage 3's money: `chargedCost`, `wastedCost`, a gap's `cost`, a place's
-`value`). The adminGate's own amount rule does not
+`value`; stage 4's `system`). On a count, the system's number, the difference, the value and the earlier tries are for
+Management alone, whatever the ticks (blind, W-48). The adminGate's own amount rule does not
 apply to these routes (their permissions are not in its list): the warehouse's ticks decide. A bill on the warehouse's
 lists carries no amount at all.
 
@@ -222,6 +240,31 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   its statement, off what we owe it) or our waste (Dr 5400 / Cr 1300).
 - **Photos** (W-47): on a return (the spoiled pieces), six at most, JPEG; the same route takes a waste note's (stage 4).
 
+### Control (stage 4; `src/wh-control.js`; W-48 to W-53)
+- **What a count covers:** every line of every stock item the warehouse runs (first counted, not archived), at our
+  shelf; a «الورشة بتوفّره» line only while it holds pieces; a line the product no longer lists while it holds pieces.
+- **The month's count** covers them all; on the home's to-dos from 3 days before the month's end until it is done.
+  **The week's spot check:** 5 lines, picked by a random number seeded by the ISO week (`2026-W49`), each line weighted
+  1 + its moves in the 30 days before the week's Monday (at most 20) + 5 × its count differences in the 90 days before
+  it (at most 3, the first count aside): the same list all week. **A count of chosen lines** takes any of them. One
+  month's count and one week's spot check open at a time.
+- **Saving lines** (W-48, W-49): the system's number is read then (our shelf); a match is `ok`; a difference is put in
+  at once (`stock.countStock` with the note's id: a shortage at first in, first out cost, Dr 5400; a surplus at the
+  zero-stock price, Cr 5400) or, with the person's «فرق الجرد محتاج موافقة», waits with its value. Management:
+  approve (the difference moved from the shelf as it is then), count again (the line open again, blind, its try kept
+  in `tries`), reject. A line saved can't be saved again unless Management asks for it.
+- **Blind:** `countView` drops the system's number from a line not counted; the routes drop it, the difference, the
+  value and the tries for everyone but Management (`approvals`).
+- **Waste** (W-50): lines from our shelf, a reason, photos; taken at once (Dr 5400 / Cr 1300, first in first out; owed
+  when the shelf has none), or, with the person's «الهالك محتاج موافقة», waiting with its value (the pieces stay) until
+  Management approves or rejects.
+- **Customer returns** (W-51): what an order's item used (its `use` moves) less what came back already, once the order
+  shipped or was cancelled. Back to stock: a lot at the piece's average cost (`custReturn`), Dr 1300 / Cr the account its
+  use went to; waste or a sample: recorded only.
+- **Ready-made pieces** (W-52): a `ready` stock item of the item's product and of its ready design's library design
+  (`designId` = the design's `readyFrom`), holding every size × colour the item takes (`stock.itemLines`): issued as an
+  OUT note with `ready: true`; the item then takes nothing more (`stock.tookFor`).
+
 ## 6. The wiring in shared files (`// wh:`; for the main chat to review)
 
 ### `src/app.js` (stage 1)
@@ -256,6 +299,12 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
 | the mount | three more deps: `jobArgsOf: whJobArgs`, `dataDir` (the notes' photos), `sharp`. |
 | the item-done step | `plan: whHouse.planLeft(…)`: an item takes only what was not handed over to a workshop for it or given back made. |
 
+### `src/app.js` (stage 4)
+| Where | What |
+|---|---|
+| `whReadyOf(o, it)` (new, before `whJobArgs`) | the library design an item's ready design was added from, unchanged (the shop's own `readyDesign`), else null. |
+| the mount | one more dep: `readyOf: whReadyOf`. |
+
 ### `public/js/admin.js`
 Nothing yet: the «المخزن» menu item and screens come after Management's yes on the pictures.
 
@@ -270,6 +319,13 @@ Nothing yet: the «المخزن» menu item and screens come after Management's 
   supplier return as «used»: transfers (stage 1–3) and a workshop's `charge` too. That screen moves into «المخزن»
   (W-19), whose item screen lists every move by its kind; until then the stage 1 screens put `matHistory` right.
 - «ابدأ الدفاتر من جديد» wipes the notes; the photos of returns stay in `data/whphotos/` (a few files, nothing reads them).
+- Finance's older count and waste (`POST /api/admin/stock/count`, `POST /api/admin/stock/waste`, permission `stock`)
+  still work as before: with no note and without the warehouse's flags. They move into «المخزن» with the stage 1
+  screens (W-19); whether the old routes then go is the main chat's call.
+- A count is blind on its own screen; the item's screen still shows the shelf to whoever has «يشوف الكميات» (W-48).
+- The month's count is a to-do from 3 days before the month's end; locking the month (Finance's) does not wait for it.
+- A customer return's cost is fixed when it comes back (the item's average cost then): a price put right later on the
+  item's pieces (an owed piece settled) is not carried to the returned lot.
 - A job sent to a workshop without a hand-over slip still works as before: the item takes its blanks from our shelf
   when it is done (and shows as «اتصرف بدون إذن»).
 

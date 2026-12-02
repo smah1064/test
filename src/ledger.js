@@ -910,5 +910,6 @@ module.exports = {
   round2, categoriesOf, categoryOf, cleanCategories, nextCategoryCode, chart, placeCode, boxCode, partyCode, expenseAccount,
   entry, dr, cr, move, build, addRule, openingLines, openingCheck, autoOpeningFor, cleanOpening, cleanManual, locked,
   totals, trialBalance, incomeStatement, balanceSheet, accountLedger, redactBooks, periodRange, moneyNow, voidRecord, signed, kindOf,
+  FIXED_CODES, // wh: stage 4 (a customer return goes back to the account it was used to)
   _clearCache: () => { cache = { stamp: null, month: null, books: null }; },
 };
