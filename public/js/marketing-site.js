@@ -362,8 +362,10 @@ window.PODMarketing = (() => {
     drawOffers();
     try {
       const r = await fetch('/api/m/consent', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      // (The answer is always read, a 401 too: an unread one keeps the page "loading" for the browser.)
+      const body = await r.json().catch(() => ({}));
       if (!r.ok) { el.hidden = true; return; }
-      el.querySelector('input').checked = Boolean((await r.json()).on);
+      el.querySelector('input').checked = Boolean(body.on);
       el.hidden = false;
     } catch (e) { el.hidden = true; }
   }
@@ -378,8 +380,9 @@ window.PODMarketing = (() => {
       box.disabled = true;
       try {
         const r = await fetch('/api/m/consent', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ on: box.checked, lang: P.lang }) });
+        const body = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(String(r.status));
-        box.checked = Boolean((await r.json()).on);
+        box.checked = Boolean(body.on);
         msg.textContent = t(box.checked ? 'mk.offers.onDone' : 'mk.offers.offDone');
       } catch (er) {
         box.checked = !box.checked;
