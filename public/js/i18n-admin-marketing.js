@@ -466,6 +466,8 @@ Object.assign(window.POD_STRINGS, {
   'mkt.o.nameEn': ['Name in English', 'الاسم بالإنجليزي'],
   'mkt.o.date': ['Date', 'التاريخ'],
   'mkt.o.approxBox': ['The date moves (depends on the moon sighting)', 'التاريخ بيتغيّر (حسب الرؤية)'],
+  'mkt.o.about': ['about {day}', 'حوالي {day}'],
+  'mkt.o.aboutBox': ['The date is approximate (“about”)', 'التاريخ تقريبي («حوالي»)'],
   'mkt.o.yearly': ['Every year on the same day', 'كل سنة في نفس اليوم'],
   'mkt.o.lead': ['Start advertising how many days before?', 'نبدأ الإعلان قبلها بكام يوم؟'],
   'mkt.o.addProduct': ['Add a product…', 'ضيف منتج…'],
