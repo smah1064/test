@@ -510,3 +510,127 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Reason:** the cost follows its sale (the usual way), so the books agree with «الأرباح والطلبات» on any day and the
   partners' shares follow the real result.
 - **Test:** `test/acct-ledger.test.js` (§4 + #184, and the materials case).
+
+### D-58. A partner's receipt names the partner; Management signs as «الإدارة» (#185)
+- **Date / who:** 2 Dec 2026, the testers (#185), fixed by the accounting chat; the wording decided by the main chat.
+- **Question:** a drawing's or capital's receipt printed «صرفنا لـ: [object Object]» (the partner's name is `{ en, ar }`)
+  and was signed «owner» (the shared password's role).
+- **Choice:** `receiptList` keeps the partner's name as `{ en, ar }` and every reader prints it in its language (the
+  list, the receipt and its print / PDF / WhatsApp, the search, the Excel in both languages). A receipt's signer is the
+  person's name, or «الإدارة» / "Management" for the shared password (`byOf`); never the raw role. The same on a
+  cheque's details and the manual entries' list.
+- **Test:** `test/acct-qa-2dec.test.js` (#185).
+
+### D-59. «الحسابات» on a phone: row 1 folds, the lead behind «ⓘ», buttons keep their words (#186)
+- **Date / who:** 2 Dec 2026, Management approved the UI/UX review's picture (panels 1 and 2, "Send 1 and 2"; branch
+  `claude/eloquent-franklin-47zp5q`, `docs/uiux/review-2026-12-02-1230/review-2dec-afternoon.webp`).
+- **Choice:** at 600 px or less, while a books tab is open, row 1 «البيع والمصاريف» is one line
+  («البيع والمصاريف  الأرباح، الأسعار، المصروفات… ▾», a button with `aria-expanded`) that shows its four tabs on a tap;
+  the lead goes behind «ⓘ» next to the open tab's name. The books' toolbar buttons never break their words
+  (`white-space: nowrap`) and wrap to a second row instead. The computer and tablets are unchanged.
+- **Test:** `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js` (the first card in the top third of the screen).
+
+### D-60. A place below zero: asked first, then shown (#187)
+- **Date / who:** 2 Dec 2026, the testers (#187); both parts decided by the main chat.
+- **Question:** a drawing of 5,000 from a cash box at −985 was saved with no word, and «خلاصة الفلوس» showed −5,985
+  like any balance. The sub-boxes refuse (`boxNotEnough`); the main places did not.
+- **Options:** (a) refuse; (b) ask to confirm, saying what the place holds; (c) show it afterwards.
+- **Choice:** (b) and (c). Before money leaves a place, the books' forms ask «الخزنة (كاش) فيها ١٥ ج.م. بس، متأكد؟»
+  (a confirm, not a refusal: a bank can really be overdrawn); the routes behind them send each place's `balance`. A place
+  below zero is red on «الفلوس فين؟» and first on «مستني منك» («الخزنة (كاش) بالسالب»), opening its lines.
+- **Cost / left:** the older cash book forms in «الخزنة والبنوك» (`public/js/admin-finance.js`) don't ask: their
+  balances count from the cash book's own start, not the books' opening, so they would ask wrongly; the home's red line
+  catches what they let through.
+- **Test:** `test/acct-qa-2dec.test.js` (#187), `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js`.
+
+### D-61. A box is not closed while a spend waits; a stuck one can still be decided (#191)
+- **Date / who:** 2 Dec 2026, the testers (#191); decided by the main chat (both).
+- **Choice:** «اقفل الصندوق» is refused (`409 boxWaitingOne` / `boxWaitingMany`, «فيه ١ مصروف مستني قرارك: اعتمده أو
+  ارفضه الأول») while a spend of the box waits for review or a request over the limit waits for a decision. A spend left
+  waiting in a box closed before this fix stays on «مستني منك» (its box said «اتقفل»), its box opens closed with ✓ / ✗,
+  and its receipt in «الإيصالات» has «اعتمد» / «ارفض» too. A rejection is owed by the person (1410), as always.
+- **Test:** `test/acct-qa-2dec.test.js` (#191), `test/acct-boxes.test.js`, `test/e2e/acct-qa-2dec.e2e.js`.
+
+### D-62. The salaries' reminder only for a month with someone to pay (#192)
+- **Date / who:** 2 Dec 2026, the testers (#192), the accounting chat.
+- **Choice:** «مرتبات <الشهر> لـ … موظفين مستنية اعتمادك» lists last month or this month only when it is not before the
+  books' start month and has someone to pay (an employee who had started by then: `payroll.draftLines`), and counts
+  those people.
+- **Test:** `test/acct-qa-2dec.test.js` (#192).
+
+### D-63. "Refill first" when the box already has enough (#194)
+- **Date / who:** 2 Dec 2026, the testers (#194), the accounting chat.
+- **Choice:** when the box holds the amount asked, the second way reads «ادفع من الصندوق: فيه كفاية (٦٬٣٠٠ ج.م.)», asks
+  for no place, and the server makes no refill; the spend is paid from the box and approved (`review.way: 'box'`). When the
+  box lacks some, the words and the refill of exactly what it lacks stay as they were.
+- **Test:** `test/acct-qa-2dec.test.js` (#194), `test/e2e/acct-qa-2dec.e2e.js`.
+
+### D-64. Small ones: an amount too large, receipt numbers in the ledger, the search in any digits (#188, #189, #190)
+- **Date / who:** 2 Dec 2026, the testers, the accounting chat.
+- **Choice:** an amount over the most allowed (100,000,000, the server's `MAX`) says «المبلغ كبير أوي: أقصى حاجة …»
+  instead of «اكتب مبلغ أكبر من صفر» (#188). A ledger line that came with a receipt (a drawing, an advance, an expense, a
+  salary…) shows the receipt's number and opens it; an order's line keeps its order and carries the number beside it
+  (#189). The receipts' search turns what is typed into plain digits («١٬٠٠٠» = 1000, «٢٥٠٫٥» = 250.5) and reads
+  «OUT-00002» as «ص-00002» (#190).
+- **Left:** the server's own `badAmount` words (src/i18n.js, shared) say "from 0.01 to 10,000,000" while the limit is
+  100,000,000; for the main chat to correct.
+- **Test:** `test/acct-books-ui.test.js` (#188), `test/acct-qa-2dec.test.js` (#189, #190).
+
+### D-65. The books' tables are cards on a phone (#193)
+- **Date / who:** 2 Dec 2026, the testers (#193); decided by the main chat.
+- **Choice:** at 600 px or less the receipts list, the boxes list, a box's spends, the cheques, the salaries, the
+  machines and the manual entry's (and the opening's machines') lines stack one card per row, each cell with its label,
+  as the other dashboard lists do: the number, day and kind first with the amount large, then who / what for, then the
+  rest small, the buttons («اعتمد / ارفض», «ادفع») full width. Nothing scrolls sideways; the computer is unchanged.
+- **Test:** `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js`.
+
+### D-66. «+ …» buttons in the books' tables keep their words (#195)
+- **Date / who:** 2 Dec 2026, the testers (#195), the accounting chat.
+- **Choice:** a link button inside a books table never breaks its words (`white-space: nowrap`); on a phone the opening's
+  «+ أصل» is a full-width row under the machines (the table is cards there, D-65).
+- **Test:** `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js` (360 and 390 px, both languages).
+
+### D-67. «صندوقي»: a photo that didn't go is said, and can be added later (#196)
+- **Date / who:** 2 Dec 2026, the testers (#196), the accounting chat.
+- **Question:** the spend is saved first and its photos sent after it; a failed photo's message was covered at once by
+  «اتسجل», and nothing let the holder add it again.
+- **Choice:** when a photo fails, the holder reads «اتسجل، بس الصورة ماتحفظتش: ضيفها من «آخر مصروفاتي»» (an error, kept);
+  each of their spends still waiting (or waiting before paying) has «📷 ضيف صورة» in «آخر مصروفاتي» and says «لسه من غير
+  صورة الإيصال» while it has none; Management's box table marks a spend with no photo «من غير صورة». The server still
+  takes a spend without a photo (the photo always comes after the spend is saved); Management sees the mark before
+  approving.
+- **Test:** `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js` (the upload cut, then added from the list).
+
+### D-68. The printed box statement (#197)
+- **Date / who:** 2 Dec 2026, the testers (#197), the accounting chat.
+- **Choice:** «كشف الصندوق (PDF)» prints every spend (whatever chip is on), with a head (whose box, its job, from the
+  day it was opened to today, when it was printed), the five numbers, each spend's state in words (a waiting one
+  «مستني»), the totals; no buttons, no two-way choice, no chips or "tap a photo" note, no photos.
+- **Test:** `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js` (print media, both languages).
+
+### D-69. Approval cards in words for the books' changes (#198)
+- **Date / who:** 2 Dec 2026, the testers (#198), the accounting chat.
+- **Choice:** each books change that can wait for Management (a monthly expense confirmed, «اتدفع», a receipt by hand, a
+  cheque we pay) gives its card a sentence and labelled rows (`approvalCard` in `src/acct-routes.js`, returned by its
+  approval check as `about` and `changes`): «أكّد مصروف شهري: إعلانات، ديسمبر ٢٠٢٦، ٦٬٠٠٠ ج.م. من البنك»; «النوع:
+  إيصال صرف», «الحساب: إيجار (6100)»; «رقم الشيك», «البنك», «ميعاد الصرف». Never a raw field or a code alone.
+- **Cost:** the approval gate in `src/app.js` must read them (three lines, how-it-works §8, for the main chat); until
+  then the cards stay as they were.
+- **Test:** `test/acct-qa-2dec.test.js` (#198).
+
+### D-70. Salaries are approved in order, never ahead (#199)
+- **Date / who:** 2 Dec 2026, Management's decision on #199 (option 1), built by the accounting chat.
+- **Question:** a month after the current one could be approved, and February approved before January took an
+  advance's January instalment twice.
+- **Choice:** «اعتمد الشهر» is refused for a month that hasn't come (`409 payrollFuture`, the screen shows «يتعتمد لما
+  الشهر يبدأ» instead of the button) and while an earlier month, from the books' start month, with someone to pay is not
+  approved (`409 payrollEarlier`, «اعتمد <الشهر> الأول»). Reopening and approving again takes nothing twice.
+- **Test:** `test/acct-qa-2dec.test.js` (#199), `test/e2e/acct-qa-2dec.e2e.js`.
+
+### D-71. The Arabic payslip's decimal mark (#200)
+- **Date / who:** 2 Dec 2026, the testers (#200); the way decided by the main chat.
+- **Question:** «٫» printed as a box: the PDF draws everything but Arabic letters and digits with the Latin Cairo
+  (`src/calendar-grid.js`), which has no «٫» (nor «٬»).
+- **Choice:** Arabic digits with a plain point and comma, «١,٠٢٧.٥٠ ج.م.», as the thousands already were. The other
+  PDFs drawn with Cairo (the calendars) print whole numbers only; none writes «٫» or «٬».
+- **Test:** `test/acct-qa-2dec.test.js` (every character of an amount is in the font it is drawn with).

@@ -72,6 +72,8 @@ types debit or credit.** One pure module turns those records into the books ever
 | `test/acct-ledger.test.js` | Every posting rule, the always-balanced generated shop, the cross-checks, the reports, the opening, the month lock. | | `npm test` |
 | `test/acct-routes.test.js` | The routes through the real app: permissions, Finance never sees a person's pay, Operations sees no amounts, voids, the lock, the Excel read back. | | `npm test` |
 | `test/acct-docs.test.js` | Fails when a books file has no opening comment, or a file, collection or route is not described here. | | `npm test` |
+| `test/acct-qa-2dec.test.js` | The testers' issues of 2 Dec (#185 to #194, D-58 to D-65) through the real app: a partner's receipt names the partner (list, receipt, search, Excel) and Management signs as «الإدارة»; the receipts' search in any digits; the ledger's receipt numbers; the salaries' reminder; closing a box with a spend waiting; refill-first with enough in the box; the places' balances and a place below zero on «مستني منك». | | `npm test` |
+| `test/e2e/acct-qa-2dec.e2e.js` | The same day's screen fixes in Chromium: the phone's folded row 1 and «ⓘ» (#186), the toolbar buttons on one line, the books' tables as cards (#193), the confirm before a place goes below zero and the red place (#187), closing a box refused and a stuck spend decided from «الإيصالات» (#191), refill-first with enough (#194); 360 px Arabic and English and 1366, nothing sideways. | | `npm run test:e2e` |
 
 ### Changed files (with care, each change marked `acct:`)
 
@@ -105,7 +107,7 @@ The books add only what has no other home. Every list record has `id`, `createdA
 | `receiptPhotos` | `{ '<receiptNo or x-<boxExpenseId>>': [{ n, at, by }] }`; the files are `DATA_DIR/receipts/<key>/<n>.jpg` (`in-00214`, `out-00132`, `x-<id>`), JPEG ≤ 1600 px | `POST/DELETE /api/admin/books/receipts/:no/photos` | the receipts' and boxes' screens |
 | `boxes` | `[{ id, holderStaffId, name, job?, placeId (refills from), closedAt?, createdAt, by, byName }]`; one open box per person | `POST /api/admin/books/boxes`, `…/:id/close` | `acct-boxes.boxState`, the chart (`1150 + its index`), «خلاصة الفلوس» |
 | `boxMoves` | `[{ id, boxId, kind 'fund'\|'refill'\|'close', amount, placeId, date, receiptNo, forExpense?, createdAt, by, byName }]` | open, refill, close, and a decided request ("refill first") | the ledger (`bm-<id>`), `boxState` |
-| `boxExpenses` | `[{ id, boxId, date, amount, categoryId, text, status 'waiting'\|'approved'\|'rejected'\|'request'\|'refused', review?: { at, by, byName, why?, way? }, paidFromPlace?, receiptNo, createdAt, by, byName }]` | `POST /api/admin/books/mybox/expenses` (the holder), approve / reject / decide (Management) | the ledger (`bx-<id>`, `bx-<id>-ok`, `bx-<id>-no`), `boxState`, «صندوقي» |
+| `boxExpenses` | `[{ id, boxId, date, amount, categoryId, text, status 'waiting'\|'approved'\|'rejected'\|'request'\|'refused', review?: { at, by, byName, why?, way? 'main'\|'refill'\|'box' (D-63) }, paidFromPlace?, receiptNo, createdAt, by, byName }]` | `POST /api/admin/books/mybox/expenses` (the holder), approve / reject / decide (Management) | the ledger (`bx-<id>`, `bx-<id>-ok`, `bx-<id>-no`), `boxState`, «صندوقي» |
 | `cheques` | `[{ id, dir 'in'\|'out', no, bank, name, partyId?, account, amount, date, dueDate, note?, status (in: held, deposited, cleared, bounced; out: issued, cashed, bounced, cancelled), placeId?, history: [{ status, date, placeId?, at, by, byName }], receiptNo, remindedAt?, createdAt, by, byName }]`; photos in `receiptPhotos['c-<id>']` | `POST /api/admin/books/cheques`, `…/:id/status`; `remindedAt` by the morning message | the ledger (`chq-<id>`, `chq-<id>-<n>`), the statement and cash book, the home, the receipts |
 | `employees` | `[{ id, name, job?, phone?, staffId? (their dashboard login, one employee per login), pay: { kind 'monthly', base } \| { kind 'daily'\|'piece', rate }, payPlaceId?, active, from 'YYYY-MM-DD', createdAt, by, byName }]`; its own list, not the team list: most workers have no login (D-45) | `POST /api/admin/books/employees`, `PUT …/:id` | `acct-payroll.draftLines`, the payroll screen, «مرتبي» |
 | `advances` | `[{ id, employeeId, amount, date, placeId, plan: { kind 'next' } \| { kind 'months', months 2–24 }, receiptNo, void?, createdAt, by, byName }]` | `POST /api/admin/books/advances` | the ledger (`adv-<id>`), `advanceSchedule`, `advancesLeft`, the receipts |
@@ -132,9 +134,9 @@ Fields added to existing records:
 
 | Method and path | Permission | Takes | Answers |
 |---|---|---|---|
-| `GET /api/admin/books/home` | `books.view` | – | `{ started, startDate, money: { places, boxes, total }, month: { revenue, sales, costTotal, gross, expenses, salaries, net, partners }, waiting: [monthly due…], review, cheques, balanced, counts }` («خلاصة الفلوس») |
+| `GET /api/admin/books/home` | `books.view` | – | `{ started, startDate, money: { places, boxes, total }, month: { revenue, sales, costTotal, gross, expenses, salaries, net, partners }, waiting: [a place below zero first (`kind: 'negative'`, D-60), box requests and reviews (a closed box's waiting spends too, D-61), cheques, salaries (only a month with someone to pay, from the books' start month, D-62), monthly due…], review, cheques, balanced, counts }` («خلاصة الفلوس») |
 | `GET /api/admin/books/report` | `books.view` | `kind` income \| balance \| trial \| ledger, `period` month \| lastMonth \| year \| all \| custom, `from`, `to`, `account?`, `party?` | `{ kind, startDate, from, to, report }` |
-| `GET /api/admin/books/lines` | `books.view` | `account`, the period, `party?` | one account's lines with the running balance, each with `src: { kind, label, go }` (where it opens) |
+| `GET /api/admin/books/lines` | `books.view` | `account`, the period, `party?` | one account's lines with the running balance, each with `src: { kind, label, go, receiptNo? }` (where it opens; a line that came with a receipt shows its number and opens it, D-64) |
 | `GET /api/admin/books/accounts` | `books.view` | – | `{ accounts (the chart), partners }` |
 | `GET /api/admin/books/excel` | `books.view` | the period | the `.xlsx` (salaries as one total for anyone without `payroll`) |
 | `GET /api/admin/books/setup` | `books.setup` | `start?` (a date to work out the opening for) | start date, lock, opening typed and worked out with its check, places, parties, partners, categories, monthly list, manual entries, the chart, the approval limit |
@@ -146,31 +148,31 @@ Fields added to existing records:
 | `POST /api/admin/books/monthly/:id/confirm` | `expenses.edit`, approval over the limit | `{ amount?, placeId?, date? }`; `id` is `<categoryId>:<YYYY-MM>` | the expense made (D-16) |
 | `POST /api/admin/books/monthly/:id/skip` | `books.setup` | – | `{ ok }` |
 | `POST /api/admin/expenses/:id/paid` | `expenses.edit`, approval over the limit | `{ placeId, date? }` | the expense with `paid` («اتدفع», §5.3) |
-| `GET /api/admin/books/receipts` | `books.view` | `chip` all \| in \| out \| manual \| waiting, `q`, `page`, the period | `{ counts, total, page, pages, receipts: [{ no, dir, date, who, what, placeId?, boxId?, fromBox?, amount, photos, manual?, void?, waiting?, source }], placeNames, payLimit }` |
+| `GET /api/admin/books/receipts` | `books.view` | `chip` all \| in \| out \| manual \| waiting, `q` (an amount in any digits, with or without «٬» / «,», «٫» or «.»; the number in any digits or as IN- / OUT-: `receiptMatches`, D-64), `page`, the period | `{ counts, total, page, pages, receipts: [{ no, dir, date, who (a partner's `{ en, ar }`, D-58), what, placeId?, boxId?, fromBox?, amount, photos, manual?, void?, waiting?, by (a name, or `{ en: 'Management', ar: 'الإدارة' }` for the shared password), source }], placeNames, payLimit }` |
 | `GET /api/admin/books/receipts/:no` | `books.view` | – | `{ receipt, photos: [{ n, at }], entry: [lines], placeName }` |
 | `POST /api/admin/books/receipts` | `books.edit`, approval over the limit | `{ dir, date, placeId, account, party?, amount, text }` | the receipt with its number |
 | `DELETE /api/admin/books/receipts/:no` | Management | – | `{ ok }` (a manual receipt voided: it keeps its number) |
 | `POST /api/admin/books/receipts/:no/photos` | signed in; checked: `books.edit`, or the holder of the box it belongs to | the image (raw, ≤ 6 MB; JPEG, PNG or WebP) | `{ n }`; at most 5 (`409 photoMax`) |
 | `GET /api/admin/books/receipts/:no/photos/:n` | the same check | – | the JPEG (`Cache-Control: private, no-store`) |
 | `DELETE /api/admin/books/receipts/:no/photos/:n` | the same check | – | `{ ok }` (the file is removed too) |
-| `GET /api/admin/books/boxes` | `books.view` | `id?` (one box in full), `closed=1?` | `{ boxes, totals, box?, limit, staff (Management), places, categories, review }` |
+| `GET /api/admin/books/boxes` | `books.view` | `id?` (one box in full, a closed one too), `closed=1?` | `{ boxes, totals, box?, limit, staff (Management), places (each with its `balance` in the books, D-60), categories, review }` |
 | `POST /api/admin/books/boxes` | `boxes.review` | `{ holderStaffId, job?, amount, placeId, date? }` | the box (its first money is a `fund` move with an out receipt) |
 | `POST /api/admin/books/boxes/:id/refill` | `boxes.review` | `{ amount? (default: approved since the last refill), placeId?, date? }` | the box |
-| `POST /api/admin/books/boxes/:id/close` | `boxes.review` | `{ placeId? }` | `{ ok }` (what is left goes back, in receipt) |
+| `POST /api/admin/books/boxes/:id/close` | `boxes.review` | `{ placeId? }` | `{ ok }` (what is left goes back, in receipt); `409 boxWaitingOne` / `boxWaitingMany` while a spend waits for review or a request for a decision (D-61) |
 | `POST /api/admin/books/box-expenses/:id/approve` | `boxes.review` | – | `{ ok }` |
 | `POST /api/admin/books/box-expenses/:id/reject` | `boxes.review` | `{ why }` (required) | `{ ok }` (a request over the limit becomes `refused`) |
-| `POST /api/admin/books/box-expenses/:id/decide` | `boxes.review` | `{ way 'main'\|'refill', placeId }` | `{ ok }` (D-30) |
-| `GET /api/admin/books/cheques` | `books.view` | `dir` in \| out, `id?` | `{ dir, list, totals: { in, out }, counts, due (within 3 days), one?, bank, places, parties, accounts, payLimit }` |
+| `POST /api/admin/books/box-expenses/:id/decide` | `boxes.review` | `{ way 'main'\|'refill', placeId }` (no place needed for `refill` when the box already holds enough: paid from the box, `way: 'box'`, D-63) | `{ ok }` (D-30) |
+| `GET /api/admin/books/cheques` | `books.view` | `dir` in \| out, `id?` | `{ dir, list, totals: { in, out }, counts, due (within 3 days), one?, bank, places (with `balance`), parties, accounts, payLimit }` |
 | `POST /api/admin/books/cheques` | `books.edit`, approval over the limit for one we pay | `{ dir, no, bank, name, partyId? \| account?, amount, date, dueDate, note? }` | the cheque, with its receipt number |
 | `POST /api/admin/books/cheques/:id/status` | `books.edit` | `{ status, date, placeId? }` (a bank for deposited, cleared, cashed) | the cheque; `400 chequeStatus` when that move isn't allowed |
 | `GET /api/admin/books/mybox` | signed in (their own box only) | – | `{ box: { …numbers, owed, expenses } \| null, limit, categories }` |
 | `POST /api/admin/books/mybox/expenses` | signed in (their own box only) | `{ amount, categoryId, text, date? }` | the expense (`waiting`, or `request` over the limit; `409 boxNotEnough` when the box lacks it within the limit) |
-| `GET /api/admin/books/payroll` | `payroll` (Management) | `month? 'YYYY-MM'` (default this month) | `{ month, status, approvedAt, approvedBy, lines: [{ …the line, name, job, pay, phone, login, payPlaceId, paidAmount, advancesLeft, advances: [{ …, schedule }] }], totals, months, employees, staff, places }` (a draft's lines are worked out on each read) |
+| `GET /api/admin/books/payroll` | `payroll` (Management) | `month? 'YYYY-MM'` (default this month) | `{ month, status, approvedAt, approvedBy, lines: [{ …the line, name, job, pay, phone, login, payPlaceId, paidAmount, advancesLeft, advances: [{ …, schedule }] }], totals, months, employees, staff, places (with `balance`) }` (a draft's lines are worked out on each read) |
 | `POST /api/admin/books/employees` | `payroll` | `{ name, job?, phone?, staffId?, pay: { kind, base \| rate }, payPlaceId? }` | the employee (`400 staffLinked` when that login already has one) |
 | `PUT /api/admin/books/employees/:id` | `payroll` | the same, `active?` | the employee |
 | `POST /api/admin/books/advances` | `payroll` | `{ employeeId, amount, date, placeId, plan: { kind 'next' } \| { kind 'months', months } }` | the advance with its `receiptNo` and `schedule` |
 | `PUT /api/admin/books/payroll/:month` | `payroll` | `{ typed: { employeeId: { units?, extra?, extraWhy?, otherDeduct?, otherWhy?, advanceBack?, owedBack? } } }` (any digits) | the month (`409 payrollApproved` once approved) |
-| `POST /api/admin/books/payroll/:month/approve` | `payroll` | – | the month, approved (its lines fixed; the books count it) |
+| `POST /api/admin/books/payroll/:month/approve` | `payroll` | – | the month, approved (its lines fixed; the books count it); `409 payrollFuture` for a month that hasn't come, `409 payrollEarlier` while an earlier month with someone to pay waits (D-70) |
 | `POST /api/admin/books/payroll/:month/reopen` | `payroll` | – | the month, a draft again (`409 payrollPaid` once anyone was paid) |
 | `POST /api/admin/books/payroll/:month/pay` | `payroll` | `{ employeeId \| all: true, placeId?, date?, amount? }` (default: what is left, from the person's usual place or the cash) | the month; each payment gets an out receipt (`409 payrollNotApproved`, `400 overNet`) |
 | `GET /api/admin/books/payroll/:month/slip/:employeeId.pdf` | `payroll` | `x-lang` | the payslip PDF |
@@ -178,7 +180,7 @@ Fields added to existing records:
 | `GET /api/admin/payslip` | none: the signed token `t` (30 days) | `t` | the PDF; `404 slipGone` for a changed token, `410 slipOld` after 30 days (D-47) |
 | `GET /api/admin/books/myslips` | signed in (their own only) | – | `{ employee \| null, slips: [{ month, …line, paid }], advancesLeft, rejected }` («مرتبي») |
 | `GET /api/admin/books/myslips/:month.pdf` | signed in (their own only) | – | the person's own payslip PDF |
-| `GET /api/admin/books/partners` | `books.setup` (Management) | – | `{ today, startDate, yearClosed, partners: [{ id, name, share, startCapital, moves: [{ kind 'capital'\|'drawings', date, amount, receiptNo }], months: [{ month, profit, share, partial }], fromYears, balance }], equity (the balance sheet's partners' share: the two balances add up to it), assets: [{ …, monthly, spent, value, gone, done, months }], assetTotals, places, suppliers }` |
+| `GET /api/admin/books/partners` | `books.setup` (Management) | – | `{ today, startDate, yearClosed, partners: [{ id, name, share, startCapital, moves: [{ kind 'capital'\|'drawings', date, amount, receiptNo }], months: [{ month, profit, share, partial }], fromYears, balance }], equity (the balance sheet's partners' share: the two balances add up to it), assets: [{ …, monthly, spent, value, gone, done, months }], assetTotals, places (with `balance`), suppliers }` |
 | `POST /api/admin/books/assets` | `books.setup` | `{ name, cost, scrap?, lifeMonths \| years, date, placeId \| partyId }` | the machine with its numbers and `receiptNo` (from a place); `400 assetBeforeStart` before the start day |
 | `POST /api/admin/books/assets/:id/dispose` | `books.setup` | `{ date, price?, placeId? }` | the machine, sold (an in receipt) or thrown away |
 | `DELETE /api/admin/books/assets/:id` | `books.setup` | – | `{ ok }` (voided; only before any month was spread: `409 assetUsed`) |
@@ -414,11 +416,64 @@ Every line is marked `// acct:` (or `/* acct: */` inside a line), in commits tit
 Stage 5 adds no wiring: «ابدأ الدفاتر من جديد» makes its backup with its own `Backups` (src/backup.js) on the same data
 folder (a backup already being made, by the backups screen or another copy of the site, answers `backupBusy`).
 
+### `src/app.js` (the testers' fixes, #198: for the main chat to add)
+
+The books' approval checks give a waiting change its words (`about`, `changes`; D-69). The gate reads them:
+
+```diff
+-    const about = approvalAbout(key, req);
++    const about = checked.about || approvalAbout(key, req); // acct: #198 the books' cards in words
+@@ const a = { … }
+       ...(raw ? { file: `${id}.bin`, bytes: req.body.length } : { body: req.body === undefined ? null : req.body }),
++      ...(Array.isArray(checked.changes) ? { shownChanges: checked.changes } : {}), // acct: #198
+@@ const changesOf = (a) => {
++    if (Array.isArray(a.shownChanges)) return a.shownChanges; // acct: #198
+```
+
 Receipt numbers need no line in the money routes: `src/acct-routes.js` wraps `store.mutate` once so that every write
 numbers the money records it made, under the lock and in the same write (D-24).
 
 No change to `public/js/editor.js` or `public/js/i18n.js`. The server words of the books' refusals are added to
 `src/i18n.js` MESSAGES from `src/acct-routes.js` itself (`WORDS`), so that shared file is not edited (D-20).
+
+## 8b. The testers' fixes of 2 Dec (#185 to #194)
+
+The day the books went live, the testers filed ten issues; each fix is a decision (D-58 to D-65), tested in
+`test/acct-qa-2dec.test.js` (the server), `test/acct-books-ui.test.js` (the screens' helpers and rules) and
+`test/e2e/acct-qa-2dec.e2e.js` (the screens in Chromium).
+
+- **A partner's receipt** (#185, D-58): `receiptList` keeps the partner's name as `{ en, ar }`; every screen and the Excel
+  print it in the reader's language (`k.tr`, `nm`), and the signer (`by`) is a name or «الإدارة» / "Management"
+  (`byOf`; on the screens `k.whoName`, also for a cheque's and a manual entry's «who»).
+- **Below zero** (#187, D-60): the books' routes that feed a form send each place with its `balance` (`placesWithBalance`);
+  before money leaves a place, `k.placeOk(places, placeId, amount)` asks «الخزنة (كاش) فيها ١٥ ج.م. بس، متأكد؟» when it
+  would go below zero (a drawing, a machine, an advance, a salary, a new box, a refill, a request decided, a cheque
+  cashed, a receipt by hand out, a monthly expense). «خلاصة الفلوس» shows such a place in red and first on «مستني منك»
+  (`kind: 'negative'`), opening its lines.
+- **An amount too large** (#188, D-64): `amountProblem` says 'big' over the server's limit, and the forms say «المبلغ كبير
+  أوي: أقصى حاجة …» (`k.amountErr`).
+- **Receipt numbers in the ledger** (#189, D-64): `sourceInfo` labels a line with its receipt number (and opens the
+  receipt) when it has no other label; a line that opens elsewhere (an order) carries `receiptNo` beside its label.
+- **The receipts' search** (#190, D-64): `receiptMatches` turns Arabic and Persian digits into 0-9, «٫» into «.», drops
+  «٬» / «,», and reads «IN-» / «OUT-» as «س-» / «ص-».
+- **Closing a box** (#191, D-61): refused while a spend waits; a closed box's waiting spends stay on «مستني منك» and are
+  decided in the box (it opens closed) or from the receipt.
+- **The salaries' reminder** (#192, D-62): a month is listed only from the books' start month and only with someone to
+  pay (`payroll.draftLines`), counting them.
+- **Refill first with enough in the box** (#194, D-63): the option reads «ادفع من الصندوق: فيه كفاية (…)», asks no place,
+  makes no refill (`way: 'box'`).
+- **Phones** (#186, #193, D-59, D-65): `foldRow1()` in `public/js/admin-books.js` adds the folded row-1 line
+  (`.bk-fold1`, `aria-expanded`) and the classes `bk-folded` / `bk-unfolded`; the lead sits in `.bk-leadbox` behind «ⓘ»
+  (`[data-bk-info]`). The books' tables carry `bk-cards` and each cell its label (`data-l`) and role (`c-in`, `c-head`,
+  `c-amt`, `c-full`, `c-sm`, `c-half`, `c-acts`, `none`); `public/css/admin-books.css` turns them into cards at 600 px
+  or less. All of it is inside `@media (max-width: 600px)`: the computer and tablets are unchanged. Toolbar buttons keep
+  their words on one line (`white-space: nowrap`) and wrap to a second row.
+
+- **The second batch** (#195 to #200, D-66 to D-71): «+ أصل» and every link button in a books table on one line; «صندوقي»
+  says a photo that failed and lets the holder add it from «آخر مصروفاتي» (`[data-bk-myaddph]`), and Management's box
+  table marks «من غير صورة»; the printed box statement (`.bk-print-head`, `.bk-print-only`, the print rules in
+  `public/css/admin-books.css`); the approval cards' words (`approvalCard`; the gate's three lines in §8); salaries
+  approved in order and never ahead (`payrollEarlier`); the payslip's amounts with a point the font has (`moneyText`).
 
 ## 9. Tests
 
@@ -427,6 +482,6 @@ the reports, the redaction, the always-balanced generated shops cross-checked wi
 statements, the two profit views, the biggest case, the Excel read back), `test/acct-routes.test.js` (the routes
 through the real app), `test/acct-books-ui.test.js`, `test/acct-docs.test.js`, and each stage's own (`test/acct-boxes.test.js`,
 `test/acct-cheques.test.js`, `test/acct-payroll.test.js` with the Finance privacy scan, `test/acct-assets.test.js`,
-`test/acct-reset.test.js` with the every-key test), and `test/acct-final.test.js` (the whole check and the biggest case).
-`PREVIEW_LOCK=off npm run test:e2e` runs `test/e2e/acct-books.e2e.js`, `acct-boxes`, `acct-cheques`, `acct-payroll` and
-`acct-partners`.
+`test/acct-reset.test.js` with the every-key test, `test/acct-qa-2dec.test.js` for the testers' issues of 2 Dec), and `test/acct-final.test.js` (the whole check and the biggest case).
+`PREVIEW_LOCK=off npm run test:e2e` runs `test/e2e/acct-books.e2e.js`, `acct-boxes`, `acct-cheques`, `acct-payroll`,
+`acct-partners` and `acct-qa-2dec`.
