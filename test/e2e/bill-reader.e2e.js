@@ -463,7 +463,9 @@ test('a phone (Management, Arabic, 360): the camera button, the sheet and the fi
   assert.strictEqual(f.check.state, 'bad');
   assert.ok(await noSideScroll(page));
   assert.deepStrictEqual(await tapSizes(page, BR), []);
-  assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('[data-fin-bill] input:not([type=radio]):not([type=hidden]), [data-fin-bill] select')].every((el) => el.getBoundingClientRect().height >= 44)), true);
+  // (A tick, like the radios, is tapped by its whole label: «ده أصل (ماكينة)», D-50, whose label is 44 px tall.)
+  assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('[data-fin-bill] input:not([type=radio]):not([type=checkbox]):not([type=hidden]), [data-fin-bill] select')].every((el) => el.getBoundingClientRect().height >= 44)), true);
+  assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('[data-fin-bill] .fin-asset-tick')].every((el) => el.getBoundingClientRect().height >= 44)), true);
   await shot(page, '12-filled.m360.ar', { fullPage: true });
   // The photo: over the page on a phone, closed with its button.
   await page.waitForSelector(`${BR} .fin-br-thumb img[src^="blob:"]`);
