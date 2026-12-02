@@ -8,7 +8,7 @@ checkout with paying in advance (a ready-design mug, Pixel 7 Arabic and 1366 Eng
 Marketing tab's overview (Management, 1366 and 360, Arabic). No page errors, nothing sideways. QA has already reported the
 WhatsApp button over the footer (#168), the campaigns tab sideways on phones (#166) and the booklet order page (#165).
 
-Top fixes (2 approved by the owner 2 Dec ~03:00 Cairo and sent as https://github.com/smah1064/test/issues/170; 1 and 3 not sent):
+Top fixes (2 approved by the owner 2 Dec ~03:00 Cairo and sent as https://github.com/smah1064/test/issues/170; 1 approved and sent as https://github.com/smah1064/test/issues/171; 3 not sent):
 1. HIGH, small: the order page's payment box has no copy buttons for the amount, the Vodafone Cash number and the InstaPay
    address; every customer now types them into the wallet app by hand. Proposed: «انسخ» beside each, «اتنسخ ✓» after.
 2. MEDIUM: Marketing «طريق الشراء»: steps aren't nested (2 orders from 1 visitor; «فتحوا منتج» 0 with «١٠٠٪ وقفوا هنا»
