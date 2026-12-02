@@ -7,7 +7,7 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 |---|---|---|
 | 0 | Pictures of the 9 screens (§5), Management's yes | Drawn 2 Dec 2026; waiting for his yes |
 | 1 | Items, variants, places, role and ticks, the move into «المخزن», the first count | Server rules and routes built and tested (2 Dec 2026, Management's "start coding"); screens wait for his reply on the pictures |
-| 2 | Receipt notes and bill matching, reservations, issue, bulk issue, «to buy», «مستني الخامة» | Not started |
+| 2 | Receipt notes and bill matching, reservations, issue, bulk issue, «to buy», «مستني الخامة» | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
 | 3 | Workshop hand-over slips, returns, the gap decision | Not started |
 | 4 | Blind counts, waste with a photo, customer returns, ready-made pieces, approvals | Not started |
 | 5 | QR labels and scanning | Not started |
@@ -44,3 +44,24 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **Left for stage 1:** the screens (the «المخزن» menu item, Finance's «الخامات والمخزون» moved into it, the item grid,
   the first count screen, the storekeeper's ticks in «الفريق والصلاحيات») with their browser tests, after Management's
   reply on the pictures.
+
+## Stage 2: in and out
+- **Started:** 2 Dec 2026, right after stage 1's server, under the same words of Management's (server first, screens
+  after his reply on the pictures).
+- **Server (done):**
+  - `src/wh-receive.js`: a bill's pieces on the way for an item the warehouse runs; receipt notes against a bill or
+    before it (W-32 to W-34); matching a bill to a note, whole or in part, by Finance on the bill or by the storekeeper
+    from the note (W-35); a bill cancelled (W-36); a supplier return of pieces never delivered; the books' rule (2120).
+  - `src/wh-issue.js`: reservations, «مستني الخامة», issue notes, «اتصرف بدون إذن» and its confirmation (W-37 to W-39),
+    bulk issue with packaging on 5150 (W-22, W-40), the «to buy» list (W-41).
+  - `src/stock.js`: `planForItem` (what an item takes; `useForItem` now uses it), `repriceLot`, `familyOf`,
+    `splitLot`; an issued item set back by mistake stays issued.
+  - `src/warehouse.js`: «في الطريق» shown apart from «عند المطابع والورش»; reserved on each line.
+  - The books: accounts 2120 and 5150 (with `docs/accounting/glossary.md`), 2120 kept by the system, a warehouse
+    note's line named «إذن مخزن» and opening the stock item.
+  - Routes (`how-it-works.md` §4) and wiring in `src/app.js` (`// wh:`, listed in `how-it-works.md` §6, stage 2).
+- **Tests:** `test/wh-receive.test.js` (10), `test/wh-issue.test.js` (4), `test/wh-out.test.js` (5); the full
+  `npm test` passes (2005).
+- **Left for stage 2:** the screens (the receipt note, the bill match as Finance sees it on the bill form, issue to
+  production on the production card and the warehouse's list, bulk issue, «to buy», «مستني الخامة» on the card) with
+  their browser tests, after Management's reply on the pictures.

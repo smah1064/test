@@ -54,3 +54,13 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | تحويل | Transfer | Pieces moved between sizes × colours or places at their own cost (no entry in the books). |
 | مخزننا | Our warehouse | The place `main`, as the place lists name it. |
 | الصرف في غياب أمين المخزن | Issuing when the storekeeper is away | The Operations people Management ticks to issue (W-15). |
+| في الطريق | On the way | Stage 2: pieces on a supplier's bill not counted in yet (ours, in 1300, not on our shelf). |
+| بضاعة وصلت ولم تصل فاتورتها (2120) | Goods received, bill not entered (2120) | Stage 2: the books' account for goods counted in before their bill, per supplier; cleared when the bill is matched. |
+| سعر الاستلام | Receipt price | Stage 2: the price goods with no bill come in at: the supplier's listed price, else the zero-stock price. |
+| ناقص عن الفاتورة | Fewer than billed | Stage 2: a bill whose pieces were not all counted in; the rest stays on the way. |
+| زيادة عن الفاتورة | More than billed | Stage 2: pieces counted beyond the bill; they wait for a bill of their own. |
+| لسه ما اتستلمتش | Not received yet | Stage 2: a bill with nothing counted in yet (on the warehouse's «to receive» list). |
+| للاستلام | To receive | Stage 2: the bills with pieces on the way. |
+| للصرف | To issue | Stage 2: paid items whose materials haven't been issued. |
+| التغليف المستخدم (5150) | Packaging used (5150) | Stage 2: the books' cost account for packaging issued in bulk (W-22, Management's answer pending on #205). |
+| إذن مخزن | Warehouse note | Stage 2: how the books name a line that came from a warehouse note. |

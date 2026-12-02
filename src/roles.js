@@ -335,6 +335,16 @@ const ROUTES = {
   'PUT /api/admin/warehouse/ticks': { perm: 'owner-only', limit: '2kb', label: L('The storekeeper\'s permissions', 'صلاحيات أمين المخزن') },
   'PUT /api/admin/warehouse/cover/:staffId': { perm: 'owner-only', limit: '1kb', label: L('Issuing when the storekeeper is away', 'الصرف في غياب أمين المخزن') },
   'POST /api/admin/warehouse/opening': { perm: 'wh.count', approve: true, limit: '64kb', label: L('The first count (opening stock)', 'الجرد الأول (رصيد البداية)') },
+  // (wh: stage 2: receipt notes and matching a bill to one; issuing to production, «اتصرف بدون إذن» confirmed, bulk
+  // issue; the to-buy list. Goods before their bill also need «يستلم قبل ما الفاتورة تتسجل», checked in the route.)
+  'GET /api/admin/warehouse/receipts': { perm: 'wh' },
+  'POST /api/admin/warehouse/receipts': { perm: 'wh.receive', limit: '64kb', label: L('Goods received (receipt note)', 'استلام بضاعة (إذن استلام)') },
+  'POST /api/admin/warehouse/receipts/:id/match': { perm: 'wh.receive', limit: '1kb', label: L('A bill matched to a receipt note', 'مطابقة فاتورة مع إذن استلام') },
+  'GET /api/admin/warehouse/out': { perm: 'wh' },
+  'POST /api/admin/warehouse/issue': { perm: 'wh.issue', limit: '1kb', label: L('Issue to production', 'إذن صرف للتشغيل') },
+  'POST /api/admin/warehouse/issue/confirm': { perm: 'wh.issue', limit: '1kb', label: L('Used without a note, confirmed', 'تأكيد صرف من غير إذن') },
+  'POST /api/admin/warehouse/bulk': { perm: 'wh.bulk', limit: '16kb', label: L('Bulk issue (supplies and packaging)', 'صرف للتشغيل (مستلزمات وتغليف)') },
+  'GET /api/admin/warehouse/tobuy': { perm: 'wh' },
   'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printer or workshop price list', 'قايمة أسعار مطبعة/ورشة') },
   'PATCH /api/admin/job-charges/:id': { perm: 'payables', approve: true, limit: '2kb', label: L('A job\'s cost at a printer or workshop', 'تكلفة شغل في مطبعة/ورشة') },
   'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },

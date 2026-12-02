@@ -208,10 +208,115 @@ refinements and the rules the plan left to the build, each with its reason. None
   from them has none: Finance adds them), and the answers leave out every price and value.
 - **Test:** `test/wh-routes.test.js` «the supply mode is Management's…» (prices kept), «Management adds a blank…».
 
+### W-32. Goods before their bill: account 2120, at the supplier's listed price
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 2), from W-7 and plan §3.8 ("propose a code, e.g. 2120").
+- **Choice:** a new liability **2120 «بضاعة وصلت ولم تصل فاتورتها» / "Goods received, bill not entered"**, per
+  supplier, between 2100 and 2150, kept by the system (in the books' automatic opening, never typed). Pieces counted
+  in with no bill come in at the **receipt price**: the supplier's listed price for the item, else the zero-stock price
+  (the highest listed, else the last paid): Dr 1300 / Cr 2120 on the note's day. Matched to a bill: Dr 2120 / Cr 1300,
+  the same amount; the bill itself posts as always (Dr 1300 / Cr 2100 at its price).
+- **Why:** the plan's own proposal; the listed price is the best guess before the bill and the one the zero-stock rule
+  already uses; 2120 shows Finance, per supplier, what arrived and wasn't billed yet.
+- **Test:** `test/wh-receive.test.js` «more counted than billed…», «goods before their bill…»; `test/wh-out.test.js`
+  «goods before their bill…».
+
+### W-33. The warehouse runs an item from its first count; a bill's pieces then wait on the way
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 2), from W-7 and W-17.
+- **Choice:** for an item whose first count is done, a bill's pieces go to a place of their own for that supplier,
+  **«في الطريق»** (`w-<partyId>`): ours (1300), not on our shelf, never used for an order, and the bill is on the
+  storekeeper's «to receive» list until he counts them in with a receipt note. An item not counted yet: the bill puts
+  it on our shelf as before. Receipt notes are only for items already counted (400 `whNotOpened`).
+- **Why:** "the storekeeper counts what arrived; Finance's bill is matched to it" (W-7): the shelf must show only what
+  was counted in, and every item starts from real numbers first (W-17). Until an item is counted nothing about it
+  changes, so the shop keeps working the day this goes live.
+- **Test:** `test/wh-receive.test.js` «a bill for an item the warehouse runs waits on the way…».
+
+### W-34. A receipt note against a bill: what is counted moves to the shelf; fewer or more is shown, never blocked
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 2), from W-7 and W-21.
+- **Choice:** counted against a bill, each line takes that bill's pieces on the way (a transfer to the size × colour
+  counted, at the bill's price, no entry). Fewer than billed: the rest stays on the way and the bill stays on the list
+  («ناقص عن الفاتورة»); a later note can take it, or Finance enters a supplier return, which then takes from what is on
+  the way. More than billed: the extra comes in with no bill (W-32), «زيادة عن الفاتورة». Every line names its size ×
+  colour; a note is numbered IN-…, in the storekeeper's name.
+- **Why:** "differences are flagged" (W-7): shown on both lists for Finance and Management, not refused, so goods are
+  never kept off the shelf by paperwork.
+- **Test:** `test/wh-receive.test.js` «received against the bill…», «a supplier return…»; `test/wh-out.test.js` «a bill
+  received against…».
+
+### W-35. Matching a bill to a note: by Finance on the bill, or by the storekeeper from the note
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 2), from W-7 and plan §3.3.1 ("put right to the bill's price
+  when matched").
+- **Choice:** Finance names the receipt note when entering the bill (`receiptId`), or the storekeeper matches a waiting
+  note to a bill already entered. For each item on the bill, its pieces on the way cover the note's pieces with no bill,
+  oldest first; a lot covered only in part is cut in two. Each piece covered is put right to the bill's price, with the
+  pieces already used or moved on from it (as owed pieces are put right, owner's decision of 29 Nov), and 2120 is
+  cleared on the later of the bill's day and the note's (today when that month is locked).
+- **Why:** after the match, the books and the stock are exactly what they would be had the bill come first; the person
+  who sees the mismatch first can fix it.
+- **Test:** `test/wh-receive.test.js` «goods before their bill…», «a bill covering only part of a note…»;
+  `test/wh-out.test.js` «goods before their bill…».
+
+### W-36. A bill cancelled: what was counted in stays on the shelf, with no bill
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 2).
+- **Choice:** before a bill's lots leave (Finance's «لغي الفاتورة»), the pieces matched to it go back to having no bill
+  (their receipt price, in 2120 again), and the pieces counted in against it become pieces with no bill of their own
+  (the note's receipt price). Only what was still on the way leaves with the bill. Re-entered and matched, all comes
+  right again.
+- **Why:** a bill is cancelled to fix a mistake on paper; the goods the storekeeper counted are still on the shelf.
+- **Test:** `test/wh-receive.test.js` «a bill cancelled after it was matched…», «a bill cancelled after it was counted
+  in against it…».
+
+### W-37. Reserved and available, worked out each time
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 2), from plan §3.4.
+- **Choice:** every paid, not cancelled order's item that is waiting or printing and has taken nothing reserves what
+  its product's recipe takes, per size × colour (exactly what it would take when done: one rule, `planForItem`, and the
+  pieces worked out once, moved out of the item-done step unchanged). A line the workshop brings reserves nothing.
+  Available = on our shelf − reserved. Never stored.
+- **Why:** the plan: "worked out from the orders, not stored, so it cannot drift".
+- **Test:** `test/wh-issue.test.js` «reserved per size × colour…»; `test/wh-out.test.js` «a paid order reserves…».
+
+### W-38. «مستني الخامة»: the shelf to the oldest orders first, on the warehouse's list and the production card
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 2), from W-21 and plan §3.4.
+- **Choice:** the shelf of each size × colour is given to the paid items oldest order first; an item whose share isn't
+  there waits, with how many pieces it is short. The production list's items carry it (`waitingStock`); the item can
+  still be issued or made (owed).
+- **Why:** first come, first served is what the customers were promised; never a block (W-21).
+- **Test:** `test/wh-issue.test.js` «reserved per size × colour…»; `test/wh-out.test.js` «bulk issue; «مستني الخامة»…».
+
+### W-39. Issue notes, and «اتصرف بدون إذن»
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 2), from W-8 and plan §3.3.2.
+- **Choice:** an issue (OUT-…) takes the same moves the item would take when done, now, in the issuer's name; when the
+  item is done nothing more is taken. Only a paid, not cancelled order's item. Set back by mistake (no reason) it stays
+  issued (its pieces are with production); remade (a reason) the first pieces become waste and the item takes again
+  when done. An item done with nothing issued still takes its materials (printing never stops) and is listed as
+  «اتصرف بدون إذن», for items the warehouse runs and since it started running them, until the storekeeper confirms it
+  with an OUT note after the fact.
+- **Why:** "every piece out has a name on it" (W-8), without ever stopping production.
+- **Test:** `test/wh-issue.test.js` «issued…», ««اتصرف بدون إذن»…»; `test/wh-out.test.js` «a paid order reserves…»,
+  «bulk issue…».
+
+### W-40. Bulk issue
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 2), from W-11.
+- **Choice:** BLK-…: lines of any stock item (a size × colour for an item kept that way), to the printing room or the
+  packing table; used at once at first-in-first-out cost (owed when there is none): Dr 5100 / Cr 1300; packaging Dr
+  5150 (W-22). An order's cost keeps using its recipe (blanks); the month-end count puts the supplies' total right.
+- **Test:** `test/wh-issue.test.js` «bulk issue…»; `test/wh-out.test.js` «bulk issue…».
+
+### W-41. The «to buy» list
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 2), from W-9, W-13 and plan §3.4.
+- **Choice:** a line is on it when it is bought per order and paid orders need more than the shelf has (`perOrder`), or
+  stocked and short for paid orders (`short`), or stocked and at or under its warning level (`low`); with how many paid
+  orders need beyond the shelf, which orders, and the usual supplier (the newest bill's, else the cheapest listed),
+  grouped by supplier. No quantity to order is suggested: ordering happens outside the system (W-13).
+- **Test:** `test/wh-issue.test.js` «reserved per size × colour…», «bulk issue…»; `test/wh-out.test.js` «bulk issue…».
+
 ## Open questions
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?
 - **Date / who:** asked 2 Dec 2026 by the Warehouse chat, issue #205 (waiting for Management).
 - **Options:** (1, recommended) a new cost account 5150 «التغليف المستخدم» / "Packaging used"; (2) under 5100
   «الخامات المستخدمة»; (3) the existing expense item «تغليف» (6910).
-- **Meanwhile:** the bulk issue's account is one setting, defaulting to the recommendation.
+- **Meanwhile:** the bulk issue's account is one setting (`src/wh-issue.js` `BULK_ACCOUNT`), set to the
+  recommendation: packaging issued in bulk posts to the new cost account 5150 «التغليف المستخدم» (`src/ledger.js`;
+  `docs/accounting/glossary.md`). If Management chooses 5100, the setting is emptied and 5150 removed; if 6910, the
+  setting names 6910.

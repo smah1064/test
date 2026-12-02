@@ -60,6 +60,9 @@ const FIXED = [
   { code: '1500', kind: 'asset', name: L('Machines and equipment', 'الماكينات والأجهزة'), sub: 'asset' },
   { code: '1590', kind: 'asset', minus: true, name: L('Accumulated depreciation', 'مجمع الإهلاك'), sub: 'asset' },
   { code: '2100', kind: 'liability', name: L('Suppliers', 'الموردين'), sub: 'party' },
+  // (wh: «المخزن» plan §3.8, W-32: goods the storekeeper counted in before Finance entered their bill, at the supplier's
+  // listed price; cleared when the bill is matched to the receipt note.)
+  { code: '2120', kind: 'liability', name: L('Goods received, bill not entered', 'بضاعة وصلت ولم تصل فاتورتها'), sub: 'party' },
   { code: '2150', kind: 'liability', name: L('Printers & workshops', 'المطابع والورش'), sub: 'party' },
   { code: '2200', kind: 'liability', name: L('Cheques to pay', 'شيكات تحت الدفع') },
   { code: '2300', kind: 'liability', name: L("Customers' advance payments", 'دفعات مقدمة من العملاء') },
@@ -78,6 +81,9 @@ const FIXED = [
   { code: '4400', kind: 'income', minus: true, name: L('Refunds after delivery', 'مرتجعات ومبالغ اترجعت') },
   { code: '4500', kind: 'income', name: L('Other income', 'إيرادات تانية') },
   { code: '5100', kind: 'cost', name: L('Materials used', 'الخامات المستخدمة') },
+  // (wh: «المخزن» W-22, issue #205: packaging issued in bulk to the packing table, the Warehouse chat's recommendation
+  // until Management answers; src/wh-issue.js BULK_ACCOUNT is the one setting.)
+  { code: '5150', kind: 'cost', name: L('Packaging used', 'التغليف المستخدم') },
   { code: '5200', kind: 'cost', name: L('Printers & workshops', 'الطباعة والتنفيذ عند المطابع والورش') },
   { code: '5300', kind: 'cost', name: L('Courier cost', 'تكلفة الشحن') },
   { code: '5400', kind: 'cost', name: L('Waste and stock differences', 'هالك وفروق جرد') },
@@ -389,7 +395,8 @@ function postPayables(db, out, ctx) {
   for (const m of db.stockMoves || []) {
     // (wh: a transfer between sizes × colours or places is not posted: the pieces stay ours, in 1300.)
     if (m.undone || m.kind === 'return' || m.kind === 'transfer' || !(Number(m.cost) > 0)) continue;
-    const acc = m.kind === 'use' ? (m.note === 'gift' ? '5500' : '5100') : '5400';
+    // (wh: a bulk issue names its account: packaging, W-22.)
+    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : '5100') : '5400';
     // (#184: materials used for an order's item follow its sale too: through 1320 until the order ships or is
     // cancelled, as a printer's charge does.)
     const it = m.kind === 'use' && m.itemId ? ctx.items.get(m.itemId) : null;
@@ -484,7 +491,8 @@ const EXTRA_RULES = [];
 const addRule = (fn) => { EXTRA_RULES.push(fn); };
 
 /** The accounts the system keeps by itself: their opening is worked out from the records before the start date. */
-const AUTO_OPENING = ['1300', '1320', '2300', '2310', '2320'];
+// (wh: 2120 «بضاعة وصلت ولم تصل فاتورتها» too: the system keeps it, from the warehouse's receipt notes. W-32.)
+const AUTO_OPENING = ['1300', '1320', '2300', '2310', '2320', '2120'];
 
 /**
  * The books of a shop: { startDate, entries (dated ≥ start, oldest first), opening (the entry dated start), auto

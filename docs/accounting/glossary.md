@@ -97,6 +97,7 @@ chart. The screens put the plain word first and the technical one after it when 
 | 1500 | الماكينات والأجهزة | Machines and equipment | Asset |
 | 1590 | مجمع الإهلاك | Accumulated depreciation | Asset (minus) |
 | 2100 | الموردين | Suppliers | Liability, per supplier |
+| 2120 | بضاعة وصلت ولم تصل فاتورتها | Goods received, bill not entered | Liability, per supplier (wh: «المخزن»: goods counted in before their bill, cleared when it is matched; docs/warehouse/decisions.md W-32) |
 | 2150 | المطابع والورش | Printers & workshops | Liability, per printer or workshop |
 | 2200 | شيكات تحت الدفع | Cheques to pay | Liability |
 | 2300 | دفعات مقدمة من العملاء | Customers' advance payments | Liability |
@@ -115,6 +116,7 @@ chart. The screens put the plain word first and the technical one after it when 
 | 4400 | مرتجعات ومبالغ اترجعت | Refunds after delivery | Income (minus) |
 | 4500 | إيرادات تانية | Other income | Income |
 | 5100 | الخامات المستخدمة | Materials used | Cost of sales |
+| 5150 | التغليف المستخدم | Packaging used | Cost (wh: «المخزن»: packaging issued in bulk to the packing table; Management's answer pending on #205, docs/warehouse/decisions.md W-22) |
 | 5200 | الطباعة والتنفيذ عند المطابع والورش | Printers & workshops | Cost of sales |
 | 5300 | تكلفة الشحن | Courier cost | Cost of sales |
 | 5400 | هالك وفروق جرد | Waste and stock differences | Cost of sales |

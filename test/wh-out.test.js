@@ -1,0 +1,229 @@
+'use strict';
+
+// «المخزن» stage 2 through the real app (src/warehouse-routes.js stage 2, src/wh-receive.js, src/wh-issue.js and the
+// `// wh:` wiring in src/app.js; docs/warehouse/how-it-works.md §7–8): goods received before their bill and Finance's
+// bill matched to the note; a bill received against; what paid orders reserve; issuing to production (and the item
+// taking nothing more when it is done); «مستني الخامة» on the production list; «اتصرف بدون إذن» confirmed; bulk issue;
+// the «to buy» list; who may do what; the books (1300 = the stock's value, 2120 back to 0).
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const sharp = require('sharp');
+const { createApp } = require('../src/app');
+const ledger = require('../src/ledger');
+const stock = require('../src/stock');
+
+const OPEN = { max: 1e6, ms: 1000 };
+const CUSTOMER = { name: 'ليلى سمير', phone: '01055556666', governorate: 'cairo', city: 'المعادي', address: '3 شارع 9' };
+let server;
+let base;
+let dataDir;
+let owner;
+let fin;
+let ops;
+let keeper;
+let opsId;
+let sup;
+let mat;
+let vid;
+const call = async (url, method = 'GET', body, token = owner) => {
+  const r = await fetch(base + url, { method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch (e) { /* not JSON */ }
+  return { status: r.status, json, text };
+};
+const post = (url, body) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const addMember = async (username, roles) => {
+  const r = await call('/api/admin/staff', 'POST', { name: username.toUpperCase(), username, roles });
+  assert.strictEqual(r.status, 201, r.text);
+  const token = new URL(r.json.setupLink).searchParams.get('setup');
+  assert.strictEqual((await call('/api/admin/setup', 'POST', { token, password: `${username}-long-password` }, null)).status, 200);
+  return { id: r.json.id, token: (await call('/api/admin/login', 'POST', { username, password: `${username}-long-password` }, null)).json.token };
+};
+const db = () => JSON.parse(fs.readFileSync(path.join(dataDir, 'db.json'), 'utf8'));
+const keysOf = (v, out = new Set()) => { if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (!Array.isArray(v)) out.add(k); keysOf(x, out); } return out; };
+const art = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 40, b: 40, alpha: 1 } } }).png().toBuffer();
+async function mugOrder() {
+  const r = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi' }] } } } })).json();
+  for (const name of r.files) {
+    const data = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.endsWith('-print.png') ? await art(2590, 1049) : await art(60, 52);
+    assert.strictEqual((await fetch(`${base}/api/designs/${r.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body: data })).status, 204);
+  }
+  assert.strictEqual((await fetch(`${base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } })).status, 200);
+  const q = await (await post('/api/cart/quote', { designIds: [r.id] })).json();
+  const o = await post('/api/orders', { customer: CUSTOMER, designIds: [r.id], expectedTotal: q.total });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  return o.json();
+}
+const today = () => new Date().toISOString().slice(0, 10);
+const shelf = () => stock.stockOf(db(), mat, { variantId: vid, placeId: 'main' }).qty;
+const books = () => { ledger._clearCache(); const d = db(); const t = ledger.totals(ledger.build(d)); const v = (c) => Math.round((((t.get(c) || {}).after) || 0) * 100) / 100; return { b1300: v('1300'), b2120: v('2120'), value: Math.round(d.materials.reduce((s, m) => s + stock.stockOf(d, m.id).value, 0) * 100) / 100, owed: (d.stockMoves || []).filter((x) => x.owed > 0 && !x.undone).reduce((s, x) => s + x.owed * x.owedUnit, 0) }; };
+
+test.before(async () => {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-wh-out-'));
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], mergeParse: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  base = `http://127.0.0.1:${server.address().port}`;
+  owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' }, null)).json.token;
+  fin = (await addMember('hoda', ['finance'])).token;
+  const o = await addMember('omar', ['operations']);
+  [ops, opsId] = [o.token, o.id];
+  keeper = (await addMember('mahmoud', ['warehouse'])).token;
+  sup = (await call('/api/admin/parties', 'POST', { name: 'Mugs Co' })).json.id;
+  const item = await call('/api/admin/warehouse/items', 'POST', { name: 'Blank mug', unit: 'piece', kind: 'blank', productId: 'mug', lowAt: 2, suppliers: [{ partyId: sup, price: 36 }] });
+  assert.strictEqual(item.status, 201, item.text);
+  mat = item.json.item.id;
+  vid = item.json.item.lines.find((l) => l.colorId === 'white').id;
+  assert.strictEqual((await call('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: mat, qty: 1 }] })).status, 200);
+});
+test.after(() => {
+  server.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('goods before their bill: counted in by the storekeeper (no prices for them), then Finance\'s bill matched to the note: 2120 cleared', async () => {
+  const lines = [{ materialId: mat, variantId: vid, qty: 10 }];
+  let r = await call('/api/admin/warehouse/receipts', 'POST', { partyId: sup, lines }, keeper);
+  assert.strictEqual(r.status, 400, 'not before its first count');
+  assert.strictEqual(r.json.code, 'whNotOpened');
+  const open = await call('/api/admin/warehouse/opening', 'POST', { lines: (await call(`/api/admin/warehouse/items/${mat}`)).json.item.lines.map((l) => ({ materialId: mat, variantId: l.id, counted: 0 })) });
+  assert.strictEqual(open.status, 200, open.text);
+  // Without the tick «يستلم قبل ما الفاتورة تتسجل»: only against a bill.
+  const ticks = (await call('/api/admin/warehouse/ticks')).json.ticks;
+  assert.strictEqual((await call('/api/admin/warehouse/ticks', 'PUT', { on: ticks.filter((t) => t.on && t.id !== 'wh.receiveEarly').map((t) => t.id) })).status, 200);
+  r = await call('/api/admin/warehouse/receipts', 'POST', { partyId: sup, lines }, keeper);
+  assert.strictEqual(r.status, 403);
+  assert.strictEqual(r.json.code, 'whNoEarly');
+  assert.strictEqual((await call('/api/admin/warehouse/ticks', 'PUT', { on: ticks.filter((t) => t.on).map((t) => t.id) })).status, 200);
+  r = await call('/api/admin/warehouse/receipts', 'POST', { partyId: sup, lines, note: 'كرتونة واحدة' }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  const note = r.json.note;
+  assert.match(note.no, /^IN-0001$/);
+  assert.ok(note.waiting);
+  assert.ok(!keysOf(r.json).has('price'), 'the storekeeper sees no prices');
+  assert.strictEqual(note.lines[0].noBill, 10);
+  assert.strictEqual(shelf(), 10);
+  let b = books();
+  assert.strictEqual(b.b2120, -360, 'Dr 1300 / Cr 2120 at the listed price');
+  assert.strictEqual(b.b1300, b.value);
+  const list = (await call('/api/admin/warehouse/receipts', 'GET', undefined, keeper)).json;
+  assert.deepStrictEqual(list.waitingBill.map((x) => x.no), ['IN-0001']);
+  assert.strictEqual((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo.waitingBill, 1);
+  // Finance enters the bill (35 a piece) and matches it to the note.
+  assert.strictEqual((await call('/api/admin/bills', 'POST', { partyId: sup, date: today(), lines: [{ materialId: mat, text: '', qty: 10, price: 35 }], receiptId: 'nope' }, fin)).status, 400, 'a note that isn\'t there');
+  r = await call('/api/admin/bills', 'POST', { partyId: sup, date: today(), lines: [{ materialId: mat, text: '', qty: 10, price: 35 }], receiptId: note.id }, fin);
+  assert.ok([200, 201].includes(r.status), r.text);
+  assert.deepStrictEqual(r.json.bill.matched, [{ materialId: mat, qty: 10 }]);
+  assert.deepStrictEqual((await call('/api/admin/warehouse/receipts', 'GET', undefined, keeper)).json.waitingBill, []);
+  assert.deepStrictEqual((await call('/api/admin/warehouse/receipts', 'GET', undefined, keeper)).json.toReceive, [], 'nothing on the way: the note had it all');
+  b = books();
+  assert.strictEqual(b.b2120, 0);
+  assert.strictEqual(b.b1300, 350);
+  assert.strictEqual(b.value, 350);
+});
+
+test('a paid order reserves its mug; the storekeeper issues it (OUT); done, it takes nothing more; set back by mistake, it stays issued', async () => {
+  const order = await mugOrder();
+  const itemId = order.items[0].id;
+  let out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
+  const row = out.toIssue.find((x) => x.itemId === itemId);
+  assert.ok(row && !row.waiting, 'to issue, and on the shelf');
+  assert.deepStrictEqual(row.lines, [{ materialId: mat, variantId: vid, qty: 1 }]);
+  const home = (await call('/api/admin/warehouse', 'GET', undefined, keeper)).json;
+  const line = home.items.find((i) => i.id === mat).lines.find((l) => l.id === vid);
+  assert.deepStrictEqual([line.shelf, line.reserved, line.available], [10, 1, 9]);
+  assert.strictEqual(home.todo.toIssue, 1);
+  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId }, ops)).status, 403, 'Operations only with Management\'s tick');
+  let r = await call('/api/admin/warehouse/issue', 'POST', { itemId }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  assert.strictEqual(r.json.note.no, 'OUT-0001');
+  assert.strictEqual(r.json.note.orderNo, order.number);
+  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId }, keeper)).json.code, 'whIssued');
+  assert.strictEqual(shelf(), 9);
+  out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
+  assert.ok(!out.toIssue.some((x) => x.itemId === itemId), 'no longer reserved');
+  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  const uses = () => db().stockMoves.filter((x) => x.itemId === itemId && x.kind === 'use' && !x.undone);
+  assert.strictEqual(uses().length, 1, 'done: nothing more taken');
+  assert.ok(uses()[0].noteId);
+  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued' })).status, 200);
+  assert.strictEqual(uses().length, 1, 'set back by mistake: its mug is with production, still issued');
+  assert.strictEqual(shelf(), 9);
+  assert.deepStrictEqual((await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json.usedWithoutNote, []);
+});
+
+test('bulk issue; «مستني الخامة» on the production list; to buy; done with nothing issued: «اتصرف بدون إذن», confirmed', async () => {
+  let r = await call('/api/admin/warehouse/bulk', 'POST', { to: 'nowhere', lines: [{ materialId: mat, variantId: vid, qty: 1 }] }, keeper);
+  assert.strictEqual(r.json.code, 'whBulkTo');
+  r = await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: [{ materialId: mat, variantId: vid, qty: 9 }], note: 'samples' }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  assert.strictEqual(r.json.note.no, 'BLK-0001');
+  assert.strictEqual(shelf(), 0);
+  const mv = db().stockMoves.find((x) => x.noteId && x.bulk === 'packing');
+  assert.strictEqual(mv.cost, 315, 'used at its first in, first out cost (5100)');
+  const order = await mugOrder();
+  const itemId = order.items[0].id;
+  const out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
+  assert.deepStrictEqual(out.toIssue.find((x) => x.itemId === itemId).waiting, [{ materialId: mat, variantId: vid, short: 1 }]);
+  const q = (await call('/api/admin/queue')).json;
+  const card = q.waiting.find((x) => x.id === itemId);
+  assert.deepStrictEqual(card.waitingStock, [{ materialId: mat, variantId: vid, short: 1 }], 'the production card says «مستني الخامة»');
+  const buy = (await call('/api/admin/warehouse/tobuy', 'GET', undefined, keeper)).json;
+  const l = buy.lines.find((x) => x.materialId === mat && x.variantId === vid);
+  assert.deepStrictEqual([l.why, l.need, l.orders, l.partyId], ['short', 1, [order.number], sup]);
+  assert.deepStrictEqual(buy.bySupplier.map((g) => g.partyId), [sup]);
+  assert.ok((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo.waitingStock >= 1);
+  // Never a block: made anyway, with nothing issued. Its mug is owed, and shows as used without a note.
+  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  let used = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json.usedWithoutNote;
+  assert.deepStrictEqual(used.map((x) => [x.itemId, x.orderNo, x.lines.length]), [[itemId, order.number, 1]]);
+  assert.strictEqual((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo.usedWithoutNote, 1);
+  r = await call('/api/admin/warehouse/issue/confirm', 'POST', { itemId }, keeper);
+  assert.strictEqual(r.status, 200, r.text);
+  assert.ok(r.json.note.afterUse);
+  used = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json.usedWithoutNote;
+  assert.deepStrictEqual(used, []);
+  assert.strictEqual((await call('/api/admin/warehouse/issue/confirm', 'POST', { itemId }, keeper)).status, 404);
+});
+
+test('a bill received against: Finance\'s bill waits on the way; the storekeeper counts in fewer; a return of the rest comes from what is on the way', async () => {
+  let r = await call('/api/admin/bills', 'POST', { partyId: sup, date: today(), lines: [{ materialId: mat, text: '', qty: 5, price: 34 }] }, fin);
+  assert.ok([200, 201].includes(r.status), r.text);
+  const billId = r.json.bill.id;
+  let list = (await call('/api/admin/warehouse/receipts', 'GET', undefined, keeper)).json;
+  assert.deepStrictEqual(list.toReceive.map((x) => [x.id, x.onTheWay, x.received]), [[billId, 5, false]]);
+  assert.ok(!keysOf(list.toReceive).has('total') && !keysOf(list.toReceive).has('price'), 'no money on the list for the storekeeper');
+  r = await call('/api/admin/warehouse/receipts', 'POST', { partyId: sup, billId, lines: [{ materialId: mat, variantId: vid, qty: 4 }] }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  assert.ok(!r.json.note.waiting, 'all from the bill');
+  // (The owed mug from the order made with nothing on the shelf is settled by these, at the bill's price.)
+  assert.strictEqual(shelf(), 3);
+  list = (await call('/api/admin/warehouse/receipts', 'GET', undefined, keeper)).json;
+  assert.deepStrictEqual(list.toReceive.map((x) => [x.onTheWay, x.received]), [[1, true]], 'one billed, not delivered');
+  const home = (await call('/api/admin/warehouse')).json;
+  assert.strictEqual(home.items.find((i) => i.id === mat).onTheWay, 1);
+  r = await call('/api/admin/supplier-returns', 'POST', { partyId: sup, date: today(), amount: 34, materialId: mat, qty: 1, text: 'never delivered' }, fin);
+  assert.ok([200, 201].includes(r.status), r.text);
+  assert.deepStrictEqual((await call('/api/admin/warehouse/receipts', 'GET', undefined, keeper)).json.toReceive, []);
+  assert.strictEqual(shelf(), 3, 'our shelf untouched');
+  const b = books();
+  assert.strictEqual(b.owed, 0);
+  assert.strictEqual(b.b1300, b.value, '1300 = the stock\'s value');
+  assert.strictEqual(b.b2120, 0);
+});
+
+test('the Operations cover may issue; catalogue may not see receipts; a cancelled order or a missing item can\'t be issued', async () => {
+  const order = await mugOrder();
+  const itemId = order.items[0].id;
+  assert.strictEqual((await call(`/api/admin/warehouse/cover/${opsId}`, 'PUT', { issue: true })).status, 200);
+  const r = await call('/api/admin/warehouse/issue', 'POST', { itemId }, ops);
+  assert.strictEqual(r.status, 201, r.text);
+  assert.strictEqual(r.json.note.by, 'OMAR', 'in their own name');
+  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId: 'nope' }, keeper)).json.code, 'whItemGone');
+  const cat = await addMember('cata', ['catalogue']);
+  assert.strictEqual((await call('/api/admin/warehouse/receipts', 'GET', undefined, cat.token)).status, 403);
+  assert.strictEqual((await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: [] }, fin)).status, 403, 'Finance doesn\'t hand out stock');
+});

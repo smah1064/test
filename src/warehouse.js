@@ -28,6 +28,9 @@ const NOTE_PREFIX = { receipt: 'IN', issue: 'OUT', bulk: 'BLK', handover: 'WS', 
 /** The warehouse's own fields on a material: kept when Finance's older screen saves the material (it doesn't send them). */
 const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants'];
 const MAIN = stock.MAIN;
+/** Stage 2: the place a supplier's billed pieces wait at until counted in («في الطريق»): 'w-' + its party id (src/wh-receive.js). */
+const WAY = 'w-';
+const isWay = (placeId) => typeof placeId === 'string' && placeId.startsWith(WAY);
 
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -125,16 +128,23 @@ function itemRow(db, m, product, { reserved = {} } = {}) {
     const all = stock.stockOf(db, m.id, { variantId: v.id });
     const places = byPlace(db, m.id, v.id);
     delete places[MAIN];
-    const atWorkshops = round3(all.qty - shelf.qty);
+    // (Stage 2: a bill's pieces not counted in yet wait «في الطريق» at their supplier's place: ours, not on the shelf.)
+    const onTheWay = round3(Object.keys(places).filter(isWay).reduce((n, k) => n + places[k], 0));
+    for (const k of Object.keys(places)) if (isWay(k)) delete places[k];
+    const atWorkshops = round3(all.qty - shelf.qty - onTheWay);
     const held = round3(reserved[v.id] || 0);
     const available = round3(shelf.qty - held);
-    return { ...v, shelf: shelf.qty, reserved: held, available, atWorkshops, byPlace: places, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
+    return { ...v, shelf: shelf.qty, reserved: held, available, atWorkshops, onTheWay, byPlace: places, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
   });
   // (Linked to a product but counted before it was: what is still unnamed shows as its own line until the first count.)
   if (m.productId && product) {
     const rest = stock.stockOf(db, m.id, { variantId: '' });
     const restShelf = stock.stockOf(db, m.id, { variantId: '', placeId: MAIN });
-    if (Math.abs(rest.qty) > 1e-9 || rest.value > 0) lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf: restShelf.qty, reserved: 0, available: restShelf.qty, atWorkshops: round3(rest.qty - restShelf.qty), byPlace: {}, value: rest.value, low: false });
+    if (Math.abs(rest.qty) > 1e-9 || rest.value > 0) {
+      const way = round3(Object.entries(byPlace(db, m.id, '')).filter(([k]) => isWay(k)).reduce((n, [, q]) => n + q, 0));
+      const held = round3(reserved[''] || 0);
+      lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf: restShelf.qty, reserved: held, available: round3(restShelf.qty - held), atWorkshops: round3(rest.qty - restShelf.qty - way), onTheWay: way, byPlace: {}, value: rest.value, low: false });
+    }
   }
   const sum = (k) => round3(lines.reduce((n, l) => n + (Number(l[k]) || 0), 0));
   return {
@@ -143,7 +153,7 @@ function itemRow(db, m, product, { reserved = {} } = {}) {
     ...(product ? { productName: name2(product.name), productCode: (skus.numbersOf(db, product) || {}).n || null } : {}),
     suppliers: m.suppliers || [], ...(m.note ? { note: m.note } : {}), ...(m.archived ? { archived: true } : {}), ...(m.gift ? { gift: true } : {}),
     byVariant: Boolean(m.productId && product), lines,
-    shelf: sum('shelf'), reserved: sum('reserved'), available: sum('available'), atWorkshops: sum('atWorkshops'),
+    shelf: sum('shelf'), reserved: sum('reserved'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'),
     stockValue: round2(lines.reduce((n, l) => n + (Number(l.value) || 0), 0)),
     low: lines.some((l) => l.low), lowLines: lines.filter((l) => l.low).length,
     opened: openedIds(db).has(m.id),
@@ -300,7 +310,7 @@ function applyOpening(db, lines, { date, at, by = null, newId, productOf, approv
 }
 
 module.exports = {
-  KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN,
+  KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN, WAY, isWay,
   keepOf, kindOf, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
   nextNo, addNote, openedIds, cleanOpening, applyOpening,
 };

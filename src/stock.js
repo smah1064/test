@@ -225,21 +225,22 @@ function countStock(db, { materialId, counted, date, at, id, by = null, note = '
  * new slot, with the same price, day and bill (so first in, first out and a cancelled bill still follow them). No
  * entry in the books (still 1300). Only what is there moves (never more): returns the move saved, its `qty` what moved.
  */
-function transfer(db, { materialId, qty, from = {}, to = {}, date, at, id, by = null, noteId = null }) {
+function transfer(db, { materialId, qty, from = {}, to = {}, date, at, id, by = null, noteId = null, billId = null, extra = null }) {
   const src = { variantId: variantOf(from), placeId: placeOf(from) };
   const dst = { variantId: variantOf(to), placeId: placeOf(to) };
   db.stockLots ||= [];
   let need = round3(qty);
   let value = 0;
   const parts = [];
-  for (const lot of lotsOf(db, materialId, src)) {
+  // (`billId`: only the pieces that bill brought, wherever they were moved: a receipt note against a bill.)
+  for (const lot of lotsOf(db, materialId, src).filter((l) => !billId || l.billId === billId)) {
     if (need <= 1e-9) break;
     const take = round3(Math.min(lot.left, need));
     lot.left = round3(lot.left - take);
     need = round3(need - take);
     value += take * lot.unitCost;
     const child = { id: `${id}-${parts.length + 1}`, materialId, qty: take, left: take, unitCost: lot.unitCost, date: lot.date, source: 'transfer', fromLot: lot.id,
-      ...(lot.billId ? { billId: lot.billId } : {}), ...(lot.partyId ? { partyId: lot.partyId } : {}), ...slotFields(dst.variantId, dst.placeId), createdAt: lot.createdAt, movedAt: at };
+      ...(lot.billId ? { billId: lot.billId } : {}), ...(lot.partyId ? { partyId: lot.partyId } : {}), ...slotFields(dst.variantId, dst.placeId), createdAt: lot.createdAt, movedAt: at, ...(noteId ? { noteId } : {}), ...(extra || {}) };
     db.stockLots.push(child);
     parts.push({ fromLot: lot.id, lotId: child.id, qty: take, unitCost: lot.unitCost });
   }
@@ -272,10 +273,18 @@ function cleanRecipe(list, { materials = [] } = {}) {
  * An item done: its product's recipe taken from stock (once; a redo after it was done takes again, as waste of the
  * first). Returns the moves made (none without a recipe, or when already taken).
  */
-function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = null, atHouse = false }) {
-  const recipe = (db.recipes || {})[item.productId] || [];
-  if (!recipe.length) return [];
+function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = null, atHouse = false, noteId = null }) {
   if ((db.stockMoves || []).some((x) => x.itemId === item.id && x.kind === 'use' && !x.undone)) return [];
+  // (wh: `noteId`: issued by the warehouse, «إذن صرف» OUT-…; without it, taken when the item is done.)
+  return planForItem(db, item, { pieces, sides, atHouse })
+    .map((x) => Object.assign(consume(db, { materialId: x.materialId, qty: x.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo, by, ...(x.variantId !== undefined ? { variantId: x.variantId } : {}) }), noteId ? { noteId } : {}));
+}
+/**
+ * What an item takes from stock (nothing taken yet): [{ materialId, variantId (undefined: any of the item's), qty }].
+ * wh: the same list is what a paid item reserves until it is issued (src/wh-issue.js).
+ */
+function planForItem(db, item, { pieces, sides, atHouse = false }) {
+  const recipe = (db.recipes || {})[item.productId] || [];
   // Per printed side: nothing when nothing is printed (a plain or stitched-only item), and nothing when a printing
   // house printed it (it used its own film and ink; we pay it in its job charge). Review, 29 Nov.
   return recipe.filter((r) => r.per !== 'side' || (sides > 0 && !atHouse)).flatMap((r) => {
@@ -283,10 +292,76 @@ function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = nu
     const m = materialOf(db, r.materialId);
     // wh: a stock item kept per size × colour gives each of the item's sizes and colours from its own line; a line
     // the workshop brings (mode 'house', Management's decision 5) is not taken from our stock at all.
-    const split = itemLines(m, item, qty);
-    return split.filter((x) => modeOfVariant(m, x.variantId) !== 'house')
-      .map((x) => consume(db, { materialId: r.materialId, qty: x.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo, by, ...(x.variantId !== undefined ? { variantId: x.variantId } : {}) }));
+    return itemLines(m, item, qty).filter((x) => modeOfVariant(m, x.variantId) !== 'house').map((x) => ({ materialId: r.materialId, variantId: x.variantId, qty: x.qty }));
   });
+}
+/**
+ * wh: a lot's price changed (a receipt note's lot when Finance's bill is matched to it, or back when that bill is
+ * cancelled): the pieces already used from it are put right to the new price, as pieces owed are. Returns the lot.
+ */
+function repriceLot(db, lot, unitCost) {
+  const next = round2(unitCost);
+  for (const mv of db.stockMoves || []) {
+    if (mv.undone || mv.materialId !== lot.materialId) continue;
+    for (const u of mv.lots || []) {
+      if (u.lotId !== lot.id) continue;
+      mv.cost = round2(mv.cost + u.qty * (next - u.unitCost));
+      u.unitCost = next;
+    }
+  }
+  lot.unitCost = next;
+  return lot;
+}
+/** wh: a lot and every lot moved on from it (its transfers, and theirs), the lot first. Cancelled ones left out. */
+function familyOf(db, lot) {
+  const out = [lot];
+  for (let i = 0; i < out.length; i += 1) for (const c of db.stockLots || []) if (c.fromLot === out[i].id && !c.void && !out.includes(c)) out.push(c);
+  return out;
+}
+/**
+ * wh: a lot cut in two (a receipt's pieces when a bill covers only some of them): its last `qty` pieces become a lot
+ * of their own, with the same price, day, bill and receipt (`splitFrom` names the first). Those pieces are taken from
+ * what is still in the lot first, then from its newest uses (a use's share moves to the new lot), then from what was
+ * moved on from it (a transfer's lot, itself cut when needed). Nothing changes in value: one price. Returns the new lot.
+ */
+function splitLot(db, lot, qty, newId) {
+  const q = round3(Math.min(qty, lot.qty));
+  const fresh = { ...lot, id: newId(), qty: q, left: 0, splitFrom: lot.id, ...(lot.receipt ? { receipt: { ...lot.receipt } } : {}) };
+  lot.qty = round3(lot.qty - q);
+  let need = q;
+  const fromLeft = round3(Math.min(lot.left, need));
+  lot.left = round3(lot.left - fromLeft);
+  fresh.left = fromLeft;
+  need = round3(need - fromLeft);
+  if (need > 1e-9) {
+    const uses = (db.stockMoves || []).filter((mv) => !mv.undone && mv.materialId === lot.materialId && (mv.lots || []).some((u) => u.lotId === lot.id))
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    for (const mv of uses) {
+      for (let i = mv.lots.length - 1; i >= 0 && need > 1e-9; i -= 1) {
+        const u = mv.lots[i];
+        if (u.lotId !== lot.id) continue;
+        const t = round3(Math.min(u.qty, need));
+        if (t >= u.qty - 1e-9) u.lotId = fresh.id;
+        else {
+          u.qty = round3(u.qty - t);
+          mv.lots.splice(i + 1, 0, { ...u, lotId: fresh.id, qty: t });
+        }
+        need = round3(need - t);
+      }
+      if (need <= 1e-9) break;
+    }
+  }
+  if (need > 1e-9) {
+    const kids = (db.stockLots || []).filter((c) => c.fromLot === lot.id && !c.void).sort((a, b) => String(b.movedAt || b.createdAt).localeCompare(String(a.movedAt || a.createdAt)));
+    for (const c of kids) {
+      if (need <= 1e-9) break;
+      const part = c.qty <= need + 1e-9 ? c : splitLot(db, c, need, newId);
+      part.fromLot = fresh.id;
+      need = round3(need - part.qty);
+    }
+  }
+  db.stockLots.push(fresh);
+  return fresh;
 }
 /** wh: a size × colour's id: «white|M» («-» for a product with no colours or no sizes). */
 const variantKey = (colorId, sizeId) => `${colorId || '-'}|${sizeId || '-'}`;
@@ -331,6 +406,9 @@ function itemLines(m, item, qty) {
 function itemBack(db, itemId, { remade, at, note = '' }) {
   let n = 0;
   for (const mv of (db.stockMoves || []).filter((x) => x.itemId === itemId && x.kind === 'use' && !x.undone)) {
+    // (wh: pieces the storekeeper issued for it (a note) are with production, not on the shelf: set back by mistake,
+    // they stay issued, and the item takes nothing more when it is done again.)
+    if (!remade && mv.noteId) continue;
     n += 1;
     if (remade) {
       Object.assign(mv, { kind: 'waste', wasUse: true, ...(note ? { note } : {}), changedAt: at });
@@ -396,5 +474,5 @@ module.exports = {
   UNITS, qtyOf, priceOf, cleanMaterial, materialOf, listedHigh, lastPaid, zeroStockCost, addLot, consume, stockOf, countStock,
   cleanRecipe, useForItem, itemBack, itemMaterialCost, recipeCost, lowStock, voidBillLots, lotsOf, undoMove, undoWaste, undoCount,
   // wh: «المخزن»
-  MAIN, variantOf, placeOf, inSlot, transfer, variantKey, byVariant, modeOfVariant, itemLines, voidLots,
+  MAIN, variantOf, placeOf, inSlot, transfer, variantKey, byVariant, modeOfVariant, itemLines, voidLots, repriceLot, familyOf, splitLot, planForItem,
 };
