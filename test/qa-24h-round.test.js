@@ -21,7 +21,7 @@ let dataDir;
 let owner;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa24h-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0 });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0 });
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
@@ -139,7 +139,7 @@ test('a two-sided job corrected side by side: one proof link (it still opens) an
   assert.strictEqual(b.status, 200, await b.text());
   const r2 = (await call('/api/admin/review', 'GET', undefined, owner)).json.items.find((x) => x.id === it.id);
   assert.strictEqual(r2.proofLink, link1, 'the first message\'s link still works');
-  const token = link1.split('t=')[1];
+  const token = new URLSearchParams(link1.split('?')[1]).get('t');
   const p = await call(`/api/proofs/${token}`);
   assert.strictEqual(p.status, 200, p.text);
   assert.ok(/Logo moved/.test(p.text) && /Back text/.test(p.text), 'both notes reach the customer');
@@ -225,7 +225,7 @@ test('"Approve for printing" on a corrected file waiting for the customer: queue
   const pub = (await call(`/api/orders/${o.id}?k=${o.key}`)).json;
   assert.strictEqual(pub.items[0].status, 'queued');
   // The customer's link wasn't replaced: it says the proof is done, not "not valid any more".
-  const token = before.proofLink.split('t=')[1];
+  const token = new URLSearchParams(before.proofLink.split('?')[1]).get('t');
   assert.notStrictEqual((await call(`/api/proofs/${token}`)).status, 404);
   const start = await call(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printing' }, owner);
   assert.strictEqual(start.status, 200, start.text);
@@ -414,7 +414,7 @@ test('a team member\'s browser can look at the customer\'s proof link but not de
   const r = await fetch(`${base}/api/admin/items/${it.id}/replacement/front`, { method: 'PUT', headers: { Authorization: `Bearer ${owner}`, 'Content-Type': 'image/png', 'x-review-note': encodeURIComponent('Sharper') }, body: await art(MUG.w, MUG.h, { r: 0, g: 0, b: 0 }) });
   assert.strictEqual(r.status, 200);
   const link = (await r.json()).proofLink;
-  const token = link.split('t=')[1];
+  const token = new URLSearchParams(link.split('?')[1]).get('t');
   // A browser that signed in to the dashboard carries its mark.
   const login = await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret-owner-pass' }) });
   const mark = (login.headers.getSetCookie ? login.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => !/device/.test(c)).join('; ');
@@ -548,7 +548,7 @@ test('a corrected file whose automatic check failed: the customer\'s approval se
   assert.strictEqual(r.status, 200, await r.text());
   const rv = (await call('/api/admin/review', 'GET', undefined, owner)).json.items.find((x) => x.id === it.id);
   assert.strictEqual(rv.preflight && rv.preflight.status, 'fail', JSON.stringify(rv.preflight));
-  const token = rv.proofLink.split('t=')[1];
+  const token = new URLSearchParams(rv.proofLink.split('?')[1]).get('t');
   const view = (await call(`/api/proofs/${token}`)).json;
   const yes = await call(`/api/proofs/${token}`, 'POST', { decision: 'approve', proofHash: view.proof.proofHash });
   assert.strictEqual(yes.status, 200, yes.text);

@@ -86,6 +86,8 @@ async function switchProduct(page, id) {
   await page.waitForFunction((pid) => window.__editor.st.product.id === pid, id, { timeout: 15000 });
 }
 async function switchSize(page, id) {
+  // (The product's sizes are drawn just after it is switched: wait for this one's button, under load too.)
+  await page.waitForFunction((sid) => window.__editor.st.sizeId === sid || Boolean(document.querySelector(`#sizes [data-size="${CSS.escape(sid)}"]`)), id, { timeout: 15000 });
   await page.evaluate((sid) => {
     if (window.__editor.st.sizeId === sid) return;
     document.querySelector(`#sizes [data-size="${CSS.escape(sid)}"]`).click();
@@ -128,7 +130,8 @@ test('1. print PNG size matches the physical print size (every product, every pr
   const results = [];
   try {
     // (Plain glasses sold without printing have no editor and nothing to print: owner, 28 Nov.)
-    for (const product of PRODUCTS.filter((p) => !p.kind && !p.blank)) {
+    // (Drafts, hidden in src/products.js until Management shows them, have no editor yet: the lanterns of 29 Nov.)
+    for (const product of PRODUCTS.filter((p) => !p.kind && !p.blank && (!p.status || p.status === 'live'))) {
       // One size per distinct printScale; garments (print box resized per size) also their biggest size.
       const seen = new Set();
       const sizes = product.sizes.filter((z) => {

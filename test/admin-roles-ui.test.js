@@ -69,19 +69,22 @@ const ROLE_PERMS = R.ROLE_PERMS;
 const sess = (roles, extra = {}) => ({ ok: true, roles, perms: [...new Set(roles.flatMap((r) => ROLE_PERMS[r]))], ...extra });
 
 // ---------- Who sees which tab ----------
-test('tabs follow the permissions: each role sees its own, everyone the Approvals and Activity tabs', () => {
+test('tabs follow the permissions: each role sees its own, everyone Today, Approvals and Activity', () => {
   const tabs = (s) => plain(R.tabsFor(R.access(s)));
-  assert.deepStrictEqual(tabs(sess(['owner'])), ['queue', 'review', 'orders', 'film', 'library', 'houses', 'accounts', 'coupons', 'customers', 'products', 'preview', 'rights', 'staff', 'approvals', 'activity', 'backup']);
-  assert.deepStrictEqual(tabs(sess(['finance'])), ['orders', 'accounts', 'coupons', 'approvals', 'activity']);
-  assert.deepStrictEqual(tabs(sess(['operations'])), ['queue', 'review', 'orders', 'film', 'houses', 'customers', 'rights', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['owner'])), ['today', 'queue', 'housejobs', 'review', 'orders', 'film', 'library', 'houses', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'stats', 'marketing', 'products', 'preview', 'rights', 'staff', 'approvals', 'activity', 'backup']);
+  assert.deepStrictEqual(tabs(sess(['finance'])), ['today', 'housejobs', 'orders', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'stats', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['operations'])), ['today', 'queue', 'housejobs', 'review', 'orders', 'film', 'houses', 'materials', 'customers', 'problems', 'stats', 'rights', 'approvals', 'activity']);
   // (Catalogue has no Review: customers' proofs are Operations' work, as on the server.)
-  assert.deepStrictEqual(tabs(sess(['catalogue'])), ['library', 'products', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['catalogue'])), ['today', 'library', 'products', 'approvals', 'activity']);
+  // («التسويق», Management's decision 4, 1 Dec 2026: the Marketing tab and coupons; no orders, costs or accounts.)
+  assert.deepStrictEqual(tabs(sess(['marketing'])), ['today', 'coupons', 'marketing', 'approvals', 'activity']);
   // Several roles: everything each of them has.
-  assert.deepStrictEqual(tabs(sess(['finance', 'catalogue'])), ['orders', 'library', 'accounts', 'coupons', 'products', 'approvals', 'activity']);
-  // The tab each starts on.
-  assert.strictEqual(R.pickTab(R.access(sess(['finance'])), 'queue'), 'accounts');
-  assert.strictEqual(R.pickTab(R.access(sess(['catalogue'])), 'queue'), 'products');
-  assert.strictEqual(R.pickTab(R.access(sess(['operations'])), 'accounts'), 'queue');
+  assert.deepStrictEqual(tabs(sess(['finance', 'catalogue'])), ['today', 'housejobs', 'orders', 'library', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'stats', 'products', 'approvals', 'activity']);
+  // Everyone starts on Today (the new layout, QA #67); a tab that isn't theirs sends them there too.
+  for (const r of ['owner', 'finance', 'operations', 'catalogue', 'marketing']) assert.strictEqual(R.pickTab(R.access(sess([r])), 'today'), 'today', r);
+  assert.strictEqual(R.pickTab(R.access(sess(['finance'])), 'queue'), 'today');
+  assert.strictEqual(R.pickTab(R.access(sess(['catalogue'])), 'queue'), 'today');
+  assert.strictEqual(R.pickTab(R.access(sess(['operations'])), 'accounts'), 'today');
   assert.strictEqual(R.pickTab(R.access(sess(['catalogue'])), 'library'), 'library', 'the tab asked for, when theirs');
   assert.strictEqual(R.tabAllowed(null, 'queue'), false, 'nobody signed in: no tab');
 });
@@ -91,7 +94,8 @@ test('an answer from before roles (no perms): the owner can do everything, a pro
   assert.deepStrictEqual(plain([owner.system, owner.owner, owner.roles, owner.perms.size, owner.weakPassword]), [false, true, ['owner'], R.PERMS.length, true]);
   // The old owner's sign-in answer names no role at all.
   assert.strictEqual(R.access({ token: 'x' }).owner, true);
-  // Without the new server there is no Staff, Approvals or Activity tab (its routes don't exist yet).
+  // Without the new server there is no Today, Staff, Approvals, Activity or finance tab (its routes don't exist yet).
+  assert.strictEqual(R.pickTab(owner, 'today'), 'queue', 'an old server: the queue first, as before');
   assert.deepStrictEqual(plain(R.tabsFor(owner)), ['queue', 'review', 'orders', 'film', 'library', 'houses', 'accounts', 'coupons', 'customers', 'products', 'preview', 'rights']);
   const pm = R.access({ ok: true, role: 'products', name: 'mostafa', shown: 'Mostafa مصطفى' }, 'mostafa');
   assert.deepStrictEqual(plain([pm.owner, pm.roles, R.tabsFor(pm)]), [false, ['catalogue'], ['library', 'products']]);
@@ -124,6 +128,47 @@ test('owners get every permission; the emergency login is marked; the badge coun
   assert.strictEqual(R.access({ perms: [], pendingApprovals: -1, myPending: 'x' }).myPending, 0);
 });
 
+// Team and roles (#67 stage 5): «كل دور بيشوف ويعمل إيه», one card per role, drawn from the role list.
+test('the role cards say only what src/roles.js gives: each line\'s facts hold on the server, and the words exist', () => {
+  const server = require('../src/roles');
+  const { S } = page('en');
+  assert.deepStrictEqual(Object.keys(R.ROLE_LINES).sort(), [...server.ROLES].sort(), 'a card per role');
+  for (const role of server.ROLES) {
+    const perms = new Set(server.ROLE_PERMS[role]);
+    for (const part of ['does', 'never']) {
+      for (const l of R.ROLE_LINES[role][part]) {
+        const at = `${role}.${part}.${l.key}`;
+        for (const p of l.has || []) assert.ok(perms.has(p), `${at}: holds ${p}`);
+        for (const p of l.lacks || []) assert.ok(!perms.has(p), `${at}: does not hold ${p}`);
+        // (Waits: a route of theirs that an owner approves first. Management's alone: no role but Management calls it.)
+        for (const r of l.waits || []) assert.ok(server.ROUTES[r] && server.ROUTES[r].approve === true && perms.has(server.ROUTES[r].perm), `${at}: ${r} waits`);
+        for (const r of l.mgmt || []) assert.strictEqual((server.ROUTES[r] || {}).perm, 'owner-only', `${at}: ${r}`);
+        const [en, ar] = plain(S[`role.${at}`] || []);
+        assert.ok(en && ar, `${at}: words in both languages`);
+      }
+    }
+    // A card with the server's permissions says the same as one with the page's copy.
+    assert.deepStrictEqual(plain(R.roleCard(role, server.ROLE_PERMS[role])), plain(R.roleCard(role)), role);
+  }
+  const card = (role, list) => plain(R.roleCard(role, list));
+  assert.deepStrictEqual([card('owner').everyScreen, card('owner').never], [true, []]);
+  assert.deepStrictEqual(card('catalogue').screens, ['library', 'products']);
+  assert.strictEqual(card('finance').amounts, true);
+  assert.strictEqual(card('operations').amounts, false);
+  assert.ok(!card('operations').screens.includes('accounts') && !card('operations').screens.includes('coupons'));
+  assert.deepStrictEqual(card('finance').does, ['transfers', 'wait', 'suppliers']);
+  // A line stops showing once the role list no longer bears it out (Finance without payments: no "confirms transfers").
+  assert.ok(!card('finance', server.ROLE_PERMS.finance.filter((p) => p !== 'payments')).does.includes('transfers'));
+  assert.ok(!card('operations', [...server.ROLE_PERMS.operations, 'orders.amounts']).never.includes('money'));
+  // Who confirms transfers: the roles that hold `payments` (Finance, and Management, which holds everything).
+  assert.deepStrictEqual(plain(R.payRoles()), ['owner', 'finance']);
+  assert.deepStrictEqual(plain(R.payRoles({ owner: ['payments'], finance: [], operations: ['payments'], catalogue: [] })), ['owner', 'operations']);
+  // The screen asks in the page: no browser boxes, and every value put into the page goes through esc().
+  const src = read('js/admin-staff.js');
+  assert.doesNotMatch(src.replace(/^ \*.*$/gm, ''), /\b(confirm|prompt|alert)\(/);
+  assert.doesNotMatch(src, /\$\{u\.(name|username|id)\}/, 'names only escaped');
+});
+
 // ---------- Amounts left out ----------
 test('amounts: only real numbers are shown; a column only when some row has the amount', () => {
   for (const v of [0, 12.5, -3, '450', ' 7 ']) assert.strictEqual(R.isAmount(v), true, String(v));
@@ -142,23 +187,33 @@ function grab(src, re, name, ctx) {
 test('the print queue\'s payment lines: amounts when the answer has them, never "EGP NaN" without', () => {
   const { POD } = page('en');
   const ADMIN = read('js/admin.js');
-  const payLines = grab(ADMIN, / {2}function payLines\(item\) \{[\s\S]*?\n {2}\}\n/, 'payLines', { POD, esc: POD.esc, t: POD.t, money: POD.money, SEP: () => ' · ', AdminRoles: R });
-  const cod = { payment: { method: 'cod', status: 'pending' }, coupon: { code: 'EID20', discount: 50 }, orderTotal: 450 };
-  assert.match(payLines(cod), /collect EGP\s?450/);
-  assert.match(payLines(cod), /EID20<\/bdi> · -EGP\s?50/);
+  const payLines = grab(ADMIN, / {2}function payLines\(item\) \{[\s\S]*?\n {2}\}\n/, 'payLines', { POD, esc: POD.esc, t: POD.t, money: POD.money, SEP: () => ' · ', AdminRoles: R, PAY_WAY: (m) => POD.t('pay.way.' + m) });
+  // (Paid in advance, the only way since 1 Dec 2026: waiting for the transfer, with the amount.)
+  const waiting = { payment: { method: 'instapay', status: 'awaiting' }, coupon: { code: 'EID20', discount: 50 }, orderTotal: 450 };
+  assert.match(payLines(waiting), /InstaPay/);
+  assert.match(payLines(waiting), /EGP\s?450/);
+  assert.match(payLines(waiting), /EID20<\/bdi> · -EGP\s?50/);
+  // A free-delivery coupon says what it did, not "-EGP 0" (QA #19).
+  const free = payLines({ payment: { method: 'transfer', status: 'awaiting' }, coupon: { code: 'FREESHIP', discount: 0, freeShipping: true, shippingWaived: 75 }, orderTotal: 1150 });
+  assert.match(free, /FREESHIP<\/bdi> · free delivery \(EGP\s?75\)/);
+  assert.doesNotMatch(free, /-EGP\s?0/);
   // Operations: the server leaves the amounts out.
-  const none = payLines({ payment: { method: 'cod', status: 'pending' }, coupon: { code: 'EID20' } });
+  const none = payLines({ payment: { method: 'transfer', status: 'awaiting' }, coupon: { code: 'EID20' } });
   assert.doesNotMatch(none, /NaN|EGP|undefined/);
-  assert.match(none, /Cash on delivery/);
   assert.match(none, /EID20<\/bdi><\/dd>/);
-  const paid = payLines({ payment: { method: 'cod', status: 'paid' } });
+  const paid = payLines({ payment: { method: 'transfer', status: 'paid' } });
   assert.match(paid, /pay-paid/);
   assert.doesNotMatch(paid, /NaN|EGP|nothing to collect/);
+  // An order from before 1 Dec 2026 (paid on delivery): no payment line, and never a raw key.
+  assert.doesNotMatch(payLines({ payment: { method: 'cod', status: 'pending' } }), /pay\.way|Cash on delivery/);
   assert.strictEqual(payLines({}), '');
   // The orders table and the customers list look for the amounts the same way.
   assert.match(ADMIN, /const totals = orders\.length \? AdminRoles\.anyAmount\(orders, 'total'\) : can\('orders\.amounts'\);/);
   assert.match(ADMIN, /\$\('orders-total-col'\)\.hidden = !totals;/);
-  assert.match(ADMIN, /AdminRoles\.isAmount\(c\.spent\) \? t\('cu\.orders'/);
+  // (Customer accounts are drawn by admin-customers.js since the redesign, QA #67 stage 3.)
+  const CUST = read('js/admin-customers.js');
+  assert.match(CUST, /const isAmount = \(v\) => \(window\.AdminRoles && AdminRoles\.isAmount \? AdminRoles\.isAmount\(v\)/);
+  assert.match(CUST, /orders && isAmount\(c\.spent\) \? esc\(P_\.money\(c\.spent\)\) : ''/);
   assert.match(ADMIN, /can\('orders\.amounts'\) \? `<button class="btn btn-sm" type="button" data-team-view="invoice"/, 'the invoice (amounts) only for those who see amounts');
   // The customer page: a 30-minute team link for everyone with the orders tab (never the customer's own link).
   assert.match(ADMIN, /data-team-view="order" data-order="\$\{id\}"/);
@@ -182,7 +237,7 @@ test('HTTP 202 pending: an error marked pending, said once in a neutral toast, t
   }
   assert.ok(err, 'never returned as the saved thing');
   assert.deepStrictEqual([err.pending, err.status, err.code, err.approval.id], [true, 202, 'pendingApproval', 'ap1']);
-  assert.strictEqual(err.message, 'Sent to an owner for approval: Mug: price 250 → 270');
+  assert.strictEqual(err.message, 'Sent to Management for approval: Mug: price 250 → 270');
   assert.strictEqual(R2.isPendingError(err), true);
   assert.strictEqual(R2.isPendingError(new Error('x')), false);
   assert.deepStrictEqual(seen, ['ap1'], 'the badge hook, once');
@@ -193,19 +248,21 @@ test('HTTP 202 pending: an error marked pending, said once in a neutral toast, t
   // A caller that didn't look for `pending` and shows its message as an error: left out (said already).
   POD.toast(err.message, 'error');
   assert.strictEqual(root.children.length, 1);
+  // Another message: one at a time, it takes the place of the one before (#124).
   POD.toast('Something else went wrong', 'error');
-  assert.strictEqual(root.children.length, 2);
-  assert.strictEqual(root.children[1].className, 'toast error');
+  assert.strictEqual(root.children.length, 1);
+  assert.strictEqual(root.children[0].className, 'toast error');
   // Announced twice (an error passed along): said once.
   R2.announce(err);
-  assert.strictEqual(root.children.length, 2);
+  assert.strictEqual(root.children.length, 1);
+  assert.strictEqual(root.children[0].className, 'toast error');
   assert.deepStrictEqual(seen, ['ap1']);
 });
 
 test('the pending words in Arabic, with the summary in Arabic (no summary: "your change")', () => {
   const { R: R2 } = page('ar');
-  assert.strictEqual(R2.pendingText({ summary: { en: 'Coupon EID20', ar: 'كوبون EID20' } }), 'اتبعت لصاحب الموقع للموافقة: كوبون EID20');
-  assert.strictEqual(R2.pendingText({}), 'اتبعت لصاحب الموقع للموافقة: التعديل بتاعك');
+  assert.strictEqual(R2.pendingText({ summary: { en: 'Coupon EID20', ar: 'كوبون EID20' } }), 'اتبعت للإدارة للموافقة: كوبون EID20');
+  assert.strictEqual(R2.pendingText({}), 'اتبعت للإدارة للموافقة: التعديل بتاعك');
   // Arabic digits in the shop's own Arabic texts, as everywhere.
   assert.strictEqual(R2.inLang({ en: 'Price 250', ar: 'السعر 250' }), 'السعر ٢٥٠');
 });
@@ -225,7 +282,8 @@ test('every admin request goes through settle(): no screen takes a 202 answer fo
   const PM = read('js/admin-products.js');
   // (A section sent for approval is no longer "unsaved": Save isn't offered again for the same request, QA admin tester 4.)
   assert.match(PM, /if \(sentForApproval\(e\)\) \{\s*setDirty\(name, false\);\s*if \(btn\) btn\.disabled = true;[\s\S]{0,500}?t\('ap\.waitingHere'\)[\s\S]{0,200}?return;\s*\}\s*secError\(name, e\.message\);/);
-  assert.match(PM, /if \(sentForApproval\(ex\)\) return void d\.close\(\);/);
+  // (The dialog closes; sentNow() adds «طلباتي» to the message and reads the waiting changes again: redesign stage 4, #67.)
+  assert.match(PM, /if \(sentForApproval\(ex\)\) \{ sentNow\(ex\); return void d\.close\(\); \}/);
   // The page loads the helpers after common.js and before the screens.
   const html = read('admin.html');
   const at = (f) => html.indexOf(`<script src="/js/${f}"></script>`);
@@ -257,7 +315,10 @@ test('the sign-in form always has the username box, and says to leave it empty f
 
 // ---------- Activity log ----------
 test('activity: results from the HTTP status, Cairo time in the page\'s digits, CSV safe for spreadsheets', () => {
-  assert.deepStrictEqual([200, 201, 204, 202, 400, 403, 409, 500, undefined].map(R.resultOf), ['ok', 'ok', 'ok', 'pending', 'refused', 'refused', 'refused', 'failed', 'failed']);
+  assert.deepStrictEqual([200, 201, 204, 202, 400, 403, 409, 500, undefined].map((x) => R.resultOf(x)), ['ok', 'ok', 'ok', 'pending', 'refused', 'refused', 'refused', 'failed', 'failed']);
+  // 202 from an approval made is "sent for approval"; a 202 without one (a backup being made) is done (QA #68).
+  assert.strictEqual(R.resultOf(202, { approvalId: 'a1' }), 'pending');
+  assert.strictEqual(R.resultOf(202, { status: 202 }), 'ok');
   // 25 Nov 2026 at 12:00 UTC is 14:00 in Cairo.
   assert.match(R.cairoTime('2026-11-25T12:00:00Z', 'en'), /25 Nov 2026.*14:00|25 Nov 2026.*2:00\s?pm/i);
   assert.match(R.cairoTime('2026-11-25T12:00:00Z', 'ar'), /٢٥/);
@@ -301,18 +362,61 @@ test('the new words: both languages, the same placeholders, Egyptian Arabic, nev
     assert.doesNotMatch(en, /\w\(s\)/, k);
   }
   // The words the owner asked for.
-  assert.deepStrictEqual(plain(S['ap.sent']), ['Sent to an owner for approval: {summary}', 'اتبعت لصاحب الموقع للموافقة: {summary}']);
+  assert.deepStrictEqual(plain(S['ap.sent']), ['Sent to Management for approval: {summary}', 'اتبعت للإدارة للموافقة: {summary}']);
   assert.deepStrictEqual(plain(S['staff.tab']), ['Staff & roles', 'الفريق والصلاحيات']);
   assert.deepStrictEqual(plain(S['ap.tab']), ['Approvals', 'الموافقات']);
   assert.deepStrictEqual(plain(S['ap.mine']), ['My requests', 'طلباتي']);
   assert.deepStrictEqual(plain(S['act.tab']), ['Activity log', 'سجل النشاط']);
   assert.deepStrictEqual(plain(S['login.username']), ['Username', 'اسم المستخدم']);
-  assert.strictEqual(S['me.emergency'][0], 'Emergency owner login — every action is logged');
+  assert.strictEqual(S['me.emergency'][0], 'Management emergency login — every action is logged');
   assert.strictEqual(S['setup.done'][0], 'Done — sign in with your username {username}');
   for (const r of R.ROLES) assert.ok(S[`role.${r}`] && S[`role.${r}.help`], r);
   // Every role's description says what it can do (and Operations: no money).
-  assert.match(S['role.operations.help'][0], /never sees prices, amounts, costs or profit/);
+  // (One short line under each tick box in Team and roles; the full words are on the role cards.)
+  assert.deepStrictEqual(plain(S['role.operations.help']), ['Review, making and shipping; sees no money.', 'مراجعة وتنفيذ وشحن، من غير أي فلوس.']);
+  assert.match(S['role.operations.never.money'][1], /ما بيشوفش أي فلوس: لا أسعار ولا مبالغ ولا أرباح/);
+  assert.match(S['role.finance.help'][1], /تأكيد التحويلات/);
   assert.doesNotMatch(S['role.catalogue.help'][0], /Review/);
   // Only what really waits for an owner is said to (not printing houses or settings).
   for (const k of ['role.rule', 'ap.help']) assert.doesNotMatch(S[k][0], /printing houses or settings|houses and settings/, k);
+});
+
+// QA #21 (28 Nov): an expense of 0 read "Type 0 or more"; a too-large amount was refused in silence.
+test('number boxes: a smallest amount under 1 says "above 0", and a largest amount is checked', () => {
+  const { POD } = page('en');
+  const ADMIN = read('js/admin.js');
+  const numText = grab(ADMIN, / {2}const numText = [^\n]+\n/, 'numText', { POD });
+  const numProblem = grab(ADMIN, / {2}function numProblem\(el\) \{[\s\S]*?\n {2}\}\n/, 'numProblem', { POD, t: POD.t, numText });
+  const box = (value, min, max) => ({ value, dataset: { ...(min != null ? { min } : {}), ...(max != null ? { max } : {}) }, hasAttribute: () => false });
+  assert.strictEqual(numProblem(box('0', '0.01', '10000000')), 'Type an amount above 0');
+  assert.match(numProblem(box('99999999999', '0.01', '10000000')), /^Type 10,000,000 or less$/);
+  assert.strictEqual(numProblem(box('25', '0.01', '10000000')), '');
+  assert.strictEqual(numProblem(box('0', '1')), 'Type 1 or more');
+  assert.match(read('admin.html'), /id="exp-amount" data-num data-min="0\.01" data-max="10000000"/);
+  // The server's refusal is said, not only written in the small line next to the button.
+  // (Accounts: js/admin-accounts.js since stage 3 of the redesign, #67. Sent for approval, the expense shows in the
+  // list as waiting for Management and the form is free again; any other refusal is said out loud too.)
+  assert.match(read('js/admin-accounts.js'), /\$\('exp-msg'\)\.textContent = err\.message;\n[\s\S]*?if \(H\.sentForApproval\(err\)\) \{[\s\S]*?return;\n\s+\}\n\s+H\.toast\(err\.message, 'error'\);/);
+});
+
+// QA #12 (28 Nov): an embroidery job in Review showed no stitch preview, stitch facts or DST until approved.
+test('Review: an embroidery job shows its stitch facts, the stitch preview and the DST before the decision', () => {
+  const { POD } = page('en');
+  const ADMIN = read('js/admin.js');
+  const ctx = { POD, esc: POD.esc, t: POD.t, SEP: () => ' · ', listed: (x) => x, hasStr: () => false, threadName: (c) => c.name };
+  ctx.embFacts = grab(ADMIN, / {2}function embFacts\(item\) \{[\s\S]*?\n {2}\}\n/, 'embFacts', ctx);
+  const rvEmbroidery = grab(ADMIN, / {2}function rvEmbroidery\(item\) \{[\s\S]*?\n {2}\}\n/, 'rvEmbroidery', ctx);
+  const item = {
+    emb: { stitches: 251, colors: [{ name: 'White', hex: '#ffffff', stitches: 251 }], widthMm: 100, heightMm: 55, warnings: ['soft'] },
+    sides: [{ id: 'front', process: 'embroidery', printUrl: '/api/admin/files/d1/front' }],
+  };
+  const html = rvEmbroidery(item);
+  assert.match(html, /data-download="\/api\/admin\/files\/d1\/front\?format=stitches"/);
+  assert.match(html, /data-download="\/api\/admin\/files\/d1\/front\?format=dst"/);
+  assert.match(html, /251/);
+  assert.match(html, /⚠/, 'the "may lose detail" warning');
+  assert.strictEqual(rvEmbroidery({ sides: [] }), '', 'nothing for a printed job');
+  // It is drawn in the Review card, and an embroidery's artwork sits on the garment's colour.
+  assert.match(ADMIN, /<dl class="rv-facts">[^\n]+\n\s+\$\{rvEmbroidery\(item\)\}/);
+  assert.match(ADMIN, /rvArtwork\(s, item\.emb \|\| proof\.method === 'embroidery' \? color\.hex : ''\)/);
 });

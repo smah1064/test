@@ -36,7 +36,7 @@ function loadFx(setup = () => {}) {
   return window.POD_FX;
 }
 let fabricStub;
-const { bidiRuns, bidiOrder, styledBidiLine, bidiLineLayout } = loadFx((fabric) => {
+const { bidiRuns, bidiOrder, styledBidiLine, bidiLineLayout, lineRtl, otherWayLine } = loadFx((fabric) => {
   fabricStub = fabric;
   // Fabric's own test for "this letter is drawn in another style than the next one".
   fabric.util.hasStyleChanged = (a, b) => a.fill !== b.fill || a.fontWeight !== b.fontWeight;
@@ -257,4 +257,26 @@ test('emoji, ★, curly quotes, dashes and … are not Arabic letters: an Englis
   assert.ok(bidiRuns(Array.from('عيد سعيد'), false).some((r) => r.rtl));
   assert.ok(bidiRuns(Array.from('יִﬞ'), false).some((r) => r.rtl));
   assert.ok(bidiRuns(Array.from('ﻻ'), false).some((r) => r.rtl));
+});
+
+test('name lists: a row with no Arabic letters keeps the order it was typed in, in a right-to-left box (issue #23)', () => {
+  // The list's first row is Arabic, so the {Name} text box is right to left; each row is shown in it in turn.
+  const row = (value, extra = {}) => ({ direction: 'rtl', __mergeSrc: '{Name}', _textLines: [Array.from(value)], isEmptyStyles: () => true, ...extra });
+  for (const v of ['=1+1', '#5', '+1', '2+1', '-10%', '$100', '١+١', 'Sarah Johnson', "O'Neil, Omar", '<b>Bold</b>']) {
+    assert.strictEqual(lineRtl(row(v), 0), false, `${v}: left to right`);
+    assert.strictEqual(otherWayLine(row(v), row(v)._textLines[0], 0), true, `${v}: drawn in its own direction`);
+  }
+  // Arabic and mixed rows stay as they are.
+  for (const v of ['منى عبد الرحمن', 'يوسف Youssef ١٢٣', '#٥ أحمد']) {
+    assert.strictEqual(lineRtl(row(v), 0), true, v);
+    assert.strictEqual(otherWayLine(row(v), row(v)._textLines[0], 0), false, v);
+  }
+  // A template around the field: the line with Arabic letters reads right to left, the row under it as typed.
+  const two = row('', { _textLines: [Array.from('طاولة رقم'), Array.from('=1+1')] });
+  assert.deepStrictEqual([lineRtl(two, 0), lineRtl(two, 1)], [true, false]);
+  // A text the customer typed keeps a line of numbers in the box's direction, as the text box shows it.
+  assert.strictEqual(lineRtl({ direction: 'rtl', _textLines: [Array.from('2026 2027')] }, 0), true);
+  assert.strictEqual(lineRtl({ direction: 'rtl', _textLines: [Array.from('عيد ميلاد سعيد'), Array.from('2026!')] }, 1), true);
+  // A left-to-right box is not changed.
+  assert.strictEqual(lineRtl({ direction: 'ltr', __mergeSrc: '{Name}', _textLines: [Array.from('=1+1')] }, 0), false);
 });

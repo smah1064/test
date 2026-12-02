@@ -7,7 +7,7 @@
  *  - percent: a percentage off the items it applies to (optionally capped)
  *  - fixed:   an amount off those items (never more than they cost)
  *  - freeship: free shipping
- * Discounts are whole pounds (see discountOf), so cash on delivery never needs piastres.
+ * Discounts are whole pounds (see discountOf), so a transfer never needs piastres.
  * Conditions: active, start and end dates (Cairo days), minimum order (items
  * total), total number of uses, uses per customer (by mobile number), and
  * which products or categories it applies to (all when none chosen).
@@ -93,7 +93,8 @@ function cleanCoupon(body, { products, categories, saved = null }) {
 
 // An order used this coupon: matched by the coupon's id (so renaming a used
 // code keeps its count), or by code for orders saved before ids were kept.
-const usedOn = (o, coupon) => Boolean(o.coupon) && (o.coupon.id ? o.coupon.id === coupon.id : o.coupon.code === coupon.code);
+// A cancelled order gives its use back: it counts towards no limit and no "discount given" (owner's yes, 29 Nov: QA #50).
+const usedOn = (o, coupon) => Boolean(o.coupon) && !o.cancelled && (o.coupon.id ? o.coupon.id === coupon.id : o.coupon.code === coupon.code);
 const usesOf = (orders, coupon) => orders.filter((o) => usedOn(o, coupon)).length;
 const usesBy = (orders, coupon, phone) => orders.filter((o) => usedOn(o, coupon) && o.customer && o.customer.phone === phone).length;
 
@@ -102,9 +103,10 @@ const usesBy = (orders, coupon, phone) => orders.filter((o) => usedOn(o, coupon)
  * Returns { ok: true, discount, freeShipping, eligible, lines } or { ok: false, reason, params }.
  * A coupon that takes nothing off this cart is refused rather than applied (so an order never uses
  * it up for nothing): a discount that rounds to 0 pounds (1% of a 30 EGP cart), or free shipping
- * when `shipping` (the cart's shipping before any coupon, when the caller gives it) is already 0.
+ * when `shipping` (the cart's shipping before any coupon, when the caller gives it) is already 0. Nor one that
+ * makes the cart dearer: `shippingAfter(discount)` is the shipping once the discount is off.
  */
-function apply(coupon, { lines, orders = [], phone = null, shipping = null }) {
+function apply(coupon, { lines, orders = [], phone = null, shipping = null, shippingAfter = null }) {
   if (!coupon || !coupon.active) return { ok: false, reason: 'couponNotFound' };
   const day = today();
   if (coupon.startsOn && day < coupon.startsOn) return { ok: false, reason: 'couponNotYet', params: { date: coupon.startsOn } };
@@ -126,6 +128,15 @@ function apply(coupon, { lines, orders = [], phone = null, shipping = null }) {
   // Free shipping takes the shipping off, not the items (its discount is 0).
   if (!freeShipping && !(discount > 0)) return { ok: false, reason: 'couponNoDiscount' };
   if (freeShipping && typeof shipping === 'number' && !(shipping > 0)) return { ok: false, reason: 'couponShipFree' };
+  // Free delivery is judged after the discount (#82), so a small coupon can take the cart under the free-delivery
+  // amount and bring the delivery back: when that costs more than it takes off, the order would be DEARER with the
+  // coupon (6% off EGP 950 with free delivery from 900: 968 instead of 950. QA #87). Refused, with both totals.
+  if (!freeShipping && typeof shipping === 'number' && typeof shippingAfter === 'function') {
+    const after = shippingAfter(discount);
+    if (typeof after === 'number' && after - shipping > discount + 0.009) {
+      return { ok: false, reason: 'couponCostsMore', params: { was: round2(subtotal + shipping), now: round2(subtotal - discount + after) } };
+    }
+  }
   return { ok: true, discount, freeShipping, eligible, lines: lineIdx };
 }
 
@@ -153,13 +164,18 @@ function discountOf(coupon, eligible) {
  * where `typed` is the typed code's own result (null when none was typed).
  */
 function best(all, typedCoupon, typedCode, ctx) {
-  const value = (r) => r.discount + (r.freeShipping && typeof ctx.shipping === 'number' ? ctx.shipping : 0);
+  // What the customer saves in all: the discount, the delivery a free-delivery coupon waives, less the delivery a
+  // discount brings back when it takes the items under the free-delivery amount (ctx.shippingAfter(discount): free
+  // delivery is judged after the coupon, owner 29 Nov: #82).
+  const after = (r) => (typeof ctx.shippingAfter === 'function' ? ctx.shippingAfter(r.discount) : ctx.shipping);
+  const value = (r) => r.discount + (typeof ctx.shipping === 'number' ? (r.freeShipping ? ctx.shipping : ctx.shipping - after(r)) : 0);
   const typed = typedCode ? apply(typedCoupon, ctx) : null;
   let top = typed && typed.ok ? { coupon: typedCoupon, result: typed, auto: false } : null;
   for (const c of all || []) {
     if (!c || !c.auto || (typedCoupon && c.id === typedCoupon.id)) continue;
     const r = apply(c, ctx);
-    if (r.ok && (!top || value(r) > value(top.result) + 0.009)) top = { coupon: c, result: r, auto: true };
+    // (An automatic offer never makes the order cost more: one that only brings delivery back isn't applied.)
+    if (r.ok && value(r) > -0.009 && (!top || value(r) > value(top.result) + 0.009)) top = { coupon: c, result: r, auto: true };
   }
   return { best: top, typed, value: top ? value(top.result) : 0 };
 }

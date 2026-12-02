@@ -16,7 +16,7 @@ let dataDir;
 let token;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa60-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN], accountSignup: [OPEN], draftSave: [OPEN], reorder: [OPEN] }, cleanupEvery: 0, requireApproval: false, captcha: null });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN], accountSignup: [OPEN], draftSave: [OPEN], reorder: [OPEN] }, cleanupEvery: 0, requireApproval: false, captcha: null });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -41,15 +41,21 @@ async function mug(qty = 1) {
 }
 const CUSTOMER = { name: 'أحمد علي', phone: '01033332222', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' };
 
-test('a coupon never makes the order cost more (free shipping is judged before the discount)', async () => {
+// (Owner's decision, 29 Nov: #82. Free delivery is judged on the items AFTER the coupon: a discount that takes them
+// under the free-delivery amount brings delivery back. It used to be judged before the discount.)
+test('free delivery is judged after the coupon: a typed discount under the line brings delivery back, the order agrees', async () => {
   const d = await mug(6); // 6 mugs: at or over the free-shipping line
   const plain = await (await post('/api/cart/quote', { designIds: [d.id] })).json();
   assert.ok(plain.subtotal >= plain.freeShippingOver, `${plain.subtotal} ≥ ${plain.freeShippingOver}`);
   assert.strictEqual(plain.shipping, 0);
-  assert.strictEqual((await admin('/api/admin/coupons', { method: 'POST', body: JSON.stringify({ code: 'FIX50', type: 'fixed', value: 50, active: true }) })).status, 201);
+  // (EGP 200 off: more than the delivery it brings back. A coupon smaller than that delivery would make the order
+  // dearer and is refused: QA #87, test/free-delivery-after-coupon.test.js.)
+  assert.strictEqual((await admin('/api/admin/coupons', { method: 'POST', body: JSON.stringify({ code: 'FIX50', type: 'fixed', value: 200, active: true }) })).status, 201);
   const q = await (await post('/api/cart/quote', { designIds: [d.id], couponCode: 'FIX50' })).json();
-  assert.strictEqual(q.discount, 50);
-  assert.ok(q.total <= plain.total, `${q.total} ≤ ${plain.total}`);
+  assert.strictEqual(q.discount, 200);
+  const after = plain.subtotal - 200;
+  assert.strictEqual(q.baseShipping, after >= plain.freeShippingOver ? 0 : plain.shippingFlat, 'delivery judged on the items after the discount');
+  assert.strictEqual(q.total, after + q.baseShipping);
   const o = await post('/api/orders', { customer: CUSTOMER, designIds: [d.id], couponCode: 'FIX50', expectedTotal: q.total });
   assert.strictEqual(o.status, 201, await o.clone().text());
   assert.strictEqual((await o.json()).total, q.total);

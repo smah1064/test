@@ -24,7 +24,7 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <script>(function(){var l;try{l=localStorage.getItem('pod-lang')}catch(e){}l=l==='en'?'en':'ar';var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr'})()</script>
+  <script>(function(){var l;try{l=localStorage.getItem('pod-lang')||new URLSearchParams(location.search).get('lang')}catch(e){}l=l==='en'?'en':'ar';var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr'})()</script>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/quantities.css">
@@ -76,6 +76,9 @@
   <script src="/js/i18n-proof.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
+  <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
+  <script src="/js/i18n-marketing.js"></script>
+  <script src="/js/marketing-site.js"></script>
   <script src="/js/proof-ui.js"></script>
   <script src="/js/proof-page.js"></script>
 </body>

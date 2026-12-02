@@ -13,26 +13,34 @@
 window.AdminRoles = (() => {
   'use strict';
 
-  const ROLES = ['owner', 'finance', 'operations', 'catalogue'];
+  const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing'];
   const PERMS = [
     'orders.view', 'orders.amounts', 'orders.work', 'review.view', 'review.work', 'production', 'files',
     'houses.view', 'houses.edit', 'customers.view', 'customers.contact', 'rights', 'catalog.view', 'catalog.edit',
     'library.view', 'library.edit', 'uploads', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view',
     'coupons.edit', 'payments', 'prices.edit', 'staff', 'preview', 'settings', 'approvals', 'activity.all', 'backup',
+    // (The finance panel, owner's plan 29 Nov: suppliers and printing houses' accounts; the cash book.)
+    'payables', 'cash',
+    // (Part 3: materials and stock; counts and waste by Operations and Finance.)
+    'stock',
+    // («التسويق», Management's decision 4, 1 Dec 2026, #139.)
+    'marketing.view',
   ];
   /** What each role is for (the server's list decides; this is for the words on the Staff tab and old sessions). */
   const ROLE_PERMS = {
     owner: PERMS.slice(),
-    finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments'],
-    operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'rights'],
+    finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments', 'payables', 'cash', 'stock', 'customers.view'],
+    operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'rights', 'stock'],
     catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
+    marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],
   };
   /** A product manager's sign-in from before roles (the old server lets them use the catalogue routes only). */
   const LEGACY_PRODUCTS = ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'];
   /** The tabs, in their order on the page, and the permission each needs. */
   const TAB_PERM = {
-    queue: 'production', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
-    houses: 'houses.view', accounts: 'accounts.view', coupons: 'coupons.view', customers: 'customers.view',
+    // (Today: everyone's first screen in the new layout, QA #67; the server sends each part only to whom it is for.)
+    today: null, queue: 'production', housejobs: 'orders.view', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
+    houses: 'houses.view', accounts: 'accounts.view', parties: 'payables', cash: 'cash', materials: 'stock', coupons: 'coupons.view', customers: 'customers.view', problems: 'orders.view', stats: 'orders.view', marketing: 'marketing.view',
     products: 'catalog.view', preview: 'preview', rights: 'rights', staff: 'staff', approvals: null, activity: null, backup: 'backup',
   };
   const TABS = Object.keys(TAB_PERM);
@@ -81,17 +89,80 @@ window.AdminRoles = (() => {
   /** May this person see the tab? Staff, Approvals, Activity log and Backups need the server with roles. */
   function tabAllowed(acc, tab) {
     if (!acc || !(tab in TAB_PERM)) return false;
-    if (tab === 'approvals' || tab === 'activity') return acc.system;
-    if (tab === 'staff' || tab === 'backup') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
+    if (tab === 'approvals' || tab === 'activity' || tab === 'today') return acc.system;
+    if (tab === 'staff' || tab === 'backup' || tab === 'parties' || tab === 'cash' || tab === 'materials' || tab === 'problems' || tab === 'housejobs' || tab === 'stats' || tab === 'marketing') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
     return can(acc, TAB_PERM[tab]);
   }
   const tabsFor = (acc) => TABS.filter((tab) => tabAllowed(acc, tab));
-  /** Where each role starts: the print queue (owners, Operations), Accounts (Finance), Products (Catalogue). */
-  const LANDING = ['queue', 'accounts', 'products', ...TABS];
+  /** Where each role starts: Today (QA #67); before roles: the print queue (owners), Products (product managers). */
+  const LANDING = ['today', 'queue', 'accounts', 'products', ...TABS];
   /** The tab to show: the one wanted when allowed, else where this person starts. */
   const pickTab = (acc, wanted) => (tabAllowed(acc, wanted) ? wanted : LANDING.find((tab) => tabAllowed(acc, tab)) || null);
   /** The number on the Approvals tab: everyone's waiting changes for an owner, their own for the others. */
   const badgeCount = (acc) => (!acc || !acc.system ? 0 : acc.owner ? acc.pendingApprovals : acc.myPending);
+
+  // ---------- What each role sees and does (the cards and tick boxes of Team and roles) ----------
+  /**
+   * The lines a role's card may say, each next to the facts of the role list (src/roles.js) it rests on: `has`, the
+   * permissions the role holds; `lacks`, the ones it does not; `waits`, routes whose change by the team waits for
+   * Management; `mgmt`, routes only Management may call. The page checks has / lacks against the role's permissions
+   * and leaves a line out when they stop being true, so a card never promises what the roles no longer give; the
+   * routes are checked against the server's list in test/admin-roles-ui.test.js. The words: role.<role>.<part>.<key>.
+   */
+  const ROLE_LINES = {
+    owner: {
+      does: [{ key: 'approve', has: ['approvals', 'prices.edit', 'staff', 'settings'], mgmt: ['PUT /api/admin/pay-settings', 'POST /api/admin/wallets/:phone'] }],
+      never: [],
+    },
+    operations: {
+      does: [{ key: 'work', has: ['review.work', 'production', 'orders.work'], waits: ['POST /api/admin/orders/:orderId/cancel'] }],
+      never: [{ key: 'money', lacks: ['orders.amounts', 'accounts.view', 'prices.edit'] }],
+    },
+    finance: {
+      does: [
+        { key: 'transfers', has: ['payments'] },
+        {
+          key: 'wait',
+          has: ['payments', 'costs.edit', 'expenses.edit', 'coupons.edit'],
+          waits: ['PUT /api/admin/pricing/:productId', 'POST /api/admin/expenses', 'POST /api/admin/coupons', 'POST /api/admin/orders/:orderId/refunds', 'POST /api/admin/orders/:orderId/payments'],
+        },
+        { key: 'suppliers', has: ['payables', 'cash'], waits: ['POST /api/admin/bills', 'POST /api/admin/supplier-payments', 'POST /api/admin/cash/moves'], mgmt: ['PUT /api/admin/finance/settings'] },
+      ],
+      never: [{ key: 'prices', lacks: ['prices.edit', 'settings', 'orders.work', 'production'], mgmt: ['PUT /api/admin/pay-settings'] }],
+    },
+    catalogue: {
+      does: [{ key: 'edit', has: ['catalog.edit', 'library.edit'], waits: ['PUT /api/admin/catalog/:id', 'POST /api/admin/catalog', 'POST /api/admin/library', 'PATCH /api/admin/library/:id'] }],
+      never: [{ key: 'see', lacks: ['orders.view', 'customers.view', 'accounts.view'] }],
+    },
+    // («التسويق», Management's decision 4, 1 Dec 2026, #139: the picture «دور التسويق في الفريق».)
+    marketing: {
+      does: [{ key: 'see', has: ['marketing.view', 'coupons.view'], waits: ['POST /api/admin/coupons'], mgmt: ['PUT /api/admin/marketing/settings'] }],
+      never: [{ key: 'money', lacks: ['accounts.view', 'orders.amounts', 'costs.edit', 'expenses.edit', 'settings'] }],
+    },
+  };
+  /** The screens a list of permissions opens, in TABS order (Today, own requests and own activity are everyone's: left out). */
+  const screensOf = (perms) => TABS.filter((tab) => TAB_PERM[tab] && perms.has(TAB_PERM[tab]));
+  /**
+   * A role's card: { role, screens (tab ids), everyScreen, amounts (orders with their amounts), does, never (line
+   * keys) }. `list`: the role's permissions as the server sent them (GET /api/admin/staff → roles); without it, the
+   * page's own copy.
+   */
+  function roleCard(role, list) {
+    const perms = new Set(Array.isArray(list) ? list : ROLE_PERMS[role] || []);
+    const lines = ROLE_LINES[role] || { does: [], never: [] };
+    const holds = (l) => (l.has || []).every((p) => perms.has(p)) && (l.lacks || []).every((p) => !perms.has(p));
+    const screens = screensOf(perms);
+    return {
+      role,
+      screens,
+      everyScreen: screens.length === screensOf(new Set(PERMS)).length,
+      amounts: perms.has('orders.amounts'),
+      does: lines.does.filter(holds).map((l) => l.key),
+      never: lines.never.filter(holds).map((l) => l.key),
+    };
+  }
+  /** The roles that confirm customers' transfers: those holding `payments` ({ role: permissions } as the server sent them, or the page's copy). */
+  const payRoles = (byRole) => ROLES.filter((r) => ((byRole && byRole[r]) || ROLE_PERMS[r] || []).includes('payments'));
 
   // ---------- Amounts the server may leave out (Operations never gets prices, totals, costs or profit) ----------
   /** A money value that is really there (a number, or a number as text): never shown as "EGP NaN". */
@@ -115,7 +186,16 @@ window.AdminRoles = (() => {
   const pendingText = (approval) => t(approval && approval.already ? 'ap.already' : 'ap.sent', { summary: inLang(approval && approval.summary) || t('ap.aChange') });
   const said = new Map(); // message -> when it was said (a caller's red toast with the same words is left out)
   let hook = null;
-  /** Neutral toast (not red), shown a little longer than the usual one: the summary can be long. */
+  /** The dashboard's messages: one at a time (an older one, with its «تراجع», goes when a new one comes. #124). */
+  function clearToasts() {
+    const root = typeof document !== 'undefined' && document.getElementById('toast-root');
+    if (root) [...root.children].forEach((x) => x.remove());
+  }
+  /**
+   * "Sent to Management for approval: …", the same message on every screen (Products, Ready designs, …): the
+   * dashboard's dark message (not red), shown a little longer than the usual one (the summary can be long), with
+   * «طلباتي» opening My requests (when this person has that screen). #124.
+   */
   function neutralToast(message) {
     let root = document.getElementById('toast-root');
     if (!root) {
@@ -125,9 +205,19 @@ window.AdminRoles = (() => {
       root.setAttribute('aria-live', 'polite');
       document.body.appendChild(root);
     }
+    clearToasts();
     const el = document.createElement('div');
     el.className = 'toast toast-pending';
     el.textContent = message;
+    const tab = document.querySelector('[data-tab="approvals"]:not([hidden])');
+    if (tab && typeof el.append === 'function') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'toast-action';
+      b.textContent = t('ap.mine');
+      b.addEventListener('click', () => { el.remove(); tab.click(); });
+      el.append(' ', b);
+    }
     root.appendChild(el);
     setTimeout(() => el.remove(), 6000);
   }
@@ -170,9 +260,27 @@ window.AdminRoles = (() => {
   };
   if (window.POD && typeof window.POD.toast === 'function' && !window.POD.toast.rolesAware) {
     const base = window.POD.toast;
-    const toast = (message, type) => (type === 'error' && wasSaid(message) ? undefined : base(message, type));
+    // (Its button too, e.g. "Undo": it was dropped here, so the dashboard's undo never showed. QA #42.)
+    // (One message at a time: the one before goes, with its button. #124)
+    const toast = (message, type, action) => {
+      if (type === 'error' && wasSaid(message)) return undefined;
+      clearToasts();
+      return base(message, type, action);
+    };
     toast.rolesAware = true;
     window.POD.toast = toast;
+  }
+  // Another screen of the dashboard (admin.js's showTab sets #dash's data-screen): the messages of the one before go.
+  if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+    const watchScreen = () => {
+      const dash = document.getElementById('dash');
+      if (!dash) return;
+      // (only a different screen: the same one drawn again keeps its message)
+      new MutationObserver((recs) => { if (recs.some((r) => r.oldValue !== dash.dataset.screen)) clearToasts(); })
+        .observe(dash, { attributes: true, attributeFilter: ['data-screen'], attributeOldValue: true });
+    };
+    if (document.getElementById('dash')) watchScreen();
+    else document.addEventListener('DOMContentLoaded', watchScreen);
   }
 
   // ---------- Times and the activity log ----------
@@ -196,9 +304,11 @@ window.AdminRoles = (() => {
     }
   }
   /** What a logged request's HTTP status means: done, sent for approval, refused (4xx) or failed. */
-  function resultOf(status) {
+  function resultOf(status, entry) {
     const n = Number(status);
-    if (n === 202) return 'pending';
+    // (202 is "sent for approval" only when an approval was made: a backup Management started answers 202 "being made".
+    // QA #68.)
+    if (n === 202) return !entry || entry.approvalId ? 'pending' : 'ok';
     if (n >= 200 && n < 300) return 'ok';
     if (n >= 400 && n < 500) return 'refused';
     return 'failed';
@@ -225,7 +335,7 @@ window.AdminRoles = (() => {
         !e.who ? '' : e.who.id === 'owner' ? t('me.emergencyName') : [e.who.name, e.who.username && e.who.username !== e.who.name ? `(${e.who.username})` : ''].filter(Boolean).join(' '),
         (e.roles || []).map((r) => (role ? role(r) : r)).join(lang === 'ar' ? '، ' : ', '),
         inLang(e.summary, lang) || e.action || '',
-        result ? result(e.outcome === 'failed' ? 'failed' : resultOf(e.status)) : e.outcome === 'failed' ? 'failed' : resultOf(e.status),
+        result ? result(e.outcome === 'failed' ? 'failed' : resultOf(e.status, e)) : e.outcome === 'failed' ? 'failed' : resultOf(e.status, e),
         e.status == null ? '' : String(e.status),
         e.method || '',
         e.path || '',
@@ -239,6 +349,7 @@ window.AdminRoles = (() => {
   return {
     ROLES, PERMS, ROLE_PERMS, LEGACY_PRODUCTS, TAB_PERM, TABS,
     access, can, tabAllowed, tabsFor, pickTab, badgeCount,
+    ROLE_LINES, roleCard, payRoles,
     isAmount, anyAmount,
     isPending, isPendingError, pendingText, pendingError, settle, announce, onPending, wasSaid, inLang,
     cairoTime, cairoDay, resultOf, csvCell, toCsv, activityRows,

@@ -26,6 +26,7 @@
   <script>(function(){var l;try{l=localStorage.getItem('pod-lang')}catch(e){}l=l==='en'?'en':'ar';var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr'})()</script>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/gifts.css">
   <style>
     /* ---------- Invoice (screen) ---------- */
     .inv-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; padding: 24px 0 16px; }
@@ -51,6 +52,10 @@
     .inv-pay-status { display: inline-block; margin-top: 4px; padding: 1px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid currentColor; }
     .inv-pay-status.paid { color: var(--ok); }
     .inv-pay-status.pending { color: var(--warn); }
+    .inv-pay-status.cancelled { color: #b42318; }
+    /* A cancelled order's invoice (QA #45): the mark at the top. */
+    .inv-cancelled { margin: 0 0 16px; padding: 10px 14px; border: 2px solid #b42318; border-radius: 10px; color: #b42318; font-weight: 600; text-align: center; break-inside: avoid; }
+    .inv-cancelled strong { font-size: 18px; margin-inline-end: 8px; }
     .inv-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .inv-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
     .inv-table th { font-size: 12px; font-weight: 700; color: var(--ink-2); text-align: start; padding: 9px 10px; background: #f1f3f6; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -167,6 +172,7 @@
 
   <script src="/js/i18n.js"></script>
   <script src="/js/i18n-invoice.js"></script>
+  <script src="/js/i18n-gifts.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
   <script src="/js/invoice.js"></script>

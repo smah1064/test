@@ -11,7 +11,7 @@ const { createApp } = require('../src/app');
 
 test('an older 7.5 EGP coupon: pausing it and changing its note work; typing 7.5 again or for another is refused', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-c75-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const call = async (method, url, body, token) => {

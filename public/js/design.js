@@ -121,6 +121,7 @@
   }
   function choose(productId, colorId) {
     state.product = products.find((p) => p.id === productId) || products.find((p) => p.id === design.product) || products[0];
+    POD.setMade(POD.isMade(state.product)); // (made, not printed: the page's words say so. QA #4)
     // Sold-out colours and sizes are listed (crossed out) but never chosen.
     const pickable = state.product.colors.filter((c) => POD.colorOk(state.product, c));
     state.color = pickable.find((c) => c.id === colorId) || pickable.find((c) => c.id === design.color) || nearestOwn(state.product);
@@ -156,6 +157,135 @@
     : Array.isArray(o.objects) ? textsOf(o.objects)
       : o.kind === 'text' || /text/i.test(o.type || '') ? [String(o.text || '')] : []));
   const hasFields = textsOf([...(design.items || []), ...(design.objects || [])]).some((s) => /\{\s*[\p{L}\p{N}_][^{}\n]{0,39}\}/u.test(s));
+
+  // ---------- Layered wall art ----------
+  // A product with layers (public/js/layers.js): under the colour picker, ready colour schemes, one colour row for each
+  // layer the design uses, and the frame. The picks are the product's options (state.options): the link's, else the
+  // design's own starting colours, else each option's first choice. Nothing here runs for any other product.
+  const ML = window.POD_LAYERS;
+  const isLayered = (p) => Boolean(ML && p && p.laser && ML.layersOf(p));
+  const layered = () => isLayered(state.product);
+  const pickId = (v) => (v && typeof v === 'object' ? v.id : v);
+  /** The options' starting picks of a product (`fromLink`: the page's own link is read too). */
+  function startOptions(product, fromLink) {
+    const out = {};
+    for (const o of product.options || []) {
+      const ok = (id) => (id && o.choices.some((c) => c.id === id) ? id : null);
+      out[o.id] = (fromLink && ok(params.get(`opt-${o.id}`))) || ok(pickId(design.options && design.options[o.id])) || o.choices[0].id;
+    }
+    return out;
+  }
+  state.options = isLayered(state.product) ? startOptions(state.product, true) : null;
+  /** The layers the design puts something on (the back board always): known from its items, so the price is right at once. */
+  const usedLayers = () => ML.usedLayerIds(state.product, [...(design.items || []), ...(design.objects || [])]);
+  /** What the chosen options add to one piece of a size (as optionsPrice in src/products.js: a price is a number or { sizeId: n }). */
+  function optionsPrice(product, picks, sizeId) {
+    let sum = 0;
+    for (const opt of product.options || []) {
+      const choice = opt.choices.find((c) => c.id === picks[opt.id]);
+      if (!choice) continue;
+      sum += typeof choice.price === 'number' ? choice.price : (choice.price && choice.price[sizeId]) || 0;
+    }
+    return sum;
+  }
+  /** The picks that count: a layer this design leaves empty is not made, so its colour is neither sent nor paid for. */
+  function picksInUse() {
+    const used = new Set(usedLayers());
+    const out = {};
+    for (const o of state.product.options || []) if ((!o.layer || used.has(o.layer)) && state.options[o.id] != null) out[o.id] = state.options[o.id];
+    return out;
+  }
+  /** Extra layers and the chosen options, on top of the base price and the size (0 for any other product). */
+  const layeredExtra = () => (layered() ? ML.extraPrice(state.product, state.size.id, usedLayers()) + optionsPrice(state.product, picksInUse(), state.size.id) : 0);
+  const palettes = () => ((layered() && state.product.laser.palettes) || []).filter((p) => p && p.options);
+  const paletteOn = (p) => Object.entries(p.options).every(([k, v]) => state.options[k] === v);
+  const isPhone = () => {
+    try {
+      return window.matchMedia('(max-width: 700px)').matches;
+    } catch (e) {
+      return false;
+    }
+  };
+  /** One pick: false when it is no choice of that option, or already picked. */
+  function setOption(id, choice) {
+    const o = (state.product.options || []).find((x) => x.id === id);
+    if (!o || !o.choices.some((c) => c.id === choice) || state.options[id] === choice) return false;
+    state.options[id] = choice;
+    return true;
+  }
+  const layerParams = () => (layered() ? Object.entries(state.options).map(([k, v]) => `&opt-${k}=${encodeURIComponent(v)}`).join('') : '');
+  let layersKey = '';
+  /** The layer panel: schemes, a swatch line for each layer in use, and the other options (the frame) as chips. */
+  function renderLayers() {
+    const box = $('dp-layers');
+    box.hidden = !layered();
+    if (!layered()) {
+      box.innerHTML = '';
+      layersKey = '';
+      return;
+    }
+    // (Built again only for another product or language, so a swatch line keeps where it was scrolled to.)
+    const key = `${state.product.id}|${POD.lang}`;
+    if (key === layersKey && box.firstChild) {
+      markLayers();
+      return;
+    }
+    layersKey = key;
+    const used = new Set(usedLayers());
+    const rows = [`<p class="dp-layers-title">${esc(t('layers.title'))}</p>`];
+    const pal = palettes();
+    if (pal.length) {
+      rows.push(`<div class="dp-layer-row"><div class="dp-layer-label" id="dp-schemes-label">${esc(t('layers.schemes'))}</div><div class="dp-layer-chips" role="group" aria-labelledby="dp-schemes-label">`
+        + pal.map((p) => `<button type="button" class="chip" data-palette="${esc(p.id)}">${esc(tr(p.name))}</button>`).join('') + '</div></div>');
+    }
+    for (const o of state.product.options || []) {
+      if (o.layer && !used.has(o.layer)) continue; // a layer this design leaves empty: nothing to colour (and nothing to pay)
+      const label = o.layer ? t('layers.colour', { layer: tr(o.name) }) : tr(o.name);
+      const line = o.layer
+        ? o.choices.map((c) => `<button type="button" class="swatch${POD.luminance(c.hex) > 0.8 ? ' is-light' : ''}" data-opt="${esc(o.id)}" data-choice="${esc(c.id)}" data-look="${esc(c.look || '')}" aria-label="${esc(tr(c.name))}" title="${esc(tr(c.name))}" style="background-color:${esc(c.hex)}"></button>`).join('')
+        : o.choices.map((c) => `<button type="button" class="chip" data-opt="${esc(o.id)}" data-choice="${esc(c.id)}">${esc(tr(c.name))}</button>`).join('');
+      rows.push(`<div class="dp-layer-row"><div class="dp-layer-label" id="dp-opt-${esc(o.id)}">${esc(label)}: <span class="muted" data-opt-name="${esc(o.id)}"></span></div>`
+        + `<div class="${o.layer ? 'swatches ' : ''}dp-layer-${o.layer ? 'swatches' : 'chips'}" role="group" aria-labelledby="dp-opt-${esc(o.id)}">${line}</div></div>`);
+    }
+    box.innerHTML = rows.join('');
+    markLayers();
+  }
+  /** Which choices are picked now (class, aria-pressed and the name beside each label). */
+  function markLayers() {
+    const box = $('dp-layers');
+    box.querySelectorAll('[data-opt]').forEach((b) => {
+      const on = state.options[b.dataset.opt] === b.dataset.choice;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    const pal = palettes();
+    box.querySelectorAll('[data-palette]').forEach((b) => {
+      const on = paletteOn(pal.find((p) => p.id === b.dataset.palette));
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    box.querySelectorAll('[data-opt-name]').forEach((el) => {
+      const o = state.product.options.find((x) => x.id === el.dataset.optName);
+      const c = o && o.choices.find((x) => x.id === state.options[o.id]);
+      el.textContent = c ? tr(c.name) : '';
+    });
+  }
+  $('dp-layers').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !layered()) return;
+    let changed = false;
+    if (b.dataset.palette) {
+      const p = palettes().find((x) => x.id === b.dataset.palette);
+      for (const [k, v] of Object.entries(p ? p.options : {})) changed = setOption(k, v) || changed;
+    } else if (b.dataset.opt) {
+      changed = setOption(b.dataset.opt, b.dataset.choice);
+    }
+    if (!changed) return;
+    markLayers();
+    $('dp-price').textContent = money(state.product.basePrice + state.size.surcharge + layeredExtra());
+    syncUrl();
+    draw();
+  });
 
   // ---------- The customer's own name ----------
   // A design showing a sample name ("LAILA", "آدم", "The MAHMOUDS": the texts marked sampleName in the shop's
@@ -240,7 +370,9 @@
     const side = product.sides[0];
     drawnNames = namesKey();
     try {
-      const st = await POD_RENDER.stage(personal(), product, side, color, size.id);
+      const lay = layered();
+      const picks = lay ? { ...state.options } : null;
+      const st = await (lay ? POD_RENDER.stage(personal(), product, side, color, size.id, { options: picks }) : POD_RENDER.stage(personal(), product, side, color, size.id));
       const entry = {
         side,
         rects: st.R,
@@ -251,11 +383,13 @@
         base: POD.mockupUrl(side, color.hex),
         hex: color.hex,
         overlay: side.overlay ? POD.mockupUrl(side, color.hex, 'overlay') : null,
+        // Layered wall art: each layer alone (the previews stack them) and the colours picked.
+        ...(lay ? { layers: POD_RENDER.layerCrops(st, isPhone() ? 600 : 900), options: picks } : {}),
       };
       const cfg = window.POD_PREVIEW.photoFor(product, side.id);
       let cv;
       try {
-        cv = cfg ? await window.POD_PREVIEW.renderPhoto(product, entry, cfg, color.hex) : await window.POD_PREVIEW.renderRealistic(product, entry);
+        cv = cfg ? await window.POD_PREVIEW.renderPhoto(product, entry, cfg, color.hex) : await window.POD_PREVIEW.renderRealistic(product, entry, lay ? { colorId: color.id, sizeId: size.id, options: picks } : undefined);
       } catch (e) {
         cv = POD_RENDER.picture(st, 1.6);
       }
@@ -308,6 +442,16 @@
       ? `<button type="button" class="swatch sold-out" aria-disabled="true" data-sold="${esc(c.id)}" title="${esc(t('soldOutColor', { name: tr(c.name) }))}" aria-label="${esc(t('soldOutColor', { name: tr(c.name) }))}" style="background:${esc(c.hex)}"></button>`
       : `<button type="button" class="swatch ${c.id === color.id ? 'active' : ''}" data-color="${esc(c.id)}" title="${esc(tr(c.name))}" aria-label="${esc(tr(c.name))}" style="background:${esc(c.hex)}"></button>`)).join('');
     $('dp-color-name').textContent = tr(color.name);
+    // Layered wall art: the colour picker is the back board (the product's own word for it), the layers' colours below it.
+    const colorLabel = $('dp-color-label');
+    if (layered()) {
+      colorLabel.removeAttribute('data-i18n');
+      colorLabel.textContent = product.colorLabel ? tr(product.colorLabel) : t('design.color');
+    } else if (!colorLabel.hasAttribute('data-i18n')) {
+      colorLabel.setAttribute('data-i18n', 'design.color');
+      colorLabel.textContent = t('design.color');
+    }
+    renderLayers();
     // Sizes sold out (in every colour, or in the chosen one when stock is counted per colour and size): crossed out.
     // Clothes: no size marked until the customer picks one.
     const chosen = sizeChosen();
@@ -324,8 +468,11 @@
     const few = (chosen && POD.comboFew(product, color.id, size.id)) || product.fewLeft || 0;
     $('dp-few').hidden = !few;
     $('dp-few').textContent = few ? t('pp.fewLeft', { n: POD.num(few) }) : '';
-    $('dp-price').textContent = money(product.basePrice + size.surcharge);
+    $('dp-price').textContent = money(product.basePrice + size.surcharge + layeredExtra());
     $('dp-edit').href = editHref();
+    // "3D and more views" only where there is a 3D view: a lantern has none (`no3d`, as preview.js hides its 3D tab),
+    // and its picture here is already the real photo (QA #99, L-4b).
+    $('dp-preview').hidden = Boolean(product.model && product.model.no3d);
     // A design that is one picture (no words to change): "Make it yours in the editor".
     // (A picture whose words are live text counts: "Change the words".)
     const hasWords = (design.items || []).some((i) => i.kind === 'text' || (i.kind === 'image' && i.words && Array.isArray(i.words.texts) && i.words.texts.length)) || (design.objects || []).some((o) => /text/i.test(o.type || ''));
@@ -368,13 +515,14 @@
     return back ? t('dp.productPaused', { name, back }) : t('dp.productGone');
   }
   function syncUrl() {
-    history.replaceState(null, '', `/design?id=${encodeURIComponent(design.id)}&product=${state.product.id}&color=${state.color.id}${sizeParam()}`);
+    history.replaceState(null, '', `/design?id=${encodeURIComponent(design.id)}&product=${state.product.id}&color=${state.color.id}${sizeParam()}${layerParams()}`);
   }
 
   $('dp-products').addEventListener('click', (e) => {
     const b = e.target.closest('[data-product]');
     if (!b || b.dataset.product === state.product.id) return;
     choose(b.dataset.product, state.color.id);
+    state.options = layered() ? startOptions(state.product, false) : null;
     // The size the customer picked stays picked on another product that has it (left in this colour).
     const again = pickedSize && state.product.sizes.find((s) => s.id === pickedSize && POD.sizeOk(state.product, state.color.id, s));
     if (again) state.size = again;
@@ -435,7 +583,7 @@
     if (!current) return;
     // The previews need every side of the product; the others are blank.
     const sides = state.product.sides.map((sd) => (sd.id === current.entry.side.id ? current.entry : POD_RENDER.emptyEntry(state.product, sd, state.color)));
-    window.POD_PREVIEW.open({ product: state.product, color: state.color, sides, startSide: current.entry.side.id, viewScale: POD.sizeView(state.product, state.size.id) });
+    window.POD_PREVIEW.open({ product: state.product, color: state.color, sides, startSide: current.entry.side.id, viewScale: POD.sizeView(state.product, state.size.id), ...(layered() ? { options: { ...state.options }, sizeId: state.size.id } : {}) });
   });
 
   const busy = (on, text) => {
@@ -549,7 +697,7 @@
     busy(true, t('busy.preparing'));
     try {
       await POD_RENDER.addToCart({
-        design: personal(), product: state.product, color: state.color, size: state.size,
+        design: personal(), product: state.product, color: state.color, size: state.size, options: layered() ? picksInUse() : undefined,
         onProgress: (step) => busy(true, t(step === 'upload' ? 'busy.saving' : step === 'finish' ? 'busy.finishing' : 'busy.preparing')),
       });
       location.href = '/cart?added=1';
@@ -567,6 +715,7 @@
     setTimeout(() => location.reload(), 2500);
   }
 
+  window.__design = { state, get current() { return current; } }; // (for the browser tests, as window.__editor)
   renderOptions();
   renderNames();
   draw();

@@ -24,7 +24,7 @@ let dataDir;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-sec-test-'));
   const open = [{ max: 1e6, ms: 1000 }];
-  const app = createApp({
+  const app = createApp({ ordersArrivePaid: true,
     dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false,
     limits: { importLink: open, importImage: open, mergeParse: open, accountSignup: open, accountLogin: open, accountForgot: open },
   });
@@ -337,7 +337,7 @@ test('"Save your orders": a cookie written from the order link alone makes no ac
 
 test('while private, an invited visitor\'s answers are never public (a shared cache would hand them to strangers)', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-sec-preview-'));
-  const app = createApp({ dataDir: dir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false, previewStart: true });
+  const app = createApp({ ordersArrivePaid: true, dataDir: dir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false, previewStart: true });
   const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const b = `http://127.0.0.1:${srv.address().port}`;
   try {

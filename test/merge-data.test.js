@@ -206,6 +206,71 @@ test('xlsx: no workbook falls back to sheet1, prefixed tags, numbers', () => {
   assert.deepStrictEqual(t.rows, [['1', 'FALSE'], ['201001234567', '0.025']]);
 });
 
+/** A workbook whose cells use number formats (styles.xml), as Excel saves dates, times, % and phones. */
+function styledXlsx(rows, { date1904 = false } = {}) {
+  const fmts = [[164, 'yyyy\\-mm\\-dd;@'], [165, '00000000000'], [166, '[$-ar-EG]d mmmm yyyy'], [167, '0.0%'], [168, '&quot;Tel: &quot;0000 000 0000']];
+  // style index -> numFmtId: 0 General, 1 date (14), 2 yyyy-mm-dd, 3 time (20), 4 % (9), 5 phone, 6 date+time (22),
+  // 7 Arabic month name, 8 0.0%, 9 h:mm AM/PM (18), 10 [h]:mm:ss (46), 11 phone with text and spaces
+  const xfs = [0, 14, 164, 20, 9, 165, 22, 166, 167, 18, 46, 168];
+  const files = {
+    'xl/workbook.xml': `${XML}<workbook ${NS}><workbookPr${date1904 ? ' date1904="1"' : ''} defaultThemeVersion="166925"/><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+      + '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="theme/../myStyles.xml"/>'
+      + '</Relationships>',
+    'xl/myStyles.xml': `${XML}<styleSheet ${NS}><numFmts count="${fmts.length}">`
+      + fmts.map(([id, code]) => `<numFmt numFmtId="${id}" formatCode="${code}"/>`).join('')
+      + '</numFmts><cellStyleXfs count="1"><xf numFmtId="14" fontId="0"/></cellStyleXfs>'
+      + `<cellXfs count="${xfs.length}">${xfs.map((id, i) => (i % 2 ? `<xf numFmtId="${id}" applyNumberFormat="1"><alignment horizontal="center"/></xf>` : `<xf numFmtId="${id}" fontId="0"/>`)).join('')}</cellXfs>`
+      + '</styleSheet>',
+    'xl/worksheets/sheet1.xml': `${XML}<worksheet ${NS}><sheetData>`
+      + rows.map((r, ri) => `<row r="${ri + 1}">${r.map(([v, st], ci) => {
+        const ref = String.fromCharCode(65 + ci) + (ri + 1);
+        return typeof v === 'string' ? `<c r="${ref}" t="inlineStr"${st == null ? '' : ` s="${st}"`}><is><t>${v}</t></is></c>` : `<c r="${ref}"${st == null ? '' : ` s="${st}"`}><v>${v}</v></c>`;
+      }).join('')}</row>`).join('')
+      + '</sheetData></worksheet>',
+  };
+  return zipDeflate(Object.entries(files).map(([name, data]) => ({ name, data: Buffer.from(data) })));
+}
+
+test('xlsx: cells show what Excel shows (dates, times, percentages, phones) (#113)', () => {
+  const head = ['Name', 'Date', 'ISO', 'Time', 'Pct', 'Phone', 'Plain', 'When', 'Arabic', 'Pct1', 'Clock', 'Hours', 'Tel'].map((h) => [h]);
+  const t = parseTable(styledXlsx([
+    head,
+    [['أحمد علي'], [46357, 1], [46357, 2], [0.5, 3], [0.15, 4], [1012345678, 5], [42], [46357.75, 6], [46357, 7], [0.1234, 8], [0.75, 9], [1.5, 10], [1012345678, 11]],
+    [['Mona', 1], [60, 1], [61, 2], [0.0416666666666667, 3], [1.5, 4], [201001234567, 5], [3.5, 0], [46357.999999, 6], [46023, 7], [-0.05, 8], [0, 9], [0.5, 10], [5, 11]],
+  ]));
+  assert.deepStrictEqual(t.columns, ['Name', 'Date', 'ISO', 'Time', 'Pct', 'Phone', 'Plain', 'When', 'Arabic', 'Pct1', 'Clock', 'Hours', 'Tel']);
+  assert.deepStrictEqual(t.rows, [
+    ['أحمد علي', '1/12/2026', '2026-12-01', '12:00', '15%', '01012345678', '42', '1/12/2026 18:00', '1 ديسمبر 2026', '12.3%', '6:00 PM', '36:00:00', 'Tel: 0101 234 5678'],
+    // text keeps its text whatever the style; 60 is Excel's 29 Feb 1900; 23:59:59.9 rounds to the next day;
+    // more digits than the phone format has places are all kept
+    ['Mona', '29/2/1900', '1900-03-01', '1:00', '150%', '201001234567', '3.5', '2/12/2026 0:00', '1 يناير 2026', '-5.0%', '12:00 AM', '12:00:00', 'Tel: 0000 000 0005'],
+  ]);
+});
+
+test('xlsx: a 1904 workbook (old Mac Excel) counts days from 1 Jan 1904 (#113)', () => {
+  const rows = [[['Date'], ['Time']], [[44895, 1], [44895.5, 6]]];
+  assert.deepStrictEqual(parseTable(styledXlsx(rows, { date1904: true })).rows, [['1/12/2026', '1/12/2026 12:00']]);
+  assert.deepStrictEqual(parseTable(styledXlsx(rows)).rows, [['30/11/2022', '30/11/2022 12:00']]);
+  // Rows past maxRows are only counted (their formats aren't worked out).
+  const more = parseTable(styledXlsx([...rows, [[44896, 1], [1]]]), { maxRows: 1 });
+  assert.deepStrictEqual([more.rows, more.total, more.truncated], [[['30/11/2022', '30/11/2022 12:00']], 2, true]);
+});
+
+test('xlsx: no styles.xml, unknown style index or odd codes leave numbers as they are (#113)', () => {
+  const sheet = `${XML}<worksheet ${NS}><sheetData><row><c t="inlineStr"><is><t>n</t></is></c></row>`
+    + '<row><c s="1"><v>46357</v></c></row><row><c s="99"><v>46357</v></c></row><row><c s="2"><v>0.5</v></c></row><row><c s="3"><v>1012345678</v></c></row></sheetData></worksheet>';
+  assert.deepStrictEqual(parseTable(zipDeflate([{ name: 'xl/worksheets/sheet1.xml', data: Buffer.from(sheet) }])).rows, [['46357'], ['46357'], ['0.5'], ['1012345678']]);
+  // General, #,##0.00, text (@), a value condition and a broken quote stay as now; the 1904 flag is off without workbook.xml.
+  const styles = `${XML}<styleSheet ${NS}><numFmts><numFmt numFmtId="170" formatCode="[&lt;=9999999]###-####;(###) ###-####"/><numFmt numFmtId="171" formatCode="&quot;unclosed"/></numFmts>`
+    + '<cellXfs><xf numFmtId="0"/><xf numFmtId="4"/><xf numFmtId="49"/><xf numFmtId="170"/><xf numFmtId="171"/></cellXfs></styleSheet>';
+  const sheet2 = `${XML}<worksheet ${NS}><sheetData><row><c t="inlineStr"><is><t>n</t></is></c></row>`
+    + '<row><c><v>46357</v></c></row><row><c s="1"><v>1234.5</v></c></row><row><c s="2"><v>7</v></c></row><row><c s="3"><v>5551234</v></c></row><row><c s="4"><v>8</v></c></row></sheetData></worksheet>';
+  const t = parseTable(zipDeflate([{ name: 'xl/worksheets/sheet1.xml', data: Buffer.from(sheet2) }, { name: 'xl/styles.xml', data: Buffer.from(styles) }]));
+  assert.deepStrictEqual(t.rows, [['46357'], ['1234.5'], ['7'], ['5551234'], ['8']]);
+});
+
 test('xlsx: zip bomb is refused', () => {
   const bomb = zipDeflate([{ name: 'xl/worksheets/sheet1.xml', data: Buffer.alloc(25 * 1024 * 1024, 0x20) }]);
   assert.ok(bomb.length < 100000);

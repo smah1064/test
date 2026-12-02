@@ -25,18 +25,33 @@ const OPEN_LIMITS = Object.fromEntries(
   ['designs', 'designsAll', 'orders', 'shares', 'artwork', 'draftSave'].map((k) => [k, [{ max: 1e6, ms: 1000 }]]),
 );
 
-/** `options`: more createApp options (e.g. { prepayOnly: true }: the shop as it will talk about paying from launch). */
+/**
+ * `options`: more createApp options. (Tests: an order placed through the server without a way to pay arrives paid in
+ * advance and confirmed; one placed at checkout names its way and waits for the money, as on the real site.)
+ */
 async function startServer(options = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-e2e-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options });
+  const shop = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: OPEN_LIMITS, cleanupEvery: 0, ...options });
+  // («التسويق», stage 1: until src/app.js mounts src/marketing-routes.js itself (the [MERGE] issue's list), its routes are
+  // put in front of the shop here, so the site's counter has its server. Once app.locals.marketing exists, nothing is added.)
+  const mk = shop.locals.marketing ? null : require('../marketing-server').wrap(shop, dataDir);
+  const app = mk ? mk.app : shop;
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
   const base = `http://127.0.0.1:${server.address().port}`;
+  // Paying in advance (the only way) needs where to pay (the owner's details, QA #24 / #30): a test shop gets some,
+  // unless the test is about a shop without them (noPayDetails).
+  if (!options.noPayDetails) {
+    const login = await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: options.adminPassword || 'secret' }) });
+    const { token } = await login.json();
+    await fetch(`${base}/api/admin/pay-settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wallet: '01012345678', instapay: 'shop@instapay', holdHours: 48 }) });
+  }
   return {
     base,
     dataDir,
     async close() {
+      if (mk) mk.marketing.close();
       if (server.closeAllConnections) server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
       fs.rmSync(dataDir, { recursive: true, force: true });
@@ -47,6 +62,23 @@ async function startServer(options = {}) {
 /** A fresh browser context (own localStorage / IndexedDB, so no drafts leak between tests), English UI. */
 async function newContext(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1 });
+  // The editor's print check before adding to the cart is the shop's own sheet (QA #25, once the browser's confirm box,
+  // which the tests accepted): answered "Add anyway" as the box was, its points kept in window.__checkAsked. A test
+  // that answers it itself sets window.__keepCheckAsk.
+  await ctx.addInitScript(() => {
+    // (Kept in sessionStorage: the cart page, opened next, reads what the editor asked.)
+    try { window.__checkAsked = JSON.parse(sessionStorage.getItem('__checkAsked') || '[]'); } catch (e) { window.__checkAsked = []; }
+    document.addEventListener('DOMContentLoaded', () => {
+      const box = document.getElementById('check-ask');
+      if (!box) return;
+      new MutationObserver(() => {
+        if (box.hidden || window.__keepCheckAsk) return;
+        window.__checkAsked.push(box.innerText);
+        try { sessionStorage.setItem('__checkAsked', JSON.stringify(window.__checkAsked)); } catch (e) { /* none */ }
+        document.getElementById('check-ask-add').click();
+      }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  });
   await ctx.addInitScript(() => {
     try {
       localStorage.setItem('pod-lang', 'en');
@@ -266,3 +298,49 @@ async function openQtyTable(page) {
   await page.waitForSelector('#qty-field .qty-in', { timeout: 15000 });
 }
 module.exports.openQtyTable = openQtyTable;
+
+/**
+ * Open one of the dashboard's screens (its new layout, QA #67): the side menu's link on a computer (≥ 1000 px), else
+ * the phone's bottom bar, else «المزيد» / More and the sheet's link. Waits until the screen (#tab-<tab>) shows.
+ */
+async function goTab(page, tab) {
+  // (Signed in: the side menu or the phone bar is drawn.)
+  await page.waitForSelector('#na-nav .na-link:visible, #na-bottom [data-more]:visible', { timeout: 15000 });
+  const side = page.locator(`#na-nav [data-tab="${tab}"]`);
+  const bar = page.locator(`#na-bottom [data-go="${tab}"]`);
+  if (await side.isVisible()) await side.click();
+  else if (await bar.isVisible()) await bar.click();
+  else {
+    await page.click('#na-bottom [data-more]');
+    await page.click(`#na-sheet [data-go="${tab}"]`);
+  }
+  await page.waitForSelector(`#tab-${tab}`, { state: 'visible', timeout: 15000 });
+}
+module.exports.goTab = goTab;
+
+/**
+ * Switch the signed-in dashboard's language: the top bar's button on a computer, else More → the language line in
+ * the sheet (on a phone the top bar keeps only the search box). The site's header (and its button) is hidden then.
+ */
+async function switchLang(page) {
+  await page.waitForSelector('.na-top [data-lang-toggle]:visible, #na-bottom [data-more]:visible', { timeout: 15000 });
+  const top = page.locator('.na-top [data-lang-toggle]');
+  if (await top.isVisible()) await top.click();
+  else {
+    await page.click('#na-bottom [data-more]');
+    await page.click('#na-sheet [data-sheet="lang"]');
+  }
+}
+module.exports.switchLang = switchLang;
+
+/**
+ * The send form (#143): pick a printer or workshop from the comparison (none is picked by itself). `houseId` the one
+ * to pick; without it, the first card. Waits until it is ticked.
+ */
+async function pickHouse(page, key, houseId) {
+  const card = houseId ? `#na-panel [data-send-panel="${key}"] [data-send-card="${houseId}"]` : `#na-panel [data-send-panel="${key}"] [data-send-card]`;
+  await page.waitForSelector(card);
+  await page.locator(card).first().click();
+  await page.waitForFunction(([k, h]) => { const r = document.querySelector(`#na-panel [data-send-house="${k}"]:checked`); return r && (!h || r.value === h); }, [key, houseId || '']);
+}
+module.exports.pickHouse = pickHouse;

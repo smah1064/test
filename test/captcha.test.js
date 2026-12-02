@@ -26,7 +26,7 @@ let dataDir;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-captcha-'));
   const limits = Object.fromEntries(['designs', 'orders', 'accountSignup', 'accountLogin', 'accountLoginId', 'accountForgot', 'accountForgotId'].map((k) => [k, [OPEN]]));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits, cleanupEvery: 0, requireApproval: false, captcha: CFG, captchaFetch: fakeCloudflare });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits, cleanupEvery: 0, requireApproval: false, captcha: CFG, captchaFetch: fakeCloudflare });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -57,7 +57,11 @@ test('verify: missing, good, refused, Cloudflare down, wrong secret', async () =
 test('the pages get the site key (never the secret) and may load Cloudflare on the forms', async () => {
   const r = await fetch(base + '/api/captcha');
   assert.deepStrictEqual(await r.json(), { siteKey: CFG.siteKey });
-  for (const page of ['/cart', '/account']) {
+  // Every page with a CAPTCHA box (a guest's sign-in, order, share link or live view) may load it.
+  const withBox = fs.readdirSync(path.join(__dirname, '..', 'public')).filter((f) => f.endsWith('.html'))
+    .filter((f) => /id="(cap-[a-z-]+|link-cap)"/.test(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'))).map((f) => `/${f.replace(/\.html$/, '')}`);
+  assert.deepStrictEqual(withBox.sort(), ['/account', '/cart', '/editor']);
+  for (const page of withBox) {
     const csp = (await fetch(base + page)).headers.get('content-security-policy');
     assert.match(csp, /script-src [^;]*https:\/\/challenges\.cloudflare\.com/, page);
     assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com/, page);

@@ -12,7 +12,7 @@
  * admin-products.js uses:
  *   AdminPhotoProduct.open({ api, can, product?, uniqueId, templateOf, onSaved(P, created) })
  *   AdminPhotoProduct.sectionHtml(P, { editing, owner })   the Measurements section's body
- *   AdminPhotoProduct.check(api, P) -> Promise<P>           the owner's "Dimensions checked"
+ *   AdminPhotoProduct.check(api, P, { ask }) -> Promise<P>  the owner's "Dimensions checked" (asked in the page with ask())
  *   AdminPhotoProduct.isDrinkware(P), AdminPhotoProduct.needsCheck(P)
  * Slice 2 ("From photos (cups, tumblers)"), further down:
  *   AdminPhotoProduct.openShoot({ api, can, sid?, uniqueId, onCreated(P) })   the photo wizard (new, or carry on)
@@ -428,7 +428,7 @@
   // ---------- The product's Measurements section ----------
   const isDrinkware = (P) => Boolean(P && P.drinkware);
   const needsCheck = (P) => isDrinkware(P) && !P.drinkware.checkedAt;
-  const whenText = (iso) => (iso ? new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  const whenText = (iso) => (iso ? new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }) : '');
   const whoText = (w) => (w === 'owner' ? t('pm.who.owner') : w || '—');
 
   /** The section's body: the values, small drawings, the check, and the workshop files. */
@@ -480,9 +480,12 @@
    * The owner's "Dimensions checked". A product made from photos: the overlay check (the drawing over its photo);
    * else asks first. Resolves with the product, or null when not confirmed.
    */
-  async function check(api, P) {
+  async function check(api, P, { ask = null } = {}) {
     if (isPhotoProduct(P)) return overlayCheck(api, P);
-    if (!confirm(t('dw.checkConfirm'))) return null;
+    // Asked in the page (the Products screen's own question; the shop's shared one without it), never the browser's box.
+    const q = { title: t('dw.checkAsk.title'), text: t('dw.checkAsk.text'), ok: t('dw.check') };
+    const ok = ask ? await ask(q) : await POD.ask({ title: q.title, text: q.text, yes: q.ok, no: t('pm.cancel') });
+    if (!ok) return null;
     const r = await api(`/api/admin/catalog/${enc(P.id)}/drinkware/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     return (r && r.product) || r;
   }

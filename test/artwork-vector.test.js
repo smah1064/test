@@ -20,7 +20,7 @@ let base;
 let dataDir;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-vector-'));
-  const app = createApp({ dataDir, adminPassword: 'pw', cleanupEvery: 0, requireApproval: false, limits: { artwork: [{ max: 1e6, ms: 1000 }] } });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'pw', cleanupEvery: 0, requireApproval: false, limits: { artwork: [{ max: 1e6, ms: 1000 }] } });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });

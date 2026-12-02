@@ -17,7 +17,10 @@
   // The order page: with its key when this device has it (the customer's own orders); else their email's link or account opens it.
   const orderHref = (id) => POD.orderPath('order', id, POD.orderKey(id, linkKey));
   const orderLink = (d) => (d && d.order && d.order.id ? `<a class="btn btn-primary" href="${esc(orderHref(d.order.id))}">${esc(t('proofPage.toOrder'))}</a>` : '');
-  const statusText = (s) => { const k = 'item.' + s; return t(k) === k ? s : t(k); };
+  // (An engraved, cut or CNC piece is made, not printed: «بيتعمل دلوقتي». QA #4.)
+  const statusText = (s, made) => { const k = 'item.' + s; return t(k) === k ? s : POD.tMade(k, null, made || ''); };
+  // (The page's own words too, for the proof it shows: «موافق، نفّذوه», not «اطبعوه», under an engraved lantern. QA #99, L-4a.)
+  const tm = (key, params) => POD.tMade(key, params, (st.data && st.data.proof) || '');
 
   function goneHtml(text) {
     return `
@@ -67,7 +70,7 @@
       <label class="approve-check" for="ok"><input type="checkbox" id="ok"${st.ok ? ' checked' : ''} aria-describedby="form-err"><span>${esc(t('proof.ok'))}</span></label>
       <p class="form-err" id="form-err" role="alert">${esc(st.formError)}</p>
       <div class="decide-actions">
-        <button class="btn btn-ok btn-lg" type="button" data-act="approve"${st.sending ? ' disabled' : ''}>${esc(t(st.sending ? 'proofPage.sending' : 'proofPage.approve'))}</button>
+        <button class="btn btn-ok btn-lg" type="button" data-act="approve"${st.sending ? ' disabled' : ''}>${esc(tm(st.sending ? 'proofPage.sending' : 'proofPage.approve'))}</button>
         <button class="btn btn-lg" type="button" data-act="reject"${st.sending ? ' disabled' : ''}>${esc(t('proofPage.reject'))}</button>
       </div>`;
   }
@@ -92,14 +95,14 @@
       <div class="page-head">
         <h1>${esc(t('proofPage.title'))}</h1>
         <p><strong>${esc(t('proofPage.for', { n: POD.orderNo(d.order.number), pos: POD.num(d.item.position || 1), product: tr(d.item.productName || (d.proof.product && d.proof.product.name)) }))}</strong></p>
-        <p class="muted">${esc(t('proofPage.intro'))}</p>
+        <p class="muted">${esc(tm('proofPage.intro'))}</p>
       </div>`;
     if (st.view === 'done') {
       const approved = st.result === 'approve';
       content.innerHTML = `${head}
         <div class="card proof-done ${approved ? 'approved' : 'rejected'}" role="status" tabindex="-1" id="done">
           ${icon(approved ? '<circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/>' : '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>')}
-          <h2 style="font-size:20px">${esc(t(approved ? 'proofPage.doneApprove' : st.editable ? 'proofPage.doneRejectEdit' : 'proofPage.doneReject'))}</h2>
+          <h2 style="font-size:20px">${esc(tm(approved ? 'proofPage.doneApprove' : st.editable ? 'proofPage.doneRejectEdit' : 'proofPage.doneReject'))}</h2>
           ${!approved && st.editable && st.reviseLink ? `<a class="btn btn-primary" href="${esc(st.reviseLink)}">${esc(t('item.editResend'))}</a>` : !approved && st.editable ? `<a class="btn btn-primary" href="${esc(orderHref(d.order.id))}">${esc(t('proofPage.toOrderEdit'))}</a>` : orderLink(d)}
         </div>`;
       document.getElementById('done').focus();
@@ -121,8 +124,8 @@
       </section>
       <section class="card proof-card" style="margin-top:16px" aria-labelledby="decide-h">
         <h2 id="decide-h" style="font-size:18px;margin:0">${esc(t('proofPage.decide'))}</h2>
-        ${PODProof.screenNote({ printColours: !(d.proof && d.proof.pages) })}
-        ${waiting && d.team ? `<p class="notice" role="status">${esc(t('proofPage.team'))}</p>` : waiting ? decideHtml() : `<p class="notice" role="status">${esc(t('proofPage.notWaiting', { status: statusText(d.status) }))}</p><div>${editAgain(d) || orderLink(d)}</div>`}
+        ${PODProof.screenNote({ printColours: !(d.proof && d.proof.pages), made: POD.isMade(d.proof) })}
+        ${waiting && d.team ? `<p class="notice" role="status">${esc(t('proofPage.team'))}</p>` : waiting ? decideHtml() : `<p class="notice" role="status">${esc(t('proofPage.notWaiting', { status: statusText(d.status, d.proof) }))}</p><div>${editAgain(d) || orderLink(d)}</div>`}
       </section>`;
     if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
   }

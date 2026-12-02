@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 test('Backups tab: an owner makes one and downloads it; the team doesn\'t see the tab', { timeout: 90000 }, async () => {
   const { chromium } = loadPlaywright();
@@ -28,20 +28,22 @@ test('Backups tab: an owner makes one and downloads it; the team doesn\'t see th
     await page.fill('#password', 'secret');
     await page.press('#password', 'Enter');
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="backup"]');
+    await goTab(page, 'backup');
     await page.waitForSelector('#tab-backup [data-bk-make]');
     assert.match(await page.textContent('#tab-backup'), /نسخة احتياطية/);
-    // The top card has room inside, like the other dashboard cards: its title and button keep clear of its border.
+    // The amber line about customers' details has room inside, like the other dashboard notes: its words keep clear
+    // of its border; the main button stands inside the screen.
     const gaps = await page.evaluate(() => {
-      const card = document.querySelector('.bk-head').getBoundingClientRect();
-      const h = document.querySelector('.bk-head h2').getBoundingClientRect();
+      const note = document.querySelector('#tab-backup .na-note.warn').getBoundingClientRect();
+      const words = document.querySelector('#tab-backup .na-note.warn span').getBoundingClientRect();
+      const tab = document.getElementById('tab-backup').getBoundingClientRect();
       const b = document.querySelector('[data-bk-make]').getBoundingClientRect();
-      return { top: h.top - card.top, right: card.right - h.right, bottom: card.bottom - b.bottom, btnRight: card.right - b.right };
+      return { top: words.top - note.top, right: note.right - words.right, bottom: note.bottom - words.bottom, btnLeft: b.left - tab.left, btnRight: tab.right - b.right };
     });
-    for (const [k, v] of Object.entries(gaps)) assert.ok(v >= 12, `${k}: ${v}px from the card's border`);
+    for (const [k, v] of Object.entries(gaps)) assert.ok(v >= (k.startsWith('btn') ? 0 : 8), `${k}: ${v}px`);
     await page.click('[data-bk-make]');
-    await page.waitForSelector('#tab-backup .bk-row [data-bk-get]', { timeout: 30000 });
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#tab-backup .bk-row [data-bk-get]')]);
+    await page.waitForSelector('#tab-backup .abk-row [data-bk-get]', { timeout: 30000 });
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#tab-backup .abk-row [data-bk-get]')]);
     assert.match(dl.suggestedFilename(), /^ebda3-backup-\d{8}-\d{4}\.tar\.gz$/);
     const file = await dl.path();
     const head = fs.readFileSync(file).subarray(0, 2);
@@ -57,7 +59,9 @@ test('Backups tab: an owner makes one and downloads it; the team doesn\'t see th
     await p2.fill('#password', 'operations-backup-pass');
     await p2.press('#password', 'Enter');
     await p2.waitForSelector('#dash:not([hidden])');
-    assert.strictEqual(await p2.isVisible('[data-tab="backup"]'), false);
+    // (The side menu: no Backups link for the team.)
+    await p2.waitForSelector('#na-nav [data-tab="queue"]:visible');
+    assert.strictEqual(await p2.isVisible('#na-nav [data-tab="backup"]'), false);
     await ctx2.close();
   } finally {
     await browser.close();

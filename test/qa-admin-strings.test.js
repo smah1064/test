@@ -18,7 +18,8 @@ function normFrom(file, name) {
 }
 
 test('the home and Ready-designs searches turn Arabic-Indic and Persian digits into 0-9 (as /designs)', () => {
-  for (const [file, name] of [['index.html', 'norm'], ['js/admin.js', 'libNorm'], ['js/designs.js', 'norm']]) {
+  // (Ready designs: js/admin-library.js since stage 4 of the redesign, #67.)
+  for (const [file, name] of [['index.html', 'norm'], ['js/admin-library.js', 'libNorm'], ['js/designs.js', 'norm']]) {
     const norm = normFrom(file, name);
     assert.strictEqual(norm('١٠٠ كارت'), '100 كارت', `${file}: Arabic-Indic digits kept as 0-9`);
     assert.strictEqual(norm('۱۰۰ كارت'), '100 كارت', `${file}: Persian digits kept as 0-9`);
@@ -66,9 +67,11 @@ test('the review count and the print-queue notice come in all four forms, withou
 test('expense dates are shown as days, not YYYY-MM-DD', () => {
   const S = strings();
   assert.ok(S['acc.periodDays'] && /\{from\}/.test(S['acc.periodDays'][1]) && /\{to\}/.test(S['acc.periodDays'][1]));
-  const src = read('js/admin.js');
-  assert.doesNotMatch(src, /<td>\$\{esc\(e\.date\)\}<\/td>/, 'the expense list formats its dates');
-  assert.match(src, /<td>\$\{esc\(day\(e\.date, true\)\)\}<\/td>/);
+  // (Accounts: js/admin-accounts.js since stage 3 of the redesign, #67: «الأحد، ١٥ نوفمبر», the year when it isn't this one.)
+  const src = read('js/admin-accounts.js');
+  assert.doesNotMatch(src, /\$\{esc\(e\.date\)\}/, 'the expense list formats its dates');
+  assert.match(src, /<span class="acc-date">\$\{esc\(longDay\(e\.date\)\)\}<\/span>/);
+  assert.match(src, /weekday: 'long', day: 'numeric', month: 'long', \.\.\.\(year \? \{ year: 'numeric' \} : \{\}\), timeZone: 'UTC'/);
 });
 
 test('review history: every step the server records has its own words in both languages (no raw "revised")', () => {

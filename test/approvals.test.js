@@ -21,7 +21,7 @@ let token = null;
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-approval-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: LIMITS, cleanupEvery: 0 });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: LIMITS, cleanupEvery: 0 });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -197,7 +197,7 @@ test('a corrected file is a new version: kept apart, approved again by the custo
   const pub = await (await fetch(`${base}/api/orders/${o.id}?k=${o.key}`)).json();
   const link = pub.items[0].proofUrl;
   assert.match(link, /^\/proof\?t=/);
-  const t = link.split('t=')[1];
+  const t = new URLSearchParams(link.split('?')[1]).get('t');
   const view = await (await fetch(`${base}/api/proofs/${t}`)).json();
   assert.strictEqual(view.proof.version, 2);
   assert.strictEqual(view.status, 'awaiting_approval');
@@ -226,7 +226,7 @@ test('the customer can turn down a new proof with a comment', async () => {
   await admin(`/api/admin/items/${it.id}/replacement/front`, { method: 'PUT', body: await art(MUG.w, MUG.h, { r: 9, g: 9, b: 9 }) });
   const re = await (await adminJson(`/api/admin/items/${it.id}/resend-proof`, {})).json();
   assert.match(re.proofLink, /^\/proof\?t=/);
-  const t = re.proofLink.split('t=')[1];
+  const t = new URLSearchParams(re.proofLink.split('?')[1]).get('t');
   const no = await post(`/api/proofs/${t}`, { decision: 'reject', comment: 'Please keep the red colour' });
   assert.strictEqual(no.status, 200);
   const noBody = await no.json();
@@ -235,7 +235,7 @@ test('the customer can turn down a new proof with a comment', async () => {
   assert.strictEqual(noBody.editable, true);
   assert.ok(!('key' in noBody));
   // …and the customer's own edit link for this item (the proof page sends them straight to the editor with it).
-  assert.match(noBody.reviseLink, /^\/editor\?design=[\w-]+&revise=[\w.-]+&rt=[\w-]+$/);
+  assert.match(noBody.reviseLink, /^\/editor\?design=[\w-]+&revise=[\w.-]+&rt=[\w-]+&lang=en$/); // (an English order: in English, QA #18)
   const item = (await (await fetch(`${base}/api/orders/${o.id}?k=${o.key}`)).json()).items[0];
   assert.strictEqual(item.approval, null);
   assert.strictEqual(item.approvals.at(-1).note, 'Please keep the red colour');
@@ -268,7 +268,7 @@ test('a replaced print file also renews the DTF film and DTG files, and the old 
     .composite([{ input: { create: { width: 300, height: 300, channels: 4, background: { r: 10, g: 60, b: 220, alpha: 1 } } }, left: 450, top: 375 }]).png().toBuffer();
   assert.strictEqual((await admin(`/api/admin/items/${it.id}/replacement/front`, { method: 'PUT', body: fresh })).status, 200);
   const re = await (await adminJson(`/api/admin/items/${it.id}/resend-proof`, {})).json();
-  const t = re.proofLink.split('t=')[1];
+  const t = new URLSearchParams(re.proofLink.split('?')[1]).get('t');
   assert.strictEqual((await post(`/api/proofs/${t}`, { decision: 'approve', proofHash: (await proofOf(d.id)).proofHash })).status, 200);
   for (const f of ['dtf-film', 'dtg-white']) {
     const r = await get(f);
@@ -313,11 +313,11 @@ test('a customer with no email gets the shop\'s edit link by WhatsApp: it opens 
   assert.strictEqual(rv.reviseLink, null);
   assert.strictEqual((await adminJson(`/api/admin/items/${it.id}/review`, { action: 'changes', note: 'Make the text darker.' })).status, 200);
   rv = (await (await admin('/api/admin/review')).json()).items.find((x) => x.id === it.id);
-  assert.match(rv.reviseLink, new RegExp(`^/editor\\?design=${d.id}&revise=${o.id}\\.${it.id}&rt=[A-Za-z0-9_-]{24}$`));
+  assert.match(rv.reviseLink, new RegExp(`^/editor\\?design=${d.id}&revise=${o.id}\\.${it.id}&rt=[A-Za-z0-9_-]{24}&lang=en$`)); // (QA #18)
   const rt = new URL(rv.reviseLink, base).searchParams.get('rt');
   // The editor asks whether it still waits for changes, and the shop's note: with the link alone.
   const state = await (await fetch(`${base}/api/orders/${o.id}/items/${it.id}/revise`, { headers: { 'x-revise-token': rt } })).json();
-  assert.deepStrictEqual(state, { status: 'changes_requested', note: 'Make the text darker.', by: 'shop' });
+  assert.deepStrictEqual(state, { status: 'changes_requested', note: 'Make the text darker.', by: 'shop', number: o.number }); // (the number, said after sending: QA #51)
   // The link opens neither the order page nor another item, and a wrong link nothing.
   assert.strictEqual((await fetch(`${base}/api/orders/${o.id}`, { headers: { 'x-revise-token': rt } })).status, 403);
   assert.strictEqual((await fetch(`${base}/api/orders/${o.id}/items/${it.id}/revise`, { headers: { 'x-revise-token': 'A'.repeat(24) } })).status, 403);
@@ -380,7 +380,7 @@ test('changes asked for: the customer edits the design and sends it again (same 
   assert.strictEqual(ap.status, 'awaiting_approval');
   assert.strictEqual((await admin(`/api/admin/files/${early.id}/front`)).status, 409);
   const link = (await (await fetch(`${base}/api/orders/${o.id}?k=${o.key}`)).json()).items[0].proofUrl;
-  const t = link.split('t=')[1];
+  const t = new URLSearchParams(link.split('?')[1]).get('t');
   const yes = await post(`/api/proofs/${t}`, { decision: 'approve', proofHash: p2.proofHash });
   assert.strictEqual(yes.status, 200, await yes.clone().text());
   assert.strictEqual((await yes.json()).status, 'queued');

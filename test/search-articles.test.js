@@ -102,11 +102,15 @@ function home() {
   const occasionLine = page.match(/const byOccasion = \(h, tq\) => [^\n]+;/);
   const sortLine = page.match(/if \(ts\.length\) list = list\.map\(\(p, i\) => \[rank\(p\), i, p\]\)[^\n]+;/);
   assert.ok(occasionLine && sortLine, 'index.html has the occasion order and the sorting');
+  // (And the search tags' lines: what a product is made for, and the name tiers they order. 28 Nov.)
+  const madeLine = page.match(/const madeAt = \(p, tq\) => [^\n]+;/);
+  const tierLine = page.match(/const tier = \(p\) => [^\n]+;/);
+  assert.ok(madeLine && tierLine, 'index.html has the search tags\' lines');
   /** What the home page lists for a search, in its order. */
   const find = (q) => {
     const ts = S.norm(q).split(' ').filter(Boolean);
     const qs = S.query(q);
-    const list = vm.runInNewContext(`${occasionLine[0]}\n${rankLine[0]}\nlet list = products.filter((p) => found(p, qs));\n${sortLine[0]}\nlist`, { ...lines, ts, qs, SEARCH: S, loose: S.loose, products: PRODUCTS });
+    const list = vm.runInNewContext(`${occasionLine[0]}\n${madeLine[0]}\n${tierLine[0]}\n${rankLine[0]}\nlet list = products.filter((p) => found(p, qs));\n${sortLine[0]}\nlist`, { ...lines, ts, qs, SEARCH: S, loose: S.loose, products: PRODUCTS });
     return list.map((p) => p.id);
   };
   return { S, PRODUCTS, find, hay };

@@ -19,7 +19,7 @@
   const MAX_VECTOR_BYTES = 40 * 1024 * 1024;
   const HISTORY_LIMIT = 60;
   const SNAP_PX = 7;
-  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare'];
+  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile'];
   const $ = (id) => document.getElementById(id);
   const { esc, money, toast, t, tr } = POD;
   const D = window.POD_DESIGN;
@@ -198,6 +198,8 @@
     mergePreview: false, // the canvas shows a row's real values (editing paused)
     qty: null, // pieces: { colorId: { sizeId: n } } (one artwork in several colours / sizes)
   };
+  // Engraved, laser-cut and CNC pieces are made, not printed: the editor's words say so (QA #4, owner's wording).
+  POD.setMade(POD.isMade(st.product));
 
   if (params.get('design')) {
     try {
@@ -216,6 +218,7 @@
       if (own && own.view && /^[A-Za-z0-9_-]{12}$/.test(own.view.id || '') && /^[A-Za-z0-9_-]{32}$/.test(own.view.key || '')) st.view = { id: own.view.id, key: own.view.key };
       const instead = await missing(saved.productId);
       st.product = products.find((p) => p.id === saved.productId) || instead || st.product;
+      POD.setMade(POD.isMade(st.product));
       st.colorId = saved.color.id;
       st.sizeId = saved.size.id;
       st.sizePicked = true; // a saved design or cart item: its size was chosen
@@ -282,6 +285,7 @@
       const shared = await POD.api('/api/shares/' + encodeURIComponent(params.get('share')) + '/design');
       const instead = await missing(shared.productId);
       st.product = products.find((p) => p.id === shared.productId) || instead || st.product;
+      POD.setMade(POD.isMade(st.product));
       if (st.product.id === shared.productId) st.options = optionsFrom(shared.options);
       st.colorId = shared.color;
       st.sizeId = shared.size; // (the size is still asked: the friend may not have chosen one)
@@ -303,27 +307,45 @@
   const draftMode = !params.get('design') && !!(POD.drafts && idbOk);
   let restoredDraft = false;
   let bootDone = false; // autosave starts once the editor has loaded
+  // The ready design opened here is on the product (it loads after the editor shows, and slowly on a weak signal):
+  // «أضف إلى السلة» pressed before that waits for it instead of saying "add something first" (#132).
+  let designReady = false;
+  let markDesignReady = () => {};
+  const designReadyNow = new Promise((resolve) => { markDesignReady = () => { designReady = true; resolve(); }; });
   // The ready-made design this draft started from (kept in the draft), so opening that design
   // again brings back the customer's own version instead of the original.
   st.libraryId = null;
-  let draft = draftMode ? await POD.drafts.get(st.product.id) : null;
+  // Which saved design this is (#109, Management 30 Nov: a second mug design silently replaced the first): the
+  // product's own slot (its id) as before, or the one asked for («?draft=<product>~<slot>», from «تصميماتي المحفوظة»).
+  // A second design of the same product opened here gets a slot of its own once it is changed (newDraftSlot).
+  const askedKey = params.get('draft');
+  let draftKey = askedKey && new RegExp(`^${st.product.id.replace(/[^a-z0-9-]/g, '')}~[a-z0-9]{6,12}$`).test(askedKey) ? askedKey : st.product.id;
+  function newDraftSlot() {
+    const slot = Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('') + Date.now().toString(36).slice(-3);
+    draftKey = `${st.product.id}~${slot}`;
+    // (A reload goes on with this design, not the one it would have replaced.)
+    try { const u = new URL(location.href); u.searchParams.set('draft', draftKey); u.searchParams.delete('fresh'); history.replaceState(history.state, '', u); } catch (e) { /* not on a page */ }
+  }
+  let draft = draftMode ? await POD.drafts.get(draftKey) : null;
   // The customer's own saved design for this product, kept while something else opens here (a shared design,
   // another ready design): it is replaced only once that one is changed, never just by looking (QA 25 Nov).
   let heldDraft = null;
-  if (fromShare && draft) {
+  // «ابدأ تصميم جديد» (#109, Management 1 Dec, option A): a fresh design next to the saved one, which is kept as it is.
+  const fresh = params.get('fresh') === '1';
+  if ((fromShare || fresh) && draft) {
     heldDraft = draft;
     draft = null;
   }
   // A quick copy written while leaving the page (the browser may close before the real save finishes):
   // used when it is newer than the saved draft and belongs to the same customer.
-  if (draftMode && !fromShare) {
+  if (draftMode && !fromShare && !fresh) {
     try {
-      const raw = localStorage.getItem('pod-rescue:' + st.product.id);
+      const raw = localStorage.getItem('pod-rescue:' + draftKey);
       const r = raw && JSON.parse(raw);
       let me = '';
       try { const v = localStorage.getItem('pod-acct'); me = v && v !== '1' ? v : ''; } catch (e) { /* private mode */ }
       if (r && r.designs && r.acct === me && (!draft || !(Date.parse(draft.savedAt) >= r.at))) draft = { ...r, savedAt: new Date(r.at).toISOString() };
-      else if (r) localStorage.removeItem('pod-rescue:' + st.product.id);
+      else if (r) localStorage.removeItem('pod-rescue:' + draftKey);
     } catch (e) { /* unreadable: ignored */ }
   }
   if (!(draft && draft.designs && Object.values(draft.designs).some((o) => o && o.length))) draft = null;
@@ -339,6 +361,10 @@
     }
   }
   if (libraryDesign) { st.libraryId = params.get('library'); st.libraryNames = typedNames; }
+  // A ready design (or a shared one) opened with nothing of the customer's here: saved as theirs only once they change
+  // it, add it to the cart or press «حفظ», never just by looking (#138: it was saved on opening, so «تصميمك المحفوظ»
+  // and «كمّل تصميمي» showed up for a design they had only looked at).
+  let untouched = Boolean((libraryDesign || fromShare) && !draft && !heldDraft);
   if (draft) {
     // (Its view-only link, so the next saves update it.)
     if (draft.view && /^[A-Za-z0-9_-]{12}$/.test(draft.view.id || '') && /^[A-Za-z0-9_-]{32}$/.test(draft.view.key || '')) st.view = { id: draft.view.id, key: draft.view.key };
@@ -381,6 +407,13 @@
   if (!params.get('design') && !draftOwnColour && canPick(st.product.colors.find((c) => c.id === params.get('color')))) st.colorId = params.get('color');
   st.colorId = canPick(st.product.colors.find((c) => c.id === st.colorId)) ? st.colorId : firstPick(st.product.colors).id;
   if (libraryDesign) st.openedColor = st.colorId; // (the colour a ready design was opened in: see above)
+  // The colour the customer chose (the one it opened on, then each one picked): what a product switch keeps (colourOn).
+  const noteColour = () => {
+    if (st.product.laser) return; // (a laser product's "colours" are its materials)
+    const c = st.product.colors.find((x) => x.id === st.colorId);
+    if (c) st.wantColour = { id: c.id, hex: c.hex, name: c.name };
+  };
+  noteColour();
   seedBinding(); // a new booklet: bound on the side its language reads from
   seedFold(); // a new folded card or brochure: opens the way its language reads
   // A ready design no longer in the shop: said only when the customer's own version of it isn't here.
@@ -531,6 +564,14 @@
   // is drawn in that tone, photos as the laser would burn them; cut pieces get
   // a thick outline round the letters (`bridgeMm`) so they join into one piece.
   const laser = () => st.product.laser || null;
+  // A product's own editor tools (`tools` in src/products.js; the Ramadan lanterns, owner 29 Nov): `upload: false` no
+  // pictures, `upload: 'logo'` logo files only (SVG, PDF, AI, EPS; no photos), `ai: false` no AI help,
+  // `stickers: 'engrave'` only the one-tone stickers, `basics: false` no general starting designs (the product's own
+  // ready designs stay).
+  const tools = () => st.product.tools || {};
+  const noUpload = () => tools().upload === false;
+  const logosOnly = () => tools().upload === 'logo';
+  const engraveOnly = () => tools().stickers === 'engrave';
   const inkOf = () => (color() && color().ink) || '#000000';
   const lightEngrave = () => POD.luminance(inkOf()) > POD.luminance((color() && color().hex) || '#ffffff');
   function engraveFilters(o) {
@@ -662,8 +703,10 @@
     let y0 = r.top + box.y * r.height;
     let x1 = x0 + box.w * r.width;
     let y1 = y0 + box.h * r.height;
-    // A box that is nearly the whole picture (a flat card, a mug drawing): nothing to gain.
-    if ((x1 - x0) * (y1 - y0) > 0.85 * W * H) return null;
+    // A box that is nearly the whole picture (a flat card, a mug drawing): nothing to gain. (Judged on the picture
+    // itself: the kids' T-shirt's photo, drawn bigger than the canvas, counted its off-canvas part and was fitted
+    // whole, at half the size of every other product: QA #28.)
+    if (box.w * box.h > 0.85) return null;
     for (const q of [area(), zoneOf()].filter(Boolean)) {
       x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h);
     }
@@ -770,12 +813,38 @@
     setZoom((st.zoom * want) / now);
     centerOnPrint();
   }
+  const isLantern = () => Boolean(st.product && st.product.model && st.product.model.type === 'lantern');
+  /**
+   * A lantern on a phone: the plaque close up while something on it is chosen (QA #99, L-3). The whole lantern shows
+   * when it opens, so the name was about 12 px tall and its handles covered the plaque. Chosen, the view goes to the
+   * plaque (the whole lantern stays in the corner picture); with nothing chosen it goes back to the whole lantern.
+   * A zoom the customer set themselves is left alone, and so are the views that set their own (an open sheet, the
+   * preview, the files being made).
+   */
+  let fingerDown = false;
+  function syncPlaque() {
+    if (!MOBILE.matches || !isLantern()) { st.closeUp = null; return; }
+    if (st.sheet || st.preview || st.exporting || fingerDown) return;
+    const ours = Boolean(st.closeUp) && Math.abs(st.zoom - st.closeUp) < 0.01;
+    if (!ours) st.closeUp = null;
+    const chosen = Boolean(canvas.getActiveObject());
+    if (chosen && !ours && st.zoom <= 1.01) {
+      zoomToPrint();
+      st.closeUp = st.zoom > 1.01 ? st.zoom : null;
+    } else if (!chosen && ours) {
+      st.closeUp = null;
+      setZoom(1);
+    }
+  }
   /**
    * A print area that is small on screen: start a little closer to it, but
    * not so close that the product round it is lost (at most 3x: the corner
    * picture and ⤢ show the whole item).
    */
   function autoFocusPrint() {
+    // (A lantern opens showing the whole lantern: its plaque is small on purpose, and a 300% zoom onto it hid the
+    // lantern it is on. CNC & Laser chat, 29 Nov: #85.)
+    if (isLantern()) return;
     const stage = $('stage');
     const a = area();
     const vt = canvas.viewportTransform;
@@ -1058,10 +1127,26 @@
     const fan = s.fan && s.fan.r1 > 0 && s.fan.r2 > 0 ? Math.round((1 - s.fan.r2 / s.fan.r1) * 100) : 0;
     let label = fan && !stitched ? t('printAreaFan', { ...dims, pct: POD.num(fan) }) : t(stitched ? 'embArea' : 'printArea', dims);
     if (ctx.measureText(label).width > a.w + 30 * px) label = t('printAreaShort', dims);
+    // (A lantern's plaque seen from far, on a phone: even the short label ran over the plaque's rim. It shows again
+    // close up. QA #99.)
+    if (isLantern() && ctx.measureText(label).width > a.w) label = '';
     const rtl = POD.lang === 'ar';
     ctx.textAlign = rtl ? 'right' : 'left';
     ctx.direction = rtl ? 'rtl' : 'ltr';
     ctx.fillText(label, rtl ? a.x + a.w : a.x, a.y - 6 * px);
+    // A mug's unrolled print: its two ends sit by the handle, its middle faces you (the only cue was two grey
+    // brackets: QA #27).
+    if (s.wrap && !stitched) {
+      ctx.font = `600 ${10 * px}px Cairo, system-ui, sans-serif`;
+      ctx.direction = rtl ? 'rtl' : 'ltr';
+      const y = a.y + a.h + 14 * px;
+      ctx.textAlign = 'left';
+      ctx.fillText(t('wrap.handle'), a.x, y);
+      ctx.textAlign = 'right';
+      ctx.fillText(t('wrap.handle'), a.x + a.w, y);
+      ctx.textAlign = 'center';
+      if (a.w > 160 * px) ctx.fillText(t('wrap.front'), a.x + a.w / 2, y);
+    }
     if (st.guides) {
       ctx.setLineDash([]);
       ctx.strokeStyle = '#d946ef';
@@ -1089,7 +1174,10 @@
     const z = zoneOf(id);
     if (!z) return { dx: 0, dy: 0 };
     const a = baseArea(id);
-    const clamp = (v, lo, hi) => Math.round(Math.min(Math.max(v, Math.min(lo, 0)), Math.max(hi, 0)));
+    // (Rounded the same way left and right: -22.5 went to -22 and +22.5 to 23, so the far left said «٢ سم» and the far
+    // right «٢٫٥ سم» for the same distance. #117.)
+    const sym = (v) => Math.sign(v) * Math.round(Math.abs(v)) || 0;
+    const clamp = (v, lo, hi) => sym(Math.min(Math.max(v, Math.min(lo, 0)), Math.max(hi, 0)));
     return { dx: clamp(dx, z.x - a.x, z.x + z.w - a.w - a.x), dy: clamp(dy, z.y - a.y, z.y + z.h - a.h - a.y) };
   }
   /** Where the centre guides are while dragging the print area. */
@@ -1128,6 +1216,11 @@
     if (typeof hideFloatBar === 'function') hideFloatBar();
     return true;
   }
+  /** The print position in half centimetres, as the customer is told it and as it is printed (#117). */
+  const halfCm = (v) => (Math.sign(v) * Math.round(Math.abs(v) * 2)) / 2 || 0;
+  const placedCm = (id) => { const o = st.offsets[id]; const u = areaUnitsPerCm(id); return o ? { x: halfCm(o.dx / u), y: halfCm(o.dy / u) } : null; };
+  /** The offset sent with the design: the area's move, and the half centimetres said on screen. */
+  const offsetOut = (id) => (st.offsets[id] ? { ...st.offsets[id], cm: placedCm(id) } : null);
   function renderPlacement() {
     const box = $('place-field');
     if (!box) return;
@@ -1136,8 +1229,9 @@
     if (!z) return;
     const o = st.offsets[st.side] || { dx: 0, dy: 0 };
     const u = areaUnitsPerCm();
-    const x = Math.round((o.dx / u) * 2) / 2;
-    const y = Math.round((o.dy / u) * 2) / 2;
+    // (To the nearest half centimetre, left the same as right, and the same number is sent to be printed: #117.)
+    const x = halfCm(o.dx / u);
+    const y = halfCm(o.dy / u);
     const parts = [];
     if (y) parts.push(t(y > 0 ? 'area.lower' : 'area.higher', { n: POD.num(Math.abs(y)) }));
     if (x) parts.push(t(x > 0 ? 'area.right' : 'area.left', { n: POD.num(Math.abs(x)) }));
@@ -1283,8 +1377,8 @@
     return true;
   }
   /**
-   * A saved design was opened: say so, and offer to start a new design instead
-   * (the saved one is deleted after a confirmation).
+   * A saved design was opened: say so, and offer to start a new design next to it (#109, Management 1 Dec, option A:
+   * nothing is deleted; the new one is saved as a design of its own once it is changed).
    */
   function draftChoice(fixed) {
     const bar = document.createElement('div');
@@ -1308,22 +1402,58 @@
       if (!b) return;
       clearTimeout(timer);
       if (b.dataset.draft === 'keep') return hide();
-      if (!confirm(t('draft.startNewConfirm'))) return;
-      startingOver = true; // no autosave while starting over
+      // (The saved design's last changes are written first; then it stays as it is.)
       clearTimeout(draftTimer);
       draftTimer = null;
       await draftSaving.catch(() => null);
-      await POD.drafts.remove(st.product.id);
-      try { localStorage.removeItem('pod-rescue:' + st.product.id); } catch (err) { /* private mode */ }
-      // The same product, colour and size, empty: not the ready-made design, shared design or cart item it came from.
+      if (st.dirty) await Promise.resolve(saveDraft({ force: true })).catch(() => null);
+      startingOver = true; // no autosave while leaving
+      // A fresh copy of what it came from: the ready design (with its names) or the plain product, same colour and size.
       const u = new URL(location.href);
-      for (const k of ['cart', 'library', 'share', 'design', 'revise', 'k', 'rt', 'name']) u.searchParams.delete(k);
+      for (const k of ['cart', 'library', 'share', 'design', 'revise', 'k', 'rt', 'name', 'draft']) u.searchParams.delete(k);
       u.searchParams.set('product', st.product.id);
+      if (st.libraryId) u.searchParams.set('library', st.libraryId);
       u.searchParams.set('color', st.colorId);
       if (st.sizePicked) u.searchParams.set('size', st.sizeId);
-      location.replace(u.toString());
+      u.searchParams.set('fresh', '1');
+      location.assign(u.toString());
     });
   }
+  /**
+   * The account's saved designs are full (#127, Management 1 Dec: 50, never one deleted silently): ask which one to
+   * delete, in the page. Once one is deleted, this design is saved. Asked once (again after «حفظ»).
+   */
+  let fullAsked = false;
+  window.addEventListener('pod:draftsfull', (e) => {
+    if (fullAsked || !e.detail || e.detail.key !== draftKey) return;
+    fullAsked = true;
+    const d = document.createElement('dialog');
+    d.className = 'pod-ask drafts-full';
+    d.setAttribute('aria-labelledby', 'drafts-full-h');
+    const row = (x) => `<li data-full-row="${esc(x.key)}">${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" width="44" height="44" loading="lazy">` : '<span class="df-noimg"></span>'}<span class="df-name"><b>${esc(tr(x.productName))}</b><small class="muted">${esc(POD.day(String(x.savedAt || '').slice(0, 10)))}</small></span><button type="button" class="btn btn-sm" data-full-del="${esc(x.key)}">${esc(t('draft.fullDelete'))}</button></li>`;
+    d.innerHTML = `<h2 id="drafts-full-h">${esc(t('draft.fullTitle', { max: POD.num(e.detail.max || 50) }))}</h2>
+      <p class="muted small">${esc(t('draft.fullText'))}</p>
+      <ul class="df-list">${e.detail.drafts.map(row).join('')}</ul>
+      <div class="pod-ask-btns"><button type="button" class="btn" data-full-later>${esc(t('draft.fullLater'))}</button></div>`;
+    const end = () => { try { d.close(); } catch (err) { /* closed */ } d.remove(); };
+    d.addEventListener('cancel', (ev) => { ev.preventDefault(); end(); });
+    d.addEventListener('click', async (ev) => {
+      if (ev.target.closest('[data-full-later]')) return end();
+      const b = ev.target.closest('[data-full-del]');
+      if (!b) return;
+      b.disabled = true;
+      await POD.drafts.remove(b.dataset.fullDel);
+      end();
+      fullAsked = false;
+      // (Room now: this design goes up.)
+      await Promise.resolve(saveDraft({ force: true })).catch(() => null);
+      if (POD.drafts.flush) await POD.drafts.flush(draftKey);
+      toast(t('draft.fullSaved'));
+    });
+    document.body.appendChild(d);
+    d.showModal();
+    d.querySelector('[data-full-later]').focus();
+  });
   /**
    * A shared or ready design opened while the customer has their own saved design for this product: say it is
    * kept (until this one is changed), with a way back to it.
@@ -1566,10 +1696,15 @@
     st.openSheetOnSelect = false;
     st.typeOnAdd = false;
     renderFloatBar();
+    syncPlaque();
   }));
+  // (The view moves once the finger is up: moved under a finger still down, the element jumped with it.)
+  canvas.on('mouse:down:before', () => { fingerDown = true; });
+  canvas.on('mouse:up', () => { fingerDown = false; syncPlaque(); });
   let lastCleared = null;
   canvas.on('selection:cleared', (e) => {
     if (st.reselecting) return;
+    syncPlaque();
     lastCleared = { objs: e.deselected || [], at: Date.now(), sheet: st.sheet };
     if (crop) {
       canvas.setActiveObject(crop.cropper);
@@ -1641,8 +1776,12 @@
       if (h.stack.length > HISTORY_LIMIT) h.stack.shift();
       h.i = h.stack.length - 1;
       st.dirty = true;
+      // A change by the customer: the design as it is now is what the next product switch starts from (#73).
+      if (!st.switching) st.origin = null;
     }
     st.designs[st.side] = JSON.parse(snap).o;
+    // Everything taken off: a side kept from an earlier product goes too (a new start).
+    if (!st.switching && st.parked && !Object.values(st.designs).some((d) => (d || []).length)) st.parked = null;
     measureCut();
     refreshChrome();
     schedulePatternPreview();
@@ -1954,6 +2093,18 @@
     const c = p && p.colors.find((x) => x.id === cid);
     return c ? c.hex : '#ffffff';
   };
+  /**
+   * A ready design made on a dark colour this product doesn't come in (the navy Ramadan designs on the white
+   * tablecloth): on a product printed edge to edge (product.fullPrint) that colour comes along as a printed background,
+   * so the piece looks like the design's picture (owner's choice, 28 Nov). '' when there is none to add.
+   */
+  const groundFor = (design) => {
+    if (!design || !st.product.fullPrint || st.product.colors.some((c) => c.id === design.color)) return '';
+    const hex = colourHex(design.product, design.color);
+    return POD.luminance(hex) < 0.45 ? hex : '';
+  };
+  /** The colour a ready design's picture is drawn on, here: its own (kept, or offered), else this product's. */
+  const thumbBg = (x) => (!x.design ? x.bg : groundFor(x.design) || (st.product.colors.some((c) => c.id === x.design.color) ? x.bg : surfaceHex()));
   async function loadTemplateList() {
     if (tplState.list) return tplState.list;
     const lib = await POD.api('/api/library?for=editor').catch(() => ({ categories: [], designs: [] }));
@@ -1997,7 +2148,7 @@
   async function renderTemplates() {
     const list = await loadTemplateList();
     // Only the subjects that have designs for this product (laser products have their own designs).
-    const fitsNow = list.filter((x) => !x.design || POD.designFor(x.design, st.product));
+    const fitsNow = list.filter((x) => (x.design ? POD.designFor(x.design, st.product) : tools().basics !== false));
     const cats = tplState.cats.filter((c) => c.id === 'all' || fitsNow.some((x) => x.cat === c.id));
     if (!cats.some((c) => c.id === tplState.cat)) tplState.cat = 'all';
     $('tpl-cats').innerHTML = cats.map((c) => `<button type="button" class="tpl-cat ${c.id === tplState.cat ? 'active' : ''}" data-tplcat="${esc(c.id)}" role="tab" aria-selected="${c.id === tplState.cat}">${esc(tr(c.name))}</button>`).join('');
@@ -2012,7 +2163,7 @@
     const grid = $('template-grid');
     grid.innerHTML = shown.map((x) => `<button class="template-btn" data-tplkey="${esc(x.key)}"><img alt=""><span>${esc(tr(x.name))}</span></button>`).join('');
     const byKey = new Map(shown.map((x) => [x.key, x]));
-    grid.querySelectorAll('[data-tplkey]').forEach((b) => lazyThumb(b.querySelector('img'), byKey.get(b.dataset.tplkey)));
+    grid.querySelectorAll('[data-tplkey]').forEach((b) => { const x = byKey.get(b.dataset.tplkey); lazyThumb(b.querySelector('img'), x && { ...x, bg: thumbBg(x) }); });
   }
   $('tpl-cats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tplcat]');
@@ -2029,12 +2180,22 @@
     }, 200);
   });
   /** Put a template or a ready design (from the Templates panel or the Library) on the product. */
+  /** A ready design's own pieces: they replace an earlier template or ready design, as addTemplate does (QA #26). */
+  async function addReadyObjects(full) {
+    const kept = serialize();
+    const own = kept.filter((o) => !o.tplPiece);
+    await loadObjects([...own, ...remap(full.objects || [], full.area || area(), area()).map((o) => ({ ...o, tplPiece: true }))]);
+    commit();
+    closeFlyouts();
+    const hint = MOBILE.matches && (full.objects || []).some((o) => o.type === 'i-text' || o.type === 'textbox' || o.type === 'text') ? t('tpl.tapToEdit') : '';
+    if (own.length < kept.length) toast([t('tpl.replaced'), hint].filter(Boolean).join(' '), undefined, { label: t('tpl.bringBack'), run: serial(() => stepHistory(-1)) });
+    else if (hint) toast(hint);
+  }
   async function useTemplateEntry(x) {
     if (x.tpl && !x.design) return addTemplate(x.tpl);
     const full = await POD.api('/api/library/' + encodeURIComponent(x.design.id));
-    if (full.kind === 'template') return addTemplate({ id: full.id, items: full.items, aspect: full.aspect });
-    await loadObjects([...serialize(), ...remap(full.objects || [], full.area || area(), area())]);
-    commit();
+    if (full.kind === 'template') return addTemplate({ id: full.id, items: full.items, aspect: full.aspect }, groundFor(x.design));
+    await addReadyObjects(full);
   }
   $('template-grid').addEventListener('click', serial(async (e) => {
     const btn = e.target.closest('[data-tplkey]');
@@ -2043,26 +2204,51 @@
     if (x) await useTemplateEntry(x);
   }));
   /** Put a template's (or an AI logo's) elements on the product, selected together. */
-  async function addTemplate(tpl) {
+  async function addTemplate(tpl, ground = '', { add = false } = {}) {
     cancelCrop();
     // Blanks ({Name}…) show sample details until a name list is loaded (owner's go 26 Nov): each such text keeps its
     // blanks (fieldSrc), so a name list loaded later still fills it.
     const sampled = !st.mergeList && D.sampledTemplate ? D.sampledTemplate(tpl) : null;
-    const objs = await D.buildTemplate(sampled ? sampled.tpl : tpl, foldZone() !== undefined ? { ...area(), zone: foldZone() } : area(), inkFor(surfaceHex()), { inset: rects().sf });
+    const objs = await D.buildTemplate(sampled ? sampled.tpl : tpl, foldZone() !== undefined ? { ...area(), zone: foldZone() } : area(), inkFor(ground || surfaceHex()), { inset: rects().sf });
     if (!objs.length) return;
+    // A second template replaces the first one's pieces (it landed on top of it: QA #26); what the customer added
+    // themselves stays. One step back brings the earlier one back ("Undo" in the message).
+    const earlier = add ? [] : canvas.getObjects().filter((o) => o.tplPiece);
+    if (earlier.length) {
+      st.silent = true;
+      canvas.discardActiveObject();
+      earlier.forEach((o) => canvas.remove(o));
+      st.silent = false;
+    }
+    // The design's own dark colour as a printed background (a product printed edge to edge: groundFor), into the bleed,
+    // at the back; the customer can recolour or delete it like any shape.
+    if (ground) {
+      const a = rects().bleed;
+      const bg = new fabric.Rect({ name: 'Background', originX: 'left', originY: 'top', left: a.x, top: a.y, width: a.w, height: a.h, rx: a.rx || 0, ry: a.rx || 0, fill: ground, tplPiece: true });
+      st.silent = true;
+      canvas.add(bg);
+      canvas.sendToBack(bg);
+      st.silent = false;
+    }
     if (sampled) for (const o of objs) if (isText(o) && sampled.fieldSrc.has(o.text)) o.set({ fieldSrc: sampled.fieldSrc.get(o.text), placeholder: o.text });
     // A ready design's drawing: its box hugs its pieces, not the whole quote's frame (QA 28 Nov: the Santa's handles
     // went round the whole design and it turned round the design's middle). It stays exactly where it was.
     for (const o of objs) if (o.type === 'group' && typeof o.artSrc === 'string') trimArt(o);
     st.silent = true;
     canvas.discardActiveObject();
-    objs.forEach((o) => canvas.add(o));
+    objs.forEach((o) => { if (!add) o.tplPiece = true; canvas.add(o); });
     st.silent = false;
-    canvas.setActiveObject(objs.length > 1 ? new fabric.ActiveSelection(objs, { canvas }) : objs[0]);
+    // On a phone nothing stays selected (the tools row shrank to "Done" and "More", and nothing said how to change a
+    // line: QA #26); one line says it instead. A computer keeps the pieces selected together, to move or resize.
+    const phone = MOBILE.matches;
+    if (!phone) canvas.setActiveObject(objs.length > 1 ? new fabric.ActiveSelection(objs, { canvas }) : objs[0]);
     canvas.requestRenderAll();
     commit();
     closeFlyouts();
     if (st.preview) togglePreview();
+    const hint = phone && objs.some(isText) ? t('tpl.tapToEdit') : '';
+    if (earlier.length) toast([t('tpl.replaced'), hint].filter(Boolean).join(' '), undefined, { label: t('tpl.bringBack'), run: serial(() => stepHistory(-1)) });
+    else if (hint) toast(hint);
   }
 
   // ---------- Images ----------
@@ -2117,6 +2303,14 @@
   }
   async function addImageFile(file, { source } = {}) {
     if (!file) return;
+    if (noUpload()) return toast(t('msg.noPhotos'));
+    // Logo files only: a photo, or a picture saved with a logo file's name, is refused here; a logo file with a photo
+    // inside is refused once drawn, by its colours (below).
+    if (logosOnly() && !isVectorFile(file) && !isSvgFile(file)) return toast(t('msg.logosOnly'), 'error');
+    if (logosOnly() && isVectorFile(file)) {
+      const real = await pictureInside(file);
+      if (real && real.type !== 'image/svg+xml') return toast(t('msg.logosOnly'), 'error');
+    }
     let photoPx = null;
     if (isVectorFile(file)) {
       const real = await pictureInside(file);
@@ -2135,6 +2329,9 @@
     if (file.size > MAX_UPLOAD_BYTES) return toast(t('msg.tooBig'), 'error');
     // SVG: the browser draws it as a picture (no scripts, no outside files) at full upload size.
     if (svg && file.type !== 'image/svg+xml') file = new File([file], file.name, { type: 'image/svg+xml' });
+    // An SVG with HTML inside (foreignObject: draw.io and some tools write text that way) can't be drawn into a print
+    // file: said in the customer's words, not the browser's "Tainted canvases" (#108).
+    if (svg && /<(?:[\w-]+:)?foreignObject[\s>/]/i.test(await file.text().catch(() => ''))) return toast(t('msg.svgHtml'), 'error');
     const srcUrl = URL.createObjectURL(file);
     try {
       const img = await loadHtmlImage(srcUrl);
@@ -2144,17 +2341,37 @@
       c.width = Math.round(img.naturalWidth * scale);
       c.height = Math.round(img.naturalHeight * scale);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      let logo = null;
+      if (logosOnly()) {
+        // Its colours, on a copy at most 1000 pixels long (public/js/logo-check.js, the server's rule too).
+        const k = Math.min(1, 1000 / Math.max(c.width, c.height));
+        const m = document.createElement('canvas');
+        m.width = Math.max(1, Math.round(c.width * k));
+        m.height = Math.max(1, Math.round(c.height * k));
+        m.getContext('2d').drawImage(c, 0, 0, m.width, m.height);
+        logo = window.POD_LOGO.logoColours(m.getContext('2d').getImageData(0, 0, m.width, m.height).data);
+        if (logo.photo) return toast(t('msg.logoIsPhoto'), 'error');
+      }
       // The photo's own pixels for each pixel of the picture (below 1: a small photo drawn bigger), kept when cropped.
       const photoShare = photoPx && photoPx[0] > 0 && photoPx[0] < c.width ? Math.round((photoPx[0] / c.width) * 1e4) / 1e4 : null;
       const jpeg = file.type === 'image/jpeg' || (!file.type && /\.jpe?g$/i.test(file.name || ''));
-      const blob = await new Promise((r) => c.toBlob(r, jpeg ? 'image/jpeg' : 'image/png', 0.92));
+      let blob;
+      try {
+        blob = await new Promise((r) => c.toBlob(r, jpeg ? 'image/jpeg' : 'image/png', 0.92));
+      } catch (err) {
+        // (Anything else that "taints" the picture: the same plain words, #108.)
+        if (err && err.name === 'SecurityError') throw new Error(t('msg.svgHtml'));
+        throw err;
+      }
       const fimg = await new Promise((resolve) => fabric.Image.fromURL(URL.createObjectURL(blob), resolve));
-      fimg.set({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image', ...(source ? { importSource: source } : {}), ...(photoShare ? { photoShare } : {}) });
+      fimg.set({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image', ...(source ? { importSource: source } : {}), ...(photoShare ? { photoShare } : {}), ...(logo ? { logoFile: true } : {}) });
       const a = area();
       fimg.scale(Math.min((a.w * 0.8) / fimg.width, (a.h * 0.8) / fimg.height));
       addObject(fimg, { behindText: true });
       const dpi = imageDpi(fimg);
       if (dpi < dpiLimits().fail) toast(t('msg.lowResToast', { dpi: POD.num(dpi) }), 'error');
+      // A logo in several colours: engraved in one tone, its colours merge.
+      else if (logo && logo.colours > 1) toast(t('msg.logoColours'));
       // "Remove the background of my photos" is ticked in the upload panel.
       if ($('auto-bg') && $('auto-bg').checked && !/\.png$/i.test(file.name || '')) await removeImageBackground(fimg);
     } catch (e) {
@@ -2452,7 +2669,21 @@
   // with nothing chosen and no tool open it shows the Text list.)
   // (Booklets and other products with pages keep the earlier layout: their pages and page tabs need the room. QA 26 Nov.)
   const docked = () => DESK.matches && !(st.product && st.product.paged);
+  /**
+   * The phone's Back closes the open sheet (a tool's list, or the chosen element's settings) before it leaves the
+   * editor (#141: Back on the Text sheet went to the product page). One step in the history while something is open.
+   */
+  // (The open step is kept on the function itself: syncDock can run before this part of the file has.)
+  function syncBack() {
+    if (!MOBILE.matches || !window.POD || !POD.backStep) return;
+    const flyOpen = [...document.querySelectorAll('.flyout')].some((f) => !f.hidden && !f.classList.contains('dock-default'));
+    let open = flyOpen;
+    try { open = open || Boolean(canvas.getActiveObject()); } catch (e) { return; } // (before the canvas is made)
+    if (open && !syncBack.step) syncBack.step = POD.backStep(() => { syncBack.step = null; closeFlyouts(); deselectAll(); });
+    else if (!open && syncBack.step) { const done = syncBack.step; syncBack.step = null; done(); }
+  }
   function syncDock() {
+    syncBack();
     const dock = $('props-dock');
     if (!dock) return;
     const desk = docked();
@@ -2572,9 +2803,11 @@
   const SK = window.POD_STICKERS;
   let stickerCat = 'all';
   function renderStickers() {
-    $('sticker-cats').innerHTML = [{ id: 'all', name: null }, ...SK.CATEGORIES]
+    const { categories, stickers } = SK.forProduct(st.product);
+    if (stickerCat !== 'all' && !categories.some((c) => c.id === stickerCat)) stickerCat = 'all';
+    $('sticker-cats').innerHTML = [{ id: 'all', name: null }, ...categories]
       .map((c) => `<button class="chip ${c.id === stickerCat ? 'active' : ''}" data-scat="${c.id}">${esc(c.name ? tr(c.name) : t('cat.all'))}</button>`).join('');
-    $('sticker-grid').innerHTML = SK.STICKERS.filter((s) => stickerCat === 'all' || s.cat === stickerCat)
+    $('sticker-grid').innerHTML = stickers.filter((s) => stickerCat === 'all' || s.cat === stickerCat)
       .map((s) => `<button class="sticker-btn" data-sticker="${s.id}" title="${esc(tr(s.name))}" aria-label="${esc(tr(s.name))}"><img alt="" loading="lazy" src="${SK.thumbUrl(s)}"></button>`).join('');
   }
   $('sticker-cats').addEventListener('click', (e) => {
@@ -2610,7 +2843,7 @@
     const norm = (x) => String(x || '').toLowerCase().replace(/[ً-ٟـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
     const words = norm(q).split(/\s+/).filter(Boolean);
     const hit = (names) => !words.length || words.every((w) => names.some((n) => norm(n).includes(w)));
-    const tpls = D.TEMPLATES.filter((x) => hit([x.name.en, x.name.ar])).map((x) => ({ kind: 'tpl', id: 'tpl:' + x.id, tpl: x, name: x.name }));
+    const tpls = D.TEMPLATES.filter((x) => tools().basics !== false && hit([x.name.en, x.name.ar])).map((x) => ({ kind: 'tpl', id: 'tpl:' + x.id, tpl: x, name: x.name }));
     const ready = lib.designs.filter((d) => POD.designFor(d, st.product) && hit([d.name.en, d.name.ar, d.category])).map((d) => ({ kind: 'ready', id: 'lib:' + d.id, design: d, name: d.name }));
     return [...ready, ...tpls];
   }
@@ -2621,7 +2854,7 @@
       lib.items = [];
       $('lib-grid').innerHTML = '<div class="pv-loading" style="grid-column:1/-1"><div class="spinner"></div></div>';
     }
-    const recent = libRecent();
+    const recent = libRecent().filter((x) => !engraveOnly() || x.kind !== 'sticker');
     $('lib-recent-box').hidden = Boolean(lib.q) || lib.type === 'template' || !recent.length;
     if (!$('lib-recent-box').hidden) $('lib-recent').innerHTML = recent.map(libThumb).join('');
     try {
@@ -2635,12 +2868,12 @@
           const img = $('lib-grid').querySelector(`[data-tplthumb="${CSS.escape(x.id)}"]`);
           if (!img) continue;
           if (x.kind === 'ready' && x.design.kind !== 'template') lazyThumb(img, { preview: x.design.preview });
-          else lazyThumb(img, { tpl: x.kind === 'tpl' ? x.tpl : { id: x.design.id, items: x.design.items, aspect: x.design.aspect }, bg: x.kind === 'tpl' ? '#ffffff' : colourHex(x.design.product, x.design.color) });
+          else lazyThumb(img, { tpl: x.kind === 'tpl' ? x.tpl : { id: x.design.id, items: x.design.items, aspect: x.design.aspect }, bg: x.kind === 'tpl' ? '#ffffff' : thumbBg({ design: x.design, bg: colourHex(x.design.product, x.design.color) }) });
         }
         $('lib-more').hidden = true;
         return;
       }
-      const r = await POD.api(`/api/assets/search?q=${encodeURIComponent(lib.q)}&type=${lib.type}&page=${lib.page}`);
+      const r = await POD.api(`/api/assets/search?q=${encodeURIComponent(lib.q)}&type=${engraveOnly() && lib.type === 'all' ? 'icon' : lib.type}&page=${lib.page}`);
       if (my !== lib.token) return;
       lib.items.push(...r.items);
       $('lib-status').textContent = !lib.items.length ? t('lib.none') : lib.q ? t('lib.count', { n: POD.num(r.total) }) : t('lib.popular');
@@ -2692,9 +2925,8 @@
     if (!x) return;
     if (x.kind === 'tpl') return addTemplate(x.tpl);
     const full = await POD.api('/api/library/' + encodeURIComponent(x.design.id));
-    if (full.kind === 'template') return addTemplate({ id: full.id, items: full.items, aspect: full.aspect });
-    await loadObjects([...serialize(), ...remap(full.objects || [], full.area || area(), area())]);
-    commit();
+    if (full.kind === 'template') return addTemplate({ id: full.id, items: full.items, aspect: full.aspect }, groundFor(x.design));
+    await addReadyObjects(full);
   });
   $('lib-grid').addEventListener('click', libClick);
   $('lib-recent').addEventListener('click', libClick);
@@ -2721,8 +2953,11 @@
     if (typeof renderElBar === 'function') renderElBar();
     document.querySelectorAll('[data-sheet]').forEach((b) => b.classList.toggle('open', b.dataset.sheet === mode));
     syncSheetTitle();
+    // (A lantern's plaque close-up is for the whole screen: the sheet's own view of the design area takes over, QA #99.)
+    if (mode && st.closeUp) { if (Math.abs(st.zoom - st.closeUp) < 0.01) st.zoom = 1; st.closeUp = null; }
     requestAnimationFrame(() => {
       fit();
+      if (!mode) syncPlaque();
       // Switched to Embroidery (or back) with the Product sheet open: the zoom was worked out for the small design area
       // above the sheet; with the sheet closed, it is zoomed to the print area again (QA 26 Nov: a phone showed the
       // whole polo with a 1 cm embroidery box).
@@ -2972,6 +3207,24 @@
   // Group / Ungroup are one step in Undo: the pieces taken off and put back one by one each made a step of their own
   // (the first Undo did nothing, the next emptied the side), and some with positions taken inside the selection
   // before it was selected (Undo after Ungroup put the texts in the corner). QA 25 Nov.
+  /**
+   * Everything on this side that can be picked (the background and locked parts stay where they are), as one
+   * selection: on a phone a box can't be dragged round several things, and a tap picks one (Management, 30 Nov: "I
+   * need to resize the whole block"). On a computer, Ctrl/⌘ + A does the same.
+   */
+  const pickable = () => canvas.getObjects().filter((o) => o.selectable !== false && o.evented !== false && o.visible !== false && o.name !== 'Background' && o.name !== '__cropper' && !o.excludeFromExport);
+  function selectEverything() {
+    const objs = pickable();
+    if (!objs.length) return;
+    st.reselecting = true;
+    canvas.discardActiveObject();
+    st.reselecting = false;
+    canvas.setActiveObject(objs.length === 1 ? objs[0] : new fabric.ActiveSelection(objs, { canvas }));
+    canvas.requestRenderAll();
+    renderProps();
+    renderLayers();
+    renderFloatBar();
+  }
   function groupSelected() {
     const sel = active();
     if (!sel || sel.type !== 'activeSelection') return;
@@ -3056,6 +3309,7 @@
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
     style: '<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3" fill="currentColor"/><circle cx="12" cy="7.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="10" r="1.3" fill="currentColor"/><path d="M12 21a3 3 0 0 1 0-6h2"/>',
     dup: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+    all: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
     up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
     down: '<path d="M12 5v14M5 12l7 7 7-7"/>',
     del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
@@ -3214,7 +3468,10 @@
     const multi = o.type === 'activeSelection';
     const items = [];
     if (isText(o)) items.push(['edit-text', 'edit', 'fb.editText', true]);
-    if (multi) items.push(['group', 'group', 'group.make', false]);
+    // (Several things on the design and not all of them picked: «اختار الكل», so a whole block can be resized or moved.)
+    const all = pickable();
+    if (all.length > 1 && !(multi && canvas.getActiveObjects().length >= all.length)) items.push(['select-all', 'all', 'fb.selectAll', true]);
+    if (multi) items.push(['group', 'group', 'group.make', true]);
     if (o.type === 'group' && !isSticker(o)) items.push(['ungroup', 'ungroup', 'group.ungroup', false]);
     // (Phones: forward / backward are in the element's More; the bubble keeps copy and delete.)
     if (!multi) items.push(['duplicate', 'dup', 'props.duplicate', false], ...(MOBILE.matches ? [] : [['up', 'up', 'props.forward', false], ['down', 'down', 'props.backward', false]]));
@@ -3287,6 +3544,15 @@
     const act = btn.dataset.fb;
     if (act === 'edit-text' && isText(o)) {
       hideFloatBar();
+      // A phone: the words are typed in the sheet's own text box, as the Text tool does (typed on the strip of a mug
+      // they were about 10 px tall: QA #27); the view zooms in on the words above the sheet.
+      if (MOBILE.matches) {
+        setSheet('props');
+        renderProps();
+        const f = $('p-text');
+        if (f) { try { f.focus({ preventScroll: true }); f.select(); } catch (e) { /* none */ } }
+        return;
+      }
       o.enterEditing();
       o.selectAll();
       if (o.hiddenTextarea) o.hiddenTextarea.focus();
@@ -3294,6 +3560,7 @@
       return;
     }
     if (act === 'open-props') return setSheet('props');
+    if (act === 'select-all') return selectEverything();
     if (act === 'group') return groupSelected();
     if (act === 'ungroup') return ungroupSelected();
     if (act === 'duplicate') duplicateSelected();
@@ -4323,7 +4590,9 @@
       const all = Array.from(o.text.replace(/\s+/g, ' '));
       // (In its own direction, between isolates: "Happy Birthday 2026!" kept its "!" at its end on the Arabic page, and
       // a cut Arabic line its "…" at its own end on the English one. QA 26 Nov.)
-      return `“\u2068${all.length > 28 ? `${all.slice(0, 27).join('')}…` : all.join('')}\u2069”`;
+      // (Arabic quotes «…» on the Arabic page, “…” on the English one: #135.)
+      const [qo, qc] = POD.lang === 'ar' ? ['«', '»'] : ['“', '”'];
+      return `${qo}\u2068${all.length > 28 ? `${all.slice(0, 27).join('')}…` : all.join('')}\u2069${qc}`;
     }
     // (A ready design's picture: "Design picture", not its file name "art:trees-holly-plaid". Owner, 26 Nov.)
     if (/^art:/.test(o.name || '')) return t('layer.art');
@@ -4553,6 +4822,7 @@
     const fromColor = st.colorId;
     const fromSize = st.sizeId; // (before a sold-out size is switched below: the pieces follow from here)
     st.colorId = b.dataset.color;
+    noteColour();
     // The chosen size sold out in this colour: the first size there is.
     if (!sizeOk(st.product, st.colorId, st.product.sizes.find((z) => z.id === st.sizeId))) {
       const next = st.product.sizes.find((z) => sizeOk(st.product, st.colorId, z));
@@ -4900,67 +5170,97 @@
   }
   $('product-select').addEventListener('change', serial(async (e) => changeProduct(e.target.value, { ask: true })));
 
-  /** Switch product, carrying the design across by scaling it into the new print areas. */
-  async function changeProduct(id, { ask = false } = {}) {
+  /**
+   * Switch product, carrying the design across by scaling it into the new print areas.
+   *
+   * Always from the design as it was first placed (`st.origin`), never from the product before: fitting a design from
+   * one product to the next shrank it at every switch (a phone case's tall area made it smaller, and it never grew
+   * back: after 16 switches it was a dot. Owner, 29 Nov 2026: #73). The origin is the design, its product, size, print
+   * areas and ink when the customer last changed something; a switch on its own keeps it.
+   */
+  async function changeProduct(id, opts = {}) {
+    if (st.switching) return 'busy';
+    st.switching = true;
+    try { return await switchProduct(id, opts); } finally { st.switching = false; }
+  }
+  /** -> 'switched' | 'stayed' (the customer kept the product, or it is the one shown) | 'unknown' (no such product). */
+  async function switchProduct(id, { ask = false } = {}) {
     const next = products.find((p) => p.id === id);
-    if (!next || next === st.product) return;
-    const optionsBefore = st.options;
+    if (!next) return 'unknown';
+    if (next === st.product) return 'stayed';
+    cancelCrop();
+    commit(); // (what is on the canvas now, before reading it)
+    const prev = st.product;
+    const src = st.origin || originNow();
+    // The design's sides, in order: the ones on the product it was (first) placed on, then any side kept from an earlier
+    // switch that had no room for it («محفوظ لو رجعت لمنتج فيه مكان ليه», #97: it was lost at the first edit).
+    const parked = st.parked || {};
+    const mine = src.product.sides.filter((s) => (src.designs[s.id] || []).length).map((s) => ({ id: s.id, name: s.name, objects: src.designs[s.id], area: src.areas[s.id] }));
+    const kept = Object.values(parked.sides || {}).filter((k) => !mine.some((m) => m.id === k.id && src.product.sides.length > 1));
+    // Which side goes on which side of the new product, and what has no room there: known (and asked about) before
+    // anything changes, so the page stays as it was while the question is open (the price lost its lamination behind it).
+    //  - A product with one side takes the front (the first side with a design), whatever its own side is called: the
+    //    phone case's only side is "back", and a T-shirt's back went on it, the front left out (#97).
+    //  - Two-sided to two-sided: sides of the same name match (a T-shirt's back stays the hoodie's back).
+    //  - A kept side goes back to the side of its name when that is free, else to any free side.
+    const pairs = new Map(); // new product's side id -> { objects, area, name, id }
+    const waiting = mine.slice();
+    if (next.sides.length > 1 && src.product.sides.length > 1) {
+      for (const s of next.sides) {
+        const at = waiting.findIndex((m) => m.id === s.id);
+        if (at >= 0) pairs.set(s.id, waiting.splice(at, 1)[0]);
+      }
+    }
+    for (const s of next.sides) if (!pairs.has(s.id) && waiting.length) pairs.set(s.id, waiting.shift());
+    const stillKept = [];
+    for (const k of kept) {
+      const free = next.sides.length > 1 ? (next.sides.find((s) => s.id === k.id && !pairs.has(s.id)) || next.sides.find((s) => !pairs.has(s.id))) : null;
+      if (free) pairs.set(free.id, k);
+      else stillKept.push(k);
+    }
+    // The embroidery layer: to the new product's embroidery spot, or (no embroidery there) kept the same way.
+    const emb0 = src.product.embroidery && (src.designs[EMB] || []).length ? { objects: src.designs[EMB], area: src.areas[EMB] } : parked.emb || null;
+    const embLost = Boolean(emb0) && !next.embroidery;
+    // A side's design the new product has no room for: asked first, in the page (QA 26 Nov: dropped with only a message
+    // after it). Sides already kept from before are not asked about again.
+    const lostNow = waiting;
+    const what = [
+      ...(lostNow.length ? [t('msg.noRoomSides', { sides: lostNow.map((m) => tr(m.name)).join(' + ') })] : []),
+      ...(embLost && !parked.emb ? [t('msg.noRoomEmb')] : []),
+    ].join(POD.lang === 'ar' ? ' و' : ' and ');
+    if (what && ask && !(await POD.ask({
+      title: t('msg.noRoomTitle', { product: tr(next.name) }),
+      text: t('msg.noRoomConfirm', { product: tr(next.name), what }),
+      yes: t('msg.noRoomYes'),
+      no: t('msg.noRoomNo'),
+    }))) {
+      $('product-select').value = prev.id;
+      return 'stayed';
+    }
+    st.parked = { sides: Object.fromEntries([...stillKept, ...lostNow].map((k, i) => [`${k.id}:${i}`, { id: k.id, name: k.name, objects: k.objects, area: k.area }])), emb: embLost ? emb0 : null };
     st.options = {}; // options belong to a product
     seedBinding(next);
     seedFold(next);
-    cancelCrop();
-    commit();
-    const oldInk = inkFor(surfaceHex()); // (the new product may not have this colour: dark text then follows it)
-    const prev = st.product;
-    const pending = prev.sides.filter((s) => (st.designs[s.id] || []).length).map((s) => s.id);
-    const mapped = {};
-    const from = (sid) => sideDef(sid).printArea; // where the customer had moved it
+    const oldInk = src.ink; // (the new product may not have this colour: dark text then follows it)
     const nextSize = canPick(next.sizes.find((z) => z.id === st.sizeId)) ? st.sizeId : firstPick(next.sizes).id;
     const to = (s) => areaFor(next, s.id, nextSize, null);
-    // Sides of the same name match first (a T-shirt's back stays the hoodie's back), but a product with one side has
-    // only its face: the phone case's one side is called "back", and its design went on a T-shirt's back, the front
-    // left empty. Tester 2, 26 Nov.
-    const sameNames = prev.sides.length > 1;
-    for (const s of next.sides) {
-      if (sameNames && pending.includes(s.id)) {
-        mapped[s.id] = remap(st.designs[s.id], from(s.id), to(s));
-        pending.splice(pending.indexOf(s.id), 1);
-      }
-    }
-    for (const s of next.sides) {
-      if (!mapped[s.id] && pending.length) {
-        const sid = pending.shift();
-        mapped[s.id] = remap(st.designs[sid], from(sid), to(s));
-      }
-    }
-    // The embroidery layer: to the new product's embroidery spot, or (no embroidery there) left out.
-    const embObjs = st.designs[EMB] || [];
-    const lost = pending.map((sid) => tr(prev.sides.find((s) => s.id === sid).name));
-    if (embObjs.length && prev.embroidery) {
-      if (next.embroidery) mapped[EMB] = remap(embObjs, sideDef(EMB).printArea, next.embroidery.area);
-      else lost.push(t('emb.embroidery'));
-    }
-    // A side's design the new product has no room for: asked first, as it can't be got back (QA 26 Nov: dropped with
-    // only a message after it, and neither switching back nor Undo restored it).
-    if (lost.length && ask && !confirm(t('msg.noRoomConfirm', { product: tr(next.name), sides: lost.join(' + ') }))) {
-      st.options = optionsBefore;
-      $('product-select').value = prev.id;
-      // (Everything as before, the price too: it showed the price without the options. QA 26 Nov.)
-      renderOptions();
-      refreshPrice();
-      return;
-    }
-    if (lost.length) toast(t('msg.noRoom', { product: tr(next.name), sides: lost.join(' + ') }));
+    // Sized by the design's own outline, not by the print area it was started on (js/fit-design.js, #97).
+    const mapped = {};
+    for (const s of next.sides) if (pairs.has(s.id)) mapped[s.id] = window.POD_FIT.fit(pairs.get(s.id).objects, pairs.get(s.id).area, to(s));
+    if (emb0 && next.embroidery) mapped[EMB] = window.POD_FIT.fit(emb0.objects, emb0.area, next.embroidery.area);
+    if (what) toast(t('msg.noRoom', { product: tr(next.name), what }));
     const wasEmb = st.side === EMB;
     st.product = next;
+    POD.setMade(POD.isMade(st.product));
     st.designs = mapped;
     st.offsets = {}; // the new product starts at its standard print position
     st.history = {};
-    if (!canPick(next.colors.find((c) => c.id === st.colorId))) {
+    const wantedColour = colourOn(next, prev);
+    if (wantedColour !== st.colorId) {
       // The quantities typed for the colour shown follow to the colour the new product starts on (they were dropped
       // to one piece without a word: QA 26 Nov). Other colours the new product doesn't have go, and that is said.
       const was = st.colorId;
-      st.colorId = firstPick(next.colors).id;
+      st.colorId = wantedColour;
       if (st.qty && st.qty[was] && !st.qty[st.colorId]) {
         st.qty = { ...st.qty, [st.colorId]: st.qty[was] };
         delete st.qty[was];
@@ -4970,9 +5270,20 @@
     }
     st.sizeId = nextSize;
     st.pattern = normPattern(next, st.pattern);
-    st.side = wasEmb && next.embroidery ? EMB : (sameNames && next.sides.find((s) => s.id === hostOf(st.side))?.id) || next.sides.find((s) => (mapped[s.id] || []).length)?.id || next.sides[0].id;
+    // The side shown: the same one when the product before had sides of that name (not the phone case's only side,
+    // called "back"), else the first with the design on it.
+    const keepSide = prev.sides.length > 1;
+    st.side = wasEmb && next.embroidery ? EMB : (keepSide && next.sides.find((s) => s.id === hostOf(st.side))?.id) || next.sides.find((s) => (mapped[s.id] || []).length)?.id || next.sides[0].id;
+    // The design now saves as the new product's (#109): in its own slot when that product already has a saved design,
+    // so switching never writes over it.
+    draftKey = next.id;
+    if (draftMode) {
+      const there = await Promise.race([POD.drafts.get(next.id).catch(() => null), new Promise((r) => setTimeout(() => r(null), 3000))]);
+      if (there && there.designs && Object.values(there.designs).some((o) => o && o.length)) newDraftSlot();
+    }
     const url = new URL(location.href);
     url.searchParams.set('product', next.id);
+    if (draftKey === next.id) url.searchParams.delete('draft');
     history.replaceState(null, '', url);
     renderOptions();
     await Promise.all([applyMockup(), loadObjects(st.designs[st.side])]);
@@ -4986,9 +5297,83 @@
     const newInk = inkFor(surfaceHex());
     if (oldInk !== newInk && !laser()) swapInk(oldInk, newInk);
     if (oldInk !== newInk) await swapArtCopies();
+    st.origin = src; // the next switch starts from the same design
     refreshChrome();
     renderProps();
+    return 'switched';
   }
+  /**
+   * The colour a product starts on after a switch (owner, 30 Nov 2026: #90 point 4, #97): the colour the customer chose
+   * (`st.wantColour`: the one the design opened on or the last one picked, not one a switch fell back to) by its id;
+   * failing that the same name or the same colour; failing that the lightest the product has. Never a dark colour
+   * the customer didn't choose when a light one is there (white → the clear phone case → the poster came out black,
+   * and black stayed). A laser product's "colours" are its materials: its own first one, unless it has that very one.
+   */
+  function colourOn(next, prev) {
+    const list = next.colors.filter(canPick);
+    if (!list.length) return firstPick(next.colors).id;
+    const want = st.wantColour || prev.colors.find((c) => c.id === st.colorId) || null;
+    if (next.laser) return ((prev.laser && list.find((c) => c.id === st.colorId)) || list[0]).id;
+    if (!want) return list[0].id;
+    const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    const byId = list.find((c) => c.id === want.id);
+    const byName = list.find((c) => (want.name && c.name && (same(c.name.en, want.name.en) || same(c.name.ar, want.name.ar))) || same(c.hex, want.hex));
+    const lightest = list.slice().sort((a, b) => POD.luminance(b.hex) - POD.luminance(a.hex))[0];
+    return (byId || byName || lightest).id;
+  }
+
+  /** The design as it is now, as a switch's starting point: its product, sides, print areas (where moved) and ink. */
+  function originNow() {
+    const p = st.product;
+    return {
+      product: p,
+      designs: { ...st.designs },
+      areas: Object.fromEntries([...p.sides.map((s) => [s.id, sideDef(s.id).printArea]), ...(p.embroidery ? [[EMB, sideDef(EMB).printArea]] : [])]),
+      ink: inkFor(surfaceHex()),
+      colorId: st.colorId, // the colour it was made on (the sheet starts each product on one the design shows on)
+      colorHex: surfaceHex(),
+    };
+  }
+  /**
+   * For «نفس التصميم على منتجات تانية» (#73 stage B, js/more-products.js): the design as first placed, which the sheet
+   * fits on each product the way a switch here does (from `sides[id].area` into the product's print area), and what
+   * the editor shows now. `mode`: 'new' (a new design), 'cartEdit' (changing a cart item), 'revise' (a new version for
+   * an order) or 'shopEdit' (the team's edit): the sheet is for the first two only.
+   */
+  function designForMore() {
+    cancelCrop();
+    commit();
+    const o = st.origin || originNow();
+    const copy = (x) => JSON.parse(JSON.stringify(x));
+    const sides = {};
+    for (const sd of o.product.sides) if ((o.designs[sd.id] || []).length) sides[sd.id] = { objects: copy(o.designs[sd.id]), area: { ...o.areas[sd.id] } };
+    const embroidery = o.product.embroidery && (o.designs[EMB] || []).length ? { objects: copy(o.designs[EMB]), area: { ...o.areas[EMB] } } : null;
+    return {
+      productId: o.product.id,
+      ink: o.ink,
+      colorId: o.colorId || null,
+      colorHex: o.colorHex || null,
+      sides,
+      embroidery,
+      now: { productId: st.product.id, colorId: st.colorId, sizeId: st.sizeId },
+      sizePicked: Boolean(st.sizePicked), // (the size shown was chosen by the customer, not just the first one)
+      nameList: Boolean(st.mergeList), // (one design, many names: not for the sheet)
+      mode: modeForMore(),
+    };
+  }
+  const modeForMore = () => (st.shopEdit ? 'shopEdit' : st.revise ? 'revise' : st.editingCartIndex !== null ? 'cartEdit' : 'new');
+  window.POD_EDITOR_MORE = {
+    design: designForMore,
+    /** The mode alone, for showing the button: reads nothing from the canvas (design() saves what is on it first). */
+    mode: modeForMore,
+    /** «ظبّطه في المحرر»: the editor switches to that product (from the design as first placed). */
+    /** -> 'switched' | 'stayed' | 'unknown' | 'busy' (a switch is already running). */
+    openOn: async (productId) => {
+      const result = await changeProduct(productId, { ask: true });
+      $('product-select').value = st.product.id;
+      return result;
+    },
+  };
 
   function remap(objects, from, to) {
     const s = Math.min(to.w / from.w, to.h / from.h);
@@ -5115,6 +5500,7 @@
     const key = e.key.toLowerCase();
     if (mod && key === 'z') { e.preventDefault(); serial(() => stepHistory(e.shiftKey ? 1 : -1))(); return; }
     if (mod && key === 'y') { e.preventDefault(); serial(() => stepHistory(1))(); return; }
+    if (mod && key === 'a') { e.preventDefault(); selectEverything(); return; }
     if (!o) return;
     if (key === 'escape' && $('pv').hidden && $('size-ask').hidden) { e.preventDefault(); deselectAll(); return; }
     if (mod && key === 'd') { e.preventDefault(); duplicateSelected(); return; }
@@ -5148,7 +5534,7 @@
    */
   async function reportChecks(sideId, issues) {
     // Text layers are named “like this” in the layers list; the warning texts add their own quotes.
-    const short = (v) => String(v || '').replace(/^“([\s\S]*)”$/, '$1').slice(0, 60);
+    const short = (v) => String(v || '').replace(/^[“«]([\s\S]*)[”»]$/, '$1').slice(0, 60);
     const out = [];
     for (const i of issues) {
       if (i.key === 'check.lowres') out.push({ id: 'lowResImage', level: 'fail', side: sideId, params: { name: short(i.params.name), dpi: i.params.dpi } });
@@ -5279,6 +5665,20 @@
       const hidden = pts.filter((pt) => above.some((x) => solid(x, pt))).length;
       if (hidden >= pts.length * 0.6) issues.push({ level: 'error', key: 'check.hidden', obj: o, params: { name: layerName(o) } });
     });
+    // Two name-list fields on top of each other print as one smudge («{CNapany}», QA #115).
+    {
+      const flds = objs.filter((o) => isText(o) && /\{[^{}\n]+\}/.test(String(o.text || '')));
+      flds.forEach((o, i) => {
+        const r = absRect(o);
+        const hit = flds.slice(i + 1).find((x) => {
+          const q = absRect(x);
+          const w = Math.min(r.left + r.width, q.left + q.width) - Math.max(r.left, q.left);
+          const h = Math.min(r.top + r.height, q.top + q.height) - Math.max(r.top, q.top);
+          return w > Math.min(r.width, q.width) * 0.2 && h > Math.min(r.height, q.height) * 0.3;
+        });
+        if (hit) issues.push({ level: 'warn', key: 'check.fieldsOverlap', obj: hit, params: { a: layerName(o), b: layerName(hit) } });
+      });
+    }
     // A name-list field ({Name}) on a product without name lists would print as it is.
     if (!st.product.merge) {
       for (const o of objs) if (isText(o) && hasShopField(o.text)) issues.push({ level: 'error', key: 'check.fieldText', obj: o, params: { name: layerName(o) } });
@@ -5555,7 +5955,8 @@
   document.addEventListener('focusout', (e) => { if (e.target.id === 'p-text') setTimeout(() => paintSampleNote(st.issues), 0); });
   canvas.on('text:editing:entered', () => paintSampleNote(st.issues));
   canvas.on('text:editing:exited', () => paintSampleNote(st.issues));
-  canvas.on('selection:cleared', () => { st.freshText = null; paintSampleNote(st.issues); });
+  canvas.on('selection:cleared', () => { st.freshText = null; paintSampleNote(st.issues); syncBack(); });
+  canvas.on('selection:created', () => syncBack());
   canvas.on('selection:updated', () => paintSampleNote(st.issues));
   canvas.on('selection:created', () => paintSampleNote(st.issues));
   $('check-list').addEventListener('click', (e) => {
@@ -5605,8 +6006,12 @@
   function designedSides() {
     return allSides().filter((s) => shownOn(s.id) > 0);
   }
-  /** How many sides of the product carry something (the embroidery counts as the side it is on), as the shop prices it. */
-  const decoratedCount = () => new Set(designedSides().map((s) => hostOf(s.id))).size;
+  /**
+   * How many sides of the product are printed, as the shop prices it. Embroidery is its own price (the product's
+   * embroidery surcharge), so a side that is only stitched is not a printed side (Management, 1 Dec 2026, QA #159).
+   */
+  const printedHosts = () => new Set(designedSides().filter((s) => s.id !== EMB).map((s) => hostOf(s.id)));
+  const decoratedCount = () => printedHosts().size;
   /**
    * More copies never cost less than fewer (owner, 27 Nov: 900 envelopes as 500 + 4 × 100 were 2,450 while 1,000 were
    * 2,100): each colour's packs of one family cost at most the cheapest packs that make at least as many copies. The
@@ -5709,7 +6114,7 @@
     const sum = $('buy-sum');
     if (sum) {
       const copies = packs() && !(p.merge && st.mergeList) ? copiesIn(qtyLines()) : null;
-      const pieces = p.merge && st.mergeList ? t('buy.names', { n: POD.num(mergeCount()) }) : copies != null ? POD.plural(packWordHere(), copies) : plural('qty.unitPieces', qtyTotal());
+      const pieces = p.merge && st.mergeList ? POD.plural('buy.names', mergeCount()) : copies != null ? POD.plural(packWordHere(), copies) : plural('qty.unitPieces', qtyTotal());
       sum.classList.toggle('ask', askSize);
       sum.hidden = p.kind === 'book';
       // (Packs: the pack is the size, "100 cards"; the count only when more than one pack is ordered.)
@@ -5732,7 +6137,11 @@
     const notes = [];
     refreshPrice(notes);
     if (embFee) notes.push(t('emb.fee', { price: money(embFee) }));
-    if (activeSides().length > 1 && perSide > 0) notes.push(n > 1 ? t('price.bothSides') : t('price.addSide', { price: money(perSide) }));
+    // (Embroidered on one side and printed on another: say what is really done, not "both sides printed". QA #159.)
+    const embOnly = embFee && emb() && n > 0 && !printedHosts().has(emb().side);
+    const sideName = (id) => tr((allSides().find((x) => x.id === id) || {}).name || '');
+    if (embOnly) notes.push(t('price.embAndPrint', { emb: sideName(emb().side), print: [...printedHosts()].map(sideName).join(' + ') }));
+    else if (activeSides().length > 1 && perSide > 0) notes.push(n > 1 ? t('price.bothSides') : t('price.addSide', { price: money(perSide) }));
     // (Products sold in packs show each pack's own price on its chip: no add-on note.)
     if (size.surcharge && !p.sizes.some((z) => z.surcharge < 0)) notes.push(`${tr(size.label)} ${addOn(size.surcharge)}`);
     $('price-note').textContent = notes.join(POD.sep ? POD.sep() : ' · ');
@@ -5745,7 +6154,50 @@
     renderLayers();
     renderCheck();
     renderMerge();
+    renderTools();
     renderQty();
+  }
+  /** The product's own tools: the photo and AI buttons, the stickers, the Library's sticker chip. */
+  let toolsFor = null;
+  const LOGO_WORDS = [
+    ['.tool[data-flyout="upload"] span', 'i18n', 'tool.logo'],
+    ['.tool[data-flyout="upload"]', 'i18nTitle', 'tool.logo.title'],
+    ['#flyout-upload .fly-head h4', 'i18n', 'fly.upload.logo'],
+    ['#dropzone [data-i18n-html]', 'i18nHtml', 'fly.upload.logoDrop'],
+    ['#dropzone .muted', 'i18n', 'fly.upload.logoTypes'],
+  ];
+  function renderTools() {
+    const up = document.querySelector('.tool[data-flyout="upload"]');
+    if (up) up.hidden = noUpload();
+    // Logo files only: the file picker offers them, the panel says so, no import from a link, no background removal.
+    const fi = $('file-input');
+    if (fi) {
+      if (!fi.dataset.accept) fi.dataset.accept = fi.accept;
+      fi.accept = logosOnly() ? '.svg,.pdf,.ai,.eps,image/svg+xml,application/pdf,application/postscript,application/illustrator' : fi.dataset.accept;
+    }
+    // (The button and the panel say "logo", not "photo": their wording keys swapped, so a language change keeps them.)
+    for (const [sel, key, logoKey] of LOGO_WORDS) {
+      const el = document.querySelector(sel);
+      if (!el) continue;
+      const was = `was${key[0].toUpperCase()}${key.slice(1)}`;
+      if (!el.dataset[was]) el.dataset[was] = el.dataset[key];
+      el.dataset[key] = logosOnly() ? logoKey : el.dataset[was];
+    }
+    POD.applyI18n(document.querySelector('.tool[data-flyout="upload"]').parentElement);
+    POD.applyI18n($('flyout-upload'));
+    document.querySelectorAll('#flyout-upload .imp, #flyout-upload .auto-bg, #flyout-upload p[data-i18n="fly.upload.tip"]').forEach((x) => { x.hidden = logosOnly(); });
+    const ai = document.querySelector('.tool[data-flyout="ai"]');
+    if (ai) ai.hidden = !st.aiOn || tools().ai === false;
+    const chip = document.querySelector('#lib-types [data-ltype="sticker"]');
+    if (chip) chip.hidden = engraveOnly();
+    if (toolsFor === st.product.id) return;
+    toolsFor = st.product.id;
+    if ((noUpload() && !$('flyout-upload').hidden) || (tools().ai === false && !$('flyout-ai').hidden)) closeFlyouts();
+    if (engraveOnly() && lib.type === 'sticker') {
+      lib.type = 'all';
+      document.querySelectorAll('#lib-types [data-ltype]').forEach((x) => x.classList.toggle('active', x.dataset.ltype === 'all'));
+    }
+    renderStickers();
   }
 
   // ---------- Pieces: one artwork, several identical items, sizes or colours ----------
@@ -5990,6 +6442,73 @@
       }
     }
   }
+  /**
+   * More copies for the same price (Management approved 2 Dec 2026, #157): 400 cards cost what 500 do (the shop never
+   * charges more than the cheapest packs that make at least as many), so say so with a one-tap change. One colour and
+   * kind of pack; the most copies, up to the biggest pack more, that cost no more than now. null: nothing to say.
+   */
+  function sameMore() {
+    const p = st.product;
+    if (!packs() || (p.merge && st.mergeList) || p.kind === 'book') return null;
+    const lines = qtyLines();
+    const groups = lines.length ? packGroups(lines) : null;
+    if (!groups || groups.length !== 1) return null;
+    const g = groups[0];
+    const fam = p.sizes.filter((z) => counted(z) && z.family === g.family && sizeOk(p, g.color, z) && !z.off && !z.soldOut);
+    if (!fam.length) return null;
+    const copies = copiesIn(g.lines);
+    const now = cappedTotal(lines);
+    const step = Math.min(...fam.map((z) => z.copies));
+    const biggest = Math.max(...fam.map((z) => z.copies));
+    // The packs that make c copies, at their price (sizes mixed, or one size n times).
+    const picksFor = (c) => {
+      if (mix().sizes) {
+        const m = cheapestPacks(c, fam);
+        return m ? { picks: [...m], cost: [...m].reduce((a, [id, n]) => a + unitPrice(id) * n, 0) } : null;
+      }
+      let best = null;
+      for (const z of fam) {
+        const n = c / z.copies;
+        if (Number.isInteger(n) && n >= 1 && n <= 1000 && (!best || unitPrice(z.id) * n < best.cost)) best = { picks: [[z.id, n]], cost: unitPrice(z.id) * n };
+      }
+      return best;
+    };
+    let found = null;
+    for (let k = 1, c = copies + step; k <= 40 && c <= 10000 && c <= copies + biggest; k++, c += step) {
+      const b = picksFor(c);
+      if (!b) continue;
+      if (b.cost < now - 0.5) return null; // cheaper: the shop's other tip says that
+      if (b.cost <= now + 0.5) found = { color: g.color, copies: c, from: copies, picks: b.picks, pack: fam.find((z) => z.copies === c) || null };
+    }
+    return found;
+  }
+  /** The tip line under the quantity box (#157), or nothing. */
+  function sameMoreHtml() {
+    const m = sameMore();
+    if (!m) return '';
+    // (In the product's own word when one pack makes that many: «٥٠٠ كارت», not «٥٠٠ نسخة».)
+    const plain = m.pack && /^[\d٠-٩][\d٠-٩,٬]*\s+[^\d٠-٩×·(),]+$/u.test(String(tr(m.pack.label)).trim());
+    const more = plain ? tr(m.pack.label) : POD.plural(packWordHere(), m.copies);
+    return `<p class="small qty-same" role="status">${esc(t('qty.sameMore', { more, now: POD.num(m.from) }))} <button type="button" class="link-btn" data-qsame="${m.copies}">${esc(t('cart.qtyTake', { copies: more }))}</button></p>`;
+  }
+  /** Drawn again while a box is typed in (the table itself is not redrawn then). */
+  function paintSame() {
+    const box = $('qty-field');
+    if (!box) return;
+    const old = box.querySelector('.qty-same');
+    const html = sameMoreHtml();
+    if (old) old.outerHTML = html || '';
+    else if (html) { const sum = box.querySelector('.qty-sum'); if (sum) sum.insertAdjacentHTML('afterend', html); }
+  }
+  /** «خليها ٥٠٠ كارت»: the packs that make that many, at the same price. */
+  function takeSame(copies) {
+    const m = sameMore();
+    if (!m || m.copies !== copies) return;
+    if (!mix().sizes && m.picks.length === 1 && m.picks[0][0] !== st.sizeId) changeSize(m.picks[0][0]);
+    st.qty = { [m.color]: Object.fromEntries(m.picks) };
+    refreshChrome();
+    renderQty({ force: true });
+  }
   let qtyRedraw = false;
   let qtyPressAt = 0;
   if ($('qty-field')) $('qty-field').addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('.qty-in')) qtyPressAt = performance.now(); }, true);
@@ -6075,6 +6594,7 @@
         </table></div>
         ${mix().colors && colors.length < p.colors.length ? `<select class="qty-add" id="qty-add"><option value="">${esc(t('qty.addColour'))}</option>${p.colors.filter((c) => !g[c.id] && !c.soldOut).map((c) => `<option value="${c.id}">${esc(tr(c.name))}</option>`).join('')}</select>` : ''}`}
       <p class="small qty-sum">${esc(qtySumText())}</p>
+      ${sameMoreHtml()}
       ${total > 1 ? `<p class="muted small" style="margin:2px 0 0;line-height:1.5">${esc(t(packs() ? 'qty.helpPacks' : mix().sizes || mix().colors ? 'qty.help' : 'qty.helpSame'))}</p>` : ''}`;
   }
   function redrawQtyIfLeft() {
@@ -6192,8 +6712,11 @@
       refreshPrice();
       const sum = $('qty-field').querySelector('.qty-sum');
       if (sum) sum.textContent = qtySumText();
+      paintSame();
     });
     $('qty-field').addEventListener('click', (e) => {
+      const same = e.target.closest('[data-qsame]');
+      if (same) { takeSame(Number(same.dataset.qsame)); return; }
       if (e.target.closest('[data-qgrid]')) {
         st.qtyGridOpen = true;
         renderQty({ force: true });
@@ -6422,7 +6945,7 @@
     const label = (i) => String(L.rows[i][0] || '').slice(0, 40) || t('merge.emptyValue');
     body.innerHTML = `
       <div class="merge-sum">
-        <span><strong>${esc(t(few(L.rows.length) ? 'merge.countFew' : 'merge.count', { n: POD.num(L.rows.length) }))}</strong>${esc(POD.sep ? POD.sep() : ' · ')}${esc(L.fileName || '')}</span>
+        <span><strong>${esc(POD.plural('merge.count', L.rows.length))}</strong>${esc(POD.sep ? POD.sep() : ' · ')}${esc(L.fileName || '')}</span>
         <button class="btn btn-sm" data-merge="remove">${esc(t('merge.remove'))}</button>
       </div>
       ${L.truncated ? `<p class="small merge-warn">${esc(t('merge.truncated', { n: POD.num(L.total), max: POD.num(L.rows.length) }))}</p>` : ''}
@@ -6515,7 +7038,9 @@
     const arabic = D.ARABIC_RE.test(sample);
     const font = arabic ? 'Cairo' : 'Montserrat';
     await D.ensureFont(font, 'bold', 'normal');
-    addObject(new fabric.IText(token, {
+    // The fields already on this side, in the order they were added (before this one).
+    const fields = canvas.getObjects().filter((x) => isText(x) && /\{[^{}\n]+\}/.test(String(srcText(x))));
+    const obj = new fabric.IText(token, {
       name: token,
       fontFamily: font,
       fontWeight: 'bold',
@@ -6524,7 +7049,62 @@
       fill: inkFor(surfaceHex()),
       textAlign: 'center',
       mergeFit: 0.9,
-    }));
+    });
+    // (The size of the last field, so a column of fields stays even: the sixth came out bigger than the five before
+    // it, which had been made smaller to fit. QA on #115.)
+    if (fields.length) {
+      const last = fields[fields.length - 1];
+      obj.set({ fontSize: Math.min(obj.fontSize, last.fontSize * Math.abs(last.scaleY || 1)) });
+    }
+    addObject(obj);
+    // A second field goes a line under the last one (name, then title, then phone), not on top of it, which printed the
+    // two over each other on every card (#115). When the next line would leave the print area (a fifth and sixth field
+    // on a business card: company, city), the fields are made smaller and spaced again to fit, instead of starting
+    // again over the first ones (QA, 1 Dec); when the customer has moved them about, the new one takes a free spot,
+    // smaller if it has to.
+    if (fields.length) {
+      // (Inside the safe zone, the green line: text past it is flagged «قريب أوي من الحافة».)
+      const a = rects().safe.w > 0 ? rects().safe : area();
+      const gap = Math.round(a.h * 0.03);
+      const box = (x) => { x.setCoords(); return x.getBoundingRect(true, true); };
+      const mid = (b) => b.left + b.width / 2;
+      const moveTo = (x, top, cx) => { const b = box(x); x.set({ top: x.top + (top - b.top), left: x.left + (cx - mid(b)) }); x.setCoords(); };
+      const last = box(fields[fields.length - 1]);
+      const nb = box(obj);
+      const under = last.top + last.height + gap;
+      const column = fields.every((f) => Math.abs(mid(box(f)) - mid(last)) < 2);
+      if (under + nb.height <= a.y + a.h) moveTo(obj, under, mid(last));
+      else if (column) {
+        // The column, top to bottom, then the new one, made smaller together so all fit, spaced a line apart.
+        const all = [...fields].sort((p, q) => box(p).top - box(q).top).concat(obj);
+        const tall = () => all.reduce((m, x) => m + box(x).height, 0) + gap * (all.length - 1);
+        // (A text's height doesn't shrink exactly with its size: measured again until the column is inside.)
+        for (let n = 0; n < 4 && tall() > a.h; n++) {
+          const k = (a.h - gap * (all.length - 1)) / (tall() - gap * (all.length - 1)) - 0.01;
+          all.forEach((x) => x.set({ fontSize: Math.max(4, x.fontSize * k) }));
+        }
+        let y = Math.max(a.y, Math.min(box(all[0]).top, a.y + a.h - tall()));
+        for (const x of all) { moveTo(x, y, mid(last)); y += box(x).height + gap; }
+      } else {
+        // A free spot down the print area, at its size, else smaller; else above the first, as before.
+        const taken = fields.map(box);
+        const clear = (t, h) => taken.every((b) => t + h + gap / 2 <= b.top || t >= b.top + b.height + gap / 2);
+        const size0 = obj.fontSize;
+        let done = false;
+        for (const k of [1, 0.8, 0.65, 0.5]) {
+          obj.set({ fontSize: size0 * k });
+          const h = box(obj).height;
+          for (let t = a.y; t + h <= a.y + a.h && !done; t += Math.max(2, gap / 2)) if (clear(t, h)) { moveTo(obj, t, mid(last)); done = true; }
+          if (done) break;
+        }
+        if (!done) {
+          obj.set({ fontSize: size0 });
+          const first = taken.reduce((m, b) => (b.top < m.top ? b : m), taken[0]);
+          moveTo(obj, Math.max(a.y, first.top - gap - box(obj).height), mid(last));
+        }
+      }
+      canvas.requestRenderAll();
+    }
     commit();
   }
   function downloadExample() {
@@ -6911,7 +7491,8 @@
   const aiTool = document.querySelector('.tool[data-flyout="ai"]');
   aiTool.hidden = true;
   POD.api('/api/ai/status').then((r) => {
-    aiTool.hidden = !r.enabled;
+    st.aiOn = Boolean(r.enabled);
+    aiTool.hidden = !r.enabled || tools().ai === false;
     $('ai-off').hidden = r.enabled;
     $('ai-on').hidden = !r.enabled;
   }).catch(() => { $('ai-off').hidden = false; $('ai-on').hidden = true; });
@@ -7007,7 +7588,7 @@
     const lb = e.target.closest('[data-logo]');
     if (lb) {
       const tpl = aiState.logos[Number(lb.dataset.logo)];
-      if (tpl) await addTemplate(tpl);
+      if (tpl) await addTemplate(tpl, '', { add: true }); // (a logo is added to the design, never replaces it)
     }
   }));
 
@@ -7213,7 +7794,7 @@
       for (const sd of sides) {
         await showSide(sd.id);
         // (Fabrics: the repeat style and tile size go with it, as with a design for the cart: QA 25 Nov.)
-        sidesPayload[sd.id] = { objects: await inlineImages(st.designs[sd.id]), ...(st.offsets[sd.id] ? { offset: st.offsets[sd.id] } : {}), ...(st.pattern ? { pattern: { repeat: st.pattern.repeat, tileCm: st.pattern.tileCm } } : {}), area: xywh(baseArea(sd.id)) };
+        sidesPayload[sd.id] = { objects: await inlineImages(st.designs[sd.id]), ...(st.offsets[sd.id] ? { offset: offsetOut(sd.id) } : {}), ...(st.pattern ? { pattern: { repeat: st.pattern.repeat, tileCm: st.pattern.tileCm } } : {}), area: xywh(baseArea(sd.id)) };
         previews[sd.id] = await toDataUrl(URL.createObjectURL(await exportPreview()));
       }
       await showSide(original);
@@ -7279,15 +7860,24 @@
     draftTimer = null;
     if (!draftMode || st.exporting || startingOver) return draftSaving;
     // The customer's own saved design stays until this one is changed (then this one is saved instead).
+    // Changed, it is saved as a design of its own: the saved one stays as it is (#109: it was written over).
     if (heldDraft) {
-      if (!st.dirty && !force) return draftSaving;
+      if (!st.dirty && !force) return Promise.resolve('waiting');
       heldDraft = null;
       hideHeldBar();
+      newDraftSlot();
+    }
+    if (untouched) {
+      // (A colour, size or way of printing chosen is a change too: the customer's choice, kept.)
+      const same = typeof untouched !== 'object' || (st.colorId === untouched.colorId && st.sizeId === untouched.sizeId && st.method === untouched.method);
+      if (!st.dirty && !force && same) return Promise.resolve('waiting');
+      untouched = false;
     }
     const designs = {};
     for (const s of keptSides()) designs[s.id] = s.id === st.side ? serialize() : (st.designs[s.id] || []);
     const empty = !Object.values(designs).some((o) => o.length);
     const productId = st.product.id;
+    const key = draftKey;
     const meta = { productId, colorId: st.colorId, sizeId: st.sizeId, side: st.side, offsets: { ...st.offsets }, areas: placedAreas(), ...(st.pattern ? { pattern: { ...st.pattern } } : {}), method: st.method, options: st.options || {}, mergeList: st.mergeList || null, qty: st.qty || null, library: st.libraryId || null, libraryNames: st.libraryNames || null, openedColor: st.openedColor || null, sizePicked: Boolean(st.sizePicked), view: viewOk(st.view) ? st.view : null };
     let preview = null;
     if (!empty && !quick) {
@@ -7304,7 +7894,7 @@
       try {
         if (empty) {
           step = 'remove';
-          await inTime(POD.drafts.remove(productId), DRAFT_MS);
+          await inTime(POD.drafts.remove(key), DRAFT_MS);
           return true;
         }
         const inl = {};
@@ -7314,8 +7904,8 @@
         const blob = preview ? await inTime(preview, DRAFT_MS).catch(() => null) : lastPreview;
         if (blob) lastPreview = blob;
         step = 'store';
-        const ok = await inTime(POD.drafts.set(productId, { ...meta, designs: inl, preview: blob, savedAt: new Date().toISOString() }), DRAFT_MS * 2);
-        if (ok && !rescueWritten) try { localStorage.removeItem('pod-rescue:' + productId); } catch (e) { /* private mode */ }
+        const ok = await inTime(POD.drafts.set(key, { ...meta, designs: inl, preview: blob, savedAt: new Date().toISOString() }), DRAFT_MS * 2);
+        if (ok && !rescueWritten) try { localStorage.removeItem('pod-rescue:' + key); } catch (e) { /* private mode */ }
         if (!ok) reportSave('store refused');
         return ok;
       } catch (e) {
@@ -7328,7 +7918,7 @@
   function scheduleDraft() {
     if (!draftMode) return;
     clearTimeout(draftTimer);
-    draftTimer = setTimeout(() => { saveDraft().then((ok) => setSavedMark(ok ? 'saved' : 'failed')); }, 600);
+    draftTimer = setTimeout(() => { saveDraft().then((ok) => setSavedMark(ok === 'waiting' ? 'waiting' : ok ? 'saved' : 'failed')); }, 600);
   }
   /**
    * The mark beside the logo on phones: "Saved" once the design is kept on this device (it saves itself a moment
@@ -7338,7 +7928,8 @@
   function setSavedMark(state) {
     const mark = $('ed-saved');
     if (!mark) return;
-    const show = draftMode && !st.shopEdit && !st.revise && st.editingCartIndex === null && designedSides().length > 0 && state !== 'failed';
+    // (Not while an opened design waits for a first change: nothing of it is saved yet, #138.)
+    const show = draftMode && !st.shopEdit && !st.revise && st.editingCartIndex === null && designedSides().length > 0 && state !== 'failed' && state !== 'waiting';
     mark.hidden = !show;
     if (show) $('ed-saved-text').textContent = t('ed.saved');
   }
@@ -7357,7 +7948,7 @@
       const json = JSON.stringify({ at: Date.now(), acct, productId: st.product.id, colorId: st.colorId, sizeId: st.sizeId, side: st.side, offsets: st.offsets, areas: placedAreas(), pattern: st.pattern || null, method: st.method, options: st.options || {}, qty: st.qty || null, library: st.libraryId || null, libraryNames: st.libraryNames || null, openedColor: st.openedColor || null, sizePicked: Boolean(st.sizePicked), designs });
       // Pictures live in the browser's memory only while the page is open: those designs rely on the real save.
       if (json.includes('"blob:') || json.length > 1500000) return;
-      localStorage.setItem('pod-rescue:' + st.product.id, json);
+      localStorage.setItem('pod-rescue:' + draftKey, json);
       rescueWritten = true;
     } catch (e) { console.warn('[draft] quick copy:', e.message); }
   }
@@ -7375,7 +7966,7 @@
     const to = new URL(a.href, location.href);
     if (to.origin !== location.origin) return;
     e.preventDefault();
-    Promise.race([saveDraft({ quick: true }).then(() => POD.drafts.flush && POD.drafts.flush(st.product.id)), new Promise((r) => setTimeout(r, 3000))])
+    Promise.race([saveDraft({ quick: true }).then(() => POD.drafts.flush && POD.drafts.flush(draftKey)), new Promise((r) => setTimeout(r, 3000))])
       .finally(() => { location.href = to.href; });
   }, true);
 
@@ -7396,6 +7987,34 @@
     try { return sessionStorage.getItem('pod-admin-token') || ''; } catch (e) { return ''; }
   }
   /** The shop's edit: the note, then "to the customer" or "print without asking". Resolves { print, note } or null. */
+  /**
+   * What the print check found, asked in the shop's own sheet before the design goes on (QA #25): each point listed,
+   * "Go back and fix" first, "Add to cart anyway" second. True to go on.
+   */
+  function askChecks(problems) {
+    const box = $('check-ask');
+    const kind = st.shopEdit ? '.shopEdit' : st.revise ? '.revise' : '';
+    $('check-ask-title').textContent = t('checkAsk.title' + kind);
+    $('check-ask-add').textContent = t('checkAsk.add' + kind);
+    $('check-ask-list').innerHTML = problems.map((p) => `<li>${esc(String(p).replace(/^•\s*/, ''))}</li>`).join('');
+    box.hidden = false;
+    $('check-ask-fix').focus();
+    return new Promise((resolve) => {
+      const done = (v) => {
+        box.hidden = true;
+        box.removeEventListener('click', onClick);
+        document.removeEventListener('keydown', onKey);
+        resolve(v);
+      };
+      const onKey = (e) => { if (e.key === 'Escape') done(false); };
+      const onClick = (e) => {
+        if (e.target === box || e.target.closest('#check-ask-fix')) return done(false);
+        if (e.target.closest('#check-ask-add')) done(true);
+      };
+      box.addEventListener('click', onClick);
+      document.addEventListener('keydown', onKey);
+    });
+  }
   function askShopEdit() {
     const box = $('shop-edit-ask');
     if (!box) return Promise.resolve(null);
@@ -7498,6 +8117,14 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('size-ask').hidden) $('size-ask').hidden = true; });
   }
   $('add-to-cart').addEventListener('click', serial(async () => {
+    if (!designReady) {
+      // (Said, and the press kept: it goes on once the design is there.)
+      const btn = $('add-to-cart');
+      btn.setAttribute('aria-busy', 'true');
+      toast(t('ed.designLoading'));
+      await Promise.race([designReadyNow, new Promise((r) => setTimeout(r, 90000))]);
+      btn.removeAttribute('aria-busy');
+    }
     cancelCrop();
     commit();
     canvas.discardActiveObject();
@@ -7574,12 +8201,18 @@
       const clientChecks = []; // the same checks, kept with the design for the proof and the shop
       const stops = []; // what can't be ordered as it is (more letters than the size is sold for, letters too small)
       let overlapAt = null; // print and embroidery on top of each other: not sent
+      let blankSides = 0; // sides where everything is outside the area (nothing would print)
       for (const s of sides) {
         await showSide(s.id);
         const issues = checkIssues();
         if (!overlapAt && issues.some((i) => i.overlap)) overlapAt = s.id;
         issues.forEach((i) => problems.push(`• ${tr(s.name)}: ${t(i.key === 'check.outside' ? 'check.outsideList' : i.key, { ...i.params, dpi: i.params.dpi, pt: i.params.pt })}`));
         issues.filter((i) => i.key === 'check.tooManyPieces' || i.key === 'check.lettersSmall').forEach((i) => stops.push(t(i.key, i.params)));
+        // Nothing of this side would print (everything on it is outside its area): counted, and a piece with nothing to
+        // print at all is not added, not asked (QA #25: one OK put a blank T-shirt in the cart).
+        const outside = new Set(issues.filter((i) => i.key === 'check.outside' && i.obj).map((i) => i.obj));
+        const shown = canvas.getObjects().filter((o) => o.visible !== false && !o.excludeFromExport);
+        if (shown.length && shown.every((o) => outside.has(o))) blankSides++;
         // A name plaque (Ramadan lanterns): the name must fit inside it, in no more lines than it holds (owner, via the
         // CNC & Laser chat, 28 Nov).
         const plate = st.product.nameplate;
@@ -7589,7 +8222,7 @@
           if (plate.lines && lines > plate.lines) stops.push(t('check.nameplateLines'));
         }
         clientChecks.push(...(await reportChecks(s.id, issues)));
-        sidesPayload[s.id] = { editor: { version: fabric.version, objects: await inlineImages(st.designs[s.id]), ...(st.offsets[s.id] ? { offset: st.offsets[s.id] } : {}), ...(st.pattern ? { pattern: { ...st.pattern } } : {}), area: xywh(baseArea(s.id)) } };
+        sidesPayload[s.id] = { editor: { version: fabric.version, objects: await inlineImages(st.designs[s.id]), ...(st.offsets[s.id] ? { offset: offsetOut(s.id) } : {}), ...(st.pattern ? { pattern: { ...st.pattern } } : {}), area: xywh(baseArea(s.id)) } };
         const withFields = useMerge && mergeSides.some((x) => x.id === s.id);
         if (withFields) {
           await printSources(); // (full-size artwork in the name-list prints too)
@@ -7634,15 +8267,19 @@
         toast(t('check.overlapStop', { side: tr(baseSide(hostOf(overlapAt)).name) }), 'error');
         return;
       }
+      if (sides.length && blankSides === sides.length) stops.push(t('check.blankStop'));
       // (Sold by the letter at the size's height: not ordered with more letters or smaller ones. QA 28 Nov.)
       if (stops.length) {
         busy(false);
         toast([...new Set(stops)].join(' '), 'error');
         return;
       }
+      // (Gone on past the warnings: kept with the design, so the shop reviews it before it is made. QA #39.)
+      let checksAccepted = false;
       if (problems.length) {
         busy(false);
-        if (!confirm(t(st.shopEdit ? 'shopEdit.confirm' : st.revise ? 'revise.confirm' : 'check.confirm', { list: problems.join('\n') }))) return;
+        if (!(await askChecks(problems))) return;
+        checksAccepted = !st.shopEdit;
         busy(true, t('busy.saving'));
       }
 
@@ -7651,7 +8288,7 @@
       const created = await POD.api('/api/designs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: st.product.id, color: st.colorId, size: st.sizeId, sides: sidesPayload, clientChecks: clientChecks.slice(0, 50), ...(imported ? { rightsConfirmed: true } : {}), ...(sides.some((s) => s.id === EMB) ? { method: 'embroidery' } : {}), ...(st.product.options ? { options: st.options || {} } : {}), ...(useMerge ? { merge: { columns: st.mergeList.columns, rows: st.mergeList.rows, sides: mergeSidesPayload } } : { quantities: qtyLines() }) }),
+        body: JSON.stringify({ productId: st.product.id, color: st.colorId, size: st.sizeId, sides: sidesPayload, clientChecks: clientChecks.slice(0, 50), ...(checksAccepted ? { checksAccepted: true } : {}), ...(imported ? { rightsConfirmed: true } : {}), ...(sides.some((s) => s.id === EMB) ? { method: 'embroidery' } : {}), ...(st.product.options ? { options: st.options || {} } : {}), ...(useMerge ? { merge: { columns: st.mergeList.columns, rows: st.mergeList.rows, sides: mergeSidesPayload } } : { quantities: qtyLines() }) }),
       });
       let done = 0;
       busy(true, t('busy.uploading', { n: 0, total: created.files.length }));
@@ -7696,10 +8333,7 @@
         // ordered from); else (an edit link from the shop) a thank-you and the shop's home page.
         const back = st.revise.key ? true : await POD.api('/api/orders/' + encodeURIComponent(st.revise.orderId)).then(() => true, () => false);
         if (back) location.href = `${POD.orderPath('order', st.revise.orderId, st.revise.key)}&revised=1`;
-        else {
-          alert(t('revise.sentNoPage'));
-          location.href = '/';
-        }
+        else revisedHere(); // (another phone or browser: a clear "sent" that stays until it's closed. QA #51)
         return;
       }
 
@@ -7738,8 +8372,8 @@
         const soon = (p) => Promise.race([Promise.resolve(p).catch(() => null), new Promise((r) => setTimeout(r, 3000))]);
         startingOver = true; // (no more draft saves while leaving)
         await soon(draftSaving);
-        await soon(POD.drafts.remove(st.product.id));
-        try { localStorage.removeItem('pod-rescue:' + st.product.id); } catch (err) { /* private mode */ }
+        await soon(POD.drafts.remove(draftKey));
+        try { localStorage.removeItem('pod-rescue:' + draftKey); } catch (err) { /* private mode */ }
       }
       // (An item changed from the cart says "updated", not "added", QA 25 Nov. And Back from the cart doesn't
       // return to this editor address, which names the version before the change: the old text, no longer the cart's.)
@@ -7868,6 +8502,7 @@
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(unscroll, 300));
 
   $('save-draft').addEventListener('click', serial(async () => {
+    fullAsked = false; // (a full account is asked about again)
     commit();
     // Editing a cart item (or an ordered item to send again): saving means that, there is no separate draft.
     if (st.editingCartIndex !== null || st.revise) return $('add-to-cart').click();
@@ -7881,7 +8516,7 @@
       // (Never more than about a minute under "Saving…", whatever the browser does: owner 26 Nov.)
       ok = await inTime(saveDraft({ force: true }), DRAFT_MS * 4).catch(() => false); // (asked for: saved even when nothing was changed)
       // Signed in: wait for the copy on the account too (a few seconds at most), so it opens on the other device.
-      if (ok && POD.drafts.flush) ok = (await Promise.race([POD.drafts.flush(st.product.id).then(() => true, () => true), new Promise((r) => setTimeout(() => r(true), 8000))])) && ok;
+      if (ok && POD.drafts.flush) ok = (await Promise.race([POD.drafts.flush(draftKey).then(() => true, () => true), new Promise((r) => setTimeout(() => r(true), 8000))])) && ok;
     } finally {
       busy(false);
     }
@@ -8005,6 +8640,21 @@
   }
   if (fromShare) { toast(t('share.loaded')); scheduleDraft(); }
   /** What opens "send a new version": the order's key and/or the item's own edit link. */
+  /**
+   * The new version was sent from a browser that can't open the order (the link came by WhatsApp or email): a card that
+   * says so with the order's number, until the customer leaves it, in place of a quick alert and the home page. QA #51.
+   */
+  function revisedHere() {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'revise-sent';
+    dlg.setAttribute('aria-labelledby', 'revise-sent-h');
+    const no = st.revise.number ? POD.orderNo(st.revise.number) : '';
+    dlg.innerHTML = `<h2 id="revise-sent-h">${esc(t('revise.sentTitle'))}</h2>${no ? `<p class="revise-sent-no">${esc(t('revise.sentOrder', { n: no }))}</p>` : ''}<p>${esc(t('revise.sentNoPage'))}</p><a class="btn btn-primary" href="/">${esc(t('revise.sentHome'))}</a>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener('cancel', (e) => e.preventDefault());
+    dlg.showModal();
+    dlg.querySelector('a').focus();
+  }
   function reviseHeaders() {
     return { ...POD.orderHeaders(st.revise.key), ...(st.revise.rt ? { 'x-revise-token': st.revise.rt } : {}) };
   }
@@ -8042,6 +8692,7 @@
         reviseOver();
         return;
       }
+      if (state.number) st.revise.number = state.number;
       // (A team member's browser with the customer's own edit link: said now, not after the whole upload.)
       if (state.team) {
         st.revise.team = true;
@@ -8068,12 +8719,16 @@
     });
   }
   if (libraryDesign) {
-    if (libraryDesign.kind === 'template') {
-      await addTemplate({ id: libraryDesign.id, items: libraryDesign.items, aspect: libraryDesign.aspect });
-      canvas.discardActiveObject();
-    } else {
-      await loadObjects(remap(libraryDesign.objects || [], libraryDesign.area || area(), area()));
-      commit();
+    try {
+      if (libraryDesign.kind === 'template') {
+        await addTemplate({ id: libraryDesign.id, items: libraryDesign.items, aspect: libraryDesign.aspect });
+        canvas.discardActiveObject();
+      } else {
+        await loadObjects(remap(libraryDesign.objects || [], libraryDesign.area || area(), area()));
+        commit();
+      }
+    } finally {
+      markDesignReady();
     }
     canvas.requestRenderAll();
     // Opening it is the starting point: Undo can't take the design off again (QA 26 Nov: one tap emptied the
@@ -8086,11 +8741,12 @@
     toast(t('design.loaded'));
     scheduleDraft();
   }
-  // Opening is not changing: the customer's own saved design is kept until this one is changed.
-  if (heldDraft) {
-    st.dirty = false;
-    heldChoice();
-  }
+  markDesignReady(); // (nothing to load, or loaded above)
+  // Opening is not changing: the customer's own saved design is kept until this one is changed; a ready (or shared)
+  // design opened with nothing saved here waits for a change too (#138).
+  if (heldDraft || untouched) st.dirty = false;
+  if (untouched) untouched = { colorId: st.colorId, sizeId: st.sizeId, method: st.method }; // (as opened)
+  if (heldDraft) heldChoice();
   schedulePatternPreview(0);
-  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy }; // handy for debugging in the console
+  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry }; // handy for debugging in the console
 })();

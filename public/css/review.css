@@ -160,3 +160,10 @@
 @media (max-height: 640px) {
   .rv-crop-dlg .rv-crop-view, .rv-crop-zoom { max-inline-size: min(360px, 48dvh); }
 }
+
+/* On a phone the decision was two screens under the proof (admin review A10, QA #43): the checks and the decision
+   come first, the proof's pictures after them, the history last. */
+@media (max-width: 900px) {
+  .rv-aside { order: -1; display: flex; flex-direction: column; gap: 14px; }
+  .rv-aside > .rv-history, .rv-aside > section:has(.rv-history) { order: 5; }
+}

@@ -11,7 +11,7 @@ const { createApp } = require('../src/app');
 
 test('made-up page addresses: the 404 page every time, nothing kept; real pages open', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-pages-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const realExists = fs.existsSync;

@@ -1,8 +1,14 @@
 /*
- * Admin → Staff & roles (owners): the team with each person's roles, editing a person, turning someone off (signed
- * out everywhere), a new one-time setup link (a forgotten password too), removing someone, and adding a person.
- * Nobody types a password for someone else: the person sets their own from a one-time link (48 hours), which the
- * owner sends by WhatsApp or copies. An owner can't take away their own owner role or turn themselves off.
+ * Admin → Team and roles (Management only), in the approved redesign (#67 stage 5: docs/uiux/admin-redesign-2026-11-29,
+ * money/README.md, section 4). The team comes first: a row per person with name, role tags, state, sign-in name and
+ * last sign-in; on the row only «وقّفه» / «شغّله» and «تعديل». «تعديل» opens the name and roles, with «لينك تفعيل
+ * جديد» and «شيله من الفريق» inside. «+ ضيف حد للفريق» opens the add form. Under the list a card per role says what
+ * it sees, does and never does, drawn from the role list (AdminRoles.roleCard: the server's permissions per role when
+ * its answer carries them, else the page's copy of src/roles.js); the same short line stands under each tick box.
+ * Who confirms customers' transfers is the roles' matter (the role that holds `payments`): the edit panel says so.
+ * Turning off, removing and a new set-up link ask in the page (AdminCoupons.ask): no browser confirm().
+ * Nobody types a password for someone else: the person sets their own from a one-time link (48 hours), which
+ * Management sends by WhatsApp or copies. Nobody takes away their own Management role or turns themselves off.
  * Server: GET/POST /api/admin/staff, PATCH/DELETE /api/admin/staff/:id, POST /api/admin/staff/:id/setup-link.
  * admin.js calls AdminStaff.init({ api, access }) once, show({ auto }) when the tab opens or refreshes, onLang().
  */
@@ -14,27 +20,39 @@ window.AdminStaff = (() => {
   const box = () => $('tab-staff');
   const JSON_HEADERS = { 'Content-Type': 'application/json' };
   const USERNAME = /^[a-z0-9][a-z0-9._-]{2,29}$/;
+  const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  /** The roles as the cards and tick boxes show them (the design's order), then any other the page knows. */
+  const SHOWN = ['owner', 'operations', 'finance', 'catalogue'];
+  const roleOrder = () => [...SHOWN.filter((r) => AdminRoles.ROLES.includes(r)), ...AdminRoles.ROLES.filter((r) => !SHOWN.includes(r))];
 
   let cfg = null;
   let bound = false;
   const S = {
     staff: null, // GET /api/admin/staff
+    roles: null, // { role: its permissions } from the same answer (null: the page's own copy)
     error: '',
+    denied: false, // drawn for someone who is not Management
+    adding: false, // the add form is open
     editing: null, // the person whose edit panel is open
-    link: null, // { id, name, username, url }: the setup link just made
+    link: null, // { id, name, username, url }: the set-up link just made
     busy: new Set(),
-    msg: {}, // person id -> { text, ok }
+    msg: {}, // person id -> what went wrong (shown under their row)
     sig: '',
   };
 
   const me = () => (cfg && cfg.access()) || {};
+  const allowed = () => AdminRoles.can(me(), 'staff');
   /** The person signed in (their own row): by id when the session has it, else by username. */
   const isMe = (u) => {
     const a = me();
     return Boolean(a.id ? u.id === a.id : a.name && u.username === a.name);
   };
+  const person = (id) => (S.staff || []).find((x) => x.id === id) || null;
+  /** One of the protected Management accounts (src/owners.js): listed here with no buttons. */
+  const isLocked = (u) => Boolean(u && u.locked);
   /** A person's roles (an old product manager's account: the catalogue). */
   const rolesOf = (u) => (Array.isArray(u.roles) ? u.roles.filter((r) => AdminRoles.ROLES.includes(r)) : u.role === 'products' ? ['catalogue'] : []);
+  const permsBy = () => S.roles || AdminRoles.ROLE_PERMS;
   const absLink = (link) => {
     try {
       return new URL(link, location.origin).href;
@@ -42,75 +60,151 @@ window.AdminStaff = (() => {
       return String(link || '');
     }
   };
-  const day = (iso) => {
+  const comma = () => (POD.lang === 'ar' ? '، ' : ', ');
+  /** A typed name inside the page's words: it keeps its own direction (first-strong isolate). */
+  const iso = (s) => `\u2068${s}\u2069`;
+  const initial = (name) => ([...String(name || '').trim()][0] || '?').toLocaleUpperCase();
+  /** «٢٩ نوفمبر، ٨:٠٣ ص» / "29 November, 08:03": Cairo time, the page's digits; the year only when it is not this one. */
+  function when(iso8601) {
+    const d = new Date(iso8601);
+    if (!iso8601 || Number.isNaN(d.getTime())) return '';
+    const loc = POD.lang === 'ar' ? 'ar-EG' : 'en-GB';
     try {
-      return new Date(iso).toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric' });
+      const thisYear = AdminRoles.cairoDay(d).slice(0, 4) === AdminRoles.cairoDay().slice(0, 4);
+      const day = d.toLocaleDateString(loc, { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', ...(thisYear ? {} : { year: 'numeric' }) });
+      return `${day}${comma()}${d.toLocaleTimeString(loc, { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' })}`;
     } catch (e) {
-      return '';
+      return AdminRoles.cairoTime(iso8601);
     }
-  };
-  const rolePill = (r) => `<span class="ro-pill ro-role-${esc(r)}">${esc(t('role.' + r))}</span>`;
+  }
+  const ask = (o) => (window.AdminCoupons && AdminCoupons.ask ? AdminCoupons.ask({ cancel: t('staff.cancel'), ...o }) : Promise.resolve(null));
+
+  // ---------- What each role sees and does ----------
+  /** Screens in the side menu's order (the page's own order when the menu is not drawn). */
+  function inMenuOrder(tabs) {
+    const menu = [...document.querySelectorAll('#na-nav [data-tab]')].map((b) => b.dataset.tab);
+    const at = (tab) => (menu.indexOf(tab) < 0 ? menu.length : menu.indexOf(tab));
+    return tabs.slice().sort((a, b) => at(a) - at(b));
+  }
+  function cardHtml(role) {
+    const c = AdminRoles.roleCard(role, permsBy()[role]);
+    const sees = c.everyScreen ? t('staff.everyScreen')
+      : inMenuOrder(c.screens).map((tab) => (tab === 'orders' && c.amounts ? t('staff.ordersAmounts') : t('sh.' + tab))).join(comma());
+    const lines = (part, keys) => keys.map((k) => t(`role.${role}.${part}.${k}`)).join(' ');
+    return `
+      <div class="na-card st-rolecard" data-st-role="${esc(role)}">
+        <h3>${esc(t('role.' + role))}</h3>
+        <dl>
+          <dt>${esc(t('staff.sees'))}</dt><dd data-st-part="sees">${esc(sees)}</dd>
+          ${c.does.length ? `<dt>${esc(t('staff.does'))}</dt><dd data-st-part="does">${esc(lines('does', c.does))}</dd>` : ''}
+          ${c.never.length ? `<dt class="no">${esc(t('staff.never'))}</dt><dd data-st-part="never">${esc(lines('never', c.never))}</dd>` : ''}
+        </dl>
+      </div>`;
+  }
+  const cardsHtml = () => `
+      <section class="st-roles" aria-labelledby="st-roles-h">
+        <h2 class="na-h2" id="st-roles-h">${esc(t('staff.rolesTitle'))}</h2>
+        <div class="st-rolegrid">${roleOrder().map(cardHtml).join('')}</div>
+        <p class="st-hint st-roles-foot">${esc(t('staff.logged'))}</p>
+      </section>`;
+  /** The line about customers' transfers for a set of roles: part of a role they hold, or the role to give them. */
+  function payHint(picked) {
+    const pay = AdminRoles.payRoles(permsBy());
+    // (Named by the role made for it, not by Management, when there is one.)
+    const named = (list) => t('role.' + (list.find((r) => r !== 'owner') || list[0]));
+    const held = pay.filter((r) => picked.has(r));
+    if (held.length) return t('staff.pay.yes', { role: named(held) });
+    return pay.length ? t('staff.pay.no', { role: named(pay) }) : '';
+  }
 
   // ---------- Drawing ----------
   function roleChecks(prefix, picked, lockOwner) {
-    return AdminRoles.ROLES.map((r) => `
+    return roleOrder().map((r) => `
       <label class="st-check${lockOwner && r === 'owner' ? ' is-locked' : ''}">
-        <input type="checkbox" name="${prefix}-role" value="${r}" ${picked.has(r) ? 'checked' : ''} ${lockOwner && r === 'owner' ? 'disabled' : ''}>
-        <span><b>${esc(t('role.' + r))}</b><span class="muted small">${esc(t('role.' + r + '.help'))}</span></span>
+        <input type="checkbox" name="${esc(prefix)}-role" value="${r}" ${picked.has(r) ? 'checked' : ''} ${lockOwner && r === 'owner' ? 'disabled' : ''}>
+        <span><b>${esc(t('role.' + r))}</b><small>${esc(t('role.' + r + '.help'))}</small></span>
       </label>`).join('');
   }
   function linkHtml() {
     const l = S.link;
     if (!l) return '';
     const text = t('staff.waText', { first: POD.firstName ? POD.firstName(l.name) : l.name, username: l.username, url: l.url });
+    const title = t('staff.linkTitle', { name: l.name });
     return `
-      <div class="card ro-card st-link" id="st-link" role="status" tabindex="-1">
-        <h2 class="ro-h">${esc(t('staff.linkTitle', { name: l.name }))}</h2>
-        <p class="small">${esc(t('staff.linkHelp', { name: l.name }))}</p>
-        <input type="text" readonly dir="ltr" id="st-link-url" value="${esc(l.url)}" aria-label="${esc(t('staff.linkTitle', { name: l.name }))}">
-        <div class="st-link-btns">
-          <a class="btn btn-sm btn-whatsapp" id="st-wa" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(text))}">${esc(t('staff.sendWa'))}</a>
-          <button class="btn btn-sm" type="button" data-st-copy>${esc(t('staff.copy'))}</button>
-          <button class="btn btn-sm" type="button" data-st-link-done>${esc(t('staff.done'))}</button>
+      <div class="na-card st-link" id="st-link" role="status" tabindex="-1" data-st-link-for="${esc(l.id)}">
+        <div class="st-card-head">
+          <h2 class="na-h2">${esc(t('staff.linkTitle', { name: '\u0001' })).replace('\u0001', `<bdi>${esc(l.name)}</bdi>`)}</h2>
+          <p class="st-hint">${esc(t('staff.linkHelp'))}</p>
+        </div>
+        <div class="st-link-row">
+          <input type="text" readonly dir="ltr" id="st-link-url" value="${esc(l.url)}" aria-label="${esc(title)}">
+          <a class="btn btn-whatsapp" id="st-wa" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(text))}">${esc(t('staff.sendWa'))}</a>
+          <button class="btn" type="button" data-st-copy>${esc(t('staff.copy'))}</button>
+          <button class="btn" type="button" data-st-link-done>${esc(t('staff.done'))}</button>
         </div>
       </div>`;
   }
-  function editHtml(u, mine) {
-    const roles = new Set(rolesOf(u));
-    const lock = mine && roles.has('owner');
+  function addHtml(keep) {
     return `
-      <form class="st-edit" data-st-edit="${esc(u.id)}" novalidate>
-        <div class="field"><label for="st-e-name-${esc(u.id)}">${esc(t('staff.name'))}</label><input type="text" id="st-e-name-${esc(u.id)}" name="name" maxlength="60" dir="auto" value="${esc(u.name)}" required></div>
-        <fieldset class="st-roles-pick"><legend>${esc(t('staff.roles'))}</legend>${roleChecks('st-e-' + u.id, roles, lock)}</fieldset>
-        ${lock ? `<p class="muted small" style="margin:0">${esc(t('staff.selfOwner'))}</p>` : ''}
-        <div class="st-edit-btns"><button class="btn btn-sm" type="button" data-st-act="cancel">${esc(t('staff.cancel'))}</button><button class="btn btn-sm btn-primary" type="submit" ${S.busy.has(u.id) ? 'disabled' : ''}>${esc(t('staff.save'))}</button></div>
+      <form class="na-card st-add" id="st-add" novalidate>
+        <div class="st-card-head">
+          <h2 class="na-h2">${esc(t('staff.addTitle'))}</h2>
+          <p class="st-hint">${esc(t('staff.addHelp'))}</p>
+        </div>
+        <div class="st-grid">
+          <div class="field"><label for="st-name">${esc(t('staff.name'))}</label><input type="text" id="st-name" maxlength="60" dir="auto" autocomplete="off" required value="${esc(keep.name)}"></div>
+          <div class="field"><label for="st-user">${esc(t('staff.username'))}</label><input type="text" id="st-user" maxlength="30" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="mostafa" aria-describedby="st-user-help" value="${esc(keep.username)}"><span class="st-hint" id="st-user-help">${esc(t('staff.usernameHelp'))}</span></div>
+        </div>
+        <fieldset class="st-roles-pick"><legend>${esc(t('staff.roles'))}</legend>${roleChecks('st-new', keep.roles, false)}</fieldset>
+        <p class="na-note bad" id="st-add-err" role="alert" hidden></p>
+        <div class="st-form-end"><button class="btn" type="button" data-st-add-cancel>${esc(t('staff.cancel'))}</button><button class="btn btn-primary" type="submit">${esc(t('staff.add'))}</button></div>
       </form>`;
   }
-  function rowHtml(u) {
+  /** The edit panel: the name and roles as saved, or as typed so far (`draft`) when the screen is drawn again. */
+  function editHtml(u, mine, draft) {
+    const roles = draft ? draft.roles : new Set(rolesOf(u));
+    const lock = mine && rolesOf(u).includes('owner');
+    const id = esc(u.id);
+    const busy = S.busy.has(u.id) ? 'disabled' : '';
+    return `
+      <form class="st-edit" data-st-edit="${id}" novalidate>
+        <div class="field"><label for="st-e-name-${id}">${esc(t('staff.name'))}</label><input type="text" id="st-e-name-${id}" name="name" maxlength="60" dir="auto" autocomplete="off" value="${esc(draft ? draft.name : u.name)}" required></div>
+        <fieldset class="st-roles-pick"><legend>${esc(t('staff.roles'))}</legend>${roleChecks('st-e-' + u.id, roles, lock)}</fieldset>
+        ${mine ? `<p class="st-hint">${esc(t('staff.selfOwner'))}</p>` : `<p class="st-hint" data-st-pay>${esc(payHint(roles))}</p>`}
+        <div class="st-foot">
+          ${mine ? '<span></span>' : `<div class="st-more"><button class="btn btn-sm" type="button" data-st-act="link" ${busy}>${esc(t('staff.newLink'))}</button><button class="btn btn-sm na-danger" type="button" data-st-act="remove" ${busy}>${esc(t('staff.remove'))}</button></div>`}
+          <div class="st-form-end"><button class="btn" type="button" data-st-act="cancel">${esc(t('staff.cancel'))}</button><button class="btn btn-primary" type="submit" ${busy}>${esc(t('staff.save'))}</button></div>
+        </div>
+      </form>`;
+  }
+  function rowHtml(u, draft) {
     const mine = isMe(u);
     const off = u.active === false;
     const state = off ? 'off' : u.setupPending ? 'setup' : 'active';
+    const tone = { off: '', setup: ' amber', active: ' green' }[state];
+    const open = S.editing === u.id;
     const busy = S.busy.has(u.id) ? 'disabled' : '';
-    const m = S.msg[u.id];
-    const facts = [u.lastSignIn ? t('staff.lastIn', { when: AdminRoles.cairoTime(u.lastSignIn) }) : t('staff.neverIn'), u.createdAt ? t('staff.since', { when: day(u.createdAt) }) : ''].filter(Boolean);
+    const last = u.lastSignIn ? when(u.lastSignIn) : '';
+    // (The protected Management accounts are listed with nothing to change, turn off or remove: Management's rule, 30 Nov.)
+    const acts = open || isLocked(u) ? '' : `
+        <div class="na-acts">
+          ${mine ? '' : `<button class="btn btn-sm" type="button" data-st-act="${off ? 'on' : 'off'}" ${busy}>${esc(t(off ? 'staff.turnOn' : 'staff.turnOff'))}</button>`}
+          <button class="btn btn-sm" type="button" data-st-act="edit" ${busy}>${esc(t('staff.edit'))}</button>
+        </div>`;
     return `
-      <article class="card st-row${off ? ' is-off' : ''}" data-st-row="${esc(u.id)}">
+      <div class="na-row st-row${off ? ' is-off' : ''}${open ? ' is-open' : ''}" data-st-row="${esc(u.id)}">
+        <span class="na-avatar" aria-hidden="true">${esc(initial(u.name))}</span>
         <div class="st-main">
-          <div class="st-title"><strong dir="auto">${esc(u.name)}</strong> <bdi class="pm-id" dir="ltr">${esc(u.username)}</bdi>${mine ? ` <span class="ro-pill ro-pill-me">${esc(t('staff.you'))}</span>` : ''}</div>
-          <div class="st-pills">${rolesOf(u).map(rolePill).join('')}<span class="ro-pill ro-st-${state}">${esc(t('staff.st.' + state))}</span></div>
-          <div class="muted small">${esc(facts.join(POD.sep()))}</div>
-        </div>
-        <div class="st-acts">
-          ${S.editing === u.id ? '' : `<button class="btn btn-sm" type="button" data-st-act="edit" ${busy}>${esc(t('staff.edit'))}</button>`}
-          ${mine ? '' : `<button class="btn btn-sm" type="button" data-st-act="${off ? 'on' : 'off'}" ${busy}>${esc(t(off ? 'staff.turnOn' : 'staff.turnOff'))}</button>
-          <button class="btn btn-sm" type="button" data-st-act="link" title="${esc(t('staff.newLinkHelp'))}" ${busy}>${esc(t('staff.newLink'))}</button>
-          <button class="btn btn-sm btn-danger" type="button" data-st-act="remove" ${busy}>${esc(t('staff.remove'))}</button>`}
-        </div>
-        ${S.editing === u.id ? editHtml(u, mine) : ''}
-        ${m ? `<p class="ro-msg ${m.ok ? 'ok' : 'bad'}" aria-live="polite">${esc(m.text)}</p>` : ''}
-      </article>`;
+          <b class="st-name" dir="auto">${esc(u.name)}</b>${mine ? ` <span class="na-tag">${esc(t('staff.you'))}</span>` : ''}
+          ${rolesOf(u).map((r) => `<span class="na-tag blue">${esc(t('role.' + r))}</span>`).join(' ')}
+          <span class="na-tag${tone} st-state">${esc(t('staff.st.' + state))}</span>
+          <small><span>${esc(t('staff.signInName'))} <bdi dir="ltr">${esc(u.username)}</bdi></span><span class="st-sep">${esc(POD.sep())}</span><span class="st-last">${esc(last ? t('staff.lastIn', { when: last }) : t('staff.neverIn'))}</span></small>
+        </div>${acts}
+        ${open ? editHtml(u, mine, draft) : ''}
+        ${S.msg[u.id] ? `<p class="na-note bad st-msg" role="alert">${esc(S.msg[u.id])}</p>` : ''}
+      </div>`;
   }
-  /** The add form as typed (and the box with the cursor), kept when the tab is drawn again. */
+  /** The add form as typed (and the box with the cursor), kept when the screen is drawn again. */
   function typed() {
     const f = $('st-add');
     if (!f) return null;
@@ -121,40 +215,53 @@ window.AdminStaff = (() => {
       focus: document.activeElement && f.contains(document.activeElement) ? document.activeElement.id : '',
     };
   }
+  /** The open edit panel as typed so far: { name, roles }. */
+  function editDraft() {
+    const f = box() && box().querySelector('.st-edit');
+    if (!f || !S.editing || f.dataset.stEdit !== S.editing) return null;
+    return { name: f.elements.name.value, roles: new Set([...f.querySelectorAll('input[type=checkbox]')].filter((x) => x.checked).map((x) => x.value)) };
+  }
   function render() {
     const el = box();
     if (!el) return;
+    S.denied = !allowed();
+    if (S.denied) {
+      el.innerHTML = `<div class="na-empty" id="st-denied"><b>${esc(t('staff.onlyMgmt'))}</b></div>`;
+      return;
+    }
     const keep = typed() || { name: '', username: '', roles: new Set(), focus: '' };
+    const draft = editDraft();
     const list = S.staff;
     el.innerHTML = `
-      <div class="card ro-card st-intro">
-        <p class="small" style="margin:0">${esc(t('role.rule'))}</p>
+      <p class="st-lead" id="st-lead">${esc(t('staff.lead'))}</p>
+      <div class="na-toolbar">
+        <span class="st-count" id="st-count">${list && list.length ? esc(POD.plural('staff.count', list.length)) : ''}</span>
+        ${S.adding ? '' : `<button class="btn btn-primary na-main st-add-open" type="button" id="st-add-open" data-st-add-open>${PLUS}<span>${esc(t('staff.addTitle'))}</span></button>`}
       </div>
       ${linkHtml()}
-      <form class="card ro-card st-add" id="st-add" novalidate>
-        <h2 class="ro-h">${esc(t('staff.addTitle'))}</h2>
-        <p class="muted small">${esc(t('staff.addHelp'))}</p>
-        <div class="st-grid">
-          <div class="field"><label for="st-name">${esc(t('staff.name'))}</label><input type="text" id="st-name" maxlength="60" dir="auto" autocomplete="off" required value="${esc(keep.name)}"></div>
-          <div class="field"><label for="st-user">${esc(t('staff.username'))}</label><input type="text" id="st-user" maxlength="30" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="mostafa" value="${esc(keep.username)}"><span class="muted small">${esc(t('staff.usernameHelp'))}</span></div>
-        </div>
-        <fieldset class="st-roles-pick"><legend>${esc(t('staff.roles'))}</legend>${roleChecks('st-new', keep.roles, false)}</fieldset>
-        <p class="ro-err" id="st-add-err" role="alert" hidden></p>
-        <button class="btn btn-primary" type="submit">${esc(t('staff.add'))}</button>
-      </form>
-      <h2 class="ro-h st-list-h">${esc(t('staff.list'))}</h2>
-      ${S.error ? `<p class="notice">${esc(S.error)}</p>` : ''}
-      <div class="st-list">${!list ? `<div class="card empty"><p class="muted">${esc(t('pm.loading'))}</p></div>`
-        : list.length ? list.map(rowHtml).join('') : `<div class="card empty"><p class="muted">${esc(t('staff.none'))}</p></div>`}</div>`;
-    if (keep.focus && $(keep.focus)) $(keep.focus).focus({ preventScroll: true });
-    S.sig = JSON.stringify(list);
+      ${S.adding ? addHtml(keep) : ''}
+      ${S.error ? `<p class="na-note bad st-error" role="alert">${esc(S.error)}</p>` : ''}
+      ${!list ? (S.error ? '' : `<p class="na-loading">${esc(t('pm.loading'))}</p>`)
+        : list.length ? `<div class="na-list st-list" id="st-list">${list.map((u) => rowHtml(u, u.id === S.editing ? draft : null)).join('')}</div>`
+          : `<div class="na-empty st-none"><b>${esc(t('staff.none'))}</b><span>${esc(t('staff.noneText'))}</span></div>`}
+      ${cardsHtml()}`;
+    if (S.adding && keep.focus && $(keep.focus)) $(keep.focus).focus({ preventScroll: true });
+    S.sig = JSON.stringify([list, S.roles]);
   }
+  const focusOn = (sel) => {
+    const x = box() && box().querySelector(sel);
+    if (x) x.focus();
+  };
+  const rowSel = (id) => `[data-st-row="${CSS.escape(id)}"]`;
 
   // ---------- Server ----------
   async function load() {
     try {
       const r = await cfg.api('/api/admin/staff');
       S.staff = Array.isArray(r && r.staff) ? r.staff : [];
+      // (What each role may do, as the server has it: the cards and the transfers line follow it.)
+      const sent = Array.isArray(r && r.roles) ? r.roles.filter((x) => x && typeof x.id === 'string' && Array.isArray(x.perms)) : [];
+      S.roles = sent.length ? Object.fromEntries(sent.map((x) => [x.id, x.perms])) : null;
       S.error = '';
     } catch (e) {
       if (e.status === 401) throw e;
@@ -167,78 +274,122 @@ window.AdminStaff = (() => {
     if (k >= 0) S.staff[k] = { ...S.staff[k], ...u };
     else S.staff.push(u);
   };
-  async function act(id, what, row) {
-    const u = (S.staff || []).find((x) => x.id === id);
-    if (!u) return;
-    if (what === 'edit') { S.editing = id; delete S.msg[id]; render(); const n = $(`st-e-name-${id}`); if (n) n.focus(); return; }
-    if (what === 'cancel') { S.editing = null; render(); return; }
-    if (what === 'off' && !confirm(t('staff.confirmOff', { name: u.name }))) return;
-    if (what === 'remove' && !confirm(t('staff.confirmRemove', { name: u.name }))) return;
-    if (what === 'link' && !confirm(t('staff.confirmLink', { name: u.name }))) return;
+  const sameRoles = (a, b) => [...a].sort().join(',') === [...b].sort().join(',');
+  async function act(id, what) {
+    let u = person(id);
+    if (!u || S.busy.has(id)) return;
+    if (what === 'edit') {
+      S.editing = id;
+      delete S.msg[id];
+      render();
+      focusOn(`${rowSel(id)} input[name="name"]`);
+      return;
+    }
+    if (what === 'cancel') {
+      S.editing = null;
+      delete S.msg[id];
+      render();
+      focusOn(`${rowSel(id)} [data-st-act="edit"]`);
+      return;
+    }
+    // Turning off, removing and a new link ask first, in the page, each with its own explanation.
+    const name = iso(u.name);
+    if (what === 'off') {
+      if ((await ask({ title: t('staff.askOff', { name }), text: t('staff.askOffText'), ok: t('staff.turnOff') })) !== 'ok') return;
+    } else if (what === 'remove') {
+      const a = await ask({ title: t('staff.askRemove', { name }), text: t('staff.askRemoveText'), ok: t('staff.remove'), danger: true, alt: u.active === false ? '' : t('staff.offInstead') });
+      if (a === 'alt') what = 'off';
+      else if (a !== 'ok') return;
+    } else if (what === 'link') {
+      if ((await ask({ title: t('staff.askLink', { name }), text: t('staff.askLinkText'), ok: t('staff.makeLink') })) !== 'ok') return;
+    }
+    // (The list may have been read again while the question was open.)
+    u = person(id);
+    if (!u || S.busy.has(id)) return;
+    const draft = S.editing === id ? editDraft() : null;
+    const changed = Boolean(draft && (draft.name.trim() !== (u.name || '') || !sameRoles(draft.roles, rolesOf(u))));
+    delete S.msg[id];
     S.busy.add(id);
     render();
+    let done = false;
     try {
       if (what === 'off' || what === 'on') {
         const r = await cfg.api(`/api/admin/staff/${encodeURIComponent(id)}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ active: what === 'on' }) });
         // (The row as the server has it now: a colleague's role change shows, and the next edit starts from it. QA 25 Nov.)
         put((r && (r.user || (r.id ? r : null))) || { ...u, active: what === 'on' });
-        S.msg[id] = { text: t(what === 'on' ? 'staff.onDone' : 'staff.offDone', { name: u.name }), ok: true };
+        if (S.editing === id) S.editing = null;
+        POD.toast(t(what === 'on' ? 'staff.onDone' : 'staff.offDone', { name }));
       } else if (what === 'link') {
         const r = await cfg.api(`/api/admin/staff/${encodeURIComponent(id)}/setup-link`, { method: 'POST' });
         S.link = { id, name: u.name, username: u.username, url: absLink(r && r.setupLink) };
-        delete S.msg[id];
+        // (The panel closes, unless something typed in it is not saved yet.)
+        if (S.editing === id && !changed) S.editing = null;
       } else if (what === 'remove') {
         await cfg.api(`/api/admin/staff/${encodeURIComponent(id)}`, { method: 'DELETE' });
         S.staff = S.staff.filter((x) => x.id !== id);
         if (S.link && S.link.id === id) S.link = null;
-        POD.toast(t('staff.removed', { name: u.name }));
+        if (S.editing === id) S.editing = null;
+        POD.toast(t('staff.removed', { name }));
       }
+      done = true;
     } catch (e) {
-      if (e.status !== 401) S.msg[id] = { text: e.message, ok: false };
+      if (e.status !== 401) S.msg[id] = e.message;
     }
     S.busy.delete(id);
     render();
-    if (what === 'link' && S.link) focusLink();
-    else if (row && row.isConnected) row.scrollIntoView({ block: 'nearest' });
+    if (!done) return;
+    if (what === 'link') focusLink();
+    else if (what === 'remove') focusOn('#st-add-open');
+    else focusOn(`${rowSel(id)} [data-st-act="${what === 'on' ? 'off' : 'on'}"]`);
   }
   function focusLink() {
     const l = $('st-link');
     if (!l) return;
-    l.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    l.scrollIntoView({ block: 'center', behavior: 'smooth' });
     l.focus({ preventScroll: true });
   }
   async function saveEdit(form) {
     const id = form.dataset.stEdit;
-    const u = (S.staff || []).find((x) => x.id === id);
-    if (!u) return;
-    const name = form.name.value.trim();
+    const u = person(id);
+    if (!u || S.busy.has(id)) return;
+    const name = form.elements.name.value.trim();
     const roles = [...form.querySelectorAll('input[type=checkbox]')].filter((x) => x.checked || (x.disabled && x.value === 'owner')).map((x) => x.value);
-    if (!name) return void (S.msg[id] = { text: t('staff.bad'), ok: false }, render());
-    if (!roles.length) return void (S.msg[id] = { text: t('staff.noRole'), ok: false }, render());
-    // (Your own owner role stays, whatever the boxes say.)
+    // (What was typed stays in the panel: the screen is drawn again around it.)
+    const refuse = (text) => {
+      S.msg[id] = text;
+      render();
+      if (!name) focusOn(`${rowSel(id)} input[name="name"]`);
+    };
+    if (!name) return refuse(t('staff.bad'));
+    if (!roles.length) return refuse(t('staff.noRole'));
+    // (Your own Management role stays, whatever the boxes say.)
     if (isMe(u) && rolesOf(u).includes('owner') && !roles.includes('owner')) roles.unshift('owner');
     // Only what was changed here goes: a colleague's change made meanwhile (a role taken away) isn't undone by
     // saving a name fix from a form opened earlier (QA 25 Nov).
-    const same = (a, b) => [...a].sort().join(',') === [...b].sort().join(',');
     const body = {};
     if (name !== (u.name || '')) body.name = name;
-    if (!same(roles, rolesOf(u))) body.roles = roles;
-    if (!Object.keys(body).length) {
+    if (!sameRoles(roles, rolesOf(u))) body.roles = roles;
+    const close = () => {
       S.editing = null;
-      S.msg[id] = { text: t('staff.saved'), ok: true };
-      return render();
-    }
+      delete S.msg[id];
+      POD.toast(t('staff.saved'));
+      render();
+      focusOn(`${rowSel(id)} [data-st-act="edit"]`);
+    };
+    if (!Object.keys(body).length) return close();
+    delete S.msg[id];
     S.busy.add(id);
+    render();
     try {
       const r = await cfg.api(`/api/admin/staff/${encodeURIComponent(id)}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(body) });
       put((r && (r.user || (r.id ? r : null))) || { ...u, ...body });
-      S.editing = null;
-      S.msg[id] = { text: t('staff.saved'), ok: true };
+      S.busy.delete(id);
+      close();
     } catch (e) {
-      if (e.status !== 401) S.msg[id] = { text: e.message, ok: false };
+      S.busy.delete(id);
+      if (e.status !== 401) S.msg[id] = e.message;
+      render();
     }
-    S.busy.delete(id);
-    render();
   }
   let adding = false;
   async function add(form) {
@@ -259,19 +410,28 @@ window.AdminStaff = (() => {
       const user = (r && r.user) || { id: username, name, username, roles, active: true, setupPending: true, createdAt: new Date().toISOString() };
       put(user);
       S.link = { id: user.id, name: user.name || name, username: user.username || username, url: absLink(r && r.setupLink) };
-      // A fresh form for the next person (also its defaults: a redraw while typing wrote the typed values into them).
-      for (const i of form.querySelectorAll('input')) {
-        if (i.type === 'checkbox') { i.checked = false; i.defaultChecked = false; } else { i.value = ''; i.defaultValue = ''; }
-      }
-      POD.toast(t('staff.added', { name: user.name || name }));
+      // The form closes (a fresh one next time), and the set-up link card names the new person.
+      S.adding = false;
+      POD.toast(t('staff.added', { name: iso(user.name || name) }));
       render();
       focusLink();
     } catch (e) {
-      if (e.status !== 401) say(e.message);
+      if (e.status !== 401 && $('st-add-err')) {
+        $('st-add-err').textContent = e.message;
+        $('st-add-err').hidden = false;
+      }
     } finally {
       adding = false;
       const b = $('st-add') && $('st-add').querySelector('[type=submit]');
       if (b) b.disabled = false;
+    }
+  }
+  /** «+ ضيف حد للفريق»: the add form, with the cursor in the name. */
+  function openAdd() {
+    S.adding = true;
+    if (box() && (S.staff || S.error) && allowed()) {
+      render();
+      focusOn('#st-name');
     }
   }
 
@@ -283,7 +443,14 @@ window.AdminStaff = (() => {
       const a = e.target.closest('[data-st-act]');
       if (a) {
         const row = a.closest('[data-st-row]');
-        if (row) act(row.dataset.stRow, a.dataset.stAct, row);
+        if (row) act(row.dataset.stRow, a.dataset.stAct);
+        return;
+      }
+      if (e.target.closest('[data-st-add-open]')) return void openAdd();
+      if (e.target.closest('[data-st-add-cancel]')) {
+        S.adding = false;
+        render();
+        focusOn('#st-add-open');
         return;
       }
       if (e.target.closest('[data-st-copy]')) {
@@ -307,12 +474,18 @@ window.AdminStaff = (() => {
       if (e.target.id === 'st-add') add(e.target);
       else if (e.target.matches('[data-st-edit]')) saveEdit(e.target);
     });
-    // Usernames: small letters as typed.
+    // Sign-in names: small letters as typed.
     el.addEventListener('input', (e) => {
       if (e.target.id === 'st-user') {
         const v = e.target.value.toLowerCase().replace(/\s+/g, '');
         if (v !== e.target.value) e.target.value = v;
       }
+    });
+    // The transfers line follows the roles as they are ticked.
+    el.addEventListener('change', (e) => {
+      const form = e.target.closest && e.target.closest('.st-edit');
+      const hint = form && form.querySelector('[data-st-pay]');
+      if (hint && e.target.type === 'checkbox') hint.textContent = payHint(new Set([...form.querySelectorAll('input[type=checkbox]')].filter((x) => x.checked).map((x) => x.value)));
     });
   }
 
@@ -323,19 +496,26 @@ window.AdminStaff = (() => {
     },
     async show({ auto = false } = {}) {
       bind();
-      // The 15-second refresh never redraws under the owner's hands (typing, an edit panel open).
+      // Management's screen: anyone else gets one line, and nothing is asked of the server.
+      if (!allowed()) return void render();
+      // The 15-second refresh never redraws under Management's hands (typing, an edit panel open).
       const el = box();
       if (auto && (S.editing || (el && el.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))) return;
       await load();
-      if (auto && JSON.stringify(S.staff) === S.sig) return;
+      if (auto && JSON.stringify([S.staff, S.roles]) === S.sig) return;
       render();
     },
     onLang() {
-      if (box() && (S.staff || S.error)) render();
+      if (box() && (S.staff || S.error || S.denied)) render();
     },
+    /** For a shortcut elsewhere ("Add a team member"): the add form opens once the screen is drawn. */
+    openAdd,
     reset() {
       S.staff = null;
+      S.roles = null;
       S.error = '';
+      S.denied = false;
+      S.adding = false;
       S.editing = null;
       S.link = null;
       S.busy.clear();

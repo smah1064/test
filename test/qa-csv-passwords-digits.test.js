@@ -40,9 +40,9 @@ test('Accounts CSV: from the Arabic dashboard, Arabic column titles, states, kin
   assert.ok(csv.startsWith('\ufeff'), 'BOM so Excel reads the Arabic');
   assert.ok(!/[^\r]\n/.test(csv), 'CRLF line ends');
   const r = rows(csv);
-  assert.deepStrictEqual(r[0], ['الطلب', 'التاريخ', 'العميل', 'الحالة', 'عدد المنتجات', 'المنتجات', 'المبيعات', 'الخصم', 'الكوبون', 'الشحن اللي دفعه العميل', 'الإجمالي', 'تكلفة المنتجات والطباعة', 'تكلفة الشحن', 'الربح']);
+  assert.deepStrictEqual(r[0], ['الطلب', 'التاريخ', 'العميل', 'الحالة', 'عدد المنتجات', 'المنتجات', 'المبيعات', 'الخصم', 'الكوبون', 'الشحن اللي دفعه العميل', 'الإجمالي', 'اللي اترجع', 'تكلفة المنتجات والطباعة', 'تكلفة الشحن', 'الربح']); // (refunded: QA #52)
   // The order: its state and products in Arabic, the numbers as numbers (0-9, no currency).
-  assert.deepStrictEqual(r[1], ['1001', '2026-11-20', 'منى عادل', 'لسه ماتشحنش', '2', 'تيشيرت كلاسيك + مج', '1250.5', '50', 'EID20', '60', '1260.5', '400', '45', '815.5']);
+  assert.deepStrictEqual(r[1], ['1001', '2026-11-20', 'منى عادل', 'لسه ماتشحنش', '2', 'تيشيرت كلاسيك + مج', '1250.5', '50', 'EID20', '60', '1260.5', '0', '400', '45', '815.5']);
   assert.ok(csv.includes(',اتشحن,'), 'a shipped order');
   // Text that could start a formula, or holds a ; or quotes, is quoted and made harmless.
   assert.ok(csv.includes(`"'-Karim; ""K"""`), csv);
@@ -78,7 +78,7 @@ test('Accounts CSV: English (the default and from the English dashboard) uses th
 /** The Accounts CSV as the dashboard downloads it (x-lang: the dashboard's language), from a shop with one expense. */
 async function accountsCsv(langs) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-acc-csv-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
@@ -112,8 +112,9 @@ test('Accounts CSV: the route answers a CSV in either language (BOM, numbers in 
 test('Accounts CSV: the route follows the dashboard\'s language', async () => {
   const got = await accountsCsv(['ar', 'en']);
   const ar = got.ar.toString('utf8');
-  assert.ok(ar.includes(',2026-11-22,خامات ومنتجات,ink,120') && ar.includes('صافي الربح,-120'), ar);
-  assert.ok(got.en.toString('utf8').includes(',2026-11-22,Materials & blanks,ink,120'));
+  // (Materials are already in each order's costs: listed and totalled, not taken off the profit again. Owner, 29 Nov.)
+  assert.ok(ar.includes(',2026-11-22,خامات ومنتجات (محسوبة في تكلفة الطلبات),ink,120') && ar.includes('صافي الربح,0') && ar.includes('اتدفع على تكاليف محسوبة في الطلبات (ما اتخصمش تاني),120'), ar);
+  assert.ok(got.en.toString('utf8').includes(',2026-11-22,Materials & blanks (already in the orders\' costs),ink,120'));
 });
 
 // ---------- 2. Customers' passwords ----------
@@ -155,7 +156,7 @@ test('customer passwords: not their own mobile number (any spelling), email or n
 
 test('customer passwords: the API refuses them at sign-up, change and reset, in both languages; old ones still sign in', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-cust-pw-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (url, body, headers = {}) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });

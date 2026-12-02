@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 const CUSTOMER = { name: 'Salma Adel', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' };
 const ANSWERS = { name: 'Yousef', gender: 'boy', birthday: '2019-03-12', city: 'Cairo', father: 'Ahmed', mother: 'Mona', fruit: 'mango', animal: 'cat', friend: 'Omar' };
@@ -80,7 +80,7 @@ test('Review › Replace the child\'s photo (kids\' book): the face is fitted in
     await page.fill('#password', 'secret');
     await page.click('#login button[type=submit]');
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="review"]');
+    await goTab(page, 'review');
     await page.waitForSelector(`#rv-${it.id}`);
     await page.click(`[data-rv-toggle="${it.id}"]`);
     const input = `[data-rv-photo="${it.id}"][data-rv-n="face"]`;

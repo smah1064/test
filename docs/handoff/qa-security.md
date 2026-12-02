@@ -59,6 +59,32 @@ you cannot create issues, put the bug in full in your final summary and tell the
 
 In every area also do the bilingual checks (list B).
 
+**Biggest case, every run (Management, 1 Dec 2026).** A 32-page booklet's job card squeezed its pages into thin
+strips, repeated one print line 32 times and showed 163 download buttons with 33 «موصى به»; small test orders
+never showed it. So in every run, whatever your main area:
+
+- Order at least two products at their BIGGEST through the public API: a 32-page booklet, the 13-page calendar,
+  a full kids book, a names list of 100, 10 quantity lines (colours × sizes), a very long name and address, a
+  product with every option. Rotate which ones each run so all of them come round.
+- Open each such order on EVERY screen that shows it: «الإنتاج» job card, the order panel, «المراجعة», the send
+  panel, «عند المطابع والورش», the invoice, the order page, the customer's emails and WhatsApp texts; at 1366 px
+  and at 360 px; Arabic and English. Look at every screenshot yourself.
+- "Works but looks broken" IS a bug; file it like any other: pictures squeezed, cut or too small to see; the same
+  line repeated many times; more than one «موصى به» in one group of files (Management, 1 Dec 2026, #160: one per
+  group is right, e.g. embroidery on the front and print on the back each have their own, since they go to two
+  machines; two in the same group, or two that point at the same print, are a bug); more than about 20 buttons on
+  one card; text cut off or overlapping; sideways scroll; a list with no end (no folding, no paging).
+
+**After every release, re-check what it touched (Management, 2 Dec 2026).** A fix can break the thing next to it:
+the #151 fix (a long email widening the order panel on a phone) let words break anywhere in that card, and
+«ضيف ملاحظة» was squeezed to one letter a line. Management found it on the live site, before any tester run saw it.
+- At the start of every run, read the `Live at <commit>` comments posted since your last run. For each issue they
+  name, open the screen it changed again, at 1366 px and at 360 px, in Arabic and English, and look at the whole
+  screen around the fix (the other buttons, fields and lines of that card), not only the line that was fixed.
+- Squeezed is broken too: a button or word broken one letter a line, a button narrower than its own word, a field
+  too narrow to read what is typed, text on top of other text. File it like any other bug.
+- On a phone, check in dark mode as well as light (many of the team use dark mode): the same screens, both languages.
+
 **Areas.**
 
 - 0 Shop pages: home (hero, tiles, rows, search, catalogue), product page (gallery, ready designs, size

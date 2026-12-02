@@ -23,7 +23,7 @@ let dataDir;
 let owner;
 
 async function start() {
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0, requireApproval: false });
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
@@ -230,7 +230,7 @@ test('team link: operations see the order page without amounts or the customer\'
   const ownView = (await teamView(order.id, await teamLink(order.id, owner))).json;
   assert.strictEqual(ownView.team.amounts, true);
   assert.strictEqual(ownView.team.owner, true);
-  assert.ok(ownView.customerLink.endsWith(`/order?id=${order.id}&k=${order.key}`));
+  assert.match(ownView.customerLink, new RegExp(`/order\\?id=${order.id}&k=${order.key}(&lang=en)?$`)); // (an English order: &lang=en, QA #18)
   assert.ok(!('key' in ownView));
 });
 
@@ -288,7 +288,7 @@ test('a team link works on every copy of the shop and after a restart (nothing k
   const ops = await addMember('opscopies', ['operations']);
   const t = await teamLink(order.id, ops.token);
   // A second copy of the app on the same data folder.
-  const app2 = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0, requireApproval: false });
+  const app2 = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: LIMITS, cleanupEvery: 0, requireApproval: false });
   const server2 = await new Promise((resolve) => { const s = app2.listen(0, () => resolve(s)); });
   try {
     const r = await fetch(`http://127.0.0.1:${server2.address().port}/api/orders/${order.id}/team`, { headers: { 'x-team-view': t.ticket, Cookie: t.cookie } });
@@ -376,4 +376,16 @@ test('customer emails link to the order with its key; the shop\'s own messages n
   // The shop's WhatsApp text about a customer's new version links to the dashboard only.
   const text = notify.revisionText({ ...order, items: [{ id: 'i1', productName: { en: 'Mug', ar: 'مج' } }] }, { id: 'i1', productName: { en: 'Mug', ar: 'مج' } }, { admin: 'https://ebda3.me/admin' }, 'en');
   assert.ok(!text.includes(order.linkKey));
+});
+
+// QA #18 (28 Nov): a proof or order link sent for an English order opened in Arabic in a new browser.
+test('links for an English order carry lang=en, and the pages start in it when nothing was chosen', () => {
+  const notify = require('../src/notify');
+  assert.match(notify.orderLink('https://ebda3.me', { id: 'o1', linkKey: 'k1', lang: 'en' }), /\/order\?id=o1&k=k1&lang=en$/);
+  assert.match(notify.orderLink('https://ebda3.me', { id: 'o1', linkKey: 'k1', lang: 'ar' }), /\/order\?id=o1&k=k1$/);
+  const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'public', f), 'utf8');
+  // The language saved in this browser still wins; the link's only when none was chosen.
+  assert.match(read('js/common.js'), /let lang = \(storedLang\(\) \|\| linkLang\) === 'en' \? 'en' : 'ar';/);
+  for (const p of ['proof.html', 'order.html']) assert.match(read(p), /l=localStorage\.getItem\('pod-lang'\)\|\|new URLSearchParams\(location\.search\)\.get\('lang'\)/, p);
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app.js'), 'utf8'), /proofLink: item\.proofToken \? `\/proof\?t=\$\{item\.proofToken\}\$\{langParam\(order\)\}` : null/);
 });

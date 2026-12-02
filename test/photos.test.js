@@ -19,7 +19,7 @@ let token;
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-photos-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN], reorder: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN], reorder: [OPEN] }, cleanupEvery: 0, requireApproval: false });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -192,4 +192,16 @@ test('a lost answer to "complete" can be asked again with the same token; Arabic
   assert.strictEqual(d2.uploadTokenHash, undefined);
   // Another token gets nothing.
   assert.strictEqual((await fetch(`${base}/api/designs/${created.id}/complete`, { method: 'POST', headers: { 'x-upload-token': 'nope' } })).status, 403);
+});
+
+test('the photos proof shows the photos only (owner, 29 Nov: boxes under each photo), and any text it draws uses the shop\'s font file', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../src/app.js'), 'utf8');
+  const sheet = src.slice(src.indexOf('async function photoContactSheet'), src.indexOf('// One photo\'s small picture'));
+  assert.ok(sheet.length > 200, 'found');
+  assert.doesNotMatch(sheet, /<text\b/, 'no SVG text: it needs a system font');
+  // (Nothing written under the photos: the photo only, as it prints. The "+N" tile for more than 36 uses the font file.)
+  assert.doesNotMatch(sheet, /labelImage\(label|p\.size\.id\.replace/);
+  assert.match(sheet, /labelImage\(`\+\$\{more\}`/);
+  assert.match(src, /const LABEL_FONT = path\.join\(__dirname, 'book-fonts', 'cairo-latin-700-normal\.ttf'\);/);
+  assert.ok(require('fs').existsSync(require('path').join(__dirname, '../src/book-fonts/cairo-latin-700-normal.ttf')));
 });

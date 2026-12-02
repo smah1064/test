@@ -78,7 +78,9 @@ function isOpen(p) {
     || p === '/api/preview/enter'
     // View-only links the customers send (owner's OK, 26 Nov): the page and that link's own pictures, nothing else.
     || /^\/view(?:\.html)?$/.test(p) || /^\/api\/views\/[A-Za-z0-9_-]{12}(?:\/page\/\d{1,2}\.(?:jpg|png))?$/.test(p)
-    || p.startsWith('/dl/');
+    || p.startsWith('/dl/')
+    // A supplier's statement sent on WhatsApp (the finance panel, owner's plan 29 Nov): the page and that link's data.
+    || /^\/statement(?:\.html)?$/.test(p) || p === '/api/statement';
 }
 
 /** A person as the dashboard shows them (with their link on this shop). */

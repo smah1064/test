@@ -14,7 +14,7 @@
   const STORE_KEY = 'pod-admin-order-filters';
   const PAGE = 50;
   const SORTS = ['new', 'old', 'due'];
-  const CHIPS = ['all', 'review', 'customer', 'received', 'in_production', 'ready', 'shipped', 'delivered', 'late'];
+  const CHIPS = ['all', 'review', 'customer', 'received', 'in_production', 'ready', 'shipped', 'delivered', 'late', 'cancelled'];
   const DEFAULTS = Object.freeze({ q: '', chip: 'all', pay: '', speed: '', from: '', to: '', gov: '', product: '', sort: 'new', more: false, limit: PAGE });
   const YMD = /^\d{4}-\d{2}-\d{2}$/;
   const P = () => window.POD;
@@ -136,8 +136,25 @@
     shipped: (o, ctx) => ctx.state(o) === 'shipped',
     delivered: (o, ctx) => ctx.state(o) === 'delivered',
     // The day it should have arrived by has passed (in Cairo), and it hasn't been delivered.
-    late: (o, ctx) => Boolean(dueOf(o)) && dueOf(o) < ctx.today && ctx.state(o) !== 'delivered',
+    // (Not a cancelled order: admin review fault 3, QA #43.)
+    late: (o, ctx) => Boolean(dueOf(o)) && dueOf(o) < ctx.today && ctx.state(o) !== 'delivered' && ctx.state(o) !== 'cancelled' && o.status !== 'cancelled' && !o.cancelled,
+    // Cancelled orders have their own chip, and stay out of the working ones (QA #45).
+    cancelled: (o) => Boolean(o.cancelled),
   };
+  for (const k of CHIPS) {
+    if (k === 'all' || k === 'cancelled') continue;
+    const test = CHIP_TEST[k];
+    CHIP_TEST[k] = (o, ctx) => !o.cancelled && test(o, ctx);
+  }
+  /**
+   * The one stage an order is in, for a row's pill (Today's latest orders, the search box: QA #67): the chips' own
+   * tests, the first that holds. late: past its expected day and not delivered (a mark next to the stage).
+   */
+  const STAGES = ['cancelled', 'review', 'customer', 'ready', 'received', 'in_production', 'shipped', 'delivered'];
+  function stageOf(o, ctx) {
+    const c = { state: defaultState, today: cairoDay(new Date()), ...ctx };
+    return { stage: STAGES.find((k) => CHIP_TEST[k](o, c)) || String(o.status || ''), late: CHIP_TEST.late(o, c) };
+  }
   /** The more filters: '' is any. */
   function passesMore(o, F) {
     if (F.pay && (F.pay === 'paid') !== isPaid(o)) return false;
@@ -167,9 +184,28 @@
     }
     return out.sort((a, b) => time(b) - time(a));
   }
+  /** An order number as letters and digits only: "POD-1002", "pod 1002" and "POD-١٠٠٢" are all "pod1002". */
+  const numberKey = (s) => latin(String(s == null ? '' : s).normalize('NFKC')).toLowerCase().replace(/[^a-z0-9]/g, '');
+  /**
+   * Is what was typed this order's number, exactly? "POD-1002", "pod1002", "1002" and "١٠٠٢" are POD-1002's (the
+   * digits alone are enough); "100" or "10023" are not. Such an order comes first, before orders that only hold the
+   * digits somewhere else (a phone number that contains "1002"). QA 28 Nov (#20).
+   */
+  function isExactNumber(o, q) {
+    const k = numberKey(q);
+    const n = numberKey(o && o.number);
+    if (!k || !n || !/\d/.test(k)) return false;
+    return k === n || (/^\d+$/.test(k) && n.replace(/^[a-z]+/, '') === k);
+  }
+  /** The list with the orders whose number is exactly what was typed first (each part keeps its order). */
+  function exactFirst(list, q) {
+    if (!String(q || '').trim()) return list;
+    const hit = list.filter((o) => isExactNumber(o, q));
+    return hit.length ? hit.concat(list.filter((o) => !isExactNumber(o, q))) : list;
+  }
   /**
    * The orders for these filters: `scoped` match the search and the more filters (the chips count within these),
-   * `list` is the chip's share of them, in the order picked; `counts` has each chip's number.
+   * `list` is the chip's share of them, in the order picked (an order whose number is exactly what was typed first); `counts` has each chip's number.
    */
   function apply(all, F, ctx) {
     const c = { state: defaultState, today: cairoDay(new Date()), coupons: false, ...ctx };
@@ -178,7 +214,7 @@
     const counts = {};
     for (const k of CHIPS) counts[k] = scoped.filter((o) => CHIP_TEST[k](o, c)).length;
     const chip = CHIP_TEST[F.chip] ? F.chip : 'all';
-    return { scoped, counts, list: sortOrders(scoped.filter((o) => CHIP_TEST[chip](o, c)), F.sort, c) };
+    return { scoped, counts, list: exactFirst(sortOrders(scoped.filter((o) => CHIP_TEST[chip](o, c)), F.sort, c), F.q) };
   }
   /** A kept or typed set of filters, with anything unknown dropped. */
   function sanitize(v) {
@@ -304,7 +340,10 @@
     }
     document.addEventListener('click', (e) => { if (e.target.closest('[data-of-clear]')) clearFilters(); });
     if (moreBox) moreBox.addEventListener('click', (e) => { if (e.target.closest('[data-of-more]')) showMore(); });
-    document.addEventListener('pod:langchange', () => { if (lastAll) sync(lastAll, apply(lastAll, F, context(lastAll))); });
+    document.addEventListener('pod:langchange', () => {
+      if (lastServer) syncServer(lastServer);
+      else if (lastAll) sync(lastAll, apply(lastAll, F, context(lastAll)));
+    });
   }
   /** A filter changed: from the first 50 again, kept, and the list drawn again. */
   function change(patch) {
@@ -328,11 +367,13 @@
     const before = last.shown;
     F.limit += PAGE;
     save();
-    opts.rerender();
-    // Straight to the first of the new ones (its "Shipping & payment" button), for keyboards and screen readers.
-    const rows = document.querySelectorAll('#orders tr.order-row');
-    const first = rows[before] && (rows[before].querySelector('[data-ship-toggle]') || rows[before].querySelector('button, a[href]'));
-    if (first) first.focus();
+    // (The page may come from the server first: QA #34.)
+    Promise.resolve(opts.rerender()).then(() => {
+      // Straight to the first of the new ones (its "Shipping & payment" button), for keyboards and screen readers.
+      const rows = document.querySelectorAll('#orders tr.order-row');
+      const first = rows[before] && (rows[before].querySelector('[data-ship-toggle]') || rows[before].querySelector('button, a[href]'));
+      if (first) first.focus();
+    });
   }
   function setMoreOpen() {
     $('of-more').hidden = !F.more;
@@ -367,10 +408,10 @@
     return isFiltered(F) ? t('of.count', { n: num(matching), orders: plural('of.orders', total) }) : t('of.countAll', { n: num(total) });
   }
   /** Numbers, pressed chip, lists, count line and buttons, for this answer (focus and typing stay where they are). */
-  function sync(all, r) {
+  function sync(all, r, ch) {
     if (!root || !root.dataset.ready) return;
     const { t, num } = P();
-    const total = all.length;
+    const total = typeof all === 'number' ? all : all.length;
     root.hidden = !total && !isFiltered(F);
     // The search box says what it looks in (a coupon only for people who see amounts).
     const ph = opts.amounts() ? 'of.searchPhAll' : 'of.searchPh';
@@ -385,7 +426,7 @@
       setText(b.querySelector('[data-of-n]'), num(r.counts[k]));
       b.classList.toggle('of-has', r.counts[k] > 0);
     }
-    const c = choices(all);
+    const c = ch || choices(all);
     fill($('of-gov'), 'of.anyGov', c.gov, F.gov);
     fill($('of-product'), 'of.anyProduct', c.product, F.product);
     const n = moreCount(F);
@@ -408,8 +449,30 @@
     // (Only for people allowed amounts, and only when the answer has them: the server leaves them out otherwise.)
     coupons: Boolean(opts.amounts()) && (!window.AdminRoles || window.AdminRoles.anyAmount(all, 'total')),
   });
+  /**
+   * The server's answer for these filters (QA #34): the page of orders it found, and its numbers ({ total, matching,
+   * counts, choices: { en, ar } }). The server runs this same file's apply(), so the chips and lists say the same.
+   */
+  let lastServer = null;
+  function syncServer(sv) {
+    const lang = P() && P().lang === 'ar' ? 'ar' : 'en';
+    // (allOrders, not "total": an answer's total is money to the amounts filter for people who see none.)
+    sync(sv.allOrders, { counts: sv.counts, list: { length: sv.matching } }, (sv.choices && sv.choices[lang]) || { gov: [], product: [] });
+  }
+  /** What admin.js sends to ask for a page: the filters as they are now. */
+  const query = () => ({ ...F });
   /** The orders to draw now, for admin.js's renderOrders: filtered, in order, the first 50 (or more). */
-  function view(all) {
+  function view(all, sv) {
+    if (sv && typeof sv === 'object') {
+      const page = Array.isArray(all) ? all : [];
+      lastServer = sv;
+      lastAll = null;
+      last = { total: sv.allOrders, matching: sv.matching, shown: page.length };
+      syncServer(sv);
+      renderMore(sv.matching, page.length);
+      return page;
+    }
+    lastServer = null;
     const list = Array.isArray(all) ? all : [];
     lastAll = list;
     const r = apply(list, F, context(list));
@@ -434,10 +497,38 @@
     setControls();
   }
 
+  /** Show one order by its number (the queue's "Ship" button): the search set to it, the other filters cleared. */
+  function find(q) {
+    clearTimeout(timer);
+    F = sanitize({ ...DEFAULTS, sort: F.sort, q: String(q || '').slice(0, 100) });
+    save();
+    const box = $('of-q');
+    if (box) box.value = F.q;
+    opts.rerender();
+  }
+  /** Only the orders not paid yet (the payments line above the list: QA #30). */
+  function unpaidOnly() {
+    clearTimeout(timer);
+    F = sanitize({ ...DEFAULTS, sort: F.sort, pay: 'unpaid', more: true });
+    save();
+    const box = $('of-q');
+    if (box) box.value = '';
+    opts.rerender();
+  }
+  /** One chip (and maybe the payment filter) with nothing else: Today's cards ("Late orders", "New orders"). */
+  function preset(v) {
+    clearTimeout(timer);
+    const want = v && typeof v === 'object' ? v : {};
+    F = sanitize({ ...DEFAULTS, sort: F.sort, chip: want.chip || 'all', pay: want.pay || '', more: Boolean(want.pay) });
+    save();
+    const box = $('of-q');
+    if (box) box.value = '';
+    opts.rerender();
+  }
   window.AdminOrderFilters = {
-    mount, view, emptyHtml, reset,
+    mount, view, emptyHtml, reset, find, unpaidOnly, preset, query, stageOf, STAGES,
     get filters() { return { ...F }; },
     // (For the tests.)
-    PAGE, CHIPS, DEFAULTS, norm, phoneKey, parseQuery, matches, cairoDay, apply, sortOrders, sanitize, isFiltered, moreCount, choices,
+    PAGE, CHIPS, DEFAULTS, norm, phoneKey, parseQuery, matches, isExactNumber, cairoDay, apply, sortOrders, sanitize, isFiltered, moreCount, choices,
   };
 })();

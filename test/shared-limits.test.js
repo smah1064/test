@@ -12,7 +12,7 @@ const security = require('../src/security');
 async function twoCopies(dir, password) {
   const servers = [];
   for (let i = 0; i < 2; i++) {
-    const app = createApp({ dataDir: dir, adminPassword: password, cleanupEvery: 0, requireApproval: false, captcha: null });
+    const app = createApp({ ordersArrivePaid: true, dataDir: dir, adminPassword: password, cleanupEvery: 0, requireApproval: false, captcha: null });
     servers.push(await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); }));
   }
   return servers;

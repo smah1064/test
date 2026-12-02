@@ -17,7 +17,7 @@ const { Backups, tarStream, listFiles } = require('../src/backup');
 const PASS = 'secret-owner-pass';
 const start = async (opts = {}) => {
   const dataDir = opts.dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'pod-backup-'));
-  const app = createApp({ dataDir, adminPassword: PASS, cleanupEvery: 0, requireApproval: false, ...opts });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: PASS, cleanupEvery: 0, requireApproval: false, ...opts });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   return { dataDir, base, stop: () => server.close() };

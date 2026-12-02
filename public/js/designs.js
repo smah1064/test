@@ -105,6 +105,9 @@
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       // ("بابا نويل" is Santa, not dad: one word of its own, so a Father's Day search doesn't list Christmas. QA 25 Nov.)
       .replace(/(^| )بابا نويل(?= |$)/g, '$1santa')
+        // ("Back to school" and "Sham El-Nessim" are one thing each, said in three words. Owner's OK, search tags, 28 Nov.)
+        .replace(/(^| )back to school(?= |$)/g, '$1school')
+        .replace(/(^| )sham el nessim(?= |$)/g, '$1shamelnessim')
       .trim();
     // Spelt with or without the long ي (تيشرت / تيشيرت).
     const loose = (s) => s.replace(/ي/g, '').replace(/ +/g, ' ');
@@ -157,6 +160,15 @@
       graduation: 'graduation, graduate, تخرج, حفلة تخرج',
       engagement: 'engagement, engaged, خطوبة',
       prayermat: 'prayer mat, prayer rug, سجادة صلاة, مصلية, مصلاية',
+        // The seasons and occasions the products are tagged with (src/products.js, MADE_FOR and SUITS; owner's OK, 28 Nov).
+        // (Not عيد alone: it is also the عيد of عيد ميلاد and عيد الأم. Not الميلاد: a birthday too.)
+        ramadan: 'ramadan, ramadhan, ramadan kareem, رمضان, رمضاني, رمضانية, رمضان كريم, فانوس, فوانيس, سحور, افطار, ياميش',
+        eid: 'eid, eid mubarak, eid al fitr, eid al adha, عيد الفطر, عيد الاضحى, عيد الأضحى, عيد الكبير, عيد صغير, العيد, عيدية, عيديات, كحك',
+        newyear: 'new year, newyear, new years, راس السنة, رأس السنة, السنة الجديدة',
+        school: 'school, schools, مدرسة, مدارس, دراسة, دراسي, دراسية, مدرسي, مدرسية',
+        halloween: 'halloween, هالوين, هالويين',
+        shamelnessim: 'shamelnessim, sham elnessim, شم النسيم, شم نسيم',
+        corporate: 'corporate, company, companies, office, شركة, شركات, موظفين, موظف',
     };
     const sameAs = new Map();
     for (const [k, list] of Object.entries(SAME)) for (const w of list.split(',')) sameAs.set(norm(w), k);

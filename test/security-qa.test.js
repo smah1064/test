@@ -17,7 +17,7 @@ let dataDir;
 const OPEN = { max: 1e6, ms: 1000 };
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-secqa-'));
-  const app = createApp({ dataDir, adminPassword: 'Str0ng!Passw0rd-2026', limits: { designs: [OPEN], orders: [OPEN], accountSignup: [OPEN] }, cleanupEvery: 0, requireApproval: false, captcha: null });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'Str0ng!Passw0rd-2026', limits: { designs: [OPEN], orders: [OPEN], accountSignup: [OPEN] }, cleanupEvery: 0, requireApproval: false, captcha: null });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });

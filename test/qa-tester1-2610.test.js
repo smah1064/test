@@ -37,7 +37,7 @@ let dataDir;
 let owner;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-t1-2610-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], couponTry: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], couponTry: [OPEN] }, cleanupEvery: 0, requireApproval: false });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
@@ -104,7 +104,7 @@ test('the owner\'s card names "apply automatically" in words; two people approvi
   assert.strictEqual(lost.length, 1);
   assert.strictEqual(lost[0].json.code, 'approvalDecidedBy');
   assert.doesNotMatch(lost[0].json.error || lost[0].text, /—/, lost[0].text);
-  assert.match(lost[0].json.error || lost[0].text, /BOSS7|the owner \(emergency login\)/);
+  assert.match(lost[0].json.error || lost[0].text, /BOSS7|Management \(emergency login\)/);
 });
 
 test('a request being applied by one person: the other is told who, not "—"', async () => {
@@ -171,12 +171,17 @@ test('sending a sublimation or DTF job ticks the file made for it (mirrored prin
   ctx.RECOMMENDED = grab(/const RECOMMENDED = \{[^\n]*\};/, 'RECOMMENDED');
   ctx.mergeFormats = grab(/function mergeFormats\(item\) \{[\s\S]*?\n {2}\}/, 'mergeFormats');
   ctx.printPdfKey = grab(/const printPdfKey = \(item\) => [^\n]+;/, 'printPdfKey');
-  ctx.sendFormats = grab(/function sendFormats\(item\) \{[\s\S]*?\n {2}\}/, 'sendFormats', ctx);
-  const sendDefaults = grab(/function sendDefaults\(item\) \{[\s\S]*?\n {2}\}/, 'sendDefaults', ctx);
+  ctx.qtyLines = grab(/const qtyLines = \(item\) => [^\n]+;/, 'qtyLines');
+  ctx.isDark = grab(/const isDark = \(hex\) => \{[\s\S]*?\n {2}\};/, 'isDark');
+  ctx.anyDark = grab(/const anyDark = \(item\) => [^\n]+;/, 'anyDark', ctx);
+  // (The item as a whole: the whole list of files; one job of a work plan narrows it, see test/plan-jobs.test.js.)
+  ctx.sendFormatsAll = grab(/function sendFormatsAll\(item\) \{[\s\S]*?\n {2}\}/, 'sendFormatsAll', ctx);
+  ctx.sendFormats = (item) => ctx.sendFormatsAll(item);
+  const sendDefaults = grab(/function sendDefaults\(item, job = null\) \{[\s\S]*?\n {2}\}/, 'sendDefaults', ctx);
   const ticked = (item) => [...sendDefaults(item).formats].sort();
   assert.deepStrictEqual(ticked({ productId: 'mug', process: 'sublimation', sides: [{ id: 'front' }] }), ['png-mirror', 'preview-pdf']);
   assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtf', sides: [{ id: 'front' }, { id: 'back', process: 'dtf' }] }), ['dtf-film', 'preview-pdf']);
-  // Others as before.
-  assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', sides: [{ id: 'front' }] }), ['pdf', 'preview-pdf']);
+  // DTG: the job card's recommended transparent PNG (QA #156). Others as before.
+  assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', sides: [{ id: 'front' }] }), ['png', 'preview-pdf']);
   assert.deepStrictEqual(ticked({ productId: 'flyers', process: 'paper', sides: [{ id: 'front' }] }), ['pdf', 'preview-pdf']);
 });

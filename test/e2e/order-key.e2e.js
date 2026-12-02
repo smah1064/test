@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas El Akkad St' };
 let srv;
@@ -131,7 +131,7 @@ test('Operations: "Customer page" opens the 30-minute team view without amounts 
   await page.fill('#password', 'opsteam-long-password');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
-  await page.click('[data-tab="orders"]');
+  await goTab(page, 'orders');
   await page.waitForSelector(`[data-ship-toggle="${order.id}"]`);
   await page.click(`[data-ship-toggle="${order.id}"]`);
   await page.waitForSelector(`[data-team-view="order"][data-order="${order.id}"]`);
@@ -168,7 +168,7 @@ test('an owner\'s team view: amounts, the invoice, and the customer\'s link to p
   await page.fill('#password', 'secret');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
-  await page.click('[data-tab="orders"]');
+  await goTab(page, 'orders');
   await page.waitForSelector(`[data-ship-toggle="${order.id}"]`);
   await page.click(`[data-ship-toggle="${order.id}"]`);
   await page.waitForSelector(`[data-team-view="invoice"][data-order="${order.id}"]`);
@@ -179,7 +179,8 @@ test('an owner\'s team view: amounts, the invoice, and the customer\'s link to p
   await tab.click('[data-act="copy-customer"]');
   await tab.waitForFunction(() => document.body.innerText.includes("Customer's link copied"));
   const copied = await tab.evaluate(() => navigator.clipboard.readText());
-  assert.ok(copied.endsWith(`/order?id=${order.id}&k=${order.key}`), copied);
+  // (An English order's link opens in English: &lang=en. QA #18.)
+  assert.ok(new RegExp(`/order\\?id=${order.id}&k=${order.key}(&lang=en)?$`).test(copied), copied);
   const teamUrl = tab.url();
   // The team's invoice.
   await tab.click('.order-actions a');
@@ -200,7 +201,7 @@ test('a customer with no email: the shop\'s edit link (WhatsApp) opens the edito
   // A big run of mugs: checked by the shop first, which asks for a change.
   const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 30, b: 60, alpha: 1 } } }).png().toBuffer();
   const make = async () => {
-    const r = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', quantities: [{ color: 'white', size: '11oz', qty: 60 }], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi', left: 40, top: 40, fontSize: 40, fill: '#222222', styles: [] }] } } } })).json();
+    const r = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', quantities: [{ color: 'white', size: '11oz', qty: 60 }], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi', left: 200, top: 260, fontSize: 40, fill: '#222222', styles: [] }] } } } })).json();
     for (const name of r.files) {
       const body = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.includes('print') ? await png(2590, 1049) : await png(60, 52);
       await fetch(`${srv.base}/api/designs/${r.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body });
@@ -231,8 +232,17 @@ test('a customer with no email: the shop\'s edit link (WhatsApp) opens the edito
   assert.match(await page.textContent('.revise-bar'), /Please make the text bigger/);
   await page.waitForFunction(() => window.__editor);
   await page.click('#add-to-cart');
-  await page.waitForURL((u) => new URL(u).pathname === '/', { timeout: 60000 });
-  assert.ok(dialogs.some((m) => /Sent!/.test(m)), JSON.stringify(dialogs));
+  // A card that stays, with the order's number, until the customer leaves it (QA #51: it was a quick alert and the
+  // home page, gone before it could be read).
+  await page.waitForSelector('dialog.revise-sent[open]', { timeout: 60000 });
+  const card = await page.textContent('dialog.revise-sent');
+  assert.match(card, /We got your new version/);
+  assert.ok(card.includes(String(o.number).replace(/^POD-/, '')), card);
+  assert.match(card, /Sent!/);
+  await page.waitForTimeout(1500);
+  assert.ok(await page.isVisible('dialog.revise-sent[open]'), 'still shown');
+  await page.click('dialog.revise-sent a');
+  await page.waitForURL((u) => new URL(u).pathname === '/', { timeout: 30000 });
   const after = (await (await fetch(`${srv.base}/api/orders/${o.id}?k=${o.key}`)).json()).items[0];
   assert.strictEqual(after.status, 'review');
   assert.notStrictEqual(after.designId, id);

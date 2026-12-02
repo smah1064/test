@@ -1,11 +1,11 @@
 {
  "tshirt": {
   "file": "/img/designed/tshirt.webp",
-  "design": "mesh-fady"
+  "design": "ph-tshirt"
  },
  "hoodie": {
   "file": "/img/designed/hoodie.webp",
-  "design": "fa-eid-adha-mubarak"
+  "design": "ph-hoodie"
  },
  "mug": {
   "file": "/img/designed/mug.webp",
@@ -21,7 +21,7 @@
  },
  "bizcards": {
   "file": "/img/designed/bizcards.webp",
-  "design": "cd-team-ar"
+  "design": "ph-bizcards"
  },
  "kidstee": {
   "file": "/img/designed/kidstee.webp",
@@ -33,7 +33,7 @@
  },
  "cap": {
   "file": "/img/designed/cap.webp",
-  "design": "ev-sahran"
+  "design": "ph-cap"
  },
  "cushion": {
   "file": "/img/designed/cushion.webp",
@@ -41,7 +41,7 @@
  },
  "poster": {
   "file": "/img/designed/poster.webp",
-  "design": "ahlan-ramadan"
+  "design": "ph-poster"
  },
  "bottle": {
   "file": "/img/designed/bottle.webp",
@@ -57,23 +57,23 @@
  },
  "mousepad": {
   "file": "/img/designed/mousepad.webp",
-  "design": "ev-leilet-emte7an"
+  "design": "ph-mousepad"
  },
  "notebook": {
   "file": "/img/designed/notebook.webp",
-  "design": "pp-biz-event-crew"
+  "design": "ph-notebook"
  },
  "polo": {
   "file": "/img/designed/polo.webp",
-  "design": "hb-kora-hayaty-neon"
+  "design": "ph-polo"
  },
  "oversized": {
   "file": "/img/designed/oversized.webp",
-  "design": "wd-love-yourself"
+  "design": "ph-oversized"
  },
  "ziphoodie": {
   "file": "/img/designed/ziphoodie.webp",
-  "design": "wd-habibti"
+  "design": "ph-ziphoodie"
  },
  "denim": {
   "file": "/img/designed/denim.webp",
@@ -93,7 +93,7 @@
  },
  "shorts": {
   "file": "/img/designed/shorts.webp",
-  "design": "hb-basketball"
+  "design": "ph-shorts"
  },
  "jersey": {
   "file": "/img/designed/jersey.webp",
@@ -113,7 +113,7 @@
  },
  "coasters": {
   "file": "/img/designed/coasters.webp",
-  "design": "hb-level-up"
+  "design": "ph-coasters"
  },
  "tablecloth": {
   "file": "/img/designed/tablecloth.webp",
@@ -157,15 +157,15 @@
  },
  "flyers": {
   "file": "/img/designed/flyers.webp",
-  "design": "fa-eid-kahk"
+  "design": "ph-flyers"
  },
  "letterhead": {
   "file": "/img/designed/letterhead.webp",
-  "design": "pp-biz-pharmacy"
+  "design": "ph-letterhead"
  },
  "logostickers": {
   "file": "/img/designed/logostickers.webp",
-  "design": "ce-bday-queen"
+  "design": "ph-logostickers"
  },
  "rollup": {
   "file": "/img/designed/rollup.webp",
@@ -173,15 +173,15 @@
  },
  "paperbags": {
   "file": "/img/designed/paperbags.webp",
-  "design": "ramadan-wanas"
+  "design": "ph-paperbags"
  },
  "invoicebook": {
   "file": "/img/designed/invoicebook.webp",
-  "design": "pp-biz-bakery"
+  "design": "ph-invoicebook"
  },
  "idcards": {
   "file": "/img/designed/idcards.webp",
-  "design": "pp-biz-conference"
+  "design": "ph-idcards"
  },
  "certificates": {
   "file": "/img/designed/certificates.webp",
@@ -189,7 +189,7 @@
  },
  "canvas": {
   "file": "/img/designed/canvas.webp",
-  "design": "wd-be-my-valentine"
+  "design": "ph-canvas"
  },
  "engrplaque": {
   "file": "/img/designed/engrplaque.webp",
@@ -209,7 +209,7 @@
  },
  "engrcardholder": {
   "file": "/img/designed/engrcardholder.webp",
-  "design": "lz-card-monogram-en"
+  "design": "ph-engrcardholder"
  },
  "caketopper": {
   "file": "/img/designed/caketopper.webp",
@@ -253,7 +253,7 @@
  },
  "folders": {
   "file": "/img/designed/folders.webp",
-  "design": "pp-biz-salon"
+  "design": "ph-folders"
  },
  "booklets": {
   "file": "/img/designed/booklets.webp",
@@ -265,11 +265,11 @@
  },
  "windowstickers": {
   "file": "/img/designed/windowstickers.webp",
-  "design": "pp-biz-pharmacy"
+  "design": "ph-windowstickers"
  },
  "calendar": {
   "file": "/img/designed/calendar.webp",
-  "design": "pp-biz-barber"
+  "design": "ph-calendar"
  },
  "deskcalendar": {
   "file": "/img/designed/deskcalendar.webp",
@@ -289,11 +289,11 @@
  },
  "deskmat": {
   "file": "/img/designed/deskmat.webp",
-  "design": "plain"
+  "design": "ph-deskmat"
  },
  "dlenvelopes": {
   "file": "/img/designed/dlenvelopes.webp",
-  "design": "plain"
+  "design": "ph-dlenvelopes"
  },
  "storybook": {
   "file": "/img/designed/storybook.webp",
@@ -333,7 +333,7 @@
  },
  "giftvouchers": {
   "file": "/img/designed/giftvouchers.webp",
-  "design": "plain"
+  "design": "ph-giftvouchers"
  },
  "bookmarks": {
   "file": "/img/designed/bookmarks.webp",
@@ -345,7 +345,7 @@
  },
  "banners": {
   "file": "/img/designed/banners.webp",
-  "design": "plain"
+  "design": "ph-banners"
  },
  "placecards": {
   "file": "/img/designed/placecards.webp",
@@ -353,11 +353,11 @@
  },
  "engrpen": {
   "file": "/img/designed/engrpen.webp",
-  "design": "lz-pen-name-ar"
+  "design": "ph-engrpen"
  },
  "engrwallet": {
   "file": "/img/designed/engrwallet.webp",
-  "design": "lz-wallet-monogram"
+  "design": "ph-engrwallet"
  },
  "calligraphy": {
   "file": "/img/designed/calligraphy.webp",
@@ -365,19 +365,19 @@
  },
  "villasign": {
   "file": "/img/designed/villasign.webp",
-  "design": "cnc-villa-family-ar"
+  "design": "ph-villasign"
  },
  "acrylicnameplate": {
   "file": "/img/designed/acrylicnameplate.webp",
-  "design": "cnc-acr-name-ar"
+  "design": "ph-acrylicnameplate"
  },
  "woodnameplate": {
   "file": "/img/designed/woodnameplate.webp",
-  "design": "cnc-wood-name-ar"
+  "design": "ph-woodnameplate"
  },
  "shield": {
   "file": "/img/designed/shield.webp",
-  "design": "cnc-shield-school-ar"
+  "design": "ph-shield"
  },
  "quranbox": {
   "file": "/img/designed/quranbox.webp",
@@ -385,7 +385,7 @@
  },
  "nameart": {
   "file": "/img/designed/nameart.webp",
-  "design": "cnc-name-nour-ar"
+  "design": "ph-nameart"
  },
  "rehal": {
   "file": "/img/designed/rehal.webp",
@@ -393,15 +393,15 @@
  },
  "glassaward": {
   "file": "/img/designed/glassaward.webp",
-  "design": "cnc-glass-employee-ar"
+  "design": "ph-glassaward"
  },
  "qrstand": {
   "file": "/img/designed/qrstand.webp",
-  "design": "cnc-qr-menu-ar"
+  "design": "ph-qrstand"
  },
  "favourtags": {
   "file": "/img/designed/favourtags.webp",
-  "design": "cnc-tag-wedding-initials"
+  "design": "ph-favourtags"
  },
  "uvdtf": {
   "file": "/img/designed/uvdtf.webp",
@@ -409,6 +409,22 @@
  },
  "eventletters": {
   "file": "/img/designed/eventletters.webp",
-  "design": "cnc-letters-sm-en"
+  "design": "ph-eventletters"
+ },
+ "familyfanous": {
+  "file": "/img/designed/familyfanous.webp",
+  "design": "ph-familyfanous"
+ },
+ "arabesquelantern": {
+  "file": "/img/designed/arabesquelantern.webp",
+  "design": "ph-arabesquelantern"
+ },
+ "mashrabiyalantern": {
+  "file": "/img/designed/mashrabiyalantern.webp",
+  "design": "ph-mashrabiyalantern"
+ },
+ "mihrablantern": {
+  "file": "/img/designed/mihrablantern.webp",
+  "design": "ph-mihrablantern"
  }
 }

@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const sharp = require('sharp');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 const SHOTS = process.env.ROLES_UI_SHOTS || '';
 const read = (f) => fs.readFileSync(path.join(__dirname, '../../public', f), 'utf8');
@@ -148,7 +148,8 @@ async function signIn(browser, srv, role, { lang = 'en', width = 1366, username 
   await page.waitForTimeout(400);
   return { ctx, page, log };
 }
-const visibleTabs = (page) => page.evaluate(() => [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).map((b) => b.dataset.tab));
+/** The screens this person may open: the side menu's links (QA #67; on a phone the same list feeds the bottom bar and More). */
+const visibleTabs = (page) => page.evaluate(() => [...document.querySelectorAll('#na-nav [data-tab]')].filter((b) => !b.hidden).map((b) => b.dataset.tab));
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 async function shot(page, name, fullPage = true) {
   if (!SHOTS) return;
@@ -156,7 +157,7 @@ async function shot(page, name, fullPage = true) {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage });
 }
 async function openTab(page, tab, wait) {
-  await page.click(`[data-tab="${tab}"]`);
+  await goTab(page, tab);
   if (wait) await page.waitForSelector(wait);
   await page.waitForTimeout(300);
 }
@@ -196,28 +197,39 @@ test.after(async () => {
 test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark paid"', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360]]) {
     const { ctx, page } = await signIn(browser, srv, 'operations', { lang, width });
-    assert.deepStrictEqual(await visibleTabs(page), ['queue', 'review', 'orders', 'film', 'houses', 'customers', 'rights', 'approvals', 'activity']);
+    assert.deepStrictEqual(await visibleTabs(page), ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'materials', 'approvals', 'activity', 'rights']);
     const who = await page.textContent('#admin-who');
     assert.match(who, lang === 'en' ? /Omar عمر.* · Operations/ : /Omar عمر.* · التشغيل/);
-    assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'My requests' : 'طلباتي');
-    // The queue: the item's details (payment) without an amount.
+    assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'My requests' : 'طلباتي للموافقة');
+    // The queue: the item's details without an amount. (Everyone lands on Today now, QA #67.)
+    await openTab(page, 'queue');
     await page.waitForSelector('#stats .stat');
     const det = page.locator('#tab-queue [data-toggle-item]').first();
     assert.ok(await det.count(), 'an item waiting to print');
     await det.click();
-    await page.waitForSelector('#tab-queue .queue-details dl.spec');
-    assert.match(await page.textContent('#tab-queue .queue-details dl.spec'), lang === 'en' ? /Cash on delivery/ : /الدفع عند الاستلام/);
-    let text = await page.textContent('#tab-queue');
-    assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the queue');
+    // (The job's card beside the list, QA #67: what to make, without the payment line, owner's choice 29 Nov.)
+    await page.waitForSelector('#na-panel.na-panel-job .na-job-spec dl.spec');
+    let text = await page.textContent('#tab-queue') + await page.textContent('#na-panel');
+    assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the queue or the job card');
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: queue`);
     await shot(page, `ops-queue-${lang}-${width}`);
+    // The order's own panel, opened from the card's «اعرض الطلب»: paid in advance (the only way since 1 Dec 2026), so
+    // no box to collect or mark paid on delivery, and no amount.
+    await page.click('#na-panel [data-show-order]');
+    await page.waitForSelector('#na-panel.na-panel-order');
+    assert.strictEqual(await page.locator('#na-panel .ship-pay, #na-panel [data-pay]').count(), 0);
+    assert.doesNotMatch(await page.textContent('#na-panel'), /Cash on delivery|الدفع عند الاستلام/);
+    assert.doesNotMatch(await page.textContent('#na-panel'), /EGP|ج\.م|NaN|undefined/, 'no amounts in the order');
+    await page.click('#na-panel [data-panel-close]');
+    await page.waitForSelector('#na-panel', { state: 'detached' });
     // Orders: no Total column, no invoice, no "Mark paid"; the shipping work is there.
     await openTab(page, 'orders', '#orders tr.order-row');
     assert.strictEqual(await page.isHidden('#orders-total-col'), true);
-    assert.strictEqual(await page.locator('#orders tr.order-row').first().locator('td').count(), 5);
+    assert.strictEqual(await page.locator('#orders tr.order-row').first().locator('td').count(), 4, 'no Total, no notifications column (#74)');
     await page.click('#orders [data-ship-toggle]');
     await page.waitForSelector('.ship-box');
-    text = await page.textContent('#tab-orders');
+    // (The order opens beside the list: QA #67.)
+    text = await page.textContent('#tab-orders') + await page.textContent('#na-panel');
     assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the orders');
     assert.strictEqual(await page.locator('.ship-box a[href^="/invoice"], .ship-box a[href^="/order"]').count(), 0, 'the invoice and the order page have the amounts');
     assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 0, 'no "Mark paid" without payments');
@@ -225,79 +237,104 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     assert.strictEqual(await page.isHidden('#notify-card'), true, 'the notifications setup is the owner\'s');
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: orders`);
     await shot(page, `ops-orders-${lang}-${width}`);
+    // (On a phone the order fills the screen: closed before going on.)
+    await page.click('#na-panel [data-panel-close]');
+    await page.waitForSelector('#na-panel', { state: 'detached' });
     await openTab(page, 'customers', '#cu-list .cu-row');
     text = await page.textContent('#cu-list');
     assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts for customers');
-    assert.match(text, lang === 'en' ? /2 orders · last/ : /طلبين، آخر/, 'the orders counted, no total');
+    // (One placed signed in, one as a guest with the same mobile: shown apart until the number is confirmed, #57.)
+    assert.match(text, lang === 'en' ? /Orders from this account itself: 1/ : /طلبات من الحساب نفسه: ١/, 'the account\'s own orders counted, no total');
+    assert.match(text, lang === 'en' ? /1 guest order/ : /١ طلب كضيف/, 'the same-mobile guest order apart, no amount');
     // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
     assert.strictEqual(await page.locator('[data-cu-reset]').count(), 0, 'no reset links for Operations');
     // Printing houses: Operations changes them (houses.edit).
     await openTab(page, 'houses');
-    assert.strictEqual(await page.isVisible('#house-form'), true);
+    assert.strictEqual(await page.isVisible('#house-add'), true); // (the form opens from this button: #67, stage 5)
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
   }
 });
 
-test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
+test('Finance: orders with amounts, read-only; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'finance');
-  assert.deepStrictEqual(await visibleTabs(page), ['orders', 'accounts', 'coupons', 'approvals', 'activity']);
-  assert.match(await page.textContent('#dash-title'), /Accounts/, 'Finance starts on Accounts');
+  // (Customer accounts too: Finance reads customers and their wallets, owner's decision 6 of #67.)
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'coupons', 'accounts', 'parties', 'cash', 'materials', 'approvals', 'activity']);
+  // (Everyone starts on Today now, QA #67; Finance started on Accounts.)
+  assert.strictEqual(await page.isVisible('#tab-today .na-hello'), true, 'Finance starts on Today');
+  assert.strictEqual(await page.textContent('#ap-tab-label'), 'My requests');
   assert.strictEqual(await page.textContent('#ap-count'), '1');
-  // Orders: the Total column and Mark paid, no shipping buttons (orders read-only).
+  // Orders: the Total column, no shipping buttons (orders read-only); no "mark paid on delivery" since 1 Dec 2026.
   await openTab(page, 'orders', '#orders tr.order-row');
   assert.strictEqual(await page.isVisible('#orders-total-col'), true);
   assert.match(await page.textContent('#orders'), /EGP/);
   await page.click('#orders [data-ship-toggle]');
   await page.waitForSelector('.ship-box');
-  assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 1);
+  assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 0);
   assert.strictEqual(await page.locator('.ship-box [data-ship-save], .ship-box [data-ship-shipped], .ship-box [data-ship-delivered]').count(), 0);
   assert.strictEqual(await page.locator('.ship-box input[data-ship-field]:not([disabled])').count(), 0);
+  // (The order is open beside the list, over a dimmed page: closed before going on. QA #67.)
+  await page.click('#na-panel [data-panel-close]');
+  await page.waitForSelector('#na-panel', { state: 'detached' });
   // A new coupon: sent for approval, the form keeps what was typed, nothing red.
   await openTab(page, 'coupons');
+  // (The list first: «+ كوبون» opens the form. QA #67 stage 3.)
+  await page.click('#cp-new');
   await page.fill('#cp-code', 'EID25');
   await page.fill('#cp-value', '25');
   await page.click('#cp-form button[type=submit]');
   await page.waitForSelector('.toast.toast-pending');
-  assert.match(await page.textContent('.toast.toast-pending'), /^Sent to an owner for approval: Change 1 to coupons$/);
+  // (the same message on every screen, with «My requests»: #124)
+  assert.match(await page.textContent('.toast.toast-pending'), /^Sent to Management for approval: Change 1 to coupons\s*My requests$/);
   assert.strictEqual(await page.inputValue('#cp-code'), 'EID25', 'the form as typed');
-  assert.match(await page.textContent('#cp-msg'), /Sent to an owner for approval/);
+  assert.match(await page.textContent('#cp-msg'), /Sent to Management for approval/);
   assert.strictEqual(await page.locator('.toast.error').count(), 0);
   assert.strictEqual(await page.textContent('#ap-count'), '2', 'My requests: one more');
   await shot(page, 'fin-coupon-pending-en-1366', false);
   assert.deepStrictEqual(log.filter((r) => r.m === 'POST' && r.p === '/api/admin/coupons').map((r) => r.body.code), ['EID25']);
-  // Accounts → Prices: selling prices are the owners' (read-only); a cost typed and saved waits; the row keeps it.
+  // Accounts → Prices: selling prices are the owners' (read-only); a cost typed and sent waits for an owner. (Stage 3 of
+  // the redesign, #67: one Save bar, «ابعت للموافقة» for a team member; the row goes back to what is saved and its
+  // request is in My requests.)
   await openTab(page, 'accounts');
   await page.click('[data-acc-view="prices"]');
   await page.locator('[data-price-field="mug"][data-key="basePrice"]').waitFor();
   assert.strictEqual(await page.isDisabled('[data-price-field="mug"][data-key="basePrice"]'), true, 'prices read-only for Finance');
   const box = page.locator('[data-price-field="mug"][data-key="blank"]');
   await box.fill('45');
-  await page.click('[data-price-save="mug"]');
-  await page.waitForFunction(() => document.querySelectorAll('.toast.toast-pending').length >= 2);
-  assert.strictEqual(await page.inputValue('[data-price-field="mug"][data-key="blank"]'), '45');
+  assert.match(await page.textContent('#acc-savebar [data-price-save-all]'), /Send for approval \(1\)/);
+  await page.click('[data-price-save-all]');
+  // (the coupon's message went with its screen; one message at a time: #124)
+  await page.waitForSelector('.toast.toast-pending');
+  assert.strictEqual(await page.locator('#toast-root .toast').count(), 1);
+  await page.waitForSelector('#acc-savebar:not(.on)');
+  assert.deepStrictEqual(log.filter((r) => r.m === 'PUT' && r.p === '/api/admin/pricing/mug').map((r) => r.body), [{ costs: { blank: 45 } }], 'the cost changed only');
   assert.strictEqual(await page.locator('.toast.error').count(), 0);
-  // Expenses: the same.
+  // Expenses: the same; the form is free again (the request is in My requests).
   await page.click('[data-acc-view="expenses"]');
   await page.fill('#exp-amount', '300');
   await page.fill('#exp-desc', 'تغليف');
   await page.click('#acc-exp-form button[type=submit]');
-  await page.waitForFunction(() => /Sent to an owner/.test(document.getElementById('exp-msg').textContent));
-  assert.strictEqual(await page.inputValue('#exp-amount'), '300');
+  await page.waitForFunction(() => /Sent to Management/.test(document.getElementById('exp-msg').textContent));
+  assert.strictEqual(await page.inputValue('#exp-amount'), '');
   assert.strictEqual(await page.textContent('#ap-count'), '4');
-  // My requests: their own, with what happened; one still waiting can be cancelled.
-  await openTab(page, 'approvals', '.ap-item');
-  assert.deepStrictEqual(await page.$$eval('.ap-item', (els) => els.map((e) => e.dataset.ap)), ['ap1', 'ap3']);
-  assert.strictEqual(await page.locator('.ap-item [data-ap-act="approve"]').count(), 0, 'only owners approve');
+  // My requests: their own, with what happened; one still waiting can be withdrawn (asked in the page first).
+  await openTab(page, 'approvals', '.apv-card');
+  assert.deepStrictEqual(await page.$$eval('.apv-card', (els) => els.map((e) => e.dataset.ap)), ['ap1', 'ap3']);
+  assert.deepStrictEqual(await page.$$eval('#tab-approvals .na-chip', (els) => els.map((e) => e.textContent.trim())), ['Waiting1', 'Answered1', 'All']);
+  assert.strictEqual(await page.locator('.apv-card [data-ap-act="approve"]').count(), 0, 'only owners approve');
   await page.click('#ap-ap1 [data-ap-act="cancel"]');
-  await page.waitForSelector('#ap-ap1.ap-st-cancelled');
-  assert.match(await page.textContent('#ap-ap1'), /Request cancelled/);
+  assert.strictEqual(await page.textContent('dialog.cc-ask[open] h3'), 'Withdraw this request?');
+  await page.click('dialog.cc-ask[open] [data-cc-ask="ok"]');
+  await page.waitForSelector('#ap-ap1[data-ap-st="cancelled"]');
+  assert.match(await page.textContent('#ap-ap1'), /The request is withdrawn/);
+  assert.deepStrictEqual(log.filter((r) => r.m === 'DELETE' && /approvals/.test(r.p)).map((r) => r.p), ['/api/admin/approvals/ap1']);
   await shot(page, 'fin-my-requests-en-1366');
   assert.strictEqual(await page.isHidden('#ap-count'), true, 'nothing of theirs waits now');
-  // Activity: their own (no person filter, no Who column).
-  await openTab(page, 'activity', '.act-table');
+  // Activity: their own (no person filter, no name on the rows).
+  await openTab(page, 'activity', '#act-list .act-row');
   assert.strictEqual(await page.locator('#act-who').count(), 0);
-  assert.deepStrictEqual(await page.$$eval('.act-table thead th', (th) => th.length), 3);
+  assert.strictEqual(await page.locator('#act-list .act-row').count(), 1);
+  assert.strictEqual(await page.locator('#act-list .al-who').count(), 0);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
@@ -305,7 +342,9 @@ test('Finance: orders with amounts, read-only, Mark paid; coupons, expenses and 
 test('Catalogue: Review read-only, prices read-only, a product change waits for an owner with the section as typed', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'catalogue', { lang: 'ar', width: 360 });
   // (No Review: customers' proofs are Operations' work.)
-  assert.deepStrictEqual(await visibleTabs(page), ['library', 'products', 'approvals', 'activity']);
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'products', 'library', 'approvals', 'activity']);
+  // (Everyone starts on Today now, QA #67; Catalogue started on Products.)
+  await openTab(page, 'products');
   await page.waitForSelector('#pm-root .pm-row');
   assert.strictEqual(await page.locator('[data-pm-act="staff"]').count(), 0, 'staff are on their own tab now');
   await page.click('[data-pm-act="edit"][data-id="tshirt"]');
@@ -316,7 +355,8 @@ test('Catalogue: Review read-only, prices read-only, a product change waits for 
   await page.fill('[name="name.en"]', 'Classic Tee');
   await page.click('[data-pm-save="basics"]');
   await page.waitForSelector('.toast.toast-pending');
-  assert.match(await page.textContent('.toast.toast-pending'), /^اتبعت لصاحب الموقع للموافقة: تعديل ١ على catalog$/);
+  // (The message offers «طلباتي» on the Products screen: redesign stage 4 of #67.)
+  assert.match(await page.textContent('.toast.toast-pending'), /^اتبعت للإدارة للموافقة: تعديل ١ على catalog\s*طلباتي$/);
   assert.strictEqual(await page.inputValue('[name="name.en"]'), 'Classic Tee', 'the section as typed');
   // Sent: says it's waiting for an owner (not "unsaved": Save again would send the same request twice).
   assert.match(await page.textContent('#pm-sec-basics .pm-dirty'), /اتبعت للموافقة/, 'waiting, said on the section');
@@ -334,26 +374,31 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
     const tabs = await visibleTabs(page);
-    assert.deepStrictEqual(tabs.slice(-4), ['staff', 'approvals', 'activity', 'backup']);
-    assert.strictEqual(tabs.length, 16);
+    assert.deepStrictEqual(tabs, ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'products', 'library', 'marketing', 'coupons', 'accounts', 'parties', 'cash', 'materials', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup']);
+    assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'Approvals' : 'الموافقات');
     assert.strictEqual(await page.textContent('#ap-count'), lang === 'en' ? '3' : '٣');
-    await openTab(page, 'approvals', '.ap-item');
-    assert.deepStrictEqual(await page.$$eval('.ap-item', (els) => els.map((e) => e.dataset.ap)), ['ap5', 'ap2', 'ap1'], 'waiting, newest first');
+    await openTab(page, 'approvals', '.apv-card');
+    assert.deepStrictEqual(await page.$$eval('.apv-card', (els) => els.map((e) => e.dataset.ap)), ['ap5', 'ap2', 'ap1'], 'waiting, newest first');
     assert.match(await page.textContent('#ap-ap1'), lang === 'en' ? /Hala هالة.*Finance.*Mug: price 250 → 270 EGP.*Base price: 250 → 270/s : /Hala هالة.*الحسابات.*المج: السعر ٢٥٠ ← ٢٧٠/s);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: approvals`);
     await shot(page, `owner-approvals-${lang}-${width}`);
     if (lang === 'en' && width === 1366) {
       await page.click('#ap-ap1 [data-ap-act="approve"]');
-      await page.waitForSelector('#ap-ap1.ap-st-approved');
-      assert.match(await page.textContent('#ap-ap1 .ro-msg'), /Approved: the change is live now/);
+      await page.waitForSelector('#ap-ap1[data-ap-st="approved"]');
+      assert.match(await page.textContent('#ap-ap1 .apv-msg'), /Approved: the change is live now/);
       assert.strictEqual(await page.textContent('#ap-count'), '2');
       await page.click('#ap-ap2 [data-ap-act="approve"]');
-      await page.waitForSelector('#ap-ap2.ap-st-failed');
-      assert.match(await page.textContent('#ap-ap2'), /Approved, but it couldn’t be applied: Product not found/);
+      await page.waitForSelector('#ap-ap2[data-ap-st="failed"]');
+      assert.match(await page.textContent('#ap-ap2'), /Approved, but it could not be applied: Product not found/);
       await page.fill('#ap-note-ap5', 'Keep it for next Eid');
+      // (The note is one line; «ارفض» asks in the page before anything is sent.)
+      assert.strictEqual(await page.locator('#ap-note-ap5').evaluate((el) => el.tagName), 'INPUT');
       await page.click('#ap-ap5 [data-ap-act="reject"]');
-      await page.waitForSelector('#ap-ap5.ap-st-rejected');
-      assert.match(await page.textContent('#ap-ap5'), /Rejected by \u2068Nour نور\u2069, .*Note: \u2068?Keep it for next Eid/s);
+      assert.strictEqual(await page.textContent('dialog.cc-ask[open] h3'), 'Reject this request?');
+      assert.strictEqual(log.filter((r) => /reject/.test(r.p)).length, 0, 'nothing sent before the answer');
+      await page.click('dialog.cc-ask[open] [data-cc-ask="ok"]');
+      await page.waitForSelector('#ap-ap5[data-ap-st="rejected"]');
+      assert.match(await page.textContent('#ap-ap5'), /Rejected by \u2068Nour نور\u2069 · .*Management’s note: \u2068?Keep it for next Eid/s);
       // (The one that failed when approved is still to decide: approve again or refuse.)
       assert.strictEqual(await page.textContent('#ap-count'), '1');
       assert.strictEqual(await page.locator('#ap-ap2 [data-ap-act="approve"]').count(), 1);
@@ -363,22 +408,30 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
       await page.click('[data-ap-view="all"]');
       await page.waitForSelector('#ap-ap4');
       assert.match(await page.textContent('#ap-ap4'), /Why: \u2068?The product changed meanwhile/);
-      assert.match(await page.textContent('#ap-ap3'), /Approved by \u2068Nour نور\u2069, .*Note: \u2068?OK for Eid/s);
+      assert.match(await page.textContent('#ap-ap3'), /Approved by \u2068Nour نور\u2069 · .*Management’s note: \u2068?OK for Eid/s);
     }
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
   }
 });
 
-test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away their own owner role, turn someone off), change my password', { timeout: 90000 }, async () => {
+test('Owner: Team and roles (the team first; add → one-time link by WhatsApp, can\'t take away their own owner role, turn someone off, a new link from Edit), change my password', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
+    // (Turning off and a new link ask in the page: the browser's own boxes never open on this screen.)
+    const boxes = [];
+    page.on('dialog', (d) => boxes.push(d.message()));
+    const toast = (re) => page.waitForFunction((src) => [...document.querySelectorAll('#toast-root .toast')].some((x) => new RegExp(src).test(x.textContent)), re.source);
     await openTab(page, 'staff', '.st-row');
     assert.strictEqual(await page.locator('.st-row').count(), 4);
     const me = page.locator('[data-st-row="u-nour"]');
     assert.strictEqual(await me.locator('[data-st-act="off"], [data-st-act="remove"]').count(), 0, 'not themselves');
-    assert.match(await page.textContent('[data-st-row="u-mona"]'), lang === 'en' ? /Hasn’t set a password yet/ : /لسه معملش كلمة السر/);
+    assert.match(await page.textContent('[data-st-row="u-mona"]'), lang === 'en' ? /Has not set a password yet/ : /لسه ما عملش كلمة السر/);
     assert.match(await page.textContent('[data-st-row="u-omar"]'), lang === 'en' ? /Turned off/ : /متوقف/);
+    // The team first: the add form is closed; a new link and removing are inside Edit; a card per role under the list.
+    assert.strictEqual(await page.locator('#st-add').count(), 0);
+    assert.strictEqual(await page.locator('.st-row [data-st-act="link"], .st-row [data-st-act="remove"]').count(), 0);
+    assert.deepStrictEqual(await page.$$eval('.st-rolecard', (els) => els.map((c) => c.dataset.stRole)), ['owner', 'operations', 'finance', 'catalogue', 'marketing']);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: staff`);
     await shot(page, `owner-staff-${lang}-${width}`);
     if (lang === 'en' && width === 1366) {
@@ -387,14 +440,19 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
       assert.deepStrictEqual([await ownerBox.isChecked(), await ownerBox.isDisabled()], [true, true]);
       await me.locator('input[value="finance"]').check();
       await me.locator('[type=submit]').click();
-      await page.waitForFunction(() => /Saved\./.test(document.querySelector('[data-st-row="u-nour"]').textContent));
+      await toast(/Saved\./);
       // (Only what changed is sent: the roles, not the name as the form showed it. QA 25 Nov.)
       assert.deepStrictEqual(log.find((r) => r.m === 'PATCH' && r.p === '/api/admin/staff/u-nour').body, { roles: ['owner', 'finance'] });
-      // Turn Hala off (signed out everywhere).
+      // Turn Hala off (signed out everywhere): asked in the page first.
       await page.click('[data-st-row="u-hala"] [data-st-act="off"]');
+      await page.waitForSelector('dialog.ask-form[open]');
+      assert.match(await page.textContent('dialog.ask-form[open]'), /Turn off .*Hala هالة.*\?\s*They are signed out everywhere/);
+      assert.strictEqual(log.some((r) => r.m === 'PATCH' && r.p === '/api/admin/staff/u-hala'), false, 'nothing sent before the answer');
+      await page.click('dialog.ask-form[open] [data-cc-ask="ok"]');
       await page.waitForSelector('[data-st-row="u-hala"].is-off');
       assert.deepStrictEqual(log.find((r) => r.m === 'PATCH' && r.p === '/api/admin/staff/u-hala').body, { active: false });
-      // Add someone: no password here, a one-time link to send.
+      // Add someone: «Add a team member» opens the form; no password here, a one-time link to send.
+      await page.click('#st-add-open');
       await page.fill('#st-name', 'Sara سارة');
       await page.fill('#st-user', 'Sara.Ops');
       await page.check('#st-add input[value="operations"]');
@@ -408,14 +466,24 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
       const text = decodeURIComponent(wa.slice('https://wa.me/?text='.length));
       assert.match(text, /^Hi Sara, this is your link to set your password for the ebda3 admin \(your username: sara\.ops\)\. It works once, within 48 hours:\n/);
       assert.ok(text.endsWith(link));
+      // The form closes (a fresh one next time), and the card names its person.
+      assert.strictEqual(await page.locator('#st-add').count(), 0);
+      assert.strictEqual(await page.textContent('#st-link h2'), 'Set-up link for Sara سارة');
+      await page.click('#st-add-open');
       assert.strictEqual(await page.inputValue('#st-name'), '', 'a fresh form');
+      await page.click('#st-add [data-st-add-cancel]');
       await shot(page, 'owner-staff-link-en-1366');
-      // A new link (a forgotten password).
+      // A new link (a forgotten password): inside Edit, asked in the page.
+      await page.click('[data-st-row="u-mona"] [data-st-act="edit"]');
       await page.click('[data-st-row="u-mona"] [data-st-act="link"]');
-      await page.waitForFunction(() => /setup=again-mona$/.test(document.getElementById('st-link-url').value));
+      await page.waitForSelector('dialog.ask-form[open]');
+      assert.match(await page.textContent('dialog.ask-form[open]'), /Make a new set-up link for .*Mona منى.*\?\s*Any earlier link stops working\. Also for a forgotten password/);
+      await page.click('dialog.ask-form[open] [data-cc-ask="ok"]');
+      await page.waitForFunction(() => /setup=again-mona$/.test((document.getElementById('st-link-url') || {}).value || ''));
+      assert.strictEqual(await page.textContent('#st-link h2'), 'Set-up link for Mona منى');
       // My password.
       await page.click('#me-btn');
-      assert.match(await page.textContent('#me-who'), /Nour نور.* · Owner/);
+      assert.match(await page.textContent('#me-who'), /Nour نور.* · Management/);
       await page.click('#me-pw');
       await page.fill('#me-cur', 'old-password-1');
       await page.fill('#me-new', 'short');
@@ -429,26 +497,36 @@ test('Owner: Staff & roles (add → one-time link by WhatsApp, can\'t take away 
       await page.waitForSelector('.me-dlg', { state: 'detached' });
       assert.deepStrictEqual(log.find((r) => r.p === '/api/admin/me/password').body, { current: 'old-password-1', password: 'a-much-longer-one' });
     }
+    assert.deepStrictEqual(boxes, [], 'no browser boxes on Team and roles');
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
   }
 });
 
-test('Owner: Activity log (newest first, who, filters, CSV), Arabic and English', { timeout: 90000 }, async () => {
+test('Owner: Activity log (newest first, grouped by Cairo day, who, filters, CSV), Arabic and English', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
-    await openTab(page, 'activity', '.act-table');
+    await openTab(page, 'activity', '#act-list .act-row');
     assert.strictEqual(await page.locator('.act-row').count(), 4);
+    // (Days under their own heading: 19:00 UTC on the 24th is 21:00 in Cairo, still the 24th.)
+    assert.deepStrictEqual(await page.$$eval('#act-list .al-group', (els) => els.map((e) => [e.dataset.day, e.querySelectorAll('.act-row').length])), [['2026-11-25', 3], ['2026-11-24', 1]]);
+    assert.match(await page.textContent('#act-list .al-day'), lang === 'en' ? /Wednesday,? 25 November/ : /الأربعاء، ٢٥ نوفمبر/);
     const first = await page.textContent('.act-row:first-child');
-    // (11:00 UTC is 13:00 in Cairo.)
-    assert.match(first, lang === 'en' ? /25 Nov 2026, 13:00.*Mona منى.*Catalogue.*Sent for approval.*Approval/s : /٢٥ نوفمبر ٢٠٢٦.*١:٠٠.*Mona منى.*اتبعت للموافقة/s);
-    assert.match(await page.textContent('.act-row:nth-child(3)'), lang === 'en' ? /Emergency login/ : /دخول طوارئ/);
+    // (11:00 UTC is 13:00 in Cairo: the row says the time only, the day is in the heading.)
+    assert.match(first, lang === 'en' ? /13:00.*Mona منى.*Catalogue.*Sent for approval/s : /١:٠٠.*Mona منى.*اتبعت للموافقة/s);
+    assert.doesNotMatch(first, /Nov|نوفمبر/);
+    // The shared password's sign-in: Management with the emergency tag, once.
+    assert.match(await page.textContent('.act-row:nth-child(3)'), lang === 'en' ? /Management\s*Emergency sign-in/ : /الإدارة\s*دخول طوارئ/);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: activity`);
     await shot(page, `owner-activity-${lang}-${width}`);
     if (lang === 'en' && width === 1366) {
       await page.selectOption('#act-who', 'u-hala');
       await page.waitForFunction(() => document.querySelectorAll('.act-row').length === 1);
       assert.ok(log.some((r) => r.p === '/api/admin/activity' && /who=u-hala/.test(r.q)));
+      // (The date boxes show under «Choose days».)
+      assert.strictEqual(await page.isVisible('#act-from'), false);
+      await page.click('#act-days [data-act-days="custom"]');
+      await page.waitForSelector('#act-dates:not([hidden])');
       await page.fill('#act-from', '2026-11-25');
       await page.fill('#act-to', '2026-11-20');
       await page.dispatchEvent('#act-to', 'change');
@@ -460,16 +538,14 @@ test('Owner: Activity log (newest first, who, filters, CSV), Arabic and English'
       for (let i = 0; i < 50 && !log.some((r) => r.p === '/api/admin/activity' && /from=2026-11-25/.test(r.q) && /to=2026-11-25/.test(r.q)); i++) await page.waitForTimeout(100);
       assert.ok(log.some((r) => r.p === '/api/admin/activity' && /from=2026-11-25/.test(r.q) && /to=2026-11-25/.test(r.q)));
       await page.selectOption('#act-who', '');
-      await page.fill('#act-from', '');
-      await page.fill('#act-to', '');
-      await page.dispatchEvent('#act-to', 'change');
+      await page.click('#act-days [data-act-days="all"]');
       await page.waitForFunction(() => document.querySelectorAll('.act-row').length === 4);
       const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#act-csv')]);
       assert.match(dl.suggestedFilename(), /^activity-\d{4}-\d{2}-\d{2}\.csv$/);
       const csv = fs.readFileSync(await dl.path(), 'utf8');
       const lines = csv.replace(/^﻿/, '').trim().split('\r\n');
       assert.strictEqual(lines.length, 5);
-      assert.strictEqual(lines[0], 'When (Cairo),Time (UTC),Who,Roles,What,Result,HTTP,Method,Path,Approval,Emergency login');
+      assert.strictEqual(lines[0], 'When (Cairo),Time (UTC),Who,Roles,What,Result,HTTP,Method,Path,Approval,Emergency sign-in');
       assert.match(lines[1], /Mona منى,Catalogue,/);
       assert.match(lines[4], /"'=Expense 300 EGP, ""packaging""",Refused,403/, 'quoted, never a formula');
     }
@@ -483,13 +559,27 @@ test('the emergency owner login: a warning bar, no "Change my password"; signing
     const { ctx, page, log } = await signIn(browser, srv, 'emergency', { lang, width });
     assert.deepStrictEqual(log.find((r) => r.p === '/api/admin/login').body, { password: 'a-long-password' }, 'no username: the shared password');
     assert.strictEqual(await page.isVisible('#emergency-bar'), true);
-    assert.strictEqual(await page.textContent('#emergency-bar'), lang === 'en' ? 'Emergency owner login — every action is logged' : 'دخول الطوارئ لصاحب الموقع — كل حاجة بتتعمل بتتسجل');
-    await page.click('#me-btn');
-    assert.strictEqual(await page.isHidden('#me-pw'), true);
-    assert.strictEqual(await page.textContent('#me-who'), lang === 'en' ? 'Owner (emergency login)' : 'صاحب الموقع (دخول الطوارئ)');
+    assert.strictEqual(await page.textContent('#emergency-bar'), lang === 'en' ? 'Management emergency login — every action is logged' : 'دخول الطوارئ للإدارة — كل حاجة بتتعمل بتتسجل');
+    const emergencyName = lang === 'en' ? 'Management (emergency login)' : 'الإدارة (دخول الطوارئ)';
+    // The account menu: at the foot of the side menu on a computer; on a phone the More sheet (QA #67).
+    const menu = width >= 1000 ? '.me-pop' : '#na-sheet';
+    if (width >= 1000) {
+      await page.click('#me-btn');
+      assert.strictEqual(await page.isHidden('#me-pw'), true);
+      assert.strictEqual(await page.textContent('#me-who'), emergencyName);
+    } else {
+      assert.strictEqual(await page.isVisible('#me-btn'), false, 'no side menu on a phone');
+      await page.click('#na-bottom [data-more]');
+      await page.waitForSelector('#na-sheet');
+      assert.strictEqual(await page.locator('#na-sheet [data-sheet="pw"]').count(), 0, 'no "Change my password"');
+      assert.ok((await page.textContent('#na-sheet')).includes(emergencyName), 'who is signed in');
+      // (Said once: not "Management (emergency login), Management".)
+      assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('#na-sheet .na-group')].pop().textContent), emergencyName);
+    }
+    assert.strictEqual(await page.textContent('#na-role'), '', 'no second "Management" under the name');
     assert.strictEqual(await overflow(page), 0);
     // The menu stays inside the screen.
-    const pop = await page.$eval('.me-pop', (el) => { const r = el.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth]; });
+    const pop = await page.$eval(menu, (el) => { const r = el.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth]; });
     assert.deepStrictEqual(pop, [true, true]);
     await shot(page, `emergency-${lang}-${width}`);
     assert.deepStrictEqual(page.errors, []);

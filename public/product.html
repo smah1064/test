@@ -74,9 +74,10 @@
         <div class="pp-pics">
           <div class="card pp-photo"><img id="pp-img" alt=""><a class="btn pp-edit-this" id="pp-edit-this" hidden></a></div>
           <div class="pp-gallery" id="pp-gallery" hidden></div>
+          <!-- The design the photo shows, as a ready design to use (public/img/lifestyle/index.json "design") -->
         </div>
         <div class="pp-info">
-          <a class="muted small" href="/#products" data-i18n="pp.back"></a>
+          <a class="muted small pp-back" href="/#products" data-i18n="pp.back"></a>
           <h1 id="pp-name"></h1>
           <p class="muted" id="pp-desc" style="line-height:1.7"></p>
           <div class="pp-price"><span class="amount" id="pp-price"></span> <span class="muted small" id="pp-sizes"></span> <span id="pp-size-guide"></span></div>
@@ -102,7 +103,11 @@
           <div class="pp-choices" id="pp-choices">
             <a class="card pp-choice pp-scratch" id="pp-scratch">
               <span class="pp-choice-icon">✏️</span>
-              <span><strong id="pp-scratch-title"></strong><br><span class="muted small" data-i18n="pp.scratchText"></span></span>
+              <span><strong id="pp-scratch-title"></strong><br><span class="muted small" id="pp-scratch-text"></span></span>
+            </a>
+            <a class="card pp-choice" id="pp-new" hidden>
+              <span class="pp-choice-icon">➕</span>
+              <span><strong data-i18n="pp.newOne"></strong><br><span class="muted small" data-i18n="pp.newOneText"></span></span>
             </a>
             <a class="card pp-choice" id="pp-emb" hidden>
               <span class="pp-choice-icon">🧵</span>
@@ -122,7 +127,7 @@
 
       <section id="pp-ready" class="pp-ready">
         <h2 data-i18n="pp.readyHead"></h2>
-        <p class="muted small" data-i18n="pp.readyHelp" style="margin-top:-6px"></p>
+        <p class="muted small" data-i18n="pp.readyHelp"></p>
         <div class="cat-chips" id="pp-cats"></div>
         <div class="product-grid design-grid" id="pp-grid"></div>
       </section>
@@ -136,6 +141,9 @@
   <script src="/js/i18n-blanks.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
+  <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
+  <script src="/js/i18n-marketing.js"></script>
+  <script src="/js/marketing-site.js"></script>
   <script src="/js/fabric-ext.js"></script>
   <script src="/js/templates.js"></script>
   <script src="/js/stickers.js"></script>

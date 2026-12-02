@@ -27,6 +27,9 @@ function strings() {
 }
 const S = strings();
 const ADMIN = read('js/admin.js');
+// Accounts: its own file since stage 3 of the redesign (#67); its pure helpers run without a page.
+const ACC = read('js/admin-accounts.js');
+const ACC_HELPERS = (() => { const window = {}; vm.runInNewContext(ACC, { window, Intl, Date, Math, Number, String, Object, Array, JSON, Set, Map }); return window.AdminAccounts.helpers; })();
 const PREVIEW = read('js/admin-preview.js');
 const HTML = read('admin.html');
 const COMMON = read('js/common.js');
@@ -77,10 +80,15 @@ test('admin forms that add something are sent once: a second submit while busy i
 
   // Ready designs' "Add your own design", Accounts → Expenses "Add" and the coupon form go through it, after
   // preventDefault (a real submit would leave the page).
-  for (const id of ['lib-add', 'acc-exp-form', 'cp-form']) {
+  for (const id of ['cp-form']) {
     const re = new RegExp(`\\$\\('${id}'\\)\\.addEventListener\\('submit', \\(e\\) => \\{\\s*e\\.preventDefault\\(\\);\\s*sendOnce\\(\\$\\('${id}'\\), async \\(\\) => \\{`);
     assert.match(ADMIN, re, id);
   }
+  // (Ready designs' form: in js/admin-library.js since stage 4 of the redesign, #67, through the dashboard's own sendOnce.)
+  assert.match(read('js/admin-library.js'), /\$\('lib-add'\)\.addEventListener\('submit', \(e\) => \{\s*e\.preventDefault\(\);\s*H\.sendOnce\(\$\('lib-add'\), async \(\) => \{/);
+  assert.match(ADMIN, /AdminLibrary\.init\(\{[^}]*\bsendOnce\b/);
+  // (The expense form: in js/admin-accounts.js, through the dashboard's own sendOnce.)
+  assert.match(ACC, /\$\('acc-exp-form'\)\.addEventListener\('submit', \(e\) => \{\s*e\.preventDefault\(\);\s*H\.sendOnce\(\$\('acc-exp-form'\), async \(\) => \{/);
   // The printing house form turns its button off itself; sending to a printing house checks its own busy flag.
   assert.match(ADMIN, /\$\('house-save'\)\.disabled = true;/);
   assert.match(ADMIN, /if \(!st \|\| !item \|\| st\.busy\) return;/);
@@ -149,11 +157,13 @@ function shipCtx(lang, notifySt) {
     asked: [],
     answer: true,
   };
-  ctx.confirm = (m) => { ctx.asked.push(m); return ctx.answer; };
+  // (Asked in the page's own box now, not the browser's confirm(): QA #67. What it asks is kept, the answer given.)
+  ctx.askForm = async (q) => { ctx.asked.push(JSON.parse(JSON.stringify(q))); return ctx.answer ? {} : null; };
+  ctx.confirm = () => { throw new Error('the browser\'s own box'); };
   ctx.isDelivered = grab(ADMIN, /const isDelivered = \(o\) => [^\n]+;/, 'isDelivered');
   ctx.isShipped = grab(ADMIN, /const isShipped = \(o\) => [^\n]+;/, 'isShipped', ctx);
   ctx.unprintedList = grab(ADMIN, /function unprintedList\(o\) \{[\s\S]*?\n {2}\}/, 'unprintedList', ctx);
-  ctx.confirmUnprinted = grab(ADMIN, /function confirmUnprinted\(o, deliver\) \{[\s\S]*?\n {2}\}/, 'confirmUnprinted', ctx);
+  ctx.confirmUnprinted = grab(ADMIN, /async function confirmUnprinted\(o, deliver\) \{[\s\S]*?\n {2}\}/, 'confirmUnprinted', ctx);
   return ctx;
 }
 const n2 = (en, ar) => ({ en, ar });
@@ -163,30 +173,37 @@ const ORDER = {
   items: [{ productName: n2('T-shirt', 'تيشيرت'), status: 'queued' }, { productName: n2('Mug', 'مج'), status: 'printing' }],
 };
 
-test('"Mark delivered" asks first, like "Mark shipped", naming the items not printed yet (both languages)', () => {
+test('"Mark delivered" asks first, like "Mark shipped", naming the items not printed yet (both languages)', async () => {
+  // (In the page's own box, QA #67: the items as its title, what it will do as its note, the button says the step.)
   const en = shipCtx('en', { customerEmail: true });
-  assert.strictEqual(en.confirmUnprinted(ORDER, true), true);
-  assert.deepStrictEqual(en.asked, ['Not printed yet: 1. T-shirt (Queued), 2. Mug (Printing).\n\nMark the whole order shipped and delivered anyway? These items will be marked shipped too.\n\nsara@example.com will get the "on its way" email.']);
+  assert.strictEqual(await en.confirmUnprinted(ORDER, true), true);
+  assert.deepStrictEqual(en.asked, [{ title: 'Not done yet: 1. T-shirt (Queued), 2. Mug (In progress).', note: 'Mark the whole order shipped and delivered anyway? These items will be marked shipped too. sara@example.com will get the "on its way" email.', fields: [], ok: 'Mark delivered' }]);
   en.answer = false;
-  assert.strictEqual(en.confirmUnprinted(ORDER, false), false, 'cancelled: nothing is saved');
-  assert.match(en.asked[1], /^Not printed yet: 1\. T-shirt \(Queued\), 2\. Mug \(Printing\)\.\n\nMark the whole order shipped anyway\?/);
+  assert.strictEqual(await en.confirmUnprinted(ORDER, false), false, 'cancelled: nothing is saved');
+  assert.strictEqual(en.asked[1].title, 'Not done yet: 1. T-shirt (Queued), 2. Mug (In progress).');
+  assert.match(en.asked[1].note, /^Mark the whole order shipped anyway\?/);
+  assert.strictEqual(en.asked[1].ok, 'Mark shipped');
   const ar = shipCtx('ar', { customerEmail: true });
-  ar.confirmUnprinted(ORDER, true);
-  assert.strictEqual(ar.asked[0], 'لسه ما اتطبعش: ١. تيشيرت (في الانتظار)، ٢. مج (قيد الطباعة).\n\nتسجّل الطلب كله إنه اتشحن واتسلّم برضه؟ المنتجات دي هتتسجّل إنها اتشحنت هي كمان.\n\nوهيوصل لـ sara@example.com إيميل "طلبك في الطريق".');
+  await ar.confirmUnprinted(ORDER, true);
+  assert.strictEqual(ar.asked[0].title, 'لسه ما خلصش: ١. تيشيرت (في الانتظار)، ٢. مج (بيتعمل).');
+  assert.strictEqual(ar.asked[0].note, 'تسجّل الطلب كله إنه اتشحن واتسلّم برضه؟ المنتجات دي هتتسجّل إنها اتشحنت هي كمان. وهيوصل لـ sara@example.com إيميل "طلبك في الطريق".');
+  assert.strictEqual(ar.asked[0].ok, 'سجّل إنه اتسلّم');
   // Email off (or no email): no word about it. One item: no number before it.
   const off = shipCtx('en', { customerEmail: false });
-  off.confirmUnprinted({ ...ORDER, items: [ORDER.items[0]] }, true);
-  assert.strictEqual(off.asked[0], 'Not printed yet: T-shirt (Queued).\n\nMark the whole order shipped and delivered anyway? These items will be marked shipped too.');
+  await off.confirmUnprinted({ ...ORDER, items: [ORDER.items[0]] }, true);
+  assert.strictEqual(off.asked[0].title, 'Not done yet: T-shirt (Queued).');
+  assert.strictEqual(off.asked[0].note, 'Mark the whole order shipped and delivered anyway? These items will be marked shipped too.');
   // Everything printed, already shipped, or still in review (the server refuses that by itself): not asked.
   const quiet = shipCtx('en', { customerEmail: true });
-  assert.strictEqual(quiet.confirmUnprinted({ ...ORDER, items: ORDER.items.map((i) => ({ ...i, status: 'printed' })) }, true), true);
-  assert.strictEqual(quiet.confirmUnprinted({ ...ORDER, status: 'shipped', items: ORDER.items.map((i) => ({ ...i, status: 'shipped' })) }, true), true);
-  assert.strictEqual(quiet.confirmUnprinted({ ...ORDER, items: [ORDER.items[0], { ...ORDER.items[1], status: 'review' }] }, true), true);
+  assert.strictEqual(await quiet.confirmUnprinted({ ...ORDER, items: ORDER.items.map((i) => ({ ...i, status: 'printed' })) }, true), true);
+  assert.strictEqual(await quiet.confirmUnprinted({ ...ORDER, status: 'shipped', items: ORDER.items.map((i) => ({ ...i, status: 'shipped' })) }, true), true);
+  assert.strictEqual(await quiet.confirmUnprinted({ ...ORDER, items: [ORDER.items[0], { ...ORDER.items[1], status: 'review' }] }, true), true);
   assert.deepStrictEqual(quiet.asked, []);
-  // The buttons: both ask before saving; "Not delivered yet" doesn't.
+  // The buttons: both ask before saving (awaited: the page's box answers later); "Not delivered yet" doesn't.
   const click = ADMIN.slice(ADMIN.indexOf("const shipped = e.target.closest('[data-ship-shipped]');"), ADMIN.indexOf("const pay = e.target.closest('[data-pay]');"));
-  assert.match(click, /if \(!confirmUnprinted\(orderById\(shipped\.dataset\.shipShipped\), false\)\) return;\s*return saveShipment/);
-  assert.match(click, /if \(on && !confirmUnprinted\(orderById\(del\.dataset\.shipDelivered\), true\)\) return;\s*return saveShipment/);
+  assert.match(click, /if \(!\(await confirmUnprinted\(orderById\(shipped\.dataset\.shipShipped\), false\)\)\) return;[\s\S]{0,500}?ship\.noTrackingAsk[\s\S]{0,80}?return;\s*return saveShipment/);
+  assert.match(click, /if \(on && !\(await confirmUnprinted\(orderById\(del\.dataset\.shipDelivered\), true\)\)\) return;\s*return saveShipment/);
+  assert.doesNotMatch(click, /\bconfirm\(/, 'no browser box');
   for (const k of ['ship.notPrintedList', 'ship.notPrintedShip', 'ship.notPrintedDeliver', 'ship.mailToo']) {
     assert.ok(S[k][0] && S[k][1], k);
     assert.doesNotMatch(S[k][1], /محل|سيتم|يمكنك|الآن/, k);
@@ -229,13 +246,20 @@ test('names the owner or a customer typed keep their direction: "Print Co.", "ع
   assert.match(ADMIN, /📤 \$\{tIsolated\('houses\.sentLine', \{ channel: [^}]+\}, \{ house: x\.houseName \}\)\}/);
   // (Options of a <select> can't hold a <bdi>: isolating marks.)
   assert.strictEqual(grab(ADMIN, /const isolate = \(v\) => [^\n]+;/, 'isolate')('Print Co.'), '⁨Print Co.⁩');
-  assert.match(ADMIN, /\$\{esc\(isolate\(h\.name\)\)\}\$\{h\.id === def/);
+  // (#143: the send panel's printer cards and the printers screen's place list, names kept apart the same way.)
+  assert.match(ADMIN, /<div class="sc-h"><b>\$\{esc\(isolate\(c\.name\)\)\}<\/b>/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin-printers.js'), 'utf8'), /' selected' : ''\}>\$\{esc\(ctx\.isolate\(h\.name\)\)\}/);
   const line = grab(ADMIN, /const line = \(v\) => [^\n]+;/, 'line', { esc });
   assert.strictEqual(line('=SUM(A1)'), '<bdi dir="auto">=SUM(A1)</bdi>');
-  assert.match(ADMIN, /<td class="acc-exp-desc">\$\{line\(e\.description\)\}<\/td>/);
-  assert.match(ADMIN, /\$\{c\.note \? `<div class="muted small">\$\{line\(c\.note\)\}<\/div>` : ''\}/);
-  assert.match(ADMIN, /<strong>\$\{line\(h\.name\)\}<\/strong>/);
-  assert.match(ADMIN, /\$\{h\.notes \? `<div class="muted small">\$\{line\(h\.notes\)\}<\/div>` : ''\}/);
+  // (Then, when it was paid from a place of the cash book, that place under it.)
+  assert.match(ACC, /<b class="acc-exp-desc">\$\{line\(e\.description \|\| t\('acc\.cat\.' \+ e\.category\)\)\}<\/b><small>\$\{cat\(e\.category\)\}[^\n]*\$\{place\}<\/small>/);
+  assert.match(ACC, /const line = \(v\) => `<bdi dir="auto">\$\{esc\(v\)\}<\/bdi>`;/);
+  assert.doesNotMatch(ACC, /\$\{esc\(e\.description\)\}/);
+  // (A coupon's note: at the end of its usage line since the redesign, QA #67 stage 3.)
+  assert.match(ADMIN, /\$\{c\.note \? `\$\{SEP\(\)\}\$\{line\(c\.note\)\}` : ''\}/);
+  // (A printing house's row in the redesign, QA #67 stage 5: a list row with its name and notes still kept apart.)
+  assert.match(ADMIN, /<div class="tl-l1"><b>\$\{line\(h\.name\)\}<\/b>/);
+  assert.match(ADMIN, /\$\{h\.notes \? `<small>\$\{line\(h\.notes\)\}<\/small>` : ''\}/);
   assert.match(ADMIN, /<dd><bdi dir="ltr">\$\{esc\(c\.email\)\}<\/bdi><\/dd>/);
   assert.match(ADMIN, /<textarea rows="2" maxlength="500" dir="auto" data-send-note=/);
   // Nothing is left as plain esc() of those.
@@ -248,16 +272,16 @@ test('"Add an expense" is a form card with inner space like the others; descript
   assert.match(css, /\.acc-exp-form \{ padding: 18px; margin-bottom: 14px; \}/);
   assert.match(css, /\.house-form \{ padding: 18px; margin-bottom: 14px; \}/, 'the same as the printing houses\' and coupons\' form');
   assert.match(css, /\.acc-table td\.acc-exp-desc \{ white-space: normal;/);
-  assert.match(HTML, /<form class="card acc-exp-form" id="acc-exp-form">/);
+  assert.match(HTML, /<form class="na-card acc-exp-form" id="acc-exp-form">/);
   // An empty amount box isn't red before the admin tries to send it (nor right after an expense is added).
   assert.match(HTML, /#dash input\[data-num\]:not\(\[required\]\):invalid, #dash input\[data-num\]\[required\]:user-invalid \{ border-color: var\(--bad\); \}/);
-  assert.match(ADMIN, /\$\('acc-exp-form'\)\.reset\(\);\s*\[\$\('exp-date'\)\.value, \$\('exp-cat'\)\.value\] = keep;/);
+  assert.match(ACC, /\$\('acc-exp-form'\)\.reset\(\);\s*\[\$\('exp-date'\)\.value, \$\('exp-cat'\)\.value, \$\('exp-place'\)\.value\] = keep;/);
 });
 
 // ---------- 7. Custom dates the wrong way round ----------
 test('Accounts: a custom start after its end says so (and offers to swap), in both languages', () => {
   const acc = { period: 'custom', from: '2026-11-20', to: '2026-11-01' };
-  const rangeBackwards = grab(ADMIN, /const rangeBackwards = \(\) => [^\n]+;/, 'rangeBackwards', { acc });
+  const rangeBackwards = () => ACC_HELPERS.rangeBackwards(acc);
   assert.strictEqual(rangeBackwards(), true);
   Object.assign(acc, { from: '2026-11-01', to: '2026-11-20' });
   assert.strictEqual(rangeBackwards(), false);
@@ -266,8 +290,8 @@ test('Accounts: a custom start after its end says so (and offers to swap), in bo
   Object.assign(acc, { period: 'month', from: '2026-11-20', to: '2026-11-01' });
   assert.strictEqual(rangeBackwards(), false, 'only the custom period');
   assert.match(HTML, /<p class="notice small acc-range-msg" id="acc-range-msg" role="alert" hidden><span data-i18n="acc\.rangeBackwards"><\/span> <button class="btn btn-sm" type="button" id="acc-range-swap" data-i18n="acc\.swapDates"><\/button><\/p>/);
-  assert.match(ADMIN, /\$\('acc-range-msg'\)\.hidden = !rangeBackwards\(\);/);
-  assert.match(ADMIN, /if \(e\.target\.closest\('#acc-range-swap'\)\) \{\s*\[acc\.from, acc\.to\] = \[acc\.to, acc\.from\];/);
+  assert.match(ACC, /\$\('acc-range-msg'\)\.hidden = !rangeBackwards\(acc\);/);
+  assert.match(ACC, /if \(e\.target\.closest\('#acc-range-swap'\)\) \{\s*\[acc\.from, acc\.to\] = \[acc\.to, acc\.from\];/);
   assert.deepStrictEqual([...S['acc.rangeBackwards']], ['The start date is after the end date.', 'تاريخ البداية بعد تاريخ النهاية.']);
   assert.ok(S['acc.swapDates'][0] && S['acc.swapDates'][1]);
 });
@@ -295,7 +319,7 @@ test("Review's print checks, sizes and approval versions are in ١٢٣ on the Ar
   assert.match(ADMIN, /\$\{a\.version != null \? esc\(\/\^\\d\+\$\/\.test\(String\(a\.version\)\) \? POD\.num\(Number\(a\.version\)\) : String\(a\.version\)\) : '—'\}/);
   assert.match(ADMIN, /<dt>\$\{esc\(t\('rv\.size'\)\)\}<\/dt><dd>\$\{esc\(t\('rv\.sizeLine', /);
   // (The line only when the size in pixels is known: "? × ? px" showed on photo prints. QA 25 Nov.)
-  assert.match(ADMIN, /\$\{s\.widthPx && s\.heightPx \? `<dt>DPI · px<\/dt><dd>\$\{esc\(t\('rv\.resolution', \{ dpi: s\.dpi \|\| '\?', w: s\.widthPx, h: s\.heightPx \}\)\)\}<\/dd>` : ''\}/);
+  assert.match(ADMIN, /\$\{s\.widthPx && s\.heightPx \? `<dt>DPI · px<\/dt><dd(?: dir=\"ltr\")?>\$\{esc\(t\('rv\.resolution', \{ dpi: s\.dpi \|\| '\?', w: s\.widthPx, h: s\.heightPx \}\)\)\}<\/dd>` : ''\}/);
   // The print floor's job card keeps its production sizes in 0-9 on purpose.
   assert.match(ADMIN, /<bdi dir="ltr">\$\{cm\(s\.widthIn\)\} × \$\{cm\(s\.heightIn\)\} cm \(\$\{s\.widthIn\} × \$\{s\.heightIn\} in\)<\/bdi>/);
 });
@@ -361,19 +385,28 @@ test('sending an embroidery job ticks the stitch file and the picture of the sti
   ctx.FORMATS_BY_METHOD = grab(ADMIN, /const FORMATS_BY_METHOD = \{[\s\S]*?\n {2}\};/, 'FORMATS_BY_METHOD');
   ctx.mergeFormats = grab(ADMIN, /function mergeFormats\(item\) \{[\s\S]*?\n {2}\}/, 'mergeFormats');
   ctx.printPdfKey = grab(ADMIN, /const printPdfKey = \(item\) => [^\n]+;/, 'printPdfKey');
-  ctx.sendFormats = grab(ADMIN, /function sendFormats\(item\) \{[\s\S]*?\n {2}\}/, 'sendFormats', ctx);
-  const sendDefaults = grab(ADMIN, /function sendDefaults\(item\) \{[\s\S]*?\n {2}\}/, 'sendDefaults', ctx);
+  ctx.RECOMMENDED = grab(ADMIN, /const RECOMMENDED = \{[^\n]+\};/, 'RECOMMENDED');
+  ctx.qtyLines = grab(ADMIN, /const qtyLines = \(item\) => [^\n]+;/, 'qtyLines');
+  ctx.isDark = grab(ADMIN, /const isDark = \(hex\) => \{[\s\S]*?\n {2}\};/, 'isDark');
+  ctx.anyDark = grab(ADMIN, /const anyDark = \(item\) => [^\n]+;/, 'anyDark', ctx);
+  // (The item as a whole: the whole list of files; one job of a work plan narrows it, see test/plan-jobs.test.js.)
+  ctx.sendFormatsAll = grab(ADMIN, /function sendFormatsAll\(item\) \{[\s\S]*?\n {2}\}/, 'sendFormatsAll', ctx);
+  ctx.sendFormats = (item) => ctx.sendFormatsAll(item);
+  const sendDefaults = grab(ADMIN, /function sendDefaults\(item, job = null\) \{[\s\S]*?\n {2}\}/, 'sendDefaults', ctx);
   const ticked = (item) => [...sendDefaults(item).formats].sort();
   assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'embroidery', method: 'embroidery', sides: [{ id: 'emb', process: 'embroidery' }] }), ['dst', 'preview-pdf', 'stitches']);
   // With a printed back: its print PDF too.
   assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'embroidery', method: 'embroidery', sides: [{ id: 'emb', process: 'embroidery' }, { id: 'back', process: 'dtg' }] }), ['dst', 'pdf', 'preview-pdf', 'stitches']);
-  assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', sides: [{ id: 'front' }] }), ['pdf', 'preview-pdf']);
+  // DTG: the job card's recommended transparent PNG, and the white underbase on a dark shirt (QA #156).
+  assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', color: { hex: '#ffffff' }, sides: [{ id: 'front' }] }), ['png', 'preview-pdf']);
+  assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', color: { hex: '#111111' }, sides: [{ id: 'front' }] }), ['dtg-white', 'png', 'preview-pdf']);
+  assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', color: { hex: '#ffffff' }, quantities: [{ color: { hex: '#ffffff' }, qty: 2 }, { color: { hex: '#000000' }, qty: 3 }], sides: [{ id: 'front' }] }), ['dtg-white', 'png', 'preview-pdf']);
 });
 
 test('a real embroidery order: the WhatsApp message to the printing house names its thread colours (both languages)', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-admin6-'));
   const open = [{ max: 1e6, ms: 1000 }];
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, limits: { designs: open, orders: open } });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, limits: { designs: open, orders: open } });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (url, body, headers = {}) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
@@ -404,7 +437,7 @@ test('a real embroidery order: the WhatsApp message to the printing house names 
     assert.deepStrictEqual(item.emb.colors.map((c) => c.name), ['Red', 'Lime', 'Gold'], 'what the admin lists');
     const want = { en: '*Thread colours, in sewing order:* 1. Red #d01c1f → 2. Lime #9ccc3a → 3. Gold #c9a227', ar: '*ألوان الخيط بترتيب التطريز:* ١. أحمر ‎#d01c1f ← ٢. أخضر فاتح ‎#9ccc3a ← ٣. دهبي ‎#c9a227' };
     for (const lang of ['en', 'ar']) {
-      const sent = await post(`/api/admin/items/${item.id}/send`, { houseId: house.id, channel: 'whatsapp', formats: ['dst', 'stitches'] }, { ...H, 'x-lang': lang });
+      const sent = await post(`/api/admin/items/${item.id}/send`, { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['dst', 'stitches'] }, { ...H, 'x-lang': lang });
       assert.strictEqual(sent.status, 200, await sent.clone().text());
       const text = new URL((await sent.json()).whatsappUrl).searchParams.get('text');
       assert.ok(text.includes(want[lang]), text);

@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, newContext, openEditor } = require('./helpers');
+const { loadPlaywright, startServer, newContext, openEditor, goTab } = require('./helpers');
 const { PRODUCTS } = require('../../src/products');
 
 test('Editor, packs (postcards): the pack shown as chosen has 1 in its box, and the total says one copy', { timeout: 90000 }, async () => {
@@ -59,7 +59,7 @@ test('Review (Arabic): a photo print\'s photos read "صورة ١ (١٠ × ١٥ �
     await page.fill('#password', 'secret');
     await page.press('#password', 'Enter');
     await page.waitForSelector('#dash:not([hidden])');
-    await page.click('[data-tab="review"]');
+    await goTab(page, 'review');
     await page.waitForSelector(`#rv-${it.id}`);
     await page.click(`[data-rv-toggle="${it.id}"]`);
     await page.waitForSelector('.rv-photos .rv-photo-row');

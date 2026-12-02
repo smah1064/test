@@ -75,7 +75,8 @@ test('nothing found: the 4 best sellers, 3 ready designs and the link to all of 
         const all = page.locator('.site-search-all');
         assert.strictEqual(await all.getAttribute('href'), '/designs', where);
         assert.match(await all.textContent(), new RegExp(w.all), where);
-        await all.scrollIntoViewIfNeeded();
+        // (The list can be drawn again as a late answer comes in: scroll to the link that is there then.)
+        await page.waitForFunction(() => { const a = document.querySelector('.site-search-all'); if (!a) return false; a.scrollIntoView({ block: 'nearest' }); return a.isConnected; });
         const box = await all.boundingBox();
         assert.ok(box.height >= 44, `${where}: the link is 44 px tall (${box.height})`);
         assert.ok(box.y + box.height <= (size.viewport.height) + 1, `${where}: the link can be seen`);

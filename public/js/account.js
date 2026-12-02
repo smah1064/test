@@ -1,4 +1,4 @@
-/* My account: sign in / sign up, previous orders (track, invoice, order again),
+/* My account: sign in / sign up, previous orders (track, invoice, get help, order again),
  * drafts saved to the account, profile and delivery address, password.
  * The session is an httpOnly cookie set by the server. */
 (async () => {
@@ -175,6 +175,8 @@
     render();
   });
   const STATUS = { received: 'queued', in_production: 'printing', shipped: 'shipped', delivered: 'delivered' };
+  // (Paid in advance and not paid yet: «مستني الدفع», as on the order page. #107.)
+  const payWaits = (o) => Boolean(o && !o.cancelled && o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid' && o.payment.status !== 'expired');
   // "Order again" per order: { busy, added, skipped, error, pick (item ids being ticked) }, kept across re-renders.
   const reo = {};
   /** "Which items do you want again?" for an order with several items: every item ticked to start with. */
@@ -183,9 +185,15 @@
     return `
       <div class="reo-pick" role="group" aria-label="${esc(t('track.reorderPick'))}">
         <h3>${esc(t('track.reorderPick'))}</h3>
-        <ul>${o.items.map((item, i) => `
-          <li><label><input type="checkbox" data-pick="${esc(item.id)}" data-order="${esc(o.id)}"${pick.has(item.id) ? ' checked' : ''}>
-            <span>${esc(POD.num(i + 1))}. <bdi>${esc(PODAftercare.pickText(item))}</bdi></span></label></li>`).join('')}</ul>
+        <ul>${o.items.map((item, i) => {
+          // (A gift from us is tagged, and says it is charged at its price once ticked, as on the order page: QA #91.)
+          const gift = Boolean(window.PODGifts) && PODGifts.isGift(item);
+          const noteId = `reo-gift-note-${esc(o.id)}-${i}`;
+          return `
+          <li><label><input type="checkbox" data-pick="${esc(item.id)}" data-order="${esc(o.id)}"${gift ? ` aria-describedby="${noteId}"` : ''}${pick.has(item.id) ? ' checked' : ''}>
+            <span>${esc(POD.num(i + 1))}. <bdi>${esc(PODAftercare.pickText(item))}</bdi>${gift ? ` ${PODGifts.tagHtml()}` : ''}</span></label>${gift ? `
+            <p class="reo-gift-note" id="${noteId}" data-gift-note="${esc(item.id)}" aria-live="polite">${pick.has(item.id) ? esc(t('gift.reorderNote')) : ''}</p>` : ''}</li>`;
+        }).join('')}</ul>
         <div class="row">
           <button class="btn btn-sm btn-primary" type="button" data-reorder-picked="${esc(o.id)}"${pick.size ? '' : ' disabled'}>${esc(t('track.reorderAdd', { n: POD.num(pick.size) }))}</button>
           <button class="btn btn-sm" type="button" data-reorder-cancel="${esc(o.id)}">${esc(t('track.reorderCancel'))}</button>
@@ -212,7 +220,7 @@
       <div class="card acct-order">
         <a class="acct-order-pics" href="${href}" tabindex="-1" aria-hidden="true">${pics.slice(0, 3).map((u) => `<img src="${esc(u)}" alt="">`).join('')}${pics.length > 3 ? `<span class="acct-order-more">+${esc(POD.num(pics.length - 3))}</span>` : ''}</a>
         <div class="acct-order-info">
-          <a class="acct-order-title" href="${href}"><strong>${esc(t('order.title', { n: POD.orderNo(o.number) }))}</strong></a> <span class="pill ${STATUS[o.status] || 'queued'}">${esc(t('order.' + (o.status === 'in_review' && (o.items || []).some((i) => i.status === 'awaiting_approval' || i.status === 'changes_requested') ? 'waiting_you' : o.status)))}</span>
+          <a class="acct-order-title" href="${href}"><strong>${esc(t('order.title', { n: POD.orderNo(o.number) }))}</strong></a> <span class="pill ${STATUS[o.status] || 'queued'}">${esc(t('order.' + (payWaits(o) && ['received', 'in_production', 'in_review'].includes(o.status) ? 'payWait' : o.status === 'in_review' && (o.items || []).some((i) => i.status === 'awaiting_approval' || i.status === 'changes_requested') ? 'waiting_you' : o.status)))}</span>
           <div class="muted small">${esc(POD.date(o.createdAt))}${esc(POD.sep())}${esc(o.items.map((i) => tr(i.productName)).join(POD.lang === 'ar' ? '، ' : ', '))}</div>
           ${o.items.filter((i) => PODAftercare.showBreakdown(i)).map((i) => `<div class="acct-order-qty"><span class="acct-qty-name">${esc(tr(i.productName))}</span>${PODAftercare.qtyHtml(i, { inline: true })}</div>`).join('')}
         </div>
@@ -220,6 +228,7 @@
         <div class="acct-order-actions">
           <a class="btn btn-sm" href="${href}">${esc(t('track.track'))}</a>
           <a class="btn btn-sm" href="${esc(POD.orderPath('invoice', o.id, o.key))}">${esc(t('track.invoice'))}</a>
+          ${PODHelp.offered(o) ? `<a class="btn btn-sm" href="${esc(PODHelp.link(o))}" data-help-link>${esc(t('help.button'))}</a>` : ''}
           <button class="btn btn-sm btn-primary" type="button" data-reorder="${esc(o.id)}"${busyNow ? ' disabled' : ''}>${esc(t(busyNow ? 'track.reordering' : 'track.reorder'))}</button>
         </div>
         ${reo[o.id] && reo[o.id].pick ? pickHtml(o) : ''}
@@ -246,6 +255,8 @@
     if (!r || !r.pick) return;
     if (box.checked) r.pick.add(box.dataset.pick);
     else r.pick.delete(box.dataset.pick);
+    const note = box.closest('li').querySelector('[data-gift-note]');
+    if (note) note.textContent = box.checked ? t('gift.reorderNote') : '';
     const add = $('v-orders').querySelector(`[data-reorder-picked="${CSS.escape(box.dataset.order)}"]`);
     if (add) {
       add.textContent = t('track.reorderAdd', { n: POD.num(r.pick.size) });
@@ -268,7 +279,8 @@
     // Several items: first the list to tick ("Order again" again closes it).
     if (!picked && o && o.items.length > 1) {
       if (reo[id] && reo[id].pick) delete reo[id];
-      else reo[id] = { pick: new Set(o.items.map((it) => it.id)) };
+      // (A gift from us starts unticked: ordering it again means buying it.)
+      else reo[id] = { pick: new Set(o.items.filter((it) => !it.gift).map((it) => it.id)) };
       renderOrders();
       return;
     }
@@ -277,7 +289,7 @@
     reo[id] = { busy: true };
     renderOrders();
     try {
-      const r = await PODAftercare.reorder(id, itemIds && o && itemIds.length < o.items.length ? itemIds : undefined, o && o.key);
+      const r = await PODAftercare.reorder(id, itemIds && o && (itemIds.length < o.items.length || o.items.some((it) => it.gift)) ? itemIds : undefined, o && o.key);
       if (r.added && !r.skipped.length) {
         location.href = '/cart?added=1';
         return;
@@ -400,6 +412,28 @@
     });
   });
 
+  /**
+   * "Your wallet" above the account's tabs, while paying in advance: the balance, that it comes off the next order by
+   * itself, and where each amount came from (owner's approved screen, 28 Nov: QA #30). Hidden while it is empty.
+   */
+  let wallet = null;
+  async function loadWallet() {
+    try { wallet = await POD.api('/api/account/wallet'); } catch (e) { wallet = null; }
+    renderWallet();
+  }
+  function renderWallet() {
+    const box = $('acct-wallet');
+    if (!wallet || !(wallet.balance > 0 || (wallet.entries || []).length)) { box.hidden = true; box.innerHTML = ''; return; }
+    // (A correction that takes credit off reads so: "Added by the shop · − EGP 3,825" contradicted itself. QA #63.)
+    const why = (e) => t('wallet.why.' + ((e.why || 'manual') === 'manual' && e.amount < 0 ? 'manualOff' : e.why === 'spent' && e.orderNo ? 'spentOn' : e.why || 'manual'), { n: e.orderNo ? POD.orderNo(e.orderNo) : '' });
+    box.hidden = false;
+    box.innerHTML = `<h2>${esc(t('wallet.title'))}</h2>
+      <p class="wallet-balance">${esc(POD.money(wallet.balance || 0))}</p>
+      <p class="muted">${esc(t('wallet.help'))}</p>
+      <ul class="wallet-lines">${(wallet.entries || []).slice(0, 10).map((e) => `<li><span>${esc(why(e))}<br><span class="muted small">${esc(POD.date(e.at))}</span></span><b class="${e.amount < 0 ? 'neg' : 'pos'}">${e.amount < 0 ? '−' : '+'} ${esc(POD.money(Math.abs(e.amount)))}</b></li>`).join('')}</ul>`;
+  }
+  document.addEventListener('pod:paymentchange', () => { if (me) loadWallet(); });
+
   /** keepTyped: only the words change (a language switch); what is typed in the profile form stays. */
   function render({ keepTyped = false } = {}) {
     // A reset link opens the "choose a new password" form, also when someone is already
@@ -407,6 +441,7 @@
     const resetting = Boolean(params.get('reset'));
     $('acct-out').hidden = Boolean(me) && !resetting;
     $('acct-in').hidden = !me || resetting;
+    if (me && !resetting) loadWallet();
     renderSocial();
     // Signed in: no "sign in / create an account" choices around the reset form.
     document.querySelector('#acct-out .acct-tabs').hidden = Boolean(me && resetting);

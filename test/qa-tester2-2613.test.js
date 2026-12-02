@@ -12,7 +12,7 @@ const { createApp } = require('../src/app');
 
 async function start() {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-t2-2613-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner', cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner', cleanupEvery: 0, requireApproval: false });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const token = (await (await fetch(`${base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret-owner' }) })).json()).token;
@@ -66,7 +66,7 @@ test('two codes saved before this check (EID-2026 and EID2026) can each still be
     store.coupons.push(twin);
     fs.writeFileSync(db, JSON.stringify(store));
     // (The app reads its data file again only when it changes under it: a fresh app on the same folder.)
-    const app2 = createApp({ dataDir: s.dataDir, adminPassword: 'secret-owner', cleanupEvery: 0, requireApproval: false });
+    const app2 = createApp({ ordersArrivePaid: true, dataDir: s.dataDir, adminPassword: 'secret-owner', cleanupEvery: 0, requireApproval: false });
     const server2 = await new Promise((resolve) => { const x = app2.listen(0, () => resolve(x)); });
     try {
       const base2 = `http://127.0.0.1:${server2.address().port}`;

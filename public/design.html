@@ -25,6 +25,7 @@
   <script>(function(){var l;try{l=localStorage.getItem('pod-lang')}catch(e){}l=l==='en'?'en':'ar';var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr'})()</script>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/layers.css">
   <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
 </head>
 <body data-title-key="design.pageTitle">
@@ -81,7 +82,9 @@
         <h1 id="dp-name" dir="auto"></h1>
         <p class="dp-gone" id="dp-gone" role="status" hidden></p>
         <div class="field"><label data-i18n="design.product"></label><div class="dp-products" id="dp-products"></div></div>
-        <div class="field"><label><span data-i18n="design.color"></span>: <span id="dp-color-name" class="muted"></span></label><div class="swatches" id="dp-colors"></div></div>
+        <div class="field"><label><span id="dp-color-label" data-i18n="design.color"></span>: <span id="dp-color-name" class="muted"></span></label><div class="swatches" id="dp-colors"></div></div>
+        <!-- Layered wall art: ready colour schemes, one colour row per layer and the frame (public/js/design.js) -->
+        <div class="dp-layers" id="dp-layers" hidden></div>
         <!-- Clothes: no size marked until the customer picks one, "Pick your size" meanwhile (public/js/design.js) -->
         <div class="field"><label><span data-i18n="design.size"></span><span id="dp-size-hint" hidden>: <span class="dp-size-hint" data-i18n="design.pickSize"></span></span></label><div class="chips" id="dp-sizes"></div></div>
         <p class="pp-few" id="dp-few" role="status" hidden></p>
@@ -91,8 +94,8 @@
         <div class="dp-names" id="dp-names" hidden></div>
         <button class="btn btn-primary btn-lg btn-block" id="dp-add" data-i18n="design.add"></button>
         <a class="btn btn-block" id="dp-edit" data-i18n="design.customize"></a>
-        <!-- Paying in advance (src/payment-wording.js): the money-back guarantee, under Add to cart -->
-        <a class="guar-line" data-prepay-only data-prepay-i18n="guar.add" data-prepay-href="/guarantee" hidden></a>
+        <!-- The money-back guarantee, under Add to cart -->
+        <a class="guar-line" data-i18n="guar.add" href="/guarantee"></a>
         <!-- Licensed artwork (src/licensed.js): locked, its legal notice, and "Draft" while only the team sees it -->
         <div class="dp-licensed" id="dp-licensed" hidden>
           <p class="notice dp-lic-draft" id="dp-lic-draft" data-i18n="dp.licensed.draft" hidden></p>
@@ -154,9 +157,14 @@
 
   <script src="/vendor/fabric-5.3.0.min.js"></script>
   <script src="/js/i18n.js"></script>
+  <script src="/js/i18n-layers.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
+  <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
+  <script src="/js/i18n-marketing.js"></script>
+  <script src="/js/marketing-site.js"></script>
   <script src="/js/fabric-ext.js"></script>
+  <script src="/js/layers.js"></script>
   <script src="/js/templates.js"></script>
   <script src="/js/stickers.js"></script>
   <script src="/js/photo-mockups.js"></script>

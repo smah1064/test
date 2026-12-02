@@ -79,7 +79,6 @@ test('customer messages are in Egyptian Arabic, not formal Arabic', () => {
   const formal = Object.entries(S).filter(([k, v]) => Array.isArray(v) && !ADMIN.test(k) && FORMAL.test(v[1] || '')).map(([k]) => k);
   assert.deepStrictEqual(formal, []);
   const want = {
-    'draft.startNewConfirm': 'تبدأ تصميم جديد؟ تصميمك المحفوظ للمنتج ده هيتمسح.',
     'draft.restored': 'رجّعنالك تصميمك المحفوظ.',
     'draft.saveTitle': 'احفظ التصميم في تصميماتي المحفوظة. هتفضل هنا وتقدر تكمّله في أي وقت.', // (Save stays in the editor: redesign stage 2)
     'draft.saveFailed': 'معرفناش نحفظ التصميم على الجهاز ده.',
@@ -102,14 +101,14 @@ test('customer messages are in Egyptian Arabic, not formal Arabic', () => {
 test('server messages to shoppers are in Egyptian Arabic too, with Arabic digits in their own words', () => {
   const { MESSAGES, format } = require('../src/i18n');
   assert.strictEqual(MESSAGES.enhanceBad.ar, 'معرفناش نحسّن الصورة دي.');
-  assert.strictEqual(MESSAGES.houseMany.ar, 'تقدر تحفظ لحد ٥٠ مطبعة بس');
+  assert.strictEqual(MESSAGES.houseMany.ar, 'تقدر تحفظ لحد ٥٠ مطبعة وورشة بس');
   assert.strictEqual(MESSAGES.houseEmailFailed.ar, 'معرفناش نبعت الإيميل. جرّب تاني أو ابعت على واتساب.');
   const FORMAL = /هل تريد|سيتم|تعذّر|تعذر|يمكنك|لم يتم|لم نتمكن|لا يمكن|يجب أن|ليس |لا يوجد|حدث خطأ|الآن|حاليًا|غدًا|أحد التصميمات/;
   const shopper = ['unknownColor', 'unknownSize', 'sidesRequired', 'designAtLeastOne', 'sideEmpty', 'notPng', 'badPng', 'aiOff', 'aiKey', 'aiBusy', 'aiFailed', 'aiRefused', 'aiLimit',
     'enhanceBad', 'artworkBad', 'artworkEmpty', 'tooFast', 'shareNotFound', 'badPhone', 'duplicateDesign', 'designGone', 'designOrdered', 'proofNotFound', 'proofDone', 'serverError', 'houseMany', 'houseEmailFailed'];
   for (const k of shopper) assert.doesNotMatch(MESSAGES[k].ar, FORMAL, k);
-  assert.strictEqual(format('houseMany', {}, 'ar'), 'تقدر تحفظ لحد ٥٠ مطبعة بس');
-  assert.strictEqual(format('houseMany', {}, 'en'), 'You can save up to 50 printing houses');
+  assert.strictEqual(format('houseMany', {}, 'ar'), 'تقدر تحفظ لحد ٥٠ مطبعة وورشة بس');
+  assert.strictEqual(format('houseMany', {}, 'en'), 'You can save up to 50 printers & workshops');
 });
 
 // ---------- 3. Counted words, not "(s)" ----------
@@ -127,10 +126,11 @@ test('no "(s)" plurals; the counted texts come in all four forms', () => {
   const form = grab('js/common.js', /const pluralForm = \(n\) => [^\n]+;/, 'pluralForm');
   assert.deepStrictEqual([1, 2, 3, 10, 11, 100, 103, 0].map(form), ['one', 'two', 'few', 'few', 'many', 'many', 'few', 'many']);
   // The pages pick the form.
-  assert.match(read('order.html'), /POD\.plural\('order\.meta', o\.items\.length, \{ status:/);
+  // (In the made wording when the order has an engraved, cut or CNC piece: QA #4.)
+  assert.match(read('order.html'), /POD\.tMade\(`order\.meta\.\$\{POD\.pluralForm\(o\.items\.length\)\}`, \{ status:/);
   assert.match(read('order.html'), /POD\.plural\('track\.reorderPartial', reo\.added\)/);
   assert.match(read('js/account.js'), /POD\.plural\('track\.reorderPartial', r\.added\)/);
-  assert.match(read('js/admin.js'), /POD\.plural\('admin\.redraw\.kept', r\.failed\.length\)/);
+  assert.match(read('js/admin.js'), /POD\.plural\('admin\.redraw\.kept', failed\.length\)/);
 });
 
 // ---------- 4. The brand in the page title ----------
@@ -216,9 +216,13 @@ test('admin number boxes take Arabic and Persian digits and the Arabic decimal s
   assert.strictEqual(run.numText(box('١٬٠٠٠')), '1000');
   assert.strictEqual(run.numProblem(box('١٥', '0.01')), '');
   assert.strictEqual(run.numProblem(box('', '0.01')), '');
-  assert.strictEqual(run.numProblem(box('٠', '0.01')), 'num.min {"min":"0.01"}');
+  // (A smallest amount under 1: "Type an amount above 0", not "Type 0 or more". QA #21.)
+  assert.strictEqual(run.numProblem(box('٠', '0.01')), 'num.above0');
   assert.strictEqual(run.numProblem(box('٢٫٥', '1', true)), 'num.whole');
   assert.strictEqual(run.numProblem(box('abc', '0')), 'num.bad');
-  for (const id of ['cp-value', 'cp-max', 'cp-min', 'cp-uses', 'cp-per', 'exp-amount', 'acc-ship-cost']) assert.match(src, new RegExp(`numValue\\(\\$\\('${id}'\\)\\)`), id);
+  for (const id of ['cp-value', 'cp-max', 'cp-min', 'cp-uses', 'cp-per']) assert.match(src, new RegExp(`numValue\\(\\$\\('${id}'\\)\\)`), id);
+  // (Accounts: js/admin-accounts.js since stage 3 of the redesign, #67; the dashboard's own numValue.)
+  const acc = read('js/admin-accounts.js');
+  for (const id of ['exp-amount', 'acc-ship-cost']) assert.match(acc, new RegExp(`H\\.numValue\\(\\$\\('${id}'\\)\\)`), id);
   for (const k of ['num.bad', 'num.whole', 'num.min']) assert.ok(S[k] && S[k][0] && S[k][1], k);
 });

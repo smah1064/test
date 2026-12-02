@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/quantities.css">
   <link rel="stylesheet" href="/css/proof.css">
+  <link rel="stylesheet" href="/css/more-products.css">
   <style>
     /* A long name list never widens the page: the proof keeps to its column, long cells wrap. */
     .cart-entry, .cart-proof, .cart-proof-inner > *, .proof > *, .proof-names { min-width: 0; }
@@ -89,6 +90,18 @@
     .item-head h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     .item-head .price { margin-inline-start: auto; text-align: end; white-space: nowrap; }
     #items .cart-item .actions { align-items: center; }
+    /* "Edit design · Remove · Share · ⋯" on one line across the item, under its picture and details (owner, 29 Nov). */
+    #items .cart-item > .actions { grid-column: 1 / -1; flex-wrap: nowrap; margin-top: 2px; }
+    #items .cart-item > .actions .btn-sm { white-space: nowrap; }
+    @media (max-width: 380px) { #items .cart-item > .actions .share-btn span { display: none; } }
+    /* The proof under its item: one line (owner, 29 Nov). */
+    .cart-proof-line { margin: 0; padding: 10px 14px 12px; border-top: 1px solid var(--line); background: none; }
+    .proof-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 15px; }
+    .proof-line-st { font-weight: 800; }
+    .proof-line-st.ok { color: var(--ok); }
+    .proof-line-st.warn { color: #b45309; }
+    .proof-line-sep { color: var(--ink-3); }
+    .cart-proof-line .approve-changed, .cart-proof-line .sample-box { margin: 8px 0 0; }
     .more-wrap { position: relative; }
     .more-btn { position: relative; min-width: 36px; padding-inline: 6px; font-weight: 800; letter-spacing: 1px; }
     .more-btn::after { content: ''; position: absolute; inset: -6px -4px; } /* a 44px tap target */
@@ -103,23 +116,18 @@
       #items .cart-item .actions .btn-sm:not(.more-btn) { padding-inline: 9px; }
     }
     /* A proof not approved yet: a short card, the whole proof one tap away */
-    .proof-short { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: center; }
-    .proof-short-pic { width: 72px; height: 72px; object-fit: contain; background: #f1f3f6; border-radius: 10px; }
-    .proof-short-text { display: grid; gap: 2px; min-width: 0; justify-items: start; }
-    .proof-short-st { margin: 0; font-size: 14.5px; font-weight: 800; color: var(--ok); }
-    .proof-short-spec { margin: 0; font-size: 13px; color: var(--ink-3); line-height: 1.5; }
     .proof-more { font-size: 14px; font-weight: 700; padding: 8px 0; min-height: 36px; text-align: start; justify-self: start; }
     /* "Place order" pressed too early: the tick by it, outlined (.proof-ok.nudge), with a note */
     .nudge-note { display: grid; gap: 2px; margin: 0; padding: 10px 12px; border: 1px solid #f8d28a; border-radius: 10px; background: #fff4dc; color: #7a4a00; font-size: 13.5px; line-height: 1.5; }
     .nudge-note strong { font-size: 15px; color: #6b3d00; }
     /* Free shipping: what is left, with a bar (filling from the start side), or "ships free" */
-    .free-ship { margin: 8px 0 0; }
+    .free-ship { margin: 0; padding: 12px 16px; grid-column: 1 / -1; }
     .free-ship p { margin: 0; }
-    .free-msg { font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
+    .free-msg { font-size: 15px; color: var(--ink-2); line-height: 1.5; }
     .free-msg b { color: var(--accent); }
     .free-bar { height: 8px; margin: 6px 0 2px; border-radius: 999px; background: #eceef2; overflow: hidden; }
     .free-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-    .free-more { display: inline-block; padding: 6px 0; font-size: 13.5px; font-weight: 700; color: var(--accent); }
+    .free-more { display: inline-flex; align-items: center; min-height: 44px; font-size: 14.5px; font-weight: 700; color: var(--accent); }
     .free-done { font-size: 14px; font-weight: 700; color: var(--ok); }
     /* My saved designs, under the items: one line that opens in place */
     #items + .saved-box { margin-top: 12px; }
@@ -184,6 +192,9 @@
     <div id="device-orders"></div>
 
     <div class="cart-layout" id="cart-layout" hidden>
+      <!-- Free shipping: how much is left (with a bar), or that the order ships free. At the top of the cart, before
+           the items and the shipping fee (owner, 28 Nov: the customer sees at once that delivery can be free). -->
+      <div class="card free-ship" id="free-note" hidden></div>
       <div>
         <div class="card" id="items"></div>
         <!-- The robot check for a new view-only link made from the cart's Share (invisible to people; a box only if Cloudflare asks) -->
@@ -191,7 +202,7 @@
         <!-- My saved designs: ones kept out of this order and ones not finished yet (public/js/saved-designs.js).
              Under the items as one short line that opens in place; with an empty cart it moves above, open. -->
         <section class="card saved-box" id="saved" hidden></section>
-        <p class="muted small" style="margin-top:12px" id="cart-note" data-i18n-html="cart.note"></p>
+        <p class="muted small" style="margin-top:12px" id="cart-note" data-i18n-html="mp.cartNote"></p>
       </div>
 
       <form class="card summary" id="checkout" novalidate>
@@ -233,10 +244,18 @@
         <div class="line discount-line" id="discount-line" hidden><span><span data-i18n="coupon.discount"></span> <bdi id="coupon-code" dir="ltr"></bdi> <span class="muted small" id="coupon-auto" data-i18n="coupon.autoTag" hidden></span> <button type="button" class="link-btn small" id="coupon-remove" data-i18n="coupon.remove"></button></span><span id="discount"></span></div>
         <div class="line"><span data-i18n="checkout.shipping"></span><span id="shipping"></span></div>
         <div class="line" id="express-line" hidden><span data-i18n="delivery.expressFee"></span><span id="express-fee"></span></div>
+        <div class="line credit-line" id="credit-line" hidden><span data-i18n="pay.creditLine"></span><span id="credit-amt"></span></div>
         <div class="line total"><span data-i18n="checkout.total"></span><span id="total"></span></div>
-        <!-- Free shipping: how much is left (with a bar), or that the order ships free -->
-        <div class="free-ship" id="free-note" hidden></div>
-        <div class="pay-box"><strong data-i18n="checkout.cod"></strong><span data-i18n="checkout.codText"></span><span class="pay-methods" data-prepay-only data-prepay-i18n="pay.methods" hidden></span></div>
+        <div class="pay-box"><strong data-i18n="checkout.payAhead"></strong><span data-i18n="checkout.payAheadText"></span><span class="pay-methods" data-i18n="pay.methods"></span></div>
+        <!-- Paying in advance (launch; owner's approved checkout, 28 Nov: QA #30): "Choose how to pay" as cards like the
+             delivery cards (online joins when the payment company does), then "no cancelling after payment". -->
+        <fieldset class="delivery-pick pay-pick" id="pay-with">
+          <legend data-i18n="pay.chooseWay"></legend>
+          <label class="dlv-opt" id="pay-opt-transfer"><input type="radio" name="pay-with" value="transfer" checked>
+            <span class="dlv-main"><strong data-i18n="pay.card.transfer"></strong><span class="dlv-by small" data-i18n="pay.card.transferText"></span></span></label>
+          <p class="notice small" id="pay-closed" data-i18n="pay.closed" hidden></p>
+        </fieldset>
+        <p class="pay-nocancel small" data-i18n="pay.noCancel"></p>
         <div class="captcha-box" id="cap-order"></div>
         <p class="approve-status" id="approve-status" aria-live="polite"></p>
         <!-- Nothing ticked in the cart: nothing to order (the button is disabled with this word) -->
@@ -260,10 +279,12 @@
             <button type="button" class="link-btn proof-ok-more" id="proof-ok-more" aria-expanded="false" aria-controls="proof-ok-note" data-i18n="checkout.proofOkMore"></button>
           </div>
           <div class="proof-ok-note" id="proof-ok-note" hidden></div>
+          <!-- QA #101: a kids' book with the AI drawing is drawn in full after the order and sent back to approve. -->
+          <p class="muted small" id="proof-ok-book" style="margin:0;line-height:1.5" data-i18n="book.afterOrder" hidden></p>
         </div>
         <button class="btn btn-primary btn-lg btn-block" id="place-order" type="submit" data-i18n="checkout.place" aria-describedby="approve-status sel-nothing"></button>
-        <!-- Paying in advance (src/payment-wording.js): the money-back guarantee, by the button -->
-        <a class="guar-badge" data-prepay-only data-prepay-href="/guarantee" hidden><strong data-prepay-only data-prepay-i18n="guar.badge" hidden></strong> <span data-prepay-only data-prepay-i18n="guar.badgeText" hidden></span></a>
+        <!-- The money-back guarantee, by the button -->
+        <a class="guar-badge" href="/guarantee"><strong data-i18n="guar.badge"></strong> <span data-i18n="guar.badgeText"></span></a>
       </form>
     </div>
   </main>
@@ -281,12 +302,18 @@
   <script src="/js/i18n-quantities.js"></script>
   <script src="/js/i18n-proof.js"></script>
   <script src="/js/i18n-cart.js"></script>
+  <script src="/js/i18n-more-products.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
+  <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
+  <script src="/js/i18n-marketing.js"></script>
+  <script src="/js/marketing-site.js"></script>
   <script src="/js/proof-ui.js"></script>
   <script src="/js/i18n-size-guide.js"></script>
   <script src="/js/size-guide.js"></script>
   <script src="/js/saved-designs.js"></script>
+  <!-- One design on more products (#73): the group line, Undo, the suggestions, «على منتج تاني» (the drawing scripts load when needed) -->
+  <script src="/js/more-products.js"></script>
   <script>
     (async () => {
       const { money, esc, t, tr } = POD;
@@ -484,7 +511,11 @@
         const names = isNames ? (item.merge && item.merge.count) || item.copies : 0;
         const pieces = Math.max(1, Number(item.copies) || lines.reduce((n, l) => n + Number(l.qty), 0) || 1);
         const one = lines.length === 1 ? lines[0] : null;
-        const printed = esc(t('cart.printed', { sides: item.sides.map(tr).join(' + ') }));
+        // (Engraved, laser-cut and CNC pieces are made, not printed: QA #4.)
+        // (How it is printed joins the line once the proof is here: it was the proof box's only new fact. Owner, 29 Nov.)
+        const pr = proofs.get(item.designId);
+        const how = pr && pr.state === 'ok' ? procNames(pr.proof) : '';
+        const printed = esc(POD.tMade('cart.printed', { sides: POD.sidesText(item.sides) }, Boolean(shop && POD.isMade(shop.products.find((p) => p.id === item.productId)))) + (how ? SEP() + how : ''));
         // Packs (100 cards × 2 + 1000 cards): the copies, never "3 pieces" (QA 25 Nov).
         const copies = !isNames && pieces > 1 ? POD.packCopies(lines) : null;
         const badge = names > 1 ? `<span class="cart-copies">${esc(t(names % 100 >= 3 && names % 100 <= 10 ? 'cart.copies.few' : 'cart.copies', { n: POD.num(names) }))}</span>`
@@ -522,6 +553,19 @@
       const saveApprovals = () => {
         try { sessionStorage.setItem(APPROVALS_KEY, JSON.stringify(Object.fromEntries(approvals))); } catch (e) { /* private mode */ }
       };
+      // QA #101: a kids' book with the AI drawing is drawn in full after the order and sent back for a second approval,
+      // which came as a surprise: said by the tick. Whether a book was made with the drawing is asked from the site
+      // with the book's own key (kept with its cart item), once per book.
+      const aiBooks = new Map(); // designId -> true | false, or a promise while it is asked
+      function learnAiBooks(cart) {
+        for (const it of cart) {
+          if (!it.bookId || !it.editToken || aiBooks.has(it.designId)) continue;
+          const id = it.designId;
+          aiBooks.set(id, POD.api('/api/books/designs/' + encodeURIComponent(id), { headers: { 'x-edit-token': it.editToken } })
+            .then((d) => Boolean(d && d.aiConsent && d.cartoon !== 'off'), () => false)
+            .then((ai) => { aiBooks.set(id, ai); if (ai) updateApproval(); }));
+        }
+      }
       let placing = false;
       // Items the shop can't make right now (hidden or sold-out product, colour or size: admin → Products),
       // from its last prices: designId -> the shop's message. They block the order until removed or saved for later.
@@ -569,8 +613,15 @@
         refreshPrices().then(render);
       }
       const itemsWord = (n) => counted('cartSel.items', n);
+      // Paying in advance is the only way (Management, 1 Dec 2026): by transfer, Vodafone Cash or InstaPay.
+      const payChosen = () => (document.querySelector('input[name="pay-with"]:checked') || {}).value || 'transfer';
       /** "Place order (2 items)": what will be ordered. */
-      const placeLabel = () => { const n = chosen().length; return n ? t('cartSel.place', { items: itemsWord(n) }) : t('checkout.place'); };
+      // Paying in advance: what it does and how much ("Place order · EGP 625": owner's approved checkout, QA #30).
+      const placeLabel = () => {
+        const n = chosen().length;
+        if (n && typeof render.toPay === 'number') return t('pay.placeAmount', { amount: money(render.toPay) });
+        return n ? t('cartSel.place', { items: itemsWord(n) }) : t('checkout.place');
+      };
 
       const proofOf = (id) => { const p = proofs.get(id); return p && p.state === 'ok' ? p.proof : null; };
       /** A ready design added as it is (the shop's own, unchanged): nothing to tick (owner, 26 Nov). */
@@ -623,28 +674,29 @@
           if (tr(color.name)) parts.push(tr(color.name));
           if (tr(size.label)) parts.push(tr(size.label));
         }
-        // (The same ways of printing as the full proof lists.)
-        const procs = [...new Set([proof.method === 'embroidery' ? 'embroidery' : proof.process, ...(proof.sides || []).map((s) => s.process)].filter(Boolean))]
-          .map((p) => 'proof.process.' + p).filter((k) => t(k) !== k);
-        if (procs.length) parts.push(procs.map((k) => t(k)).join(' + '));
+        if (procNames(proof)) parts.push(procNames(proof));
         return parts.map(esc).join(SEP());
       }
-      /** An unapproved proof, short: picture, the checks' verdict (a warning or problem in full), spec line, "See proof details". */
-      function shortProofHtml(proof, item, i) {
+      /** The ways it is printed, as the full proof lists them ("Sublimation print"). */
+      function procNames(proof) {
+        const procs = [...new Set([proof.method === 'embroidery' ? 'embroidery' : proof.process, ...(proof.sides || []).map((s) => s.process)].filter(Boolean))]
+          .map((p) => 'proof.process.' + p).filter((k) => t(k) !== k);
+        return procs.map((k) => t(k)).join(' + ');
+      }
+      /**
+       * The proof under its item, short (owner, 29 Nov: the item above already shows its name, picture and details):
+       * one line, its state and "See proof details ›"; whatever needs the customer stays in full under it (the checks'
+       * warning or problem, "changed since you checked it", the sample tick).
+       */
+      function proofLineHtml(proof, item, i, changedNote, sampleBox) {
+        const id = item.designId;
         const pf = proof.preflight || {};
-        const status = ['warn', 'fail'].includes(pf.status) ? pf.status : 'pass';
-        const plain = status === 'pass' && !(proof.review && proof.review.needed);
-        const spec = proofSpecLine(proof);
-        return `
-              <div class="proof-short">
-                <img class="proof-short-pic" src="${esc(item.previewUrl)}" alt="" loading="lazy">
-                <div class="proof-short-text">
-                  ${plain ? `<p class="proof-short-st">✓ ${esc(t('proof.st.pass'))}</p>` : ''}
-                  ${spec ? `<p class="proof-short-spec">${spec}</p>` : ''}
-                  <button class="link-btn proof-toggle proof-more" type="button" id="tog-${i}" data-proof-toggle="${esc(item.designId)}" aria-expanded="false">${esc(t('cart.proofDetails'))}</button>
-                </div>
-              </div>
-              ${plain ? '' : PODProof.checksHtml(proof)}`;
+        const check = ['warn', 'fail'].includes(pf.status) || Boolean(proof.review && proof.review.needed);
+        // (An engraved, laser-cut or CNC piece is made, not printed: «جاهز للتنفيذ», as its editor says. QA #99, L-4a.)
+        const made = proof.process || '';
+        const st = changed.has(id) ? ['warn', `⚠ ${t('cart.proofLine.changed')}`] : check ? ['warn', `⚠ ${POD.tMade('cart.proofLine.check', null, made)}`] : ['ok', `✓ ${isReady(id) ? t('proof.readyDesign') : POD.tMade('proof.st.pass', null, made)}`];
+        return `<div class="proof-line"><span class="proof-line-st ${st[0]}" id="proof-h-${i}">${esc(st[1])}</span><span class="proof-line-sep" aria-hidden="true">·</span><button class="link-btn proof-toggle proof-more" type="button" id="tog-${i}" data-proof-toggle="${esc(id)}" aria-expanded="false">${esc(t('cart.proofDetails'))}</button></div>
+          ${changedNote}${check ? PODProof.checksHtml(proof) : ''}${sampleBox}`;
       }
       function proofSlot(item, i) {
         // A plain item (kind 'blank'): nothing printed, so no proof to look at (QA 28 Nov).
@@ -669,17 +721,13 @@
           // itself is one short line next to "Place order" (owner, 26 Nov), with the colours note behind "Details".
           const sampleBox = PODProof.pieces(proof) > 1 && !photos ? `
               <div class="approve-box sample-box">
-                <label class="approve-check sample" for="sample-${i}"><input type="checkbox" id="sample-${i}" data-sample="${esc(id)}"${sample ? ' checked' : ''}><span>${esc(t('proof.sample'))}</span></label>
+                <label class="approve-check sample" for="sample-${i}"><input type="checkbox" id="sample-${i}" data-sample="${esc(id)}"${sample ? ' checked' : ''}><span>${esc(POD.tMade('proof.sample', null, proof.process || ''))}</span></label>
                 ${sampleBy ? `<p class="sample-date" role="status">${esc(t('cart.sampleDate', { date: POD.day(sampleBy) }))}</p>` : ''}
               </div>` : '';
           const changedNote = changed.has(id) ? `<p class="approve-changed" role="alert">${esc(t('proof.changed'))}</p>` : '';
           if (!photos && !expanded.has(id)) {
-            // A short card (picture, the checks' verdict, colour · size · printing), the whole proof one tap away.
-            // A warning or a problem is never folded away: its box is shown here in full.
-            body = `
-              ${changedNote}
-              ${shortProofHtml(proof, item, i)}
-              ${sampleBox}`;
+            // One line (owner, 29 Nov); a warning or a problem is never folded away: its box is shown here in full.
+            return `<section class="cart-proof cart-proof-line${ok ? ' ok' : ''}" data-proof-for="${esc(id)}" data-index="${i}" aria-labelledby="proof-h-${i}">${proofLineHtml(proof, item, i, changedNote, sampleBox)}</section>`;
           } else {
             body = `
               ${changedNote}
@@ -745,10 +793,14 @@
         document.getElementById('proof-ok').classList.toggle('nudge', nudged);
         document.getElementById('proof-ok-nudge').hidden = !nudged;
         document.getElementById('proof-ok-changed').hidden = !own.some((it) => changed.has(it.designId));
+        learnAiBooks(own);
+        document.getElementById('proof-ok-book').hidden = !own.some((it) => aiBooks.get(it.designId) === true);
         // "Details": the colours on screen and on paper (photo prints: on photo paper; kids books: no editor view).
         const photos = own.some((it) => Array.isArray(proofOf(it.designId).photos));
         const prints = own.filter((it) => !Array.isArray(proofOf(it.designId).photos));
-        const note = (prints.length ? PODProof.screenNote({ printColours: prints.some((it) => !proofOf(it.designId).pages) }) : '') + (photos ? photoNote() : '');
+        // (Only made pieces to approve, an engraved lantern: no ink or paper in the note. With a printed item too, the
+        // printing note stays. QA #99, L-4a.)
+        const note = (prints.length ? PODProof.screenNote({ printColours: prints.some((it) => !proofOf(it.designId).pages), made: prints.every((it) => POD.isMade(proofOf(it.designId))) }) : '') + (photos ? photoNote() : '');
         const box = document.getElementById('proof-ok-note');
         if (box.innerHTML !== note) box.innerHTML = note;
       }
@@ -903,8 +955,14 @@
         // "900 for this price while 1000 is cheaper?!").
         const word = (x) => POD.plural(c.unit === 'packPiece' ? 'qty.unitPieces' : 'qty.copies', x);
         // (Both when both: packs just taken for less AND more copies costing less still. QA 26 Nov: the tip was hidden.)
+        // (Or, when none cost less, the most copies for the same price: «بنفس السعر تاخد ٥٠٠ كارت بدل ٤٠٠», #157, in the
+        // pack's own word when one pack makes that many.)
+        // (The pack's own name only when it is just a number and a word, «٥٠٠ كارت»; else «١٠ نسخ», not «A4 × ١٠».)
+        const plainName = (l) => l && /^[\d٠-٩][\d٠-٩,٬]*\s+[^\d٠-٩×·(),]+$/u.test(String(tr(l)).trim());
+        const sameWord = c.same ? (plainName(c.same.label) ? tr(c.same.label) : word(c.same.copies)) : '';
         const tip = c.cheaper && !qtyDraft.has(item.designId)
-          ? { text: t('cart.qtyCheaper', { copies: word(c.cheaper.copies), price: money(c.cheaper.price) }), take: c.cheaper.copies } : null;
+          ? { text: t('cart.qtyCheaper', { copies: word(c.cheaper.copies), price: money(c.cheaper.price) }), take: c.cheaper.copies }
+          : c.same && !qtyDraft.has(item.designId) ? { text: t('cart.qtySame', { more: sameWord, now: POD.num(c.n) }), take: c.same.copies, takeWord: sameWord } : null;
         // (A note is written in the page's language when drawn; the shop's refusal only in the language it came in.
         // Tester 1, 26 Nov: "Cheaper as 2 × 10 cards…" stayed English after switching to Arabic.)
         const notes = [qtyNotes.get(item.designId), tip].filter((x) => x && (!x.lang || x.lang === POD.lang));
@@ -917,7 +975,7 @@
                   <input class="qty-n" id="qty-n-${i}" data-qin="${esc(item.designId)}" type="text" inputmode="numeric" autocomplete="off" value="${esc(POD.num(n))}" aria-labelledby="qty-l-${i}">
                   <button type="button" class="btn btn-sm" id="qty-more-${i}" data-qstep="1" data-qid="${esc(item.designId)}" aria-label="${esc(t('props.more'))}"${n + c.step > c.max ? ' disabled' : ''}>${QTY_PLUS}</button>
                 </div>
-                ${notes.map((note) => `<p class="cart-qty-note${note.error ? ' bad' : ''}" role="${note.error ? 'alert' : 'status'}">${esc(note.say ? note.say() : note.text)}${note.take ? ` <button type="button" class="link-btn" data-qtake="${esc(item.designId)}" data-qn="${note.take}">${esc(t('cart.qtyTake', { copies: POD.plural(c.unit === 'packPiece' ? 'qty.unitPieces' : 'qty.copies', note.take) }))}</button>` : ''}</p>`).join('')}
+                ${notes.map((note) => `<p class="cart-qty-note${note.error ? ' bad' : ''}" role="${note.error ? 'alert' : 'status'}">${esc(note.say ? note.say() : note.text)}${note.take ? ` <button type="button" class="link-btn" data-qtake="${esc(item.designId)}" data-qn="${note.take}">${esc(t('cart.qtyTake', { copies: note.takeWord || POD.plural(c.unit === 'packPiece' ? 'qty.unitPieces' : 'qty.copies', note.take) }))}</button>` : ''}</p>`).join('')}
               </div>`;
       }
       /** The counter's number on screen and its − / + (without drawing the whole cart again, so typing goes on). */
@@ -1064,7 +1122,8 @@
         const later = `<button class="btn btn-sm" type="button" data-later="${esc(item.designId)}">${esc(t('cart.saveLater'))}</button>`;
         const stuck = blocked.has(item.designId);
         const menu = [
-          editable && !item.bookId ? `<a class="more-item" href="/editor?design=${encodeURIComponent(item.designId)}">${esc(t('cart.duplicate'))}</a>` : '',
+          // «على منتج تاني» (was «نسخة أخرى»): the product sheet here (js/more-products.js); the link opens the editor's.
+          editable && !item.bookId ? `<a class="more-item" href="/editor?design=${encodeURIComponent(item.designId)}${item.merge ? '' : '&more=1'}"${item.merge ? '' : ` data-mp-on="${esc(item.designId)}"`}>${esc(t('mp.cartMenu'))}</a>` : '',
           stuck ? '' : `<button class="more-item" type="button" data-later="${esc(item.designId)}">${esc(t('cart.saveLater'))}</button>`,
         ].filter(Boolean);
         const open = openMenu === item.designId && menu.length > 0;
@@ -1259,6 +1318,10 @@
         POD.toast(t('cartShare.saved'));
       }
       let sharing = false;
+      // Pictures as files on a phone only: a computer's Chrome hands some apps (WhatsApp on a Mac) the files' paths on that
+      // computer instead of the pictures, which open nowhere (owner, 29 Nov). There: the view link, else the pictures saved.
+      const onPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || Boolean(navigator.userAgentData && navigator.userAgentData.mobile)
+        || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
       async function shareItem(id) {
         const item = POD.getCart().find((it) => it.designId === id);
         if (!item || sharing) return;
@@ -1270,7 +1333,7 @@
         try {
           const c = shareFilesOf(item);
           const ready = Boolean(c.files);
-          if (navigator.share && navigator.canShare) {
+          if (navigator.share && navigator.canShare && onPhone()) {
             const files = c.files || await c.promise.catch(() => null);
             let can = false;
             try { can = Boolean(files && files.length && navigator.canShare({ files })); } catch (e) { can = false; }
@@ -1338,6 +1401,8 @@
                 </div>
               </div>` : '');
 
+      // For js/more-products.js: the cart changed (items added from the product sheet, or taken out again).
+      window.POD_CART_PAGE = { changed: () => { render(); refreshPrices().then(render); } };
       function render() {
         renderSaved();
         const cart = POD.getCart();
@@ -1373,13 +1438,15 @@
               ${blocked.has(item.designId) ? `<div class="cart-unavail" role="alert"><strong>${esc(blocked.get(item.designId))}</strong> ${(outOfShop.get(item.designId) || {}).similar
     ? `<a class="cart-similar" href="${esc(outOfShop.get(item.designId).similar)}">${esc(POD.similarLabel(outOfShop.get(item.designId).similar))}</a>`
     : `<span>${(outOfShop.get(item.designId) || {}).backOn ? `${esc(t('avail.backOnLong', { date: POD.backOnDay(outOfShop.get(item.designId).backOn) }))} ` : ''}${esc(t(cart.some((x) => !blocked.has(x.designId)) ? 'cart.blockedHint' : 'cart.blockedHintOnly'))}</span>`}</div>` : ''}
-              ${itemActions(item, i)}
               ${linkBox(item, i)}
             </div>
+            ${itemActions(item, i)}
           </div>
           ${blocked.has(item.designId) ? '' : proofSlot(item, i)}
           </div>`).join('');
         if (openMenu) setMenu(cart.some((it) => it.designId === openMenu) ? openMenu : null);
+        // The items added together on more products: one line over them, and the suggestions under one just added.
+        if (window.POD_MORE) window.POD_MORE.decorate(cart);
         if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
         for (const item of cart) if (!proofs.has(item.designId) && !blocked.has(item.designId)) loadProof(item.designId);
         updateApproval();
@@ -1392,11 +1459,12 @@
         const applied = quote && quote.coupon && (couponCode || quote.coupon.auto) ? quote.coupon : null;
         const discount = applied ? applied.discount : 0;
         // The shop's own numbers when its answer is for exactly this cart (same items, same coupon);
-        // until then the same rule as the shop's: free shipping goes by the subtotal before any discount.
+        // until then the same rule as the shop's: free delivery goes by what the items cost after the coupon (#82).
         const fresh = quoteFits(picked) && Boolean(quote.coupon) === Boolean(applied);
+        const afterCoupon = Math.round((subtotal - discount) * 100) / 100;
         // (Nothing that can be ordered: no shipping either.)
         const baseShipping = fresh && typeof quote.baseShipping === 'number' ? quote.baseShipping
-          : !orderable.length || (applied && applied.freeShipping) || subtotal >= freeOver ? 0 : (quote ? quote.shippingFlat : pricing.shipping);
+          : !orderable.length || (applied && applied.freeShipping) || afterCoupon >= freeOver ? 0 : (quote ? quote.shippingFlat : pricing.shipping);
         const expressNow = delivery === 'express' && orderable.length ? expressFee() : 0;
         const shipping = Math.round((baseShipping + expressNow) * 100) / 100;
         render.total = fresh && typeof quote.total === 'number' && quote.delivery && quote.delivery.speed === delivery
@@ -1436,8 +1504,23 @@
         document.getElementById('express-fee').textContent = expressNow ? money(expressNow) : '';
         document.getElementById('bar-total').textContent = money(render.total);
         updateBar();
-        document.getElementById('total').textContent = money(render.total);
-        renderFreeShip(orderable.length > 0, subtotal, freeOver, baseShipping);
+        // Wallet credit (signed in, paying in advance): its own line, and the total is what is left to pay.
+        const credit = fresh && quote && quote.credit > 0 && quote.total === render.total ? quote.credit : 0;
+        render.toPay = Math.round((render.total - credit) * 100) / 100;
+        document.getElementById('credit-line').hidden = !credit;
+        document.getElementById('credit-amt').textContent = credit ? `− ${money(credit)}` : '';
+        document.getElementById('total').textContent = money(render.toPay);
+        document.getElementById('bar-total').textContent = money(render.toPay);
+        // No transfer details saved yet: no dead end, the page says paying isn't open yet.
+        {
+          const closed = POD.payment.transfer === false;
+          document.getElementById('pay-opt-transfer').hidden = closed;
+          document.getElementById('pay-closed').hidden = !closed;
+        }
+        const pbtn = document.getElementById('place-order');
+        if (pbtn && !pbtn.disabled) pbtn.textContent = placeLabel();
+        // ("Add EGP X more" counts from the items after the coupon, as free delivery does: #82.)
+        renderFreeShip(orderable.length > 0, afterCoupon, freeOver, baseShipping);
       }
       /** Free shipping: "EGP 1,250 more for free shipping 🚚" with a bar and "Add another item", or "✓ Your order ships free". */
       function renderFreeShip(any, subtotal, freeOver, baseShipping) {
@@ -1845,6 +1928,8 @@
         // The shop's refusals come in the language they were asked in.
         const askedIn = POD.lang;
         if (placing) return;
+        // Paying in advance with no way open yet (the shop hasn't saved its transfer details): said, nothing sent.
+        if (POD.payment.transfer === false) { POD.toast(t('pay.closed'), 'error'); return; }
         // As the phones' bar: items that can't be ordered now, then proofs left to approve, then the form's fields.
         // (Nothing ticked: nothing to order. The button says so.)
         if (!chosen().length) return updateApproval();
@@ -1902,7 +1987,9 @@
           const order = await POD.api('/api/orders', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}) }),
+            body: JSON.stringify({ customer, designIds: cartNow.map((i) => i.designId), expectedTotal: render.total, delivery, orderKey: orderKey(), approvals: approvalsBody, payWith: payChosen(), ...(captchaToken ? { captchaToken } : {}), ...(quote && quote.coupon && couponCode ? { couponCode } : {}),
+              // («التسويق»: where this visitor came from, for exact sales per channel; no personal data. docs/marketing/README.md §3.)
+              ...(window.PODMarketing && PODMarketing.source && PODMarketing.source() ? { source: PODMarketing.source() } : {}) }),
           });
           goToOrder(order);
         } catch (err) {

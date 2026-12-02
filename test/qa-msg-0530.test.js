@@ -119,6 +119,10 @@ async function invoiceHtml(ord, lang) {
     // (Cash on delivery, as during the preview: src/payment-wording.js.)
     payment: { prepayOnly: false, set() {} },
   };
+  // (Made wording per order, as common.js: QA #4.)
+  POD.isMade = (x) => ['engrave', 'lasercut', 'cnc'].includes(typeof x === 'string' ? x : (x && x.process) || '');
+  POD.tMade = (key, params, made) => POD.t(made && strings[key + '.make'] ? key + '.make' : key, params);
+  POD.tCod = (key, params) => POD.t(key, params);
   const el = () => ({ innerHTML: '', hidden: false, href: '', addEventListener() {} });
   const els = { content: el(), 'inv-actions': el(), 'inv-back': el(), 'inv-print': el() };
   const document = { title: '', getElementById: (id) => els[id], querySelector: () => ({}), createElement: () => ({}), head: { appendChild() {} }, addEventListener() {} };
@@ -144,7 +148,7 @@ test('invoice: the customer\'s name and city are isolated, not given their own d
 
 test('EPS without %%EndComments is drawn at full size, like one with it', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa-msg-'));
-  const app = createApp({ dataDir, adminPassword: 'pw', cleanupEvery: 0, requireApproval: false, limits: { artwork: [{ max: 1e6, ms: 1000 }] } });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'pw', cleanupEvery: 0, requireApproval: false, limits: { artwork: [{ max: 1e6, ms: 1000 }] } });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const sharp = require('sharp');

@@ -8,7 +8,7 @@
 // signed in with the owner's shared password.
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 const F = '\u2068';
 const P = '\u2069';
@@ -50,9 +50,9 @@ test('Arabic Activity log and Approvals: typed values keep their digits, the sho
     await page.waitForSelector('#dash:not([hidden])');
 
     // Activity log.
-    await page.click('[data-tab="activity"]');
-    await page.waitForSelector('.act-table .act-row');
-    const what = await page.$$eval('.act-row td:nth-child(3) > span:first-child', (els) => els.map((e) => ({ text: e.textContent, dir: getComputedStyle(e).direction })));
+    await goTab(page, 'activity');
+    await page.waitForSelector('#tab-activity .al-row'); // (rows by day since the redesign, #67 stage 5)
+    const what = await page.$$eval('.al-row .al-what', (els) => els.map((e) => ({ text: e.textContent, dir: getComputedStyle(e).direction })));
     assert.strictEqual(what.length, 3);
     assert.strictEqual(what[0].text, `الطلب ١٠٠١ اتشحن، رقم التتبع ${F}7834512690${P}`);
     assert.strictEqual(what[1].text, `مطبعة جديدة ${F}مطبعة 01012345678${P} لـ ٣ منتجات`);
@@ -61,7 +61,7 @@ test('Arabic Activity log and Approvals: typed values keep their digits, the sho
     assert.deepStrictEqual(what.map((w) => w.dir), ['rtl', 'rtl', 'rtl']);
     // The code itself is drawn in one piece, left to right: "BST" left of "1234".
     const order = await page.evaluate(() => {
-      const span = document.querySelectorAll('.act-row td:nth-child(3) > span:first-child')[2];
+      const span = document.querySelectorAll('.al-row .al-what')[2];
       const text = span.firstChild;
       const box = (from, to) => {
         const r = document.createRange();
@@ -77,10 +77,10 @@ test('Arabic Activity log and Approvals: typed values keep their digits, the sho
     assert.ok(order.arabic < order.bst, `the Arabic words to its left (RTL): ${JSON.stringify(order)}`);
 
     // Approvals.
-    await page.click('[data-tab="approvals"]');
-    await page.waitForSelector('#ap-ap1 .ap-summary');
-    assert.strictEqual(await page.textContent('#ap-ap1 .ap-summary'), `كوبون جديد: ${F}2026${P} (١٥ مرة)`);
-    const dd = await page.$$eval('#ap-ap1 .ap-changes dd', (els) => els.map((e) => e.textContent));
+    await goTab(page, 'approvals');
+    await page.waitForSelector('#ap-ap1 .apv-sum');
+    assert.strictEqual(await page.textContent('#ap-ap1 .apv-sum'), `كوبون جديد: ${F}2026${P} (١٥ مرة)`);
+    const dd = await page.$$eval('#ap-ap1 .apv-dl dd', (els) => els.map((e) => e.textContent));
     assert.deepStrictEqual(dd, [`${F}2026${P}`, '١٥']);
     assert.deepStrictEqual(errors, []);
   } finally {

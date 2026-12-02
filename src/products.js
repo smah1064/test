@@ -2390,8 +2390,12 @@ PRODUCTS.push(
     colorLabel: t('Vinyl', 'الفينيل'),
     colors: [
       { id: 'white', name: t('White vinyl', 'فينيل أبيض'), hex: '#ffffff' },
-      { id: 'clear', name: t('Clear vinyl, stuck on the outside', 'فينيل شفاف، يتلزق من بره'), hex: '#e4eef3' },
-      { id: 'clearin', name: t('Clear vinyl, stuck inside the glass (printed mirrored, read from outside)', 'فينيل شفاف، يتلزق من جوه الإزاز (يتطبع معكوس ويتقري من بره)'), hex: '#e4eef3', mirrored: true },
+      // Clear vinyl is shown as the glass it goes on, seen from the street (the clear acrylic's #b5c9cf): white ink
+      // shows on it, as on a real shop window, and so does dark ink. It still counts as a light colour (the same
+      // designs are offered, new text is dark). It was a near-white #e4eef3, on which the shop's own white logo was
+      // "hardly visible" in the editor (issue #6).
+      { id: 'clear', name: t('Clear vinyl, stuck on the outside', 'فينيل شفاف، يتلزق من بره'), hex: '#b5c9cf' },
+      { id: 'clearin', name: t('Clear vinyl, stuck inside the glass (printed mirrored, read from outside)', 'فينيل شفاف، يتلزق من جوه الإزاز (يتطبع معكوس ويتقري من بره)'), hex: '#b5c9cf', mirrored: true },
     ],
     sizes: qty([['20', '20 × 20 cm', '20 × 20 سم', 0], ['30', '30 × 30 cm', '30 × 30 سم', 80], ['50', '50 × 50 cm', '50 × 50 سم', 280], ['70', '70 × 70 cm', '70 × 70 سم', 580]]),
     sides: [{ id: 'front', name: t('Sticker', 'الستيكر'), svg: WINDOW_SVG, overlay: WINDOW_SHINE, printArea: { ...WINDOW_STICKER }, printWidthIn: cmIn(20) }],
@@ -3082,6 +3086,97 @@ PRODUCTS.push(
   },
 );
 
+// ---------- Multi-layer wall art: materials and option helpers (plan: docs/multilayer-plan.md, step 2) ----------
+// The materials a layer of wall art can be made of, and two helpers that write the options of a layered product
+// (one option per pickable layer, and the frame). No product uses them yet; the test fixture does (test/fixtures).
+// The thicknesses and shades are the plan's proposal until the workshop confirms them: change them here only.
+const LAYER_MATERIALS = {
+  white: { name: t('White', 'أبيض'), hex: '#f2eee7', look: 'paint', thicknessMm: 3 },
+  black: { name: t('Black', 'أسود'), hex: '#232326', look: 'paint', thicknessMm: 3 },
+  navy: { name: t('Navy', 'كحلي'), hex: '#1b2a4a', look: 'paint', thicknessMm: 3 },
+  sky: { name: t('Sky blue', 'سماوي'), hex: '#8fb8d8', look: 'paint', thicknessMm: 3 },
+  teal: { name: t('Teal', 'بترولي'), hex: '#2f7f86', look: 'paint', thicknessMm: 3 },
+  sage: { name: t('Sage green', 'أخضر هادي'), hex: '#9caf88', look: 'paint', thicknessMm: 3 },
+  forest: { name: t('Forest green', 'أخضر غامق'), hex: '#2f5d43', look: 'paint', thicknessMm: 3 },
+  mustard: { name: t('Mustard', 'مسطردة'), hex: '#d9a431', look: 'paint', thicknessMm: 3 },
+  terracotta: { name: t('Terracotta', 'طوبي'), hex: '#c4613c', look: 'paint', thicknessMm: 3 },
+  blush: { name: t('Blush pink', 'وردي فاتح'), hex: '#e8b9b0', look: 'paint', thicknessMm: 3 },
+  sand: { name: t('Sand', 'رملي'), hex: '#d9c4a0', look: 'paint', thicknessMm: 3 },
+  grey: { name: t('Grey', 'رمادي'), hex: '#8c9096', look: 'paint', thicknessMm: 3 },
+  burgundy: { name: t('Burgundy', 'نبيتي'), hex: '#6e2233', look: 'paint', thicknessMm: 3 },
+  natural: { name: t('Natural wood', 'خشب طبيعي'), hex: '#d8b183', look: 'wood', thicknessMm: 3 },
+  oak: { name: t('Oak', 'خشب أرو'), hex: '#b98a55', look: 'wood', thicknessMm: 3 },
+  walnut: { name: t('Walnut', 'خشب جوزي'), hex: '#7a5232', look: 'wood', thicknessMm: 3 },
+  'acrylic-black': { name: t('Black acrylic', 'أكريليك أسود'), hex: '#1f1f22', look: 'acrylic', thicknessMm: 3 },
+  'acrylic-white': { name: t('White acrylic', 'أكريليك أبيض'), hex: '#f7f7f5', look: 'acrylic', thicknessMm: 3 },
+  gold: { name: t('Gold mirror acrylic', 'أكريليك مراية دهبي'), hex: '#d4af37', look: 'mirror', thicknessMm: 2 },
+  silver: { name: t('Silver mirror acrylic', 'أكريليك مراية فضي'), hex: '#bfc4ca', look: 'mirror', thicknessMm: 2 },
+  rosegold: { name: t('Rose gold mirror acrylic', 'أكريليك مراية روز جولد'), hex: '#d8a08c', look: 'mirror', thicknessMm: 2 },
+};
+const LAYER_LOOKS = ['paint', 'wood', 'acrylic', 'mirror'];
+/**
+ * One product option per pickable layer. `spec` = [[layerId, en, ar, [materialIds], extra?], ...].
+ * `extra.price` maps a material id or a look ('mirror') to a price: a number, or { sizeId: n }. A material id wins
+ * over its look; no match = 0. Example, mirror acrylic +100 / +200: { price: { mirror: { '40x60': 100, '60x90': 200 } } }.
+ * A mistake in the data (unknown, repeated or no material, a price for a name that is no material and no look) throws,
+ * so it fails when the shop starts.
+ */
+function layerOptions(spec) {
+  return spec.map(([layerId, en, ar, materialIds, extra]) => {
+    if (!Array.isArray(materialIds) || !materialIds.length) throw new Error(`layerOptions ${layerId}: no materials`);
+    const prices = (extra && extra.price) || {};
+    // A price for a name that is no material and no look is a typo ('miror'): refuse it, or mirror acrylic would be free.
+    // (One price list may be shared by several layers, so a price for a material this layer does not offer is fine.)
+    for (const k of Object.keys(prices)) {
+      if (!LAYER_MATERIALS[k] && !LAYER_LOOKS.includes(k)) throw new Error(`layerOptions ${layerId}: price for ${k}, which is no material and no look`);
+    }
+    const seen = new Set();
+    const choices = materialIds.map((id) => {
+      const m = LAYER_MATERIALS[id];
+      if (!m) throw new Error(`layerOptions ${layerId}: unknown material ${id}`);
+      if (seen.has(id)) throw new Error(`layerOptions ${layerId}: duplicate material ${id}`);
+      seen.add(id);
+      const own = Object.prototype.hasOwnProperty;
+      const price = own.call(prices, id) ? prices[id] : own.call(prices, m.look) ? prices[m.look] : 0;
+      return {
+        id,
+        name: t(m.name.en, m.name.ar),
+        price: price && typeof price === 'object' ? { ...price } : price,
+        hex: m.hex,
+        look: m.look,
+        thicknessMm: m.thicknessMm,
+      };
+    });
+    return { id: layerId, layer: layerId, keepDefault: true, name: t(en, ar), choices };
+  });
+}
+const FRAME_CHOICES = {
+  natural: { name: t('Natural wood frame', 'إطار خشب طبيعي'), hex: '#d8b183', look: 'wood' },
+  black: { name: t('Black frame', 'إطار أسود'), hex: '#232326', look: 'paint' },
+  white: { name: t('White frame', 'إطار أبيض'), hex: '#f2eee7', look: 'paint' },
+};
+/**
+ * The frame option of a wall piece: no frame, or a natural, black or white one. `prices` = { natural, black, white },
+ * each a number or { sizeId: n }; only the frames listed are offered (always in that order).
+ */
+function frameOption(prices) {
+  const given = prices || {};
+  for (const k of Object.keys(given)) if (!FRAME_CHOICES[k]) throw new Error(`frameOption: unknown frame ${k}`);
+  return {
+    id: 'frame',
+    keepDefault: true,
+    name: t('Frame', 'الإطار'),
+    choices: [
+      { id: 'none', name: t('No frame', 'من غير إطار'), price: 0 },
+      ...Object.keys(FRAME_CHOICES).filter((k) => k in given).map((k) => {
+        const f = FRAME_CHOICES[k];
+        const price = given[k];
+        return { id: k, name: t(f.name.en, f.name.ar), price: price && typeof price === 'object' ? { ...price } : price, hex: f.hex, look: f.look };
+      }),
+    ],
+  };
+}
+
 // ---------- Ramadan lanterns with a name (owner's request, 28 Nov 2026; CNC & Laser chat) ----------
 // Two wooden lanterns from the owner's reference picture: Family Fanous (a square lantern with geometric lattice and
 // a big plaque: crescent and star above the family name, one or two lines) and Arabesque Arch (a pointed arch with
@@ -3093,6 +3188,14 @@ PRODUCTS.push(
 // `nameplate.lines`: how many lines the name may take; with `fitText` the editor won't add a design to the cart while
 // any text runs past the plaque (main chat request, 28 Nov).
 const LANTERN_WOOD = [{ id: 'wood', name: t('Wood with warm LED light', 'خشب بإضاءة LED دافية'), hex: '#9c6a3a', ink: '#4a2a12' }];
+// What the editor offers on a lantern (owner, 29 Nov 2026, via the CNC & Laser chat). The plaque is engraved in one
+// tone and is small (44 × 30 mm on the Mashrabiya lantern), so: logo files only, no photos (`upload: 'logo'`: SVG,
+// PDF, AI or EPS; a photo, or a logo file with a photo in it, is refused, as a photo engraves as an unclear grey patch;
+// public/js/logo-check.js tells them apart), no AI help (`ai: false`), only the one-tone stickers drawn for engraving
+// (`stickers: 'engrave'`, public/js/stickers.js), and no general starting designs (`basics: false`: the birthday or
+// team-shirt layouts of 3 to 5 lines can't fit a 1- or 2-line plaque; the lantern's own ready designs stay). The server
+// sends an order with a photo on such a product to the shop to look at (src/preflight.js, photoNotAllowed).
+const LANTERN_TOOLS = Object.freeze({ upload: 'logo', ai: false, stickers: 'engrave', basics: false });
 const LANTERN_SIZE = [{ id: '30', label: t('30 cm tall, LED included', 'طول 30 سم، بالإضاءة LED'), surcharge: 0 }];
 const LANTERN_GLOW = '<radialGradient id="lg" cx="50%" cy="55%" r="60%"><stop offset="0" stop-color="#ffe7a3"/><stop offset="1" stop-color="#f0a83c"/></radialGradient>';
 // A strip of the lattice: eight-point stars outlined in wood over the glow.
@@ -3109,6 +3212,14 @@ const latticeStars = (x0, y0, w, h, step) => {
 const FANOUS_PLAQUE = 'M250 222 q22 0 30 18 q28 2 32 30 q20 14 12 44 v54 q8 30 -12 44 q-4 28 -32 30 q-8 22 -30 30 q-22 -8 -30 -30 q-28 -2 -32 -30 q-20 -14 -12 -44 v-54 q-8 -30 12 -44 q4 -28 32 -30 q8 -18 30 -18 z';
 const ARCH_PLAQUE = 'M250 336 q18 0 26 10 q30 0 34 18 q14 6 14 22 q0 16 -14 22 q-4 18 -34 18 q-8 10 -26 10 q-18 0 -26 -10 q-30 0 -34 -18 q-14 -6 -14 -22 q0 -16 14 -22 q4 -18 34 -18 q8 -10 26 -10 z';
 const FLORET = (x, y) => `<g fill="#6b4220"><path d="M${x} ${y - 9} q5 6 0 12 q-5 -6 0 -12z"/><path d="M${x - 14} ${y} q8 -5 12 0 q-4 5 -12 0z"/><path d="M${x + 14} ${y} q-8 -5 -12 0 q4 5 12 0z"/></g>`;
+// A scalloped round plaque (n bumps) centred at cx, cy with radius r, as an SVG path.
+const scallop = (cx, cy, r, n) => {
+  const pt = (i) => [cx + r * Math.sin((2 * Math.PI * i) / n), cy - r * Math.cos((2 * Math.PI * i) / n)].map((v) => Math.round(v * 10) / 10);
+  const br = Math.round(r * Math.sin(Math.PI / n) * 10) / 10;
+  let d = `M${pt(0).join(' ')}`;
+  for (let i = 1; i <= n; i++) d += ` A${br} ${br} 0 0 1 ${pt(i % n).join(' ')}`;
+  return d + ' z';
+};
 PRODUCTS.push(
   {
     id: 'familyfanous',
@@ -3138,6 +3249,7 @@ PRODUCTS.push(
     cardArt: '<rect x="200" y="300" width="100" height="16" rx="8" fill="{{I}}"/><rect x="215" y="330" width="70" height="12" rx="6" fill="{{I}}"/>',
     laser: { kind: 'engrave', cut: null },
     nameplate: { lines: 2, fitText: true },
+    tools: LANTERN_TOOLS,
   },
   {
     id: 'arabesquelantern',
@@ -3167,6 +3279,105 @@ PRODUCTS.push(
     cardArt: '<rect x="205" y="380" width="90" height="16" rx="8" fill="{{I}}"/>',
     laser: { kind: 'engrave', cut: null },
     nameplate: { lines: 1, fitText: true },
+    tools: LANTERN_TOOLS,
+  },
+  // Mashrabiya Lantern (a third lantern, 29 Nov 2026): in the shop like the other two lanterns (the owner, 29 Nov; it was a
+  // draft first). The price is the shop's proposal (the owner changes it in admin → Prices). The photos (public/img/lifestyle/
+  // and public/mockups/photos/) are concept pictures: replace them with a photo of the real piece once the workshop has made
+  // one. It has no 3D file (`no3d`), like the other two while their 3D tab is off.
+  // The name area is the blank part of the scalloped plaque: 44 × 30 mm.
+// Colours: on the dark ones (navy, burgundy, black) the engraved name is filled with gold paint so it reads (`ink` gold); every colour has its own photo (`shots` in public/js/photo-mockups.js), as the photo is not recoloured.
+// (The description names no finish: it read «مدهون أخضر هادي» / «أبيض دافي» whichever finish was picked. QA #99, L-2.)
+  {
+    id: 'mashrabiyalantern',
+    category: 'laser',
+    name: t('Mashrabiya Lantern', 'فانوس المشربية'),
+    description: t('A tall slim square wooden lantern, painted in the finish you choose, with fine lattice (mashrabiya) walls, a gold base, a small dome with a gold crescent, a tassel with two wooden beads and a warm LED light. On the front, a scalloped plaque with a gold rim carries your name, engraved in Arabic or English on one or two lines.', 'فانوس خشب مربع وطويل ورفيع مدهون بالتشطيب اللي تختاره، بجوانب مشربية رفيعة وقاعدة دهبي وقبة صغيرة عليها هلال دهبي وشرابة بخرزتين خشب وإضاءة LED دافية. في الواجهة لوحة بحواف متموجة وإطار دهبي محفور عليها اسمك، عربي أو إنجليزي، على سطر أو سطرين.'),
+    basePrice: 650,
+    colorLabel: t('Finish', 'التشطيب'),
+    colors: [
+      { id: 'sage', name: t('Sage green with warm LED light', 'أخضر هادي بإضاءة LED دافية'), hex: '#9caf88', ink: '#33412c' },
+      { id: 'navy', name: t('Navy with warm LED light', 'كحلي بإضاءة LED دافية'), hex: '#1b2a4a', ink: '#d9b45f' },
+      { id: 'burgundy', name: t('Burgundy with warm LED light', 'نبيتي بإضاءة LED دافية'), hex: '#6e2233', ink: '#d9b45f' },
+      { id: 'white', name: t('Warm white with warm LED light', 'أبيض دافي بإضاءة LED دافية'), hex: '#f2eee7', ink: '#4e3220' },
+    ],
+    sizes: LANTERN_SIZE,
+    sides: [{
+      id: 'front',
+      name: t('Nameplate', 'لوحة الاسم'),
+      svg: sv('<defs>' + LANTERN_GLOW + '<clipPath id="lc"><rect x="175" y="172" width="150" height="336"/></clipPath></defs>' + WALL('#f1ece4')
+        // (Drawn at its first size, then scaled so its plaque lands on the print area below: 0.55 × about the plaque.)
+        + '<g transform="translate(165.9 183.4) scale(0.55)">'
+        + '<path d="M250 36 a26 26 0 1 0 24 38 a20 20 0 1 1 -24 -38 z" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/><rect x="248" y="84" width="4" height="16" fill="#c9a24a"/>'
+        + '<path d="M212 150 Q214 104 250 98 Q286 104 288 150 Z" fill="{{C}}" stroke="{{L}}" stroke-width="3"/>'
+        + '<rect x="204" y="148" width="92" height="12" rx="2" fill="{{S}}"/><rect x="168" y="160" width="164" height="12" fill="{{S}}"/>'
+        + '<rect x="175" y="172" width="150" height="336" fill="url(#lg)"/>'
+        + '<g clip-path="url(#lc)" stroke="{{L}}" stroke-width="3.5">' + Array.from({ length: 40 }, (_, i) => { const o = 18 * i - 150; return `<path d="M175 ${180 + o} l150 150 M175 ${180 + o + 150} l150 -150"/>`; }).join('') + '</g>'
+        + '<rect x="175" y="172" width="150" height="336" fill="none" stroke="{{C}}" stroke-width="10"/>'
+        + `<path d="${scallop(250, 340, 58, 14)}" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/><path d="${scallop(250, 340, 54, 14)}" fill="{{C}}"/>`
+        + '<path d="M168 164 q-18 16 -16 42" fill="none" stroke="{{L}}" stroke-width="2.5"/><circle cx="152" cy="214" r="6" fill="#e0c493"/><circle cx="152" cy="228" r="6" fill="#e0c493"/><path d="M146 236 h12 l8 58 h-28z" fill="{{S}}"/>'
+        + '<rect x="160" y="508" width="180" height="26" rx="2" fill="#d9b45f" stroke="#b8923c" stroke-width="2"/></g>'),
+      // The blank name area of the plaque: 44 × 30 mm (1.1 units per mm). Small on purpose: the editor and the shop's
+      // pictures scale the photo so this area meets the plaque, and at this size the whole lantern, from the crescent to
+      // the gold base, fits in the 500 × 600 view (#83; it was 88 × 60 and cut off the dome and the base).
+      printArea: { x: 279.2, y: 353.9, w: 48.4, h: 33 },
+      printWidthIn: cmIn(4.4),
+    }],
+    cardArt: '<rect x="208" y="326" width="84" height="14" rx="7" fill="{{I}}"/><rect x="222" y="350" width="56" height="10" rx="5" fill="{{I}}"/>',
+    laser: { kind: 'engrave', cut: null },
+    nameplate: { lines: 2, fitText: true },
+    tools: LANTERN_TOOLS,
+  },
+  // Mihrab Lantern (a fourth lantern, 29 Nov 2026): in the shop like the other lanterns (the owner, 29 Nov; it was a draft
+  // first). The price is the shop's proposal (changed in admin → Prices). The photos are concept pictures: replace them with a
+  // photo of the real piece once the workshop has made one. The ball on the roof is CNC-carved or bought (it is not
+  // laser-cut). No 3D file (`no3d`).
+  // The name area is the blank part of the long plaque above the front arch: 70 × 16 mm.
+// Colours: on the dark ones (navy, burgundy, black) the engraved name is filled with gold paint so it reads (`ink` gold); every colour has its own photo (`shots` in public/js/photo-mockups.js), as the photo is not recoloured.
+// (The description names no finish: it read «مدهون أخضر هادي» / «أبيض دافي» whichever finish was picked. QA #99, L-2.)
+  {
+    id: 'mihrablantern',
+    category: 'laser',
+    name: t('Mihrab Lantern', 'فانوس المحراب'),
+    description: t('A wide square wooden lantern, painted in the finish you choose, with an arch on each side and star lattice round it, two small mosque shapes and a carved wooden ball on its roof under a silver crescent and star, a tassel, and a warm LED candle inside. Above the front arch, a plaque carries your name or your family name, engraved in Arabic or English on one line.', 'فانوس خشب مربع وعريض مدهون بالتشطيب اللي تختاره، بقوس في كل جنب وزخارف نجوم حواليه، وعلى السقف شكلين مساجد صغيرين وكرة خشب محفورة عليها هلال ونجمة فضي، وشرابة وشمعة LED دافية جواه. فوق القوس اللي في الواجهة لوحة محفور عليها اسمك أو اسم عيلتك، عربي أو إنجليزي، على سطر واحد.'),
+    basePrice: 750,
+    colorLabel: t('Finish', 'التشطيب'),
+    colors: [
+      { id: 'white', name: t('Warm white with warm LED light', 'أبيض دافي بإضاءة LED دافية'), hex: '#f2eee7', ink: '#4e3220' },
+      { id: 'black', name: t('Black with warm LED light', 'أسود بإضاءة LED دافية'), hex: '#232326', ink: '#d9b45f' },
+      { id: 'terracotta', name: t('Terracotta with warm LED light', 'طوبي بإضاءة LED دافية'), hex: '#c4613c', ink: '#4a1f10' },
+      { id: 'sage', name: t('Sage green with warm LED light', 'أخضر هادي بإضاءة LED دافية'), hex: '#9caf88', ink: '#33412c' },
+    ],
+    sizes: LANTERN_SIZE,
+    sides: [{
+      id: 'front',
+      name: t('Nameplate', 'لوحة الاسم'),
+      svg: sv('<defs>' + LANTERN_GLOW + '</defs>' + WALL('#e9e3da')
+        // (Drawn at its first size, then scaled so its plaque lands on the print area below.)
+        + '<g transform="translate(65.9 94.2) scale(0.875)">'
+        // The roof: two small mosque silhouettes, the ball with a silver crescent and star, a grey tassel at the right corner.
+        + '<path d="M128 226 Q130 196 150 172 Q170 196 172 226 Z" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/><path d="M328 226 Q330 196 350 172 Q370 196 372 226 Z" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/>'
+        + '<circle cx="250" cy="196" r="32" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/><rect x="246" y="150" width="8" height="14" fill="#b8923c"/>'
+        + '<path d="M250 100 a17 17 0 1 0 14 28 a13 13 0 1 1 -14 -28 z" fill="#c9ccd1" stroke="#a5a9b0" stroke-width="1.5"/><path d="M272 100 l2.5 6 6 .5 -4.5 4 1.5 6 -5.5 -3.5 -5.5 3.5 1.5 -6 -4.5 -4 6 -.5z" fill="#c9ccd1"/>'
+        + '<rect x="110" y="226" width="280" height="24" rx="3" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/>'
+        + '<path d="M388 232 q8 6 6 18" fill="none" stroke="#9a9da4" stroke-width="2.5"/><circle cx="394" cy="256" r="6" fill="#9a9da4"/><path d="M388 262 h12 l6 70 h-24z" fill="#b4b7bd"/>'
+        // The body: a wide low box, a pointed arch with the candle glow, star lattice round the arch.
+        + '<rect x="120" y="250" width="260" height="250" fill="{{C}}" stroke="{{S}}" stroke-width="3"/>'
+        + [140, 168].flatMap((x) => [326, 358, 390, 422, 454].map((y) => [x, y])).concat([332, 360].flatMap((x) => [326, 358, 390, 422, 454].map((y) => [x, y]))).map(([x, y]) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" fill="none" stroke="#cdbfa8" stroke-width="2.5"/><rect x="${x - 7}" y="${y - 7}" width="14" height="14" transform="rotate(45 ${x} ${y})" fill="none" stroke="#cdbfa8" stroke-width="2.5"/>`).join('')
+        + '<path d="M190 500 V404 Q190 342 250 312 Q310 342 310 404 V500 Z" fill="url(#lg)" stroke="{{S}}" stroke-width="4"/>'
+        + '<rect x="236" y="450" width="28" height="50" rx="3" fill="#fbf1d2"/><path d="M250 424 q-9 14 0 24 q9 -10 0 -24z" fill="#ffd36a"/>'
+        // The long plaque above the arch, with scalloped ends.
+        + '<path d="M165 258 H335 Q350 258 350 270 Q340 281 350 292 Q350 304 335 304 H165 Q150 304 150 292 Q160 281 150 270 Q150 258 165 258 Z" fill="{{C}}" stroke="#a89a86" stroke-width="2"/>'
+        + '<rect x="100" y="500" width="300" height="16" rx="2" fill="{{C}}" stroke="{{S}}" stroke-width="2.5"/><rect x="116" y="516" width="26" height="14" fill="#e6dfd3" stroke="{{S}}" stroke-width="2"/><rect x="358" y="516" width="26" height="14" fill="#e6dfd3" stroke="{{S}}" stroke-width="2"/></g>'),
+      // The blank name area of the plaque: 70 × 16 mm (1.75 units per mm). Sized so the editor and the shop's pictures show
+      // the whole lantern, crescent included, in the 500 × 600 view (#83: at 140 × 32 the crescent and star were cut off).
+      printArea: { x: 223.4, y: 326.1, w: 122.5, h: 28 },
+      printWidthIn: cmIn(7),
+    }],
+    cardArt: '<rect x="185" y="274" width="130" height="14" rx="7" fill="{{I}}"/>',
+    laser: { kind: 'engrave', cut: null },
+    nameplate: { lines: 1, fitText: true },
+    tools: LANTERN_TOOLS,
   },
 );
 
@@ -3345,7 +3556,8 @@ const PRODUCTION = {
   kidstee: { process: 'dtg', safeIn: 0.25, bleedIn: 0, model: { type: 'card', material: 'fabric' } },
   hoodie: { process: 'dtg', safeIn: 0.25, bleedIn: 0, model: { type: 'card', material: 'fabric' } },
   sweatshirt: { process: 'dtg', safeIn: 0.25, bleedIn: 0, model: { type: 'card', material: 'fabric' } },
-  cap: { process: 'dtf', safeIn: 0.12, bleedIn: 0, model: { type: 'card', material: 'fabric' } },
+  // The cap is modelled in 3D (crown, visor, the design on the front panels: public/js/preview3d-cap.js).
+  cap: { process: 'dtf', safeIn: 0.12, bleedIn: 0, model: { type: 'card', material: 'fabric', shape: 'cap' } },
   mug: { process: 'sublimation', safeIn: 0.15, bleedIn: 0, model: { type: 'mug', diameterIn: 3.25, heightIn: 3.8, material: 'ceramic' } },
   cushion: { process: 'sublimation', safeIn: 0.4, bleedIn: 0, model: { type: 'pillow', widthIn: 16, heightIn: 16, material: 'fabric' } },
   poster: { process: 'paper', safeIn: 0.25, bleedIn: 0.125, model: { type: 'frame', material: 'paper' } },
@@ -3447,8 +3659,13 @@ const PRODUCTION = {
   couplestand: { process: 'lasercut', safeIn: 0, bleedIn: 0, model: { type: 'cutout', depthIn: 0.16, material: 'laser', stand: true } },
   woodinvite: { process: 'engrave', safeIn: 0.25, bleedIn: 0, model: { type: 'block', depthIn: 0.12, radiusIn: 0.12, material: 'laser', raised: 0.08, base: 'wood' } },
   // The Ramadan lanterns: the plaque is engraved; the 3D view shows the engraved plaque.
-  familyfanous: { process: 'engrave', safeIn: 0.08, bleedIn: 0, model: { type: 'block', depthIn: 0.2, radiusIn: 0.3, material: 'laser', no3d: true } },
-  arabesquelantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'block', depthIn: 0.2, radiusIn: 0.3, material: 'laser', no3d: true } },
+  // The whole lantern in 3D, built from the parts the workshop cuts (public/mockups/lanterns/, scripts/lantern-3d.js).
+  // The 3D tab is off for now (owner, 28 Nov: "disable it, will take about that later"); remove no3d to show it.
+  familyfanous: { process: 'engrave', safeIn: 0.08, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true, lantern: { data: '/mockups/lanterns/familyfanous.json' } } },
+  arabesquelantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true, lantern: { data: '/mockups/lanterns/arabesquelantern.json' } } },
+  // (No 3D file yet for the two new lanterns: `no3d` keeps the 3D tab off, so nothing reads `lantern.data`.)
+  mashrabiyalantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true } },
+  mihrablantern: { process: 'engrave', safeIn: 0.06, bleedIn: 0, model: { type: 'lantern', material: 'laser', no3d: true } },
   // UV DTF cup wraps (clear film, cut to each glass) and the plain glasses they go on: turned from each glass's profile.
   uvwrap16: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can16) },
   uvwrap20: { process: 'uv', safeIn: 0.118, bleedIn: 0, model: glassModel(GLASSES.can20) },
@@ -3527,6 +3744,58 @@ OCCASIONS.forEach(([id, words], i) => {
   p.occasions = words.split(' ');
   p.occasionRank = i + 1;
 });
+
+// ---------- Printed edge to edge on white (owner's choice, 28 Nov) ----------
+// A ready design made on a dark product colour (navy, black…) keeps that colour as a printed background on these: the
+// tablecloth comes out navy with the gold moon, as the design's picture shows, rather than the moon alone on white.
+for (const id of ['tablecloth', 'prayermat', 'mousepad', 'deskmat', 'coasters']) {
+  const p = PRODUCTS.find((x) => x.id === id);
+  if (p) p.fullPrint = true;
+}
+
+// ---------- Search tags: what each product is MADE FOR, and what else it SUITS (owner's OK, 28 Nov) ----------
+// A search for an occasion or a season lists, after the products with the words in their names, the products made
+// for it, in the order below (the lanterns first for Ramadan), then the products that suit it, then those that only
+// mention it in their description. The words are the search's own names (SAME in the search kit), so one word finds
+// the product in both languages («فانوس», «رمضان», "ramadan"). To tag a product, add its id here.
+const MADE_FOR = {
+  ramadan: ['familyfanous', 'arabesquelantern', 'ramadanlight', 'ramadandecor', 'tablecloth', 'mashrabiyalantern', 'mihrablantern'],
+  eid: ['eidenvelopes'],
+  newyear: ['calendar', 'deskcalendar'],
+  school: ['namelabels', 'pencilcase', 'lunchbag', 'notebook', 'stickersheet', 'uvdtf'],
+  birthday: ['invitations', 'caketopper', 'eventletters'],
+  wedding: ['weddingsign', 'woodinvite', 'invitations', 'tablenumbers', 'placecards'],
+  engagement: ['engrtray', 'invitations'],
+  valentine: ['couplemugs', 'couplestand'],
+  baby: ['onesie', 'namepuzzle'],
+  corporate: ['bizcards', 'letterhead', 'dlenvelopes', 'logostickers', 'idcards', 'flyers', 'brochures', 'rollup', 'banners', 'paperbags', 'invoicebook', 'certificates', 'folders', 'booklets', 'labels', 'menus', 'giftvouchers', 'windowstickers', 'acrylicnameplate', 'woodnameplate', 'shield', 'glassaward', 'qrstand'],
+};
+// What else suits a season (its ready designs, or a gift for it), on top of the occasions above.
+const SUITS = {
+  ramadan: ['quranbox', 'rehal', 'prayermat', 'calligraphy', 'calligraphypanel', 'nameart', 'doorhanger', 'favourtags', 'mug', 'cushion', 'magnets'],
+  eid: ['favourtags', 'greetingcard', 'postcards', 'wrappingpaper', 'kidstee', 'giftvouchers'],
+  christmas: ['tshirt', 'kidstee', 'hoodie', 'sweatshirt', 'kidshoodie', 'mug', 'magicmug', 'cushion', 'greetingcard', 'postcards', 'wrappingpaper'],
+  newyear: ['greetingcard', 'postcards', 'notebook', 'notepads'],
+  school: ['bookmarks', 'bottle', 'kidstee', 'kidshoodie', 'coloringbook', 'keychain', 'tote'],
+  halloween: ['tshirt', 'kidstee', 'hoodie', 'kidshoodie', 'mug', 'mousepad', 'cushion'],
+  shamelnessim: ['kidstee', 'tshirt', 'cap', 'bottle', 'tote'],
+  corporate: ['polo', 'mug', 'tumbler', 'engrpen', 'notebook', 'notepads', 'deskcalendar', 'tote', 'cap', 'engrcardholder', 'calendar'],
+};
+for (const [occ, ids] of Object.entries(MADE_FOR)) {
+  ids.forEach((id, i) => {
+    const p = PRODUCTS.find((x) => x.id === id);
+    if (!p) return;
+    p.madeFor = [...(p.madeFor || []), occ];
+    p.madeRank = { ...(p.madeRank || {}), [occ]: i + 1 };
+  });
+}
+// (A product made for an occasion suits it too: both lists become its `occasions`.)
+for (const table of [MADE_FOR, SUITS]) {
+  for (const [occ, ids] of Object.entries(table)) for (const id of ids) {
+    const p = PRODUCTS.find((x) => x.id === id);
+    if (p && !(p.occasions || []).includes(occ)) p.occasions = [...(p.occasions || []), occ];
+  }
+}
 
 // ---------- Embroidery ----------
 // Garments, caps, totes and aprons can be embroidered instead of printed: a
@@ -3896,8 +4165,26 @@ function priceFor(product, sizeId, sideCount) {
   return round2(product.basePrice + size.surcharge + extraSides * sidePriceFor(product, size));
 }
 
+/*
+ * What customers pay for delivery (owner's decision, 28 Nov; QA #16): the flat fee, the order value from which it is
+ * free, and the express fee. The owner changes them in the dashboard (a staff member's change waits for an owner); the
+ * app hands its saved values in with setDeliveryProvider, read afresh each time (every copy of the app sees a change
+ * at once). Without saved values: SHIPPING_FLAT, FREE_SHIPPING_OVER and the express fee below.
+ */
+let deliveryProvider = () => null;
+function setDeliveryProvider(fn) {
+  deliveryProvider = typeof fn === 'function' ? fn : () => null;
+}
+/** { flat, freeOver, express } in EGP, today. */
+function deliveryPrices() {
+  let d = null;
+  try { d = deliveryProvider(); } catch (e) { d = null; }
+  const ok = (v, def) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? round2(Number(v)) : def);
+  return { flat: ok(d && d.flat, SHIPPING_FLAT), freeOver: ok(d && d.freeOver, FREE_SHIPPING_OVER), express: ok(d && d.express, envExpressFee()) };
+}
 function shippingFor(subtotal) {
-  return subtotal >= FREE_SHIPPING_OVER ? 0 : SHIPPING_FLAT;
+  const p = deliveryPrices();
+  return subtotal >= p.freeOver ? 0 : p.flat;
 }
 
 /*
@@ -3907,9 +4194,13 @@ function shippingFor(subtotal) {
  * EXPRESS_FEE in the environment changes the fee (EGP, not scaled by PRICE_FACTOR).
  */
 const DELIVERY_DAYS = { standard: 5, express: 2 };
-function expressFee() {
+function envExpressFee() {
   const f = Number(process.env.EXPRESS_FEE);
   return Number.isFinite(f) && f >= 0 ? round2(f) : 100;
+}
+/** The express fee today (the owner's, else EXPRESS_FEE, else 100). */
+function expressFee() {
+  return deliveryPrices().express;
 }
 /** The Cairo calendar day `n` business days after `from` (YYYY-MM-DD). */
 function businessDaysAfter(from, n) {
@@ -3984,10 +4275,15 @@ module.exports = {
   EXTRA_SIDE_PRICE,
   SHIPPING_FLAT,
   FREE_SHIPPING_OVER,
+  deliveryPrices,
+  setDeliveryProvider,
   getProduct,
   priceFor,
   cleanOptions,
   optionsPrice,
+  LAYER_MATERIALS,
+  layerOptions,
+  frameOption,
   shippingFor,
   DELIVERY_DAYS,
   expressFee,

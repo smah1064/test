@@ -125,7 +125,9 @@ test('Arabic dates have the month in words; paper, cover and fabric products say
     assert.strictEqual((await page.textContent('#color-label')).trim(), 'الغلاف:');
     await page.goto(`${srv.base}/product?id=flyers`);
     await page.waitForSelector('#pp-color-label');
-    await page.waitForFunction(() => document.getElementById('pp-color-label').textContent.trim() !== '');
+    // (The label is drawn first with the plain word and then with the product's own once its details load: waited
+    // for, not read at the first non-empty moment. A flake in the gate, 30 Nov.)
+    await page.waitForFunction(() => document.getElementById('pp-color-label').textContent.trim() === 'الورق:', null, { timeout: 15000 }).catch(() => {});
     assert.strictEqual((await page.textContent('#pp-color-label')).trim(), 'الورق:');
   } finally {
     await ctx.close();

@@ -12,7 +12,7 @@
   const TARGET_DPI = 300;
   const MAX_PRINT_PIXELS = 16e6;
   const MAX_PRINT_SIDE = 8000;
-  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'printSrc', 'printPx'];
+  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'printSrc', 'printPx', 'layer', 'lockLayer'];
   const inkFor = (hex) => (POD.luminance(hex) < 0.45 ? '#ffffff' : '#16181d');
 
   /** Trim, bleed and safe zone in mockup units (same as the editor). */
@@ -85,6 +85,9 @@
     return { bg: clone(bg), overlay: clone(overlay) };
   }
 
+  /** The layer rules when the product has layers (a layered wall piece), else null: nothing else takes the new paths. */
+  const layered = (product) => (window.POD_LAYERS && product && product.laser && window.POD_LAYERS.layersOf(product) ? window.POD_LAYERS : null);
+
   /**
    * A canvas holding the design on one side of a product, ready to export.
    * With a garment size, the design goes in that size's print box (the same
@@ -98,8 +101,15 @@
     const sized = sizeId ? { ...side, printArea: POD.sizedArea(product, side, sizeId), printWidthIn: side.printWidthIn * k, ...(side.printHeightIn ? { printHeightIn: side.printHeightIn * k } : {}) } : side;
     const canvas = new fabric.StaticCanvas(null, { width: W, height: H, enableRetinaScaling: false, renderOnAddRemove: false });
     const objects = await placeDesign(design, product, sized, color.hex, { thumb: Boolean(opts && opts.thumb) });
-    // Laser products: in the material's tone, cut text joined up (as the editor shows it).
-    if (product.laser) {
+    // Layered wall art: each element in the tone of its own layer, the layers in order (public/js/layers.js).
+    const ml = layered(product);
+    if (ml) {
+      const sel = { colorId: color.id, sizeId, options: (opts && opts.options) || {} };
+      const upi = rects(sized).u;
+      objects.forEach((o) => window.POD_FX.laserTone(o, ml.toneFor(product, o, sel, upi)));
+      ml.sortByLayer(objects, product);
+    } else if (product.laser) {
+      // Laser products: in the material's tone, cut text joined up (as the editor shows it).
       const ink = color.ink || '#000000';
       const bridge = product.laser.kind === 'cut' ? ((product.laser.bridgeMm || 0) / 25.4) * rects(sized).u : 0;
       objects.forEach((o) => window.POD_FX.laserTone(o, { ink, light: POD.luminance(ink) > POD.luminance(color.hex), bridge }));
@@ -123,14 +133,52 @@
   }
   const toBlob = (el, type = 'image/png', q) => new Promise((resolve, reject) => el.toBlob((b) => (b ? resolve(b) : reject(new Error('export'))), type, q));
 
+  /** Pixels per mockup unit of the print file (artwork + bleed at up to 300 DPI). */
+  function printMult(st) {
+    const { bleed, u } = st.R;
+    return Math.min(TARGET_DPI / u, Math.sqrt(MAX_PRINT_PIXELS / (bleed.w * bleed.h)), MAX_PRINT_SIDE / Math.max(bleed.w, bleed.h));
+  }
   /** Transparent print file: artwork + bleed at up to 300 DPI. */
   function printBlob(st) {
-    const { bleed, u } = st.R;
-    const mult = Math.min(TARGET_DPI / u, Math.sqrt(MAX_PRINT_PIXELS / (bleed.w * bleed.h)), MAX_PRINT_SIDE / Math.max(bleed.w, bleed.h));
+    const { bleed } = st.R;
+    const mult = printMult(st);
     const el = withMode(st, { pictures: false, clip: bleed }, (c) => c.toCanvasElement(mult, { left: bleed.x, top: bleed.y, width: bleed.w, height: bleed.h }));
     // Canvas prints: the band round the front becomes the chosen edge (mirror, white, black).
     if (st.product.model && st.product.model.type === 'canvas') POD.canvasEdges(el, st.R.b * mult, st.color.id);
     return toBlob(el);
+  }
+  /** Run `fn` with only the objects of one layer showing (the others hidden), then show them all again. */
+  function onlyLayer(st, layerId, fn) {
+    const P = layered(st.product);
+    const objs = st.canvas.getObjects();
+    const was = objs.map((o) => o.visible);
+    objs.forEach((o) => { o.visible = P.layerOf(st.product, o).id === layerId; });
+    try {
+      return fn();
+    } finally {
+      objs.forEach((o, i) => { o.visible = was[i]; });
+    }
+  }
+  /** One layer alone, as a PNG the size of the print file: only its alpha counts (one cut job per layer). */
+  function layerMask(st, layerId) {
+    const { bleed } = st.R;
+    const mult = printMult(st);
+    const el = onlyLayer(st, layerId, () => withMode(st, { pictures: false, clip: bleed }, (c) => c.toCanvasElement(mult, { left: bleed.x, top: bleed.y, width: bleed.w, height: bleed.h })));
+    return toBlob(el);
+  }
+  /** Each used cut / engrave layer alone over the trim area, long side at most `maxPx`: { layerId: canvas } for the previews. */
+  function layerCrops(st, maxPx = 900) {
+    const P = layered(st.product);
+    const out = {};
+    if (!P) return out;
+    const a = st.R.trim;
+    const mult = Math.min(maxPx / Math.max(a.w, a.h), TARGET_DPI / st.R.u);
+    const kinds = new Map(P.layersOf(st.product).map((l) => [l.id, l.kind]));
+    for (const id of P.usedLayerIds(st.product, st.objects)) {
+      if (kinds.get(id) === 'backing') continue;
+      out[id] = onlyLayer(st, id, () => withMode(st, { pictures: false, clip: a }, (c) => c.toCanvasElement(mult, { left: a.x, top: a.y, width: a.w, height: a.h })));
+    }
+    return out;
   }
   /** The product with the design, as the cart and production queue show it. */
   function previewBlob(st, mult = 1.2) {
@@ -247,15 +295,16 @@
   }
 
   /** Add a ready-made design on a product to the cart: same upload steps as the editor. */
-  async function addToCart({ design, product, color, size, onProgress = () => {} }) {
+  async function addToCart({ design, product, color, size, options, onProgress = () => {} }) {
     // A pair whose second piece costs nothing extra (couple mugs): the design goes on both pieces.
     const printSides = product.extraSidePrice === 0 && product.sides.length > 1 ? product.sides : [product.sides[0]];
     // A name typed in (POD_DESIGN.withNames marks the texts it changed): the customer's own words, checked at checkout.
     const named = (design.items || []).some((it) => it && it.fitTo);
     const files = {};
+    const later = {}; // files made only if the server asks for them
     const sidesBody = {};
     for (const side of printSides) {
-      const st = await stage(design, product, side, color, size.id);
+      const st = await stage(design, product, side, color, size.id, { options });
       onProgress('render');
       // (Uploaded designs: the full-size original goes into the print, not the screen copy.)
       if (window.POD_DESIGN.usePrintSources) await window.POD_DESIGN.usePrintSources(st.canvas);
@@ -267,15 +316,24 @@
       const a = st.side.printArea;
       sidesBody[side.id] = { editor: { version: fabric.version, objects: serialize(st), library: design.id, area: { x: a.x, y: a.y, w: a.w, h: a.h } } };
       if (named) sidesBody[side.id].editor.named = true;
+      // Layered wall art: the layers used, and each cut / engrave layer alone (the server asks for the ones it wants).
+      const ml = layered(product);
+      if (ml) {
+        const used = ml.usedLayerIds(product, st.objects);
+        sidesBody[side.id].editor.ml = { v: 1, layers: used };
+        const kinds = new Map(ml.layersOf(product).map((l) => [l.id, l.kind]));
+        // (A full-size picture per layer is slow on a phone: made when the server lists its name, not before.)
+        for (const id of used) if (kinds.get(id) !== 'backing') later[`${side.id}-layer-${id}.png`] = () => layerMask(st, id);
+      }
     }
     onProgress('upload');
     const created = await POD.api('/api/designs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productId: product.id, color: color.id, size: size.id, sides: sidesBody }),
+      body: JSON.stringify({ productId: product.id, color: color.id, size: size.id, sides: sidesBody, ...(options ? { options } : {}) }),
     });
     await Promise.all(created.files.map(async (name) => {
-      const res = await POD.putFile(`/api/designs/${created.id}/files/${encodeURIComponent(name)}`, created.uploadToken, files[name]);
+      const res = await POD.putFile(`/api/designs/${created.id}/files/${encodeURIComponent(name)}`, created.uploadToken, files[name] || (later[name] ? await later[name]() : undefined));
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || POD.t('msg.requestFailed', { status: res.status }));
     }));
     onProgress('finish');
@@ -296,5 +354,5 @@
     return done;
   }
 
-  window.POD_RENDER = { W, H, rects, remap, placeDesign, stage, printBlob, previewBlob, picture, productPicture, emptyEntry, svgText, designLayer, serialize, addToCart, inkFor };
+  window.POD_RENDER = { W, H, rects, remap, placeDesign, stage, printBlob, previewBlob, picture, productPicture, emptyEntry, svgText, designLayer, serialize, addToCart, inkFor, layerMask, layerCrops };
 })();

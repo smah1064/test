@@ -13,7 +13,7 @@ const { createApp } = require('../src/app');
 const pub = path.join(__dirname, '..', 'public');
 const start = async (opts = {}) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-pwa-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false, ...opts });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false, ...opts });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   return { base, stop: () => { server.close(); fs.rmSync(dataDir, { recursive: true, force: true }); } };
@@ -73,7 +73,8 @@ test('the worker: plain script, never kept stale, a policy it can run under; the
 test('every shop page links the manifest and the home-screen name (not the Opening soon or offline pages)', () => {
   for (const f of fs.readdirSync(pub).filter((x) => x.endsWith('.html'))) {
     const html = fs.readFileSync(path.join(pub, f), 'utf8');
-    if (f === 'offline.html' || f === 'coming-soon.html') {
+    // (A supplier's statement, opened from a link: not a page of the shop's app either.)
+    if (f === 'offline.html' || f === 'coming-soon.html' || f === 'statement.html') {
       assert.doesNotMatch(html, /rel="manifest"/, f);
       continue;
     }

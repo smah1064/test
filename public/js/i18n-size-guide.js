@@ -2,7 +2,7 @@
 Object.assign(window.POD_STRINGS, {
   'sg.link': ['Size guide', 'دليل المقاسات'],
   'sg.title': ['Size guide: {name}', 'دليل المقاسات: {name}'],
-  'sg.close': ['Close', 'إقفل'],
+  'sg.close': ['Close', 'اقفل'],
   'sg.size': ['Size', 'المقاس'],
   'sg.col.chest': ['Chest width', 'عرض الصدر'],
   'sg.col.length': ['Length', 'الطول'],

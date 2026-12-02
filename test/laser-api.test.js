@@ -18,7 +18,7 @@ let token;
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-laser-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-pass-123', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false, captcha: null });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-pass-123', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false, captcha: null });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   token = (await (await post('/api/admin/login', { password: 'secret-pass-123' })).json()).token;
@@ -57,7 +57,7 @@ const file = (id, format) => fetch(`${base}/api/admin/files/${id}/front?format=$
 test('every laser product has materials with an engraved tone, a laser kind and a laser process', () => {
   // (The CNC products, 27 Nov, use the same one-tone mode in their own categories, made by 'cnc'.)
   const laser = PRODUCTS.filter((p) => p.laser && p.process !== 'cnc');
-  assert.strictEqual(laser.length, 17); // (+ the engraved pen and wallet, 25 Nov; the Ramadan light, couple stand, wooden invitation and the two Ramadan lanterns, 28 Nov)
+  assert.strictEqual(laser.length, 19); // (+ the engraved pen and wallet, 25 Nov; the Ramadan light, couple stand, wooden invitation and the two Ramadan lanterns, 28 Nov; the Mashrabiya Lantern draft, 29 Nov; the Mihrab Lantern draft, 29 Nov)
   assert.deepStrictEqual(PRODUCTS.filter((p) => p.laser && p.process === 'cnc').map((p) => p.id), ['calligraphy', 'villasign', 'woodnameplate', 'nameart', 'rehal', 'eventletters', 'calligraphypanel', 'doorhanger', 'keyholder']);
   for (const p of PRODUCTS.filter((x) => x.laser)) {
     if (p.process !== 'cnc') assert.strictEqual(p.category, 'laser');
@@ -96,7 +96,11 @@ test('laser formats only exist for laser products', async () => {
 });
 
 test('laser downloads each have their own file name (LightBurn file, cut lines, engraving, plain SVG)', async () => {
-  const id = await design('engrpen', 'black', '1');
+  // An engraving with no cut line (the pen) offers no cut-lines file: it would be empty (QA #11, 28 Nov).
+  const pen = await design('engrpen', 'black', '1');
+  assert.strictEqual((await file(pen, 'cut-svg')).status, 404);
+  assert.strictEqual((await file(pen, 'laser-svg')).status, 200);
+  const id = await design('doorsign', 'natural', '30x15');
   const names = {};
   for (const f of ['laser-svg', 'cut-svg', 'engrave-png', 'svg', 'png']) {
     const res = await file(id, f);

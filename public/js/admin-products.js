@@ -5,7 +5,18 @@
  * embroidery, photos), new products made from an existing one, the change log, and the
  * owner's staff accounts. Server contract: /api/admin/catalog* and /api/admin/staff*.
  *
- * admin.js calls AdminProducts.init({ api, role, can, legacyOwner }) once, then show() when the tab opens.
+ * The screen in the dashboard's new layout (redesign stage 4, #67):
+ *   - the list: one toolbar (search, the state as one select, "+ New product"), categories as chips with their counts,
+ *     50 rows at a time, a row of one line (picture, name, price, tags, Edit, Pause / Show, and "⋯" holding "View in
+ *     the shop", "New product from this" and "Stop selling"), the "Needs a look" chips (no photo, no costs, dimensions
+ *     to check) and the changes waiting for approval;
+ *   - the edit page: its sections in six groups shown as chips, one group on screen at a time; a section with
+ *     something unsaved keeps its Save bar in view and marks its group's chip with a dot;
+ *   - every question is asked in the page (ask()), never with the browser's own box; pausing and stopping answer
+ *     with "Undo".
+ *
+ * admin.js calls AdminProducts.init({ api, role, can, legacyOwner }) once, then show() when the tab opens; before
+ * another screen opens it should wait for mayLeave() (unsaved changes are asked about in the page).
  * can(perm): catalog.edit changes products (without it the screen is for looking), prices.edit the selling prices.
  * A staff member's change answers "sent for an owner's approval" (adminApi throws an error marked `pending`):
  * the form stays as typed, nothing is taken for the saved product.
@@ -35,6 +46,7 @@
     cat: '',
     staffOpen: false,
     staff: null,
+    team: {}, // { [username or shown name]: { shown, mgmt } } from the team list (Management): who made a change
     newStaff: null, // { username, password } just made: shown once
     dirty: new Set(),
     colors: null, // colours being edited [{ id, name, hex, added, state }]
@@ -45,7 +57,15 @@
     lock: {},
     previewHex: null,
     busy: false,
+    limit: 50, // rows drawn (50 at a time)
+    listKey: '', // search + category + state + need the limit belongs to
+    need: '', // "Needs a look" filter: 'photo', 'cost', 'check' or ''
+    waiting: [], // changes waiting for approval (Management: everyone's; a team member: their own)
+    grp: 'basics', // the group of sections on screen in the edit page
+    sent: new Set(), // sections whose change was sent for approval and waits
+    skuAll: null, // the product whose codes table was opened in full («اعرض الكل», #136)
   };
+  const PAGE = 50;
   const pics = { designed: {}, lifestyle: {} };
   let picsLoaded = null;
 
@@ -69,13 +89,99 @@
   const isRtl = () => document.documentElement.dir === 'rtl';
   const back = () => (isRtl() ? '→' : '←');
   const fwd = () => (isRtl() ? '←' : '→');
+  const latinDigits = (s) => String(s || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  // ---------- Product codes (SKU, #136; Management's decision of 1 Dec 2026) ----------
+  // The product's number, then its colour's, then its size's («1001-02-02»), always all three, even with one colour or
+  // one size (Management, 1 Dec 2026, #137: a code never changes shape when a colour or size is added; src/sku.js
+  // codeOf, mirrored here). Latin digits, left to right, in a grey chip (.na-sku).
+  const skuChip = (code) => (code ? `<bdi class="na-sku" dir="ltr">${esc(code)}</bdi>` : '');
+  function skuCode(P, c, z) {
+    const s = P && P.sku;
+    if (!s) return '';
+    const part = (list, map, x) => (!(list || []).length ? '01' : x && map && map[x.id] ? map[x.id] : '');
+    const cc = part(P.colors, s.colors, c);
+    const zz = part(P.sizes, s.sizes, z);
+    return cc && zz ? `${s.n}-${cc}-${zz}` : '';
+  }
+  const SKU_SHOWN = 16; // the codes table's rows before «اعرض الكل»
   const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
   // A deleted added product stays in the server's list until it restarts (old orders), with no edit: leave it out.
   const products = () => (S.data ? S.data.products.filter((p) => p.builtIn || p.edit) : []);
   const catName = (id) => tr(((S.data && S.data.categories.find((c) => c.id === id)) || {}).name || id);
   const firstHex = (p) => (p.colors.find((c) => !c.off) || p.colors[0] || { hex: '#ffffff' }).hex;
-  const pill = (cls, text, title) => `<span class="pm-pill ${cls}"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
-  const when = (iso) => (iso ? new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+  // A tag in the shell's look (.na-tag); the pm-pill-* name says what it is, the colour follows it.
+  const TAG_COLOUR = { 'pm-pill-live': 'green', 'pm-pill-hidden': 'amber', 'pm-pill-warn': 'amber', 'pm-pill-bad': 'red', 'pm-pill-added': 'blue', 'pm-pill-wait': 'blue', 'pm-pill-need': 'amber' };
+  const pill = (cls, text, title) => `<span class="pm-pill ${cls} na-tag ${TAG_COLOUR[cls] || ''}"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
+  const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICON = {
+    search: svg('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    lock: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>'),
+    clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  };
+  /** Replace an element's content only when it changed; the control that had the keyboard keeps it. */
+  function setHtml(el, html) {
+    if (!el || el.__html === html) return;
+    const a = document.activeElement;
+    const sig = (x) => (x && x.dataset ? JSON.stringify(Object.entries(x.dataset)) : '');
+    const key = a && a !== el && el.contains(a) ? sig(a) : '';
+    el.__html = html;
+    el.innerHTML = html;
+    if (key && key !== '[]') {
+      const again = [...el.querySelectorAll('button, a, select')].find((x) => sig(x) === key);
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+  /** Open another screen of the dashboard (its link in the side menu: every [data-tab] opens its screen). */
+  function goTab(name) {
+    if (ctx && ctx.go) return void ctx.go({ tab: name });
+    const b = document.querySelector(`#na-nav [data-tab="${name}"]`) || document.querySelector(`[data-tab="${name}"]`);
+    if (b) b.click();
+    return undefined;
+  }
+
+  // ---------- Questions asked in the page (never the browser's own box) ----------
+  /**
+   * { title, text, html, ok, cancel, danger, sends } -> Promise<boolean>. Cancel, Esc and a tap outside answer no.
+   * The safer answer has the keyboard first (Cancel for a danger). `sends`: for a team member whose change waits for
+   * Management, a line saying so.
+   */
+  function ask({ title, text = '', html = '', ok, cancel, danger = false, sends = false }) {
+    return new Promise((resolve) => {
+      const backTo = document.activeElement;
+      const d = document.createElement('dialog');
+      d.className = 'ask-form pm-ask';
+      d.setAttribute('aria-labelledby', 'pm-ask-title');
+      d.innerHTML = `<form method="dialog">
+        <h3 id="pm-ask-title">${esc(title)}</h3>${text ? `<p class="pm-ask-text">${esc(text)}</p>` : ''}${html}
+        ${sends && !owner() ? `<p class="na-note pm-ico-note">${ICON.clock}<span>${esc(t('pm.ask.sends'))}</span></p>` : ''}
+        <div class="row ask-form-btns"><button class="btn" type="button" data-pm-ask="no">${esc(cancel || t('pm.cancel'))}</button><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" type="button" data-pm-ask="ok">${esc(ok)}</button></div>
+      </form>`;
+      document.body.appendChild(d);
+      let done = false;
+      const end = (v) => {
+        if (done) return;
+        done = true;
+        try { d.close(); } catch (e) { /* already closed */ }
+        d.remove();
+        if (backTo && backTo.isConnected && typeof backTo.focus === 'function') backTo.focus({ preventScroll: true });
+        resolve(v);
+      };
+      d.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pm-ask]');
+        if (b) return end(b.dataset.pmAsk === 'ok');
+        if (e.target !== d) return undefined;
+        // (the dimmed area around it; not the dialog's own padding)
+        const r = d.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) end(false);
+        return undefined;
+      });
+      d.addEventListener('cancel', (e) => { e.preventDefault(); end(false); });
+      d.showModal();
+      d.querySelector(`[data-pm-ask="${danger ? 'no' : 'ok'}"]`).focus();
+    });
+  }
+  const when = (iso) => (iso ? new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }) : '');
   const canEdit = (p) => p.kind !== 'book';
   /** A cup or tumbler made from typed measurements: its print area comes from them (public/js/admin-photo-product.js). */
   const DW = () => window.AdminPhotoProduct;
@@ -100,6 +206,65 @@
     if (d && d.file) return d.file;
     const sd = p.sides.find((s) => !s.off) || p.sides[0];
     return sd && sd.svg ? POD.mockupUrl(sd, firstHex(p), 'full') : '';
+  }
+
+  // ---------- Needs a look ----------
+  /**
+   * A picture of its own: a photo uploaded here, the shop's photo of this very product, or a product made from photos.
+   * (A new product still showing the picture of the one it was made from has none: the owner's meaning of «من غير صورة».)
+   */
+  const hasOwnPic = (p) => Boolean(p.mainPhoto || (p.photos || []).length || pics.designed[p.id] || pics.lifestyle[p.id] || (p.drinkware && (p.drinkware.shootId || p.drinkware.photo)));
+  /**
+   * What a product on sale still lacks: 'photo', 'cost' (only for people who see the accounts: the server sends
+   * `costsSet` to them alone) and 'check' (measured drinkware whose dimensions Management hasn't checked yet).
+   */
+  function needsOf(p) {
+    if (!p || p.status === 'removed') return [];
+    const m = [];
+    if (!hasOwnPic(p)) m.push('photo');
+    if (p.costsSet === false) m.push('cost');
+    if (p.drinkware && !p.drinkware.checkedAt) m.push('check');
+    return m;
+  }
+  const NEEDS = ['photo', 'cost', 'check'];
+  const needTag = (k) => t(k === 'check' ? (owner() ? 'pm.need.checkMine' : 'pm.need.checkTheirs') : 'pm.need.' + k);
+  const needPills = (p) => needsOf(p).map((k) => pill('pm-pill-need', needTag(k))).join('');
+
+  // ---------- Changes waiting for approval ----------
+  const isCatalogPath = (a) => /^\/api\/admin\/catalog(\/|\?|$)/.test(String((a && a.path) || ''));
+  const waitingAll = () => S.waiting.filter(isCatalogPath);
+  const waitingId = (a) => { try { return decodeURIComponent((/^\/api\/admin\/catalog\/([^/?]+)/.exec(String(a.path || '')) || [])[1] || ''); } catch (e) { return ''; } };
+  const waitingFor = (id) => waitingAll().filter((a) => waitingId(a) === id);
+  async function loadWaiting() {
+    try {
+      const r = await api('/api/admin/approvals?status=pending');
+      S.waiting = (r && r.approvals) || [];
+    } catch (e) { /* the list stays as it was */ }
+  }
+  /** "2 changes are waiting for" in Arabic counts (one, two, 3 to 10, 11 and more), as the approvals screen says it. */
+  const waitingText = (n) => t('pm.wait.' + (n === 1 ? 'one' : n === 2 ? 'two' : n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many'), { n: POD.num(n) });
+  /** A line with an icon and, sometimes, one button at its far end. */
+  const noteLine = (text, { warn = false, btn = '', ico = ICON.clock } = {}) => `<p class="na-note pm-ico-note${warn ? ' warn' : ''}">${ico}<span>${esc(text)}</span>${btn ? `<button type="button" class="btn btn-sm" data-pm-act="approvals">${esc(btn)}</button>` : ''}</p>`;
+  /** The line above the list: what waits (Management: to approve; a team member: their own requests). */
+  function mineHtml() {
+    const n = waitingAll().length;
+    if (owner()) return n ? noteLine(`${waitingText(n)} ${t('pm.wait.yours')}`, { warn: true, btn: t('pm.wait.open') }) : '';
+    if (!editing()) return '';
+    return n ? noteLine(`${waitingText(n)} ${t('pm.wait.mgmt')}`, { warn: true, btn: t('pm.wait.mine') }) : noteLine(t('pm.wait.none'));
+  }
+  /** The same on a product's own page. */
+  function editNoteHtml(P) {
+    const n = waitingFor(P.id).length;
+    if (owner()) return n ? noteLine(`${waitingText(n)} ${t('pm.wait.yoursHere')}`, { warn: true, btn: t('pm.wait.open') }) : '';
+    if (!editing()) return '';
+    return n ? noteLine(`${waitingText(n)} ${t('pm.wait.mgmtHere')}`, { warn: true, btn: t('pm.wait.mine') }) : noteLine(t('pm.wait.noneHere'));
+  }
+  /**
+   * A change went for approval: the waiting line and tags follow. (The message, with «طلباتي», is admin-roles.js's:
+   * one for every screen. #124.)
+   */
+  function sentNow() {
+    reloadLater();
   }
 
   // ---------- Status ----------
@@ -135,7 +300,7 @@
   }
   // Arabic: "·" next to Arabic digits reads as the zero "٠": the Arabic comma there (POD.sep).
   const SEP = () => (POD.sep ? POD.sep() : ' · ');
-  const pausedText = (p) => [t('pm.st.paused'), p.hiddenReason ? t('pm.reason.' + p.hiddenReason) : ''].filter(Boolean).join(' · ');
+  const pausedText = (p) => [t('pm.st.paused'), p.hiddenReason ? t('pm.reason.' + p.hiddenReason) : ''].filter(Boolean).join(SEP());
   function whyHidden(p) {
     if (isArchived(p)) return t('pm.st.retired');
     if (isNew(p)) return t('pm.st.new');
@@ -163,6 +328,14 @@
       ? `<button class="${cls} pm-btn-ok" type="button" data-pm-act="show" data-id="${id}">${esc(t('pm.show'))}</button>`
       : `<button class="${cls}" type="button" data-pm-act="pause" data-id="${id}">${esc(t('pm.pause'))}</button>`)
       + `<button class="${cls} pm-btn-stop" type="button" data-pm-act="stop" data-id="${id}">${esc(t('pm.stopSelling'))}</button>`;
+  }
+  /** A row's quick button: Pause, Show in the shop, or Sell again (Stop selling is one tap further, behind "⋯"). */
+  function quickBtn(p) {
+    const id = esc(p.id);
+    if (isArchived(p)) return `<button class="btn btn-sm pm-btn-ok" type="button" data-pm-act="sell-again" data-id="${id}">${esc(t('pm.sellAgain'))}</button>`;
+    return isPaused(p)
+      ? `<button class="btn btn-sm pm-btn-ok" type="button" data-pm-act="show" data-id="${id}">${esc(t('pm.show'))}</button>`
+      : `<button class="btn btn-sm" type="button" data-pm-act="pause" data-id="${id}">${esc(t('pm.pause'))}</button>`;
   }
   /**
    * What the product's stock says: null when not counted; { kind: 'whole', total } for one count;
@@ -207,8 +380,19 @@
     return pill('pm-pill-muted', t('pm.stock.n', { n: POD.num(p.stock) }));
   }
   const noteOf = (p) => (p.hiddenNote && (isPaused(p) || isArchived(p)) ? (NOTE_KEYS[p.hiddenNote] ? t(NOTE_KEYS[p.hiddenNote]) : p.hiddenNote) : '');
-  /** Who made a change: "owner" in the shop's own words, a staff member's name as given. */
-  const whoName = (w) => (w === 'owner' ? t('pm.who.owner') : w || '—');
+  /**
+   * Who made a change, as the dashboard names people: Management (the shared password's "owner", or anyone with the
+   * Management role) is «الإدارة»; a team member is their shown name («كريم»), never their sign-in name. The names come
+   * with the list (GET /api/admin/catalog `people`: { [username]: { shown, mgmt } }) or, for Management, from the team
+   * list; a name not found is shown as it came.
+   */
+  function whoName(w) {
+    if (!w) return '—';
+    if (w === 'owner') return t('pm.who.owner');
+    const p = (S.data && S.data.people && S.data.people[w]) || S.team[w];
+    if (!p) return w;
+    return p.mgmt ? t('pm.who.owner') : p.shown || w;
+  }
   const lastChange = (p) => (p.updatedAt ? t('pm.lastChange', { who: '\u2068' + whoName(p.updatedBy || (p.edit && p.edit.updatedBy)) + '\u2069', when: when(p.updatedAt) }) : '');
   const priceFrom = (p) => {
     const on = p.sizes.filter((z) => !z.off);
@@ -222,8 +406,8 @@
     if (S.data && !force) return S.data;
     S.loading = (async () => {
       try {
-        await loadPics();
-        S.data = await api('/api/admin/catalog');
+        const [d] = await Promise.all([api('/api/admin/catalog'), loadPics(), loadWaiting(), loadTeam()]);
+        S.data = d;
         S.loadedAt = Date.now();
         return S.data;
       } finally {
@@ -231,6 +415,20 @@
       }
     })();
     return S.loading;
+  }
+  /** The team's names (Management only: the list needs the team permission), for «آخر تعديل» and the history. */
+  async function loadTeam() {
+    if (!can('staff')) return;
+    try {
+      const r = await api('/api/admin/staff');
+      const team = {};
+      for (const u of (r && r.staff) || []) {
+        const who = { shown: u.name || u.username, mgmt: (u.roles || [u.role]).includes('owner') };
+        team[u.username] = who;
+        if (u.name && !team[u.name]) team[u.name] = who; // (some changes carry the shown name)
+      }
+      S.team = team;
+    } catch (e) { /* the names as they came */ }
   }
   function putProduct(P) {
     if (!S.data) return;
@@ -243,11 +441,15 @@
     clearTimeout(reloadLater.timer);
     reloadLater.timer = setTimeout(async () => {
       try {
-        const d = await api('/api/admin/catalog');
+        const [d] = await Promise.all([api('/api/admin/catalog'), loadWaiting()]);
         S.data = d;
         S.loadedAt = Date.now();
         if (S.view === 'list') renderRows(), renderLog();
-        else if (S.P) { const l = document.getElementById('pm-plog'); if (l) l.innerHTML = logHtml(S.P.id); }
+        else if (S.P) {
+          const l = document.getElementById('pm-plog');
+          if (l) l.innerHTML = logHtml(S.P.id);
+          setHtml(document.getElementById('pm-edit-note'), editNoteHtml(S.P));
+        }
       } catch (e) { /* keep what we have */ }
     }, 400);
   }
@@ -268,12 +470,14 @@
     added: (p) => !p.builtIn && !isArchived(p),
     archived: isArchived,
   };
-  function matches(p) {
-    if (S.cat && p.category !== S.cat) return false;
+  const matchesQ = (p) => {
     const q = norm(S.q.trim());
-    if (q && ![p.id, p.name.en, p.name.ar, p.base].some((v) => norm(v).includes(q))) return false;
-    return true;
-  }
+    // (Its product code too, #136: «1001», or a whole code «1001-02-02» finds its product.)
+    const code = /^(\d{4})(?:[-\s/]?\d{2}){0,2}$/.exec(latinDigits(q));
+    if (code && p.sku && String(p.sku.n) === code[1]) return true;
+    return !q || [p.id, p.name.en, p.name.ar, p.base, p.sku ? String(p.sku.n) : ''].some((v) => norm(v).includes(q));
+  };
+  const needOk = (p) => !S.need || needsOf(p).includes(S.need);
 
   function renderList() {
     S.view = 'list';
@@ -282,31 +486,24 @@
       return;
     }
     root.innerHTML = `
-      <div class="card pm-top">
-        <div class="pm-top-row">
-          <div class="pm-top-text">
-            <p class="muted small">${esc(t('pm.help'))}</p>
-          </div>
-          <div class="pm-top-btns">
-            ${legacyStaff() ? `<button class="btn" type="button" data-pm-act="staff" aria-expanded="${S.staffOpen}">${esc(t('pm.staff.btn'))}</button>` : ''}
-            ${editing() ? `<button class="btn btn-primary" type="button" data-pm-act="new">+ ${esc(t('pm.new'))}</button>` : ''}
-          </div>
-        </div>
-        <div class="pm-tools">
-          <input type="search" id="pm-q" autocomplete="off" maxlength="60" placeholder="${esc(t('pm.search'))}" aria-label="${esc(t('pm.search'))}" value="${esc(S.q)}">
-          <select id="pm-cat" aria-label="${esc(t('pm.category'))}">
-            <option value="">${esc(t('pm.allCats'))}</option>
-            ${S.data.categories.map((c) => `<option value="${esc(c.id)}" ${S.cat === c.id ? 'selected' : ''}>${esc(tr(c.name))}</option>`).join('')}
-          </select>
-        </div>
-        <div class="chips pm-chips" id="pm-chips" role="group" aria-label="${esc(t('pm.filter'))}"></div>
+      <div id="pm-mine"></div>
+      <div class="na-toolbar pm-bar">
+        <label class="na-find">${ICON.search}<input type="search" id="pm-q" autocomplete="off" maxlength="60" placeholder="${esc(t('pm.search'))}" aria-label="${esc(t('pm.search'))}" value="${esc(S.q)}"></label>
+        <select id="pm-state" class="pm-select" aria-label="${esc(t('pm.state'))}"></select>
+        ${legacyStaff() ? `<button class="btn" type="button" data-pm-act="staff" aria-expanded="${S.staffOpen}">${esc(t('pm.staff.btn'))}</button>` : ''}
+        ${editing() ? `<button class="btn btn-primary na-main" type="button" data-pm-act="new">${ICON.plus}<span>${esc(t('pm.new'))}</span></button>` : ''}
       </div>
+      <div class="na-chips pm-cats" id="pm-cats" role="group" aria-label="${esc(t('pm.category'))}"></div>
       <div id="pm-staff" ${S.staffOpen && legacyStaff() ? '' : 'hidden'}></div>
-      <p class="muted small pm-count" id="pm-count" aria-live="polite"></p>
-      <div class="pm-list" id="pm-rows"></div>
-      <details class="card pm-log" id="pm-log-box">
+      <div class="pm-count">
+        <span id="pm-count" aria-live="polite"></span>
+        <div class="pm-miss" id="pm-miss"></div>
+      </div>
+      <div class="na-list pm-list" id="pm-rows"></div>
+      <div class="pm-more" id="pm-more" hidden><button class="btn" type="button" data-pm-act="more"></button></div>
+      <details class="na-fold pm-log" id="pm-log-box">
         <summary>${esc(t('pm.log.title'))}</summary>
-        <div id="pm-log"></div>
+        <div class="in" id="pm-log"></div>
       </details>`;
     renderRows();
     renderLog();
@@ -316,41 +513,119 @@
   function renderRows() {
     const box = document.getElementById('pm-rows');
     if (!box) return;
-    const inScope = products().filter(matches);
-    document.getElementById('pm-chips').innerHTML = Object.keys(FILTERS).map((f) => {
-      const n = inScope.filter(FILTERS[f]).length;
-      return `<button type="button" class="chip ${S.filter === f ? 'active' : ''}" data-pm-filter="${f}" aria-pressed="${S.filter === f}">${esc(t('pm.f.' + f))} <span class="pm-chip-n">${esc(POD.num(n))}</span></button>`;
-    }).join('');
     if (!FILTERS[S.filter]) S.filter = 'all';
-    const list = inScope.filter(FILTERS[S.filter]);
+    const all = products();
+    const byQ = all.filter(matchesQ);
+    const inCat = byQ.filter((p) => !S.cat || p.category === S.cat);
+    // The state: today's six filters as one select, each with how many it holds (within the search and the category).
+    const sel = document.getElementById('pm-state');
+    setHtml(sel, Object.keys(FILTERS).map((f) => `<option value="${f}">${esc(f === 'all' ? t('pm.state.any') : `${t(f === 'archived' ? 'pm.state.archived' : 'pm.f.' + f)} (${POD.num(inCat.filter(FILTERS[f]).length)})`)}</option>`).join(''));
+    if (sel && sel.value !== S.filter) sel.value = S.filter;
+    // Categories as chips, each with how many it holds (within the search and the state).
+    const inState = byQ.filter(FILTERS[S.filter]);
+    const cats = [{ id: '', name: t('pm.allCats') }, ...S.data.categories.map((c) => ({ id: c.id, name: tr(c.name) }))];
+    setHtml(document.getElementById('pm-cats'), cats.map((c) => `<button type="button" class="na-chip${S.cat === c.id ? ' on' : ''}" data-pm-cat="${esc(c.id)}" aria-pressed="${S.cat === c.id}">${esc(c.name)}<small>${esc(POD.num((c.id ? inState.filter((p) => p.category === c.id) : inState).length))}</small></button>`).join(''));
+    // What products on sale still lack, as chips that filter the list (counted within the search, as the list is).
+    const counts = {};
+    for (const p of byQ) for (const k of needsOf(p)) counts[k] = (counts[k] || 0) + 1;
+    const keys = NEEDS.filter((k) => counts[k] || S.need === k);
+    setHtml(document.getElementById('pm-miss'), keys.length
+      ? `<b>${esc(t('pm.need.title'))}</b>${keys.map((k) => `<button type="button" class="${S.need === k ? 'on' : ''}" data-pm-need="${k}" aria-pressed="${S.need === k}">${esc(t('pm.need.' + (k === 'check' ? 'checkChip' : k)))}<small>${esc(POD.num(counts[k] || 0))}</small></button>`).join('')}`
+      : `<span class="ok">${esc(t('pm.need.none'))}</span>`);
+    // The rows, 50 at a time.
+    const list = inCat.filter(FILTERS[S.filter]).filter(needOk);
+    const key = [S.q, S.cat, S.filter, S.need].join('|');
+    if (key !== S.listKey) { S.listKey = key; S.limit = PAGE; }
+    const shown = list.slice(0, S.limit);
     const arch = S.filter === 'archived';
-    document.getElementById('pm-count').textContent = arch ? t('pm.countArchived', { n: POD.num(list.length) }) : t('pm.count', { n: POD.num(list.length), total: POD.num(products().filter(FILTERS.all).length) });
-    box.innerHTML = list.length ? list.map(rowHtml).join('') : `<div class="card pm-empty">${esc(t(arch && !S.q.trim() && !S.cat ? 'pm.noneArchived' : 'pm.none'))}</div>`;
+    document.getElementById('pm-count').textContent = !list.length ? '' : arch && shown.length === list.length ? t('pm.countArchived', { n: POD.num(list.length) }) : t('pm.showing', { a: POD.num(shown.length), b: POD.num(list.length) });
+    const waits = new Set(waitingAll().map(waitingId).filter(Boolean));
+    // (The rows are drawn again: a row's button that had the keyboard gets it back.)
+    const had = document.activeElement && box.contains(document.activeElement) ? document.activeElement : null;
+    const hadRow = had && had.closest('.pm-row');
+    box.classList.toggle('is-empty', !list.length);
+    box.innerHTML = list.length ? shown.map((p) => rowHtml(p, waits.has(p.id))).join('')
+      : arch && !S.q.trim() && !S.cat && !S.need ? `<div class="na-empty pm-empty"><b>${esc(t('pm.noneArchived'))}</b></div>`
+        : `<div class="na-empty pm-empty"><b>${esc(t('pm.noneTitle'))}</b>${esc(t('pm.noneText'))}<div class="pm-empty-btn"><button type="button" class="btn" data-pm-act="clear">${esc(t('pm.clear'))}</button></div></div>`;
+    if (hadRow) {
+      const again = box.querySelector(`.pm-row[data-id="${CSS.escape(hadRow.dataset.id)}"]`);
+      const b = again && ((had.dataset.pmAct && again.querySelector(`.pm-row-acts [data-pm-act="${had.dataset.pmAct}"]`)) || (had.dataset.pmMenu && again.querySelector('.pm-dots')) || again.querySelector('.pm-row-acts .btn'));
+      if (b) b.focus({ preventScroll: true });
+    }
+    const left = list.length - shown.length;
+    const more = document.getElementById('pm-more');
+    more.hidden = left <= 0;
+    more.querySelector('button').textContent = t('pm.showMore', { n: POD.num(Math.min(PAGE, left)), left: POD.num(left) });
+    setHtml(document.getElementById('pm-mine'), mineHtml());
   }
 
-  function rowHtml(p) {
-    const note = noteOf(p);
+  function rowHtml(p, waits) {
     const edit = canEdit(p);
+    const id = esc(p.id);
+    const from = p.builtIn ? null : products().find((x) => x.id === p.base);
+    const line2 = `${catName(p.category)}${p.builtIn ? '' : `${SEP()}${t('pm.addedFrom', { name: (from && tr(from.name)) || p.base })}`}`;
+    // Behind "⋯": the shop's page, a new product from this one, and Stop selling (kept away from Pause).
+    const menu = [
+      p.visible && !p.kind ? `<a class="pm-menu-item" href="/product?id=${enc(p.id)}" target="_blank" rel="noopener">${esc(t('pm.viewShop'))} <span aria-hidden="true">↗</span></a>` : '',
+      editing() && edit && !(p.kind || p.drinkware) ? `<button type="button" class="pm-menu-item" data-pm-act="copy" data-id="${id}">${esc(t('pm.copy'))}</button>` : '',
+      editing() && edit && !isArchived(p) ? `<button type="button" class="pm-menu-item pm-menu-danger" data-pm-act="stop" data-id="${id}">${esc(t('pm.stopSelling'))}</button>` : '',
+    ].join('');
+    const acts = !edit ? `<span class="muted small">${esc(t('pm.bookNote'))}</span>`
+      : !editing() ? `<button class="btn btn-sm btn-dark" type="button" data-pm-act="edit" data-id="${id}">${esc(t('role.view'))}</button>`
+        : `<button class="btn btn-sm btn-dark" type="button" data-pm-act="edit" data-id="${id}">${esc(t('pm.edit'))}</button>${quickBtn(p)}`;
     return `
-      <article class="card pm-row ${p.visible ? '' : 'is-off'}" data-id="${esc(p.id)}">
-        <button type="button" class="pm-thumb" ${edit ? `data-pm-act="edit" data-id="${esc(p.id)}"` : 'disabled'} aria-label="${esc(t('pm.edit'))}: ${esc(tr(p.name))}">
+      <article class="na-row pm-row ${p.visible ? '' : 'is-off'}" data-id="${id}">
+        <button type="button" class="pm-thumb" ${edit ? `data-pm-act="edit" data-id="${id}"` : 'disabled'} aria-label="${esc(t(editing() ? 'pm.edit' : 'role.view'))}: ${esc(tr(p.name))}">
           <img src="${esc(picOf(p))}" alt="" loading="lazy">
         </button>
         <div class="pm-row-main">
-          <div class="pm-row-title"><strong>${esc(tr(p.name))}</strong> <bdi class="pm-id" dir="ltr">${esc(p.id)}</bdi></div>
-          <div class="muted small">${esc(catName(p.category))}${esc(SEP())}${esc(t('pm.priceFrom', { price: priceFrom(p) }))}${p.builtIn ? '' : `${esc(SEP())}${esc(t('pm.addedFrom', { name: tr((products().find((x) => x.id === p.base) || {}).name) || p.base }))}`}</div>
-          <div class="pm-pills">${statusPill(p)}${stockPill(p)}${p.builtIn ? '' : pill('pm-pill-added', t('pm.added'))}${dwPill(p)}${p.edit && p.builtIn ? pill('pm-pill-muted', t('pm.edited')) : ''}</div>
-          ${note ? `<div class="small pm-note">${esc(note)}</div>` : ''}
-          ${p.updatedAt ? `<div class="muted small">${esc(lastChange(p))}</div>` : ''}
+          <div class="pm-row-title"><strong>${esc(tr(p.name))}</strong>${p.sku ? skuChip(String(p.sku.n)) : ''}</div>
+          <span class="pm-line2">${esc(line2)}</span>
         </div>
-        <div class="pm-row-acts">
-          ${!edit ? `<span class="muted small">${esc(t('pm.bookNote'))}</span>` : !editing() ? `
-          <button class="btn btn-sm btn-dark" type="button" data-pm-act="edit" data-id="${esc(p.id)}">${esc(t('role.view'))}</button>` : `
-          ${statusActs(p)}
-          <button class="btn btn-sm btn-dark" type="button" data-pm-act="edit" data-id="${esc(p.id)}">${esc(t('pm.edit'))}</button>
-          ${p.kind || p.drinkware ? '' : `<button class="btn btn-sm" type="button" data-pm-act="copy" data-id="${esc(p.id)}">${esc(t('pm.copy'))}</button>`}`}
-        </div>
+        <span class="pm-price">${esc(t('pm.priceFrom', { price: priceFrom(p) }))}</span>
+        <div class="pm-pills">${statusPill(p)}${stockPill(p)}${needPills(p)}${waits ? pill('pm-pill-wait', t(owner() ? 'pm.wait.tagYours' : 'pm.wait.tagMine')) : ''}</div>
+        <div class="pm-row-acts">${acts}${menu ? `<button type="button" class="btn btn-sm pm-dots" data-pm-menu="${id}" aria-haspopup="true" aria-expanded="false" aria-controls="pm-menu-${id}" aria-label="${esc(t('pm.more'))}: ${esc(tr(p.name))}"><span aria-hidden="true">⋯</span></button>` : ''}</div>
+        ${menu ? `<div class="pm-menu" id="pm-menu-${id}" hidden>${menu}</div>` : ''}
       </article>`;
+  }
+  // The short list behind a row's "⋯": one open at a time; a click elsewhere or Esc closes it.
+  function closeMenus(keep) {
+    if (!root) return;
+    root.querySelectorAll('.pm-menu:not([hidden])').forEach((m) => {
+      if (m === keep) return;
+      m.hidden = true;
+      const row = m.closest('.pm-row');
+      if (row) row.classList.remove('is-menu');
+      const b = row && row.querySelector('.pm-dots');
+      if (b) b.setAttribute('aria-expanded', 'false');
+    });
+  }
+  function toggleMenu(dots) {
+    const row = dots.closest('.pm-row');
+    const m = row && row.querySelector('.pm-menu');
+    if (!m) return;
+    const open = m.hidden;
+    closeMenus(m);
+    m.hidden = !open;
+    dots.setAttribute('aria-expanded', String(open));
+    row.classList.toggle('is-menu', open);
+    m.classList.remove('is-up');
+    if (!open) return;
+    // Anchored to its own button, 5 px from it, as a tile's list is (a phone's row is a tall card: placed by the row,
+    // a list opening upwards sat under the product above and read as its list. #124).
+    const place = (up) => {
+      const r = row.getBoundingClientRect();
+      const b = dots.getBoundingClientRect();
+      m.style.insetInlineEnd = `${Math.max(4, Math.round(isRtl() ? b.left - r.left : r.right - b.right))}px`;
+      m.style.top = up ? 'auto' : `${Math.round(b.bottom - r.top + 5)}px`;
+      m.style.bottom = up ? `${Math.round(r.bottom - b.top + 5)}px` : 'auto';
+      m.classList.toggle('is-up', up);
+    };
+    place(false);
+    // No room under the button (the end of the list, the phone's bottom bar): it opens upwards.
+    const under = document.getElementById('na-bottom');
+    const floor = window.innerHeight - ((under && under.offsetHeight) || 0);
+    if (m.getBoundingClientRect().bottom > floor - 4 && dots.getBoundingClientRect().top - m.offsetHeight > 76) place(true);
   }
 
   // ---------- Change log ----------
@@ -368,7 +643,7 @@
       const said = parts.filter((x) => LOG_STATUS[x]).map((x) => t(LOG_STATUS[x]));
       const rest = parts.filter((x) => !LOG_STATUS[x]);
       if (rest.length) said.push(t('pm.log.changed', { what: rest.map((x) => t('pm.w.' + x)).join(POD.lang === 'ar' ? '، ' : ', ') }));
-      return said.join(' · ');
+      return said.join(SEP());
     }
     return s;
   }
@@ -378,7 +653,7 @@
     return `<ul class="pm-log-list">${rows.map((l) => {
       const p = products().find((x) => x.id === l.productId);
       return `<li><span class="pm-log-when">${esc(when(l.at))}</span>
-        <span><b dir="auto">${esc(whoName(l.who))}</b>${l.approvedBy ? ` <span class="muted">(${esc(t('act.approvedBy', { name: `\u2068${whoName(l.approvedBy)}\u2069` }))})</span>` : ''} · ${onlyId ? '' : `${p && canEdit(p) ? `<button type="button" class="link-btn" data-pm-act="edit" data-id="${esc(l.productId)}">${esc(tr(p.name))}</button>` : `<bdi dir="ltr">${esc(l.productId)}</bdi>`} · `}${esc(logWhat(l.what))}</span></li>`;
+        <span><b dir="auto">${esc(whoName(l.who))}</b>${l.approvedBy ? ` <span class="muted">(${esc(t('act.approvedBy', { name: `\u2068${whoName(l.approvedBy)}\u2069` }))})</span>` : ''}${esc(SEP())}${onlyId ? '' : `${p && canEdit(p) ? `<button type="button" class="link-btn" data-pm-act="edit" data-id="${esc(l.productId)}">${esc(tr(p.name))}</button>` : `<bdi dir="ltr">${esc(l.productId)}</bdi>`}${esc(SEP())}`}${esc(logWhat(l.what))}</span></li>`;
     }).join('')}</ul>`;
   }
   function renderLog() {
@@ -409,7 +684,7 @@
         if ((await onSubmit(form, d)) !== false) d.close();
       } catch (ex) {
         // Sent for an owner's approval: done here (the toast said so; nothing changes until it is approved).
-        if (sentForApproval(ex)) return void d.close();
+        if (sentForApproval(ex)) { sentNow(ex); return void d.close(); }
         err.textContent = ex.message;
         err.hidden = false;
       } finally {
@@ -433,6 +708,38 @@
     putProduct(P);
     reloadLater();
     return P;
+  }
+
+  /** The status changed from the list or the product's own page: redraw what shows it. */
+  function afterStatus(P) {
+    if (S.view === 'list') {
+      renderRows();
+      // (the row was drawn again: the keyboard goes back to its first button)
+      const b = root.querySelector(`.pm-row[data-id="${CSS.escape(P.id)}"] .pm-row-acts .btn`);
+      if (b && (!document.activeElement || document.activeElement === document.body)) b.focus({ preventScroll: true });
+    } else if (S.P && S.P.id === P.id) refreshStatus(P);
+  }
+  /**
+   * "Undo" on the message after a pause or a stop: the product back where it was (in the shop, or paused as before).
+   * `prev` is the product as it was before the change.
+   */
+  function undoAct(prev) {
+    const body = isPaused(prev)
+      ? { status: 'hidden', ...(prev.hiddenReason ? { hiddenReason: prev.hiddenReason } : {}), hiddenNote: prev.hiddenNote || '', ...(prev.showAgainOn ? { showAgainOn: prev.showAgainOn } : {}) }
+      : { status: 'live' };
+    return {
+      label: t('pm.undo'),
+      run: async () => {
+        try {
+          const P = await saveStatus(prev, body);
+          toast(t('pm.undone'));
+          afterStatus(P);
+        } catch (e) {
+          if (sentForApproval(e)) sentNow(e);
+          else toast(e.message, 'error');
+        }
+      },
+    };
   }
 
   /**
@@ -465,7 +772,8 @@
       const body = { status: 'hidden', hiddenReason: form.reason.value, hiddenNote: note };
       if (day) body.showAgainOn = day;
       const P = await saveStatus(p, body);
-      toast(day ? t('pm.pausedUntil', { name: tr(P.name), date: dayText(day) }) : t('pm.pausedOk', { name: tr(P.name) }));
+      // (A slip is one tap to take back; changing a pause already set is an edit, saved as it is.)
+      toast(day ? t('pm.pausedUntil', { name: tr(P.name), date: dayText(day) }) : t('pm.pausedOk', { name: tr(P.name) }), undefined, cur ? undefined : undoAct(p));
       if (then) then(P);
     });
     d.querySelector('[data-dlg-ok]').textContent = t(cur ? 'pm.savePause' : 'pm.pause');
@@ -493,7 +801,7 @@
       ${isArchived(p) ? '' : `<p class="muted small pm-dlg-hint">${esc(t('pm.stop.pauseInstead'))} <button type="button" class="link-btn" data-dlg-pause>${esc(t('pm.stop.pauseBtn'))}</button></p>`}
       <div class="field"><label for="pm-stop-note">${esc(t('pm.note'))}</label><input type="text" id="pm-stop-note" name="note" maxlength="200" placeholder="${esc(t('pm.stopNotePh'))}"></div>`, async (form) => {
       const P = await saveStatus(p, { status: 'removed', hiddenNote: form.note.value.trim() });
-      toast(t('pm.stoppedOk', { name: tr(P.name) }));
+      toast(t('pm.stoppedOk', { name: tr(P.name) }), undefined, isArchived(p) ? undefined : undoAct(p));
       if (then) then(P);
     }, { danger: true });
     d.querySelector('[data-dlg-ok]').textContent = t('pm.stopSelling');
@@ -504,13 +812,22 @@
   /** Back in the shop: a paused product ("Show in the shop") or an archived one ("Sell again"). */
   async function showInShop(p, then) {
     const again = isArchived(p);
-    if (isDrink(p) && DW().needsCheck(p)) return void toast(t('dw.notChecked'), 'error');
+    if (isDrink(p) && DW().needsCheck(p)) {
+      // Management checks the dimensions: offered here, instead of an error telling them only Management can (#124).
+      if (!owner()) return void toast(t('dw.notChecked'), 'error');
+      if (!(await ask({ title: t('dw.showAsk'), text: t('dw.showAskText'), ok: t('dw.showAskOk') }))) return undefined;
+      if (S.view === 'edit' && S.P && S.P.id === p.id) return void jumpTo('measure');
+      await openEdit(p.id, null, { grp: 'print' });
+      if (S.view === 'edit' && S.P && S.P.id === p.id) jumpTo('measure');
+      return undefined;
+    }
     try {
       const P = await saveStatus(p, { status: 'live' });
       toast(P.visible ? t(again ? 'pm.soldAgainOk' : 'pm.shownOk', { name: tr(P.name) }) : t('pm.shownButHidden', { why: whyHidden(P) }), P.visible ? undefined : 'error');
       if (then) then(P);
     } catch (e) {
-      if (!sentForApproval(e)) toast(e.message, 'error');
+      if (sentForApproval(e)) sentNow(e);
+      else toast(e.message, 'error');
     }
   }
 
@@ -525,6 +842,14 @@
 
   /** Fields of a product's saved edit that a copy keeps (not its status, stock or photos). */
   const COPY_KEYS = ['description', 'category', 'colors', 'addColors', 'sizes', 'addSizes', 'sides', 'process', 'methods', 'embroidery'];
+
+  /**
+   * A new product's code: small English letters, numbers and dashes, 1 to 40, starting and ending with a letter or a
+   * number. Nothing typed is changed behind the person's back ("QA Tee!" is refused with pm.badCode, not saved as
+   * "qa-tee-": the code can't be changed later and is the product's shop address). QA 28 Nov (#13).
+   */
+  const CODE_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+  const codeOk = (id) => CODE_RE.test(String(id == null ? '' : id));
 
   function newDialog(from) {
     const tpls = products().filter((p) => p.builtIn && !p.kind);
@@ -550,12 +875,16 @@
       <div class="pm-grid2">
         <div class="field"><label for="pm-new-ar">${esc(t('pm.f.nameAr'))}</label><input type="text" id="pm-new-ar" name="ar" maxlength="80" dir="rtl" required></div>
         <div class="field"><label for="pm-new-en">${esc(t('pm.f.nameEn'))}</label><input type="text" id="pm-new-en" name="en" maxlength="80" dir="ltr" required></div>
-        <div class="field"><label for="pm-new-id">${esc(t('pm.code'))}</label><input type="text" id="pm-new-id" name="code" maxlength="40" dir="ltr" pattern="[a-z0-9][a-z0-9-]{0,39}" required autocapitalize="off" spellcheck="false"><span class="muted small">${esc(t('pm.codeHelp'))}</span></div>
+        <div class="field"><label for="pm-new-id">${esc(t('pm.code'))}</label><input type="text" id="pm-new-id" name="code" maxlength="40" dir="ltr" pattern="[a-z0-9]([a-z0-9\\-]{0,38}[a-z0-9])?" required autocapitalize="off" spellcheck="false"><span class="muted small">${esc(t('pm.codeHelp'))}</span></div>
       </div>`, async (form) => {
       const id = form.code.value.trim().toLowerCase();
       const tpl = (form.querySelector('input[name=tpl]:checked') || {}).value || pick;
       if (!tpl) throw new Error(t('pm.pickTemplate'));
-      if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) throw new Error(t('pm.badCode'));
+      if (!codeOk(id)) {
+        form.code.setAttribute('aria-invalid', 'true');
+        form.code.focus();
+        throw new Error(t('pm.badCode'));
+      }
       const name = { en: form.en.value.trim(), ar: form.ar.value.trim() };
       if (!name.en || !name.ar) throw new Error(t('pm.needNames'));
       const body = { id, template: tpl, name };
@@ -605,7 +934,13 @@
       fill();
     });
     ['en', 'ar', 'code'].forEach((k) => form[k].addEventListener('input', () => { touched = true; }));
-    form.code.addEventListener('input', () => { form.code.value = form.code.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'); });
+    // (Capitals as small letters as typed, and nothing else changed: a space or a "!" is refused on Create with
+    // pm.badCode, never turned into a dash.)
+    form.code.addEventListener('input', () => {
+      const v = form.code.value.toLowerCase();
+      if (v !== form.code.value) form.code.value = v;
+      form.code.removeAttribute('aria-invalid');
+    });
     if (pick) setTimeout(() => { const el = d.querySelector('.pm-tpl.is-on'); if (el) el.scrollIntoView({ block: 'nearest' }); }, 0);
   }
 
@@ -622,7 +957,8 @@
         putProduct(P);
         reloadLater();
         if (product && S.view === 'edit' && S.P && S.P.id === P.id) return refreshDrink(P);
-        return openEdit(P.id, P);
+        // (A new one opens on its measurements: checking them is the next step.)
+        return openEdit(P.id, P, { grp: 'print' });
       },
     });
   }
@@ -637,7 +973,7 @@
       onCreated: (P) => {
         putProduct(P);
         reloadLater();
-        openEdit(P.id, P);
+        openEdit(P.id, P, { grp: 'print' });
       },
     });
   }
@@ -647,18 +983,20 @@
     putProduct(P);
     initModels(P, SECTIONS.filter((s) => !S.dirty.has(s)));
     refreshEdit('measure');
+    if (S.grp !== 'print') setGroup('print', { top: false });
     const sec = document.getElementById('pm-sec-measure');
     if (sec) sec.scrollIntoView({ block: 'nearest' });
   }
   async function drinkCheck() {
     try {
-      const P = await DW().check(api, S.P);
+      const P = await DW().check(api, S.P, { ask });
       if (!P) return;
       toast(t('dw.checkedOk'));
       refreshDrink(P);
       reloadLater();
     } catch (e) {
-      if (!sentForApproval(e)) toast(e.message, 'error');
+      if (sentForApproval(e)) sentNow(e);
+      else toast(e.message, 'error');
     }
   }
 
@@ -699,7 +1037,7 @@
           <div class="pm-cred"><span>${esc(t('pm.staff.username'))}: <code dir="ltr">${esc(nw.username)}</code></span><span>${esc(t('pm.staff.password'))}: <code dir="ltr">${esc(nw.password)}</code></span></div>
           <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn btn-sm shrink" type="button" data-pm-act="copy-cred">${esc(t('pm.staff.copy'))}</button><button class="btn btn-sm shrink" type="button" data-pm-act="hide-cred">${esc(t('pm.staff.done'))}</button></div></div>` : ''}
         ${S.staff.length ? `<ul class="pm-staff-list">${S.staff.map((u) => `
-          <li><div><b>${esc(u.name)}</b> <bdi class="pm-id" dir="ltr">${esc(u.username)}</bdi><div class="muted small">${esc(t('pm.staff.role'))}${esc(SEP())}${esc(t('pm.staff.since', { date: new Date(u.createdAt).toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) }))}</div></div>
+          <li><div><b>${esc(u.name)}</b> <bdi class="pm-id" dir="ltr">${esc(u.username)}</bdi><div class="muted small">${esc(t('pm.staff.role'))}${esc(SEP())}${esc(t('pm.staff.since', { date: new Date(u.createdAt).toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }) }))}</div></div>
             <div class="pm-staff-acts"><button class="btn btn-sm" type="button" data-pm-act="staff-pw" data-id="${esc(u.id)}">${esc(t('pm.staff.changePw'))}</button><button class="btn btn-sm btn-danger" type="button" data-pm-act="staff-del" data-id="${esc(u.id)}">${esc(t('pm.staff.remove'))}</button></div></li>`).join('')}</ul>`
           : `<p class="muted small">${esc(t('pm.staff.none'))}</p>`}
         <form class="pm-staff-form" id="pm-staff-form" novalidate>
@@ -765,8 +1103,8 @@
   // =====================================================================
   // Edit page
   // =====================================================================
-  async function openEdit(id, fresh) {
-    if (!confirmLeave()) return;
+  async function openEdit(id, fresh, { grp = 'basics' } = {}) {
+    if (!(await mayLeave())) return;
     let P = fresh || products().find((p) => p.id === id);
     if (!P) {
       try { P = await api(`/api/admin/catalog/${enc(id)}`); } catch (e) { toast(e.message, 'error'); return; }
@@ -774,6 +1112,9 @@
     S.P = P;
     S.view = 'edit';
     S.dirty.clear();
+    S.sent.clear();
+    S.grp = grp;
+    if (S.skuAll !== P.id) S.skuAll = null;
     S.resets.clear();
     S.previewHex = null;
     initModels(P, SECTIONS);
@@ -793,13 +1134,35 @@
       } catch (e) { /* keep the list copy */ }
     }
   }
-  function confirmLeave() {
-    if (S.view !== 'edit' || !S.dirty.size) return true;
-    return confirm(t('pm.leaveConfirm'));
+  let leaving = null;
+  /** Leaving the product with something not saved: asked in the page (once, however it was asked for). True = go. */
+  function mayLeave() {
+    if (S.view !== 'edit' || !S.dirty.size) return Promise.resolve(true);
+    if (!leaving) {
+      leaving = ask({ title: t('pm.leave.title'), text: t('pm.leave.text'), ok: t('pm.leave.ok'), cancel: t('pm.leave.cancel'), danger: true })
+        .then((ok) => { leaving = null; return ok; });
+    }
+    return leaving;
   }
-  function backToList() {
-    if (!confirmLeave()) return false;
+  /**
+   * Another screen is about to open (admin.js waits for this): true = go. What was typed and not saved is dropped
+   * then, as the question said; the product's page stays open for coming back to.
+   */
+  async function mayLeaveScreen() {
+    if (!(await mayLeave())) return false;
+    if (S.view === 'edit' && S.P && S.dirty.size) {
+      S.dirty.clear();
+      S.sent.clear();
+      S.resets.clear();
+      initModels(S.P, SECTIONS);
+      renderEdit();
+    }
+    return true;
+  }
+  async function backToList() {
+    if (!(await mayLeave())) return false;
     S.dirty.clear();
+    S.sent.clear();
     S.P = null;
     renderList();
     load(true).then(() => S.view === 'list' && (renderRows(), renderLog())).catch(() => {});
@@ -840,28 +1203,47 @@
   }
   const inp = (name, value, attrs = '') => `<input id="${fieldId(name)}" name="${esc(name)}" value="${esc(value == null ? '' : value)}" ${attrs}>`;
 
-  function sec(name, title, help, body, { save = true } = {}) {
+  // The edit page's sections in six groups, one group on screen at a time (the chips under the header).
+  const GROUPS = [
+    { id: 'basics', secs: ['basics', 'photos'] },
+    { id: 'prices', secs: ['prices'] },
+    { id: 'options', secs: ['colors', 'sizes'] },
+    { id: 'avail', secs: ['avail'] },
+    { id: 'print', secs: ['measure', 'print', 'tech'] },
+    { id: 'more', secs: ['log', 'danger'] },
+  ];
+  const groupOf = (name) => (GROUPS.find((g) => g.secs.includes(name)) || GROUPS[0]).id;
+  /** A team member's change waits for Management: Save says where it goes («ابعت للإدارة»). */
+  const sends = () => !owner();
+  const saveWord = () => t(sends() ? 'pm.send' : 'pm.save');
+  const unsavedWord = () => t(sends() ? 'pm.unsent' : 'pm.unsaved');
+
+  // `after`: drawn under the body, outside the read-only fieldset (the codes table's «اعرض الكل» works for everyone).
+  function sec(name, title, help, body, { save = true, locked = false, after = '' } = {}) {
     const dirty = S.dirty.has(name);
+    const sent = !dirty && S.sent.has(name);
     // Without catalog.edit the page is for looking: no Save, every box and button in the section off (the
     // prices have their own permission, prices.edit).
     // (The Measurements section's only buttons are already for those allowed; its downloads are for everyone.)
     const looking = !editing() && name !== 'prices' && name !== 'measure';
     if (looking) save = false;
-    return `<section class="card pm-sec" data-sec="${name}" id="pm-sec-${name}">
+    // (While something here is not saved, or waits for Management, the bar stays at the bottom of the screen.)
+    return `<section class="card pm-sec${locked ? ' is-locked' : ''}" data-sec="${name}" data-in="${groupOf(name)}" id="pm-sec-${name}">
       <header class="pm-sec-head"><h3>${esc(title)}</h3>${help ? `<p class="muted small">${esc(help)}</p>` : ''}</header>
-      <div class="pm-sec-body">${looking ? `<fieldset class="pm-ro" disabled>${body}</fieldset>` : body}</div>
+      <div class="pm-sec-body">${looking ? `<fieldset class="pm-ro" disabled>${body}</fieldset>` : body}${after}</div>
       <p class="pm-err" role="alert" hidden></p>
-      ${save ? `<div class="pm-sec-foot"><span class="pm-dirty small" ${dirty ? '' : 'hidden'}>${esc(t('pm.unsaved'))}</span><button class="btn" type="button" data-pm-undo="${name}" ${dirty ? '' : 'hidden'}>${esc(t('pm.discard'))}</button><button class="btn btn-primary" type="button" data-pm-save="${name}" ${dirty ? '' : 'disabled'}>${esc(t('pm.save'))}</button></div>` : ''}
+      ${save ? `<div class="pm-sec-foot${dirty || sent ? ' is-on' : ''}"><span class="pm-dirty small${sent ? ' pm-waiting' : ''}" ${dirty || sent ? '' : 'hidden'}>${esc(sent ? t('ap.waitingHere') : unsavedWord())}</span>${sends() ? `<span class="pm-hint small">${esc(t('pm.sendHint'))}</span>` : ''}<button class="btn" type="button" data-pm-undo="${name}" ${dirty ? '' : 'hidden'}>${esc(t('pm.discard'))}</button><button class="btn btn-primary" type="button" data-pm-save="${name}" ${dirty ? '' : 'disabled'}>${esc(saveWord())}</button></div>` : ''}
     </section>`;
   }
 
   const SEC_RENDER = {
-    basics: (P) => sec('basics', t('pm.s.basics'), '', basicsBody(P)),
+    basics: (P) => sec('basics', t('pm.s.basics'), '', basicsBody(P), { after: skuCard(P) }),
     avail: (P) => sec('avail', t('pm.s.avail'), t('pm.s.availHelp'), availBody(P)),
     colors: (P) => sec('colors', t('pm.s.colors'), t('pm.s.colorsHelp'), colorsBody(P)),
     sizes: (P) => sec('sizes', t('pm.s.sizes'), t('pm.s.sizesHelp'), sizesBody(P)),
     // Selling prices: changed by those with prices.edit (owners, Finance); the others see them only.
-    prices: (P) => sec('prices', t('pm.s.prices'), t(can('prices.edit') ? 'pm.s.pricesHelpOwner' : 'pm.s.pricesReadOnly'), pricesBody(P), { save: can('prices.edit') }),
+    // (For them the section is locked: the values as plain text, with one line saying who sets them.)
+    prices: (P) => sec('prices', t('pm.s.prices'), can('prices.edit') ? t('pm.s.pricesHelpOwner') : '', pricesBody(P), { save: can('prices.edit'), locked: !can('prices.edit') }),
     measure: (P) => sec('measure', t('pm.s.measure'), t('dw.secHelp'), DW().sectionHtml(P, { editing: editing(), owner: owner() }), { save: false }),
     print: (P) => sec('print', t('pm.s.print'), t('pm.s.printHelp'), printBody(P)),
     tech: (P) => sec('tech', t('pm.s.tech'), '', techBody(P)),
@@ -878,12 +1260,13 @@
           <img src="${esc(picOf(P))}" alt="">
           <div class="pm-ehead-text">
             <h2>${esc(tr(P.name))}</h2>
-            <div class="muted small"><bdi dir="ltr">${esc(P.id)}</bdi> · ${esc(catName(P.category))}${from ? ` · ${esc(t('pm.addedFrom', { name: tr(from.name) }))}` : ''}</div>
-            <div class="pm-pills">${statusPill(P)}${stockPill(P)}${P.builtIn ? '' : pill('pm-pill-added', t('pm.added'))}${dwPill(P)}</div>
+            <div class="muted small">${esc(catName(P.category))}${from ? `${esc(SEP())}${esc(t('pm.addedFrom', { name: tr(from.name) }))}` : ''}</div>
+            <div class="pm-pills">${statusPill(P)}${stockPill(P)}${P.builtIn ? '' : pill('pm-pill-added', t('pm.added'))}${dwPill(P)}${needPills(P)}</div>
             ${P.updatedAt ? `<div class="muted small">${esc(lastChange(P))}</div>` : ''}
           </div>
           <div class="pm-ehead-btns">
             ${P.visible && !P.kind ? `<a class="btn btn-sm" href="/product?id=${enc(P.id)}" target="_blank" rel="noopener">${esc(t('pm.viewShop'))}</a>` : ''}
+            ${P.workshopPack && can('files') ? `<button class="btn btn-sm" type="button" data-download="/api/admin/lanterns/${enc(P.id)}/workshop-pack.zip" title="${esc(t('pm.workshopPackHint'))}">⬇ ${esc(t('pm.workshopPack'))}</button>` : ''}
             ${P.kind || P.drinkware || !editing() ? '' : `<button class="btn btn-sm" type="button" data-pm-act="copy" data-id="${esc(P.id)}">${esc(t('pm.copy'))}</button>`}
           </div>
         </div>
@@ -892,7 +1275,52 @@
   /** The sections on the edit page (stop selling / undo all only for those who change products). */
   // A drinkware product: its Measurements instead of the print-area editor (its print area comes from them).
   const shownSections = () => SECTIONS.filter((s) => (s !== 'danger' || editing()) && (s === 'measure' ? isDrink(S.P) : s !== 'print' || !isDrink(S.P)));
-  const jumpHtml = () => `<nav class="card pm-jump" aria-label="${esc(t('pm.sections'))}">${shownSections().map((s) => `<a href="#pm-sec-${s}" data-pm-jump="${s}">${esc(t('pm.s.' + s))}</a>`).join('')}</nav>`;
+  /** The groups as chips: a dot on one holding something not saved (amber) or waiting for Management (blue). */
+  function groupsHtml() {
+    const shown = new Set([...shownSections(), 'log']);
+    return GROUPS.filter((g) => g.secs.some((x) => shown.has(x))).map((g) => {
+      const dirty = g.secs.some((x) => S.dirty.has(x));
+      const wait = !dirty && g.secs.some((x) => S.sent.has(x));
+      const mark = dirty ? unsavedWord() : wait ? t('ap.waitingHere') : '';
+      const on = S.grp === g.id;
+      // (Without "stop selling" the last group holds the history only.)
+      const name = t(g.id === 'more' && !shown.has('danger') ? 'pm.g.log' : 'pm.g.' + g.id);
+      return `<button type="button" class="na-chip${on ? ' on' : ''}" data-pm-grp="${g.id}" aria-pressed="${on}">${g.id === 'prices' && !can('prices.edit') ? ICON.lock : ''}<span>${esc(name)}</span>${mark ? `<i class="pm-dot${wait ? ' is-wait' : ''}" title="${esc(mark)}"></i><span class="pm-vs-sr">${esc(mark)}</span>` : ''}</button>`;
+    }).join('');
+  }
+  const updateGroups = () => setHtml(document.getElementById('pm-groups'), groupsHtml());
+  /** Put another group on screen; `top`: bring its start up under the chips when the page was scrolled past it. */
+  function setGroup(id, { top = true } = {}) {
+    const edit = root.querySelector('.pm-edit');
+    if (!edit || !GROUPS.some((g) => g.id === id)) return;
+    S.grp = id;
+    edit.dataset.grp = id;
+    updateGroups();
+    const nav = document.getElementById('pm-groups');
+    const head = document.getElementById('pm-ehead');
+    if (!nav || !head) return;
+    // (On a phone the chips slide: the one picked comes fully into view.)
+    const on = nav.querySelector('.na-chip.on');
+    if (on && nav.scrollWidth > nav.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!top) return;
+    const y = window.scrollY + head.getBoundingClientRect().bottom + 12 - (parseFloat(getComputedStyle(nav).top) || 0);
+    if (window.scrollY > y) window.scrollTo(0, Math.max(0, y));
+  }
+  /** A link to a section (the banner's, "prices" under the sizes): its group opens, then the section comes into view. */
+  function jumpTo(name) {
+    const g = GROUPS.find((x) => x.secs.includes(name));
+    if (!g) return;
+    if (S.grp !== g.id) setGroup(g.id, { top: false });
+    const el = document.getElementById('pm-sec-' + name);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  /** How tall the phone's bottom bar is (0 on a computer): a Save bar kept in view sits just above it. */
+  function setUnder() {
+    if (!root) return;
+    const u = document.getElementById('na-bottom');
+    // (On the page itself: the messages' own box, outside this screen, goes above that bar too.)
+    document.documentElement.style.setProperty('--pm-under', `${(u && u.offsetHeight) || 0}px`);
+  }
   function bannerHtml(P) {
     if (P.visible) return '';
     const neu = isNew(P);
@@ -911,14 +1339,21 @@
 
   function renderEdit() {
     const P = S.P;
+    const shown = shownSections();
+    if (!GROUPS.some((g) => g.id === S.grp && g.secs.some((x) => x === 'log' || shown.includes(x)))) S.grp = 'basics';
+    const logSec = `<section class="card pm-sec" data-in="more" id="pm-sec-log"><header class="pm-sec-head"><h3>${esc(t('pm.log.forProduct'))}</h3></header><div id="pm-plog">${logHtml(P.id)}</div></section>`;
+    // (Drawn group by group: photos right under the name, colours beside sizes, the history before "stop selling".)
     root.innerHTML = `
-      <div class="pm-edit">
+      <div class="pm-edit" data-grp="${S.grp}">
         ${headHtml(P)}
-        ${jumpHtml()}
+        <nav class="pm-groups" id="pm-groups" aria-label="${esc(t('pm.sections'))}"></nav>
+        <div id="pm-edit-note"></div>
         <div id="pm-banner-slot">${bannerHtml(P)}</div>
-        ${shownSections().map((s) => SEC_RENDER[s](P)).join('')}
-        <section class="card pm-sec" id="pm-sec-log"><header class="pm-sec-head"><h3>${esc(t('pm.log.forProduct'))}</h3></header><div id="pm-plog">${logHtml(P.id)}</div></section>
+        ${GROUPS.flatMap((g) => g.secs).map((x) => (x === 'log' ? logSec : shown.includes(x) ? SEC_RENDER[x](P) : '')).join('')}
       </div>`;
+    updateGroups();
+    setHtml(document.getElementById('pm-edit-note'), editNoteHtml(P));
+    setUnder();
     drawAllSides();
     syncVariant();
   }
@@ -929,11 +1364,14 @@
     if (!head) return renderEdit();
     head.outerHTML = headHtml(P);
     document.getElementById('pm-banner-slot').innerHTML = bannerHtml(P);
-    const redo = SECTIONS.filter((s) => s === saved || !S.dirty.has(s));
+    // (A section whose change waits for Management keeps what was typed, like one not saved yet.)
+    const redo = SECTIONS.filter((s) => s === saved || (!S.dirty.has(s) && !S.sent.has(s)));
     initModels(P, redo);
     for (const s of redo) rerender(s);
     const l = document.getElementById('pm-plog');
     if (l) l.innerHTML = logHtml(P.id);
+    setHtml(document.getElementById('pm-edit-note'), editNoteHtml(P));
+    updateGroups();
   }
   /** The status changed (pause, stop selling, back in the shop): redraw what shows it, nothing else. */
   function refreshStatus(P) {
@@ -958,14 +1396,18 @@
   }
   function setDirty(name, on = true) {
     if (on) S.dirty.add(name); else S.dirty.delete(name);
+    S.sent.delete(name);
+    updateGroups();
     const el = document.getElementById('pm-sec-' + name);
     if (!el) return;
     const d = el.querySelector('.pm-dirty');
     if (d) {
       d.hidden = !on;
-      d.textContent = t('pm.unsaved');
+      d.textContent = unsavedWord();
       d.classList.remove('pm-waiting');
     }
+    const foot = el.querySelector('.pm-sec-foot');
+    if (foot) foot.classList.toggle('is-on', on);
     const u = el.querySelector('[data-pm-undo]');
     if (u) u.hidden = !on;
     const b = el.querySelector('[data-pm-save]');
@@ -1102,6 +1544,30 @@
       ${fld('desc.ar', t('pm.f.descAr'), `<textarea id="${fieldId('desc.ar')}" name="desc.ar" maxlength="1500" rows="3" dir="rtl" ${rd ? 'disabled' : ''}>${esc((P.description || {}).ar || '')}</textarea>`, rd ? `<span class="pm-chg">${esc(t('pm.willReset'))}</span>` : mark(e.description !== undefined, 'description'))}
       ${fld('desc.en', t('pm.f.descEn'), `<textarea id="${fieldId('desc.en')}" name="desc.en" maxlength="1500" rows="3" dir="ltr" ${rd ? 'disabled' : ''}>${esc((P.description || {}).en || '')}</textarea>`)}
       ${fld('category', t('pm.category'), `<select id="${fieldId('category')}" name="category" ${rc ? 'disabled' : ''}>${S.data.categories.map((c) => `<option value="${esc(c.id)}" ${P.category === c.id ? 'selected' : ''}>${esc(tr(c.name))}</option>`).join('')}</select>`, rc ? `<span class="pm-chg">${esc(t('pm.willReset'))}</span>` : mark(e.category !== undefined, 'category'))}
+    </div>
+    <p class="pm-code">${esc(t('pm.codeLine'))} <bdi dir="ltr">${esc(P.id)}</bdi><span>${esc(t('pm.codeNote'))}</span></p>`;
+  }
+  /**
+   * «أكواد المنتج (SKU)» (#136, the approved mock-up): the product's number and the rule, and the code of every colour ×
+   * size in the product's order; past 16 rows the rest wait behind «اعرض الكل (٤٢)».
+   */
+  function skuCard(P) {
+    if (!P || !P.sku) return '';
+    const colors = (P.colors || []).length ? P.colors : [null];
+    const sizes = (P.sizes || []).length ? P.sizes : [null];
+    const rows = colors.flatMap((c) => sizes.map((z) => [c, z]));
+    // (One line for every product, as approved: Management kept it over a line per kind of product, 1 Dec.)
+    const rule = t('pm.sku.ruleBoth');
+    const all = S.skuAll === P.id || rows.length <= SKU_SHOWN;
+    const tr1 = ([c, z], i) => `<tr data-pm-sku-row${!all && i >= SKU_SHOWN ? ' hidden' : ''}><td>${skuChip(skuCode(P, c, z))}</td><td>${c ? esc(tr(c.name)) : '—'}</td><td>${z ? `<bdi>${esc(tr(z.label))}</bdi>` : '—'}</td></tr>`;
+    return `<div class="pm-sku" id="pm-sku">
+      <h4>${esc(t('pm.sku.title'))}</h4>
+      <p class="muted small">${esc(t('pm.sku.lead'))} ${skuChip(String(P.sku.n))}${esc(rule)}${esc(t('pm.sku.where'))}</p>
+      <div class="pm-sku-wrap"><table class="pm-sku-tbl">
+        <thead><tr><th scope="col">${esc(t('pm.sku.code'))}</th><th scope="col">${esc(t('pm.f.colour'))}</th><th scope="col">${esc(t('pm.sku.size'))}</th></tr></thead>
+        <tbody>${rows.map(tr1).join('')}</tbody>
+      </table></div>
+      ${all ? '' : `<button type="button" class="btn btn-sm pm-sku-all" data-pm-act="sku-all" aria-controls="pm-sku">${esc(t('pm.sku.all', { n: POD.num(rows.length) }))}</button>`}
     </div>`;
   }
   /**
@@ -1208,7 +1674,9 @@
     const cell = (c, z) => {
       const v = vs[`${c.id}|${z.id}`];
       const label = t('pm.vs.cell', { colour: tr(c.name), size: tr(z.label) });
-      return `<input class="pm-vs-in" name="${esc(vsName(c.id, z.id))}" value="${typeof v === 'number' ? v : ''}" ${numAttrs({ min: 0, whole: true })} aria-label="${esc(label)}" title="${esc(label)}" data-c="${esc(c.id)}" data-z="${esc(z.id)}">`;
+      // (Each box with its product code under it, as the codes card says: #140.)
+      const code = skuCode(P, c, z);
+      return `<span class="pm-vs-cellw"><input class="pm-vs-in" name="${esc(vsName(c.id, z.id))}" value="${typeof v === 'number' ? v : ''}" ${numAttrs({ min: 0, whole: true })} aria-label="${esc(label)}" title="${esc(label)}" data-c="${esc(c.id)}" data-z="${esc(z.id)}">${code ? `<bdi class="pm-vs-sku" dir="ltr" data-pm-vs-sku>${esc(code)}</bdi>` : ''}</span>`;
     };
     const sw = (c) => `<span class="pm-sw pm-sw-sm" style="background:${esc(c.hex)}" aria-hidden="true"></span>`;
     const tools = `
@@ -1426,24 +1894,27 @@
   // ---------- e) Prices ----------
   function pricesBody(P) {
     const multi = P.sides.length > 1;
+    const locked = !can('prices.edit');
     const html = `
-      ${P.pricesChanged ? `<p class="pm-chg-line">${mark(true, 'prices')}<span class="muted small"> ${esc(t('pm.pricesChanged'))}</span></p>` : ''}
+      ${locked ? `<p class="na-note pm-ico-note pm-lock-note">${ICON.lock}<span>${esc(t('pm.s.pricesReadOnly'))}</span></p>` : ''}
+      ${P.pricesChanged && !locked ? `<p class="pm-chg-line">${mark(true, 'prices')}<span class="muted small"> ${esc(t('pm.pricesChanged'))}</span></p>` : ''}
       <div class="pm-grid3">
         ${fld('basePrice', t('pm.basePrice'), inp('basePrice', P.basePrice, `${numAttrs({ min: 1 })} placeholder="${esc(t('pm.asBuilt'))}"`))}
-        ${multi ? fld('extraSidePrice', t('pm.extraSide'), inp('extraSidePrice', P.extraSidePrice == null ? '' : P.extraSidePrice, `${numAttrs({ min: 0 })} placeholder="${esc(t('pm.shopDefault'))}"`), `<span class="muted small">${esc(t('pm.extraSideHelp'))}</span>`) : ''}
+        ${multi ? fld('extraSidePrice', t('pm.extraSide'), inp('extraSidePrice', P.extraSidePrice == null ? (locked ? t('pm.shopDefault') : '') : P.extraSidePrice, `${numAttrs({ min: 0 })} placeholder="${esc(t('pm.shopDefault'))}"`), locked ? '' : `<span class="muted small">${esc(t('pm.extraSideHelp'))}</span>`) : ''}
       </div>
       <div class="pm-price-table" role="table">
         <div class="pm-pt-row pm-pt-head" role="row"><span role="columnheader">${esc(t('pm.size'))}</span><span role="columnheader">${esc(t('pm.f.addon'))}</span><span role="columnheader">${esc(t('pm.finalPrice'))}</span></div>
         ${P.sizes.map((z) => `
         <div class="pm-pt-row ${z.off ? 'is-off' : ''}" role="row">
-          <span role="cell"><b>${esc(tr(z.label))}</b> <bdi class="pm-id" dir="ltr">${esc(z.id)}</bdi></span>
+          <span role="cell"><b>${esc(tr(z.label))}</b></span>
           <span role="cell"><input ${numAttrs({ neg: true })} id="${fieldId('ps.' + z.id)}" name="ps.${esc(z.id)}" value="${esc(z.surcharge || 0)}" placeholder="${esc(t('pm.asBuilt'))}" aria-label="${esc(t('pm.f.addon'))} ${esc(tr(z.label))}"></span>
           <span role="cell" class="pm-final" data-final="${esc(z.id)}">${esc(POD.money((Number(P.basePrice) || 0) + (Number(z.surcharge) || 0)))}</span>
         </div>`).join('')}
       </div>
-      <p class="muted small">${esc(t('pm.pricesEmpty'))}</p>
+      ${locked ? '' : `<p class="muted small">${esc(t('pm.pricesEmpty'))}</p>`}
       <div data-pack-warn aria-live="polite">${packWarnHtml(POD_PACKS.cheaperBiggerPacks(P.sizes, Object.fromEntries(P.sizes.map((z) => [z.id, r2(P.basePrice + (Number(z.surcharge) || 0))]))))}</div>`;
-    return can('prices.edit') ? html : html.replace(/<input /g, '<input disabled ');
+    // (Locked: the boxes are for reading, so they are no longer number boxes that check what is typed.)
+    return locked ? html.replace(/<input /g, '<input disabled ').replace(/ data-num/g, '') : html;
   }
   function updateFinals() {
     const raw = val('basePrice');
@@ -1838,6 +2309,14 @@
         </li>`;
       }).join('')}</ol>` : `<p class="muted small">${esc(t('pm.noPhotos'))}</p>`}`;
   }
+  /**
+   * What to say when the server refuses a photo: a file that isn't really a picture (a text file renamed .jpg, a broken
+   * or half-downloaded photo: the server's badPhoto) in plain words, anything else as the server said it. QA 28 Nov (#14).
+   */
+  function photoFailText(name, e) {
+    const why = e && e.code === 'badPhoto' ? t('pm.photoUnreadable') : (e && e.message) || '';
+    return name ? `${name}: ${why}` : why;
+  }
   async function uploadPhotos(files) {
     const P = S.P;
     const max = (S.data && S.data.maxPhotos) || 12;
@@ -1852,6 +2331,7 @@
     const go = ok.slice(0, Math.max(0, room));
     secError('photos', '');
     let saved = 0;
+    let failed = '';
     for (let i = 0; i < go.length; i += 1) {
       if (msgEl()) msgEl().textContent = t('pm.uploading', { i: POD.num(i + 1), n: POD.num(go.length) });
       try {
@@ -1861,8 +2341,8 @@
         saved += 1;
       } catch (e) {
         // (Each photo sent for an owner's approval: the next one goes too.)
-        if (sentForApproval(e)) continue;
-        secError('photos', `${go[i].name}: ${e.message}`);
+        if (sentForApproval(e)) { sentNow(e); continue; }
+        failed = photoFailText(go[i].name, e);
         break;
       }
     }
@@ -1870,6 +2350,11 @@
       refreshEdit('photos');
       // ("Saved" only for photos really added: ones sent for approval were said so already.)
       if (saved) toast(t('pm.photosDone'));
+    }
+    // (After the section is drawn again, or the redraw would wipe it: a refused file used to leave the page silent.)
+    if (failed) {
+      toast(failed, 'error');
+      if (S.view === 'edit') secError('photos', failed);
     }
     reloadLater();
   }
@@ -1879,7 +2364,7 @@
     const i = ids.indexOf(id);
     try {
       if (act === 'del') {
-        if (!confirm(t('pm.photoDelConfirm'))) return;
+        if (!(await ask({ title: t('pm.photoDel.title'), text: t('pm.photoDel.text'), ok: t('pm.photoDel.ok'), danger: true, sends: true }))) return;
         S.P = await api(`/api/admin/catalog/${enc(P.id)}/photos/${enc(id)}`, { method: 'DELETE' });
       } else if (act === 'main') {
         S.P = await send('PUT', `/api/admin/catalog/${enc(P.id)}/photos`, { main: id });
@@ -1893,7 +2378,8 @@
       refreshEdit('photos');
       reloadLater();
     } catch (e) {
-      if (!sentForApproval(e)) secError('photos', e.message);
+      if (sentForApproval(e)) sentNow(e);
+      else secError('photos', e.message);
     }
   }
   async function photoMove(id, beforeId) {
@@ -1980,6 +2466,12 @@
       bad.el.focus({ preventScroll: true });
       return;
     }
+    // Prices: a bigger pack below a smaller one (a slip: -100 typed in the 1000 cards' box) is asked about once
+    // more on Save (QA #32); saving it anyway stays possible.
+    if (name === 'prices') {
+      const warns = root.querySelector('[data-pack-warn] .pack-warn');
+      if (warns && !(await ask({ title: t('pm.packWarn.ask'), html: `<div class="pack-warn">${warns.innerHTML}</div>`, ok: t('pm.packWarn.save'), cancel: t('pm.packWarn.back') }))) return;
+    }
     let rebased = false;
     // (Stock per colour and size: only the boxes changed here go, on top of the counts saved now, so a colleague's
     // count or the pieces sold since the page opened aren't put back. QA 25 Nov.)
@@ -2041,13 +2533,15 @@
       toast(t('pm.saved'));
       reloadLater();
     } catch (e) {
-      if (btn) { btn.disabled = false; btn.textContent = t('pm.save'); }
+      if (btn) { btn.disabled = false; btn.textContent = saveWord(); }
       // Sent for an owner's approval: the section keeps what was typed (it isn't live yet), but it's no longer
       // "unsaved" (Save again would only send the same request twice); a new change makes it so again.
       if (sentForApproval(e)) {
         setDirty(name, false);
         if (btn) btn.disabled = true;
-        // (Said on the section: waiting for an owner. A new change makes it "not saved yet" again.)
+        // (Said on the section, kept in view, and on its group's chip: waiting for an owner. A new change makes it
+        // "not sent yet" again.)
+        markSent(name, e);
         const d = document.querySelector(`#pm-sec-${name} .pm-dirty`);
         if (d) {
           d.textContent = t('ap.waitingHere');
@@ -2058,6 +2552,14 @@
       }
       secError(name, e.message);
     }
+  }
+  /** A section's change went for approval: its bar stays in view, its group's chip gets the blue dot, the lines follow. */
+  function markSent(name, e) {
+    S.sent.add(name);
+    const foot = document.querySelector(`#pm-sec-${name} .pm-sec-foot`);
+    if (foot) foot.classList.add('is-on');
+    updateGroups();
+    sentNow(e);
   }
   function undo(name) {
     setDirty(name, false);
@@ -2140,19 +2642,27 @@
   // Events
   // =====================================================================
   function onClick(e) {
-    const a = e.target.closest('[data-pm-act], [data-pm-save], [data-pm-undo], [data-pm-reset], [data-pm-filter], [data-ph], [data-pm-jump]');
-    if (!a || !root.contains(a)) return;
-    if (a.dataset.pmJump) {
+    const dots = e.target.closest('[data-pm-menu]');
+    if (dots && root.contains(dots)) return toggleMenu(dots);
+    // A link to a section opens its group first (the section may be off screen with another group showing).
+    const link = e.target.closest('a[href^="#pm-sec-"], [data-pm-jump]');
+    if (link && root.contains(link)) {
       e.preventDefault();
-      const el = document.getElementById('pm-sec-' + a.dataset.pmJump);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
+      return jumpTo(link.dataset.pmJump || link.getAttribute('href').slice('#pm-sec-'.length));
     }
-    if (a.dataset.pmFilter) {
-      S.filter = a.dataset.pmFilter;
+    const a = e.target.closest('[data-pm-act], [data-pm-save], [data-pm-undo], [data-pm-reset], [data-pm-cat], [data-pm-need], [data-pm-grp], [data-ph]');
+    if (!a || !root.contains(a)) return;
+    if (a.dataset.pmCat !== undefined) {
+      S.cat = a.dataset.pmCat;
       renderRows();
       return;
     }
+    if (a.dataset.pmNeed) {
+      S.need = S.need === a.dataset.pmNeed ? '' : a.dataset.pmNeed;
+      renderRows();
+      return;
+    }
+    if (a.dataset.pmGrp) return setGroup(a.dataset.pmGrp);
     if (a.dataset.pmSave) return save(a.dataset.pmSave);
     if (a.dataset.pmUndo) return undo(a.dataset.pmUndo);
     if (a.dataset.pmReset) return reset(a.dataset.pmReset);
@@ -2163,15 +2673,29 @@
     const act = a.dataset.pmAct;
     const id = a.dataset.id;
     const p = id ? products().find((x) => x.id === id) || (S.P && S.P.id === id ? S.P : null) : S.P;
-    const afterQuick = (P) => {
-      if (S.view === 'list') renderRows();
-      else if (S.P && S.P.id === P.id) refreshStatus(P);
-    };
+    const afterQuick = afterStatus;
     switch (act) {
       case 'new': return newDialog(null);
       case 'copy': return newDialog(p);
       case 'edit': return openEdit(id);
-      case 'back': return backToList() && history.state && history.state.pm ? history.back() : undefined;
+      case 'back': return backToList().then((ok) => (ok && history.state && history.state.pm ? history.back() : undefined));
+      case 'approvals': return goTab('approvals');
+      case 'more': {
+        // (the next 50; the keyboard moves to the first of them)
+        const had = root.querySelectorAll('#pm-rows .pm-row').length;
+        S.limit += PAGE;
+        renderRows();
+        const next = root.querySelectorAll('#pm-rows .pm-row')[had];
+        const b = next && next.querySelector('.pm-row-acts .btn, .pm-thumb:not([disabled])');
+        if (b) b.focus({ preventScroll: true });
+        return undefined;
+      }
+      case 'clear': {
+        Object.assign(S, { q: '', cat: '', filter: 'all', need: '' });
+        const q = document.getElementById('pm-q');
+        if (q) { q.value = ''; q.focus({ preventScroll: true }); }
+        return renderRows();
+      }
       case 'pause': return pauseDialog(p, afterQuick);
       case 'stop': return stopDialog(p, afterQuick);
       case 'show':
@@ -2200,8 +2724,11 @@
       case 'staff-pw': return staffPwDialog(S.staff.find((u) => u.id === id));
       case 'staff-del': {
         const u = S.staff.find((x) => x.id === id);
-        if (!u || !confirm(t('pm.staff.delConfirm', { name: u.name }))) return undefined;
-        return api(`/api/admin/staff/${enc(id)}`, { method: 'DELETE' }).then(() => { toast(t('pm.staff.removed', { name: u.name })); return loadStaff(); }, (ex) => toast(ex.message, 'error'));
+        if (!u) return undefined;
+        return ask({ title: t('pm.staff.delConfirm', { name: u.name }), ok: t('pm.staff.remove'), danger: true }).then((ok) => {
+          if (!ok) return undefined;
+          return api(`/api/admin/staff/${enc(id)}`, { method: 'DELETE' }).then(() => { toast(t('pm.staff.removed', { name: u.name })); return loadStaff(); }, (ex) => toast(ex.message, 'error'));
+        });
       }
       case 'preview-hex':
         S.previewHex = a.dataset.hex;
@@ -2235,6 +2762,17 @@
         setDirty('avail');
         return syncVariant();
       case 'undo-all': return undoAll();
+      case 'sku-all': {
+        // (Opened in place: the basics typed and not saved stay as they are.)
+        S.skuAll = S.P && S.P.id;
+        const box = document.getElementById('pm-sku');
+        if (!box) return undefined;
+        box.querySelectorAll('[data-pm-sku-row][hidden]').forEach((r) => { r.hidden = false; });
+        const first = box.querySelectorAll('[data-pm-sku-row]')[SKU_SHOWN];
+        a.remove();
+        if (first) { const f = first.querySelector('.na-sku'); if (f) { f.tabIndex = -1; f.focus({ preventScroll: true }); } }
+        return undefined;
+      }
       default: return undefined;
     }
   }
@@ -2282,7 +2820,7 @@
     return undefined;
   }
   async function undoAll() {
-    if (!confirm(t('pm.undoAllConfirm', { name: tr(S.P.name) }))) return;
+    if (!(await ask({ title: t('pm.undoAllAsk.title', { name: tr(S.P.name) }), text: t('pm.undoAllAsk.text'), ok: t('pm.undoAll'), danger: true, sends: true }))) return;
     try {
       S.P = await api(`/api/admin/catalog/${enc(S.P.id)}`, { method: 'DELETE' });
       putProduct(S.P);
@@ -2293,7 +2831,8 @@
       toast(t('pm.undoAllDone'));
       reloadLater();
     } catch (e) {
-      if (!sentForApproval(e)) secError('danger', e.message);
+      if (sentForApproval(e)) sentNow(e);
+      else secError('danger', e.message);
     }
   }
   function onInput(e) {
@@ -2341,7 +2880,7 @@
   function onChange(e) {
     const el = e.target;
     if (!root.contains(el)) return;
-    if (el.id === 'pm-cat') { S.cat = el.value; renderRows(); return; }
+    if (el.id === 'pm-state') { S.filter = el.value; renderRows(); return; }
     // The search box was handled as it was typed. Redrawing the list again when it loses focus
     // (on the press of a row's button) would swallow that click.
     if (el.id === 'pm-q') return;
@@ -2415,14 +2954,40 @@
     // Dropping a file outside the drop zone should not open it in the tab.
     document.addEventListener('dragover', (e) => { if (S.view === 'edit' && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
     document.addEventListener('drop', (e) => { if (S.view === 'edit' && !(e.target.closest && e.target.closest('[data-pm-drop]'))) e.preventDefault(); });
+    // A row's "⋯" list closes on a click anywhere else, and on Esc (the keyboard goes back to its button).
+    document.addEventListener('click', (e) => { if (!(e.target.closest && e.target.closest('[data-pm-menu]'))) closeMenus(); });
+    document.addEventListener('keydown', (e) => {
+      const m = e.key === 'Escape' && root.querySelector('.pm-menu:not([hidden])');
+      if (!m) return;
+      const b = m.closest('.pm-row').querySelector('.pm-dots');
+      closeMenus();
+      if (b) b.focus();
+    });
+    window.addEventListener('resize', setUnder);
+    // The browser's Back on a product's page: back to the list. With something not saved the page stays on the
+    // product while the question is asked (in the page), and goes back only on "leave without saving".
     window.addEventListener('popstate', () => {
-      if (S.view === 'edit' && !(history.state && history.state.pm)) {
-        if (!backToList()) { try { history.pushState({ pm: S.P.id }, '', '#product=' + enc(S.P.id)); } catch (e) { /* fine */ } }
-      }
+      if (S.view !== 'edit' || !S.P || (history.state && history.state.pm)) return;
+      if (!S.dirty.size) return void backToList();
+      try { history.pushState({ pm: S.P.id }, '', '#product=' + enc(S.P.id)); } catch (e) { /* fine */ }
+      mayLeave().then((ok) => {
+        if (!ok) return;
+        S.dirty.clear();
+        history.back();
+      });
     });
     window.addEventListener('beforeunload', (e) => {
       if (S.view === 'edit' && S.dirty.size) { e.preventDefault(); e.returnValue = ''; }
     });
+  }
+
+  /**
+   * Today's «الأرقام» for Catalogue (1 Dec): the list or product a number or a name opens, handed over just before
+   * admin.js opens this screen; show() uses it once. { filter: 'live' | 'paused' | …, need: 'photo' | …, id: product }.
+   */
+  let picked = null;
+  function preset(p) {
+    picked = p && typeof p === 'object' ? { filter: String(p.filter || ''), need: String(p.need || ''), id: String(p.id || ''), at: Date.now() } : null;
   }
 
   /** The tab opened (or the 15 s refresh): load once, then leave the screen alone while it's in use. */
@@ -2433,14 +2998,28 @@
       if (S.view !== 'list' || !S.data || Date.now() - S.loadedAt < 60000) return;
       const ae = document.activeElement;
       if (ae && root.contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) return;
+      // (Nor while a row's "more" list is open: it would close under the finger.)
+      if (root.querySelector('.pm-menu:not([hidden])')) return;
       await load(true);
       renderRows();
       renderLog();
       return;
     }
-    if (S.view === 'edit' && S.P) return;
+    // (Asked for from Today's «الأرقام» just now: a list or a product; a product's page with unsaved changes stays.)
+    const want = picked && Date.now() - picked.at < 10000 && !(S.view === 'edit' && S.dirty.size) ? picked : null;
+    picked = null;
+    if (S.view === 'edit' && S.P && !want) return;
     if (!S.data) renderList();
     await load(Boolean(S.data) && Date.now() - S.loadedAt > 60000);
+    if (want) {
+      if (want.id && products().some((p) => p.id === want.id && canEdit(p))) return openEdit(want.id);
+      Object.assign(S, { q: '', cat: '', filter: FILTERS[want.filter] ? want.filter : 'all', need: NEEDS.includes(want.need) ? want.need : '', P: null });
+      S.dirty.clear();
+      S.sent.clear();
+      if (/#product=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+      renderList();
+      return undefined;
+    }
     const m = /#product=([a-z0-9-]+)/.exec(location.hash);
     if (m && products().some((p) => p.id === m[1] && canEdit(p))) {
       history.replaceState(null, '', location.pathname + location.search);
@@ -2486,8 +3065,11 @@
     S.staffOpen = false;
     S.newStaff = null;
     S.dirty.clear();
+    S.sent.clear();
+    S.waiting = [];
+    Object.assign(S, { q: '', cat: '', filter: 'all', need: '', limit: PAGE, listKey: '', grp: 'basics' });
     if (root) root.innerHTML = '';
   }
 
-  window.AdminProducts = { init, show, onLang, reset: reset_, busy: () => S.view === 'edit' && S.dirty.size > 0, packWarnHtml };
+  window.AdminProducts = { init, show, onLang, preset, reset: reset_, busy: () => S.view === 'edit' && S.dirty.size > 0, mayLeave: mayLeaveScreen, packWarnHtml };
 })();

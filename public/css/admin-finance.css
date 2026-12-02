@@ -1,0 +1,473 @@
+/*
+ * The finance panel, phase 1 (owner's plan, 29 Nov 2026): «الموردين والمطابع», «الخزنة والبنوك» and (part 3)
+ * «الخامات والمخزون», drawn by public/js/admin-finance.js as in the approved mock-ups. The shared parts come from admin-shell.css (.na-toolbar,
+ * .na-chips, .na-list / .na-row, .na-tag, .na-num, .na-card, .na-form, .na-savebar, .na-note); only what is new is
+ * here, every rule under .fin (the screens), .fin-dlg (their dialogs) or the dashboard's own ids.
+ */
+.fin { padding-bottom: 24px; }
+.fin .btn:has(> svg), .fin-dlg .btn:has(> svg) { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fin .btn > svg, .fin-dlg .btn > svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.fin-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.fin-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; }
+.fin-tiles { margin-bottom: 14px; }
+.fin-tiles .fin-late { display: block; margin-top: 2px; color: #b42318; font-size: 12.5px; font-weight: 600; }
+/* the cash book: all places together, above their cards */
+.fin-cash-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; font-size: 15px; color: var(--ink-2); }
+.fin-cash-total b { font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.fin-cash-total.bad b { color: #b42318; }
+/* a row Management opens to take it back (a cash book movement, a waste, a count): a whole-row button */
+.fin-move.fin-tap { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background-color: transparent; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.fin-move.fin-tap:first-child { border-top: 0; }
+.fin-move.fin-tap:hover { background-color: #eceff4; }
+.fin-move.fin-tap:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
+.fin-move-main { display: block; min-width: 0; }
+/* a cancelled bill's lot in a material's movements: counted for nothing */
+.fin-amt.fin-void-amt { color: var(--ink-3); }
+.fin-waste-hint { margin: -4px 0 10px; }
+.fin .na-num.bad b { color: #b42318; } .fin .na-num.warn b { color: #8a5a00; }
+.fin-limit { margin: 14px 0 0; color: var(--ink-2); font-size: 13.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.fin-limit .link-btn { min-height: 44px; font-size: 13.5px; }
+/* the limit's sentence behind a small «ⓘ حدود الموافقة» (#75) */
+.fin-limit-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--ink-2); cursor: pointer; }
+.fin-limit-btn:hover { color: var(--ink); text-decoration: underline; }
+.fin-limit-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fin-limit-btn[aria-expanded="true"] { color: var(--ink); }
+.fin-limit-i { font-size: 16px; line-height: 1; }
+.fin-limit-text { flex-basis: 100%; margin: 0; line-height: 1.6; }
+.fin-limit-text[hidden] { display: none; }
+.fin-start { margin: -4px 0 12px; }
+/* money waiting for Management's approval (#75): greyed rows, not buttons, counted in no balance or total */
+.fin-pends { margin: 0 0 14px; border-style: dashed; }
+.fin-pend { grid-template-columns: auto minmax(0, 1fr) auto; background: #f6f7f9; color: var(--ink-2); }
+.fin-pend .fin-move-main > b { color: var(--ink-2); font-weight: 600; }
+.fin-pend .fin-pend-tag { white-space: normal; background: #e4e7ec; color: #3d4452; }
+.fin-dir.wait { background: #e4e7ec; color: var(--ink-3); }
+.fin-pend .fin-amt.fin-pend-amt { color: var(--ink-3); font-weight: 700; }
+
+/* ---- the list ---- */
+.fin-toolbar .fin-tb-acts { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.fin-toolbar .fin-tb-acts .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.fin-toolbar .fin-tb-acts .na-main { margin-inline-start: 0; }
+.fin-toolbar .fin-tb-acts svg { width: 18px; height: 18px; }
+.fin-party { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.fin-who { min-width: 0; }
+.fin-name { border: 0; padding: 0; background: none; font: inherit; font-size: 15.5px; font-weight: 700; color: inherit; cursor: pointer; text-align: start; min-height: 32px; }
+.fin-name:hover { text-decoration: underline; }
+.fin-name:focus-visible, .fin-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.fin-ico { width: 40px; height: 40px; border-radius: 10px; background: #f1f3f6; display: grid; place-items: center; color: var(--ink-2); flex: 0 0 auto; }
+.fin-ico.house { background: #e7ecff; color: #1f3a8a; } .fin-ico svg { width: 20px; height: 20px; }
+.fin-bal { display: grid; justify-items: end; gap: 4px; } .fin-bal b { font-size: 16px; white-space: nowrap; }
+
+/* ---- one account ---- */
+#dash.fin-inner[data-screen="parties"] > .page-head { display: none !important; }
+.fin-top { margin: 0 0 8px; }
+.fin-back { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.fin-back svg { width: 16px; height: 16px; }
+[dir="rtl"] .fin-back svg { transform: scaleX(-1); }
+.fin-h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.3; overflow-wrap: anywhere; }
+.fin-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 14px; }
+.fin-facts { min-width: 0; overflow-wrap: anywhere; }
+.fin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.fin-actions .btn { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
+.fin-actions svg, .fin-share svg { width: 18px; height: 18px; }
+.fin-statement { margin-bottom: 14px; }
+.fin-st-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 6px; } .fin-st-head .na-h2 { margin: 0; }
+.fin-share { display: flex; flex-wrap: wrap; gap: 8px; } .fin-share .btn { display: inline-flex; gap: 6px; align-items: center; min-height: 40px; }
+.fin-period { margin: 6px 0 4px; gap: 6px; }
+.fin-period-in { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.fin-period-in label { flex: 0 1 180px; }
+.fin-period-in .btn { min-height: 44px; }
+.fin-range { margin: 4px 0 6px; }
+.fin-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.fin-table th { text-align: start; font-size: 13px; color: var(--ink-2); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.fin-table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.fin-statement .fin-table td:nth-child(n+3) { white-space: nowrap; }
+.fin-open td, .fin-close td { background: #f6f7f9; font-weight: 700; }
+.fin-close td { border-top: 2px solid var(--ink); }
+.fin-none td { color: var(--ink-2); text-align: center; padding: 18px 10px; }
+.fin-link { border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; text-decoration: underline; text-decoration-color: #c9ced8; text-underline-offset: 3px; min-height: 32px; }
+.fin-link:hover { text-decoration-color: currentColor; }
+.fin-open-card { margin-bottom: 4px; }
+.fin-allpaid { margin: 0; }
+.fin-bills .na-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fin-bills .na-acts { align-items: center; } .fin-left { white-space: nowrap; }
+
+/* ---- a printing house: its price list and the jobs sent to it, side by side ---- */
+.fin-two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; align-items: start; }
+.fin-two.one { grid-template-columns: minmax(0, 1fr); }
+.fin-two > .na-card { min-width: 0; }
+.fin-two .fin-st-head .btn { min-height: 40px; }
+.fin-card-note { margin: 0 0 8px; }
+.fin-jobs-card .na-note.fin-card-note { margin: 12px 0 0; }
+.fin-prices th:nth-child(n+3), .fin-prices td:nth-child(n+3) { white-space: nowrap; text-align: end; }
+.fin-prices td:first-child { overflow-wrap: anywhere; }
+.fin-jrow { grid-template-columns: minmax(0, 1fr) auto; width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.fin-jobs .fin-jrow:first-child { border-top: 0; }
+.fin-jrow:hover { background: #f6f7f9; }
+.fin-jrow:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
+.fin-job-main { display: block; min-width: 0; }
+.fin-job-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.fin-job-head b { font-size: 15px; }
+.fin-jrow small { overflow-wrap: anywhere; }
+.fin-jrow .fin-amt { font-size: 15.5px; }
+
+/* ---- a new purchase bill ---- */
+.fin-bill { gap: 14px; }
+.fin-bill .na-savebar { position: static; border-top: 1px solid var(--line); background: transparent; padding-bottom: 0; }
+.fin-grid3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+.fin-lines td { padding: 8px 6px; vertical-align: top; }
+.fin-lines th { padding: 8px 6px; }
+.fin-lines label { display: block; font-weight: 400; }
+.fin-lines input, .fin-lines select { width: 100%; min-height: 44px; }
+/* (Narrow enough for the item column to keep its room beside the menu; under 1200px each line is a card, below. The
+   wrapper scrolls rather than push the table out of the card if a window is still too narrow.) */
+.fin-lines-wrap { overflow-x: auto; }
+.fin-lines .fin-lc-qty { width: 90px; } .fin-lines .fin-lc-unit { width: 90px; } .fin-lines .fin-lc-price { width: 110px; }
+.fin-lines .fin-lc-mat { width: 170px; }
+/* a material's line is in the material's own unit: shown, not typed */
+.fin-lines input[readonly] { background: #f6f7f9; color: var(--ink-2); border-style: dashed; }
+.fin-lines tr[data-fin-matline] .fin-lc-mat select { border-color: #8fb3e8; background-color: #f3f7ff; }
+.fin-stock-note { margin: -6px 0 0; }
+.fin-lines .fin-lt { white-space: nowrap; text-align: end; padding-top: 18px; width: 100px; }
+.fin-lines .fin-ldel { width: 52px; }
+.fin-lines .fin-ldel .btn { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.fin-lines .fin-ldel svg { width: 16px; height: 16px; }
+.fin-cl { display: none; }
+.fin-add { justify-self: start; min-height: 40px; }
+.fin-totals { display: grid; gap: 6px; max-width: 420px; margin-inline-start: auto; width: 100%; }
+.fin-totals div { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; } .fin-totals .t { border-top: 1px solid var(--line); padding-top: 8px; font-size: 17px; font-weight: 800; }
+.fin-totals .t:first-child { border-top: 0; padding-top: 0; }
+.fin-pay { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; margin: 0; min-width: 0; }
+.fin-pay legend { font-weight: 800; padding: 0 6px; }
+.fin-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 44px; padding: 4px 8px; border-radius: 10px; }
+.fin-opt.on { background: #f6f7f9; }
+.fin-opt > label { display: flex !important; align-items: center; gap: 10px; font-weight: 700 !important; min-height: 44px; }
+.fin-opt > label input { width: 22px; height: 22px; min-height: 0 !important; padding: 0 !important; flex: 0 0 auto; }
+.fin-sub { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; font-size: 14.5px; }
+.fin-sub:empty { display: none; }
+.na-form .fin-in, .fin-in { width: 150px; min-height: 44px; }
+/* «الصنف»'s suggestions (#75): the stock's materials it may be, under the box (in the line, never over the page) */
+.fin-sug { margin-top: 4px; border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; box-shadow: 0 6px 18px rgba(16, 24, 40, .12); }
+.fin-sug[hidden] { display: none; }
+.fin-sug-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 44px; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.fin-sug-opt:first-child { border-top: 0; }
+.fin-sug-opt:hover, .fin-sug-opt.on { background: #f3f7ff; }
+.fin-sug-opt.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.fin-sug-opt small { color: var(--ink-2); font-weight: 400; font-size: 13px; }
+
+/* ---- the cash book ---- */
+.fin-places .na-num.fin-place { display: grid; gap: 8px; align-content: start; }
+.fin-places .na-num.fin-place:hover { border-color: var(--ink-3); }
+.fin-places .na-num.fin-place.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.fin-place-pick { display: block; width: 100%; border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; border-radius: 8px; }
+.fin-place-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.fin-place-pick span { display: block; color: var(--ink-2); font-size: 13.5px; }
+.fin-places .na-num b { font-size: 20px; }
+.fin-places .na-num.bad .fin-place-pick b { color: #b42318; }
+.fin-uncounted { display: block; justify-self: start; padding: 4px 8px; border-radius: 8px; background: #fff8e6; color: #6b4a00; font-size: 12.5px; line-height: 1.5; }
+/* the places never counted, said once above their cards (#75) */
+.fin-uncounted-line { margin: 0 0 10px; font-size: 14px; }
+.fin-count-btn { justify-self: start; min-height: 36px; }
+.fin-dir.count { background: #e7ecff; color: #1f3a8a; }
+.fin-move { grid-template-columns: auto minmax(0, 1fr) auto; }
+.fin-dir { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #eef1f6; color: var(--ink-2); flex: 0 0 auto; }
+.fin-dir svg { width: 16px; height: 16px; }
+.fin-dir.in { background: #dcf3e4; color: #0f5c2e; } .fin-dir.out { background: #fde4e1; color: #9b1c12; }
+.fin-amt { white-space: nowrap; }
+.fin-in-amt { color: #0f5c2e; } .fin-out-amt { color: #9b1c12; }
+.fin-more { margin: 12px 0 0; text-align: center; } .fin-more .btn { min-height: 44px; }
+
+/* ---- materials and stock (part 3) ---- */
+.fin-mat { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.fin-mat small + small { margin-top: 2px; }
+.fin-ico.low { background: #fff1c2; color: #6b4a00; } .fin-ico.neg { background: #fde4e1; color: #9b1c12; }
+.fin-mqty small { white-space: nowrap; color: var(--ink-2); font-size: 13px; }
+.fin-mqty b.fin-neg, .fin-neg { color: #b42318; }
+.fin-mat .na-acts .btn { min-height: 40px; }
+.fin-recipes { margin-top: 14px; }
+.fin-rrow .fin-job-main b { font-size: 15.5px; }
+.fin-rcost { display: grid; justify-items: end; gap: 2px; text-align: end; }
+.fin-rcost small { white-space: nowrap; }
+/* one material beside the list (a dialog at the side, as an order's panel) */
+dialog.fin-dlg.fin-sheet { position: fixed; inset-block: 0; margin: 0; margin-inline-start: auto; height: 100%; max-height: none; width: min(620px, 100vw); max-width: 100vw; border-radius: 0; padding: 0; overflow: hidden; background: #f6f7f9; }
+dialog.fin-dlg.fin-sheet[open] { display: flex; flex-direction: column; }
+.fin-sheet-head { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 10px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.fin-sheet-h { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.fin-sheet-h h2 { margin: 0; font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
+.fin-sheet .fin-x { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.fin-sheet .fin-x svg { width: 18px; height: 18px; }
+.fin-sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; display: grid; gap: 12px; align-content: start; }
+.fin-sheet-body .na-card { margin: 0; min-width: 0; }
+.fin-sheet-body .na-card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.fin-sheet-acts { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+.fin-sheet-acts .btn { min-height: 44px; flex: 1 1 auto; justify-content: center; }
+.fin-sheet-acts .btn-primary { flex-grow: 2; }
+.fin-suptable td:nth-child(n+3), .fin-suptable th:nth-child(n+3), .fin-suptable td:nth-child(2) b { white-space: nowrap; }
+.fin-suptable td:first-child { min-width: 120px; overflow-wrap: break-word; }
+.fin-suptable td:nth-child(2) .na-tag { display: table; margin-block-start: 4px; white-space: normal; }
+.fin-rule { margin-top: 10px; font-size: 13.5px; }
+.fin-lots .na-row, .fin-sheet .fin-moves .na-row { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 12px; }
+.fin-sheet .fin-moves .fin-hist { grid-template-columns: auto minmax(0, 1fr) auto; }
+.fin-hist small, .fin-lot small { overflow-wrap: anywhere; }
+/* the material and recipe dialogs: a row per supplier / material */
+.fin-dlg .fin-dlg-hint { margin: -6px 0 0; }
+.fin-sups-in { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 12px; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.fin-sups-in legend { font-weight: 700; font-size: 14px; padding: 0 6px; }
+.fin-sup-row, .fin-rc-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 8px 10px; align-items: end; }
+.fin-rc-row { grid-template-columns: minmax(0, 1fr) 110px auto; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
+.fin-rc-row .fin-rc-side { grid-column: 1 / -1; margin: 0; }
+/* the return dialog: the quantity sent back only once a material is chosen, its unit beside it */
+.fin-dlg .fin-retqty[hidden] { display: none; }
+.fin-dlg .fin-qty-unit { display: flex; align-items: center; gap: 8px; }
+.fin-dlg .fin-qty-unit input { flex: 1 1 auto; min-width: 0; }
+.fin-dlg .fin-qty-unit span { font-weight: 400; white-space: nowrap; }
+/* Today's cash-book number is a button (admin-today.js): it opens «الخزنة والبنوك» */
+.na-num.fin-num-go { display: block; width: 100%; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.na-num.fin-num-go:hover { border-color: var(--ink-3); }
+.na-num.fin-num-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fin-rc-rows { display: grid; gap: 8px; }
+.fin-dlg .fin-row-del { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.fin-dlg .fin-row-del svg { width: 16px; height: 16px; }
+.fin-dlg .fin-sups-in .fin-add, .fin-dlg .fin-add { justify-self: start; min-height: 40px; }
+.fin-dlg .fin-diff { margin: 0; }
+/* a count: what it means right under «الفلوس اللي لقيناها» (#75) */
+.fin-dlg .fin-ct-say { display: grid; gap: 8px; margin-top: -4px; }
+.fin-dlg .fin-ct-say:empty { display: none; }
+.fin-dlg .fin-ct-say p { margin: 0; }
+
+/* ---- dialogs ---- */
+dialog.fin-dlg { width: min(540px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px); overflow-y: auto; border: 0; border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgba(16, 24, 40, .35); }
+dialog.fin-dlg.wide { width: min(680px, calc(100vw - 32px)); }
+dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
+.fin-dlg form { gap: 12px; }
+.fin-dlg h3 { margin: 0; font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+.fin-dlg .fin-dlg-note { margin: 0; font-size: 14.5px; }
+.fin-dlg .acts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.fin-dlg .acts .btn { min-height: 44px; }
+.fin-dlg .acts .btn-danger { margin-inline-end: auto; }
+/* «قصدك ١٫٥٠ ج.م.؟» (QA #76): each money box typed like "1,5", and the amount it will be saved as. */
+.fin-dlg .fin-cm { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+.fin-dlg .fin-cm li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.fin-dlg .fin-cm b { font-size: 13.5px; color: var(--ink-2); font-weight: 600; }
+.fin-dlg .fin-live { display: grid; gap: 10px; }
+.fin-dlg .fin-live:empty { display: none; }
+.fin-dlg input, .fin-dlg select, .fin-dlg textarea { width: 100%; }
+.fin-dlg label:has(> input[type="checkbox"]) input { width: 22px; }
+.fin-alloc { margin-top: 6px; } .fin-alloc .na-row { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 12px; }
+.fin-after { margin: 0; }
+.fin-dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; font-size: 14.5px; }
+.fin-dl dt { color: var(--ink-2); } .fin-dl dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.fin-bill-lines { font-size: 14px; } .fin-bill-lines td:nth-child(n+2) { white-space: nowrap; }
+.fin-place-row { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 12px; margin: 0 0 10px; display: grid; gap: 8px; min-width: 0; }
+.fin-place-row legend { font-weight: 700; font-size: 13.5px; color: var(--ink-2); padding: 0 6px; }
+.fin-place-row label:has(> input[type="checkbox"]) { align-self: end; }
+.fin-copy { width: 100%; font: inherit; font-size: 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+
+/* ==================== phones and small windows ==================== */
+/* a bill's lines under 1200px (a phone, or a laptop with the menu beside): one card per line, each box with its own
+   label; the table's columns no longer fit the card there */
+@media (max-width: 1199px) {
+  .fin-lines-wrap { overflow-x: visible; }
+  .fin-lines thead { display: none; }
+  .fin-lines tbody, .fin-lines tr, .fin-lines td { display: block; }
+  .fin-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .fin-lines td { border: 0; padding: 0 !important; width: auto !important; }
+  .fin-lines td.fin-lc-text, .fin-lines td.fin-lc-mat { grid-column: 1 / -1; }
+  .fin-lines .fin-cl { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
+  .fin-lines .fin-lt { text-align: start; padding-top: 0 !important; align-self: center; }
+  .fin-lines .fin-lt b { font-size: 15.5px; }
+  .fin-lines .fin-ldel { justify-self: end; align-self: center; }
+}
+@media (max-width: 999px) {
+  .fin-party { grid-template-columns: auto minmax(0, 1fr); } .fin-party .fin-bal { grid-column: 2; justify-items: start; }
+  .fin-toolbar .fin-tb-acts { margin-inline-start: 0; width: 100%; }
+  .fin-toolbar .fin-tb-acts .btn { flex: 1 1 0; justify-content: center; }
+  .fin-toolbar .fin-tb-acts .na-main { order: -1; flex-basis: 100%; }
+  .fin-grid3 { grid-template-columns: 1fr; }
+  .fin-h1 { font-size: 22px; }
+  .fin-actions { width: 100%; } .fin-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .fin-actions .btn-primary { flex-basis: 100%; }
+  .fin-table { font-size: 13.5px; } .fin-table th, .fin-table td { padding: 8px 6px; }
+  /* the statement on a phone: one short row per line (the day and what, then the amount and the balance) */
+  .fin-statement thead { display: none; }
+  .fin-statement tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+  .fin-statement td { border: 0; padding: 0; background: transparent !important; white-space: normal !important; }
+  .fin-statement td:nth-child(1) { grid-area: 1 / 1; color: var(--ink-2); font-size: 12.5px; }
+  .fin-statement td:nth-child(2) { grid-area: 2 / 1; font-weight: 600; overflow-wrap: anywhere; }
+  .fin-statement td:nth-child(3), .fin-statement td:nth-child(4) { grid-area: 1 / 2; text-align: end; font-size: 13px; white-space: nowrap !important; }
+  .fin-statement td:nth-child(3):empty, .fin-statement td:nth-child(4):empty { display: none; }
+  .fin-statement td[data-l]:not(:empty)::before { content: attr(data-l) " "; color: var(--ink-2); }
+  .fin-statement td:nth-child(5) { grid-area: 2 / 2; text-align: end; white-space: nowrap !important; }
+  .fin-statement .fin-open, .fin-statement .fin-close { background: #f6f7f9; border-radius: 10px; padding-inline: 8px; }
+  .fin-statement .fin-close td:nth-child(3), .fin-statement .fin-close td:nth-child(4) { display: none; }
+  .fin-statement .fin-close { border-top: 2px solid var(--ink); margin-top: 4px; }
+  .fin-statement .fin-none { display: block; } .fin-statement .fin-none td { display: block; }
+  /* a house's price list and jobs on a phone: one under the other; each price a short row (product and size, then
+     the first side's price and each extra side's, each with its label) */
+  .fin-two { grid-template-columns: minmax(0, 1fr); }
+  .fin-prices thead { display: none; }
+  .fin-prices tbody { display: block; }
+  .fin-prices tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+  .fin-prices td { border: 0; padding: 0 !important; }
+  .fin-prices td:nth-child(1) { grid-area: 1 / 1; font-weight: 600; }
+  .fin-prices td:nth-child(2) { grid-area: 2 / 1; color: var(--ink-2); font-size: 13px; }
+  .fin-prices td:nth-child(3) { grid-area: 1 / 2; }
+  .fin-prices td:nth-child(4) { grid-area: 2 / 2; font-size: 13px; }
+  .fin-prices td[data-l]::before { content: attr(data-l) " "; color: var(--ink-2); font-size: 12.5px; font-weight: 400; }
+  .fin-jrow { grid-template-columns: minmax(0, 1fr) auto; padding: 12px; }
+  .fin-two .fin-st-head .btn { min-height: 44px; }
+  .fin-st-head .na-chips { order: 3; width: 100%; } .fin-share { width: 100%; flex-wrap: nowrap; } .fin-share .btn { flex: 1 1 0; min-height: 44px; justify-content: center; padding-inline: 6px; }
+  .fin-tiles { grid-template-columns: 1fr 1fr; }
+  .fin-period-in label { flex: 1 1 140px; }
+  .fin-totals { max-width: none; }
+  .fin-opt { padding-inline: 4px; }
+  .fin-sub { width: 100%; padding-inline-start: 32px; }
+  .na-form .fin-sub .fin-in, .fin-sub .fin-in { flex: 1 1 130px; width: auto; min-width: 0; }
+  .fin-bill .na-savebar { position: static; }
+  .fin-bill .na-savebar .btn { flex: 1 1 0; }
+  .fin-move { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .fin-bills .na-row { grid-template-columns: auto minmax(0, 1fr); } .fin-bills .na-acts { justify-content: space-between !important; }
+  .fin-bills .na-acts .btn { flex: 0 1 50% !important; }
+  .fin-places .na-num b { font-size: 18px; }
+  .fin-count-btn { min-height: 44px; justify-self: stretch; justify-content: center; }
+  .fin-dl { grid-template-columns: 1fr; gap: 2px; } .fin-dl dd { margin-bottom: 6px; }
+  .fin-bill-lines thead { display: none; }
+  .fin-bill-lines tr { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .fin-bill-lines td { border: 0; padding: 0; }
+  .fin-bill-lines td:nth-child(1) { grid-column: 1 / -1; font-weight: 600; white-space: normal; }
+  /* materials on a phone: a card each (the name, then the stock, then the buttons full width) */
+  .fin-mat { grid-template-columns: auto minmax(0, 1fr); }
+  .fin-mat .fin-mqty { grid-column: 2; justify-items: start; }
+  .fin-mat .fin-mqty small { white-space: normal; }
+  .fin-rrow { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .fin-rcost { justify-items: start; text-align: start; grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 8px; }
+  .fin-sheet-head { padding: 10px 12px 8px; }
+  .fin-sheet-body { padding: 12px; }
+  .fin-sheet-acts { padding-inline: 12px; }
+  .fin-sheet-acts .btn { flex: 1 1 0; min-width: 0; padding-inline: 8px; }
+  .fin-sheet-acts .btn:not(.btn-primary) svg { display: none; }
+  .fin-sheet-acts .btn-primary { flex-basis: 100%; }
+  /* a material's suppliers on a phone: a short row each (who, then the price, the last bill and this year's) */
+  .fin-suptable thead { display: none; }
+  .fin-suptable tbody { display: block; }
+  .fin-suptable tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+  .fin-suptable td { border: 0; padding: 0 !important; white-space: normal !important; }
+  .fin-suptable td:nth-child(1) { grid-area: 1 / 1; font-weight: 600; }
+  .fin-suptable td:nth-child(2) { grid-area: 1 / 2; text-align: end; }
+  .fin-suptable td:nth-child(3) { grid-area: 2 / 1; font-size: 13px; color: var(--ink-2); }
+  .fin-suptable td:nth-child(4) { grid-area: 2 / 2; font-size: 13px; color: var(--ink-2); text-align: end; }
+  .fin-suptable td[data-l]:not(:nth-child(2))::before { content: attr(data-l) " "; }
+  .fin-suptable td:nth-child(2) .na-tag { display: table; margin-block: 4px 0; margin-inline: auto 0; white-space: normal; }
+  .fin-sup-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .fin-sup-row > label:first-child { grid-column: 1 / -1; }
+  .fin-rc-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .fin-rc-row > label:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .fin-tiles .na-num { padding: 12px; } .fin-tiles .na-num b { font-size: 18px; }
+  .fin-share .btn { font-size: 13.5px; gap: 4px; }
+  .fin-share .btn svg { width: 16px; height: 16px; }
+}
+
+/* #102: a purchase bill read from its photo (js/admin-bill-reader.js): the buttons or the banner above the form, the
+   photo sheet, the marks on what was read (green: read; amber and dashed, with its reason in words: look at it) */
+.fin-br { display: grid; gap: 10px; margin-bottom: 12px; }
+.fin-br p { margin: 0; }
+.fin-br-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.fin-br .btn { min-height: 44px; }
+.fin-br svg, .fin-br-why svg, .fin-br-total svg, .fin-br-saved svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.fin-br-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fin-br-head .fin-br-done { flex: 1 1 280px; font-weight: 700; font-size: 14.5px; }
+.fin-br-done:focus-visible, .fin-br [data-fin-br-off]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fin-br-warn { display: flex; align-items: flex-start; gap: 8px; } .fin-br-warn svg { margin-top: 3px; }
+.fin-br-newsup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--ink); overflow-wrap: anywhere; }
+.fin-br-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.fin-br-pics { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fin-br-thumb { width: 72px; height: 88px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #f1f3f6; overflow: hidden; cursor: zoom-in; }
+.fin-br-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fin-br-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fin-br-thumb[aria-expanded="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+.fin-br-pdf, .fin-br-saved { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.fin-br-saved { min-height: 32px; font-size: 13.5px; color: var(--ink-2); margin-inline-start: 8px; white-space: nowrap; }
+/* (after the form's own rules for a material's line, whose select is tinted blue) */
+.fin-bill .fin-br-ok, .fin-bill .fin-lines tr[data-line] td .fin-br-ok { border-color: #49a873; background-color: #effaf3; }
+.fin-bill .fin-br-chk, .fin-bill .fin-lines tr[data-line] td .fin-br-chk { border: 2px dashed #b77900; background-color: #fff6dc; }
+.fin-br-why { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 13px; font-weight: 600; line-height: 1.5; color: #6b4a00; }
+.fin-br-why svg { margin-top: 2px; }
+.fin-br-info { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
+/* #103: the unit nobody explained yet, asked under its line: the question, its box and «افتكرها» */
+.fin-br-ask { display: grid; gap: 6px; margin-top: 6px; padding: 8px 10px; border: 1px solid #e3c877; border-radius: 10px; background: #fffaf0; }
+.fin-lines .fin-br-ask label { font-size: 13.5px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.fin-br-askrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fin-lines .fin-br-askrow input { width: 110px; flex: 0 1 110px; }
+.fin-br-askrow .btn { min-height: 44px; }
+.fin-br-askerr { display: block; font-size: 13px; font-weight: 600; color: #9b1c12; }
+.fin-br-askerr[hidden] { display: none; }
+/* …and on the supplier's account, what was learned from its bills, folded */
+.fin-br-names { padding: 0; }
+.fin-br-names summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 16px; font-weight: 700; font-size: 15.5px; cursor: pointer; }
+/* (its arrow points along the reading direction while folded, down once open) */
+.fin-br-names summary::before { content: ""; width: 8px; height: 8px; flex: 0 0 auto; border-inline-end: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+[dir="rtl"] .fin-br-names summary::before, .fin-br-names[open] summary::before { transform: rotate(45deg); }
+[dir="rtl"] .fin-br-names[open] summary::before { transform: rotate(-45deg); }
+.fin-br-names summary::-webkit-details-marker { display: none; }
+.fin-br-names summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.fin-br-nameslist { padding: 0 16px 14px; }
+.fin-br-nameslist:empty { display: none; }
+.fin-br-nameslist p { margin: 0; }
+.fin-br-nameslist h3 { margin: 10px 0 2px; font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
+.fin-br-nameslist ul { list-style: none; margin: 0; padding: 0; }
+.fin-br-nameslist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.fin-br-nameslist li:last-child { border-bottom: 0; }
+.fin-br-nameslist li .btn { flex: 0 0 auto; min-height: 44px; min-width: 56px; }
+.fin-br-total { display: flex; align-items: flex-start; justify-content: flex-end; gap: 6px; max-width: 420px; width: 100%; margin: -6px 0 0; margin-inline-start: auto; font-size: 14.5px; font-weight: 700; text-align: end; }
+.fin-br-total[hidden] { display: none; }
+.fin-br-total.ok { color: #0f5c2e; } .fin-br-total.bad { color: #9b1c12; } .fin-br-total svg { margin-top: 3px; }
+.fin-br-pay { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+.fin-br-billpic { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+/* the photo sheet */
+.fin-br-body { display: grid; gap: 10px; }
+.fin-br-view { display: grid; place-items: center; min-height: 160px; background: #f1f3f6; border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.fin-br-view canvas { display: block; max-width: 100%; max-height: min(52vh, 520px); width: auto; height: auto; border-radius: 6px; }
+.fin-br-pdfbox { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; overflow-wrap: anywhere; } .fin-br-pdfbox svg { width: 22px; height: 22px; flex: 0 0 auto; }
+.fin-br-pages, .fin-br-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.fin-br-pages .btn { min-width: 44px; min-height: 44px; padding: 0 12px; }
+/* #103: each page small beside its number, and «قدّم» / «أخّر» to put the page shown in its place */
+.fin-br-pages .btn { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; }
+.fin-br-pages canvas { display: block; height: 44px; width: auto; max-width: 64px; border-radius: 4px; background: #fff; border: 1px solid var(--line); }
+.fin-br-order { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fin-br-order .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.fin-br-order svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.fin-br-tools .btn { min-height: 44px; }
+.fin-br-kept { margin: 0; }
+.fin-br-busy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14.5px; }
+.fin-br-busy:empty { display: none; }
+.fin-br-spin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--ink); animation: spin .9s linear infinite; }
+/* the photo opened large: over the page, or (a wide screen, from the form) beside the form */
+dialog.fin-dlg.fin-br-big { width: min(920px, calc(100vw - 24px)); height: calc(100vh - 24px); max-height: none; padding: 0; overflow: hidden; }
+dialog.fin-dlg.fin-br-big[open] { display: flex; flex-direction: column; }
+dialog.fin-dlg.fin-br-big.side { position: fixed; inset-block: 68px 0; inset-inline: auto 0; margin: 0; height: auto; width: min(520px, 40vw); border-radius: 0; z-index: 19; box-shadow: 0 0 40px rgba(16, 24, 40, .22); }
+.fin-br-bighead { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.fin-br-bighead b { margin-inline-end: auto; font-size: 16px; }
+.fin-br-bighead .btn { min-height: 44px; } .fin-br-bighead .fin-br-x, .fin-br-nav .btn { min-width: 44px; padding: 0; display: inline-grid; place-items: center; }
+.fin-br-nav { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.fin-br-bigbody { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; background: #f1f3f6; padding: 8px; }
+.fin-br-bigbody img { display: block; width: 100%; height: auto; }
+.fin-br-bigbody.zoom img { width: 220%; max-width: none; }
+.fin.fin-br-docked { padding-inline-end: min(536px, calc(40vw + 16px)); }
+.fin-br-docked .fin-lines-wrap { overflow-x: visible; }
+.fin-br-docked .fin-lines thead { display: none; }
+.fin-br-docked .fin-lines tbody, .fin-br-docked .fin-lines tr, .fin-br-docked .fin-lines td { display: block; }
+.fin-br-docked .fin-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.fin-br-docked .fin-lines td { border: 0; padding: 0 !important; width: auto !important; }
+.fin-br-docked .fin-lines td.fin-lc-text, .fin-br-docked .fin-lines td.fin-lc-mat { grid-column: 1 / -1; }
+.fin-br-docked .fin-lines .fin-cl { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
+.fin-br-docked .fin-lines .fin-lt { text-align: start; padding-top: 0 !important; align-self: center; }
+.fin-br-docked .fin-lines .fin-ldel { justify-self: end; align-self: center; }
+.fin-br-docked .fin-grid3 { grid-template-columns: 1fr; }
+@media (max-width: 999px) {
+  .fin-br-btns .btn { flex: 1 1 100%; justify-content: center; }
+  .fin-br-head .btn { flex: 1 1 100%; justify-content: center; }
+  .fin-br-total { max-width: none; justify-content: flex-start; text-align: start; }
+  .fin-br-tools .btn { flex: 1 1 calc(50% - 4px); justify-content: center; }
+  dialog.fin-dlg.fin-br-big { width: 100vw; height: 100%; max-width: 100vw; border-radius: 0; }
+}

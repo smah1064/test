@@ -19,7 +19,7 @@ let dataDir;
 let owner;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-rphoto-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN], books: [OPEN] }, cleanupEvery: 0, captcha: null });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN], books: [OPEN] }, cleanupEvery: 0, captcha: null });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
@@ -77,7 +77,7 @@ test('photo prints: one photo replaced (cut to its print size), the customer app
   assert.deepStrictEqual([meta.width, meta.height], [a, b], 'its print size');
   assert.ok(fs.existsSync(path.join(dataDir, 'files', c.id, 'photo-001.v1.jpg')), 'the old photo is kept');
   // The customer's proof link: the new version, with the note; approving queues it.
-  const t = rv.proofLink.split('t=')[1];
+  const t = new URLSearchParams(rv.proofLink.split('?')[1]).get('t');
   const view = await (await fetch(`${base}/api/proofs/${t}`)).json();
   assert.strictEqual(view.proof.version, 2);
   assert.match(view.note, /Sharper photo/);
@@ -110,7 +110,7 @@ test('kids\' book: the child\'s photo replaced; the drawings are made again from
   assert.ok(!after.equals(before), 'the new photo');
   assert.ok(fs.existsSync(path.join(dataDir, 'files', d.id, 'face.v1.jpg')), 'the old one kept');
   assert.strictEqual((await replace(it, 1, await jpeg(500, 500))).status, 404, 'a book has one photo: face');
-  const t = rv.proofLink.split('t=')[1];
+  const t = new URLSearchParams(rv.proofLink.split('?')[1]).get('t');
   const view = await (await fetch(`${base}/api/proofs/${t}`)).json();
   assert.match(view.note, /clearer photo/);
   assert.strictEqual((await post(`/api/proofs/${t}`, { decision: 'approve', proofHash: view.proof.proofHash })).status, 200);
@@ -137,7 +137,7 @@ test('photo prints: a sharp photo in place of a blurry one clears the "low resol
   assert.strictEqual(rv.preflight.status, 'pass');
   if (before && (before.preflight || (before.item && before.item.preflight))) assert.ok(warned(before), 'the blurry one was warned about');
   // "Ask for changes" on the new proof needs words: nothing, spaces or only invisible marks are refused.
-  const t = rv.proofLink.split('t=')[1];
+  const t = new URLSearchParams(rv.proofLink.split('?')[1]).get('t');
   for (const comment of ['', '   ', '\u200f\u200f', '\u0640\u0640']) {
     const no = await post(`/api/proofs/${t}`, { decision: 'reject', comment });
     assert.strictEqual(no.status, 400, JSON.stringify(comment));

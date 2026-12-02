@@ -22,7 +22,7 @@ let dataDir;
 let token = null;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-sendback-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', limits: LIMITS, cleanupEvery: 0 });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: LIMITS, cleanupEvery: 0 });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -97,7 +97,7 @@ test('fixed by the shop: the new file goes to the customer with a note of what c
   const after = await rep.json();
   assert.strictEqual(after.status, 'awaiting_approval');
   // The proof page shows the note; the history has it too.
-  const t = after.proofLink.split('t=')[1];
+  const t = new URLSearchParams(after.proofLink.split('?')[1]).get('t');
   const proof = await (await fetch(`${base}/api/proofs/${t}`)).json();
   assert.strictEqual(proof.note, note);
   const pub = await (await fetch(`${base}/api/orders/${o.id}?k=${o.key}`)).json();
@@ -126,7 +126,7 @@ test('only while it waits to print or is on the press; the press and printing ho
   assert.strictEqual((await setStatus(it.id, 'printing')).status, 200);
   // Sent to a printing house by WhatsApp first: the answer says so (to stop it there).
   const house = await (await adminJson('/api/admin/houses', { name: 'Cairo Mugs', whatsapp: '01001234567', prefer: 'whatsapp' })).json();
-  assert.strictEqual((await adminJson(`/api/admin/items/${it.id}/send`, { houseId: house.id, channel: 'whatsapp', formats: ['png'] })).status, 200);
+  assert.strictEqual((await adminJson(`/api/admin/items/${it.id}/send`, { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['png'] })).status, 200);
   const r = await (await reopen(it.id, 'Wrong colour profile.')).json();
   assert.strictEqual(r.status, 'review');
   assert.deepStrictEqual(r.warnings.map((w) => [w.kind, w.house]), [['house', 'Cairo Mugs']]);

@@ -145,13 +145,14 @@ window.PODSaved = (() => {
           <div class="meta">${d.savedAt ? esc(t('acct.draftSaved', { date: POD.date(d.savedAt) })) : ''}</div>
           <div class="actions">
             ${like ? `<a class="btn btn-sm btn-primary" href="/editor?product=${esc(encodeURIComponent(like.id))}" title="${esc(t('saved.toSimilarTitle', { name: tr(like.name) }))}">${esc(t('saved.toSimilar'))}</a>` : ''}
-            <button class="btn btn-sm btn-danger" type="button" data-del-draft="${esc(d.productId)}">${esc(t('cart.remove'))}</button>
+            <button class="btn btn-sm btn-danger" type="button" data-del-draft="${esc(d.key || d.productId)}">${esc(t('cart.remove'))}</button>
           </div>
         </div>
         <div class="price"></div>
       </div>`;
       }
-      const edit = `/editor?product=${encodeURIComponent(d.productId)}`;
+      // (Each saved design opens its own: several of the same product. #109.)
+      const edit = `/editor?product=${encodeURIComponent(d.productId)}${d.key && d.key !== d.productId ? `&draft=${encodeURIComponent(d.key)}` : ''}`;
       return `
       <div class="cart-item saved-item">
         <a href="${esc(edit)}" tabindex="-1" aria-hidden="true">${d.src ? `<img src="${esc(d.src)}" alt="" loading="lazy" data-fallback="${esc(d.fallback)}">` : ''}</a>
@@ -160,7 +161,7 @@ window.PODSaved = (() => {
           <div class="meta">${d.savedAt ? esc(t('acct.draftSaved', { date: POD.date(d.savedAt) })) : ''}</div>
           <div class="actions">
             <a class="btn btn-sm btn-primary" href="${esc(edit)}">${esc(t('saved.continue'))}</a>
-            <button class="btn btn-sm btn-danger" type="button" data-del-draft="${esc(d.productId)}">${esc(t('cart.remove'))}</button>
+            <button class="btn btn-sm btn-danger" type="button" data-del-draft="${esc(d.key || d.productId)}">${esc(t('cart.remove'))}</button>
           </div>
         </div>
         <div class="price"></div>
@@ -225,7 +226,7 @@ window.PODSaved = (() => {
           if (o.onChange) o.onChange(); else render(box, o);
         } else if (draft) {
           const id = draft.dataset.delDraft;
-          const d = (await loadDrafts()).find((x) => x.productId === id);
+          const d = (await loadDrafts()).find((x) => (x.key || x.productId) === id);
           if (!confirm(t('acct.deleteDraftConfirm', { name: d && d.product ? tr(d.product.name) : d && d.name ? tr(d.name) : d ? t('saved.unknownProduct') : id }))) return;
           draft.disabled = true;
           // From this browser and the account (the editor would bring it back otherwise).

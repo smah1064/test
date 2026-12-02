@@ -4,7 +4,7 @@
 // approved proof and "printing starts soon". Now: "3 pieces", no side, no proof line, and prepared rather than printed.
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 test('order page: plain glasses read as pieces, with no print side or proof', { timeout: 120000 }, async () => {
   const srv = await startServer();
@@ -100,19 +100,22 @@ test('order page: plain glasses read as pieces, with no print side or proof', { 
       await page.fill('#password', 'secret');
       await page.click('#login button[type=submit]');
       await page.waitForSelector('#dash:not([hidden])');
+      await goTab(page, 'queue'); // (everyone lands on Today: the work queue is one click away, QA #67)
       await page.waitForSelector('.queue-row', { timeout: 20000 });
       const row = page.locator('.queue-row').filter({ hasText: o.body.number ? String(o.body.number) : '' }).first();
       const rowText = await row.textContent();
       assert.match(rowText, lang === 'en' ? /3 pieces/ : /٣ قطع/, rowText);
       assert.doesNotMatch(rowText, lang === 'en' ? /Front/ : /الأمام/, rowText);
       await row.locator('[data-toggle-item]').click();
+      // (The job's details open in its card beside the list, QA #67: the row and the card together.)
       await page.waitForSelector('.queue-row.is-open', { timeout: 10000 });
-      const details = await page.evaluate(() => { const r = document.querySelector('.queue-row.is-open'); let n = r.nextElementSibling; return r.textContent + ' ' + (n ? n.textContent : ''); });
+      await page.waitForSelector('#na-panel.na-panel-job', { timeout: 10000 });
+      const details = await page.evaluate(() => document.querySelector('.queue-row.is-open').textContent + ' ' + document.getElementById('na-panel').textContent);
       assert.doesNotMatch(details, /NaN|undefined/, details);
       assert.match(details, lang === 'en' ? /Pieces to pack/ : /القطع المطلوب تجهيزها/, details);
       const note = lang === 'en' ? 'Plain item from stock' : 'منتج سادة من المخزن';
       assert.strictEqual(details.split(note).length - 1, 1, 'the stock note once');
-      assert.strictEqual(await page.$('.queue-row.is-open ~ * [data-download*="preview-pdf"], [data-back-open]'), null, 'no print-file tools');
+      assert.strictEqual(await page.$('.queue-row.is-open [data-download*="preview-pdf"], #na-panel [data-download*="preview-pdf"], [data-back-open]'), null, 'no print-file tools');
       assert.deepStrictEqual(errors, []);
       await ctx.close();
     }

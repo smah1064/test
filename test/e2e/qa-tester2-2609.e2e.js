@@ -41,9 +41,12 @@ test('"2.5" is 2 in the editor\'s size table and in the cart\'s box (not 25)', {
     await mug.click('#add-to-cart');
     await mug.waitForURL(/\/cart/, { timeout: 60000 });
     await mug.waitForSelector('.cart-qty .qty-n', { timeout: 30000 });
+    // (The cart page settled first: on a loaded machine the box was still being drawn again when typed in, and the
+    // typing was lost. Gate flake, 1 Dec.)
+    await mug.waitForLoadState('networkidle').catch(() => {});
     await mug.fill('.cart-qty .qty-n', '2.5');
     await mug.press('.cart-qty .qty-n', 'Enter');
-    await mug.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('pod-cart-v2') || '[]'); return c[0] && c[0].quantities && c[0].quantities[0].qty === 2; }, null, { timeout: 30000 });
+    await mug.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('pod-cart-v2') || '[]'); return c[0] && c[0].quantities && c[0].quantities[0].qty === 2; }, null, { timeout: 60000 });
     // Persian digits are read too.
     await mug.fill('.cart-qty .qty-n', '۳');
     await mug.press('.cart-qty .qty-n', 'Enter');

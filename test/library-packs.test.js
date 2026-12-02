@@ -84,3 +84,11 @@ test('every template pack loads and no design id is used twice', () => {
   const fromPacks = SEED.length - require('../src/library').SEED.filter((d) => !files.some((f) => require(path.join(dir, f)).designs.includes(d))).length;
   assert.strictEqual(fromPacks, total, 'a pack design was skipped (duplicate id?)');
 });
+
+// Management, 30 Nov: a ready design's neon text is a solid outline in the glow's colour, not a soft glow (the glow
+// printed 23-62% see-through, so every neon design warned "may print patchy").
+test('a ready design\'s neon text is drawn as a solid outline, never a soft shadow', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'js', 'templates.js'), 'utf8');
+  assert.match(src, /if \(i\.glow\) o\.set\(\{ stroke: i\.glow, strokeWidth: fs \* 0\.14, strokeUniform: true, paintFirst: 'stroke'/);
+  assert.doesNotMatch(src, /if \(i\.glow\) o\.set\(\{ shadow:/);
+});

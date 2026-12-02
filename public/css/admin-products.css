@@ -41,36 +41,79 @@
 .pm-btn-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .pm-btn-danger:hover { background: #a61f1f; border-color: #a61f1f; }
 
-/* ---------- List ---------- */
-.pm-top { padding: 16px 18px; margin-bottom: 12px; }
-.pm-top-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
-.pm-top-text { flex: 1 1 320px; min-width: 0; }
-.pm-top-text p { margin: 0; line-height: 1.6; }
-.pm-top-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.pm-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 220px); gap: 8px; margin: 14px 0 10px; }
-.pm-chips .chip { display: inline-flex; gap: 6px; align-items: center; }
-.pm-chip-n { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #eef1f6; color: var(--ink-2); }
-.pm-chips .chip.active .pm-chip-n { background: rgba(255, 255, 255, .2); color: #fff; }
-/* Archived sits apart at the end: those products are not in "All". */
-.pm-chips .chip[data-pm-filter="archived"] { margin-inline-start: auto; border-style: dashed; }
-.pm-chips .chip[data-pm-filter="archived"].active { border-style: solid; }
-.pm-count { margin: 0 2px 8px; }
-.pm-list { display: grid; gap: 8px; }
-.pm-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 14px; }
-.pm-row.is-off .pm-thumb img { opacity: .55; filter: grayscale(.5); }
-.pm-thumb { padding: 0; border: 0; background: #f1f3f6; border-radius: 10px; width: 72px; height: 80px; overflow: hidden; cursor: pointer; }
-.pm-thumb img { width: 100%; height: 100%; object-fit: cover; }
+/* ---------- List (the dashboard's new layout, redesign stage 4: toolbar, chips, one-line rows) ---------- */
+/* The shell's parts (.na-toolbar, .na-find, .na-chips, .na-list, .na-row, .na-tag, .na-note, .na-empty, .na-fold) do
+   most of it; here only what this screen adds. */
+#pm-mine { margin: 0 0 14px; }
+#pm-mine:empty, #pm-edit-note:empty, #pm-banner-slot:empty { display: none; }
+/* A note with an icon and, sometimes, one button at its far end. */
+.pm-ico-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pm-ico-note svg { width: 17px; height: 17px; flex: 0 0 auto; }
+.pm-ico-note .btn-sm { margin-inline-start: auto; background: #fff; }
+#pm-root .na-toolbar .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#pm-root .na-toolbar .btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+#pm-root .na-find input { margin: 0; box-shadow: none; }
+#pm-root .na-find input::-webkit-search-cancel-button { display: none; }
+.pm-select { flex: 0 1 230px; min-width: 0; max-width: 100%; min-height: 44px; padding-block: 8px; border: 1px solid var(--line); border-radius: 12px; background-color: #fff; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); }
+.pm-cats { margin: 0 0 12px; }
+.pm-cats .na-chip small { font-size: 12.5px; }
+.pm-count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 30px; margin: 0 2px 10px; font-size: 14px; color: var(--ink-2); }
+/* "Needs a look": small tag-buttons that filter the list. */
+.pm-miss { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; margin-inline-start: auto; font-size: 14px; color: var(--ink-2); }
+.pm-miss b { color: var(--ink); font-weight: 700; }
+.pm-miss button { border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; min-height: 30px; padding: 3px 12px; border-radius: 999px; background: #fff1c2; color: #6b4a00; display: inline-flex; align-items: center; gap: 6px; }
+.pm-miss button.on { background: var(--ink); color: #fff; }
+.pm-miss button small { font-size: 12.5px; font-weight: 700; opacity: .8; }
+.pm-miss button:focus-visible, .pm-menu-item:focus-visible, .pm-groups .na-chip:focus-visible, .pm-cats .na-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pm-miss .ok { color: #0f5c2e; font-weight: 600; }
+/* (The list lets a row's "more" list hang out of it, so its corners are rounded on the rows themselves.) */
+#pm-rows.na-list { display: block; overflow: visible; }
+#pm-rows.is-empty { border: 0; background: transparent; }
+#pm-rows .pm-row { position: relative; grid-template-columns: 52px minmax(0, 1.2fr) 112px minmax(0, 1.1fr) 252px; gap: 14px; padding: 8px 16px; }
+#pm-rows .pm-row:first-child { border-start-start-radius: 13px; border-start-end-radius: 13px; }
+#pm-rows .pm-row:last-child { border-end-start-radius: 13px; border-end-end-radius: 13px; }
+/* Every other row shaded, as on the other screens. */
+#pm-rows > .pm-row:nth-child(even of .pm-row) { background-color: #f5f6f8; }
+#pm-rows .pm-row.is-menu { z-index: 16; }
+.pm-row.is-off .pm-thumb img { opacity: .6; filter: grayscale(.4); }
+.pm-thumb { width: 52px; height: 52px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #f1f3f6; cursor: pointer; }
+.pm-thumb:disabled { cursor: default; }
+.pm-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pm-row-main { min-width: 0; }
 .pm-row-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.pm-row-main > div { line-height: 1.5; }
+.pm-row-title strong { font-size: 15.5px; overflow-wrap: anywhere; }
+.pm-line2 { display: block; color: var(--ink-2); font-size: 13.5px; }
+.pm-price { font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+#pm-rows .pm-pills { margin: 0; gap: 6px; align-items: center; }
+#pm-root .pm-pill.na-tag { white-space: normal; line-height: 1.5; }
 .pm-note { color: var(--pm-warn); }
-.pm-row-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 330px; }
-.pm-empty, .pm-loading { padding: 24px; text-align: center; color: var(--ink-3); }
-.pm-log { margin-top: 16px; padding: 12px 16px; }
-.pm-log summary { cursor: pointer; font-weight: 700; }
+.pm-row-acts { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; justify-content: flex-end; min-width: 0; }
+.pm-row-acts .btn { white-space: nowrap; }
+.pm-dots { min-width: 40px; padding-inline: 8px; font-size: 18px; line-height: 1; letter-spacing: 1px; }
+/* The short list behind a row's "more" button. */
+.pm-menu { position: absolute; z-index: 15; inset-inline-end: 12px; top: calc(100% - 8px); min-width: 216px; padding: 6px; display: grid; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 24, 40, .18); }
+.pm-menu[hidden] { display: none; }
+.pm-menu.is-up { top: auto; bottom: calc(100% - 8px); }
+.pm-menu-item { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); text-align: start; text-decoration: none; cursor: pointer; }
+.pm-menu-item:hover { background: #f3f4f7; }
+.pm-menu-danger { color: #b3261e; }
+.pm-empty-btn { margin-top: 12px; }
+.pm-empty .btn { min-height: 44px; }
+.pm-loading { padding: 24px; text-align: center; color: var(--ink-3); }
+.pm-more { display: grid; place-items: center; padding: 14px 0 4px; }
+.pm-more[hidden] { display: none; }
+.pm-more .btn { min-height: 44px; min-width: 240px; }
+.pm-log { margin-top: 16px; }
 .pm-log-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
 .pm-log-list li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
 .pm-log-list li:first-child { border-top: 0; }
 .pm-log-when { color: var(--ink-3); white-space: nowrap; }
+/* Questions asked in the page (the dashboard's own small dialog). */
+dialog.pm-ask .pm-ask-text { margin: 0 0 12px; color: var(--ink-2); line-height: 1.6; }
+dialog.pm-ask .na-note { margin: 0 0 12px; font-size: 13.5px; }
+dialog.pm-ask .pack-warn { margin: 0 0 12px; }
+dialog.pm-ask .ask-form-btns { margin: 0; }
+dialog.pm-ask .ask-form-btns .btn { flex: 0 1 auto; min-width: 96px; }
 
 /* ---------- Staff ---------- */
 .pm-staff { padding: 16px 18px; margin-bottom: 12px; }
@@ -117,27 +160,67 @@
 .pm-tpl b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Edit page ---------- */
-.pm-edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.pm-ehead { padding: 12px 16px 14px; }
-.pm-back { margin-bottom: 10px; }
+.pm-edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+#pm-root .card { box-shadow: none; border-radius: 14px; }
+.pm-ehead { padding: 14px 16px; }
+.pm-back { margin-bottom: 6px; border: 0; background: transparent; box-shadow: none; padding-inline: 0; color: var(--ink-2); font-weight: 700; min-height: 36px; }
+.pm-back:hover { background: transparent; color: var(--ink); }
 .pm-ehead-main { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .pm-ehead-main > img { width: 64px; height: 72px; object-fit: cover; border-radius: 10px; background: #f1f3f6; flex: none; }
 .pm-ehead-text { flex: 1 1 240px; min-width: 0; }
 .pm-ehead-text h2 { font-size: 19px !important; overflow-wrap: anywhere; }
 .pm-ehead-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.pm-jump { display: flex; gap: 4px; overflow-x: auto; padding: 6px 8px; position: sticky; top: 64px; z-index: 5; scrollbar-width: thin; }
-.pm-jump a { flex: none; font-size: 13px; font-weight: 600; text-decoration: none; color: var(--ink-2); padding: 5px 10px; border-radius: 8px; }
-.pm-jump a:hover { background: #f1f3f6; color: var(--ink); }
+/* The sections in six groups: chips that stay on screen under the top bar, one group on screen at a time. */
+.pm-groups { position: sticky; top: 68px; z-index: 6; display: flex; gap: 8px; overflow-x: auto; margin: 0; padding: 8px 0; background: #f3f4f7; scrollbar-width: none; }
+.pm-groups::-webkit-scrollbar { display: none; }
+.pm-groups .na-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding-inline: 14px; }
+.pm-groups .na-chip svg { width: 15px; height: 15px; }
+.pm-dot { width: 8px; height: 8px; border-radius: 50%; background: #e0a100; flex: 0 0 auto; }
+.pm-dot.is-wait { background: #1f3a8a; }
+.pm-groups .na-chip.on .pm-dot.is-wait { background: #9db4ff; }
+.pm-edit[data-grp="basics"] > .pm-sec:not([data-in="basics"]),
+.pm-edit[data-grp="prices"] > .pm-sec:not([data-in="prices"]),
+.pm-edit[data-grp="options"] > .pm-sec:not([data-in="options"]),
+.pm-edit[data-grp="avail"] > .pm-sec:not([data-in="avail"]),
+.pm-edit[data-grp="print"] > .pm-sec:not([data-in="print"]),
+.pm-edit[data-grp="more"] > .pm-sec:not([data-in="more"]) { display: none; }
 .pm-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; padding: 12px 16px; border-radius: var(--radius); background: var(--pm-warn-bg); color: #6b4200; border: 1px solid #f1d9a6; }
 .pm-banner.is-new { background: #e8eefc; color: #17397a; border-color: #c8d6f6; }
 .pm-banner.is-archived { background: #f1f3f6; color: #3a404c; border-color: #dde1e8; }
 .pm-banner > div { flex: 1 1 260px; line-height: 1.5; }
-.pm-sec { padding: 16px 18px; scroll-margin-top: 120px; }
+.pm-sec { padding: 18px; scroll-margin-top: 140px; }
 .pm-sec-head { margin-bottom: 12px; }
+#pm-root .pm-sec-head h3 { font-size: 18px; }
 .pm-sec-head p { margin: 4px 0 0; line-height: 1.6; }
-.pm-sec-foot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* Save sits at the end of its section; while something there is not saved (or waits for Management) it stays in view,
+   just above the phone's bottom bar (--pm-under: that bar's height, measured by the page). */
+.pm-sec-foot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin: 14px -18px -18px; padding: 10px 18px; border-top: 1px solid var(--line); background: #fff; border-radius: 0 0 14px 14px; }
+.pm-sec-foot.is-on { position: sticky; bottom: var(--pm-under, 0px); z-index: 4; box-shadow: 0 -8px 16px -10px rgba(16, 24, 40, .22); }
+.pm-sec-foot .btn { min-height: 44px; min-width: 96px; }
 .pm-dirty { color: var(--pm-warn); font-weight: 600; margin-inline-end: auto; }
 .pm-dirty::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #e0a100; margin-inline-end: 6px; }
+.pm-dirty.pm-waiting { color: #1f3a8a; }
+.pm-dirty.pm-waiting::before { background: #1f3a8a; }
+.pm-hint { color: var(--ink-2); margin-inline-end: auto; }
+.pm-dirty:not([hidden]) ~ .pm-hint { display: none; }
+/* (The page's messages go above a Save bar kept at the bottom.) */
+body.na:has(#tab-products:not([hidden]) .pm-sec-foot.is-on) #toast-root { bottom: 84px; }
+.pm-code { margin: 14px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); }
+.pm-code bdi { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--ink); }
+/* Product codes (SKU, #136): the card under the code line, its table of every colour × size (the approved mock-up). */
+.pm-row-title .na-sku { align-self: center; }
+.pm-sku { margin: 14px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.pm-sku h4 { margin: 0; font-size: 15.5px; }
+.pm-sku > p { margin: 4px 0 0; line-height: 1.7; }
+.pm-sku-wrap { overflow-x: auto; }
+.pm-sku-tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 8px; }
+.pm-sku-tbl th, .pm-sku-tbl td { border-top: 1px solid var(--line); padding: 6px 8px; text-align: start; }
+.pm-sku-tbl th { font-weight: 700; }
+.pm-sku-tbl .na-sku { background: transparent; padding: 0; }
+.pm-sku-all { margin-top: 8px; }
+/* Prices that only Management changes: plain values, not grey boxes, with one line saying so. */
+.pm-lock-note { margin: 0 0 14px; }
+.pm-sec.is-locked input:disabled { border-color: transparent; background: #f3f4f7; color: var(--ink); opacity: 1; -webkit-text-fill-color: var(--ink); font-weight: 700; }
 
 /* Segmented On / Sold out / Off */
 .pm-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; flex: none; }
@@ -242,16 +325,18 @@
 .pm-drop.is-over { border-color: var(--accent); background: var(--accent-soft); }
 .pm-drop.is-full { opacity: .7; }
 .pm-upload-msg:empty { display: none; }
-.pm-photos { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pm-photos { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 240px)); gap: 12px; }
 .pm-ph { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; cursor: grab; }
 .pm-ph.is-main { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .pm-ph.is-target { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .pm-ph img { width: 100%; aspect-ratio: 1; object-fit: cover; background: #f1f3f6; }
 .pm-main-badge { position: absolute; top: 6px; inset-inline-start: 6px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
-.pm-ph-btns { display: flex; gap: 4px; padding: 6px; flex-wrap: wrap; }
-.pm-ph-btns .btn { padding: 4px 8px; font-size: 12px; }
+.pm-ph-btns { display: flex; gap: 6px; padding: 8px; flex-wrap: nowrap; justify-content: space-between; }
+.pm-ph-btns .btn { padding: 4px 8px; font-size: 12px; min-height: 36px; min-width: 36px; white-space: nowrap; }
 .pm-ph-btns [data-ph="main"] { flex: 1; }
-.pm-ph-btns [data-ph="del"] { margin-inline-start: auto; }
+/* Delete sits on the picture's corner, so the row under it fits "earlier · make it the main one · later" on one line. */
+.pm-ph-btns [data-ph="del"] { position: absolute; top: 6px; inset-inline-end: 6px; width: 36px; height: 36px; margin: 0; padding: 0; border-radius: 10px; background: #fff; box-shadow: 0 1px 4px rgba(16, 24, 40, .25); }
+.pm-drop .btn { min-height: 44px; }
 
 /* Status: In the shop / Paused / Stopped selling, with its buttons */
 .pm-state { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--line); border-inline-start-width: 4px; border-radius: 10px; margin-bottom: 4px; }
@@ -285,12 +370,7 @@
   .pm-grid3 { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 640px) {
-  .pm-top, .pm-sec, .pm-staff { padding: 14px; }
-  .pm-tools { grid-template-columns: 1fr; }
-  .pm-row { grid-template-columns: 56px minmax(0, 1fr); gap: 10px; padding: 10px; }
-  .pm-thumb { width: 56px; height: 64px; }
-  .pm-row-acts { grid-column: 1 / -1; justify-content: stretch; max-width: none; }
-  .pm-row-acts .btn { flex: 1 1 auto; }
+  .pm-staff { padding: 14px; }
   .pm-grid2, .pm-grid3 { grid-template-columns: 1fr; }
   .pm-grid4 { grid-template-columns: 1fr 1fr; }
   .pm-ehead { padding: 12px; }
@@ -301,9 +381,8 @@
   .pm-pt-row { grid-template-columns: minmax(0, 1fr) 90px minmax(0, .9fr); padding: 6px 8px; gap: 6px; }
   .pm-opt .pm-seg { order: 5; }
   .pm-size-labels { flex-basis: 100%; }
-  .pm-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pm-ph-btns .btn { padding: 6px 10px; font-size: 13px; }
   .pm-seg-opt span { padding: 6px 9px; }
-  .pm-sec-foot .btn-primary { flex: 1; }
   .pm-dlg-form { padding: 16px; }
   .pm-dlg-btns .btn { flex: 1; }
   .pm-who { display: none; }
@@ -379,3 +458,74 @@
 .pm-num-msg { display: block; margin-top: 4px; font-size: 12px; line-height: 1.45; font-weight: 600; color: var(--pm-warn); overflow-wrap: anywhere; }
 .pm-num-msg.is-bad { color: var(--bad); }
 .pm-num-msg[hidden] { display: none; }
+
+/* ---------- Phones and narrow windows (the shell's bottom bar shows under 1000 px) ---------- */
+@media (max-width: 999px) {
+  .pm-ico-note { flex-wrap: nowrap; }
+  .pm-ico-note > span { flex: 1 1 auto; min-width: 0; }
+  .pm-ico-note .btn-sm { flex: 0 0 auto; white-space: nowrap; margin-inline-start: 0; min-height: 44px; }
+  /* search on its own line; the state and "+ New product" share the next */
+  #pm-root .na-toolbar .pm-select { flex: 1 1 0; }
+  #pm-root .na-toolbar .na-main { flex: 0 0 auto; }
+  #pm-root .na-toolbar .btn { flex: 0 0 auto; }
+  .pm-cats { scrollbar-width: none; }
+  .pm-cats::-webkit-scrollbar, .pm-miss::-webkit-scrollbar { display: none; }
+  .pm-miss { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; margin-inline-start: 0; padding-bottom: 2px; scrollbar-width: none; }
+  .pm-miss > * { flex: 0 0 auto; }
+  /* (the row's own words stay put while its chips slide under them) */
+  .pm-miss b { position: sticky; inset-inline-start: 0; z-index: 1; align-self: stretch; display: inline-flex; align-items: center; padding-inline-end: 8px; margin-inline-end: -8px; background: #f3f4f7; }
+  .pm-miss button { min-height: 44px; padding-inline: 14px; }
+  /* a row: picture, name, price; its tags; then three finger-size buttons */
+  #pm-rows .pm-row { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "pic main price" "pic tags tags" "acts acts acts"; gap: 6px 12px; padding: 12px; }
+  #pm-rows .pm-thumb { grid-area: pic; align-self: start; }
+  #pm-rows .pm-row-main { grid-area: main; }
+  #pm-rows .pm-price { grid-area: price; font-size: 14px; }
+  #pm-rows .pm-pills { grid-area: tags; }
+  #pm-rows .pm-row-acts { grid-area: acts; margin-top: 4px; }
+  #pm-rows .pm-row-acts .btn { flex: 1 1 auto; min-height: 44px; }
+  #pm-rows .pm-row-acts .pm-dots { min-width: 48px; flex: 0 0 48px; }
+  .pm-line2 { display: none; }
+  .pm-menu-item { min-height: 44px; }
+  .pm-more .btn { width: 100%; min-width: 0; }
+  .pm-log > summary { min-height: 44px; }
+  /* the edit page: header in three lines, chips slide, the Save bar one line above the bottom bar */
+  .pm-ehead { padding: 8px 12px 12px; }
+  .pm-back { min-height: 44px; margin-bottom: 0; }
+  .pm-ehead-main { gap: 10px 12px; align-items: flex-start; }
+  .pm-ehead-text { flex: 1 1 0; min-width: 0; }
+  .pm-ehead-btns { width: 100%; }
+  .pm-ehead-btns .btn { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .pm-groups { top: 64px; }
+  .pm-groups .na-chip { min-height: 44px; }
+  .pm-sec { padding: 14px; }
+  .pm-sec-foot { margin: 12px -14px -14px; padding: 10px 14px; flex-wrap: nowrap; }
+  .pm-sec-foot .btn { min-width: 0; padding-inline: 14px; }
+  .pm-sec-foot .btn-primary { flex: 1 1 auto; }
+  .pm-sec-foot .pm-dirty, .pm-sec-foot .pm-hint { font-size: 13px; }
+  .pm-sec-foot .pm-dirty { white-space: nowrap; }
+  /* sent and waiting: the line above a full-width button, as approved (they shared a line and the button wrapped. #124) */
+  .pm-sec-foot:has(.pm-dirty.pm-waiting:not([hidden])) { flex-wrap: wrap; }
+  .pm-sec-foot .pm-dirty.pm-waiting { flex: 1 1 100%; white-space: normal; margin-inline-end: 0; }
+  .pm-sec-foot:has(.pm-dirty.pm-waiting:not([hidden])) .btn-primary { flex: 1 1 100%; }
+  body.na:has(#tab-products:not([hidden]) .pm-sec-foot.is-on .pm-dirty.pm-waiting:not([hidden])) #toast-root { bottom: calc(var(--pm-under, 60px) + 112px); }
+  body.na:has(#tab-products:not([hidden]) .pm-sec-foot.is-on) #toast-root { bottom: calc(var(--pm-under, 60px) + 76px); }
+  .pm-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pm-ph-btns { flex-wrap: wrap; justify-content: center; }
+  .pm-ph-btns .btn { min-height: 44px; min-width: 44px; }
+  .pm-ph-btns [data-ph="main"] { flex: 1 1 100%; order: 3; }
+  .pm-ph-btns [data-ph="del"] { width: 44px; height: 44px; top: 4px; inset-inline-end: 4px; }
+  /* nothing to tap under 44 px */
+  #pm-root .pm-sec .btn, #pm-root .pm-banner .btn, #pm-root .pm-staff .btn { min-height: 44px; }
+  #pm-root .pm-sec input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]), #pm-root .pm-sec select { min-height: 44px; }
+  .pm-sw-btn { width: 44px; height: 44px; }
+  .pm-seg-opt span { min-height: 44px; display: flex; align-items: center; }
+  .pm-mode span { min-height: 44px; }
+  #pm-root .pm-sec label.check { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+  .pm-chg .link-btn, #pm-log .link-btn, #pm-plog .link-btn, .pm-add > summary { min-height: 44px; display: inline-flex; align-items: center; }
+  .pm-dlg .btn, .pm-dlg input:not([type="checkbox"]):not([type="radio"]), .pm-dlg select { min-height: 44px; }
+  .pm-radio { min-height: 44px; }
+  dialog.pm-ask .ask-form-btns .btn { flex: 1 1 auto; }
+}
+/* #140: each stock box with its product code under it. */
+.pm-vs-cellw { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.pm-vs-sku { font: 600 10.5px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #6b7280; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }

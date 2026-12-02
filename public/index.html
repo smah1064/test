@@ -77,21 +77,13 @@
       <div class="hm-hero-art" id="hero-art" aria-hidden="true"></div>
     </section>
 
-    <!-- Why order here, right under the banner (owner's OK, UX item B, 26 Nov). These four while the shop takes cash
-         on delivery (today); from launch (paying in advance only, src/payment-wording.js) the four under them instead. -->
-    <ul class="hm-trust" aria-label="" data-i18n-aria="hm.trustLabel" data-prepay-hide>
-      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg><span><strong data-i18n="hm.trust.deliveryT"></strong><small data-i18n="hm.trust.deliveryS"></small></span></li>
-      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span><strong data-i18n="hm.trust.proofT"></strong><small data-i18n="hm.trust.proofS"></small></span></li>
-      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M11 9l2-1.5V16"/></svg><span><strong data-i18n="hm.trust.oneT"></strong><small data-i18n="hm.trust.oneS"></small></span></li>
-      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span><strong data-i18n="hm.trust.payT"></strong><small data-i18n="hm.trust.payS"></small></span></li>
-    </ul>
-    <!-- From launch (owner's OK, UX item 1, 27 Nov): pay in advance (the ways to pay), the 7-day guarantee (its page),
-         the real delivery days (filled from the shop's settings) and the proof. Hidden and empty until then. -->
-    <ul class="hm-trust hm-trust-prepay" aria-label="" data-i18n-aria="hm.trustLabel" data-prepay-only hidden>
-      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg><span><strong data-prepay-only data-prepay-i18n="hm.trust2.payT" hidden></strong><small data-prepay-only data-prepay-i18n="hm.trust2.payS" hidden></small></span></li>
-      <li class="hm-trust-guar"><a data-prepay-only data-prepay-href="/guarantee" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M8.8 12.2l2.2 2.2 4.3-4.4"/></svg><span><strong data-prepay-only data-prepay-i18n="hm.trust2.guarT" hidden></strong><small data-prepay-only data-prepay-i18n="hm.trust2.guarS" hidden></small></span></a></li>
-      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg><span><strong data-prepay-only data-trust-days="title" hidden></strong><small data-prepay-only data-trust-days="text" hidden></small></span></li>
-      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span><strong data-prepay-only data-prepay-i18n="hm.trust2.proofT" hidden></strong><small data-prepay-only data-prepay-i18n="hm.trust2.proofS" hidden></small></span></li>
+    <!-- Why order here, right under the banner (owner's OK, UX items B and 1): pay in advance (the ways to pay), the
+         7-day guarantee (its page), the real delivery days (filled from the shop's settings) and the proof. -->
+    <ul class="hm-trust hm-trust-prepay" aria-label="" data-i18n-aria="hm.trustLabel">
+      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg><span><strong data-i18n="hm.trust2.payT"></strong><small data-i18n="hm.trust2.payS"></small></span></li>
+      <li class="hm-trust-guar"><a href="/guarantee"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M8.8 12.2l2.2 2.2 4.3-4.4"/></svg><span><strong data-i18n="hm.trust2.guarT"></strong><small data-i18n="hm.trust2.guarS"></small></span></a></li>
+      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg><span><strong data-trust-days="title"></strong><small data-trust-days="text"></small></span></li>
+      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span><strong data-i18n="hm.trust2.proofT"></strong><small data-i18n="hm.trust2.proofS"></small></span></li>
     </ul>
 
     <!-- How it works, right after the points (owner's OK, UX item 5, 27 Nov; compact on phones). -->
@@ -110,13 +102,6 @@
     <!-- New and best sellers, then rows by theme (filled from the catalogue). -->
     <div id="hm-rows"></div>
 
-    <!-- Why order here (today; from launch the points under the banner say it, so this box is not shown) -->
-    <section class="hm-benefits" aria-label="" data-i18n-aria="hm.whyLabel" data-prepay-hide>
-      <div class="hm-benefit"><span class="hm-ico" aria-hidden="true">⚡</span><div><strong data-i18n="hm.b1.title"></strong><p data-i18n="hm.b1.text"></p></div></div>
-      <div class="hm-benefit"><span class="hm-ico" aria-hidden="true">✅</span><div><strong data-i18n="hm.b2.title"></strong><p data-i18n="hm.b2.text"></p></div></div>
-      <div class="hm-benefit"><span class="hm-ico" aria-hidden="true">💵</span><div><strong data-i18n="hm.b3.title"></strong><p data-i18n="hm.b3.text"></p></div></div>
-      <div class="hm-benefit"><span class="hm-ico" aria-hidden="true">🧾</span><div><strong data-i18n="hm.b4.title"></strong><p data-i18n="hm.b4.text"></p></div></div>
-    </section>
 
     <section id="products">
       <div class="section-title">
@@ -150,6 +135,9 @@
   <script src="/js/i18n.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
+  <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
+  <script src="/js/i18n-marketing.js"></script>
+  <script src="/js/marketing-site.js"></script>
   <script>
     (async () => {
       const { t, tr, esc, money } = POD;
@@ -303,6 +291,9 @@
           .replace(/[^\p{L}\p{N}]+/gu, ' ')
           // ("بابا نويل" is Santa, not dad: one word of its own, so a Father's Day search doesn't list Christmas. QA 25 Nov.)
           .replace(/(^| )بابا نويل(?= |$)/g, '$1santa')
+        // ("Back to school" and "Sham El-Nessim" are one thing each, said in three words. Owner's OK, search tags, 28 Nov.)
+        .replace(/(^| )back to school(?= |$)/g, '$1school')
+        .replace(/(^| )sham el nessim(?= |$)/g, '$1shamelnessim')
           .trim();
         // Spelt with or without the long ي (تيشرت / تيشيرت).
         const loose = (s) => s.replace(/ي/g, '').replace(/ +/g, ' ');
@@ -355,6 +346,15 @@
           graduation: 'graduation, graduate, تخرج, حفلة تخرج',
           engagement: 'engagement, engaged, خطوبة',
           prayermat: 'prayer mat, prayer rug, سجادة صلاة, مصلية, مصلاية',
+        // The seasons and occasions the products are tagged with (src/products.js, MADE_FOR and SUITS; owner's OK, 28 Nov).
+        // (Not عيد alone: it is also the عيد of عيد ميلاد and عيد الأم. Not الميلاد: a birthday too.)
+        ramadan: 'ramadan, ramadhan, ramadan kareem, رمضان, رمضاني, رمضانية, رمضان كريم, فانوس, فوانيس, سحور, افطار, ياميش',
+        eid: 'eid, eid mubarak, eid al fitr, eid al adha, عيد الفطر, عيد الاضحى, عيد الأضحى, عيد الكبير, عيد صغير, العيد, عيدية, عيديات, كحك',
+        newyear: 'new year, newyear, new years, راس السنة, رأس السنة, السنة الجديدة',
+        school: 'school, schools, مدرسة, مدارس, دراسة, دراسي, دراسية, مدرسي, مدرسية',
+        halloween: 'halloween, هالوين, هالويين',
+        shamelnessim: 'shamelnessim, sham elnessim, شم النسيم, شم نسيم',
+        corporate: 'corporate, company, companies, office, شركة, شركات, موظفين, موظف',
         };
         const sameAs = new Map();
         for (const [k, list] of Object.entries(SAME)) for (const w of list.split(',')) sameAs.set(norm(w), k);
@@ -497,7 +497,7 @@
         // the name also as it is spelt, without the forgiving ي (see rank).
         // Its occasions (src/products.js, OCCASIONS: gift, birthday, mom…), as whole words or what they name, so "tea" is
         // not the "teacher" of a mug and "men" not the "engagement" of a cushion.
-        return [p.id, { all: SEARCH.index(text, true), about: SEARCH.index([p.description && p.description.en, p.description && p.description.ar].join(' '), true), name: ` ${norm(name)} `, named, spelt: { ...named, loose: '' }, sized: SEARCH.index(sizeWords(p), true), colored: SEARCH.index(colorWords(p)), occasion: SEARCH.index((p.occasions || []).join(' ')) }];
+        return [p.id, { all: SEARCH.index(text, true), about: SEARCH.index([p.description && p.description.en, p.description && p.description.ar].join(' '), true), name: ` ${norm(name)} `, named, spelt: { ...named, loose: '' }, sized: SEARCH.index(sizeWords(p), true), colored: SEARCH.index(colorWords(p)), occasion: SEARCH.index((p.occasions || []).join(' ')), made: SEARCH.index((p.madeFor || []).join(' ')) }];
       }));
       // The search, on product text only: markup typed into the box ("<b>") is not a word.
       const typed = () => q.replace(/<[^<>]*>/g, ' ');
@@ -750,10 +750,17 @@
         // the best gifts first (their order in src/products.js: the mugs, the T-shirt, the cushion…), then the rest (5); any
         // other search lists what has the words in its own text first (5: «عيد ميلاد», the invitations), then what only its
         // occasions find (6, in the same order). (Owner's OK, UX item 4, 27 Nov.)
-        const byOccasion = (h, tq) => (tq.some((term) => term.concepts.includes('gift')) ? (!SEARCH.match(h.occasion, tq, 'word') ? 5 : tq.some((term) => SEARCH.match(h.named, [term], 'word')) ? 4 : 4.5) : tq.every((term) => term.word && term.word.length <= 2 && term.concepts.length) && SEARCH.match(h.occasion, tq, 'word') ? 4.6 : tq.every((term) => inText(h, term) || isColor(h, term) || forYear(h, term)) ? 5 : 6);
-        const rank = (p) => { const h = hay.get(p.id); const tz = ts.filter((w) => ts.length < 2 || !SEARCH.match(h.sized, SEARCH.query(w))); const tc = tz.filter((w) => !SEARCH.query(w).every((term) => isColor(h, term) || forYear(h, term))); const tw = tc.length ? tc : tz; const tq = tw.length === ts.length ? qs : SEARCH.query(tw.join(' ')); return SEARCH.match(h.spelt, tq, 'word') ? 0 : tw.every((w) => h.name.includes(` ${w}`)) ? 1 : SEARCH.match(h.named, tq, 'word') || tw.every((w) => loose(h.name).includes(` ${loose(w)}`)) ? 2 : SEARCH.match(h.named, tq, true) ? 3 : byOccasion(h, tq); };
+        const byOccasion = (h, tq) => (tq.some((term) => term.concepts.includes('gift')) ? (!SEARCH.match(h.occasion, tq, 'word') ? 5 : tq.some((term) => SEARCH.match(h.named, [term], 'word')) ? 4 : 4.5) : tq.every((term) => term.word && term.word.length <= 2 && term.concepts.length) && SEARCH.match(h.occasion, tq, 'word') ? 4.6 : SEARCH.match(h.occasion, tq, 'word') ? 4.8 : tq.every((term) => inText(h, term) || isColor(h, term) || forYear(h, term)) ? 5 : 6);
+        // Search tags (owner's OK, 28 Nov): after the names, what is made for the occasion searched (3.5, in its order in
+      // src/products.js MADE_FOR: the lanterns first for «رمضان»), and what suits it (4.8) before what only mentions it (5).
+      const madeAt = (p, tq) => Math.min(99, ...tq.flatMap((term) => [...term.concepts, ...(term.or || []).flatMap((x) => x.concepts)]).map((c) => (p.madeRank || {})[c] || 99));
+      const tier = (p) => { const h = hay.get(p.id); const tz = ts.filter((w) => ts.length < 2 || !SEARCH.match(h.sized, SEARCH.query(w))); const tc = tz.filter((w) => !SEARCH.query(w).every((term) => isColor(h, term) || forYear(h, term))); const tw = tc.length ? tc : tz; const tq = tw.length === ts.length ? qs : SEARCH.query(tw.join(' ')); return SEARCH.match(h.spelt, tq, 'word') ? 0 : tw.every((w) => h.name.includes(` ${w}`)) ? 1 : SEARCH.match(h.named, tq, 'word') || tw.every((w) => loose(h.name).includes(` ${loose(w)}`)) ? 2 : SEARCH.match(h.named, tq, true) ? 3 : SEARCH.match(h.made, tq, 'word') ? 3.5 + madeAt(p, tq) / 1000 : byOccasion(h, tq); };
+      // (Among products named with the words, what is made for them first, in the same order: «فانوس», «رمضان»: the lanterns.)
+      const rank = (p) => { const r = tier(p); return r <= 3 ? r + madeAt(p, qs) / 1000 : r; };
         if (ts.length) list = list.map((p, i) => [rank(p), i, p]).sort((x, y) => x[0] - y[0] || (x[0] > 3 && x[0] !== 5 ? (x[2].occasionRank || 99) - (y[2].occasionRank || 99) : 0) || x[1] - y[1]).map((x) => x[2]);
         document.getElementById('home-count').textContent = searching && list.length ? POD.plural('home.found', list.length, { q: q.trim() }) : '';
+        // («التسويق», stage 2: what was searched for and how many products it found, for «دوّروا عليها ومش لاقيينها».)
+        if (searching) document.dispatchEvent(new CustomEvent('pod:search', { detail: { q: q.trim(), n: list.length } }));
         // A search that finds nothing: «جرّب دول:» under the message, the top best sellers (the same cards), then a few
         // ready designs and the link to all of them (owner's OK, UX item 4, 27 Nov).
         let before = '';

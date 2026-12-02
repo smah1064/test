@@ -24,7 +24,8 @@ const { pipeline } = require('stream/promises');
 
 const NAME_RE = /^ebda3-backup-\d{8}-\d{4}(?:-\d{1,3})?\.tar\.gz$/;
 const SKIP_TOP = new Set(['backups', '.session-secret', '.signin-limits.json', 'models', 'img-sized']);
-const SKIP_NAME = /(?:\.lock|\.tmp|\.part)$|^\.session-secret\./;
+// (And the marketing counter's open day: its salt and visits file never go into a backup; closed days keep totals.)
+const SKIP_NAME = /(?:\.lock|\.tmp|\.part)$|^\.session-secret\.|^salt-\d{4}-\d{2}-\d{2}\.txt$|^hits-\d{4}-\d{2}-\d{2}\.jsonl/;
 const KEEP_DAYS = 3; // a finished backup waits this long on the server to be downloaded
 const KEEP_COUNT = 2; // and only the newest two are kept (each is as big as the shop's files)
 // The backup being made is written here, then renamed to its own name. One name for every start, created only when

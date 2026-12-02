@@ -92,6 +92,33 @@ test('order numbers: POD-1014, 1014, Arabic digits, any case', () => {
   assert.deepStrictEqual(found([a, b], '101'), ['POD-1014', 'POD-1015']);
 });
 
+test('an order whose number is exactly what was typed comes first, before orders whose phone holds the digits (#20)', () => {
+  const asked = order({ number: 'POD-1002', createdAt: '2026-11-10T10:00:00Z', customer: { phone: '01099988877' } });
+  const p1 = order({ number: 'POD-1018', createdAt: '2026-11-24T10:00:00Z', customer: { phone: '01002223344' } });
+  const p2 = order({ number: 'POD-1013', createdAt: '2026-11-22T10:00:00Z', customer: { phone: '01002223344' } });
+  const p3 = order({ number: 'POD-1006', createdAt: '2026-11-18T10:00:00Z', customer: { phone: '01002223344' } });
+  const other = order({ number: 'POD-1020', createdAt: '2026-11-25T10:00:00Z', customer: { phone: '01155566677' } });
+  const all = [other, p1, p2, p3, asked]; // (newest first, as the server sends them)
+  for (const q of ['1002', 'POD-1002', 'pod1002', 'pod-1002', 'POD 1002', '١٠٠٢', 'POD-١٠٠٢']) {
+    for (const sort of ['new', 'old', 'due']) {
+      const list = ids(run(all, { q, sort }).list);
+      assert.strictEqual(list[0], 'POD-1002', `${q} / ${sort}: ${list}`);
+    }
+  }
+  // The phone matches still follow, in the sort picked.
+  assert.deepStrictEqual(ids(run(all, { q: '1002' }).list), ['POD-1002', 'POD-1018', 'POD-1013', 'POD-1006']);
+  assert.deepStrictEqual(ids(run(all, { q: '1002', sort: 'old' }).list), ['POD-1002', 'POD-1006', 'POD-1013', 'POD-1018']);
+  // Only an exact number: a piece of one ranks nothing (the sort stays).
+  assert.deepStrictEqual(ids(run(all, { q: '100' }).list), ids(run(all, { q: '100' }).list.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))));
+  assert.strictEqual(F.isExactNumber(asked, '10023'), false);
+  assert.strictEqual(F.isExactNumber(asked, '100'), false);
+  assert.strictEqual(F.isExactNumber(asked, 'pod'), false);
+  assert.strictEqual(F.isExactNumber(asked, 'xyz1002'), false);
+  assert.strictEqual(F.isExactNumber(asked, 'pod1002'), true);
+  // No search: newest first as before.
+  assert.deepStrictEqual(ids(run(all, {}).list), ids(all));
+});
+
 test('names, email, city and governorate in both languages, ignoring case, Arabic letter variants and short vowels', () => {
   const ahmed = order({ customer: { name: 'أحمد سعيد', email: 'Ahmed.Said@Example.com', city: 'مصر الجديدة', governorate: 'giza', governorateName: { en: 'Giza', ar: 'الجيزة' } } });
   const fatma = order({ customer: { name: 'فاطمة مُنى', email: null, city: 'Smouha', governorate: 'alexandria', governorateName: { en: 'Alexandria', ar: 'الإسكندرية' } } });
@@ -175,10 +202,10 @@ test('each status chip, with live counts within the search and the more filters'
   assert.deepStrictEqual(chip('shipped'), want('shipped', 'lateShipped'));
   assert.deepStrictEqual(chip('delivered'), want('delivered', 'deliveredAt', 'deliveredLate'));
   assert.deepStrictEqual(chip('late'), want('late', 'lateShipped'), 'by-day passed in Cairo, not delivered (shipped still counts)');
-  assert.deepStrictEqual(plain(r.counts), { all: 14, review: 1, customer: 2, received: 3, in_production: 2, ready: 1, shipped: 2, delivered: 3, late: 2 });
+  assert.deepStrictEqual(plain(r.counts), { all: 14, review: 1, customer: 2, received: 3, in_production: 2, ready: 1, shipped: 2, delivered: 3, late: 2, cancelled: 0 });
   // Counts follow the search and the more filters (not the chip picked).
   const express = run(all, { speed: 'express', chip: 'review' });
-  assert.deepStrictEqual(plain(express.counts), { all: 1, review: 0, customer: 0, received: 1, in_production: 0, ready: 0, shipped: 0, delivered: 0, late: 1 });
+  assert.deepStrictEqual(plain(express.counts), { all: 1, review: 0, customer: 0, received: 1, in_production: 0, ready: 0, shipped: 0, delivered: 0, late: 1, cancelled: 0 });
   assert.deepStrictEqual(express.list, []);
   // "Late" is by the day in Cairo: the next day, the one due today is late too.
   assert.deepStrictEqual(ids(run(all, { chip: 'late' }, { today: '2026-11-26' }).list).sort(), want('late', 'lateShipped', 'dueToday'));
@@ -293,7 +320,7 @@ test('the empty message names the search in its own direction (<bdi>) and offers
 });
 
 // ---------- Words ----------
-test('every text in English and Egyptian Arabic; "صاحب الموقع" not "محل"; no "·" beside Arabic numbers', () => {
+test('every text in English and Egyptian Arabic; "الإدارة" (never "صاحب الموقع") and never "محل"; no "·" beside Arabic numbers', () => {
   const window = { POD_STRINGS: {} };
   vm.runInNewContext(read('js/i18n.js'), { window });
   vm.runInNewContext(read('js/i18n-admin-shipping.js'), { window });

@@ -1,13 +1,14 @@
 /* 3D product preview (three.js). Units are inches, so every product is shown
  * at its real proportions with the customer's design mapped onto the printed
  * surface. Mugs and bottles are wrapped cylinders; posters, mouse pads, phone
- * cases, notebooks and cushions are modelled; clothing, caps and totes turn
+ * cases, notebooks, cushions and caps are modelled; clothing and totes turn
  * as a curved front/back panel built from the realistic mockups.
  */
 import * as THREE from 'three';
 import { OrbitControls } from '/vendor/three/OrbitControls.js';
 import { RoomEnvironment } from '/vendor/three/RoomEnvironment.js';
 import { buildLathe, hasProfile } from '/js/preview3d-lathe.js';
+import { buildCap } from '/js/preview3d-cap.js';
 
 const S = 2; // design canvases are rendered at 2x the 500 x 600 mockup space
 const MATERIALS = {
@@ -770,7 +771,7 @@ function buildPillow(m, color, tex, renderer, product) {
   return new THREE.Mesh(geo, [plain, plain, plain, plain, faces[0], faces[1] || faces[0]]);
 }
 
-/** Clothing, caps, totes: a gently curved panel with the realistic front and back renders. */
+/** Clothing, totes, bags: a gently curved panel with the realistic front and back renders. */
 function buildCard(color, tex, renderer, product) {
   const first = tex[product.sides[0].id].real;
   const firstImg = first.cutout || first;
@@ -1277,6 +1278,23 @@ function laserMats(look, hex, renderer, painted) {
   return { face: gloss, edge: new THREE.MeshPhysicalMaterial({ color: light ? base.clone().multiplyScalar(0.88) : base, roughness: 0.3, metalness: 0, envMapIntensity: 0.6 }) };
 }
 
+/**
+ * The face and cut-edge materials of one layer of wall art. Paint is a flat colour (edge: laser-burnt brown on lasercut
+ * products, raw board on CNC ones); wood, acrylic and mirror are the laser looks.
+ */
+function layerMats(material, renderer, process) {
+  const look = (material && material.look) || 'paint';
+  const hex = (material && material.hex) || '#999999';
+  if (look !== 'paint') return laserMats(look, hex, renderer, false);
+  const light = new THREE.Color(hex).getHSL({}).l > 0.8;
+  const face = new THREE.Color(hex);
+  if (light) face.multiplyScalar(0.86); // (a pale paint is toned down a little, or its lit top burns out)
+  return {
+    face: new THREE.MeshStandardMaterial({ color: face, roughness: 0.7, metalness: 0, envMapIntensity: 0.45 }),
+    edge: new THREE.MeshStandardMaterial({ color: process === 'lasercut' ? '#4a3324' : '#b08e6a', roughness: 0.9, metalness: 0, envMapIntensity: 0.3 }),
+  };
+}
+
 /** The print area's real size in inches at the chosen size (k: how much bigger than the standard size). */
 function printSize(side, t) {
   const r = t && t.rects && t.rects.trim;
@@ -1348,6 +1366,55 @@ function engraving(crop, w, h, renderer, opts = {}) {
   mesh.renderOrder = 3;
   return mesh;
 }
+/** Phone-sized screens get smaller textures and trace grids (plan 5.5). */
+function phoneSized() {
+  try {
+    return window.matchMedia('(max-width: 700px)').matches;
+  } catch (e) {
+    return false;
+  }
+}
+/**
+ * The soft dark line a layer throws on what lies under it, without shadow maps: a plane (w x h, facing +z) textured
+ * with the layer's own alpha drawn through a canvas shadow, the layer itself cut out again (as `raise()` in
+ * preview.js does), and masked by `belowCanvas` (what is really under the layer; null = everything). `gapIn` is the
+ * layer's height above the level below. The caller lays it just above that level's top face.
+ */
+function shadowDecal(layerCanvas, belowCanvas, w, h, gapIn, renderer) {
+  const sc = (phoneSized() ? 256 : 512) / Math.max(w, h);
+  const c = canvas(w * sc, h * sc);
+  const ctx = c.getContext('2d');
+  const gap = Math.max(2, gapIn * sc * 2); // in texture pixels (a little more than true, so a 3 mm layer still shows)
+  ctx.shadowColor = 'rgba(20, 12, 4, 0.42)';
+  ctx.shadowBlur = 0.9 * gap;
+  ctx.shadowOffsetX = 0.5 * gap;
+  ctx.shadowOffsetY = 0.7 * gap;
+  ctx.drawImage(layerCanvas, 0, 0, c.width, c.height);
+  ctx.shadowColor = 'transparent';
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.drawImage(layerCanvas, 0, 0, c.width, c.height);
+  if (belowCanvas) {
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(belowCanvas, 0, 0, c.width, c.height);
+  }
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({
+    map: texture(c, renderer), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  }));
+  mesh.renderOrder = 2;
+  return mesh;
+}
+/** A layer whose outline could not be traced: a plane with the layer's shape and colour (no cut edges). */
+function flatLayer(layerCanvas, w, h, material, renderer) {
+  const c = canvas(layerCanvas.width, layerCanvas.height);
+  const ctx = c.getContext('2d');
+  ctx.drawImage(layerCanvas, 0, 0);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = (material && material.hex) || '#999999';
+  ctx.fillRect(0, 0, c.width, c.height);
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({
+    map: texture(c, renderer), alphaTest: 0.5, roughness: 0.7, metalness: 0, envMapIntensity: 0.45,
+  }));
+}
 /** An arch: straight sides and bottom, the top a semicircle across the whole width. */
 function archShape(w, h) {
   const R = w / 2;
@@ -1368,6 +1435,26 @@ function beam(a, b, sw, sd, material) {
   mesh.position.copy(a).addScaledVector(dir, 0.5);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
   return mesh;
+}
+
+/** Four wooden bars round a w x h panel (`frame` = { widthIn, depthIn }), back at z = 0, standing depthIn proud. */
+function frameBars(w, h, frame, mats) {
+  const g = new THREE.Group();
+  const fw = frame.widthIn;
+  const z = frame.depthIn / 2;
+  const V = (x, y) => new THREE.Vector3(x, y, z);
+  const bars = [
+    [V(-w / 2 - fw, h / 2 + fw / 2), V(w / 2 + fw, h / 2 + fw / 2)],
+    [V(-w / 2 - fw, -h / 2 - fw / 2), V(w / 2 + fw, -h / 2 - fw / 2)],
+    [V(-w / 2 - fw / 2, -h / 2), V(-w / 2 - fw / 2, h / 2)],
+    [V(w / 2 + fw / 2, -h / 2), V(w / 2 + fw / 2, h / 2)],
+  ];
+  for (const [a, b] of bars) {
+    const bar = beam(a, b, fw, frame.depthIn, mats.face);
+    bar.userData.kind = 'frame';
+    g.add(bar);
+  }
+  return g;
 }
 
 /** A board's outline: rounded corners, or a true circle when the radius is half a square board (roundedRect's corners would bulge). */
@@ -1982,6 +2069,25 @@ function loadTrace() {
   }
   return traceLoading;
 }
+let layersLoading = null;
+/** The layer rules (public/js/layers.js, window.POD_LAYERS), loaded once when first needed. */
+function loadLayers() {
+  if (window.POD_LAYERS) return Promise.resolve(window.POD_LAYERS);
+  if (!layersLoading) {
+    layersLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = '/js/layers.js';
+      s.async = true;
+      s.onload = () => (window.POD_LAYERS ? resolve(window.POD_LAYERS) : reject(new Error('layers.js did not load')));
+      s.onerror = () => reject(new Error('layers.js did not load'));
+      document.head.appendChild(s);
+    }).catch((e) => {
+      layersLoading = null;
+      throw e;
+    });
+  }
+  return layersLoading;
+}
 function traceFailed(e) {
   console.warn('3D preview: could not trace the design', e);
   return null;
@@ -2044,9 +2150,9 @@ function smoothOutline(pts, px) {
  * nested by containment (even depth = solid, odd = a hole), plus the
  * downsampled alpha for finding edges. Null when the design is empty.
  */
-async function designOutline(crop, wIn) {
+async function designOutline(crop, wIn, maxPx = 600, simplify = 1) {
   if (!crop) return null;
-  const sc = Math.min(1, 600 / Math.max(crop.width, crop.height));
+  const sc = Math.min(1, maxPx / Math.max(crop.width, crop.height));
   const cw = Math.max(2, Math.round(crop.width * sc));
   const ch = Math.max(2, Math.round(crop.height * sc));
   const c = canvas(cw, ch);
@@ -2061,7 +2167,7 @@ async function designOutline(crop, wIn) {
   }
   if (!any) return null;
   const T = await loadTrace();
-  const res = T.trace(alpha, cw, ch, { threshold: 128, simplify: 1 });
+  const res = T.trace(alpha, cw, ch, { threshold: 128, simplify });
   const s = wIn / cw; // inches per pixel
   const list = [];
   for (const ct of (res && res.contours) || []) {
@@ -2382,8 +2488,359 @@ async function laserPuzzle(color, crop, w, h, m, renderer) {
   return g;
 }
 
+/**
+ * Ramadan lanterns (fanous): built from the very parts the workshop cuts (public/mockups/lanterns/<id>.json, made by
+ * scripts/lantern-3d.js from scripts/lantern-drawings.js). Every piece is the real outline with its real holes,
+ * 3 mm thick with darkened laser-cut edges: the four lattice walls with the warm light showing through, the plaque
+ * (and the arch overlay) in lighter wood with its carving and the customer's name, the cap plates, the faceted
+ * pierced roof, the two spines carrying the hanging ring, the collar and the base on its skirt and feet.
+ */
+const lanternData = {};
+function laserLantern(m, crop, w, h, renderer) {
+  const url = m.lantern.data;
+  lanternData[url] = lanternData[url] || fetch(url).then((r) => {
+    if (!r.ok) throw new Error(`lantern ${r.status}`);
+    return r.json();
+  });
+  return lanternData[url].then((d) => buildLantern(d, crop, w, renderer));
+}
+function buildLantern(d, crop, w, renderer) {
+  const MM = 1 / 25.4;
+  const T = d.t * MM;
+  const W = d.W;
+  const dark = laserMats('wood', '#9c6a3a', renderer, false);
+  dark.edge = new THREE.MeshStandardMaterial({ color: '#4a2c16', roughness: 0.95, metalness: 0, envMapIntensity: 0.3 });
+  const light = laserMats('wood', '#e2bd86', renderer, false);
+  light.edge = new THREE.MeshStandardMaterial({ color: '#6b4524', roughness: 0.95, metalness: 0, envMapIntensity: 0.3 });
+  // A drawn part (mm, y down) as a shape in inches (y up), centred on cx (x) and measured from y0 (y).
+  const toShape = (part, cx = 0, y0 = 0) => {
+    const v = (p) => new THREE.Vector2((p[0] - cx) * MM, -(p[1] - y0) * MM);
+    const s = new THREE.Shape(part.outline.map(v));
+    for (const hl of part.holes || []) s.holes.push(new THREE.Path(hl.map(v)));
+    return s;
+  };
+  // A part cut from the sheet: front face at +z / 2 … -z / 2 around its plane.
+  const sheet = (part, mats, cx, y0) => {
+    const geo = new THREE.ExtrudeGeometry(toShape(part, cx, y0), { depth: T, bevelEnabled: false, curveSegments: 1 });
+    geo.translate(0, 0, -T / 2);
+    return new THREE.Mesh(geo, [mats.face, mats.edge]);
+  };
+  const g = new THREE.Group();
+  const at = (o, x, y, z, ry = 0, rx = 0) => { o.position.set(x * MM, y * MM, z * MM); o.rotation.set(rx, ry, 0, 'YXZ'); g.add(o); return o; };
+  const Z = d.Z;
+
+  // The light inside: a warm box behind the walls and a smaller one in the roof (not lit by the room: it is the light).
+  const gl = canvas(64, 128);
+  const gctx = gl.getContext('2d');
+  const grd = gctx.createRadialGradient(32, 80, 6, 32, 80, 84);
+  grd.addColorStop(0, '#fff4cf');
+  grd.addColorStop(0.45, '#ffd479');
+  grd.addColorStop(1, '#f0a23a');
+  gctx.fillStyle = grd;
+  gctx.fillRect(0, 0, 64, 128);
+  const glowMat = new THREE.MeshBasicMaterial({ map: texture(gl, renderer) });
+  const inner = W - 2 * d.t - 2;
+  at(new THREE.Mesh(new THREE.BoxGeometry(inner * MM, (d.bodyH - 2) * MM, inner * MM), glowMat), 0, Z.zBaseTop + d.bodyH / 2, 0);
+  const roofIn = d.roof.r[0] * 2 - 12;
+  const roofGlow = new THREE.Mesh(new THREE.CylinderGeometry(d.roof.r[3] * 0.9 * MM, (roofIn / 2) * Math.SQRT2 * MM, (d.roof.z[3] - 2) * MM, 4, 1), new THREE.MeshBasicMaterial({ color: '#ffcf70' }));
+  roofGlow.rotation.y = Math.PI / 4;
+  at(roofGlow, 0, Z.zCapTop + (d.roof.z[3] - 2) / 2 + 1, 0, Math.PI / 4);
+  const warm = new THREE.PointLight(0xffb44a, 2.2, 14, 1.4);
+  at(warm, 0, Z.zBaseTop + d.bodyH * 0.45, 0);
+
+  // The walls: the front with its plaque window, the other three alike; each turned to face out.
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const wall = sheet(i === 0 ? d.walls.front : d.walls.side, dark, W / 2, 0);
+    const off = (W / 2 - d.t / 2) * MM;
+    wall.position.set(Math.sin(a) * off, Z.zBodyTop * MM, Math.cos(a) * off);
+    wall.rotation.y = a;
+    g.add(wall);
+  }
+  // The plaque (and the Arabesque's arch), glued on the front, in lighter wood.
+  const front = W / 2 + d.t / 2 + 0.05;
+  if (d.arch) at(sheet(d.arch, light, 0, 0), 0, Z.zBodyTop, front);
+  const plaque = at(sheet(d.plaque, light, 0, 0), 0, Z.zBodyTop - d.plaque.top, front + (d.arch ? d.t : 0));
+  // Its carving (the crescent and star, or the florets) and the customer's name, burnt into the face.
+  const xs = d.plaque.outline.map((p) => p[0]);
+  const ys = d.plaque.outline.map((p) => p[1]);
+  const px0 = Math.min(...xs); const pw = Math.max(...xs) - px0;
+  const py0 = Math.min(...ys); const ph = Math.max(...ys) - py0;
+  const U = 8; // px per mm
+  const art = canvas(pw * U, ph * U);
+  const actx = art.getContext('2d');
+  actx.fillStyle = '#4a2a12';
+  for (const poly of d.plaque.engrave) {
+    actx.beginPath();
+    poly.forEach(([x, y], k) => (k ? actx.lineTo : actx.moveTo).call(actx, (x - px0) * U, (y - py0) * U));
+    actx.closePath();
+    actx.fill('evenodd');
+  }
+  if (crop) {
+    const na = d.plaque.nameArea;
+    const ew = Math.min(na.w, w / MM); // the design's real width (mm), never wider than the name area
+    const eh = ew * (crop.height / crop.width);
+    actx.drawImage(crop, (na.x + na.w / 2 - ew / 2 - px0) * U, (na.y + na.h / 2 - eh / 2 - py0) * U, ew * U, eh * U);
+  }
+  const carving = engraving(art, pw * MM, ph * MM, renderer);
+  carving.position.set((px0 + pw / 2) * MM, -(py0 + ph / 2) * MM, T / 2 + 0.004);
+  plaque.add(carving);
+
+  // The cap plates on the body, the roof facets (four tiers, on all four sides), the spines and ring, the collar.
+  for (const c of d.caps) {
+    const xs2 = c.outline.map((p) => p[0]);
+    const half = (Math.max(...xs2) - Math.min(...xs2)) / 2;
+    at(sheet(c, dark, half, half), 0, c.z + d.t / 2, 0, 0, -Math.PI / 2);
+  }
+  d.roof.facets.forEach((f, i) => {
+    const r0 = d.roof.r[i]; const r1 = d.roof.r[i + 1];
+    const z0 = d.roof.z[i]; const z1 = d.roof.z[i + 1];
+    const tilt = Math.atan2(z1 - z0, r0 - r1); // from flat
+    for (let s = 0; s < 4; s++) {
+      const a = (s * Math.PI) / 2;
+      const facet = sheet(f, dark, 0, 0);
+      // The drawn trapezoid runs from its top edge (y 0) down to its wider bottom edge (y L): lift it so the
+      // bottom edge sits on r0, z0, then lean its top inwards to the roof's slope.
+      const Lf = Math.max(...f.outline.map((p) => p[1]));
+      facet.geometry.translate(0, Lf * MM, 0);
+      const o = new THREE.Group();
+      o.add(facet);
+      facet.rotation.x = -(Math.PI / 2 - tilt);
+      o.position.set(Math.sin(a) * (r0 - d.t / 2) * MM, (Z.zCapTop + z0) * MM, Math.cos(a) * (r0 - d.t / 2) * MM);
+      o.rotation.y = a;
+      g.add(o);
+    }
+  });
+  at(sheet(d.spines.a, dark, 0, 0), 0, Z.zCapTop, 0);
+  at(sheet(d.spines.b, dark, 0, 0), 0, Z.zCapTop, 0, Math.PI / 2);
+  const cx = (Math.max(...d.collar.outline.map((p) => p[0])) + Math.min(...d.collar.outline.map((p) => p[0]))) / 2;
+  at(sheet(d.collar, dark, cx, cx), 0, d.collar.z + d.t / 2, 0, 0, -Math.PI / 2);
+
+  // The base: the plate (and the Arabesque's two steps) on a skirt whose ends are the feet.
+  const flatPart = (part, z) => {
+    const xs3 = part.outline.map((p) => p[0]);
+    const c = (Math.max(...xs3) + Math.min(...xs3)) / 2;
+    at(sheet(part, dark, c, c), 0, z + d.t / 2, 0, 0, -Math.PI / 2);
+  };
+  flatPart(d.base.plate, d.base.plate.z);
+  for (const s of d.base.steps) flatPart(s, s.z);
+  if (d.base.pocket) flatPart(d.base.pocket, d.base.pocket.z);
+  const sk = d.base.skirt;
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const part = sheet(sk, dark, sk.w / 2, 0);
+    const off = (sk.w / 2 - d.t / 2) * MM;
+    part.position.set(Math.sin(a) * off, sk.h * MM, Math.cos(a) * off);
+    part.rotation.y = a;
+    g.add(part);
+  }
+
+  g.rotation.y = -0.45;
+  const BW = d.Z && d.base.plate.outline ? (Math.max(...d.base.plate.outline.map((p) => p[0])) - Math.min(...d.base.plate.outline.map((p) => p[0]))) * MM : W * MM;
+  g.userData.shadow = [BW * 2.2, BW * 2.2];
+  return g;
+}
+
+// --- Layered wall art: sheets of different colours glued on top of each other (docs/multilayer-plan.md, section 5) ---
+const LAYERED = { maxTraced: 10, maxPoints: 12000 };
+/** `layers` of a texture entry: { id: canvas } (or [{ id, crop }]) as an object of canvases. */
+function layerCanvases(layers) {
+  const out = {};
+  if (Array.isArray(layers)) {
+    for (const l of layers) {
+      const cv = l && (l.crop || l.canvas);
+      if (cv && cv.width && l.id) out[l.id] = cv;
+    }
+  } else if (layers && typeof layers === 'object') {
+    for (const [id, cv] of Object.entries(layers)) if (cv && cv.width) out[id] = cv;
+  }
+  return out;
+}
+/** One panel's part of a layer canvas (the canvas covers the print area; `p` = { x, y, w, h } as fractions of it). */
+function panelCrop(cv, p, maxSide) {
+  const sw = Math.max(1, p.w * cv.width);
+  const sh = Math.max(1, p.h * cv.height);
+  const sc = Math.min(1, maxSide / Math.max(sw, sh));
+  const c = canvas(sw * sc, sh * sc);
+  c.getContext('2d').drawImage(cv, p.x * cv.width, p.y * cv.height, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+/** Does the canvas have material anywhere (what the tracer sees: alpha of at least 128)? */
+function hasInk(cv) {
+  const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] >= 128) return true;
+  return false;
+}
+/** A path round a board inside the box (x, y, w, h); `cut`: rect, rounded, round or arch. */
+function boardPath(ctx, x, y, w, h, cut, r) {
+  if (cut === 'arch') {
+    const R = w / 2;
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x + w, y + R);
+    ctx.arc(x + w / 2, y + R, R, 0, Math.PI, true);
+    ctx.closePath();
+  } else if (ctx.roundRect && r > 0) ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+  else ctx.rect(x, y, w, h);
+}
+/** A copy of the layer with its rim drawn in (a border `rimPx` wide along the board's edge), so the layer is one piece. */
+function withRim(cv, rimPx, cut, rPx) {
+  const c = canvas(cv.width, cv.height);
+  const ctx = c.getContext('2d');
+  ctx.drawImage(cv, 0, 0);
+  if (rimPx > 0) {
+    ctx.beginPath();
+    boardPath(ctx, 0, 0, c.width, c.height, cut, rPx);
+    boardPath(ctx, rimPx, rimPx, c.width - 2 * rimPx, c.height - 2 * rimPx, cut, Math.max(0, rPx - rimPx));
+    ctx.fillStyle = '#000';
+    ctx.fill('evenodd');
+  }
+  return c;
+}
+const yieldToPage = () => (self.scheduler && self.scheduler.yield ? self.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+
+/**
+ * Multi-layer wall art: per panel (one, or the pieces of a set side by side) the stack of POD_LAYERS.stack, bottom to
+ * top: the back board, the cut layers (each traced from its own canvas and extruded to its thickness, in its own
+ * material), engravings, a soft shadow decal under each cut layer, and the frame. `tex[side].layers` holds one canvas
+ * per cut / engrave layer, all covering the print area. A layer whose trace fails or is too heavy becomes a flat
+ * plane; an empty layer is skipped; no layers at all (an old page): today's single cut-out.
+ */
+async function buildLayered(m, color, tex, renderer, product, options, sizeId) {
+  const side = product.sides[0];
+  const t = tex[side.id];
+  const { w, h, k } = printSize(side, t);
+  const cvs = layerCanvases(t && t.layers);
+  let P = null;
+  try {
+    P = await loadLayers();
+  } catch (e) {
+    console.warn('3D preview: layers.js did not load', e);
+  }
+  if (!sizeId) {
+    // Not told: the one size that prints at this scale (the back board is thicker on the bigger size).
+    const same = (product.sizes || []).filter((sz) => Math.abs((sz.printScale || 1) - k) < 0.005);
+    if (same.length === 1) sizeId = same[0].id;
+  }
+  const stack = P && Object.keys(cvs).length ? P.stack(product, { colorId: color.id, sizeId, options }) : null;
+  if (!stack) {
+    const look = laserLook(color, product);
+    const mats = look === 'clear' ? null : laserMats(look, color.hex, renderer, false);
+    return laserCutout(mats || laserMats('acrylic', color.hex, renderer), designCrop(t), w, h, { ...m, type: 'cutout' }, renderer);
+  }
+  const phone = phoneSized();
+  const IN = 1 / 25.4;
+  const cache = new Map();
+  const matsOf = (material) => {
+    const key = `${material.look}|${material.hex}`;
+    if (!cache.has(key)) cache.set(key, layerMats(material, renderer, product.process));
+    return cache.get(key);
+  };
+  const backing = stack.find((l) => l.kind === 'backing');
+  const panels = P.panelsOf(product);
+  const gap = panels.length < 2 ? 0 : typeof m.gapIn === 'number' ? m.gapIn * k : Math.max(0, panels[1].x - panels[0].x - panels[0].w) * w;
+  let x = -(w * panels.reduce((a, p) => a + p.w, 0) + gap * (panels.length - 1)) / 2;
+  const frameChoice = (() => {
+    const opt = (product.options || []).find((o) => o.id === 'frame');
+    const want = options && options.frame && typeof options.frame === 'object' ? options.frame.id : options && options.frame;
+    const c = opt && opt.choices.find((ch) => ch.id === want);
+    return m.frame && c && c.id !== 'none' && c.hex ? c : null;
+  })();
+  const frameMats = frameChoice ? laserMats('wood', frameChoice.hex, renderer, frameChoice.look === 'paint') : null;
+  const points = (r) => r.list.reduce((n, c) => n + c.pts.length, 0);
+  let traced = 0;
+  const g = new THREE.Group();
+  for (let pi = 0; pi < panels.length; pi++) {
+    const p = panels[pi];
+    const pw = w * p.w;
+    const ph = h * p.h;
+    const pg = new THREE.Group();
+    pg.userData = { kind: 'panel', panel: pi };
+    pg.position.set(x + pw / 2, (0.5 - p.y - p.h / 2) * h, 0);
+    x += pw + gap;
+    const add = (o, kind, id, mt) => {
+      o.userData = { ...o.userData, kind, layer: id, panel: pi, hex: mt.hex, look: mt.look };
+      pg.add(o);
+      return o;
+    };
+    const lower = []; // the cut layers built so far: what a higher layer's shadow can fall on
+    for (const layer of stack) {
+      const zIn = layer.zMm * IN;
+      const th = layer.thicknessMm * IN;
+      if (layer.kind === 'backing') {
+        const r = layer.cut === 'round' ? Math.min(pw, ph) / 2 : layer.cut === 'rounded' ? layer.radiusMm * IN : 0;
+        let shape;
+        if (layer.cut === 'arch') shape = archShape(pw, ph);
+        else if (r > 0) shape = boardShape(pw, ph, Math.min(r, pw / 2, ph / 2));
+        else shape = new THREE.Shape([new THREE.Vector2(-pw / 2, -ph / 2), new THREE.Vector2(pw / 2, -ph / 2), new THREE.Vector2(pw / 2, ph / 2), new THREE.Vector2(-pw / 2, ph / 2)]);
+        const sheet = cutSheet(shape, th, matsOf(layer.material));
+        sheet.position.z = zIn + th / 2;
+        add(sheet, 'sheet', layer.id, layer.material).userData.layerKind = 'backing';
+        continue;
+      }
+      if (!cvs[layer.id]) continue;
+      const crop = panelCrop(cvs[layer.id], p, phone ? 600 : 900);
+      if (!hasInk(crop)) continue;
+      if (layer.kind === 'engrave') {
+        const host = stack.find((l) => l.id === layer.on);
+        const e = engraving(crop, pw, ph, renderer, { frosted: Boolean(host && host.material.look === 'acrylic') });
+        e.position.z = zIn + 0.004;
+        add(e, 'engrave', layer.id, layer.material);
+        continue;
+      }
+      const pxIn = crop.width / pw;
+      const cut = backing ? backing.cut : 'rect';
+      const rPx = cut === 'round' ? (Math.min(pw, ph) / 2) * pxIn : cut === 'rounded' ? backing.radiusMm * IN * pxIn : 0;
+      const rim = withRim(crop, layer.rimMm * IN * pxIn, cut, rPx);
+      // The traces run one after another, with a breath between them, so the page stays responsive.
+      let o = null;
+      if (traced < LAYERED.maxTraced) {
+        traced++;
+        await yieldToPage();
+        const maxPx = phone ? 420 : 600;
+        o = await designOutline(rim, pw, maxPx).catch(traceFailed);
+        if (o && points(o) > LAYERED.maxPoints) o = await designOutline(rim, pw, maxPx, 2).catch(traceFailed);
+        if (o && points(o) > LAYERED.maxPoints) o = null;
+      }
+      // Its shadow on the level below: everywhere when a back board is there, else only where cut layers are.
+      const under = lower.filter((l) => l.level < layer.level);
+      const boardBelow = backing && backing.level < layer.level;
+      if (boardBelow || under.length) {
+        let below = null;
+        if (!boardBelow) {
+          below = canvas(rim.width, rim.height);
+          const bx = below.getContext('2d');
+          for (const l of under) bx.drawImage(l.cv, 0, 0);
+        }
+        const decal = shadowDecal(rim, below, pw, ph, th, renderer);
+        decal.position.z = zIn + 0.003;
+        add(decal, 'shadow', layer.id, layer.material);
+      }
+      lower.push({ level: layer.level, cv: rim });
+      if (o) {
+        const sheet = extrudeShapes(solidShapes(o.list), th, matsOf(layer.material));
+        sheet.position.z = zIn + th / 2;
+        add(sheet, 'sheet', layer.id, layer.material).userData.layerKind = 'cut';
+      } else {
+        const flat = flatLayer(rim, pw, ph, layer.material, renderer);
+        flat.position.z = zIn + th;
+        add(flat, 'flat', layer.id, layer.material).userData.layerKind = 'cut';
+      }
+    }
+    if (frameChoice) {
+      const bars = frameBars(pw, ph, { widthIn: m.frame.widthIn * k, depthIn: m.frame.depthIn }, frameMats);
+      bars.traverse((o) => { if (o.isMesh) o.userData = { ...o.userData, layer: 'frame', panel: pi, hex: frameChoice.hex, look: frameChoice.look }; });
+      pg.add(bars);
+    }
+    g.add(pg);
+  }
+  g.rotation.y = -0.3;
+  return g;
+}
+
 /** Every laser product (engraved or cut); cut ones come back as a promise (the outline is traced). */
-function buildLaser(m, color, tex, renderer, product) {
+function buildLaser(m, color, tex, renderer, product, options, sizeId) {
+  if (m.type === 'layered') return buildLayered(m, color, tex, renderer, product, options, sizeId);
   const side = product.sides[0];
   const t = tex[side.id];
   const { w, h, k } = printSize(side, t);
@@ -2399,6 +2856,7 @@ function buildLaser(m, color, tex, renderer, product) {
   if (m.type === 'cardholder') return laserCardholder(mats, crop, w, h, m, k, renderer, color);
   if (m.type === 'pen') return laserPen(look, mats, crop, w, h, m, renderer);
   if (m.type === 'wallet') return laserWallet(mats, crop, w, h, m, renderer, color, side);
+  if (m.type === 'lantern') return laserLantern(m, crop, w, h, renderer);
   return laserBlock(look, mats, crop, w, h, m, renderer, color);
 }
 
@@ -2417,7 +2875,7 @@ function contactShadow(width, y, depth = width * 0.55) {
   return m;
 }
 
-export function mount(container, { product, color, textures, spin = true, viewScale = 1 }) {
+export function mount(container, { product, color, textures, spin = true, viewScale = 1, options = null, sizeId = null }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -2445,7 +2903,7 @@ export function mount(container, { product, color, textures, spin = true, viewSc
   const hex = color.hex;
   let obj;
   // Laser products (cut ones come back as a promise: their outline is traced first).
-  if (m.material === 'laser' || product.laser) obj = buildLaser(m, color, textures, renderer, product);
+  if (m.material === 'laser' || product.laser) obj = buildLaser(m, color, textures, renderer, product, options, sizeId);
   // Drinkware measured for "New product from photo": turned from its measured profile (tapered bodies stay tapered).
   else if (hasProfile(m)) obj = buildLathe(m, hex, textures, renderer, product, product.sides[0], { THREE, canvas, texture, designCrop, mat });
   else if (m.type === 'mug' && product.sides.length > 1) {
@@ -2473,6 +2931,8 @@ export function mount(container, { product, color, textures, spin = true, viewSc
   else if (m.type === 'case') obj = buildCase(hex, textures, renderer, product);
   else if (m.type === 'notebook') obj = buildNotebook(hex, textures, renderer, product);
   else if (m.type === 'pillow') obj = buildPillow(m, hex, textures, renderer, product);
+  // The cap: a modelled crown and visor (a flat card of its photo turned into a sliver seen from the side).
+  else if (m.shape === 'cap') obj = buildCap(m, hex, textures, renderer, product, product.sides[0], { THREE, canvas, texture, designCrop, mat });
   else obj = buildCard(hex, textures, renderer, product);
 
   // Fit the whole product in view on any screen shape (phones are narrow, so

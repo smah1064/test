@@ -20,6 +20,7 @@ function loadPOD(lang) {
   const window = { addEventListener() {} };
   const context = { window, document, localStorage, sessionStorage: localStorage, setTimeout() {}, clearTimeout() {}, CustomEvent: class { constructor(type, init) { Object.assign(this, { type }, init); } }, console };
   vm.runInNewContext(read('js/i18n.js'), context);
+  vm.runInNewContext(read('js/i18n-admin-accounts.js'), context); // (Accounts' own words, #67)
   vm.runInNewContext(read('js/common.js'), context);
   return window.POD;
 }
@@ -92,29 +93,42 @@ test('accounts: the "items without costs" note is counted (one, two, 3-10, 11+) 
     assert.match(note(ar, n), /«الأسعار والتكاليف»/);
     assert.match(note(en, n), /"Prices & costs"/);
   }
-  assert.match(read('js/admin.js'), /\$\('acc-missing'\)\.textContent = POD\.plural\('acc\.missing', tt\.missingCosts\);/);
+  // (Stage 3 of the redesign, #67: the note sits under the statement, with «تقريبي» on the profit and a link to fill
+  // the costs in; counted the same way.)
+  const rough = (P, n) => P.plural('acc.roughNote', n);
+  assert.strictEqual(rough(en, 1), 'Profit is approximate: 1 item sold with no costs filled in, so its cost counts as 0.');
+  assert.strictEqual(rough(en, 11), 'Profit is approximate: 11 items sold with no costs filled in, so their cost counts as 0.');
+  assert.strictEqual(rough(ar, 1), 'الربح تقريبي: قطعة واحدة اتباعت من غير تكاليف متسجلة، فتكلفتها محسوبة صفر.');
+  assert.strictEqual(rough(ar, 2), 'الربح تقريبي: قطعتين اتباعوا من غير تكاليف متسجلة، فتكلفتهم محسوبة صفر.');
+  assert.match(rough(ar, 9), /^الربح تقريبي: ٩ قطع اتباعت/);
+  assert.match(rough(ar, 16), /^الربح تقريبي: ١٦ قطعة اتباعت/);
+  for (const n of [1, 2, 9, 11]) assert.doesNotMatch(rough(ar, n), /محل|acc\.roughNote/);
+  assert.match(read('js/admin-accounts.js'), /\$\{esc\(P\(\)\.plural\('acc\.roughNote', tt\.missingCosts\)\)\} <button type="button" class="link-btn" data-acc-fill>/);
 });
 
 test('accounts: saving a real cost never redraws the cost box being typed in', () => {
-  const src = read('js/admin.js');
-  const at = src.indexOf("$('tab-accounts').addEventListener('change'");
-  const change = src.slice(src.indexOf('const itemId = el.dataset.accItemCost;', at), src.indexOf("$('acc-ship-save')"));
+  // (Accounts: js/admin-accounts.js since stage 3 of the redesign, #67.)
+  const src = read('js/admin-accounts.js');
+  const change = src.slice(src.indexOf('async function saveRealCost(el) {'), src.indexOf('// ==================== 2. Prices and costs'));
   // The value is read when the box is left, before anything is awaited...
   // (Read as any digits since QA 25 Nov: "١٥٠" is 150, not an empty box that deleted the saved cost.)
-  const read0 = change.indexOf("const typed = numValue(el);\n    const value = typed === '' ? null : Number(typed);");
-  assert.ok(read0 > 0 && read0 < change.indexOf('await adminApi'));
+  const read0 = change.indexOf("const typed = H.numValue(el);\n    const value = typed === '' ? null : Number(typed);");
+  assert.ok(read0 > 0 && read0 < change.indexOf('await H.api'));
   assert.doesNotMatch(change, /JSON\.stringify\(\{ actual(Cost|Shipping): el\.value/);
-  // ...and the redraw after the save keeps the boxes while one is typed in (no full refreshAccounts()).
-  assert.doesNotMatch(change, /refreshAccounts\(\)/);
-  assert.match(change, /renderAccounts\(\{ keepBoxes: true \}\)/);
+  // ...and the redraw after the save keeps the boxes while one is typed in (no full refresh()).
+  assert.doesNotMatch(change, /refresh\(\)/);
+  assert.match(change, /renderOverview\(\{ keepBoxes: true \}\)/);
   assert.match(src, /if \(keepBoxes && \(typingCost\(\) \|\| costSaving\)\) \{\s*updateOrdersInPlace\(\);\s*acc\.redrawOrders = true;\s*return;/);
-  // Leaving the boxes brings the full table back.
-  assert.match(change, /addEventListener\('focusout'/);
+  // The box being typed in is never replaced in place.
+  assert.match(src, /if \(oi && ni && oi !== a\) \{ oi\.value = ni\.value; oi\.placeholder = ni\.placeholder; \}/);
+  // Leaving the boxes brings the full list back.
+  assert.match(src, /root\.addEventListener\('focusout'/);
 });
 
 test('admin item details: only numbers and units sit in the left-to-right part of the print size', () => {
   const src = read('js/admin.js');
-  const line = src.match(/item\.sides\.map\(\(s\) => `<dt>\$\{esc\(t\('admin\.spec\.print'[^\n]*/)[0];
+  // (One line per side, or per group of pages alike on a booklet: printGroups, 1 Dec 2026.)
+  const line = src.match(/printGroups\(item\)\.map\(\(\{ label, s \}\) => `<dt>\$\{esc\(label\)\}[^\n]*/)[0];
   const ltr = [...line.matchAll(/<bdi dir="ltr">([\s\S]*?)<\/bdi>/g)].map((m) => m[1]);
   assert.strictEqual(ltr.length, 2);
   for (const part of ltr) assert.doesNotMatch(part, /admin\.bleed|t\(/, part);

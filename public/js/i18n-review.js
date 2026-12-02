@@ -3,10 +3,10 @@
   const S = window.POD_STRINGS;
   // Item / order states the main string file may also define: keep its wording when it does.
   const shared = {
-    'admin.status.review': ['In review', 'قيد المراجعة'],
+    'admin.status.review': ['Needs review', 'محتاجة مراجعة'], // (one name for it everywhere, as on the chip and Today: #72)
     'admin.status.awaiting_approval': ['Waiting for customer', 'في انتظار موافقة العميل'],
     'admin.status.changes_requested': ['Changes requested', 'مطلوب تعديلات'],
-    'ship.status.in_review': ['In review', 'قيد المراجعة'],
+    'ship.status.in_review': ['Needs review', 'محتاجة مراجعة'], // (one name for it everywhere, as on the chip and Today: #72)
   };
   for (const k of Object.keys(shared)) if (!S[k]) S[k] = shared[k];
 
@@ -24,7 +24,7 @@
     'rv.copies': ['{n} names', '{n} اسم'],
     'rv.version': ['Version {v}', 'نسخة {v}'],
 
-    'rv.status.review': ['In review', 'قيد المراجعة'],
+    'rv.status.review': ['Needs review', 'محتاجة مراجعة'], // (one name for it everywhere, as on the chip and Today: #72)
     'rv.status.awaiting_approval': ['Waiting for customer', 'في انتظار العميل'],
     'rv.status.changes_requested': ['Changes requested', 'مطلوب تعديلات'],
     'rv.statusHelp.review': ['The shop needs to check this job before it can be printed.', 'إبداع لازم يراجع الطلب ده قبل ما يتطبع.'],
@@ -35,6 +35,7 @@
     'rv.reason.nameList': ['Name list: every piece has its own name', 'قائمة أسماء: كل قطعة باسم مختلف'],
     'rv.reason.embroidery': ['Embroidery: check the stitch file', 'تطريز: راجع ملف الغرز'],
     'rv.reason.imported': ['Imported artwork: check quality and rights', 'تصميم مستورد: راجع الجودة وحقوق الاستخدام'],
+    'rv.reason.accepted': ['The customer went on past a print-check warning: check the points below before it is made', 'العميل كمّل رغم تنبيه في فحص الطباعة: راجع النقط اللي تحت قبل ما يتعمل'],
     'rv.reason.licensed': ['Licensed artwork: check the art is unchanged and the © notice is right', 'رسم مرخّص: اتأكد إن الرسم زي ما هو وإن إشعار الحقوق صح'],
     'rv.reason.bulk': ['Large order', 'طلب كمية كبيرة'],
     'rv.reason.revised': ['The customer sent a new version after your change request: check it, then approve to send them its proof', 'العميل بعت نسخة جديدة بعد طلب التعديل: راجعها، ووافق عشان تتبعتله البروفة'],
@@ -115,8 +116,8 @@
     'rv.cropUnreadable': ['This photo can\'t be opened here to fit the face. Save it as a JPG or PNG (a screenshot of it works too) and choose it again.', 'الصورة دي مش بتتفتح هنا عشان نظبط الوش. احفظها JPG أو PNG (أو خد لها سكرين شوت) واختارها تاني.'],
     'rv.shopEdit': ['Edit the design in the editor', 'عدّل التصميم في المحرر'],
     'rv.shopEditHelp': ['Opens the customer\'s design in a new tab. When you save, send it to the customer to approve, or print it without asking them.', 'بيفتح تصميم العميل في تاب جديد. لما تحفظ، ابعته للعميل يوافق عليه، أو اطبعه من غير ما تسأله.'],
-    'rv.shopEditHelpTeam': ['Opens the customer\'s design in a new tab. When you save, send it to the customer to approve, or ask an owner to approve printing it without asking the customer.', 'بيفتح تصميم العميل في تاب جديد. لما تحفظ، ابعته للعميل يوافق عليه، أو اطلب من صاحب الموقع يوافق إنه يتطبع من غير ما نسأل العميل.'],
-    'rv.shopEditWaiting': ['The shop\'s edit is waiting for an owner to approve printing it without asking the customer (asked by {by}). See Approvals.', 'تعديل إبداع مستني صاحب الموقع يوافق إنه يتطبع من غير ما نسأل العميل (طلبه {by}). شوف الموافقات.'],
+    'rv.shopEditHelpTeam': ['Opens the customer\'s design in a new tab. When you save, send it to the customer to approve, or ask Management to approve printing it without asking the customer.', 'بيفتح تصميم العميل في تاب جديد. لما تحفظ، ابعته للعميل يوافق عليه، أو اطلب من الإدارة توافق إنه يتطبع من غير ما نسأل العميل.'],
+    'rv.shopEditWaiting': ['The shop\'s edit is waiting for Management to approve printing it without asking the customer (asked by {by}). See Approvals.', 'تعديل إبداع مستني الإدارة توافق إنه يتطبع من غير ما نسأل العميل (طلبه {by}). شوف الموافقات.'],
     'rv.reason.edited': ['Edited by the shop', 'إبداع عدّلها'],
     'rv.by.customer': ['Customer', 'العميل'],
     'rv.by.shop': ['Shop', 'إبداع'],

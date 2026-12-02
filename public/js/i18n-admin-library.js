@@ -1,4 +1,8 @@
-/* Admin → Ready designs: pause / show in the shop, delete / bring back, filters, bulk actions (English, Arabic). */
+/*
+ * Admin → Ready designs (js/admin-library.js): the gallery, its filters, pause / show on the site, remove / bring back,
+ * several at once, Management's display setting, a team member's requests waiting for Management (English, Arabic).
+ * The redesign's wording (QA #67, stage 4): «الموقع» never «المتجر», «الإدارة» for Management, «إعداد العرض» for the switch.
+ */
 Object.assign(window.POD_STRINGS, {
   // The shop's rule for text-only designs
   'rd.rule': ['Text-only designs hidden on the picture-design products', 'التصميمات اللي كلها كلام مخفية على منتجات الرسومات'],
@@ -8,18 +12,46 @@ Object.assign(window.POD_STRINGS, {
   'rd.ruleOff': ['Done: text-only designs are back on every product they fit. Paused ones stay paused (see Paused).', 'تمام: التصميمات اللي كلها كلام رجعت على كل المنتجات اللي تناسبها. اللي موقوف مؤقتًا لسه موقوف (شوف «موقوف مؤقتًا»).'],
   'rd.saving': ['Saving…', 'بيحفظ…'],
 
+  // The toolbar, the two forms, Management's setting
+  'rd.zipBtn': ['Upload designs (zip)', 'ارفع تصميمات (ملف مضغوط)'],
+  'rd.zipBtnShort': ['Upload a zip', 'ارفع ملف مضغوط'],
+  'rd.newBtn': ['Ready design', 'تصميم جاهز'],
+  'rd.setting': ['Display setting', 'إعداد العرض'],
+  // (as the notes name the switch: a team member has no such button)
+  'rd.settingName': ['Display setting', '«إعداد العرض»'],
+  'rd.settingNameTeam': ['Management\'s Display setting', '«إعداد العرض» عند الإدارة'],
+
+  // Changes waiting for Management (a team member's own; for Management, the ones to approve)
+  'rd.waitMine.one': ['1 change is waiting for your approval.', 'تعديل واحد مستني موافقتك.'],
+  'rd.waitMine.two': ['2 changes are waiting for your approval.', 'تعديلين مستنيين موافقتك.'],
+  'rd.waitMine.few': ['{n} changes are waiting for your approval.', '{n} تعديلات مستنية موافقتك.'],
+  'rd.waitMine.many': ['{n} changes are waiting for your approval.', '{n} تعديل مستني موافقتك.'],
+  'rd.waitTeam.one': ['1 change is waiting for Management.', 'تعديل واحد مستني موافقة الإدارة.'],
+  'rd.waitTeam.two': ['2 changes are waiting for Management.', 'تعديلين مستنيين موافقة الإدارة.'],
+  'rd.waitTeam.few': ['{n} changes are waiting for Management.', '{n} تعديلات مستنية موافقة الإدارة.'],
+  'rd.waitTeam.many': ['{n} changes are waiting for Management.', '{n} تعديل مستني موافقة الإدارة.'],
+  'rd.openApprovals': ['Open approvals', 'افتح الموافقات'],
+  'rd.myRequests': ['My requests', 'شوف طلباتي'],
+  'rd.teamLine': ['Changes here go to Management and are applied once approved.', 'أي تعديل هنا بيتبعت للإدارة، وبيتنفّذ بعد ما توافق عليه.'],
+  'rd.askTeam': ['This goes to Management and is applied once approved.', 'الطلب هيتبعت للإدارة، وبيتنفّذ بعد ما توافق.'],
+  'rd.tagWaitMine': ['Change to approve', 'تعديل مستني موافقتك'],
+  'rd.tagWaitTeam': ['Waiting for Management', 'تعديلك مستني الإدارة'],
+  'rd.undo': ['Undo', 'تراجع'],
+  'rd.undone': ['Back as it was', 'رجع زي ما كان'],
+
   // List, filters
-  'rd.listTitle': ['Ready designs in the shop', 'التصميمات الجاهزة على الموقع'],
-  'rd.listHelp': ['Pause takes a design out of the shop for now. Delete also takes it off this list, but nothing is erased: bring it back any time from Deleted.', 'الإيقاف المؤقت بيشيل التصميم من الموقع لفترة. والمسح بيشيله كمان من القايمة دي، بس مفيش حاجة بتتمسح فعلًا: تقدر ترجّعه في أي وقت من «الممسوحة».'],
   'rd.filter': ['Show', 'اعرض'],
   'rd.f.all': ['All', 'الكل'],
   'rd.f.live': ['In the shop', 'على الموقع'],
   'rd.f.paused': ['Paused', 'موقوف مؤقتًا'],
   'rd.f.none': ['On no product', 'مش على أي منتج'],
   'rd.f.deleted': ['Deleted', 'الممسوحة'],
-  'rd.search': ['Search by name or code', 'دوّر بالاسم أو الكود'],
+  'rd.search': ['Search by name or the words on the design', 'دوّر بالاسم أو بالكلام اللي على التصميم'],
   'rd.category': ['Category', 'القسم'],
   'rd.allCats': ['All categories', 'كل الأقسام'],
+  'rd.product': ['Product', 'المنتج'],
+  'rd.allProducts': ['All products', 'كل المنتجات'],
+  'rd.productN': ['{name} ({n})', '{name} ({n})'],
   'rd.art': ['Artwork', 'الرسومات'],
   'rd.art.any': ['With or without artwork', 'بالرسومات ومن غيرها'],
   'rd.art.yes': ['With artwork', 'فيها رسومات'],
@@ -28,7 +60,7 @@ Object.assign(window.POD_STRINGS, {
   'rd.n.two': ['2 designs', 'تصميمين'],
   'rd.n.few': ['{n} designs', '{n} تصميمات'],
   'rd.n.many': ['{n} designs', '{n} تصميم'],
-  'rd.count': ['{what} of {total}', '{what} من {total}'],
+  'rd.showing': ['Showing {a} of {what}', 'ظاهر {a} من {what}'],
   'rd.countDeleted': ['Deleted: {what}. Nothing is erased; bring any of them back any time.', 'الممسوحة: {what}. مفيش حاجة اتمسحت فعلًا، وتقدر ترجّع أي واحد في أي وقت.'],
   'rd.none': ['Nothing matches.', 'مفيش حاجة مطابقة.'],
   'rd.noneDeleted': ['Nothing deleted. Designs you delete show here.', 'مفيش حاجة ممسوحة. التصميمات اللي تمسحها بتظهر هنا.'],
@@ -49,14 +81,19 @@ Object.assign(window.POD_STRINGS, {
   'rd.p.many': ['{n} products', '{n} منتج'],
   'rd.more': ['+{n} more', '+{n} كمان'],
   'rd.limited': ['Hidden on the picture-design products you approved; shown only on: {list}', 'مخفي على منتجات الرسومات اللي وافقت عليها؛ بيظهر بس على: {list}'],
-  'rd.noneLimited': ['On no product: every product it fits is one of the picture-design products you approved, which show only picture designs. Turn off the switch at the top to offer it there.', 'مش على أي منتج: كل المنتجات اللي تناسبه من منتجات الرسومات اللي وافقت عليها، ودي بيظهر عليها تصميمات الرسومات بس. اقفل الاختيار اللي فوق عشان يظهر عليها.'],
-  'rd.pausedLimited': ['Showing it again isn\'t enough while the switch at the top is on: every product it fits is one of the picture-design products you approved.', 'لو أظهرته مش هيبان طول ما الاختيار اللي فوق شغال: كل المنتجات اللي تناسبه من منتجات الرسومات اللي وافقت عليها.'],
+  'rd.noneLimited': ['On no product: every product it fits is one of the picture-design products you approved, which show only picture designs. Turn off the switch in {setting} to offer it there.', 'مش على أي منتج: كل المنتجات اللي تناسبه من منتجات الرسومات اللي وافقت عليها، ودي بيظهر عليها تصميمات الرسومات بس. اقفل الاختيار في {setting} عشان يظهر عليها.'],
+  'rd.pausedLimited': ['Showing it again isn\'t enough while the switch in {setting} is on: every product it fits is one of the picture-design products you approved.', 'لو أظهرته مش هيبان طول ما الاختيار في {setting} شغال: كل المنتجات اللي تناسبه من منتجات الرسومات اللي وافقت عليها.'],
   'rd.noneSold': ['On no product: the shop doesn\'t sell any of the products it fits right now.', 'مش على أي منتج: إبداع مش بيبيع دلوقتي أي منتج من اللي تناسبه.'],
   'rd.backPaused': ['Comes back paused, as it was.', 'هيرجع موقوف مؤقتًا، زي ما كان.'],
   'rd.backLive': ['Comes back in the shop, as it was.', 'هيرجع للموقع، زي ما كان.'],
   'rd.open': ['Open in the shop', 'افتحه على الموقع'],
   'rd.pause': ['Pause', 'إيقاف مؤقت'],
   'rd.show': ['Show in the shop', 'اظهره على الموقع'],
+  'rd.showShort': ['Show', 'اظهره'],
+  'rd.biggerShort': ['Bigger picture', 'صورة أكبر'],
+  'rd.moreFor': ['More: {name}', 'المزيد: {name}'],
+  'rd.code': ['Code:', 'الكود:'],
+  'rd.onProducts': ['Offered on: {list}', 'معروض على: {list}'],
   'rd.delete': ['Delete', 'امسح'],
   'rd.back': ['Bring back', 'رجّعه'],
   'rd.pick': ['Tick {name}', 'علّم على {name}'],
@@ -64,26 +101,25 @@ Object.assign(window.POD_STRINGS, {
   'rd.close': ['Close', 'اقفل'],
   'rd.loading': ['Loading…', 'بيحمّل…'],
   'rd.picFail': ['No picture for this design.', 'مفيش صورة للتصميم ده.'],
+  // A tile whose picture couldn't be drawn (#110).
+  'rd.picCant': ['Couldn\'t show the picture', 'مش قادرين نعرض الصورة'],
 
   // After one design changes
   'rd.pausedOk': ['“{name}” is paused', '«{name}» اتوقف مؤقتًا'],
   'rd.shownOk': ['“{name}” is in the shop', '«{name}» رجع للموقع'],
-  'rd.shownNone': ['“{name}” isn\'t paused any more, but it has no product to show on while the switch at the top is on.', '«{name}» مبقاش موقوف، بس مالوش منتج يظهر عليه طول ما الاختيار اللي فوق شغال.'],
+  'rd.shownNone': ['“{name}” isn\'t paused any more, but it has no product to show on while the switch in {setting} is on.', '«{name}» مبقاش موقوف، بس مالوش منتج يظهر عليه طول ما الاختيار في {setting} شغال.'],
   'rd.deletedOk': ['“{name}” deleted. Bring it back any time from Deleted.', '«{name}» اتمسح. تقدر ترجّعه في أي وقت من «الممسوحة».'],
   'rd.backOkLive': ['“{name}” is back in the shop', '«{name}» رجع للموقع'],
   'rd.backOkPaused': ['“{name}” is back, paused', '«{name}» رجع، وهو موقوف مؤقتًا'],
   'rd.confirmDelete': ['Delete “{name}”? It leaves the shop and this list. Nothing is erased: you can bring it back any time from Deleted.', 'تمسح «{name}»؟ هيختفي من الموقع ومن القايمة دي. مفيش حاجة بتتمسح فعلًا: تقدر ترجّعه في أي وقت من «الممسوحة».'],
 
   // Several at once
-  'rd.pickAll': ['Tick all shown', 'علّم على كل المعروض'],
+  'rd.pickAll': ['Tick all ({n})', 'علّم على الكل ({n})'],
   'rd.picked': ['Ticked: {what}', 'المتعلّم عليه: {what}'],
   'rd.unpick': ['Untick all', 'شيل العلامات'],
-  'rd.allShown': ['All shown: {what}', 'كل المعروض: {what}'],
-  'rd.bulk.pause': ['Pause all shown ({n})', 'وقّف كل المعروض مؤقتًا ({n})'],
-  'rd.bulk.show': ['Show all shown in the shop ({n})', 'اظهر كل المعروض على الموقع ({n})'],
-  'rd.bulk.back': ['Bring back all shown ({n})', 'رجّع كل المعروض ({n})'],
   'rd.pick.pause': ['Pause ({n})', 'إيقاف مؤقت ({n})'],
   'rd.pick.show': ['Show in the shop ({n})', 'اظهرهم على الموقع ({n})'],
+  'rd.pick.showShort': ['Show ({n})', 'اظهرهم ({n})'],
   'rd.pick.delete': ['Delete ({n})', 'امسح ({n})'],
   'rd.pick.back': ['Bring back ({n})', 'رجّعهم ({n})'],
   'rd.confirm.pause.one': ['Pause this design? It leaves the shop for now; you can show it again any time.', 'توقّف التصميم ده مؤقتًا؟ هيختفي من الموقع لحد ما تظهره تاني.'],
@@ -96,7 +132,7 @@ Object.assign(window.POD_STRINGS, {
   'rd.confirm.back.other': ['Bring back {what}? Each comes back as it was: paused or in the shop.', 'ترجّع {what}؟ كل واحد هيرجع زي ما كان: موقوف مؤقتًا أو على الموقع.'],
   'rd.done.pause': ['Paused: {what}', 'اتوقف مؤقتًا: {what}'],
   'rd.done.show': ['Shown in the shop: {what}', 'اتعرض على الموقع: {what}'],
-  'rd.done.showSomeNone': ['Shown in the shop: {what}. {none} of them have no product to show on while the switch at the top is on.', 'اتعرض على الموقع: {what}. منهم {none} مالهمش منتج يظهروا عليه طول ما الاختيار اللي فوق شغال.'],
+  'rd.done.showSomeNone': ['Shown in the shop: {what}. {none} of them have no product to show on while the switch in {setting} is on.', 'اتعرض على الموقع: {what}. منهم {none} مالهمش منتج يظهروا عليه طول ما الاختيار في {setting} شغال.'],
   'rd.done.delete': ['Deleted: {what}. Bring them back any time from Deleted.', 'اتمسح: {what}. تقدر ترجّعهم في أي وقت من «الممسوحة».'],
   'rd.done.back': ['Brought back: {what}', 'رجع: {what}'],
 });

@@ -13,7 +13,6 @@
 const { GOVERNORATES } = require('./egypt');
 const { getProduct } = require('./products');
 const { arabicDigits } = require('./i18n');
-const { PREPAY_ONLY } = require('./payment-wording');
 
 const env = (k) => (process.env[k] || '').trim();
 const config = () => ({
@@ -43,11 +42,15 @@ function status() {
 }
 
 // ---------- Text helpers ----------
-/** A number in the message language: Arabic-Indic digits in Arabic (like money()), Latin in English. */
+/**
+ * A number in the message language: Arabic-Indic digits in Arabic (like money()), Latin in English, grouped as the
+ * site's pages write them («١٠٬٠٠٠», "10,000"; not "10000 copies". QA #149).
+ */
 function num(n, lang) {
-  if (lang !== 'ar') return String(n);
+  // (Not a number: as it is, as before.)
+  if (lang !== 'ar' && (n == null || n === '' || !Number.isFinite(Number(n)))) return String(n);
   try {
-    return new Intl.NumberFormat('ar-EG').format(n);
+    return new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-US').format(n);
   } catch (e) {
     return String(n);
   }
@@ -62,56 +65,59 @@ function custNo(number, lang) {
 }
 /** Arabic counting (as on the rest of the shop): 1 and 2 have their own words, 3–10 (103–110…) the plural, others the singular. */
 const arCount = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${num(n, 'ar')} ${few}` : `${num(n, 'ar')} ${many}`);
-const enCount = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const enCount = (n, word) => `${num(n, 'en')} ${word}${n === 1 ? '' : 's'}`;
 const L = {
   ar: {
     newOrder: 'طلب جديد', items: (n) => arCount(n, 'منتج واحد', 'منتجين', 'منتجات', 'منتج'), brand: 'إبداع',
-    total: 'الإجمالي', subtotal: 'المنتجات', discount: 'الخصم', shipping: 'الشحن', free: 'مجاني', cod: 'الدفع عند الاستلام',
+    total: 'الإجمالي', subtotal: 'المنتجات', discount: 'الخصم', shipping: 'الشحن', free: 'مجاني',
     customer: 'العميل', phone: 'الموبايل', email: 'البريد', address: 'العنوان', notes: 'ملاحظات',
     openAdmin: 'افتح لوحة الإنتاج', track: 'تابع طلبك',
     thanksSubject: (n) => `تم استلام طلبك رقم ${n} · إبداع`,
     thanksHi: (name) => `أهلًا ${name}،`,
     thanksBody: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نطبع كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
+    thanksBodyMade: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
     adminSubject: (n, total) => `طلب جديد ${n} · ${total}`,
     sides: ' + ', dir: 'rtl', test: 'رسالة تجريبية من متجرك: الإشعارات شغالة ✅',
     shippedSubject: (n) => `طلبك رقم ${n} في الطريق ليك · إبداع`,
-    shippedBody: 'طلبك اتشحن وفي الطريق ليك! جهّز المبلغ للمندوب عند الاستلام.',
     shippedBodyPaid: 'طلبك اتشحن وفي الطريق ليك!',
-    // Paying in advance only (src/payment-wording.js, from launch): nothing for the courier.
+    // Paid in advance (the only way since 1 Dec 2026): nothing for the courier.
     prepay: 'الدفع مقدّمًا', shippedBodyPrepay: 'طلبك اتشحن وفي الطريق ليك! ومفيش حاجة تدفعها للمندوب.',
-    // The money-back guarantee (paying in advance only; owner's decision, 26 Nov): how to use it.
+    // The money-back guarantee (owner's decision, 26 Nov): how to use it.
     guarTitle: '🛡️ ضمان استرجاع الفلوس',
-    guarHow: (n, wa, mail) => `لو المطبوع مش زي التصميم، أو القطعة وصلت بايظة أو غلط: صوّرها وابعت الصورة مع رقم الطلب ${n} على واتساب${wa ? ` (${wa})` : ''} أو الإيميل${mail ? ` (${mail})` : ''} خلال ${num(7, 'ar')} أيام من ما الطلب يوصلك، واختار: نطبعهالك تاني ببلاش أو ترجعلك فلوسك. ومش محتاج ترجّع القطعة.`,
+    // (The guarantee in words that fit every piece, printed, engraved or cut: owner's decision, 28 Nov. QA #4.)
+    guarHow: (n, wa, mail) => `لو القطعة مش زي التصميم، أو وصلت بايظة أو غلط: صوّرها وابعت الصورة مع رقم الطلب ${n} على واتساب${wa ? ` (${wa})` : ''} أو الإيميل${mail ? ` (${mail})` : ''} خلال ${num(7, 'ar')} أيام من ما الطلب يوصلك، واختار: نعملهالك تاني ببلاش أو ترجعلك فلوسك. ومش محتاج ترجّع القطعة.`,
     guarMore: 'تفاصيل الضمان',
     courier: 'شركة الشحن', trackingNumber: 'رقم التتبع', trackingLink: 'تتبع الشحنة عند شركة الشحن', eta: 'الاستلام المتوقع',
     invoice: 'الفاتورة', copies: (n) => arCount(n, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة'), order: 'الطلب', orderNo: 'طلب رقم',
-    pieces: (n) => arCount(n, 'قطعة واحدة', 'قطعتين', 'قطع', 'قطعة'), photos: (n) => arCount(n, 'صورة واحدة', 'صورتين', 'صور', 'صورة'),
+    pages: (n) => arCount(n, 'صفحة واحدة', 'صفحتين', 'صفحات', 'صفحة'), pieces: (n) => arCount(n, 'قطعة واحدة', 'قطعتين', 'قطع', 'قطعة'), photos: (n) => arCount(n, 'صورة واحدة', 'صورتين', 'صور', 'صورة'),
     names: (n) => `قائمة أسماء: ${arCount(n, 'اسم واحد', 'اسمين', 'أسماء', 'اسم')}`, listSep: '، ',
     delivery: 'التوصيل', express: '⚡ توصيل سريع', expressAdmin: '⚡ توصيل سريع: خلال يومين عمل',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ توصيل سريع' : 'توصيل عادي'} خلال ${arCount(d.days, 'يوم', 'يومين', 'أيام', 'يوم')} عمل (حتى ${by})`,
+    deliveryAfterPay: (d) => `${d.speed === 'express' ? '⚡ توصيل سريع' : 'توصيل عادي'} خلال ${arCount(Number(d.days) || 5, 'يوم', 'يومين', 'أيام', 'يوم')} عمل من تأكيد الدفع`,
   },
   en: {
     newOrder: 'New order', items: (n) => enCount(n, 'item'), brand: 'ebda3',
-    total: 'Total', subtotal: 'Items', discount: 'Discount', shipping: 'Shipping', free: 'Free', cod: 'Cash on delivery',
+    total: 'Total', subtotal: 'Items', discount: 'Discount', shipping: 'Shipping', free: 'Free',
     customer: 'Customer', phone: 'Mobile', email: 'Email', address: 'Address', notes: 'Notes',
     openAdmin: 'Open the production dashboard', track: 'Track your order',
     thanksSubject: (n) => `We received your order no. ${n} · ebda3`,
     thanksHi: (name) => `Hi ${name},`,
     thanksBody: 'Thank you for your order! We have received it and will print each item just for you. We will contact you before shipping.',
+    thanksBodyMade: 'Thank you for your order! We have received it and will make each item just for you. We will contact you before shipping.',
     adminSubject: (n, total) => `New order ${n} · ${total}`,
     sides: ' + ', dir: 'ltr', test: 'Test message from your shop: notifications are working ✅',
     shippedSubject: (n) => `Your order no. ${n} is on its way · ebda3`,
-    shippedBody: 'Your order has shipped and is on its way to you! Please have the amount ready for the courier on delivery.',
     shippedBodyPaid: 'Your order has shipped and is on its way to you!',
     prepay: 'Payment in advance', shippedBodyPrepay: 'Your order has shipped and is on its way to you! There is nothing to pay the courier.',
     guarTitle: '🛡️ Money-back guarantee',
-    guarHow: (n, wa, mail) => `If the print doesn't match your design, or the item arrives damaged or wrong: send a photo of it with your order number ${n} on WhatsApp${wa ? ` (${wa})` : ''} or by email${mail ? ` (${mail})` : ''} within 7 days of delivery, and choose a free reprint or your money back. No need to send the item back.`,
+    guarHow: (n, wa, mail) => `If the item doesn't match your design, or arrives damaged or wrong: send a photo of it with your order number ${n} on WhatsApp${wa ? ` (${wa})` : ''} or by email${mail ? ` (${mail})` : ''} within 7 days of delivery, and choose: we make it again free, or you get your money back. No need to send the item back.`,
     guarMore: 'Guarantee details',
     courier: 'Courier', trackingNumber: 'Tracking number', trackingLink: 'Track the parcel with the courier', eta: 'Expected delivery',
-    invoice: 'Invoice', copies: (n) => `${n} cop${n === 1 ? 'y' : 'ies'}`, order: 'Order', orderNo: 'Order no.',
-    pieces: (n) => enCount(n, 'piece'), photos: (n) => enCount(n, 'photo'), names: (n) => `Name list: ${enCount(n, 'name')}`, listSep: ', ',
+    invoice: 'Invoice', copies: (n) => `${num(n, 'en')} cop${n === 1 ? 'y' : 'ies'}`, order: 'Order', orderNo: 'Order no.',
+    pages: (n) => enCount(n, 'page'), pieces: (n) => enCount(n, 'piece'), photos: (n) => enCount(n, 'photo'), names: (n) => `Name list: ${enCount(n, 'name')}`, listSep: ', ',
     delivery: 'Delivery', express: '⚡ Express delivery', expressAdmin: '⚡ EXPRESS: deliver within 2 business days',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${d.days} business day${d.days === 1 ? '' : 's'} (by ${by})`,
+    deliveryAfterPay: (d) => { const n = Number(d.days) || 5; return `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${n} business day${n === 1 ? '' : 's'} of confirmed payment`; },
   },
 };
 /**
@@ -159,7 +165,8 @@ function itemLine(it, lang) {
   const photoset = it.kind === 'photoset';
   // A plain item (sold unprinted, kind 'blank'): no print side, and pieces rather than copies (QA 28 Nov).
   const blank = it.kind === 'blank';
-  const sides = photoset || blank ? '' : (it.sides || []).map((s) => name(s && s.name)).filter(Boolean).join(t.sides);
+  // (A booklet's many pages: their count, «٣٢ صفحة», not 32 names. Management, 1 Dec 2026.)
+  const sides = photoset || blank ? '' : (it.sides || []).length > 4 ? t.pages(it.sides.length) : (it.sides || []).map((s) => name(s && s.name)).filter(Boolean).join(t.sides);
   const lines = Array.isArray(it.quantities) ? it.quantities.filter((l) => l && Number(l.qty) > 0) : [];
   const parts = [name(it.productName)];
   if (lines.length) {
@@ -190,19 +197,27 @@ const dayOf = (ymd, lang) => {
     return ymd;
   }
 };
-const deliveryText = (order, lang) => (order.delivery ? L[lang].deliveryLine(order.delivery, dayOf(order.delivery.by, lang)) : '');
+/**
+ * Paid in advance and not paid yet: its delivery day isn't fixed, it counts from the confirmed payment (as on the
+ * order page, delivery.afterPayment: owner, 28 Nov; QA #61). The day it was given at checkout would mislead.
+ */
+const waitsForPay = (order) => Boolean(order && order.payment && order.payment.method && order.payment.method !== 'cod' && order.payment.status !== 'paid');
+const deliveryText = (order, lang) => {
+  const d = order.delivery;
+  if (!d) return '';
+  if (waitsForPay(order) || !d.by) return L[lang].deliveryAfterPay(d);
+  return L[lang].deliveryLine(d, dayOf(d.by, lang));
+};
 const addressOf = (c, lang) => [c.address, c.city, govName(c.governorate, lang)].filter(Boolean).join(lang === 'ar' ? '، ' : ', ');
 
-/** How the order is paid, after its total: cash on delivery (the preview) or in advance (from launch). */
-const payWord = (t, prepayOnly) => (prepayOnly ? t.prepay : t.cod);
+/** How the order is paid, after its total: in advance (the only way since 1 Dec 2026). */
+const payWord = (t) => t.prepay;
 
 /**
- * The money-back guarantee, for the customer's emails while the shop takes payment in advance (owner's decision,
- * 26 Nov): how to use it (a photo and the order number on WhatsApp or by email, within 7 days of delivery) and a
- * link to its page. Empty otherwise: the emails are as they were.
+ * The money-back guarantee, for the customer's emails (owner's decision, 26 Nov): how to use it (a photo and the
+ * order number on WhatsApp or by email, within 7 days of delivery) and a link to its page.
  */
-function guarantee(order, lang, base, prepayOnly) {
-  if (!prepayOnly) return { html: '', text: '' };
+function guarantee(order, lang, base) {
   const t = L[lang];
   const cfg = config();
   const wa = cfg.shopWhatsApp ? `wa.me/${cfg.shopWhatsApp}` : '';
@@ -219,13 +234,13 @@ function guarantee(order, lang, base, prepayOnly) {
 }
 
 // ---------- Messages ----------
-function adminWhatsAppText(order, links, lang, prepayOnly) {
+function adminWhatsAppText(order, links, lang) {
   const t = L[lang];
   const c = order.customer;
   const lines = [
     `🛒 ${t.newOrder} ${order.number}`,
     order.delivery && order.delivery.speed === 'express' ? t.expressAdmin : '',
-    `${t.items(order.items.length)} · ${t.total} ${money(order.total, lang)} (${payWord(t, prepayOnly)})`,
+    `${t.items(order.items.length)} · ${t.total} ${money(order.total, lang)} (${payWord(t)})`,
     deliveryText(order, lang),
     `${c.name} · ${c.phone}`,
     addressOf(c, lang),
@@ -237,9 +252,9 @@ function adminWhatsAppText(order, links, lang, prepayOnly) {
   return lines.filter(Boolean).join('\n').slice(0, 1500);
 }
 
-function emailHtml(order, links, lang, forAdmin, prepayOnly) {
+function emailHtml(order, links, lang, forAdmin) {
   const t = L[lang];
-  const guar = forAdmin ? '' : guarantee(order, lang, links.base, prepayOnly).html;
+  const guar = forAdmin ? '' : guarantee(order, lang, links.base).html;
   const c = order.customer;
   const rows = order.items.map((it, i) => `
     <tr>
@@ -249,7 +264,7 @@ function emailHtml(order, links, lang, forAdmin, prepayOnly) {
   const sum = (label, value, bold) => `<tr><td style="padding:4px 0;${bold ? 'font-weight:700' : ''}">${esc(label)}</td><td style="padding:4px 0;text-align:${lang === 'ar' ? 'left' : 'right'};${bold ? 'font-weight:700' : ''}">${esc(value)}</td></tr>`;
   const intro = forAdmin
     ? `<h2 style="margin:0 0 12px">🛒 ${esc(t.newOrder)} ${esc(order.number)}</h2>`
-    : `<h2 style="margin:0 0 12px">${esc(t.thanksHi(c.name))}</h2><p style="margin:0 0 16px">${esc(t.thanksBody)}</p><p style="margin:0 0 12px;font-weight:700">${esc(t.orderNo)} ${esc(custNo(order.number, lang))}</p>`;
+    : `<h2 style="margin:0 0 12px">${esc(t.thanksHi(c.name))}</h2><p style="margin:0 0 16px">${esc(madeOrder(order) ? t.thanksBodyMade : t.thanksBody)}</p><p style="margin:0 0 12px;font-weight:700">${esc(t.orderNo)} ${esc(custNo(order.number, lang))}</p>${payNowHtml(order, lang, links.track) ? `<p style="margin:0 0 16px;padding:10px 12px;background:#fff7e6;border-radius:8px;line-height:1.7">${payNowHtml(order, lang, links.track)}</p>` : ''}`;
   const details = forAdmin
     ? `<table style="width:100%;margin-top:16px;border-collapse:collapse">
         ${sum(t.customer, c.name)}${sum(t.phone, c.phone)}${c.email ? sum(t.email, c.email) : ''}${sum(t.address, addressOf(c, lang))}${c.notes ? sum(t.notes, c.notes) : ''}
@@ -267,7 +282,7 @@ function emailHtml(order, links, lang, forAdmin, prepayOnly) {
         ${sum(t.subtotal, money(order.subtotal, lang))}
         ${order.discount ? sum(`${t.discount} (${order.coupon ? order.coupon.code : ''})`, `-${money(order.discount, lang)}`) : ''}
         ${sum(order.delivery && order.delivery.speed === 'express' ? `${t.shipping} (${t.express})` : t.shipping, order.shipping ? money(order.shipping, lang) : t.free)}
-        ${sum(`${t.total} (${payWord(t, prepayOnly)})`, money(order.total, lang), true)}
+        ${sum(`${t.total} (${payWord(t)})`, money(order.total, lang), true)}
       </table>
       ${order.delivery ? `<p style="margin:12px 0 0;font-weight:700">🚚 ${esc(deliveryText(order, lang))}</p>` : ''}
       ${details}${guar}
@@ -275,11 +290,11 @@ function emailHtml(order, links, lang, forAdmin, prepayOnly) {
     </div>
   </div></body></html>`;
 }
-const emailText = (order, links, lang, forAdmin, prepayOnly) => {
+const emailText = (order, links, lang, forAdmin) => {
   const t = L[lang];
   const c = order.customer;
   return [
-    forAdmin ? `${t.newOrder} ${order.number}` : `${t.thanksHi(c.name)}\n${t.thanksBody}\n${t.orderNo} ${custNo(order.number, lang)}`,
+    forAdmin ? `${t.newOrder} ${order.number}` : `${t.thanksHi(c.name)}\n${madeOrder(order) ? t.thanksBodyMade : t.thanksBody}\n${t.orderNo} ${custNo(order.number, lang)}${payNowText(order, lang, links.track) ? `\n\n${payNowText(order, lang, links.track)}` : ''}`,
     '',
     ...order.items.map((it, i) => `${num(i + 1, lang)}. ${itemLine(it, lang)} · ${money(it.price, lang)}`),
     '',
@@ -287,10 +302,10 @@ const emailText = (order, links, lang, forAdmin, prepayOnly) => {
     `${t.subtotal}: ${money(order.subtotal, lang)}`,
     ...(order.discount ? [`${t.discount}${order.coupon ? ` (${order.coupon.code})` : ''}: -${money(order.discount, lang)}`] : []),
     `${order.delivery && order.delivery.speed === 'express' ? `${t.shipping} (${t.express})` : t.shipping}: ${order.shipping ? money(order.shipping, lang) : t.free}`,
-    `${t.total} (${payWord(t, prepayOnly)}): ${money(order.total, lang)}`,
+    `${t.total} (${payWord(t)}): ${money(order.total, lang)}`,
     deliveryText(order, lang),
     forAdmin ? `${t.customer}: ${c.name} · ${c.phone}${c.email ? ' · ' + c.email : ''}\n${t.address}: ${addressOf(c, lang)}${c.notes ? `\n${t.notes}: ${c.notes}` : ''}` : `${t.address}: ${addressOf(c, lang)}`,
-    ...(!forAdmin && prepayOnly ? ['', guarantee(order, lang, links.base, prepayOnly).text] : []),
+    ...(!forAdmin ? ['', guarantee(order, lang, links.base).text] : []),
     '',
     forAdmin ? links.admin : links.track,
   ].filter((x) => x !== undefined).join('\n');
@@ -317,6 +332,87 @@ async function sendWhatsApp(cfg, text) {
   if (!res.ok || /error|invalid|not\s+allowed/i.test(body.replace(/<[^>]+>/g, ' ').slice(0, 2000))) throw new Error(`CallMeBot ${res.status}: ${body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}`);
 }
 
+/** The ways to send a transfer, in the message language. */
+const WAYS = {
+  wallet: { ar: 'فودافون كاش', en: 'Vodafone Cash' },
+  instapay: { ar: 'إنستاباي', en: 'InstaPay' },
+  // ('transfer' without its details: the order doesn't record which of the two was used.)
+  transfer: { ar: 'فودافون كاش أو إنستاباي', en: 'Vodafone Cash or InstaPay' },
+};
+const wayWord = (method, lang) => (WAYS[method] || WAYS.transfer)[lang === 'en' ? 'en' : 'ar'];
+/**
+ * Where to send the money, as on the order page: a 'transfer' order has both the wallet number and the InstaPay address
+ * (payment.payToAll, whichever the shop has set); older ones one way and its number. [[method, number]].
+ */
+function payWays(p) {
+  const all = p && p.payToAll && typeof p.payToAll === 'object' ? ['wallet', 'instapay'].filter((k) => p.payToAll[k]).map((k) => [k, String(p.payToAll[k])]) : [];
+  if (all.length) return all;
+  return p && p.payTo ? [[WAYS[p.method] ? p.method : 'transfer', String(p.payTo)]] : [];
+}
+const receivedSum = (p) => Math.round(((p && Array.isArray(p.received) ? p.received : []).reduce((n, r) => n + (Number(r && r.amount) || 0), 0)) * 100) / 100;
+/** A date and time in Cairo, in the message language ("١ ديسمبر، ١٢:٠٠ م", "1 December, 12:00"). */
+const cairoTime = (iso, lang) => {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
+};
+/** A day in Cairo ("الأحد، ٦ ديسمبر ٢٠٢٦", "Sunday 6 December 2026"). */
+const cairoDay = (iso, lang) => {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' });
+};
+/**
+ * How to send (the rest of) the money: the amount, every way with its number, the order number to write on the
+ * transfer and the deadline. Plain text, or HTML with the numbers kept left-to-right.
+ */
+function sendMoneyLine(order, lang, { amount, dueAt, rest = false, html = false } = {}) {
+  const p = order.payment || {};
+  const e = html ? esc : (x) => x;
+  const v = html ? (x) => `<bdi dir="ltr"><b>${esc(x)}</b></bdi>` : (x) => x;
+  const ways = payWays(p);
+  const n = custNo(order.number, lang);
+  const by = cairoTime(dueAt, lang);
+  if (lang === 'ar') {
+    const to = ways.map(([k, x]) => `${e(wayWord(k, 'ar'))} ${v(x)}`).join(' أو ');
+    return `${e(rest ? `حوّل الباقي (${money(amount, 'ar')})` : `حوّل ${money(amount, 'ar')}`)} على ${to}${e(`، واكتب رقم الطلب ${n} مع التحويل${by ? `، لحد ${by}` : ''}.`)}`;
+  }
+  const to = ways.map(([k, x]) => `${e(wayWord(k, 'en'))} to ${v(x)}`).join(' or ');
+  return `${e(rest ? `Send the rest (${money(amount, 'en')})` : `Send ${money(amount, 'en')}`)} by ${to}${e(`, and write your order number ${n} with the transfer${by ? `, by ${by}` : ''}.`)}`;
+}
+/** "Upload the transfer's screenshot on your order page" (with its link when there is one). */
+function screenshotLine(lang, link, { second = false, html = false } = {}) {
+  const words = lang === 'ar'
+    ? `وبعد ما تحوّل، ارفع صورة (سكرين شوت) من رسالة ${second ? 'التحويل التاني' : 'التحويل'} على صفحة طلبك`
+    : `Once you have sent it, upload a screenshot of the ${second ? 'second ' : ''}transfer message on your order page`;
+  if (html) return link ? `${esc(words)}: <a href="${esc(link)}">${esc(lang === 'ar' ? 'افتح صفحة طلبك' : 'open your order page')}</a>` : `${esc(words)}.`;
+  return link ? `${words}: ${link}` : `${words}.`;
+}
+
+/**
+ * Paid in advance and not paid yet (launch; QA #24 / #30 / #60): how to pay, in the customer's order email, the same as
+ * the order page: both ways with their numbers, the order number on the transfer, the deadline (Cairo time), and the
+ * transfer's screenshot on the order page (`link`). '' otherwise.
+ */
+function payNowParts(order, lang, link, html) {
+  const p = order && order.payment;
+  if (!p || !p.method || p.method === 'cod' || p.status === 'paid' || !payWays(p).length) return '';
+  const due = p.amount != null ? Number(p.amount) : Number(order.total);
+  const got = receivedSum(p);
+  const left = Math.max(0, Math.round((due - got) * 100) / 100);
+  const pay = sendMoneyLine(order, lang, { amount: got > 0 ? left : due, dueAt: p.dueAt, rest: got > 0, html });
+  const starts = lang === 'ar' ? 'طلبك هيبدأ أول ما الفلوس توصل.' : 'Your order starts as soon as the money arrives.';
+  return `${pay} ${html ? esc(starts) : starts} ${screenshotLine(lang, link, { html, second: got > 0 })}`;
+}
+const payNowText = (order, lang, link) => payNowParts(order, lang, link, false);
+const payNowHtml = (order, lang, link) => payNowParts(order, lang, link, true);
+
+/** Engraved, laser-cut and CNC pieces are made, not printed (QA #4): their own words in the customer's messages. */
+const MADE_PROCESSES = ['engrave', 'lasercut', 'cnc'];
+const madeItem = (item) => Boolean(item && MADE_PROCESSES.includes(item.process));
+/** An order with a made piece: words that fit every piece in it («هنبدأ نعمل كل قطعة»). */
+const madeOrder = (order) => Boolean(order && (order.items || []).some(madeItem));
+
 /**
  * The customer's link to their order page (or invoice): with the order's secret key, which the team never
  * sees (an order placed before the keys came in opens with its number, as its earlier emails do).
@@ -324,11 +420,12 @@ async function sendWhatsApp(cfg, text) {
 function orderLink(base, order, page = 'order') {
   if (!base || !order || !order.id) return '';
   const b = String(base).replace(/\/+$/, '');
-  return `${b}/${page}?id=${encodeURIComponent(order.id)}${order.linkKey ? `&k=${encodeURIComponent(order.linkKey)}` : ''}`;
+  // (An English order's link opens in English in a browser that hasn't chosen a language yet. QA #18.)
+  return `${b}/${page}?id=${encodeURIComponent(order.id)}${order.linkKey ? `&k=${encodeURIComponent(order.linkKey)}` : ''}${order.lang === 'en' ? '&lang=en' : ''}`;
 }
 
 /** Send every configured notification for a new order. Returns a result per channel. */
-async function orderPlaced(order, { origin, lang, admin = true, customer = true, prepayOnly = PREPAY_ONLY }) {
+async function orderPlaced(order, { origin, lang, admin = true, customer = true }) {
   const cfg = config();
   const base = cfg.siteUrl || origin || '';
   const links = { admin: base ? `${base}/admin` : '', track: orderLink(base, order), base };
@@ -347,9 +444,9 @@ async function orderPlaced(order, { origin, lang, admin = true, customer = true,
   };
   const st = status();
   await Promise.all([
-    run('adminWhatsApp', admin && st.adminWhatsApp, () => sendWhatsApp(cfg, adminWhatsAppText(order, links, adminLang, prepayOnly))),
-    run('adminEmail', admin && st.adminEmail, () => sendEmail(cfg, cfg.adminEmail, L[adminLang].adminSubject(order.number, money(order.total, adminLang)), emailHtml(order, links, adminLang, true, prepayOnly), emailText(order, links, adminLang, true, prepayOnly))),
-    run('customerEmail', customer && st.customerEmail && Boolean(order.customer.email), () => sendEmail(cfg, order.customer.email, L[custLang].thanksSubject(custNo(order.number, custLang)), emailHtml(order, links, custLang, false, prepayOnly), emailText(order, links, custLang, false, prepayOnly))),
+    run('adminWhatsApp', admin && st.adminWhatsApp, () => sendWhatsApp(cfg, adminWhatsAppText(order, links, adminLang))),
+    run('adminEmail', admin && st.adminEmail, () => sendEmail(cfg, cfg.adminEmail, L[adminLang].adminSubject(order.number, money(order.total, adminLang)), emailHtml(order, links, adminLang, true), emailText(order, links, adminLang, true))),
+    run('customerEmail', customer && st.customerEmail && Boolean(order.customer.email), () => sendEmail(cfg, order.customer.email, L[custLang].thanksSubject(custNo(order.number, custLang)), emailHtml(order, links, custLang, false), emailText(order, links, custLang, false))),
   ]);
   return result;
 }
@@ -416,6 +513,67 @@ async function rightsRequest(t, { origin } = {}) {
   return result;
 }
 
+/** A transfer's screenshot came in: Management is told, like a new order (owner, 28 Nov: QA #30). */
+async function transferWaiting(order, { origin } = {}) {
+  const cfg = config();
+  const st = status();
+  const lang = cfg.adminLang;
+  const base = cfg.siteUrl || origin || '';
+  const p = order.payment || {};
+  // ('transfer': the order doesn't record which of the two the customer used. QA #60.)
+  const way = wayWord(WAYS[p.method] ? p.method : 'transfer', lang);
+  const text = [
+    lang === 'en' ? `💸 Transfer to check: order ${custNo(order.number, lang)}` : `💸 تحويل محتاج مراجعة: الطلب ${custNo(order.number, lang)}`,
+    `${lang === 'en' ? 'Amount due' : 'المطلوب'}: ${money(p.amount, lang)} · ${way}`,
+    `${lang === 'en' ? 'Customer' : 'العميل'}: ${(order.customer && order.customer.name) || ''}`,
+    base ? `${lang === 'en' ? 'Dashboard → All orders' : 'لوحة التحكم ← كل الطلبات'}: ${base}/admin` : '',
+  ].filter(Boolean).join('\n');
+  const subject = lang === 'en' ? `ebda3 · Transfer to check (${order.number})` : `إبداع · تحويل محتاج مراجعة (${order.number})`;
+  const result = {};
+  const run = async (key, enabled, fn) => {
+    if (!enabled) { result[key] = 'off'; return; }
+    try { await fn(); result[key] = 'sent'; } catch (e) { result[key] = 'failed'; console.warn(`[notify] ${key} (transfer) failed: ${e.message}`); }
+  };
+  await Promise.all([
+    run('adminWhatsApp', st.adminWhatsApp, () => sendWhatsApp(cfg, text)),
+    run('adminEmail', st.adminEmail, () => sendEmail(cfg, cfg.adminEmail, subject, `<pre dir="auto" style="font:14px/1.5 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>`, text)),
+  ]);
+  return result;
+}
+
+/** A customer reported a problem after delivery (Get help, owner's option B, 29 Nov): Management is told, like a transfer. */
+const PROBLEM_WORDS = {
+  print: ['The print doesn\'t match the design', 'الطباعة مش زي التصميم'], damaged: ['Arrived broken or damaged', 'وصلت مكسورة أو فيها عيب'],
+  wrong: ['Wrong size or colour', 'مقاس أو لون غلط'], missing: ['A piece is missing', 'قطعة ناقصة'], other: ['Something else', 'حاجة تانية'],
+};
+async function problemReported(order, problem, { origin } = {}) {
+  const cfg = config();
+  const st = status();
+  const lang = cfg.adminLang;
+  const base = cfg.siteUrl || origin || '';
+  const item = problem.itemId && (order.items || []).find((i) => i.id === problem.itemId);
+  const itemName = item ? ((item.productName && (item.productName[lang] || item.productName.en)) || '') : (lang === 'en' ? 'the whole order' : 'الطلب كله');
+  const what = (PROBLEM_WORDS[problem.kind] || PROBLEM_WORDS.other)[lang === 'en' ? 0 : 1];
+  const text = [
+    lang === 'en' ? `🛟 Customer problem: order ${custNo(order.number, lang)}` : `🛟 مشكلة عميل: الطلب ${custNo(order.number, lang)}`,
+    `${itemName}: ${what}`,
+    problem.note ? `"${String(problem.note).slice(0, 300)}"` : '',
+    `${lang === 'en' ? 'Customer' : 'العميل'}: ${(order.customer && order.customer.name) || ''}`,
+    base ? `${lang === 'en' ? 'Dashboard → Customer problems' : 'لوحة التحكم ← مشاكل العملاء'}: ${base}/admin` : '',
+  ].filter(Boolean).join('\n');
+  const subject = lang === 'en' ? `ebda3 · Customer problem (${order.number})` : `إبداع · مشكلة عميل (${order.number})`;
+  const result = {};
+  const run = async (key, enabled, fn) => {
+    if (!enabled) { result[key] = 'off'; return; }
+    try { await fn(); result[key] = 'sent'; } catch (e) { result[key] = 'failed'; console.warn(`[notify] ${key} (problem) failed: ${e.message}`); }
+  };
+  await Promise.all([
+    run('adminWhatsApp', st.adminWhatsApp, () => sendWhatsApp(cfg, text)),
+    run('adminEmail', st.adminEmail, () => sendEmail(cfg, cfg.adminEmail, subject, `<pre dir="auto" style="font:14px/1.5 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>`, text)),
+  ]);
+  return result;
+}
+
 /** A test message to the admin on every configured admin channel. */
 async function adminTest() {
   const cfg = config();
@@ -460,12 +618,12 @@ function etaText(eta, lang) {
   }
 }
 
-function shippedContent(order, links, lang, prepayOnly) {
+function shippedContent(order, links, lang) {
   const t = L[lang];
   const c = order.customer || {};
   const sh = order.shipment || {};
   const paid = order.payment && order.payment.status === 'paid';
-  const body = paid ? t.shippedBodyPaid : prepayOnly ? t.shippedBodyPrepay : t.shippedBody;
+  const body = paid ? t.shippedBodyPaid : t.shippedBodyPrepay;
   const trackingUrl = httpUrl(sh.trackingUrl);
   const facts = [
     sh.courier ? [t.courier, sh.courier] : null,
@@ -474,7 +632,7 @@ function shippedContent(order, links, lang, prepayOnly) {
   ].filter(Boolean);
   const items = (order.items || []).map((it, i) => `${num(i + 1, lang)}. ${safeLine(it, lang)}`);
   const end = lang === 'ar' ? 'left' : 'right';
-  const guar = guarantee(order, lang, links.base, prepayOnly);
+  const guar = guarantee(order, lang, links.base);
   const button = (href, label, primary) => `<a href="${esc(href)}" style="${primary ? 'background:#ca3d1a;color:#fff;' : 'background:#fff;color:#16181d;border:1px solid #d5d8de;'}text-decoration:none;padding:11px 18px;border-radius:10px;display:inline-block;font-weight:700;margin:0 0 8px">${esc(label)}</a>`;
   const html = `<!doctype html><html lang="${lang}" dir="${t.dir}"><body style="margin:0;background:#f4f5f7;font-family:Tahoma,Arial,sans-serif;color:#16181d">
   <div style="max-width:560px;margin:0 auto;padding:24px 16px">
@@ -485,7 +643,7 @@ function shippedContent(order, links, lang, prepayOnly) {
       <p style="margin:0 0 12px;font-weight:700">${esc(t.orderNo)} ${esc(custNo(order.number, lang))}</p>
       ${facts.length ? `<table style="width:100%;border-collapse:collapse;margin:0 0 12px;background:#f8f9fb;border-radius:10px">${facts.map(([k, v]) => `<tr><td style="padding:8px 12px;color:#555">${esc(k)}</td><td style="padding:8px 12px;text-align:${end};font-weight:700"><bdi>${esc(v)}</bdi></td></tr>`).join('')}</table>` : ''}
       <table style="width:100%;border-collapse:collapse">${items.map((line) => `<tr><td style="padding:8px 0;border-bottom:1px solid #eee">${esc(line)}</td></tr>`).join('')}</table>
-      <p style="margin:12px 0 0;font-weight:700">${esc(t.total)}${paid ? '' : ` (${esc(payWord(t, prepayOnly))})`}: ${esc(money(order.total, lang))}</p>${guar.html}
+      <p style="margin:12px 0 0;font-weight:700">${esc(t.total)}${paid ? '' : ` (${esc(payWord(t))})`}: ${esc(money(order.total, lang))}</p>${guar.html}
       <p style="margin:20px 0 0">${[
         trackingUrl ? button(trackingUrl, t.trackingLink, true) : '',
         links.track ? button(links.track, t.track, !trackingUrl) : '',
@@ -503,7 +661,7 @@ function shippedContent(order, links, lang, prepayOnly) {
     '',
     ...items,
     '',
-    `${t.total}${paid ? '' : ` (${payWord(t, prepayOnly)})`}: ${money(order.total, lang)}`,
+    `${t.total}${paid ? '' : ` (${payWord(t)})`}: ${money(order.total, lang)}`,
     ...(guar.text ? ['', guar.text, ''] : []),
     links.track ? `${t.track}: ${links.track}` : '',
     links.invoice ? `${t.invoice}: ${links.invoice}` : '',
@@ -516,7 +674,7 @@ function shippedContent(order, links, lang, prepayOnly) {
  * order page and the invoice), in the language they ordered in. Never throws.
  * Returns { email: 'sent' | 'skipped' | 'failed', reason? }.
  */
-async function orderShipped(order, { siteUrl, prepayOnly = PREPAY_ONLY } = {}) {
+async function orderShipped(order, { siteUrl } = {}) {
   try {
     const cfg = config();
     const to = order && order.customer && String(order.customer.email || '').trim();
@@ -525,7 +683,7 @@ async function orderShipped(order, { siteUrl, prepayOnly = PREPAY_ONLY } = {}) {
     const base = (cfg.siteUrl || String(siteUrl || '')).replace(/\/+$/, '');
     const links = { track: orderLink(base, order), invoice: orderLink(base, order, 'invoice'), base };
     const lang = order.lang === 'en' ? 'en' : 'ar';
-    const { subject, html, text } = shippedContent(order, links, lang, prepayOnly);
+    const { subject, html, text } = shippedContent(order, links, lang);
     await sendEmail(cfg, to, subject, html, text);
     return { email: 'sent' };
   } catch (e) {
@@ -550,7 +708,27 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
     const orderTo = /^https?:\/\//.test(toOrder) && toOrder !== link ? toOrder : '';
     const h = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const product = item && item.productName ? tr(item.productName, ar ? 'ar' : 'en') : '';
-    const T = ar
+    // (An engraved, cut or CNC piece is made, not printed. QA #4.)
+    const made = madeItem(item);
+    const T = ar && made
+      ? {
+        subject: kind === 'proof' ? `طلبك رقم ${custNo(order.number, 'ar')}: محتاجين موافقتك على البروفة` : `طلبك رقم ${custNo(order.number, 'ar')}: محتاج تعديل قبل التنفيذ`,
+        lead: kind === 'proof' ? `جهّزنالك بروفة جديدة لـ ${product}. راجعها ووافق عليها عشان نبدأ التنفيذ.` : `راجعنا ${product} ومحتاج تعديل قبل ما نعمله.`,
+        button: kind === 'proof' ? 'راجع البروفة' : 'افتح الطلب',
+        noteLabel: 'رسالة من إبداع:',
+        order: 'صفحة طلبك:',
+        screen: 'دي بروفة على الشاشة؛ شكل القطعة الحقيقية ممكن يفرق شوية عن اللي شايفه على شاشتك.',
+      }
+      : made
+        ? {
+          subject: kind === 'proof' ? `Order no. ${custNo(order.number, 'en')}: please approve your proof` : `Order no. ${custNo(order.number, 'en')}: a change is needed before we make it`,
+          lead: kind === 'proof' ? `We have a new proof for your ${product}. Please check and approve it so we can make it.` : `We checked your ${product} and something needs changing before we make it.`,
+          button: kind === 'proof' ? 'Check the proof' : 'Open your order',
+          noteLabel: 'Message from ebda3:',
+          order: 'Your order page:',
+          screen: 'This is a screen proof; the real piece can look a little different from your screen.',
+        }
+    : ar
       ? {
         subject: kind === 'proof' ? `طلبك رقم ${custNo(order.number, 'ar')}: محتاجين موافقتك على البروفة` : `طلبك رقم ${custNo(order.number, 'ar')}: محتاج تعديل قبل الطباعة`,
         lead: kind === 'proof' ? `جهّزنالك بروفة جديدة لـ ${product}. راجعها ووافق عليها عشان نبدأ الطباعة.` : `راجعنا ${product} ومحتاج تعديل قبل ما نطبعه.`,
@@ -583,4 +761,265 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
   }
 }
 
-module.exports = { itemLine, orderLink, status, orderPlaced, orderShipped, proofMessage, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+// ---------- Payment and cancellation emails to the customer (QA #61) ----------
+/**
+ * One customer email: a heading, paragraphs (a string, or { text, html } when the HTML keeps numbers left-to-right),
+ * and buttons to the order page and the invoice. In the order's language. { subject, html, text }.
+ */
+function customerCard(order, lang, { subject, icon = '', paras, buttons = [] }) {
+  const t = L[lang];
+  const c = order.customer || {};
+  const list = paras.filter(Boolean).map((x) => (typeof x === 'string' ? { text: x, html: esc(x) } : x));
+  const btns = buttons.filter(([href]) => href);
+  const button = ([href, label], i) => `<a href="${esc(href)}" style="${i === 0 ? 'background:#ca3d1a;color:#fff;' : 'background:#fff;color:#16181d;border:1px solid #d5d8de;'}text-decoration:none;padding:11px 18px;border-radius:10px;display:inline-block;font-weight:700;margin:0 0 8px">${esc(label)}</a>`;
+  const html = `<!doctype html><html lang="${lang}" dir="${t.dir}"><body style="margin:0;background:#f4f5f7;font-family:Tahoma,Arial,sans-serif;color:#16181d">
+  <div style="max-width:560px;margin:0 auto;padding:24px 16px">
+    <div style="font-weight:800;font-size:18px;margin-bottom:16px">${esc(t.brand)}</div>
+    <div style="background:#fff;border-radius:14px;padding:20px;direction:${t.dir};text-align:${lang === 'ar' ? 'right' : 'left'}">
+      <h2 style="margin:0 0 12px">${icon ? `${icon} ` : ''}${esc(t.thanksHi(c.name || ''))}</h2>
+      ${list.map((x) => `<p style="margin:0 0 12px;line-height:1.7">${x.html}</p>`).join('\n      ')}
+      ${btns.length ? `<p style="margin:20px 0 0">${btns.map(button).join(' ')}</p>` : ''}
+    </div>
+  </div></body></html>`;
+  const text = [
+    t.thanksHi(c.name || ''),
+    ...list.map((x) => x.text),
+    '',
+    ...btns.map(([href, label]) => `${label}: ${href}`),
+  ].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return { subject, html, text };
+}
+
+/**
+ * Sends one customer email built by `build(lang, links)`, only when the customer gave an email and email is set up
+ * (as orderShipped). Never throws. Returns { email: 'sent' | 'skipped' | 'failed', reason?, error? }.
+ */
+async function customerEmail(kind, order, origin, build) {
+  try {
+    const cfg = config();
+    const to = order && order.customer && String(order.customer.email || '').trim();
+    if (!to) return { email: 'skipped', reason: 'noEmail' };
+    if (!emailReady()) return { email: 'skipped', reason: 'emailOff' };
+    const base = (cfg.siteUrl || String(origin || '') || String(order.site || '')).replace(/\/+$/, ''); // (order.site: QA #61)
+    const links = { track: orderLink(base, order), invoice: orderLink(base, order, 'invoice'), base };
+    const lang = order.lang === 'en' ? 'en' : 'ar';
+    const { subject, html, text } = build(lang, links);
+    await sendEmail(cfg, to, subject, html, text);
+    return { email: 'sent' };
+  } catch (e) {
+    console.warn(`[notify] ${kind} email for ${order && order.number} failed: ${e.message}`);
+    return { email: 'failed', error: String(e.message || e).slice(0, 200) };
+  }
+}
+const W = {
+  ar: { track: 'افتح صفحة طلبك', invoice: 'الفاتورة' },
+  en: { track: 'Open your order page', invoice: 'Invoice' },
+};
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+/**
+ * The transfer was confirmed and the order is paid: the amount, any extra kept as credit, and the new delivery day
+ * (order.delivery.by, counted from the confirmed payment). Call it after the payment made the order 'paid'.
+ */
+function paymentConfirmed(order, { origin } = {}) {
+  return customerEmail('payment confirmed', order, origin, (lang, links) => {
+    const p = order.payment || {};
+    const n = custNo(order.number, lang);
+    const due = round2(p.amount != null ? p.amount : order.total);
+    const got = receivedSum(p);
+    const extra = got > due ? round2(got - due) : 0;
+    const made = madeOrder(order);
+    const dlv = order.delivery ? deliveryText(order, lang) : '';
+    const ar = lang === 'ar';
+    return customerCard(order, lang, {
+      icon: '✅',
+      subject: ar ? `إبداع: اتأكدنا من الدفع لطلبك رقم ${n}` : `Payment confirmed for your order no. ${n} · ebda3`,
+      paras: [
+        ar ? `اتأكدنا من تحويلك ووصلنا المبلغ كامل (${money(due, lang)})، وطلبك رقم ${n} اتدفع.` : `We have confirmed your transfer and received the full amount (${money(due, lang)}). Your order no. ${n} is paid.`,
+        extra ? (ar ? `حوّلت ${money(got, lang)}، والـ${money(extra, lang)} الزيادة اتحفظت رصيد لطلبك الجاي.` : `You sent ${money(got, lang)}. The extra ${money(extra, lang)} is saved as credit for your next order.`) : '',
+        ar ? (made ? 'هنبدأ نعمل كل قطعة مخصوص ليك.' : 'هنبدأ نطبع كل قطعة مخصوص ليك.') : (made ? 'We will now make each item just for you.' : 'We will now print each item just for you.'),
+        dlv ? `🚚 ${dlv}` : '',
+      ],
+      buttons: [[links.track, W[lang].track], [links.invoice, W[lang].invoice]],
+    });
+  });
+}
+
+/**
+ * Part of the transfer arrived: what arrived, what is left, both ways to send the rest, the deadline (Cairo time) and
+ * what happens if the rest doesn't come. `left` and `dueAt` default to the order's own (amount − received, payment.dueAt).
+ */
+function paymentPartial(order, { origin, left, dueAt } = {}) {
+  return customerEmail('payment partial', order, origin, (lang, links) => {
+    const p = order.payment || {};
+    const n = custNo(order.number, lang);
+    const got = receivedSum(p);
+    const rest = left != null && Number.isFinite(Number(left)) ? round2(left) : Math.max(0, round2((Number(p.amount) || 0) - got));
+    const by = dueAt || p.dueAt;
+    const ar = lang === 'ar';
+    const send = { text: sendMoneyLine(order, lang, { amount: rest, dueAt: by, rest: true }), html: sendMoneyLine(order, lang, { amount: rest, dueAt: by, rest: true, html: true }) };
+    const shot = { text: screenshotLine(lang, links.track, { second: true }), html: screenshotLine(lang, links.track, { second: true, html: true }) };
+    return customerCard(order, lang, {
+      icon: '💸',
+      subject: ar ? `إبداع: وصلنا جزء من المبلغ لطلبك رقم ${n}` : `Part of your payment arrived for order no. ${n} · ebda3`,
+      paras: [
+        ar ? `وصلنا ${money(got, lang)} من تحويلك لطلبك رقم ${n}، وفاضل ${money(rest, lang)} عشان المبلغ يكمل.` : `We received ${money(got, lang)} of your transfer for order no. ${n}. ${money(rest, lang)} is left.`,
+        payWays(p).length ? send : '',
+        shot,
+        ar ? 'طلبك هيبدأ لما المبلغ يكمل. ولو الباقي ماوصلش في الميعاد، الطلب هيتلغي واللي وصل هيتحفظ رصيد لطلبك الجاي.' : 'Your order starts when the full amount is in. If the rest does not arrive in time, the order is cancelled and what arrived is saved as credit for your next order.',
+      ],
+      buttons: [[links.track, W[lang].track]],
+    });
+  });
+}
+
+/**
+ * The order was cancelled: why (not paid in time, or Management's reason in order.cancelled.reason) and what happens
+ * to money already paid (kept as credit: payment.toCredit; refunded: order.refunds; otherwise Management will contact
+ * them). Call it after order.cancelled is set.
+ */
+function orderCancelled(order, { origin } = {}) {
+  return customerEmail('order cancelled', order, origin, (lang, links) => {
+    const p = order.payment || {};
+    const c = order.cancelled || {};
+    const n = custNo(order.number, lang);
+    const ar = lang === 'ar';
+    const notPaid = c.reason === 'notPaid' && c.auto;
+    const got = receivedSum(p);
+    const paid = got > 0 ? got : p.status === 'paid' ? round2(p.method === 'cod' ? order.total : p.amount) : 0;
+    const refunded = round2((order.refunds || []).reduce((s, r) => s + (Number(r && r.amount) || 0), 0));
+    const toCredit = round2(p.toCredit);
+    // (Credit the order used goes back on any cancel: by itself when not paid in time, and by the team's cancel. QA #63.)
+    const creditBack = round2(c.creditBack || (notPaid ? order.creditUsed : 0));
+    const h = Number(p.holdHours) || 24;
+    const hours = ar ? arCount(h, 'ساعة', 'ساعتين', 'ساعات', 'ساعة') : enCount(h, 'hour');
+    const why = notPaid
+      ? (ar ? `${got > 0 ? 'المبلغ كامل' : 'التحويل'} ماوصلش خلال ${hours}، فطلبك رقم ${n} اتلغى ومفيش حاجة هتتعمل أو تتبعت.` : `${got > 0 ? 'The full amount did not arrive' : 'No transfer arrived'} within ${hours}, so your order no. ${n} was cancelled and nothing will be made or sent.`)
+      : (ar ? `طلبك رقم ${n} اتلغى${c.at ? ` يوم ${cairoDay(c.at, lang)}` : ''}، ومفيش حاجة هتتعمل أو تتبعت.` : `Your order no. ${n} was cancelled${c.at ? ` on ${cairoDay(c.at, lang)}` : ''}, and nothing will be made or sent.`);
+    // (The team's reason stays the team's, as on the order page: it is typed freely for colleagues.)
+    const reason = '';
+    let moneyLine;
+    if (toCredit > 0) moneyLine = ar ? `الـ${money(toCredit, lang)} اللي حوّلتها اتحفظت رصيد لطلبك الجاي.` : `The ${money(toCredit, lang)} you sent is saved as credit for your next order.`;
+    else if (paid > 0 && refunded + 0.004 >= paid) moneyLine = ar ? `رجعنالك ${money(refunded, lang)} من اللي دفعته.` : `${money(refunded, lang)} has been refunded to you.`;
+    else if (paid > 0 && refunded > 0) moneyLine = ar ? `رجعنالك ${money(refunded, lang)}، والإدارة هتتواصل معاك بخصوص باقي اللي دفعته.` : `${money(refunded, lang)} has been refunded to you, and Management will contact you about the rest of what you paid.`;
+    else if (paid > 0) moneyLine = ar ? `اللي دفعته (${money(paid, lang)}) هيرجعلك، والإدارة هتتواصل معاك بخصوصه.` : `What you paid (${money(paid, lang)}) will be refunded to you. Management will contact you about it.`;
+    else moneyLine = creditBack > 0 ? '' : ar ? 'ومفيش حاجة تدفعها.' : 'There is nothing to pay.';
+    return customerCard(order, lang, {
+      subject: ar ? `إبداع: طلبك رقم ${n} اتلغى` : `Your order no. ${n} was cancelled · ebda3`,
+      paras: [
+        why,
+        reason ? (ar ? `السبب: ${reason}` : `Reason: ${reason}`) : '',
+        moneyLine,
+        creditBack > 0 ? (ar ? `الرصيد اللي استخدمته في الطلب ده (${money(creditBack, lang)}) رجع لمحفظتك.` : `The credit you used on this order (${money(creditBack, lang)}) is back in your wallet.`) : '',
+        notPaid ? (ar ? 'تقدر تطلبه تاني بنفس التصميمات من صفحة طلبك.' : 'You can order it again with the same designs from your order page.') : '',
+      ],
+      buttons: [[links.track, W[lang].track]],
+    });
+  });
+}
+
+/**
+ * The hold is ending soon and nothing has arrived (#61, the owner's choice C, point 4): once per order, a few hours
+ * before payment.dueAt, in the order's language and Cairo time: held until when, how much, both ways with their
+ * numbers, the screenshot on the order page. Not for orders paid, part-paid or cancelled (the caller checks).
+ */
+function paymentReminder(order, { origin } = {}) {
+  return customerEmail('payment reminder', order, origin, (lang, links) => {
+    const p = order.payment || {};
+    const n = custNo(order.number, lang);
+    const ar = lang === 'ar';
+    const due = round2(p.amount != null ? p.amount : order.total);
+    const by = cairoTime(p.dueAt, lang);
+    const send = { text: sendMoneyLine(order, lang, { amount: due }), html: sendMoneyLine(order, lang, { amount: due, html: true }) };
+    const shot = { text: screenshotLine(lang, links.track), html: screenshotLine(lang, links.track, { html: true }) };
+    return customerCard(order, lang, {
+      icon: '⏰',
+      subject: ar ? `إبداع: طلبك رقم ${n} محجوز لحد ${by}` : `Your order no. ${n} is held until ${by} · ebda3`,
+      paras: [
+        ar ? `طلبك رقم ${n} محجوز لحد ${by}. لسه ماوصلناش تحويلك.` : `Your order no. ${n} is held until ${by}. We haven't received your transfer yet.`,
+        payWays(p).length ? send : '',
+        shot,
+        ar ? 'لو التحويل ماوصلش لحد المعاد ده، الطلب هيتلغي لوحده.' : 'If the transfer does not arrive by then, the order is cancelled on its own.',
+      ],
+      buttons: [[links.track, W[lang].track]],
+    });
+  });
+}
+
+/** Money given back on an order (`refund` = { amount, ... } as recorded in order.refunds): the amount, and the total so far. */
+function refundRecorded(order, refund, { origin } = {}) {
+  return customerEmail('refund', order, origin, (lang, links) => {
+    const n = custNo(order.number, lang);
+    const ar = lang === 'ar';
+    const amount = round2(refund && refund.amount);
+    const all = Math.max(amount, round2((order.refunds || []).reduce((s, r) => s + (Number(r && r.amount) || 0), 0)));
+    return customerCard(order, lang, {
+      subject: ar ? `إبداع: رجعنالك ${money(amount, lang)} من طلبك رقم ${n}` : `Refund of ${money(amount, lang)} for your order no. ${n} · ebda3`,
+      paras: [
+        ar ? `رجعنالك ${money(amount, lang)} من طلبك رقم ${n}.` : `We have refunded ${money(amount, lang)} to you for your order no. ${n}.`,
+        all > amount + 0.004 ? (ar ? `كده رجعلك ${money(all, lang)} من الطلب ده لحد دلوقتي.` : `In all, ${money(all, lang)} has been refunded for this order.`) : '',
+        ar ? 'لو عندك أي سؤال، رد على الإيميل ده.' : 'If you have any question, just reply to this email.',
+      ],
+      buttons: [[links.track, W[lang].track], [links.invoice, W[lang].invoice]],
+    });
+  });
+}
+
+/** A piece made again after a problem is on its way (Get help → "Make it again": QA #80), with its tracking if any. */
+function againShipped(order, item, { origin } = {}) {
+  return customerEmail('newPiece', order, origin, (lang, links) => {
+    const n = custNo(order.number, lang);
+    const ar = lang === 'ar';
+    const product = item && item.productName ? tr(item.productName, lang) : '';
+    const a = (item && item.again) || {};
+    const t = L[lang];
+    return customerCard(order, lang, {
+      subject: ar ? `طلبك رقم ${n}: القطعة الجديدة في الطريق` : `Order no. ${n}: your new piece is on its way · ebda3`,
+      paras: [
+        ar ? `عملنالك ${product} من جديد، واتشحن ودلوقتي في الطريق ليك.` : `We made your ${product} again, and it has shipped: it is on its way to you.`,
+        a.courier ? `${t.courier}: ${a.courier}` : '',
+        a.trackingNumber ? { text: `${t.trackingNumber}: ${a.trackingNumber}`, html: `${esc(t.trackingNumber)}: <span dir="ltr">${esc(a.trackingNumber)}</span>` } : '',
+        ar ? 'مفيش حاجة تدفعها. لو عندك أي سؤال، رد على الإيميل ده.' : 'There is nothing to pay. If you have any question, just reply to this email.',
+      ],
+      buttons: [[links.track, W[lang].track]],
+    });
+  });
+}
+
+/**
+ * The shop answered a problem report (owner's decision, 29 Nov 2026: QA #80 point 2): a reply was written, or the
+ * report changed to "looking into it", "being made again", "refunded" or "closed". A short email with the order's
+ * link, in the customer's language; the customer no longer has to keep opening the page to see whether we answered.
+ * `what` = { reply, status: 'looking' | 'solved' | '', resolution: 'remade' | 'refunded' | 'none' | null, item }.
+ */
+function problemAnswered(order, what, { origin } = {}) {
+  return customerEmail('problemAnswered', order, origin, (lang, links) => {
+    const n = custNo(order.number, lang);
+    const ar = lang === 'ar';
+    const w = what || {};
+    const product = w.item && w.item.productName ? tr(w.item.productName, lang) : '';
+    const about = product ? (ar ? ` (${product})` : ` (${product})`) : '';
+    const state = w.status === 'looking'
+      ? (ar ? `بنراجع المشكلة اللي بلّغت عنها${about} دلوقتي، وهنرد عليك.` : `We are looking into the problem you reported${about}, and will get back to you.`)
+      : w.status === 'solved' && w.resolution === 'remade'
+        ? (ar ? `هنعملك القطعة${about} من جديد. هتلاقي هي فين في صفحة طلبك، وهنبعتلك لما تتشحن.` : `We are making the piece${about} again for you. Your order page shows where it is, and we will write to you when it ships.`)
+        : w.status === 'solved' && w.resolution === 'refunded'
+          ? (ar ? `رجّعنالك فلوسك عن المشكلة اللي بلّغت عنها${about}.` : `We gave your money back for the problem you reported${about}.`)
+          : w.status === 'solved'
+            ? (ar ? `قفلنا المشكلة اللي بلّغت عنها${about}. لو لسه محتاج حاجة، رد على الإيميل ده أو كلّمنا على واتساب.` : `We have closed the problem you reported${about}. If you still need anything, reply to this email or talk to us on WhatsApp.`)
+            : '';
+    const reply = String(w.reply || '').trim();
+    return customerCard(order, lang, {
+      subject: ar ? `طلبك رقم ${n}: ${reply ? 'ردّينا على مشكلتك' : 'جديد في المشكلة اللي بلّغت عنها'}` : `Order no. ${n}: ${reply ? 'we replied about your problem' : 'news about the problem you reported'} · ebda3`,
+      paras: [
+        reply ? (ar ? `ردّينا على المشكلة اللي بلّغت عنها${about}:` : `We replied about the problem you reported${about}:`) : '',
+        reply ? { text: `«${reply}»`, html: `<span style="display:block;background:#f4f5f7;border-radius:10px;padding:10px 12px" dir="auto">${esc(reply)}</span>` } : '',
+        state,
+        ar ? 'تقدر ترد علينا من صفحة طلبك.' : 'You can answer us from your order page.',
+      ],
+      buttons: [[links.track, W[lang].track]],
+    });
+  });
+}
+
+module.exports = { paymentReminder, problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };

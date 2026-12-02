@@ -1,11 +1,12 @@
 'use strict';
 
 // Admin → Rights requests (QA 25 Nov): the owner's alert links to /admin#rights; the owner sees the requests
-// (open ones first, with a badge), what the visitor typed as text, and marks them handled. Product managers
-// never see the tab.
+// (the open ones under «مفتوحة», with a badge), what the visitor typed as text, and marks them handled. Product
+// managers never see the tab. (The screen's new structure, QA #67 stage 5: chips, a card per request, a one-line note;
+// its own browser test is admin-rights-s5.e2e.js.)
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadPlaywright, startServer } = require('./helpers');
+const { loadPlaywright, startServer, goTab, switchLang } = require('./helpers');
 
 test('rights requests: owner list, badge, escaping, handled / open again; hidden from product managers', { timeout: 90000 }, async () => {
   const { chromium } = loadPlaywright();
@@ -33,8 +34,11 @@ test('rights requests: owner list, badge, escaping, handled / open again; hidden
     const seen = await page.evaluate(() => ({
       title: document.getElementById('dash-title').textContent,
       badge: document.getElementById('tk-count').textContent,
+      badgeTitle: document.getElementById('tk-count').title,
+      chips: [...document.querySelectorAll('#tab-rights .na-chip')].map((c) => [c.dataset.tkView, c.getAttribute('aria-pressed'), c.textContent]),
       open: document.querySelectorAll('.tk-item.is-open').length,
-      injected: document.querySelectorAll('#tab-rights b, #tab-rights img, #tab-rights script').length,
+      // (The card's own bold name is the only <b>: nothing the visitor typed became an element.)
+      injected: document.querySelectorAll('#tab-rights .tk-item b:not(.tk-name), #tab-rights .tk-name *:not(bdi), #tab-rights img, #tab-rights script').length,
       xss: window.__xss || 0,
       text: document.getElementById('tab-rights').innerText,
       links: [...document.querySelectorAll('#tab-rights a')].map((a) => [a.getAttribute('href'), a.target]),
@@ -47,7 +51,8 @@ test('rights requests: owner list, badge, escaping, handled / open again; hidden
     assert.strictEqual(seen.injected, 0, 'what the visitor typed is text');
     assert.strictEqual(seen.xss, 0);
     assert.match(seen.text, /<b>Evil<\/b>/);
-    assert.match(seen.text, /طلبين مفتوحين/);
+    assert.strictEqual(seen.badgeTitle, 'طلبين مفتوحين');
+    assert.deepStrictEqual(seen.chips, [['open', 'true', 'مفتوحة٢'], ['done', 'false', 'خلصت٠'], ['all', 'false', 'الكل']]);
     assert.ok(seen.details.includes('السطر الأول\nالسطر التاني'), 'line breaks kept');
     assert.deepStrictEqual(seen.links.filter(([h]) => /^(tel|https:\/\/wa\.me)/.test(h)), [['tel:+201012345678', ''], ['https://wa.me/201012345678', '_blank']]);
     assert.ok(seen.links.some(([h, tgt]) => h === 'mailto:mona@example.com' && !tgt));
@@ -58,20 +63,27 @@ test('rights requests: owner list, badge, escaping, handled / open again; hidden
     // A note and "handled": the badge follows, and the server has both.
     const first = page.locator('.tk-item.is-open').first();
     const id = await first.getAttribute('data-tk');
-    await first.locator('textarea').fill('رديت عليه');
+    await first.locator('input[data-tk-note]').fill('رديت عليه');
     await first.locator('[data-tk-status="done"]').click();
-    await page.waitForFunction((i) => document.getElementById('tk-' + i).classList.contains('is-done'), id);
+    // (Under «مفتوحة» the card leaves the list; it is under «خلصت».)
+    await page.waitForSelector(`#tk-${id}`, { state: 'detached' });
     assert.strictEqual(await page.textContent('#tk-count'), '١');
+    await page.click('#tab-rights [data-tk-view="done"]');
+    await page.waitForFunction((i) => document.getElementById('tk-' + i).classList.contains('is-done'), id);
+    assert.strictEqual(await page.inputValue(`#tk-note-${id}`), 'رديت عليه');
     let list = await (await fetch(`${srv.base}/api/admin/takedowns`, { headers: { Authorization: `Bearer ${owner}` } })).json();
     assert.deepStrictEqual([list.open, list.takedowns.find((x) => x.id === id).status, list.takedowns.find((x) => x.id === id).note], [1, 'done', 'رديت عليه']);
     await page.click(`#tk-${id} [data-tk-status="new"]`);
-    await page.waitForFunction((i) => document.getElementById('tk-' + i).classList.contains('is-open'), id);
+    await page.waitForSelector(`#tk-${id}`, { state: 'detached' });
     assert.strictEqual(await page.textContent('#tk-count'), '٢');
+    await page.click('#tab-rights [data-tk-view="open"]');
+    await page.waitForFunction((i) => document.getElementById('tk-' + i).classList.contains('is-open'), id);
     // English: the same view in English words; another tab keeps the badge and leaves #rights.
-    await page.click('[data-lang-toggle]');
+    await switchLang(page); // (at 360 px: in the More sheet)
     await page.waitForFunction(() => document.getElementById('dash-title').textContent === 'Rights requests');
-    assert.match(await page.textContent('.tk-intro'), /2 open requests/);
-    await page.click('[data-tab="queue"]');
+    assert.strictEqual(await page.textContent('#tab-rights [data-tk-view="open"]'), 'Open2');
+    assert.strictEqual(await page.getAttribute('#tk-count', 'title'), '2 open requests');
+    await goTab(page, 'queue');
     await page.waitForTimeout(300);
     assert.deepStrictEqual(await page.evaluate(() => [location.hash, document.getElementById('tk-count').textContent]), ['', '2']);
     assert.deepStrictEqual(errors, []);
@@ -87,9 +99,10 @@ test('rights requests: owner list, badge, escaping, handled / open again; hidden
     await pm.fill('#username', 'mostafa');
     await pm.fill('#password', 'staffpass123');
     await pm.click('#login button[type=submit]');
-    await pm.waitForSelector('#tab-products:not([hidden])');
+    // (Everyone lands on Today now, QA #67; #rights isn't theirs.)
+    await pm.waitForSelector('#tab-today:not([hidden]) .na-hello');
     await pm.waitForTimeout(500);
-    assert.deepStrictEqual(await pm.evaluate(() => [document.querySelector('[data-tab="rights"]').hidden, document.getElementById('tab-rights').hidden, document.getElementById('tab-rights').innerHTML]), [true, true, '']);
+    assert.deepStrictEqual(await pm.evaluate(() => [document.querySelector('#na-nav [data-tab="rights"]').hidden, document.getElementById('tab-rights').hidden, document.getElementById('tab-rights').innerHTML]), [true, true, '']);
     assert.deepStrictEqual(calls, []);
     await pctx.close();
   } finally {

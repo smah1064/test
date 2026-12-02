@@ -16,6 +16,7 @@ const { normalizeEgyptMobile, normalizeDigits } = require('./egypt');
 const { arabicDigits } = require('./i18n');
 const { PRODUCTS } = require('./products');
 const { threadName } = require('./embroidery');
+const calendarGrid = require('./calendar-grid');
 
 const LINK_DAYS = 30;
 // (The same pattern as src/app.js: an address that can receive mail.)
@@ -33,9 +34,10 @@ const pick = (v, lang) => {
 
 // ---------- Signed download links ----------
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
-function signLink(key, { designId, side, format, days = LINK_DAYS }) {
+function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS }) {
   const exp = Math.floor(Date.now() / 1000) + days * 86400;
-  const body = b64(JSON.stringify({ d: designId, s: side, f: format, e: exp }));
+  // (`rows`: one part's names of a names list split between printers, #119: [from, to].)
+  const body = b64(JSON.stringify({ d: designId, s: side, f: format, e: exp, ...(rows ? { r: [rows.from, rows.to] } : {}) }));
   const sig = b64(crypto.createHmac('sha256', key).update(body).digest()).slice(0, 32);
   return { token: `${body}.${sig}`, expires: new Date(exp * 1000).toISOString() };
 }
@@ -52,7 +54,8 @@ function readLink(key, token) {
     return null;
   }
   if (!p || typeof p.e !== 'number' || p.e * 1000 < Date.now()) return null;
-  return { designId: String(p.d), side: String(p.s), format: String(p.f) };
+  const rows = Array.isArray(p.r) && p.r.length === 2 && p.r.every((n) => Number.isInteger(n) && n >= 0) && p.r[0] < p.r[1] ? { from: p.r[0], to: p.r[1] } : null;
+  return { designId: String(p.d), side: String(p.s), format: String(p.f), ...(rows ? { rows } : {}) };
 }
 
 // ---------- Printing houses ----------
@@ -97,7 +100,7 @@ function cleanHouse(input) {
 const T = {
   en: {
     dir: 'ltr', hello: (n) => `Hello ${n},`, intro: 'Please print the following job for ebda3:',
-    cm: 'cm', order: 'Order', product: 'Product', colour: 'Colour / size', method: 'Print method', sides: 'Print areas', qty: 'Quantity',
+    cm: 'cm', order: 'Order', product: 'Product', sku: 'Code', colour: 'Colour / size', method: 'Print method', sides: 'Print areas', qty: 'Quantity',
     threads: 'Thread colours, in sewing order', next: ' → ', options: 'Options',
     mirror: 'Mirrored print', mirrored: 'YES: the file named "mirrored" is already mirrored, print it as it is (do not mirror again)',
     placement: (v) => `moved ${v} from the standard position, see the preview PDF`,
@@ -105,10 +108,13 @@ const T = {
     thanks: 'Thank you!', subject: (o, p) => `Print job ${o} · ${p}`,
     express: (d) => `⚡ Express order: the customer expects it by ${d}`,
     sample: '🧪 Sample first: print ONE piece first and send us a photo of it. Print the rest only after we confirm.',
+    due: (d) => `📅 Needed ready by: ${d}`,
+    stage: (x) => `🔁 Step ${x.n} of ${x.of}: ${x.method}${x.part ? `, part ${x.part}` : ''}.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`,
+    names: (x) => `📋 Names ${x.from}–${x.to} of ${x.of} (this part only)${x.list.length ? `: ${x.list.join(', ')}${x.more ? ` and ${x.more} more` : ''}` : ''}.`,
   },
   ar: {
     dir: 'rtl', hello: (n) => `أهلًا ${n}،`, intro: 'من فضلك اطبعوا الشغل ده لـ إبداع:',
-    cm: 'سم', order: 'الطلب', product: 'المنتج', colour: 'اللون / المقاس', method: 'طريقة الطباعة', sides: 'أماكن الطباعة', qty: 'الكمية',
+    cm: 'سم', order: 'الطلب', product: 'المنتج', sku: 'الكود', colour: 'اللون / المقاس', method: 'طريقة الطباعة', sides: 'أماكن الطباعة', qty: 'الكمية',
     threads: 'ألوان الخيط بترتيب التطريز', next: ' ← ', options: 'الاختيارات',
     mirror: 'طباعة معكوسة', mirrored: 'أيوه: الملف اللي اسمه «mirrored» معكوس جاهز، اطبعوه زي ما هو (من غير عكس تاني)',
     placement: (v) => `متحرك ${v} عن المكان القياسي، شوف ملف المعاينة`,
@@ -116,6 +122,9 @@ const T = {
     thanks: 'شكرًا!', subject: (o, p) => `شغل طباعة ${o} · ${p}`,
     express: (d) => `⚡ طلب سريع: لازم يوصل للعميل لحد ${d}`,
     sample: '🧪 عينة الأول: اطبعوا قطعة واحدة بس الأول وابعتولنا صورتها، والباقي يتطبع بعد ما نأكد عليكم.',
+    due: (d) => `📅 مطلوب تبقى جاهزة يوم: ${d}`,
+    stage: (x) => `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`,
+    names: (x) => `📋 الأسماء ${digits(x.from, 'ar')}–${digits(x.to, 'ar')} من ${digits(x.of, 'ar')} (الدفعة دي بس)${x.list.length ? `: ${x.list.join('، ')}${x.more ? ` و${digits(x.more, 'ar')} كمان` : ''}` : ''}.`,
   },
 };
 /** Print methods by their names (the process ids of src/products.js PRODUCTION / METHODS). */
@@ -183,18 +192,74 @@ function placement(o, lang) {
 
 /**
  * How many to print. Pieces add up (S ×2 + XL ×1 = 3), but packs don't: 2 × "1 voucher" and 1 × "10 vouchers"
- * are 12 vouchers, not 3, so a mix of pack sizes is written out pack by pack (QA 25 Nov).
+ * are 12 vouchers, not 3, so a mix of pack sizes is written out pack by pack (QA 25 Nov). A pack size says the
+ * copies to print, with the packs after it: "100 copies (1 pack of 100)", not "1" (QA 28 Nov, issue #15).
  */
-function quantityText(item, lang) {
-  const lines = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : null;
-  if (!lines) return digits(item.copies || 1, lang);
-  const product = PRODUCTS.find((p) => p.id === item.productId);
-  const isPack = (l) => Boolean(product && l.size && (product.sizes.find((z) => z.id === l.size.id) || {}).pack);
-  if (new Set(lines.map((l) => l.size && l.size.id)).size > 1 && lines.some(isPack)) {
-    return lines.map((l) => `${pick(l.size && l.size.label, lang)} ×${digits(l.qty, lang)}`).join(' + ');
-  }
-  return digits(lines.reduce((n, l) => n + (l.qty || 0), 0), lang);
+const COUNT_WORDS = {
+  en: { copy: ['copy', 'copies'], piece: ['piece', 'pieces'], pack: ['pack', 'packs'] },
+  // Arabic: 1 and 2 have their own words; 3–10 take the plural, 11 and up the singular.
+  ar: {
+    copy: ['نسخة واحدة', 'نسختين', 'نسخ', 'نسخة'],
+    piece: ['قطعة واحدة', 'قطعتين', 'قطع', 'قطعة'],
+    pack: ['باكو واحد', 'باكوين', 'باكوهات', 'باكو'],
+  },
+};
+function countText(n, word, lang) {
+  const w = COUNT_WORDS[lang === 'ar' ? 'ar' : 'en'][word];
+  if (lang !== 'ar') return `${Number(n).toLocaleString('en-US')} ${n === 1 ? w[0] : w[1]}`;
+  if (n === 1) return w[0];
+  if (n === 2) return w[1];
+  return `${digits(n, lang)} ${n % 100 >= 3 && n % 100 <= 10 ? w[2] : w[3]}`;
 }
+function quantityText(item, lang) {
+  const given = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : null;
+  const lines = given || [{ size: item.size, qty: item.copies || 1 }];
+  const product = PRODUCTS.find((p) => p.id === item.productId);
+  const sizeOf = (l) => (l.size && product && product.sizes.find((z) => z.id === l.size.id)) || null;
+  const isPack = (l) => Boolean((sizeOf(l) || {}).pack);
+  // Copies in one pack of the line's size (the shop's size first, else what the order carries); 0 = not known.
+  const perPack = (l) => {
+    const z = sizeOf(l);
+    const c = Number((z && z.pack && z.copies) || (l.size && l.size.pack && l.size.copies) || 0);
+    return c > 0 ? c : 0;
+  };
+  const unit = (l) => (((sizeOf(l) || {}).unit || (l.size && l.size.unit)) === 'piece' ? 'piece' : 'copy');
+  const qtyOf = (l) => Number(l.qty) || 0;
+  const packs = lines.every((l) => isPack(l) || (l.size && l.size.pack));
+  const counted = packs && lines.every((l) => perPack(l) > 0);
+  const total = counted ? lines.reduce((n, l) => n + qtyOf(l) * perPack(l), 0) : 0;
+  if (new Set(lines.map((l) => l.size && l.size.id)).size > 1 && lines.some(isPack)) {
+    const list = lines.map((l) => `${pick(l.size && l.size.label, lang)} ×${digits(l.qty, lang)}`).join(' + ');
+    // One total only when every pack prints the same thing (the same paper size / page count: "family").
+    const oneFamily = new Set(lines.map((l) => (sizeOf(l) || {}).family)).size === 1;
+    return counted && oneFamily ? `${countText(total, unit(lines[0]), lang)} (${list})` : list;
+  }
+  const n = given ? lines.reduce((k, l) => k + qtyOf(l), 0) : item.copies || 1;
+  if (!counted) return digits(n, lang);
+  const each = perPack(lines[0]);
+  const packsText = lang === 'ar'
+    ? (n === 1 ? `${countText(1, 'pack', lang)} فيه ${digits(each, lang)}` : `${countText(n, 'pack', lang)}، كل باكو ${digits(each, lang)}`)
+    : `${countText(n, 'pack', lang)} of ${each.toLocaleString('en-US')}`;
+  return `${countText(total, unit(lines[0]), lang)} (${packsText})`;
+}
+
+/**
+ * A pack product's quantity as the dashboard says it (#118, Management 1 Dec): the packs first, the copies after,
+ * «٣ باكوهات (٣٠٠ نسخة)» / "3 packs (300 copies)". Null when it isn't counted in packs of one size (clothes count
+ * pieces: «٣ قطع» stays), so the screens keep their own words.
+ */
+function packCountText(item, lang) {
+  const given = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : null;
+  const lines = (given || [{ size: item.size, qty: item.copies || 1 }]).filter((l) => (Number(l.qty) || 0) > 0);
+  const product = PRODUCTS.find((p) => p.id === item.productId);
+  const sizeOf = (l) => (l.size && product && product.sizes.find((z) => z.id === (l.size.id || l.size))) || null;
+  const perPack = (l) => { const z = sizeOf(l); const c = Number((z && z.pack && z.copies) || (l.size && l.size.pack && l.size.copies) || 0); return c > 0 ? c : 0; };
+  if (!lines.length || new Set(lines.map((l) => perPack(l))).size !== 1 || !perPack(lines[0])) return null;
+  const unit = (((sizeOf(lines[0]) || {}).unit || (lines[0].size && lines[0].size.unit)) === 'piece') ? 'piece' : 'copy';
+  const n = lines.reduce((k, l) => k + (Number(l.qty) || 0), 0);
+  return `${countText(n, 'pack', lang)} (${countText(n * perPack(lines[0]), unit, lang)})`;
+}
+const packCount = (item) => { const en = packCountText(item, 'en'); return en ? { en, ar: packCountText(item, 'ar') } : null; };
 
 /**
  * Colour and size together: "White · 325 ml" / "أبيض، ٣٢٥ مل". In Arabic a "·" next to ١٢٣ reads badly
@@ -233,16 +298,56 @@ function printsMirrored(item) {
   return Boolean(product && product.colors.some((c) => c.mirrored && ids.includes(c.id)));
 }
 
+/**
+ * A calendar's printed sheets (QA #31): the PDF the house prints is not the customer's art area. A desk calendar is
+ * 13 sheets twice the art's width (the picture on one half, the month on the other); a wall calendar is the picture
+ * card and 12 month sheets of another size. Null for other products.
+ */
+function calendarSheetsText(productId, side, lang) {
+  if (!side || !side.widthIn || !calendarGrid.calendarKind(productId)) return '';
+  const pages = calendarGrid.calendarPages(productId, side);
+  const size = (p) => `${digits(cm(p.widthIn), lang)} × ${digits(cm(p.heightIn), lang)} ${T[lang].cm}`;
+  const n = digits(pages.length, lang);
+  if (calendarGrid.calendarKind(productId) === 'wall') {
+    return lang === 'ar'
+      ? `كارت الصورة ${size(pages[0])} + ${digits(12, lang)} ورقة شهور ${size(pages[1])} (${n} صفحة)`
+      : `picture card ${size(pages[0])} + 12 month sheets ${size(pages[1])} (${n} pages)`;
+  }
+  return lang === 'ar'
+    ? `كل ورقة ${size(pages[0])}، ${n} ورقة (غلاف + ${digits(12, lang)} شهر)`
+    : `each sheet ${size(pages[0])}, ${n} sheets (cover + 12 months)`;
+}
+
+/**
+ * A booklet's pages (QA #146): «٣٢ صفحة، كل صفحة ١٤٫٨ × ٢١ سم», not 32 names each with its size (755 characters of
+ * the message). The size's pages when the product is paged (all are printed, designed or not), else the designed ones.
+ */
+function pagesText(item, design, lang) {
+  const product = PRODUCTS.find((p) => p.id === (item.productId || design.productId));
+  const list = (design.sides || []).filter((s) => s.widthIn && s.process !== 'embroidery');
+  if (list.length <= 4 && !(product && product.paged)) return '';
+  const sizeId = item.size && (item.size.id || item.size);
+  const z = product && product.paged ? (product.sizes || []).find((x) => x.id === sizeId) : null;
+  const n = (z && z.pages) || list.length;
+  if (!list.length || n <= 4) return '';
+  const each = `${digits(cm(list[0].widthIn), lang)} × ${digits(cm(list[0].heightIn), lang)} ${T[lang].cm}`;
+  const same = list.every((s) => cm(s.widthIn) === cm(list[0].widthIn) && cm(s.heightIn) === cm(list[0].heightIn));
+  return lang === 'ar' ? `${digits(n, lang)} ${n % 100 >= 3 && n % 100 <= 10 ? 'صفحات' : 'صفحة'}${same ? `، كل صفحة ${each}` : ''}` : `${n} pages${same ? `, each ${each}` : ''}`;
+}
+
 /** The job's facts, in the admin's language. */
 function jobLines(order, item, design, lang) {
   const t = T[lang];
-  const sides = (design.sides || [])
+  const sheets = calendarSheetsText(item.productId || design.productId, (design.sides || [])[0], lang) || pagesText(item, design, lang);
+  const sides = sheets || (design.sides || [])
     .filter((s) => s.widthIn)
     .map((s) => `${pick(s.name, lang)} ${digits(cm(s.widthIn), lang)} × ${digits(cm(s.heightIn), lang)} ${t.cm}${s.offsetCm ? ` (${t.placement(placement(s.offsetCm, lang))})` : ''}`)
     .join(' + ');
   return [
     [t.order, `${order.number} (${digits(item.position, lang)}/${digits(order.items.length, lang)})`],
     [t.product, pick(item.productName, lang)],
+    // Its product code (#136): one, or each line's when its colours or sizes differ.
+    [t.sku, item.skuLines ? [...new Set(item.skuLines.map((l) => l.sku))].join(lang === 'ar' ? '، ' : ', ') : item.sku || ''],
     // Several colours / sizes: every line with its count (S×2, 2XL×1), not the design's first size. In
     // Arabic the comma is already inside each line (أبيض، M ×٣٠), so the lines are kept apart with "؛".
     [t.colour, Array.isArray(item.quantities) && item.quantities.length
@@ -257,7 +362,7 @@ function jobLines(order, item, design, lang) {
   ].filter(([, v]) => v);
 }
 
-function whatsappText({ house, order, item, design, files, note, lang, expires }) {
+function whatsappText({ house, order, item, design, files, note, lang, expires, due, stage }) {
   const t = T[lang];
   return [
     t.hello(house.name),
@@ -265,6 +370,10 @@ function whatsappText({ house, order, item, design, files, note, lang, expires }
     '',
     ...(isExpress(order) ? [`*${t.express(dayText(order.delivery.by, lang))}*`, ''] : []),
     ...(wantsSample(item) ? [`*${t.sample}*`, ''] : []),
+    // The day agreed with the printing house («عند المطابع والورش»: typed when sending, Management 30 Nov).
+    ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
+    // (One step of a job split between printers and workshops: which, Management 30 Nov.)
+    ...(stage ? [`*${t.stage(stage)}*`, ...(stage.names ? [`*${t.names(stage.names)}*`] : []), ''] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `*${k}:* ${v}`),
     ...(note ? ['', `*${t.note}:* ${note}`] : []),
     '',
@@ -276,7 +385,7 @@ function whatsappText({ house, order, item, design, files, note, lang, expires }
   ].join('\n');
 }
 
-function emailBody({ house, order, item, design, files, note, lang, expires, attached }) {
+function emailBody({ house, order, item, design, files, note, lang, expires, attached, due, stage }) {
   const t = T[lang];
   const rows = jobLines(order, item, design, lang).map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${esc(k)}</td><td style="padding:4px 0;font-weight:600">${esc(v)}</td></tr>`).join('');
   const list = files.map((f) => `<li style="margin:4px 0"><a href="${esc(f.url)}">${esc(f.label)}</a> <span style="color:#888">(${esc(f.name)})</span></li>`).join('');
@@ -284,6 +393,9 @@ function emailBody({ house, order, item, design, files, note, lang, expires, att
 <p>${esc(t.hello(house.name))}</p><p>${esc(t.intro)}</p>
 ${isExpress(order) ? `<p style="background:#fff3bf;color:#7a5800;padding:6px 10px;border-radius:6px;font-weight:700">${esc(t.express(dayText(order.delivery.by, lang)))}</p>` : ''}
 ${wantsSample(item) ? `<p style="background:#e7f5ff;color:#0b4f71;padding:6px 10px;border-radius:6px;font-weight:700">${esc(t.sample)}</p>` : ''}
+${due ? `<p style="font-weight:700">${esc(t.due(dayText(due, lang)))}</p>` : ''}
+${stage ? `<p style="font-weight:700">${esc(t.stage(stage))}</p>` : ''}
+${stage && stage.names ? `<p style="font-weight:700">${esc(t.names(stage.names))}</p>` : ''}
 <table style="border-collapse:collapse;margin:8px 0 14px">${rows}</table>
 ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
 <p style="margin-bottom:4px"><strong>${esc(t.files)}</strong>${attached ? ` (${esc(t.attached)})` : ''}:</p><ul style="margin-top:0">${list}</ul>
@@ -292,6 +404,8 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
     t.hello(house.name), t.intro, '',
     ...(isExpress(order) ? [t.express(dayText(order.delivery.by, lang)), ''] : []),
     ...(wantsSample(item) ? [t.sample, ''] : []),
+    ...(due ? [t.due(dayText(due, lang)), ''] : []),
+    ...(stage ? [t.stage(stage), ...(stage.names ? [t.names(stage.names)] : []), ''] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `${k}: ${v}`),
     ...(note ? ['', `${t.note}: ${note}`] : []),
     '', `${t.files}${attached ? ` (${t.attached})` : ''}:`,
@@ -301,4 +415,4 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
   return { subject: t.subject(order.number, pick(item.productName, lang)), html, text };
 }
 
-module.exports = { printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
+module.exports = { packCount, METHOD_NAMES, dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };

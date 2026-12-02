@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, newContext } = require('./helpers');
+const { loadPlaywright, startServer, newContext, goTab } = require('./helpers');
 
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas El Akkad St' };
 const MUG = { w: 2590, h: 1049 };
@@ -17,7 +17,7 @@ const post = (url, body, headers = {}) => fetch(srv.base + url, { method: 'POST'
 const art = (w, h, rgb = { r: 200, g: 40, b: 40 }) => sharp({ create: { width: w, height: h, channels: 4, background: { ...rgb, alpha: 1 } } }).png().toBuffer();
 
 async function sentBackMug() {
-  const created = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi', left: 200, top: 120, fontSize: 60, fill: '#c0392b', styles: [] }] } } } })).json();
+  const created = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi', left: 200, top: 300, fontSize: 60, fill: '#c0392b', styles: [] }] } } } })).json();
   for (const name of created.files) {
     const body = name.endsWith('-print.png') ? await art(MUG.w, MUG.h) : name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : await art(60, 52);
     await fetch(`${srv.base}/api/designs/${created.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': created.uploadToken }, body });
@@ -48,7 +48,7 @@ async function openInEditor(ctx, it) {
   await page.fill('#password', 'secret');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#dash:not([hidden])');
-  await page.click('[data-tab="review"]');
+  await goTab(page, 'review');
   await page.waitForSelector(`#rv-${it.id}`);
   await page.click(`[data-rv-toggle="${it.id}"]`);
   await page.waitForSelector(`[data-rv-shopedit="${it.id}"]`);

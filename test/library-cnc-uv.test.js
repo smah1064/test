@@ -22,11 +22,12 @@ test('the 13 CNC and UV products exist and take only their own designs', () => {
   assert.deepStrictEqual(IDS.filter((id) => !product(id)), [], 'products missing from src/products.js');
   // (The two-layer wood pieces, 28 Nov, take only their own designs too: test/library-cnc-twolayer.test.js.)
   // (So do the Ramadan lanterns: src/library-packs/lanterns.js.)
-  const TWO_LAYER = ['calligraphypanel', 'doorhanger', 'keyholder', 'ramadanlight', 'couplestand', 'woodinvite', 'familyfanous', 'arabesquelantern'];
+  const TWO_LAYER = ['calligraphypanel', 'doorhanger', 'keyholder', 'ramadanlight', 'couplestand', 'woodinvite', 'familyfanous', 'arabesquelantern', 'mashrabiyalantern', 'mihrablantern'];
   assert.deepStrictEqual([...OWN_DESIGNS_ONLY].filter((id) => !TWO_LAYER.includes(id)).sort(), IDS.slice().sort());
   for (const id of IDS) {
     const on = SEED.filter((d) => productsFor(d).includes(id));
-    const foreign = on.filter((d) => !designs.includes(d) || d.product !== id);
+    // (The designs copied from the product photos, 28 Nov, are each for their own product too: photo-*.js packs.)
+    const foreign = on.filter((d) => !(designs.includes(d) || /^ph-/.test(d.id)) || d.product !== id);
     assert.deepStrictEqual(foreign.map((d) => d.id), [], `${id}: designs from elsewhere`);
   }
 });

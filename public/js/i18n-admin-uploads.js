@@ -26,7 +26,7 @@ Object.assign(window.POD_STRINGS, {
   'up.openTitle': ['Uploads not finished yet', 'ملفات مرفوعة لسه ما خلصتش'],
   'up.openHelp': ['Pick up where you left off, or discard what you don\'t need.', 'كمّل من مكان ما وقفت، أو الغي اللي مش محتاجه.'],
   'up.by': ['by {who}', 'رفعه {who}'],
-  'up.byOwner': ['the owner', 'صاحب الموقع'],
+  'up.byOwner': ['Management', 'الإدارة'],
   'up.continue': ['Continue', 'كمّل'],
   'up.discard': ['Discard', 'الغي'],
   'up.confirmDiscard': ['Discard “{file}”? Its pictures that aren\'t published yet are thrown away. Designs already published from it stay in the shop.', 'تلغي «{file}»؟ الصور اللي لسه ما اتنشرتش هتتشال. والتصميمات اللي اتنشرت منه خلاص هتفضل على الموقع.'],
@@ -119,14 +119,17 @@ Object.assign(window.POD_STRINGS, {
   'up.why.inkClash': ['hard to see on its colours', 'مش هتبان على ألوانه'],
 
   // Files in the zip that weren't used
-  'up.skippedFiles': ['Files in the zip that weren\'t used ({n})', 'ملفات في الـ zip ما اتاخدتش ({n})'],
+  'up.leftOut.one': ['1 file was left out', 'ملف واحد ما اتاخدش'],
+  'up.leftOut.two': ['2 files were left out', 'ملفين ما اتاخدوش'],
+  'up.leftOut.few': ['{n} files were left out', '{n} ملفات ما اتاخدتش'],
+  'up.leftOut.many': ['{n} files were left out', '{n} ملف ما اتاخدش'],
   'up.reason.notPicture': ['not a picture (PNG, JPG, WEBP or SVG)', 'مش صورة (PNG أو JPG أو WEBP أو SVG)'],
   'up.reason.tooSmall': ['too small to print (under {min} px on the long side, not counting empty margins round the drawing)', 'صغيرة أوي على الطباعة (أقل من {min} بكسل في الضلع الطويل، من غير الفراغ اللي حوالين الرسمة)'],
   // With the size measured (the drawing, its empty margins left out; and the whole picture when it's bigger).
   'up.reason.tooSmallSize': ['too small to print: {w} × {h} px, and it needs {min} px on its long side', 'صغيرة أوي على الطباعة: {w} × {h} بكسل، ولازم {min} بكسل في الضلع الطويل'],
   'up.reason.tooSmallInside': ['too small to print: the drawing inside is only {w} × {h} px (the picture is {pw} × {ph} px, with empty margins round the drawing), and it needs {min} px on its long side', 'صغيرة أوي على الطباعة: الرسمة اللي جوّه {w} × {h} بكسل بس (الصورة نفسها {pw} × {ph} بكسل وحوالين الرسمة فراغ)، ولازم {min} بكسل في الضلع الطويل'],
-  'up.reason.badPicture': ['the picture couldn\'t be read', 'الصورة مش بتتقري'],
-  'up.reason.blankPicture': ['empty: one plain colour, no design in it', 'فاضية: لون واحد ومفيهاش تصميم'],
+  'up.reason.badPicture': ['could not be read as a picture', 'مش بتتقري كصورة'],
+  'up.reason.blankPicture': ['one flat colour, no design in it', 'لون واحد سادة، مفيهاش تصميم'],
   'up.reason.tooBig': ['the picture is too big to read (too many pixels)', 'الصورة كبيرة أوي ومش بتتقري (بكسلات كتير أوي)'],
   'up.reason.other': ['couldn\'t be used', 'ماينفعش تتاخد'],
 

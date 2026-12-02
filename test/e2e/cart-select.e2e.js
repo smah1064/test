@@ -1,7 +1,7 @@
 'use strict';
 
 // The cart like Amazon's (owner, 28 Nov): every item ticked by default, "Deselect all" / "Select all", the sums and
-// "Place order (N items)" for the ticked items only, an order of only those (the unticked ones stay in the cart), and
+// "Place order · EGP N" (paying in advance) for the ticked items only, an order of only those (the unticked ones stay in the cart), and
 // Share on each item (the phone's share sheet with the pictures, else a view-only link copied).
 const test = require('node:test');
 const assert = require('node:assert');
@@ -43,7 +43,7 @@ async function openCart(ctx, base, items) {
   await page.goto(`${base}/cart`);
   await page.evaluate((list) => POD.setCart(list), items);
   await page.goto(`${base}/cart`);
-  await page.waitForFunction((n) => document.querySelectorAll('[data-proof-for] .proof-short').length === n, items.length, { timeout: 60000 });
+  await page.waitForFunction((n) => document.querySelectorAll('[data-proof-for] .proof-line').length === n, items.length, { timeout: 60000 });
   return { page, errors };
 }
 async function fillDetails(page) {
@@ -82,7 +82,8 @@ test('cart selection (English, desktop): all ticked, untick one, sums and count 
     let s = await sumOf(page);
     assert.deepStrictEqual(s.boxes, [true, true, true]);
     assert.strictEqual(s.subtotal, await money(price * 3));
-    assert.strictEqual(s.place, 'Place order (3 items)');
+    // (Paying in advance, the only way since 1 Dec 2026: the button says what will be paid. QA #30.)
+    assert.match(s.place, /^Place order · EGP\s?[\d,]+$/);
     assert.strictEqual(s.count, '(3 items)');
     assert.strictEqual(s.sel, '3 of 3 items selected');
     assert.strictEqual(s.all, 'Deselect all items');
@@ -94,7 +95,7 @@ test('cart selection (English, desktop): all ticked, untick one, sums and count 
     s = await sumOf(page);
     assert.deepStrictEqual(s.boxes, [true, false, true]);
     assert.strictEqual(s.subtotal, await money(price * 2));
-    assert.strictEqual(s.place, 'Place order (2 items)');
+    assert.match(s.place, /^Place order · EGP\s?[\d,]+$/);
     assert.strictEqual(s.sel, '2 of 3 items selected');
     assert.strictEqual(s.all, 'Select all items');
     assert.strictEqual(await page.locator('.cart-entry.is-off').count(), 1);
@@ -166,7 +167,7 @@ test('cart selection (Arabic, 360px phone): counts in Arabic, saved for later co
     const { page, errors } = await openCart(ctx, srv.base, items);
     await settled(page);
     let s = await sumOf(page);
-    assert.strictEqual(s.place, 'تأكيد الطلب (منتجين)');
+    assert.match(s.place, /^أكّد الطلب:[\s\u200e\u200f]*[٠-٩٬]+[\s\u200e\u200f]*ج\.م\.[\u200e\u200f]*$/);
     assert.strictEqual(s.all, 'شيل الاختيار من الكل');
     assert.strictEqual(await noSideways(page), 0);
     // The tick sits on the picture's start side (right, in Arabic).
@@ -180,7 +181,7 @@ test('cart selection (Arabic, 360px phone): counts in Arabic, saved for later co
     await page.uncheck('#sel-0');
     await settled(page);
     s = await sumOf(page);
-    assert.strictEqual(s.place, 'تأكيد الطلب (منتج واحد)');
+    assert.match(s.place, /^أكّد الطلب:[\s\u200e\u200f]*[٠-٩٬]+[\s\u200e\u200f]*ج\.م\.[\u200e\u200f]*$/);
     assert.strictEqual(s.sel, 'مختار ١ من ٢');
     assert.strictEqual(await page.textContent('#bar-count'), '(منتج واحد)');
     assert.strictEqual(await noSideways(page), 0);
@@ -226,6 +227,30 @@ test('share (phone, Web Share with files): the item\'s picture is shared with a 
     assert.strictEqual(sh.url, null, 'no link with the pictures');
     assert.doesNotMatch(JSON.stringify(sh), new RegExp(items[0].designId), 'nothing private shared');
     assert.strictEqual(await noSideways(page), 0);
+    assert.deepStrictEqual(errors, []);
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});
+
+test('share on a computer with Web Share: the view link, never the picture files (WhatsApp on a Mac got file paths)', { timeout: 120000 }, async () => {
+  const { chromium } = loadPlaywright();
+  const srv = await startServer();
+  const browser = await chromium.launch();
+  try {
+    const shirt = await entry(srv.base, 'tshirt', 'white', 'M', ['front', 'back']);
+    const ctx = await desktop(browser, 'en', () => {
+      window.__shared = [];
+      navigator.canShare = (d) => Boolean(d && d.files && d.files.length);
+      navigator.share = async (d) => { window.__shared.push({ text: d.text || '', url: d.url || null, files: (d.files || []).length }); };
+    });
+    const { page, errors } = await openCart(ctx, srv.base, [shirt]);
+    await page.click('#share-0');
+    await page.waitForFunction(() => window.__shared.length === 1, null, { timeout: 30000 });
+    const [sh] = await page.evaluate(() => window.__shared);
+    assert.strictEqual(sh.files, 0, 'no files on a computer');
+    assert.match(sh.url || sh.text, /\/view\?id=/, 'the view link');
     assert.deepStrictEqual(errors, []);
   } finally {
     await browser.close();
@@ -299,7 +324,7 @@ test('an unticked item whose number changes into a copy (new design) stays untic
     assert.deepStrictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pod-cart-off'))), [now]);
     const s = await sumOf(page);
     assert.deepStrictEqual(s.boxes, [false, true]);
-    assert.strictEqual(s.place, 'Place order (1 item)');
+    assert.match(s.place, /^Place order · EGP\s?[\d,]+$/);
     assert.strictEqual(s.subtotal, await page.evaluate((x) => POD.money(x), cup.price));
     assert.deepStrictEqual(errors, []);
   } finally {
@@ -350,7 +375,7 @@ test('a plain item (kind \'blank\') in the cart: ticked, with − / +, no editor
       await settled(page);
       s = await sumOf(page);
       assert.strictEqual(s.subtotal, await page.evaluate((x) => POD.money(x), cup.price));
-      assert.strictEqual(s.place, lang === 'en' ? 'Place order (1 item)' : 'تأكيد الطلب (منتج واحد)');
+      assert.match(s.place, lang === 'en' ? /^Place order · EGP\s?[\d,]+$/ : /^أكّد الطلب:[\s\u200e\u200f]*[٠-٩٬]+[\s\u200e\u200f]*ج\.م\.[\u200e\u200f]*$/);
       assert.strictEqual(await noSideways(page), 0);
       assert.deepStrictEqual(errors, []);
       await ctx.close();

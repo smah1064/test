@@ -14,8 +14,10 @@
       return null;
     }
   }
-  // Arabic by default; the shopper's choice is remembered.
-  let lang = storedLang() === 'en' ? 'en' : 'ar';
+  // Arabic by default; the shopper's choice is remembered. A link the shop sends for an English order (?lang=en: the
+  // order and proof links) opens in English where no language was chosen yet (QA #18).
+  const linkLang = (() => { try { return new URLSearchParams(location.search).get('lang'); } catch (e) { return null; } })();
+  let lang = (storedLang() || linkLang) === 'en' ? 'en' : 'ar';
 
   function applyDir() {
     document.documentElement.lang = lang;
@@ -113,49 +115,52 @@
   }
 
   // ---------- How the shop takes payment ----------
-  // Cash on delivery during the preview; paying in advance only from launch (src/payment-wording.js). The server
-  // says which (/api/products, an order's `shop.payment`, the dashboard's session). While it is in advance, a text
-  // with a prepay wording ('key.prepay' next to 'key' in i18n.js) shows that one instead: no page promises cash
-  // on delivery. Otherwise every text is as it always was.
-  let prepayOnly = false;
+  // In advance only, by Vodafone Cash or InstaPay (Management, 1 Dec 2026: no cash on delivery). The server says
+  // whether the transfer details are saved (/api/products, an order's `shop.payment`, the dashboard's session).
+  let ways = {};
   const payment = {
-    get prepayOnly() {
-      return prepayOnly;
-    },
-    /** From the server's `payment` ({ prepayOnly }): the texts already on the page that change, change. */
+    get prepayOnly() { return true; },
+    /** A transfer can be made (the shop saved its details); online (a card) is not offered yet (QA #30). */
+    get transfer() { return ways.transfer; },
+    get online() { return ways.online; },
+    /** From the server's `payment`: pages that offer the ways to pay are told when they change. */
     set(info) {
-      const next = Boolean(info && info.prepayOnly);
-      if (next === prepayOnly) return;
-      prepayOnly = next;
-      document.querySelectorAll('[data-i18n]').forEach((el) => {
-        if (STRINGS[el.dataset.i18n + '.prepay']) el.textContent = t(el.dataset.i18n);
-      });
-      prepayParts(document);
-      document.dispatchEvent(new CustomEvent('pod:paymentchange', { detail: { prepayOnly } }));
+      const was = ways;
+      ways = { transfer: info && info.transfer, online: info && info.online };
+      if (was.transfer !== ways.transfer || was.online !== ways.online) document.dispatchEvent(new CustomEvent('pod:paymentchange', { detail: { prepayOnly: true } }));
     },
   };
 
-  /**
-   * Parts of a page there only while paying in advance (the money-back guarantee, the ways to pay: owner's
-   * decisions, 26 Nov): `data-prepay-only`, hidden and empty in the page. Then they get their words
-   * (`data-prepay-i18n`) and, for a link, its address (`data-prepay-href`); otherwise they stay hidden and empty.
-   */
-  function prepayParts(root) {
-    root.querySelectorAll('[data-prepay-only]').forEach((el) => {
-      if (el.dataset.prepayI18n) el.textContent = prepayOnly ? t(el.dataset.prepayI18n) : '';
-      if (el.dataset.prepayHref) {
-        if (prepayOnly) el.setAttribute('href', el.dataset.prepayHref);
-        else el.removeAttribute('href');
-      }
-      el.hidden = !prepayOnly;
-    });
-    // (And the parts that give way to them: today's words, hidden once paying in advance.)
-    root.querySelectorAll('[data-prepay-hide]').forEach((el) => { el.hidden = prepayOnly; });
+  // ---------- Made, not printed (owner's decision, 28 Nov; QA #4) ----------
+  // Engraved, laser-cut and CNC pieces (and any later way of making that isn't printing) are not printed: a text
+  // with a neutral wording ('key.make' next to 'key' in i18n.js: «منطقة التصميم», «جاهز للتنفيذ», "Made just for you")
+  // shows that one for them. A page about one product (the editor, the design page) says so with setMade; a page
+  // with several items (the cart, an order, a proof) asks per item with tMade. Printed products keep their words.
+  const MADE_PROCESSES = ['engrave', 'lasercut', 'cnc'];
+  /** True for a product, an item or a process name that is made, not printed. */
+  const isMade = (x) => MADE_PROCESSES.includes(typeof x === 'string' ? x : (x && x.process) || '');
+  let madeMode = false;
+  /** The wording for one product: made (true) or printed (false). The texts already on the page change. */
+  function setMade(on) {
+    const next = Boolean(on);
+    if (next === madeMode) return;
+    madeMode = next;
+    applyI18n(document);
+    document.dispatchEvent(new CustomEvent('pod:madechange', { detail: { made: madeMode } }));
+  }
+  function pairFor(key, made) {
+    return (made && STRINGS[key + '.make']) || STRINGS[key];
   }
 
   /** Translate a UI string key. */
   function t(key, params) {
-    const pair = (prepayOnly && STRINGS[key + '.prepay']) || STRINGS[key];
+    const pair = pairFor(key, madeMode);
+    if (!pair) return key;
+    return fill(lang === 'ar' ? arabicDigits(pair[1]) : pair[0], params);
+  }
+  /** Translate for one item: its made wording when `made` (an item, a product or a process name) isn't printed. */
+  function tMade(key, params, made) {
+    const pair = pairFor(key, typeof made === 'boolean' ? made : isMade(made));
     if (!pair) return key;
     return fill(lang === 'ar' ? arabicDigits(pair[1]) : pair[0], params);
   }
@@ -176,7 +181,6 @@
     root.querySelectorAll('[data-i18n-title]').forEach((el) => (el.title = t(el.dataset.i18nTitle)));
     root.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
     root.querySelectorAll('[data-i18n-placeholder]').forEach((el) => (el.placeholder = t(el.dataset.i18nPlaceholder)));
-    if (prepayOnly) prepayParts(root);
     const titleKey = document.body && document.body.dataset.titleKey;
     if (titleKey) document.title = t(titleKey);
   }
@@ -330,7 +334,9 @@
   function date(iso) {
     // The month in words in both languages ("٢٦ نوفمبر ٢٠٢٦، ١:٠٢ م" as "26 Nov 2026, 13:02"); Arabic's medium style
     // wrote it as numbers ("٢٦/١١/٢٠٢٦"). QA 26 Nov.
-    return new Date(iso).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    // In Cairo time, the shop's clock, as the day filters and the Activity log are (a device set to another time zone
+    // showed an order of 29 Nov 00:01 as 28 Nov: QA #33).
+    return new Date(iso).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   }
   /*
    * CAPTCHA (Cloudflare Turnstile) for a form: captcha(boxElement) gives { prepare, token, reset }.
@@ -454,6 +460,16 @@
   /** t() for a count, from the keys base.one / .two / .few / .many; {n} is in the page's digits. */
   function plural(base, n, params) {
     return t(`${base}.${pluralForm(n)}`, { ...params, n: num(n) });
+  }
+
+  /**
+   * An item's sides or pages, joined ("Front + Back"); a booklet's many pages as their count («٣٢ صفحة»), not 32 names
+   * in a row (Management, 1 Dec 2026). `sides`: the item's sides ({ name }) or their names.
+   */
+  function sidesText(sides, sep = ' + ') {
+    const list = (sides || []).filter(Boolean);
+    if (list.length > 4) return plural('sides.pages', list.length);
+    return list.map((s) => tr(s && typeof s === 'object' && 'name' in s ? s.name : s)).filter(Boolean).join(sep);
   }
 
   // ---------- Prices of sizes ----------
@@ -622,6 +638,8 @@
   }
   function writeRaw(items) {
     let ok = true;
+    // («التسويق», Management 1 Dec 2026: pod:cartchange says how many items came into the cart, for the path to purchase.)
+    const before = new Set(rawCart().filter((it) => !it.later).map((it) => it.designId));
     try {
       localStorage.setItem(CART_KEY, JSON.stringify(items));
     } catch (e) {
@@ -630,6 +648,13 @@
     }
     updateCartBadge();
     if (ok) cartToAccount();
+    // (Not while the account's cart from another device is merged in: nobody added anything here. Review, 1 Dec.)
+    let merging = false;
+    try { merging = cartMerging; } catch (e) { /* not set up yet */ }
+    if (ok && !merging) {
+      const added = items.filter((it) => it && !it.later && !before.has(it.designId)).length;
+      if (added) document.dispatchEvent(new CustomEvent('pod:cartchange', { detail: { added } }));
+    }
     return ok;
   }
   const getCart = () => rawCart().filter((it) => !it.later);
@@ -674,7 +699,39 @@
   }
 
   // ---------- UI ----------
-  function toast(message, type) {
+  /**
+   * A question asked in the page, never the browser's own box (site rule): resolves true for `yes`; false for `no`,
+   * Escape or a tap outside. The keyboard goes back where it was.
+   */
+  function ask({ title = '', text = '', yes = '', no = '', danger = false } = {}) {
+    return new Promise((resolve) => {
+      const back = document.activeElement;
+      const d = document.createElement('dialog');
+      d.className = 'pod-ask';
+      d.setAttribute('aria-labelledby', 'pod-ask-h');
+      d.innerHTML = `${title ? `<h2 id="pod-ask-h">${esc(title)}</h2>` : ''}<p${title ? '' : ' id="pod-ask-h"'} dir="auto">${esc(text)}</p>`
+        + `<div class="pod-ask-btns"><button type="button" class="btn ${danger ? 'btn-dark' : 'btn-primary'}" data-ask-yes>${esc(yes || t('ask.yes'))}</button>`
+        + `<button type="button" class="btn" data-ask-no>${esc(no || t('ask.no'))}</button></div>`;
+      let done = false;
+      const end = (answer) => {
+        if (done) return;
+        done = true;
+        try { d.close(); } catch (e) { /* already closed */ }
+        d.remove();
+        if (back && back.isConnected && typeof back.focus === 'function') back.focus({ preventScroll: true });
+        resolve(answer);
+      };
+      d.querySelector('[data-ask-yes]').addEventListener('click', () => end(true));
+      d.querySelector('[data-ask-no]').addEventListener('click', () => end(false));
+      d.addEventListener('cancel', (e) => { e.preventDefault(); end(false); });
+      d.addEventListener('click', (e) => { if (e.target === d) end(false); }); // (the backdrop)
+      document.body.appendChild(d);
+      d.showModal();
+      d.querySelector('[data-ask-no]').focus();
+    });
+  }
+
+  function toast(message, type, action) {
     let root = document.getElementById('toast-root');
     if (!root) {
       root = document.createElement('div');
@@ -691,6 +748,15 @@
     el.className = 'toast' + (type === 'error' ? ' error' : '');
     el.textContent = message;
     el.dir = 'auto'; // (an English message on an Arabic page keeps its full stop at its end)
+    // A message with one thing to do about it ("Bring it back"): a button inside, and it stays a little longer.
+    if (action && action.label) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'toast-action';
+      b.textContent = action.label;
+      b.addEventListener('click', () => { el.remove(); action.run(); });
+      el.append(' ', b);
+    }
     // A bar kept at the bottom of the screen (the editor's price and Add to cart bar on phones) stays readable: the
     // messages go just above it (they covered the price and Save. QA 26 Nov).
     const bar = document.querySelector('[data-toast-above]');
@@ -707,7 +773,7 @@
     root.style.bottom = top != null ? `${Math.round(vh - top + 10)}px` : '';
     root.appendChild(el);
     // (A longer message stays long enough to read, up to 10 seconds: four lines on a phone went in 2.8. QA 25 Nov.)
-    setTimeout(() => el.remove(), Math.min(10000, Math.max(type === 'error' ? 5000 : 2800, String(message || '').length * 60)));
+    setTimeout(() => el.remove(), Math.min(10000, Math.max(type === 'error' || action ? 6000 : 2800, String(message || '').length * 60)));
   }
 
   // Messages in the old language go when the language is switched.
@@ -722,13 +788,24 @@
 
   async function api(url, options = {}) {
     let res;
+    // A list asked for again (the dashboard's refresh: options.etags, a Map): "If it changed" (QA #34); the same
+    // answer as before comes back as 304 with no body, and the copy kept here is used.
+    const etags = options.etags && (!options.method || options.method === 'GET') ? options.etags : null;
+    const kept = etags && etags.get(url);
     try {
-      res = await fetch(url, { ...options, headers: { 'x-lang': lang, ...(options.headers || {}) } });
+      const { etags: _e, ...rest } = options;
+      res = await fetch(url, { ...rest, headers: { 'x-lang': lang, ...(kept ? { 'If-None-Match': kept.tag } : {}), ...(options.headers || {}) } });
     } catch (e) {
       // No connection: say so in the shopper's language instead of the browser's "Failed to fetch".
       const err = new Error(t('msg.network'));
       err.network = true;
       throw err;
+    }
+    if (res.status === 304 && kept) return JSON.parse(kept.text);
+    if (etags && res.ok && res.headers.get('etag') && res.headers.get('content-type')?.includes('json')) {
+      const text = await res.text();
+      etags.set(url, { tag: res.headers.get('etag'), text });
+      try { return JSON.parse(text); } catch (e) { return null; }
     }
     const body = res.headers.get('content-type')?.includes('json') ? await res.json().catch(() => null) : null;
     if (!res.ok) {
@@ -961,7 +1038,8 @@
       set: async (productId, draft) => {
         await identify();
         if (who === null || owner() !== (who || '')) return false;
-        return run('readwrite', (s) => s.put({ ...draft, owner: who || undefined }, productId)).then(() => true).catch(() => false);
+        // (Its key kept in it: a product can have several saved designs, «<product>~<slot>». #109.)
+        return run('readwrite', (s) => s.put({ ...draft, key: productId, owner: who || undefined }, productId)).then(() => true).catch(() => false);
       },
       remove: (productId) => run('readwrite', (s) => s.delete(productId)).catch(() => null),
       all: async () => { await identify(); return (await raw.all()).filter(mine); },
@@ -1008,6 +1086,15 @@
         const { preview, ...rest } = draft;
         const body = JSON.stringify({ ...rest, previewDataUrl: await blobToDataUrl(preview) });
         const res = await fetch(url(productId), { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Account': account }, body, keepalive: body.length < 60000 });
+        if (res.status === 409) {
+          const why = await res.json().catch(() => ({}));
+          // The account's saved designs are full (#127): nothing is deleted to make room; the page asks which one to
+          // delete (the design stays in this browser meanwhile, and goes up once there is room).
+          if (why && why.code === 'draftsFull') {
+            window.dispatchEvent(new CustomEvent('pod:draftsfull', { detail: { key: productId, max: why.max, drafts: Array.isArray(why.drafts) ? why.drafts : [] } }));
+            return false;
+          }
+        }
         if (res.ok || res.status === 409) setPending(productId, null);
         return res.ok;
       } catch (e) {
@@ -1087,16 +1174,19 @@
       async list() {
         const has = (d) => d && d.designs && Object.values(d.designs).some((objs) => Array.isArray(objs) && objs.length);
         const map = new Map();
+        // (Each saved design by its key: several of the same product are separate cards. #109.)
         for (const d of await local.all()) {
-          if (d && d.productId && has(d)) map.set(d.productId, { productId: d.productId, colorId: d.colorId, sizeId: d.sizeId, savedAt: d.savedAt || '', preview: d.preview instanceof Blob ? d.preview : null });
+          const key = (d && (d.key || d.productId)) || '';
+          if (d && d.productId && has(d)) map.set(key, { key, productId: d.productId, colorId: d.colorId, sizeId: d.sizeId, savedAt: d.savedAt || '', preview: d.preview instanceof Blob ? d.preview : null });
         }
         if (await identify()) {
           try {
             const res = await fetch('/api/account/drafts', { credentials: 'same-origin', signal: withTimeout(8000) });
             const body = res.ok ? await res.json() : null;
             for (const a of (body && body.drafts) || []) {
-              const m = map.get(a.productId);
-              if (!m || String(a.savedAt || '') > String(m.savedAt || '')) map.set(a.productId, { productId: a.productId, colorId: a.colorId, sizeId: a.sizeId, savedAt: a.savedAt || '', previewUrl: a.previewUrl || null, preview: (m && m.preview) || null });
+              const key = a.key || a.productId;
+              const m = map.get(key);
+              if (!m || String(a.savedAt || '') > String(m.savedAt || '')) map.set(key, { key, productId: a.productId, colorId: a.colorId, sizeId: a.sizeId, savedAt: a.savedAt || '', previewUrl: a.previewUrl || null, preview: (m && m.preview) || null });
             }
           } catch (e) { /* offline: this browser's only */ }
         }
@@ -1440,15 +1530,87 @@
   /** "/order?id=…&k=…" (or /invoice): the key only when there is one. */
   const orderPath = (page, id, key) => `/${page}?id=${encodeURIComponent(id)}${typeof key === 'string' && ORDER_KEY_RE.test(key) ? `&k=${encodeURIComponent(key)}` : ''}`;
 
+  /**
+   * The phone's Back closes what is open over the page first (a card, a dialog, a sheet) instead of leaving the page
+   * (#141). `backStep(close)` is called when something opens: it adds a step to the history; Back takes that step and
+   * calls `close()`. It returns `done()`, called when the thing is closed another way (✕, Esc, a button): the step is
+   * taken off again. Steps nest (a dialog over a card); the page's own history state (the product editor's `pm`) is
+   * kept in them.
+   */
+  const stepOf = (st) => (st && Number.isInteger(st.podStep) ? st.podStep : 0);
+  // A step taken off by the site itself (something closed with ✕) is not the person pressing Back: when that lands
+  // after the next thing has opened (a dialog closed and another opened at once), it must not close the new one.
+  // (Registered first, so it is known before any step's own listener runs.)
+  let selfBacks = 0;
+  let selfTimer = null;
+  let popBySite = false;
+  window.addEventListener('popstate', () => { popBySite = selfBacks > 0; if (popBySite) selfBacks -= 1; });
+  function backBySite() {
+    selfBacks += 1;
+    clearTimeout(selfTimer);
+    selfTimer = setTimeout(() => { selfBacks = 0; }, 1000); // (a step that went nowhere doesn't swallow a real Back)
+    history.back();
+  }
+  function backStep(close) {
+    let depth;
+    try {
+      depth = stepOf(history.state) + 1;
+      history.pushState({ ...(history.state && typeof history.state === 'object' ? history.state : {}), podStep: depth }, '');
+    } catch (e) { return () => {}; }
+    let open = true;
+    const onPop = (e) => {
+      if (!open || popBySite || stepOf(e.state) >= depth) return;
+      open = false;
+      window.removeEventListener('popstate', onPop);
+      try { close(); } catch (err) { /* already gone */ }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      if (!open) return;
+      open = false;
+      window.removeEventListener('popstate', onPop);
+      // (Once the click that closed it and what follows it are done: a screen opened by the same answer, such as the
+      // product editor after «افتح المراجعة», has added its own step by then and this one is left alone. Not when the
+      // page is being left either.)
+      setTimeout(() => { if (!leavingPage && stepOf(history.state) === depth) backBySite(); }, 0);
+    };
+  }
+  let leavingPage = false;
+  window.addEventListener('beforeunload', () => { leavingPage = true; setTimeout(() => { leavingPage = false; }, 1500); });
+  // Every <dialog> on every page (the dashboard's forms and questions, the editor's, the shop's): Back closes it.
+  // (A dialog taken out of the page without closing gives its step back too.)
+  (() => {
+    if (typeof MutationObserver !== 'function') return;
+    const steps = new Map();
+    const opened = (d) => {
+      if (steps.has(d)) return;
+      steps.set(d, backStep(() => { steps.delete(d); if (d.open) d.close(); }));
+      d.addEventListener('close', function onClose() { d.removeEventListener('close', onClose); const done = steps.get(d); steps.delete(d); if (done) done(); });
+    };
+    const gone = (node) => {
+      for (const [d, done] of steps) if (node === d || (node.contains && node.contains(d))) { steps.delete(d); done(); }
+    };
+    new MutationObserver((list) => {
+      for (const m of list) {
+        if (m.type === 'attributes' && m.target.tagName === 'DIALOG' && m.target.open) opened(m.target);
+        if (m.type === 'childList') m.removedNodes.forEach((n) => { if (n.nodeType === 1 && steps.size) gone(n); });
+      }
+    }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+  })();
+
   window.POD = {
+    backStep,
     get lang() {
       return lang;
     },
-    t, tr, arabicDigits, latinDigits, sep, setLang, applyI18n, textDir,
+    t, tr, arabicDigits, latinDigits, sep, setLang, applyI18n, textDir, tMade, setMade, isMade, sidesText,
+    get made() {
+      return madeMode;
+    },
     loadCatalog, assetId, canPick, firstPick, comboOut, comboFew, sizeOk, colorOk, productPicture, thumbFallback, fillMockup, mockupUrl, svgDataUrl, luminance,
     money, date, day, num, orderNo, plural, pluralForm, packCopies, packWord, captcha, fromPrice, sizeNote, firstName,
     productState, backOnDay, backText, similarProducts, similarHref, similarLabel, productHref, showUnavailable,
-    getCart, setCart, getSaved, setSaved, moveItem, designFor, putFile, updateCartBadge, toast, esc, api, drafts, forgetPersonal,
+    getCart, setCart, getSaved, setSaved, moveItem, designFor, putFile, updateCartBadge, toast, ask, esc, api, drafts, forgetPersonal,
     sizedArea, placedArea, sizeView, canvasEdges, drawPattern, wrapOffsets, fabricCm,
     orderKey, orderHeaders, orderPath, payment,
   };

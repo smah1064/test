@@ -1,11 +1,10 @@
 'use strict';
 
-// Paying in advance only, from launch (src/payment-wording.js; wording prepared with the owner's OK, 26 Nov, kept
-// off until the owner says so). The shop both ways, on a phone, in Arabic and English: switched off, the home
-// page, a ready design, the cart, an order, its invoice and the photos page say cash on delivery as today, with no
-// word of the money-back guarantee and no way to its page; switched on, nothing on them promises cash on delivery,
-// the new words are there, the guarantee is on the home page, a ready design, the editor, checkout and the order
-// page (with its own page), the ways to pay are named, and the order page's payment box is calm, not red.
+// Paying in advance is the only way (Management, 1 Dec 2026: cash on delivery removed). On a phone, in Arabic and
+// English: nothing on the home page, a ready design, the cart, an order, its invoice or the photos page promises
+// cash on delivery, the words of paying in advance are there, the guarantee is on the home page, a ready design, the
+// editor, checkout and the order page (with its own page), the ways to pay are named, and the order page's payment
+// box is calm, not red.
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
@@ -43,7 +42,7 @@ async function placeOrder(base) {
   const d = await mugDesign(base);
   const q = await (await post(base, '/api/cart/quote', { designIds: [d.id] })).json();
   const proofHash = (await (await fetch(`${base}/api/designs/${d.id}/proof`)).json()).proofHash;
-  const o = await post(base, '/api/orders', { customer: CUSTOMER, designIds: [d.id], expectedTotal: q.total, approvals: { [d.id]: { proofHash } } });
+  const o = await post(base, '/api/orders', { customer: CUSTOMER, designIds: [d.id], expectedTotal: q.total, approvals: { [d.id]: { proofHash } }, payWith: 'instapay' });
   assert.strictEqual(o.status, 201, await o.clone().text());
   return o.json();
 }
@@ -65,10 +64,10 @@ const pageText = (page) => page.evaluate(() => {
 /** The pages to check: where to go, what to wait for. */
 function pages(srv, order, designId) {
   return [
-    { name: 'home', url: '/', ready: () => document.querySelectorAll('#product-grid > *').length > 0 && Boolean(document.querySelector('[data-i18n="hm.b3.title"]').textContent) },
+    { name: 'home', url: '/', ready: () => document.querySelectorAll('#product-grid > *').length > 0 && Boolean(document.querySelector('[data-i18n="hm.trust2.payT"]').textContent) },
     { name: 'design', url: `/design?id=${encodeURIComponent(designId)}`, ready: () => !document.getElementById('dp-spin') || document.getElementById('dp-spin').hidden },
-    { name: 'cart', url: '/cart', ready: () => Boolean(document.querySelector('#proof-ok:not([hidden])')) && Boolean(document.querySelector('[data-i18n="checkout.cod"]').textContent) },
-    { name: 'order', url: `/order?id=${order.id}&k=${order.key}`, ready: () => Boolean(document.querySelector('.pay-box')) },
+    { name: 'cart', url: '/cart', ready: () => Boolean(document.querySelector('#proof-ok:not([hidden])')) && Boolean(document.querySelector('[data-i18n="checkout.payAhead"]').textContent) },
+    { name: 'order', url: `/order?id=${order.id}&k=${order.key}`, ready: () => Boolean(document.querySelector('.pay-box, .pay-state')) },
     { name: 'invoice', url: `/invoice?id=${order.id}&k=${order.key}`, ready: () => Boolean(document.querySelector('.inv-pay-status')) },
     { name: 'photos', url: '/photos', ready: () => document.querySelectorAll('#ph-terms li').length > 0 },
     { name: 'editor', url: '/editor?product=mug', ready: () => Boolean(window.__editor && window.__editor.st && window.__editor.st.product) },
@@ -99,22 +98,23 @@ const EXPECT = {
   },
   on: {
     ar: {
-      home: ['بنوصّل لأي مكان في مصر', 'الدفع مقدّمًا', 'ادفع وانت بتطلب، ومفيش حاجة للمندوب', 'بتدفع مقدّمًا وانت بتطلب، بالكارت أو فودافون كاش أو إنستاباي، ومفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ادفع مقدّمًا', 'كارت، فودافون كاش، إنستاباي', 'ضمان ٧ أيام', 'نطبعهالك تاني أو ترجعلك فلوسك'],
-      design: ['والدفع مقدّمًا وقت الطلب.', 'مضمون: لو المطبوع مش زي التصميم، نطبعهولك تاني ببلاش أو ترجعلك فلوسك.'],
-      cart: ['الدفع مقدّمًا وقت الطلب', 'مفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ادفع بالكارت أو فودافون كاش أو إنستاباي.', 'ضمان استرجاع الفلوس', 'لو المطبوع مش زي التصميم'],
-      order: ['الدفع مقدّمًا: ', 'مفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ضمان استرجاع الفلوس', 'على واتساب أو الإيميل خلال ٧ أيام من ما الطلب يوصلك', 'تفاصيل الضمان'],
+      home: ['بنوصّل لأي مكان في مصر', 'بتدفع مقدّمًا وانت بتطلب، بفودافون كاش أو إنستاباي، ومفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ادفع مقدّمًا', 'فودافون كاش أو إنستاباي', 'ضمان ٧ أيام', 'نعملهالك تاني أو ترجعلك فلوسك'], // (the guarantee in words for every piece: owner, 28 Nov)
+      design: ['والدفع مقدّمًا وقت الطلب.', 'مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.'],
+      cart: ['الدفع مقدّمًا وقت الطلب', 'مفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ادفع بتحويل فودافون كاش أو إنستاباي.', 'ضمان استرجاع الفلوس', 'لو القطعة مش زي التصميم'],
+      // (Paid in advance: what to pay, where and "I've paid". QA #24 / #30.)
+      order: ['مستنيين تحويل', 'shop@instapay', 'بعتّ التحويل', 'ضمان استرجاع الفلوس', 'على واتساب أو الإيميل خلال ٧ أيام من ما الطلب يوصلك', 'تفاصيل الضمان'],
       invoice: ['الدفع مقدّمًا', 'المبلغ المطلوب'],
-      photos: ['🧾 الدفع مقدّمًا وقت الطلب: كارت أو فودافون كاش أو إنستاباي'],
-      editor: ['مضمون: لو المطبوع مش زي التصميم، نطبعهولك تاني ببلاش أو ترجعلك فلوسك.'],
+      photos: ['🧾 الدفع مقدّمًا وقت الطلب: فودافون كاش أو إنستاباي'],
+      editor: ['مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.'],
     },
     en: {
-      home: ['Delivered anywhere in Egypt.', 'Pay in advance', 'Pay when you order, nothing to pay the courier', 'You pay in advance when you order, by card, Vodafone Cash or InstaPay', 'Pay in advance', 'Card, Vodafone Cash or InstaPay', '7-day guarantee', 'Reprint or your money back'],
-      design: ['Pay when you order.', 'Guaranteed: if the print doesn\'t match your design, we reprint it free or give you your money back.'],
-      cart: ['Pay when you order', 'Nothing to pay the courier when your order arrives.', 'Pay by card, Vodafone Cash or InstaPay.', 'Money-back guarantee', 'if the print doesn\'t match the design'],
-      order: ['Payment in advance: ', 'Nothing to pay the courier when your order arrives.', 'Money-back guarantee', 'on WhatsApp or by email within 7 days of delivery', 'Guarantee details'],
+      home: ['Delivered anywhere in Egypt.', 'You pay in advance when you order, by Vodafone Cash or InstaPay', 'Pay in advance', 'Vodafone Cash or InstaPay', '7-day guarantee', 'Made again or your money back'],
+      design: ['Pay when you order.', 'Guaranteed: if the piece doesn\'t match your design, we make it again free or give you your money back.'],
+      cart: ['Pay when you order', 'Nothing to pay the courier when your order arrives.', 'Pay by Vodafone Cash or InstaPay transfer.', 'Money-back guarantee', 'if the piece doesn\'t match the design'],
+      order: ['Waiting for your transfer of', 'shop@instapay', 'I have sent it', 'Money-back guarantee', 'on WhatsApp or by email within 7 days of delivery', 'Guarantee details'],
       invoice: ['Payment in advance', 'Amount due'],
-      photos: ['🧾 Pay in advance, when you order: card, Vodafone Cash or InstaPay'],
-      editor: ['Guaranteed: if the print doesn\'t match your design, we reprint it free or give you your money back.'],
+      photos: ['🧾 Pay in advance, when you order: Vodafone Cash or InstaPay'],
+      editor: ['Guaranteed: if the piece doesn\'t match your design, we make it again free or give you your money back.'],
     },
   },
 };
@@ -122,35 +122,35 @@ const EXPECT = {
 const GUARANTEE_PAGE = {
   ar: [
     'ضماننا: اللي شفته هو اللي هيوصلك',
-    'الطباعة مش زي البروفة: الألوان مختلفة بشكل واضح، أو جزء من التصميم مقصوص، أو الطباعة مش واضحة، أو التصميم في مكان غلط.',
+    'القطعة مش زي البروفة: الألوان مختلفة بشكل واضح، أو جزء من التصميم مقصوص، أو التصميم مش واضح، أو في مكان غلط.',
     'القطعة وصلت بايظة، أو وصلك حاجة غير اللي طلبتها',
     'لو غيّرت رأيك: كل قطعة بتتعمل مخصوص لشخص واحد',
-    'نطبعلك القطعة تاني ببلاش، أو ترجعلك فلوسك.',
+    'نعملك القطعة تاني ببلاش، أو ترجعلك فلوسك.',
     'خلال ٧ أيام من يوم ما الطلب يوصلك.',
     'صوّر القطعة صورة واضحة.',
     'ابعتها مع رقم الطلب على واتساب أو بالإيميل',
     'مش محتاج ترجّع القطعة.',
-    'بنفس الطريقة اللي دفعت بيها (كارت أو فودافون كاش أو إنستاباي)، خلال ٧ أيام.',
+    'بنفس الطريقة اللي دفعت بيها (فودافون كاش أو إنستاباي)، خلال ٧ أيام.',
   ],
   en: [
     'Our guarantee: what you see is what you get',
-    'The print doesn\'t match the preview: the colours are clearly off, part of the design is cut off, the print is blurry, or it\'s in the wrong place.',
+    'The piece doesn\'t match the preview: the colours are clearly off, part of the design is cut off, it\'s blurry, or the design is in the wrong place.',
     'The item arrives damaged, or it isn\'t what you ordered',
     'Changing your mind: every piece is made for one person',
-    'A free reprint of the item, or your money back.',
+    'The piece made again free, or your money back.',
     'Within 7 days of delivery.',
     'Take a clear photo of the item.',
     'Send it with your order number on WhatsApp or by email',
     'No need to send the item back.',
-    'The same way you paid (card, Vodafone Cash or InstaPay), within 7 days.',
+    'The same way you paid (Vodafone Cash or InstaPay), within 7 days.',
   ],
 };
 const WA = { off: { ar: '(الدفع عند الاستلام)', en: '(cash on delivery)' }, on: { ar: '(الدفع مقدّمًا)', en: '(payment in advance)' } };
 
-for (const prepayOnly of [false, true]) {
+for (const prepayOnly of [true]) {
   const mode = prepayOnly ? 'on' : 'off';
-  test(`prepay switch ${mode}: home, ready design, cart, order, invoice and photos (phone, Arabic and English)`, { timeout: 240000 }, async () => {
-    const srv = await startServer(prepayOnly ? { prepayOnly: true } : {});
+  test(`paying in advance only (${mode}): home, ready design, cart, order, invoice and photos (phone, Arabic and English)`, { timeout: 240000 }, async () => {
+    const srv = await startServer();
     const browser = await loadPlaywright().chromium.launch();
     try {
       const order = await placeOrder(srv.base);
@@ -187,16 +187,17 @@ for (const prepayOnly of [false, true]) {
           }
           // The home page's guarantee is in the points under the banner (UX item 1, 27 Nov); the lower box that said the
           // same shows only while switched off.
-          if (p.name === 'home') assert.strictEqual(await page.isVisible('.hm-benefits'), !prepayOnly, `${lang} home: the lower box`);
+          if (p.name === 'home') assert.strictEqual(await page.locator('.hm-benefits').count(), 0, `${lang} home: no lower box`);
           // A phone: no sideways scroll.
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${lang} ${p.name}: no sideways scroll`);
           if (p.name === 'order') {
-            // The payment box: today's red warning while off; calm (green) once paid in advance.
-            const box = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.pay-box')); return { border: s.borderTopColor, bg: s.backgroundColor, ok: document.querySelector('.pay-box').classList.contains('pay-box-ok') }; });
+            // The payment box: today's red warning while off; once paid in advance, the transfer's state in the owner's
+            // approved look (a calm yellow box while the transfer is awaited: QA #30).
+            const sel = prepayOnly ? '.pay-state' : '.pay-box';
+            const box = await page.evaluate((q) => { const el = document.querySelector(q); const s = getComputedStyle(el); return { border: s.borderTopColor, bg: s.backgroundColor, ok: el.classList.contains('pay-box-ok') }; }, sel);
             if (prepayOnly) {
-              assert.ok(box.ok, 'calm box');
               assert.notStrictEqual(box.border, 'rgb(202, 61, 26)', 'not the red warning');
-              assert.strictEqual(box.bg, 'rgb(238, 248, 241)', 'a light green');
+              assert.strictEqual(box.bg, 'rgb(255, 250, 240)', 'a calm light yellow');
             } else {
               assert.deepStrictEqual(box, { border: 'rgb(202, 61, 26)', bg: 'rgb(255, 240, 235)', ok: false }, 'as today');
             }

@@ -52,16 +52,22 @@
     size: product.sizes.find((s) => s.id === saved.size) || firstCover(),
     face: null, // data URL of the cropped face, when a new photo was chosen
     hasPhoto: false, // the server already has a photo for this book
-    design: null, // { id, editToken, version, pages, ... }
+    design: null, // { id, editToken, version, pages, ..., gender: boy or girl as last saved }
     page: 0,
     aiConsent: !!saved.aiConsent,
     dirty: true,
     adding: false, // "Add to cart" is at work (the button waits)
     added: false, // this book was put in the cart and the page left for the cart
     cartIndex: params.has('cart') ? Number(params.get('cart')) : null,
+    restored: false, // the book on screen was made on an earlier visit and brought back (QA #101)
   };
+  // QA #101: the book made here is remembered too (its id and edit key, on this device only, as the cart keeps
+  // them): a refresh lost the photo and the book, and making it again cost another drawing. `kept` is a remembered
+  // book that isn't the one on screen (the page is on a book from the cart, or the site couldn't be reached).
+  let kept = saved.design && typeof saved.design.id === 'string' && typeof saved.design.editToken === 'string' ? saved.design : null;
   const remember = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({ answers: state.answers, lang: state.lang, size: state.size.id, aiConsent: state.aiConsent })); } catch (e) { /* private mode */ }
+    const made = state.design && state.cartIndex === null && !state.added ? { id: state.design.id, editToken: state.design.editToken, dirty: !!state.dirty } : kept;
+    try { localStorage.setItem(KEY, JSON.stringify({ answers: state.answers, lang: state.lang, size: state.size.id, aiConsent: state.aiConsent, ...(made ? { design: made } : {}) })); } catch (e) { /* private mode */ }
   };
 
   // Re-open a book that is already in the cart.
@@ -70,7 +76,7 @@
     if (item && item.bookId === book.id && item.editToken) {
       try {
         const d = await POD.api('/api/books/designs/' + encodeURIComponent(item.designId), { headers: { 'x-edit-token': item.editToken } });
-        state.design = { ...d, editToken: item.editToken };
+        state.design = { ...d, editToken: item.editToken, gender: (d.answers || {}).gender };
         state.answers = d.answers;
         state.aiConsent = !!d.aiConsent;
         state.size = product.sizes.find((s) => s.id === d.size.id) || state.size;
@@ -80,6 +86,35 @@
         state.cartIndex = null;
       }
     } else state.cartIndex = null;
+  }
+  // QA #101: the book made on an earlier visit (or before a refresh) is shown again, from the site, with its photo.
+  // Not there any more, or ordered since (the site refuses it): quietly the empty form, with the answers kept.
+  if (state.cartIndex === null && kept) {
+    const ref = kept;
+    // (In the cart or saved for later: that book is opened from there.)
+    const elsewhere = [...POD.getCart(), ...(POD.getSaved ? POD.getSaved() : [])].some((c) => c && c.designId === ref.id);
+    try {
+      if (elsewhere) throw Object.assign(new Error('in the cart'), { status: 404 });
+      const d = await POD.api('/api/books/designs/' + encodeURIComponent(ref.id), { headers: { 'x-edit-token': ref.editToken } });
+      if (d.bookId !== book.id) throw Object.assign(new Error('another book'), { status: 404 });
+      kept = null;
+      state.design = { ...d, editToken: ref.editToken, gender: (d.answers || {}).gender };
+      state.hasPhoto = true;
+      state.restored = true;
+      // Changed after it was made and not saved yet: what was typed stays, and "Update my book" saves it.
+      state.dirty = !!ref.dirty;
+      if (!ref.dirty) {
+        state.answers = d.answers;
+        state.aiConsent = !!d.aiConsent;
+        state.size = product.sizes.find((s) => s.id === d.size.id) || state.size;
+      }
+    } catch (e) {
+      // (No connection, or the site busy: it stays remembered for the next visit.)
+      if (e.status === 403 || e.status === 404) {
+        kept = null;
+        remember();
+      }
+    }
   }
   // The cover chosen before (last time on this page, or the book opened from the cart) sold out since: the first
   // cover left is picked, and the page says so (shown once the page is drawn). A book opened from the cart is then
@@ -163,7 +198,29 @@
     $('bk-add').textContent = t(state.cartIndex !== null ? 'cart.update' : 'design.add');
     $('bk-photo-empty').hidden = !!(state.face || state.hasPhoto);
     $('bk-photo-saved').hidden = !state.hasPhoto || !!state.face;
+    // QA #101: a book made here (not one opened from the cart) can be left for a new one.
+    $('bk-again').hidden = !state.design || state.cartIndex !== null;
+    $('bk-again-note').hidden = !state.restored;
+    renderCartoonNote();
+    // QA #101: with the AI drawing ticked, the line says plainly that the photo goes to Google's image service
+    // (what it promises about deleting the photo is the same either way).
+    $('bk-privacy').textContent = (book.ai && state.aiConsent ? `${t('book.privacyAi')} ` : '') + t('book.privacy');
   }
+  /**
+   * QA #101: the drawing wasn't made, so the book shows the photo. Said under the page for as long as it is so (it
+   * was a message gone after a few seconds, and "try another clear photo" whatever the cause). 'later' is our side
+   * (the drawing service busy or down): "Try again" saves again with the same photo, no new upload.
+   */
+  function renderCartoonNote() {
+    const d = state.design;
+    const on = !!(d && book.ai && state.aiConsent && d.aiConsent && !state.face);
+    const key = !on ? null : d.cartoon === 'limit' ? 'book.cartoonLimit' : d.cartoon !== 'failed' ? null : d.cartoonWhy === 'later' ? 'book.cartoonLater' : 'book.cartoonFailed';
+    $('bk-cartoon').hidden = !key;
+    $('bk-cartoon-text').textContent = key ? t(key) : '';
+    $('bk-cartoon-retry').hidden = key !== 'book.cartoonLater';
+  }
+  /** QA #101: a message that no longer applies goes ("add your child's photo" stayed after the photo was added). */
+  const dropToast = (text) => document.querySelectorAll('#toast-root .toast').forEach((el) => { if (el.textContent === text) el.remove(); });
   const changed = () => {
     state.dirty = true;
     remember();
@@ -208,10 +265,24 @@
   // ---------- Photo: crop the face into the oval ----------
   const cv = $('bk-canvas');
   const ctx = cv.getContext('2d');
-  const crop = { img: null, zoom: 1, x: 0, y: 0 }; // x/y: image position of the oval's centre
+  // x/y: image position of the oval's centre; rot: quarter turns to the right (QA #101: a photo lying on its side
+  // with no orientation saved in it), x/y and the sizes below being those of the photo as turned.
+  const crop = { img: null, zoom: 1, x: 0, y: 0, rot: 0 };
   const OVAL_RY = 0.42;
   const OVAL_RX = OVAL_RY * 0.8;
+  const cropW = () => (crop.rot % 2 ? crop.img.naturalHeight : crop.img.naturalWidth);
+  const cropH = () => (crop.rot % 2 ? crop.img.naturalWidth : crop.img.naturalHeight);
   function base() { return Math.min(crop.img.naturalWidth, crop.img.naturalHeight); }
+  /** The photo, turned, drawn on `g` at `k` canvas pixels per photo pixel with the photo's point (x, y) at (cx, cy). */
+  function drawPhoto(g, k, x, y, cx, cy) {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(k, k);
+    g.translate(cropW() / 2 - x, cropH() / 2 - y);
+    g.rotate((crop.rot * Math.PI) / 2);
+    g.drawImage(crop.img, -crop.img.naturalWidth / 2, -crop.img.naturalHeight / 2);
+    g.restore();
+  }
   function drawCrop() {
     if (!crop.img) return;
     const S = cv.width;
@@ -219,7 +290,7 @@
     const k = S / span;
     ctx.fillStyle = '#e9ecf1';
     ctx.fillRect(0, 0, S, S);
-    ctx.drawImage(crop.img, S / 2 - crop.x * k, S / 2 - crop.y * k, crop.img.naturalWidth * k, crop.img.naturalHeight * k);
+    drawPhoto(ctx, k, crop.x, crop.y, S / 2, S / 2);
     // Dim everything outside the face oval (hairline to chin).
     ctx.save();
     ctx.fillStyle = 'rgba(20,24,33,.55)';
@@ -265,8 +336,8 @@
   });
   function clampCrop() {
     const half = base() / crop.zoom / 2;
-    crop.x = Math.min(Math.max(crop.x, half), crop.img.naturalWidth - half);
-    crop.y = Math.min(Math.max(crop.y, half), crop.img.naturalHeight - half);
+    crop.x = Math.min(Math.max(crop.x, half), cropW() - half);
+    crop.y = Math.min(Math.max(crop.y, half), cropH() - half);
   }
   /** The face oval's bounding box, 4:5, as a 720 x 900 JPEG. */
   function exportFace() {
@@ -280,7 +351,7 @@
     // A cut-out photo (transparent around the person) gets white behind it: a JPEG has no see-through, it was black (QA 26 Nov).
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, 720, 900);
-    g.drawImage(crop.img, crop.x - w / 2, crop.y - h / 2, w, h, 0, 0, 720, 900);
+    drawPhoto(g, 720 / w, crop.x, crop.y, 360, 450);
     return out.toDataURL('image/jpeg', 0.9);
   }
   $('bk-file').addEventListener('change', (e) => {
@@ -294,6 +365,7 @@
     const img = new Image();
     img.onload = () => {
       crop.img = img;
+      crop.rot = 0;
       crop.zoom = 2;
       crop.x = img.naturalWidth / 2;
       crop.y = img.naturalHeight * 0.4;
@@ -302,6 +374,7 @@
       clampCrop();
       $('bk-crop').hidden = false;
       state.face = 'pending';
+      dropToast(t('book.missingPhoto'));
       drawCrop();
       changed();
     };
@@ -310,6 +383,17 @@
   });
   $('bk-zoom').addEventListener('input', (e) => {
     crop.zoom = Number(e.target.value);
+    clampCrop();
+    drawCrop();
+    changed();
+  });
+  // QA #101: a quarter turn to the right, the same spot of the photo staying in the oval.
+  $('bk-rotate').addEventListener('click', () => {
+    if (!crop.img) return;
+    const [x, y, h] = [crop.x, crop.y, cropH()];
+    crop.rot = (crop.rot + 1) % 4;
+    crop.x = h - y;
+    crop.y = x;
     clampCrop();
     drawCrop();
     changed();
@@ -402,10 +486,33 @@
   });
 
   // ---------- Make / update the book ----------
-  const busy = (on, text) => {
+  // QA #101: the wait said "about 30 seconds" over the whole screen for up to three minutes, with no way out. It
+  // now says what is happening and how long it can take, counts the time so far, and can be cancelled.
+  let busyTimer = null;
+  let saveAbort = null; // the save on its way to the site (AbortController), while the wait is on screen
+  const clock = (sec) => POD.num(Math.floor(sec / 60)) + ':' + POD.num(sec % 60 + 100).slice(-2);
+  const busy = (on, { drawing = false } = {}) => {
+    clearInterval(busyTimer);
+    busyTimer = null;
     $('busy').hidden = !on;
-    if (text) $('busy-text').textContent = text;
+    if (!on) return;
+    const since = Date.now();
+    const tick = () => {
+      const sec = Math.round((Date.now() - since) / 1000);
+      // (Read again each second, so a change of language during the wait changes the words too; written only when
+      // they change, so a screen reader says them once and not every second.)
+      const say = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+      say('busy-text', t(drawing ? 'book.drawing' : 'book.making'));
+      $('busy-note').hidden = !drawing && sec < 20;
+      say('busy-note', t(sec >= 120 ? 'book.waitLong' : drawing ? 'book.drawingNote' : 'book.makingNote'));
+      $('busy-time').textContent = t('book.waitTime', { time: clock(sec) });
+    };
+    tick();
+    busyTimer = setInterval(tick, 1000);
   };
+  const cancelSave = () => { if (saveAbort) saveAbort.abort(); };
+  $('busy-cancel').addEventListener('click', cancelSave);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('busy').hidden) cancelSave(); });
   /** The first thing still missing: { q } (a question), { photo: true }, or null. */
   function missing() {
     for (const q of book.questions) {
@@ -468,21 +575,33 @@
       if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return false;
     }
-    busy(true, t(book.ai && state.aiConsent && (state.face || !state.design) ? 'book.drawing' : 'book.making'));
+    // (A drawing is made with the AI ticked for a new photo, a first book, a drawing not made last time, the AI
+    // just ticked, or a boy changed to a girl: the cover is painted again. Anything else is a few seconds.)
+    const was = state.design;
+    const drawing = !!(book.ai && state.aiConsent && (state.face || !was || was.cartoon !== 'ready' || !was.aiConsent || was.gender !== state.answers.gender));
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    saveAbort = ctl;
+    busy(true, { drawing });
     try {
       const body = { answers: state.answers, lang: state.lang, size: state.size.id, aiConsent: !!(book.ai && state.aiConsent) };
+      const gender = state.answers.gender;
       if (state.face) body.face = exportFace();
+      const signal = ctl ? { signal: ctl.signal } : {};
       let d;
       if (!state.design) {
-        d = await POD.api(`/api/books/${book.id}/designs`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        state.design = d;
+        d = await POD.api(`/api/books/${book.id}/designs`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), ...signal });
+        state.design = { ...d, gender };
       } else {
-        d = await POD.api(`/api/books/designs/${state.design.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-edit-token': state.design.editToken }, body: JSON.stringify(body) });
-        state.design = { ...d, editToken: state.design.editToken };
+        d = await POD.api(`/api/books/designs/${state.design.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-edit-token': state.design.editToken }, body: JSON.stringify(body), ...signal });
+        state.design = { ...d, editToken: state.design.editToken, gender };
       }
       state.face = null;
       state.hasPhoto = true;
       state.dirty = false;
+      // QA #101: remembered on this device, so a refresh or a later visit shows this book again (a book opened
+      // from the cart is the cart's: what was remembered before stays).
+      if (state.cartIndex === null) kept = null;
+      remember();
       // Opened from the cart: the saved book changed, so the cart line follows (cover, price, picture).
       const cart = POD.getCart();
       const line = state.cartIndex !== null ? cart[state.cartIndex] : cart.find((c) => c.designId === d.id);
@@ -490,8 +609,7 @@
         Object.assign(line, { sizeLabel: d.size.label, price: d.price, previewUrl: d.previewUrl });
         POD.setCart(cart);
       }
-      if (book.ai && state.aiConsent && d.cartoon === 'failed') POD.toast(t('book.cartoonFailed'));
-      if (book.ai && state.aiConsent && d.cartoon === 'limit') POD.toast(t('book.cartoonLimit'));
+      // (A drawing that wasn't made is said under the page, by renderButtons: renderCartoonNote.)
       $('bk-crop').hidden = true;
       renderButtons();
       renderThumbs();
@@ -502,13 +620,36 @@
       if (matchMedia('(max-width: 900px)').matches) window.scrollTo({ top: $('bk-img').getBoundingClientRect().top + window.scrollY - Math.max(80, below), behavior: 'smooth' });
       return true;
     } catch (e) {
+      // QA #101: cancelled. The form is as it was (the photo and its crop too) and nothing on screen says a book
+      // was made. A book already on screen may still be saved on the site, so it is saved again before the cart.
+      if (ctl && ctl.signal.aborted) {
+        if (state.design) state.dirty = true;
+        renderButtons();
+        POD.toast(t('book.cancelled'));
+        return false;
+      }
       POD.toast(e.message, 'error');
       return false;
     } finally {
+      if (saveAbort === ctl) saveAbort = null;
       busy(false);
     }
   }
   $('bk-make').addEventListener('click', make);
+  // QA #101: "Try again" after a drawing our side couldn't make: the same answers and photo, saved again.
+  $('bk-cartoon-retry').addEventListener('click', make);
+  // QA #101: leave the book made here and start another (the answers stay as a start; a new photo is needed).
+  $('bk-new').addEventListener('click', async () => {
+    if (!state.design || state.cartIndex !== null || making) return;
+    if (!(await POD.ask({ title: t('book.startNewAsk'), text: t('book.startNewText'), yes: t('book.startNew') }))) return;
+    Object.assign(state, { design: null, face: null, hasPhoto: false, dirty: true, restored: false, page: 0 });
+    kept = null;
+    crop.img = null;
+    $('bk-crop').hidden = true;
+    remember();
+    renderForm();
+    renderThumbs();
+  });
   // One book per tap: a second tap (double click, slow phone) while the first is still adding does
   // nothing, and a book already in the cart is updated where it is, never put in twice (checkout refuses
   // the same design twice).
@@ -543,7 +684,7 @@
    * and the cart ended with one book (QA 25 Nov).
    */
   function startNewBook() {
-    Object.assign(state, { design: null, face: null, hasPhoto: false, dirty: true, adding: false, added: false, cartIndex: null, page: 0 });
+    Object.assign(state, { design: null, face: null, hasPhoto: false, dirty: true, adding: false, added: false, cartIndex: null, page: 0, restored: false });
     crop.img = null;
     $('bk-crop').hidden = true;
     // (Opened from the cart: a reload must not open that book again either.)
@@ -578,6 +719,7 @@
     // The browser refused to keep the cart (storage blocked): stay here, the message says so.
     if (POD.setCart(cart) === false) return false;
     state.added = true; // (the next visit to this page, even by Back, is a new book)
+    remember(); // (QA #101: so it is no longer the book this page brings back; it is opened from the cart)
     location.href = '/cart?added=1';
     return true;
   }

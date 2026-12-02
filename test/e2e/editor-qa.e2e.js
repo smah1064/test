@@ -28,8 +28,13 @@ test('undo after a colour change, and a switch to a product without the colour, 
     await page.selectOption('#product-select', 'hoodie');
     await page.waitForFunction(() => window.__editor.st.product.id === 'hoodie');
     await page.waitForTimeout(600);
-    assert.strictEqual(await page.evaluate(() => window.__editor.st.colorId), 'black');
-    assert.strictEqual(await fill(), '#ffffff', 'white text on the black hoodie');
+    // (No white on the hoodie: its lightest colour, never a dark one nobody chose. Owner, 30 Nov 2026: #90 point 4.
+    // It used to fall back to black.)
+    assert.strictEqual(await page.evaluate(() => window.__editor.st.colorId), 'cream');
+    assert.strictEqual(await fill(), '#16181d', 'dark text stays on the cream hoodie');
+    // Black picked on the hoodie: the text follows it.
+    await page.click('#swatches [data-color="black"]');
+    await page.waitForFunction(() => window.__editor.canvas.getObjects()[0].fill.toLowerCase() === '#ffffff');
     assert.deepStrictEqual(page.errors, []);
   } finally {
     await browser.close();
@@ -67,9 +72,12 @@ test('opening a ready design keeps the customer\'s own saved design until this o
     await page.waitForSelector('.draft-bar [data-held="open"]');
     await page.waitForTimeout(2500);
     assert.deepStrictEqual(await page.evaluate(() => window.__draftOps), []);
-    // A change to this one: it is saved in its place (as the bar said), and the bar goes.
+    // A change to this one: saved as a design of its own next to the customer's (as the bar says; #109, 1 Dec: it
+    // used to be written over it), and the bar goes.
+    assert.match(await page.innerText('.draft-bar'), /saved as a new design next to it|هيتحفظ كتصميم جديد جنبه/);
     await page.evaluate(() => { const ed = window.__editor; const o = ed.canvas.getObjects()[0]; o.set({ left: o.left + 5 }); o.setCoords(); ed.canvas.fire('object:modified', { target: o }); });
-    await page.waitForFunction(() => window.__draftOps.includes('put mug'), null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__draftOps.some((x) => /^put mug~[a-z0-9]+$/.test(x)), null, { timeout: 15000 });
+    assert.ok(!(await page.evaluate(() => window.__draftOps)).includes('put mug'), 'the saved design is not written over');
     assert.strictEqual(await page.locator('.draft-bar [data-held="open"]').count(), 0);
     assert.deepStrictEqual(page.errors, []);
   } finally {

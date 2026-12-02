@@ -14,7 +14,7 @@ const i18n = require('../src/i18n');
 
 async function shop(opts = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-qa0635-'));
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, ...opts });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, ...opts });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   return { base, close: () => { server.close(); fs.rmSync(dataDir, { recursive: true, force: true }); } };
@@ -100,10 +100,10 @@ test('the printing house sees a mix of packs pack by pack, never added up as pie
     ],
   };
   const en = dispatch.whatsappText({ ...args, item: vouchers, lang: 'en' });
-  assert.match(en, /\*Quantity:\* 1 voucher ×2 \+ 10 vouchers ×1/);
+  assert.match(en, /\*Quantity:\* 12 copies \(1 voucher ×2 \+ 10 vouchers ×1\)/);
   assert.doesNotMatch(en, /\*Quantity:\* 3\b/);
   const ar = dispatch.whatsappText({ ...args, item: vouchers, lang: 'ar' });
-  assert.match(ar, /كوبون واحد ×٢ \+ ١٠ كوبونات ×١/);
+  assert.match(ar, /١٢ نسخة \(كوبون واحد ×٢ \+ ١٠ كوبونات ×١\)/);
   // T-shirts (pieces): still added up.
   const shirts = {
     position: 1, productId: 'tshirt', productName: n('T-shirt', 'تيشيرت'), color: { name: n('White', 'أبيض') }, size: { id: 'S', label: n('S', 'S') },
@@ -113,7 +113,7 @@ test('the printing house sees a mix of packs pack by pack, never added up as pie
     ],
   };
   assert.match(dispatch.whatsappText({ ...args, item: shirts, lang: 'en' }), /\*Quantity:\* 3\b/);
-  // One pack size: its count of packs, as before.
+  // One pack size: the copies to print, then the packs (issue #15: it said "Quantity: 1").
   const one = { ...vouchers, quantities: [vouchers.quantities[1]] };
-  assert.match(dispatch.whatsappText({ ...args, item: one, lang: 'en' }), /\*Quantity:\* 1\b/);
+  assert.match(dispatch.whatsappText({ ...args, item: one, lang: 'en' }), /\*Quantity:\* 10 copies \(1 pack of 10\)/);
 });

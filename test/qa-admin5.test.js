@@ -95,7 +95,11 @@ test('the admin queue and Review name both: "Embroidery + DTG print" / «تطر�
     assert.strictEqual(methodBoth(['embroidery', 'dtf']), lang === 'en' ? 'Embroidery + DTF print' : 'تطريز + طباعة DTF');
   }
   // The job card shows both instructions; the dark-garment hint follows a DTG side too.
-  const spec = ADMIN.slice(ADMIN.indexOf('  function spec(item) {'), ADMIN.indexOf('const RECOMMENDED'));
+  // (The job card beside the list draws spec(item, true): what to make, without the order, customer and payment lines,
+  // QA #67; the method lines are in both.)
+  assert.ok(ADMIN.indexOf('  function spec(item, brief = false) {') > 0, 'spec()');
+  const spec = ADMIN.slice(ADMIN.indexOf('  function spec(item, brief = false) {'), ADMIN.indexOf('const RECOMMENDED'));
+  assert.match(ADMIN.slice(ADMIN.indexOf('  function jobPanelHtml(id) {'), ADMIN.indexOf('  function orderPanelHtml(id) {')), /<div class="na-job-spec">[\s\S]*?\$\{spec\(item, true\)\}/);
   assert.match(spec, /processesOf\(item\)\.length > 1[\s\S]*?methodBoth\(processesOf\(item\)\)[\s\S]*?processesOf\(item\)\.map\(\(p\) => `<div class="method-step">\$\{esc\(t\('process\.' \+ p\)\)\}/);
   assert.match(spec, /processesOf\(item\)\.includes\('dtg'\) && anyDark\(item\)/);
   // Review: the proof's sides (each with its process).
@@ -132,7 +136,7 @@ test('a printing house gets "Embroidery + DTG" for a real order with a printed f
   };
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-admin5-'));
   const open = [{ max: 1e6, ms: 1000 }];
-  const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, limits: { designs: open, orders: open } });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, limits: { designs: open, orders: open } });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (url, body, headers = {}) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
@@ -161,7 +165,7 @@ test('a printing house gets "Embroidery + DTG" for a real order with a printed f
     assert.strictEqual(item.method, 'embroidery');
     assert.deepStrictEqual(item.sides.map((s) => [s.id, s.process]), [['front', 'dtg'], ['emb', 'embroidery'], ['back', 'dtg']]);
     for (const [lang, re] of [['en', /\*Print method:\* Embroidery \+ DTG \(direct to garment\)/], ['ar', /\*طريقة الطباعة:\* تطريز \+ DTG \(طباعة مباشرة على القماش\)/]]) {
-      const sent = await post(`/api/admin/items/${item.id}/send`, { houseId: house.id, channel: 'whatsapp', formats: ['png'] }, { ...H, 'x-lang': lang });
+      const sent = await post(`/api/admin/items/${item.id}/send`, { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['png'] }, { ...H, 'x-lang': lang });
       assert.strictEqual(sent.status, 200, await sent.clone().text());
       const text = new URL((await sent.json()).whatsappUrl).searchParams.get('text');
       assert.match(text, re, lang);
@@ -221,41 +225,51 @@ test('admin number boxes: none left as type="number", Accounts reads any digits 
   assert.strictEqual(numProblem(box('١٥ج', '0')), 'num.bad');
   assert.ok(S['num.empty'][0] && S['num.empty'][1] && !/محل/.test(S['num.empty'][1]));
 
-  // The real cost and real shipping boxes of an order, and every price & cost box: number boxes.
+  // The real cost and real shipping boxes of an order, and every price & cost box: number boxes. (Accounts has its
+  // own file since stage 3 of the redesign, #67.)
+  const ACC = read('js/admin-accounts.js');
+  assert.doesNotMatch(ACC, /type="number"/);
   for (const attr of ['data-acc-item-cost', 'data-acc-ship']) {
-    const tag = ADMIN.match(new RegExp(`<input [^>]*${attr}=[^>]*>`))[0];
+    const tag = ACC.match(new RegExp(`<input [^>]*${attr}=[^>]*>`))[0];
     assert.match(tag, /type="text" inputmode="decimal" autocomplete="off" data-num data-min="0"/, attr);
     assert.doesNotMatch(tag, /data-need/, `${attr}: empty means "use the estimate"`);
   }
-  const field = ADMIN.match(/const field = \(pid, key, value, extra = ''\) => `[^\n]+`;/)[0];
+  const field = ACC.match(/const field = \(pid, key, value, label\) => `[^\n]+`;/)[0];
   assert.match(field, /type="text" inputmode="decimal" autocomplete="off" data-num data-need data-min="\$\{priceMin\(key\)\}"/);
   assert.match(field, /value="\$\{esc\(String\(value\)\)\}"/);
   // A real cost: checked before saving (a wrong one is not sent, so the saved cost stays), read with numValue.
-  const change = ADMIN.slice(ADMIN.indexOf('const itemId = el.dataset.accItemCost;'), ADMIN.indexOf("$('acc-ship-save')"));
-  assert.ok(change.indexOf('if (!checkNum(el)) {') > 0 && change.indexOf('if (!checkNum(el)) {') < change.indexOf('await adminApi'));
+  const change = ACC.slice(ACC.indexOf('async function saveRealCost(el) {'), ACC.indexOf('// ==================== 2. Prices and costs'));
+  assert.ok(change.indexOf('if (!H.checkNum(el)) {') > 0 && change.indexOf('if (!H.checkNum(el)) {') < change.indexOf('await H.api'));
   assert.doesNotMatch(change, /el\.value === '' \? null : Number\(el\.value\)/);
-  // The shop's shipping cost: an empty box is a message, not 0 and "Saved".
+  // The shop's shipping cost (the courier's, in Prices and costs now): an empty box is a message, not 0 and "Saved".
   assert.match(read('admin.html'), /id="acc-ship-cost" data-num data-need data-min="0"/);
-  assert.doesNotMatch(ADMIN, /numValue\(\$\('acc-ship-cost'\)\) \|\| 0/);
+  assert.doesNotMatch(ACC, /numValue\(\$\('acc-ship-cost'\)\) \|\| 0/);
+  assert.match(ACC, /if \(!H\.checkNum\(el\)\) \{ el\.reportValidity\(\); return 'error'; \}/);
   // The prices table keeps what is typed; an empty box is not 0.
-  assert.doesNotMatch(ADMIN, /el\.value === '' \? 0 : Number\(el\.value\)/);
-  assert.match(ADMIN, /\(acc\.edits\[pid\] \|\|= \{\}\)\[el\.dataset\.key\] = el\.value;/);
-  const priceNum = grab(ADMIN, /const priceNum = \(raw\) => \{[\s\S]*?\n  \};/, 'priceNum', ctx);
+  assert.doesNotMatch(ACC, /el\.value === '' \? 0 : Number\(el\.value\)/);
+  assert.match(ACC, /\(acc\.edits\[pid\] \|\|= \{\}\)\[el\.dataset\.key\] = el\.value;/);
+  const win = {};
+  vm.runInNewContext(ACC, { window: win, Intl, Date, Math, Number, String, Object, Array, JSON, Set, Map });
+  const { priceNum, unitProfit } = win.AdminAccounts.helpers;
   assert.strictEqual(priceNum('١٢٠٫٥'), 120.5);
   assert.strictEqual(priceNum(' ١٬٢٠٠ '), 1200);
   assert.strictEqual(priceNum('-٢٠'), -20);
   assert.strictEqual(priceNum(''), '');
   assert.ok(Number.isNaN(priceNum('abc')));
   assert.strictEqual(priceNum(75), 75);
-  // Saving a row checks every typed box first; no profit is shown while one is empty.
-  assert.match(ADMIN, /const bad = Object\.keys\(ed\)\.find\(\(k\) => priceProblem\(k, ed\[k\]\)\);\s*if \(bad\) return void showPriceProblem\(p\.id, bad, priceProblem\(bad, ed\[bad\]\)\);/);
-  assert.match(ADMIN, /const known = parts\.every\(Number\.isFinite\);/);
+  // Saving checks every typed box first; no profit is shown while one is empty.
+  assert.match(ACC, /const bad = Object\.keys\(ed\)\.find\(\(k\) => priceProblem\(k, ed\[k\]\)\);\s*if \(bad\) return \{ bad, msg: priceProblem\(bad, ed\[bad\]\) \};/);
+  assert.match(ACC, /if \(problem\) showPriceProblem\(problem\.pid, problem\.bad, problem\.msg\);/);
+  const mug = { basePrice: 250, refSize: 'a', sizes: [{ id: 'a', surcharge: 0, costExtra: 0 }], costs: { blank: 60, printFirst: 25, other: 5 } };
+  assert.strictEqual(unitProfit(mug, { blank: '' }).known, false, 'an emptied box is not 0');
+  assert.strictEqual(unitProfit(mug, { blank: '٧٠' }).profit, 150);
 });
 
 // ---------- Rights requests ----------
 test('Rights requests: an owner-only tab with a badge, opened by /admin#rights, both languages', () => {
   const html = read('admin.html');
-  assert.match(html, /<button class="btn btn-sm rv-tab" data-tab="rights"><span data-i18n="tk\.tab"><\/span><span class="rv-count" id="tk-count" hidden><\/span><\/button>/);
+  // (In the side menu since the new layout, QA #67: its words and its badge.)
+  assert.match(html, /<button type="button" class="na-link" data-tab="rights" data-icon="flag"><svg [^>]*>.*?<\/svg><span data-i18n="sh\.rights"><\/span><span class="na-badge" id="tk-count" hidden><\/span><\/button>/);
   assert.match(html, /<section id="tab-rights" hidden><\/section>/);
   assert.match(html, /<link rel="stylesheet" href="\/css\/admin-rights\.css">/);
   const at = (f) => html.indexOf(`<script src="/js/${f}"></script>`);

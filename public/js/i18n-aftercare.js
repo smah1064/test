@@ -23,9 +23,15 @@
     'track.placed': ['Order placed', 'تم الطلب'],
     'track.production': ['In production', 'قيد التنفيذ'],
     'track.printed': ['Printed', 'تمت الطباعة'],
+    // (An order with an engraved, laser-cut or CNC piece: the owner's own words, QA #4.)
+    'track.printed.make': ['Done, being packed', 'خلص، وبنغلّفه'],
     'track.shipped': ['Shipped', 'تم الشحن'],
     'track.delivered': ['Delivered', 'تم التوصيل'],
     'track.placed.hint': ["We've got your order. Printing starts soon.", 'استلمنا طلبك، والطباعة هتبدأ قريب.'],
+    // (Paid in advance and not paid yet: #107.)
+    'track.now.payWait': ['Waiting for your transfer. Printing starts once it is confirmed.', 'مستنيين تحويلك. الطباعة هتبدأ أول ما الدفع يتأكد.'],
+    'track.now.payWait.make': ['Waiting for your transfer. We start making it once it is confirmed.', 'مستنيين تحويلك. التنفيذ هيبدأ أول ما الدفع يتأكد.'],
+    'track.placed.hint.make': ["We've got your order. We start making it soon.", 'استلمنا طلبك، والتنفيذ هيبدأ قريب.'],
     // An order of plain items only (nothing printed: QA 28 Nov).
     'track.placed.hintStock': ["We've got your order. We're getting it ready.", 'استلمنا طلبك، وبنجهّزه.'],
     'item.preparing': ['Being prepared', 'بيتجهّز'],
@@ -47,12 +53,14 @@
     // "Now:" while items wait for a check or an approval (instead of "printing starts soon")
     'track.now.awaitingOne': ['One item is waiting for you to approve its proof. We print it as soon as you approve.', 'في منتج مستني موافقتك على البروفة بتاعته. هنطبعه أول ما توافق.'],
     'track.now.awaitingMany': ['{n} items are waiting for you to approve their proofs. We print each one as soon as you approve.', 'عدد المنتجات المستنية موافقتك على البروفة: {n}. هنطبع كل واحد أول ما توافق.'],
+    // (A kids' book: the customer can't edit it; the team gets in touch. QA #101.)
+    'track.now.changesBook': ['A change is needed: see the item below. We’ll get in touch and change it.', 'محتاجين تعديل: شوف القطعة تحت. هنتواصل معاك ونعدّلها.'],
     'track.now.changes': ['A change is needed: see the item below. Edit it yourself and send it again, or leave it to us and we’ll send you a new proof.', 'محتاجين تعديل: شوف القطعة تحت. عدّلها بنفسك وابعتها تاني، أو سيبها علينا وهنبعتلك بروفة جديدة.'],
     'track.now.review': ['Our team is checking your design before printing. We will contact you if anything needs changing.', 'فريقنا بيراجع التصميم قبل الطباعة، وهنكلمك لو فيه حاجة محتاجة تتغير.'],
     // After ordering: the way back to the order
     'order.placedTitle': ['Thank you! Your order is placed.', 'شكرًا! طلبك اتسجّل.'],
     'order.keepLink': ['This page’s link is how you follow your order, so keep it. We also saved it on this device (on the Account page).', 'رابط الصفحة دي هو طريقك لمتابعة الطلب، فاحتفظ بيه. وحفظناه كمان على الجهاز ده (في صفحة الحساب).'],
-    'order.sendWa': ['Send the order link to my WhatsApp', 'ابعت رابط الطلب على واتسابي'],
+    'order.sendWa': ['Send the order link to my WhatsApp', 'ابعت رابط الطلب على واتساب'],
     'order.copyLink': ['Copy link', 'انسخ الرابط'],
     'order.linkCopied': ['Link copied ✓', 'اتنسخ الرابط ✓'],
     'order.linkCopyFailed': ["Couldn't copy. Copy the address from the browser bar.", 'معرفناش ننسخ. انسخ الرابط من شريط العنوان.'],
@@ -247,12 +255,33 @@
       const total = this.isNameList(item) ? '' : `<span class="qty-total">${esc(copies != null ? window.POD.plural(window.POD.packWord ? window.POD.packWord(item.quantities) : 'qty.copies', copies) : this.piecesText(n))}</span>`;
       return `<div class="qty-break${inline ? ' qty-inline' : ''}" aria-label="${esc(t('qty.breakdown'))}">${rows}${total}</div>`;
     },
+    /** A free gift from Management (another copy of an item, price 0): the server sends `gift: { message }` on it. */
+    isGift(item) {
+      return Boolean(item && item.gift && typeof item.gift === 'object');
+    },
+    /** A gift copy's details as its gift card says them: colour, size, then its pieces when more than one
+     *  («أبيض ساتان، A5 × ١٠٠، ٢ قطعة»). Its one quantity line (size × pieces) is never drawn as "<size>×<qty>":
+     *  beside a size that itself says "× 100" it read as a size of 100×2 (QA #91). Plain texts. */
+    giftParts(item) {
+      const { tr } = window.POD;
+      const parts = [];
+      if (item.color && item.color.name) parts.push(tr(item.color.name));
+      if (item.size && item.size.label) parts.push(tr(item.size.label));
+      // (Its pieces: its quantity line when it has one, else its copies, as the gift card counts them. An older
+      // copy of 2 carries the line × 2 beside copies: 1.)
+      const groups = this.qtyGroups(item);
+      const sum = groups ? groups.reduce((n, g) => n + g.lines.reduce((m, l) => m + Number(l.qty), 0), 0) : 0;
+      const n = Math.max(1, sum || Number(item.copies) || 1);
+      if (n > 1) parts.push(this.piecesText(n));
+      return parts.filter(Boolean);
+    },
     /** One item in "Which items do you want again?": the product, then its colour and size, or every colour and
      *  size ordered (two of the same product are told apart: QA 25 Nov). Plain text. */
     pickText(item) {
       const { tr } = window.POD;
       const parts = [tr(item.productName)];
-      if (this.showBreakdown(item)) parts.push(this.qtyText(item));
+      if (this.isGift(item)) parts.push(...this.giftParts(item));
+      else if (this.showBreakdown(item)) parts.push(this.qtyText(item));
       else {
         if (item.color && item.color.name) parts.push(tr(item.color.name));
         if (item.size && item.size.label) parts.push(tr(item.size.label));
