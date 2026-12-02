@@ -60,6 +60,14 @@ Object.assign(window.POD_STRINGS, {
   'mkt.fun.ordered': ['Placed an order', 'عملوا طلب'],
   'mkt.fun.paid': ['Paid', 'دفعوا'],
   'mkt.fun.drop': ['↓ {p} stopped here', '↓ {p} وقفوا هنا'],
+  // (#170: orders within their hold are waiting, not stopped; orders from visitors the counter didn't see, under the box.
+  // The counter needs no cookie consent: it misses a visitor on another device, a browser that blocks it, a team
+  // member's device, or every visit while the private preview isn't counted.)
+  'mkt.fun.waiting': ['waiting to pay: {n}', 'مستنيين الدفع: {n}'],
+  'mkt.fun.unseen.one': ['+ 1 order from visitors not counted (another device, or a browser that blocks the counter)', '+ طلب واحد من زوار ماتعدّوش (من جهاز تاني أو متصفح بيمنع العداد)'],
+  'mkt.fun.unseen.two': ['+ 2 orders from visitors not counted (another device, or a browser that blocks the counter)', '+ طلبين من زوار ماتعدّوش (من جهاز تاني أو متصفح بيمنع العداد)'],
+  'mkt.fun.unseen.few': ['+ {n} orders from visitors not counted (another device, or a browser that blocks the counter)', '+ {n} طلبات من زوار ماتعدّوش (من جهاز تاني أو متصفح بيمنع العداد)'],
+  'mkt.fun.unseen.many': ['+ {n} orders from visitors not counted (another device, or a browser that blocks the counter)', '+ {n} طلب من زوار ماتعدّوش (من جهاز تاني أو متصفح بيمنع العداد)'],
   'mkt.fun.note': ['After the opening an order counts once it is paid (prepayment).', 'بعد الافتتاح الطلب بيتحسب لما يتدفع (الدفع مقدّم).'],
   'mkt.fun.expired.one': ['1 order was cancelled by itself because it was not paid in time.', 'طلب واحد اتلغى لوحده عشان ماتدفعش في المعاد.'],
   'mkt.fun.expired.two': ['2 orders were cancelled by themselves because they were not paid in time.', 'طلبين اتلغوا لوحدهم عشان ماتدفعوش في المعاد.'],
