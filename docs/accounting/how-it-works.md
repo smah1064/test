@@ -233,7 +233,7 @@ amount typed), refunds, the cancel, the shipment. Two running amounts are kept p
 | Payment to a party (`supPayments`) | Dr the party / Cr the place |
 | Return with goods back | Dr the party (amount) / Cr 1300 (what the goods cost), the difference to 5100 |
 | Return without goods (a discount) | Dr the party / Cr 5100 |
-| Job charge (`jobCharges`, priced) | Dr 5200 (5500 for a gift copy) / Cr 2150; flagged `cancelledOrder` when its order was cancelled (the house did the work, so it stays owed) |
+| Job charge (`jobCharges`, priced) | Dr 1320 «شغل تحت التنفيذ» / Cr 2150 on its day; Dr 5200 (5500 for a gift copy) / Cr 1320 on the day its order ships or is cancelled (`job-<id>-done`, flagged `cancelledOrder` when cancelled: the house did the work, so it stays owed); straight to 5200 when already shipped (D-57, #184). Materials used for an order item go the same way through 1320 to 5100. |
 | Stock used (`stockMoves` `use`) | Dr 5100 (5500 when `note: 'gift'`) / Cr 1300 at its FIFO cost |
 | Waste, count shortage | Dr 5400 / Cr 1300 |
 | Count surplus (a `count` lot) | Dr 1300 / Cr 5400 |

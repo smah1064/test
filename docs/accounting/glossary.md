@@ -89,6 +89,7 @@ chart. The screens put the plain word first and the technical one after it when 
 | 1150… | صندوق <الاسم> | <name>'s box | Asset, one per sub-box (stage 2) |
 | 1200 | شيكات تحت التحصيل | Cheques to collect | Asset |
 | 1300 | المخزون (الخامات) | Materials stock | Asset |
+| 1320 | شغل تحت التنفيذ | Work in progress | Asset (a job's printing and materials until its order ships; #184, D-57) |
 | 1350 | لينا عند الغير | Owed to us | Asset |
 | 1400 | سلف العاملين | Staff advances | Asset, per employee |
 | 1410 | مبالغ على العاملين | Owed by staff | Asset, per staff member |

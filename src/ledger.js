@@ -50,6 +50,8 @@ const DEBIT_KINDS = new Set(['asset', 'cost', 'expense']);
 const FIXED = [
   { code: '1200', kind: 'asset', name: L('Cheques to collect', 'شيكات تحت التحصيل') },
   { code: '1300', kind: 'asset', name: L('Materials stock', 'المخزون (الخامات)') },
+  // (#184, Management 2 Dec 2026: a job's cost waits here until its order ships, then goes to the cost of sales.)
+  { code: '1320', kind: 'asset', name: L('Work in progress', 'شغل تحت التنفيذ') },
   { code: '1350', kind: 'asset', name: L('Owed to us', 'لينا عند الغير'), sub: 'name' },
   { code: '1400', kind: 'asset', name: L('Staff advances', 'سلف العاملين'), sub: 'employee' },
   { code: '1410', kind: 'asset', name: L('Owed by staff', 'مبالغ على العاملين'), sub: 'staff' },
@@ -359,20 +361,45 @@ function postPayables(db, out, ctx) {
     } else lines.push(cr('5100', r.amount));
     out.push(entry(`sr-${r.id}`, r.date, r.createdAt, { type: 'supReturn', id: r.id, partyId: r.partyId }, L(`Return or discount from ${ctx.partyName(r.partyId)}`, `مرتجع أو خصم من ${ctx.partyName(r.partyId)}`), lines));
   }
-  // §4 job charge: Dr 5200 (5500 for a gift copy) / Cr 2150 the house. A cancelled order's charge stays owed: the
-  // house did the work (§5.6); it is only flagged «طلب ملغي». A job with no price yet (0) makes nothing until priced.
+  // §4 job charge, with Management's decision on #184 (2 Dec 2026): the cost follows its sale. On the day the job is
+  // sent: Dr 1320 «شغل تحت التنفيذ» / Cr 2150 the house; on the day its order ships (the sale's day): Dr 5200 (5500 for a
+  // gift copy) / Cr 1320. Already shipped when the charge is typed: straight to 5200 that day. A cancelled order's
+  // charge stays owed: the house did the work (§5.6); it becomes a cost on the cancel day, flagged «طلب ملغي». A job
+  // with no price yet (0) makes nothing until priced. A charge with no order item found: a cost at once, as before.
   for (const j of db.jobCharges || []) {
     if (j.void || !(Number(j.amount) > 0)) continue;
     const it = ctx.items.get(j.itemId);
     const gift = Boolean(it && it.item.gift);
     const cancelled = Boolean(it && it.order.cancelled);
-    out.push(entry(`job-${j.id}`, j.date || dayOf(j.createdAt), j.createdAt, { type: 'jobCharge', id: j.id, partyId: j.partyId, orderNo: j.orderNo || (it && it.order.number) || '' }, L(`Job ${j.orderNo || ''} at ${ctx.partyName(j.partyId)}`, `شغل ${j.orderNo || ''} عند ${ctx.partyName(j.partyId)}`), [dr(gift ? '5500' : '5200', j.amount, cancelled ? { flag: 'cancelledOrder' } : {}), cr('2150', j.amount, { party: j.partyId })], cancelled ? { flag: 'cancelledOrder' } : {}));
+    const day = j.date || dayOf(j.createdAt);
+    const done = it ? settleDay(it.order, day) : day;
+    const src = { type: 'jobCharge', id: j.id, partyId: j.partyId, orderNo: j.orderNo || (it && it.order.number) || '' };
+    const memo = L(`Job ${j.orderNo || ''} at ${ctx.partyName(j.partyId)}`, `شغل ${j.orderNo || ''} عند ${ctx.partyName(j.partyId)}`);
+    const flag = cancelled ? { flag: 'cancelledOrder' } : {};
+    const costAcc = gift ? '5500' : '5200';
+    if (done === day) {
+      out.push(entry(`job-${j.id}`, day, j.createdAt, src, memo, [dr(costAcc, j.amount, flag), cr('2150', j.amount, { party: j.partyId })], flag));
+      continue;
+    }
+    out.push(entry(`job-${j.id}`, day, j.createdAt, src, memo, [dr('1320', j.amount), cr('2150', j.amount, { party: j.partyId })]));
+    if (done) out.push(entry(`job-${j.id}-done`, done, `${done}T20:00:00.000Z`, { ...src, wip: true }, L(`Job ${j.orderNo || ''}: its order ${cancelled ? 'cancelled' : 'shipped'}`, `شغل ${j.orderNo || ''}: الطلب ${cancelled ? 'اتلغى' : 'اتشحن'}`), [dr(costAcc, j.amount, flag), cr('1320', j.amount)], flag));
   }
   // §4 stock out at its FIFO cost as it is now (owed pieces re-priced by stock.settleOwed): use Dr 5100 (5500 for a
   // gift extra), waste or a count shortage Dr 5400; Cr 1300. A move taken back (undone) makes nothing.
   for (const m of db.stockMoves || []) {
     if (m.undone || m.kind === 'return' || !(Number(m.cost) > 0)) continue;
     const acc = m.kind === 'use' ? (m.note === 'gift' ? '5500' : '5100') : '5400';
+    // (#184: materials used for an order's item follow its sale too: through 1320 until the order ships or is
+    // cancelled, as a printer's charge does.)
+    const it = m.kind === 'use' && m.itemId ? ctx.items.get(m.itemId) : null;
+    const mDay = m.date || dayOf(m.createdAt);
+    const mDone = it ? settleDay(it.order, mDay) : mDay;
+    if (it && mDone !== mDay) {
+      const src = { type: 'stockMove', id: m.id, materialId: m.materialId, kind: m.kind, orderNo: m.orderNo || '' };
+      out.push(entry(`sm-${m.id}`, mDay, m.createdAt, src, L(`Stock use ${m.orderNo || ''}: ${ctx.materialName(m.materialId)} (in progress)`, `اتستخدم ${m.orderNo || ''}: ${ctx.materialName(m.materialId)} (تحت التنفيذ)`), [dr('1320', m.cost), cr('1300', m.cost)]));
+      if (mDone) out.push(entry(`sm-${m.id}-done`, mDone, `${mDone}T20:00:00.000Z`, { ...src, wip: true }, L(`Stock use ${m.orderNo || ''}: its order ${it.order.cancelled ? 'cancelled' : 'shipped'}`, `اتستخدم ${m.orderNo || ''}: الطلب ${it.order.cancelled ? 'اتلغى' : 'اتشحن'}`), [dr(acc, m.cost), cr('1320', m.cost)]));
+      continue;
+    }
     out.push(entry(`sm-${m.id}`, m.date || dayOf(m.createdAt), m.createdAt, { type: 'stockMove', id: m.id, materialId: m.materialId, kind: m.kind, orderNo: m.orderNo || '' }, L(`Stock ${m.kind}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `${m.kind === 'use' ? 'اتستخدم' : m.kind === 'waste' ? 'هالك' : 'عجز جرد'}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`), [dr(acc, m.cost), cr('1300', m.cost)]));
   }
   // §4 count surplus (a 'count' lot): Dr 1300 / Cr 5400. Lots from bills are posted with their bill.
@@ -456,13 +483,25 @@ const EXTRA_RULES = [];
 const addRule = (fn) => { EXTRA_RULES.push(fn); };
 
 /** The accounts the system keeps by itself: their opening is worked out from the records before the start date. */
-const AUTO_OPENING = ['1300', '2300', '2310', '2320'];
+const AUTO_OPENING = ['1300', '1320', '2300', '2310', '2320'];
 
 /**
  * The books of a shop: { startDate, entries (dated ≥ start, oldest first), opening (the entry dated start), auto
  * (worked-out opening amounts), accounts }. Cached by `stamp` (the store's file stamp).
  */
 let cache = { stamp: null, month: null, books: null };
+/**
+ * #184 (Management, 2 Dec 2026): the day an order's work becomes a cost: the day it shipped (its sale's day), or the day
+ * it was cancelled; not before the work's own day. Null while the order is neither shipped nor cancelled (the work
+ * waits in 1320 «شغل تحت التنفيذ»).
+ */
+function settleDay(order, day) {
+  const at = order.cancelled ? (order.cancelled.at || null) : (order.shipment && order.shipment.shippedAt) || null;
+  if (!at) return null;
+  const d = dayOf(at);
+  return d > day ? d : day;
+}
+
 function build(db, { stamp = null } = {}) {
   // (The month too: a machine's monthly part is worked out up to the current month, so a new month needs a new read.)
   const month = dayOf(new Date().toISOString()).slice(0, 7);

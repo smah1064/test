@@ -159,20 +159,45 @@ test('§4 a return with goods: Dr the party / Cr 1300 at what they cost, the dif
   assert.ok(!b.entries.some((e) => e.id === 'sm-mv1'), 'the return\'s stock move is posted with the return');
 });
 
-test('§4 a job charge: Dr 5200 (5500 for a gift copy) / Cr 2150 the house; a cancelled order\'s charge stays owed, flagged (§5.6)', () => {
-  const o = order({ items: [{ id: 'i1', price: 300 }, { id: 'i2', price: 0, gift: true }] });
+test('§4 + #184 a job charge waits in 1320 until its order ships, then Dr 5200 (5500 a gift copy) on the shipping day; a cancelled order\'s on the cancel day, flagged (§5.6)', () => {
+  // Shipped on the 6th: the charge sent on the 3rd waits in «شغل تحت التنفيذ» until then (Management, #184).
+  const o = order({ items: [{ id: 'i1', price: 300 }, { id: 'i2', price: 0, gift: true }], shipment: { shippedAt: at('2026-12-06') } });
   const c = order({ id: 'o2', number: 'POD-1002', cancelled: { at: at('2026-12-05'), reason: 'x' }, items: [{ id: 'i3', price: 100 }], payment: { method: 'wallet', status: 'awaiting', amount: 100, received: [] } });
-  const db = shop({ orders: [o, c], printHouses: [HOUSE], jobCharges: [
+  // Not shipped yet: stays in 1320.
+  const w = order({ id: 'o3', number: 'POD-1003', items: [{ id: 'i5', price: 200 }] });
+  const db = shop({ orders: [o, c, w], printHouses: [HOUSE], jobCharges: [
     { id: 'j1', partyId: 'h-h1', itemId: 'i1', amount: 80, priced: true, date: '2026-12-03' },
     { id: 'j2', partyId: 'h-h1', itemId: 'i2', amount: 60, priced: true, date: '2026-12-03' },
     { id: 'j3', partyId: 'h-h1', itemId: 'i3', amount: 30, priced: true, date: '2026-12-04' },
     { id: 'j4', partyId: 'h-h1', itemId: 'i1', amount: 0, priced: false, date: '2026-12-04' },
+    // Typed after the order shipped: a cost that day, straight away.
+    { id: 'j5', partyId: 'h-h1', itemId: 'i1', amount: 10, priced: true, date: '2026-12-08' },
+    { id: 'j6', partyId: 'h-h1', itemId: 'i5', amount: 50, priced: true, date: '2026-12-04' },
   ] });
   const b = ledger.build(db);
-  assert.deepStrictEqual(linesOf(b, 'job-j1'), ['5200:80/0', '2150:0/80#h-h1']);
-  assert.deepStrictEqual(linesOf(b, 'job-j2'), ['5500:60/0', '2150:0/60#h-h1']);
-  assert.strictEqual(b.entries.find((e) => e.id === 'job-j3').flag, 'cancelledOrder');
+  assert.deepStrictEqual(linesOf(b, 'job-j1'), ['1320:80/0', '2150:0/80#h-h1']);
+  assert.deepStrictEqual(linesOf(b, 'job-j1-done'), ['5200:80/0', '1320:0/80']);
+  assert.strictEqual(b.entries.find((e) => e.id === 'job-j1-done').date, '2026-12-06');
+  assert.deepStrictEqual(linesOf(b, 'job-j2-done'), ['5500:60/0', '1320:0/60']);
+  assert.strictEqual(b.entries.find((e) => e.id === 'job-j3-done').date, '2026-12-05');
+  assert.strictEqual(b.entries.find((e) => e.id === 'job-j3-done').flag, 'cancelledOrder');
   assert.ok(!b.entries.some((e) => e.id === 'job-j4'), 'no price yet: nothing until priced');
+  assert.deepStrictEqual(linesOf(b, 'job-j5'), ['5200:10/0', '2150:0/10#h-h1']);
+  assert.ok(!b.entries.some((e) => e.id === 'job-j5-done'));
+  assert.deepStrictEqual(linesOf(b, 'job-j6'), ['1320:50/0', '2150:0/50#h-h1']);
+  assert.ok(!b.entries.some((e) => e.id === 'job-j6-done'), 'not shipped: still in progress');
+  // #184's example: on the 4th (sent, nothing shipped) the month shows no cost of these jobs, only work in progress.
+  const mid = ledger.incomeStatement(b, { from: '2026-12-01', to: '2026-12-04' });
+  assert.strictEqual(mid.costTotal || 0, 0, JSON.stringify(mid));
+  const bs = ledger.balanceSheet(b, { to: '2026-12-04' });
+  assert.match(JSON.stringify(bs), /"1320"/);
+  // A month boundary: sent on 30 Dec, shipped on 2 Jan: the cost is January's, with its sale.
+  const nyo = order({ id: 'o4', number: 'POD-1004', createdAt: at('2026-12-29'), items: [{ id: 'i6', price: 400 }], shipment: { shippedAt: at('2027-01-02') } });
+  const b2 = ledger.build(shop({ orders: [nyo], printHouses: [HOUSE], jobCharges: [{ id: 'j7', partyId: 'h-h1', itemId: 'i6', amount: 120, priced: true, date: '2026-12-30' }] }));
+  const printing = (from, to) => { const x = ledger.accountLedger(b2, '5200', { from, to }); return Math.round((x.closing - x.opening) * 100) / 100; };
+  assert.strictEqual(printing('2026-12-01', '2026-12-31'), 0, 'nothing in December');
+  assert.strictEqual(printing('2027-01-01', '2027-01-31'), 120, 'January, with its sale');
+  assert.ok(ledger.trialBalance(b2, {}).balanced !== false);
 });
 
 test('§4 stock: use Dr 5100 (a gift extra 5500), waste and a count shortage Dr 5400 / Cr 1300 at FIFO cost; a count surplus Dr 1300 / Cr 5400', () => {
@@ -466,4 +491,15 @@ test('the Excel opens: a real .xlsx whose sheets read back, totals equal to the 
   const enFiles = new Map([...readZip(en)].map(([n, d]) => [n, d.toString('utf8')]));
   assert.ok(enFiles.get('xl/workbook.xml').includes('name="Trial balance"'));
   assert.ok(!/rightToLeft/.test(enFiles.get('xl/worksheets/sheet1.xml')));
+});
+
+test('#184 materials used for an order\'s item follow its sale too: through 1320 until the order ships', () => {
+  const o = order({ items: [{ id: 'i1', price: 300 }], shipment: { shippedAt: at('2026-12-07') } });
+  const db = shop({ orders: [o], materials: mats });
+  stock.addLot(db, { materialId: 'm1', qty: 10, unitCost: 18, date: '2026-12-02', source: 'bill', billId: 'bx', at: at('2026-12-02'), id: 'lot1' });
+  stock.consume(db, { materialId: 'm1', qty: 2, kind: 'use', date: '2026-12-03', at: at('2026-12-03'), id: 'u1', itemId: 'i1', orderNo: 'POD-1001' });
+  const b = ledger.build(db);
+  assert.deepStrictEqual(linesOf(b, 'sm-u1'), ['1320:36/0', '1300:0/36']);
+  assert.deepStrictEqual(linesOf(b, 'sm-u1-done'), ['5100:36/0', '1320:0/36']);
+  assert.strictEqual(b.entries.find((e) => e.id === 'sm-u1-done').date, '2026-12-07');
 });

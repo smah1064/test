@@ -496,3 +496,17 @@ marked "Replaced by D-m". Nothing here is ever erased.
   voided (its receipt number goes with it; the activity log and `refundsRemoved` keep it); Finance's new money
   records accept any date in an open month (the older money routes limit a team member to the last 45 days); an
   archived expense category is still accepted by `cleanExpense`; the payslip PDF's unit line uses today's rate.
+
+### D-57. A job's cost follows its sale (work in progress, #184)
+- **Date / who:** 2 Dec 2026, Management's decision on #184 ("Yes 1"), built by the main chat.
+- **Question:** the books counted a sale on the day its order ships, but a printer's / workshop's charge on the day the
+  job is sent. Between the two, and across a month's end, the books showed a loss «الأرباح والطلبات» didn't (the
+  tester's example: −6,711 against +35,326 for the same four orders), and the partners' monthly shares moved with it.
+- **Choice:** a new asset account **1320 «شغل تحت التنفيذ» / Work in progress**. A job charge for an order's item posts
+  Dr 1320 / Cr 2150 the house on its day; on the day the order ships (or is cancelled) Dr 5200 (5500 a gift copy) /
+  Cr 1320 (`job-<id>-done`; a cancelled order's flagged «طلب ملغي»). Already shipped or cancelled when the charge is
+  typed: straight to 5200 that day, as before. Materials used for an order's item (stock 'use' with its item) do the
+  same through 1320 to 5100. 1320 before the start date is carried in the opening by itself, like the stock (1300).
+- **Reason:** the cost follows its sale (the usual way), so the books agree with «الأرباح والطلبات» on any day and the
+  partners' shares follow the real result.
+- **Test:** `test/acct-ledger.test.js` (§4 + #184, and the materials case).
