@@ -375,7 +375,7 @@ window.AdminMarketing = (() => {
     const d = new Date(iso);
     if (!Number.isFinite(d.getTime())) return '—';
     const loc = ar() ? 'ar-EG' : 'en-GB';
-    return `${d.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })}${ar() ? '، ' : ', '}${d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })}`;
+    return `${d.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })}${ar() ? '، ' : ', '}${d.toLocaleTimeString(loc, { hourCycle: 'h12', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })}`;
   };
   const govLabel = (g) => (g && g.name ? P().tr(g.name) : t('mkt.u.govNone'));
   /** How many an offer would go to now, with the chips chosen. */

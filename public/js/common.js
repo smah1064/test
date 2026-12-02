@@ -336,7 +336,7 @@
     // wrote it as numbers ("٢٦/١١/٢٠٢٦"). QA 26 Nov.
     // In Cairo time, the shop's clock, as the day filters and the Activity log are (a device set to another time zone
     // showed an order of 29 Nov 00:01 as 28 Nov: QA #33).
-    return new Date(iso).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
+    return new Date(iso).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   }
   /*
    * CAPTCHA (Cloudflare Turnstile) for a form: captcha(boxElement) gives { prepare, token, reset }.

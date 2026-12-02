@@ -1078,7 +1078,7 @@
     return { houseId: (away && away.houseId) || (redo && findHouse(redo.houseId) ? redo.houseId : houseId), channel: house ? house.prefer : 'email', formats: new Set(ticks), note: '', msg: '', busy: false, due: (away && away.due) || '', needsSample: away ? Boolean(away.needsSample) : Boolean(item.sample) };
   }
   // (Cairo time, as everywhere else in the dashboard: a laptop set to another zone showed other times. QA #64.)
-  const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
+  const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
   function sendHistory(item) {
     const list = (item.sends || []).slice(-3).reverse();
     if (!list.length) return '';

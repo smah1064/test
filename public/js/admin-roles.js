@@ -291,7 +291,7 @@ window.AdminRoles = (() => {
     const d = new Date(iso);
     if (!iso || Number.isNaN(d.getTime())) return '';
     try {
-      return d.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      return d.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
     } catch (e) {
       return d.toISOString();
     }

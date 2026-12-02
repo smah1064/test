@@ -183,7 +183,7 @@
       /** When the order was placed, for the line under its number: "25 November 2026 at 10:18" / "٢٥ نوفمبر ٢٠٢٦ في ١٠:١٨ ص"
        *  (no comma inside, where the Arabic line's own commas part what it says). */
       // (Cairo time, as the tracking steps: a customer abroad saw two times for one order. QA #64.)
-      const placedOn = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo' });
+      const placedOn = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo' });
       /** 'YYYY-MM-DD' as a calendar day (no time-zone shift). */
       function day(ymd) {
         const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd || '');
@@ -910,7 +910,7 @@
       const pageLink = (o) => `${location.origin}${POD.orderPath('order', o.id, key)}`;
       /** The team's view: what it is, until when it works, and (owners) the customer's own link to pass on. */
       function teamBanner(o) {
-        const until = o.team && o.team.expiresAt ? new Date(o.team.expiresAt).toLocaleTimeString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }) : '';
+        const until = o.team && o.team.expiresAt ? new Date(o.team.expiresAt).toLocaleTimeString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }) : '';
         return `
           <div class="notice team-view" role="status" style="margin:16px 0">
             <p style="margin:0"><strong>${esc(t('team.banner'))}</strong>${o.team && !o.team.amounts ? ` ${esc(t('team.noAmounts'))}` : ''}${until ? ` ${esc(t('team.until', { time: until }))}` : ''}</p>

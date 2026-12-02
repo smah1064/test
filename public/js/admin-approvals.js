@@ -57,7 +57,7 @@ window.AdminApprovals = (() => {
     try {
       const year = (x) => x.toLocaleDateString('en-GB', { ...zone, year: 'numeric' });
       const day = d.toLocaleDateString(loc, { ...zone, day: 'numeric', month: 'long', ...(year(d) === year(new Date()) ? {} : { year: 'numeric' }) });
-      return `${day}${POD.sep()}${d.toLocaleTimeString(loc, { ...zone, hour: 'numeric', minute: '2-digit' })}`;
+      return `${day}${POD.sep()}${d.toLocaleTimeString(loc, { ...zone, hourCycle: 'h12', hour: 'numeric', minute: '2-digit' })}`;
     } catch (e) {
       return AdminRoles.cairoTime(at);
     }

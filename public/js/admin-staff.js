@@ -72,7 +72,7 @@ window.AdminStaff = (() => {
     try {
       const thisYear = AdminRoles.cairoDay(d).slice(0, 4) === AdminRoles.cairoDay().slice(0, 4);
       const day = d.toLocaleDateString(loc, { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', ...(thisYear ? {} : { year: 'numeric' }) });
-      return `${day}${comma()}${d.toLocaleTimeString(loc, { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' })}`;
+      return `${day}${comma()}${d.toLocaleTimeString(loc, { timeZone: 'Africa/Cairo', hourCycle: 'h12', hour: 'numeric', minute: '2-digit' })}`;
     } catch (e) {
       return AdminRoles.cairoTime(iso8601);
     }

@@ -663,7 +663,7 @@ window.AdminFinance = (() => {
   function whenText(m) {
     if (m.at && window.AdminRoles && AdminRoles.cairoDay(m.at) === m.date) {
       try {
-        return new Date(m.at).toLocaleString(P().lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
+        return new Date(m.at).toLocaleString(P().lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
       } catch (e) { /* the day below */ }
     }
     return dayText(m.date);

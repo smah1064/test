@@ -26,7 +26,7 @@
   /** A date and time in Cairo, in the page's language (a cancelled order's mark: QA #45). */
   const dayTime = (iso) => {
     const d = iso ? new Date(iso) : null;
-    return d && !isNaN(d) ? d.toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo' }) : '';
+    return d && !isNaN(d) ? d.toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo' }) : '';
   };
   /** Latin identifiers (order numbers, links, phone numbers) keep their direction inside Arabic text. */
   const ltr = (s) => `<bdi dir="ltr">${esc(s)}</bdi>`;

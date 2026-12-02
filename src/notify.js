@@ -354,7 +354,7 @@ const receivedSum = (p) => Math.round(((p && Array.isArray(p.received) ? p.recei
 const cairoTime = (iso, lang) => {
   const d = new Date(iso);
   if (!iso || Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
+  return d.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
 };
 /** A day in Cairo ("الأحد، ٦ ديسمبر ٢٠٢٦", "Sunday 6 December 2026"). */
 const cairoDay = (iso, lang) => {

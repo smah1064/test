@@ -218,7 +218,7 @@ window.AdminHouseJobs = (() => {
   function timeText(iso, lang = 'ar') {
     const d = new Date(iso);
     if (!iso || Number.isNaN(d.getTime())) return '';
-    try { return d.toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }
+    try { return d.toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }
   }
   /** A moment in Cairo time with its day: «الأحد ٢٢ نوفمبر ١١:٤٠ ص» / "Sunday 22 November 11:40". */
   const whenText = (iso, lang = 'ar') => [dayText(cairoDay(iso), lang), timeText(iso, lang)].filter(Boolean).join(' ');
