@@ -1757,6 +1757,15 @@ html[dir="ltr"] .hm-tile-link span { display: inline-block; transform: scaleX(-1
   .stage-bar:not(:has(.side-tabs.pages)) #preview-open .btn-label { display: inline !important; font-weight: 700; }
   /* While a settings sheet is open the floating buttons step aside (the sheet has its own close). */
   body.sheet-props .stage-bar:not(:has(.side-tabs.pages)), body.sheet-product .stage-bar:not(:has(.side-tabs.pages)), body.sheet-check .stage-bar:not(:has(.side-tabs.pages)) { display: none; }
+  /* Booklets (QA #172): with a settings sheet open, the review / undo / zoom rows step aside the same way and only the
+     page strip stays, so the page keeps room to read what is typed (it was drawn 90 × 107 px on a 360 × 780 phone). */
+  body.sheet-props .stage-bar:has(.side-tabs.pages) > :not(.side-tabs.pages),
+  body.sheet-product .stage-bar:has(.side-tabs.pages) > :not(.side-tabs.pages),
+  body.sheet-check .stage-bar:has(.side-tabs.pages) > :not(.side-tabs.pages) { display: none !important; }
+  /* On short phones the page strip folds away too while the sheet is open (it is back as soon as the sheet closes). */
+  @media (max-height: 820px) {
+    body.sheet-props .stage-bar:has(.side-tabs.pages), body.sheet-product .stage-bar:has(.side-tabs.pages), body.sheet-check .stage-bar:has(.side-tabs.pages) { display: none; }
+  }
   /* Hidden while something is dragged, so nothing floats over the hand. */
   body.dragging .stage-bar:not(:has(.side-tabs.pages)) > * { opacity: 0; pointer-events: none; transition: opacity .12s; }
   .stage-hint { bottom: 64px; }
