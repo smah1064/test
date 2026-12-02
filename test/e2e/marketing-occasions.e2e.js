@@ -1,6 +1,6 @@
 'use strict';
 
-// «التسويق» stage 5 in the browser (Management's approved picture m6): «المواسم» with the five occasions (days left,
+// «التسويق» stage 5 in the browser (Management's approved picture m6): «المواسم» with the ten occasions (#183: the picture's five and Egypt's biggest printing seasons; days left,
 // the date, when to start the ads, products, ready designs), Management changing one and adding one, «اعمل رابط حملة»
 // opening the link maker ready for the occasion and «اعمل رسالة عروض» a new offer with its first words; the «التسويق»
 // role without the edit buttons; Arabic and English, a computer and a phone, nothing sideways, no page error.
@@ -53,11 +53,18 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
   return { ctx, page };
 }
 
-test('«المواسم» for Management (Arabic, a computer): the five occasions as in the picture; change one, add one', { timeout: 120000 }, async () => {
+test('«المواسم» for Management (Arabic, a computer): the ten occasions in date order; change one, add one, remove a new one', { timeout: 120000 }, async () => {
   const { ctx, page } = await open();
   const today = cairoDay(Date.now());
   const ids = await page.$$eval('[data-mk-occ]', (c) => c.map((x) => x.dataset.mkOcc));
-  assert.strictEqual(ids.length, 5);
+  // (#183: the picture's five and Egypt's biggest printing seasons, ten in date order.)
+  assert.strictEqual(ids.length, 10);
+  const dates = await page.evaluate(() => [...document.querySelectorAll('[data-mk-occ]')].map((c) => c.dataset.mkOcc));
+  const expected = O.DEFAULTS.map((o) => [o.id, O.nextOf(o, today)]).sort((a, b) => (a[1].passed === b[1].passed ? a[1].date.localeCompare(b[1].date) : a[1].passed ? 1 : -1)).map(([id]) => id);
+  assert.deepStrictEqual(dates, expected);
+  assert.match(await page.innerText('[data-mk-occ="eid-al-fitr"]'), /^عيد الفطر\s+بعد ~[٠-٩]+ يوم[\s\S]*حوالي ١٠ مارس ٢٠٢٧ \(حسب الرؤية\)[\s\S]*مج سيراميك، تيشيرت كلاسيك، كارت تهنئة، ظروف عيدية/);
+  assert.match(await page.innerText('[data-mk-occ="back-to-school"]'), /^الرجوع للمدارس\s+بعد ~[٠-٩]+ يوم[\s\S]*حوالي ١٥ سبتمبر ٢٠٢٧(?! \()[\s\S]*ستيكرات أسماء للمدرسة/);
+  assert.match(await page.innerText('[data-mk-occ="sham-el-nessim"]'), /^شم النسيم\s+بعد [٠-٩]+ يوم[\s\S]*?٣ مايو ٢٠٢٧/);
   const val = O.nextOf(O.DEFAULTS.find((o) => o.id === 'valentine'), today);
   const card = await page.innerText('[data-mk-occ="valentine"]');
   assert.match(card, new RegExp(`^عيد الحب\\s+بعد ${ar(val.days)} (يوم|أيام)`));
@@ -88,9 +95,16 @@ test('«المواسم» for Management (Arabic, a computer): the five occasions
   await page.selectOption('[data-mk-occpick]', 'lunchbag');
   if (SHOTS) await shot(page, 'ar-1366-occasion-new');
   await page.click('[data-mk-occform] button[type=submit]');
-  await page.waitForFunction(() => document.querySelectorAll('[data-mk-occ]').length === 6);
+  await page.waitForFunction(() => document.querySelectorAll('[data-mk-occ]').length === 11);
   assert.match(await page.innerText('#tab-marketing .mk-occ'), /العودة للمدارس[\s\S]*ستيكرات أسماء للمدرسة، شنطة لانش بوكس/);
-  assert.strictEqual(srv.store.db.mkOccasions.length, 6);
+  assert.strictEqual(srv.store.db.mkOccasions.length, 11);
+  // One of the new ones is edited and removed like the others.
+  await page.click('[data-mk-occedit="graduation"]');
+  await page.waitForSelector('[data-mk-occform="graduation"]');
+  assert.deepStrictEqual(await page.$$eval('[data-mk-occform] [data-mk-of="moon"], [data-mk-occform] [data-mk-of="approx"], [data-mk-occform] [data-mk-of="yearly"]', (b) => b.map((x) => [x.dataset.mkOf, x.checked])), [['moon', false], ['approx', true], ['yearly', true]]);
+  await page.click('[data-mk-occdel="graduation"]');
+  await page.waitForFunction(() => !document.querySelector('[data-mk-occ="graduation"]') && document.querySelectorAll('[data-mk-occ]').length === 10);
+  assert.ok(srv.store.db.mkOccasionsGone.includes('graduation'));
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
