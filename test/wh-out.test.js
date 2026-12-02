@@ -227,3 +227,54 @@ test('the Operations cover may issue; catalogue may not see receipts; a cancelle
   assert.strictEqual((await call('/api/admin/warehouse/receipts', 'GET', undefined, cat.token)).status, 403);
   assert.strictEqual((await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: [] }, fin)).status, 403, 'Finance doesn\'t hand out stock');
 });
+
+test('W-67 several orders on one issue note: checked first, the error names the order; who took them; the takers; the workshop brings the blank', async () => {
+  // (Zero stock never stops an issue: the shelf may go below zero.)
+  const a = await mugOrder();
+  const b = await mugOrder();
+  const [ia, ib] = [a.items[0].id, b.items[0].id];
+  const notesBefore = db().stockNotes.length;
+  const movesBefore = db().stockMoves.length;
+  // One already issued: nothing at all changes, and the error says which order.
+  let r = await call('/api/admin/warehouse/issue', 'POST', { itemId: ia }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  const afterOne = [db().stockNotes.length, db().stockMoves.length];
+  r = await call('/api/admin/warehouse/issue', 'POST', { itemIds: [ib, ia] }, keeper);
+  assert.strictEqual(r.status, 409);
+  assert.strictEqual(r.json.code, 'whIssuedOrder');
+  assert.ok(r.json.error.includes(a.number), r.json.error);
+  assert.deepStrictEqual([db().stockNotes.length, db().stockMoves.length], afterOne, 'checked before anything changed');
+  assert.ok(afterOne[0] === notesBefore + 1 && afterOne[1] > movesBefore);
+  r = await call('/api/admin/warehouse/issue', 'POST', { itemIds: [ib, 'nope'] }, keeper);
+  assert.strictEqual(r.json.code, 'whItemGoneOrder');
+  r = await call('/api/admin/warehouse/issue', 'POST', { itemIds: [] }, keeper);
+  assert.strictEqual(r.json.code, 'whIssueMany');
+  // The takers: the production people (Operations); someone else is refused.
+  const out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
+  assert.deepStrictEqual(out.takers.map((x) => x.name), ['OMAR']);
+  assert.ok(Array.isArray(out.house));
+  r = await call('/api/admin/warehouse/issue', 'POST', { itemIds: [ib], takenBy: 'someone' }, keeper);
+  assert.strictEqual(r.json.code, 'whTaker');
+  // Two orders on one note, taken by Omar to the printing room.
+  const c = await mugOrder();
+  r = await call('/api/admin/warehouse/issue', 'POST', { itemIds: [ib, c.items[0].id], takenBy: opsId, to: 'printing' }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  const n = r.json.note;
+  assert.deepStrictEqual(n.items.map((x) => x.orderNo), [b.number, c.number]);
+  assert.strictEqual(n.itemId, undefined);
+  assert.deepStrictEqual([n.takenBy, n.to, n.lines.length], ['OMAR', 'printing', 2]);
+  assert.deepStrictEqual(n.lines.map((l) => l.orderNo), [b.number, c.number]);
+  const moves = db().stockMoves.filter((x) => x.noteId === n.id);
+  assert.deepStrictEqual(moves.map((x) => x.itemId).sort(), [ib, c.items[0].id].sort(), 'each order\'s own move, one note');
+  // The workshop brings the mug: nothing to issue for it, listed under «house».
+  assert.strictEqual((await call(`/api/admin/warehouse/items/${mat}/modes`, 'PUT', { variants: [{ id: vid, mode: 'house' }] })).status, 200);
+  const d = await mugOrder();
+  const o2 = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
+  assert.ok(!o2.toIssue.some((x) => x.itemId === d.items[0].id));
+  const h = o2.house.find((x) => x.itemId === d.items[0].id);
+  assert.ok(h, 'the workshop brings it');
+  assert.deepStrictEqual(h.lines, [{ materialId: mat, variantId: vid, qty: 1 }]);
+  assert.strictEqual(h.orderNo, d.number);
+  assert.ok(h.productName && h.productName.en !== undefined);
+  assert.strictEqual((await call(`/api/admin/warehouse/items/${mat}/modes`, 'PUT', { variants: [] })).status, 200);
+});

@@ -377,7 +377,9 @@ window.AdminWarehouse = (() => {
   /** What a note is about, in a few words. */
   function noteSaid(n) {
     const lines = linesSaid(n.lines, 2);
-    const ord = n.orderNo ? `${n.orderNo} · ` : '';
+    // (One issue note can carry several orders, W-67: the first two, then how many more.)
+    const nos = Array.isArray(n.items) && n.items.length ? n.items.map((x) => x.orderNo).filter(Boolean) : n.orderNo ? [n.orderNo] : [];
+    const ord = nos.length ? `${nos.slice(0, 2).join(ar() ? '، ' : ', ')}${nos.length > 2 ? ` ${t('wh.andMore', { n: num(nos.length - 2) })}` : ''} · ` : '';
     if (n.type === 'receipt') return `${partyName(n.partyId) || ''}${n.partyId ? ' · ' : ''}${lines}`;
     if (n.type === 'bulk') return `${lines} ← ${t(`wh.to.${n.to || 'printing'}`)}`;
     if (n.type === 'handover' || n.type === 'back') return `${placeName(n.partyId) || partyName(n.partyId) || ''} · ${ord}${lines}`;

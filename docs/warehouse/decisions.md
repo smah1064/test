@@ -553,6 +553,19 @@ refinements and the rules the plan left to the build, each with its reason. None
   worked out once, and the sheet stops at 500.
 - **Test:** `test/wh-fixes.test.js` «finding 7…», «finding 9…»; `test/wh-control-routes.test.js`.
 
+### W-67. One issue note for several orders; who took the pieces; the workshop's blanks on the card
+- **Date / who:** 3 Dec 2026, the Warehouse chat, building picture wh-4 (approved by Management on 3 Dec 2026).
+- **Choice:** the picture's issue note OUT-0188 carries three orders, so `POST /api/admin/warehouse/issue` takes
+  `{ itemIds: [..] }` (1 to 50) as well as `{ itemId }`: one note, `items: [{ itemId, orderNo }]`, each line with its
+  order, each order's own moves under the one note. Every item is checked before anything changes (store.mutate keeps
+  no copy to undo); with several, the error names the order («طلب POD-…: …»). «استلم» is kept: `takenBy` (one of the
+  production people, Operations, listed as `takers` by `GET /out`) and `to` (the printing room or the packing table).
+  «اتصرف بدون إذن» says who marked the piece done (`by`; kept as `usedBy` on the confirming note). The paid items whose
+  blank the workshop brings (mode «الورشة بتوفّره») are listed by `GET /out` as `house`, so the card says «مفيش صرف»
+  for the storekeeper too. Pack sizes («ربطة ٥٠ كرتونة») are not kept on stock items: a bulk issue is typed in the
+  item's unit.
+- **Test:** `test/wh-out.test.js` «W-67…».
+
 ## Open questions
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?

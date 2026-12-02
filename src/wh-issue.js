@@ -93,15 +93,58 @@ function waitingItems(db, res) {
  * note in the person's name. Returns { note, moves } or { error } ('whIssued': already taken; 'whNothingToIssue';
  * 'whHandedOver': all it takes is with a workshop, or came back made).
  */
-function issueItem(db, { order, item, args, date, at, by = null, newId }) {
-  if (taken(db, item.id)) return { error: 'whIssued' };
-  // (Stage 3: what a workshop holds for it, or gave back made, is not issued again: 'whHandedOver', W-44.)
-  const plan = whHouse.planLeft(db, item, args);
-  if (!plan.length) return { error: stock.planForItem(db, item, args).length ? 'whHandedOver' : 'whNothingToIssue' };
+function issueItem(db, { order, item, args, date, at, by = null, newId, to = '', takenBy = null }) {
+  return issueItems(db, { entries: [{ order, item, args }], date, at, by, newId, to, takenBy });
+}
+/**
+ * Several items on one note «إذن صرف» (the picture's OUT note for three orders; W-67): every item checked before
+ * anything changes (store.mutate keeps no copy to undo), then each takes its share, all under one note. Returns
+ * { note, moves } or { error, itemId, orderNo } for the first item that can't be issued. `to`: the printing room or
+ * the packing table; `takenBy`: who took the pieces (their name, as `by`).
+ */
+function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy = null }) {
+  const plans = [];
+  for (const { order, item, args } of entries) {
+    const fail = (error) => ({ error, itemId: item.id, orderNo: order.number });
+    if (taken(db, item.id)) return fail('whIssued');
+    // (Stage 3: what a workshop holds for it, or gave back made, is not issued again: 'whHandedOver', W-44.)
+    const plan = whHouse.planLeft(db, item, args);
+    if (!plan.length) return fail(stock.planForItem(db, item, args).length ? 'whHandedOver' : 'whNothingToIssue');
+    plans.push(plan);
+  }
   const noteId = newId();
-  const moves = stock.useForItem(db, item, { ...args, date, at, newId, orderNo: order.number, by, noteId, plan });
-  const note = wh.addNote(db, { id: noteId, type: 'issue', itemId: item.id, orderNo: order.number, lines: moves.map((mv) => ({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty, ...(mv.owed > 0 ? { owed: mv.owed } : {}) })), moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}) });
+  const moves = [];
+  const lines = [];
+  entries.forEach(({ order, item, args }, i) => {
+    const mine = stock.useForItem(db, item, { ...args, date, at, newId, orderNo: order.number, by, noteId, plan: plans[i] });
+    moves.push(...mine);
+    for (const mv of mine) lines.push({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty, ...(mv.owed > 0 ? { owed: mv.owed } : {}), ...(entries.length > 1 ? { itemId: item.id, orderNo: order.number } : {}) });
+  });
+  const one = entries.length === 1 ? { itemId: entries[0].item.id, orderNo: entries[0].order.number } : { items: entries.map((x) => ({ itemId: x.item.id, orderNo: x.order.number })) };
+  const note = wh.addNote(db, { id: noteId, type: 'issue', ...one, lines, moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}), ...(BULK_TO.includes(to) ? { to } : {}), ...(takenBy ? { takenBy } : {}) });
   return { note, moves };
+}
+/**
+ * The paid items whose blank the workshop brings (a line in mode 'house', Management's decision 5): nothing to issue
+ * for those lines, said on the production card (picture wh-4). `open`: [{ order, item, args }] as for reservations.
+ * [{ itemId, orderNo, status, at, lines: [{ materialId, variantId, qty }] }], oldest order first.
+ */
+function houseBrings(db, open) {
+  const out = [];
+  for (const x of [...open].sort((a, b) => String(a.order.createdAt).localeCompare(String(b.order.createdAt)))) {
+    if (taken(db, x.item.id)) continue;
+    const recipe = (db.recipes || {})[x.item.productId] || [];
+    const lines = [];
+    for (const r of recipe) {
+      if (r.per === 'side') continue;
+      const m = stock.materialOf(db, r.materialId);
+      if (!m) continue;
+      const qty = r.qty * Math.max(1, x.args.pieces || 1);
+      for (const l of stock.itemLines(m, x.item, qty)) if (stock.modeOfVariant(m, l.variantId) === 'house') lines.push({ materialId: r.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: round3(l.qty) });
+    }
+    if (lines.length) out.push({ itemId: x.item.id, orderNo: x.order.number, status: x.item.status, at: x.order.createdAt, lines });
+  }
+  return out;
 }
 /** When the warehouse started running each stock item (its first count): Map(materialId → at). */
 function openedAt(db) {
@@ -121,7 +164,8 @@ function usedWithoutNote(db) {
   const out = new Map();
   for (const mv of db.stockMoves || []) {
     if (mv.kind !== 'use' || mv.undone || !mv.itemId || mv.noteId || !since.has(mv.materialId) || String(mv.createdAt) < since.get(mv.materialId)) continue;
-    if (!out.has(mv.itemId)) out.set(mv.itemId, { itemId: mv.itemId, orderNo: mv.orderNo || '', at: mv.createdAt, ...(mv.note === 'gift' ? { gift: true } : {}), lines: [] });
+    // (`by`: who marked it done, when known: «علّمها …» in picture wh-4.)
+    if (!out.has(mv.itemId)) out.set(mv.itemId, { itemId: mv.itemId, orderNo: mv.orderNo || '', at: mv.createdAt, ...(mv.by ? { by: mv.by } : {}), ...(mv.note === 'gift' ? { gift: true } : {}), lines: [] });
     out.get(mv.itemId).lines.push({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty, moveId: mv.id });
   }
   return [...out.values()].sort((a, b) => String(a.at).localeCompare(String(b.at)));
@@ -133,7 +177,7 @@ function confirmUsed(db, itemId, { date, at, by = null, newId }) {
   const noteId = newId();
   const ids = new Set(row.lines.map((l) => l.moveId));
   for (const mv of db.stockMoves) if (ids.has(mv.id)) mv.noteId = noteId;
-  return wh.addNote(db, { id: noteId, type: 'issue', afterUse: true, itemId, orderNo: row.orderNo, lines: row.lines.map(({ moveId, ...l }) => l), moveIds: [...ids], usedAt: row.at, date, at, status: 'done', ...(by ? { by } : {}) });
+  return wh.addNote(db, { id: noteId, type: 'issue', afterUse: true, itemId, orderNo: row.orderNo, lines: row.lines.map(({ moveId, ...l }) => l), moveIds: [...ids], usedAt: row.at, ...(row.by ? { usedBy: row.by } : {}), date, at, status: 'done', ...(by ? { by } : {}) });
 }
 
 // ---------- Bulk issue (BLK) ----------
@@ -212,4 +256,4 @@ function toBuy(db, rows, res) {
   return out;
 }
 
-module.exports = { BULK_TO, BULK_ACCOUNT, taken, reservations, waitingItems, issueItem, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };
+module.exports = { BULK_TO, BULK_ACCOUNT, taken, reservations, waitingItems, issueItem, issueItems, houseBrings, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };

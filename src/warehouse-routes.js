@@ -83,6 +83,8 @@ const WORDS = {
   whGapDecided: { en: 'That gap was already decided.', ar: 'الفرق ده اتقرر قبل كده.' },
   whGapLines: { en: 'Decide every spoiled or missing piece: the workshop pays, or our waste.', ar: 'قرر كل قطعة بايظة أو ناقصة: الورشة تتحمّل، ولا هالك علينا.' },
   whHandedOver: { en: 'What it takes is already with a workshop (a hand-over slip), or came back made.', ar: 'خاماتها متسلّمة لورشة (إيصال تسليم)، أو رجعت متعملة.' },
+  whIssueMany: { en: 'Choose the pieces to issue (50 at most on one note).', ar: 'اختار القطع اللي هتتصرف (٥٠ بالكتير في إذن واحد).' },
+  whTaker: { en: 'Choose who takes the pieces from the production people.', ar: 'اختار مين هيستلم القطع من ناس الإنتاج.' },
   whJob: { en: 'That job isn\'t one of this item\'s work plan.', ar: 'الشغلانة دي مش من خطة الشغل بتاعة القطعة دي.' },
   whPhotoNote: { en: 'Photos go with a return from a workshop or a waste note.', ar: 'الصور بتتحط على استلام من ورشة أو إذن هالك.' },
   whTooManyPhotos: { en: 'Six photos at most on one note.', ar: 'ست صور بالكتير على الإذن الواحد.' },
@@ -113,6 +115,8 @@ const WORDS = {
   whNoteGone: { en: 'That warehouse note isn\'t there.', ar: 'الإذن ده مش موجود.' },
   whLabelsEmpty: { en: 'Choose the stock items to print labels for.', ar: 'اختار الأصناف اللي هتطبع لها ملصقات.' },
 };
+// (Several orders on one issue note: the error names the order, W-67.)
+for (const k of ['whItemGone', 'whOrderCancelled', 'whNotPaid', 'whIssued', 'whNothingToIssue', 'whHandedOver']) WORDS[`${k}Order`] = { en: `Order {no}: ${WORDS[k].en}`, ar: `طلب {no}: ${WORDS[k].ar}` };
 Object.assign(require('./i18n').MESSAGES, WORDS);
 
 /** Quantities and money in the answers (taken out for a person without the tick). */
@@ -175,7 +179,7 @@ function mount(app, deps) {
   };
   const NOTE_MORE = ['itemId', 'orderNo', 'to', 'afterUse', 'usedAt', 'partyId', 'billId', 'note',
     'houseId', 'jobId', 'due', 'handoverId', 'handoverNo', 'gap', 'decision', 'photos', 'cancelled',
-    'kind', 'month', 'week', 'reason', 'decided', 'ready'];
+    'kind', 'month', 'week', 'reason', 'decided', 'ready', 'items', 'takenBy', 'usedBy'];
   const noteRow = (n) => ({ id: n.id, no: n.no, type: n.type, ...(n.opening ? { opening: true } : {}), date: n.date, at: n.at, by: n.by || null, status: n.status, lines: n.lines || [], ...(n.approvedBy ? { approvedBy: n.approvedBy } : {}),
     ...Object.fromEntries(NOTE_MORE.filter((k) => n[k] !== undefined && n[k] !== null && n[k] !== '').map((k) => [k, n[k]])) });
 
@@ -422,10 +426,16 @@ function mount(app, deps) {
       // (Paid items not issued yet, oldest order first; «مستني الخامة» when their share isn't on the shelf.)
       toIssue: held.items.map((x) => ({ itemId: x.item.id, orderNo: x.order.number, orderedAt: x.order.createdAt, status: x.item.status, productName: itemName(x.order, x.item), lines: x.lines.map((l) => ({ materialId: l.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty })), ...(waiting.has(x.item.id) ? { waiting: waiting.get(x.item.id) } : {}) })),
       usedWithoutNote: whOut.usedWithoutNote(db),
+      // (The workshop brings their blank: nothing to issue for those lines, said on the card; W-67.)
+      house: whOut.houseBrings(db, openItems()).map((x) => { const f = store.findItem(x.itemId); return { ...x, productName: f ? itemName(f.order, f.item) : { en: '', ar: '' } }; }),
+      // (Who may take the pieces «استلم»: the production people; W-67.)
+      takers: takers(db).map((u) => ({ id: u.id, name: u.name || u.username })),
       notes: (db.stockNotes || []).filter((n) => n.type === 'issue' || n.type === 'bulk').slice(-200).reverse().map(noteRow),
       bulkTo: whOut.BULK_TO,
     }));
   });
+  /** Who may take issued pieces: the active staff who work in production (Operations). */
+  const takers = (db) => (db.staff || []).filter((u) => u.active !== false && roles.rolesOf(u).includes('operations'));
   const openItemFor = (itemId) => {
     const f = store.findItem(String(itemId || ''));
     if (!f) throw new HttpError(404, 'whItemGone');
@@ -433,18 +443,38 @@ function mount(app, deps) {
     if (waitsForPayment(f.order)) throw new HttpError(409, 'whNotPaid');
     return f;
   };
-  // Issue to production «إذن صرف»: { itemId } (from the production card or the warehouse's list).
-  app.post('/api/admin/warehouse/issue', guard, express.json({ limit: '1kb' }), (req, res) => {
+  // Issue to production «إذن صرف»: { itemId } (from the production card) or { itemIds: [..] } (several orders on one
+  // note, the warehouse's list; W-67), with { to: 'printing'|'packing', takenBy: staff id } when said.
+  app.post('/api/admin/warehouse/issue', guard, express.json({ limit: '4kb' }), (req, res) => {
     const at = new Date().toISOString();
     const date = day(at);
     lockCheck(date);
-    const f = openItemFor((req.body || {}).itemId);
+    const b = req.body || {};
+    const ids = Array.isArray(b.itemIds) ? [...new Set(b.itemIds.map((x) => String(x || '')))].filter(Boolean) : [String(b.itemId || '')];
+    if (!ids.length || ids.length > 50) throw new HttpError(400, 'whIssueMany');
+    const many = ids.length > 1;
+    // (Each item checked first; with several, the error names the order.)
+    const found = ids.map((id) => {
+      try { return openItemFor(id); } catch (e) {
+        if (!many || !(e instanceof HttpError)) throw e;
+        const f = store.findItem(id);
+        throw new HttpError(e.status, `${e.key}Order`, { no: f ? f.order.number : id });
+      }
+    });
+    let takenBy = null;
+    if (b.takenBy) {
+      const u = takers(store.db).find((x) => x.id === String(b.takenBy));
+      if (!u) throw new HttpError(400, 'whTaker');
+      takenBy = u.name || u.username;
+    }
+    const to = whOut.BULK_TO.includes(b.to) ? b.to : '';
     const r = store.mutate((db) => {
-      const x = whOut.issueItem(db, { order: f.order, item: f.item, args: useArgsOf(f.order, f.item), date, at, by: whoName(req), newId: () => crypto.randomUUID() });
-      if (x.error) throw new HttpError(409, x.error);
+      const x = whOut.issueItems(db, { entries: found.map((f) => ({ order: f.order, item: f.item, args: useArgsOf(f.order, f.item) })), date, at, by: whoName(req), newId: () => crypto.randomUUID(), to, takenBy });
+      if (x.error) throw many ? new HttpError(409, `${x.error}Order`, { no: x.orderNo }) : new HttpError(409, x.error);
       return x;
     });
-    res.locals.summary = L(`Issued ${r.note.no} for order ${f.order.number}: ${linesSaid(r.note.lines, 'en')}`, `إذن صرف ${r.note.no} لطلب ${f.order.number}: ${linesSaid(r.note.lines, 'ar')}`);
+    const orders = [...new Set(found.map((f) => f.order.number))].join(', ');
+    res.locals.summary = L(`Issued ${r.note.no} for order${found.length > 1 ? 's' : ''} ${orders}: ${linesSaid(r.note.lines, 'en')}`, `إذن صرف ${r.note.no} ${found.length > 1 ? 'لطلبات' : 'لطلب'} ${orders.replace(/, /g, '، ')}: ${linesSaid(r.note.lines, 'ar')}`);
     res.status(201).json(view(req, { note: noteRow(r.note) }));
   });
   // «اتصرف بدون إذن» confirmed by the storekeeper: { itemId }.
