@@ -25,12 +25,17 @@ window.AdminMarketing = (() => {
   /** Where a campaign link is posted (src/marketing-links.js PLACES), in the picture's order. */
   const PLACES = ['ig-post', 'ig-ad', 'tiktok', 'fb-ad', 'influencer', 'wa-status', 'flyer'];
   const CHANNELS = ['instagram', 'facebook', 'tiktok', 'google', 'direct', 'influencer', 'print', 'other'];
-  /** The path to purchase's rows: [step, n, width %, drop % or null]. The drop from the step before, when fewer reached it. */
-  function funnelRows(funnel) {
+  /**
+   * The path to purchase's rows: [step, n, width %, drop % or null]. The drop from the step before, when fewer reached
+   * it. «دفعوا» (#170): orders still within their hold haven't stopped, so its drop is only the orders cancelled for not
+   * paying (`more.expired`) of those placed.
+   */
+  function funnelRows(funnel, more) {
     const top = Math.max(1, ...(funnel || []).map(([, n]) => n));
     return (funnel || []).map(([step, n], i) => {
       const prev = i ? funnel[i - 1][1] : null;
-      const drop = prev && n < prev ? Math.round(100 - (n / prev) * 100) : null;
+      let drop = prev && n < prev ? Math.round(100 - (n / prev) * 100) : null;
+      if (step === 'paid' && more) drop = prev && more.expired ? Math.round((Math.min(more.expired, prev) / prev) * 100) : null;
       return [step, n, Math.max(n ? 3 : 0, Math.round((n / top) * 100)), drop];
     });
   }
@@ -230,10 +235,14 @@ window.AdminMarketing = (() => {
   const li = (a, b, cls = '') => `<div class="st-li"><span>${a}</span><b class="${cls}">${b}</b></div>`;
   const none = (k) => `<p class="muted small st-none">${esc(t(k))}</p>`;
   function funnel() {
-    const rows = funnelRows(st.data.funnel).map(([step, n, w, drop]) => `<div class="mk-fun-r" data-mk-step="${step}"><span class="mk-fun-l">${esc(t('mkt.fun.' + step))}</span><span class="mk-fun-track"><i style="width:${w}%"></i></span><b>${esc(num(n))}</b><small>${drop == null ? '' : `<span class="${drop >= 50 ? 'st-red' : 'st-amber'}">${esc(t('mkt.fun.drop', { p: pct(drop) }))}</span>`}</small></div>`).join('');
+    const more = st.data.funnelMore || null;
+    // (#170: beside «دفعوا», the orders still within their hold: waiting for the money, not stopped.)
+    const waiting = (step) => (step === 'paid' && more && more.waiting ? `<span class="st-amber" data-mk-waiting>${esc(t('mkt.fun.waiting', { n: num(more.waiting) }))}</span>` : '');
+    const rows = funnelRows(st.data.funnel, more).map(([step, n, w, drop]) => `<div class="mk-fun-r" data-mk-step="${step}"><span class="mk-fun-l">${esc(t('mkt.fun.' + step))}</span><span class="mk-fun-track"><i style="width:${w}%"></i></span><b>${esc(num(n))}</b><small>${drop == null ? '' : `<span class="${drop >= 50 ? 'st-red' : 'st-amber'}">${esc(t('mkt.fun.drop', { p: pct(drop) }))}</span>`}${drop != null && waiting(step) ? SEP() : ''}${waiting(step)}</small></div>`).join('');
     const T = st.data.totals;
+    const unseen = more && more.unseen ? `<p class="small mk-fun-unseen" data-mk-unseen>${esc(P().plural('mkt.fun.unseen', more.unseen))}</p>` : '';
     const foot = `${t('mkt.fun.note')}${T.expired ? ` ${P().plural('mkt.fun.expired', T.expired)}` : ''}`;
-    return box('funnel', t('mkt.fun.title'), t('mkt.fun.sub', { when: t('mkt.when.' + st.period) }), `<div class="mk-fun">${rows}</div><p class="small muted mk-fun-foot">${esc(foot)}</p>`);
+    return box('funnel', t('mkt.fun.title'), t('mkt.fun.sub', { when: t('mkt.when.' + st.period) }), `<div class="mk-fun">${rows}</div>${unseen}<p class="small muted mk-fun-foot">${esc(foot)}</p>`);
   }
   const chName = (c) => t('mkt.ch.' + c);
   const chSub = (r) => t(r.channel === 'google' && r.paidVisits ? 'mkt.chs.googlePaid' : 'mkt.chs.' + r.channel);

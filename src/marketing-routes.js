@@ -173,7 +173,7 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
   const viewOf = (from, to, more = false) => {
     const t = A.totals(from, to);
     const orders = store.listOrders();
-    const v = marketing.overview(t, marketing.ordersSums({ orders, accounts: store.db.customers || [], from, to, dayOf }));
+    const v = marketing.overview(t, marketing.ordersSums({ orders, accounts: store.db.customers || [], from, to, dayOf, seenKeys: t.keys || {}, designs: store.db.designs || {} }));
     // (Stage 2: products opened a lot but rarely bought; searches that found nothing.)
     return more ? { ...v, views: marketing.viewsVsSales({ views: t.products, orders, from, to, dayOf }), noResults: marketing.noResults(t.searches) } : v;
   };

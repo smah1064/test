@@ -95,7 +95,10 @@ test('a campaign link: counted, remembered for the order, and the paid order cou
   assert.strictEqual(sent.payWith, 'transfer');
   await settle(p);
   n = await numbers();
-  assert.deepStrictEqual(n.funnel.slice(0, 5).map(([, v]) => v), [1, 0, 0, 1, 1], 'the cart and the checkout counted');
+  // (#170: a path: the cart and checkout reached count as having seen a product and the designer too.)
+  assert.deepStrictEqual(n.funnel.slice(0, 5).map(([, v]) => v), [1, 1, 1, 1, 1], 'the cart and the checkout counted');
+  // (The test made its design outside the browser, so its order is one from a visitor the counter didn't see.)
+  assert.deepStrictEqual(n.funnelMore, { waiting: 0, expired: 0, unseen: 1 });
   assert.strictEqual(n.totals.ordered, 1);
   assert.strictEqual(n.totals.paidOrders, 0, 'not paid yet: not counted');
   const order = srv.store.listOrders().find((o) => o.customer.name === 'Mona Ali');

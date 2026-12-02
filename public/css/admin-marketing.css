@@ -276,3 +276,4 @@
 #tab-marketing .mk-occ-card .st-li { align-items: flex-start; gap: 12px; }
 #tab-marketing .mk-occ-card .st-li > span { flex: none; }
 #tab-marketing .mk-occ-card .st-li > b { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.6; }
+#tab-marketing .mk-fun-unseen { margin: 8px 0 0; color: #4a5160; }
