@@ -325,7 +325,7 @@ test('#61: the reminder says the order is held until when (Cairo time), how much
   assert.match(m.subject, /^إبداع: طلبك رقم ١٠٠٣ محجوز لحد ٣٠ نوفمبر/);
   for (const s of both(m)) {
     assert.match(s, /طلبك رقم ١٠٠٣ محجوز لحد ٣٠ نوفمبر/);
-    assert.match(s, /١٢:٠٠/, 'Cairo time');
+    assert.match(s, /الساعة ١٢ م/, 'Cairo time, to the hour');
     assert.match(s, /حوّل ٤٢٥ ج\.م\. على فودافون كاش/);
     assert.match(s, /ارفع صورة \(سكرين شوت\) من رسالة التحويل على صفحة طلبك/);
     assert.match(s, /الطلب هيتلغي لوحده/);
@@ -350,12 +350,20 @@ test('#61: sent in the background (no request) and no SITE_URL: the links use th
   assert.match(sent.find((x) => x.to === 'mona@example.test').html, /https:\/\/ebda3\.me\//);
 });
 
-test('#183: English times say am / pm (a morning and an evening deadline)', async () => {
-  for (const [iso, want] of [['2026-11-30T06:33:00Z', /held until 30 November at 08:33 am\./], ['2026-11-30T18:33:00Z', /held until 30 November at 08:33 pm\./]]) {
-    sent = [];
-    const o = order({ lang: 'en' });
-    o.payment.dueAt = iso;
-    await notify.paymentReminder(o, { origin: ORIGIN });
-    assert.match(sent[0].text, want, sent[0].text.slice(0, 500));
+test('#183 + Management 2 Dec: the reminder\'s deadline is rounded down to the hour, with am / pm («الساعة ٨ م»)', async () => {
+  for (const [iso, en, ar] of [
+    ['2026-11-30T18:33:00Z', /held until 30 November at 8 pm\./, /محجوز لحد ٣٠ نوفمبر الساعة ٨ م\./],
+    ['2026-11-30T18:45:00Z', /held until 30 November at 8 pm\./, /الساعة ٨ م/],
+    ['2026-11-30T18:05:00Z', /held until 30 November at 8 pm\./, /الساعة ٨ م/],
+    ['2026-11-30T06:59:00Z', /held until 30 November at 8 am\./, /الساعة ٨ ص/],
+  ]) {
+    for (const [lang, want] of [['en', en], ['ar', ar]]) {
+      sent = [];
+      const o = order({ lang });
+      o.payment.dueAt = iso;
+      await notify.paymentReminder(o, { origin: ORIGIN });
+      assert.match(sent[0].text, want, sent[0].text.slice(0, 300));
+      assert.doesNotMatch(sent[0].subject + sent[0].text, /:33|:45|:05|:59|٣٣|٤٥/, 'no minutes');
+    }
   }
 });
