@@ -4,8 +4,11 @@ Studied by the main chat; the decisions are Management's answers in the intervie
 issue #202 (`[DECISION] Warehouse`). Built by the «Warehouse» chat on the second account (its
 brief: `docs/handoff/warehouse.md`).
 
-**No pictures were drawn yet.** Management's rule (CLAUDE.md, 30 Nov) is a picture first, code only after his yes:
-stage 0 below is the Warehouse chat drawing the screens and getting his approval in its own chat.
+**Where it stands** (kept up to date by the Warehouse chat; each stage in `stages.md`): the pictures of the 9 screens
+were drawn on 2 Dec 2026 (`pictures/`) and wait for Management's yes; on his words "Can you start coding and when i
+reply back you do the changes?" (2 Dec 2026, posted on #202) the server rules and routes are built stage by stage
+(stages 1–3 so far), and the screens follow his reply on the pictures. Management's rule (CLAUDE.md, 30 Nov) stays: a
+picture first, the screens' code only after his yes.
 
 ## 1. What exists today (build on it, do not start again)
 

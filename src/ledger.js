@@ -395,8 +395,10 @@ function postPayables(db, out, ctx) {
   for (const m of db.stockMoves || []) {
     // (wh: a transfer between sizes × colours or places is not posted: the pieces stay ours, in 1300.)
     if (m.undone || m.kind === 'return' || m.kind === 'transfer' || !(Number(m.cost) > 0)) continue;
-    // (wh: a bulk issue names its account: packaging, W-22.)
-    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : '5100') : '5400';
+    // (wh: a bulk issue names its account: packaging, W-22. A workshop's gap it pays for, stage 3 (W-46): Dr its account,
+    // 2150 with the party, off what we owe it.)
+    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : '5100') : m.kind === 'charge' && m.partyId ? partyCode(m.partyId) : '5400';
+    const drLine = m.kind === 'charge' && m.partyId ? dr(acc, m.cost, { party: m.partyId }) : dr(acc, m.cost);
     // (#184: materials used for an order's item follow its sale too: through 1320 until the order ships or is
     // cancelled, as a printer's charge does.)
     const it = m.kind === 'use' && m.itemId ? ctx.items.get(m.itemId) : null;
@@ -408,7 +410,9 @@ function postPayables(db, out, ctx) {
       if (mDone) out.push(entry(`sm-${m.id}-done`, mDone, `${mDone}T20:00:00.000Z`, { ...src, wip: true }, L(`Stock use ${m.orderNo || ''}: its order ${it.order.cancelled ? 'cancelled' : 'shipped'}`, `اتستخدم ${m.orderNo || ''}: الطلب ${it.order.cancelled ? 'اتلغى' : 'اتشحن'}`), [dr(acc, m.cost), cr('1320', m.cost)]));
       continue;
     }
-    out.push(entry(`sm-${m.id}`, m.date || dayOf(m.createdAt), m.createdAt, { type: 'stockMove', id: m.id, materialId: m.materialId, kind: m.kind, orderNo: m.orderNo || '' }, L(`Stock ${m.kind}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `${m.kind === 'use' ? 'اتستخدم' : m.kind === 'waste' ? 'هالك' : 'عجز جرد'}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`), [dr(acc, m.cost), cr('1300', m.cost)]));
+    const said = m.kind === 'charge' ? L(`Charged to ${ctx.partyName(m.partyId)}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `على ${ctx.partyName(m.partyId)}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`)
+      : L(`Stock ${m.kind}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `${m.kind === 'use' ? 'اتستخدم' : m.kind === 'waste' ? 'هالك' : 'عجز جرد'}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`);
+    out.push(entry(`sm-${m.id}`, m.date || dayOf(m.createdAt), m.createdAt, { type: 'stockMove', id: m.id, materialId: m.materialId, kind: m.kind, orderNo: m.orderNo || '', ...(m.partyId ? { partyId: m.partyId } : {}) }, said, [drLine, cr('1300', m.cost)]));
   }
   // §4 count surplus (a 'count' lot): Dr 1300 / Cr 5400. Lots from bills are posted with their bill.
   for (const l of db.stockLots || []) {

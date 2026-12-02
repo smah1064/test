@@ -22,6 +22,9 @@
  *
  * Stage 2 deps: orders () (store.listOrders), waitsForPayment (order), useArgsOf (order, item) ({ pieces, sides,
  * atHouse }: what an item takes, as when it is done).
+ * Stage 3: hand-overs to printers & workshops, what comes back, Management's decision on a gap (src/wh-house.js); photos
+ * of a note (the spoiled pieces). Deps: jobArgsOf (order, item, jobId) ({ job, item, args }: a work plan's job, its
+ * part's pieces, or null), dataDir (where the photos are kept), sharp () (the image library, loaded on first use).
  */
 const crypto = require('crypto');
 const finance = require('./finance');
@@ -30,6 +33,9 @@ const stock = require('./stock');
 const wh = require('./warehouse');
 const whIn = require('./wh-receive');
 const whOut = require('./wh-issue');
+const whHouse = require('./wh-house');
+const fs = require('fs');
+const path = require('path');
 
 /** The warehouse's server messages, in both languages (added to src/i18n.js MESSAGES when this file loads). */
 const WORDS = {
@@ -60,13 +66,31 @@ const WORDS = {
   whNotUsed: { en: 'Nothing was taken for that item without a note.', ar: 'مفيش حاجة اتصرفت للقطعة دي من غير إذن.' },
   whBulkTo: { en: 'Choose where it goes: the printing room or the packing table.', ar: 'اختار رايحة فين: الطباعة ولا التغليف.' },
   whBulkEmpty: { en: 'Write at least one line: what you hand over and how many.', ar: 'اكتب سطر واحد على الأقل: هتسلّم إيه وكام.' },
+  // (Stage 3)
+  whHandoverHouse: { en: 'Choose the printer or workshop the pieces go to.', ar: 'اختار المطبعة أو الورشة اللي القطع رايحة لها.' },
+  whHandoverEmpty: { en: 'Write at least one line: what you hand over and how many.', ar: 'اكتب سطر واحد على الأقل: هتسلّم إيه وكام.' },
+  whHouseBrings: { en: 'The workshop brings «{name}» itself: nothing of ours to hand over.', ar: 'الورشة بتوفّر «{name}» بنفسها: مفيش حاجة مننا تتسلّم.' },
+  whNotOnShelf: { en: 'Our shelf shows only {have} of «{name}». Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا عليه {have} بس من «{name}». استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
+  whHandoverGone: { en: 'That hand-over isn\'t there.', ar: 'إيصال التسليم ده مش موجود.' },
+  whHandoverCancelled: { en: 'That hand-over was cancelled.', ar: 'إيصال التسليم ده اتلغى.' },
+  whHandoverBack: { en: 'Pieces already came back against this hand-over, so it can\'t be cancelled.', ar: 'فيه قطع رجعت على إيصال التسليم ده، فمينفعش يتلغى.' },
+  whBackEmpty: { en: 'Write what came back: good, spoiled, missing or unused, for at least one line.', ar: 'اكتب اللي رجع: سليم ولا بايظ ولا ناقص ولا ما اتستخدمش، لسطر واحد على الأقل.' },
+  whBackTooMany: { en: 'More than is still out for «{name}»: {left} at most.', ar: 'أكتر من اللي لسه بره من «{name}»: {left} بالكتير.' },
+  whGapGone: { en: 'That return isn\'t there.', ar: 'الاستلام ده مش موجود.' },
+  whGapDecided: { en: 'That gap was already decided.', ar: 'الفرق ده اتقرر قبل كده.' },
+  whGapLines: { en: 'Decide every spoiled or missing piece: the workshop pays, or our waste.', ar: 'قرر كل قطعة بايظة أو ناقصة: الورشة تتحمّل، ولا هالك علينا.' },
+  whHandedOver: { en: 'What it takes is already with a workshop (a hand-over slip), or came back made.', ar: 'خاماتها متسلّمة لورشة (إيصال تسليم)، أو رجعت متعملة.' },
+  whJob: { en: 'That job isn\'t one of this item\'s work plan.', ar: 'الشغلانة دي مش من خطة الشغل بتاعة القطعة دي.' },
+  whPhotoNote: { en: 'Photos go with a return from a workshop or a waste note.', ar: 'الصور بتتحط على استلام من ورشة أو إذن هالك.' },
+  whTooManyPhotos: { en: 'Six photos at most on one note.', ar: 'ست صور بالكتير على الإذن الواحد.' },
 };
 Object.assign(require('./i18n').MESSAGES, WORDS);
 
 /** Quantities and money in the answers (taken out for a person without the tick). */
 const QTY_KEYS = new Set(['shelf', 'reserved', 'available', 'atWorkshops', 'byPlace', 'low', 'lowLines', 'lowAt', 'qty', 'left', 'counted', 'diff', 'owed', 'systemBefore', 'lowCount',
-  'onTheWay', 'fromBill', 'early', 'noBill', 'billed', 'need', 'short', 'matched']);
-const MONEY_KEYS = new Set(['value', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts']);
+  'onTheWay', 'fromBill', 'early', 'noBill', 'billed', 'need', 'short', 'matched',
+  'good', 'spoiled', 'missing', 'unused', 'pieces', 'charged', 'wasted', 'held']);
+const MONEY_KEYS = new Set(['value', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts', 'chargedCost', 'wastedCost']);
 function strip(v, keys, depth = 0) {
   if (depth > 12 || v === null || typeof v !== 'object') return v;
   if (Array.isArray(v)) return v.map((x) => strip(x, keys, depth + 1));
@@ -80,6 +104,7 @@ const arNum = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]).
 function mount(app, deps) {
   const { store, guard, HttpError, express, products, getProduct, parties, lockCheck, whoName, isLocked } = deps;
   const { orders = () => [], waitsForPayment = () => false, useArgsOf = () => ({ pieces: 1, sides: 0, atHouse: false }) } = deps;
+  const { jobArgsOf = () => null, dataDir = null, sharp = null } = deps;
   const day = finance.dayOf; // (Cairo's day, as every money record)
   const productOf = (id) => (id ? getProduct(id) || null : null);
   const perms = (req) => (req.adminWho && req.adminWho.perms) || new Set();
@@ -116,7 +141,8 @@ function mount(app, deps) {
     const part = g ? [g.color && g.color[l], g.size && g.size[l]].filter(Boolean).join(' ') : vid;
     return `${m.name} ${part}`;
   };
-  const NOTE_MORE = ['itemId', 'orderNo', 'to', 'afterUse', 'usedAt', 'partyId', 'billId', 'note'];
+  const NOTE_MORE = ['itemId', 'orderNo', 'to', 'afterUse', 'usedAt', 'partyId', 'billId', 'note',
+    'houseId', 'jobId', 'due', 'handoverId', 'handoverNo', 'gap', 'decision', 'photos', 'cancelled'];
   const noteRow = (n) => ({ id: n.id, no: n.no, type: n.type, ...(n.opening ? { opening: true } : {}), date: n.date, at: n.at, by: n.by || null, status: n.status, lines: n.lines || [], ...(n.approvedBy ? { approvedBy: n.approvedBy } : {}),
     ...Object.fromEntries(NOTE_MORE.filter((k) => n[k] !== undefined && n[k] !== null && n[k] !== '').map((k) => [k, n[k]])) });
 
@@ -132,6 +158,8 @@ function mount(app, deps) {
         toReceive: whIn.toReceive(db).length, waitingBill: whIn.waitingNotes(db).length,
         toIssue: held.items.length, usedWithoutNote: whOut.usedWithoutNote(db).length,
         waitingStock: whOut.waitingItems(db, held).size, toBuy: whOut.toBuy(db, items, held).length,
+        // (Stage 3: hand-overs due back by today, and gaps waiting for Management.)
+        workshopsDue: whHouse.openHandovers(db).filter((n) => n.due && n.due <= day(new Date().toISOString())).length, gapsWaiting: whHouse.waitingGaps(db).length,
       },
       me: mine(req),
       kinds: wh.KINDS, modes: wh.MODES, units: stock.UNITS,
@@ -421,6 +449,194 @@ function mount(app, deps) {
   });
   /** «مستني الخامة» for the production cards (src/app.js, wh: wiring): Map(itemId → [{ materialId, variantId, short }]). */
   const waitingMap = () => whOut.waitingItems(store.db, reservedNow());
+
+  // ---------- Stage 3: our blanks at printers & workshops (src/wh-house.js) ----------
+  const uuid = () => crypto.randomUUID();
+  const hoRow = (n) => ({ ...noteRow(n), lines: whHouse.linesLeft(store.db, n), backs: whHouse.backsOf(store.db, n.id).map((b) => ({ id: b.id, no: b.no, date: b.date, at: b.at, by: b.by || null, status: b.status })), partyName: partyName(n.partyId) });
+  const backRow = (n) => ({ ...noteRow(n), partyName: partyName(n.partyId) });
+  /** What each printer & workshop holds of ours now: [{ partyId, partyName, lines: [{ materialId, variantId, qty, value }], pieces, value }]. */
+  const atHouses = (db) => {
+    const by = new Map();
+    const add = (pid, materialId, variantId, q, v) => {
+      if (!by.has(pid)) by.set(pid, new Map());
+      const k = whHouse.keyOf(materialId, variantId);
+      const cur = by.get(pid).get(k) || { materialId, variantId, qty: 0, value: 0 };
+      cur.qty = Math.round((cur.qty + q) * 1000) / 1000;
+      cur.value = Math.round((cur.value + v) * 100) / 100;
+      by.get(pid).set(k, cur);
+    };
+    for (const l of db.stockLots || []) if (!l.void && !l.voided && l.left > 1e-9 && stock.placeOf(l).startsWith('h-')) add(stock.placeOf(l), l.materialId, stock.variantOf(l), l.left, l.left * l.unitCost);
+    for (const x of db.stockMoves || []) if (x.owed > 1e-9 && !x.undone && stock.placeOf(x).startsWith('h-')) add(stock.placeOf(x), x.materialId, stock.variantOf(x), -x.owed, -x.owed * (x.owedUnit || 0));
+    return [...by.entries()].map(([pid, m]) => {
+      const lines = [...m.values()].filter((x) => Math.abs(x.qty) > 1e-9);
+      return { partyId: pid, partyName: partyName(pid), lines, pieces: Math.round(lines.reduce((n, x) => n + x.qty, 0) * 1000) / 1000, value: Math.round(lines.reduce((n, x) => n + x.value, 0) * 100) / 100 };
+    }).filter((x) => x.lines.length);
+  };
+  app.get('/api/admin/warehouse/workshops', guard, (req, res) => {
+    const db = store.db;
+    const today = day(new Date().toISOString());
+    res.json(view(req, {
+      me: mine(req),
+      // (Out now, the one due first first; «متأخر» once its day has passed.)
+      out: whHouse.openHandovers(db).map((n) => ({ ...hoRow(n), ...(n.due && n.due < today ? { overdue: true } : {}), ...(n.due === today ? { dueToday: true } : {}) }))
+        .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.at).localeCompare(String(b.at))),
+      gaps: whHouse.waitingGaps(db).map(backRow),
+      notes: (db.stockNotes || []).filter((n) => n.type === 'handover' || n.type === 'back').slice(-200).reverse().map((n) => (n.type === 'handover' ? hoRow(n) : backRow(n))),
+      places: atHouses(db),
+    }));
+  });
+  /** What a hand-over for an item (or its work plan's job) would list: what it still takes from our shelf. */
+  const itemAndArgs = (f, jobId) => {
+    if (!jobId) return { job: null, item: f.item, args: useArgsOf(f.order, f.item) };
+    const j = jobArgsOf(f.order, f.item, String(jobId));
+    if (!j) throw new HttpError(400, 'whJob');
+    return j;
+  };
+  app.get('/api/admin/warehouse/handover/plan', guard, (req, res) => {
+    const f = openItemFor(req.query.itemId);
+    const jobId = typeof req.query.jobId === 'string' && req.query.jobId ? req.query.jobId : null;
+    const { job, item, args } = itemAndArgs(f, jobId);
+    const db = store.db;
+    // (A job's part: what its pieces take, never more than the item still takes as a whole.)
+    const left = new Map(whHouse.planLeft(db, f.item, useArgsOf(f.order, f.item)).map((l) => [whHouse.keyOf(l.materialId, l.variantId), l.qty]));
+    const lines = [];
+    for (const l of job ? stock.planForItem(db, item, args) : whHouse.planLeft(db, item, args)) {
+      const k = whHouse.keyOf(l.materialId, l.variantId);
+      const qty = Math.min(l.qty, left.get(k) || 0);
+      if (!(qty > 1e-9)) continue;
+      left.set(k, Math.round((left.get(k) - qty) * 1000) / 1000);
+      const m = stock.materialOf(db, l.materialId);
+      const vid = typeof l.variantId === 'string' ? l.variantId : '';
+      const g = wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).find((x) => x.id === vid);
+      lines.push({ materialId: l.materialId, variantId: vid, qty, name: L(lineName(m, vid, 'en'), lineName(m, vid, 'ar')), code: (g && g.code) || '', shelf: stock.stockOf(db, m.id, { variantId: stock.byVariant(m) ? vid : undefined, placeId: wh.MAIN }).qty });
+    }
+    const trip = job ? job.house : f.item.house;
+    res.json(view(req, { itemId: f.item.id, orderNo: f.order.number, jobId: job ? job.id : null, productName: itemName(f.order, f.item), houseId: trip && trip.state === 'away' ? trip.houseId : null, due: trip && trip.due ? trip.due : null, lines }));
+  });
+  // Hand-over to a workshop «تسليم لورشة»: { itemId, jobId?, houseId, due?, lines: [{ materialId, variantId, qty }], note? }.
+  app.post('/api/admin/warehouse/handovers', guard, express.json({ limit: '16kb' }), (req, res) => {
+    const b = req.body || {};
+    const f = openItemFor(b.itemId);
+    const { job } = itemAndArgs(f, b.jobId || null);
+    const trip = job ? job.house : f.item.house;
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const r = whHouse.cleanHandover(db, b, { parties: parties(), productOf });
+      if (r.error) throw new HttpError(r.error === 'materialGone' ? 404 : 400, r.error, r.params || {});
+      // (Due back: as sent, else the day agreed when the job was sent to that workshop.)
+      const due = r.due || (trip && trip.houseId === r.party.houseId && trip.due ? trip.due : null);
+      return whHouse.applyHandover(db, { ...r, due, order: f.order, item: f.item, jobId: job ? job.id : null, date, at, by: whoName(req), newId: uuid });
+    });
+    const who = partyName(n.partyId);
+    res.locals.summary = L(`Handed over ${n.no} to ${who.en} for order ${n.orderNo}: ${linesSaid(n.lines, 'en')}`, `تسليم لورشة ${n.no} لـ${who.ar} لطلب ${n.orderNo}: ${linesSaid(n.lines, 'ar')}`);
+    res.status(201).json(view(req, { note: hoRow(n) }));
+  });
+  // A hand-over made by mistake (nothing came back yet): its pieces back on our shelf.
+  app.post('/api/admin/warehouse/handovers/:id/cancel', guard, (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const ho = whHouse.noteOf(db, req.params.id, 'handover');
+      if (!ho) throw new HttpError(404, 'whHandoverGone');
+      const r = whHouse.cancelHandover(db, ho, { date, at, by: whoName(req), newId: uuid });
+      if (r.error) throw new HttpError(409, r.error);
+      return r;
+    });
+    const who = partyName(n.partyId);
+    res.locals.summary = L(`Cancelled hand-over ${n.no} to ${who.en}: its pieces are back on our shelf`, `لغى إيصال التسليم ${n.no} لـ${who.ar}: القطع رجعت الرف`);
+    res.json(view(req, { note: hoRow(n) }));
+  });
+  // Back from a workshop «استلام من ورشة»: { lines: [{ materialId, variantId, good, spoiled, missing, unused }], note? }.
+  app.post('/api/admin/warehouse/handovers/:id/back', guard, express.json({ limit: '16kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const out = store.mutate((db) => {
+      const ho = whHouse.noteOf(db, req.params.id, 'handover');
+      if (!ho) throw new HttpError(404, 'whHandoverGone');
+      const r = whHouse.cleanBack(db, ho, req.body);
+      if (r.error) throw new HttpError(r.error === 'whHandoverCancelled' ? 409 : 400, r.error, r.params || {});
+      return { ho, n: whHouse.applyBack(db, ho, { ...r, date, at, by: whoName(req), newId: uuid }) };
+    });
+    const { ho, n } = out;
+    const who = partyName(n.partyId);
+    const sum = (k) => n.lines.reduce((x, l) => x + (l[k] || 0), 0);
+    const gap = n.gap ? n.gap.pieces : 0;
+    res.locals.summary = L(`Back from ${who.en} ${n.no} (${ho.no}): ${sum('good')} good, ${sum('spoiled')} spoiled, ${sum('missing')} missing${sum('unused') ? `, ${sum('unused')} unused` : ''}${gap ? '; the gap waits for Management' : ''}`,
+      `استلام من ${who.ar} ${n.no} (${ho.no}): ${arNum(sum('good'))} سليم، ${arNum(sum('spoiled'))} بايظ، ${arNum(sum('missing'))} ناقص${sum('unused') ? `، ${arNum(sum('unused'))} ما اتستخدمش` : ''}${gap ? '؛ الفرق مستني قرار الإدارة' : ''}`);
+    res.status(201).json(view(req, { note: backRow(n), handover: hoRow(ho) }));
+  });
+  // Management's decision on a workshop's gap (always Management's, W-10): { pays: 'house'|'waste' } or { lines: [{
+  // materialId, variantId, house, waste }] }.
+  app.post('/api/admin/warehouse/gaps/:id', guard, express.json({ limit: '8kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const note = whHouse.noteOf(db, req.params.id, 'back');
+      if (!note) throw new HttpError(404, 'whGapGone');
+      const r = whHouse.cleanDecision(note, req.body);
+      if (r.error) throw new HttpError(r.error === 'whGapDecided' ? 409 : 400, r.error);
+      return whHouse.applyDecision(db, note, { ...r, date, at, by: whoName(req), newId: uuid });
+    });
+    const who = partyName(n.partyId);
+    const d = n.decision;
+    res.locals.summary = L(`Workshop gap ${n.no} (${who.en}, order ${n.orderNo}) decided: ${[d.chargedCost > 0 ? `${who.en} pays EGP ${d.chargedCost}` : '', d.wastedCost > 0 ? `our waste EGP ${d.wastedCost}` : ''].filter(Boolean).join('; ') || 'nothing to pay'}`,
+      `فرق ورشة ${n.no} (${who.ar}، طلب ${n.orderNo}) اتقرر: ${[d.chargedCost > 0 ? `${who.ar} تتحمّل ${arNum(d.chargedCost)} ج.م.` : '', d.wastedCost > 0 ? `هالك علينا ${arNum(d.wastedCost)} ج.م.` : ''].filter(Boolean).join('؛ ') || 'مفيش مبلغ'}`);
+    res.json(view(req, { note: backRow(n) }));
+  });
+  // Management's «الموافقات»: the workshops' gaps waiting, with what was handed over, and the latest decided.
+  app.get('/api/admin/warehouse/gaps', guard, (req, res) => {
+    const db = store.db;
+    const withHandover = (n) => {
+      const ho = whHouse.noteOf(db, n.handoverId, 'handover');
+      return { ...backRow(n), handover: ho ? { id: ho.id, no: ho.no, date: ho.date, lines: whHouse.linesLeft(db, ho) } : null };
+    };
+    const decided = (db.stockNotes || []).filter((n) => n.type === 'back' && n.decision);
+    res.json(view(req, { waiting: whHouse.waitingGaps(db).map(withHandover), decided: decided.slice(-50).reverse().map(withHandover) }));
+  });
+
+  // ---------- Photos on a note: the spoiled pieces of a return from a workshop (stage 3), a waste note (stage 4) ----------
+  const photoDir = (noteId) => path.join(dataDir || '.', 'whphotos', String(noteId).replace(/[^A-Za-z0-9-]/g, '-'));
+  const photoNote = (id) => (store.db.stockNotes || []).find((n) => n.id === id) || null;
+  app.post('/api/admin/warehouse/notes/:id/photos', guard, express.raw({ type: () => true, limit: '15mb' }), async (req, res, next) => {
+    try {
+      const cur = photoNote(req.params.id);
+      if (!cur) throw new HttpError(404, 'notFound');
+      const need = { back: 'wh.workshop', waste: 'wh.waste' }[cur.type];
+      if (!need) throw new HttpError(400, 'whPhotoNote');
+      if (!perms(req).has(need)) throw new HttpError(403, 'noPermission');
+      if (!dataDir || !sharp || !Buffer.isBuffer(req.body) || req.body.length < 100) throw new HttpError(400, 'badImage');
+      let jpg;
+      try {
+        jpg = await sharp()(req.body, { limitInputPixels: 60e6 }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+      } catch (e) { throw new HttpError(400, 'badImage'); }
+      const n = store.mutate((db) => {
+        const note = (db.stockNotes || []).find((x) => x.id === cur.id);
+        note.photos ||= [];
+        if (note.photos.length >= 6) throw new HttpError(429, 'whTooManyPhotos');
+        const k = note.photos.reduce((m, x) => Math.max(m, x.n), 0) + 1;
+        fs.mkdirSync(photoDir(note.id), { recursive: true });
+        fs.writeFileSync(path.join(photoDir(note.id), `${k}.jpg`), jpg);
+        note.photos.push({ n: k, at: new Date().toISOString(), by: whoName(req) });
+        return note;
+      });
+      res.locals.summary = L(`Photo on ${n.no}`, `صورة على ${n.no}`);
+      res.status(201).json({ photos: n.photos });
+    } catch (e) {
+      next(e);
+    }
+  });
+  app.get('/api/admin/warehouse/notes/:id/photos/:n', guard, (req, res) => {
+    const note = photoNote(req.params.id);
+    const k = Number(req.params.n);
+    if (!note || !Number.isInteger(k) || !(note.photos || []).some((x) => x.n === k)) throw new HttpError(404, 'notFound');
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(path.join(photoDir(note.id), `${k}.jpg`));
+  });
 
   // ---------- Approvals (src/app.js APPROVAL_CHECKS): what waits, and Management's card for it ----------
   const approvalChecks = {

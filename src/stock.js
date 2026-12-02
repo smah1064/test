@@ -270,13 +270,19 @@ function cleanRecipe(list, { materials = [] } = {}) {
   return { recipe: out };
 }
 /**
+ * Has an item taken its materials (issued, or done)? (wh: the good pieces a workshop gave back for it, stage 3, are its
+ * pieces made, not its taking: they don't count here.)
+ */
+const tookFor = (db, itemId) => (db.stockMoves || []).some((x) => x.itemId === itemId && x.kind === 'use' && !x.undone && !x.workshop);
+/**
  * An item done: its product's recipe taken from stock (once; a redo after it was done takes again, as waste of the
  * first). Returns the moves made (none without a recipe, or when already taken).
  */
-function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = null, atHouse = false, noteId = null }) {
-  if ((db.stockMoves || []).some((x) => x.itemId === item.id && x.kind === 'use' && !x.undone)) return [];
-  // (wh: `noteId`: issued by the warehouse, «إذن صرف» OUT-…; without it, taken when the item is done.)
-  return planForItem(db, item, { pieces, sides, atHouse })
+function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = null, atHouse = false, noteId = null, plan = null }) {
+  if (tookFor(db, item.id)) return [];
+  // (wh: `noteId`: issued by the warehouse, «إذن صرف» OUT-…; without it, taken when the item is done. `plan` (stage 3):
+  // what is left for it to take once the pieces handed over to a workshop for it are counted, src/wh-house.js planLeft.)
+  return (plan || planForItem(db, item, { pieces, sides, atHouse }))
     .map((x) => Object.assign(consume(db, { materialId: x.materialId, qty: x.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo, by, ...(x.variantId !== undefined ? { variantId: x.variantId } : {}) }), noteId ? { noteId } : {}));
 }
 /**
@@ -475,4 +481,5 @@ module.exports = {
   cleanRecipe, useForItem, itemBack, itemMaterialCost, recipeCost, lowStock, voidBillLots, lotsOf, undoMove, undoWaste, undoCount,
   // wh: «المخزن»
   MAIN, variantOf, placeOf, inSlot, transfer, variantKey, byVariant, modeOfVariant, itemLines, voidLots, repriceLot, familyOf, splitLot, planForItem,
+  tookFor,
 };

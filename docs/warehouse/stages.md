@@ -8,7 +8,7 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 | 0 | Pictures of the 9 screens (§5), Management's yes | Drawn 2 Dec 2026; waiting for his yes |
 | 1 | Items, variants, places, role and ticks, the move into «المخزن», the first count | Server rules and routes built and tested (2 Dec 2026, Management's "start coding"); screens wait for his reply on the pictures |
 | 2 | Receipt notes and bill matching, reservations, issue, bulk issue, «to buy», «مستني الخامة» | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
-| 3 | Workshop hand-over slips, returns, the gap decision | Not started |
+| 3 | Workshop hand-over slips, returns, the gap decision | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
 | 4 | Blind counts, waste with a photo, customer returns, ready-made pieces, approvals | Not started |
 | 5 | QR labels and scanning | Not started |
 | 6 | Reports | Not started |
@@ -65,3 +65,25 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **Left for stage 2:** the screens (the receipt note, the bill match as Finance sees it on the bill form, issue to
   production on the production card and the warehouse's list, bulk issue, «to buy», «مستني الخامة» on the card) with
   their browser tests, after Management's reply on the pictures.
+
+## Stage 3: our blanks at printers & workshops
+- **Started:** 2 Dec 2026, right after stage 2's server, under the same words of Management's (server first, screens
+  after his reply on the pictures).
+- **Server (done):**
+  - `src/wh-house.js`: hand-over slips (WS) from a job's send panel, by the storekeeper, Management or the Operations
+    cover (W-42), only what our shelf holds (W-43); an item with a hand-over reserving, issued and taking only the rest
+    (W-44); returns (WR), in one go or several: good used for the item, unused back on the shelf, spoiled and missing
+    the gap (W-45); a hand-over cancelled; Management's decision on a gap, whole or piece by piece: the workshop pays or
+    our waste (W-46).
+  - `src/warehouse-routes.js`: the routes of `how-it-works.md` §4 (stage 3), the gap's card for «الموافقات», photos on a
+    note (W-47), the home's `workshopsDue` and `gapsWaiting`.
+  - `src/stock.js` (`tookFor`, `useForItem`'s `plan`), `src/wh-issue.js` (reservations and issuing from `planLeft`),
+    `src/roles.js` (the routes; the cover's tick brings hand-overs with it).
+  - The books: a gap the workshop pays is Dr 2150 with its party (`src/ledger.js`); its statement lists it
+    (`src/finance.js`).
+  - Wiring in `src/app.js` (`// wh:`, listed in `how-it-works.md` §6, stage 3).
+- **Tests:** `test/wh-house.test.js` (5), `test/wh-workshops.test.js` (2).
+- **Left for stage 3:** the screens (the hand-over slip from the send panel, printable and on WhatsApp; the return
+  screen with good / spoiled / missing / unused and photos; Management's gap card in «الموافقات»; the workshop's
+  statement line in Finance's screen; the «الورش» tab) with their browser tests, after Management's reply on the
+  pictures.

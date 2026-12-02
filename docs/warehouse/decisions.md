@@ -68,7 +68,7 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 - **Date / who:** 2 Dec 2026, Management (#202, answer 10).
 - **Choice:** good / spoiled / missing on return; each gap goes to Management: the workshop pays (taken off what
   we owe it) or it is our waste. Always Management's decision (no tick changes this).
-- **Test:** stage 3.
+- **Test:** stage 3: `test/wh-house.test.js`, `test/wh-workshops.test.js` (how: W-42 to W-47).
 
 ### W-11. Printing supplies and packaging: issued in bulk
 - **Date / who:** 2 Dec 2026, Management (#202, answer 11).
@@ -309,6 +309,69 @@ refinements and the rules the plan left to the build, each with its reason. None
   orders need beyond the shelf, which orders, and the usual supplier (the newest bill's, else the cheapest listed),
   grouped by supplier. No quantity to order is suggested: ordering happens outside the system (W-13).
 - **Test:** `test/wh-issue.test.js` «reserved per size × colour…», «bulk issue…»; `test/wh-out.test.js` «bulk issue…».
+
+### W-42. A hand-over is an issue to a workshop: who makes it
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 3), from W-10, W-15 and plan §3.3.4 («made with the job's send
+  panel»).
+- **Choice:** a hand-over slip (WS-…) is made for one paid order's item (and the job of its work plan) by the
+  storekeeper with the tick «يسلّم للورش ويستلم منها», by Management, or by the Operations person covering the
+  storekeeper: the cover's one tick («may issue», W-15) brings hand-overs and returns with it (`src/roles.js`
+  `COVER_WITH`).
+- **Why:** the job's send panel is Operations' screen, and the picture Management saw shows Operations (Karim) handing
+  over (WS-0019); a hand-over is an issue whose pieces go to a workshop instead of the printing room.
+- **Test:** `test/wh-workshops.test.js` «a hand-over from the job's panel…» (403 without the cover, 201 with it).
+
+### W-43. Only what our shelf holds is handed over
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 3).
+- **Choice:** a line asking for more than our shelf holds is refused (`whNotOnShelf`, with how many the shelf shows):
+  receive what arrived first (a receipt note) or count it. Production never waits for it: a job is sent to a workshop
+  without a slip as before, and its item takes its blanks when it is done (shown «اتصرف بدون إذن»), W-21.
+- **Why:** the workshop signs for the pieces on the slip; pieces the system doesn't have can't be moved to the
+  workshop's place (a transfer moves real lots at their cost), and a slip for pieces we never had would make a gap out
+  of nothing.
+- **Test:** `test/wh-house.test.js` «hand-over: checked…»; `test/wh-workshops.test.js` (400 `whNotOnShelf`).
+
+### W-44. An item with a hand-over takes only the rest
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 3), from W-8 and W-37.
+- **Choice:** what is still at a workshop for an item, and the good pieces a workshop gave back for it, count as given
+  to it. It reserves, is issued and takes when it is done only what is left of what it takes; fully handed over, it
+  isn't issued again (`whHandedOver`). Remade (its first pieces spoiled), the made pieces become waste and it takes
+  again. A work plan's job: the slip suggests its part's pieces, never more than the item still takes; the pieces of a
+  later step are the order's pieces already made, not our blanks, and stay with Operations' job tracking.
+- **Why:** one piece is never counted twice: the shelf, the reservation and the item's cost each see it once.
+- **Test:** `test/wh-house.test.js` «an item with a hand-over reserves…», «back from the workshop…» (remade);
+  `test/wh-workshops.test.js` (not issued again; done, nothing more taken).
+
+### W-45. Back from a workshop: good, spoiled, missing, and unused
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 3), from W-10.
+- **Choice:** a return (WR-…) against a hand-over, in one go or several, never more than is still out. Each line:
+  **good** (the order's pieces, made: used for its item there and then, from the workshop's place, through 1320 until
+  the order ships), **spoiled** and **missing** (the gap: left at the workshop's place for Management), and **unused**
+  (spares handed over and not needed: back on our shelf). The hand-over is closed when nothing of it is out. A
+  hand-over made by mistake is cancelled while nothing came back (its pieces back on the shelf).
+- **Why:** the picture shows good / spoiled / missing; «unused» is added because a workshop is often given a spare or
+  two, and a spare that comes back untouched is neither the order's piece nor a loss. The screen shows it after
+  Management's reply on the pictures.
+- **Test:** `test/wh-house.test.js` «back from the workshop…», «a hand-over made by mistake…»;
+  `test/wh-workshops.test.js`.
+
+### W-46. The gap: Management's alone; the workshop pays (2150) or our waste (5400)
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 3), from W-10 and plan §3.8.
+- **Choice:** the gap waits for Management alone (the `approvals` permission; no tick changes it). His card in
+  «الموافقات» (`GET /api/admin/warehouse/gaps`) decides the whole gap at once or each line's pieces shared between the
+  two: **the workshop pays**: Dr 2150 with its party / Cr 1300 at the pieces' cost (first in, first out at its place),
+  and a line «خامات على الورشة» on its statement, off what we owe it; **our waste**: Dr 5400 / Cr 1300. The decision is
+  made on the card itself, not as a held request approved as it was asked: the choice is his.
+- **Why:** W-10; and the books' rule of plan §3.8.
+- **Test:** `test/wh-house.test.js` «Management's decision…»; `test/wh-workshops.test.js` (403 for the storekeeper and
+  Operations; the statement and 2150).
+
+### W-47. Photos on a note
+- **Date / who:** 2 Dec 2026, the Warehouse chat (stage 3), from the picture of the return («صور البايظ») and plan
+  §3.3.6 (waste with a photo, stage 4).
+- **Choice:** a return from a workshop (and, in stage 4, a waste note) takes up to six photos, kept as JPEG (at most
+  1600 px) in `data/whphotos/<note>/`; shown on Management's gap card.
+- **Test:** `test/wh-workshops.test.js` (201 on the return, 400 on a slip, the photo served).
 
 ## Open questions
 

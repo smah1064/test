@@ -171,6 +171,12 @@ function entriesOf(db, partyId) {
   // (acct: a voided payment or return is kept, never deleted, and counts nowhere: §5.2 of the accounting plan.)
   for (const p of db.supPayments || []) if (p.partyId === partyId && !p.void) out.push({ id: p.id, kind: 'payment', date: p.date, at: p.createdAt, debit: 0, credit: p.amount, placeId: p.placeId, ref: p.ref || '', note: p.note || '' });
   for (const r of db.supReturns || []) if (r.partyId === partyId && !r.void) out.push({ id: r.id, kind: 'return', date: r.date, at: r.createdAt, debit: 0, credit: r.amount, text: r.text });
+  // (wh: our pieces a workshop spoiled or lost and Management charged to it: off what we owe it, «المخزن» stage 3, W-46.)
+  for (const m of db.stockMoves || []) {
+    if (m.kind !== 'charge' || m.partyId !== partyId || m.undone || !(Number(m.cost) > 0)) continue;
+    const mat = (db.materials || []).find((x) => x.id === m.materialId);
+    out.push({ id: m.id, kind: 'gap', date: m.date, at: m.createdAt, debit: 0, credit: m.cost, text: `${m.note || ''} ${mat ? mat.name : ''} × ${m.qty}`.trim(), orderNo: m.orderNo || '' });
+  }
   // (acct: a cheque paid to them settles like a payment, one they gave us (a refund) is the reverse; a bounced or
   // cancelled cheque counts for nothing. Accounting plan §4 cheques, stage 3.)
   for (const c of db.cheques || []) {
@@ -181,7 +187,7 @@ function entriesOf(db, partyId) {
   // (One bought with a bill is on the statement as that bill already: D-50.)
   for (const a of db.assets || []) if (!a.void && !a.opening && a.from && !a.from.billId && a.from.partyId === partyId) out.push({ id: a.id, kind: 'asset', date: a.date, at: a.createdAt, debit: a.cost, credit: 0, text: a.name });
   // (The same day: what we owe before what we paid, so the running balance never shows paying before buying.)
-  const order = { bill: 0, asset: 0, job: 1, return: 2, cheque: 3, payment: 3 };
+  const order = { bill: 0, asset: 0, job: 1, return: 2, gap: 2, cheque: 3, payment: 3 };
   return out.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind] || String(a.at || '').localeCompare(String(b.at || '')));
 }
 /** The balance of lines: what we owe now (negative: they owe us, e.g. a payment in advance). */
@@ -439,6 +445,7 @@ function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
     if (e.kind === 'payment') return `${ar ? 'دفعة' : 'Payment'} (${placeName(e.placeId)})${e.ref ? ` ${e.ref}` : ''}`;
     if (e.kind === 'cheque') return `${ar ? 'شيك' : 'Cheque'} ${e.no || ''}`; // (acct: stage 3)
     if (e.kind === 'asset') return `${ar ? 'أصل' : 'Machine'}: ${e.text || ''}`; // (acct: stage 5)
+    if (e.kind === 'gap') return `${ar ? 'خامات على الورشة' : 'Our pieces charged to them'}: ${e.text || ''}`; // (wh: stage 3)
     return `${ar ? 'مرتجع / خصم' : 'Return / discount'}: ${e.text}`;
   };
   // (Owner's decision, #75: «علينا» / «دفعنا» alone; «مدين/دائن» read the other way round in the shop's own books.)

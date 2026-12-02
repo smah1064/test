@@ -24,6 +24,7 @@
  */
 const stock = require('./stock');
 const wh = require('./warehouse');
+const whHouse = require('./wh-house');
 
 const MAIN = stock.MAIN;
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
@@ -35,8 +36,8 @@ const BULK_TO = ['printing', 'packing'];
  */
 const BULK_ACCOUNT = { packaging: '5150' };
 
-/** Has an item taken its materials (issued, or done)? */
-const taken = (db, itemId) => (db.stockMoves || []).some((x) => x.itemId === itemId && x.kind === 'use' && !x.undone);
+/** Has an item taken its materials (issued, or done)? (Not the good pieces a workshop gave back: src/stock.js tookFor.) */
+const taken = stock.tookFor;
 /** The line a plan's piece is kept under: its size × colour, or '' (an item not kept per size × colour). */
 const keyOf = (x) => (typeof x.variantId === 'string' ? x.variantId : '');
 
@@ -49,7 +50,8 @@ function reservations(db, open) {
   const items = [];
   for (const x of [...open].sort((a, b) => String(a.order.createdAt).localeCompare(String(b.order.createdAt)) || (a.order.items || []).indexOf(a.item) - (b.order.items || []).indexOf(b.item))) {
     if (taken(db, x.item.id)) continue;
-    const lines = stock.planForItem(db, x.item, x.args);
+    // (Stage 3: less what was handed over to a workshop for it, W-44.)
+    const lines = whHouse.planLeft(db, x.item, x.args);
     if (!lines.length) continue;
     for (const l of lines) {
       if (!byMaterial.has(l.materialId)) byMaterial.set(l.materialId, {});
@@ -88,14 +90,16 @@ function waitingItems(db, res) {
 // ---------- Issue to production (OUT) ----------
 /**
  * An item's materials issued (inside store.mutate): the same as when it is done (src/stock.js useForItem), now, with a
- * note in the person's name. Returns { note, moves } or { error } ('whIssued': already taken; 'whNothingToIssue').
+ * note in the person's name. Returns { note, moves } or { error } ('whIssued': already taken; 'whNothingToIssue';
+ * 'whHandedOver': all it takes is with a workshop, or came back made).
  */
 function issueItem(db, { order, item, args, date, at, by = null, newId }) {
   if (taken(db, item.id)) return { error: 'whIssued' };
-  const plan = stock.planForItem(db, item, args);
-  if (!plan.length) return { error: 'whNothingToIssue' };
+  // (Stage 3: what a workshop holds for it, or gave back made, is not issued again: 'whHandedOver', W-44.)
+  const plan = whHouse.planLeft(db, item, args);
+  if (!plan.length) return { error: stock.planForItem(db, item, args).length ? 'whHandedOver' : 'whNothingToIssue' };
   const noteId = newId();
-  const moves = stock.useForItem(db, item, { ...args, date, at, newId, orderNo: order.number, by, noteId });
+  const moves = stock.useForItem(db, item, { ...args, date, at, newId, orderNo: order.number, by, noteId, plan });
   const note = wh.addNote(db, { id: noteId, type: 'issue', itemId: item.id, orderNo: order.number, lines: moves.map((mv) => ({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty, ...(mv.owed > 0 ? { owed: mv.owed } : {}) })), moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}) });
   return { note, moves };
 }

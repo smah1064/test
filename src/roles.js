@@ -58,6 +58,11 @@ const WH_TICK_IDS = WH_TICKS.map((t) => t.id);
 const WH_BASE = ['wh', 'wh.count', 'wh.waste'];
 /** wh: what Management may give an Operations person on top of their role (decision 15): issuing, in their own name. */
 const COVER_PERMS = ['wh.issue'];
+/**
+ * wh: what the cover's tick brings with it. Stage 3 (W-42): a hand-over to a workshop is an issue to a workshop, made
+ * from the job's send panel, so whoever covers the storekeeper also hands over and receives back.
+ */
+const COVER_WITH = { 'wh.issue': ['wh.workshop'] };
 const ROLE_PERMS = {
   owner: PERMS,
   // (Customer accounts and their credit, to read: owner's decision 6, 29 Nov 2026, #67. Adding or correcting credit and
@@ -115,7 +120,7 @@ const rolePermsOf = (role, rolePerms) => (role === 'warehouse' ? [...WH_BASE, ..
 const permsOf = (roles, ctx = null) => {
   const set = new Set(roles.flatMap((r) => rolePermsOf(r, ctx && ctx.rolePerms)));
   const extra = ctx && Array.isArray(ctx.extraPerms) ? ctx.extraPerms : [];
-  if (roles.includes('operations')) for (const p of extra) if (COVER_PERMS.includes(p)) set.add(p);
+  if (roles.includes('operations')) for (const p of extra) if (COVER_PERMS.includes(p)) for (const q of [p, ...(COVER_WITH[p] || [])]) set.add(q);
   return set;
 };
 /** wh: what permsOf needs from the shop's data for one staff record. */
@@ -345,6 +350,16 @@ const ROUTES = {
   'POST /api/admin/warehouse/issue/confirm': { perm: 'wh.issue', limit: '1kb', label: L('Used without a note, confirmed', 'تأكيد صرف من غير إذن') },
   'POST /api/admin/warehouse/bulk': { perm: 'wh.bulk', limit: '16kb', label: L('Bulk issue (supplies and packaging)', 'صرف للتشغيل (مستلزمات وتغليف)') },
   'GET /api/admin/warehouse/tobuy': { perm: 'wh' },
+  // wh: stage 3, our blanks at printers & workshops (the gap is always Management's: W-10).
+  'GET /api/admin/warehouse/workshops': { perm: 'wh' },
+  'GET /api/admin/warehouse/handover/plan': { perm: 'wh' },
+  'POST /api/admin/warehouse/handovers': { perm: 'wh.workshop', limit: '16kb', label: L('Handed pieces over to a workshop', 'سلّم قطع لورشة') },
+  'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a workshop', 'لغى تسليم لورشة') },
+  'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a workshop', 'استلم قطع من ورشة') },
+  'POST /api/admin/warehouse/gaps/:id': { perm: 'approvals', limit: '8kb', label: L('Decided a workshop\'s gap', 'قرر فرق ورشة') },
+  'GET /api/admin/warehouse/gaps': { perm: 'approvals' },
+  'POST /api/admin/warehouse/notes/:id/photos': { perm: 'wh', noBody: true, label: L('Added a photo to a warehouse note', 'حط صورة على إذن مخزن') },
+  'GET /api/admin/warehouse/notes/:id/photos/:n': { perm: 'wh' },
   'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printer or workshop price list', 'قايمة أسعار مطبعة/ورشة') },
   'PATCH /api/admin/job-charges/:id': { perm: 'payables', approve: true, limit: '2kb', label: L('A job\'s cost at a printer or workshop', 'تكلفة شغل في مطبعة/ورشة') },
   'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },

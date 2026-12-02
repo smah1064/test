@@ -34,8 +34,8 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | مستني الخامة | Waiting for stock | A paid item whose blank is not on the shelf (it can still be issued). |
 | صرف للتشغيل (BLK) | Bulk issue | A roll, a box or a bundle of supplies or packaging handed to the printing room or the packing table: used. |
 | تسليم لورشة (WS) | Workshop hand-over | Our blanks handed to a printer or workshop for a job, with a printed or WhatsApp slip. |
-| استلام من ورشة (WR) | Back from a workshop | What came back: good / spoiled / missing. |
-| سليم / بايظ / ناقص | Good / spoiled / missing | The three counts of a workshop return. |
+| استلام من ورشة (WR) | Back from a workshop | What came back: good / spoiled / missing, and (stage 3) unused. |
+| سليم / بايظ / ناقص | Good / spoiled / missing | The counts of a workshop return: good is used for the order's item; spoiled and missing are the gap. |
 | فرق ورشة | Workshop gap | Spoiled + missing pieces: Management decides, the workshop pays or our waste. |
 | مرتجع (RT) | Customer return | A piece a customer sent back: to stock (plain or unused) or waste (printed). |
 | هالك (WST) | Waste | Pieces spoiled or lost, with a reason and a photo. |
@@ -64,3 +64,8 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | للصرف | To issue | Stage 2: paid items whose materials haven't been issued. |
 | التغليف المستخدم (5150) | Packaging used (5150) | Stage 2: the books' cost account for packaging issued in bulk (W-22, Management's answer pending on #205). |
 | إذن مخزن | Warehouse note | Stage 2: how the books name a line that came from a warehouse note. |
+| ما اتستخدمش | Unused | Stage 3: a spare handed over and given back untouched: back on our shelf. |
+| الورشة تتحمّل | The workshop pays | Stage 3: Management's decision: the gap's cost comes off what we owe the workshop (Dr 2150). |
+| هالك علينا | Our waste | Stage 3: Management's decision: the gap's cost is our waste (5400). |
+| خامات على الورشة | Our pieces charged to them | Stage 3: the line on a workshop's statement for a gap it pays. |
+| ميعاد الرجوع | Due back | Stage 3: the day a hand-over is due back (the day agreed when the job was sent). |
