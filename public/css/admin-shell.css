@@ -95,6 +95,10 @@ body.na #dash > .notice { margin: 0 0 12px; }
 .na-latest .row:first-of-type { border-top: 0; }
 .na-latest .row:hover b { text-decoration: underline; }
 .na-latest .row b { white-space: nowrap; } .na-latest .row small { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A name in the other script (an Arabic name on the English page, an English one on the Arabic page) is cut at its own
+   end, not its beginning: the name's <bdi> takes its own direction (dir=auto), so it is the box that clips, with its
+   «…» after the last letter that fits (QA #152). Also the search results' names. */
+.na-latest .row small > bdi, .na-res-who > bdi { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
 .na-latest .row .amt { white-space: nowrap; }
 .na-mine { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .na-mine li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14.5px; }
