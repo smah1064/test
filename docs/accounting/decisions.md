@@ -425,6 +425,8 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Cost:** a machine bought on credit is typed on the partners page, not in the bills' screen. A bill line on account
   1500 (possible through the server since stage 1) still counts as a machine's cost but has no life: if the bills'
   form gets a «أصل» choice later, it can create the asset from the line.
+- **Management's answer (2 Dec 2026, in the accounting chat):** "A": keep it as built. Machines are added with
+  «+ أصل جديد» on the partners page; no «أصل» choice in the bills' form.
 
 ### D-51. Depreciation worked out, month by month, up to the current month
 - **Date / who:** 2 Dec 2026, the accounting chat, for decision 11 (straight line) and plan §4.
