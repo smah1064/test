@@ -1,7 +1,7 @@
 # «المخزن» Warehouse: the full plan
 
 Studied by the main chat; the decisions are Management's answers in the interview of 2 Dec 2026 (main chat), kept on the
-`[DECISION]` issue named in `docs/handoff/warehouse.md`. Built by the «Warehouse» chat on the second account (its
+issue #202 (`[DECISION] Warehouse`). Built by the «Warehouse» chat on the second account (its
 brief: `docs/handoff/warehouse.md`).
 
 **No pictures were drawn yet.** Management's rule (CLAUDE.md, 30 Nov) is a picture first, code only after his yes:
