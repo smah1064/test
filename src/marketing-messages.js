@@ -61,8 +61,8 @@ const CART = {
   en: { subject: 'Your design is still in your cart', hi: (n) => `Hi${n ? ` ${n}` : ''} 👋`, body: (items, url) => `Still in your cart: ${items}. Your design is saved; finish here: ${url}`, sep: ', ' },
 };
 const STOPPED = {
-  ar: { title: 'وقفنا الرسايل', text: 'تمام، مش هنبعتلك عروض ولا أخبار تاني. رسايل طلباتك (الدفع والشحن) هتوصلك عادي.', home: 'الرجوع للموقع', bad: 'الرابط ده مش شغال. لو عايز توقف الرسايل ابعتلنا «وقف» على واتساب.' },
-  en: { title: 'Messages stopped', text: 'Done: we won’t send you offers or news again. Messages about your orders (payment and delivery) still reach you.', home: 'Back to the site', bad: 'This link doesn’t work. To stop messages, send us “STOP” on WhatsApp.' },
+  ar: { title: 'وقفنا الرسايل', text: 'تمام، مش هنبعتلك عروض ولا أخبار تاني. رسايل طلباتك (الدفع والشحن) هتوصلك عادي.', home: 'الرجوع للموقع', badTitle: 'الرابط ده مش شغال', bad: 'الرابط ده مش شغال. لو عايز توقف الرسايل ابعتلنا «وقف» على واتساب.' },
+  en: { title: 'Messages stopped', text: 'Done: we won’t send you offers or news again. Messages about your orders (payment and delivery) still reach you.', home: 'Back to the site', badTitle: 'This link doesn’t work', bad: 'This link doesn’t work. To stop messages, send us “STOP” on WhatsApp.' },
 };
 const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 
@@ -363,8 +363,10 @@ function mount(app, { store, dataDir, guard, HttpError, customer = null, siteBas
   const stopPage = (res, lang, ok) => {
     const s = STOPPED[lang2(lang)];
     const l = lang2(lang);
+    // (A link that doesn't work never says «وقفنا الرسايل»: QA #179.)
+    const title = ok ? s.title : s.badTitle;
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
-    res.status(ok ? 200 : 400).type('html').send(`<!doctype html><html lang="${l}" dir="${l === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(s.title)}</title><link rel="stylesheet" href="/css/marketing-site.css"></head><body class="mk-stop-page"><main class="mk-stop-card"><img src="/img/logo-${l}-header.svg" alt="${l === 'ar' ? 'إبداع' : 'ebda3'}" height="40"><h1>${ok ? `✓ ${esc(s.title)}` : esc(s.title)}</h1><p>${esc(ok ? s.text : s.bad)}</p><a href="/">${esc(s.home)}</a></main></body></html>`);
+    res.status(ok ? 200 : 400).type('html').send(`<!doctype html><html lang="${l}" dir="${l === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="stylesheet" href="/css/marketing-site.css"></head><body class="mk-stop-page"><main class="mk-stop-card"><img src="/img/logo-${l}-header.svg" alt="${l === 'ar' ? 'إبداع' : 'ebda3'}" height="40"><h1>${ok ? `✓ ${esc(title)}` : esc(title)}</h1><p>${esc(ok ? s.text : s.bad.replace(/^[^.]*\.\s*/, ''))}</p><a href="/">${esc(s.home)}</a></main></body></html>`);
   };
   app.get('/stop', (req, res) => {
     store.sync();

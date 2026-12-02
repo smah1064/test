@@ -290,3 +290,23 @@ test('the message log is in the data folder; no email addresses in it', () => {
   const all = files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
   assert.ok(!/@x\.test/.test(all), 'no emails in the log (only the person\'s key)');
 });
+
+test('#179: a stop link that doesn\'t work never says «وقفنا الرسايل»; its heading says the link doesn\'t work', async () => {
+  for (const [q, lang] of [['t=bad-token&l=ar', 'ar'], ['l=en', 'en'], ['t=x.y&l=en', 'en']]) {
+    const r = await fetch(`${S.base}/stop?${q}`);
+    assert.strictEqual(r.status, 400);
+    const html = await r.text();
+    const h1 = (html.match(/<h1>([^<]*)<\/h1>/) || [])[1];
+    const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1];
+    if (lang === 'ar') {
+      assert.strictEqual(h1, 'الرابط ده مش شغال', html);
+      assert.doesNotMatch(html, /وقفنا الرسايل/);
+      assert.match(html, /ابعتلنا «وقف» على واتساب/);
+    } else {
+      assert.strictEqual(h1, 'This link doesn’t work', html);
+      assert.doesNotMatch(html, /Messages stopped/);
+      assert.match(html, /send us “STOP” on WhatsApp/);
+    }
+    assert.strictEqual(title, h1);
+  }
+});
