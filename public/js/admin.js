@@ -686,9 +686,11 @@
   const piecesOf = (item) => Math.max(1, Number(item.copies) || qtyLines(item).reduce((n, l) => n + Number(l.qty), 0) || 1);
   const piecesText = (n) => t('adminQty.n.' + (n === 1 ? 'one' : n === 2 ? 'two' : n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many'), { n: POD.num(n) });
   /** "1,200 copies" for packs (200 cards + 1000 cards), else "2 pieces" (QA 25 Nov). */
+  // (An item ordered as one pack size, «٣٢ صفحة × ١٠٠ نسخة», has no quantity lines: its size is the pack. QA #147.)
+  const packLines = (item) => (qtyLines(item).length ? qtyLines(item) : item.size && item.size.pack ? [{ qty: Math.max(1, Number(item.copies) || 1), size: item.size }] : []);
   const countText = (item) => {
-    const copies = POD.packCopies ? POD.packCopies(qtyLines(item)) : null;
-    return copies != null ? POD.plural(POD.packWord ? POD.packWord(qtyLines(item)) : 'qty.copies', copies) : piecesText(piecesOf(item));
+    const copies = POD.packCopies ? POD.packCopies(packLines(item)) : null;
+    return copies != null ? POD.plural(POD.packWord ? POD.packWord(packLines(item)) : 'qty.copies', copies) : piecesText(piecesOf(item));
   };
   /** True when the shop prints more than one piece of this item in colours/sizes listed in quantities. */
   const hasQty = (item) => qtyLines(item).length > 1 || (qtyLines(item).length === 1 && piecesOf(item) > 1);
@@ -972,7 +974,9 @@
         </div>
       </div>` : '';
     // (One file is "recommended" on a card: a folded sheet's or a lantern's pack, said above. Two were: QA #99, L-4.)
-    const only = item.foldSheet || (item.workshopPack && item.sides[0] === s) || item.paged;
+    // A names list: the file with every name is the one to print; a side's own files have only the first name, so
+    // they are a sample, never «موصى به» (QA #148: 10,000 cards of one person could be printed from them).
+    const only = item.foldSheet || (item.workshopPack && item.sides[0] === s) || item.paged || Boolean(item.merge);
     // A booklet's pages one by one: folded under one line, the whole booklet's files above are the ones to use
     // (Management, 1 Dec 2026: 32 pages showed 160 buttons and 32 «موصى به»).
     const sides = item.sides || [];
@@ -981,7 +985,7 @@
     const close = fold && sides[sides.length - 1] === s ? '</details>' : '';
     return packBlock + mergeBlock + bookletBlock + foldBlock + open + `
       <div class="print-files-block">
-        <div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(item.calendar ? t('admin.calendarFiles') : t('admin.files', { side: tr(s.name) }))}</div>
+        <div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(item.calendar ? t('admin.calendarFiles') : item.merge ? t('admin.filesSample', { side: tr(s.name) }) : t('admin.files', { side: tr(s.name) }))}</div>
         <div class="print-files">
           ${formats.filter((f) => !s.fan || /^fan-/.test(f)).map((f) => `<button class="btn btn-sm ${f === rec && !only ? 'btn-primary' : ''}" data-download="${esc(s.printUrl)}?format=${f}">⬇ ${esc(t('fmt.' + f))}${f === rec && !only ? ` <span class="rec">· ${esc(t('admin.recommended'))}</span>` : ''}</button>`).join('')}
         </div>
@@ -1055,8 +1059,11 @@
     // (Sublimation and DTF go as the file made for them, the mirrored print or the film: the plain PDF would print
     // the wrong way round on the transfer. Tester 1, 26 Nov.)
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
-    const transfer = !item.kind && !item.merge && procs.length === 1 && ['sublimation', 'dtf'].includes(procs[0]) ? RECOMMENDED[procs[0]] : null;
-    const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-pdf'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...(item.uvWhite ? ['uv-white'] : [])];
+    // (DTG: the transparent PNG the job card recommends, and the white underbase when any piece is a dark colour, as
+    // the card says. QA #156: the plain PDF was ticked and no white layer for black T-shirts.)
+    const transfer = !item.kind && !item.merge && procs.length === 1 && ['sublimation', 'dtf', 'dtg'].includes(procs[0]) && offered.includes(RECOMMENDED[procs[0]]) ? RECOMMENDED[procs[0]] : null;
+    const underbase = transfer === 'png' && procs[0] === 'dtg' && anyDark(item) && offered.includes('dtg-white') ? ['dtg-white'] : [];
+    const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-pdf'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...underbase, ...(item.uvWhite ? ['uv-white'] : [])];
     // (Sent again while it is at the same house: its agreed day and sample choice as they are. Else a sample when the
     // customer asked for one.)
     const trip = job ? job.house : item.house;

@@ -259,7 +259,10 @@ const embSideName = (host) => ({ en: `${pickEnName(host.name)} embroidery`, ar: 
 function pickEnName(n) { return n && typeof n === 'object' ? n.en || '' : String(n || ''); }
 /** How many sides of the product carry something (the embroidery counts as the side it is on). */
 function decoratedSides(d) {
-  return Math.max(1, new Set((d.sides || []).map((sd) => sd.on || sd.id)).size);
+  // Printed sides only: embroidery is its own price (the product's embroidery surcharge, set in the dashboard), so a
+  // side that is only stitched is not a printed side (Management, 1 Dec 2026, QA #159: front embroidery + back print
+  // is one printed side + embroidery, 600, not 700).
+  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery').map((sd) => sd.on || sd.id)).size);
 }
 /** The side that is embroidered (the others print as usual); null for printed designs. Older designs had only that side. */
 function embSideOf(d) {
@@ -316,6 +319,13 @@ function fieldsOf(designs) {
 
 /** A pack size's marks for the cart, order and invoice: "100 cards" × 2 is 200 copies, not 2 pieces. */
 const packOf = (z) => (z && z.pack ? { pack: true, ...(z.copies ? { copies: z.copies } : {}), ...(z.unit ? { unit: z.unit } : {}) } : {});
+/** An item's one size with its pack marked ({ pack, copies, unit }), from the product as it is now. */
+function sizeWithPack(productId, size) {
+  if (!size || typeof size !== 'object' || size.pack) return size;
+  const p = getProduct(productId);
+  const z = p && (p.sizes || []).find((x) => x.id === size.id);
+  return z && z.pack ? { ...size, ...packOf(z) } : size;
+}
 /** Quantity lines with their packs marked, from the product as it is now (designs saved before the marks too). */
 function withPacks(productId, lines) {
   if (!Array.isArray(lines)) return lines || null;
@@ -359,7 +369,9 @@ function publicItem(item) {
     productId: item.productId,
     productName: item.productName,
     color: item.color,
-    size: item.size,
+    // A pack's copies with its size («٣٢ صفحة × ١٠٠ نسخة» is 100 copies), from the product as it is now, so every
+    // screen counts the copies, not "1 piece" (QA #147).
+    size: sizeWithPack(item.productId, item.size),
     sides: item.sides.map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s) })),
     price: item.price,
     status: item.status,
@@ -11425,16 +11437,36 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    * What a job costs at a printer / workshop from its price list: each size at its own price, a plan's step at its
    * method's price when the list has one. { amount, priced, unit (one price for every line), pieces, sides }.
    */
+  // The product's size as it is now (an order's item keeps only its id and label).
+  const sizeDefOf = (item, size) => {
+    const p = getProduct(item.productId);
+    const id = size && (size.id || size);
+    return (p && (p.sizes || []).find((z) => z.id === id)) || null;
+  };
+  /** Copies in one of this size: a pack's copies (a booklet «٣٢ صفحة × ١٠٠ نسخة» is 100), else 1 (QA #154). */
+  const perPack = (item, size) => {
+    const z = sizeDefOf(item, size);
+    const c = Number((size && size.pack && size.copies) || (z && z.pack && z.copies)) || 1;
+    return Math.max(1, c);
+  };
   function jobListCost(item, houseId, plan, job, step) {
-    const sides = step ? Math.max(1, step.sides.length) : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length);
+    // A paged product (booklets) prints all its pages, designed or not: the size's pages (32), not the 6 designed
+    // ones (QA #154). Other products: the sides with something printed on them.
+    const zPaged = getProduct(item.productId) && getProduct(item.productId).paged ? sizeDefOf(item, item.size) : null;
+    const sides = step ? Math.max(1, step.sides.length) : zPaged && zPaged.pages ? zPaged.pages : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length);
     const partLines = job ? plans.partLines(item, plan, job.part, copiesOf(item)) : null;
-    const pieces = partLines ? partLines.reduce((n, l) => n + l.qty, 0) : copiesOf(item);
-    // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov).
-    const lines = partLines ? partLines.map((l) => ({ qty: l.qty, size: l.size || item.size }))
+    // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov). A pack counts its
+    // copies: 100 booklets at 25 each is 2,500, not 25 (QA #154); a names list of 100 × a pack of 100 cards is 10,000.
+    const lines = (partLines ? partLines.map((l) => ({ qty: l.qty, size: l.size || item.size }))
       : item.quantities && item.quantities.length ? item.quantities.map((l) => ({ qty: l.qty, size: l.size }))
-        : item.kind === 'photoset' && Array.isArray(item.photos) ? item.photos.map((ph) => ({ qty: ph.copies, size: ph.size })) : [{ qty: pieces, size: item.size }];
-    // (A step at its own price when the list has one for that method: Management, 30 Nov.)
-    const priced = lines.map((l) => ({ ...l, price: finance.housePriceFor(store.db, houseId, { productId: item.productId, size: l.size }, step ? step.process : undefined) }));
+        : item.kind === 'photoset' && Array.isArray(item.photos) ? item.photos.map((ph) => ({ qty: ph.copies, size: ph.size })) : [{ qty: copiesOf(item), size: item.size }])
+      .map((l) => ({ ...l, qty: (Number(l.qty) || 0) * perPack(item, l.size) }));
+    const pieces = lines.reduce((n, l) => n + l.qty, 0);
+    // (A step at its own price when the list has one for that method: Management, 30 Nov. A job sent whole uses the
+    // item's own method when it has one (a booklet is «paper»), then any-method lines: QA #154.)
+    const procs = dispatch.processesOf(item).filter((x) => x !== 'embroidery');
+    const how = step ? step.process : procs.length === 1 ? procs[0] : undefined;
+    const priced = lines.map((l) => ({ ...l, price: finance.housePriceFor(store.db, houseId, { productId: item.productId, size: l.size }, how) }));
     const price = priced.every((l) => l.price) ? priced[0].price : null;
     const amount = price ? finance.round2(priced.reduce((n, l) => n + finance.jobAmount(l.price, sides, Number(l.qty) || 0), 0)) : 0;
     const same = price && priced.every((l) => l.price === price);
@@ -11811,7 +11843,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             charges.push({
               id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
               date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
-              text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${size}` : ''}`, productId: item.productId, sides, pieces,
+              // (The size's name, «٣٢ صفحة × ١٠٠ نسخة», not its id «32-100»: QA #154.)
+              text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
               ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
             });
           }
