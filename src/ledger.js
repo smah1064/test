@@ -335,7 +335,7 @@ function postPayables(db, out, ctx) {
     const party = b.partyId;
     const pc = partyCode(party);
     const lines = [];
-    for (const l of b.lines || []) lines.push(dr(l.materialId ? '1300' : (l.account && /^\d{4}$/.test(l.account) ? l.account : '5100'), l.total));
+    for (const l of b.lines || []) lines.push(l.assetId ? dr('1500', l.total, { party: `a-${l.assetId}`, name: l.text }) : dr(l.materialId ? '1300' : (l.account && /^\d{4}$/.test(l.account) ? l.account : '5100'), l.total)); // (D-50: a machine's line names it)
     lines.push(cr(pc, round2((b.lines || []).reduce((n, l) => n + (Number(l.total) || 0), 0)), { party }));
     out.push(entry(`bill-${b.id}`, b.date, b.createdAt, { type: 'bill', id: b.id, partyId: party, no: b.no || '' }, L(`Bill ${b.no || ''} from ${ctx.partyName(party)}`, `فاتورة ${b.no || ''} من ${ctx.partyName(party)}`), lines));
   }

@@ -79,6 +79,7 @@ const WORDS = {
   badEmployee: { en: 'Choose an employee.', ar: 'اختار موظف.' },
   badMonths: { en: 'Spread it over 2 to 24 months.', ar: 'قسّطها على من ٢ لـ ٢٤ شهر.' },
   payrollApproved: { en: 'This month is approved: reopen it first.', ar: 'الشهر ده اتعتمد: افتحه الأول.' },
+  assetFromBill: { en: 'This machine came with a supplier\'s bill: cancel the bill (in Suppliers & printers) and it goes with it.', ar: 'الأصل ده جه مع فاتورة مورد: الغي الفاتورة (من «الموردين والمطابع») وهو هيتلغي معاها.' },
   payrollNegative: { en: 'A salary comes out below zero: the deductions are more than the pay. Fix it before approving.', ar: 'في مرتب طالع بالسالب: الخصومات أكتر من المرتب. صلّحه قبل الاعتماد.' },
   payrollNotApproved: { en: 'Approve the month first.', ar: 'اعتمد الشهر الأول.' },
   payrollPaid: { en: 'Someone was already paid this month: it can\'t be reopened.', ar: 'في حد اتدفعله الشهر ده: مينفعش يتفتح تاني.' },
@@ -1217,6 +1218,8 @@ function mount(app, deps) {
   app.delete('/api/admin/books/assets/:id', guard, (req, res) => {
     const a = assetFor(req.params.id);
     if (a.opening) throw new HttpError(409, 'assetGone');
+    // (D-50: one bought with a bill goes when the bill is cancelled, in «الموردين والمطابع», so the two never differ.)
+    if (a.from && a.from.billId) throw new HttpError(409, 'assetFromBill');
     lockCheck(a.date);
     if (assets.stateOn(a, today(), (store.db.books || {}).startDate).months > 0 || a.disposed) throw new HttpError(409, 'assetUsed');
     store.mutate((db) => { db.assets.find((x) => x.id === a.id).void = { at: new Date().toISOString(), ...who(req) }; });

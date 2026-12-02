@@ -425,8 +425,13 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Cost:** a machine bought on credit is typed on the partners page, not in the bills' screen. A bill line on account
   1500 (possible through the server since stage 1) still counts as a machine's cost but has no life: if the bills'
   form gets a «أصل» choice later, it can create the asset from the line.
-- **Management's decision (2 Dec 2026):** keep «+ أصل جديد» as built. Machines are entered on the partners page; the
-  bills' form does not change. (Also posted on #142, where the question had been sent to the main chat.)
+- **Management's decision (2 Dec 2026, in the main chat, posted on #142):** keep «+ أصل جديد» as built, **and** the
+  main chat adds «ده أصل (ماكينة)» to the bills' form after the release. Done: a line with no material ticked «ده أصل
+  (ماكينة)», with «عمره كام سنة؟» (1 to 50 years), goes to 1500 naming the machine (`party: a-<id>`); saving the bill makes
+  the machine in «الشركاء والأصول» with `from: { billId, partyId }`, its cost the line's total, spread from the bill's
+  month. It has no purchase entry of its own and is not listed again on the supplier's statement (the bill is), so its
+  cost is counted once. Cancelling the bill voids the machine with it; the machine alone can't be taken back
+  (`assetFromBill`). Tests: `test/acct-bill-asset-d50.test.js`, `test/e2e/bill-asset-d50.e2e.js`.
 
 ### D-51. Depreciation worked out, month by month, up to the current month
 - **Date / who:** 2 Dec 2026, the accounting chat, for decision 11 (straight line) and plan §4.

@@ -10986,6 +10986,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         }
       }
       db.bills.push(saved);
+      // (D-50: a line ticked «ده أصل (ماكينة)» is a machine in «الشركاء والأصول», bought with this bill: its cost is the
+      // bill's line (the bill posts Dr 1500 / Cr the supplier), spread over its life from the bill's month.)
+      for (const l of saved.lines) {
+        if (!l.asset) continue;
+        db.assets ||= [];
+        const a = { id: crypto.randomUUID(), name: l.text, cost: l.total, scrap: 0, lifeMonths: l.asset.lifeMonths, date: saved.date, from: { billId: saved.id, partyId: p.id }, createdAt: now, ...whoStamp(req) };
+        db.assets.push(a);
+        l.assetId = a.id;
+      }
       // Lines naming a material: into stock at their price (first settling pieces used while there was none).
       for (const l of saved.lines) if (l.materialId) stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.price, date: saved.date, source: 'bill', billId: saved.id, partyId: p.id, at: now, id: crypto.randomUUID() });
       let pay = null;
@@ -11152,6 +11161,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       b.void = { at: new Date().toISOString(), ...whoStamp(req) };
       // (Its stock: what is still there goes; what was already used stays used, at what it cost.)
       stock.voidBillLots(db, b.id, b.void.at);
+      // (A machine bought with it goes with it: D-50.)
+      for (const a of db.assets || []) if (!a.void && a.from && a.from.billId === b.id) a.void = { at: b.void.at, ...whoStamp(req), withBill: b.id };
       // (What was paid with it stays as a payment on the account: it is money that left.)
       return b;
     });

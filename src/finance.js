@@ -116,9 +116,20 @@ function cleanBill(body, { materials = [] } = {}) {
     // counted in pieces would be 2 pieces. Review, 29 Nov.)
     // (acct: a line with no material may name the account it goes to in the books, e.g. 6500 for a repair; the
     // default is materials used, 5100. Accounting plan §5.5.)
-    const account = !mat && l.account != null && l.account !== '' ? String(l.account) : null;
+    let account = !mat && l.account != null && l.account !== '' ? String(l.account) : null;
     if (account && !/^(1500|5[1-5]00|6\d{3})$/.test(account)) return { error: 'badAccount' };
-    lines.push({ ...(mat ? { materialId: mat.id } : {}), text: what, qty, unit: mat ? mat.unit : text(l.unit, 20), price, total: round2(qty * price), ...(account ? { account } : {}) });
+    // («ده أصل (ماكينة)», D-50, Management 2 Dec 2026: a machine bought with this bill, spread over its years. Not a
+    // material line. It goes to 1500, and saving the bill makes the machine in «الشركاء والأصول».)
+    let asset = null;
+    if (!mat && l.asset && typeof l.asset === 'object') {
+      const years = Number(String(l.asset.years == null ? '' : l.asset.years).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+      const lifeMonths = Math.round(years * 12);
+      if (!(Number.isFinite(years) && lifeMonths >= 1 && lifeMonths <= 600)) return { error: 'assetLife' };
+      if (!(qty * price > 0)) return { error: 'badAmount' };
+      asset = { lifeMonths };
+      account = '1500';
+    }
+    lines.push({ ...(mat ? { materialId: mat.id } : {}), text: what, qty, unit: mat ? mat.unit : text(l.unit, 20), price, total: round2(qty * price), ...(account ? { account } : {}), ...(asset ? { asset } : {}) });
   }
   const total = round2(lines.reduce((n, l) => n + l.total, 0));
   if (!(total > 0)) return { error: 'badAmount' };
@@ -167,7 +178,8 @@ function entriesOf(db, partyId) {
     out.push({ id: c.id, kind: 'cheque', date: c.date, at: c.createdAt, debit: c.dir === 'in' ? c.amount : 0, credit: c.dir === 'out' ? c.amount : 0, no: c.no, ref: c.no, dueDate: c.dueDate });
   }
   // (acct: a machine bought on credit from them is owed like a bill. Accounting stage 5, D-50.)
-  for (const a of db.assets || []) if (!a.void && !a.opening && a.from && a.from.partyId === partyId) out.push({ id: a.id, kind: 'asset', date: a.date, at: a.createdAt, debit: a.cost, credit: 0, text: a.name });
+  // (One bought with a bill is on the statement as that bill already: D-50.)
+  for (const a of db.assets || []) if (!a.void && !a.opening && a.from && !a.from.billId && a.from.partyId === partyId) out.push({ id: a.id, kind: 'asset', date: a.date, at: a.createdAt, debit: a.cost, credit: 0, text: a.name });
   // (The same day: what we owe before what we paid, so the running balance never shows paying before buying.)
   const order = { bill: 0, asset: 0, job: 1, return: 2, cheque: 3, payment: 3 };
   return out.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind] || String(a.at || '').localeCompare(String(b.at || '')));

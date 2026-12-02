@@ -471,3 +471,11 @@ dialog.fin-dlg.fin-br-big.side { position: fixed; inset-block: 68px 0; inset-inl
   .fin-br-tools .btn { flex: 1 1 calc(50% - 4px); justify-content: center; }
   dialog.fin-dlg.fin-br-big { width: 100vw; height: 100%; max-width: 100vw; border-radius: 0; }
 }
+/* «ده أصل (ماكينة)» under a bill's line (D-50): a tick, and once ticked how many years it lasts. */
+.fin-lines .fin-asset-row td { padding-top: 0; border-top: 0; }
+.fin-lines .fin-asset-tick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.fin-lines .fin-asset-tick input { width: 20px; min-height: 0; height: 20px; margin: 0; flex: none; }
+.fin-lines .fin-asset-years { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 14px; flex-wrap: wrap; }
+.fin-lines .fin-asset-years input { width: 84px; }
+.fin-lines .fin-asset-hint { display: block; margin-top: 4px; }
+@media (max-width: 640px) { .fin-lines .fin-asset-years { margin-inline-start: 0; } }

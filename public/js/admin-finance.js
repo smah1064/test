@@ -119,7 +119,14 @@ window.AdminFinance = (() => {
       const s = lineSums(l);
       if (s.qty === undefined) return { error: 'fin.e.lineQty', n, field: `line-${i}-qty` };
       if (s.price === undefined) return { error: 'fin.e.linePrice', n, field: `line-${i}-price` };
-      lines.push({ ...(l.materialId ? { materialId: l.materialId } : {}), text: String(l.text || '').replace(/\s+/g, ' ').trim(), qty: s.qty, unit: String(l.unit || '').trim(), price: s.price });
+      // («ده أصل (ماكينة)», D-50: how many years it lasts, 1 to 50; the books spread its price over them.)
+      let asset = null;
+      if (l.isAsset && !l.materialId) {
+        const years = Number(String(l.years == null ? '' : l.years).replace(/[٠-٩]/g, (x) => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[٫,]/g, '.').trim());
+        if (!(years > 0 && years <= 50)) return { error: 'fin.e.assetYears', n, field: `line-${i}-years` };
+        asset = { years };
+      }
+      lines.push({ ...(l.materialId ? { materialId: l.materialId } : {}), text: String(l.text || '').replace(/\s+/g, ' ').trim(), qty: s.qty, unit: String(l.unit || '').trim(), price: s.price, ...(asset ? { asset } : {}) });
     }
     if (!lines.length) return { error: 'fin.e.noLines', field: 'line-0-text' };
     const { total } = billSums(lines);
@@ -1341,7 +1348,10 @@ window.AdminFinance = (() => {
         <td class="fin-lc-price"><label><span class="fin-cl">${col('price')}</span><input type="text" inputmode="decimal" data-fin-money data-l="price" data-i="${i}" name="line-${i}-price" value="${esc(l.price)}" maxlength="14" dir="ltr" autocomplete="off" aria-label="${col('price')} ${n}"></label></td>
         <td class="fin-lt"><span class="fin-cl">${col('total')}</span><b data-lt="${i}"></b></td>
         <td class="fin-ldel">${d.lines.length > 1 ? `<button type="button" class="btn btn-sm" data-fin="line-del" data-i="${i}" aria-label="${esc(t('fin.b.del', { n: P().num(i + 1) }))}" title="${esc(t('fin.b.del', { n: P().num(i + 1) }))}">${I('x')}</button>` : ''}</td>
-      </tr>`; }).join('');
+      </tr>${l.materialId ? '' : `<tr class="fin-asset-row" data-asset-row="${i}"><td colspan="${withMat ? 7 : 6}">
+        <label class="fin-asset-tick"><input type="checkbox" data-l="isAsset" data-i="${i}" name="line-${i}-asset"${l.isAsset ? ' checked' : ''}> ${esc(t('fin.b.asset'))}</label>
+        ${l.isAsset ? `<label class="fin-asset-years">${esc(t('fin.b.assetYears'))} <input type="text" class="fin-in" inputmode="decimal" data-l="years" data-i="${i}" name="line-${i}-years" value="${esc(l.years || '')}" maxlength="4" dir="ltr" autocomplete="off"></label><span class="muted small fin-asset-hint">${esc(t('fin.b.assetHint'))}</span>` : ''}
+      </td></tr>`}`; }).join('');
     return `<div class="fin" data-fin-screen="bill">
       <div class="fin-top">${backBtn('bill-cancel')}</div>
       <h1 class="fin-h1">${esc(t('fin.b.title'))}</h1>
@@ -2215,6 +2225,15 @@ window.AdminFinance = (() => {
       if (e.type === 'change') {
         pickMaterial(Number(el.dataset.i), el.value);
         hideSug(Number(el.dataset.i));
+      }
+    } else if (el.dataset.l === 'isAsset') {
+      // («ده أصل (ماكينة)», D-50: ticked, the years box shows under the line.)
+      const i = Number(el.dataset.i);
+      if (d.lines[i] && e.type === 'change') {
+        d.lines[i].isAsset = el.checked;
+        renderParties();
+        const y = root().querySelector(`[data-fin-bill] [data-l="years"][data-i="${i}"]`);
+        if (y) y.focus();
       }
     } else if (el.dataset.l) {
       const i = Number(el.dataset.i);

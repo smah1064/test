@@ -160,7 +160,8 @@ ledger.addRule((db, out) => {
   for (const a of db.assets || []) {
     if (a.void) continue;
     const who = { party: partyOf(a.id), name: a.name };
-    if (!a.opening && a.from) {
+    // (D-50: one bought with a bill is posted by the bill itself, Dr 1500 / Cr the supplier: no entry of its own.)
+    if (!a.opening && a.from && !a.from.billId) {
       const credit = a.from.placeId ? ledger.cr(ledger.placeCode(db, a.from.placeId) || '1101', a.cost) : ledger.cr(ledger.partyCode(a.from.partyId), a.cost, { party: a.from.partyId });
       out.push(ledger.entry(`as-${a.id}`, a.date, a.createdAt, { type: 'asset', id: a.id, receiptNo: a.receiptNo }, L(`Machine bought: ${a.name}`, `أصل اتشرى: ${a.name}`), [ledger.dr('1500', a.cost, who), credit]));
     }
