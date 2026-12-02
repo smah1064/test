@@ -135,6 +135,10 @@ async function answer(page, yes) {
   const text = plain(await page.textContent('dialog.pm-ask'));
   await page.click(`dialog.pm-ask [data-pm-ask="${yes ? 'ok' : 'no'}"]`);
   await page.waitForSelector('dialog.pm-ask', { state: 'detached' });
+  // (The question's own Back step is taken off a moment after it closes (common.js backStep): a person can't press Back
+  // that fast, a test can, and the two Backs then cross. Wait for it, as a person's hand would.)
+  // (When the answer opens another screen, that screen may keep a step of its own: then it's only a short wait.)
+  await page.waitForFunction(() => !(history.state && Number.isInteger(history.state.podStep)), null, { timeout: 1500 }).catch(() => {});
   return text;
 }
 const row = (page, id) => page.locator(`#pm-rows .pm-row[data-id="${id}"]`);
