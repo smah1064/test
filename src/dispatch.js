@@ -181,6 +181,8 @@ const cm = (inches) => Math.round(inches * 2.54 * 10) / 10;
 /** Digits in the message language: Arabic-Indic in Arabic, Latin in English. */
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 const digits = (v, lang) => (lang === 'ar' ? String(v).replace(/\d/g, (d) => ARABIC_DIGITS[d]).replace(/(\S)\.(\S)/g, '$1٫$2') : String(v));
+/** A count with its thousands mark: «١٠٬٠٠٠» / "10,000" (QA #149: the printer read «١٠٠٠٠ نسخة»). */
+const countDigits = (n, lang) => (Number.isInteger(Number(n)) ? digits(Number(n).toLocaleString('en-US').replace(/,/g, lang === 'ar' ? '٬' : ','), lang) : digits(n, lang));
 /** "3 cm lower, 2 cm left" in the message language. */
 function placement(o, lang) {
   const ar = lang === 'ar';
@@ -209,7 +211,7 @@ function countText(n, word, lang) {
   if (lang !== 'ar') return `${Number(n).toLocaleString('en-US')} ${n === 1 ? w[0] : w[1]}`;
   if (n === 1) return w[0];
   if (n === 2) return w[1];
-  return `${digits(n, lang)} ${n % 100 >= 3 && n % 100 <= 10 ? w[2] : w[3]}`;
+  return `${countDigits(n, lang)} ${n % 100 >= 3 && n % 100 <= 10 ? w[2] : w[3]}`;
 }
 function quantityText(item, lang) {
   const given = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : null;
@@ -229,16 +231,16 @@ function quantityText(item, lang) {
   const counted = packs && lines.every((l) => perPack(l) > 0);
   const total = counted ? lines.reduce((n, l) => n + qtyOf(l) * perPack(l), 0) : 0;
   if (new Set(lines.map((l) => l.size && l.size.id)).size > 1 && lines.some(isPack)) {
-    const list = lines.map((l) => `${pick(l.size && l.size.label, lang)} ×${digits(l.qty, lang)}`).join(' + ');
+    const list = lines.map((l) => `${pick(l.size && l.size.label, lang)} ×${countDigits(l.qty, lang)}`).join(' + ');
     // One total only when every pack prints the same thing (the same paper size / page count: "family").
     const oneFamily = new Set(lines.map((l) => (sizeOf(l) || {}).family)).size === 1;
     return counted && oneFamily ? `${countText(total, unit(lines[0]), lang)} (${list})` : list;
   }
   const n = given ? lines.reduce((k, l) => k + qtyOf(l), 0) : item.copies || 1;
-  if (!counted) return digits(n, lang);
+  if (!counted) return countDigits(n, lang);
   const each = perPack(lines[0]);
   const packsText = lang === 'ar'
-    ? (n === 1 ? `${countText(1, 'pack', lang)} فيه ${digits(each, lang)}` : `${countText(n, 'pack', lang)}، كل باكو ${digits(each, lang)}`)
+    ? (n === 1 ? `${countText(1, 'pack', lang)} فيه ${countDigits(each, lang)}` : `${countText(n, 'pack', lang)}، كل باكو ${countDigits(each, lang)}`)
     : `${countText(n, 'pack', lang)} of ${each.toLocaleString('en-US')}`;
   return `${countText(total, unit(lines[0]), lang)} (${packsText})`;
 }
