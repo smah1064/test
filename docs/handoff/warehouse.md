@@ -9,7 +9,18 @@ English). Started 2 Dec 2026. Management's decisions are in the plan (§2) and o
 No pictures exist yet. Stage 0: draw the 9 screens of §5 (HTML mock-ups in `docs/warehouse/mockup/`, screenshots
 in `docs/warehouse/pictures/`, Arabic and English, 1366 and 360 px, in the style of `docs/accounting/pictures/`),
 show them to Management in this chat, and wait for his yes. Anything new beyond the approved pictures is drawn
-first too. Questions for him are asked here, in this chat.
+first too.
+
+## Questions along the way (Management, 2 Dec 2026)
+Questions go **to the main chat, which asks Management** and posts his answer back. His standing OK for this (2 Dec
+2026): a question needs no OK from him first.
+- Before asking, check the plan, issue #202 and its comments: he may have answered already.
+- Open one issue per question: `[Q] Warehouse: <short question>`. Body: what you need decided, why, the choices
+  with your recommendation first, and what you will do meanwhile. Ask several small questions in one issue when
+  they belong together.
+- Carry on with the parts the question does not block. The main chat answers on the issue (his words and the date),
+  copies the decision to #202, and closes it. Read your `[Q]` issues' comments at the start of each work session.
+- A question he answers you directly in this chat is posted on #202 by you, with the date.
 
 ## Getting the code
 The site's code is on the live branch `ccr-ca2b0d23-u6zfx5`, not `main`. Start your assigned branch from it:
@@ -60,16 +71,46 @@ yourself on your branch only, so you can test the whole thing working:
   re-add yours).
 Never edit `public/js/editor.js` or `public/js/i18n.js` (say in the `[MERGE]` issue if you need them).
 
-## Order of work
-Stage 0 (pictures, his yes), then stages 1 → 6 of §6 in the plan. One `[MERGE]` issue per stage (or several stages
-together if Management prefers one release; ask him):
-`[MERGE] <your branch>: Warehouse stage <n> (<what>)`, with the commits, what changed for the team, tests run and
-their results (full `npm test` and `npm run test:e2e`), screenshots next to the approved pictures, the wiring
-commits, and the migration's proof (the books before = after on a copy of the data). The main chat merges, runs
-the full gate, releases, and comments `Live at <commit>`.
+## Order of work: all stages on your branch, one hand-over at the end (Management, 2 Dec 2026)
+Stage 0 (pictures, his yes), then stages 1 → 6 of §6 in the plan, one after the other, all on your branch.
+**Nothing is handed to the main chat until every stage is finished, documented and tested together.** No `[MERGE]`
+issue per stage: one at the end.
+
+**Document everything, as the accounting chat did** (`docs/accounting/` is the model), kept up to date at every
+stage, not at the end:
+- `docs/warehouse/README.md`: the plan, updated to what was built (data, routes, screens, entries in the books).
+- `docs/warehouse/decisions.md`: every decision numbered (W-1, W-2…): the question, the choices, Management's
+  choice with his words and the date, and the test that proves it.
+- `docs/warehouse/how-it-works.md`: for the team, in plain words: receiving, issuing, workshops, counts, returns,
+  the «to buy» list, labels, who may do what; with screenshots.
+- `docs/warehouse/glossary.md`: every warehouse word in Arabic and English.
+- `docs/warehouse/stages.md`: what each stage did, its commits, its tests, what is left.
+- `docs/warehouse/screens/`: screenshots of the finished screens (Arabic and English, 1366 and 360 px), next to
+  the approved pictures.
+
+**Test everything well:**
+- Unit tests (`test/wh-*.test.js`) for every rule: variants, the three supply modes, receipt notes and bill
+  matching (short, over, before the bill), reserved and available, issue and «اتصرف بدون إذن», bulk issue,
+  workshop hand-over and return with each gap decision, customer returns, waste, blind counts and spot picks,
+  approvals, the ticks (each permission on and off), the month lock, the books' entries and their checks
+  (stock account = stock value), the start-again reset, the migration (the books before = after on a copy of
+  the data), and that zero stock never blocks.
+- Browser tests (`test/e2e/wh-*.e2e.js`) for every screen and flow, as the storekeeper, Operations, Finance and
+  Management: Arabic and English, 1366 and 360 px, RTL, no sideways scroll, buttons at least 44 px, the QR
+  scan (with a test image).
+- The full `npm test` and `PREVIEW_LOCK=off npm run test:e2e` on your branch, all passing, before the hand-over.
+- Run a QA pass yourself at the end, as a tester would: try every screen on a phone size with wrong inputs, and
+  fix what you find.
+
+**The hand-over:** ask Management in this chat first; with his OK open one issue
+`[MERGE] <your branch>: Warehouse «المخزن» (stages 1–6)`, with: the commits, what changed for the team, the full
+test results (counts), screenshots next to the approved pictures, the wiring commits to review, the migration's
+proof, the docs list, and anything still open. The main chat reviews, merges, runs the full gate, releases, and
+comments `Live at <commit>`.
 
 ## Rules
-- **Ask Management before opening a `[MERGE]` issue or sending anything to the main chat** (his rule of 28 Nov).
+- **Ask Management before opening the `[MERGE]` issue or sending anything else to the main chat** (his rule of 28
+  Nov). Questions (`[Q]` issues, above) are the exception he gave on 2 Dec.
 - **One answer per decision:** check issue #202 (`[DECISION] Warehouse`) and the plan before asking him anything.
 - **Never stop printing:** zero stock warns, never blocks (his decision, 29 Nov and 2 Dec).
 - **Existing data is kept:** today's materials, lots, moves, counts and the books' numbers must not change when

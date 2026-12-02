@@ -197,7 +197,9 @@ Arabic and English, desktop 1366 and phone 360 px, in the style of `docs/account
 6. **Reports:** stock value (Finance, Management), moves per item, at workshops, losses per workshop, slow-moving
    items, the month-end count sheet.
 
-Each stage: tests (`test/wh-*.test.js`, `test/e2e/wh-*.e2e.js`), the full `npm test` and `npm run test:e2e` on the
-branch, screenshots compared with the approved pictures, docs kept up to date (`docs/warehouse/decisions.md`,
-`how-it-works.md`), then a `[MERGE]` issue. The main chat merges, runs the full gate, releases, comments
+All stages are built on the Warehouse chat's branch and handed over **once, at the end** (Management, 2 Dec 2026),
+fully documented (`decisions.md`, `how-it-works.md`, `glossary.md`, `stages.md`, `screens/`, as `docs/accounting/`)
+and fully tested (`test/wh-*.test.js`, `test/e2e/wh-*.e2e.js`, the full `npm test` and `npm run test:e2e`). Questions
+along the way go to the main chat as `[Q] Warehouse: …` issues; the main chat asks Management and answers there
+(details: `docs/handoff/warehouse.md`). The main chat then merges, runs the full gate, releases, and comments
 `Live at <commit>`.
