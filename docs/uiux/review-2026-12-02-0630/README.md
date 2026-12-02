@@ -11,7 +11,7 @@ squeezed button. The shop and the dashboard have no dark theme: in dark mode the
 
 #150 and #170 not built yet.
 
-Top fixes (not sent; waiting for the owner):
+Top fixes (all approved by the owner 2 Dec ~09:45 Cairo: 1–3 sent as https://github.com/smah1064/test/issues/183, the order panel codes added to #150):
 1. LOW–MEDIUM, small: Marketing on a phone: the inner tab strip (7 tabs) doesn't scroll the open tab into view; opening
    «المواسم» still shows «نظرة عامة، الزوار والمصادر، السلات…», with no sign there are more.
 2. MEDIUM, small: «المواسم»'s five defaults (plan §10) leave out Egypt's biggest printing seasons: عيد الفطر, عيد الأضحى,
