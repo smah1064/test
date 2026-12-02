@@ -316,7 +316,10 @@ window.PODMarketing = (() => {
   /** Above the consent message while it is there, so neither hides the other. */
   function placeWa() {
     if (!wa) return;
-    wa.style.setProperty('--mk-wa-lift', bar ? `${bar.offsetHeight + 12}px` : '0px');
+    const lift = bar ? `${bar.offsetHeight + 12}px` : '0px';
+    wa.style.setProperty('--mk-wa-lift', lift);
+    const room = document.getElementById('mk-wa-room');
+    if (room) room.style.setProperty('--mk-wa-lift', lift);
   }
   async function showWa() {
     const c = await getConfig();
@@ -333,6 +336,12 @@ window.PODMarketing = (() => {
       write(localStorage, 'pod-wa', { at: Date.now() });
     });
     drawWa();
+    // (#168: an empty block at the end of the page, as tall as the button needs, so nothing at the bottom stays under it.)
+    const room = document.createElement('div');
+    room.id = 'mk-wa-room';
+    room.className = 'mk-wa-room';
+    room.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(room);
     document.body.appendChild(wa);
     placeWa();
   }

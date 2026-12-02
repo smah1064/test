@@ -36,6 +36,12 @@
 .mk-wa:focus-visible { outline: none; }
 .mk-wa:focus-visible .mk-wa-icon { outline: 3px solid #171a21; outline-offset: 3px; }
 @media print { .mk-wa { display: none !important; } }
+/* #168: room under the footer for the button, so the last links («الخصوصية», «طلب إزالة») can be scrolled clear of it
+   (its 56 px, 16 px under it, 16 px over it, the phone's safe area and the consent message's lift). */
+.mk-wa-room { height: calc(88px + env(safe-area-inset-bottom) + var(--mk-wa-lift, 0px)); }
+/* …and out of the way while a dialog or a full-screen box is open (the size guide's no-exchange notice). */
+body:has(dialog[open], .pv-modal:not([hidden]), .ph-modal:not([hidden])) .mk-wa { display: none; }
+@media print { .mk-wa-room { display: none; } }
 /* «ابعتولي عروض وأخبار» (stage 4, picture m9): an unticked box in a light frame after the delivery notes (checkout),
    on the sign-up form and on the account page. */
 .mk-offers {
