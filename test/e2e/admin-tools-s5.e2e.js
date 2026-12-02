@@ -233,43 +233,55 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
 
     // Who makes each product (#143, Management 1 Dec 2026): a row per product with its photo, a link to its page, its
     // printers / workshops each with the work it does; several products at once; none picked by itself at sending.
-    await page.waitForSelector('#house-map [data-pr-row="tshirt"]');
-    assert.ok(await page.locator('#house-map [data-pr-row]').count() > 50, 'a row per product');
-    assert.ok(await page.locator('#house-map [data-pr-row="tshirt"] .pr-pic img').count(), 'the product\'s photo beside its name');
-    assert.strictEqual(await page.getAttribute('#house-map [data-pr-row="tshirt"] [data-pr-site]', 'href'), '/product?id=tshirt');
-    assert.match(await page.innerText('#house-map [data-pr-row="tshirt"]'), /مفيش مطبعة ولا ورشة/);
+    // (Folded by group, #158: with no printer set yet, every product is in «محتاجين…» (the first 8 shown) and in its
+    // group; the T-shirts are reached by opening «ملابس».)
+    await page.waitForSelector('#house-map [data-pr-need] [data-pr-row="tshirt"]');
+    assert.strictEqual(await page.locator('#house-map [data-pr-need] [data-pr-row]').count(), 8);
+    assert.ok(await page.locator('#house-map [data-pr-grp]').count() > 5, 'a line per group');
+    const G = '#house-map [data-pr-grp="apparel"]';
+    await page.click(`${G} > summary`);
+    await page.waitForSelector(`${G} [data-pr-row="tshirt"]`);
+    assert.strictEqual(await page.locator(`${G} [data-pr-row]`).count(), APPAREL.length, 'a row per product of the group');
+    assert.ok(await page.locator(`${G} [data-pr-row="tshirt"] .pr-pic img`).count(), 'the product\'s photo beside its name');
+    assert.strictEqual(await page.getAttribute(`${G} [data-pr-row="tshirt"] [data-pr-site]`, 'href'), '/product?id=tshirt');
+    assert.match(await page.innerText(`${G} [data-pr-row="tshirt"]`), /مفيش مطبعة ولا ورشة/);
     // One product: Nour for DTF.
-    await page.click('#house-map [data-pr-add="tshirt"]');
+    await page.click(`${G} [data-pr-add="tshirt"]`);
     await page.waitForSelector('#house-map [data-pr-form]');
+    assert.strictEqual(await page.locator('#house-map [data-pr-form]').count(), 1, 'the form only where it was asked for');
     await page.selectOption('#house-map [data-pr-house]', nour.id);
     await page.check('#house-map [data-pr-kind][value="dtf"]');
     await page.click('#house-map [data-pr-save]');
-    await page.waitForSelector(`#house-map [data-pr-chip="tshirt|${nour.id}"]`);
+    await page.waitForSelector(`${G} [data-pr-chip="tshirt|${nour.id}"]`);
+    assert.strictEqual(await page.locator('#house-map [data-pr-need] [data-pr-row="tshirt"]').count(), 0, 'out of «محتاجين…»');
     assert.deepStrictEqual((await asOwner('/api/admin/houses')).printers.tshirt, [{ houseId: nour.id, kinds: ['dtf'] }]);
     assert.match(await page.locator(`[data-house="${nour.id}"] [data-house-uses]`).innerText(), /بتطبع منتج واحد|بتطبع ١ منتج/);
     // Several at once: Amal added to the hoodie and the cap, then taken off the cap.
-    for (const id of ['hoodie', 'cap']) await page.check(`#house-map [data-pr-tick="${id}"]`);
+    for (const id of ['hoodie', 'cap']) await page.check(`${G} [data-pr-tick="${id}"]`);
     await page.waitForSelector('#house-map [data-pr-bulk]');
     assert.match(await page.innerText('#house-map [data-pr-bulk]'), /اخترت ٢ منتج/);
     await page.click('#house-map [data-pr-bulk-add]');
     await page.selectOption('#house-map [data-pr-form] [data-pr-house]', amal.id);
     await page.check('#house-map [data-pr-form] [data-pr-kind][value="dtf"]');
     await page.click('#house-map [data-pr-save]');
-    await page.waitForSelector(`#house-map [data-pr-chip="hoodie|${amal.id}"]`);
-    await page.waitForSelector(`#house-map [data-pr-chip="cap|${amal.id}"]`);
+    await page.waitForSelector(`${G} [data-pr-chip="hoodie|${amal.id}"]`);
+    await page.waitForSelector(`${G} [data-pr-chip="cap|${amal.id}"]`);
     let d = await asOwner('/api/admin/houses');
     assert.deepStrictEqual([d.printers.hoodie, d.printers.cap], [[{ houseId: amal.id, kinds: ['dtf'] }], [{ houseId: amal.id, kinds: ['dtf'] }]]);
-    await page.click(`#house-map [data-pr-drop="cap|${amal.id}"]`);
-    await page.waitForSelector(`#house-map [data-pr-chip="cap|${amal.id}"]`, { state: 'detached' });
+    await page.click(`${G} [data-pr-drop="cap|${amal.id}"]`);
+    await page.waitForSelector(`${G} [data-pr-chip="cap|${amal.id}"]`, { state: 'detached' });
     assert.strictEqual((await asOwner('/api/admin/houses')).printers.cap, undefined);
-    // «من غير مطبعة»: only the products with none.
+    // «من غير مطبعة أو ورشة»: only the products with none, in one flat list.
+    assert.match(await page.innerText('#house-map [data-pr-none-only]'), /^من غير مطبعة أو ورشة \([٠-٩]+\)$/);
     await page.click('#house-map [data-pr-none-only]');
+    assert.strictEqual(await page.locator('#house-map [data-pr-grp]').count(), 0, 'not folded');
     assert.strictEqual(await page.locator('#house-map [data-pr-row="tshirt"]').count(), 0);
     assert.ok(await page.locator('#house-map [data-pr-row="cap"]').count());
     await page.click('#house-map [data-pr-none-only]');
+    assert.strictEqual(await page.locator(`${G}[open]`).count(), 1, '«ملابس» still open');
     await shot(page, 'houses-desk-ar');
     // The name opens the product's page in «المنتجات».
-    await page.click('#house-map [data-pr-row="tshirt"] .pr-n [data-pr-open]');
+    await page.click(`${G} [data-pr-row="tshirt"] .pr-n [data-pr-open]`);
     await page.waitForSelector('#pm-ehead');
     await goTab(page, 'houses');
 
@@ -330,7 +342,10 @@ test('Printing houses: Operations changes them and reads its own line about emai
     await o.page.click('#house-map [data-pr-add="mug"]');
     await o.page.selectOption('#house-map [data-pr-form] [data-pr-house]', amal.id);
     await o.page.click('#house-map [data-pr-save]');
-    await o.page.waitForSelector(`#house-map [data-pr-chip="mug|${amal.id}"]`);
+    // (Set: out of «محتاجين…», in its group «المنزل» with the chip. #158.)
+    await o.page.waitForSelector('#house-map [data-pr-need] [data-pr-row="mug"]', { state: 'detached' });
+    await o.page.click('#house-map [data-pr-grp="home"] > summary');
+    await o.page.waitForSelector(`#house-map [data-pr-grp="home"] [data-pr-chip="mug|${amal.id}"]`);
     assert.strictEqual((await asOwner('/api/admin/houses')).printers.mug[0].houseId, amal.id);
     clean(o.page);
   } finally {

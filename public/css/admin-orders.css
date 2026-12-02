@@ -431,6 +431,36 @@ dialog.plan-dlg .plan-ed-table .plan-ed-row input { width: 4.8em; max-width: non
   #house-map .pr-pic { width: 48px; height: 48px; }
   #house-map .pr-l { grid-column: 1 / -1; }
 }
+/* Folded by group (#158, Management 2 Dec 2026): «محتاجين مطبعة أو ورشة» first, then a line per group that opens. */
+#house-map .pr-fold-note { margin: -2px 0 12px; font-size: 13.5px; color: #6b7280; }
+#house-map .pr-need { background: #fff8e6; border: 1px solid #f3d9a4; border-radius: 14px; padding: 10px 10px 6px; margin-bottom: 16px; }
+#house-map .pr-need-h { margin: 2px 4px 10px; font-size: 16px; font-weight: 800; color: #8a5a00; }
+#house-map .pr-need .pr-list { border-color: #f0dfb5; }
+#house-map .pr-more { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--accent, #ca3d1a); cursor: pointer; margin-top: 4px; }
+#house-map .pr-more:hover { text-decoration: underline; }
+#house-map .pr-groups-h { margin: 0 4px 8px; font-size: 14px; font-weight: 700; color: #4a5160; }
+#house-map .pr-grp { background: #fff; border: 1px solid var(--line, #e3e6ec); border-radius: 14px; margin-bottom: 8px; overflow: hidden; }
+#house-map .pr-grp > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 14px; font-size: 16px; cursor: pointer; }
+#house-map .pr-grp > summary::-webkit-details-marker { display: none; }
+#house-map .pr-grp > summary:focus-visible { outline: 2px solid var(--accent, #ca3d1a); outline-offset: -2px; border-radius: 14px; }
+#house-map .pr-chev { width: 20px; height: 20px; flex: none; color: #6b7280; transition: transform .15s; }
+html[dir=rtl] #house-map .pr-chev { transform: scaleX(-1); }
+#house-map .pr-grp[open] .pr-chev, html[dir=rtl] #house-map .pr-grp[open] .pr-chev { transform: rotate(90deg); }
+#house-map .pr-g-t { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
+#house-map .pr-g-name { font-weight: 800; }
+#house-map .pr-g-n { color: #6b7280; }
+#house-map .pr-g-st { margin-inline-start: auto; font-size: 14px; font-weight: 700; border-radius: 10px; padding: 4px 10px; }
+#house-map .pr-g-st.ok { background: #e3f6ea; color: #15803d; }
+#house-map .pr-g-st.warn { background: #fff4d6; color: #8a5a00; border: 1px solid #f0d58a; }
+#house-map .pr-grp[open] > summary { border-bottom: 1px solid #f0f1f4; background: #fafbfc; }
+#house-map .pr-grp .pr-list { border: 0; border-radius: 0; }
+#house-map .pr-grp .pr-list:empty { display: none; }
+@media (max-width: 700px) {
+  /* (On a phone the state goes under the group's name, lined up with it.) */
+  #house-map .pr-need { padding: 8px 5px 4px; }
+  #house-map .pr-grp > summary { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 8px; }
+  #house-map .pr-g-st { grid-column: 2; justify-self: start; margin-inline-start: 0; }
+}
 
 /* The send panel's comparison (#143): the product's printers / workshops for this kind of work, side by side. */
 .send-panel .sc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 6px 0 4px; }
