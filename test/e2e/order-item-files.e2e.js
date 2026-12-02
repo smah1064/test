@@ -22,7 +22,10 @@ test('a shipped order: «التفاصيل والملفات» on its item opens t
     }
     assert.strictEqual((await fetch(`${srv.base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } })).status, 200);
     const q = await (await post('/api/cart/quote', { designIds: [r.id] })).json();
-    const o = await (await post('/api/orders', { customer: { name: 'منى علي', phone: '01012345678', governorate: 'cairo', city: 'مدينة نصر', address: '3 شارع 9' }, designIds: [r.id], expectedTotal: q.total })).json();
+    const proof = (await (await fetch(`${srv.base}/api/designs/${r.id}/proof`)).json()).proofHash;
+    const placed = await post('/api/orders', { customer: { name: 'منى علي', phone: '01012345678', governorate: 'cairo', city: 'مدينة نصر', address: '3 شارع 9' }, designIds: [r.id], expectedTotal: q.total, approvals: { [r.id]: { proofHash: proof } } });
+    assert.strictEqual(placed.status, 201, await placed.clone().text());
+    const o = await placed.json();
     const token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
     const H = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
     const ship = await fetch(`${srv.base}/api/admin/orders/${o.id}/shipment`, { method: 'PATCH', headers: H, body: JSON.stringify({ courier: 'Bosta', trackingNumber: '7788', shipped: true }) });
@@ -57,7 +60,7 @@ test('a shipped order: «التفاصيل والملفات» on its item opens t
         };
       });
       const where = `${lang} ${vp.width}: ${JSON.stringify(seen)}`;
-      assert.match(seen.head, lang === 'ar' ? /اتشحن/ : /Shipped/, where);
+      assert.match(seen.head, lang === 'ar' ? /تم الشحن/ : /Shipped/i, where);
       assert.ok(seen.pics >= 1, where);
       assert.ok(seen.downloads.length >= 3, where);
       assert.strictEqual(seen.rec, 1, where);
