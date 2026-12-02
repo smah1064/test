@@ -13,6 +13,12 @@
  *  - Counts (Operations and Finance): the stock found; a shortage is taken as waste (oldest first), a surplus comes in
  *    at today's price. Low stock is a warning, never a block.
  *
+ *  - wh: «المخزن» (Management's decisions 2, 5 and 6; 2 Dec 2026, #202; docs/warehouse/): a lot, a move and a count may
+ *    name a size × colour (`variantId`; none = the item's single line, '') and a place (`placeId`; none = 'main', our
+ *    warehouse; a printer or workshop holding our goods: its party id, 'h-…'). Records from before have neither and
+ *    read as the single line at our warehouse, so nothing about them changes. A transfer moves pieces between two of
+ *    these at the cost they came in at (no entry in the books: they stay in 1300).
+ *
  * Pure functions on the shop's data (`db`): the caller runs them inside store.mutate.
  */
 
@@ -81,16 +87,32 @@ function zeroStockCost(db, m) {
   return last != null ? last : 0;
 }
 
+// ---------- wh: where stock is (a size × colour at a place) ----------
+const MAIN = 'main';
+/** A record's size × colour ('' = none named) and place ('main' when none). */
+const variantOf = (x) => (x && typeof x.variantId === 'string' ? x.variantId : '');
+const placeOf = (x) => (x && x.placeId) || MAIN;
+/**
+ * Is a record in a slot? `slot`: null = anywhere; else { variantId (undefined = any size × colour), placeId
+ * (undefined = any place) }. A move that named no size × colour counts as the single line ('').
+ */
+const inSlot = (x, slot) => !slot || ((slot.variantId === undefined || variantOf(x) === slot.variantId) && (slot.placeId === undefined || placeOf(x) === slot.placeId));
+/** The slot a move takes from: the size × colour it named (any, when it named none) at its place. */
+const slotOfMove = (mv) => ({ variantId: typeof mv.variantId === 'string' ? mv.variantId : undefined, placeId: placeOf(mv) });
+/** Fields kept on a record for a slot: nothing for the single line at our warehouse (as records were before). */
+const slotFields = (variantId, placeId) => ({ ...(variantId ? { variantId } : {}), ...(placeId && placeId !== MAIN ? { placeId } : {}) });
+
 // ---------- Lots, use, counts ----------
-const lotsOf = (db, materialId) => (db.stockLots || []).filter((l) => l.materialId === materialId && !l.void && !l.voided && l.left > 1e-9)
+/** A material's lots with pieces left, oldest first; `slot` (optional): only those in it (see inSlot). */
+const lotsOf = (db, materialId, slot = null) => (db.stockLots || []).filter((l) => l.materialId === materialId && !l.void && !l.voided && l.left > 1e-9 && inSlot(l, slot))
   .sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt).localeCompare(String(b.createdAt)));
 /**
  * Stock in: a lot of `qty` at `unitCost`. Pieces used while there was none (owed) are taken from it first, oldest
  * first, and their cost put right to this lot's price. Returns the lot.
  */
-function addLot(db, { materialId, qty, unitCost, date, source, billId = null, partyId = null, at, id }) {
+function addLot(db, { materialId, qty, unitCost, date, source, billId = null, partyId = null, at, id, variantId = '', placeId = MAIN }) {
   db.stockLots ||= [];
-  const lot = { id, materialId, qty: round3(qty), left: round3(qty), unitCost: round2(unitCost), date, source, ...(billId ? { billId } : {}), ...(partyId ? { partyId } : {}), createdAt: at };
+  const lot = { id, materialId, qty: round3(qty), left: round3(qty), unitCost: round2(unitCost), date, source, ...(billId ? { billId } : {}), ...(partyId ? { partyId } : {}), ...slotFields(variantId, placeId), createdAt: at };
   db.stockLots.push(lot);
   settleOwed(db, materialId);
   return lot;
@@ -98,7 +120,8 @@ function addLot(db, { materialId, qty, unitCost, date, source, billId = null, pa
 /** Pieces used while there was none (owed), taken from the stock there is now, oldest first, at its price. */
 function settleOwed(db, materialId) {
   for (const mv of (db.stockMoves || []).filter((x) => x.materialId === materialId && x.owed > 1e-9 && !x.undone).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))) {
-    for (const lot of lotsOf(db, materialId)) {
+    // (wh: from its own size × colour and place only: a white M owed is never settled by a black L.)
+    for (const lot of lotsOf(db, materialId, slotOfMove(mv))) {
       if (mv.owed <= 1e-9) break;
       const take = round3(Math.min(lot.left, mv.owed));
       mv.cost = round2(mv.cost + take * (lot.unitCost - mv.owedUnit));
@@ -119,6 +142,9 @@ function voidBillLots(db, billId, at) {
 /** Lots taken out of stock (a cancelled bill, a count taken back): see voidBillLots. Returns how many. */
 function voidLots(db, lots, at) {
   const mats = new Set();
+  // (wh: pieces moved on from a lot (a transfer: another size × colour or place) leave with it.)
+  lots = [...lots];
+  for (let i = 0; i < lots.length; i += 1) for (const c of db.stockLots || []) if (c.fromLot === lots[i].id && !c.void && !lots.includes(c)) lots.push(c);
   for (const lot of lots) {
     lot.void = { at, left: lot.left };
     lot.left = 0;
@@ -143,12 +169,13 @@ function voidLots(db, lots, at) {
  * Stock out, first in first out: { materialId, qty, kind: 'use'|'waste'|'return', … }. What there is comes from the
  * oldest lots at their price; the rest is still taken (owed), at the zero-stock price. Returns the move saved.
  */
-function consume(db, { materialId, qty, kind, date, at, id, itemId = null, orderNo = null, note = '', by = null }) {
+function consume(db, { materialId, qty, kind, date, at, id, itemId = null, orderNo = null, note = '', by = null, variantId, placeId = MAIN }) {
   const m = materialOf(db, materialId);
   let need = round3(qty);
   let cost = 0;
   const used = [];
-  for (const lot of lotsOf(db, materialId)) {
+  // (wh: from the size × colour named, or any when none is; always at one place, our warehouse unless named.)
+  for (const lot of lotsOf(db, materialId, { variantId, placeId })) {
     if (need <= 1e-9) break;
     const take = round3(Math.min(lot.left, need));
     lot.left = round3(lot.left - take);
@@ -159,32 +186,70 @@ function consume(db, { materialId, qty, kind, date, at, id, itemId = null, order
   const owedUnit = need > 1e-9 ? zeroStockCost(db, m || { id: materialId }) : 0;
   cost += need * owedUnit;
   db.stockMoves ||= [];
-  const mv = { id, materialId, kind, qty: round3(qty), cost: round2(cost), lots: used, ...(need > 1e-9 ? { owed: need, owedUnit } : {}), date, createdAt: at, ...(itemId ? { itemId } : {}), ...(orderNo ? { orderNo } : {}), ...(note ? { note } : {}), ...(by ? { by } : {}) };
+  const mv = { id, materialId, kind, qty: round3(qty), cost: round2(cost), lots: used, ...(need > 1e-9 ? { owed: need, owedUnit } : {}), date, createdAt: at, ...(itemId ? { itemId } : {}), ...(orderNo ? { orderNo } : {}), ...(note ? { note } : {}), ...(by ? { by } : {}),
+    ...(typeof variantId === 'string' ? { variantId } : {}), ...(placeId && placeId !== MAIN ? { placeId } : {}) };
   db.stockMoves.push(mv);
   return mv;
 }
-/** What is in stock (negative: pieces used that no bill has brought yet), and what it is worth. */
-function stockOf(db, materialId) {
-  const lots = (db.stockLots || []).filter((l) => l.materialId === materialId && !l.void);
+/**
+ * What is in stock (negative: pieces used that no bill has brought yet), and what it is worth. `slot` (optional, wh:):
+ * only one size × colour and/or place (see inSlot); without it, everything (every place: still ours, in 1300).
+ */
+function stockOf(db, materialId, slot = null) {
+  const lots = (db.stockLots || []).filter((l) => l.materialId === materialId && !l.void && inSlot(l, slot));
   const left = lots.reduce((n, l) => n + l.left, 0);
-  const owed = (db.stockMoves || []).filter((x) => x.materialId === materialId && x.owed > 1e-9 && !x.undone).reduce((n, x) => n + x.owed, 0);
+  const owed = (db.stockMoves || []).filter((x) => x.materialId === materialId && x.owed > 1e-9 && !x.undone && inSlot(x, slot)).reduce((n, x) => n + x.owed, 0);
   return { qty: round3(left - owed), value: round2(lots.reduce((n, l) => n + l.left * l.unitCost, 0)) };
 }
 /**
  * A count: the stock found. A shortage is waste (oldest first); a surplus comes in at the zero-stock price.
  * Returns { diff, move?, lot? }.
  */
-function countStock(db, { materialId, counted, date, at, id, by = null, note = '' }) {
+function countStock(db, { materialId, counted, date, at, id, by = null, note = '', variantId, placeId = MAIN, extra = null }) {
   const m = materialOf(db, materialId);
-  const diff = round3(counted - stockOf(db, materialId).qty);
+  // (wh: one size × colour at one place when named; without a size × colour, the whole material at that place.)
+  const diff = round3(counted - stockOf(db, materialId, { variantId, placeId }).qty);
   db.stockCounts ||= [];
-  db.stockCounts.push({ id, materialId, counted: round3(counted), diff, date, createdAt: at, ...(by ? { by } : {}), ...(note ? { note } : {}) });
-  if (diff < -1e-9) return { diff, move: consume(db, { materialId, qty: -diff, kind: 'count', date, at, id: `${id}-out`, note, by }) };
+  db.stockCounts.push({ id, materialId, ...(typeof variantId === 'string' ? { variantId } : {}), ...(placeId !== MAIN ? { placeId } : {}), counted: round3(counted), diff, date, createdAt: at, ...(by ? { by } : {}), ...(note ? { note } : {}), ...(extra || {}) });
+  if (diff < -1e-9) return { diff, move: consume(db, { materialId, qty: -diff, kind: 'count', date, at, id: `${id}-out`, note, by, variantId, placeId }) };
   if (diff > 1e-9) {
     // (First settles pieces owed, as any stock coming in does; what is left is the surplus.)
-    return { diff, lot: addLot(db, { materialId, qty: diff, unitCost: zeroStockCost(db, m || { id: materialId }), date, source: 'count', at, id: `${id}-in` }) };
+    return { diff, lot: addLot(db, { materialId, qty: diff, unitCost: zeroStockCost(db, m || { id: materialId }), date, source: 'count', at, id: `${id}-in`, variantId: variantId || '', placeId }) };
   }
   return { diff: 0 };
+}
+
+/**
+ * wh: pieces moved from one size × colour or place to another, at the cost they came in at: { materialId, qty, from:
+ * { variantId, placeId }, to: { … } }. Each lot taken from is split: the pieces moved become a lot of their own in the
+ * new slot, with the same price, day and bill (so first in, first out and a cancelled bill still follow them). No
+ * entry in the books (still 1300). Only what is there moves (never more): returns the move saved, its `qty` what moved.
+ */
+function transfer(db, { materialId, qty, from = {}, to = {}, date, at, id, by = null, noteId = null }) {
+  const src = { variantId: variantOf(from), placeId: placeOf(from) };
+  const dst = { variantId: variantOf(to), placeId: placeOf(to) };
+  db.stockLots ||= [];
+  let need = round3(qty);
+  let value = 0;
+  const parts = [];
+  for (const lot of lotsOf(db, materialId, src)) {
+    if (need <= 1e-9) break;
+    const take = round3(Math.min(lot.left, need));
+    lot.left = round3(lot.left - take);
+    need = round3(need - take);
+    value += take * lot.unitCost;
+    const child = { id: `${id}-${parts.length + 1}`, materialId, qty: take, left: take, unitCost: lot.unitCost, date: lot.date, source: 'transfer', fromLot: lot.id,
+      ...(lot.billId ? { billId: lot.billId } : {}), ...(lot.partyId ? { partyId: lot.partyId } : {}), ...slotFields(dst.variantId, dst.placeId), createdAt: lot.createdAt, movedAt: at };
+    db.stockLots.push(child);
+    parts.push({ fromLot: lot.id, lotId: child.id, qty: take, unitCost: lot.unitCost });
+  }
+  const moved = round3(qty - need);
+  db.stockMoves ||= [];
+  // (`value`, never `cost`: a transfer is not a cost, and the books only post moves with a cost.)
+  const mv = { id, materialId, kind: 'transfer', qty: moved, value: round2(value), from: src, to: dst, parts, date, createdAt: at, ...(by ? { by } : {}), ...(noteId ? { noteId } : {}) };
+  db.stockMoves.push(mv);
+  settleOwed(db, materialId);
+  return mv;
 }
 
 // ---------- Recipes ----------
@@ -213,8 +278,50 @@ function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = nu
   if ((db.stockMoves || []).some((x) => x.itemId === item.id && x.kind === 'use' && !x.undone)) return [];
   // Per printed side: nothing when nothing is printed (a plain or stitched-only item), and nothing when a printing
   // house printed it (it used its own film and ink; we pay it in its job charge). Review, 29 Nov.
-  return recipe.filter((r) => r.per !== 'side' || (sides > 0 && !atHouse))
-    .map((r) => consume(db, { materialId: r.materialId, qty: r.qty * Math.max(1, pieces) * (r.per === 'side' ? sides : 1), kind: 'use', date, at, id: newId(), itemId: item.id, orderNo, by }));
+  return recipe.filter((r) => r.per !== 'side' || (sides > 0 && !atHouse)).flatMap((r) => {
+    const qty = r.qty * Math.max(1, pieces) * (r.per === 'side' ? sides : 1);
+    const m = materialOf(db, r.materialId);
+    // wh: a stock item kept per size × colour gives each of the item's sizes and colours from its own line; a line
+    // the workshop brings (mode 'house', Management's decision 5) is not taken from our stock at all.
+    const split = itemLines(m, item, qty);
+    return split.filter((x) => modeOfVariant(m, x.variantId) !== 'house')
+      .map((x) => consume(db, { materialId: r.materialId, qty: x.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo, by, ...(x.variantId !== undefined ? { variantId: x.variantId } : {}) }));
+  });
+}
+/** wh: a size × colour's id: «white|M» («-» for a product with no colours or no sizes). */
+const variantKey = (colorId, sizeId) => `${colorId || '-'}|${sizeId || '-'}`;
+const idOf = (x) => (x && typeof x === 'object' ? x.id : x) || '';
+/** Is a stock item kept per size × colour (a list of them saved on it)? */
+const byVariant = (m) => Boolean(m && Array.isArray(m.variants) && m.variants.length);
+/** wh: a size × colour's supply mode: its own, else the item's, else 'stock'. */
+const modeOfVariant = (m, variantId) => {
+  const v = byVariant(m) && variantId ? m.variants.find((x) => x.id === variantId) : null;
+  return (v && v.mode) || (m && m.mode) || 'stock';
+};
+/**
+ * wh: what an item takes, per size × colour: [{ variantId, qty }]. A stock item not kept per size × colour: one line
+ * with no size × colour named (taken first in, first out from all of it, as before). An item of several sizes (its
+ * quantities) shares `qty` between them as its pieces are shared. A size × colour the stock item doesn't list: its
+ * single line ('').
+ */
+function itemLines(m, item, qty) {
+  if (!byVariant(m)) return [{ variantId: undefined, qty: round3(qty) }];
+  const known = new Set(m.variants.map((v) => v.id));
+  const vid = (c, z) => { const k = variantKey(idOf(c), idOf(z)); return known.has(k) ? k : ''; };
+  const lines = Array.isArray(item.quantities) && item.quantities.length
+    ? item.quantities.map((l) => ({ variantId: vid(idOf(l.color) || idOf(item.color), idOf(l.size) || idOf(item.size)), n: Math.max(0, Number(l.qty) || 0) }))
+    : [{ variantId: vid(item.color, item.size), n: 1 }];
+  const total = lines.reduce((n, l) => n + l.n, 0) || 1;
+  const out = [];
+  let given = 0;
+  lines.forEach((l, i) => {
+    const q = i === lines.length - 1 ? round3(qty - given) : round3((qty * l.n) / total);
+    given = round3(given + q);
+    const same = out.find((x) => x.variantId === l.variantId);
+    if (same) same.qty = round3(same.qty + q);
+    else if (q > 1e-9) out.push({ variantId: l.variantId, qty: q });
+  });
+  return out.length ? out : [{ variantId: lines[0].variantId, qty: round3(qty) }];
 }
 /**
  * An item that was done goes back to be made. Remade (a reason was given: the first try was spoiled): what it used
@@ -282,9 +389,12 @@ function recipeCost(db, productId, { sides = 1 } = {}) {
   return { total: round2(total), parts };
 }
 /** Materials at or under their warning level (never a block). */
-const lowStock = (db) => (db.materials || []).filter((m) => !m.archived && m.lowAt != null).map((m) => ({ ...m, stock: stockOf(db, m.id).qty })).filter((m) => m.stock <= m.lowAt);
+// (wh: what is at our warehouse: our pieces at a workshop can't be used for another order.)
+const lowStock = (db) => (db.materials || []).filter((m) => !m.archived && m.lowAt != null).map((m) => ({ ...m, stock: stockOf(db, m.id, { placeId: MAIN }).qty })).filter((m) => m.stock <= m.lowAt);
 
 module.exports = {
   UNITS, qtyOf, priceOf, cleanMaterial, materialOf, listedHigh, lastPaid, zeroStockCost, addLot, consume, stockOf, countStock,
   cleanRecipe, useForItem, itemBack, itemMaterialCost, recipeCost, lowStock, voidBillLots, lotsOf, undoMove, undoWaste, undoCount,
+  // wh: «المخزن»
+  MAIN, variantOf, placeOf, inSlot, transfer, variantKey, byVariant, modeOfVariant, itemLines, voidLots,
 };

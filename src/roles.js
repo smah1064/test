@@ -1,7 +1,7 @@
 'use strict';
 
 // ---------- Admin roles, permissions, owner approvals, activity log ----------
-// Four roles (owner, finance, operations, catalogue); a person can hold several. Each admin route needs
+// Six roles (owner, finance, operations, catalogue, marketing, warehouse); a person can hold several. Each admin route needs
 // one permission (ROUTES below; a route not listed is the owner's). Catalogue and money changes made by
 // anyone but an owner wait for an owner's approval: the request is kept as it was sent and run again,
 // unchanged, inside the app when an owner approves it (`replay`). Daily order work happens at once and
@@ -26,21 +26,57 @@ const PERMS = [
   // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142, §7): the books to read; receipts, cheques and photos; reviewing
   // the sub-boxes; payroll (Management only); the books' setup (Management only).
   'books.view', 'books.edit', 'boxes.review', 'payroll', 'books.setup',
+  // wh: «المخزن» (Management's decisions 3, 14, 15 and 19; 2 Dec 2026, #202; docs/warehouse/): open it, count, report
+  // waste, and the storekeeper's ticks below (WH_TICKS), each its own permission.
+  'wh', 'wh.count', 'wh.waste', 'wh.qty', 'wh.prices', 'wh.receive', 'wh.receiveEarly', 'wh.issue', 'wh.bulk',
+  'wh.workshop', 'wh.returns', 'wh.items', 'wh.mode', 'wh.labels',
 ];
-const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing'];
+const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing', 'warehouse'];
+/**
+ * wh: the storekeeper's ticks (Management's decision 14, 2 Dec 2026, #202; plan §3.6), in the order «الفريق والصلاحيات»
+ * shows them, with the starting ticks. For the first time a role's permissions are Management's to tick and untick:
+ * saved as data (`db.rolePerms.warehouse`), this list is only where they start. The two `flag`s are not permissions:
+ * when ticked, the storekeeper's count differences and waste wait for Management's approval.
+ */
+const WH_TICKS = [
+  { id: 'wh.qty', start: true, name: { en: 'See quantities', ar: 'يشوف الكميات' } },
+  { id: 'wh.prices', start: false, name: { en: 'See prices and the stock value', ar: 'يشوف الأسعار وقيمة المخزون' } },
+  { id: 'wh.receive', start: true, name: { en: 'Receive goods', ar: 'يستلم بضاعة' } },
+  { id: 'wh.receiveEarly', start: true, name: { en: 'Receive before the bill is entered', ar: 'يستلم قبل ما الفاتورة تتسجل' } },
+  { id: 'wh.issue', start: true, name: { en: 'Issue to production', ar: 'يصرف للتشغيل' } },
+  { id: 'wh.bulk', start: true, name: { en: 'Bulk issue (supplies and packaging)', ar: 'يصرف مستلزمات وتغليف بالجملة' } },
+  { id: 'wh.workshop', start: true, name: { en: 'Hand over to and receive back from workshops', ar: 'يسلّم للورش ويستلم منها' } },
+  { id: 'wh.returns', start: true, name: { en: 'Customer returns', ar: 'مرتجعات العملاء' } },
+  { id: 'wh.items', start: false, name: { en: 'Add and edit stock items', ar: 'يضيف ويعدّل الأصناف' } },
+  { id: 'wh.mode', start: false, name: { en: 'Set the supply mode', ar: 'يحدد طريقة التوفير' } },
+  { id: 'wh.labels', start: true, name: { en: 'Print QR labels', ar: 'يطبع ملصقات QR' } },
+  { id: 'wh.countNeedsOk', start: true, flag: true, name: { en: 'Count differences need approval', ar: 'فرق الجرد محتاج موافقة' } },
+  { id: 'wh.wasteNeedsOk', start: true, flag: true, name: { en: 'Waste needs approval', ar: 'الهالك محتاج موافقة' } },
+];
+const WH_TICK_IDS = WH_TICKS.map((t) => t.id);
+/** What every storekeeper has, whatever is ticked: the warehouse screen, counting, reporting waste. */
+const WH_BASE = ['wh', 'wh.count', 'wh.waste'];
+/** wh: what Management may give an Operations person on top of their role (decision 15): issuing, in their own name. */
+const COVER_PERMS = ['wh.issue'];
 const ROLE_PERMS = {
   owner: PERMS,
   // (Customer accounts and their credit, to read: owner's decision 6, 29 Nov 2026, #67. Adding or correcting credit and
   // the password link stay Management's.)
   // (acct: and the books, to read and to record receipts and cheques: never payroll, the sub-boxes' review or the setup. #142)
-  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view', 'books.view', 'books.edit'],
+  // (wh: Finance keeps the bills, the prices and the stock value, decision 19: in «المخزن» the quantities and prices, the
+  // stock items and their supply mode, the labels, and counting and waste as before.)
+  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view', 'books.view', 'books.edit',
+    'wh', 'wh.qty', 'wh.prices', 'wh.items', 'wh.mode', 'wh.labels', 'wh.count', 'wh.waste'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
-  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock'],
+  // (wh: «المخزن» to read the quantities, count and report waste, as they did in «الخامات والمخزون»; never the prices.)
+  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
   catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
   // («التسويق», Management's decision 4, 1 Dec 2026: the Marketing tab and coupons (a coupon's change waits for
   // Management, as for everyone outside it); not costs, profit, the books or the settings in «الأدوات».)
   marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],
+  // wh: the storekeeper «أمين المخزن» (decision 3): where the ticks start (Management's own ticks, when saved, replace them).
+  warehouse: [...WH_BASE, ...WH_TICKS.filter((t) => t.start).map((t) => t.id)],
 };
 const ROLE_NAMES = {
   owner: { en: 'Management', ar: 'الإدارة' },
@@ -48,6 +84,7 @@ const ROLE_NAMES = {
   operations: { en: 'Operations', ar: 'التشغيل' },
   catalogue: { en: 'Catalogue', ar: 'المنتجات والتصميمات' },
   marketing: { en: 'Marketing', ar: 'التسويق' },
+  warehouse: { en: 'Warehouse', ar: 'المخزن' },
 };
 
 /** A staff record's roles (older records: role 'products' = catalogue). */
@@ -64,7 +101,25 @@ function cleanRoles(v) {
   if (!list.every((r) => ROLES.includes(r))) return null;
   return ROLES.filter((r) => list.includes(r));
 }
-const permsOf = (roles) => new Set(roles.flatMap((r) => ROLE_PERMS[r] || []));
+/** wh: the storekeeper's ticks as Management saved them (`db.rolePerms.warehouse`), else where they start. */
+function warehouseTicks(rolePerms) {
+  const saved = rolePerms && Array.isArray(rolePerms.warehouse) ? rolePerms.warehouse : null;
+  return saved ? WH_TICK_IDS.filter((id) => saved.includes(id)) : WH_TICKS.filter((t) => t.start).map((t) => t.id);
+}
+/** A role's permissions: the code's list; the storekeeper's from Management's ticks (wh:). */
+const rolePermsOf = (role, rolePerms) => (role === 'warehouse' ? [...WH_BASE, ...warehouseTicks(rolePerms)] : ROLE_PERMS[role] || []);
+/**
+ * A person's permissions. `ctx` (wh:): { rolePerms (db.rolePerms: the storekeeper's ticks), extraPerms (the person's
+ * staff[].extraPerms: issuing, for an Operations person Management ticked) }. Without it: the starting ticks, no extras.
+ */
+const permsOf = (roles, ctx = null) => {
+  const set = new Set(roles.flatMap((r) => rolePermsOf(r, ctx && ctx.rolePerms)));
+  const extra = ctx && Array.isArray(ctx.extraPerms) ? ctx.extraPerms : [];
+  if (roles.includes('operations')) for (const p of extra) if (COVER_PERMS.includes(p)) set.add(p);
+  return set;
+};
+/** wh: what permsOf needs from the shop's data for one staff record. */
+const permCtx = (db, u) => ({ rolePerms: (db && db.rolePerms) || null, extraPerms: (u && u.extraPerms) || null });
 /** The one role older screens and checks look at: 'owner' when the person is one. */
 const mainRole = (roles) => (roles.includes('owner') ? 'owner' : roles[0] || 'none');
 
@@ -268,6 +323,18 @@ const ROUTES = {
   'PUT /api/admin/recipes/:productId': { perm: 'payables', limit: '8kb', label: L('A product\'s recipe', 'خامات منتج') },
   'POST /api/admin/stock/count': { perm: 'stock', limit: '2kb', label: L('Stock count', 'جرد خامة') },
   'POST /api/admin/stock/waste': { perm: 'stock', limit: '2kb', label: L('Waste', 'هالك') },
+  // wh: «المخزن» (docs/warehouse/how-it-works.md §4): the screen for everyone with the warehouse (quantities and prices
+  // only with their ticks: src/warehouse-routes.js takes them out); stock items and their supply mode; Management's
+  // ticks and the Operations cover; the first count, which waits for Management when the storekeeper's tick says so.
+  'GET /api/admin/warehouse': { perm: 'wh' },
+  'GET /api/admin/warehouse/items/:id': { perm: 'wh' },
+  'POST /api/admin/warehouse/items': { perm: 'wh.items', limit: '16kb', label: L('New stock item', 'صنف جديد') },
+  'PUT /api/admin/warehouse/items/:id': { perm: 'wh.items', limit: '16kb', label: L('Stock item details', 'بيانات صنف') },
+  'PUT /api/admin/warehouse/items/:id/modes': { perm: 'wh.mode', limit: '16kb', label: L('Supply mode of a stock item', 'طريقة توفير صنف') },
+  'GET /api/admin/warehouse/ticks': { perm: 'owner-only' },
+  'PUT /api/admin/warehouse/ticks': { perm: 'owner-only', limit: '2kb', label: L('The storekeeper\'s permissions', 'صلاحيات أمين المخزن') },
+  'PUT /api/admin/warehouse/cover/:staffId': { perm: 'owner-only', limit: '1kb', label: L('Issuing when the storekeeper is away', 'الصرف في غياب أمين المخزن') },
+  'POST /api/admin/warehouse/opening': { perm: 'wh.count', approve: true, limit: '64kb', label: L('The first count (opening stock)', 'الجرد الأول (رصيد البداية)') },
   'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printer or workshop price list', 'قايمة أسعار مطبعة/ورشة') },
   'PATCH /api/admin/job-charges/:id': { perm: 'payables', approve: true, limit: '2kb', label: L('A job\'s cost at a printer or workshop', 'تكلفة شغل في مطبعة/ورشة') },
   'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },
@@ -567,4 +634,6 @@ class ActivityLog {
   }
 }
 
-module.exports = { PERMS, ROLES, ROLE_PERMS, ROLE_NAMES, ROUTES, rolesOf, cleanRoles, permsOf, mainRole, routeOf, withoutAmounts, withoutSecrets, replay, shortBody, ActivityLog };
+module.exports = { PERMS, ROLES, ROLE_PERMS, ROLE_NAMES, ROUTES, rolesOf, cleanRoles, permsOf, mainRole, routeOf, withoutAmounts, withoutSecrets, replay, shortBody, ActivityLog,
+  // wh: «المخزن»
+  WH_TICKS, WH_BASE, COVER_PERMS, warehouseTicks, rolePermsOf, permCtx };

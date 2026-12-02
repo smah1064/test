@@ -387,7 +387,8 @@ function postPayables(db, out, ctx) {
   // §4 stock out at its FIFO cost as it is now (owed pieces re-priced by stock.settleOwed): use Dr 5100 (5500 for a
   // gift extra), waste or a count shortage Dr 5400; Cr 1300. A move taken back (undone) makes nothing.
   for (const m of db.stockMoves || []) {
-    if (m.undone || m.kind === 'return' || !(Number(m.cost) > 0)) continue;
+    // (wh: a transfer between sizes × colours or places is not posted: the pieces stay ours, in 1300.)
+    if (m.undone || m.kind === 'return' || m.kind === 'transfer' || !(Number(m.cost) > 0)) continue;
     const acc = m.kind === 'use' ? (m.note === 'gift' ? '5500' : '5100') : '5400';
     // (#184: materials used for an order's item follow its sale too: through 1320 until the order ships or is
     // cancelled, as a printer's charge does.)

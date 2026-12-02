@@ -74,7 +74,7 @@ test('a new team member gets a set-up link, chooses a password with it once, and
   const list = (await call('/api/admin/staff', 'GET', undefined, owner)).json;
   const row = list.staff.find((u) => u.username === 'salma');
   assert.ok(row.lastSignIn && row.setupPending === false && row.active === true);
-  assert.deepStrictEqual(list.roles.map((x) => x.id), ['owner', 'finance', 'operations', 'catalogue', 'marketing']);
+  assert.deepStrictEqual(list.roles.map((x) => x.id), ['owner', 'finance', 'operations', 'catalogue', 'marketing', 'warehouse']); // (wh: the storekeeper, #202)
 });
 
 test('each role reaches its own screens only (403, not signed out)', async () => {

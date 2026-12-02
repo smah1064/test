@@ -49,3 +49,8 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | الصلاحيات | Permissions (ticks) | What a role may do; Management ticks and unticks each one. |
 | غرفة الطباعة | Printing room | Where printing supplies are issued to. |
 | ترابيزة التغليف | Packing table | Where packaging is issued to. |
+| الجرد الأول | The first count (opening stock) | The full count when stage 1 goes live: every size × colour starts from it (W-17). |
+| لسه ماتقسمش | Not split yet | Stock of an item from before it had sizes × colours, until the first count splits it. |
+| تحويل | Transfer | Pieces moved between sizes × colours or places at their own cost (no entry in the books). |
+| مخزننا | Our warehouse | The place `main`, as the place lists name it. |
+| الصرف في غياب أمين المخزن | Issuing when the storekeeper is away | The Operations people Management ticks to issue (W-15). |

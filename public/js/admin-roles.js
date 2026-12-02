@@ -13,7 +13,7 @@
 window.AdminRoles = (() => {
   'use strict';
 
-  const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing'];
+  const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing', 'warehouse'];
   const PERMS = [
     'orders.view', 'orders.amounts', 'orders.work', 'review.view', 'review.work', 'production', 'files',
     'houses.view', 'houses.edit', 'customers.view', 'customers.contact', 'rights', 'catalog.view', 'catalog.edit',
@@ -27,14 +27,20 @@ window.AdminRoles = (() => {
     'marketing.view',
     // (acct: «الدفاتر», Management's plan, 1 Dec 2026, #142 §7.)
     'books.view', 'books.edit', 'boxes.review', 'payroll', 'books.setup',
+    // (wh: «المخزن», Management's decisions of 2 Dec 2026, #202: the screen, counting, waste, and the storekeeper's ticks.)
+    'wh', 'wh.count', 'wh.waste', 'wh.qty', 'wh.prices', 'wh.receive', 'wh.receiveEarly', 'wh.issue', 'wh.bulk',
+    'wh.workshop', 'wh.returns', 'wh.items', 'wh.mode', 'wh.labels',
   ];
   /** What each role is for (the server's list decides; this is for the words on the Staff tab and old sessions). */
   const ROLE_PERMS = {
     owner: PERMS.slice(),
-    finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments', 'payables', 'cash', 'stock', 'customers.view', 'books.view', 'books.edit'],
-    operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'rights', 'stock'],
+    finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments', 'payables', 'cash', 'stock', 'customers.view', 'books.view', 'books.edit',
+      'wh', 'wh.qty', 'wh.prices', 'wh.items', 'wh.mode', 'wh.labels', 'wh.count', 'wh.waste'],
+    operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'rights', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
     catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
     marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],
+    // (wh: the storekeeper's starting ticks; Management's own, once saved, come from the server: GET /api/admin/staff.)
+    warehouse: ['wh', 'wh.count', 'wh.waste', 'wh.qty', 'wh.receive', 'wh.receiveEarly', 'wh.issue', 'wh.bulk', 'wh.workshop', 'wh.returns', 'wh.labels', 'wh.countNeedsOk', 'wh.wasteNeedsOk'],
   };
   /** A product manager's sign-in from before roles (the old server lets them use the catalogue routes only). */
   const LEGACY_PRODUCTS = ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'];
@@ -140,6 +146,11 @@ window.AdminRoles = (() => {
     marketing: {
       does: [{ key: 'see', has: ['marketing.view', 'coupons.view'], waits: ['POST /api/admin/coupons'], mgmt: ['PUT /api/admin/marketing/settings'] }],
       never: [{ key: 'money', lacks: ['accounts.view', 'orders.amounts', 'costs.edit', 'expenses.edit', 'settings'] }],
+    },
+    // (wh: «المخزن», the storekeeper: Management's decisions 3 and 14, 2 Dec 2026, #202.)
+    warehouse: {
+      does: [{ key: 'stock', has: ['wh', 'wh.count', 'wh.waste'] }],
+      never: [{ key: 'money', lacks: ['orders.amounts', 'accounts.view', 'wh.prices'] }],
     },
   };
   /** The screens a list of permissions opens, in TABS order (Today, own requests and own activity are everyone's: left out). */

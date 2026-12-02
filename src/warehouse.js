@@ -1,0 +1,306 @@
+'use strict';
+
+/**
+ * «المخزن» The warehouse (Management's decisions of 2 Dec 2026, #202; the plan: docs/warehouse/README.md; how it works:
+ * docs/warehouse/how-it-works.md; the decisions, W-1 to W-22: docs/warehouse/decisions.md).
+ *
+ * Pure functions on the shop's data (`db`): src/warehouse-routes.js runs them inside store.mutate. The stock itself
+ * (lots, first in first out, owed pieces, counts, transfers) stays in src/stock.js; this file adds what the warehouse
+ * knows about it:
+ *
+ *  - A stock item («صنف») is a material (db.materials[]) with a `kind` (blank / printing supply / packaging / ready-made,
+ *    W-1), a `mode` (we stock it / bought per order / the workshop brings it, W-5), and, for a blank linked to a product
+ *    (`productId`), its sizes × colours (`variants`, W-6): the product's colours × sizes, each with its product code
+ *    (src/sku.js) and, when Management set them, its own mode and warning level. Old materials read as one line ('')
+ *    in our warehouse with the mode 'stock': nothing about them changes until they are linked and counted.
+ *  - Places (W-2): our warehouse ('main') and every printer or workshop that holds our goods (its party id, 'h-…').
+ *  - Notes (W-7, W-8: every move has a number, a name, a time and a reason): db.stockNotes, numbered per type
+ *    (IN-0001, OUT-0001…; the counters in db.stockNoteNos are never reset, so a number is never given twice).
+ *  - The first count (W-17): every size × colour starts from what is really there; see opening().
+ */
+const stock = require('./stock');
+const skus = require('./sku');
+
+const KINDS = ['blank', 'supply', 'packaging', 'ready'];
+const MODES = ['stock', 'perOrder', 'house'];
+/** Note types and their number prefixes (plan §3.3). */
+const NOTE_PREFIX = { receipt: 'IN', issue: 'OUT', bulk: 'BLK', handover: 'WS', back: 'WR', return: 'RT', waste: 'WST', count: 'CNT' };
+/** The warehouse's own fields on a material: kept when Finance's older screen saves the material (it doesn't send them). */
+const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants'];
+const MAIN = stock.MAIN;
+
+const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const text = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const name2 = (v) => (v && typeof v === 'object' ? { en: String(v.en || v.ar || ''), ar: String(v.ar || v.en || '') } : { en: String(v || ''), ar: String(v || '') });
+
+/** The warehouse fields of a material (to keep them across a save that doesn't send them). */
+const keepOf = (m) => Object.fromEntries(KEEP_FIELDS.filter((k) => m && m[k] !== undefined).map((k) => [k, m[k]]));
+
+/** A stock item's kind: saved, else a blank when a product's recipe uses it, else a printing supply. */
+function kindOf(db, m) {
+  if (m && KINDS.includes(m.kind)) return m.kind;
+  const used = Object.values(db.recipes || {}).some((r) => Array.isArray(r) && r.some((x) => x && x.materialId === (m && m.id)));
+  return used ? 'blank' : 'supply';
+}
+const modeOf = (m) => (m && MODES.includes(m.mode) ? m.mode : 'stock');
+
+// ---------- Sizes × colours ----------
+/**
+ * A product's sizes × colours: [{ id, colorId, sizeId, code, color: { en, ar }, hex, size: { en, ar } }], colours in
+ * the product's order, each colour's sizes in theirs. A product with no colours (or no sizes) has one of that part.
+ */
+function gridOf(db, product) {
+  if (!product) return [];
+  const colors = (product.colors || []).filter((c) => c && c.id);
+  const sizes = (product.sizes || []).filter((z) => z && z.id);
+  const cs = colors.length ? colors : [null];
+  const zs = sizes.length ? sizes : [null];
+  const out = [];
+  for (const c of cs) {
+    for (const z of zs) {
+      out.push({
+        id: stock.variantKey(c && c.id, z && z.id), colorId: (c && c.id) || '', sizeId: (z && z.id) || '',
+        code: skus.codeOf(db, product, c && c.id, z && z.id) || '',
+        color: c ? name2(c.name) : null, ...(c && c.hex ? { hex: c.hex } : {}), size: z ? name2(z.label || z.name || z.id) : null,
+      });
+    }
+  }
+  return out;
+}
+/**
+ * A stock item's lines: one per size × colour of its product (the product's grid, with what Management set on each:
+ * its mode and warning level), plus a size × colour no longer on the product while it still holds stock (`gone`).
+ * An item with no product: one line, '' (its own mode and warning level).
+ */
+function linesOf(db, m, product) {
+  const saved = new Map((Array.isArray(m.variants) ? m.variants : []).map((v) => [v.id, v]));
+  if (!m.productId || !product) return [{ id: '', colorId: '', sizeId: '', code: '', mode: modeOf(m), lowAt: m.lowAt == null ? null : m.lowAt }];
+  const grid = gridOf(db, product);
+  const out = grid.map((g) => {
+    const v = saved.get(g.id) || {};
+    return { ...g, mode: MODES.includes(v.mode) ? v.mode : modeOf(m), lowAt: v.lowAt != null ? v.lowAt : m.lowAt == null ? null : m.lowAt, ...(v.mode ? { ownMode: true } : {}) };
+  });
+  for (const [id, v] of saved) {
+    if (out.some((x) => x.id === id)) continue;
+    if (Math.abs(stock.stockOf(db, m.id, { variantId: id }).qty) > 1e-9) out.push({ id, colorId: v.colorId || '', sizeId: v.sizeId || '', code: '', mode: MODES.includes(v.mode) ? v.mode : modeOf(m), lowAt: v.lowAt != null ? v.lowAt : null, gone: true });
+  }
+  return out;
+}
+/** The variants saved on a stock item: the product's whole grid (so issuing knows every size × colour), with overrides. */
+function savedVariants(db, product, overrides) {
+  const by = new Map((overrides || []).map((v) => [v.id, v]));
+  return gridOf(db, product).map((g) => {
+    const o = by.get(g.id) || {};
+    return { id: g.id, colorId: g.colorId, sizeId: g.sizeId, ...(o.mode ? { mode: o.mode } : {}), ...(o.lowAt != null ? { lowAt: o.lowAt } : {}) };
+  });
+}
+
+// ---------- Places ----------
+/** Our warehouse, then every printer & workshop (W-2): [{ id, kind: 'main'|'house', name: { en, ar } }]. */
+function placesOf(db, parties) {
+  const out = [{ id: MAIN, kind: 'main', name: { en: 'Our warehouse', ar: 'مخزننا' } }];
+  for (const p of parties || []) if (p.kind === 'house' && !p.gone) out.push({ id: p.id, kind: 'house', name: name2(p.name) });
+  return out;
+}
+/** What a stock item holds per place: { [placeId]: qty } (places holding nothing left out), for one line or all. */
+function byPlace(db, materialId, variantId) {
+  const out = {};
+  const add = (placeId, q) => { out[placeId] = round3((out[placeId] || 0) + q); };
+  for (const l of db.stockLots || []) if (l.materialId === materialId && !l.void && !l.voided && l.left > 1e-9 && (variantId === undefined || stock.variantOf(l) === variantId)) add(stock.placeOf(l), l.left);
+  for (const x of db.stockMoves || []) if (x.materialId === materialId && x.owed > 1e-9 && !x.undone && (variantId === undefined || stock.variantOf(x) === variantId)) add(stock.placeOf(x), -x.owed);
+  for (const k of Object.keys(out)) if (Math.abs(out[k]) < 1e-9) delete out[k];
+  return out;
+}
+
+// ---------- A stock item as the screens show it ----------
+/**
+ * One stock item: its details, its lines (each: on the shelf in our warehouse, at printers & workshops, available,
+ * low), and its totals. `reserved` (stage 2): { [variantId]: qty } held for paid orders. Quantities and money are all
+ * here: the routes take out what a person may not see.
+ */
+function itemRow(db, m, product, { reserved = {} } = {}) {
+  const lines = linesOf(db, m, product).map((v) => {
+    const shelf = stock.stockOf(db, m.id, { variantId: v.id, placeId: MAIN });
+    const all = stock.stockOf(db, m.id, { variantId: v.id });
+    const places = byPlace(db, m.id, v.id);
+    delete places[MAIN];
+    const atWorkshops = round3(all.qty - shelf.qty);
+    const held = round3(reserved[v.id] || 0);
+    const available = round3(shelf.qty - held);
+    return { ...v, shelf: shelf.qty, reserved: held, available, atWorkshops, byPlace: places, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
+  });
+  // (Linked to a product but counted before it was: what is still unnamed shows as its own line until the first count.)
+  if (m.productId && product) {
+    const rest = stock.stockOf(db, m.id, { variantId: '' });
+    const restShelf = stock.stockOf(db, m.id, { variantId: '', placeId: MAIN });
+    if (Math.abs(rest.qty) > 1e-9 || rest.value > 0) lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf: restShelf.qty, reserved: 0, available: restShelf.qty, atWorkshops: round3(rest.qty - restShelf.qty), byPlace: {}, value: rest.value, low: false });
+  }
+  const sum = (k) => round3(lines.reduce((n, l) => n + (Number(l[k]) || 0), 0));
+  return {
+    id: m.id, name: m.name, unit: m.unit, kind: kindOf(db, m), mode: modeOf(m), lowAt: m.lowAt == null ? null : m.lowAt,
+    ...(m.productId ? { productId: m.productId } : {}), ...(m.designId ? { designId: m.designId } : {}),
+    ...(product ? { productName: name2(product.name), productCode: (skus.numbersOf(db, product) || {}).n || null } : {}),
+    suppliers: m.suppliers || [], ...(m.note ? { note: m.note } : {}), ...(m.archived ? { archived: true } : {}), ...(m.gift ? { gift: true } : {}),
+    byVariant: Boolean(m.productId && product), lines,
+    shelf: sum('shelf'), reserved: sum('reserved'), available: sum('available'), atWorkshops: sum('atWorkshops'),
+    stockValue: round2(lines.reduce((n, l) => n + (Number(l.value) || 0), 0)),
+    low: lines.some((l) => l.low), lowLines: lines.filter((l) => l.low).length,
+    opened: openedIds(db).has(m.id),
+    createdAt: m.createdAt || null, updatedAt: m.updatedAt || null,
+  };
+}
+
+// ---------- Saving a stock item ----------
+/**
+ * A stock item as sent: the material's own fields (src/stock.js cleanMaterial: name, unit, warning level, suppliers'
+ * prices, note) and the warehouse's: { kind, productId?, designId?, mode, variants?: [{ id, mode?, lowAt? }] }.
+ * `products`: the catalogue (to link a blank); `cur`: the item as it is (when changing one).
+ * Returns { item } or { error } (a message key).
+ */
+function cleanItem(db, body, { parties = [], products = [], cur = null } = {}) {
+  const b = body && typeof body === 'object' ? body : {};
+  const base = stock.cleanMaterial(b, { parties });
+  if (base.error) return base;
+  const kind = b.kind === undefined && cur ? kindOf(db, cur) : b.kind;
+  if (!KINDS.includes(kind)) return { error: 'whItemKind' };
+  const mode = b.mode === undefined ? modeOf(cur) : b.mode;
+  if (!MODES.includes(mode)) return { error: 'whItemMode' };
+  const productId = b.productId === undefined ? (cur && cur.productId) || '' : String(b.productId || '');
+  const product = productId ? products.find((p) => p && p.id === productId && p.status !== 'removed') : null;
+  if (productId && !product) return { error: 'whItemProduct' };
+  // (Only blanks and ready-made pieces are a product's sizes × colours; a roll of film or a carton is one line.)
+  if (product && !['blank', 'ready'].includes(kind)) return { error: 'whItemProduct' };
+  const designId = kind === 'ready' ? text(b.designId === undefined ? cur && cur.designId : b.designId, 80) : '';
+  let variants = null;
+  if (product) {
+    const grid = new Set(gridOf(db, product).map((g) => g.id));
+    const sent = b.variants === undefined ? (cur && cur.productId === productId ? cur.variants || [] : []) : b.variants;
+    if (!Array.isArray(sent) || sent.length > 400) return { error: 'whVariant' };
+    const over = [];
+    for (const v of sent) {
+      if (!v || typeof v !== 'object' || !grid.has(v.id) || over.some((x) => x.id === v.id)) return { error: 'whVariant' };
+      if (v.mode !== undefined && v.mode !== null && v.mode !== '' && !MODES.includes(v.mode)) return { error: 'whItemMode' };
+      const lowAt = v.lowAt === undefined || v.lowAt === null || v.lowAt === '' ? null : stock.qtyOf(v.lowAt, { min: 0 });
+      if (lowAt === undefined) return { error: 'badQty' };
+      // (A size × colour's own mode only when it differs from the item's: the item's change then reaches every other.)
+      over.push({ id: v.id, ...(v.mode && v.mode !== mode ? { mode: v.mode } : {}), ...(lowAt != null ? { lowAt } : {}) });
+    }
+    variants = savedVariants(db, product, over);
+  }
+  const item = { ...base.material, kind, mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}) };
+  return { item };
+}
+/** The supply modes of an item (its own and its sizes × colours'), to compare who changed them. */
+const modesOf = (m) => JSON.stringify([modeOf(m), (Array.isArray(m && m.variants) ? m.variants : []).filter((v) => v.mode).map((v) => [v.id, v.mode]).sort()]);
+/**
+ * Relinking an item to another product (or none) while it holds stock per size × colour would leave that stock on lines
+ * the item no longer has: refused (count it to nothing first, or make a new item).
+ */
+function relinkBlocked(db, cur, item) {
+  if (!cur || (cur.productId || '') === (item.productId || '')) return false;
+  return (db.stockLots || []).some((l) => l.materialId === cur.id && !l.void && l.left > 1e-9 && stock.variantOf(l));
+}
+
+// ---------- Notes ----------
+/** The next number of a note type: «CNT-0001». The counters are never reset (a number is never given twice). */
+function nextNo(db, type) {
+  const prefix = NOTE_PREFIX[type];
+  db.stockNoteNos ||= {};
+  db.stockNoteNos[prefix] = (Number(db.stockNoteNos[prefix]) || 0) + 1;
+  return `${prefix}-${String(db.stockNoteNos[prefix]).padStart(4, '0')}`;
+}
+function addNote(db, note) {
+  db.stockNotes ||= [];
+  const n = { ...note, no: nextNo(db, note.type) };
+  db.stockNotes.push(n);
+  return n;
+}
+/** The stock items already in a first count (W-17: each starts from real numbers once). */
+const openedIds = (db) => new Set((db.stockNotes || []).filter((n) => n.type === 'count' && n.opening && n.status !== 'cancelled').flatMap((n) => (n.lines || []).map((l) => l.materialId)));
+
+// ---------- The first count (W-17) ----------
+/**
+ * The first count as sent: { lines: [{ materialId, variantId, counted }] }. Every line of each stock item counted must
+ * be there (a full count: a size × colour with nothing on the shelf is 0, said so), each item once in a first count.
+ * `productOf(id)`: the catalogue's product. Returns { lines: [{ materialId, variantId, counted }], items } or { error }.
+ */
+function cleanOpening(db, body, { productOf }) {
+  const b = body && typeof body === 'object' ? body : {};
+  if (!Array.isArray(b.lines) || !b.lines.length) return { error: 'whOpeningEmpty' };
+  if (b.lines.length > 5000) return { error: 'whOpeningEmpty' };
+  const opened = openedIds(db);
+  const out = [];
+  const items = new Map();
+  for (const l of b.lines) {
+    if (!l || typeof l !== 'object') return { error: 'whVariant' };
+    const m = stock.materialOf(db, String(l.materialId || ''));
+    if (!m || m.archived) return { error: 'materialGone' };
+    if (opened.has(m.id)) return { error: 'whOpened' };
+    const vid = typeof l.variantId === 'string' ? l.variantId : '';
+    const counted = stock.qtyOf(l.counted, { min: 0 });
+    if (counted === undefined) return { error: 'badQty' };
+    if (!items.has(m.id)) items.set(m.id, { m, ids: new Set(linesOf(db, m, m.productId ? productOf(m.productId) : null).filter((x) => !x.gone).map((x) => x.id)) });
+    const it = items.get(m.id);
+    if (!it.ids.has(vid) || out.some((x) => x.materialId === m.id && x.variantId === vid)) return { error: 'whVariant' };
+    out.push({ materialId: m.id, variantId: vid, counted });
+  }
+  for (const { m, ids } of items.values()) for (const id of ids) if (!out.some((x) => x.materialId === m.id && x.variantId === id)) return { error: 'whCountAll', params: { name: m.name } };
+  return { lines: out, items: [...items.values()].map((x) => x.m) };
+}
+/**
+ * The first count, applied (inside store.mutate). For each stock item: the stock it holds with no size × colour named
+ * (all of it, before the warehouse) moves to the sizes × colours counted, oldest first and at its own cost (a transfer:
+ * no entry in the books); then each size × colour is counted as any count is (a shortage is waste, a surplus comes in at
+ * the zero-stock price); then what is still unnamed is counted as 0. So the books see the item's one difference, and
+ * every size × colour starts from what is really on the shelf. Returns the note (CNT-…), its lines with each difference.
+ */
+function applyOpening(db, lines, { date, at, by = null, newId, productOf, approvedBy = null }) {
+  const noteId = newId();
+  const rows = [];
+  const byItem = new Map();
+  for (const l of lines) {
+    if (!byItem.has(l.materialId)) byItem.set(l.materialId, []);
+    byItem.get(l.materialId).push(l);
+  }
+  for (const [materialId, ls] of byItem) {
+    const m = stock.materialOf(db, materialId);
+    const product = m.productId ? productOf(m.productId) : null;
+    // (The item's sizes × colours saved in full, so every one of them is known from now on.)
+    if (product) m.variants = savedVariants(db, product, m.variants || []);
+    const before = stock.stockOf(db, materialId, { placeId: MAIN });
+    if (product) {
+      // (Pieces used before any came in (owed) are put right first, from what was found: otherwise the first size ×
+      // colour counted would settle them and lose its pieces. In the books it is the same surplus as one whole count.)
+      if (stock.stockOf(db, materialId, { variantId: '', placeId: MAIN }).qty < -1e-9) {
+        const r = stock.countStock(db, { materialId, counted: 0, date, at, id: newId(), by, note: 'opening', variantId: '', placeId: MAIN, extra: { noteId, opening: true } });
+        rows.push({ materialId, variantId: '', counted: 0, diff: r.diff, unsplit: true });
+      }
+      for (const l of ls) {
+        const room = stock.stockOf(db, materialId, { variantId: '', placeId: MAIN }).qty;
+        const take = round3(Math.min(l.counted, Math.max(0, room)));
+        if (take > 1e-9) stock.transfer(db, { materialId, qty: take, from: { variantId: '' }, to: { variantId: l.variantId }, date, at, id: newId(), by, noteId });
+      }
+    }
+    for (const l of ls) {
+      const r = stock.countStock(db, { materialId, counted: l.counted, date, at, id: newId(), by, note: 'opening', variantId: l.variantId, placeId: MAIN, extra: { noteId, opening: true } });
+      rows.push({ materialId, variantId: l.variantId, counted: l.counted, diff: r.diff });
+    }
+    if (product) {
+      const rest = stock.stockOf(db, materialId, { variantId: '', placeId: MAIN }).qty;
+      if (Math.abs(rest) > 1e-9) {
+        const r = stock.countStock(db, { materialId, counted: 0, date, at, id: newId(), by, note: 'opening', variantId: '', placeId: MAIN, extra: { noteId, opening: true } });
+        rows.push({ materialId, variantId: '', counted: 0, diff: r.diff, unsplit: true });
+      }
+    }
+    const after = stock.stockOf(db, materialId, { placeId: MAIN });
+    rows.filter((r) => r.materialId === materialId).forEach((r, i) => { if (i === 0) Object.assign(r, { systemBefore: before.qty, valueBefore: before.value, valueAfter: after.value }); });
+  }
+  return addNote(db, { id: noteId, type: 'count', opening: true, lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(approvedBy ? { approvedBy } : {}) });
+}
+
+module.exports = {
+  KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN,
+  keepOf, kindOf, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
+  nextNo, addNote, openedIds, cleanOpening, applyOpening,
+};
