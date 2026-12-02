@@ -342,3 +342,74 @@ marked "Replaced by D-m". Nothing here is ever erased.
   the places, but the cash book screen only knew today's records: its balances would differ from «خلاصة الفلوس».
 - **Choice:** `finance.cashMoves` lists them too (with their own row words: «فلوس لصندوق فرعي»، «إيصال بالإيد»،
   «مرتبات»). A salary or an advance shows only «مرتبات <الشهر>» or «سلفة» with no name (Finance sees this screen).
+
+### D-42. An advance: all from the next salary, or over N months
+- **Date / who:** 1 Dec 2026, Management (#142, answer 7), built by the accounting chat (stage 4).
+- **Question:** how is an advance («سلفة») taken back?
+- **Choice:** Management chooses per advance: all from the next month's salary, or in N equal parts (2 to 24) starting
+  the month after it was given. The parts are worked out in piastres and the last takes what is left (1,000 over 3:
+  333.33, 333.33, 333.34), so they always add up to the advance. The card shows the months before saving. A month never
+  takes back more than is still owed; Management may type a different amount for one month in the draft.
+
+### D-43. Salaries are counted when the month is approved, paid separately
+- **Date / who:** 1 Dec 2026, the accounting chat, from plan §4 and Management's decision 8.
+- **Question:** when do salaries enter the books, and how are advances and deductions shown?
+- **Choice:** approving a month records each person's gross as an expense owed to them (Dr 6300 / Cr 2400); what is
+  taken back from the salary (an advance: Cr 1400; a rejected box expense: Cr 1410) comes off what is owed. Paying is a
+  separate step per person (Dr 2400 / Cr the place, with an out receipt), so a month approved and partly paid shows
+  exactly what is left to pay in 2400. "Other deductions" lower the gross itself (a penalty is not an expense).
+- **Cost:** one entry per person per month, plus one per payment; the profit counts salaries in their month even when
+  they are paid early next month.
+
+### D-44. A rejected box expense is taken from the next salary, all of it
+- **Date / who:** 1 Dec 2026, Management (#142, decision 5c), built in stage 4.
+- **Question:** a rejected sub-box expense is money the holder owes (1410, stage 2). How is it collected?
+- **Choice:** the next month approved takes all of it from the person's salary (the employee is found through their
+  login, which holds the box). The payslip says «خصم: مصروف اترفض»; «مرتبي» lists the rejected expenses and why.
+  Management may type a smaller amount for that month; the rest waits for the next.
+
+### D-45. Employees are their own list, linked to a login when they have one
+- **Date / who:** 1 Dec 2026, Management (#142, answer 5: about 10 people, most without a dashboard login), the
+  accounting chat.
+- **Question:** the team list («الفريق والصلاحيات») holds dashboard logins; most workers have none.
+- **Choice:** `employees` is a list of its own in the books (name, job, phone, how paid). An employee may be linked to
+  one login (`staffId`, one employee per login): that person then sees «مرتبي», and their box's rejected expenses are
+  theirs to repay. The protected accounts and the team list are not touched. Only Management (`payroll`) sees or edits
+  the list.
+
+### D-46. The payslip as a PDF made on the server
+- **Date / who:** 1 Dec 2026, Management (#142, answer 5: a worker without a login gets it by WhatsApp as a PDF);
+  picture acc-5-payslip-phone.
+- **Choice:** one A5 page made with pdfkit (already used for the calendars) and the Cairo font, laid out with
+  `calendar-grid.drawText` (pdfkit does not order right-to-left text). Arabic-Indic digits in Arabic. Cairo has no
+  Arabic thousands mark «٬», so the PDF uses a plain comma, as the picture does («٥,٠٠٠»). A receipt number is printed
+  without its hyphen and leading zeros («ص 132») because the mixed direction otherwise reverses it.
+
+### D-47. The WhatsApp link: signed, 30 days, under /api/admin/
+- **Date / who:** 1 Dec 2026, the accounting chat, for answer 5.
+- **Question:** how does a worker with no login open their payslip, without making salaries public?
+- **Choice:** «ابعت القسيمة واتساب» makes a link with a token (the month, the employee, the language, an expiry 30 days
+  on) signed with HMAC-SHA256 under a key derived from the site's statement key (the same way the customers' statement
+  links are signed). A changed token answers 404, an old one 410; nothing lists them. The route is
+  `GET /api/admin/payslip` so that it opens during the private preview (that prefix stays open; the dashboard's own data
+  there still needs a sign-in). The message opens WhatsApp with the worker's number (Egyptian 01… made 201…).
+- **Cost:** anyone the worker forwards the link to can open it for 30 days; the payslip holds only that person's month.
+
+### D-48. Approve, pay, reopen
+- **Date / who:** 1 Dec 2026, the accounting chat, for Management's decision 8 (salaries prepared and paid by
+  Management only).
+- **Choice:** a month is a draft until «اعتمد الشهر»: the days, pieces, extra and deductions are typed in the table and
+  kept as a draft; its lines are worked out again on each read. Approving fixes the lines (later changes to an employee
+  do not change an approved month). Paying is allowed only on an approved month, never more than a person's net. An
+  approved month nobody was paid in may be reopened to put something right; once anyone is paid it may not (a payment
+  has its receipt). Every payroll route needs `payroll`, which only Management has; there is no approval step because
+  Management is the one doing it.
+
+### D-49. The day a month's salaries go in the books
+- **Date / who:** 2 Dec 2026, the accounting chat (found by stage 4's tests).
+- **Question:** dated the month's last day, a month approved and paid on the 28th showed «مرتبات مستحقة» upside down
+  (paid before owed) until the 31st, and the reports up to today did not show that month's salaries yet.
+- **Choice:** the month's entry is dated its last day, or the day it was approved when that is earlier (never before
+  the month's first day). A month approved after it ended (the usual case, early next month) is still dated its last
+  day, so the profit counts salaries in their month. The month lock checks that same day.
+

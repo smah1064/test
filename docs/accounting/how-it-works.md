@@ -48,6 +48,11 @@ types debit or credit.** One pure module turns those records into the books ever
 | `public/js/admin-books-cheques.js` | «الشيكات» (acc-4): received / paid tabs, the four totals, the reminder strips, the table with the next move, one cheque open (its path, front and back photos, details, its receipt). | registers `cheques` with `AdminBooks.register` | `public/js/admin-books.js` |
 | `test/acct-cheques.test.js` | Stage 3: every cheque posting rule, the statement and cash book following the cheques, the statuses' order, the reminders, the routes with their permissions, the month lock, the morning message. | | `npm test` |
 | `test/e2e/acct-cheques.e2e.js` | Stage 3 in Chromium: Finance records a cheque, takes it to the bank and clears it, pays one to a supplier, adds a photo; the home's reminder; the phone. | | `npm run test:e2e` |
+| `src/acct-payroll.js` | Payroll (stage 4): an employee and an advance as sent (`cleanEmployee`, `cleanAdvance`), how an advance is taken back (`advanceSchedule`: all next month or N parts, D-42), what is still owed (`advancesLeft`, `owedBy` for rejected box expenses, D-44), a month's proposed lines (`draftLines`) and numbers (`monthTotals`), the day a month goes in the books (`postDay`, D-49); its posting rules (`ledger.addRule`) and its receipts (`receipts.addSource`: advances and salaries paid are money out). | `cleanEmployee`, `cleanAdvance`, `advanceSchedule`, `advancesLeft`, `owedBy`, `draftLines`, `monthTotals`, `paidOf`, `postDay`, `lastDay`, `addMonths` | `src/acct-routes.js` |
+| `src/acct-payslip.js` | «قسيمة المرتب» as an A5 PDF (pdfkit and the Cairo font, laid out with `src/calendar-grid.js` `drawText`; Arabic right to left, Arabic-Indic digits, a plain comma for thousands because Cairo has no «٬»): the person, the lines, the net, how it was paid and its receipt, advances still owed (D-46). | `payslipPdf({ lang, month, employee, line, advancesLeft })`, `moneyText`, `monthWords` | `src/acct-routes.js` (the PDF, the signed link, «مرتبي») |
+| `public/js/admin-books-payroll.js` | «المرتبات» (acc-5, Management only): the month and the months before, the four totals, the table (days or pieces, extra and deductions typed while it is a draft, kept a moment after typing stops), «اعتمد الشهر», «ادفع» and «ادفع لـ … الباقيين», «ابعت القسيمة واتساب (PDF)», «+ موظف», the advance card with its months shown before saving; and «مرتبي» (acc-5-payslip-phone): the card on «اليوم» and the sheet with a person's own payslips and the PDF. | `todayCard(host)`, `openMine()`; registers `payroll` with `AdminBooks.register` | `public/js/admin-books.js`, `public/js/admin-today.js` |
+| `test/acct-payroll.test.js` | Stage 4: the advance schedules (piastres), a month's lines (monthly, daily, piece, extra, deductions, advances, a rejected box expense), every payroll posting rule balanced and folded for Finance, the posting day; through the real app: Management only, approve / pay / reopen rules, the payslip PDF and its signed link (changed or older than 30 days refused), «مرتبي» only one's own; and **the Finance privacy scan** (no name in any answer Finance can get: home, the four reports, every account's lines, every receipt, the cash book, the Excel in both languages). | | `npm test` |
+| `test/e2e/acct-payroll.e2e.js` | Stage 4 in Chromium: Management adds a person paid by the day, gives an advance over 3 months, types the days, approves and pays the month, sends a payslip by WhatsApp (the signed PDF opens); a linked person sees «مرتبي» with only their own and downloads the PDF; Finance has no «المرتبات»; the phone in both languages. | | `npm run test:e2e` |
 | `public/js/admin-books-boxes.js` | «الصناديق الفرعية» (acc-2): the rule line, the boxes table, one box open (its numbers, a request over the limit with its two ways, «زوّد الصندوق بـ …», its expenses with ✓ / ✗, the statement to print, close), and «صندوقي» (acc-2 phone): the card on «اليوم» and the sheet it opens (the form with photos from the camera, made ≤ 1600 px in the browser). | `todayCard(host)`, `openMine()`; registers `boxes` with `AdminBooks.register` | `public/js/admin-books.js`, `public/js/admin-today.js` |
 | `public/js/admin-books-receipts.js` | «الإيصالات» (acc-3): the list (chips, period, search, 50 a page), one receipt (the voucher as it prints, print / PDF / WhatsApp, its photos up to 5, its entry), «+ إيصال بإيدك». | registers `receipts` with `AdminBooks.register` | `public/js/admin-books.js` |
 | `public/js/admin-books.js` | The screens of the second row of tabs, «الدفاتر», inside «الحسابات» (`window.AdminBooks`): the row itself (tabs by permission; on a phone the four most used and «المزيد»), «خلاصة الفلوس», «التقارير» with drill-down, «إعداد الدفاتر». Pure helpers at the top (no page): `viewsFor`, `phoneSplit`, `openingSums`, `manualSums`, `closableMonths`, `periodQuery`, `amountOf`. | `init(host)`, `show({ auto })`, `onLang()`, `reset()`, `open(view)`, `leave()`, `active()`, `row()` | `public/js/admin.js` (wiring), `public/js/admin-accounts.js` (`leave`, `row`, `active`) |
@@ -73,7 +78,7 @@ types debit or credit.** One pure module turns those records into the books ever
 | `public/js/admin-finance.js`, `public/js/i18n-admin-finance.js` | «إيداع أو سحب»: capital and drawings are chosen per partner («الإدارة حطت فلوس: عزت»), sent with `partnerId`; the cash book's rows name the partner. | §5.4 |
 | `src/finance.js` (stage 3) | `entriesOf` lists a party's cheques (paid: like a payment; received from them: the reverse; a bounced or cancelled one counts for nothing); `cashMoves` lists a cheque cleared into the bank or cashed from it, and also the books' own money records: money given to a sub-box and back, a box expense paid from a place, receipts by hand, advances and salaries paid (these two name no one: D-19); `statementCsv` names cheques. | so the supplier's statement and «الخزنة والبنوك» still equal the books (the cross-checks; D-37, D-41) |
 | `public/js/admin-finance.js`, `public/js/i18n-admin-finance.js` (stage 3) | A cheque's line on a statement («شيك …») and in the cash book. | the same |
-| `public/js/admin-today.js` | «اليوم» holds an empty `[data-bk-today]` box after the greeting; once drawn, `AdminBooksBoxes.todayCard` fills it with «صندوقي» for someone who holds a box (stage 2). | Management, #142: two cards on «اليوم», no new menu item |
+| `public/js/admin-today.js` | «اليوم» holds an empty `[data-bk-today]` box after the greeting; once drawn, `AdminBooksBoxes.todayCard` fills it with «صندوقي» for someone who holds a box (stage 2); `AdminBooksPayroll.todayCard` adds «مرتبي» for someone whose login is linked to an employee (stage 4). | Management, #142: two cards on «اليوم», no new menu item |
 | `src/backup.js` | Its comment names the receipts' photos (the whole data folder was already in every backup, `receipts/` included). | plan §6 |
 | `public/admin.html` | The two rows of tabs inside «الحسابات» (`.ac-rows`: row 1 «البيع والمصاريف» with today's `#acc-parts`, row 2 «الدفاتر» `#bk-parts`), `#bk-root`, and the style and script tags (each marked `acct:`). | §8 |
 | `test/finance.test.js`, `test/finance-review.test.js`, `test/admin-finance.test.js`, `test/e2e/finance.e2e.js`, `test/e2e/finance-review-75.e2e.js` | A capital deposit or drawing now names its partner (the rule of §5.4); one more check that one without is refused. | §5.4 |
@@ -94,10 +99,13 @@ The books add only what has no other home. Every list record has `id`, `createdA
 | `boxMoves` | `[{ id, boxId, kind 'fund'\|'refill'\|'close', amount, placeId, date, receiptNo, forExpense?, createdAt, by, byName }]` | open, refill, close, and a decided request ("refill first") | the ledger (`bm-<id>`), `boxState` |
 | `boxExpenses` | `[{ id, boxId, date, amount, categoryId, text, status 'waiting'\|'approved'\|'rejected'\|'request'\|'refused', review?: { at, by, byName, why?, way? }, paidFromPlace?, receiptNo, createdAt, by, byName }]` | `POST /api/admin/books/mybox/expenses` (the holder), approve / reject / decide (Management) | the ledger (`bx-<id>`, `bx-<id>-ok`, `bx-<id>-no`), `boxState`, «صندوقي» |
 | `cheques` | `[{ id, dir 'in'\|'out', no, bank, name, partyId?, account, amount, date, dueDate, note?, status (in: held, deposited, cleared, bounced; out: issued, cashed, bounced, cancelled), placeId?, history: [{ status, date, placeId?, at, by, byName }], receiptNo, remindedAt?, createdAt, by, byName }]`; photos in `receiptPhotos['c-<id>']` | `POST /api/admin/books/cheques`, `…/:id/status`; `remindedAt` by the morning message | the ledger (`chq-<id>`, `chq-<id>-<n>`), the statement and cash book, the home, the receipts |
+| `employees` | `[{ id, name, job?, phone?, staffId? (their dashboard login, one employee per login), pay: { kind 'monthly', base } \| { kind 'daily'\|'piece', rate }, payPlaceId?, active, from 'YYYY-MM-DD', createdAt, by, byName }]`; its own list, not the team list: most workers have no login (D-45) | `POST /api/admin/books/employees`, `PUT …/:id` | `acct-payroll.draftLines`, the payroll screen, «مرتبي» |
+| `advances` | `[{ id, employeeId, amount, date, placeId, plan: { kind 'next' } \| { kind 'months', months 2–24 }, receiptNo, void?, createdAt, by, byName }]` | `POST /api/admin/books/advances` | the ledger (`adv-<id>`), `advanceSchedule`, `advancesLeft`, the receipts |
+| `payrolls` | `{ 'YYYY-MM': { status 'draft'\|'approved', typed: { employeeId: { units, extra, extraWhy, otherDeduct, otherWhy, advanceBack, owedBack } }, lines?: [{ employeeId, units?, base, extra, otherDeduct, advanceBack, owedBack, gross, net, paid: [{ id, amount, placeId, date, at, receiptNo, by, byName }] }], approvedAt?, at, by, byName } }`; the lines are fixed when it is approved | `PUT /api/admin/books/payroll/:month`, `…/approve`, `…/reopen`, `…/pay` | the ledger (`pr-<month>-<employeeId>`, `sal-<paidId>`), the payslips, «مرتبي» |
 | `books.morningSent` | the last day the morning message went | the morning message | the same (never twice a day, even with two copies of the site) |
 | `books.receiptSeq` | `{ in, out }`: the last number of each series | `acct-receipts.assignMissing` | the same |
 
-Fields added in stage 2: `receiptNo` on `orders[].payment.received[]`, `orders[].refunds[]`, `expenses[]` (or `expenses[].paid.receiptNo` when paid later), `supPayments[]`, `cashMoves[]` (not counts), `boxMoves[]`, `boxExpenses[]`, `manualReceipts[]`.
+Fields added in stage 2: `receiptNo` on `orders[].payment.received[]`, `orders[].refunds[]`, `expenses[]` (or `expenses[].paid.receiptNo` when paid later), `supPayments[]`, `cashMoves[]` (not counts), `boxMoves[]`, `boxExpenses[]`, `manualReceipts[]`; stage 3: `cheques[]`; stage 4: `advances[]` and `payrolls[month].lines[].paid[]`.
 
 Fields added to existing records:
 
@@ -146,6 +154,19 @@ Fields added to existing records:
 | `POST /api/admin/books/cheques/:id/status` | `books.edit` | `{ status, date, placeId? }` (a bank for deposited, cleared, cashed) | the cheque; `400 chequeStatus` when that move isn't allowed |
 | `GET /api/admin/books/mybox` | signed in (their own box only) | – | `{ box: { …numbers, owed, expenses } \| null, limit, categories }` |
 | `POST /api/admin/books/mybox/expenses` | signed in (their own box only) | `{ amount, categoryId, text, date? }` | the expense (`waiting`, or `request` over the limit; `409 boxNotEnough` when the box lacks it within the limit) |
+| `GET /api/admin/books/payroll` | `payroll` (Management) | `month? 'YYYY-MM'` (default this month) | `{ month, status, approvedAt, approvedBy, lines: [{ …the line, name, job, pay, phone, login, payPlaceId, paidAmount, advancesLeft, advances: [{ …, schedule }] }], totals, months, employees, staff, places }` (a draft's lines are worked out on each read) |
+| `POST /api/admin/books/employees` | `payroll` | `{ name, job?, phone?, staffId?, pay: { kind, base \| rate }, payPlaceId? }` | the employee (`400 staffLinked` when that login already has one) |
+| `PUT /api/admin/books/employees/:id` | `payroll` | the same, `active?` | the employee |
+| `POST /api/admin/books/advances` | `payroll` | `{ employeeId, amount, date, placeId, plan: { kind 'next' } \| { kind 'months', months } }` | the advance with its `receiptNo` and `schedule` |
+| `PUT /api/admin/books/payroll/:month` | `payroll` | `{ typed: { employeeId: { units?, extra?, extraWhy?, otherDeduct?, otherWhy?, advanceBack?, owedBack? } } }` (any digits) | the month (`409 payrollApproved` once approved) |
+| `POST /api/admin/books/payroll/:month/approve` | `payroll` | – | the month, approved (its lines fixed; the books count it) |
+| `POST /api/admin/books/payroll/:month/reopen` | `payroll` | – | the month, a draft again (`409 payrollPaid` once anyone was paid) |
+| `POST /api/admin/books/payroll/:month/pay` | `payroll` | `{ employeeId \| all: true, placeId?, date?, amount? }` (default: what is left, from the person's usual place or the cash) | the month; each payment gets an out receipt (`409 payrollNotApproved`, `400 overNet`) |
+| `GET /api/admin/books/payroll/:month/slip/:employeeId.pdf` | `payroll` | `x-lang` | the payslip PDF |
+| `POST /api/admin/books/payroll/:month/slip/:employeeId/link` | `payroll` | `{ lang }` | `{ url, expiresAt, whatsapp (wa.me with the worker's number and the message), text }` (D-47) |
+| `GET /api/admin/payslip` | none: the signed token `t` (30 days) | `t` | the PDF; `404 slipGone` for a changed token, `410 slipOld` after 30 days (D-47) |
+| `GET /api/admin/books/myslips` | signed in (their own only) | – | `{ employee \| null, slips: [{ month, …line, paid }], advancesLeft, rejected }` («مرتبي») |
+| `GET /api/admin/books/myslips/:month.pdf` | signed in (their own only) | – | the person's own payslip PDF |
 
 "Approval over the limit": a team member's change up to the limit Management set (`finSettings.payLimit`,
 5,000 by default) goes through at once; above it, it waits in «الموافقات» like today's money changes. The checks are
@@ -262,6 +283,26 @@ not gone; it then lists the cheques due within 3 days, marks them `remindedAt`, 
 `notify.emailTo`) and one WhatsApp (the same CallMeBot settings as Management's other alerts). It runs only where timers
 run (`cleanupEvery`).
 
+### Payroll (`src/acct-payroll.js`; plan §4 "Advance given", "Payroll month", "A salary paid")
+
+| Record | Entry |
+|---|---|
+| An advance given | Dr 1400 «سلف العاملين» (the person) / Cr the place (an out receipt) |
+| A month approved, per person | Dr 6300 «مرتبات» the gross / Cr 2400 «مرتبات مستحقة» (the person); then Dr 2400 / Cr 1400 the advance taken back, and Dr 2400 / Cr 1410 «مبالغ على العاملين» a rejected box expense taken back. Dated the month's last day, or the day it was approved when that is earlier (D-49) |
+| A salary paid | Dr 2400 (the person) / Cr the place (an out receipt) |
+
+**Worked example** (the picture's payslip). أحمد فوزي, monthly 5,000, took an advance of 500 on 8 November to be
+taken all from the next salary (Dr 1400 500 · Cr 1101 500, receipt ص-…). A box expense of 350 was rejected on 25
+December (Dr 1410 350 · Cr 1450 350, stage 2). December's month approved on 31 December: Dr 6300 5,000 · Cr 2400 5,000;
+Dr 2400 500 · Cr 1400 500; Dr 2400 350 · Cr 1410 350. The net is 4,150. Paid from the cash on 31 December: Dr 2400
+4,150 · Cr 1101 4,150 (receipt ص-…). 2400, 1400 and 1410 for him are now zero; the month's salaries are 5,000 in the
+income statement.
+
+**What Finance sees.** For anyone without `payroll`, `ledger.redactBooks` folds every entry that touches 6300 or 2400
+(and the payroll sources) into one entry a month, «مرتبات <الشهر>», with no names (D-19); receipts that pay a salary or
+an advance say «مرتبات» with no name (D-40); the cash book says «مرتبات» or «سلفة» (D-41). The payroll routes refuse
+them (`payroll`). `test/acct-payroll.test.js` scans every answer Finance can get for the employees' names.
+
 ### Stored entries
 
 - **The opening** (one entry dated the start date): the lines Management typed plus the worked-out ones (D-8). It
@@ -317,6 +358,7 @@ Every line is marked `// acct:` (or `/* acct: */` inside a line), in commits tit
 | `POST /api/admin/orders/:orderId/refunds` | `acct.lockCheck(today)` | §2 |
 | the mount (stage 2) | `staff: staffList` added to the mount's deps | the sub-boxes need the team list (who can hold a box) |
 | the mount (stage 3) | `timers: Boolean(cleanupEvery)` added to the mount's deps | the morning message runs only where the site's other timers run (not in tests) |
+| the mount (stage 4) | `linkKey: auth.statementKey, siteUrl: notify.siteUrl` added to the mount's deps | the payslip's WhatsApp link is signed with a key made from the site's statement key (never stored, never sent) and starts with the site's address |
 | `GET /api/admin/accounts` | `categories` from the data list (ids, archived ones left out), and `categoryList` (with names) | §3 |
 
 ### `public/js/admin.js` (stage 1)
@@ -339,5 +381,6 @@ No change to `public/js/editor.js` or `public/js/i18n.js`. The server words of t
 `npm test` runs `test/acct-ledger.test.js` (every posting rule, start date and opening, manual entries, the lock,
 the reports, the redaction, the always-balanced generated shops cross-checked with the cash book, stock, wallets and
 statements, the two profit views, the biggest case, the Excel read back), `test/acct-routes.test.js` (the routes
-through the real app), `test/acct-books-ui.test.js` and `test/acct-docs.test.js`. `PREVIEW_LOCK=off npm run
-test:e2e` runs `test/e2e/acct-books.e2e.js`.
+through the real app), `test/acct-books-ui.test.js`, `test/acct-docs.test.js`, and each stage's own (`test/acct-boxes.test.js`,
+`test/acct-cheques.test.js`, `test/acct-payroll.test.js`, the last with the Finance privacy scan). `PREVIEW_LOCK=off
+npm run test:e2e` runs `test/e2e/acct-books.e2e.js`, `acct-boxes`, `acct-cheques` and `acct-payroll`.

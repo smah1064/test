@@ -38,7 +38,7 @@ window.AdminBooks = (() => {
     { id: 'setup', perm: 'books.setup', stage: 1, mgmt: true },
   ];
   /** The stages in the code. */
-  const BUILT = 3;
+  const BUILT = 4;
   /** On a phone, the four most used first (then «المزيد»). */
   const PHONE_FIRST = ['home', 'reports', 'receipts', 'boxes'];
   /** The tabs this person sees, in order. */
@@ -253,6 +253,8 @@ window.AdminBooks = (() => {
       ? `<div class="na-row" data-bk-wait="${esc(w.id)}"><span class="ac-ico amber" aria-hidden="true">✋</span><div><b>${esc(t('bk.wait.request', { name: w.name, v: money(w.amount) }))}</b><small>${esc(t('bk.wait.requestSub', { text: w.text, limit: num(w.limit), left: num(w.left) }))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-box-go="${esc(w.boxId)}">${esc(t('bk.wait.decide'))}</button></div></div>`
       : w.kind === 'boxReview'
       ? `<div class="na-row"><span class="ac-ico amber" aria-hidden="true">🧾</span><div><b>${esc(t('bk.wait.review', { n: num(w.n), v: money(w.amount) }))}</b><small>${esc(w.per.map((x) => `${x.name} ${num(x.n)}`).join(ar() ? '، ' : ' · '))}</small></div><div class="na-acts"><button class="btn btn-sm btn-dark" type="button" data-bk-box-go="${esc((w.per[0] || {}).boxId || '')}">${esc(t('bk.wait.reviewGo'))}</button></div></div>`
+      : w.kind === 'payroll'
+      ? `<div class="na-row"><span class="ac-ico" aria-hidden="true">👥</span><div><b>${esc(w.status === 'approved' ? t('bk.wait.payrollPay', { month: monthName(w.month), n: num(w.paidFull), of: num(w.people) }) : t('bk.wait.payrollApprove', { month: monthName(w.month), n: num(w.people) }))}</b><small>${esc(w.status === 'approved' ? t('bk.wait.payrollLeft', { v: money(w.left) }) : t('bk.wait.payrollMgmt'))}</small></div><div class="na-acts"><button class="btn btn-sm" type="button" data-books-go="payroll">${esc(t(w.status === 'approved' ? 'bk.pr.pay' : 'bk.wait.open'))}</button></div></div>`
       : w.kind === 'cheque'
       ? `<div class="na-row"><span class="ac-ico ${w.dir === 'in' ? 'blue' : 'green'}" aria-hidden="true">🏦</span><div><b>${esc(t(w.dir === 'in' ? 'bk.wait.chequeIn' : 'bk.wait.chequeOut', { name: w.name, v: money(w.amount), d: longDay(w.dueDate) }))}</b><small>${esc([w.days < 0 ? t('bk.cq.late', { n: num(-w.days) }) : w.days === 0 ? t('bk.cq.today') : t(w.days === 1 ? 'bk.cq.tomorrow' : w.days === 2 ? 'bk.cq.in2' : 'bk.cq.inDays', { n: num(w.days) }), w.dir === 'in' ? t(w.status === 'held' ? 'bk.wait.chequeHeld' : 'bk.wait.chequeDeposited') : w.bank != null ? t(w.bank >= w.amount ? 'bk.cq.bankOk' : 'bk.cq.bankShort', { v: money(w.bank) }) : ''].filter(Boolean).join(ar() ? '، ' : ' · '))}</small></div><div class="na-acts"><button class="btn btn-sm" type="button" data-bk-cheque-go="${esc(w.id)}">${esc(t(w.dir === 'in' && w.status === 'held' ? 'bk.cq.do.deposited' : 'bk.wait.open'))}</button></div></div>`
       : w.kind === 'monthly' ? (w.status === 'due'
@@ -272,6 +274,7 @@ window.AdminBooks = (() => {
       ['boxes', '🧰', 'bk.card.boxes', 'bk.card.boxesSub', t('bk.card.boxesEm', { n: num((h.counts || {}).boxes || 0), w: num((h.counts || {}).boxesWaiting || 0) })],
       ['receipts', '🧾', 'bk.card.receipts', 'bk.card.receiptsSub', t('bk.card.receiptsEm', { month: monthName(mo.from.slice(0, 7)), i: num(((h.counts || {}).receipts || {}).in || 0), o: num(((h.counts || {}).receipts || {}).out || 0) })],
       ['cheques', '🏦', 'bk.card.cheques', 'bk.card.chequesSub', t('bk.card.chequesEm', { i: num((h.cheques || {}).countIn || 0), o: num((h.cheques || {}).countOut || 0) })],
+      ...(can('payroll') ? [['payroll', '👥', 'bk.card.payroll', 'bk.card.payrollSub', null]] : []),
       ['reports', '📊', 'bk.card.reports', 'bk.card.reportsSub', h.balanced ? t('bk.card.balanced') : t('bk.card.notBalanced')],
       ...(can('books.setup') ? [['setup', '⚙️', 'bk.card.setup', 'bk.card.setupSub', null]] : []),
     ].map(([v, ico, k, sub, em]) => `<button type="button" class="bk-card" data-books-go="${v}"><b><span aria-hidden="true">${ico}</span> ${esc(t(k))}</b><span>${esc(t(sub))}</span><em>${em ? esc(em) : mgmtTag()}</em></button>`).join('')

@@ -333,6 +333,21 @@ const ROUTES = {
   'GET /api/admin/books/cheques': { perm: 'books.view' },
   'POST /api/admin/books/cheques': { perm: 'books.edit', approve: true, limit: '2kb', label: L('Recorded a cheque', 'سجّل شيك') },
   'POST /api/admin/books/cheques/:id/status': { perm: 'books.edit', limit: '1kb', label: L('A cheque\'s status', 'حالة شيك') },
+  // acct: stage 4, payroll: Management only (salaries are private, D-7); «مرتبي» for the person themselves.
+  'GET /api/admin/books/payroll': { perm: 'payroll' },
+  'POST /api/admin/books/employees': { perm: 'payroll', limit: '2kb', label: L('New employee', 'موظف جديد') },
+  'PUT /api/admin/books/employees/:id': { perm: 'payroll', limit: '2kb', label: L('Employee details', 'بيانات موظف') },
+  'POST /api/admin/books/advances': { perm: 'payroll', limit: '1kb', label: L('An advance', 'سلفة') },
+  'PUT /api/admin/books/payroll/:month': { perm: 'payroll', limit: '32kb', quiet: true, label: L('Salaries draft', 'مسودة المرتبات') },
+  'POST /api/admin/books/payroll/:month/approve': { perm: 'payroll', limit: '1kb', label: L('Approved a month\'s salaries', 'اعتمد مرتبات شهر') },
+  'POST /api/admin/books/payroll/:month/reopen': { perm: 'payroll', limit: '1kb', label: L('Reopened a month\'s salaries', 'فتح مرتبات شهر تاني') },
+  'POST /api/admin/books/payroll/:month/pay': { perm: 'payroll', limit: '1kb', label: L('Paid salaries', 'دفع مرتبات') },
+  'GET /api/admin/books/payroll/:month/slip/:employeeId.pdf': { perm: 'payroll' },
+  'POST /api/admin/books/payroll/:month/slip/:employeeId/link': { perm: 'payroll', limit: '1kb', label: L('Payslip link for WhatsApp', 'لينك قسيمة للواتساب') },
+  'GET /api/admin/books/myslips': { perm: null },
+  // (Public: the payslip a signed WhatsApp link opens, no sign-in; checked by its token in src/acct-routes.js.)
+  'GET /api/admin/payslip': { perm: null },
+  'GET /api/admin/books/myslips/:month.pdf': { perm: null },
   'GET /api/admin/books/mybox': { perm: null },
   'POST /api/admin/books/mybox/expenses': { perm: null, limit: '2kb', label: L('Expense from my box', 'مصروف من صندوقي') },
 };

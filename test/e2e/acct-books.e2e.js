@@ -74,7 +74,7 @@ test('Management: no start date yet, the opening refused while unbalanced, then 
   const { ctx, page } = await open();
   await goTab(page, 'accounts');
   await page.waitForSelector('#bk-parts [data-books-view="home"]');
-  assert.deepStrictEqual(await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'cheques', 'reports', 'setup']);
+  assert.deepStrictEqual(await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'cheques', 'payroll', 'reports', 'setup']);
   assert.match(await page.textContent('#bk-parts [data-books-view="setup"]'), /الإدارة بس/);
   await books(page, 'home');
   await page.waitForSelector('#bk-root .bk-start');

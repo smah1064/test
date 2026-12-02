@@ -25,6 +25,8 @@ const path = require('path');
 const receipts = require('./acct-receipts');
 const boxes = require('./acct-boxes');
 const cheques = require('./acct-cheques');
+const payroll = require('./acct-payroll');
+const { payslipPdf } = require('./acct-payslip');
 
 /**
  * The books' server messages (refusals), in both languages. Added to src/i18n.js MESSAGES when this file loads, so
@@ -65,6 +67,17 @@ const WORDS = {
   boxExpenseText: { en: 'Write what it was for.', ar: 'اكتب اتصرف في إيه.' },
   boxNotEnough: { en: 'The box has only {left}: Management refills it, or pays it from the main cash box.', ar: 'الصندوق فيه {left} بس: الإدارة تزوّده، أو تدفعه من الخزنة الرئيسية.' },
   boxExpenseDone: { en: 'This expense was already reviewed.', ar: 'المصروف ده اتراجع قبل كده.' },
+  employeeName: { en: 'Write the person\'s name.', ar: 'اكتب اسم الشخص.' },
+  payKind: { en: 'Choose how they are paid: monthly, daily or per piece.', ar: 'اختار بيقبض إزاي: شهري ولا يومية ولا بالقطعة.' },
+  staffLinked: { en: 'That login is already linked to another employee.', ar: 'الحساب ده مربوط بموظف تاني.' },
+  badEmployee: { en: 'Choose an employee.', ar: 'اختار موظف.' },
+  badMonths: { en: 'Spread it over 2 to 24 months.', ar: 'قسّطها على من ٢ لـ ٢٤ شهر.' },
+  payrollApproved: { en: 'This month is approved: reopen it first.', ar: 'الشهر ده اتعتمد: افتحه الأول.' },
+  payrollNotApproved: { en: 'Approve the month first.', ar: 'اعتمد الشهر الأول.' },
+  payrollPaid: { en: 'Someone was already paid this month: it can\'t be reopened.', ar: 'في حد اتدفعله الشهر ده: مينفعش يتفتح تاني.' },
+  overNet: { en: 'More than what is left to pay ({left}).', ar: 'أكتر من الباقي ({left}).' },
+  slipGone: { en: 'That payslip isn\'t there.', ar: 'القسيمة دي مش موجودة.' },
+  slipOld: { en: 'This link has expired. Ask Management for a new one.', ar: 'اللينك ده خلص. اطلب واحد جديد من الإدارة.' },
   chequeNo: { en: 'Write the cheque\'s number.', ar: 'اكتب رقم الشيك.' },
   chequeBank: { en: 'Write the bank.', ar: 'اكتب البنك.' },
   chequeName: { en: 'Write who it is from or to.', ar: 'اكتب من مين أو لمين.' },
@@ -79,6 +92,7 @@ Object.assign(require('./i18n').MESSAGES, WORDS);
 const MONTHS_BACK = 3;
 /** Receipt rows later stages add (cheques cleared, salaries paid, advances): (db) => [row]. */
 const RECEIPT_ROWS = [];
+/** Words of a receipt row for stage 4's records, set in mount (they need the store). */
 const pad2 = (n) => String(n).padStart(2, '0');
 const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`; };
 
@@ -179,6 +193,16 @@ function mount(app, deps) {
       const bankNow = (pid) => (now.places.find((p) => p.id === pid) || {}).balance;
       for (const c of due) waiting.push({ kind: 'cheque', id: c.id, dir: c.dir, no: c.no, name: c.name, amount: c.amount, dueDate: c.dueDate, days: cheques.daysTo(c.dueDate, t), status: c.status, ...(c.dir === 'out' ? { bank: bankNow(c.placeId || (finance.placesOf(db).find((p) => p.kind === 'bank') || {}).id) } : {}) });
     }
+    // The salaries (Management only, D-7): this month's or last month's still to approve or pay.
+    if (can(req, 'payroll') && (db.employees || []).some((e) => e.active !== false)) {
+      for (const m of [payroll.addMonths(t.slice(0, 7), -1), t.slice(0, 7)]) {
+        const pm = (db.payrolls || {})[m];
+        if (pm && pm.status === 'approved') {
+          const tt = payroll.monthTotals(pm);
+          if (tt.left > 0.004) waiting.push({ kind: 'payroll', month: m, status: 'approved', people: tt.people, paidFull: tt.paidFull, left: tt.left });
+        } else if (m < t.slice(0, 7) || t.slice(8) >= '25') waiting.push({ kind: 'payroll', month: m, status: 'draft', people: (db.employees || []).filter((e) => e.active !== false).length });
+      }
+    }
     for (const m of monthlyList(db, t)) if (m.status === 'due' || m.status === 'soon') waiting.push({ kind: 'monthly', ...m });
     out.money = now;
     out.month = { from: month.from, to: month.to, revenue: inc.revenue, sales: (inc.income.find((r) => r.code === '4100') || {}).amount || 0, costTotal: inc.costTotal, gross: inc.gross, expenses: inc.expenses, salaries: (inc.expense.find((r) => r.code === '6300') || {}).amount || 0, net: inc.net, partners: inc.partners };
@@ -188,6 +212,7 @@ function mount(app, deps) {
     out.cheques = { n: due.length, in: ledger.round2(due.filter((c) => c.dir === 'in').reduce((n, c) => n + c.amount, 0)), out: ledger.round2(due.filter((c) => c.dir === 'out').reduce((n, c) => n + c.amount, 0)), countIn: (db.cheques || []).filter((c) => c.dir === 'in' && !c.void).length, countOut: (db.cheques || []).filter((c) => c.dir === 'out' && !c.void).length };
     out.balanced = tb.balanced;
     const monthRec = receiptList(db).filter((r) => r.date >= month.from && r.date <= month.to);
+    out.payroll = can(req, 'payroll') ? { people: (db.employees || []).filter((e) => e.active !== false).length } : null;
     out.counts = { receipts: { in: monthRec.filter((r) => r.dir === 'in').length, out: monthRec.filter((r) => r.dir === 'out').length }, boxes: openBoxes.length, boxesWaiting: review.n };
     res.json(out);
   });
@@ -452,6 +477,9 @@ function mount(app, deps) {
     for (const m of db.boxMoves || []) add(m.receiptNo, { date: m.date, at: m.createdAt, who: boxName.get(m.boxId) || '', what: m.kind === 'close' ? { en: 'Box closed: money back', ar: 'قفل الصندوق: الباقي رجع' } : { en: 'Money for the box', ar: 'تزويد الصندوق' }, placeId: m.placeId, amount: m.amount, by: m.byName || '', source: { type: 'boxMove', id: m.id, boxId: m.boxId } });
     for (const x of db.boxExpenses || []) add(x.receiptNo, { date: x.date, at: x.createdAt, who: boxName.get(x.boxId) || '', what: { en: x.text, ar: x.text }, boxId: x.paidFromPlace ? null : x.boxId, fromBox: x.boxId, placeId: x.paidFromPlace || null, amount: x.amount, waiting: x.status === 'waiting', rejected: x.status === 'rejected', category: cat(x.categoryId), source: { type: 'boxExpense', id: x.id, boxId: x.boxId } });
     for (const r of db.manualReceipts || []) add(r.receiptNo, { date: r.date, at: r.createdAt, who: r.party ? (partyName.get(r.party) || r.party) : '', what: { en: r.text, ar: r.text }, placeId: r.placeId, amount: r.amount, manual: true, void: Boolean(r.void), by: r.byName || '', source: { type: 'manualReceipt', id: r.id } });
+    const empName = new Map((db.employees || []).map((e) => [e.id, e.name]));
+    for (const a of db.advances || []) add(a.receiptNo, { date: a.date, at: a.createdAt, who: empName.get(a.employeeId) || '', what: { en: 'Advance', ar: 'سلفة' }, placeId: a.placeId, amount: a.amount, void: Boolean(a.void), by: a.byName || '', source: { type: 'advance', id: a.id } });
+    for (const [m, p] of Object.entries(db.payrolls || {})) for (const l of p.lines || []) for (const x of l.paid || []) add(x.receiptNo, { date: x.date, at: x.at, who: empName.get(l.employeeId) || '', what: { en: `Salary ${m}`, ar: `مرتب ${m}` }, placeId: x.placeId, amount: x.amount, by: x.byName || '', source: { type: 'salaryPaid', id: x.id, month: m } });
     for (const c of db.cheques || []) add(c.receiptNo, { date: c.date, at: c.createdAt, who: c.name, what: { en: `Cheque ${c.no} · ${c.bank}`, ar: `شيك ${c.no}، ${c.bank}` }, chequeAccount: c.dir === 'in' ? '1200' : '2200', amount: c.amount, void: Boolean(c.void), by: c.byName || '', chequeId: c.id, source: { type: 'cheque', id: c.id } });
     for (const fn of RECEIPT_ROWS) out.push(...fn(db));
     return out.sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
@@ -853,6 +881,214 @@ function mount(app, deps) {
     return { sent: true, n: list.length, text, ...sent };
   }
   if (deps.timers) setInterval(() => { morning().catch((e) => console.warn('[books] morning', e.message)); }, 15 * 60e3).unref();
+
+  // ==================== «المرتبات» (stage 4; Management only: `payroll`) ====================
+  const employeeFor = (id) => {
+    const e = (store.db.employees || []).find((x) => x.id === id);
+    if (!e) throw new HttpError(404, 'badEmployee');
+    return e;
+  };
+  const monthOf = (m) => {
+    if (!payroll.MONTH_RE.test(String(m || ''))) throw new HttpError(400, 'badMonth');
+    return String(m);
+  };
+  /** A month as the screen shows it: stored (draft or approved) or proposed, with each person, totals and advances. */
+  function monthView(db, month) {
+    const stored = (db.payrolls || {})[month];
+    const lines = stored && stored.status === 'approved' ? stored.lines : payroll.draftLines(db, month, (stored && stored.typed) || {});
+    const emp = new Map((db.employees || []).map((e) => [e.id, e]));
+    const staff = new Set(staffOf().map((s) => s.id));
+    return {
+      month, status: stored ? stored.status : 'draft', approvedAt: stored && stored.approvedAt, approvedBy: stored && stored.byName,
+      lines: lines.map((l) => {
+        const e = emp.get(l.employeeId) || {};
+        const advances = (db.advances || []).filter((a) => a.employeeId === l.employeeId && !a.void);
+        return { ...l, name: e.name, job: e.job || '', pay: e.pay, phone: e.phone || '', login: Boolean(e.staffId && staff.has(e.staffId)), payPlaceId: e.payPlaceId || null, paidAmount: payroll.paidOf(l), advancesLeft: payroll.advancesLeft(db, l.employeeId), advances: advances.map((a) => ({ id: a.id, date: a.date, amount: a.amount, plan: a.plan, schedule: payroll.advanceSchedule(a) })) };
+      }),
+      totals: payroll.monthTotals({ lines }),
+    };
+  }
+  app.get('/api/admin/books/payroll', guard, (req, res) => {
+    const db = store.db;
+    const month = req.query.month ? monthOf(req.query.month) : today().slice(0, 7);
+    const months = [...new Set([...Object.keys(db.payrolls || {}), month, today().slice(0, 7)])].sort().reverse();
+    res.json({
+      ...monthView(db, month), months,
+      employees: (db.employees || []).map((e) => ({ ...e, login: Boolean(e.staffId) })),
+      staff: staffOf().filter((s) => !s.disabled),
+      places: finance.placesOf(db).filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+    });
+  });
+  app.post('/api/admin/books/employees', guard, express.json({ limit: '2kb' }), (req, res) => {
+    const { employee, error } = payroll.cleanEmployee(store.db, req.body, { staff: staffOf() });
+    if (error) throw new HttpError(400, error);
+    const out = store.mutate((db) => {
+      db.employees ||= [];
+      const e = { id: crypto.randomUUID(), ...employee, from: today(), createdAt: new Date().toISOString(), ...who(req) };
+      db.employees.push(e);
+      return e;
+    });
+    res.locals.summary = say(`New employee: ${out.name}`, `موظف جديد: ${out.name}`);
+    res.status(201).json(out);
+  });
+  app.put('/api/admin/books/employees/:id', guard, express.json({ limit: '2kb' }), (req, res) => {
+    const cur = employeeFor(req.params.id);
+    const { employee, error } = payroll.cleanEmployee(store.db, { ...req.body, id: cur.id }, { staff: staffOf() });
+    if (error) throw new HttpError(400, error);
+    const out = store.mutate((db) => { const e = db.employees.find((x) => x.id === cur.id); Object.keys(e).forEach((k) => { if (!['id', 'from', 'createdAt', 'by', 'byName'].includes(k)) delete e[k]; }); Object.assign(e, employee); return e; });
+    res.locals.summary = say(`Employee details: ${out.name}`, `بيانات موظف: ${out.name}`);
+    res.json(out);
+  });
+  /** «+ سلفة»: an advance, taken back all from the next salary or over N months (Management's answer 7). */
+  app.post('/api/admin/books/advances', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const { advance, error } = payroll.cleanAdvance(store.db, req.body);
+    if (error) throw new HttpError(400, error);
+    lockCheck(advance.date);
+    const out = store.mutate((db) => {
+      db.advances ||= [];
+      const a = { id: crypto.randomUUID(), ...advance, createdAt: new Date().toISOString(), ...who(req) };
+      db.advances.push(a);
+      return a;
+    });
+    const e = employeeFor(out.employeeId);
+    res.locals.summary = say(`Advance to ${e.name}: ${money(out.amount, 'en')}`, `سلفة لـ ${e.name}: ${money(out.amount, 'ar')}`);
+    res.status(201).json({ ...out, schedule: payroll.advanceSchedule(out) });
+  });
+  /** The month's typed parts (days or pieces, extra, other deductions, what is taken back), kept as a draft. */
+  app.put('/api/admin/books/payroll/:month', guard, express.json({ limit: '32kb' }), (req, res) => {
+    const month = monthOf(req.params.month);
+    if (((store.db.payrolls || {})[month] || {}).status === 'approved') throw new HttpError(409, 'payrollApproved');
+    const typed = {};
+    for (const [id, x] of Object.entries((req.body || {}).typed || {})) {
+      if (!(store.db.employees || []).some((e) => e.id === id) || !x || typeof x !== 'object') continue;
+      const n = (v, places = 2) => (v === '' || v == null ? undefined : finance.amountOf(v, { min: 0, places }));
+      typed[id] = Object.fromEntries(Object.entries({ units: n(x.units, 3), extra: n(x.extra), otherDeduct: n(x.otherDeduct), advanceBack: n(x.advanceBack), owedBack: n(x.owedBack), extraWhy: x.extraWhy ? String(x.extraWhy).slice(0, 120) : undefined, otherWhy: x.otherWhy ? String(x.otherWhy).slice(0, 120) : undefined }).filter(([, v]) => v !== undefined));
+    }
+    store.mutate((db) => { db.payrolls ||= {}; db.payrolls[month] = { status: 'draft', typed, at: new Date().toISOString(), ...who(req) }; });
+    res.json(monthView(store.db, month));
+  });
+  /** «اعتمد الشهر»: the lines are fixed as proposed; the books count the month's salaries (Dr 6300 / Cr 2400). */
+  app.post('/api/admin/books/payroll/:month/approve', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const month = monthOf(req.params.month);
+    lockCheck(payroll.postDay(month, new Date().toISOString()));
+    const out = store.mutate((db) => {
+      db.payrolls ||= {};
+      const cur = db.payrolls[month];
+      if (cur && cur.status === 'approved') throw new HttpError(409, 'payrollApproved');
+      const lines = payroll.draftLines(db, month, (cur && cur.typed) || {});
+      db.payrolls[month] = { status: 'approved', typed: (cur && cur.typed) || {}, lines, approvedAt: new Date().toISOString(), ...who(req) };
+      return payroll.monthTotals({ lines });
+    });
+    res.locals.summary = say(`Approved the salaries of ${month}: ${money(out.gross, 'en')}`, `اعتمد مرتبات ${month}: ${money(out.gross, 'ar')}`);
+    res.json(monthView(store.db, month));
+  });
+  /** Reopen an approved month nobody was paid in yet (to put something right). */
+  app.post('/api/admin/books/payroll/:month/reopen', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const month = monthOf(req.params.month);
+    lockCheck(payroll.postDay(month, ((store.db.payrolls || {})[month] || {}).approvedAt));
+    store.mutate((db) => {
+      const cur = (db.payrolls || {})[month];
+      if (!cur || cur.status !== 'approved') throw new HttpError(409, 'payrollNotApproved');
+      if ((cur.lines || []).some((l) => (l.paid || []).length)) throw new HttpError(409, 'payrollPaid');
+      db.payrolls[month] = { status: 'draft', typed: cur.typed || {}, at: new Date().toISOString(), ...who(req) };
+    });
+    res.locals.summary = say(`Reopened the salaries of ${month}`, `فتح مرتبات ${month} تاني`);
+    res.json(monthView(store.db, month));
+  });
+  /** «ادفع»: pay one person (what is left by default) or everyone left ({ all: true }), from a place, on a day. */
+  app.post('/api/admin/books/payroll/:month/pay', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const month = monthOf(req.params.month);
+    const b = req.body || {};
+    const date = finance.isDay(b.date) ? b.date : today();
+    lockCheck(date);
+    const out = store.mutate((db) => {
+      const cur = (db.payrolls || {})[month];
+      if (!cur || cur.status !== 'approved') throw new HttpError(409, 'payrollNotApproved');
+      const who2 = who(req);
+      const paid = [];
+      for (const l of cur.lines) {
+        if (!b.all && l.employeeId !== b.employeeId) continue;
+        const left = ledger.round2(l.net - payroll.paidOf(l));
+        if (left <= 0.004) continue;
+        const e = (db.employees || []).find((x) => x.id === l.employeeId) || {};
+        const placeId = b.placeId || e.payPlaceId || (finance.placesOf(db).find((p) => p.kind === 'cash') || {}).id;
+        if (!finance.placesOf(db).some((p) => p.id === placeId && !p.archived)) throw new HttpError(400, 'badPlace');
+        const amount = !b.all && b.amount != null && b.amount !== '' ? finance.amountOf(b.amount) : left;
+        if (amount === undefined || amount > left + 0.004) throw new HttpError(400, 'overNet', { left: money(left, deps.langOf ? deps.langOf(req) : 'ar') });
+        const x = { id: crypto.randomUUID(), amount, placeId, date, at: new Date().toISOString(), by: who2.by, byName: who2.byName };
+        l.paid = [...(l.paid || []), x];
+        paid.push(x);
+      }
+      return paid;
+    });
+    res.locals.summary = say(`Paid salaries of ${month}: ${out.length} (${money(out.reduce((n, x) => n + x.amount, 0), 'en')})`, `دفع مرتبات ${month}: ${out.length} (${money(out.reduce((n, x) => n + x.amount, 0), 'ar')})`);
+    res.json(monthView(store.db, month));
+  });
+  // ---- Payslips: the PDF (Management; the person their own), a signed link for WhatsApp (30 days), «مرتبي» ----
+  const slipKey = deps.linkKey ? crypto.createHmac('sha256', deps.linkKey).update('payslips').digest() : crypto.randomBytes(32);
+  const slipSign = (body) => crypto.createHmac('sha256', slipKey).update(`payslip.${body}`).digest('base64url');
+  const SLIP_DAYS = 30;
+  async function slipFor(db, month, employeeId, lang) {
+    const p = (db.payrolls || {})[month];
+    const l = p && p.status === 'approved' && p.lines.find((x) => x.employeeId === employeeId);
+    if (!l) throw new HttpError(404, 'slipGone');
+    const e = (db.employees || []).find((x) => x.id === employeeId) || {};
+    const placeName = (id) => nameOfPlace(id, lang === 'en' ? 'en' : 'ar');
+    return payslipPdf({ lang, month, employee: { name: e.name, job: e.job, pay: e.pay }, line: { ...l, paid: (l.paid || []).map((x) => ({ ...x, placeName: placeName(x.placeId) })) }, advancesLeft: payroll.advancesLeft(db, employeeId) });
+  }
+  const sendPdf = (res, buf, name) => { res.set({ 'Content-Disposition': `inline; filename="${name}"`, 'Cache-Control': 'private, no-store' }); res.type('application/pdf').send(buf); };
+  app.get('/api/admin/books/payroll/:month/slip/:employeeId.pdf', guard, async (req, res, next) => {
+    try { sendPdf(res, await slipFor(store.db, monthOf(req.params.month), req.params.employeeId, deps.langOf ? deps.langOf(req) : 'ar'), `payslip-${req.params.month}.pdf`); } catch (e) { next(e); }
+  });
+  /** «ابعت القسيمة واتساب (PDF)»: a link valid 30 days, and the WhatsApp message to the worker's number. */
+  app.post('/api/admin/books/payroll/:month/slip/:employeeId/link', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const month = monthOf(req.params.month);
+    const e = employeeFor(req.params.employeeId);
+    const p = (store.db.payrolls || {})[month];
+    if (!p || p.status !== 'approved' || !p.lines.some((l) => l.employeeId === e.id)) throw new HttpError(404, 'slipGone');
+    const lang = (req.body || {}).lang === 'en' ? 'en' : 'ar';
+    const body = Buffer.from(JSON.stringify({ m: month, e: e.id, x: Date.now() + SLIP_DAYS * 864e5, l: lang })).toString('base64url');
+    const token = `${body}.${slipSign(body)}`;
+    const base = (deps.siteUrl && deps.siteUrl()) || `${req.protocol}://${req.get('host')}`;
+    const url = `${base}/api/admin/payslip?t=${token}`;
+    const wa = String(e.phone || '').replace(/[^\d]/g, '').replace(/^0(?=1)/, '20');
+    const msg = lang === 'ar' ? `أهلا ${e.name}، دي قسيمة مرتبك عن ${month} من إبداع: ${url}` : `Hello ${e.name}, here is your payslip for ${month} from ebda3: ${url}`;
+    res.locals.summary = say(`Payslip link for ${e.name} (${month})`, `لينك قسيمة لـ ${e.name} (${month})`);
+    res.json({ url, expiresAt: new Date(Date.now() + SLIP_DAYS * 864e5).toISOString(), whatsapp: wa ? `https://wa.me/${wa}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, text: msg });
+  });
+  /**
+   * The payslip a link opens (public, signed, 30 days): the PDF only. Under /api/admin/ so it opens even while the site
+   * is in its private preview (src/preview.js keeps that prefix open; the dashboard's data there needs a sign-in, this one
+   * its signed token instead). D-47.
+   */
+  app.get('/api/admin/payslip', async (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const m = /^([A-Za-z0-9_-]{20,400})\.([A-Za-z0-9_-]{43})$/.exec(String(req.query.t || ''));
+      const good = m && slipSign(m[1]);
+      if (!m || !(good.length === m[2].length && crypto.timingSafeEqual(Buffer.from(good), Buffer.from(m[2])))) throw new HttpError(404, 'slipGone');
+      const t = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8'));
+      if (!(t.x > Date.now())) throw new HttpError(410, 'slipOld');
+      sendPdf(res, await slipFor(store.db, t.m, t.e, t.l), `payslip-${t.m}.pdf`);
+    } catch (e) { next(e); }
+  });
+  /** «مرتبي»: a person's own payslips (their dashboard login linked to an employee), read only. */
+  app.get('/api/admin/books/myslips', guard, (req, res) => {
+    const me = (store.db.employees || []).find((e) => e.staffId && e.staffId === (req.adminWho || {}).id);
+    if (!me) return res.json({ employee: null, slips: [] });
+    const slips = Object.entries(store.db.payrolls || {}).filter(([, p]) => p.status === 'approved').map(([month, p]) => ({ month, line: p.lines.find((l) => l.employeeId === me.id) })).filter((x) => x.line)
+      .map((x) => ({ month: x.month, ...x.line, paidAmount: payroll.paidOf(x.line), paid: (x.line.paid || []).map((y) => ({ date: y.date, amount: y.amount, placeName: { ar: nameOfPlace(y.placeId), en: nameOfPlace(y.placeId, 'en') }, receiptNo: y.receiptNo })) })).sort((a, b) => b.month.localeCompare(a.month));
+    const boxIds = new Set((store.db.boxes || []).filter((b) => b.holderStaffId === me.staffId).map((b) => b.id));
+    const rejected = (store.db.boxExpenses || []).filter((x) => boxIds.has(x.boxId) && x.status === 'rejected').map((x) => ({ text: x.text, date: x.date, amount: x.amount, why: (x.review || {}).why || '' }));
+    res.json({ employee: { id: me.id, name: me.name, job: me.job || '', pay: me.pay }, slips, advancesLeft: payroll.advancesLeft(store.db, me.id), rejected });
+  });
+  app.get('/api/admin/books/myslips/:month.pdf', guard, async (req, res, next) => {
+    try {
+      const me = (store.db.employees || []).find((e) => e.staffId && e.staffId === (req.adminWho || {}).id);
+      if (!me) throw new HttpError(404, 'slipGone');
+      sendPdf(res, await slipFor(store.db, monthOf(req.params.month), me.id, deps.langOf ? deps.langOf(req) : 'ar'), `payslip-${req.params.month}.pdf`);
+    } catch (e) { next(e); }
+  });
 
   // ==================== Approval checks (src/app.js APPROVAL_CHECKS) ====================
   // A team member's money change up to the limit Management set goes through at once; more waits (as today).

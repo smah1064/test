@@ -54,6 +54,13 @@ chart. The screens put the plain word first and the technical one after it when 
 | التنبيه / رسالة الصبح | Reminder / morning message | Three days before a cheque's date: on «مستني منك» and in Management's morning message. |
 | سلفة | Advance | Money given to a staff member ahead of their salary, taken back later (stage 4). |
 | قسيمة المرتب | Payslip | A person's pay for a month, with what was added and taken off (stage 4). |
+| موظف | Employee | Someone the shop pays (the books' own list, `employees`); linked to a dashboard login only when they have one (D-45). |
+| شهري / يومية / بالقطعة | Monthly / daily / per piece | How a person is paid: a fixed base, days × the day's rate, or pieces × the piece's rate. |
+| مسودة الشهر | The month's draft | The month's salaries while Management types the days, pieces, extra and deductions; worked out again on each read. |
+| اعتمد الشهر | Approve the month | Fixes the month's lines and puts its salaries in the books (Dr 6300 / Cr 2400; D-43, D-49). |
+| الإجمالي / الصافي | Gross / net | Gross: base + extra − other deductions (the salary expense). Net: gross − the advance and the rejected expense taken back (what is paid). |
+| خصم: مصروف اترفض | Deduction: rejected expense | A rejected sub-box expense taken from the holder's next salary (D-44). |
+| مرتبي | My pay | The card on «اليوم» and the sheet with a person's own payslips, for someone whose login is linked to an employee. |
 | إهلاك | Depreciation | A machine's cost spread over its life, a part each month (stage 5). |
 | مجمع الإهلاك | Accumulated depreciation | The depreciation counted so far, taken off the machines' cost. |
 | رأس المال | Capital | What a partner put into the business. |

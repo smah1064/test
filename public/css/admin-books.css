@@ -289,7 +289,7 @@
 #bk-root .bk-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
 #bk-root .bk-way { display: flex; gap: 10px; align-items: flex-start; border: 1px solid #e3e6ec; border-radius: 12px; padding: 10px 12px; background: #fff; cursor: pointer; min-height: 44px; }
 #bk-root .bk-way.on { border: 2px solid #171a21; }
-#bk-root .bk-way input { width: 20px; height: 20px; margin-top: 2px; accent-color: #171a21; }
+#bk-root .bk-way input[type=radio] { width: 20px; height: 20px; margin-top: 2px; accent-color: #171a21; }
 #bk-root .bk-way small { display: block; color: #4a5160; font-size: 12.5px; line-height: 1.6; margin-top: 2px; }
 #bk-root .bk-req-acts { justify-content: flex-end; }
 .bk-ph { display: inline-block; width: 34px; height: 42px; padding: 0; border: 1px solid #cfd4dc; border-radius: 5px; background: #f3f4f7; overflow: hidden; cursor: zoom-in; vertical-align: middle; }
@@ -305,7 +305,8 @@
 #bk-root .voucher .bad { color: #b42318; }
 dialog.bk-photo-big { max-width: min(96vw, 900px); }
 dialog.bk-photo-big img { display: block; max-width: 100%; max-height: 75vh; margin: 0 auto 10px; }
-.bk-today { margin-bottom: 14px; }
+.bk-today { display: grid; gap: 10px; }
+.bk-today:has(> :not([hidden])) { margin-bottom: 14px; }
 .bk-mycard { display: grid; gap: 4px; width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--line); min-height: 64px; }
 .bk-mycard b { font-size: 17px; }
 .bk-mycard span { font-size: 15px; }
@@ -374,4 +375,35 @@ dialog.bk-mysheet .bk-sheet-head .btn { min-height: 44px; }
   body.bk-print-cheque #bk-cone, body.bk-print-cheque #bk-cone * { visibility: visible; }
   body.bk-print-cheque #bk-cone { position: absolute; inset: 0 0 auto 0; }
   body.bk-print-cheque #bk-cone button { display: none; }
+}
+
+/* ---- Stage 4: payroll, «مرتبي» ---- */
+#bk-root .bk-pr td small { display: block; color: #4a5160; font-size: 12px; }
+#bk-root .bk-pr td small.bad, #bk-root .bk-pr td .bad { color: #b42318; }
+#bk-root .bk-pr tr.rej td { background: #fdf3f2; }
+#bk-root .bk-pr td .na-tag { margin-top: 3px; }
+#bk-root .bk-pin { width: 84px; min-height: 36px; border: 1px solid #e3e6ec; border-radius: 8px; padding: 0 8px; font: inherit; text-align: center; }
+#bk-root .bk-units { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; margin-top: 4px; }
+#bk-root .bk-units .bk-pin { width: 58px; }
+#bk-root .bk-way .bk-nmonths { width: 52px; height: 36px; display: inline-block; margin: 0 4px; vertical-align: middle; }
+#bk-root .bk-wa-btn { background: #25d366; border-color: #25d366; color: #fff; font-weight: 700; }
+#bk-root .bk-months select { -webkit-appearance: none; appearance: none; cursor: pointer; min-height: 40px; border: 1px solid #e3e6ec; border-radius: 999px; padding: 0 12px; font: inherit; font-weight: 700; background: #fff; }
+#bk-root .bk-adv .ac-fgrid { margin-bottom: 10px; }
+#bk-root .bk-strip:not(.warn):not(.ok):not(.bad) { border-color: #e3e6ec; background: #f6f7f9; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.bk-slip h3 { margin: 0; font-size: 19px; }
+.bk-slip .ac-st { width: 100%; border-collapse: collapse; font-size: 15px; }
+.bk-slip .ac-st td { padding: 9px 4px; border-bottom: 1px solid #eef0f4; }
+.bk-slip .ac-st td small { display: block; color: #4a5160; font-size: 12.5px; }
+.bk-slip .ac-st td.n { text-align: end; white-space: nowrap; }
+.bk-slip .ac-st td.neg { color: #9b1c12; }
+.bk-slip .ac-st tr.big td { font-weight: 800; font-size: 18px; border-top: 2px solid #171a21; background: #f6f7f9; }
+.bk-slip .ac-st tr.big td:last-child { text-align: end; }
+.bk-slip .ac-balance { padding: 10px 12px; border-radius: 12px; background: #eaf7ef; border: 1px solid #a9dcbc; color: #0f5c2e; font-weight: 700; }
+.bk-slip .ac-balance.bad { background: #fdf3f2; border-color: #f0b8b1; color: #9b1c12; }
+.bk-slip .btn-block { min-height: 48px; margin-top: 10px; }
+.bk-mine .na-chips { flex-wrap: wrap; overflow: visible; margin-bottom: 10px; }
+.bk-mine .na-chip { min-height: 44px; }
+@media (max-width: 600px) {
+  #bk-root .bk-pin, #bk-root .bk-way .bk-nmonths, #bk-root .bk-months select { min-height: 44px; height: 44px; }
 }

@@ -101,3 +101,32 @@ Arabic and English, as Finance and Management.
 
 **Known limits:** the morning message's WhatsApp mirrors notify.js's sender (D-38). A cheque from a customer for an order
 is noted, not linked to the order.
+
+## Stage 4: payroll (built 2 Dec 2026)
+
+**What was built (plan §10.4):** the employees' own list, each paid monthly, by the day or by the piece, linked to a
+dashboard login when they have one (D-45); advances taken back all next month or over N months (D-42); the month's
+draft (days, pieces, extra, deductions typed in the table), approved, then paid per person or all at once, each payment
+with its out receipt (D-43, D-48); a rejected box expense taken from the next salary (D-44); the payslip as a PDF
+(D-46), sent by WhatsApp through a signed link valid 30 days (D-47), and «مرتبي» on «اليوم» for a person with a login;
+the posting rules (advance, month approved, salary paid; D-49 for the day); «خلاصة الفلوس» gets the month's payroll on
+«مستني منك» (Management only) and the payroll card; the screen «المرتبات» (acc-5).
+
+**Privacy:** the payroll routes need `payroll` (Management only). Finance sees one «مرتبات <الشهر>» line a month in the
+reports, the lines and the Excel (D-19), «مرتبات» or «سلفة» with no name on receipts and in the cash book (D-40, D-41),
+and never a payslip. `test/acct-payroll.test.js` scans every answer Finance can get for the employees' names.
+
+**Files:** new `src/acct-payroll.js`, `src/acct-payslip.js`, `public/js/admin-books-payroll.js`; changed
+`src/acct-routes.js` (routes, home, the signed link, «مرتبي»), `src/roles.js`, `src/ledger.js` (collections),
+`public/js/admin-books.js` (the tab, the home), `public/js/admin-today.js` («مرتبي»), `public/js/i18n-admin-books.js`,
+`public/css/admin-books.css`, `public/admin.html`; wiring in `src/app.js`: `linkKey` and `siteUrl` passed to the mount.
+
+**Tests added:** `test/acct-payroll.test.js` (6, with the Finance privacy scan), `test/e2e/acct-payroll.e2e.js` (3); the
+tab lists of the earlier tests now include «المرتبات».
+
+**Checked by hand:** «المرتبات» (a draft, approved, paid), the payslip PDF in both languages, «مرتبي» on a phone, at
+1366 and 360 px, Arabic and English, as Management, Finance (no tab) and a person with a linked login.
+
+**Known limits:** no social insurance or tax (Management: none for now). A payslip link forwarded by the worker opens
+for anyone for 30 days (D-47). An employee who leaves is turned off (`active: false`), never removed.
+

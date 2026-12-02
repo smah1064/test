@@ -802,7 +802,7 @@ function voidRecord(db, kind, id, who = {}, why = '') {
  * The store.db collections the books add (docs/accounting/how-it-works.md §3 describes each; test/acct-docs.test.js
  * checks that every one written by a books file is listed here and described there).
  */
-const COLLECTIONS = ['books', 'expenseCategories', 'monthlyDue', 'manualReceipts', 'receiptPhotos', 'boxes', 'boxMoves', 'boxExpenses', 'cheques'];
+const COLLECTIONS = ['books', 'expenseCategories', 'monthlyDue', 'manualReceipts', 'receiptPhotos', 'boxes', 'boxMoves', 'boxExpenses', 'cheques', 'employees', 'advances', 'payrolls'];
 
 module.exports = {
   COLLECTIONS, PARTNERS, partnerOf, KINDS, FIXED, DEFAULT_CATEGORIES, AUTO_OPENING, PAYROLL_ACCOUNTS, VOIDABLE,
