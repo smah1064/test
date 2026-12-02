@@ -186,7 +186,9 @@ window.AdminMarketing = (() => {
     // for the finger only: the tabs themselves are the keyboard's way.)
     return `<div class="mk-tabs-wrap mk-strip-wrap"><div class="mk-tabs" data-mk-strip="tabs" role="tablist" aria-label="${esc(t('sh.marketing'))}">${SUBS.map((s) => `<button type="button" role="tab" class="${st.sub === s ? 'on' : ''}" aria-selected="${st.sub === s}" data-mk-sub="${s}">${esc(t('mkt.tab.' + s))}</button>`).join('')}</div>${stripArrow('left')}${stripArrow('right')}</div>`;
   }
-  const stripArrow = (side) => `<button type="button" class="mk-tabs-arr" data-mk-arr="${side}" tabindex="-1" aria-hidden="true" hidden>${side === 'left' ? '‹' : '›'}</button>`;
+  // (#208: dir="ltr": «‹» / «›» are mirrored characters, so on an Arabic page «‹» was drawn as «›», pointing away from the
+  // hidden tabs, and flex-start put it on the faded side, over a tab's letters. Left to right, each points to its own side.)
+  const stripArrow = (side) => `<button type="button" class="mk-tabs-arr" data-mk-arr="${side}" dir="ltr" tabindex="-1" aria-hidden="true" hidden>${side === 'left' ? '‹' : '›'}</button>`;
   // ---------- Strips that scroll on a phone: the inner tabs and the period chips (#183) ----------
   // Drawn again with the tab: each starts where it was, then its chosen one slides into view if it isn't.
   const TAB_EDGE = 48; // (room left for the arrow's soft edge, 44 px)

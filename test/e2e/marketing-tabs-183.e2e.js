@@ -201,3 +201,38 @@ for (const lang of ['ar', 'en']) {
     await ctx.close();
   }
 });
+
+// #208 (QA, 2 Dec): in Arabic the left arrow was drawn «›» (a mirrored character on a right-to-left page), pointing away
+// from the hidden tabs, and sat on the faded side over a tab's letters. Each arrow now points to its own side, at the
+// outer edge of its soft edge, in both strips, in Arabic and English.
+for (const lang of ['ar', 'en']) {
+  test(`#208 360 px, ${lang === 'ar' ? 'Arabic' : 'English'}: each arrow points to its own side and sits on the edge, not on a tab`, { timeout: 60000 }, async () => {
+    const { ctx, page } = await open(lang);
+    const arrows = () => page.evaluate(() => [...document.querySelectorAll('#tab-marketing [data-mk-arr]')].filter((a) => !a.hidden && a.getBoundingClientRect().width > 0).map((a) => {
+      const range = document.createRange();
+      range.selectNodeContents(a);
+      const g = range.getBoundingClientRect();
+      const b = a.getBoundingClientRect();
+      return { side: a.dataset.mkArr, dir: getComputedStyle(a).direction, glyph: a.textContent, glyphMid: (g.left + g.right) / 2 - b.left, width: b.width };
+    }));
+    const check = (list, where) => {
+      assert.ok(list.length > 0, `${where}: an arrow shows`);
+      for (const a of list) {
+        assert.strictEqual(a.dir, 'ltr', `${where} ${a.side}: drawn left to right, so the character is not mirrored`);
+        assert.strictEqual(a.glyph, a.side === 'left' ? '‹' : '›', `${where} ${a.side}: points to its side`);
+        if (a.side === 'left') assert.ok(a.glyphMid < a.width / 2, `${where}: the left arrow on the outer (left) half ${JSON.stringify(a)}`);
+        else assert.ok(a.glyphMid > a.width / 2, `${where}: the right arrow on the outer (right) half ${JSON.stringify(a)}`);
+      }
+    };
+    check(await arrows(), 'the tabs at the start');
+    await page.click(`#tab-marketing .mk-tabs-wrap [data-mk-arr="${lang === 'ar' ? 'left' : 'right'}"]`);
+    await page.waitForTimeout(250);
+    await page.click(`#tab-marketing .mk-tabs-wrap [data-mk-arr="${lang === 'ar' ? 'left' : 'right'}"]`);
+    await page.waitForTimeout(250);
+    const mid = await arrows();
+    check(mid, 'the tabs in the middle');
+    assert.ok(mid.some((a) => a.side === 'left') && mid.some((a) => a.side === 'right'), 'both arrows in the middle');
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+  });
+}

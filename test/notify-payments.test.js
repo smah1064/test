@@ -367,3 +367,21 @@ test('#183 + Management 2 Dec: the reminder\'s deadline is rounded down to the h
     }
   }
 });
+
+test('#207: a deadline in the hour after midnight is 11 pm of the day before, never "1 December at 12 am"', async () => {
+  for (const [iso, en, ar] of [
+    ['2026-11-30T22:30:00Z', /held until 30 November at 11 pm\./, /محجوز لحد ٣٠ نوفمبر الساعة ١١ م\./], // 00:30 Cairo, 1 Dec
+    ['2026-11-30T22:00:00Z', /held until 30 November at 11 pm\./, /٣٠ نوفمبر الساعة ١١ م/], // midnight itself
+    ['2026-12-01T10:05:00Z', /held until 1 December at 12 pm\./, /١ ديسمبر الساعة ١٢ م/], // noon stays noon
+    ['2026-12-01T18:59:00Z', /held until 1 December at 8 pm\./, /١ ديسمبر الساعة ٨ م/],
+  ]) {
+    for (const [lang, want] of [['en', en], ['ar', ar]]) {
+      sent = [];
+      const o = order({ lang });
+      o.payment.dueAt = iso;
+      await notify.paymentReminder(o, { origin: ORIGIN });
+      assert.match(sent[0].text, want, sent[0].text.slice(0, 300));
+      assert.doesNotMatch(sent[0].subject + sent[0].text, /12 am|١٢ ص/, 'never 12 am');
+    }
+  }
+});
