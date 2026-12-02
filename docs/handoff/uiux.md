@@ -43,8 +43,8 @@ account (brief written by that chat, 28 Nov 2026, with notes from the main chat 
 - Files: never edit `src/app.js`, `public/js/editor.js`, `public/js/i18n.js`, `public/js/admin.js` (main chat
   only): say in the issue what is needed there. New texts go in their own `public/js/i18n-<topic>.js` file.
   CSS goes in sections appended at the end of `public/css/styles.css`.
-- Breakpoints: MOBILE ≤ 820, DESK ≥ 1200. i18n entries are `'key': ['English', 'Arabic']`; `.prepay` variants
-  and `data-prepay-only` / `data-prepay-hide` follow the switch.
+- Breakpoints: MOBILE ≤ 820, DESK ≥ 1200. i18n entries are `'key': ['English', 'Arabic']`. Payment is prepayment
+  only (cash on delivery removed everywhere on 1 Dec 2026): no `.prepay` variants or prepay switch any more.
 - Mock-ups: drawn inside a real shop page with Playwright, published as private artifact pages for the owner.
 - Hardest case in every 6-hourly review (Management, 1 Dec 2026). A 32-page booklet's job card squeezed its pages
   into thin strips and showed 163 download buttons; reviews with small samples never saw it. Each review also
@@ -52,6 +52,11 @@ account (brief written by that chat, 28 Nov 2026, with notes from the main chat 
   and the customer's cart, order page and invoice with the BIGGEST order: a 32-page booklet, the 13-page calendar,
   a full kids book, 100 names, 10 quantity lines, long names. Recommend fixes for anything squeezed, repeated,
   cut, endless or with too many buttons, ranked with the rest (dashboard changes go to the main chat by issue).
+- After every release (Management, 2 Dec 2026): each review starts with the `Live at <commit>` comments since the
+  last one and re-checks every screen those releases changed, the whole card around each fix, at 1366 and 360 px,
+  Arabic and English, light and dark mode on the phone. The #151 fix (a long email widening the order panel) made
+  «ضيف ملاحظة» one letter a line; Management found it on the live site. Squeezed counts as broken: a button or word
+  broken one letter a line, a button narrower than its own word, a field too narrow to read, text on top of text.
 
 ## 3. Done and live
 
