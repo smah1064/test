@@ -385,7 +385,7 @@ function sendMoneyLine(order, lang, { amount, dueAt, rest = false, html = false 
   const v = html ? (x) => `<bdi dir="ltr"><b>${esc(x)}</b></bdi>` : (x) => x;
   const ways = payWays(p);
   const n = custNo(order.number, lang);
-  const by = cairoTime(dueAt, lang);
+  const by = cairoHour(dueAt, lang); // (to the hour, the earlier one: Management, 2 Dec 2026)
   if (lang === 'ar') {
     const to = ways.map(([k, x]) => `${e(wayWord(k, 'ar'))} ${v(x)}`).join(' أو ');
     return `${e(rest ? `حوّل الباقي (${money(amount, 'ar')})` : `حوّل ${money(amount, 'ar')}`)} على ${to}${e(`، واكتب رقم الطلب ${n} مع التحويل${by ? `، لحد ${by}` : ''}.`)}`;
