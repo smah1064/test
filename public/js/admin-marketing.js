@@ -21,7 +21,7 @@ window.AdminMarketing = (() => {
   'use strict';
 
   // ==================== Pure helpers (no page) ====================
-  const SUBS = ['overview', 'visitors', 'carts', 'messages', 'campaigns', 'tools'];
+  const SUBS = ['overview', 'visitors', 'carts', 'messages', 'campaigns', 'occasions', 'tools'];
   /** Where a campaign link is posted (src/marketing-links.js PLACES), in the picture's order. */
   const PLACES = ['ig-post', 'ig-ad', 'tiktok', 'fb-ad', 'influencer', 'wa-status', 'flyer'];
   const CHANNELS = ['instagram', 'facebook', 'tiktok', 'google', 'direct', 'influencer', 'print', 'other'];
@@ -61,7 +61,7 @@ window.AdminMarketing = (() => {
   // ==================== The screen ====================
   let H = null; // the host: api, toast, can
   let wired = false; // admin.js called init
-  const st = { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, products: null, saving: false, cust: null, custKey: '', custAt: 0, links: null, linksKey: '', linksAt: 0, made: null, form: { target: 'home', place: 'ig-post', campaign: '', partner: '' }, partnerForm: null, busy: false, msgs: null, msgsAt: 0, mq: '', offer: { aud: 'all', gov: '', email: true, wa: true, text: '' }, openOffer: null, offerList: null };
+  const st = { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, products: null, saving: false, cust: null, custKey: '', custAt: 0, links: null, linksKey: '', linksAt: 0, made: null, form: { target: 'home', place: 'ig-post', campaign: '', partner: '' }, partnerForm: null, busy: false, msgs: null, msgsAt: 0, mq: '', offer: { aud: 'all', gov: '', email: true, wa: true, text: '' }, openOffer: null, offerList: null, occ: null, occAt: 0, designCounts: null, occEdit: null };
   const $ = (id) => document.getElementById(id);
   const P = () => window.POD;
   const t = (k, p) => P().t(k, p);
@@ -146,8 +146,30 @@ window.AdminMarketing = (() => {
     }
     if (!st.settings) await loadSettings();
   }
+  /** «المواسم»: the occasions, and how many ready designs each category has (stage 5). */
+  async function loadOccasions(force) {
+    if (!force && st.occ && Date.now() - st.occAt < 60000) return;
+    try {
+      st.occ = await H.api('/api/admin/marketing/occasions');
+      st.occAt = Date.now();
+      st.failed = false;
+    } catch (e) {
+      st.failed = true;
+    }
+    if (!st.designCounts) {
+      try {
+        const lib = await P().api('/api/library');
+        st.designCounts = new Map();
+        for (const d of lib.designs || []) st.designCounts.set(d.category, (st.designCounts.get(d.category) || 0) + 1);
+        st.designCats = lib.categories || [];
+      } catch (e) { st.designCounts = new Map(); st.designCats = []; }
+    }
+    if (!st.products) {
+      try { st.products = new Map(((await P().api('/api/products')).products || []).map((p) => [p.id, p.name])); } catch (e) { st.products = new Map(); }
+    }
+  }
   /** The open inner tab's numbers, again. */
-  const reloadSub = (force) => (st.sub === 'carts' ? loadCustomers(force) : st.sub === 'campaigns' ? loadLinks(force) : st.sub === 'messages' ? loadMessages(force) : load(force));
+  const reloadSub = (force) => (st.sub === 'carts' ? loadCustomers(force) : st.sub === 'campaigns' ? loadLinks(force) : st.sub === 'messages' ? loadMessages(force) : st.sub === 'occasions' ? loadOccasions(force) : load(force));
   async function loadSettings() {
     try { st.settings = await H.api('/api/admin/marketing/settings'); } catch (e) { st.settings = st.settings || null; }
   }
@@ -471,6 +493,108 @@ window.AdminMarketing = (() => {
     render();
   }
 
+  // ---------- «المواسم» (stage 5, picture m6) ----------
+  const dayText = (day, year) => {
+    const d = new Date(`${day}T12:00:00Z`);
+    return d.toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+  };
+  const occName = (o) => (ar() ? o.name.ar : o.name.en) || o.name.ar || o.name.en;
+  /** A link to the occasion's page on the site: its ready designs, else its first product, else the home page. */
+  const occTarget = (o) => (o.cat ? `designs:${o.cat}` : o.products && o.products[0] ? `product:${o.products[0]}` : 'home');
+  const occPath = (o) => (o.cat ? `/designs?cat=${encodeURIComponent(o.cat)}` : o.products && o.products[0] ? `/product?id=${encodeURIComponent(o.products[0])}` : '/');
+  function occCard(o) {
+    const left = o.passed
+      ? `<em class="st-tag t-grey">${esc(t('mkt.o.passed'))}</em>`
+      : `<em class="st-tag ${o.startIn <= 30 ? 't-red' : 't-amber'}">${esc(P().plural(o.approx ? 'mkt.o.inAbout' : 'mkt.o.in', o.days))}</em>`;
+    const when = o.approx ? t('mkt.o.approx', { day: dayText(o.date, true) }) : dayText(o.date, true);
+    const names = (o.products || []).map((id) => productName(id)).filter(Boolean);
+    const count = o.cat ? (st.designCounts && st.designCounts.get(o.cat)) || 0 : null;
+    const catName = o.cat ? ((st.designCats || []).find((c) => c.id === o.cat) || {}).name : null;
+    const rows = [
+      li(esc(t('mkt.o.start')), esc(o.passed ? t('mkt.o.newDate') : t(o.startIn < 0 ? 'mkt.o.started' : 'mkt.o.startOn', { day: dayText(o.start) }))),
+      li(esc(t('mkt.o.products')), names.length ? line(names.join(ar() ? '، ' : ', ')) : '—'),
+      li(esc(t('mkt.o.designs')), count == null ? '—' : `${esc(P().plural('mkt.o.designN', count))}${catName ? ` <small class="muted">(${esc(P().tr(catName))})</small>` : ''}`),
+      o.lastYear ? li(esc(t('mkt.o.lastYear')), esc(`${money(o.lastYear.sales)}${SEP()}${P().plural('mkt.u.orders', o.lastYear.orders)}`)) : '',
+    ].join('');
+    const edit = isOwner() ? ` <button type="button" class="link-btn small mk-occ-edit" data-mk-occedit="${esc(o.id)}">${esc(t('mkt.o.edit'))}</button>` : '';
+    return `<div class="st-box mk-occ-card" data-mk-occ="${esc(o.id)}"><h3><span class="mk-occ-name">${line(occName(o))} ${left}</span>${edit}<small>${esc(when)}</small></h3>${rows}<div class="mk-occ-btns"><button type="button" class="btn btn-sm" data-mk-occlink="${esc(o.id)}">${esc(t('mkt.o.makeLink'))}</button> <button type="button" class="btn btn-sm" data-mk-occmsg="${esc(o.id)}">${esc(t('mkt.o.makeMsg'))}</button></div></div>`;
+  }
+  function occForm(o) {
+    const F = st.occEdit;
+    const prods = [...(st.products || new Map()).entries()];
+    const chosen = F.products.map((id) => `<span class="mk-chip on mk-occ-prod">${line(productName(id) || id)} <button type="button" class="link-btn" data-mk-occunpick="${esc(id)}" aria-label="${esc(t('mkt.o.remove', { name: productName(id) || id }))}">×</button></span>`).join('');
+    return `<form class="st-box mk-form mk-occ-form" data-mk-occform="${esc(o ? o.id : '')}" novalidate>
+      <h3>${esc(t(o ? 'mkt.o.editTitle' : 'mkt.o.new'))}</h3>
+      <label for="mk-o-ar">${esc(t('mkt.o.nameAr'))}</label><input id="mk-o-ar" data-mk-of="ar" dir="rtl" maxlength="60" value="${esc(F.ar)}">
+      <label for="mk-o-en">${esc(t('mkt.o.nameEn'))}</label><input id="mk-o-en" data-mk-of="en" dir="ltr" maxlength="60" value="${esc(F.en)}">
+      <label for="mk-o-date">${esc(t('mkt.o.date'))}</label><input id="mk-o-date" type="date" data-mk-of="date" value="${esc(F.date)}">
+      <label class="mk-switch-row"><input type="checkbox" data-mk-of="approx"${F.approx ? ' checked' : ''}> <span>${esc(t('mkt.o.approxBox'))}</span></label>
+      <label class="mk-switch-row"><input type="checkbox" data-mk-of="yearly"${F.yearly && !F.approx ? ' checked' : ''}${F.approx ? ' disabled' : ''}> <span>${esc(t('mkt.o.yearly'))}</span></label>
+      <label for="mk-o-lead">${esc(t('mkt.o.lead'))}</label><input id="mk-o-lead" type="number" inputmode="numeric" min="0" max="120" data-mk-of="lead" value="${esc(F.lead)}">
+      <label for="mk-o-prod">${esc(t('mkt.o.products'))}</label><div class="mk-chips">${chosen}</div><select id="mk-o-prod" data-mk-occpick><option value="">${esc(t('mkt.o.addProduct'))}</option>${prods.filter(([id]) => !F.products.includes(id)).map(([id, n]) => `<option value="${esc(id)}">${esc(P().tr(n))}</option>`).join('')}</select>
+      <label for="mk-o-cat">${esc(t('mkt.o.designs'))}</label><select id="mk-o-cat" data-mk-of="cat"><option value="">${esc(t('mkt.o.noCat'))}</option>${(st.designCats || []).map((c) => `<option value="${esc(c.id)}"${c.id === F.cat ? ' selected' : ''}>${esc(P().tr(c.name))}</option>`).join('')}</select>
+      <p class="small st-red" data-mk-occerr hidden></p>
+      <div class="mk-form-btns"><button type="submit" class="btn btn-primary"${st.saving ? ' disabled' : ''}>${esc(t('mkt.save'))}</button> <button type="button" class="btn" data-mk-occcancel>${esc(t('houses.cancel'))}</button>${o ? ` <button type="button" class="btn btn-danger" data-mk-occdel="${esc(o.id)}">${esc(t('mkt.o.delete'))}</button>` : ''}</div>
+    </form>`;
+  }
+  function occasionsTab() {
+    const D = st.occ;
+    if (!D) return `<p class="na-loading">${esc(st.failed ? t('mkt.failed') : t('st.loading'))}</p>`;
+    const E = st.occEdit;
+    const cards = D.occasions.map((o) => (E && E.id === o.id ? occForm(o) : occCard(o))).join('');
+    const add = isOwner() ? (E && !E.id ? occForm(null) : `<button type="button" class="st-box mk-add mk-occ-add" data-mk-occnew><b>＋ ${esc(t('mkt.o.new'))}</b><span class="small muted">${esc(t('mkt.o.newSub'))}</span></button>`) : '';
+    return `<div class="mk-occ">${cards}${add}</div><div class="mk-note">${t('mkt.o.note')}</div>`;
+  }
+  function editOccasion(id) {
+    const o = id ? st.occ.occasions.find((x) => x.id === id) : null;
+    st.occEdit = o
+      ? { id: o.id, ar: o.name.ar, en: o.name.en, date: o.date, approx: Boolean(o.approx), yearly: o.yearly !== false, lead: o.lead, products: [...(o.products || [])], cat: o.cat || '' }
+      : { id: '', ar: '', en: '', date: '', approx: false, yearly: true, lead: 14, products: [], cat: '' };
+    render();
+    const f = $('mk-o-ar');
+    if (f) f.focus();
+  }
+  async function saveOccasion(form) {
+    const F = st.occEdit;
+    const err = form.querySelector('[data-mk-occerr]');
+    st.saving = true;
+    try {
+      const body = JSON.stringify({ name: { ar: F.ar, en: F.en }, date: F.date, approx: F.approx, yearly: F.yearly, lead: Number(F.lead), products: F.products, cat: F.cat });
+      await H.api(F.id ? `/api/admin/marketing/occasions/${encodeURIComponent(F.id)}` : '/api/admin/marketing/occasions', { method: F.id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body });
+      st.occEdit = null;
+      if (H.toast) H.toast(t('mkt.o.saved'));
+      await loadOccasions(true);
+    } catch (e) {
+      st.saving = false;
+      if (err) { err.textContent = e.message || t('mkt.failed'); err.hidden = false; }
+      return;
+    }
+    st.saving = false;
+    render();
+  }
+  /** «اعمل رابط حملة»: the link maker, ready for this occasion. «اعمل رسالة عروض»: a new offer, its first words written. */
+  async function occLink(id) {
+    const o = st.occ.occasions.find((x) => x.id === id);
+    const year = o.date.slice(0, 4);
+    st.form = { target: occTarget(o), place: 'ig-post', campaign: `${(o.name.en || o.id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${year}`, partner: '' };
+    st.sub = 'campaigns';
+    render();
+    await loadLinks(true);
+    render();
+    const f = $('mk-l-campaign');
+    if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); }
+  }
+  async function occMessage(id) {
+    const o = st.occ.occasions.find((x) => x.id === id);
+    st.offer.text = t('mkt.o.offerText', { name: occName(o), link: `${location.host}${occPath(o)}` });
+    st.sub = 'messages';
+    render();
+    await loadMessages(true);
+    render();
+    const f = section().querySelector('[data-mk-otext]');
+    if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); }
+  }
+
   // ---------- «الحملات والمؤثرين» (stage 3, picture m5) ----------
   const placeName = (p) => t('mkt.place.' + p);
   function partnersBox() {
@@ -627,6 +751,7 @@ window.AdminMarketing = (() => {
     if (st.sub === 'tools') body = st.settings ? tools() : `<p class="na-loading">${esc(t('st.loading'))}</p>`;
     else if (st.sub === 'campaigns') body = `${periodBar()}${st.failed ? `<p class="st-red small">${esc(t('mkt.failed'))}</p>` : ''}${campaignsTab()}`;
     else if (st.sub === 'messages') body = messagesTab();
+    else if (st.sub === 'occasions') body = occasionsTab();
     else if (st.sub !== 'carts' && !st.data) body = `<p class="na-loading">${esc(st.failed ? t('mkt.failed') : t('st.loading'))}</p>`;
     else if (st.sub === 'carts') body = `${periodBar()}${st.failed ? `<p class="st-red small">${esc(t('mkt.failed'))}</p>` : ''}${carts()}`;
     else body = `${periodBar()}${st.failed ? `<p class="st-red small">${esc(t('mkt.failed'))}</p>` : ''}${st.sub === 'visitors' ? visitors() : overview()}`;
@@ -707,6 +832,28 @@ window.AdminMarketing = (() => {
         return;
       }
       if (e.target.closest('[data-mk-excel]')) download();
+      // («المواسم», stage 5.)
+      const occE = e.target.closest('[data-mk-occedit]');
+      if (occE) { editOccasion(occE.dataset.mkOccedit); return; }
+      if (e.target.closest('[data-mk-occnew]')) { editOccasion(''); return; }
+      if (e.target.closest('[data-mk-occcancel]')) { st.occEdit = null; render(); return; }
+      const unpick = e.target.closest('[data-mk-occunpick]');
+      if (unpick) { st.occEdit.products = st.occEdit.products.filter((x) => x !== unpick.dataset.mkOccunpick); render(); return; }
+      const occDel = e.target.closest('[data-mk-occdel]');
+      if (occDel) {
+        if (!window.confirm(t('mkt.o.deleteSure'))) return;
+        try {
+          await H.api(`/api/admin/marketing/occasions/${encodeURIComponent(occDel.dataset.mkOccdel)}`, { method: 'DELETE' });
+          st.occEdit = null;
+          await loadOccasions(true);
+        } catch (er) { if (H.toast) H.toast(er.message || t('mkt.failed'), 'error'); }
+        render();
+        return;
+      }
+      const occL = e.target.closest('[data-mk-occlink]');
+      if (occL) { await occLink(occL.dataset.mkOcclink); return; }
+      const occM = e.target.closest('[data-mk-occmsg]');
+      if (occM) { await occMessage(occM.dataset.mkOccmsg); return; }
       // («الرسائل», stage 4.)
       const aud = e.target.closest('[data-mk-aud]');
       if (aud) { st.offer.aud = aud.dataset.mkAud; if (st.offer.aud !== 'gov') st.offer.gov = ''; render(); return; }
@@ -749,6 +896,8 @@ window.AdminMarketing = (() => {
     el.addEventListener('input', (e) => {
       const f = e.target.closest('[data-mk-lf]');
       if (f) st.form[f.dataset.mkLf] = f.value;
+      const of = e.target.closest('[data-mk-of]');
+      if (of && st.occEdit) st.occEdit[of.dataset.mkOf] = of.type === 'checkbox' ? of.checked : of.value;
       const ot = e.target.closest('[data-mk-otext]');
       if (ot) {
         const was = st.offer.text.trim().length >= 2;
@@ -762,6 +911,8 @@ window.AdminMarketing = (() => {
       const pform = e.target.closest('[data-mk-pform]');
       if (pform) { e.preventDefault(); savePartner(pform); return; }
       if (e.target.closest('[data-mk-oform]')) { e.preventDefault(); sendOffer(false); return; }
+      const occF = e.target.closest('[data-mk-occform]');
+      if (occF) { e.preventDefault(); saveOccasion(occF); return; }
       const ms = e.target.closest('[data-mk-msearch]');
       if (ms) { e.preventDefault(); st.mq = String(ms.querySelector('input').value || '').trim(); loadMessages(true).then(render); return; }
       const lic = e.target.closest('[data-mk-lic]');
@@ -774,6 +925,10 @@ window.AdminMarketing = (() => {
     el.addEventListener('change', async (e) => {
       const lf = e.target.closest('select[data-mk-lf]');
       if (lf) { st.form[lf.dataset.mkLf] = lf.value; return; }
+      const pick = e.target.closest('[data-mk-occpick]');
+      if (pick && pick.value && st.occEdit) { st.occEdit.products.push(pick.value); render(); return; }
+      const ofc = e.target.closest('[data-mk-of]');
+      if (ofc && st.occEdit) { st.occEdit[ofc.dataset.mkOf] = ofc.type === 'checkbox' ? ofc.checked : ofc.value; if (ofc.dataset.mkOf === 'approx') render(); return; }
       const gov = e.target.closest('[data-mk-gov]');
       if (gov) { st.offer.gov = gov.value; render(); return; }
       const set = e.target.closest('[data-mk-set]');
@@ -806,7 +961,7 @@ window.AdminMarketing = (() => {
   }
   function onLang(isOpen) { if (isOpen) render(); }
   function reset() {
-    Object.assign(st, { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, saving: false, cust: null, custKey: '', custAt: 0, links: null, linksKey: '', linksAt: 0, made: null, form: { target: 'home', place: 'ig-post', campaign: '', partner: '' }, partnerForm: null, busy: false, msgs: null, msgsAt: 0, mq: '', offer: { aud: 'all', gov: '', email: true, wa: true, text: '' }, openOffer: null, offerList: null });
+    Object.assign(st, { sub: 'overview', period: 'month', from: '', to: '', data: null, key: '', loadedAt: 0, failed: false, settings: null, saving: false, cust: null, custKey: '', custAt: 0, links: null, linksKey: '', linksAt: 0, made: null, form: { target: 'home', place: 'ig-post', campaign: '', partner: '' }, partnerForm: null, busy: false, msgs: null, msgsAt: 0, mq: '', offer: { aud: 'all', gov: '', email: true, wa: true, text: '' }, openOffer: null, offerList: null, occ: null, occAt: 0, designCounts: null, occEdit: null });
     const el = section();
     if (el) el.innerHTML = '';
   }

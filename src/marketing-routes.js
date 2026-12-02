@@ -330,6 +330,10 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
   const siteBase = (req) => String(process.env.SITE_URL || '').replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`;
   const msgs = require('./marketing-messages').mount(app, { store, dataDir, guard, HttpError, customer, siteBase });
 
+  // ---------- Stage 5: occasions (src/marketing-occasions.js) ----------
+  const visibleProducts = () => { const P = require('./products').PRODUCTS; const cat = require('./catalog'); return P.filter((p) => cat.visible(p)).map((p) => ({ id: p.id, name: p.name })); };
+  require('./marketing-occasions').mount(app, { store, guard, HttpError, products: visibleProducts, categories: () => require('./library').CATEGORIES });
+
   // ---------- Stage 3: campaign links (/go/<code>), their QR codes, influencers (src/marketing-links.js) ----------
   require('./marketing-links').mount(app, {
     store, guard, HttpError, marketing, dayOf, seesCosts,
