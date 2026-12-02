@@ -52,6 +52,7 @@ const acctRoutes = require('./acct-routes'); // acct: «الدفاتر» (#142)
 const warehouseRoutes = require('./warehouse-routes'); // wh: «المخزن» (#202)
 const warehouse = require('./warehouse'); // wh:
 const whIn = require('./wh-receive'); // wh: stage 2, receiving
+const whHouse = require('./wh-house'); // wh: stage 3, our blanks at printers & workshops
 const stats = require('./stats');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
@@ -9512,6 +9513,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
     return { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length, atHouse };
   }
+  /**
+   * wh: stage 3, a work plan's job (Management, 30 Nov): its part's pieces, as an item of their own, and what they take
+   * (the warehouse's hand-over slip for that job). Null when the item has no plan or no such job.
+   */
+  function whJobArgs(o, it, jobId) {
+    const job = it.plan ? plans.jobOf(it.plan, String(jobId || '')) : null;
+    if (!job) return null;
+    const lines = plans.partLines(it, it.plan, job.part, copiesOf(it));
+    const part = { ...it, quantities: lines.map((l) => ({ qty: l.qty, size: l.size, color: l.color })) };
+    return { job, item: part, args: whUseArgs(o, part) };
+  }
   app.get('/api/admin/queue', requireAdmin, (req, res) => {
     const all = [];
     const whWait = whRoutes.waitingMap(); // wh: the items whose share of the shelf isn't there (never a block)
@@ -10027,7 +10039,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const nowAt = new Date().toISOString();
         // (wh: what it takes is worked out by whUseArgs, below: the warehouse reserves and issues the same. Issued
         // already by the warehouse («إذن صرف»): nothing more is taken.)
-        stock.useForItem(store.db, it, { ...whUseArgs(o, it), date: finance.dayOf(nowAt), at: nowAt, newId: () => crypto.randomUUID(), orderNo: o.number, by: whoName(req) }); // wh:
+        // (wh: stage 3: less what was handed over to a workshop for it, or came back made: whHouse.planLeft.)
+        const whArgs = whUseArgs(o, it); // wh:
+        stock.useForItem(store.db, it, { ...whArgs, plan: whHouse.planLeft(store.db, it, whArgs), date: finance.dayOf(nowAt), at: nowAt, newId: () => crypto.randomUUID(), orderNo: o.number, by: whoName(req) }); // wh:
       }
       // Finished, or to be made again: no longer at a printing house (QA #42). (The trip kept for the statistics: made
       // again when a reason was given.)
@@ -10829,7 +10843,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   Object.assign(APPROVAL_CHECKS, acct.approvalChecks); // acct:
   // wh: «المخزن» (Management's decisions of 2 Dec 2026, #202; docs/warehouse/how-it-works.md §4).
   const whRoutes = warehouseRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, products: () => PRODUCTS, getProduct, parties: () => finance.partiesOf(store.db), lockCheck: acct.lockCheck, whoName, isLocked,
-    orders: () => store.listOrders(), waitsForPayment, useArgsOf: whUseArgs }); // wh: (stage 2: the paid items to make, and what each takes)
+    orders: () => store.listOrders(), waitsForPayment, useArgsOf: whUseArgs, // wh: (stage 2: the paid items to make, and what each takes)
+    jobArgsOf: whJobArgs, dataDir, sharp }); // wh: (stage 3: a work plan's job; the notes' photos)
   Object.assign(APPROVAL_CHECKS, whRoutes.approvalChecks); // wh:
 
   app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
