@@ -158,6 +158,14 @@ for (const lang of ['ar', 'en']) {
           return Math.round(dd.getBoundingClientRect().width - (dl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)));
         });
         assert.ok(cols >= -1, `the products take the card's width (${cols})`);
+        // No button squeezed to a letter a line («ضيف ملاحظة» was, on the owner's phone, 2 Dec 2026): each is at most
+        // two lines tall and at least as wide as its longest word.
+        const squeezed = await page.evaluate(() => [...document.querySelectorAll('#na-panel button, #na-panel .btn')].filter((b) => b.offsetParent).map((b) => {
+          const r = b.getBoundingClientRect();
+          const lh = parseFloat(getComputedStyle(b).lineHeight) || 20;
+          return { text: b.textContent.trim().slice(0, 30), w: Math.round(r.width), h: Math.round(r.height), lines: Math.round((b.scrollHeight - parseFloat(getComputedStyle(b).paddingTop) - parseFloat(getComputedStyle(b).paddingBottom)) / lh) };
+        }).filter((b) => b.text && (b.lines > 2 || b.w < 40)));
+        assert.deepStrictEqual(squeezed, [], `${lang} ${width}`);
         assert.deepStrictEqual(page.errors, []);
       } finally {
         await ctx.close();

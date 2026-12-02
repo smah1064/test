@@ -60,5 +60,5 @@ test('the words: both languages, every plural form, printers AND workshops', () 
   assert.deepStrictEqual(plain(['one', 'two', 'few', 'many'].map((f) => S[`pr.g.products.${f}`][1])), ['منتج واحد', 'منتجين', '{n} منتجات', '{n} منتج']);
   assert.match(S['pr.need'][1], /مطبعة أو ورشة/);
   assert.match(S['pr.g.ok'][1], /مطبعة أو ورشة/);
-  assert.strictEqual(S['pr.foldNote'][1], 'بتدوّر أو تختار مجموعة؟ هتظهر كل المنتجات زي دلوقتي.');
+  assert.strictEqual(S['pr.foldNote'][1], 'بتدوّر أو تختار مجموعة؟ هتظهر المنتجات في قايمة واحدة.');
 });

@@ -98,6 +98,12 @@ details.pages-files > summary { cursor: pointer; font-weight: 700; font-size: 14
 .na-panel-body, .na-panel-order .ship-box { grid-template-columns: minmax(0, 1fr); }
 .na-panel-body > *, .na-panel-order .ship-box > * { min-width: 0; }
 .na-panel-order .ship-box, .na-panel-order .ship-box p, .na-panel-order .ship-box .small, .na-panel-order .ship-msg { overflow-wrap: anywhere; }
+/* (…but never inside a button, a label or a field: «ضيف ملاحظة» was squeezed to one letter a line on a phone, its row
+   letting it shrink once any word could break. Management, 2 Dec 2026. They wrap between words only, and a field gives
+   way to its button.) */
+.na-panel-order .ship-box button, .na-panel-order .ship-box .btn, .na-panel-order .ship-box label, .na-panel-order .ship-box select { overflow-wrap: normal; word-break: normal; }
+.na-panel-order .ship-box .row > .btn, .na-panel-order .ship-box .row > button { flex: 0 0 auto; max-width: 100%; }
+.na-panel-order .ship-box .row > input, .na-panel-order .ship-box .row > select { min-width: 0; }
 .na-panel-order .ship-steps li { min-width: 0; }
 .na-panel-order .ship-fields > * { min-width: 0; }
 .na-panel-order .ord-items, .na-panel-order .ord-items > li { min-width: 0; max-width: 100%; }

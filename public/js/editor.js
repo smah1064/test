@@ -6487,7 +6487,8 @@
     const m = sameMore();
     if (!m) return '';
     // (In the product's own word when one pack makes that many: «٥٠٠ كارت», not «٥٠٠ نسخة».)
-    const more = m.pack ? tr(m.pack.label) : POD.plural(packWordHere(), m.copies);
+    const plain = m.pack && /^[\d٠-٩][\d٠-٩,٬]*\s+[^\d٠-٩×·(),]+$/u.test(String(tr(m.pack.label)).trim());
+    const more = plain ? tr(m.pack.label) : POD.plural(packWordHere(), m.copies);
     return `<p class="small qty-same" role="status">${esc(t('qty.sameMore', { more, now: POD.num(m.from) }))} <button type="button" class="link-btn" data-qsame="${m.copies}">${esc(t('cart.qtyTake', { copies: more }))}</button></p>`;
   }
   /** Drawn again while a box is typed in (the table itself is not redrawn then). */

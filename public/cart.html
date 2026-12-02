@@ -957,7 +957,9 @@
         // (Both when both: packs just taken for less AND more copies costing less still. QA 26 Nov: the tip was hidden.)
         // (Or, when none cost less, the most copies for the same price: «بنفس السعر تاخد ٥٠٠ كارت بدل ٤٠٠», #157, in the
         // pack's own word when one pack makes that many.)
-        const sameWord = c.same ? (c.same.label ? tr(c.same.label) : word(c.same.copies)) : '';
+        // (The pack's own name only when it is just a number and a word, «٥٠٠ كارت»; else «١٠ نسخ», not «A4 × ١٠».)
+        const plainName = (l) => l && /^[\d٠-٩][\d٠-٩,٬]*\s+[^\d٠-٩×·(),]+$/u.test(String(tr(l)).trim());
+        const sameWord = c.same ? (plainName(c.same.label) ? tr(c.same.label) : word(c.same.copies)) : '';
         const tip = c.cheaper && !qtyDraft.has(item.designId)
           ? { text: t('cart.qtyCheaper', { copies: word(c.cheaper.copies), price: money(c.cheaper.price) }), take: c.cheaper.copies }
           : c.same && !qtyDraft.has(item.designId) ? { text: t('cart.qtySame', { more: sameWord, now: POD.num(c.n) }), take: c.same.copies, takeWord: sameWord } : null;
