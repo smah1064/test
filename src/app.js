@@ -2605,7 +2605,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!design.merge && !design.kind) design.cartKeyHash = design.uploadTokenHash;
       delete design.uploadTokenHash;
       store.save();
-      const { uploadTokenHash, listKeyHash, cartKeyHash, ...pub } = design; // eslint-disable-line no-unused-vars
+      // (cartKey: the visitor's anonymous daily key for «التسويق»; it never leaves the server, #175.)
+      const { uploadTokenHash, listKeyHash, cartKeyHash, cartKey, ...pub } = design; // eslint-disable-line no-unused-vars
       res.json({ ...pub, previewUrl: `/files/designs/${design.id}/${design.sides[0].id}-preview.png` });
     } catch (e) {
       next(e);
@@ -3177,7 +3178,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // A design id is in public picture links: it must not lead to the order (and the customer) it is in.
     // Nor to what was paid: the editor works prices out itself (the team sees design ids, and the
     // amounts are only for people allowed to see them).
-    const { uploadTokenHash, listKeyHash, cartKeyHash, orderId, revisionOf, price, unitPrice, ...pub } = design; // eslint-disable-line no-unused-vars
+    // Nor the visitor's anonymous daily key for «التسويق» (cartKey): it stays inside the server (#175).
+    const { uploadTokenHash, listKeyHash, cartKeyHash, cartKey, orderId, revisionOf, price, unitPrice, ...pub } = design; // eslint-disable-line no-unused-vars
     if (Array.isArray(pub.quantities)) pub.quantities = withoutLinePrices(pub.quantities);
     // The names only for who may read them (else the editor asks for the list again).
     const list = design.merge && listOpenFor(req, design) ? readMergeList(design) : null;
@@ -4197,6 +4199,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (out && Object.prototype.hasOwnProperty.call(out, sessionPrint(tok))) return null;
     return customers.readSession(auth.customerKey, tok, findCustomer);
   };
+  // «التسويق» stage 4: who is signed in on the site (the account page's «ابعتولي عروض وأخبار» switch).
+  marketing.useCustomer((req) => currentCustomer(req));
   const isHttps = (req) => String(req.get('x-forwarded-proto') || req.protocol).split(',')[0].trim() === 'https';
   const setSession = (req, res, cust) => res.set('Set-Cookie', customers.cookie(cust ? customers.sessionToken(auth.customerKey, cust) : '', { secure: isHttps(req) }));
   const signedIn = (req) => {
@@ -4320,6 +4324,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       db.customers.push(cust);
       return cust;
     });
+    // «التسويق» stage 4: the «ابعتولي عروض وأخبار» box on the sign-up form, when ticked.
+    marketing.consentAtSignup(req, created);
     setSession(req, res, created);
     res.status(201).json({ customer: customers.publicCustomer(created) });
   }));
@@ -4390,6 +4396,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       db.customers = (db.customers || []).filter((x) => x.id !== me.id);
       for (const o of db.orders || []) if (o.customerId === me.id) delete o.customerId;
     });
+    // «التسويق» stage 4: no more messages; the contact details kept with the account's choices go too.
+    marketing.forgetCustomer(me);
     // (Its own folder only: never the folder of all accounts.)
     const own = String(me.id || '').replace(/[^A-Za-z0-9_-]/g, '');
     if (own) fs.rmSync(path.join(store.dataDir, 'accounts', own), { recursive: true, force: true });
@@ -5100,6 +5108,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       });
     }
     rememberOrderHere(req, res, order);
+    // «التسويق» stage 4: the «ابعتولي عروض وأخبار» box at checkout, when ticked.
+    marketing.consentAtOrder(req, order);
     res.status(201).json(customerOrder(order, payFor(order)));
     // Books: the AI redraws every page with the child, in the background, once the order is paid (Management, 30 Nov:
     // the cover is drawn for everyone, the pages after payment; #100). Paid on the spot (wallet credit): now.
@@ -5825,6 +5835,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     Object.assign(copy, { id: crypto.randomUUID(), createdAt: new Date().toISOString(), status: 'ready', orderId: null, reorderOf: src.id });
     delete copy.uploadTokenHash;
     delete copy.cartKeyHash;
+    delete copy.cartKey; // (the first visitor's «التسويق» key is not the copier's, #175)
     delete copy.orderedAt;
     delete copy.gift; // (a gift from Management ordered again is bought like any item)
     if (copy.kind === 'book') copy.uploadTokenHash = sha(token); // the book page edits with this token
