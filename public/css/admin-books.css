@@ -407,3 +407,23 @@ dialog.bk-mysheet .bk-sheet-head .btn { min-height: 44px; }
 @media (max-width: 600px) {
   #bk-root .bk-pin, #bk-root .bk-way .bk-nmonths, #bk-root .bk-months select { min-height: 44px; height: 44px; }
 }
+/* ---------- Stage 5: «الشركاء والأصول», the machines in the opening, the year close, «ابدأ الدفاتر من جديد» ---------- */
+#bk-root .bk-mgmt-note { margin-bottom: 14px; }
+#bk-root .ac-partner .top .ac-acts { margin-inline-start: auto; flex-wrap: wrap; }
+#bk-root .ac-partner .top small { display: block; }
+#bk-root .bk-pa-sum { margin: -4px 0 14px; }
+#bk-root .bk-pa-open { padding: 0; min-height: 0; text-align: start; color: inherit; text-decoration: underline dotted; }
+#bk-root .bk-pa-tab .na-tag { margin-inline-start: 6px; }
+#bk-root .bk-pa-tab tr.void td { color: #8a909c; }
+#bk-root .bk-pa-ex { margin-top: 12px; }
+#bk-root .bk-mach input { width: 100%; min-width: 70px; min-height: 40px; border: 1px solid #e3e6ec; border-radius: 8px; padding: 0 8px; font: inherit; background: #fff; }
+#bk-root .bk-mach td:first-child input { min-width: 150px; }
+#bk-root .bk-year .ac-acts { align-items: center; flex-wrap: wrap; }
+#bk-root .bk-restart .ac-grid3 { margin: 8px 0 12px; align-items: start; }
+#bk-root .bk-restart input[type=date], #bk-root .bk-restart input[type=text] { min-height: 44px; border: 1px solid #e3e6ec; border-radius: 10px; padding: 0 10px; font: inherit; background: #fff; width: 100%; margin-bottom: 8px; }
+#bk-root .bk-restart .btn-red { min-height: 44px; }
+@media (max-width: 600px) {
+  #bk-root .ac-partner .top { flex-wrap: wrap; }
+  #bk-root .bk-mach input { min-height: 44px; }
+  #bk-root .bk-pa-open { min-height: 44px; }
+}

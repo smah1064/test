@@ -15,6 +15,9 @@
  * Stage 1: «خلاصة الفلوس» (GET home), the four reports and drill-down (GET report, lines, accounts), the Excel for the
  * accountant (GET excel), «إعداد الدفاتر» (GET setup; PUT opening, categories, lock; manual entries), the monthly
  * expenses to confirm, and «اتدفع» for an expense typed with no place. Permissions: src/roles.js (§7 of the plan).
+ * Stages 2 to 5 follow in their own sections: receipts and sub-boxes, cheques and the morning message, payroll and
+ * payslips, then «الشركاء والأصول», the machines, the year close and «ابدأ الدفاتر من جديد». Each route is listed in
+ * docs/accounting/how-it-works.md §4.
  */
 const crypto = require('crypto');
 const finance = require('./finance');
@@ -27,6 +30,9 @@ const boxes = require('./acct-boxes');
 const cheques = require('./acct-cheques');
 const payroll = require('./acct-payroll');
 const { payslipPdf } = require('./acct-payslip');
+const assets = require('./acct-assets');
+const reset = require('./acct-reset');
+const { Backups } = require('./backup');
 
 /**
  * The books' server messages (refusals), in both languages. Added to src/i18n.js MESSAGES when this file loads, so
@@ -86,6 +92,22 @@ const WORDS = {
   rejectWhy: { en: 'Write why it is rejected (the person sees it).', ar: 'اكتب ليه اترفض (الشخص هيشوفه).' },
   badWay: { en: 'Choose how it is paid.', ar: 'اختار هيتدفع إزاي.' },
   nothingToRefill: { en: 'Nothing approved since the last refill.', ar: 'مفيش حاجة اتعتمدت من آخر تزويد.' },
+  // Stage 5: machines, the year close, start again.
+  assetName: { en: 'Write the machine\'s name.', ar: 'اكتب اسم الأصل.' },
+  assetScrap: { en: 'What it sells for at the end is less than its price.', ar: 'اللي هيتباع بيه في الآخر لازم يكون أقل من تمنه.' },
+  assetLife: { en: 'Write its life: 1 month to 50 years.', ar: 'اكتب عمره: من شهر لـ ٥٠ سنة.' },
+  assetSpent: { en: 'What was spread before the start is more than it can be.', ar: 'اللي اتحسب منه قبل البداية أكتر من تمنه.' },
+  assetFrom: { en: 'Choose where it was paid from, or the supplier it was bought from.', ar: 'اختار اتدفع منين، أو المورد اللي اتشرى منه.' },
+  assetBeforeStart: { en: 'A machine bought before the books started goes in the opening balances, in «Books setup».', ar: 'الأصل اللي اتشرى قبل بداية الدفاتر بيتكتب في أرصدة البداية، من «إعداد الدفاتر».' },
+  assetGone: { en: 'That machine isn\'t there, or it was already sold or thrown away.', ar: 'الأصل ده مش موجود، أو اتباع أو اترمى قبل كده.' },
+  assetUsed: { en: 'This machine is already spread over months: sell or throw it away instead.', ar: 'الأصل ده بدأ يتحسب على الشهور: سجّل إنه اتباع أو اترمى بدل ما تمسحه.' },
+  yearBad: { en: 'Choose a year that has ended, after the books started.', ar: 'اختار سنة خلصت، بعد ما الدفاتر بدأت.' },
+  yearOpenMonths: { en: 'Close all of {year}\'s months first (the month lock, up to December).', ar: 'اقفل كل شهور {year} الأول (قفل الشهور لحد ديسمبر).' },
+  yearBefore: { en: 'Close {year} first.', ar: 'اقفل سنة {year} الأول.' },
+  yearDone: { en: 'That year is already closed.', ar: 'السنة دي اتقفلت قبل كده.' },
+  yearNotLast: { en: 'Only the last closed year can be reopened.', ar: 'ينفع تفتح آخر سنة اتقفلت بس.' },
+  startWord: { en: 'Type «start again» to confirm.', ar: 'اكتب «ابدأ من جديد» عشان تأكّد.' },
+  startBackup: { en: 'The backup couldn\'t be made, so nothing was wiped. Try again, or check «Backups».', ar: 'النسخة الاحتياطية ماتعملتش، فمفيش حاجة اتمسحت. جرّب تاني، أو بُص على «النسخ الاحتياطي».' },
 };
 Object.assign(require('./i18n').MESSAGES, WORDS);
 
@@ -137,6 +159,8 @@ function sourceInfo(db, s) {
     case 'boxMove': case 'boxExpense': return { kind: s.type, label: s.receiptNo || '', go: { tab: 'accounts', books: 'boxes', id: s.boxId } };
     case 'cheque': return { kind: 'cheque', label: s.no || '', go: { tab: 'accounts', books: 'cheques', id: s.id } };
     case 'manualReceipt': return { kind: 'manualReceipt', label: s.receiptNo || '', go: { tab: 'accounts', books: 'receipts', no: s.receiptNo } };
+    case 'asset': case 'assetGone': case 'depreciation': return { kind: s.type, label: s.month || '', go: { tab: 'accounts', books: 'partners', id: s.id } };
+    case 'yearClose': return { kind: 'yearClose', label: s.id, go: { tab: 'accounts', books: 'setup' } };
     default: return { kind: s.type, label: '' };
   }
 }
@@ -277,6 +301,7 @@ function mount(app, deps) {
       categories: ledger.categoriesOf(db),
       monthly: monthlyList(db, today()),
       manual: ((bk.manual) || []).filter((m) => !m.void).slice(-50).reverse(),
+      machines: (db.assets || []).filter((a) => a.opening && !a.void).map((a) => ({ id: a.id, name: a.name, cost: a.cost, scrap: a.scrap || 0, lifeMonths: a.lifeMonths, spent: a.spent || 0, date: a.date || null, sold: Boolean(a.disposed) })),
       accounts: ledger.chart(db),
       payLimit: deps.finSettings ? deps.finSettings().payLimit : 5000,
       today: today(),
@@ -286,14 +311,21 @@ function mount(app, deps) {
     const b = req.body || {};
     if (!finance.isDay(b.startDate)) throw new HttpError(400, 'badDate');
     lockCheck(b.startDate);
-    const { lines, error } = ledger.cleanOpening(store.db, b);
+    const { lines: typed, error } = ledger.cleanOpening(store.db, b);
     if (error) throw new HttpError(400, error);
+    // (Stage 5: the machines owned on the start day, D-50: their cost and what was spread before; kept as assets too.)
+    const mach = assets.cleanOpeningMachines(store.db, b.machines, () => crypto.randomUUID());
+    if (mach.error) throw new HttpError(400, mach.error);
+    const lines = [...typed, ...mach.lines];
     const auto = ledger.autoOpeningFor(store.db, b.startDate);
     const check = ledger.openingCheck(store.db, lines, auto);
     // (It must balance: the screen says «متوازنة ✓» or the difference, and refuses to save while it doesn't. §4.)
     if (!check.balanced) throw new HttpError(409, 'openingUnbalanced', { diff: check.diff });
     store.mutate((db) => {
       db.books = { ...(db.books || {}), startDate: b.startDate, opening: { at: new Date().toISOString(), ...who(req), lines } };
+      // (A machine of the opening sold since keeps its sale; one left out of the form is taken out of the books.)
+      const kept = new Map((db.assets || []).filter((a) => a.opening).map((a) => [a.id, a]));
+      db.assets = [...(db.assets || []).filter((a) => !a.opening), ...mach.list.map((a) => ({ ...(kept.get(a.id) || { createdAt: new Date().toISOString(), ...who(req) }), ...a }))];
     });
     res.locals.summary = say(`Books start on ${b.startDate}; opening balances saved (${money(check.debit, 'en')})`, `الدفاتر بتبدأ يوم ${b.startDate}، واتحفظت أرصدة البداية (${money(check.debit, 'ar')})`);
     res.json({ ok: true, startDate: b.startDate, check });
@@ -481,6 +513,11 @@ function mount(app, deps) {
     for (const a of db.advances || []) add(a.receiptNo, { date: a.date, at: a.createdAt, who: empName.get(a.employeeId) || '', what: { en: 'Advance', ar: 'سلفة' }, placeId: a.placeId, amount: a.amount, void: Boolean(a.void), by: a.byName || '', source: { type: 'advance', id: a.id } });
     for (const [m, p] of Object.entries(db.payrolls || {})) for (const l of p.lines || []) for (const x of l.paid || []) add(x.receiptNo, { date: x.date, at: x.at, who: empName.get(l.employeeId) || '', what: { en: `Salary ${m}`, ar: `مرتب ${m}` }, placeId: x.placeId, amount: x.amount, by: x.byName || '', source: { type: 'salaryPaid', id: x.id, month: m } });
     for (const c of db.cheques || []) add(c.receiptNo, { date: c.date, at: c.createdAt, who: c.name, what: { en: `Cheque ${c.no} · ${c.bank}`, ar: `شيك ${c.no}، ${c.bank}` }, chequeAccount: c.dir === 'in' ? '1200' : '2200', amount: c.amount, void: Boolean(c.void), by: c.byName || '', chequeId: c.id, source: { type: 'cheque', id: c.id } });
+    for (const a of db.assets || []) {
+      if (a.opening) continue;
+      if (a.from && a.from.placeId) add(a.receiptNo, { date: a.date, at: a.createdAt, who: a.name, what: { en: 'Machine bought', ar: 'أصل اتشرى' }, placeId: a.from.placeId, amount: a.cost, void: Boolean(a.void), by: a.byName || '', source: { type: 'asset', id: a.id } });
+      if (a.disposed && a.disposed.price > 0) add(a.disposed.receiptNo, { date: a.disposed.date, at: a.disposed.at, who: a.name, what: { en: 'Machine sold', ar: 'أصل اتباع' }, placeId: a.disposed.placeId, amount: a.disposed.price, by: a.disposed.byName || '', source: { type: 'assetGone', id: a.id } });
+    }
     for (const fn of RECEIPT_ROWS) out.push(...fn(db));
     return out.sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
   }
@@ -1087,6 +1124,145 @@ function mount(app, deps) {
       const me = (store.db.employees || []).find((e) => e.staffId && e.staffId === (req.adminWho || {}).id);
       if (!me) throw new HttpError(404, 'slipGone');
       sendPdf(res, await slipFor(store.db, monthOf(req.params.month), me.id, deps.langOf ? deps.langOf(req) : 'ar'), `payslip-${req.params.month}.pdf`);
+    } catch (e) { next(e); }
+  });
+
+  // ==================== Stage 5: «الشركاء والأصول», the year close, «ابدأ الدفاتر من جديد» ====================
+  const assetFor = (id) => { const a = (store.db.assets || []).find((x) => x.id === id && !x.void); if (!a) throw new HttpError(404, 'assetGone'); return a; };
+  /** A machine as the page shows it: its numbers today. */
+  const assetView = (db, a, t) => {
+    const st = assets.stateOn(a, t, (db.books || {}).startDate);
+    const from = a.opening ? { opening: true } : a.from.placeId ? { placeId: a.from.placeId, placeName: { ar: nameOfPlace(a.from.placeId), en: nameOfPlace(a.from.placeId, 'en') } } : { partyId: a.from.partyId, partyName: (finance.partiesOf(db).find((p) => p.id === a.from.partyId) || {}).name || '' };
+    return { id: a.id, name: a.name, cost: a.cost, scrap: a.scrap || 0, lifeMonths: a.lifeMonths, date: a.date || null, opening: Boolean(a.opening), spentBefore: a.opening ? a.spent || 0 : 0, from, receiptNo: a.receiptNo || null, disposed: a.disposed ? { date: a.disposed.date, price: a.disposed.price, placeId: a.disposed.placeId || null, receiptNo: a.disposed.receiptNo || null, result: assets.disposalOf(a, (db.books || {}).startDate).result } : null, ...st };
+  };
+  /**
+   * «الشركاء والأصول» (acc-6, Management only): each partner's capital at the start, capital added and drawings since,
+   * their share of each month's profit not closed into 3300 yet and of the years closed, and their balance today (the
+   * two balances add up to the partners' equity on the balance sheet); the machines with their numbers.
+   */
+  app.get('/api/admin/books/partners', guard, (req, res) => {
+    const db = store.db;
+    const t = today();
+    const b = books();
+    const start = b.startDate;
+    const closed = [...(((db.books || {}).yearClosed) || [])].sort();
+    const firstOpen = closed.length ? `${Number(closed[closed.length - 1]) + 1}-01` : (start || t).slice(0, 7);
+    const months = [];
+    for (let m = start && firstOpen < start.slice(0, 7) ? start.slice(0, 7) : firstOpen; m <= t.slice(0, 7); m = addMonths(m, 1)) {
+      const to = assets.lastDay(m) < t ? assets.lastDay(m) : t;
+      months.push({ month: m, profit: ledger.incomeStatement(b, { from: `${m}-01`, to }).net, partial: to === t && assets.lastDay(m) !== t });
+    }
+    const tot = ledger.totals(b, { to: t });
+    const after = (code) => ((tot.get(code) || {}).after) || 0;
+    const retained = ledger.round2(-after('3300'));
+    const partners = ledger.PARTNERS.map((p) => {
+      const startCap = ledger.round2(((b.opening || { lines: [] }).lines.filter((l) => l.account === p.capital).reduce((n, l) => n + l.credit - l.debit, 0)));
+      const moves = [];
+      for (const e of b.entries) {
+        if (e.date > t || !e.source || ['opening', 'yearClose'].includes(e.source.type)) continue;
+        for (const l of e.lines) {
+          if (l.account === p.capital && (l.credit || l.debit)) moves.push({ kind: 'capital', date: e.date, amount: ledger.round2(l.credit - l.debit), receiptNo: e.source.receiptNo || null, memo: e.memo });
+          if (l.account === p.drawings && (l.credit || l.debit)) moves.push({ kind: 'drawings', date: e.date, amount: ledger.round2(l.debit - l.credit), receiptNo: e.source.receiptNo || null, memo: e.memo });
+        }
+      }
+      const shares = months.map((m) => ({ ...m, share: ledger.round2(m.profit * p.share) }));
+      const fromYears = ledger.round2(retained * p.share);
+      const balance = ledger.round2(-after(p.capital) - after(p.drawings) + fromYears + shares.reduce((n, x) => n + x.share, 0));
+      return { id: p.id, name: p.name, share: p.share, startCapital: startCap, moves, months: shares, fromYears, balance };
+    });
+    const bs = ledger.balanceSheet(b, { to: t });
+    const list = (db.assets || []).filter((a) => !a.void).map((a) => assetView(db, a, t));
+    const live = list.filter((a) => !a.gone);
+    const sum = (f) => ledger.round2(live.reduce((n, a) => n + f(a), 0));
+    res.json({
+      today: t, startDate: start, yearClosed: closed,
+      partners, equity: bs.totalEquity,
+      assets: list, assetTotals: { cost: sum((a) => a.cost), monthly: sum((a) => (a.done ? 0 : a.monthly)), spent: sum((a) => a.spent), value: sum((a) => a.value) },
+      places: finance.placesOf(db).filter((p) => !p.archived).map((p) => ({ id: p.id, kind: p.kind, name: p.name })),
+      suppliers: finance.partiesOf(db).filter((p) => !p.archived && !p.gone && p.kind !== 'house').map((p) => ({ id: p.id, name: p.name })),
+    });
+  });
+  /** «+ أصل جديد»: a machine bought from a place (an out receipt) or on credit from a supplier. */
+  app.post('/api/admin/books/assets', guard, express.json({ limit: '2kb' }), (req, res) => {
+    const { asset, error } = assets.cleanAsset(store.db, req.body);
+    if (error) throw new HttpError(400, error);
+    lockCheck(asset.date);
+    const out = store.mutate((db) => {
+      db.assets ||= [];
+      const a = { id: crypto.randomUUID(), ...asset, createdAt: new Date().toISOString(), ...who(req) };
+      db.assets.push(a);
+      return a;
+    });
+    res.locals.summary = say(`New machine: ${out.name} (${money(out.cost, 'en')})`, `أصل جديد: ${out.name} (${money(out.cost, 'ar')})`);
+    res.status(201).json(assetView(store.db, store.db.assets.find((a) => a.id === out.id), today()));
+  });
+  /** Sold or thrown away: { date, price?, placeId? }. */
+  app.post('/api/admin/books/assets/:id/dispose', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const a = assetFor(req.params.id);
+    const { disposed, error } = assets.cleanDispose(store.db, a, req.body);
+    if (error) throw new HttpError(400, error);
+    lockCheck(disposed.date);
+    store.mutate((db) => { const x = db.assets.find((y) => y.id === a.id); x.disposed = { ...disposed, at: new Date().toISOString(), ...who(req) }; });
+    res.locals.summary = disposed.price ? say(`Machine sold: ${a.name} (${money(disposed.price, 'en')})`, `أصل اتباع: ${a.name} (${money(disposed.price, 'ar')})`) : say(`Machine thrown away: ${a.name}`, `أصل اترمى: ${a.name}`);
+    res.json(assetView(store.db, store.db.assets.find((x) => x.id === a.id), today()));
+  });
+  /** Take back a machine typed by mistake (voided, kept; its receipt keeps its number), before any month is spread. */
+  app.delete('/api/admin/books/assets/:id', guard, (req, res) => {
+    const a = assetFor(req.params.id);
+    if (a.opening) throw new HttpError(409, 'assetGone');
+    lockCheck(a.date);
+    if (assets.stateOn(a, today(), (store.db.books || {}).startDate).months > 0 || a.disposed) throw new HttpError(409, 'assetUsed');
+    store.mutate((db) => { db.assets.find((x) => x.id === a.id).void = { at: new Date().toISOString(), ...who(req) }; });
+    res.locals.summary = say(`Took back the machine ${a.name}`, `لغى الأصل ${a.name}`);
+    res.json({ ok: true });
+  });
+  /** «قفل السنة»: the year's profit goes to 3300 (D-53). Its months must be closed first, and the year before it. */
+  app.put('/api/admin/books/year-close', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const y = String((req.body || {}).year || '');
+    const bk = store.db.books || {};
+    const closed = bk.yearClosed || [];
+    if (!/^\d{4}$/.test(y) || !bk.startDate || y < bk.startDate.slice(0, 4) || y >= today().slice(0, 4)) throw new HttpError(400, 'yearBad');
+    if (closed.includes(y)) throw new HttpError(409, 'yearDone');
+    if (!bk.closedThrough || bk.closedThrough < `${y}-12`) throw new HttpError(409, 'yearOpenMonths', { year: y });
+    const prev = String(Number(y) - 1);
+    if (prev >= bk.startDate.slice(0, 4) && !closed.includes(prev)) throw new HttpError(409, 'yearBefore', { year: prev });
+    store.mutate((db) => { db.books = { ...db.books, yearClosed: [...closed, y].sort() }; });
+    const net = ledger.incomeStatement(books(), { from: `${y}-01-01`, to: `${y}-12-31` }).net;
+    res.locals.summary = say(`Closed the year ${y}: profit ${money(net, 'en')} to retained profit`, `قفل سنة ${y}: المكسب ${money(net, 'ar')} راح للأرباح المحتجزة`);
+    res.json({ yearClosed: store.db.books.yearClosed, net });
+  });
+  app.delete('/api/admin/books/year-close/:year', guard, (req, res) => {
+    const y = req.params.year;
+    const closed = [...((store.db.books || {}).yearClosed || [])].sort();
+    if (closed[closed.length - 1] !== y) throw new HttpError(409, 'yearNotLast');
+    store.mutate((db) => { db.books = { ...db.books, yearClosed: closed.slice(0, -1) }; });
+    res.locals.summary = say(`Reopened the year ${y}`, `فتح سنة ${y} تاني`);
+    res.json({ yearClosed: store.db.books.yearClosed });
+  });
+  /**
+   * «ابدأ الدفاتر من جديد» (plan §9; D-54): the typed word, a full backup first (nothing is wiped if it fails), then
+   * lists A and B wiped in one write (src/acct-reset.js), the receipts' photo files removed, one activity line.
+   */
+  const backups = deps.backups || new Backups(deps.dataDir);
+  app.post('/api/admin/books/start-again', guard, express.json({ limit: '1kb' }), async (req, res, next) => {
+    try {
+      const b = req.body || {};
+      if (!reset.wordOk(b.word)) throw new HttpError(400, 'startWord');
+      if (b.startDate != null && b.startDate !== '' && !finance.isDay(b.startDate)) throw new HttpError(400, 'badDate');
+      let made;
+      try {
+        const { finished } = backups.start();
+        made = await finished;
+      } catch (e) {
+        if (e && e.code === 'backupBusy') throw new HttpError(409, 'backupBusy');
+        throw new HttpError(500, 'startBackup');
+      }
+      const w = who(req);
+      const removed = store.mutate((db) => reset.wipe(db, { startDate: b.startDate || null, by: w.byName }));
+      if (deps.dataDir) fs.rmSync(path.join(deps.dataDir, 'receipts'), { recursive: true, force: true });
+      const n = Object.values(removed).reduce((x, v) => x + v, 0) - 1;
+      res.locals.summary = say(`Started the books again (backup ${made.name}; ${n} test records wiped)`, `بدأ الدفاتر من جديد (نسخة احتياطية ${made.name}، اتمسح ${n} تسجيل تجربة)`);
+      res.json({ ok: true, backup: made.name, removed, startDate: store.db.books.startDate });
     } catch (e) { next(e); }
   });
 

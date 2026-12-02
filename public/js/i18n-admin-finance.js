@@ -365,6 +365,7 @@ Object.assign(window.POD_STRINGS, {
   'fin.r.capital': ['Management put money in', 'الإدارة حطت فلوس'],
   // (acct: capital and drawings name the partner, accounting plan §5.4.)
   'fin.l.cheque': ['Cheque {no}', 'شيك {no}'],
+  'fin.l.asset': ['Machine: {name}', 'أصل: {name}'],
   'fin.m.cheque': ['Cheque', 'شيك'],
   'fin.m.box.fund': ['Money for a sub-box', 'فلوس لصندوق فرعي'],
   'fin.m.box.refill': ['Sub-box refilled', 'تزويد صندوق فرعي'],
@@ -372,6 +373,8 @@ Object.assign(window.POD_STRINGS, {
   'fin.m.box.expense': ['Paid for a sub-box', 'اتدفع عن صندوق فرعي'],
   'fin.m.receipt': ['Receipt by hand', 'إيصال بالإيد'],
   'fin.m.salary': ['Salaries', 'مرتبات'],
+  'fin.m.asset': ['Machine bought', 'أصل اتشرى'],
+  'fin.m.assetSold': ['Machine sold', 'أصل اتباع'],
   'fin.partner.ezzat': ['Ezzat', 'عزت'],
   'fin.partner.sherif': ['Sherif', 'شريف'],
   'fin.r.income': ['Income not from an order', 'دخل مش من طلب'],

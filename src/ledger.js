@@ -462,9 +462,11 @@ const AUTO_OPENING = ['1300', '2300', '2310', '2320'];
  * The books of a shop: { startDate, entries (dated ≥ start, oldest first), opening (the entry dated start), auto
  * (worked-out opening amounts), accounts }. Cached by `stamp` (the store's file stamp).
  */
-let cache = { stamp: null, books: null };
+let cache = { stamp: null, month: null, books: null };
 function build(db, { stamp = null } = {}) {
-  if (stamp && cache.stamp === stamp && cache.books) return cache.books;
+  // (The month too: a machine's monthly part is worked out up to the current month, so a new month needs a new read.)
+  const month = dayOf(new Date().toISOString()).slice(0, 7);
+  if (stamp && cache.stamp === stamp && cache.month === month && cache.books) return cache.books;
   const books = db.books || {};
   const startDate = isDay(books.startDate) ? books.startDate : null;
   const items = new Map();
@@ -490,6 +492,7 @@ function build(db, { stamp = null } = {}) {
     entries.push(e);
   }
   for (const k of Object.keys(auto)) if (Math.abs(auto[k]) < EPS) delete auto[k];
+  entries.push(...yearCloses(db, entries));
   let opening = null;
   if (startDate) {
     const lines = openingLines(db, auto);
@@ -497,7 +500,37 @@ function build(db, { stamp = null } = {}) {
   }
   const list = (opening ? [opening, ...entries] : entries).sort((a, b) => a.date.localeCompare(b.date) || (a.id === 'opening' ? -1 : b.id === 'opening' ? 1 : String(a.at || '').localeCompare(String(b.at || ''))) || a.id.localeCompare(b.id));
   const out = { startDate, closedThrough: books.closedThrough || null, entries: list, opening, auto, accounts: chart(db), orderBal: ctx.orderBal };
-  if (stamp) cache = { stamp, books: out };
+  if (stamp) cache = { stamp, month, books: out };
+  return out;
+}
+/**
+ * «قفل السنة» The year close (plan §4 "Year close"; D-53): for each year in `books.yearClosed`, one entry dated its 31
+ * December moves every income, cost and expense account's balance of that year to 3300 «أرباح محتجزة». Worked out on
+ * each read from the year's entries, so it always matches them. The income statement reads a closed year as it was
+ * before its close (incomeStatement leaves these entries out); the balance sheet shows the profit in 3300.
+ */
+function yearCloses(db, entries) {
+  const years = [...new Set(((db.books || {}).yearClosed) || [])].filter((y) => /^\d{4}$/.test(y)).sort();
+  if (!years.length) return [];
+  const kinds = new Map(chart(db).map((a) => [a.code, a.kind]));
+  const out = [];
+  for (const y of years) {
+    const sums = new Map();
+    for (const e of entries) {
+      if (e.date.slice(0, 4) !== y) continue;
+      for (const l of e.lines) if (['income', 'cost', 'expense'].includes(kinds.get(l.account))) sums.set(l.account, round2((sums.get(l.account) || 0) + l.debit - l.credit));
+    }
+    const lines = [];
+    let profit = 0;
+    for (const [code, v] of [...sums.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      if (Math.abs(v) < EPS) continue;
+      lines.push(v > 0 ? cr(code, v) : dr(code, -v));
+      profit = round2(profit - v);
+    }
+    if (!lines.length) continue;
+    if (Math.abs(profit) >= EPS) lines.push(profit > 0 ? cr('3300', profit) : dr('3300', -profit));
+    out.push(entry(`yc-${y}`, `${y}-12-31`, `${y}-12-31T23:59:59.000Z`, { type: 'yearClose', id: y }, L(`Year ${y} closed: the profit to retained profit`, `قفل سنة ${y}: المكسب للأرباح المحتجزة`), lines));
+  }
   return out;
 }
 /** The opening entry's lines: what Management typed plus the worked-out ones. */
@@ -639,6 +672,8 @@ function trialBalance(books, range = {}) {
 
 /** «قائمة الدخل» Income statement for a period: income, cost of sales, gross, expenses, net, the partners' shares. */
 function incomeStatement(books, range = {}) {
+  // (A closed year is read as it was before its close: the close's entry is left out here. D-53.)
+  if (books.entries.some((e) => e.source && e.source.type === 'yearClose')) books = { ...books, entries: books.entries.filter((e) => !(e.source && e.source.type === 'yearClose')) };
   const t = totals(books, range);
   const am = accountMap(books);
   const rowsOf = (kind) => [...t.entries()].filter(([c]) => kindOf(books, c) === kind).map(([code, x]) => {
@@ -802,12 +837,12 @@ function voidRecord(db, kind, id, who = {}, why = '') {
  * The store.db collections the books add (docs/accounting/how-it-works.md §3 describes each; test/acct-docs.test.js
  * checks that every one written by a books file is listed here and described there).
  */
-const COLLECTIONS = ['books', 'expenseCategories', 'monthlyDue', 'manualReceipts', 'receiptPhotos', 'boxes', 'boxMoves', 'boxExpenses', 'cheques', 'employees', 'advances', 'payrolls'];
+const COLLECTIONS = ['books', 'expenseCategories', 'monthlyDue', 'manualReceipts', 'receiptPhotos', 'boxes', 'boxMoves', 'boxExpenses', 'cheques', 'employees', 'advances', 'payrolls', 'assets'];
 
 module.exports = {
   COLLECTIONS, PARTNERS, partnerOf, KINDS, FIXED, DEFAULT_CATEGORIES, AUTO_OPENING, PAYROLL_ACCOUNTS, VOIDABLE,
   round2, categoriesOf, categoryOf, cleanCategories, nextCategoryCode, chart, placeCode, boxCode, partyCode, expenseAccount,
   entry, dr, cr, move, build, addRule, openingLines, openingCheck, autoOpeningFor, cleanOpening, cleanManual, locked,
   totals, trialBalance, incomeStatement, balanceSheet, accountLedger, redactBooks, periodRange, moneyNow, voidRecord, signed, kindOf,
-  _clearCache: () => { cache = { stamp: null, books: null }; },
+  _clearCache: () => { cache = { stamp: null, month: null, books: null }; },
 };

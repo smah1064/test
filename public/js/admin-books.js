@@ -38,7 +38,7 @@ window.AdminBooks = (() => {
     { id: 'setup', perm: 'books.setup', stage: 1, mgmt: true },
   ];
   /** The stages in the code. */
-  const BUILT = 4;
+  const BUILT = 5;
   /** On a phone, the four most used first (then «المزيد»). */
   const PHONE_FIRST = ['home', 'reports', 'receipts', 'boxes'];
   /** The tabs this person sees, in order. */
@@ -92,6 +92,8 @@ window.AdminBooks = (() => {
     for (const [i, x] of (form.owed || []).entries()) have += add(x && x.amount, `owed-${i}`);
     for (const [id, v] of Object.entries(form.parties || {})) owe += add(v, `party-${id}`);
     for (const [id, v] of Object.entries(form.capital || {})) capital += add(v, `capital-${id}`);
+    // (Stage 5: a machine owned on the start day counts at its value then: its cost less what was spread before.)
+    for (const [i, m] of (form.machines || []).entries()) have += add(m && m.cost, `mach-${i}`) - add(m && m.spent, `mach-${i}`);
     for (const v of Object.values(auto)) { if (v >= 0) have += v; else owe += -v; }
     have = round2(have);
     owe = round2(owe);
@@ -275,6 +277,7 @@ window.AdminBooks = (() => {
       ['receipts', '🧾', 'bk.card.receipts', 'bk.card.receiptsSub', t('bk.card.receiptsEm', { month: monthName(mo.from.slice(0, 7)), i: num(((h.counts || {}).receipts || {}).in || 0), o: num(((h.counts || {}).receipts || {}).out || 0) })],
       ['cheques', '🏦', 'bk.card.cheques', 'bk.card.chequesSub', t('bk.card.chequesEm', { i: num((h.cheques || {}).countIn || 0), o: num((h.cheques || {}).countOut || 0) })],
       ...(can('payroll') ? [['payroll', '👥', 'bk.card.payroll', 'bk.card.payrollSub', null]] : []),
+      ...(can('books.setup') ? [['partners', '🤝', 'bk.card.partners', 'bk.card.partnersSub', null]] : []),
       ['reports', '📊', 'bk.card.reports', 'bk.card.reportsSub', h.balanced ? t('bk.card.balanced') : t('bk.card.notBalanced')],
       ...(can('books.setup') ? [['setup', '⚙️', 'bk.card.setup', 'bk.card.setupSub', null]] : []),
     ].map(([v, ico, k, sub, em]) => `<button type="button" class="bk-card" data-books-go="${v}"><b><span aria-hidden="true">${ico}</span> ${esc(t(k))}</b><span>${esc(t(sub))}</span><em>${em ? esc(em) : mgmtTag()}</em></button>`).join('')
@@ -369,9 +372,47 @@ window.AdminBooks = (() => {
     for (const p of s.parties) { const l = lines.find((x) => x.party === p.id); parties[p.id] = l ? String(l.amount) : ''; }
     const capital = {};
     for (const p of s.partners) { const l = lines.find((x) => x.account === p.capital); capital[p.id] = l ? String(l.amount) : ''; }
-    return { startDate: s.startDate || todayOf(), places, boxes: boxesF, owed: owed.length ? owed : [{ name: '', amount: '' }], parties, capital };
+    const machines = (s.machines || []).map((m) => ({ id: m.id, name: m.name, cost: String(m.cost), years: String(Math.round((m.lifeMonths / 12) * 100) / 100), spent: m.spent ? String(m.spent) : '', sold: m.sold }));
+    return { startDate: s.startDate || todayOf(), places, boxes: boxesF, owed: owed.length ? owed : [{ name: '', amount: '' }], parties, capital, machines };
   }
   const amountBox = (key, value, label, hint = '', { ro = false } = {}) => `<label class="ac-f"><span>${esc(label)}</span><span class="ac-in${ro ? ' ro' : ''}"><input type="text" inputmode="decimal" autocomplete="off" dir="ltr" data-bk-open="${esc(key)}" value="${esc(boxNum(value))}"${ro ? ' readonly tabindex="-1"' : ''} aria-label="${esc(label)}"><span class="u">${esc(t('bk.egp'))}</span></span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}</label>`;
+  /** Stage 5: the machines owned on the start day (acc-8): cost, life, spread before the start, value then. */
+  const machVal = (m) => { const c = amountOf(m.cost || '') || 0; const sp = amountOf(m.spent || '') || 0; return round2(c - sp); };
+  function machinesHtml(f) {
+    const ms = f.machines || [];
+    const tot = ms.reduce((n, m) => ({ cost: n.cost + (amountOf(m.cost || '') || 0), spent: n.spent + (amountOf(m.spent || '') || 0) }), { cost: 0, spent: 0 });
+    const inp = (i, k, v, label, extra = '') => `<input type="text" ${k === 'name' ? 'dir="auto" maxlength="80"' : 'inputmode="decimal" dir="ltr"'} data-bk-mach="${i}|${k}" value="${esc(k === 'name' ? v : boxNum(v))}" aria-label="${esc(label)}"${extra}>`;
+    const rows = ms.map((m, i) => `<tr><td>${inp(i, 'name', m.name, t('bk.pa.col.name'))}</td><td class="n">${inp(i, 'cost', m.cost, t('bk.pa.col.cost'))}</td><td>${inp(i, 'years', m.years, t('bk.pa.lifeYears'))}</td><td class="n">${inp(i, 'spent', m.spent, t('bk.op.machSpent'))}</td><td class="n" data-bk-mach-val="${i}">${num(machVal(m))}</td></tr>`).join('');
+    return `<div class="ac-sec"><h3>${esc(t('bk.pa.machines'))} <small>${esc(t('bk.op.machSub'))}</small></h3>
+      <div class="bk-scroll"><table class="entry bk-mach"><thead><tr><th>${esc(t('bk.pa.col.name'))}</th><th class="n">${esc(t('bk.pa.col.cost'))}</th><th>${esc(t('bk.pa.lifeYears'))}</th><th class="n">${esc(t('bk.op.machSpent'))}</th><th class="n">${esc(t('bk.op.machValue'))}</th></tr></thead>
+      <tbody>${rows}<tr><td><button class="link-btn ac-link" type="button" data-bk-mach-add>${esc(t('bk.op.machAdd'))}</button></td><td class="n"><b id="bk-mach-cost">${num(round2(tot.cost))}</b></td><td></td><td class="n"><b id="bk-mach-spent">${tot.spent ? `(${num(round2(tot.spent))})` : '—'}</b></td><td class="n"><b id="bk-mach-value">${num(round2(tot.cost - tot.spent))}</b></td></tr></tbody></table></div></div>`;
+  }
+  /** Stage 5: «قفل السنة» (D-53): a year that ended, its months closed, the year before it closed. */
+  function yearCloseHtml(s) {
+    if (!s.startDate) return '';
+    const closed = s.yearClosed || [];
+    const years = [];
+    for (let y = Number(s.startDate.slice(0, 4)); y < Number(s.today.slice(0, 4)); y++) if (!closed.includes(String(y))) years.push(String(y));
+    const next = years[0];
+    const ready = next && s.closedThrough && s.closedThrough >= `${next}-12`;
+    return `<div class="na-card bk-year"><h2 class="na-h2">${esc(t('bk.yc.title'))}<small>${esc(closed.length ? t('bk.yc.closed', { y: closed.map(num).join('، ') }) : t('bk.yc.none'))}</small></h2>
+      <p class="muted small">${esc(t('bk.yc.sub'))}</p>
+      <div class="ac-acts">${next ? `<button class="btn" type="button" data-bk-yc="${next}"${ready ? '' : ' disabled'}>${esc(t('bk.yc.close', { y: num(next) }))}</button>${ready ? '' : `<small class="muted">${esc(t('bk.yc.needLock', { y: num(next) }))}</small>`}` : `<small class="muted">${esc(t('bk.yc.nothing'))}</small>`}
+      ${closed.length ? `<button class="link-btn ac-link" type="button" data-bk-yc-open="${closed[closed.length - 1]}">${esc(t('bk.yc.open', { y: num(closed[closed.length - 1]) }))}</button>` : ''}</div></div>`;
+  }
+  /** Stage 5: «ابدأ الدفاتر من جديد» (acc-8, the red zone; plan §9; D-54). The button stays off until the word is typed. */
+  const START_WORDS = ['ابدأ من جديد', 'start again'];
+  const wordTyped = (v) => START_WORDS.includes(String(v || '').replace(/\s+/g, ' ').trim().toLowerCase());
+  function startAgainHtml() {
+    const li = (keys) => `<ul>${keys.map((k) => `<li>${esc(t(`bk.re.${k}`))}</li>`).join('')}</ul>`;
+    return `<div class="na-card ac-danger bk-restart"><div class="ac-head"><h2 class="na-h2">⚠ ${esc(t('bk.re.title'))} ${mgmtTag()}</h2><span class="muted small">${esc(t('bk.re.sub'))}</span></div>
+      <div class="ac-grid3 bk-wipes"><div class="ac-wipe bad"><h3>${esc(t('bk.re.aTitle'))}</h3>${li(['a1', 'a2', 'a3', 'a4', 'a5', 'a6'])}</div><div class="ac-wipe bad"><h3>${esc(t('bk.re.bTitle'))}</h3>${li(['b1', 'b2', 'b3', 'b4'])}</div><div class="ac-wipe ok"><h3>${esc(t('bk.re.keepTitle'))}</h3>${li(['k1', 'k2', 'k3', 'k4', 'k5'])}</div></div>
+      <div class="ac-grid3 bk-restart-go"><label class="ac-f"><span>${esc(t('bk.re.from'))}</span><input type="date" id="bk-re-date" value="${esc(S.restartDate || '')}"><span class="hint">${esc(t('bk.re.fromHint'))}</span></label>
+        <ol class="ac-steps"><li><i class="ok">✓</i><span>${esc(t('bk.re.step1'))}<br><small class="muted">${esc(t('bk.re.step1Sub'))}</small></span></li><li><i>${esc(num(2))}</i><span>${esc(t('bk.re.step2'))}</span></li></ol>
+        <div><label class="ac-f"><span class="sr-only">${esc(t('bk.re.word'))}</span><input type="text" dir="auto" id="bk-re-word" autocomplete="off" placeholder="${esc(t('bk.re.wordPh'))}" aria-label="${esc(t('bk.re.word'))}" value="${esc(S.restartWord || '')}"></label>
+        <button class="btn btn-red btn-block" type="button" data-bk-restart${wordTyped(S.restartWord) ? '' : ' disabled'}>${esc(t('bk.re.go'))}</button></div></div>
+      <p class="muted small">${esc(t('bk.re.foot'))}</p></div>`;
+  }
   function setupHtml() {
     const s = S.setup;
     const f = S.form;
@@ -386,6 +427,7 @@ window.AdminBooks = (() => {
       ${s.startDate ? `<p class="na-note">${esc(t(s.opening.byName ? 'bk.op.saved' : 'bk.op.savedNoName', { d: longDay(s.startDate), who: s.opening.byName || '' }))}</p>` : ''}
       <div class="ac-sec bk-first"><h3>${esc(t('bk.op.money'))} <small>${esc(t('bk.op.moneySub'))}</small></h3>
         <div class="ac-fgrid">${s.places.map((p) => amountBox(`place-${p.id}`, f.places[p.id], tr(p.name))).join('')}${(s.boxes || []).map((b) => amountBox(`box-${b.id}`, f.boxes[b.id], t('bk.op.box', { name: b.name }))).join('')}</div></div>
+      ${machinesHtml(f)}
       <div class="ac-sec"><h3>${esc(t('bk.op.rest'))}</h3>
         <div class="ac-fgrid two">${autoRows}
         ${f.owed.map((x, i) => `<div class="bk-owed"><label class="ac-f"><span>${esc(t('bk.op.owedName'))}</span><input type="text" dir="auto" maxlength="80" data-bk-owed-name="${i}" value="${esc(x.name)}"></label>${amountBox(`owed-${i}`, x.amount, t('bk.op.owedToUs'))}</div>`).join('')}
@@ -396,7 +438,6 @@ window.AdminBooks = (() => {
       <div class="ac-sec"><h3>${esc(t('bk.op.capital'))} <small>${esc(t('bk.op.capitalSub'))}</small></h3>
         <div class="ac-fgrid two">${s.partners.map((p) => amountBox(`capital-${p.id}`, f.capital[p.id], tr(p.name))).join('')}</div></div>
       <p class="ac-balance" id="bk-balance" role="status"></p>
-      <p class="na-note" data-bk-later>${esc(t('bk.op.laterS2'))}</p>
       <div class="ac-acts bk-save"><button class="btn" type="button" data-bk-open-cancel>${esc(t('bk.cancel'))}</button><button class="btn btn-primary" type="button" data-bk-open-save>${esc(t('bk.op.save'))}</button></div></div>`;
     const limit = `<div class="na-card"><h2 class="na-h2">${esc(t('bk.lim.title'))}</h2>
       <label class="ac-f"><span>${esc(t('bk.lim.label'))}</span><span class="ac-in"><input type="text" inputmode="decimal" dir="ltr" id="bk-limit" value="${esc(boxNum(s.payLimit))}"><span class="u">${esc(t('bk.egp'))}</span></span><span class="hint">${esc(t('bk.lim.hint'))}</span></label>
@@ -415,7 +456,7 @@ window.AdminBooks = (() => {
       <div class="ac-acts"><label class="ac-f"><span>${esc(t('bk.lock.upTo'))}</span><select id="bk-lock-month">${months.map((m) => `<option value="${m}"${m === s.closedThrough ? ' selected' : ''}>${esc(monthName(m))}</option>`).join('')}</select></label>
       <button class="btn" type="button" data-bk-lock>${esc(t('bk.lock.close'))}</button>${s.closedThrough ? `<button class="btn" type="button" data-bk-unlock>${esc(t('bk.lock.open'))}</button>` : ''}</div></div>`;
     const manual = manualHtml(s);
-    return `<div class="ac-grid2 wide bk-setup">${opening}<div>${limit}${catsCard}${lock}</div></div>${manual}`;
+    return `<div class="ac-grid2 wide bk-setup">${opening}<div>${limit}${catsCard}${lock}${yearCloseHtml(s)}</div></div>${manual}${startAgainHtml()}`;
   }
   function manualHtml(s) {
     const m = S.manual || (S.manual = { date: s.today, memo: '', lines: [{ account: '', debit: '', credit: '' }, { account: '', debit: '', credit: '' }] });
@@ -452,9 +493,24 @@ window.AdminBooks = (() => {
       owedToUs: f.owed.filter((o) => o.amount !== '').map((o) => ({ name: o.name, amount: amountOf(o.amount) })),
       parties: Object.fromEntries(Object.entries(f.parties).filter(([, v]) => v !== '').map(([k, v]) => [k, amountOf(v)])),
       capital: Object.fromEntries(Object.entries(f.capital).map(([k, v]) => [k, v === '' ? 0 : amountOf(v)])),
+      machines: (f.machines || []).filter((m) => m.name.trim() || m.cost !== '').map((m) => ({ ...(m.id ? { id: m.id } : {}), name: m.name, cost: amountOf(m.cost), lifeMonths: Math.round((amountOf(m.years) || 0) * 12), spent: m.spent === '' ? 0 : amountOf(m.spent) })),
     };
     await send('/api/admin/books/opening', 'PUT', body, t('bk.op.savedToast'));
     S.form = null;
+  }
+
+  /** «ابدأ الدفاتر من جديد»: the server makes the backup first, then wipes; the opening opens empty after. */
+  async function startAgain() {
+    if (!wordTyped(S.restartWord)) return;
+    const btn = document.querySelector('#bk-root [data-bk-restart]');
+    if (btn) { btn.disabled = true; btn.textContent = t('bk.re.working'); }
+    const r = await send('/api/admin/books/start-again', 'POST', { word: S.restartWord, startDate: S.restartDate || '' });
+    if (r && r.ok) {
+      H.toast(t('bk.re.done', { name: r.backup }));
+      Object.assign(S, { restartWord: '', restartDate: '', form: null, setup: null, home: null });
+      S.drawn = '';
+      await refresh();
+    } else if (btn) { btn.disabled = false; btn.textContent = t('bk.re.go'); }
   }
 
   // ---------- Talking to the server ----------
@@ -699,6 +755,16 @@ window.AdminBooks = (() => {
       const skip = e.target.closest('[data-bk-skip]');
       if (skip) return void send(`/api/admin/books/monthly/${encodeURIComponent(skip.dataset.bkSkip)}/skip`, 'POST', {}, t('bk.wait.skipped'));
       if (e.target.closest('[data-bk-owed-add]')) { S.form.owed.push({ name: '', amount: '' }); return void render(); }
+      if (e.target.closest('[data-bk-mach-add]')) { (S.form.machines ||= []).push({ name: '', cost: '', years: '', spent: '' }); return void render(); }
+      const yc = e.target.closest('[data-bk-yc]');
+      if (yc) {
+        const ok = await H.ask({ title: t('bk.yc.askTitle', { y: num(yc.dataset.bkYc) }), note: t('bk.yc.askNote'), fields: [], ok: t('bk.yc.close', { y: num(yc.dataset.bkYc) }) });
+        if (ok) await send('/api/admin/books/year-close', 'PUT', { year: yc.dataset.bkYc }, t('bk.yc.done'));
+        return;
+      }
+      const yo = e.target.closest('[data-bk-yc-open]');
+      if (yo) return void send(`/api/admin/books/year-close/${yo.dataset.bkYcOpen}`, 'DELETE', undefined, t('bk.yc.opened'));
+      if (e.target.closest('[data-bk-restart]')) return void startAgain();
       if (e.target.closest('[data-bk-parties-all]')) { S.showAllParties = true; return void render(); }
       if (e.target.closest('[data-bk-open-cancel]')) { S.form = formFrom(S.setup); return void render(); }
       if (e.target.closest('[data-bk-open-save]')) return void saveOpening();
@@ -739,6 +805,18 @@ window.AdminBooks = (() => {
         return;
       }
       if (el.dataset.bkOwedName !== undefined) { S.form.owed[Number(el.dataset.bkOwedName)].name = el.value; return; }
+      if (el.dataset.bkMach) {
+        const [i, k] = el.dataset.bkMach.split('|');
+        S.form.machines[Number(i)][k] = k === 'name' ? el.value : el.value.trim();
+        const cell = document.querySelector(`#bk-root [data-bk-mach-val="${i}"]`);
+        if (cell) cell.textContent = num(machVal(S.form.machines[Number(i)]));
+        const tot = S.form.machines.reduce((n, m) => ({ cost: n.cost + (amountOf(m.cost || '') || 0), spent: n.spent + (amountOf(m.spent || '') || 0) }), { cost: 0, spent: 0 });
+        if ($('bk-mach-cost')) { $('bk-mach-cost').textContent = num(round2(tot.cost)); $('bk-mach-spent').textContent = tot.spent ? `(${num(round2(tot.spent))})` : '—'; $('bk-mach-value').textContent = num(round2(tot.cost - tot.spent)); }
+        liveOpening();
+        return;
+      }
+      if (el.id === 'bk-re-word') { S.restartWord = el.value; const b = document.querySelector('#bk-root [data-bk-restart]'); if (b) b.disabled = !wordTyped(el.value); return; }
+      if (el.id === 'bk-re-date') { S.restartDate = el.value; return; }
       if (el.id === 'bk-man-memo') { S.manual.memo = el.value; return; }
       const mi = el.dataset.bkManD ?? el.dataset.bkManC;
       if (mi !== undefined) {
@@ -777,7 +855,7 @@ window.AdminBooks = (() => {
     amountOf, chip, periodQuery, todayOf, isDay, round2, tile, photoTag, loadPhotos, uploadPhoto, notStarted,
   };
   function reset() {
-    Object.assign(S, { view: null, period: 'month', from: '', to: '', report: 'income', home: null, rep: null, lines: null, account: null, setup: null, form: null, manual: null, drawn: '', busy: false, showAllParties: false, part: null, boxId: null });
+    Object.assign(S, { view: null, period: 'month', from: '', to: '', report: 'income', home: null, rep: null, lines: null, account: null, setup: null, form: null, manual: null, drawn: '', busy: false, showAllParties: false, part: null, boxId: null, restartWord: '', restartDate: '' });
     for (const p of Object.values(PARTS)) if (p.reset) p.reset();
     if ($('bk-root')) { $('bk-root').innerHTML = ''; $('bk-root').hidden = true; }
     if ($('bk-parts')) $('bk-parts').innerHTML = '';

@@ -61,6 +61,15 @@ chart. The screens put the plain word first and the technical one after it when 
 | الإجمالي / الصافي | Gross / net | Gross: base + extra − other deductions (the salary expense). Net: gross − the advance and the rejected expense taken back (what is paid). |
 | خصم: مصروف اترفض | Deduction: rejected expense | A rejected sub-box expense taken from the holder's next salary (D-44). |
 | مرتبي | My pay | The card on «اليوم» and the sheet with a person's own payslips, for someone whose login is linked to an employee. |
+| أصل (أصول ثابتة) | Asset (fixed assets) | A machine or device the business keeps for years; its price is spread over its life (D-50). |
+| إهلاك | Depreciation | The part of a machine's price counted as an expense each month: (price − what it sells for at the end) ÷ its life in months (D-51). |
+| مجمع الإهلاك | Accumulated depreciation | All the parts spread so far (1590); a machine's value today is its price less this. |
+| قيمته النهارده | Value today (book value) | Price − accumulated depreciation. |
+| مسحوبات | Drawings | Money a partner takes for himself: it lowers his balance, not the profit (3110, 3210). |
+| حق الشركاء | Partners' equity | Capital − drawings + profit not taken: the two partners' balances add up to it. |
+| أرباح محتجزة | Retained profit | The profit of the years closed (3300), split 50 / 50 on the partners page. |
+| قفل السنة | Year close | Moving a finished year's profit to retained profit, once its months are closed (D-53). |
+| ابدأ الدفاتر من جديد | Start the books again | Wipes the test entries (lists A and B) after a backup, before the launch (D-54). |
 | إهلاك | Depreciation | A machine's cost spread over its life, a part each month (stage 5). |
 | مجمع الإهلاك | Accumulated depreciation | The depreciation counted so far, taken off the machines' cost. |
 | رأس المال | Capital | What a partner put into the business. |

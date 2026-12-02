@@ -413,3 +413,47 @@ marked "Replaced by D-m". Nothing here is ever erased.
   the month's first day). A month approved after it ended (the usual case, early next month) is still dated its last
   day, so the profit counts salaries in their month. The month lock checks that same day.
 
+### D-50. How a machine comes into the books
+- **Date / who:** 2 Dec 2026, the accounting chat (stage 5), for Management's decision 11 and picture acc-6.
+- **Question:** the picture's note says a machine is chosen as «أصل» when its purchase bill is typed, but the bills'
+  form (owned by the money screens) has no such choice, and changing it is outside this work.
+- **Choice:** three ways. «+ أصل جديد» on the partners page, paid from a place (Dr 1500 / Cr the place, with an out
+  receipt, in the cash book) or bought on credit from a supplier (Dr 1500 / Cr 2100, on that supplier's statement like
+  a bill); and the machines owned on the start day typed with the opening balances (acc-8). The page's note says
+  «لما تشتري ماكينة، دوس «+ أصل جديد» واكتب تمنها وعمرها» instead of the bill. A machine bought before the start day
+  can only go in the opening (`assetBeforeStart`).
+- **Cost:** a machine bought on credit is typed on the partners page, not in the bills' screen. A bill line on account
+  1500 (possible through the server since stage 1) still counts as a machine's cost but has no life: if the bills'
+  form gets a «أصل» choice later, it can create the asset from the line.
+
+### D-51. Depreciation worked out, month by month, up to the current month
+- **Date / who:** 2 Dec 2026, the accounting chat, for decision 11 (straight line) and plan §4.
+- **Choice:** (cost − scrap) ÷ life in months, cut to the piastre; the last month takes what is left so the parts add up
+  exactly. From the month it was bought (or the start month for one in the opening), each part dated the month's last
+  day, worked out on every read (nothing stored, so a change to the machine changes the books at once). Only up to the
+  current month: next month's part appears when the month comes (the books' cache knows the month). A report up to
+  today leaves the current month's part out until the month ends.
+
+### D-52. Sold or thrown away
+- **Date / who:** 2 Dec 2026, the accounting chat, plan §4.
+- **Choice:** nothing is spread in the month it goes. Dr 1590 what was spread, Dr the place the price (an in receipt),
+  Cr 1500 the cost; a gain to 4500 «إيرادات تانية», a loss to 6950 «أخرى». A machine typed by mistake can be taken
+  back (voided) only before any month was spread; after that it is sold or thrown away.
+
+### D-53. The year close
+- **Date / who:** 2 Dec 2026, the accounting chat, plan §4 "Year close" and §8 (in «إعداد الدفاتر»).
+- **Choice:** Management closes a year once its 12 months are locked (and the year before it is closed). One entry on
+  31 December, worked out on every read, moves each income, cost and expense account's balance of the year to 3300.
+  The income statement reads a closed year as it was before its close (it leaves that entry out), so last year's
+  report still shows its profit; the balance sheet shows it in 3300 and still balances. The partners page counts each
+  partner's 50 % of 3300 and of each month not closed. Only the last closed year can be reopened.
+
+### D-54. Start again: what is kept, and the receipt numbers
+- **Date / who:** 2 Dec 2026, the accounting chat, for Management's decision 14 and plan §9.
+- **Choice:** the backup first (the site's own backup of the whole data folder; nothing is wiped if it fails), then in
+  one write lists A and B exactly as the plan says, the receipts' photo files removed, the sub-boxes closed (their
+  money is gone), one activity line. The receipt counters are kept: a new receipt never takes a number a test receipt
+  already had (Management's rule: a number is never given twice). Everything else is kept on purpose, each collection
+  named in `src/acct-reset.js` KEEP with its reason; a test fails when a new collection is in neither list. The typed
+  word is «ابدأ من جديد» (or "start again" in English); the new start day is optional.
+

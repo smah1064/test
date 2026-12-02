@@ -130,3 +130,33 @@ tab lists of the earlier tests now include «المرتبات».
 **Known limits:** no social insurance or tax (Management: none for now). A payslip link forwarded by the worker opens
 for anyone for 30 days (D-47). An employee who leaves is turned off (`active: false`), never removed.
 
+## Stage 5: partners, assets, year close, start again (built 2 Dec 2026)
+
+**What was built (plan §10.5):** «الشركاء والأصول» (acc-6): Ezzat and Sherif side by side (capital, capital added,
+drawings with their receipts, 50 % of each month's profit, balance today; the two add up to the partners' share on the
+balance sheet), «+ سحب» and «+ رأس مال»; the machines (bought from a place, on credit, or in the opening; D-50) spread
+over their life month by month (D-51), sold or thrown away (D-52); the machines in the opening balances (acc-8); the
+year close (D-53); «ابدأ الدفاتر من جديد» with the backup first, lists A and B, the typed word (D-54); «خلاصة الفلوس»
+gets the partners' card.
+
+**Files:** new `src/acct-assets.js`, `src/acct-reset.js`, `public/js/admin-books-partners.js`; changed
+`src/acct-routes.js` (routes, the opening's machines, receipts), `src/ledger.js` (the `assets` collection, the year
+close, the cache knows the month), `src/finance.js` (statement and cash book), `src/roles.js`,
+`public/js/admin-books.js` (the tab, setup's machines, year close and start again), `public/js/admin-finance.js` and its
+words, `public/js/i18n-admin-books.js`, `public/css/admin-books.css`, `public/admin.html`. No wiring in `src/app.js`.
+
+**Tests added:** `test/acct-assets.test.js` (5), `test/acct-reset.test.js` (2, with the every-key test),
+`test/acct-final.test.js` (2: the whole check and the biggest case), `test/e2e/acct-partners.e2e.js` (3); the fixture
+gets `everything()` (boxes, receipts, cheques, payroll, machines on a generated shop).
+
+**The whole check (after stage 5):** a generated shop with every record kind, three seeds: every entry balanced, the
+balance sheet on any day, and the books equal to every screen; the biggest case (5,000 orders, 2,000 expenses, 300
+bills, 50 boxes, 12 payroll months) in about 0.35 s; the Finance privacy scan (`test/acct-payroll.test.js`); start
+again (`test/acct-reset.test.js`).
+
+**Checked by hand:** «الشركاء والأصول» and «إعداد الدفاتر» (machines, year close, start again) at 1366 and 360 px, Arabic
+and English, as Management and Finance (no tab).
+
+**Known limits:** a machine bought on credit is typed on the partners page, not in the bills' screen (D-50). Start again
+keeps the receipt counters (D-54).
+

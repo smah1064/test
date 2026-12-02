@@ -359,6 +359,14 @@ const ROUTES = {
   // (Public: the payslip a signed WhatsApp link opens, no sign-in; checked by its token in src/acct-routes.js.)
   'GET /api/admin/payslip': { perm: null },
   'GET /api/admin/books/myslips/:month.pdf': { perm: null },
+  // (Stage 5: «الشركاء والأصول», the year close and «ابدأ الدفاتر من جديد»: Management only, like the setup.)
+  'GET /api/admin/books/partners': { perm: 'books.setup' },
+  'POST /api/admin/books/assets': { perm: 'books.setup', limit: '2kb', label: L('New machine', 'أصل جديد') },
+  'POST /api/admin/books/assets/:id/dispose': { perm: 'books.setup', limit: '1kb', label: L('Machine sold or thrown away', 'أصل اتباع أو اترمى') },
+  'DELETE /api/admin/books/assets/:id': { perm: 'books.setup', label: L('Took back a machine', 'لغى أصل') },
+  'PUT /api/admin/books/year-close': { perm: 'books.setup', limit: '1kb', label: L('Closed a year', 'قفل سنة') },
+  'DELETE /api/admin/books/year-close/:year': { perm: 'books.setup', label: L('Reopened a year', 'فتح سنة تاني') },
+  'POST /api/admin/books/start-again': { perm: 'books.setup', limit: '1kb', label: L('Started the books again', 'بدأ الدفاتر من جديد') },
   'GET /api/admin/books/mybox': { perm: null },
   'POST /api/admin/books/mybox/expenses': { perm: null, limit: '2kb', label: L('Expense from my box', 'مصروف من صندوقي') },
 };

@@ -166,8 +166,10 @@ function entriesOf(db, partyId) {
     if (c.partyId !== partyId || c.void || c.status === 'bounced' || c.status === 'cancelled') continue;
     out.push({ id: c.id, kind: 'cheque', date: c.date, at: c.createdAt, debit: c.dir === 'in' ? c.amount : 0, credit: c.dir === 'out' ? c.amount : 0, no: c.no, ref: c.no, dueDate: c.dueDate });
   }
+  // (acct: a machine bought on credit from them is owed like a bill. Accounting stage 5, D-50.)
+  for (const a of db.assets || []) if (!a.void && !a.opening && a.from && a.from.partyId === partyId) out.push({ id: a.id, kind: 'asset', date: a.date, at: a.createdAt, debit: a.cost, credit: 0, text: a.name });
   // (The same day: what we owe before what we paid, so the running balance never shows paying before buying.)
-  const order = { bill: 0, job: 1, return: 2, cheque: 3, payment: 3 };
+  const order = { bill: 0, asset: 0, job: 1, return: 2, cheque: 3, payment: 3 };
   return out.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind] || String(a.at || '').localeCompare(String(b.at || '')));
 }
 /** The balance of lines: what we owe now (negative: they owe us, e.g. a payment in advance). */
@@ -287,6 +289,12 @@ function cashMoves(db, startDay) {
   for (const r of db.manualReceipts || []) if (!r.void && after(r.date)) out.push({ id: `mr-${r.id}`, kind: 'receipt', date: r.date, at: r.createdAt, placeId: r.placeId, amount: r.dir === 'in' ? r.amount : -r.amount, text: r.text });
   for (const a of db.advances || []) if (!a.void && after(a.date)) out.push({ id: `adv-${a.id}`, kind: 'salary', date: a.date, at: a.createdAt, placeId: a.placeId, amount: -a.amount, text: '' });
   for (const [month, p] of Object.entries(db.payrolls || {})) for (const l of p.lines || []) for (const x of l.paid || []) if (after(x.date)) out.push({ id: `sal-${x.id}`, kind: 'salary', date: x.date, at: x.at, placeId: x.placeId, amount: -x.amount, text: month });
+  // (acct: a machine paid from a place, and the price of one sold. Stage 5.)
+  for (const a of db.assets || []) {
+    if (a.void || a.opening) continue;
+    if (a.from && a.from.placeId && after(a.date)) out.push({ id: `as-${a.id}`, kind: 'asset', date: a.date, at: a.createdAt, placeId: a.from.placeId, amount: -a.cost, text: a.name });
+    if (a.disposed && a.disposed.price > 0 && after(a.disposed.date)) out.push({ id: `asx-${a.id}`, kind: 'asset', date: a.disposed.date, at: a.disposed.at, placeId: a.disposed.placeId, amount: a.disposed.price, text: a.name });
+  }
   // (acct: a cheque received is in the bank once cleared; one we paid leaves the bank once cashed. Stage 3.)
   for (const c of db.cheques || []) {
     if (c.void) continue;
@@ -418,6 +426,7 @@ function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
     if (e.kind === 'job') return `${ar ? 'شغل' : 'Job'} ${e.orderNo}${e.text ? ` ${e.text}` : ''}`;
     if (e.kind === 'payment') return `${ar ? 'دفعة' : 'Payment'} (${placeName(e.placeId)})${e.ref ? ` ${e.ref}` : ''}`;
     if (e.kind === 'cheque') return `${ar ? 'شيك' : 'Cheque'} ${e.no || ''}`; // (acct: stage 3)
+    if (e.kind === 'asset') return `${ar ? 'أصل' : 'Machine'}: ${e.text || ''}`; // (acct: stage 5)
     return `${ar ? 'مرتجع / خصم' : 'Return / discount'}: ${e.text}`;
   };
   // (Owner's decision, #75: «علينا» / «دفعنا» alone; «مدين/دائن» read the other way round in the shop's own books.)

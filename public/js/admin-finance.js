@@ -996,6 +996,7 @@ window.AdminFinance = (() => {
     if (e.kind === 'payment') return [t('fin.l.payment'), placeName(e.placeId, a.places), e.ref ? ltr(e.ref) : ''].filter(Boolean).join(SEP());
     // (acct: a cheque paid to them, or one they gave us, recorded in «الشيكات». Accounting stage 3.)
     if (e.kind === 'cheque') return t('fin.l.cheque', { no: ltr(e.no || '') });
+    if (e.kind === 'asset') return t('fin.l.asset', { name: e.text || '' }); // (acct: a machine bought on credit. Stage 5.)
     return [t('fin.l.return'), e.text].filter(Boolean).join(SEP());
   }
   function statementHtml(a) {
@@ -2273,6 +2274,7 @@ window.AdminFinance = (() => {
       case 'box': return { text: [t(`fin.m.box.${m.boxKind}`), m.text].filter(Boolean).join(SEP()), tag: '' };
       case 'receipt': return { text: [t('fin.m.receipt'), m.text].filter(Boolean).join(SEP()), tag: '' };
       case 'salary': return { text: [t('fin.m.salary'), m.text].filter(Boolean).join(SEP()), tag: '' };
+      case 'asset': return { text: [t(m.amount > 0 ? 'fin.m.assetSold' : 'fin.m.asset'), m.text].filter(Boolean).join(SEP()), tag: '' }; // (acct: stage 5)
       default: return { text: m.text || m.kind, tag: '' };
     }
   }

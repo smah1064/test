@@ -53,6 +53,13 @@ types debit or credit.** One pure module turns those records into the books ever
 | `public/js/admin-books-payroll.js` | «المرتبات» (acc-5, Management only): the month and the months before, the four totals, the table (days or pieces, extra and deductions typed while it is a draft, kept a moment after typing stops), «اعتمد الشهر», «ادفع» and «ادفع لـ … الباقيين», «ابعت القسيمة واتساب (PDF)», «+ موظف», the advance card with its months shown before saving; and «مرتبي» (acc-5-payslip-phone): the card on «اليوم» and the sheet with a person's own payslips and the PDF. | `todayCard(host)`, `openMine()`; registers `payroll` with `AdminBooks.register` | `public/js/admin-books.js`, `public/js/admin-today.js` |
 | `test/acct-payroll.test.js` | Stage 4: the advance schedules (piastres), a month's lines (monthly, daily, piece, extra, deductions, advances, a rejected box expense), every payroll posting rule balanced and folded for Finance, the posting day; through the real app: Management only, approve / pay / reopen rules, the payslip PDF and its signed link (changed or older than 30 days refused), «مرتبي» only one's own; and **the Finance privacy scan** (no name in any answer Finance can get: home, the four reports, every account's lines, every receipt, the cash book, the Excel in both languages). | | `npm test` |
 | `test/e2e/acct-payroll.e2e.js` | Stage 4 in Chromium: Management adds a person paid by the day, gives an advance over 3 months, types the days, approves and pays the month, sends a payslip by WhatsApp (the signed PDF opens); a linked person sees «مرتبي» with only their own and downloads the PDF; Finance has no «المرتبات»; the phone in both languages. | | `npm run test:e2e` |
+| `src/acct-assets.js` | Machines and equipment (stage 5): a machine as sent (`cleanAsset`: paid from a place or on credit from a supplier) or typed with the opening (`cleanOpeningMachines`), its monthly part and the months it is spread (`monthlyOf`, `schedule`: from the month bought or the start month, up to the current month, never in the month it goes; D-51), its numbers on a day (`stateOn`), a sale or throw-away (`cleanDispose`, `disposalOf`; D-52); the posting rules (`ledger.addRule`) and the receipts (`receipts.addSource`). | `cleanAsset`, `cleanOpeningMachines`, `cleanDispose`, `schedule`, `stateOn`, `disposalOf`, `monthlyOf` | `src/acct-routes.js` |
+| `src/acct-reset.js` | «ابدأ الدفاتر من جديد» (stage 5, plan §9, D-54): the lists A and B that are wiped, the KEEP list with a reason for each collection kept, the typed word (`wordOk`), and `wipe(db)` (pure; the route makes the backup first and removes the photo files). | `WIPE_A`, `WIPE_B`, `KEEP`, `wordOk`, `wipe` | `src/acct-routes.js` (`POST /api/admin/books/start-again`) |
+| `public/js/admin-books-partners.js` | «الشركاء والأصول» (acc-6, Management only): Ezzat and Sherif side by side (capital on the start day, capital added and drawings with their receipts, 50 % of each month's profit and of the closed years, balance today; «+ سحب», «+ رأس مال» through the cash book's route), the machines table with its totals, «+ أصل جديد», a machine opened to «اتباع» / «اترمى» / «اتسجل غلط». | registers `partners` with `AdminBooks.register` | `public/js/admin-books.js` |
+| `test/acct-assets.test.js` | Stage 5: the monthly parts in piastres (the last takes the rest), the opening's machines, every machine posting rule, a gain and a loss, the cash book and the supplier's statement following them, the year close (3300, the statement read before it, balanced); through the real app: the opening with machines, a machine with its receipt, the partners' balances = their equity, a drawing, Management only, the year close's rules. | | `npm test` |
+| `test/acct-reset.test.js` | Start again: **the every-key test** (each collection the code writes is wiped or kept on purpose), then through the real app: the word, Management only, the backup made first and holding the old data, exactly A and B empty, the kept list intact, the boxes closed, the photo files gone, the receipt numbers going on. | | `npm test` |
+| `test/acct-final.test.js` | **The whole check** across the five stages: a generated shop with every record kind balanced in every entry and on any day, and equal to every screen (places, statements, boxes, wallets, salaries owed, each machine); **the biggest case** (5,000 orders, 2,000 expenses, 300 bills, 50 boxes, 12 payroll months) under a second. | | `npm test` |
+| `test/e2e/acct-partners.e2e.js` | Stage 5 in Chromium: a machine typed in the opening (balanced), a new machine, a drawing, the balances adding up; start again off until the word is typed, then wiped with a backup; Finance without the tab; the phone in both languages. | | `npm run test:e2e` |
 | `public/js/admin-books-boxes.js` | «الصناديق الفرعية» (acc-2): the rule line, the boxes table, one box open (its numbers, a request over the limit with its two ways, «زوّد الصندوق بـ …», its expenses with ✓ / ✗, the statement to print, close), and «صندوقي» (acc-2 phone): the card on «اليوم» and the sheet it opens (the form with photos from the camera, made ≤ 1600 px in the browser). | `todayCard(host)`, `openMine()`; registers `boxes` with `AdminBooks.register` | `public/js/admin-books.js`, `public/js/admin-today.js` |
 | `public/js/admin-books-receipts.js` | «الإيصالات» (acc-3): the list (chips, period, search, 50 a page), one receipt (the voucher as it prints, print / PDF / WhatsApp, its photos up to 5, its entry), «+ إيصال بإيدك». | registers `receipts` with `AdminBooks.register` | `public/js/admin-books.js` |
 | `public/js/admin-books.js` | The screens of the second row of tabs, «الدفاتر», inside «الحسابات» (`window.AdminBooks`): the row itself (tabs by permission; on a phone the four most used and «المزيد»), «خلاصة الفلوس», «التقارير» with drill-down, «إعداد الدفاتر». Pure helpers at the top (no page): `viewsFor`, `phoneSplit`, `openingSums`, `manualSums`, `closableMonths`, `periodQuery`, `amountOf`. | `init(host)`, `show({ auto })`, `onLang()`, `reset()`, `open(view)`, `leave()`, `active()`, `row()` | `public/js/admin.js` (wiring), `public/js/admin-accounts.js` (`leave`, `row`, `active`) |
@@ -78,6 +85,7 @@ types debit or credit.** One pure module turns those records into the books ever
 | `public/js/admin-finance.js`, `public/js/i18n-admin-finance.js` | «إيداع أو سحب»: capital and drawings are chosen per partner («الإدارة حطت فلوس: عزت»), sent with `partnerId`; the cash book's rows name the partner. | §5.4 |
 | `src/finance.js` (stage 3) | `entriesOf` lists a party's cheques (paid: like a payment; received from them: the reverse; a bounced or cancelled one counts for nothing); `cashMoves` lists a cheque cleared into the bank or cashed from it, and also the books' own money records: money given to a sub-box and back, a box expense paid from a place, receipts by hand, advances and salaries paid (these two name no one: D-19); `statementCsv` names cheques. | so the supplier's statement and «الخزنة والبنوك» still equal the books (the cross-checks; D-37, D-41) |
 | `public/js/admin-finance.js`, `public/js/i18n-admin-finance.js` (stage 3) | A cheque's line on a statement («شيك …») and in the cash book. | the same |
+| `src/finance.js`, `public/js/admin-finance.js`, `public/js/i18n-admin-finance.js` (stage 5) | `entriesOf` lists a machine bought on credit from a supplier (owed like a bill, «أصل: …» on the statement); `cashMoves` lists a machine paid from a place and the price of one sold («أصل اتشرى»، «أصل اتباع»). | the statement and «الخزنة والبنوك» still equal the books (D-50) |
 | `public/js/admin-today.js` | «اليوم» holds an empty `[data-bk-today]` box after the greeting; once drawn, `AdminBooksBoxes.todayCard` fills it with «صندوقي» for someone who holds a box (stage 2); `AdminBooksPayroll.todayCard` adds «مرتبي» for someone whose login is linked to an employee (stage 4). | Management, #142: two cards on «اليوم», no new menu item |
 | `src/backup.js` | Its comment names the receipts' photos (the whole data folder was already in every backup, `receipts/` included). | plan §6 |
 | `public/admin.html` | The two rows of tabs inside «الحسابات» (`.ac-rows`: row 1 «البيع والمصاريف» with today's `#acc-parts`, row 2 «الدفاتر» `#bk-parts`), `#bk-root`, and the style and script tags (each marked `acct:`). | §8 |
@@ -102,10 +110,13 @@ The books add only what has no other home. Every list record has `id`, `createdA
 | `employees` | `[{ id, name, job?, phone?, staffId? (their dashboard login, one employee per login), pay: { kind 'monthly', base } \| { kind 'daily'\|'piece', rate }, payPlaceId?, active, from 'YYYY-MM-DD', createdAt, by, byName }]`; its own list, not the team list: most workers have no login (D-45) | `POST /api/admin/books/employees`, `PUT …/:id` | `acct-payroll.draftLines`, the payroll screen, «مرتبي» |
 | `advances` | `[{ id, employeeId, amount, date, placeId, plan: { kind 'next' } \| { kind 'months', months 2–24 }, receiptNo, void?, createdAt, by, byName }]` | `POST /api/admin/books/advances` | the ledger (`adv-<id>`), `advanceSchedule`, `advancesLeft`, the receipts |
 | `payrolls` | `{ 'YYYY-MM': { status 'draft'\|'approved', typed: { employeeId: { units, extra, extraWhy, otherDeduct, otherWhy, advanceBack, owedBack } }, lines?: [{ employeeId, units?, base, extra, otherDeduct, advanceBack, owedBack, gross, net, paid: [{ id, amount, placeId, date, at, receiptNo, by, byName }] }], approvedAt?, at, by, byName } }`; the lines are fixed when it is approved | `PUT /api/admin/books/payroll/:month`, `…/approve`, `…/reopen`, `…/pay` | the ledger (`pr-<month>-<employeeId>`, `sal-<paidId>`), the payslips, «مرتبي» |
+| `assets` | `[{ id, name, cost, scrap, lifeMonths, date?, from: { placeId } \| { partyId } (absent with `opening: true` and `spent`: what was spread before the start), receiptNo?, disposed?: { date, price, placeId?, receiptNo?, at, by, byName }, void?, createdAt, by, byName }]` | `POST /api/admin/books/assets`, `…/:id/dispose`, `DELETE …/:id` (void), `PUT /api/admin/books/opening` (`opening: true` ones) | the ledger (`as-<id>`, `dep-<id>-<YYYY-MM>`, `asx-<id>`), the partners page, the receipts |
+| `books.yearClosed` | `['YYYY', …]`: the years closed into 3300 (D-53) | `PUT /api/admin/books/year-close`, `DELETE …/:year` | `ledger.build` (the `yc-<year>` entry) |
+| `books.restartedAt`, `books.restartedBy` | when and by whom the books were started again | `POST /api/admin/books/start-again` | the activity log says it too |
 | `books.morningSent` | the last day the morning message went | the morning message | the same (never twice a day, even with two copies of the site) |
 | `books.receiptSeq` | `{ in, out }`: the last number of each series | `acct-receipts.assignMissing` | the same |
 
-Fields added in stage 2: `receiptNo` on `orders[].payment.received[]`, `orders[].refunds[]`, `expenses[]` (or `expenses[].paid.receiptNo` when paid later), `supPayments[]`, `cashMoves[]` (not counts), `boxMoves[]`, `boxExpenses[]`, `manualReceipts[]`; stage 3: `cheques[]`; stage 4: `advances[]` and `payrolls[month].lines[].paid[]`.
+Fields added in stage 2: `receiptNo` on `orders[].payment.received[]`, `orders[].refunds[]`, `expenses[]` (or `expenses[].paid.receiptNo` when paid later), `supPayments[]`, `cashMoves[]` (not counts), `boxMoves[]`, `boxExpenses[]`, `manualReceipts[]`; stage 3: `cheques[]`; stage 4: `advances[]` and `payrolls[month].lines[].paid[]`; stage 5: `assets[]` (bought from a place) and `assets[].disposed` (sold for a price).
 
 Fields added to existing records:
 
@@ -167,6 +178,13 @@ Fields added to existing records:
 | `GET /api/admin/payslip` | none: the signed token `t` (30 days) | `t` | the PDF; `404 slipGone` for a changed token, `410 slipOld` after 30 days (D-47) |
 | `GET /api/admin/books/myslips` | signed in (their own only) | – | `{ employee \| null, slips: [{ month, …line, paid }], advancesLeft, rejected }` («مرتبي») |
 | `GET /api/admin/books/myslips/:month.pdf` | signed in (their own only) | – | the person's own payslip PDF |
+| `GET /api/admin/books/partners` | `books.setup` (Management) | – | `{ today, startDate, yearClosed, partners: [{ id, name, share, startCapital, moves: [{ kind 'capital'\|'drawings', date, amount, receiptNo }], months: [{ month, profit, share, partial }], fromYears, balance }], equity (the balance sheet's partners' share: the two balances add up to it), assets: [{ …, monthly, spent, value, gone, done, months }], assetTotals, places, suppliers }` |
+| `POST /api/admin/books/assets` | `books.setup` | `{ name, cost, scrap?, lifeMonths \| years, date, placeId \| partyId }` | the machine with its numbers and `receiptNo` (from a place); `400 assetBeforeStart` before the start day |
+| `POST /api/admin/books/assets/:id/dispose` | `books.setup` | `{ date, price?, placeId? }` | the machine, sold (an in receipt) or thrown away |
+| `DELETE /api/admin/books/assets/:id` | `books.setup` | – | `{ ok }` (voided; only before any month was spread: `409 assetUsed`) |
+| `PUT /api/admin/books/year-close` | `books.setup` | `{ year }` | `{ yearClosed, net }`; `400 yearBad`, `409 yearOpenMonths` (its months not closed), `yearBefore` (the year before it not closed), `yearDone` |
+| `DELETE /api/admin/books/year-close/:year` | `books.setup` | – | `{ yearClosed }` (only the last closed year: `409 yearNotLast`) |
+| `POST /api/admin/books/start-again` | `books.setup` | `{ word: 'ابدأ من جديد' \| 'start again', startDate? }` | `{ ok, backup, removed: { collection: count }, startDate }` after the backup; `400 startWord`, `409 backupBusy`, `500 startBackup` (nothing wiped) |
 
 "Approval over the limit": a team member's change up to the limit Management set (`finSettings.payLimit`,
 5,000 by default) goes through at once; above it, it waits in «الموافقات» like today's money changes. The checks are
@@ -303,6 +321,27 @@ income statement.
 an advance say «مرتبات» with no name (D-40); the cash book says «مرتبات» or «سلفة» (D-41). The payroll routes refuse
 them (`payroll`). `test/acct-payroll.test.js` scans every answer Finance can get for the employees' names.
 
+### Machines and the year close (`src/acct-assets.js`, `src/ledger.js` `yearCloses`; plan §4)
+
+| Record | Entry |
+|---|---|
+| A machine paid from a place | Dr 1500 «الماكينات والأجهزة» (the machine) / Cr the place (an out receipt) |
+| A machine bought on credit | Dr 1500 / Cr 2100 the supplier (on their statement) |
+| A machine owned on the start day | inside the opening: Dr 1500 its cost / Cr 1590 «مجمع الإهلاك» what was spread before |
+| Each month (worked out, up to the current month) | Dr 6990 «الإهلاك» / Cr 1590, (cost − scrap) ÷ life, dated the month's last day; the last month takes the rest |
+| Sold or thrown away | Dr 1590 what was spread, Dr the place the price / Cr 1500 the cost; a gain Cr 4500, a loss Dr 6950 (nothing spread in that month) |
+| A year closed | one entry on 31 December: every income, cost and expense account's balance of the year to 3300 «أرباح محتجزة» |
+
+**Worked example** (the pictures). The DTF machine, 60,000 over 5 years, owned on 1 December with 1,000 already
+spread: the opening has Dr 1500 60,000 · Cr 1590 1,000 (value 59,000). On 31 December: Dr 6990 1,000 · Cr 1590 1,000;
+the partners page shows «اتحسب لحد دلوقتي (٢٬٠٠٠)» and «قيمته النهارده ٥٨٬٠٠٠». A laptop of 1,200 over 12 months,
+bought in November and sold on 1 December for 1,500: November spread 100, then Dr 1590 100 · Dr 1101 1,500 · Cr 1500
+1,200 · Cr 4500 400 (a gain of 400).
+
+**The partners page.** Each partner's balance = his capital account − his drawings + his share of each month's profit
+not closed yet + his share of 3300. The two balances add up to «حق الشركاء» on the balance sheet (the test checks it).
+«+ سحب» and «+ رأس مال» use today's cash move with `partnerId` (§5.4), so they get a receipt and show in the cash book.
+
 ### Stored entries
 
 - **The opening** (one entry dated the start date): the lines Management typed plus the worked-out ones (D-8). It
@@ -324,6 +363,8 @@ them (`payroll`). `test/acct-payroll.test.js` scans every answer Finance can get
 
 ## 7. Common changes
 
+- **Add a collection to `store.db`** (anywhere in the site): place it in `src/acct-reset.js`, in `WIPE_A` / `WIPE_B`
+  or in `KEEP` with its reason; `test/acct-reset.test.js` fails until it is placed.
 - **Add an expense category:** Management does it in «إعداد الدفاتر» (it gets the next 69xx). In code, the default
   list is `DEFAULT_CATEGORIES` in `src/ledger.js`; never change an `id` or a `code` once used.
 - **Add a posting rule:** write a function `(db, out, ctx)` that pushes `entry(id, date, at, source, memo, lines)`
@@ -370,6 +411,9 @@ Every line is marked `// acct:` (or `/* acct: */` inside a line), in commits tit
 | `onLang` (~3304) | `AdminBooks.onLang()` |
 | `init` (~4663) | `AdminBooks.init({ api, ask, toast, can, access, go, sentForApproval })` |
 
+Stage 5 adds no wiring: «ابدأ الدفاتر من جديد» makes its backup with its own `Backups` (src/backup.js) on the same data
+folder (a backup already being made, by the backups screen or another copy of the site, answers `backupBusy`).
+
 Receipt numbers need no line in the money routes: `src/acct-routes.js` wraps `store.mutate` once so that every write
 numbers the money records it made, under the lock and in the same write (D-24).
 
@@ -382,5 +426,7 @@ No change to `public/js/editor.js` or `public/js/i18n.js`. The server words of t
 the reports, the redaction, the always-balanced generated shops cross-checked with the cash book, stock, wallets and
 statements, the two profit views, the biggest case, the Excel read back), `test/acct-routes.test.js` (the routes
 through the real app), `test/acct-books-ui.test.js`, `test/acct-docs.test.js`, and each stage's own (`test/acct-boxes.test.js`,
-`test/acct-cheques.test.js`, `test/acct-payroll.test.js`, the last with the Finance privacy scan). `PREVIEW_LOCK=off
-npm run test:e2e` runs `test/e2e/acct-books.e2e.js`, `acct-boxes`, `acct-cheques` and `acct-payroll`.
+`test/acct-cheques.test.js`, `test/acct-payroll.test.js` with the Finance privacy scan, `test/acct-assets.test.js`,
+`test/acct-reset.test.js` with the every-key test), and `test/acct-final.test.js` (the whole check and the biggest case).
+`PREVIEW_LOCK=off npm run test:e2e` runs `test/e2e/acct-books.e2e.js`, `acct-boxes`, `acct-cheques`, `acct-payroll` and
+`acct-partners`.
