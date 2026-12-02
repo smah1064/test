@@ -63,7 +63,11 @@
 .qty-prod { overflow-x: auto; overflow-y: hidden; }
 .qty-prod .qty-sizes { min-width: 0; }
 .qty-prod .qty-size { white-space: normal; min-width: 0; max-width: 100%; }
-.qty-prod .qty-size span { min-width: 0; overflow-wrap: anywhere; }
+.qty-prod .qty-size span { min-width: 0; overflow-wrap: normal; word-break: normal; }
+/* Words stay whole (QA #177: «(إنجلي/زي)», "cop/y", "Blac/k" on a computer and a phone): a label wraps only between
+   words, the colour column is as narrow as its longest word, and the sizes column gets the rest of the width. */
+.qty-prod .qty-color { width: 1%; white-space: normal; overflow-wrap: normal; word-break: normal; }
+.qty-prod th { overflow-wrap: normal; word-break: normal; }
 .qty-prod .qty-size b { flex: none; display: flex; align-items: center; white-space: nowrap; }
 /* (The cart's and the proof's chips too: the same long size, one line per colour.) */
 .qty-line .qty-chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
@@ -77,5 +81,4 @@
   .qty-prod th, .qty-prod td { padding-inline: 7px; }
   /* («المقاس × العدد» / "Size × pieces" and a long colour name on two lines rather than past the card: QA #169.) */
   .qty-prod th, .qty-prod .qty-color { white-space: normal; }
-  .qty-prod .qty-color { overflow-wrap: anywhere; }
 }

@@ -38,7 +38,7 @@ async function design(body, merge) {
     let file;
     if (name.endsWith('.svg')) file = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>');
     else if (name.endsWith('-merge.bin')) file = Buffer.concat(merge.rows.map(() => pic));
-    else if (name.includes('print') || name.includes('merge-base')) file = await art(body.productId === 'mug' ? 2590 : body.productId === 'bizcards' ? 1098 : 1520, body.productId === 'mug' ? 1049 : body.productId === 'bizcards' ? 648 : 2140);
+    else if (name.includes('print') || name.includes('merge-base')) file = await art(body.productId === 'mug' ? 2590 : body.productId === 'bizcards' ? 1098 : body.productId === 'tshirt' ? 3600 : 1520, body.productId === 'mug' ? 1049 : body.productId === 'bizcards' ? 648 : body.productId === 'tshirt' ? 4200 : 2140);
     else file = await art(60, 72);
     await fetch(`${srv.base}/api/designs/${r.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body: file });
   }
@@ -81,6 +81,12 @@ test.before(async () => {
   const names = await design({ productId: 'bizcards', color: 'matte', size: '100', sides: { front: { editor: { objects: [{ type: 'i-text', text: '{Name}' }] } } }, merge: { columns: ['Name'], rows, sides: { front: { box } } } }, { rows, box });
   S.names = await order([names]);
   await asOwner(`/api/admin/items/${S.names.items[0].id}/review`, 'POST', { action: 'approve' });
+  // ... and a T-shirt in black and white, 10 size lines (#177: «Blac/k», «Colou/r» on a phone).
+  const tee = getProduct('tshirt');
+  const teeSizes = tee.sizes.map((z) => z.id).slice(0, 5);
+  const teeLines = ['black', 'white'].flatMap((c) => teeSizes.map((z, k) => ({ color: c, size: z, qty: k + 3 })));
+  S.tee = await order([await design({ productId: 'tshirt', color: 'black', size: teeSizes[0], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi' }] } } }, quantities: teeLines })]);
+  await asOwner(`/api/admin/items/${S.tee.items[0].id}/review`, 'POST', { action: 'approve' });
   browser = await loadPlaywright().chromium.launch();
 });
 test.after(async () => {
@@ -179,16 +185,24 @@ for (const lang of ['ar', 'en']) {
   });
 }
 
-for (const lang of ['ar', 'en']) {
-  test(`the job card, ${lang} 360 px: «القطع المطلوبة» fits its box, «×٢», the count column and the total in view (#169)`, { timeout: 120000 }, async () => {
-    const { ctx, page } = await phone(lang, 360);
+for (const [lang, width] of [['ar', 360], ['en', 360], ['ar', 1366], ['en', 1366], ['en', 1024]]) {
+  test(`the job card, ${lang} ${width} px: «القطع المطلوبة» fits its box, words whole, «×٢», the count column and the total in view (#169, #177)`, { timeout: 150000 }, async () => {
+    const { ctx, page } = width < 800 ? await phone(lang, width) : await (async () => {
+      const c = await browser.newContext({ viewport: { width, height: 900 } });
+      await c.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); } catch (e) { /* ignore */ } }, lang);
+      const pg = await c.newPage();
+      pg.errors = [];
+      pg.on('pageerror', (e) => pg.errors.push(String(e)));
+      return { ctx: c, page: pg };
+    })();
     try {
       await page.goto(`${srv.base}/admin`);
       await page.fill('#password', 'secret');
       await page.click('#login button[type=submit]');
       await page.waitForSelector('#tab-today:not([hidden]) .na-hello h1');
       await goTab(page, 'queue');
-      for (const [o, name, count] of [[S.job, 'booklet', lang === 'ar' ? '٢' : '2'], [S.names, 'names', lang === 'ar' ? '١٠٠' : '100']]) {
+      const N = (n) => (lang === 'ar' ? String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n));
+      for (const [o, name, count, chips] of [[S.job, 'booklet', N(2), [`×${N(2)}`]], [S.names, 'names', N(100), [`×${N(100)}`]], [S.tee, 'tee', N(50), [3, 4, 5, 6, 7, 3, 4, 5, 6, 7].map((n) => `×${N(n)}`)]]) {
         const item = o.items[0].id;
         await page.click(`[data-job-row="${item}"] [data-toggle-item]`);
         await page.waitForSelector(`[data-job-row="${item}"].is-open`, { state: 'attached' });
@@ -203,12 +217,26 @@ for (const lang of ['ar', 'en']) {
             const r = el.getBoundingClientRect();
             if (r.width && (r.left < b.left - 1 || r.right > b.right + 1)) out.push(`${el.tagName.toLowerCase()}.${el.className}«${el.textContent.trim().slice(0, 20)}»: ${Math.round(r.left)}–${Math.round(r.right)} in ${Math.round(b.left)}–${Math.round(b.right)}`);
           }
-          return { out, table: Math.round(box.querySelector('table').getBoundingClientRect().width), box: Math.round(b.width), chips: [...box.querySelectorAll('.qty-size b')].map((x) => x.textContent), total: box.querySelector('tfoot .qty-n').textContent.trim(), sideways: document.documentElement.scrollWidth - innerWidth };
+          // A word broken over two lines («Blac / k», «(إنجلي / زي)»): its own range has more than one line box (#177).
+          const broken = [];
+          const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+          for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            const re = /\S+/g;
+            for (let m = re.exec(n.data); m; m = re.exec(n.data)) {
+              const r = document.createRange();
+              r.setStart(n, m.index);
+              r.setEnd(n, m.index + m[0].length);
+              const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)));
+              if (tops.size > 1) broken.push(m[0]);
+            }
+          }
+          return { out, broken, table: Math.round(box.querySelector('table').getBoundingClientRect().width), box: Math.round(b.width), chips: [...box.querySelectorAll('.qty-size b')].map((x) => x.textContent), total: box.querySelector('tfoot .qty-n').textContent.trim(), sideways: document.documentElement.scrollWidth - innerWidth };
         });
         const where = `${name} ${lang}: ${JSON.stringify(seen)}`;
         assert.deepStrictEqual(seen.out, [], where);
         assert.ok(seen.table <= seen.box, where);
-        assert.deepStrictEqual(seen.chips, [`×${count}`], where);
+        assert.deepStrictEqual(seen.broken, [], `words broken in half, ${where}`);
+        assert.deepStrictEqual(seen.chips, chips, where);
         assert.strictEqual(seen.total, count, where);
         assert.ok(seen.sideways <= 0, where);
         await page.keyboard.press('Escape');
