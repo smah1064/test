@@ -354,6 +354,10 @@ const ROUTES = {
   'POST /api/admin/warehouse/transfers/:id/cancel': { perm: 'wh.issue', limit: '1kb', label: L('Cancelled a transfer', 'لغى تحويل') },
   'POST /api/admin/warehouse/transfers/:id/receive': { perm: 'wh.receive', limit: '16kb', label: L('Received a transfer', 'استلم تحويل') },
   'POST /api/admin/warehouse/transfers/:id/decide': { perm: 'approvals', limit: '1kb', label: L('Decided a transfer\'s gap', 'قرر فرق تحويل') },
+  // (wh: phase 2, stage 4: refill suggestions (anyone in «المخزن»; the screen says who sends), and an item's minimums
+  // per place: Management, or whoever may add and edit stock items, W-90 point 7.)
+  'GET /api/admin/warehouse/refills': { perm: 'wh' },
+  'PUT /api/admin/warehouse/items/:id/minimums': { perm: 'wh.items', limit: '32kb', label: L('Place minimums of a stock item', 'الحد الأدنى لكل مكان لصنف') },
   'POST /api/admin/warehouse/opening': { perm: 'wh.count', approve: true, limit: '64kb', label: L('The first count (opening stock)', 'الجرد الأول (رصيد البداية)') },
   // (wh: stage 2: receipt notes and matching a bill to one; issuing to production, «اتصرف بدون إذن» confirmed, bulk
   // issue; the to-buy list. Goods before their bill also need «يستلم قبل ما الفاتورة تتسجل», checked in the route.)
