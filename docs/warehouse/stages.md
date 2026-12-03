@@ -5,13 +5,13 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 
 | Stage | What | State |
 |---|---|---|
-| 0 | Pictures of the 9 screens (§5), Management's yes | Drawn 2 Dec 2026; waiting for his yes |
-| 1 | Items, variants, places, role and ticks, the move into «المخزن», the first count | Server rules and routes built and tested (2 Dec 2026, Management's "start coding"); screens wait for his reply on the pictures |
-| 2 | Receipt notes and bill matching, reservations, issue, bulk issue, «to buy», «مستني الخامة» | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
-| 3 | Workshop hand-over slips, returns, the gap decision | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
-| 4 | Blind counts, waste with a photo, customer returns, ready-made pieces, approvals | Server rules and routes built and tested (2 Dec 2026); screens wait for his reply on the pictures |
-| 5 | QR labels and scanning | Server (what a label holds, labels to print, the lookup) built and tested (2 Dec 2026); the label sheet and the camera wait for his reply on the pictures |
-| 6 | Reports | Server built and tested (2 Dec 2026); screens wait for his reply on the pictures |
+| 0 | Pictures of the 9 screens (§5), Management's yes | Drawn 2 Dec 2026; approved by Management 3 Dec 2026 (#202) |
+| 1 | Items, variants, places, role and ticks, the move into «المخزن», the first count | Server and screens built and tested (2–3 Dec 2026) |
+| 2 | Receipt notes and bill matching, reservations, issue, bulk issue, «to buy», «مستني الخامة» | Server and screens built and tested (2–3 Dec 2026) |
+| 3 | Workshop hand-over slips, returns, the gap decision | Server and screens built and tested (2–3 Dec 2026) |
+| 4 | Blind counts, waste with a photo, customer returns, ready-made pieces, approvals | Server and screens built and tested (2–3 Dec 2026) |
+| 5 | QR labels and scanning | Server and screens built and tested (2–3 Dec 2026) |
+| 6 | Reports | Server and screens built and tested (2–3 Dec 2026) |
 
 ## Stage 0: pictures
 - **What:** the 9 screens of plan §5 drawn inside the real dashboard (signed in as Management on a test shop),
@@ -41,9 +41,7 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **Tests:** `test/wh-stock.test.js` (10), `test/wh-items.test.js` (7), `test/wh-routes.test.js` (7); the full
   `npm test` passes (the fixed lists of `test/admin-roles.test.js` and `test/acct-reset.test.js` now include the new
   role and `stockNotes`).
-- **Left for stage 1:** the screens (the «المخزن» menu item, Finance's «الخامات والمخزون» moved into it, the item grid,
-  the first count screen, the storekeeper's ticks in «الفريق والصلاحيات») with their browser tests, after Management's
-  reply on the pictures.
+- **Screens:** done 3 Dec 2026 ("The screens" below).
 
 ## Stage 2: in and out
 - **Started:** 2 Dec 2026, right after stage 1's server, under the same words of Management's (server first, screens
@@ -62,9 +60,7 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
   - Routes (`how-it-works.md` §4) and wiring in `src/app.js` (`// wh:`, listed in `how-it-works.md` §6, stage 2).
 - **Tests:** `test/wh-receive.test.js` (10), `test/wh-issue.test.js` (4), `test/wh-out.test.js` (5); the full
   `npm test` passes (2005).
-- **Left for stage 2:** the screens (the receipt note, the bill match as Finance sees it on the bill form, issue to
-  production on the production card and the warehouse's list, bulk issue, «to buy», «مستني الخامة» on the card) with
-  their browser tests, after Management's reply on the pictures.
+- **Screens:** done 3 Dec 2026 ("The screens" below).
 
 ## Stage 3: our blanks at printers & workshops
 - **Started:** 2 Dec 2026, right after stage 2's server, under the same words of Management's (server first, screens
@@ -83,10 +79,7 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
     (`src/finance.js`).
   - Wiring in `src/app.js` (`// wh:`, listed in `how-it-works.md` §6, stage 3).
 - **Tests:** `test/wh-house.test.js` (5), `test/wh-workshops.test.js` (2).
-- **Left for stage 3:** the screens (the hand-over slip from the send panel, printable and on WhatsApp; the return
-  screen with good / spoiled / missing / unused and photos; Management's gap card in «الموافقات»; the workshop's
-  statement line in Finance's screen; the «الورش» tab) with their browser tests, after Management's reply on the
-  pictures.
+- **Screens:** done 3 Dec 2026 ("The screens" below).
 
 ## Stage 4: control
 - **Started:** 2 Dec 2026, right after stage 3's server, under the same words of Management's (server first, screens
@@ -103,20 +96,14 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
   - Wiring in `src/app.js` (`// wh:`, listed in `how-it-works.md` §6, stage 4).
 - **Tests:** `test/wh-control.test.js` (6), `test/wh-control-routes.test.js` (2); `test/wh-out.test.js` and
   `test/wh-workshops.test.js` now take "today" as Cairo's day.
-- **Left for stage 4:** the screens (the count screen, blind, with the week's spot check and the month's count; waste
-  with its photo; a customer return from the order; «فيه قطعة جاهزة على الرف» on the production card; Management's
-  cards in «الموافقات» for a count's difference and waste) with their browser tests, after Management's reply on the
-  pictures.
+- **Screens:** done 3 Dec 2026 ("The screens" below).
 
 ## Stage 5: QR labels and scanning
 - **Started:** 2 Dec 2026, right after stage 4's server, under the same words of Management's.
 - **Server (done):** `src/wh-labels.js`: what a label's QR holds (W-54), labels for stock items or a receipt note, one
   lookup for a scan, a code or a name (W-55); the routes `labels` and `scan`.
 - **Tests:** `test/wh-reports.test.js` («QR labels…»), `test/wh-reports-routes.test.js`.
-- **Left for stage 5:** drawing the QR on the label sheet (A4 stickers or a label printer) and the phone camera on the
-  receive, issue, return and count screens (the browser's `BarcodeDetector` where it has one, else a small reader kept
-  in `public/vendor/` with its licence, as `fabric` is), with their browser tests, after Management's reply on the
-  pictures.
+- **Screens:** done 3 Dec 2026 ("The screens" below).
 
 ## Stage 6: reports
 - **Started:** 2 Dec 2026, right after stage 5's server.
@@ -124,8 +111,7 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
   per workshop (W-58), slow-moving lines (W-59), the month-end count sheet (W-60); the routes under
   `/api/admin/warehouse/reports/`.
 - **Tests:** `test/wh-reports.test.js`, `test/wh-reports-routes.test.js`.
-- **Left for stage 6:** the reports' screens (and printing the count sheet), with their browser tests, after
-  Management's reply on the pictures.
+- **Screens:** done 3 Dec 2026 ("The screens" below).
 
 ## Review of stages 3–6 (server)
 - **When:** 2 Dec 2026, an independent review of the server for stages 3 to 6, before the screens.
@@ -139,3 +125,32 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **Tests:** `test/wh-fixes.test.js` (one test per finding); `test/wh-workshops.test.js` «review, 2 Dec…»;
   `test/wh-control.test.js` and `test/wh-control-routes.test.js` (a line in one count at a time; blind on the item's
   page).
+
+## The screens (stages 1–6)
+- **Started:** 3 Dec 2026, on Management's words in this chat: "Yes to ur recommendations for now ( i might change
+  chanfe decisionn later) beside the open the question i will answer later" (his yes to the 36 pictures; posted on #202).
+  Earlier the same day he had agreed to coding before his reply ("Can you start coding and when i reply back you do
+  the changes?" → "Yes do so"), so the core was started before it.
+- **Built:** the core and «الرئيسية»; «الأصناف» and the storekeeper's ticks (wh-2, wh-8); «استلام» with customer
+  returns and «قائمة الشراء» (wh-3, wh-7); «صرف» and the production card (wh-4); «الورش» and the slip from the send
+  form (wh-5); «جرد», waste and Management's cards in «الموافقات» (wh-6); «ملصقات QR» (wh-9); «التقارير». The parts
+  were written by helpers working in their own files, each reviewed against its picture, tested and committed by the
+  Warehouse chat; the shared files (`public/js/admin.js`, `public/admin.html`, `public/js/admin-approvals.js`,
+  `src/app.js`) were changed only in this chat, in the «Wiring (main chat to review)» commits.
+- **Server changes the screens needed (each with its test):** W-67 (one issue note for several orders, who took
+  them, the workshop's blanks on the card), W-68 (an item's own code and where it sits), W-70 (photos on a receipt;
+  the suppliers' numbers on the warehouse's lists), W-71 (the warehouse's decisions on the approvals badge); a
+  workshop's number and the product's name on its hand-overs; warning levels kept for a storekeeper without
+  quantities; three ticks named as in the picture.
+- **Commits:** `2c12215` (core), `dc95f8a` (wiring: menu, tab, files, roles), `5224e9a` (QR, reports), `1659a9e`
+  (issue), `06d8d41` (workshops), `79edd31` (wiring: production card, slip button), `aa1a3d8` (items, ticks),
+  `4e84746` (receiving, to buy), `0cf0975` (counts, waste, decisions), `4093c69` (wiring: approvals badge); three
+  snapshots of work in progress (`ada3515`, `8408aa6`, `ac137a2`) saved while helpers worked.
+- **Tests:** `test/wh-ui.test.js`, `test/wh-ui-items.test.js`, `test/wh-ui-in.test.js`, `test/wh-ui-out.test.js`,
+  `test/wh-ui-ws.test.js`, `test/wh-ui-count.test.js`, `test/wh-ui-qr.test.js`; browser tests `test/e2e/wh-home`,
+  `wh-items`, `wh-ticks`, `wh-in`, `wh-buy`, `wh-out`, `wh-card`, `wh-ws`, `wh-count`, `wh-decide`, `wh-qr`, `wh-rep`
+  (`.e2e.js`); `test/e2e/admin-staff-s5.e2e.js` now expects the «المخزن» role card.
+- **Pictures of the built screens:** `screens/`.
+- **Not in the pictures, shown to Management at the end for his OK or changes:** the reports, the waste form, the
+  customer-return form, the new / edit item form.
+

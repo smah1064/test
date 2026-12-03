@@ -4,10 +4,14 @@
 // replaces «الخامات والمخزون» (W-19) and opens «الرئيسية» with the numbers, the to-dos, what runs low and the
 // latest notes; the storekeeper (the «المخزن» role) sees quantities but no money, Finance sees the stock value too;
 // the older materials screen stays one link away for the recipes; the scan sheet finds a line by a name typed; on a
-// phone nothing goes sideways; both languages; no page errors.
+// phone nothing goes sideways; both languages; no page errors. WH_SHOTS=<dir> saves the pictures (ar/en 1366, ar/en 360).
 const test = require('node:test');
 const assert = require('node:assert');
+const path = require('path');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+
+const SHOTS = process.env.WH_SHOTS || '';
+const shot = (page, name) => (SHOTS ? page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }) : null);
 
 let srv;
 let browser;
@@ -74,6 +78,7 @@ test('Management: «المخزن» in the menu instead of «الخامات وا�
   assert.doesNotMatch(await page.textContent('#wh-root'), /[٠-٩] ·|· [٠-٩]/);
   // The latest notes: the first count.
   assert.match(await page.textContent('#wh-root table.wt'), /CNT-0001/);
+  await shot(page, 'home-ar-1366');
   // The older screen, for the recipes.
   await page.click('#wh-root [data-wh-old]');
   await page.waitForSelector('#tab-materials:not([hidden])');
@@ -100,6 +105,7 @@ test('the storekeeper sees quantities but no money; Finance sees the stock value
   {
     const { ctx, page } = await open({ who: 'mona', lang: 'en' });
     await home(page);
+    await shot(page, 'home-en-1366');
     const nums = await page.textContent('#wh-root .wnums');
     assert.match(nums, /Stock value/);
     assert.match(nums, /140/);
@@ -131,6 +137,7 @@ test('on a phone, both languages: nothing goes sideways, the parts row and the c
   for (const lang of ['ar', 'en']) {
     const { ctx, page } = await open({ width: 360, lang });
     await home(page);
+    await shot(page, `home-${lang}-360`);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(wide <= 1, `${lang}: ${wide}px sideways`);
     const over = await page.$$eval('#wh-root .wcard, #wh-root .wnum', (els) => els.filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 || e.getBoundingClientRect().left < -1).length);

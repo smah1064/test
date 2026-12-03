@@ -576,6 +576,49 @@ refinements and the rules the plan left to the build, each with its reason. None
   of pieces on the shelf.)
 - **Test:** `test/wh-routes.test.js` «W-68…».
 
+### W-69. The warehouse on the production card and in the job's send form
+- **Date / who:** 3 Dec 2026, the Warehouse chat, building pictures wh-4 and wh-5 (approved by Management on 3 Dec
+  2026).
+- **Choice:** in «الإنتاج», under each paid piece the warehouse's line and its button, as on «صرف»'s cards: «جاهز
+  للصرف» with the shelf and «اصرف ٢», «مستني الخامة» and «اصرف برضه», a ready piece and «استخدم الجاهزة», «الورشة
+  توفّر الخامة» with nothing to issue. Pressed, the piece is issued at once on its own OUT note in the person's name
+  (the note for several orders stays on «صرف»). The line shows only for people with «المخزن» (`wh`), the button only
+  with «يصرف للإنتاج» (`wh.issue`). In the job's «ابعت للورشة» form, «📦 إيصال تسليم خامات» (with `wh.workshop`)
+  opens «المخزن» → «الورش» with a slip for that piece, the place and the day of the form already picked. Sending the
+  job and handing its blanks over stay two steps: a job sent without a slip works as before (§7 of how-it-works).
+- **Test:** `test/e2e/wh-card.e2e.js`.
+
+### W-70. Photos on a receipt note; the suppliers' numbers for the storekeeper
+- **Date / who:** 3 Dec 2026, the Warehouse chat, building pictures wh-3 and wh-7.
+- **Choice:** the picture's receipt note has «صورة إذن المورد أو الشحنة (اختياري)»: a receipt note takes photos like
+  a workshop's return and a waste note (up to six; with «يستلم بضاعة», `wh.receive`). The picture's «كلّم المورد على
+  الناقص» and «ابعت القايمة واتساب» need the supplier's number: the warehouse's own lists (the home, receipts, the
+  to-buy list) carry each supplier's and workshop's WhatsApp number (else its phone), so the storekeeper's message
+  reaches it. Nothing else of Finance's supplier records (balances, bills, prices) comes with it.
+- **Test:** `test/wh-out.test.js` (the photo, the numbers), `test/e2e/wh-in.e2e.js`, `test/e2e/wh-buy.e2e.js`.
+
+### W-71. The warehouse's decisions count on «الموافقات»'s badge
+- **Date / who:** 3 Dec 2026, the Warehouse chat, building the cards of pictures wh-5 and wh-6.
+- **Choice:** Management decides count differences, workshop gaps and waste on the warehouse's own cards in
+  «الموافقات» (W-53). Each card waiting counts on the tab's badge and on «اليوم» like a held request, and «مفيش
+  حاجة مستنية موافقتك» is not shown under them. The same cards show in «جرد» for the count differences.
+- **Test:** `test/wh-control-routes.test.js` (the badge), `test/e2e/wh-decide.e2e.js`.
+
+### W-72. Where the screens say a little less, or more, than the pictures
+- **Date / who:** 3 Dec 2026, the Warehouse chat, building the screens.
+- **Choice:**
+  - Arabic never puts «·» next to a number (the Arabic zero is a dot too): «،» or words instead, everywhere.
+  - A receipt note's number IN-… is given when it is saved (the server numbers it): before that the note says
+    «مسودة» with the date and time.
+  - The bill match says the difference stays with Finance and Management until it is decided (the picture said it
+    reaches «مستني منك», which only takes held requests: see the open question W-73).
+  - The «to buy» list says what was bought for an order stays reserved for it (the picture said it «goes straight
+    to that order»: receiving doesn't issue it; the order's issue does).
+  - For whoever doesn't have «الموافقات», the blind count says the system's number is never shown to them (the
+    picture's «لحد ما تسجّل» is Management's: W-48).
+  - Words counted by a number take the Arabic forms: «سطر واحد / سطرين / ٧ سطور / ١٢ سطر».
+- **Test:** `test/wh-ui.test.js` (the words' rules), the parts' browser tests.
+
 ## Open questions
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?
@@ -586,3 +629,11 @@ refinements and the rules the plan left to the build, each with its reason. None
   recommendation: packaging issued in bulk posts to the new cost account 5150 «التغليف المستخدم» (`src/ledger.js`;
   `docs/accounting/glossary.md`). If Management chooses 5100, the setting is emptied and 5150 removed; if 6910, the
   setting names 6910.
+
+### W-73. A bill's difference with the receipt: in the books' «مستني منك» too?
+- **Date / who:** raised 3 Dec 2026 by the Warehouse chat while building picture wh-3; to ask Management with the
+  hand-over (it changes the books' screens, so not decided here).
+- **Options:** (1, recommended) no: the difference shows on the bill match (Management and Finance) and on the bill
+  until it is decided, as now; (2) yes: each undecided difference is also a line in the books' «مستني منك».
+- **Meanwhile:** (1).
+

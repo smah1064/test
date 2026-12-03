@@ -4,11 +4,13 @@ Studied by the main chat; the decisions are Management's answers in the intervie
 issue #202 (`[DECISION] Warehouse`). Built by the «Warehouse» chat on the second account (its
 brief: `docs/handoff/warehouse.md`).
 
-**Where it stands** (kept up to date by the Warehouse chat; each stage in `stages.md`): the pictures of the 9 screens
-were drawn on 2 Dec 2026 (`pictures/`) and wait for Management's yes; on his words "Can you start coding and when i
-reply back you do the changes?" (2 Dec 2026, posted on #202) the server rules and routes are built stage by stage
-(stages 1–6), and the screens follow his reply on the pictures. Management's rule (CLAUDE.md, 30 Nov) stays: a
-picture first, the screens' code only after his yes.
+**Where it stands** (kept up to date by the Warehouse chat; each stage in `stages.md`): every stage (1–6) is built,
+server and screens, documented and tested on the Warehouse chat's branch. The pictures of the 9 screens
+(`pictures/`, drawn 2 Dec 2026) were approved by Management on 3 Dec 2026 ("Yes to ur recommendations for now ( i might
+change chanfe decisionn later)", #202); the built screens are in `screens/` and follow them (where they differ, W-72 says
+why). Still open: W-22 (packaging's account, #205; meanwhile 5150) and W-73 (bill differences in the books' «مستني
+منك»; meanwhile no). Next: Management's OK on the screens not in the pictures, then one hand-over to the main chat
+(`[MERGE]`).
 
 ## 1. What exists today (build on it, do not start again)
 

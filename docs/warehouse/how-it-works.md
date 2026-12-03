@@ -55,6 +55,26 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `test/wh-reports-routes.test.js` | Stages 5 and 6 through the real app: labels and a scan for the storekeeper, the stock's value only with the prices tick, the reports with prices taken out. |
 | `test/wh-workshops.test.js` | Stage 3 through the real app: the slip's suggested lines, the Operations cover handing over, not issued again, the return and its photo, done taking nothing more, the gap in «الموافقات» for Management alone, the workshop's statement, a hand-over cancelled, the due-today to-do. |
 
+### The screens' files (ours; section 9)
+| File | What |
+|---|---|
+| `public/js/admin-warehouse.js` | The core: the «المخزن» tab, the row of parts with their numbers, «الرئيسية», the shared `kit` (server, words, numbers, tags, the scan sheet, printing, WhatsApp, the home's data), `register(id, part)`. |
+| `public/js/admin-warehouse-items.js` | «الأصناف»: the list, one item (the four numbers, the size × colour grid, the supply mode and its editor, its moves), the new / edit form (picture wh-2). |
+| `public/js/admin-warehouse-in.js` | «استلام»: the receipt note, the bill match, notes waiting for a bill, the bills still to receive, the latest notes; «مرتجع من عميل» (picture wh-3). |
+| `public/js/admin-warehouse-buy.js` | «قائمة الشراء» (picture wh-7). |
+| `public/js/admin-warehouse-out.js` | «صرف»: the cards, the issue note (several orders), «اتصرف بدون إذن», bulk issue; and the production card's line (`window.AdminWarehouseOut`; picture wh-4). |
+| `public/js/admin-warehouse-ws.js` | «الورش»: ours at each printer & workshop, the hand-over slip, what came back (picture wh-5); `AdminWarehouseWs.handover()` for the job's send form. |
+| `public/js/admin-warehouse-count.js` | «جرد»: the counts (blind), the first count, waste (picture wh-6). |
+| `public/js/admin-warehouse-decide.js` | Management's cards (count difference, workshop gap, waste) in «الموافقات» and «جرد». |
+| `public/js/admin-warehouse-qr.js` | «ملصقات QR»: the label sheet (A4 or a label printer), scanning (picture wh-9). |
+| `public/js/admin-warehouse-rep.js` | «التقارير»: the stock's value, moves, workshops' losses, slow-moving lines, the count sheet. |
+| `public/js/i18n-admin-warehouse*.js` | The words, English and Egyptian Arabic, one file per part (`POD_STRINGS`). |
+| `public/css/admin-warehouse*.css` | The styles, every rule under `.whm`, `#wh-root` or `.wh-` (nothing reaches other screens). |
+| `public/js/admin-staff.js` (its `wh:` part) | The storekeeper's ticks, the Operations cover, who holds the role (picture wh-8), under the role cards. |
+| `public/vendor/qrcode-generator-1.4.4.js` | The QR on labels (MIT, Kazuhiko Arase; `qrcode-generator-LICENSE.txt` beside it). |
+| `test/wh-ui*.test.js` | The screens' pure helpers and words (every key used has both languages, the same placeholders, the wording rules). |
+| `test/e2e/wh-*.e2e.js` | Each part in a real browser against a real server: home, items, ticks, in, buy, out, card, ws, count, decide, qr, rep. `WH_SHOTS=<dir>` saves their pictures. |
+
 ### Changed files (with care, each change marked `wh:`)
 | File | What changed |
 |---|---|
@@ -87,16 +107,16 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 
 | Route | Who | What |
 |---|---|---|
-| `GET /api/admin/warehouse` | `wh` | The home: `me` (the person's warehouse permissions), `todo` (stage 2: bills to receive, notes waiting for a bill, items to issue, items used without a note, items waiting for stock, lines to buy), kinds, modes, units, places, every stock item with its lines (with what is reserved), the low lines, the first count's state (`opening`), products (to link), parties. |
+| `GET /api/admin/warehouse` | `wh` | The home: `me` (the person's warehouse permissions), `todo` (stage 2: bills to receive, notes waiting for a bill, items to issue, items used without a note, items waiting for stock, lines to buy), kinds, modes, units, places, every stock item with its lines (with what is reserved), the low lines, the first count's state (`opening`), products (to link), parties (with a supplier's or workshop's WhatsApp number, else its phone: W-70). |
 | `GET /api/admin/warehouse/items/:id` | `wh` | One item: its row, its product's grid, its moves, lots (a lot's bill: with the prices tick only), counts and notes. |
-| `POST /api/admin/warehouse/items` | `wh.items` | A new stock item (the material's fields + kind, product, design, mode, variants, and optionally its own `code` and `location`, W-68; 400 `whItemCode`, `whItemCodeUsed`). Without `wh.prices` its suppliers' prices are not taken (Finance adds them); without `wh.mode` its mode must be «بنخزّنه». |
+| `POST /api/admin/warehouse/items` | `wh.items` | A new stock item (the material's fields + kind, product, design, mode, variants, and optionally its own `code` and `location`, W-68; 400 `whItemCode`, `whItemCodeUsed`). Without `wh.prices` its suppliers' prices are not taken (Finance adds them); without `wh.mode` its mode must be «بنخزّنه». Changed (`PUT …/items/:id`) without `wh.qty`: the warning levels are kept as they are (never shown, so never sent). |
 | `PUT /api/admin/warehouse/items/:id` | `wh.items` | Changes an item; what isn't sent stays. Without `wh.prices` the prices stay as they are; without `wh.mode` the modes must not change (403 `whNoMode`); relinking to another product while it holds stock per size × colour: 409 `whHasStock`. |
 | `PUT /api/admin/warehouse/items/:id/modes` | `wh.mode` | The supply mode alone: `{ mode?, variants?: [{ id, mode }] }` (each size × colour with its own mode; one left out follows the item's). |
 | `GET /api/admin/warehouse/ticks` | Management | The ticks (on / where they start), the storekeepers, the Operations people for the cover. |
 | `PUT /api/admin/warehouse/ticks` | Management | `{ on: [tick ids] }`. Takes effect on the storekeeper's next request (no new sign-in). The activity line names what was ticked and unticked. |
 | `PUT /api/admin/warehouse/cover/:staffId` | Management | `{ issue: true/false }` for an Operations person (400 `whCoverRole` otherwise; 403 for a protected Management account). |
 | `POST /api/admin/warehouse/opening` | `wh.count` | The first count: `{ lines: [{ materialId, variantId, counted }] }`, every line of each item counted, once per item. A storekeeper with «فرق الجرد محتاج موافقة» ticked: 202, waits for Management (the card lists each item's count and what the system had); anyone else: 200 `{ note }`. The month lock applies. |
-| `GET /api/admin/warehouse/receipts` | `wh` | Stage 2: the last 200 receipt notes (each with what still has no bill), the bills with pieces on the way (`toReceive`: billed, on the way, the notes that took from it; no money), the notes waiting for a bill, the parties. |
+| `GET /api/admin/warehouse/receipts` | `wh` | Stage 2: the last 200 receipt notes (each with what still has no bill), the bills with pieces on the way (`toReceive`: billed, on the way, the notes that took from it; no money), the notes waiting for a bill, the parties (with their numbers, W-70). |
 | `POST /api/admin/warehouse/receipts` | `wh.receive` | Stage 2: a receipt note `{ partyId, billId?, lines: [{ materialId, variantId, qty }], note? }` → 201 `{ note }`. Without `billId` it also needs «يستلم قبل ما الفاتورة تتسجل» (403 `whNoEarly`). Only items already first-counted (400 `whNotOpened`). The month lock applies. |
 | `POST /api/admin/warehouse/receipts/:id/match` | `wh.receive` | Stage 2: the note's pieces with no bill matched to `{ billId }` (the same supplier's): `{ note, matched }`; nothing to match: 409 `whNothingToMatch`. 2120 is cleared on the later of the bill's day and the note's (today when that month is locked). |
 | `POST /api/admin/bills` (Finance's) | `payables` | Stage 2 (wiring): `receiptId` (optional) matches the new bill to that receipt note of the same supplier (400 `whReceiptGone` otherwise); the answer's `bill.matched` says how many pieces. |
@@ -104,7 +124,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `POST /api/admin/warehouse/issue` | `wh.issue` | Stage 2: `{ itemId }`, or `{ itemIds: [..] }` (1 to 50 on one note, W-67), with `to` (`printing`/`packing`) and `takenBy` (a taker's id) when said → 201 `{ note }` (OUT-…; several: `items`). 404 `whItemGone`; 409 `whOrderCancelled`, `whNotPaid`, `whIssued`, `whNothingToIssue`; with several, the same codes ending `Order` name the order; 400 `whIssueMany`, `whTaker`. |
 | `POST /api/admin/warehouse/issue/confirm` | `wh.issue` | Stage 2: `{ itemId }`: an item that took its materials without a note, confirmed with an OUT note after the fact; 404 `whNotUsed`. |
 | `POST /api/admin/warehouse/bulk` | `wh.bulk` | Stage 2: `{ to: 'printing'\|'packing', lines: [{ materialId, variantId, qty }], note? }` → 201 `{ note }` (BLK-…). |
-| `GET /api/admin/warehouse/tobuy` | `wh` | Stage 2: the «to buy» lines (`why`: `perOrder`, `short` or `low`; `need`; the orders; the usual supplier), the same grouped by supplier, and the items' names and lines. |
+| `GET /api/admin/warehouse/tobuy` | `wh` | Stage 2: the «to buy» lines (`why`: `perOrder`, `short` or `low`; `need`; the orders; the usual supplier), the same grouped by supplier (each with the supplier's number, W-70), and the items' names and lines. |
 | `GET /api/admin/queue` (production's) | as before | Stage 2 (wiring): an item waiting for stock carries `waitingStock: [{ materialId, variantId, short }]` («مستني الخامة»). |
 | `GET /api/admin/warehouse/workshops` | `wh` | Stage 3: the hand-overs out (the one due first first; `overdue`, `dueToday`), each with its lines (what came back, what is left) and its returns; the gaps waiting for Management; the last 200 WS and WR notes; what each printer & workshop holds of ours now (`places`). The home's `todo` adds `workshopsDue` and `gapsWaiting`. |
 | `GET /api/admin/warehouse/handover/plan?itemId=&jobId=` | `wh` | Stage 3: the slip's suggested lines for an item (or its work plan's job: its part's pieces, never more than the item still takes): what it still takes from our shelf, each with its name, product code and what the shelf holds; the workshop the job is at and the day agreed. 400 `whJob`. |
@@ -113,7 +133,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `POST /api/admin/warehouse/handovers/:id/back` | `wh.workshop` | Stage 3: `{ lines: [{ materialId, variantId, good, spoiled, missing, unused }], note? }` → 201 `{ note (WR-…), handover }`. 400 `whBackEmpty`, `whBackTooMany` (`{ name, left }`), `whVariant`, `badQty`; 409 `whHandoverCancelled`. |
 | `GET /api/admin/warehouse/gaps` | `approvals` (Management) | Stage 3: the workshops' gaps waiting (each with its hand-over's lines, its value, its photos) and the latest 50 decided: the card in «الموافقات». |
 | `POST /api/admin/warehouse/gaps/:id` | `approvals` (Management) | Stage 3: Management's decision `{ pays: 'house'\|'waste' }` or `{ lines: [{ materialId, variantId, house, waste }] }` (each line's spoiled + missing shared out) → `{ note }`. 404 `whGapGone`; 409 `whGapDecided`; 400 `whGapLines`. |
-| `POST /api/admin/warehouse/notes/:id/photos` | `wh`, and `wh.workshop` for a return (`wh.waste` for a waste note, stage 4) | Stage 3: an image (the request's body, up to 15 MB) → 201 `{ photos }`: kept as a JPEG of at most 1600 px; six at most (429 `whTooManyPhotos`); on another kind of note 400 `whPhotoNote`. |
+| `POST /api/admin/warehouse/notes/:id/photos` | `wh`, and `wh.workshop` for a return (`wh.waste` for a waste note, stage 4; `wh.receive` for a receipt note, W-70) | Stage 3: an image (the request's body, up to 15 MB) → 201 `{ photos }`: kept as a JPEG of at most 1600 px; six at most (429 `whTooManyPhotos`); on another kind of note 400 `whPhotoNote`. |
 | `GET /api/admin/warehouse/notes/:id/photos/:n` | `wh` | Stage 3: the photo. |
 | `GET /api/admin/warehouse/counts` | `wh` | Stage 4: the month's count (`month`, `due`, `noteId`, `status`, `done`), the week's spot check (`week`, `from`, its 5 lines, `noteId` once started), the counts open or waiting, the last 30 done, and every line a count may cover (for a count of chosen lines), each named with its code. |
 | `GET /api/admin/warehouse/counts/:id` | `wh` | Stage 4: one count. |
@@ -342,8 +362,33 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
 | `whReadyOf(o, it)` (new, before `whJobArgs`) | the library design an item's ready design was added from, unchanged (the shop's own `readyDesign`), else null. |
 | the mount | one more dep: `readyOf: whReadyOf`. |
 
+### `src/app.js` (the screens)
+| Where | What |
+|---|---|
+| `approvalCounts(w)` | Management's waiting count adds `whRoutes.waitingDecisions()` (count differences, workshop gaps, waste waiting: W-71), so the badge and «اليوم» show them. |
+
+### `public/admin.html`
+The menu item «المخزن» (`data-tab="warehouse"`, after the printers & workshops), its section `#tab-warehouse` with
+`#wh-root`, and the screens' styles, words and scripts (each line `<!-- wh: -->`; the words before the scripts; the QR
+library before the label part).
+
 ### `public/js/admin.js`
-Nothing yet: the «المخزن» menu item and screens come after Management's yes on the pictures.
+| Where | What |
+|---|---|
+| the main role, the menu | `warehouse` among the roles; «المخزن» under the production tools; «الخامات والمخزون» hidden beside it (W-19, one link away for the recipes). |
+| `showTab`, `refresh`, the language switch, sign-out | the tab shown and hidden, `AdminWarehouse.show({ auto })`, `onLang()`, `reset()`. |
+| the end (init) | `AdminWarehouse.init({ api, ask, toast, can, access, go, sentForApproval })`. |
+| `let whOut`, the queue's refresh | the cards' warehouse lines, read with the queue (`AdminWarehouseOut.data()`) for people with `wh`. |
+| `whEntry` / `whLine` / `whActs`, `row(item)`, `jobPanelHtml` | the warehouse line and its button under each piece and in the job card (picture wh-4, W-69). |
+| `whSlipBtn`, `sendPanel` | «📦 إيصال تسليم خامات» beside «ابعت» (with `wh.workshop`; picture wh-5). |
+| the page's click handler | the card's buttons (issue / use the ready piece, then the list again) and the slip button (`AdminWarehouseWs.handover`). |
+
+### `public/js/admin-approvals.js`
+The warehouse's cards (`AdminWarehouseDecide.draw`) in a box of the tab for Management, counted on the badge, and
+«مفيش حاجة مستنية موافقتك» hidden while they show (W-71); `reset()` on sign-out.
+
+### `public/js/admin-roles.js`, `public/js/admin-staff.js`
+The role and its card (stage 1); the ticks' section under the role cards (picture wh-8).
 
 ## 7. Known points for the main chat
 - Prices put right after the fact (an owed piece settled, a bill matched to a note) change the cost of pieces already
@@ -371,7 +416,39 @@ Nothing yet: the «المخزن» menu item and screens come after Management's 
 - Finance's older count (`POST /api/admin/stock/count`) is not stopped by a warehouse count in progress (W-61): a
   difference waiting for Management on a line Finance counted since is counted again rather than put in.
 - A bulk issue (W-40) takes any stock item, blanks too (a test print); an order's blanks are issued with the order.
+- «سجّل الفاتورة» on a note waiting for its bill opens Finance's suppliers screen: Finance's bill form has no way in
+  with the note picked yet (`POST /api/admin/bills` already takes `receiptId`); Finance enters the bill and matches it.
+- «مرتجع من عميل»: the storekeeper (no `orders.view`) finds an order's pieces through the warehouse's own notes (its
+  issue notes and the pieces used without a note), which is every piece that took stock.
+- `test/e2e/admin-staff-s5.e2e.js` (another chat's) now expects the sixth role card, «المخزن».
 
 ## 8. Tests
 `node --test test/wh-*.test.js` (with the full `npm test`). What each proves is in its first lines and test names;
 `stages.md` lists them per stage.
+
+## 9. The screens
+Management approved the pictures on 3 Dec 2026 ("Yes to ur recommendations for now ( i might change chanfe decisionn later)",
+#202). The screens follow them (`pictures/wh-1` … `wh-9`); where they differ, W-72 says why. Pictures of the built
+screens: `screens/` (Arabic and English at 1366 px, Arabic at 360 px).
+
+- **One tab, its parts.** «المخزن» (`public/js/admin-warehouse.js`) draws the row of parts, each with the number
+  waiting in it (from the home's to-dos), and «الرئيسية». Every other part is its own file that registers itself
+  (`AdminWarehouse.register('<id>', { load, html, after, click, input, change, keydown, submit, busy, reset })`); a
+  part whose file isn't on the page, or that the person may not open (labels need `wh.labels`), is left out.
+- **The kit.** What a part may use of the core: `api`, `send` (a change: the answer, or null after saying why, or
+  that it waits for Management), words (`t`), numbers in the person's digits (`num`, `money`, `lines`), days in
+  Cairo's time, tags and rows in the pictures' style, `scan()` (the shared sheet: a label's QR with the phone's camera,
+  or a name or code typed), `print()`, `whatsapp()`, the home's data (`items`, `itemOf`, `lineName`, `partyName`),
+  `open(part, opts)` and `refresh()`.
+- **Who sees what.** The server already takes quantities out without `wh.qty` and money without `wh.prices`; the
+  screens hide a button the person may not use (`kit.has('wh.receive')` …). A count is blind on its screen for
+  everyone (W-48); its differences are Management's (W-49).
+- **Every screen, both languages, phone and desk.** Words in `public/js/i18n-admin-warehouse*.js` (`[en, ar]`);
+  tables stack into cards at 360 px; nothing goes sideways; buttons are at least 44 px where the pictures say so.
+- **Outside the tab.** The production card's line and the send form's slip button (`public/js/admin.js`, W-69);
+  Management's cards in «الموافقات» (`public/js/admin-approvals.js`, W-71); the ticks in «الفريق والصلاحيات»
+  (`public/js/admin-staff.js`).
+- **Tests.** `test/wh-ui*.test.js` (no page: the helpers and the words), `test/e2e/wh-*.e2e.js` (a real browser
+  against a real server, per part: Management, the storekeeper with only the «المخزن» role, Finance where it
+  matters; both languages; a phone at 360 px; no page or console errors).
+

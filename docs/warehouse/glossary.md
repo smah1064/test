@@ -78,3 +78,15 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | هالك علينا | Our waste | Stage 3: Management's decision: the gap's cost is our waste (5400). |
 | خامات على الورشة | Our pieces charged to them | Stage 3: the line on a workshop's statement for a gap it pays. |
 | ميعاد الرجوع | Due back | Stage 3: the day a hand-over is due back (the day agreed when the job was sent). |
+| الرئيسية | Home | Screens: the warehouse's first part: the numbers, today's to-dos, what runs low, ours at printers & workshops, the latest notes. |
+| سطر المخزن | The warehouse line | Screens: the line under a piece on the production card: «جاهز للصرف», «مستني الخامة», a ready piece, or «الورشة توفّر الخامة». |
+| جاهز للصرف | Ready to issue | Screens: the piece's blank is on the shelf, reserved for it. |
+| اصرف / اصرف برضه | Issue / Issue anyway | Screens: issue the piece now; «برضه» when the shelf is short (zero stock never stops printing). |
+| استلم | Taken by | Screens: on an issue note, who took the pieces (a production person, or the printing room / packing table). |
+| إيصال تسليم خامات | Materials hand-over slip | Screens: the printed or WhatsApp slip of a hand-over (WS), with the workshop's signature line. |
+| مسودة | Draft | Screens: a receipt note not saved yet (kept on the device); its IN number comes when it is saved. |
+| مستني قرارك | Waiting for your decision | Screens: Management's warehouse cards in «الموافقات»: count differences, workshop gaps, waste. |
+| اعتمد الفرق / عدّه تاني / ارفض | Approve / Count again / Reject | Screens: Management's decisions on a count difference. |
+| رف | Shelf (where it sits) | Screens: where a stock item sits («رف A1», W-68), on its label and its count line. |
+| صفر للباقي | Zero for the rest | Screens: the first count: every size × colour not typed is counted as none. |
+
