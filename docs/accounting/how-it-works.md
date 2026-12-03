@@ -242,7 +242,14 @@ amount typed), refunds, the cancel, the shipment. Two running amounts are kept p
 | Waste, count shortage | Dr 5400 / Cr its kind's stock account |
 | Count surplus (a `count` lot) | Dr its kind's stock account / Cr 5400 |
 
-**The stock group (D-73).** A stock item's kind is `warehouse.kindOf` (read once per build; an old `ready` is a blank);
+**A returned made item (D-73, 3 Dec evening).** Kept by Management: a lot `source: 'readyReturn'` (a stock item of
+kind `ready`, `itemId`, `orderNo`, optional `costLines`) posts `rr-<lotId>`: Dr 1345 its full cost / Cr what that cost
+was booked to (`ledger.itemCostLines(db, itemId)`: its stock uses' cost accounts and its houses' charges, 5200; a gap
+to 5100). Example: blank 95 + DTG 70 → Dr 1345 165 / Cr 5100 95 / Cr 5200 70. «هالك» instead: a return note's line
+`{ to: 'waste', made: true }` posts `rw-<noteId>-<i>`: Dr 5400 / Cr the same. Used again, the piece is a stock use
+(Dr 1320 then 5100; a gift 5500).
+
+**The stock group (D-73).** A stock item's kind is `warehouse.kindOf` (read once per build);
 its accounts come from `src/material-kinds.js` (`stockAccount`, `usedAccount`): never copy the numbers. Rules in other
 files use `ledger.stockAccountOf(db, materialId)` / `ledger.usedAccountOf(db, materialId)`; a line one of them still
 posts to 1300 for a stock item lands on that item's kind's account. 1300 is a group (`ledger.GROUPS`): `totals` gives

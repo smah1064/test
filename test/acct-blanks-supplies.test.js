@@ -76,14 +76,76 @@ test('a use posts its kind\'s cost: a blank Dr 5100 / Cr 1310, a production supp
   assert.deepStrictEqual(linesOf(b, 'sm-u-tee'), ['5100:180/0', '1310:0/180']);
   assert.deepStrictEqual(linesOf(b, 'sm-u-film'), ['5110:40/0', '1330:0/40']);
   assert.deepStrictEqual(linesOf(b, 'sm-u-box'), ['5150:12/0', '1340:0/12']);
-  // Old data of kind 'ready' (no ready-made pieces any more, owner 3 Dec 2026): booked as blanks.
+  // A ready-made piece (only a returned made item, owner 3 Dec evening): stock 1345, used 5100.
   const old = billedShop();
   old.materials.push({ id: 'cup', name: 'Ready cup', unit: 'piece', kind: 'ready' });
   stock.addLot(old, { materialId: 'cup', qty: 1, unitCost: 60, date: '2026-12-02', source: 'count', at: at('2026-12-02', 9), id: 'l-cup' });
   stock.consume(old, { materialId: 'cup', qty: 1, kind: 'use', date: '2026-12-03', at: at('2026-12-03'), id: 'u-cup' });
   const ob = ledger.build(old);
-  assert.deepStrictEqual(linesOf(ob, 'sm-u-cup'), ['5100:60/0', '1310:0/60']);
-  assert.ok(!ledger.chart(old).some((a) => a.code === '1345'), 'no ready-made pieces\' account');
+  assert.deepStrictEqual(linesOf(ob, 'sm-u-cup'), ['5100:60/0', '1345:0/60']);
+  assert.strictEqual(ledger.chart(old).find((a) => a.code === '1345').name.ar, 'منتجات جاهزة (مرتجعة)');
+});
+
+/** A T-shirt order shipped on the 6th: its blank 95 from stock, printed at a DTG printer for 70. */
+function returnShop() {
+  const db = shop();
+  db.materials.push({ id: 'tee-ready', name: 'Printed tee (returned)', unit: 'piece', kind: 'ready' });
+  stock.addLot(db, { materialId: 'tee', qty: 3, unitCost: 95, date: '2026-12-02', source: 'count', at: at('2026-12-02', 9), id: 'l-tee' });
+  const order = (id, no, itemId, extra = {}) => ({ id, number: no, createdAt: at('2026-12-03'), customer: { name: 'Mona' }, subtotal: 300, discount: 0, shipping: 0, total: 300,
+    payment: { method: 'wallet', status: 'paid', amount: 300, paidAt: at('2026-12-03'), received: [{ id: `r-${id}`, amount: 300, at: at('2026-12-03') }] },
+    items: [{ id: itemId, productId: 'tee', price: 300, status: 'shipped', ...(extra.item || {}) }], ...(extra.order || {}) });
+  db.orders = [order('o1', 'POD-1', 'i1', { order: { shipment: { shippedAt: at('2026-12-06') } } })];
+  stock.consume(db, { materialId: 'tee', qty: 1, kind: 'use', date: '2026-12-04', at: at('2026-12-04'), id: 'u1', itemId: 'i1', orderNo: 'POD-1' });
+  db.jobCharges = [{ id: 'j1', partyId: 'h-h1', itemId: 'i1', amount: 70, priced: true, date: '2026-12-04' }];
+  return { db, order };
+}
+
+test('a made item a customer returns and Management keeps: into 1345 at its full cost, mirroring its postings (blank 95 + DTG 70 = 165)', () => {
+  const { db } = returnShop();
+  assert.deepStrictEqual(ledger.itemCostLines(db, 'i1'), { total: 165, lines: [{ account: '5100', amount: 95 }, { account: '5200', amount: 70 }] });
+  // Kept: a ready-made piece at 165 (the warehouse writes the lot).
+  stock.addLot(db, { materialId: 'tee-ready', qty: 1, unitCost: 165, date: '2026-12-10', source: 'readyReturn', at: at('2026-12-10'), id: 'l-back' });
+  Object.assign(db.stockLots.find((l) => l.id === 'l-back'), { itemId: 'i1', orderNo: 'POD-1' });
+  const b = ledger.build(db);
+  // By hand: Dr 1345 165 / Cr 5100 95 (its blank) / Cr 5200 70 (the printer's charge).
+  assert.deepStrictEqual(linesOf(b, 'rr-l-back'), ['1345:165/0', '5100:0/95', '5200:0/70']);
+  assert.deepStrictEqual(['1345', '5100', '5200'].map((c) => bal(b, c)), [165, 0, 0], 'its cost is stock again, no longer spent');
+  assert.ok(ledger.trialBalance(b).balanced);
+  // Given lines win (what the warehouse saved), a rounding gap to 5100.
+  db.stockLots.find((l) => l.id === 'l-back').costLines = [{ account: '5100', amount: 95 }, { account: '5200', amount: 69.99 }];
+  assert.deepStrictEqual(linesOf(ledger.build(db), 'rr-l-back'), ['1345:165/0', '5100:0/95', '5200:0/69.99', '5100:0/0.01']);
+});
+
+test('a kept ready-made piece used for a matching new order: Cr 1345 / Dr 1320, then 5100 when it ships; given as a gift: Dr 5500', () => {
+  const { db, order } = returnShop();
+  stock.addLot(db, { materialId: 'tee-ready', qty: 2, unitCost: 165, date: '2026-12-10', source: 'readyReturn', at: at('2026-12-10'), id: 'l-back' });
+  Object.assign(db.stockLots.find((l) => l.id === 'l-back'), { itemId: 'i1', orderNo: 'POD-1', costLines: [{ account: '5100', amount: 190 }, { account: '5200', amount: 140 }] });
+  db.orders.push(order('o2', 'POD-2', 'i2', { order: { shipment: { shippedAt: at('2026-12-14') } } }));
+  stock.consume(db, { materialId: 'tee-ready', qty: 1, kind: 'use', date: '2026-12-12', at: at('2026-12-12'), id: 'u2', itemId: 'i2', orderNo: 'POD-2' });
+  stock.consume(db, { materialId: 'tee-ready', qty: 1, kind: 'use', date: '2026-12-12', at: at('2026-12-12', 11), id: 'u3', itemId: 'x9', note: 'gift' });
+  const b = ledger.build(db);
+  assert.deepStrictEqual(linesOf(b, 'sm-u2'), ['1320:165/0', '1345:0/165']);
+  assert.deepStrictEqual(linesOf(b, 'sm-u2-done'), ['5100:165/0', '1320:0/165']);
+  assert.deepStrictEqual(linesOf(b, 'sm-u3'), ['5500:165/0', '1345:0/165']);
+  assert.strictEqual(bal(b, '1345'), 0);
+  assert.ok(ledger.trialBalance(b).balanced);
+  // The profit report: the kept piece's cost comes back on its day, and the new order counts it as its piece.
+  const r = accounting.report({ orders: db.orders, costs: {}, expenses: [], settings: {}, from: '2026-12-01', to: '2026-12-31', jobCharges: db.jobCharges, stockMoves: db.stockMoves, stockLots: db.stockLots, materials: db.materials, recipes: {} });
+  assert.strictEqual(r.totals.readyBack, 330, '2 × 165');
+  assert.strictEqual(r.orders.find((o) => o.number === 'POD-2').items[0].costParts.blank, 165);
+});
+
+test('Management decides «هالك» for a returned made item: its cost moves to 5400 (no 1345)', () => {
+  const { db } = returnShop();
+  db.stockNotes = [{ id: 'n1', type: 'return', no: 'RT-0001', itemId: 'i1', orderNo: 'POD-1', date: '2026-12-10', at: at('2026-12-10'), status: 'done', lines: [{ to: 'waste', made: true, qty: 1 }] }];
+  const b = ledger.build(db);
+  // By hand: Dr 5400 165 / Cr 5100 95 / Cr 5200 70.
+  assert.deepStrictEqual(linesOf(b, 'rw-n1-0'), ['5400:165/0', '5100:0/95', '5200:0/70']);
+  assert.strictEqual(bal(b, '1345'), 0);
+  assert.ok(ledger.trialBalance(b).balanced);
+  // An older return note's waste line (not a made item) makes nothing, as before.
+  db.stockNotes[0].lines[0].made = false;
+  assert.ok(!ledger.build(db).entries.some((e) => e.id.startsWith('rw-')));
 });
 
 test('production supplies handed to a printer or workshop: spent that day, Dr 5110 / Cr 1330, named after the house (owner\'s answer 1, #202)', () => {
@@ -115,7 +177,7 @@ test('1300 «المخزون» is the group: its balance = 1310 + 1330 + 1340; th
   assert.deepStrictEqual(g.lines.map((l) => l.account), ['1310', '1330', '1340', '1310']);
   // The chart: the group first, its kinds under it, then 1320.
   const codes = ledger.chart(db).map((a) => a.code).filter((c) => c.startsWith('13'));
-  assert.deepStrictEqual(codes, ['1300', '1310', '1330', '1340', '1320', '1350']);
+  assert.deepStrictEqual(codes, ['1300', '1310', '1330', '1340', '1345', '1320', '1350']);
   assert.ok(ledger.chart(db).find((a) => a.code === '1300').group);
 });
 

@@ -114,10 +114,11 @@ differ.
 | 1101… | الخزنة / Cash box, البنك / Bank, فودافون كاش, إنستاباي + each custom place | Asset | One sub-account per cash place (`finance.places`); codes 1101, 1102… in place order |
 | 1150… | صندوق <name> / <name>'s box | Asset | One per sub-box |
 | 1200 | شيكات تحت التحصيل / Cheques to collect | Asset | Received cheques not cleared |
-| 1300 | المخزون / Stock (D-73) | Asset (group) | The group of 1310, 1330, 1340: its balance is theirs added up = stock lots left × cost (FIFO, `src/stock.js`). Not picked for a new entry; an old line typed to it by hand stays on it, inside the group |
+| 1300 | المخزون / Stock (D-73) | Asset (group) | The group of 1310, 1330, 1340, 1345: its balance is theirs added up = stock lots left × cost (FIFO, `src/stock.js`). Not picked for a new entry; an old line typed to it by hand stays on it, inside the group |
 | 1310 | مخزون خامات سادة / Blanks in stock (D-73) | Asset, in 1300 | Stock items of kind `blank` (`src/material-kinds.js`) |
 | 1330 | مخزون مستلزمات إنتاج / Production supplies in stock (D-73) | Asset, in 1300 | Stock items of kind `supply` |
 | 1340 | مخزون تغليف / Packaging in stock (D-73) | Asset, in 1300 | Stock items of kind `packaging` |
+| 1345 | منتجات جاهزة (مرتجعة) / Ready-made (returned) (D-73) | Asset, in 1300 | A made item a customer returned and Management kept (a `readyReturn` lot), at its full cost: Dr 1345 / Cr what its cost was booked to (5100, 5200…) |
 | 1350 | لينا عند الغير / Owed to us | Asset | Opening balances, other receivables |
 | 1400 | سلف العاملين / Staff advances | Asset | Sub-ledger per employee |
 | 1410 | مبالغ على العاملين / Owed by staff | Asset | Rejected box expenses until taken from salary |

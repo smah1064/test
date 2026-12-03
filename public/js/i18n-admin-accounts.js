@@ -36,6 +36,9 @@ Object.assign(window.POD_STRINGS, {
   // «مستلزمات إنتاج اتصرفت» (D-73, the owner's picture point 5, #202): production supplies used in the period, on their own line.
   'acc.suppliesUsed': ['Production supplies used', 'مستلزمات إنتاج اتصرفت'],
   'acc.suppliesUsedSub': ['thread, paper rolls, film, ink… handed to printers & workshops or used, at what they cost', 'خيط، رول ورق، فيلم، حبر… اتسلّمت للمطابع والورش أو اتصرفت، بتكلفتها'],
+  // (D-73, 3 Dec evening: a made item a customer returned and Management kept: its full cost back into stock, 1345.)
+  'acc.readyBack': ['Returned made items kept in stock', 'منتجات مرتجعة دخلت المخزن'],
+  'acc.readyBackSub': ['their full cost (blank + the printer’s or workshop’s price) comes back off the costs', 'تكلفتها كاملة (الخامة السادة + سعر المطبعة/الورشة) رجعت من التكاليف'],
   'acc.partsSupply': [' + production supplies {v}', ' + مستلزمات إنتاج {v}'],
   'acc.partsPack': [' + packaging {v}', ' + تغليف {v}'],
   'acc.cat.blanks': ['Blanks', 'خامات سادة'],

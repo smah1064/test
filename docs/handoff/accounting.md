@@ -165,7 +165,8 @@ the code it describes: a stage is not finished until its documentation is.
   everyone who makes the work, «الموردين» / "suppliers" only for sellers of blanks and production supplies.
 - **Blanks ≠ production supplies (owner's rule, 3 Dec 2026, #202; D-73):** «خامات سادة» / "blanks" and «مستلزمات
   إنتاج» / "production supplies" are two things everywhere, never one word «خامات» for both; packaging is its own
-  kind. In the books each kind has its stock and cost account from `src/material-kinds.js` (1310 / 5100, 1330 /
+  kind; a ready-made piece is only a returned made item Management kept (1345 at its full cost, D-73). In the books
+  each kind has its stock and cost account from `src/material-kinds.js` (1310 / 5100, 1330 /
   5110, 1340 / 5150; 1300 «المخزون» is their group): post with `ledger.stockAccountOf` / `usedAccountOf`, never a
   number. Supplies handed to a printer or workshop are spent that day (5110). An old line typed to 1300 stays there;
   the old expense type `materials` reads as `blanks`.

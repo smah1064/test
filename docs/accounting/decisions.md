@@ -681,17 +681,24 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Date / who:** 3 Dec 2026, Management (the owner's rule on #202: "I need to differentiate between 2 things in
   general: مستلزمات انتاج such as threads, paper rolls, etc, and خامات ساده / blank material such as blank t shirt,
   blank mug, etc. That's in general, every where, a rule."), the approved picture `docs/blanks-supplies/board.html`
-  (points 5 and 6) and his "Yes for all 3"; the same day, "no ready-made pieces": three stock kinds. Built by a
-  helper of the main chat.
+  (points 5 and 6) and his "Yes for all 3"; his correction the same evening: ready-made pieces exist only as made
+  items a customer returned and Management kept. Built by a helper of the main chat.
 - **Question:** 1300 «المخزون (القطع السادة والخامات)», 5100 «القطع السادة والخامات المستخدمة» and the expense type
   «خامات» each held both kinds, and a piece's cost put any stock taken for it in «الخامة».
 - **Choice:**
   - **Accounts per kind** from `src/material-kinds.js` (never copied): stock 1310 «مخزون خامات سادة», 1330 «مخزون
-    مستلزمات إنتاج», 1340 «مخزون تغليف»; cost 5100 «خامات سادة مستخدمة», 5110 «مستلزمات إنتاج مستخدمة», 5150
-    «التغليف المستخدم» (as it was). A stock item's kind is the warehouse's (`warehouse.kindOf`); an old `ready` item
-    is a blank. Every rule that posted 1300 or 5100 posts the item's kind's account: bills, counts, uses, waste,
+    مستلزمات إنتاج», 1340 «مخزون تغليف», 1345 «منتجات جاهزة (مرتجعة)»; cost 5100 «خامات سادة مستخدمة», 5110 «مستلزمات إنتاج مستخدمة», 5150
+    «التغليف المستخدم» (as it was). A stock item's kind is the warehouse's (`warehouse.kindOf`); a ready-made piece
+    used is booked with the blanks (5100). Every rule that posted 1300 or 5100 posts the item's kind's account: bills, counts, uses, waste,
     returns to a supplier, a customer's return, the worked-out opening. Production supplies handed to a printer or
     workshop are spent that day: Dr 5110 / Cr 1330, named after the house (his answer 1).
+  - **A made item returned by a customer** (his correction, 3 Dec evening): kept by Management, it comes into stock
+    at its FULL cost (a lot `source: 'readyReturn'`): Dr 1345 / Cr the accounts that cost was in, mirroring its own
+    postings (`ledger.itemCostLines`: its blank 5100, the printer's or workshop's charge 5200…), or the lot's own
+    `costLines`; by hand, blank 95 + DTG 70 → 1345 at 165. Used later for a matching new order it leaves 1345 like
+    any stock item (Dr 1320, then 5100 when that order ships); given as a gift, Dr 5500. Management's «هالك»
+    instead (a return note's line `{ to: 'waste', made: true }`): Dr 5400 / Cr the same accounts, no 1345. The
+    profit report gives the kept piece's cost back on its day («منتجات مرتجعة دخلت المخزن», `totals.readyBack`).
   - **1300 «المخزون» is their group.** Its balance is theirs added up (what the warehouse's report checks). Reports
     show it as the books screens show any account: the balance sheet has one 1300 row with its kinds under it, a step
     in; its ledger opens every member's lines; the trial balance and the general ledger list the accounts lines are

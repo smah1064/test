@@ -93,10 +93,11 @@ chart. The screens put the plain word first and the technical one after it when 
 | 1101… | الخزنة، البنك، فودافون كاش، إنستاباي، وأي مكان تاني | Cash box, Bank, Vodafone Cash, InstaPay, and any other place | Asset, one per cash place, in order |
 | 1150… | صندوق <الاسم> | <name>'s box | Asset, one per sub-box (stage 2) |
 | 1200 | شيكات تحت التحصيل | Cheques to collect | Asset |
-| 1300 | المخزون | Stock | Asset, the GROUP of 1310, 1330 and 1340: its balance is theirs added up (plus any old line typed to 1300 by hand before the split, kept there). Not picked for a new entry (D-73). |
+| 1300 | المخزون | Stock | Asset, the GROUP of 1310, 1330, 1340 and 1345: its balance is theirs added up (plus any old line typed to 1300 by hand before the split, kept there). Not picked for a new entry (D-73). |
 | 1310 | مخزون خامات سادة | Blanks in stock | Asset, in 1300 |
 | 1330 | مخزون مستلزمات إنتاج | Production supplies in stock | Asset, in 1300 |
 | 1340 | مخزون تغليف | Packaging in stock | Asset, in 1300 |
+| 1345 | منتجات جاهزة (مرتجعة) | Ready-made (returned) | Asset, in 1300: a made item a customer returned and Management kept, at its full cost (blank + the printer's or workshop's charge); used later 5100, as a gift 5500 (D-73) |
 | 1320 | شغل تحت التنفيذ | Work in progress | Asset (a job's printing and materials until its order ships; #184, D-57) |
 | 1350 | لينا عند الغير | Owed to us | Asset |
 | 1400 | سلف العاملين | Staff advances | Asset, per employee |

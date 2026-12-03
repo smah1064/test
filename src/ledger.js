@@ -51,13 +51,13 @@ const DEBIT_KINDS = new Set(['asset', 'cost', 'expense']);
 const FIXED = [
   { code: '1200', kind: 'asset', name: L('Cheques to collect', 'شيكات تحت التحصيل') },
   // (Blanks vs production supplies, Management 3 Dec 2026, #202 and D-73: 1300 «المخزون» is the GROUP of the four stock
-  // kinds' accounts (src/material-kinds.js STOCK_ACCOUNT: 1310 blanks, 1330 production supplies, 1340 packaging);
+  // kinds' accounts (src/material-kinds.js STOCK_ACCOUNT: 1310 blanks, 1330 production supplies, 1340 packaging, 1345 returned ready-made pieces);
   // its balance is theirs added up, plus any old line typed to 1300 by hand before the split (kept where it was typed).
   // Nothing new posts to it, and it can't be picked for a new entry.)
   { code: '1300', kind: 'asset', group: true, name: L('Stock', 'المخزون') },
-  // (Owner, 3 Dec 2026, #202: no ready-made pieces: three kinds. Old data of kind 'ready' is booked as blanks, the
-  // table's fallback, so there is no 1345.)
-  ...mk.KINDS.filter((k) => k !== 'ready').map((k) => ({ code: mk.STOCK_ACCOUNT[k], kind: 'asset', parent: '1300', stockKind: k, name: L(`${mk.WORDS[k].enPlural} in stock`, `مخزون ${mk.WORDS[k].arPlural}`) })),
+  // (Owner's correction, 3 Dec 2026 evening: ready-made pieces exist only as RETURNED made items Management keeps,
+  // 1345 «منتجات جاهزة (مرتجعة)», at their full cost; see postReturnedMade.)
+  ...mk.KINDS.map((k) => ({ code: mk.STOCK_ACCOUNT[k], kind: 'asset', parent: '1300', stockKind: k, name: k === 'ready' ? L('Ready-made (returned)', 'منتجات جاهزة (مرتجعة)') : L(`${mk.WORDS[k].enPlural} in stock`, `مخزون ${mk.WORDS[k].arPlural}`) })),
   // (#184, Management 2 Dec 2026: a job's cost waits here until its order ships, then goes to the cost of sales.)
   { code: '1320', kind: 'asset', name: L('Work in progress', 'شغل تحت التنفيذ') },
   { code: '1350', kind: 'asset', name: L('Owed to us', 'لينا عند الغير'), sub: 'name' },
@@ -104,11 +104,11 @@ const FIXED = [
   { code: '6995', kind: 'expense', name: L('Cash differences', 'فروق الخزنة') },
 ];
 const FIXED_CODES = new Set(FIXED.map((a) => a.code));
-/** Group accounts and their members (D-73): { '1300': ['1310', '1330', '1340'] }. */
+/** Group accounts and their members (D-73): { '1300': ['1310', '1330', '1340', '1345'] }. */
 const GROUPS = Object.fromEntries(FIXED.filter((a) => a.group).map((g) => [g.code, FIXED.filter((a) => a.parent === g.code).map((a) => a.code)]));
 const PARENT = new Map(FIXED.filter((a) => a.parent).map((a) => [a.code, a.parent]));
 const isGroup = (code) => Object.prototype.hasOwnProperty.call(GROUPS, code);
-/** The order accounts are listed in: a group's members right under it (1300, 1310, 1330, 1340, then 1320). */
+/** The order accounts are listed in: a group's members right under it (1300, 1310, 1330, 1340, 1345, then 1320). */
 const sortKey = (code) => (PARENT.has(code) ? `${PARENT.get(code)}.${code}` : String(code));
 const byCode = (a, b) => sortKey(a.code).localeCompare(sortKey(b.code));
 /**
@@ -123,10 +123,9 @@ const NO_KIND_ACCOUNT = mk.USED_ACCOUNT.supply;
 /** A stock item's kind, as the warehouse reads it (src/warehouse.js kindOf: saved, else worked out). */
 const kindOfMaterial = (db, materialId) => {
   const m = (db.materials || []).find((x) => x.id === materialId);
-  const k = require('./warehouse').kindOf(db, m || { id: materialId });
-  return k === 'ready' ? 'blank' : k; // (owner, 3 Dec 2026, #202: no ready-made pieces; old ones are blanks)
+  return require('./warehouse').kindOf(db, m || { id: materialId });
 };
-/** The stock account of a stock item's kind (1310 / 1330 / 1340), for the rules in other files. */
+/** The stock account of a stock item's kind (1310 / 1330 / 1340 / 1345), for the rules in other files. */
 const stockAccountOf = (db, materialId) => mk.stockAccount(kindOfMaterial(db, materialId));
 /** The cost account when a stock item is used (5100 / 5110 / 5150), for the rules in other files. */
 const usedAccountOf = (db, materialId) => mk.usedAccount(kindOfMaterial(db, materialId));
@@ -408,7 +407,7 @@ const walletByOrderList = (db, o) => {
 /** Suppliers, printers & workshops, stock (§4 table 2). */
 function postPayables(db, out, ctx) {
   // §4 purchase bill: Dr the stock item's kind's stock account (D-73: 1310 blanks, 1330 production supplies, 1340
-  // packaging) for a line with a stock item, or the line's account / Cr the party (2100 a supplier,
+  // packaging, 1345 a returned ready-made piece) for a line with a stock item, or the line's account / Cr the party (2100 a supplier,
   // 2150 a printer or workshop). A line with neither: 5110, flagged «من غير نوع» (D-73, NO_KIND_ACCOUNT). A voided bill
   // makes nothing (its lots left stock: stock.voidLots).
   for (const b of db.bills || []) {
@@ -479,8 +478,8 @@ function postPayables(db, out, ctx) {
     out.push(entry(`hinv-${v.id}`, v.date, v.createdAt, { type: 'houseInvoice', id: v.id, partyId: v.partyId, no: v.no }, L(`Extra charge on invoice ${v.no} from ${ctx.partyName(v.partyId)}: ${v.extra.reason}`, `مصاريف زيادة على فاتورة ${v.no} من ${ctx.partyName(v.partyId)}: ${v.extra.reason}`), [dr('5200', v.extra.amount), cr('2150', v.extra.amount, { party: v.partyId })]));
   }
   // §4 stock out at its FIFO cost as it is now (owed pieces re-priced by stock.settleOwed): use Dr its kind's cost
-  // account (D-73: 5100 a blank (an old ready-made piece too), 5110 a production supply, 5150 packaging; 5500 a gift extra),
-  // waste or a count shortage Dr 5400; Cr its kind's stock account (1310 / 1330 / 1340). Production supplies
+  // account (D-73: 5100 a blank or a returned ready-made piece, 5110 a production supply, 5150 packaging; 5500 a gift extra),
+  // waste or a count shortage Dr 5400; Cr its kind's stock account (1310 / 1330 / 1340 / 1345). Production supplies
   // handed to a printer or workshop (a 'use' with `houseId`, owner's answer 1 on #202): Dr 5110 / Cr 1330 that day,
   // named after the house. A move taken back (undone) makes nothing.
   for (const m of db.stockMoves || []) {
@@ -518,6 +517,62 @@ function postPayables(db, out, ctx) {
     const v = round2(l.qty * l.unitCost);
     const memo = l.opening ? L(`First count, surplus: ${ctx.materialName(l.materialId)}`, `زيادة أول جرد: ${ctx.materialName(l.materialId)}`) : L(`Count surplus: ${ctx.materialName(l.materialId)}`, `زيادة جرد: ${ctx.materialName(l.materialId)}`); // wh:
     out.push(entry(`sl-${l.id}`, l.date, l.createdAt, { type: 'stockLot', id: l.id, materialId: l.materialId }, memo, [dr(ctx.stockAcc(l.materialId), v), cr(l.opening ? '3300' : '5400', v)])); // wh: W-78
+  }
+  postReturnedMade(db, out, ctx);
+}
+
+/**
+ * D-73 (owner's correction, 3 Dec 2026 evening): what a made order item cost in the books, by the account it was booked
+ * to, mirroring its own postings: the stock taken for it (its kind's cost account, or the move's own account, 5500 for
+ * a gift extra) and its printers' or workshops' charges (5200; 5500 for a gift copy). { total, lines: [{ account,
+ * amount }] }. Example: a T-shirt's blank 95 (5100) and its DTG print 70 (5200) → { total: 165, lines: [5100 95,
+ * 5200 70] }.
+ */
+function itemCostLines(db, itemId) {
+  let gift = false;
+  for (const o of db.orders || []) for (const it of o.items || []) if (it.id === itemId) gift = Boolean(it.gift);
+  const by = new Map();
+  const add = (acc, v) => { if (v > 0) by.set(acc, round2((by.get(acc) || 0) + v)); };
+  for (const m of db.stockMoves || []) {
+    if (m.itemId !== itemId || m.kind !== 'use' || m.undone || !(Number(m.cost) > 0)) continue;
+    add(m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : usedAccountOf(db, m.materialId), round2(m.cost));
+  }
+  for (const j of db.jobCharges || []) if (j.itemId === itemId && !j.void && Number(j.amount) > 0) add(gift ? '5500' : '5200', round2(j.amount));
+  const lines = [...by.entries()].map(([account, amount]) => ({ account, amount }));
+  return { total: round2(lines.reduce((n, l) => n + l.amount, 0)), lines };
+}
+const cleanCostLines = (v) => (Array.isArray(v) ? v.filter((x) => x && /^\d{4}$/.test(String(x.account)) && Number(x.amount) > 0).map((x) => ({ account: String(x.account), amount: round2(x.amount) })) : null);
+
+/**
+ * D-73 (owner's correction, 3 Dec 2026 evening): a made item a customer sent back. Ready-made pieces exist only this way.
+ *  - Kept by Management: it comes into stock as a ready-made piece (a lot `source: 'readyReturn'` of a stock item of kind
+ *    'ready', with `itemId`, `orderNo` and optionally `costLines`) at its FULL cost: Dr 1345 «منتجات جاهزة (مرتجعة)» /
+ *    Cr the accounts that cost was in (`costLines`, else itemCostLines: 5100 its blank, 5200 the house's charge…), on
+ *    the lot's day. A rounding gap between the lot's value and those lines goes to 5100. Used later for a matching new
+ *    order it leaves 1345 like any stock item (Dr 1320, then 5100 when that order ships); given as a gift, Dr 5500.
+ *  - Management's decision «هالك» instead: a return note's line `{ to: 'waste', made: true, itemId?, costLines? }`
+ *    moves its cost to 5400: Dr 5400 / Cr the same accounts, on the note's day. No 1345.
+ */
+function postReturnedMade(db, out, ctx) {
+  for (const l of db.stockLots || []) {
+    if (l.source !== 'readyReturn' || l.void || l.voided) continue;
+    const v = round2((Number(l.qty) || 0) * (Number(l.unitCost) || 0));
+    if (!(v > 0)) continue;
+    const parts = cleanCostLines(l.costLines) || itemCostLines(db, l.itemId).lines;
+    const lines = [dr(ctx.stockAcc(l.materialId), v), ...parts.map((p) => cr(p.account, p.amount))];
+    const gap = round2(v - parts.reduce((n, p) => n + p.amount, 0));
+    if (Math.abs(gap) >= EPS) lines.push(gap > 0 ? cr(mk.USED_ACCOUNT.blank, gap) : dr(mk.USED_ACCOUNT.blank, -gap));
+    out.push(entry(`rr-${l.id}`, l.date, l.createdAt || l.at, { type: 'stockLot', id: l.id, materialId: l.materialId, itemId: l.itemId || null, orderNo: l.orderNo || '' }, L(`Returned made item kept ${l.orderNo || ''}: ${ctx.materialName(l.materialId)}`, `منتج مرتجع دخل المخزن ${l.orderNo || ''}: ${ctx.materialName(l.materialId)}`), lines));
+  }
+  for (const n of db.stockNotes || []) {
+    if (n.type !== 'return' || n.status === 'cancelled' || n.void) continue;
+    (n.lines || []).forEach((x, i) => {
+      if (!x || x.to !== 'waste' || !x.made) return;
+      const parts = cleanCostLines(x.costLines) || itemCostLines(db, x.itemId || n.itemId).lines;
+      const v = round2(parts.reduce((s, p) => s + p.amount, 0));
+      if (!(v > 0)) return;
+      out.push(entry(`rw-${n.id}-${i}`, n.date, n.at || n.createdAt, { type: 'stockNote', id: n.id, no: n.no || '', orderNo: n.orderNo || '', itemId: x.itemId || n.itemId || null }, L(`Returned made item to waste ${n.orderNo || ''}`, `منتج مرتجع اتحسب هالك ${n.orderNo || ''}`), [dr('5400', v), ...parts.map((p) => cr(p.account, p.amount))]));
+    });
   }
 }
 
@@ -1036,7 +1091,7 @@ const COLLECTIONS = ['books', 'expenseCategories', 'monthlyDue', 'manualReceipts
 
 module.exports = {
   COLLECTIONS, PARTNERS, partnerOf, KINDS, FIXED, DEFAULT_CATEGORIES, AUTO_OPENING, PAYROLL_ACCOUNTS, VOIDABLE,
-  GROUPS, isGroup, NO_KIND_ACCOUNT, OLD_CATEGORY, stockAccountOf, usedAccountOf, kindOfMaterial, // (D-73)
+  GROUPS, isGroup, NO_KIND_ACCOUNT, OLD_CATEGORY, stockAccountOf, usedAccountOf, kindOfMaterial, itemCostLines, // (D-73)
   round2, categoriesOf, categoryOf, cleanCategories, nextCategoryCode, chart, placeCode, boxCode, partyCode, expenseAccount,
   entry, dr, cr, move, build, addRule, openingLines, openingCheck, autoOpeningFor, cleanOpening, cleanManual, locked,
   totals, trialBalance, incomeStatement, balanceSheet, accountLedger, redactBooks, periodRange, moneyNow, voidRecord, signed, kindOf,

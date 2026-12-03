@@ -395,7 +395,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
   const rows = [];
   const cancelledRows = []; // (listed apart in the file: QA #52)
   const byProduct = new Map();
-  const t = { suppliesUsed: 0, noHouseCharge: 0, orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, creditUsed: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0, cancelledCosts: 0, gifts: 0, giftCount: 0 };
+  const t = { suppliesUsed: 0, readyBack: 0, noHouseCharge: 0, orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, creditUsed: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0, cancelledCosts: 0, gifts: 0, giftCount: 0 };
   // Gifts from Management (owner's plan, 29 Nov): what each cost, counted once in its order's cost, listed apart.
   const giftList = [];
   for (const o of orders) {
@@ -508,6 +508,10 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
   // A supply taken for one order's item (old data) is in that item's cost already (its `supply` part), not counted again.
   for (const m of stockMoves || []) if (m.kind === 'use' && !m.itemId && !m.undone && kindOf(m.materialId) === 'supply' && inDays(m.date || localDay(m.createdAt || m.at))) t.suppliesUsed += Number(m.cost) || 0;
   for (const l of stockLots || []) if (l.source === 'houseBack' && !l.void && !l.voided && kindOf(l.materialId) === 'supply' && l.date && inDays(l.date)) t.suppliesUsed -= (Number(l.qty) || 0) * (Number(l.unitCost) || 0);
+  // (D-73, owner's correction of 3 Dec evening: a made item a customer returned and Management kept comes back into stock
+  // at its full cost, a lot `source: 'readyReturn'`: that cost is no longer spent (its order keeps it), so it comes back
+  // off the costs on the day; used again for a new order, it is in that order's cost.)
+  for (const l of stockLots || []) if (l.source === 'readyReturn' && !l.void && !l.voided && l.date && inDays(l.date)) t.readyBack += (Number(l.qty) || 0) * (Number(l.unitCost) || 0);
   let fees = 0;
   let cashDiff = 0;
   let otherIncome = 0;
@@ -528,7 +532,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
   t.expensesInOrders = round2(inOrdersTotal);
   // (A shortage in the cash is a cost; money found over takes some off.)
   t.otherCosts = round2(t.stockLosses + t.cancelledCosts + t.fees - t.cashDiff);
-  t.netProfit = round2(t.grossProfit - t.suppliesUsed - t.expenses - t.otherCosts + t.otherIncome);
+  t.netProfit = round2(t.grossProfit - t.suppliesUsed + t.readyBack - t.expenses - t.otherCosts + t.otherIncome);
   t.margin = t.revenue ? Math.round((t.grossProfit / t.revenue) * 1000) / 10 : 0;
   const products = [...byProduct.values()].map((p) => ({ ...p, profit: round2(p.sales - p.cost) })).sort((a, b) => b.sales - a.sales);
   rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -551,7 +555,7 @@ const CSV_WORDS = {
     yes: 'yes', no: 'no', notPaid: 'not paid in time (cancelled by itself)',
     expenses: ['Expenses', 'Date', 'Category', 'Description', 'Amount'],
     inOrdersTag: ' (already in the orders\' costs)',
-    totals: { refunds: 'Refunds', cancelled: 'Cancelled orders', refundDue: 'Still to refund (cancelled and paid)', discounts: 'Discounts', revenue: 'Revenue', itemCost: 'Item cost', shippingCost: 'Shipping cost', grossProfit: 'Gross profit', suppliesUsed: 'Production supplies used', expenses: 'Expenses', netProfit: 'Net profit', expensesInOrders: 'Paid for costs already in the orders (not taken off again)', otherCosts: 'Losses and fees (stock items spoiled or short, cancelled orders already made, fees, cash differences)', otherIncome: 'Other income', gifts: 'Gifts given (already in the item cost)' },
+    totals: { refunds: 'Refunds', cancelled: 'Cancelled orders', refundDue: 'Still to refund (cancelled and paid)', discounts: 'Discounts', revenue: 'Revenue', itemCost: 'Item cost', shippingCost: 'Shipping cost', grossProfit: 'Gross profit', suppliesUsed: 'Production supplies used', readyBack: 'Returned made items kept in stock (their cost back)', expenses: 'Expenses', netProfit: 'Net profit', expensesInOrders: 'Paid for costs already in the orders (not taken off again)', otherCosts: 'Losses and fees (stock items spoiled or short, cancelled orders already made, fees, cash differences)', otherIncome: 'Other income', gifts: 'Gifts given (already in the item cost)' },
     status: { shipped: 'shipped', open: 'not shipped yet' },
     category: { blanks: 'Blanks', supplies: 'Production supplies', materials: 'Blanks', printing: 'Printing', shipping: 'Shipping', marketing: 'Marketing & ads', rent: 'Rent & bills', salaries: 'Salaries', equipment: 'Equipment', other: 'Other' },
   },
@@ -563,7 +567,7 @@ const CSV_WORDS = {
     yes: 'أيوه', no: 'لأ', notPaid: 'ما اتدفعش في الميعاد (اتلغى لوحده)',
     expenses: ['المصروفات', 'التاريخ', 'النوع', 'الوصف', 'المبلغ'],
     inOrdersTag: ' (محسوبة في تكلفة الطلبات)',
-    totals: { refunds: 'المرتجعات', cancelled: 'الطلبات الملغية', refundDue: 'لسه هيترجع (ملغي ومدفوع)', discounts: 'الخصومات', revenue: 'المبيعات (شامل الشحن)', itemCost: 'تكلفة المنتجات والطباعة', shippingCost: 'تكلفة الشحن', grossProfit: 'إجمالي الربح', suppliesUsed: 'مستلزمات إنتاج اتصرفت', expenses: 'المصروفات', netProfit: 'صافي الربح', expensesInOrders: 'اتدفع على تكاليف محسوبة في الطلبات (ما اتخصمش تاني)', otherCosts: 'خسائر ورسوم (أصناف مخزون هالكة أو ناقصة، طلبات اتلغت بعد ما اتعملت، رسوم، فروق جرد الفلوس)', otherIncome: 'دخل تاني', gifts: 'الهدايا (محسوبة في تكلفة المنتجات)' },
+    totals: { refunds: 'المرتجعات', cancelled: 'الطلبات الملغية', refundDue: 'لسه هيترجع (ملغي ومدفوع)', discounts: 'الخصومات', revenue: 'المبيعات (شامل الشحن)', itemCost: 'تكلفة المنتجات والطباعة', shippingCost: 'تكلفة الشحن', grossProfit: 'إجمالي الربح', suppliesUsed: 'مستلزمات إنتاج اتصرفت', readyBack: 'منتجات مرتجعة دخلت المخزن (تكلفتها رجعت)', expenses: 'المصروفات', netProfit: 'صافي الربح', expensesInOrders: 'اتدفع على تكاليف محسوبة في الطلبات (ما اتخصمش تاني)', otherCosts: 'خسائر ورسوم (أصناف مخزون هالكة أو ناقصة، طلبات اتلغت بعد ما اتعملت، رسوم، فروق جرد الفلوس)', otherIncome: 'دخل تاني', gifts: 'الهدايا (محسوبة في تكلفة المنتجات)' },
     status: { shipped: 'اتشحن', open: 'لسه ماتشحنش' },
     category: { blanks: 'خامات سادة', supplies: 'مستلزمات إنتاج', materials: 'خامات سادة', printing: 'طباعة', shipping: 'شحن', marketing: 'تسويق وإعلانات', rent: 'إيجار وفواتير', salaries: 'مرتبات', equipment: 'معدات', other: 'أخرى' },
   },
@@ -613,7 +617,7 @@ function reportCsv(r, nameOf, { lang = 'en', skuOf = null } = {}) {
   lines.push('');
   const t = r.totals;
   // (Refunds said before the revenue they were taken off, so the "Total" column adds up to it. QA #52.)
-  for (const k of ['refunds', 'discounts', 'revenue', 'itemCost', ...(t.giftCount ? ['gifts'] : []), 'shippingCost', 'grossProfit', ...(t.suppliesUsed ? ['suppliesUsed'] : []), 'expenses', ...(t.otherCosts ? ['otherCosts'] : []), ...(t.otherIncome ? ['otherIncome'] : []), 'netProfit', ...(t.expensesInOrders ? ['expensesInOrders'] : []), 'cancelled', ...(t.refundDue ? ['refundDue'] : [])]) lines.push([W.totals[k], t[k]].map(q).join(','));
+  for (const k of ['refunds', 'discounts', 'revenue', 'itemCost', ...(t.giftCount ? ['gifts'] : []), 'shippingCost', 'grossProfit', ...(t.suppliesUsed ? ['suppliesUsed'] : []), ...(t.readyBack ? ['readyBack'] : []), 'expenses', ...(t.otherCosts ? ['otherCosts'] : []), ...(t.otherIncome ? ['otherIncome'] : []), 'netProfit', ...(t.expensesInOrders ? ['expensesInOrders'] : []), 'cancelled', ...(t.refundDue ? ['refundDue'] : [])]) lines.push([W.totals[k], t[k]].map(q).join(','));
   return '﻿' + lines.join('\r\n');
 }
 

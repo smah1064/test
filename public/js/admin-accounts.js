@@ -274,6 +274,7 @@ window.AdminAccounts = (() => {
         ${stLine(esc(t('acc.shippingCost')), esc(t('acc.shipCharged', { v: money(tt.shippingCharged) })), money(tt.shippingCost))}
         ${stLine(esc(t('acc.grossProfit')) + approx, tt.revenue ? esc(t('acc.marginLine', { v: num(tt.margin) })) : '', money(tt.grossProfit), `t${rough ? ' rough' : ` ${cls(tt.grossProfit)}`}`)}
         ${tt.suppliesUsed ? stLine(esc(t('acc.suppliesUsed')), esc(t('acc.suppliesUsedSub')), money(tt.suppliesUsed), 'acc-supplies') : ''}
+        ${tt.readyBack ? stLine(esc(t('acc.readyBack')), esc(t('acc.readyBackSub')), money(tt.readyBack), 'acc-ready-back') : ''}
         ${stLine(esc(t('acc.expensesTotal')), tt.expensesInOrders > 0 ? esc(t('acc.expInOrders', { v: money(tt.expensesInOrders) })) : '', money(tt.expenses))}
         ${losses}
         ${stLine(esc(t('acc.netProfit')) + approx, tt.otherIncome ? esc(t('acc.oc.income', { v: money(tt.otherIncome) })) : '', money(tt.netProfit), `t net${rough ? ' rough' : ` ${cls(tt.netProfit)}`}`)}
