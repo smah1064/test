@@ -350,7 +350,7 @@ test('Management (Arabic, computer): a supplier, a bill paid in part, a payment,
   await page.waitForFunction(() => /All movements/.test(document.querySelector('#tab-cash').textContent));
   await goTab(page, 'parties');
   await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
-  assert.match(await page.textContent('#tab-parties .fin-lead'), /Everyone we buy materials from/);
+  assert.match(await page.textContent('#tab-parties .fin-lead'), /Everyone we buy blanks and production supplies from/);
   assert.doesNotMatch(await page.textContent('#tab-parties'), /fin\.|undefined|NaN/, 'every label has its words');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();

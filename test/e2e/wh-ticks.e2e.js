@@ -141,7 +141,7 @@ test('English, and a phone: the picture\'s words; nothing goes sideways; every s
     const { ctx, page } = await open({ lang: 'en' });
     const text = await page.textContent('#st-wh');
     assert.match(text, /Issue to production/);
-    assert.match(text, /Bulk issue \(supplies and packaging\)/);
+    assert.match(text, /Production supplies and packaging out/);
     assert.doesNotMatch(text, /[«»]/);
     await shot(page, 'ticks-en-1366.png');
     assert.deepStrictEqual(page.errors, []);

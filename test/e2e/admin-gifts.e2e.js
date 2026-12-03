@@ -183,11 +183,11 @@ test('Management (Arabic, computer): Materials\' «ينفع هدية»; a copy o
   const { ctx, page } = await signIn('owner', { lang: 'ar', width: 1366 });
   const no = await page.evaluate((n) => POD.orderNo(n), S.a.number);
 
-  // Nothing ticked yet: the extras point to «الخامات والمخزون», and its button goes there.
+  // Nothing ticked yet: the extras point to «المخزون» (W-95: the blanks given), and its button goes there.
   await openGiftDialog(page, S.a.id);
   await page.click(`${DLG} [data-gift-kind="extra"]`);
   await page.waitForSelector(`${DLG} [data-gift-nomats]`);
-  assert.match(await page.textContent(`${DLG} [data-gift-nomats]`), /لسه مفيش حاجة من المخزون تنفع هدية[\s\S]*«الخامات والمخزون» علّم على «ينفع هدية»/);
+  assert.match(await page.textContent(`${DLG} [data-gift-nomats]`), /لسه مفيش حاجة من المخزون تنفع هدية[\s\S]*«المخزون» علّم على «ينفع هدية» في الخامات السادة/);
   await page.click(`${DLG} [data-gift-gomats]`);
   await page.waitForSelector('dialog.gift-dlg', { state: 'detached' });
   await page.waitForSelector('#tab-materials:not([hidden]) [data-fin-screen="materials"]');

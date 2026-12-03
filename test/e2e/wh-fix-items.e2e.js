@@ -103,6 +103,10 @@ for (const [lang, width] of [['ar', 1366], ['ar', 360], ['en', 360]]) {
       await page.waitForSelector('#wh-item-form #wh-f-name');
       assert.strictEqual(await page.locator('#wh-item-form .wh-f-taken').count(), 0, 'nothing said before a product is chosen');
       await page.fill('#wh-f-name', 'QA third tee blank');
+      // (W-95: a new item starts as production supplies; a blank is picked to link it to a product.)
+      assert.ok(await page.isChecked('#wh-item-form input[name="kind"][value="supply"]'), 'a new item starts as production supplies');
+      await page.click('#wh-item-form label.wchip:has(input[name="kind"][value="blank"])');
+      await page.waitForSelector('#wh-f-product');
       await page.selectOption('#wh-f-product', 'tshirt');
       await page.waitForSelector('#wh-item-form .wh-f-taken');
       const said = await text(page, '#wh-item-form .wh-f-taken');
