@@ -4,6 +4,9 @@
 // («From workshop», «Waits for Management»); the tags didn't wrap, the second ran past the card and the screen (405 px
 // wide at 390), and «WR-0001» broke into «WR-» and «0001». Now, at 360 and 390 px, in English and Arabic, on the list
 // and on the slip opened from it: nothing sideways, every tag inside its card, every note number on one line.
+// (No printing in house, picture 4a: the return's gap is charged to the printer as it is saved, so nothing waits for
+// Management: the list's row has its kind's tag only; the slip has the return tagged «عليهم» / "Charged to them" and
+// the card «في «الموافقات»: فرق عند المطبعة/الورشة» with the longest tag, «اتسجل: المطبعة/الورشة تدفع».)
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
@@ -38,11 +41,12 @@ test.before(async () => {
   const item = (await asOwner('/api/admin/warehouse/items', 'POST', { name: 'White ceramic mug', unit: 'piece', kind: 'blank', productId: 'mug', lowAt: 2 })).item;
   const vid = item.lines.find((l) => l.colorId === 'white').id;
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines: item.lines.map((l) => ({ materialId: item.id, variantId: l.id, counted: l.id === vid ? 20 : 0, unitCost: 36 })) });
-  // The QA's case: 10 handed over (WS-0001), back 7 good, 1 spoiled, 1 missing, 1 unused (WR-0001): the gap waits.
+  // The QA's case: 10 handed over (WS-0001), back 7 good, 1 spoiled, 1 missing, 1 unused (WR-0001): the gap is charged
+  // to Cairo Print House as it is saved.
   const order = await mugOrder();
   const ho = (await asOwner('/api/admin/warehouse/handovers', 'POST', { itemId: order.items[0].id, houseId, lines: [{ materialId: item.id, variantId: vid, qty: 10 }] })).note;
   const back = (await asOwner(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: item.id, variantId: vid, good: 7, spoiled: 1, missing: 1, unused: 1 }] })).note;
-  assert.deepStrictEqual([ho.no, back.no, back.status], ['WS-0001', 'WR-0001', 'waiting']);
+  assert.deepStrictEqual([ho.no, back.no, back.status, back.decision.byDefault, back.decision.lines[0].charged], ['WS-0001', 'WR-0001', 'done', true, 2]);
 });
 test.after(async () => {
   if (browser) await browser.close();
@@ -88,11 +92,16 @@ test('#221: «آخر الإيصالات» and the slip on a phone, 360 and 390 p
       const { ctx, page } = await open(width, lang);
       const row = page.locator('#wh-root tr.ws-click', { hasText: 'WR-0001' });
       await row.waitFor();
-      assert.match((await row.textContent()).replace(/\s+/g, ' '), lang === 'en' ? /WR-0001.*Waits for Management/ : /WR-0001.*مستني الإدارة/);
+      // (Its kind's tag beside the number; nothing waits for Management any more.)
+      assert.strictEqual(await row.locator('.ws-noteid .tg').count(), 1);
+      assert.doesNotMatch((await row.textContent()).replace(/\s+/g, ' '), /Waits for Management|مستني الإدارة/);
       await fits(page, `the list, ${lang} ${width}`);
-      // (Opened: the hand-over with what came back.)
+      // (Opened: the hand-over with what came back: the return tagged as charged to them, and the charged gap's card.)
       await row.click();
       await page.waitForSelector('#wh-root .ws-slip');
+      await page.waitForSelector('#wh-root [data-ws-gap="WR-0001"][data-ws-charged]');
+      assert.match((await page.textContent('#wh-root [data-ws-gap="WR-0001"] .whead')).replace(/\s+/g, ' '), lang === 'en' ? /Booked: the printer or workshop pays/ : /اتسجل: المطبعة\/الورشة تدفع/);
+      assert.match((await page.textContent('#wh-root .ws-returns')).replace(/\s+/g, ' '), lang === 'en' ? /WR-0001 ?Charged to them/ : /WR-0001 ?عليهم/);
       await fits(page, `the slip, ${lang} ${width}`);
       assert.deepStrictEqual(page.errors, []);
       await ctx.close();
