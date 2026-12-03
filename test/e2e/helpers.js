@@ -310,7 +310,14 @@ async function goTab(page, tab) {
   await page.waitForSelector('#na-nav .na-link:visible, #na-bottom [data-more]:visible', { timeout: 15000 });
   const side = page.locator(`#na-nav [data-tab="${tab}"]`);
   const bar = page.locator(`#na-bottom [data-go="${tab}"]`);
-  if (await side.isVisible()) await side.click();
+  // wh: «الخامات والمخزون» moved into «المخزن» (W-19, Management 2 Dec 2026): its menu item is hidden for whoever opens
+  // «المخزن», and the older screen is the link at the foot of the warehouse's home.
+  const inWarehouse = tab === 'materials' && await side.evaluate((el) => el.hidden).catch(() => false)
+    && await page.locator('#na-nav [data-tab="warehouse"]').evaluate((el) => !el.hidden).catch(() => false);
+  if (inWarehouse) {
+    await goTab(page, 'warehouse');
+    await page.click('#wh-root [data-wh-old]');
+  } else if (await side.isVisible()) await side.click();
   else if (await bar.isVisible()) await bar.click();
   else {
     await page.click('#na-bottom [data-more]');
