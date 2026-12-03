@@ -5,7 +5,8 @@
 // mug's send panel in «الإنتاج», picks Al Nour: the block lists what the job takes, what the shelf has and what goes
 // on the slip; typed up to 2, the button says it hands them over; sent: the slip WS-… made with the send, printed from
 // the panel, the pieces at the printer. More than the shelf: the send stops with the warehouse's words. Operations
-// (no tick) sees no block. On a phone nothing goes sideways. Both languages. Screenshots: WH_SHOTS=<dir>.
+// (no tick; stage 2, proposal 15): the slip goes with the send and waits for the storekeeper, who hands it over from
+// «المخزن» → «الورش». On a phone nothing goes sideways. Both languages. Screenshots: WH_SHOTS=<dir>.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -21,6 +22,7 @@ let token;
 let houseId;
 let mat;
 let vid;
+let sup;
 const items = [];
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 const post = (url, body) => fetch(srv.base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -45,13 +47,13 @@ test.before(async () => {
   token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
   browser = await loadPlaywright().chromium.launch();
   houseId = (await asOwner('/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01012345678' })).id;
-  const sup = (await asOwner('/api/admin/parties', 'POST', { name: 'شركة النيل للخامات' })).id;
+  sup = (await asOwner('/api/admin/parties', 'POST', { name: 'شركة النيل للخامات' })).id;
   const item = await asOwner('/api/admin/warehouse/items', 'POST', { name: 'مج سيراميك أبيض', unit: 'piece', kind: 'blank', productId: 'mug', lowAt: 2, suppliers: [{ partyId: sup, price: 36 }] });
   mat = item.item.id;
   vid = item.item.lines.find((l) => l.colorId === 'white').id;
   await asOwner('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: mat, qty: 1 }] });
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines: item.item.lines.map((l) => ({ materialId: mat, variantId: l.id, counted: l.id === vid ? 5 : 0 })) });
-  for (let i = 0; i < 3; i += 1) items.push((await mugOrder()).items[0].id);
+  for (let i = 0; i < 5; i += 1) items.push((await mugOrder()).items[0].id);
   const r = await asOwner('/api/admin/staff', 'POST', { name: 'كريم عادل', username: 'karim', roles: ['operations'] });
   assert.strictEqual((await post('/api/admin/setup', { token: new URL(r.setupLink).searchParams.get('setup'), password: 'karim-long-password' })).status, 200);
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -138,16 +140,44 @@ test('Management: the blanks go with the send, on one slip; typed, sent, printed
   await ctx.close();
 });
 
-test('Operations (no tick) sees no block; English; a phone: nothing sideways', async () => {
+// Stage 2 (proposal 15, picture 1b): whoever sends without the tick: the slip goes with the send and waits for the
+// place's storekeeper; nothing leaves the shelf until «سلّم» in «المخزن» → «الورش».
+test('Operations (no tick): the slip waits for the storekeeper, handed over from “Workshops”; English; a phone: nothing sideways', async () => {
   let { ctx, page } = await open({ who: 'karim' });
   await sendPanel(page, items[2]);
-  await page.waitForTimeout(400);
-  assert.strictEqual(await page.locator('#na-panel [data-whs]').count(), 0);
-  assert.match(await text(page, `#na-panel [data-send-go="${items[2]}"]`), /^\s*إرسال\s*$/);
+  const K = `#na-panel [data-whs="${items[2]}"]`;
+  await page.waitForSelector(`${K} [data-whs-on]`);
+  const said = await text(page, K);
+  for (const re of [/الخامة اللي رايحة معاها/, /ابعت إيصال الخامة مع الإرسال، وأمين .+ يسلّمه/, /مستني أمين .+ يسلّمه\./]) assert.match(said, re);
+  assert.match(await text(page, `#na-panel [data-send-go="${items[2]}"]`), /إرسال مع إيصال الخامة/);
+  await shot(page, 'send-ask-ar-1366', K);
+  const popup = ctx.waitForEvent('page');
+  await page.click(`#na-panel [data-send-go="${items[2]}"]`);
+  (await popup).close().catch(() => {});
+  await page.waitForSelector(`${K} [data-whs-print]`);
+  assert.match(await text(page, K), /اتعمل إيصال التسليم WS-0002 مع الإرسال.*لـمطبعة النور من .+، مستني أمين .+ يسلّم/);
+  assert.strictEqual(await atHouse(), 2, 'nothing left the shelf yet');
+  assert.deepStrictEqual(page.errors, []);
   await ctx.close();
+  // Management: «مطلوب النهارده», then «الورش»: the slip waiting, «سلّم».
+  ({ ctx, page } = await open());
+  await goTab(page, 'warehouse');
+  await page.waitForFunction(() => /إيصال اتعمل مع الإرسال، مستني يتسلّم/.test(document.querySelector('#wh-root').textContent));
+  await page.click('#wh-root [data-wh-view="ws"]');
+  await page.waitForSelector('#wh-root [data-ws-pending="WS-0002"] [data-ws-hand]');
+  assert.match(await text(page, '#wh-root .ws-pending'), /إيصالات مستنية تتسلّم.*WS-0002.*مطبعة النور.*مستني أمين .+ يسلّمه/);
+  await shot(page, 'ws-pending-ar-1366', '#wh-root .ws-pending');
+  await page.click('#wh-root [data-ws-pending="WS-0002"] [data-ws-hand]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#toast-root .toast')].some((x) => /اتسلّم WS-0002 لـ⁨?مطبعة النور/.test(x.textContent)));
+  await page.waitForSelector('#wh-root [data-ws-slip="WS-0002"]');
+  assert.match(await text(page, '#wh-root [data-ws-slip="WS-0002"]'), /\(اتطلب مع الإرسال من كريم عادل\)/);
+  assert.strictEqual(await atHouse(), 3, 'handed over now');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+  // English, a phone: Management hands over with the send.
   ({ ctx, page } = await open({ lang: 'en', width: 360 }));
-  await sendPanel(page, items[2]);
-  const B = `#na-panel [data-whs="${items[2]}"]`;
+  await sendPanel(page, items[3]);
+  const B = `#na-panel [data-whs="${items[3]}"]`;
   await page.waitForSelector(`${B} [data-whs-q]`);
   const block = await text(page, B);
   for (const re of [/The blanks going with it/, /Hand the blanks over with the send, on one slip/, /On the slip/, /One hand-over slip to مطبعة النور: 1 piece, with no prices\./]) assert.match(block, re);
@@ -159,7 +189,37 @@ test('Operations (no tick) sees no block; English; a phone: nothing sideways', a
   // Unticked: nothing on a slip, the button its own words.
   await page.click(`${B} [data-whs-on]`);
   await page.waitForFunction((sel) => /storekeeper hands them over/.test(document.querySelector(sel).textContent), B);
-  assert.match(await text(page, `#na-panel [data-send-go="${items[2]}"]`), /^\s*Send\s*$/);
+  assert.match(await text(page, `#na-panel [data-send-go="${items[3]}"]`), /^\s*Send\s*$/);
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+// Stage 2 (proposal 4, picture 1a): Main is short and Nasr City has it free: two cards, «مخزن مدينة نصر تسلّمهم
+// للمطبعة/الورشة» chosen by itself; sent: Nasr City's own slip, waiting for its storekeeper.
+test('Main short, Nasr City has it: the two cards; sent with the first, Nasr City\'s own slip waits there', async () => {
+  const nasr = (await asOwner('/api/admin/warehouse/places', 'POST', { name: { ar: 'مخزن مدينة نصر', en: 'Nasr City store' } })).added;
+  await asOwner('/api/admin/warehouse/receipts', 'POST', { partyId: sup, lines: [{ materialId: mat, variantId: vid, qty: 3 }], place: nasr });
+  // Main's last two go with the jobs before it (WS-0003, WS-0004): none left there for this one.
+  for (const id of [items[1], items[3]]) await asOwner(`/api/admin/items/${id}/send`, 'POST', { houseId, channel: 'whatsapp', due: today, formats: ['pdf'], slip: { place: 'main', lines: [{ materialId: mat, variantId: vid, qty: 1 }] } });
+  const { ctx, page } = await open();
+  await sendPanel(page, items[4]);
+  const B = `#na-panel [data-whs="${items[4]}"]`;
+  await page.waitForSelector(`${B} [data-whs-cover]`);
+  const said = await text(page, B);
+  for (const re of [/ناقص ١ في/, /فيه ٣ في مخزن مدينة نصر/, /مخزن مدينة نصر تسلّمهم للمطبعة\/الورشة/, /إيصال لوحده للـ١: بيظهر في «مطلوب النهارده» عند أمين مخزن مدينة نصر\./, /تحويل لـ.+ الأول/, /الإيصال ده فيه اللي في .+ بس/]) assert.match(said, re);
+  assert.strictEqual(await page.locator(`${B} [data-whs-cover][value="there"]:checked`).count(), 1, 'the first card by itself');
+  // Choosing the other card and back: in place, the same panel.
+  await page.check(`${B} [data-whs-cover][value="stock"]`);
+  assert.strictEqual(await page.locator(`${B} .whs-card.on input[value="stock"]`).count(), 1);
+  await page.check(`${B} [data-whs-cover][value="there"]`);
+  await shot(page, 'send-cover-ar-1366');
+  const popup = ctx.waitForEvent('page');
+  await page.click(`#na-panel [data-send-go="${items[4]}"]`);
+  (await popup).close().catch(() => {});
+  await page.waitForSelector(`${B} [data-whs-print]`);
+  assert.match(await text(page, B), /اتعمل إيصال التسليم WS-0005 مع الإرسال: قطعة واحدة لـمطبعة النور من مخزن مدينة نصر، مستني أمين مخزن مدينة نصر يسلّمهم\./);
+  const ws = await asOwner('/api/admin/warehouse/workshops');
+  assert.deepStrictEqual(ws.pending.map((n) => [n.no, n.placeId, n.waits]), [['WS-0005', nasr, 'there']]);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

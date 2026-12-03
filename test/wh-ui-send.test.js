@@ -89,3 +89,46 @@ test('the block\'s words: both languages, the same {names}, the picture\'s words
   assert.deepStrictEqual(plain(WORDS['wh.sd.tick']), ['Hand the blanks over with the send, on one slip', 'سلّم الخامة مع الإرسال، على إيصال واحد']);
   assert.deepStrictEqual(plain(WORDS['wh.sd.col.on']), ['On the slip', 'على الإيصال']);
 });
+
+// Stage 2 (proposals 4 and 15, pictures 1a/1b): what another place covers, and the slips the send made.
+test('the cover: what another place has free of the lines short here, from the place with the most, never more', () => {
+  const data = {
+    canHand: true, place: 'main', jobs: [
+      { itemId: 'i2', orderNo: 'POD-1412', lines: [{ materialId: 'tee', variantId: 'white|L', name: 'White L', need: 8, shelf: 2, reserved: 2, onSlip: 2, short: 6, elsewhere: [{ placeId: 'zayed', name: 'Zayed', free: 3 }, { placeId: 'nasr', name: 'Nasr City', free: 4, keepers: ['Karim Adel'] }] }] },
+      { itemId: 'i3', orderNo: 'POD-1413', lines: [{ materialId: 'mug', variantId: '', name: 'Mug', need: 2, shelf: 0, reserved: 0, onSlip: 0, short: 2, elsewhere: [] }] },
+    ],
+  };
+  const plan = plain(S.coverPlan(data, {}, qtyOf));
+  assert.deepStrictEqual(plan, [{ itemId: 'i2', orderNo: 'POD-1412', materialId: 'tee', variantId: 'white|L', name: 'White L', qty: 4, place: 'nasr', placeName: 'Nasr City', keepers: ['Karim Adel'] }], 'Nasr City has the most; 4 of the 6; the mug has nowhere');
+  // Typed all it needs here: nothing to cover.
+  assert.deepStrictEqual(plain(S.coverPlan(data, { [S.keyOf(S.allLines(data)[0])]: '8', [S.keyOf(S.allLines(data)[1])]: '2' }, qtyOf)), []);
+  // The send carries it: 'there' with each line's place, 'stock' without; nothing when nothing is short.
+  assert.deepStrictEqual(plain(S.coverBody(plan, 'there')), { how: 'there', lines: [{ itemId: 'i2', materialId: 'tee', variantId: 'white|L', qty: 4, place: 'nasr' }] });
+  assert.deepStrictEqual(plain(S.coverBody(plan, 'stock')), { how: 'stock', lines: [{ itemId: 'i2', materialId: 'tee', variantId: 'white|L', qty: 4 }] });
+  assert.strictEqual(S.coverBody([], 'there'), null);
+  assert.strictEqual(S.coverBody(plan, 'x'), null);
+});
+
+test('the slips the send made: the sending place\'s first, then the others; none when it made none', () => {
+  assert.deepStrictEqual(plain(S.madeOf({ slip: { no: 'WS-0025' }, slipsMore: [{ no: 'WS-0026', status: 'pending' }] })).map((n) => n.no), ['WS-0025', 'WS-0026']);
+  assert.deepStrictEqual(plain(S.madeOf({ slip: { no: 'WS-0025' } })).map((n) => n.no), ['WS-0025']);
+  assert.deepStrictEqual(plain(S.madeOf({ slipFailed: 'x' })), []);
+  assert.deepStrictEqual(plain(S.madeOf(null)), []);
+});
+
+test('stage 2\'s words: both languages, the same {names}, printers & workshops named right, the picture\'s words', () => {
+  const keys = Object.keys(WORDS).filter((x) => /^wh\.ws\.(st\.pending|pendingH|pendingSub|keeperOf|waitsFor|waitsStock|stale|hand|handed|askedBy)$/.test(x) || x.startsWith('wh.todo.toHand'));
+  assert.strictEqual(keys.length, 16, keys.join(' '));
+  for (const key of [...keys, ...Object.keys(WORDS).filter((x) => x.startsWith('wh.sd.'))]) {
+    const [en, ar] = WORDS[key];
+    const names = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+    assert.strictEqual(names(en), names(ar), key);
+    assert.ok(!/مورد/.test(ar) && !/supplier/i.test(en), key);
+    assert.ok(!/مطبعة(?!\/)|المطبعة(?!\/)/.test(ar) || /المطبعة\/الورشة|المطابع والورش/.test(ar), `${key}: printers and workshops both`);
+    assert.ok(!/"|«|»/.test(en), `${key}: English quotes with “…”`);
+  }
+  assert.strictEqual(WORDS['wh.sd.notYourPlace'], undefined, 'stage 2: whoever doesn’t work at the place sends, and the slip waits there');
+  assert.deepStrictEqual(plain(WORDS['wh.sd.coverStock']), ['Transfer them to {here} first', 'تحويل لـ{here} الأول']);
+  assert.deepStrictEqual(plain(WORDS['wh.sd.coverThere']), ['{place} hands them to the printer or workshop', '{place} تسلّمهم للمطبعة/الورشة']);
+  assert.deepStrictEqual(plain(WORDS['wh.ws.hand']), ['Hand over', 'سلّم']);
+});

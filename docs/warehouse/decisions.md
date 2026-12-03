@@ -1068,6 +1068,33 @@ approved; the "Test" lines are filled in as each stage is built.
   throws the warehouse's HttpError. The wiring in the send route and the send panel was written by the «Warehouse»
   chat in commits titled "Wiring (main chat to review)", marked `// wh:`.
 
+### W-97. The send panel's slip: stage 2, a slip that waits for the place's «سلّم» (proposals 4 and 15)
+- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead for both" (stages 2 and 3 of W-95's
+  plan; pictures 1a / 1b and proposals 4 and 15 approved in W-93).
+- **Built:**
+  - Proposal 15: whoever sends without «يسلّم للمطابع والورش ويستلم منهم» (Operations), or from a place they don't
+    work in, sees the block too, with «ابعت إيصال الخامة مع الإرسال، وأمين {place} يسلّمه». The send makes the slip
+    with status `pending` («مستني يتسلّم»): nothing leaves the shelf. It shows under «مطلوب النهارده» and at the top
+    of «المخزن» → «الورش» for that place, where its people with the tick (and Management) press «سلّم». Only then do
+    the pieces leave the shelf, dated that moment, with who asked for it on the paper («اتطلب مع الإرسال من …»).
+  - Proposal 4: the sending place short and another of ours has it free: two cards. «{place} تسلّمهم للمطبعة/الورشة»
+    (by default): that place's own slip, waiting for its storekeeper. «تحويل لـ{here} الأول»: a slip at the sending
+    place, waiting until the transfer arrives (its «سلّم» refuses while the shelf doesn't hold it).
+- **Choices inside the pictures:**
+  - A waiting slip is not pieces at the printer or workshop: it doesn't count in «بتوعنا عند المطابع والورش», its
+    losses or a return. Its lines stay reserved for the order at its own place, so nobody else takes them meanwhile.
+  - An item with a slip waiting is not one to issue: «اصرف» refuses (`whSlipWaiting`) and it isn't in «مطلوب
+    النهارده»'s pieces to issue.
+  - Its job done or its order cancelled before «سلّم»: the slip says so and can only be cancelled. Cancelling a
+    waiting slip moves nothing.
+  - The sender who sees no quantities: the slip is checked against the shelf only at «سلّم»; whoever sees them, at
+    the send too (more than the shelf stops the send, as in stage 1).
+  - The panel names who hands over: that place's people with the tick, by name (Management left out), else «أمين
+    {place}».
+- **Wiring (main chat to review):** the send route returns `slipsMore` beside `slip` when the send made more than one
+  slip (`// wh:` in `src/app.js`); `src/roles.js` lets everyone with «المخزن» read the block (`GET …/send-slip`) and
+  adds `POST /api/admin/warehouse/handovers/:id/hand` for «يسلّم للمطابع والورش ويستلم منهم».
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?

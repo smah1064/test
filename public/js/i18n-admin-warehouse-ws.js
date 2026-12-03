@@ -67,6 +67,17 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.cancelOk': ['Cancel the hand-over', 'الغي التسليم'],
   'wh.ws.cancelled': ['{no} cancelled: its pieces are back on our shelf.', 'اتلغى {no}: القطع رجعت الرف.'],
   'wh.ws.st.cancelled': ['Cancelled', 'اتلغى'],
+  // Stage 2 (proposals 4 and 15): slips made with a send, waiting for the place's «سلّم».
+  'wh.ws.st.pending': ['Waiting to be handed over', 'مستني يتسلّم'],
+  'wh.ws.pendingH': ['Slips waiting to be handed over', 'إيصالات مستنية تتسلّم'],
+  'wh.ws.pendingSub': ['Made with a send: the job went, the blanks haven’t yet. “Hand over” once they leave our shelf.', 'اتعملت مع الإرسال: الشغلانة اتبعتت، والخامة لسه. «سلّم» لما تطلع من رفنا.'],
+  'wh.ws.keeperOf': ['{place}’s storekeeper', 'أمين {place}'],
+  'wh.ws.waitsFor': ['Waiting for {who} to hand it over', 'مستني {who} يسلّمه'],
+  'wh.ws.waitsStock': ['Waiting for the transfer to {place}; then {who} hands it over', 'مستني التحويل يوصل {place}؛ وبعدها {who} يسلّمه'],
+  'wh.ws.stale': ['Its job was done or cancelled before it was handed over: cancel it', 'الشغلانة خلصت أو اتلغت قبل ما يتسلّم: الغيه'],
+  'wh.ws.hand': ['Hand over', 'سلّم'],
+  'wh.ws.handed': ['{no} handed over to {house}.', 'اتسلّم {no} لـ{house}.'],
+  'wh.ws.askedBy': ['(asked for with the send by {name})', '(اتطلب مع الإرسال من {name})'],
   'wh.ws.st.back': ['All back', 'رجع كله'],
   'wh.ws.wasCancelled': ['This hand-over was cancelled: its pieces went back on our shelf.', 'التسليم ده اتلغى: القطع رجعت الرف.'],
   // ---------- Back from a workshop (WR) ----------

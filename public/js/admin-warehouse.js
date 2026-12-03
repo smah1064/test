@@ -588,6 +588,8 @@ window.AdminWarehouse = (() => {
     if (d.toIssue) todo.push(row(ico('🧵', 'amber'), esc(t('wh.todo.toIssue', { n: num(d.toIssue) })), esc(d.waitingStock ? t('wh.todo.toIssueShort', { n: num(d.waitingStock) }) : t('wh.todo.toIssueSub')), has('wh.issue') ? go('out', t('wh.todo.toIssueGo')) : ''));
     if (d.usedWithoutNote) todo.push(row(ico('⚠️', 'red'), esc(t('wh.todo.used', { n: num(d.usedWithoutNote) })), esc(t('wh.todo.usedSub')), has('wh.issue') ? go('out', t('wh.todo.usedGo'), '') : ''));
     if (d.workshopsDue) todo.push(row(ico('🏭', 'violet'), esc(t('wh.todo.wsDue', { n: num(d.workshopsDue) })), esc(t('wh.todo.wsDueSub')), go('ws', t('wh.todo.wsDueGo'), '')));
+    // (Stage 2, proposals 4 and 15: slips made with a send, waiting for this place's «سلّم».)
+    if (d.toHand) todo.push(row(ico('⏳', 'amber'), esc(t(`wh.todo.toHand.${formOf(d.toHand)}`, { n: num(d.toHand) })), esc(t('wh.todo.toHandSub')), has('wh.workshop') ? go('ws', t('wh.todo.toHandGo')) : ''));
     if (d.monthCountDue) todo.push(row(ico('🗓️', 'amber'), esc(t('wh.todo.month')), esc(t('wh.todo.monthSub')), has('wh.count') ? go('count', t('wh.todo.countGo'), '') : ''));
     if (d.spotDue) todo.push(row(ico('🔍', 'green'), esc(t('wh.todo.spot')), esc(t('wh.todo.spotSub')), has('wh.count') ? go('count', t('wh.todo.countGo'), '') : ''));
     if (d.countsOpen) todo.push(row(ico('🧮'), esc(t('wh.todo.countsOpen', { n: num(d.countsOpen) })), '', go('count', t('wh.todo.open'), '')));

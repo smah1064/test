@@ -280,6 +280,15 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   place: said, never a stop. **One slip for several jobs** going to the same printer or workshop (`cleanSlip` /
   `applySlip`, also POST `…/handovers` with `jobs`): the note has `jobs` and each line its `itemId` / `orderNo`;
   reserved, held, returned, cancelled and taken back per job; printed with an order column.
+- **A slip that waits for «سلّم»** (stage 2, W-97): whoever sends without the tick, or from a place they don't work
+  in, makes the slip with `status: 'pending'` and `waits: 'keeper'`: nothing moves. The sending place short and
+  another of ours has it free (`slip.cover`): `how: 'there'` makes that place's own slip (`waits: 'there'`), `how:
+  'stock'` a slip at the sending place for the rest (`waits: 'stock'`, after a transfer). A waiting slip is left out of
+  everything that counts pieces at a printer or workshop (`liveSlip`), reserves its lines at its own place
+  (`pendingSlips` in `reservations`), and its item isn't issued (`whSlipWaiting`). POST `…/handovers/:id/hand` («سلّم»,
+  the place's people with the tick) checks the shelf, moves the pieces at that moment and keeps `asked` (who sent it,
+  when); its job done or cancelled first, it can only be cancelled (nothing moved). Listed under «مطلوب النهارده»
+  (`toHand`) and at the top of «المخزن» → «الورش» (`pending`, with `keepers` and `stale`).
 - **An item with a hand-over** (W-44): what is still at a workshop for it, and the good pieces a workshop gave back for
   it, count as given (`heldFor`). It reserves, is issued and takes when it is done only the rest (`planLeft`, used by
   `reservations`, `issueItem` and the item-done step; less what it took already, W-62); fully handed over, issuing

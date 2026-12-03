@@ -9,6 +9,9 @@
  *    going to the same printer or workshop (`cleanSlip` / `applySlip`; such a slip has `jobs`, each line its job). Each line moves from our shelf to the workshop's place: the pieces stay ours (1300), at
  *    cost, never in the books (a transfer, W-27), shown «عند المطابع والورش» until they come back. Only what our shelf
  *    holds can be handed over: the slip is signed for pieces given (W-43).
+ *  - A slip that waits for «سلّم» (stage 2, W-97): made with a send by someone without the tick, or for another place
+ *    covering a shortfall (`status: 'pending'`, `waits`): nothing moves until the place's storekeeper hands it over
+ *    (`handPending`). It isn't pieces at the printer or workshop (`liveSlip`); its lines stay reserved at its place.
  *  - Back from a workshop «استلام من ورشة» (WR-…), against a hand-over, in one go or several: each line good / spoiled /
  *    missing, and unused (spares handed over and not needed, back on our shelf). Good: the order's pieces, made: used
  *    for its item there and then (as an item's materials: through 1320 until the order ships). Spoiled and missing: the
@@ -286,7 +289,7 @@ function shelfCheck(db, lines, { productOf, placeId = MAIN }) {
  * with one job). Lines with no pieces are dropped (the panel's «٠» on a line). Returns { party, lines (each with its
  * `itemId`), due, note } or { error, params }; { lines: [] } when nothing is left to hand over.
  */
-function cleanSlip(db, body, { jobs = [], parties = [], productOf, placeId = MAIN }) {
+function cleanSlip(db, body, { jobs = [], parties = [], productOf, placeId = MAIN, noShelf = false }) {
   const b = body && typeof body === 'object' ? body : {};
   const party = parties.find((p) => p.kind === 'house' && !p.gone && (p.houseId === b.houseId || p.id === b.houseId));
   if (!party) return { error: 'whHandoverHouse' };
@@ -308,6 +311,8 @@ function cleanSlip(db, body, { jobs = [], parties = [], productOf, placeId = MAI
     for (const l of r.lines) lines.push({ itemId, ...l });
   }
   if (!lines.length) return { party, lines: [], due: b.due || null, note: text(b.note, 300) };
+  // (Stage 2: `noShelf`, a slip that waits for «سلّم» and isn't checked now: the storekeeper's «سلّم» is.)
+  if (noShelf) return { party, lines, due: b.due || null, note: text(b.note, 300) };
   const short = shelfCheck(db, lines, { productOf, placeId });
   if (short) return short;
   return { party, lines, due: b.due || null, note: text(b.note, 300) };
@@ -316,42 +321,68 @@ function cleanSlip(db, body, { jobs = [], parties = [], productOf, placeId = MAI
  * A hand-over, applied: each line moved from our shelf (at `placeId`, phase 2: any of our places, W-89) to the workshop's
  * place. Returns the note (WS-…), which says the place it went out from when that isn't `main`.
  */
-function applyHandover(db, { party, order, item, jobId = null, due = null, lines, note = '', date, at, by = null, newId, placeId = MAIN }) {
+function applyHandover(db, { party, order, item, jobId = null, due = null, lines, note = '', date, at, by = null, newId, placeId = MAIN, waits = null }) {
   const noteId = newId();
-  const rows = lines.map((l) => {
-    const m = stock.materialOf(db, l.materialId);
-    const vid = slotVariant(m, l.variantId);
-    const mv = stock.transfer(db, { materialId: l.materialId, qty: l.qty, from: { variantId: vid, placeId }, to: { variantId: vid, placeId: party.id }, date, at, id: newId(), by, noteId });
-    return { materialId: l.materialId, variantId: l.variantId, qty: l.qty, moveId: mv.id };
-  });
+  const rows = lines.map((l) => ({ materialId: l.materialId, variantId: l.variantId, qty: l.qty, ...(waits ? {} : { moveId: moveOut(db, l, { party, placeId, date, at, by, newId, noteId }) }) }));
   return wh.addNote(db, {
     id: noteId, type: 'handover', partyId: party.id, houseId: party.houseId || null, itemId: item.id, orderNo: order.number, ...(jobId ? { jobId } : {}),
-    ...(due ? { due } : {}), lines: rows, date, at, status: 'out', ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}),
+    ...(due ? { due } : {}), lines: rows, date, at, ...(waits ? { status: 'pending', waits } : { status: 'out' }), ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}),
   });
+}
+/** A slip's line moved from our shelf (at `placeId`) to the printer's or workshop's place: the move's id. */
+function moveOut(db, l, { party, placeId, date, at, by, newId, noteId }) {
+  const m = stock.materialOf(db, l.materialId);
+  const vid = slotVariant(m, l.variantId);
+  return stock.transfer(db, { materialId: l.materialId, qty: l.qty, from: { variantId: vid, placeId }, to: { variantId: vid, placeId: party.id }, date, at, id: newId(), by, noteId }).id;
 }
 /**
  * The send panel's slip, applied (cleanSlip's lines): one job, a slip as before (applyHandover); several, one slip for
  * all of them, with `jobs` and each line's job. `jobs`: [{ order, item, jobId? }] in the order sent.
  */
-function applySlip(db, { party, jobs, due = null, lines, note = '', date, at, by = null, newId, placeId = MAIN }) {
+function applySlip(db, { party, jobs, due = null, lines, note = '', date, at, by = null, newId, placeId = MAIN, waits = null }) {
   const used = jobs.filter((j) => lines.some((l) => l.itemId === j.item.id));
   if (used.length === 1) {
     const j = used[0];
-    return applyHandover(db, { party, order: j.order, item: j.item, jobId: j.jobId || null, due, lines: lines.map(({ itemId, ...l }) => l), note, date, at, by, newId, placeId });
+    return applyHandover(db, { party, order: j.order, item: j.item, jobId: j.jobId || null, due, lines: lines.map(({ itemId, ...l }) => l), note, date, at, by, newId, placeId, waits });
   }
   const noteId = newId();
   const ownOf = new Map(used.map((j) => [j.item.id, { itemId: j.item.id, orderNo: j.order.number, ...(j.jobId ? { jobId: j.jobId } : {}) }]));
-  const rows = lines.map((l) => {
-    const m = stock.materialOf(db, l.materialId);
-    const vid = slotVariant(m, l.variantId);
-    const mv = stock.transfer(db, { materialId: l.materialId, qty: l.qty, from: { variantId: vid, placeId }, to: { variantId: vid, placeId: party.id }, date, at, id: newId(), by, noteId });
-    return { ...ownOf.get(l.itemId), materialId: l.materialId, variantId: l.variantId, qty: l.qty, moveId: mv.id };
-  });
+  const rows = lines.map((l) => ({ ...ownOf.get(l.itemId), materialId: l.materialId, variantId: l.variantId, qty: l.qty, ...(waits ? {} : { moveId: moveOut(db, l, { party, placeId, date, at, by, newId, noteId }) }) }));
   const own = [...ownOf.values()];
   return wh.addNote(db, {
     id: noteId, type: 'handover', partyId: party.id, houseId: party.houseId || null, itemId: own[0].itemId, orderNo: [...new Set(own.map((j) => j.orderNo))].join(', '), jobs: own,
-    ...(due ? { due } : {}), lines: rows, date, at, status: 'out', ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}),
+    ...(due ? { due } : {}), lines: rows, date, at, ...(waits ? { status: 'pending', waits } : { status: 'out' }), ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}),
   });
+}
+/**
+ * Stage 2 (pictures 1a / 1b, proposals 4 and 15): a slip made with the send that waits for the place's storekeeper to
+ * hand it over («سلّم»): `status: 'pending'`, nothing moved, and `waits` says why:
+ *  - 'keeper': whoever sent has no «يسلّم للمطابع والورش ويستلم منهم» there, so the slip goes to that place's storekeeper;
+ *  - 'there': the sending place was short, and another of our places hands its pieces over itself, on its own slip;
+ *  - 'stock': the sending place was short, and the pieces come to it by a transfer first; then it hands them over.
+ * Its pieces are reserved for its jobs at its place (src/wh-issue.js reservations) until it is handed over or cancelled.
+ */
+const pendingSlips = (db) => (db.stockNotes || []).filter((n) => n.type === 'handover' && n.status === 'pending');
+/** An item's slips waiting for «سلّم». */
+const pendingFor = (db, itemId) => pendingSlips(db).filter((n) => slipFor(n, itemId));
+/**
+ * «سلّم»: a waiting slip handed over now, by `by`: only what its place's shelf holds (as any slip, W-43); each line moved
+ * to the printer's or workshop's place. Who asked for it, and when, stay on it (`asked`); the slip's day is the day it
+ * was handed over. The route checks its jobs are still open. Returns the note, or { error, params }.
+ */
+function handPending(db, ho, { date, at, by = null, newId, productOf = null }) {
+  if (!ho || ho.status !== 'pending') return { error: ho && ho.status === 'cancelled' ? 'whHandoverCancelled' : 'whNotPending' };
+  const placeId = fromOf(ho);
+  const short = shelfCheck(db, ho.lines.map((l) => ({ materialId: l.materialId, variantId: l.variantId, qty: l.qty })), { productOf, placeId });
+  if (short) return short;
+  const party = { id: ho.partyId };
+  for (const l of ho.lines) l.moveId = moveOut(db, l, { party, placeId, date, at, by, newId, noteId: ho.id });
+  ho.asked = { at: ho.at, date: ho.date, ...(ho.by ? { by: ho.by } : {}), waits: ho.waits };
+  Object.assign(ho, { status: 'out', at, date });
+  if (by) ho.by = by;
+  else delete ho.by;
+  delete ho.waits;
+  return ho;
 }
 /** The jobs a slip carries: [{ itemId, orderNo, jobId? }] (one for a slip made for one job). */
 const jobsOf = (ho) => (ho.jobs && ho.jobs.length ? ho.jobs : [{ itemId: ho.itemId, orderNo: ho.orderNo, ...(ho.jobId ? { jobId: ho.jobId } : {}) }]);
@@ -371,6 +402,12 @@ const placeOr = (place) => (place ? name2(place) : { en: 'The workshop', ar: 'ا
  */
 function cancelHandover(db, ho, { date, at, by = null, newId, productOf = null, place = null, to = fromOf(ho) }) {
   if (ho.status === 'cancelled') return { error: 'whHandoverCancelled' };
+  // (Stage 2: a slip still waiting for «سلّم» moved nothing: it is only cancelled.)
+  if (ho.status === 'pending') {
+    Object.assign(ho, { status: 'cancelled', cancelled: { at, date, ...(by ? { by } : {}) }, waited: ho.waits });
+    delete ho.waits;
+    return ho;
+  }
   if (backsOf(db, ho.id).length) return { error: 'whHandoverBack' };
   // (Checked before anything moves: only what the workshop's place holds can come back; a piece on the slip for two jobs,
   // both together.)
@@ -420,6 +457,7 @@ function takeBack(db, { order, item, args, lines, date, at, by = null, newId, pl
 function cleanBack(db, ho, body, { productOf = null, place = null } = {}) {
   const b = body && typeof body === 'object' ? body : {};
   if (ho.status === 'cancelled') return { error: 'whHandoverCancelled' };
+  if (ho.status === 'pending' || ho.afterUse) return { error: 'whHandoverNotOut' };
   if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 60) return { error: 'whBackEmpty' };
   const left = linesLeft(db, ho);
   const lines = [];
@@ -622,6 +660,6 @@ function handoverView(db, ho) {
 module.exports = {
   BACK_KINDS, keyOf, ownerOf, slipFor, sameRow, jobsOf, wholeOnly, qtyFor, lineLabel, wasteHeld, wasteByMaterial, shelfFree, heldCheck,
   noteOf, liveSlip, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt, fromOf,
-  cleanLines, shelfCheck, cleanHandover, applyHandover, cleanSlip, applySlip, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
+  cleanLines, shelfCheck, cleanHandover, applyHandover, cleanSlip, applySlip, pendingSlips, pendingFor, handPending, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
   chargedByDefault, decidedByMg, cleanChange, applyChange,
 };

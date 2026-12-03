@@ -96,8 +96,11 @@ test('the send panel\'s block: each job\'s blanks, the sending place\'s shelf, w
   assert.deepStrictEqual(r.json.jobs.map((j) => j.lines.map((l) => [l.materialId, l.variantId, l.need, l.shelf, l.reserved, l.onSlip, l.short])), [[[mat, vid, 1, 6, 1, 1, undefined]], [[mat, vid, 1, 6, 1, 1, undefined]]]);
   assert.ok(r.json.jobs[0].lines[0].code && r.json.jobs[0].lines[0].name.en, 'named, with its code');
   assert.ok(r.json.jobs[0].productName.en);
-  // Operations sends, but hands over only with the tick (stage 2 is the storekeeper's «سلّم»).
-  assert.strictEqual((await call(`/api/admin/warehouse/send-slip?jobs=${i1}`, 'GET', undefined, ops)).status, 403);
+  // Operations sends without the tick: it sees the block, and the slip goes to the place's storekeeper (stage 2,
+  // proposal 15; test/wh-send-slip-wait.test.js).
+  const o2 = await call(`/api/admin/warehouse/send-slip?jobs=${i1}`, 'GET', undefined, ops);
+  assert.strictEqual(o2.status, 200, o2.text);
+  assert.deepStrictEqual([o2.json.canHand, o2.json.keepers], [false, [r.json.hander]]);
   assert.strictEqual((await call('/api/admin/warehouse/send-slip?jobs=nope', 'GET', undefined, keeper)).json.code, 'whItemGone');
   assert.strictEqual((await call(`/api/admin/warehouse/send-slip?jobs=${i1},${i1}`, 'GET', undefined, keeper)).json.code, 'whSlipJob');
   assert.strictEqual((await call(`/api/admin/warehouse/send-slip?jobs=${i1}~nope`, 'GET', undefined, keeper)).json.code, 'whJob');
@@ -112,9 +115,7 @@ test('the send with its slip: one slip, the pieces at the printer and not reserv
   let r = await send(itemId, slip(before[0] + 1));
   assert.deepStrictEqual([r.status, r.json.code], [409, 'whNotOnShelf'], r.text);
   assert.ok(!(findItem(itemId).sends || []).length && findItem(itemId).status === 'queued', 'nothing went out');
-  // Operations sends without the tick: the slip is refused; without the slip it goes as before.
-  r = await send(itemId, slip(1), ops);
-  assert.deepStrictEqual([r.status, r.json.code], [403, 'whSlipNoTick'], r.text);
+  // (Operations sending without the tick: the slip waits for the storekeeper's «سلّم», test/wh-send-slip-wait.test.js.)
   // With the slip: sent, and the slip made with it (due back the day agreed).
   r = await send(itemId, { ...slip(2), note: 'one spare' });
   assert.strictEqual(r.status, 200, r.text);

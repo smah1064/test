@@ -80,6 +80,11 @@ const WORDS = {
   // (No printing in house, picture ni-w1a: the blanks going with the send.)
   whSlipJob: { en: 'That job isn\'t one of those being sent, or it\'s there twice.', ar: 'الشغلانة دي مش من اللي بتتبعت، أو متكررة.' },
   whSlipNoTick: { en: 'Handing the blanks over needs the «Hand over to and receive back from workshops» tick. Send without the slip, and the storekeeper hands them over from «Warehouse».', ar: 'تسليم الخامة السادة محتاج علامة «يسلّم للورش ويستلم منها». ابعت من غير الإيصال، وأمين المخزن يسلّمها من «المخزن».' },
+  // (Stage 2, proposals 4 and 15: a slip waiting for the place's «سلّم».)
+  whSlipWaiting: { en: 'Its blanks are on a slip waiting to be handed over to the printer or workshop: hand it over or cancel it in «Warehouse» → «Printers & workshops».', ar: 'خامتها السادة على إيصال مستني يتسلّم للمطبعة/الورشة: سلّمه أو الغيه من «المخزن» ← «المطابع والورش».' },
+  whNotPending: { en: 'That slip was handed over already.', ar: 'الإيصال ده اتسلّم خلاص.' },
+  whHandoverNotOut: { en: 'Nothing of that slip is at the printer or workshop: it waits to be handed over, or it was made after the job was done.', ar: 'مفيش حاجة من الإيصال ده عند المطبعة/الورشة: لسه مستني يتسلّم، أو اتعمل بعد ما الشغلانة خلصت.' },
+  whSlipPlace: { en: 'Choose one of our places for these pieces.', ar: 'اختار مكان من أماكننا للقطع دي.' },
   whHouseBrings: { en: 'The workshop brings «{name}» itself: nothing of ours to hand over.', ar: 'الورشة بتوفّر «{name}» بنفسها: مفيش حاجة مننا تتسلّم.' },
   whNotOnShelf: { en: 'Our shelf shows only {have} of «{name}». Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا عليه {have} بس من «{name}». استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
   whHandoverGone: { en: 'That hand-over isn\'t there.', ar: 'إيصال التسليم ده مش موجود.' },
@@ -362,6 +367,8 @@ function mount(app, deps) {
   };
   const NOTE_MORE = ['itemId', 'orderNo', 'to', 'afterUse', 'usedAt', 'partyId', 'billId', 'note',
     'houseId', 'jobId', 'jobs', 'due', 'handoverId', 'handoverNo', 'gap', 'decision', 'photos', 'cancelled',
+    // (No printing in house, stage 2: why a slip waits for «سلّم», and who asked for it with the send.)
+    'waits', 'asked', 'waited',
     'kind', 'month', 'week', 'reason', 'decided', 'ready', 'items', 'takenBy', 'usedBy',
     // (Phase 2, stage 2: a transfer's places, its value and pieces, its count, the reserved pieces the sender said yes to.)
     'from', 'value', 'pieces', 'received', 'reservedSent',
@@ -398,7 +405,8 @@ function mount(app, deps) {
       return { refillLow: low.size, refillCan: can.size, refillPieces: Math.round(pieces * 1000) / 1000, refillSend: send };
     };
     // (Stage 3: the orders reserved at the places shown.)
-    const here = { ...held, items: held.items.filter((x) => scope.at.includes(x.place)) };
+    // (No printing in house, stage 2: an item whose blanks are on a slip waiting for «سلّم» is not one to issue.)
+    const here = { ...held, items: held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length) };
     const opened = wh.openedIds(db);
     res.json(view(req, {
       // (Stage 2: today's to-dos on the home screen.)
@@ -411,6 +419,8 @@ function mount(app, deps) {
         ...refillTodo(),
         // (Stage 3: hand-overs due back by today, and gaps waiting for Management.)
         workshopsDue: whHouse.openHandovers(db).filter(inScope(scope.at)).filter((n) => n.due && n.due <= day(new Date().toISOString())).length, gapsWaiting: whHouse.waitingGaps(db).length,
+        // (No printing in house, stage 2, proposals 4 and 15: slips made with a send, waiting for this place's «سلّم».)
+        toHand: whHouse.pendingSlips(db).filter(inScope(scope.at)).length,
         // (Stage 4: the counts open, what waits for Management, and the month's full count from 3 days before its end.
         // Phase 2: of the places shown.)
         ...countsTodo(db, scope.at),
@@ -931,7 +941,7 @@ function mount(app, deps) {
       where: whereFor(req, scope),
       // (Paid items not issued yet, oldest order first; «مستني الخامة» when their share isn't on the shelf, with
       // `elsewhere` when another of our places has it.)
-      toIssue: held.items.filter((x) => scope.at.includes(x.place)).map((x) => ({ itemId: x.item.id, orderNo: x.order.number, orderedAt: x.order.createdAt, status: x.item.status, productName: itemName(x.order, x.item), lines: x.lines.map((l) => ({ materialId: l.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty })), ...(several ? { placeId: x.place } : {}), ...(waiting.has(x.item.id) ? { waiting: waiting.get(x.item.id) } : {}) })),
+      toIssue: held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length).map((x) => ({ itemId: x.item.id, orderNo: x.order.number, orderedAt: x.order.createdAt, status: x.item.status, productName: itemName(x.order, x.item), lines: x.lines.map((l) => ({ materialId: l.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty })), ...(several ? { placeId: x.place } : {}), ...(waiting.has(x.item.id) ? { waiting: waiting.get(x.item.id) } : {}) })),
       usedWithoutNote: whOut.usedWithoutNote(db).filter(inScope(scope.at)),
       // (The workshop brings their blank: nothing to issue for those lines, said on the card; W-67.)
       house: whOut.houseBrings(db, openItems()).map((x) => { const f = store.findItem(x.itemId); return { ...x, productName: f ? itemName(f.order, f.item) : { en: '', ar: '' } }; }),
@@ -1114,7 +1124,26 @@ function mount(app, deps) {
   const productOfItem = (itemId) => { const f = itemId ? store.findItem(itemId) : null; return f ? itemName(f.order, f.item) : null; };
   // (A slip for several jobs, picture ni-w1a: each job with its product; its lines say whose each is.)
   const hoRow = (n) => ({ ...noteRow(n), lines: whHouse.linesLeft(store.db, n), backs: whHouse.backsOf(store.db, n.id).map((b) => ({ id: b.id, no: b.no, date: b.date, at: b.at, by: b.by || null, status: b.status })), partyName: partyName(n.partyId), ...(productOfItem(n.itemId) ? { productName: productOfItem(n.itemId) } : {}),
-    ...(n.jobs ? { jobs: n.jobs.map((j) => ({ ...j, ...(productOfItem(j.itemId) ? { productName: productOfItem(j.itemId) } : {}) })) } : {}) });
+    ...(n.jobs ? { jobs: n.jobs.map((j) => ({ ...j, ...(productOfItem(j.itemId) ? { productName: productOfItem(j.itemId) } : {}) })) } : {}),
+    // (Stage 2: a slip waiting for «سلّم»: who hands it over there, and whether one of its jobs was done or cancelled
+    // meanwhile, so it can only be cancelled.)
+    ...(n.status === 'pending' ? { keepers: keepersAt(store.db, whHouse.fromOf(n)), ...(whHouse.jobsOf(n).some((j) => !jobOpen(store.db, j.itemId)) ? { stale: true } : {}) } : {}) });
+  /**
+   * Who hands slips over at one of our places (stage 2, proposal 15): the storekeepers and the Operations cover with
+   * «يسلّم للمطابع والورش ويستلم منهم» who work there (not Management): their names.
+   */
+  const keepersAt = (db, placeId) => (db.staff || []).filter((u) => {
+    if (u.active === false) return false;
+    const rs = roles.rolesOf(u);
+    if (rs.includes('owner') || !roles.permsOf(rs, roles.permCtx(db, u)).has('wh.workshop')) return false;
+    const sc = places.scopeOf(db, { id: u.id, roles: rs });
+    return !sc || sc.includes(placeId);
+  }).map((u) => u.name || u.username);
+  /** Whether a slip's job is still open: its order paid and not cancelled, the item not issued, done or cancelled. */
+  const jobOpen = (db, itemId) => {
+    const f = store.findItem(itemId);
+    return Boolean(f && !f.order.cancelled && slipOpen(db, f.item));
+  };
   const backRow = (n) => ({ ...noteRow(n), partyName: partyName(n.partyId) });
   /** What each printer & workshop holds of ours now: [{ partyId, partyName, lines: [{ materialId, variantId, qty, value }], pieces, value }]. */
   const atHouses = (db) => {
@@ -1147,6 +1176,9 @@ function mount(app, deps) {
       out: whHouse.openHandovers(db).filter(shown).map((n) => ({ ...hoRow(n), ...(n.due && n.due < today ? { overdue: true } : {}), ...(n.due === today ? { dueToday: true } : {}) }))
         .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.at).localeCompare(String(b.at))),
       gaps: whHouse.waitingGaps(db).map(backRow),
+      // (Stage 2, proposals 4 and 15: slips made with a send, waiting for «سلّم» at the places shown; `canHand` when this
+      // person may hand them over.)
+      pending: whHouse.pendingSlips(db).filter(shown).map((n) => ({ ...hoRow(n), ...(perms(req).has('wh.workshop') && places.worksIn(db, req.adminWho, whHouse.fromOf(n)) ? { canHand: true } : {}) })),
       notes: (db.stockNotes || []).filter((n) => n.type === 'handover' || n.type === 'back').filter(shown).slice(-200).reverse().map((n) => (n.type === 'handover' ? hoRow(n) : backRow(n))),
       places: atHouses(db),
     }));
@@ -1242,6 +1274,8 @@ function mount(app, deps) {
    * free (`shelf`: less waste waiting), what is reserved for it there (`reserved`), what goes on the slip by default
    * (`onSlip`: the shelf going to the jobs in the order sent), and when short (`short`), our other places that have it
    * free (`elsewhere`: a transfer or that place's own slip; proposal 4 is stage 2).
+   * Stage 2 (proposals 4 and 15): whoever sends without the tick (or not working at that place) sees the block too: the
+   * slip goes to that place's storekeeper (`keepers`), and each other place's storekeepers are named in `elsewhere`.
    */
   app.get('/api/admin/warehouse/send-slip', guard, (req, res) => {
     const db = store.db;
@@ -1272,11 +1306,11 @@ function mount(app, deps) {
         if (!left.has(k)) left.set(k, Math.max(0, freeAt(from, m, l.variantId)));
         const onSlip = blind ? l.qty : Math.min(l.qty, left.get(k));
         left.set(k, Math.round((left.get(k) - Math.min(l.qty, left.get(k))) * 1000) / 1000);
-        const rl = r && r.place === from ? r.lines.find((x) => x.materialId === l.materialId && (x.variantId || '') === l.variantId) : null;
+        const rl = r ? r.lines.find((x) => (x.place || r.place) === from && x.materialId === l.materialId && (x.variantId || '') === l.variantId) : null;
         const short = blind ? 0 : Math.round((l.qty - onSlip) * 1000) / 1000;
         const elsewhere = short > 1e-9 ? live.filter((p) => p !== from).map((p) => {
           const theirs = reservedLines(p).get(k) || 0;
-          return { placeId: p, name: placeLabel(p), free: Math.round((freeAt(p, m, l.variantId) - theirs) * 1000) / 1000 };
+          return { placeId: p, name: placeLabel(p), free: Math.round((freeAt(p, m, l.variantId) - theirs) * 1000) / 1000, keepers: keepersAt(db, p) };
         }).filter((x) => x.free > 1e-9) : [];
         return { materialId: l.materialId, variantId: l.variantId, ...lineInfo(l.materialId, l.variantId), need: l.qty, shelf: freeAt(from, m, l.variantId), reserved: rl ? Math.min(rl.qty, l.qty) : 0, onSlip,
           ...(short > 1e-9 ? { short } : {}), ...(elsewhere.length ? { elsewhere } : {}) };
@@ -1284,7 +1318,7 @@ function mount(app, deps) {
       return { itemId: item.id, jobId: job ? job.id : null, orderNo: order.number, productName: itemName(order, item), ...(open ? {} : { issued: true }), lines };
     });
     res.json(view(req, {
-      canHand, hander: whoName(req), place: from, placeName: placeLabel(from),
+      canHand, hander: whoName(req), keepers: keepersAt(db, from), place: from, placeName: placeLabel(from),
       ...(places.several(db) ? { places: live.filter((p) => places.worksIn(db, req.adminWho, p)).map((p) => ({ id: p, name: placeLabel(p), ...(p === own ? { sending: true } : {}) })) } : {}),
       jobs: out,
     }));
@@ -1314,26 +1348,98 @@ function mount(app, deps) {
   };
   /**
    * The send's hook (src/app.js, wh: wiring; the main chat's shape of 3 Dec, with `req` for who hands over and where):
-   * the send's `slip` ({ place?, note?, lines: [{ itemId?, materialId, variantId, qty }] }) for its jobs ([{ order, item,
-   * job }]), to the printer or workshop `houseId`, back by `due`. Null when the slip has no pieces. `dry`: only checked,
-   * before the files and the message (a refusal throws its HttpError, and nothing is sent); else made (inside the send's
-   * store.mutate): the note (WS-…). Needs «wh.workshop» and a place the person works in; not for a job already issued or
-   * done; only what that place's shelf holds.
+   * the send's `slip` ({ place?, note?, lines: [{ itemId?, materialId, variantId, qty }], cover? }) for its jobs ([{ order,
+   * item, job }]), to the printer or workshop `houseId`, back by `due`. Null when the slip has no pieces. `dry`: only
+   * checked, before the files and the message (a refusal throws its HttpError, and nothing is sent); else made (inside
+   * the send's store.mutate). Not for a job already issued or done; only what a place's shelf holds.
+   * Stage 1: whoever has «wh.workshop» and works at the place hands the slip over with the send (WS-…, `status: 'out'`).
+   * Stage 2 (proposals 4 and 15):
+   *  - anyone else: the slip waits for that place's storekeeper to hand it over («سلّم»: `waits: 'keeper'`);
+   *  - `cover: { how: 'there' | 'stock', lines: [{ itemId?, materialId, variantId, qty, place? }] }`, what the place was
+   *    short of: 'there', each other place hands its pieces over itself, on its own slip (`waits: 'there'`); 'stock',
+   *    they come to the sending place by a transfer first, and it hands them over then (`waits: 'stock'`, its shelf not
+   *    checked now).
+   * Returns { note, more: [notes], said }: `note` the sending place's slip (else the first other one).
    */
   const handOverForSend = (req, db, { jobs, houseId, slip, due = null, at = new Date().toISOString(), dry = false }) => {
-    if (!slip || typeof slip !== 'object' || !Array.isArray(slip.lines) || !slip.lines.some((l) => l && Number(l.qty) > 0)) return null;
-    if (!perms(req).has('wh.workshop')) throw new HttpError(403, 'whSlipNoTick');
+    const has = (list) => Array.isArray(list) && list.some((l) => l && Number(l.qty) > 0);
+    const cover = slip && typeof slip === 'object' && slip.cover && typeof slip.cover === 'object' && has(slip.cover.lines) ? slip.cover : null;
+    if (!slip || typeof slip !== 'object' || (!has(slip.lines) && !cover)) return null;
     const date = day(at);
     lockCheck(date);
     for (const j of jobs) if (!slipOpen(db, j.item)) throw new HttpError(409, 'whIssued');
-    const placeId = actAt(req, db, slip.place);
-    const r = whHouse.cleanSlip(db, { houseId, due, lines: slip.lines, note: slip.note }, { jobs: jobs.map((j) => ({ itemId: j.item.id })), parties: parties(), productOf, placeId });
-    if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : r.error === 'whWasteHeld' || r.error === 'whNotOnShelf' ? 409 : 400, r);
-    if (!r.lines.length) return null;
+    const live = places.liveIds(db);
+    // (The place the blanks leave from: as sent, else the place the first order is reserved at.)
+    const asked = typeof slip.place === 'string' && slip.place ? slip.place : '';
+    if (asked && !live.includes(asked)) throw new HttpError(404, 'whPlaceUnknown');
+    const from = asked || places.orderPlace(db, jobs[0].order);
+    const canHand = perms(req).has('wh.workshop') && places.worksIn(db, req.adminWho, from);
+    // (Whoever doesn't see quantities, W-14: a waiting slip isn't checked against a shelf they can't see; the storekeeper's
+    // «سلّم» is.)
+    const sees = perms(req).has('wh.qty');
+    const jobIds = jobs.map((j) => ({ itemId: j.item.id }));
+    const clean = (lines, placeId, check) => {
+      const r = whHouse.cleanSlip(db, { houseId, due, lines, note: slip.note }, { jobs: jobIds, parties: parties(), productOf, placeId: check ? placeId : null, noShelf: !check });
+      if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : r.error === 'whWasteHeld' || r.error === 'whNotOnShelf' ? 409 : 400, r);
+      return r;
+    };
+    const made = [];
+    if (has(slip.lines)) {
+      const r = clean(slip.lines, from, canHand || sees);
+      if (r.lines.length) made.push({ r, placeId: from, waits: canHand ? null : 'keeper' });
+    }
+    if (cover) {
+      if (cover.how !== 'there' && cover.how !== 'stock') throw new HttpError(400, 'whSlipPlace');
+      if (cover.how === 'stock') {
+        const r = clean(cover.lines, from, false);
+        if (r.lines.length) made.push({ r, placeId: from, waits: 'stock' });
+      } else {
+        const byPlace = new Map();
+        for (const l of cover.lines) {
+          if (!l || typeof l !== 'object' || !(Number(l.qty) > 0)) continue;
+          const p = typeof l.place === 'string' ? l.place : '';
+          if (!live.includes(p) || p === from) throw new HttpError(400, 'whSlipPlace');
+          byPlace.set(p, [...(byPlace.get(p) || []), l]);
+        }
+        for (const [p, ls] of byPlace) {
+          const r = clean(ls.map(({ place, ...l }) => l), p, sees);
+          if (r.lines.length) made.push({ r, placeId: p, waits: 'there' });
+        }
+      }
+    }
+    if (!made.length) return null;
+    // (A piece two slips of the same place carry is checked together: the sending place's and its own after a transfer
+    // are never both checked, the second waits for the transfer.)
     if (dry) return { ok: true };
-    const n = whHouse.applySlip(db, { ...r, jobs: jobs.map((j) => ({ order: j.order, item: j.item, jobId: j.job ? j.job.id : null })), date, at, by: whoName(req), newId: uuid, placeId });
-    return { note: hoRow(n), said: L(`hand-over slip ${n.no}${atSaid(n, 'en')}: ${linesSaid(n.lines, 'en')}`, `إيصال تسليم ${n.no}${atSaid(n, 'ar')}: ${linesSaid(n.lines, 'ar')}`) };
+    const notes = made.map(({ r, placeId, waits }) => whHouse.applySlip(db, { ...r, jobs: jobs.map((j) => ({ order: j.order, item: j.item, jobId: j.job ? j.job.id : null })), date, at, by: whoName(req), newId: uuid, placeId, waits }));
+    const said = notes.map((n) => (n.status === 'pending'
+      ? L(`hand-over slip ${n.no}${atSaid(n, 'en')}, waiting for the storekeeper there to hand it over: ${linesSaid(n.lines, 'en')}`, `إيصال تسليم ${n.no}${atSaid(n, 'ar')} مستني أمين المكان يسلّمه: ${linesSaid(n.lines, 'ar')}`)
+      : L(`hand-over slip ${n.no}${atSaid(n, 'en')}: ${linesSaid(n.lines, 'en')}`, `إيصال تسليم ${n.no}${atSaid(n, 'ar')}: ${linesSaid(n.lines, 'ar')}`)));
+    return { note: hoRow(notes[0]), more: notes.slice(1).map(hoRow), said: L(said.map((x) => x.en).join('; '), said.map((x) => x.ar).join('؛ ')) };
   };
+  /**
+   * «سلّم» (stage 2, proposals 4 and 15): a slip made with a send and waiting for this place, handed over now by whoever
+   * has «wh.workshop» there (Management too): only what the place's shelf holds; never for a job done, issued or
+   * cancelled meanwhile (that slip is only cancelled).
+   */
+  app.post('/api/admin/warehouse/handovers/:id/hand', guard, (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const ho = whHouse.noteOf(db, String(req.params.id || ''), 'handover');
+      if (!ho) throw new HttpError(404, 'whHandoverGone');
+      if (ho.status !== 'pending') throw new HttpError(409, ho.status === 'cancelled' ? 'whHandoverCancelled' : 'whNotPending');
+      actAt(req, db, whHouse.fromOf(ho));
+      for (const j of whHouse.jobsOf(ho)) if (!jobOpen(db, j.itemId)) throw new HttpError(409, 'whIssued');
+      const r = whHouse.handPending(db, ho, { date, at, by: whoName(req), newId: uuid, productOf });
+      if (r.error) throw fail(req, r.error === 'whWasteHeld' || r.error === 'whNotOnShelf' ? 409 : 400, r);
+      return r;
+    });
+    const who = partyName(n.partyId);
+    res.locals.summary = L(`Handed over ${n.no}${atSaid(n, 'en')} to ${who.en} for ${n.jobs ? 'orders' : 'order'} ${n.orderNo} (made with the send): ${linesSaid(n.lines, 'en')}`, `سلّم ${n.no}${atSaid(n, 'ar')} لـ${who.ar} ${n.jobs ? 'للطلبات' : 'لطلب'} ${n.orderNo} (اتعمل مع الإرسال): ${linesSaid(n.lines, 'ar')}`);
+    res.json(view(req, { note: hoRow(n) }));
+  });
   /**
    * Pieces back on our shelf for a hand-over's item done meanwhile: what it still takes of them, taken now
    * (whHouse.takeBack). A slip for several jobs: each line for its own job's item.
@@ -1371,13 +1477,17 @@ function mount(app, deps) {
       const ho = whHouse.noteOf(db, req.params.id, 'handover');
       if (!ho) throw new HttpError(404, 'whHandoverGone');
       const to = backTo(req, db, ho, null);
+      // (Stage 2: a slip still waiting for «سلّم» moved nothing: nothing comes back, nothing is taken again.)
+      const waited = ho.status === 'pending';
       const r = whHouse.cancelHandover(db, ho, { date, at, by: whoName(req), newId: uuid, productOf, place: partyName(ho.partyId), to });
       if (r.error) throw fail(req, 409, r);
-      takeBackFor(db, ho, ho.lines, { date, at, by: whoName(req), placeId: to });
+      if (!waited) takeBackFor(db, ho, ho.lines, { date, at, by: whoName(req), placeId: to });
       return r;
     });
     const who = partyName(n.partyId);
-    res.locals.summary = L(`Cancelled hand-over ${n.no} to ${who.en}: its pieces are back on our shelf`, `لغى إيصال التسليم ${n.no} لـ${who.ar}: القطع رجعت الرف`);
+    res.locals.summary = n.waited
+      ? L(`Cancelled hand-over slip ${n.no} to ${who.en}, which was waiting to be handed over: nothing had left our shelf`, `لغى إيصال التسليم ${n.no} لـ${who.ar} اللي كان مستني يتسلّم: مفيش حاجة كانت خرجت من الرف`)
+      : L(`Cancelled hand-over ${n.no} to ${who.en}: its pieces are back on our shelf`, `لغى إيصال التسليم ${n.no} لـ${who.ar}: القطع رجعت الرف`);
     res.json(view(req, { note: hoRow(n) }));
   });
   // Back from a workshop «استلام من ورشة»: { lines: [{ materialId, variantId, good, spoiled, missing, unused }], note?,

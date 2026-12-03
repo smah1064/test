@@ -226,6 +226,8 @@ window.AdminWarehouseWs = (() => {
   }
   function statusTag(kit, ho) {
     if (ho.status === 'cancelled') return kit.tag(kit.t('wh.ws.st.cancelled'), 'red');
+    // (Stage 2, proposals 4 and 15: made with a send, waiting for the place's «سلّم».)
+    if (ho.status === 'pending') return kit.tag(kit.t('wh.ws.st.pending'), 'amber');
     if (ho.status === 'back') return kit.tag(kit.t('wh.ws.st.back'), 'green');
     return dueTag(kit, ho);
   }
@@ -238,7 +240,7 @@ window.AdminWarehouseWs = (() => {
     return kit.tag(kit.t('wh.ws.st.done'), 'green');
   }
   const errRule = (kit, msg) => (msg ? `<div class="rule bad ws-err" role="alert"><span aria-hidden="true">⚠</span><span>${kit.esc(msg)}</span></div>` : '');
-  const findHo = (d, id) => (id ? ((d && d.out) || []).find((x) => x.id === id) || ((d && d.notes) || []).find((x) => x.type === 'handover' && x.id === id) || null : null);
+  const findHo = (d, id) => (id ? ((d && d.out) || []).find((x) => x.id === id) || ((d && d.pending) || []).find((x) => x.id === id) || ((d && d.notes) || []).find((x) => x.type === 'handover' && x.id === id) || null : null);
   const backsOf = (d, ho) => ((d && d.notes) || []).filter((n) => n.type === 'back' && n.handoverId === ho.id);
   const placeOf = (d, pid) => ((d && d.places) || []).find((p) => p.partyId === pid) || null;
   const phoneOf = (kit, pid) => {
@@ -325,10 +327,28 @@ window.AdminWarehouseWs = (() => {
     });
     return kit.table([[t('wh.col.note')], [t('wh.col.what')], [t('wh.col.by')], [t('wh.col.when')], [kit.seesQty() ? t('wh.col.qty') : '', 'n']], rows);
   }
+  /** Who hands a waiting slip over: «مستني محمود حسن يسلّمهم», or the transfer it waits for; or that it can only be cancelled. */
+  function waitSaid(kit, ho) {
+    const at = kit.tr(kit.placeName(ho.placeId || 'main')) || '';
+    if (ho.stale) return kit.t('wh.ws.stale');
+    const names = (ho.keepers || []).map((x) => iso(kit.who(x) || x));
+    const who = names.length ? names.join(kit.ar() ? ' أو ' : ' or ') : kit.t('wh.ws.keeperOf', { place: iso(at) });
+    return ho.waits === 'stock' ? kit.t('wh.ws.waitsStock', { place: iso(at), who }) : kit.t('wh.ws.waitsFor', { who });
+  }
+  /** A slip waiting for «سلّم» (picture 1b's «WS-0025 · مستني كريم عادل يسلّمه»): «سلّم» for whoever may. */
+  function pendingRowHtml(kit, ho) {
+    const { esc, t } = kit;
+    const at = kit.tr(kit.placeName(ho.placeId || 'main')) || '';
+    const title = `${kit.noteNo(ho.no)}${ho.orderNo ? ` ${kit.code(ho.orderNo)}` : ''} ${kit.tag(`📍 ${at}`)}`;
+    const sub = joinSaid(kit, [houseName(kit, ho), linesText(kit, ho, 3), waitSaid(kit, ho)]);
+    const go = ho.canHand && !ho.stale ? kit.btn(t('wh.ws.hand'), `data-ws-hand="${esc(ho.id)}"`, 'btn-dark') : '';
+    return kit.row(kit.ico('⏳', ho.stale ? 'red' : 'amber'), title, esc(sub), `<div class="wacts">${go}${kit.btn(t('wh.ws.slipBtn'), `data-ws-open="${esc(ho.id)}"`)}</div>`, `data-ws-pending="${esc(ho.no)}"`);
+  }
   function listView(kit, d) {
     const { esc, t } = kit;
     const gs = groups(d.out, d.places, d.gaps);
-    return `<div class="wcard ws-list"><div class="whead"><h2>${esc(t('wh.home.atWorkshops'))}</h2><span class="muted small">${esc(t('wh.home.stillOurs'))}</span></div>
+    const waiting = (d.pending || []).length ? `<div class="wcard ws-pending"><div class="whead"><h2>${esc(t('wh.ws.pendingH'))}</h2><span class="muted small">${esc(t('wh.ws.pendingSub'))}</span></div><div class="wrows">${d.pending.map((ho) => pendingRowHtml(kit, ho)).join('')}</div></div>` : '';
+    return `${waiting}<div class="wcard ws-list"><div class="whead"><h2>${esc(t('wh.home.atWorkshops'))}</h2><span class="muted small">${esc(t('wh.home.stillOurs'))}</span></div>
         ${gs.length ? gs.map((g) => groupHtml(kit, g)).join('') : kit.empty(t('wh.home.noneOut'))}
         <p class="muted small ws-how">${esc(t('wh.ws.howTo'))}</p></div>
       <div class="wcard"><div class="whead"><h2>${esc(t('wh.ws.latest'))}</h2><span class="muted small">${esc(t('wh.ws.latestSub'))}</span></div>${notesHtml(kit, d)}</div>`;
@@ -356,16 +376,18 @@ window.AdminWarehouseWs = (() => {
         ${ho.note ? `<p class="small ws-pnote"><b>${esc(t('wh.ws.note'))}:</b> ${esc(ho.note)}</p>` : ''}
         <p class="small muted ws-due">${esc(ho.due ? t('wh.ws.dueLine', { day: kit.longDay(ho.due) }) : t('wh.ws.noDueLine'))}</p>
         <div class="sig"><div class="signed">${esc(kit.who(ho.by))}</div><div>${esc(t('wh.ws.signature'))}</div></div>
-        <p class="small muted ws-by">${esc(t('wh.ws.handedBy', { name: kit.who(ho.by) }))}</p>
+        <p class="small muted ws-by">${esc(ho.status === 'pending' ? t('wh.ws.askedBy', { name: kit.who(ho.by) }) : `${t('wh.ws.handedBy', { name: kit.who(ho.by) })}${ho.asked && ho.asked.by ? ` ${t('wh.ws.askedBy', { name: kit.who(ho.asked.by) })}` : ''}`)}</p>
       </div>`;
   }
   function slipCard(kit, st, ho) {
     const { esc, t } = kit;
     const acts = `<div class="wacts">${kit.btn(`🖨️ ${t('wh.ws.print')}`, 'data-ws-print')}${kit.btn(`💬 ${t('wh.ws.whatsapp')}`, 'data-ws-wa', 'btn-whatsapp')}</div>`;
-    const canCancel = ho.status === 'out' && !(ho.backs || []).length && kit.has('wh.workshop');
+    const canCancel = (ho.status === 'out' || ho.status === 'pending') && !(ho.backs || []).length && kit.has('wh.workshop');
+    const wait = ho.status === 'pending' ? kit.rule('⏳', `${esc(waitSaid(kit, ho))}${ho.canHand && !ho.stale ? ` ${kit.btn(t('wh.ws.hand'), `data-ws-hand="${esc(ho.id)}"`, 'btn-dark')}` : ''}`, ho.stale ? 'bad' : 'warn') : '';
     return `<div class="wcard ws-slip" data-ws-slip="${esc(ho.no)}">
         <div class="whead"><h2>${esc(t('wh.ws.slip'))}<small>${statusTag(kit, ho)}</small></h2>${acts}</div>
         ${ho.status === 'cancelled' ? kit.rule('↩', esc(t('wh.ws.wasCancelled')), 'bad') : ''}
+        ${wait}
         ${paperHtml(kit, ho)}
         ${st.errAt === 'slip' ? errRule(kit, st.err) : ''}
         ${canCancel ? `<div class="wacts ws-cancel">${kit.btn(`✕ ${t('wh.ws.cancel')}`, 'data-ws-cancel', 'no-btn')}</div>` : ''}
@@ -629,6 +651,8 @@ window.AdminWarehouseWs = (() => {
     }).join('');
   }
   function openView(kit, d, st, ho) {
+    // (Stage 2: a slip waiting for «سلّم»: nothing is at the printer or workshop yet, nothing to count back.)
+    if (ho.status === 'pending') return `${backBtn(kit)}${slipCard(kit, st, ho)}`;
     const backs = backsOf(d, ho);
     const right = ho.status === 'out' && kit.has('wh.workshop') ? backForm(kit, d, st, ho) : backSummary(kit, d, ho, backs);
     return `${backBtn(kit)}<div class="g2 even">${slipCard(kit, st, ho)}${right}</div>${gapCards(kit, ho, backs)}${returnsCard(kit, ho, backs)}`;
@@ -701,6 +725,19 @@ window.AdminWarehouseWs = (() => {
     try { await kit.reloadHome(); } catch (e) { /* the refresh says it */ }
     await kit.refresh();
   }
+  /** «سلّم» (stage 2): a slip made with a send handed over now; its paper opens. */
+  async function hand(kit, d, id) {
+    const { t } = kit;
+    const st = kit.state('ws');
+    const ho = findHo(d, id);
+    if (!ho) return;
+    const res = await post(kit, st, 'slip', `/api/admin/warehouse/handovers/${encodeURIComponent(ho.id)}/hand`, {});
+    if (!res || !res.note) { kit.render(); return; }
+    Object.assign(st, { open: res.note.id, slip: null, err: '', errAt: '' });
+    kit.toast(t('wh.ws.handed', { no: res.note.no, house: iso(houseName(kit, res.note)) }));
+    try { await kit.reloadHome(); } catch (e) { /* the refresh says it */ }
+    await kit.refresh();
+  }
   async function saveBack(kit, d) {
     const { t } = kit;
     const st = kit.state('ws');
@@ -758,6 +795,7 @@ window.AdminWarehouseWs = (() => {
     if (at('[data-ws-print]')) { printSlip(kit, d); return true; }
     if (at('[data-ws-wa]')) { sendWhatsapp(kit, d); return true; }
     if (at('[data-ws-cancel]')) { await cancel(kit, d); return true; }
+    if ((x = at('[data-ws-hand]'))) { await hand(kit, d, x.dataset.wsHand); return true; }
     if (at('[data-ws-give]')) { await give(kit); return true; }
     if (at('[data-ws-add]')) { await addLine(kit); return true; }
     if ((x = at('[data-ws-drop]')) && st.slip) {

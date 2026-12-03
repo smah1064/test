@@ -44,7 +44,13 @@ const document = {
   getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], activeElement: null,
   createElement: () => ({ setAttribute() {}, style: {} }), body: { appendChild() {} },
 };
-const ctx = { window, document, Intl, Date, Math, JSON, Number, String, Object, Array, Set, Map, Promise, Error, encodeURIComponent, decodeURIComponent, setTimeout, clearTimeout };
+// The screen's «النهارده» / «امبارح» against the fixtures' day (3 Dec 2026, 2 pm in Cairo), whatever day the test runs.
+const NOW = Date.parse('2026-12-03T12:00:00Z');
+class FixedDate extends Date {
+  constructor(...a) { super(...(a.length ? a : [NOW])); }
+  static now() { return NOW; }
+}
+const ctx = { window, document, Intl, Date: FixedDate, Math, JSON, Number, String, Object, Array, Set, Map, Promise, Error, encodeURIComponent, decodeURIComponent, setTimeout, clearTimeout };
 vm.runInNewContext(read('public/vendor/qrcode-generator-1.4.4.js'), ctx);
 window.qrcode = ctx.qrcode;
 vm.runInNewContext(read('public/js/admin-warehouse.js'), ctx);
@@ -243,7 +249,7 @@ test('the list for Management: the value on the way, each transfer\'s value and 
 test('send (picture 4a): the places, what Main has free under each box, the rule as typed, the value for prices only', async () => {
   const kit = await as({ perms: ['wh', 'wh.qty', 'wh.issue', 'wh.receive'] });
   const { st, html } = part(kit);
-  Object.assign(st, { open: null, filter: 'all', send: { from: 'main', to: 'nasr', order: ['tee', 'mug'], values: { tee: { 'white|S': '6' }, mug: { '': '12' } }, shown: {}, found: [], findQ: '', err: '', bad: [] }, at: { place: 'main', items: noMoney(ITEMS), time: Date.now() } });
+  Object.assign(st, { open: null, filter: 'all', send: { from: 'main', to: 'nasr', order: ['tee', 'mug'], values: { tee: { 'white|S': '6' }, mug: { '': '12' } }, shown: {}, found: [], findQ: '', err: '', bad: [] }, at: { place: 'main', items: noMoney(ITEMS), time: NOW } });
   let out = html(noMoney(LIST));
   let text = strip(out);
   assert.match(out, /<select id="tr-from"[^>]*>[^]*?value="main" selected/, 'from: the place picked');
@@ -269,7 +275,7 @@ test('send (picture 4a): the places, what Main has free under each box, the rule
   // Management: the value (pieces × about what one is worth).
   const kitM = await as({ perms: ['wh', 'wh.qty', 'wh.prices', 'wh.issue', 'wh.receive', 'approvals'], owner: true, mine: null });
   const pm = part(kitM);
-  Object.assign(pm.st, { send: { from: 'main', to: 'nasr', order: ['tee'], values: { tee: { 'white|S': '6' } }, shown: {}, found: [], findQ: '', err: '', bad: [] }, at: { place: 'main', items: ITEMS, time: Date.now() } });
+  Object.assign(pm.st, { send: { from: 'main', to: 'nasr', order: ['tee'], values: { tee: { 'white|S': '6' } }, shown: {}, found: [], findQ: '', err: '', bad: [] }, at: { place: 'main', items: ITEMS, time: NOW } });
   text = strip(pm.html(LIST));
   assert.match(text, /قيمة التحويل/);
   assert.match(text, /٦ × ١٠٠(٫٠٠)? ج\.م\. = ٦٠٠(٫٠٠)? ج\.م\./, '6 × 100 = 600');

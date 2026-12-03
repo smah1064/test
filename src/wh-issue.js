@@ -52,15 +52,27 @@ function reservations(db, open) {
   const byMaterial = new Map();
   const byPlace = new Map();
   const items = [];
+  // (No printing in house, stage 2 (pictures 1a / 1b): a slip waiting for «سلّم» holds its pieces for its jobs at its own
+  // place, e.g. Nasr City's slip for the 6 its storekeeper hands over; the rest of the item at the place it is reserved at.)
+  const waiting = new Map();
+  for (const ho of whHouse.pendingSlips(db)) {
+    for (const l of ho.lines || []) {
+      const id = whHouse.ownerOf(ho, l).itemId;
+      if (!waiting.has(id)) waiting.set(id, []);
+      waiting.get(id).push({ materialId: l.materialId, variantId: l.variantId, qty: l.qty, place: whHouse.fromOf(ho) });
+    }
+  }
   for (const x of [...open].sort((a, b) => String(a.order.createdAt).localeCompare(String(b.order.createdAt)) || (a.order.items || []).indexOf(a.item) - (b.order.items || []).indexOf(b.item))) {
     if (taken(db, x.item.id)) continue;
     // (Stage 3: less what was handed over to a workshop for it, W-44.)
-    const lines = whHouse.planLeft(db, x.item, x.args);
-    if (!lines.length) continue;
+    const plan = whHouse.planLeft(db, x.item, x.args);
+    if (!plan.length) continue;
     const place = places.orderPlace(db, x.order);
-    if (!byPlace.has(place)) byPlace.set(place, new Map());
+    const lines = splitAt(plan, waiting.get(x.item.id) || [], place);
     for (const l of lines) {
-      for (const map of [byMaterial, byPlace.get(place)]) {
+      const p = l.place || place;
+      if (!byPlace.has(p)) byPlace.set(p, new Map());
+      for (const map of [byMaterial, byPlace.get(p)]) {
         if (!map.has(l.materialId)) map.set(l.materialId, {});
         const r = map.get(l.materialId);
         r[keyOf(l)] = round3((r[keyOf(l)] || 0) + l.qty);
@@ -69,6 +81,34 @@ function reservations(db, open) {
     items.push({ order: x.order, item: x.item, lines, place });
   }
   return { byMaterial, byPlace, items };
+}
+/**
+ * An item's plan with the part its waiting slips hold at another place: those lines say their `place`; the rest keep
+ * the item's own (no `place`). A waiting slip never holds more than the item still takes.
+ */
+function splitAt(plan, waiting, place) {
+  if (!waiting.length) return plan;
+  const out = [];
+  for (const l of plan) {
+    let left = l.qty;
+    for (const w of waiting) {
+      if (w.materialId !== l.materialId || keyOf(w) !== keyOf(l) || !(w.qty > 1e-9) || !(left > 1e-9)) continue;
+      const q = round3(Math.min(w.qty, left));
+      w.qty = round3(w.qty - q);
+      left = round3(left - q);
+      if (w.place === place) out.push({ ...l, qty: q });
+      else out.push({ ...l, qty: q, place: w.place });
+    }
+    if (left > 1e-9) out.push({ ...l, qty: left });
+  }
+  // (One line per piece and place, as before.)
+  const merged = [];
+  for (const l of out) {
+    const same = merged.find((x) => x.materialId === l.materialId && keyOf(x) === keyOf(l) && (x.place || '') === (l.place || ''));
+    if (same) same.qty = round3(same.qty + l.qty);
+    else merged.push(l);
+  }
+  return merged;
 }
 /** What paid items hold at some of our places (a screen showing them): Map(materialId → { [variantId]: qty }). */
 function reservedAt(res, at) {
@@ -102,9 +142,10 @@ function waitingItems(db, res) {
   const out = new Map();
   const asked = [];
   for (const it of res.items) {
-    const place = it.place || MAIN;
     const short = [];
     for (const l of it.lines) {
+      // (Stage 2: a line a waiting slip holds at another of our places waits on that place's shelf.)
+      const place = l.place || it.place || MAIN;
       const k = shelf(place, l.materialId, l.variantId);
       const has = Math.max(0, left.get(k));
       if (has + 1e-9 < l.qty) {
@@ -152,6 +193,8 @@ function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy 
     const fail = (error) => ({ error, itemId: item.id, orderNo: order.number });
     if (places.orderPlace(db, order) !== placeId) return fail('whIssueTwoPlaces');
     if (taken(db, item.id)) return fail('whIssued');
+    // (No printing in house, stage 2: its blanks are on a slip waiting for «سلّم»: they go to the printer or workshop.)
+    if (whHouse.pendingFor(db, item.id).length) return fail('whSlipWaiting');
     // (Stage 3: what a workshop holds for it, or gave back made, is not issued again: 'whHandedOver', W-44.)
     const plan = whHouse.planLeft(db, item, args);
     if (!plan.length) return fail(stock.planForItem(db, item, args).length ? 'whHandedOver' : 'whNothingToIssue');
