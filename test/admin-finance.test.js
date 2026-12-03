@@ -435,6 +435,14 @@ test('a material checked before it is sent: the server\'s own reading; rows left
   assert.deepStrictEqual(bad({ suppliers: [{ partyId: 's1', price: '30' }, { partyId: 's1', price: '31' }] }), ['fin.md.e.twice', 2, 'sup-1']);
   assert.deepStrictEqual(bad({ suppliers: [{ partyId: 's1', price: '' }] }), ['fin.md.e.price', 1, 'price-0']);
   assert.deepStrictEqual(bad({ suppliers: [{ partyId: 's1', price: '3.555' }] }), ['fin.md.e.price', 1, 'price-0']);
+  // W-95 (the owner's rule of 3 Dec 2026): a new item names its kind (three kinds, no ready-made pieces); sent, the server keeps it.
+  assert.deepStrictEqual([H.checkMaterial(d, { isNew: true }).error, H.checkMaterial(d, { isNew: true }).field], ['fin.md.e.kind', 'kind']);
+  assert.strictEqual(H.checkMaterial({ ...d, kind: 'ready' }, { isNew: true }).error, 'fin.md.e.kind');
+  const film = H.checkMaterial({ ...d, kind: 'supply' }, { isNew: true }).body;
+  assert.strictEqual(film.kind, 'supply');
+  assert.deepStrictEqual(plain(stock.cleanMaterial(film, { parties, needKind: true }).material), film);
+  assert.ok(!('kind' in H.checkMaterial(d).body), 'a change with no kind picked: kept as it is');
+  assert.deepStrictEqual(plain(H.KINDS), ['blank', 'supply', 'packaging']);
 });
 
 test('a recipe checked before it is sent: the server\'s own reading; a material no longer used or twice is refused', () => {
@@ -448,6 +456,11 @@ test('a recipe checked before it is sent: the server\'s own reading; a material 
   assert.deepStrictEqual(bad([rows[0], { materialId: 'old', qty: '1' }]), ['fin.rc.e.archived', 2, 'mat-1']);
   assert.deepStrictEqual(bad([rows[0], { materialId: 'mug', qty: '2' }]), ['fin.rc.e.twice', 2, 'mat-1']);
   assert.deepStrictEqual(bad([{ materialId: 'film', qty: '0.0001' }]), ['fin.rc.e.qty', 1, 'qty-0']);
+  // W-95: blanks only. The dialog offers blanks (and an item not sorted yet that a recipe takes already); a supply refused.
+  const kinded = [{ id: 'mug', kind: 'blank' }, { id: 'film', kind: 'supply' }, { id: 'box', kind: 'packaging' }, { id: 'old-tee' }, { id: 'old-roll' }, { id: 'gone', kind: 'blank', archived: true }];
+  assert.deepStrictEqual(H.recipeChoices(kinded, { tee: [{ materialId: 'old-tee', qty: 1, per: 'piece' }] }).map((m) => m.id), ['mug', 'old-tee']);
+  assert.deepStrictEqual((({ error, n }) => [error, n])(H.checkRecipe([{ materialId: 'mug', qty: '1' }, { materialId: 'film', qty: '1' }], kinded)), ['fin.rc.e.kind', 2]);
+  assert.strictEqual(H.checkRecipe([{ materialId: 'box', qty: '1' }], kinded).error, 'fin.rc.e.kind');
   assert.strictEqual(stock.cleanRecipe([{ materialId: 'old', qty: 1 }], { materials: mats }).error, 'badRecipe', 'as the server');
   // A line per printed side (saved before 29 Nov) is refused, as the server refuses it: printing supplies are in the
   // printing cost.
@@ -528,8 +541,19 @@ test('a material\'s movements: goods sent back to a supplier are a return (not u
   assert.strictEqual(H.zeroStockCost({ id: 'mug', suppliers: [] }, lots), 33, 'nor its price taken as the last paid');
 });
 
-test('the words: one name per thing (a bill line names a material; a customer\'s refund is «استرجاع»); dead keys gone', () => {
-  assert.deepStrictEqual(plain(WORDS['fin.b.c.mat']), ['Material', 'الخامة']);
+test('the words: one name per thing (a bill line names a stock item; a customer\'s refund is «استرجاع»); dead keys gone', () => {
+  // (W-95, the owner's rule of 3 Dec 2026: a stock item «صنف» of any kind; never a plain «خامات» for blanks and supplies both.)
+  assert.deepStrictEqual(plain(WORDS['fin.b.c.mat']), ['Stock item', 'الصنف']);
+  assert.deepStrictEqual(plain(WORDS['fin.b.matsOther']), ['Other stock items', 'أصناف تانية من المخزن']);
+  assert.deepStrictEqual(plain(WORDS['fin.chip.supplier']), ['Suppliers (blanks & supplies)', 'موردين (خامات سادة ومستلزمات)']);
+  assert.deepStrictEqual(plain(WORDS['fin.rc.title']), ['Products and their blanks', 'المنتجات وخاماتها السادة']);
+  assert.doesNotMatch(WORDS['fin.rc.blanksNote'][1], /تكلفة الطباعة/, 'supplies are not in the printing cost any more');
+  for (const k of ['fin.mt.new', 'fin.md.titleNew']) assert.strictEqual(WORDS[k][1], 'صنف جديد');
+  for (const [k, [en, ar]] of Object.entries(WORDS).filter(([x]) => /^fin\.(mt|mc|md|rc|b\.c|b\.notMat|b\.stockNote|b\.matsOther|b\.sugLabel|b\.isMatNote|br)\b/.test(x))) {
+    assert.doesNotMatch(ar, /مستلزمات طباعة|الخامات والمخزون/, k);
+    assert.doesNotMatch(ar.replace(/خام\S*\s+(ال)?سادة/g, ''), /خام/, `${k}: «خامة» alone`);
+    assert.doesNotMatch(en, /\bmaterials?\b/i, `${k}: “material”`);
+  }
   assert.strictEqual(WORDS['fin.tag.refund'][1], 'استرجاع');
   assert.match(WORDS['fin.mt.neg'][1], /اتسحب/);
   assert.match(WORDS['fin.ret.saved'][1], /المرتجع \/ الخصم/);

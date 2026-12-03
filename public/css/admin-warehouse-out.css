@@ -40,3 +40,6 @@
 .whm .wh-o-li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13.5px;padding:6px 0;border-top:1px solid var(--line)}
 .whm .wh-o-li .wh-o-lp{display:inline-flex;align-items:center;font-weight:700;min-width:6.5em}
 .whm .wh-o-li .wh-o-lq{font-variant-numeric:tabular-nums}
+/* W-95: the bulk card's three choices, and «التغليف عندنا» where a house would be picked. */
+.whm .wh-o-bulk .wchips{margin:0 0 10px}
+.whm .wh-o-fixed{margin:0;min-height:44px;display:flex;align-items:center;font-weight:700}

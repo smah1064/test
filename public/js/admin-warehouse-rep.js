@@ -253,7 +253,7 @@ window.AdminWarehouseRep = (() => {
   }
 
   // ---------- «قيمة المخزون», several places (picture pl-6a) ----------
-  const KIND_ORDER = ['blank', 'ready', 'supply', 'packaging'];
+  const KIND_ORDER = ['blank', 'supply', 'packaging']; // (W-95: three kinds, 3 Dec 2026)
   const kindRank = (k) => { const i = KIND_ORDER.indexOf(k); return i < 0 ? KIND_ORDER.length : i; };
   /** A place's name from the report (its `places`), else the switcher's. */
   const nameIn = (kit, d, id) => { const p = ((d && d.places) || []).find((x) => x.id === id); return (p && kit.tr(p.name)) || kit.ourName(id) || id; };

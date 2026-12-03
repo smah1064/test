@@ -208,3 +208,9 @@
  .whm .itp-save>.wacts{width:100%}
  .whm .itp-save>.wacts .btn{flex:1}
 }
+/* W-95 «صنّف الأصناف دي»: the items saved before the kinds, each with the four kinds to pick. */
+.whm .wh-sort{border-color:#fcd34d;background:#fffbeb}
+.whm .wh-sort .wrows{border:0}
+.whm .wh-sort-row{background:transparent}
+.whm .wh-sort-row .wchips{margin:0;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:700px){.whm .wh-sort-row .wchips{grid-column:1/-1;justify-content:flex-start}}

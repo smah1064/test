@@ -49,8 +49,11 @@ window.AdminGifts = (() => {
     || (order.items || []).some((i) => i && i.status === 'shipped');
   /** May a gift be added to this order (the order panel shows «أضف هدية» then)? */
   const canGift = (order) => !tooLate(order);
-  /** The materials that can be given: ticked «ينفع هدية» and still used; by name. */
-  const giftable = (list) => (list || []).filter((m) => m && m.gift === true && !m.archived)
+  /**
+   * The stock items that can be given: ticked «ينفع هدية», still used, and blanks (W-95, the owner's rule of 3 Dec 2026:
+   * never production supplies or packaging; an item not sorted into a kind yet stays offered until it is); by name.
+   */
+  const giftable = (list) => (list || []).filter((m) => m && m.gift === true && !m.archived && !['supply', 'packaging'].includes(m.kind))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
   /** What was typed as a number (any digits, thousands marks dropped), or undefined. */
   function numOf(v) {

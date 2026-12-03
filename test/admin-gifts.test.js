@@ -115,6 +115,10 @@ test('the giftable materials: ticked «ينفع هدية» and still used, by na
   assert.deepStrictEqual(H.giftable(MATS).map((m) => m.id), ['m5', 'm2', 'm1']);
   assert.deepStrictEqual(H.giftable(null), []);
   assert.deepStrictEqual(H.giftable([{ id: 'x', gift: 'yes' }]), [], 'only a real tick');
+  // (W-95, the owner's rule of 3 Dec 2026: a gift from stock is a blank, never production supplies or packaging; an item
+  // not sorted into a kind yet stays offered until it is.)
+  const kinds = [{ id: 'b', name: 'b', gift: true, kind: 'blank' }, { id: 's', name: 's', gift: true, kind: 'supply' }, { id: 'p', name: 'p', gift: true, kind: 'packaging' }, { id: 'u', name: 'u', gift: true }];
+  assert.deepStrictEqual(H.giftable(kinds).map((m) => m.id), ['b', 'u']);
 });
 
 test('quantities: whole pieces from 1 to 20; other units up to 3 decimals; any digits (as the server counts them)', () => {
@@ -258,9 +262,9 @@ test('the extras: each giftable material with what is left («فاضل ١٩٩ ق
   assert.match(html, /data-gift-part="copy" hidden/, 'the copy\'s part hidden');
   const en = textOf(view('en', ORDER, { kind: 'extra', mats: MATS, materialId: 'm1' }));
   assert.ok(en.includes('199 pieces left') && en.includes('From 1 to 20'), en);
-  // None ticked: a note pointing to «الخامات والمخزون», a button when the dashboard can go there.
+  // None ticked: a note pointing to «المخزون» (W-95: the blanks given), a button when the dashboard can go there.
   const none = view('ar', ORDER, { kind: 'extra', mats: MATS.filter((m) => !m.gift) });
-  assert.ok(textOf(none).includes('«الخامات والمخزون» علّم على «ينفع هدية»'));
+  assert.ok(textOf(none).includes('«المخزون» علّم على «ينفع هدية» في الخامات السادة'), textOf(none));
   assert.match(none, /data-gift-gomats/);
   assert.doesNotMatch(view('ar', ORDER, { kind: 'extra', mats: [] }, { go: false }), /data-gift-gomats/, 'no button without a way to go');
   assert.match(view('ar', ORDER, { kind: 'extra', mats: null }), /data-gift-matsloading/);
@@ -424,7 +428,7 @@ test('Materials: the form has «ينفع هدية» with its help line, the list
   assert.match(fin, /m\.gift === true\) out\.push\(`<span class="na-tag blue" data-fin-gift>\$\{esc\(t\('fin\.mt\.gift'\)\)\}<\/span>`\)/);
   const FW = (() => { const window = { POD_STRINGS: {} }; vm.runInNewContext(read('js/i18n-admin-finance.js'), { window }); return plain(window.POD_STRINGS); })();
   assert.deepStrictEqual(FW['fin.md.gift'], ['Can be given as a gift', 'ينفع هدية']);
-  assert.deepStrictEqual(FW['fin.md.giftHint'], ['Shown in "Add a gift" on orders', 'يظهر في «أضف هدية» على الطلبات']);
+  assert.deepStrictEqual(FW['fin.md.giftHint'], ['Shown in “Add a gift” on orders (blanks only)', 'يظهر في «أضف هدية» على الطلبات (الخامات السادة بس)']);
   assert.deepStrictEqual(FW['fin.mt.gift'], ['Gift', 'هدية']);
 });
 

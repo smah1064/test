@@ -133,16 +133,34 @@ test('a bulk issue never stops at the shelf: what is left, and whether it goes b
   assert.deepStrictEqual(plain(H.bulkAfter(-2, 0)), { after: -2, short: false }, 'nothing typed yet');
 });
 
-test('the lines a bulk issue offers: supplies and packaging first, then blanks and ready pieces; not archived, gone or the workshop\'s', () => {
+test('the lines a bulk issue offers (W-95): production supplies and packaging only, never blanks; not archived, gone or the workshop\'s', () => {
   const items = [
     { id: 'tee', kind: 'blank', lines: [{ id: 'black|L', mode: 'stock' }, { id: 'black|XL', mode: 'house' }, { id: 'red|M', mode: 'stock', gone: true }] },
     { id: 'carton', kind: 'packaging', lines: [{ id: '', mode: 'stock' }] },
     { id: 'film', kind: 'supply', lines: [{ id: '', mode: 'stock' }] },
+    { id: 'thread', kind: 'supply', lines: [{ id: 'red', mode: 'stock' }, { id: 'blue', mode: 'house' }] },
     { id: 'old', kind: 'supply', archived: true, lines: [{ id: '' }] },
   ];
+  const said = (g) => plain(g.map((x) => [x.kind, x.lines.map((l) => l.materialId + (l.variantId ? `/${l.variantId}` : ''))]));
   const g = H.bulkChoices(items);
-  assert.deepStrictEqual(plain(g.map((x) => [x.kind, x.lines.map((l) => l.materialId + (l.variantId ? `/${l.variantId}` : ''))])), [['supply', ['film']], ['packaging', ['carton']], ['blank', ['tee/black|L']]]);
-  assert.deepStrictEqual(plain(H.fromKey(g[2].lines[0].key)), { materialId: 'tee', variantId: 'black|L' });
+  assert.deepStrictEqual(said(g), [['supply', ['film', 'thread/red']], ['packaging', ['carton']]]);
+  assert.deepStrictEqual(said(H.bulkChoices(items, 'supply')), [['supply', ['film', 'thread/red']]], 'to a printer or workshop');
+  assert.deepStrictEqual(said(H.bulkChoices(items, 'packaging')), [['packaging', ['carton']]], 'for our packing');
+  assert.deepStrictEqual(plain(H.fromKey(g[0].lines[1].key)), { materialId: 'thread', variantId: 'red' });
+  // What each printer or workshop holds from us, for «رجوع مستلزمات» (the server's `suppliesOut`).
+  const out = { suppliesOut: [{ partyId: 'h-1', materialId: 'film', variantId: '', qty: 2.5 }, { partyId: 'h-2', materialId: 'film', variantId: '', qty: 0 }, { partyId: 'h-1', materialId: 'thread', variantId: 'red', qty: 3 }] };
+  assert.deepStrictEqual(plain(H.housesHolding(out)), ['h-1']);
+  assert.deepStrictEqual(plain(H.heldBy(out, 'h-1').map((x) => [x.materialId, x.variantId, x.qty])), [['film', '', 2.5], ['thread', 'red', 3]]);
+  assert.deepStrictEqual(plain(H.heldBy(out, 'h-2')), []);
+  // The form as a request: the house named (not for packaging), the item, how many.
+  const key = H.keyOf('film', '');
+  assert.deepStrictEqual(plain(H.bulkRequest({ mode: 'house', houseId: 'h-1', key, qty: 2 })), { url: '/api/admin/warehouse/bulk', body: { to: 'house', houseId: 'h-1', lines: [{ materialId: 'film', variantId: '', qty: 2 }] } });
+  assert.deepStrictEqual(plain(H.bulkRequest({ mode: 'packing', houseId: 'h-1', key: H.keyOf('carton', ''), qty: 5 })), { url: '/api/admin/warehouse/bulk', body: { to: 'packing', lines: [{ materialId: 'carton', variantId: '', qty: 5 }] } });
+  assert.deepStrictEqual(plain(H.bulkRequest({ mode: 'back', houseId: 'h-1', key, qty: 1 })), { url: '/api/admin/warehouse/bulk/back', body: { houseId: 'h-1', lines: [{ materialId: 'film', variantId: '', qty: 1 }] } });
+  assert.strictEqual(H.bulkRequest({ mode: 'house', houseId: '', key, qty: 2 }).error, 'wh.out.bulkNoHouse');
+  assert.strictEqual(H.bulkRequest({ mode: 'back', houseId: '', key, qty: 2 }).error, 'wh.out.bulkNoHouse');
+  assert.strictEqual(H.bulkRequest({ mode: 'house', houseId: 'h-1', key: '', qty: 2 }).error, 'wh.out.bulkNoItem');
+  assert.strictEqual(H.bulkRequest({ mode: 'packing', key, qty: undefined }).error, 'wh.out.bulkNoQty');
 });
 
 test('the card\'s picture: light or dark behind the icon, and the icon from the product', () => {
@@ -155,9 +173,13 @@ test('the card\'s picture: light or dark behind the icon, and the icon from the 
 
 test('the words: every key the part uses has them, in both languages with the same {placeholders}, and the site\'s rules', () => {
   const used = new Set([...SRC.matchAll(/'(wh\.[a-zA-Z0-9.]+)'/g)].map((m) => m[1]).filter((k) => !/^wh\.(issue|bulk|qty|prices)$/.test(k)));
-  for (const k of ['wh.lead.out', 'wh.out.to.printing', 'wh.out.to.packing', 'wh.to.printing', 'wh.to.packing', 'wh.kind.supply', 'wh.kind.packaging', 'wh.kind.blank', 'wh.kind.ready']) used.add(k);
+  for (const k of ['wh.lead.out', 'wh.out.to.packing', 'wh.to.printing', 'wh.to.packing', 'wh.to.house', 'wh.to.backFrom', 'wh.kind.supply', 'wh.kind.packaging', 'wh.kind.blank']) used.add(k);
+  // (W-95: the bulk card's three choices, each with its title, line under it and foot, and what is said once saved.)
+  for (const m of plain(H.BULK_MODES)) for (const w of ['mode', 'bulk', 'bulkSub', 'bulkFoot', 'bulkDone']) used.add(`wh.out.${w}.${m}`);
   for (const w of ['orders', 'pcs']) for (const f of ['one', 'two', 'few', 'many']) used.add(`wh.out.${w}.${f}`);
   for (const k of used) assert.ok(WORDS[k], `${k} has words`);
+  // (W-95, the owner's rule of 3 Dec 2026: no printing in house, so no printing room; «مستلزمات إنتاج», never «مستلزمات طباعة».)
+  for (const [k, [en, ar]] of Object.entries(WORDS).filter(([x]) => x.startsWith('wh.'))) assert.ok(!/غرفة الطباعة|مستلزمات طباعة/.test(ar) && !/printing room|printing suppl/i.test(en), `${k}: W-95`);
   for (const [k, [en, ar]] of Object.entries(MINE)) {
     assert.ok(k.startsWith('wh.out.') || k === 'wh.lead.out', `${k}: the part's own keys`);
     assert.ok(en && ar, `${k} in both`);

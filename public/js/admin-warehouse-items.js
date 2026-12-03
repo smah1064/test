@@ -13,6 +13,10 @@
  *  - A new item (POST /items) and its details changed (PUT /items/:id), for the «يضيف ويعدّل الأصناف» tick: every field
  *    the server takes (src/warehouse.js cleanItem, src/stock.js cleanMaterial), the server's own message when it refuses.
  *    The first count of a new item is made in «جرد».
+ *  - «صنّف الأصناف دي» / "Sort these items" (W-95, the owner's rule of 3 Dec 2026, #202: every stock item has a kind, no
+ *    guessing): the items saved before the kinds, listed once over the list with the four kinds to pick (PUT
+ *    /items/:id/kind), for the «يضيف ويعدّل الأصناف» tick. Once every item has its kind the card is gone. An item not
+ *    sorted yet opens its form with no kind picked.
  *
  * The pure helpers (no page) are at the top: test/wh-ui-items.test.js.
  */
@@ -20,10 +24,11 @@
   'use strict';
 
   // ==================== Pure helpers (no page) ====================
-  const KINDS = ['blank', 'supply', 'packaging', 'ready'];
+  // (W-95, the owner's change of 3 Dec 2026: three kinds; no ready-made pieces kept in stock.)
+  const KINDS = ['blank', 'supply', 'packaging'];
   const MODES = ['stock', 'perOrder', 'house'];
   const UNITS = ['piece', 'sheet', 'meter', 'sqm', 'kg', 'liter', 'roll', 'pack'];
-  const CHIPS = ['all', 'blank', 'supply', 'packaging', 'ready', 'low', 'perOrder', 'archived'];
+  const CHIPS = ['all', 'blank', 'supply', 'packaging', 'low', 'perOrder', 'archived'];
   const r3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 
   /** Text folded for a search: Arabic letters' forms, no marks, English digits, small letters. */
@@ -53,6 +58,8 @@
     if (chip === 'perOrder') return (item.lines || []).some((l) => l.mode === 'perOrder');
     return true;
   }
+  /** W-95: the items with no kind saved (the server reads them by a guess, `kindGuessed`): to be sorted once. */
+  const unsortedOf = (items) => (items || []).filter((i) => i && i.kindGuessed);
   const chipCounts = (items) => Object.fromEntries(CHIPS.map((c) => [c, (items || []).filter((i) => inChip(i, c)).length]));
   /** The list as shown: the chip and the search, the picture's order of kinds (each kind in the order added). */
   const listOf = (items, { chip = 'all', q = '' } = {}) => (items || []).filter((i) => inChip(i, chip) && matches(i, q))
@@ -168,7 +175,8 @@
     }
     const has = ls.some((l) => QTY_FIELDS.some((k) => typeof l[k] === 'number'));
     const q = r3(ls.reduce((x, l) => x + QTY_FIELDS.reduce((y, k) => y + (Number(l[k]) || 0), 0), 0));
-    const sign = IN_TYPES.includes(n.type) ? '+' : '−';
+    // (W-95: production supplies a printer or workshop gave back come in: a bulk note marked `back`.)
+    const sign = IN_TYPES.includes(n.type) || (n.type === 'bulk' && n.back) ? '+' : '−';
     return { sign, qty: has ? q : null, cls: n.type === 'handover' || n.type === 'back' ? 'blue' : sign === '+' ? 'green' : 'red' };
   }
 
@@ -193,9 +201,7 @@
         body.lowAt = q;
       }
     }
-    const linked = v.kind === 'blank' || v.kind === 'ready';
-    body.productId = linked ? String(v.productId || '') : '';
-    if (v.kind === 'ready') body.designId = String(v.designId || '').trim();
+    body.productId = v.kind === 'blank' ? String(v.productId || '') : '';
     if (can.mode) {
       if (!MODES.includes(v.mode)) return { error: 'wh.items.err.mode' };
       body.mode = v.mode;
@@ -276,11 +282,14 @@
   }
 
   // ---------- #230: one blank per product (Management, 3 Dec 2026) ----------
-  /** A blank linked to a product, not archived: the one its product's orders hold. */
-  const liveBlank = (m) => Boolean(m && m.kind === 'blank' && m.productId && !m.archived);
+  /**
+   * A blank linked to a product, not archived: the one its product's orders hold. (W-95: an item not sorted yet that is
+   * linked to a product was saved as a ready-made piece: it reads as a blank, but is not its product's blank.)
+   */
+  const liveBlank = (m) => Boolean(m && m.kind === 'blank' && !m.kindGuessed && m.productId && !m.archived);
   /**
    * #230: the blank (not archived) already linked to the product the form links to, or null, as the server's blankTaken
-   * (src/warehouse.js): a blank already linked to that product keeps saving as it is; ready-made pieces may share it.
+   * (src/warehouse.js): a blank already linked to that product keeps saving as it is.
    */
   function blankTakenIn(items, v, cur = null) {
     if (!v || v.kind !== 'blank' || !v.productId || v.archived) return null;
@@ -449,7 +458,7 @@
     return Object.fromEntries(Object.entries(locAt).filter(([p]) => p && p !== 'main').map(([p, v]) => [p, String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, 24)]));
   }
 
-  const helpers = { KINDS, MODES, UNITS, CHIPS, fold, matches, inChip, chipCounts, listOf, live, totals, allIn, gridOf, groupLines, sayGroups, countForm, noteMove, itemBody, modesBody, paint, setItemMode, emoji, blankTakenIn, clashOf,
+  const helpers = { KINDS, MODES, UNITS, CHIPS, fold, matches, inChip, unsortedOf, chipCounts, listOf, live, totals, allIn, gridOf, groupLines, sayGroups, countForm, noteMove, itemBody, modesBody, paint, setItemMode, emoji, blankTakenIn, clashOf,
     atPlace, lowPairs, refillOf, valueRows, sameNum, commonOf, sheetStart, setSame, sheetLevel, sheetBody, shelvesBody };
   window.AdminWarehouseItems = { helpers };
   if (!window.AdminWarehouse || !window.AdminWarehouse.register) return;
@@ -484,7 +493,7 @@
   };
   /** #230: «المنتج «تيشيرت كلاسيك» مربوط بالفعل بصنف «…»» and what to do. */
   const takenSaid = (kit, productId, other) => kit.t('wh.items.blankTaken', { product: productOf(kit, productId), name: iso(other.name) });
-  /** #230 / #214: buttons under a warning: open an item, or the recipes («الخامات والمخزون»). */
+  /** #230 / #214: buttons under a warning: open an item, or the recipes («المخزون»). */
   const goBtns = (kit, html) => (html ? `<span class="wacts wh-it-go">${html}</span>` : '');
   const openBtn = (kit, x) => `<button type="button" class="btn btn-sm" data-wh-item="${kit.esc(x.id)}">${kit.esc(kit.t('wh.items.openNamed', { name: x.name }))}</button>`;
   /** #214: the blank's product's recipe takes another blank: their names, as one. */
@@ -557,6 +566,32 @@
     const msg = !all.length ? (kit.has('wh.items') ? 'wh.items.noneAdd' : 'wh.items.none') : st.q ? 'wh.items.noneFound' : 'wh.items.noneChip';
     return `<div class="wh-it-empty">${kit.empty(kit.t(msg))}</div>`;
   }
+  /**
+   * W-95 «صنّف الأصناف دي»: each item saved before the kinds, with the four kinds to pick (the one it is read as now said
+   * under its name). Only for the «يضيف ويعدّل الأصناف» tick; none left: nothing.
+   */
+  function sortHtml(kit) {
+    const { esc, t } = kit;
+    const list = unsortedOf(kit.items());
+    if (!list.length || !kit.has('wh.items')) return '';
+    const rows = list.map((m) => {
+      const chips = KINDS.map((k) => `<button type="button" class="wchip" data-wh-sort="${esc(m.id)}" data-kind="${k}">${esc(t(`wh.kind.${k}`))}</button>`).join('');
+      const sub = [t('wh.items.sortNow', { kind: t(`wh.kind.${m.kind}`) }), m.archived ? t('wh.items.archivedTag') : ''].filter(Boolean).join(sep(kit));
+      return `<div class="wrow wh-sort-row" data-wh-sort-row="${esc(m.id)}"><span class="wh-it-emo" aria-hidden="true">❔</span><div><b><span class="wh-it-name">${esc(m.name)}</span></b><small>${esc(sub)}</small></div><div class="wchips" role="group" aria-label="${esc(t('wh.items.sortPick', { name: m.name }))}">${chips}</div></div>`;
+    }).join('');
+    return `<div class="wcard wh-sort" data-wh-sort-card>
+      <div class="whead"><h2>${esc(t('wh.items.sortTitle'))} <small>${esc(kit.num(list.length))}</small><small>${esc(t('wh.items.sortSub'))}</small></h2></div>
+      <div class="wrows">${rows}</div></div>`;
+  }
+  /** W-95: one item's kind picked on «صنّف الأصناف دي»: saved, the list drawn again (the card goes once all are sorted). */
+  async function sortOne(kit, id, kind) {
+    const m = kit.items().find((x) => x.id === id);
+    const ans = await kit.send(`/api/admin/warehouse/items/${encodeURIComponent(id)}/kind`, { kind }, { method: 'PUT' });
+    if (!ans) return;
+    kit.toast(kit.t('wh.items.sorted', { name: m ? m.name : '', kind: kit.t(`wh.kind.${kind}`) }));
+    await kit.reloadHome();
+    kit.render();
+  }
   function listHtml(kit) {
     const { esc, t } = kit;
     const st = S(kit);
@@ -569,6 +604,7 @@
         <button type="button" class="btn" data-wh-items-scan>📷 ${esc(t('wh.scan.btn'))}</button>
         ${kit.has('wh.items') ? `<button type="button" class="btn btn-primary" data-wh-items-new>+ ${esc(t('wh.items.new'))}</button>` : ''}
       </div>
+      ${sortHtml(kit)}
       <div class="wchips" role="group" aria-label="${esc(t('wh.tab.items'))}">${chips.map((c) => `<button type="button" class="wchip${c === on ? ' on' : ''}" data-wh-chip="${c}" aria-pressed="${c === on}">${esc(t(`wh.items.chip.${c}`))} <small>${esc(kit.num(counts[c]))}</small></button>`).join('')}</div>
       <div class="wcard wh-it-list" style="padding:0" data-wh-items-list>${rowsHtml(kit)}</div>`;
   }
@@ -689,6 +725,8 @@
   function noteWhat(kit, n) {
     const { t } = kit;
     if (n.type === 'receipt') return kit.partyName(n.partyId) || '';
+    // (W-95: to a printer or workshop by name, or given back by one; packaging to our packing; `printing` on old notes.)
+    if (n.type === 'bulk' && n.partyId) return t(n.back ? 'wh.to.backFrom' : 'wh.to.house', { name: kit.placeName(n.partyId) || kit.partyName(n.partyId) || '' });
     if (n.type === 'bulk') return t(`wh.to.${n.to || 'printing'}`);
     if (n.type === 'handover' || n.type === 'back') return kit.placeName(n.partyId) || kit.partyName(n.partyId) || '';
     if (n.type === 'count') return t(`wh.countKind.${n.opening ? 'opening' : n.kind || 'free'}`);
@@ -1262,7 +1300,8 @@
   function startForm(kit, page) {
     const st = S(kit);
     if (!page) {
-      const kind = KINDS.includes(st.chip) ? st.chip : 'blank';
+      // (W-95: a new item not linked to a product (thread, film) starts as a production supply.)
+      const kind = KINDS.includes(st.chip) ? st.chip : 'supply';
       st.form = { isNew: true, itemId: st.itemId || null, err: '', v: { name: '', kind, unit: 'piece', lowAt: '', productId: '', designId: '', mode: 'stock', code: '', location: '', note: '', gift: false, archived: false, suppliers: [] } };
       if (several(kit)) st.form.v.locationAt = {};
     } else {
@@ -1270,7 +1309,7 @@
       const own = {};
       for (const l of (m.lines || []).filter(live)) if (l.lowAt != null && l.lowAt !== m.lowAt) own[l.id] = String(l.lowAt);
       st.form = { isNew: false, itemId: m.id, err: '', v: {
-        name: m.name || '', kind: m.kind, unit: m.unit || 'piece', lowAt: m.lowAt == null ? '' : String(m.lowAt), productId: m.productId || '', designId: m.designId || '',
+        name: m.name || '', kind: m.kindGuessed ? '' : m.kind, unit: m.unit || 'piece', lowAt: m.lowAt == null ? '' : String(m.lowAt), productId: m.productId || '', designId: m.designId || '',
         mode: m.mode, code: m.code || '', location: m.location || '', note: m.note || '', gift: Boolean(m.gift), archived: Boolean(m.archived),
         suppliers: (m.suppliers || []).map((s) => ({ partyId: s.partyId, price: String(s.price) })), lineLow: own,
       } };
@@ -1310,7 +1349,7 @@
     const c = can(kit);
     const v = f.v;
     const cur = page && page.item;
-    const linked = v.kind === 'blank' || v.kind === 'ready';
+    const linked = v.kind === 'blank';
     // #230: one blank per product: the product chosen already has one (said at once, with a way to open it).
     const taken = blankTakenIn(kit.items(), v, cur);
     const home = kit.home() || {};
@@ -1520,6 +1559,7 @@
         return true;
       }
       if ((x = at('[data-wh-chip]'))) { st.chip = x.dataset.whChip; kit.render(); return true; }
+      if ((x = at('[data-wh-sort]'))) { await sortOne(kit, x.dataset.whSort, x.dataset.kind); return true; }
       if (at('[data-wh-items-scan]')) { scanned(kit); return true; }
       if (at('[data-wh-items-new]')) { startForm(kit, null); kit.render(); window.scrollTo({ top: 0 }); return true; }
       if (at('[data-wh-items-edit]') && data && data.page) { startForm(kit, data.page); kit.render(); window.scrollTo({ top: 0 }); return true; }

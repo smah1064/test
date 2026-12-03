@@ -52,11 +52,12 @@ function tee() {
   }
   return { id: 'm-tee', name: 'تيشيرت قطن سادة (كلاسيك)', unit: 'piece', kind: 'blank', mode: 'stock', lowAt: 5, productId: 'tshirt', productName: { en: 'Classic T-Shirt', ar: 'تيشيرت كلاسيك' }, productCode: 1001, byVariant: true, lines, opened: true };
 }
-const one = (o) => ({ id: o.id, name: o.name, unit: o.unit || 'piece', kind: o.kind, mode: o.mode || 'stock', byVariant: false, low: Boolean(o.low), archived: o.archived, lines: [{ id: '', colorId: '', sizeId: '', code: '', mode: o.mode || 'stock', lowAt: o.lowAt == null ? null : o.lowAt, shelf: o.shelf || 0, reserved: o.reserved || 0, available: (o.shelf || 0) - (o.reserved || 0), atWorkshops: 0, onTheWay: 0, low: Boolean(o.low) }] });
+const one = (o) => ({ id: o.id, name: o.name, unit: o.unit || 'piece', kind: o.kind, mode: o.mode || 'stock', byVariant: false, low: Boolean(o.low), archived: o.archived, ...(o.kindGuessed ? { kindGuessed: true } : {}), lines: [{ id: '', colorId: '', sizeId: '', code: '', mode: o.mode || 'stock', lowAt: o.lowAt == null ? null : o.lowAt, shelf: o.shelf || 0, reserved: o.reserved || 0, available: (o.shelf || 0) - (o.reserved || 0), atWorkshops: 0, onTheWay: 0, low: Boolean(o.low) }] });
 
 test('loads without a page: the helpers, and no register without «المخزن»', () => {
   assert.strictEqual(typeof H.itemBody, 'function');
-  assert.deepStrictEqual(plain(H.KINDS), ['blank', 'supply', 'packaging', 'ready']);
+  // (W-95, the owner's change of 3 Dec 2026: three kinds, no ready-made pieces in stock.)
+  assert.deepStrictEqual(plain(H.KINDS), ['blank', 'supply', 'packaging']);
   assert.match(SRC, /window\.AdminWarehouse\.register\('items'/);
 });
 
@@ -80,11 +81,15 @@ test('the chips: each kind, running low, bought per order; archived items only b
     one({ id: 'bag', name: 'كيس هدايا', kind: 'packaging', shelf: 180 }),
     one({ id: 'hood', name: 'هودي سادة', kind: 'blank', mode: 'perOrder' }),
     one({ id: 'old', name: 'خامة قديمة', kind: 'supply', archived: true }),
-    one({ id: 'mug', name: 'مج مطبوع', kind: 'ready', shelf: 4 }),
+    // (Saved as a ready-made piece before W-95: the server reads it as a blank not sorted yet.)
+    one({ id: 'mug', name: 'مج مطبوع', kind: 'blank', kindGuessed: true, shelf: 4 }),
   ];
   items[1].low = true;
-  assert.deepStrictEqual(plain(H.chipCounts(items)), { all: 5, blank: 2, supply: 1, packaging: 1, ready: 1, low: 2, perOrder: 2, archived: 1 });
-  assert.deepStrictEqual(H.listOf(items).map((i) => i.id), ['m-tee', 'hood', 'film', 'bag', 'mug'], 'blanks, supplies, packaging, ready-made; archived left out');
+  assert.deepStrictEqual(plain(H.chipCounts(items)), { all: 5, blank: 3, supply: 1, packaging: 1, low: 2, perOrder: 2, archived: 1 });
+  assert.deepStrictEqual(H.listOf(items).map((i) => i.id), ['m-tee', 'hood', 'mug', 'film', 'bag'], 'blanks, production supplies, packaging; archived left out');
+  // (W-95: «صنّف الأصناف دي»: the items with no kind saved, archived ones too.)
+  assert.deepStrictEqual(H.unsortedOf([...items, one({ id: 'x', kind: 'supply', kindGuessed: true, archived: true })]).map((i) => i.id), ['mug', 'x']);
+  assert.deepStrictEqual(H.unsortedOf(items.filter((i) => !i.kindGuessed)), [], 'all sorted: the list is gone');
   assert.deepStrictEqual(H.listOf(items, { chip: 'archived' }).map((i) => i.id), ['old']);
   assert.deepStrictEqual(H.listOf(items, { chip: 'low' }).map((i) => i.id), ['m-tee', 'film']);
   assert.deepStrictEqual(H.listOf(items, { q: 'سادة' }).map((i) => i.id), ['m-tee', 'hood']);
@@ -176,8 +181,9 @@ test('the item\'s request: every field the server takes, as the person may send 
   r = H.itemBody({ ...v, kind: 'supply', unit: 'roll', lowAt: '' }, { can: all, qtyOf });
   assert.deepStrictEqual([r.body.productId, r.body.lowAt, 'designId' in r.body], ['', null, false]);
   ok(r.body);
-  // A ready-made piece keeps its design.
-  assert.strictEqual(ok(H.itemBody({ ...v, kind: 'ready' }, { can: all, qtyOf }).body).designId, 'x');
+  // (W-95: no ready-made pieces in stock: that kind is refused here as on the server.)
+  assert.strictEqual(H.itemBody({ ...v, kind: 'ready' }, { can: all, qtyOf }).error, 'wh.items.err.kind');
+  assert.strictEqual(wh.cleanItem({ materials: [], recipes: {} }, { ...r.body, kind: 'ready' }, { parties, products: [product] }).error, 'whItemKind');
   // Without the mode's tick the mode isn't sent (the server keeps it, or «بنخزّنه» for a new item); without the prices'
   // tick no prices; without the quantities' tick no warning level.
   r = H.itemBody(v, { can: { mode: false, prices: false, qty: false }, qtyOf });
@@ -232,7 +238,7 @@ test('every word the part and the ticks use is there, in both languages, by the 
   for (const f of ['1', '2', 'few', 'many']) { used.add(`wh.items.colors.${f}`); used.add(`wh.items.sizes.${f}`); }
   for (const u of plain(H.UNITS).filter((x) => x !== 'piece')) used.add(`wh.items.u.${u}`);
   for (const m of ['perOrder', 'house', 'stock']) used.add(`wh.items.lines.${m}`);
-  for (const k of ['blank', 'supply', 'packaging', 'ready']) used.add(`wh.kind.${k}`);
+  for (const k of ['blank', 'supply', 'packaging']) used.add(`wh.kind.${k}`);
   for (const k of ['stock', 'perOrder', 'house']) used.add(`wh.mode.${k}`);
   // Each of the storekeeper's ticks has its words (src/roles.js WH_TICKS, in the picture's words).
   for (const x of require('../src/roles').WH_TICKS) used.add(`wh.tick.${x.id.replace(/^wh\./, '')}`);
@@ -244,7 +250,10 @@ test('every word the part and the ticks use is there, in both languages, by the 
   }
   // The picture's words for the ticks, not the server's shorter ones.
   assert.deepStrictEqual(plain(MINE['wh.tick.issue']), ['Issue to production', 'يصرف للإنتاج']);
-  assert.deepStrictEqual(plain(MINE['wh.tick.bulk']), ['Bulk issue (supplies and packaging)', 'يصرف للتشغيل (مستلزمات وتغليف)']);
+  // (W-95: production supplies go to a printer or workshop by name; no printing room.)
+  assert.deepStrictEqual(plain(MINE['wh.tick.bulk']), ['Production supplies and packaging out', 'يصرف مستلزمات إنتاج وتغليف']);
+  assert.deepStrictEqual(plain(MINE['wh.items.sortTitle']), ['Sort these items', 'صنّف الأصناف دي']);
+  for (const [k, [en, ar]] of Object.entries(MINE)) assert.ok(!/مستلزمات طباعة|غرفة الطباعة/.test(ar) && !/printing (supply|supplies|room)/i.test(en), `${k}: W-95`);
 });
 
 test('the styles stay inside «المخزن» (.whm), and every value put on the page goes through esc()', () => {

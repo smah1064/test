@@ -227,7 +227,7 @@ test('pl-6a, every place (Management): a box per place, between them, at printer
   ]);
   assert.match(html, /<div class="wnums wh-rep-places">/, 'five boxes in a row, as the picture');
   const text = strip(html);
-  assert.ok(text.includes(`مطابق للدفاتر: رصيد حساب ١٣٠٠ «المخزون (الخامات)» النهارده ${ar(30363.5)} ج.م.، نفس إجمالي التقرير.`), text);
+  assert.ok(text.includes(`مطابق للدفاتر: رصيد حساب ١٣٠٠ «المخزون» النهارده ${ar(30363.5)} ج.م.، نفس إجمالي التقرير.`), text);
   assert.match(text, /في الطريق بين أماكننا: ١٩ قطعة \(١٬٠٣٨ ج\.م\.\)\. التحويل مش بيتسجل في الدفاتر/);
   assert.match(text, /الكمية ٤٧٨ قطعة، ٣ رولات/, 'the whole\'s quantity per unit, never added');
   assert.match(html, /<span class="wh-rep-scope">📍 <bdi>كل الأماكن<\/bdi><\/span>/, 'the place(s) covered beside «اطبع»');
@@ -284,7 +284,7 @@ test('pl-6a in English: the same boxes and columns, the books in words', async (
   const kit = await as({ lang: 'en' });
   const html = draw(kit, 'value', valueAnswer());
   const text = strip(html);
-  assert.ok(text.includes('Matches the books: account 1300 “Materials stock” holds EGP 30,363.5 today, the same as this report’s total.'), text);
+  assert.ok(text.includes('Matches the books: account 1300 “Stock” holds EGP 30,363.5 today, the same as this report’s total.'), text);
   assert.deepStrictEqual(headOf(section(html, 'item')), ['Item', 'Main warehouse', 'Nasr City store', 'On the way', 'At printers & workshops', 'Quantity', 'Value']);
   assert.match(text, /EGP 1,038 On the way between our places Quantity 19 pieces/);
   assert.match(text, /On the way between our places: 19 pieces \(EGP 1,038\)\. A transfer is never in the books/);

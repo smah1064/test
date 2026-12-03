@@ -634,19 +634,26 @@ window.AdminWarehouse = (() => {
     const nos = Array.isArray(n.items) && n.items.length ? n.items.map((x) => x.orderNo).filter(Boolean) : n.orderNo ? [n.orderNo] : [];
     const ord = nos.length ? `${nos.slice(0, 2).join(ar() ? '، ' : ', ')}${nos.length > 2 ? ` ${t('wh.andMore', { n: num(nos.length - 2) })}` : ''}` : '';
     if (n.type === 'receipt') return dots([n.partyId ? partyName(n.partyId) : '', lines]);
-    if (n.type === 'bulk') return `${lines} ← ${t(`wh.to.${n.to || 'printing'}`)}`;
+    // (W-95: production supplies to a printer or workshop by name, or given back by one; packaging to our packing.)
+    if (n.type === 'bulk') return bulkSaid(n, lines);
     if (n.type === 'handover' || n.type === 'back') return dots([placeName(n.partyId) || partyName(n.partyId), ord, lines]);
     if (n.type === 'transfer') return dots([`${tr((ourPlace(n.from) || {}).name) || n.from} ${ar() ? '←' : '→'} ${tr((ourPlace(n.to) || {}).name) || n.to}`, lines]);
     if (n.type === 'count') return `${t(`wh.countKind.${n.opening ? 'opening' : n.kind || 'free'}`)}${ar() ? '، ' : ' · '}${linesN((n.lines || []).length)}`;
     if (n.type === 'waste') return dots([n.reason, lines]);
     return dots([ord, lines]);
   }
+  /** W-95: a bulk note in words: «٢ رول ورق ← مطبعة القاهرة», «… ← التغليف عندنا», «رجع من مطبعة القاهرة: …». */
+  function bulkSaid(n, lines) {
+    const house = n.partyId ? placeName(n.partyId) || partyName(n.partyId) || '' : '';
+    if (n.back) return `${t('wh.to.backFrom', { name: house })}: ${lines}`;
+    return `${lines} ← ${n.to === 'house' ? t('wh.to.house', { name: house }) : t(`wh.to.${n.to || 'printing'}`)}`;
+  }
   /** A note's pieces, in or out (+ / −). */
   function noteQty(n) {
     const sum = (n.lines || []).reduce((s, l) => s + (Number(l.qty) || 0) + (Number(l.good) || 0) + (Number(l.unused) || 0) + (Number(l.spoiled) || 0) + (Number(l.missing) || 0), 0);
     if (n.type === 'count') return '±';
     if (n.type === 'transfer') return `⇄${num(sum)}`;
-    const sign = ['receipt', 'return', 'back'].includes(n.type) ? '+' : '−';
+    const sign = ['receipt', 'return', 'back'].includes(n.type) || (n.type === 'bulk' && n.back) ? '+' : '−';
     return `${sign}${num(sum)}`;
   }
 
@@ -658,7 +665,7 @@ window.AdminWarehouse = (() => {
   const kit = {
     api: (url, o) => H.api(url, o), t, esc, tr, ar, num, money, day, longDay, when, who, can, has, owner, phone, seesQty, seesPrices,
     noteNo, code, tag, mgTag, kindTag, modeTag, noteTag, unit, ico, btn, row, numBox, table, rule, empty, KIND_ICO,
-    items, itemOf, lineOf, linePart, lineName, linesSaid, dots, placeName, partyName, me, qtyOf, round3, todayOf, isDay, readQr,
+    items, itemOf, lineOf, linePart, lineName, linesSaid, bulkSaid, dots, placeName, partyName, me, qtyOf, round3, todayOf, isDay, readQr,
     home: () => S.home, state, open, refresh, render, reloadHome: loadHome, scan, print, whatsapp,
     // (Phase 2: our places. `where()`: { list, production, several, place, at, mine } from the server; `placeQuery()`:
     // 'place=…' for a part's own requests ('' until one is picked); `ourPlace(id)`: a place of ours by id.)
