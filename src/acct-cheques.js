@@ -35,7 +35,7 @@ const NEXT = {
 const REMIND_DAYS = 3;
 const text = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
 /** Accounts a cheque may be against: not a place, a box or the cheques' own accounts. */
-const allowedAccounts = (db) => ledger.chart(db).filter((a) => !a.place && !a.box && !['1200', '2200', '1450'].includes(a.code) && !a.archived).map((a) => a.code);
+const allowedAccounts = (db) => ledger.chart(db).filter((a) => !a.place && !a.box && !['1200', '2200', '1450'].includes(a.code) && !a.archived && !a.group).map((a) => a.code);
 
 /**
  * A cheque as sent: { dir, no, bank, name, partyId?, account?, amount, date, dueDate, note? }. With a party (a supplier

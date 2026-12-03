@@ -122,7 +122,7 @@ window.AdminBooksReceipts = (() => {
           { key: 'dir', label: t('bk.rc.kind'), type: 'select', options: [{ value: 'in', label: t('bk.rc.vIn') }, { value: 'out', label: t('bk.rc.vOut') }] },
           { key: 'date', label: t('bk.rc.day'), value: k.todayOf(), dir: 'ltr' },
           { key: 'placeId', label: t('bk.rc.place'), type: 'select', options: places.map((p) => ({ value: p.id, label: k.tr(p.name) })) },
-          { key: 'account', label: t('bk.rc.against'), type: 'select', options: acc.accounts.filter((a) => !a.place && !a.box && !a.archived && !['2100', '2150'].includes(a.code)).map((a) => ({ value: a.code, label: `${k.boxNum(a.code)} · ${k.tr(a.name)}` })), value: '4500' },
+          { key: 'account', label: t('bk.rc.against'), type: 'select', options: acc.accounts.filter((a) => !a.place && !a.box && !a.archived && !a.group && !['2100', '2150'].includes(a.code)).map((a) => ({ value: a.code, label: `${k.boxNum(a.code)} · ${k.tr(a.name)}` })), value: '4500' },
           { key: 'amount', label: t('bk.rc.amount'), inputmode: 'decimal', dir: 'ltr' },
           { key: 'text', label: t('bk.rc.text') },
         ],

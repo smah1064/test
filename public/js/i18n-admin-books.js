@@ -5,7 +5,7 @@
  *
  * English and friendly Egyptian Arabic (plan §12): «الموقع», never «محل» or «المتجر»; «العميل», never «الزبون»;
  * «الإدارة» / "Management"; «المطابع والورش» / "printers & workshops" for everyone who makes the work, «الموردين» /
- * "suppliers" only for sellers of blank products and materials. Plain words first, the technical one after it:
+ * "suppliers" only for sellers of blanks and production supplies («خامات سادة» and «مستلزمات إنتاج», never one word for both). Plain words first, the technical one after it:
  * «قائمة الدخل (الأرباح والخسائر)»; «مدين / دائن» only in the ledger. In Arabic the list separator is «، ».
  */
 Object.assign(window.POD_STRINGS, {
@@ -87,7 +87,7 @@ Object.assign(window.POD_STRINGS, {
   // ---------- Statements ----------
   'bk.st.revenue': ['Income', 'الإيرادات'],
   'bk.st.revenueTotal': ['Total income', 'مجموع الإيرادات'],
-  'bk.st.cost': ['Cost of products (materials + printers & workshops + courier)', 'تكلفة المنتجات (خامات + المطابع والورش + الشحن)'],
+  'bk.st.cost': ['Cost of products (blanks + production supplies + printers & workshops + courier)', 'تكلفة المنتجات (خامات سادة + مستلزمات إنتاج + المطابع والورش + الشحن)'],
   'bk.st.costOfSales': ['Cost of sales', 'تكلفة المبيعات'],
   'bk.st.gross': ['Gross profit', 'مجمل الربح'],
   'bk.st.expenses': ['Expenses', 'المصروفات'],
@@ -153,8 +153,8 @@ Object.assign(window.POD_STRINGS, {
   'bk.src.supPayment': ['Payment to a supplier or printer', 'دفعة لمورد أو مطبعة'],
   'bk.src.supReturn': ['Return or discount', 'مرتجع أو خصم'],
   'bk.src.jobCharge': ['Printer / workshop job', 'شغل عند مطبعة/ورشة'],
-  'bk.src.stockMove': ['Materials', 'الخامات'],
-  'bk.src.stockLot': ['Stock count', 'جرد خامات'],
+  'bk.src.stockMove': ['Stock', 'المخزون'],
+  'bk.src.stockLot': ['Stock count', 'جرد المخزون'],
   'bk.src.stockNote': ['Warehouse note', 'إذن مخزن'], // wh: «المخزن» (goods received before their bill, and its match)
   'bk.src.cashMove': ['Cash & banks', 'الخزنة والبنوك'],
   'bk.src.expense': ['Expense', 'مصروف'],
@@ -164,6 +164,8 @@ Object.assign(window.POD_STRINGS, {
   'bk.flag.noAmount': ['no amount recorded', 'من غير مبلغ متسجل'],
   'bk.flag.cancelledOrder': ['cancelled order', 'طلب ملغي'],
   'bk.flag.noPartner': ['no partner named: 50 / 50', 'من غير شريك: ٥٠ / ٥٠'],
+  // (D-73: a bill line with no stock item and no kind, or a discount with no goods: booked as production supplies.)
+  'bk.flag.noKind': ['no kind: booked as production supplies', 'من غير نوع: اتحسبت مستلزمات إنتاج'],
 
   // ---------- «إعداد الدفاتر» ----------
   'bk.op.title': ['Opening balances', 'أرصدة البداية'],
@@ -174,7 +176,7 @@ Object.assign(window.POD_STRINGS, {
   'bk.op.money': ['Money', 'الفلوس'],
   'bk.op.moneySub': ['Each place in "Cash & banks"', 'كل مكان من «الخزنة والبنوك»'],
   'bk.op.rest': ['The rest', 'الباقي'],
-  'bk.op.autoStock': ['Worked out from "Materials & stock" before the start day', 'محسوبة من «الخامات والمخزون» قبل يوم البداية'],
+  'bk.op.autoStock': ['Worked out from the stock before the start day', 'محسوبة من المخزون قبل يوم البداية'],
   'bk.op.autoCustomers': ['Worked out from the orders and wallets before the start day', 'محسوبة من الطلبات والمحافظ قبل يوم البداية'],
   'bk.op.owedName': ['Who owes us', 'مين عليه'],
   'bk.op.owedToUs': ['Owed to us', 'لينا عند عملاء وشركات'],
@@ -772,14 +774,14 @@ Object.assign(window.POD_STRINGS, {
   'bk.re.bTitle': ['B) Tests in today\'s money screens: wiped', 'ب) تجربة شاشات الفلوس الموجودة: بتتمسح'],
   'bk.re.b1': ['Cash, bank and wallet moves and counts (partners\' moves too)', 'حركات وجرد الخزنة والبنك والمحافظ (وحركات الشركاء)'],
   'bk.re.b2': ['Suppliers\' and printers & workshops\' bills, payments and returns', 'فواتير ودفعات الموردين والمطابع والورش'],
-  'bk.re.b3': ['Materials and stock moves and counts', 'حركات وجرد الخامات والمخزون'],
+  'bk.re.b3': ['Stock moves and counts', 'حركات وجرد المخزون'],
   'bk.re.b4': ['Expenses written in "Accounts"', 'المصروفات اللي اتكتبت في «الحسابات»'],
   'bk.re.keepTitle': ['Never wiped ✓', 'مش بيتمسح أبدًا ✓'],
   'bk.re.k1': ['Orders and customers', 'الطلبات والعملاء'],
   'bk.re.k2': ['Products and designs', 'المنتجات والتصميمات'],
   'bk.re.k3': ['Coupons', 'الكوبونات'],
   'bk.re.k4': ['The team and permissions', 'الفريق والصلاحيات'],
-  'bk.re.k5': ['Settings and the lists (suppliers, printers & workshops, materials, employees, categories)', 'الإعدادات والقوايم (الموردين والمطابع والورش، الخامات، الموظفين، البنود)'],
+  'bk.re.k5': ['Settings and the lists (suppliers, printers & workshops, stock items, employees, categories)', 'الإعدادات والقوايم (الموردين والمطابع والورش، أصناف المخزون، الموظفين، البنود)'],
   'bk.re.from': ['The books will start on', 'الدفاتر هتبدأ من'],
   'bk.re.fromHint': ['Orders before it don\'t count as sales. You can set it later.', 'الطلبات اللي قبله مش بتتحسب مبيعات. وتقدر تحدده بعدين.'],
   'bk.re.step1': ['A backup is made first, by itself', 'نسخة احتياطية بتتعمل الأول لوحدها'],

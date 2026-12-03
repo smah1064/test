@@ -236,7 +236,7 @@ test('both languages at 1366 and 360: nothing goes sideways on any report, every
       const { ctx, page } = await open({ lang, width });
       await page.waitForSelector('#wh-root [data-wh-rep-card="value"] [data-wh-rep-sec="item"]');
       await noSideways(page, `value ${lang} ${width}`);
-      if (lang === 'en') assert.match(await page.textContent('#wh-root [data-wh-rep-card="value"]'), /Matches the books: account 1300 “Materials stock” holds/);
+      if (lang === 'en') assert.match(await page.textContent('#wh-root [data-wh-rep-card="value"]'), /Matches the books: account 1300 “Stock” \(blanks, production supplies and packaging\) holds/);
       if (width === 360) await shot(page, `pl-6a-rep-value-${lang}-360`);
       for (const r of ['moves', 'ws', 'slow', 'sheet']) { await report(page, r); await noSideways(page, `${r} ${lang} ${width}`); }
       await pickPlace(page, nasr);

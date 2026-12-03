@@ -105,13 +105,13 @@ test('bulk issue: used from the shelf at first in, first out cost, at once (pack
   assert.strictEqual(stock.stockOf(db, 'm-box').qty, 4);
   ledger._clearCache();
   const e = ledger.build(db).entries.find((x) => x.source.type === 'stockMove' && x.source.id === note.lines[0].moveId);
-  assert.deepStrictEqual(e.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`), ['5150:24/0', '1300:0/24'], '6 boxes at the count price (the listed 4), to packaging used (W-22)');
+  assert.deepStrictEqual(e.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`), ['5150:24/0', '1340:0/24'], '6 boxes at the count price (the listed 4), to packaging used (W-22), off packaging\'s stock (D-73)');
   db.materials.push({ id: 'm-film', name: 'Film', unit: 'meter', lowAt: null, suppliers: [], kind: 'supply' });
   stock.addLot(db, { materialId: 'm-film', qty: 5, unitCost: 10, date: '2026-12-01', source: 'count', at: at('2026-12-01', 9), id: 'film-lot' });
   const f = whOut.applyBulk(db, { to: 'printing', lines: [{ materialId: 'm-film', variantId: '', qty: 2 }], date: '2026-12-02', at: at('2026-12-02', 12), newId });
   ledger._clearCache();
   const fe = ledger.build(db).entries.find((x) => x.source.type === 'stockMove' && x.source.id === f.lines[0].moveId);
-  assert.deepStrictEqual(fe.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`), ['5100:20/0', '1300:0/20'], 'a printing supply: materials used');
+  assert.deepStrictEqual(fe.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`), ['5110:20/0', '1330:0/20'], 'a production supply: 5110 «مستلزمات إنتاج مستخدمة» off 1330 (D-73)');
   // Now at its warning level: on the «to buy» list as low.
   const res = whOut.reservations(db, openOf(db));
   assert.deepStrictEqual(whOut.toBuy(db, rows(db, res), res).filter((l) => l.materialId === 'm-box').map((l) => [l.why, l.need, l.partyId]), [['low', 0, 's2']]);
