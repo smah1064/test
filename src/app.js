@@ -10072,7 +10072,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // job of its plan is). A plain item and a ready-made piece from stock are made by nobody: done directly.
       if (status !== it.status && !madeByNobody(it)) {
         if (status === 'printed' && it.status !== 'shipped' && !(it.house && it.house.state === 'back') && !(it.plan && plans.allDone(it.plan))) throw new HttpError(409, 'backFirst');
-        if (status === 'printing' && !sentOut(it)) throw new HttpError(409, 'sendFirst');
+        // (A shipped piece's trip, kept by the shipping box, is over: made again, it is sent again first.)
+        if (status === 'printing' && !sentOut(it.status === 'shipped' ? { ...it, houseDone: null } : it)) throw new HttpError(409, 'sendFirst');
       }
       // Shipped only once it is done (back and checked, or ready for a plain item): shipping straight from «at the
       // printer» skipped the plan's check and the blank taken from stock (#245).
@@ -10139,6 +10140,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         else delete it.houseDone;
       } else if (prevStatus === 'printed' && status !== 'printed') {
         if (status !== 'shipped' && it.houseDone && !String((req.body || {}).redoReason || '').trim()) it.house = it.houseDone;
+        delete it.houseDone;
+      } else if (prevStatus === 'shipped' && (status === 'queued' || status === 'printing')) {
+        // Shipped with the order's shipping box (which keeps where it was made) and now to be made again: that trip is
+        // over (kept in houseTrips), so the new piece is sent to a printer or workshop first (#245: every shipped piece
+        // was made outside, so it always had one).
         delete it.houseDone;
       }
       return now;
