@@ -28,7 +28,10 @@ Object.assign(window.POD_STRINGS, {
   'wh.todayAt': ['Today {time}', 'النهارده {time}'],
   'wh.yesterdayAt': ['Yesterday {time}', 'امبارح {time}'],
   'wh.andMore': ['{n} more', 'و{n} كمان'],
-  'wh.linesN': ['{n} lines', '{n} سطر'],
+  'wh.lines.one': ['1 line', 'سطر واحد'],
+  'wh.lines.two': ['2 lines', 'سطرين'],
+  'wh.lines.few': ['{n} lines', '{n} سطور'],
+  'wh.lines.many': ['{n} lines', '{n} سطر'],
   'wh.available': ['available', 'متاح'],
   'wh.pieces': ['pieces', 'قطعة'],
   // ---------- Kinds, supply modes, notes ----------

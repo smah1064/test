@@ -5,7 +5,7 @@
 // («بيتشترى مع الطلب») and what is at its warning level («قرب يخلص»), grouped by the usual supplier, with the numbers
 // and the orders; the chips; the quantity it starts with, changed before sending; «ابعت القايمة واتساب» to the
 // supplier's number (Finance's) and «اطبع»; a quantity that isn't a number marked; the storekeeper (the «المخزن» role)
-// sees the list with no supplier numbers; both languages; on a phone nothing goes sideways; no page or console errors.
+// sees the list and sends it to the supplier's number too (the warehouse's own list carries it); both languages; on a phone nothing goes sideways; no page or console errors.
 // WH_SHOTS=<dir> saves the screenshots (ar 1366, en 1366, ar 360).
 const test = require('node:test');
 const assert = require('node:assert');
@@ -185,14 +185,14 @@ test('the quantity changed before sending; WhatsApp to the supplier\'s number; p
   await ctx.close();
 });
 
-test('the storekeeper sees the list and sends it without the supplier\'s number (Finance keeps the numbers)', async () => {
+test('the storekeeper sees the list (no money) and sends it to the supplier\'s number', async () => {
   const { ctx, page } = await open({ who: 'mahmoud' });
   assert.strictEqual(await page.locator('#wh-root .buy-group tbody tr').count(), 5);
   assert.match(await teeRow(page, 'black|2XL').textContent(), /على الرف ٠، محجوز ٢/);
   assert.doesNotMatch(await text(page), /ج\.م/);
   await group(page, 'كراتين الهرم').locator('[data-buy-wa]').click();
   const sent = await page.evaluate(() => window.__opened.slice());
-  assert.match(sent[0], /^https:\/\/wa\.me\/\?text=.*/);
+  assert.match(sent[0], /^https:\/\/wa\.me\/201555667788\?text=/, 'the carton supplier\'s number, from the warehouse\'s own list');
   assert.match(decodeURIComponent(sent[0]), /كرتونة صغيرة 20×20.*: ٤٠ قطعة/);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();

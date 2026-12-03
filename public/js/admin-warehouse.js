@@ -383,7 +383,7 @@ window.AdminWarehouse = (() => {
     if (n.type === 'receipt') return `${partyName(n.partyId) || ''}${n.partyId ? ' · ' : ''}${lines}`;
     if (n.type === 'bulk') return `${lines} ← ${t(`wh.to.${n.to || 'printing'}`)}`;
     if (n.type === 'handover' || n.type === 'back') return `${placeName(n.partyId) || partyName(n.partyId) || ''} · ${ord}${lines}`;
-    if (n.type === 'count') return `${t(`wh.countKind.${n.opening ? 'opening' : n.kind || 'free'}`)}${ar() ? '، ' : ' · '}${t('wh.linesN', { n: num((n.lines || []).length) })}`;
+    if (n.type === 'count') return `${t(`wh.countKind.${n.opening ? 'opening' : n.kind || 'free'}`)}${ar() ? '، ' : ' · '}${linesN((n.lines || []).length)}`;
     if (n.type === 'waste') return `${n.reason || ''}${n.reason ? ' · ' : ''}${lines}`;
     return `${ord}${lines}`;
   }
@@ -395,12 +395,16 @@ window.AdminWarehouse = (() => {
     return `${sign}${num(sum)}`;
   }
 
+  /** A count of lines in the person's language, with the Arabic forms of the word for 1, 2, 3–10 and 11 or more. */
+  const linesN = (n) => t(`wh.lines.${n === 1 ? 'one' : n === 2 ? 'two' : n >= 3 && n <= 10 ? 'few' : 'many'}`, { n: num(n) });
   // ---------- The kit: what a part may use ----------
   const kit = {
     api: (url, o) => H.api(url, o), t, esc, tr, ar, num, money, day, longDay, when, who, can, has, owner, phone, seesQty, seesPrices,
     noteNo, code, tag, mgTag, kindTag, modeTag, noteTag, unit, ico, btn, row, numBox, table, rule, empty, KIND_ICO,
     items, itemOf, lineOf, linePart, lineName, linesSaid, placeName, partyName, me, qtyOf, round3, todayOf, isDay, readQr,
     home: () => S.home, state, open, refresh, render, reloadHome: loadHome, scan, print, whatsapp,
+    /** «سطر واحد» / «سطرين» / «٧ سطور» / «١٢ سطر» (Arabic counts its words by the number; English: lines). */
+    lines: (n) => linesN(n),
     ask: (o) => H.ask(o), toast: (m, k) => H.toast(m, k), sentForApproval: (e) => Boolean(H.sentForApproval && H.sentForApproval(e)),
     go: (g) => H.go && H.go(g),
     /** A request that changes something: the answer, or null after saying why it failed (or that it waits for Management). */

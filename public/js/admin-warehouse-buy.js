@@ -58,11 +58,9 @@ window.AdminWarehouseBuy = (() => {
   const WHY_CLS = { perOrder: 'violet', short: 'red', low: 'amber' };
   async function load(k) {
     const d = await k.api('/api/admin/warehouse/tobuy');
-    // (The suppliers' WhatsApp numbers: Finance's list, for whoever keeps the suppliers.)
+    // (The suppliers' WhatsApp numbers: the server sends each supplier's with its list.)
     d.phones = {};
-    if (k.can('payables')) {
-      try { for (const p of (await k.api('/api/admin/parties')).parties || []) d.phones[p.id] = p.whatsapp || p.phone || ''; } catch (e) { /* sent without a number */ }
-    }
+    for (const g of d.bySupplier || []) if (g.partyId && g.phone) d.phones[g.partyId] = g.phone;
     return d;
   }
   const itemOf = (d, id) => (d.items || []).find((x) => x.id === id) || null;

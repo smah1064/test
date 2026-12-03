@@ -105,6 +105,12 @@ test('goods before their bill: counted in by the storekeeper (no prices for them
   assert.ok(note.waiting);
   assert.ok(!keysOf(r.json).has('price'), 'the storekeeper sees no prices');
   assert.strictEqual(note.lines[0].noBill, 10);
+  // A photo of what arrived on the note (its screen, picture wh-3), by whoever receives.
+  const photo = async (token) => fetch(`${base}/api/admin/warehouse/notes/${note.id}/photos`, { method: 'POST', headers: { 'Content-Type': 'image/png', Authorization: `Bearer ${token}` }, body: await art(400, 300) });
+  const pic = await photo(keeper);
+  assert.strictEqual(pic.status, 201, await pic.clone().text());
+  assert.deepStrictEqual((await pic.json()).photos.map((p) => p.n), [1]);
+  assert.strictEqual((await photo(ops)).status, 403, 'not without «يستلم بضاعة»');
   assert.strictEqual(shelf(), 10);
   let b = books();
   assert.strictEqual(b.b2120, -360, 'Dr 1300 / Cr 2120 at the listed price');
@@ -175,6 +181,13 @@ test('bulk issue; «مستني الخامة» on the production list; to buy; do
   const l = buy.lines.find((x) => x.materialId === mat && x.variantId === vid);
   assert.deepStrictEqual([l.why, l.need, l.orders, l.partyId], ['short', 1, [order.number], sup]);
   assert.deepStrictEqual(buy.bySupplier.map((g) => g.partyId), [sup]);
+  // The supplier's number goes with its list and with the receipts' suppliers: the storekeeper messages it (wh-3, wh-7).
+  assert.strictEqual(buy.bySupplier[0].phone, undefined, 'none saved yet');
+  const saved = (await call(`/api/admin/parties/${sup}`, 'GET', undefined, fin)).json.party;
+  assert.strictEqual((await call(`/api/admin/parties/${sup}`, 'PUT', { ...saved, whatsapp: '01012345678' }, fin)).status, 200);
+  const phone = (await call('/api/admin/warehouse/tobuy', 'GET', undefined, keeper)).json.bySupplier[0].phone;
+  assert.match(phone, /1012345678$/);
+  assert.strictEqual((await call('/api/admin/warehouse/receipts', 'GET', undefined, keeper)).json.parties.find((p) => p.id === sup).phone, phone);
   assert.ok((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo.waitingStock >= 1);
   // Never a block: made anyway, with nothing issued. Its mug is owed, and shows as used without a note.
   assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);

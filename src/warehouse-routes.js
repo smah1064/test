@@ -88,7 +88,7 @@ const WORDS = {
   whIssueMany: { en: 'Choose the pieces to issue (50 at most on one note).', ar: 'اختار القطع اللي هتتصرف (٥٠ بالكتير في إذن واحد).' },
   whTaker: { en: 'Choose who takes the pieces from the production people.', ar: 'اختار مين هيستلم القطع من ناس الإنتاج.' },
   whJob: { en: 'That job isn\'t one of this item\'s work plan.', ar: 'الشغلانة دي مش من خطة الشغل بتاعة القطعة دي.' },
-  whPhotoNote: { en: 'Photos go with a return from a workshop or a waste note.', ar: 'الصور بتتحط على استلام من ورشة أو إذن هالك.' },
+  whPhotoNote: { en: 'Photos go with a receipt, a return from a workshop or a waste note.', ar: 'الصور بتتحط على إذن استلام أو استلام من ورشة أو إذن هالك.' },
   whTooManyPhotos: { en: 'Six photos at most on one note.', ar: 'ست صور بالكتير على الإذن الواحد.' },
   // (Stage 4)
   whCountKind: { en: 'Choose the count: the month\'s full count, the week\'s spot check, or lines you choose.', ar: 'اختار الجرد: جرد آخر الشهر، ولا الجرد المفاجئ بتاع الأسبوع، ولا سطور إنت تختارها.' },
@@ -210,7 +210,7 @@ function mount(app, deps) {
       // (The first count, W-17: which stock items have started from real numbers.)
       opening: { opened: [...opened], toCount: items.filter((i) => !i.archived && !opened.has(i.id)).map((i) => i.id), notes: (db.stockNotes || []).filter((n) => n.type === 'count' && n.opening).map((n) => ({ id: n.id, no: n.no, date: n.date, at: n.at, by: n.by || null, lines: (n.lines || []).length })) },
       products: products().filter((p) => p && p.status !== 'removed').map((p) => ({ id: p.id, name: p.name, lines: wh.gridOf(db, p).length })),
-      parties: parties().filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, name: p.name, kind: p.kind, ...(p.kind === 'house' && (p.whatsapp || p.phone) ? { phone: p.whatsapp || p.phone } : {}) })),
+      parties: parties().filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, name: p.name, kind: p.kind, ...(p.whatsapp || p.phone ? { phone: p.whatsapp || p.phone } : {}) })),
       // (The screens, 3 Dec: the latest notes of every kind for the home's «آخر الأذونات»; a count's lines blind.)
       latest: (db.stockNotes || []).slice(-8).reverse().map((n) => (n.type === 'count' ? countRow(n, req) : noteRow(n))),
     }));
@@ -384,7 +384,7 @@ function mount(app, deps) {
       toReceive: whIn.toReceive(db).map(billRow),
       waitingBill: whIn.waitingNotes(db).map((n) => ({ ...n, partyName: partyName(n.partyId) })),
       // (The bills a note may be counted against: this supplier's with pieces still on the way.)
-      parties: parties().filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, name: p.name, kind: p.kind, ...(p.kind === 'house' && (p.whatsapp || p.phone) ? { phone: p.whatsapp || p.phone } : {}) })),
+      parties: parties().filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, name: p.name, kind: p.kind, ...(p.whatsapp || p.phone ? { phone: p.whatsapp || p.phone } : {}) })),
     }));
   });
   app.post('/api/admin/warehouse/receipts', guard, express.json({ limit: '64kb' }), (req, res) => {
@@ -520,7 +520,9 @@ function mount(app, deps) {
     const groups = new Map();
     for (const l of lines) {
       const k = l.partyId || '';
-      if (!groups.has(k)) groups.set(k, { partyId: l.partyId || null, partyName: l.partyId ? partyName(l.partyId) : null, lines: [] });
+      // (The supplier's number: «ابعت القايمة واتساب», picture wh-7.)
+      const sp = l.partyId ? parties().find((p) => p.id === l.partyId) : null;
+      if (!groups.has(k)) groups.set(k, { partyId: l.partyId || null, partyName: l.partyId ? partyName(l.partyId) : null, ...(sp && (sp.whatsapp || sp.phone) ? { phone: sp.whatsapp || sp.phone } : {}), lines: [] });
       groups.get(k).lines.push(l);
     }
     res.json(view(req, { me: mine(req), lines, bySupplier: [...groups.values()], items: rows.map((r) => ({ id: r.id, name: r.name, unit: r.unit, productName: r.productName || null, lines: r.lines.map((x) => ({ id: x.id, code: x.code || '', color: x.color || null, size: x.size || null })) })) }));
@@ -959,14 +961,15 @@ function mount(app, deps) {
     res.json(whReports.countSheet(store.db, productOf, { today: day(new Date().toISOString()) }));
   });
 
-  // ---------- Photos on a note: the spoiled pieces of a return from a workshop (stage 3), a waste note (stage 4) ----------
+  // ---------- Photos on a note: the spoiled pieces of a return from a workshop (stage 3), a waste note (stage 4), what
+  // arrived on a receipt note (its screen, picture wh-3) ----------
   const photoDir = (noteId) => path.join(dataDir || '.', 'whphotos', String(noteId).replace(/[^A-Za-z0-9-]/g, '-'));
   const photoNote = (id) => (store.db.stockNotes || []).find((n) => n.id === id) || null;
   app.post('/api/admin/warehouse/notes/:id/photos', guard, express.raw({ type: () => true, limit: '15mb' }), async (req, res, next) => {
     try {
       const cur = photoNote(req.params.id);
       if (!cur) throw new HttpError(404, 'notFound');
-      const need = { back: 'wh.workshop', waste: 'wh.waste' }[cur.type];
+      const need = { back: 'wh.workshop', waste: 'wh.waste', receipt: 'wh.receive' }[cur.type];
       if (!need) throw new HttpError(400, 'whPhotoNote');
       if (!perms(req).has(need)) throw new HttpError(403, 'noPermission');
       if (!dataDir || !sharp || !Buffer.isBuffer(req.body) || req.body.length < 100) throw new HttpError(400, 'badImage');

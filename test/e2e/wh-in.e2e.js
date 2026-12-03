@@ -147,7 +147,7 @@ test('Management: the bill waiting fills the note; counted per size × colour; e
   assert.strictEqual(await page.locator('#wh-root [data-in-col]').count(), 5, 'the other colours stay chips');
   assert.strictEqual((await text(page, `#wh-root [data-in-sum="${M.tee.id}|black"]`)).trim(), '٦٥');
   assert.strictEqual((await text(page, `#wh-root [data-in-sum="${M.tee.id}|white"]`)).trim(), '٣٥');
-  assert.match(await text(page, '#wh-root [data-in-total]'), /١٠٠ قطعة، ٧ سطر/);
+  assert.match(await text(page, '#wh-root [data-in-total]'), /١٠٠ قطعة، ٧ سطور/);
   assert.match(await text(page, '#wh-root [data-in-step1]'), /الـ ١٠٠ قطعة بتدخل الرف/, '«بعد ما يتسجل» follows the count');
   // A box that isn't a number: marked, and the note isn't saved.
   await box(page, M.tee.id, 'white|XL').fill('خمسة');
@@ -193,8 +193,14 @@ test('cartons received before their bill wait in «وصلت ومستنية فا�
   await page.waitForSelector('#wh-root [data-in-pick]');
   await page.click('#wh-root [data-in-pick]');
   await box(page, M.carton.id, '').fill('١٠٠');
+  // A photo of the supplier's delivery note goes with it (sent once the note has its number).
+  await page.setInputFiles('#wh-root [data-in-photo]', { name: 'paper.png', mimeType: 'image/png', buffer: await art(400, 300) });
+  await page.waitForSelector('#wh-root .in-ph');
   await page.click('#wh-root [data-in-save]');
   await toast(page, /اتسجل IN-0002/);
+  const noteOf = () => (srv.store.db.stockNotes || []).find((n) => n.no === 'IN-0002') || {};
+  for (const until = Date.now() + 5000; !(noteOf().photos || []).length && Date.now() < until;) await new Promise((r) => setTimeout(r, 100));
+  assert.strictEqual((noteOf().photos || []).length, 1, 'the photo saved on the note');
   await page.waitForSelector('#wh-root .in-waiting');
   assert.match(await text(page, '#wh-root .in-waiting'), /IN-0002/);
   assert.match(await text(page, '#wh-root .in-waiting'), /١٠٠ كرتونة صغيرة/);

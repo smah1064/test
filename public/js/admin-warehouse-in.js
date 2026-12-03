@@ -324,7 +324,7 @@ window.AdminWarehouseIn = (() => {
       <div class="in-foot"><span class="muted" data-in-total>${totalSaid(k, lines.length, total)}</span><div class="wacts"><button type="button" class="btn" data-in-draft>${esc(t('wh.in.saveDraft'))}</button><button type="button" class="btn btn-primary" data-in-save${noBillWay || !sups.length ? ' disabled' : ''}>${esc(t('wh.in.save'))}</button></div></div>
     </div>`;
   }
-  const totalSaid = (k, n, total) => `<b>${k.esc(k.t('wh.in.pieces', { n: k.num(total) }))}</b>${k.esc(sep(k))}${k.esc(k.t('wh.in.lines', { l: k.num(n) }))}`;
+  const totalSaid = (k, n, total) => `<b>${k.esc(k.t('wh.in.pieces', { n: k.num(total) }))}</b>${k.esc(sep(k))}${k.esc(k.lines(n))}`;
   /** «🏷️ اطبع ملصقات»: the labels part prints one label per piece that arrived on the note (needs «يطبع ملصقات QR»). */
   const labelsBtn = (k, n, { icon = false } = {}) => (k.has('wh.labels') && n && n.id
     ? `<button type="button" class="btn btn-sm" data-in-labels="${k.esc(n.id)}" data-no="${k.esc(n.no || '')}"${icon ? ` aria-label="${k.esc(k.t('wh.in.labelsNo', { no: n.no || '' }))}"` : ''}>🏷️${icon ? '' : ` ${k.esc(k.t('wh.in.labels'))}`}</button>` : '');
@@ -703,7 +703,8 @@ window.AdminWarehouseIn = (() => {
     const info = d.partyInfo[partyId] || {};
     const no = (bill && bill.no) || (view && view.no) || '';
     const list = rows.map((r) => `- ${(k.itemOf(r.materialId) || {}).name || ''}: ${k.num(r.gapQty)}`).join('\n');
-    k.whatsapp(`${k.t('wh.in.waHello', { no })}\n${list}\n${k.t('wh.in.waThanks')}`, info.whatsapp || info.phone || '');
+    const known = ((d.parties || []).find((p) => p.id === partyId) || {}).phone;
+    k.whatsapp(`${k.t('wh.in.waHello', { no })}\n${list}\n${k.t('wh.in.waThanks')}`, info.whatsapp || info.phone || known || '');
   }
   async function matchNote(k, d, noteId) {
     const { t } = k;

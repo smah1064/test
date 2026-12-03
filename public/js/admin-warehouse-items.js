@@ -495,7 +495,7 @@
     const byId = new Map((m.lines || []).map((l) => [l.id, l]));
     if (ls.length > 3) {
       const colors = new Set(ls.map((l) => (byId.get(l.variantId) || {}).colorId));
-      return colors.size > 1 ? countWord(kit, 'colors', colors.size) : kit.t('wh.linesN', { n: kit.num(ls.length) });
+      return colors.size > 1 ? countWord(kit, 'colors', colors.size) : kit.lines(ls.length);
     }
     const showQty = kit.seesQty() && n.type !== 'count';
     return list(kit, ls.map((l) => {
