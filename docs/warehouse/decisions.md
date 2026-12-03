@@ -566,6 +566,16 @@ refinements and the rules the plan left to the build, each with its reason. None
   item's unit.
 - **Test:** `test/wh-out.test.js` «W-67…».
 
+### W-68. A stock item's own code and where it sits, on its label
+- **Date / who:** 3 Dec 2026, the Warehouse chat, building picture wh-9 (approved by Management on 3 Dec 2026).
+- **Choice:** the picture's labels show «S-DTF-60», «P-CTN-20» and «رف A1»: a roll of film or a carton has no product
+  code, and nothing said where an item sits. A stock item may now have its own `code` (up to 24 of A–Z, 0–9, dot,
+  dash, underscore; saved upper-case; one item's alone) and `location` (where it sits, up to 24 characters). A label
+  shows the product's code for a size × colour, else the item's own, and «رف …» when the location is said; the scan
+  finds an item by its code. Both are kept when the older materials screen saves the item. (`shelf` stays the number
+  of pieces on the shelf.)
+- **Test:** `test/wh-routes.test.js` «W-68…».
+
 ## Open questions
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?

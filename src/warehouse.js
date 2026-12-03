@@ -26,7 +26,7 @@ const MODES = ['stock', 'perOrder', 'house'];
 /** Note types and their number prefixes (plan §3.3). */
 const NOTE_PREFIX = { receipt: 'IN', issue: 'OUT', bulk: 'BLK', handover: 'WS', back: 'WR', return: 'RT', waste: 'WST', count: 'CNT' };
 /** The warehouse's own fields on a material: kept when Finance's older screen saves the material (it doesn't send them). */
-const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants'];
+const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants', 'code', 'location'];
 const MAIN = stock.MAIN;
 /** Stage 2: the place a supplier's billed pieces wait at until counted in («في الطريق»): 'w-' + its party id (src/wh-receive.js). */
 const WAY = 'w-';
@@ -151,6 +151,7 @@ function itemRow(db, m, product, { reserved = {} } = {}) {
     id: m.id, name: m.name, unit: m.unit, kind: kindOf(db, m), mode: modeOf(m), lowAt: m.lowAt == null ? null : m.lowAt,
     ...(m.productId ? { productId: m.productId } : {}), ...(m.designId ? { designId: m.designId } : {}),
     ...(product ? { productName: name2(product.name), productCode: (skus.numbersOf(db, product) || {}).n || null } : {}),
+    ...(m.code ? { code: m.code } : {}), ...(m.location ? { location: m.location } : {}),
     suppliers: m.suppliers || [], ...(m.note ? { note: m.note } : {}), ...(m.archived ? { archived: true } : {}), ...(m.gift ? { gift: true } : {}),
     byVariant: Boolean(m.productId && product), lines,
     shelf: sum('shelf'), reserved: sum('reserved'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'),
@@ -198,7 +199,13 @@ function cleanItem(db, body, { parties = [], products = [], cur = null } = {}) {
     }
     variants = savedVariants(db, product, over);
   }
-  const item = { ...base.material, kind, mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}) };
+  // (W-68: the item's own code, for a roll of film or a carton that has no product code, e.g. «S-DTF-60»; and where it
+  // sits, «رف A1»: both on its label, picture wh-9. Optional; a code is the item's alone.)
+  const code = b.code === undefined ? (cur && cur.code) || '' : String(b.code || '').trim().toUpperCase();
+  if (code && !/^[A-Z0-9][A-Z0-9._-]{0,23}$/.test(code)) return { error: 'whItemCode' };
+  if (code && (db.materials || []).some((m) => m.id !== (cur && cur.id) && !m.archived && String(m.code || '').toUpperCase() === code)) return { error: 'whItemCodeUsed' };
+  const location = b.location === undefined ? (cur && cur.location) || '' : text(b.location, 24);
+  const item = { ...base.material, kind, mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}), ...(code ? { code } : {}), ...(location ? { location } : {}) };
   return { item };
 }
 /** The supply modes of an item (its own and its sizes × colours'), to compare who changed them. */

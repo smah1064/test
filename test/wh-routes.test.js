@@ -221,3 +221,26 @@ test('the first count (W-17): a storekeeper\'s waits for Management (count diffe
   assert.ok(home.opening.opened.includes(ids.tee) && home.opening.opened.includes(roll.id));
   assert.deepStrictEqual(home.opening.notes.map((n) => n.no), ['CNT-0001', 'CNT-0002']);
 });
+
+test('W-68 an item\'s own code and where it sits: on its label, found by its code, kept by the older materials screen', async () => {
+  let r = await call('/api/admin/warehouse/items', 'POST', { name: 'DTF film roll 60', unit: 'meter', kind: 'supply', code: 's-dtf-60', location: 'A1' }, owner);
+  assert.strictEqual(r.status, 201, r.text);
+  const id = r.json.item.id;
+  assert.deepStrictEqual([r.json.item.code, r.json.item.location], ['S-DTF-60', 'A1']);
+  assert.strictEqual((await call('/api/admin/warehouse/items', 'POST', { name: 'Another film', unit: 'meter', kind: 'supply', code: 'S-DTF-60' }, owner)).json.code, 'whItemCodeUsed');
+  assert.strictEqual((await call('/api/admin/warehouse/items', 'POST', { name: 'Bad code', unit: 'meter', kind: 'supply', code: 'رف ١' }, owner)).json.code, 'whItemCode');
+  r = await call(`/api/admin/warehouse/labels?materialId=${id}`, 'GET', undefined, owner);
+  assert.strictEqual(r.status, 200, r.text);
+  assert.deepStrictEqual([r.json.labels[0].code, r.json.labels[0].location], ['S-DTF-60', 'A1']);
+  r = await call('/api/admin/warehouse/scan?q=s-dtf', 'GET', undefined, owner);
+  assert.ok(r.json.matches.some((x) => x.materialId === id), 'found by its code');
+  // Changing other details keeps them; the older materials screen keeps them too.
+  r = await call(`/api/admin/warehouse/items/${id}`, 'PUT', { name: 'DTF film roll 60 cm', unit: 'meter', kind: 'supply' }, owner);
+  assert.deepStrictEqual([r.json.item.code, r.json.item.location], ['S-DTF-60', 'A1']);
+  assert.strictEqual((await call(`/api/admin/materials/${id}`, 'PUT', { name: 'DTF film roll 60 cm', unit: 'meter', lowAt: 2 }, owner)).status, 200);
+  r = await call(`/api/admin/warehouse/items/${id}`, 'GET', undefined, owner);
+  assert.deepStrictEqual([r.json.item.code, r.json.item.location], ['S-DTF-60', 'A1']);
+  // Cleared when sent empty.
+  r = await call(`/api/admin/warehouse/items/${id}`, 'PUT', { name: 'DTF film roll 60 cm', unit: 'meter', kind: 'supply', code: '', location: '' }, owner);
+  assert.deepStrictEqual([r.json.item.code, r.json.item.location], [undefined, undefined]);
+});

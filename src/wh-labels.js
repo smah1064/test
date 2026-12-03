@@ -33,7 +33,8 @@ const fold = (s) => String(s || '').toLowerCase()
 /** A stock item's line as a label shows it: { materialId, variantId, name, line (colour and size), code, unit, kind, qr }. */
 function labelOf(db, m, g, lang = 'ar') {
   const part = [g.color && (g.color[lang] || g.color.en), g.size && (g.size[lang] || g.size.en)].filter(Boolean).join(' ');
-  return { materialId: m.id, variantId: g.id, name: m.name, line: part, code: g.code || '', unit: m.unit || 'piece', kind: wh.kindOf(db, m), qr: qrText(m.id, g.id) };
+  // (The product's code for a size × colour, else the item's own; where it sits, when said: W-68.)
+  return { materialId: m.id, variantId: g.id, name: m.name, line: part, code: g.code || m.code || '', ...(m.location ? { location: m.location } : {}), unit: m.unit || 'piece', kind: wh.kindOf(db, m), qr: qrText(m.id, g.id) };
 }
 /** The lines of a stock item (not gone from its product, not «الورشة بتوفّره» unless it holds something). */
 function linesFor(db, m, productOf) {
