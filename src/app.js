@@ -10004,7 +10004,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** Made by nobody (no printing in house, #240): a plain item, or one given a ready-made piece from stock («قطعة جاهزة»). */
   const madeByNobody = (it) => it.kind === 'blank' || (store.db.stockNotes || []).some((n) => n.type === 'issue' && n.ready && n.itemId === it.id && n.status !== 'undone');
   /** Sent to a printer or workshop (now, or before it came back): it or a job of its plan has a trip. */
-  const sentOut = (it) => Boolean(it.house || it.houseDone || (it.houseTrips || []).length || (it.plan && it.plan.jobs.some((j) => j.house || (j.trips || []).length)));
+  // (Its trip now, or the one it came back from when «سليمة ✓» is taken back from the toast; not an earlier trip kept for
+  // the statistics: one made again («فيه مشكلة: يتعاد», or after delivery) goes back to "not sent yet" and is sent again.)
+  const sentOut = (it) => Boolean(it.house || it.houseDone || (it.plan && it.plan.jobs.some((j) => j.house || (j.trips || []).length)));
   app.patch('/api/admin/items/:itemId', requireAdmin, express.json(), (req, res) => {
     const { status, process: method } = req.body || {};
     const found = store.findItem(req.params.itemId);
