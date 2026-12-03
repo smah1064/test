@@ -259,7 +259,7 @@ window.AdminWarehouse = (() => {
       let found = [];
       const draw = () => {
         list.hidden = !found.length;
-        list.innerHTML = found.map((m, i) => `<button type="button" class="wrow wh-pick" data-wh-pick="${i}"><span class="ico" aria-hidden="true">${KIND_ICO[(itemOf(m.materialId) || {}).kind] || '📦'}</span><div><b>${esc(dots([m.name, m.line]))}</b><small>${code(m.code)}</small></div><span class="q">›</span></button>`).join('');
+        list.innerHTML = found.map((m, i) => `<button type="button" class="wrow wh-pick" data-wh-pick="${i}"><span class="ico" aria-hidden="true">${KIND_ICO[(itemOf(m.materialId) || {}).kind] || '📦'}</span><div><b>${esc(dots([m.name, m.design, m.line]))}</b><small>${code(m.code)}</small></div><span class="q">›</span></button>`).join('');
       };
       const look = async (q) => {
         const my = ++seq;
@@ -268,7 +268,8 @@ window.AdminWarehouse = (() => {
           const r = await H.api(`/api/admin/warehouse/scan?q=${encodeURIComponent(q)}&lang=${P().lang}`);
           if (my !== seq) return;
           found = (r && r.matches) || [];
-          msg.textContent = found.length ? '' : t('wh.scan.none');
+          // #231: more matched than shown: say so, and how to narrow it.
+          msg.textContent = found.length ? (r && r.more ? t('wh.scan.cut', { n: num(found.length), total: num(r.total) }) : '') : t('wh.scan.none');
           // (A label read by the camera names one line: picked at once.)
           if (found.length === 1 && found[0].how === 'qr') return done(found[0]);
           draw();
@@ -501,6 +502,8 @@ window.AdminWarehouse = (() => {
     if (d.countsOpen) todo.push(row(ico('🧮'), esc(t('wh.todo.countsOpen', { n: num(d.countsOpen) })), '', go('count', t('wh.todo.open'), '')));
     const waits = (d.countsWaiting || 0) + (d.wasteWaiting || 0) + (d.gapsWaiting || 0);
     if (waits) todo.push(row(ico('✋', 'amber'), esc(t('wh.todo.waitsMgmt', { n: num(waits) })), esc(t('wh.todo.waitsMgmtSub')), owner() ? `<div class="wacts"><button type="button" class="btn btn-sm" data-wh-approvals>${esc(t('wh.todo.approvalsGo'))}</button></div>` : ''));
+    // #230: products linked to two blanks or more (made before the rule): keep one, archive the other.
+    if (d.blankClash) todo.push(row(ico('🔗', 'red'), esc(t(`wh.todo.blankClash.${formOf(d.blankClash)}`, { n: num(d.blankClash) })), esc(t('wh.todo.blankClashSub')), has('wh.items') ? go('items', t('wh.todo.blankClashGo'), '') : ''));
     if (d.waitingBill && seesPrices()) todo.push(row(ico('🧾', 'amber'), esc(t('wh.todo.waitingBill', { n: num(d.waitingBill) })), esc(t('wh.todo.waitingBillSub')), go('in', t('wh.todo.open'), '')));
     const lowHtml = lowList.slice(0, 6).map(({ m, l }) => row(l.hex ? `<span class="sw" style="background:${esc(l.hex)};width:18px;height:18px" aria-hidden="true"></span>` : ico(KIND_ICO[m.kind] || '📦'), esc(lineName(m.id, l.id)),
       esc(t('wh.home.lowLine', { shelf: num(l.shelf), res: num(l.reserved), at: num(l.lowAt) })), `<div class="q"><b style="color:${l.available < 0 ? '#b42318' : '#8a5a00'}">${num(l.available)}</b><small>${esc(t('wh.available'))}</small></div>`, `data-wh-item="${esc(m.id)}"`)).join('');
