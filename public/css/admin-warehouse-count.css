@@ -79,6 +79,7 @@
 .whm .gap.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .whm .gap div span{display:block}
 .whm .whd-facts,.whm .whd-said{margin:8px 0 10px;line-height:1.7;overflow-wrap:anywhere}
+.whm .whd-facts .whd-no{white-space:nowrap}
 .whm .whd-all{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .whm .whd-all>span{flex:1 1 100%}
 .whm .whd-msg{margin:12px 0 0}

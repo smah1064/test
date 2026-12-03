@@ -143,6 +143,9 @@ test('#222: Management\'s count card says the system\'s number leaves out the wa
     await page.waitForSelector('#apv-wh .whd-card[data-whd-count]');
     const raw = await page.textContent('#apv-wh .whd-card[data-whd-count]');
     assert.ok(raw.includes('\u2066WST-0001\u2069'), 'the note\'s number kept whole in the sentence');
+    // …and on one line (it broke at its hyphen, «WST-» / «0002»).
+    const lines = await page.$$eval('#apv-wh .whd-card[data-whd-count] .whd-facts .whd-no', (els) => els.map((e) => new Set([...e.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size));
+    assert.ok(lines.length >= 2 && lines.every((n) => n === 1), JSON.stringify(lines));
     const card = plain(raw);
     await shot(page, `fix-count-card-${lang}.png`, page.locator('#apv-wh .whd-card[data-whd-count]'));
     assert.match(card, lang === 'ar' ? /على الرف ٣٥، منهم ٥ هالك مستني موافقة \(WST-0001\)/ : /on the shelf 35, of them 5 waste waiting for approval \(WST-0001\)/);

@@ -148,7 +148,8 @@ window.AdminWarehouseDecide = (() => {
   const lineName = (l) => tr(l.name) || l.materialId;
   const msgOf = (id) => (S.msg[id] ? `<p class="rule bad whd-msg" role="alert"><span aria-hidden="true">!</span><span>${esc(S.msg[id])}</span></p>` : '');
   const photosOf = (n) => ((n.photos || []).length ? `<div class="wacts whd-photos">${n.photos.map((p) => `<button type="button" class="phot" data-whd-zoom aria-pressed="false" aria-label="${esc(t('wh.dec.photo', { n: num(p.n) }))}"><img alt="" data-whd-photo="${esc(n.id)}|${esc(p.n)}"></button>`).join('')}</div>` : '');
-  /** Plain text kept left to right inside a sentence (a note's number): Unicode's isolate marks, as text, not HTML. */
+  /** A note's number inside a sentence: kept left to right (Unicode's isolate marks) and, once escaped, on one line
+   *  (`.whd-no`; it broke at its hyphen: «WST-» / «0002»). */
   const ltr = (x) => `\u2066${x}\u2069`;
   function countCard(n, where) {
     const waiting = waitingLines(n);
@@ -173,7 +174,7 @@ window.AdminWarehouseDecide = (() => {
           <div><b>${num(l.counted)}</b><span class="small muted">${esc(t('wh.dec.counted'))}</span></div>
           <div class="${diff < 0 ? 'miss' : 'good'}"><b><bdi>${diff > 0 ? '+' : ''}${num(diff)}</bdi></b><span class="small muted">${l.value != null ? esc(money(Math.abs(Number(l.value) || 0))) : ''}</span></div>
         </div>
-        <p class="muted small whd-facts">${esc(facts.join(sep()))}</p>
+        <p class="muted small whd-facts">${esc(facts.join(sep())).replace(/\u2066([^\u2069]*)\u2069/g, '<bdi class="whd-no">\u2066$1\u2069</bdi>')}</p>
         <div class="wacts">${b('approve', 'wh.dec.approve', 'ok-btn')}${b('again', 'wh.dec.again')}${b('reject', 'wh.dec.reject', 'no-btn')}</div>
       </div>`;
     });
