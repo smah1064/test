@@ -373,7 +373,10 @@ const ROUTES = {
   // wh: stage 3, our blanks at printers & workshops (the gap is always Management's: W-10).
   'GET /api/admin/warehouse/workshops': { perm: 'wh' },
   'GET /api/admin/warehouse/handover/plan': { perm: 'wh' },
-  'GET /api/admin/warehouse/send-slip': { perm: 'wh.workshop' }, // wh: the send panel's «الخامة اللي رايحة معاها» (picture ni-w1a)
+  // wh: the send panel's «الخامة اللي رايحة معاها» (picture ni-w1a); stage 2 (proposal 15): whoever sends without the
+  // tick sees it too, and the slip waits for the place's storekeeper.
+  'GET /api/admin/warehouse/send-slip': { perm: 'wh' },
+  'POST /api/admin/warehouse/handovers/:id/hand': { perm: 'wh.workshop', limit: '1kb', label: L('Handed over a slip made with a send', 'سلّم إيصال اتعمل مع الإرسال') }, // wh: stage 2
   'POST /api/admin/warehouse/handovers': { perm: 'wh.workshop', limit: '16kb', label: L('Handed pieces over to a workshop', 'سلّم قطع لورشة') },
   'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a workshop', 'لغى تسليم لورشة') },
   'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a workshop', 'استلم قطع من ورشة') },
