@@ -987,9 +987,15 @@ approved; the "Test" lines are filled in as each stage is built.
   drawn by `docs/warehouse/mockup-noinhouse/`; what each shows and the 16 proposals: `noinhouse-pictures.md`) of his
   decision «No printing in house» (#240, `docs/no-inhouse/plan.md` §3.2, the main chat's comment on #202): **"Yes,
   approved"**, all 16 proposals as drawn.
-- **Still open (asked the same day, not answered yet; not built until he answers):** (1) a new material not linked to a
-  product: the new kind «خامة» or today's «خامة سادة» (picture 7a); (2) a stock job of ready-made pieces: in «المخزن»
-  only, as drawn, or also in «الإنتاج».
+- **Asked the same day:** (1) a new material not linked to a product: the new kind «خامة» or today's «خامة سادة»
+  (picture 7a); (2) a stock job of ready-made pieces: in «المخزن» only, as drawn, or also in «الإنتاج».
+  - **(1) answered, 3 Dec 2026, in the «Warehouse» chat: "B"**, a kind of its own named «خامة». Drawn as picture
+    `ni-w7c-material` with a new proposal: since every material now goes to printers & workshops, «خامة» also replaces
+    «خامات بنبعتها للمطابع والورش» (the DTF film too), so 4 kinds stay (or 5 if he keeps both). Not built until he
+    says yes to 7c.
+  - **(2) still open:** he asked "Explain more with photos"; drawn as `ni-w8a-stockjob-a` («المخزن» only, our
+    proposal) and `ni-w8b-stockjob-b` (also a row in «الإنتاج», which the main chat would build). Not built until he
+    chooses.
 - **Needs the main chat:** its stage 2 events (send / back good) live; the send route taking several jobs of one
   printer or workshop with the slip (proposals 1, 3); one stored field for the redo / gap decision shared by the job
   card (`ni-2b`) and the warehouse return (proposal 9); the books of a stock job (proposal 11).

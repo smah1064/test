@@ -69,6 +69,38 @@ function kinds() {
   });
 }
 
+// ---------------------------------------------------------------- 7c
+// Management's answer to open question 1 (3 Dec 2026): "B", a kind of its own named «خامة». With no printing in house
+// every material we buy goes to a printer or workshop, so «خامات بنبعتها للمطابع والورش» (7a) would say the same thing:
+// proposed, one kind «خامة» for both (the DTF film too), so the list keeps 4 kinds.
+const KINDS_C = () => [['blank', T('خامة سادة', 'Blank')], ['material', T('خامة', 'Material'), true], ['packaging', T('تغليف', 'Packaging')], ['ready', T('جاهز', 'Ready-made')]];
+
+function material() {
+  const form = `<div class="wcard">
+      <div class="whead"><h2>${T('صنف جديد مش مربوط بمنتج', 'A new item not linked to a product')}<small>${T('مثلًا خيط تطريز ذهبي بنشتريه ونسلّمه لورشة التطريز', 'e.g. gold embroidery thread we buy and hand to the embroidery workshop')}</small></h2></div>
+      <fieldset class="wh-fs"><legend class="f">${T('النوع', 'Kind')} <span class="muted small">${T('(بيبدأ بـ)', '(starts at)')}</span></legend>${chips('kind3', KINDS_C(), 'material')}</fieldset>
+      ${r('✅', T('إجابة الإدارة (٣ ديسمبر): نوع لوحده اسمه «خامة».', 'Management’s answer (3 Dec): a kind of its own named “Material”.'))}
+    </div>`;
+  const each = card(T('كل نوع لإيه', 'What each kind is for'), `<div class="wrows">
+      ${row(ico('👕', 'blue'), T('خامة سادة', 'Blank'), T('القطعة السادة بتاعة منتج عندنا (تيشيرت، مج، كاب)، مربوطة بالمنتج.', 'The plain piece of one of our products (T-shirt, mug, cap), linked to the product.'))}
+      ${row(ico('🧵', 'violet'), `${T('خامة', 'Material')} ${isNew()}`, T('أي حاجة تانية بنشتريها ونسلّمها للمطابع والورش مع الشغل: خيط تطريز، فيلم DTF، فينيل، ألواح أكريليك.', 'Anything else we buy and hand to printers & workshops with the work: embroidery thread, DTF film, vinyl, acrylic sheets.'))}
+      ${row(ico('📦', ''), T('تغليف', 'Packaging'), T('زي ما هو: كراتين، أكياس، ورق تغليف.', 'As today: cartons, bags, wrapping.'))}
+      ${row(ico('☕', 'green'), T('جاهز', 'Ready-made'), T('زي ما هو: قطع جاهزة بنبيعها زي ما هي.', 'As today: ready-made pieces we sell as they are.'))}
+    </div>`);
+  const ch = (from, to, why) => row(ico('✏️', 'blue'), `${was(from)} ${T('←', '→')} ${to}`, why);
+  const changes = card(`${T('اللي اتغيّر عن صورة ٧أ', 'What changed from picture 7a')} ${tag(T('اقتراح جديد', 'New proposal'), 'amber')}`, `<div class="wrows">
+      ${ch(T('مستلزمات طباعة', 'Printing supply'), T('خامة', 'Material'), T('النوع اللي بيبدأ بيه أي صنف جديد مش مربوط بمنتج.', 'The kind any new item not linked to a product starts at.'))}
+      ${ch(T('خامات بنبعتها للمطابع والورش', 'Materials we send to printers & workshops'), T('خامة', 'Material'), T('مفيش طباعة عندنا، فكل خامة بنشتريها بتروح للمطابع والورش: الاتنين نفس المعنى. فيلم DTF بقى «خامة» كمان.', 'With no printing in house every material we buy goes to printers & workshops: the two mean the same. The DTF film becomes “Material” too.'))}
+    </div>
+    ${r('📊', T('في فلتر «الأصناف» و«قيمة المخزون»: ٤ أنواع، و«خامة» مجموعة لوحدها. الحسابات زي ما هي (كله في ١٣٠٠).', 'In the “Items” filter and “Stock value”: 4 kinds, “Material” a group of its own. The books are unchanged (all in 1300).'))}
+    ${r('❓', T('لو تحب تفضل «خامات بنبعتها للمطابع والورش» نوع لوحده جنب «خامة» (٥ أنواع) قول، ونرسمها كده.', 'If you would rather keep “Materials we send to printers & workshops” as a kind of its own next to “Material” (5 kinds), say so and we draw it that way.'), 'warn')}`);
+  return b.page({
+    on: 'items', at: 'all', who: 'mgmt',
+    lead: T('كل صنف بنوعه (خامة سادة، خامة، تغليف، جاهز)، وطريقة توفيره، وفين هو.', 'Each stock item with its kind (blank, material, packaging, ready-made), how we get it, and where it is.'),
+    body: `<div class="g2"><div class="stack">${form}${each}</div><div class="stack">${changes}</div></div>`,
+  });
+}
+
 // ---------------------------------------------------------------- 7b
 /** The role's ticks (GET /api/admin/warehouse/ticks's list, i18n-admin-warehouse-items.js), with this decision's two changes. */
 const TICKS = () => [
@@ -146,6 +178,7 @@ module.exports = {
   SCREENS: [
     { n: '7a', id: 'kinds', html: () => kinds() },
     { n: '7b', id: 'ticks', tab: 'staff', html: () => ticks() },
+    { n: '7c', id: 'material', html: () => material() },
   ],
   CSS,
 };
