@@ -239,7 +239,10 @@ test('admin: review actions only on jobs in review; bad dates, formats and costs
     assert.strictEqual(rv.status, 409);
     assert.strictEqual((await rv.json()).code, 'notInReview');
     assert.strictEqual((await json('PATCH', `/api/admin/orders/${order.id}/shipment`, { eta: '2026-13-01' })).status, 400);
-    assert.strictEqual((await fetch(`${b}/api/admin/files/${d.id}/front?format[]=png`, { headers: H })).status, 404);
+    // (A list where one format belongs. Express 5 reads queries with the simple parser: "format[]=png" is a key of its
+    // own there and is ignored; a repeated key is still a list. c7 #210.)
+    assert.strictEqual((await fetch(`${b}/api/admin/files/${d.id}/front?format=png&format=svg`, { headers: H })).status, 404);
+    assert.strictEqual((await fetch(`${b}/api/admin/files/${d.id}/front?format[]=png`, { headers: H })).status, 200, 'format[] is not the format: the default file');
     assert.strictEqual((await json('PATCH', `/api/admin/orders/${order.id}/shipping-cost`, { actualShipping: true })).status, 400);
     assert.strictEqual((await json('PATCH', `/api/admin/items/${order.items[0].id}/cost`, { actualCost: [5] })).status, 400);
   } finally {

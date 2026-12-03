@@ -43,7 +43,7 @@ fabric.js 6 and the newest three.js stay out (advised against).
 | low: `sessionStorage` not wrapped in the dashboard | **fixed** `5689285` (shared file) |
 | #15 Playwright fixed sleeps | **first files** `22d4b4e`: every 2.5 s sleep, the named sleep-then-assert spots, the instant visibility checks in acct-qa-2dec, `type()` → `pressSequentially()`. The remaining short sleeps are left for when each file is edited anyway |
 | Upgrade sharp 0.35.6 | **done** `3a0cca1` |
-| Express 5 (its own batch) | the error handler only answers with a real HTTP error code (`90a45b7`, shared file; Express 5's `res.status()` throws otherwise). No route uses `*`, `?`, `(` or `{` in its path; no removed method is used; `public/` has no dot-folders |
+| Express 5 (its own batch) | **done** `f742378` (5.3.0). Full run: 2 163 unit tests and 875 browser tests pass. One test changed: Express 5 reads queries with the simple parser, so `?format[]=png` is no longer a list (a key of its own, ignored); the "a list is refused" check now sends `format=png&format=svg` (`test/aftercare.test.js`). Nothing on the site sends bracket-style queries. Before that: the error handler only answers with a real HTTP error code (`90a45b7`, shared file; Express 5's `res.status()` throws otherwise). No route uses `*`, `?`, `(` or `{` in its path; no removed method is used; `public/` has no dot-folders |
 | Left for later | the photoset print JPEG's colour profile (`src/app.js:1931`, shared file); `MALLOC_ARENA_MAX=2` and `sharp.concurrency` are Hostinger settings (not touched here); no route test for the staff receipt photo (the staff set-up is heavy) |
 
 ## Summary: what to fix first
