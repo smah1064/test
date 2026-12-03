@@ -438,6 +438,13 @@ The role and its card (stage 1); the ticks' section under the role cards (pictur
   `admin-roles`; `test/e2e/helpers.js` `goTab(page, 'materials')` opens the older screen from «المخزن»'s link; and
   `admin-gifts.e2e.js` finds the gifts' stylesheet with its `?v=…`, so it uses the real wiring (whose way to
   «الخامات والمخزون» still works) instead of its own stand-in.
+- W-76 adds a kind of line to the books' «مستني منك» (`billGap`, `src/acct-routes.js` books home; drawn by
+  `AdminWarehouseIn.booksRow` through `public/js/admin-books.js`) and a way into «المخزن» from the books
+  (`public/js/admin.js` `goTo` with `tab: 'warehouse'`). The accounting chat's screen; the line is only for `payables`.
+- W-79 changes where the warehouse's first count posts in `src/ledger.js` (3300 instead of 5400, only for lots and
+  moves marked `opening`); Finance's older count and every later count are as before.
+- When «المخزن» goes live: Management (or Finance) does the first count (W-17, «جرد» → «أول جرد كامل») before the
+  storekeeper starts receiving, and sets the storekeeper's ticks (W-14); until an item's first count, it works as before.
 
 ## 8. Tests
 `node --test test/wh-*.test.js` (with the full `npm test`). What each proves is in its first lines and test names;
