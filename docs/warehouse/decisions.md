@@ -727,6 +727,47 @@ refinements and the rules the plan left to the build, each with its reason. None
   printed label: read, picked, the camera off; the browser's own reader first, jsQR never loaded; a camera refused;
   Arabic at 360 px, English on a computer).
 
+### W-81. The QA fix batch after the hand-over (#202, 3 Dec 2026)
+- **Date / who:** 3 Dec 2026. The main chat's batch on #202 (QA issues #211–#227, #230, #231, and points 1–2 of the
+  UI/UX review #229), approved by Management ("Yes", on #202); Management in the «Warehouse» chat: "Yes, start now"
+  and "Yes, include it" (#231). Each issue has a test that fails before its fix and passes after. Bug fixes that
+  restore what the pictures show; where a fix needed a choice, it is said here.
+- **#229 (1), the parts on a phone:** at 360 px the row of 9 parts shows 4, so the open part could be out of sight.
+  The open part now slides into view, and «‹» / «›» (44 px) show only on a side with more parts, one part a tap (as
+  Marketing's tabs, #183). (`public/js/admin-warehouse.js` `stripFit` / `stripArrows`, `admin-warehouse.css`.)
+  Approved by Management: "Yes 1 to 4" on the UI/UX review of 3 Dec.
+- **#229 (2), the lead on a phone:** a part's 3–4-line lead waits behind «ⓘ» next to the open part's name (as the
+  books', #186): a tap shows it, another hides it; the work starts higher. On a computer nothing changes.
+- **#224, «الموافقات»:** the warehouse's cards (gaps, waste, counts) come above the chips («الكل / مستنية…»), so the
+  chips filter the list under them, not the warehouse's cards (`public/js/admin-approvals.js`, wiring).
+- **#219, «سجّل الفاتورة» on a note waiting for its bill:** it opened only the suppliers' list. Now it opens
+  Finance's «فاتورة شراء جديدة» with the note's supplier chosen and one line per stock item and price (the pieces
+  with no bill yet, at the receipt's price). Saved, the bill is matched to the note (`receiptId`), so the note leaves
+  «وصلت ومستنية فاتورة». **Choice:** if Finance picks another supplier on the form, the bill is saved without the
+  note (the server refuses a note of another supplier anyway) and the note keeps waiting.
+  (`public/js/admin-finance.js` `billForNote`, wiring; `admin-warehouse-in.js`.)
+- **#211, the stock value's total on a phone:** «الإجمالي» is a card like the rows above it, each number under its
+  column's label; nothing sideways at 360 and 390 px.
+- **#212, kind tags on a phone:** an item's name and its kind tag stay together, the tag a small pill by the name
+  (stock value, count sheet, slow items, moves).
+- **#213, who on an item's moves:** incoming lines had no name. Each now takes it from its note (first count,
+  receipt, customer return), its count (a count's surplus) or, for a bill on the way, who entered the bill
+  (`src/wh-reports.js` `movesOf`). A line with no name anywhere stays without one.
+- **#217, codes on one line:** a product code under an item's name no longer breaks over two lines on a phone
+  («1001-01-» / «01») in «قائمة الشراء» and «مرتجع من عميل».
+- **#218, quantities of different units:** the stock value's boxes, kind chips and total added pieces, litres and
+  metres into one number. **Choice:** quantities are per unit, pieces first («٢٬١٦١ قطعة، ٢٧ متر، ٤ لتر»); the money
+  stays one number. The workshops' losses have a row per workshop and unit. `/reports/value` gives `total.*` and
+  `byKind.*` as `{ value, units: [{ unit, qty }] }`; `/reports/houses` rows carry `unit`. The receive form's total
+  and its «1» step too («١٢ قطعة، ٣٫٥ متر، سطرين»; the step gives the number only when every line is in pieces).
+- **#223, "1 pieces":** a count of pieces takes the forms the count of lines does: "1 piece", «قطعة واحدة»,
+  «قطعتين», «٣ قطع», «١١ قطعة» (the receive form, the customer return, the to-buy list sent on WhatsApp); the
+  workshops' hand-overs in the reports too.
+- **Tests:** `test/e2e/wh-fix-phone-tabs.e2e.js` (#229), `test/e2e/wh-decide.e2e.js` (#224),
+  `test/e2e/wh-fix-enterbill.e2e.js` (#219), `test/e2e/wh-fix-rep.e2e.js` (#211, #212, #218),
+  `test/wh-fix-213.test.js`, `test/e2e/wh-fix-buy.e2e.js` (#217, #223), `test/wh-fix-218.test.js`,
+  `test/e2e/wh-fix-in-units.e2e.js` (#218 on «الاستلام»), `test/wh-fix-223.test.js`.
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?

@@ -155,7 +155,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `POST /api/admin/warehouse/ready` | `wh.issue` | Stage 4: `{ itemId }` → 201 `{ note }` (OUT-…, `ready: true`). 409 `whNoReady`, `whIssued`, `whOrderCancelled`, `whNotPaid`; 404 `whItemGone`. |
 | `GET /api/admin/warehouse/labels` | `wh.labels` | Stage 5: `?materialId=…` (one or more) `&variantId=…` (only those lines) `&copies=` (1–50), or `?noteId=` (a receipt note: one per piece; another note: `copies` each), `&lang=en` → `{ labels: [{ materialId, variantId, name, line, code, unit, kind, qr }] }` (500 at most). 400 `whLabelsEmpty`; 404 `materialGone`, `whNoteGone`. |
 | `GET /api/admin/warehouse/scan?q=` | `wh` | Stage 5: a label's QR, a product code, or a name or code in part → `{ matches: [{ materialId, variantId, name, line, code, how: 'qr'\|'code'\|'name' }] }` (20 at most). |
-| `GET /api/admin/warehouse/reports/value` | `wh.prices` | Stage 6: every stock item and line, `main` / `houses` / `way` / `all` each `{ qty, value }`, `byKind`, `total` (`total.all.value` = account 1300). |
+| `GET /api/admin/warehouse/reports/value` | `wh.prices` | Stage 6: every stock item and line, `main` / `houses` / `way` / `all` each `{ qty, value }`; `byKind` and `total` per place kind `{ value, units: [{ unit, qty }] }`, the quantities per unit, pieces first (#218, W-81; `total.all.value` = account 1300). |
 | `GET /api/admin/warehouse/reports/moves?materialId=&from=&to=` | `wh` | Stage 6: `{ heldBefore, totalIn, totalOut, heldAfter, moves: [{ type: 'in'\|'out'\|'moved', kind, date, qty (signed), pieces, held, noteNo, orderNo, by, placeId, variantId, from?, to?, void?, undone?, cost? / unitCost? }] }`. 400 `badDate`; 404 `materialGone`. |
 | `GET /api/admin/warehouse/reports/workshops?from=&to=` | `wh` | Stage 6: `{ houses: [{ partyId, partyName, handovers, handed, good, unused, spoiled, missing, stillOut, charged, wasted, chargedCost, wastedCost, gapWaiting, gapWaitingCost, lossRate }] }`. |
 | `GET /api/admin/warehouse/reports/slow?days=` | `wh` | Stage 6: `{ days, lines: [{ materialId, name, variantId, code, kind, qty, value, lastUsed, since }] }` (days 7–365, 60 by default). |
@@ -329,8 +329,11 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
 - **Value:** from the lots left (at their own cost) less the pieces owed (at the zero-stock price), per place kind: our
   shelf (`main`), a workshop (`h-…`), on the way (`w-…`). Its whole is account 1300.
 - **Moves:** lots in (not a transfer's own lots) and moves out; a transfer listed once, as moved; `held` runs over every
-  place, so it ends at the item's stock. A count's lot or move finds its note through the count record.
+  place, so it ends at the item's stock. A count's lot or move finds its note through the count record. Who (`by`) on
+  every line: a lot takes it from its note, its count, or the bill on the way (#213, W-81).
 - **Losses per workshop:** from the WS and WR notes (a cancelled WS left out); `stillOut` is now, whatever the period.
+  A row per workshop and unit (`unit`): metres and pieces are never added (#218, W-81).
+- **Quantities of different units** are never one number: the value's `total` and `byKind` give them per unit (#218).
 - **Slow-moving:** "used" is a use move (an item or a bulk issue) or a hand-over from our shelf to a workshop.
 - **Count sheet:** `countableLines` (as the month's count), sorted by kind (blank, ready-made, supply, packaging), name,
   code.
@@ -405,7 +408,15 @@ library before the label part).
 
 ### `public/js/admin-approvals.js`
 The warehouse's cards (`AdminWarehouseDecide.draw`) in a box of the tab for Management, counted on the badge, and
-«مفيش حاجة مستنية موافقتك» hidden while they show (W-71); `reset()` on sign-out.
+«مفيش حاجة مستنية موافقتك» hidden while they show (W-71); `reset()` on sign-out. The box comes above the chips
+(«الكل / مستنية…»), which filter only the list under them (#224, W-81; commit "Wiring (main chat to review):
+«الموافقات»…").
+
+### `public/js/admin-finance.js` (#219, W-81)
+| Where | What |
+|---|---|
+| `billForNote(n)` (exported) | «سجّل الفاتورة» on a receipt note waiting for its bill: the purchase bill form with the note's supplier and one line per stock item and price, then «الموردين». |
+| `saveBill` | `receiptId` sent with the bill only while the supplier chosen is still the note's, so the bill is matched to it. |
 
 ### `public/js/admin-roles.js`, `public/js/admin-staff.js`
 The role and its card (stage 1); the ticks' section under the role cards (picture wh-8).

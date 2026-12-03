@@ -184,3 +184,6 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
   where the browser has no QR reader of its own (iPhones), jsQR 1.4.0 from `public/vendor` reads the frames, loaded
   only then. Wiring (main chat to review): `src/security.js`, `src/app.js`. Tests: `test/wh-scan-camera.test.js`,
   `test/e2e/wh-scan-camera.e2e.js`.
+- **W-81** (the main chat's QA batch on #202, Management's "Yes", 3 Dec 2026): #211–#227, #230, #231 and the UI/UX
+  review's points 1–2 (#229), each with a test that fails before its fix. Wiring (main chat to review):
+  `public/js/admin-approvals.js` (#224), `public/js/admin-finance.js` (#219).
