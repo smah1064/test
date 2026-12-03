@@ -197,7 +197,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.gap.approveWaste': ['Approve: our waste', 'اعتمد: هالك علينا'],
   'wh.dec.gap.lost': ['Spoiled + missing', 'بايظ + ناقص'],
   'wh.dec.gap.approveSplit': ['Approve this split', 'اعتمد التقسيمة دي'],
-  'wh.dec.gap.splitBad': ['For each line, the workshop pays for 0 up to its spoiled and missing pieces.', 'في كل سطر، الورشة تتحمّل من صفر لحد البايظ والناقص بتوعه.'],
+  'wh.dec.gap.splitBad': ['For each line, the printer or workshop pays for 0 up to its spoiled and missing pieces.', 'في كل سطر، المطبعة/الورشة تتحمّل من صفر لحد البايظ والناقص بتوعه.'],
   'wh.dec.gap.doneHouse': ['{no}: {party} pays {money}.', '{no}: {party} تتحمّل {money}'],
   'wh.dec.gap.doneWaste': ['{no}: {money} is our waste.', '{no}: {money} هالك علينا.'],
   'wh.dec.gap.doneSplit': ['{no}: {party} pays {house}, and {waste} is our waste.', '{no}: {party} تتحمّل {house}، و{waste} هالك علينا.'],

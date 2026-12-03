@@ -81,7 +81,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.note.issue': ['Issue', 'صرف للإنتاج'],
   'wh.note.bulk': ['Bulk issue', 'صرف للتشغيل'],
   'wh.note.handover': ['To workshop', 'تسليم لورشة'],
-  'wh.note.back': ['From workshop', 'استلام من ورشة'],
+  'wh.note.back': ['From the printer or workshop', 'استلام من المطبعة/الورشة'],
   'wh.note.return': ['Return', 'مرتجع'],
   'wh.note.waste': ['Waste', 'هالك'],
   'wh.note.count': ['Count', 'جرد'],

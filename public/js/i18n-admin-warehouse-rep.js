@@ -110,7 +110,7 @@ Object.assign(window.POD_STRINGS, {
   // #218: a workshop's row in a unit other than pieces (metres of vinyl, litres…): its numbers are in that unit.
   'wh.rep.unitIs': ['Unit: {unit}', 'الوحدة: {unit}'],
   'wh.rep.rate': ['{n}%', '{n}٪'],
-  'wh.rep.paid': ['The workshop paid {n}', 'الورشة دفعت {n}'],
+  'wh.rep.paid': ['The printer or workshop paid {n}', 'المطبعة/الورشة دفعت {n}'],
   'wh.rep.ours': ['Our waste {n}', 'هالك علينا {n}'],
   'wh.rep.waits': ['{n} waiting for Management', '{n} مستني الإدارة'],
   'wh.rep.noWs': ['Nothing handed to printers & workshops in this period.', 'مفيش حاجة اتسلّمت للمطابع والورش في المدة دي.'],

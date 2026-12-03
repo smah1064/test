@@ -92,8 +92,9 @@ test('#221: «آخر الإيصالات» and the slip on a phone, 360 and 390 p
       const { ctx, page } = await open(width, lang);
       const row = page.locator('#wh-root tr.ws-click', { hasText: 'WR-0001' });
       await row.waitFor();
-      // (Its kind's tag beside the number; nothing waits for Management any more.)
-      assert.strictEqual(await row.locator('.ws-noteid .tg').count(), 1);
+      // (Its kind's tag and «عليهم» beside the number, as on its hand-over; nothing waits for Management any more.)
+      assert.strictEqual(await row.locator('.ws-noteid .tg').count(), 2);
+      assert.match((await row.textContent()).replace(/\s+/g, ' '), lang === 'en' ? /WR-0001.*From the printer or workshop.*Charged to them/ : /WR-0001.*استلام من المطبعة\/الورشة.*عليهم/);
       assert.doesNotMatch((await row.textContent()).replace(/\s+/g, ' '), /Waits for Management|مستني الإدارة/);
       await fits(page, `the list, ${lang} ${width}`);
       // (Opened: the hand-over with what came back: the return tagged as charged to them, and the charged gap's card.)

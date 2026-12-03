@@ -311,7 +311,7 @@ window.AdminWarehouseWs = (() => {
     if (!list.length) return kit.empty(t('wh.ws.noNotes'));
     const rows = list.map((n) => {
       const q = n.type === 'back' ? `+${kit.num(sum(n.lines.map((l) => ({ q: backCount(l) })), 'q'))}` : `−${kit.num(sum(n.lines, 'qty'))}`;
-      const tags = `${kit.noteTag(n.type)}${n.status === 'cancelled' ? ` ${kit.tag(t('wh.ws.st.cancelled'), 'red')}` : ''}${n.type === 'back' && n.status === 'waiting' ? ` ${kit.tag(t('wh.ws.st.waiting'), 'amber')}` : ''}`;
+      const tags = `${kit.noteTag(n.type)}${n.status === 'cancelled' ? ` ${kit.tag(t('wh.ws.st.cancelled'), 'red')}` : ''}${n.type === 'back' && n.status === 'waiting' ? ` ${kit.tag(t('wh.ws.st.waiting'), 'amber')}` : ''}${n.type === 'back' && chargedByDefault(n) ? ` ${kit.tag(t('wh.ws.st.charged'), 'green')}` : ''}`;
       return {
         cls: 'ws-click',
         attrs: `data-ws-open="${esc(n.type === 'handover' ? n.id : n.handoverId || '')}"`,

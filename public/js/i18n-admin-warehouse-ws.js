@@ -21,7 +21,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.latest': ['Latest slips', 'آخر الإيصالات'],
   'wh.ws.latestSub': ['Hand-overs (WS) and what came back (WR)', 'التسليم (WS) والاستلام (WR)'],
   'wh.ws.noNotes': ['No hand-overs yet.', 'لسه مفيش تسليم لورش.'],
-  'wh.ws.all': ['All workshops', 'كل الورش'],
+  'wh.ws.all': ['All printers & workshops', 'كل المطابع والورش'],
   'wh.ws.atHouseNow': ['At {house} now', 'عند {house} دلوقتي'],
   'wh.ws.nothingThere': ['Nothing of ours is there now.', 'مفيش حاجة بتاعتنا عندها دلوقتي.'],
   'wh.ws.pc.one': ['1 piece', 'قطعة واحدة'],
@@ -29,7 +29,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.pc.few': ['{n} pieces', '{n} قطع'],
   'wh.ws.pc.many': ['{n} pieces', '{n} قطعة'],
   // ---------- The hand-over slip (WS) ----------
-  'wh.ws.slip': ['Workshop hand-over slip', 'إيصال تسليم لورشة'],
+  // (Printers & workshops, never one for both: the owner's wording rule; the pictures ni-w1a, ni-w1b.)
+  'wh.ws.slip': ['Hand-over slip to the printer or workshop', 'إيصال تسليم للمطبعة/الورشة'],
   'wh.ws.newTitle': ['New hand-over slip', 'إيصال تسليم جديد'],
   'wh.ws.forPiece': ['For {product}, order {order}', 'لـ{product}، طلب {order}'],
   'wh.ws.print': ['Print', 'اطبع'],
@@ -45,7 +46,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.dueLine': ['Due back: {day}. Any spoiled or missing piece is charged to the printer or workshop, unless Management decides otherwise.', 'ميعاد الرجوع: {day}. أي قطعة بايظة أو ناقصة بتتحسب على المطبعة/الورشة، إلا لو الإدارة قررت غير كده.'],
   'wh.ws.noDueLine': ['No due day agreed. Any spoiled or missing piece is charged to the printer or workshop, unless Management decides otherwise.', 'مفيش ميعاد رجوع متفق عليه. أي قطعة بايظة أو ناقصة بتتحسب على المطبعة/الورشة، إلا لو الإدارة قررت غير كده.'],
   'wh.ws.settled': ['Any spoiled or missing piece is charged to the printer or workshop, unless Management decides otherwise.', 'أي قطعة بايظة أو ناقصة بتتحسب على المطبعة/الورشة، إلا لو الإدارة قررت غير كده.'],
-  'wh.ws.signature': ['Workshop’s signature', 'توقيع المستلم من الورشة'],
+  'wh.ws.signature': ['Signature of whoever took them at the printer or workshop', 'توقيع المستلم من المطبعة/الورشة'],
   'wh.ws.handedBy': ['Handed over by: {name}', 'سلّم: {name}'],
   'wh.ws.note': ['Note', 'ملاحظة'],
   'wh.ws.pickHouse': ['Choose the printer or workshop', 'اختار المطبعة أو الورشة'],

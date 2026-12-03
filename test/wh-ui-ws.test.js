@@ -132,7 +132,8 @@ test('its words: both languages, the same {placeholders}, “…” in English a
     assert.ok(!/supplier|مورد/i.test(en + ar), `${key}: printers & workshops are never suppliers`);
   }
   // The picture's words.
-  assert.deepStrictEqual(plain(own['wh.ws.slip']), ['Workshop hand-over slip', 'إيصال تسليم لورشة']);
+  assert.deepStrictEqual(plain(own['wh.ws.slip']), ['Hand-over slip to the printer or workshop', 'إيصال تسليم للمطبعة/الورشة']);
+  assert.strictEqual(own['wh.ws.signature'][1], 'توقيع المستلم من المطبعة/الورشة');
   assert.deepStrictEqual(plain(own['wh.ws.save']), ['Save the return', 'سجّل الاستلام']);
   assert.strictEqual(own['wh.ws.give'][1], 'سلّم');
   assert.strictEqual(own['wh.ws.gapTitle'][1], 'في «الموافقات»: فرق ورشة');
