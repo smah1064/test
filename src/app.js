@@ -6843,6 +6843,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if ((b.shipped === true || b.delivered === true) && order.items.some((it) => REVIEW_STATUSES.includes(it.status))) throw new HttpError(409, 'notApproved');
     // …nor one whose corrected print file is being saved right now (it goes back to the customer for approval). QA 25 Nov.
     if ((b.shipped === true || b.delivered === true) && order.items.some((it) => replacingItems.has(it.id))) throw new HttpError(409, 'fileBeingReplaced');
+    // …nor an order with a piece not done yet (back from its printer or workshop and checked, or a plain item made
+    // ready): it shipped nothing made, booked the sale and left the blanks in stock (#245, no printing in house).
+    const notMade = (o) => o.items.some((it) => it.status !== 'printed' && it.status !== 'shipped');
+    if ((b.shipped === true || b.delivered === true) && notMade(order)) throw new HttpError(409, 'notMadeYet');
     // Saved under the lock with the latest order (an item marked shipped on another copy meanwhile: told once).
     let first = false;
     store.mutate(() => {
@@ -6854,6 +6858,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if ((b.shipped === true || b.delivered === true) && o.items.some((it) => REVIEW_STATUSES.includes(it.status) || replacingItems.has(it.id))) {
         throw new HttpError(409, o.items.some((it) => REVIEW_STATUSES.includes(it.status)) ? 'notApproved' : 'fileBeingReplaced');
       }
+      if ((b.shipped === true || b.delivered === true) && notMade(o)) throw new HttpError(409, 'notMadeYet');
       o.shipment = { ...(o.shipment || {}), ...s };
       if (b.shipped === true || b.delivered === true) first = markShipped(o, req);
       if (b.delivered === true) o.shipment.deliveredAt = o.shipment.deliveredAt || new Date().toISOString();
@@ -10062,6 +10067,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         if (status === 'printed' && it.status !== 'shipped' && !(it.house && it.house.state === 'back') && !(it.plan && plans.allDone(it.plan))) throw new HttpError(409, 'backFirst');
         if (status === 'printing' && !sentOut(it)) throw new HttpError(409, 'sendFirst');
       }
+      // Shipped only once it is done (back and checked, or ready for a plain item): shipping straight from «at the
+      // printer» skipped the plan's check and the blank taken from stock (#245).
+      if (status === 'shipped' && it.status !== 'shipped' && it.status !== 'printed') throw new HttpError(409, it.plan && !plans.allDone(it.plan) ? 'planNotDone' : 'notMadeYet');
       const prevStatus = it.status;
       const houseBefore = it.house;
       if (it.status !== status) {
