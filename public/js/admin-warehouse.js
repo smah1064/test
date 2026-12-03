@@ -549,6 +549,9 @@ window.AdminWarehouse = (() => {
     root.innerHTML = `<div class="whm">${leadHtml()}${placeBar()}${partsRow()}<div class="wh-body" data-wh-part="${esc(S.view || 'home')}">${body}</div></div>`;
     stripFit(root);
     if (S.home && PARTS[S.view] && PARTS[S.view].after && S.partView === S.view) PARTS[S.view].after(root, kit, S.part);
+    // (W-95: made pieces back from customers, for Management's decision, drawn by js/admin-warehouse-decide.js.)
+    const rb = root.querySelector('[data-wh-returns]');
+    if (rb && window.AdminWarehouseDecide) window.AdminWarehouseDecide.draw(rb, { api: kit.api, onChange: () => { loadHome().then(render).catch(() => {}); } }, { where: 'warehouse', kinds: ['returns'] }).catch(() => {});
   }
 
   // ---------- «الرئيسية» (picture wh-1) ----------
@@ -615,6 +618,7 @@ window.AdminWarehouse = (() => {
           ${seesQty() ? `<div class="wcard"><div class="whead"><h2>${esc(t('wh.home.atWorkshops'))}</h2><span class="muted small">${esc(t('wh.home.stillOurs'))}</span></div>${atHtml ? `<div class="wrows">${atHtml}</div>` : empty(t('wh.home.noneOut'))}</div>` : ''}
         </div>
       </div>
+      ${owner() && d.returnsWaiting ? '<div class="wh-ret-box" data-wh-returns></div>' : ''}
       <div class="wcard" style="margin-top:14px"><div class="whead"><h2>${esc(t('wh.home.latest'))}</h2><span class="muted small">${esc(t('wh.home.latestSub'))}</span></div>
         ${latest.length ? table([[t('wh.col.note')], [t('wh.col.what')], [t('wh.col.by')], [t('wh.col.when')], [seesQty() ? t('wh.col.qty') : '', 'n']], latest) : empty(t('wh.home.noNotes'))}
       </div>

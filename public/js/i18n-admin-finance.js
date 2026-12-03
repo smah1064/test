@@ -615,7 +615,7 @@ Object.assign(window.POD_STRINGS, {
   'fin.md.low': ['Warn when it gets to (optional)', 'نبّهني لما يوصل لـ (اختياري)'],
   'fin.md.lowHint': ['A warning only: printing never stops when an item runs out.', 'تنبيه بس: الطباعة ما بتقفش لو الصنف خلص.'],
   'fin.md.gift': ['Can be given as a gift', 'ينفع هدية'],
-  'fin.md.giftHint': ['Shown in “Add a gift” on orders (blanks only)', 'يظهر في «أضف هدية» على الطلبات (الخامات السادة بس)'],
+  'fin.md.giftHint': ['Shown in “Add a gift” on orders (blanks; returned ready-made pieces always are)', 'يظهر في «أضف هدية» على الطلبات (الخامات السادة؛ والمنتجات الجاهزة المرتجعة بتظهر دايمًا)'],
   'fin.md.suppliers': ['Who sells it and at what price', 'مين بيبيعه وبكام'],
   'fin.md.supplier': ['Supplier', 'المورد'],
   'fin.md.price': ['Price of one', 'سعر الوحدة'],

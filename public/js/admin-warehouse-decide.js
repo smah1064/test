@@ -9,6 +9,9 @@
  *  - A workshop gap: what was sent and what came back (good, spoiled, missing), its photos, its value; «الورشة
  *    تتحمّل» (off what we owe it) or «هالك علينا» (5400), the whole gap at once or piece by piece.
  *  - Waste waiting: the lines, the reason, the photos, the value; approve or reject (with his reason if he gives one).
+ *  - W-95 (the owner's correction of 3 Dec 2026, picture docs/blanks-supplies/returns.html step 2): a made piece back
+ *    from a customer: the order, the piece, the reason, its full cost (the blank's and the printer's or workshop's);
+ *    «احتفظ بيها كمنتج جاهز» (a returned ready-made piece in stock) or «هالك» (5400). POST /returns/:id/decide.
  *  - A transfer's gap (phase 2, picture pl-4d; W-90 point 9): from which place to which, what was sent and what was
  *    counted (good, damaged, missing), its photos, its value; one decision, «هالك علينا» (5400): between our places
  *    there is no third party to charge.
@@ -294,8 +297,34 @@ window.AdminWarehouseDecide = (() => {
       ${msgOf(n.id)}
     </div>`;
   }
+  /** W-95: a made piece back from a customer, waiting for «احتفظ بيها كمنتج جاهز» or «هالك». */
+  function returnCard(n, where) {
+    const dis = S.busy.has(n.id) ? 'disabled' : '';
+    const lines = (n.lines || []).map((l) => `${lineName(l)}${l.qty != null ? ` ×${num(l.qty)}` : ''}`).join(sep());
+    const cost = n.cost != null ? t('wh.dec.r.cost', { money: money(n.cost), blank: money(round2((n.lines || []).reduce((x, l) => x + (Number(l.blankCost) || 0) * (Number(l.qty) || 0), 0))), house: money(round2((n.lines || []).reduce((x, l) => x + (Number(l.houseCost) || 0) * (Number(l.qty) || 0), 0))) }) : '';
+    const name = n.productName ? tr(n.productName) : '';
+    // (Picture docs/blanks-supplies/returns.html, step 2: the piece's picture, what it is, the order it came back from and
+    // why, its full cost, «احتفظ بيها كمنتج جاهز» (green) / «هالك» (red), and what waste means.)
+    const pic = n.picture ? `<img class="whd-ret-pic" src="${esc(n.picture)}" alt="" loading="lazy">` : '<span class="whd-ret-pic" aria-hidden="true">👕</span>';
+    return `<div class="wcard whd-card whd-ret" data-whd-ret="${esc(n.id)}">
+      <div class="whead"><h2>${esc(t('wh.dec.r.title'))}</h2>${tag(t('wh.dec.waiting'), 'amber')}</div>
+      <div class="whd-ret-row">${pic}<div>
+        <p class="whd-what"><b>${esc([name, lines].filter(Boolean).join(sep()))}</b></p>
+        <p class="muted small whd-said">${esc(t('wh.dec.r.from', { no: n.orderNo || '' }))}${n.reason ? esc(`${sep()}${t('wh.dec.r.reason', { why: n.reason })}`) : ''}${esc(sep())}${noteNo(n.no)}</p>
+        ${cost ? `<p class="small whd-cost" data-whd-ret-cost>${esc(cost)}</p>` : ''}
+      </div></div>
+      <div class="wacts"><button type="button" class="btn ok-btn" data-whd-ret-keep="1" data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.r.keep'))}</button><button type="button" class="btn no-btn" data-whd-ret-keep="0" data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.r.waste'))}</button></div>
+      <p class="muted small whd-facts">${esc(t('wh.dec.r.wasteMeans'))}</p>
+      ${msgOf(n.id)}
+    </div>`;
+  }
+  function decideReturn(rec, id, keep) {
+    const n = ((S.data && S.data.returns) || []).find((x) => x.id === id);
+    if (!n) return;
+    act(rec, id, 'returns', `/api/admin/warehouse/returns/${encodeURIComponent(id)}/decide`, { keep }, () => t(keep ? 'wh.dec.r.doneKeep' : 'wh.dec.r.doneWaste', { no: n.no }));
+  }
   function html(opts) {
-    const kinds = opts.kinds || ['counts', 'gaps', 'transfers', 'waste'];
+    const kinds = opts.kinds || ['counts', 'gaps', 'transfers', 'waste', 'returns'];
     const where = opts.where || 'approvals';
     // (Only some cards: «التحويلات» draws the one transfer open.)
     const only = Array.isArray(opts.ids) ? (n) => opts.ids.includes(n.id) : () => true;
@@ -306,6 +335,7 @@ window.AdminWarehouseDecide = (() => {
     if (kinds.includes('gaps')) for (const n of (d.gaps || []).filter(only)) cards.push(gapCard(n, where));
     if (kinds.includes('transfers')) for (const n of (d.transfers || []).filter(only)) cards.push(trCard(n, where));
     if (kinds.includes('waste')) for (const n of (d.waste || []).filter(only)) cards.push(wasteCard(n, where));
+    if (kinds.includes('returns')) for (const n of (d.returns || []).filter(only)) cards.push(returnCard(n, where));
     const flash = S.flash.filter((f) => kinds.includes(f.kind)).map((f) => `<div class="rule ok whd-flash" role="status"><span aria-hidden="true">✓</span><span>${esc(f.text)}</span></div>`).join('');
     const body = cards.join('').trim();
     if (!body && !flash) return '';
@@ -449,6 +479,7 @@ window.AdminWarehouseDecide = (() => {
       else if (b.dataset.whdGapSplit !== undefined) decideGap(rec, id, true);
       else if (b.dataset.whdWasteOk) decideWaste(rec, id, b.dataset.whdWasteOk === '1');
       else if (b.dataset.whdTrOk !== undefined) decideTr(rec, id);
+      else if (b.dataset.whdRetKeep) decideReturn(rec, id, b.dataset.whdRetKeep === '1');
     });
     el.addEventListener('input', (e) => {
       const key = e.target.dataset && e.target.dataset.whdKey;
@@ -495,7 +526,7 @@ window.AdminWarehouseDecide = (() => {
     /** How many cards wait for Management (for «الموافقات»'s badge); null before they were read. */
     waiting() {
       if (!S.data) return null;
-      return (S.data.counts || []).length + (S.data.gaps || []).length + (S.data.transfers || []).length + (S.data.waste || []).length;
+      return (S.data.counts || []).length + (S.data.gaps || []).length + (S.data.transfers || []).length + (S.data.waste || []).length + (S.data.returns || []).length;
     },
     /** Signed out: nothing kept. */
     reset() {

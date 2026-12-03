@@ -85,7 +85,11 @@ test('the chips: each kind, running low, bought per order; archived items only b
     one({ id: 'mug', name: 'مج مطبوع', kind: 'blank', kindGuessed: true, shelf: 4 }),
   ];
   items[1].low = true;
-  assert.deepStrictEqual(plain(H.chipCounts(items)), { all: 5, blank: 3, supply: 1, packaging: 1, low: 2, perOrder: 2, archived: 1 });
+  assert.deepStrictEqual(plain(H.chipCounts(items)), { all: 5, blank: 3, supply: 1, packaging: 1, ready: 0, low: 2, perOrder: 2, archived: 1 });
+  // (W-95: a made piece a customer returned and Management kept: «منتجات جاهزة (مرتجعة)», after the three kinds.)
+  const kept = one({ id: 'rt', name: 'تيشيرت (مرتجع POD-1)', kind: 'ready', shelf: 1 });
+  assert.deepStrictEqual(H.listOf([kept, ...items]).map((i) => i.id), ['m-tee', 'hood', 'mug', 'film', 'bag', 'rt']);
+  assert.deepStrictEqual(H.listOf([kept, ...items], { chip: 'ready' }).map((i) => i.id), ['rt']);
   assert.deepStrictEqual(H.listOf(items).map((i) => i.id), ['m-tee', 'hood', 'mug', 'film', 'bag'], 'blanks, production supplies, packaging; archived left out');
   // (W-95: «صنّف الأصناف دي»: the items with no kind saved, archived ones too.)
   assert.deepStrictEqual(H.unsortedOf([...items, one({ id: 'x', kind: 'supply', kindGuessed: true, archived: true })]).map((i) => i.id), ['mug', 'x']);

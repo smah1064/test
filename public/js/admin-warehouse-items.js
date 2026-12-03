@@ -28,7 +28,10 @@
   const KINDS = ['blank', 'supply', 'packaging'];
   const MODES = ['stock', 'perOrder', 'house'];
   const UNITS = ['piece', 'sheet', 'meter', 'sqm', 'kg', 'liter', 'roll', 'pack'];
-  const CHIPS = ['all', 'blank', 'supply', 'packaging', 'low', 'perOrder', 'archived'];
+  // (W-95: «منتجات جاهزة (مرتجعة)», the made pieces customers returned and Management kept: shown when there are some.)
+  const CHIPS = ['all', 'blank', 'supply', 'packaging', 'ready', 'low', 'perOrder', 'archived'];
+  /** The list's order of kinds: blanks, production supplies, packaging, then returned ready-made pieces. */
+  const ORDER = ['blank', 'supply', 'packaging', 'ready'];
   const r3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 
   /** Text folded for a search: Arabic letters' forms, no marks, English digits, small letters. */
@@ -53,7 +56,7 @@
     if (chip === 'archived') return Boolean(item.archived);
     if (item.archived) return false;
     if (!chip || chip === 'all') return true;
-    if (KINDS.includes(chip)) return item.kind === chip;
+    if (ORDER.includes(chip)) return item.kind === chip;
     if (chip === 'low') return Boolean(item.low);
     if (chip === 'perOrder') return (item.lines || []).some((l) => l.mode === 'perOrder');
     return true;
@@ -63,7 +66,7 @@
   const chipCounts = (items) => Object.fromEntries(CHIPS.map((c) => [c, (items || []).filter((i) => inChip(i, c)).length]));
   /** The list as shown: the chip and the search, the picture's order of kinds (each kind in the order added). */
   const listOf = (items, { chip = 'all', q = '' } = {}) => (items || []).filter((i) => inChip(i, chip) && matches(i, q))
-    .map((i, n) => [i, n]).sort((a, b) => (KINDS.indexOf(a[0].kind) - KINDS.indexOf(b[0].kind)) || a[1] - b[1]).map((x) => x[0]);
+    .map((i, n) => [i, n]).sort((a, b) => (ORDER.indexOf(a[0].kind) - ORDER.indexOf(b[0].kind)) || a[1] - b[1]).map((x) => x[0]);
 
   /** A line on the product's grid now (not the stock from before the first count, not a size × colour gone). */
   const live = (l) => Boolean(l) && !l.unsplit && !l.gone;
@@ -508,6 +511,7 @@
     if (m.kind === 'blank' || m.mode !== 'stock') tags.push(kit.modeTag(m.mode));
     if (!m.byVariant && m.low && kit.seesQty()) tags.push(kit.tag(t('wh.items.lowTag'), 'amber'));
     if (m.archived) tags.push(kit.tag(t('wh.items.archivedTag'), 'dark'));
+    else if (m.returned) tags.push(kit.tag(t('wh.items.readyMatch'), 'green'), kit.tag(t('wh.items.readyGift'), 'blue'));
     else if (!m.opened) tags.push(kit.tag(t('wh.items.notCounted')));
     const parts = [];
     const whole = MODES.find((x) => x !== 'stock' && allIn(m, x));
@@ -539,7 +543,7 @@
     else if (use && use.state === 'add') parts.unshift(esc(t('wh.items.recipeAddShort')));
     if (m.location) parts.push(esc(t('wh.items.loc', { loc: m.location })));
     if (m.note) parts.push(esc(m.note));
-    else if (m.kind === 'ready' && !whole) parts.push(esc(t('wh.items.readySub')));
+    else if (m.returned) parts.push(esc(t('wh.items.readyFrom', { order: m.returned.orderNo || '' })));
     let side = '';
     if (kit.seesQty() && tt.qty) {
       if (!tt.stocked && whole === 'house') side = '<div class="q"><b>—</b></div>';
@@ -556,7 +560,14 @@
         side = `<div class="q"><b${color}>${esc(amount(kit, m.unit, tt.available))}</b>${small}</div>`;
       }
     }
-    return `<div class="wrow wh-it-row" data-wh-item="${esc(m.id)}" role="button" tabindex="0"><span class="wh-it-emo" aria-hidden="true">${emoji(m)}</span><div><b><span class="wh-it-name">${esc(m.name)}</span> ${tags.join(' ')}</b>${parts.length ? `<small>${parts.join(esc(sep(kit)))}</small>` : ''}</div>${side}</div>`;
+    // (W-95, picture docs/blanks-supplies/returns.html step 3: a kept returned piece: its picture, its cost and order;
+    // «هالك» for Management, at any time.)
+    if (m.returned) {
+      if (kit.seesPrices() && m.stockValue) parts.unshift(esc(kit.money(m.stockValue)));
+      if (kit.owner() && !m.archived) side = `<div class="wh-it-side">${side}<button type="button" class="btn btn-sm no-btn" data-wh-ready-waste="${esc(m.id)}">${esc(t('wh.items.readyWasteBtn'))}</button></div>`;
+    }
+    const pic = m.returned && m.picture ? `<img class="wh-it-pic" src="${esc(m.picture)}" alt="" loading="lazy">` : `<span class="wh-it-emo" aria-hidden="true">${emoji(m)}</span>`;
+    return `<div class="wrow wh-it-row" data-wh-item="${esc(m.id)}" role="button" tabindex="0">${pic}<div><b><span class="wh-it-name">${esc(m.name)}</span> ${tags.join(' ')}</b>${parts.length ? `<small>${parts.join(esc(sep(kit)))}</small>` : ''}</div>${side}</div>`;
   }
   function rowsHtml(kit) {
     const st = S(kit);
@@ -597,7 +608,7 @@
     const st = S(kit);
     const all = kit.items();
     const counts = chipCounts(all);
-    const chips = CHIPS.filter((c) => (c !== 'archived' || counts.archived) && (c !== 'low' || kit.seesQty()));
+    const chips = CHIPS.filter((c) => (c !== 'archived' || counts.archived) && (c !== 'ready' || counts.ready) && (c !== 'low' || kit.seesQty()));
     const on = st.chip && chips.includes(st.chip) ? st.chip : 'all';
     return `<div class="wtool">
         <label class="wfind"><span aria-hidden="true">🔍</span><input type="search" class="wh-it-q" data-wh-items-q autocomplete="off" dir="auto" value="${esc(st.q || '')}" placeholder="${esc(t('wh.items.find'))}" aria-label="${esc(t('wh.items.find'))}"></label>
@@ -1215,6 +1226,8 @@
       // («حدود الأماكن», picture pl-3b: Management, or whoever may add and edit stock items.)
       canMins(kit) && !m.archived && ls.some((l) => l.mode === 'stock') ? `<button type="button" class="btn btn-sm" data-wh-items-mins>📏 ${esc(t('wh.items.pl.minsBtn'))}</button>` : '',
       c.items ? `<button type="button" class="btn btn-sm" data-wh-items-edit>${esc(t('wh.items.edit'))}</button>` : '',
+      // (W-95: a kept returned ready-made piece made waste later: Management only.)
+      m.returned && kit.owner() && !m.archived ? `<button type="button" class="btn btn-sm no-btn" data-wh-ready-waste>${esc(t('wh.items.readyWaste'))}</button>` : '',
     ].join('');
     const places = [...new Set((m.lines || []).flatMap((l) => Object.keys(l.byPlace || {})))].map((id) => kit.placeName(id) || kit.partyName(id)).filter(Boolean);
     const nums = sevQ ? numsPlaces(kit, m, page) : c.qty && tt.qty ? `<div class="wnums four" style="margin-bottom:12px">
@@ -1562,6 +1575,15 @@
       if ((x = at('[data-wh-sort]'))) { await sortOne(kit, x.dataset.whSort, x.dataset.kind); return true; }
       if (at('[data-wh-items-scan]')) { scanned(kit); return true; }
       if (at('[data-wh-items-new]')) { startForm(kit, null); kit.render(); window.scrollTo({ top: 0 }); return true; }
+      if ((x = at('[data-wh-ready-waste]')) && ((data && data.page) || x.dataset.whReadyWaste)) {
+        const m = x.dataset.whReadyWaste ? kit.items().find((i) => i.id === x.dataset.whReadyWaste) : data.page.item;
+        if (!m) return true;
+        const ok = await kit.ask({ title: kit.t('wh.items.readyWasteAsk', { name: m.name }), note: kit.t('wh.items.readyWasteNote'), fields: [], ok: kit.t('wh.items.readyWaste') });
+        if (!ok) return true;
+        const ans = await kit.send(`/api/admin/warehouse/items/${encodeURIComponent(m.id)}/ready-waste`, {});
+        if (ans && ans.note) { kit.toast(kit.t('wh.items.readyWasted', { no: ans.note.no })); await kit.reloadHome(); kit.refresh(); }
+        return true;
+      }
       if (at('[data-wh-items-edit]') && data && data.page) { startForm(kit, data.page); kit.render(); window.scrollTo({ top: 0 }); return true; }
       // («ملصقات QR» with this item's sizes × colours picked, one label each; «التقارير» on this item's moves.)
       if (at('[data-wh-items-labels]') && data && data.page) {

@@ -122,7 +122,7 @@ test('1 + 5. Management (Arabic, 1366): a bill line linked to its stock material
   await page.selectOption('[data-b="partyId"]', ids.sup);
   const groups = await page.$$eval('select[name="line-0-mat"] optgroup', (gs) => gs.map((g) => [g.label, [...g.children].map((o) => o.textContent)]));
   assert.deepStrictEqual(groups[0], [`من ${SUP}`, [MUG]]);
-  assert.strictEqual(groups[1][0], 'خامات تانية');
+  assert.strictEqual(groups[1][0], 'أصناف تانية من المخزن');
   assert.deepStrictEqual(groups[1][1].slice().sort(), [BLACK, PAPER].sort());
   // Another supplier: its own first instead.
   await page.selectOption('[data-b="partyId"]', ids.nile);

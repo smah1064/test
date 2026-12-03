@@ -160,7 +160,7 @@ window.AdminWarehouseIn = (() => {
    * qty? }), `values` { key: typed }, `to` { key: 'stock'|'waste'|'sample' }. Returns { lines, bad, noTo, over, total }:
    * `bad` not a number, `noTo` a quantity with nowhere chosen, `over` more than the item used (when known).
    */
-  function returnLines(can, values, to) {
+  function returnLines(can, values, to, made = false) {
     const lines = [];
     const bad = [];
     const noTo = [];
@@ -173,8 +173,9 @@ window.AdminWarehouseIn = (() => {
       if (q === undefined) { bad.push(key); continue; }
       if (!(q > 0)) continue;
       if (l.qty != null && q > Number(l.qty) + 1e-9) { over.push(key); continue; }
-      const where = (to || {})[key];
-      if (!['stock', 'waste', 'sample'].includes(where)) { noTo.push(key); continue; }
+      // (W-95: a made (printed) piece can't go back as a blank: it waits for Management's decision.)
+      const where = made ? 'decide' : (to || {})[key];
+      if (!made && !['stock', 'waste', 'sample'].includes(where)) { noTo.push(key); continue; }
       lines.push({ materialId: l.materialId, variantId: l.variantId || '', qty: q, to: where });
     }
     return { lines, bad, noTo, over, total: round3(lines.reduce((s, l) => s + l.qty, 0)) };
@@ -572,7 +573,8 @@ window.AdminWarehouseIn = (() => {
     const r = st.ret;
     const lines = it.lines || [];
     const qty = k.seesQty();
-    const sel = (key) => `<select class="win in-sel in-to" data-in-ret-to="${esc(key)}" aria-label="${esc(t('wh.in.retTo'))}"><option value="">${esc(t('wh.in.retPick'))}</option>${['stock', 'waste', 'sample'].map((x) => `<option value="${x}"${r.to[key] === x ? ' selected' : ''}>${esc(t(`wh.in.retTo.${x}`))}</option>`).join('')}</select>`;
+    // (W-95, picture docs/blanks-supplies/returns.html step 1: a printed piece can't go back to the blanks: it waits.)
+    const sel = (key) => (it.made ? `<span class="in-to in-to-made" data-in-ret-decide><span class="off" aria-disabled="true">${esc(t('wh.in.retToBlank'))} <small>${esc(t('wh.in.retToBlankWhy'))}</small></span><b class="on">✓ ${esc(t('wh.in.retTo.decide'))}</b></span>` : `<select class="win in-sel in-to" data-in-ret-to="${esc(key)}" aria-label="${esc(t('wh.in.retTo'))}"><option value="">${esc(t('wh.in.retPick'))}</option>${['stock', 'waste', 'sample'].map((x) => `<option value="${x}"${r.to[key] === x ? ' selected' : ''}>${esc(t(`wh.in.retTo.${x}`))}</option>`).join('')}</select>`);
     const rows = lines.map((l) => {
       const key = keyOf(l.materialId, l.variantId);
       const nm = k.tr(l.name) || k.lineName(l.materialId, l.variantId);
@@ -584,6 +586,7 @@ window.AdminWarehouseIn = (() => {
     return `<div class="in-ret-body">
       <h3>${esc(k.tr(it.productName))} <span class="muted small">${k.code(it.orderNo)}</span></h3>
       ${it.shipped ? '' : k.rule('⚑', esc(t('wh.in.retNotShipped')), 'bad')}
+      ${it.made && lines.length ? k.rule('ⓘ', esc(t('wh.in.retMade')), 'warn') : ''}
       ${lines.length ? k.table(cols, rows) : k.rule('ⓘ', esc(t('wh.in.retNothing')))}
       ${earlier ? `<p class="muted small in-p">${esc(t('wh.in.retEarlier'))}<br>${earlier}</p>` : ''}
       ${lines.length ? `<label class="f" for="in-ret-why">${esc(t('wh.in.retWhy'))}</label><input id="in-ret-why" class="win in-in" data-in-ret-why maxlength="200" dir="auto" value="${esc(r.reason || '')}" placeholder="${esc(t('wh.in.retWhyPh'))}">` : ''}
@@ -894,7 +897,7 @@ window.AdminWarehouseIn = (() => {
     const r = st.ret;
     const it = (r.items || []).find((x) => x.itemId === r.itemId);
     if (!it || r.saving) return;
-    const out = returnLines(it.lines, r.values, r.to);
+    const out = returnLines(it.lines, r.values, r.to, Boolean(it.made));
     r.bad = [...out.bad, ...out.over];
     if (out.bad.length) { k.render(); return void k.toast(k.t('wh.in.badQty'), 'error'); }
     if (out.over.length) { k.render(); return void k.toast(k.t('wh.in.retOver'), 'error'); }

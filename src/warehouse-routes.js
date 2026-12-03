@@ -77,7 +77,14 @@ const WORDS = {
   whBulkTo: { en: 'Choose where it goes: production supplies to a printer or workshop, packaging to our packing.', ar: 'اختار رايحة فين: مستلزمات الإنتاج لمطبعة أو ورشة، والتغليف للتغليف عندنا.' },
   // (W-95: supplies go to a printer or workshop by name; packaging is ours; blanks and ready-made pieces go with an order.)
   whBulkHouse: { en: 'Choose the printer or workshop.', ar: 'اختار المطبعة أو الورشة.' },
-  whBulkBlank: { en: '«{name}» is a blank: it goes with an order (an issue note), or to a workshop on a hand-over slip, not in bulk.', ar: '«{name}» خامة سادة: بتتصرف مع الطلب (إذن صرف)، أو لورشة بإيصال تسليم، مش بالجملة.' },
+  whBulkBlank: { en: '«{name}» is a blank or a ready-made piece: it goes with an order (an issue note), or to a workshop on a hand-over slip, not in bulk.', ar: '«{name}» خامة سادة أو منتج جاهز: بيتصرف مع الطلب (إذن صرف)، أو لورشة بإيصال تسليم، مش بالجملة.' },
+  // (W-95, the owner's correction of 3 Dec 2026: a ready-made piece only comes from a customer's return Management kept.)
+  whReceiveReady: { en: '«{name}» is a ready-made piece: it only comes from a customer\'s return, never from a supplier. If it is a blank, sort it as one in Items.', ar: '«{name}» منتج جاهز: بييجي من مرتجع عميل بس، مش من مورد. لو هو خامة سادة، صنّفه كده من «الأصناف».' },
+  billReadyItem: { en: 'A ready-made piece only comes from a customer\'s return, never on a bill. If that item is a blank, sort it as one in the warehouse\'s Items.', ar: 'المنتج الجاهز بييجي من مرتجع عميل بس، مش بفاتورة. لو الصنف ده خامة سادة، صنّفه كده من «الأصناف» في المخزن.' },
+  whReturnGone: { en: 'That customer return isn\'t there.', ar: 'المرتجع ده مش موجود.' },
+  whReturnDecided: { en: 'That return was already decided.', ar: 'المرتجع ده اتقرر قبل كده.' },
+  whNotReturned: { en: 'Only a ready-made piece a customer returned is wasted from here.', ar: 'هنا بيتعمل هالك للمنتج الجاهز المرتجع بس.' },
+  whNothingLeft: { en: 'Nothing of it is left in stock.', ar: 'مفيش منه حاجة في المخزون.' },
   whBulkSupplyOnly: { en: 'Only production supplies go to a printer or workshop here. If «{name}» is a production supply, sort it as one in Items.', ar: 'هنا بتتصرف مستلزمات الإنتاج بس لمطبعة أو ورشة. لو «{name}» مستلزمات إنتاج، صنّفه كده من «الأصناف».' },
   whBulkPackOnly: { en: 'Only packaging goes to our packing. If «{name}» is packaging, sort it as packaging in Items.', ar: 'التغليف بس اللي بيتصرف للتغليف عندنا. لو «{name}» تغليف، صنّفه تغليف من «الأصناف».' },
   whBulkBackTooMany: { en: 'More than this printer or workshop holds from us of «{name}»: {left} at most.', ar: 'أكتر من اللي مع المطبعة أو الورشة دي من «{name}» بتوعنا: {left} بالكتير.' },
@@ -201,7 +208,7 @@ const QTY_KEYS = new Set(['shelf', 'reserved', 'available', 'atWorkshops', 'byPl
   'minAt', 'minShown', 'perPlace', 'min', 'spare', 'toAvailable', 'toMin', 'fromAvailable', 'fromShelf', 'fromReserved', 'fromMin', 'byTransfer', 'level',
   'refillLow', 'refillCan', 'refillPieces', 'refillSend',
   'held', 'heldBefore', 'heldAfter', 'wasteHeld', 'totalIn', 'totalOut', 'handed', 'stillOut', 'gapWaiting', 'lossRate']);
-const MONEY_KEYS = new Set(['value', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts', 'chargedCost', 'wastedCost',
+const MONEY_KEYS = new Set(['value', 'blankCost', 'houseCost', 'fullCost', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts', 'chargedCost', 'wastedCost',
   'gapWaitingCost']);
 function strip(v, keys, depth = 0) {
   if (depth > 12 || v === null || typeof v !== 'object') return v;
@@ -320,7 +327,9 @@ function mount(app, deps) {
     const row = wh.itemRow(store.db, m, m.productId ? productOf(m.productId) : null, { reserved: shown.reserved.get(m.id) || {}, wasteHeld: shown.waste.get(m.id) || {}, at, perPlace });
     // #214: a blank linked to a product: whether its product's recipe (what paid orders hold) takes it.
     const use = wh.recipeState(store.db, m);
-    return use ? { ...row, recipeUse: use } : row;
+    // (W-95: a returned ready-made piece's picture, from the order it came from.)
+    const pic = wh.isReturned(m) ? pictureOf(m.returned.itemId) : null;
+    return { ...row, ...(use ? { recipeUse: use } : {}), ...(pic ? { picture: pic } : {}) };
   };
   /**
    * «قائمة الشراء» looks at every place together (W-86): the rows over all our places, with every reservation and every
@@ -366,7 +375,7 @@ function mount(app, deps) {
   };
   const NOTE_MORE = ['itemId', 'orderNo', 'to', 'afterUse', 'usedAt', 'partyId', 'billId', 'note',
     'houseId', 'jobId', 'due', 'handoverId', 'handoverNo', 'gap', 'decision', 'photos', 'cancelled',
-    'kind', 'month', 'week', 'reason', 'decided', 'ready', 'items', 'takenBy', 'usedBy', 'back',
+    'kind', 'month', 'week', 'reason', 'decided', 'ready', 'items', 'takenBy', 'usedBy', 'back', 'made', 'returnedReady',
     // (Phase 2, stage 2: a transfer's places, its value and pieces, its count, the reserved pieces the sender said yes to.)
     'from', 'value', 'pieces', 'received', 'reservedSent',
     // (Stage 3: the place a note happened at, when not `main`.)
@@ -420,6 +429,8 @@ function mount(app, deps) {
         ...countsTodo(db, scope.at),
         // #230: products linked to two blanks or more (before the rule): to merge or archive one.
         blankClash: wh.blankClashes(db).length,
+        // (W-95: made pieces back from customers, waiting for Management's decision.)
+        returnsWaiting: whControl.returnsWaiting(db),
         // (Phase 2, stage 2: transfers on the way to the places shown, and transfers' gaps waiting for Management.)
         trToReceive: trans.onTheWay(db).filter((n) => scope.at.includes(n.to)).length, trGaps: trans.waitingGaps(db).length,
       },
@@ -516,7 +527,7 @@ function mount(app, deps) {
     const name = p ? p.name : { en: m.productId, ar: m.productId };
     return L(`; added to the recipe of ${name.en || name.ar}: 1 per piece`, `، واتضاف لوصفة ${name.ar || name.en}: ١ لكل قطعة`);
   };
-  const kindWord = { blank: L('blank', 'خامة سادة'), supply: L('production supply', 'مستلزمات إنتاج'), packaging: L('packaging', 'تغليف'), ready: L('ready-made piece', 'قطعة جاهزة') };
+  const kindWord = { blank: L('blank', 'خامة سادة'), supply: L('production supply', 'مستلزمات إنتاج'), packaging: L('packaging', 'تغليف'), ready: L('ready-made (returned)', 'منتج جاهز (مرتجع)') };
   app.post('/api/admin/warehouse/items', guard, express.json({ limit: '16kb' }), (req, res) => {
     const { m, recipeAdded } = saveItem(req, null, req.body);
     const more = recipeSaid(m, recipeAdded);
@@ -1546,11 +1557,13 @@ function mount(app, deps) {
     res.json(view(req, {
       itemId: f.item.id, orderNo: f.order.number, productName: itemName(f.order, f.item),
       shipped: Boolean(f.order.cancelled || (f.order.shipment && f.order.shipment.shippedAt)),
+      // (W-95: a made piece can't go back as a blank: it waits for Management's decision.)
+      made: whControl.madeItem(db, f.item),
       lines: named(whControl.returnable(db, f.item.id).map((l) => ({ materialId: l.materialId, variantId: l.variantId, qty: l.qty, unitCost: l.unitCost }))),
       notes: (db.stockNotes || []).filter((n) => n.type === 'return' && n.itemId === f.item.id).map((n) => ({ ...noteRow(n), lines: named(n.lines) })),
     }));
   });
-  const toSaid = { stock: L('back to stock', 'رجع المخزن'), waste: L('waste', 'هالك'), sample: L('kept as a sample', 'اتشال عينة') };
+  const toSaid = { stock: L('back to stock', 'رجع المخزن'), waste: L('waste', 'هالك'), sample: L('kept as a sample', 'اتشال عينة'), decide: L('waiting for Management', 'مستني قرار الإدارة'), kept: L('kept as a ready-made piece', 'اتحفظ منتج جاهز'), wasted: L('waste (Management)', 'هالك (الإدارة)') };
   // A customer return: { itemId, lines: [{ materialId, variantId, qty, to: 'stock'|'waste'|'sample' }], reason?, place? }
   // (W-51; phase 2, W-89: `place`, where it came back to; by default the person's own).
   app.post('/api/admin/warehouse/returns', guard, express.json({ limit: '8kb' }), (req, res) => {
@@ -1561,13 +1574,63 @@ function mount(app, deps) {
     lockCheck(date);
     const n = store.mutate((db) => {
       const placeId = actAt(req, db, b.place);
-      const r = whControl.cleanReturn(db, f.order, f.item.id, b, { productOf });
+      const r = whControl.cleanReturn(db, f.order, f.item.id, b, { productOf, made: whControl.madeItem(db, f.item) });
       if (r.error) throw fail(req, r.error === 'whReturnNotShipped' ? 409 : 400, r);
-      return whControl.applyReturn(db, { order: f.order, item: f.item, ...r, date, at, by: whoName(req), newId: uuid, placeId });
+      return whControl.applyReturn(db, { order: f.order, item: f.item, ...r, readyFrom: r.made ? readyOf(f.order, f.item) : null, date, at, by: whoName(req), newId: uuid, placeId });
     });
     const said = (l) => n.lines.map((x) => `${lineInfo(x.materialId, x.variantId).name[l]} × ${l === 'ar' ? arNum(x.qty) : x.qty} ${toSaid[x.to][l]}`).join(l === 'ar' ? '، ' : ', ');
     res.locals.summary = L(`Customer return ${n.no}${atSaid(n, 'en')} for order ${n.orderNo}: ${said('en')}`, `مرتجع ${n.no}${atSaid(n, 'ar')} لطلب ${n.orderNo}: ${said('ar')}`);
     res.status(201).json(view(req, { note: { ...noteRow(n), lines: named(n.lines) } }));
+  });
+  /**
+   * W-95 (the owner's correction of 3 Dec 2026, picture docs/blanks-supplies/returns.html): Management's decision on a
+   * made piece back from a customer, { keep: true } «احتفظ بيها كمنتج جاهز» (a ready-made stock item at its full cost)
+   * or { keep: false } «هالك» (5400). Management only (not in src/roles.js ROUTES: «owner-only»).
+   */
+  /** W-95: an order item's picture (its first side's preview), for a returned piece. */
+  const pictureOf = (itemId) => {
+    const f = itemId ? store.findItem(itemId) : null;
+    const side = f && Array.isArray(f.item.sides) && f.item.sides[0];
+    return f && f.item.designId ? `/files/designs/${f.item.designId}/${(side && side.id) || 'front'}-preview.png` : null;
+  };
+  const returnRow = (n) => {
+    const c = whControl.returnCost(n);
+    const f = store.findItem(n.itemId);
+    return { ...noteRow(n), lines: named(c.lines.map((l) => ({ materialId: l.materialId, variantId: l.variantId, qty: l.qty, to: l.to, blankCost: l.unitCost, houseCost: l.houseCost || 0, fullCost: l.fullCost }))), cost: c.total,
+      ...(n.made ? { made: true } : {}), ...(n.designId ? { designId: n.designId } : {}), ...(n.readyFrom ? { readyFrom: n.readyFrom } : {}), ...(n.productId ? { productId: n.productId } : {}),
+      productName: f ? itemName(f.order, f.item) : null, ...(pictureOf(n.itemId) ? { picture: pictureOf(n.itemId) } : {}), ...(n.decided ? { decided: n.decided } : {}) };
+  };
+  app.post('/api/admin/warehouse/returns/:id/decide', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const b = req.body || {};
+    if (typeof b.keep !== 'boolean') throw new HttpError(400, 'badRequest');
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const out = store.mutate((db) => {
+      const note = (db.stockNotes || []).find((x) => x.id === req.params.id && x.type === 'return');
+      if (!note) throw new HttpError(404, 'whReturnGone');
+      const r = whControl.decideReturn(db, note, { keep: b.keep, date, at, by: whoName(req), newId: uuid, productOf });
+      if (r.error) throw new HttpError(409, r.error);
+      return r;
+    });
+    const n = out.note;
+    res.locals.summary = b.keep ? L(`Customer return ${n.no} (order ${n.orderNo}) kept as a ready-made piece: ${out.item.name}`, `مرتجع ${n.no} (طلب ${n.orderNo}) اتحفظ منتج جاهز: ${out.item.name}`)
+      : L(`Customer return ${n.no} (order ${n.orderNo}): waste`, `مرتجع ${n.no} (طلب ${n.orderNo}): هالك`);
+    res.json(view(req, { note: returnRow(n), ...(out.item ? { item: rowOf(out.item) } : {}) }));
+  });
+  /** W-95: a kept returned ready-made piece made waste later, at any time (its value to 5400). Management only. */
+  app.post('/api/admin/warehouse/items/:id/ready-waste', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const cur = itemFor(req.params.id);
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const r = whControl.wasteReady(db, stock.materialOf(db, cur.id), { date, at, by: whoName(req), newId: uuid, why: (req.body || {}).why });
+      if (r.error) throw new HttpError(r.error === 'whNotReturned' ? 400 : 409, r.error);
+      return r.note;
+    });
+    res.locals.summary = L(`Returned ready-made piece ${cur.name}: waste (${n.no})`, `منتج جاهز مرتجع ${cur.name}: هالك (${n.no})`);
+    res.json(view(req, { note: wasteRow(n) }));
   });
 
   /**
@@ -1619,6 +1682,8 @@ function mount(app, deps) {
       transfers: trans.waitingGaps(db).map(trRow),
       counts: whControl.waitingCounts(db).map((n) => countRow(n, req)),
       waste: whControl.waitingWaste(db).map(wasteRow),
+      // (W-95: made pieces back from customers, waiting for «احتفظ بيها كمنتج جاهز» or «هالك».)
+      returns: whControl.waitingReturns(db).map(returnRow),
     }));
   });
 
@@ -1752,7 +1817,7 @@ function mount(app, deps) {
   /** What waits for Management's decision in «الموافقات» (count differences, workshop gaps, waste): one each. */
   const waitingDecisions = () => {
     const db = store.db;
-    return whControl.waitingCounts(db).length + whControl.waitingWaste(db).length + whHouse.waitingGaps(db).length;
+    return whControl.waitingCounts(db).length + whControl.waitingWaste(db).length + whHouse.waitingGaps(db).length + whControl.returnsWaiting(db);
   };
   return { approvalChecks, view, waitingMap, waitingDecisions };
 }

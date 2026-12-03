@@ -109,6 +109,8 @@ function cleanBill(body, { materials = [] } = {}) {
     if (!l || typeof l !== 'object') return { error: 'billLines' };
     const mat = l.materialId ? materials.find((m) => m.id === l.materialId) : null;
     if (l.materialId && !mat) return { error: 'badMaterial' };
+    // (wh: W-95, the owner's rule of 3 Dec 2026: a ready-made piece only comes from a customer's return, never bought.)
+    if (mat && mat.kind === 'ready') return { error: 'billReadyItem', params: { name: mat.name } };
     const what = text(l.text, 120) || (mat ? mat.name : '');
     if (!what) return { error: 'billLineText' };
     const qty = amountOf(l.qty, { min: 0.001, max: 1e6, places: 3 });

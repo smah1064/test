@@ -3005,7 +3005,7 @@ window.AdminFinance = (() => {
     if (matState(m) === 'neg') out.push(`<span class="na-tag red" data-fin-neg>${esc(t('fin.mt.neg'))}</span>`);
     else if (m.low) out.push(`<span class="na-tag amber" data-fin-low>${esc(t('fin.mt.low'))}</span>`);
     // (W-95: saved before the kinds: sorted once, here or in the warehouse's «الأصناف».)
-    if (!KINDS.includes(m.kind)) out.push(tag(t('fin.mt.unsorted'), 'amber'));
+    if (!KINDS.includes(m.kind) && !(m.kind === 'ready' && m.returned)) out.push(tag(t('fin.mt.unsorted'), 'amber'));
     if (m.archived) out.push(tag(t('fin.mt.archived')));
     // (Ticked «ينفع هدية»: offered in an order's «أضف هدية» while it is still used.)
     else if (m.gift === true) out.push(`<span class="na-tag blue" data-fin-gift>${esc(t('fin.mt.gift'))}</span>`);
@@ -3321,7 +3321,7 @@ window.AdminFinance = (() => {
     };
     // (W-95: the kind, chosen when the item is added (a new one starts as a production supply); an item saved before the
     // kinds picks one here; a sorted item's kind is changed in the warehouse's «الأصناف», said under its name.)
-    const sorted = Boolean(m && KINDS.includes(m.kind));
+    const sorted = Boolean(m && (KINDS.includes(m.kind) || (m.kind === 'ready' && m.returned)));
     const read = (v, dlg) => ({
       name: v.name, kind: sorted ? '' : v.kind, unit: v.unit, lowAt: v.lowAt, note: v.note, archived: v.archived === true, gift: v.gift === true,
       suppliers: [...dlg.querySelectorAll('.fin-sup-row')].map((row) => ({ partyId: v[`sup-${row.dataset.row}`] || '', price: v[`price-${row.dataset.row}`] || '' })),

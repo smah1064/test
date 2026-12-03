@@ -31,7 +31,7 @@ const SUP = { id: 'p1', kind: 'supplier', name: 'مصنع الأمل', phone: '0
 const MUG = { id: 'm1', name: 'مج أبيض', unit: 'piece', suppliers: [{ partyId: 'p1', price: 45 }] };
 const INK = { id: 'm2', name: 'حبر', unit: 'liter', suppliers: [{ partyId: 'p9', price: 200 }] };
 const word = (u) => ({ piece: 'قطعة', liter: 'لتر' }[u] || u);
-const opts = { parties: [SUP, { id: 'p2', name: 'مورد اتمسح', gone: true }], materials: [MUG, INK, { id: 'm3', name: 'خامة مؤرشفة', unit: 'piece', archived: true }], word, lang: 'ar' };
+const opts = { parties: [SUP, { id: 'p2', name: 'مورد اتمسح', gone: true }], materials: [MUG, INK, { id: 'm3', name: 'صنف مؤرشف', unit: 'piece', archived: true }], word, lang: 'ar' };
 const line = (over = {}) => ({ text: 'ورق تغليف', qty: 2, price: 12.5, unit: null, materialId: null, materialName: null, sure: 'high', why: null, ...over });
 const draft = (over = {}) => ({
   supplier: { partyId: 'p1', name: 'مصنع الأمل', printedName: 'مصنع الامل', phone: '01011112222', taxNo: null, isNew: false, sure: 'high' },
@@ -263,7 +263,7 @@ test('the words: every text of the reader in English and Egyptian Arabic, the ow
   assert.strictEqual(ar('fin.br.done'), '✓ اتملت من صورة الفاتورة. راجع كل خانة قبل ما تحفظ: الخانات الصفرا محتاجة تتأكد منها.');
   assert.strictEqual(ar('fin.br.thumb'), 'صورة الفاتورة، اضغط عليها تكبّر وتقارنها بالخانات جنبها');
   assert.deepStrictEqual(['handwritten', 'sum', 'unit', 'otherSupplier', 'comma', 'number'].map((w) => ar(`fin.br.why.${w}`)),
-    ['بخط اليد: اتأكد', 'المجموع مش مطابق: راجع الكمية والسعر', 'الوحدة مختلفة عن وحدة الخامة', 'الخامة دي مش من المورد ده', 'الفاصلة اتقرت علامة عشرية', 'الرقم مش واضح']);
+    ['بخط اليد: اتأكد', 'المجموع مش مطابق: راجع الكمية والسعر', 'الوحدة مختلفة عن وحدة الصنف', 'الصنف ده مش من المورد ده', 'الفاصلة اتقرت علامة عشرية', 'الرقم مش واضح']);
   assert.strictEqual(ar('fin.br.totalOk'), '✓ مطابق لإجمالي الصورة: {amount}');
   assert.strictEqual(ar('fin.br.totalBad'), 'مجموع السطور {sum} ≠ إجمالي الفاتورة {total}');
   assert.strictEqual(ar('fin.br.newSupPhone'), 'المورد ده مش عندنا: «{name}»، {phone}. ضيفه؟');
@@ -573,7 +573,7 @@ test('#103 the words and the page: the question, the notes, the section; the lea
   assert.strictEqual(ar('fin.br.warn.two'), 'في الصورة دي فاتورتين: اتقرت الأولى بس. صوّر كل واحدة لوحدها.');
   assert.strictEqual(ar('fin.br.dup.uuid'), 'نفس الفاتورة الإلكترونية اتسجلت قبل كده');
   assert.deepStrictEqual([ar('fin.br.names.title'), ar('fin.br.names.drop')], ['أسماء الأصناف عند المورد ده', 'شيل']);
-  assert.strictEqual(ar('fin.br.names.empty'), 'لسه مفيش. الأسماء بتتسجل لما تصحّح خامة في فاتورة مقرية من الصورة.');
+  assert.strictEqual(ar('fin.br.names.empty'), 'لسه مفيش. الأسماء بتتسجل لما تصحّح صنف في فاتورة مقرية من الصورة.');
   assert.strictEqual(ar('fin.br.names.unit'), '{unit} = {qty}، {name}');
   // The page: the question is its box's label, Enter in it never submits the bill, the section opens folded and is
   // read when opened, «شيل» asks in the page before the server is told.

@@ -78,7 +78,7 @@ test('Management: the storekeeper\'s ticks in the picture\'s words; one changed,
   const box = '#st-wh [data-st-wh-ticks]';
   assert.strictEqual(await page.locator(`${box} [data-st-wh-tick]`).count(), ROLES.WH_TICKS.length);
   assert.match(await page.textContent(`${box} [data-st-wh-row="wh.issue"]`), /يصرف للإنتاج/);
-  assert.match(await page.textContent(`${box} [data-st-wh-row="wh.bulk"]`), /يصرف للتشغيل \(مستلزمات وتغليف\)/);
+  assert.match(await page.textContent(`${box} [data-st-wh-row="wh.bulk"]`), /يصرف مستلزمات إنتاج وتغليف/);
   for (const x of ROLES.WH_TICKS) assert.strictEqual(await checked(page, `${box} [data-st-wh-tick="${x.id}"]`), String(x.start), x.id);
   // The workshop's gap: Management's, ticked and locked.
   assert.strictEqual(await page.locator(`${box} [role="switch"][aria-disabled="true"][aria-checked="true"]`).count(), 1);

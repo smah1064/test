@@ -73,6 +73,8 @@ function cleanReceipt(db, body, { parties = [], productOf }) {
     if (!l || typeof l !== 'object') return { error: 'whVariant' };
     const m = stock.materialOf(db, String(l.materialId || ''));
     if (!m || m.archived) return { error: 'materialGone' };
+    // (W-95: a ready-made piece only comes from a customer's return: never received from a supplier.)
+    if (m.kind === 'ready') return { error: 'whReceiveReady', params: { name: m.name } };
     // (Counted in only once the item started from real numbers: its first count, W-17.)
     if (!opened.has(m.id)) return { error: 'whNotOpened', params: { name: m.name } };
     const vid = typeof l.variantId === 'string' ? l.variantId : '';

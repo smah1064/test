@@ -262,7 +262,7 @@ function bulkLines(db, list, { productOf, want }) {
     const m = stock.materialOf(db, String(l.materialId || ''));
     if (!m || m.archived) return { error: 'materialGone' };
     const kind = wh.kindOf(db, m);
-    if (kind === 'blank') return { error: 'whBulkBlank', params: { name: m.name } };
+    if (kind === 'blank' || kind === 'ready') return { error: 'whBulkBlank', params: { name: m.name } };
     if (kind !== want) return { error: want === 'supply' ? 'whBulkSupplyOnly' : 'whBulkPackOnly', params: { name: m.name } };
     const vid = typeof l.variantId === 'string' ? l.variantId : '';
     const ids = wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).filter((x) => !x.gone).map((x) => x.id);

@@ -282,6 +282,8 @@ function cleanRecipe(list, { materials = [], recipes = null } = {}) {
     if (qty === undefined) return { error: 'badQty' };
     // (Blanks only, per piece. Owner, 29 Nov; and W-95, 3 Dec: production supplies go to a printer or workshop by name.)
     if (x.per === 'side') return { error: 'recipeBlanksOnly' };
+    // (A returned ready-made piece (W-95) is never in a recipe; an item saved as 'ready' before reads as unsorted.)
+    if (m.kind === 'ready' && m.returned) return { error: 'recipeBlanksOnly' };
     if (KINDS.includes(m.kind) ? m.kind !== 'blank' : used && !used.has(m.id)) return { error: 'recipeBlanksOnly' };
     out.push({ materialId: x.materialId, qty, per: 'piece' });
   }

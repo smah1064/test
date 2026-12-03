@@ -51,10 +51,12 @@ const tee = (color, size, qty, name) => order({ productId: 'tshirt', color, size
 const mug = (name) => order({ productId: 'mug', color: 'white', size: '11oz' }, MUG, name);
 const shelfOf = async (materialId, variantId) => ((await asOwner(`/api/admin/warehouse/items/${materialId}`)).item.lines.find((l) => l.id === variantId) || {}).shelf;
 
-// (W-95, the owner's change of 3 Dec 2026: no ready-made pieces in stock, so that kind can't be added any more; one
-// saved before is put in the shop's data as it was, and read as a blank not sorted yet.)
-const legacyReady = (srv, { id, name, productId, designId }) => srv.store.mutate((db) => {
-  db.materials.push({ id, name, unit: 'piece', lowAt: null, suppliers: [], kind: 'ready', mode: 'stock', productId, designId, variants: require('../../src/warehouse').savedVariants(db, require('../../src/products').getProduct(productId), []), createdAt: new Date().toISOString() });
+// (W-95, the owner's correction of 3 Dec 2026: a ready-made piece only comes from a customer's return Management kept;
+// nobody adds one by hand. Here 4 returned «best dad» mugs kept, as Management's decision leaves them.)
+const returnedReady = (srv, { id, name, productId, designId, variantId, qty }) => srv.store.mutate((db) => {
+  const at = new Date().toISOString();
+  db.materials.push({ id, name, unit: 'piece', lowAt: null, suppliers: [], kind: 'ready', mode: 'stock', productId, designId, gift: true, returned: { noteId: 'rt-0', orderNo: 'POD-0999', itemId: 'it-0' }, variants: require('../../src/warehouse').savedVariants(db, require('../../src/products').getProduct(productId), []), createdAt: at });
+  require('../../src/stock').addLot(db, { materialId: id, qty, unitCost: 10, date: at.slice(0, 10), source: 'custReturnKept', at, id: `${id}-lot`, variantId });
 });
 
 test.before(async () => {
@@ -71,14 +73,14 @@ test.before(async () => {
   const items = {
     tee: await item({ name: 'تيشيرت قطن سادة', kind: 'blank', productId: 'tshirt', lowAt: 5 }),
     mug: await item({ name: 'مج سيراميك أبيض', kind: 'blank', productId: 'mug', lowAt: 3 }),
-    dad: await (async () => { legacyReady(srv, { id: 'm-dad', name: 'مج مطبوع «أحسن أب في الدنيا»', productId: 'mug', designId: 'lib-dad' }); return (await asOwner('/api/admin/warehouse/items/m-dad')).item; })(),
+    dad: await (async () => { returnedReady(srv, { id: 'm-dad', name: 'مج مطبوع «أحسن أب في الدنيا»', productId: 'mug', designId: 'lib-dad', variantId: 'white|11oz', qty: 4 }); return (await asOwner('/api/admin/warehouse/items/m-dad')).item; })(),
     hood: await item({ name: 'هودي سادة', kind: 'blank', productId: 'hoodie', mode: 'house' }),
     carton: await item({ name: 'كرتونة صغيرة 20×20', kind: 'packaging', lowAt: 50 }),
     film: await item({ name: 'فيلم DTF رول 60 سم', unit: 'roll', kind: 'supply', lowAt: 4 }),
   };
   for (const [k, v] of Object.entries(items)) M[k] = v.id;
   // The first count: black L 4, black 2XL none, white M 30; 10 blank mugs; 4 ready «best dad» mugs; 35 cartons; 3 rolls.
-  const counted = { tee: { 'black|L': 4, 'white|M': 30 }, mug: { 'white|11oz': 10, 'white|15oz': 0 }, dad: { 'white|11oz': 4 }, carton: { '': 35 }, film: { '': 3 } };
+  const counted = { tee: { 'black|L': 4, 'white|M': 30 }, mug: { 'white|11oz': 10, 'white|15oz': 0 }, carton: { '': 35 }, film: { '': 3 } }; // (the returned «best dad» mugs need no first count)
   const lines = [];
   for (const k of Object.keys(counted)) for (const l of items[k].lines) lines.push({ materialId: M[k], variantId: l.id, counted: counted[k][l.id] || 0, unitCost: 10 });
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines });
@@ -155,8 +157,8 @@ test('the look, as the picture: the cards, one note with three orders, «اتص�
     assert.match(await card(page, I.blackL).locator('[data-wh-out-issue]').textContent(), A ? /اصرف ٢/ : /Issue 2/);
     assert.match(await card(page, I.black2xl).textContent(), A ? /مستني الخامة السادة\s*على الرف ٠، في قائمة الشراء/ : /Waiting for its blank\s*Shelf 0 · on the “to buy” list/);
     assert.match(await card(page, I.black2xl).locator('[data-wh-out-issue]').textContent(), A ? /اصرف برضه/ : /Issue anyway/);
-    assert.match(await card(page, I.dad).textContent(), A ? /فيه قطعة جاهزة على الرف\s*نفس التصميم والمقاس: ٤ قطع/ : /A ready piece is on the shelf\s*Same design and size: 4 pieces/);
-    assert.match(await card(page, I.dad).locator('[data-wh-out-ready]').textContent(), A ? /استخدم الجاهزة/ : /Use the ready one/);
+    assert.match(await card(page, I.dad).textContent(), A ? /فيه قطعة جاهزة مرتجعة مطابقة ✓\s*استخدمها بدل ما تتبعت للمطبعة: ٤ قطع/ : /A matching returned ready-made piece ✓\s*Use it instead of sending it to the printer: 4 pieces/);
+    assert.match(await card(page, I.dad).locator('[data-wh-out-ready]').textContent(), A ? /استخدم القطعة الجاهزة/ : /Use the ready-made piece/);
     assert.match(await card(page, I.hoodie).textContent(), A ? /الورشة توفّر الخامة السادة\s*مفيش صرف/ : /The workshop brings the blank\s*Nothing to issue/);
     assert.strictEqual(await card(page, I.hoodie).locator('button').count(), 0, 'nothing to issue: no button');
     assert.strictEqual(await card(page, I.used).count(), 0, 'made already: not a card');
@@ -293,7 +295,7 @@ test('the storekeeper (the «المخزن» role) issues in his own name; Financ
   {
     const { ctx, page } = await open({ who: 'mahmoud' });
     assert.match(await text(page, '#wh-root .wh-o-note'), /صرف\s*محمود حسن/);
-    assert.match(await card(page, I.hoodie).textContent(), /الورشة توفّر الخامة\s*مفيش صرف/, 'the workshop\'s blank: from the server, so he sees it too');
+    assert.match(await card(page, I.hoodie).textContent(), /الورشة توفّر الخامة السادة\s*مفيش صرف/, 'the workshop\'s blank: from the server, so he sees it too');
     await card(page, I.keeper).locator('[data-wh-out-issue]').click();
     await page.selectOption('#wh-root [data-wh-out-taker]', { label: 'أحمد فوزي' }); // (chosen, never filled in for him: W-74)
     await page.click('#wh-root [data-wh-out-save]');

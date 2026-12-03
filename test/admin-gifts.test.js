@@ -428,7 +428,7 @@ test('Materials: the form has «ينفع هدية» with its help line, the list
   assert.match(fin, /m\.gift === true\) out\.push\(`<span class="na-tag blue" data-fin-gift>\$\{esc\(t\('fin\.mt\.gift'\)\)\}<\/span>`\)/);
   const FW = (() => { const window = { POD_STRINGS: {} }; vm.runInNewContext(read('js/i18n-admin-finance.js'), { window }); return plain(window.POD_STRINGS); })();
   assert.deepStrictEqual(FW['fin.md.gift'], ['Can be given as a gift', 'ينفع هدية']);
-  assert.deepStrictEqual(FW['fin.md.giftHint'], ['Shown in “Add a gift” on orders (blanks only)', 'يظهر في «أضف هدية» على الطلبات (الخامات السادة بس)']);
+  assert.deepStrictEqual(FW['fin.md.giftHint'], ['Shown in “Add a gift” on orders (blanks; returned ready-made pieces always are)', 'يظهر في «أضف هدية» على الطلبات (الخامات السادة؛ والمنتجات الجاهزة المرتجعة بتظهر دايمًا)']);
   assert.deepStrictEqual(FW['fin.mt.gift'], ['Gift', 'هدية']);
 });
 

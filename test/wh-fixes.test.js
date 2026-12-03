@@ -29,7 +29,7 @@ const newId = () => `x${++n}`;
 function shop() {
   const db = { orders: [], printHouses: [], books: { startDate: '2026-12-01' }, accountSettings: {}, recipes: { tee: [{ materialId: 'm-tee', qty: 1, per: 'piece' }] }, materials: [
     { id: 'm-tee', name: 'Tee blank', unit: 'piece', lowAt: null, suppliers: [{ partyId: 's1', price: 95 }], kind: 'blank', mode: 'stock', productId: 'tee' },
-    { id: 'm-ready', name: 'Ready tee lib-1', unit: 'piece', lowAt: null, suppliers: [{ partyId: 's1', price: 150 }], kind: 'ready', mode: 'stock', productId: 'tee', designId: 'lib-1' },
+    { id: 'm-ready', name: 'Ready tee lib-1', unit: 'piece', lowAt: null, suppliers: [{ partyId: 's1', price: 150 }], kind: 'ready', mode: 'stock', productId: 'tee', designId: 'lib-1', returned: { noteId: 'rt-0', orderNo: 'POD-1000', itemId: 'it-0' } }, // (W-95: a returned piece Management kept)
     { id: 'm-new', name: 'Not counted yet', unit: 'piece', lowAt: null, suppliers: [], kind: 'supply' },
   ] };
   skus.ensure(db, [TEE]);
@@ -159,7 +159,8 @@ test('finding 6: set back after a customer return: the returned pieces are neith
     const it = o.items[0];
     stock.useForItem(db, it, { ...args(), date: D, at: at(D), newId, orderNo: o.number });
     o.shipment = { shippedAt: at('2026-12-05') };
-    const r = whControl.cleanReturn(db, o, it.id, { lines: [{ materialId: 'm-tee', variantId: W_M, qty: 1, to: 'stock' }] });
+    // (A plain blank sold unprinted: back to its blank. W-95: a made piece waits for Management instead.)
+    const r = whControl.cleanReturn(db, o, it.id, { lines: [{ materialId: 'm-tee', variantId: W_M, qty: 1, to: 'stock' }] }, { made: false });
     whControl.applyReturn(db, { order: o, item: it, ...r, date: '2026-12-06', at: at('2026-12-06'), newId });
     assert.strictEqual(qty(db, W_M), 19);
     stock.itemBack(db, it.id, { remade, at: at('2026-12-07'), note: remade ? 'spoiled' : '' });

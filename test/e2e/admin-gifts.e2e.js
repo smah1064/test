@@ -197,7 +197,7 @@ test('Management (Arabic, computer): Materials\' «ينفع هدية»; a copy o
   await page.waitForSelector('dialog.fin-dlg[open]');
   assert.strictEqual(await page.isChecked('dialog.fin-dlg [name="gift"]'), false);
   assert.match(await page.textContent('dialog.fin-dlg label:has([name="gift"])'), /ينفع هدية/);
-  assert.strictEqual((await page.textContent('dialog.fin-dlg [data-fin-gifthint]')).trim(), 'يظهر في «أضف هدية» على الطلبات');
+  assert.strictEqual((await page.textContent('dialog.fin-dlg [data-fin-gifthint]')).trim(), 'يظهر في «أضف هدية» على الطلبات (الخامات السادة؛ والمنتجات الجاهزة المرتجعة بتظهر دايمًا)');
   await page.click('dialog.fin-dlg [data-close]');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
   assert.strictEqual(await page.$(`#tab-materials [data-fin-mat="${S.stickers}"] [data-fin-gift]`), null, 'no «هدية» tag yet');
@@ -208,7 +208,7 @@ test('Management (Arabic, computer): Materials\' «ينفع هدية»; a copy o
   await page.check('dialog.fin-dlg:not(.fin-sheet)[open] [name="gift"]');
   await shot(page, 'owner-ar-1366-material');
   await page.click('dialog.fin-dlg:not(.fin-sheet)[open] [data-ok]');
-  await waitToast(page, /الخامة اتحفظت/);
+  await waitToast(page, /الصنف اتحفظ/);
   assert.strictEqual((await material(S.stickers)).gift, true, 'saved as gift: true');
   if (await page.isVisible('dialog.fin-sheet[open]')) await page.keyboard.press('Escape');
   await page.waitForSelector(`#tab-materials [data-fin-mat="${S.stickers}"] [data-fin-gift]`);

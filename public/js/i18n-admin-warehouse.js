@@ -73,7 +73,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.kind.blank': ['Blank', 'خامة سادة'],
   'wh.kind.supply': ['Production supply', 'مستلزمات إنتاج'],
   'wh.kind.packaging': ['Packaging', 'تغليف'],
-  'wh.kind.ready': ['Ready-made piece', 'قطعة جاهزة'],
+  // (W-95: only a made piece a customer returned and Management kept.)
+  'wh.kind.ready': ['Ready-made (returned)', 'منتج جاهز (مرتجع)'],
   'wh.mode.stock': ['We stock it', 'بنخزّنه'],
   'wh.mode.perOrder': ['Bought per order', 'بيتشترى مع الطلب'],
   'wh.mode.house': ['The workshop brings it', 'الورشة بتوفّره'],

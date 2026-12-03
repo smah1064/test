@@ -110,3 +110,10 @@
  .whm .whd-card .wacts .btn{flex:1 1 auto}
  .whm table.wt td .whd-in{max-width:120px}
 }
+/* W-95: a made piece back from a customer (picture docs/blanks-supplies/returns.html, step 2). */
+.whm .whd-ret-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;margin-bottom:10px}
+.whm .whd-ret-pic{width:64px;height:64px;border-radius:12px;object-fit:cover;background:#f3f4f7;display:grid;place-items:center;font-size:28px}
+.whm .whd-cost{margin:4px 0 0;font-weight:700}
+.whm .whd-ret .wacts .ok-btn{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important}
+.whm .whd-ret .wacts .no-btn{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important}
+.whm .wh-ret-box{margin-top:14px}
