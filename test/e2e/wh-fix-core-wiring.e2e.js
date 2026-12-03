@@ -5,7 +5,8 @@
 //    الكود» / "Showing 20 of 42: …", and nothing once the words typed narrow it (a colour and a size).
 //  - #230: a ready-made piece found by the scan names its design, so two pieces of one product are told apart.
 //  - #230: two blanks linked to one product before the rule: the home's to-do says so, with a button to the items.
-// Arabic on a phone, English on a computer; no page errors.
+// Arabic on a phone, English on a computer; no page errors. The matches are full-width rows (stage 5's sheet left them
+// the browser's narrow buttons, the «›» below).
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
@@ -64,6 +65,16 @@ for (const [lang, width] of [['ar', 360], ['en', 1366]]) {
     await page.waitForSelector('dialog.wh-scan[open] #wh-scan-q');
     await typed(page, 'تيشيرت');
     assert.strictEqual(await page.locator('dialog.wh-scan [data-wh-pick]').count(), 20);
+    // Each match a full-width row of the list, its «›» on the same line (they were narrow buttons, the «›» below).
+    const rows = await page.$$eval('dialog.wh-scan [data-wh-pick]', (bs) => bs.map((b) => {
+      const list = b.parentElement.getBoundingClientRect();
+      const r = b.getBoundingClientRect();
+      const name = b.querySelector('b').getBoundingClientRect();
+      const arrow = b.querySelector('.q').getBoundingClientRect();
+      return { full: Math.abs(r.width - list.width) <= 2, sameLine: arrow.top < name.bottom && arrow.bottom > name.top };
+    }));
+    assert.ok(rows.every((x) => x.full && x.sameLine), JSON.stringify(rows.slice(0, 3)));
+    if (process.env.WH_SHOTS) await page.screenshot({ path: require('path').join(process.env.WH_SHOTS, `fix-scan-cut-${lang}-${width}.png`) });
     // Before: nothing said.
     assert.strictEqual(await msg(page), lang === 'ar' ? `ظاهر ٢٠ من ${AR(M.lines)}: اكتب اللون أو المقاس أو الكود` : `Showing 20 of ${M.lines}: type the colour, size or code`);
     await typed(page, lang === 'ar' ? 'تيشيرت أبيض S' : 'تيشيرت white S');

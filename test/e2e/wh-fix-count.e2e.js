@@ -11,7 +11,11 @@
 // Nothing sideways, finger-size controls, no page errors.
 const test = require('node:test');
 const assert = require('node:assert');
+const path = require('path');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+
+const SHOTS = process.env.WH_SHOTS || ''; // (screenshots, when set)
+const shot = async (page, name, loc = null) => { if (SHOTS) await (loc || page).screenshot({ path: path.join(SHOTS, name), ...(loc ? {} : { fullPage: true }) }); };
 
 let srv;
 let browser;
@@ -96,6 +100,7 @@ test('the storekeeper on a phone, Arabic then English: the waste held, the reaso
     assert.match(plain(await w2.textContent()), ar ? /اترفض.*سبب الإدارة: الكراتين سليمة، استخدمها/ : /Rejected.*Management's reason: الكراتين سليمة، استخدمها/);
     assert.strictEqual(await w2.locator('[data-wcnt-wphoto]').count(), 0);
     assert.strictEqual(await page.locator('#wh-root .wcnt-wnote', { hasText: 'WST-0001' }).locator('[data-wcnt-wphoto]').count(), 1);
+    await shot(page, `fix-count-keeper-${lang}-360.png`);
     await noSideways(page, `the count, ${lang}`);
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
@@ -108,6 +113,7 @@ test('#226: the count in progress is cancelled from its screen, after a confirm;
   await row(page, ids.film).locator('[data-wcnt-in]').fill('9');
   await page.click('#wh-root [data-wcnt-cancel]');
   await page.waitForSelector('dialog.ask-form[open]');
+  await shot(page, 'fix-count-cancel-ask.png');
   assert.match(await text(page, 'dialog.ask-form'), new RegExp(`تلغي الجرد ${ids.cnt.no}؟.*اللي اتكتب ومتسجلش هيتشال`));
   await page.click('dialog.ask-form button[value=ok]');
   await page.waitForFunction((no) => [...document.querySelectorAll('#toast-root .toast')].some((x) => x.textContent.includes(`${no} اتلغى`)), ids.cnt.no);
@@ -135,7 +141,10 @@ test('#222: Management\'s count card says the system\'s number leaves out the wa
   for (const lang of ['ar', 'en']) {
     const { ctx, page } = await open({ lang, tab: 'approvals' });
     await page.waitForSelector('#apv-wh .whd-card[data-whd-count]');
-    const card = plain(await page.textContent('#apv-wh .whd-card[data-whd-count]'));
+    const raw = await page.textContent('#apv-wh .whd-card[data-whd-count]');
+    assert.ok(raw.includes('\u2066WST-0001\u2069'), 'the note\'s number kept whole in the sentence');
+    const card = plain(raw);
+    await shot(page, `fix-count-card-${lang}.png`, page.locator('#apv-wh .whd-card[data-whd-count]'));
     assert.match(card, lang === 'ar' ? /على الرف ٣٥، منهم ٥ هالك مستني موافقة \(WST-0001\)/ : /on the shelf 35, of them 5 waste waiting for approval \(WST-0001\)/);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(wide <= 1, `${lang}: ${wide}px sideways`);

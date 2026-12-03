@@ -209,3 +209,9 @@
  .whm .wh-leadbox:not(.open) .lead{display:none}
  .whm .wh-leadbox.open .lead{font-size:14px;margin:0 0 8px}
 }
+/* The scan sheet's matches are buttons: a full-width row as every other (the browser's button look off), the «›» kept
+   on its row on a phone too (as «استلام»'s list, .in-found). */
+.whm .wh-scan-list .wh-pick{width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer;border:0;border-top:1px solid var(--line);border-radius:0;grid-template-columns:auto minmax(0,1fr) auto}
+.whm .wh-scan-list .wh-pick>.q{grid-column:auto;text-align:end}
+.whm .wh-scan-list .wh-pick:first-child{border-top:0}
+.whm .wh-scan-list .wh-pick:hover,.whm .wh-scan-list .wh-pick:focus-visible{background:#f7f7f9}

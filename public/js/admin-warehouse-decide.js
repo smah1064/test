@@ -148,6 +148,8 @@ window.AdminWarehouseDecide = (() => {
   const lineName = (l) => tr(l.name) || l.materialId;
   const msgOf = (id) => (S.msg[id] ? `<p class="rule bad whd-msg" role="alert"><span aria-hidden="true">!</span><span>${esc(S.msg[id])}</span></p>` : '');
   const photosOf = (n) => ((n.photos || []).length ? `<div class="wacts whd-photos">${n.photos.map((p) => `<button type="button" class="phot" data-whd-zoom aria-pressed="false" aria-label="${esc(t('wh.dec.photo', { n: num(p.n) }))}"><img alt="" data-whd-photo="${esc(n.id)}|${esc(p.n)}"></button>`).join('')}</div>` : '');
+  /** Plain text kept left to right inside a sentence (a note's number): Unicode's isolate marks, as text, not HTML. */
+  const ltr = (x) => `\u2066${x}\u2069`;
   function countCard(n, where) {
     const waiting = waitingLines(n);
     if (!waiting.length) return '';
@@ -157,11 +159,12 @@ window.AdminWarehouseDecide = (() => {
       const diff = Number(l.diff) || 0;
       const facts = [t('wh.dec.countedBy', { who: who(l.countedBy), when: when(l.countedAt) })];
       const h = lineHistory(S.pages.get(l.materialId), n.id, l);
-      if (h.move) facts.push(t('wh.dec.lastMove', { no: h.move.no, when: when(h.move.at) }));
+      // (A note's number kept whole in Arabic text: «WST-0002», not «-WST 0002».)
+      if (h.move) facts.push(t('wh.dec.lastMove', { no: ltr(h.move.no), when: when(h.move.at) }));
       if (h.count) facts.push(t('wh.dec.lastCount', { res: t(`wh.dec.res.${h.count.res}`), day: day(h.count.date) }));
       if (Array.isArray(l.tries) && l.tries.length) facts.push(t('wh.dec.tries', { n: num(l.tries.length) }));
       // (#222: the system's number is the shelf less the waste waiting on the line: said, with its notes.)
-      if (Number(l.wasteHeld) > 0) facts.push(t('wh.dec.wasteHeld', { shelf: num((Number(l.system) || 0) + Number(l.wasteHeld)), n: num(l.wasteHeld), nos: (l.wasteNos || []).join(ar() ? '، ' : ', ') }));
+      if (Number(l.wasteHeld) > 0) facts.push(t('wh.dec.wasteHeld', { shelf: num((Number(l.system) || 0) + Number(l.wasteHeld)), n: num(l.wasteHeld), nos: (l.wasteNos || []).map(ltr).join(ar() ? '، ' : ', ') }));
       const b = (d, label, cls = '') => `<button type="button" class="btn ${cls}" data-whd-cnt="${d}" data-whd-id="${esc(n.id)}" data-whd-k="${esc(k)}" ${dis}>${esc(t(label))}</button>`;
       return `<div class="whd-line" data-whd-line="${esc(k)}">
         <p class="whd-what"><b>${noteNo(n.no)}${esc(sep())}${esc(lineName(l))}</b>${l.code ? ` <small class="muted">${code(l.code)}</small>` : ''}</p>
