@@ -56,7 +56,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.saved': ['Issue saved: {nos}', 'اتسجل الصرف: {nos}'],
   'wh.out.cover': ['When the storekeeper is away: the Operations people Management ticked may issue, signed in their name.', 'لما أمين المخزن مش موجود: اللي الإدارة علّمتلهم من التشغيل يقدروا يصرفوا، والإذن بيتسجل باسمهم.'],
   'wh.out.noIssue': ['Issuing is for the storekeeper, or for the Operations people Management ticks.', 'الصرف لأمين المخزن، أو للي الإدارة تعلّم لهم من التشغيل.'],
-  'wh.out.to.packing': ['Packing table', 'ترابيزة التغليف'],
+  'wh.out.to.packing': ['Our packing table', 'ترابيزة التغليف عندنا'],
   'wh.out.readyAsk': ['Use the ready piece for {order}?', 'تستخدم القطعة الجاهزة لطلب {order}؟'],
   'wh.out.readyAskNote': ['It leaves the shelf as this order’s piece (an issue note in your name), and the order goes straight to packing.', 'القطعة الجاهزة بتطلع من الرف للطلب ده (إذن صرف باسمك)، والطلب بيعدّي على التجهيز على طول.'],
   'wh.out.readyDone': ['{no}: the ready piece is issued for {order}', '{no}: القطعة الجاهزة اتصرفت لطلب {order}'],
