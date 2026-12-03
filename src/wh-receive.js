@@ -24,6 +24,7 @@ const ledger = require('./ledger');
 const stock = require('./stock');
 const wh = require('./warehouse');
 const whHouse = require('./wh-house');
+const places = require('./wh-places');
 
 const MAIN = stock.MAIN;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -84,8 +85,8 @@ function cleanReceipt(db, body, { parties = [], productOf }) {
   return { party, bill, lines, note: text(b.note, 300) };
 }
 /** Pieces counted in with no bill for them: a lot at the receipt price (Dr 1300 / Cr 2120, the rule below). */
-function earlyLot(db, { materialId, variantId, qty, price, partyId, noteId, date, at, id }) {
-  const lot = stock.addLot(db, { materialId, qty, unitCost: price, date, source: 'receipt', partyId, at, id, variantId, placeId: MAIN });
+function earlyLot(db, { materialId, variantId, qty, price, partyId, noteId, date, at, id, placeId = MAIN }) {
+  const lot = stock.addLot(db, { materialId, qty, unitCost: price, date, source: 'receipt', partyId, at, id, variantId, placeId });
   lot.noteId = noteId;
   lot.receipt = { noteId, partyId, price: lot.unitCost, date, at };
   return lot;
@@ -93,9 +94,10 @@ function earlyLot(db, { materialId, variantId, qty, price, partyId, noteId, date
 /**
  * A receipt note, applied. Against a bill: each line takes that bill's pieces on the way first (a transfer to the size
  * × colour counted); what is counted beyond them comes in with no bill. Without one: every line comes in with no bill.
+ * Phase 2 (W-87): everything goes to `placeId`, the place that counts it in; the bill is unchanged.
  * Returns the note (IN-…): its lines with `price` (the receipt price), `fromBill` and `early` (with no bill).
  */
-function applyReceipt(db, { party, bill = null, lines, note = '', date, at, by = null, newId }) {
+function applyReceipt(db, { party, bill = null, lines, note = '', date, at, by = null, newId, placeId = MAIN }) {
   const noteId = newId();
   const rows = [];
   for (const l of lines) {
@@ -103,16 +105,16 @@ function applyReceipt(db, { party, bill = null, lines, note = '', date, at, by =
     const price = round2(receiptPrice(db, m, party.id));
     let fromBill = 0;
     if (bill) {
-      const mv = stock.transfer(db, { materialId: l.materialId, qty: l.qty, from: { variantId: '', placeId: wayOf(bill.partyId) }, to: { variantId: l.variantId, placeId: MAIN }, date, at, id: newId(), by, noteId, billId: bill.id, extra: { receivedIn: noteId } });
+      const mv = stock.transfer(db, { materialId: l.materialId, qty: l.qty, from: { variantId: '', placeId: wayOf(bill.partyId) }, to: { variantId: l.variantId, placeId }, date, at, id: newId(), by, noteId, billId: bill.id, extra: { receivedIn: noteId } });
       fromBill = mv.qty;
       // (Nothing of it on the way: no move kept.)
       if (!(mv.qty > 0)) db.stockMoves.splice(db.stockMoves.indexOf(mv), 1);
     }
     const early = round3(l.qty - fromBill);
-    if (early > 1e-9) earlyLot(db, { materialId: l.materialId, variantId: l.variantId, qty: early, price, partyId: party.id, noteId, date, at, id: newId() });
+    if (early > 1e-9) earlyLot(db, { materialId: l.materialId, variantId: l.variantId, qty: early, price, partyId: party.id, noteId, date, at, id: newId(), placeId });
     rows.push({ materialId: l.materialId, variantId: l.variantId, qty: l.qty, price, fromBill, early });
   }
-  return wh.addNote(db, { id: noteId, type: 'receipt', partyId: party.id, ...(bill ? { billId: bill.id } : {}), lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(note ? { note } : {}) });
+  return wh.addNote(db, { id: noteId, type: 'receipt', partyId: party.id, ...(bill ? { billId: bill.id } : {}), lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
 }
 
 // ---------- Matching a bill to a note ----------
@@ -319,8 +321,14 @@ const waitingNotes = (db) => (db.stockNotes || []).filter((n) => n.type === 'rec
 /**
  * A supplier return (src/app.js saveReturn, wh: wiring): taken from that supplier's pieces still on the way when they
  * hold enough (goods billed and never delivered, sent back or taken off the bill), else from our shelf as before.
+ * Phase 2: the first of our places that holds enough, the production place first; else the production place ('main'
+ * with one place, as before).
  */
-const returnPlace = (db, materialId, partyId, qty) => (stock.stockOf(db, materialId, { placeId: wayOf(partyId) }).qty >= qty - 1e-9 ? wayOf(partyId) : MAIN);
+function returnPlace(db, materialId, partyId, qty) {
+  if (stock.stockOf(db, materialId, { placeId: wayOf(partyId) }).qty >= qty - 1e-9) return wayOf(partyId);
+  const prod = places.production(db);
+  return [prod, ...places.liveIds(db).filter((p) => p !== prod)].find((p) => stock.stockOf(db, materialId, { placeId: p }).qty >= qty - 1e-9) || prod;
+}
 
 // ---------- The books (plan §3.8, W-32) ----------
 // Pieces counted in with no bill: Dr 1300 / Cr 2120 (the supplier) at the receipt price, on the note's day. Matched to

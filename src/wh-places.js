@@ -177,7 +177,7 @@ function change(db, id, body, { at }) {
  * Make a place the production place (W-84). Reservations already made stay where they are; new ones go to the new place
  * (W-90 point 2: the reservations are worked out from the orders when asked, so nothing is moved here).
  */
-function setProduction(db, id, { at }) {
+function setProduction(db, id, { at, by = null }) {
   if (!liveIds(db).includes(id)) return { error: 'whPlaceUnknown', status: 404 };
   const before = production(db);
   if (before === id) return { place: list(db).find((p) => p.id === id), before };
@@ -187,8 +187,28 @@ function setProduction(db, id, { at }) {
     r.production = true;
     r.updatedAt = at;
   }
+  // (Stage 3: when each place became the production place, so an order paid before the change stays reserved and is
+  // issued where it was, W-90 point 2.)
+  db.whProductionLog = [...(Array.isArray(db.whProductionLog) ? db.whProductionLog : []), { at, placeId: id, before, ...(by ? { by } : {}) }];
   return { place: list(db).find((p) => p.id === id), before };
 }
+/**
+ * The production place at a moment (W-90 point 2): the one in effect then, from the log `setProduction` keeps; today's
+ * when the moment is unknown, or when that place has been archived since (it holds nothing, so nothing waits there).
+ */
+function productionAt(db, when) {
+  const now = production(db);
+  const log = Array.isArray(db.whProductionLog) ? db.whProductionLog : [];
+  if (!when || !log.length) return now;
+  let id = log[0].before || MAIN;
+  for (const x of log) if (String(x.at) <= String(when)) id = x.placeId;
+  return liveIds(db).includes(id) ? id : now;
+}
+/**
+ * The place an order's items are reserved at and issued from (W-84): the production place when it was paid (when it was
+ * placed, for an order with no payment time).
+ */
+const orderPlace = (db, order) => productionAt(db, order && ((order.payment && order.payment.paidAt) || order.createdAt));
 /**
  * Archive a place (W-89, W-90 point 3): only when it holds nothing and nothing is on the way to or from it, and never the
  * production place (another place takes over first). Its ticks are taken off the people who had it.
@@ -234,7 +254,7 @@ function setStaffPlaces(db, u, ids, { rolesOf }) {
 
 module.exports = {
   MAIN, PREFIX, TRANSIT, MAIN_NAME, NAME_MAX, ADDRESS_MAX, MAX_PLACES,
-  isOurs, isTransit, production, list, liveIds, several, nameOf,
+  isOurs, isTransit, production, productionAt, orderPlace, list, liveIds, several, nameOf,
   seesAll, scopeOf, resolve, worksIn, holds, onTheWayWith,
   cleanName, add, change, setProduction, archive, setStaffPlaces,
 };

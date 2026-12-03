@@ -71,10 +71,12 @@ function qtyFor(m, v, opts) {
  * but they are no one else's: not available for orders («مستني الخامة»), not for another waste, an issue, a hand-over
  * or a bulk issue, and not expected by a count. (Two waiting reports of 19 from 27 mugs, both approved, left −11.)
  */
-function wasteHeld(db) {
+function wasteHeld(db, placeId = MAIN) {
+  // (Phase 2, stage 3: at the place the waste was reported; `placeId` may be a list, for a screen showing several.)
+  const at = Array.isArray(placeId) ? placeId : [placeId];
   const out = new Map();
   for (const n of db.stockNotes || []) {
-    if (n.type !== 'waste' || n.status !== 'waiting') continue;
+    if (n.type !== 'waste' || n.status !== 'waiting' || !at.includes(n.placeId || MAIN)) continue;
     for (const l of n.lines || []) {
       const k = keyOf(l.materialId, l.variantId);
       const cur = out.get(k) || { materialId: l.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: 0, nos: [] };
@@ -94,9 +96,12 @@ function wasteByMaterial(held) {
   }
   return out;
 }
-/** #222: a line on our shelf: { shelf, held (by waste waiting), nos, free (shelf − held) }. `held`: wasteHeld(db). */
-function shelfFree(db, m, variantId, held) {
-  const shelf = stock.stockOf(db, m.id, { variantId: slotVariant(m, variantId), placeId: MAIN }).qty;
+/**
+ * #222: a line on our shelf at a place (phase 2; `main` by default): { shelf, held (by waste waiting), nos, free (shelf −
+ * held) }. `held`: wasteHeld(db, placeId).
+ */
+function shelfFree(db, m, variantId, held, placeId = MAIN) {
+  const shelf = stock.stockOf(db, m.id, { variantId: slotVariant(m, variantId), placeId }).qty;
   const h = held.get(keyOf(m.id, variantId)) || { qty: 0, nos: [] };
   return { shelf, held: h.qty, nos: h.nos, free: round3(shelf - h.qty) };
 }
@@ -107,7 +112,9 @@ const heldError = (db, m, variantId, f, productOf) => ({ error: 'whWasteHeld', p
  * that would use pieces held by waiting waste, as its refusal; else null. Nothing held on a line: as before (an issue or
  * a bulk issue never waits for stock, W-21).
  */
-function heldCheck(db, lines, productOf, held = wasteHeld(db)) {
+function heldCheck(db, lines, productOf, held = null, placeId = MAIN) {
+  // (Phase 2, stage 3: the shelf of the place the pieces are taken from.)
+  if (!held) held = wasteHeld(db, placeId);
   if (!held.size) return null;
   const want = new Map();
   for (const l of lines) {
@@ -117,7 +124,7 @@ function heldCheck(db, lines, productOf, held = wasteHeld(db)) {
   for (const l of want.values()) {
     const m = stock.materialOf(db, l.materialId);
     if (!m) continue;
-    const f = shelfFree(db, m, l.variantId, held);
+    const f = shelfFree(db, m, l.variantId, held, placeId);
     if (f.held > 1e-9 && l.qty > f.free + 1e-9) return heldError(db, m, l.variantId, f, productOf);
   }
   return null;
@@ -215,18 +222,19 @@ function cleanLines(db, list, { productOf, max = 60 }) {
  * A hand-over as sent: { houseId, itemId, jobId?, due?, lines, note? }. `parties`: finance.partiesOf; `item` (found by
  * the route: a paid order's, not cancelled). Returns { party, lines, due, note } or { error, params }.
  */
-function cleanHandover(db, body, { parties = [], productOf }) {
+function cleanHandover(db, body, { parties = [], productOf, placeId = MAIN }) {
   const b = body && typeof body === 'object' ? body : {};
   const party = parties.find((p) => p.kind === 'house' && !p.gone && (p.houseId === b.houseId || p.id === b.houseId));
   if (!party) return { error: 'whHandoverHouse' };
   if (b.due != null && b.due !== '' && !isDay(b.due)) return { error: 'badDate' };
   const r = cleanLines(db, b.lines, { productOf });
   if (r.error) return r;
-  // (Only what our shelf holds: the workshop signs for pieces given, W-43; and not the pieces waste waiting holds, #222.)
-  const held = wasteHeld(db);
+  // (Only what our shelf holds: the workshop signs for pieces given, W-43; and not the pieces waste waiting holds, #222.
+  // Phase 2, stage 3: the shelf of the place it goes out from, W-89.)
+  const held = wasteHeld(db, placeId);
   for (const l of r.lines) {
     const m = stock.materialOf(db, l.materialId);
-    const have = round3(stock.lotsOf(db, m.id, { variantId: slotVariant(m, l.variantId), placeId: MAIN }).reduce((n, x) => n + x.left, 0));
+    const have = round3(stock.lotsOf(db, m.id, { variantId: slotVariant(m, l.variantId), placeId }).reduce((n, x) => n + x.left, 0));
     const h = held.get(keyOf(m.id, l.variantId));
     if (h && h.qty > 1e-9 && round3(have - h.qty) + 1e-9 < l.qty) return heldError(db, m, l.variantId, { free: round3(have - h.qty), held: h.qty, nos: h.nos }, productOf);
     // (#220: the line named: «only 17 of the T-shirt» read wrong with 1,900 T-shirts on the shelf.)
@@ -234,20 +242,25 @@ function cleanHandover(db, body, { parties = [], productOf }) {
   }
   return { party, lines: r.lines, due: b.due || null, note: text(b.note, 300) };
 }
-/** A hand-over, applied: each line moved from our shelf to the workshop's place. Returns the note (WS-…). */
-function applyHandover(db, { party, order, item, jobId = null, due = null, lines, note = '', date, at, by = null, newId }) {
+/**
+ * A hand-over, applied: each line moved from our shelf (at `placeId`, phase 2: any of our places, W-89) to the workshop's
+ * place. Returns the note (WS-…), which says the place it went out from when that isn't `main`.
+ */
+function applyHandover(db, { party, order, item, jobId = null, due = null, lines, note = '', date, at, by = null, newId, placeId = MAIN }) {
   const noteId = newId();
   const rows = lines.map((l) => {
     const m = stock.materialOf(db, l.materialId);
     const vid = slotVariant(m, l.variantId);
-    const mv = stock.transfer(db, { materialId: l.materialId, qty: l.qty, from: { variantId: vid, placeId: MAIN }, to: { variantId: vid, placeId: party.id }, date, at, id: newId(), by, noteId });
+    const mv = stock.transfer(db, { materialId: l.materialId, qty: l.qty, from: { variantId: vid, placeId }, to: { variantId: vid, placeId: party.id }, date, at, id: newId(), by, noteId });
     return { materialId: l.materialId, variantId: l.variantId, qty: l.qty, moveId: mv.id };
   });
   return wh.addNote(db, {
     id: noteId, type: 'handover', partyId: party.id, houseId: party.houseId || null, itemId: item.id, orderNo: order.number, ...(jobId ? { jobId } : {}),
-    ...(due ? { due } : {}), lines: rows, date, at, status: 'out', ...(by ? { by } : {}), ...(note ? { note } : {}),
+    ...(due ? { due } : {}), lines: rows, date, at, status: 'out', ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}),
   });
 }
+/** The place a hand-over went out from (phase 2): `main` for every slip before the places. */
+const fromOf = (ho) => (ho && ho.placeId) || MAIN;
 /** What a workshop holds from us of a line now (its place). */
 const atHouse = (db, placeId, materialId, variantId) => {
   const m = stock.materialOf(db, materialId);
@@ -256,10 +269,11 @@ const atHouse = (db, placeId, materialId, variantId) => {
 /** #220: «{place} holds only …»: the workshop's name when the route gives it ({ en, ar }), else «الورشة». */
 const placeOr = (place) => (place ? name2(place) : { en: 'The workshop', ar: 'الورشة' });
 /**
- * A hand-over made by mistake, before anything came back: its pieces back on our shelf. Returns the note, or { error }.
+ * A hand-over made by mistake, before anything came back: its pieces back on our shelf (phase 2: `to`, the place it went
+ * out from unless the route says otherwise). Returns the note, or { error }.
  * `productOf` and `place` (the workshop's name): to name the line and the workshop in a refusal (#220).
  */
-function cancelHandover(db, ho, { date, at, by = null, newId, productOf = null, place = null }) {
+function cancelHandover(db, ho, { date, at, by = null, newId, productOf = null, place = null, to = fromOf(ho) }) {
   if (ho.status === 'cancelled') return { error: 'whHandoverCancelled' };
   if (backsOf(db, ho.id).length) return { error: 'whHandoverBack' };
   // (Checked before anything moves: only what the workshop's place holds can come back.)
@@ -273,7 +287,7 @@ function cancelHandover(db, ho, { date, at, by = null, newId, productOf = null, 
   for (const l of ho.lines) {
     const m = stock.materialOf(db, l.materialId);
     const vid = slotVariant(m, l.variantId);
-    stock.transfer(db, { materialId: l.materialId, qty: l.qty, from: { variantId: vid, placeId: ho.partyId }, to: { variantId: vid, placeId: MAIN }, date, at, id: newId(), by, noteId: ho.id });
+    stock.transfer(db, { materialId: l.materialId, qty: l.qty, from: { variantId: vid, placeId: ho.partyId }, to: { variantId: vid, placeId: to }, date, at, id: newId(), by, noteId: ho.id });
   }
   Object.assign(ho, { status: 'cancelled', cancelled: { at, date, ...(by ? { by } : {}) } });
   return ho;
@@ -284,7 +298,7 @@ function cancelHandover(db, ho, { date, at, by = null, newId, productOf = null, 
  * it took less from our shelf, as they were at the workshop for it. What it still takes of them is taken now, as when it
  * was done (`use`, no note: «اتصرف بدون إذن»). `lines`: [{ materialId, variantId, qty }] back. Returns the moves made.
  */
-function takeBack(db, { order, item, args, lines, date, at, by = null, newId }) {
+function takeBack(db, { order, item, args, lines, date, at, by = null, newId, placeId = MAIN }) {
   if (item.status !== 'printed' && item.status !== 'shipped') return [];
   const left = new Map(planLeft(db, item, args).map((l) => [keyOf(l.materialId, l.variantId), l]));
   const out = [];
@@ -294,7 +308,7 @@ function takeBack(db, { order, item, args, lines, date, at, by = null, newId }) 
     if (!(qty > 1e-9)) continue;
     p.qty = round3(p.qty - qty);
     const m = stock.materialOf(db, l.materialId);
-    out.push(stock.consume(db, { materialId: l.materialId, qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo: order.number, by, variantId: slotVariant(m, l.variantId), placeId: MAIN }));
+    out.push(stock.consume(db, { materialId: l.materialId, qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo: order.number, by, variantId: slotVariant(m, l.variantId), placeId }));
   }
   return out;
 }
@@ -334,11 +348,12 @@ function cleanBack(db, ho, body, { productOf = null, place = null } = {}) {
   return { lines, note: text(b.note, 300) };
 }
 /**
- * What came back, applied. Good: used for the hand-over's item, from the workshop's place. Unused: back on our shelf.
- * Spoiled and missing: the gap, left at the workshop's place for Management (`status: 'waiting'`, with its value).
- * Returns the note (WR-…); the hand-over is closed when nothing of it is out any more.
+ * What came back, applied. Good: used for the hand-over's item, from the workshop's place. Unused: back on our shelf
+ * (phase 2: at `to`, any of our places; by default the one it went out from, W-89). Spoiled and missing: the gap, left
+ * at the workshop's place for Management (`status: 'waiting'`, with its value). Returns the note (WR-…), which says the
+ * place it came back to when that isn't `main`; the hand-over is closed when nothing of it is out any more.
  */
-function applyBack(db, ho, { lines, note = '', date, at, by = null, newId }) {
+function applyBack(db, ho, { lines, note = '', date, at, by = null, newId, to = fromOf(ho) }) {
   const noteId = newId();
   const place = ho.partyId;
   const rows = [];
@@ -352,7 +367,7 @@ function applyBack(db, ho, { lines, note = '', date, at, by = null, newId }) {
       Object.assign(mv, { noteId, workshop: place });
       row.goodMoveId = mv.id;
     }
-    if (l.unused > 0) row.unusedMoveId = stock.transfer(db, { materialId: l.materialId, qty: l.unused, from: { variantId: vid, placeId: place }, to: { variantId: vid, placeId: MAIN }, date, at, id: newId(), by, noteId }).id;
+    if (l.unused > 0) row.unusedMoveId = stock.transfer(db, { materialId: l.materialId, qty: l.unused, from: { variantId: vid, placeId: place }, to: { variantId: vid, placeId: to }, date, at, id: newId(), by, noteId }).id;
     const lost = round3(l.spoiled + l.missing);
     // (What the gap is worth now: the pieces' cost at the workshop, first in first out.)
     if (lost > 0) gap.push({ materialId: l.materialId, variantId: l.variantId, spoiled: l.spoiled, missing: l.missing, cost: costAt(db, l.materialId, { variantId: vid, placeId: place }, lost) });
@@ -361,7 +376,7 @@ function applyBack(db, ho, { lines, note = '', date, at, by = null, newId }) {
   const n = wh.addNote(db, {
     id: noteId, type: 'back', handoverId: ho.id, handoverNo: ho.no, partyId: place, houseId: ho.houseId || null, itemId: ho.itemId, orderNo: ho.orderNo,
     lines: rows, date, at, status: gap.length ? 'waiting' : 'done', ...(gap.length ? { gap: { lines: gap, pieces: round3(gap.reduce((x, g) => x + g.spoiled + g.missing, 0)), cost: round2(gap.reduce((x, g) => x + g.cost, 0)) } } : {}),
-    ...(by ? { by } : {}), ...(note ? { note } : {}),
+    ...(by ? { by } : {}), ...(note ? { note } : {}), ...(to !== MAIN ? { placeId: to } : {}),
   });
   if (linesLeft(db, ho).every((x) => x.left <= 1e-9)) ho.status = 'back';
   return n;
@@ -430,6 +445,6 @@ function handoverView(db, ho) {
 
 module.exports = {
   BACK_KINDS, keyOf, wholeOnly, qtyFor, lineLabel, wasteHeld, wasteByMaterial, shelfFree, heldCheck,
-  noteOf, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt,
+  noteOf, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt, fromOf,
   cleanLines, cleanHandover, applyHandover, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
 };

@@ -26,6 +26,7 @@ const stock = require('./stock');
 const ledger = require('./ledger');
 const wh = require('./warehouse');
 const whHouse = require('./wh-house');
+const places = require('./wh-places');
 
 const MAIN = stock.MAIN;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -39,6 +40,10 @@ const SPOT_LINES = 5;
 const slotVariant = (m, variantId) => (stock.byVariant(m) ? variantId : undefined);
 const sameLine = (a, b) => a.materialId === b.materialId && a.variantId === b.variantId;
 const noteOf = (db, id, type) => (db.stockNotes || []).find((n) => n.id === id && n.type === type) || null;
+/** The place a note happened at (phase 2): `main` for every note before the places, and for one with none. */
+const placeOfNote = (n) => (n && n.placeId) || MAIN;
+/** `placeId` on a new note: only when it isn't `main` (one place: the notes are as before). */
+const atField = (placeId) => (placeId && placeId !== MAIN ? { placeId } : {});
 
 // ---------- Days and weeks ----------
 const addDays = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -56,15 +61,18 @@ const mondayOf = (day) => addDays(day, -((new Date(`${day}T12:00:00Z`).getUTCDay
 const monthEnd = (month) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m, 0, 12)).toISOString().slice(0, 10); };
 
 // ---------- The lines a count covers ----------
-/** Every line the warehouse counts: the stock items it runs (first counted, not archived), each size × colour on our shelf. */
-function countableLines(db, productOf) {
+/**
+ * Every line the warehouse counts: the stock items it runs (first counted, not archived), each size × colour on our shelf
+ * (phase 2, W-88: at `placeId`; the same lines at every place, a line the place doesn't keep counted as 0).
+ */
+function countableLines(db, productOf, placeId = MAIN) {
   const opened = wh.openedIds(db);
   const out = [];
   for (const m of db.materials || []) {
     if (m.archived || !opened.has(m.id)) continue;
     for (const l of wh.linesOf(db, m, m.productId ? productOf(m.productId) : null)) {
       // (A line the product no longer lists is counted while it holds pieces; a «الورشة بتوفّره» line only then too.)
-      if (stock.modeOfVariant(m, l.id) === 'house' && Math.abs(stock.stockOf(db, m.id, { variantId: slotVariant(m, l.id), placeId: MAIN }).qty) <= 1e-9) continue;
+      if (stock.modeOfVariant(m, l.id) === 'house' && Math.abs(stock.stockOf(db, m.id, { variantId: slotVariant(m, l.id), placeId }).qty) <= 1e-9) continue;
       out.push({ materialId: m.id, variantId: l.id });
     }
   }
@@ -88,19 +96,21 @@ function seeded(seed) {
  * the week and read from what happened before its Monday, so the list stays the same all week. Returns { week, from,
  * lines }.
  */
-function spotPick(db, day, productOf) {
+function spotPick(db, day, productOf, placeId = MAIN) {
   const week = weekOf(day);
+  // (Phase 2, W-88: each place has its own week's lines, from what moved there; `main` as before.)
+  const here = (x) => stock.placeOf(x) === placeId;
   const from = mondayOf(day);
   const since30 = addDays(from, -30);
   const since90 = addDays(from, -90);
   const before = (x, since) => { const d = String(x.date || ''); return d >= since && d < from; };
-  const lines = countableLines(db, productOf).map((l) => {
-    const mine = (x) => x.materialId === l.materialId && stock.variantOf(x) === l.variantId;
+  const lines = countableLines(db, productOf, placeId).map((l) => {
+    const mine = (x) => x.materialId === l.materialId && stock.variantOf(x) === l.variantId && here(x);
     const moves = (db.stockMoves || []).filter((x) => mine(x) && !x.undone && before(x, since30)).length;
     const diffs = (db.stockCounts || []).filter((x) => mine(x) && !x.opening && Math.abs(Number(x.diff) || 0) > 1e-9 && before(x, since90)).length;
     return { ...l, weight: 1 + Math.min(moves, 20) + 5 * Math.min(diffs, 3) };
   });
-  const rnd = seeded(week);
+  const rnd = seeded(placeId === MAIN ? week : `${week}:${placeId}`);
   const picked = [];
   while (picked.length < SPOT_LINES && lines.length) {
     const total = lines.reduce((n, l) => n + l.weight, 0);
@@ -112,19 +122,19 @@ function spotPick(db, day, productOf) {
   }
   return { week, from, lines: picked };
 }
-/** The month's full count: { month, due (its last day), noteId, done }. */
-function monthCount(db, day) {
+/** The month's full count (phase 2: of one place): { month, due (its last day), noteId, done }. */
+function monthCount(db, day, placeId = MAIN) {
   const month = day.slice(0, 7);
   // (#226: a cancelled one is as if never started.)
-  const n = (db.stockNotes || []).filter((x) => x.type === 'count' && x.kind === 'month' && x.month === month && x.status !== 'cancelled').slice(-1)[0] || null;
+  const n = (db.stockNotes || []).filter((x) => x.type === 'count' && x.kind === 'month' && x.month === month && x.status !== 'cancelled' && placeOfNote(x) === placeId).slice(-1)[0] || null;
   return { month, due: monthEnd(month), noteId: n ? n.id : null, status: n ? n.status : null, done: Boolean(n && n.status === 'done') };
 }
 
 // ---------- Counts ----------
 /** Lines sent for a count of the storekeeper's choosing: lines of the items the warehouse runs. */
-function cleanCountLines(db, list, productOf) {
+function cleanCountLines(db, list, productOf, placeId = MAIN) {
   if (!Array.isArray(list) || !list.length || list.length > 5000) return { error: 'whCountEmpty' };
-  const all = countableLines(db, productOf);
+  const all = countableLines(db, productOf, placeId);
   const out = [];
   for (const l of list) {
     const x = { materialId: String((l && l.materialId) || ''), variantId: l && typeof l.variantId === 'string' ? l.variantId : '' };
@@ -137,20 +147,20 @@ function cleanCountLines(db, list, productOf) {
  * A count started: { kind: 'month'|'spot'|'free', lines? (free) }. The month's or the week's count already open is
  * given back as it is (one at a time). Returns { note } or { error }.
  */
-function startCount(db, { kind, lines = null, date, at, by = null, newId, productOf }) {
+function startCount(db, { kind, lines = null, date, at, by = null, newId, productOf, placeId = MAIN }) {
   if (!COUNT_KINDS.includes(kind)) return { error: 'whCountKind' };
   const month = date.slice(0, 7);
   const week = weekOf(date);
-  // (The month's count, or the week's spot check, not finished yet: that one, not a second.)
-  const same = (db.stockNotes || []).find((n) => n.type === 'count' && !n.opening && n.kind === kind && n.status !== 'done' && n.status !== 'cancelled' && (kind === 'month' ? n.month === month : kind === 'spot' ? n.week === week : false));
+  // (The month's count, or the week's spot check, not finished yet: that one, not a second. Phase 2: of this place.)
+  const same = (db.stockNotes || []).find((n) => n.type === 'count' && !n.opening && n.kind === kind && n.status !== 'done' && n.status !== 'cancelled' && placeOfNote(n) === placeId && (kind === 'month' ? n.month === month : kind === 'spot' ? n.week === week : false));
   if (same) return { note: same };
   // (A line is in one count at a time: counted in two, both differences would be put in. Review, 2 Dec.)
-  const busy = busyLines(db);
+  const busy = busyLines(db, placeId);
   let list;
-  if (kind === 'month') list = countableLines(db, productOf).filter((l) => !busy.has(lineKey(l)));
-  else if (kind === 'spot') list = spotPick(db, date, productOf).lines.filter((l) => !busy.has(lineKey(l)));
+  if (kind === 'month') list = countableLines(db, productOf, placeId).filter((l) => !busy.has(lineKey(l)));
+  else if (kind === 'spot') list = spotPick(db, date, productOf, placeId).lines.filter((l) => !busy.has(lineKey(l)));
   else {
-    const r = cleanCountLines(db, lines, productOf);
+    const r = cleanCountLines(db, lines, productOf, placeId);
     if (r.error) return r;
     const taken = r.lines.find((l) => busy.has(lineKey(l)));
     if (taken) {
@@ -160,15 +170,15 @@ function startCount(db, { kind, lines = null, date, at, by = null, newId, produc
     list = r.lines;
   }
   if (!list.length) return { error: 'whCountEmpty' };
-  const note = wh.addNote(db, { id: newId(), type: 'count', kind, ...(kind === 'month' ? { month } : {}), ...(kind === 'spot' ? { week } : {}), lines: list.map((l) => ({ ...l, status: 'open' })), date, at, status: 'open', ...(by ? { by } : {}) });
+  const note = wh.addNote(db, { id: newId(), type: 'count', kind, ...(kind === 'month' ? { month } : {}), ...(kind === 'spot' ? { week } : {}), lines: list.map((l) => ({ ...l, status: 'open' })), date, at, status: 'open', ...(by ? { by } : {}), ...atField(placeId) });
   return { note };
 }
 const lineKey = (l) => `${l.materialId}\u0000${typeof l.variantId === 'string' ? l.variantId : ''}`;
-/** Lines being counted now (to count, to count again, or waiting for Management): Map(line key → its count note). */
-function busyLines(db) {
+/** Lines being counted now at a place (to count, to count again, or waiting for Management): Map(line key → its count note). */
+function busyLines(db, placeId = MAIN) {
   const out = new Map();
   for (const n of db.stockNotes || []) {
-    if (n.type !== 'count' || n.opening || n.status === 'done' || n.status === 'cancelled') continue;
+    if (n.type !== 'count' || n.opening || n.status === 'done' || n.status === 'cancelled' || placeOfNote(n) !== placeId) continue;
     for (const l of n.lines || []) if (['open', 'recount', 'waiting'].includes(l.status)) out.set(lineKey(l), n);
   }
   return out;
@@ -177,7 +187,7 @@ function busyLines(db) {
 function countedSince(db, note, l) {
   const m = stock.materialOf(db, l.materialId);
   const byV = m && stock.byVariant(m);
-  return (db.stockCounts || []).some((c) => c.materialId === l.materialId && c.noteId !== note.id && !c.placeId && (!byV || c.variantId === l.variantId) && String(c.createdAt || '') > String(l.countedAt || ''));
+  return (db.stockCounts || []).some((c) => c.materialId === l.materialId && c.noteId !== note.id && stock.placeOf(c) === placeOfNote(note) && (!byV || c.variantId === l.variantId) && String(c.createdAt || '') > String(l.countedAt || ''));
 }
 /** A count's state from its lines: open while a line is to count; waiting while one waits for Management; else done. */
 function countStatus(note) {
@@ -185,19 +195,23 @@ function countStatus(note) {
   if (note.lines.some((l) => l.status === 'waiting')) return 'waiting';
   return 'done';
 }
-/** What a count line's difference is worth: a shortage at its first in, first out cost, a surplus at the zero-stock price. */
-function diffValue(db, l) {
+/**
+ * What a count line's difference is worth: a shortage at its first in, first out cost (at the count's place), a surplus
+ * at the zero-stock price.
+ */
+function diffValue(db, l, placeId = MAIN) {
   const m = stock.materialOf(db, l.materialId);
-  if (l.diff < 0) return whHouse.costAt(db, l.materialId, { variantId: slotVariant(m, l.variantId), placeId: MAIN }, -l.diff);
+  if (l.diff < 0) return whHouse.costAt(db, l.materialId, { variantId: slotVariant(m, l.variantId), placeId }, -l.diff);
   return round2(l.diff * stock.zeroStockCost(db, m || { id: l.materialId }));
 }
 /** A line's difference put into the stock (and the books): the shelf moved by `diff` from what it is now. */
 function applyDiff(db, note, l, { date, at, by, newId }) {
   const m = stock.materialOf(db, l.materialId);
   const vid = slotVariant(m, l.variantId);
-  const now = stock.stockOf(db, l.materialId, { variantId: vid, placeId: MAIN }).qty;
+  const placeId = placeOfNote(note);
+  const now = stock.stockOf(db, l.materialId, { variantId: vid, placeId }).qty;
   // (Never cut at zero: a shelf gone below zero meanwhile (pieces owed) still loses exactly the pieces found missing.)
-  const r = stock.countStock(db, { materialId: l.materialId, counted: round3(now + l.diff), date, at, id: newId(), by, note: note.no, variantId: vid, placeId: MAIN, extra: { noteId: note.id } });
+  const r = stock.countStock(db, { materialId: l.materialId, counted: round3(now + l.diff), date, at, id: newId(), by, note: note.no, variantId: vid, placeId, extra: { noteId: note.id } });
   return r;
 }
 /**
@@ -222,16 +236,17 @@ function saveCount(db, note, { lines, needsOk = false, date, at, by = null, newI
     if (saved.some((y) => sameLine(y.l, l))) return { error: 'whCountLine' };
     saved.push({ l, counted });
   }
-  const held = whHouse.wasteHeld(db);
+  const placeId = placeOfNote(note);
+  const held = whHouse.wasteHeld(db, placeId);
   for (const { l, counted } of saved) {
     const m = stock.materialOf(db, l.materialId);
-    const f = whHouse.shelfFree(db, m || { id: l.materialId }, l.variantId, held);
+    const f = whHouse.shelfFree(db, m || { id: l.materialId }, l.variantId, held, placeId);
     const system = f.free;
     Object.assign(l, { counted, system, diff: round3(counted - system), countedAt: at, ...(by ? { countedBy: by } : {}), ...(f.held > 1e-9 ? { wasteHeld: f.held, wasteNos: f.nos } : {}) });
     if (Math.abs(l.diff) <= 1e-9) l.status = 'ok';
-    else if (needsOk) Object.assign(l, { status: 'waiting', value: diffValue(db, l) });
+    else if (needsOk) Object.assign(l, { status: 'waiting', value: diffValue(db, l, placeId) });
     else {
-      l.value = diffValue(db, l);
+      l.value = diffValue(db, l, placeId);
       applyDiff(db, note, l, { date, at, by, newId });
       l.status = 'applied';
     }
@@ -312,41 +327,42 @@ const waitingCounts = (db) => (db.stockNotes || []).filter((n) => n.type === 'co
  * and when it will wait for him (`needsOk`) only what our shelf holds ('whWasteNotOnShelf'): pieces that aren't there
  * can't be set aside. Taken at once with nothing waiting on the line: as before (owed when the shelf has none).
  */
-function cleanWaste(db, body, { productOf, needsOk = false }) {
+function cleanWaste(db, body, { productOf, needsOk = false, placeId = MAIN }) {
   const b = body && typeof body === 'object' ? body : {};
   const reason = text(b.reason, 200);
   if (reason.length < 2) return { error: 'whWasteReason' };
   if (!Array.isArray(b.lines) || !b.lines.length) return { error: 'whWasteEmpty' };
   const r = whHouse.cleanLines(db, b.lines, { productOf });
   if (r.error) return r.error === 'whHandoverEmpty' ? { error: 'whWasteEmpty' } : r;
-  const held = whHouse.wasteHeld(db);
-  const h = whHouse.heldCheck(db, r.lines, productOf, held);
+  // (Phase 2, W-89: at the place where it happened.)
+  const held = whHouse.wasteHeld(db, placeId);
+  const h = whHouse.heldCheck(db, r.lines, productOf, held, placeId);
   if (h) return h;
   if (needsOk) {
     for (const l of r.lines) {
       const m = stock.materialOf(db, l.materialId);
-      const f = whHouse.shelfFree(db, m, l.variantId, held);
+      const f = whHouse.shelfFree(db, m, l.variantId, held, placeId);
       if (l.qty > f.free + 1e-9) return { error: 'whWasteNotOnShelf', params: { name: whHouse.lineLabel(db, m, l.variantId, productOf), have: Math.max(0, f.free) } };
     }
   }
   return { lines: r.lines, reason, note: text(b.note, 300) };
 }
-/** Each line used as waste from our shelf, first in first out (owed when there is none). */
+/** Each line used as waste from our shelf (the note's place), first in first out (owed when there is none). */
 function takeWaste(db, note, { date, at, by, newId }) {
   for (const l of note.lines) {
     const m = stock.materialOf(db, l.materialId);
-    const mv = stock.consume(db, { materialId: l.materialId, qty: l.qty, kind: 'waste', date, at, id: newId(), note: `${note.no}: ${note.reason}`.slice(0, 200), by, variantId: slotVariant(m, l.variantId), placeId: MAIN });
+    const mv = stock.consume(db, { materialId: l.materialId, qty: l.qty, kind: 'waste', date, at, id: newId(), note: `${note.no}: ${note.reason}`.slice(0, 200), by, variantId: slotVariant(m, l.variantId), placeId: placeOfNote(note) });
     mv.noteId = note.id;
     Object.assign(l, { moveId: mv.id, cost: mv.cost, ...(mv.owed > 0 ? { owed: mv.owed } : {}) });
   }
 }
 /** Waste, applied: taken at once, or waiting for Management (`needsOk`, the pieces stay on the shelf till then). */
-function applyWaste(db, { lines, reason, note = '', needsOk = false, date, at, by = null, newId }) {
-  const n = wh.addNote(db, { id: newId(), type: 'waste', reason, lines: lines.map((l) => ({ ...l })), date, at, status: needsOk ? 'waiting' : 'done', ...(by ? { by } : {}), ...(note ? { note } : {}) });
+function applyWaste(db, { lines, reason, note = '', needsOk = false, date, at, by = null, newId, placeId = MAIN }) {
+  const n = wh.addNote(db, { id: newId(), type: 'waste', reason, lines: lines.map((l) => ({ ...l })), date, at, status: needsOk ? 'waiting' : 'done', ...(by ? { by } : {}), ...(note ? { note } : {}), ...atField(placeId) });
   if (needsOk) {
     for (const l of n.lines) {
       const m = stock.materialOf(db, l.materialId);
-      l.value = whHouse.costAt(db, l.materialId, { variantId: slotVariant(m, l.variantId), placeId: MAIN }, l.qty);
+      l.value = whHouse.costAt(db, l.materialId, { variantId: slotVariant(m, l.variantId), placeId }, l.qty);
     }
   } else takeWaste(db, n, { date, at, by, newId });
   return n;
@@ -360,7 +376,7 @@ function decideWaste(db, note, { approve, why = '', date, at, by = null, newId, 
   if (approve) {
     for (const l of note.lines) {
       const m = stock.materialOf(db, l.materialId);
-      const left = stock.stockOf(db, l.materialId, { variantId: m ? slotVariant(m, l.variantId) : l.variantId, placeId: MAIN }).qty;
+      const left = stock.stockOf(db, l.materialId, { variantId: m ? slotVariant(m, l.variantId) : l.variantId, placeId: placeOfNote(note) }).qty;
       if (left + 1e-9 < l.qty) return { error: 'whWasteShort', params: { name: whHouse.lineLabel(db, m, l.variantId, productOf), left: Math.max(0, left), qty: l.qty } };
     }
     takeWaste(db, note, { date, at, by, newId });
@@ -420,22 +436,23 @@ function cleanReturn(db, order, itemId, body, { productOf = null } = {}) {
   return { lines, reason: text(b.reason, 200) };
 }
 /**
- * A customer return, applied (RT-…). Back to stock: a lot on our shelf at the piece's own cost (`source: 'custReturn'`,
- * Dr 1300 / Cr the account it was used to); waste or a sample: recorded only (printed: its cost stays used).
+ * A customer return, applied (RT-…). Back to stock: a lot on our shelf (phase 2: at `placeId`, the place it came back
+ * to, W-89) at the piece's own cost (`source: 'custReturn'`, Dr 1300 / Cr the account it was used to); waste or a
+ * sample: recorded only (printed: its cost stays used).
  */
-function applyReturn(db, { order, item, lines, reason = '', date, at, by = null, newId }) {
+function applyReturn(db, { order, item, lines, reason = '', date, at, by = null, newId, placeId = MAIN }) {
   const noteId = newId();
   const rows = lines.map((l) => {
     const row = { materialId: l.materialId, variantId: l.variantId, qty: l.qty, to: l.to };
     if (l.to === 'stock') {
       const m = stock.materialOf(db, l.materialId);
-      const lot = stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.unitCost, date, source: 'custReturn', at, id: newId(), variantId: stock.byVariant(m) ? l.variantId : '', placeId: MAIN });
+      const lot = stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.unitCost, date, source: 'custReturn', at, id: newId(), variantId: stock.byVariant(m) ? l.variantId : '', placeId });
       Object.assign(lot, { noteId, itemId: item.id, orderNo: order.number, account: l.account });
       Object.assign(row, { lotId: lot.id, unitCost: l.unitCost });
     }
     return row;
   });
-  return wh.addNote(db, { id: noteId, type: 'return', itemId: item.id, orderNo: order.number, lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(reason ? { reason } : {}) });
+  return wh.addNote(db, { id: noteId, type: 'return', itemId: item.id, orderNo: order.number, lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(reason ? { reason } : {}), ...atField(placeId) });
 }
 // The books: a piece back to stock from a customer: Dr 1300 / Cr the account it was used to (5100), at its own cost.
 ledger.addRule((db, out, ctx) => {
@@ -456,31 +473,39 @@ ledger.addRule((db, out, ctx) => {
 /**
  * A ready-made piece for a paid item (W-12): a ready stock item of the item's product and ready design (`readyFrom`,
  * the library design it was added from, unchanged), holding on our shelf every size × colour the item takes. Returns
- * { materialId, lines: [{ variantId, qty }] } or null.
+ * { materialId, lines: [{ variantId, qty }], placeId? (not `main`) } or null. Phase 2 (W-89): looked for at `placeId` (the place the
+ * item is issued from) first, then at our other places: one found elsewhere is offered with a transfer.
  */
-function readyFor(db, item, readyFrom, args) {
+function readyFor(db, item, readyFrom, args, placeId = MAIN) {
   // (Not for an item with pieces handed over to a workshop for it, or made there: it is being made. Review, 2 Dec.)
   if (!readyFrom || stock.tookFor(db, item.id) || whHouse.heldFor(db, item.id).size) return null;
   const opened = wh.openedIds(db);
-  const held = whHouse.wasteHeld(db);
-  for (const m of db.materials || []) {
-    if (m.archived || wh.kindOf(db, m) !== 'ready' || m.productId !== item.productId || m.designId !== readyFrom || !opened.has(m.id)) continue;
-    const lines = stock.itemLines(m, item, Math.max(1, Number(args && args.pieces) || 1)).map((l) => ({ variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty }));
-    // (#222: not a piece waste waiting for Management holds.)
-    if (lines.every((l) => whHouse.shelfFree(db, m, l.variantId, held).free + 1e-9 >= l.qty)) return { materialId: m.id, lines };
+  const live = places.liveIds(db);
+  for (const p of [placeId, ...live.filter((x) => x !== placeId)]) {
+    const held = whHouse.wasteHeld(db, p);
+    for (const m of db.materials || []) {
+      if (m.archived || wh.kindOf(db, m) !== 'ready' || m.productId !== item.productId || m.designId !== readyFrom || !opened.has(m.id)) continue;
+      const lines = stock.itemLines(m, item, Math.max(1, Number(args && args.pieces) || 1)).map((l) => ({ variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty }));
+      // (#222: not a piece waste waiting for Management holds.)
+      if (lines.every((l) => whHouse.shelfFree(db, m, l.variantId, held, p).free + 1e-9 >= l.qty)) return { materialId: m.id, lines, ...atField(p) };
+    }
   }
   return null;
 }
-/** The ready piece issued for the item (an OUT note marked `ready`): it takes nothing more when done. */
-function useReady(db, { order, item, readyFrom, args, date, at, by = null, newId }) {
+/**
+ * The ready piece issued for the item (an OUT note marked `ready`) from the place it is issued from (`placeId`): it
+ * takes nothing more when done. One at another place only: 'whReadyElsewhere' (a transfer first, W-89).
+ */
+function useReady(db, { order, item, readyFrom, args, date, at, by = null, newId, placeId = MAIN }) {
   if (stock.tookFor(db, item.id)) return { error: 'whIssued' };
   if (whHouse.heldFor(db, item.id).size) return { error: 'whReadyHanded' };
-  const r = readyFor(db, item, readyFrom, args);
+  const r = readyFor(db, item, readyFrom, args, placeId);
   if (!r) return { error: 'whNoReady' };
+  if (placeOfNote(r) !== placeId) return { error: 'whReadyElsewhere', placeId: placeOfNote(r) };
   const m = stock.materialOf(db, r.materialId);
   const noteId = newId();
-  const moves = r.lines.map((l) => Object.assign(stock.consume(db, { materialId: m.id, qty: l.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo: order.number, by, variantId: slotVariant(m, l.variantId), placeId: MAIN }), { noteId }));
-  const note = wh.addNote(db, { id: noteId, type: 'issue', ready: true, itemId: item.id, orderNo: order.number, lines: moves.map((mv) => ({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty })), moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}) });
+  const moves = r.lines.map((l) => Object.assign(stock.consume(db, { materialId: m.id, qty: l.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo: order.number, by, variantId: slotVariant(m, l.variantId), placeId }), { noteId }));
+  const note = wh.addNote(db, { id: noteId, type: 'issue', ready: true, itemId: item.id, orderNo: order.number, lines: moves.map((mv) => ({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty })), moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}), ...atField(placeId) });
   return { note, moves };
 }
 
@@ -489,5 +514,5 @@ module.exports = {
   cleanCountLines, startCount, saveCount, decideCount, cancelCount, countView, countStatus, waitingCounts,
   cleanWaste, applyWaste, decideWaste, waitingWaste,
   returnable, cleanReturn, applyReturn,
-  readyFor, useReady,
+  readyFor, useReady, placeOfNote,
 };

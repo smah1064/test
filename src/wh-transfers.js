@@ -7,7 +7,7 @@
  *  - Sent «تحويل» (TR-…): from one of our places to another, each line a size × colour. The pieces move from the sending
  *    place to the transfer's own place `t-<id>` («في الطريق»): still ours, in 1300 at their cost, never in the books (a
  *    transfer, W-27). Only what the sending place holds, and not the pieces waste waiting for Management holds (#222).
- *    Pieces reserved for paid orders (at the production place) go only when the sender says so: asked first, never
+ *    Pieces reserved for paid orders (at the sending place) go only when the sender says so: asked first, never
  *    blocked (W-90 point 8).
  *  - Received: the receiving place counts every line: good / damaged / missing (missing worked out by the screen; here
  *    the three must add up to what was sent). Good: onto the receiving place's shelf. Damaged and missing: the gap, left
@@ -56,7 +56,8 @@ function leftOnTheWay(db, n) {
 // ---------- Sending ----------
 /**
  * A transfer as sent: { from, to, lines: [{ materialId, variantId, qty }], note?, reservedOk? }. `reserved`: Map(line key
- * → qty) held for paid orders at the production place (whOut.reservations). `productOf`: to name a line in a refusal.
+ * → qty) held for paid orders at the sending place (whOut.reservedAt; stage 3: an order is reserved at the production
+ * place of the day it was paid, W-90 point 2). `productOf`: to name a line in a refusal.
  * Returns { from, to, lines, note } or { error, status?, params }.
  */
 function cleanSend(db, body, { reserved = new Map(), productOf = null } = {}) {
@@ -69,19 +70,19 @@ function cleanSend(db, body, { reserved = new Map(), productOf = null } = {}) {
   const r = whHouse.cleanLines(db, b.lines, { productOf: productOf || (() => null) });
   if (r.error) return r.error === 'whHandoverEmpty' ? { error: 'whTrEmpty' } : r;
   const name = (pid) => ({ en: places.nameOf(db, pid, 'en'), ar: places.nameOf(db, pid, 'ar') });
-  const prod = places.production(db);
-  const held = from === places.MAIN ? whHouse.wasteHeld(db) : new Map();
+  // (Stage 3: the waste waiting for Management at the sending place.)
+  const held = whHouse.wasteHeld(db, from);
   const asked = [];
   for (const l of r.lines) {
     const m = stock.materialOf(db, l.materialId);
     const have = round3(stock.lotsOf(db, m.id, { variantId: slotVariant(m, l.variantId), placeId: from }).reduce((s, x) => s + x.left, 0));
     const label = whHouse.lineLabel(db, m, l.variantId, productOf);
-    // (Waste waiting for Management holds its pieces where it was reported: stage 1–2, today's `main`.)
+    // (Waste waiting for Management holds its pieces where it was reported.)
     const h = held.get(keyOf(m.id, l.variantId));
     if (h && h.qty > 1e-9 && l.qty > round3(have - h.qty) + 1e-9) return { error: 'whWasteHeld', params: { name: label, free: Math.max(0, round3(have - h.qty)), held: h.qty, nos: h.nos.join(', ') } };
     if (l.qty > have + 1e-9) return { error: 'whTrNotThere', params: { name: label, place: name(from), have: Math.max(0, have) } };
-    // (Pieces reserved for paid orders: at the production place only; asked first, W-90 point 8.)
-    const res = from === prod ? reserved.get(keyOf(m.id, l.variantId)) || 0 : 0;
+    // (Pieces reserved for paid orders at the sending place: asked first, W-90 point 8.)
+    const res = reserved.get(keyOf(m.id, l.variantId)) || 0;
     const free = round3(have - res);
     if (res > 1e-9 && l.qty > free + 1e-9) asked.push({ materialId: m.id, variantId: l.variantId, name: label, qty: l.qty, free: Math.max(0, free), reserved: round3(Math.min(res, l.qty - Math.max(0, free))) });
   }

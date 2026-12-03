@@ -69,7 +69,7 @@ test('sending: two different places of ours, something to send, only what the pl
   assert.deepStrictEqual(c({ from: 'main', to: 'p-nasr', lines: line }), { error: 'whWasteHeld', params: { name: 'Small carton', free: 2, held: 38, nos: 'WST-0001' } });
 });
 
-test('pieces reserved for paid orders at the production place: asked first, sent when the sender says yes (W-90 point 8)', () => {
+test('pieces reserved for paid orders at the sending place: asked first, sent when the sender says yes (W-90 point 8)', () => {
   const db = fresh();
   const reserved = new Map([[whHouse.keyOf('carton', ''), 30]]);
   const body = { from: 'main', to: 'p-nasr', lines: [{ materialId: 'carton', variantId: '', qty: 15 }] };
@@ -79,10 +79,10 @@ test('pieces reserved for paid orders at the production place: asked first, sent
   assert.deepStrictEqual(ok.reservedSent, [{ materialId: 'carton', variantId: '', qty: 5 }]);
   const n = trans.applySend(db, { ...ok, date: DATE, at: AT, newId });
   assert.deepStrictEqual(n.reservedSent, [{ materialId: 'carton', variantId: '', qty: 5 }], 'kept on the note');
-  // What is free is sent without asking; and from a place that isn't the production place nothing is reserved.
+  // What is free is sent without asking; and with nothing reserved at the sending place (stage 3: the route passes that
+  // place's reservations, whOut.reservedAt), nothing is asked.
   assert.ok(!trans.cleanSend(db, { ...body, lines: [{ materialId: 'carton', variantId: '', qty: 10 }] }, { reserved: new Map([[whHouse.keyOf('carton', ''), 15]]) }).error);
-  places.setProduction(db, 'p-nasr', { at: AT });
-  assert.ok(!trans.cleanSend(db, { ...body, lines: [{ materialId: 'carton', variantId: '', qty: 20 }] }, { reserved }).error);
+  assert.ok(!trans.cleanSend(db, { ...body, lines: [{ materialId: 'carton', variantId: '', qty: 20 }] }, { reserved: new Map() }).error);
 });
 
 test('received with nothing missing: onto the receiving place\'s shelf; the transfer is done', () => {

@@ -278,12 +278,15 @@ const tookFor = (db, itemId) => (db.stockMoves || []).some((x) => x.itemId === i
  * An item done: its product's recipe taken from stock (once; a redo after it was done takes again, as waste of the
  * first). Returns the moves made (none without a recipe, or when already taken).
  */
-function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = null, atHouse = false, noteId = null, plan = null }) {
+function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = null, atHouse = false, noteId = null, plan = null, placeId = null }) {
   if (tookFor(db, item.id)) return [];
   // (wh: `noteId`: issued by the warehouse, «إذن صرف» OUT-…; without it, taken when the item is done. `plan` (stage 3):
-  // what is left for it to take once the pieces handed over to a workshop for it are counted, src/wh-house.js planLeft.)
+  // what is left for it to take once the pieces handed over to a workshop for it are counted, src/wh-house.js planLeft.
+  // `placeId` (phase 2, W-84): the place it is taken from; by default the production place of the day its order was
+  // paid, src/wh-places.js orderPlace: 'main' with one place.)
+  const place = placeId || require('./wh-places').orderPlace(db, (db.orders || []).find((o) => o.number === orderNo)); // wh:
   return (plan || planForItem(db, item, { pieces, sides, atHouse }))
-    .map((x) => Object.assign(consume(db, { materialId: x.materialId, qty: x.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo, by, ...(x.variantId !== undefined ? { variantId: x.variantId } : {}) }), noteId ? { noteId } : {}));
+    .map((x) => Object.assign(consume(db, { materialId: x.materialId, qty: x.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo, by, ...(x.variantId !== undefined ? { variantId: x.variantId } : {}), placeId: place }), noteId ? { noteId } : {}));
 }
 /**
  * What an item takes from stock (nothing taken yet): [{ materialId, variantId (undefined: any of the item's), qty }].
