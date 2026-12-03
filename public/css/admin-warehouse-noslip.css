@@ -1,7 +1,7 @@
 /*
  * Admin → «المخزن», no printing in house: a job done with no slip (js/admin-warehouse-noslip.js; picture 2, ni-w2,
  * proposal 7, approved by Management on 3 Dec 2026, #202): the home's to-do row, the card of jobs with its two buttons
- * and the small choice of «مش من رفنا», a stock item's move «من غير إيصال». Every rule under .whm.
+ * and the small choice of «مش من رفنا», a stock item’s move «من غير إيصال». Every rule under .whm, but the order card’s line.
  */
 .whm .wrow[data-wh-ns-todo]{background:#fdf3f2}
 .whm .ns-card:focus{outline:none}
@@ -25,6 +25,10 @@
 .whm .ns-sel{min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 10px;background:#fff;color:var(--ink);font:inherit;font-size:16px;max-width:100%}
 .whm tr.ns-flag td{background:#fffaf0}
 .whm tr.ns-flag td small{display:block;color:var(--ink2);font-size:12px}
+/* The order's card in «كل الطلبات» (picture ni-w2, «وعلى الطلب»): the flag under the item, outside «المخزن». */
+.ord-items .ord-noslip{display:block;margin:4px 0 2px;line-height:1.7}
+.ord-items .ord-noslip .ord-ns-tag{display:inline-block;background:#fff4d6;color:#7a4b00;border-radius:999px;padding:1px 10px;font-size:12.5px;font-weight:600;white-space:normal}
+.ord-items .ord-noslip small{display:block;color:#5b6270;font-size:12.5px}
 @media (max-width:700px){
  .whm .ns-job .wacts .btn{flex:1 1 auto}
  .whm .ns-sel{flex:1 1 100%}

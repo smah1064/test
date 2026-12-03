@@ -58,4 +58,6 @@ Object.assign(window.POD_STRINGS, {
   'wh.ns.after': ['After the hand-over', 'بعد التسليم'],
   'wh.ns.for': ['for', 'لـ'],
   'wh.ns.atHouse': ['At {house}', 'عند {house}'],
+  // (The order's card, in «كل الطلبات».)
+  'wh.ns.orderSub': ['The storekeeper will confirm it', 'أمين المخزن هيأكّدها'],
 });

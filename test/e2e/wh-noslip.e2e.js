@@ -191,6 +191,13 @@ test('the storekeeper in English (1366, 360); Arabic on a phone; Operations sees
   await page.waitForSelector('#wh-root #wh-ns-card');
   assert.strictEqual(await page.locator('#wh-root [data-wh-ns-confirm], #wh-root [data-wh-ns-no]').count(), 0);
   assert.match(await text(page, '#wh-root #wh-ns-card'), /Whoever hands over to printers & workshops here confirms it\./);
+  // And on the order's card in «All orders» (picture ni-w2, «وعلى الطلب»).
+  await goTab(page, 'orders');
+  await page.waitForSelector(`[data-ship-toggle="${c.id}"]`, { state: 'attached' });
+  await page.evaluate((id) => document.querySelector(`[data-ship-toggle="${id}"]`).click(), c.id);
+  await page.waitForSelector('.ord-items [data-ord-noslip]');
+  assert.strictEqual(await text(page, '.ord-items [data-ord-noslip]'), '⚠ Handed to the printer or workshop with no slipThe storekeeper will confirm it');
+  await shot(page, 'noslip-order-en-1366', '.ord-items li');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

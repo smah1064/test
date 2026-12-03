@@ -146,6 +146,10 @@ test('done with no slip: flagged on the home, «صرف» and the stock item, not
   assert.strictEqual((await call('/api/admin/warehouse/ticks', 'PUT', { on: ticks.filter((t) => t.on).map((t) => t.id) })).status, 200);
   // Operations sees it, but doesn't hand over to printers & workshops (wh.workshop): 403.
   assert.strictEqual((await call('/api/admin/warehouse', 'GET', undefined, ops)).json.todo.noSlip, 1);
+  // And on the order (picture ni-w2, «وعلى الطلب»): the item in «كل الطلبات» carries the flag, for Operations too.
+  const flagOn = async () => (await call(`/api/admin/orders?ids=${order.id}`, 'GET', undefined, ops)).json.orders[0].items[0].noSlip;
+  const f = await flagOn();
+  assert.deepStrictEqual([f.houseId, f.houseName.ar, f.at], [house.id, 'مطبعة التجربة', row.at]);
   assert.strictEqual((await call('/api/admin/warehouse/noslip/confirm', 'POST', { itemId }, ops)).status, 403);
   assert.strictEqual((await call('/api/admin/warehouse/noslip/not-ours', 'POST', { itemId }, ops)).status, 403);
   // Not «اتصرف بدون إذن»: its confirmation doesn't take it.
@@ -166,6 +170,7 @@ test('done with no slip: flagged on the home, «صرف» and the stock item, not
   assert.match(said.summary.ar, new RegExp(`^إيصال بعد التسليم ${n.no} لـمطبعة التجربة لطلب ${order.number}`));
   home = (await call('/api/admin/warehouse', 'GET', undefined, keeper)).json;
   assert.deepStrictEqual([home.todo.noSlip, home.noSlip], [0, []]);
+  assert.strictEqual(await flagOn(), undefined, 'the order\'s card: no flag once confirmed');
   page = (await call(`/api/admin/warehouse/items/${mat}`, 'GET', undefined, keeper)).json;
   assert.deepStrictEqual(page.noSlip, []);
   assert.ok(page.notes.some((x) => x.id === n.id && x.afterUse && x.type === 'handover'), 'the slip on its moves');

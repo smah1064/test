@@ -1077,6 +1077,8 @@ function mount(app, deps) {
     const f = whNoSlip.flagOf(store.db, String(itemId || ''));
     return f ? { ...f, ...(f.houseId ? { houseName: houseNameOf({ partyId: `h-${f.houseId}`, houseName: f.houseName }) } : {}) } : null;
   };
+  /** The same for every flagged item at once (the orders list: one pass over the moves, not one per item): Map itemId → flag. */
+  const noSlipAll = () => new Map(whNoSlip.list(store.db).map((r) => [r.itemId, { ...(r.house ? { houseId: r.house.houseId, houseName: houseNameOf(r.house) } : {}), at: r.at }]));
   // «أكّد: اعمل الإيصال بعد كده»: { itemId }. A hand-over slip after the fact (WS-…, `afterUse`); nothing moves again.
   app.post('/api/admin/warehouse/noslip/confirm', guard, express.json({ limit: '1kb' }), (req, res) => {
     const at = new Date().toISOString();
@@ -2154,7 +2156,7 @@ function mount(app, deps) {
     const db = store.db;
     return whControl.waitingCounts(db).length + whControl.waitingWaste(db).length + whHouse.waitingGaps(db).length;
   };
-  return { approvalChecks, view, waitingMap, waitingDecisions, handOverForSend, noSlipOf };
+  return { approvalChecks, view, waitingMap, waitingDecisions, handOverForSend, noSlipOf, noSlipAll };
 }
 
 module.exports = { mount, WORDS, QTY_KEYS, MONEY_KEYS, strip };
