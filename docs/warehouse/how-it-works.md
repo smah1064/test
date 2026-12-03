@@ -37,6 +37,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `src/warehouse.js` | Pure rules: kinds and modes, a product's sizes × colours (`gridOf`), an item's lines (`linesOf`), places (`placesOf`, `byPlace`, `WAY`/`isWay`), the item as the screens show it (`itemRow`: shelf, reserved, available, at workshops, on the way), saving an item (`cleanItem`, `modesOf`, `relinkBlocked`), notes and their numbers (`addNote`, `nextNo`), the first count (`cleanOpening`, `applyOpening`). |
 | `src/wh-receive.js` | Stage 2, receiving: where a bill's pieces wait (`billPlace`), the receipt price, a receipt note (`cleanReceipt`, `applyReceipt`), matching a bill to a note (`matchNote`), a bill cancelled (`unmatchBill`), what the screens show (`receiptView`, `billView`, `toReceive`, `waitingNotes`), a supplier return's place (`returnPlace`), and the books' rule for 2120. W-76: a bill's difference for the books' «مستني منك» (`billGaps`) and «المورد هيبعت الباقي» (`cleanWait`, `applyWait`). |
 | `src/wh-issue.js` | Stage 2, stock out: what paid items reserve (`reservations`), «مستني الخامة» (`waitingItems`), issuing (`issueItem`), «اتصرف بدون إذن» (`usedWithoutNote`, `confirmUsed`), bulk issue (`cleanBulk`, `applyBulk`, `BULK_ACCOUNT`), the «to buy» list (`toBuy`, `usualSupplier`). |
+| `src/wh-noslip.js` | Done with no slip (W-96): the jobs that went to a printer or workshop and took blanks with no slip (`list`), the shelf right after (`shelfAfter`), «أكّد» (`confirm`), «مش من رفنا» (`notOurs`). Tests: `test/wh-noslip*.test.js`, `test/wh-ui-noslip.test.js`, `test/e2e/wh-noslip.e2e.js`. |
 | `src/wh-house.js` | Stage 3, our blanks at printers & workshops: hand-overs (`cleanHandover`, `applyHandover`, `cancelHandover`), what came back (`cleanBack`, `applyBack`, `linesLeft`), Management's decision on a gap (`cleanDecision`, `applyDecision`), what counts as given to an item already (`heldFor`, `planLeft`), the lists (`openHandovers`, `waitingGaps`, `handoverView`), a gap's value (`costAt`). |
 | `src/wh-control.js` | Stage 4, control: counts (`countableLines`, `spotPick`, `monthCount`, `startCount`, `saveCount`, `decideCount`, `countView`, `waitingCounts`, `weekOf`), waste (`cleanWaste`, `applyWaste`, `decideWaste`, `waitingWaste`), customer returns (`returnable`, `cleanReturn`, `applyReturn`, and the books' rule for a return to stock), ready-made pieces (`readyFor`, `useReady`). |
 | `src/wh-labels.js` | Stage 5, QR labels: what a label's QR holds (`qrText`, `readQr`), labels for stock items or a receipt note (`labelsFor`), a scan, a code or a name looked up (`lookup`, with `fold` for Arabic). |
@@ -64,6 +65,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `public/js/admin-warehouse-in.js` | «استلام»: the receipt note, the bill match, notes waiting for a bill, the bills still to receive, the latest notes; «مرتجع من عميل» (picture wh-3). |
 | `public/js/admin-warehouse-buy.js` | «قائمة الشراء» (picture wh-7). |
 | `public/js/admin-warehouse-out.js` | «صرف»: the cards, the issue note (several orders), «اتصرف بدون إذن», bulk issue; and the production card's line (`window.AdminWarehouseOut`; picture wh-4). |
+| `public/js/admin-warehouse-noslip.js` | Done with no slip (picture ni-w2, W-96): the home's to-do row and card with «أكّد» and «مش من رفنا», a stock item's moves «من غير إيصال» (`window.AdminWarehouseNoSlip`); words `js/i18n-admin-warehouse-noslip.js`, styles `css/admin-warehouse-noslip.css`. |
 | `public/js/admin-warehouse-ws.js` | «الورش»: ours at each printer & workshop, the hand-over slip, what came back (picture wh-5); `AdminWarehouseWs.handover()` for the job's send form. |
 | `public/js/admin-warehouse-count.js` | «جرد»: the counts (blind), the first count, waste (picture wh-6). |
 | `public/js/admin-warehouse-decide.js` | Management's cards (count difference, workshop gap, waste) in «الموافقات» and «جرد». |
@@ -259,7 +261,23 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   with a note in their name; the item then takes nothing more when it is done. Set back by mistake: it stays issued;
   remade (with a reason): the first pieces are waste and the item takes again when done.
 - **«اتصرف بدون إذن»**: an item that took its materials when it was done with nothing issued, for an item the
-  warehouse runs, since it started running it. The storekeeper confirms it (an OUT note after the fact).
+  warehouse runs, since it started running it. The storekeeper confirms it (an OUT note after the fact). Since W-96
+  only for an item that never went to a printer or workshop (a plain blank sold unprinted).
+- **«اتسلّم للمطبعة/الورشة من غير إيصال»** (done with no slip; `src/wh-noslip.js`; picture ni-w2, proposal 7, W-96): a
+  job that went to a printer or workshop (`houseDone`, `houseTrips`, or a job of its work plan) and was marked «سليمة ✓»
+  with no hand-over slip still takes its blanks from the sending place's shelf (nothing stops). It is flagged on the
+  home's «مطلوب النهارده» («N قطع اتسلّموا للمطبعة/الورشة من غير إيصال», «راجعهم»), in a card beside it (each job:
+  where it went and when, who marked it, the shelf it was taken from with «قبل ← بعد» for whoever sees quantities), and
+  on the stock item's moves («من غير إيصال»). Two buttons, for whoever has «يسلّم للورش ويستلم منها» (wh.workshop) and
+  works where the blanks were taken (Management always):
+  - **«أكّد: اعمل الإيصال بعد كده»** (`POST …/noslip/confirm { itemId }`): a hand-over slip WS-… made after the fact
+    (`afterUse`, `done`, to that printer or workshop, the use moves on its lines and their `noteId`), in the person's
+    name. Nothing moves again; it never counts as pieces still at the printer (`liveSlip`). The moves say «بعد التسليم».
+  - **«مش من رفنا»** (`POST …/noslip/not-ours { itemId, place? }`): the printer or workshop used its own blanks (the
+    use moves undone, the pieces back on the shelf, nothing in the books), or, with several places, they went from
+    another of ours (undone here, taken there and its slip after the fact made from there, in one step; the person
+    works there too). Refused while a month the pieces were taken in is closed (409 `whNsClosed`): «أكّد» still works.
+  - The order screen asks `noSlipOf(itemId)` (mount's answer): `{ houseId, houseName: { en, ar }, at }` or null.
 - **Bulk issue** (BLK): printing supplies and packaging handed to the printing room or the packing table are used at
   once, first in first out (owed when there is none): Dr 5100 / Cr 1300; packaging Dr 5150 «التغليف المستخدم» (W-22,
   `BULK_ACCOUNT`).

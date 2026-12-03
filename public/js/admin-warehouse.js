@@ -577,6 +577,10 @@ window.AdminWarehouse = (() => {
     const todo = [];
     // (A part not on the page yet has no button.)
     const go = (view, label, cls = 'btn-dark', extra = '') => (!PARTS[view] ? '' : `<div class="wacts"><button type="button" class="btn btn-sm ${cls}" data-wh-view="${view}" ${extra}>${esc(label)}</button></div>`);
+    // (No printing in house, picture ni-w2: jobs handed to a printer or workshop with no slip, first; js/admin-warehouse-noslip.js.)
+    const NS = window.AdminWarehouseNoSlip && window.AdminWarehouseNoSlip.todoRow ? window.AdminWarehouseNoSlip : null;
+    const nsRow = NS && d.noSlip ? NS.todoRow(kit) : '';
+    if (nsRow) todo.push(nsRow);
     if (h.opening && (h.opening.toCount || []).length && has('wh.count')) todo.push(row(ico('🧮', 'amber'), esc(t(`wh.todo.opening.${formOf(h.opening.toCount.length)}`, { n: num(h.opening.toCount.length) })), esc(t('wh.todo.openingSub')), go('count', t('wh.todo.openingGo'))));
     if (d.toReceive) todo.push(row(ico('📦', 'blue'), esc(t('wh.todo.toReceive', { n: num(d.toReceive) })), esc(t('wh.todo.toReceiveSub')), has('wh.receive') ? go('in', t('wh.todo.toReceiveGo')) : ''));
     // (Phase 2, stage 2: transfers on the way to the place shown, to count when they arrive.)
@@ -613,6 +617,7 @@ window.AdminWarehouse = (() => {
         <div class="wcard"><h2>${esc(t('wh.home.todo'))}<small>${esc(t('wh.home.todoSub', { day: longDay(todayOf()) }))}</small></h2>
           ${todo.length ? `<div class="wrows">${todo.join('')}</div>` : `<div class="rule ok"><span aria-hidden="true">✓</span><span>${esc(t('wh.home.nothing'))}</span></div>`}</div>
         <div class="stack">
+          ${NS ? NS.card(kit) : ''}
           ${seesQty() ? `<div class="wcard"><div class="whead"><h2>${esc(t('wh.home.low'))}</h2>${PARTS.buy ? `<button type="button" class="link small btn-link" data-wh-view="buy">${esc(t('wh.home.fullBuy'))}</button>` : ''}</div>${lowHtml ? `<div class="wrows">${lowHtml}</div>` : empty(t('wh.home.noLow'))}</div>` : ''}
           ${seesQty() ? `<div class="wcard"><div class="whead"><h2>${esc(t('wh.home.atWorkshops'))}</h2><span class="muted small">${esc(t('wh.home.stillOurs'))}</span></div>${atHtml ? `<div class="wrows">${atHtml}</div>` : empty(t('wh.home.noneOut'))}</div>` : ''}
         </div>

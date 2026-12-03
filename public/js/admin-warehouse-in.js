@@ -602,6 +602,8 @@ window.AdminWarehouseIn = (() => {
         for (const x of n.items || []) if (x && x.itemId && sameOrder(x.orderNo, q)) add(x.itemId);
       }
       for (const u of out.usedWithoutNote || []) if (sameOrder(u.orderNo, q)) add(u.itemId);
+      // (Done with no slip, picture ni-w2, W-96: no longer under «اتصرف بدون إذن».)
+      for (const u of out.noSlip || []) if (sameOrder(u.orderNo, q)) add(u.itemId);
     } catch (e) { /* the orders' own list below */ }
     if (k.can('orders.view')) {
       try {

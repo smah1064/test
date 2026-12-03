@@ -1,0 +1,31 @@
+/*
+ * Admin → «المخزن», no printing in house: a job done with no slip (js/admin-warehouse-noslip.js; picture 2, ni-w2,
+ * proposal 7, approved by Management on 3 Dec 2026, #202): the home's to-do row, the card of jobs with its two buttons
+ * and the small choice of «مش من رفنا», a stock item's move «من غير إيصال». Every rule under .whm.
+ */
+.whm .wrow[data-wh-ns-todo]{background:#fdf3f2}
+.whm .ns-card:focus{outline:none}
+.whm .ns-card:focus-visible{box-shadow:0 0 0 3px rgba(23,26,33,.18)}
+.whm .ns-job{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+.whm .ns-job-h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:4px}
+.whm .ns-job-h b{font-size:15px;overflow-wrap:anywhere}
+.whm .ns-job p{margin:0 0 6px;line-height:1.7}
+.whm .ns-took{font-size:13.5px;overflow-wrap:anywhere}
+.whm .ns-job .wacts .btn{min-height:44px}
+.whm .ns-job .tg{white-space:normal;max-width:100%;box-sizing:border-box}
+.whm .ns-keeper{margin:0}
+.whm .rule.ns-r{margin-bottom:8px}
+.whm .ns-no{border-top:1px solid var(--line);margin-top:8px;padding-top:10px}
+.whm .ns-q{margin:0 0 6px}
+.whm .ns-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;min-height:44px;box-sizing:border-box}
+.whm .ns-opt input{margin:4px 0 0;width:18px;height:18px;flex:none}
+.whm .ns-opt b{display:block;font-size:14px}
+.whm .ns-opt small{display:block;color:var(--ink2);font-size:12.5px;line-height:1.6}
+.whm .ns-pick{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 10px}
+.whm .ns-sel{min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 10px;background:#fff;color:var(--ink);font:inherit;font-size:16px;max-width:100%}
+.whm tr.ns-flag td{background:#fffaf0}
+.whm tr.ns-flag td small{display:block;color:var(--ink2);font-size:12px}
+@media (max-width:700px){
+ .whm .ns-job .wacts .btn{flex:1 1 auto}
+ .whm .ns-sel{flex:1 1 100%}
+}

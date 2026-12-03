@@ -249,12 +249,16 @@ function openedAt(db) {
 /**
  * «اتصرف بدون إذن»: items done with nothing issued (their materials taken when they were done), for the stock items the
  * warehouse runs, since it started running them: [{ itemId, orderNo, at, lines: [{ materialId, variantId, qty, moveId }] }].
+ * No printing in house (picture ni-w2, proposal 7, W-96): an item that went to a printer or workshop is flagged «اتسلّم
+ * للمطبعة/الورشة من غير إيصال» instead (src/wh-noslip.js); here stay the ones that never went out (a plain blank, a gift).
  */
 function usedWithoutNote(db) {
   const since = openedAt(db);
+  const sentOut = require('./wh-noslip').sentOutIds(db);
   const out = new Map();
   for (const mv of db.stockMoves || []) {
     if (mv.kind !== 'use' || mv.undone || !mv.itemId || mv.noteId || !since.has(mv.materialId) || String(mv.createdAt) < since.get(mv.materialId)) continue;
+    if (sentOut.has(mv.itemId)) continue;
     // (`by`: who marked it done, when known: «علّمها …» in picture wh-4.)
     // (Phase 2: `placeId` where it was taken, when not `main`.)
     if (!out.has(mv.itemId)) out.set(mv.itemId, { itemId: mv.itemId, orderNo: mv.orderNo || '', at: mv.createdAt, ...(mv.by ? { by: mv.by } : {}), ...(mv.note === 'gift' ? { gift: true } : {}), ...(mv.placeId && mv.placeId !== MAIN ? { placeId: mv.placeId } : {}), lines: [] });

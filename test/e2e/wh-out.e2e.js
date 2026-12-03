@@ -13,7 +13,6 @@ const assert = require('node:assert');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
-const { madeOutside } = require('../made-outside');
 const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 
 const SHOTS = process.env.WH_SHOTS || '';
@@ -60,6 +59,7 @@ test.before(async () => {
   // (The production people: who may take the pieces «استلم», W-67.)
   await addMember('أحمد فوزي', 'ahmed', ['operations']);
   const item = async (b) => (await asOwner('/api/admin/warehouse/items', 'POST', { unit: 'piece', ...b })).item;
+  const glassProduct = (await (await fetch(`${srv.base}/api/products`)).json()).products.find((p) => p.blank);
   const items = {
     tee: await item({ name: 'تيشيرت قطن سادة', kind: 'blank', productId: 'tshirt', lowAt: 5 }),
     mug: await item({ name: 'مج سيراميك أبيض', kind: 'blank', productId: 'mug', lowAt: 3 }),
@@ -67,14 +67,17 @@ test.before(async () => {
     hood: await item({ name: 'هودي سادة', kind: 'blank', productId: 'hoodie', mode: 'house' }),
     carton: await item({ name: 'كرتونة صغيرة 20×20', kind: 'packaging', lowAt: 50 }),
     film: await item({ name: 'فيلم DTF رول 60 سم', unit: 'roll', kind: 'supply', lowAt: 4 }),
+    // (A plain glass sold unprinted: made by nobody, so done with nothing issued it is «اتصرف بدون إذن»; a job back from
+    // a printer with no slip is flagged on its own since W-96, test/e2e/wh-noslip.e2e.js.)
+    glass: await item({ name: 'كوباية زجاج سادة', kind: 'blank', productId: glassProduct.id }),
   };
   for (const [k, v] of Object.entries(items)) M[k] = v.id;
   // The first count: black L 4, black 2XL none, white M 30; 10 blank mugs; 4 ready «best dad» mugs; 35 cartons; 3 rolls.
-  const counted = { tee: { 'black|L': 4, 'white|M': 30 }, mug: { 'white|11oz': 10, 'white|15oz': 0 }, dad: { 'white|11oz': 4 }, carton: { '': 35 }, film: { '': 3 } };
+  const counted = { tee: { 'black|L': 4, 'white|M': 30 }, mug: { 'white|11oz': 10, 'white|15oz': 0 }, dad: { 'white|11oz': 4 }, carton: { '': 35 }, film: { '': 3 }, glass: Object.fromEntries(items.glass.lines.map((l) => [l.id, 5])) };
   const lines = [];
   for (const k of Object.keys(counted)) for (const l of items[k].lines) lines.push({ materialId: M[k], variantId: l.id, counted: counted[k][l.id] || 0, unitCost: 10 });
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines });
-  for (const [p, m] of [['tshirt', 'tee'], ['mug', 'mug'], ['hoodie', 'hood']]) await asOwner(`/api/admin/recipes/${p}`, 'PUT', { recipe: [{ materialId: M[m], qty: 1 }] });
+  for (const [p, m] of [['tshirt', 'tee'], ['mug', 'mug'], ['hoodie', 'hood'], [glassProduct.id, 'glass']]) await asOwner(`/api/admin/recipes/${p}`, 'PUT', { recipe: [{ materialId: M[m], qty: 1 }] });
   // The orders, oldest first.
   I.blackL = await tee('black', 'L', 2, 'ليلى سمير');
   I.whiteM = await tee('white', 'M', 3, 'هبة محمود');
@@ -82,8 +85,11 @@ test.before(async () => {
   I.dad = await mug('سارة أحمد');
   srv.store.mutate((db) => { db.designs[I.dad.designId].readyFrom = 'lib-dad'; }); // (a ready design, added unchanged)
   I.hoodie = await order({ productId: 'hoodie', color: 'black', size: 'L' }, [3150, 3150], 'عمر خالد');
-  I.used = await mug('نادية فؤاد');
-  await madeOutside(asOwner, I.used.id); // (made with nothing issued)
+  const made = await (await post('/api/blanks', { productId: glassProduct.id, qty: 1 })).json();
+  const q = await (await post('/api/cart/quote', { designIds: [made.id] })).json();
+  const glassOrder = await (await post('/api/orders', { customer: { name: 'نادية فؤاد', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [made.id], expectedTotal: q.total })).json();
+  I.used = { id: glassOrder.items[0].id, no: glassOrder.number };
+  await asOwner(`/api/admin/items/${I.used.id}`, 'PATCH', { status: 'printed' }); // (done with nothing issued)
   I.keeper = await mug('يوسف علي');
   I.card = await mug('رنا حسين');
   I.late = await mug('مريم طارق');
@@ -150,7 +156,7 @@ test('the look, as the picture: the cards, one note with three orders, «اتص�
     assert.strictEqual(await card(page, I.hoodie).locator('button').count(), 0, 'nothing to issue: no button');
     assert.strictEqual(await card(page, I.used).count(), 0, 'made already: not a card');
     // «اتصرف بدون إذن» and the bulk issue's next number.
-    assert.match(await text(page, '#wh-root .wh-o-used'), new RegExp(`${I.used.no} · مج سيراميك أبيض`));
+    assert.match(await text(page, '#wh-root .wh-o-used'), new RegExp(`${I.used.no} · كوباية زجاج سادة`));
     assert.match(all, /BLK-0001/);
     assert.match(all, /OUT-0001/);
     if (A) assert.doesNotMatch(all, /[٠-٩] ·|· [٠-٩]/, 'no «·» by an Arabic number');

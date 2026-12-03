@@ -1068,6 +1068,35 @@ approved; the "Test" lines are filled in as each stage is built.
   throws the warehouse's HttpError. The wiring in the send route and the send panel was written by the «Warehouse»
   chat in commits titled "Wiring (main chat to review)", marked `// wh:`.
 
+### W-96. Done with no slip (stage 3 of pictures 1a/1b: proposal 7)
+- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead" on stages 2 and 3 of the plan
+  (picture 2 «خلصت» من غير إيصال, `pictures/ni-w2-noslip-*`, approved with the no-printing-in-house pictures, W-93).
+- **Built:** a job that went to a printer or workshop and was marked «سليمة ✓» with no hand-over slip still takes its
+  blanks from the sending place's shelf (nothing stops, W-21), and is flagged «اتسلّم للمطبعة/الورشة من غير إيصال»
+  instead of «اتصرف بدون إذن»: first on the home's «مطلوب النهارده» with «راجعهم», in a card of its jobs beside it, and
+  «من غير إيصال» on the stock item's moves. «أكّد: اعمل الإيصال بعد كده» makes the hand-over slip after the fact (WS-…,
+  `afterUse`, `done`; nothing moves). «مش من رفنا» offers «المطبعة/الورشة استعملت خامتها» (the moves undone) or, with
+  several places, «راحت من مكان تاني» (undone here, taken there, its slip from there). Both for «يسلّم للورش ويستلم
+  منها» at that place (Management always), each in the activity log in both languages (`src/wh-noslip.js`; the routes
+  after «issue/confirm»; `public/js/admin-warehouse-noslip.js`). «اتصرف بدون إذن» keeps what never went out.
+- **Choices inside the picture:**
+  - "Went to a printer or workshop": the item has a trip (`houseDone`, `house`, `houseTrips`) or a job of its work plan
+    has one; never a plain blank (`kind: 'blank'`). The printer or workshop on the slip is the trip it was done with,
+    else its newest.
+  - The pieces counted («٣ قطع», «× ٢») are the order's own count of the item, shown to everyone; the shelf's «١٤ ← ١٢»
+    only to whoever sees quantities. It is the shelf right after that job took its pieces (later moves, arrivals and
+    transfers put back), so two jobs on one line read 14 → 13 and 13 → 12.
+  - One job = one order item (all its lines together). Whoever presses must work at every place its blanks came from.
+  - «مش من رفنا» changes the books of the month the pieces were taken in, so a closed month refuses it (409, with the
+    month); «أكّد» moves nothing and still works. «راحت من مكان تاني» only lists our open places the person works in.
+  - Without the tick, the card says who confirms it («اللي بيسلّم للمطابع والورش هنا هيأكّدها») instead of the buttons.
+  - The picture's "New" and "Proposal 7" badges are the picture's own notes and are not built. The rule under the card
+    says "as when a piece is done with no note" (the picture's «النهارده» dropped: it isn't about today).
+  - The order screen's line («⚠ اتسلّم للمطبعة/الورشة من غير إيصال · أمين المخزن هيأكّد», picture 2's right half) is the
+    main chat's: `noSlipOf(itemId)` from mount's answer gives `{ houseId, houseName: { en, ar }, at }` or null.
+  - A slip made after the fact shows in «الورش»'s list as a done WS note, and in the item's moves with «بعد التسليم»
+    and its pieces as used (−), not ⇄.
+
 ### W-97. The send panel's slip: stage 2, a slip that waits for the place's «سلّم» (proposals 4 and 15)
 - **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead for both" (stages 2 and 3 of W-95's
   plan; pictures 1a / 1b and proposals 4 and 15 approved in W-93).

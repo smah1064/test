@@ -716,13 +716,16 @@
   function movesCard(kit, page) {
     const { esc, t } = kit;
     const m = page.item;
-    const notes = (page.notes || []).slice(0, 5);
+    // (No printing in house, picture ni-w2: its moves taken with no slip, «من غير إيصال»; js/admin-warehouse-noslip.js.)
+    const NS = window.AdminWarehouseNoSlip && window.AdminWarehouseNoSlip.cardRow ? window.AdminWarehouseNoSlip : null;
+    const notes = (NS ? NS.merge(page.notes, page.noSlip) : page.notes || []).slice(0, 5);
     const rows = notes.map((n) => {
+      if (NS && n.noSlip) return NS.cardRow(kit, n, { lines: noteLines(kit, n, m) || m.name });
       const mv = noteMove(n, m.id);
       const tg = mv.qty != null ? `<span class="tg ${mv.cls}" dir="ltr">${esc(mv.sign)}${esc(kit.num(mv.qty))}</span>` : n.type === 'count' ? '<span class="tg" dir="ltr">±</span>' : kit.noteTag(n.type);
       const what = noteWhat(kit, n);
       const sub = [noteLines(kit, n, m), n.reason, n.note, n.opening ? t('wh.items.realStart') : '', kit.who(n.by), kit.when(n.at) || kit.day(n.date)].filter(Boolean);
-      const state = n.status === 'waiting' ? ` ${kit.tag(t('wh.items.waits'), 'amber')}` : n.status === 'cancelled' || n.cancelled ? ` ${kit.tag(t('wh.items.cancelled'))}` : '';
+      const state = `${n.status === 'waiting' ? ` ${kit.tag(t('wh.items.waits'), 'amber')}` : n.status === 'cancelled' || n.cancelled ? ` ${kit.tag(t('wh.items.cancelled'))}` : ''}${NS && NS.isAfter(n) ? ` ${NS.afterTag(kit)}` : ''}`;
       return kit.row(tg, `${kit.noteNo(n.no)}${what ? `${esc(sep(kit))}<bdi>${esc(what)}</bdi>` : ''}${state}`, esc(sub.join(sep(kit))));
     });
     return `<div class="wcard wh-it-moves" data-wh-moves>
@@ -987,12 +990,15 @@
   function movesTable(kit, page) {
     const { esc, t } = kit;
     const m = page.item;
-    const notes = (page.notes || []).slice(0, 5);
+    // (No printing in house, picture ni-w2: its moves taken with no slip, «من غير إيصال»; js/admin-warehouse-noslip.js.)
+    const NS = window.AdminWarehouseNoSlip && window.AdminWarehouseNoSlip.tableRow ? window.AdminWarehouseNoSlip : null;
+    const notes = (NS ? NS.merge(page.notes, page.noSlip) : page.notes || []).slice(0, 5);
     const qty = kit.seesQty();
     let moved = false;
     const rows = notes.map((n) => {
+      if (NS && n.noSlip) return NS.tableRow(kit, n, { lines: noteLines(kit, n, m) || m.name, place: plTag(kit, n.placeId || 'main'), qty });
       const mine = (n.lines || []).filter((l) => l.materialId === m.id);
-      const state = n.status === 'waiting' ? ` ${kit.tag(t('wh.items.waits'), 'amber')}` : n.status === 'cancelled' || n.cancelled ? ` ${kit.tag(t('wh.items.cancelled'))}` : '';
+      const state = `${n.status === 'waiting' ? ` ${kit.tag(t('wh.items.waits'), 'amber')}` : n.status === 'cancelled' || n.cancelled ? ` ${kit.tag(t('wh.items.cancelled'))}` : ''}${NS && NS.isAfter(n) ? ` ${NS.afterTag(kit)}` : ''}`;
       const lines = noteLines(kit, n, m);
       const what = n.type === 'transfer' ? '' : noteWhat(kit, n);
       const trState = n.type === 'transfer' ? (n.status === 'sent' ? t('wh.items.pl.trOnWay') : n.status === 'received' ? t('wh.items.pl.trArrived') : '') : '';
@@ -1004,7 +1010,8 @@
           : n.type === 'back' ? way(kit, houseTag(kit, n.partyId), plTag(kit, here, 'to')) : plTag(kit, here);
       let q = '';
       if (qty) {
-        const isMove = ['transfer', 'handover', 'back'].includes(n.type);
+        // (A slip made after the fact, picture ni-w2: its pieces were used, not held at the printer or workshop.)
+        const isMove = ['transfer', 'handover', 'back'].includes(n.type) && !n.afterUse;
         const has = mine.some((l) => QTY_FIELDS.some((k) => typeof l[k] === 'number'));
         const sum = r3(mine.reduce((x, l) => x + QTY_FIELDS.reduce((y, k) => y + (Number(l[k]) || 0), 0), 0));
         if (isMove && has) { moved = true; q = `<bdi class="l">⇄ ${esc(kit.num(sum))}</bdi>`; } else {

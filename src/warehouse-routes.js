@@ -417,6 +417,8 @@ function mount(app, deps) {
       todo: {
         toReceive: whIn.toReceive(db).length, waitingBill: whIn.waitingNotes(db).length,
         toIssue: here.items.length, usedWithoutNote: whOut.usedWithoutNote(db).filter((x) => scope.at.includes(x.placeId || wh.MAIN)).length,
+        // (No printing in house, picture ni-w2: jobs done with no slip at the places shown, and their pieces.)
+        ...noSlipTodo(db, scope.at),
         waitingStock: [...whOut.waitingItems(db, held).keys()].filter((id) => here.items.some((x) => x.item.id === id)).length, toBuy: buy.lines.length,
         // (Stage 4: lines under their place's minimum at the places shown, how many can come by transfer, and how many
         // lines this person's places send, W-90 point 10.)
@@ -434,6 +436,8 @@ function mount(app, deps) {
         trToReceive: trans.onTheWay(db).filter((n) => scope.at.includes(n.to)).length, trGaps: trans.waitingGaps(db).length,
       },
       me: mine(req),
+      // (No printing in house, picture ni-w2: the card «اتسلّم للمطبعة/الورشة من غير إيصال», each job.)
+      noSlip: noSlipRows(db, scope.at),
       // (Phase 2: our places, the one shown, and the ones this person works in; null = every place.)
       where: whereFor(req, scope),
       kinds: wh.KINDS, modes: wh.MODES, units: stock.UNITS,
@@ -468,6 +472,7 @@ function mount(app, deps) {
       notes: (db.stockNotes || []).filter((n) => (n.lines || []).some(mine2)).slice(-100).reverse().map((n) => (n.type === 'count' ? countRow(n, req) : noteRow(n))),
       // (No printing in house, stage 3, proposal 13, picture ni-w6b: every piece of ours at a printer or workshop.)
       atHouse: atHouseRows(db, m.id),
+      noSlip: noSlipMoves(db, m.id), // (picture ni-w2: its moves taken with no slip, «من غير إيصال»)
     }));
   });
 
@@ -949,6 +954,7 @@ function mount(app, deps) {
       // `elsewhere` when another of our places has it.)
       toIssue: held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length).map((x) => ({ itemId: x.item.id, orderNo: x.order.number, orderedAt: x.order.createdAt, status: x.item.status, productName: itemName(x.order, x.item), lines: x.lines.map((l) => ({ materialId: l.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty })), ...(several ? { placeId: x.place } : {}), ...(waiting.has(x.item.id) ? { waiting: waiting.get(x.item.id) } : {}) })),
       usedWithoutNote: whOut.usedWithoutNote(db).filter(inScope(scope.at)),
+      noSlip: noSlipRows(db, scope.at), // (picture ni-w2: done with no slip, its own flag)
       // (The workshop brings their blank: nothing to issue for those lines, said on the card; W-67.)
       house: whOut.houseBrings(db, openItems()).map((x) => { const f = store.findItem(x.itemId); return { ...x, productName: f ? itemName(f.order, f.item) : { en: '', ar: '' } }; }),
       // (Who may take the pieces «استلم»: the production people; W-67.)
@@ -1020,6 +1026,100 @@ function mount(app, deps) {
     if (!n) throw new HttpError(404, 'whNotUsed');
     res.locals.summary = L(`Confirmed ${n.no}: order ${n.orderNo} took its materials without a note`, `أكّد ${n.no}: طلب ${n.orderNo} اتصرفت خاماته من غير إذن`);
     res.json(view(req, { note: noteRow(n) }));
+  });
+  // ---------- No printing in house, picture ni-w2 (proposal 7, W-96): a job done with no slip (src/wh-noslip.js) ----------
+  // (The home and «صرف» send `noSlip` beside «اتصرف بدون إذن»; a stock item's page sends its moves with the flag; the
+  // order screen asks `noSlipOf` (mount's answer). Who: «يسلّم للورش ويستلم منها» (wh.workshop, src/roles.js) and
+  // works in the place the blanks were taken from; Management always.)
+  const whNoSlip = require('./wh-noslip');
+  Object.assign(i18n.MESSAGES, whNoSlip.WORDS);
+  /** The printer's or workshop's name now ({ en, ar }), else the name the trip kept (a printer or workshop removed since). */
+  function houseNameOf(house) {
+    const n = partyName(house.partyId);
+    return n.en === house.partyId && house.houseName ? L(house.houseName, house.houseName) : n;
+  }
+  /**
+   * The flags at some of our places, as the screens show them: each with its printer's or workshop's name, and each
+   * line's `shelf` right after it was taken (src/wh-noslip.js shelfAfter; a number: left out without wh.qty).
+   */
+  function noSlipRows(db, at) {
+    return whNoSlip.list(db).filter((r) => whNoSlip.placesOf(r).some((p) => at.includes(p))).map((r) => ({
+      ...r, ...(r.house ? { house: { ...r.house, partyName: houseNameOf(r.house) } } : {}),
+      lines: r.lines.map((l) => ({ ...l, shelf: whNoSlip.shelfAfter(db, l.moveId) })),
+    }));
+  }
+  /** The home's to-dos: how many jobs are flagged at the places shown, and their pieces (the orders' own count). */
+  function noSlipTodo(db, at) {
+    const rows = whNoSlip.list(db).filter((r) => whNoSlip.placesOf(r).some((p) => at.includes(p)));
+    return { noSlip: rows.length, noSlipPieces: whNoSlip.piecesOf(rows) };
+  }
+  /** A stock item's moves with the flag (no note yet): one row per job, the item's own lines (its page's moves table). */
+  function noSlipMoves(db, materialId) {
+    return whNoSlip.list(db).filter((r) => r.lines.some((l) => l.materialId === materialId)).map((r) => ({
+      noSlip: true, id: `ns-${r.itemId}`, no: '', type: 'noslip', at: r.at, date: day(r.at), by: r.by || null, status: 'done', itemId: r.itemId, orderNo: r.orderNo,
+      ...(r.placeId ? { placeId: r.placeId } : {}), ...(r.house ? { partyId: r.house.partyId, houseName: houseNameOf(r.house) } : {}),
+      lines: r.lines.filter((l) => l.materialId === materialId).map(({ moveId, ...l }) => l),
+    }));
+  }
+  /** An item's flag (src/wh-noslip.js list), or a 404; the person works where its blanks were taken (Management: everywhere). */
+  const noSlipFor = (req, db, itemId) => {
+    const row = whNoSlip.rowOf(db, String(itemId || ''));
+    if (!row) throw new HttpError(404, 'whNsGone');
+    for (const p of whNoSlip.placesOf(row)) worksHere(req, db, p);
+    return row;
+  };
+  const houseSaid = (row) => (row.house ? houseNameOf(row.house) : L('', ''));
+  /**
+   * For the order screen (the main chat's wiring): an item flagged «اتسلّم للمطبعة/الورشة من غير إيصال»: { houseId,
+   * houseName ({ en, ar }: the printer's or workshop's name now), at (when it was marked done) }, or null.
+   */
+  const noSlipOf = (itemId) => {
+    const f = whNoSlip.flagOf(store.db, String(itemId || ''));
+    return f ? { ...f, ...(f.houseId ? { houseName: houseNameOf({ partyId: `h-${f.houseId}`, houseName: f.houseName }) } : {}) } : null;
+  };
+  // «أكّد: اعمل الإيصال بعد كده»: { itemId }. A hand-over slip after the fact (WS-…, `afterUse`); nothing moves again.
+  app.post('/api/admin/warehouse/noslip/confirm', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const row = noSlipFor(req, db, (req.body || {}).itemId);
+      return { row, note: whNoSlip.confirm(db, row.itemId, { date, at, by: whoName(req), newId: () => crypto.randomUUID() }) };
+    });
+    const who = houseSaid(n.row);
+    res.locals.summary = L(`Slip after the fact ${n.note.no}${atSaid(n.note, 'en')} to ${who.en} for order ${n.note.orderNo} (done with no slip): ${linesSaid(n.note.lines, 'en')}`,
+      `إيصال بعد التسليم ${n.note.no}${atSaid(n.note, 'ar')} لـ${who.ar} لطلب ${n.note.orderNo} (خلصت من غير إيصال): ${linesSaid(n.note.lines, 'ar')}`);
+    res.json(view(req, { note: { ...noteRow(n.note), partyName: partyName(n.note.partyId) } }));
+  });
+  // «مش من رفنا»: { itemId, place? }. No place: the printer or workshop used its own blanks (the pieces back on the shelf).
+  // A place (another of ours, with several): the pieces went from there (back here, taken there, its slip after the fact).
+  app.post('/api/admin/warehouse/noslip/not-ours', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const b = req.body || {};
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const out = store.mutate((db) => {
+      const row = noSlipFor(req, db, b.itemId);
+      // (Undone, the pieces change the books of the month they were taken in: it must be open.)
+      for (const d of whNoSlip.datesOf(db, row)) if (!monthOpen(d)) throw new HttpError(409, 'whNsClosed', { month: String(d).slice(0, 7) });
+      let placeId = null;
+      if (b.place != null && b.place !== '') {
+        placeId = String(b.place);
+        worksHere(req, db, placeId);
+        if (whNoSlip.placesOf(row).includes(placeId)) throw new HttpError(400, 'whNsSamePlace');
+      }
+      return whNoSlip.notOurs(db, row.itemId, { placeId, date, at, by: whoName(req), newId: () => crypto.randomUUID() });
+    });
+    const { row, note } = out;
+    const who = houseSaid(row);
+    const back = row.lines.map((l) => ({ ...l, placeId: l.placeId || wh.MAIN }));
+    const from = (l) => places.nameOf(store.db, row.placeId || wh.MAIN, l);
+    res.locals.summary = note
+      ? L(`Not from our shelf, order ${row.orderNo}: the pieces went from ${places.nameOf(store.db, note.placeId || wh.MAIN, 'en')}, back on ${from('en')}’s shelf; slip after the fact ${note.no} to ${who.en}: ${linesSaid(back, 'en')}`,
+        `مش من رفنا، طلب ${row.orderNo}: القطع راحت من ${places.nameOf(store.db, note.placeId || wh.MAIN, 'ar')} ورجعت رف ${from('ar')}؛ إيصال بعد التسليم ${note.no} لـ${who.ar}: ${linesSaid(back, 'ar')}`)
+      : L(`Not from our shelf, order ${row.orderNo}: ${who.en} used its own blanks; back on the shelf${atSaid(row, 'en')}: ${linesSaid(back, 'en')}`,
+        `مش من رفنا، طلب ${row.orderNo}: ${who.ar} استعملت خامتها، والقطع رجعت الرف${atSaid(row, 'ar')}: ${linesSaid(back, 'ar')}`);
+    res.json(view(req, { itemId: row.itemId, orderNo: row.orderNo, back: back.map(({ moveId, ...l }) => l), ...(note ? { note: { ...noteRow(note), partyName: partyName(note.partyId) } } : {}) }));
   });
   // Bulk issue «صرف للتشغيل»: { to: 'printing'|'packing', lines: [{ materialId, variantId, qty }], note? }.
   const toWord = { printing: L('the printing room', 'الطباعة'), packing: L('the packing table', 'التغليف') };
@@ -2054,7 +2154,7 @@ function mount(app, deps) {
     const db = store.db;
     return whControl.waitingCounts(db).length + whControl.waitingWaste(db).length + whHouse.waitingGaps(db).length;
   };
-  return { approvalChecks, view, waitingMap, waitingDecisions, handOverForSend };
+  return { approvalChecks, view, waitingMap, waitingDecisions, handOverForSend, noSlipOf };
 }
 
 module.exports = { mount, WORDS, QTY_KEYS, MONEY_KEYS, strip };

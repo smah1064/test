@@ -209,12 +209,17 @@ test('orders: reserved and issued at the production place of the day they were p
   // The second, done with nothing issued, takes its mug from Nasr City.
   assert.strictEqual((await madeOutside(call, itemOf(second))).status, 200); // (made at a printer, back and checked: #240)
   assert.deepStrictEqual([at('main'), at(nasr)], [10, 2]);
-  const used = (await call('/api/admin/warehouse/out', 'GET', undefined, karim)).json.usedWithoutNote;
-  assert.deepStrictEqual(used.map((x) => [x.orderNo, x.placeId]), [[second.number, nasr]]);
-  assert.strictEqual((await call('/api/admin/warehouse/issue/confirm', 'POST', { itemId: itemOf(second) }, mahmoud)).status, 403);
-  r = await call('/api/admin/warehouse/issue/confirm', 'POST', { itemId: itemOf(second) }, karim);
+  // (It went to a printer with no hand-over slip: «اتسلّم للمطبعة/الورشة من غير إيصال», picture ni-w2, W-96; confirmed
+  // by someone who works where it was taken.)
+  const out = (await call('/api/admin/warehouse/out', 'GET', undefined, karim)).json;
+  assert.deepStrictEqual(out.usedWithoutNote, []);
+  assert.deepStrictEqual(out.noSlip.map((x) => [x.orderNo, x.placeId]), [[second.number, nasr]]);
+  assert.deepStrictEqual((await call('/api/admin/warehouse/out', 'GET', undefined, mahmoud)).json.noSlip, [], 'Main\'s storekeeper: not his place');
+  assert.strictEqual((await call('/api/admin/warehouse/noslip/confirm', 'POST', { itemId: itemOf(second) }, mahmoud)).status, 403);
+  r = await call('/api/admin/warehouse/noslip/confirm', 'POST', { itemId: itemOf(second) }, karim);
   assert.strictEqual(r.status, 200, r.text);
   assert.strictEqual(note(r.json.note.id).placeId, nasr);
+  assert.deepStrictEqual([at('main'), at(nasr)], [10, 2], 'nothing moved again');
   balanced();
 });
 
