@@ -480,7 +480,10 @@ window.AdminWarehouse = (() => {
    */
   function leadHtml() {
     const view = S.view || 'home';
-    const lead = t(`wh.lead.${view}`);
+    // (Phase 2: a part may say it differently with several places, `wh.lead.<part>.several`, e.g. «قائمة الشراء» for
+    // all places together; else its one lead.)
+    const pl = where() && where().several ? t(`wh.lead.${view}.several`) : '';
+    const lead = pl && !pl.startsWith('wh.lead.') ? pl : t(`wh.lead.${view}`);
     if (!lead || lead.startsWith('wh.lead.')) return '';
     return `<div class="wh-leadbox${S.leadOpen ? ' open' : ''}"><p class="wh-tabname"><b>${esc(t(`wh.tab.${view}`))}</b><button type="button" class="wh-info" data-wh-info aria-controls="wh-lead" aria-expanded="${Boolean(S.leadOpen)}" aria-label="${esc(t('wh.info'))}">ⓘ</button></p><p class="lead" id="wh-lead">${esc(lead)}</p></div>`;
   }
