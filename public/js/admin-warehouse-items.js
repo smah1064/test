@@ -823,7 +823,8 @@
       if (!st.itemId) return { list: true };
       const id = st.itemId;
       try {
-        return { id, page: await kit.api(`/api/admin/warehouse/items/${encodeURIComponent(id)}`) };
+        const q = kit.placeQuery();
+        return { id, page: await kit.api(`/api/admin/warehouse/items/${encodeURIComponent(id)}${q ? `?${q}` : ''}`) };
       } catch (e) {
         if (e && e.status === 404) return { id, gone: true };
         throw e;

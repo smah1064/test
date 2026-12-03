@@ -7,6 +7,9 @@
  *    «ملصقات QR» · «التقارير», each with the number waiting in it. Parts the person may not open are left out.
  *  - «الرئيسية» (here): the numbers, today's to-dos, what is running low, ours at printers & workshops, the latest
  *    notes. Every other part is in its own file (js/admin-warehouse-*.js) and registers here (`register`).
+ *  - Phase 2 (several places of ours, W-82 … W-90; pictures pl-1 … pl-7): the place switcher on top («كل الأماكن» and
+ *    each place; «مكانك: …» for someone in one place of several; nothing with one place), and «⚙️ الأماكن» next to it for
+ *    Management, which opens the «الأماكن» page (js/admin-warehouse-places.js; not a part of the row).
  *  - The kit (`kit`): what a part may use of this file: the server (`api`), words, numbers, tags, the shared scan
  *    sheet (a label's QR with the phone's camera, or a name or code typed), printing, the home's data.
  *
@@ -28,6 +31,8 @@ window.AdminWarehouse = (() => {
     { id: 'buy', perm: 'wh' },
     { id: 'qr', perm: 'wh.labels' },
     { id: 'rep', perm: 'wh' },
+    // (Phase 2: «الأماكن», Management's; opened from «⚙️ الأماكن» next to the place switcher, not from the row.)
+    { id: 'places', perm: 'owner', strip: false },
   ];
   /** The parts this person sees: those whose file is on the page (home always), and the permission. */
   const viewsFor = (can, built) => VIEWS.filter((v) => (v.id === 'home' || built.includes(v.id)) && can(v.perm));
@@ -68,7 +73,7 @@ window.AdminWarehouse = (() => {
 
   // ==================== The page ====================
   let H = null;
-  const S = { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, latest: null };
+  const S = { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, latest: null, place: null };
   const PARTS = {};
   const STATE = {};
   const $ = (id) => document.getElementById(id);
@@ -78,6 +83,8 @@ window.AdminWarehouse = (() => {
   const ar = () => P().lang === 'ar';
   const tr = (v) => (v && typeof v === 'object' ? v[P().lang] || v.en || v.ar || '' : v == null ? '' : String(v));
   const can = (perm) => Boolean(H && H.can(perm));
+  /** A part's permission: 'owner' is Management's alone (the «الأماكن» page). */
+  const allowed = (perm) => (perm === 'owner' ? owner() : can(perm));
   const owner = () => Boolean(H && H.access() && H.access().owner);
   const phone = () => window.matchMedia('(max-width: 700px)').matches;
   /** A number in the page's digits (Arabic-Indic in Arabic), up to 3 decimals; a minus as «−». */
@@ -354,9 +361,24 @@ window.AdminWarehouse = (() => {
   }
 
   // ---------- Loading ----------
+  /** `?place=` for the place shown (phase 2): '' until the person picks one (the server's default is then shown). */
+  const placeQuery = () => (S.place ? `place=${encodeURIComponent(S.place)}` : '');
   async function loadHome() {
-    S.home = await H.api('/api/admin/warehouse');
+    const q = placeQuery();
+    try {
+      S.home = await H.api(`/api/admin/warehouse${q ? `?${q}` : ''}`);
+    } catch (e) {
+      // (A place archived meanwhile, or no longer this person's: back to the server's default.)
+      if (!q || !e || (e.status !== 403 && e.status !== 404)) throw e;
+      S.place = null;
+      remember('pod-wh-place', null);
+      S.home = await H.api('/api/admin/warehouse');
+    }
     S.homeAt = Date.now();
+  }
+  /** sessionStorage, quietly (a private window has none). */
+  function remember(key, v) {
+    try { if (v == null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, v); } catch (e) { /* private mode */ }
   }
   async function load({ auto = false } = {}) {
     // (The home's data (the items, the places, the to-dos) is what every part names its lines by: kept fresh.)
@@ -371,7 +393,7 @@ window.AdminWarehouse = (() => {
   async function show({ auto = false } = {}) {
     const root = $('wh-root');
     if (!root) return;
-    const views = viewsFor(can, Object.keys(PARTS));
+    const views = viewsFor(allowed, Object.keys(PARTS));
     if (!S.view || !views.some((v) => v.id === S.view)) S.view = 'home';
     if (auto) {
       const a = document.activeElement;
@@ -389,7 +411,7 @@ window.AdminWarehouse = (() => {
     if (opts && typeof opts === 'object') Object.assign(state(view), opts);
     if (S.view !== view) { S.view = view; S.part = null; S.partView = null; }
     render();
-    try { sessionStorage.setItem('pod-wh-view', view); } catch (e) { /* private mode */ }
+    remember('pod-wh-view', view);
     window.scrollTo({ top: 0 });
     return refresh();
   }
@@ -443,7 +465,7 @@ window.AdminWarehouse = (() => {
     if (cut) stripShow(strip, cut, true);
   }
   function partsRow() {
-    const views = viewsFor(can, Object.keys(PARTS));
+    const views = viewsFor(allowed, Object.keys(PARTS)).filter((v) => v.strip !== false);
     const b = badges(S.home && S.home.todo);
     return `<div class="wh-strip-wrap"><div class="parts" data-wh-strip role="tablist" aria-label="${esc(t('wh.title'))}">${views.map((v) => `<button type="button" role="tab" class="part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-wh-view="${v.id}">${esc(t(`wh.tab.${v.id}`))}${b[v.id] ? ` <span class="n">${num(b[v.id])}</span>` : ''}</button>`).join('')}</div>${stripArrow('left')}${stripArrow('right')}</div>`;
   }
@@ -457,6 +479,38 @@ window.AdminWarehouse = (() => {
     if (!lead || lead.startsWith('wh.lead.')) return '';
     return `<div class="wh-leadbox${S.leadOpen ? ' open' : ''}"><p class="wh-tabname"><b>${esc(t(`wh.tab.${view}`))}</b><button type="button" class="wh-info" data-wh-info aria-controls="wh-lead" aria-expanded="${Boolean(S.leadOpen)}" aria-label="${esc(t('wh.info'))}">ⓘ</button></p><p class="lead" id="wh-lead">${esc(lead)}</p></div>`;
   }
+  // ---------- Phase 2: the place switcher (picture pl-1; W-82 … W-90) ----------
+  const where = () => (S.home && S.home.where) || null;
+  /** One of our places by id (or null), from the home's `where`. */
+  const ourPlace = (id) => ((where() && where().list) || []).find((p) => p.id === id) || null;
+  /** The place switcher: «كل الأماكن» (whoever sees every place) and each place this person works in; «مكانك: …» for one
+   * place of several; with one place nothing (as before), except Management's «⚙️ الأماكن» to add the next one. */
+  function placeBar() {
+    const w = where();
+    if (!w) return '';
+    const onPlaces = S.view === 'places';
+    const manage = owner() && PARTS.places ? `<button type="button" class="pl-manage${onPlaces ? ' on' : ''}" data-wh-view="places" aria-pressed="${onPlaces}">⚙️ ${esc(t('wh.tab.places'))}</button>` : '';
+    if (!w.several) return manage ? `<div class="pl-bar solo">${manage}</div>` : '';
+    const mine = Array.isArray(w.mine) ? w.list.filter((p) => w.mine.includes(p.id)) : w.list;
+    if (mine.length < 2 && !manage) return mine.length ? `<p class="pl-one">📍 ${esc(t('wh.pl.yours'))}: <b>${esc(tr(mine[0].name))}</b></p>` : '';
+    const opts = [...(w.mine === null ? [{ id: 'all', label: t('wh.pl.all') }] : []), ...mine.map((p) => ({ id: p.id, label: tr(p.name), star: p.production }))];
+    const chips = opts.map((o) => {
+      const on = !onPlaces && o.id === w.place;
+      return `<button type="button" class="pl-chip${on ? ' on' : ''}" data-wh-place="${esc(o.id)}" aria-pressed="${on}"${o.star ? ` title="${esc(t('wh.pl.production'))}"` : ''}><bdi>${esc(o.label)}</bdi>${o.star ? ' <span class="pl-star" aria-hidden="true">⭐</span>' : ''}</button>`;
+    }).join('');
+    return `<div class="pl-bar"><span class="pl-lbl" id="wh-pl-lbl">📍 ${esc(t('wh.pl.label'))}</span><div class="pl-chips" role="group" aria-labelledby="wh-pl-lbl">${chips}</div>${manage}</div>`;
+  }
+  /** A place picked in the switcher: every part shows it from now on (kept while the tab is open). */
+  function pickPlace(id) {
+    S.place = id;
+    remember('pod-wh-place', id);
+    S.homeAt = 0;
+    S.part = null;
+    S.partView = null;
+    if (S.view === 'places') { S.view = 'home'; remember('pod-wh-view', 'home'); }
+    render();
+    return refresh();
+  }
   function render() {
     const root = $('wh-root');
     if (!root) return;
@@ -465,7 +519,7 @@ window.AdminWarehouse = (() => {
     if (!S.home) body = `<p class="muted">${esc(t('wh.loading'))}</p>`;
     else if (S.view === 'home') body = homeHtml();
     else if (PARTS[S.view]) body = S.partView === S.view || !PARTS[S.view].load ? PARTS[S.view].html(kit, S.part) : `<p class="muted">${esc(t('wh.loading'))}</p>`;
-    root.innerHTML = `<div class="whm">${leadHtml()}${partsRow()}<div class="wh-body" data-wh-part="${esc(S.view || 'home')}">${body}</div></div>`;
+    root.innerHTML = `<div class="whm">${leadHtml()}${placeBar()}${partsRow()}<div class="wh-body" data-wh-part="${esc(S.view || 'home')}">${body}</div></div>`;
     stripFit(root);
     if (S.home && PARTS[S.view] && PARTS[S.view].after && S.partView === S.view) PARTS[S.view].after(root, kit, S.part);
   }
@@ -556,6 +610,9 @@ window.AdminWarehouse = (() => {
     noteNo, code, tag, mgTag, kindTag, modeTag, noteTag, unit, ico, btn, row, numBox, table, rule, empty, KIND_ICO,
     items, itemOf, lineOf, linePart, lineName, linesSaid, dots, placeName, partyName, me, qtyOf, round3, todayOf, isDay, readQr,
     home: () => S.home, state, open, refresh, render, reloadHome: loadHome, scan, print, whatsapp,
+    // (Phase 2: our places. `where()`: { list, production, several, place, at, mine } from the server; `placeQuery()`:
+    // 'place=…' for a part's own requests ('' until one is picked); `ourPlace(id)`: a place of ours by id.)
+    where, ourPlace, placeQuery, pickPlace,
     /** «سطر واحد» / «سطرين» / «٧ سطور» / «١٢ سطر» (Arabic counts its words by the number; English: lines). */
     lines: (n) => linesN(n),
     /**
@@ -585,11 +642,14 @@ window.AdminWarehouse = (() => {
     const tab = $('tab-warehouse');
     if (!tab) return;
     try { const v = sessionStorage.getItem('pod-wh-view'); if (v && VIEWS.some((x) => x.id === v)) S.view = v; } catch (e) { /* private mode */ }
+    try { S.place = sessionStorage.getItem('pod-wh-place') || null; } catch (e) { /* private mode */ }
     tab.addEventListener('click', async (e) => {
       const root = e.target.closest('#wh-root');
       if (!root) return;
       const v = e.target.closest('[data-wh-view]');
       if (v) return void open(v.dataset.whView);
+      const pl = e.target.closest('[data-wh-place]');
+      if (pl) return void (pl.dataset.whPlace !== (where() || {}).place || S.view === 'places' ? pickPlace(pl.dataset.whPlace) : null);
       const arr = e.target.closest('[data-wh-arr]');
       if (arr) return void stripStep(arr);
       const info = e.target.closest('[data-wh-info]');
@@ -617,7 +677,8 @@ window.AdminWarehouse = (() => {
     }
   }
   function reset() {
-    Object.assign(S, { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, stripLeft: 0, leadOpen: false });
+    Object.assign(S, { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, stripLeft: 0, leadOpen: false, place: null });
+    remember('pod-wh-place', null);
     for (const k of Object.keys(STATE)) delete STATE[k];
     for (const p of Object.values(PARTS)) if (p.reset) p.reset();
     if ($('wh-root')) $('wh-root').innerHTML = '';

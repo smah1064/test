@@ -32,7 +32,9 @@ const labels = require('../src/wh-labels');
 test('loads without a page: the helpers and the register', () => {
   assert.strictEqual(typeof H.viewsFor, 'function');
   assert.strictEqual(typeof W.register, 'function');
-  assert.deepStrictEqual(plain(H.VIEWS).map((v) => v.id), ['home', 'items', 'in', 'out', 'ws', 'count', 'buy', 'qr', 'rep'], 'the picture\'s order (wh-1)');
+  assert.deepStrictEqual(plain(H.VIEWS).filter((v) => v.strip !== false).map((v) => v.id), ['home', 'items', 'in', 'out', 'ws', 'count', 'buy', 'qr', 'rep'], 'the picture\'s order (wh-1)');
+  // (Phase 2: «الأماكن» is Management's page, opened from «⚙️ الأماكن» beside the place switcher, not a part of the row.)
+  assert.deepStrictEqual(plain(H.VIEWS).find((v) => v.id === 'places'), { id: 'places', perm: 'owner', strip: false });
 });
 
 test('the parts each person sees: home always, a part only once its file is on the page, labels need their tick', () => {

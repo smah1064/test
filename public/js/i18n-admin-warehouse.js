@@ -22,6 +22,13 @@ Object.assign(window.POD_STRINGS, {
   'wh.tab.buy': ['To buy', 'قائمة الشراء'],
   'wh.tab.qr': ['QR labels', 'ملصقات QR'],
   'wh.tab.rep': ['Reports', 'التقارير'],
+  // Phase 2 (several places of ours; pictures pl-1 … pl-7): the place switcher, and «الأماكن» (Management's).
+  'wh.tab.places': ['Places', 'الأماكن'],
+  'wh.lead.places': ['Our storage places: each with its name and address, who works there, what it holds, and what is on the way to or from it. Only Management adds and changes them.', 'أماكننا اللي بنخزّن فيها: كل مكان باسمه وعنوانه، مين بيشتغل فيه، فيه إيه، وإيه اللي في الطريق منه وليه. الإدارة بس اللي بتضيف وتغيّر.'],
+  'wh.pl.label': ['Place', 'المكان'],
+  'wh.pl.all': ['All places', 'كل الأماكن'],
+  'wh.pl.yours': ['Your place', 'مكانك'],
+  'wh.pl.production': ['The production place', 'مكان الإنتاج'],
   'wh.lead.home': ['Everything we keep: blanks, printing supplies, packaging and ready pieces: what came in, what went out and to whom, and what is at printers & workshops. Zero stock never stops printing: a warning, and the item goes on the “to buy” list.', 'كل اللي عندنا من خامات سادة ومستلزمات طباعة وتغليف وقطع جاهزة: إيه اللي دخل، إيه اللي خرج ولمين، وإيه اللي عند المطابع والورش. صفر مخزون عمره ما بيوقّف الطباعة: بيطلع تنبيه والصنف يدخل قائمة الشراء.'],
   'wh.loading': ['Loading…', 'بيحمّل…'],
   'wh.close': ['Close', 'اقفل'],
