@@ -216,3 +216,34 @@ test('back from a printing house, marked done, then undone from the toast: it is
   assert.strictEqual(after.house && after.house.state, 'back', 'back from the house again');
   assert.strictEqual((await admin(`/api/admin/parties/h-${h.id}`)).json.summary.balance, 60, 'one charge');
 });
+
+test('who pays for a remake (no printing in house, #240 N-3): the printer or workshop by default, «علينا إحنا» Management\'s only and charged', async () => {
+  const h = (await admin('/api/admin/houses', 'POST', { name: 'Remake House', whatsapp: '01099993333' })).json;
+  await admin(`/api/admin/houses/${h.id}/prices`, 'PUT', { prices: [{ productId: 'mug', sizeId: null, first: 60 }] });
+  const add = await admin('/api/admin/staff', 'POST', { name: 'Hany', username: 'hany240', roles: ['operations'] });
+  assert.strictEqual(add.status, 201, add.text);
+  await post('/api/admin/setup', { token: new URL(add.json.setupLink).searchParams.get('setup'), password: 'hany-long-password' });
+  const opsToken = (await (await post('/api/admin/login', { username: 'hany240', password: 'hany-long-password' })).json()).token;
+  const asOps = (url, method, body) => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${opsToken}` }, body: JSON.stringify(body) });
+  const order = await mugOrder();
+  const itemId = order.items[0].id;
+  const send = async () => assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] })).status, 200);
+  const balance = async () => (await admin(`/api/admin/parties/h-${h.id}`)).json.summary.balance;
+  const redoOf = async () => (await admin('/api/admin/queue')).json.waiting.find((i) => i.id === itemId).redo;
+  await send();
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-back`, 'POST', {})).status, 200);
+  // Operations can't put it on us; by default it is the printer's: made again free.
+  const ours = await asOps(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'our file', redoPays: 'us' });
+  assert.deepStrictEqual([ours.status, (await ours.json()).code], [403, 'ownerOnly']);
+  assert.strictEqual((await asOps(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'colours off' })).status, 200);
+  assert.strictEqual((await redoOf()).pays, 'house');
+  await send();
+  assert.strictEqual(await balance(), 60, 'the printer\'s remake costs nothing');
+  // Management: «علينا إحنا» (our file): the next trip is charged at the list.
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-back`, 'POST', {})).status, 200);
+  const r = await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'our file was wrong', redoPays: 'us' });
+  assert.strictEqual(r.status, 200, r.text);
+  assert.strictEqual((await redoOf()).pays, 'us');
+  await send();
+  assert.strictEqual(await balance(), 120, 'made again at our cost: charged');
+});
