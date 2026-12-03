@@ -146,7 +146,7 @@ test('Management, «كل الأماكن» (pl-6a): each place\'s value, on the w
     ['في الطريق بين أماكننا', await money(page, 40)], ['عند المطابع والورش', await money(page, 0)],
   ]);
   const card = await page.textContent('#wh-root [data-wh-rep-card="value"]');
-  assert.ok(card.includes(`مطابق للدفاتر: رصيد حساب ١٣٠٠ «المخزون (الخامات)» النهارده ${await money(page, book1300())}`), card);
+  assert.ok(card.includes(`مطابق للدفاتر: رصيد حساب ١٣٠٠ «المخزون» (خامات سادة ومستلزمات إنتاج وتغليف) النهارده ${await money(page, book1300())}`), card);
   assert.match(card, /في الطريق بين أماكننا: ١٠ قطع/);
   assert.match(await page.textContent('#wh-root .wh-rep-scope'), /كل الأماكن/);
   assert.deepStrictEqual(await heads(page, '#wh-root [data-wh-rep-sec="item"]'), ['الصنف', 'المخزن الرئيسي', 'مخزن مدينة نصر', 'في الطريق', 'عند المطابع والورش', 'الكمية', 'القيمة']);

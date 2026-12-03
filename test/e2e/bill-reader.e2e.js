@@ -449,9 +449,9 @@ test('a phone (Management, Arabic, 360): the camera button, the sheet and the fi
   assert.deepStrictEqual([f.no.value, f.no.mark, f.no.why], ['77', 'check', 'مش واضحة في الصورة: اتأكد']);
   assert.deepStrictEqual([f.date.value, f.date.mark, f.date.why], [TODAY, 'check', 'التاريخ ما اتقراش من الصورة: اتأكد منه']);
   // Counted otherwise than the material; a comma read as a decimal mark; another supplier's material; a number missing.
-  assert.deepStrictEqual([f.lines[0].materialId, f.lines[0].marks.qty, f.lines[0].why], [ids.paper, 'check', 'الوحدة مختلفة عن وحدة الخامة']);
+  assert.deepStrictEqual([f.lines[0].materialId, f.lines[0].marks.qty, f.lines[0].why], [ids.paper, 'check', 'الوحدة مختلفة عن وحدة الصنف']);
   assert.deepStrictEqual([f.lines[1].qty, f.lines[1].marks, f.lines[1].why], ['1.5', { text: 'ok', qty: 'check', unit: 'ok', price: 'check' }, 'الفاصلة اتقرت علامة عشرية']);
-  assert.deepStrictEqual([f.lines[2].materialId, f.lines[2].marks.materialId, f.lines[2].why], [ids.mug, 'check', 'الخامة دي مش من المورد ده']);
+  assert.deepStrictEqual([f.lines[2].materialId, f.lines[2].marks.materialId, f.lines[2].why], [ids.mug, 'check', 'الصنف ده مش من المورد ده']);
   assert.deepStrictEqual([f.lines[3].qty, f.lines[3].price, f.lines[3].marks, f.lines[3].why], ['', '12', { text: 'ok', qty: 'check', price: 'ok' }, 'الرقم مش واضح']);
   // The warnings on the banner; how it was paid, said only: this supplier is paid in cash and the form stays so.
   assert.deepStrictEqual(await page.$$eval(`${BR} [data-fin-br-warn]`, (ps) => ps.map((p) => p.getAttribute('data-fin-br-warn'))), ['blurry', 'cut']);
