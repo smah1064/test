@@ -136,3 +136,25 @@ test('#230 links made before the rule: a product with two blanks not archived is
     { id: 'd', kind: 'blank', productId: 'cap' }, { id: 'e', kind: 'blank', productId: 'cap' },
   ] }), [{ productId: 'cap', ids: ['d', 'e'] }]);
 });
+
+test('#230 the items screen says it as the server does (public/js/admin-warehouse-items.js blankTakenIn, clashOf)', () => {
+  const vm = require('vm');
+  const w = {};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/admin-warehouse-items.js'), 'utf8'), { window: w, Intl, Math, JSON, Number, String, Object, Array, Set, Map });
+  const { blankTakenIn, clashOf } = w.AdminWarehouseItems.helpers;
+  const items = [
+    { id: 'a', kind: 'blank', productId: 'tshirt' }, { id: 'r', kind: 'ready', productId: 'tshirt' }, { id: 'x', kind: 'blank', productId: 'tshirt', archived: true },
+    { id: 'd', kind: 'blank', productId: 'tshirt' }, { id: 'm', kind: 'blank', productId: 'mug' }, { id: 's', kind: 'supply' },
+  ];
+  assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: 'tshirt' }).id, 'a', 'a new blank: the first one named');
+  assert.strictEqual(blankTakenIn(items, { kind: 'ready', productId: 'tshirt' }), null, 'a ready-made piece may share it');
+  assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: 'tshirt', archived: true }), null, 'saved archived');
+  assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: 'cap' }), null);
+  assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: '' }), null);
+  assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: 'tshirt' }, items[0]), null, 'the blank itself saved again');
+  assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: 'tshirt' }, items[2]).id, 'a', 'back from the archive');
+  assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: 'tshirt' }, items[5]).id, 'a', 'another item linked to it');
+  assert.deepStrictEqual(clashOf(items, items[0]).map((x) => x.id), ['d']);
+  assert.deepStrictEqual(clashOf(items, items[3]).map((x) => x.id), ['a']);
+  assert.deepStrictEqual([clashOf(items, items[1]), clashOf(items, items[2]), clashOf(items, items[4])].map((x) => x.length), [0, 0, 0]);
+});
