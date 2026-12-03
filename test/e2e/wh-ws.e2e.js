@@ -126,7 +126,7 @@ test('Management: a new slip from the job\'s panel, «سلّم», print and What
   const slip = await text(page, '#wh-root .ws-slip .paper');
   // (What the printer signs for: a spoiled or missing piece is charged to it, unless Management decides otherwise.)
   const settled = /أي قطعة بايظة أو ناقصة بتتحسب على المطبعة\/الورشة، إلا لو الإدارة قررت غير كده\./;
-  for (const re of [/إيصال تسليم خامات/, /WS-0001/, /مطبعة النور/, /الشغل:/, /مج سيراميك أبيض/, /المجموع\s*٣/, /ميعاد الرجوع:/, settled, /توقيع المستلم من الورشة/, /سلّم: الإدارة/]) assert.match(slip, re);
+  for (const re of [/إيصال تسليم خامات/, /WS-0001/, /مطبعة النور/, /الشغل:/, /مج سيراميك أبيض/, /المجموع\s*٣/, /ميعاد الرجوع:/, settled, /توقيع المستلم من المطبعة\/الورشة/, /سلّم: الإدارة/]) assert.match(slip, re);
   assert.match(await text(page, '#wh-root .ws-slip h2'), /ميعادها النهارده/);
   // Printed: a page of its own with the slip.
   await page.click('#wh-root [data-ws-print]');
