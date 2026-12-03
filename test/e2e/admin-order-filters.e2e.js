@@ -74,6 +74,8 @@ test.before(async () => {
   O.received = await placeOrder({ name: 'أحمد سعيد', phone: '01244455566', governorate: 'giza', city: 'الهرم' });
   // Move them along as the shop would.
   const items = async (o) => (await asOwner('/api/admin/orders', 'GET')).orders.find((x) => x.id === o.id).items;
+  // (Made at a printer, back and checked before they ship: #240, #245.)
+  for (const o of [O.delivered, O.shipped]) for (const it of await items(o)) await madeOutside(asOwner, it.id);
   await asOwner(`/api/admin/orders/${O.delivered.id}/shipment`, 'PATCH', { courier: 'Aramex', trackingNumber: '5566', delivered: true });
   await asOwner(`/api/admin/orders/${O.delivered.id}/payment`, 'PATCH', { status: 'paid' });
   await asOwner(`/api/admin/orders/${O.shipped.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: '7788-AB', shipped: true });
