@@ -131,6 +131,8 @@ const WORDS = {
   // #226: a count in progress cancelled.
   whCountCancelled: { en: 'That count was cancelled: start a new one.', ar: 'الجرد ده اتلغى: ابدأ جرد جديد.' },
   whCountWaits: { en: 'A difference of this count waits for Management: it is his to decide, so the count can\'t be cancelled.', ar: 'فيه فرق في الجرد ده مستني الإدارة: القرار ليها، فالجرد مينفعش يتلغي.' },
+  // #227: a photo is evidence for Management's decision: none once he decided.
+  whPhotoDecided: { en: 'Management already decided on {no}: no more photos can be added to it.', ar: 'الإدارة قررت خلاص في {no}: مينفعش تتحط عليه صور تانية.' },
   whWasteShortBlind: { en: 'Our shelf doesn\'t have this waste\'s pieces of «{name}» any more: approved, it would go below zero. Have it counted, or reject it and report what is really spoiled.', ar: 'الرف مبقاش عليه قطع الهالك ده من «{name}»: لو اتوافق عليه هيبقى بالسالب. اطلب جرده، أو ارفضه وبلّغ عن التالف فعلاً.' },
   whLabelsEmpty: { en: 'Choose the stock items to print labels for.', ar: 'اختار الأصناف اللي هتطبع لها ملصقات.' },
 };
@@ -1042,6 +1044,9 @@ function mount(app, deps) {
       const need = { back: 'wh.workshop', waste: 'wh.waste', receipt: 'wh.receive' }[cur.type];
       if (!need) throw new HttpError(400, 'whPhotoNote');
       if (!perms(req).has(need)) throw new HttpError(403, 'noPermission');
+      // (#227: waste once Management approved or rejected it, or a workshop's gap he decided: its photos are closed.)
+      const decided = (x) => Boolean((x.type === 'waste' && x.decided) || (x.type === 'back' && x.decision));
+      if (decided(cur)) throw new HttpError(409, 'whPhotoDecided', { no: cur.no });
       if (!dataDir || !sharp || !Buffer.isBuffer(req.body) || req.body.length < 100) throw new HttpError(400, 'badImage');
       let jpg;
       try {
@@ -1049,6 +1054,7 @@ function mount(app, deps) {
       } catch (e) { throw new HttpError(400, 'badImage'); }
       const n = store.mutate((db) => {
         const note = (db.stockNotes || []).find((x) => x.id === cur.id);
+        if (decided(note)) throw new HttpError(409, 'whPhotoDecided', { no: note.no });
         note.photos ||= [];
         if (note.photos.length >= 6) throw new HttpError(429, 'whTooManyPhotos');
         const k = note.photos.reduce((m, x) => Math.max(m, x.n), 0) + 1;

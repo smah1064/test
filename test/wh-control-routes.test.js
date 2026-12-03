@@ -234,3 +234,23 @@ test('#226: a count in progress is cancelled from its screen by whoever may coun
   r = await call(`/api/admin/warehouse/counts/${again.id}/cancel`, 'POST', {});
   assert.deepStrictEqual([r.status, r.json.code], [409, 'whCountWaits']);
 });
+
+test('#227: no photo on a waste once Management decided it (approved or rejected); waste taken at once still gets its photo', async () => {
+  const cup = await ownItem('Paper cup', 20);
+  const lines = (qty) => cup.line.map((l) => ({ ...l, qty }));
+  const photoOn = async (id, tk = keeper) => call(`/api/admin/warehouse/notes/${id}/photos`, 'POST', await art(400, 300), tk);
+  for (const approve of [false, true]) {
+    const w = (await call('/api/admin/warehouse/waste', 'POST', { lines: lines(2), reason: 'torn' }, keeper)).json.note;
+    assert.strictEqual((await photoOn(w.id)).status, 201, 'waiting: its photo');
+    assert.strictEqual((await call(`/api/admin/warehouse/waste/${w.id}/decide`, 'POST', { approve, why: 'seen' })).status, 200);
+    const r = await photoOn(w.id);
+    assert.deepStrictEqual([r.status, r.json.code], [409, 'whPhotoDecided'], r.text);
+    assert.match(r.json.error, new RegExp(`${w.no}`));
+    assert.strictEqual((await photoOn(w.id, owner)).status, 409, 'Management too');
+    assert.strictEqual(db().stockNotes.find((x) => x.id === w.id).photos.length, 1, 'nothing added');
+  }
+  // (Taken at once: no decision to wait for; its photo comes right after it is saved.)
+  const now = (await call('/api/admin/warehouse/waste', 'POST', { lines: lines(1), reason: 'torn' })).json.note;
+  assert.strictEqual(now.status, 'done');
+  assert.strictEqual((await photoOn(now.id, owner)).status, 201);
+});

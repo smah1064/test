@@ -360,7 +360,8 @@
     const recent = notes.map((n) => {
       const lines = (n.lines || []).map((l) => `${nameOf(kit, l)}${l.qty != null ? ` ×${kit.num(l.qty)}` : ''}`).join(kit.ar() ? '، ' : ', ');
       const tagged = n.status === 'waiting' ? kit.tag(t('wh.cnt.st.waiting'), 'amber') : n.status === 'rejected' ? kit.tag(t('wh.cnt.w.st.rejected'), 'red') : kit.tag(t('wh.cnt.w.st.done'), 'green');
-      const addPh = can && n.status !== 'rejected' && (n.photos || []).length < 6 ? `<label class="btn btn-sm wcnt-addph">📷 + ${esc(t('wh.cnt.w.photo'))}<input type="file" accept="image/*" hidden data-wcnt-wphoto="${esc(n.id)}" data-wcnt-wno="${esc(n.no)}"></label>` : '';
+      // (#227: no photo once Management decided, approved or rejected: the server refuses it too.)
+      const addPh = can && !n.decided && n.status !== 'rejected' && (n.photos || []).length < 6 ? `<label class="btn btn-sm wcnt-addph">📷 + ${esc(t('wh.cnt.w.photo'))}<input type="file" accept="image/*" hidden data-wcnt-wphoto="${esc(n.id)}" data-wcnt-wno="${esc(n.no)}"></label>` : '';
       const pics = (n.photos || []).map((p) => `<span class="phot sm"><img alt="" data-whd-photo="${esc(n.id)}|${esc(p.n)}"></span>`).join('');
       return `<div class="wrow wcnt-wnote">${kit.ico('🗑️', 'red')}<div><b>${kit.noteNo(n.no)} ${esc(n.reason || '')}</b> ${tagged}<small>${esc(lines)}${esc(sep)}${esc(kit.who(n.by))} ${esc(kit.when(n.at))}</small>${pics ? `<span class="wcnt-pics">${pics}</span>` : ''}</div>${addPh ? `<div class="wacts">${addPh}</div>` : ''}</div>`;
     }).join('');
