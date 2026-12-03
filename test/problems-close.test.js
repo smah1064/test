@@ -81,6 +81,8 @@ async function order() {
   const q = await call('/api/cart/quote', 'POST', { designIds: [d.json.id] });
   const o = await call('/api/orders', 'POST', { customer: CUSTOMER, designIds: [d.json.id], expectedTotal: q.json.total });
   assert.strictEqual(o.status, 201, o.text);
+  // Made at a printer, back and checked («سليمة ✓»): ready to ship (an order ships once every piece is done, #245).
+  for (const it of o.json.items) assert.strictEqual((await madeOutside((u, m, body) => call(u, m, body, as(owner)), it.id)).status, 200);
   return o.json;
 }
 const ship = async (o, body) => {

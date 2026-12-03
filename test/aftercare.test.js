@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
-const { sendOut } = require('./made-outside');
+const { sendOut, madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const LIMITS = { designs: [OPEN], orders: [OPEN], reorder: [OPEN], draftSave: [OPEN], accountSignup: [OPEN], accountLogin: [OPEN], accountLoginId: [OPEN] };
@@ -92,8 +92,9 @@ test('tracking, shipping details, delivery, payment and order again', async () =
   const eta = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10); // (a day ahead, whenever the test runs)
   let r = await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { courier: 'Bosta', trackingNumber: 'BX123', trackingUrl: 'https://bosta.co/track/BX123', eta });
   assert.strictEqual(r.status, 200);
-  // The last item marked shipped ships the order.
-  for (const it of order.items) await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'shipped' });
+  // Back from the printer and checked («سليمة ✓»), then the last item marked shipped ships the order (#245).
+  for (const it of order.items) assert.strictEqual((await madeOutside(call, it.id)).status, 200);
+  for (const it of order.items) assert.strictEqual((await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'shipped' })).status, 200);
   got = await (await fetch(`${base}/api/orders/${order.id}?k=${order.key}`)).json();
   assert.strictEqual(got.status, 'shipped');
   assert.strictEqual(got.shipment.courier, 'Bosta');
@@ -236,6 +237,8 @@ test('admin: review actions only on jobs in review; bad dates, formats and costs
     const { token } = await (await p('/api/admin/login', { password: 'secret' })).json();
     const H = { Authorization: `Bearer ${token}` };
     const json = (method, url, body) => fetch(b + url, { method, headers: { 'Content-Type': 'application/json', ...H }, body: JSON.stringify(body) });
+    // (Made at a printer and checked first: an order ships once every piece is done, #245.)
+    assert.strictEqual((await madeOutside((url, method, body) => json(method, url, body), order.items[0].id)).status, 200);
     assert.strictEqual((await json('PATCH', `/api/admin/orders/${order.id}/shipment`, { shipped: true })).status, 200);
     const rv = await json('POST', `/api/admin/items/${order.items[0].id}/review`, { action: 'approve' });
     assert.strictEqual(rv.status, 409);
