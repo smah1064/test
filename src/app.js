@@ -11957,6 +11957,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const step = job ? plan.steps.find((x) => x.id === job.step) : null;
       const resend = Boolean(job && job.house && job.house.state === 'away');
       if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
+      // wh: the blanks going with it, on one slip (picture ni-w1a, `slip: { place, lines }`): checked before anything is
+      // made or sent (a refusal stops the send), made with the send below.
+      const whSlip = !['printed', 'shipped'].includes(item.status) && req.body && req.body.slip && typeof req.body.slip === 'object' ? req.body.slip : null; // wh:
+      if (whSlip) whRoutes.handOverForSend(req, store.db, { jobs: [{ order, item, job }], houseId: house.id, slip: whSlip, due, dry: true }); // wh:
+      let whMade = null; // wh:
       // (Held while its files are made and the message goes out: no corrected file meanwhile. #240.)
       sendingItems.add(item.id);
       held = item.id;
@@ -12040,6 +12045,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         to: channel === 'email' ? house.email : `+${wa}`, files: files.map((f) => f.label), at: new Date().toISOString(), status: result.status,
       };
       store.mutate(() => {
+        // wh: the slip, made now; refused now (the shelf changed while the message went out): the send stands and says
+        // so, and the slip is made from «المخزن» → «الورش».
+        if (whSlip) { // wh:
+          try { whMade = whRoutes.handOverForSend(req, store.db, { jobs: [{ order, item, job }], houseId: house.id, slip: whSlip, due, at: record.at }); } catch (e) { whMade = { error: e.key ? i18n.format(e.key, e.params || {}, lang) : String(e.message || e) }; } // wh:
+        } // wh:
         // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
         // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
         if (!['printed', 'shipped'].includes(item.status)) {
@@ -12086,7 +12096,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           }
         }
       });
-      res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });
+      res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)), ...(whMade && whMade.note ? { slip: whMade.note } : {}), ...(whMade && whMade.error ? { slipError: whMade.error } : {}) }); // wh: slip / slipError
     } catch (e) {
       next(e);
     } finally {
