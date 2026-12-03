@@ -175,3 +175,52 @@ test('cart (English): free shipping reached says so; an empty cart shows the sav
     await srv.close();
   }
 });
+
+// #238, #239: an item the shop can't make now (paused, stopped, sold out). Its row gets «احفظه لبعدين» as a fifth
+// button: on a phone the row takes a second line instead of pushing «⋯» / Share past the card and widening the page.
+// The count next to the amount is of what will be ordered: the item that can't be is in neither.
+test('cart on phones with an item that can\'t be ordered: its buttons stay in the card, no sideways scroll, the count matches the amount (#238, #239)', { timeout: 180000 }, async () => {
+  const { chromium } = loadPlaywright();
+  const srv = await startServer();
+  const browser = await chromium.launch();
+  try {
+    const items = [await mugEntry(srv.base), await mugEntry(srv.base)];
+    const stuckId = items[1].designId;
+    for (const [lang, width] of [['ar', 360], ['en', 360], ['ar', 390], ['en', 390]]) {
+      const ctx = await phone(browser, lang);
+      await ctx.route('**/api/cart/quote', async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        for (const q of body.items || []) if (q.designId === stuckId) Object.assign(q, { unavailable: 'productUnavailable', unavailableText: lang === 'ar' ? 'مج سيراميك مش متاح دلوقتي.' : 'Ceramic mug isn\'t available right now.' });
+        await route.fulfill({ response: res, json: body });
+      });
+      const page = await ctx.newPage();
+      await page.setViewportSize({ width, height: 780 });
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(String(e)));
+      await page.goto(`${srv.base}/cart`);
+      await page.evaluate((list) => POD.setCart(list), items);
+      await page.goto(`${srv.base}/cart`);
+      await page.waitForSelector(`[data-entry-for="${stuckId}"].is-blocked .actions [data-later]`);
+      const m = await page.evaluate((id) => {
+        const entry = document.querySelector(`[data-entry-for="${id}"]`);
+        const card = entry.getBoundingClientRect();
+        const out = [...entry.querySelectorAll('.actions > *')].filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.width && (r.left < card.left - 1 || r.right > card.right + 1);
+        }).map((b) => b.textContent.trim());
+        return { out, page: document.documentElement.scrollWidth, view: window.innerWidth, count: document.getElementById('sel-count').textContent, bar: document.getElementById('bar-count').textContent };
+      }, stuckId);
+      assert.deepStrictEqual(m.out, [], `${lang} ${width}: buttons past the card`);
+      assert.ok(m.page <= m.view, `${lang} ${width}: the page is ${m.page}px on a ${m.view}px screen`);
+      const one = lang === 'ar' ? '(منتج واحد)' : '(1 item)';
+      assert.strictEqual(m.count, one, `${lang} ${width}: subtotal count`);
+      assert.strictEqual(m.bar, one, `${lang} ${width}: bottom bar count`);
+      assert.deepStrictEqual(errors, []);
+      await ctx.close();
+    }
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});

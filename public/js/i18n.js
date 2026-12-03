@@ -2049,7 +2049,7 @@ window.POD_STRINGS = {
   'pay.noCancel': ['Every piece is made just for you, so an order cannot be cancelled once it is paid.', 'كل قطعة بتتعمل مخصوص ليك، فمفيش إلغاء بعد الدفع.'],
   'pay.closed': ['Paying is not open yet. Please try again a little later.', 'الدفع لسه مش متاح. جرّب تاني بعد شوية.'],
   'pay.creditLine': ['Your wallet credit', 'رصيد محفظتك'],
-  'pay.placeAmount': ['Place order · {amount}', 'أكّد الطلب: {amount}'],
+  'pay.placeAmount': ['Place order · {amount}', 'تأكيد الطلب: {amount}'],  // #237: the same words the notes quote
   'pay.way.transfer': ['Vodafone Cash or InstaPay', 'فودافون كاش أو إنستاباي'],
   'pay.way.credit': ['Wallet credit', 'رصيد المحفظة'],
   'pay.way.online': ['Card (online)', 'كارت (أونلاين)'],
