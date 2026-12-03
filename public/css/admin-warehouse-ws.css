@@ -1,1 +1,60 @@
-/* Admin → «المخزن»: the part «ws»'s own styles (being built); every rule under .whm or #wh-root. */
+/*
+ * Admin → «المخزن» → «الورش» (js/admin-warehouse-ws.js; picture wh-5 approved by Management on 3 Dec 2026, #202): what
+ * the shared styles (css/admin-warehouse.css) don't have: the fields typed on a slip and a return, the photos picked,
+ * the workshops' groups on the list. Every rule under .whm.
+ */
+.whm .ws-top{margin-bottom:12px}
+.whm .ws-in{width:100%;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 10px;background:#fff;color:var(--ink);font:inherit;font-size:16px}
+.whm .ws-in:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .ws-in.bad{border-color:#e0786b;background:#fff7f6}
+.whm input.ws-q{text-align:center;font-weight:700;max-width:96px}
+.whm .ws-qcell{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
+.whm table.wt.ws-bt th.ws-k{white-space:normal;text-align:center;line-height:1.3}
+.whm table.wt.ws-bt td.ws-k{width:18%}
+.whm table.wt.ws-bt td.ws-k input.ws-q{max-width:none}
+.whm table.wt.ws-bt td small,.whm table.wt.ws-st td small{display:block;color:var(--ink2);font-size:12px}
+.whm .ws-sel{font-size:15px;margin-bottom:8px}
+.whm .ws-to{margin:8px 0}
+.whm .ws-due{margin:10px 0 0}
+.whm .ws-by{margin:6px 0 0}
+.whm .ws-pnote{margin:10px 0 0}
+.whm .ws-add{margin:8px 0 4px}
+.whm .ws-fields{margin:10px 0 0}
+.whm .ws-fields small{display:block;margin-top:4px;font-size:12px}
+.whm .ws-give{margin-top:12px}
+.whm .ws-new .paper{max-width:none}
+.whm .ws-slip .paper{max-width:none}
+.whm .ws-slip .wh-empty{margin:0}
+.whm .ws-cancel{margin-top:12px}
+.whm .ws-err{margin:12px 0 0}
+.whm .ws-back .gap{margin-bottom:12px}
+.whm .ws-phlabel{margin-top:12px}
+.whm .ws-photos{margin-bottom:12px}
+.whm .ws-ph{position:relative;overflow:visible;padding:0;background:#eef1f6}
+.whm .ws-ph img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
+.whm .ws-x{position:absolute;top:-8px;inset-inline-end:-8px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px;font-weight:800;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.whm .ws-qcell .ws-x{position:static;flex:none}
+.whm .ws-add-ph{cursor:pointer}
+.whm .ws-rest{margin:0 0 12px}
+.whm [data-ws-rule] .rule{margin-bottom:10px}
+.whm .ws-group+.ws-group{margin-top:16px}
+.whm .ws-group>.whead{margin-bottom:8px}
+.whm .ws-group h3{margin:0}
+.whm .ws-held{margin:0}
+.whm .ws-how{margin:12px 0 0}
+.whm .wrow[data-ws-open],.whm tr.ws-click{cursor:pointer}
+.whm tr.ws-click:hover td{background:#fbfcff}
+.whm .ws-gp{margin:0 0 4px}
+.whm .ws-gsaid{margin:0 0 10px}
+.whm .ws-gapcard .rule{margin-bottom:0}
+.whm .ws-gapgo{margin-top:12px;justify-content:flex-end}
+.whm .ws-returns h2{margin-bottom:10px}
+@media (max-width:700px){
+ .whm .ws-top .btn{flex:1}
+ .whm table.wt.ws-bt td.ws-k{width:100%}
+ .whm table.wt.ws-bt td.ws-k input.ws-q{max-width:96px}
+ .whm table.wt.ws-bt td small{display:inline;margin-inline-start:6px}
+ .whm input.ws-q{max-width:72px;padding:0 6px}
+ .whm .paper .ws-st th,.whm .paper .ws-st td{padding:8px 6px}
+ .whm .ws-gapgo .btn,.whm .ws-cancel .btn{flex:1}
+}

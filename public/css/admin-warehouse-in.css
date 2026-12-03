@@ -1,1 +1,84 @@
-/* Admin → «المخزن»: the part «in»'s own styles (being built); every rule under .whm or #wh-root. */
+/*
+ * Admin → «المخزن» → «استلام» (with «مرتجع من عميل») and «قائمة الشراء»: the parts' own styles, on top of
+ * css/admin-warehouse.css (pictures wh-3 and wh-7, approved by Management on 3 Dec 2026, #202). Every rule is under
+ * .whm or #wh-root, so nothing leaks to other screens.
+ */
+
+/* ---------- The receipt note ---------- */
+.whm .in-top{align-items:start}
+.whm select.in-sel{width:100%;appearance:auto;font:inherit;font-size:14.5px;color:var(--ink);cursor:pointer;min-width:0}
+.whm .win.in-in{width:100%;font:inherit;font-size:14.5px;color:var(--ink);min-width:0}
+.whm .win.in-in:focus,.whm select.in-sel:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .in-by{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.whm .in-item{margin:14px 0 6px}
+.whm .in-ih{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.whm .in-ih>span{min-width:0}
+.whm .in-x{flex:none;width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink2);cursor:pointer;font-size:14px}
+.whm .in-x:hover{border-color:#e0786b;color:var(--red)}
+.whm table.vg td.inp input.in-q{display:block;width:100%;min-height:40px;border:1px solid #cfd4dc;border-radius:8px;font:inherit;font-weight:800;font-size:16px;text-align:center;background:#fff;color:var(--ink);padding:0 2px;min-width:0}
+.whm table.vg td.inp input.in-q::placeholder{color:#b9bfca;font-weight:400}
+.whm table.vg td.inp input.in-q:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .in-q.bad,.whm .win.in-in.bad,.whm .buy-q.bad{border-color:#e0786b!important;background:#fff7f6!important}
+.whm table.vg td.in-sum b{font-size:18px}
+.whm .in-one{display:flex;align-items:center;gap:10px}
+.whm .in-one input.in-q{width:120px;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;font:inherit;font-weight:800;font-size:18px;text-align:center;background:#fff;color:var(--ink)}
+.whm .in-one input.in-q:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .in-none{margin:12px 0}
+.whm .in-add{margin-top:12px}
+.whm .in-find{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:14.5px;color:var(--ink);min-height:42px}
+.whm .in-found{margin:-4px 0 12px;max-height:280px;overflow:auto}
+.whm .in-found .wh-pick{width:100%;text-align:start;font:inherit;cursor:pointer}
+.whm .in-found .wh-pick.in-off{opacity:.6}
+.whm .in-photos{margin:6px 0 14px;flex-wrap:wrap}
+.whm .in-ph{position:relative;background-size:cover;background-position:center}
+.whm .in-ph-x{position:absolute;top:-8px;inset-inline-end:-8px;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:11px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.whm .phot.add{cursor:pointer}
+.whm .in-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.whm .in-foot b{color:var(--ink)}
+.whm .in-saved{align-items:center}
+.whm .in-saved .btn{margin-inline-start:auto}
+.whm .in-p{margin:0 0 10px;line-height:1.6}
+.whm .in-ret-entry .btn{width:100%}
+.whm .in-match table.wt td .btn{white-space:nowrap}
+.whm .in-mrule{margin:12px 0 0}
+
+/* ---------- «مرتجع من عميل» ---------- */
+.whm .in-ret-find{display:flex;gap:8px}
+.whm .in-ret-find .win{flex:1}
+.whm .in-ret-items{display:grid;gap:8px;margin-bottom:12px}
+.whm .in-ret-it{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:#fff}
+.whm .in-ret-it.on{border-color:var(--ink);box-shadow:0 0 0 2px rgba(23,26,33,.08)}
+.whm .in-ret-it small{display:block;color:var(--ink2);font-size:12.5px;margin-top:2px}
+.whm .in-ret-body h3{margin-top:4px}
+.whm .in-ret-body table.wt td .win{min-height:40px}
+.whm .in-rq{max-width:110px;text-align:center;font-weight:800;margin-inline-start:auto}
+.whm .in-to{min-width:150px}
+.whm .in-ret-body label.f{margin-top:12px}
+.whm .in-ret-body .in-foot{margin-top:14px}
+
+/* ---------- «قائمة الشراء» ---------- */
+.whm .buy-tool .wchips{margin:0}
+.whm .buy-sp{flex:1}
+.whm .buy-group .whead h2{min-width:0}
+.whm .buy-qcell{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
+.whm .win.buy-q{width:76px;min-height:40px;justify-content:center;text-align:center;font:inherit;font-weight:800;font-size:15px;color:var(--ink);padding:0 6px}
+.whm .win.buy-q:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .buy-group table.wt td small .tg,.whm .buy-group table.wt td>.tg{margin-bottom:2px}
+.whm .buy-rule{margin-top:4px}
+
+/* ---------- Phones ---------- */
+@media (max-width:700px){
+  .whm .in-x{width:32px;height:32px}
+  .whm table.vg td.inp input.in-q{min-height:38px;font-size:15px;border-radius:7px}
+  .whm table.vg td.in-sum b{font-size:15px}
+  .whm .in-foot .wacts{width:100%}
+  .whm .in-foot .wacts .btn{flex:1}
+  .whm .in-ret-body table.wt.stack td{align-items:center}
+  .whm .in-rq{max-width:96px}
+  .whm .in-to{min-width:0;width:auto;flex:0 1 170px}
+  .whm .in-match table.wt.stack td:empty{display:none}
+  .whm .buy-group .whead{flex-wrap:wrap}
+  .whm .buy-group .whead .wacts,.whm .buy-group .whead .wacts .btn{width:100%}
+  .whm .buy-group table.wt.stack td{align-items:center}
+  .whm .buy-group table.wt.stack td:empty{display:none}
+}
