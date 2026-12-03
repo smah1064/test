@@ -21,6 +21,7 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 - **Test:** stage 1: `test/wh-items.test.js` «saving a stock item…» (kinds), «an old material reads as one line…» (a blank when a recipe uses it).
 
 ### W-2. Where
+- **Replaced by W-82** (3 Dec 2026: the warehouse can be more than one place).
 - **Date / who:** 2 Dec 2026, Management (#202, answer 2).
 - **Choice:** one warehouse of ours for now (`main`), plus our own blanks and materials handed to printers &
   workshops, shown per place and still ours (1300). A second place with transfers may come later.
@@ -823,6 +824,64 @@ refinements and the rules the plan left to the build, each with its reason. None
   `test/wh-fix-222.test.js`, `test/wh-fix-226.test.js`, `test/wh-control-routes.test.js` (#222, #225, #226, #227,
   #216), `test/e2e/wh-fix-count.e2e.js` (#222, #225, #226, #227, #216), `test/wh-fix-216.test.js`,
   `test/wh-fix-220.test.js`, `test/e2e/wh-fix-ws.e2e.js` (#221).
+
+## Phase 2: several places of ours (Management, 3 Dec 2026)
+
+Management's words in the main chat, 3 Dec 2026 (#202): **"The warehouse can be more than 1 place."** The plan, his 7
+answers and the rules the main chat settled are in `places-plan.md`. Built only after the pictures (stage 0) are
+approved; the "Test" lines are filled in as each stage is built.
+
+### W-82. Several warehouses of ours (replaces W-2)
+- **Date / who:** 3 Dec 2026, Management (main chat, #202; `places-plan.md` §1, answer 1). **Replaces W-2.**
+- **Choice:** another warehouse of ours (a second store room at another address), more later. Management adds and
+  names them in the screen; today's `main` keeps its stock and only gets the name he gives it (nothing rewritten, W-26).
+- **Test:** stage 1.
+
+### W-83. Who works where
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 2).
+- **Choice:** each storekeeper works in the place(s) Management ticks for him and sees and moves stock only there.
+  Management and Finance see every place. The Operations cover (W-15) is per place too.
+- **Test:** stage 1.
+
+### W-84. Orders come from one production place
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 3).
+- **Choice:** one place is the production place (Management chooses it; `main` to start). Orders are reserved and
+  issued from it. When it is short and another place has the piece, the system suggests a transfer, never a block (W-21).
+- **Test:** stage 3.
+
+### W-85. Transfers between our places: sent, then counted on arrival
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 4).
+- **Choice:** two steps. Place A sends (a transfer slip `TR-…`; the pieces show «في الطريق» to B), place B counts them on
+  arrival. Any gap (missing, broken) goes to Management, as the workshops' returns do (W-10). Never in the books (W-27);
+  on the way it still counts in 1300.
+- **Test:** stage 2.
+
+### W-86. Minimums per place, refills, and «to buy» over all places
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 5).
+- **Choice:** both. Each place may have its own minimum per item (or size × colour); a place under it gets a refill
+  warning that suggests a transfer from a place with spare. «To buy» looks at all places together, so we never buy what
+  another warehouse holds.
+- **Test:** stage 4.
+
+### W-87. Receiving goes to the place that counts it in
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 6).
+- **Choice:** the storekeeper picks his place (default his own); the bill is unchanged.
+- **Test:** stage 3.
+
+### W-88. Each place is counted on its own
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 7).
+- **Choice:** today's rules per place (blind; month end + weekly spot checks), by its own storekeeper; differences to
+  Management's approval as now (W-16, W-17).
+- **Test:** stage 3.
+
+### W-89. The rest: the same rules as today, per place (settled by the main chat; Management may change any at the pictures)
+- **Date / who:** 3 Dec 2026, the main chat (`places-plan.md` §2), shown to Management with the stage 0 pictures.
+- **Choice:** waste, customer returns and bulk issue at the place where they happen; workshops' slips out from any place
+  and back to any (default the sender); ready-made pieces in any place; «مستني الخامة» names another place that has it;
+  QR shelf locations per place; reports filterable by place with every place's value and the total; the books unchanged
+  (a transfer's gap is our waste, 5400); approvals name their place; a new place starts empty; a place is archived only
+  when it holds nothing and nothing is on the way; one place looks exactly as today.
+- **Status:** waiting for Management's yes on the pictures (stage 0).
 
 ## Questions asked along the way (each says when it was answered)
 
