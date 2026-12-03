@@ -127,17 +127,19 @@ test('§4 shipped with money missing: the rest is owed to us (1350, named with t
 // ---------- Suppliers, printers & workshops, stock (§4 table 2) ----------
 const SUP = { id: 's1', kind: 'supplier', name: 'مصنع الأمل' };
 const HOUSE = { id: 'h1', name: 'مطبعة النور' };
-const mats = [{ id: 'm1', name: 'Mug 11oz', unit: 'piece', suppliers: [{ partyId: 's1', price: 20 }] }];
+// (D-73: every stock item has its kind; the mug is a blank, so its stock is 1310 and its use 5100.)
+const mats = [{ id: 'm1', name: 'Mug 11oz', unit: 'piece', kind: 'blank', suppliers: [{ partyId: 's1', price: 20 }] }];
 
-test('§4 a purchase bill: Dr 1300 for the material lines, the line\'s account (default 5100) for the others / Cr the party (2100 supplier, 2150 house)', () => {
+test('§4 a purchase bill: Dr the stock item\'s kind\'s account (1310 a blank) for the material lines, the line\'s account for the others, none named: 5110 flagged «من غير نوع» (D-73) / Cr the party (2100 supplier, 2150 house)', () => {
   const db = shop({ parties: [SUP], printHouses: [HOUSE], materials: mats, bills: [
     { id: 'b1', partyId: 's1', no: 'F-12', date: '2026-12-02', createdAt: at('2026-12-02'), total: 1950, lines: [{ materialId: 'm1', text: 'Mugs', qty: 100, price: 18, total: 1800 }, { text: 'Delivery', qty: 1, price: 50, total: 50 }, { text: 'Repair', qty: 1, price: 100, total: 100, account: '6500' }] },
     { id: 'b2', partyId: 'h-h1', date: '2026-12-02', createdAt: at('2026-12-02'), total: 300, lines: [{ text: 'Banners', qty: 1, price: 300, total: 300 }] },
     { id: 'b3', partyId: 's1', date: '2026-12-02', createdAt: at('2026-12-02'), total: 999, lines: [{ text: 'x', qty: 1, price: 999, total: 999 }], void: { at: at('2026-12-03') } },
   ] });
   const b = ledger.build(db);
-  assert.deepStrictEqual(linesOf(b, 'bill-b1'), ['1300:1800/0', '5100:50/0', '6500:100/0', '2100:0/1950#s1']);
-  assert.deepStrictEqual(linesOf(b, 'bill-b2'), ['5100:300/0', '2150:0/300#h-h1']);
+  assert.deepStrictEqual(linesOf(b, 'bill-b1'), ['1310:1800/0', '5110:50/0', '6500:100/0', '2100:0/1950#s1']);
+  assert.deepStrictEqual(b.entries.find((e) => e.id === 'bill-b1').lines.map((l) => l.flag || ''), ['', 'noKind', '', ''], 'no stock item, no kind: said so, never "blanks" by default');
+  assert.deepStrictEqual(linesOf(b, 'bill-b2'), ['5110:300/0', '2150:0/300#h-h1']);
   assert.ok(!b.entries.some((e) => e.id === 'bill-b3'), 'a voided bill makes nothing');
 });
 
@@ -148,14 +150,15 @@ test('§4 a payment to a party: Dr the party / Cr the place; a voided one makes 
   assert.ok(!b.entries.some((e) => e.id === 'sp-p2'));
 });
 
-test('§4 a return with goods: Dr the party / Cr 1300 at what they cost, the difference to 5100; a discount: Dr the party / Cr 5100', () => {
+test('§4 a return with goods: Dr the party / Cr their stock account (1310 a blank) at what they cost, the difference to their cost account (5100); a discount with no goods: Dr the party / Cr 5110 flagged (D-73)', () => {
   const db = shop({ parties: [SUP], materials: mats });
   stock.addLot(db, { materialId: 'm1', qty: 10, unitCost: 18, date: '2026-12-02', source: 'bill', billId: 'bx', at: at('2026-12-02'), id: 'lot1' });
   const mv = stock.consume(db, { materialId: 'm1', qty: 2, kind: 'return', date: '2026-12-03', at: at('2026-12-03'), id: 'mv1' });
   db.supReturns = [{ id: 'r1', partyId: 's1', amount: 40, date: '2026-12-03', moveId: mv.id, materialId: 'm1', qty: 2 }, { id: 'r2', partyId: 's1', amount: 15, date: '2026-12-03', text: 'discount' }];
   const b = ledger.build(db);
-  assert.deepStrictEqual(linesOf(b, 'sr-r1'), ['2100:40/0#s1', '1300:0/36', '5100:0/4']);
-  assert.deepStrictEqual(linesOf(b, 'sr-r2'), ['2100:15/0#s1', '5100:0/15']);
+  assert.deepStrictEqual(linesOf(b, 'sr-r1'), ['2100:40/0#s1', '1310:0/36', '5100:0/4']);
+  assert.deepStrictEqual(linesOf(b, 'sr-r2'), ['2100:15/0#s1', '5110:0/15']);
+  assert.strictEqual(b.entries.find((e) => e.id === 'sr-r2').lines[1].flag, 'noKind');
   assert.ok(!b.entries.some((e) => e.id === 'sm-mv1'), 'the return\'s stock move is posted with the return');
 });
 
@@ -200,7 +203,7 @@ test('§4 + #184 a job charge waits in 1320 until its order ships, then Dr 5200 
   assert.ok(ledger.trialBalance(b2, {}).balanced !== false);
 });
 
-test('§4 stock: use Dr 5100 (a gift extra 5500), waste and a count shortage Dr 5400 / Cr 1300 at FIFO cost; a count surplus Dr 1300 / Cr 5400', () => {
+test('§4 stock: a blank\'s use Dr 5100 (a gift extra 5500), waste and a count shortage Dr 5400 / Cr 1310 at FIFO cost; a count surplus Dr 1310 / Cr 5400 (D-73)', () => {
   const db = shop({ materials: mats });
   stock.addLot(db, { materialId: 'm1', qty: 10, unitCost: 18, date: '2026-12-02', source: 'bill', billId: 'bx', at: at('2026-12-02'), id: 'lot1' });
   stock.consume(db, { materialId: 'm1', qty: 2, kind: 'use', date: '2026-12-03', at: at('2026-12-03'), id: 'u1', itemId: 'i1', orderNo: 'POD-1001' });
@@ -209,11 +212,11 @@ test('§4 stock: use Dr 5100 (a gift extra 5500), waste and a count shortage Dr 
   stock.countStock(db, { materialId: 'm1', counted: 5, date: '2026-12-04', at: at('2026-12-04'), id: 'c1' });
   stock.countStock(db, { materialId: 'm1', counted: 7, date: '2026-12-05', at: at('2026-12-05'), id: 'c2' });
   const b = ledger.build(db);
-  assert.deepStrictEqual(linesOf(b, 'sm-u1'), ['5100:36/0', '1300:0/36']);
-  assert.deepStrictEqual(linesOf(b, 'sm-u2'), ['5500:18/0', '1300:0/18']);
-  assert.deepStrictEqual(linesOf(b, 'sm-w1'), ['5400:18/0', '1300:0/18']);
-  assert.deepStrictEqual(linesOf(b, 'sm-c1-out'), ['5400:18/0', '1300:0/18']);
-  assert.deepStrictEqual(linesOf(b, 'sl-c2-in'), ['1300:40/0', '5400:0/40'], 'two found, at the listed price 20');
+  assert.deepStrictEqual(linesOf(b, 'sm-u1'), ['5100:36/0', '1310:0/36']);
+  assert.deepStrictEqual(linesOf(b, 'sm-u2'), ['5500:18/0', '1310:0/18']);
+  assert.deepStrictEqual(linesOf(b, 'sm-w1'), ['5400:18/0', '1310:0/18']);
+  assert.deepStrictEqual(linesOf(b, 'sm-c1-out'), ['5400:18/0', '1310:0/18']);
+  assert.deepStrictEqual(linesOf(b, 'sl-c2-in'), ['1310:40/0', '5400:0/40'], 'two found, at the listed price 20');
 });
 
 // ---------- The cash book and expenses (§4 table 3) ----------
@@ -292,10 +295,10 @@ test('D-8: records before the start date make no entries; the stock, customers\'
   db.expenses = [{ id: 'e0', date: '2026-12-03', amount: 100, category: 'rent', placeId: 'cash' }];
   const b = ledger.build(db);
   assert.ok(!b.entries.some((e) => ['bill-b1', 'pay-o1-r1', 'exp-e0'].includes(e.id)), 'nothing dated before the start');
-  assert.deepStrictEqual(b.auto, { 1300: 180, 2300: -350 }, 'stock held and the order\'s money held, worked out');
+  assert.deepStrictEqual(b.auto, { 1310: 180, 2300: -350 }, 'stock held (the blanks\' account, D-73) and the order\'s money held, worked out');
   assert.ok(b.entries.some((e) => e.id === 'ship-o1'), 'shipped after the start: a sale of the period');
   assert.strictEqual(b.opening.date, '2026-12-10');
-  assert.deepStrictEqual(b.opening.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`), ['1300:180/0', '2300:0/350']);
+  assert.deepStrictEqual(b.opening.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`), ['1310:180/0', '2300:0/350']);
   assert.ok(b.opening.lines.every((l) => l.auto));
   assert.strictEqual(ledger.totals(b).get('2300').after, 0, 'the shipment takes the money the order held before the start');
 });
@@ -518,7 +521,7 @@ test('#184 materials used for an order\'s item follow its sale too: through 1320
   stock.addLot(db, { materialId: 'm1', qty: 10, unitCost: 18, date: '2026-12-02', source: 'bill', billId: 'bx', at: at('2026-12-02'), id: 'lot1' });
   stock.consume(db, { materialId: 'm1', qty: 2, kind: 'use', date: '2026-12-03', at: at('2026-12-03'), id: 'u1', itemId: 'i1', orderNo: 'POD-1001' });
   const b = ledger.build(db);
-  assert.deepStrictEqual(linesOf(b, 'sm-u1'), ['1320:36/0', '1300:0/36']);
+  assert.deepStrictEqual(linesOf(b, 'sm-u1'), ['1320:36/0', '1310:0/36']);
   assert.deepStrictEqual(linesOf(b, 'sm-u1-done'), ['5100:36/0', '1320:0/36']);
   assert.strictEqual(b.entries.find((e) => e.id === 'sm-u1-done').date, '2026-12-07');
 });

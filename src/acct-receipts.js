@@ -92,7 +92,7 @@ function cleanManual(db, body, { accounts = [] } = {}) {
   const amount = finance.amountOf(b.amount);
   if (amount === undefined) return { error: 'badAmount' };
   const account = String(b.account || '');
-  const allowed = accounts.filter((a) => !a.place && !a.box).map((a) => a.code);
+  const allowed = accounts.filter((a) => !a.place && !a.box && !a.group).map((a) => a.code); // (D-73: never a group)
   if (!allowed.includes(account)) return { error: 'badAccount' };
   const text = String(b.text == null ? '' : b.text).replace(/\s+/g, ' ').trim().slice(0, 200);
   if (!text) return { error: 'receiptText' };

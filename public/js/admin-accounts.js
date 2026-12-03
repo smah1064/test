@@ -273,6 +273,8 @@ window.AdminAccounts = (() => {
         ${stLine(esc(t('acc.making')), [esc(t('acc.makingSub')), giftSub], money(tt.itemCost))}
         ${stLine(esc(t('acc.shippingCost')), esc(t('acc.shipCharged', { v: money(tt.shippingCharged) })), money(tt.shippingCost))}
         ${stLine(esc(t('acc.grossProfit')) + approx, tt.revenue ? esc(t('acc.marginLine', { v: num(tt.margin) })) : '', money(tt.grossProfit), `t${rough ? ' rough' : ` ${cls(tt.grossProfit)}`}`)}
+        ${tt.suppliesUsed ? stLine(esc(t('acc.suppliesUsed')), esc(t('acc.suppliesUsedSub')), money(tt.suppliesUsed), 'acc-supplies') : ''}
+        ${tt.readyBack ? stLine(esc(t('acc.readyBack')), esc(t('acc.readyBackSub')), money(tt.readyBack), 'acc-ready-back') : ''}
         ${stLine(esc(t('acc.expensesTotal')), tt.expensesInOrders > 0 ? esc(t('acc.expInOrders', { v: money(tt.expensesInOrders) })) : '', money(tt.expenses))}
         ${losses}
         ${stLine(esc(t('acc.netProfit')) + approx, tt.otherIncome ? esc(t('acc.oc.income', { v: money(tt.otherIncome) })) : '', money(tt.netProfit), `t net${rough ? ' rough' : ` ${cls(tt.netProfit)}`}`)}
@@ -312,7 +314,7 @@ window.AdminAccounts = (() => {
     const costsRo = can('costs.edit') ? '' : ' disabled';
     const items = o.items.map((i) => `
       <div class="acc-cost-line" data-line="item:${esc(i.id)}">
-        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : ''))}` : ''} (${esc(t(SRC[i.costSource] || 'acc.src.current'))})</small></span>
+        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '') + (Number(i.costParts.supply) ? t('acc.partsSupply', { v: money(i.costParts.supply) }) : '') + (Number(i.costParts.packaging) ? t('acc.partsPack', { v: money(i.costParts.packaging) }) : ''))}` : ''} (${esc(t(SRC[i.costSource] || 'acc.src.current'))})</small></span>
         <input type="text" inputmode="decimal" autocomplete="off" data-num data-min="0" dir="ltr" value="${esc(boxNum(typedCost('item:' + i.id, i.costSource === 'actual' ? i.cost : '')))}" placeholder="${esc(boxNum(i.cost))}" data-acc-item-cost="${esc(i.id)}" aria-label="${esc(t('acc.realCost'))}: ${esc(tr(i.productName))}"${costsRo}>
       </div>`).join('');
     return `<div class="acc-costs">${items}
@@ -795,7 +797,7 @@ window.AdminAccounts = (() => {
     $('acc-exp-open').hidden = !(mayAdd && phone() && !acc.expForm);
   }
   // Materials, printing or shipping: already in each order's costs, said under the form (owner, 29 Nov).
-  function expCatNote() { $('exp-cat-note').hidden = !['materials', 'printing', 'shipping'].includes($('exp-cat').value); }
+  function expCatNote() { $('exp-cat-note').hidden = !['blanks', 'materials', 'printing', 'shipping'].includes($('exp-cat').value); }
   async function deleteExpense(id) {
     const e = acc.report.expenses.find((x) => x.id === id);
     if (!e) return;

@@ -161,7 +161,7 @@ function monthlyList(db, today) {
       const m = addMonths(month, k);
       const day = `${m}-${pad2(c.monthly.day)}`;
       if (day < start) continue;
-      const rec = (db.monthlyDue || []).find((x) => x.categoryId === c.id && x.month === m);
+      const rec = (db.monthlyDue || []).find((x) => (ledger.OLD_CATEGORY[x.categoryId] || x.categoryId) === c.id && x.month === m); // (D-73: an old «خامات» month is «خامات سادة»)
       let status = rec ? rec.status : day <= today ? 'due' : finance.addDays(today, 7) >= day ? 'soon' : null;
       if (!status) continue;
       if (rec && rec.status === 'confirmed' && rec.expenseId && ((db.expenses || []).find((e) => e.id === rec.expenseId) || {}).void) status = 'due';

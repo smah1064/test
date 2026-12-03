@@ -258,19 +258,20 @@ test('pure rules: the plan of an invoice, a fix\'s price list line, what was add
   assert.strictEqual(hinv.addedOn({ houseInvoices: [{ partyId: P, added: 30, createdAt: at }, { partyId: P, added: 20, createdAt: at, void: true }, { partyId: 'h-x', added: 5, createdAt: at }] }, P, today), 30);
 });
 
-test('«طباعة» is closed for new expenses (old ones keep it, tagged); «خامات» stays', async () => {
+test('«طباعة» is closed for new expenses (old ones keep it, tagged); the old «خامات» is «خامات سادة», with «مستلزمات إنتاج» beside it (D-73)', async () => {
   assert.strictEqual(accounting.cleanExpense({ date: today, amount: 10, category: 'printing' }).error, 'expensePrintingClosed');
-  assert.strictEqual(accounting.cleanExpense({ date: today, amount: 10, category: 'materials' }, { categories: ['materials'] }).expense.category, 'materials');
+  assert.strictEqual(accounting.cleanExpense({ date: today, amount: 10, category: 'materials' }, { categories: ['blanks', 'supplies'] }).expense.category, 'blanks');
   // Whatever «إعداد الدفاتر» saved, it stays closed.
   const cats = ledger.categoriesOf({ expenseCategories: [{ id: 'printing', code: '5200', name: { en: 'Printing', ar: 'طباعة' } }, { id: 'materials', code: '5100', name: { en: 'Materials', ar: 'خامات' } }] });
-  assert.deepStrictEqual(cats.map((c) => [c.id, Boolean(c.archived), Boolean(c.closed)]), [['printing', true, true], ['materials', false, false]]);
+  assert.deepStrictEqual(cats.map((c) => [c.id, c.code, Boolean(c.archived), Boolean(c.closed)]), [['printing', '5200', true, true], ['blanks', '5100', false, false], ['supplies', '5110', false, false]]);
   const r = await call('/api/admin/expenses', 'POST', { date: today, category: 'printing', amount: 100, description: 'x' }, owner);
   assert.strictEqual(r.status, 400, r.text);
   assert.strictEqual(r.json.code, 'expensePrintingClosed');
   assert.strictEqual((await call('/api/admin/expenses', 'POST', { date: today, category: 'materials', amount: 100, description: 'خيط' }, owner)).status, 201);
   const acc = (await call(`/api/admin/accounts?from=${day1}&to=${today}`, 'GET', undefined, owner)).json;
   assert.ok(!acc.categories.includes('printing'), 'not offered');
-  assert.ok(acc.categories.includes('materials'));
+  assert.ok(acc.categories.includes('blanks') && acc.categories.includes('supplies') && !acc.categories.includes('materials'), 'two types now (D-73): «خامات سادة» and «مستلزمات إنتاج»');
+  assert.strictEqual(acc.expenses.find((e) => e.description === 'خيط').category, 'blanks', 'an old screen\'s «خامات» is «خامات سادة»');
   assert.ok(acc.categoryList.find((c) => c.id === 'printing').closed, 'named, for the old ones');
   assert.strictEqual(acc.expenses.find((e) => e.id === 'old-print').category, 'printing', 'the old one keeps it');
   // A sub-box can't spend under it either.

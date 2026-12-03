@@ -26,7 +26,12 @@ chart. The screens put the plain word first and the technical one after it when 
 | ميزان المراجعة | Trial balance | Every account's debit and credit totals: they must be equal. |
 | مجمل الربح | Gross profit | Sales less the cost of what was sold. |
 | صافي المكسب | Net profit | Gross profit less the expenses. |
-| تكلفة المبيعات | Cost of sales | What making and sending the orders cost: materials, printers & workshops, the courier, waste, gifts. |
+| تكلفة المبيعات | Cost of sales | What making and sending the orders cost: blanks, production supplies, packaging, printers & workshops, the courier, waste, gifts. |
+| خامات سادة | Blanks | The piece a product is made on (a blank T-shirt, a blank mug…), counted in pieces, one per order piece. Stock 1310, used 5100 (D-73). |
+| مستلزمات إنتاج | Production supplies | What is used up making it (thread, paper rolls, DTF film, ink…). Stock 1330, used 5110; handed to a printer or workshop they count as spent that day (D-73). Never one word «خامات» for both. |
+| الخامة السادة (في تكلفة القطعة) | The blank (in a piece's cost) | The part of a piece's cost that is its blank: from stock at what it cost, else the blank cost typed in «الأسعار والتكاليف». Production supplies are not in it (D-73). |
+| مستلزمات إنتاج اتصرفت | Production supplies used | The profit report's own line for the period: supplies handed to printers & workshops or issued, less what they gave back (D-73). |
+| من غير نوع | No kind | A bill line with no stock item and no kind, or a supplier's discount with no goods: booked on 5110, flagged so Finance sees it (D-73). |
 | المصروفات | Expenses | The running costs: rent, salaries, ads, utilities… |
 | بند مصروف | Expense category | A kind of expense, with its own account (إيجار 6100…). Management adds and renames them. |
 | مصروف متكرر / شهري | Monthly expense | One that comes back every month (rent): proposed on its day, counted once confirmed. |
@@ -88,7 +93,11 @@ chart. The screens put the plain word first and the technical one after it when 
 | 1101… | الخزنة، البنك، فودافون كاش، إنستاباي، وأي مكان تاني | Cash box, Bank, Vodafone Cash, InstaPay, and any other place | Asset, one per cash place, in order |
 | 1150… | صندوق <الاسم> | <name>'s box | Asset, one per sub-box (stage 2) |
 | 1200 | شيكات تحت التحصيل | Cheques to collect | Asset |
-| 1300 | المخزون (القطع السادة والخامات) | Stock (blanks and materials) | Asset |
+| 1300 | المخزون | Stock | Asset, the GROUP of 1310, 1330, 1340 and 1345: its balance is theirs added up (plus any old line typed to 1300 by hand before the split, kept there). Not picked for a new entry (D-73). |
+| 1310 | مخزون خامات سادة | Blanks in stock | Asset, in 1300 |
+| 1330 | مخزون مستلزمات إنتاج | Production supplies in stock | Asset, in 1300 |
+| 1340 | مخزون تغليف | Packaging in stock | Asset, in 1300 |
+| 1345 | منتجات جاهزة (مرتجعة) | Ready-made (returned) | Asset, in 1300: a made item a customer returned and Management kept, at its full cost (blank + the printer's or workshop's charge); used later 5100, as a gift 5500 (D-73) |
 | 1320 | شغل تحت التنفيذ | Work in progress | Asset (a job's printing and materials until its order ships; #184, D-57) |
 | 1350 | لينا عند الغير | Owed to us | Asset |
 | 1400 | سلف العاملين | Staff advances | Asset, per employee |
@@ -115,7 +124,8 @@ chart. The screens put the plain word first and the technical one after it when 
 | 4300 | الخصومات | Discounts | Income (minus) |
 | 4400 | مرتجعات ومبالغ اترجعت | Refunds after delivery | Income (minus) |
 | 4500 | إيرادات تانية | Other income | Income |
-| 5100 | القطع السادة والخامات المستخدمة | Blanks and materials used | Cost of sales |
+| 5100 | خامات سادة مستخدمة | Blanks used | Cost of sales (and the expense type «خامات سادة», `blanks`; the old `materials` reads as it, D-73) |
+| 5110 | مستلزمات إنتاج مستخدمة | Production supplies used | Cost of sales (and the expense type «مستلزمات إنتاج», `supplies`, D-73) |
 | 5150 | التغليف المستخدم | Packaging used | Cost (wh: «المخزن»: packaging issued in bulk to the packing table; Management's choice of 3 Dec 2026 on #205, docs/warehouse/decisions.md W-77) |
 | 5200 | الطباعة والتنفيذ عند المطابع والورش | Printers & workshops | Cost of sales |
 | 5300 | تكلفة الشحن | Courier cost | Cost of sales |

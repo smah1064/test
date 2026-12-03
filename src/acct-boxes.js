@@ -82,7 +82,9 @@ function cleanExpense(db, body, { today, limit }) {
   const amount = finance.amountOf(b.amount);
   if (amount === undefined) return { error: 'badAmount' };
   const cats = ledger.categoriesOf(db).filter((c) => !c.archived);
-  if (!cats.some((c) => c.id === b.categoryId)) return { error: 'badCategory' };
+  // (D-73: an old screen's 'materials' is «خامات سادة», 'blanks'.)
+  const categoryId = ledger.OLD_CATEGORY[b.categoryId] || b.categoryId;
+  if (!cats.some((c) => c.id === categoryId)) return { error: 'badCategory' };
   const what = text(b.text, 200);
   if (!what) return { error: 'boxExpenseText' };
   const date = finance.isDay(b.date) ? b.date : today;
@@ -90,7 +92,7 @@ function cleanExpense(db, body, { today, limit }) {
   if (date > today || date < finance.addDays(today, -45)) return { error: 'badDate' };
   // Over the limit: it waits for Management BEFORE it is paid (decision 5b).
   const status = amount > Number(limit || 0) ? 'request' : 'waiting';
-  return { expense: { amount, categoryId: b.categoryId, text: what, date, status } };
+  return { expense: { amount, categoryId, text: what, date, status } };
 }
 
 // ---------- Posting (plan §4 "New records"; D-28, D-29) ----------
