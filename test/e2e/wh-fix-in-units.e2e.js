@@ -4,7 +4,8 @@
 // receive form's total under the lines and its «1» step added T-shirts and metres of vinyl together («١٥٫٥ قطعة»).
 // Now the total is per unit, pieces first («١٢ قطعة، ٣٫٥ متر · سطرين» / "12 pieces, 3.5 metre · 2 lines"), and the
 // step says the number only when every line is in pieces. Pieces alone stay as before. Arabic on a phone, English on
-// a computer; nothing sideways; no page errors. (public/js/admin-warehouse-in.js unitTotals / totalSaid.)
+// a computer; nothing sideways; no page errors. (public/js/admin-warehouse-in.js unitTotals / totalSaid.) #216 on the same
+// form: the number keypad for pieces (whole numbers only), the decimal one for metres.
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
@@ -70,6 +71,9 @@ test('#218 on «الاستلام» (Arabic, phone): pieces and metres are never 
   // Before: «١٥٫٥ قطعة، سطرين».
   assert.strictEqual(await text(page, '#wh-root [data-in-total]'), '١٢ قطعة، ٣٫٥ متر، سطرين');
   assert.match(await text(page, '#wh-root [data-in-step1]'), /^اللي هتعده بيدخل الرف/);
+  // #216: pieces take whole numbers: the number keypad for them, the decimal one for metres.
+  assert.strictEqual(await page.getAttribute(`#wh-root [data-in-q="${M.box.id}"]`, 'inputmode'), 'numeric');
+  assert.strictEqual(await page.getAttribute(`#wh-root [data-in-q="${M.vinyl.id}"]`, 'inputmode'), 'decimal');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(wide <= 1, `${wide}px sideways`);
   assert.deepStrictEqual(page.errors, []);

@@ -357,6 +357,9 @@ window.AdminWarehouseIn = (() => {
     const said = k.seesQty() ? t('wh.in.savedLine', { no: n.no, n: k.num(pieces) }) : t('wh.in.savedLineNoQty', { no: n.no });
     return `<div class="rule ok in-saved"><span aria-hidden="true">✓</span><span>${esc(said)}${early > 0 && k.seesQty() ? ` ${esc(t('wh.in.savedEarly', { n: k.num(early) }))}` : ''}</span><span class="wacts"><button type="button" class="btn btn-sm" data-in-print="${esc(n.id)}">🖨️ ${esc(t('wh.in.print'))}</button>${labelsBtn(k, n)}</span></div>`;
   }
+  /** #216: the keypad: whole numbers for an item counted in pieces (the server refuses a part of one), a decimal point
+   *  for metres, litres… (as «الجرد» and «الورش»). */
+  const keypad = (unit) => (!unit || unit === 'piece' ? 'numeric' : 'decimal');
   /** One stock item in the form: its grid per colour (or one box), each colour's total. */
   function itemBlock(k, st, mid) {
     const { t, esc } = k;
@@ -368,7 +371,7 @@ window.AdminWarehouseIn = (() => {
     const input = (l, label) => {
       const key = keyOf(mid, l.id);
       const v = vals[l.id] == null ? '' : vals[l.id];
-      return `<input class="in-q${bad.has(key) ? ' bad' : ''}" data-in-q="${esc(mid)}" data-v="${esc(l.id)}" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="${esc(k.num(0))}" aria-label="${esc(label)}">`;
+      return `<input class="in-q${bad.has(key) ? ' bad' : ''}" data-in-q="${esc(mid)}" data-v="${esc(l.id)}" inputmode="${keypad(m.unit)}" autocomplete="off" value="${esc(v)}" placeholder="${esc(k.num(0))}" aria-label="${esc(label)}">`;
     };
     const head = `<h3 class="in-ih"><span>${esc(m.name)}${m.productCode ? ` <span class="muted small">${k.code(String(m.productCode))}</span>` : ''}</span><button type="button" class="in-x" data-in-remove="${esc(mid)}" aria-label="${esc(t('wh.in.remove', { name: m.name }))}">✕</button></h3>`;
     if (!rows) {
@@ -570,7 +573,7 @@ window.AdminWarehouseIn = (() => {
     const rows = lines.map((l) => {
       const key = keyOf(l.materialId, l.variantId);
       const nm = k.tr(l.name) || k.lineName(l.materialId, l.variantId);
-      return { cells: [`${esc(nm)}${l.code ? `<small>${k.code(l.code)}</small>` : ''}`, ...(qty ? [k.num(l.qty)] : []), `<input class="win in-in in-rq${(r.bad || []).includes(key) ? ' bad' : ''}" data-in-ret-qty="${esc(key)}" inputmode="decimal" autocomplete="off" value="${esc(r.values[key] == null ? '' : r.values[key])}" placeholder="${esc(k.num(0))}" aria-label="${esc(t('wh.in.retBackQty', { name: nm }))}">`, sel(key)] };
+      return { cells: [`${esc(nm)}${l.code ? `<small>${k.code(l.code)}</small>` : ''}`, ...(qty ? [k.num(l.qty)] : []), `<input class="win in-in in-rq${(r.bad || []).includes(key) ? ' bad' : ''}" data-in-ret-qty="${esc(key)}" inputmode="${keypad((k.itemOf(l.materialId) || {}).unit)}" autocomplete="off" value="${esc(r.values[key] == null ? '' : r.values[key])}" placeholder="${esc(k.num(0))}" aria-label="${esc(t('wh.in.retBackQty', { name: nm }))}">`, sel(key)] };
     });
     const cols = [[t('wh.col.item')], ...(qty ? [[t('wh.in.retUsed'), 'n']] : []), [t('wh.in.retBackCol'), 'n'], [t('wh.in.retTo')]];
     const earlier = (it.notes || []).map((n) => `${k.noteNo(n.no)} ${esc(k.day(n.date))}: ${esc((n.lines || []).map((l) => `${k.tr(l.name)}${l.qty != null && k.seesQty() ? ` ×${k.num(l.qty)}` : ''} ${t(`wh.in.retTo.${l.to}`)}`).join(k.ar() ? '، ' : ', '))}`).join('<br>');
