@@ -94,6 +94,8 @@
     #items .cart-item > .actions { grid-column: 1 / -1; flex-wrap: nowrap; margin-top: 2px; }
     #items .cart-item > .actions .btn-sm { white-space: nowrap; }
     @media (max-width: 380px) { #items .cart-item > .actions .share-btn span { display: none; } }
+    /* #238: an item that can't be ordered gets a fifth button («احفظه لبعدين»): that row may take a second line on a phone. */
+    #items .cart-item > .actions.has-later { flex-wrap: wrap; row-gap: 8px; }
     /* The proof under its item: one line (owner, 29 Nov). */
     .cart-proof-line { margin: 0; padding: 10px 14px 12px; border-top: 1px solid var(--line); background: none; }
     .proof-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 15px; }
@@ -1134,7 +1136,7 @@
         // Share its picture (an item with no picture has nothing to share).
         const share = item.previewUrl ? `<button class="btn btn-sm share-btn" type="button" id="share-${i}" data-share="${esc(item.designId)}" aria-label="${esc(t('cartShare.label', { product: tr(item.productName) }))}">${SHARE_ICON}<span>${esc(t('cartShare.button'))}</span></button>` : '';
         return `
-              <div class="actions">
+              <div class="actions${stuck ? ' has-later' : ''}">
                 ${edit}
                 ${stuck ? later : ''}
                 <button class="btn btn-sm btn-danger" type="button" id="rm-${i}" data-remove="${i}">${esc(t('cart.remove'))}</button>
@@ -1500,8 +1502,9 @@
         // The field folds into "Have a discount code?" until it is asked for, a code is in use or there is a word about one.
         showCouponField(couponOpen || Boolean(couponCode) || Boolean(refused) || Boolean(couponNote && couponNote.code));
         document.getElementById('subtotal').textContent = money(subtotal);
-        document.getElementById('sel-count').textContent = t('cartSel.count', { items: itemsWord(picked.length) });
-        document.getElementById('bar-count').textContent = t('cartSel.count', { items: itemsWord(picked.length) });
+        // #239: the count is of what will be ordered, as the amount next to it is (an item that can't be ordered now is in neither).
+        document.getElementById('sel-count').textContent = t('cartSel.count', { items: itemsWord(orderable.length) });
+        document.getElementById('bar-count').textContent = t('cartSel.count', { items: itemsWord(orderable.length) });
         // (Nothing that can be ordered: no "free" shipping to show.)
         document.getElementById('shipping').textContent = !orderable.length ? t('cart.nothingToShip') : baseShipping ? money(baseShipping) : t('free');
         document.getElementById('express-line').hidden = !expressNow;

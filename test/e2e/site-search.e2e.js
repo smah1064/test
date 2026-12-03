@@ -155,3 +155,36 @@ test('Enter opens the home page\'s full results for the words', { timeout: 60000
     }
   }
 });
+
+// #235: on a computer the gift tiles and rows above «كل المنتجات» were drawn after the browser had jumped to #products,
+// so Enter landed on the tiles with the results ~3,200 px further down. Now the results' section is in view.
+test('Enter on a computer lands on the results, not on the rows above them (#235)', { timeout: 60000 }, async () => {
+  for (const lang of ['ar', 'en']) {
+    const ctx = await context(lang, { viewport: { width: 1366, height: 800 } });
+    try {
+      const page = await ctx.newPage();
+      await page.goto(`${srv.base}/designs`);
+      // (The products arrive a moment after the page, as on a real connection: the browser has jumped to #products by then.)
+      // (As on the tester's computer: the page is left where the early jump put it, ~800 px down, above the rows drawn later.)
+      await ctx.route('**/api/products', async (route) => {
+        await new Promise((r) => setTimeout(r, 1000));
+        if (new URL(page.url()).pathname === '/') await page.evaluate(() => window.scrollTo(0, 800)).catch(() => {});
+        await route.continue();
+      });
+      await page.click('[data-site-search]');
+      await page.keyboard.type(lang === 'ar' ? 'مج' : 'cards');
+      await page.keyboard.press('Enter');
+      await page.waitForURL((u) => u.pathname === '/' && u.hash === '#products');
+      await page.waitForSelector('.hm-gcard');
+      await page.waitForLoadState('load');
+      await page.waitForFunction(() => {
+        const r = document.getElementById('products').getBoundingClientRect();
+        return r.top > -60 && r.top < 200;
+      }, null, { timeout: 5000 }).catch(() => {});
+      const top = await page.evaluate(() => Math.round(document.getElementById('products').getBoundingClientRect().top));
+      assert.ok(top > -60 && top < 200, `${lang}: «كل المنتجات» is ${top}px from the top of the window`);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
