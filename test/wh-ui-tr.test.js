@@ -76,9 +76,12 @@ const ITEMS = [
   { id: 'mug', name: 'مج سيراميك', unit: 'piece', kind: 'blank', lines: [{ id: '', code: '2001', mode: 'stock', lowAt: 10, shelf: 60, reserved: 0, wasteHeld: 0, available: 60, atPlaces: { main: 60, nasr: 0 }, onTheWay: 0, between: 0, atWorkshops: 0, value: 2160 }] },
 ];
 const nm = (en, ar) => ({ en, ar });
+const SENT_AT = new Date(Date.now() - 60 * 1000).toISOString();
+const SENT_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(SENT_AT));
 const TR7 = {
   id: 'n7', no: 'TR-0007', type: 'transfer', status: 'sent', from: 'main', to: 'nasr', fromName: PLACES[0].name, toName: PLACES[1].name,
-  at: '2026-12-03T08:40:00Z', date: '2026-12-03', by: 'محمود حسن', pieces: 18, value: 1002,
+  // (Sent today, whatever day the tests run on: «اتبعت النهارده». It was fixed to 3 Dec and failed after midnight.)
+  at: SENT_AT, date: SENT_DAY, by: 'محمود حسن', pieces: 18, value: 1002,
   lines: [
     { materialId: 'tee', variantId: 'white|S', qty: 6, value: 570, name: nm('Plain cotton T-shirt · White S', 'تيشيرت قطن سادة · أبيض S'), code: '1001-01-01', unit: 'piece' },
     { materialId: 'mug', variantId: '', qty: 12, value: 432, name: nm('Ceramic mug', 'مج سيراميك'), code: '2001', unit: 'piece' },
