@@ -8473,6 +8473,10 @@
     }
     if (st.side !== original) await showSide(original);
     canvas.requestRenderAll();
+    // #243: the empty back drawn for the preview showed «ابدأ تصميمك»; with the front (an uploaded picture loads after the
+    // side is back) the hint is worked out again, now and once the picture is drawn, so it never covers the design.
+    positionStartHere();
+    requestAnimationFrame(() => positionStartHere());
     // (A card that opens from the right stands hinged on its right edge in 3D.)
     const shown = rightBound() && st.product.model && st.product.model.type === 'foldcard' ? { ...st.product, model: { ...st.product.model, hinge: 'right' } } : st.product;
     window.POD_PREVIEW.open({ product: shown, color: color(), sides, startSide: hostOf(original), viewScale: POD.sizeView(st.product, st.sizeId), ...(flip ? { flip } : {}) });
