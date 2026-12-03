@@ -12,9 +12,12 @@
  *    missing, and unused (spares handed over and not needed, back on our shelf). Good: the order's pieces, made: used
  *    for its item there and then (as an item's materials: through 1320 until the order ships). Spoiled and missing: the
  *    gap, still at the workshop's place, waiting for Management.
- *  - The gap is always Management's decision (W-10, no tick changes it): the workshop pays (Dr 2150 its account / Cr
- *    1300 at the pieces' cost; on its statement it comes off what we owe it) or it is our waste (Dr 5400 / Cr 1300); for
- *    the whole gap at once, or line by line and piece by piece.
+ *  - The gap: the printer or workshop pays (Dr 2150 its account / Cr 1300 at the pieces' cost; on its statement it
+ *    comes off what we owe it) or it is our waste (Dr 5400 / Cr 1300); for the whole gap at once, or line by line and
+ *    piece by piece. No printing in house (Management, 3 Dec 2026; picture ni-w4a, W-93): the printer or workshop pays
+ *    by default, booked as the return is saved (`decision.byDefault`), with no decision to wait for. Only Management
+ *    changes it («خليها علينا», or piece by piece: `applyChange`), while its month is open. A gap saved before that
+ *    waits for his decision as it did (W-10).
  *  - An item with a hand-over: the pieces handed over for it, and the good pieces that came back, count as given to it.
  *    It reserves, is issued, and takes when it is done only what is left of what it takes (`planLeft`); a remade item
  *    (its first pieces spoiled) takes again.
@@ -349,8 +352,8 @@ function cleanBack(db, ho, body, { productOf = null, place = null } = {}) {
 }
 /**
  * What came back, applied. Good: used for the hand-over's item, from the workshop's place. Unused: back on our shelf
- * (phase 2: at `to`, any of our places; by default the one it went out from, W-89). Spoiled and missing: the gap, left
- * at the workshop's place for Management (`status: 'waiting'`, with its value). Returns the note (WR-…), which says the
+ * (phase 2: at `to`, any of our places; by default the one it went out from, W-89). Spoiled and missing: the gap (with its value),
+ * charged to the printer or workshop at once (no printing in house, picture ni-w4a; Management can change it). Returns the note (WR-…), which says the
  * place it came back to when that isn't `main`; the hand-over is closed when nothing of it is out any more.
  */
 function applyBack(db, ho, { lines, note = '', date, at, by = null, newId, to = fromOf(ho) }) {
@@ -379,8 +382,14 @@ function applyBack(db, ho, { lines, note = '', date, at, by = null, newId, to = 
     ...(by ? { by } : {}), ...(note ? { note } : {}), ...(to !== MAIN ? { placeId: to } : {}),
   });
   if (linesLeft(db, ho).every((x) => x.left <= 1e-9)) ho.status = 'back';
+  // (No printing in house, picture ni-w4a: the gap is the printer's or workshop's at once, Management can change it.)
+  if (gap.length) applyDecision(db, n, { lines: gap.map((g) => ({ materialId: g.materialId, variantId: g.variantId, house: round3(g.spoiled + g.missing), waste: 0 })), date, at, newId, byDefault: true });
   return n;
 }
+/** A gap the printer or workshop pays by default (picture ni-w4a) that Management hasn't changed. */
+const chargedByDefault = (n) => Boolean(n && n.type === 'back' && n.decision && n.decision.byDefault && !(n.decision.changes || []).length);
+/** Management decided this gap himself, or changed the default: its photos are closed (#227). */
+const decidedByMg = (n) => Boolean(n && n.type === 'back' && n.decision && !chargedByDefault(n));
 
 // ---------- Management's decision on a gap ----------
 /**
@@ -413,7 +422,7 @@ function cleanDecision(note, body, db = null) {
  * (a 'waste' move: Dr 5400 / Cr 1300), each at the pieces' cost (first in, first out at the workshop's place). Returns
  * the note, decided.
  */
-function applyDecision(db, note, { lines, date, at, by = null, newId }) {
+function applyDecision(db, note, { lines, date, at, by = null, newId, byDefault = false }) {
   const place = note.partyId;
   // (Stored as `charged` (the workshop pays) and `wasted` (ours), pieces, with `chargedCost` and `wastedCost`, money.)
   const rows = lines.map((l) => {
@@ -434,7 +443,66 @@ function applyDecision(db, note, { lines, date, at, by = null, newId }) {
     return row;
   });
   note.status = 'done';
-  note.decision = { date, at, ...(by ? { by } : {}), lines: rows, chargedCost: round2(rows.reduce((n, r) => n + r.chargedCost, 0)), wastedCost: round2(rows.reduce((n, r) => n + r.wastedCost, 0)) };
+  note.decision = { date, at, ...(by ? { by } : {}), ...(byDefault ? { byDefault: true } : {}), lines: rows, chargedCost: round2(rows.reduce((n, r) => n + r.chargedCost, 0)), wastedCost: round2(rows.reduce((n, r) => n + r.wastedCost, 0)) };
+  return note;
+}
+
+// ---------- Management changes a decided gap (no printing in house, picture ni-w4a) ----------
+const sameLine = (a, b) => a.materialId === b.materialId && (a.variantId || '') === (b.variantId || '');
+/** The stock moves of a gap's decision, of one line: the printer's or workshop's ('charge') and our waste ('waste'). */
+const gapMoves = (db, note, line) => (db.stockMoves || []).filter((mv) => mv.noteId === note.id && !mv.undone && !mv.wasUse
+  && (mv.kind === 'charge' || mv.kind === 'waste') && sameLine(mv, line));
+/**
+ * Management's change of a decided gap, as sent: { pays: 'house'|'waste' } or { lines: [{ materialId, variantId, house,
+ * waste }] }, as cleanDecision. Returns { lines } or { error } ('whGapNotDecided': not decided yet; 'whGapSame': it is
+ * booked so already).
+ */
+function cleanChange(note, body, db = null) {
+  if (!note || note.type !== 'back' || !note.gap || !note.decision) return { error: 'whGapNotDecided' };
+  const r = cleanDecision({ ...note, status: 'waiting' }, body, db);
+  if (r.error) return r;
+  const now = (l) => (note.decision.lines || []).find((x) => sameLine(x, l)) || { charged: 0 };
+  if (r.lines.every((l) => Math.abs((Number(now(l).charged) || 0) - l.house) < 1e-9)) return { error: 'whGapSame' };
+  return r;
+}
+/**
+ * The change, applied: pieces move between the printer's or workshop's charge and our waste by changing their moves'
+ * kind (a move carved in two when only some of its pieces change, `stock.splitMove`), so each keeps its pieces, its cost
+ * and its day (the route checks that day's month is open). Each line's charged and wasted pieces and money, and the
+ * totals, follow; `decision.changes` keeps who changed what, when. Returns the note.
+ */
+function applyChange(db, note, { lines, date, at, by = null }) {
+  const was = (note.decision.lines || []).map((r) => ({ materialId: r.materialId, variantId: r.variantId, charged: r.charged || 0, wasted: r.wasted || 0 }));
+  const rows = [];
+  for (const l of lines) {
+    const moves = gapMoves(db, note, l);
+    const charged = round3(moves.filter((m) => m.kind === 'charge').reduce((n, m) => n + m.qty, 0));
+    const flip = (from, to, qty) => {
+      let need = round3(qty);
+      for (const mv of moves.filter((m) => m.kind === from).reverse()) {
+        if (need <= 1e-9) break;
+        const part = mv.qty > need + 1e-9 ? stock.splitMove(db, mv, need) : mv;
+        need = round3(need - part.qty);
+        part.kind = to;
+        if (to === 'charge') part.partyId = note.partyId;
+        else delete part.partyId;
+        part.changes = [...(part.changes || []), { at, from, ...(by ? { by } : {}) }];
+      }
+    };
+    if (l.house < charged - 1e-9) flip('charge', 'waste', charged - l.house);
+    if (l.house > charged + 1e-9) flip('waste', 'charge', l.house - charged);
+    const now = gapMoves(db, note, l);
+    const sum = (k, f) => now.filter((m) => m.kind === k).reduce((n, m) => n + m[f], 0);
+    const row = { materialId: l.materialId, variantId: l.variantId, charged: round3(sum('charge', 'qty')), wasted: round3(sum('waste', 'qty')), chargedCost: round2(sum('charge', 'cost')), wastedCost: round2(sum('waste', 'cost')) };
+    const first = (k) => (now.find((m) => m.kind === k) || {}).id;
+    if (first('charge')) row.chargedMoveId = first('charge');
+    if (first('waste')) row.wastedMoveId = first('waste');
+    rows.push(row);
+  }
+  note.decision.lines = rows;
+  note.decision.chargedCost = round2(rows.reduce((n, r) => n + r.chargedCost, 0));
+  note.decision.wastedCost = round2(rows.reduce((n, r) => n + r.wastedCost, 0));
+  note.decision.changes = [...(note.decision.changes || []), { date, at, ...(by ? { by } : {}), was }];
   return note;
 }
 
@@ -447,4 +515,5 @@ module.exports = {
   BACK_KINDS, keyOf, wholeOnly, qtyFor, lineLabel, wasteHeld, wasteByMaterial, shelfFree, heldCheck,
   noteOf, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt, fromOf,
   cleanLines, cleanHandover, applyHandover, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
+  chargedByDefault, decidedByMg, cleanChange, applyChange,
 };

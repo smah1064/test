@@ -11,6 +11,7 @@ const wh = require('../src/warehouse');
 const whIn = require('../src/wh-receive');
 const whOut = require('../src/wh-issue');
 const whHouse = require('../src/wh-house');
+const { gapAsBefore } = require('./helpers/wh-gap-before');
 const whControl = require('../src/wh-control');
 const skus = require('../src/sku');
 
@@ -63,7 +64,9 @@ test('pieces take whole numbers in what comes back from a workshop, Management\'
   const ho = whHouse.applyHandover(db, { ...h, order, item, ...ctx() });
   assert.deepStrictEqual(whHouse.cleanBack(db, ho, { lines: [{ materialId: 'm-tee', variantId: W_M, good: 2.5, spoiled: 0.5 }] }), whole('Tee blank'));
   const back = whHouse.cleanBack(db, ho, { lines: [{ materialId: 'm-tee', variantId: W_M, good: 2, spoiled: 2 }] });
-  const wr = whHouse.applyBack(db, ho, { ...back, ...ctx(13) });
+  // (A gap saved before no printing in house waits for Management's split; one saved since is the workshop's, and
+  // Management's change of it takes whole pieces too: test/wh-house.test.js.)
+  const wr = gapAsBefore(db, whHouse.applyBack(db, ho, { ...back, ...ctx(13) }));
   assert.strictEqual(wr.status, 'waiting');
   const split = (house, waste) => whHouse.cleanDecision(wr, { lines: [{ materialId: 'm-tee', variantId: W_M, house, waste }] }, db);
   assert.deepStrictEqual(split(1.5, 0.5), whole('Tee blank'));

@@ -9,6 +9,7 @@ const stock = require('../src/stock');
 const ledger = require('../src/ledger');
 const wh = require('../src/warehouse');
 const whHouse = require('../src/wh-house');
+const { gapAsBefore } = require('./helpers/wh-gap-before');
 const whControl = require('../src/wh-control');
 const whLabels = require('../src/wh-labels');
 const whReports = require('../src/wh-reports');
@@ -127,15 +128,22 @@ test('losses per workshop: handed over, back good / unused / spoiled / missing, 
   };
   const h1 = hand([{ materialId: 'm-tee', variantId: W_M, qty: 6 }], '2026-12-02');
   const b1 = back(h1, [{ materialId: 'm-tee', variantId: W_M, good: 3, spoiled: 1, missing: 1, unused: 1 }], '2026-12-04');
+  // (Two gaps saved before no printing in house: one Management decided, one waiting; then one charged by default.)
+  gapAsBefore(db, b1);
   whHouse.applyDecision(db, b1, { lines: [{ materialId: 'm-tee', variantId: W_M, house: 1, waste: 1 }], date: '2026-12-05', at: at('2026-12-05'), by: 'ezzat', newId });
   const h2 = hand([{ materialId: 'm-tee', variantId: W_L, qty: 4 }], '2026-12-06');
-  back(h2, [{ materialId: 'm-tee', variantId: W_L, good: 1, spoiled: 1 }], '2026-12-07');
+  gapAsBefore(db, back(h2, [{ materialId: 'm-tee', variantId: W_L, good: 1, spoiled: 1 }], '2026-12-07'));
   const [r] = whReports.houseLosses(db);
   assert.deepStrictEqual([r.partyId, r.handovers, r.handed, r.good, r.unused, r.spoiled, r.missing, r.stillOut], ['h-nour', 2, 10, 4, 1, 2, 1, 2]);
   assert.deepStrictEqual([r.charged, r.wasted, r.chargedCost, r.wastedCost, r.gapWaiting, r.gapWaitingCost], [1, 1, 95, 95, 1, 95]);
   assert.strictEqual(r.lossRate, 37.5, '(2 spoiled + 1 missing) ÷ 8 back');
   const [early] = whReports.houseLosses(db, { from: '2026-12-01', to: '2026-12-05' });
   assert.deepStrictEqual([early.handovers, early.handed, early.good, early.gapWaiting], [1, 6, 3, 0]);
+  // Saved since (picture ni-w4a): charged to the workshop at once.
+  const h3 = hand([{ materialId: 'm-tee', variantId: W_L, qty: 2 }], '2026-12-08');
+  back(h3, [{ materialId: 'm-tee', variantId: W_L, good: 1, missing: 1 }], '2026-12-09');
+  const [r3] = whReports.houseLosses(db);
+  assert.deepStrictEqual([r3.charged, r3.chargedCost, r3.wasted, r3.gapWaiting], [2, 190, 1, 1]);
 });
 
 test('slow-moving lines: on our shelf, not used for the days asked; the count sheet: every line, blind, blanks first', () => {

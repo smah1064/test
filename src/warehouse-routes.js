@@ -86,7 +86,10 @@ const WORDS = {
   whBackTooMany: { en: 'More than is still out for «{name}»: {left} at most.', ar: 'أكتر من اللي لسه بره من «{name}»: {left} بالكتير.' },
   whGapGone: { en: 'That return isn\'t there.', ar: 'الاستلام ده مش موجود.' },
   whGapDecided: { en: 'That gap was already decided.', ar: 'الفرق ده اتقرر قبل كده.' },
-  whGapLines: { en: 'Decide every spoiled or missing piece: the workshop pays, or our waste.', ar: 'قرر كل قطعة بايظة أو ناقصة: الورشة تتحمّل، ولا هالك علينا.' },
+  whGapLines: { en: 'Decide every spoiled or missing piece: the printer or workshop pays, or our waste.', ar: 'قرر كل قطعة بايظة أو ناقصة: المطبعة/الورشة تتحمّل، ولا هالك علينا.' },
+  // (No printing in house, picture ni-w4a: Management changes a gap booked to the printer or workshop.)
+  whGapNotDecided: { en: 'That gap isn\'t booked yet: decide it first.', ar: 'الفرق ده لسه متسجلش: قرره الأول.' },
+  whGapSame: { en: 'Nothing changes: the gap is booked that way already.', ar: 'مفيش حاجة هتتغير: الفرق متسجل كده أصلًا.' },
   whHandedOver: { en: 'What it takes is already with a workshop (a hand-over slip), or came back made.', ar: 'خاماتها متسلّمة لورشة (إيصال تسليم)، أو رجعت متعملة.' },
   whItemCode: { en: 'An item\'s code is up to 24 letters, digits, dots or dashes, e.g. S-DTF-60.', ar: 'كود الصنف لحد ٢٤ حرف إنجليزي أو رقم أو نقطة أو شرطة، مثلًا S-DTF-60.' },
   whItemCodeUsed: { en: 'Another stock item has that code.', ar: 'فيه صنف تاني بالكود ده.' },
@@ -1253,8 +1256,8 @@ function mount(app, deps) {
     const who = partyName(n.partyId);
     const sum = (k) => n.lines.reduce((x, l) => x + (l[k] || 0), 0);
     const gap = n.gap ? n.gap.pieces : 0;
-    res.locals.summary = L(`Back from ${who.en} ${n.no} (${ho.no})${atSaid(n, 'en')}: ${sum('good')} good, ${sum('spoiled')} spoiled, ${sum('missing')} missing${sum('unused') ? `, ${sum('unused')} unused` : ''}${gap ? '; the gap waits for Management' : ''}`,
-      `استلام من ${who.ar} ${n.no} (${ho.no})${atSaid(n, 'ar')}: ${arNum(sum('good'))} سليم، ${arNum(sum('spoiled'))} بايظ، ${arNum(sum('missing'))} ناقص${sum('unused') ? `، ${arNum(sum('unused'))} ما اتستخدمش` : ''}${gap ? '؛ الفرق مستني قرار الإدارة' : ''}`);
+    res.locals.summary = L(`Back from ${who.en} ${n.no} (${ho.no})${atSaid(n, 'en')}: ${sum('good')} good, ${sum('spoiled')} spoiled, ${sum('missing')} missing${sum('unused') ? `, ${sum('unused')} unused` : ''}${gap ? `; the gap is charged to ${who.en}: EGP ${n.decision ? n.decision.chargedCost : 0}` : ''}`,
+      `استلام من ${who.ar} ${n.no} (${ho.no})${atSaid(n, 'ar')}: ${arNum(sum('good'))} سليم، ${arNum(sum('spoiled'))} بايظ، ${arNum(sum('missing'))} ناقص${sum('unused') ? `، ${arNum(sum('unused'))} ما اتستخدمش` : ''}${gap ? `؛ الفرق على ${who.ar}: ${arNum(n.decision ? n.decision.chargedCost : 0)} ج.م.` : ''}`);
     res.status(201).json(view(req, { note: backRow(n), handover: hoRow(ho) }));
   });
   // Management's decision on a workshop's gap (always Management's, W-10): { pays: 'house'|'waste' } or { lines: [{
@@ -1276,7 +1279,35 @@ function mount(app, deps) {
       `فرق ورشة ${n.no} (${who.ar}، طلب ${n.orderNo}) اتقرر: ${[d.chargedCost > 0 ? `${who.ar} تتحمّل ${arNum(d.chargedCost)} ج.م.` : '', d.wastedCost > 0 ? `هالك علينا ${arNum(d.wastedCost)} ج.م.` : ''].filter(Boolean).join('؛ ') || 'مفيش مبلغ'}`);
     res.json(view(req, { note: backRow(n) }));
   });
-  // Management's «الموافقات»: the workshops' gaps waiting, with what was handed over, and the latest decided.
+  /** A month still open in the books (a gap booked in it can still be changed). */
+  const monthOpen = (d) => { try { lockCheck(d); return true; } catch { return false; } };
+  /** Gaps booked to their printer or workshop by default (picture ni-w4a) that Management may still change, newest first. */
+  const chargedGaps = (db) => (db.stockNotes || []).filter((n) => whHouse.chargedByDefault(n) && monthOpen(n.decision.date)).reverse().slice(0, 30);
+  // Management changes a gap booked to the printer or workshop (no printing in house, picture ni-w4a): { pays:
+  // 'house'|'waste' } («خليها علينا») or { lines: [{ materialId, variantId, house, waste }] } (piece by piece). Its
+  // moves keep their day, so that day's month must be open.
+  app.post('/api/admin/warehouse/gaps/:id/change', guard, express.json({ limit: '8kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const cur = whHouse.noteOf(store.db, req.params.id, 'back');
+    if (!cur) throw new HttpError(404, 'whGapGone');
+    if (cur.decision) lockCheck(cur.decision.date);
+    const n = store.mutate((db) => {
+      const note = whHouse.noteOf(db, req.params.id, 'back');
+      if (!note) throw new HttpError(404, 'whGapGone');
+      const r = whHouse.cleanChange(note, req.body, db);
+      if (r.error) throw new HttpError(r.error === 'whGapNotDecided' || r.error === 'whGapSame' ? 409 : 400, r.error, r.params || {});
+      return whHouse.applyChange(db, note, { ...r, date, at, by: whoName(req) });
+    });
+    const who = partyName(n.partyId);
+    const d = n.decision;
+    res.locals.summary = L(`Workshop gap ${n.no} (${who.en}, order ${n.orderNo}) changed: ${[d.chargedCost > 0 ? `${who.en} pays EGP ${d.chargedCost}` : '', d.wastedCost > 0 ? `our waste EGP ${d.wastedCost}` : ''].filter(Boolean).join('; ') || 'nothing to pay'}`,
+      `فرق ${n.no} (${who.ar}، طلب ${n.orderNo}) اتغيّر: ${[d.chargedCost > 0 ? `${who.ar} تتحمّل ${arNum(d.chargedCost)} ج.م.` : '', d.wastedCost > 0 ? `هالك علينا ${arNum(d.wastedCost)} ج.م.` : ''].filter(Boolean).join('؛ ') || 'مفيش مبلغ'}`);
+    res.json(view(req, { note: backRow(n) }));
+  });
+  // Management's «الموافقات»: the workshops' gaps waiting, with what was handed over, and the latest decided (and,
+  // picture ni-w4a, those booked to their printer or workshop by default that he may still change: `charged`).
   app.get('/api/admin/warehouse/gaps', guard, (req, res) => {
     const db = store.db;
     const withHandover = (n) => {
@@ -1284,7 +1315,7 @@ function mount(app, deps) {
       return { ...backRow(n), handover: ho ? { id: ho.id, no: ho.no, date: ho.date, lines: whHouse.linesLeft(db, ho) } : null };
     };
     const decided = (db.stockNotes || []).filter((n) => n.type === 'back' && n.decision);
-    res.json(view(req, { waiting: whHouse.waitingGaps(db).map(withHandover), decided: decided.slice(-50).reverse().map(withHandover) }));
+    res.json(view(req, { waiting: whHouse.waitingGaps(db).map(withHandover), charged: chargedGaps(db).map(withHandover), decided: decided.slice(-50).reverse().map(withHandover) }));
   });
 
   // ---------- Stage 4: counts «الجرد», waste «هالك», customer returns «مرتجع», ready-made pieces, the approvals ----------
@@ -1562,6 +1593,8 @@ function mount(app, deps) {
     const db = store.db;
     res.json(view(req, {
       gaps: whHouse.waitingGaps(db).map((n) => ({ ...backRow(n), lines: named(n.lines) })),
+      // (Picture ni-w4a: gaps booked to their printer or workshop by default, not waiting: Management may change them.)
+      charged: chargedGaps(db).map((n) => ({ ...backRow(n), lines: named(n.lines) })),
       // (Phase 2, stage 2: transfers counted with a gap; one decision, our waste: W-90 point 9.)
       transfers: trans.waitingGaps(db).map(trRow),
       counts: whControl.waitingCounts(db).map((n) => countRow(n, req)),
@@ -1643,7 +1676,8 @@ function mount(app, deps) {
       if (!need) throw new HttpError(400, 'whPhotoNote');
       if (!perms(req).has(need)) throw new HttpError(403, 'noPermission');
       // (#227: waste once Management approved or rejected it, or a workshop's gap he decided: its photos are closed.)
-      const decided = (x) => Boolean((x.type === 'waste' && x.decided) || (x.type === 'back' && x.decision) || (x.type === 'transfer' && (x.decision || x.status === 'cancelled')));
+      // (A gap booked to the printer or workshop by default, picture ni-w4a, is not his decision: photos still go on.)
+      const decided = (x) => Boolean((x.type === 'waste' && x.decided) || (x.type === 'back' && whHouse.decidedByMg(x)) || (x.type === 'transfer' && (x.decision || x.status === 'cancelled')));
       if (decided(cur)) throw new HttpError(409, 'whPhotoDecided', { no: cur.no });
       if (!dataDir || !sharp || !Buffer.isBuffer(req.body) || req.body.length < 100) throw new HttpError(400, 'badImage');
       let jpg;
