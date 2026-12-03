@@ -60,6 +60,8 @@ const WORDS = {
   whNotOpened: { en: '«{name}» hasn\'t had its first count yet: count it first, then receive.', ar: '«{name}» لسه ما اتعملوش الجرد الأول: اجرده الأول وبعدين استلم.' },
   whNoEarly: { en: 'Receiving before the bill is entered needs Management\'s tick. Choose the bill, or ask Finance to enter it.', ar: 'الاستلام قبل ما الفاتورة تتسجل محتاج علامة من الإدارة. اختار الفاتورة، أو اطلب من الحسابات تسجلها.' },
   whReceiptGone: { en: 'That receipt note isn\'t there, or it isn\'t this supplier\'s.', ar: 'إذن الاستلام ده مش موجود، أو مش من المورد ده.' },
+  whBillGone: { en: 'That bill isn\'t there any more (cancelled or removed).', ar: 'الفاتورة دي مبقتش موجودة (اتلغت أو اتشالت).' },
+  whNothingShort: { en: 'Nothing of that on the bill is short now: it all arrived, or the bill was changed.', ar: 'مفيش حاجة ناقصة من ده في الفاتورة دلوقتي: كله وصل، أو الفاتورة اتعدلت.' },
   whNothingToMatch: { en: 'Nothing to match: the note has no pieces waiting for a bill, or the bill has none of them on the way.', ar: 'مفيش حاجة تتطابق: الإذن مفيهوش حاجة مستنية فاتورة، أو الفاتورة مفيهاش منها حاجة في الطريق.' },
   whItemGone: { en: 'That order item isn\'t there any more.', ar: 'القطعة دي مش موجودة في الطلبات.' },
   whOrderCancelled: { en: 'That order was cancelled: nothing to issue.', ar: 'الطلب ده اتلغى: مفيش حاجة تتصرف.' },
@@ -440,6 +442,23 @@ function mount(app, deps) {
     const q = out.matched.reduce((x, l) => x + l.qty, 0);
     res.locals.summary = L(`Bill ${out.bill.no || ''} from ${who.en} matched to ${out.note.no}: ${q} piece${q === 1 ? '' : 's'}`, `فاتورة ${out.bill.no || ''} من ${who.ar} اتطابقت مع ${out.note.no}: ${arNum(q)} قطعة`);
     res.json(view(req, { note: { ...whIn.receiptView(store.db, out.note), partyName: who }, matched: out.matched }));
+  });
+
+  // W-76: «المورد هيبعت الباقي» on a bill's shortage ({ materialId }): it leaves the books' «مستني منك»; the bill stays
+  // on «فواتير بضاعتها لسه ماوصلتش كلها» until the rest is counted. (For whoever keeps the bills: the route's tick.)
+  app.post('/api/admin/warehouse/bills/:id/wait', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const out = store.mutate((db) => {
+      const r = whIn.cleanWait(db, req.params.id, req.body);
+      if (r.error) throw new HttpError(r.error === 'whBillGone' ? 404 : 409, r.error);
+      whIn.applyWait(db, { ...r, at, by: whoName(req), newId: () => crypto.randomUUID() });
+      return r;
+    });
+    const who = partyName(out.bill.partyId);
+    const m = stock.materialOf(store.db, out.materialId);
+    const name = m ? (typeof m.name === 'object' ? m.name : { en: m.name, ar: m.name }) : { en: '', ar: '' };
+    res.locals.summary = L(`Bill ${out.bill.no || ''} from ${who.en}: ${name.en} short by ${out.onTheWay}, the supplier sends the rest`, `فاتورة ${out.bill.no || ''} من ${who.ar}: ${name.ar} ناقص ${arNum(out.onTheWay)}، المورد هيبعت الباقي`);
+    res.json({ ok: true, billId: out.bill.id, materialId: out.materialId });
   });
 
   // ---------- Stage 2: stock out (src/wh-issue.js) ----------

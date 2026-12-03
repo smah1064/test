@@ -71,7 +71,7 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | لسه ما اتستلمتش | Not received yet | Stage 2: a bill with nothing counted in yet (on the warehouse's «to receive» list). |
 | للاستلام | To receive | Stage 2: the bills with pieces on the way. |
 | للصرف | To issue | Stage 2: paid items whose materials haven't been issued. |
-| التغليف المستخدم (5150) | Packaging used (5150) | Stage 2: the books' cost account for packaging issued in bulk (W-22, Management's answer pending on #205). |
+| التغليف المستخدم (5150) | Packaging used (5150) | Stage 2: the books' cost account for packaging issued in bulk (Management's choice, 3 Dec 2026, #205: W-77). |
 | إذن مخزن | Warehouse note | Stage 2: how the books name a line that came from a warehouse note. |
 | ما اتستخدمش | Unused | Stage 3: a spare handed over and given back untouched: back on our shelf. |
 | الورشة تتحمّل | The workshop pays | Stage 3: Management's decision: the gap's cost comes off what we owe the workshop (Dr 2150). |

@@ -21,7 +21,7 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
   [screen…]`).
 - **Checked:** at 360 px nothing goes sideways and every button is at least 44 px (the sub-tab strip scrolls
   inside itself).
-- **Questions opened:** #205 (packaging account, W-22).
+- **Questions opened:** #205 (packaging account, W-22; answered 3 Dec 2026: W-77).
 
 ## Stage 1: items, sizes × colours, places, the storekeeper, the first count
 - **Started:** 2 Dec 2026, after Management's words in this chat: "Can you start coding and when i reply back you do
@@ -154,5 +154,16 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **QA of 3 Dec 2026:** six findings, all fixed with tests (W-74, and W-72's «·» rule in lines put together in code).
 - **Pictures of the built screens:** `screens/`.
 - **Not in the pictures, shown to Management at the end for his OK or changes:** the reports, the waste form, the
-  customer-return form, the new / edit item form.
+  customer-return form, the new / edit item form. Approved 3 Dec 2026: "1 is ok" (W-75).
+
+## Management's answers of 3 Dec 2026
+- **W-76** (answers W-73, "2. ب"): a bill whose counted pieces differ from it is a line in the books' «مستني منك»
+  for Finance and Management, from the day it is counted until it is decided; «سجّل» opens the bill's match, where
+  «المورد هيبعت الباقي» is now recorded (it was only a message before). Server: `billGaps`, `cleanWait`, `applyWait`
+  (`src/wh-receive.js`), `POST /api/admin/warehouse/bills/:id/wait`. Screens: the line (`AdminWarehouseIn.booksRow`),
+  the match card's «اتقرر …», opened from the books on that bill. Wiring (main chat to review): `src/acct-routes.js`,
+  `src/acct-reset.js`, `src/roles.js`, `public/js/admin-books.js`, `public/js/admin.js`.
+  Tests: `test/wh-receive.test.js` «W-76: …», `test/wh-billgaps.test.js`, `test/e2e/wh-books.e2e.js`.
+- **W-77** (answers W-22, "3. ا"): packaging used in bulk stays on its own cost account 5150, as built; only the
+  comments and docs changed.
 

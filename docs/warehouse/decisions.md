@@ -613,7 +613,8 @@ refinements and the rules the plan left to the build, each with its reason. None
   - A receipt note's number IN-… is given when it is saved (the server numbers it): before that the note says
     «مسودة» with the date and time.
   - The bill match says the difference stays with Finance and Management until it is decided (the picture said it
-    reaches «مستني منك», which only takes held requests: see the open question W-73).
+    reaches «مستني منك», which only takes held requests: see the open question W-73). Replaced by W-76: it is in
+    «مستني منك» now, as the picture said.
   - The «to buy» list says what was bought for an order stays reserved for it (the picture said it «goes straight
     to that order»: receiving doesn't issue it; the order's issue does).
   - For whoever doesn't have «الموافقات», the blind count says the system's number is never shown to them (the
@@ -644,10 +645,49 @@ refinements and the rules the plan left to the build, each with its reason. None
   `items-new-filled-1366-ar.jpg`, `items-edit-360-ar.jpg`).
 - **Test:** the parts' browser tests (`test/e2e/wh-rep.e2e.js`, `wh-count.e2e.js`, `wh-in.e2e.js`, `wh-items.e2e.js`).
 
-## Open questions
+### W-76. A bill's difference with the receipt: a line in the books' «مستني منك» (answers W-73)
+- **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat: "2. ب" (option (2) of W-73, «ب» in its picture:
+  every difference, from the day it is counted).
+- **Choice:** each bill whose counted pieces differ from it is one line in the books' «مستني منك» (Accounts → «الدفاتر»
+  → home), for whoever keeps the bills (`payables`: Finance and Management), from the day a receipt note counts
+  something of it until it is decided (`src/wh-receive.js` `billGaps`):
+  - **short:** an item of the bill with pieces still on the way once something of the bill was counted, valued at the
+    bill's price. It ends when the rest is counted in, when the bill is cut to what arrived (a supplier return from
+    what is on the way), when the bill is cancelled, or when «المورد هيبعت الباقي» is recorded on the bill's match
+    (`POST /api/admin/warehouse/bills/:id/wait`, kept in `whBillWaits`: who and when). Recorded, the bill stays on
+    «فواتير بضاعتها لسه ماوصلتش كلها» until the rest is counted, and the match says «اتقرر …: المورد هيبعت الباقي».
+    If more is missing later than when it was decided (the bill changed), the line comes back.
+  - **over:** pieces counted against the bill beyond it, still with no bill, valued at the receipt price (the
+    supplier's listed price, W-32). It ends when a bill takes them (matched).
+  - The line: «فاتورة F-0214 من أمل للملابس: ٢٥ قطعة ناقصين، ٢٬٣٧٥ ج.م.», the items (billed and counted) and the
+    receipt notes; «سجّل» (something short) or «افتح» (only over) opens «المخزن» → «استلام» on that bill's match.
+    The match's note says the difference is also in «مستني منك» (as picture wh-3 said; W-72 no longer applies to it).
+  - The storekeeper never sees it (no books, no money). Resetting the books' records (`src/acct-reset.js`) also
+    wipes the recorded decisions.
+  - Pictures: `screens/books-wait-1366-ar.jpg`, `screens/books-wait-360-ar.jpg` (the lines),
+    `screens/in-decided-1366-ar.jpg` (the match once decided).
+- **Why:** Management's choice. Finance's own bill and payment screens don't show what was counted, so the line is
+  where a bill would otherwise be paid in full for pieces that never came.
+- **Wiring (main chat to review):** `src/acct-routes.js` (books home: the `billGap` lines), `public/js/admin-books.js`
+  (the row, drawn by `AdminWarehouseIn.booksRow`), `public/js/admin.js` `goTo` (opens the bill's match),
+  `src/roles.js` (the new route), `src/acct-reset.js` (`whBillWaits`).
+- **Test:** `test/wh-receive.test.js` «W-76: …» (4), `test/wh-billgaps.test.js`, `test/e2e/wh-books.e2e.js`.
+
+### W-77. Packaging used in bulk: its own cost account 5150 (answers W-22)
+- **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat: "3. ا" (option (1) of W-22, «أ» in the picture of
+  issue #205: its own cost account).
+- **Choice:** as built meanwhile: packaging issued in bulk to the packing table posts Dr 5150 «التغليف المستخدم» /
+  Cr 1300, on its own line under the costs in the income statement (`src/wh-issue.js` `BULK_ACCOUNT`,
+  `src/ledger.js`). Everything else issued in bulk stays on 5100. Nothing in the code changed; its comments no longer
+  say "until Management answers".
+- **Why:** Management's choice: what packaging costs a month is seen on its own, apart from the materials used.
+- **Test:** `test/wh-issue.test.js` «bulk issue: … (packaging Dr 5150, W-22) …».
+
+## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?
-- **Date / who:** asked 2 Dec 2026 by the Warehouse chat, issue #205 (waiting for Management).
+- **Answered 3 Dec 2026 by Management: (1), 5150. See W-77.**
+- **Date / who:** asked 2 Dec 2026 by the Warehouse chat, issue #205.
 - **Options:** (1, recommended) a new cost account 5150 «التغليف المستخدم» / "Packaging used"; (2) under 5100
   «الخامات المستخدمة»; (3) the existing expense item «تغليف» (6910).
 - **Meanwhile:** the bulk issue's account is one setting (`src/wh-issue.js` `BULK_ACCOUNT`), set to the
@@ -656,6 +696,7 @@ refinements and the rules the plan left to the build, each with its reason. None
   setting names 6910.
 
 ### W-73. A bill's difference with the receipt: in the books' «مستني منك» too?
+- **Answered 3 Dec 2026 by Management: (2), every difference from the day it is counted. See W-76.**
 - **Date / who:** raised 3 Dec 2026 by the Warehouse chat while building picture wh-3; to ask Management with the
   hand-over (it changes the books' screens, so not decided here).
 - **Options:** (1) no: the difference shows on the bill match («المخزن» → «استلام», Management and Finance) and the

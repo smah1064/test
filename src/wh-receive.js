@@ -210,8 +210,106 @@ function billView(db, bill) {
     if (x.matched && x.matched.billId === bill.id) notes.add(x.receipt.noteId);
   }
   const nos = (db.stockNotes || []).filter((n) => notes.has(n.id)).map((n) => ({ id: n.id, no: n.no }));
+  // (W-76: «المورد هيبعت الباقي» recorded for what is still on the way: it leaves the books' «مستني منك».)
+  for (const x of lines) {
+    const w = waitOf(db, bill.id, x.materialId, x.onTheWay);
+    if (w) x.waited = { at: w.at, by: w.by || null };
+  }
   const onTheWay = round3(lines.reduce((s, x) => s + x.onTheWay, 0));
   return { id: bill.id, no: bill.no || '', partyId: bill.partyId, date: bill.date, lines, notes: nos, onTheWay, received: nos.length > 0 };
+}
+// ---------- W-76: a bill whose counted pieces differ from it, in the books' «مستني منك» ----------
+/** The «المورد هيبعت الباقي» recorded for a bill's item, while what is on the way is no more than it was then. */
+const waitOf = (db, billId, materialId, left) => (db.whBillWaits || []).find((w) => w.billId === billId && w.materialId === materialId && left <= w.onTheWay + 1e-9) || null;
+/** A bill's price for a stock item (its lines' average), or null. */
+function priceOn(bill, materialId) {
+  let q = 0;
+  let v = 0;
+  for (const l of bill.lines || []) {
+    if (l.materialId !== materialId || l.price == null) continue;
+    q += Number(l.qty) || 0;
+    v += (Number(l.qty) || 0) * Number(l.price);
+  }
+  return q > 0 ? round2(v / q) : null;
+}
+/**
+ * What was counted against a bill, per stock item: a note counted against it counts whole (the extra too), a note
+ * matched to it later counts what was matched (as the warehouse's match card does).
+ */
+function countedFor(db, bill) {
+  const by = new Map();
+  const add = (mid, q) => by.set(mid, round3((by.get(mid) || 0) + q));
+  const against = new Set();
+  for (const n of db.stockNotes || []) {
+    if (n.type !== 'receipt' || n.billId !== bill.id) continue;
+    against.add(n.id);
+    for (const l of n.lines || []) add(l.materialId, Number(l.qty) || 0);
+  }
+  for (const x of db.stockLots || []) if (!x.void && x.matched && x.matched.billId === bill.id && x.receipt && !against.has(x.receipt.noteId)) add(x.materialId, x.qty);
+  return by;
+}
+/**
+ * W-76 (Management, 3 Dec 2026, «ب»): each bill whose counted pieces differ from it, from the day a receipt note
+ * counted against it, until it is decided. Short: an item of the bill with pieces still on the way once something of
+ * the bill was counted (the rest arriving, the bill cut by a supplier return, or «المورد هيبعت الباقي» ends it), at the
+ * bill's price. Over: pieces counted against the bill beyond it, still with no bill (matched to a bill, it ends), at
+ * the receipt price. [{ billId, no, partyId, date, items: [{ materialId, billed, counted, short, over, value }], short,
+ * over, value, notes: [no] }], oldest bill first.
+ */
+function billGaps(db) {
+  const out = [];
+  for (const bill of db.bills || []) {
+    if (bill.void) continue;
+    const v = billView(db, bill);
+    const counted = countedFor(db, bill);
+    const items = [];
+    const row = (materialId) => {
+      let r = items.find((x) => x.materialId === materialId);
+      if (!r) {
+        const billed = round3((bill.lines || []).filter((l) => l.materialId === materialId).reduce((s, l) => s + (Number(l.qty) || 0), 0));
+        r = { materialId, billed, counted: counted.get(materialId) || 0, short: 0, over: 0, value: 0 };
+        items.push(r);
+      }
+      return r;
+    };
+    if (v && v.received) {
+      for (const l of v.lines) {
+        if (!(l.onTheWay > 1e-9) || l.waited) continue;
+        const r = row(l.materialId);
+        r.short = l.onTheWay;
+        r.value = round2(r.value + l.onTheWay * (priceOn(bill, l.materialId) || 0));
+      }
+    }
+    for (const n of db.stockNotes || []) {
+      if (n.type !== 'receipt' || n.billId !== bill.id) continue;
+      for (const e of earlyLots(db, n.id)) {
+        const r = row(e.materialId);
+        r.over = round3(r.over + e.qty);
+        r.value = round2(r.value + e.qty * (e.receipt ? e.receipt.price : e.unitCost));
+      }
+    }
+    if (!items.length) continue;
+    const nos = v ? v.notes.map((x) => x.no) : (db.stockNotes || []).filter((n) => n.type === 'receipt' && n.billId === bill.id).map((n) => n.no);
+    out.push({ billId: bill.id, no: bill.no || '', partyId: bill.partyId, date: bill.date, items, short: round3(items.reduce((s, x) => s + x.short, 0)), over: round3(items.reduce((s, x) => s + x.over, 0)), value: round2(items.reduce((s, x) => s + x.value, 0)), notes: nos });
+  }
+  return out.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+/** «المورد هيبعت الباقي» for a bill's item, as sent ({ materialId }): { bill, materialId, onTheWay } | { error }. */
+function cleanWait(db, billId, body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const bill = (db.bills || []).find((x) => x.id === billId && !x.void);
+  if (!bill) return { error: 'whBillGone' };
+  const v = billView(db, bill);
+  const line = v && v.received ? v.lines.find((l) => l.materialId === String(b.materialId || '')) : null;
+  if (!line || !(line.onTheWay > 1e-9)) return { error: 'whNothingShort' };
+  return { bill, materialId: line.materialId, onTheWay: line.onTheWay };
+}
+/** Recorded: the line leaves «مستني منك»; the bill stays on «فواتير بضاعتها لسه ماوصلتش كلها» until the rest is counted. */
+function applyWait(db, { bill, materialId, onTheWay, at, by = null, newId }) {
+  db.whBillWaits = (db.whBillWaits || []).filter((w) => !(w.billId === bill.id && w.materialId === materialId));
+  const w = { id: newId(), billId: bill.id, materialId, onTheWay, at, ...(by ? { by } : {}) };
+  db.whBillWaits.push(w);
+  return w;
 }
 /** Bills with pieces still on the way (to receive, or fewer counted than billed), oldest first. */
 const toReceive = (db) => (db.bills || []).filter((b) => !b.void).map((b) => billView(db, b)).filter((b) => b && b.onTheWay > 1e-9).sort((a, b) => a.date.localeCompare(b.date));
@@ -250,4 +348,5 @@ ledger.addRule((db, out, ctx) => {
 module.exports = {
   WAY, wayOf, isWay, runs, billPlace, receiptPrice, waitingLots, earlyLots, noteOf,
   cleanReceipt, applyReceipt, matchNote, unmatchBill, receiptView, billView, toReceive, waitingNotes, returnPlace,
+  billGaps, cleanWait, applyWait,
 };

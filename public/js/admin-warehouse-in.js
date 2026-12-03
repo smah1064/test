@@ -231,7 +231,7 @@ window.AdminWarehouseIn = (() => {
     d.partyInfo = {};
     // (The bills in full, for the match: Finance's own route, for whoever keeps the bills and sees the prices.)
     if (k.seesPrices() && k.seesQty() && k.can('payables')) {
-      const pids = [...new Set(matchIds(d, st).map((id) => { const v = (d.toReceive || []).find((b) => b.id === id); return v ? v.partyId : st.lastNote && st.lastNote.partyId; }).filter(Boolean))].slice(0, 4);
+      const pids = [...new Set(matchIds(d, st).map((id) => { const v = (d.toReceive || []).find((b) => b.id === id); return v ? v.partyId : id === st.focusBill && st.focusParty ? st.focusParty : st.lastNote && st.lastNote.partyId; }).filter(Boolean))].slice(0, 4);
       await Promise.all(pids.map(async (pid) => {
         try {
           const p = await k.api(`/api/admin/parties/${encodeURIComponent(pid)}`);
@@ -250,8 +250,10 @@ window.AdminWarehouseIn = (() => {
   /** The bills shown in «مطابقة الفاتورة على الاستلام»: the note just saved, then each bill received with pieces still on the way. */
   function matchIds(d, st) {
     const ids = [];
+    // (W-76: opened from the books' «مستني منك» on this bill: its match first.)
+    if (st.focusBill) ids.push(st.focusBill);
     const last = st.lastNote && (st.lastNote.bills || [])[0];
-    if (last) ids.push(last);
+    if (last && !ids.includes(last)) ids.push(last);
     for (const b of d.toReceive || []) if ((b.notes || []).length && !ids.includes(b.id)) ids.push(b.id);
     return ids.slice(0, 4);
   }
@@ -411,6 +413,12 @@ window.AdminWarehouseIn = (() => {
   }
 
   // ---------- «مطابقة الفاتورة على الاستلام» (Management & Finance) ----------
+  /** W-76: «المورد هيبعت الباقي» recorded on this item of the bill (it left the books' «مستني منك»). */
+  function waitedSaid(k, view, materialId) {
+    const l = view && (view.lines || []).find((x) => x.materialId === materialId);
+    if (!l || !l.waited) return '';
+    return `<small class="in-waited">${k.esc(k.t('wh.in.mWaited', { when: k.when(l.waited.at) }))}</small>`;
+  }
   const STATUS_CLS = { ok: 'ok', short: 'flag', over: 'flag', extra: 'flag', none: 'bad', settled: '' };
   function matchCard(k, d, billId) {
     const { t, esc } = k;
@@ -432,8 +440,8 @@ window.AdminWarehouseIn = (() => {
       const sizes = r.sizes.length && (item && item.byVariant) ? sizesSaid(k, r.materialId, r.sizes) : '';
       const tagOf = {
         ok: k.tag(t('wh.in.mOk'), 'green'),
-        short: `${k.tag(t('wh.in.mShort', { n: k.num(-r.diff) }), 'red')}<small>${esc(t('wh.in.mStillOut', { n: k.num(r.onTheWay) }))}</small>`,
-        none: k.tag(t('wh.in.mNone'), 'red'),
+        short: `${k.tag(t('wh.in.mShort', { n: k.num(-r.diff) }), 'red')}<small>${esc(t('wh.in.mStillOut', { n: k.num(r.onTheWay) }))}</small>${waitedSaid(k, view, r.materialId)}`,
+        none: `${k.tag(t('wh.in.mNone'), 'red')}${waitedSaid(k, view, r.materialId)}`,
         over: `${k.tag(t('wh.in.mOver', { n: k.num(r.diff) }), 'amber')}<small>${esc(t('wh.in.mOverSub'))}</small>`,
         extra: `${k.tag(t('wh.in.mExtra'), 'amber')}<small>${esc(t('wh.in.mOverSub'))}</small>`,
         settled: `${k.tag(t('wh.in.mSettled'))}<small>${esc(t('wh.in.mSettledSub'))}</small>`,
@@ -598,6 +606,13 @@ window.AdminWarehouseIn = (() => {
       if (el) { el.focus(); el.select(); el.scrollIntoView({ block: 'center' }); }
     }
     if (st.focusFind) { st.focusFind = false; const f = root.querySelector('[data-in-find]'); if (f) f.focus(); }
+    // (Once drawn with its data: brought into view, then the page goes back to its usual order.)
+    if (st.focusBill && root.querySelector('.in-top')) {
+      const card = [...root.querySelectorAll('[data-in-match]')].find((x) => x.dataset.inMatch === st.focusBill);
+      st.focusBill = null;
+      st.focusParty = null;
+      if (card) card.scrollIntoView({ block: 'start' });
+    }
   }
   /** Adds a stock item to the form (a line picked: its box gets the focus). */
   function showColour(st, mid, colorId) {
@@ -691,7 +706,14 @@ window.AdminWarehouseIn = (() => {
       ok: t('wh.in.dOk'),
     });
     if (!v) return;
-    if (v.way !== 'cut') return void k.toast(t('wh.in.dWaiting'));
+    if (v.way !== 'cut') {
+      // (W-76: recorded, so the line leaves the books' «مستني منك»; the bill stays on the list until the rest is counted.)
+      const w = await k.send(`/api/admin/warehouse/bills/${encodeURIComponent(billId)}/wait`, { materialId });
+      if (!w) return;
+      k.toast(t('wh.in.dWaiting'));
+      await k.refresh();
+      return;
+    }
     const text = t('wh.in.dText', { no, name, n: k.num(r.gapQty) });
     const res = await k.send('/api/admin/supplier-returns', { partyId: (bill && bill.partyId) || view.partyId, amount, date: k.todayOf(), text, materialId, qty: r.gapQty });
     if (!res) return;
@@ -939,7 +961,26 @@ window.AdminWarehouseIn = (() => {
   const busy = (k) => { const st = S(k); return Boolean(st.saving || st.found.length || (st.ret && (st.ret.looking || st.ret.saving))); };
   function reset() { clearTimeout(findTimer); findSeq += 1; }
 
+  /**
+   * W-76 (Management, 3 Dec 2026): the row of the books' «مستني منك» (js/admin-books.js) for a bill whose counted pieces
+   * differ from it (src/wh-receive.js billGaps; the route adds the names). «سجّل» opens its match in «المخزن» → «استلام».
+   */
+  function booksRow(w) {
+    const k = window.AdminWarehouse.kit();
+    const { t, esc } = k;
+    const party = k.tr(w.partyName || '');
+    const no = w.no || t('wh.in.billNoNumber');
+    const v = k.money(w.value);
+    const head = w.short > 0 && w.over > 0 ? t('wh.in.bkBoth', { no, party, s: k.num(w.short), o: k.num(w.over), v })
+      : w.short > 0 ? t('wh.in.bkShort', { no, party, n: k.num(w.short), v }) : t('wh.in.bkOver', { no, party, n: k.num(w.over), v });
+    const nos = (w.notes || []).join(k.ar() ? '، ' : ', ');
+    const items = (w.items || []).slice(0, 3).map((x) => t('wh.in.bkItem', { name: k.tr(x.name || ''), b: k.num(x.billed), c: k.num(x.counted) })).join(k.ar() ? '، ' : '; ');
+    const sub = [nos ? `${items} ${t('wh.in.bkIn', { nos })}.` : `${items}.`, w.short > 0 ? t('wh.in.bkAskShort') : t('wh.in.bkAskOver')].join(' ');
+    const go = JSON.stringify({ tab: 'warehouse', wh: 'in', bill: w.billId, party: w.partyId });
+    return `<div class="na-row" data-bk-bill="${esc(w.billId)}"><span class="ac-ico amber" aria-hidden="true">📦</span><div><b>${esc(head)}</b><small>${esc(sub)}</small></div><div class="na-acts"><button class="btn btn-sm${w.short > 0 ? ' btn-dark' : ''}" type="button" data-bk-go='${esc(go)}'>${esc(t(w.short > 0 ? 'wh.in.bkGo' : 'wh.in.bkOpen'))}</button></div></div>`;
+  }
+
   window.AdminWarehouse.register('in', { load, html, after, click, input, change, keydown, busy, reset });
-  return { helpers };
+  return { helpers, booksRow };
 })();
 if (typeof module !== 'undefined') module.exports = window.AdminWarehouseIn;

@@ -13,8 +13,8 @@
  *    it is made, in their name. When it is done nothing more is taken. An item done with nothing issued is still taken
  *    (printing never stops) and shows as «اتصرف بدون إذن» until the storekeeper confirms it (an OUT note after the fact).
  *  - Bulk issue «صرف للتشغيل» (BLK-…): printing supplies and packaging handed to the printing room or the packing table
- *    are used: Dr 5100 / Cr 1300 at their first in, first out cost; packaging Dr 5150 «التغليف المستخدم» (W-22, the
- *    recommendation until Management answers #205).
+ *    are used: Dr 5100 / Cr 1300 at their first in, first out cost; packaging Dr 5150 «التغليف المستخدم» (W-77,
+ *    Management's choice on #205).
  *  - «قائمة الشراء» (to buy): every size × colour bought per order that paid orders need, and every stocked one at or
  *    under its warning level or short for paid orders; with the orders and the usual supplier. Ordering happens
  *    outside the system (decision 13).
@@ -31,8 +31,8 @@ const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 const text = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const BULK_TO = ['printing', 'packing'];
 /**
- * W-22 (issue #205, waiting for Management): where a bulk issue's cost goes, per kind of stock item. Packaging: its own
- * cost account 5150 «التغليف المستخدم» (the recommendation, until he answers); everything else: 5100 (the books' rule).
+ * W-77 (Management, 3 Dec 2026, issue #205): where a bulk issue's cost goes, per kind of stock item. Packaging: its own
+ * cost account 5150 «التغليف المستخدم»; everything else: 5100 (the books' rule).
  */
 const BULK_ACCOUNT = { packaging: '5150' };
 

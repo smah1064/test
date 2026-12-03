@@ -271,3 +271,79 @@ test('splitLot: the last pieces of a lot, from what is left, then the newest use
   assert.deepStrictEqual(db.stockLots.filter((x) => x.fromLot === 'L').map((x) => x.qty), [1]);
   assert.strictEqual(stock.stockOf(db, 'm').value, 25, 'still the same value');
 });
+
+// ---------- W-76: a bill's difference in the books' «مستني منك» (Management, 3 Dec 2026, «ب») ----------
+const gapsOf = (db) => whIn.billGaps(db).map((g) => [g.billId, g.items.map((x) => [x.materialId, x.billed, x.counted, x.short, x.over, x.value]), g.value]);
+
+test('W-76: no line before anything is counted; fewer counted than billed: a line from the receipt note\'s day, at the bill\'s price; the rest arriving ends it', () => {
+  const db = shop();
+  enterBill(db, { id: 'b1', date: '2026-12-02', lines: [{ materialId: 'm-tee', qty: 10, price: 90 }, { materialId: 'm-film', qty: 20, price: 35 }] });
+  assert.deepStrictEqual(whIn.billGaps(db), [], 'billed, nothing counted yet: «to receive», not a difference');
+  receive(db, { billId: 'b1', day: '2026-12-03', lines: [{ materialId: 'm-tee', variantId: W_M, qty: 7 }, { materialId: 'm-film', variantId: '', qty: 20 }] });
+  assert.deepStrictEqual(gapsOf(db), [['b1', [['m-tee', 10, 7, 3, 0, 270]], 270]], 'three T-shirts short at 90; the film is all there');
+  const g = whIn.billGaps(db)[0];
+  assert.deepStrictEqual([g.short, g.over, g.notes.length], [3, 0, 1]);
+  receive(db, { billId: 'b1', day: '2026-12-05', lines: [{ materialId: 'm-tee', variantId: W_L, qty: 3 }] });
+  assert.deepStrictEqual(whIn.billGaps(db), [], 'the rest arrived');
+  same(db, 'all in');
+});
+
+test('W-76: «المورد هيبعت الباقي» takes the line off (the bill stays to receive, more of it arriving keeps it decided); a supplier return or a cancelled bill ends it', () => {
+  const db = shop();
+  enterBill(db, { id: 'b1', date: '2026-12-02', lines: [{ materialId: 'm-tee', qty: 10, price: 90 }] });
+  assert.deepStrictEqual(whIn.cleanWait(db, 'b1', { materialId: 'm-tee' }), { error: 'whNothingShort' }, 'nothing counted yet: nothing to decide');
+  receive(db, { billId: 'b1', day: '2026-12-03', lines: [{ materialId: 'm-tee', variantId: W_M, qty: 6 }] });
+  assert.deepStrictEqual(whIn.cleanWait(db, 'nope', { materialId: 'm-tee' }), { error: 'whBillGone' });
+  assert.deepStrictEqual(whIn.cleanWait(db, 'b1', { materialId: 'm-film' }), { error: 'whNothingShort' }, 'not on the bill');
+  assert.deepStrictEqual(whIn.cleanWait(db, 'b1', null), { error: 'whNothingShort' });
+  const r = whIn.cleanWait(db, 'b1', { materialId: 'm-tee' });
+  assert.deepStrictEqual([r.bill.id, r.materialId, r.onTheWay], ['b1', 'm-tee', 4]);
+  const w = whIn.applyWait(db, { ...r, at: at('2026-12-03', 12), by: 'Sara', newId });
+  assert.deepStrictEqual(whIn.billGaps(db), [], 'decided: off «مستني منك»');
+  assert.deepStrictEqual(whIn.billView(db, db.bills[0]).lines[0].waited, { at: w.at, by: 'Sara' }, 'the match card says it was decided');
+  assert.deepStrictEqual(whIn.toReceive(db).map((b) => b.onTheWay), [4], 'still to receive');
+  // Two of the four arrive: still decided.
+  receive(db, { billId: 'b1', day: '2026-12-04', lines: [{ materialId: 'm-tee', variantId: B_M, qty: 2 }] });
+  assert.deepStrictEqual(whIn.billGaps(db), []);
+  // Recorded again for the same item: one record, the newest.
+  whIn.applyWait(db, { ...whIn.cleanWait(db, 'b1', { materialId: 'm-tee' }), at: at('2026-12-04', 12), newId });
+  assert.deepStrictEqual(db.whBillWaits.map((x) => [x.billId, x.onTheWay, x.by || null]), [['b1', 2, null]]);
+  // The supplier takes the last two off the bill (a supplier return from what is on the way): nothing left.
+  const mv = stock.consume(db, { materialId: 'm-tee', qty: 2, kind: 'return', date: '2026-12-05', at: at('2026-12-05'), id: 'r1', placeId: whIn.returnPlace(db, 'm-tee', 's1', 2) });
+  db.supReturns = [{ id: 'sr1', partyId: 's1', amount: 180, date: '2026-12-05', createdAt: at('2026-12-05'), moveId: mv.id, materialId: 'm-tee', qty: 2 }];
+  assert.deepStrictEqual(whIn.toReceive(db), []);
+  assert.deepStrictEqual(whIn.billGaps(db), []);
+  // Another bill short, then cancelled: the line goes with it.
+  enterBill(db, { id: 'b2', date: '2026-12-06', lines: [{ materialId: 'm-tee', qty: 5, price: 90 }] });
+  receive(db, { billId: 'b2', day: '2026-12-06', lines: [{ materialId: 'm-tee', variantId: W_M, qty: 4 }] });
+  assert.deepStrictEqual(gapsOf(db), [['b2', [['m-tee', 5, 4, 1, 0, 90]], 90]]);
+  cancelBill(db, 'b2', '2026-12-07');
+  assert.deepStrictEqual(whIn.billGaps(db), []);
+  assert.deepStrictEqual(whIn.cleanWait(db, 'b2', { materialId: 'm-tee' }), { error: 'whBillGone' });
+  same(db, 'returned and cancelled');
+});
+
+test('W-76: more counted than billed: a line at the receipt price until a bill takes the extra; shorts and extras of one bill in one line', () => {
+  const db = shop();
+  enterBill(db, { id: 'b1', date: '2026-12-02', lines: [{ materialId: 'm-tee', qty: 5, price: 90 }, { materialId: 'm-film', qty: 10, price: 35 }] });
+  const note = receive(db, { billId: 'b1', day: '2026-12-03', lines: [{ materialId: 'm-tee', variantId: W_M, qty: 7 }, { materialId: 'm-film', variantId: '', qty: 8 }] });
+  assert.deepStrictEqual(gapsOf(db), [['b1', [['m-film', 10, 8, 2, 0, 70], ['m-tee', 5, 7, 0, 2, 200]], 270]], 'two metres short at 35, two T-shirts over at the listed 100');
+  const g = whIn.billGaps(db)[0];
+  assert.deepStrictEqual([g.short, g.over, g.notes], [2, 2, [note.no]]);
+  // Finance enters a second bill for the two extra T-shirts and matches it: the extra leaves the line.
+  enterBill(db, { id: 'b2', date: '2026-12-04', lines: [{ materialId: 'm-tee', qty: 2, price: 95 }], receiptId: note.id });
+  assert.deepStrictEqual(gapsOf(db), [['b1', [['m-film', 10, 8, 2, 0, 70]], 70]], 'only the film short left');
+  assert.strictEqual(bal(db, '2120'), 0);
+  same(db, 'extra billed');
+});
+
+test('W-76: goods counted before their bill, then a bill for more than came: a line from the match; oldest bill first', () => {
+  const db = shop();
+  const note = receive(db, { day: '2026-12-02', lines: [{ materialId: 'm-tee', variantId: W_M, qty: 6 }] });
+  assert.deepStrictEqual(whIn.billGaps(db), [], 'no bill yet: «في المخزن من غير فاتورة», not a bill difference');
+  enterBill(db, { id: 'b9', date: '2026-12-05', lines: [{ materialId: 'm-tee', qty: 4, price: 90 }] });
+  receive(db, { billId: 'b9', day: '2026-12-05', lines: [{ materialId: 'm-tee', variantId: W_M, qty: 3 }] });
+  enterBill(db, { id: 'b1', date: '2026-12-04', lines: [{ materialId: 'm-tee', qty: 8, price: 90 }], receiptId: note.id });
+  assert.deepStrictEqual(gapsOf(db), [['b1', [['m-tee', 8, 6, 2, 0, 180]], 180], ['b9', [['m-tee', 4, 3, 1, 0, 90]], 90]], 'the matched note counts for its bill');
+  assert.strictEqual(whIn.billGaps(db)[0].notes[0], note.no);
+});
