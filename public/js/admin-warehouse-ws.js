@@ -687,7 +687,7 @@ window.AdminWarehouseWs = (() => {
     if (!pick || !pick.materialId) return;
     const vid = pick.variantId || '';
     const there = slipLines(kit, s).some((l) => l.materialId === pick.materialId && (l.variantId || '') === vid);
-    if (!there) (s.extra ||= []).push({ materialId: pick.materialId, variantId: vid, name: `${pick.name || ''}${pick.line ? ` · ${pick.line}` : ''}`, code: pick.code || '' });
+    if (!there) (s.extra ||= []).push({ materialId: pick.materialId, variantId: vid, name: kit.dots([pick.name, pick.line]), code: pick.code || '' });
     kit.render();
   }
 

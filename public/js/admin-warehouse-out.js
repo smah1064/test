@@ -181,14 +181,14 @@ window.AdminWarehouseOut = (() => {
     const size = l ? k.tr(l.size) : '';
     // (A size that starts with a number keeps a space, never «·», next to it.)
     const cs = color && size ? `${color}${/^[0-9٠-٩]/.test(size) ? ' ' : ' · '}${size}` : color || size;
-    return `${k.esc(e.orderNo || '')} · ${k.esc(k.tr(e.productName))}${cs ? ` · ${k.esc(cs)}` : ''}${qty != null && k.seesQty() ? ` × ${k.num(qty)}` : ''}`;
+    return `${k.dots([k.esc(e.orderNo || ''), k.esc(k.tr(e.productName)), k.esc(cs)])}${qty != null && k.seesQty() ? ` × ${k.num(qty)}` : ''}`;
   }
   function subOf(e, k) {
     const { l } = about(e, k);
     const bits = [];
     if (l && l.code) bits.push(k.code(l.code));
     bits.push(k.esc(k.t(e.status === 'printing' ? 'wh.out.st.printing' : e.status === 'queued' ? 'wh.out.st.queued' : 'wh.out.paid')));
-    return bits.join(' · ');
+    return k.dots(bits);
   }
   /** The warehouse line under a piece: the shelf and its tag («جاهز للصرف» / «مستني الخامة» / …). */
   function lineInner(e, k) {
@@ -295,7 +295,8 @@ window.AdminWarehouseOut = (() => {
       };
     });
     const takers = takerChoices(k, d);
-    const taker = s.taker && takers.some((x) => x.value === s.taker) ? s.taker : (takers[0] || {}).value || '';
+    // (No one picked for you: «اختار…» until someone is, so the note never names the wrong person: QA of 3 Dec 2026.)
+    const taker = s.taker && takers.some((x) => x.value === s.taker) ? s.taker : '';
     const ready = d.entries.filter((e) => stateOf(e) === 'ok' && !s.chosen.includes(e.itemId));
     return `<div class="wcard wh-o-note">
       <div class="whead"><h2>${k.esc(k.t('wh.out.note'))} ${k.noteNo(no)}</h2>${n ? k.tag(counted(k, orders, 'orders')) : ''}</div>
@@ -303,7 +304,7 @@ window.AdminWarehouseOut = (() => {
         : `<p class="muted small" style="margin:0 0 10px">${k.esc(k.t('wh.out.pickHint'))}</p>${ready.length ? `<div class="wacts" style="margin-bottom:10px"><button type="button" class="btn btn-sm" data-wh-out-all>${k.esc(k.t('wh.out.pickAll', { n: k.num(ready.length) }))}</button></div>` : ''}`}
       <div class="fg two" style="margin-top:12px">
         <div><span class="f">${k.esc(k.t('wh.out.by'))}</span><span class="win dim">${k.esc(ME || k.who('owner'))}</span></div>
-        <div><label class="f" for="wh-o-taker">${k.esc(k.t('wh.out.taker'))}</label><select id="wh-o-taker" class="wh-o-sel" data-wh-out-taker>${takers.map((x) => `<option value="${k.esc(x.value)}"${x.value === taker ? ' selected' : ''}>${k.esc(x.label)}</option>`).join('')}</select></div>
+        <div><label class="f" for="wh-o-taker">${k.esc(k.t('wh.out.taker'))}</label><select id="wh-o-taker" class="wh-o-sel" data-wh-out-taker><option value=""${taker ? '' : ' selected'}>${k.esc(k.t('wh.out.takerPick'))}</option>${takers.map((x) => `<option value="${k.esc(x.value)}"${x.value === taker ? ' selected' : ''}>${k.esc(x.label)}</option>`).join('')}</select></div>
       </div>
       <button type="button" class="btn btn-primary btn-block" data-wh-out-save${n ? '' : ' disabled'}>${k.esc(k.t('wh.out.save'))}</button>
       ${s.saved && s.saved.length ? `<div class="rule ok wh-o-saved" style="margin:10px 0 0"><span aria-hidden="true">✓</span><span>${k.esc(k.t('wh.out.saved', { nos: s.saved.join(sep(k)) }))}</span></div>` : ''}
@@ -327,7 +328,7 @@ window.AdminWarehouseOut = (() => {
       const l0 = (x.lines || [])[0];
       const qty = l0 && l0.qty != null && k.seesQty() ? ` × ${k.num(l0.qty)}` : '';
       const more = (x.lines || []).length > 1 ? `${sep(k)}${k.t('wh.andMore', { n: k.num(x.lines.length - 1) })}` : '';
-      const title = `${k.esc(x.orderNo || '')} · ${k.esc(l0 ? k.lineName(l0.materialId, l0.variantId) : '')}${qty}${k.esc(more)}`;
+      const title = `${k.dots([k.esc(x.orderNo || ''), k.esc(l0 ? k.lineName(l0.materialId, l0.variantId) : '')])}${qty}${k.esc(more)}`;
       const w = k.when(x.at);
       // (“Done today 9:50”: the day's word in small letters mid-sentence.)
       const sub = [k.t('wh.out.doneAt', { when: k.ar() ? w : w.replace(/^(Today|Yesterday)\b/, (y) => y.toLowerCase()) }), x.by ? k.t('wh.out.markedBy', { name: k.who(x.by) }) : ''].filter(Boolean).join(sep(k));
@@ -377,8 +378,8 @@ window.AdminWarehouseOut = (() => {
     const rows = notes.map((n) => {
       const tg = n.ready ? k.tag(k.t('wh.out.readyNote'), 'green') : n.afterUse ? k.tag(k.t('wh.out.afterUse'), 'red') : k.noteTag(n.type);
       const nos = ordersOf(n);
-      const ords = nos.length ? `${nos.slice(0, 2).join(sep(k))}${nos.length > 2 ? ` ${k.t('wh.andMore', { n: k.num(nos.length - 2) })}` : ''} · ` : '';
-      const what = n.type === 'bulk' ? `${k.linesSaid(n.lines, 2)} ← ${k.t(`wh.to.${n.to || 'printing'}`)}` : `${ords}${k.linesSaid(n.lines, 2)}`;
+      const ords = nos.length ? `${nos.slice(0, 2).join(sep(k))}${nos.length > 2 ? ` ${k.t('wh.andMore', { n: k.num(nos.length - 2) })}` : ''}` : '';
+      const what = n.type === 'bulk' ? `${k.linesSaid(n.lines, 2)} ← ${k.t(`wh.to.${n.to || 'printing'}`)}` : k.dots([ords, k.linesSaid(n.lines, 2)]);
       const sum = (n.lines || []).reduce((x, l) => x + (Number(l.qty) || 0), 0);
       // (Who took the pieces, under who issued them.)
       const took = n.takenBy ? `<small>${k.esc(k.t('wh.out.tookIt', { name: k.who(n.takenBy) }))}</small>` : '';
@@ -405,7 +406,14 @@ window.AdminWarehouseOut = (() => {
     const btn = document.querySelector('#wh-root [data-wh-out-save]');
     if (btn) btn.disabled = true;
     const takers = takerChoices(k, d);
-    const taker = s.taker && takers.some((x) => x.value === s.taker) ? s.taker : (takers[0] || {}).value || '';
+    const taker = s.taker && takers.some((x) => x.value === s.taker) ? s.taker : '';
+    if (!taker) {
+      if (btn) btn.disabled = false;
+      k.toast(k.t('wh.out.takerNeed'), 'error');
+      const sel = document.querySelector('#wh-root [data-wh-out-taker]');
+      if (sel) sel.focus();
+      return;
+    }
     const extra = (takers.find((x) => x.value === taker) || {}).send || {};
     const nos = [];
     let failed = false;

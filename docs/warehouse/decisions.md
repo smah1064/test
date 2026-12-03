@@ -607,7 +607,9 @@ refinements and the rules the plan left to the build, each with its reason. None
 ### W-72. Where the screens say a little less, or more, than the pictures
 - **Date / who:** 3 Dec 2026, the Warehouse chat, building the screens.
 - **Choice:**
-  - Arabic never puts «·» next to a number (the Arabic zero is a dot too): «،» or words instead, everywhere.
+  - Arabic never puts «·» next to an Arabic number (the Arabic zero «٠» is a dot too): «،» or words instead,
+    everywhere, also in lines put together in code (the screens' `dots()`). Latin digits (order numbers such as
+    POD-1321, sizes such as 11oz) keep « · », as the pictures.
   - A receipt note's number IN-… is given when it is saved (the server numbers it): before that the note says
     «مسودة» with the date and time.
   - The bill match says the difference stays with Finance and Management until it is decided (the picture said it
@@ -618,6 +620,21 @@ refinements and the rules the plan left to the build, each with its reason. None
     picture's «لحد ما تسجّل» is Management's: W-48).
   - Words counted by a number take the Arabic forms: «سطر واحد / سطرين / ٧ سطور / ١٢ سطر».
 - **Test:** `test/wh-ui.test.js` (the words' rules), the parts' browser tests.
+
+### W-74. The screens' QA of 3 Dec 2026
+- **Date / who:** 3 Dec 2026, the Warehouse chat, after a review of the screens' code.
+- **Choice:**
+  - Four refusals said a quantity (what our shelf or a workshop holds, what is still out, what an item used). For
+    whoever doesn't have «يشوف الكميات» they say the same without the number, so a blind storekeeper never learns
+    the shelf from an error (`whNotOnShelfBlind`, `whNotAtHouseBlind`, `whBackTooManyBlind`,
+    `whReturnTooManyBlind`).
+  - Where quantities are hidden, a note's lines are named without «×»: «×٠» would say nothing moved.
+  - «مرتجع من عميل» finds an order that left on a note for several orders (W-67), also for the storekeeper.
+  - «استلم» on the issue note starts at «اختار…» and must be chosen, so the note never names the wrong person (the
+    picture showed it filled in with the first production person).
+  - WhatsApp numbers typed with «00» or «+», or in Arabic digits, reach the right number.
+- **Test:** `test/wh-workshops.test.js` (the refusals), `test/wh-ui.test.js` (`dots`, WhatsApp numbers),
+  `test/e2e/wh-in.e2e.js`, `test/e2e/wh-out.e2e.js`.
 
 ## Open questions
 

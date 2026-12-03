@@ -50,6 +50,15 @@ test('the numbers on the parts\' buttons come from the home\'s to-dos (nothing b
   assert.deepStrictEqual(plain(H.badges({ toReceive: -1, toIssue: 'x', toBuy: '3' })), { in: 0, out: 0, ws: 0, count: 0, buy: 3 });
 });
 
+test('QA, 3 Dec: «·» never touches an Arabic number (W-72); WhatsApp numbers with «00» or «+» keep their country code', () => {
+  assert.strictEqual(H.joinDots(['POD-1042', 'تيشيرت كلاسيك', 'أسود L'], true), 'POD-1042 · تيشيرت كلاسيك · أسود L', 'Latin digits: as the picture');
+  assert.strictEqual(H.joinDots(['مطبعة النور', 'مج ×٢', 'POD-7'], true), 'مطبعة النور · مج ×٢، POD-7', 'an Arabic number at the joint: «،»');
+  assert.strictEqual(H.joinDots(['جرد', '١٢ سطر'], true), 'جرد، ١٢ سطر');
+  assert.strictEqual(H.joinDots(['مطبعة النور', '<bdi>٣</bdi> قطع'], true), 'مطبعة النور، <bdi>٣</bdi> قطع', 'tags are not looked at');
+  assert.strictEqual(H.joinDots(['Al Nour', '', null, '3 pieces'], false), 'Al Nour · 3 pieces', 'English keeps « · »; empty parts dropped');
+  for (const [typed, want] of [['01012345678', '201012345678'], ['+20 101 234 5678', '201012345678'], ['0020101234 5678', '201012345678'], ['٠١٠١٢٣٤٥٦٧٨', '201012345678'], ['', '']]) assert.strictEqual(H.waNumber(typed), want, typed);
+});
+
 test('W-50 a label\'s QR is read the same way as the server makes it', () => {
   for (const [m, v] of [['m-1', 'white|L'], ['carton 20:20', ''], ['m-ع', 'أسود|XL']]) {
     const text = labels.qrText(m, v);

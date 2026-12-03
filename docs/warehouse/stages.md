@@ -149,7 +149,9 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **Tests:** `test/wh-ui.test.js`, `test/wh-ui-items.test.js`, `test/wh-ui-in.test.js`, `test/wh-ui-out.test.js`,
   `test/wh-ui-ws.test.js`, `test/wh-ui-count.test.js`, `test/wh-ui-qr.test.js`; browser tests `test/e2e/wh-home`,
   `wh-items`, `wh-ticks`, `wh-in`, `wh-buy`, `wh-out`, `wh-card`, `wh-ws`, `wh-count`, `wh-decide`, `wh-qr`, `wh-rep`
-  (`.e2e.js`); `test/e2e/admin-staff-s5.e2e.js` now expects the «المخزن» role card.
+  (`.e2e.js`); `test/e2e/admin-staff-s5.e2e.js` now expects the «المخزن» role card; other chats' menu tests follow
+  W-19 (how-it-works.md §7).
+- **QA of 3 Dec 2026:** six findings, all fixed with tests (W-74, and W-72's «·» rule in lines put together in code).
 - **Pictures of the built screens:** `screens/`.
 - **Not in the pictures, shown to Management at the end for his OK or changes:** the reports, the waste form, the
   customer-return form, the new / edit item form.

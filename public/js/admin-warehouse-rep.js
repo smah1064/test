@@ -172,7 +172,7 @@ window.AdminWarehouseRep = (() => {
       return {
         cls: gone ? 'wh-rep-void' : '',
         cells: [dayOf(kit, m.date), m.noteNo ? kit.noteNo(m.noteNo) : '—', `${what.join(esc(kit.ar() ? '، ' : ' · '))}${gone ? ` ${kit.tag(t(m.void ? 'wh.rep.void' : 'wh.rep.undone'), 'red')}` : ''}`, m.by ? esc(kit.who(m.by)) : '<span class="muted">—</span>',
-          `<b class="${m.qty > 0 ? 'wh-rep-in' : m.qty < 0 ? 'wh-rep-out' : ''}">${m.type === 'moved' ? kit.num(m.pieces) : signed(kit, m.qty)}</b>`, N(kit, m.held),
+          `<b class="${m.qty > 0 ? 'wh-rep-in' : m.qty < 0 ? 'wh-rep-out' : ''}">${m.type === 'moved' ? N(kit, m.pieces) : signed(kit, m.qty)}</b>`, N(kit, m.held),
           ...(kit.seesPrices() ? [M(kit, money)] : [])],
       };
     });

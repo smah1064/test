@@ -233,3 +233,35 @@ test('review, 2 Dec: an issued item is not handed over again; a done item takes 
   const b = books();
   assert.strictEqual(b.b1300, b.value);
 });
+
+test('QA, 3 Dec: an error that says a quantity says it without the number to a storekeeper who doesn\'t see quantities (W-74)', async () => {
+  const order = await mugOrder();
+  const itemId = order.items[0].id;
+  const over = shelf() + 7;
+  const tooMany = { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: over }] };
+  // Seeing quantities: the shelf's number is in the message.
+  let r = await call('/api/admin/warehouse/handovers', 'POST', tooMany, keeper);
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whNotOnShelf']);
+  assert.ok(r.json.error.includes(String(shelf())), r.json.error);
+  // The «يشوف الكميات» tick off: the same refusal, no number.
+  const ticks = (await call('/api/admin/warehouse/ticks')).json.ticks;
+  const on = ticks.filter((t) => t.on).map((t) => t.id);
+  assert.strictEqual((await call('/api/admin/warehouse/ticks', 'PUT', { on: on.filter((id) => id !== 'wh.qty') })).status, 200);
+  try {
+    r = await call('/api/admin/warehouse/handovers', 'POST', tooMany, keeper);
+    assert.deepStrictEqual([r.status, r.json.code], [400, 'whNotOnShelfBlind']);
+    assert.doesNotMatch(r.json.error, /\d/, r.json.error);
+    assert.match(r.json.error, /Blank mug/);
+    // Back from a workshop: more than is still out.
+    const ho = (await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: 1 }] }, keeper)).json.note;
+    r = await call(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: mat, variantId: vid, good: 3 }] }, keeper);
+    assert.deepStrictEqual([r.status, r.json.code], [400, 'whBackTooManyBlind']);
+    assert.doesNotMatch(r.json.error, /\d/, r.json.error);
+    // Management sees the number.
+    r = await call(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: mat, variantId: vid, good: 3 }] });
+    assert.deepStrictEqual([r.status, r.json.code], [400, 'whBackTooMany']);
+    assert.match(r.json.error, /1/);
+  } finally {
+    assert.strictEqual((await call('/api/admin/warehouse/ticks', 'PUT', { on })).status, 200);
+  }
+});

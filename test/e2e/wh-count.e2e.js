@@ -180,6 +180,7 @@ test('Management: «اجردهم» opens «جرد»; the first count (every size
   await page.fill('#wh-root [data-wcnt-wreason]', 'اتبلت من المطر');
   await page.setInputFiles('#wh-root [data-wcnt-w-files]', photoFile);
   await page.waitForSelector('#wh-root .wcnt-ph img');
+  await shot(page, 'waste-ar-1366');
   await page.click('#wh-root [data-wcnt-w-save]');
   await toast(page, /WST-0001 اتسجل واتخصم من الرف/);
   await page.waitForSelector('#wh-root .wcnt-wnote');
@@ -296,6 +297,7 @@ test('Management: the week\'s count in progress, the difference waiting beside i
     // The waste form fits too.
     await ph.page.click('#wh-root [data-wcnt-w-add]');
     await noSideways(ph.page, 'ar 360, waste');
+    await shot(ph.page, 'waste-ar-360');
     assert.deepStrictEqual(ph.page.errors, []);
     await ph.ctx.close();
   }

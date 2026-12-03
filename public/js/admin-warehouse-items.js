@@ -634,7 +634,7 @@
       const fits = (designs || []).filter((d) => !v.productId || d.product === v.productId || (d.products && d.products.includes(v.productId)));
       const picked = (designs || []).find((d) => d.id === v.designId);
       designField = field('wh-f-design', t('wh.items.f.design'), `<input id="wh-f-design" class="wh-in" name="designId" list="wh-f-designs" autocomplete="off" dir="ltr" value="${esc(v.designId || '')}" placeholder="${esc(t('wh.items.f.designPh'))}"><datalist id="wh-f-designs">${fits.slice(0, 400).map((d) => `<option value="${esc(d.id)}">${esc(kit.tr(d.name))}</option>`).join('')}</datalist>`,
-        `${picked ? `<b>${esc(kit.tr(picked.name))}</b> · ` : ''}${esc(t('wh.items.f.designHelp'))}`);
+        kit.dots([picked ? `<b>${esc(kit.tr(picked.name))}</b>` : '', esc(t('wh.items.f.designHelp'))]));
     }
     const modeField = c.mode ? `<fieldset class="wh-fs"><legend class="f">${esc(t('wh.items.f.mode'))}</legend>${radios('mode', MODES, v.mode, (x) => t(`wh.mode.${x}`))}</fieldset>`
       : `<div class="wh-f"><p class="f">${esc(t('wh.items.f.mode'))}</p><p class="muted small wh-f-help">${kit.modeTag(cur ? cur.mode : 'stock')} ${esc(t('wh.items.f.modeLocked'))}</p></div>`;

@@ -48,6 +48,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.pickAll': ['Add every piece ready to issue ({n})', 'حط كل الجاهز للصرف ({n})'],
   'wh.out.by': ['Issued by', 'صرف'],
   'wh.out.taker': ['Taken by', 'استلم'],
+  'wh.out.takerPick': ['Choose…', 'اختار…'],
+  'wh.out.takerNeed': ['Choose who took the pieces first.', 'اختار مين استلم القطع الأول.'],
   'wh.out.takerAt': ['{name} · {to}', '{name} · {to}'],
   'wh.out.tookIt': ['Taken by {name}', 'استلم {name}'],
   'wh.out.save': ['Save the issue', 'سجّل الصرف'],

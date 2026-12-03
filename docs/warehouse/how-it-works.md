@@ -419,8 +419,13 @@ The role and its card (stage 1); the ticks' section under the role cards (pictur
 - «سجّل الفاتورة» on a note waiting for its bill opens Finance's suppliers screen: Finance's bill form has no way in
   with the note picked yet (`POST /api/admin/bills` already takes `receiptId`); Finance enters the bill and matches it.
 - «مرتجع من عميل»: the storekeeper (no `orders.view`) finds an order's pieces through the warehouse's own notes (its
-  issue notes and the pieces used without a note), which is every piece that took stock.
+  issue notes, one order or several (W-67), and the pieces used without a note), which is every piece that took stock.
 - `test/e2e/admin-staff-s5.e2e.js` (another chat's) now expects the sixth role card, «المخزن».
+- Other chats' browser tests follow the menu of W-19 (`// wh:`): «المخزن» after the printers & workshops and no menu
+  item «الخامات والمخزون» in `admin-roles`, `admin-shell` and `finance` (`.e2e.js`); the storekeeper's role card in
+  `admin-roles`; `test/e2e/helpers.js` `goTab(page, 'materials')` opens the older screen from «المخزن»'s link; and
+  `admin-gifts.e2e.js` finds the gifts' stylesheet with its `?v=…`, so it uses the real wiring (whose way to
+  «الخامات والمخزون» still works) instead of its own stand-in.
 
 ## 8. Tests
 `node --test test/wh-*.test.js` (with the full `npm test`). What each proves is in its first lines and test names;

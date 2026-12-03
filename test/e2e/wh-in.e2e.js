@@ -261,6 +261,7 @@ test('the storekeeper counts the rest blind: no prices, no match; his name on th
   await page.fill(`#wh-root [data-in-ret-qty="${key}"]`, '١');
   await page.selectOption(`#wh-root [data-in-ret-to="${key}"]`, 'stock');
   await page.fill('#wh-root [data-in-ret-why]', 'العميل رفض الطلب');
+  await shot(page, 'in-ret-ar-1366.png');
   await page.click('#wh-root [data-in-ret-save]');
   await toast(page, /RT-0001/);
   await page.waitForSelector('#wh-root .in-ret .in-saved');
@@ -268,6 +269,23 @@ test('the storekeeper counts the rest blind: no prices, no match; his name on th
   assert.strictEqual(shelf, 10, 'used 1, back 1');
   await page.click('#wh-root [data-in-mode="receipt"]');
   await page.waitForSelector('#wh-root .in-note:not(.in-ret)');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+test('QA, 3 Dec: «مرتجع من عميل» finds an order that left on a note for several orders (W-67), for the storekeeper too', async () => {
+  const a = await mug('سارة أحمد');
+  const b = await mug('هبة محمود');
+  const out = await asOwner('/api/admin/warehouse/issue', 'POST', { itemIds: [a.itemId, b.itemId] });
+  assert.ok(out.note && !out.note.itemId && out.note.items.length === 2, JSON.stringify(out.note));
+  await asOwner(`/api/admin/orders/${b.id}/cancel`, 'POST', { reason: 'the customer refused it' });
+  const { ctx, page } = await open({ who: 'mahmoud' });
+  await page.click('#wh-root [data-in-mode="return"]');
+  await page.waitForSelector('#wh-root .in-ret');
+  await page.fill('#wh-root [data-in-ret-q]', b.no);
+  await page.click('#wh-root [data-in-ret-find]');
+  await page.waitForSelector('#wh-root [data-in-ret-qty]');
+  assert.match(await text(page, '#wh-root .in-ret'), new RegExp(b.no));
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

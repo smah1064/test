@@ -545,7 +545,7 @@ window.AdminWarehouseIn = (() => {
       return { cells: [`${esc(nm)}${l.code ? `<small>${k.code(l.code)}</small>` : ''}`, ...(qty ? [k.num(l.qty)] : []), `<input class="win in-in in-rq${(r.bad || []).includes(key) ? ' bad' : ''}" data-in-ret-qty="${esc(key)}" inputmode="decimal" autocomplete="off" value="${esc(r.values[key] == null ? '' : r.values[key])}" placeholder="${esc(k.num(0))}" aria-label="${esc(t('wh.in.retBackQty', { name: nm }))}">`, sel(key)] };
     });
     const cols = [[t('wh.col.item')], ...(qty ? [[t('wh.in.retUsed'), 'n']] : []), [t('wh.in.retBackCol'), 'n'], [t('wh.in.retTo')]];
-    const earlier = (it.notes || []).map((n) => `${k.noteNo(n.no)} ${esc(k.day(n.date))}: ${esc((n.lines || []).map((l) => `${k.tr(l.name)} ×${k.num(l.qty)} ${t(`wh.in.retTo.${l.to}`)}`).join(k.ar() ? '، ' : ', '))}`).join('<br>');
+    const earlier = (it.notes || []).map((n) => `${k.noteNo(n.no)} ${esc(k.day(n.date))}: ${esc((n.lines || []).map((l) => `${k.tr(l.name)}${l.qty != null && k.seesQty() ? ` ×${k.num(l.qty)}` : ''} ${t(`wh.in.retTo.${l.to}`)}`).join(k.ar() ? '، ' : ', '))}`).join('<br>');
     const { total } = returnLines(lines, r.values, r.to);
     return `<div class="in-ret-body">
       <h3>${esc(k.tr(it.productName))} <span class="muted small">${k.code(it.orderNo)}</span></h3>
@@ -562,7 +562,11 @@ window.AdminWarehouseIn = (() => {
     const add = (id) => { if (id && !ids.includes(id)) ids.push(id); };
     try {
       const out = await k.api('/api/admin/warehouse/out');
-      for (const n of out.notes || []) if (n.itemId && sameOrder(n.orderNo, q)) add(n.itemId);
+      for (const n of out.notes || []) {
+        if (n.itemId && sameOrder(n.orderNo, q)) add(n.itemId);
+        // (One note for several orders, W-67: the orders are under `items`, QA of 3 Dec 2026.)
+        for (const x of n.items || []) if (x && x.itemId && sameOrder(x.orderNo, q)) add(x.itemId);
+      }
       for (const u of out.usedWithoutNote || []) if (sameOrder(u.orderNo, q)) add(u.itemId);
     } catch (e) { /* the orders' own list below */ }
     if (k.can('orders.view')) {

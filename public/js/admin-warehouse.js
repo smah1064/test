@@ -139,11 +139,34 @@ window.AdminWarehouse = (() => {
     const m = itemOf(materialId);
     if (!m) return '';
     const part = variantId ? linePart(lineOf(m, variantId)) : '';
-    return part ? `${m.name} · ${part}` : m.name;
+    return part ? dots([m.name, part]) : m.name;
   }
-  /** Lines named for a note: «تيشيرت أبيض M ×٢، مج ×١». */
+  /**
+   * Parts joined by « · », but in Arabic by «، » where an Arabic number touches the joint («… و١ كمان، تيشيرت…»): the
+   * Arabic zero «٠» is a dot too (W-72). Latin digits (order numbers, «11oz») keep « · », as the pictures. The parts may
+   * be HTML: their tags and direction marks are not looked at.
+   */
+  function joinDots(parts, arabic) {
+    const xs = (parts || []).filter((x) => x != null && x !== '').map(String);
+    const bare = (x) => x.replace(/<[^>]*>/g, '').replace(/[\u200e\u200f\u2066-\u2069]/g, '').trim();
+    return xs.reduce((out, x, i) => {
+      if (!i) return x;
+      const touches = arabic && (/[٠-٩]$/.test(bare(xs[i - 1])) || /^[٠-٩]/.test(bare(x)));
+      return `${out}${touches ? '، ' : ' · '}${x}`;
+    }, '');
+  }
+  const dots = (parts) => joinDots(parts, ar());
+  /**
+   * Lines named for a note: «تيشيرت أبيض M ×٢، مج ×١». Without «×» for whoever doesn't see quantities (the server
+   * leaves them out, and «×٠» would say nothing moved: QA of 3 Dec 2026).
+   */
   function linesSaid(lines, max = 3) {
-    const list = (lines || []).map((l) => `${lineName(l.materialId, l.variantId) || '—'} ×${num(l.qty != null ? l.qty : (l.good || 0) + (l.spoiled || 0) + (l.missing || 0) + (l.unused || 0))}`);
+    const PARTS = ['good', 'spoiled', 'missing', 'unused'];
+    const qtyOfLine = (l) => (l.qty != null ? l.qty : PARTS.some((x) => l[x] != null) ? PARTS.reduce((s, x) => s + (l[x] || 0), 0) : null);
+    const list = (lines || []).map((l) => {
+      const q = seesQty() ? qtyOfLine(l) : null;
+      return `${lineName(l.materialId, l.variantId) || '—'}${q == null ? '' : ` ×${num(q)}`}`;
+    });
     const sep = ar() ? '، ' : ', ';
     return list.length > max ? `${list.slice(0, max).join(sep)}${sep}${t('wh.andMore', { n: num(list.length - max) })}` : list.join(sep);
   }
@@ -185,7 +208,7 @@ window.AdminWarehouse = (() => {
       let found = [];
       const draw = () => {
         list.hidden = !found.length;
-        list.innerHTML = found.map((m, i) => `<button type="button" class="wrow wh-pick" data-wh-pick="${i}"><span class="ico" aria-hidden="true">${KIND_ICO[(itemOf(m.materialId) || {}).kind] || '📦'}</span><div><b>${esc(m.name)}${m.line ? ` · ${esc(m.line)}` : ''}</b><small>${code(m.code)}</small></div><span class="q">›</span></button>`).join('');
+        list.innerHTML = found.map((m, i) => `<button type="button" class="wrow wh-pick" data-wh-pick="${i}"><span class="ico" aria-hidden="true">${KIND_ICO[(itemOf(m.materialId) || {}).kind] || '📦'}</span><div><b>${esc(dots([m.name, m.line]))}</b><small>${code(m.code)}</small></div><span class="q">›</span></button>`).join('');
       };
       const look = async (q) => {
         const my = ++seq;
@@ -253,9 +276,17 @@ window.AdminWarehouse = (() => {
     if (doc.readyState === 'complete') setTimeout(go, 300); else f.addEventListener('load', () => setTimeout(go, 100));
     return f;
   }
+  /**
+   * The number wa.me wants: digits only (Arabic ones read as English), the country code first. «+20 10…» and
+   * «0020 10…» keep theirs; a local «010…» gets Egypt's 20 (QA of 3 Dec 2026: «0020…» became «200…»).
+   */
+  function waNumber(phoneNo) {
+    const d = String(phoneNo || '').replace(/[٠-٩]/g, (x) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(x))).replace(/\D/g, '');
+    return d.replace(/^00/, '').replace(/^0/, '20');
+  }
   /** A WhatsApp message with `text` (to `phone` when known): wa.me opens the app or the web. */
   function whatsapp(text, phoneNo = '') {
-    const p = String(phoneNo || '').replace(/\D/g, '').replace(/^0/, '20');
+    const p = waNumber(phoneNo);
     window.open(`https://wa.me/${p}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   }
 
@@ -379,13 +410,13 @@ window.AdminWarehouse = (() => {
     const lines = linesSaid(n.lines, 2);
     // (One issue note can carry several orders, W-67: the first two, then how many more.)
     const nos = Array.isArray(n.items) && n.items.length ? n.items.map((x) => x.orderNo).filter(Boolean) : n.orderNo ? [n.orderNo] : [];
-    const ord = nos.length ? `${nos.slice(0, 2).join(ar() ? '، ' : ', ')}${nos.length > 2 ? ` ${t('wh.andMore', { n: num(nos.length - 2) })}` : ''} · ` : '';
-    if (n.type === 'receipt') return `${partyName(n.partyId) || ''}${n.partyId ? ' · ' : ''}${lines}`;
+    const ord = nos.length ? `${nos.slice(0, 2).join(ar() ? '، ' : ', ')}${nos.length > 2 ? ` ${t('wh.andMore', { n: num(nos.length - 2) })}` : ''}` : '';
+    if (n.type === 'receipt') return dots([n.partyId ? partyName(n.partyId) : '', lines]);
     if (n.type === 'bulk') return `${lines} ← ${t(`wh.to.${n.to || 'printing'}`)}`;
-    if (n.type === 'handover' || n.type === 'back') return `${placeName(n.partyId) || partyName(n.partyId) || ''} · ${ord}${lines}`;
+    if (n.type === 'handover' || n.type === 'back') return dots([placeName(n.partyId) || partyName(n.partyId), ord, lines]);
     if (n.type === 'count') return `${t(`wh.countKind.${n.opening ? 'opening' : n.kind || 'free'}`)}${ar() ? '، ' : ' · '}${linesN((n.lines || []).length)}`;
-    if (n.type === 'waste') return `${n.reason || ''}${n.reason ? ' · ' : ''}${lines}`;
-    return `${ord}${lines}`;
+    if (n.type === 'waste') return dots([n.reason, lines]);
+    return dots([ord, lines]);
   }
   /** A note's pieces, in or out (+ / −). */
   function noteQty(n) {
@@ -403,7 +434,7 @@ window.AdminWarehouse = (() => {
   const kit = {
     api: (url, o) => H.api(url, o), t, esc, tr, ar, num, money, day, longDay, when, who, can, has, owner, phone, seesQty, seesPrices,
     noteNo, code, tag, mgTag, kindTag, modeTag, noteTag, unit, ico, btn, row, numBox, table, rule, empty, KIND_ICO,
-    items, itemOf, lineOf, linePart, lineName, linesSaid, placeName, partyName, me, qtyOf, round3, todayOf, isDay, readQr,
+    items, itemOf, lineOf, linePart, lineName, linesSaid, dots, placeName, partyName, me, qtyOf, round3, todayOf, isDay, readQr,
     home: () => S.home, state, open, refresh, render, reloadHome: loadHome, scan, print, whatsapp,
     /** «سطر واحد» / «سطرين» / «٧ سطور» / «١٢ سطر» (Arabic counts its words by the number; English: lines). */
     lines: (n) => linesN(n),
@@ -463,7 +494,7 @@ window.AdminWarehouse = (() => {
     /** A part in its own file (js/admin-warehouse-*.js) registers here: { load, html, after, click, input, change, busy, reset }. */
     register(id, part) { PARTS[id] = part; },
     kit: () => kit,
-    helpers: { VIEWS, viewsFor, badges, readQr, qtyOf, todayOf, isDay, round3 },
+    helpers: { VIEWS, viewsFor, badges, readQr, qtyOf, todayOf, isDay, round3, joinDots, waNumber },
   };
 })();
 if (typeof module !== 'undefined') module.exports = window.AdminWarehouse;

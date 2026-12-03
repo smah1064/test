@@ -114,6 +114,11 @@ const WORDS = {
   whReturnTooMany: { en: 'More than the item used of «{name}»: {left} at most.', ar: 'أكتر من اللي القطعة استخدمته من «{name}»: {left} بالكتير.' },
   whNoReady: { en: 'No ready-made piece of this design and size is on the shelf.', ar: 'مفيش قطعة جاهزة من التصميم والمقاس ده على الرف.' },
   // (Stages 5 and 6)
+  // (The same four without the number, for whoever doesn't see quantities: QA of 3 Dec 2026, W-74.)
+  whNotOnShelfBlind: { en: 'Our shelf doesn\'t have that many of «{name}». Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا مفيهوش العدد ده من «{name}». استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
+  whNotAtHouseBlind: { en: 'The workshop doesn\'t hold that many of {name} from us now: check what it has.', ar: 'الورشة مش معاها العدد ده من {name} بتوعنا دلوقتي: راجع اللي معاها.' },
+  whBackTooManyBlind: { en: 'More than is still out for «{name}».', ar: 'أكتر من اللي لسه بره من «{name}».' },
+  whReturnTooManyBlind: { en: 'More than the item used of «{name}».', ar: 'أكتر من اللي القطعة استخدمته من «{name}».' },
   whNoteGone: { en: 'That warehouse note isn\'t there.', ar: 'الإذن ده مش موجود.' },
   whLabelsEmpty: { en: 'Choose the stock items to print labels for.', ar: 'اختار الأصناف اللي هتطبع لها ملصقات.' },
 };
@@ -153,6 +158,18 @@ function mount(app, deps) {
     if (!p.has('wh.prices')) out = strip(out, MONEY_KEYS);
     if (!p.has('wh.qty')) out = strip(out, QTY_KEYS);
     return out;
+  };
+  /**
+   * An error from the stock modules as an HttpError. Four of them say a quantity (what our shelf or a workshop holds,
+   * what is still out, what an item used): for whoever doesn't see quantities they say it without the number, so a
+   * blind count stays blind (QA of 3 Dec 2026, W-74).
+   */
+  const BLIND_ERRORS = { whNotOnShelf: 'whNotOnShelfBlind', whNotAtHouse: 'whNotAtHouseBlind', whBackTooMany: 'whBackTooManyBlind', whReturnTooMany: 'whReturnTooManyBlind' };
+  const fail = (req, status, r) => {
+    const blind = !perms(req).has('wh.qty') && BLIND_ERRORS[r.error];
+    if (!blind) return new HttpError(status, r.error, r.params || {});
+    const { have, left, ...rest } = r.params || {};
+    return new HttpError(status, blind, rest);
   };
   /** What the screens need to know about the person: their warehouse permissions. */
   const mine = (req) => ({ perms: [...perms(req)].filter((x) => x === 'wh' || x.startsWith('wh.')), storekeeper: Boolean(req.adminWho && (req.adminWho.roles || []).includes('warehouse')) });
@@ -357,7 +374,7 @@ function mount(app, deps) {
     lockCheck(date);
     const n = store.mutate((db) => {
       const r = wh.cleanOpening(db, req.body, { productOf });
-      if (r.error) throw new HttpError(r.error === 'materialGone' ? 404 : 400, r.error, r.params || {});
+      if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : 400, r);
       const w = req.adminWho || {};
       // (Approved by Management: who approved it, kept on the note; signed in with the shared password, 'owner'.)
       return wh.applyOpening(db, r.lines, { date, at, by: whoName(req), newId: () => crypto.randomUUID(), productOf, approvedBy: w.approvalId ? String(w.approvedBy || 'owner') : null });
@@ -396,7 +413,7 @@ function mount(app, deps) {
     lockCheck(date);
     const n = store.mutate((db) => {
       const r = whIn.cleanReceipt(db, b, { parties: parties(), productOf });
-      if (r.error) throw new HttpError(r.error === 'materialGone' ? 404 : 400, r.error, r.params || {});
+      if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : 400, r);
       return whIn.applyReceipt(db, { ...r, date, at, by: whoName(req), newId: () => crypto.randomUUID() });
     });
     const early = n.lines.reduce((x, l) => x + l.early, 0);
@@ -608,7 +625,7 @@ function mount(app, deps) {
       // (Issued already, or done: its pieces are with production, never handed over again from our shelf. Review, 2 Dec.)
       if (stock.tookFor(db, f.item.id) || f.item.status === 'printed' || f.item.status === 'shipped') throw new HttpError(409, 'whIssued');
       const r = whHouse.cleanHandover(db, b, { parties: parties(), productOf });
-      if (r.error) throw new HttpError(r.error === 'materialGone' ? 404 : 400, r.error, r.params || {});
+      if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : 400, r);
       // (Due back: as sent, else the day agreed when the job was sent to that workshop.)
       const due = r.due || (trip && trip.houseId === r.party.houseId && trip.due ? trip.due : null);
       return whHouse.applyHandover(db, { ...r, due, order: f.order, item: f.item, jobId: job ? job.id : null, date, at, by: whoName(req), newId: uuid });
@@ -632,7 +649,7 @@ function mount(app, deps) {
       const ho = whHouse.noteOf(db, req.params.id, 'handover');
       if (!ho) throw new HttpError(404, 'whHandoverGone');
       const r = whHouse.cancelHandover(db, ho, { date, at, by: whoName(req), newId: uuid });
-      if (r.error) throw new HttpError(409, r.error, r.params || {});
+      if (r.error) throw fail(req, 409, r);
       takeBackFor(db, ho, ho.lines, { date, at, by: whoName(req) });
       return r;
     });
@@ -649,7 +666,7 @@ function mount(app, deps) {
       const ho = whHouse.noteOf(db, req.params.id, 'handover');
       if (!ho) throw new HttpError(404, 'whHandoverGone');
       const r = whHouse.cleanBack(db, ho, req.body);
-      if (r.error) throw new HttpError(r.error === 'whHandoverCancelled' || r.error === 'whNotAtHouse' ? 409 : 400, r.error, r.params || {});
+      if (r.error) throw fail(req, r.error === 'whHandoverCancelled' || r.error === 'whNotAtHouse' ? 409 : 400, r);
       const n = whHouse.applyBack(db, ho, { ...r, date, at, by: whoName(req), newId: uuid });
       takeBackFor(db, ho, r.lines.filter((l) => l.unused > 0).map((l) => ({ materialId: l.materialId, variantId: l.variantId, qty: l.unused })), { date, at, by: whoName(req) });
       return { ho, n };
@@ -824,7 +841,7 @@ function mount(app, deps) {
     const needsOk = perms(req).has('wh.wasteNeedsOk');
     const n = store.mutate((db) => {
       const r = whControl.cleanWaste(db, req.body, { productOf });
-      if (r.error) throw new HttpError(r.error === 'materialGone' ? 404 : 400, r.error, r.params || {});
+      if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : 400, r);
       return whControl.applyWaste(db, { ...r, needsOk, date, at, by: whoName(req), newId: uuid });
     });
     res.locals.summary = L(`Waste ${n.no} (${n.reason}): ${linesSaid(n.lines, 'en')}${n.status === 'waiting' ? '; waiting for Management' : ''}`, `هالك ${n.no} (${n.reason}): ${linesSaid(n.lines, 'ar')}${n.status === 'waiting' ? '؛ مستني الإدارة' : ''}`);
@@ -875,7 +892,7 @@ function mount(app, deps) {
     lockCheck(date);
     const n = store.mutate((db) => {
       const r = whControl.cleanReturn(db, f.order, f.item.id, b);
-      if (r.error) throw new HttpError(r.error === 'whReturnNotShipped' ? 409 : 400, r.error, r.params || {});
+      if (r.error) throw fail(req, r.error === 'whReturnNotShipped' ? 409 : 400, r);
       return whControl.applyReturn(db, { order: f.order, item: f.item, ...r, date, at, by: whoName(req), newId: uuid });
     });
     const said = (l) => n.lines.map((x) => `${lineInfo(x.materialId, x.variantId).name[l]} × ${l === 'ar' ? arNum(x.qty) : x.qty} ${toSaid[x.to][l]}`).join(l === 'ar' ? '، ' : ', ');

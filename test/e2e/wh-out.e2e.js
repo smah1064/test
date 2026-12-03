@@ -156,7 +156,9 @@ test('the look, as the picture: the cards, one note with three orders, «اتص�
     assert.match(note, A ? /٣ طلبات/ : /3 orders/);
     assert.match(note, /OUT-0001/);
     assert.doesNotMatch(note, /OUT-0002|–/, 'one note for the three orders');
-    assert.strictEqual((await page.locator('#wh-root [data-wh-out-taker] option:checked').textContent()).trim(), `أحمد فوزي · ${A ? 'غرفة الطباعة' : 'Printing room'}`, 'the production people, as the picture');
+    // (Nobody picked for you, QA of 3 Dec: «اختار…», then the production people as the picture.)
+    assert.strictEqual((await page.locator('#wh-root [data-wh-out-taker] option:checked').textContent()).trim(), A ? 'اختار…' : 'Choose…');
+    assert.strictEqual((await page.locator('#wh-root [data-wh-out-taker] option').nth(1).textContent()).trim(), `أحمد فوزي · ${A ? 'غرفة الطباعة' : 'Printing room'}`, 'the production people, as the picture');
     assert.match(note, A ? /المجموع\s*٧/ : /Total\s*7/, '2 + 3 + 2 pieces');
     assert.match(note, A ? /صرف\s*الإدارة/ : /Issued by\s*Management/, 'in the name of whoever is signed in');
     assert.match(await text(page, '#wh-root [data-wh-out-bulkmsg]'), A ? /على الرف ٣٥ بس: هتتصرف برضه، والرصيد هيبقى −١٥/ : /Only 35 on the shelf: it is issued anyway, and the balance shows −15/);
@@ -185,6 +187,10 @@ test('Management issues three orders on one note, taken by a production person (
   await page.click(`#wh-root .wh-o-note [data-wh-out-drop="${I.whiteM.id}"]`);
   assert.doesNotMatch(await text(page, '#wh-root .wh-o-note'), new RegExp(I.whiteM.no));
   await card(page, I.whiteM).locator('[data-wh-out-issue]').click();
+  // Nobody chosen under «استلم»: said, and nothing saved.
+  await page.click('#wh-root [data-wh-out-save]');
+  await toast(page, /اختار مين استلم القطع الأول/);
+  assert.ok(!(await asOwner('/api/admin/warehouse/out')).notes.some((n) => n.type === 'issue'), 'nothing saved');
   await page.selectOption('#wh-root [data-wh-out-taker]', 'to:packing');
   await page.selectOption('#wh-root [data-wh-out-taker]', { label: 'أحمد فوزي · غرفة الطباعة' });
   await page.click('#wh-root [data-wh-out-save]');
