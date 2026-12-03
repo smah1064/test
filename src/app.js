@@ -4021,9 +4021,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     runRedraws();
   };
-  if (cleanupEvery) setInterval(scanRedraws, 2 * 60e3).unref();
+  // c7: a save refused while another copy holds the data (src/store.js) waits for the next round, never stops the server.
+  const scanRedrawsSafely = () => { try { scanRedraws(); } catch (e) { console.warn('[redraw] scan', e.message); } };
+  if (cleanupEvery) setInterval(scanRedrawsSafely, 2 * 60e3).unref();
   setTimeout(() => {
-    scanRedraws();
+    scanRedrawsSafely();
   }, 3000).unref();
 
   // ---------- Orders ----------
