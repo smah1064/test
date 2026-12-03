@@ -171,3 +171,9 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
   `src/ledger.js`. Tests: `test/wh-stock.test.js`.
 - Management's answers were posted on #202 and #205 (closed) with his OK ("2. Yes").
 
+## The hand-over
+- **3 Dec 2026:** the live branch merged in again (`deb090e`, no conflicts); `npm test` 2,137 of 2,137;
+  `PREVIEW_LOCK=off npm run test:e2e` 857 of 858 (the one, another chat's `marketing-messages.e2e.js`, failed on a
+  busy machine and passed twice on its own; none of its files differ from the live branch).
+- With Management's OK ("Yes"), one issue opened for the main chat: `[MERGE] claude/eloquent-gauss-4nkp9k: Warehouse
+  «المخزن» (stages 1–6)`, #209.

@@ -10,7 +10,7 @@ server and screens, documented and tested on the Warehouse chat's branch. The pi
 change chanfe decisionn later)", #202); the built screens are in `screens/` and follow them (where they differ, W-72 says
 why). The four screens not in the pictures were approved on 3 Dec 2026 (W-75), and Management answered the two open
 questions the same day: packaging used in bulk on its own account 5150 (W-77, #205) and a bill's difference as a line
-in the books' «مستني منك» (W-76). Next: one hand-over to the main chat (`[MERGE]`), with Management's OK.
+in the books' «مستني منك» (W-76). Handed over to the main chat on 3 Dec 2026, with Management's OK ("Yes"): `[MERGE]` issue #209.
 
 ## 1. What exists today (build on it, do not start again)
 
