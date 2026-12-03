@@ -277,7 +277,9 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
     use moves undone, the pieces back on the shelf, nothing in the books), or, with several places, they went from
     another of ours (undone here, taken there and its slip after the fact made from there, in one step; the person
     works there too). Refused while a month the pieces were taken in is closed (409 `whNsClosed`): «أكّد» still works.
-  - The order screen asks `noSlipOf(itemId)` (mount's answer): `{ houseId, houseName: { en, ar }, at }` or null.
+  - The order's card in «كل الطلبات» says it under the item («⚠ اتسلّم للمطبعة/الورشة من غير إيصال · أمين المخزن
+    هيأكّدها»): the orders list carries `noSlip` `{ houseId, houseName: { en, ar }, at }` (mount's `noSlipAll()`, once
+    per list; `noSlipOf(itemId)` for one item). In «الورش», a slip made after the fact is tagged «بعد التسليم».
 - **Bulk issue** (BLK): printing supplies and packaging handed to the printing room or the packing table are used at
   once, first in first out (owed when there is none): Dr 5100 / Cr 1300; packaging Dr 5150 «التغليف المستخدم» (W-22,
   `BULK_ACCOUNT`).

@@ -1092,10 +1092,13 @@ approved; the "Test" lines are filled in as each stage is built.
   - Without the tick, the card says who confirms it («اللي بيسلّم للمطابع والورش هنا هيأكّدها») instead of the buttons.
   - The picture's "New" and "Proposal 7" badges are the picture's own notes and are not built. The rule under the card
     says "as when a piece is done with no note" (the picture's «النهارده» dropped: it isn't about today).
-  - The order screen's line («⚠ اتسلّم للمطبعة/الورشة من غير إيصال · أمين المخزن هيأكّد», picture 2's right half) is the
-    main chat's: `noSlipOf(itemId)` from mount's answer gives `{ houseId, houseName: { en, ar }, at }` or null.
-  - A slip made after the fact shows in «الورش»'s list as a done WS note, and in the item's moves with «بعد التسليم»
-    and its pieces as used (−), not ⇄.
+  - The order's card in «كل الطلبات» (picture 2's right half): under the item, «⚠ اتسلّم للمطبعة/الورشة من غير إيصال»
+    and «أمين المخزن هيأكّدها», for everyone who sees the order (wiring, `// wh:`: src/app.js adminOrderRows asks
+    `noSlipAll()` once per list, not once per item; public/js/admin.js orderFacts). The picture's «اتعمل في مطبعة النور
+    · رجعت سليمة النهارده» line isn't on the card today and isn't added. `noSlipOf(itemId)` stays for one item.
+  - A slip made after the fact shows in «الورش»'s latest notes and on its own card tagged «بعد التسليم», the card saying
+    the job came back good and its blanks were taken then (not «لسه عند الورشة»); in the item's moves with «بعد
+    التسليم» and its pieces as used (−), not ⇄.
 
 ### W-97. The send panel's slip: stage 2, a slip that waits for the place's «سلّم» (proposals 4 and 15)
 - **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead for both" (stages 2 and 3 of W-95's
