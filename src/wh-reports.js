@@ -87,19 +87,27 @@ function stockValue(db, productOf) {
 function movesOf(db, materialId, { from = null, to = null } = {}) {
   const no = noteNo(db);
   // (A count's surplus lot and shortage move carry its id (`<count>-in`, `<count>-out`); the count record its note.)
-  const counts = new Map((db.stockCounts || []).filter((c) => c.materialId === materialId && c.noteId).map((c) => [c.id, c.noteId]));
-  const countNote = (id, end) => (String(id).endsWith(end) ? counts.get(String(id).slice(0, -end.length)) || null : null);
+  const counts = new Map((db.stockCounts || []).filter((c) => c.materialId === materialId).map((c) => [c.id, c]));
+  const countOf = (id, end) => (String(id).endsWith(end) ? counts.get(String(id).slice(0, -end.length)) || null : null);
+  // #213: who, on every line. A lot keeps no name: its note (or count) does, and a bill on the way says who entered it.
+  const notes = new Map((db.stockNotes || []).map((x) => [x.id, x]));
+  const bills = new Map((db.bills || []).map((b) => [b.id, b]));
+  const whoOf = (noteId, count, billId) => (notes.get(noteId) || {}).by || (count && count.by) || (bills.get(billId) || {}).byName || null;
   const rows = [];
   for (const l of db.stockLots || []) {
     if (l.materialId !== materialId || l.source === 'transfer') continue;
     const gone = Boolean(l.void || l.voided);
+    const count = l.source === 'count' ? countOf(l.id, '-in') : null;
+    const noteId = l.noteId || (l.receipt && l.receipt.noteId) || (count && count.noteId) || null;
     rows.push({ id: l.id, type: 'in', kind: l.source, date: dayOfRec(l), at: l.createdAt || '', qty: gone ? 0 : l.qty, pieces: l.qty, unitCost: l.unitCost, value: round2(l.qty * l.unitCost),
       variantId: stock.variantOf(l), placeId: stock.placeOf(l), ...(l.billId ? { billId: l.billId } : {}), ...(l.partyId ? { partyId: l.partyId } : {}),
-      noteNo: no(l.noteId || (l.receipt && l.receipt.noteId) || (l.source === 'count' ? countNote(l.id, '-in') : null)), ...(l.orderNo ? { orderNo: l.orderNo } : {}), ...(gone ? { void: true } : {}) });
+      noteNo: no(noteId), by: whoOf(noteId, count, l.billId || l.wasBill), ...(l.orderNo ? { orderNo: l.orderNo } : {}), ...(gone ? { void: true } : {}) });
   }
   for (const x of db.stockMoves || []) {
     if (x.materialId !== materialId) continue;
-    const base = { id: x.id, kind: x.kind, date: dayOfRec(x), at: x.createdAt || '', variantId: stock.variantOf(x), placeId: stock.placeOf(x), noteNo: no(x.noteId || (x.kind === 'count' ? countNote(x.id, '-out') : null)), by: x.by || null,
+    const count = x.kind === 'count' ? countOf(x.id, '-out') : null;
+    const noteId = x.noteId || (count && count.noteId) || null;
+    const base = { id: x.id, kind: x.kind, date: dayOfRec(x), at: x.createdAt || '', variantId: stock.variantOf(x), placeId: stock.placeOf(x), noteNo: no(noteId), by: x.by || whoOf(noteId, count, null),
       ...(x.orderNo ? { orderNo: x.orderNo } : {}), ...(x.note ? { note: x.note } : {}), ...(x.partyId ? { partyId: x.partyId } : {}), ...(x.undone ? { undone: true } : {}) };
     if (x.kind === 'transfer') rows.push({ ...base, type: 'moved', qty: 0, pieces: x.qty, value: x.value || 0, from: x.from, to: x.to });
     else rows.push({ ...base, type: 'out', qty: x.undone ? 0 : -x.qty, pieces: x.qty, cost: x.cost, ...(x.owed > 1e-9 ? { owed: x.owed } : {}) });
