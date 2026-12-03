@@ -51,3 +51,21 @@ test('error handler: an error before anything was sent still gets our translated
   assert.strictEqual(status, 404);
   assert.ok(body && typeof body.error === 'string' && body.error.length);
 });
+
+test('error handler: a "status" that is not an HTTP error code is answered as a server error (Express 5 throws on it)', () => {
+  const handle = errorHandler();
+  const errBefore = console.error;
+  console.error = () => {};
+  try {
+    for (const odd of [1000, 'ENOENT', 0, 302, 42.5]) {
+      let status = 0;
+      let body = null;
+      const res = { headersSent: false, status(s) { status = s; return this; }, json(b) { body = b; return this; }, set() { return this; } };
+      handle(Object.assign(new Error('x'), { status: odd }), fakeReq(), res, () => assert.fail('not passed on'));
+      assert.strictEqual(status, 500, `status ${JSON.stringify(odd)} answered as 500`);
+      assert.ok(body && body.error);
+    }
+  } finally {
+    console.error = errBefore;
+  }
+});
