@@ -1709,6 +1709,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // the customer hears nothing until the shop sends the new proof or the change request.
         if (!['queued', 'printing'].includes(item.status)) throw new HttpError(409, 'reopenNotNow');
         if (filmMaking.has(item.id)) throw new HttpError(409, 'filmBeingMade');
+        if (sendingItems.has(item.id)) throw new HttpError(409, 'jobMoved');
         if (!note) throw new HttpError(400, 'noteRequired');
         const warnings = [];
         // One warning per printing house (its latest send): the same house sent the job twice was told twice (QA 26 Nov).
@@ -1804,6 +1805,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const replacingItems = itemLocks('replacing');
   // Jobs being put on a DTF film right now (the film route): not sent back to Review until it's made.
   const filmMaking = itemLocks('film');
+  // Jobs being sent to a printer or workshop right now (its files made, the message out): no corrected file, no new photo
+  // and no «back to Review» meanwhile. (No printing in house, #240: the send is what starts it, so a file swapped while
+  // the send was making its files went out unseen with the old one, and the job was at the printer while it waited for
+  // the customer's OK of the new file.)
+  const sendingItems = itemLocks('sending');
   app.put('/api/admin/items/:itemId/replacement/:side', adminOnly, express.raw({ type: () => true, limit: '60mb' }), async (req, res, next) => {
     let marked = null;
     // (Held until the new file is fully saved, not until the connection closes: a dropped connection let the job
@@ -1815,7 +1821,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const d = store.getDesign(item.designId);
       const sd = d && d.kind !== 'book' && d.kind !== 'gangsheet' && d.kind !== 'photoset' && d.sides.find((x) => x.id === req.params.side);
       if (!sd) throw new HttpError(404, 'notFound');
-      if (['printing', 'printed', 'shipped'].includes(item.status)) throw new HttpError(409, 'alreadyPrinting');
+      if (['printing', 'printed', 'shipped'].includes(item.status) || sendingItems.has(item.id)) throw new HttpError(409, 'alreadyPrinting');
       if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
       // A side with the customer's name list: its files are made per name, so one picture can't replace it.
       if (d.merge && d.merge.sides && d.merge.sides[sd.id]) throw new HttpError(409, 'replaceNames');
@@ -1901,7 +1907,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const { order, item } = found;
       const d = store.getDesign(item.designId);
       if (!d || !['photoset', 'book'].includes(d.kind)) throw new HttpError(404, 'notFound');
-      if (['printing', 'printed', 'shipped'].includes(item.status)) throw new HttpError(409, 'alreadyPrinting');
+      if (['printing', 'printed', 'shipped'].includes(item.status) || sendingItems.has(item.id)) throw new HttpError(409, 'alreadyPrinting');
       if (replacingItems.has(item.id) || filmMaking.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
       const photo = d.kind === 'photoset' ? (d.photos || []).find((p) => String(p.n) === req.params.n) : req.params.n === 'face' ? {} : null;
       if (!photo) throw new HttpError(404, 'notFound');
@@ -9999,7 +10005,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** Made by nobody (no printing in house, #240): a plain item, or one given a ready-made piece from stock («قطعة جاهزة»). */
   const madeByNobody = (it) => it.kind === 'blank' || (store.db.stockNotes || []).some((n) => n.type === 'issue' && n.ready && n.itemId === it.id && n.status !== 'undone');
   /** Sent to a printer or workshop (now, or before it came back): it or a job of its plan has a trip. */
-  const sentOut = (it) => Boolean(it.house || it.houseDone || (it.houseTrips || []).length || (it.plan && it.plan.jobs.some((j) => j.house || (j.trips || []).length)));
+  // (Its trip now, or the one it came back from when «سليمة ✓» is taken back from the toast; not an earlier trip kept for
+  // the statistics: one made again («فيه مشكلة: يتعاد», or after delivery) goes back to "not sent yet" and is sent again.)
+  const sentOut = (it) => Boolean(it.house || it.houseDone || (it.plan && it.plan.jobs.some((j) => j.house || (j.trips || []).length)));
   app.patch('/api/admin/items/:itemId', requireAdmin, express.json(), (req, res) => {
     const { status, process: method } = req.body || {};
     const found = store.findItem(req.params.itemId);
@@ -11906,6 +11914,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
 
   /** Send one item's files to a printing house by email or WhatsApp. */
   app.post('/api/admin/items/:itemId/send', requireAdmin, express.json(), async (req, res, next) => {
+    let held = null;
     try {
       const { houseId, channel, formats, note } = req.body || {};
       // («عند المطابع والورش», Management 30 Nov:) the day agreed with the printing house, typed each time, and whether a
@@ -11948,6 +11957,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const step = job ? plan.steps.find((x) => x.id === job.step) : null;
       const resend = Boolean(job && job.house && job.house.state === 'away');
       if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
+      // (Held while its files are made and the message goes out: no corrected file meanwhile. #240.)
+      sendingItems.add(item.id);
+      held = item.id;
       // A names list split into parts: this part's names only, in its files and its message (#119, Management 1 Dec).
       const rows = job && design.merge ? plans.partRows(plan, job.part) : null;
       const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
@@ -12077,6 +12089,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });
     } catch (e) {
       next(e);
+    } finally {
+      if (held) sendingItems.delete(held);
     }
   });
 

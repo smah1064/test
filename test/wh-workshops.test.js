@@ -12,6 +12,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { madeOutside } = require('./made-outside');
 const ledger = require('../src/ledger');
 const stock = require('../src/stock');
 
@@ -143,7 +144,7 @@ test('a hand-over from the job\'s panel (the Operations cover), the return with 
   assert.deepStrictEqual([img.status, img.type], [200, 'image/jpeg']);
   assert.strictEqual((await call(`/api/admin/warehouse/notes/${wr.id}/photos/2`, 'GET', undefined, owner)).status, 404);
   // Done: the order's mug came back good, so nothing more is taken from the shelf.
-  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  assert.strictEqual((await madeOutside(call, itemId, { houseId })).status, 200); // (made at the workshop, back and checked: #240)
   assert.strictEqual(shelf(), 8);
   assert.deepStrictEqual(db().stockMoves.filter((x) => x.itemId === itemId && x.kind === 'use' && !x.undone).map((x) => [x.qty, x.workshop]), [[1, `h-${houseId}`]]);
   // The gap: in Management's «الموافقات», his alone (W-10).
@@ -215,7 +216,7 @@ test('review, 2 Dec: an issued item is not handed over again; a done item takes 
   itemId = order.items[0].id;
   s = shelf();
   const ho = (await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: 2 }] }, keeper)).json.note;
-  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  assert.strictEqual((await madeOutside(call, itemId, { houseId })).status, 200); // (made at the workshop, back and checked: #240)
   assert.strictEqual(shelf(), s - 2);
   r = await call(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: mat, variantId: vid, unused: 2 }] }, keeper);
   assert.strictEqual(r.status, 201, r.text);
@@ -226,7 +227,7 @@ test('review, 2 Dec: an issued item is not handed over again; a done item takes 
   itemId = order.items[0].id;
   s = shelf();
   const ho2 = (await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: 1 }] }, keeper)).json.note;
-  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  assert.strictEqual((await madeOutside(call, itemId, { houseId })).status, 200); // (made at the workshop, back and checked: #240)
   assert.strictEqual((await call(`/api/admin/warehouse/handovers/${ho2.id}/cancel`, 'POST', undefined, keeper)).status, 200);
   assert.strictEqual(shelf(), s - 1);
   assert.strictEqual((await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: 1 }] }, keeper)).json.code, 'whIssued', 'done: not handed over');

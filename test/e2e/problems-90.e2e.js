@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.P90_SHOTS || '';
 let srv;
@@ -57,7 +58,7 @@ async function mugOrder(name, { delivered = true } = {}) {
   assert.strictEqual(r.status, 201, await r.clone().text());
   const o = await r.json();
   if (delivered) {
-    await asOwner(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'printed' });
+    await madeOutside(asOwner, o.items[0].id);
     await asOwner(`/api/admin/orders/${o.id}/payment`, 'PATCH', { status: 'paid' });
     await asOwner(`/api/admin/orders/${o.id}/shipment`, 'PATCH', { courier: 'Bosta', delivered: true });
   }
@@ -241,15 +242,15 @@ test('Management (Arabic, computer): Today shows the cards with something and on
   await shot(page, 'today-owner-ar-1366-open');
   // A quiet card gets something (an order is ready to ship): it comes back among the others on its own, and the line
   // stays open as it was.
-  await asOwner(`/api/admin/items/${S.fresh.items[0].id}`, 'PATCH', { status: 'printed' });
+  await madeOutside(asOwner, S.fresh.items[0].id);
   await goTab(page, 'orders');
   await goTab(page, 'today');
   await page.waitForSelector('#tab-today .na-needs:not(.na-quiet) button.na-need[data-need="ready"]');
   const t2 = await readToday(page);
   assert.ok(t2.live.some((n) => n.key === 'ready' && n.button && n.shown));
   assert.ok(!t2.quiet.some((n) => n.key === 'ready') && !/طلبات جاهزة للشحن/.test(t2.line.names));
-  // (And the other way: nothing is waiting to be made any more, so that card went quiet.)
-  assert.ok(t.live.some((n) => n.key === 'toMake') && t2.quiet.some((n) => n.key === 'toMake') && /شغلانات مستنية التنفيذ/.test(t2.line.names));
+  // (And the other way: nothing is waiting to be sent to a printer any more, so that card went quiet: #240.)
+  assert.ok(t.live.some((n) => n.key === 'toMake') && t2.quiet.some((n) => n.key === 'toMake') && /مستني يتبعت/.test(t2.line.names));
   assert.strictEqual(t2.line.names, t2.quiet.map((n) => n.title).join(' · '));
   assert.strictEqual(t2.line.title, `كل ده تمام دلوقتي (${arNum(t2.quiet.length)})`);
   assert.strictEqual(t2.line.expanded, 'true', 'still open');
@@ -437,7 +438,7 @@ test('Operations (Arabic, phone): the quiet cards in one line of two lines at mo
   assert.ok(t.quiet.length >= 3 && t.quiet.every((n) => n.zero && !n.shown), JSON.stringify(t.quiet));
   assert.strictEqual(t.line.title, `كل ده تمام دلوقتي (${arNum(t.quiet.length)})`);
   assert.strictEqual(t.line.names, t.quiet.map((n) => n.title).join(' · '));
-  assert.match(t.line.names, /راجعة من المطبعة\/الورشة: محتاجة فحص/);
+  assert.match(t.line.names, /رجعت ومستنية الفحص/);
   assert.ok(t.line.h >= 44, `at least 44 px to tap: ${t.line.h}`);
   assert.ok(t.line.w <= 360 - 16 && Math.abs(t.line.w - t.line.gridW) < 2, `as wide as the cards, inside the window: ${t.line.w}`);
   assert.ok(t.line.namesH <= t.line.lineH * 2 + 2, `the names on two lines at most: ${t.line.namesH} of ${t.line.lineH}`);
@@ -572,7 +573,7 @@ test('Management (Arabic, phone): WhatsApp across the panel, «اعملها تا
 test('QA #104 (Management, Arabic, 390 px): no refund on an unpaid order\'s whole-order report; a refund the server refuses is said on the screen', { timeout: 180000 }, async () => {
   // Delivered, then marked not paid (a test order arrives paid; the button sets it back).
   const unpaid = await mugOrder('Nada Adel ندى', { delivered: false });
-  await asOwner(`/api/admin/items/${unpaid.items[0].id}`, 'PATCH', { status: 'printed' });
+  await madeOutside(asOwner, unpaid.items[0].id);
   await asOwner(`/api/admin/orders/${unpaid.id}/shipment`, 'PATCH', { courier: 'Bosta', delivered: true });
   await asOwner(`/api/admin/orders/${unpaid.id}/payment`, 'PATCH', { status: 'pending' });
   const noPay = await report(unpaid, { kind: 'missing', note: 'الطلب ناقص' });

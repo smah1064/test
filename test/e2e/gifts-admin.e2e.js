@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.GFT_SHOTS || '';
 let srv;
@@ -138,7 +139,7 @@ test('Management (Arabic, computer): the gifts in the order panel; a gift taken 
   await job.waitFor();
   assert.strictEqual((await job.textContent()).trim(), 'هدية');
   // Both made: gather lists the order with the gift and the extra; the packing list has the message and the card.
-  for (const id of [S.order.items[0].id, S.copy.id]) await asOwner(`/api/admin/items/${id}`, 'PATCH', { status: 'printed' });
+  for (const id of [S.order.items[0].id, S.copy.id]) await madeOutside(asOwner, id);
   await page.reload(); // (the dashboard opens where it was: Production, read again)
   await goTab(page, 'queue');
   const card = page.locator(`#to-ship [data-gather="${S.order.id}"]`);

@@ -12,6 +12,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { madeOutside } = require('./made-outside');
 const ledger = require('../src/ledger');
 const stock = require('../src/stock');
 
@@ -151,7 +152,7 @@ test('a paid order reserves its mug; the storekeeper issues it (OUT); done, it t
   assert.strictEqual(shelf(), 9);
   out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
   assert.ok(!out.toIssue.some((x) => x.itemId === itemId), 'no longer reserved');
-  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  assert.strictEqual((await madeOutside(call, itemId)).status, 200); // (made at a printer, back and checked: #240)
   const uses = () => db().stockMoves.filter((x) => x.itemId === itemId && x.kind === 'use' && !x.undone);
   assert.strictEqual(uses().length, 1, 'done: nothing more taken');
   assert.ok(uses()[0].noteId);
@@ -190,7 +191,7 @@ test('bulk issue; «مستني الخامة» on the production list; to buy; do
   assert.strictEqual((await call('/api/admin/warehouse/receipts', 'GET', undefined, keeper)).json.parties.find((p) => p.id === sup).phone, phone);
   assert.ok((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo.waitingStock >= 1);
   // Never a block: made anyway, with nothing issued. Its mug is owed, and shows as used without a note.
-  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  assert.strictEqual((await madeOutside(call, itemId)).status, 200); // (made at a printer, back and checked: #240)
   let used = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json.usedWithoutNote;
   assert.deepStrictEqual(used.map((x) => [x.itemId, x.orderNo, x.lines.length]), [[itemId, order.number, 1]]);
   assert.strictEqual((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo.usedWithoutNote, 1);

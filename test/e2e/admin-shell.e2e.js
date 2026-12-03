@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.ADMIN_SHELL_SHOTS || '';
 let srv;
@@ -75,7 +76,7 @@ const EXPECT = {
   owner: {
     screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'products', 'library', 'marketing', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'], // wh: «المخزن»; «الخامات والمخزون» inside it (W-19)
     bar: ['today', 'queue', 'review', 'orders'],
-    needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'],
+    needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'], // (houseBack: Management sees «رجعت ومستنية الفحص» too, #240)
     nums: ['last24', 'paid', 'unpaid', 'printing'],
     quick: ['coupons', 'accounts', 'products', 'staff'],
     live: ['review', 'fresh', 'toMake', 'ready', 'approvals'],
@@ -125,7 +126,7 @@ test.before(async () => {
   O.review = await placeOrder({ name: 'Sara Hassan', phone: '01299988877' }, [['mug', true]]);
   O.fresh = await placeOrder({ name: 'أحمد سعيد', phone: '01244455566' });
   const items = async (o) => (await asOwner('/api/admin/orders', 'GET')).orders.find((x) => x.id === o.id).items;
-  for (const it of await items(O.ready)) await asOwner(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printed' });
+  for (const it of await items(O.ready)) await madeOutside(asOwner, it.id);
   assert.strictEqual((await items(O.review))[0].status, 'review', 'a print file too small waits for the shop');
   // Catalogue changes a product: it waits for Management ("Your latest changes", "waiting for Management").
   const mona = (await (await post('/api/admin/login', { username: 'mona', password: password('catalogue') })).json()).token;

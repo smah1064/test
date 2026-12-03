@@ -12,6 +12,7 @@ const path = require('path');
 const sharp = require('sharp');
 const { spawn } = require('child_process');
 const { createApp } = require('../src/app');
+const { madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const LIMITS = { designs: [OPEN], designsAll: [OPEN], orders: [OPEN], accountSignup: [OPEN], accountLogin: [OPEN], accountLoginId: [OPEN] };
@@ -49,6 +50,8 @@ async function admin(srv, method, url, body) {
   if (!token) token = (await (await send(A, 'POST', '/api/admin/login', { password: 'secret' })).json()).token;
   return send(srv, method, url, body, { Authorization: `Bearer ${token}` });
 }
+/** Copy A's admin request, for the made-outside steps. */
+const onA = (url, method, body) => admin(A, method, url, body);
 const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 40, b: 40, alpha: 1 } } }).png().toBuffer();
 async function tshirt() {
   const created = await (await send(A, 'POST', '/api/designs', { productId: 'tshirt', color: 'white', size: 'M', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi' }] } } } })).json();
@@ -84,7 +87,8 @@ test('an account made from a guest order keeps the order\'s delivery address for
 test('two copies: the last two jobs marked shipped at the same moment, one on each copy: the order is shipped', async () => {
   for (let round = 0; round < 8; round++) {
     const o = await order(2, { ...CUSTOMER, phone: `0105555${String(8000 + round)}` });
-    for (const it of o.items) assert.strictEqual((await admin(A, 'PATCH', `/api/admin/items/${it.id}`, { status: 'printing' })).status, 200);
+    // (Made at a printer and checked good first: no printing in house, #240.)
+    for (const it of o.items) assert.strictEqual((await madeOutside(onA, it.id)).status, 200);
     const [ra, rb] = await Promise.all([
       admin(A, 'PATCH', `/api/admin/items/${o.items[0].id}`, { status: 'shipped' }),
       admin(C, 'PATCH', `/api/admin/items/${o.items[1].id}`, { status: 'shipped' }),
@@ -99,7 +103,7 @@ test('two copies: the last two jobs marked shipped at the same moment, one on ea
 
 test('shipping details sent on one copy keep the ship date set on the other copy meanwhile', async () => {
   const o = await order(1, { ...CUSTOMER, phone: '01055559001' });
-  assert.strictEqual((await admin(A, 'PATCH', `/api/admin/items/${o.items[0].id}`, { status: 'printing' })).status, 200);
+  assert.strictEqual((await madeOutside(onA, o.items[0].id)).status, 200);
   // Copy B has the order in memory before it ships on copy A.
   assert.strictEqual((await admin(B, 'GET', '/api/admin/orders')).status, 200);
   assert.strictEqual((await admin(A, 'PATCH', `/api/admin/items/${o.items[0].id}`, { status: 'shipped' })).status, 200);

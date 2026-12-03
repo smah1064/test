@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { madeOutside, bringBack } = require('./made-outside');
 const finance = require('../src/finance');
 const accounting = require('../src/accounting');
 
@@ -169,7 +170,8 @@ test('a pack takes its recipe for every piece in it: 100 business cards take 100
   assert.strictEqual((await call('/api/admin/recipes/bizcards', 'PUT', { recipe: [{ materialId: m.json.id, qty: 1 }] }, owner)).status, 200);
   const o = await prepaidOrder();
   assert.strictEqual((await call(`/api/admin/orders/${o.id}/payment`, 'PATCH', { status: 'paid' }, owner)).status, 200);
-  const done = await call(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'printed' }, owner);
+  // (Made at a printer, back and checked: no printing in house, #240.)
+  const done = await madeOutside((url, method, body) => call(url, method, body, owner), o.items[0].id);
   assert.strictEqual(done.status, 200, done.text);
   const row = (await call('/api/admin/materials', 'GET', undefined, owner)).json.materials.find((x) => x.id === m.json.id);
   assert.strictEqual(row.stock, -100);
@@ -196,11 +198,13 @@ test('done, then undone from the toast: its materials go back to stock; remade w
   const o = await prepaidOrder();
   assert.strictEqual((await call(`/api/admin/orders/${o.id}/payment`, 'PATCH', { status: 'paid' }, owner)).status, 200);
   const item = `/api/admin/items/${o.items[0].id}`;
-  assert.strictEqual((await call(item, 'PATCH', { status: 'printing' }, owner)).status, 200);
+  // (Sent to a printer and back: no printing in house, #240. «سليمة ✓», then taken back from the toast.)
+  await bringBack((url, method, body) => call(url, method, body, owner), o.items[0].id);
   assert.strictEqual((await call(item, 'PATCH', { status: 'printed', from: 'printing' }, owner)).status, 200);
   assert.strictEqual(await level(), -100);
   const undo = await call(item, 'PATCH', { status: 'printing', from: 'printed' }, owner);
   assert.strictEqual(undo.status, 200, undo.text);
+  assert.strictEqual(undo.json.house && undo.json.house.state, 'back', 'back from the printer again, to check');
   assert.strictEqual(await level(), 0, 'given back');
   assert.strictEqual((await call(item, 'PATCH', { status: 'printed', from: 'printing' }, owner)).status, 200);
   assert.strictEqual(await level(), -100, 'taken once more, not twice');

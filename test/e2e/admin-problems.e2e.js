@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.PRB_SHOTS || '';
 let srv;
@@ -59,7 +60,7 @@ async function deliveredMug() {
   assert.strictEqual(r.status, 201, await r.clone().text());
   const o = await r.json();
   assert.ok(o.key, 'the customer\'s key');
-  await asOwner(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'printed' });
+  await madeOutside(asOwner, o.items[0].id);
   await asOwner(`/api/admin/orders/${o.id}/payment`, 'PATCH', { status: 'paid' });
   await asOwner(`/api/admin/orders/${o.id}/shipment`, 'PATCH', { courier: 'Bosta', delivered: true });
   return o;

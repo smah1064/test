@@ -277,9 +277,10 @@ test('«الأرقام» on «اليوم»: in the works now, a period chip, and
     await page.waitForSelector('#tab-today [data-today-numbers]');
     const val = (k) => page.$eval(`#tab-today [data-today-numbers] [data-tn="${k}"]:not([hidden] *) b`, (e) => e.textContent.trim());
     assert.strictEqual(await val('openOrders'), '٣');
-    assert.strictEqual(await val('openJobs'), '٣');
-    assert.strictEqual(await val('openPieces'), '٣');
+    // (No printing in house, #240: not sent yet · at printers & workshops · back to check, as «الإنتاج» groups them.)
+    assert.strictEqual(await val('toSend'), '٢');
     assert.strictEqual(await val('atHouses'), '٠', 'back from the workshop: not out any more');
+    assert.strictEqual(await val('back'), '١', 'back from the workshop: to check');
     assert.strictEqual((await page.innerText('#tab-today .tn-chips .na-chip.on')).trim(), 'الشهر ده');
     assert.strictEqual(await page.$eval('#tab-today [data-tn-row="month"] [data-tn="orders"] b', (e) => e.textContent.trim()), '٣');
     await page.click('#tab-today [data-tn-period="today"]');

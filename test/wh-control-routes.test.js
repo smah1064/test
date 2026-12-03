@@ -12,6 +12,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { madeOutside } = require('./made-outside');
 const ledger = require('../src/ledger');
 const stock = require('../src/stock');
 
@@ -159,7 +160,7 @@ test('waste with its photo waits for Management\'s yes; a customer return once t
   // (Not a ready design: no ready-made piece for it.)
   assert.deepStrictEqual((await call('/api/admin/warehouse/ready', 'GET', undefined, keeper)).json.items, []);
   assert.strictEqual((await call('/api/admin/warehouse/ready', 'POST', { itemId }, keeper)).json.code, 'whNoReady');
-  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  assert.strictEqual((await madeOutside(call, itemId)).status, 200); // (made at a printer, back and checked: #240)
   assert.strictEqual(shelf(), 8);
   r = await call(`/api/admin/warehouse/returns?itemId=${itemId}`, 'GET', undefined, keeper);
   assert.deepStrictEqual([r.json.shipped, r.json.lines.map((l) => [l.variantId, l.qty])], [false, [[vid, 1]]]);

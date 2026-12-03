@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer } = require('./helpers');
+const { sendOut, bringBack, madeOutside } = require('../made-outside');
 
 let srv;
 let browser;
@@ -20,6 +21,8 @@ let token;
 const post = (url, body) => fetch(srv.base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const admin = (url, method, body) => fetch(srv.base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) })
   .then(async (r) => { assert.ok(r.ok, `${method} ${url}: ${r.status} ${await r.clone().text()}`); return r.json(); });
+/** The plain request, for the made-outside steps (sent to a printer, back, checked: no printing in house, #240). */
+const raw = (url, method, body) => fetch(srv.base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
 const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 30, b: 60, alpha: 1 } } }).png().toBuffer();
 
 async function mugOrder(name) {
@@ -38,15 +41,16 @@ test.before(async () => {
   srv = await startServer();
   token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
   browser = await loadPlaywright().chromium.launch();
-  // One waiting, one being made, one finished (its one-item order ready to ship).
+  // One not sent yet, one at a printer, one back to check, one finished (its one-item order ready to ship).
   items.waiting = (await mugOrder('Waiting Wael')).items[0].id;
   items.making = (await mugOrder('Making Mona')).items[0].id;
-  await admin(`/api/admin/items/${items.making}`, 'PATCH', { status: 'printing' });
+  await sendOut(raw, items.making);
+  items.back = (await mugOrder('Back Basma')).items[0].id;
+  await bringBack(raw, items.back);
   const done = await mugOrder('Ready Rana');
   items.ready = done.items[0].id;
   items.readyOrder = done.number;
-  await admin(`/api/admin/items/${items.ready}`, 'PATCH', { status: 'printing' });
-  await admin(`/api/admin/items/${items.ready}`, 'PATCH', { status: 'printed' });
+  assert.strictEqual((await madeOutside(raw, items.ready)).status, 200);
 });
 test.after(async () => {
   if (browser) await browser.close();
@@ -86,17 +90,24 @@ test('«الكل» first and marked; a button pressed stays marked and shows onl
     assert.strictEqual(c.find((x) => x.k === 'late').off, true);
     assert.match(c.find((x) => x.k === 'tab:review').text, /↗/);
 
-    // «مستني التنفيذ»: marked; only the waiting job; the line says what is shown.
+    // «مستني يتبعت»: marked; only the job not sent yet; the line says what is shown.
     await press(page, 'print');
     c = await chips(page);
     assert.deepStrictEqual(c.filter((x) => x.on).map((x) => x.k), ['print']);
     assert.deepStrictEqual(await visible(page), ['print']);
     assert.deepStrictEqual(await rows(page), [items.waiting]);
-    assert.strictEqual((await page.innerText('#q-showing')).replace(/\s+/g, ' ').trim(), 'بتعرض: الشغل المستني التنفيذ بس (شغلانة واحدة) اعرض الكل ✕');
-    // «بيتعمل دلوقتي»: only the job being made.
+    assert.strictEqual((await page.innerText('#q-showing')).replace(/\s+/g, ' ').trim(), 'بتعرض: الشغل اللي لسه ما اتبعتش بس (شغلانة واحدة) اعرض الكل ✕');
+    // «عند المطابع والورش»: only the job at a printer.
     await press(page, 'printing');
     assert.deepStrictEqual(await visible(page), ['printing']);
     assert.deepStrictEqual(await rows(page), [items.making]);
+    assert.match(await page.innerText('#q-showing'), /الشغل اللي عند المطابع والورش بس \(شغلانة واحدة\)/);
+    // «رجعت ومستنية الفحص»: only the job back from the printer, with «سليمة ✓».
+    await press(page, 'back');
+    assert.deepStrictEqual(await visible(page), ['back']);
+    assert.deepStrictEqual(await rows(page), [items.back]);
+    assert.match(await page.innerText('#q-showing'), /الشغل اللي رجع ومستني الفحص بس \(شغلانة واحدة\)/);
+    assert.strictEqual(await page.locator(`[data-job-row="${items.back}"] [data-status="printed"]`).count(), 1);
     // «طلبات جاهزة للشحن»: the ready order only.
     await press(page, 'ship');
     assert.deepStrictEqual(await visible(page), ['ship']);
@@ -117,7 +128,7 @@ test('«الكل» first and marked; a button pressed stays marked and shows onl
     // The same button again: everything; «اعرض الكل» does the same.
     await page.click('#stats [data-q-filter="ship"]');
     await page.waitForFunction(() => document.querySelector('#tab-queue').dataset.qShowing === 'all');
-    assert.deepStrictEqual((await visible(page)).sort(), ['print', 'printing', 'ship']);
+    assert.deepStrictEqual((await visible(page)).sort(), ['back', 'print', 'printing', 'ship']);
     await press(page, 'print');
     await page.click('#q-showing [data-q-filter="all"]');
     await page.waitForFunction(() => document.querySelector('#tab-queue').dataset.qShowing === 'all');
@@ -133,14 +144,14 @@ test('«متأخر»: only the late work, each with the day it was due, in a red
   try {
     const late = (await chips(page)).find((x) => x.k === 'late');
     assert.strictEqual(late.off, false);
-    assert.match(late.text, /^٣ متأخر$|^متأخر ٣$|٣/);
+    assert.match(late.text, /^٤ متأخر$|^متأخر ٤$|٤/);
     await press(page, 'late');
-    assert.deepStrictEqual((await rows(page)).sort(), [items.waiting, items.making].sort());
+    assert.deepStrictEqual((await rows(page)).sort(), [items.waiting, items.making, items.back].sort());
     assert.strictEqual(await page.locator('#to-ship .card').count(), 1, 'the late order ready to ship too');
     assert.match(await page.innerText(`[data-job-row="${items.waiting}"] .late-pill`), /^متأخر: كان لازم يوصل /);
     const border = await page.$eval(`[data-job-row="${items.waiting}"]`, (e) => getComputedStyle(e).borderTopColor);
     assert.strictEqual(border, 'rgb(201, 42, 42)');
-    assert.match(await page.innerText('#q-showing'), /الشغل المتأخر بس \(٣ شغلانات\)/);
+    assert.match(await page.innerText('#q-showing'), /الشغل المتأخر بس \(٤ شغلانات\)/);
     // Back to everything: the short «متأخر» pill again.
     await page.click('#q-showing [data-q-filter="all"]');
     await page.waitForFunction(() => document.querySelector('#tab-queue').dataset.qShowing === 'all');

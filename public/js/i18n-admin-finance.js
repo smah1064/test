@@ -147,6 +147,7 @@ Object.assign(window.POD_STRINGS, {
   'fin.hp.m.cnc': ['CNC routing', 'حفر وقص CNC'],
   'fin.hp.m.photo': ['Photo prints (photo paper)', 'طباعة صور (ورق فوتوغرافي)'],
   'fin.hp.m.book': ['Printed book', 'كتاب مطبوع'],
+  'fin.hp.m.press': ['Heat pressing (DTF transfer onto the garment)', 'كبس (لزق الـ DTF على القطعة بالمكبس الحراري)'],
   'fin.hp.first': ['First printed side, per piece', 'الوش الأول، للقطعة'],
   'fin.hp.extra': ['Each extra side (optional)', 'كل وش زيادة (اختياري)'],
   'fin.hp.example': ['One piece printed on 2 sides: {amount}', 'قطعة مطبوعة وشين: {amount}'],
