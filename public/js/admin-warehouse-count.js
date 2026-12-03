@@ -592,6 +592,8 @@
     // (Enter on a count goes to the next line, as on paper.)
     if (e.key !== 'Enter') return;
     const el = e.target;
+    // (A count on the list opens with Enter too.)
+    if (el.matches && el.matches('tr[data-wcnt-open]')) { e.preventDefault(); el.click(); return; }
     if (!el.matches || !el.matches('[data-wcnt-in], [data-wcnt-opin]')) return;
     e.preventDefault();
     const all = [...(root() || document).querySelectorAll('[data-wcnt-in], [data-wcnt-opin]')].filter((x) => !x.closest('[hidden]'));

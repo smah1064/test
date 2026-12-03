@@ -114,9 +114,9 @@ test('the lines said as the picture says them: «أبيض وأسود وكحلي�
   const m = tee();
   const ids = (mode) => m.lines.filter((l) => l.mode === mode).map((l) => l.id);
   const stock = H.groupLines(ids('stock'), m.lines);
-  assert.deepStrictEqual(plain(stock), { all: false, colors: [], sizes: [], block: { colors: ['white', 'black', 'navy'], sizes: ['S', 'M', 'L', 'XL', '2XL'], range: true }, rest: [] });
+  assert.deepStrictEqual(plain(stock), { all: false, colors: [], sizes: [], run: false, block: { colors: ['white', 'black', 'navy'], sizes: ['S', 'M', 'L', 'XL', '2XL'], range: true }, rest: [] });
   const per = H.groupLines(ids('perOrder'), m.lines);
-  assert.deepStrictEqual(plain(per), { all: false, colors: ['red'], sizes: ['3XL'], block: null, rest: [] });
+  assert.deepStrictEqual(plain(per), { all: false, colors: ['red'], sizes: ['3XL'], run: false, block: null, rest: [] });
   assert.strictEqual(H.sayGroups(stock, m.lines, wordsFor('ar')), 'أبيض وأسود وكحلي، من S لـ 2XL');
   assert.strictEqual(H.sayGroups(per, m.lines, wordsFor('ar')), 'أحمر كل المقاسات؛ 3XL كل الألوان');
   assert.strictEqual(H.sayGroups(stock, m.lines, wordsFor('en')), 'White, Black, and Navy, S to 2XL');
@@ -125,6 +125,11 @@ test('the lines said as the picture says them: «أبيض وأسود وكحلي�
   // Two sizes not next to each other: named, not a range; a few odd lines: each named.
   assert.strictEqual(H.sayGroups(H.groupLines(['white|S', 'white|L', 'black|S', 'black|L'], m.lines), m.lines, wordsFor('en')), 'White and Black, S and L');
   assert.strictEqual(H.sayGroups(H.groupLines(['white|S', 'black|L'], m.lines), m.lines, wordsFor('ar')), 'أبيض S وأسود L');
+  // Whole sizes next to each other: a range; apart: named.
+  const run = H.groupLines(m.lines.filter((l) => l.sizeId !== '3XL').map((l) => l.id), m.lines);
+  assert.strictEqual(H.sayGroups(run, m.lines, wordsFor('ar')), 'من S لـ 2XL كل الألوان');
+  assert.strictEqual(H.sayGroups(run, m.lines, wordsFor('en')), 'S to 2XL in every colour');
+  assert.strictEqual(H.sayGroups(H.groupLines(m.lines.filter((l) => ['S', 'L'].includes(l.sizeId)).map((l) => l.id), m.lines), m.lines, wordsFor('en')), 'S and L in every colour');
   assert.deepStrictEqual(['1', '2', 'few', 'few', 'many'], [1, 2, 3, 10, 11].map(H.countForm));
 });
 

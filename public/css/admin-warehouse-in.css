@@ -36,7 +36,9 @@
 .whm .in-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:12px}
 .whm .in-foot b{color:var(--ink)}
 .whm .in-saved{align-items:center}
-.whm .in-saved .btn{margin-inline-start:auto}
+.whm .in-saved>.wacts{margin-inline-start:auto}
+.whm .in-racts{justify-content:flex-end;flex-wrap:nowrap}
+.whm .in-labels{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
 .whm .in-p{margin:0 0 10px;line-height:1.6}
 .whm .in-ret-entry .btn{width:100%}
 .whm .in-match table.wt td .btn{white-space:nowrap}

@@ -46,6 +46,9 @@ Object.assign(window.POD_STRINGS, {
   'wh.in.draftNot': ['The draft couldn\'t be kept on this device.', 'المسودة ماتحفظتش على الجهاز ده.'],
   'wh.in.print': ['Print', 'اطبع'],
   'wh.in.printNo': ['Print {no}', 'اطبع {no}'],
+  'wh.in.labels': ['Print labels', 'اطبع ملصقات'],
+  'wh.in.labelsNo': ['Print the labels of {no}', 'اطبع ملصقات {no}'],
+  'wh.in.labelsStep': ['A QR label for each piece of {no}: one label per piece that arrived.', 'ملصق QR لكل قطعة في {no}: ملصق لكل قطعة وصلت.'],
   'wh.in.noReceive': ['Receiving goods is for the storekeeper, or whoever Management ticks “Receive goods” for.', 'استلام البضاعة لأمين المخزن، أو للي الإدارة تعلّم له على «يستلم بضاعة».'],
   // ---------- «بعد ما يتسجل» ----------
   'wh.in.once': ['Once saved', 'بعد ما يتسجل'],

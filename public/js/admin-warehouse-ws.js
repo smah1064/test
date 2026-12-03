@@ -171,8 +171,8 @@ window.AdminWarehouseWs = (() => {
   const sepOf = (kit) => (kit.ar() ? '، ' : ' · ');
   /** A name kept in its own direction inside a sentence of the other language (an Arabic workshop on an English page). */
   const iso = (v) => (v ? `\u2068${v}\u2069` : '');
-  /** Parts said one after the other, each in its own direction. */
-  const joinSaid = (kit, parts) => parts.filter(Boolean).map(iso).join(sepOf(kit));
+  /** Parts said one after the other (each name in them kept apart with iso). */
+  const joinSaid = (kit, parts) => parts.filter(Boolean).join(sepOf(kit));
   const houseName = (kit, n) => kit.tr(n && n.partyName) || kit.partyName(n && n.partyId) || kit.placeName(n && n.partyId) || '';
   const pieces = (kit, n) => kit.t(`wh.ws.pc.${piecesKey(n)}`, { n: kit.num(n) });
   const sum = (lines, k) => round3((lines || []).reduce((n, l) => n + (Number(l[k]) || 0), 0));
@@ -274,7 +274,7 @@ window.AdminWarehouseWs = (() => {
     const st = dueState(ho, kit.todayOf());
     const icon = kit.ico(st === 'over' ? '⏰' : '🏭', st === 'over' ? 'red' : st === 'today' ? 'amber' : 'violet');
     const title = `${kit.noteNo(ho.no)}${ho.orderNo ? ` ${kit.code(ho.orderNo)}` : ''} ${dueTag(kit, ho)}`;
-    const sub = joinSaid(kit, [linesText(kit, ho, 3), t('wh.ws.handedOn', { day: kit.day(ho.date) }), kit.who(ho.by)]);
+    const sub = joinSaid(kit, [linesText(kit, ho, 3), t('wh.ws.handedOn', { day: kit.day(ho.date) }), iso(kit.who(ho.by))]);
     const side = `<div class="wacts">${kit.has('wh.workshop') ? kit.btn(t('wh.todo.wsDueGo'), `data-ws-open="${esc(ho.id)}"`, 'btn-dark') : ''}${kit.btn(t('wh.ws.slipBtn'), `data-ws-open="${esc(ho.id)}"`)}</div>`;
     return kit.row(icon, title, esc(sub), side, `data-ws-open="${esc(ho.id)}" data-ws-ho="${esc(ho.no)}"`);
   }
@@ -304,7 +304,7 @@ window.AdminWarehouseWs = (() => {
       return {
         cls: 'ws-click',
         attrs: `data-ws-open="${esc(n.type === 'handover' ? n.id : n.handoverId || '')}"`,
-        cells: [`${kit.noteNo(n.no)} ${tags}`, esc(joinSaid(kit, [houseName(kit, n), n.orderNo || '', linesText(kit, n)])), esc(kit.who(n.by)), esc(kit.when(n.at)), kit.seesQty() ? `<span class="n">${esc(q)}</span>` : ''],
+        cells: [`${kit.noteNo(n.no)} ${tags}`, esc(joinSaid(kit, [iso(houseName(kit, n)), n.orderNo || '', linesText(kit, n)])), esc(kit.who(n.by)), esc(kit.when(n.at)), kit.seesQty() ? `<span class="n">${esc(q)}</span>` : ''],
       };
     });
     return kit.table([[t('wh.col.note')], [t('wh.col.what')], [t('wh.col.by')], [t('wh.col.when')], [kit.seesQty() ? t('wh.col.qty') : '', 'n']], rows);
@@ -409,7 +409,7 @@ window.AdminWarehouseWs = (() => {
         <div class="whead"><h2>${esc(t('wh.ws.newTitle'))}${head}</h2></div>
         <div class="paper ws-paper-in">
           <div class="ph"><div><b>${esc(t('wh.ws.paperTitle'))}</b><span class="muted small"><span class="note-no">WS-…</span>${esc(sepOf(kit))}${esc(stamp(kit))}</span></div><span class="logo">${esc(t('wh.ws.logo'))}</span></div>
-          <label class="f" for="ws-house">${esc(t('wh.ws.to'))}</label>${sel}
+          <label class="f" for="ws-house">${esc(t('wh.ws.toWho'))}</label>${sel}
           <p class="ws-to"><b>${esc(t('wh.ws.job'))}:</b> <bdi>${esc([kit.tr(p.productName), p.orderNo].filter(Boolean).join(sepOf(kit)))}</bdi></p>
           ${lines.length ? kit.table([[t('wh.col.item')], [t('wh.col.code')], [t('wh.ws.col.qty'), 'n']], rows, [esc(t('wh.ws.total')), '', `<span data-ws-total>${total}</span>`], 'ws-st') : `<div class="rule"><span aria-hidden="true">ⓘ</span><span>${esc(t('wh.ws.noLines'))}</span></div>`}
           <div class="wacts ws-add">${kit.btn(t('wh.ws.addLine'), 'data-ws-add')}</div>

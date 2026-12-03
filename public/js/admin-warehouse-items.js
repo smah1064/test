@@ -100,7 +100,7 @@
     const all = (lines || []).filter(live);
     const ids = new Set(sel || []);
     const mine = all.filter((l) => ids.has(l.id));
-    const out = { all: false, colors: [], sizes: [], block: null, rest: [] };
+    const out = { all: false, colors: [], sizes: [], run: false, block: null, rest: [] };
     if (!mine.length) return out;
     if (mine.length === all.length) return { ...out, all: true };
     const g = gridOf(all);
@@ -110,6 +110,9 @@
     if (C.length > 1 && Z.length > 1) {
       out.colors = C.filter((c) => full((l) => l.colorId === c));
       out.sizes = Z.filter((z) => full((l) => l.sizeId === z));
+      // (Three sizes or more next to each other: said as a range, «من S لـ 2XL كل الألوان».)
+      const at = out.sizes.map((z) => Z.indexOf(z));
+      out.run = at.length >= 3 && at.every((x, i) => i === 0 || x === at[i - 1] + 1);
     }
     let left = mine.filter((l) => !out.colors.includes(l.colorId) && !out.sizes.includes(l.sizeId));
     if (left.length > 1) {
@@ -132,7 +135,10 @@
     const zName = (id) => w.tr((g.sizes.find((z) => z.id === id) || {}).name) || '';
     const parts = [];
     if (gr.colors.length) parts.push(w.t('wh.items.colorAllSizes', { colors: w.list(gr.colors.map(cName)) }));
-    if (gr.sizes.length) parts.push(w.t('wh.items.sizeAllColors', { sizes: w.list(gr.sizes.map(zName)) }));
+    if (gr.sizes.length) {
+      const zs = gr.sizes.map(zName);
+      parts.push(w.t('wh.items.sizeAllColors', { sizes: gr.run ? w.t('wh.items.sizeRange', { from: zs[0], to: zs[zs.length - 1] }) : w.list(zs) }));
+    }
     if (gr.block) {
       const b = gr.block;
       const cs = b.colors.map(cName).filter(Boolean);

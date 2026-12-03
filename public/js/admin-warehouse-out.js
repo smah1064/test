@@ -5,11 +5,12 @@
  *  - «على كارت الإنتاج»: the paid pieces waiting to be issued (GET /api/admin/warehouse/out, oldest order first), each a
  *    card: the order, item, colour, size × qty, its code, and the warehouse line: on the shelf and reserved for it with
  *    «جاهز للصرف», or «مستني الخامة» (on the «to buy» list: zero stock never stops printing, «اصرف برضه»), or «فيه قطعة
- *    جاهزة على الرف» (GET …/ready: «استخدم الجاهزة», POST …/ready), or «الورشة توفّر الخامة» (nothing to issue: found
- *    on production's list, for whom may open it).
+ *    جاهزة على الرف» (GET …/ready: «استخدم الجاهزة», POST …/ready), or «الورشة توفّر الخامة» (nothing to issue: the
+ *    server's `house` list, W-67).
  *  - «إذن صرف» OUT-…: the pieces chosen from the cards (one or several orders), «صرف» by the signed-in person, «استلم»
- *    who took it, «سجّل الصرف» (POST …/issue for each piece, in the person's name); the cover note (the Operations
- *    people Management ticked may issue when the storekeeper is away).
+ *    who took it (the server's `takers`, the production people, or the place), «سجّل الصرف» (one POST …/issue with
+ *    `itemIds`: one note for all of them, in the person's name; W-67); the cover note (the Operations people
+ *    Management ticked may issue when the storekeeper is away).
  *  - «اتصرف بدون إذن»: pieces marked done with nothing issued, «أكّد» (POST …/issue/confirm: an OUT note after the fact).
  *  - «صرف للتشغيل» BLK-…: one stock item (picked, or its label scanned) and how many, to the printing room or the
  *    packing table (POST …/bulk). Less on the shelf: a warning, issued anyway (the balance goes below zero; the line
@@ -73,43 +74,6 @@ window.AdminWarehouseOut = (() => {
     const lines = e.lines && e.lines.length ? e.lines : e.ready ? (e.ready.lines || []).map((l) => ({ ...l, materialId: l.materialId || e.ready.materialId })) : [];
     return lines.find((l) => ['blank', 'ready'].includes(kindOf(l.materialId))) || lines[0] || null;
   }
-  /** An order item's colour and size pairs (each line of a several-sizes item). */
-  function pairsOf(it) {
-    const id = (v) => (v && typeof v === 'object' ? v.id || '' : v || '');
-    const q = Array.isArray(it && it.quantities) && it.quantities.length ? it.quantities : [{ color: it && it.color, size: it && it.size, qty: (it && (it.copies || it.pieces)) || 1 }];
-    return q.map((x) => ({ colorId: id(x.color), sizeId: id(x.size), qty: Number(x.qty) || 1 }));
-  }
-  /**
-   * An order item whose blank the workshop brings (W-37: it reserves nothing, so it is not on the warehouse's list):
-   * the blank stock item of its product whose lines for the item's colours and sizes are all «الورشة بتوفّره».
-   * `items`: the home's stock items. Returns { materialId, variantId } or null.
-   */
-  function houseLineOf(it, items) {
-    if (!it || !it.productId) return null;
-    const pairs = pairsOf(it);
-    for (const m of items || []) {
-      if (m.archived || m.productId !== it.productId || (m.kind && m.kind !== 'blank')) continue;
-      const lines = pairs.map((p) => (m.lines || []).find((l) => l.colorId === p.colorId && l.sizeId === p.sizeId) || ((m.lines || []).length === 1 ? m.lines[0] : null));
-      if (lines.length && lines.every((l) => l && l.mode === 'house')) return { materialId: m.id, variantId: lines[0].id };
-    }
-    return null;
-  }
-  /**
-   * The «الورشة توفّر الخامة» cards, from production's list (GET /api/admin/queue: `waiting` and `printing`): paid items
-   * not on the warehouse's list whose blank the workshop brings. `known`: the item ids already on a card.
-   */
-  function houseEntries(queue, known, items) {
-    const out = [];
-    for (const it of [...((queue && queue.waiting) || []), ...((queue && queue.printing) || [])]) {
-      if (!it || it.unpaid || known.has(it.id)) continue;
-      const h = houseLineOf(it, items);
-      if (!h) continue;
-      const pieces = pairsOf(it).reduce((n, p) => n + p.qty, 0);
-      const at = it.house && it.house.state === 'away' ? it.house.houseName || it.house.houseId || '' : '';
-      out.push({ itemId: it.id, orderNo: it.orderNumber || '', productName: it.productName, status: it.status, house: true, at, lines: [{ ...h, qty: pieces }] });
-    }
-    return out;
-  }
   /**
    * The issue note's rows: each piece chosen, line by line (an item that takes two things has two rows, its order named
    * once), oldest order first. Returns { rows: [{ itemId, orderNo, materialId, variantId, qty, first, waiting }], orders, pieces }.
@@ -166,7 +130,25 @@ window.AdminWarehouseOut = (() => {
     return { blank: '👕', supply: '🎞️', packaging: '📦', ready: '🎁' }[kind] || '📦';
   }
 
-  const helpers = { keyOf, fromKey, nextNo, countForm, entriesOf, stateOf, mainLine, pairsOf, houseLineOf, houseEntries, noteRows, bulkAfter, bulkChoices, isLight, iconOf, BULK_KINDS };
+  /**
+   * The «الورشة توفّر الخامة» cards: the server's `house` list (paid items whose blank the workshop brings, W-67) not
+   * already on a card (an item that also takes something we stock keeps its own card).
+   */
+  function houseOf(out, entries) {
+    const known = new Set((entries || []).map((x) => x.itemId));
+    return ((out && Array.isArray(out.house) && out.house) || []).filter((x) => x && !known.has(x.itemId)).map((x) => ({ ...x, lines: x.lines || [], house: true }));
+  }
+  /** The issue note's pieces in turns of 50 (the most one note takes on the server). */
+  const MAX_NOTE = 50;
+  const chunks = (ids, n = MAX_NOTE) => {
+    const out = [];
+    for (let i = 0; i < (ids || []).length; i += n) out.push(ids.slice(i, i + n));
+    return out;
+  };
+  /** A note's orders (W-67: one issue note can carry several): ['POD-1', 'POD-2']. */
+  const ordersOf = (n) => (n && Array.isArray(n.items) && n.items.length ? n.items.map((x) => x.orderNo).filter(Boolean) : n && n.orderNo ? [n.orderNo] : []);
+
+  const helpers = { keyOf, fromKey, nextNo, countForm, entriesOf, stateOf, mainLine, houseOf, chunks, ordersOf, MAX_NOTE, noteRows, bulkAfter, bulkChoices, isLight, iconOf, BULK_KINDS };
 
   // ==================== The page ====================
   const K = () => (window.AdminWarehouse && window.AdminWarehouse.kit ? window.AdminWarehouse.kit() : null);
@@ -205,8 +187,7 @@ window.AdminWarehouseOut = (() => {
     const { l } = about(e, k);
     const bits = [];
     if (l && l.code) bits.push(k.code(l.code));
-    if (e.house && e.at) bits.push(k.esc(k.t('wh.out.at', { name: k.tr(e.at) || k.partyName(e.at) || e.at })));
-    else bits.push(k.esc(k.t(e.status === 'printing' ? 'wh.out.st.printing' : e.status === 'queued' ? 'wh.out.st.queued' : 'wh.out.paid')));
+    bits.push(k.esc(k.t(e.status === 'printing' ? 'wh.out.st.printing' : e.status === 'queued' ? 'wh.out.st.queued' : 'wh.out.paid')));
     return bits.join(' · ');
   }
   /** The warehouse line under a piece: the shelf and its tag («جاهز للصرف» / «مستني الخامة» / …). */
@@ -259,17 +240,13 @@ window.AdminWarehouseOut = (() => {
   }
   async function load(k) {
     const s = st(k);
-    const [out, ready, queue] = await Promise.all([
+    const [out, ready] = await Promise.all([
       k.api('/api/admin/warehouse/out'),
       k.api('/api/admin/warehouse/ready').catch(() => ({ items: [] })),
-      // (The workshop's blanks take nothing from us, so only production's list knows them: for whom may open it.)
-      k.can('production') && !k.state('out').serverHouse ? k.api('/api/admin/queue').catch(() => null) : null,
       myName(k),
     ]);
-    s.serverHouse = Array.isArray(out && out.house);
     const entries = entriesOf(out, ready);
-    // (Once the server lists them itself (`out.house`), the storekeeper sees them too.)
-    const house = Array.isArray(out && out.house) ? out.house.filter((x) => !entries.some((y) => y.itemId === x.itemId)).map((x) => ({ ...x, house: true })) : houseEntries(queue, new Set(entries.map((x) => x.itemId)), k.items());
+    const house = houseOf(out, entries);
     // (A piece chosen from the production card, «openNote»; a piece issued elsewhere leaves the note.)
     if (s.pick) { if (!s.chosen.includes(s.pick)) s.chosen.push(s.pick); delete s.pick; }
     const live = new Set(entries.filter((x) => x.lines.length).map((x) => x.itemId));
@@ -300,9 +277,10 @@ window.AdminWarehouseOut = (() => {
     const notes = (d.out && d.out.notes) || [];
     const { rows, orders, pieces } = noteRows(s.chosen, d.entries, (id) => (k.itemOf(id) || {}).unit);
     const n = s.chosen.length;
-    // (One OUT note per piece on the server: several pieces take the next numbers in turn.)
+    // (One OUT note for all the pieces chosen, W-67; past 50, one more note for each 50.)
+    const many = Math.ceil(n / MAX_NOTE);
     const first = nextNo(notes, 'OUT');
-    const no = n > 1 ? `${first}–${nextNo(notes, 'OUT', n - 1).slice(4)}` : first;
+    const no = many > 1 ? `${first}–${nextNo(notes, 'OUT', many - 1).slice(4)}` : first;
     const qty = k.seesQty();
     const cols = [[k.t('wh.col.order')], [k.t('wh.col.item')], ...(qty ? [[k.t('wh.col.qty'), 'n']] : [])];
     const body = rows.map((r) => {
@@ -332,10 +310,13 @@ window.AdminWarehouseOut = (() => {
       <p class="muted small" style="margin:8px 0 0">${k.esc(k.t('wh.out.cover'))}</p>
     </div>`;
   }
-  /** Who takes the pieces: the people the server lists (`takers`, when it sends them), else where they go. */
+  /**
+   * Who takes the pieces «استلم»: the production people (the server's `takers`, W-67), each to the printing room
+   * («أحمد فوزي · الطباعة», as the picture), then the places alone. `send`: what goes with the note.
+   */
   function takerChoices(k, d) {
-    const people = (d.out && Array.isArray(d.out.takers) ? d.out.takers : []).map((p) => ({ value: `p:${p.id}`, label: [k.tr(p.name), p.place ? k.t(`wh.to.${p.place}`) : ''].filter(Boolean).join(' · ') }));
-    const places = ((d.out && d.out.bulkTo) || ['printing', 'packing']).map((to) => ({ value: `to:${to}`, label: k.t(`wh.out.to.${to}`) }));
+    const people = (d.out && Array.isArray(d.out.takers) ? d.out.takers : []).filter((p) => p && p.id).map((p) => ({ value: `p:${p.id}`, label: k.t('wh.out.takerAt', { name: k.tr(p.name) || p.id, to: k.t('wh.out.to.printing') }), send: { takenBy: p.id, to: 'printing' } }));
+    const places = ((d.out && d.out.bulkTo) || ['printing', 'packing']).map((to) => ({ value: `to:${to}`, label: k.t(`wh.out.to.${to}`), send: { to } }));
     return [...people, ...places];
   }
   /** «اتصرف بدون إذن»: marked done with nothing issued; «أكّد». */
@@ -395,9 +376,13 @@ window.AdminWarehouseOut = (() => {
     const qty = k.seesQty();
     const rows = notes.map((n) => {
       const tg = n.ready ? k.tag(k.t('wh.out.readyNote'), 'green') : n.afterUse ? k.tag(k.t('wh.out.afterUse'), 'red') : k.noteTag(n.type);
-      const what = n.type === 'bulk' ? `${k.linesSaid(n.lines, 2)} ← ${k.t(`wh.to.${n.to || 'printing'}`)}` : `${n.orderNo ? `${n.orderNo} · ` : ''}${k.linesSaid(n.lines, 2)}`;
+      const nos = ordersOf(n);
+      const ords = nos.length ? `${nos.slice(0, 2).join(sep(k))}${nos.length > 2 ? ` ${k.t('wh.andMore', { n: k.num(nos.length - 2) })}` : ''} · ` : '';
+      const what = n.type === 'bulk' ? `${k.linesSaid(n.lines, 2)} ← ${k.t(`wh.to.${n.to || 'printing'}`)}` : `${ords}${k.linesSaid(n.lines, 2)}`;
       const sum = (n.lines || []).reduce((x, l) => x + (Number(l.qty) || 0), 0);
-      return { cells: [`${k.noteNo(n.no)} ${tg}`, k.esc(what), k.esc(k.who(n.by)), k.esc(k.when(n.at)), ...(qty ? [`<span class="n">−${k.num(sum)}</span>`] : [])] };
+      // (Who took the pieces, under who issued them.)
+      const took = n.takenBy ? `<small>${k.esc(k.t('wh.out.tookIt', { name: k.who(n.takenBy) }))}</small>` : '';
+      return { cells: [`${k.noteNo(n.no)} ${tg}`, k.esc(what), `${k.esc(k.who(n.by))}${took}`, k.esc(k.when(n.at)), ...(qty ? [`<span class="n">−${k.num(sum)}</span>`] : [])] };
     });
     return `<div class="wcard wh-o-latest"><div class="whead"><h2>${k.esc(k.t('wh.out.latest'))}</h2><span class="muted small">${k.esc(k.t('wh.out.latestSub'))}</span></div>
       ${k.table([[k.t('wh.col.note')], [k.t('wh.col.what')], [k.t('wh.col.by')], [k.t('wh.col.when')], ...(qty ? [[k.t('wh.col.qty'), 'n']] : [])], rows)}</div>`;
@@ -421,17 +406,17 @@ window.AdminWarehouseOut = (() => {
     if (btn) btn.disabled = true;
     const takers = takerChoices(k, d);
     const taker = s.taker && takers.some((x) => x.value === s.taker) ? s.taker : (takers[0] || {}).value || '';
-    // (Who took it, sent along: the server keeps it once it reads it, see the part's report.)
-    const extra = taker.startsWith('p:') ? { takenBy: taker.slice(2) } : taker.startsWith('to:') ? { to: taker.slice(3) } : {};
+    const extra = (takers.find((x) => x.value === taker) || {}).send || {};
     const nos = [];
     let failed = false;
-    // (Saved as the note shows them: the oldest order first.)
+    // (One note for all of them, in the note's order (the oldest order first); the server checks every piece before
+    // anything changes, and says which order stopped it.)
     const ids = [...new Set(noteRows(s.chosen, d.entries).rows.map((r) => r.itemId))];
-    for (const id of ids) {
-      const r = await k.send('/api/admin/warehouse/issue', { itemId: id, ...extra });
+    for (const part of chunks(ids)) {
+      const r = await k.send('/api/admin/warehouse/issue', { itemIds: part, ...extra });
       if (!r || !r.note) { failed = true; break; }
       nos.push(r.note.no);
-      s.chosen = s.chosen.filter((x) => x !== id);
+      s.chosen = s.chosen.filter((x) => !part.includes(x));
     }
     s.saved = nos;
     if (nos.length && !failed) k.toast(k.t('wh.out.saved', { nos: nos.join(sep(k)) }));
@@ -565,15 +550,13 @@ window.AdminWarehouseOut = (() => {
     if (!k.home()) await k.reloadHome();
     const [out, ready] = await Promise.all([k.api('/api/admin/warehouse/out'), k.api('/api/admin/warehouse/ready').catch(() => ({ items: [] }))]);
     const entries = entriesOf(out, ready);
-    return { out, ready, entries, byItem: new Map(entries.map((x) => [x.itemId, x])) };
+    const house = houseOf(out, entries);
+    return { out, ready, entries, house, byItem: new Map([...entries, ...house].map((x) => [x.itemId, x])) };
   }
-  /** A production list's item (GET /api/admin/queue) → its entry: on the warehouse's list, the workshop's blank, or null. */
-  function entryFor(item, d, k = K()) {
-    if (!item || !d) return null;
-    const e = d.byItem && d.byItem.get(item.id);
-    if (e) return e;
-    if (item.unpaid || !['queued', 'printing'].includes(item.status)) return null;
-    return houseEntries({ waiting: [item] }, new Set(), k ? k.items() : [])[0] || null;
+  /** A production list's item (GET /api/admin/queue, or just its id) → its entry: on the warehouse's list, the workshop's blank, or null. */
+  function entryFor(item, d) {
+    const id = item && typeof item === 'object' ? item.id : item;
+    return (id && d && d.byItem && d.byItem.get(id)) || null;
   }
   /** The warehouse line under a piece (wrapped in .whm, so its styles apply on any screen); '' for none. */
   function lineHtml(entry, k = K()) {

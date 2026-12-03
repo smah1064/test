@@ -324,12 +324,15 @@ window.AdminWarehouseIn = (() => {
     </div>`;
   }
   const totalSaid = (k, n, total) => `<b>${k.esc(k.t('wh.in.pieces', { n: k.num(total) }))}</b>${k.esc(sep(k))}${k.esc(k.t('wh.in.lines', { l: k.num(n) }))}`;
+  /** «🏷️ اطبع ملصقات»: the labels part prints one label per piece that arrived on the note (needs «يطبع ملصقات QR»). */
+  const labelsBtn = (k, n, { icon = false } = {}) => (k.has('wh.labels') && n && n.id
+    ? `<button type="button" class="btn btn-sm" data-in-labels="${k.esc(n.id)}" data-no="${k.esc(n.no || '')}"${icon ? ` aria-label="${k.esc(k.t('wh.in.labelsNo', { no: n.no || '' }))}"` : ''}>🏷️${icon ? '' : ` ${k.esc(k.t('wh.in.labels'))}`}</button>` : '');
   function savedRule(k, n) {
     const { t, esc } = k;
     const pieces = (n.lines || []).reduce((s, l) => s + (Number(l.qty) || 0), 0);
     const early = Number(n.noBill) || 0;
     const said = k.seesQty() ? t('wh.in.savedLine', { no: n.no, n: k.num(pieces) }) : t('wh.in.savedLineNoQty', { no: n.no });
-    return `<div class="rule ok in-saved"><span aria-hidden="true">✓</span><span>${esc(said)}${early > 0 && k.seesQty() ? ` ${esc(t('wh.in.savedEarly', { n: k.num(early) }))}` : ''}</span><button type="button" class="btn btn-sm" data-in-print="${esc(n.id)}">🖨️ ${esc(t('wh.in.print'))}</button></div>`;
+    return `<div class="rule ok in-saved"><span aria-hidden="true">✓</span><span>${esc(said)}${early > 0 && k.seesQty() ? ` ${esc(t('wh.in.savedEarly', { n: k.num(early) }))}` : ''}</span><span class="wacts"><button type="button" class="btn btn-sm" data-in-print="${esc(n.id)}">🖨️ ${esc(t('wh.in.print'))}</button>${labelsBtn(k, n)}</span></div>`;
   }
   /** One stock item in the form: its grid per colour (or one box), each colour's total. */
   function itemBlock(k, st, mid) {
@@ -377,7 +380,8 @@ window.AdminWarehouseIn = (() => {
     return `<div class="wcard"><h2>${esc(t('wh.in.once'))}</h2><ol class="wsteps">
       <li><i class="ok">${k.num(1)}</i><span>${esc(n ? t('wh.in.step1', { n }) : t('wh.in.step1Any'))}</span></li>
       <li><i class="ok">${k.num(2)}</i><span>${esc(bill ? t('wh.in.step2', { bill: bill.no || t('wh.in.billNoNumber') }) : t('wh.in.step2Any'))}</span></li>
-      <li><i class="ok">${k.num(3)}</i><span>${esc(t('wh.in.step3'))}</span></li></ol></div>`;
+      <li><i class="ok">${k.num(3)}</i><span>${esc(t('wh.in.step3'))}</span></li></ol>
+      ${st.lastNote && k.has('wh.labels') ? `<div class="in-labels"><p class="muted small in-p">${esc(t('wh.in.labelsStep', { no: st.lastNote.no }))}</p>${labelsBtn(k, st.lastNote)}</div>` : ''}</div>`;
   }
   function retSteps(k) {
     const { t, esc } = k;
@@ -489,7 +493,7 @@ window.AdminWarehouseIn = (() => {
       const pieces = (n.lines || []).reduce((s, l) => s + (Number(l.qty) || 0), 0);
       return { cells: [`${k.noteNo(n.no)}${n.waiting ? ` ${k.tag(k.seesQty() ? t('wh.in.lWaitingN', { n: k.num(n.noBill) }) : t('wh.in.lWaiting'), 'amber')}` : ''}`,
         esc(`${partyLabel(k, d, n.partyId)}${sep(k)}${k.seesQty() ? k.linesSaid(n.lines, 2) : namesOf(k, n.lines)}`), esc(k.who(n.by)), esc(k.when(n.at)), k.seesQty() ? `<span class="n">+${esc(k.num(pieces))}</span>` : '',
-        `<button type="button" class="btn btn-sm" data-in-print="${esc(n.id)}" aria-label="${esc(t('wh.in.printNo', { no: n.no }))}">🖨️</button>`] };
+        `<span class="wacts in-racts"><button type="button" class="btn btn-sm" data-in-print="${esc(n.id)}" aria-label="${esc(t('wh.in.printNo', { no: n.no }))}">🖨️</button>${labelsBtn(k, n, { icon: true })}</span>`] };
     });
     return `<div class="wcard in-latest"><div class="whead"><h2>${esc(t('wh.in.lTitle'))}</h2>${notes.length > 8 ? `<button type="button" class="btn btn-sm" data-in-all>${esc(t(st.allNotes ? 'wh.in.lLess' : 'wh.in.lAll', { n: k.num(notes.length) }))}</button>` : ''}</div>
       ${rows.length ? k.table(cols, rows) : k.empty(t('wh.in.lNone'))}</div>`;
@@ -770,6 +774,7 @@ window.AdminWarehouseIn = (() => {
       return true;
     }
     if ((b = el('[data-in-print]'))) { printNote(k, d, b.dataset.inPrint); return true; }
+    if ((b = el('[data-in-labels]'))) { k.open('qr', { noteId: b.dataset.inLabels, noteNo: b.dataset.no || '' }); return true; }
     if (el('[data-in-all]')) { st.allNotes = !st.allNotes; k.render(); return true; }
     if ((b = el('[data-in-decide]'))) { await decide(k, d, b.dataset.inDecide, b.dataset.m); return true; }
     if ((b = el('[data-in-ask]'))) { askSupplier(k, d, b.dataset.inAsk); return true; }

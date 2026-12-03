@@ -55,6 +55,8 @@ test.before(async () => {
   browser = await loadPlaywright().chromium.launch();
   await addMember('محمود حسن', 'mahmoud', ['warehouse']);
   await addMember('منى سمير', 'mona', ['finance']);
+  // (The production people: who may take the pieces «استلم», W-67.)
+  await addMember('أحمد فوزي', 'ahmed', ['operations']);
   const item = async (b) => (await asOwner('/api/admin/warehouse/items', 'POST', { unit: 'piece', ...b })).item;
   const items = {
     tee: await item({ name: 'تيشيرت قطن سادة', kind: 'blank', productId: 'tshirt', lowAt: 5 }),
@@ -128,7 +130,7 @@ async function asInPicture(page, lang) {
   await page.waitForSelector('#wh-root [data-wh-out-bulkmsg] .rule.warn');
 }
 
-test('the look, as the picture: the cards, the note with three orders, «اتصرف بدون إذن», the bulk warning; ar and en, computer and phone', async () => {
+test('the look, as the picture: the cards, one note with three orders, «اتصرف بدون إذن», the bulk warning; ar and en, computer and phone', async () => {
   for (const [lang, width] of [['ar', 1366], ['en', 1366], ['ar', 360], ['en', 360]]) {
     const { ctx, page } = await open({ lang, width });
     const all = await text(page);
@@ -152,7 +154,9 @@ test('the look, as the picture: the cards, the note with three orders, «اتص�
     await asInPicture(page, lang);
     const note = await text(page, '#wh-root .wh-o-note');
     assert.match(note, A ? /٣ طلبات/ : /3 orders/);
-    assert.match(note, /OUT-0001–0003/);
+    assert.match(note, /OUT-0001/);
+    assert.doesNotMatch(note, /OUT-0002|–/, 'one note for the three orders');
+    assert.strictEqual((await page.locator('#wh-root [data-wh-out-taker] option:checked').textContent()).trim(), `أحمد فوزي · ${A ? 'غرفة الطباعة' : 'Printing room'}`, 'the production people, as the picture');
     assert.match(note, A ? /المجموع\s*٧/ : /Total\s*7/, '2 + 3 + 2 pieces');
     assert.match(note, A ? /صرف\s*الإدارة/ : /Issued by\s*Management/, 'in the name of whoever is signed in');
     assert.match(await text(page, '#wh-root [data-wh-out-bulkmsg]'), A ? /على الرف ٣٥ بس: هتتصرف برضه، والرصيد هيبقى −١٥/ : /Only 35 on the shelf: it is issued anyway, and the balance shows −15/);
@@ -168,7 +172,7 @@ test('the look, as the picture: the cards, the note with three orders, «اتص�
   }
 });
 
-test('Management issues three orders in one go (one waiting for stock: below zero), uses the ready piece, confirms one used without a note, and issues 50 cartons in bulk', async () => {
+test('Management issues three orders on one note, taken by a production person (one waiting for stock: below zero), uses the ready piece, confirms one used without a note, and issues 50 cartons in bulk', async () => {
   const { ctx, page } = await open();
   // Nothing chosen: the button waits; a piece chosen twice comes off again.
   assert.ok(await page.locator('#wh-root [data-wh-out-save]').isDisabled());
@@ -181,27 +185,33 @@ test('Management issues three orders in one go (one waiting for stock: below zer
   await page.click(`#wh-root .wh-o-note [data-wh-out-drop="${I.whiteM.id}"]`);
   assert.doesNotMatch(await text(page, '#wh-root .wh-o-note'), new RegExp(I.whiteM.no));
   await card(page, I.whiteM).locator('[data-wh-out-issue]').click();
-  await page.selectOption('#wh-root [data-wh-out-taker]', 'to:printing');
+  await page.selectOption('#wh-root [data-wh-out-taker]', 'to:packing');
+  await page.selectOption('#wh-root [data-wh-out-taker]', { label: 'أحمد فوزي · غرفة الطباعة' });
   await page.click('#wh-root [data-wh-out-save]');
-  await toast(page, /اتسجل الصرف: OUT-0001، OUT-0002، OUT-0003/);
+  await toast(page, /^اتسجل الصرف: OUT-0001$/);
   await page.waitForSelector('#wh-root .wh-o-saved');
   for (const x of [I.blackL, I.whiteM, I.black2xl]) assert.strictEqual(await card(page, x).count(), 0, `${x.no} issued`);
-  assert.match(await text(page, '#wh-root .wh-o-latest'), /OUT-0003/);
+  const latest = await text(page, '#wh-root .wh-o-latest');
+  assert.match(latest, new RegExp(`OUT-0001[\\s\\S]*${I.blackL.no}، ${I.whiteM.no} و١ كمان`), 'its orders: the first two, then how many more');
+  assert.match(latest, /الإدارة\s*استلم أحمد فوزي/);
   assert.strictEqual(await shelfOf(M.tee, 'black|2XL'), -2, 'zero stock never stops: issued anyway, the shelf below zero');
   assert.strictEqual(await shelfOf(M.tee, 'black|L'), 2);
   const notes = (await asOwner('/api/admin/warehouse/out')).notes;
-  assert.deepStrictEqual(notes.filter((n) => n.type === 'issue').map((n) => [n.no, n.orderNo, n.by]).reverse(), [['OUT-0001', I.blackL.no, 'owner'], ['OUT-0002', I.whiteM.no, 'owner'], ['OUT-0003', I.black2xl.no, 'owner']]);
+  const one = notes.filter((n) => n.type === 'issue');
+  assert.strictEqual(one.length, 1, 'one note');
+  assert.deepStrictEqual([one[0].no, one[0].by, one[0].takenBy, one[0].to], ['OUT-0001', 'owner', 'أحمد فوزي', 'printing']);
+  assert.deepStrictEqual(one[0].items.map((x) => x.orderNo), [I.blackL.no, I.whiteM.no, I.black2xl.no], 'the oldest order first, as the note showed them');
   // The ready piece: asked first, then issued (an OUT note marked ready).
   await card(page, I.dad).locator('[data-wh-out-ready]').click();
   await page.waitForSelector('dialog.ask-form[open]');
   assert.match(await page.textContent('dialog.ask-form'), new RegExp(`تستخدم القطعة الجاهزة لطلب ${I.dad.no}`));
   await page.click('dialog.ask-form button[value="ok"]');
-  await toast(page, /OUT-0004: القطعة الجاهزة اتصرفت/);
+  await toast(page, /OUT-0002: القطعة الجاهزة اتصرفت/);
   await page.waitForFunction((id) => !document.querySelector(`#wh-root [data-wh-out-card="${id}"]`), I.dad.id);
   assert.strictEqual(await shelfOf(M.dad, 'white|11oz'), 3);
   // «اتصرف بدون إذن» confirmed.
   await page.click(`#wh-root [data-wh-out-confirm="${I.used.id}"]`);
-  await toast(page, /اتأكد: OUT-0005/);
+  await toast(page, /اتأكد: OUT-0003/);
   await page.waitForFunction(() => /مفيش حاجة اتصرفت من غير إذن/.test(document.querySelector('#wh-root .wh-o-used').textContent));
   // Bulk issue: nothing chosen is said; then more cartons than the shelf has: issued anyway.
   await page.click('#wh-root [data-wh-out-bulk-go]');
@@ -220,12 +230,16 @@ test('Management issues three orders in one go (one waiting for stock: below zer
   assert.deepStrictEqual([blk.to, blk.lines[0].qty], ['packing', 50]);
   const buy = (await asOwner('/api/admin/warehouse/tobuy')).lines;
   assert.ok(buy.some((l) => l.materialId === M.carton), 'the cartons on the «to buy» list');
-  // A piece issued meanwhile (someone else): the server's answer is said, the note keeps it out.
-  await card(page, I.late).locator('[data-wh-out-issue]').click();
+  // Two pieces on the note, one issued meanwhile (someone else): the server names that order and issues neither; the
+  // note keeps the other one.
+  for (const x of [I.late, I.card]) await card(page, x).locator('[data-wh-out-issue]').click();
   await asOwner('/api/admin/warehouse/issue', 'POST', { itemId: I.late.id });
+  const before = (await asOwner('/api/admin/warehouse/out')).notes.length;
   await page.click('#wh-root [data-wh-out-save]');
-  await toast(page, /خاماتها اتصرفت قبل كده/);
+  await toast(page, new RegExp(`طلب ${I.late.no}: خاماتها اتصرفت قبل كده`));
   await page.waitForFunction((id) => !document.querySelector(`#wh-root [data-wh-out-card="${id}"]`), I.late.id);
+  assert.strictEqual((await asOwner('/api/admin/warehouse/out')).notes.length, before, 'checked before anything changed');
+  assert.match(await card(page, I.card).locator('[data-wh-out-issue]').textContent(), /في الإذن ✓/, 'still on the note');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
@@ -234,11 +248,12 @@ test('the storekeeper (the «المخزن» role) issues in his own name; Financ
   {
     const { ctx, page } = await open({ who: 'mahmoud' });
     assert.match(await text(page, '#wh-root .wh-o-note'), /صرف\s*محمود حسن/);
+    assert.match(await card(page, I.hoodie).textContent(), /الورشة توفّر الخامة\s*مفيش صرف/, 'the workshop\'s blank: from the server, so he sees it too');
     await card(page, I.keeper).locator('[data-wh-out-issue]').click();
     await page.click('#wh-root [data-wh-out-save]');
     await toast(page, /اتسجل الصرف: OUT-/);
     const n = (await asOwner('/api/admin/warehouse/out')).notes.find((x) => x.orderNo === I.keeper.no);
-    assert.strictEqual(n.by, 'محمود حسن');
+    assert.deepStrictEqual([n.by, n.takenBy], ['محمود حسن', 'أحمد فوزي']);
     assert.strictEqual(await page.locator('#wh-root .wh-o-bulk').count(), 1, 'he may issue in bulk (started ticked)');
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
@@ -261,8 +276,7 @@ test('for the production card: window.AdminWarehouseOut names a piece\'s warehou
     const W = window.AdminWarehouseOut;
     const d = await W.data();
     const e = W.entryFor({ id: cardId, status: 'queued' }, d);
-    const queueHoodie = { id: hoodieId, orderNumber: 'POD-X', productId: 'hoodie', productName: { en: 'Pullover Hoodie', ar: 'هودي' }, status: 'queued', color: { id: 'black' }, size: { id: 'L' } };
-    const h = W.entryFor(queueHoodie, d);
+    const h = W.entryFor({ id: hoodieId, status: 'queued' }, d);
     const out = { line: W.lineHtml(e), acts: W.actionsHtml(e), house: W.lineHtml(h), houseActs: W.actionsHtml(h), none: W.entryFor({ id: 'nope', status: 'printed' }, d) };
     // (Drawn outside «المخزن», its button issues the piece at once.)
     const box = document.createElement('div');

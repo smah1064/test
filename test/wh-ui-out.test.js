@@ -2,7 +2,7 @@
 
 // «المخزن» → «صرف» (public/js/admin-warehouse-out.js; picture wh-4; docs/warehouse/how-it-works.md §5 "Stock out",
 // W-37 to W-41, W-52): its pure helpers without a page: the cards from the server's lists (a ready piece joined to its
-// item, the workshop's blanks found on production's list), what each card says, the issue note's rows and totals, the
+// item, the workshop's blanks from the server's «house» list), what each card says, the issue note's rows and totals, the
 // next note numbers, the Arabic counting words, the bulk issue against the shelf (never refused), the lines a bulk
 // issue offers; and its words: every key it uses has them, both languages, the site's wording rules.
 const test = require('node:test');
@@ -89,23 +89,24 @@ test('a card is about its blank (not its printing supplies); a ready piece\'s ca
   assert.strictEqual(H.mainLine(null), null);
 });
 
-test('the workshop\'s blanks: an item whose blank lines are all «الورشة بتوفّره» is found on production\'s list (paid, not already a card)', () => {
-  const items = [
-    { id: 'hood', productId: 'hoodie', kind: 'blank', lines: [{ id: 'black|L', colorId: 'black', sizeId: 'L', mode: 'house' }, { id: 'black|M', colorId: 'black', sizeId: 'M', mode: 'stock' }] },
-    { id: 'tee', productId: 'tshirt', kind: 'blank', lines: [{ id: 'black|L', colorId: 'black', sizeId: 'L', mode: 'stock' }] },
+test('the workshop\'s blanks: the server\'s «house» list, not already a card; the note in turns of 50; a note\'s orders', () => {
+  const list = H.entriesOf(OUT, READY);
+  const house = [
+    { itemId: 'h1', orderNo: 'POD-1330', productName: { en: 'Hoodie', ar: 'هودي' }, status: 'queued', at: '2026-12-02T09:00:00Z', lines: [{ materialId: 'hood', variantId: 'black|L', qty: 3 }] },
+    { itemId: 'i1', orderNo: 'POD-1321', productName: { en: 'Classic tee', ar: 'تيشيرت' }, status: 'queued', at: '2026-12-01T09:00:00Z', lines: [{ materialId: 'hood', variantId: 'black|L', qty: 1 }] },
   ];
-  const hoodie = (id, color, size, extra = {}) => ({ id, orderNumber: `POD-${id}`, productId: 'hoodie', productName: { en: 'Hoodie', ar: 'هودي' }, status: 'queued', color: { id: color }, size: { id: size }, ...extra });
-  assert.deepStrictEqual(plain(H.houseLineOf(hoodie('a', 'black', 'L'), items)), { materialId: 'hood', variantId: 'black|L' });
-  assert.strictEqual(H.houseLineOf(hoodie('b', 'black', 'M'), items), null, 'we stock that one');
-  assert.strictEqual(H.houseLineOf({ ...hoodie('c', 'black', 'L'), quantities: [{ color: { id: 'black' }, size: { id: 'L' }, qty: 1 }, { color: { id: 'black' }, size: { id: 'M' }, qty: 2 }] }, items), null, 'one of its sizes is ours');
-  assert.strictEqual(H.houseLineOf({ ...hoodie('d', 'black', 'L'), productId: 'tshirt' }, items), null);
-  const queue = {
-    waiting: [hoodie('1', 'black', 'L', { quantities: [{ color: { id: 'black' }, size: { id: 'L' }, qty: 3 }] }), hoodie('2', 'black', 'L', { unpaid: true }), hoodie('3', 'black', 'L')],
-    printing: [hoodie('4', 'black', 'L', { status: 'printing', house: { state: 'away', houseId: 'h1', houseName: 'Al Fan embroidery' } })],
-  };
-  const got = H.houseEntries(queue, new Set(['3']), items);
-  assert.deepStrictEqual(plain(got.map((e) => [e.itemId, e.orderNo, e.house, e.lines[0].qty, e.at])), [['1', 'POD-1', true, 3, ''], ['4', 'POD-4', true, 1, 'Al Fan embroidery']], 'not the unpaid one, not one already a card');
-  assert.deepStrictEqual(plain(H.houseEntries(null, new Set(), items)), []);
+  const got = H.houseOf({ house }, list);
+  assert.deepStrictEqual(plain(got.map((e) => [e.itemId, e.house, H.stateOf(e)])), [['h1', true, 'house']], 'an item that also takes something we stock keeps its own card');
+  assert.deepStrictEqual(plain(H.houseOf({}, list)), [], 'an older server: none');
+  assert.deepStrictEqual(plain(H.houseOf(null, null)), []);
+  assert.deepStrictEqual(plain(H.noteRows(['h1'], [...list, ...got]).rows), [], 'nothing to issue for the workshop\'s blank');
+  const ids = Array.from({ length: 103 }, (_, i) => `x${i}`);
+  assert.deepStrictEqual(plain(H.chunks(ids).map((c) => c.length)), [50, 50, 3]);
+  assert.strictEqual(H.MAX_NOTE, 50);
+  assert.deepStrictEqual(plain(H.chunks([])), []);
+  assert.deepStrictEqual(plain(H.ordersOf({ items: [{ itemId: 'a', orderNo: 'POD-1' }, { itemId: 'b', orderNo: 'POD-2' }] })), ['POD-1', 'POD-2']);
+  assert.deepStrictEqual(plain(H.ordersOf({ itemId: 'a', orderNo: 'POD-1' })), ['POD-1']);
+  assert.deepStrictEqual(plain(H.ordersOf({ type: 'bulk' })), []);
 });
 
 test('the issue note: each chosen piece line by line, oldest order first, its order named once, the orders and the pieces counted', () => {

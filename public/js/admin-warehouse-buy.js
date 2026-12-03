@@ -74,6 +74,8 @@ window.AdminWarehouseBuy = (() => {
     return { name: m ? `${m.name}${part ? ` ${part}` : ''}` : k.lineName(l.materialId, l.variantId), code: (line && line.code) || '', unit: (m && m.unit) || 'piece' };
   }
   const sep = (k) => (k.ar() ? '، ' : ' · ');
+  /** A quantity in its unit: «١٢ قطعة», «٣ رول», "12 pieces", "3 roll". */
+  const inUnit = (k, n, unit) => (!unit || unit === 'piece' ? k.t('wh.in.pieces', { n: k.num(n) }) : `${k.num(n)} ${k.ar() ? k.unit(unit) : k.unit(unit).toLowerCase()}`);
   const supplierName = (k, g) => (g.partyId ? k.tr(g.partyName) || k.partyName(g.partyId) : k.t('wh.buy.noSupplier'));
   const qtyText = (k, st, l) => { const v = st.qty[keyOf(l)]; if (v != null) return v; const s = suggest(l); return s == null ? '' : k.num(s); };
   /** Why a line is on the list, and its numbers. */
@@ -81,7 +83,7 @@ window.AdminWarehouseBuy = (() => {
     const { t, esc } = k;
     const line = k.lineOf(k.itemOf(l.materialId), l.variantId || '');
     // (A quantity in its unit when it isn't pieces: «٣ رول».)
-    const q = (n) => (unit && unit !== 'piece' ? `${k.num(n)} ${k.unit(unit)}` : k.num(n));
+    const q = (n) => (unit && unit !== 'piece' ? inUnit(k, n, unit) : k.num(n));
     const warn = l.lowAt != null ? t('wh.buy.warnAt', { at: q(l.lowAt) }) : '';
     let sub = '';
     if (k.seesQty()) {
@@ -101,7 +103,7 @@ window.AdminWarehouseBuy = (() => {
     const cards = groups.map((g) => {
       const rows = g.lines.map((l) => {
         const n = named(k, d, l);
-        const unit = n.unit && n.unit !== 'piece' ? `<span class="muted small">${esc(k.unit(n.unit))}</span>` : '';
+        const unit = n.unit && n.unit !== 'piece' ? `<span class="muted small">${esc(k.ar() ? k.unit(n.unit) : k.unit(n.unit).toLowerCase())}</span>` : '';
         return { cells: [`${esc(n.name)}${n.code ? `<small>${k.code(n.code)}</small>` : ''}`, why(k, l, n.unit),
           `<span class="buy-qcell"><input class="win buy-q" data-buy-q="${esc(keyOf(l))}" inputmode="decimal" autocomplete="off" value="${esc(qtyText(k, st, l))}" aria-label="${esc(t('wh.buy.qtyOf', { name: n.name }))}">${unit}</span>`,
           (l.orders || []).map((o) => `<bdi class="l">${esc(o)}</bdi>`).join(k.ar() ? '، ' : ', ')] };
@@ -129,7 +131,7 @@ window.AdminWarehouseBuy = (() => {
     const st = S(k);
     const g = filterGroups(d.bySupplier, st.chip).find((x) => (x.partyId || '') === partyId);
     if (!g) return;
-    const lines = rowsOf(k, d, st, g).filter((r) => r.qty == null || r.qty > 0).map((r) => `- ${r.name}${r.code ? ` (${r.code})` : ''}: ${r.qty != null ? `${k.num(r.qty)} ${k.unit(r.unit)}` : ''}`.trim());
+    const lines = rowsOf(k, d, st, g).filter((r) => r.qty == null || r.qty > 0).map((r) => `- ${r.name}${r.code ? ` (${r.code})` : ''}: ${r.qty != null ? inUnit(k, r.qty, r.unit) : ''}`.trim());
     k.whatsapp(`${k.t('wh.buy.waHello')}\n${lines.join('\n')}\n${k.t('wh.buy.waThanks')}`, (d.phones || {})[partyId] || '');
   }
   function print(k, d) {
@@ -138,7 +140,7 @@ window.AdminWarehouseBuy = (() => {
     const groups = filterGroups(d.bySupplier, st.chip);
     const body = groups.map((g) => `<h3>${esc(supplierName(k, g))}</h3>
       <table class="wt"><thead><tr><th>${esc(t('wh.col.item'))}</th><th>${esc(t('wh.col.code'))}</th><th class="n">${esc(t('wh.col.qty'))}</th><th>${esc(t('wh.col.order'))}</th></tr></thead><tbody>
-      ${rowsOf(k, d, st, g).map((r) => `<tr><td>${esc(r.name)}</td><td><bdi class="l">${esc(r.code)}</bdi></td><td class="n">${r.qty != null ? esc(`${k.num(r.qty)} ${k.unit(r.unit)}`) : ''}</td><td>${esc(r.orders.join(k.ar() ? '، ' : ', '))}</td></tr>`).join('')}
+      ${rowsOf(k, d, st, g).map((r) => `<tr><td>${esc(r.name)}</td><td><bdi class="l">${esc(r.code)}</bdi></td><td class="n">${r.qty != null ? esc(inUnit(k, r.qty, r.unit)) : ''}</td><td>${esc(r.orders.join(k.ar() ? '، ' : ', '))}</td></tr>`).join('')}
       </tbody></table>`).join('');
     k.print(`<div class="paper buy-paper"><div class="ph"><div><span class="logo">${esc(t('wh.in.pShop'))}</span><b>${esc(t('wh.tab.buy'))}</b><small>${esc(k.longDay(k.todayOf()))}</small></div></div>${body}</div>`, { title: t('wh.tab.buy'), css: '.buy-paper{max-width:none}.buy-paper h3{margin:14px 0 6px}' });
   }

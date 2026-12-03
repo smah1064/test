@@ -37,6 +37,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.paperTitle': ['Materials hand-over slip', 'إيصال تسليم خامات'],
   'wh.ws.logo': ['ebda3', 'إبداع'],
   'wh.ws.to': ['To', 'لـ'],
+  'wh.ws.toWho': ['Going to', 'رايحة لمين'],
   'wh.ws.job': ['Job', 'الشغل'],
   'wh.ws.col.qty': ['Qty', 'العدد'],
   'wh.ws.total': ['Total', 'المجموع'],

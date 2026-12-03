@@ -94,7 +94,8 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); };
 /** The job's «ابعت للورشة» panel's button (admin.js): the printing house's id, as the panel has it. */
 const handover = (page, itemId) => page.evaluate(([i, h]) => window.AdminWarehouseWs.handover({ itemId: i, partyId: h }), [itemId, houseId]);
-const text = (page, sel) => page.textContent(sel).then((s) => s.replace(/\s+/g, ' '));
+// (Names in another language's sentence are kept apart with Unicode isolates: read without them.)
+const text = (page, sel) => page.textContent(sel).then((s) => s.replace(/[\u2068\u2069]/g, '').replace(/\s+/g, ' '));
 const toast = (page, re) => page.waitForFunction((src) => [...document.querySelectorAll('#toast-root .toast')].some((x) => new RegExp(src).test(x.textContent)), re.source);
 async function noSideways(page, where) {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

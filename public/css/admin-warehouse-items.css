@@ -15,7 +15,8 @@
 .whm .wh-it-top{margin:0 0 12px}
 .whm .wh-it-page h2 small+small{margin-top:4px}
 .whm .wh-it-page .rule .btn{margin-inline-start:auto}
-.whm .wh-it-all{background:none;border:0;padding:0;cursor:pointer;font-size:13px;min-height:32px}
+.whm .wh-it-all{background:none;border:0;padding:0;cursor:pointer;font-size:13px;min-height:32px;color:var(--ink2);font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+.whm .wh-it-all:hover{color:var(--ink)}
 /* the grid: a cell tapped, the workshop's cells, the supply mode being changed */
 .whm table.vg td.wh-tap{cursor:pointer}
 .whm table.vg td.wh-tap:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
