@@ -246,7 +246,8 @@ window.AdminWarehouseDecide = (() => {
     const charged = Number(d.chargedCost) || 0;
     let body;
     if (S.per[n.id]) {
-      if (!S.house[n.id]) S.house[n.id] = Object.fromEntries((d.lines || []).map((l) => [keyOf(l.materialId, l.variantId), l.charged ? String(l.charged) : '']));
+      // (Each line starts from what it is charged now, in the page's digits, as a number is typed there.)
+      if (!S.house[n.id]) S.house[n.id] = Object.fromEntries((d.lines || []).map((l) => [keyOf(l.materialId, l.variantId), l.charged ? num(l.charged).replace(/[,\u066c]/g, '') : '']));
       body = `${splitTable(n, S.house[n.id], 'wh.dec.ch.house')}
         <div class="wacts whd-go"><button type="button" class="btn" data-whd-ch-per="0" data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.gap.whole'))}</button><button type="button" class="btn btn-dark" data-whd-ch-split data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.gap.approveSplit'))}</button></div>`;
     } else {

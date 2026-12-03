@@ -41,9 +41,10 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.job': ['Job', 'الشغل'],
   'wh.ws.col.qty': ['Qty', 'العدد'],
   'wh.ws.total': ['Total', 'المجموع'],
-  'wh.ws.dueLine': ['Due back: {day}. Any spoiled or missing piece is settled as Management decides.', 'ميعاد الرجوع: {day}. أي قطعة بايظة أو ناقصة بتتحسب حسب قرار الإدارة.'],
-  'wh.ws.noDueLine': ['No due day agreed. Any spoiled or missing piece is settled as Management decides.', 'مفيش ميعاد رجوع متفق عليه. أي قطعة بايظة أو ناقصة بتتحسب حسب قرار الإدارة.'],
-  'wh.ws.settled': ['Any spoiled or missing piece is settled as Management decides.', 'أي قطعة بايظة أو ناقصة بتتحسب حسب قرار الإدارة.'],
+  // (No printing in house, picture ni-w4a: a spoiled or missing piece is charged to the printer or workshop by default.)
+  'wh.ws.dueLine': ['Due back: {day}. Any spoiled or missing piece is charged to the printer or workshop, unless Management decides otherwise.', 'ميعاد الرجوع: {day}. أي قطعة بايظة أو ناقصة بتتحسب على المطبعة/الورشة، إلا لو الإدارة قررت غير كده.'],
+  'wh.ws.noDueLine': ['No due day agreed. Any spoiled or missing piece is charged to the printer or workshop, unless Management decides otherwise.', 'مفيش ميعاد رجوع متفق عليه. أي قطعة بايظة أو ناقصة بتتحسب على المطبعة/الورشة، إلا لو الإدارة قررت غير كده.'],
+  'wh.ws.settled': ['Any spoiled or missing piece is charged to the printer or workshop, unless Management decides otherwise.', 'أي قطعة بايظة أو ناقصة بتتحسب على المطبعة/الورشة، إلا لو الإدارة قررت غير كده.'],
   'wh.ws.signature': ['Workshop’s signature', 'توقيع المستلم من الورشة'],
   'wh.ws.handedBy': ['Handed over by: {name}', 'سلّم: {name}'],
   'wh.ws.note': ['Note', 'ملاحظة'],
@@ -68,7 +69,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.st.back': ['All back', 'رجع كله'],
   'wh.ws.wasCancelled': ['This hand-over was cancelled: its pieces went back on our shelf.', 'التسليم ده اتلغى: القطع رجعت الرف.'],
   // ---------- Back from a workshop (WR) ----------
-  'wh.ws.back': ['Back from a workshop', 'استلام من ورشة'],
+  'wh.ws.back': ['Back from the printer or workshop', 'استلام من المطبعة/الورشة'],
   'wh.ws.backSub': ['{house}: handed over {day} ({no})', '{house}: اتسلموا يوم {day} ({no})'],
   'wh.ws.backDone': ['{house}: back {when}', '{house}: رجّعت {when}'],
   'wh.ws.k.sent': ['Sent', 'اتسلموا'],
