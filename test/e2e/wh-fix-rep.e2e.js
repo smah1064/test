@@ -2,7 +2,7 @@
 
 // «المخزن» → «التقارير»: QA fixes in a real browser (public/js/admin-warehouse-rep.js, css/admin-warehouse-qr.css,
 // src/wh-reports.js). With QA's shop (a T-shirt blank of 42 sizes × colours, a mug, a DTG ink in litres with a very long
-// name, a vinyl in metres; quantities with parts):
+// name, a canvas blank in metres; quantities with parts):
 //  - #211: on a phone the stock value's «الإجمالي» / Total is a card like the rows above it, each number under its
 //    label, and nothing goes past the screen at 360 or 390 px (the bottom bar's «المزيد» too), Arabic and English;
 //  - #212: the item's kind tag stays a small pill on a phone (Stock value, Count sheet), next to the name;
@@ -52,7 +52,9 @@ test.before(async () => {
   const tee = await item({ name: 'تيشيرت قطن سادة', unit: 'piece', kind: 'blank', productId: 'tshirt' });
   const mug = await item({ name: 'مج سيراميك', unit: 'piece', kind: 'blank', productId: 'mug' });
   const ink = await item({ name: LONG_INK, unit: 'liter', kind: 'supply' });
-  const vinyl = await item({ name: 'فينيل حراري', unit: 'meter', kind: 'supply' });
+  // (A blank counted in metres: canvas for the totes a workshop makes. Vinyl, a production supply, no longer goes on a
+  // hand-over slip: it is issued to the house and spent that day, W-95.)
+  const vinyl = await item({ name: 'قماش كانفاس', unit: 'meter', kind: 'blank' });
   Object.assign(ids, { tee, mug, ink, vinyl, sup, house: house.id });
   assert.ok(tee.lines.length >= 40, `${tee.lines.length} T-shirt lines`);
   const lines = [];
@@ -61,7 +63,7 @@ test.before(async () => {
   lines.push({ materialId: ink.id, variantId: '', counted: 6.401 }, { materialId: vinyl.id, variantId: '', counted: 27 });
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines });
   await asOwner('/api/admin/warehouse/receipts', 'POST', { partyId: sup, lines: [{ materialId: tee.id, variantId: tee.lines[1].id, qty: 24 }] });
-  // A mug and 4 metres of vinyl handed to Al Nour for a mug order; back: the mug good, 3 metres good, half a metre spoiled.
+  // A mug and 4 metres of canvas handed to Al Nour for a mug order; back: the mug good, 3 metres good, half a metre spoiled.
   await asOwner('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: mug.id, qty: 1 }] });
   const order = await mugOrder();
   const mv = mug.lines.find((l) => l.colorId === 'white').id;
@@ -169,11 +171,11 @@ for (const lang of ['ar', 'en']) {
       if (lang === 'ar') {
         assert.match(qtyCell, /^[٠-٩٬٫]+ قطعة، [٠-٩]+ متر، ٦٫٤٠١ لتر$/, qtyCell);
         assert.match(all, /قطعة، [٠-٩]+ متر، ٦٫٤٠١ لتر/);
-        assert.match(await page.textContent('#wh-root .wh-rep-kinds'), /[٠-٩]+ متر، ٦٫٤٠١ لتر/);
+        assert.match(await page.textContent('#wh-root .wh-rep-kinds'), /خامة سادة.*قطعة، [٠-٩]+ متر.*مستلزمات إنتاج.*٦٫٤٠١ لتر/); // (by kind: the canvas with the blanks, the ink a supply)
       } else {
         assert.match(qtyCell, /^[0-9,.]+ pieces · \d+ metres · 6\.401 litres$/, qtyCell);
         assert.match(all, /pieces · \d+ metres · 6\.401 litres/);
-        assert.match(await page.textContent('#wh-root .wh-rep-kinds'), /\d+ metres · 6\.401 litres/);
+        assert.match(await page.textContent('#wh-root .wh-rep-kinds'), /pieces · \d+ metres.*6\.401 litres/);
       }
       assert.deepStrictEqual(page.errors, []);
       await ctx.close();

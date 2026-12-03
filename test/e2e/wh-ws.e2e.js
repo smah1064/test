@@ -193,7 +193,7 @@ test('the server\'s refusals are said in the card: more than the shelf holds, a 
   await asOwner('/api/admin/warehouse/issue', 'POST', { itemId: items[1] });
   await page.fill('#wh-root [data-ws-sq="0"]', '1');
   await page.click('#wh-root [data-ws-give]');
-  await page.waitForFunction(() => /خاماتها اتصرفت قبل كده/.test(document.querySelector('#wh-root .ws-err').textContent));
+  await page.waitForFunction(() => /خاماتها السادة اتصرفت قبل كده/.test(document.querySelector('#wh-root .ws-err').textContent));
   // Back to the list: the slip is dropped.
   await page.click('#wh-root [data-ws-list]');
   await page.waitForSelector('#wh-root .ws-list');
@@ -224,7 +224,7 @@ test('English: a slip made by mistake is cancelled (its pieces back on our shelf
   await page.fill('#wh-root [data-ws-due]', '2026-12-30');
   await page.click('#wh-root [data-ws-give]');
   await page.waitForSelector('#wh-root [data-ws-slip="WS-0003"]');
-  assert.match(await text(page, '#wh-root .ws-slip .paper'), /Materials hand-over slip\s*WS-0003.*To: مطبعة النور.*Job:.*Total\s*2.*Due back: Wednesday 30 December\./);
+  assert.match(await text(page, '#wh-root .ws-slip .paper'), /Blanks hand-over slip\s*WS-0003.*To: مطبعة النور.*Job:.*Total\s*2.*Due back: Wednesday 30 December\./);
   await page.click('#wh-root [data-ws-list]');
   await page.waitForSelector('#wh-root [data-ws-ho="WS-0003"]');
   assert.match(await text(page, '#wh-root [data-ws-ho="WS-0003"]'), /Due back 30 December/);
