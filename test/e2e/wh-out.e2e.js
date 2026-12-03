@@ -13,6 +13,7 @@ const assert = require('node:assert');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 
 const SHOTS = process.env.WH_SHOTS || '';
 let srv;
@@ -165,9 +166,7 @@ test('the look, as the picture: the cards, one note with three orders, «اتص�
     assert.strictEqual(await page.inputValue('#wh-root [data-wh-out-bulk="to"]'), 'packing', 'packaging goes to the packing table');
     if (width < 1000) await sideways(page, `${lang} ${width}`);
     if (SHOTS) {
-      // (The whole page in one window, so the sticky bars stay at the top as on the screen.)
-      await page.setViewportSize({ width, height: Math.min(8000, await page.evaluate(() => document.documentElement.scrollHeight)) });
-      await page.screenshot({ path: path.join(SHOTS, `out-${lang}-${width}.png`) });
+      await wholePage(page, path.join(SHOTS, `out-${lang}-${width}.png`));
     }
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();

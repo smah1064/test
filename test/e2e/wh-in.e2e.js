@@ -14,6 +14,7 @@ const assert = require('node:assert');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 
 const SHOTS = process.env.WH_SHOTS || '';
 let srv;
@@ -109,8 +110,7 @@ async function sideways(page, where) {
 }
 const shot = async (page, name) => {
   if (!SHOTS) return;
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: path.join(SHOTS, name), fullPage: true, style: '#toast-root{display:none!important}' }); // (without the toasts)
+  await wholePage(page, path.join(SHOTS, name));
 };
 /** A colour that arrived: picked from the chips (the T-shirt has seven). */
 async function colour(page, colorId) {

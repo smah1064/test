@@ -11,6 +11,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 
 const SHOTS = process.env.WH_SHOTS || '';
 let srv;
@@ -74,8 +75,7 @@ async function itemPage(page, id) {
   await page.click(`#wh-root [data-wh-items-list] [data-wh-item="${id}"]`);
   await page.waitForSelector('#wh-root [data-wh-item-page] table.vg, #wh-root [data-wh-item-page] [data-wh-modes]');
 }
-// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
-const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOTS, name), fullPage: true, style: '#toast-root{display:none!important}' }); } };
+const shot = async (page, name) => { if (SHOTS) await wholePage(page, path.join(SHOTS, name)); };
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const rowText = (page, id) => page.textContent(`#wh-root [data-wh-items-list] [data-wh-item="${id}"]`);
 

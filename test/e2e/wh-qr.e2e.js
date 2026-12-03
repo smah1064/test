@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 const labelsLib = require('../../src/wh-labels');
 
 const SHOTS = process.env.WH_SHOTS || '';
@@ -82,8 +83,7 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
 const shot = async (page, name) => {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true, style: '#toast-root{display:none!important}' }); // (without the toasts)
+  await wholePage(page, path.join(SHOTS, `${name}.png`));
 };
 async function goQr(page) {
   await page.click('#wh-root [data-wh-view="qr"]');

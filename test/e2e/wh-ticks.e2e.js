@@ -12,6 +12,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 const ROLES = require('../../src/roles');
 
 const SHOTS = process.env.WH_SHOTS || '';
@@ -68,8 +69,7 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
   await page.waitForSelector('#st-wh [data-st-wh-ticks] [data-st-wh-tick]');
   return { ctx, page };
 }
-// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
-const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOTS, name), fullPage: true, style: '#toast-root{display:none!important}' }); } };
+const shot = async (page, name) => { if (SHOTS) await wholePage(page, path.join(SHOTS, name)); };
 const checked = (page, sel) => page.getAttribute(sel, 'aria-checked');
 const ticks = () => asOwner('/api/admin/warehouse/ticks');
 

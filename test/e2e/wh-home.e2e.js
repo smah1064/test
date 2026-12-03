@@ -9,10 +9,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 
 const SHOTS = process.env.WH_SHOTS || '';
-// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
-const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true, style: '#toast-root{display:none!important}' }); } };
+const shot = async (page, name) => { if (SHOTS) await wholePage(page, path.join(SHOTS, `${name}.png`)); };
 
 let srv;
 let browser;

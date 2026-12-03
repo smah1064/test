@@ -18,6 +18,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 
 const SHOTS = process.env.WH_SHOTS || '';
 let srv;
@@ -87,8 +88,7 @@ const openCount = async (page) => {
   await page.click('#wh-root .parts [data-wh-view="count"]');
   await page.waitForSelector('#wh-root [data-wh-part="count"] .wnums');
 };
-// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
-const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(250); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true, style: '#toast-root{display:none!important}' }); } };
+const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(250); await wholePage(page, path.join(SHOTS, `${name}.png`)); } };
 /** Text without the direction marks numbers and money carry. */
 const plain = (s) => String(s == null ? '' : s).replace(/[‎‏⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
 const text = async (page, sel) => plain(await page.textContent(sel));

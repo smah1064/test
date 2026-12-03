@@ -11,6 +11,7 @@ const assert = require('node:assert');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 
 const SHOTS = process.env.WH_SHOTS || ''; // (a folder: the production screen's picture is saved there)
 
@@ -99,7 +100,7 @@ test('Management: the warehouse line and its button on each piece; «اصرف ٢
   assert.match(await short.locator('.wh-oline').textContent(), /مستني الخامة/);
   assert.match(await short.locator(`[data-wh-out-issue="${I.whiteM.id}"]`).textContent(), /اصرف برضه/);
   assert.doesNotMatch(await page.textContent('#tab-queue'), /[٠-٩] ·|· [٠-٩]/, 'no «·» by an Arabic number');
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'card-ar-1366.png'), fullPage: true });
+  if (SHOTS) await wholePage(page, path.join(SHOTS, 'card-ar-1366.png'));
   // The job card says it too.
   await ready.locator('[data-toggle-item]').click();
   await page.waitForSelector('#na-panel .wh-oline');
