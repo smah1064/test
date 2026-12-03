@@ -73,7 +73,14 @@
     return html;
   }
   try { sessionStorage.removeItem('pod-admin-password'); } catch (e) { /* old versions kept the password */ }
-  let token = sessionStorage.getItem(KEY) || '';
+  // c7 (#210): MDN: sessionStorage throws a SecurityError when the browser blocks site data. Every use goes through
+  // these, so the dashboard still loads (the sign-in then lasts until the page is reloaded).
+  const tabStore = {
+    get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* site data blocked */ } },
+    del(k) { try { sessionStorage.removeItem(k); } catch (e) { /* site data blocked */ } },
+  };
+  let token = tabStore.get(KEY) || '';
   const authHeader = () => ({ Authorization: 'Bearer ' + token });
   /*
    * Who is signed in and what they may do (public/js/admin-roles.js): the session's roles and permissions.
@@ -226,9 +233,9 @@
     who = '';
     access = null;
     sessionAt = 0;
-    sessionStorage.removeItem(KEY);
-    try { sessionStorage.removeItem('pod-admin-tab'); } catch (e) { /* private mode */ }
-    sessionStorage.removeItem(ROLE_KEY);
+    tabStore.del(KEY); // c7
+    tabStore.del('pod-admin-tab');
+    tabStore.del(ROLE_KEY); // c7
     if (window.AdminProducts) AdminProducts.reset();
     if (window.AdminUploads) AdminUploads.reset();
     if (window.AdminRights) AdminRights.reset();
@@ -273,7 +280,7 @@
         body: JSON.stringify(username ? { username, password: $('password').value } : { password: $('password').value }),
       });
       token = res.token;
-      sessionStorage.setItem(KEY, token);
+      tabStore.set(KEY, token); // c7
       // (Whether email is set up: right away, not only after a reload.)
       if (typeof res.emailReady === 'boolean') emailReady = res.emailReady;
       setAccess(res, res.shown || res.name || username);
@@ -298,7 +305,7 @@
     access = AdminRoles.access(session, fallbackName);
     role = access.owner ? 'owner' : 'staff';
     who = access.shown;
-    sessionStorage.setItem(ROLE_KEY, role);
+    tabStore.set(ROLE_KEY, role); // c7
     applyRole();
   }
   const roleNames = (roles) => roles.map((r) => t('role.' + r)).join(POD.lang === 'ar' ? '، ' : ', ');
@@ -4887,7 +4894,7 @@
         // A new password signs out every other browser: this one carries on with the new sign-in it got back.
         if (r && typeof r.token === 'string' && r.token) {
           token = r.token;
-          sessionStorage.setItem(KEY, token);
+          tabStore.set(KEY, token); // c7
         }
         d.close();
         toast(t('me.pwDone'));
