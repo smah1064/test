@@ -232,8 +232,8 @@ test.before(async () => {
   ids.fresh = (await asOwner('/api/admin/parties', 'POST', { name: FRESH, termsDays: 30 })).id;
   await asOwner('/api/admin/houses', 'POST', { name: HOUSE, whatsapp: '01112223344' });
   ids.house = (await asOwner('/api/admin/parties')).parties.find((p) => p.kind === 'house').id;
-  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }, { partyId: ids.nile, price: 44 }] })).id;
-  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
+  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', kind: 'blank', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }, { partyId: ids.nile, price: 44 }] })).id;
+  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', kind: 'supply', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
   fromNile.supplier.matchedId = ids.nile;
   browser = await loadPlaywright().chromium.launch();
 });

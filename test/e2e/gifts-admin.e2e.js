@@ -99,7 +99,7 @@ test.before(async () => {
   ownerToken = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
   for (const role of Object.keys(PEOPLE)) await addMember(role);
   S.order = await paidMug();
-  S.key = (await asOwner('/api/admin/materials', 'POST', { name: 'Keychain ميدالية', unit: 'piece', suppliers: [], gift: true }));
+  S.key = (await asOwner('/api/admin/materials', 'POST', { name: 'Keychain ميدالية', unit: 'piece', kind: 'blank', suppliers: [], gift: true }));
   S.copy = (await asOwner(`/api/admin/orders/${S.order.id}/gifts`, 'POST', { kind: 'copy', itemId: S.order.items[0].id, qty: 1, message: 'Thank you for your 5th order! شكرًا' })).gift;
   S.extra = await addExtra();
   browser = await loadPlaywright().chromium.launch();

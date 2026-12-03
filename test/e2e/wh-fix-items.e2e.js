@@ -24,6 +24,11 @@ const post = (url, body) => fetch(srv.base + url, { method: 'POST', headers: { '
 const asOwner = (url, method = 'GET', body) => fetch(srv.base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined })
   .then(async (r) => { assert.ok(r.ok, `${method} ${url}: ${r.status} ${await r.clone().text()}`); return r.json().catch(() => null); });
 const TEE = 'تيشيرت قطن سادة ١٨٠ جرام';
+// (W-95, the owner's change of 3 Dec 2026: no ready-made pieces in stock, so that kind can't be added any more; one
+// saved before is put in the shop's data as it was, and read as a blank not sorted yet.)
+const legacyReady = (srv, { id, name, productId, designId }) => srv.store.mutate((db) => {
+  db.materials.push({ id, name, unit: 'piece', lowAt: null, suppliers: [], kind: 'ready', mode: 'stock', productId, designId, variants: require('../../src/warehouse').savedVariants(db, require('../../src/products').getProduct(productId), []), createdAt: new Date().toISOString() });
+});
 
 test.before(async () => {
   srv = await startServer();
@@ -31,9 +36,10 @@ test.before(async () => {
   browser = await loadPlaywright().chromium.launch();
   const item = async (b) => (await asOwner('/api/admin/warehouse/items', 'POST', { unit: 'piece', ...b })).item;
   M.tee = (await item({ name: TEE, kind: 'blank', productId: 'tshirt' })).id;
-  M.ready = (await item({ name: 'تيشيرت جاهز', kind: 'ready', productId: 'tshirt', designId: 'mesh-fady' })).id;
+  legacyReady(srv, { id: 'm-ready', name: 'تيشيرت جاهز', productId: 'tshirt', designId: 'mesh-fady' });
+  M.ready = 'm-ready';
   // (#214 b: the hoodie's recipe takes an older material, set on the older screen.)
-  M.old = (await asOwner('/api/admin/materials', 'POST', { name: 'هودي قديم', unit: 'piece' })).id;
+  M.old = (await asOwner('/api/admin/materials', 'POST', { name: 'هودي قديم', unit: 'piece', kind: 'blank' })).id;
   await asOwner('/api/admin/recipes/hoodie', 'PUT', { recipe: [{ materialId: M.old, qty: 1 }] });
   M.hood = (await item({ name: 'هودي قطن سادة', kind: 'blank', productId: 'hoodie' })).id;
   // (As live may have from before the fixes: a second T-shirt blank, and a cap blank its recipe doesn't take.)
@@ -109,10 +115,11 @@ for (const [lang, width] of [['ar', 1366], ['ar', 360], ['en', 360]]) {
       await page.waitForSelector('#wh-item-form .wh-f-err');
       assert.match(await text(page, '#wh-item-form .wh-f-err'), ar ? /مربوط بالفعل/ : /already linked/);
       assert.strictEqual(sent, 0, 'nothing sent');
-      // A ready-made piece of the same product: nothing said.
-      await page.click('#wh-item-form label.wchip:has(input[name="kind"][value="ready"])');
-      await page.waitForSelector('#wh-item-form input[name="kind"][value="ready"]:checked');
-      assert.strictEqual(await page.locator('#wh-item-form .wh-f-taken').count(), 0, 'a ready-made piece may share it');
+      // (W-95: three kinds; a production supply is never linked to a product: nothing said.)
+      assert.strictEqual(await page.locator('#wh-item-form input[name="kind"][value="ready"]').count(), 0, 'no ready-made pieces');
+      await page.click('#wh-item-form label.wchip:has(input[name="kind"][value="supply"])');
+      await page.waitForSelector('#wh-item-form input[name="kind"][value="supply"]:checked');
+      assert.strictEqual(await page.locator('#wh-item-form .wh-f-taken').count(), 0, 'not a blank: nothing said');
       await page.click('#wh-item-form label.wchip:has(input[name="kind"][value="blank"])');
       await page.waitForSelector('#wh-item-form .wh-f-taken');
       assert.ok(await sideways(page) <= 0, 'the form: nothing sideways');

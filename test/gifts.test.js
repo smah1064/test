@@ -56,7 +56,7 @@ const mine = (o) => ({ 'x-order-key': o.key });
 const page = async (o) => (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
 const deliver = (o) => call(`/api/admin/orders/${o.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: 'T1', delivered: true }, as(owner));
 const material = async (name, gift = true) => {
-  const m = await call('/api/admin/materials', 'POST', { name, unit: 'piece', suppliers: [], gift }, as(owner));
+  const m = await call('/api/admin/materials', 'POST', { name, unit: 'piece', kind: 'blank', suppliers: [], gift }, as(owner));
   assert.strictEqual(m.status, 201, m.text);
   return m.json;
 };

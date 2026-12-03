@@ -98,9 +98,9 @@ test.before(async () => {
   // Two suppliers: the white mug is Al-Amal's (EGP 45), the black mug and the photo paper Al-Nil's.
   ids.sup = (await asOwner('/api/admin/parties', 'POST', { name: SUP, whatsapp: '01011112222', termsDays: 30 })).id;
   ids.nile = (await asOwner('/api/admin/parties', 'POST', { name: NILE, termsDays: 30 })).id;
-  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }] })).id;
-  ids.black = (await asOwner('/api/admin/materials', 'POST', { name: BLACK, unit: 'piece', suppliers: [{ partyId: ids.nile, price: 50 }] })).id;
-  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
+  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', kind: 'blank', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }] })).id;
+  ids.black = (await asOwner('/api/admin/materials', 'POST', { name: BLACK, unit: 'piece', kind: 'blank', suppliers: [{ partyId: ids.nile, price: 50 }] })).id;
+  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', kind: 'supply', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
   browser = await loadPlaywright().chromium.launch();
 });
 test.after(async () => {

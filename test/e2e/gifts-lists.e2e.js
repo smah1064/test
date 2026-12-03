@@ -106,7 +106,7 @@ const helpLines = (page) => page.$$eval('dialog.help-sheet[open] .help-pick-item
 test.before(async () => {
   srv = await startServer();
   ownerToken = (await (await fetch(`${srv.base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) })).json()).token;
-  sticker = await asOwner('POST', '/api/admin/materials', { name: 'سلسلة مفاتيح خشب', unit: 'piece', suppliers: [], gift: true });
+  sticker = await asOwner('POST', '/api/admin/materials', { name: 'سلسلة مفاتيح خشب', unit: 'piece', kind: 'blank', suppliers: [], gift: true });
   browser = await loadPlaywright().chromium.launch();
 });
 test.after(async () => {

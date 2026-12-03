@@ -164,7 +164,7 @@ test.before(async () => {
   // Materials: the blank mug (what one mug uses, so a copy has a cost), stickers (bought: 200 in stock), ribbon by the
   // metre, kraft paper never given. None ticked «ينفع هدية» yet.
   S.sup = (await asOwner('/api/admin/parties', 'POST', { name: 'شركة الأمل للأدوات' })).id;
-  const mat = (name, unit, price) => asOwner('/api/admin/materials', 'POST', { name, unit, suppliers: [{ partyId: S.sup, price }] }).then((m) => m.id);
+  const mat = (name, unit, price) => asOwner('/api/admin/materials', 'POST', { name, unit, kind: 'blank', suppliers: [{ partyId: S.sup, price }] }).then((m) => m.id);
   S.mugMat = await mat('مج سادة أبيض', 'piece', 32);
   S.stickers = await mat('باكو استيكرز', 'piece', 5);
   S.ribbon = await mat('شريطة ستان', 'meter', 10);

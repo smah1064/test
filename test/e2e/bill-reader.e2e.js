@@ -217,8 +217,8 @@ test.before(async () => {
   for (const role of Object.keys(PEOPLE)) await addMember(role);
   ids.sup = (await asOwner('/api/admin/parties', 'POST', { name: SUP, phone: '01011112222', whatsapp: '01011112222', termsDays: 30 })).id;
   ids.nile = (await asOwner('/api/admin/parties', 'POST', { name: NILE, termsDays: 0 })).id;
-  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }] })).id;
-  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
+  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', kind: 'blank', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }] })).id;
+  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', kind: 'supply', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
   browser = await loadPlaywright().chromium.launch();
 });
 test.afterEach(() => {

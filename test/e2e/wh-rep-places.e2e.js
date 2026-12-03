@@ -146,7 +146,7 @@ test('Management, «كل الأماكن» (pl-6a): each place\'s value, on the w
     ['في الطريق بين أماكننا', await money(page, 40)], ['عند المطابع والورش', await money(page, 0)],
   ]);
   const card = await page.textContent('#wh-root [data-wh-rep-card="value"]');
-  assert.ok(card.includes(`مطابق للدفاتر: رصيد حساب ١٣٠٠ «المخزون (الخامات)» النهارده ${await money(page, book1300())}`), card);
+  assert.ok(card.includes(`مطابق للدفاتر: رصيد حساب ١٣٠٠ «المخزون» النهارده ${await money(page, book1300())}`), card);
   assert.match(card, /في الطريق بين أماكننا: ١٠ قطع/);
   assert.match(await page.textContent('#wh-root .wh-rep-scope'), /كل الأماكن/);
   assert.deepStrictEqual(await heads(page, '#wh-root [data-wh-rep-sec="item"]'), ['الصنف', 'المخزن الرئيسي', 'مخزن مدينة نصر', 'في الطريق', 'عند المطابع والورش', 'الكمية', 'القيمة']);
@@ -236,7 +236,7 @@ test('both languages at 1366 and 360: nothing goes sideways on any report, every
       const { ctx, page } = await open({ lang, width });
       await page.waitForSelector('#wh-root [data-wh-rep-card="value"] [data-wh-rep-sec="item"]');
       await noSideways(page, `value ${lang} ${width}`);
-      if (lang === 'en') assert.match(await page.textContent('#wh-root [data-wh-rep-card="value"]'), /Matches the books: account 1300 “Materials stock” holds/);
+      if (lang === 'en') assert.match(await page.textContent('#wh-root [data-wh-rep-card="value"]'), /Matches the books: account 1300 “Stock” holds/);
       if (width === 360) await shot(page, `pl-6a-rep-value-${lang}-360`);
       for (const r of ['moves', 'ws', 'slow', 'sheet']) { await report(page, r); await noSideways(page, `${r} ${lang} ${width}`); }
       await pickPlace(page, nasr);

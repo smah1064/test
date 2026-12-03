@@ -19,12 +19,19 @@ const call = (url, method = 'GET', body) => fetch(srv.base + url, { method, head
   .then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
 const asOwner = async (url, method = 'GET', body) => { const r = await call(url, method, body); assert.ok(r.status < 300, `${method} ${url}: ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
 
+// (W-95, the owner's change of 3 Dec 2026: no ready-made pieces in stock, so that kind can't be added any more; one
+// saved before is put in the shop's data as it was, and read as a blank not sorted yet.)
+const legacyReady = (srv, { id, name, productId, designId }) => srv.store.mutate((db) => {
+  db.materials.push({ id, name, unit: 'piece', lowAt: null, suppliers: [], kind: 'ready', mode: 'stock', productId, designId, variants: require('../../src/warehouse').savedVariants(db, require('../../src/products').getProduct(productId), []), createdAt: new Date().toISOString() });
+});
+
 test.before(async () => {
   srv = await startServer({ requireApproval: false });
   token = (await (await fetch(`${srv.base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) })).json()).token;
   browser = await loadPlaywright().chromium.launch();
   M.tee = (await asOwner('/api/admin/warehouse/items', 'POST', { name: 'تيشيرت قطن سادة', unit: 'piece', kind: 'blank', productId: 'tshirt' })).item;
-  M.ready = (await asOwner('/api/admin/warehouse/items', 'POST', { name: 'مج جاهز', unit: 'piece', kind: 'ready', productId: 'mug', designId: 'mesh-fady' })).item;
+  legacyReady(srv, { id: 'm-ready', name: 'مج جاهز', productId: 'mug', designId: 'mesh-fady' });
+  M.ready = (await asOwner('/api/admin/warehouse/items/m-ready')).item;
   const scan = await asOwner(`/api/admin/warehouse/scan?q=${encodeURIComponent('تيشيرت')}`);
   M.lines = scan.total;
   assert.ok(M.lines > 20, `the T-shirt has more than 20 lines (${M.lines})`);
