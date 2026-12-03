@@ -4,7 +4,7 @@
 
 - **Parallel helpers:** split big requests into parallel helper agents wherever the pieces don't overlap (separate files, separate products or areas, tests, QA sweeps). Keep changes to the shared big files (`src/app.js`, `public/js/editor.js`) in the main session so helpers never edit the same file at once. Review and test everything the helpers produce before deploying.
 - Small fixes and steps that depend on each other are done directly, without helpers.
-- **Context7 for library documentation (owner's setup, 3 Dec 2026; every chat on both accounts).** Before writing or fixing code that depends on how a library, framework or browser API works (Express, Playwright, sharp, pdfkit, qrcode-generator, BarcodeDetector…), check its current documentation with Context7 (`.mcp.json`, or the Context7 connector) rather than from memory. It is free and touches nothing of the site.
+- **Context7 for library documentation (owner's setup, 3 Dec 2026; every chat on both accounts).** Before writing or fixing code that depends on how a library, framework or browser API works (Express, Playwright, sharp, pdfkit, qrcode-generator, BarcodeDetector…), check its current documentation with Context7 (`.mcp.json`, or the Context7 connector), for the version in `package.json` (or the vendored file), rather than from memory. It is free and touches nothing of the site. Never put a Context7 key in the repository: cloud chats don't need one.
 
 ## Owner decisions to keep in mind
 
