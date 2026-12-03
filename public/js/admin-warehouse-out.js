@@ -1,0 +1,608 @@
+/*
+ * Admin → «المخزن» → «صرف» (picture wh-4, Management's yes of 3 Dec 2026, #202; docs/warehouse/how-it-works.md §5
+ * "Stock out", decisions W-37 to W-41 and W-52). Registers into js/admin-warehouse.js as the part 'out'.
+ *
+ *  - «على كارت الإنتاج»: the paid pieces waiting to be issued (GET /api/admin/warehouse/out, oldest order first), each a
+ *    card: the order, item, colour, size × qty, its code, and the warehouse line: on the shelf and reserved for it with
+ *    «جاهز للصرف», or «مستني الخامة» (on the «to buy» list: zero stock never stops printing, «اصرف برضه»), or «فيه قطعة
+ *    جاهزة على الرف» (GET …/ready: «استخدم الجاهزة», POST …/ready), or «الورشة توفّر الخامة» (nothing to issue: the
+ *    server's `house` list, W-67).
+ *  - «إذن صرف» OUT-…: the pieces chosen from the cards (one or several orders), «صرف» by the signed-in person, «استلم»
+ *    who took it (the server's `takers`, the production people, or the place), «سجّل الصرف» (one POST …/issue with
+ *    `itemIds`: one note for all of them, in the person's name; W-67); the cover note (the Operations people
+ *    Management ticked may issue when the storekeeper is away).
+ *  - «اتصرف بدون إذن»: pieces marked done with nothing issued, «أكّد» (POST …/issue/confirm: an OUT note after the fact).
+ *  - «صرف للتشغيل» BLK-…: one stock item (picked, or its label scanned) and how many, to the printing room or the
+ *    packing table (POST …/bulk). Less on the shelf: a warning, issued anyway (the balance goes below zero; the line
+ *    goes on the «to buy» list).
+ *  - The latest issue and bulk notes (the server sends them; not in the picture, shown plainly under it).
+ *
+ * Who sees what: the buttons that issue need «wh.issue», the bulk issue «wh.bulk»; quantities only with «wh.qty» (the
+ * server already leaves them out). For the production card (js/admin.js), `window.AdminWarehouseOut` also gives
+ * `data()`, `entryFor()`, `lineHtml()`, `actionsHtml()`, `click()`, `issue()`, `useReady()` and `openNote()`.
+ * Words: js/i18n-admin-warehouse-out.js; styles: css/admin-warehouse-out.css. Tests: test/wh-ui-out.test.js,
+ * test/e2e/wh-out.e2e.js.
+ */
+window.AdminWarehouseOut = (() => {
+  'use strict';
+
+  // ==================== Pure helpers (no page) ====================
+  const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+  /** A stock line as one string (a select's value): «<item>:<size × colour>», each part URI-encoded. */
+  const keyOf = (materialId, variantId) => `${encodeURIComponent(materialId || '')}:${encodeURIComponent(variantId || '')}`;
+  function fromKey(k) {
+    const s = String(k || '');
+    const i = s.indexOf(':');
+    if (i <= 0) return null;
+    try { return { materialId: decodeURIComponent(s.slice(0, i)), variantId: decodeURIComponent(s.slice(i + 1)) }; } catch (e) { return null; }
+  }
+  /** The next note's number after those listed («OUT-0188»; `add` more for the ones after it). */
+  function nextNo(notes, prefix, add = 0) {
+    let max = 0;
+    const re = new RegExp(`^${prefix}-(\\d+)$`);
+    for (const n of notes || []) {
+      const m = re.exec(String((n && n.no) || ''));
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    return `${prefix}-${String(max + 1 + add).padStart(4, '0')}`;
+  }
+  /** The Arabic way of counting (طلب واحد / طلبين / ٣ طلبات / ١١ طلب): which form of a word a number takes. */
+  const countForm = (n) => (n === 1 ? 'one' : n === 2 ? 'two' : n >= 3 && n <= 10 ? 'few' : 'many');
+  /**
+   * The cards: every paid item waiting to be issued (GET …/out `toIssue`), each with its ready-made piece when one is on
+   * the shelf (GET …/ready `items`), and the items with only a ready piece (their product takes nothing else).
+   */
+  function entriesOf(out, ready) {
+    const list = ((out && out.toIssue) || []).map((x) => ({ ...x, lines: x.lines || [] }));
+    const byId = new Map(list.map((x) => [x.itemId, x]));
+    for (const r of (ready && ready.items) || []) {
+      const e = byId.get(r.itemId);
+      if (e) e.ready = r;
+      else {
+        const n = { itemId: r.itemId, orderNo: r.orderNo, productName: r.productName, lines: [], ready: r };
+        list.push(n);
+        byId.set(r.itemId, n);
+      }
+    }
+    return list;
+  }
+  /** What a card says: 'ok' («جاهز للصرف»), 'waiting' («مستني الخامة»), 'readyPiece', 'house' (the workshop brings it). */
+  const stateOf = (e) => (!e ? null : e.house ? 'house' : e.ready ? 'readyPiece' : e.waiting && e.waiting.length ? 'waiting' : 'ok');
+  /** The line a card is about: its first blank (or ready piece), else its first line; for a ready piece, the piece's. */
+  function mainLine(e, kindOf = () => '') {
+    if (!e) return null;
+    const lines = e.lines && e.lines.length ? e.lines : e.ready ? (e.ready.lines || []).map((l) => ({ ...l, materialId: l.materialId || e.ready.materialId })) : [];
+    return lines.find((l) => ['blank', 'ready'].includes(kindOf(l.materialId))) || lines[0] || null;
+  }
+  /**
+   * The issue note's rows: each piece chosen, line by line (an item that takes two things has two rows, its order named
+   * once), oldest order first. Returns { rows: [{ itemId, orderNo, materialId, variantId, qty, first, waiting }], orders, pieces }.
+   */
+  function noteRows(chosen, entries, unitOf = () => 'piece') {
+    const want = new Set(chosen || []);
+    const rows = [];
+    const orders = new Set();
+    let pieces = 0;
+    // (In the cards' order, the oldest order first, whatever order they were chosen in.)
+    for (const e of entries || []) {
+      const id = e.itemId;
+      if (!want.has(id) || e.house || !(e.lines || []).length) continue;
+      orders.add(e.orderNo);
+      e.lines.forEach((l, i) => {
+        rows.push({ itemId: id, orderNo: e.orderNo, materialId: l.materialId, variantId: l.variantId || '', qty: l.qty, first: i === 0, waiting: stateOf(e) === 'waiting' });
+        if (l.qty != null && (unitOf(l.materialId) || 'piece') === 'piece') pieces = round3(pieces + Number(l.qty));
+      });
+    }
+    return { rows, orders: orders.size, pieces };
+  }
+  /** A bulk issue against the shelf: what is left after it, and whether the shelf has less than that (issued anyway). */
+  function bulkAfter(shelf, qty) {
+    const s = Number(shelf) || 0;
+    const q = Number(qty) || 0;
+    return { after: round3(s - q), short: q > 0 && q > s + 1e-9 };
+  }
+  /** The lines a bulk issue may take (W-40: any stock item; supplies and packaging first), grouped by kind. */
+  const BULK_KINDS = ['supply', 'packaging', 'blank', 'ready'];
+  function bulkChoices(items) {
+    const groups = BULK_KINDS.map((kind) => ({ kind, lines: [] }));
+    for (const m of items || []) {
+      if (m.archived) continue;
+      const g = groups.find((x) => x.kind === (m.kind || 'supply')) || groups[0];
+      for (const l of m.lines || []) if (!l.gone && l.mode !== 'house') g.lines.push({ materialId: m.id, variantId: l.id || '', key: keyOf(m.id, l.id || '') });
+    }
+    return groups.filter((g) => g.lines.length);
+  }
+  /** Is a colour light (a light thumbnail behind its icon)? */
+  function isLight(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return true;
+    const n = parseInt(m[1], 16);
+    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+  }
+  /** The icon on a card, from the product (apparel, a mug, a cap…). */
+  function iconOf(productId, kind) {
+    const p = String(productId || '').toLowerCase();
+    if (/shirt|tee|hoodie|polo|sweat|jacket/.test(p)) return '👕';
+    if (/mug|cup/.test(p)) return '☕';
+    if (/cap|hat/.test(p)) return '🧢';
+    if (/bag|tote/.test(p)) return '👜';
+    return { blank: '👕', supply: '🎞️', packaging: '📦', ready: '🎁' }[kind] || '📦';
+  }
+
+  /**
+   * The «الورشة توفّر الخامة» cards: the server's `house` list (paid items whose blank the workshop brings, W-67) not
+   * already on a card (an item that also takes something we stock keeps its own card).
+   */
+  function houseOf(out, entries) {
+    const known = new Set((entries || []).map((x) => x.itemId));
+    return ((out && Array.isArray(out.house) && out.house) || []).filter((x) => x && !known.has(x.itemId)).map((x) => ({ ...x, lines: x.lines || [], house: true }));
+  }
+  /** The issue note's pieces in turns of 50 (the most one note takes on the server). */
+  const MAX_NOTE = 50;
+  const chunks = (ids, n = MAX_NOTE) => {
+    const out = [];
+    for (let i = 0; i < (ids || []).length; i += n) out.push(ids.slice(i, i + n));
+    return out;
+  };
+  /** A note's orders (W-67: one issue note can carry several): ['POD-1', 'POD-2']. */
+  const ordersOf = (n) => (n && Array.isArray(n.items) && n.items.length ? n.items.map((x) => x.orderNo).filter(Boolean) : n && n.orderNo ? [n.orderNo] : []);
+
+  const helpers = { keyOf, fromKey, nextNo, countForm, entriesOf, stateOf, mainLine, houseOf, chunks, ordersOf, MAX_NOTE, noteRows, bulkAfter, bulkChoices, isLight, iconOf, BULK_KINDS };
+
+  // ==================== The page ====================
+  const K = () => (window.AdminWarehouse && window.AdminWarehouse.kit ? window.AdminWarehouse.kit() : null);
+  const PER = 12; // (cards shown before «اعرض … كمان»)
+  let ME = null; // the signed-in person's name (GET /api/admin/session), once
+  /** The part's own state (kept while the page is open): the pieces chosen, who took them, the bulk form. */
+  function st(k) {
+    const s = k.state('out');
+    if (!Array.isArray(s.chosen)) s.chosen = [];
+    if (!s.bulk) s.bulk = { key: '', qty: '', to: '', toSet: false };
+    return s;
+  }
+  const kindOf = (k) => (id) => ((k.itemOf(id) || {}).kind || '');
+  const sep = (k) => (k.ar() ? '، ' : ', ');
+  /** A number of something in the page's language: «طلبين», «٣ قطع», "1 order". */
+  const counted = (k, n, word) => k.t(`wh.out.${word}.${countForm(n)}`, { n: k.num(n) });
+
+  // ---------- A card's parts (also the production card's: lineHtml / actionsHtml) ----------
+  function about(e, k) {
+    const ml = mainLine(e, kindOf(k));
+    const m = ml ? k.itemOf(ml.materialId) : null;
+    const l = m ? k.lineOf(m, ml.variantId || '') : null;
+    const qty = ml && ml.qty != null ? ml.qty : null;
+    return { ml, m, l, qty };
+  }
+  /** The title: «POD-1321 · تيشيرت كلاسيك · أسود · L × ٢». */
+  function titleOf(e, k) {
+    const { l, qty } = about(e, k);
+    const color = l ? k.tr(l.color) : '';
+    const size = l ? k.tr(l.size) : '';
+    // (A size that starts with a number keeps a space, never «·», next to it.)
+    const cs = color && size ? `${color}${/^[0-9٠-٩]/.test(size) ? ' ' : ' · '}${size}` : color || size;
+    return `${k.dots([k.esc(e.orderNo || ''), k.esc(k.tr(e.productName)), k.esc(cs)])}${qty != null && k.seesQty() ? ` × ${k.num(qty)}` : ''}`;
+  }
+  function subOf(e, k) {
+    const { l } = about(e, k);
+    const bits = [];
+    if (l && l.code) bits.push(k.code(l.code));
+    bits.push(k.esc(k.t(e.status === 'printing' ? 'wh.out.st.printing' : e.status === 'queued' ? 'wh.out.st.queued' : 'wh.out.paid')));
+    return k.dots(bits);
+  }
+  /** The warehouse line under a piece: the shelf and its tag («جاهز للصرف» / «مستني الخامة» / …). */
+  function lineInner(e, k) {
+    const s = stateOf(e);
+    if (!s) return '';
+    const { l, qty } = about(e, k);
+    const qtyOk = k.seesQty() && l && l.shelf != null;
+    if (s === 'house') return `${k.tag(k.t('wh.out.house'), 'blue')} <span>${k.esc(k.t('wh.out.nothing'))}</span>`;
+    if (s === 'readyPiece') {
+      const r = e.ready;
+      const rm = k.itemOf(r.materialId);
+      const want = new Set((r.lines || []).map((x) => x.variantId || ''));
+      const have = rm ? round3((rm.lines || []).filter((x) => want.has(x.id || '')).reduce((n, x) => n + (Number(x.shelf) || 0), 0)) : null;
+      return `${k.tag(k.t('wh.out.readyOn'), 'green')}${k.seesQty() && have != null && rm && (rm.lines || []).some((x) => x.shelf != null) ? ` <span>${k.esc(k.t('wh.out.readySame', { pcs: counted(k, have, 'pcs') }))}</span>` : ''}`;
+    }
+    if (s === 'waiting') return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(qtyOk ? k.t('wh.out.waitShelf', { shelf: k.num(l.shelf) }) : k.t('wh.out.waitBuy'))}</span>`;
+    return `${qtyOk ? `<span>📦 ${k.esc(qty != null ? k.t('wh.out.shelfFor', { shelf: k.num(l.shelf), n: k.num(qty) }) : k.t('wh.out.shelfOnly', { shelf: k.num(l.shelf) }))}</span> ` : '📦 '}${k.tag(k.t('wh.out.ready'), 'green')}`;
+  }
+  /** The buttons of a card: «اصرف ٢» / «اصرف برضه» / «استخدم الجاهزة»; nothing for the workshop's blank. */
+  function buttons(e, k, { chosen = false } = {}) {
+    const s = stateOf(e);
+    if (!s || s === 'house' || !k.has('wh.issue')) return '';
+    const id = k.esc(e.itemId);
+    if (s === 'readyPiece') return k.btn(k.t('wh.out.useReady'), `data-wh-out-ready="${id}"`, 'btn-dark');
+    if (chosen) return k.btn(k.t('wh.out.inNote'), `data-wh-out-issue="${id}" aria-pressed="true"`, 'wh-o-on');
+    if (s === 'waiting') return k.btn(k.t('wh.out.anyway'), `data-wh-out-issue="${id}"`);
+    const { qty } = about(e, k);
+    return k.btn(qty != null && k.seesQty() ? k.t('wh.out.issueN', { n: k.num(qty) }) : k.t('wh.out.issue'), `data-wh-out-issue="${id}"`, 'btn-dark');
+  }
+  function thumbOf(e, k) {
+    const { m, l } = about(e, k);
+    const light = isLight(l && l.hex);
+    const pid = (m && m.productId) || '';
+    return `<span class="wthumb${light ? ' white' : ''}"${!light && l && l.hex ? ` style="background:${k.esc(l.hex)}"` : ''} aria-hidden="true">${iconOf(pid, m && m.kind)}</span>`;
+  }
+  function cardHtml(e, k, chosen) {
+    const acts = buttons(e, k, { chosen });
+    return `<div class="pcard${chosen ? ' chosen' : ''}" data-wh-out-card="${k.esc(e.itemId)}">${thumbOf(e, k)}<div><b>${titleOf(e, k)}</b><small class="muted" style="display:block">${subOf(e, k)}</small><div class="wline">${lineInner(e, k)}</div></div><div class="wacts">${acts}</div></div>`;
+  }
+
+  // ---------- Loading ----------
+  async function myName(k) {
+    if (ME) return ME;
+    try {
+      const s = await k.api('/api/admin/session');
+      ME = s && !s.emergency && (s.shown || s.name) ? s.shown || s.name : '';
+    } catch (e) { ME = ''; }
+    return ME;
+  }
+  async function load(k) {
+    const s = st(k);
+    const [out, ready] = await Promise.all([
+      k.api('/api/admin/warehouse/out'),
+      k.api('/api/admin/warehouse/ready').catch(() => ({ items: [] })),
+      myName(k),
+    ]);
+    const entries = entriesOf(out, ready);
+    const house = houseOf(out, entries);
+    // (A piece chosen from the production card, «openNote»; a piece issued elsewhere leaves the note.)
+    if (s.pick) { if (!s.chosen.includes(s.pick)) s.chosen.push(s.pick); delete s.pick; }
+    const live = new Set(entries.filter((x) => x.lines.length).map((x) => x.itemId));
+    s.chosen = s.chosen.filter((id) => live.has(id));
+    return { out, ready, entries, house };
+  }
+
+  // ---------- Drawing ----------
+  function html(k, d) {
+    if (!d) return '';
+    const s = st(k);
+    const all = [...d.entries, ...d.house];
+    const shown = s.more ? all : all.slice(0, PER);
+    const cards = `<div class="wcard wh-o-cards">
+      <div class="whead"><h2>${k.esc(k.t('wh.out.cards'))}<small>${k.esc(k.t('wh.out.cardsSub'))}</small></h2></div>
+      ${all.length ? shown.map((e) => cardHtml(e, k, s.chosen.includes(e.itemId))).join('') : k.rule('✓', k.esc(k.t('wh.out.none')), 'ok')}
+      ${all.length > shown.length ? `<div class="wacts" style="margin-bottom:10px"><button type="button" class="btn btn-sm" data-wh-out-more>${k.esc(k.t('wh.out.more', { n: k.num(all.length - shown.length) }))}</button></div>` : ''}
+      <p class="muted small" style="margin:6px 0 0">${k.esc(k.t('wh.out.explain'))}</p>
+    </div>`;
+    const note = k.has('wh.issue') ? noteHtml(k, d) : `<div class="wcard">${k.rule('ⓘ', k.esc(k.t('wh.out.noIssue')))}</div>`;
+    return `<div class="g2">${cards}<div class="stack">${note}${usedHtml(k, d)}</div></div>
+      ${k.has('wh.bulk') ? bulkHtml(k, d) : ''}
+      ${latestHtml(k, d)}`;
+  }
+  /** «إذن صرف OUT-…»: the pieces chosen, who issues, who takes them, «سجّل الصرف», the cover note. */
+  function noteHtml(k, d) {
+    const s = st(k);
+    const notes = (d.out && d.out.notes) || [];
+    const { rows, orders, pieces } = noteRows(s.chosen, d.entries, (id) => (k.itemOf(id) || {}).unit);
+    const n = s.chosen.length;
+    // (One OUT note for all the pieces chosen, W-67; past 50, one more note for each 50.)
+    const many = Math.ceil(n / MAX_NOTE);
+    const first = nextNo(notes, 'OUT');
+    const no = many > 1 ? `${first}–${nextNo(notes, 'OUT', many - 1).slice(4)}` : first;
+    const qty = k.seesQty();
+    const cols = [[k.t('wh.col.order')], [k.t('wh.col.item')], ...(qty ? [[k.t('wh.col.qty'), 'n']] : [])];
+    const body = rows.map((r) => {
+      const l = k.lineOf(k.itemOf(r.materialId), r.variantId);
+      return {
+        cls: r.waiting ? 'flag' : '',
+        cells: [
+          r.first ? `<span class="wh-o-ord"><bdi class="l">${k.esc(r.orderNo)}</bdi><button type="button" class="wh-o-x" data-wh-out-drop="${k.esc(r.itemId)}" aria-label="${k.esc(k.t('wh.out.remove'))}" title="${k.esc(k.t('wh.out.remove'))}">✕</button></span>` : '',
+          `${k.esc(k.lineName(r.materialId, r.variantId) || '—')}${l && l.code ? `<small>${k.code(l.code)}</small>` : ''}`,
+          ...(qty ? [r.qty != null ? k.num(r.qty) : ''] : []),
+        ],
+      };
+    });
+    const takers = takerChoices(k, d);
+    // (No one picked for you: «اختار…» until someone is, so the note never names the wrong person: QA of 3 Dec 2026.)
+    const taker = s.taker && takers.some((x) => x.value === s.taker) ? s.taker : '';
+    const ready = d.entries.filter((e) => stateOf(e) === 'ok' && !s.chosen.includes(e.itemId));
+    return `<div class="wcard wh-o-note">
+      <div class="whead"><h2>${k.esc(k.t('wh.out.note'))} ${k.noteNo(no)}</h2>${n ? k.tag(counted(k, orders, 'orders')) : ''}</div>
+      ${rows.length ? k.table(cols, body, [k.esc(k.t('wh.out.total')), '', ...(qty ? [k.num(pieces)] : [])])
+        : `<p class="muted small" style="margin:0 0 10px">${k.esc(k.t('wh.out.pickHint'))}</p>${ready.length ? `<div class="wacts" style="margin-bottom:10px"><button type="button" class="btn btn-sm" data-wh-out-all>${k.esc(k.t('wh.out.pickAll', { n: k.num(ready.length) }))}</button></div>` : ''}`}
+      <div class="fg two" style="margin-top:12px">
+        <div><span class="f">${k.esc(k.t('wh.out.by'))}</span><span class="win dim">${k.esc(ME || k.who('owner'))}</span></div>
+        <div><label class="f" for="wh-o-taker">${k.esc(k.t('wh.out.taker'))}</label><select id="wh-o-taker" class="wh-o-sel" data-wh-out-taker><option value=""${taker ? '' : ' selected'}>${k.esc(k.t('wh.out.takerPick'))}</option>${takers.map((x) => `<option value="${k.esc(x.value)}"${x.value === taker ? ' selected' : ''}>${k.esc(x.label)}</option>`).join('')}</select></div>
+      </div>
+      <button type="button" class="btn btn-primary btn-block" data-wh-out-save${n ? '' : ' disabled'}>${k.esc(k.t('wh.out.save'))}</button>
+      ${s.saved && s.saved.length ? `<div class="rule ok wh-o-saved" style="margin:10px 0 0"><span aria-hidden="true">✓</span><span>${k.esc(k.t('wh.out.saved', { nos: s.saved.join(sep(k)) }))}</span></div>` : ''}
+      <p class="muted small" style="margin:8px 0 0">${k.esc(k.t('wh.out.cover'))}</p>
+    </div>`;
+  }
+  /**
+   * Who takes the pieces «استلم»: the production people (the server's `takers`, W-67), each to the printing room
+   * («أحمد فوزي · الطباعة», as the picture), then the places alone. `send`: what goes with the note.
+   */
+  function takerChoices(k, d) {
+    const people = (d.out && Array.isArray(d.out.takers) ? d.out.takers : []).filter((p) => p && p.id).map((p) => ({ value: `p:${p.id}`, label: k.t('wh.out.takerAt', { name: k.tr(p.name) || p.id, to: k.t('wh.out.to.printing') }), send: { takenBy: p.id, to: 'printing' } }));
+    const places = ((d.out && d.out.bulkTo) || ['printing', 'packing']).map((to) => ({ value: `to:${to}`, label: k.t(`wh.out.to.${to}`), send: { to } }));
+    return [...people, ...places];
+  }
+  /** «اتصرف بدون إذن»: marked done with nothing issued; «أكّد». */
+  function usedHtml(k, d) {
+    const list = (d.out && d.out.usedWithoutNote) || [];
+    const may = k.has('wh.issue');
+    const rows = list.map((x) => {
+      const l0 = (x.lines || [])[0];
+      const qty = l0 && l0.qty != null && k.seesQty() ? ` × ${k.num(l0.qty)}` : '';
+      const more = (x.lines || []).length > 1 ? `${sep(k)}${k.t('wh.andMore', { n: k.num(x.lines.length - 1) })}` : '';
+      const title = `${k.dots([k.esc(x.orderNo || ''), k.esc(l0 ? k.lineName(l0.materialId, l0.variantId) : '')])}${qty}${k.esc(more)}`;
+      const w = k.when(x.at);
+      // (“Done today 9:50”: the day's word in small letters mid-sentence.)
+      const sub = [k.t('wh.out.doneAt', { when: k.ar() ? w : w.replace(/^(Today|Yesterday)\b/, (y) => y.toLowerCase()) }), x.by ? k.t('wh.out.markedBy', { name: k.who(x.by) }) : ''].filter(Boolean).join(sep(k));
+      return k.row(k.ico('⚠️', 'red'), `${title}${x.gift ? ` ${k.tag(k.t('wh.out.gift'), 'violet')}` : ''}`, k.esc(sub), may ? `<div class="wacts">${k.btn(k.t('wh.out.confirm'), `data-wh-out-confirm="${k.esc(x.itemId)}"`)}</div>` : '');
+    }).join('');
+    return `<div class="wcard wh-o-used"><h2>${k.esc(k.t('wh.out.used'))}<small>${k.esc(k.t('wh.out.usedSub'))}</small></h2>
+      ${rows ? `<div class="wrows">${rows}</div>` : k.empty(k.t('wh.out.usedNone'))}</div>`;
+  }
+  /** «صرف للتشغيل BLK-…»: the item (picked or scanned), how many, to where; the warning when the shelf has less. */
+  function bulkHtml(k, d) {
+    const s = st(k);
+    const b = s.bulk;
+    const pick = fromKey(b.key);
+    const m = pick ? k.itemOf(pick.materialId) : null;
+    const groups = bulkChoices(k.items());
+    const opts = groups.map((g) => `<optgroup label="${k.esc(k.t(`wh.kind.${g.kind}`))}">${g.lines.map((x) => `<option value="${k.esc(x.key)}"${x.key === b.key ? ' selected' : ''}>${k.esc(k.lineName(x.materialId, x.variantId))}</option>`).join('')}</optgroup>`).join('');
+    const tos = (d.out && d.out.bulkTo) || ['printing', 'packing'];
+    const to = tos.includes(b.to) ? b.to : tos[0];
+    return `<div class="wcard wh-o-bulk">
+      <div class="whead"><h2>${k.esc(k.t('wh.out.bulk'))} ${k.noteNo(nextNo((d.out && d.out.notes) || [], 'BLK'))}<small>${k.esc(k.t('wh.out.bulkSub'))}</small></h2></div>
+      <div class="fg">
+        <div><label class="f" for="wh-o-item">${k.esc(k.t('wh.out.item'))}</label><div class="wh-o-pick"><select id="wh-o-item" class="wh-o-sel" data-wh-out-bulk="key"><option value="">${k.esc(k.t('wh.out.pick'))}</option>${opts}</select><button type="button" class="btn wh-o-cam" data-wh-out-scan aria-label="${k.esc(k.t('wh.out.scan'))}" title="${k.esc(k.t('wh.out.scan'))}">📷</button></div></div>
+        <div><label class="f" for="wh-o-qty">${k.esc(k.t('wh.out.qty'))}</label><div class="wh-o-qty"><input id="wh-o-qty" class="wh-o-in" type="text" inputmode="decimal" autocomplete="off" dir="auto" data-wh-out-bulk="qty" value="${k.esc(b.qty)}" placeholder="${k.esc(k.num(0))}"><span class="u">${k.esc(k.unit(m && m.unit))}</span></div></div>
+        <div><label class="f" for="wh-o-to">${k.esc(k.t('wh.out.to'))}</label><select id="wh-o-to" class="wh-o-sel" data-wh-out-bulk="to">${tos.map((x) => `<option value="${k.esc(x)}"${x === to ? ' selected' : ''}>${k.esc(k.t(`wh.out.to.${x}`))}</option>`).join('')}</select></div>
+      </div>
+      <div data-wh-out-bulkmsg>${bulkMsg(k)}</div>
+      <p class="wh-o-err" role="alert" data-wh-out-err${s.bulkErr ? '' : ' hidden'}>${k.esc(s.bulkErr || '')}</p>
+      <div class="wacts wh-o-foot"><span class="muted small">${k.esc(k.t('wh.out.bulkFoot'))}</span><button type="button" class="btn btn-primary" data-wh-out-bulk-go>${k.esc(k.t('wh.out.bulkGo'))}</button></div>
+    </div>`;
+  }
+  /** The line under the bulk form: the shelf and what is left after it, or the warning (issued anyway). */
+  function bulkMsg(k) {
+    const b = st(k).bulk;
+    const pick = fromKey(b.key);
+    const l = pick ? k.lineOf(k.itemOf(pick.materialId), pick.variantId) : null;
+    if (!l || !k.seesQty() || l.shelf == null) return '';
+    const q = k.qtyOf(b.qty);
+    const x = bulkAfter(l.shelf, q || 0);
+    if (x.short) return k.rule('⚠', k.esc(k.t('wh.out.bulkShort', { shelf: k.num(l.shelf), after: k.num(x.after) })), 'warn');
+    return k.rule('📦', k.esc(q ? k.t('wh.out.bulkAfter', { shelf: k.num(l.shelf), after: k.num(x.after) }) : k.t('wh.out.shelfOnly', { shelf: k.num(l.shelf) })));
+  }
+  /** The latest issue and bulk notes (the server's last 200; the newest few here). */
+  function latestHtml(k, d) {
+    const notes = ((d.out && d.out.notes) || []).slice(0, 8);
+    if (!notes.length) return '';
+    const qty = k.seesQty();
+    const rows = notes.map((n) => {
+      const tg = n.ready ? k.tag(k.t('wh.out.readyNote'), 'green') : n.afterUse ? k.tag(k.t('wh.out.afterUse'), 'red') : k.noteTag(n.type);
+      const nos = ordersOf(n);
+      const ords = nos.length ? `${nos.slice(0, 2).join(sep(k))}${nos.length > 2 ? ` ${k.t('wh.andMore', { n: k.num(nos.length - 2) })}` : ''}` : '';
+      const what = n.type === 'bulk' ? `${k.linesSaid(n.lines, 2)} ← ${k.t(`wh.to.${n.to || 'printing'}`)}` : k.dots([ords, k.linesSaid(n.lines, 2)]);
+      const sum = (n.lines || []).reduce((x, l) => x + (Number(l.qty) || 0), 0);
+      // (Who took the pieces, under who issued them.)
+      const took = n.takenBy ? `<small>${k.esc(k.t('wh.out.tookIt', { name: k.who(n.takenBy) }))}</small>` : '';
+      return { cells: [`${k.noteNo(n.no)} ${tg}`, k.esc(what), `${k.esc(k.who(n.by))}${took}`, k.esc(k.when(n.at)), ...(qty ? [`<span class="n">−${k.num(sum)}</span>`] : [])] };
+    });
+    return `<div class="wcard wh-o-latest"><div class="whead"><h2>${k.esc(k.t('wh.out.latest'))}</h2><span class="muted small">${k.esc(k.t('wh.out.latestSub'))}</span></div>
+      ${k.table([[k.t('wh.col.note')], [k.t('wh.col.what')], [k.t('wh.col.by')], [k.t('wh.col.when')], ...(qty ? [[k.t('wh.col.qty'), 'n']] : [])], rows)}</div>`;
+  }
+
+  // ---------- Doing ----------
+  /** After a change: the home's numbers (the badges, the shelves) and this part again. */
+  async function again(k) {
+    try { await k.reloadHome(); } catch (e) { /* the part's own load says it */ }
+    await k.refresh();
+  }
+  let SAVING = false; // (one save at a time: a second click waits for nothing)
+  async function saveNote(k, d) {
+    if (SAVING) return;
+    SAVING = true;
+    try { await saveNoteNow(k, d); } finally { SAVING = false; }
+  }
+  async function saveNoteNow(k, d) {
+    const s = st(k);
+    const btn = document.querySelector('#wh-root [data-wh-out-save]');
+    if (btn) btn.disabled = true;
+    const takers = takerChoices(k, d);
+    const taker = s.taker && takers.some((x) => x.value === s.taker) ? s.taker : '';
+    if (!taker) {
+      if (btn) btn.disabled = false;
+      k.toast(k.t('wh.out.takerNeed'), 'error');
+      const sel = document.querySelector('#wh-root [data-wh-out-taker]');
+      if (sel) sel.focus();
+      return;
+    }
+    const extra = (takers.find((x) => x.value === taker) || {}).send || {};
+    const nos = [];
+    let failed = false;
+    // (One note for all of them, in the note's order (the oldest order first); the server checks every piece before
+    // anything changes, and says which order stopped it.)
+    const ids = [...new Set(noteRows(s.chosen, d.entries).rows.map((r) => r.itemId))];
+    for (const part of chunks(ids)) {
+      const r = await k.send('/api/admin/warehouse/issue', { itemIds: part, ...extra });
+      if (!r || !r.note) { failed = true; break; }
+      nos.push(r.note.no);
+      s.chosen = s.chosen.filter((x) => !part.includes(x));
+    }
+    s.saved = nos;
+    if (nos.length && !failed) k.toast(k.t('wh.out.saved', { nos: nos.join(sep(k)) }));
+    await again(k);
+  }
+  /** «استخدم الجاهزة»: asked once, then the ready piece is issued for the order (an OUT note marked ready). */
+  async function useReady(itemId, k = K(), entry = null) {
+    if (!k) return null;
+    const ok = await k.ask({ title: k.t('wh.out.readyAsk', { order: (entry && entry.orderNo) || '' }), note: k.t('wh.out.readyAskNote'), fields: [], ok: k.t('wh.out.useReady') });
+    if (!ok) return null;
+    const r = await k.send('/api/admin/warehouse/ready', { itemId });
+    if (!r || !r.note) return null;
+    k.toast(k.t('wh.out.readyDone', { no: r.note.no, order: r.note.orderNo || '' }));
+    try { await k.reloadHome(); } catch (e) { /* named next time */ }
+    return r.note;
+  }
+  /** One piece issued now (the production card's «اصرف»): its OUT note, or null after saying why. */
+  async function issue(itemId, k = K()) {
+    if (!k) return null;
+    const r = await k.send('/api/admin/warehouse/issue', { itemId });
+    if (!r || !r.note) return null;
+    k.toast(k.t('wh.out.saved', { nos: r.note.no }));
+    try { await k.reloadHome(); } catch (e) { /* named next time */ }
+    return r.note;
+  }
+  async function bulkGo(k) {
+    const s = st(k);
+    const b = s.bulk;
+    const pick = fromKey(b.key);
+    const q = k.qtyOf(b.qty, { min: 0.001 });
+    const err = !pick ? k.t('wh.out.bulkNoItem') : q === undefined ? k.t('wh.out.bulkNoQty') : '';
+    if (err) {
+      s.bulkErr = err;
+      const el = document.querySelector('#wh-root [data-wh-out-err]');
+      if (el) { el.textContent = err; el.hidden = false; }
+      return;
+    }
+    s.bulkErr = '';
+    const tos = ['printing', 'packing'];
+    const to = tos.includes(b.to) ? b.to : 'printing';
+    const r = await k.send('/api/admin/warehouse/bulk', { to, lines: [{ materialId: pick.materialId, variantId: pick.variantId, qty: q }] });
+    if (!r || !r.note) return;
+    k.toast(k.t('wh.out.bulkDone', { no: r.note.no, what: k.linesSaid(r.note.lines, 2) || k.lineName(pick.materialId, pick.variantId), to: k.t(`wh.to.${to}`) }));
+    s.bulk = { key: '', qty: '', to: '', toSet: false };
+    await again(k);
+  }
+  /** The bulk form's item picked (from the list or a label): where it goes follows its kind until someone chooses. */
+  function pickBulk(k, key) {
+    const b = st(k).bulk;
+    b.key = key || '';
+    const p = fromKey(b.key);
+    if (p && !b.toSet) b.to = ((k.itemOf(p.materialId) || {}).kind === 'packaging') ? 'packing' : 'printing';
+    st(k).bulkErr = '';
+  }
+
+  async function click(e, k, d) {
+    const s = st(k);
+    const by = (sel) => e.target.closest(sel);
+    let x = by('[data-wh-out-issue]');
+    if (x) {
+      const id = x.dataset.whOutIssue;
+      s.chosen = s.chosen.includes(id) ? s.chosen.filter((y) => y !== id) : [...s.chosen, id];
+      s.saved = [];
+      k.render();
+      return true;
+    }
+    x = by('[data-wh-out-drop]');
+    if (x) { s.chosen = s.chosen.filter((y) => y !== x.dataset.whOutDrop); k.render(); return true; }
+    if (by('[data-wh-out-all]')) {
+      for (const en of (d && d.entries) || []) if (stateOf(en) === 'ok' && !s.chosen.includes(en.itemId)) s.chosen.push(en.itemId);
+      s.saved = [];
+      k.render();
+      return true;
+    }
+    if (by('[data-wh-out-more]')) { s.more = true; k.render(); return true; }
+    if (by('[data-wh-out-save]')) { if (s.chosen.length) await saveNote(k, d); return true; }
+    x = by('[data-wh-out-ready]');
+    if (x) {
+      const en = ((d && d.entries) || []).find((y) => y.itemId === x.dataset.whOutReady);
+      if (await useReady(x.dataset.whOutReady, k, en)) await k.refresh();
+      return true;
+    }
+    x = by('[data-wh-out-confirm]');
+    if (x) {
+      const r = await k.send('/api/admin/warehouse/issue/confirm', { itemId: x.dataset.whOutConfirm });
+      if (r && r.note) { k.toast(k.t('wh.out.confirmed', { no: r.note.no })); await again(k); }
+      return true;
+    }
+    if (by('[data-wh-out-scan]')) {
+      const got = await k.scan({ title: k.t('wh.out.scanTitle') });
+      if (got) { pickBulk(k, keyOf(got.materialId, got.variantId || '')); k.render(); }
+      return true;
+    }
+    if (by('[data-wh-out-bulk-go]')) { await bulkGo(k); return true; }
+    return false;
+  }
+  function change(e, k) {
+    const s = st(k);
+    const t = e.target;
+    if (t.matches('[data-wh-out-taker]')) { s.taker = t.value; return; }
+    const f = t.dataset && t.dataset.whOutBulk;
+    if (f === 'key') { pickBulk(k, t.value); k.render(); }
+    else if (f === 'to') { s.bulk.to = t.value; s.bulk.toSet = true; }
+  }
+  function input(e, k) {
+    if (!(e.target.dataset && e.target.dataset.whOutBulk === 'qty')) return;
+    const s = st(k);
+    s.bulk.qty = e.target.value;
+    s.bulkErr = '';
+    const box = document.querySelector('#wh-root [data-wh-out-bulkmsg]');
+    if (box) box.innerHTML = bulkMsg(k);
+    const err = document.querySelector('#wh-root [data-wh-out-err]');
+    if (err) err.hidden = true;
+  }
+  function keydown(e, k) {
+    if (e.key === 'Enter' && e.target.dataset && e.target.dataset.whOutBulk === 'qty') { e.preventDefault(); bulkGo(k); }
+  }
+  /** Busy (no auto refresh) while pieces are chosen for a note or the bulk form is being filled. */
+  function busy(k) {
+    const s = st(k);
+    return s.chosen.length > 0 || Boolean(s.bulk.key) || Boolean(String(s.bulk.qty || '').trim());
+  }
+
+  // ==================== For the production card (js/admin.js) ====================
+  /**
+   * What the production card needs, loaded once per drawing: { out, ready, entries, byItem } (GET …/out and …/ready;
+   * the warehouse's home too when it was never opened, to name the lines).
+   */
+  async function data(k = K()) {
+    if (!k) return null;
+    if (!k.home()) await k.reloadHome();
+    const [out, ready] = await Promise.all([k.api('/api/admin/warehouse/out'), k.api('/api/admin/warehouse/ready').catch(() => ({ items: [] }))]);
+    const entries = entriesOf(out, ready);
+    const house = houseOf(out, entries);
+    return { out, ready, entries, house, byItem: new Map([...entries, ...house].map((x) => [x.itemId, x])) };
+  }
+  /** A production list's item (GET /api/admin/queue, or just its id) → its entry: on the warehouse's list, the workshop's blank, or null. */
+  function entryFor(item, d) {
+    const id = item && typeof item === 'object' ? item.id : item;
+    return (id && d && d.byItem && d.byItem.get(id)) || null;
+  }
+  /** The warehouse line under a piece (wrapped in .whm, so its styles apply on any screen); '' for none. */
+  function lineHtml(entry, k = K()) {
+    if (!entry || !k) return '';
+    return `<div class="whm wh-oline"><div class="wline">${lineInner(entry, k)}</div></div>`;
+  }
+  /** The card's buttons (data-wh-out-issue / data-wh-out-ready; `click(e)` does them); '' for none or no «wh.issue». */
+  function actionsHtml(entry, k = K()) {
+    if (!entry || !k) return '';
+    const b = buttons(entry, k);
+    return b ? `<div class="whm wh-oacts"><div class="wacts">${b}</div></div>` : '';
+  }
+  /**
+   * The production screen's click handler calls this first: a card button outside «المخزن» issues the piece at once
+   * («اصرف» / «اصرف برضه») or uses its ready piece. Returns the note (truthy) when it did, false when the click wasn't one.
+   */
+  async function outsideClick(e, d = null, k = K()) {
+    if (!k || !e || !e.target || !e.target.closest || e.target.closest('#wh-root')) return false;
+    const a = e.target.closest('[data-wh-out-issue]');
+    if (a) return (await issue(a.dataset.whOutIssue, k)) || true;
+    const b = e.target.closest('[data-wh-out-ready]');
+    if (b) return (await useReady(b.dataset.whOutReady, k, d && d.byItem ? d.byItem.get(b.dataset.whOutReady) : null)) || true;
+    return false;
+  }
+  /** Opens «المخزن» → «صرف» with this piece in the issue note. */
+  function openNote(itemId) {
+    const k = K();
+    if (!k) return;
+    k.go('warehouse');
+    window.AdminWarehouse.open('out', { pick: itemId });
+  }
+
+  if (typeof document !== 'undefined' && window.AdminWarehouse && window.AdminWarehouse.register) {
+    window.AdminWarehouse.register('out', {
+      load, html, click, change, input, keydown, busy,
+      reset() { ME = null; },
+    });
+  }
+  return { helpers, data, entryFor, lineHtml, actionsHtml, click: outsideClick, issue, useReady, openNote };
+})();
+if (typeof module !== 'undefined') module.exports = window.AdminWarehouseOut;

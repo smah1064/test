@@ -33,7 +33,9 @@ test('§9 every key: each collection the code writes is wiped (A or B) or kept o
   const missing = [...keys].filter((k) => !wiped.has(k) && !kept.has(k));
   assert.deepStrictEqual(missing, [], 'place each new collection in WIPE_A, WIPE_B or KEEP (src/acct-reset.js)');
   // The plan's lists, exactly.
-  assert.deepStrictEqual([...reset.WIPE_B].sort(), ['billReads', 'bills', 'cashMoves', 'expenses', 'jobCharges', 'stockCounts', 'stockLots', 'stockMoves', 'supPayments', 'supReturns']);
+  // (wh: and the warehouse's notes, which go with the stock records they made: docs/warehouse/README.md §3.8; and the
+  // decisions on a bill's shortage, which go with the bills: docs/warehouse/decisions.md W-76.)
+  assert.deepStrictEqual([...reset.WIPE_B].sort(), ['billReads', 'bills', 'cashMoves', 'expenses', 'jobCharges', 'stockCounts', 'stockLots', 'stockMoves', 'stockNotes', 'supPayments', 'supReturns', 'whBillWaits']);
   for (const k of ['orders', 'customers', 'wallets', 'designs', 'coupons', 'staff', 'materials', 'recipes', 'parties', 'printHouses', 'cashPlaces', 'employees', 'expenseCategories', 'boxes']) assert.ok(kept.has(k), `${k} is kept`);
   assert.ok(reset.wordOk(' ابدأ  من جديد ') && reset.wordOk('Start again') && !reset.wordOk('ابدأ') && !reset.wordOk(''));
 });

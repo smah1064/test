@@ -48,6 +48,22 @@ window.AdminApprovals = (() => {
   // in its own words' direction, which dir="auto" would take from the typed value.)
   const dirOf = (text) => POD.textDir(text);
   const iso = (s) => `\u2068${s}\u2069`;
+  // wh: the warehouse's own cards for Management (count differences, workshop gaps, waste waiting: #202), drawn by
+  // js/admin-warehouse-decide.js into a box of this tab; decided on the card itself, not as a request.
+  const whOn = () => owner() && Boolean(window.AdminWarehouseDecide);
+  function whDraw() {
+    const b = $('apv-wh');
+    if (b && whOn()) window.AdminWarehouseDecide.draw(b, { api: cfg.api, onChange: whAfter }, { where: 'approvals' }).then(whAfter, () => {});
+    whAfter();
+  }
+  // wh: the warehouse's cards count on the tab's badge, and «مفيش حاجة مستنية موافقتك» hides while they show.
+  const whWaiting = () => (whOn() ? window.AdminWarehouseDecide.waiting() || 0 : 0);
+  function whAfter() {
+    const b = $('apv-wh');
+    const empty = box() && box().querySelector('[data-ap-empty]');
+    if (empty) empty.hidden = Boolean(b && !b.hidden && b.innerHTML.trim());
+    if (S.list && cfg.counted && whOn() && window.AdminWarehouseDecide.waiting() != null) cfg.counted(waitingCount());
+  }
   /** «٢٩ نوفمبر، ٨:٠٣ ص» / "29 November · 8:04", Cairo time; the year only when it is not this one. */
   function when(at) {
     const d = new Date(at);
@@ -83,7 +99,7 @@ window.AdminApprovals = (() => {
     if (owner() || view() === 'all') return list;
     return list.filter((a) => S.decided.has(a.id) || (view() === 'pending' ? open(a) : !open(a)));
   }
-  const waitingCount = () => all().filter(open).length;
+  const waitingCount = () => all().filter(open).length + whWaiting(); // wh: + the warehouse's cards
 
   // ---------- Words ----------
   /**
@@ -213,9 +229,11 @@ window.AdminApprovals = (() => {
       <p class="apv-lead">${esc(t(owner() ? 'apv.lead' : 'apv.leadMine'))}</p>
       <div class="na-toolbar apv-toolbar"><div class="na-chips" role="group" aria-label="${esc(t('apv.chips'))}">${chipsHtml()}</div></div>
       ${S.error ? `<p class="na-note bad apv-load-error" role="alert">${esc(S.error)}</p>` : ''}
+      ${whOn() ? '<div id="apv-wh" hidden></div>' : ''}
       ${!S.list && !S.error ? `<p class="na-note apv-loading">${esc(t('pm.loading'))}</p>`
         : list.length ? `<div class="apv-list">${list.map(cardHtml).join('')}</div>` : S.list ? emptyHtml() : ''}`;
     S.sig = JSON.stringify(S.list);
+    whDraw();
     const again = keep && $(keep.id);
     if (again) {
       again.focus({ preventScroll: true });
@@ -372,7 +390,7 @@ window.AdminApprovals = (() => {
         S.msg = {};
       }
       await load();
-      if (auto && JSON.stringify(S.list) === S.sig) return;
+      if (auto && JSON.stringify(S.list) === S.sig) { whDraw(); return; }
       render();
     },
     onLang() {
@@ -388,6 +406,7 @@ window.AdminApprovals = (() => {
       S.busy.clear();
       S.asking = false;
       S.sig = '';
+      if (window.AdminWarehouseDecide) window.AdminWarehouseDecide.reset();
       if (box()) box().innerHTML = '';
     },
   };

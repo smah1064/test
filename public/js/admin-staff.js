@@ -11,6 +11,11 @@
  * Management sends by WhatsApp or copies. Nobody takes away their own Management role or turns themselves off.
  * Server: GET/POST /api/admin/staff, PATCH/DELETE /api/admin/staff/:id, POST /api/admin/staff/:id/setup-link.
  * admin.js calls AdminStaff.init({ api, access }) once, show({ auto }) when the tab opens or refreshes, onLang().
+ * wh: under the role cards, the «المخزن» role's ticks (picture wh-8, Management's decisions 14 and 15 of 2 Dec 2026,
+ * #202): each tick Management gives or takes from the storekeeper, saved at once for everyone with the role (GET/PUT
+ * /api/admin/warehouse/ticks); the Operations people who may issue when the storekeeper is away (PUT
+ * /api/admin/warehouse/cover/:id; a protected Management account shows no switch); who has the role. Words:
+ * js/i18n-admin-warehouse-items.js; styles: css/admin-warehouse.css and css/admin-warehouse-items.css (.whm).
  */
 window.AdminStaff = (() => {
   'use strict';
@@ -38,6 +43,14 @@ window.AdminStaff = (() => {
     busy: new Set(),
     msg: {}, // person id -> what went wrong (shown under their row)
     sig: '',
+    // wh: the storekeeper's ticks (GET /api/admin/warehouse/ticks), the ticks as changed and not saved yet (null: as
+    // saved), a request on its way, and what went wrong (the ticks' card, the cover's card).
+    wh: null,
+    whErr: '',
+    whDraft: null,
+    whBusy: false,
+    whMsg: '',
+    whCoverMsg: '',
   };
 
   const me = () => (cfg && cfg.access()) || {};
@@ -105,8 +118,136 @@ window.AdminStaff = (() => {
       <section class="st-roles" aria-labelledby="st-roles-h">
         <h2 class="na-h2" id="st-roles-h">${esc(t('staff.rolesTitle'))}</h2>
         <div class="st-rolegrid">${roleOrder().map(cardHtml).join('')}</div>
+        ${whTicksHtml()}
         <p class="st-hint st-roles-foot">${esc(t('staff.logged'))}</p>
       </section>`;
+
+  // ---------- wh: the «المخزن» role's ticks, the cover, who has the role (picture wh-8) ----------
+  /** The ticks' route is Management's alone (src/roles.js 'owner-only'). */
+  const whMine = () => Boolean(me().owner);
+  /** A tick's name as the picture says it, else the server's. */
+  function whTickName(x) {
+    const k = `wh.tick.${String(x.id).replace(/^wh\./, '')}`;
+    const w = t(k);
+    return w && w !== k ? w : (x.name && (x.name[POD.lang] || x.name.en)) || x.id;
+  }
+  const whSaved = () => (S.wh ? S.wh.ticks.filter((x) => x.on).map((x) => x.id) : []);
+  const whOn = () => S.whDraft || whSaved();
+  const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  /** «١ ديسمبر»: the day someone joined, Cairo's, in the page's digits. */
+  const whDay = (at) => {
+    const d = new Date(at);
+    if (!at || Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long' });
+  };
+  function whSwitch(attrs, on, label, disabled) {
+    return `<button type="button" class="wh-sw" role="switch" aria-checked="${on ? 'true' : 'false'}" aria-label="${esc(label)}" ${attrs}${disabled ? ' disabled aria-busy="true"' : ''}><span class="sw2${on ? ' on' : ''}" aria-hidden="true"></span></button>`;
+  }
+  function whTicksHtml() {
+    if (!whMine()) return '';
+    if (!S.wh) return `<div class="whm st-wh" id="st-wh">${S.whErr ? `<p class="na-note bad" role="alert">${esc(S.whErr)}</p>` : `<p class="st-hint">${esc(t('wh.ticks.loading'))}</p>`}</div>`;
+    const on = whOn();
+    const saved = whSaved();
+    const ticks = S.wh.ticks.map((x) => {
+      const name = whTickName(x);
+      const isOn = on.includes(x.id);
+      const changed = isOn !== saved.includes(x.id);
+      return `<div class="tick${changed ? ' changed' : ''}" data-st-wh-row="${esc(x.id)}"><div><b>${esc(name)}</b><small>${esc(t('wh.ticks.start', { mark: x.start ? '✔' : '✘' }))}${changed ? ` · <span class="tg amber">${esc(t('wh.ticks.changed'))}</span>` : ''}</small></div>${whSwitch(`data-st-wh-tick="${esc(x.id)}"`, isOn, name, S.whBusy)}</div>`;
+    }).join('');
+    // (A workshop's gap is always Management's decision: shown ticked, and nothing to change. W-46.)
+    const gap = `<div class="tick"><div><b>${esc(t('wh.ticks.gap'))}</b><small>${esc(t('wh.ticks.gapSub'))}</small></div><span class="wh-sw" role="switch" aria-checked="true" aria-disabled="true" aria-label="${esc(t('wh.ticks.gap'))}"><span class="sw2 on lock" aria-hidden="true"></span></span></div>`;
+    const cover = (S.wh.cover || []).map((c) => {
+      const u = person(c.id) || {};
+      const sub = rolesOf(u).map((r) => t('role.' + r)).join(POD.sep ? POD.sep() : ' · ');
+      // (A protected Management account is never changed from the dashboard: no switch. Management's rule, 30 Nov.)
+      const locked = isLocked(u);
+      return `<div class="tick" data-st-wh-person="${esc(c.id)}"><div><b dir="auto">${esc(c.name)}</b><small>${esc(sub)}${locked ? `${sub ? ' · ' : ''}<span class="wh-prot">${esc(t('wh.ticks.protected'))}</span>` : ''}</small></div>${locked ? '' : whSwitch(`data-st-wh-cover="${esc(c.id)}"`, c.issue, c.name, S.whBusy)}</div>`;
+    }).join('');
+    const keepers = (S.wh.storekeepers || []).map((k) => {
+      const u = person(k.id) || {};
+      const since = whDay(u.createdAt);
+      return `<div class="wrow" data-st-wh-keeper="${esc(k.id)}"><span class="ico" aria-hidden="true">👤</span><div><b dir="auto">${esc(k.name)}</b><small>${esc(since ? t('wh.ticks.since', { role: t('role.warehouse'), day: since }) : t('role.warehouse'))}</small></div></div>`;
+    }).join('');
+    const dirty = !sameSet(on, saved);
+    return `
+        <div class="whm st-wh" id="st-wh">
+          <p class="lead">${esc(t('wh.ticks.lead'))}</p>
+          <div class="g2">
+            <div class="wcard" data-st-wh-ticks>
+              <div class="whead"><h2>${esc(t('wh.ticks.title'))}<small>${esc(t('wh.ticks.sub'))}</small></h2><span class="mg">${esc(t('wh.ticks.mgOnly'))}</span></div>
+              <div class="wrows">${ticks}${gap}</div>
+              ${S.whMsg ? `<p class="na-note bad wh-tk-msg" role="alert">${esc(S.whMsg)}</p>` : ''}
+              <div class="wacts" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-st-wh-reset ${S.whBusy ? 'disabled' : ''}>${esc(t('wh.ticks.reset'))}</button><button type="button" class="btn btn-primary" data-st-wh-save ${S.whBusy || !dirty ? 'disabled' : ''}>${esc(t('wh.ticks.save'))}</button></div>
+            </div>
+            <div class="stack">
+              <div class="wcard" data-st-wh-cover-card>
+                <h2>${esc(t('wh.ticks.cover'))}<small>${esc(t('wh.ticks.coverSub'))}</small></h2>
+                ${cover ? `<div class="wrows">${cover}</div>` : `<p class="muted small">${esc(t('wh.ticks.coverNone'))}</p>`}
+                ${S.whCoverMsg ? `<p class="na-note bad wh-tk-msg" role="alert">${esc(S.whCoverMsg)}</p>` : ''}
+              </div>
+              <div class="wcard" data-st-wh-who>
+                <h2>${esc(t('wh.ticks.who'))}</h2>
+                ${keepers ? `<div class="wrows">${keepers}</div>` : `<p class="muted small">${esc(t('wh.ticks.whoNone'))}</p>`}
+              </div>
+              <div class="wcard dash">
+                <h3>${esc(t('role.finance'))}</h3>
+                <p class="muted small" style="margin:0">${esc(t('wh.ticks.fin'))}</p>
+              </div>
+            </div>
+          </div>
+        </div>`;
+  }
+  function whToggle(id) {
+    if (!S.wh || S.whBusy) return;
+    const on = whOn().filter((x) => x !== id);
+    if (!whOn().includes(id)) on.push(id);
+    const ordered = S.wh.ticks.map((x) => x.id).filter((x) => on.includes(x));
+    S.whDraft = sameSet(ordered, whSaved()) ? null : ordered;
+    S.whMsg = '';
+    render();
+    focusOn(`[data-st-wh-tick="${CSS.escape(id)}"]`);
+  }
+  function whReset() {
+    if (!S.wh || S.whBusy) return;
+    const start = S.wh.ticks.filter((x) => x.start).map((x) => x.id);
+    S.whDraft = sameSet(start, whSaved()) ? null : start;
+    S.whMsg = '';
+    render();
+    focusOn('[data-st-wh-reset]');
+  }
+  async function whSave() {
+    if (!S.wh || S.whBusy) return;
+    const on = whOn();
+    S.whBusy = true;
+    S.whMsg = '';
+    render();
+    try {
+      S.wh = await cfg.api('/api/admin/warehouse/ticks', { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ on }) });
+      S.whDraft = null;
+      POD.toast(t('wh.ticks.saved'));
+    } catch (e) {
+      if (e.status !== 401) S.whMsg = e.message;
+    }
+    S.whBusy = false;
+    render();
+    focusOn('[data-st-wh-reset]');
+  }
+  async function whCover(id) {
+    const c = S.wh && (S.wh.cover || []).find((x) => x.id === id);
+    if (!c || S.whBusy) return;
+    S.whBusy = true;
+    S.whCoverMsg = '';
+    render();
+    try {
+      S.wh = await cfg.api(`/api/admin/warehouse/cover/${encodeURIComponent(id)}`, { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ issue: !c.issue }) });
+      POD.toast(t(c.issue ? 'wh.ticks.coverOff' : 'wh.ticks.coverOn', { name: iso(c.name) }));
+    } catch (e) {
+      if (e.status !== 401) S.whCoverMsg = e.message;
+    }
+    S.whBusy = false;
+    render();
+    focusOn(`[data-st-wh-cover="${CSS.escape(id)}"]`);
+  }
   /** The line about customers' transfers for a set of roles: part of a role they hold, or the role to give them. */
   function payHint(picked) {
     const pay = AdminRoles.payRoles(permsBy());
@@ -246,7 +387,7 @@ window.AdminStaff = (() => {
           : `<div class="na-empty st-none"><b>${esc(t('staff.none'))}</b><span>${esc(t('staff.noneText'))}</span></div>`}
       ${cardsHtml()}`;
     if (S.adding && keep.focus && $(keep.focus)) $(keep.focus).focus({ preventScroll: true });
-    S.sig = JSON.stringify([list, S.roles]);
+    S.sig = JSON.stringify([list, S.roles, S.wh]);
   }
   const focusOn = (sel) => {
     const x = box() && box().querySelector(sel);
@@ -266,6 +407,16 @@ window.AdminStaff = (() => {
     } catch (e) {
       if (e.status === 401) throw e;
       S.error = e.message;
+    }
+    // wh: the storekeeper's ticks and the cover (Management's alone, as the server allows).
+    if (whMine()) {
+      try {
+        S.wh = await cfg.api('/api/admin/warehouse/ticks');
+        S.whErr = '';
+      } catch (e) {
+        if (e.status === 401) throw e;
+        S.whErr = e.message;
+      }
     }
   }
   const put = (u) => {
@@ -446,6 +597,13 @@ window.AdminStaff = (() => {
         if (row) act(row.dataset.stRow, a.dataset.stAct);
         return;
       }
+      // wh: the storekeeper's ticks and the cover (picture wh-8).
+      const wt = e.target.closest('[data-st-wh-tick]');
+      if (wt) return void whToggle(wt.dataset.stWhTick);
+      if (e.target.closest('[data-st-wh-reset]')) return void whReset();
+      if (e.target.closest('[data-st-wh-save]')) return void whSave();
+      const wc = e.target.closest('[data-st-wh-cover]');
+      if (wc) return void whCover(wc.dataset.stWhCover);
       if (e.target.closest('[data-st-add-open]')) return void openAdd();
       if (e.target.closest('[data-st-add-cancel]')) {
         S.adding = false;
@@ -502,7 +660,7 @@ window.AdminStaff = (() => {
       const el = box();
       if (auto && (S.editing || (el && el.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))) return;
       await load();
-      if (auto && JSON.stringify([S.staff, S.roles]) === S.sig) return;
+      if (auto && JSON.stringify([S.staff, S.roles, S.wh]) === S.sig) return;
       render();
     },
     onLang() {
@@ -521,6 +679,7 @@ window.AdminStaff = (() => {
       S.busy.clear();
       S.msg = {};
       S.sig = '';
+      Object.assign(S, { wh: null, whErr: '', whDraft: null, whBusy: false, whMsg: '', whCoverMsg: '' });
       if (box()) box().innerHTML = '';
     },
   };

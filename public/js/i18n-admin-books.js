@@ -155,6 +155,7 @@ Object.assign(window.POD_STRINGS, {
   'bk.src.jobCharge': ['Printer / workshop job', 'شغل عند مطبعة/ورشة'],
   'bk.src.stockMove': ['Materials', 'الخامات'],
   'bk.src.stockLot': ['Stock count', 'جرد خامات'],
+  'bk.src.stockNote': ['Warehouse note', 'إذن مخزن'], // wh: «المخزن» (goods received before their bill, and its match)
   'bk.src.cashMove': ['Cash & banks', 'الخزنة والبنوك'],
   'bk.src.expense': ['Expense', 'مصروف'],
   'bk.src.manual': ['Manual entry', 'قيد يدوي'],

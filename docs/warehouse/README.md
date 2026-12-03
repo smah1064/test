@@ -4,8 +4,13 @@ Studied by the main chat; the decisions are Management's answers in the intervie
 issue #202 (`[DECISION] Warehouse`). Built by the «Warehouse» chat on the second account (its
 brief: `docs/handoff/warehouse.md`).
 
-**No pictures were drawn yet.** Management's rule (CLAUDE.md, 30 Nov) is a picture first, code only after his yes:
-stage 0 below is the Warehouse chat drawing the screens and getting his approval in its own chat.
+**Where it stands** (kept up to date by the Warehouse chat; each stage in `stages.md`): every stage (1–6) is built,
+server and screens, documented and tested on the Warehouse chat's branch. The pictures of the 9 screens
+(`pictures/`, drawn 2 Dec 2026) were approved by Management on 3 Dec 2026 ("Yes to ur recommendations for now ( i might
+change chanfe decisionn later)", #202); the built screens are in `screens/` and follow them (where they differ, W-72 says
+why). The four screens not in the pictures were approved on 3 Dec 2026 (W-75), and Management answered the two open
+questions the same day: packaging used in bulk on its own account 5150 (W-77, #205) and a bill's difference as a line
+in the books' «مستني منك» (W-76). Handed over to the main chat on 3 Dec 2026, with Management's OK ("Yes"): `[MERGE]` issue #209.
 
 ## 1. What exists today (build on it, do not start again)
 
@@ -71,8 +76,8 @@ pieces; customer returns; QR labels and scanning.
 20. **Customer returns:** back to stock (plain or unused) or waste (printed).
 21. **Zero stock never blocks:** a warning, and the item goes on the «to buy» list.
 
-**Still open:** packaging used in bulk: its own cost account, or under 5100? The Warehouse chat proposes it (with
-the books' rules in `docs/accounting/`) and asks Management.
+**Answered later:** packaging used in bulk goes to its own cost account 5150 «التغليف المستخدم» (Management, 3 Dec
+2026, #205; decisions W-22, W-77).
 
 ## 3. How it works
 

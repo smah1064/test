@@ -98,7 +98,7 @@ async function signIn(role, { lang = 'ar', width = 1366 } = {}) {
  * the test puts them on the page itself, with the dashboard's own sign-in, so the real «أضف هدية» button opens it.
  */
 async function ensureGifts(page, owner) {
-  const wired = await page.evaluate(() => Boolean(window.AdminGifts) && Boolean(document.querySelector('link[href="/css/admin-gifts.css"]')));
+  const wired = await page.evaluate(() => Boolean(window.AdminGifts) && Boolean(document.querySelector('link[href^="/css/admin-gifts.css"]'))); // wh: (the link carries ?v=…; the real wiring's go() reaches «الخامات والمخزون» inside «المخزن», W-19)
   if (wired) return;
   await page.addStyleTag({ url: '/css/admin-gifts.css' });
   await page.addScriptTag({ url: '/js/i18n-admin-gifts.js' });

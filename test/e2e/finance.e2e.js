@@ -989,7 +989,9 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
 
 test('Operations (Arabic): the materials with their quantities, no money anywhere; a count', async () => {
   const { ctx, page } = await signIn('operations', { lang: 'ar', width: 1366 });
-  assert.strictEqual(await page.isVisible('#na-nav [data-tab="materials"]'), true);
+  // wh: «الخامات والمخزون» moved into «المخزن» (W-19): its own menu item is hidden; goTab opens it from there.
+  assert.strictEqual(await page.isVisible('#na-nav [data-tab="materials"]'), false);
+  assert.strictEqual(await page.isVisible('#na-nav [data-tab="warehouse"]'), true);
   await goTab(page, 'materials');
   await page.waitForSelector('#tab-materials [data-fin-screen="materials"]');
   await page.waitForSelector(`#tab-materials [data-fin-mat="${mat.id}"]`);

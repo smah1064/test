@@ -1,0 +1,259 @@
+'use strict';
+
+/**
+ * «المخزن» stage 2: stock out (Management's decisions 8, 9, 11, 13 and 21, 2 Dec 2026, #202; plan §3.3.2, §3.3.3 and
+ * §3.4; docs/warehouse/decisions.md W-37 to W-41; how it works: docs/warehouse/how-it-works.md §8).
+ *
+ *  - Reserved: a paid order's item not cancelled, not done and not yet issued holds what its product's recipe takes
+ *    (src/stock.js planForItem: per size × colour, never a line the workshop brings). Worked out from the orders each
+ *    time, never stored, so it can't drift. Available = on our shelf − reserved.
+ *  - «مستني الخامة» (waiting for stock): the shelf is given to the oldest orders first; an item whose share isn't on
+ *    the shelf waits. Never a block (decision 21): it is shown, and the item can still be made.
+ *  - Issue to production «إذن صرف» (OUT-…): the storekeeper (or the Operations cover) gives an item its materials before
+ *    it is made, in their name. When it is done nothing more is taken. An item done with nothing issued is still taken
+ *    (printing never stops) and shows as «اتصرف بدون إذن» until the storekeeper confirms it (an OUT note after the fact).
+ *  - Bulk issue «صرف للتشغيل» (BLK-…): printing supplies and packaging handed to the printing room or the packing table
+ *    are used: Dr 5100 / Cr 1300 at their first in, first out cost; packaging Dr 5150 «التغليف المستخدم» (W-77,
+ *    Management's choice on #205).
+ *  - «قائمة الشراء» (to buy): every size × colour bought per order that paid orders need, and every stocked one at or
+ *    under its warning level or short for paid orders; with the orders and the usual supplier. Ordering happens
+ *    outside the system (decision 13).
+ *
+ * Pure functions on the shop's data (`db`); the routes (src/warehouse-routes.js) run the changes inside store.mutate.
+ * `open`: the order items to be made, from src/app.js (wh: wiring): [{ order, item, args: { pieces, sides, atHouse } }].
+ */
+const stock = require('./stock');
+const wh = require('./warehouse');
+const whHouse = require('./wh-house');
+
+const MAIN = stock.MAIN;
+const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+const text = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const BULK_TO = ['printing', 'packing'];
+/**
+ * W-77 (Management, 3 Dec 2026, issue #205): where a bulk issue's cost goes, per kind of stock item. Packaging: its own
+ * cost account 5150 «التغليف المستخدم»; everything else: 5100 (the books' rule).
+ */
+const BULK_ACCOUNT = { packaging: '5150' };
+
+/** Has an item taken its materials (issued, or done)? (Not the good pieces a workshop gave back: src/stock.js tookFor.) */
+const taken = stock.tookFor;
+/** The line a plan's piece is kept under: its size × colour, or '' (an item not kept per size × colour). */
+const keyOf = (x) => (typeof x.variantId === 'string' ? x.variantId : '');
+
+/**
+ * What paid items hold: { byMaterial: Map(materialId → { [variantId]: qty }), items: [{ order, item, lines }] } (items
+ * oldest order first, each with its plan). Items already issued or done hold nothing (their pieces left the shelf).
+ */
+function reservations(db, open) {
+  const byMaterial = new Map();
+  const items = [];
+  for (const x of [...open].sort((a, b) => String(a.order.createdAt).localeCompare(String(b.order.createdAt)) || (a.order.items || []).indexOf(a.item) - (b.order.items || []).indexOf(b.item))) {
+    if (taken(db, x.item.id)) continue;
+    // (Stage 3: less what was handed over to a workshop for it, W-44.)
+    const lines = whHouse.planLeft(db, x.item, x.args);
+    if (!lines.length) continue;
+    for (const l of lines) {
+      if (!byMaterial.has(l.materialId)) byMaterial.set(l.materialId, {});
+      const r = byMaterial.get(l.materialId);
+      r[keyOf(l)] = round3((r[keyOf(l)] || 0) + l.qty);
+    }
+    items.push({ order: x.order, item: x.item, lines });
+  }
+  return { byMaterial, items };
+}
+/**
+ * «مستني الخامة»: Map(itemId → [{ materialId, variantId, short }]): the items whose share of the shelf isn't there,
+ * the shelf going to the oldest orders first. A stock item not kept per size × colour: its whole shelf.
+ */
+function waitingItems(db, res) {
+  const left = new Map();
+  const shelf = (materialId, variantId) => {
+    const k = `${materialId}\u0000${variantId === undefined ? '*' : variantId}`;
+    if (!left.has(k)) left.set(k, stock.stockOf(db, materialId, { variantId, placeId: MAIN }).qty);
+    return k;
+  };
+  const out = new Map();
+  for (const it of res.items) {
+    const short = [];
+    for (const l of it.lines) {
+      const k = shelf(l.materialId, l.variantId);
+      const has = Math.max(0, left.get(k));
+      if (has + 1e-9 < l.qty) short.push({ materialId: l.materialId, variantId: keyOf(l), short: round3(l.qty - has) });
+      left.set(k, round3(left.get(k) - l.qty));
+    }
+    if (short.length) out.set(it.item.id, short);
+  }
+  return out;
+}
+
+// ---------- Issue to production (OUT) ----------
+/**
+ * An item's materials issued (inside store.mutate): the same as when it is done (src/stock.js useForItem), now, with a
+ * note in the person's name. Returns { note, moves } or { error } ('whIssued': already taken; 'whNothingToIssue';
+ * 'whHandedOver': all it takes is with a workshop, or came back made).
+ */
+function issueItem(db, { order, item, args, date, at, by = null, newId, to = '', takenBy = null }) {
+  return issueItems(db, { entries: [{ order, item, args }], date, at, by, newId, to, takenBy });
+}
+/**
+ * Several items on one note «إذن صرف» (the picture's OUT note for three orders; W-67): every item checked before
+ * anything changes (store.mutate keeps no copy to undo), then each takes its share, all under one note. Returns
+ * { note, moves } or { error, itemId, orderNo } for the first item that can't be issued. `to`: the printing room or
+ * the packing table; `takenBy`: who took the pieces (their name, as `by`).
+ */
+function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy = null }) {
+  const plans = [];
+  for (const { order, item, args } of entries) {
+    const fail = (error) => ({ error, itemId: item.id, orderNo: order.number });
+    if (taken(db, item.id)) return fail('whIssued');
+    // (Stage 3: what a workshop holds for it, or gave back made, is not issued again: 'whHandedOver', W-44.)
+    const plan = whHouse.planLeft(db, item, args);
+    if (!plan.length) return fail(stock.planForItem(db, item, args).length ? 'whHandedOver' : 'whNothingToIssue');
+    plans.push(plan);
+  }
+  const noteId = newId();
+  const moves = [];
+  const lines = [];
+  entries.forEach(({ order, item, args }, i) => {
+    const mine = stock.useForItem(db, item, { ...args, date, at, newId, orderNo: order.number, by, noteId, plan: plans[i] });
+    moves.push(...mine);
+    for (const mv of mine) lines.push({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty, ...(mv.owed > 0 ? { owed: mv.owed } : {}), ...(entries.length > 1 ? { itemId: item.id, orderNo: order.number } : {}) });
+  });
+  const one = entries.length === 1 ? { itemId: entries[0].item.id, orderNo: entries[0].order.number } : { items: entries.map((x) => ({ itemId: x.item.id, orderNo: x.order.number })) };
+  const note = wh.addNote(db, { id: noteId, type: 'issue', ...one, lines, moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}), ...(BULK_TO.includes(to) ? { to } : {}), ...(takenBy ? { takenBy } : {}) });
+  return { note, moves };
+}
+/**
+ * The paid items whose blank the workshop brings (a line in mode 'house', Management's decision 5): nothing to issue
+ * for those lines, said on the production card (picture wh-4). `open`: [{ order, item, args }] as for reservations.
+ * [{ itemId, orderNo, status, at, lines: [{ materialId, variantId, qty }] }], oldest order first.
+ */
+function houseBrings(db, open) {
+  const out = [];
+  for (const x of [...open].sort((a, b) => String(a.order.createdAt).localeCompare(String(b.order.createdAt)))) {
+    if (taken(db, x.item.id)) continue;
+    const recipe = (db.recipes || {})[x.item.productId] || [];
+    const lines = [];
+    for (const r of recipe) {
+      if (r.per === 'side') continue;
+      const m = stock.materialOf(db, r.materialId);
+      if (!m) continue;
+      const qty = r.qty * Math.max(1, x.args.pieces || 1);
+      for (const l of stock.itemLines(m, x.item, qty)) if (stock.modeOfVariant(m, l.variantId) === 'house') lines.push({ materialId: r.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: round3(l.qty) });
+    }
+    if (lines.length) out.push({ itemId: x.item.id, orderNo: x.order.number, status: x.item.status, at: x.order.createdAt, lines });
+  }
+  return out;
+}
+/** When the warehouse started running each stock item (its first count): Map(materialId → at). */
+function openedAt(db) {
+  const out = new Map();
+  for (const n of db.stockNotes || []) {
+    if (n.type !== 'count' || !n.opening || n.status === 'cancelled') continue;
+    for (const l of n.lines || []) if (!out.has(l.materialId) || n.at < out.get(l.materialId)) out.set(l.materialId, n.at);
+  }
+  return out;
+}
+/**
+ * «اتصرف بدون إذن»: items done with nothing issued (their materials taken when they were done), for the stock items the
+ * warehouse runs, since it started running them: [{ itemId, orderNo, at, lines: [{ materialId, variantId, qty, moveId }] }].
+ */
+function usedWithoutNote(db) {
+  const since = openedAt(db);
+  const out = new Map();
+  for (const mv of db.stockMoves || []) {
+    if (mv.kind !== 'use' || mv.undone || !mv.itemId || mv.noteId || !since.has(mv.materialId) || String(mv.createdAt) < since.get(mv.materialId)) continue;
+    // (`by`: who marked it done, when known: «علّمها …» in picture wh-4.)
+    if (!out.has(mv.itemId)) out.set(mv.itemId, { itemId: mv.itemId, orderNo: mv.orderNo || '', at: mv.createdAt, ...(mv.by ? { by: mv.by } : {}), ...(mv.note === 'gift' ? { gift: true } : {}), lines: [] });
+    out.get(mv.itemId).lines.push({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty, moveId: mv.id });
+  }
+  return [...out.values()].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+/** The storekeeper confirms what an item took without a note: an OUT note after the fact. Returns the note, or null. */
+function confirmUsed(db, itemId, { date, at, by = null, newId }) {
+  const row = usedWithoutNote(db).find((x) => x.itemId === itemId);
+  if (!row) return null;
+  const noteId = newId();
+  const ids = new Set(row.lines.map((l) => l.moveId));
+  for (const mv of db.stockMoves) if (ids.has(mv.id)) mv.noteId = noteId;
+  return wh.addNote(db, { id: noteId, type: 'issue', afterUse: true, itemId, orderNo: row.orderNo, lines: row.lines.map(({ moveId, ...l }) => l), moveIds: [...ids], usedAt: row.at, ...(row.by ? { usedBy: row.by } : {}), date, at, status: 'done', ...(by ? { by } : {}) });
+}
+
+// ---------- Bulk issue (BLK) ----------
+/**
+ * A bulk issue as sent: { to: 'printing'|'packing', lines: [{ materialId, variantId, qty }], note? }.
+ * `productOf(id)`: the catalogue's product. Returns { to, lines, note } or { error }.
+ */
+function cleanBulk(db, body, { productOf }) {
+  const b = body && typeof body === 'object' ? body : {};
+  if (!BULK_TO.includes(b.to)) return { error: 'whBulkTo' };
+  if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 100) return { error: 'whBulkEmpty' };
+  const lines = [];
+  for (const l of b.lines) {
+    if (!l || typeof l !== 'object') return { error: 'whVariant' };
+    const m = stock.materialOf(db, String(l.materialId || ''));
+    if (!m || m.archived) return { error: 'materialGone' };
+    const vid = typeof l.variantId === 'string' ? l.variantId : '';
+    const ids = wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).filter((x) => !x.gone).map((x) => x.id);
+    if (!ids.includes(vid) || lines.some((x) => x.materialId === m.id && x.variantId === vid)) return { error: 'whVariant' };
+    const qty = stock.qtyOf(l.qty);
+    if (qty === undefined) return { error: 'badQty' };
+    lines.push({ materialId: m.id, variantId: vid, qty });
+  }
+  return { to: b.to, lines, note: text(b.note, 300) };
+}
+/** A bulk issue, applied: each line used from our shelf, first in first out (never blocked: what isn't there is owed). */
+function applyBulk(db, { to, lines, note = '', date, at, by = null, newId }) {
+  const noteId = newId();
+  const rows = lines.map((l) => {
+    const m = stock.materialOf(db, l.materialId);
+    // (An item kept per size × colour gives from the line named; any other from all it holds.)
+    const mv = stock.consume(db, { materialId: l.materialId, qty: l.qty, kind: 'use', date, at, id: newId(), note: `bulk:${to}`, by, ...(stock.byVariant(m) ? { variantId: l.variantId } : {}) });
+    mv.noteId = noteId;
+    mv.bulk = to;
+    const account = BULK_ACCOUNT[wh.kindOf(db, m)];
+    if (account) mv.account = account;
+    return { materialId: l.materialId, variantId: l.variantId, qty: l.qty, moveId: mv.id, ...(mv.owed > 0 ? { owed: mv.owed } : {}) };
+  });
+  return wh.addNote(db, { id: noteId, type: 'bulk', to, lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(note ? { note } : {}) });
+}
+
+// ---------- To buy ----------
+/** A stock item's usual supplier: the newest bill's, else the cheapest listed, else none. */
+function usualSupplier(db, m) {
+  const lots = (db.stockLots || []).filter((l) => l.materialId === m.id && l.source === 'bill' && !l.void && !l.voided && l.partyId);
+  if (lots.length) return lots[lots.length - 1].partyId;
+  const list = [...(m.suppliers || [])].sort((a, b) => a.price - b.price);
+  return list.length ? list[0].partyId : null;
+}
+/**
+ * «قائمة الشراء»: [{ materialId, variantId, why: 'perOrder'|'short'|'low', need, available, lowAt, orders, partyId }].
+ * `rows`: the stock items as the screens show them (wh.itemRow, with what is reserved); `res`: reservations().
+ * `need`: what paid orders need beyond the shelf (0 for a line that is only low).
+ */
+function toBuy(db, rows, res) {
+  const orders = new Map();
+  for (const it of res.items) {
+    for (const l of it.lines) {
+      const k = `${l.materialId}\u0000${keyOf(l)}`;
+      if (!orders.has(k)) orders.set(k, []);
+      if (!orders.get(k).includes(it.order.number)) orders.get(k).push(it.order.number);
+    }
+  }
+  const out = [];
+  for (const r of rows) {
+    if (r.archived) continue;
+    const m = stock.materialOf(db, r.id);
+    for (const l of r.lines) {
+      if (l.mode === 'house' || l.gone) continue;
+      const need = round3(Math.max(0, -l.available));
+      const why = l.mode === 'perOrder' ? (need > 0 ? 'perOrder' : null) : need > 0 ? 'short' : l.low ? 'low' : null;
+      if (!why) continue;
+      out.push({ materialId: r.id, variantId: l.id, why, need, available: l.available, lowAt: l.lowAt == null ? null : l.lowAt, orders: orders.get(`${r.id}\u0000${l.id}`) || [], partyId: usualSupplier(db, m) });
+    }
+  }
+  return out;
+}
+
+module.exports = { BULK_TO, BULK_ACCOUNT, taken, reservations, waitingItems, issueItem, issueItems, houseBrings, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };

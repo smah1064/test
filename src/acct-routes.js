@@ -32,6 +32,8 @@ const payroll = require('./acct-payroll');
 const { payslipPdf } = require('./acct-payslip');
 const assets = require('./acct-assets');
 const reset = require('./acct-reset');
+const whIn = require('./wh-receive'); // wh: «المخزن» W-76, a bill's difference on «مستني منك»
+const stock = require('./stock'); // wh:
 const { Backups } = require('./backup');
 
 /**
@@ -187,6 +189,7 @@ function sourceKind(db, s) {
     case 'wallet': return { kind: 'wallet', label: s.orderNo || '', go: s.orderNo ? { tab: 'orders', q: s.orderNo } : { tab: 'customers' } };
     case 'bill': case 'supPayment': case 'supReturn': case 'jobCharge': return { kind: s.type, label: s.no || s.orderNo || '', go: { tab: 'parties', id: s.partyId } };
     case 'stockMove': case 'stockLot': return { kind: s.type, label: s.orderNo || '', go: { tab: 'materials', id: s.materialId } };
+    case 'stockNote': return { kind: 'stockNote', label: s.no || '', go: { tab: 'materials', id: s.materialId } }; // wh: a warehouse note (IN-…: goods received before their bill)
     case 'cashMove': return { kind: 'cashMove', label: '', go: { tab: 'cash' } };
     case 'expense': return { kind: 'expense', label: '', go: { tab: 'accounts', view: 'expenses' } };
     case 'manual': return { kind: 'manual', label: '', go: { tab: 'accounts', books: 'setup' } };
@@ -271,6 +274,12 @@ function mount(app, deps) {
       }
     }
     for (const m of monthlyList(db, t)) if (m.status === 'due' || m.status === 'soon') waiting.push({ kind: 'monthly', ...m });
+    // wh: «المخزن» W-76 (Management, 3 Dec 2026): a bill whose counted pieces differ from it, from the day it is counted
+    // until it is decided, for whoever keeps the bills (docs/warehouse/decisions.md; the row: js/admin-warehouse-in.js).
+    if (can(req, 'payables')) { // wh:
+      const nameOf = (x) => (x && typeof x.name === 'object' ? x.name : { en: (x && x.name) || '', ar: (x && x.name) || '' }); // wh:
+      for (const g of whIn.billGaps(db)) waiting.push({ kind: 'billGap', ...g, partyName: nameOf(finance.partyOf(db, g.partyId)), items: g.items.map((x) => ({ ...x, name: nameOf(stock.materialOf(db, x.materialId)) })) }); // wh:
+    } // wh:
     // (#187: a place below zero can't be real (a cash box can't hold less than nothing; a bank only with an overdraft):
     // a payment was recorded from the wrong place, or money that came in wasn't recorded. First on the list.)
     const below = now.places.filter((p) => p.balance < -0.004).map((p) => ({ kind: 'negative', placeId: p.id, code: p.code, name: p.name, placeKind: p.kind, balance: p.balance }));

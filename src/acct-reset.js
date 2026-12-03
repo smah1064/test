@@ -11,7 +11,8 @@
  *      number is never given twice, D-54), `monthlyDue`, `boxMoves`, `boxExpenses`, `manualReceipts`, `receiptPhotos`
  *      (and the route removes their files), `cheques`, `advances`, `payrolls`, `assets`;
  *   B, today's money screens' test entries: `cashMoves` (moves and counts), `expenses`, `bills`, `supPayments`,
- *      `supReturns`, `jobCharges`, `stockLots`, `stockMoves`, `stockCounts`, `billReads`.
+ *      `supReturns`, `jobCharges`, `stockLots`, `stockMoves`, `stockCounts`, `billReads`, and (wh:) the warehouse's
+ *      notes, `stockNotes` (their numbers' counters are kept), and the bills' «المورد هيبعت الباقي», `whBillWaits`.
  * Everything else is kept on purpose (KEEP): orders and their payments, customers, wallets, products, designs,
  * coupons, the team, settings, and the lists (materials, recipes, suppliers, printers & workshops, cash places,
  * employees, expense categories). The sub-boxes are kept but closed (their money moves are gone, so they are empty).
@@ -19,7 +20,8 @@
  * collection added later must be placed on purpose.
  */
 const WIPE_A = ['books', 'monthlyDue', 'boxMoves', 'boxExpenses', 'manualReceipts', 'receiptPhotos', 'cheques', 'advances', 'payrolls', 'assets'];
-const WIPE_B = ['cashMoves', 'expenses', 'bills', 'supPayments', 'supReturns', 'jobCharges', 'stockLots', 'stockMoves', 'stockCounts', 'billReads'];
+// (wh: the warehouse's notes go with the stock records they made: «المخزن», docs/warehouse/.)
+const WIPE_B = ['cashMoves', 'expenses', 'bills', 'supPayments', 'supReturns', 'jobCharges', 'stockLots', 'stockMoves', 'stockCounts', 'billReads', 'stockNotes', 'whBillWaits']; // wh: + the bills' «المورد هيبعت الباقي» (W-76), with the bills
 /** Kept on purpose, each with its reason (the every-key test reads this list). */
 const KEEP = {
   orders: 'the orders and their payments (before the new start date they are not counted as sales)',
@@ -34,6 +36,8 @@ const KEEP = {
   accountSettings: 'settings', finSettings: 'settings', paySettings: 'settings', deliveryPrices: 'settings', pricing: 'settings',
   costs: 'settings', marketing: 'marketing', mkOccasions: 'marketing\'s seasons (occasions)', mkOccasionsGone: 'marketing\'s default seasons Management removed', preview: 'the private preview', takedowns: 'rights requests', shelves: 'the shop\'s shelves',
   cartoonCache: 'a cache', usage: 'usage counters', wordsKept: 'the words', version: 'the data version',
+  // wh: «المخزن» (docs/warehouse/): the storekeeper's ticks, and the notes' counters (a number is never given twice).
+  rolePerms: 'the roles\' ticks (the storekeeper\'s)', stockNoteNos: 'the warehouse notes\' numbers',
 };
 const START_WORD = { ar: 'ابدأ من جديد', en: 'start again' };
 /** The typed word, in either language (spaces and case don't matter). */

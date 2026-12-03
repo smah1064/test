@@ -1,7 +1,7 @@
 'use strict';
 
 // ---------- Admin roles, permissions, owner approvals, activity log ----------
-// Four roles (owner, finance, operations, catalogue); a person can hold several. Each admin route needs
+// Six roles (owner, finance, operations, catalogue, marketing, warehouse); a person can hold several. Each admin route needs
 // one permission (ROUTES below; a route not listed is the owner's). Catalogue and money changes made by
 // anyone but an owner wait for an owner's approval: the request is kept as it was sent and run again,
 // unchanged, inside the app when an owner approves it (`replay`). Daily order work happens at once and
@@ -26,21 +26,62 @@ const PERMS = [
   // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142, §7): the books to read; receipts, cheques and photos; reviewing
   // the sub-boxes; payroll (Management only); the books' setup (Management only).
   'books.view', 'books.edit', 'boxes.review', 'payroll', 'books.setup',
+  // wh: «المخزن» (Management's decisions 3, 14, 15 and 19; 2 Dec 2026, #202; docs/warehouse/): open it, count, report
+  // waste, and the storekeeper's ticks below (WH_TICKS), each its own permission.
+  'wh', 'wh.count', 'wh.waste', 'wh.qty', 'wh.prices', 'wh.receive', 'wh.receiveEarly', 'wh.issue', 'wh.bulk',
+  'wh.workshop', 'wh.returns', 'wh.items', 'wh.mode', 'wh.labels',
 ];
-const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing'];
+const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing', 'warehouse'];
+/**
+ * wh: the storekeeper's ticks (Management's decision 14, 2 Dec 2026, #202; plan §3.6), in the order «الفريق والصلاحيات»
+ * shows them, with the starting ticks. For the first time a role's permissions are Management's to tick and untick:
+ * saved as data (`db.rolePerms.warehouse`), this list is only where they start. The two `flag`s are not permissions:
+ * when ticked, the storekeeper's count differences and waste wait for Management's approval.
+ */
+const WH_TICKS = [
+  { id: 'wh.qty', start: true, name: { en: 'See quantities', ar: 'يشوف الكميات' } },
+  { id: 'wh.prices', start: false, name: { en: 'See prices and the stock value', ar: 'يشوف الأسعار وقيمة المخزون' } },
+  { id: 'wh.receive', start: true, name: { en: 'Receive goods', ar: 'يستلم بضاعة' } },
+  { id: 'wh.receiveEarly', start: true, name: { en: 'Receive before the bill is entered', ar: 'يستلم قبل ما الفاتورة تتسجل' } },
+  { id: 'wh.issue', start: true, name: { en: 'Issue to production', ar: 'يصرف للإنتاج' } },
+  { id: 'wh.bulk', start: true, name: { en: 'Bulk issue (supplies and packaging)', ar: 'يصرف للتشغيل (مستلزمات وتغليف)' } },
+  { id: 'wh.workshop', start: true, name: { en: 'Hand over to and receive back from workshops', ar: 'يسلّم للورش ويستلم منها' } },
+  { id: 'wh.returns', start: true, name: { en: 'Take customer returns', ar: 'يستلم مرتجعات العملاء' } },
+  { id: 'wh.items', start: false, name: { en: 'Add and edit stock items', ar: 'يضيف ويعدّل الأصناف' } },
+  { id: 'wh.mode', start: false, name: { en: 'Set the supply mode', ar: 'يحدد طريقة التوفير' } },
+  { id: 'wh.labels', start: true, name: { en: 'Print QR labels', ar: 'يطبع ملصقات QR' } },
+  { id: 'wh.countNeedsOk', start: true, flag: true, name: { en: 'Count differences need approval', ar: 'فرق الجرد محتاج موافقة' } },
+  { id: 'wh.wasteNeedsOk', start: true, flag: true, name: { en: 'Waste needs approval', ar: 'الهالك محتاج موافقة' } },
+];
+const WH_TICK_IDS = WH_TICKS.map((t) => t.id);
+/** What every storekeeper has, whatever is ticked: the warehouse screen, counting, reporting waste. */
+const WH_BASE = ['wh', 'wh.count', 'wh.waste'];
+/** wh: what Management may give an Operations person on top of their role (decision 15): issuing, in their own name. */
+const COVER_PERMS = ['wh.issue'];
+/**
+ * wh: what the cover's tick brings with it. Stage 3 (W-42): a hand-over to a workshop is an issue to a workshop, made
+ * from the job's send panel, so whoever covers the storekeeper also hands over and receives back.
+ */
+const COVER_WITH = { 'wh.issue': ['wh.workshop'] };
 const ROLE_PERMS = {
   owner: PERMS,
   // (Customer accounts and their credit, to read: owner's decision 6, 29 Nov 2026, #67. Adding or correcting credit and
   // the password link stay Management's.)
   // (acct: and the books, to read and to record receipts and cheques: never payroll, the sub-boxes' review or the setup. #142)
-  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view', 'books.view', 'books.edit'],
+  // (wh: Finance keeps the bills, the prices and the stock value, decision 19: in «المخزن» the quantities and prices, the
+  // stock items and their supply mode, the labels, and counting and waste as before.)
+  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view', 'books.view', 'books.edit',
+    'wh', 'wh.qty', 'wh.prices', 'wh.items', 'wh.mode', 'wh.labels', 'wh.count', 'wh.waste'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
-  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock'],
+  // (wh: «المخزن» to read the quantities, count and report waste, as they did in «الخامات والمخزون»; never the prices.)
+  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
   catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
   // («التسويق», Management's decision 4, 1 Dec 2026: the Marketing tab and coupons (a coupon's change waits for
   // Management, as for everyone outside it); not costs, profit, the books or the settings in «الأدوات».)
   marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],
+  // wh: the storekeeper «أمين المخزن» (decision 3): where the ticks start (Management's own ticks, when saved, replace them).
+  warehouse: [...WH_BASE, ...WH_TICKS.filter((t) => t.start).map((t) => t.id)],
 };
 const ROLE_NAMES = {
   owner: { en: 'Management', ar: 'الإدارة' },
@@ -48,6 +89,7 @@ const ROLE_NAMES = {
   operations: { en: 'Operations', ar: 'التشغيل' },
   catalogue: { en: 'Catalogue', ar: 'المنتجات والتصميمات' },
   marketing: { en: 'Marketing', ar: 'التسويق' },
+  warehouse: { en: 'Warehouse', ar: 'المخزن' },
 };
 
 /** A staff record's roles (older records: role 'products' = catalogue). */
@@ -64,7 +106,25 @@ function cleanRoles(v) {
   if (!list.every((r) => ROLES.includes(r))) return null;
   return ROLES.filter((r) => list.includes(r));
 }
-const permsOf = (roles) => new Set(roles.flatMap((r) => ROLE_PERMS[r] || []));
+/** wh: the storekeeper's ticks as Management saved them (`db.rolePerms.warehouse`), else where they start. */
+function warehouseTicks(rolePerms) {
+  const saved = rolePerms && Array.isArray(rolePerms.warehouse) ? rolePerms.warehouse : null;
+  return saved ? WH_TICK_IDS.filter((id) => saved.includes(id)) : WH_TICKS.filter((t) => t.start).map((t) => t.id);
+}
+/** A role's permissions: the code's list; the storekeeper's from Management's ticks (wh:). */
+const rolePermsOf = (role, rolePerms) => (role === 'warehouse' ? [...WH_BASE, ...warehouseTicks(rolePerms)] : ROLE_PERMS[role] || []);
+/**
+ * A person's permissions. `ctx` (wh:): { rolePerms (db.rolePerms: the storekeeper's ticks), extraPerms (the person's
+ * staff[].extraPerms: issuing, for an Operations person Management ticked) }. Without it: the starting ticks, no extras.
+ */
+const permsOf = (roles, ctx = null) => {
+  const set = new Set(roles.flatMap((r) => rolePermsOf(r, ctx && ctx.rolePerms)));
+  const extra = ctx && Array.isArray(ctx.extraPerms) ? ctx.extraPerms : [];
+  if (roles.includes('operations')) for (const p of extra) if (COVER_PERMS.includes(p)) for (const q of [p, ...(COVER_WITH[p] || [])]) set.add(q);
+  return set;
+};
+/** wh: what permsOf needs from the shop's data for one staff record. */
+const permCtx = (db, u) => ({ rolePerms: (db && db.rolePerms) || null, extraPerms: (u && u.extraPerms) || null });
 /** The one role older screens and checks look at: 'owner' when the person is one. */
 const mainRole = (roles) => (roles.includes('owner') ? 'owner' : roles[0] || 'none');
 
@@ -268,6 +328,62 @@ const ROUTES = {
   'PUT /api/admin/recipes/:productId': { perm: 'payables', limit: '8kb', label: L('A product\'s recipe', 'خامات منتج') },
   'POST /api/admin/stock/count': { perm: 'stock', limit: '2kb', label: L('Stock count', 'جرد خامة') },
   'POST /api/admin/stock/waste': { perm: 'stock', limit: '2kb', label: L('Waste', 'هالك') },
+  // wh: «المخزن» (docs/warehouse/how-it-works.md §4): the screen for everyone with the warehouse (quantities and prices
+  // only with their ticks: src/warehouse-routes.js takes them out); stock items and their supply mode; Management's
+  // ticks and the Operations cover; the first count, which waits for Management when the storekeeper's tick says so.
+  'GET /api/admin/warehouse': { perm: 'wh' },
+  'GET /api/admin/warehouse/items/:id': { perm: 'wh' },
+  'POST /api/admin/warehouse/items': { perm: 'wh.items', limit: '16kb', label: L('New stock item', 'صنف جديد') },
+  'PUT /api/admin/warehouse/items/:id': { perm: 'wh.items', limit: '16kb', label: L('Stock item details', 'بيانات صنف') },
+  'PUT /api/admin/warehouse/items/:id/modes': { perm: 'wh.mode', limit: '16kb', label: L('Supply mode of a stock item', 'طريقة توفير صنف') },
+  'GET /api/admin/warehouse/ticks': { perm: 'owner-only' },
+  'PUT /api/admin/warehouse/ticks': { perm: 'owner-only', limit: '2kb', label: L('The storekeeper\'s permissions', 'صلاحيات أمين المخزن') },
+  'PUT /api/admin/warehouse/cover/:staffId': { perm: 'owner-only', limit: '1kb', label: L('Issuing when the storekeeper is away', 'الصرف في غياب أمين المخزن') },
+  'POST /api/admin/warehouse/opening': { perm: 'wh.count', approve: true, limit: '64kb', label: L('The first count (opening stock)', 'الجرد الأول (رصيد البداية)') },
+  // (wh: stage 2: receipt notes and matching a bill to one; issuing to production, «اتصرف بدون إذن» confirmed, bulk
+  // issue; the to-buy list. Goods before their bill also need «يستلم قبل ما الفاتورة تتسجل», checked in the route.)
+  'GET /api/admin/warehouse/receipts': { perm: 'wh' },
+  'POST /api/admin/warehouse/receipts': { perm: 'wh.receive', limit: '64kb', label: L('Goods received (receipt note)', 'استلام بضاعة (إذن استلام)') },
+  'POST /api/admin/warehouse/receipts/:id/match': { perm: 'wh.receive', limit: '1kb', label: L('A bill matched to a receipt note', 'مطابقة فاتورة مع إذن استلام') },
+  'POST /api/admin/warehouse/bills/:id/wait': { perm: 'payables', limit: '1kb', label: L('A bill\'s shortage: the supplier sends the rest', 'نقص فاتورة: المورد هيبعت الباقي') }, // wh: W-76, whoever keeps the bills
+  'GET /api/admin/warehouse/out': { perm: 'wh' },
+  'POST /api/admin/warehouse/issue': { perm: 'wh.issue', limit: '1kb', label: L('Issue to production', 'إذن صرف للتشغيل') },
+  'POST /api/admin/warehouse/issue/confirm': { perm: 'wh.issue', limit: '1kb', label: L('Used without a note, confirmed', 'تأكيد صرف من غير إذن') },
+  'POST /api/admin/warehouse/bulk': { perm: 'wh.bulk', limit: '16kb', label: L('Bulk issue (supplies and packaging)', 'صرف للتشغيل (مستلزمات وتغليف)') },
+  'GET /api/admin/warehouse/tobuy': { perm: 'wh' },
+  // wh: stage 3, our blanks at printers & workshops (the gap is always Management's: W-10).
+  'GET /api/admin/warehouse/workshops': { perm: 'wh' },
+  'GET /api/admin/warehouse/handover/plan': { perm: 'wh' },
+  'POST /api/admin/warehouse/handovers': { perm: 'wh.workshop', limit: '16kb', label: L('Handed pieces over to a workshop', 'سلّم قطع لورشة') },
+  'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a workshop', 'لغى تسليم لورشة') },
+  'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a workshop', 'استلم قطع من ورشة') },
+  'POST /api/admin/warehouse/gaps/:id': { perm: 'approvals', limit: '8kb', label: L('Decided a workshop\'s gap', 'قرر فرق ورشة') },
+  'GET /api/admin/warehouse/gaps': { perm: 'approvals' },
+  'POST /api/admin/warehouse/notes/:id/photos': { perm: 'wh', noBody: true, label: L('Added a photo to a warehouse note', 'حط صورة على إذن مخزن') },
+  'GET /api/admin/warehouse/notes/:id/photos/:n': { perm: 'wh' },
+  // wh: stage 4, control: blind counts and waste (every storekeeper's; a difference or waste waits for Management when
+  // the person's flag says so), customer returns, ready-made pieces; Management's decisions (W-48 to W-53).
+  'GET /api/admin/warehouse/counts': { perm: 'wh' },
+  'GET /api/admin/warehouse/counts/:id': { perm: 'wh' },
+  'POST /api/admin/warehouse/counts': { perm: 'wh.count', limit: '64kb', label: L('Started a stock count', 'بدأ جرد') },
+  'POST /api/admin/warehouse/counts/:id/lines': { perm: 'wh.count', limit: '256kb', label: L('Counted stock lines', 'جرد سطور') },
+  'POST /api/admin/warehouse/counts/:id/decide': { perm: 'approvals', limit: '64kb', label: L('Decided a count\'s differences', 'قرر فروق جرد') },
+  'GET /api/admin/warehouse/waste': { perm: 'wh' },
+  'POST /api/admin/warehouse/waste': { perm: 'wh.waste', limit: '16kb', label: L('Waste (warehouse)', 'هالك (المخزن)') },
+  'POST /api/admin/warehouse/waste/:id/decide': { perm: 'approvals', limit: '2kb', label: L('Decided waste', 'قرر هالك') },
+  'GET /api/admin/warehouse/returns': { perm: 'wh' },
+  'POST /api/admin/warehouse/returns': { perm: 'wh.returns', limit: '8kb', label: L('Customer return', 'مرتجع عميل') },
+  'GET /api/admin/warehouse/ready': { perm: 'wh' },
+  'POST /api/admin/warehouse/ready': { perm: 'wh.issue', limit: '1kb', label: L('Issued a ready-made piece', 'صرف قطعة جاهزة') },
+  'GET /api/admin/warehouse/approvals': { perm: 'approvals' },
+  // wh: stage 5, QR labels (W-54, W-55); stage 6, reports (W-56 to W-60): the stock's value with the prices tick only.
+  'GET /api/admin/warehouse/labels': { perm: 'wh.labels' },
+  'GET /api/admin/warehouse/scan': { perm: 'wh' },
+  'GET /api/admin/warehouse/reports/value': { perm: 'wh.prices' },
+  'GET /api/admin/warehouse/reports/moves': { perm: 'wh' },
+  'GET /api/admin/warehouse/reports/workshops': { perm: 'wh' },
+  'GET /api/admin/warehouse/reports/slow': { perm: 'wh' },
+  'GET /api/admin/warehouse/reports/count-sheet': { perm: 'wh.count' },
   'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printer or workshop price list', 'قايمة أسعار مطبعة/ورشة') },
   'PATCH /api/admin/job-charges/:id': { perm: 'payables', approve: true, limit: '2kb', label: L('A job\'s cost at a printer or workshop', 'تكلفة شغل في مطبعة/ورشة') },
   'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },
@@ -567,4 +683,6 @@ class ActivityLog {
   }
 }
 
-module.exports = { PERMS, ROLES, ROLE_PERMS, ROLE_NAMES, ROUTES, rolesOf, cleanRoles, permsOf, mainRole, routeOf, withoutAmounts, withoutSecrets, replay, shortBody, ActivityLog };
+module.exports = { PERMS, ROLES, ROLE_PERMS, ROLE_NAMES, ROUTES, rolesOf, cleanRoles, permsOf, mainRole, routeOf, withoutAmounts, withoutSecrets, replay, shortBody, ActivityLog,
+  // wh: «المخزن»
+  WH_TICKS, WH_BASE, COVER_PERMS, warehouseTicks, rolePermsOf, permCtx };

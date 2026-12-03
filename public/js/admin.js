@@ -94,6 +94,7 @@
   let tab = 'today';
   let cashPlacesList = null; // (the cash book's places, read once: see cashPlaces)
   let lastQueue = null;
+  let whOut = null; // wh: the warehouse line under each piece in «الإنتاج» (AdminWarehouseOut.data(); picture wh-4)
   let lastOrders = null; // All orders: the page shown (QA #34: the server sends one page for the filters)
   let lastView = null; // …and its numbers: { total, matching, counts, choices, pay }
   const orderCache = new Map(); // id -> order, for jobs whose order is not on the page (their delivery, their box)
@@ -234,6 +235,7 @@
     if (window.AdminFinance) AdminFinance.reset();
     if (window.AdminAccounts) AdminAccounts.reset();
     if (window.AdminBooks) AdminBooks.reset(); // acct: «الدفاتر» (#142)
+    if (window.AdminWarehouse) AdminWarehouse.reset(); // wh: «المخزن» (#202)
     if (window.AdminProblems) AdminProblems.reset();
     if (window.AdminHouseJobs) AdminHouseJobs.reset();
     if (window.AdminStats) AdminStats.reset();
@@ -356,7 +358,7 @@
   // ---------- The new layout (owner's approved redesign: QA #67, stage 1) ----------
   // A side menu by groups on a computer; on a phone a bottom bar with the role's main screens and «المزيد» for the
   // rest; one search box at the top; Today first. The screens themselves are the ones the old tabs opened.
-  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'], marketing: ['today', 'marketing', 'coupons'] };
+  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'], marketing: ['today', 'marketing', 'coupons'], warehouse: ['today', 'warehouse', 'queue'] }; // wh: the storekeeper's bar
   // (The phone bar's shorter words for two of them.)
   const BAR_WORDS = { orders: 'sh.ordersShort', library: 'sh.libraryShort' };
   const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count', housejobs: 'hj-count' };
@@ -386,7 +388,7 @@
   function barTabs() {
     if (!access) return [];
     const roles = access.roles || [];
-    const main = access.owner ? 'owner' : ['operations', 'finance', 'catalogue', 'marketing'].find((r) => roles.includes(r)) || 'owner';
+    const main = access.owner ? 'owner' : ['operations', 'finance', 'catalogue', 'marketing', 'warehouse'].find((r) => roles.includes(r)) || 'owner'; // wh: + warehouse
     return (BAR[main] || BAR.owner).filter((tb) => AdminRoles.tabAllowed(access, tb));
   }
   /** The menu's group names only over a group with something this person may open; who is signed in; the phone bar. */
@@ -397,6 +399,12 @@
     const seesMoney = ['orders.amounts', 'payments', 'accounts.view', 'payables', 'cash'].some((p) => can(p));
     const after = document.querySelector(`#na-nav [data-tab="${seesMoney ? 'cash' : 'houses'}"]`);
     if (mat && after && after.nextElementSibling !== mat) after.after(mat);
+    // wh: «المخزن» under the production tools, after the printers & workshops (picture wh-1); «الخامات والمخزون» moves
+    // into it (W-19): its menu item is hidden for whoever opens «المخزن» (the older screen stays a link inside it).
+    const whLink = document.querySelector('#na-nav [data-tab="warehouse"]');
+    const houses = document.querySelector('#na-nav [data-tab="houses"]');
+    if (whLink && houses && houses.nextElementSibling !== whLink) houses.after(whLink);
+    if (mat && whLink && !whLink.hidden) mat.hidden = true;
     document.querySelectorAll('#na-nav .na-group').forEach((g) => {
       let n = g.nextElementSibling;
       let any = false;
@@ -528,6 +536,7 @@
     if (!(await openTab(g.tab))) return;
     // (An order: All orders filtered to it, and the order itself open beside the list: QA #67.)
     if (g.tab === 'orders' && g.orderId) openOrderPanel(g.orderId);
+    if (g.tab === 'warehouse' && g.wh && window.AdminWarehouse) await AdminWarehouse.open(g.wh, g.bill ? { focusBill: g.bill, focusParty: g.party || null, mode: 'receipt' } : null); // wh: a view of «المخزن» (W-76: a bill's match)
     const at = g.at;
     const focus = (el) => { if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } };
     if (g.tab === 'products' && g.q != null) {
@@ -640,6 +649,7 @@
     $('tab-parties').hidden = tab !== 'parties';
     $('tab-cash').hidden = tab !== 'cash';
     $('tab-materials').hidden = tab !== 'materials';
+    if ($('tab-warehouse')) $('tab-warehouse').hidden = tab !== 'warehouse'; // wh:
     $('tab-problems').hidden = tab !== 'problems';
     $('tab-housejobs').hidden = tab !== 'housejobs';
     $('tab-stats').hidden = tab !== 'stats';
@@ -1184,10 +1194,13 @@
         <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
           ${st.sent ? `<span class="pill ok" data-send-done>${esc(t('houses.sentDone'))}</span><button class="btn btn-sm" type="button" data-send-again="${key}">${esc(t('houses.sendAgain'))}</button>`
             : `<button class="btn btn-primary shrink" type="button" data-send-go="${key}" ${st.busy || !house || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : house ? 'houses.sendNow' : 'pr.s.pickFirst'))}</button>`}
+          ${whSlipBtn(key, item)}
           <span class="small send-msg">${st.msg || ''}</span>
         </div>
       </div>`;
   }
+  // wh: «📦 إيصال تسليم خامات» beside «ابعت»: the blanks from our shelf go with the job on a hand-over slip (picture wh-5).
+  const whSlipBtn = (key, item) => (can('wh.workshop') && window.AdminWarehouseWs && !['printed', 'shipped'].includes(item.status) ? `<button class="btn btn-sm" type="button" data-wh-slip="${esc(key)}">${esc(t('wh.slipBtn'))}</button>` : ''); // wh:
   const rerenderQueue = () => lastQueue && renderQueue(lastQueue);
   const itemById = (id) => lastQueue && [...lastQueue.printing, ...lastQueue.waiting, ...lastQueue.toShip].find((i) => i.id === id);
   /** An item of any order loaded in the dashboard (a past one too), else from the work lists. */
@@ -1198,6 +1211,22 @@
   document.addEventListener('click', async (e) => {
     const go = e.target.closest('[data-go-tab]');
     if (go) { document.querySelector(`[data-tab="${go.dataset.goTab}"]`).click(); return; }
+    // wh: a production card's warehouse button («اصرف ٢» / «اصرف برضه» / «استخدم الجاهزة»), then the list again.
+    const whb = whOut && window.AdminWarehouseOut && !e.target.closest('#wh-root') ? e.target.closest('[data-wh-out-issue], [data-wh-out-ready]') : null; // wh:
+    if (whb) { // wh:
+      if (whb.disabled) return; // wh:
+      whb.disabled = true; // wh:
+      try { if (await AdminWarehouseOut.click(e, whOut)) await refresh(); } finally { whb.disabled = false; } // wh:
+      return; // wh:
+    } // wh:
+    // wh: the hand-over slip for this job, opened in «المخزن» → «الورش» with the place and the day of the send form.
+    const whs = e.target.closest('[data-wh-slip]'); // wh:
+    if (whs && window.AdminWarehouseWs) { // wh:
+      const wst = sendState[whs.dataset.whSlip] || {}; // wh:
+      const { item: wit, job: wjob } = sendTarget(whs.dataset.whSlip); // wh:
+      if (wit) await AdminWarehouseWs.handover({ itemId: wit.id, partyId: wst.houseId || '', jobId: wjob ? wjob.id : null, due: wst.due || '' }); // wh:
+      return; // wh:
+    } // wh:
     const tog = e.target.closest('[data-send-toggle]');
     if (tog) {
       const id = tog.dataset.sendToggle;
@@ -1763,6 +1792,11 @@
    * One job, as a row (being made or waiting: QA #67, the owner's approved redesign): its picture (opens large), name and
    * tags, the order line, and its buttons. «التفاصيل والملفات» opens the job card beside the list (jobPanelHtml).
    */
+  // wh: the warehouse's line under a piece and its button (picture wh-4: «جاهز للصرف» / «مستني الخامة» / a ready piece /
+  // «الورشة توفّر الخامة»), from «المخزن»'s issue list; nothing for a piece already issued or one it doesn't stock.
+  const whEntry = (item) => (whOut && window.AdminWarehouseOut ? AdminWarehouseOut.entryFor(item, whOut) : null); // wh:
+  const whLine = (item) => (whOut && window.AdminWarehouseOut ? AdminWarehouseOut.lineHtml(whEntry(item)) : ''); // wh:
+  const whActs = (item) => (whOut && window.AdminWarehouseOut ? AdminWarehouseOut.actionsHtml(whEntry(item)) : ''); // wh:
   function row(item) {
     if (IN_REVIEW.has(item.status)) return reviewQueueRow(item);
     const next = NEXT[item.status];
@@ -1773,7 +1807,7 @@
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
           <strong>${esc(tr(item.productName))}</strong> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}
-          ${houseLine(item)}${planLine(item)}
+          ${houseLine(item)}${planLine(item)}${whLine(item)}
           ${sampleNote(item)}
           <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [POD.sidesText(item.sides)])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
@@ -1781,6 +1815,7 @@
         </div>
         <div class="queue-actions">
           <button class="btn btn-sm" type="button" data-toggle-item="${item.id}" aria-expanded="${isOpen}" aria-haspopup="dialog">${esc(t('admin.details'))}</button>
+          ${whActs(item)}
           ${item.house || making || item.plan ? '' : sendButton(item)}
           ${item.plan ? (item.plan.done ? `<button class="btn btn-sm btn-primary" type="button" data-item="${item.id}" data-status="printed">${esc(t('plan.finish'))}</button>` : '') : item.house ? houseButtons(item, false) : `<button class="btn btn-sm ${item.status === 'queued' || making ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>`}
         </div>
@@ -2317,7 +2352,7 @@
         <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
         ${panelX()}
         <div class="na-job-sub"><span>${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of })].join(SEP()))}</span> <button class="link-btn" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
-        ${houseLine(item)}${sampleNote(item)}
+        ${houseLine(item)}${whLine(item)}${whActs(item)}${sampleNote(item)}
       </header>
       <div class="na-panel-body">
         <section class="na-card na-job-top${shots.length === 1 ? ' one' : ''}${many ? ' many' : ''}">${many ? pages : pics}<div class="na-job-spec"><h3>${esc(t('job.spec'))}</h3>${spec(item, true)}${jobSkus(item)}</div></section>
@@ -3312,8 +3347,10 @@
       // Don't redraw while the admin is typing in a send form, or the reason a job goes back to Review (QA 25 Nov).
       if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.send-panel, .back-review') && lastQueue) return;
       if (!housesData) housesData = await adminApi('/api/admin/houses').catch(() => null);
+      const wo = can('wh') && window.AdminWarehouseOut ? AdminWarehouseOut.data().catch(() => null) : null; // wh: the cards' warehouse lines
       const q = await adminApi('/api/admin/queue');
       await ensureOrders([...q.printing, ...q.waiting, ...q.toShip]);
+      whOut = await wo; // wh:
       renderQueue((lastQueue = q));
     } else if (tab === 'review') await loadReview();
     else if (tab === 'houses') renderHouses((housesData = await adminApi('/api/admin/houses')));
@@ -3327,6 +3364,7 @@
       if (tab === 'cash') cashPlacesList = null; // (renamed or new places are offered with the next payment)
       await AdminFinance.show(tab, { auto });
     }
+    else if (tab === 'warehouse' && window.AdminWarehouse) await AdminWarehouse.show({ auto }); // wh: «المخزن»
     else if (tab === 'problems' && window.AdminProblems) await AdminProblems.show({ auto });
     else if (tab === 'housejobs' && window.AdminHouseJobs) await AdminHouseJobs.show({ auto });
     else if (tab === 'stats' && window.AdminStats) await AdminStats.show({ auto });
@@ -3380,6 +3418,7 @@
     if (tab === 'houses' && housesData) renderHouses(housesData);
     if (tab === 'accounts' && window.AdminAccounts) AdminAccounts.onLang();
     if (window.AdminBooks) AdminBooks.onLang(); // acct: «الدفاتر» (#142)
+    if (window.AdminWarehouse) AdminWarehouse.onLang(); // wh: «المخزن»
     if (tab === 'coupons' && couponData) renderCoupons(couponData);
     if (tab === 'customers' && customerData) renderCustomers(customerData);
     if (tab === 'staff') AdminStaff.onLang();
@@ -4743,6 +4782,8 @@
   if (window.AdminStats) AdminStats.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   // acct: «الدفاتر», the second row of tabs inside «الحسابات» (Management's plan, 1 Dec 2026, #142).
   if (window.AdminBooks) AdminBooks.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g), sentForApproval }); // acct:
+  // wh: «المخزن», a menu item of its own (Management's plan and pictures, #202).
+  if (window.AdminWarehouse) AdminWarehouse.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), sentForApproval }); // wh:
   // «التسويق» (#139, stage 1).
   if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });

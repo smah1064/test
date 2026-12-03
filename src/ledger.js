@@ -60,6 +60,9 @@ const FIXED = [
   { code: '1500', kind: 'asset', name: L('Machines and equipment', 'الماكينات والأجهزة'), sub: 'asset' },
   { code: '1590', kind: 'asset', minus: true, name: L('Accumulated depreciation', 'مجمع الإهلاك'), sub: 'asset' },
   { code: '2100', kind: 'liability', name: L('Suppliers', 'الموردين'), sub: 'party' },
+  // (wh: «المخزن» plan §3.8, W-32: goods the storekeeper counted in before Finance entered their bill, at the supplier's
+  // listed price; cleared when the bill is matched to the receipt note.)
+  { code: '2120', kind: 'liability', name: L('Goods received, bill not entered', 'بضاعة وصلت ولم تصل فاتورتها'), sub: 'party' },
   { code: '2150', kind: 'liability', name: L('Printers & workshops', 'المطابع والورش'), sub: 'party' },
   { code: '2200', kind: 'liability', name: L('Cheques to pay', 'شيكات تحت الدفع') },
   { code: '2300', kind: 'liability', name: L("Customers' advance payments", 'دفعات مقدمة من العملاء') },
@@ -78,6 +81,9 @@ const FIXED = [
   { code: '4400', kind: 'income', minus: true, name: L('Refunds after delivery', 'مرتجعات ومبالغ اترجعت') },
   { code: '4500', kind: 'income', name: L('Other income', 'إيرادات تانية') },
   { code: '5100', kind: 'cost', name: L('Materials used', 'الخامات المستخدمة') },
+  // (wh: «المخزن» W-77, issue #205: packaging issued in bulk to the packing table, on its own account (Management, 3 Dec
+  // 2026); src/wh-issue.js BULK_ACCOUNT is the one setting.)
+  { code: '5150', kind: 'cost', name: L('Packaging used', 'التغليف المستخدم') },
   { code: '5200', kind: 'cost', name: L('Printers & workshops', 'الطباعة والتنفيذ عند المطابع والورش') },
   { code: '5300', kind: 'cost', name: L('Courier cost', 'تكلفة الشحن') },
   { code: '5400', kind: 'cost', name: L('Waste and stock differences', 'هالك وفروق جرد') },
@@ -387,8 +393,13 @@ function postPayables(db, out, ctx) {
   // §4 stock out at its FIFO cost as it is now (owed pieces re-priced by stock.settleOwed): use Dr 5100 (5500 for a
   // gift extra), waste or a count shortage Dr 5400; Cr 1300. A move taken back (undone) makes nothing.
   for (const m of db.stockMoves || []) {
-    if (m.undone || m.kind === 'return' || !(Number(m.cost) > 0)) continue;
-    const acc = m.kind === 'use' ? (m.note === 'gift' ? '5500' : '5100') : '5400';
+    // (wh: a transfer between sizes × colours or places is not posted: the pieces stay ours, in 1300.)
+    if (m.undone || m.kind === 'return' || m.kind === 'transfer' || !(Number(m.cost) > 0)) continue;
+    // (wh: a bulk issue names its account: packaging, W-22. A workshop's gap it pays for, stage 3 (W-46): Dr its account,
+    // 2150 with the party, off what we owe it.)
+    // (wh: «المخزن» W-78: a shortage at the warehouse's first count, Dr 3300 «أرباح محتجزة»: what the books had before it.)
+    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : '5100') : m.kind === 'charge' && m.partyId ? partyCode(m.partyId) : m.kind === 'count' && m.opening ? '3300' : '5400';
+    const drLine = m.kind === 'charge' && m.partyId ? dr(acc, m.cost, { party: m.partyId }) : dr(acc, m.cost);
     // (#184: materials used for an order's item follow its sale too: through 1320 until the order ships or is
     // cancelled, as a printer's charge does.)
     const it = m.kind === 'use' && m.itemId ? ctx.items.get(m.itemId) : null;
@@ -400,13 +411,19 @@ function postPayables(db, out, ctx) {
       if (mDone) out.push(entry(`sm-${m.id}-done`, mDone, `${mDone}T20:00:00.000Z`, { ...src, wip: true }, L(`Stock use ${m.orderNo || ''}: its order ${it.order.cancelled ? 'cancelled' : 'shipped'}`, `اتستخدم ${m.orderNo || ''}: الطلب ${it.order.cancelled ? 'اتلغى' : 'اتشحن'}`), [dr(acc, m.cost), cr('1320', m.cost)]));
       continue;
     }
-    out.push(entry(`sm-${m.id}`, m.date || dayOf(m.createdAt), m.createdAt, { type: 'stockMove', id: m.id, materialId: m.materialId, kind: m.kind, orderNo: m.orderNo || '' }, L(`Stock ${m.kind}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `${m.kind === 'use' ? 'اتستخدم' : m.kind === 'waste' ? 'هالك' : 'عجز جرد'}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`), [dr(acc, m.cost), cr('1300', m.cost)]));
+    const said = m.kind === 'charge' ? L(`Charged to ${ctx.partyName(m.partyId)}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `على ${ctx.partyName(m.partyId)}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`)
+      : m.kind === 'count' && m.opening ? L(`First count, short: ${ctx.materialName(m.materialId)}`, `عجز أول جرد: ${ctx.materialName(m.materialId)}`) // wh: W-78
+      : L(`Stock ${m.kind}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `${m.kind === 'use' ? 'اتستخدم' : m.kind === 'waste' ? 'هالك' : 'عجز جرد'}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`);
+    out.push(entry(`sm-${m.id}`, m.date || dayOf(m.createdAt), m.createdAt, { type: 'stockMove', id: m.id, materialId: m.materialId, kind: m.kind, orderNo: m.orderNo || '', ...(m.partyId ? { partyId: m.partyId } : {}) }, said, [drLine, cr('1300', m.cost)]));
   }
   // §4 count surplus (a 'count' lot): Dr 1300 / Cr 5400. Lots from bills are posted with their bill.
+  // (wh: «المخزن» W-78, Management 3 Dec 2026: a surplus at the warehouse's first count (`opening`) is what was there
+  // before the books: Cr 3300 «أرباح محتجزة», not this month's profit.)
   for (const l of db.stockLots || []) {
     if (l.source !== 'count' || l.void || l.voided) continue;
     const v = round2(l.qty * l.unitCost);
-    out.push(entry(`sl-${l.id}`, l.date, l.createdAt, { type: 'stockLot', id: l.id, materialId: l.materialId }, L(`Count surplus: ${ctx.materialName(l.materialId)}`, `زيادة جرد: ${ctx.materialName(l.materialId)}`), [dr('1300', v), cr('5400', v)]));
+    const memo = l.opening ? L(`First count, surplus: ${ctx.materialName(l.materialId)}`, `زيادة أول جرد: ${ctx.materialName(l.materialId)}`) : L(`Count surplus: ${ctx.materialName(l.materialId)}`, `زيادة جرد: ${ctx.materialName(l.materialId)}`); // wh:
+    out.push(entry(`sl-${l.id}`, l.date, l.createdAt, { type: 'stockLot', id: l.id, materialId: l.materialId }, memo, [dr('1300', v), cr(l.opening ? '3300' : '5400', v)])); // wh: W-78
   }
 }
 
@@ -483,7 +500,8 @@ const EXTRA_RULES = [];
 const addRule = (fn) => { EXTRA_RULES.push(fn); };
 
 /** The accounts the system keeps by itself: their opening is worked out from the records before the start date. */
-const AUTO_OPENING = ['1300', '1320', '2300', '2310', '2320'];
+// (wh: 2120 «بضاعة وصلت ولم تصل فاتورتها» too: the system keeps it, from the warehouse's receipt notes. W-32.)
+const AUTO_OPENING = ['1300', '1320', '2300', '2310', '2320', '2120'];
 
 /**
  * The books of a shop: { startDate, entries (dated ≥ start, oldest first), opening (the entry dated start), auto
@@ -897,5 +915,6 @@ module.exports = {
   round2, categoriesOf, categoryOf, cleanCategories, nextCategoryCode, chart, placeCode, boxCode, partyCode, expenseAccount,
   entry, dr, cr, move, build, addRule, openingLines, openingCheck, autoOpeningFor, cleanOpening, cleanManual, locked,
   totals, trialBalance, incomeStatement, balanceSheet, accountLedger, redactBooks, periodRange, moneyNow, voidRecord, signed, kindOf,
+  FIXED_CODES, // wh: stage 4 (a customer return goes back to the account it was used to)
   _clearCache: () => { cache = { stamp: null, month: null, books: null }; },
 };
