@@ -28,27 +28,33 @@ async function houseFor(call) {
   return r.json;
 }
 
-/** Sent to the test printer: the item is «being made» (printing). */
-async function sendOut(call, itemId) {
-  const h = await houseFor(call);
-  const r = await answer(await call(`/api/admin/items/${encodeURIComponent(itemId)}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['png'] }));
+/** The day agreed with the printer: a few days on (a job still to be made is sent with one, today or later). */
+const dueDay = () => new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+
+/**
+ * Sent to the test printer (or `opts.houseId`, a printer or workshop of the test's own; `opts.formats`, other files):
+ * the item is «being made» (printing).
+ */
+async function sendOut(call, itemId, opts = {}) {
+  const houseId = opts.houseId || (await houseFor(call)).id;
+  const r = await answer(await call(`/api/admin/items/${encodeURIComponent(itemId)}/send`, 'POST', { houseId, channel: 'whatsapp', formats: opts.formats || ['png'], due: dueDay() }));
   if (r.status !== 200) throw new Error(`not sent: ${r.status} ${r.text}`);
   return r.json;
 }
 
 /** Back from the printer (sent first when it wasn't): waiting to be checked. */
-async function bringBack(call, itemId) {
+async function bringBack(call, itemId, opts = {}) {
   const r = await answer(await call(`/api/admin/items/${encodeURIComponent(itemId)}/house-back`, 'POST', {}));
   if (r.status === 200) return r.json;
-  await sendOut(call, itemId);
+  await sendOut(call, itemId, opts);
   const again = await answer(await call(`/api/admin/items/${encodeURIComponent(itemId)}/house-back`, 'POST', {}));
   if (again.status !== 200) throw new Error(`not back: ${again.status} ${again.text}`);
   return again.json;
 }
 
 /** Made outside and checked good: sent, back, «سليمة ✓» (printed). Answers the PATCH's answer. */
-async function madeOutside(call, itemId) {
-  await bringBack(call, itemId);
+async function madeOutside(call, itemId, opts = {}) {
+  await bringBack(call, itemId, opts);
   return answer(await call(`/api/admin/items/${encodeURIComponent(itemId)}`, 'PATCH', { status: 'printed' }));
 }
 
