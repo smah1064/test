@@ -391,8 +391,9 @@ for (const lang of ['ar', 'en']) {
 // #229 point 3 (UI/UX review, Management "Yes 1 to 4", 3 Dec): on a phone in English the job card's size chips sat one
 // per line; the colour and count columns now stay narrow, so the chips sit side by side, words whole, as in Arabic.
 for (const lang of ['en', 'ar']) {
-  for (const width of [360, 390]) {
-    test(`#229 3. the job card's size chips sit side by side on a phone (${lang}, ${width} px)`, { timeout: 120000 }, async () => {
+  // (#232: on a computer too, where the picture beside it leaves the table about 300 px.)
+  for (const width of [360, 390, 1366]) {
+    test(`#229 3. / #232 the job card's size chips sit side by side (${lang}, ${width} px)`, { timeout: 120000 }, async () => {
       const { ctx, page } = await signIn('owner', { lang, width });
       await goTab(page, 'queue');
       await page.waitForSelector(`[data-toggle-item="${C.teeItem}"]`, { state: 'attached' });
