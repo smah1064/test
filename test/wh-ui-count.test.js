@@ -195,7 +195,7 @@ test('W-48 blind: «جرد» never works out the number the system expects; it s
 test('the words: both languages, the same {placeholders}, every key built from a state there, none left over', () => {
   const built = [
     ...['one', 'two', 'few', 'many'].map((x) => `wh.cnt.n.${x}`),
-    ...['ok', 'waiting', 'applied', 'rejected', 'recount'].map((x) => `wh.cnt.st.${x}`),
+    ...['ok', 'waiting', 'applied', 'rejected', 'recount', 'cancelled'].map((x) => `wh.cnt.st.${x}`), // (#226: cancelled)
     ...['waiting', 'applied', 'rejected'].map((x) => `wh.cnt.tail.${x}`),
     ...['ok', 'applied', 'rejected', 'waiting', 'opening'].map((x) => `wh.dec.res.${x}`),
     ...['approve', 'again', 'reject', 'stale'].map((x) => `wh.dec.done.${x}`),

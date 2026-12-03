@@ -119,10 +119,11 @@ function byPlace(db, materialId, variantId) {
 // ---------- A stock item as the screens show it ----------
 /**
  * One stock item: its details, its lines (each: on the shelf in our warehouse, at printers & workshops, available,
- * low), and its totals. `reserved` (stage 2): { [variantId]: qty } held for paid orders. Quantities and money are all
- * here: the routes take out what a person may not see.
+ * low), and its totals. `reserved` (stage 2): { [variantId]: qty } held for paid orders. `wasteHeld` (#222): { [variantId]:
+ * qty } held by waste waiting for Management (wh-house wasteByMaterial): on the shelf, not available. Quantities and
+ * money are all here: the routes take out what a person may not see.
  */
-function itemRow(db, m, product, { reserved = {} } = {}) {
+function itemRow(db, m, product, { reserved = {}, wasteHeld = {} } = {}) {
   const lines = linesOf(db, m, product).map((v) => {
     const shelf = stock.stockOf(db, m.id, { variantId: v.id, placeId: MAIN });
     const all = stock.stockOf(db, m.id, { variantId: v.id });
@@ -133,8 +134,10 @@ function itemRow(db, m, product, { reserved = {} } = {}) {
     for (const k of Object.keys(places)) if (isWay(k)) delete places[k];
     const atWorkshops = round3(all.qty - shelf.qty - onTheWay);
     const held = round3(reserved[v.id] || 0);
-    const available = round3(shelf.qty - held);
-    return { ...v, shelf: shelf.qty, reserved: held, available, atWorkshops, onTheWay, byPlace: places, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
+    // (#222: the pieces waiting waste holds stay on the shelf till Management decides, but are no one's to use.)
+    const waste = round3(wasteHeld[v.id] || 0);
+    const available = round3(shelf.qty - held - waste);
+    return { ...v, shelf: shelf.qty, reserved: held, wasteHeld: waste, available, atWorkshops, onTheWay, byPlace: places, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
   });
   // (Linked to a product but counted before it was: what is still unnamed shows as its own line until the first count.)
   if (m.productId && product) {
@@ -143,7 +146,8 @@ function itemRow(db, m, product, { reserved = {} } = {}) {
     if (Math.abs(rest.qty) > 1e-9 || rest.value > 0) {
       const way = round3(Object.entries(byPlace(db, m.id, '')).filter(([k]) => isWay(k)).reduce((n, [, q]) => n + q, 0));
       const held = round3(reserved[''] || 0);
-      lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf: restShelf.qty, reserved: held, available: round3(restShelf.qty - held), atWorkshops: round3(rest.qty - restShelf.qty - way), onTheWay: way, byPlace: {}, value: rest.value, low: false });
+      const waste = round3(wasteHeld[''] || 0);
+      lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf: restShelf.qty, reserved: held, wasteHeld: waste, available: round3(restShelf.qty - held - waste), atWorkshops: round3(rest.qty - restShelf.qty - way), onTheWay: way, byPlace: {}, value: rest.value, low: false });
     }
   }
   const sum = (k) => round3(lines.reduce((n, l) => n + (Number(l[k]) || 0), 0));
@@ -154,7 +158,7 @@ function itemRow(db, m, product, { reserved = {} } = {}) {
     ...(m.code ? { code: m.code } : {}), ...(m.location ? { location: m.location } : {}),
     suppliers: m.suppliers || [], ...(m.note ? { note: m.note } : {}), ...(m.archived ? { archived: true } : {}), ...(m.gift ? { gift: true } : {}),
     byVariant: Boolean(m.productId && product), lines,
-    shelf: sum('shelf'), reserved: sum('reserved'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'),
+    shelf: sum('shelf'), reserved: sum('reserved'), wasteHeld: sum('wasteHeld'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'),
     stockValue: round2(lines.reduce((n, l) => n + (Number(l.value) || 0), 0)),
     low: lines.some((l) => l.low), lowLines: lines.filter((l) => l.low).length,
     opened: openedIds(db).has(m.id),

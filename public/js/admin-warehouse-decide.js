@@ -160,6 +160,8 @@ window.AdminWarehouseDecide = (() => {
       if (h.move) facts.push(t('wh.dec.lastMove', { no: h.move.no, when: when(h.move.at) }));
       if (h.count) facts.push(t('wh.dec.lastCount', { res: t(`wh.dec.res.${h.count.res}`), day: day(h.count.date) }));
       if (Array.isArray(l.tries) && l.tries.length) facts.push(t('wh.dec.tries', { n: num(l.tries.length) }));
+      // (#222: the system's number is the shelf less the waste waiting on the line: said, with its notes.)
+      if (Number(l.wasteHeld) > 0) facts.push(t('wh.dec.wasteHeld', { shelf: num((Number(l.system) || 0) + Number(l.wasteHeld)), n: num(l.wasteHeld), nos: (l.wasteNos || []).join(ar() ? '، ' : ', ') }));
       const b = (d, label, cls = '') => `<button type="button" class="btn ${cls}" data-whd-cnt="${d}" data-whd-id="${esc(n.id)}" data-whd-k="${esc(k)}" ${dis}>${esc(t(label))}</button>`;
       return `<div class="whd-line" data-whd-line="${esc(k)}">
         <p class="whd-what"><b>${noteNo(n.no)}${esc(sep())}${esc(lineName(l))}</b>${l.code ? ` <small class="muted">${code(l.code)}</small>` : ''}</p>
@@ -203,7 +205,7 @@ window.AdminWarehouseDecide = (() => {
         const h = qtyOf(house[k] == null || house[k] === '' ? '0' : house[k], { min: 0 });
         const waste = h === undefined || h > lost ? '—' : num(round3(lost - h));
         return `<tr><td data-l="${esc(t('wh.col.item'))}">${esc(lineName(named))}</td><td class="n" data-l="${esc(t('wh.dec.gap.lost'))}">${num(lost)}</td>
-          <td class="n" data-l="${esc(t('wh.dec.gap.house'))}"><input type="text" inputmode="decimal" autocomplete="off" class="whd-in" data-whd-key="house|${esc(n.id)}|${esc(k)}" value="${esc(house[k] || '')}" placeholder="${num(0)}" aria-label="${esc(`${t('wh.dec.gap.house')}: ${lineName(named)}`)}"></td>
+          <td class="n" data-l="${esc(t('wh.dec.gap.house'))}"><input type="text" inputmode="${!named.unit || named.unit === 'piece' ? 'numeric' : 'decimal'}" autocomplete="off" class="whd-in" data-whd-key="house|${esc(n.id)}|${esc(k)}" value="${esc(house[k] || '')}" placeholder="${num(0)}" aria-label="${esc(`${t('wh.dec.gap.house')}: ${lineName(named)}`)}"></td>
           <td class="n" data-l="${esc(t('wh.dec.gap.waste'))}" data-whd-waste="${esc(k)}">${waste}</td></tr>`;
       }).join('');
       body = `<table class="wt stack whd-split"><thead><tr><th>${esc(t('wh.col.item'))}</th><th class="n">${esc(t('wh.dec.gap.lost'))}</th><th class="n">${esc(t('wh.dec.gap.house'))}</th><th class="n">${esc(t('wh.dec.gap.waste'))}</th></tr></thead><tbody>${rows}</tbody></table>

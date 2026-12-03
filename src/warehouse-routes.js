@@ -100,7 +100,8 @@ const WORDS = {
   whCountClosed: { en: 'That count is closed: every line was counted.', ar: 'الجرد ده اتقفل: كل سطوره اتجردت.' },
   whReadyHanded: { en: 'Pieces were handed over to a workshop for it: it is being made there.', ar: 'اتسلم لورشة قطع عشانها: بتتعمل هناك.' },
   whCountBusy: { en: '{name} is being counted already ({no}): it is counted there.', ar: '{name} بيتجرد دلوقتي ({no}): بيتجرد هناك.' },
-  whNotAtHouse: { en: 'The workshop holds only {have} of {name} from us now: check what it has.', ar: 'الورشة معاها {have} بس من {name} بتوعنا دلوقتي: راجع اللي معاها.' },
+  // (#220: the workshop named, «{place}», and the line.)
+  whNotAtHouse: { en: '{place} holds only {have} of «{name}» from us now: check what it has.', ar: '{place} معاها {have} بس من «{name}» بتوعنا دلوقتي: راجع اللي معاها.' },
   whCountSaved: { en: 'That line was already counted. Management can have it counted again.', ar: 'السطر ده اتجرد قبل كده. الإدارة تقدر تطلب إنه يتجرد تاني.' },
   whCountDecided: { en: 'Nothing of that count waits for a decision.', ar: 'مفيش حاجة في الجرد ده مستنية قرار.' },
   whCountDecision: { en: 'Decide each line waiting: approve, count again, or reject.', ar: 'قرر كل سطر مستني: موافقة، ولا يتجرد تاني، ولا رفض.' },
@@ -118,10 +119,24 @@ const WORDS = {
   // (Stages 5 and 6)
   // (The same four without the number, for whoever doesn't see quantities: QA of 3 Dec 2026, W-74.)
   whNotOnShelfBlind: { en: 'Our shelf doesn\'t have that many of «{name}». Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا مفيهوش العدد ده من «{name}». استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
-  whNotAtHouseBlind: { en: 'The workshop doesn\'t hold that many of {name} from us now: check what it has.', ar: 'الورشة مش معاها العدد ده من {name} بتوعنا دلوقتي: راجع اللي معاها.' },
+  whNotAtHouseBlind: { en: '{place} doesn\'t hold that many of «{name}» from us now: check what it has.', ar: '{place} مش معاها العدد ده من «{name}» بتوعنا دلوقتي: راجع اللي معاها.' },
   whBackTooManyBlind: { en: 'More than is still out for «{name}».', ar: 'أكتر من اللي لسه بره من «{name}».' },
   whReturnTooManyBlind: { en: 'More than the item used of «{name}».', ar: 'أكتر من اللي القطعة استخدمته من «{name}».' },
   whNoteGone: { en: 'That warehouse note isn\'t there.', ar: 'الإذن ده مش موجود.' },
+  // #222: waste waiting for Management holds its pieces (QA, 3 Dec 2026). (Each with its version without the number.)
+  whWasteHeld: { en: '{held} of «{name}» are held by waste waiting for Management ({nos}): only {free} are free now. Wait for his decision on it.', ar: '{held} من «{name}» محجوزين لهالك مستني موافقة الإدارة ({nos}): المتاح دلوقتي {free} بس. استنى قرار الإدارة عليه.' },
+  whWasteHeldBlind: { en: 'Some of «{name}» are held by waste waiting for Management ({nos}): not that many are free now. Wait for his decision on it.', ar: 'جزء من «{name}» محجوز لهالك مستني موافقة الإدارة ({nos}): العدد ده مش متاح دلوقتي. استنى قرار الإدارة عليه.' },
+  whWasteNotOnShelf: { en: 'Our shelf shows only {have} of «{name}», and waste waiting for Management can only be pieces on the shelf. Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا عليه {have} بس من «{name}»، والهالك اللي مستني موافقة الإدارة لازم يكون من اللي على الرف. استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
+  whWasteNotOnShelfBlind: { en: 'Our shelf doesn\'t have that many of «{name}», and waste waiting for Management can only be pieces on the shelf. Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا مفيهوش العدد ده من «{name}»، والهالك اللي مستني موافقة الإدارة لازم يكون من اللي على الرف. استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
+  whWasteShort: { en: 'Our shelf has only {left} of «{name}» left and this waste is {qty}: approved, the shelf would go below zero. Have it counted, or reject it and report what is really spoiled.', ar: 'الرف فاضل عليه {left} بس من «{name}» والهالك ده {qty}: لو اتوافق عليه الرف هيبقى بالسالب. اطلب جرده، أو ارفضه وبلّغ عن التالف فعلاً.' },
+  // #216: an item counted in pieces takes whole numbers (litres, metres, rolls keep their decimals).
+  whWhole: { en: '«{name}» is counted in pieces: write a whole number.', ar: '«{name}» بيتعدّ بالقطعة: اكتب رقم صحيح من غير كسور.' },
+  // #226: a count in progress cancelled.
+  whCountCancelled: { en: 'That count was cancelled: start a new one.', ar: 'الجرد ده اتلغى: ابدأ جرد جديد.' },
+  whCountWaits: { en: 'A difference of this count waits for Management: it is his to decide, so the count can\'t be cancelled.', ar: 'فيه فرق في الجرد ده مستني الإدارة: القرار ليها، فالجرد مينفعش يتلغي.' },
+  // #227: a photo is evidence for Management's decision: none once he decided.
+  whPhotoDecided: { en: 'Management already decided on {no}: no more photos can be added to it.', ar: 'الإدارة قررت خلاص في {no}: مينفعش تتحط عليه صور تانية.' },
+  whWasteShortBlind: { en: 'Our shelf doesn\'t have this waste\'s pieces of «{name}» any more: approved, it would go below zero. Have it counted, or reject it and report what is really spoiled.', ar: 'الرف مبقاش عليه قطع الهالك ده من «{name}»: لو اتوافق عليه هيبقى بالسالب. اطلب جرده، أو ارفضه وبلّغ عن التالف فعلاً.' },
   whLabelsEmpty: { en: 'Choose the stock items to print labels for.', ar: 'اختار الأصناف اللي هتطبع لها ملصقات.' },
   // #230 (Management, 3 Dec 2026: "A, one blank per product"): a second blank linked to the same product, refused.
   whBlankLinked: { en: '{product} is already linked to “{name}”.', ar: 'المنتج «{product}» مربوط بالفعل بصنف «{name}».' },
@@ -135,7 +150,7 @@ const QTY_KEYS = new Set(['shelf', 'reserved', 'available', 'atWorkshops', 'byPl
   'onTheWay', 'fromBill', 'early', 'noBill', 'billed', 'need', 'short', 'matched',
   'good', 'spoiled', 'missing', 'unused', 'pieces', 'charged', 'wasted', 'held',
   'system',
-  'held', 'heldBefore', 'heldAfter', 'totalIn', 'totalOut', 'handed', 'stillOut', 'gapWaiting', 'lossRate']);
+  'held', 'heldBefore', 'heldAfter', 'wasteHeld', 'totalIn', 'totalOut', 'handed', 'stillOut', 'gapWaiting', 'lossRate']);
 const MONEY_KEYS = new Set(['value', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts', 'chargedCost', 'wastedCost',
   'gapWaitingCost']);
 function strip(v, keys, depth = 0) {
@@ -193,11 +208,12 @@ function mount(app, deps) {
    * what is still out, what an item used): for whoever doesn't see quantities they say it without the number, so a
    * blind count stays blind (QA of 3 Dec 2026, W-74).
    */
-  const BLIND_ERRORS = { whNotOnShelf: 'whNotOnShelfBlind', whNotAtHouse: 'whNotAtHouseBlind', whBackTooMany: 'whBackTooManyBlind', whReturnTooMany: 'whReturnTooManyBlind' };
+  const BLIND_ERRORS = { whNotOnShelf: 'whNotOnShelfBlind', whNotAtHouse: 'whNotAtHouseBlind', whBackTooMany: 'whBackTooManyBlind', whReturnTooMany: 'whReturnTooManyBlind',
+    whWasteHeld: 'whWasteHeldBlind', whWasteNotOnShelf: 'whWasteNotOnShelfBlind', whWasteShort: 'whWasteShortBlind' };
   const fail = (req, status, r) => {
     const blind = !perms(req).has('wh.qty') && BLIND_ERRORS[r.error];
     if (!blind) return new HttpError(status, r.error, r.params || {});
-    const { have, left, ...rest } = r.params || {};
+    const { have, left, free, held, qty, ...rest } = r.params || {};
     return new HttpError(status, blind, rest);
   };
   /** What the screens need to know about the person: their warehouse permissions. */
@@ -212,8 +228,10 @@ function mount(app, deps) {
     return out;
   };
   const reservedNow = () => whOut.reservations(store.db, openItems());
-  const rowOf = (m, res = null) => {
-    const row = wh.itemRow(store.db, m, m.productId ? productOf(m.productId) : null, { reserved: (res && res.byMaterial.get(m.id)) || {} });
+  /** #222: what waste waiting for Management holds, per stock item (wh-house wasteByMaterial). */
+  const wasteNow = () => whHouse.wasteByMaterial(whHouse.wasteHeld(store.db));
+  const rowOf = (m, res = null, waste = wasteNow()) => {
+    const row = wh.itemRow(store.db, m, m.productId ? productOf(m.productId) : null, { reserved: (res && res.byMaterial.get(m.id)) || {}, wasteHeld: waste.get(m.id) || {} });
     // #214: a blank linked to a product: whether its product's recipe (what paid orders hold) takes it.
     const use = wh.recipeState(store.db, m);
     return use ? { ...row, recipeUse: use } : row;
@@ -240,7 +258,8 @@ function mount(app, deps) {
   app.get('/api/admin/warehouse', guard, (req, res) => {
     const db = store.db;
     const held = reservedNow();
-    const items = (db.materials || []).map((m) => rowOf(m, held));
+    const waste = wasteNow();
+    const items = (db.materials || []).map((m) => rowOf(m, held, waste));
     const opened = wh.openedIds(db);
     res.json(view(req, {
       // (Stage 2: today's to-dos on the home screen.)
@@ -415,9 +434,19 @@ function mount(app, deps) {
   });
 
   // ---------- The first count (W-17) ----------
+  /** #216: the first count too: an item counted in pieces takes whole numbers (wh-house qtyFor's rule). */
+  const wholeOpening = (lines) => {
+    for (const l of lines) {
+      const m = stock.materialOf(store.db, l.materialId);
+      if (whHouse.wholeOnly(m) && !Number.isInteger(l.counted)) return { error: 'whWhole', params: { name: m ? m.name : '' } };
+    }
+    return null;
+  };
   const openingPlan = (req) => {
     const r = wh.cleanOpening(store.db, req.body, { productOf });
     if (r.error) throw new HttpError(r.error === 'materialGone' ? 404 : 400, r.error, r.params || {});
+    const w = wholeOpening(r.lines);
+    if (w) throw new HttpError(400, w.error, w.params);
     return r;
   };
   const openingSaid = (n) => {
@@ -431,6 +460,8 @@ function mount(app, deps) {
     const n = store.mutate((db) => {
       const r = wh.cleanOpening(db, req.body, { productOf });
       if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : 400, r);
+      const whole = wholeOpening(r.lines);
+      if (whole) throw new HttpError(400, whole.error, whole.params);
       const w = req.adminWho || {};
       // (Approved by Management: who approved it, kept on the note; signed in with the shared password, 'owner'.)
       return wh.applyOpening(db, r.lines, { date, at, by: whoName(req), newId: () => crypto.randomUUID(), productOf, approvedBy: w.approvalId ? String(w.approvedBy || 'owner') : null });
@@ -569,7 +600,9 @@ function mount(app, deps) {
     }
     const to = whOut.BULK_TO.includes(b.to) ? b.to : '';
     const r = store.mutate((db) => {
-      const x = whOut.issueItems(db, { entries: found.map((f) => ({ order: f.order, item: f.item, args: useArgsOf(f.order, f.item) })), date, at, by: whoName(req), newId: () => crypto.randomUUID(), to, takenBy });
+      const x = whOut.issueItems(db, { entries: found.map((f) => ({ order: f.order, item: f.item, args: useArgsOf(f.order, f.item) })), date, at, by: whoName(req), newId: () => crypto.randomUUID(), to, takenBy, productOf });
+      // (#222: pieces held by waste waiting for Management: the message names the line and the notes.)
+      if (x.error === 'whWasteHeld') throw fail(req, 409, x);
       if (x.error) throw many ? new HttpError(409, `${x.error}Order`, { no: x.orderNo }) : new HttpError(409, x.error);
       return x;
     });
@@ -595,7 +628,7 @@ function mount(app, deps) {
     lockCheck(date);
     const n = store.mutate((db) => {
       const r = whOut.cleanBulk(db, req.body, { productOf });
-      if (r.error) throw new HttpError(r.error === 'materialGone' ? 404 : 400, r.error);
+      if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : r.error === 'whWasteHeld' ? 409 : 400, r);
       return whOut.applyBulk(db, { ...r, date, at, by: whoName(req), newId: () => crypto.randomUUID() });
     });
     res.locals.summary = L(`Bulk issue ${n.no} to ${toWord[n.to].en}: ${linesSaid(n.lines, 'en')}`, `صرف للتشغيل ${n.no} لـ${toWord[n.to].ar}: ${linesSaid(n.lines, 'ar')}`);
@@ -605,7 +638,8 @@ function mount(app, deps) {
   app.get('/api/admin/warehouse/tobuy', guard, (req, res) => {
     const db = store.db;
     const held = reservedNow();
-    const rows = (db.materials || []).map((m) => rowOf(m, held));
+    const waste = wasteNow();
+    const rows = (db.materials || []).map((m) => rowOf(m, held, waste));
     const lines = whOut.toBuy(db, rows, held);
     const groups = new Map();
     for (const l of lines) {
@@ -698,7 +732,7 @@ function mount(app, deps) {
       // (Issued already, or done: its pieces are with production, never handed over again from our shelf. Review, 2 Dec.)
       if (stock.tookFor(db, f.item.id) || f.item.status === 'printed' || f.item.status === 'shipped') throw new HttpError(409, 'whIssued');
       const r = whHouse.cleanHandover(db, b, { parties: parties(), productOf });
-      if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : 400, r);
+      if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : r.error === 'whWasteHeld' ? 409 : 400, r);
       // (Due back: as sent, else the day agreed when the job was sent to that workshop.)
       const due = r.due || (trip && trip.houseId === r.party.houseId && trip.due ? trip.due : null);
       return whHouse.applyHandover(db, { ...r, due, order: f.order, item: f.item, jobId: job ? job.id : null, date, at, by: whoName(req), newId: uuid });
@@ -721,7 +755,7 @@ function mount(app, deps) {
     const n = store.mutate((db) => {
       const ho = whHouse.noteOf(db, req.params.id, 'handover');
       if (!ho) throw new HttpError(404, 'whHandoverGone');
-      const r = whHouse.cancelHandover(db, ho, { date, at, by: whoName(req), newId: uuid });
+      const r = whHouse.cancelHandover(db, ho, { date, at, by: whoName(req), newId: uuid, productOf, place: partyName(ho.partyId) });
       if (r.error) throw fail(req, 409, r);
       takeBackFor(db, ho, ho.lines, { date, at, by: whoName(req) });
       return r;
@@ -738,7 +772,7 @@ function mount(app, deps) {
     const out = store.mutate((db) => {
       const ho = whHouse.noteOf(db, req.params.id, 'handover');
       if (!ho) throw new HttpError(404, 'whHandoverGone');
-      const r = whHouse.cleanBack(db, ho, req.body);
+      const r = whHouse.cleanBack(db, ho, req.body, { productOf, place: partyName(ho.partyId) });
       if (r.error) throw fail(req, r.error === 'whHandoverCancelled' || r.error === 'whNotAtHouse' ? 409 : 400, r);
       const n = whHouse.applyBack(db, ho, { ...r, date, at, by: whoName(req), newId: uuid });
       takeBackFor(db, ho, r.lines.filter((l) => l.unused > 0).map((l) => ({ materialId: l.materialId, variantId: l.variantId, qty: l.unused })), { date, at, by: whoName(req) });
@@ -761,8 +795,8 @@ function mount(app, deps) {
     const n = store.mutate((db) => {
       const note = whHouse.noteOf(db, req.params.id, 'back');
       if (!note) throw new HttpError(404, 'whGapGone');
-      const r = whHouse.cleanDecision(note, req.body);
-      if (r.error) throw new HttpError(r.error === 'whGapDecided' ? 409 : 400, r.error);
+      const r = whHouse.cleanDecision(note, req.body, db);
+      if (r.error) throw new HttpError(r.error === 'whGapDecided' ? 409 : 400, r.error, r.params || {});
       return whHouse.applyDecision(db, note, { ...r, date, at, by: whoName(req), newId: uuid });
     });
     const who = partyName(n.partyId);
@@ -797,9 +831,10 @@ function mount(app, deps) {
    * decides them); the person counting sees what they counted and whether it matched, so a line counted again is
    * still blind.
    */
-  const BLIND = new Set(['system', 'diff', 'value', 'tries']);
+  // (#222: and how many of the shelf waiting waste holds: Management's to read the expected number.)
+  const BLIND = new Set(['system', 'diff', 'value', 'tries', 'wasteHeld']);
   const countRow = (n, req) => {
-    const v = whControl.countView(n);
+    const v = whControl.countView(n, whHouse.wasteHeld(store.db));
     const row = { ...noteRow(v), lines: named(v.lines) };
     if (perms(req).has('approvals')) return row;
     return { ...row, lines: row.lines.map((l) => {
@@ -821,7 +856,7 @@ function mount(app, deps) {
     return {
       countsOpen: counts.filter((n) => n.status === 'open').length,
       monthCountDue: anyLine && !month.done && Number(month.due.slice(8)) - Number(today.slice(8)) <= 3,
-      spotDue: anyLine && !counts.some((n) => n.kind === 'spot' && n.week === week),
+      spotDue: anyLine && !counts.some((n) => n.kind === 'spot' && n.week === week && n.status !== 'cancelled'),
       countsWaiting: whControl.waitingCounts(db).length,
       wasteWaiting: whControl.waitingWaste(db).length,
     };
@@ -831,13 +866,14 @@ function mount(app, deps) {
     const today = day(new Date().toISOString());
     const spot = whControl.spotPick(db, today, productOf);
     const counts = countNotes(db);
-    const spotNote = counts.find((n) => n.kind === 'spot' && n.week === spot.week);
+    const spotNote = counts.find((n) => n.kind === 'spot' && n.week === spot.week && n.status !== 'cancelled');
     res.json(view(req, {
       me: mine(req),
       month: whControl.monthCount(db, today),
       spot: { week: spot.week, from: spot.from, lines: named(spot.lines), noteId: spotNote ? spotNote.id : null },
-      open: counts.filter((n) => n.status !== 'done').map((n) => countRow(n, req)),
-      done: counts.filter((n) => n.status === 'done').slice(-30).reverse().map((n) => countRow(n, req)),
+      // (#226: a cancelled count is with the finished ones.)
+      open: counts.filter((n) => n.status !== 'done' && n.status !== 'cancelled').map((n) => countRow(n, req)),
+      done: counts.filter((n) => n.status === 'done' || n.status === 'cancelled').slice(-30).reverse().map((n) => countRow(n, req)),
       // (For a count of the storekeeper's choosing: every line the warehouse counts.)
       lines: named(whControl.countableLines(db, productOf)),
     }));
@@ -872,7 +908,7 @@ function mount(app, deps) {
       const note = countNotes(db).find((x) => x.id === req.params.id);
       if (!note) throw new HttpError(404, 'whCountGone');
       const r = whControl.saveCount(db, note, { lines: (req.body || {}).lines, needsOk, date, at, by: whoName(req), newId: uuid });
-      if (r.error) throw new HttpError(r.error === 'whCountClosed' || r.error === 'whCountSaved' ? 409 : 400, r.error);
+      if (r.error) throw new HttpError(r.error === 'whCountClosed' || r.error === 'whCountSaved' || r.error === 'whCountCancelled' ? 409 : 400, r.error, r.params || {});
       return r;
     });
     const { note, saved } = out;
@@ -881,6 +917,21 @@ function mount(app, deps) {
     res.locals.summary = L(`Counted ${saved.length} line${saved.length === 1 ? '' : 's'} of ${note.no}: ${off.length ? `${off.length} with a difference${waiting ? ', waiting for Management' : ', put in'}` : 'all match'}`,
       `جرد ${arNum(saved.length)} سطر من ${note.no}: ${off.length ? `${arNum(off.length)} فيهم فرق${waiting ? '، مستني الإدارة' : '، اتسجل'}` : 'كله مظبوط'}`);
     res.json(view(req, { note: countRow(note, req) }));
+  });
+  // #226: a count in progress cancelled from its screen, by whoever may count (wh.count) or Management, while nothing of
+  // it waits for Management. Its lines still to count are dropped and free for other counts.
+  app.post('/api/admin/warehouse/counts/:id/cancel', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    const n = store.mutate((db) => {
+      const note = countNotes(db).find((x) => x.id === req.params.id);
+      if (!note) throw new HttpError(404, 'whCountGone');
+      const r = whControl.cancelCount(db, note, { date, at, by: whoName(req) });
+      if (r.error) throw new HttpError(409, r.error);
+      return r.note;
+    });
+    res.locals.summary = L(`Cancelled count ${n.no} (${kindSaid[n.kind || 'free'].en})`, `لغى الجرد ${n.no} (${kindSaid[n.kind || 'free'].ar})`);
+    res.json(view(req, { note: countRow(n, req) }));
   });
   // Management's decision on a count's differences: { all: 'approve'|'again'|'reject' } or { lines: [{ materialId,
   // variantId, decision }] }.
@@ -913,8 +964,8 @@ function mount(app, deps) {
     lockCheck(date);
     const needsOk = perms(req).has('wh.wasteNeedsOk');
     const n = store.mutate((db) => {
-      const r = whControl.cleanWaste(db, req.body, { productOf });
-      if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : 400, r);
+      const r = whControl.cleanWaste(db, req.body, { productOf, needsOk });
+      if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : r.error === 'whWasteHeld' ? 409 : 400, r);
       return whControl.applyWaste(db, { ...r, needsOk, date, at, by: whoName(req), newId: uuid });
     });
     res.locals.summary = L(`Waste ${n.no} (${n.reason}): ${linesSaid(n.lines, 'en')}${n.status === 'waiting' ? '; waiting for Management' : ''}`, `هالك ${n.no} (${n.reason}): ${linesSaid(n.lines, 'ar')}${n.status === 'waiting' ? '؛ مستني الإدارة' : ''}`);
@@ -930,11 +981,13 @@ function mount(app, deps) {
     const n = store.mutate((db) => {
       const note = (db.stockNotes || []).find((x) => x.id === req.params.id && x.type === 'waste');
       if (!note) throw new HttpError(404, 'whWasteGone');
-      const r = whControl.decideWaste(db, note, { approve: b.approve, why: b.why, date, at, by: whoName(req), newId: uuid });
-      if (r.error) throw new HttpError(409, r.error);
+      const r = whControl.decideWaste(db, note, { approve: b.approve, why: b.why, date, at, by: whoName(req), newId: uuid, productOf });
+      if (r.error) throw fail(req, 409, r);
       return r.note;
     });
-    res.locals.summary = L(`Waste ${n.no} ${b.approve ? 'approved' : 'rejected'}`, `هالك ${n.no} ${b.approve ? 'اتوافق عليه' : 'اترفض'}`);
+    // (#225: a rejection with its reason, as the storekeeper reads it on the waste.)
+    const why = !b.approve && n.decided && n.decided.why ? n.decided.why : '';
+    res.locals.summary = L(`Waste ${n.no} ${b.approve ? 'approved' : 'rejected'}${why ? `: ${why}` : ''}`, `هالك ${n.no} ${b.approve ? 'اتوافق عليه' : 'اترفض'}${why ? `: ${why}` : ''}`);
     res.json(view(req, { note: wasteRow(n) }));
   });
 
@@ -964,7 +1017,7 @@ function mount(app, deps) {
     const date = day(at);
     lockCheck(date);
     const n = store.mutate((db) => {
-      const r = whControl.cleanReturn(db, f.order, f.item.id, b);
+      const r = whControl.cleanReturn(db, f.order, f.item.id, b, { productOf });
       if (r.error) throw fail(req, r.error === 'whReturnNotShipped' ? 409 : 400, r);
       return whControl.applyReturn(db, { order: f.order, item: f.item, ...r, date, at, by: whoName(req), newId: uuid });
     });
@@ -1063,6 +1116,9 @@ function mount(app, deps) {
       const need = { back: 'wh.workshop', waste: 'wh.waste', receipt: 'wh.receive' }[cur.type];
       if (!need) throw new HttpError(400, 'whPhotoNote');
       if (!perms(req).has(need)) throw new HttpError(403, 'noPermission');
+      // (#227: waste once Management approved or rejected it, or a workshop's gap he decided: its photos are closed.)
+      const decided = (x) => Boolean((x.type === 'waste' && x.decided) || (x.type === 'back' && x.decision));
+      if (decided(cur)) throw new HttpError(409, 'whPhotoDecided', { no: cur.no });
       if (!dataDir || !sharp || !Buffer.isBuffer(req.body) || req.body.length < 100) throw new HttpError(400, 'badImage');
       let jpg;
       try {
@@ -1070,6 +1126,7 @@ function mount(app, deps) {
       } catch (e) { throw new HttpError(400, 'badImage'); }
       const n = store.mutate((db) => {
         const note = (db.stockNotes || []).find((x) => x.id === cur.id);
+        if (decided(note)) throw new HttpError(409, 'whPhotoDecided', { no: note.no });
         note.photos ||= [];
         if (note.photos.length >= 6) throw new HttpError(429, 'whTooManyPhotos');
         const k = note.photos.reduce((m, x) => Math.max(m, x.n), 0) + 1;

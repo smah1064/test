@@ -68,9 +68,11 @@ function reservations(db, open) {
  */
 function waitingItems(db, res) {
   const left = new Map();
+  // (#222: less what waste waiting for Management holds: those pieces are no order's.)
+  const held = whHouse.wasteHeld(db);
   const shelf = (materialId, variantId) => {
     const k = `${materialId}\u0000${variantId === undefined ? '*' : variantId}`;
-    if (!left.has(k)) left.set(k, stock.stockOf(db, materialId, { variantId, placeId: MAIN }).qty);
+    if (!left.has(k)) left.set(k, round3(stock.stockOf(db, materialId, { variantId, placeId: MAIN }).qty - ((held.get(whHouse.keyOf(materialId, variantId)) || {}).qty || 0)));
     return k;
   };
   const out = new Map();
@@ -93,17 +95,19 @@ function waitingItems(db, res) {
  * note in the person's name. Returns { note, moves } or { error } ('whIssued': already taken; 'whNothingToIssue';
  * 'whHandedOver': all it takes is with a workshop, or came back made).
  */
-function issueItem(db, { order, item, args, date, at, by = null, newId, to = '', takenBy = null }) {
-  return issueItems(db, { entries: [{ order, item, args }], date, at, by, newId, to, takenBy });
+function issueItem(db, { order, item, args, date, at, by = null, newId, to = '', takenBy = null, productOf = null }) {
+  return issueItems(db, { entries: [{ order, item, args }], date, at, by, newId, to, takenBy, productOf });
 }
 /**
  * Several items on one note «إذن صرف» (the picture's OUT note for three orders; W-67): every item checked before
  * anything changes (store.mutate keeps no copy to undo), then each takes its share, all under one note. Returns
  * { note, moves } or { error, itemId, orderNo } for the first item that can't be issued. `to`: the printing room or
- * the packing table; `takenBy`: who took the pieces (their name, as `by`).
+ * the packing table; `takenBy`: who took the pieces (their name, as `by`). `productOf`: the catalogue's product (to
+ * name a size × colour in a refusal).
  */
-function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy = null }) {
+function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy = null, productOf = null }) {
   const plans = [];
+  const held = whHouse.wasteHeld(db);
   for (const { order, item, args } of entries) {
     const fail = (error) => ({ error, itemId: item.id, orderNo: order.number });
     if (taken(db, item.id)) return fail('whIssued');
@@ -111,6 +115,9 @@ function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy 
     const plan = whHouse.planLeft(db, item, args);
     if (!plan.length) return fail(stock.planForItem(db, item, args).length ? 'whHandedOver' : 'whNothingToIssue');
     plans.push(plan);
+    // (#222: not the pieces waste waiting for Management holds; the first item that would use them is named.)
+    const h = whHouse.heldCheck(db, plans.flat(), productOf, held);
+    if (h) return { ...h, itemId: item.id, orderNo: order.number };
   }
   const noteId = newId();
   const moves = [];
@@ -197,10 +204,13 @@ function cleanBulk(db, body, { productOf }) {
     const vid = typeof l.variantId === 'string' ? l.variantId : '';
     const ids = wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).filter((x) => !x.gone).map((x) => x.id);
     if (!ids.includes(vid) || lines.some((x) => x.materialId === m.id && x.variantId === vid)) return { error: 'whVariant' };
-    const qty = stock.qtyOf(l.qty);
-    if (qty === undefined) return { error: 'badQty' };
-    lines.push({ materialId: m.id, variantId: vid, qty });
+    const q = whHouse.qtyFor(m, l.qty); // (#216: whole pieces)
+    if (q.error) return q;
+    lines.push({ materialId: m.id, variantId: vid, qty: q.qty });
   }
+  // (#222: not the pieces waste waiting for Management holds.)
+  const h = whHouse.heldCheck(db, lines, productOf);
+  if (h) return h;
   return { to: b.to, lines, note: text(b.note, 300) };
 }
 /** A bulk issue, applied: each line used from our shelf, first in first out (never blocked: what isn't there is owed). */

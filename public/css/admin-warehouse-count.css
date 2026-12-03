@@ -17,6 +17,8 @@
 .whm .wcnt-row.saved{background:var(--soft)}
 .whm .wcnt-row.hit{background:#fffbea;box-shadow:inset 3px 0 0 var(--amber)}
 .whm .wcnt-row small .tg{margin-inline-start:4px}
+/* #222: «ماتعدّش الهالك المستني موافقة: WST-…» under a line still to count. */
+.whm .wcnt-row small.wcnt-waste{display:block;margin-top:2px;color:#8a5a00;overflow-wrap:anywhere}
 .whm .wcnt-foot{justify-content:space-between;margin-top:12px}
 .whm .wcnt-foot>.wacts{flex-wrap:wrap}
 .whm .wcnt-find{width:100%;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);font:inherit;font-size:16px}
@@ -27,6 +29,8 @@
 .whm table.wt tr[data-wcnt-open]{cursor:pointer}
 .whm [data-wh-part="count"] .rule{flex-wrap:nowrap;align-items:flex-start}
 .whm .wcnt-wnote b .tg{margin-inline-start:6px}
+/* #225: Management's reason under rejected waste. */
+.whm .wcnt-wnote small.wcnt-why{display:block;margin-top:2px;color:#9b1c12;overflow-wrap:anywhere}
 .whm table.wt tr.flag td{background:#fffbea}
 
 /* ---------- Starting one: the lines chosen ---------- */

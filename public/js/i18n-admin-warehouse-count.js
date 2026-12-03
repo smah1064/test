@@ -33,6 +33,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.blindYou': ["The system's number isn't shown to you: only Management sees it.", 'الرقم اللي في السيستم مش هيظهر لك: الإدارة بس اللي بتشوفه.'],
   'wh.cnt.typeCount': ['type the count', 'اكتب العدد'],
   'wh.cnt.byUnit': ['by the {unit}', 'بال{unit}'],
+  // #222: pieces set aside for waste waiting for approval are not counted with the shelf.
+  'wh.cnt.wasteOut': ['Don\'t count the waste waiting for approval:', 'ماتعدّش الهالك المستني موافقة:'],
   'wh.cnt.ofN': ['{n} of {total}', '{n} من {total}'],
   'wh.cnt.save': ['Save the count', 'سجّل الجرد'],
   'wh.cnt.find': ['Find a line: a name or a code', 'دوّر على سطر: الاسم أو الكود'],
@@ -49,6 +51,15 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.st.applied': ['Difference put in', 'الفرق اتسجل'],
   'wh.cnt.st.rejected': ['Management kept the old number', 'الإدارة سابت الرقم القديم'],
   'wh.cnt.st.recount': ['Count it again', 'عِدّه تاني'],
+  // #226: a count in progress cancelled.
+  'wh.cnt.st.cancelled': ['Not counted: cancelled', 'ما اتعدّش: اتلغى'],
+  'wh.cnt.stc.cancelled': ['Cancelled', 'اتلغى'],
+  'wh.cnt.cancel': ['Cancel the count', 'إلغاء الجرد'],
+  'wh.cnt.cancelAsk': ['Cancel count {no}?', 'تلغي الجرد {no}؟'],
+  'wh.cnt.cancelNote': ['What was typed and not saved is dropped, and its lines are free for another count. Lines already saved stay as they are.', 'اللي اتكتب ومتسجلش هيتشال، وسطوره هتبقى فاضية لجرد تاني. السطور اللي اتسجلت هتفضل زي ما هي.'],
+  'wh.cnt.cancelOk': ['Cancel the count', 'الغِ الجرد'],
+  'wh.cnt.cancelDone': ['{no} cancelled.', '{no} اتلغى.'],
+  'wh.cnt.cancelledRule': ['Cancelled by {who} {when}: its lines weren\'t counted.', 'لغاه {who} {when}: سطوره ما اتعدّتش.'],
   // «بعد ما يتسجل».
   'wh.cnt.after': ['After saving', 'بعد ما يتسجل'],
   'wh.cnt.afterMatch1': ['1 item matches: nothing to do.', 'صنف واحد مظبوط: مفيش حاجة تتعمل.'],
@@ -126,6 +137,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.w.none': ['No waste recorded.', 'مفيش هالك متسجل.'],
   'wh.cnt.w.st.done': ['Taken off', 'اتخصم'],
   'wh.cnt.w.st.rejected': ['Rejected', 'اترفض'],
+  'wh.cnt.w.why': ['Management\'s reason:', 'سبب الإدارة:'], // #225
 
   // ---------- The warehouse's cards in «الموافقات» (js/admin-warehouse-decide.js) ----------
   'wh.dec.title': ['Warehouse: waiting for your decision', 'المخزن: مستني قرارك'],
@@ -147,6 +159,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.res.waiting': ['a difference, waiting', 'فيه فرق مستني'],
   'wh.dec.res.opening': ['the first count', 'الجرد الأول'],
   'wh.dec.tries': ['counted {n} times before', 'اتعدّ قبل كده {n} مرة'],
+  // #222: the system's number leaves out the waste waiting for approval on the line.
+  'wh.dec.wasteHeld': ['on the shelf {shelf}, of them {n} waste waiting for approval ({nos})', 'على الرف {shelf}، منهم {n} هالك مستني موافقة ({nos})'],
   'wh.dec.approve': ['Approve the difference', 'اعتمد الفرق'],
   'wh.dec.again': ['Count it again', 'عِدّه تاني'],
   'wh.dec.reject': ['Reject', 'ارفض'],

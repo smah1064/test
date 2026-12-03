@@ -183,7 +183,8 @@ test('the server\'s refusals are said in the card: more than the shelf holds, a 
   assert.strictEqual(await page.locator('#wh-root [data-ws-sq="0"].bad').count(), 1, 'more than the shelf: marked before sending');
   await page.click('#wh-root [data-ws-give]');
   await page.waitForSelector('#wh-root .ws-err');
-  assert.match(await text(page, '#wh-root .ws-err'), /الرف عندنا عليه ١٧ بس من «مج سيراميك أبيض»/);
+  // (#220: the size × colour named.)
+  assert.match(await text(page, '#wh-root .ws-err'), /الرف عندنا عليه ١٧ بس من «مج سيراميك أبيض · أبيض [^»]+»/);
   // Nothing typed: said before sending.
   await page.fill('#wh-root [data-ws-sq="0"]', '0');
   await page.click('#wh-root [data-ws-give]');
@@ -310,7 +311,8 @@ test('W-66: a cancel when the workshop holds less than the slip is refused, and 
   await page.click('#wh-root [data-ws-cancel]');
   await page.click('dialog.ask-form button[value=ok]');
   await page.waitForSelector('#wh-root .ws-slip .ws-err');
-  assert.match(await text(page, '#wh-root .ws-slip .ws-err'), /الورشة معاها ٠ بس من/);
+  // (#220: the workshop and the line named.)
+  assert.match(await text(page, '#wh-root .ws-slip .ws-err'), /مطبعة النور معاها ٠ بس من «مج سيراميك أبيض · أبيض [^»]+»/);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
