@@ -46,7 +46,8 @@ function production(db) {
 }
 /**
  * Our places, `main` first, then the others in the order they were added.
- * Each: { id, name: { en, ar }, address?, production, archived?, named }. `archived`: archived ones too.
+ * Each: { id, name: { en, ar }, address?, production, archived?, named, createdAt? (the places added) }. `archived`:
+ * archived ones too.
  */
 function list(db, { archived = false } = {}) {
   const prod = production(db);
@@ -57,7 +58,7 @@ function list(db, { archived = false } = {}) {
   }
   for (const r of records(db)) {
     if (r.id === MAIN || !isOurs(r.id) || (r.archived && !archived)) continue;
-    out.push({ id: r.id, name: r.name, ...(r.address ? { address: r.address } : {}), production: prod === r.id, ...(r.archived ? { archived: true } : {}), named: true });
+    out.push({ id: r.id, name: r.name, ...(r.address ? { address: r.address } : {}), production: prod === r.id, ...(r.archived ? { archived: true } : {}), named: true, ...(r.createdAt ? { createdAt: r.createdAt } : {}) });
   }
   return out;
 }
