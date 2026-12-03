@@ -79,7 +79,7 @@ test('labels and a scan for the storekeeper; the reports, the stock\'s value onl
   r = await call('/api/admin/warehouse/reports/value');
   assert.strictEqual(r.status, 200, r.text);
   const b = books();
-  assert.deepStrictEqual([r.json.total.all.value, r.json.total.all.qty], [b.b1300, 10]);
+  assert.deepStrictEqual([r.json.total.all.value, r.json.total.all.units], [b.b1300, [{ unit: 'piece', qty: 10 }]], 'the quantity per unit (#218)');
   assert.strictEqual(b.b1300, b.value);
   // (One item's moves: quantities for the storekeeper, the money for Management.)
   r = await call(`/api/admin/warehouse/reports/moves?materialId=${mat}`, 'GET', undefined, keeper);

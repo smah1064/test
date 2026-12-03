@@ -64,8 +64,14 @@ window.AdminWarehouseRep = (() => {
   const placeKind = (p) => (p === 'main' || !p ? 'main' : String(p).startsWith('h-') ? 'house' : String(p).startsWith('w-') ? 'way' : 'other');
   /** A workshop's loss: (spoiled + missing) ÷ what came back, in % (null when nothing came back). */
   const lossOf = (r) => { const back = ['good', 'unused', 'spoiled', 'missing'].reduce((s, k) => s + (Number(r && r[k]) || 0), 0); return back > 0 ? Math.round(((Number(r.spoiled) || 0) + (Number(r.missing) || 0)) / back * 1000) / 10 : null; };
+  /**
+   * Which form a counted word takes, as the warehouse's lines (wh.lines.*): 1, 2, 3–10, else; a part of one or a minus
+   * takes the last («١٫٥ قطعة»). #223.
+   */
+  const formOf = (n) => { const v = Number(n); return v === 1 ? 'one' : v === 2 ? 'two' : Number.isInteger(v) && v >= 3 && v <= 10 ? 'few' : 'many'; };
+  const UNITS = ['piece', 'sheet', 'meter', 'sqm', 'kg', 'liter', 'roll', 'pack'];
 
-  const helpers = { REPORTS, reportsFor, reportOf, SLOW_DAYS, slowDays, query, monthStart, moveGroup, GROUPS, moveKey, placeKind, lossOf };
+  const helpers = { REPORTS, reportsFor, reportOf, SLOW_DAYS, slowDays, query, monthStart, moveGroup, GROUPS, moveKey, placeKind, lossOf, formOf };
   if (typeof document === 'undefined' || !window.AdminWarehouse) return { helpers };
 
   // ==================== The page ====================
@@ -122,6 +128,34 @@ window.AdminWarehouseRep = (() => {
     if (k === 'way') return kit.t('wh.rep.wayFrom', { name: kit.partyName(String(p).slice(2)) || '' });
     return p;
   };
+  /**
+   * #218: a quantity in its unit: «قطعة واحدة», «٢٬١٦١ قطعة», «٤ لتر», "27 metres". Whole pieces take the warehouse's
+   * piece forms (wh.in.pieces.*, #223); a minus or another unit the dashboard's (fin.u.<unit>.*, with the number).
+   */
+  function qtyIn(kit, n, unit) {
+    const v = Number(n) || 0;
+    const u = UNITS.includes(unit) ? unit : 'piece';
+    const form = formOf(Math.abs(v));
+    return u === 'piece' && v > 0 ? kit.t(`wh.in.pieces.${form}`, { n: kit.num(v) }) : kit.t(`fin.u.${u}.${form}`, { n: kit.num(v) });
+  }
+  /** #218: quantities of several units, each in its own («٢٬١٦١ قطعة، ٤ لتر، ٢٧ متر»), never added; '' when none is known. */
+  const unitsText = (kit, units) => kit.dots((units || []).filter((x) => has(x.qty)).map((x) => qtyIn(kit, x.qty, x.unit)));
+  /**
+   * The same in a cell: a unit's quantity never split over two lines, the units may wrap; each joint as kit.dots makes it
+   * («، » by an Arabic number, W-72), kept with the unit before it, so a «·» never starts a line alone (#218).
+   */
+  const unitsHtml = (kit, units) => {
+    const xs = (units || []).filter((x) => has(x.qty)).map((x) => qtyIn(kit, x.qty, x.unit));
+    const joint = (a, b) => { const j = kit.dots([a, b]); return j.slice(a.length, j.length - b.length).trimEnd(); };
+    return xs.length ? `<span class="wh-rep-units">${xs.map((x, i) => `<span class="wh-rep-uq">${kit.esc(i < xs.length - 1 ? x + joint(x, xs[i + 1]) : x)}</span>`).join(' ')}</span>` : '';
+  };
+  /**
+   * #211: a table whose foot's cells carry their column's label, as the rows' do (kit.table's foot has none): on a phone
+   * the total stacks into a card like the rows above it, each number under its label.
+   */
+  const tableWithFoot = (kit, cols, rows, foot, cls) => kit.table(cols, rows, null, cls).replace(/<\/table>$/, () => `<tfoot><tr class="wh-rep-tot">${foot.map((c, i) => `<td class="${(cols[i] && cols[i][1]) || ''}"${i && cols[i] ? ` data-l="${kit.esc(cols[i][0])}"` : ''}>${c}</td>`).join('')}</tr></tfoot></table>`);
+  /** #212: a cell's name, tags and the rest kept in one flow, so on a phone (a flex cell) a tag stays a small pill by the name. */
+  const flow = (html) => `<span class="wh-rep-it">${html}</span>`;
   const dayOf = (kit, d) => kit.esc(kit.day(d) || d || '');
   const period = (kit, s) => kit.t('wh.rep.period', { from: kit.day(s.from) || '…', to: kit.day(s.to) || '…' });
   const printBtn = (kit) => `<button type="button" class="btn btn-sm btn-dark" data-wh-rep-print>🖨️ ${kit.esc(kit.t('wh.rep.print'))}</button>`;
@@ -132,23 +166,27 @@ window.AdminWarehouseRep = (() => {
   function valueHtml(kit, d, s, forPrint = false) {
     const { t, esc } = kit;
     const total = d.total || {};
-    const box = (k, label, cls = '') => kit.numBox(M(kit, (total[k] || {}).value), label, esc(t('wh.rep.qtyN', { n: N(kit, (total[k] || {}).qty) })), cls);
+    // #218: the whole, each place and each kind add items of different units: their quantity per unit, never one number.
+    const qtyWords = (x) => unitsText(kit, x && x.units) || N(kit, null);
+    const box = (k, label, cls = '') => kit.numBox(M(kit, (total[k] || {}).value), label, esc(t('wh.rep.qtyN', { n: qtyWords(total[k]) })), cls);
     const nums = `<div class="wnums four">${box('all', t('wh.rep.all'), 'lock')}${box('main', t('wh.rep.main'))}${box('houses', t('wh.rep.houses'))}${box('way', t('wh.rep.way'))}</div>`;
     const kinds = Object.entries(d.byKind || {});
-    const byKind = kinds.length ? `<div class="wchips wh-rep-kinds">${kinds.map(([k, v]) => `<span class="wchip">${kit.kindTag(k)} ${M(kit, v.value)} <small>${esc(t('wh.rep.qtyN', { n: N(kit, v.qty) }))}</small></span>`).join('')}</div>` : '';
+    const byKind = kinds.length ? `<div class="wchips wh-rep-kinds">${kinds.map(([k, v]) => `<span class="wchip">${kit.kindTag(k)} ${M(kit, v.value)} <small>${esc(t('wh.rep.qtyN', { n: qtyWords(v) }))}</small></span>`).join('')}</div>` : '';
     const cols = [[t('wh.col.item')], [t('wh.rep.main'), 'n'], [t('wh.rep.houses'), 'n'], [t('wh.rep.way'), 'n'], [t('wh.rep.col.qty'), 'n'], [t('wh.rep.col.value'), 'n']];
     // (Nothing there: a dash, not «٠ ج.م.».)
     const cell = (x) => (x && !x.qty && !x.value ? '<span class="muted">—</span>' : `${N(kit, x && x.qty)}${x && has(x.value) ? `<small>${M(kit, x.value)}</small>` : ''}`);
+    // (#211: the quantities and the money one block, the money under them: side by side on a phone they ran together.)
+    const totalCell = (x) => (x && !(x.units || []).length && !x.value ? '<span class="muted">—</span>' : `<span class="wh-rep-tq">${unitsHtml(kit, x && x.units) || N(kit, null)}${x && has(x.value) ? `<small>${M(kit, x.value)}</small>` : ''}</span>`);
     const rows = [];
     for (const it of d.items || []) {
       const lines = (it.lines || []).filter((l) => l.variantId);
       const open = forPrint || (s.open || {})[it.materialId];
-      rows.push({ cells: [`<b>${esc(it.name)}</b> ${kit.kindTag(it.kind)}${it.archived ? ` ${kit.tag(t('wh.rep.archived'))}` : ''}${!forPrint && lines.length ? `<small><button type="button" class="link btn-link" aria-expanded="${Boolean(open)}" data-wh-rep-open="${esc(it.materialId)}">${esc(t('wh.rep.linesBtn', { n: kit.num(lines.length) }))} ${open ? '▴' : '▾'}</button></small>` : ''}`,
+      rows.push({ cells: [flow(`<b>${esc(it.name)}</b> ${kit.kindTag(it.kind)}${it.archived ? ` ${kit.tag(t('wh.rep.archived'))}` : ''}${!forPrint && lines.length ? `<small><button type="button" class="link btn-link" aria-expanded="${Boolean(open)}" data-wh-rep-open="${esc(it.materialId)}">${esc(t('wh.rep.linesBtn', { n: kit.num(lines.length) }))} ${open ? '▴' : '▾'}</button></small>` : ''}`),
         cell(it.main), cell(it.houses), cell(it.way), `<b>${N(kit, it.all && it.all.qty)}</b> <small>${esc(kit.unit(it.unit))}</small>`, `<b>${M(kit, it.all && it.all.value)}</b>`] });
-      if (open) for (const l of lines) rows.push({ cls: 'wh-rep-sub', cells: [`${esc(lineWords(kit, it.materialId, l.variantId) || t('wh.rep.unsplit'))}${l.code ? ` ${kit.code(l.code)}` : ''}`, cell(l.main), cell(l.houses), cell(l.way), N(kit, l.all && l.all.qty), M(kit, l.all && l.all.value)] });
+      if (open) for (const l of lines) rows.push({ cls: 'wh-rep-sub', cells: [flow(`${esc(lineWords(kit, it.materialId, l.variantId) || t('wh.rep.unsplit'))}${l.code ? ` ${kit.code(l.code)}` : ''}`), cell(l.main), cell(l.houses), cell(l.way), N(kit, l.all && l.all.qty), M(kit, l.all && l.all.value)] });
     }
-    const foot = [`<b>${esc(t('wh.rep.total'))}</b>`, cell(total.main), cell(total.houses), cell(total.way), N(kit, total.all && total.all.qty), M(kit, total.all && total.all.value)];
-    return `${nums}${byKind}${rows.length ? kit.table(cols, rows, foot, forPrint ? '' : 'stack') : kit.empty(t('wh.rep.noValue'))}`;
+    const foot = [`<b>${esc(t('wh.rep.total'))}</b>`, totalCell(total.main), totalCell(total.houses), totalCell(total.way), unitsHtml(kit, total.all && total.all.units) || N(kit, null), M(kit, total.all && total.all.value)];
+    return `${nums}${byKind}${rows.length ? tableWithFoot(kit, cols, rows, foot, forPrint ? '' : 'stack') : kit.empty(t('wh.rep.noValue'))}`;
   }
 
   // ---------- «حركة صنف» ----------
@@ -171,7 +209,7 @@ window.AdminWarehouseRep = (() => {
       const money = m.type === 'in' ? m.value : m.type === 'out' ? m.cost : m.value;
       return {
         cls: gone ? 'wh-rep-void' : '',
-        cells: [dayOf(kit, m.date), m.noteNo ? kit.noteNo(m.noteNo) : '—', `${what.join(esc(kit.ar() ? '، ' : ' · '))}${gone ? ` ${kit.tag(t(m.void ? 'wh.rep.void' : 'wh.rep.undone'), 'red')}` : ''}`, m.by ? esc(kit.who(m.by)) : '<span class="muted">—</span>',
+        cells: [dayOf(kit, m.date), m.noteNo ? kit.noteNo(m.noteNo) : '—', flow(`${what.join(esc(kit.ar() ? '، ' : ' · '))}${gone ? ` ${kit.tag(t(m.void ? 'wh.rep.void' : 'wh.rep.undone'), 'red')}` : ''}`), m.by ? esc(kit.who(m.by)) : '<span class="muted">—</span>',
           `<b class="${m.qty > 0 ? 'wh-rep-in' : m.qty < 0 ? 'wh-rep-out' : ''}">${m.type === 'moved' ? N(kit, m.pieces) : signed(kit, m.qty)}</b>`, N(kit, m.held),
           ...(kit.seesPrices() ? [M(kit, money)] : [])],
       };
@@ -201,7 +239,7 @@ window.AdminWarehouseRep = (() => {
       const bad = (r.spoiled || 0) + (r.missing || 0) > 0;
       return {
         cls: bad ? 'flag' : '',
-        cells: [`<b>${esc(kit.tr(r.partyName) || kit.placeName(r.partyId) || r.partyId)}</b><small>${esc(t('wh.rep.handovers', { n: kit.num(r.handovers || 0) }))}</small>`, N(kit, r.handed), N(kit, r.good), N(kit, r.unused),
+        cells: [`<b>${esc(kit.tr(r.partyName) || kit.placeName(r.partyId) || r.partyId)}</b><small>${esc(kit.dots([t(`wh.rep.handovers.${formOf(r.handovers || 0)}`, { n: kit.num(r.handovers || 0) }), r.unit && r.unit !== 'piece' ? t('wh.rep.unitIs', { unit: kit.unit(r.unit) }) : '']))}</small>`, N(kit, r.handed), N(kit, r.good), N(kit, r.unused),
           `<b${r.spoiled > 0 ? ' class="wh-rep-out"' : ''}>${N(kit, r.spoiled)}</b>`, `<b${r.missing > 0 ? ' class="wh-rep-out"' : ''}>${N(kit, r.missing)}</b>`, N(kit, r.stillOut), has(rate) ? esc(t('wh.rep.rate', { n: kit.num(rate, 1) })) : '—',
           dec.length ? `<span class="wh-rep-dec">${dec.join(' ')}</span>` : '—'],
       };
@@ -215,12 +253,13 @@ window.AdminWarehouseRep = (() => {
     const money = kit.seesPrices();
     const cols = [[t('wh.col.item')], [t('wh.col.code')], [t('wh.rep.col.onShelf'), 'n'], ...(money ? [[t('wh.rep.col.value'), 'n']] : []), [t('wh.rep.col.lastUsed')], [t('wh.rep.col.since')]];
     const rows = (d.lines || []).map((l) => ({
-      cells: [`<b>${esc(l.name)}</b>${lineWords(kit, l.materialId, l.variantId) ? ` ${esc(lineWords(kit, l.materialId, l.variantId))}` : ''} ${kit.kindTag(l.kind)}`, l.code ? kit.code(l.code) : '—', N(kit, l.qty), ...(money ? [M(kit, l.value)] : []),
+      cells: [flow(`<b>${esc(l.name)}</b>${lineWords(kit, l.materialId, l.variantId) ? ` ${esc(lineWords(kit, l.materialId, l.variantId))}` : ''} ${kit.kindTag(l.kind)}`), l.code ? kit.code(l.code) : '—', N(kit, l.qty), ...(money ? [M(kit, l.value)] : []),
         l.lastUsed ? dayOf(kit, l.lastUsed) : esc(t('wh.rep.never')), l.since ? dayOf(kit, l.since) : '—'],
     }));
     const sum = (d.lines || []).reduce((s, l) => s + (Number(l.value) || 0), 0);
     const foot = money && rows.length ? [`<b>${esc(t('wh.rep.total'))}</b>`, '', '', M(kit, sum), '', ''] : null;
-    return rows.length ? kit.table(cols, rows, foot, forPrint ? '' : 'stack') : kit.empty(t('wh.rep.noSlow', { days: kit.num(d.days || 60) }));
+    if (!rows.length) return kit.empty(t('wh.rep.noSlow', { days: kit.num(d.days || 60) }));
+    return foot ? tableWithFoot(kit, cols, rows, foot, forPrint ? '' : 'stack') : kit.table(cols, rows, null, forPrint ? '' : 'stack');
   }
 
   // ---------- «ورقة الجرد» ----------
@@ -229,7 +268,7 @@ window.AdminWarehouseRep = (() => {
     const { t, esc } = kit;
     const cols = [[t('wh.rep.col.n'), 'n'], [t('wh.col.item')], [t('wh.rep.col.line')], [t('wh.col.code')], [t('wh.rep.col.unit')], [t('wh.rep.col.counted'), 'wh-rep-w'], [t('wh.rep.col.notes'), 'wh-rep-w']];
     const rows = (d.lines || []).map((l, i) => ({
-      cells: [kit.num(i + 1), `<b>${esc(l.name)}</b> ${kit.kindTag(l.kind)}`, esc(lineWords(kit, l.materialId, l.variantId) || '—'), l.code ? kit.code(l.code) : '—', esc(kit.unit(l.unit)), '<span class="wh-rep-blank"></span>', '<span class="wh-rep-blank"></span>'],
+      cells: [kit.num(i + 1), flow(`<b>${esc(l.name)}</b> ${kit.kindTag(l.kind)}`), esc(lineWords(kit, l.materialId, l.variantId) || '—'), l.code ? kit.code(l.code) : '—', esc(kit.unit(l.unit)), '<span class="wh-rep-blank"></span>', '<span class="wh-rep-blank"></span>'],
     }));
     const sig = `<div class="wh-rep-sig"><div>${esc(t('wh.rep.countedBy'))}</div><div>${esc(t('wh.rep.checkedBy'))}</div></div>`;
     return rows.length ? `${kit.rule('🧮', esc(t('wh.rep.blind')), 'warn')}${kit.table(cols, rows, null, forPrint ? 'wh-rep-sheet' : 'stack wh-rep-sheet')}${forPrint ? sig : ''}` : kit.empty(t('wh.rep.noSheet'));
@@ -306,6 +345,7 @@ html,body{margin:0!important;padding:0!important;background:#fff}
 .whm .wh-rep-print table.wt tr.wh-rep-sub td{background:#fbfcff;font-size:10px}
 .whm .wh-rep-print table.wt tr.wh-rep-sub td:first-child{padding-inline-start:16px}
 .whm .wh-rep-print .wh-rep-void td{color:#4a5160;text-decoration:line-through}
+.whm .wh-rep-print .wh-rep-units{white-space:normal}.whm .wh-rep-print .wh-rep-uq{white-space:nowrap}
 .whm .wh-rep-print table.wh-rep-sheet td{height:9mm}
 .whm .wh-rep-print table.wh-rep-sheet .wh-rep-w{width:26mm}
 .whm .wh-rep-print .wh-rep-sig{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}

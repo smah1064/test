@@ -326,7 +326,9 @@ window.AdminWarehouseIn = (() => {
       <div class="in-foot"><span class="muted" data-in-total>${totalSaid(k, lines.length, total)}</span><div class="wacts"><button type="button" class="btn" data-in-draft>${esc(t('wh.in.saveDraft'))}</button><button type="button" class="btn btn-primary" data-in-save${noBillWay || !sups.length ? ' disabled' : ''}>${esc(t('wh.in.save'))}</button></div></div>
     </div>`;
   }
-  const totalSaid = (k, n, total) => `<b>${k.esc(k.t('wh.in.pieces', { n: k.num(total) }))}</b>${k.esc(sep(k))}${k.esc(k.lines(n))}`;
+  // #223: «قطعة واحدة / قطعتين / ٣ قطع / ١١ قطعة», as the lines' count (wh.lines.*); a part of one takes the last.
+  const piecesSaid = (k, n) => k.t(`wh.in.pieces.${n === 1 ? 'one' : n === 2 ? 'two' : Number.isInteger(n) && n >= 3 && n <= 10 ? 'few' : 'many'}`, { n: k.num(n) });
+  const totalSaid = (k, n, total) => `<b>${k.esc(piecesSaid(k, total))}</b>${k.esc(sep(k))}${k.esc(k.lines(n))}`;
   /** «🏷️ اطبع ملصقات»: the labels part prints one label per piece that arrived on the note (needs «يطبع ملصقات QR»). */
   const labelsBtn = (k, n, { icon = false } = {}) => (k.has('wh.labels') && n && n.id
     ? `<button type="button" class="btn btn-sm" data-in-labels="${k.esc(n.id)}" data-no="${k.esc(n.no || '')}"${icon ? ` aria-label="${k.esc(k.t('wh.in.labelsNo', { no: n.no || '' }))}"` : ''}>🏷️${icon ? '' : ` ${k.esc(k.t('wh.in.labels'))}`}</button>` : '');
@@ -561,7 +563,7 @@ window.AdminWarehouseIn = (() => {
       ${lines.length ? k.table(cols, rows) : k.rule('ⓘ', esc(t('wh.in.retNothing')))}
       ${earlier ? `<p class="muted small in-p">${esc(t('wh.in.retEarlier'))}<br>${earlier}</p>` : ''}
       ${lines.length ? `<label class="f" for="in-ret-why">${esc(t('wh.in.retWhy'))}</label><input id="in-ret-why" class="win in-in" data-in-ret-why maxlength="200" dir="auto" value="${esc(r.reason || '')}" placeholder="${esc(t('wh.in.retWhyPh'))}">` : ''}
-      ${!lines.length ? '' : `<div class="in-foot"><span class="muted" data-in-ret-total>${qty ? `<b>${esc(t('wh.in.pieces', { n: k.num(total) }))}</b>` : ''}</span><div class="wacts"><button type="button" class="btn btn-primary" data-in-ret-save${!it.shipped || !lines.length ? ' disabled' : ''}>${esc(t('wh.in.retSave'))}</button></div></div>`}
+      ${!lines.length ? '' : `<div class="in-foot"><span class="muted" data-in-ret-total>${qty ? `<b>${esc(piecesSaid(k, total))}</b>` : ''}</span><div class="wacts"><button type="button" class="btn btn-primary" data-in-ret-save${!it.shipped || !lines.length ? ' disabled' : ''}>${esc(t('wh.in.retSave'))}</button></div></div>`}
     </div>`;
   }
   /** The order's items: from the warehouse's own notes (issues name the item and its order), and for whoever sees orders, the order itself. */
@@ -917,7 +919,7 @@ window.AdminWarehouseIn = (() => {
       if (it && tot && k.seesQty()) {
         let sum = 0;
         for (const l of it.lines || []) sum += qtyOf(st.ret.values[keyOf(l.materialId, l.variantId)]) || 0;
-        tot.innerHTML = `<b>${k.esc(k.t('wh.in.pieces', { n: k.num(round3(sum)) }))}</b>`;
+        tot.innerHTML = `<b>${k.esc(piecesSaid(k, round3(sum)))}</b>`;
       }
     }
   }

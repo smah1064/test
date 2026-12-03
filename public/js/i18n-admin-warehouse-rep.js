@@ -81,7 +81,13 @@ Object.assign(window.POD_STRINGS, {
   'wh.rep.col.stillOut': ['Still out', 'لسه بره'],
   'wh.rep.col.rate': ['Loss', 'الهالك'],
   'wh.rep.col.decided': ['Decided', 'القرار'],
-  'wh.rep.handovers': ['{n} hand-overs', '{n} تسليم'],
+  // #223: counted in their forms, as the lines (wh.lines.*).
+  'wh.rep.handovers.one': ['1 hand-over', 'تسليم واحد'],
+  'wh.rep.handovers.two': ['2 hand-overs', 'تسليمين'],
+  'wh.rep.handovers.few': ['{n} hand-overs', '{n} تسليمات'],
+  'wh.rep.handovers.many': ['{n} hand-overs', '{n} تسليم'],
+  // #218: a workshop's row in a unit other than pieces (metres of vinyl, litres…): its numbers are in that unit.
+  'wh.rep.unitIs': ['Unit: {unit}', 'الوحدة: {unit}'],
   'wh.rep.rate': ['{n}%', '{n}٪'],
   'wh.rep.paid': ['The workshop paid {n}', 'الورشة دفعت {n}'],
   'wh.rep.ours': ['Our waste {n}', 'هالك علينا {n}'],
