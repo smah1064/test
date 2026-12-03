@@ -125,4 +125,6 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.chMoney': [': {money}', ': {money}'],
   'wh.ws.decidedSaid': ['Decided: the workshop pays {pays}, our waste {waste}.', 'اتقرر: الورشة تتحمّل {pays}، وهالك علينا {waste}.'],
   'wh.ws.goneHo': ['That hand-over isn’t on the list any more.', 'إيصال التسليم ده مش في القايمة دلوقتي.'],
+  // (No printing in house, picture ni-w1b: one slip for several orders.)
+  'wh.ws.orders': ['Orders', 'الطلبات'],
 });

@@ -272,6 +272,14 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   storekeeper (tick «يسلّم للورش ويستلم منها»), Management, or the Operations cover (W-42). Each line is a transfer
   from our shelf to the workshop's place (`h-<houseId>`): at cost, never in the books. Only what our shelf holds
   (W-43). Due back: the day typed, else the day agreed when the job was sent to that workshop.
+- **With the send** (no printing in house, picture `ni-w1a`, W-95): the job's send panel in «الإنتاج» has «الخامة اللي
+  رايحة معاها» (`public/js/admin-warehouse-send.js`, GET `/api/admin/warehouse/send-slip`) for whoever has the tick:
+  what the job still takes, what the sending place's shelf has free and what of it is reserved for it, and «على
+  الإيصال» (by default what the shelf has). The send carries `slip: { place, lines }`; the slip is checked before the
+  files and the message (a refusal stops the send) and made inside the send's save (`handOverForSend`). Short at the
+  place: said, never a stop. **One slip for several jobs** going to the same printer or workshop (`cleanSlip` /
+  `applySlip`, also POST `…/handovers` with `jobs`): the note has `jobs` and each line its `itemId` / `orderNo`;
+  reserved, held, returned, cancelled and taken back per job; printed with an order column.
 - **An item with a hand-over** (W-44): what is still at a workshop for it, and the good pieces a workshop gave back for
   it, count as given (`heldFor`). It reserves, is issued and takes when it is done only the rest (`planLeft`, used by
   `reservations`, `issueItem` and the item-done step; less what it took already, W-62); fully handed over, issuing

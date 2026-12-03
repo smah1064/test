@@ -52,7 +52,19 @@
 /* #221: a note's number and its tags wrap together inside the cell; the number never breaks («WR-» / «0001»). */
 .whm .ws-noteid{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;max-width:100%}
 .whm .ws-noteid .note-no{white-space:nowrap}
+.whm .whs-block{border:1.5px solid var(--ink);border-radius:14px;padding:12px 14px;margin:0 0 12px;background:#fff}
+.whm .whs-h{margin:0 0 8px;font-weight:800;font-size:14.5px}
+.whm .whs-tick{display:flex;align-items:center;gap:8px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:0 0 10px;font-size:14px;cursor:pointer}
+.whm .whs-tick input{width:18px;height:18px;margin:0}
+.whm .whs-who{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px}
+.whm .whs-who .field{margin:0}
+.whm .whs-who select,.whm .whs-ro{display:flex;align-items:center;width:100%;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 10px;background:#fff;font:inherit;font-size:15px;color:var(--ink)}
+.whm .whs-ro{background:var(--soft);color:var(--ink2)}
+.whm .whs-on{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
+.whm input.whs-q{max-width:72px;padding:0 6px;text-align:center}
+.whm .whs-block .rule{margin-bottom:10px}
 @media (max-width:700px){
+  .whm .whs-who{grid-template-columns:1fr}
  .whm .ws-top .btn{flex:1}
  .whm table.wt.ws-bt td.ws-k{width:100%}
  .whm table.wt.ws-bt td.ws-k input.ws-q{max-width:96px}

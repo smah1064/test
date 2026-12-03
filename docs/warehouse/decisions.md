@@ -1042,6 +1042,32 @@ approved; the "Test" lines are filled in as each stage is built.
 - **Also fixed the same day:** three lines of «مكان التسليم» and «المطابع والورش» said «خاماتنا» for what goes to
   printers & workshops; they say «خاماتنا السادة» now (the English already said "our blanks").
 
+### W-95. The send panel's slip: stage 1 of pictures 1a / 1b (how it was built)
+- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead" on the plan in three stages (this is
+  stage 1; stage 2 is the place storekeeper's «سلّم» when the sender has no tick or another place covers a shortfall,
+  proposals 4 and 15; stage 3 is our free pieces already at the printer counting first and a job done with no slip
+  flagged, proposals 13 and 7).
+- **Built:** the block «الخامة اللي رايحة معاها» in the send panel, as picture 1a draws it, for whoever has «يسلّم
+  للورش ويستلم منها»; the slip made with the send; the printed slip with an order column for a slip of several
+  orders (picture 1b); the return form per order. Without the tick there is no block and the send goes as before.
+- **Choices inside the picture:**
+  - A refusal (more than the shelf, a piece already issued, a closed month, a place the person doesn't work in) is
+    checked before the files and the message, and stops the send with the warehouse's words: nothing goes out.
+  - If the shelf changes while the message goes out, the send stands and says the slip wasn't made (`slipError`); it
+    is made from «المخزن» → «الورش».
+  - Short at the place: a warning with our other places that have it free, never a stop. The slip carries what the
+    place has; the rest is transferred from «المخزن» (that place's own slip is stage 2).
+  - The «📦 إيصال تسليم خامات» button beside «إرسال» is gone where the block is (one way, not two).
+  - The button says what it does: «إرسال وتسليم الخامة (قطعتين)».
+- **Not in stage 1:** several jobs in one send (proposal 3's "Send with it" list) needs the main chat's
+  `POST /api/admin/send-batch`. The warehouse side is ready: a slip carries several jobs, `handOverForSend` takes
+  `jobs`, and «المخزن» can already make one slip for several orders (POST `…/handovers` with `jobs`). The slip's QR and
+  its picture going with the WhatsApp message (proposal 5) come later.
+- **The hook's shape** differs from the main chat's ask (#202, 3 Dec, 17:46): `whRoutes.handOverForSend(req, db, {
+  jobs: [{ order, item, job }], houseId, slip, due, at, dry })`. It needs `req` for who hands over and from where, and
+  throws the warehouse's HttpError. The wiring in the send route and the send panel was written by the «Warehouse»
+  chat in commits titled "Wiring (main chat to review)", marked `// wh:`.
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?

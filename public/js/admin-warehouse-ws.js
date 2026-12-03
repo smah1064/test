@@ -28,6 +28,11 @@ window.AdminWarehouseWs = (() => {
   const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
   /** A line's key: its stock item and its size × colour. */
   const keyOf = (materialId, variantId) => `${materialId || ''}\u0000${variantId || ''}`;
+  /**
+   * A return's row: its line, and its job on a slip for several (picture ni-w1b: the same piece can be on it for two
+   * orders, each its own row).
+   */
+  const rowKey = (l) => `${keyOf(l.materialId, l.variantId)}${l.itemId ? `\u0000${l.itemId}` : ''}`;
   const blank = (v) => v == null || String(v).trim() === '';
   /**
    * A printer & workshop's party id («h-…», the place its pieces are at) from what the caller knows: the party id
@@ -59,7 +64,7 @@ window.AdminWarehouseWs = (() => {
     for (const l of lines || []) {
       t.sent += Number(l.qty) || 0;
       t.out += l.left != null ? Number(l.left) || 0 : Number(l.qty) || 0;
-      const row = (typed || {})[keyOf(l.materialId, l.variantId)] || {};
+      const row = (typed || {})[rowKey(l)] || {};
       for (const k of KINDS) {
         if (blank(row[k])) continue;
         const v = qtyOf(row[k], { min: 0 });
@@ -78,8 +83,8 @@ window.AdminWarehouseWs = (() => {
   function cleanBack(lines, typed, qtyOf) {
     const out = [];
     for (const l of lines || []) {
-      const row = (typed || {})[keyOf(l.materialId, l.variantId)] || {};
-      const x = { materialId: l.materialId, variantId: l.variantId || '' };
+      const row = (typed || {})[rowKey(l)] || {};
+      const x = { ...(l.itemId ? { itemId: l.itemId } : {}), materialId: l.materialId, variantId: l.variantId || '' };
       let n = 0;
       for (const k of KINDS) {
         const v = blank(row[k]) ? 0 : qtyOf(row[k], { min: 0 });
@@ -154,7 +159,7 @@ window.AdminWarehouseWs = (() => {
   function slipText({ head, stamp, to, job, lines = [], total = '', due = '', by = '' }) {
     return [head, stamp, to, job, ...lines.map((l) => `- ${l.name}${l.code ? ` (${l.code})` : ''}${l.qty !== '' && l.qty != null ? `: ${l.qty}` : ''}`), total, due, by].filter(Boolean).join('\n');
   }
-  const helpers = { KINDS, keyOf, partyIdOf, dueState, linesOut, backTotals, cleanBack, cleanSlip, gapValue, piecesKey, groups, slipText };
+  const helpers = { KINDS, keyOf, rowKey, partyIdOf, dueState, linesOut, backTotals, cleanBack, cleanSlip, gapValue, piecesKey, groups, slipText };
 
   if (typeof document === 'undefined' || !window.AdminWarehouse) return { helpers, handover() {} };
 
@@ -332,18 +337,22 @@ window.AdminWarehouseWs = (() => {
   // ---------- The slip (WS): on paper, printed, on WhatsApp ----------
   /** The slip's «الشغل» (the product, when known) or «الطلب». */
   function jobOf(kit, ho, productName) {
+    // (One slip for several orders, picture ni-w1b: «الطلبات: POD-1409، POD-1412»; each line says its own.)
+    if (ho.jobs && ho.jobs.length > 1) return { label: kit.t('wh.ws.orders'), said: [...new Set(ho.jobs.map((j) => j.orderNo))].join(sepOf(kit)) };
     const name = kit.tr(productName || ho.productName || NAMES.get(ho.id));
     return name ? { label: kit.t('wh.ws.job'), said: `${name}${ho.orderNo ? `${sepOf(kit)}${ho.orderNo}` : ''}` } : { label: kit.t('wh.col.order'), said: ho.orderNo || '' };
   }
   function paperHtml(kit, ho) {
     const { esc, t } = kit;
     const q = kit.seesQty();
-    const rows = (ho.lines || []).map((l) => ({ cells: [esc(nameOf(kit, l)), kit.code(codeOf(kit, l)), q && l.qty != null ? kit.num(l.qty) : '—'] }));
+    // (One slip for several orders, picture ni-w1b: an order column first.)
+    const many = Boolean(ho.jobs && ho.jobs.length > 1);
+    const rows = (ho.lines || []).map((l) => ({ cells: [...(many ? [kit.code(l.orderNo || '')] : []), esc(nameOf(kit, l)), kit.code(codeOf(kit, l)), q && l.qty != null ? kit.num(l.qty) : '—'] }));
     const job = jobOf(kit, ho);
     return `<div class="paper">
         <div class="ph"><div><b>${esc(t('wh.ws.paperTitle'))}</b><span class="muted small">${kit.noteNo(ho.no)}${esc(sepOf(kit))}${esc(stamp(kit, ho.at))}</span></div><span class="logo">${esc(t('wh.ws.logo'))}</span></div>
         <p class="ws-to"><b>${esc(t('wh.ws.to'))}:</b> <bdi>${esc(houseName(kit, ho))}</bdi>${job.said ? `${esc(sepOf(kit))}<b>${esc(job.label)}:</b> <bdi>${esc(job.said)}</bdi>` : ''}</p>
-        ${kit.table([[t('wh.col.item')], [t('wh.col.code')], [t('wh.ws.col.qty'), 'n']], rows, [esc(t('wh.ws.total')), '', q ? kit.num(sum(ho.lines, 'qty')) : '—'], '')}
+        ${kit.table([...(many ? [[t('wh.col.order')]] : []), [t('wh.col.item')], [t('wh.col.code')], [t('wh.ws.col.qty'), 'n']], rows, [esc(t('wh.ws.total')), ...(many ? [''] : []), '', q ? kit.num(sum(ho.lines, 'qty')) : '—'], '')}
         ${ho.note ? `<p class="small ws-pnote"><b>${esc(t('wh.ws.note'))}:</b> ${esc(ho.note)}</p>` : ''}
         <p class="small muted ws-due">${esc(ho.due ? t('wh.ws.dueLine', { day: kit.longDay(ho.due) }) : t('wh.ws.noDueLine'))}</p>
         <div class="sig"><div class="signed">${esc(kit.who(ho.by))}</div><div>${esc(t('wh.ws.signature'))}</div></div>
@@ -362,10 +371,16 @@ window.AdminWarehouseWs = (() => {
         ${canCancel ? `<div class="wacts ws-cancel">${kit.btn(`✕ ${t('wh.ws.cancel')}`, 'data-ws-cancel', 'no-btn')}</div>` : ''}
       </div>`;
   }
+  const PRINT_CSS = '.whm .paper{border:0;box-shadow:none;max-width:none;padding:0}.whm .ws-to{margin:0 0 8px}.whm .ws-due{margin:10px 0 0}.whm .ws-by{margin:6px 0 0}';
   function printSlip(kit, d) {
     const ho = findHo(d, kit.state('ws').open);
     if (!ho) return;
-    kit.print(paperHtml(kit, ho), { title: ho.no, css: '.whm .paper{border:0;box-shadow:none;max-width:none;padding:0}.whm .ws-to{margin:0 0 8px}.whm .ws-due{margin:10px 0 0}.whm .ws-by{margin:6px 0 0}' });
+    kit.print(paperHtml(kit, ho), { title: ho.no, css: PRINT_CSS });
+  }
+  /** Prints a slip as the server gave it (the one made with the send, js/admin-warehouse-send.js). */
+  function printNote(ho) {
+    const kit = W();
+    if (kit && ho) kit.print(paperHtml(kit, ho), { title: ho.no, css: PRINT_CSS });
   }
   function sendWhatsapp(kit, d) {
     const { t } = kit;
@@ -378,7 +393,7 @@ window.AdminWarehouseWs = (() => {
       stamp: stamp(kit, ho.at),
       to: `${t('wh.ws.to')}: ${houseName(kit, ho)}`,
       job: job.said ? `${job.label}: ${job.said}` : '',
-      lines: (ho.lines || []).map((l) => ({ name: nameOf(kit, l), code: codeOf(kit, l), qty: q && l.qty != null ? kit.num(l.qty) : '' })),
+      lines: (ho.lines || []).map((l) => ({ name: `${ho.jobs && l.orderNo ? `${l.orderNo} · ` : ''}${nameOf(kit, l)}`, code: codeOf(kit, l), qty: q && l.qty != null ? kit.num(l.qty) : '' })),
       total: q ? `${t('wh.ws.total')}: ${kit.num(sum(ho.lines, 'qty'))}` : '',
       due: ho.due ? t('wh.ws.dueLine', { day: kit.longDay(ho.due) }) : t('wh.ws.noDueLine'),
       by: t('wh.ws.handedBy', { name: kit.who(ho.by) }),
@@ -469,7 +484,7 @@ window.AdminWarehouseWs = (() => {
   /** What was typed, as lines with numbers (for the gap's worth). */
   function typedLines(kit, lines, typed) {
     return lines.map((l) => {
-      const row = typed[keyOf(l.materialId, l.variantId)] || {};
+      const row = typed[rowKey(l)] || {};
       const x = { materialId: l.materialId, variantId: l.variantId };
       for (const k of KINDS) x[k] = blank(row[k]) ? 0 : kit.qtyOf(row[k], { min: 0 }) || 0;
       return x;
@@ -489,15 +504,17 @@ window.AdminWarehouseWs = (() => {
     const tot = backTotals(lines, typed, kit.qtyOf);
     const anyBack = (ho.backs || []).length > 0;
     const cell = (i, k, l) => {
-      const v = (typed[keyOf(l.materialId, l.variantId)] || {})[k];
+      const v = (typed[rowKey(l)] || {})[k];
       const bad = k === 'missing' && kit.qtyOf(v, { min: 0 }) > 0;
       return `<input class="ws-in ws-q${bad ? ' bad' : ''}" data-ws-q="${i}:${k}" inputmode="${keypad(kit, l)}" autocomplete="off" dir="auto" placeholder="${kit.num(0)}" value="${esc(v == null ? '' : v)}" aria-label="${esc(`${t(`wh.ws.k.${k}`)}: ${nameOf(kit, l)}`)}">`;
     };
     const rows = lines.map((l, i) => {
-      const row = typed[keyOf(l.materialId, l.variantId)] || {};
+      const row = typed[rowKey(l)] || {};
       const lost = ['spoiled', 'missing'].some((k) => kit.qtyOf(row[k], { min: 0 }) > 0);
       const sent = q && l.qty != null ? `${kit.num(l.left != null ? l.left : l.qty)}${l.left != null && Number(l.left) < Number(l.qty) - 1e-9 ? `<small>${esc(t('wh.ws.ofQty', { n: kit.num(l.qty) }))}</small>` : ''}` : '—';
-      return { cls: lost ? 'flag' : '', attrs: `data-ws-line="${i}"`, cells: [esc(nameOf(kit, l, short)), sent, ...KINDS.map((k) => cell(i, k, l))] };
+      // (A slip for several orders: each row says its order, picture ni-w1b.)
+      const own = ho.jobs && l.orderNo ? `<small>${kit.code(l.orderNo)}</small>` : '';
+      return { cls: lost ? 'flag' : '', attrs: `data-ws-line="${i}"`, cells: [`${esc(nameOf(kit, l, short))}${own}`, sent, ...KINDS.map((k) => cell(i, k, l))] };
     });
     const cols = [[t('wh.col.item')], [t('wh.ws.col.sent'), 'n'], ...KINDS.map((k) => [t(`wh.ws.k.${k}`), 'n ws-k'])];
     const sub = t('wh.ws.backSub', { house: iso(houseName(kit, ho)), day: kit.day(ho.date), no: ho.no });
@@ -529,7 +546,7 @@ window.AdminWarehouseWs = (() => {
     const r = root.querySelector('[data-ws-rule]');
     if (r) r.innerHTML = backRule(kit, d, ho, tot, typedLines(kit, lines, typed));
     lines.forEach((l, i) => {
-      const row = typed[keyOf(l.materialId, l.variantId)] || {};
+      const row = typed[rowKey(l)] || {};
       const tr = root.querySelector(`[data-ws-line="${i}"]`);
       if (tr) tr.classList.toggle('flag', ['spoiled', 'missing'].some((k) => kit.qtyOf(row[k], { min: 0 }) > 0));
       const miss = root.querySelector(`[data-ws-q="${i}:missing"]`);
@@ -768,7 +785,7 @@ window.AdminWarehouseWs = (() => {
       const l = linesOut(ho)[Number(i)];
       if (!l || !KINDS.includes(k)) return;
       const typed = ((st.back ||= {})[ho.id] ||= {});
-      (typed[keyOf(l.materialId, l.variantId)] ||= {})[k] = el.value;
+      (typed[rowKey(l)] ||= {})[k] = el.value;
       liveBack(kit, d, st, ho);
       return;
     }
@@ -831,6 +848,6 @@ window.AdminWarehouseWs = (() => {
     return Promise.all([opened, tab && tab.hidden ? kit.go('warehouse') : null]);
   }
 
-  return { helpers, handover };
+  return { helpers, handover, printNote };
 })();
 if (typeof module !== 'undefined') module.exports = window.AdminWarehouseWs;

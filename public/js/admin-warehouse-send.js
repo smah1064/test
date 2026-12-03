@@ -1,0 +1,283 @@
+/*
+ * The send panel's «الخامة اللي رايحة معاها» / "The blanks going with it" (no printing in house: picture ni-w1a, approved
+ * by Management on 3 Dec 2026, #202, proposal 1; docs/warehouse/noinhouse-pictures.md §1a, decisions W-93 and W-94).
+ * js/admin.js (wh: wiring) draws it in a job's send panel, for whoever hands over («يسلّم للورش ويستلم منها»,
+ * wh.workshop; the server checks again):
+ *
+ *  - «سلّم الخامة مع الإرسال، على إيصال واحد», ticked by itself; the place the blanks leave from (several places only;
+ *    by default the order's sending place) and who hands them over (the person sending).
+ *  - Each line the job still takes from our shelf: its order, the blank and its code, how many it needs, what the
+ *    place's shelf has free and what of it is reserved for it, and «على الإيصال» (typed; by default what the shelf has).
+ *  - Short at the place: said, never a stop (the job goes now, and the slip carries what the place has), with our other
+ *    places that have it free (a transfer from «المخزن»; their own slip is stage 2, proposal 4).
+ *  - What happens: one hand-over slip to the printer or workshop, with its QR and no prices.
+ *
+ * The send's POST carries `body(key)` ({ slip: { place, lines } }); the server makes the slip with the send
+ * (src/warehouse-routes.js handOverForSend) and answers `slip` (the WS note) or `slipError`; `after(key, answer)` says
+ * which, with «اطبع الإيصال». Data: GET /api/admin/warehouse/send-slip?jobs=…&place=…. Words: wh.sd.* in
+ * js/i18n-admin-warehouse-send.js; styles: css/admin-warehouse-ws.css (.whs-…). Tests: test/wh-ui-send.test.js.
+ */
+window.AdminWarehouseSend = (() => {
+  'use strict';
+
+  // ==================== Pure helpers (no page) ====================
+  const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+  /** A line of the block: its job, its stock item and its size × colour. */
+  const keyOf = (l) => `${l.itemId || ''}\u0000${l.materialId || ''}\u0000${l.variantId || ''}`;
+  const blank = (v) => v == null || String(v).trim() === '';
+  /** Every line of the block's jobs, each with its job's `itemId` and `orderNo`. */
+  const allLines = (data) => ((data && data.jobs) || []).flatMap((j) => (j.lines || []).map((l) => ({ ...l, itemId: j.itemId, orderNo: j.orderNo })));
+  /** What goes on the slip of a line: what was typed, else the default (`onSlip`: what the shelf has, up to the need). */
+  const onSlipOf = (l, typed) => (typed && typed[keyOf(l)] !== undefined ? typed[keyOf(l)] : l.onSlip == null ? '' : String(l.onSlip));
+  /**
+   * The slip's lines as they are sent: [{ itemId, materialId, variantId, qty }] (lines with none left out), or
+   * { error: 'badQty', line } (`qtyOf`: the kit's, any digits).
+   */
+  function slipLines(data, typed, qtyOf) {
+    const out = [];
+    for (const l of allLines(data)) {
+      const raw = onSlipOf(l, typed);
+      if (blank(raw)) continue;
+      const v = qtyOf(raw, { min: 0 });
+      if (v === undefined) return { error: 'badQty', line: l };
+      if (v > 1e-9) out.push({ itemId: l.itemId, materialId: l.materialId, variantId: l.variantId || '', qty: v });
+    }
+    return { lines: out };
+  }
+  /** { need, on, lines }: what the jobs take, what goes on the slip (as typed so far), and how many lines. */
+  function totals(data, typed, qtyOf) {
+    const lines = allLines(data);
+    let on = 0;
+    for (const l of lines) {
+      const v = qtyOf(onSlipOf(l, typed), { min: 0 });
+      if (v !== undefined) on += v;
+    }
+    return { need: round3(lines.reduce((n, l) => n + (Number(l.need) || 0), 0)), on: round3(on), lines: lines.length };
+  }
+  /** The lines short at the place (typed less than needed), each with what is missing and where else it is free. */
+  function shortLines(data, typed, qtyOf) {
+    return allLines(data).map((l) => ({ ...l, missing: round3((Number(l.need) || 0) - (qtyOf(onSlipOf(l, typed), { min: 0 }) || 0)) })).filter((l) => l.missing > 1e-9);
+  }
+  const helpers = { keyOf, allLines, onSlipOf, slipLines, totals, shortLines };
+
+  if (typeof document === 'undefined') return { helpers };
+
+  // ==================== The page ====================
+  /** Each send panel's block: key → { want, data, err, loading, on, place, typed, made, failed }. */
+  const S = new Map();
+  /** Draws the panels again (admin.js gives it): after the data comes, or the place changes. */
+  let redraw = () => {};
+  const K = () => (window.AdminWarehouse && window.AdminWarehouse.kit ? window.AdminWarehouse.kit() : null);
+  const sepOf = (k) => (k.ar() ? '، ' : ' · ');
+  const iso = (v) => (v ? `⁨${v}⁩` : '');
+  const pieces = (k, n) => k.t(`wh.ws.pc.${n === 1 ? 'one' : n === 2 ? 'two' : Number.isInteger(n) && n >= 3 && n <= 10 ? 'few' : 'many'}`, { n: k.num(n) });
+
+  /** The jobs this block asks about: "itemId" or "itemId~jobId". */
+  const wantOf = (item, job) => `${item.id}${job ? `~${job.id}` : ''}`;
+  async function load(key, s) {
+    const k = K();
+    if (!k || s.loading) return;
+    s.loading = true;
+    try {
+      s.data = await k.api(`/api/admin/warehouse/send-slip?jobs=${encodeURIComponent(s.want)}${s.place ? `&place=${encodeURIComponent(s.place)}` : ''}`);
+      s.err = '';
+      if (!s.place) s.place = s.data.place;
+    } catch (e) {
+      s.data = null;
+      s.err = (e && e.message) || String(e);
+    } finally {
+      s.loading = false;
+      redraw(key);
+    }
+  }
+  /** A panel's block state (made the first time it is drawn, its data asked for then). */
+  function stateOf(key, item, job) {
+    const want = wantOf(item, job);
+    let s = S.get(key);
+    if (!s || s.want !== want) {
+      s = { want, data: null, err: '', loading: false, on: true, place: '', typed: {}, made: null, failed: '' };
+      S.set(key, s);
+    }
+    if (!s.data && !s.err && !s.loading) load(key, s);
+    return s;
+  }
+
+  /** A line's state as typed: { over (more than the shelf), missing (under what it needs) }. */
+  function lineState(k, s, l) {
+    const v = k.qtyOf(onSlipOf(l, s.typed), { min: 0 });
+    return { over: v !== undefined && l.shelf != null && v > Number(l.shelf) + 1e-9, missing: v === undefined ? 0 : round3((Number(l.need) || 0) - v) };
+  }
+  /** The mark beside «على الإيصال»: «أكتر من الرف», «ناقص ٦» or ✓ (only for whoever sees quantities). */
+  function markOf(k, x) {
+    if (!k.seesQty()) return '';
+    return x.over ? k.tag(k.t('wh.sd.over'), 'red') : x.missing > 1e-9 ? k.tag(k.t('wh.sd.short', { n: k.num(x.missing) }), 'amber') : k.tag('✓', 'green');
+  }
+  function lineRow(k, s, l, i) {
+    const { esc, t } = k;
+    const q = k.seesQty();
+    const typed = onSlipOf(l, s.typed);
+    const { over, missing } = lineState(k, s, l);
+    const mark = `<span data-whs-mark="${esc(s.key)}|${i}">${markOf(k, { over, missing })}</span>`;
+    const at = q ? `${esc(t('wh.sd.onShelf', { n: k.num(l.shelf) }))}${l.reserved > 1e-9 ? `<small>${esc(t('wh.sd.reserved', { n: k.num(l.reserved) }))}</small>` : ''}` : '—';
+    const box = `<input class="ws-in whs-q${over ? ' bad' : ''}" data-whs-q="${esc(s.key)}|${i}" inputmode="numeric" autocomplete="off" dir="auto" value="${esc(typed)}" aria-label="${esc(`${t('wh.sd.col.on')}: ${k.tr(l.name)}`)}" ${s.on ? '' : 'disabled'}>`;
+    return {
+      cls: over ? 'bad' : missing > 1e-9 ? 'flag' : '',
+      attrs: `data-whs-row="${esc(s.key)}|${i}"`,
+      cells: [k.code(l.orderNo), `${esc(k.tr(l.name))}${l.code ? `<small>${k.code(l.code)}</small>` : ''}`, q ? k.num(l.need) : '—', at, `<span class="whs-on">${box}${mark}</span>`],
+    };
+  }
+  function shortRule(k, s) {
+    const { esc, t } = k;
+    if (!k.seesQty() || !s.on) return '';
+    const list = shortLines(s.data, s.typed, k.qtyOf);
+    if (!list.length) return '';
+    const here = k.tr(s.data.placeName) || '';
+    const said = list.map((l) => {
+      const there = (l.elsewhere || []).map((e) => t('wh.sd.hasThere', { place: iso(k.tr(e.name)), n: k.num(e.free) }));
+      return `${t('wh.sd.shortAt', { name: iso(k.tr(l.name)), n: k.num(l.missing), place: iso(here) })}${there.length ? `${sepOf(k)}${there.join(sepOf(k))}` : ''}`;
+    });
+    return k.rule('⚠', `${esc(said.join(' '))} ${esc(t('wh.sd.noStop'))}`, 'warn');
+  }
+  /** «إيصال تسليم واحد لـ{house}: {pieces}، من غير أسعار.» (what is typed so far). */
+  function slipRule(k, s, houseName) {
+    const q = k.seesQty();
+    const on = totals(s.data, s.typed, k.qtyOf).on;
+    return k.rule('🧾', k.esc(k.t(!houseName ? 'wh.sd.oneSlipNoHouse' : q ? 'wh.sd.oneSlip' : 'wh.sd.oneSlipNoQty', { house: iso(houseName), pieces: q ? pieces(k, on) : '' })), 'ok');
+  }
+  /**
+   * The block in a job's send panel: '' for whoever doesn't hand over, or a job already issued or done. `houseName`:
+   * the printer or workshop picked ('' before one is).
+   */
+  function html(key, { item, job = null, houseName = '' } = {}) {
+    const k = K();
+    if (!k || !item || !k.can('wh.workshop') || ['printed', 'shipped'].includes(item.status)) return '';
+    const s = stateOf(key, item, job);
+    s.key = key;
+    s.houseName = houseName;
+    const { esc, t } = k;
+    const head = `<p class="whs-h">📦 ${esc(t('wh.sd.title'))}</p>`;
+    if (s.err) return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">${head}${k.rule('!', esc(s.err), 'bad')}</div></div>`;
+    if (!s.data) return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">${head}<p class="muted small">${esc(t('wh.sd.loading'))}</p></div></div>`;
+    const d = s.data;
+    if (s.made) {
+      const house = iso(houseName || k.tr(s.made.partyName));
+      const said = k.seesQty() ? t('wh.sd.made', { no: k.ltr(s.made.no), house, pieces: pieces(k, round3((s.made.lines || []).reduce((n, l) => n + (Number(l.qty) || 0), 0))) }) : t('wh.sd.madeNoQty', { no: k.ltr(s.made.no), house });
+      return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">${head}${k.rule('✓', `${esc(said)} ${k.btn(`🖨️ ${t('wh.ws.print')}`, `data-whs-print="${esc(key)}"`)}`, 'ok')}</div></div>`;
+    }
+    const lines = allLines(d);
+    if (!lines.length) {
+      const why = d.jobs.some((j) => j.issued) ? 'wh.sd.issued' : 'wh.sd.nothing';
+      return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">${head}<p class="muted small">${esc(t(why))}</p></div></div>`;
+    }
+    if (!d.canHand) return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">${head}<p class="muted small">${esc(t('wh.sd.notYourPlace', { place: iso(k.tr(d.placeName)) }))}</p></div></div>`;
+    const q = k.seesQty();
+    const tot = totals(d, s.typed, k.qtyOf);
+    const placePick = d.places && d.places.length > 1
+      ? `<select data-whs-place="${esc(key)}" ${s.on ? '' : 'disabled'}>${d.places.map((p) => `<option value="${esc(p.id)}" ${p.id === d.place ? 'selected' : ''}>${esc(k.tr(p.name))}${p.sending ? esc(` · ${t('wh.sd.sending')}`) : ''}</option>`).join('')}</select>`
+      : `<span class="whs-ro">${esc(k.tr(d.placeName))}</span>`;
+    const cols = [[t('wh.col.order')], [t('wh.sd.col.blank')], [t('wh.sd.col.need'), 'n'], [t('wh.sd.col.at', { place: k.tr(d.placeName) })], [t('wh.sd.col.on'), 'n']];
+    const foot = [esc(t('wh.ws.total')), '', q ? k.num(tot.need) : '—', '', q ? `<span data-whs-total="${esc(key)}">${k.num(tot.on)}</span>` : '—'];
+    return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">
+        ${head}
+        <label class="whs-tick"><input type="checkbox" data-whs-on="${esc(key)}" ${s.on ? 'checked' : ''}> ${esc(t('wh.sd.tick'))}</label>
+        <div class="whs-who">
+          <div class="field"><label>${esc(t('wh.sd.from'))}</label>${placePick}</div>
+          <div class="field"><label>${esc(t('wh.sd.by'))}</label><span class="whs-ro">${esc(k.who(d.hander) || '')}</span></div>
+        </div>
+        ${s.on ? k.table(cols, lines.map((l, i) => lineRow(k, s, l, i)), foot, 'stack whs-t') : `<p class="muted small">${esc(t('wh.sd.off'))}</p>`}
+        <div data-whs-rule="${esc(key)}">${shortRule(k, s)}</div>
+        ${s.on ? `<div data-whs-slip="${esc(key)}">${slipRule(k, s, houseName)}</div>` : ''}
+        ${s.failed ? k.rule('!', esc(s.failed), 'bad') : ''}
+      </div></div>`;
+  }
+  /**
+   * What the send's POST carries for this panel: { slip: { place, lines } }, or {} (not ticked, nothing on it, or the
+   * block not drawn). Throws, with the words to show, when a number can't be read.
+   */
+  function body(key) {
+    const k = K();
+    const s = S.get(key);
+    if (!k || !s || !s.data || !s.on || s.made || !s.data.canHand) return {};
+    const r = slipLines(s.data, s.typed, k.qtyOf);
+    if (r.error) throw new Error(k.t('wh.sd.badQty', { name: k.tr(r.line.name) }));
+    return r.lines.length ? { slip: { place: s.data.place, lines: r.lines } } : {};
+  }
+  /** The send button's words when the blanks go with it («إرسال وتسليم الخامة (٧ قطع)»), else '' (the button's own). */
+  function label(key) {
+    const k = K();
+    const s = S.get(key);
+    if (!k || !s || !s.data || !s.on || s.made || !s.data.canHand) return '';
+    const r = slipLines(s.data, s.typed, k.qtyOf);
+    if (r.error || !r.lines.length) return '';
+    return k.seesQty() ? k.t('wh.sd.sendAnd', { pieces: pieces(k, round3(r.lines.reduce((n, l) => n + l.qty, 0))) }) : k.t('wh.sd.sendAndNoQty');
+  }
+  /** The send's answer: the slip made (`slip`), or why it wasn't (`slipError`: the send stands). */
+  function after(key, answer) {
+    const s = S.get(key);
+    if (!s || !answer) return;
+    const k = K();
+    if (answer.slip) { s.made = answer.slip; s.failed = ''; }
+    else if (answer.slipError) s.failed = k ? k.t('wh.sd.notMade', { why: answer.slipError }) : answer.slipError;
+  }
+  /** Before sending again (a corrected file), or after a send: the block asks again. */
+  function forget(key) { S.delete(key); }
+  /** Prints the slip made with the send (as «المخزن» → «الورش» prints it). */
+  function print(key) {
+    const s = S.get(key);
+    if (s && s.made && window.AdminWarehouseWs && window.AdminWarehouseWs.printNote) window.AdminWarehouseWs.printNote(s.made);
+  }
+
+  // ---------- Typing (the inputs keep their focus: only the numbers and the marks are drawn again) ----------
+  function live(key) {
+    const k = K();
+    const s = S.get(key);
+    if (!k || !s || !s.data) return;
+    const tot = totals(s.data, s.typed, k.qtyOf);
+    for (const el of document.querySelectorAll(`[data-whs-total="${CSS.escape(key)}"]`)) el.textContent = k.num(tot.on);
+    for (const el of document.querySelectorAll(`[data-whs-rule="${CSS.escape(key)}"]`)) el.innerHTML = shortRule(k, s);
+    for (const el of document.querySelectorAll(`[data-whs-slip="${CSS.escape(key)}"]`)) el.innerHTML = slipRule(k, s, s.houseName || '');
+    // (Each line's mark and colour: drawn again in place, never the whole panel, so a click on «إرسال» isn't lost.)
+    allLines(s.data).forEach((l, i) => {
+      const x = lineState(k, s, l);
+      const id = `${key}|${i}`;
+      for (const el of document.querySelectorAll(`[data-whs-mark="${CSS.escape(id)}"]`)) el.innerHTML = markOf(k, x);
+      for (const el of document.querySelectorAll(`[data-whs-row="${CSS.escape(id)}"]`)) { el.classList.toggle('bad', x.over); el.classList.toggle('flag', !x.over && x.missing > 1e-9); }
+      for (const el of document.querySelectorAll(`[data-whs-q="${CSS.escape(id)}"]`)) el.classList.toggle('bad', x.over);
+    });
+    const said = label(key);
+    for (const el of document.querySelectorAll(`[data-send-go="${CSS.escape(key)}"]`)) if (!el.disabled && said) el.textContent = said;
+  }
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el || !el.dataset || el.dataset.whsQ == null) return;
+    const [key, i] = el.dataset.whsQ.split('|');
+    const s = S.get(key);
+    const l = s && s.data ? allLines(s.data)[Number(i)] : null;
+    if (!l) return;
+    s.typed[keyOf(l)] = el.value;
+    live(key);
+  });
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el || !el.dataset) return;
+    if (el.dataset.whsOn != null) {
+      const s = S.get(el.dataset.whsOn);
+      if (s) { s.on = el.checked; redraw(el.dataset.whsOn); }
+      return;
+    }
+    if (el.dataset.whsPlace != null) {
+      const s = S.get(el.dataset.whsPlace);
+      if (!s) return;
+      Object.assign(s, { place: el.value, data: null, typed: {}, err: '' });
+      load(el.dataset.whsPlace, s);
+      redraw(el.dataset.whsPlace);
+    }
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-whs-print]') : null;
+    if (b) print(b.dataset.whsPrint);
+  });
+
+  return { helpers, html, body, label, after, forget, print, onRedraw(fn) { redraw = typeof fn === 'function' ? fn : () => {}; } };
+})();
+if (typeof module !== 'undefined') module.exports = window.AdminWarehouseSend;
