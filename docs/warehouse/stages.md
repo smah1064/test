@@ -182,7 +182,8 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **W-80** (the main chat's request on #202, Management's "Yes", 3 Dec 2026): the camera reads a label's QR on every
   phone. The dashboard alone may now open the camera (`camera=(self)`; `camera=()` had refused it on every phone);
   where the browser has no QR reader of its own (iPhones), jsQR 1.4.0 from `public/vendor` reads the frames, loaded
-  only then. Wiring (main chat to review): `src/security.js`, `src/app.js`. Tests: `test/wh-scan-camera.test.js`,
+  only then. The camera policy: the main chat's own change on the live branch (`7cdf0bc`), kept; this chat's copy of it
+  dropped. Tests: `test/wh-scan-camera.test.js`,
   `test/e2e/wh-scan-camera.e2e.js`.
 - **W-81** (the main chat's QA batch on #202, Management's "Yes", 3 Dec 2026): #211–#227, #230, #231 and the UI/UX
   review's points 1–2 (#229), each with a test that fails before its fix. Wiring (main chat to review):

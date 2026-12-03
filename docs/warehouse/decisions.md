@@ -712,7 +712,8 @@ refinements and the rules the plan left to the build, each with its reason. None
 - **Choice:**
   - The dashboard alone is sent `camera=(self)`: the camera for our own address only, no other site and nothing
     inside a frame from elsewhere. Every other page and file keeps `camera=()`, and the microphone, location, payment
-    and USB stay off everywhere (`src/security.js` `DASHBOARD_PERMISSIONS`, used by `src/app.js` `sendPage`; wiring).
+    and USB stay off everywhere. (First this chat's wiring in `src/security.js` and `src/app.js`; the main chat made
+    the same change on the live branch (`7cdf0bc`, `src/security.js` `permissionsFor`), and that one is kept.)
   - «📷 افتح الكاميرا» shows wherever the browser can open a camera. Reading: the browser's own reader first where it
     reads QR codes; else jsQR 1.4.0 (Apache-2.0, `public/vendor/jsQR-1.4.0.js`, unchanged from npm `jsqr@1.4.0`,
     its licence beside it; not a package to install, nothing from another site). jsQR loads only the first time the

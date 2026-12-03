@@ -391,11 +391,10 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
 |---|---|
 | `approvalCounts(w)` | Management's waiting count adds `whRoutes.waitingDecisions()` (count differences, workshop gaps, waste waiting: W-71), so the badge and «اليوم» show them. |
 
-### `src/security.js`, `src/app.js` (W-80)
-| Where | What |
-|---|---|
-| `src/security.js` `PERMISSIONS`, `DASHBOARD_PERMISSIONS` | The site's `Permissions-Policy` named once (unchanged: `camera=()` and the rest off); the dashboard's copy with `camera=(self)`. |
-| `src/app.js` `sendPage` | The dashboard page (`admin`) is sent `DASHBOARD_PERMISSIONS`, so its scan sheet may open the camera; every other page and file keeps `camera=()`. |
+### The camera on the dashboard (W-80)
+No wiring of this chat's any more: the main chat's `src/security.js` `permissionsFor` (`7cdf0bc`, on the live branch)
+sends `/admin` `camera=(self)` and every other page and file `camera=()`; this chat's own copy of the same was dropped
+when the live branch was merged in. `test/wh-scan-camera.test.js` checks the headers either way.
 
 ### `public/admin.html`
 The menu item «المخزن» (`data-tab="warehouse"`, after the printers & workshops), its section `#tab-warehouse` with
@@ -479,8 +478,8 @@ The role and its card (stage 1); the ticks' section under the role cards (pictur
 - W-81 (#222): an item marked done with nothing issued still takes from the shelf in `src/app.js` (`stock.useForItem`)
   and may use pieces that waiting waste holds; approving that waste then says the shelf is short (`whWasteShort`).
   A full fix needs the item-done step to call `whHouse.heldCheck` (main chat's file).
-- W-80 lets the dashboard alone use the camera (`Permissions-Policy: camera=(self)`, `src/security.js` and
-  `src/app.js` `sendPage`); until then every phone refused it there. Another screen of the dashboard that wants the
+- W-80 needs the dashboard alone to use the camera (`Permissions-Policy: camera=(self)`, the main chat's
+  `src/security.js` `permissionsFor`, `7cdf0bc`); until then every phone refused it there. Another screen of the dashboard that wants the
   camera later has it too; the shop's pages keep it off. The scan's browser test runs full Chromium
   (`channel: 'chromium'`): the headless shell the other tests use has no camera, not even a stand-in.
 - When «المخزن» goes live: Management (or Finance) does the first count (W-17, «جرد» → «أول جرد كامل») before the
