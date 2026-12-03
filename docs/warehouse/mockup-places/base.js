@@ -98,8 +98,8 @@ const star = () => `<span class="pl-star" title="${T('مكان الإنتاج', 
 
 // ---- The page frame: the lead, the place switcher, the parts (the real strip) ----
 const PARTS = [
-  ['home', 'الرئيسية', 'Home'], ['items', 'الأصناف', 'Items'], ['in', 'استلام', 'Receive', 1], ['out', 'صرف', 'Issue', 3],
-  ['tr', 'التحويلات', 'Transfers', 3, true], ['ws', 'الورش', 'Workshops', 1], ['count', 'جرد', 'Counts', 2], ['buy', 'قائمة الشراء', 'To buy', 2],
+  ['home', 'الرئيسية', 'Home'], ['items', 'الأصناف', 'Items'], ['in', 'استلام', 'Receive'], ['out', 'صرف', 'Issue'],
+  ['tr', 'التحويلات', 'Transfers', 0, true], ['ws', 'الورش', 'Workshops'], ['count', 'جرد', 'Counts'], ['buy', 'قائمة الشراء', 'To buy'],
   ['qr', 'ملصقات QR', 'QR labels'], ['rep', 'التقارير', 'Reports'],
 ];
 /** «الأماكن» (Management only) is not a part of the strip: it opens from the button next to the place switcher. */
@@ -115,15 +115,24 @@ function placeBar(at = 'main', who = 'mgmt', on = '') {
   const manage = who === 'mgmt' ? `<button type="button" class="pl-manage${on === 'places' ? ' on' : ''}">⚙️ ${T('الأماكن', 'Places')}<i class="pl-newdot"></i></button>` : '';
   return `<div class="pl-bar"><span class="pl-lbl">📍 ${T('المكان', 'Place')}</span><div class="pl-chips">${opts.map(([k, label, s]) => `<button type="button" class="pl-chip${k === at && on !== 'places' ? ' on' : ''}">${label}${s ? ` ${s}` : ''}</button>`).join('')}</div>${manage}</div>`;
 }
-/** The parts' strip, as the real one (with `places` only for Management). */
-function parts(on) {
-  const list = PARTS;
+/**
+ * The strip's badges, as the real ones count them (to receive, to issue, counts due, lines to buy) plus «التحويلات»: the
+ * transfers to receive and the refills to send. Management sees every place's; a storekeeper his place's.
+ */
+const BADGES = {
+  mgmt: { in: 1, out: 13, tr: 4, count: 2, buy: 3 },
+  keeper2: { in: 1, out: 13, tr: 4, count: 2, buy: 3 },
+  keeper1: { tr: 1, count: 1, buy: 3 },
+};
+/** The parts' strip, as the real one. */
+function parts(on, who = 'mgmt') {
+  const list = PARTS.map(([k, a, e, , fresh]) => [k, a, e, (BADGES[who] || {})[k] || 0, fresh]);
   return `<div class="wh-strip-wrap"><div class="parts" data-wh-strip role="tablist">${list.map(([k, a, e, badge, isNew]) => `<button type="button" role="tab" class="part${k === on ? ' on' : ''}" data-wh-view="${k}">${T(a, e)}${badge ? ` <span class="n">${n(badge)}</span>` : ''}${isNew ? '<i class="pl-new"></i>' : ''}</button>`).join('')}</div><button type="button" class="wh-arr" data-wh-arr="left" dir="ltr" hidden>‹</button><button type="button" class="wh-arr" data-wh-arr="right" dir="ltr" hidden>›</button></div>`;
 }
 /** The whole «المخزن» page: `lead` (the part's 2–3 lines), the switcher, the strip, then `body`. */
 function page({ on, lead, at = 'main', who = 'mgmt', body }) {
   const tab = on === 'places' ? PLACES_PAGE : PARTS.find((p) => p[0] === on);
-  return `<div class="whm">${proto()}<div class="wh-leadbox"><p class="wh-tabname"><b>${T(tab[1], tab[2])}</b><button type="button" class="wh-info">ⓘ</button></p><p class="lead">${lead}</p></div>${placeBar(at, who, on)}${parts(on)}<div class="wh-body" data-wh-part="${on}">${body}</div></div>`;
+  return `<div class="whm">${proto()}<div class="wh-leadbox"><p class="wh-tabname"><b>${T(tab[1], tab[2])}</b><button type="button" class="wh-info">ⓘ</button></p><p class="lead">${lead}</p></div>${placeBar(at, who, on)}${parts(on, who)}<div class="wh-body" data-wh-part="${on}">${body}</div></div>`;
 }
 /** A to-do's button (as the real home's `go`). */
 const go = (label, cls = 'btn-dark') => `<div class="wacts"><button type="button" class="btn btn-sm ${cls}">${label}</button></div>`;
