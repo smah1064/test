@@ -479,3 +479,82 @@ dialog.fin-dlg.fin-br-big.side { position: fixed; inset-block: 68px 0; inset-inl
 .fin-lines .fin-asset-years input { width: 84px; }
 .fin-lines .fin-asset-hint { display: block; margin-top: 4px; }
 @media (max-width: 640px) { .fin-lines .fin-asset-years { margin-inline-start: 0; } }
+
+/* ni: «سجّل فاتورتهم» a printer's or workshop's invoice matched to its open jobs (#240; pictures ni-7a-*, the layout of
+   docs/no-inhouse/mockup/invoice/sheet.js). The sheet is a form laid out as the side sheet's own parts. */
+.fin-hi-form { display: contents; }
+.fin-hi-sheet .fin-hi-lead { font-size: 14.5px; line-height: 1.7; margin: 0; }
+.fin-hi-sheet h3 { margin: 0 0 8px; }
+.fin-hi-inv .two { gap: 10px 12px; }
+.fin-hi-hint { margin: -4px 0 0; font-size: 13.5px; }
+.fin-hi-total input[data-hi="total"] { font-size: 18px; font-weight: 800; }
+.fin-hi-photo { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; width: 100%; min-width: 0; }
+.fin-hi-photo svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.fin-hi-photo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fin-hi-h3row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fin-hi-h3row > span { white-space: nowrap; }
+.fin-hi-sub { margin: -4px 0 8px; }
+.fin-hi-twrap { overflow-x: auto; }
+.fin-hi-jt { font-size: 14px; width: 100%; }
+.fin-hi-jt th, .fin-hi-jt td { padding: 8px 6px; }
+.fin-hi-jt td small { display: block; color: var(--ink-2); font-size: 12.5px; }
+.fin-hi-jt .fin-hi-c { width: 44px; text-align: center; padding: 0 !important; }
+.fin-hi-jt .fin-hi-num { text-align: end; white-space: nowrap; }
+.fin-hi-jt td:nth-child(4), .fin-hi-jt td:nth-child(5) { font-size: 13.5px; }
+.fin-hi-tr.off td, .fin-hi-jrow.off { color: #8a909c; }
+.fin-hi-jt tr.fin-hi-grp td, .fin-hi-grp { background: #f5f6f9; font-size: 13px; font-weight: 800; color: #3d4452; padding: 6px 10px; }
+.fin-hi-tick { width: 22px; height: 22px; min-height: 0 !important; accent-color: #171a21; margin: 0; vertical-align: middle; cursor: pointer; }
+.fin-hi-cbox { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+.fin-hi-nw { white-space: nowrap; }
+.fin-hi-jwhat { font-weight: 600; }
+.fin-hi-jlist { border-radius: 10px; }
+.fin-hi-jrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 10px 12px 10px 8px; border-top: 1px solid var(--line); min-height: 44px; cursor: pointer; }
+.fin-hi-jrow .fin-hi-tick { margin: 2px auto 0; }
+.fin-hi-jmain { display: grid; gap: 2px; min-width: 0; }
+.fin-hi-jhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.fin-hi-jmain small { color: var(--ink-2); font-size: 12.5px; }
+.fin-hi-amt { white-space: nowrap; font-size: 15px; }
+.fin-hi-ticked { margin: 10px 0 0; display: flex; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 700; border-top: 1px solid var(--line); padding-top: 10px; }
+.fin-hi-cmp { display: flex; align-items: stretch; justify-content: space-between; gap: 6px; padding: 12px 14px; border-radius: 14px; background: #fff; border: 2px solid #f1d28a; }
+.fin-hi-cmp > div { display: grid; gap: 2px; text-align: center; flex: 1 1 0; min-width: 0; }
+.fin-hi-cmp span { font-size: 13px; color: var(--ink-2); font-weight: 700; }
+.fin-hi-cmp b { font-size: 22px; font-weight: 800; overflow-wrap: anywhere; }
+.fin-hi-cmp .d { background: #fff1c2; border-radius: 10px; padding: 4px 6px; }
+.fin-hi-cmp .d b { color: #6b4a00; }
+.fin-hi-cmp .d.ok { background: #e3f5e8; }
+.fin-hi-cmp .d.ok b { color: #1f6b35; }
+.fin-hi-cmp i { align-self: center; color: #9aa1ad; font-style: normal; font-size: 20px; }
+.fin-hi-opt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 6px 10px; border: 1px solid var(--line); margin-top: 8px; }
+.fin-hi-opt.on { border-color: #171a21; background: #f6f7f9; }
+.fin-hi-opt > small { color: var(--ink-2); font-size: 13.5px; padding-inline-start: 32px; margin-top: -6px; }
+.fin-hi-opt > small:empty { display: none; }
+.fin-hi-fix { margin: 8px 0 4px; padding-inline-start: 32px; gap: 10px; }
+.fin-hi-fix[hidden] { display: none; }
+.fin-hi-fix select { min-height: 44px; font: inherit; font-size: 14.5px; max-width: 100%; }
+.fin-hi-chk { display: flex !important; align-items: center; gap: 10px; font-weight: 600 !important; min-height: 44px; }
+.fin-hi-chk input { width: 22px; height: 22px; min-height: 0 !important; flex: 0 0 auto; accent-color: #171a21; }
+.fin-hi-chk[hidden] { display: none !important; }
+.fin-hi-zero { display: flex; align-items: center; gap: 8px; margin: 0; }
+.fin-hi-zero svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.fin-hi-rule { display: flex; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #f3f0ff; color: #3b2d7a; font-size: 14px; line-height: 1.6; }
+.fin-hi-list { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; font-size: 14.5px; line-height: 1.65; }
+.fin-hi-list .na-tag { white-space: normal; }
+.fin-hi-waits { color: #6b4a00; font-weight: 700; }
+.fin-hi-before { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.fin-hi-before svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.fin-hi-sheet .fin-sheet-acts .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.fin-hi-sheet .fin-sheet-acts .btn svg { width: 18px; height: 18px; }
+.fin-hi-card .na-row .na-acts .btn { min-height: 44px; }
+.fin-hi-card .fin-link { min-height: 44px; }
+@media (max-width: 700px) {
+  .fin-hi-cmp { padding: 10px 8px; gap: 2px; }
+  .fin-hi-cmp b { font-size: 19px; }
+  .fin-hi-cmp span { font-size: 12px; }
+  .fin-hi-opt > small, .fin-hi-fix { padding-inline-start: 0; }
+  .fin-hi-opt > small { margin-top: 0; }
+  .fin-hi-inv .two { grid-template-columns: 1fr 1fr; }
+  .fin-hi-inv .two > label { min-width: 0; }
+  .fin-hi-inv .two input { min-width: 0; width: 100%; }
+  .fin-hi-total { grid-template-columns: 1fr !important; }
+  .fin-hi-card .na-row { flex-wrap: wrap; }
+}

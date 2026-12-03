@@ -49,7 +49,8 @@ const KINDS = ['asset', 'liability', 'equity', 'income', 'cost', 'expense'];
 const DEBIT_KINDS = new Set(['asset', 'cost', 'expense']);
 const FIXED = [
   { code: '1200', kind: 'asset', name: L('Cheques to collect', 'شيكات تحت التحصيل') },
-  { code: '1300', kind: 'asset', name: L('Materials stock', 'المخزون (الخامات)') },
+  // (ni: blanks and materials, no printing in house: Management, 3 Dec 2026, #240, §3.3 point 5.)
+  { code: '1300', kind: 'asset', name: L('Stock (blanks and materials)', 'المخزون (القطع السادة والخامات)') },
   // (#184, Management 2 Dec 2026: a job's cost waits here until its order ships, then goes to the cost of sales.)
   { code: '1320', kind: 'asset', name: L('Work in progress', 'شغل تحت التنفيذ') },
   { code: '1350', kind: 'asset', name: L('Owed to us', 'لينا عند الغير'), sub: 'name' },
@@ -57,7 +58,8 @@ const FIXED = [
   { code: '1410', kind: 'asset', name: L('Owed by staff', 'مبالغ على العاملين'), sub: 'staff' },
   // (Stage 2, D-28: a sub-box's expense spent and not reviewed yet: out of the box, not an expense until approved.)
   { code: '1450', kind: 'asset', name: L('Box expenses waiting for review', 'مصروفات صناديق مستنية المراجعة') },
-  { code: '1500', kind: 'asset', name: L('Machines and equipment', 'الماكينات والأجهزة'), sub: 'asset' },
+  // (ni: kept for equipment we may own later, N-8; we own no printing machines.)
+  { code: '1500', kind: 'asset', name: L('Equipment and devices', 'الأجهزة والمعدات'), sub: 'asset' },
   { code: '1590', kind: 'asset', minus: true, name: L('Accumulated depreciation', 'مجمع الإهلاك'), sub: 'asset' },
   { code: '2100', kind: 'liability', name: L('Suppliers', 'الموردين'), sub: 'party' },
   // (wh: «المخزن» plan §3.8, W-32: goods the storekeeper counted in before Finance entered their bill, at the supplier's
@@ -80,7 +82,7 @@ const FIXED = [
   { code: '4300', kind: 'income', minus: true, name: L('Discounts', 'الخصومات') },
   { code: '4400', kind: 'income', minus: true, name: L('Refunds after delivery', 'مرتجعات ومبالغ اترجعت') },
   { code: '4500', kind: 'income', name: L('Other income', 'إيرادات تانية') },
-  { code: '5100', kind: 'cost', name: L('Materials used', 'الخامات المستخدمة') },
+  { code: '5100', kind: 'cost', name: L('Blanks and materials used', 'القطع السادة والخامات المستخدمة') },
   // (wh: «المخزن» W-77, issue #205: packaging issued in bulk to the packing table, on its own account (Management, 3 Dec
   // 2026); src/wh-issue.js BULK_ACCOUNT is the one setting.)
   { code: '5150', kind: 'cost', name: L('Packaging used', 'التغليف المستخدم') },
@@ -102,7 +104,7 @@ const DEFAULT_CATEGORIES = [
   { id: 'marketing', code: '6400', name: L('Ads', 'إعلانات') },
   { id: 'shipping', code: '5300', name: L('Shipping', 'شحن') },
   { id: 'packaging', code: '6910', name: L('Packaging', 'تغليف') },
-  { id: 'equipment', code: '6500', name: L('Equipment & repairs', 'أجهزة وصيانة') },
+  { id: 'equipment', code: '6500', name: L('Devices & office', 'أجهزة ومكتب') }, // (ni: §3.3 point 5)
   { id: 'bankFees', code: '6600', name: L('Bank & payment fees', 'مصاريف بنك ودفع') },
   { id: 'government', code: '6700', name: L('Government', 'حكومة') },
   { id: 'transport', code: '6800', name: L('Transport', 'مواصلات') },
@@ -111,8 +113,21 @@ const DEFAULT_CATEGORIES = [
   { id: 'printing', code: '5200', name: L('Printing', 'طباعة') },
   { id: 'other', code: '6950', name: L('Other', 'أخرى') },
 ];
+/**
+ * ni: expense types closed for good (Management, 3 Dec 2026, #240; D-72): «طباعة», since a printer or workshop is paid
+ * from its own account. Always archived (whatever «إعداد الدفاتر» saved), marked `closed`; old expenses keep it.
+ */
+const CLOSED_CATEGORIES = new Set(['printing']);
 /** The categories: saved ones, else today's. Archived ones stay (old expenses keep their account). */
-const categoriesOf = (db) => (Array.isArray(db.expenseCategories) && db.expenseCategories.length ? db.expenseCategories : DEFAULT_CATEGORIES);
+const closedSeen = new WeakMap(); // (the list as it is → the same list with the closed ones marked: built once)
+const categoriesOf = (db) => {
+  const list = Array.isArray(db.expenseCategories) && db.expenseCategories.length ? db.expenseCategories : DEFAULT_CATEGORIES;
+  const seen = closedSeen.get(list);
+  if (seen && seen.n === list.length) return seen.out;
+  const out = list.map((c) => (CLOSED_CATEGORIES.has(c.id) ? { ...c, archived: true, closed: true } : c));
+  closedSeen.set(list, { n: list.length, out });
+  return out;
+};
 const categoryOf = (db, id) => categoriesOf(db).find((c) => c.id === id) || categoriesOf(db).find((c) => c.id === 'other') || DEFAULT_CATEGORIES[DEFAULT_CATEGORIES.length - 1];
 /** The next free 69xx code for a new category (6901…6989, past the ones in use). */
 function nextCategoryCode(db) {
@@ -389,6 +404,13 @@ function postPayables(db, out, ctx) {
     }
     out.push(entry(`job-${j.id}`, day, j.createdAt, src, memo, [dr('1320', j.amount), cr('2150', j.amount, { party: j.partyId })]));
     if (done) out.push(entry(`job-${j.id}-done`, done, `${done}T20:00:00.000Z`, { ...src, wip: true }, L(`Job ${j.orderNo || ''}: its order ${cancelled ? 'cancelled' : 'shipped'}`, `شغل ${j.orderNo || ''}: الطلب ${cancelled ? 'اتلغى' : 'اتشحن'}`), [dr(costAcc, j.amount, flag), cr('1320', j.amount)], flag));
+  }
+  // ni: «سجّل فاتورتهم» (D-72): a printer's or workshop's invoice matched to its jobs makes no entry of its own (the jobs
+  // are on its account from the day they were sent); only an extra charge on it does: Dr 5200 / Cr 2150, named, on the
+  // invoice's day. A difference we did not accept («مش موافقين على الفرق») makes nothing.
+  for (const v of db.houseInvoices || []) {
+    if (v.void || !v.extra || !(Number(v.extra.amount) > 0)) continue;
+    out.push(entry(`hinv-${v.id}`, v.date, v.createdAt, { type: 'houseInvoice', id: v.id, partyId: v.partyId, no: v.no }, L(`Extra charge on invoice ${v.no} from ${ctx.partyName(v.partyId)}: ${v.extra.reason}`, `مصاريف زيادة على فاتورة ${v.no} من ${ctx.partyName(v.partyId)}: ${v.extra.reason}`), [dr('5200', v.extra.amount), cr('2150', v.extra.amount, { party: v.partyId })]));
   }
   // §4 stock out at its FIFO cost as it is now (owed pieces re-priced by stock.settleOwed): use Dr 5100 (5500 for a
   // gift extra), waste or a count shortage Dr 5400; Cr 1300. A move taken back (undone) makes nothing.

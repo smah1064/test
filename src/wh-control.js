@@ -479,7 +479,9 @@ function useReady(db, { order, item, readyFrom, args, date, at, by = null, newId
   if (!r) return { error: 'whNoReady' };
   const m = stock.materialOf(db, r.materialId);
   const noteId = newId();
-  const moves = r.lines.map((l) => Object.assign(stock.consume(db, { materialId: m.id, qty: l.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo: order.number, by, variantId: slotVariant(m, l.variantId), placeId: MAIN }), { noteId }));
+  // (ni: marked `ready`: a ready-made piece is made by no printer or workshop now, so «الأرباح والطلبات» doesn't flag it as
+  // made with no charge from one. §3.3 point 3.)
+  const moves = r.lines.map((l) => Object.assign(stock.consume(db, { materialId: m.id, qty: l.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo: order.number, by, variantId: slotVariant(m, l.variantId), placeId: MAIN }), { noteId, ready: true }));
   const note = wh.addNote(db, { id: noteId, type: 'issue', ready: true, itemId: item.id, orderNo: order.number, lines: moves.map((mv) => ({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty })), moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}) });
   return { note, moves };
 }

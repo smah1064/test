@@ -694,12 +694,13 @@ test('every words key the screens ask for is there (the families made from a key
     'fin.r': ['capital', 'income', 'drawings', 'fees'], 'fin.ct': ['short', 'over'],
     'fin.late': ['one', 'two', 'few', 'many'], 'fin.f.terms': ['one', 'two', 'few', 'many'],
     'fin.j.sides': ['one', 'two', 'few', 'many'], 'fin.j.pieces': ['one', 'two', 'few', 'many'], 'fin.j': ['away', 'back'],
+    'fin.hi.jobs': ['one', 'two', 'few', 'many'], // (ni: «سجّل فاتورتهم»)
     // Part 3: the materials' chips and units (a unit's name, a quantity of it in every count form, a price for one).
     'fin.mt.chip': H.MAT_CHIPS, 'fin.unit': H.UNITS, 'fin.per': H.UNITS, 'fin.mc': ['short', 'over', 'match'],
     ...Object.fromEntries(H.UNITS.map((u) => [`fin.u.${u}`, ['one', 'two', 'few', 'many']])),
   };
   for (const [base, ends] of Object.entries(families)) for (const e of ends) used.add(`${base}.${e}`);
-  for (const k of ['fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct', 'fin.mt.chip', 'fin.unit', 'fin.per', 'fin.mc']) used.delete(k);
+  for (const k of ['fin.hi.jobs', 'fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct', 'fin.mt.chip', 'fin.unit', 'fin.per', 'fin.mc']) used.delete(k);
   const missing = [...used].filter((k) => !WORDS[k]);
   assert.deepStrictEqual(missing, []);
   // (And the shared ones it borrows.)

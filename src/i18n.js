@@ -45,6 +45,10 @@ const MESSAGES = {
   priceChanged: { en: 'Prices changed since you added these items. Please check the new total and place the order again.', ar: 'الأسعار اتغيرت من وقت ما ضفت المنتجات. راجع الإجمالي الجديد واطلب تاني.' },
   badPrice: { en: 'Enter a valid price (a number; prices cannot go below 1)', ar: 'اكتب سعرًا صحيحًا (رقم، والسعر لا يقل عن 1)' },
   badCost: { en: 'Enter a valid amount (a number, 0 or more)', ar: 'اكتب مبلغًا صحيحًا (رقم، صفر أو أكثر)' },
+  // ni: a printer's or workshop's invoice is matched, never a new bill (#240 addition 4; D-72).
+  billHouse: { en: 'A printer’s or workshop’s invoice is recorded with “Record their invoice” on its account: it is matched to the jobs already there, so nothing counts twice.', ar: 'فاتورة المطبعة/الورشة بتتسجّل من «سجّل فاتورتهم» في حسابها: بتتطابق على الشغل اللي عليها، فمفيش حاجة بتتحسب مرتين.' },
+  // ni: «طباعة» closed as an expense type (Management, 3 Dec 2026, #240; D-72).
+  expensePrintingClosed: { en: '“Printing” is no longer an expense type: a printer’s or workshop’s bill is paid from its own account in “Printers & workshops”.', ar: '«طباعة» مش نوع مصروف خلاص: حساب المطبعة/الورشة بيتدفع من حسابها في «المطابع والورش».' },
   bgBusy: { en: 'Many photos are being processed right now. Please try again in a minute.', ar: 'في صور كتير بتتعالج دلوقتي. حاول تاني بعد دقيقة.' },
   bgLoading: { en: 'Background removal is getting ready. Please try again in a few minutes.', ar: 'إزالة الخلفية بتجهز. حاول تاني بعد كام دقيقة.' },
   bgFailed: { en: 'Could not remove the background of this photo. Please try another photo.', ar: 'ماقدرناش نشيل خلفية الصورة دي. جرّب صورة تانية.' },

@@ -8,8 +8,10 @@
  *  - Stock goes out first in, first out: a piece used costs what its lot cost (owner, 29 Nov).
  *  - Nothing ever stops printing: with no stock left, a piece is still used, at the highest listed price (or, with no
  *    list price, the last price paid), and put right to the next bill's price when it comes in (owner, 29 Nov).
- *  - A product's recipe says what one piece uses (per piece, or per printed side); when an item is done its materials
- *    are taken from stock and its real material cost is known.
+ *  - A product's recipe says what one piece uses (its blanks, per piece); when an item is done its materials are taken
+ *    from stock and its real material cost is known. (ni: lines saved per printed side before 29 Nov are never used:
+ *    every piece is made at a printer or workshop, whose price has its own film and ink. Management, 3 Dec 2026, #240;
+ *    docs/no-inhouse/plan.md §3.3 point 2.)
  *  - Counts (Operations and Finance): the stock found; a shortage is taken as waste (oldest first), a surplus comes in
  *    at today's price. Low stock is a warning, never a block.
  *
@@ -278,23 +280,23 @@ const tookFor = (db, itemId) => (db.stockMoves || []).some((x) => x.itemId === i
  * An item done: its product's recipe taken from stock (once; a redo after it was done takes again, as waste of the
  * first). Returns the moves made (none without a recipe, or when already taken).
  */
-function useForItem(db, item, { pieces, sides, date, at, newId, orderNo, by = null, atHouse = false, noteId = null, plan = null }) {
+function useForItem(db, item, { pieces, date, at, newId, orderNo, by = null, noteId = null, plan = null }) {
   if (tookFor(db, item.id)) return [];
   // (wh: `noteId`: issued by the warehouse, «إذن صرف» OUT-…; without it, taken when the item is done. `plan` (stage 3):
   // what is left for it to take once the pieces handed over to a workshop for it are counted, src/wh-house.js planLeft.)
-  return (plan || planForItem(db, item, { pieces, sides, atHouse }))
+  return (plan || planForItem(db, item, { pieces }))
     .map((x) => Object.assign(consume(db, { materialId: x.materialId, qty: x.qty, kind: 'use', date, at, id: newId(), itemId: item.id, orderNo, by, ...(x.variantId !== undefined ? { variantId: x.variantId } : {}) }), noteId ? { noteId } : {}));
 }
 /**
  * What an item takes from stock (nothing taken yet): [{ materialId, variantId (undefined: any of the item's), qty }].
  * wh: the same list is what a paid item reserves until it is issued (src/wh-issue.js).
  */
-function planForItem(db, item, { pieces, sides, atHouse = false }) {
-  const recipe = (db.recipes || {})[item.productId] || [];
-  // Per printed side: nothing when nothing is printed (a plain or stitched-only item), and nothing when a printing
-  // house printed it (it used its own film and ink; we pay it in its job charge). Review, 29 Nov.
-  return recipe.filter((r) => r.per !== 'side' || (sides > 0 && !atHouse)).flatMap((r) => {
-    const qty = r.qty * Math.max(1, pieces) * (r.per === 'side' ? sides : 1);
+function planForItem(db, item, { pieces }) {
+  // (ni: per piece only. A line saved per printed side before 29 Nov is left out: no printing in house, the printer's or
+  // workshop's price has its film and ink. Management, 3 Dec 2026, #240; §3.3 point 2.)
+  const recipe = ((db.recipes || {})[item.productId] || []).filter((r) => r.per !== 'side');
+  return recipe.flatMap((r) => {
+    const qty = r.qty * Math.max(1, pieces);
     const m = materialOf(db, r.materialId);
     // wh: a stock item kept per size × colour gives each of the item's sizes and colours from its own line; a line
     // the workshop brings (mode 'house', Management's decision 5) is not taken from our stock at all.
@@ -512,14 +514,15 @@ function itemMaterialCost(db, itemId) {
   return moves.length ? round2(moves.reduce((n, x) => n + x.cost, 0)) : null;
 }
 /** A product's material cost for one piece today (for the product cost view): the price the next pieces would cost. */
-function recipeCost(db, productId, { sides = 1 } = {}) {
-  const recipe = (db.recipes || {})[productId] || [];
+// (ni: its blanks per piece; an old per-side line counts for nothing, as planForItem. §3.3 point 2.)
+function recipeCost(db, productId) {
+  const recipe = ((db.recipes || {})[productId] || []).filter((r) => r.per !== 'side');
   let total = 0;
   const parts = recipe.map((r) => {
     const m = materialOf(db, r.materialId);
     const lot = lotsOf(db, r.materialId)[0];
     const unit = lot && stockOf(db, r.materialId).qty > 1e-9 ? lot.unitCost : zeroStockCost(db, m || { id: r.materialId });
-    const qty = r.qty * (r.per === 'side' ? Math.max(1, sides) : 1);
+    const qty = r.qty;
     total += qty * unit;
     return { materialId: r.materialId, qty: round3(qty), unitCost: unit, cost: round2(qty * unit), fromStock: Boolean(lot && stockOf(db, r.materialId).qty > 1e-9) };
   });

@@ -387,6 +387,12 @@ const ROUTES = {
   'GET /api/admin/warehouse/reports/count-sheet': { perm: 'wh.count' },
   'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printer or workshop price list', 'قايمة أسعار مطبعة/ورشة') },
   'PATCH /api/admin/job-charges/:id': { perm: 'payables', approve: true, limit: '2kb', label: L('A job\'s cost at a printer or workshop', 'تكلفة شغل في مطبعة/ورشة') },
+  // ni: «سجّل فاتورتهم» (N-7, Management 3 Dec 2026, #240 additions 4 to 6): a printer's or workshop's invoice matched to
+  // its open jobs; what it adds to their account over the limit waits for Management (src/house-invoice-routes.js).
+  'GET /api/admin/house-invoices': { perm: 'payables' },
+  'GET /api/admin/house-invoices/:id/photo': { perm: 'payables' },
+  'POST /api/admin/house-invoices': { perm: 'payables', approve: true, limit: '12mb', label: L('A printer\'s or workshop\'s invoice', 'فاتورة مطبعة/ورشة') },
+  'POST /api/admin/house-invoices/:id/corrected': { perm: 'payables', limit: '1kb', label: L('A corrected invoice from a printer or workshop', 'فاتورة مصحّحة من مطبعة/ورشة') },
   'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },
 
   // The owner's own
