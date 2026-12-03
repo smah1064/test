@@ -167,7 +167,7 @@ test('L-2: a finish picked later wins over the finish an older draft of the same
     await first.waitForFunction(() => window.__editor && window.__editor.st && window.__editor.st.libraryId && window.__editor.canvas.getObjects().some((o) => typeof o.text === 'string'), null, { timeout: 60000 });
     await first.locator('#swatches [data-color="white"]').click();
     await first.waitForFunction(() => window.__editor.st.colorId === 'white');
-    await first.waitForTimeout(2500); // (the draft is kept a moment after a change)
+    await first.waitForSelector('#ed-saved:not([hidden])', { timeout: 20000 }); // (the draft is kept: «اتحفظ». c7 #210: a signal, not 2.5 s)
     await first.close();
     // Navy picked on the product page now: the editor opens navy.
     const page = await open(ctx, `/product?id=${LANTERN}`, '#pp:not([hidden]) #pp-swatches .swatch');
