@@ -1281,7 +1281,7 @@
   // wh: with the send panel's own block (picture ni-w1a, js/admin-warehouse-send.js) the slip is made with the send.
   const whSlipBtn = (key, item) => (can('wh.workshop') && window.AdminWarehouseWs && !window.AdminWarehouseSend && !['printed', 'shipped'].includes(item.status) ? `<button class="btn btn-sm" type="button" data-wh-slip="${esc(key)}">${esc(t('wh.slipBtn'))}</button>` : ''); // wh:
   // wh: «الخامة اللي رايحة معاها» (picture ni-w1a): the blanks go with the send, on one slip; the button says so.
-  const whSendBlock = (key, item, job, house) => (window.AdminWarehouseSend ? AdminWarehouseSend.html(key, { item, job, houseName: house ? house.name : '' }) : ''); // wh:
+  const whSendBlock = (key, item, job, house) => (window.AdminWarehouseSend ? AdminWarehouseSend.html(key, { item, job, houseName: house ? house.name : '', houseId: house ? house.id : '' }) : ''); // wh: (houseId: its free pieces of ours count first, stage 3)
   const whSendLabel = (key) => (window.AdminWarehouseSend ? AdminWarehouseSend.label(key) : ''); // wh:
   if (window.AdminWarehouseSend) AdminWarehouseSend.onRedraw(() => { rerenderQueue(); if (panel.kind === 'job') drawPanel(true); }); // wh:
   const rerenderQueue = () => lastQueue && renderQueue(lastQueue);

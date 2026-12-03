@@ -12096,7 +12096,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           }
         }
       });
-      res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)), ...(whMade && whMade.note ? { slip: whMade.note, ...(whMade.more && whMade.more.length ? { slipsMore: whMade.more } : {}) } : {}), ...(whMade && whMade.error ? { slipError: whMade.error } : {}) }); // wh: slip / slipsMore (the other places' slips waiting for «سلّم», stage 2) / slipError
+      res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)), ...(whMade && whMade.note ? { slip: whMade.note, ...(whMade.more && whMade.more.length ? { slipsMore: whMade.more } : {}) } : {}), ...(whMade && whMade.asides && whMade.asides.length ? { slipAside: whMade.asides } : {}), ...(whMade && whMade.error ? { slipError: whMade.error } : {}) }); // wh: slip / slipsMore (the other places' slips waiting for «سلّم», stage 2) / slipAside (our free pieces at the printer set aside, stage 3) / slipError
     } catch (e) {
       next(e);
     } finally {
