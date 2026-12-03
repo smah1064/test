@@ -203,6 +203,9 @@ async function filmPdf(pieces, { rollWidthIn = 22, gapIn = 0.25, mirror = true, 
     doc.on('data', (c) => chunks.push(c));
     doc.on('end', () => resolve({ pdf: Buffer.concat(chunks), lengthIn, pieces: layout.placements.length }));
     doc.on('error', reject);
+    // A piece across two pages is opened once and drawn on both (pdfkit stores a Buffer again on every doc.image()).
+    const opened = new Map();
+    const pic = (png) => { if (!opened.has(png)) opened.set(png, doc.openImage(png)); return opened.get(png); };
     for (let pg = 0; pg < pages; pg++) {
       const top = pg * maxPageIn;
       const h = Math.min(maxPageIn, lengthIn - top);
@@ -213,7 +216,7 @@ async function filmPdf(pieces, { rollWidthIn = 22, gapIn = 0.25, mirror = true, 
         const ih = pl.rotated ? piece.widthIn : piece.heightIn;
         // On mirrored film, positions are mirrored too so the whole sheet reads correctly after pressing.
         const x = mirror ? rollWidthIn - margin - pl.x - w : margin + pl.x;
-        if (y + ih > top && y < top + h) doc.image(png, x * pt, (y - top) * pt, { width: w * pt, height: ih * pt });
+        if (y + ih > top && y < top + h) doc.image(pic(png), x * pt, (y - top) * pt, { width: w * pt, height: ih * pt });
         if (label && label.page === pg) {
           doc.font('Helvetica').fontSize(6).fillColor('#9aa0a6').text(piece.label, x * pt, (label.y - top) * pt, { lineBreak: false });
         }

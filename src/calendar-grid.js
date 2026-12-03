@@ -486,12 +486,15 @@ function calendarPdf(productId, art, side, opts = {}) {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
     try {
+      // Each design opened once and drawn on every page: pdfkit caches only images it opened (openImage), so a Buffer
+      // passed to doc.image() was stored again on each of the 13 desk pages (Code check #210).
+      const pics = arts.map((a) => doc.openImage(a));
       pages.forEach((p, i) => {
         const label = p.role === 'month' ? `${MONTHS_EN[p.month - 1]} ${year}` : p.role;
         const pg = addPage(doc, p.widthIn * PT, p.heightIn * PT, b, m, [opts.slug, `${i + 1}/${pages.length} ${label}`].filter(Boolean).join(' · '));
         if (spec.kind === 'wall') {
           if (p.role === 'card') {
-            doc.image(arts[0], m, m, { width: pg.trimW + 2 * b, height: pg.trimH + 2 * b });
+            doc.image(pics[0], m, m, { width: pg.trimW + 2 * b, height: pg.trimH + 2 * b });
           } else {
             // A pad sheet: white paper; room at the top for the staples and the glued head.
             const mx = 0.8 * CM;
@@ -501,7 +504,7 @@ function calendarPdf(productId, art, side, opts = {}) {
           // Left half: the design, cut at the middle of the sheet (its right-hand bleed is not needed there).
           const halfW = pg.trimW / 2;
           doc.save().rect(m, m, b + halfW, pg.trimH + 2 * b).clip();
-          doc.image(arts[i % arts.length], m, m, { width: halfW + 2 * b, height: pg.trimH + 2 * b });
+          doc.image(pics[i % pics.length], m, m, { width: halfW + 2 * b, height: pg.trimH + 2 * b });
           doc.restore();
           // Right half: room at the top for the wire binding.
           const region = { x: pg.x0 + halfW + 0.6 * CM, y: pg.y0 + 1.2 * CM, w: halfW - 0.6 * CM - 0.8 * CM, h: pg.trimH - 1.2 * CM - 0.8 * CM };

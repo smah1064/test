@@ -1,4 +1,6 @@
 'use strict';
+
+const path = require('path');
 /**
  * Print files for round drinkware made from measurements ("New product from photo").
  *
@@ -279,7 +281,10 @@ function specSheetPdf(product, spec) {
   const W = doc.page.width - 80;
   const d = spec.dims || {};
   const pr = spec.print || {};
-  doc.font('Helvetica-Bold').fontSize(16).fillColor('#111111').text(pick(p.name) || p.id || 'Drinkware', 40, 40, { width: W });
+  // A name with Arabic in it is drawn in Cairo: the built-in Helvetica has no Arabic and drew nothing (Code check #210).
+  const title = pick(p.name) || p.id || 'Drinkware';
+  const titleFont = /[\u0600-\u06ff]/.test(title) ? path.join(__dirname, 'book-fonts', 'cairo-arabic-700-normal.ttf') : 'Helvetica-Bold';
+  doc.font(titleFont).fontSize(16).fillColor('#111111').text(title, 40, 40, { width: W });
   doc.font('Helvetica').fontSize(9).fillColor('#555555').text(`${p.id ? `Product ${p.id} · ` : ''}spec v${spec.v || 1}${spec.checkedAt ? ` · dimensions checked ${String(spec.checkedAt).slice(0, 10)}${spec.checkedBy ? ` by ${spec.checkedBy}` : ''}` : ' · dimensions NOT checked yet'}`, { width: W });
   doc.moveDown(0.8);
   const section = (h) => doc.moveDown(0.4).font('Helvetica-Bold').fontSize(11).fillColor('#111111').text(h, { width: W }).moveDown(0.15);

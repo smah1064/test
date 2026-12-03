@@ -1222,7 +1222,8 @@ async function bookPdf(data, { title = 'Book', marks = false } = {}) {
   const doc = new PDFDocument({ size: [size, size], margin: 0, autoFirstPage: false, info: { Title: title, Creator: 'ebda3' } });
   const chunks = [];
   doc.on('data', (c) => chunks.push(c));
-  const done = new Promise((resolve) => doc.on('end', resolve));
+  // (An error rejects, as in every other PDF maker here, instead of an 'error' event nobody listens to: Code check #210.)
+  const done = new Promise((resolve, reject) => { doc.on('end', resolve); doc.on('error', reject); });
   const pages = printPages(data.book);
   for (let n = 0; n < pages.length; n++) {
     const i = pages[n];
