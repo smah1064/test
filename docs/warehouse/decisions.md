@@ -986,6 +986,9 @@ approved; the "Test" lines are filled in as each stage is built.
   card (`ni-2b`) and the warehouse return (proposal 9); the books of a stock job (proposal 11).
 - **Then:** the code, per the pictures; W-1, W-8, W-11, W-15, W-39, W-40, W-42, W-43, W-50, W-52, W-62, W-63, W-67,
   W-69, W-84 and W-90 point 2 are updated as it is built.
+- **Built (the parts that don't wait for the main chat):** 6a, «مكان التسليم» / "the sending place" instead of «مكان
+  الإنتاج» on every screen, the server's refusal and the log's summaries (the code still says `production`; the
+  cover's line waits for 7b).
 
 ## Questions asked along the way (each says when it was answered)
 

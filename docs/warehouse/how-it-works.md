@@ -538,6 +538,10 @@ Management, 3 Dec 2026: "The warehouse can be more than 1 place." The plan is `p
 `pictures/pl-*` (drawn by `mockup-places/`), approved in W-90; what was built and the choices inside it, W-92. **One
 place behaves exactly as before:** every new field, route answer and screen part appears only once there are two.
 
+**«مكان التسليم» (W-93, picture `ni-w6a`):** the place called «مكان الإنتاج» / "the production place" below is shown as
+«مكان التسليم» / "the sending place" since 3 Dec 2026 (nothing is made in house; our blanks go from it to printers &
+workshops). Only the words changed: the code, the routes and the data still say `production`.
+
 ### Files
 | File | What it holds |
 |---|---|

@@ -99,7 +99,7 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | مكان | Place | One of our warehouses. Printers & workshops and «في الطريق» are not places of ours to pick from. |
 | كل الأماكن | All places | The switcher's choice that shows every place together (Management's and Finance's default). |
 | مكانك | Your place | What a storekeeper in one place of several sees instead of the switcher. |
-| مكان الإنتاج ⭐ | Production place | Where orders are reserved and issued from. One at a time; `main` to start. |
+| مكان التسليم ⭐ | The sending place | Where orders are reserved from, and where our blanks go to printers & workshops from. One at a time; `main` to start. Called «مكان الإنتاج» / "production place" until 3 Dec 2026 (no printing in house, picture `ni-w6a`, W-93); the code still says `production`. |
 | تحويل (TR) | Transfer | Pieces sent from one of our places to another: sent, then counted in on arrival. Never in the books. |
 | في الطريق (بين الأماكن) | On the way (between places) | A transfer's pieces after sending and before counting in: still ours, in 1300. |
 | فرق التحويل | Transfer gap | Damaged or missing pieces on arrival: Management decides, our waste (5400). |
