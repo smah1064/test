@@ -8,6 +8,9 @@ const sharp = require('sharp');
 const PDFDocument = require('pdfkit');
 const printfiles = require('../src/printfiles');
 
+// The film is built in this process so the labels pdfkit draws can be watched (it is built on a worker otherwise).
+process.env.PDF_IN_WORKER = 'off';
+
 const PAGE_IN = 196;
 const LABEL_IN = 6 / 72 * 1.2; // a 6 pt label line
 

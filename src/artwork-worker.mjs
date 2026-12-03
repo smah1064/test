@@ -84,7 +84,7 @@ process.once('message', async (msg) => {
     const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
     const eps = kind === 'pdf' ? null : epsWithBox(bytes);
     gs.FS.writeFile(input, eps ? eps.bytes : bytes);
-    const base = ['-dSAFER', '-dBATCH', '-dNOPAUSE', '-dQUIET', '-dNOINTERPOLATE'];
+    const base = ['-dSAFER', '-dBATCH', '-dNOPAUSE', '-dQUIET', '-dInterpolateControl=0'];
     const where = pageArgs(kind, eps ? eps.boxed : true, px, Boolean(region));
     // probe: no picture, only the box around everything drawn ("%%HiResBoundingBox: x0 y0 x1 y1", page points;
     // white counts) and the page size ("PAGESIZE [w h]"). probe 'images': the box around the pictures (photos) only.
@@ -100,12 +100,12 @@ process.once('message', async (msg) => {
       '-c', `<< /PageOffset [${-region.x} ${region.y}] >> setpagedevice`, '-f', input,
     ] : pages ? [
       // Booklet pages: every page of a PDF (up to pages.max), each fitted into a w x h page, on white paper.
-      '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dQUIET', '-dNOINTERPOLATE',
+      '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dQUIET', '-dInterpolateControl=0',
       '-sDEVICE=png16m', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-dMaxBitmap=200000000',
       `-g${pages.w}x${pages.h}`, '-dFIXEDMEDIA', '-dPDFFitPage', '-dFirstPage=1', `-dLastPage=${pages.max}`,
       '-sOutputFile=out-%03d.png', input,
     ] : [
-      '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dQUIET', '-dNOINTERPOLATE',
+      '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dQUIET', '-dInterpolateControl=0',
       '-sDEVICE=pngalpha', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4',
       // Draw the whole page in one piece: the banded mode (used for big pages) crashes in this WebAssembly build.
       '-dMaxBitmap=200000000',

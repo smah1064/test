@@ -20,6 +20,17 @@ const MODEL_URL = process.env.BG_MODEL_URL || 'https://github.com/danielgatis/re
 const MODEL_SHA256 = process.env.BG_MODEL_SHA256 || '60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a';
 const MAX_WAITING = 3;
 const TIMEOUT_MS = 90e3;
+// The worker's memory (ONNX Runtime's is outside Node's own limits): ~650 MB is normal; past this it is stopped, as the
+// Ghostscript worker is (src/artwork.js). Code check #210.
+const MAX_MB = Number(process.env.BG_MAX_MB) || 1500;
+const memMb = (pid) => {
+  try {
+    const m = /VmRSS:\s+(\d+) kB/.exec(fs.readFileSync(`/proc/${pid}/status`, 'utf8'));
+    return m ? Number(m[1]) / 1024 : 0;
+  } catch (e) {
+    return 0;
+  }
+};
 
 class BgError extends Error {
   constructor(reason, detail) {
@@ -113,9 +124,9 @@ function release() {
   else running = 0;
 }
 
-function runWorker(model, image) {
+function runWorker(model, image, { worker = path.join(__dirname, 'bgremove-worker.js'), maxMb = MAX_MB } = {}) {
   return new Promise((resolve, reject) => {
-    const child = fork(path.join(__dirname, 'bgremove-worker.js'), [], { serialization: 'advanced', stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+    const child = fork(worker, [], { serialization: 'advanced', stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
     let stderr = '';
     child.stderr.on('data', (c) => { stderr = (stderr + c).slice(-2000); });
     let done = false;
@@ -123,10 +134,15 @@ function runWorker(model, image) {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      clearInterval(watch);
       if (child.exitCode === null) child.kill('SIGKILL');
       fn(v);
     };
     const timer = setTimeout(() => finish(reject, new BgError('failed', 'took too long')), TIMEOUT_MS);
+    const watch = setInterval(() => {
+      const mb = memMb(child.pid);
+      if (mb > maxMb) finish(reject, new BgError('failed', `used ${Math.round(mb)} MB`));
+    }, 150);
     child.once('message', (m) => (m && m.png ? finish(resolve, Buffer.from(m.png.buffer, m.png.byteOffset, m.png.byteLength)) : finish(reject, new BgError(m && m.bad ? 'bad' : 'failed', m && m.error))));
     child.once('error', (e) => finish(reject, new BgError('failed', e.message)));
     child.once('exit', (code, signal) => finish(reject, new BgError('failed', `worker stopped (${code}, ${signal || '-'}): ${stderr.trim().slice(-300)}`)));
@@ -157,4 +173,4 @@ function prepare(dataDir) {
   ensureModel(dataDir).catch((e) => console.warn('[bg] model not ready:', e.detail || e.message));
 }
 
-module.exports = { removeBackground, prepare, available, BgError };
+module.exports = { removeBackground, prepare, available, BgError, _runWorker: runWorker };

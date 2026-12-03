@@ -4021,9 +4021,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     runRedraws();
   };
-  if (cleanupEvery) setInterval(scanRedraws, 2 * 60e3).unref();
+  // c7: a save refused while another copy holds the data (src/store.js) waits for the next round, never stops the server.
+  const scanRedrawsSafely = () => { try { scanRedraws(); } catch (e) { console.warn('[redraw] scan', e.message); } };
+  if (cleanupEvery) setInterval(scanRedrawsSafely, 2 * 60e3).unref();
   setTimeout(() => {
-    scanRedraws();
+    scanRedrawsSafely();
   }, 3000).unref();
 
   // ---------- Orders ----------
@@ -12467,11 +12469,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
+    // c7: the answer has started (a download, a streamed PDF): Express's own handler closes the connection, as its docs
+    // say a custom handler must leave it to; writing a second answer here threw and left the download hanging.
+    if (res.headersSent) {
+      console.error(err);
+      return next(err);
+    }
     const lang = langOf(req);
     // A field sent as an object where text belongs ({"login": {"toString": 1}}) can't be turned into text: the request
     // is wrong, not the server (QA 26 Nov: a 500 from sign-in, password reset, the cart quote, shares, name lists...).
     if (err instanceof TypeError && /Cannot convert object to primitive value/.test(err.message || '')) err = Object.assign(new HttpError(400, 'badRequest'), { cause: err });
-    const status = err.status || err.statusCode || 500;
+    // c7: only a real HTTP error code (400-599) is answered with; anything else (a library's own "status", a code
+    // outside HTTP) is a server error. Express 5's res.status() throws on a code outside 100-999 (Migrating to Express 5).
+    const given = Number(err.status || err.statusCode);
+    const status = Number.isInteger(given) && given >= 400 && given <= 599 ? given : 500;
     if (status >= 500) console.error(err);
     let key = err.key;
     // Errors without a message of ours (bad JSON, a missing file...): a translated general message,

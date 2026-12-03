@@ -676,7 +676,7 @@ function mount(app, deps) {
       if (!isImg) throw new HttpError(400, 'photoBad');
       // (Kept as a JPEG at most 1600 px, its hidden details (place, camera) dropped: what is kept is the picture.)
       let jpg;
-      try { jpg = await require('sharp')(buf).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer(); } catch (e) { throw new HttpError(400, 'photoBad'); }
+      try { jpg = await require('sharp')(buf, { limitInputPixels: 60e6, failOn: 'truncated' }).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer(); } catch (e) { throw new HttpError(400, 'photoBad'); }
       const key = receipts.keyOf(row.no) || row.no;
       const n = store.mutate((db) => {
         db.receiptPhotos ||= {};

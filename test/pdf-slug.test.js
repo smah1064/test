@@ -57,7 +57,7 @@ for (const [name, w, h, bleed, slug] of PIECES) {
       assert.notStrictEqual(c.opts.lineBreak, false, 'wraps on a narrow page');
       assert.ok(c.y >= H - m, 'under the artwork and its bleed');
       // Every line of it fits in the margin at the size it is drawn (nothing cut off at the page edge).
-      c.doc.font('Helvetica').fontSize(c.size);
+      c.doc.font(require('../src/pdf-slug').MARK_FONT).fontSize(c.size); // (the slug's own font: Code check #210)
       const textH = c.doc.heightOfString(c.text, { width: c.opts.width, lineGap: 0 });
       assert.ok(c.y + textH <= H - 1, `fits above the page edge (${(c.y + textH).toFixed(1)} of ${H.toFixed(1)})`);
       assert.ok(c.size >= 3.5, 'still readable');
