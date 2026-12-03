@@ -37,6 +37,7 @@ const whHouse = require('./wh-house');
 const whControl = require('./wh-control');
 const whLabels = require('./wh-labels');
 const whReports = require('./wh-reports');
+const places = require('./wh-places');
 const fs = require('fs');
 const path = require('path');
 
@@ -140,10 +141,26 @@ const WORDS = {
   whLabelsEmpty: { en: 'Choose the stock items to print labels for.', ar: 'اختار الأصناف اللي هتطبع لها ملصقات.' },
   // #230 (Management, 3 Dec 2026: "A, one blank per product"): a second blank linked to the same product, refused.
   whBlankLinked: { en: '{product} is already linked to “{name}”.', ar: 'المنتج «{product}» مربوط بالفعل بصنف «{name}».' },
+  // (Phase 2, several places: src/wh-places.js, W-82 … W-90.)
+  whPlaceName: { en: 'Write the place\'s name.', ar: 'اكتب اسم المكان.' },
+  whPlaceNameLong: { en: 'A place\'s name is up to 40 letters.', ar: 'اسم المكان لحد ٤٠ حرف.' },
+  whPlaceAddressLong: { en: 'An address is up to 120 letters.', ar: 'العنوان لحد ١٢٠ حرف.' },
+  whPlaceNameTaken: { en: 'There is already a place named “{name}”.', ar: 'فيه مكان اسمه «{name}» بالفعل.' },
+  whPlacesMax: { en: 'Up to {max} places.', ar: 'لحد {max} مكان.' },
+  whPlaceUnknown: { en: 'That place isn\'t one of ours, or it was archived.', ar: 'المكان ده مش من أماكننا، أو اتأرشف.' },
+  whPlaceNotYours: { en: 'You don\'t work in that place: Management ticks the places for you in “Team & permissions”.', ar: 'إنت مش شغال في المكان ده: الإدارة بتعلّم لك على أماكنك في «الفريق والصلاحيات».' },
+  whPlaceProduction: { en: 'This is the production place: make another place the production place first.', ar: 'ده مكان الإنتاج: خلّي مكان تاني مكان الإنتاج الأول.' },
+  whPlaceLast: { en: 'This is our only open place.', ar: 'ده المكان الوحيد المفتوح عندنا.' },
+  whPlaceHolds: { en: '“{name}” still holds stock: move it by a transfer, or count it out, before archiving.', ar: '«{name}» لسه فيه بضاعة: حوّلها لمكان تاني، أو اجردها، قبل الأرشفة.' },
+  whPlaceOnTheWay: { en: 'A transfer is on the way to or from “{name}”: it must be received before archiving.', ar: 'فيه تحويل في الطريق من أو لـ«{name}»: لازم يتستلم قبل الأرشفة.' },
+  whPlacesNone: { en: 'A storekeeper works in one place at least.', ar: 'أمين المخزن لازم يبقى له مكان واحد على الأقل.' },
+  whPlacesAll: { en: 'Management and Finance see every place: there is nothing to tick for them.', ar: 'الإدارة والحسابات بيشوفوا كل الأماكن: مفيش حاجة تتعلّم لهم.' },
+  whPlacesRole: { en: 'Places are ticked for the storekeeper and the Operations cover only.', ar: 'الأماكن بتتعلّم لأمين المخزن وبديله من التشغيل بس.' },
 };
 // (Several orders on one issue note: the error names the order, W-67.)
 for (const k of ['whItemGone', 'whOrderCancelled', 'whNotPaid', 'whIssued', 'whNothingToIssue', 'whHandedOver']) WORDS[`${k}Order`] = { en: `Order {no}: ${WORDS[k].en}`, ar: `طلب {no}: ${WORDS[k].ar}` };
-Object.assign(require('./i18n').MESSAGES, WORDS);
+const i18n = require('./i18n');
+Object.assign(i18n.MESSAGES, WORDS);
 
 /** Quantities and money in the answers (taken out for a person without the tick). */
 const QTY_KEYS = new Set(['shelf', 'reserved', 'available', 'atWorkshops', 'byPlace', 'low', 'lowLines', 'lowAt', 'qty', 'left', 'counted', 'diff', 'owed', 'systemBefore', 'lowCount',
@@ -230,8 +247,19 @@ function mount(app, deps) {
   const reservedNow = () => whOut.reservations(store.db, openItems());
   /** #222: what waste waiting for Management holds, per stock item (wh-house wasteByMaterial). */
   const wasteNow = () => whHouse.wasteByMaterial(whHouse.wasteHeld(store.db));
-  const rowOf = (m, res = null, waste = wasteNow()) => {
-    const row = wh.itemRow(store.db, m, m.productId ? productOf(m.productId) : null, { reserved: (res && res.byMaterial.get(m.id)) || {}, wasteHeld: waste.get(m.id) || {} });
+  /**
+   * Phase 2: the places a screen shows (`?place=`: an id, 'all', or nothing for the person's own; src/wh-places.js
+   * resolve), and what the item rows count there: the reservations only where the production place is in view, and the
+   * waste waiting for Management where it was reported (stage 1: today's `main`).
+   */
+  const scopeFor = (req) => {
+    const r = places.resolve(store.db, req.adminWho, req.query && req.query.place);
+    if (r.error) throw new HttpError(r.status || 400, r.error);
+    return r;
+  };
+  const rowsAt = (at) => ({ res: at.includes(places.production(store.db)), waste: at.includes(wh.MAIN) });
+  const rowOf = (m, res = null, waste = wasteNow(), at = [wh.MAIN]) => {
+    const row = wh.itemRow(store.db, m, m.productId ? productOf(m.productId) : null, { reserved: (res && res.byMaterial.get(m.id)) || {}, wasteHeld: waste.get(m.id) || {}, at });
     // #214: a blank linked to a product: whether its product's recipe (what paid orders hold) takes it.
     const use = wh.recipeState(store.db, m);
     return use ? { ...row, recipeUse: use } : row;
@@ -257,9 +285,11 @@ function mount(app, deps) {
   // ---------- The warehouse's home and its stock items ----------
   app.get('/api/admin/warehouse', guard, (req, res) => {
     const db = store.db;
+    const scope = scopeFor(req);
     const held = reservedNow();
     const waste = wasteNow();
-    const items = (db.materials || []).map((m) => rowOf(m, held, waste));
+    const shown = rowsAt(scope.at);
+    const items = (db.materials || []).map((m) => rowOf(m, shown.res ? held : null, shown.waste ? waste : new Map(), scope.at));
     const opened = wh.openedIds(db);
     res.json(view(req, {
       // (Stage 2: today's to-dos on the home screen.)
@@ -275,6 +305,8 @@ function mount(app, deps) {
         blankClash: wh.blankClashes(db).length,
       },
       me: mine(req),
+      // (Phase 2: our places, the one shown, and the ones this person works in; null = every place.)
+      where: whereFor(req, scope),
       kinds: wh.KINDS, modes: wh.MODES, units: stock.UNITS,
       places: wh.placesOf(db, parties()),
       items,
@@ -290,10 +322,13 @@ function mount(app, deps) {
   app.get('/api/admin/warehouse/items/:id', guard, (req, res) => {
     const m = itemFor(req.params.id);
     const db = store.db;
+    const scope = scopeFor(req);
+    const shown = rowsAt(scope.at);
     const mine2 = (x) => x.materialId === m.id;
     res.json(view(req, {
       me: mine(req),
-      item: rowOf(m, reservedNow()),
+      where: whereFor(req, scope),
+      item: rowOf(m, shown.res ? reservedNow() : null, shown.waste ? wasteNow() : new Map(), scope.at),
       grid: m.productId ? wh.gridOf(db, productOf(m.productId)) : [],
       moves: (db.stockMoves || []).filter(mine2).slice(-300).reverse(),
       // (Which bill a lot came from: with the money only.)
@@ -386,6 +421,101 @@ function mount(app, deps) {
     res.json(view(req, { item: rowOf(m) }));
   });
 
+  // ---------- Phase 2: our places (Management, 3 Dec 2026; src/wh-places.js; W-82 … W-90) ----------
+  /** What a screen needs about the places: all of ours, the production place, the one shown, and this person's. */
+  const whereFor = (req, scope) => {
+    const db = store.db;
+    return { list: places.list(db), production: places.production(db), several: places.several(db), place: scope.place, at: scope.at, mine: places.scopeOf(db, req.adminWho) };
+  };
+  /** The people who may be ticked to a place (the storekeepers and the Operations people), each with their places. */
+  const workers = (db) => (db.staff || []).filter((u) => u.active !== false).map((u) => ({ u, rs: roles.rolesOf(u) }))
+    .filter(({ rs }) => !rs.includes('owner') && !rs.includes('finance') && (rs.includes('warehouse') || rs.includes('operations')))
+    .map(({ u, rs }) => ({ id: u.id, name: u.name || u.username, storekeeper: rs.includes('warehouse'), cover: (u.extraPerms || []).includes('wh.issue'), places: Array.isArray(u.whPlaces) ? u.whPlaces : [], locked: Boolean(isLocked(u)) }));
+  /** «الأماكن» (Management): every place, archived too, what each holds and has on the way, and who works where. */
+  const placesAnswer = () => {
+    const db = store.db;
+    const held = (id) => {
+      let pieces = 0;
+      let value = 0;
+      let items = 0;
+      for (const m of db.materials || []) {
+        const x = stock.stockOf(db, m.id, { placeId: id });
+        if (Math.abs(x.qty) > 1e-9) { items += 1; pieces += x.qty; value += Number(x.value) || 0; }
+      }
+      return { items, qty: Math.round(pieces * 1000) / 1000, value: Math.round(value * 100) / 100 };
+    };
+    return {
+      list: places.list(db, { archived: true }).map((p) => ({ ...p, holds: held(p.id), onTheWay: places.onTheWayWith(db, p.id).map((n) => ({ id: n.id, no: n.no, from: n.from, to: n.to })) })),
+      production: places.production(db),
+      workers: workers(db),
+      max: places.MAX_PLACES,
+    };
+  };
+  const placeSaid = (p) => L(p.name.en, p.name.ar);
+  /** A refusal from src/wh-places.js, a place's name ({ en, ar }) said in the page's language. */
+  const placeFail = (req, x) => {
+    const lang = i18n.langOf(req);
+    const params = Object.fromEntries(Object.entries(x.params || {}).map(([k, v]) => [k, v && typeof v === 'object' && 'ar' in v ? v[lang] || v.ar : v]));
+    return new HttpError(x.status || 400, x.error, params);
+  };
+  app.get('/api/admin/warehouse/places', guard, (req, res) => res.json(view(req, placesAnswer())));
+  app.post('/api/admin/warehouse/places', guard, express.json({ limit: '2kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const r = store.mutate((db) => {
+      const x = places.add(db, req.body, { id: crypto.randomUUID(), at });
+      if (x.error) throw placeFail(req, x);
+      return x;
+    });
+    res.locals.summary = L(`New place: ${r.place.name.en}`, `مكان جديد: ${r.place.name.ar}`);
+    res.status(201).json(view(req, { ...placesAnswer(), added: r.place.id }));
+  });
+  app.put('/api/admin/warehouse/places/:id', guard, express.json({ limit: '2kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const r = store.mutate((db) => {
+      const x = places.change(db, req.params.id, req.body, { at });
+      if (x.error) throw placeFail(req, x);
+      return x;
+    });
+    const was = placeSaid({ name: r.before.name });
+    res.locals.summary = L(`The place “${was.en}” is now “${r.place.name.en}”${r.place.address ? ` (${r.place.address})` : ''}`, `المكان «${was.ar}» بقى «${r.place.name.ar}»${r.place.address ? ` (${r.place.address})` : ''}`);
+    res.json(view(req, placesAnswer()));
+  });
+  app.post('/api/admin/warehouse/places/:id/production', guard, (req, res) => {
+    const at = new Date().toISOString();
+    const r = store.mutate((db) => {
+      const x = places.setProduction(db, req.params.id, { at });
+      if (x.error) throw placeFail(req, x);
+      return x;
+    });
+    res.locals.summary = L(`The production place is now “${r.place.name.en}”`, `مكان الإنتاج بقى «${r.place.name.ar}»`);
+    res.json(view(req, placesAnswer()));
+  });
+  app.post('/api/admin/warehouse/places/:id/archive', guard, (req, res) => {
+    const at = new Date().toISOString();
+    const r = store.mutate((db) => {
+      const x = places.archive(db, req.params.id, { at });
+      if (x.error) throw placeFail(req, x);
+      return x;
+    });
+    res.locals.summary = L(`The place “${r.place.name.en}” was archived`, `المكان «${r.place.name.ar}» اتأرشف`);
+    res.json(view(req, placesAnswer()));
+  });
+  app.put('/api/admin/warehouse/places-of/:staffId', guard, express.json({ limit: '2kb' }), (req, res) => {
+    const ids = (req.body || {}).places;
+    const r = store.mutate((db) => {
+      const u = (db.staff || []).find((y) => y.id === req.params.staffId && y.active !== false);
+      if (!u) throw new HttpError(404, 'notFound');
+      // (A protected Management account is never changed from the dashboard: Management's rule, 30 Nov 2026.)
+      if (isLocked(u)) throw new HttpError(403, 'staffProtected');
+      const x = places.setStaffPlaces(db, u, ids, { rolesOf: roles.rolesOf });
+      if (x.error) throw placeFail(req, x);
+      return { ...x, who: u.name || u.username };
+    });
+    const names = (l) => r.places.map((id) => places.nameOf(store.db, id, l)).join(l === 'ar' ? '، ' : ', ');
+    res.locals.summary = r.places.length ? L(`${r.who} works in: ${names('en')}`, `${r.who} بيشتغل في: ${names('ar')}`) : L(`${r.who}: the production place (no place ticked)`, `${r.who}: مكان الإنتاج (مفيش مكان متعلّم)`);
+    res.json(view(req, placesAnswer()));
+  });
+
   // ---------- Management's ticks for the storekeeper (W-14) and the Operations cover (W-15) ----------
   const ticksAnswer = () => {
     const db = store.db;
@@ -394,9 +524,11 @@ function mount(app, deps) {
     return {
       ticks: roles.WH_TICKS.map((t) => ({ id: t.id, name: t.name, start: t.start, on: on.has(t.id), ...(t.flag ? { flag: true } : {}) })),
       saved: Boolean(db.rolePerms && Array.isArray(db.rolePerms.warehouse)),
-      storekeepers: staff.filter((u) => roles.rolesOf(u).includes('warehouse')).map((u) => ({ id: u.id, name: u.name || u.username })),
+      storekeepers: staff.filter((u) => roles.rolesOf(u).includes('warehouse')).map((u) => ({ id: u.id, name: u.name || u.username, places: Array.isArray(u.whPlaces) ? u.whPlaces : [] })),
       // (The Operations people Management may tick to issue when the storekeeper is away.)
-      cover: staff.filter((u) => roles.rolesOf(u).includes('operations') && !roles.rolesOf(u).includes('owner')).map((u) => ({ id: u.id, name: u.name || u.username, issue: (u.extraPerms || []).includes('wh.issue') })),
+      cover: staff.filter((u) => roles.rolesOf(u).includes('operations') && !roles.rolesOf(u).includes('owner')).map((u) => ({ id: u.id, name: u.name || u.username, issue: (u.extraPerms || []).includes('wh.issue'), places: Array.isArray(u.whPlaces) ? u.whPlaces : [] })),
+      // (Phase 2: our places, for the «الأماكن» ticks of each person.)
+      places: places.list(store.db), production: places.production(store.db),
     };
   };
   app.get('/api/admin/warehouse/ticks', guard, (req, res) => res.json(ticksAnswer()));

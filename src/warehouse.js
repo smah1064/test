@@ -19,6 +19,7 @@
  *  - The first count (W-17): every size × colour starts from what is really there; see opening().
  */
 const stock = require('./stock');
+const places = require('./wh-places');
 const skus = require('./sku');
 
 const KINDS = ['blank', 'supply', 'packaging', 'ready'];
@@ -118,36 +119,55 @@ function byPlace(db, materialId, variantId) {
 
 // ---------- A stock item as the screens show it ----------
 /**
- * One stock item: its details, its lines (each: on the shelf in our warehouse, at printers & workshops, available,
- * low), and its totals. `reserved` (stage 2): { [variantId]: qty } held for paid orders. `wasteHeld` (#222): { [variantId]:
- * qty } held by waste waiting for Management (wh-house wasteByMaterial): on the shelf, not available. Quantities and
- * money are all here: the routes take out what a person may not see.
+ * Where a line's pieces are, split by kind of place (phase 2): { ours: { [placeId]: qty } (our places, src/wh-places.js),
+ * houses: { [placeId]: qty } (printers & workshops), way (on the way from a supplier), between (on the way between two of
+ * our places, stage 2's `t-…`) }.
  */
-function itemRow(db, m, product, { reserved = {}, wasteHeld = {} } = {}) {
+function whereOf(db, materialId, variantId) {
+  const all = byPlace(db, materialId, variantId);
+  const out = { ours: {}, houses: {}, way: 0, between: 0 };
+  for (const [k, q] of Object.entries(all)) {
+    if (places.isOurs(k)) out.ours[k] = q;
+    else if (isWay(k)) out.way = round3(out.way + q);
+    else if (places.isTransit(k)) out.between = round3(out.between + q);
+    else out.houses[k] = q;
+  }
+  return out;
+}
+/**
+ * One stock item: its details, its lines (each: on the shelf, at printers & workshops, available, low), and its totals.
+ * `reserved` (stage 2): { [variantId]: qty } held for paid orders. `wasteHeld` (#222): { [variantId]: qty } held by waste
+ * waiting for Management (wh-house wasteByMaterial): on the shelf, not available. Quantities and money are all here: the
+ * routes take out what a person may not see.
+ * Phase 2: `at` = the places whose shelves count (src/wh-places.js resolve; today's `main` when not said); the caller
+ * passes `reserved` and `wasteHeld` for those places only. Each line also says what each of our places holds
+ * (`atPlaces`) and what is on the way between them (`between`).
+ */
+function itemRow(db, m, product, { reserved = {}, wasteHeld = {}, at = [MAIN] } = {}) {
+  const inScope = (ours) => round3(at.reduce((n, id) => n + (ours[id] || 0), 0));
+  const allOurs = (ours) => round3(Object.values(ours).reduce((n, q) => n + q, 0));
   const lines = linesOf(db, m, product).map((v) => {
-    const shelf = stock.stockOf(db, m.id, { variantId: v.id, placeId: MAIN });
     const all = stock.stockOf(db, m.id, { variantId: v.id });
-    const places = byPlace(db, m.id, v.id);
-    delete places[MAIN];
+    const w = whereOf(db, m.id, v.id);
+    const shelf = inScope(w.ours);
     // (Stage 2: a bill's pieces not counted in yet wait «في الطريق» at their supplier's place: ours, not on the shelf.)
-    const onTheWay = round3(Object.keys(places).filter(isWay).reduce((n, k) => n + places[k], 0));
-    for (const k of Object.keys(places)) if (isWay(k)) delete places[k];
-    const atWorkshops = round3(all.qty - shelf.qty - onTheWay);
+    const onTheWay = w.way;
+    const atWorkshops = round3(all.qty - allOurs(w.ours) - onTheWay - w.between);
     const held = round3(reserved[v.id] || 0);
     // (#222: the pieces waiting waste holds stay on the shelf till Management decides, but are no one's to use.)
     const waste = round3(wasteHeld[v.id] || 0);
-    const available = round3(shelf.qty - held - waste);
-    return { ...v, shelf: shelf.qty, reserved: held, wasteHeld: waste, available, atWorkshops, onTheWay, byPlace: places, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
+    const available = round3(shelf - held - waste);
+    return { ...v, shelf, reserved: held, wasteHeld: waste, available, atWorkshops, onTheWay, between: w.between, atPlaces: w.ours, byPlace: w.houses, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
   });
   // (Linked to a product but counted before it was: what is still unnamed shows as its own line until the first count.)
   if (m.productId && product) {
     const rest = stock.stockOf(db, m.id, { variantId: '' });
-    const restShelf = stock.stockOf(db, m.id, { variantId: '', placeId: MAIN });
     if (Math.abs(rest.qty) > 1e-9 || rest.value > 0) {
-      const way = round3(Object.entries(byPlace(db, m.id, '')).filter(([k]) => isWay(k)).reduce((n, [, q]) => n + q, 0));
+      const w = whereOf(db, m.id, '');
+      const shelf = inScope(w.ours);
       const held = round3(reserved[''] || 0);
       const waste = round3(wasteHeld[''] || 0);
-      lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf: restShelf.qty, reserved: held, wasteHeld: waste, available: round3(restShelf.qty - held - waste), atWorkshops: round3(rest.qty - restShelf.qty - way), onTheWay: way, byPlace: {}, value: rest.value, low: false });
+      lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf, reserved: held, wasteHeld: waste, available: round3(shelf - held - waste), atWorkshops: round3(rest.qty - allOurs(w.ours) - w.way - w.between), onTheWay: w.way, between: w.between, atPlaces: w.ours, byPlace: {}, value: rest.value, low: false });
     }
   }
   const sum = (k) => round3(lines.reduce((n, l) => n + (Number(l[k]) || 0), 0));
@@ -158,7 +178,7 @@ function itemRow(db, m, product, { reserved = {}, wasteHeld = {} } = {}) {
     ...(m.code ? { code: m.code } : {}), ...(m.location ? { location: m.location } : {}),
     suppliers: m.suppliers || [], ...(m.note ? { note: m.note } : {}), ...(m.archived ? { archived: true } : {}), ...(m.gift ? { gift: true } : {}),
     byVariant: Boolean(m.productId && product), lines,
-    shelf: sum('shelf'), reserved: sum('reserved'), wasteHeld: sum('wasteHeld'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'),
+    shelf: sum('shelf'), reserved: sum('reserved'), wasteHeld: sum('wasteHeld'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'), between: sum('between'),
     stockValue: round2(lines.reduce((n, l) => n + (Number(l.value) || 0), 0)),
     low: lines.some((l) => l.low), lowLines: lines.filter((l) => l.low).length,
     opened: openedIds(db).has(m.id),
@@ -365,7 +385,7 @@ function applyOpening(db, lines, { date, at, by = null, newId, productOf, approv
 }
 
 module.exports = {
-  KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN, WAY, isWay,
+  KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN, WAY, isWay, whereOf,
   keepOf, kindOf, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
   blankTaken, blankClashes, recipeState,
   nextNo, addNote, openedIds, cleanOpening, applyOpening,
