@@ -251,6 +251,10 @@ Object.assign(window.POD_STRINGS, {
   // («ده أصل (ماكينة)» on a bill's line, D-50, Management 2 Dec 2026.)
   'fin.b.asset': ['This is an asset (a machine)', 'ده أصل (ماكينة)'],
   'fin.b.assetYears': ['How many years does it last?', 'عمره كام سنة؟'],
+  // (D-73, W-95: a line with no stock item says its kind, for the books.)
+  'fin.b.kind': ['Its kind', 'نوعها'],
+  'fin.b.kindNone': ['Not chosen (the books mark it “no kind”)', 'مش متحدد (الدفاتر هتعلّم عليه «من غير نوع»)'],
+  'fin.b.kindHint': ['A line with no stock item: its kind says which cost the books put it on (blanks, production supplies or packaging).', 'سطر من غير صنف من المخزن: نوعه بيقول الدفاتر هتحطه على أنهي تكلفة (خامات سادة، مستلزمات إنتاج ولا تغليف).'],
   'fin.b.assetHint': ['The books spread its price over these years (“Partners & assets”).', 'الدفاتر هتوزّع تمنه على السنين دي («الشركاء والأصول»).'],
   'fin.e.assetYears': ['Line {n}: type how many years the machine lasts (1 to 50).', 'السطر {n}: اكتب عمر الماكينة بالسنين (من ١ لـ ٥٠).'],
   'fin.e.total': ['The bill\'s total is zero.', 'إجمالي الفاتورة صفر.'],

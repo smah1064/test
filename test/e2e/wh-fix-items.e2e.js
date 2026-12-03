@@ -162,7 +162,7 @@ for (const [lang, width] of [['ar', 1366], ['ar', 360], ['en', 360]]) {
       if (await page.locator('#wh-root [data-wh-items-back]').count()) { await page.click('#wh-root [data-wh-items-back]'); await page.waitForSelector('#wh-root [data-wh-items-list]'); }
       // #214 (legacy): the cap's recipe doesn't take it yet: said, with what to do.
       await itemPage(page, 'm-cap');
-      assert.match(await text(page, '#wh-root .wh-it-recipe'), ar ? /وصفة «كاب» لسه مش بتاخد الخامة دي/ : /Baseball Cap's recipe doesn't take this blank yet/);
+      assert.match(await text(page, '#wh-root .wh-it-recipe'), ar ? /وصفة «كاب» لسه مش بتاخد الخامة السادة دي/ : /Baseball Cap's recipe doesn't take this blank yet/);
       // The T-shirt's own blank is in its recipe (#214 a): nothing said about the recipe.
       await page.click('#wh-root [data-wh-items-back]');
       await page.waitForSelector('#wh-root [data-wh-items-list]');

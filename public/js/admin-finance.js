@@ -126,7 +126,10 @@ window.AdminFinance = (() => {
         if (!(years > 0 && years <= 50)) return { error: 'fin.e.assetYears', n, field: `line-${i}-years` };
         asset = { years };
       }
-      lines.push({ ...(l.materialId ? { materialId: l.materialId } : {}), text: String(l.text || '').replace(/\s+/g, ' ').trim(), qty: s.qty, unit: String(l.unit || '').trim(), price: s.price, ...(asset ? { asset } : {}) });
+      // (D-73, W-95: a line with no stock item says its kind, so the books put it on that kind's cost (5100 / 5110 /
+      // 5150); left unchosen, the books mark it «من غير نوع».)
+      const kind = !l.materialId && !asset && KINDS.includes(l.kind) ? l.kind : '';
+      lines.push({ ...(l.materialId ? { materialId: l.materialId } : {}), text: String(l.text || '').replace(/\s+/g, ' ').trim(), qty: s.qty, unit: String(l.unit || '').trim(), price: s.price, ...(asset ? { asset } : {}), ...(kind ? { kind } : {}) });
     }
     if (!lines.length) return { error: 'fin.e.noLines', field: 'line-0-text' };
     const { total } = billSums(lines);
@@ -164,7 +167,9 @@ window.AdminFinance = (() => {
     const lines = ((bill && bill.lines) || []).map((l) => {
       const m = l.materialId ? (materials || []).find((x) => x.id === l.materialId) : null;
       const unit = m ? word(m.unit) : UNITS.includes(l.unit) ? word(l.unit) : String(l.unit || '');
-      return { materialId: m ? m.id : '', text: String(l.text || ''), qty: String(l.qty), unit, price: String(l.price), ...(m ? { unitAuto: true } : {}) };
+      // (A line with no stock item keeps its kind, read off the account it went to: 5100 / 5110 / 5150.)
+      const kind = m ? '' : KINDS.find((k) => ACCOUNT_KIND[k] === String(l.account || '')) || '';
+      return { materialId: m ? m.id : '', text: String(l.text || ''), qty: String(l.qty), unit, price: String(l.price), ...(m ? { unitAuto: true } : {}), ...(kind ? { kind } : {}) };
     });
     return {
       no: String((bill && bill.no) || ''), date: bill && isDay(bill.date) ? bill.date : '', note: String((bill && bill.note) || ''),
@@ -449,6 +454,8 @@ window.AdminFinance = (() => {
    */
   /** W-95 (the owner's rule of 3 Dec 2026): a stock item's three kinds (src/material-kinds.js, without ready-made pieces). */
   const KINDS = ['blank', 'supply', 'packaging'];
+  /** The cost account a bill line of each kind goes to (src/material-kinds.js USED_ACCOUNT, D-73). */
+  const ACCOUNT_KIND = { blank: '5100', supply: '5110', packaging: '5150' };
   function checkMaterial(d, { isNew = false } = {}) {
     const name = String(d.name || '').replace(/\s+/g, ' ').trim();
     if (!name) return { error: 'fin.md.e.name', field: 'name' };
@@ -1425,7 +1432,8 @@ window.AdminFinance = (() => {
         <td class="fin-ldel">${d.lines.length > 1 ? `<button type="button" class="btn btn-sm" data-fin="line-del" data-i="${i}" aria-label="${esc(t('fin.b.del', { n: P().num(i + 1) }))}" title="${esc(t('fin.b.del', { n: P().num(i + 1) }))}">${I('x')}</button>` : ''}</td>
       </tr>${l.materialId ? '' : `<tr class="fin-asset-row" data-asset-row="${i}"><td colspan="${withMat ? 7 : 6}">
         <label class="fin-asset-tick"><input type="checkbox" data-l="isAsset" data-i="${i}" name="line-${i}-asset"${l.isAsset ? ' checked' : ''}> ${esc(t('fin.b.asset'))}</label>
-        ${l.isAsset ? `<label class="fin-asset-years">${esc(t('fin.b.assetYears'))} <input type="text" class="fin-in" inputmode="decimal" data-l="years" data-i="${i}" name="line-${i}-years" value="${esc(l.years || '')}" maxlength="4" dir="ltr" autocomplete="off"></label><span class="muted small fin-asset-hint">${esc(t('fin.b.assetHint'))}</span>` : ''}
+        ${l.isAsset ? `<label class="fin-asset-years">${esc(t('fin.b.assetYears'))} <input type="text" class="fin-in" inputmode="decimal" data-l="years" data-i="${i}" name="line-${i}-years" value="${esc(l.years || '')}" maxlength="4" dir="ltr" autocomplete="off"></label><span class="muted small fin-asset-hint">${esc(t('fin.b.assetHint'))}</span>`
+    : `<label class="fin-line-kind">${esc(t('fin.b.kind'))} <select class="fin-in" data-l="kind" data-i="${i}" name="line-${i}-kind">${['', ...KINDS].map((k) => `<option value="${k}"${(l.kind || '') === k ? ' selected' : ''}>${esc(k ? t(`wh.kind.${k}`) : t('fin.b.kindNone'))}</option>`).join('')}</select></label><span class="muted small fin-asset-hint">${esc(t('fin.b.kindHint'))}</span>`}
       </td></tr>`}`; }).join('');
     return `<div class="fin" data-fin-screen="bill">
       <div class="fin-top">${backBtn('bill-cancel')}</div>

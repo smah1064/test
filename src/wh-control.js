@@ -397,7 +397,7 @@ function returnable(db, itemId) {
     if (mv.itemId !== itemId || mv.kind !== 'use' || mv.undone || !(mv.qty > 0)) continue;
     const vid = stock.variantOf(mv);
     let l = out.find((x) => x.materialId === mv.materialId && x.variantId === vid);
-    if (!l) out.push(l = { materialId: mv.materialId, variantId: vid, used: 0, cost: 0, back: 0, account: mv.account && ledger.FIXED_CODES.has(mv.account) ? mv.account : mv.note === 'gift' ? '5500' : '5100' });
+    if (!l) out.push(l = { materialId: mv.materialId, variantId: vid, used: 0, cost: 0, back: 0, account: mv.account && ledger.FIXED_CODES.has(mv.account) ? mv.account : mv.note === 'gift' ? '5500' : ledger.usedAccountOf(db, mv.materialId) });
     l.used = round3(l.used + mv.qty);
     l.cost = round2(l.cost + mv.cost);
   }
@@ -480,9 +480,17 @@ function applyReturn(db, { order, item, lines, reason = '', made = false, readyF
 }
 /** W-95: made pieces back from customers, waiting for Management's decision. */
 const waitingReturns = (db) => (db.stockNotes || []).filter((n) => n.type === 'return' && n.status === 'waiting');
-/** A waiting return's lines with their full cost per piece (the blank's and the printer's or workshop's) and in all. */
+/** A made piece's line: its cost by the account it was booked to (its blank's, the printer's or workshop's), for the books. */
+const costLinesOf = (l) => {
+  const by = new Map();
+  const add = (acc, v) => { if (v > 0) by.set(acc, round2((by.get(acc) || 0) + v)); };
+  add(l.account || '5100', round2((Number(l.unitCost) || 0) * l.qty));
+  add(l.houseAccount || '5200', round2((Number(l.houseCost) || 0) * l.qty));
+  return [...by].map(([account, amount]) => ({ account, amount }));
+};
+/** A made piece's return lines with their full cost per piece (the blank's and the printer's or workshop's) and in all. */
 function returnCost(note) {
-  const lines = (note.lines || []).filter((l) => l.to === RETURN_DECIDE || l.to === 'kept' || l.to === 'wasted');
+  const lines = (note.lines || []).filter((l) => l.to === RETURN_DECIDE || l.to === 'kept' || (l.to === 'waste' && l.made));
   const each = lines.map((l) => ({ ...l, fullCost: round2((Number(l.unitCost) || 0) + (Number(l.houseCost) || 0)) }));
   return { lines: each, total: round2(each.reduce((n, l) => n + l.fullCost * l.qty, 0)) };
 }
@@ -490,7 +498,7 @@ function returnCost(note) {
  * W-95: Management's decision on a made piece back from a customer (`keep`): «احتفظ بيه كمنتج جاهز» puts it in stock as a
  * ready-made piece (a new stock item of kind 'ready' for this returned piece: its product, its sizes × colours, its
  * design, the order it came from; offered as a gift and to fill a matching paid order, W-52), at its full cost: the
- * blank's and the printer's or workshop's charge (`source: 'custReturnKept'` lots; the books: Dr the ready-made pieces'
+ * blank's and the printer's or workshop's charge (`source: 'readyReturn'` lots with `costLines`; the books, src/ledger.js: Dr the ready-made pieces'
  * stock / Cr the accounts the cost was in). «هالك»: our waste (the books: Dr 5400 / Cr the same accounts). Returns
  * { note, item? } or { error }.
  */
@@ -512,12 +520,17 @@ function decideReturn(db, note, { keep, date, at, by = null, newId, productOf = 
     db.materials ||= [];
     db.materials.push(item);
     for (const l of cost.lines) {
-      const lot = stock.addLot(db, { materialId: item.id, qty: l.qty, unitCost: l.fullCost, date, source: 'custReturnKept', at, id: newId(), variantId: product ? l.variantId : '', placeId: note.placeId || MAIN });
-      Object.assign(lot, { noteId: note.id, orderNo: note.orderNo, blankCost: round2(Number(l.unitCost) || 0), blankAccount: l.account || '5100', houseCost: round2(Number(l.houseCost) || 0), houseAccount: l.houseAccount || '5200' });
+      const lot = stock.addLot(db, { materialId: item.id, qty: l.qty, unitCost: l.fullCost, date, source: 'readyReturn', at, id: newId(), variantId: product ? l.variantId : '', placeId: note.placeId || MAIN });
+      Object.assign(lot, { noteId: note.id, itemId: note.itemId, orderNo: note.orderNo, costLines: costLinesOf(l) });
       l.lotId = lot.id;
     }
   }
-  note.lines = note.lines.map((l) => (l.to === RETURN_DECIDE ? { ...l, to: keep ? 'kept' : 'wasted', ...(cost.lines.find((x) => sameLine(x, l) && x.lotId) ? { lotId: cost.lines.find((x) => sameLine(x, l) && x.lotId).lotId } : {}) } : l));
+  // (Waste: the line `{ to: 'waste', made: true, costLines }` is what the books post, Dr 5400 / Cr those accounts.)
+  note.lines = note.lines.map((l) => {
+    if (l.to !== RETURN_DECIDE) return l;
+    const c = cost.lines.find((x) => sameLine(x, l));
+    return keep ? { ...l, to: 'kept', ...(c && c.lotId ? { lotId: c.lotId } : {}) } : { ...l, to: 'waste', made: true, itemId: note.itemId, costLines: costLinesOf(c || l) };
+  });
   note.status = 'done';
   note.decided = { keep: Boolean(keep), at, date, cost: cost.total, ...(item ? { materialId: item.id } : {}), ...(by ? { by } : {}) };
   return { note, item };
@@ -549,42 +562,9 @@ function wasteReady(db, m, { date, at, by = null, newId, why = '' }) {
   const reason = text(why, 200) || 'منتج جاهز مرتجع: قرار الإدارة';
   return { note: wh.addNote(db, { id: noteId, type: 'waste', reason, returnedReady: true, lines, date, at, status: 'done', decided: { approve: true, at, date, ...(by ? { by } : {}) }, ...(by ? { by } : {}) }) };
 }
-// The books (W-95): a made piece kept as a ready-made one: Dr its stock (1345 once the books have it, else 1300) / Cr the
-// accounts its cost was in (the blank's, 5100; the printer's or workshop's, 5200); one decided as waste: Dr 5400 / Cr
-// the same, on the decision's day.
-ledger.addRule((db, out, ctx) => {
-  const has = (code) => ledger.FIXED_CODES.has(code);
-  const acc = (code, dflt) => (code && has(code) ? code : dflt);
-  const readyAcc = has('1345') ? '1345' : '1300';
-  const notes = new Map((db.stockNotes || []).filter((n) => n.type === 'return').map((n) => [n.id, n]));
-  for (const l of db.stockLots || []) {
-    if (l.source !== 'custReturnKept' || l.void || l.voided) continue;
-    const v = round2(l.qty * l.unitCost);
-    if (!(v > 0)) continue;
-    const blank = Math.min(v, round2(l.qty * (l.blankCost || 0)));
-    const n = notes.get(l.noteId);
-    const no = n ? n.no : '';
-    out.push(ledger.entry(`whk-${l.id}`, l.date, l.createdAt, { type: 'stockNote', id: l.noteId, no, materialId: l.materialId, orderNo: l.orderNo || '' },
-      L(`Customer return ${no} ${l.orderNo || ''} kept as a ready-made piece: ${ctx.materialName(l.materialId)}`, `مرتجع ${no} ${l.orderNo || ''} اتحفظ منتج جاهز: ${ctx.materialName(l.materialId)}`),
-      [ledger.dr(readyAcc, v), ...(blank > 0 ? [ledger.cr(acc(l.blankAccount, '5100'), blank)] : []), ...(v - blank > 0.004 ? [ledger.cr(acc(l.houseAccount, '5200'), round2(v - blank))] : [])]));
-  }
-  for (const n of notes.values()) {
-    if (!n.decided || n.decided.keep || n.status !== 'done') continue;
-    const by = new Map();
-    for (const l of n.lines || []) {
-      if (l.to !== 'wasted') continue;
-      const b = round2((Number(l.unitCost) || 0) * l.qty);
-      const h = round2((Number(l.houseCost) || 0) * l.qty);
-      if (b > 0) by.set(acc(l.account, '5100'), round2((by.get(acc(l.account, '5100')) || 0) + b));
-      if (h > 0) by.set(acc(l.houseAccount, '5200'), round2((by.get(acc(l.houseAccount, '5200')) || 0) + h));
-    }
-    const total = round2([...by.values()].reduce((s, x) => s + x, 0));
-    if (!(total > 0)) continue;
-    out.push(ledger.entry(`whrw-${n.id}`, n.decided.date, n.decided.at, { type: 'stockNote', id: n.id, no: n.no, orderNo: n.orderNo || '' },
-      L(`Customer return ${n.no} ${n.orderNo || ''}: waste (Management's decision)`, `مرتجع ${n.no} ${n.orderNo || ''}: هالك (قرار الإدارة)`),
-      [ledger.dr('5400', total), ...[...by].map(([a, x]) => ledger.cr(a, x))]));
-  }
-});
+// The books (W-95): a kept made piece (a `readyReturn` lot) and one decided as waste (a return line `{ to: 'waste', made:
+// true }`) are posted by src/ledger.js postReturnedMade (D-73); a kept one made waste later is a 'waste' move (Dr 5400 /
+// Cr its stock account, 1345).
 // The books: a piece back to stock from a customer: Dr 1300 / Cr the account it was used to (5100), at its own cost.
 ledger.addRule((db, out, ctx) => {
   const notes = new Map((db.stockNotes || []).filter((n) => n.type === 'return').map((n) => [n.id, n]));
@@ -594,9 +574,9 @@ ledger.addRule((db, out, ctx) => {
     if (!(v > 0)) continue;
     const n = notes.get(l.noteId);
     const no = n ? n.no : '';
-    const acc = l.account && ledger.FIXED_CODES.has(l.account) ? l.account : '5100';
+    const acc = l.account && ledger.FIXED_CODES.has(l.account) ? l.account : ledger.usedAccountOf(db, l.materialId);
     out.push(ledger.entry(`wht-${l.id}`, l.date, l.createdAt, { type: 'stockNote', id: l.noteId, no, materialId: l.materialId, orderNo: l.orderNo || '' }, L(`Customer return ${no} ${l.orderNo || ''} to stock: ${ctx.materialName(l.materialId)}`, `مرتجع ${no} ${l.orderNo || ''} للمخزن: ${ctx.materialName(l.materialId)}`),
-      [ledger.dr('1300', v), ledger.cr(acc, v)]));
+      [ledger.dr(ledger.stockAccountOf(db, l.materialId), v), ledger.cr(acc, v)]));
   }
 });
 

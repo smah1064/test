@@ -56,7 +56,7 @@ const shelfOf = async (materialId, variantId) => ((await asOwner(`/api/admin/war
 const returnedReady = (srv, { id, name, productId, designId, variantId, qty }) => srv.store.mutate((db) => {
   const at = new Date().toISOString();
   db.materials.push({ id, name, unit: 'piece', lowAt: null, suppliers: [], kind: 'ready', mode: 'stock', productId, designId, gift: true, returned: { noteId: 'rt-0', orderNo: 'POD-0999', itemId: 'it-0' }, variants: require('../../src/warehouse').savedVariants(db, require('../../src/products').getProduct(productId), []), createdAt: at });
-  require('../../src/stock').addLot(db, { materialId: id, qty, unitCost: 10, date: at.slice(0, 10), source: 'custReturnKept', at, id: `${id}-lot`, variantId });
+  require('../../src/stock').addLot(db, { materialId: id, qty, unitCost: 10, date: at.slice(0, 10), source: 'readyReturn', at, id: `${id}-lot`, variantId });
 });
 
 test.before(async () => {

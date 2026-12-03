@@ -78,7 +78,8 @@ test('a use posts its kind\'s cost: a blank Dr 5100 / Cr 1310, a production supp
   assert.deepStrictEqual(linesOf(b, 'sm-u-box'), ['5150:12/0', '1340:0/12']);
   // A ready-made piece (only a returned made item, owner 3 Dec evening): stock 1345, used 5100.
   const old = billedShop();
-  old.materials.push({ id: 'cup', name: 'Ready cup', unit: 'piece', kind: 'ready' });
+  // (A ready-made piece is one a customer returned and Management kept: `returned` says so, src/warehouse.js W-95.)
+  old.materials.push({ id: 'cup', name: 'Ready cup', unit: 'piece', kind: 'ready', returned: { noteId: 'rt-0', orderNo: 'POD-0', itemId: 'i0' } });
   stock.addLot(old, { materialId: 'cup', qty: 1, unitCost: 60, date: '2026-12-02', source: 'count', at: at('2026-12-02', 9), id: 'l-cup' });
   stock.consume(old, { materialId: 'cup', qty: 1, kind: 'use', date: '2026-12-03', at: at('2026-12-03'), id: 'u-cup' });
   const ob = ledger.build(old);
@@ -89,7 +90,7 @@ test('a use posts its kind\'s cost: a blank Dr 5100 / Cr 1310, a production supp
 /** A T-shirt order shipped on the 6th: its blank 95 from stock, printed at a DTG printer for 70. */
 function returnShop() {
   const db = shop();
-  db.materials.push({ id: 'tee-ready', name: 'Printed tee (returned)', unit: 'piece', kind: 'ready' });
+  db.materials.push({ id: 'tee-ready', name: 'Printed tee (returned)', unit: 'piece', kind: 'ready', returned: { noteId: 'rt-1', orderNo: 'POD-1', itemId: 'i1' } });
   stock.addLot(db, { materialId: 'tee', qty: 3, unitCost: 95, date: '2026-12-02', source: 'count', at: at('2026-12-02', 9), id: 'l-tee' });
   const order = (id, no, itemId, extra = {}) => ({ id, number: no, createdAt: at('2026-12-03'), customer: { name: 'Mona' }, subtotal: 300, discount: 0, shipping: 0, total: 300,
     payment: { method: 'wallet', status: 'paid', amount: 300, paidAt: at('2026-12-03'), received: [{ id: `r-${id}`, amount: 300, at: at('2026-12-03') }] },

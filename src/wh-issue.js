@@ -52,7 +52,7 @@ const ISSUE_TO = ['packing'];
  * W-77, W-95: where a bulk issue's cost goes, per kind of stock item: the one table, src/material-kinds.js USED_ACCOUNT
  * (production supplies 5110, packaging 5150).
  */
-const BULK_ACCOUNT = { supply: kinds.usedAccount('supply'), packaging: kinds.usedAccount('packaging') };
+const BULK_ACCOUNT = { supply: kinds.usedAccount('supply'), packaging: kinds.usedAccount('packaging') }; // (for reading only: the books pick it by kind)
 
 /** Has an item taken its materials (issued, or done)? (Not the good pieces a workshop gave back: src/stock.js tookFor.) */
 const taken = stock.tookFor;
@@ -302,7 +302,8 @@ function applyBulk(db, { to, party = null, lines, note = '', date, at, by = null
     const m = stock.materialOf(db, l.materialId);
     // (An item kept per size × colour gives from the line named; any other from all it holds.)
     const mv = stock.consume(db, { materialId: l.materialId, qty: l.qty, kind: 'use', date, at, id: newId(), note: `bulk:${to}`, by, ...(stock.byVariant(m) ? { variantId: l.variantId } : {}), placeId });
-    Object.assign(mv, { noteId, bulk: to, account: kinds.usedAccount(wh.kindOf(db, m)), ...houseFields(party) });
+    // (The books post it on its kind's accounts, src/ledger.js D-73: supplies to a house Dr 5110 / Cr 1330, named after it.)
+    Object.assign(mv, { noteId, bulk: to, ...houseFields(party) });
     return { materialId: l.materialId, variantId: l.variantId, qty: l.qty, moveId: mv.id, ...(mv.owed > 0 ? { owed: mv.owed } : {}) };
   });
   return wh.addNote(db, { id: noteId, type: 'bulk', to, ...houseFields(party), lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
@@ -315,7 +316,7 @@ function applyBulk(db, { to, party = null, lines, note = '', date, at, by = null
  */
 function givenTo(db, partyId, materialId = null, variantId = undefined) {
   const back = new Map();
-  for (const l of db.stockLots || []) if (l.source === 'supplyBack' && !l.void && l.fromMove) back.set(l.fromMove, round3((back.get(l.fromMove) || 0) + l.qty));
+  for (const l of db.stockLots || []) if (l.source === 'houseBack' && !l.void && l.fromMove) back.set(l.fromMove, round3((back.get(l.fromMove) || 0) + l.qty));
   return (db.stockMoves || [])
     .filter((mv) => mv.kind === 'use' && !mv.undone && mv.bulk === 'house' && mv.partyId === partyId && (!materialId || mv.materialId === materialId) && (variantId === undefined || stock.variantOf(mv) === variantId))
     .map((move) => ({ move, left: round3(move.qty - (back.get(move.id) || 0)) }))
@@ -357,7 +358,7 @@ function cleanBulkBack(db, body, { productOf, parties = [] }) {
 }
 /**
  * Given back, applied (inside store.mutate): each line back on our shelf (at `placeId`) at the cost it went out at, the
- * newest hand-out first: a lot per move it came from (`source: 'supplyBack'`, `fromMove`), on its day. Returns the note
+ * newest hand-out first: a lot per move it came from (`source: 'houseBack'`, `fromMove`), on its day. Returns the note
  * (BLK-…, marked `back`).
  */
 function applyBulkBack(db, { party, lines, note = '', date, at, by = null, newId, placeId = MAIN }) {
@@ -371,7 +372,7 @@ function applyBulkBack(db, { party, lines, note = '', date, at, by = null, newId
       if (need <= 1e-9) break;
       const take = round3(Math.min(left, need));
       const unitCost = move.qty > 0 ? round2((Number(move.cost) || 0) / move.qty) : 0;
-      const lot = stock.addLot(db, { materialId: l.materialId, qty: take, unitCost, date, source: 'supplyBack', at, id: newId(), variantId: vid, placeId });
+      const lot = stock.addLot(db, { materialId: l.materialId, qty: take, unitCost, date, source: 'houseBack', at, id: newId(), variantId: vid, placeId });
       Object.assign(lot, { noteId, fromMove: move.id, account: move.account || kinds.usedAccount('supply'), ...houseFields(party) });
       lotIds.push(lot.id);
       need = round3(need - take);
@@ -385,14 +386,14 @@ function applyBulkBack(db, { party, lines, note = '', date, at, by = null, newId
 ledger.addRule((db, out, ctx) => {
   const has = (code) => ledger.FIXED_CODES.has(code);
   const notes = new Map((db.stockNotes || []).filter((n) => n.type === 'bulk' && n.back).map((n) => [n.id, n]));
-  const stockAcc = has(kinds.stockAccount('supply')) ? kinds.stockAccount('supply') : '1300';
   for (const l of db.stockLots || []) {
-    if (l.source !== 'supplyBack' || l.void || l.voided) continue;
+    if (l.source !== 'houseBack' || l.void || l.voided) continue;
     const v = round2(l.qty * l.unitCost);
     if (!(v > 0)) continue;
     const n = notes.get(l.noteId);
     const no = n ? n.no : '';
-    const acc = l.account && has(l.account) ? l.account : '5100';
+    const acc = l.account && has(l.account) ? l.account : ledger.usedAccountOf(db, l.materialId);
+    const stockAcc = ledger.stockAccountOf(db, l.materialId);
     const who = l.partyId ? ctx.partyName(l.partyId) : '';
     out.push(ledger.entry(`whb-${l.id}`, l.date, l.createdAt, { type: 'stockNote', id: l.noteId, no, materialId: l.materialId, ...(l.partyId ? { partyId: l.partyId } : {}) },
       L(`Production supplies back ${no} from ${who}: ${ctx.materialName(l.materialId)}`, `مستلزمات إنتاج رجعت ${no} من ${who}: ${ctx.materialName(l.materialId)}`),

@@ -131,6 +131,28 @@ test('a bill\'s total: each line the quantity times the price of one, as the ser
   assert.deepStrictEqual(server.lines.map((l) => l.total), [7000, 2750, 200]);
 });
 
+test('W-95 / D-73: a bill line with no stock item sends its kind, so the books put it on that kind\'s cost; a copy keeps it', () => {
+  const base = { partyId: 'p1', date: '2026-12-03', mode: 'credit', lines: [
+    { text: 'DTF film', qty: '2', unit: 'm', price: '40', kind: 'supply' },
+    { text: 'Boxes', qty: '10', unit: 'piece', price: '5', kind: 'packaging' },
+    { text: 'Transport', qty: '1', unit: '', price: '50', kind: '' },
+    { materialId: 'mug', text: '', qty: '1', unit: '', price: '30', kind: 'supply' },
+    { text: 'A press', qty: '1', unit: '', price: '9000', kind: 'supply', isAsset: true, years: '5' },
+    { text: 'Odd', qty: '1', unit: '', price: '1', kind: 'ready' },
+  ] };
+  const ok = H.checkBill(base);
+  assert.ok(!ok.error, JSON.stringify(ok));
+  assert.deepStrictEqual(ok.body.lines.map((l) => l.kind), ['supply', 'packaging', undefined, undefined, undefined, undefined], 'only the three kinds, never on a stock item\'s line or an asset');
+  // The server: each to its kind's cost account (src/material-kinds.js USED_ACCOUNT).
+  const server = require('../src/finance').cleanBill(ok.body, { materials: [{ id: 'mug', name: 'Mug', unit: 'piece', kind: 'blank' }] });
+  assert.deepStrictEqual(server.bill.lines.map((l) => l.account), ['5110', '5150', undefined, undefined, '1500', undefined]);
+  // «الغي واعمل نسخة»: the kind comes back from the account.
+  const copy = H.billCopy(server.bill, { materials: [{ id: 'mug', name: 'Mug', unit: 'piece', kind: 'blank' }] });
+  assert.deepStrictEqual(copy.lines.map((l) => l.kind), ['supply', 'packaging', undefined, undefined, undefined, undefined]);
+  // The form: a kind box under a line with no stock item (not under an asset or a stock item's line).
+  assert.match(SRC, /data-l="kind" data-i="\$\{i\}" name="line-\$\{i\}-kind"/);
+});
+
 test('a bill checked before it is sent: the first problem, with its line and box; else the body for the server', () => {
   const base = { partyId: 'p1', no: ' 2451 ', date: '2026-11-29', note: '', mode: 'part', placeId: 'cash', part: '٥٠٠٠', dueDate: '2026-12-29',
     lines: [{ text: 'Plain mugs', qty: '200', unit: 'piece', price: '35' }, { text: ' ', qty: '1', price: '' }] };

@@ -154,7 +154,6 @@ Object.assign(window.POD_STRINGS, {
   'wh.in.retToBlankWhy': ['(not possible: the piece is printed)', '(مش متاح: القطعة مطبوعة)'],
   'wh.in.retTo.decide': ['Waits for Management\'s decision', 'تستنى قرار الإدارة'],
   'wh.in.retTo.kept': ['Kept as a ready-made piece', 'اتحفظت منتج جاهز'],
-  'wh.in.retTo.wasted': ['Waste (Management)', 'هالك (الإدارة)'],
   'wh.in.retNone': ['No piece of that order used our stock. Check the number.', 'مفيش قطعة في الطلب ده خدت من المخزن. راجع الرقم.'],
   'wh.in.retNoneKeeper': ['No issue note names that order. Check the number, or ask Operations about it.', 'مفيش إذن صرف عليه الطلب ده. راجع الرقم، أو اسأل التشغيل عليه.'],
   'wh.in.retWhich': ['Which piece came back?', 'أنهي قطعة رجعت؟'],

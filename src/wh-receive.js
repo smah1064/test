@@ -348,10 +348,10 @@ ledger.addRule((db, out, ctx) => {
     const name = ctx.materialName(l.materialId);
     const src = { type: 'stockNote', id: l.receipt.noteId, no, materialId: l.materialId, partyId: party };
     out.push(ledger.entry(`whr-${l.id}`, l.receipt.date, l.receipt.at, src, L(`Goods received ${no} from ${ctx.partyName(party)}, bill not entered: ${name}`, `بضاعة وصلت ${no} من ${ctx.partyName(party)} من غير فاتورة: ${name}`),
-      [ledger.dr('1300', v), ledger.cr('2120', v, { party })]));
+      [ledger.dr(ledger.stockAccountOf(db, l.materialId), v), ledger.cr('2120', v, { party })]));
     if (l.matched) {
       out.push(ledger.entry(`whm-${l.id}`, l.matched.date, l.matched.at, { ...src, billId: l.matched.billId }, L(`Bill matched to ${no}: ${name}`, `الفاتورة اتطابقت مع ${no}: ${name}`),
-        [ledger.dr('2120', v, { party }), ledger.cr('1300', v)]));
+        [ledger.dr('2120', v, { party }), ledger.cr(ledger.stockAccountOf(db, l.materialId), v)]));
     }
   }
 });

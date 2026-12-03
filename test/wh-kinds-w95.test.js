@@ -43,7 +43,8 @@ const addMember = async (username, roles) => {
 };
 const db = () => JSON.parse(fs.readFileSync(path.join(dataDir, 'db.json'), 'utf8'));
 const shelf = (id) => stock.stockOf(db(), id, { placeId: 'main' }).qty;
-const books = () => { ledger._clearCache(); const d = db(); const t = ledger.totals(ledger.build(d)); const v = (c) => Math.round((((t.get(c) || {}).after) || 0) * 100) / 100; return { b1300: v('1300') + v('1310') + v('1330') + v('1340'), value: Math.round(d.materials.reduce((s, m) => s + stock.stockOf(d, m.id).value, 0) * 100) / 100 }; };
+const books = () => { ledger._clearCache(); const d = db(); const t = ledger.totals(ledger.build(d)); const v = (c) => Math.round((((t.get(c) || {}).after) || 0) * 100) / 100; return { b1300: v('1300'), // (D-73: 1300 is the group, its kinds' accounts added up)
+    value: Math.round(d.materials.reduce((s, m) => s + stock.stockOf(d, m.id).value, 0) * 100) / 100 }; };
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-wh-w95-'));
@@ -174,8 +175,12 @@ test('production supplies to a printer or workshop by name: spent that day on it
   const party = (await call('/api/admin/parties')).json.parties.find((p) => p.kind === 'house');
   assert.deepStrictEqual([note.no, note.to, note.partyId], ['BLK-0001', 'house', party.id]);
   const mv = db().stockMoves.find((x) => x.noteId === note.id);
-  assert.deepStrictEqual([mv.kind, mv.qty, mv.cost, mv.account, mv.partyId, mv.houseId, mv.bulk], ['use', 4, 160, kinds.USED_ACCOUNT.supply, party.id, house, 'house']);
-  assert.strictEqual(mv.account, '5110');
+  assert.deepStrictEqual([mv.kind, mv.qty, mv.cost, mv.partyId, mv.houseId, mv.bulk], ['use', 4, 160, party.id, house, 'house']);
+  // (The books post it on its kind's accounts: Dr 5110 «مستلزمات إنتاج مستخدمة» / Cr 1330, named after the house.)
+  ledger._clearCache();
+  const out1 = ledger.build(db()).entries.find((e) => e.id === `sm-${mv.id}`);
+  assert.deepStrictEqual(out1.lines.map((l) => [l.account, l.debit || 0, l.credit || 0]), [[kinds.USED_ACCOUNT.supply, 160, 0], [kinds.STOCK_ACCOUNT.supply, 0, 160]]);
+  assert.match(out1.memo.ar, /مطبعة القاهرة/);
   assert.strictEqual(shelf(ids.film), 6, 'spent that day: it left our stock');
   assert.match((await call('/api/admin/activity')).json.entries.find((e) => e.action === 'POST /api/admin/warehouse/bulk').summary.ar, /صرف مستلزمات إنتاج BLK-0001 لـمطبعة القاهرة/);
   // The page: the houses, and what each holds of our supplies.
@@ -186,7 +191,11 @@ test('production supplies to a printer or workshop by name: spent that day on it
   // Packaging for our packing: its own account (5150).
   r = await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: [{ materialId: ids.box, variantId: '', qty: 3 }] }, keeper);
   assert.strictEqual(r.status, 201, r.text);
-  assert.strictEqual(db().stockMoves.find((x) => x.noteId === r.json.note.id).account, '5150');
+  const pmv = db().stockMoves.find((x) => x.noteId === r.json.note.id);
+  // (The books pick it by its kind, src/ledger.js D-73: the move names no account of its own.)
+  assert.deepStrictEqual([pmv.kind, pmv.qty, pmv.bulk, pmv.account], ['use', 3, 'packing', undefined]);
+  assert.deepStrictEqual([ledger.usedAccountOf(db(), ids.box), ledger.stockAccountOf(db(), ids.box)], [kinds.USED_ACCOUNT.packaging, kinds.STOCK_ACCOUNT.packaging]);
+  assert.strictEqual(kinds.USED_ACCOUNT.packaging, '5150');
   // Given back: only production supplies, never more than the house holds from us; back at the cost it went out at.
   r = await call('/api/admin/warehouse/bulk/back', 'POST', { houseId: house, lines: [{ materialId: ids.film, variantId: '', qty: 5 }] });
   assert.deepStrictEqual([r.status, r.json.code], [400, 'whBulkBackTooMany']);
@@ -197,7 +206,7 @@ test('production supplies to a printer or workshop by name: spent that day on it
   const back = r.json.note;
   assert.deepStrictEqual([back.no, back.back, back.partyId], ['BLK-0003', true, party.id]);
   const lot = db().stockLots.find((l) => l.noteId === back.id);
-  assert.deepStrictEqual([lot.source, lot.qty, lot.unitCost, lot.fromMove, lot.partyId], ['supplyBack', 1.5, 40, mv.id, party.id]);
+  assert.deepStrictEqual([lot.source, lot.qty, lot.unitCost, lot.fromMove, lot.partyId], ['houseBack', 1.5, 40, mv.id, party.id]);
   assert.strictEqual(shelf(ids.film), 7.5);
   out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
   assert.deepStrictEqual(out.suppliesOut.map((x) => x.qty), [2.5], 'what they still hold');
