@@ -63,12 +63,18 @@ function withTools(policy, { ga4 = false } = {}) {
 /** For everything that isn't a page (JSON, images, SVGs): nothing may run. */
 const RESOURCE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox";
 
+/** What a page may use of the phone or computer: nothing (camera, microphone, location, payment, USB). */
+const PERMISSIONS = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()';
+// wh: the dashboard alone may open the camera, on our own address only, to scan a stock label's QR («المخزن», W-80);
+// with camera=() the browser refused it on every phone. Every other page keeps it off.
+const DASHBOARD_PERMISSIONS = PERMISSIONS.replace('camera=()', 'camera=(self)');
+
 function securityHeaders(req, res, next) {
   res.set({
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+    'Permissions-Policy': PERMISSIONS,
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-site',
     'X-Permitted-Cross-Domain-Policies': 'none',
@@ -892,4 +898,4 @@ function cleanup({ store, sharesDir, designDays = 30, uploadingHours = 24, share
   return { designs, shares };
 }
 
-module.exports = { pageCsp, withTools, inlineScriptHashes, securityHeaders, RateLimiter, PersistentRateLimiter, SharedLimiter, AdminAuth, weakPassword, bearer, sanitizeSvg, cleanup };
+module.exports = { PERMISSIONS, DASHBOARD_PERMISSIONS, pageCsp, withTools, inlineScriptHashes, securityHeaders, RateLimiter, PersistentRateLimiter, SharedLimiter, AdminAuth, weakPassword, bearer, sanitizeSvg, cleanup };
