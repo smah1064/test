@@ -69,6 +69,9 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 - **Date / who:** 2 Dec 2026, Management (#202, answer 10).
 - **Choice:** good / spoiled / missing on return; each gap goes to Management: the workshop pays (taken off what
   we owe it) or it is our waste. Always Management's decision (no tick changes this).
+- **Changed 3 Dec 2026 (W-93, «no printing in house», N-3, picture `ni-w4a`):** the printer or workshop pays **by
+  default**, booked as the return is saved, with no decision to wait for; Management alone can make it ours (whole or
+  piece by piece). A gap saved before then still waits for him.
 - **Test:** stage 3: `test/wh-house.test.js`, `test/wh-workshops.test.js` (how: W-42 to W-47).
 
 ### W-11. Printing supplies and packaging: issued in bulk
@@ -366,8 +369,14 @@ refinements and the rules the plan left to the build, each with its reason. None
   and a line «خامات على الورشة» on its statement, off what we owe it; **our waste**: Dr 5400 / Cr 1300. The decision is
   made on the card itself, not as a held request approved as it was asked: the choice is his.
 - **Why:** W-10; and the books' rule of plan §3.8.
-- **Test:** `test/wh-house.test.js` «Management's decision…»; `test/wh-workshops.test.js` (403 for the storekeeper and
-  Operations; the statement and 2150).
+- **Changed 3 Dec 2026 (W-93, picture `ni-w4a`):** a gap saved since is booked to the printer or workshop at once
+  (`decision.byDefault`), the same moves as his «تتحمّل»; his card shows it as «اتسجل: المطبعة/الورشة تدفع», not
+  waiting and not in the badge, while its month is open, with «خليها علينا» and «كل قطعة لوحدها» (POST
+  `/gaps/:id/change`). A change flips the moves between `charge` and `waste`, each keeping its cost and its day. The
+  older card stays for gaps saved before.
+- **Test:** `test/wh-house.test.js` «a gap saved before … waits for Management…» (`test/helpers/wh-gap-before.js`)
+  and «no printing in house (picture ni-w4a)…»; `test/wh-workshops.test.js` (403 for the storekeeper and Operations;
+  the statement, 2150 and 5400 after each change; photos closed once he changed it).
 
 ### W-47. Photos on a note
 - **Date / who:** 2 Dec 2026, the Warehouse chat (stage 3), from the picture of the return («صور البايظ») and plan
@@ -991,6 +1000,10 @@ approved; the "Test" lines are filled in as each stage is built.
   cover's line waits for 7b).
   4b, the waste form: «تلف عندنا بس: في التخزين أو النقل», its examples «مقطوع، متبقّع، اتبلّ، اتكسر في النقل…» (no more
   «طباعة غلط»), and the same sentence on the counts' lead (its month-end and weekly lines kept).
+  4a, a gap at a printer or workshop charged to it as the return is saved; Management's card in «الموافقات» with
+  «خليها علينا» and «كل قطعة لوحدها» (W-10, W-46 changed). Not drawn yet: the card's line «قرار واحد مش اتنين» about the
+  job card's «فيه مشكلة: يتعاد» (the main chat's `ni-2b`, not built); the decision is stored on the return
+  (`decision`, `decision.changes`) for it to share once the main chat agrees the field (point 2 on #202).
 
 ## Questions asked along the way (each says when it was answered)
 

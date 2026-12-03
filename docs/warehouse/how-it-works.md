@@ -137,8 +137,9 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `POST /api/admin/warehouse/handovers` | `wh.workshop` | Stage 3: `{ itemId, jobId?, houseId, due?, lines: [{ materialId, variantId, qty }], note? }` → 201 `{ note }` (WS-…). The item: a paid order's, not cancelled (404 `whItemGone`, 409 `whOrderCancelled`, `whNotPaid`). 400 `whHandoverHouse`, `whHandoverEmpty`, `whNotOpened`, `whHouseBrings`, `whNotOnShelf` (`{ name, have }`), `whVariant`, `badQty`, `badDate`. `due` absent: the day agreed when the job was sent to that workshop. The month lock applies. |
 | `POST /api/admin/warehouse/handovers/:id/cancel` | `wh.workshop` | Stage 3: a hand-over made by mistake, before anything came back: its pieces back on our shelf. 404 `whHandoverGone`; 409 `whHandoverCancelled`, `whHandoverBack`. |
 | `POST /api/admin/warehouse/handovers/:id/back` | `wh.workshop` | Stage 3: `{ lines: [{ materialId, variantId, good, spoiled, missing, unused }], note? }` → 201 `{ note (WR-…), handover }`. 400 `whBackEmpty`, `whBackTooMany` (`{ name, left }`), `whVariant`, `badQty`; 409 `whHandoverCancelled`. |
-| `GET /api/admin/warehouse/gaps` | `approvals` (Management) | Stage 3: the workshops' gaps waiting (each with its hand-over's lines, its value, its photos) and the latest 50 decided: the card in «الموافقات». |
-| `POST /api/admin/warehouse/gaps/:id` | `approvals` (Management) | Stage 3: Management's decision `{ pays: 'house'\|'waste' }` or `{ lines: [{ materialId, variantId, house, waste }] }` (each line's spoiled + missing shared out) → `{ note }`. 404 `whGapGone`; 409 `whGapDecided`; 400 `whGapLines`. |
+| `GET /api/admin/warehouse/gaps` | `approvals` (Management) | Stage 3: the workshops' gaps waiting (saved before 3 Dec; each with its hand-over's lines, its value, its photos), `charged` (W-93: booked to the printer or workshop by default and not changed, their month open, newest first, 30 at most) and the latest 50 decided: the cards in «الموافقات». |
+| `POST /api/admin/warehouse/gaps/:id` | `approvals` (Management) | Stage 3: Management's decision on a gap waiting `{ pays: 'house'\|'waste' }` or `{ lines: [{ materialId, variantId, house, waste }] }` (each line's spoiled + missing shared out) → `{ note }`. 404 `whGapGone`; 409 `whGapDecided` (also for a gap charged by default: change it instead); 400 `whGapLines`. |
+| `POST /api/admin/warehouse/gaps/:id/change` | `approvals` (Management) | W-93 (picture `ni-w4a`): a decided gap changed, the same body (`{ pays: 'waste' }` is «خليها علينا») → `{ note }` with `decision.changes`. The return's month and today's must be open (the books' lock); 409 `whGapNotDecided`, `whGapSame` (nothing changes); 400 `whGapLines`, `whWhole`. |
 | `POST /api/admin/warehouse/notes/:id/photos` | `wh`, and `wh.workshop` for a return (`wh.waste` for a waste note, stage 4; `wh.receive` for a receipt note, W-70) | Stage 3: an image (the request's body, up to 15 MB) → 201 `{ photos }`: kept as a JPEG of at most 1600 px; six at most (429 `whTooManyPhotos`); on another kind of note 400 `whPhotoNote`. |
 | `GET /api/admin/warehouse/notes/:id/photos/:n` | `wh` | Stage 3: the photo. |
 | `GET /api/admin/warehouse/counts` | `wh` | Stage 4: the month's count (`month`, `due`, `noteId`, `status`, `done`), the week's spot check (`week`, `from`, its 5 lines, `noteId` once started), the counts open or waiting, the last 30 done, and every line a count may cover (for a count of chosen lines), each named with its code. |
@@ -161,7 +162,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `GET /api/admin/warehouse/reports/workshops?from=&to=` | `wh` | Stage 6: `{ houses: [{ partyId, partyName, handovers, handed, good, unused, spoiled, missing, stillOut, charged, wasted, chargedCost, wastedCost, gapWaiting, gapWaitingCost, lossRate }] }`. |
 | `GET /api/admin/warehouse/reports/slow?days=` | `wh` | Stage 6: `{ days, lines: [{ materialId, name, variantId, code, kind, qty, value, lastUsed, since }] }` (days 7–365, 60 by default). |
 | `GET /api/admin/warehouse/reports/count-sheet` | `wh.count` | Stage 6: `{ month, due, noteId, lines: [{ materialId, variantId, kind, name, unit, code }] }`, blind. |
-| `GET /api/admin/warehouse/approvals` | `approvals` (Management) | Stage 4: what waits for him (W-53): `gaps`, `counts` (with the system's number, the difference and its value), `waste` (with its value and photos). The home's `todo` adds `countsOpen`, `monthCountDue`, `spotDue`, `countsWaiting`, `wasteWaiting`. |
+| `GET /api/admin/warehouse/approvals` | `approvals` (Management) | Stage 4: what waits for him (W-53): `gaps`, `charged` (W-93: not waiting, not in the badge; he may change them), `counts` (with the system's number, the difference and its value), `waste` (with its value and photos). The home's `todo` adds `countsOpen`, `monthCountDue`, `spotDue`, `countsWaiting`, `wasteWaiting`. |
 
 **What a person sees:** every answer passes through `view()`: without `wh.prices` the money keys (`value`, `stockValue`,
 `suppliers`, `unitCost`, `cost`, `price`, …) are taken out; without `wh.qty` the quantities (`shelf`, `available`,
@@ -279,14 +280,21 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   (unused, or a cancelled hand-over) is taken by it as far as it still takes (`takeBack`, W-63).
 - **Back** (WR, W-45): against a hand-over, in one go or several, never more than is still out. Good: used for its
   item there and then, from the workshop's place (`kind: 'use'`, `workshop`), through 1320 until the order ships, as
-  any item's materials. Unused (spares): back on our shelf. Spoiled and missing: the gap, left at the workshop's place,
-  `status: 'waiting'`, valued at the pieces' cost (first in, first out at that place). The hand-over is `back` once
+  any item's materials. Unused (spares): back on our shelf. Spoiled and missing: the gap, valued at the pieces' cost
+  (first in, first out at that place) and, since 3 Dec 2026, charged to the printer or workshop as the return is saved
+  (below). The hand-over is `back` once
   nothing of it is out. A hand-over made by mistake is cancelled before anything came back. Both are checked against
   what the workshop's place holds before anything moves (`whNotAtHouse`, W-66).
-- **The gap** (W-46): Management's alone (`approvals`; no tick changes it), in «الموافقات» as a card of its own (not a
-  held request: the choice is his to make, not a change to approve as asked). The whole gap at once, or each line's
-  pieces shared between the two: the workshop pays (a `charge` move: Dr 2150 with its party / Cr 1300; a credit line on
-  its statement, off what we owe it) or our waste (Dr 5400 / Cr 1300).
+- **The gap** (W-46, changed by W-93 on 3 Dec 2026, «no printing in house», picture `ni-w4a`): the printer or
+  workshop pays **by default, as the return is saved** (`applyBack` books it as Management's «تتحمّل» would: a `charge`
+  move from its place, Dr 2150 with its party / Cr 1300; a credit line on its statement, off what we owe it; the note is
+  `done` with `decision.byDefault`). Nothing waits. Only Management changes it (`approvals`; no tick does), from his
+  card in «الموافقات» (`charged`, while the return's month is open): «خليها علينا» (our waste, Dr 5400 / Cr 1300) or
+  piece by piece, and back again. A change flips the moves' kind (`charge` ↔ `waste`; a move carved in two with
+  `stock.splitMove` when only some of its pieces change), so each keeps its pieces, its cost and its day; that day's
+  month must be open (`lockCheck`). `decision.changes` keeps who changed what, when; once changed it is his decision
+  (`decidedByMg`): off the list, its photos closed (#227). A gap saved before 3 Dec still waits (`status: 'waiting'`)
+  for his decision on the older card (the whole gap or each line's pieces shared between the two).
 - **Photos** (W-47): on a return (the spoiled pieces), six at most, JPEG; the same route takes a waste note's (stage 4).
 
 ### Control (stage 4; `src/wh-control.js`; W-48 to W-53)

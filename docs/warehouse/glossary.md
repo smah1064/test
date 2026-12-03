@@ -36,7 +36,9 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | تسليم لورشة (WS) | Workshop hand-over | Our blanks handed to a printer or workshop for a job, with a printed or WhatsApp slip. |
 | استلام من ورشة (WR) | Back from a workshop | What came back: good / spoiled / missing, and (stage 3) unused. |
 | سليم / بايظ / ناقص | Good / spoiled / missing | The counts of a workshop return: good is used for the order's item; spoiled and missing are the gap. |
-| فرق ورشة | Workshop gap | Spoiled + missing pieces: Management decides, the workshop pays or our waste. |
+| فرق ورشة / فرق عند المطبعة/الورشة | Workshop gap / A gap at a printer or workshop | Spoiled + missing pieces. Since 3 Dec 2026 (W-93, picture `ni-w4a`) the printer or workshop pays by default, as the return is saved; Management alone can make it ours. A gap saved before waits for his decision. |
+| اتسجل: المطبعة/الورشة تدفع / عليهم | Booked: the printer or workshop pays / Charged to them | W-93: a gap charged by default and not changed by Management (his card in «الموافقات»; a return's tag). |
+| خليها علينا | Make it ours | W-93: Management turns a gap charged to the printer or workshop into our waste (5400), whole or piece by piece. |
 | مرتجع (RT) | Customer return | A piece a customer sent back: to stock (plain or unused) or waste (printed). Stage 4: only once the order shipped or was cancelled; back to stock at its own cost. |
 | رجع المخزن / اتشال عينة | Back to stock / kept as a sample | Stage 4: where a customer return's line goes (or «هالك», waste). |
 | هالك (WST) | Waste | Pieces spoiled or lost, with a reason and a photo. |
