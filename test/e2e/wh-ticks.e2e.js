@@ -68,7 +68,8 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
   await page.waitForSelector('#st-wh [data-st-wh-ticks] [data-st-wh-tick]');
   return { ctx, page };
 }
-const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name), fullPage: true }); };
+// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
+const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOTS, name), fullPage: true, style: '#toast-root{display:none!important}' }); } };
 const checked = (page, sel) => page.getAttribute(sel, 'aria-checked');
 const ticks = () => asOwner('/api/admin/warehouse/ticks');
 

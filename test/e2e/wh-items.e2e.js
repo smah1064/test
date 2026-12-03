@@ -74,7 +74,8 @@ async function itemPage(page, id) {
   await page.click(`#wh-root [data-wh-items-list] [data-wh-item="${id}"]`);
   await page.waitForSelector('#wh-root [data-wh-item-page] table.vg, #wh-root [data-wh-item-page] [data-wh-modes]');
 }
-const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name), fullPage: true }); };
+// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
+const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOTS, name), fullPage: true, style: '#toast-root{display:none!important}' }); } };
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const rowText = (page, id) => page.textContent(`#wh-root [data-wh-items-list] [data-wh-item="${id}"]`);
 
@@ -117,6 +118,10 @@ test('Management: the list with its numbers and chips; a new printing supply wit
   await page.selectOption('#wh-item-form [name="supParty-0"]', sup);
   await page.fill('#wh-item-form [name="supPrice-0"]', '950');
   await page.fill('#wh-f-note', 'بيتصرف بالمتر');
+  // (The docs' picture: the form filled in, before the wrong code below.)
+  await page.fill('#wh-f-code', 's-dtf-60');
+  await page.fill('#wh-f-loc', 'A1');
+  await shot(page, 'items-new-filled-ar-1366.png');
   // Its own code (W-68), typed wrong first: the error shows and nothing is sent; then right, with where it sits.
   await page.fill('#wh-f-code', 's dtf');
   await page.click('#wh-item-form button[type=submit]');
@@ -124,7 +129,6 @@ test('Management: the list with its numbers and chips; a new printing supply wit
   assert.strictEqual(await page.inputValue('#wh-f-name'), 'فيلم DTF', 'what was typed is kept');
   await page.fill('#wh-f-code', 's-dtf-60');
   await page.fill('#wh-f-loc', 'A1');
-  await shot(page, 'items-new-filled-ar-1366.png');
   await page.click('#wh-item-form button[type=submit]');
   await page.waitForSelector('#wh-root [data-wh-item-page]');
   const head = await page.textContent('#wh-root [data-wh-item-page] h2');

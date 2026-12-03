@@ -108,7 +108,8 @@ async function sideways(page, where) {
   const over = await page.$$eval('#wh-root .wcard, #wh-root .btn, #wh-root input, #wh-root .wchip', (els) => els.filter((e) => e.offsetParent && (e.getBoundingClientRect().right > window.innerWidth + 1 || e.getBoundingClientRect().left < -1)).map((e) => e.className));
   assert.deepStrictEqual(over, [], `${where}: past the edge`);
 }
-const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name), fullPage: true }); };
+// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
+const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOTS, name), fullPage: true, style: '#toast-root{display:none!important}' }); } };
 
 test('Management: the list grouped by the usual supplier, why each line is there and its numbers, the chips', async () => {
   const { ctx, page } = await open();

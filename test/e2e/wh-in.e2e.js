@@ -110,7 +110,7 @@ async function sideways(page, where) {
 const shot = async (page, name) => {
   if (!SHOTS) return;
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: path.join(SHOTS, name), fullPage: true });
+  await page.screenshot({ path: path.join(SHOTS, name), fullPage: true, style: '#toast-root{display:none!important}' }); // (without the toasts)
 };
 /** A colour that arrived: picked from the chips (the T-shirt has seven). */
 async function colour(page, colorId) {
@@ -227,6 +227,7 @@ test('cartons received before their bill wait in «وصلت ومستنية فا�
 
 test('the storekeeper counts the rest blind: no prices, no match; his name on the note; «مرتجع من عميل»: the cancelled order\'s mug back on the shelf', async () => {
   const { ctx, page } = await open({ who: 'mahmoud' });
+  assert.strictEqual((await page.textContent('#na-role')).trim(), 'المخزن', 'his role under his name');
   const all = await text(page);
   assert.doesNotMatch(all, /ج\.م/);
   assert.strictEqual(await page.locator('#wh-root .in-match').count(), 0);

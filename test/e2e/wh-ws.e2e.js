@@ -91,7 +91,8 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
   await page.waitForSelector('#wh-root .ws-list');
   return { ctx, page };
 }
-const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); };
+// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
+const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true, style: '#toast-root{display:none!important}' }); } };
 /** The job's «ابعت للورشة» panel's button (admin.js): the printing house's id, as the panel has it. */
 const handover = (page, itemId) => page.evaluate(([i, h]) => window.AdminWarehouseWs.handover({ itemId: i, partyId: h }), [itemId, houseId]);
 // (Names in another language's sentence are kept apart with Unicode isolates: read without them.)

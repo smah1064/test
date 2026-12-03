@@ -50,6 +50,10 @@ test('the numbers on the parts\' buttons come from the home\'s to-dos (nothing b
   assert.deepStrictEqual(plain(H.badges({ toReceive: -1, toIssue: 'x', toBuy: '3' })), { in: 0, out: 0, ws: 0, count: 0, buy: 3 });
 });
 
+test('QA, 3 Dec: the storekeeper\'s role has its words under his name in the menu (not «sh.role.warehouse»)', () => {
+  assert.deepStrictEqual(WORDS['sh.role.warehouse'], ['Warehouse', 'المخزن']);
+});
+
 test('QA, 3 Dec: «·» never touches an Arabic number (W-72); WhatsApp numbers with «00» or «+» keep their country code', () => {
   assert.strictEqual(H.joinDots(['POD-1042', 'تيشيرت كلاسيك', 'أسود L'], true), 'POD-1042 · تيشيرت كلاسيك · أسود L', 'Latin digits: as the picture');
   assert.strictEqual(H.joinDots(['مطبعة النور', 'مج ×٢', 'POD-7'], true), 'مطبعة النور · مج ×٢، POD-7', 'an Arabic number at the joint: «،»');

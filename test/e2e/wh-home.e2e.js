@@ -11,7 +11,8 @@ const path = require('path');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
 
 const SHOTS = process.env.WH_SHOTS || '';
-const shot = (page, name) => (SHOTS ? page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }) : null);
+// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
+const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true, style: '#toast-root{display:none!important}' }); } };
 
 let srv;
 let browser;

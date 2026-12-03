@@ -10,6 +10,7 @@
 Object.assign(window.POD_STRINGS, {
   // ---------- The menu and the row of parts ----------
   'sh.warehouse': ['Warehouse', 'المخزن'],
+  'sh.role.warehouse': ['Warehouse', 'المخزن'], // (the role under the name in the menu, as the other roles')
   'wh.title': ['Warehouse', 'المخزن'],
   'wh.tab.home': ['Home', 'الرئيسية'],
   'wh.tab.items': ['Items', 'الأصناف'],

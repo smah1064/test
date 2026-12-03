@@ -87,7 +87,8 @@ const openCount = async (page) => {
   await page.click('#wh-root .parts [data-wh-view="count"]');
   await page.waitForSelector('#wh-root [data-wh-part="count"] .wnums');
 };
-const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(250); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); } };
+// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
+const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(250); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true, style: '#toast-root{display:none!important}' }); } };
 /** Text without the direction marks numbers and money carry. */
 const plain = (s) => String(s == null ? '' : s).replace(/[‎‏⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
 const text = async (page, sel) => plain(await page.textContent(sel));

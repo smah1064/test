@@ -108,7 +108,8 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
   return { ctx, page };
 }
 const cards = async (page, n) => page.waitForFunction((k) => document.querySelectorAll('#apv-wh .whd-card').length === k, n);
-const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(250); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); } };
+// (From the top, so the sticky bars stay where they are; without the toasts: the docs' pictures.)
+const shot = async (page, name) => { if (SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(250); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true, style: '#toast-root{display:none!important}' }); } };
 const plain = (s) => String(s == null ? '' : s).replace(/[‎‏⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
 const text = async (page, sel) => plain(await page.textContent(sel));
 const photosIn = (page, sel) => page.waitForFunction((s) => { const imgs = [...document.querySelectorAll(`${s} img[data-whd-photo]`)]; return imgs.length && imgs.every((i) => i.src.startsWith('blob:') && i.naturalWidth > 0); }, sel);
