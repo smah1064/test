@@ -9661,13 +9661,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return { orders: r.list.slice(0, F.limit), view: { allOrders: all.length, matching: r.list.length, counts: r.counts, choices, pay: { check, waiting: open.length - check } } };
   }
   /** Every order as the team sees it, newest first (amounts are taken out by the route for people not allowed them). */
-  const adminOrderRows = () => [...store.listOrders()].reverse().map((o) => ({
+  const adminOrderRows = () => {
+    const whNs = whRoutes.noSlipAll(); // wh: the items handed to a printer or workshop with no slip (picture ni-w2), once
+    return [...store.listOrders()].reverse().map((o) => ({
     ...publicOrder(o, payFor(o)),
     // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
     payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
     delivery: o.delivery || null,
     customer: adminCustomer(o.customer),
-    items: o.items.map((item, i) => adminItem(o, item, i)),
+    items: o.items.map((item, i) => ({ ...adminItem(o, item, i), ...(whNs.has(item.id) ? { noSlip: whNs.get(item.id) } : {}) })), // wh:
     extras: (o.extras || []).map((x) => ({ ...x })),
     notifications: o.notifications || null,
     // (The team's own: why it was cancelled, refunds, notes. QA #9.)
@@ -9675,6 +9677,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     refunds: o.refunds || [],
     teamNotes: o.teamNotes || [],
   }));
+  };
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
     const orders = adminOrderRows();
     // A page for the dashboard's filters (?view=…), or only some orders (?ids=…: a job's order), or all of them.

@@ -368,6 +368,8 @@ const ROUTES = {
   'GET /api/admin/warehouse/out': { perm: 'wh' },
   'POST /api/admin/warehouse/issue': { perm: 'wh.issue', limit: '1kb', label: L('Issue to production', 'إذن صرف للتشغيل') },
   'POST /api/admin/warehouse/issue/confirm': { perm: 'wh.issue', limit: '1kb', label: L('Used without a note, confirmed', 'تأكيد صرف من غير إذن') },
+  'POST /api/admin/warehouse/noslip/confirm': { perm: 'wh.workshop', limit: '1kb', label: L('Done with no slip: the slip made after the fact', 'خلصت من غير إيصال: إيصال بعد التسليم') }, // wh:
+  'POST /api/admin/warehouse/noslip/not-ours': { perm: 'wh.workshop', limit: '1kb', label: L('Done with no slip: not from our shelf', 'خلصت من غير إيصال: مش من رفنا') }, // wh:
   'POST /api/admin/warehouse/bulk': { perm: 'wh.bulk', limit: '16kb', label: L('Bulk issue (supplies and packaging)', 'صرف للتشغيل (مستلزمات وتغليف)') },
   'GET /api/admin/warehouse/tobuy': { perm: 'wh' },
   // wh: stage 3, our blanks at printers & workshops (the gap is always Management's: W-10).
