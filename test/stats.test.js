@@ -11,6 +11,7 @@ const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
 const stats = require('../src/stats');
+const { madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const CUSTOMER = { name: 'ليلى سمير', phone: '01055556666', governorate: 'cairo', city: 'المعادي', address: '3 شارع 9' };
@@ -277,20 +278,31 @@ test('«الأرقام» on «اليوم»: in the works now, and today / this w
     o('e', '2025-12-20', { shipment: { deliveredAt: '2025-12-28T10:00:00Z' } }),
   ];
   const n = stats.numbersOf({ live, dayOf, today: TODAY });
-  assert.deepStrictEqual(n.now, { orders: 3, jobs: 3, pieces: 5, atHouses: 1 });
+  // (No printing in house, #240: what is in the works is not sent yet, at a printer or workshop, or back to check; an old
+  // «printing» with no trip counts as not sent.)
+  assert.deepStrictEqual(n.now, { orders: 3, jobs: 3, pieces: 5, toSend: 2, atHouses: 1, back: 0, atHouseJobs: 1 });
+  const split = stats.numbersOf({ dayOf, today: TODAY, live: [o('f', '2026-11-30', {}, [
+    { productId: 'mug', copies: 1, status: 'printing', house: trip('h', '2026-11-29', '2026-12-02', { state: 'back' }) },
+    { productId: 'mug', copies: 1, status: 'printing', plan: { jobs: [{ house: trip('h', '2026-11-29', '2026-12-02', { state: 'back' }) }, { house: trip('w', '2026-11-30', '2026-12-03', { state: 'away' }) }] } },
+    { productId: 'mug', copies: 1, status: 'printing', plan: { jobs: [{ house: null }, { house: trip('w', '2026-11-30', '2026-12-03', { state: 'away' }) }] } },
+    { productId: 'mug', copies: 1, status: 'review' },
+  ])] }).now;
+  assert.deepStrictEqual([split.toSend, split.atHouses, split.back, split.jobs], [0, 1, 2, 4], 'a plan with one job back is to check; one in review is not to send yet');
   assert.deepStrictEqual(n.periods.today, { orders: 1, jobs: 2, products: 2, pieces: 7 });
   assert.deepStrictEqual(n.periods.week, { orders: 2, jobs: 3, products: 2, pieces: 9 }, 'Saturday 28 Nov to Monday 30 Nov');
   assert.deepStrictEqual(n.periods.month, { orders: 3, jobs: 4, products: 3, pieces: 10 });
   assert.deepStrictEqual(n.periods.year, { orders: 4, jobs: 5, products: 3, pieces: 11 });
 });
 
-test('made by the shop, shipped, not delivered, sent back and solved «اتعملت تاني»: the tile and the complaints card both say 1 (#130)', async () => {
+test('made at a printer, shipped, not delivered, sent back and solved «اتعملت تاني»: the tile and the complaints card both say 1 (#130)', async () => {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
   const counts = async () => { const r = (await admin(`/api/admin/stats?from=${today}&to=${today}`)).json; return [r.totals.remade, r.complaints.remade]; };
   const [tile0, card0] = await counts();
   const o = await mugOrder();
   const itemId = o.items[0].id;
-  for (const status of ['printed', 'shipped']) assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status })).status, 200, status);
+  // (Made at a printer, back and checked, then shipped: no printing in house, #240.)
+  assert.strictEqual((await madeOutside(admin, itemId)).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'shipped' })).status, 200);
   const rep = await fetch(`${base}/api/orders/${o.id}/problems`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-order-key': o.key }, body: JSON.stringify({ itemId, kind: 'print' }) });
   assert.strictEqual(rep.status, 201, await rep.clone().text());
   const pid = (await rep.json()).problemId;
