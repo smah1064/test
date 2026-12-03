@@ -70,6 +70,15 @@ window.AdminWarehouseIn = (() => {
     }
     return { lines, bad, total: round3(lines.reduce((s, l) => s + l.qty, 0)) };
   }
+  /** The form's lines added up per unit (pieces first, then the items' order of units): [{ unit, qty }]; metres and
+   *  pieces are never one number (#218's follow-up). `unitOf(materialId)` gives an item's unit (a piece when none). */
+  const UNIT_ORDER = ['piece', 'sheet', 'meter', 'sqm', 'kg', 'liter', 'roll', 'pack'];
+  function unitTotals(lines, unitOf) {
+    const by = new Map();
+    for (const l of lines || []) { const u = unitOf(l.materialId) || 'piece'; by.set(u, round3((by.get(u) || 0) + l.qty)); }
+    const rank = (u) => { const i = UNIT_ORDER.indexOf(u); return i < 0 ? UNIT_ORDER.length : i; };
+    return [...by].sort(([a], [b]) => rank(a) - rank(b)).map(([unit, qty]) => ({ unit, qty }));
+  }
   /**
    * The bill matched to what was counted (W-34, W-35), per stock item on it. `bill`: Finance's bill (its lines with
    * their price), else null; `view`: the warehouse's view of it (billed and still on the way per item, no money), else
@@ -170,7 +179,7 @@ window.AdminWarehouseIn = (() => {
     }
     return { lines, bad, noTo, over, total: round3(lines.reduce((s, l) => s + l.qty, 0)) };
   }
-  const helpers = { colourRows, formLines, matchRows, orderKey, sameOrder, returnLines };
+  const helpers = { colourRows, formLines, unitTotals, matchRows, orderKey, sameOrder, returnLines };
   if (typeof document === 'undefined' || !window.AdminWarehouse) return { helpers };
 
   // ==================== The page ====================
@@ -323,12 +332,21 @@ window.AdminWarehouseIn = (() => {
       <div class="wrows in-found"${st.found.length ? '' : ' hidden'}>${foundHtml(k, st)}</div>
       <span class="f">${esc(t('wh.in.photo'))}</span>
       <div class="wacts in-photos">${st.photos.map((p, i) => `<span class="phot in-ph" style="background-image:url('${esc(p.url)}')"><button type="button" class="in-ph-x" data-in-photo-x="${i}" aria-label="${esc(t('wh.in.photoRemove'))}">✕</button></span>`).join('')}${st.photos.length < MAX_PHOTOS ? `<label class="phot add">+ ${esc(t('wh.in.photoAdd'))}<input type="file" accept="image/*" multiple data-in-photo hidden></label>` : ''}</div>
-      <div class="in-foot"><span class="muted" data-in-total>${totalSaid(k, lines.length, total)}</span><div class="wacts"><button type="button" class="btn" data-in-draft>${esc(t('wh.in.saveDraft'))}</button><button type="button" class="btn btn-primary" data-in-save${noBillWay || !sups.length ? ' disabled' : ''}>${esc(t('wh.in.save'))}</button></div></div>
+      <div class="in-foot"><span class="muted" data-in-total>${totalSaid(k, lines)}</span><div class="wacts"><button type="button" class="btn" data-in-draft>${esc(t('wh.in.saveDraft'))}</button><button type="button" class="btn btn-primary" data-in-save${noBillWay || !sups.length ? ' disabled' : ''}>${esc(t('wh.in.save'))}</button></div></div>
     </div>`;
   }
   // #223: «قطعة واحدة / قطعتين / ٣ قطع / ١١ قطعة», as the lines' count (wh.lines.*); a part of one takes the last.
   const piecesSaid = (k, n) => k.t(`wh.in.pieces.${n === 1 ? 'one' : n === 2 ? 'two' : Number.isInteger(n) && n >= 3 && n <= 10 ? 'few' : 'many'}`, { n: k.num(n) });
-  const totalSaid = (k, n, total) => `<b>${k.esc(piecesSaid(k, total))}</b>${k.esc(sep(k))}${k.esc(k.lines(n))}`;
+  // Per unit: «١٢ قطعة، ٣٫٥ متر · ٤ سطور»; pieces alone as before; nothing yet: «٠ قطعة».
+  const unitOfItem = (k) => (mid) => { const m = k.itemOf(mid); return (m && m.unit) || 'piece'; };
+  const inUnitSaid = (k, u) => (u.unit === 'piece' ? piecesSaid(k, u.qty) : `${k.num(u.qty)} ${k.ar() ? k.unit(u.unit) : k.unit(u.unit).toLowerCase()}`);
+  const totalSaid = (k, lines) => {
+    const units = unitTotals(lines, unitOfItem(k));
+    const said = units.length ? units.map((u) => inUnitSaid(k, u)).join(k.ar() ? '، ' : ', ') : piecesSaid(k, 0);
+    return `<b>${k.esc(said)}</b>${k.esc(sep(k))}${k.esc(k.lines(lines.length))}`;
+  };
+  /** «الـ ١٢ قطعة بتدخل الرف…» only when every line is in pieces; else the words with no number. */
+  const allPieces = (k, lines) => unitTotals(lines, unitOfItem(k)).every((u) => u.unit === 'piece');
   /** «🏷️ اطبع ملصقات»: the labels part prints one label per piece that arrived on the note (needs «يطبع ملصقات QR»). */
   const labelsBtn = (k, n, { icon = false } = {}) => (k.has('wh.labels') && n && n.id
     ? `<button type="button" class="btn btn-sm" data-in-labels="${k.esc(n.id)}" data-no="${k.esc(n.no || '')}"${icon ? ` aria-label="${k.esc(k.t('wh.in.labelsNo', { no: n.no || '' }))}"` : ''}>🏷️${icon ? '' : ` ${k.esc(k.t('wh.in.labels'))}`}</button>` : '');
@@ -385,13 +403,13 @@ window.AdminWarehouseIn = (() => {
   }
 
   // ---------- «بعد ما يتسجل» and the cards beside ----------
-  const step1 = (k, total) => (total > 0 && k.seesQty() ? k.t('wh.in.step1', { n: k.num(total) }) : k.t('wh.in.step1Any'));
+  const step1 = (k, total, lines) => (total > 0 && k.seesQty() && (!lines || allPieces(k, lines)) ? k.t('wh.in.step1', { n: k.num(total) }) : k.t('wh.in.step1Any'));
   function steps(k, st, d) {
     const { t, esc } = k;
-    const { total } = formLines(st.values, st.order);
+    const { total, lines } = formLines(st.values, st.order);
     const bill = (d.toReceive || []).find((b) => b.id === st.billId);
     return `<div class="wcard"><h2>${esc(t('wh.in.once'))}</h2><ol class="wsteps">
-      <li><i class="ok">${k.num(1)}</i><span data-in-step1>${esc(step1(k, total))}</span></li>
+      <li><i class="ok">${k.num(1)}</i><span data-in-step1>${esc(step1(k, total, lines))}</span></li>
       <li><i class="ok">${k.num(2)}</i><span>${esc(bill ? t('wh.in.step2', { bill: bill.no || t('wh.in.billNoNumber') }) : t('wh.in.step2Any'))}</span></li>
       <li><i class="ok">${k.num(3)}</i><span>${esc(t('wh.in.step3'))}</span></li></ol>
       ${st.lastNote && k.has('wh.labels') ? `<div class="in-labels"><p class="muted small in-p">${esc(t('wh.in.labelsStep', { no: st.lastNote.no }))}</p>${labelsBtn(k, st.lastNote)}</div>` : ''}</div>`;
@@ -645,9 +663,9 @@ window.AdminWarehouseIn = (() => {
     }
     const { lines, total } = formLines(st.values, st.order);
     const el = root.querySelector('[data-in-total]');
-    if (el) el.innerHTML = totalSaid(k, lines.length, total);
+    if (el) el.innerHTML = totalSaid(k, lines);
     const s1 = root.querySelector('[data-in-step1]');
-    if (s1) s1.textContent = step1(k, total);
+    if (s1) s1.textContent = step1(k, total, lines);
   }
   async function look(k, q) {
     const st = S(k);
