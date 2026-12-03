@@ -147,6 +147,7 @@ async function patternImage(product, hex, size = 640) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="600" viewBox="0 0 500 600"><defs>${motif}</defs><rect width="500" height="600" fill="#f3f4f6"/>${fill(inner(sc.svg))}<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="url(#pt)"/>${fill(inner(sc.overlay))}</svg>`;
   const job = sharp()(Buffer.from(svg)).resize({ width: size }).webp({ quality: 86 }).toBuffer();
   patternCache.set(key, job);
+  job.catch(() => patternCache.delete(key)); // a failed render is tried again next time (Code check #210)
   return job;
 }
 

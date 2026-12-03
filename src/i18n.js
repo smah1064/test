@@ -182,6 +182,7 @@ const MESSAGES = {
   pdfOnly: { en: 'Please choose a PDF file.', ar: 'من فضلك اختار ملف PDF.' },
   pdfBad: { en: 'We could not read the pages of this PDF. Save it again as a standard PDF (for example "Save as PDF" or "Export to PDF") and try again.', ar: 'معرفناش نقرا صفحات ملف الـ PDF ده. احفظه تاني كـ PDF عادي (مثلًا "حفظ كـ PDF" أو "تصدير PDF") وجرّب تاني.' },
   artworkEmpty: { en: 'This file looks empty: nothing visible was found on its first page.', ar: 'الملف شكله فاضي: مفيش حاجة باينة في أول صفحة فيه.' },
+  savingBusy: { en: 'Another change is being saved right now. Please try again in a moment.', ar: 'فيه تغيير تاني بيتحفظ دلوقتي. جرّب تاني بعد لحظة.' },
   tooFast: { en: 'Too many tries. Wait a minute and try again.', ar: 'محاولات كتير. استنى دقيقة وجرّب تاني.' },
   bookDrawing: { en: 'The pages are still being drawn ({done} of {total}). Try again in a few minutes.', ar: 'الصفحات لسه بتترسم ({done} من {total}). حاول تاني بعد دقايق.' },
   bookPhoto: { en: 'Add a clear photo of your child (JPG, PNG or WebP).', ar: 'ضيف صورة واضحة لطفلك (JPG أو PNG أو WebP).' },

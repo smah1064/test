@@ -44,10 +44,11 @@ async function cmykTiff(buf, dpi) {
 
 /** RGB -> CMYK -> RGB round trip so shoppers can see how bright colours will print. */
 async function cmykProof(buf) {
-  const img = sharp(buf, { limitInputPixels: 8e6 });
-  const meta = await img.metadata();
-  const alpha = meta.hasAlpha ? await sharp(buf).extractChannel('alpha').toBuffer() : null;
-  const cmyk = await sharp(buf).flatten({ background: '#ffffff' }).withIccProfile('cmyk').tiff().toBuffer();
+  // (The limit on every decode of the shopper's picture, not only the first: Code check #210.)
+  const IN = { limitInputPixels: 8e6, failOn: 'truncated' };
+  const meta = await sharp(buf, IN).metadata();
+  const alpha = meta.hasAlpha ? await sharp(buf, IN).extractChannel('alpha').toBuffer() : null;
+  const cmyk = await sharp(buf, IN).flatten({ background: '#ffffff' }).withIccProfile('cmyk').tiff().toBuffer();
   let back = sharp(cmyk).toColourspace('srgb').withIccProfile('srgb');
   if (alpha) back = back.joinChannel(alpha);
   return back.png().toBuffer();
@@ -230,16 +231,19 @@ async function filmPdf(pieces, { rollWidthIn = 22, gapIn = 0.25, mirror = true, 
 async function enhancePhoto(buf, scale) {
   const meta = await sharp(buf, { limitInputPixels: 40e6 }).metadata();
   if (!meta.width || !meta.height) throw new Error('not an image');
-  const long = Math.max(meta.width, meta.height);
+  // The size as the photo is shown, after its EXIF turn (.rotate() below): metadata()'s width and height are as stored,
+  // so a phone's portrait photo was resized into a landscape box and cut (Code check #210, sharp 0.35 docs).
+  const up = meta.autoOrient && meta.autoOrient.width ? meta.autoOrient : (meta.orientation || 1) >= 5 ? { width: meta.height, height: meta.width } : meta;
+  const long = Math.max(up.width, up.height);
   const k = Math.max(1, Math.min(scale, 4, 4000 / long));
-  const w = Math.round(meta.width * k);
-  const h = Math.round(meta.height * k);
+  const w = Math.round(up.width * k);
+  const h = Math.round(up.height * k);
   const alpha = Boolean(meta.hasAlpha);
   let img = sharp(buf, { limitInputPixels: 40e6 }).rotate();
   if (!alpha && meta.format === 'jpeg') img = img.median(3);
   img = img.resize(w, h, { kernel: 'lanczos3' }).sharpen({ sigma: 0.6 + 0.25 * k, m1: 0.6, m2: 2.2 });
   const data = alpha ? await img.png({ compressionLevel: 8 }).toBuffer() : await img.jpeg({ quality: 92, mozjpeg: true }).toBuffer();
-  return { data, format: alpha ? 'png' : 'jpeg', scale: +(w / meta.width).toFixed(3), width: w, height: h };
+  return { data, format: alpha ? 'png' : 'jpeg', scale: +(w / up.width).toFixed(3), width: w, height: h };
 }
 
 
