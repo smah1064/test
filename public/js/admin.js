@@ -536,6 +536,7 @@
     if (!(await openTab(g.tab))) return;
     // (An order: All orders filtered to it, and the order itself open beside the list: QA #67.)
     if (g.tab === 'orders' && g.orderId) openOrderPanel(g.orderId);
+    if (g.tab === 'warehouse' && g.wh && window.AdminWarehouse) await AdminWarehouse.open(g.wh, g.bill ? { focusBill: g.bill, focusParty: g.party || null, mode: 'receipt' } : null); // wh: a view of «المخزن» (W-76: a bill's match)
     const at = g.at;
     const focus = (el) => { if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } };
     if (g.tab === 'products' && g.q != null) {

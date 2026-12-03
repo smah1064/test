@@ -12,7 +12,7 @@
  *      (and the route removes their files), `cheques`, `advances`, `payrolls`, `assets`;
  *   B, today's money screens' test entries: `cashMoves` (moves and counts), `expenses`, `bills`, `supPayments`,
  *      `supReturns`, `jobCharges`, `stockLots`, `stockMoves`, `stockCounts`, `billReads`, and (wh:) the warehouse's
- *      notes, `stockNotes` (their numbers' counters are kept).
+ *      notes, `stockNotes` (their numbers' counters are kept), and the bills' «المورد هيبعت الباقي», `whBillWaits`.
  * Everything else is kept on purpose (KEEP): orders and their payments, customers, wallets, products, designs,
  * coupons, the team, settings, and the lists (materials, recipes, suppliers, printers & workshops, cash places,
  * employees, expense categories). The sub-boxes are kept but closed (their money moves are gone, so they are empty).
@@ -21,7 +21,7 @@
  */
 const WIPE_A = ['books', 'monthlyDue', 'boxMoves', 'boxExpenses', 'manualReceipts', 'receiptPhotos', 'cheques', 'advances', 'payrolls', 'assets'];
 // (wh: the warehouse's notes go with the stock records they made: «المخزن», docs/warehouse/.)
-const WIPE_B = ['cashMoves', 'expenses', 'bills', 'supPayments', 'supReturns', 'jobCharges', 'stockLots', 'stockMoves', 'stockCounts', 'billReads', 'stockNotes'];
+const WIPE_B = ['cashMoves', 'expenses', 'bills', 'supPayments', 'supReturns', 'jobCharges', 'stockLots', 'stockMoves', 'stockCounts', 'billReads', 'stockNotes', 'whBillWaits']; // wh: + the bills' «المورد هيبعت الباقي» (W-76), with the bills
 /** Kept on purpose, each with its reason (the every-key test reads this list). */
 const KEEP = {
   orders: 'the orders and their payments (before the new start date they are not counted as sales)',

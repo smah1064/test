@@ -345,6 +345,7 @@ const ROUTES = {
   'GET /api/admin/warehouse/receipts': { perm: 'wh' },
   'POST /api/admin/warehouse/receipts': { perm: 'wh.receive', limit: '64kb', label: L('Goods received (receipt note)', 'استلام بضاعة (إذن استلام)') },
   'POST /api/admin/warehouse/receipts/:id/match': { perm: 'wh.receive', limit: '1kb', label: L('A bill matched to a receipt note', 'مطابقة فاتورة مع إذن استلام') },
+  'POST /api/admin/warehouse/bills/:id/wait': { perm: 'payables', limit: '1kb', label: L('A bill\'s shortage: the supplier sends the rest', 'نقص فاتورة: المورد هيبعت الباقي') }, // wh: W-76, whoever keeps the bills
   'GET /api/admin/warehouse/out': { perm: 'wh' },
   'POST /api/admin/warehouse/issue': { perm: 'wh.issue', limit: '1kb', label: L('Issue to production', 'إذن صرف للتشغيل') },
   'POST /api/admin/warehouse/issue/confirm': { perm: 'wh.issue', limit: '1kb', label: L('Used without a note, confirmed', 'تأكيد صرف من غير إذن') },

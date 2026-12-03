@@ -116,7 +116,7 @@ chart. The screens put the plain word first and the technical one after it when 
 | 4400 | مرتجعات ومبالغ اترجعت | Refunds after delivery | Income (minus) |
 | 4500 | إيرادات تانية | Other income | Income |
 | 5100 | الخامات المستخدمة | Materials used | Cost of sales |
-| 5150 | التغليف المستخدم | Packaging used | Cost (wh: «المخزن»: packaging issued in bulk to the packing table; Management's answer pending on #205, docs/warehouse/decisions.md W-22) |
+| 5150 | التغليف المستخدم | Packaging used | Cost (wh: «المخزن»: packaging issued in bulk to the packing table; Management's choice of 3 Dec 2026 on #205, docs/warehouse/decisions.md W-77) |
 | 5200 | الطباعة والتنفيذ عند المطابع والورش | Printers & workshops | Cost of sales |
 | 5300 | تكلفة الشحن | Courier cost | Cost of sales |
 | 5400 | هالك وفروق جرد | Waste and stock differences | Cost of sales |

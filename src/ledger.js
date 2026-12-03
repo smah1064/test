@@ -81,8 +81,8 @@ const FIXED = [
   { code: '4400', kind: 'income', minus: true, name: L('Refunds after delivery', 'مرتجعات ومبالغ اترجعت') },
   { code: '4500', kind: 'income', name: L('Other income', 'إيرادات تانية') },
   { code: '5100', kind: 'cost', name: L('Materials used', 'الخامات المستخدمة') },
-  // (wh: «المخزن» W-22, issue #205: packaging issued in bulk to the packing table, the Warehouse chat's recommendation
-  // until Management answers; src/wh-issue.js BULK_ACCOUNT is the one setting.)
+  // (wh: «المخزن» W-77, issue #205: packaging issued in bulk to the packing table, on its own account (Management, 3 Dec
+  // 2026); src/wh-issue.js BULK_ACCOUNT is the one setting.)
   { code: '5150', kind: 'cost', name: L('Packaging used', 'التغليف المستخدم') },
   { code: '5200', kind: 'cost', name: L('Printers & workshops', 'الطباعة والتنفيذ عند المطابع والورش') },
   { code: '5300', kind: 'cost', name: L('Courier cost', 'تكلفة الشحن') },
