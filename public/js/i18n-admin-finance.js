@@ -247,10 +247,10 @@ Object.assign(window.POD_STRINGS, {
   'fin.e.linePrice': ['Line {n}: the unit price is a number like 35 or 35.50.', 'السطر {n}: سعر الوحدة رقم زي ٣٥ أو ٣٥٫٥٠.'],
   'fin.e.noLines': ['Add at least one line with its price.', 'ضيف سطر واحد على الأقل بسعره.'],
   // («ده أصل (ماكينة)» on a bill's line, D-50, Management 2 Dec 2026.)
-  'fin.b.asset': ['This is an asset (equipment)', 'ده أصل (جهاز أو معدّة)'],
+  'fin.b.asset': ['This is an asset (a machine)', 'ده أصل (ماكينة)'],
   'fin.b.assetYears': ['How many years does it last?', 'عمره كام سنة؟'],
   'fin.b.assetHint': ['The books spread its price over these years (“Partners & assets”).', 'الدفاتر هتوزّع تمنه على السنين دي («الشركاء والأصول»).'],
-  'fin.e.assetYears': ['Line {n}: type how many years it lasts (1 to 50).', 'السطر {n}: اكتب عمره بالسنين (من ١ لـ ٥٠).'],
+  'fin.e.assetYears': ['Line {n}: type how many years the machine lasts (1 to 50).', 'السطر {n}: اكتب عمر الماكينة بالسنين (من ١ لـ ٥٠).'],
   'fin.e.total': ['The bill\'s total is zero.', 'إجمالي الفاتورة صفر.'],
   'fin.e.part': ['Write what is paid now: more than zero and less than the total.', 'اكتب المدفوع دلوقتي: أكبر من صفر وأقل من الإجمالي.'],
   'fin.e.place': ['Choose where the money is paid from.', 'اختار الفلوس هتتدفع منين.'],
