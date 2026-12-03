@@ -363,7 +363,9 @@
       // (#227: no photo once Management decided, approved or rejected: the server refuses it too.)
       const addPh = can && !n.decided && n.status !== 'rejected' && (n.photos || []).length < 6 ? `<label class="btn btn-sm wcnt-addph">📷 + ${esc(t('wh.cnt.w.photo'))}<input type="file" accept="image/*" hidden data-wcnt-wphoto="${esc(n.id)}" data-wcnt-wno="${esc(n.no)}"></label>` : '';
       const pics = (n.photos || []).map((p) => `<span class="phot sm"><img alt="" data-whd-photo="${esc(n.id)}|${esc(p.n)}"></span>`).join('');
-      return `<div class="wrow wcnt-wnote">${kit.ico('🗑️', 'red')}<div><b>${kit.noteNo(n.no)} ${esc(n.reason || '')}</b> ${tagged}<small>${esc(lines)}${esc(sep)}${esc(kit.who(n.by))} ${esc(kit.when(n.at))}</small>${pics ? `<span class="wcnt-pics">${pics}</span>` : ''}</div>${addPh ? `<div class="wacts">${addPh}</div>` : ''}</div>`;
+      // (#225: rejected: Management's reason, where the storekeeper sees «اترفض».)
+      const why = n.status === 'rejected' && n.decided && n.decided.why ? `<small class="wcnt-why"><b>${esc(t('wh.cnt.w.why'))}</b> <bdi>${esc(n.decided.why)}</bdi></small>` : '';
+      return `<div class="wrow wcnt-wnote">${kit.ico('🗑️', 'red')}<div><b>${kit.noteNo(n.no)} ${esc(n.reason || '')}</b> ${tagged}<small>${esc(lines)}${esc(sep)}${esc(kit.who(n.by))} ${esc(kit.when(n.at))}</small>${why}${pics ? `<span class="wcnt-pics">${pics}</span>` : ''}</div>${addPh ? `<div class="wacts">${addPh}</div>` : ''}</div>`;
     }).join('');
     return `<div class="wcard wcnt-waste">
       <div class="whead"><h2>${esc(t('wh.note.waste'))}<small>${esc(t('wh.cnt.w.sub'))}</small></h2>${can && !f ? `<button type="button" class="btn btn-sm" data-wcnt-w-add>${esc(t('wh.cnt.w.add'))}</button>` : ''}</div>

@@ -916,7 +916,9 @@ function mount(app, deps) {
       if (r.error) throw fail(req, 409, r);
       return r.note;
     });
-    res.locals.summary = L(`Waste ${n.no} ${b.approve ? 'approved' : 'rejected'}`, `هالك ${n.no} ${b.approve ? 'اتوافق عليه' : 'اترفض'}`);
+    // (#225: a rejection with its reason, as the storekeeper reads it on the waste.)
+    const why = !b.approve && n.decided && n.decided.why ? n.decided.why : '';
+    res.locals.summary = L(`Waste ${n.no} ${b.approve ? 'approved' : 'rejected'}${why ? `: ${why}` : ''}`, `هالك ${n.no} ${b.approve ? 'اتوافق عليه' : 'اترفض'}${why ? `: ${why}` : ''}`);
     res.json(view(req, { note: wasteRow(n) }));
   });
 

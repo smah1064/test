@@ -254,3 +254,13 @@ test('#227: no photo on a waste once Management decided it (approved or rejected
   assert.strictEqual(now.status, 'done');
   assert.strictEqual((await photoOn(now.id, owner)).status, 201);
 });
+
+test('#225: Management\'s reason for rejecting waste reaches the storekeeper with it, and the activity says it', async () => {
+  const cap = await ownItem('Bottle cap', 8);
+  const w = (await call('/api/admin/warehouse/waste', 'POST', { lines: cap.line.map((l) => ({ ...l, qty: 3 })), reason: 'bent' }, keeper)).json.note;
+  assert.strictEqual((await call(`/api/admin/warehouse/waste/${w.id}/decide`, 'POST', { approve: false, why: 'they are fine, use them' })).status, 200);
+  const mine = (await call('/api/admin/warehouse/waste', 'GET', undefined, keeper)).json.notes.find((x) => x.id === w.id);
+  assert.deepStrictEqual([mine.status, mine.decided.why], ['rejected', 'they are fine, use them']);
+  const said = JSON.stringify((await call('/api/admin/activity')).json);
+  assert.ok(said.includes(`Waste ${w.no} rejected: they are fine, use them`) && said.includes(`هالك ${w.no} اترفض: they are fine, use them`), 'the reason in the activity');
+});

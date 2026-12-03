@@ -137,6 +137,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.w.none': ['No waste recorded.', 'مفيش هالك متسجل.'],
   'wh.cnt.w.st.done': ['Taken off', 'اتخصم'],
   'wh.cnt.w.st.rejected': ['Rejected', 'اترفض'],
+  'wh.cnt.w.why': ['Management\'s reason:', 'سبب الإدارة:'], // #225
 
   // ---------- The warehouse's cards in «الموافقات» (js/admin-warehouse-decide.js) ----------
   'wh.dec.title': ['Warehouse: waiting for your decision', 'المخزن: مستني قرارك'],
