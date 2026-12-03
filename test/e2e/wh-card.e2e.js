@@ -5,11 +5,14 @@
 // («اصرف ٢» / «اصرف برضه»): pressed, the piece is issued on an OUT note and its line goes; the job card says the same;
 // in the job's «ابعت للورشة» form, «📦 إيصال تسليم خامات» opens «المخزن» → «الورش» with a slip for that piece and the
 // place picked; Finance (no «wh.issue») sees the line with no button; both languages; a phone with nothing sideways;
-// no page or console errors.
+// no page or console errors. WH_SHOTS=<dir> saves a picture of the production screen.
 const test = require('node:test');
 const assert = require('node:assert');
+const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+
+const SHOTS = process.env.WH_SHOTS || ''; // (a folder: the production screen's picture is saved there)
 
 let srv;
 let browser;
@@ -96,6 +99,7 @@ test('Management: the warehouse line and its button on each piece; «اصرف ٢
   assert.match(await short.locator('.wh-oline').textContent(), /مستني الخامة/);
   assert.match(await short.locator(`[data-wh-out-issue="${I.whiteM.id}"]`).textContent(), /اصرف برضه/);
   assert.doesNotMatch(await page.textContent('#tab-queue'), /[٠-٩] ·|· [٠-٩]/, 'no «·» by an Arabic number');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'card-ar-1366.png'), fullPage: true });
   // The job card says it too.
   await ready.locator('[data-toggle-item]').click();
   await page.waitForSelector('#na-panel .wh-oline');
