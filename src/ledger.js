@@ -397,7 +397,8 @@ function postPayables(db, out, ctx) {
     if (m.undone || m.kind === 'return' || m.kind === 'transfer' || !(Number(m.cost) > 0)) continue;
     // (wh: a bulk issue names its account: packaging, W-22. A workshop's gap it pays for, stage 3 (W-46): Dr its account,
     // 2150 with the party, off what we owe it.)
-    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : '5100') : m.kind === 'charge' && m.partyId ? partyCode(m.partyId) : '5400';
+    // (wh: «المخزن» W-78: a shortage at the warehouse's first count, Dr 3300 «أرباح محتجزة»: what the books had before it.)
+    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : '5100') : m.kind === 'charge' && m.partyId ? partyCode(m.partyId) : m.kind === 'count' && m.opening ? '3300' : '5400';
     const drLine = m.kind === 'charge' && m.partyId ? dr(acc, m.cost, { party: m.partyId }) : dr(acc, m.cost);
     // (#184: materials used for an order's item follow its sale too: through 1320 until the order ships or is
     // cancelled, as a printer's charge does.)
@@ -411,14 +412,18 @@ function postPayables(db, out, ctx) {
       continue;
     }
     const said = m.kind === 'charge' ? L(`Charged to ${ctx.partyName(m.partyId)}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `على ${ctx.partyName(m.partyId)}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`)
+      : m.kind === 'count' && m.opening ? L(`First count, short: ${ctx.materialName(m.materialId)}`, `عجز أول جرد: ${ctx.materialName(m.materialId)}`) // wh: W-78
       : L(`Stock ${m.kind}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `${m.kind === 'use' ? 'اتستخدم' : m.kind === 'waste' ? 'هالك' : 'عجز جرد'}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`);
     out.push(entry(`sm-${m.id}`, m.date || dayOf(m.createdAt), m.createdAt, { type: 'stockMove', id: m.id, materialId: m.materialId, kind: m.kind, orderNo: m.orderNo || '', ...(m.partyId ? { partyId: m.partyId } : {}) }, said, [drLine, cr('1300', m.cost)]));
   }
   // §4 count surplus (a 'count' lot): Dr 1300 / Cr 5400. Lots from bills are posted with their bill.
+  // (wh: «المخزن» W-78, Management 3 Dec 2026: a surplus at the warehouse's first count (`opening`) is what was there
+  // before the books: Cr 3300 «أرباح محتجزة», not this month's profit.)
   for (const l of db.stockLots || []) {
     if (l.source !== 'count' || l.void || l.voided) continue;
     const v = round2(l.qty * l.unitCost);
-    out.push(entry(`sl-${l.id}`, l.date, l.createdAt, { type: 'stockLot', id: l.id, materialId: l.materialId }, L(`Count surplus: ${ctx.materialName(l.materialId)}`, `زيادة جرد: ${ctx.materialName(l.materialId)}`), [dr('1300', v), cr('5400', v)]));
+    const memo = l.opening ? L(`First count, surplus: ${ctx.materialName(l.materialId)}`, `زيادة أول جرد: ${ctx.materialName(l.materialId)}`) : L(`Count surplus: ${ctx.materialName(l.materialId)}`, `زيادة جرد: ${ctx.materialName(l.materialId)}`); // wh:
+    out.push(entry(`sl-${l.id}`, l.date, l.createdAt, { type: 'stockLot', id: l.id, materialId: l.materialId }, memo, [dr('1300', v), cr(l.opening ? '3300' : '5400', v)])); // wh: W-78
   }
 }
 
