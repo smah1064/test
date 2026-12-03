@@ -132,7 +132,7 @@ test('Management: the list with its numbers and chips; a new printing supply wit
   await page.fill('#wh-f-loc', 'A1');
   await page.click('#wh-item-form button[type=submit]');
   await page.waitForSelector('#wh-root [data-wh-item-page]');
-  const head = await page.textContent('#wh-root [data-wh-item-page] h2');
+  const head = (await page.textContent('#wh-root [data-wh-item-page] h2')).replace(/[\u2066-\u2069]/g, ''); // (#233: the shelf isolated)
   assert.match(head, /فيلم DTF/);
   assert.match(head, /S-DTF-60/);
   assert.match(head, /رف A1/);
@@ -145,7 +145,7 @@ test('Management: the list with its numbers and chips; a new printing supply wit
   // The list shows its code and place, and finds it by its code.
   await page.click('#wh-root [data-wh-items-back]');
   await page.waitForSelector('#wh-root [data-wh-items-list]');
-  assert.match(await rowText(page, film.id), /S-DTF-60.*رف A1/s);
+  assert.match(await rowText(page, film.id), /S-DTF-60.*رف \u2066A1\u2069/s); // (#233: the shelf kept left to right)
   await page.fill('#wh-root [data-wh-items-q]', 'dtf-60');
   await page.waitForFunction(() => document.querySelectorAll('#wh-root [data-wh-items-list] [data-wh-item]').length === 1);
   await page.fill('#wh-root [data-wh-items-q]', '');
@@ -211,7 +211,7 @@ test('Management: one item\'s page, a cell tapped, a whole size bought per order
   const again = (await asOwner(`/api/admin/warehouse/items/${tee.id}`)).item;
   assert.strictEqual(again.lowAt, 8);
   assert.strictEqual(again.location, 'C3');
-  assert.match(await page.textContent(`${pg} h2`), /رف C3/);
+  assert.match(await page.textContent(`${pg} h2`), /رف \u2066C3\u2069/); // (#233: the shelf typed, kept left to right)
   assert.strictEqual(again.lines.find((l) => l.id === 'red|3XL').mode, 'perOrder', 'the supply modes kept');
   assert.strictEqual(again.suppliers[0].price, 95, 'the price kept');
 

@@ -113,8 +113,9 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
 }
 const card = (page, item) => page.locator(`#wh-root [data-wh-out-card="${item.id}"]`);
 const text = (page, sel = '#wh-root') => page.textContent(sel);
+// (#233: a note's number in a sentence is wrapped in invisible isolates, U+2066 … U+2069; the words are read without them.)
 const toast = async (page, re) => {
-  await page.waitForFunction((src) => [...document.querySelectorAll('#toast-root .toast')].some((x) => new RegExp(src).test(x.textContent)), re.source, { timeout: 10000 });
+  await page.waitForFunction((src) => [...document.querySelectorAll('#toast-root .toast')].some((x) => new RegExp(src).test(x.textContent.replace(/[\u2066-\u2069]/g, ''))), re.source, { timeout: 10000 });
 };
 async function sideways(page, where) {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -194,6 +195,7 @@ test('Management issues three orders on one note, taken by a production person (
   await page.selectOption('#wh-root [data-wh-out-taker]', { label: 'أحمد فوزي · غرفة الطباعة' });
   await page.click('#wh-root [data-wh-out-save]');
   await toast(page, /اتسجل الصرف: OUT-0001(?![،0-9–-])/);
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll('#toast-root .toast')].some((x) => x.textContent.includes('\u2066OUT-0001\u2069'))), '#233: the number kept left to right');
   await page.waitForSelector('#wh-root .wh-o-saved');
   for (const x of [I.blackL, I.whiteM, I.black2xl]) assert.strictEqual(await card(page, x).count(), 0, `${x.no} issued`);
   const latest = await text(page, '#wh-root .wh-o-latest');

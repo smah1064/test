@@ -516,7 +516,7 @@ window.AdminWarehouseIn = (() => {
     if (!list.length) return '';
     const rows = list.map((b) => {
       const names = (b.lines || []).map((l) => (k.itemOf(l.materialId) || {}).name || '').filter(Boolean).join(k.ar() ? '، ' : ', ');
-      const sub = [k.day(b.date), names, (b.notes || []).length ? t('wh.in.rPart', { nos: b.notes.map((x) => x.no).join(k.ar() ? '، ' : ', ') }) : ''].filter(Boolean).join(sep(k));
+      const sub = [k.day(b.date), names, (b.notes || []).length ? t('wh.in.rPart', { nos: b.notes.map((x) => k.ltr(x.no)).join(k.ar() ? '، ' : ', ') }) : ''].filter(Boolean).join(sep(k));
       return k.row(k.ico('🧾', (b.notes || []).length ? 'amber' : 'blue'), `<bdi class="l">${esc(b.no || t('wh.in.billNoNumber'))}</bdi>${esc(sep(k))}${esc(partyLabel(k, d, b.partyId))}`, esc(sub),
         k.has('wh.receive') ? `<div class="wacts"><button type="button" class="btn btn-sm${(b.notes || []).length ? '' : ' btn-dark'}" data-in-take="${esc(b.id)}">${esc(t((b.notes || []).length ? 'wh.in.rRest' : 'wh.todo.toReceiveGo'))}</button></div>` : '');
     }).join('');
@@ -1002,11 +1002,11 @@ window.AdminWarehouseIn = (() => {
     const k = window.AdminWarehouse.kit();
     const { t, esc } = k;
     const party = k.tr(w.partyName || '');
-    const no = w.no || t('wh.in.billNoNumber');
+    const no = w.no ? k.ltr(w.no) : t('wh.in.billNoNumber'); // (#233: the supplier's own bill number, as typed)
     const v = k.money(w.value);
     const head = w.short > 0 && w.over > 0 ? t('wh.in.bkBoth', { no, party, s: k.num(w.short), o: k.num(w.over), v })
       : w.short > 0 ? t('wh.in.bkShort', { no, party, n: k.num(w.short), v }) : t('wh.in.bkOver', { no, party, n: k.num(w.over), v });
-    const nos = (w.notes || []).join(k.ar() ? '، ' : ', ');
+    const nos = (w.notes || []).map(k.ltr).join(k.ar() ? '، ' : ', ');
     const items = (w.items || []).slice(0, 3).map((x) => t('wh.in.bkItem', { name: k.tr(x.name || ''), b: k.num(x.billed), c: k.num(x.counted) })).join(k.ar() ? '، ' : '; ');
     const sub = [nos ? `${items} ${t('wh.in.bkIn', { nos })}.` : `${items}.`, w.short > 0 ? t('wh.in.bkAskShort') : t('wh.in.bkAskOver')].join(' ');
     const go = JSON.stringify({ tab: 'warehouse', wh: 'in', bill: w.billId, party: w.partyId });

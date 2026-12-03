@@ -125,7 +125,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.scan.title': ['Scan the label', 'امسح الملصق'],
   'wh.scan.camera': ['Open the camera', 'افتح الكاميرا'],
   'wh.scan.type': ['Or type a name or a code', 'أو اكتب الاسم أو الكود'],
-  'wh.scan.placeholder': ['e.g. 1001-02-03 or T-shirt', 'مثلًا 1001-02-03 أو تيشيرت'],
+  'wh.scan.placeholder': ['e.g. 1001-02-03 or T-shirt', 'مثلًا \u20661001-02-03\u2069 أو تيشيرت'],
   'wh.scan.none': ['Nothing found. Try part of the name.', 'مفيش حاجة. جرّب جزء من الاسم.'],
   'wh.scan.noCamera': ["The camera didn't open: type the name or the code.", 'الكاميرا مفتحتش: اكتب الاسم أو الكود.'],
   'wh.scan.btn': ['Scan', 'امسح'],

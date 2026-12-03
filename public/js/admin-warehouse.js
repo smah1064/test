@@ -558,6 +558,12 @@ window.AdminWarehouse = (() => {
     home: () => S.home, state, open, refresh, render, reloadHome: loadHome, scan, print, whatsapp,
     /** «سطر واحد» / «سطرين» / «٧ سطور» / «١٢ سطر» (Arabic counts its words by the number; English: lines). */
     lines: (n) => linesN(n),
+    /**
+     * #233: a code, a note's number or something typed (a bill number, a shelf) inside a sentence, kept left to right in
+     * Arabic: «1001-02-03» would read «03-02-1001», and a list of note numbers would run backwards. Unicode isolates
+     * (U+2066 … U+2069), since a toast, a hint or an attribute can't hold <bdi>; invisible, and English is unchanged.
+     */
+    ltr: (x) => (x == null || x === '' ? '' : `\u2066${x}\u2069`),
     ask: (o) => H.ask(o), toast: (m, k) => H.toast(m, k), sentForApproval: (e) => Boolean(H.sentForApproval && H.sentForApproval(e)),
     go: (g) => H.go && H.go(g),
     /** A request that changes something: the answer, or null after saying why it failed (or that it waits for Management). */

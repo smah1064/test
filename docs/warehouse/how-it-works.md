@@ -517,7 +517,8 @@ screens: `screens/` (Arabic and English at 1366 px, Arabic at 360 px), saved by 
   that it waits for Management), words (`t`), numbers in the person's digits (`num`, `money`, `lines`), days in
   Cairo's time, tags and rows in the pictures' style, `scan()` (the shared sheet: a label's QR with the phone's camera,
   read by the browser's own reader or else jsQR (`qrReader`, W-80), or a name or code typed), `print()`, `whatsapp()`,
-  the home's data (`items`, `itemOf`, `lineName`, `partyName`),
+  `ltr()` (a code, a note's number or something typed, kept left to right inside a sentence: the isolates U+2066 …
+  U+2069, W-91), the home's data (`items`, `itemOf`, `lineName`, `partyName`),
   `open(part, opts)` and `refresh()`.
 - **Who sees what.** The server already takes quantities out without `wh.qty` and money without `wh.prices`; the
   screens hide a button the person may not use (`kit.has('wh.receive')` …). A count is blind on its screen for

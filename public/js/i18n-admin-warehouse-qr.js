@@ -15,7 +15,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.qr.capA4': ['{n} of {per} · the rest stay blank for next time', '{n} من {per}، والباقي فاضي للطبعة الجاية'],
   'wh.qr.capA4Many': ['{n} labels on {pages} sheets · {blank} blank on the last one', '{n} ملصق على {pages} ورقة، وآخر ورقة فيها {blank} فاضيين'],
   'wh.qr.capRoll': ['{n} labels, each on its own 50×30 mm sticker', '{n} ملصق، كل واحد على ملصق لوحده ٥٠×٣٠ مم'],
-  'wh.qr.shelf': ['Shelf {s}', 'رف {s}'],
+  'wh.qr.shelf': ['Shelf {s}', 'رف \u2066{s}\u2069'],
   'wh.qr.more': ['{n} more in the print', 'و{n} كمان في الطباعة'],
   'wh.qr.none': ['Choose the stock items to print labels for: each size and colour gets its own label.', 'اختار الأصناف اللي هتطبع لها ملصقات: كل مقاس ولون ليه ملصق لوحده.'],
   'wh.qr.printEmpty': ['Choose the items first.', 'اختار الأصناف الأول.'],

@@ -367,7 +367,7 @@ window.AdminWarehouseOut = (() => {
         <div><label class="f" for="wh-o-taker">${k.esc(k.t('wh.out.taker'))}</label><select id="wh-o-taker" class="wh-o-sel" data-wh-out-taker><option value=""${taker ? '' : ' selected'}>${k.esc(k.t('wh.out.takerPick'))}</option>${takers.map((x) => `<option value="${k.esc(x.value)}"${x.value === taker ? ' selected' : ''}>${k.esc(x.label)}</option>`).join('')}</select></div>
       </div>
       <button type="button" class="btn btn-primary btn-block" data-wh-out-save${n ? '' : ' disabled'}>${k.esc(k.t('wh.out.save'))}</button>
-      ${s.saved && s.saved.length ? `<div class="rule ok wh-o-saved" style="margin:10px 0 0"><span aria-hidden="true">✓</span><span>${k.esc(k.t('wh.out.saved', { nos: s.saved.join(sep(k)) }))}</span></div>` : ''}
+      ${s.saved && s.saved.length ? `<div class="rule ok wh-o-saved" style="margin:10px 0 0"><span aria-hidden="true">✓</span><span>${k.esc(k.t('wh.out.saved', { nos: s.saved.map(k.ltr).join(sep(k)) }))}</span></div>` : ''}
       <p class="muted small" style="margin:8px 0 0">${k.esc(k.t('wh.out.cover'))}</p>
     </div>`;
   }
@@ -487,7 +487,7 @@ window.AdminWarehouseOut = (() => {
       s.chosen = s.chosen.filter((x) => !part.includes(x));
     }
     s.saved = nos;
-    if (nos.length && !failed) k.toast(k.t('wh.out.saved', { nos: nos.join(sep(k)) }));
+    if (nos.length && !failed) k.toast(k.t('wh.out.saved', { nos: nos.map(k.ltr).join(sep(k)) }));
     await again(k);
   }
   /** «استخدم الجاهزة»: asked once, then the ready piece is issued for the order (an OUT note marked ready). */
@@ -506,7 +506,7 @@ window.AdminWarehouseOut = (() => {
     if (!k) return null;
     const r = await k.send('/api/admin/warehouse/issue', { itemId });
     if (!r || !r.note) return null;
-    k.toast(k.t('wh.out.saved', { nos: r.note.no }));
+    k.toast(k.t('wh.out.saved', { nos: k.ltr(r.note.no) }));
     try { await k.reloadHome(); } catch (e) { /* named next time */ }
     return r.note;
   }

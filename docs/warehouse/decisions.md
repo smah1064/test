@@ -825,6 +825,22 @@ refinements and the rules the plan left to the build, each with its reason. None
   #216), `test/e2e/wh-fix-count.e2e.js` (#222, #225, #226, #227, #216), `test/wh-fix-216.test.js`,
   `test/wh-fix-220.test.js`, `test/e2e/wh-fix-ws.e2e.js` (#221).
 
+### W-91. Codes inside Arabic sentences are kept left to right (#233)
+- **Date / who:** 3 Dec 2026, the Warehouse chat, for the QA issue #233 (main chat's comment on #202, 12:39: "Check
+  every warehouse text that has a code in an Arabic sentence (hints, toasts, slips)").
+- **What was wrong:** the scan box's hint «مثلًا 1001-02-03 أو تيشيرت» showed «03-02-1001»: in an Arabic line a code
+  made of digits and dashes is laid out right to left. A list of note numbers («IN-0001، IN-0002») ran backwards too,
+  and so could a shelf or a supplier's bill number someone typed («3-A», «2024-17»).
+- **Choice:** the Unicode isolates U+2066 … U+2069 (invisible; a placeholder, a toast or an attribute can't hold
+  `<bdi>`), as #150 did elsewhere:
+  - the examples of codes in the Arabic words (`wh.scan.placeholder`, `wh.items.f.codeHelp`, `wh.items.err.code`);
+  - a typed shelf (`wh.items.loc`, `wh.cnt.loc`, `wh.qr.shelf`);
+  - each note number in a list and the supplier's bill number, through the kit's new `ltr()` («استلام», «صرف», the
+    books' «مستني منك»).
+  English is unchanged.
+- **Test:** `test/wh-fix-233.test.js` (no Arabic warehouse text has a code outside isolates; the call sites use
+  `ltr()`); `test/e2e/wh-out.e2e.js`, `wh-books.e2e.js`, `wh-items.e2e.js` (the numbers and shelves on screen, isolated).
+
 ## Phase 2: several places of ours (Management, 3 Dec 2026)
 
 Management's words in the main chat, 3 Dec 2026 (#202): **"The warehouse can be more than 1 place."** The plan, his 7
