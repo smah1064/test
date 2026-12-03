@@ -190,7 +190,7 @@ test('finding 7: the old undo paths leave warehouse notes alone; nothing comes b
   const ho = handover(db, o, 2);
   stock.consume(db, { materialId: 'm-tee', qty: 1, kind: 'waste', date: D, at: at(D, 14), id: newId(), variantId: W_M, placeId: HOUSE.id });
   const s = qty(db, W_M);
-  assert.deepStrictEqual(whHouse.cancelHandover(db, ho, ctx(15)), { error: 'whNotAtHouse', params: { name: 'Tee blank', have: 1 } });
+  assert.deepStrictEqual(whHouse.cancelHandover(db, ho, ctx(15)), { error: 'whNotAtHouse', params: { name: 'Tee blank', place: { en: 'The workshop', ar: 'الورشة' }, have: 1 } });
   assert.deepStrictEqual([ho.status, qty(db, W_M), atHouse(db)], ['out', s, 1]);
   assert.strictEqual(whHouse.cleanBack(db, ho, { lines: [{ materialId: 'm-tee', variantId: W_M, good: 2 }] }).error, 'whNotAtHouse');
   assert.ok(!whHouse.cleanBack(db, ho, { lines: [{ materialId: 'm-tee', variantId: W_M, good: 1 }] }).error);

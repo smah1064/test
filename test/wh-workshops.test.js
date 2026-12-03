@@ -250,13 +250,13 @@ test('QA, 3 Dec: an error that says a quantity says it without the number to a s
   try {
     r = await call('/api/admin/warehouse/handovers', 'POST', tooMany, keeper);
     assert.deepStrictEqual([r.status, r.json.code], [400, 'whNotOnShelfBlind']);
-    assert.doesNotMatch(r.json.error, /\d/, r.json.error);
+    assert.doesNotMatch(r.json.error.replace(/«[^»]*»/g, ''), /\d/, r.json.error); // (#220: the line's own name, «… 11 oz», may hold digits)
     assert.match(r.json.error, /Blank mug/);
     // Back from a workshop: more than is still out.
     const ho = (await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: 1 }] }, keeper)).json.note;
     r = await call(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: mat, variantId: vid, good: 3 }] }, keeper);
     assert.deepStrictEqual([r.status, r.json.code], [400, 'whBackTooManyBlind']);
-    assert.doesNotMatch(r.json.error, /\d/, r.json.error);
+    assert.doesNotMatch(r.json.error.replace(/«[^»]*»/g, ''), /\d/, r.json.error); // (#220: the line's own name, «… 11 oz», may hold digits)
     // Management sees the number.
     r = await call(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: mat, variantId: vid, good: 3 }] });
     assert.deepStrictEqual([r.status, r.json.code], [400, 'whBackTooMany']);

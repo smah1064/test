@@ -100,7 +100,8 @@ const WORDS = {
   whCountClosed: { en: 'That count is closed: every line was counted.', ar: 'الجرد ده اتقفل: كل سطوره اتجردت.' },
   whReadyHanded: { en: 'Pieces were handed over to a workshop for it: it is being made there.', ar: 'اتسلم لورشة قطع عشانها: بتتعمل هناك.' },
   whCountBusy: { en: '{name} is being counted already ({no}): it is counted there.', ar: '{name} بيتجرد دلوقتي ({no}): بيتجرد هناك.' },
-  whNotAtHouse: { en: 'The workshop holds only {have} of {name} from us now: check what it has.', ar: 'الورشة معاها {have} بس من {name} بتوعنا دلوقتي: راجع اللي معاها.' },
+  // (#220: the workshop named, «{place}», and the line.)
+  whNotAtHouse: { en: '{place} holds only {have} of «{name}» from us now: check what it has.', ar: '{place} معاها {have} بس من «{name}» بتوعنا دلوقتي: راجع اللي معاها.' },
   whCountSaved: { en: 'That line was already counted. Management can have it counted again.', ar: 'السطر ده اتجرد قبل كده. الإدارة تقدر تطلب إنه يتجرد تاني.' },
   whCountDecided: { en: 'Nothing of that count waits for a decision.', ar: 'مفيش حاجة في الجرد ده مستنية قرار.' },
   whCountDecision: { en: 'Decide each line waiting: approve, count again, or reject.', ar: 'قرر كل سطر مستني: موافقة، ولا يتجرد تاني، ولا رفض.' },
@@ -118,7 +119,7 @@ const WORDS = {
   // (Stages 5 and 6)
   // (The same four without the number, for whoever doesn't see quantities: QA of 3 Dec 2026, W-74.)
   whNotOnShelfBlind: { en: 'Our shelf doesn\'t have that many of «{name}». Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا مفيهوش العدد ده من «{name}». استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
-  whNotAtHouseBlind: { en: 'The workshop doesn\'t hold that many of {name} from us now: check what it has.', ar: 'الورشة مش معاها العدد ده من {name} بتوعنا دلوقتي: راجع اللي معاها.' },
+  whNotAtHouseBlind: { en: '{place} doesn\'t hold that many of «{name}» from us now: check what it has.', ar: '{place} مش معاها العدد ده من «{name}» بتوعنا دلوقتي: راجع اللي معاها.' },
   whBackTooManyBlind: { en: 'More than is still out for «{name}».', ar: 'أكتر من اللي لسه بره من «{name}».' },
   whReturnTooManyBlind: { en: 'More than the item used of «{name}».', ar: 'أكتر من اللي القطعة استخدمته من «{name}».' },
   whNoteGone: { en: 'That warehouse note isn\'t there.', ar: 'الإذن ده مش موجود.' },
@@ -700,7 +701,7 @@ function mount(app, deps) {
     const n = store.mutate((db) => {
       const ho = whHouse.noteOf(db, req.params.id, 'handover');
       if (!ho) throw new HttpError(404, 'whHandoverGone');
-      const r = whHouse.cancelHandover(db, ho, { date, at, by: whoName(req), newId: uuid });
+      const r = whHouse.cancelHandover(db, ho, { date, at, by: whoName(req), newId: uuid, productOf, place: partyName(ho.partyId) });
       if (r.error) throw fail(req, 409, r);
       takeBackFor(db, ho, ho.lines, { date, at, by: whoName(req) });
       return r;
@@ -717,7 +718,7 @@ function mount(app, deps) {
     const out = store.mutate((db) => {
       const ho = whHouse.noteOf(db, req.params.id, 'handover');
       if (!ho) throw new HttpError(404, 'whHandoverGone');
-      const r = whHouse.cleanBack(db, ho, req.body);
+      const r = whHouse.cleanBack(db, ho, req.body, { productOf, place: partyName(ho.partyId) });
       if (r.error) throw fail(req, r.error === 'whHandoverCancelled' || r.error === 'whNotAtHouse' ? 409 : 400, r);
       const n = whHouse.applyBack(db, ho, { ...r, date, at, by: whoName(req), newId: uuid });
       takeBackFor(db, ho, r.lines.filter((l) => l.unused > 0).map((l) => ({ materialId: l.materialId, variantId: l.variantId, qty: l.unused })), { date, at, by: whoName(req) });
@@ -962,7 +963,7 @@ function mount(app, deps) {
     const date = day(at);
     lockCheck(date);
     const n = store.mutate((db) => {
-      const r = whControl.cleanReturn(db, f.order, f.item.id, b);
+      const r = whControl.cleanReturn(db, f.order, f.item.id, b, { productOf });
       if (r.error) throw fail(req, r.error === 'whReturnNotShipped' ? 409 : 400, r);
       return whControl.applyReturn(db, { order: f.order, item: f.item, ...r, date, at, by: whoName(req), newId: uuid });
     });

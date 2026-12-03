@@ -69,7 +69,7 @@ test('hand-over: checked (the workshop, its lines, our shelf); the pieces move t
   assert.deepStrictEqual(err({ houseId: 'nour', lines: LINES, due: '16/12' })[0], 'badDate');
   assert.deepStrictEqual(err({ houseId: 'nour', lines: [{ materialId: 'm-tee', variantId: B_L, qty: 1 }] }), ['whHouseBrings', { name: 'Tee blank' }]);
   assert.deepStrictEqual(err({ houseId: 'nour', lines: [{ materialId: 'm-new', variantId: '', qty: 1 }] }), ['whNotOpened', { name: 'Not counted yet' }]);
-  assert.deepStrictEqual(err({ houseId: 'nour', lines: [{ materialId: 'm-tee', variantId: W_L, qty: 13 }] }), ['whNotOnShelf', { name: 'Tee blank', have: 12 }], 'only what our shelf holds (W-43)');
+  assert.deepStrictEqual(err({ houseId: 'nour', lines: [{ materialId: 'm-tee', variantId: W_L, qty: 13 }] }), ['whNotOnShelf', { name: { en: 'Tee blank · White L', ar: 'Tee blank · أبيض L' }, have: 12 }], 'only what our shelf holds (W-43), the line named (#220)');
   assert.deepStrictEqual(err({ houseId: 'nour', lines: [...LINES, LINES[0]] })[0], 'whVariant', 'a line twice');
   const before = books(db);
   const ho = handOver(db, o);

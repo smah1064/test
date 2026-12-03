@@ -394,7 +394,7 @@ function returnable(db, itemId) {
  * what the item used, once its order has shipped or was cancelled (its cost is then out of 1320). Returns
  * { lines, reason } or { error, params }.
  */
-function cleanReturn(db, order, itemId, body) {
+function cleanReturn(db, order, itemId, body, { productOf = null } = {}) {
   const b = body && typeof body === 'object' ? body : {};
   if (!order.cancelled && !(order.shipment && order.shipment.shippedAt)) return { error: 'whReturnNotShipped' };
   if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 30) return { error: 'whReturnEmpty' };
@@ -412,7 +412,8 @@ function cleanReturn(db, order, itemId, body) {
     const qty = q.qty;
     const already = lines.filter((y) => sameLine(y, key)).reduce((s, y) => s + y.qty, 0);
     if (qty + already > c.qty + 1e-9) {
-      return { error: 'whReturnTooMany', params: { name: m ? m.name : '', left: c.qty } };
+      // (#220: the line named: one return can hold several lines of the same shirt.)
+      return { error: 'whReturnTooMany', params: { name: whHouse.lineLabel(db, m, key.variantId, productOf), left: c.qty } };
     }
     lines.push({ ...key, qty, to: x.to, unitCost: c.unitCost, account: c.account });
   }

@@ -38,11 +38,12 @@ const slotVariant = (m, variantId) => (stock.byVariant(m) ? variantId : undefine
 const name2 = (v) => (v && typeof v === 'object' ? { en: String(v.en || v.ar || ''), ar: String(v.ar || v.en || '') } : { en: String(v || ''), ar: String(v || '') });
 /**
  * A line in words for a message, both languages: «Tee blank · White M» / «تيشيرت سادة · أبيض M» (#220: «only 17 of the
- * T-shirt» didn't say which size and colour); the item alone for an item with one line, or with no catalogue to read.
+ * T-shirt» didn't say which size and colour); the item's name as it is for an item with one line, or with no
+ * catalogue to read.
  */
 function lineLabel(db, m, variantId, productOf) {
-  const base = name2(m && m.name);
-  if (!m || !variantId || typeof productOf !== 'function' || !m.productId) return base;
+  if (!m || !variantId || typeof productOf !== 'function' || !m.productId) return m ? m.name : '';
+  const base = name2(m.name);
   const g = wh.gridOf(db, productOf(m.productId)).find((x) => x.id === variantId);
   const part = (l) => (g ? [g.color && g.color[l], g.size && g.size[l]].filter(Boolean).join(' ') : variantId);
   return { en: `${base.en} · ${part('en')}`, ar: `${base.ar} · ${part('ar')}` };
@@ -228,7 +229,8 @@ function cleanHandover(db, body, { parties = [], productOf }) {
     const have = round3(stock.lotsOf(db, m.id, { variantId: slotVariant(m, l.variantId), placeId: MAIN }).reduce((n, x) => n + x.left, 0));
     const h = held.get(keyOf(m.id, l.variantId));
     if (h && h.qty > 1e-9 && round3(have - h.qty) + 1e-9 < l.qty) return heldError(db, m, l.variantId, { free: round3(have - h.qty), held: h.qty, nos: h.nos }, productOf);
-    if (have + 1e-9 < l.qty) return { error: 'whNotOnShelf', params: { name: m.name, have: Math.max(0, have) } };
+    // (#220: the line named: «only 17 of the T-shirt» read wrong with 1,900 T-shirts on the shelf.)
+    if (have + 1e-9 < l.qty) return { error: 'whNotOnShelf', params: { name: lineLabel(db, m, l.variantId, productOf), have: Math.max(0, have) } };
   }
   return { party, lines: r.lines, due: b.due || null, note: text(b.note, 300) };
 }
@@ -251,8 +253,13 @@ const atHouse = (db, placeId, materialId, variantId) => {
   const m = stock.materialOf(db, materialId);
   return round3(stock.lotsOf(db, materialId, { variantId: m ? slotVariant(m, variantId) : undefined, placeId }).reduce((n, x) => n + x.left, 0));
 };
-/** A hand-over made by mistake, before anything came back: its pieces back on our shelf. Returns the note, or { error }. */
-function cancelHandover(db, ho, { date, at, by = null, newId }) {
+/** #220: «{place} holds only …»: the workshop's name when the route gives it ({ en, ar }), else «الورشة». */
+const placeOr = (place) => (place ? name2(place) : { en: 'The workshop', ar: 'الورشة' });
+/**
+ * A hand-over made by mistake, before anything came back: its pieces back on our shelf. Returns the note, or { error }.
+ * `productOf` and `place` (the workshop's name): to name the line and the workshop in a refusal (#220).
+ */
+function cancelHandover(db, ho, { date, at, by = null, newId, productOf = null, place = null }) {
   if (ho.status === 'cancelled') return { error: 'whHandoverCancelled' };
   if (backsOf(db, ho.id).length) return { error: 'whHandoverBack' };
   // (Checked before anything moves: only what the workshop's place holds can come back.)
@@ -260,7 +267,7 @@ function cancelHandover(db, ho, { date, at, by = null, newId }) {
     const have = atHouse(db, ho.partyId, l.materialId, l.variantId);
     if (have + 1e-9 < l.qty) {
       const m = stock.materialOf(db, l.materialId);
-      return { error: 'whNotAtHouse', params: { name: m ? m.name : '', have: Math.max(0, have) } };
+      return { error: 'whNotAtHouse', params: { name: lineLabel(db, m, l.variantId, productOf), place: placeOr(place), have: Math.max(0, have) } };
     }
   }
   for (const l of ho.lines) {
@@ -297,7 +304,7 @@ function takeBack(db, { order, item, args, lines, date, at, by = null, newId }) 
  * What came back as sent: { lines: [{ materialId, variantId, good, spoiled, missing, unused }], note? }: lines of the
  * hand-over, none counted more than is still out. Returns { lines, note } or { error, params }.
  */
-function cleanBack(db, ho, body) {
+function cleanBack(db, ho, body, { productOf = null, place = null } = {}) {
   const b = body && typeof body === 'object' ? body : {};
   if (ho.status === 'cancelled') return { error: 'whHandoverCancelled' };
   if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 60) return { error: 'whBackEmpty' };
@@ -317,9 +324,10 @@ function cleanBack(db, ho, body) {
       row[k] = q.qty;
     }
     const n = round3(BACK_KINDS.reduce((x, k) => x + row[k], 0));
-    if (n > out.left + 1e-9) return { error: 'whBackTooMany', params: { name: m ? m.name : '', left: out.left } };
+    // (#220: the line named, and the workshop.)
+    if (n > out.left + 1e-9) return { error: 'whBackTooMany', params: { name: lineLabel(db, m, vid, productOf), left: out.left } };
     const have = atHouse(db, ho.partyId, out.materialId, vid);
-    if (n > have + 1e-9) return { error: 'whNotAtHouse', params: { name: m ? m.name : '', have: Math.max(0, have) } };
+    if (n > have + 1e-9) return { error: 'whNotAtHouse', params: { name: lineLabel(db, m, vid, productOf), place: placeOr(place), have: Math.max(0, have) } };
     if (n > 1e-9) lines.push(row);
   }
   if (!lines.length) return { error: 'whBackEmpty' };
