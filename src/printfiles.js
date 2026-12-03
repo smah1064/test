@@ -7,6 +7,7 @@
 const sharp = require('sharp');
 const PDFDocument = require('pdfkit');
 const { drawSlug, K100 } = require('./pdf-slug');
+const { inWorker, pngHasAlpha, onWorker } = require('./pdf-worker');
 
 sharp.cache(false); // print files are big and used once; don't keep them in memory
 
@@ -59,7 +60,12 @@ async function cmykProof(buf) {
  * Page = trim + bleed (+ a margin with crop marks when `marks` is set).
  * TrimBox and BleedBox are set so prepress software knows where to cut.
  */
-function printPdf(pngBuf, spec, { marks = false, title = '', slug = '' } = {}) {
+function printPdf(pngBuf, spec, opts = {}) {
+  // c7 (#210): pdfkit decodes a transparent PNG synchronously; a big one is built on a worker thread.
+  if (!onWorker && pngHasAlpha(pngBuf)) return inWorker(__filename, '_printPdfHere', [pngBuf, spec, opts]);
+  return printPdfHere(pngBuf, spec, opts);
+}
+function printPdfHere(pngBuf, spec, { marks = false, title = '', slug = '' } = {}) {
   const pt = 72;
   const trimW = spec.widthIn * pt;
   const trimH = spec.heightIn * pt;
@@ -197,11 +203,22 @@ async function filmPdf(pieces, { rollWidthIn = 22, gapIn = 0.25, mirror = true, 
     // A piece filling its pages from top to bottom: the label goes on the first line of its last page.
     return { y: fits(under) ? under : bottomPage * maxPageIn, page: fits(under) ? pageOf(under) : bottomPage };
   }
+  // c7 (#210): every piece is a transparent PNG, which pdfkit decodes synchronously: the sheet is built on a worker.
+  const job = {
+    prepared: prepared.map(({ pl, piece, png, label }) => ({ pl, piece: { label: piece.label, widthIn: piece.widthIn, heightIn: piece.heightIn }, png, label })),
+    pages, maxPageIn, lengthIn, rollWidthIn, margin, mirror, title, count: layout.placements.length,
+  };
+  return onWorker ? filmDoc(job) : inWorker(__filename, '_filmDoc', [job]);
+}
+
+/** The film sheet's PDF from the prepared pieces (filmPdf's last step). */
+function filmDoc({ prepared, pages, maxPageIn, lengthIn, rollWidthIn, margin, mirror, title, count }) {
+  const pt = 72;
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ autoFirstPage: false, margin: 0, info: { Title: title, Creator: 'ebda3' } });
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
-    doc.on('end', () => resolve({ pdf: Buffer.concat(chunks), lengthIn, pieces: layout.placements.length }));
+    doc.on('end', () => resolve({ pdf: Buffer.concat(chunks), lengthIn, pieces: count }));
     doc.on('error', reject);
     // A piece across two pages is opened once and drawn on both (pdfkit stores a Buffer again on every doc.image()).
     const opened = new Map();
@@ -402,4 +419,4 @@ function imagesPdf(pngs, W, H) {
   });
 }
 
-module.exports = { imagesPdf, bookletPdf, previewPdf, repeatPreview, enhancePhoto, finalizePrintPng, pngInfo, mirroredPng, cmykTiff, cmykProof, printPdf, printPdfMirrored, uvWhite, hardAlpha, dtfFilmPng, dtgUnderbase, filmPdf };
+module.exports = { imagesPdf, bookletPdf, previewPdf, repeatPreview, enhancePhoto, finalizePrintPng, pngInfo, mirroredPng, cmykTiff, cmykProof, printPdf, printPdfMirrored, uvWhite, hardAlpha, dtfFilmPng, dtgUnderbase, filmPdf, _printPdfHere: printPdfHere, _filmDoc: filmDoc };

@@ -26,6 +26,7 @@
  */
 const sharp = require('sharp');
 const PDFDocument = require('pdfkit');
+const { inWorker, pngHasAlpha, onWorker } = require('./pdf-worker');
 const { K100 } = require('./pdf-slug');
 const laser = require('./laser');
 const fanFiles = require('./fan-files');
@@ -933,7 +934,12 @@ function flattenPath(d, stepMm = 0.1) {
  * printfiles.printPdf sets them. `artwork` (the side's print PNG, bleed included) is drawn under the cut line:
  * one print-and-cut file.
  */
-function cutPdf(cut, { title = cut.title || 'Cut lines', artwork = null } = {}) {
+function cutPdf(cut, opts = {}) {
+  // c7 (#210): pdfkit decodes a transparent artwork PNG synchronously; then the file is built on a worker thread.
+  if (!onWorker && pngHasAlpha(opts.artwork)) return inWorker(__filename, '_cutPdfHere', [cut, opts]);
+  return cutPdfHere(cut, opts);
+}
+function cutPdfHere(cut, { title = cut.title || 'Cut lines', artwork = null } = {}) {
   const [vx, vy, vw, vh] = cut.view || [0, 0, cut.widthMm, cut.heightMm];
   const W = vw * PT_PER_MM;
   const H = vh * PT_PER_MM;
@@ -986,4 +992,5 @@ module.exports = {
   cutSvg,
   cutPdf,
   flattenPath,
+  _cutPdfHere: cutPdfHere,
 };
