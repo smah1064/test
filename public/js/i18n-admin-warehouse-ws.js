@@ -7,7 +7,7 @@
  * with “…”, Arabic with «…»; in Arabic a number or a date is never next to «·».
  */
 Object.assign(window.POD_STRINGS, {
-  'wh.lead.ws': ['Our blanks sent to printers & workshops stay ours and are shown at their place until they come back. The hand-over is made from the job’s “send to workshop” panel; the slip is printed or sent on WhatsApp.', 'خاماتنا اللي بتروح للمطابع والورش بتفضل بتاعتنا ومتسجلة عندهم لحد ما ترجع. التسليم من لوحة «ابعت للورشة» في الإنتاج، والإيصال بيتطبع أو يتبعت واتساب.'],
+  'wh.lead.ws': ['Our blanks sent to printers & workshops stay ours and are shown at their place until they come back. What is spoiled or lost with them is charged to them, unless Management decides otherwise. The hand-over is made from the job’s “send to workshop” panel; the slip is printed or sent on WhatsApp.', 'خاماتنا اللي بتروح للمطابع والورش بتفضل بتاعتنا ومتسجلة عندهم لحد ما ترجع. اللي بيبوظ أو ينقص عندهم بيتحسب عليهم، إلا لو الإدارة قررت غير كده. التسليم من لوحة «ابعت للورشة» في الإنتاج، والإيصال بيتطبع أو يتبعت واتساب.'],
   // ---------- What of ours is at each printer & workshop ----------
   'wh.ws.howTo': ['A hand-over is made from the job’s “send to workshop” panel in Production: its slip then shows here.', 'التسليم بيتعمل من لوحة «ابعت للورشة» في الإنتاج، وإيصاله بيظهر هنا.'],
   'wh.ws.handedOn': ['handed over {day}', 'اتسلموا يوم {day}'],
@@ -84,8 +84,10 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.photoDrop': ['Remove this photo', 'شيل الصورة دي'],
   'wh.ws.photoMax': ['Six photos at most.', 'ست صور بالكتير.'],
   'wh.ws.photoFail': ['The return is saved, but a photo didn’t upload: {msg}', 'الاستلام اتسجّل، بس صورة ما اترفعتش: {msg}'],
-  'wh.ws.gapWarn': ['A gap of {pieces} ({spoiled} spoiled, {missing} missing) goes to Management to decide.', 'فيه فرق {pieces} ({spoiled} بايظ و{missing} ناقص): بيروح للإدارة تقرر.'],
-  'wh.ws.gapMoney': ['Worth about {money}.', 'قيمته حوالي {money}.'],
+  // No printing in house (picture ni-w4a, W-93): the gap is charged to the printer or workshop as the return is saved;
+  // Management alone can make it ours. ({money}: «، حوالي ٢٨٥ ج.م.» for whoever sees prices, else nothing.)
+  'wh.ws.gapWarn': ['A gap of {pieces} ({spoiled} spoiled, {missing} missing): charged to {house}{money}, off what we owe it as soon as you save. Management can make it ours in “Approvals”.', 'فرق {pieces} ({spoiled} بايظ و{missing} ناقص): على {house}{money}، بيتخصم من اللي علينا ليها أول ما تسجّل. الإدارة تقدر تخليه علينا من «الموافقات».'],
+  'wh.ws.gapWarnMoney': [', about {money}', '، حوالي {money}'],
   'wh.ws.goodGo': ['The {good} good pieces carry on with the order.', 'الـ {good} السليمين بيكملوا على الطلب.'],
   'wh.ws.unusedGo': ['The {n} unused go back on our shelf.', 'الـ {n} اللي ما اتستخدموش بيرجعوا الرف.'],
   'wh.ws.goodGo1': ['The good piece carries on with the order.', 'القطعة السليمة بتكمل على الطلب.'],
@@ -95,6 +97,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.save': ['Save the return', 'سجّل الاستلام'],
   'wh.ws.saved': ['{no} saved.', 'اتسجّل {no}.'],
   'wh.ws.savedGap': ['{no} saved: the gap waits for Management.', 'اتسجّل {no}: الفرق مستني قرار الإدارة.'],
+  'wh.ws.savedCharged': ['{no} saved: the gap is charged to {house}.', 'اتسجّل {no}: الفرق على {house}.'],
   'wh.ws.tooMany': ['More than is still out for {name}: {left} at most.', 'أكتر من اللي لسه بره من {name}: {left} بالكتير.'],
   'wh.ws.noPerm': ['Handing over and receiving back need the tick “Hand over to and receive back from workshops”.', 'التسليم والاستلام محتاجين علامة «يسلّم للورش ويستلم منها».'],
   'wh.ws.stillThere': ['Still at the workshop', 'لسه عند الورشة'],
@@ -102,6 +105,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.returns': ['What came back against this hand-over', 'اللي رجع على التسليم ده'],
   'wh.ws.st.waiting': ['Waits for Management', 'مستني الإدارة'],
   'wh.ws.st.decided': ['Decided', 'اتقرر'],
+  'wh.ws.st.charged': ['Charged to them', 'عليهم'],
   'wh.ws.st.done': ['Done', 'خلص'],
   'wh.ws.photosN': ['Photos: {n}', 'الصور: {n}'],
   // ---------- The gap: Management's, in «الموافقات» (the card itself is there) ----------
@@ -111,6 +115,12 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.gapSaid': ['Sent {sent}; {good} good back, {spoiled} spoiled, {missing} missing.', 'اتسلم {sent}، رجع {good} سليم، و{spoiled} بايظ، و{missing} ناقص.'],
   'wh.ws.gapCost': ['The gap: {pieces}, {money}.', 'الفرق: {pieces} بـ{money}.'],
   'wh.ws.waitsMgmt': ['Until Management decides, these pieces are counted at the workshop.', 'لحد ما الإدارة تقرر، القطع دي محسوبة عند الورشة.'],
+  // A gap charged by default (picture ni-w4a): said on the hand-over, with the way to «الموافقات» for Management.
+  'wh.ws.chTitle': ['In “Approvals”: a gap at a printer or workshop', 'في «الموافقات»: فرق عند المطبعة/الورشة'],
+  'wh.ws.chSub': ['Not waiting for a decision: charged to the printer or workshop, and Management can change it', 'مش مستني قرار: اتسجل على المطبعة/الورشة، والإدارة تقدر تغيّره'],
+  'wh.ws.chTag': ['Booked: the printer or workshop pays', 'اتسجل: المطبعة/الورشة تدفع'],
+  'wh.ws.chRule': ['Charged to {house}{money}, off what we owe it. Management can make it ours in “Approvals”.', 'على {house}{money}، اتخصم من اللي علينا ليها. الإدارة تقدر تخليه علينا من «الموافقات».'],
+  'wh.ws.chMoney': [': {money}', ': {money}'],
   'wh.ws.decidedSaid': ['Decided: the workshop pays {pays}, our waste {waste}.', 'اتقرر: الورشة تتحمّل {pays}، وهالك علينا {waste}.'],
   'wh.ws.goneHo': ['That hand-over isn’t on the list any more.', 'إيصال التسليم ده مش في القايمة دلوقتي.'],
 });

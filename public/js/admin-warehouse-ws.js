@@ -224,8 +224,11 @@ window.AdminWarehouseWs = (() => {
     if (ho.status === 'back') return kit.tag(kit.t('wh.ws.st.back'), 'green');
     return dueTag(kit, ho);
   }
+  /** A gap the printer or workshop pays by default (picture ni-w4a) that Management hasn't changed. */
+  const chargedByDefault = (n) => Boolean(n && n.decision && n.decision.byDefault && !(n.decision.changes || []).length);
   function backTag(kit, n) {
     if (n.status === 'waiting') return kit.tag(kit.t('wh.ws.st.waiting'), 'amber');
+    if (chargedByDefault(n)) return kit.tag(kit.t('wh.ws.st.charged'), 'green');
     if (n.decision) return kit.tag(kit.t('wh.ws.st.decided'), 'green');
     return kit.tag(kit.t('wh.ws.st.done'), 'green');
   }
@@ -453,10 +456,10 @@ window.AdminWarehouseWs = (() => {
     const { esc, t } = kit;
     const parts = [];
     if (tot.gap > 1e-9) {
-      parts.push(t('wh.ws.gapWarn', { pieces: pieces(kit, tot.gap), spoiled: kit.num(tot.spoiled), missing: kit.num(tot.missing) }));
+      // (No printing in house, picture ni-w4a: charged to the printer or workshop as it is saved.)
       const place = placeOf(d, ho.partyId);
       const v = kit.seesPrices() ? gapValue(typedLines, place && place.lines) : null;
-      if (v != null) parts.push(t('wh.ws.gapMoney', { money: kit.money(v) }));
+      parts.push(t('wh.ws.gapWarn', { pieces: pieces(kit, tot.gap), spoiled: kit.num(tot.spoiled), missing: kit.num(tot.missing), house: iso(houseName(kit, ho)), money: v != null ? t('wh.ws.gapWarnMoney', { money: kit.money(v) }) : '' }));
     }
     if (tot.good > 1e-9) parts.push(tot.good === 1 ? t('wh.ws.goodGo1') : t('wh.ws.goodGo', { good: kit.num(tot.good) }));
     if (tot.unused > 1e-9) parts.push(tot.unused === 1 ? t('wh.ws.unusedGo1') : t('wh.ws.unusedGo', { n: kit.num(tot.unused) }));
@@ -576,10 +579,26 @@ window.AdminWarehouseWs = (() => {
     }));
     return `<div class="wcard ws-returns"><h2>${esc(t('wh.ws.returns'))}</h2>${kit.table([[t('wh.col.note')], [t('wh.col.when')], [t('wh.col.by')], ...KINDS.map((k) => [t(`wh.ws.k.${k}`), 'n']), ['']], rows)}</div>`;
   }
-  /** A gap waiting: Management decides it in «الموافقات» (the card there); said here, with the way there. */
+  /**
+   * A gap waiting (saved before no printing in house): Management decides it in «الموافقات» (the card there); said
+   * here, with the way there. A gap charged to the printer or workshop by default (picture ni-w4a): said so, and that
+   * Management can make it ours there.
+   */
   function gapCards(kit, ho, backs) {
     const { esc, t } = kit;
-    return backs.filter((n) => n.status === 'waiting').map((n) => {
+    const charged = backs.filter(chargedByDefault).map((n) => {
+      const q = kit.seesQty();
+      const said = q ? t('wh.ws.gapSaid', { sent: kit.num(sum(ho.lines, 'qty')), good: kit.num(sum(n.lines, 'good')), spoiled: kit.num(sum(n.lines, 'spoiled')), missing: kit.num(sum(n.lines, 'missing')) }) : '';
+      const money = kit.seesPrices() && n.decision.chargedCost != null ? t('wh.ws.chMoney', { money: kit.money(n.decision.chargedCost) }) : '';
+      return `<div class="wcard ws-gapcard" data-ws-gap="${esc(n.no)}" data-ws-charged>
+          <div class="whead"><h2>${esc(t('wh.ws.chTitle'))} <span class="mg">${esc(t('wh.ws.mgmtOnly'))}</span><small>${esc(t('wh.ws.chSub'))}</small></h2>${kit.tag(t('wh.ws.chTag'), 'green')}</div>
+          <p class="ws-gp"><b><bdi>${esc(houseName(kit, n))}</bdi>${esc(sepOf(kit))}${kit.noteNo(n.no)}${n.orderNo ? `${esc(sepOf(kit))}${kit.code(n.orderNo)}` : ''}</b></p>
+          ${said ? `<p class="muted small ws-gsaid">${esc(said)}</p>` : ''}
+          ${kit.rule('🏭', esc(t('wh.ws.chRule', { house: iso(houseName(kit, n)), money })), 'ok')}
+          ${kit.owner() ? `<div class="wacts ws-gapgo"><button type="button" class="btn" data-wh-approvals>${esc(t('wh.todo.approvalsGo'))}</button></div>` : ''}
+        </div>`;
+    });
+    return charged.join('') + backs.filter((n) => n.status === 'waiting').map((n) => {
       const q = kit.seesQty();
       const said = q ? t('wh.ws.gapSaid', { sent: kit.num(sum(ho.lines, 'qty')), good: kit.num(sum(n.lines, 'good')), spoiled: kit.num(sum(n.lines, 'spoiled')), missing: kit.num(sum(n.lines, 'missing')) }) : '';
       const cost = kit.seesPrices() && n.gap && n.gap.cost != null ? t('wh.ws.gapCost', { pieces: q && n.gap.pieces != null ? pieces(kit, n.gap.pieces) : '', money: kit.money(n.gap.cost) }) : '';
@@ -688,7 +707,7 @@ window.AdminWarehouseWs = (() => {
     delete st.back[ho.id];
     Object.assign(st, { err: '', errAt: '' });
     if (failed) kit.toast(t('wh.ws.photoFail', { msg: failed }), 'error');
-    else kit.toast(t(wr.status === 'waiting' ? 'wh.ws.savedGap' : 'wh.ws.saved', { no: wr.no }));
+    else kit.toast(t(wr.status === 'waiting' ? 'wh.ws.savedGap' : chargedByDefault(wr) ? 'wh.ws.savedCharged' : 'wh.ws.saved', { no: wr.no, house: iso(houseName(kit, ho)) }));
     try { await kit.reloadHome(); } catch (e) { /* the refresh says it */ }
     await kit.refresh();
   }

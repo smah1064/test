@@ -201,6 +201,17 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.gap.doneHouse': ['{no}: {party} pays {money}.', '{no}: {party} تتحمّل {money}'],
   'wh.dec.gap.doneWaste': ['{no}: {money} is our waste.', '{no}: {money} هالك علينا.'],
   'wh.dec.gap.doneSplit': ['{no}: {party} pays {house}, and {waste} is our waste.', '{no}: {party} تتحمّل {house}، و{waste} هالك علينا.'],
+  // A gap booked to its printer or workshop by default (no printing in house, picture ni-w4a, W-93): not waiting.
+  'wh.dec.ch.title': ['A gap at a printer or workshop', 'فرق عند المطبعة/الورشة'],
+  'wh.dec.ch.inAp': ['In “Approvals”: a gap at a printer or workshop', 'في «الموافقات»: فرق عند المطبعة/الورشة'],
+  'wh.dec.ch.sub': ['Not waiting for a decision: charged to the printer or workshop, and Management can change it', 'مش مستني قرار: اتسجل على المطبعة/الورشة، والإدارة تقدر تغيّره'],
+  'wh.dec.ch.tag': ['Booked: the printer or workshop pays', 'اتسجل: المطبعة/الورشة تدفع'],
+  'wh.dec.ch.house': ['The printer or workshop pays', 'المطبعة/الورشة تدفع'],
+  'wh.dec.ch.byDefault': ['By default', 'من الأول'],
+  'wh.dec.ch.houseSub': ['{money} came off what we owe {party}, on its statement in “{screen}”.', '{money} اتخصمت من اللي علينا لـ {party}، في كشف حسابها في «{screen}».'],
+  'wh.dec.ch.ours': ['Ours', 'علينا'],
+  'wh.dec.ch.oursSub': ['When it was not their mistake (e.g. the file we sent was wrong): {money} goes to waste (5400) and back to its account.', 'لو الغلط مش منهم (مثلًا الملف اللي بعتناه كان غلط): {money} بتتسجل هالك (٥٤٠٠)، وبترجع لحسابها.'],
+  'wh.dec.ch.makeOurs': ['Make it ours', 'خليها علينا'],
   // Waste waiting.
   'wh.dec.w.title': ['Waste', 'هالك'],
   'wh.dec.w.inAp': ['In “Approvals”: waste', 'في «الموافقات»: هالك'],
