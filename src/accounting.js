@@ -324,10 +324,17 @@ function cashPaid(o) {
 
 /** Expense types already in each order's costs (Prices & costs: the blank and printing; the order's shipping cost). */
 const IN_ORDERS = new Set(['materials', 'printing', 'shipping']);
-function report({ orders, costs, expenses, settings, from, to, jobCharges, stockMoves, stockLots, cashMoves }) {
+function report({ orders, costs, expenses, settings, from, to, jobCharges, stockMoves, stockLots, cashMoves, stockNotes }) {
   // What each item's materials cost when it was done (taken from stock, first in first out).
   const matCost = new Map();
-  for (const m of stockMoves || []) if (m.kind === 'use' && m.itemId && !m.undone) matCost.set(m.itemId, round2((matCost.get(m.itemId) || 0) + (Number(m.cost) || 0)));
+  // (ni: the items given a ready-made piece from our shelf (W-52): made by no printer or workshop now. Its moves are
+  // marked `ready`; the warehouse's notes say so too, when given.)
+  const readyItems = new Set();
+  for (const m of stockMoves || []) {
+    if (m.kind === 'use' && m.itemId && !m.undone) matCost.set(m.itemId, round2((matCost.get(m.itemId) || 0) + (Number(m.cost) || 0)));
+    if (m.kind === 'use' && m.itemId && !m.undone && m.ready) readyItems.add(m.itemId);
+  }
+  for (const n of stockNotes || []) if (n && n.ready && n.itemId && n.status !== 'cancelled') readyItems.add(n.itemId);
   // What the printing houses charged for each item (priced jobs only; a job without a price yet keeps the typed cost).
   // (Kept by part: a charge for the whole item, a plan's embroidery steps, its other steps: see itemCost.)
   const houseCost = new Map();
@@ -340,6 +347,12 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
     houseCost.set(c.itemId, h);
   }
   const houseTotal = (id) => { const h = houseCost.get(id); return h ? round2(h.whole + h.print + h.emb) : 0; };
+  /**
+   * ni: «اتعمل ومفيش حساب للمطبعة/الورشة» (Management, 3 Dec 2026, #240; docs/no-inhouse/plan.md §3.3 point 3): an item
+   * done or shipped with no priced job at a printer or workshop. Every made piece is made there now, so its cost is
+   * missing from their account. A plain item (kind 'blank') and a ready-made piece from our shelf are exempt.
+   */
+  const noHouseCharge = (it) => ['printed', 'shipped'].includes(it.status) && it.kind !== 'blank' && !readyItems.has(it.id) && !houseCost.has(it.id);
   // Days are Cairo days (an order at 01:30 on the 1st belongs to the 1st, not the day before in UTC).
   const inRange = (iso) => { const day = localDay(iso); return (!from || day >= from) && (!to || day <= to); };
   const inDays = (day) => (!from || day >= from) && (!to || day <= to);
@@ -347,7 +360,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
   const rows = [];
   const cancelledRows = []; // (listed apart in the file: QA #52)
   const byProduct = new Map();
-  const t = { orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, creditUsed: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0, cancelledCosts: 0, gifts: 0, giftCount: 0 };
+  const t = { noHouseCharge: 0, orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, creditUsed: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0, cancelledCosts: 0, gifts: 0, giftCount: 0 };
   // Gifts from Management (owner's plan, 29 Nov): what each cost, counted once in its order's cost, listed apart.
   const giftList = [];
   for (const o of orders) {
@@ -382,7 +395,9 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
         const qty = Number(it.copies) > 0 ? Number(it.copies) : (Array.isArray(it.quantities) ? it.quantities.reduce((n, l) => n + (Number(l && l.qty) || 0), 0) : 0) || 1;
         const noCost = c.source !== 'actual' && c.source !== 'stock' && c.source !== 'house' && c.source !== 'real' && !c.set;
         giftList.push({ number: o.number, createdAt: o.createdAt, customer: (o.customer && o.customer.name) || '', what: it.productName, qty, cost: round2(c.total), ...(noCost ? { noCost: true } : {}) });
-        return { id: it.id, productId: it.productId, productName: it.productName, size: it.size, sides: (it.sides || []).length, price: 0, status: it.status, cost: c.total, costSource: c.source, gift: true, costParts: c.source === 'actual' ? null : { blank: c.blank, print: c.print, embroidery: c.embroidery || 0, other: c.other } };
+        const flag = noHouseCharge(it);
+        if (flag) t.noHouseCharge += 1;
+        return { id: it.id, productId: it.productId, productName: it.productName, size: it.size, sides: (it.sides || []).length, price: 0, status: it.status, cost: c.total, costSource: c.source, gift: true, costParts: c.source === 'actual' ? null : { blank: c.blank, print: c.print, embroidery: c.embroidery || 0, other: c.other }, ...(flag ? { noHouseCharge: true } : {}) };
       }
       // (Costed fully from stock and a printing house's charge: nothing typed is needed. Review, 29 Nov.)
       if (c.source !== 'actual' && c.source !== 'real' && !c.set) t.missingCosts++;
@@ -394,7 +409,9 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
       p.sales = round2(p.sales + it.price - share[idx]);
       p.cost = round2(p.cost + c.total);
       byProduct.set(pk, p);
-      return { id: it.id, productId: it.productId, productName: it.productName, size: it.size, sides: (it.sides || []).length, price: it.price, status: it.status, cost: c.total, costSource: c.source, costParts: c.source === 'actual' ? null : { blank: c.blank, print: c.print, embroidery: c.embroidery || 0, other: c.other } };
+      const flag = noHouseCharge(it);
+      if (flag) t.noHouseCharge += 1;
+      return { id: it.id, productId: it.productId, productName: it.productName, size: it.size, sides: (it.sides || []).length, price: it.price, status: it.status, cost: c.total, costSource: c.source, costParts: c.source === 'actual' ? null : { blank: c.blank, print: c.print, embroidery: c.embroidery || 0, other: c.other }, ...(flag ? { noHouseCharge: true } : {}) };
     });
     // Plain extras given with it: what their stock cost.
     for (const ex of o.extras || []) {
@@ -410,6 +427,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
     rows.push({
       id: o.id, number: o.number, createdAt: o.createdAt, customer: o.customer.name, status: shipped ? 'shipped' : 'open',
       subtotal: o.subtotal, discount: o.discount || 0, coupon: o.coupon ? o.coupon.code : null, shipping: o.shipping, total: o.total, refunded, itemCost: round2(cost), shippingCost: shipCost, shippingCostSet: o.actualShipping != null, profit, items,
+      ...(items.some((i) => i.noHouseCharge) ? { noHouseCharge: items.filter((i) => i.noHouseCharge).length } : {}),
     });
     t.orders++;
     t.items += o.items.filter((i) => !i.gift).length; // (gifts aren't items sold)
@@ -558,6 +576,8 @@ function reportCsv(r, nameOf, { lang = 'en', skuOf = null } = {}) {
 }
 
 const EXPENSE_CATEGORIES = ['materials', 'printing', 'shipping', 'marketing', 'rent', 'salaries', 'equipment', 'other'];
+/** ni: expense types closed for new expenses; what was recorded under them keeps them (D-72). */
+const CLOSED_CATEGORIES = ['printing'];
 /**
  * An expense as sent. `categories` (acct: the categories are data now, db.expenseCategories via src/ledger.js; today's
  * ids kept): the ids allowed; an unknown one is 'other', as before.
@@ -568,6 +588,9 @@ function cleanExpense(body, { categories = EXPENSE_CATEGORIES } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) return { error: 'badDate' };
   const amount = money(body.amount, { min: 0.01 });
   if (amount === null || amount === undefined) return { error: 'badAmount' };
+  // (ni: «طباعة» is closed for new expenses (Management, 3 Dec 2026, #240; D-72): a printer or workshop is paid from its
+  // own account. Old expenses keep it.)
+  if (CLOSED_CATEGORIES.includes(body.category)) return { error: 'expensePrintingClosed' };
   const category = categories.includes(body.category) ? body.category : 'other';
   const description = String(body.description || '').trim().slice(0, 200);
   return { expense: { date, amount, category, description } };
@@ -576,6 +599,6 @@ function cleanExpense(body, { categories = EXPENSE_CATEGORIES } = {}) {
 module.exports = {
   catalogChanged,
   defaultsFor: (id) => (defaults && defaults[id]) || null,
-  round2, money, localDay, cashPaid, initPricing, applyPricing, cleanPricing, cheaperBiggerPacks, cleanCosts, itemCostFrom, itemCost, report, reportCsv, cleanExpense, EXPENSE_CATEGORIES,
+  round2, money, localDay, cashPaid, initPricing, applyPricing, cleanPricing, cheaperBiggerPacks, cleanCosts, itemCostFrom, itemCost, report, reportCsv, cleanExpense, EXPENSE_CATEGORIES, CLOSED_CATEGORIES,
   defaultsFor: (id) => defaults && defaults[id],
 };

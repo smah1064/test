@@ -50,6 +50,7 @@ const printers = require('./printers');
 const marketingRoutes = require('./marketing-routes');
 const acctRoutes = require('./acct-routes'); // acct: «الدفاتر» (#142)
 const warehouseRoutes = require('./warehouse-routes'); // wh: «المخزن» (#202)
+const houseInvoiceRoutes = require('./house-invoice-routes'); // ni: «سجّل فاتورتهم» (#240)
 const warehouse = require('./warehouse'); // wh:
 const whIn = require('./wh-receive'); // wh: stage 2, receiving
 const whHouse = require('./wh-house'); // wh: stage 3, our blanks at printers & workshops
@@ -8077,7 +8078,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     maxDiscount: enAr('maximum discount', 'أقصى خصم'), maxUses: enAr('uses in all', 'عدد مرات الاستخدام'), perCustomer: enAr('uses per customer', 'مرات لكل عميل'),
     startsOn: enAr('starts on', 'يبدأ يوم'), endsOn: enAr('ends on', 'ينتهي يوم'), active: enAr('on', 'شغال'), auto: enAr('applies automatically', 'بيتطبق لوحده'), products: enAr('products', 'المنتجات'), categories: enAr('categories', 'الأقسام'),
     note: enAr('note', 'ملاحظة'), amount: enAr('amount', 'المبلغ'), date: enAr('date', 'التاريخ'),
-    costs: enAr('costs', 'التكاليف'), blank: enAr('blank item', 'القطعة السادة'), printFirst: enAr('printing (first side)', 'الطباعة (أول وش)'), printExtra: enAr('printing (each extra side)', 'الطباعة (كل وش زيادة)'), other: enAr('other', 'أخرى'),
+    costs: enAr('costs', 'التكاليف'), blank: enAr('blank item', 'القطعة السادة'), printFirst: enAr('printer or workshop price (first side)', 'سعر المطبعة/الورشة (أول وش)'), printExtra: enAr('printer or workshop price (each extra side)', 'سعر المطبعة/الورشة (كل وش زيادة)'), other: enAr('other', 'أخرى'),
     actualCost: enAr('actual cost', 'التكلفة الفعلية'), actualShipping: enAr('actual shipping cost', 'تكلفة الشحن الفعلية'), shippingCost: enAr('shipping cost', 'تكلفة الشحن'),
     basePrice: enAr('base price', 'السعر الأساسي'), extraSidePrice: enAr('extra side', 'الوش الزيادة'),
     ids: enAr('designs', 'التصميمات'), hidden: enAr('paused', 'متوقف'), deleted: enAr('deleted', 'ممسوح'), share: enAr('share link', 'لينك المشاركة'),
@@ -10907,6 +10908,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     jobArgsOf: whJobArgs, dataDir, sharp, // wh: (stage 3: a work plan's job; the notes' photos)
     readyOf: whReadyOf }); // wh: (stage 4: an item's ready design, for a ready-made piece)
   Object.assign(APPROVAL_CHECKS, whRoutes.approvalChecks); // wh:
+  // ni: «سجّل فاتورتهم», a printer's or workshop's invoice matched to its open jobs (#240 additions 4 to 6; D-72).
+  const hinvDeps = { store, guard: requireAdmin, HttpError, express, lockCheck: acct.lockCheck, whoName, finSettings, finToday, dateOkFor, enAr, moneyIn, dataDir, sharp, products: () => PRODUCTS.filter((p) => p.status !== 'removed') }; // ni:
+  houseInvoiceRoutes.mount(app, hinvDeps); // ni:
+  Object.assign(APPROVAL_CHECKS, houseInvoiceRoutes.approvalChecks(hinvDeps)); // ni:
 
   app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
   app.put('/api/admin/finance/settings', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {

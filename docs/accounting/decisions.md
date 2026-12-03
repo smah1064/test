@@ -634,3 +634,43 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Choice:** Arabic digits with a plain point and comma, «١,٠٢٧.٥٠ ج.م.», as the thousands already were. The other
   PDFs drawn with Cairo (the calendars) print whole numbers only; none writes «٫» or «٬».
 - **Test:** `test/acct-qa-2dec.test.js` (every character of an amount is in the font it is drawn with).
+
+### D-72. A printer's or workshop's invoice is matched to its jobs; «طباعة» closed as an expense type (#240)
+- **Date / who:** 3 Dec 2026, Management's approval of the N-7 pictures on #240, his words **"yes for all"**, with
+  additions 4 to 6 (`docs/no-inhouse/plan.md` §2 "The printer's or workshop's invoice", §3.3 points 2 to 5; pictures
+  `docs/no-inhouse/pictures/ni-7a-*`, `ni-7b-*`). Management's earlier decision the same day: **"There is no print in
+  house. All products are done either at printhouse(s) or workshop(s)."** Built by a helper of the main chat.
+- **Question:** a job sent to a printer or workshop is on its account from the day it is sent (D-57: Dr 1320 / Cr
+  2150). Their monthly invoice typed with «فاتورة جديدة» counted the same work a second time, with no warning. And an
+  expense typed under «طباعة» paid for printing that is now always a printer's or workshop's job.
+- **Choice:**
+  - **«سجّل فاتورتهم»** replaces «فاتورة جديدة» on a printer's or workshop's account (addition 4); a purchase bill for
+    an `h-…` account is refused (`billHouse`), suppliers keep «فاتورة جديدة». Their invoice (number, date, period,
+    total, optional photo) is **matched** to their open job charges (`db.jobCharges` not yet `matched`), ticked by the
+    period. Each ticked charge is marked `matched: { invoiceId, no }` («اتطابقت مع فاتورة رقم …») and leaves the open
+    list. The invoice (`db.houseInvoices`) makes **no entry** of its own: no double count.
+  - A difference is one of three: **«صلّح سعر شغلانة»** (the job's amount set, as `PATCH /api/admin/job-charges/:id`
+    does, optionally the house's price list too; the difference must then be zero); **«مصاريف زيادة على الفاتورة»**
+    (Dr 5200 / Cr 2150 the party on the invoice's day, named: `hinv-<id>`, on their statement as `kind: 'extra'`);
+    **«مش موافقين على الفرق»** (addition 5: only our jobs are matched; the difference is kept on the invoice,
+    `disputed`, shown on their account until their corrected invoice closes it, `corrected`; no entry).
+  - **The limit (addition 6):** what the invoice adds to their account (a price raised, an extra charge; with what their
+    invoices added the same day) over Management's limit (5,000) waits for Management, exactly as a payment does
+    (`POST /api/admin/house-invoices` is `approve: true`; its check saves at once under the limit). While it waits its
+    jobs can't go in another invoice (`hinvJobWaiting`).
+  - **Month lock (D-56):** an extra charge on its own day, a fix on the job's day. Matching alone changes no books.
+  - **«طباعة»** (`printing`, 5200) is closed for new expenses (`expensePrintingClosed`; always archived and `closed` in
+    `ledger.categoriesOf`, whatever «إعداد الدفاتر» saved). What was recorded under it keeps it and is tagged «نوع
+    مقفول». The expense form says why, with «افتح المطابع والورش». «خامات» stays for small buys.
+  - **§3.3 point 2:** a recipe's old per-printed-side lines are never used (no film or ink of ours).
+  - **§3.3 point 3:** «الأرباح والطلبات» flags an item done or shipped with no priced job charge «اتعمل ومفيش حساب
+    للمطبعة/الورشة» (`noHouseCharge`); a plain item (`kind: 'blank'`) and a ready-made piece from our shelf (its moves
+    marked `ready`) are exempt.
+  - **§3.3 point 5, words:** 1500 «الأجهزة والمعدات» (kept for equipment we may own later, N-8); 6500 «أجهزة ومكتب»;
+    1300 «المخزون (القطع السادة والخامات)» and 5100 «القطع السادة والخامات المستخدمة»; the price screen's «سعر
+    المطبعة/الورشة (أول وش)»; «الطلب بيتعمل عادي».
+- **Reason:** the work is counted once, the day it is sent (N-7); the invoice only confirms it. A difference is never
+  silent: it is a price put right, a named extra charge, or a difference kept open on their account.
+- **Code:** `src/house-invoice.js` (the rules), `src/house-invoice-routes.js` (the routes, mounted by `src/app.js`, the
+  `// ni:` lines), `src/ledger.js`, `src/finance.js`, `public/js/admin-finance.js` («سجّل فاتورتهم»).
+- **Test:** `test/house-invoice.test.js`, `test/e2e/house-invoice.e2e.js`.

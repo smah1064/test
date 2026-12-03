@@ -187,7 +187,7 @@ function sourceKind(db, s) {
   switch (s.type) {
     case 'order': case 'payment': case 'refund': return { kind: s.type, label: s.no || '', go: { tab: 'orders', q: s.no || '' } };
     case 'wallet': return { kind: 'wallet', label: s.orderNo || '', go: s.orderNo ? { tab: 'orders', q: s.orderNo } : { tab: 'customers' } };
-    case 'bill': case 'supPayment': case 'supReturn': case 'jobCharge': return { kind: s.type, label: s.no || s.orderNo || '', go: { tab: 'parties', id: s.partyId } };
+    case 'bill': case 'supPayment': case 'supReturn': case 'jobCharge': case 'houseInvoice': return { kind: s.type, label: s.no || s.orderNo || '', go: { tab: 'parties', id: s.partyId } };
     case 'stockMove': case 'stockLot': return { kind: s.type, label: s.orderNo || '', go: { tab: 'materials', id: s.materialId } };
     case 'stockNote': return { kind: 'stockNote', label: s.no || '', go: { tab: 'materials', id: s.materialId } }; // wh: a warehouse note (IN-…: goods received before their bill)
     case 'cashMove': return { kind: 'cashMove', label: '', go: { tab: 'cash' } };
