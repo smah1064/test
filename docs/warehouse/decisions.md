@@ -709,3 +709,17 @@ refinements and the rules the plan left to the build, each with its reason. None
   (`q1-w73` in the chat: the match today, «مستني منك» today and drawn with the line).
 - **Meanwhile:** (1).
 
+
+### W-78. The warehouse's first count shows as this month's profit
+- **Date / who:** raised 3 Dec 2026 by the Warehouse chat while drawing the picture of #205; asked Management in the
+  «Warehouse» chat with a picture (`q3-first`: the real income statement and the options) the same day.
+- **What happens:** when the books started before the warehouse's first count (as they will when «المخزن» goes live
+  after the hand-over), what was in the shop before the books (packaging, blanks… never in the books' stock) is a
+  count surplus at the first count: Dr 1300 / Cr 5400 «هالك وفروق جرد» on the count's day (`src/ledger.js` §4 count
+  surplus). The stock's value is right, but that month's income statement shows it as profit, split between the
+  partners (a shortage at the first count shows as a loss the same way).
+- **Options:** (1) as now; (2, recommended) the first count's differences only go to 3300 «أرباح محتجزة» (what was
+  there before the books), later counts stay on 5400; (3) the first count dated on the books' start date, so it is in
+  the opening balances (the opening already entered stops balancing and must be entered again; not possible once a
+  month is locked).
+- **Meanwhile:** (1), nothing changed.
