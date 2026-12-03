@@ -108,7 +108,7 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 ### W-18. QR labels, scanned with a phone
 - **Date / who:** 2 Dec 2026, Management (#202, answer 18).
 - **Test:** stage 5: `test/wh-reports.test.js` «QR labels…», `test/wh-reports-routes.test.js` (how: W-54, W-55); the
-  label sheet and the camera with the screens.
+  label sheet and the camera with the screens. The camera on every phone, iPhones too: W-80.
 
 ### W-19. Finance's «الخامات والمخزون» moves into «المخزن»
 - **Date / who:** 2 Dec 2026, Management (#202, answer 19).
@@ -451,7 +451,8 @@ refinements and the rules the plan left to the build, each with its reason. None
   a line). A «الورشة بتوفّره» line holding nothing gets none.
 - **Why:** short, so it reads from a small sticker; read only by the warehouse's own screens, which open the camera
   (plan §3.7), so it needs no web address; the version prefix lets a later label change its form and still read the
-  old ones. Drawing the QR and the camera's reader are the screens' (after Management's reply on the pictures).
+  old ones. Drawing the QR and the camera's reader are the screens' (after Management's reply on the pictures; the
+  reader: W-80).
 - **Test:** `test/wh-reports.test.js` «QR labels…»; `test/wh-reports-routes.test.js`.
 
 ### W-55. A scan, a code or a name: one lookup
@@ -698,6 +699,33 @@ refinements and the rules the plan left to the build, each with its reason. None
   «تغليف» 6910), then found at the first count, is on both: a hand entry moves it (Dr 3300 / Cr 6910). From the first
   count on, stock items are bought with a supplier's bill.
 - **Test:** `test/wh-stock.test.js` «the first count (W-17)…» and «the first count finds more…».
+
+### W-80. The camera reads a label's QR on every phone (iPhones too)
+- **Date / who:** 3 Dec 2026. The main chat, reviewing the hand-over (#209), found on #202 that the camera button
+  showed only where the browser has its own QR reader (`BarcodeDetector`: Chrome on Android), so not on iPhones, and
+  asked for a small free reader kept in the site's own files, the browser's own reader still first. Management: "Yes"
+  (3 Dec 2026, in the «Warehouse» chat).
+- **Found while building it:** the site sends `Permissions-Policy: camera=()` with every page, the dashboard too
+  (`src/security.js`), so the browser refused the camera on every phone, Android included: «الكاميرا مفتحتش» each
+  time. The scan never worked with a camera; typing the name or the code did. A bug fix that restores what picture
+  wh-9 shows, so no new picture.
+- **Choice:**
+  - The dashboard alone is sent `camera=(self)`: the camera for our own address only, no other site and nothing
+    inside a frame from elsewhere. Every other page and file keeps `camera=()`, and the microphone, location, payment
+    and USB stay off everywhere (`src/security.js` `DASHBOARD_PERMISSIONS`, used by `src/app.js` `sendPage`; wiring).
+  - «📷 افتح الكاميرا» shows wherever the browser can open a camera. Reading: the browser's own reader first where it
+    reads QR codes; else jsQR 1.4.0 (Apache-2.0, `public/vendor/jsQR-1.4.0.js`, unchanged from npm `jsqr@1.4.0`,
+    its licence beside it; not a package to install, nothing from another site). jsQR loads only the first time the
+    camera opens on such a browser (257 KB, kept by the browser after), never with the dashboard. Every 300 ms a frame
+    of at most 800 px a side is read (dark on a white label: no inverted try).
+  - Once a label is read, the camera is turned off and its line picked, as before. A camera refused, or a reader
+    that couldn't load, says «الكاميرا مفتحتش: اكتب الاسم أو الكود.» and the button comes back; typing always works.
+    Closing the sheet turns the camera off.
+- **Test:** `test/wh-scan-camera.test.js` (every label the screens draw, as the sheet's SVG too, read back by jsQR
+  to its exact text, small, grey and noisy; the file pinned; the dashboard's policy and every other page's);
+  `test/e2e/wh-scan-camera.e2e.js` (a real browser without a reader of its own and a stand-in camera showing a
+  printed label: read, picked, the camera off; the browser's own reader first, jsQR never loaded; a camera refused;
+  Arabic at 360 px, English on a computer).
 
 ## Questions asked along the way (each says when it was answered)
 

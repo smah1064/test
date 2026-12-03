@@ -179,16 +179,67 @@ window.AdminWarehouse = (() => {
   const seesQty = () => has('wh.qty');
   const seesPrices = () => has('wh.prices');
 
+  // ---------- Reading a label's QR from the camera ----------
+  // The browser's own reader (BarcodeDetector: Chrome on Android) where it reads QR codes; everywhere else (Safari on
+  // iPhones, computers) jsQR 1.4.0, kept in the site's own files (public/vendor, Apache-2.0) and loaded only the first
+  // time the camera opens there (W-80; main chat's request on #202, Management's OK of 3 Dec 2026).
+  const JSQR = '/vendor/jsQR-1.4.0.js';
+  const VER = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; } })();
+  let jsQrLoading = null;
+  function loadJsQr() {
+    if (typeof window.jsQR === 'function') return Promise.resolve(window.jsQR);
+    if (!jsQrLoading) {
+      jsQrLoading = new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = VER ? `${JSQR}?v=${encodeURIComponent(VER)}` : JSQR;
+        s.onload = () => (typeof window.jsQR === 'function' ? ok(window.jsQR) : no(new Error('jsQR')));
+        s.onerror = () => no(new Error('jsQR'));
+        document.head.appendChild(s);
+      }).catch((e) => { jsQrLoading = null; throw e; });
+    }
+    return jsQrLoading;
+  }
+  /** The longest side of the frame jsQR reads (a label filling a third of it still has 6 px or more a module). */
+  const FRAME_MAX = 800;
+  /** Resolves with read(video) → the QR's text, or '' (none in this frame). */
+  async function qrReader() {
+    if ('BarcodeDetector' in window) {
+      try {
+        const kinds = typeof window.BarcodeDetector.getSupportedFormats === 'function' ? await window.BarcodeDetector.getSupportedFormats() : ['qr_code'];
+        if (kinds.includes('qr_code')) {
+          const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+          return async (video) => { const codes = await det.detect(video); return (codes && codes[0] && codes[0].rawValue) || ''; };
+        }
+      } catch (e) { /* jsQR, below */ }
+    }
+    const jsQR = await loadJsQr();
+    const canvas = document.createElement('canvas');
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    return async (video) => {
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      if (!w || !h) return '';
+      const k = Math.min(1, FRAME_MAX / Math.max(w, h));
+      canvas.width = Math.round(w * k);
+      canvas.height = Math.round(h * k);
+      g.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const img = g.getImageData(0, 0, canvas.width, canvas.height);
+      // (Dark on a white label: no need to try it inverted. Given every time: jsQR keeps the first call's choice.)
+      const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+      return (r && r.data) || '';
+    };
+  }
+
   // ---------- The scan sheet (picture wh-9): the camera, or a name or code typed ----------
   /**
    * Opens the scan sheet; resolves with { materialId, variantId, name, line, code } picked, or null. The camera opens
-   * when the browser can read a QR (BarcodeDetector); else, or always, a name or a code typed finds the line.
+   * wherever the browser has one (its own QR reader, else jsQR: qrReader); a name or a code typed always finds the line.
    */
   function scan({ title = '' } = {}) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = 'wh-scan whm';
-      const cam = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+      const cam = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
       dlg.innerHTML = `<form method="dialog" class="wh-scan-in">
         <div class="whead"><h2>${esc(title || t('wh.scan.title'))}</h2><button type="button" class="btn btn-sm" data-wh-scan-close aria-label="${esc(t('wh.close'))}">✕</button></div>
         ${cam ? `<div class="wh-cam" hidden><video playsinline muted></video><div class="wh-cam-frame" aria-hidden="true"></div></div><button type="button" class="btn btn-block" data-wh-scan-cam>📷 ${esc(t('wh.scan.camera'))}</button>` : ''}
@@ -233,25 +284,36 @@ window.AdminWarehouse = (() => {
         if (e.target.closest('[data-wh-scan-cam]')) {
           const box = dlg.querySelector('.wh-cam');
           const video = box.querySelector('video');
+          const btn = e.target.closest('[data-wh-scan-cam]');
+          if (stream || btn.disabled) return;
+          btn.disabled = true;
+          // (The reader loads while the phone asks for the camera.)
+          const reading = qrReader();
+          reading.catch(() => {});
+          // (Again after a read that picked nothing, or a camera that didn't open.)
+          const again = () => { box.hidden = true; btn.hidden = false; btn.disabled = false; };
           try {
             stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+            if (!dlg.isConnected) return stop();
             video.srcObject = stream;
-            await video.play();
+            // (Shown before it plays: Safari may not play a video it doesn't show.)
             box.hidden = false;
-            e.target.closest('[data-wh-scan-cam]').hidden = true;
-            const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+            btn.hidden = true;
+            await video.play();
+            const read = await reading;
+            if (!stream) return undefined; // (closed meanwhile)
+            msg.textContent = '';
             let busy = false;
             timer = setInterval(async () => {
               if (busy || !stream) return;
               busy = true;
               try {
-                const codes = await det.detect(video);
-                const raw = codes && codes[0] && codes[0].rawValue;
-                if (raw) { stop(); box.hidden = true; q.value = raw; await look(raw); }
+                const raw = await read(video);
+                if (raw && stream) { stop(); again(); q.value = raw; await look(raw); }
               } catch (err) { /* a frame not ready */ }
               busy = false;
             }, 300);
-          } catch (err) { msg.textContent = t('wh.scan.noCamera'); }
+          } catch (err) { stop(); again(); msg.textContent = t('wh.scan.noCamera'); }
         }
       });
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });

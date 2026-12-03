@@ -73,8 +73,10 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `public/css/admin-warehouse*.css` | The styles, every rule under `.whm`, `#wh-root` or `.wh-` (nothing reaches other screens). |
 | `public/js/admin-staff.js` (its `wh:` part) | The storekeeper's ticks, the Operations cover, who holds the role (picture wh-8), under the role cards. |
 | `public/vendor/qrcode-generator-1.4.4.js` | The QR on labels (MIT, Kazuhiko Arase; `qrcode-generator-LICENSE.txt` beside it). |
+| `public/vendor/jsQR-1.4.0.js` | W-80: reads a label's QR from the camera where the browser has no reader of its own (iPhones, computers); npm `jsqr@1.4.0` unchanged (Apache-2.0, `jsQR-LICENSE.txt` beside it); loaded by the scan sheet only when the camera opens there. |
 | `test/wh-ui*.test.js` | The screens' pure helpers and words (every key used has both languages, the same placeholders, the wording rules). |
-| `test/e2e/wh-*.e2e.js` | Each part in a real browser against a real server: home, items, ticks, in, buy, out, card, ws, count, decide, qr, rep. `WH_SHOTS=<dir>` saves their pictures. |
+| `test/wh-scan-camera.test.js` | W-80: every label the screens draw read back by jsQR to its exact text; the file pinned; the dashboard's camera policy and every other page's. |
+| `test/e2e/wh-*.e2e.js` | Each part in a real browser against a real server: home, items, ticks, in, buy, out, card, ws, count, decide, qr, rep, books (W-76), scan-camera (W-80: full Chromium with a stand-in camera showing a label). `WH_SHOTS=<dir>` saves their pictures. |
 
 ### Changed files (with care, each change marked `wh:`)
 | File | What changed |
@@ -378,6 +380,12 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
 |---|---|
 | `approvalCounts(w)` | Management's waiting count adds `whRoutes.waitingDecisions()` (count differences, workshop gaps, waste waiting: W-71), so the badge and «اليوم» show them. |
 
+### `src/security.js`, `src/app.js` (W-80)
+| Where | What |
+|---|---|
+| `src/security.js` `PERMISSIONS`, `DASHBOARD_PERMISSIONS` | The site's `Permissions-Policy` named once (unchanged: `camera=()` and the rest off); the dashboard's copy with `camera=(self)`. |
+| `src/app.js` `sendPage` | The dashboard page (`admin`) is sent `DASHBOARD_PERMISSIONS`, so its scan sheet may open the camera; every other page and file keeps `camera=()`. |
+
 ### `public/admin.html`
 The menu item «المخزن» (`data-tab="warehouse"`, after the printers & workshops), its section `#tab-warehouse` with
 `#wh-root`, and the screens' styles, words and scripts (each line `<!-- wh: -->`; the words before the scripts; the QR
@@ -443,6 +451,10 @@ The role and its card (stage 1); the ticks' section under the role cards (pictur
   (`public/js/admin.js` `goTo` with `tab: 'warehouse'`). The accounting chat's screen; the line is only for `payables`.
 - W-79 changes where the warehouse's first count posts in `src/ledger.js` (3300 instead of 5400, only for lots and
   moves marked `opening`); Finance's older count and every later count are as before.
+- W-80 lets the dashboard alone use the camera (`Permissions-Policy: camera=(self)`, `src/security.js` and
+  `src/app.js` `sendPage`); until then every phone refused it there. Another screen of the dashboard that wants the
+  camera later has it too; the shop's pages keep it off. The scan's browser test runs full Chromium
+  (`channel: 'chromium'`): the headless shell the other tests use has no camera, not even a stand-in.
 - When «المخزن» goes live: Management (or Finance) does the first count (W-17, «جرد» → «أول جرد كامل») before the
   storekeeper starts receiving, and sets the storekeeper's ticks (W-14); until an item's first count, it works as before.
 
@@ -477,7 +489,8 @@ screens: `screens/` (Arabic and English at 1366 px, Arabic at 360 px), saved by 
 - **The kit.** What a part may use of the core: `api`, `send` (a change: the answer, or null after saying why, or
   that it waits for Management), words (`t`), numbers in the person's digits (`num`, `money`, `lines`), days in
   Cairo's time, tags and rows in the pictures' style, `scan()` (the shared sheet: a label's QR with the phone's camera,
-  or a name or code typed), `print()`, `whatsapp()`, the home's data (`items`, `itemOf`, `lineName`, `partyName`),
+  read by the browser's own reader or else jsQR (`qrReader`, W-80), or a name or code typed), `print()`, `whatsapp()`,
+  the home's data (`items`, `itemOf`, `lineName`, `partyName`),
   `open(part, opts)` and `refresh()`.
 - **Who sees what.** The server already takes quantities out without `wh.qty` and money without `wh.prices`; the
   screens hide a button the person may not use (`kit.has('wh.receive')` …). A count is blind on its screen for
