@@ -9806,7 +9806,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       counts.lowBlanks = low.filter((k) => k === 'blank').length;
       counts.lowSupplies = low.filter((k) => k === 'supply').length;
       counts.lowPackaging = low.filter((k) => k === 'packaging').length;
-      counts.lowReady = low.filter((k) => k === 'ready').length;
     }
     // Customers' problem reports (Get help): new ones, all still open (Today's card and the menu's badge: issue #90), and
     // how many of the open ones have waited more than a working day with no reply from us on the report. A working
@@ -10014,8 +10013,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       : enAr(`Drew every page of a book again, order #${order.number}`, `رسم كل صفحات كتاب من جديد، الطلب \u2066#${order.number}\u2069`);
     res.json({ ok: true, redraw: item.redraw });
   });
-  /** Made by nobody (no printing in house, #240): a plain item, or one given a ready-made piece from stock («قطعة جاهزة»). */
-  const madeByNobody = (it) => it.kind === 'blank' || (store.db.stockNotes || []).some((n) => n.type === 'issue' && n.ready && n.itemId === it.id && n.status !== 'undone');
+  /** Made by nobody (no printing in house, #240): a plain item. (Not a ready-made piece from stock any more: the owner
+   * removed them, 3 Dec, #202 W-94.) */
+  const madeByNobody = (it) => it.kind === 'blank';
   /** Sent to a printer or workshop (now, or before it came back): it or a job of its plan has a trip. */
   // (Its trip now, or the one it came back from when «سليمة ✓» is taken back from the toast; not an earlier trip kept for
   // the statistics: one made again («فيه مشكلة: يتعاد», or after delivery) goes back to "not sent yet" and is sent again.)

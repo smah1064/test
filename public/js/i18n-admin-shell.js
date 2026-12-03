@@ -35,7 +35,6 @@ Object.assign(window.POD_STRINGS, {
   'sh.n.lowBlanks': ['Blanks running low', 'خامات سادة قربت تخلص'],
   'sh.n.lowSupplies': ['Production supplies running low', 'مستلزمات إنتاج قربت تخلص'],
   'sh.n.lowPackaging': ['Packaging running low', 'تغليف قرب يخلص'],
-  'sh.n.lowReady': ['Ready-made pieces running low', 'قطع جاهزة قربت تخلص'],
   'sh.n.lowStockHint': ['At or under their warning level (orders go on)', 'وصلت للحد اللي بننبه عنده (الطلبات مكملة عادي)'],
   'sh.g.cashNow': ['Money in the cash box, bank and wallets', 'الفلوس في الخزنة والبنك والمحافظ'],
   // An expense in Accounts: where it was paid from (the cash book's places; optional).

@@ -389,7 +389,7 @@ test('Today: the card\'s line says how many waited more than a working day with 
 });
 
 test('Today: only the cards with something are shown; the quiet ones fold into one line with their names, and come back when they have something', () => {
-  const counts = { review: 2, late: 0, fresh: 4, toMake: 7, ready: 1, approvals: 3, transfers: 0, billsOverdue: 0, jobsUnpriced: 0, lowBlanks: 0, lowSupplies: 0, lowPackaging: 0, lowReady: 0, problemsOpen: 0 };
+  const counts = { review: 2, late: 0, fresh: 4, toMake: 7, ready: 1, approvals: 3, transfers: 0, billsOverdue: 0, jobsUnpriced: 0, lowBlanks: 0, lowSupplies: 0, lowPackaging: 0, problemsOpen: 0 };
   const html = today({ counts }, ['owner']);
   const grid = html.slice(html.indexOf('<div class="na-needs">'), html.indexOf('<button type="button" class="na-allgood"'));
   assert.deepStrictEqual([...grid.matchAll(/data-need="(\w+)"/g)].map((m) => m[1]), ['review', 'fresh', 'toMake', 'ready', 'approvals'], 'the cards with something, in the set\'s order');
@@ -400,9 +400,9 @@ test('Today: only the cards with something are shown; the quiet ones fold into o
   // Under it, folded: the same cards as the zero cards were (not buttons, «مفيش حاجة دلوقتي»).
   const quiet = html.slice(html.indexOf('<div class="na-needs na-quiet" id="na-quiet" data-quiet hidden>'));
   assert.ok(html.includes('<div class="na-needs na-quiet" id="na-quiet" data-quiet hidden>'));
-  assert.deepStrictEqual([...quiet.matchAll(/<div class="na-need zero" data-need="(\w+)"><span class="n" aria-hidden="true">✓<\/span><b>[^<]+<\/b><small>مفيش حاجة دلوقتي<\/small><\/div>/g)].map((m) => m[1]), ['late', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies'], '(packaging and ready-made pieces only while some are low)');
+  assert.deepStrictEqual([...quiet.matchAll(/<div class="na-need zero" data-need="(\w+)"><span class="n" aria-hidden="true">✓<\/span><b>[^<]+<\/b><small>مفيش حاجة دلوقتي<\/small><\/div>/g)].map((m) => m[1]), ['late', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies'], '(packaging only while some is low)');
   // English, Operations.
-  const ops = today({ counts: { toMake: 7, review: 2, late: 1, ready: 1, houseBack: 0, waitingItem: 0, lowBlanks: 0, lowSupplies: 0, lowPackaging: 0, lowReady: 0 } }, ['operations'], undefined, 'en');
+  const ops = today({ counts: { toMake: 7, review: 2, late: 1, ready: 1, houseBack: 0, waitingItem: 0, lowBlanks: 0, lowSupplies: 0, lowPackaging: 0 } }, ['operations'], undefined, 'en');
   assert.match(ops, /<b>All clear right now \(4\)<\/b><small>Back, to check · Orders waiting for an item · Blanks running low · Production supplies running low<\/small>/);
   // A quiet card with something again: back among the others, out of the line.
   const back = today({ counts: { ...counts, transfers: 2 } }, ['owner']);
