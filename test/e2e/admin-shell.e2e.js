@@ -76,7 +76,7 @@ const EXPECT = {
   owner: {
     screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'products', 'library', 'marketing', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'], // wh: «المخزن»; «الخامات والمخزون» inside it (W-19)
     bar: ['today', 'queue', 'review', 'orders'],
-    needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'],
+    needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'], // (houseBack: Management sees «رجعت ومستنية الفحص» too, #240)
     nums: ['last24', 'paid', 'unpaid', 'printing'],
     quick: ['coupons', 'accounts', 'products', 'staff'],
     live: ['review', 'fresh', 'toMake', 'ready', 'approvals'],
