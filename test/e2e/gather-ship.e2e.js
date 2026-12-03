@@ -69,7 +69,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
   const { ctx, page } = await signIn();
   try {
     // Every row: "Order 1001: 0 of 2 finished"; a single item: ships as soon as it is finished.
-    const row = page.locator('#up-next .queue-row', { has: page.locator(`[data-item="${big.items[0].id}"]`) });
+    const row = page.locator('#up-next .queue-row', { has: page.locator(`[data-send-toggle="${big.items[0].id}"]`) });
     await row.waitFor();
     assert.match(await row.textContent(), /Order \d+: 0 of 2 finished/);
     // The kind of job beside its one button (QA #4): no printing in house (#240), so it is «Send to printer or workshop»,
@@ -77,7 +77,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     assert.strictEqual(await row.locator('.pill.proc-tag.proc-print').textContent(), 'Print');
     assert.match(await row.locator(`[data-send-toggle="${big.items[0].id}"]`).textContent(), /Send to printer or workshop/);
     assert.strictEqual(await row.locator('[data-status="printing"], [data-status="printed"]').count(), 0, 'no «Start» / «Done»');
-    assert.match(await page.locator('#up-next .queue-row', { has: page.locator(`[data-item="${one.items[0].id}"]`) }).textContent(), /One item: ships as soon as it is finished/);
+    assert.match(await page.locator('#up-next .queue-row', { has: page.locator(`[data-send-toggle="${one.items[0].id}"]`) }).textContent(), /One item: ships as soon as it is finished/);
     // Sent to a printer: at printers & workshops; back, checked fine: the line names the shelf and how far the order is.
     await sendOut(asOwner, big.items[0].id);
     await page.reload();
@@ -162,7 +162,7 @@ test('a cancelled order on a shelf: "empty Shelf N" until someone says it is emp
   }
 });
 
-test('a "sample first" job: the instruction in plain sight and "Make ONE sample first" on its button (QA #35, choice A)', { timeout: 120000 }, async () => {
+test('a "sample first" job: the instruction in plain sight; sent with «محتاج عينة» ticked (QA #35, choice A; no printing in house, #240: the printer\'s sample)', { timeout: 120000 }, async () => {
   // (A sample is offered on several copies: a run of 60 mugs.)
   const d = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', quantities: [{ color: 'white', size: '11oz', qty: 60 }], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi' }] } } } })).json();
   for (const f of d.files) {
@@ -180,11 +180,16 @@ test('a "sample first" job: the instruction in plain sight and "Make ONE sample 
   if (it.status === 'review') await asOwner(`/api/admin/items/${it.id}/review`, 'POST', { action: 'approve' });
   const { ctx, page } = await signIn('en', { width: 390, height: 844 });
   try {
-    const row = page.locator('#up-next .queue-row', { has: page.locator(`[data-item="${it.id}"]`) });
+    const row = page.locator('#up-next .queue-row', { has: page.locator(`[data-send-toggle="${it.id}"]`) });
     await row.waitFor();
-    assert.match(await row.locator('.job-sample-note').textContent(), /make one piece, check it/);
+    assert.match(await row.locator('.job-sample-note').textContent(), /one sample first/);
     assert.ok(await row.locator('.job-sample-note').isVisible(), 'seen on a phone, no hovering');
-    assert.strictEqual(await row.locator(`[data-item="${it.id}"][data-status="printing"]`).textContent(), 'Make ONE sample first');
+    // Its one button sends it; the printer is asked for a sample first («محتاج عينة», ticked by itself).
+    assert.strictEqual(await row.locator(`[data-status="printing"]`).count(), 0, 'no «Make ONE sample first» of our own');
+    await row.locator(`[data-send-toggle="${it.id}"]`).click();
+    const tick = page.locator('[data-send-sample]').first();
+    await tick.waitFor();
+    assert.strictEqual(await tick.isChecked(), true);
     assert.deepStrictEqual(page.errors, []);
   } finally {
     await ctx.close();

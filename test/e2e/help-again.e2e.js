@@ -85,7 +85,8 @@ test('the customer (Arabic, phone): the new piece is being made: a card near the
 });
 
 test('the team (Arabic, computer): the order panel\'s «القطعة الجديدة»: shipped with courier and tracking, then delivered; «مشاكل العملاء» follows it', { timeout: 150000 }, async () => {
-  for (const st of ['printing', 'printed']) await asOwner(`/api/admin/items/${S.order.items[0].id}`, 'PATCH', { status: st });
+  // (Made again at a printer, back and checked: no printing in house, #240.)
+  await madeOutside(asOwner, S.order.items[0].id);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* ignore */ } });
   const page = await ctx.newPage();
