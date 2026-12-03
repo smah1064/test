@@ -113,7 +113,9 @@ test('Finance sees every place (no «⚙️ الأماكن»); Karim, ticked to 
   ({ ctx, page } = await open({ who: 'karim' }));
   assert.strictEqual(await page.locator('#wh-root .pl-chip').count(), 0);
   assert.match(await page.textContent('#wh-root .pl-one'), /مكانك: مخزن مدينة نصر/);
-  assert.doesNotMatch(await cartonShelf(page), /٣٥/, 'not Main\'s cartons');
+  // (Stage 4, W-86: Main's cartons aren't his, and Nasr City has no minimum of its own: nothing «قرب يخلص» there.)
+  await page.waitForSelector('#wh-root .wnums');
+  assert.strictEqual(await page.locator('#wh-root .wrows [data-wh-item]').count(), 0, 'not Main\'s cartons; no minimum at Nasr City');
   await shot(page, 'pl-keeper-ar-1366');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
