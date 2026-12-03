@@ -343,7 +343,7 @@ const ROUTES = {
   'GET /api/admin/warehouse/places': { perm: 'owner-only' },
   'POST /api/admin/warehouse/places': { perm: 'owner-only', limit: '2kb', label: L('New warehouse place', 'مكان جديد للمخزن') },
   'PUT /api/admin/warehouse/places/:id': { perm: 'owner-only', limit: '2kb', label: L('A warehouse place\'s name and address', 'اسم وعنوان مكان من أماكن المخزن') },
-  'POST /api/admin/warehouse/places/:id/production': { perm: 'owner-only', limit: '1kb', label: L('The production place', 'مكان الإنتاج') },
+  'POST /api/admin/warehouse/places/:id/production': { perm: 'owner-only', limit: '1kb', label: L('The sending place', 'مكان التسليم') }, // wh: was «مكان الإنتاج» (no printing in house, picture 6a)
   'POST /api/admin/warehouse/places/:id/archive': { perm: 'owner-only', limit: '1kb', label: L('A warehouse place archived', 'أرشفة مكان من أماكن المخزن') },
   'PUT /api/admin/warehouse/places-of/:staffId': { perm: 'owner-only', limit: '2kb', label: L('Which places someone works in', 'الأماكن اللي بيشتغل فيها') },
   // (wh: phase 2, stage 2: transfers between our places (W-85, W-90): sent by whoever issues at the sending place,
