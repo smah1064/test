@@ -260,3 +260,57 @@ test('a hand-over made by mistake is cancelled before anything came back: its pi
   whHouse.applyBack(db, ho2, { ...whHouse.cleanBack(db, ho2, { lines: [{ materialId: 'm-tee', variantId: W_M, good: 1 }] }), date: '2026-12-15', at: at('2026-12-15'), newId });
   assert.strictEqual(whHouse.cancelHandover(db, ho2, { date: '2026-12-15', at: at('2026-12-15', 11), newId }).error, 'whHandoverBack');
 });
+
+test('no printing in house (picture ni-w1a, proposal 3): one slip for two jobs to the same printer, each line its job; back, cancelled and reserved per job', () => {
+  const db = shop();
+  const o = order20(db);
+  const o2 = { id: 'o2', number: 'POD-1317', createdAt: at('2026-12-03'), items: [{ id: 'it2', productId: 'tee', color: { id: 'white' }, size: { id: 'M' }, quantities: [{ qty: 4, size: { id: 'M' }, color: { id: 'white' } }], status: 'queued' }] };
+  db.orders.push(o2);
+  const JOBS = [{ itemId: 'it1' }, { itemId: 'it2' }];
+  const err = (b) => { const r = whHouse.cleanSlip(db, { houseId: 'nour', ...b }, { jobs: JOBS, parties: PARTIES, productOf }); return [r.error, r.params]; };
+  assert.deepStrictEqual(err({ lines: [{ materialId: 'm-tee', variantId: W_M, qty: 1 }] })[0], 'whSlipJob', 'with two jobs, each line says whose');
+  assert.deepStrictEqual(err({ lines: [{ itemId: 'nope', materialId: 'm-tee', variantId: W_M, qty: 1 }] })[0], 'whSlipJob');
+  assert.deepStrictEqual(err({ lines: [{ itemId: 'it1', materialId: 'm-tee', variantId: W_M, qty: 1 }, { itemId: 'it1', materialId: 'm-tee', variantId: W_M, qty: 1 }] })[0], 'whVariant', 'a line twice for one job');
+  // (The same piece for both jobs: what they take together is checked: 20 white M on the shelf.)
+  assert.deepStrictEqual(err({ lines: [{ itemId: 'it1', materialId: 'm-tee', variantId: W_M, qty: 17 }, { itemId: 'it2', materialId: 'm-tee', variantId: W_M, qty: 4 }] }), ['whNotOnShelf', { name: { en: 'Tee blank · White M', ar: 'Tee blank · أبيض M' }, have: 20 }]);
+  // (A line with none on it is dropped: the panel's «٠».)
+  const none = whHouse.cleanSlip(db, { houseId: 'nour', lines: [{ itemId: 'it2', materialId: 'm-tee', variantId: W_M, qty: 0 }] }, { jobs: JOBS, parties: PARTIES, productOf });
+  assert.deepStrictEqual(none.lines, []);
+  const lines = [{ itemId: 'it1', materialId: 'm-tee', variantId: W_M, qty: 10 }, { itemId: 'it1', materialId: 'm-tee', variantId: W_L, qty: 10 }, { itemId: 'it2', materialId: 'm-tee', variantId: W_M, qty: 4 }];
+  const r = whHouse.cleanSlip(db, { houseId: 'nour', due: '2026-12-16', lines }, { jobs: JOBS, parties: PARTIES, productOf });
+  assert.ok(!r.error, r.error);
+  const ho = whHouse.applySlip(db, { ...r, jobs: [{ order: o, item: o.items[0] }, { order: o2, item: o2.items[0], jobId: 'j2' }], date: '2026-12-14', at: at('2026-12-14', 11), by: 'ahmed', newId });
+  assert.deepStrictEqual([ho.no, ho.itemId, ho.orderNo, ho.due], ['WS-0001', 'it1', 'POD-1316, POD-1317', '2026-12-16']);
+  assert.deepStrictEqual(ho.jobs, [{ itemId: 'it1', orderNo: 'POD-1316' }, { itemId: 'it2', orderNo: 'POD-1317', jobId: 'j2' }]);
+  assert.deepStrictEqual(ho.lines.map((l) => [l.itemId, l.orderNo, l.variantId, l.qty]), [['it1', 'POD-1316', W_M, 10], ['it1', 'POD-1316', W_L, 10], ['it2', 'POD-1317', W_M, 4]]);
+  assert.deepStrictEqual(whHouse.jobsOf(ho).map((j) => j.itemId), ['it1', 'it2']);
+  assert.deepStrictEqual([qty(db, W_M, 'main'), qty(db, W_M, 'h-nour'), qty(db, W_L, 'h-nour')], [6, 14, 10]);
+  // Each job holds its own: neither is reserved again, each item's lines apart.
+  assert.deepStrictEqual(whHouse.handoversOf(db, 'it2').map((x) => x.no), ['WS-0001']);
+  assert.deepStrictEqual([...whHouse.heldFor(db, 'it2')], [[whHouse.keyOf('m-tee', W_M), 4]]);
+  const both = [{ order: o, item: o.items[0], args: ARGS }, { order: o2, item: o2.items[0], args: { ...ARGS, pieces: 4 } }];
+  assert.deepStrictEqual(whOut.reservations(db, both).byMaterial.get('m-tee'), undefined, 'nothing reserved: the printer holds both');
+  assert.deepStrictEqual(whHouse.linesLeft(db, ho, 'it2').map((l) => [l.itemId, l.left]), [['it2', 4]]);
+  // Back: the same piece for both jobs, each on its own line; good used for its own job; the gap per piece.
+  const bad = whHouse.cleanBack(db, ho, { lines: [{ itemId: 'it2', materialId: 'm-tee', variantId: W_M, good: 5 }] });
+  assert.deepStrictEqual(bad.error, 'whBackTooMany');
+  const b = whHouse.cleanBack(db, ho, { lines: [{ itemId: 'it1', materialId: 'm-tee', variantId: W_M, good: 9, spoiled: 1 }, { itemId: 'it2', materialId: 'm-tee', variantId: W_M, good: 3, missing: 1 }] });
+  assert.ok(!b.error, b.error);
+  const wr = whHouse.applyBack(db, ho, { ...b, date: '2026-12-16', at: at('2026-12-16', 12), by: 'mahmoud', newId });
+  assert.deepStrictEqual(wr.jobs, ho.jobs);
+  assert.deepStrictEqual(db.stockMoves.filter((x) => x.kind === 'use' && x.workshop).map((x) => [x.itemId, x.orderNo, x.qty]), [['it1', 'POD-1316', 9], ['it2', 'POD-1317', 3]]);
+  assert.deepStrictEqual(wr.gap.lines.map((g) => [g.variantId, g.spoiled, g.missing, g.cost]), [[W_M, 1, 1, 190]], 'one line per piece, whichever job');
+  assert.deepStrictEqual(whHouse.linesLeft(db, ho).map((l) => [l.itemId, l.variantId, l.left]), [['it1', W_M, 0], ['it1', W_L, 10], ['it2', W_M, 0]]);
+  assert.strictEqual(ho.status, 'out', 'the L are still out');
+  // A second slip for both, cancelled: the same piece for both jobs comes back together.
+  const r2 = whHouse.cleanSlip(db, { houseId: 'nour', lines: [{ itemId: 'it1', materialId: 'm-tee', variantId: W_L, qty: 1 }, { itemId: 'it2', materialId: 'm-tee', variantId: W_L, qty: 1 }] }, { jobs: JOBS, parties: PARTIES, productOf });
+  const ho2 = whHouse.applySlip(db, { ...r2, jobs: [{ order: o, item: o.items[0] }, { order: o2, item: o2.items[0] }], date: '2026-12-15', at: at('2026-12-15'), newId });
+  assert.deepStrictEqual([qty(db, W_L, 'main'), qty(db, W_L, 'h-nour')], [0, 12]);
+  const c = whHouse.cancelHandover(db, ho2, { date: '2026-12-15', at: at('2026-12-15', 11), newId });
+  assert.ok(!c.error, c.error);
+  assert.deepStrictEqual([qty(db, W_L, 'main'), qty(db, W_L, 'h-nour'), ho2.status], [2, 10, 'cancelled']);
+  // One job's lines only: a slip as before, with no `jobs`.
+  const one = whHouse.cleanSlip(db, { houseId: 'nour', lines: [{ itemId: 'it2', materialId: 'm-tee', variantId: W_M, qty: 1 }, { itemId: 'it1', materialId: 'm-tee', variantId: W_M, qty: 0 }] }, { jobs: JOBS, parties: PARTIES, productOf });
+  const ho3 = whHouse.applySlip(db, { ...one, jobs: [{ order: o, item: o.items[0] }, { order: o2, item: o2.items[0], jobId: 'j2' }], date: '2026-12-15', at: at('2026-12-15', 12), newId });
+  assert.deepStrictEqual([ho3.itemId, ho3.orderNo, ho3.jobId, ho3.jobs, ho3.lines[0].itemId], ['it2', 'POD-1317', 'j2', undefined, undefined]);
+});
