@@ -507,7 +507,7 @@ function reportCsv(r, nameOf, { lang = 'en', skuOf = null } = {}) {
   const lines = [W.orders.map(q).join(',')];
   for (const o of r.orders) {
     // (Items: the ones sold, as the totals count them; a gift copy is named with «(هدية)», not counted. QA #99, G-7.)
-    lines.push([o.number, localDay(o.createdAt), o.customer, W.status[o.status] || o.status, o.items.filter((i) => !i.gift).length, o.items.map((i) => `${productName(i.productName)}${skuOf && skuOf(i.id) ? ` [${skuOf(i.id)}]` : ''}${i.gift ? ` ${W.giftTag}` : ''}`).join(' + '), o.subtotal, o.discount, o.coupon || '', o.shipping, o.total, o.refunded || 0, o.itemCost, o.shippingCost, o.profit].map(q).join(','));
+    lines.push([o.number, localDay(o.createdAt), o.customer, W.status[o.status] || o.status, o.items.filter((i) => !i.gift).length, o.items.map((i) => `${productName(i.productName)}${skuOf && skuOf(i.id) ? ` [${lang === 'ar' ? '\u200e' : ''}${skuOf(i.id)}]` : ''}${i.gift ? ` ${W.giftTag}` : ''}`).join(' + '), o.subtotal, o.discount, o.coupon || '', o.shipping, o.total, o.refunded || 0, o.itemCost, o.shippingCost, o.profit].map(q).join(','));
   }
   // Cancelled orders: no sale, listed apart so the file can be checked without the dashboard (QA #52).
   if ((r.cancelled || []).length) {

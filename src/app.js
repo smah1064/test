@@ -1482,7 +1482,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       method: d.method || 'print', process: (item && item.process && item.process !== 'embroidery' && d.method !== 'embroidery' ? item.process : null) || d.process || (product && product.process) || null,
       ...(embSideOf(d) ? { embSide: embSideOf(d) } : {}),
       sides: d.kind === 'book' ? [] : d.sides.map(side),
-      ...(d.kind === 'book' ? { pages: bookFor(d.bookId).pages.map((_, i) => `/api/books/designs/${d.id}/pages/${i}.jpg?v=${d.version || 0}`) } : {}),
+      ...(d.kind === 'book' ? { pages: bookFor(d.bookId).pages.map((_, i) => `/api/books/designs/${d.id}/pages/${i}.jpg?v=${d.version || 0}&${pagesQuery(d)}`) } : {}),
       ...(list ? { merge: { count: d.merge.count, columns: list.columns, sample: list.rows.slice(0, 3) } } : {}),
       ...(d.kind === 'photoset' ? { photos: d.photos.map((p) => ({ n: p.n, size: p.size, copies: p.copies, orientation: p.orientation, dpi: p.dpi, url: `/files/designs/${d.id}/photos/${p.n}.jpg?v=${d.version || 1}` })), options: d.options || null } : {}),
       preflight: d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : { status: 'pass', checks: [] },
@@ -1501,6 +1501,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const proof = await proofFor(d);
       // (The first names of a name list only for who may read the list.)
       if (proof.merge && proof.merge.sample && !listOpenFor(req, d)) proof.merge = { ...proof.merge, sample: [] };
+      // (#203: a book's pages only for who may open the book: its edit token, the order's key, a sign-in.)
+      if (proof.pages && !bookOpenFor(req, d)) proof.pages = [];
       res.json(proof);
     } catch (e) {
       next(e);
@@ -3736,9 +3738,26 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!c || c.status !== 'failed') return {};
     return { cartoonWhy: ['busy', 'key', 'failed', 'off'].includes(c.reason) ? 'later' : 'photo' };
   };
+  // #203 (SEC): a book's page images show the child (face, name, birthday, parents, city), so they need what the book's
+  // data needs: the edit token, the order's key, the proof link or a sign-in. An <img> can't send a header, so the
+  // links given to those people carry a signature good for this day and the next (`e` = the day, `s` = the signature),
+  // tied to the design's version; a link copied out of the page stops working after that.
+  const pageDay = () => Math.floor(Date.now() / 864e5);
+  const pagesSig = (d, day) => crypto.createHmac('sha256', auth.linkKey).update(`book-pages.${d.id}.${d.version || 0}.${day}`).digest('base64url').slice(0, 22);
+  const pagesQuery = (d) => { const day = pageDay() + 1; return `e=${day}&s=${pagesSig(d, day)}`; };
+  function bookOpenFor(req, d) {
+    if (d.uploadTokenHash && sameSecret(sha(String(req.get('x-edit-token') || '')), d.uploadTokenHash)) return true;
+    const tok = security.bearer(req);
+    if (tok && (auth.verify(tok) || auth.verifyStaff(tok, staffList()))) return true;
+    const order = d.orderId && store.getOrder(d.orderId);
+    if (order && order.linkKey && orderOpenFor(req, order)) return true;
+    const rt = String(req.get('x-revise-token') || '');
+    if (order && rt && order.items.some((it) => it.designId === d.id && it.reviseToken && sameSecret(rt, it.reviseToken))) return true;
+    return false;
+  }
   const bookResponse = (design, token) => {
     const { uploadTokenHash, answers, ...pub } = design; // eslint-disable-line no-unused-vars
-    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', ...cartoonWhy(design), pages: bookFor(design.bookId).pages.length, previewUrl: `/files/designs/${design.id}/book-preview.png?v=${design.version}` };
+    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', ...cartoonWhy(design), pages: bookFor(design.bookId).pages.length, pagesKey: pagesQuery(design), previewUrl: `/files/designs/${design.id}/book-preview.png?v=${design.version}` };
   };
 
   app.post('/api/books/:id/designs', (req, res, next) => {
@@ -3819,6 +3838,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     try {
       const design = UUID_RE.test(req.params.id) && store.getDesign(req.params.id);
       if (!design || design.kind !== 'book' || design.photoRemoved) throw new HttpError(404, 'notFound');
+      const day = Number(req.query.e);
+      const signed = Number.isInteger(day) && day >= pageDay() && day <= pageDay() + 1 && typeof req.query.s === 'string' && sameSecret(req.query.s, pagesSig(design, day));
+      if (!signed && !bookOpenFor(req, design)) throw new HttpError(404, 'notFound');
       const book = bookFor(design.bookId);
       const n = Number(req.params.n);
       if (!Number.isInteger(n) || n < 0 || n >= book.pages.length) throw new HttpError(404, 'notFound');
@@ -9837,7 +9859,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         list = [...list, ...adminOrderRows().filter((o) => ids.has(o.id) && !have.has(o.id))];
       }
       out.orderCount = list.length;
-      out.orders = list.slice(0, 6).map((o) => shortOrder(o, who, OF));
+      // (#150 point 4: an order found by a product code says which item, colour, size and code matched.)
+      const typed = code && code.includes('-') ? code : '';
+      out.orders = list.slice(0, 6).map((o) => {
+        const m = typed && OF.codeMatch(o, typed);
+        return { ...shortOrder(o, who, OF), ...(m ? { matched: { name: m.item.productName, color: m.line.color ? { name: m.line.color.name } : null, size: m.line.size ? { label: m.line.size.label } : null, qty: m.line.qty, sku: m.sku, more: m.more } } : {}) };
+      });
     }
     if (has('customers.view')) {
       const lower = q.toLowerCase();

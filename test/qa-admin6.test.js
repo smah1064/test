@@ -405,6 +405,8 @@ test('sending an embroidery job ticks the stitch file and the picture of the sti
   // As the dashboard's data gives it (kind "product", src/app.js adminItem): the same files (QA #156 re-check).
   assert.deepStrictEqual(ticked({ kind: 'product', productId: 'tshirt', process: 'dtg', color: { hex: '#111111' }, sides: [{ id: 'front' }] }), ['dtg-white', 'png', 'preview-pdf']);
   assert.deepStrictEqual(ticked({ kind: 'product', productId: 'tshirt', process: 'dtg', color: { hex: '#ffffff' }, sides: [{ id: 'front' }] }), ['png', 'preview-pdf']);
+  // #204: a kids book goes as its inside pages AND its cover spread (the book PDF holds no cover since #101).
+  assert.deepStrictEqual(ticked({ kind: 'book', productId: 'book-space-hero', sides: [] }), ['book-cover', 'book-pdf', 'preview-pdf']);
 });
 
 test('a real embroidery order: the WhatsApp message to the printing house names its thread colours (both languages)', async () => {

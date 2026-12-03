@@ -55,6 +55,7 @@ Object.assign(window.POD_STRINGS, {
   'adminQty.title': ['Pieces to make', 'القطع المطلوبة'],
   'adminQty.colour': ['Colour', 'اللون'],
   'adminQty.sizes': ['Size × pieces', 'المقاس × العدد'],
+  'adminQty.sizesCode': ['Size × pieces · code', 'المقاس × العدد · الكود'],
   'adminQty.count': ['Pieces', 'العدد'],
   'adminQty.total': ['Total', 'الإجمالي'],
   'adminQty.n.one': ['1 piece', 'قطعة واحدة'],

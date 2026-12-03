@@ -97,6 +97,7 @@ Object.assign(window.POD_STRINGS, {
   // Guest orders with the account's mobile, not confirmed as theirs (#57): apart from its own.
   'sh.found.samePhone': ['+{n} with the same mobile', '+{n} بنفس رقم الموبايل'],
   'sh.found.allOrders': ['See every order for "{q}"', 'شوف كل الطلبات لـ«{q}»'],
+  'sh.found.more': ['+{n} more', '+ {n} كمان'],
 
   // ---------- Today ----------
   'sh.hello': ['Hello, {name}', 'أهلًا، {name}'],

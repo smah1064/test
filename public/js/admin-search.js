@@ -39,6 +39,16 @@
       box.hidden = false;
       input.setAttribute('aria-expanded', 'true');
     };
+    /**
+     * #150 point 4: under an order found by a product code, the item that has it: «تيشيرت كلاسيك · أسود، M ×٣ ·
+     * 1001-02-02», and «+ ٢ كمان» when more of its lines match.
+     */
+    function matchedLine(m) {
+      if (!m) return '';
+      const P0 = P();
+      const what = [P0.tr(m.color && m.color.name), P0.tr(m.size && m.size.label)].filter(Boolean).join(P0.lang === 'ar' ? '، ' : ' · ');
+      return `<small class="na-res-match" data-res-match><bdi>${esc(P0.tr(m.name))}</bdi>${what ? ` · <bdi>${esc(what)}</bdi>` : ''}${m.qty ? ` ×${esc(P0.num(m.qty))}` : ''} <bdi class="na-sku" dir="ltr">${esc(m.sku)}</bdi>${m.more ? ` <span class="na-res-more">${esc(t('sh.found.more', { n: P0.num(m.more) }))}</span>` : ''}</small>`;
+    }
     function draw(r) {
       last = r;
       picks.length = 0;
@@ -49,8 +59,9 @@
         const n = picks.length - 1;
         return `<button type="button" class="na-res" role="option" id="na-res-${n}" data-pick="${n}" tabindex="-1">${html}</button>`;
       };
-      const orders = (r.orders || []).map((o) => item({ kind: 'order', number: o.number, id: o.id }, `<b class="na-res-no"><bdi>${esc(o.number)}</bdi></b><span class="na-res-who"><bdi>${esc(o.name)}</bdi>${o.phone ? ` <small dir="ltr">${esc(o.phone)}</small>` : ''}</span>${stagePill(o)}`)).join('');
-      const more = r.orderCount > (r.orders || []).length ? item({ kind: 'orders', q }, `<span class="na-res-all">${esc(t('sh.found.allOrders', { q }))}</span>`) : '';
+      const orders = (r.orders || []).map((o) => item({ kind: 'order', number: o.number, id: o.id }, `<b class="na-res-no"><bdi>${esc(o.number)}</bdi></b><span class="na-res-who"><bdi>${esc(o.name)}</bdi>${o.phone ? ` <small dir="ltr">${esc(o.phone)}</small>` : ''}${matchedLine(o.matched)}</span>${stagePill(o)}`)).join('');
+      // (#150: the typed text kept left to right: «1001-02» after Arabic words showed as «02-1001».)
+      const more = r.orderCount > (r.orders || []).length ? item({ kind: 'orders', q }, `<span class="na-res-all">${esc(t('sh.found.allOrders', { q: `\u2066${q}\u2069` }))}</span>`) : '';
       const customers = (r.customers || []).map((c) => item({ kind: 'customer', q: c.phone || c.name }, `<span><bdi>${esc(c.name)}</bdi>${c.phone ? ` <small dir="ltr">${esc(c.phone)}</small>` : ''}</span><small class="na-res-end">${esc(P().plural('sh.found.orderCount', c.orders || 0, { n: P().num(c.orders || 0) }))}${c.samePhone ? ` <span class="na-res-same" data-same-phone>${esc(t('sh.found.samePhone', { n: P().num(c.samePhone) }))}</span>` : ''}</small>`)).join('');
       // (A product with its number in the grey code chip, #136: Latin digits, left to right.)
       const products = (r.products || []).map((p) => item({ kind: 'product', id: p.id, q: P().tr(p.name) }, `<span><bdi>${esc(P().tr(p.name))}</bdi></span>${p.sku ? `<bdi class="na-sku" dir="ltr" data-sku>${esc(p.sku)}</bdi>` : ''}`)).join('');
