@@ -35,6 +35,6 @@ the dashboard), `order-gathering-2026-11-28` (items kept together, shelves), `ad
 
 ## Owner's wording, 3 Dec 2026
 
-- **"Produced" for customer texts about how items are made** (no printing in house, #240): «بتتنتج / بيتنتج» / "produced
-  (for you)", not «بتتعمل / made for you», and never «قطعة قطعة» / "one at a time". His words: "i prefer to use the word:
-  produced بتنتج" (sent in #246).
+- **"Produced" for customer texts about how items are made** (no printing in house, #240): «بينتج» (an item) / «بتنتج» (a piece) / "produced
+  (for you)", not «بيتنتج / بتتعمل / made for you», and never «قطعة قطعة» / "one at a time". His words: "i prefer to use
+  the word: produced بتنتج", then "«بينتج» بدل من «بيتنتج»" (sent in #246 and its comment).
