@@ -8,8 +8,9 @@
  *    `WH1:<stock item>:<size × colour>` (each part URI-encoded): short, so it scans from a small sticker, and read only by
  *    the warehouse's own screens (their camera), which know the item and the line from it.
  *  - A scan (or a code or a name typed in the search box) is looked up: a label's QR gives its line; a product code
- *    (`1001-02-03`) gives every stock item's line with that code (a blank and a ready-made piece may share one); else
- *    the name or the stock item's code, in part.
+ *    (`1001-02-03`) gives every stock item's line with that code (a blank and a ready-made piece may share one, each
+ *    told apart by its design: #230); else every word typed matches the name or the stock item's code (in part), the
+ *    line's colour or size (in either language), or the start of its product code («1001-05»: the red T-shirt): #231.
  */
 const stock = require('./stock');
 const wh = require('./warehouse');
@@ -30,11 +31,17 @@ const fold = (s) => String(s || '').toLowerCase()
   .replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
   .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\s+/g, ' ').trim();
 
-/** A stock item's line as a label shows it: { materialId, variantId, name, line (colour and size), code, unit, kind, qr }. */
-function labelOf(db, m, g, lang = 'ar') {
+/** #230: a ready-made piece's design in words ({ en, ar } from `designOf (id)`), or null. */
+const designName = (db, m, designOf) => (designOf && m.designId && wh.kindOf(db, m) === 'ready' ? designOf(m.designId) || null : null);
+/**
+ * A stock item's line as a label shows it: { materialId, variantId, name, design? (a ready-made piece's: #230), line
+ * (colour and size), code, unit, kind, qr }.
+ */
+function labelOf(db, m, g, lang = 'ar', designOf = null) {
   const part = [g.color && (g.color[lang] || g.color.en), g.size && (g.size[lang] || g.size.en)].filter(Boolean).join(' ');
+  const d = designName(db, m, designOf);
   // (The product's code for a size × colour, else the item's own; where it sits, when said: W-68.)
-  return { materialId: m.id, variantId: g.id, name: m.name, line: part, code: g.code || m.code || '', ...(m.location ? { location: m.location } : {}), unit: m.unit || 'piece', kind: wh.kindOf(db, m), qr: qrText(m.id, g.id) };
+  return { materialId: m.id, variantId: g.id, name: m.name, ...(d ? { design: d[lang] || d.en || d.ar } : {}), line: part, code: g.code || m.code || '', ...(m.location ? { location: m.location } : {}), unit: m.unit || 'piece', kind: wh.kindOf(db, m), qr: qrText(m.id, g.id) };
 }
 /** The lines of a stock item (not gone from its product, not «الورشة بتوفّره» unless it holds something). */
 function linesFor(db, m, productOf) {
@@ -45,7 +52,7 @@ function linesFor(db, m, productOf) {
  * lines), copies? (each label that many times, 1 to 50; a receipt note's lines: as many as pieces arrived, up to 50) }.
  * Returns { labels } or { error }.
  */
-function labelsFor(db, productOf, { materialIds = [], variantIds = null, noteId = null, copies = 1, lang = 'ar' } = {}) {
+function labelsFor(db, productOf, { materialIds = [], variantIds = null, noteId = null, copies = 1, lang = 'ar', designOf = null } = {}) {
   const n = Math.min(50, Math.max(1, Math.floor(Number(copies) || 1)));
   const MAX = 500;
   const out = [];
@@ -58,7 +65,7 @@ function labelsFor(db, productOf, { materialIds = [], variantIds = null, noteId 
   const push = (m, vid, times) => {
     const g = linesOf(m).find((x) => x.id === vid);
     if (!g) return;
-    const l = labelOf(db, m, g, lang);
+    const l = labelOf(db, m, g, lang, designOf);
     for (let i = 0; i < times && out.length < MAX; i += 1) out.push(l);
   };
   if (noteId) {
@@ -84,31 +91,65 @@ function labelsFor(db, productOf, { materialIds = [], variantIds = null, noteId 
   }
   return { labels: out };
 }
+/** The rows a search shows at most (the answer says how many there were: #231). */
+const MAX_FOUND = 20;
 /**
- * A scan or a search: [{ materialId, variantId, name, line, code, how: 'qr'|'code'|'name' }] (up to 20). Archived stock
- * items are left out unless the label names one.
+ * #231: does one word typed match a stock item's line? The item's name or own code (in part; a word of one letter, a
+ * whole word of the name), the start of the line's product code («1001-05»), its colour (the start of a word of it, in
+ * either language: «أحمر», "red", "green") or its size (the whole size: "xl" is not 2XL), or a ready-made piece's design.
+ * Returns 'code' (by the product code), 'name' (anything else), or ''.
  */
-function lookup(db, productOf, text, lang = 'ar') {
+function wordIn(w, it, g) {
+  if (w.length < 2) {
+    if (it.words.includes(w) || it.code === w) return 'name';
+  } else {
+    if (it.name.includes(w) || (it.code && it.code.includes(w)) || it.design.includes(w)) return 'name';
+    if (g.code && fold(g.code).startsWith(w)) return 'code';
+    const colour = g.color ? [g.color.en, g.color.ar, g.colorId].flatMap((x) => fold(x).split(' ')).filter(Boolean) : [];
+    if (colour.some((x) => x.startsWith(w))) return 'name';
+  }
+  const size = g.size ? [g.size.en, g.size.ar, g.sizeId].map(fold).filter(Boolean) : [];
+  return size.includes(w) ? 'name' : '';
+}
+/**
+ * A scan or a search: { matches: [{ materialId, variantId, name, design?, line, code, how: 'qr'|'code'|'name' }] (up to
+ * 20), total (how many matched: more than 20 when the list was cut, #231) }. Archived stock items are left out unless
+ * the label names one. `designOf (id)`: a ready-made piece's design in words ({ en, ar }), shown with it (#230).
+ */
+function search(db, productOf, text, lang = 'ar', { designOf = null } = {}) {
   const q = readQr(text);
   if (q) {
     const m = stock.materialOf(db, q.materialId);
-    if (!m) return [];
-    const g = wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).find((x) => x.id === q.variantId);
-    return g ? [{ ...labelOf(db, m, g, lang), how: 'qr' }] : [];
+    const g = m ? wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).find((x) => x.id === q.variantId) : null;
+    return g ? { matches: [{ ...labelOf(db, m, g, lang, designOf), how: 'qr' }], total: 1 } : { matches: [], total: 0 };
   }
   const s = fold(text);
-  if (s.length < 2) return [];
+  if (s.length < 2) return { matches: [], total: 0 };
+  const words = s.split(' ');
   const byCode = [];
-  const byName = [];
+  const byWords = [];
   for (const m of db.materials || []) {
     if (m.archived) continue;
     const lines = linesFor(db, m, productOf);
-    for (const g of lines) if (g.code && fold(g.code) === s) byCode.push({ ...labelOf(db, m, g, lang), how: 'code' });
-    if (fold(m.name).includes(s) || (m.code && fold(m.code).includes(s))) {
-      for (const g of lines) byName.push({ ...labelOf(db, m, g, lang), how: 'name' });
+    const d = designName(db, m, designOf);
+    const name = fold(m.name);
+    const it = { name, words: name.split(' '), code: fold(m.code), design: d ? fold(`${d.en} ${d.ar}`) : '' };
+    // (The whole text in the name or the item's code, as before: every line of it.)
+    const whole = name.includes(s) || Boolean(it.code && it.code.includes(s));
+    for (const g of lines) {
+      // (A whole product code: that line of every stock item, a blank and its ready-made pieces alike.)
+      if (g.code && fold(g.code) === s) byCode.push({ m, g, how: 'code' });
+      if (whole) { byWords.push({ m, g, how: 'name' }); continue; }
+      const hows = words.map((w) => wordIn(w, it, g));
+      if (hows.every(Boolean)) byWords.push({ m, g, how: hows.includes('code') ? 'code' : 'name' });
     }
   }
-  return (byCode.length ? byCode : byName).slice(0, 20);
+  const found = byCode.length ? byCode : byWords;
+  return { matches: found.slice(0, MAX_FOUND).map((x) => ({ ...labelOf(db, x.m, x.g, lang, designOf), how: x.how })), total: found.length };
+}
+/** A scan or a search, its rows alone (up to 20): search (…).matches. */
+function lookup(db, productOf, text, lang = 'ar', opts = {}) {
+  return search(db, productOf, text, lang, opts).matches;
 }
 
-module.exports = { PREFIX, qrText, readQr, fold, labelsFor, lookup };
+module.exports = { PREFIX, MAX_FOUND, qrText, readQr, fold, labelsFor, search, lookup };

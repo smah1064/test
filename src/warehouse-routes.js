@@ -123,6 +123,8 @@ const WORDS = {
   whReturnTooManyBlind: { en: 'More than the item used of «{name}».', ar: 'أكتر من اللي القطعة استخدمته من «{name}».' },
   whNoteGone: { en: 'That warehouse note isn\'t there.', ar: 'الإذن ده مش موجود.' },
   whLabelsEmpty: { en: 'Choose the stock items to print labels for.', ar: 'اختار الأصناف اللي هتطبع لها ملصقات.' },
+  // #230 (Management, 3 Dec 2026: "A, one blank per product"): a second blank linked to the same product, refused.
+  whBlankLinked: { en: '{product} is already linked to “{name}”.', ar: 'المنتج «{product}» مربوط بالفعل بصنف «{name}».' },
 };
 // (Several orders on one issue note: the error names the order, W-67.)
 for (const k of ['whItemGone', 'whOrderCancelled', 'whNotPaid', 'whIssued', 'whNothingToIssue', 'whHandedOver']) WORDS[`${k}Order`] = { en: `Order {no}: ${WORDS[k].en}`, ar: `طلب {no}: ${WORDS[k].ar}` };
@@ -152,6 +154,31 @@ function mount(app, deps) {
   const { jobArgsOf = () => null, dataDir = null, sharp = null, readyOf = () => null } = deps;
   const day = finance.dayOf; // (Cairo's day, as every money record)
   const productOf = (id) => (id ? getProduct(id) || null : null);
+  // #230: a ready-made piece's design by name ({ en, ar } or null), so its label and a scan tell apart the pieces of one
+  // product. From deps.designOf (id) when given, else the library's own list: its starter designs and the shop's
+  // (<dataDir>/library/index.json, read again when it changes).
+  const designOf = deps.designOf || (() => {
+    const named = (n) => (n && typeof n === 'object' ? { en: String(n.en || n.ar || ''), ar: String(n.ar || n.en || '') } : n ? { en: String(n), ar: String(n) } : null);
+    let seed = null;
+    let custom = new Map();
+    let stamp = null;
+    return (id) => {
+      if (!id) return null;
+      if (!seed) seed = new Map(require('./library').SEED.map((d) => [d.id, d.name]));
+      if (dataDir) {
+        try {
+          const file = path.join(dataDir, 'library', 'index.json');
+          const st = fs.statSync(file);
+          const now = `${st.mtimeMs}:${st.size}`;
+          if (now !== stamp) {
+            custom = new Map(((JSON.parse(fs.readFileSync(file, 'utf8')) || {}).custom || []).map((d) => [d && d.id, d && d.name]));
+            stamp = now;
+          }
+        } catch (e) { /* no designs of the shop's own yet, or half-written: the starter ones */ }
+      }
+      return named(custom.get(id) || seed.get(id));
+    };
+  })();
   const perms = (req) => (req.adminWho && req.adminWho.perms) || new Set();
   /** An answer as this person may see it (W-14: the storekeeper starts with quantities only). */
   const view = (req, body) => {
@@ -185,7 +212,12 @@ function mount(app, deps) {
     return out;
   };
   const reservedNow = () => whOut.reservations(store.db, openItems());
-  const rowOf = (m, res = null) => wh.itemRow(store.db, m, m.productId ? productOf(m.productId) : null, { reserved: (res && res.byMaterial.get(m.id)) || {} });
+  const rowOf = (m, res = null) => {
+    const row = wh.itemRow(store.db, m, m.productId ? productOf(m.productId) : null, { reserved: (res && res.byMaterial.get(m.id)) || {} });
+    // #214: a blank linked to a product: whether its product's recipe (what paid orders hold) takes it.
+    const use = wh.recipeState(store.db, m);
+    return use ? { ...row, recipeUse: use } : row;
+  };
   const itemFor = (id) => {
     const m = stock.materialOf(store.db, String(id || ''));
     if (!m) throw new HttpError(404, 'materialGone');
@@ -220,6 +252,8 @@ function mount(app, deps) {
         workshopsDue: whHouse.openHandovers(db).filter((n) => n.due && n.due <= day(new Date().toISOString())).length, gapsWaiting: whHouse.waitingGaps(db).length,
         // (Stage 4: the counts open, what waits for Management, and the month's full count from 3 days before its end.)
         ...countsTodo(db),
+        // #230: products linked to two blanks or more (before the rule): to merge or archive one.
+        blankClash: wh.blankClashes(db).length,
       },
       me: mine(req),
       kinds: wh.KINDS, modes: wh.MODES, units: stock.UNITS,
@@ -271,31 +305,50 @@ function mount(app, deps) {
     // (The supply mode is Management's, or whom it ticks (W-14): a new item starts as «بنخزّنه» without it.)
     if (!p.has('wh.mode') && wh.modesOf(cur || {}) !== wh.modesOf(item)) throw new HttpError(403, 'whNoMode');
     if (wh.relinkBlocked(store.db, cur, item)) throw new HttpError(409, 'whHasStock');
-    return store.mutate((db) => {
+    // (Everything is checked before anything changes: store.mutate keeps what was changed before a throw.)
+    const m = store.mutate((db) => {
       db.materials ||= [];
       if (db.materials.some((m) => m.id !== (cur && cur.id) && !m.archived && m.name.toLowerCase() === item.name.toLowerCase())) throw new HttpError(409, 'materialExists');
-      if (cur) {
-        const i = db.materials.findIndex((m) => m.id === cur.id);
-        if (i < 0) throw new HttpError(404, 'materialGone');
-        db.materials[i] = { ...item, id: cur.id, createdAt: cur.createdAt, updatedAt: new Date().toISOString() };
-        return db.materials[i];
+      // #230: one blank per product (Management, 3 Dec 2026): a second one is refused, naming the first.
+      const other = wh.blankTaken(db, item, cur);
+      if (other) throw Object.assign(new HttpError(409, 'whBlankLinked', { product: (productOf(item.productId) || {}).name || item.productId, name: other.name }), { extra: { itemId: other.id } });
+      const i = cur ? db.materials.findIndex((x) => x.id === cur.id) : -1;
+      if (cur && i < 0) throw new HttpError(404, 'materialGone');
+      if (!cur && db.materials.length >= 2000) throw new HttpError(400, 'tooMany');
+      const saved = cur ? { ...item, id: cur.id, createdAt: cur.createdAt, updatedAt: new Date().toISOString() } : { id: crypto.randomUUID(), ...item, createdAt: new Date().toISOString() };
+      // #214: a blank linked to a product whose recipe has no blank: the recipe takes it, 1 per piece (what paid
+      // orders reserve and issue). A recipe that takes another blank is left as it is (never two blanks per piece).
+      const add = (wh.recipeState({ ...db, materials: [...db.materials.filter((x) => x.id !== saved.id), saved] }, saved) || {}).state === 'add';
+      if (cur) db.materials[i] = saved;
+      else db.materials.push(saved);
+      if (add) {
+        db.recipes ||= {};
+        db.recipes[saved.productId] = [...(Array.isArray(db.recipes[saved.productId]) ? db.recipes[saved.productId] : []), { materialId: saved.id, qty: 1, per: 'piece' }];
       }
-      if (db.materials.length >= 2000) throw new HttpError(400, 'tooMany');
-      const m = { id: crypto.randomUUID(), ...item, createdAt: new Date().toISOString() };
-      db.materials.push(m);
-      return m;
+      return { ...saved, recipeAdded: add };
     });
+    const { recipeAdded, ...out } = m;
+    return { m: out, recipeAdded };
+  };
+  /** #214: what the activity line adds when the recipe took the blank. */
+  const recipeSaid = (m, added) => {
+    if (!added) return L('', '');
+    const p = productOf(m.productId);
+    const name = p ? p.name : { en: m.productId, ar: m.productId };
+    return L(`; added to the recipe of ${name.en || name.ar}: 1 per piece`, `، واتضاف لوصفة ${name.ar || name.en}: ١ لكل قطعة`);
   };
   const kindWord = { blank: L('blank', 'خامة سادة'), supply: L('printing supply', 'مستلزمات طباعة'), packaging: L('packaging', 'تغليف'), ready: L('ready-made', 'جاهز') };
   app.post('/api/admin/warehouse/items', guard, express.json({ limit: '16kb' }), (req, res) => {
-    const m = saveItem(req, null, req.body);
-    res.locals.summary = L(`New stock item: ${m.name} (${kindWord[m.kind].en})`, `صنف جديد: ${m.name} (${kindWord[m.kind].ar})`);
+    const { m, recipeAdded } = saveItem(req, null, req.body);
+    const more = recipeSaid(m, recipeAdded);
+    res.locals.summary = L(`New stock item: ${m.name} (${kindWord[m.kind].en})${more.en}`, `صنف جديد: ${m.name} (${kindWord[m.kind].ar})${more.ar}`);
     res.status(201).json(view(req, { item: rowOf(m) }));
   });
   app.put('/api/admin/warehouse/items/:id', guard, express.json({ limit: '16kb' }), (req, res) => {
     const cur = itemFor(req.params.id);
-    const m = saveItem(req, cur, req.body);
-    res.locals.summary = L(`Stock item details: ${m.name}`, `بيانات صنف: ${m.name}`);
+    const { m, recipeAdded } = saveItem(req, cur, req.body);
+    const more = recipeSaid(m, recipeAdded);
+    res.locals.summary = L(`Stock item details: ${m.name}${more.en}`, `بيانات صنف: ${m.name}${more.ar}`);
     res.json(view(req, { item: rowOf(m) }));
   });
   // The supply mode alone (W-5), for whom Management ticks «يحدد طريقة التوفير»: { mode?, variants?: [{ id, mode }] }
@@ -308,8 +361,9 @@ function mount(app, deps) {
     const sent = new Map((b.variants || []).map((v) => [v && v.id, v && v.mode]));
     const variants = (cur.variants || []).map((v) => ({ id: v.id, ...(v.lowAt != null ? { lowAt: v.lowAt } : {}), ...(b.variants === undefined ? (v.mode ? { mode: v.mode } : {}) : sent.has(v.id) ? { mode: sent.get(v.id) } : {}) }));
     for (const id of sent.keys()) if (!variants.some((v) => v.id === id)) throw new HttpError(400, 'whVariant');
-    const m = saveItem(req, cur, { ...cur, suppliers: cur.suppliers || [], mode: b.mode === undefined ? cur.mode || 'stock' : b.mode, variants });
-    res.locals.summary = L(`Supply mode of ${m.name}: ${modeWord[wh.modeOf(m)].en}${(m.variants || []).some((v) => v.mode) ? ' (some sizes and colours differ)' : ''}`, `طريقة توفير ${m.name}: ${modeWord[wh.modeOf(m)].ar}${(m.variants || []).some((v) => v.mode) ? ' (فيه مقاسات وألوان مختلفة)' : ''}`);
+    const { m, recipeAdded } = saveItem(req, cur, { ...cur, suppliers: cur.suppliers || [], mode: b.mode === undefined ? cur.mode || 'stock' : b.mode, variants });
+    const more = recipeSaid(m, recipeAdded);
+    res.locals.summary = L(`Supply mode of ${m.name}: ${modeWord[wh.modeOf(m)].en}${(m.variants || []).some((v) => v.mode) ? ' (some sizes and colours differ)' : ''}${more.en}`, `طريقة توفير ${m.name}: ${modeWord[wh.modeOf(m)].ar}${(m.variants || []).some((v) => v.mode) ? ' (فيه مقاسات وألوان مختلفة)' : ''}${more.ar}`);
     res.json(view(req, { item: rowOf(m) }));
   });
 
@@ -964,13 +1018,14 @@ function mount(app, deps) {
   // Labels to print: ?materialId=…(&materialId=…)&variantId=…&copies=, or ?noteId= (a receipt note: one per piece).
   app.get('/api/admin/warehouse/labels', guard, (req, res) => {
     const vids = many(req.query.variantId);
-    const r = whLabels.labelsFor(store.db, productOf, { materialIds: many(req.query.materialId), variantIds: vids.length ? vids : null, noteId: req.query.noteId ? String(req.query.noteId) : null, copies: req.query.copies, lang: langOf(req) });
+    const r = whLabels.labelsFor(store.db, productOf, { materialIds: many(req.query.materialId), variantIds: vids.length ? vids : null, noteId: req.query.noteId ? String(req.query.noteId) : null, copies: req.query.copies, lang: langOf(req), designOf });
     if (r.error) throw new HttpError(r.error === 'whLabelsEmpty' ? 400 : 404, r.error);
     res.json({ labels: r.labels });
   });
-  // A scan, or a code or a name typed: ?q=.
+  // A scan, or a code or a name typed: ?q=. #231: { matches (20 at most), total (how many matched), more (left out) }.
   app.get('/api/admin/warehouse/scan', guard, (req, res) => {
-    res.json({ matches: whLabels.lookup(store.db, productOf, String(req.query.q || '').slice(0, 300), langOf(req)) });
+    const r = whLabels.search(store.db, productOf, String(req.query.q || '').slice(0, 300), langOf(req), { designOf });
+    res.json({ matches: r.matches, total: r.total, more: Math.max(0, r.total - r.matches.length) });
   });
   const period = (req) => {
     const p = whReports.periodOf(req.query);

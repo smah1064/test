@@ -203,4 +203,27 @@ Object.assign(window.POD_STRINGS, {
   'wh.ticks.since': ['{role} · since {day}', '{role} · من {day}'],
   'wh.ticks.whoNone': ['No one has this role yet: add someone with “Add a team member”.', 'لسه محدش عنده الدور ده: ضيفه من «ضيف حد للفريق».'],
   'wh.ticks.fin': ['Keeps the bills, the prices, the stock value and matching each bill to its receipt.', 'بتفضل ماسكة الفواتير والأسعار وقيمة المخزون ومطابقة الفاتورة على الاستلام.'],
+
+  // ---------- #230: one blank per product (Management, 3 Dec 2026: "A, one blank per product") ----------
+  'wh.items.blankTaken': ['{product} is already linked to “{name}”. One blank per product: archive that one first, or link this item to another product.', 'المنتج «{product}» مربوط بالفعل بصنف «{name}». كل منتج ليه خامة سادة واحدة: أرشف الصنف التاني الأول، أو اربط الصنف ده بمنتج تاني.'],
+  'wh.items.openNamed': ['Open “{name}”', 'افتح «{name}»'],
+  // (Linked before the rule: two blanks on one product, flagged on the list, the item's page and the home's to-dos.)
+  'wh.items.clashTag': ['Linked twice', 'مربوط مرتين'],
+  'wh.items.clashShort': ['{product} is linked to {names} too', '«{product}» مربوط كمان بـ{names}'],
+  'wh.items.clash': ['{product} is linked to {names} too, and its orders take from one blank only. Keep one: archive the other or link it to another product.', 'المنتج «{product}» مربوط كمان بـ{names}، وطلباته بتاخد من خامة سادة واحدة بس. سيب واحد: أرشف التاني أو اربطه بمنتج تاني.'],
+  'wh.todo.blankClash.1': ['1 product is linked to two blanks', 'منتج واحد مربوط بخامتين سادة'],
+  'wh.todo.blankClash.2': ['2 products are linked to two blanks each', 'منتجين كل واحد مربوط بخامتين سادة'],
+  'wh.todo.blankClash.few': ['{n} products are linked to two blanks each', '{n} منتجات كل واحد مربوط بخامتين سادة'],
+  'wh.todo.blankClash.many': ['{n} products are linked to two blanks each', '{n} منتج كل واحد مربوط بخامتين سادة'],
+  'wh.todo.blankClashSub': ['Orders take from one blank only: keep one, archive the other (marked “Linked twice” in Items).', 'الطلبات بتاخد من خامة واحدة بس: سيب واحدة وأرشف التانية (عليها «مربوط مرتين» في الأصناف).'],
+  'wh.todo.blankClashGo': ['Open the items', 'افتح الأصناف'],
+  // ---------- #214: a blank and its product's recipe (what paid orders reserve and issue) ----------
+  'wh.items.recipeOther': ['{product}\'s orders take from “{from}” (the product\'s recipe), not this item.', 'طلبات «{product}» بتحجز من «{from}» (وصفة المنتج)، مش من الصنف ده.'],
+  'wh.items.recipeOtherShort': ['Its orders take from “{from}”', 'طلباته بتحجز من «{from}»'],
+  'wh.items.recipeOtherHelp': ['To have them take from this item, change the product\'s recipe.', 'عشان تحجز من الصنف ده، غيّر وصفة المنتج.'],
+  'wh.items.recipeAdd': ['{product}\'s recipe doesn\'t take this blank yet, so its orders don\'t hold it. Save the item again (Edit, then Save) and the recipe takes it, 1 per piece.', 'وصفة «{product}» لسه مش بتاخد الخامة دي، فطلباته مش بتحجز منها. احفظ الصنف تاني («عدّل» وبعدين «احفظ») والوصفة هتاخدها، واحدة لكل قطعة.'],
+  'wh.items.recipeAddShort': ['Its orders don\'t hold it yet', 'طلباته لسه مش بتحجز منه'],
+  'wh.items.recipeGo': ['Open the recipes', 'افتح الوصفات'],
+  // ---------- #231: the scan sheet's list cut short (the core's scan() shows it under the list) ----------
+  'wh.scan.cut': ['Showing {n} of {total}: type the colour, size or code', 'ظاهر {n} من {total}: اكتب اللون أو المقاس أو الكود'],
 });

@@ -219,6 +219,41 @@ function relinkBlocked(db, cur, item) {
   return (db.stockLots || []).some((l) => l.materialId === cur.id && !l.void && l.left > 1e-9 && stock.variantOf(l));
 }
 
+// ---------- One blank per product, and the product's recipe (#230, #214) ----------
+/** A blank linked to a product, not archived: the one its product's orders should hold. */
+const liveBlank = (db, m) => Boolean(m && m.productId && !m.archived && kindOf(db, m) === 'blank');
+/**
+ * #230 (Management, 3 Dec 2026: "A, one blank per product"): the other blank, not archived, already linked to the
+ * product `item` (cleaned, about to be saved) is linked to, or null. A blank that was already linked to that product
+ * keeps saving as it is (two linked before the rule are flagged by blankClashes, not locked); ready-made pieces may share
+ * a product (their design tells them apart).
+ */
+function blankTaken(db, item, cur = null) {
+  if (!item || item.kind !== 'blank' || !item.productId || item.archived) return null;
+  if (liveBlank(db, cur) && cur.productId === item.productId) return null;
+  return (db.materials || []).find((m) => m.id !== (cur && cur.id) && liveBlank(db, m) && m.productId === item.productId) || null;
+}
+/** #230: products linked to two or more blanks not archived (made before the rule): [{ productId, ids }], in the list's order. */
+function blankClashes(db) {
+  const by = new Map();
+  for (const m of db.materials || []) if (liveBlank(db, m)) by.set(m.productId, [...(by.get(m.productId) || []), m.id]);
+  return [...by].filter(([, ids]) => ids.length > 1).map(([productId, ids]) => ({ productId, ids }));
+}
+/**
+ * #214: a blank linked to a product and its product's recipe (db.recipes, what paid orders reserve, issue and wait for:
+ * src/stock.js planForItem): null when not a blank linked to a product (or archived); else { state, from } where state
+ * is 'this' (the recipe takes it), 'other' (the recipe takes another blank: `from`, [{ id, name }]) or 'add' (no blank in
+ * the recipe: saved, it is added at 1 per piece). A recipe's line per printed side, or of a stock item no longer there,
+ * is not a blank.
+ */
+function recipeState(db, m) {
+  if (!liveBlank(db, m)) return null;
+  const blanks = ((db.recipes || {})[m.productId] || []).filter((r) => r && r.per !== 'side').map((r) => (db.materials || []).find((x) => x.id === r.materialId)).filter((x) => x && kindOf(db, x) === 'blank');
+  const from = blanks.filter((x) => x.id !== m.id).map((x) => ({ id: x.id, name: x.name }));
+  if (blanks.some((x) => x.id === m.id)) return { state: 'this', from };
+  return from.length ? { state: 'other', from } : { state: 'add', from: [] };
+}
+
 // ---------- Notes ----------
 /** The next number of a note type: «CNT-0001». The counters are never reset (a number is never given twice). */
 function nextNo(db, type) {
@@ -328,5 +363,6 @@ function applyOpening(db, lines, { date, at, by = null, newId, productOf, approv
 module.exports = {
   KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN, WAY, isWay,
   keepOf, kindOf, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
+  blankTaken, blankClashes, recipeState,
   nextNo, addNote, openedIds, cleanOpening, applyOpening,
 };
