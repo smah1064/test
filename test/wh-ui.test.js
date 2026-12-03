@@ -51,7 +51,7 @@ test('the numbers on the parts\' buttons come from the home\'s to-dos (nothing b
 });
 
 test('QA, 3 Dec: the storekeeper\'s role has its words under his name in the menu (not «sh.role.warehouse»)', () => {
-  assert.deepStrictEqual(WORDS['sh.role.warehouse'], ['Warehouse', 'المخزن']);
+  assert.deepStrictEqual(plain(WORDS['sh.role.warehouse']), ['Warehouse', 'المخزن']);
 });
 
 test('QA, 3 Dec: «·» never touches an Arabic number (W-72); WhatsApp numbers with «00» or «+» keep their country code', () => {
