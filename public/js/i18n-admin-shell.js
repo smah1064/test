@@ -26,7 +26,7 @@ Object.assign(window.POD_STRINGS, {
   'sh.coupons': ['Coupons', 'الكوبونات'],
   'sh.parties': ['Suppliers, printers & workshops', 'الموردين والمطابع والورش'],
   'sh.cash': ['Cash and banks', 'الخزنة والبنوك'],
-  'sh.materials': ['Materials and stock', 'الخامات والمخزون'],
+  'sh.materials': ['Stock', 'المخزون'],
   // Today, the finance panel's cards (part 4).
   'sh.n.billsOverdue': ['Suppliers, printers & workshops with overdue bills', 'موردين ومطابع وورش ليهم فواتير فات ميعادها'],
   'sh.n.billsOverdueHint': ['Bills or jobs whose day to pay has passed', 'فواتير أو شغل فات ميعاد دفعه'],

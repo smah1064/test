@@ -8400,7 +8400,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return list;
   };
   const EXPENSE_NAMES = {
-    materials: enAr('Materials & blanks', 'خامات ومنتجات'), printing: enAr('Printing', 'طباعة'), shipping: enAr('Shipping', 'شحن'),
+    blanks: enAr('Blanks', 'خامات سادة'), supplies: enAr('Production supplies', 'مستلزمات إنتاج'), materials: enAr('Blanks', 'خامات سادة'), printing: enAr('Printing', 'طباعة'), shipping: enAr('Shipping', 'شحن'),
     marketing: enAr('Marketing & ads', 'تسويق وإعلانات'), rent: enAr('Rent & bills', 'إيجار وفواتير'), salaries: enAr('Salaries', 'مرتبات'),
     equipment: enAr('Equipment', 'معدات'), other: enAr('Other', 'أخرى'),
   };
@@ -9778,7 +9778,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (has('accounts.view')) {
       counts.noCosts = selling.filter((p) => !(store.db.costs && store.db.costs[p.id])).length;
       // This month in Cairo, as Accounts shows it.
-      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
+      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
       // (Expenses: all that was paid this month, those for costs the orders already count too. QA, 29 Nov: a materials
       // expense showed 0 here.)
       out.money = { paid: accounting.round2(t.paid), unpaid: accounting.round2(t.unpaid), expenses: accounting.round2(t.expenses + (t.expensesInOrders || 0)), net: t.netProfit, rough: t.missingCosts > 0 };
@@ -10747,7 +10747,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   const reportFor = (req) => {
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: d(req.query.from), to: d(req.query.to) });
+    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: d(req.query.from), to: d(req.query.to) });
   };
   // ---------- «الإحصائيات» (Management's approved picture, 30 Nov): totals, four lists, every product, one product ----------
   // Money from the Accounts report (the same as «الحسابات»), counts and problems from the orders. Amounts are hidden from
@@ -10757,7 +10757,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const from = d(req.query.from);
     const to = d(req.query.to);
     const live = store.listOrders().filter((o) => !o.cancelled);
-    const reportOf = (f, t) => accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: f, to: t });
+    const reportOf = (f, t) => accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: f, to: t });
     return { from, to, live, report: reportOf(from, to), reportOf, orders: live.filter((o) => stats.within(finance.dayOf, o, from, to)) };
   };
   app.get('/api/admin/stats', requireAdmin, (req, res) => {
