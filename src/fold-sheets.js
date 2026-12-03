@@ -10,6 +10,7 @@
  * print PNGs (trim + bleed, as `<side>-print.png`) and the stored side's size.
  */
 const PDFDocument = require('pdfkit');
+const { MARK_FONT, K100 } = require('./pdf-slug');
 
 const PT = 72;
 const MARGIN_IN = 0.4; // as printfiles.printPdf: the margin that carries the marks
@@ -307,7 +308,7 @@ function foldSheetPdf(panels, spec, { marks = true, rtl = false, fold = null, ti
           doc.image(copy[p.side], p.image.x, p.image.y, { width: p.image.w, height: p.image.h });
           doc.restore();
         }
-        doc.strokeColor('#000000');
+        doc.strokeColor(K100);
         if (geo.cropMarks.length) {
           doc.lineWidth(0.25).undash();
           for (const [x0, y0, x1, y1] of geo.cropMarks) doc.moveTo(x0, y0).lineTo(x1, y1).stroke();
@@ -328,10 +329,10 @@ function foldSheetPdf(panels, spec, { marks = true, rtl = false, fold = null, ti
           // Below the fold marks' far end and clear of the corner crop marks; shrunk to stay on one line.
           const width = geo.trim.w - 12;
           let size = 6;
-          doc.font('Helvetica').fontSize(size);
+          doc.font(MARK_FONT).fontSize(size);
           while (size > 3 && doc.widthOfString(text) > width) doc.fontSize((size -= 0.25));
           const y = Math.min(geo.pageH - size - 1, geo.trim.y + geo.trim.h + geo.markGap + geo.foldLen + 2.5);
-          doc.fillColor('#000000').text(text, geo.trim.x + 6, y, { lineBreak: false });
+          doc.fillColor(K100).text(text, geo.trim.x + 6, y, { lineBreak: false });
         }
       });
     });

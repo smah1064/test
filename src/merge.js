@@ -23,7 +23,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const PDFDocument = require('pdfkit');
 const { splitPngs } = require('./merge-data');
-const { drawSlug } = require('./pdf-slug');
+const { drawSlug, K100 } = require('./pdf-slug');
 
 let sharpLib = null;
 const sharp = () => (sharpLib = sharpLib || require('sharp'));
@@ -62,7 +62,7 @@ function cropMarks(doc, W, H, m, b, slug) {
   const len = 0.25 * pt;
   const gap = Math.max(b, 0.0625 * pt) + 2;
   const [x0, y0, x1, y1] = [m + b, m + b, W - m - b, H - m - b];
-  doc.lineWidth(0.25).strokeColor('#000000');
+  doc.lineWidth(0.25).strokeColor(K100);
   for (const [x, sx] of [[x0, -1], [x1, 1]]) {
     for (const [y, sy] of [[y0, -1], [y1, 1]]) {
       doc.moveTo(x + sx * gap, y).lineTo(x + sx * (gap + len), y).stroke();

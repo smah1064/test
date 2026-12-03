@@ -26,6 +26,7 @@
  */
 const sharp = require('sharp');
 const PDFDocument = require('pdfkit');
+const { K100 } = require('./pdf-slug');
 const laser = require('./laser');
 const fanFiles = require('./fan-files');
 const geom = require('../public/js/drinkware-geom');
@@ -951,7 +952,7 @@ function cutPdf(cut, { title = cut.title || 'Cut lines', artwork = null } = {}) 
     doc.scale(PT_PER_MM).translate(-vx, -vy);
     if (artwork) doc.image(artwork, t.x - b, t.y - b, { width: t.w + 2 * b, height: t.h + 2 * b });
     if (cut.marks && cut.marks.length) {
-      doc.lineWidth(MARK_STROKE_MM).strokeColor('#000000');
+      doc.lineWidth(MARK_STROKE_MM).strokeColor(K100);
       for (const [x0, y0, x1, y1] of cut.marks) doc.moveTo(x0, y0).lineTo(x1, y1).stroke();
     }
     doc.addSpotColor(CUT_LAYER, 0, 100, 0, 0);

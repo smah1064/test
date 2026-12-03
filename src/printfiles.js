@@ -6,7 +6,7 @@
  */
 const sharp = require('sharp');
 const PDFDocument = require('pdfkit');
-const { drawSlug } = require('./pdf-slug');
+const { drawSlug, K100 } = require('./pdf-slug');
 
 sharp.cache(false); // print files are big and used once; don't keep them in memory
 
@@ -88,7 +88,7 @@ function printPdf(pngBuf, spec, { marks = false, title = '', slug = '' } = {}) {
       const y0 = m + b;
       const x1 = W - m - b;
       const y1 = H - m - b;
-      doc.lineWidth(0.25).strokeColor('#000000');
+      doc.lineWidth(0.25).strokeColor(K100);
       for (const [x, sx] of [[x0, -1], [x1, 1]]) {
         for (const [y, sy] of [[y0, -1], [y1, 1]]) {
           doc.moveTo(x + sx * gap, y).lineTo(x + sx * (gap + len), y).stroke(); // horizontal mark
@@ -379,7 +379,7 @@ function bookletPdf(pages, spec, { imposed = false, rtl = false, title = '' } = 
         place(list[left - 1], true);
         place(list[right - 1], false);
         // The fold: a short mark top and bottom, in the bleed.
-        if (b > 2) doc.lineWidth(0.25).strokeColor('#000000').moveTo(b + trimW, 0).lineTo(b + trimW, b * 0.7).stroke().moveTo(b + trimW, H).lineTo(b + trimW, H - b * 0.7).stroke();
+        if (b > 2) doc.lineWidth(0.25).strokeColor(K100).moveTo(b + trimW, 0).lineTo(b + trimW, b * 0.7).stroke().moveTo(b + trimW, H).lineTo(b + trimW, H - b * 0.7).stroke();
       }
     }
     doc.end();
