@@ -204,7 +204,8 @@ test('the styles stay inside «المخزن»; the page loads the words, the sty
   const css = read('css/admin-warehouse-noslip.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const sels = css.replace(/@media[^{]+\{/g, '').split('}').map((r) => r.split('{')[0].trim()).filter(Boolean).flatMap((s) => s.split(',').map((x) => x.trim()));
   assert.ok(sels.length > 10);
-  for (const s of sels) assert.ok(s.startsWith('.whm '), `«${s}» is inside «المخزن»`);
+  // (But the order card's line in «كل الطلبات», picture ni-w2's «وعلى الطلب»: under .ord-items .ord-noslip only.)
+  for (const s of sels) assert.ok(s.startsWith('.whm ') || s.startsWith('.ord-items .ord-noslip'), `«${s}» is inside «المخزن»`);
   const html = read('admin.html');
   for (const f of ['/css/admin-warehouse-noslip.css', '/js/i18n-admin-warehouse-noslip.js', '/js/admin-warehouse-noslip.js']) assert.ok(html.includes(f), f);
   assert.ok(html.indexOf('/js/admin-warehouse.js') < html.indexOf('/js/admin-warehouse-noslip.js'), 'after «المخزن»\'s kit');
