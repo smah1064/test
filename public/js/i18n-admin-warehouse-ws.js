@@ -82,6 +82,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.tagFree': ['Free', 'فاضيين'],
   'wh.ws.askedBy': ['(asked for with the send by {name})', '(اتطلب مع الإرسال من {name})'],
   'wh.ws.st.back': ['All back', 'رجع كله'],
+  'wh.ws.st.after': ['After the hand-over', 'بعد التسليم'],
   'wh.ws.wasCancelled': ['This hand-over was cancelled: its pieces went back on our shelf.', 'التسليم ده اتلغى: القطع رجعت الرف.'],
   // ---------- Back from a workshop (WR) ----------
   'wh.ws.back': ['Back from the printer or workshop', 'استلام من المطبعة/الورشة'],
@@ -118,6 +119,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.noPerm': ['Handing over and receiving back need the tick “Hand over to and receive back from workshops”.', 'التسليم والاستلام محتاجين علامة «يسلّم للورش ويستلم منها».'],
   'wh.ws.stillThere': ['Still at the workshop', 'لسه عند الورشة'],
   'wh.ws.allBack': ['Everything of this hand-over came back.', 'كل اللي في التسليم ده رجع.'],
+  'wh.ws.afterUse': ['Made after the job was done with no slip: it came back good {when}, and its blanks were taken from the shelf then.', 'اتعمل بعد ما الشغلانة خلصت من غير إيصال: رجعت سليمة {when}، وخامتها اتاخدت من الرف وقتها.'],
   'wh.ws.returns': ['What came back against this hand-over', 'اللي رجع على التسليم ده'],
   'wh.ws.st.waiting': ['Waits for Management', 'مستني الإدارة'],
   'wh.ws.st.decided': ['Decided', 'اتقرر'],

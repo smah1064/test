@@ -134,6 +134,17 @@ test('Management (Arabic, 1366): the to-do first, the card, «أكّد», the mo
   assert.match(moves, /عند مطبعة النور/);
   assert.match(moves, /WS-\d{4}.*بعد التسليم/);
   await shot(page, 'noslip-moves-ar-1366', '#wh-root [data-wh-moves]');
+  // «الورش»: the slip after the fact is tagged «بعد التسليم», and its card says the job is done (not «لسه عند الورشة»).
+  await page.click('#wh-root [data-wh-view="ws"]');
+  await page.waitForSelector('#wh-root table.wt tr.ws-click');
+  const slipRow = page.locator('#wh-root tr.ws-click', { hasText: 'بعد التسليم' });
+  assert.strictEqual(await slipRow.count(), 1);
+  await slipRow.click();
+  await page.waitForSelector('#wh-root .ws-back');
+  assert.match(await text(page, '#wh-root .whead h2 small'), /بعد التسليم/);
+  const backCard = await text(page, '#wh-root .ws-back');
+  assert.match(backCard, /اتعمل بعد ما الشغلانة خلصت من غير إيصال: رجعت سليمة .+، وخامتها اتاخدت من الرف وقتها\./);
+  assert.doesNotMatch(backCard, /لسه عند الورشة/);
   // «مش من رفنا»: one place, so only «المطبعة/الورشة استعملت خامتها»; the mug back on the shelf.
   await page.click('#wh-root [data-wh-view="home"]');
   await page.waitForSelector('#wh-root [data-wh-ns-no]');

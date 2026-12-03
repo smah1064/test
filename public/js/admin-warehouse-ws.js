@@ -229,6 +229,8 @@ window.AdminWarehouseWs = (() => {
     // (Stage 2, proposals 4 and 15: made with a send, waiting for the place's «سلّم».)
     if (ho.status === 'pending') return kit.tag(kit.t('wh.ws.st.pending'), 'amber');
     if (ho.status === 'back') return kit.tag(kit.t('wh.ws.st.back'), 'green');
+    // (Proposal 7: a slip made after the fact for a job done with no slip; nothing is out on it.)
+    if (ho.afterUse) return kit.tag(kit.t('wh.ws.st.after'), 'green');
     return dueTag(kit, ho);
   }
   /** A gap the printer or workshop pays by default (picture ni-w4a) that Management hasn't changed. */
@@ -318,7 +320,7 @@ window.AdminWarehouseWs = (() => {
     if (!list.length) return kit.empty(t('wh.ws.noNotes'));
     const rows = list.map((n) => {
       const q = n.type === 'back' ? `+${kit.num(sum(n.lines.map((l) => ({ q: backCount(l) })), 'q'))}` : `−${kit.num(sum(n.lines, 'qty'))}`;
-      const tags = `${kit.noteTag(n.type)}${n.status === 'cancelled' ? ` ${kit.tag(t('wh.ws.st.cancelled'), 'red')}` : ''}${n.type === 'back' && n.status === 'waiting' ? ` ${kit.tag(t('wh.ws.st.waiting'), 'amber')}` : ''}${n.type === 'back' && chargedByDefault(n) ? ` ${kit.tag(t('wh.ws.st.charged'), 'green')}` : ''}`;
+      const tags = `${kit.noteTag(n.type)}${n.status === 'cancelled' ? ` ${kit.tag(t('wh.ws.st.cancelled'), 'red')}` : ''}${n.type === 'back' && n.status === 'waiting' ? ` ${kit.tag(t('wh.ws.st.waiting'), 'amber')}` : ''}${n.type === 'back' && chargedByDefault(n) ? ` ${kit.tag(t('wh.ws.st.charged'), 'green')}` : ''}${n.type === 'handover' && n.afterUse ? ` ${kit.tag(t('wh.ws.st.after'), 'green')}` : ''}`;
       return {
         cls: 'ws-click',
         attrs: `data-ws-open="${esc(n.type === 'handover' ? n.id : n.handoverId || '')}"`,
@@ -600,6 +602,7 @@ window.AdminWarehouseWs = (() => {
     const q = kit.seesQty();
     const short = oneItem(kit, ho.lines);
     if (ho.status === 'cancelled') return `<div class="wcard ws-back"><div class="whead"><h2>${esc(t('wh.ws.back'))}</h2></div>${kit.rule('↩', esc(t('wh.ws.wasCancelled')))}</div>`;
+    if (ho.afterUse) return `<div class="wcard ws-back"><div class="whead"><h2>${esc(t('wh.ws.back'))}</h2></div>${kit.rule('✓', esc(t('wh.ws.afterUse', { when: ho.usedAt ? kit.when(ho.usedAt) : kit.day(ho.date) })), 'ok')}</div>`;
     const tot = { good: sum(ho.lines, 'good'), spoiled: sum(ho.lines, 'spoiled'), missing: sum(ho.lines, 'missing') };
     const rows = (ho.lines || []).map((l) => ({ cls: (Number(l.spoiled) || 0) + (Number(l.missing) || 0) > 0 ? 'flag' : '', cells: [esc(nameOf(kit, l, short)), ...['qty', ...KINDS].map((k) => (q && l[k] != null ? kit.num(l[k]) : '—'))] }));
     const cols = [[t('wh.col.item')], [t('wh.ws.col.sent'), 'n'], ...KINDS.map((k) => [t(`wh.ws.k.${k}`), 'n'])];
