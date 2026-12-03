@@ -973,6 +973,20 @@ approved; the "Test" lines are filled in as each stage is built.
   place, else the production place).
 - **Test:** the files listed under W-82 … W-89; the full `npm test` and `npm run test:e2e` before the [MERGE].
 
+### W-93. No printing in house: the warehouse pictures approved (stage 0)
+- **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat, after the 11 pictures (`docs/warehouse/pictures/ni-w*`,
+  drawn by `docs/warehouse/mockup-noinhouse/`; what each shows and the 16 proposals: `noinhouse-pictures.md`) of his
+  decision «No printing in house» (#240, `docs/no-inhouse/plan.md` §3.2, the main chat's comment on #202): **"Yes,
+  approved"**, all 16 proposals as drawn.
+- **Still open (asked the same day, not answered yet; not built until he answers):** (1) a new material not linked to a
+  product: the new kind «خامة» or today's «خامة سادة» (picture 7a); (2) a stock job of ready-made pieces: in «المخزن»
+  only, as drawn, or also in «الإنتاج».
+- **Needs the main chat:** its stage 2 events (send / back good) live; the send route taking several jobs of one
+  printer or workshop with the slip (proposals 1, 3); one stored field for the redo / gap decision shared by the job
+  card (`ni-2b`) and the warehouse return (proposal 9); the books of a stock job (proposal 11).
+- **Then:** the code, per the pictures; W-1, W-8, W-11, W-15, W-39, W-40, W-42, W-43, W-50, W-52, W-62, W-63, W-67,
+  W-69, W-84 and W-90 point 2 are updated as it is built.
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?
