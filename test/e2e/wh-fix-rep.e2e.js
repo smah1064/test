@@ -56,7 +56,7 @@ test.before(async () => {
   Object.assign(ids, { tee, mug, ink, vinyl, sup, house: house.id });
   assert.ok(tee.lines.length >= 40, `${tee.lines.length} T-shirt lines`);
   const lines = [];
-  tee.lines.forEach((l, i) => lines.push({ materialId: tee.id, variantId: l.id, counted: i === 0 ? 1500.5 : 45 }));
+  tee.lines.forEach((l, i) => lines.push({ materialId: tee.id, variantId: l.id, counted: i === 0 ? 1500 : 45 }));
   for (const l of mug.lines) lines.push({ materialId: mug.id, variantId: l.id, counted: 12 });
   lines.push({ materialId: ink.id, variantId: '', counted: 6.401 }, { materialId: vinyl.id, variantId: '', counted: 27 });
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines });
