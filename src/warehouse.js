@@ -30,7 +30,9 @@ const NOTE_PREFIX = { receipt: 'IN', issue: 'OUT', bulk: 'BLK', handover: 'WS', 
 /** The warehouse's own fields on a material: kept when Finance's older screen saves the material (it doesn't send them). */
 const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants', 'code', 'location',
   // (Phase 2, stage 4: each place's minimum, and whether the company-wide level was typed by hand: src/wh-minimums.js.)
-  'minAt', 'lowHand'];
+  'minAt', 'lowHand',
+  // (Stage 5: where it sits at each of our places other than `main`, whose shelf stays `location`.)
+  'locationAt'];
 const MAIN = stock.MAIN;
 /** Stage 2: the place a supplier's billed pieces wait at until counted in («في الطريق»): 'w-' + its party id (src/wh-receive.js). */
 const WAY = 'w-';
@@ -108,6 +110,12 @@ function savedVariants(db, product, overrides) {
       ...(o.minAt ? { minAt: o.minAt } : {}), ...(o.lowHand ? { lowHand: true } : {}) };
   });
 }
+
+/**
+ * Phase 2, stage 5: where an item sits at one of our places («رف 2-B»): `main`'s is `location` (as before), each other
+ * place's in `locationAt` (the QR label is the same everywhere; the shelf is per place). '' when not said.
+ */
+const locationOf = (m, placeId = MAIN) => String((placeId === MAIN ? m && m.location : m && m.locationAt && m.locationAt[placeId]) || '');
 
 // ---------- Places ----------
 /** Our warehouse, then every printer & workshop (W-2): [{ id, kind: 'main'|'house', name: { en, ar } }]. */
@@ -215,6 +223,7 @@ function itemRow(db, m, product, { reserved = {}, wasteHeld = {}, at = [MAIN], p
     ...(m.productId ? { productId: m.productId } : {}), ...(m.designId ? { designId: m.designId } : {}),
     ...(product ? { productName: name2(product.name), productCode: (skus.numbersOf(db, product) || {}).n || null } : {}),
     ...(m.code ? { code: m.code } : {}), ...(m.location ? { location: m.location } : {}),
+    ...(several && m.locationAt && Object.keys(m.locationAt).length ? { locationAt: Object.fromEntries(Object.entries(m.locationAt).filter(([p]) => live.includes(p))) } : {}),
     suppliers: m.suppliers || [], ...(m.note ? { note: m.note } : {}), ...(m.archived ? { archived: true } : {}), ...(m.gift ? { gift: true } : {}),
     byVariant: Boolean(m.productId && product), lines,
     shelf: sum('shelf'), reserved: sum('reserved'), wasteHeld: sum('wasteHeld'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'), between: sum('between'),
@@ -277,9 +286,22 @@ function cleanItem(db, body, { parties = [], products = [], cur = null } = {}) {
   if (code && !/^[A-Z0-9][A-Z0-9._-]{0,23}$/.test(code)) return { error: 'whItemCode' };
   if (code && (db.materials || []).some((m) => m.id !== (cur && cur.id) && !m.archived && String(m.code || '').toUpperCase() === code)) return { error: 'whItemCodeUsed' };
   const location = b.location === undefined ? (cur && cur.location) || '' : text(b.location, 24);
+  // (Stage 5: each other place's shelf, { [placeId]: text }; a place of ours, open, other than `main`.)
+  let locationAt = cur && cur.locationAt && typeof cur.locationAt === 'object' ? { ...cur.locationAt } : {};
+  if (b.locationAt !== undefined) {
+    if (!b.locationAt || typeof b.locationAt !== 'object' || Array.isArray(b.locationAt)) return { error: 'whPlaceUnknown' };
+    const live = places.liveIds(db);
+    for (const [pid, v] of Object.entries(b.locationAt)) {
+      if (pid === MAIN || !live.includes(pid)) return { error: 'whPlaceUnknown' };
+      const t = text(v, 24);
+      if (t) locationAt[pid] = t;
+      else delete locationAt[pid];
+    }
+  }
+  if (!Object.keys(locationAt).length) locationAt = null;
   // (Stage 4: a one-line item keeps its places' minimums the same way.)
   const own = cur && !product && mins.hasMins(cur) ? mins.fromForm(cur, base.material.lowAt == null ? null : base.material.lowAt, places.liveIds(db)) : null;
-  const item = { ...base.material, ...(own || {}), kind, mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}), ...(code ? { code } : {}), ...(location ? { location } : {}) };
+  const item = { ...base.material, ...(own || {}), kind, mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}), ...(code ? { code } : {}), ...(location ? { location } : {}), ...(locationAt ? { locationAt } : {}) };
   return { item };
 }
 /** The supply modes of an item (its own and its sizes × colours'), to compare who changed them. */
@@ -436,7 +458,7 @@ function applyOpening(db, lines, { date, at, by = null, newId, productOf, approv
 
 module.exports = {
   KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN, WAY, isWay, whereOf,
-  keepOf, kindOf, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
+  keepOf, locationOf, kindOf, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
   blankTaken, blankClashes, recipeState,
   nextNo, addNote, openedIds, cleanOpening, applyOpening,
 };

@@ -1573,15 +1573,21 @@ function mount(app, deps) {
   const many = (v) => (Array.isArray(v) ? v : v === undefined || v === '' ? [] : [v]).map(String);
   const langOf = (req) => (req.query.lang === 'en' ? 'en' : 'ar');
   // Labels to print: ?materialId=…(&materialId=…)&variantId=…&copies=, or ?noteId= (a receipt note: one per piece).
+  // (Phase 2, stage 5: the shelf on a label is the place's it is printed for: the place shown, else the person's first
+  // place, else the production place. The rest of the label is the same in every place.)
+  const labelPlace = (req) => {
+    const sc = scopeFor(req);
+    return sc.at.length === 1 ? sc.at[0] : (places.scopeOf(store.db, req.adminWho) || [places.production(store.db)])[0];
+  };
   app.get('/api/admin/warehouse/labels', guard, (req, res) => {
     const vids = many(req.query.variantId);
-    const r = whLabels.labelsFor(store.db, productOf, { materialIds: many(req.query.materialId), variantIds: vids.length ? vids : null, noteId: req.query.noteId ? String(req.query.noteId) : null, copies: req.query.copies, lang: langOf(req), designOf });
+    const r = whLabels.labelsFor(store.db, productOf, { materialIds: many(req.query.materialId), variantIds: vids.length ? vids : null, noteId: req.query.noteId ? String(req.query.noteId) : null, copies: req.query.copies, lang: langOf(req), designOf, placeId: labelPlace(req) });
     if (r.error) throw new HttpError(r.error === 'whLabelsEmpty' ? 400 : 404, r.error);
     res.json({ labels: r.labels });
   });
   // A scan, or a code or a name typed: ?q=. #231: { matches (20 at most), total (how many matched), more (left out) }.
   app.get('/api/admin/warehouse/scan', guard, (req, res) => {
-    const r = whLabels.search(store.db, productOf, String(req.query.q || '').slice(0, 300), langOf(req), { designOf });
+    const r = whLabels.search(store.db, productOf, String(req.query.q || '').slice(0, 300), langOf(req), { designOf, placeId: labelPlace(req) });
     res.json({ matches: r.matches, total: r.total, more: Math.max(0, r.total - r.matches.length) });
   });
   const period = (req) => {
@@ -1589,24 +1595,40 @@ function mount(app, deps) {
     if (p.error) throw new HttpError(400, p.error);
     return p;
   };
+  // (Phase 2, stage 5, pictures pl-6a and pl-6b: every report follows the place switcher; «كل الأماكن» by default for
+  // Management and Finance, a storekeeper's own places for him (W-89, W-90 point 12).)
+  const repWhere = (req) => { const sc = scopeFor(req); return { scope: sc, at: sc.at, several: places.several(store.db) }; };
   app.get('/api/admin/warehouse/reports/value', guard, (req, res) => {
-    res.json(view(req, { at: new Date().toISOString(), ...whReports.stockValue(store.db, productOf) }));
+    const w = repWhere(req);
+    const r = whReports.stockValue(store.db, productOf, { at: w.at });
+    // (`at` was the time of the report; the places shown are `places`.)
+    const { at: shownAt, ...rest } = r;
+    res.json(view(req, { at: new Date().toISOString(), ...rest, ...(w.several ? { places: shownAt.map((id) => ({ id, name: placeLabel(id) })) } : {}) }));
   });
   app.get('/api/admin/warehouse/reports/moves', guard, (req, res) => {
     const m = itemFor(req.query.materialId);
-    const r = whReports.movesOf(store.db, m.id, period(req));
+    const r = whReports.movesOf(store.db, m.id, { ...period(req), at: repWhere(req).at });
     res.json(view(req, { materialId: m.id, name: m.name, unit: m.unit, ...r, moves: r.moves.map((x) => ({ ...x, ...(x.partyId ? { partyName: partyName(x.partyId) } : {}) })) }));
   });
   app.get('/api/admin/warehouse/reports/workshops', guard, (req, res) => {
     const p = period(req);
-    res.json(view(req, { ...p, houses: whReports.houseLosses(store.db, p).map((r) => ({ ...r, partyName: partyName(r.partyId) })) }));
+    res.json(view(req, { ...p, houses: whReports.houseLosses(store.db, { ...p, at: repWhere(req).at }).map((r) => ({ ...r, partyName: partyName(r.partyId) })) }));
   });
   app.get('/api/admin/warehouse/reports/slow', guard, (req, res) => {
     const days = Math.min(365, Math.max(7, Math.floor(Number(req.query.days) || 60)));
-    res.json(view(req, { days, lines: whReports.slowLines(store.db, productOf, { days, today: day(new Date().toISOString()) }) }));
+    const w = repWhere(req);
+    res.json(view(req, { days, lines: whReports.slowLines(store.db, productOf, { days, today: day(new Date().toISOString()), at: w.at }).map((l) => (l.placeId ? { ...l, placeName: placeLabel(l.placeId) } : l)) }));
   });
   app.get('/api/admin/warehouse/reports/count-sheet', guard, (req, res) => {
-    res.json(whReports.countSheet(store.db, productOf, { today: day(new Date().toISOString()) }));
+    const w = repWhere(req);
+    const today = day(new Date().toISOString());
+    // (A sheet per place shown, each on its own page with the place's name and address; one place: as before.)
+    const sheets = w.at.map((p) => {
+      const sh = whReports.countSheet(store.db, productOf, { today, placeId: p });
+      const pl = places.list(store.db).find((x) => x.id === p);
+      return w.several ? { ...sh, placeId: p, name: placeLabel(p), ...(pl && pl.address ? { address: pl.address } : {}) } : sh;
+    });
+    res.json({ ...sheets[0], ...(w.several ? { sheets } : {}) });
   });
 
   // ---------- Photos on a note: the spoiled pieces of a return from a workshop (stage 3), a waste note (stage 4), what

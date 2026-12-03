@@ -151,3 +151,41 @@ test('slow-moving lines: on our shelf, not used for the days asked; the count sh
   assert.strictEqual(sheet.lines.length, 8);
   assert.ok(sheet.lines.every((l) => !('qty' in l) && !('system' in l) && !('counted' in l)), 'blind');
 });
+
+test('phase 2, stage 5: slow lines, workshop losses, labels and the count sheet, per place', () => {
+  const db = shop();
+  db.whPlaces = [{ id: 'p-nasr', name: { en: 'Nasr', ar: 'نصر' }, createdAt: at('2026-12-01') }];
+  db.materials.find((m) => m.id === 'm-tape').location = 'A-1';
+  db.materials.find((m) => m.id === 'm-tape').locationAt = { 'p-nasr': 'B-7' };
+  // (4 rolls of tape and 6 white M tees to Nasr on 2 Dec; main uses a roll in January; Nasr hands 2 tees to Al Nour.)
+  stock.transfer(db, { materialId: 'm-tape', qty: 4, from: { placeId: 'main' }, to: { placeId: 'p-nasr' }, date: '2026-12-02', at: at('2026-12-02'), id: newId() });
+  stock.transfer(db, { materialId: 'm-tee', qty: 6, from: { variantId: W_M, placeId: 'main' }, to: { variantId: W_M, placeId: 'p-nasr' }, date: '2026-12-02', at: at('2026-12-02'), id: newId() });
+  stock.transfer(db, { materialId: 'm-tape', qty: 1, from: { placeId: 'main' }, to: { placeId: 'h-nour' }, date: '2027-01-10', at: at('2027-01-10'), id: newId() });
+  whHouse.applyHandover(db, { party: NOUR, order: { number: 'POD-2' }, item: { id: 'it2' }, lines: [{ materialId: 'm-tee', variantId: W_M, qty: 2 }], date: '2026-12-20', at: at('2026-12-20'), by: 'k', newId, placeId: 'p-nasr' });
+  const slow = whReports.slowLines(db, productOf, { days: 60, today: '2027-02-15', at: ['main', 'p-nasr'] });
+  const said = slow.map((l) => [l.placeId, l.materialId, l.variantId, l.qty]);
+  // (Main's tape went to a workshop on 10 Jan: not slow there. Nasr's tape never moved: slow there. Nasr's tees were
+  // handed over on 20 Dec, more than 60 days before: slow.)
+  assert.ok(!said.some((x) => x[0] === 'main' && x[1] === 'm-tape'), JSON.stringify(said));
+  assert.ok(said.some((x) => x[0] === 'p-nasr' && x[1] === 'm-tape' && x[3] === 4), JSON.stringify(said));
+  assert.ok(said.some((x) => x[0] === 'p-nasr' && x[1] === 'm-tee' && x[2] === W_M && x[3] === 4), JSON.stringify(said));
+  assert.deepStrictEqual(whReports.slowLines(db, productOf, { days: 60, today: '2027-02-15', at: ['p-nasr'] }).map((l) => l.placeId).filter((p) => p !== 'p-nasr'), []);
+  // Workshop losses: the slip from Nasr is Nasr's, not main's.
+  assert.deepStrictEqual(whReports.houseLosses(db, { at: ['p-nasr'] }).map((r) => [r.partyId, r.handed]), [['h-nour', 2]]);
+  assert.deepStrictEqual(whReports.houseLosses(db, { at: ['main'] }), []);
+  assert.deepStrictEqual(whReports.houseLosses(db).map((r) => r.handed), [2], 'every place: as before');
+  // The value: the places add up to the whole, and to 1300.
+  const v = whReports.stockValue(db, productOf);
+  assert.strictEqual(v.whole, true);
+  assert.strictEqual(Math.round((v.total.ours.main.value + v.total.ours['p-nasr'].value + v.total.houses.value) * 100) / 100, v.total.all.value);
+  assert.strictEqual(v.total.all.value, b1300(db));
+  const vn = whReports.stockValue(db, productOf, { at: ['p-nasr'] });
+  assert.deepStrictEqual([vn.whole, vn.total.shown.value, vn.total.all], [false, v.total.ours['p-nasr'].value, undefined]);
+  assert.ok(vn.items.every((it) => it.shown && it.all === undefined && it.main === undefined));
+  // The shelf on the label and on the count sheet: the place's.
+  const lab = (p) => whLabels.labelsFor(db, productOf, { materialIds: ['m-tape'], placeId: p }).labels[0].location;
+  assert.deepStrictEqual([lab('main'), lab('p-nasr')], ['A-1', 'B-7']);
+  const tapeOn = (p) => whReports.countSheet(db, productOf, { today: '2026-12-29', placeId: p }).lines.find((l) => l.materialId === 'm-tape');
+  assert.deepStrictEqual([tapeOn('main').location, tapeOn('p-nasr').location], ['A-1', 'B-7']);
+  assert.strictEqual(whReports.countSheet(db, productOf, { today: '2026-12-29', placeId: 'p-nasr' }).placeId, 'p-nasr');
+});
