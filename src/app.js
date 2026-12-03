@@ -12075,12 +12075,135 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
   });
 
+  /**
+   * «ابعت الفيلم للمطبعة» (no printing in house, Management 3 Dec 2026, #240, pictures ni-4a / ni-4b, "yes for all"): the
+   * DTF film goes to a DTF printer, nothing is printed or pressed at our place. Each piece on it gets a work plan: the film
+   * at that printer, then the pressing at a workshop («كبس»), then its embroidery if it has some. The film's step is sent
+   * now (its trip with the film's number, its charge on the printer's account at its price list), so the piece is «عند
+   * المطابع والورش · فيلم F12». One message: the film's link (signed, 30 days; attached to an email when it fits), the
+   * agreed day and a note. { itemIds, houseId, channel: 'whatsapp'|'email', due: 'YYYY-MM-DD', note }.
+   */
+  app.post('/api/admin/dtf-film/send', requireAdmin, express.json(), async (req, res, next) => {
+    let held = [];
+    const escHtml = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+    try {
+      const b = req.body || {};
+      const ids = Array.isArray(b.itemIds) ? b.itemIds.map(String) : [];
+      const chosen = dtfOpen().filter((i) => ids.includes(i.id));
+      if (!chosen.length) throw new HttpError(400, 'itemNotFound');
+      const house = findHouse(b.houseId);
+      if (!house) throw new HttpError(404, 'houseNotFound');
+      const channel = b.channel === 'email' ? 'email' : 'whatsapp';
+      if (channel === 'email' && !house.email) throw new HttpError(400, 'houseNoEmail');
+      const wa = channel === 'whatsapp' ? dispatch.whatsappDigits(house.whatsapp) : '';
+      if (channel === 'whatsapp' && !wa) throw new HttpError(400, 'houseNoWhatsApp');
+      const due = b.due ? houseDueOf(b.due) : null;
+      if (!due) throw new HttpError(400, 'houseDue');
+      if (due < finToday()) throw new HttpError(400, 'houseDuePast');
+      const note = String(b.note || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 500);
+      for (const it of chosen) {
+        if (replacingItems.has(it.id) || filmMaking.has(it.id)) throw new HttpError(409, replacingItems.has(it.id) ? 'fileBeingReplaced' : 'filmBeingMade');
+        const f = store.findItem(it.id);
+        const dz = f && store.getDesign(f.item.designId);
+        if (!f || !dz || !approvedFilesMatch(f.item, dz)) throw new HttpError(409, 'notApproved');
+        if (f.order.cancelled) throw new HttpError(409, 'orderCancelled');
+        if (waitsForPayment(f.order)) throw new HttpError(409, 'notPaidYet');
+      }
+      for (const it of chosen) filmMaking.add(it.id);
+      held = chosen.map((it) => it.id);
+      const film = await buildFilm(chosen);
+      const batchId = store.mutate((db) => `F${(db.nextFilmNumber = (db.nextFilmNumber || 0) + 1)}`);
+      fs.mkdirSync(path.join(dataDir, 'films'), { recursive: true });
+      fs.writeFileSync(path.join(dataDir, 'films', `${batchId}.pdf`), film.pdf);
+      const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
+      const { token, expires } = dispatch.signLink(auth.linkKey, { film: batchId });
+      const link = `${siteUrl}/dl/${token}`;
+      const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
+      const ar = lang === 'ar';
+      const cm = Math.round(film.lengthIn * 2.54);
+      const prints = chosen.length;
+      const lines = [
+        ar ? `أهلًا ${house.name}،` : `Hello ${house.name},`,
+        ar ? `ده فيلم DTF ${batchId} من إبداع: عرضه ٥٦ سم وطوله حوالي ${i18n.arabicDigits(String(cm))} سم، ${i18n.arabicDigits(String(prints))} منتجات، معكوس.` : `This is DTF film ${batchId} from ebda3: 56 cm wide, about ${cm} cm long, ${prints} items, mirrored.`,
+        ar ? `مطلوب جاهز يوم ${dispatch.dayText(due, 'ar')}.` : `Needed ready on ${dispatch.dayText(due, 'en')}.`,
+        ...(note ? [ar ? `ملاحظة: ${note}` : `Note: ${note}`] : []),
+        '',
+        ar ? `الملف (اللينك شغال لحد ${dispatch.dayText(expires.slice(0, 10), 'ar')}):` : `The file (the link works until ${dispatch.dayText(expires.slice(0, 10), 'en')}):`,
+        link,
+      ];
+      const text = lines.join('\n');
+      let result;
+      if (channel === 'email') {
+        const attach = film.pdf.length <= 10 * 1024 * 1024;
+        const html = `<div dir="${ar ? 'rtl' : 'ltr'}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">${lines.map((l) => (l === link ? `<p><a href="${link}">${ar ? 'نزّل الفيلم PDF' : 'Download the film (PDF)'}</a></p>` : `<p>${escHtml(l)}</p>`)).join('')}</div>`;
+        try {
+          await notify.emailTo(house.email, ar ? `فيلم DTF ${batchId} من إبداع` : `DTF film ${batchId} from ebda3`, html, text, attach ? [{ name: `dtf-film-${batchId}.pdf`, data: film.pdf }] : []);
+        } catch (e) {
+          console.warn(`[houses] film ${batchId} to ${house.name} failed: ${e.message}`);
+          throw new HttpError(502, 'houseEmailFailed');
+        }
+        result = { status: 'sent', attached: attach };
+      } else {
+        result = { status: 'opened', whatsappUrl: `https://wa.me/${wa}?text=${encodeURIComponent(text)}` };
+      }
+      const at = new Date().toISOString();
+      const sent = store.mutate((db) => {
+        const out = [];
+        for (const c of chosen) {
+          const f = store.findItem(c.id);
+          if (!f || !['queued', 'printing'].includes(f.item.status) || f.item.plan || tripsOut(f.item).length) continue;
+          const { order, item } = f;
+          const design = store.getDesign(item.designId);
+          const filmSides = (design.sides || []).filter((sd) => (sd.process || item.process) !== 'embroidery').map((sd) => sd.id);
+          const embSides = (design.sides || []).filter((sd) => sd.process === 'embroidery').map((sd) => sd.id);
+          const lines = plans.linesOf(item, copiesOf(item)).map((l) => ({ key: l.key, qty: l.qty }));
+          item.plan = plans.cleanPlan(item, { parts: [{ lines }], steps: [{ process: 'dtf', sides: filmSides }, { process: 'press', sides: filmSides }, ...(embSides.length ? [{ process: 'embroidery', sides: embSides }] : [])] }, copiesOf(item));
+          const job = item.plan.jobs[0];
+          const step = item.plan.steps[0];
+          const trip = { state: 'away', houseId: house.id, houseName: house.name, at, step: 'sent', due, needsSample: false, samples: [], sample: null, log: [], film: batchId };
+          job.house = trip;
+          houseLog(trip, req, { kind: 'sent', channel, files: [`DTF film ${batchId}`], due });
+          const { amount, price } = jobListCost(item, house.id, item.plan, job, step);
+          const size = item.size && (item.size.id || item.size);
+          (db.jobCharges ||= []).push({
+            id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
+            date: finance.dayOf(at), amount, priced: Boolean(price),
+            text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''} · DTF ${batchId}`, productId: item.productId,
+            jobId: job.id, process: 'dtf', part: job.part, film: batchId, createdAt: at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
+          });
+          item.sends = [...(item.sends || []), { id: crypto.randomUUID(), houseId: house.id, houseName: house.name, channel, to: channel === 'email' ? house.email : `+${wa}`, files: [`DTF film ${batchId}`], at, status: result.status, jobId: job.id, film: batchId }].slice(-20);
+          item.filmBatch = { id: batchId, at, houseId: house.id, houseName: house.name };
+          if (item.status === 'queued') {
+            item.status = 'printing';
+            item.history.push({ status: 'printing', at });
+          }
+          out.push({ id: item.id, orderNumber: order.number, productName: item.productName });
+        }
+        return out;
+      });
+      res.locals.summary = enAr(`DTF film ${batchId} sent to ${house.name}: ${sent.length} items`, `فيلم DTF ${batchId} اتبعت لـ ${house.name}: ${sent.length} منتجات`);
+      res.json({ ...result, film: batchId, lengthIn: film.lengthIn, house: { id: house.id, name: house.name }, due, items: sent });
+    } catch (e) {
+      next(e);
+    } finally {
+      for (const id of held) filmMaking.delete(id);
+    }
+  });
+
   // Download links in the messages to printing houses (signed, expire after 30 days).
   app.get('/dl/:token', async (req, res, next) => {
     try {
       rateLimit(req, 'downloads');
       const link = dispatch.readLink(auth.linkKey, req.params.token);
       if (!link) throw new HttpError(404, 'linkExpired');
+      // (A DTF film sent to a printer, #240: its saved file.)
+      if (link.film) {
+        const fp = path.join(dataDir, 'films', `${link.film}.pdf`);
+        if (!fs.existsSync(fp)) throw new HttpError(404, 'linkExpired');
+        res.set('Cache-Control', 'private, no-store');
+        res.set('X-Robots-Tag', 'noindex');
+        return res.download(fp, `dtf-film-${link.film}.pdf`);
+      }
       const design = UUID_RE.test(link.designId) && store.getDesign(link.designId);
       if (!design || !design.orderId) throw new HttpError(404, 'linkExpired');
       const f = await makeFile(design, link.side, link.format, { rows: link.rows || null });
@@ -12099,6 +12222,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order.items.forEach((item, i) => {
         const method = item.process || getProduct(item.productId)?.process;
         if (item.kind === 'gangsheet' || !(item.status === 'queued' || item.status === 'printing')) return;
+        // (No printing in house, #240: only what isn't at a printer or workshop yet, nor planned already; the film is sent
+        // to a DTF printer as the first step of each piece's plan.)
+        if (tripsOut(item).length || item.plan) return;
         if (method === 'dtf') return list.push(adminItem(order, item, i));
         // Embroidered chest with a DTF-printed back: on the film with its printed sides only.
         const a = adminItem(order, item, i);
@@ -12108,7 +12234,71 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     return list.sort((a, b) => a.orderedAt.localeCompare(b.orderedAt));
   };
-  app.get('/api/admin/dtf-items', requireAdmin, (req, res) => res.json({ items: dtfOpen(), rollWidthIn: 22 }));
+  /** The film's PDF for the chosen jobs: every transfer of every piece, labelled (one per name-list row, per size line). */
+  async function buildFilm(chosen) {
+    const pieces = [];
+    for (const it of chosen) {
+      // Name lists: one transfer per row, each with that row's name (background + the row's picture).
+      const design = it.merge && store.getDesign(it.designId);
+      if (design && design.merge) {
+        const lays = await merge.layers(design, (n) => fs.readFileSync(store.designFile(design.id, n)), { keepAlpha: true });
+        const list = readMergeList(design);
+        for (const lay of lays) {
+          const sd = lay.side;
+          for (let r = 0; r < design.merge.count; r++) {
+            let png = lay.base;
+            if (lay.overlays && lay.overlays[r]) {
+              // The row's picture goes in its box (print pixels), as in the name-list PDF.
+              const bx = lay.box;
+              const name = await sharp()(lay.overlays[r]).resize(Math.max(1, Math.round(bx.w)), Math.max(1, Math.round(bx.h)), { fit: 'fill' }).png().toBuffer();
+              png = await sharp()(lay.base, { limitInputPixels: 130e6 }).composite([{ input: name, left: Math.round(bx.x), top: Math.round(bx.y) }]).png().toBuffer();
+            }
+            // Film labels use a Latin font: Latin text only, plus the row's size so each name goes on the right garment.
+            const row = (list && list.rows[r]) || [];
+            const vc = design.merge.variantCols || {};
+            const size = vc.size >= 0 ? row[vc.size] : pickEn(it.size.label);
+            const who = [row.filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' / ').replace(/[^\x20-\x7e]+/g, '').trim(), size && `size ${String(size).replace(/[^\x20-\x7e]+/g, '')}`].filter(Boolean).join(' · ');
+            pieces.push({
+              png,
+              widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
+              heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
+              label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${r + 1}/${design.merge.count}${who ? ` ${who}` : ''}`.slice(0, 120),
+            });
+          }
+        }
+        continue;
+      }
+      // One transfer per piece: an item of several sizes / colours gets one per piece, labelled with its size.
+      const lines = Array.isArray(it.quantities) && it.quantities.length ? it.quantities.map((l) => ({ label: [pickEn(l.color && l.color.name), pickEn(l.size.label)].filter(Boolean).join(' '), qty: l.qty })) : [{ label: pickEn(it.size.label), qty: 1 }];
+      for (const sd of it.sides) {
+        if (sd.process === 'embroidery') continue; // stitched, not printed
+        const png = fs.readFileSync(store.designFile(it.designId, `${sd.id}-print.png`));
+        for (const line of lines) {
+          for (let k = 0; k < line.qty; k++) {
+            pieces.push({
+              png,
+              widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
+              heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
+              label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${line.label}`,
+            });
+          }
+        }
+      }
+    }
+    return printfiles.filmPdf(pieces, { title: 'DTF film' });
+  }
+  app.get('/api/admin/dtf-items', requireAdmin, (req, res) => {
+    const items = dtfOpen();
+    // The places the film can go to (#240): each printer or workshop with the products it makes DTF for (from each
+    // product's «المطابع والورش»), and how it can be reached.
+    printersOnce();
+    const lists = store.db.productPrinters || {};
+    const houseList = houses().filter((h) => !h.gone).map((h) => ({
+      id: h.id, name: h.name, whatsapp: Boolean(dispatch.whatsappDigits(h.whatsapp)), email: Boolean(h.email), prefer: h.prefer || null,
+      dtfFor: Object.keys(lists).filter((pid) => (lists[pid] || []).some((x) => x.houseId === h.id && (x.kinds || []).includes('dtf'))),
+    }));
+    res.json({ items, rollWidthIn: 22, houses: houseList });
+  });
   app.post('/api/admin/dtf-film', requireAdmin, express.json(), async (req, res, next) => {
     let filmHeld = [];
     try {
@@ -12126,56 +12316,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (While the film is made, its jobs can't be sent back to Review: one sent back meanwhile stayed on it. QA 25 Nov.)
       for (const it of chosen) filmMaking.add(it.id);
       filmHeld = chosen.map((it) => it.id);
-      const pieces = [];
-      for (const it of chosen) {
-        // Name lists: one transfer per row, each with that row's name (background + the row's picture).
-        const design = it.merge && store.getDesign(it.designId);
-        if (design && design.merge) {
-          const lays = await merge.layers(design, (n) => fs.readFileSync(store.designFile(design.id, n)), { keepAlpha: true });
-          const list = readMergeList(design);
-          for (const lay of lays) {
-            const sd = lay.side;
-            for (let r = 0; r < design.merge.count; r++) {
-              let png = lay.base;
-              if (lay.overlays && lay.overlays[r]) {
-                // The row's picture goes in its box (print pixels), as in the name-list PDF.
-                const bx = lay.box;
-                const name = await sharp()(lay.overlays[r]).resize(Math.max(1, Math.round(bx.w)), Math.max(1, Math.round(bx.h)), { fit: 'fill' }).png().toBuffer();
-                png = await sharp()(lay.base, { limitInputPixels: 130e6 }).composite([{ input: name, left: Math.round(bx.x), top: Math.round(bx.y) }]).png().toBuffer();
-              }
-              // Film labels use a Latin font: Latin text only, plus the row's size so each name goes on the right garment.
-              const row = (list && list.rows[r]) || [];
-              const vc = design.merge.variantCols || {};
-              const size = vc.size >= 0 ? row[vc.size] : pickEn(it.size.label);
-              const who = [row.filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' / ').replace(/[^\x20-\x7e]+/g, '').trim(), size && `size ${String(size).replace(/[^\x20-\x7e]+/g, '')}`].filter(Boolean).join(' · ');
-              pieces.push({
-                png,
-                widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
-                heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
-                label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${r + 1}/${design.merge.count}${who ? ` ${who}` : ''}`.slice(0, 120),
-              });
-            }
-          }
-          continue;
-        }
-        // One transfer per piece: an item of several sizes / colours gets one per piece, labelled with its size.
-        const lines = Array.isArray(it.quantities) && it.quantities.length ? it.quantities.map((l) => ({ label: [pickEn(l.color && l.color.name), pickEn(l.size.label)].filter(Boolean).join(' '), qty: l.qty })) : [{ label: pickEn(it.size.label), qty: 1 }];
-        for (const sd of it.sides) {
-          if (sd.process === 'embroidery') continue; // stitched, not printed
-          const png = fs.readFileSync(store.designFile(it.designId, `${sd.id}-print.png`));
-          for (const line of lines) {
-            for (let k = 0; k < line.qty; k++) {
-              pieces.push({
-                png,
-                widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
-                heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
-                label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${line.label}`,
-              });
-            }
-          }
-        }
+      const film = await buildFilm(chosen);
+      // («شوف الفيلم PDF» before sending, #240: the file only, no number given out and nothing marked.)
+      if (req.body && req.body.preview === true) {
+        res.set('X-Film-Length-In', film.lengthIn.toFixed(2));
+        res.set('Access-Control-Expose-Headers', 'X-Film-Length-In');
+        return res.type('pdf').attachment('dtf-film-preview.pdf').send(film.pdf);
       }
-      const film = await printfiles.filmPdf(pieces, { title: 'DTF film' });
       const at = new Date().toISOString();
       // Number the film under the lock, so two copies never hand out the same number.
       const batchId = store.mutate((db) => {

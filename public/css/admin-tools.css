@@ -59,3 +59,23 @@
   .na-row.tl-tick { padding-inline-start: 4px; }
   .tl-tick > input { margin: 11px 7px; }
 }
+
+/* «فيلم DTF» sent to a DTF printer (no printing in house, Management 3 Dec 2026, #240): the pieces and, beside them,
+   the card that sends the film; one column on a phone (the card under the list). */
+.film-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 16px; align-items: start; }
+.film-grid > .tl-sec { margin: 0; }
+.film-send { display: grid; gap: 12px; position: sticky; top: 12px; }
+.film-send h2 { margin: 0; font-size: 18px; }
+.film-send .film-what { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--bg-soft, #f6f7f9); border-radius: 12px; padding: 10px 12px; }
+.film-send .film-houses { display: grid; gap: 8px; }
+.film-send .film-house { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.film-send .film-house:has(input:checked) { border-color: var(--ink, #111); box-shadow: 0 0 0 1px var(--ink, #111); }
+.film-send .film-chan { display: flex; gap: 8px; flex-wrap: wrap; }
+.film-send .film-chan label { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.film-send input[type=date], .film-send textarea { width: 100%; min-height: 44px; box-sizing: border-box; }
+.film-send .film-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: #eef4ff; color: #1d3f8f; font-weight: 600; }
+.film-send .btn-primary { min-height: 48px; width: 100%; }
+#film-sent .film-done { display: grid; gap: 10px; margin-bottom: 14px; }
+#film-sent .film-press { background: #eef4ff; border: 1px solid #c9d8ff; }
+#film-sent .row { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 900px) { .film-grid { grid-template-columns: minmax(0, 1fr); } .film-send { position: static; } }
