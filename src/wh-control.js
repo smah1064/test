@@ -484,7 +484,8 @@ function readyFor(db, item, readyFrom, args, placeId = MAIN) {
   for (const p of [placeId, ...live.filter((x) => x !== placeId)]) {
     const held = whHouse.wasteHeld(db, p);
     for (const m of db.materials || []) {
-      if (m.archived || wh.kindOf(db, m) !== 'ready' || m.productId !== item.productId || m.designId !== readyFrom || !opened.has(m.id)) continue;
+      // (W-95: items saved as ready-made pieces before the kinds' change; this flow goes once they are sorted again.)
+      if (m.archived || m.kind !== 'ready' || m.productId !== item.productId || m.designId !== readyFrom || !opened.has(m.id)) continue;
       const lines = stock.itemLines(m, item, Math.max(1, Number(args && args.pieces) || 1)).map((l) => ({ variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty }));
       // (#222: not a piece waste waiting for Management holds.)
       if (lines.every((l) => whHouse.shelfFree(db, m, l.variantId, held, p).free + 1e-9 >= l.qty)) return { materialId: m.id, lines, ...atField(p) };

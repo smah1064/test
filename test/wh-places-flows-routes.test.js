@@ -137,20 +137,26 @@ test('two places: receiving goes into the place that counts it in (W-87); each s
 });
 
 test('waste and bulk issue at the storekeeper\'s place (W-89); the home counts that place\'s shelf', async () => {
-  let r = await call('/api/admin/warehouse/waste', 'POST', { lines: line(1), reason: 'وقع' }, karim);
+  let r = await call('/api/admin/warehouse/waste', 'POST', { lines: line(2), reason: 'وقع' }, karim);
   assert.strictEqual(r.status, 201, r.text);
   const wst = r.json.note.id;
   assert.deepStrictEqual([note(wst).placeId, note(wst).status, at(nasr)], [nasr, 'waiting', 6]);
   // Waiting, it holds Nasr City's pieces, not Main's (#222 per place).
   const row = async (q) => (await call(`/api/admin/warehouse/items/${mat}?place=${q}`)).json.item.lines.find((l) => l.id === vid);
-  assert.deepStrictEqual([(await row(nasr)).wasteHeld, (await row(nasr)).available], [1, 5]);
+  assert.deepStrictEqual([(await row(nasr)).wasteHeld, (await row(nasr)).available], [2, 4]);
   assert.deepStrictEqual([(await row('main')).wasteHeld, (await row('main')).available], [0, 11]);
   assert.strictEqual((await call(`/api/admin/warehouse/waste/${wst}/decide`, 'POST', { approve: true })).status, 200);
-  assert.deepStrictEqual([at(nasr), at('main')], [5, 11]);
-  r = await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: line(1) }, karim);
+  assert.deepStrictEqual([at(nasr), at('main')], [4, 11]);
+  // (W-95: a blank is never issued in bulk; packaging is, for our packing, from the storekeeper's place.)
+  assert.strictEqual((await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: line(1) }, karim)).json.code, 'whBulkBlank');
+  const box = (await call('/api/admin/warehouse/items', 'POST', { name: 'Mug box', unit: 'piece', kind: 'packaging' })).json.item.id;
+  assert.strictEqual((await call('/api/admin/warehouse/opening', 'POST', { lines: [{ materialId: box, variantId: '', counted: 0 }] })).status, 200);
+  assert.strictEqual((await call('/api/admin/warehouse/receipts', 'POST', { partyId: sup, lines: [{ materialId: box, variantId: '', qty: 3 }] }, karim)).status, 201);
+  const boxes = (placeId) => stock.stockOf(db(), box, { placeId }).qty;
+  r = await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: [{ materialId: box, variantId: '', qty: 1 }] }, karim);
   assert.strictEqual(r.status, 201, r.text);
-  assert.deepStrictEqual([note(r.json.note.id).placeId, at(nasr)], [nasr, 4]);
-  assert.strictEqual((await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: line(1), place: 'main' }, karim)).status, 403);
+  assert.deepStrictEqual([note(r.json.note.id).placeId, boxes(nasr), boxes('main')], [nasr, 2, 0]);
+  assert.strictEqual((await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: [{ materialId: box, variantId: '', qty: 1 }], place: 'main' }, karim)).status, 403);
   // Karim's waste list: his place's only.
   const w = (await call('/api/admin/warehouse/waste', 'GET', undefined, karim)).json;
   assert.deepStrictEqual(w.notes.map((n) => n.no), ['WST-0002']);

@@ -48,7 +48,7 @@ test('pieces take whole numbers in receipts, bulk issues, hand-overs and waste; 
   assert.strictEqual(rec(TEE_L('٣')).lines[0].qty, 3);
   assert.strictEqual(rec(FILM_L(2.5)).lines[0].qty, 2.5);
   assert.deepStrictEqual(whOut.cleanBulk(db, { to: 'packing', lines: [{ materialId: 'm-box', variantId: '', qty: 1.5 }] }, { productOf }), whole('Box'));
-  assert.strictEqual(whOut.cleanBulk(db, { to: 'printing', lines: FILM_L(1.25) }, { productOf }).lines[0].qty, 1.25);
+  assert.strictEqual(whOut.cleanBulk(db, { to: 'house', houseId: '1', lines: FILM_L(1.25) }, { productOf, parties: [HOUSE] }).lines[0].qty, 1.25);
   assert.deepStrictEqual(whHouse.cleanHandover(db, { houseId: '1', lines: TEE_L(1.5) }, { parties: [HOUSE], productOf }), whole('Tee blank'));
   assert.deepStrictEqual(whControl.cleanWaste(db, { lines: TEE_L(0.5), reason: 'torn' }, { productOf }), whole('Tee blank'));
   assert.strictEqual(whControl.cleanWaste(db, { lines: FILM_L(0.4), reason: 'creased' }, { productOf }).lines[0].qty, 0.4);
