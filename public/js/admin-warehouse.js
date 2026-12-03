@@ -26,6 +26,8 @@ window.AdminWarehouse = (() => {
     { id: 'items', perm: 'wh' },
     { id: 'in', perm: 'wh' },
     { id: 'out', perm: 'wh' },
+    // (Phase 2, stage 2: transfers between our places, W-85; in the row only with two places or more.)
+    { id: 'tr', perm: 'wh', several: true },
     { id: 'ws', perm: 'wh' },
     { id: 'count', perm: 'wh' },
     { id: 'buy', perm: 'wh' },
@@ -44,6 +46,7 @@ window.AdminWarehouse = (() => {
       in: n(d.toReceive),
       out: n(d.toIssue) + n(d.usedWithoutNote),
       ws: n(d.workshopsDue),
+      tr: n(d.trToReceive),
       count: n(d.countsOpen) + (d.monthCountDue ? 1 : 0) + (d.spotDue ? 1 : 0),
       buy: n(d.toBuy),
     };
@@ -85,6 +88,8 @@ window.AdminWarehouse = (() => {
   const can = (perm) => Boolean(H && H.can(perm));
   /** A part's permission: 'owner' is Management's alone (the «الأماكن» page). */
   const allowed = (perm) => (perm === 'owner' ? owner() : can(perm));
+  /** The parts this person sees now: a part for several places («التحويلات») only once there are two places or more. */
+  const shownViews = () => viewsFor(allowed, Object.keys(PARTS)).filter((v) => !v.several || Boolean(S.home && S.home.where && S.home.where.several));
   const owner = () => Boolean(H && H.access() && H.access().owner);
   const phone = () => window.matchMedia('(max-width: 700px)').matches;
   /** A number in the page's digits (Arabic-Indic in Arabic), up to 3 decimals; a minus as «−». */
@@ -120,7 +125,7 @@ window.AdminWarehouse = (() => {
   const MODE_CLS = { stock: 'green', perOrder: 'violet', house: 'blue' };
   const kindTag = (k) => (k ? tag(t(`wh.kind.${k}`), KIND_CLS[k] || '') : '');
   const modeTag = (m) => (m ? tag(t(`wh.mode.${m}`), MODE_CLS[m] || '') : '');
-  const NOTE_CLS = { receipt: 'green', issue: 'amber', bulk: 'violet', handover: 'blue', back: 'blue', return: 'green', waste: 'red', count: '' };
+  const NOTE_CLS = { receipt: 'green', issue: 'amber', bulk: 'violet', handover: 'blue', back: 'blue', return: 'green', waste: 'red', count: '', transfer: 'violet' };
   const noteTag = (type) => tag(t(`wh.note.${type}`), NOTE_CLS[type] || '');
   const unit = (u) => t(`fin.unit.${u || 'piece'}`);
   const ico = (e, cls = '') => `<span class="ico ${cls}" aria-hidden="true">${e}</span>`;
@@ -393,7 +398,7 @@ window.AdminWarehouse = (() => {
   async function show({ auto = false } = {}) {
     const root = $('wh-root');
     if (!root) return;
-    const views = viewsFor(allowed, Object.keys(PARTS));
+    const views = shownViews();
     if (!S.view || !views.some((v) => v.id === S.view)) S.view = 'home';
     if (auto) {
       const a = document.activeElement;
@@ -465,7 +470,7 @@ window.AdminWarehouse = (() => {
     if (cut) stripShow(strip, cut, true);
   }
   function partsRow() {
-    const views = viewsFor(allowed, Object.keys(PARTS)).filter((v) => v.strip !== false);
+    const views = shownViews().filter((v) => v.strip !== false);
     const b = badges(S.home && S.home.todo);
     return `<div class="wh-strip-wrap"><div class="parts" data-wh-strip role="tablist" aria-label="${esc(t('wh.title'))}">${views.map((v) => `<button type="button" role="tab" class="part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-wh-view="${v.id}">${esc(t(`wh.tab.${v.id}`))}${b[v.id] ? ` <span class="n">${num(b[v.id])}</span>` : ''}</button>`).join('')}</div>${stripArrow('left')}${stripArrow('right')}</div>`;
   }
@@ -548,13 +553,15 @@ window.AdminWarehouse = (() => {
     const go = (view, label, cls = 'btn-dark', extra = '') => (!PARTS[view] ? '' : `<div class="wacts"><button type="button" class="btn btn-sm ${cls}" data-wh-view="${view}" ${extra}>${esc(label)}</button></div>`);
     if (h.opening && (h.opening.toCount || []).length && has('wh.count')) todo.push(row(ico('🧮', 'amber'), esc(t(`wh.todo.opening.${formOf(h.opening.toCount.length)}`, { n: num(h.opening.toCount.length) })), esc(t('wh.todo.openingSub')), go('count', t('wh.todo.openingGo'))));
     if (d.toReceive) todo.push(row(ico('📦', 'blue'), esc(t('wh.todo.toReceive', { n: num(d.toReceive) })), esc(t('wh.todo.toReceiveSub')), has('wh.receive') ? go('in', t('wh.todo.toReceiveGo')) : ''));
+    // (Phase 2, stage 2: transfers on the way to the place shown, to count when they arrive.)
+    if (d.trToReceive) todo.push(row(ico('🚚', 'violet'), esc(t(`wh.todo.trToReceive.${formOf(d.trToReceive)}`, { n: num(d.trToReceive) })), esc(t('wh.todo.trToReceiveSub')), has('wh.receive') ? go('tr', t('wh.todo.trGo')) : ''));
     if (d.toIssue) todo.push(row(ico('🧵', 'amber'), esc(t('wh.todo.toIssue', { n: num(d.toIssue) })), esc(d.waitingStock ? t('wh.todo.toIssueShort', { n: num(d.waitingStock) }) : t('wh.todo.toIssueSub')), has('wh.issue') ? go('out', t('wh.todo.toIssueGo')) : ''));
     if (d.usedWithoutNote) todo.push(row(ico('⚠️', 'red'), esc(t('wh.todo.used', { n: num(d.usedWithoutNote) })), esc(t('wh.todo.usedSub')), has('wh.issue') ? go('out', t('wh.todo.usedGo'), '') : ''));
     if (d.workshopsDue) todo.push(row(ico('🏭', 'violet'), esc(t('wh.todo.wsDue', { n: num(d.workshopsDue) })), esc(t('wh.todo.wsDueSub')), go('ws', t('wh.todo.wsDueGo'), '')));
     if (d.monthCountDue) todo.push(row(ico('🗓️', 'amber'), esc(t('wh.todo.month')), esc(t('wh.todo.monthSub')), has('wh.count') ? go('count', t('wh.todo.countGo'), '') : ''));
     if (d.spotDue) todo.push(row(ico('🔍', 'green'), esc(t('wh.todo.spot')), esc(t('wh.todo.spotSub')), has('wh.count') ? go('count', t('wh.todo.countGo'), '') : ''));
     if (d.countsOpen) todo.push(row(ico('🧮'), esc(t('wh.todo.countsOpen', { n: num(d.countsOpen) })), '', go('count', t('wh.todo.open'), '')));
-    const waits = (d.countsWaiting || 0) + (d.wasteWaiting || 0) + (d.gapsWaiting || 0);
+    const waits = (d.countsWaiting || 0) + (d.wasteWaiting || 0) + (d.gapsWaiting || 0) + (d.trGaps || 0);
     if (waits) todo.push(row(ico('✋', 'amber'), esc(t('wh.todo.waitsMgmt', { n: num(waits) })), esc(t('wh.todo.waitsMgmtSub')), owner() ? `<div class="wacts"><button type="button" class="btn btn-sm" data-wh-approvals>${esc(t('wh.todo.approvalsGo'))}</button></div>` : ''));
     // #230: products linked to two blanks or more (made before the rule): keep one, archive the other.
     if (d.blankClash) todo.push(row(ico('🔗', 'red'), esc(t(`wh.todo.blankClash.${formOf(d.blankClash)}`, { n: num(d.blankClash) })), esc(t('wh.todo.blankClashSub')), has('wh.items') ? go('items', t('wh.todo.blankClashGo'), '') : ''));
@@ -588,6 +595,7 @@ window.AdminWarehouse = (() => {
     if (n.type === 'receipt') return dots([n.partyId ? partyName(n.partyId) : '', lines]);
     if (n.type === 'bulk') return `${lines} ← ${t(`wh.to.${n.to || 'printing'}`)}`;
     if (n.type === 'handover' || n.type === 'back') return dots([placeName(n.partyId) || partyName(n.partyId), ord, lines]);
+    if (n.type === 'transfer') return dots([`${tr((ourPlace(n.from) || {}).name) || n.from} ${ar() ? '←' : '→'} ${tr((ourPlace(n.to) || {}).name) || n.to}`, lines]);
     if (n.type === 'count') return `${t(`wh.countKind.${n.opening ? 'opening' : n.kind || 'free'}`)}${ar() ? '، ' : ' · '}${linesN((n.lines || []).length)}`;
     if (n.type === 'waste') return dots([n.reason, lines]);
     return dots([ord, lines]);
@@ -596,6 +604,7 @@ window.AdminWarehouse = (() => {
   function noteQty(n) {
     const sum = (n.lines || []).reduce((s, l) => s + (Number(l.qty) || 0) + (Number(l.good) || 0) + (Number(l.unused) || 0) + (Number(l.spoiled) || 0) + (Number(l.missing) || 0), 0);
     if (n.type === 'count') return '±';
+    if (n.type === 'transfer') return `⇄${num(sum)}`;
     const sign = ['receipt', 'return', 'back'].includes(n.type) ? '+' : '−';
     return `${sign}${num(sum)}`;
   }

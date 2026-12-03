@@ -32,7 +32,9 @@ const labels = require('../src/wh-labels');
 test('loads without a page: the helpers and the register', () => {
   assert.strictEqual(typeof H.viewsFor, 'function');
   assert.strictEqual(typeof W.register, 'function');
-  assert.deepStrictEqual(plain(H.VIEWS).filter((v) => v.strip !== false).map((v) => v.id), ['home', 'items', 'in', 'out', 'ws', 'count', 'buy', 'qr', 'rep'], 'the picture\'s order (wh-1)');
+  // (Phase 2: «التحويلات» after «صرف», as picture pl-1; shown only with two places or more.)
+  assert.deepStrictEqual(plain(H.VIEWS).filter((v) => v.strip !== false).map((v) => v.id), ['home', 'items', 'in', 'out', 'tr', 'ws', 'count', 'buy', 'qr', 'rep'], 'the picture\'s order (wh-1, pl-1)');
+  assert.deepStrictEqual(plain(H.VIEWS).find((v) => v.id === 'tr'), { id: 'tr', perm: 'wh', several: true });
   // (Phase 2: «الأماكن» is Management's page, opened from «⚙️ الأماكن» beside the place switcher, not a part of the row.)
   assert.deepStrictEqual(plain(H.VIEWS).find((v) => v.id === 'places'), { id: 'places', perm: 'owner', strip: false });
 });
@@ -47,9 +49,9 @@ test('the parts each person sees: home always, a part only once its file is on t
 });
 
 test('the numbers on the parts\' buttons come from the home\'s to-dos (nothing below 1 is shown)', () => {
-  assert.deepStrictEqual(plain(H.badges({ toReceive: 2, toIssue: 3, usedWithoutNote: 1, workshopsDue: 0, countsOpen: 1, monthCountDue: true, spotDue: false, toBuy: 5 })), { in: 2, out: 4, ws: 0, count: 2, buy: 5 });
-  assert.deepStrictEqual(plain(H.badges(null)), { in: 0, out: 0, ws: 0, count: 0, buy: 0 });
-  assert.deepStrictEqual(plain(H.badges({ toReceive: -1, toIssue: 'x', toBuy: '3' })), { in: 0, out: 0, ws: 0, count: 0, buy: 3 });
+  assert.deepStrictEqual(plain(H.badges({ toReceive: 2, toIssue: 3, usedWithoutNote: 1, workshopsDue: 0, countsOpen: 1, monthCountDue: true, spotDue: false, toBuy: 5 })), { in: 2, out: 4, ws: 0, tr: 0, count: 2, buy: 5 });
+  assert.deepStrictEqual(plain(H.badges(null)), { in: 0, out: 0, ws: 0, tr: 0, count: 0, buy: 0 });
+  assert.deepStrictEqual(plain(H.badges({ toReceive: -1, toIssue: 'x', toBuy: '3', trToReceive: 2 })), { in: 0, out: 0, ws: 0, tr: 2, count: 0, buy: 3 });
 });
 
 test('QA, 3 Dec: the storekeeper\'s role has its words under his name in the menu (not «sh.role.warehouse»)', () => {
