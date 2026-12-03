@@ -179,7 +179,8 @@ test('DTF film on a phone and in English', { timeout: 120000 }, async () => {
     await phoneFit(a.page, '#tab-film button, #tab-film .film-row, #tab-film summary');
     // The main action, «ابعت الفيلم للمطبعة», is the full width, in its card under the list (one column on a phone).
     const b = await a.page.locator('#film-send-go').boundingBox();
-    assert.ok(b.width > 300, `the main button is full width (${b.width})`);
+    const card = await a.page.locator('#film-send').boundingBox();
+    assert.ok(card.width > 320 && b.width > card.width - 50, `the main button is the card's full width (${b.width} of ${card.width})`);
     assert.ok(b.y > (await a.page.locator('#film-list').boundingBox()).y);
     await shot(a.page, 'film-m360-ar');
     clean(a.page);
@@ -190,7 +191,7 @@ test('DTF film on a phone and in English', { timeout: 120000 }, async () => {
   try {
     await goTab(e.page, 'film');
     await e.page.waitForSelector('#film-list .film-row');
-    assert.match(await e.page.innerText('#film-lead'), /nested on 56 cm film/);
+    assert.match(await e.page.innerText('#film-lead'), /send to a DTF printer; we nest them on 56 cm film, and the printer prints it\. Nothing is printed or pressed at our place\./);
     assert.match(await e.page.innerText('#film-count'), /^\d of 1 chosen$/);
     assert.match(await e.page.innerText('#film-all'), /^Choose (all|none)$/);
     assert.match(await e.page.innerText('#film-how summary'), /How the film is made/);
@@ -198,12 +199,11 @@ test('DTF film on a phone and in English', { timeout: 120000 }, async () => {
   } finally {
     await e.ctx.close();
   }
-  // (The film's printer goes: the printing houses' test starts with none. Its account and jobs stay.)
-  const filmHouse = (await asOwner('/api/admin/houses')).houses.find((h) => h.name === 'مطبعة الفيلم');
-  if (filmHouse) await asOwner(`/api/admin/houses/${filmHouse.id}`, 'DELETE');
 });
 
 test('Printing houses: add behind its button, groups with exceptions, toasts with Undo, delete asked in the page', { timeout: 300000 }, async () => {
+  // (The DTF film's printer goes first: this starts with none. Its account and jobs stay.)
+  for (const h of (await asOwner('/api/admin/houses')).houses) await asOwner(`/api/admin/houses/${h.id}`, 'DELETE');
   const { ctx, page } = await signIn('owner');
   try {
     await goTab(page, 'houses');

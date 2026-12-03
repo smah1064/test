@@ -97,7 +97,10 @@ test('Production: rows, the job card beside the list, the large picture, «سج�
     // At a printer: a row like the waiting ones (no big card), with «التفاصيل والملفات» and «استلمناها» (no «خلص»).
     assert.strictEqual(await page.locator('#current .now-printing').count(), 0, 'no big cards');
     assert.deepStrictEqual(await page.locator(`#current [data-job-row="${mk}"] .queue-actions .btn`).allTextContents(), ['Details & files', 'It came back']);
-    assert.ok((await page.locator(`#current [data-job-row="${mk}"]`).boundingBox()).height < 140, 'a short row');
+    // (A short row: as tall as a waiting row, plus the line saying where it is and since when.)
+    const tall = (await page.locator(`#current [data-job-row="${mk}"]`).boundingBox()).height;
+    const waitRow = (await page.locator(`#up-next [data-job-row="${wt}"]`).boundingBox()).height;
+    assert.ok(tall < waitRow + 60, `a short row (${Math.round(tall)} px; a waiting one ${Math.round(waitRow)} px)`);
     // The screen's order: not sent yet, at printers & workshops, back to check, gather and ship, then the orders waiting
     // for their money.
     const order = await page.evaluate(() => ['up-next', 'current', 'back-list', 'to-ship', 'awaiting-pay'].map((id) => document.getElementById(id).getBoundingClientRect().top));
