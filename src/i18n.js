@@ -18,7 +18,7 @@ const MESSAGES = {
   filmBeingMade: { en: 'This job is being put on a DTF film right now. Try again in a moment.', ar: 'الشغلانة دي بتتحط على فيلم DTF دلوقتي. جرّب تاني بعد لحظة.' },
   filmItemChanged: { en: 'A job on this film was sent back to Review or changed while the film was being made. Make the film again.', ar: 'شغلانة على الفيلم ده رجعت للمراجعة أو اتغيرت وهو بيتعمل. اعمل الفيلم تاني.' },
   fileBeingReplaced: { en: 'A corrected file for this job is being saved. Try again in a moment.', ar: 'ملف متصلّح للشغلانة دي بيتحفظ دلوقتي. جرّب تاني بعد لحظة.' },
-  reopenNotNow: { en: 'Only an item waiting to print or on the press can be sent back to Review.', ar: 'القطعة ترجع للمراجعة بس وهي مستنية الطباعة أو بتتطبع.' },
+  reopenNotNow: { en: 'Only an item not finished yet (waiting to be sent, or at a printer or workshop) can be sent back to Review.', ar: 'القطعة ترجع للمراجعة بس وهي لسه ما خلصتش (مستنية تتبعت، أو عند المطبعة/الورشة).' },
   bookSaving: { en: 'Your book is still being saved. Please try again in a moment.', ar: 'الكتاب لسه بيتحفظ. جرب تاني بعد لحظة.' },
   designCompleting: { en: 'This design is being saved. Please wait a moment.', ar: 'التصميم ده بيتحفظ دلوقتي. استنى لحظة.' },
   designChanged: { en: 'The design changed while it was being saved. Please try again.', ar: 'التصميم اتغير وهو بيتحفظ. جرب تاني.' },
@@ -415,6 +415,9 @@ const MESSAGES = {
   planJob: { en: 'Choose which part of which step to send.', ar: 'اختار أنهي دفعة من أنهي مرحلة هتتبعت.' },
   planBefore: { en: 'The step before has to come back to us and be checked first.', ar: 'المرحلة اللي قبلها لازم ترجع عندنا وتتفحص الأول.' },
   planNotDone: { en: 'Not every part of every step is back and checked yet.', ar: 'لسه فيه دفعات أو مراحل ما رجعتش أو ما اتفحصتش.' },
+  // No printing in house (Management, 3 Dec 2026, #240): a made item is done only when it is back and checked.
+  backFirst: { en: 'It\'s made at a printer or workshop: mark it done when it\'s back and checked («Received», then «Good ✓»).', ar: 'ده بيتعمل في مطبعة أو ورشة: يتعلّم خلص لما يرجع ويتفحص («استلمناها» وبعدين «سليمة ✓»).' },
+  sendFirst: { en: 'Send it to a printer or workshop first: it\'s «being made» from the day it\'s sent.', ar: 'ابعته لمطبعة أو ورشة الأول: بيبقى «بيتعمل» من يوم ما يتبعت.' },
   planHouse: { en: 'This job was already sent as a whole: it can be split once it is back.', ar: 'الشغلانة دي اتبعتت كاملة: تتقسم بعد ما ترجع.' },
   planStarted: { en: 'Part of this plan was already sent, so it stays as it is.', ar: 'جزء من الخطة دي اتبعت خلاص، فهتفضل زي ما هي.' },
   planFinished: { en: 'This job is already finished.', ar: 'الشغلانة دي خلصت خلاص.' },

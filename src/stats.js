@@ -491,7 +491,13 @@ function numbersOf({ live, dayOf, today }) {
       pieces: os.reduce((n, o) => n + o.items.reduce((m, it) => m + piecesOf(it), 0), 0),
     };
   }
-  return { now: { orders: open.length, jobs: working.length, pieces: working.reduce((n, it) => n + piecesOf(it), 0), atHouses: out.length }, periods };
+  // (No printing in house, #240: what is in the works is either not sent yet, at a printer or workshop, or back and
+  // waiting to be checked: «مستني يتبعت · عند المطابع والورش · رجعت ومستنية الفحص», as «الإنتاج» groups it.)
+  const current = (it) => (it.plan && Array.isArray(it.plan.jobs) ? it.plan.jobs.map((j) => j.house).filter(Boolean) : it.house ? [it.house] : []);
+  const back = working.filter((it) => current(it).some((h) => h.state === 'back')).length;
+  const atHouses = working.filter((it) => current(it).length && !current(it).some((h) => h.state === 'back')).length;
+  const toSend = working.filter((it) => !current(it).length && !['review', 'awaiting_approval', 'changes_requested'].includes(it.status)).length;
+  return { now: { orders: open.length, jobs: working.length, pieces: working.reduce((n, it) => n + piecesOf(it), 0), atHouses, toSend, back, atHouseJobs: out.length }, periods };
 }
 
 /**

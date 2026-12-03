@@ -207,11 +207,15 @@ Object.assign(window.POD_STRINGS, {
   'tn.openOrders': ['open orders', 'طلب مفتوح'],
   'tn.openJobs': ['work orders still being made', 'أمر شغل لسه بيتعمل'],
   'tn.openPieces': ['pieces in the works', 'قطعة في الشغل'],
-  'tn.atHouses': ['jobs at printers & workshops', 'شغلانة عند المطابع والورش'],
+  'tn.atHouses': ['at printers & workshops', 'عند المطابع والورش'],
+  'tn.toSend': ['waiting to be sent', 'مستني يتبعت'],
+  'tn.back': ['back, to check', 'رجعت ومستنية الفحص'],
   'tn.jobs': ['work orders', 'أمر شغل'],
   'tn.products': ['different products', 'منتج مختلف'],
   // (The line the card folds into on a phone: issue #129.)
   'tn.fold.atHouses': ['at printers & workshops', 'عند المطابع والورش'],
+  'tn.fold.toSend': ['waiting to be sent', 'مستني يتبعت'],
+  'tn.fold.back': ['back, to check', 'رجعت ومستنية الفحص'],
   // «الأرقام» for Catalogue (Management's approved picture and refinements, 1 Dec): products and ready designs.
   'tc.now': ['Products and designs now', 'المنتجات والتصميمات دلوقتي'],
   'tc.live': ['products live on the site', 'منتج شغال على الموقع'],

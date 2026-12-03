@@ -141,8 +141,6 @@
   function sampleNote(item) {
     return wantsSample(item) && ['queued', 'printing'].includes(item.status) ? `<p class="job-sample-note small">${esc(t('admin.sampleHelp'))}</p>` : '';
   }
-  /** The next step's words: a sample job starts with ONE piece (owner's choice A, 29 Nov: QA #35). */
-  const nextLabel = (item, next) => (wantsSample(item) && item.status === 'queued' ? t('admin.startSample') : t(next.label));
   function samplePill(item) {
     return wantsSample(item) ? ` <span class="pill sample-pill" title="${esc(t('admin.sampleHelp'))}">${esc(t('admin.samplePill'))}</span>` : '';
   }
@@ -681,11 +679,6 @@
   function openShipping(orderId, from) {
     openOrderPanel(orderId, from, 'courier');
   }
-  const NEXT = {
-    queued: { status: 'printing', label: 'admin.start' },
-    printing: { status: 'printed', label: 'admin.markPrinted' },
-    printed: { status: 'shipped', label: 'admin.markShipped' },
-  };
   // Items the shop or the customer still has to approve: never printable.
   const IN_REVIEW = new Set(['review', 'awaiting_approval', 'changes_requested']);
   const pill = (status) => `<span class="pill ${status}">${esc(t('admin.status.' + status))}</span>`;
@@ -1591,6 +1584,20 @@
     // (Production filtered to the late work: the day it was due, said on the row.)
     return ` <span class="pill late-pill">${esc(qFilter === 'late' ? t('q.lateBy', { date: day(String(d.by).slice(0, 10)) }) : t('admin.now.late'))}</span>`;
   }
+  /**
+   * A job's one main step (no printing in house, Management 3 Dec 2026, #240): not sent yet → «إرسال للمطبعة/الورشة»
+   * (on the card «خطة شغل» beside it); at a printer or workshop → «استلمناها»; back → «سليمة ✓» / «فيه مشكلة: يتعاد»;
+   * a plan → its own cells, then «خلص» when every job is back. A plain item is made by nobody: «جاهز للتغليف ✓».
+   * There is no «ابدأ» / «خلص» of our own any more.
+   */
+  function mainActions(item, inCard) {
+    const sz = inCard ? '' : 'btn-sm';
+    if (item.plan) return item.plan.done ? `<button class="btn ${sz} btn-primary" type="button" data-item="${item.id}" data-status="printed">${esc(t('plan.finish'))}</button>` : '';
+    if (item.house) return houseButtons(item, false);
+    if (!can('production')) return '';
+    if (item.kind === 'blank') return `<button class="btn ${sz} btn-primary" type="button" data-item="${item.id}" data-status="printed">${esc(t('admin.readyToPack'))}</button>`;
+    return `<button class="btn ${sz} btn-primary" data-send-toggle="${item.id}" type="button">📤 ${esc(t('houses.send'))}</button>${inCard ? `<button type="button" class="btn" data-plan-edit="${esc(item.id)}" data-plan-mode="${planPieces(item) > 1 ? 'split' : 'step'}">✂ ${esc(t('plan.title'))}</button>` : ''}`;
+  }
   /** Its buttons, in place of the usual next step: "It came back", then "Checked: finished" or "Problem: redo it". */
   function houseButtons(item, big) {
     const sz = big ? 'btn-lg' : 'btn-sm';
@@ -1806,7 +1813,6 @@
   const whActs = (item) => (whOut && window.AdminWarehouseOut ? AdminWarehouseOut.actionsHtml(whEntry(item)) : ''); // wh:
   function row(item) {
     if (IN_REVIEW.has(item.status)) return reviewQueueRow(item);
-    const next = NEXT[item.status];
     const making = item.status === 'printing';
     const isOpen = panel.kind === 'job' && panel.id === item.id;
     return `
@@ -1823,8 +1829,7 @@
         <div class="queue-actions">
           <button class="btn btn-sm" type="button" data-toggle-item="${item.id}" aria-expanded="${isOpen}" aria-haspopup="dialog">${esc(t('admin.details'))}</button>
           ${whActs(item)}
-          ${item.house || making || item.plan ? '' : sendButton(item)}
-          ${item.plan ? (item.plan.done ? `<button class="btn btn-sm btn-primary" type="button" data-item="${item.id}" data-status="printed">${esc(t('plan.finish'))}</button>` : '') : item.house ? houseButtons(item, false) : `<button class="btn btn-sm ${item.status === 'queued' || making ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>`}
+          ${mainActions(item, false)}
         </div>
       </div>`;
   }
@@ -1859,7 +1864,7 @@
   // first, marked when the screen opens. Kept while the screen draws itself again every 15 seconds.
   let qFilter = 'all';
   /** Which parts of the screen each filter shows (data-q-part in admin.html). */
-  const Q_PARTS = { all: null, late: ['printing', 'print', 'ship'], pay: ['pay'], print: ['print'], printing: ['printing'], ship: ['ship'], waitItem: ['ship'] };
+  const Q_PARTS = { all: null, late: ['printing', 'print', 'back', 'ship'], pay: ['pay'], print: ['print'], printing: ['printing'], back: ['back'], ship: ['ship'], waitItem: ['ship'] };
   // Late: past the customer's day, or (#123 4.1 / #114) out at a printer or workshop past the day agreed with it and not
   // ready yet, as its own row and «عند المطابع والورش» say.
   const lateAtHouse = (i, today) => [i.house, ...((i.plan && i.plan.jobs) || []).map((j) => j.house)].some((h) => h && h.state === 'away' && h.step !== 'ready' && h.due && h.due < today);
@@ -1872,15 +1877,16 @@
     const lateOrders = (q.gather || []).filter((g) => isLateOrder(g, today));
     const counts = {
       review: reviewCount || 0,
-      late: lateItems(q.printing).length + lateItems(q.waiting).length + lateOrders.length,
+      late: lateItems(q.printing).length + lateItems(q.waiting).length + lateItems(q.back).length + lateOrders.length,
       pay: new Set((q.awaitingPayment || []).map((i) => i.orderId)).size,
       // (The owner's four counts, QA #42: waiting, printing, orders ready to ship, orders waiting for an item.)
       print: (q.waiting || []).length,
       printing: (q.printing || []).length,
+      back: (q.back || []).length,
       ship: (q.gather || []).filter((g) => g.complete).length,
       waitItem: (q.gather || []).filter((g) => !g.complete).length,
     };
-    const keys = ['all', 'review', 'late', 'pay', 'print', 'printing', 'ship', 'waitItem'].filter((k) => k !== 'pay' || counts.pay || qFilter === 'pay');
+    const keys = ['all', 'review', 'late', 'pay', 'print', 'printing', 'back', 'ship', 'waitItem'].filter((k) => k !== 'pay' || counts.pay || qFilter === 'pay');
     // Paying in advance with no transfer details saved: nobody can order; Management is told where to fix it (QA #30).
     const noWay = POD.payment.transfer === false && can('payments');
     $('stats').innerHTML = (noWay ? `<p class="notice pay-noway" style="flex-basis:100%">${esc(t('dpay.noWay'))}</p>` : '') + keys.map((k) => {
@@ -1895,6 +1901,7 @@
     const shown = {
       printing: f === 'late' ? lateItems(q.printing) : q.printing,
       waiting: f === 'late' ? lateItems(q.waiting) : q.waiting,
+      back: f === 'late' ? lateItems(q.back) : q.back || [],
       gather: f === 'late' ? lateOrders : f === 'ship' ? (q.gather || []).filter((g) => g.complete) : f === 'waitItem' ? (q.gather || []).filter((g) => !g.complete) : q.gather || [],
     };
     renderAwaitingPay(q);
@@ -1914,21 +1921,23 @@
     if (f === 'late') {
       for (const el of document.querySelectorAll('#tab-queue [data-q-part="printing"]')) el.hidden = !shown.printing.length;
       for (const el of document.querySelectorAll('#tab-queue [data-q-part="print"]')) el.hidden = !shown.waiting.length;
+      for (const el of document.querySelectorAll('#tab-queue [data-q-part="back"]')) el.hidden = !shown.back.length;
       for (const el of document.querySelectorAll('#tab-queue [data-q-part="ship"]')) el.hidden = !shown.gather.length;
     }
     // (Not data-q-filter: that marks the buttons, and a click anywhere on the screen would have counted as one, putting
     // the filter back to everything. Management, 30 Nov.)
     $('tab-queue').dataset.qShowing = f;
-    const nothing = !q.printing.length && !q.waiting.length;
-    $('current').innerHTML = shown.printing.length
-      ? shown.printing.map(row).join('')
-      : `<div class="card empty"><h3>${esc(t(nothing ? 'admin.clearTitle' : 'admin.pressIdle'))}</h3><p class="muted">${esc(t(nothing ? 'admin.clearText' : 'admin.pressIdleText'))}</p></div>`;
+    // (Nothing anywhere: one "the work queue is clear" in the first group; a group with nothing says so in a line.)
+    const nothing = !q.printing.length && !q.waiting.length && !(q.back || []).length;
+    $('current').innerHTML = shown.printing.length ? shown.printing.map(row).join('') : `<p class="muted">${esc(t('q.none.printing'))}</p>`;
+    $('back-list').innerHTML = shown.back.length ? shown.back.map(row).join('') : `<p class="muted">${esc(t('q.none.back'))}</p>`;
     // Express jobs waiting: said at the top, with the first day one is due (they come first in the list. QA #22).
     const express = q.waiting.filter((i) => (deliveryOf(i) || {}).speed === 'express');
     const firstDue = express.map((i) => deliveryOf(i).by).filter(Boolean).sort()[0];
     // (The list's first line, not a pill: QA #67.)
     const expressNote = express.length ? `<p class="queue-express" data-express-waiting>⚡ ${esc(t('admin.expressWaiting', { n: POD.num(express.length), date: firstDue ? day(firstDue) : '' }))}</p>` : '';
-    $('up-next').innerHTML = shown.waiting.length ? (f === 'late' ? '' : expressNote) + shown.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
+    $('up-next').innerHTML = shown.waiting.length ? (f === 'late' ? '' : expressNote) + shown.waiting.map(row).join('')
+      : nothing ? `<div class="card empty"><h3>${esc(t('admin.clearTitle'))}</h3><p class="muted">${esc(t('admin.clearText'))}</p></div>` : `<p class="muted">${esc(t('q.none.print'))}</p>`;
     renderGather(q, shown.gather);
     // (A filter left with nothing, e.g. the last late job finished: said, with the way back.)
     if (f !== 'all' && !counts[f] && line) line.innerHTML = `<span>${esc(t('q.nothingNow'))}</span><button type="button" class="link-btn q-all" data-q-filter="all">${esc(t('q.showAll'))} ✕</button>`;
@@ -2313,9 +2322,10 @@
       else if (clr) r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/plan`, { clear: true });
       else if (ok) r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(ok.dataset.job)}/check`, { ok: true });
       else {
-        const got = await askForm({ title: t('plan.redo'), note: t('plan.redoAsk'), fields: [{ key: 'reason', label: t('plan.redoLabel'), type: 'text' }], ok: t('plan.redo'), check: (v) => (String(v.reason || '').trim() ? '' : t('plan.redoAsk')) });
+        const job = ((item.plan && item.plan.jobs) || []).find((j) => j.id === redo.dataset.job);
+        const got = await askForm({ title: t('plan.redo'), note: t('plan.redoAsk'), fields: [{ key: 'reason', label: t('plan.redoLabel'), type: 'text' }, paysField((job && job.house && job.house.houseName) || '')], ok: t('plan.redo'), check: (v) => (String(v.reason || '').trim() ? '' : t('plan.redoAsk')) });
         if (!got) { b.disabled = false; return; }
-        r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(redo.dataset.job)}/check`, { ok: false, reason: got.reason });
+        r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(redo.dataset.job)}/check`, { ok: false, reason: got.reason, redoPays: got.pays === 'us' ? 'us' : 'house' });
       }
       Object.assign(item, { plan: r.plan, planSuggest: r.planSuggest, house: r.house });
       rerenderQueue();
@@ -2336,7 +2346,6 @@
   function jobPanelHtml(id) {
     const item = itemById(id);
     if (!item || IN_REVIEW.has(item.status) || item.status === 'printed' || item.status === 'shipped') return '';
-    const next = NEXT[item.status];
     const shots = (item.sides || []).filter((x) => x.previewUrl);
     const urls = shots.map((x) => x.previewUrl);
     const title = tr(item.productName);
@@ -2350,11 +2359,7 @@
     const files = (item.sides || []).map((x) => printFiles(item, x)).join('') + previewFile(item);
     const c = item.customer || {};
     const sent = item.house || item.plan ? '' : sendHistory(item);
-    const actions = item.plan
-      ? (item.plan.done ? `<button class="btn btn-primary" type="button" data-item="${item.id}" data-status="printed">${esc(t('plan.finish'))}</button>` : '')
-      : item.house
-      ? houseButtons(item, false)
-      : `<button class="btn btn-primary" type="button" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>${sendButton(item)}${item.status === 'printing' ? `<button class="btn" type="button" data-item="${item.id}" data-status="queued" title="${esc(t('admin.backToQueue.title'))}">${esc(t('admin.backToQueue'))}</button>` : ''}`;
+    const actions = mainActions(item, true);
     return `<header class="na-panel-head na-job-head">
         <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
         ${panelX()}
@@ -2666,6 +2671,15 @@
     return (list.find((x) => x.kind === kind) || list[0] || {}).id || '';
   };
   const placeField = (list, key, label, method) => (list.length ? [{ key, label, type: 'select', options: list.map((x) => ({ value: x.id, label: placeLabel(x) })), value: placeGuess(list, method) }] : []);
+  /**
+   * «على حساب مين؟» when a job is made again (no printing in house, Management 3 Dec 2026, #240 N-3): the printer or
+   * workshop by default (made again free, our spoiled blank on its account); «علينا إحنا» for Management only.
+   */
+  function paysField(house) {
+    const options = [{ value: 'house', label: t('house.paysHouse', { house: house || t('house.paysHouseAny') }) }];
+    if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
+    return { key: 'pays', label: t('house.paysWho'), type: 'select', value: 'house', options };
+  }
   function askForm({ title, note = '', fields, ok, danger = false, check = null }) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
@@ -4729,12 +4743,14 @@
     }
     // "Problem: redo it": what was wrong, kept with the job and the printing house's name (QA #66).
     let redoReason = '';
+    let redoPays = '';
     if (btn.dataset.redo) {
       const it = itemById(btn.dataset.item);
-      const got = await askForm({ title: t('house.redoAsk', { house: (it && it.house && it.house.houseName) || '' }), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }], ok: t('house.redo'),
+      const got = await askForm({ title: t('house.redoAsk', { house: (it && it.house && it.house.houseName) || '' }), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }, paysField((it && it.house && it.house.houseName) || '')], ok: t('house.redo'),
         check: (v) => (v.reason ? '' : t('house.redoNeed')) });
       if (!got) return;
       redoReason = got.reason;
+      redoPays = got.pays === 'us' ? 'us' : 'house';
     }
     btn.disabled = true;
     try {
@@ -4745,7 +4761,7 @@
       const got = await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
-        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason } : {}) }),
+        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason, redoPays } : {}) }),
       });
       // Said, with the way back (the row vanished into another list with no word: admin review A6, QA #43).
       // Finished: where to put it and how far its order is (QA #42).

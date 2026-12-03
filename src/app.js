@@ -6618,6 +6618,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const ok = b.ok === true;
     const why = String(b.reason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
     if (!ok && !why) throw new HttpError(400, 'redoReason');
+    // Who pays for making it again (#240 N-3): the printer or workshop by default; «علينا إحنا» is Management's only.
+    const pays = b.redoPays === 'us' ? 'us' : 'house';
+    if (!ok && pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
     let cur;
     store.mutate(() => {
       cur = store.findItem(req.params.itemId);
@@ -6635,7 +6638,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         job.done = true;
         job.doneAt = at;
       } else {
-        job.redos = [...(job.redos || []), { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why }].slice(-10);
+        job.redos = [...(job.redos || []), { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays }].slice(-10);
       }
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
@@ -9571,8 +9574,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const byDue = (a, b) => dueBy(a).localeCompare(dueBy(b)) || byAge(a, b);
     // (A job still in Review is listed too: its customer may have paid and sent the screenshot already. QA #46.)
     const awaitingPayment = all.filter((i) => i.unpaid && i.status !== 'shipped').sort(byAge);
-    const printing = all.filter((i) => i.status === 'printing' && !i.unpaid).sort(byAge);
-    const waiting = all.filter((i) => i.status === 'queued' && !i.unpaid).sort(byDue);
+    // No printing in house (Management, 3 Dec 2026, #240): three groups by where each job is, not by our own press.
+    // «رجعت ومستنية الفحص» (back from a printer or workshop, to check), «عند المطابع والورش» (sent, not back),
+    // «مستني يتبعت» (not sent yet; a plain item: straight to packing). The late and express ones first, as before.
+    const jobsOf = (i) => (i.plan ? i.plan.jobs.map((j) => j.house).filter(Boolean) : i.house ? [i.house] : []);
+    const making = all.filter((i) => ['queued', 'printing'].includes(i.status) && !i.unpaid);
+    const back = making.filter((i) => jobsOf(i).some((h) => h.state === 'back')).sort(byAge);
+    const printing = making.filter((i) => !back.includes(i) && jobsOf(i).length).sort(byDue);
+    const waiting = making.filter((i) => !back.includes(i) && !jobsOf(i).length).sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
     const counts = Object.fromEntries(ITEM_STATUSES.map((s) => [s, all.filter((i) => i.status === s).length]));
     // "Gather and ship orders" (owner's design, QA #42): orders, not items. An order with something finished and
@@ -9606,7 +9615,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const emptyShelves = store.listOrders().filter((o) => o.cancelled && o.shelf).map((o) => ({ orderId: o.id, orderNumber: o.number, shelf: o.shelf }));
     const used = store.listOrders().filter((o) => o.shelf).length;
     const shelves = { count: shelfCount(), used, full: used >= shelfCount(), wanting: store.listOrders().filter((o) => o.shelfWanted && !o.cancelled).length };
-    res.json({ printing, waiting, toShip, counts, awaitingPayment, gather, emptyShelves, shelves });
+    res.json({ printing, waiting, back, toShip, counts, awaitingPayment, gather, emptyShelves, shelves });
   });
 
   /** A team member's over-5% payment waiting for Management under Approvals (it counts only once approved). */
@@ -9721,9 +9730,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         fresh: r.counts.received || 0,
         ready: r.counts.ready || 0,
         waitingCustomer: r.counts.customer || 0,
-        // The work queue's own lists: waiting to be made and on the presses (paid, or not paid in advance).
-        toMake: items.filter((x) => x.it.status === 'queued' && !x.unpaid).length,
-        printing: items.filter((x) => x.it.status === 'printing' && !x.unpaid).length,
+        // «الإنتاج»'s groups (no printing in house, #240): not sent yet, and at printers & workshops (not back yet).
+        toMake: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && !tripsOut(x.it).length).length,
+        printing: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && tripsOut(x.it).length && !tripsOut(x.it).some((h) => h.state === 'back')).length,
         houseBack: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'back').length,
         // («عند المطابع والورش»: past the day agreed with the printing house, and not ready yet.)
         houseLate: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'away' && h.step !== 'ready' && h.due && h.due < finToday()).length,
@@ -9986,6 +9995,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       : enAr(`Drew every page of a book again, order #${order.number}`, `رسم كل صفحات كتاب من جديد، الطلب \u2066#${order.number}\u2069`);
     res.json({ ok: true, redraw: item.redraw });
   });
+  /** Made by nobody (no printing in house, #240): a plain item, or one given a ready-made piece from stock («قطعة جاهزة»). */
+  const madeByNobody = (it) => it.kind === 'blank' || (store.db.stockNotes || []).some((n) => n.type === 'issue' && n.ready && n.itemId === it.id && n.status !== 'undone');
+  /** Sent to a printer or workshop (now, or before it came back): it or a job of its plan has a trip. */
+  const sentOut = (it) => Boolean(it.house || it.houseDone || (it.houseTrips || []).length || (it.plan && it.plan.jobs.some((j) => j.house || (j.trips || []).length)));
   app.patch('/api/admin/items/:itemId', requireAdmin, express.json(), (req, res) => {
     const { status, process: method } = req.body || {};
     const found = store.findItem(req.params.itemId);
@@ -10033,6 +10046,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (replacingItems.has(it.id) && status !== it.status) throw new HttpError(409, 'fileBeingReplaced');
       // A planned item is finished when every job of every step is back and checked (Management, 30 Nov).
       if (status === 'printed' && it.status !== 'printed' && it.plan && !plans.allDone(it.plan)) throw new HttpError(409, 'planNotDone');
+      // No printing in house (Management, 3 Dec 2026, #240): every made item is made at a printer or workshop. It is
+      // «at the printer» (printing) from the day it is sent, and done (printed) only once it is back and checked (or every
+      // job of its plan is). A plain item and a ready-made piece from stock are made by nobody: done directly.
+      if (status !== it.status && !madeByNobody(it)) {
+        if (status === 'printed' && it.status !== 'shipped' && !(it.house && it.house.state === 'back') && !(it.plan && plans.allDone(it.plan))) throw new HttpError(409, 'backFirst');
+        if (status === 'printing' && !sentOut(it)) throw new HttpError(409, 'sendFirst');
+      }
       const prevStatus = it.status;
       const houseBefore = it.house;
       if (it.status !== status) {
@@ -10063,7 +10083,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (status === 'queued' && it.house && it.house.state === 'back') {
         const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
         if (!why) throw new HttpError(400, 'redoReason');
-        it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why };
+        // Who pays for making it again (Management, 3 Dec 2026, #240 N-3): the printer or workshop by default (it is made
+        // again free); «علينا إحنا» (our mistake, e.g. our file) is Management's choice only, and then the new trip is
+        // charged as usual.
+        const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
+        if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
+        it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays };
         it.redos = [...(it.redos || []), it.redo].slice(-10);
         redone = it.redo;
       }
@@ -12007,7 +12032,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           const lastRedo = ((job ? job.redos : item.redos) || []).slice(-1)[0] || null;
           const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
           if (!open) {
-            const redoSame = Boolean(lastRedo && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
+            // (Made again at our cost, «علينا إحنا» (#240 N-3): the new trip is charged as any other.)
+            const redoSame = Boolean(lastRedo && lastRedo.pays !== 'us' && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
             const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
             const size = item.size && (item.size.id || item.size);
             charges.push({
@@ -12036,6 +12062,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             item.house = trip;
           }
           houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
+          // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
+          if (item.status === 'queued') {
+            item.status = 'printing';
+            item.history.push({ status: 'printing', at: record.at });
+          }
         }
       });
       res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });

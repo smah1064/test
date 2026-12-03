@@ -201,11 +201,17 @@
         <!-- The buttons filter the screen (Management, 30 Nov): the one pressed stays marked, only its work shows. -->
         <div class="stats" id="stats" role="group" data-i18n-aria="q.filters"></div>
         <div class="q-showing" id="q-showing" role="status" hidden></div>
-        <h2 class="q-h" data-i18n="admin.onPress" data-q-part="printing"></h2>
-        <div class="queue-list" id="current" data-q-part="printing"></div>
-        <h2 class="q-h" data-i18n="admin.upNext" data-q-part="print"></h2>
+        <!-- No printing in house (Management, 3 Dec 2026, #240): three groups by where each job is. -->
+        <h2 class="q-h" data-i18n="admin.now.print" data-q-part="print"></h2>
+        <p class="muted small q-help" data-i18n="q.help.print" data-q-part="print"></p>
         <div class="queue-list" id="up-next" data-q-part="print"></div>
         <div id="rv-queue-note" data-q-part="print"></div>
+        <h2 class="q-h" data-i18n="admin.now.printing" data-q-part="printing"></h2>
+        <p class="muted small q-help" data-q-part="printing"><span data-i18n="q.help.printing"></span> <button type="button" class="link-btn" data-go-tab="housejobs" data-i18n="q.help.printingAll"></button></p>
+        <div class="queue-list" id="current" data-q-part="printing"></div>
+        <h2 class="q-h" data-i18n="admin.now.back" data-q-part="back"></h2>
+        <p class="muted small q-help" data-i18n="q.help.back" data-q-part="back"></p>
+        <div class="queue-list" id="back-list" data-q-part="back"></div>
         <!-- Gather and ship orders: orders, not items, with their shelf (owner's design, QA #42) -->
         <div class="gather-head" data-q-part="ship"><h2 class="q-h" data-i18n="gather.title"></h2><span class="muted small" id="shelves-info"></span></div>
         <div id="gather-notes" data-q-part="ship"></div>
