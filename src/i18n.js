@@ -248,7 +248,7 @@ const MESSAGES = {
   walletNoteNeeded: { en: 'Write why the credit changes.', ar: 'اكتب سبب تغيير الرصيد.' },
   walletBelowZero: { en: 'That would take the credit below zero.', ar: 'كده الرصيد هيبقى أقل من صفر.' },
   notWaitingPayment: { en: 'This order isn\'t waiting for a payment.', ar: 'الطلب ده مش مستني دفع.' },
-  recipeBlanksOnly: { en: 'A product\'s recipe takes blanks only (the mug, the T-shirt…), for each piece. Production supplies and packaging are issued from the Warehouse.', ar: 'وصفة المنتج بتاخد خامات سادة بس (المج، التيشيرت…)، لكل قطعة. مستلزمات الإنتاج والتغليف بيتصرفوا من «المخزن».' },
+  recipeBlanksOnly: { en: 'A product’s recipe takes its blanks only (the blank T-shirt, the blank mug…), one set per piece. Production supplies, packaging and returned ready-made pieces are not in it.', ar: 'وصفة المنتج بتاخد خاماته السادة بس (التيشيرت السادة، المج السادة…)، لكل قطعة. مستلزمات الإنتاج والتغليف والمنتجات الجاهزة المرتجعة مش منها.' },
   giftTooLate: { en: 'This order has shipped or was cancelled: a gift can go with their next order.', ar: 'الطلب ده اتشحن أو اتلغى: الهدية ممكن تروح مع طلبهم الجاي.' },
   giftInReview: { en: 'This item is still in Review. Add the gift copy once it is approved, so the copy is made from the approved design.', ar: 'القطعة دي لسه في المراجعة. ضيف نسخة الهدية بعد ما تتوافق، عشان النسخة تتعمل من التصميم المعتمد.' },
   giftNotCopyable: { en: 'This item can\'t be copied as a gift (a name list, a photo set, a book or a gift itself).', ar: 'القطعة دي ماينفعش تتعمل منها نسخة هدية (قايمة أسامي أو مجموعة صور أو كتاب أو هدية أصلًا).' },

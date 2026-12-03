@@ -6994,6 +6994,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const m = stock.materialOf(store.db, String(b.materialId || ''));
       if (!m) throw new HttpError(404, 'materialNotFound');
       if (!m.gift || m.archived) throw new HttpError(409, 'notGiftable');
+      // (Blanks and returned ready-made pieces only, never production supplies or packaging: #202, W-95.)
+      if (['supply', 'packaging'].includes(warehouse.kindOf(store.db, m))) throw new HttpError(409, 'notGiftable');
       const qty = giftQty(b, m.unit === 'piece');
       store.mutate((db) => {
         const o = store.getOrder(order.id);
@@ -9768,6 +9770,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     const ap = approvalCounts(who);
     if (has('approvals')) counts.approvals = ap.pendingApprovals;
+    // Returned made pieces waiting for Management's decision (kept as ready-made, or waste: owner, 3 Dec, W-95).
+    if (who.role === 'owner') counts.returnsWaiting = require('./wh-control').returnsWaiting(store.db);
     if (who.role !== 'owner') {
       counts.myPending = ap.myPending;
       // A team member's latest changes and where each stands (Catalogue's "Your latest changes").
@@ -11533,8 +11537,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
   });
   const saveMaterial = (req, cur) => {
-    const { material, error } = stock.cleanMaterial(req.body, { parties: finance.partiesOf(store.db) });
+    // (Every stock item has a kind: required on a new one, W-95; a change of kind checked against the recipes.)
+    const { material, error } = stock.cleanMaterial(req.body, { parties: finance.partiesOf(store.db), needKind: !cur });
     if (error) throw new HttpError(400, error);
+    if (cur && material.kind !== undefined && material.kind !== cur.kind) {
+      const p = warehouse.kindProblem(store.db, cur, material.kind);
+      if (p) throw new HttpError(400, p.error);
+    }
     return store.mutate((db) => {
       db.materials ||= [];
       if (db.materials.some((m) => m.id !== (cur && cur.id) && !m.archived && m.name.toLowerCase() === material.name.toLowerCase())) throw new HttpError(409, 'materialExists');
@@ -11555,23 +11564,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   };
   app.post('/api/admin/materials', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
     const m = saveMaterial(req, null);
-    res.locals.summary = enAr(`New material: ${m.name}`, `خامة جديدة: ${m.name}`);
+    res.locals.summary = enAr(`New stock item: ${m.name}`, `صنف جديد: ${m.name}`);
     res.status(201).json(materialRow(m));
   });
   app.put('/api/admin/materials/:id', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
     const cur = stock.materialOf(store.db, req.params.id);
     if (!cur) throw new HttpError(404, 'materialGone');
     const m = saveMaterial(req, cur);
-    res.locals.summary = enAr(`Material details: ${m.name}`, `بيانات خامة: ${m.name}`);
+    res.locals.summary = enAr(`Stock item details: ${m.name}`, `بيانات صنف: ${m.name}`);
     res.json(materialRow(m));
   });
   app.put('/api/admin/recipes/:productId', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
     const p = PRODUCTS.find((x) => x.id === req.params.productId);
     if (!p) throw new HttpError(404, 'unknownProduct');
-    const { recipe, error } = stock.cleanRecipe((req.body || {}).recipe, { materials: store.db.materials || [] });
+    const { recipe, error } = stock.cleanRecipe((req.body || {}).recipe, { materials: store.db.materials || [], recipes: store.db.recipes || {} });
     if (error) throw new HttpError(400, error);
     store.mutate((db) => { db.recipes = { ...(db.recipes || {}), [p.id]: recipe }; });
-    res.locals.summary = enAr(`Materials of ${p.name.en}: ${recipe.length}`, `خامات ${p.name.ar}: ${recipe.length}`);
+    res.locals.summary = enAr(`Blanks for ${p.name.en}: ${recipe.length}`, `الخامات السادة بتاعة ${p.name.ar}: ${recipe.length}`);
     res.json({ productId: p.id, recipe, cost: stock.recipeCost(store.db, p.id).total });
   });
   /** A count (the stock found) or waste (spoiled, used for tests): by Operations or Finance. */

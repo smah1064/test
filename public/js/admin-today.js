@@ -57,6 +57,9 @@
     billsOverdue: { key: 'billsOverdue', title: 'sh.n.billsOverdue', hint: 'sh.n.billsOverdueHint', go: { tab: 'parties', chip: 'late' }, look: 'warn' },
     jobsUnpriced: { key: 'jobsUnpriced', title: 'sh.n.jobsUnpriced', hint: 'sh.n.jobsUnpricedHint', go: { tab: 'parties', chip: 'unpriced' }, look: 'warn' },
     // Running low, one card per kind (blanks vs production supplies, owner 3 Dec, #202); packaging only while some is low.
+    // Returned made pieces waiting for Management's decision: kept as ready-made, or waste (owner, 3 Dec, picture
+    // docs/blanks-supplies/returns.html step 2). The cards themselves are in «الموافقات» (AdminWarehouseDecide).
+    returnsWaiting: { key: 'returnsWaiting', title: 'sh.n.returnsWaiting', hint: 'sh.n.returnsWaitingHint', go: { tab: 'approvals' }, look: 'urgent', hideZero: true },
     lowBlanks: { key: 'lowBlanks', title: 'sh.n.lowBlanks', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
     lowSupplies: { key: 'lowSupplies', title: 'sh.n.lowSupplies', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
     lowPackaging: { key: 'lowPackaging', title: 'sh.n.lowPackaging', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn', hideZero: true },
@@ -109,7 +112,7 @@
   };
   const SETS = {
     // (Management also sees the finance warnings Finance sees: jobs without a price and materials running low.)
-    owner: { needs: ['review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
+    owner: { needs: ['review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'returnsWaiting', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
     operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'readyOps', 'houseBack', 'waitingItem', 'lowBlanks', 'lowSupplies', 'lowPackaging'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
     finance: { needs: ['transfers', 'problems', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
     catalogue: { needs: ['myPending', 'noPhoto', 'paused'], nums: ['productsLive', 'designs'], quick: ['newProduct', 'newDesign', 'zip'] },

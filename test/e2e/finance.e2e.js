@@ -792,7 +792,7 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   const { ctx, page } = await signIn('owner', { lang: 'ar', width: 1366 });
   await goTab(page, 'materials');
   await page.waitForSelector('#tab-materials [data-fin-screen="materials"]');
-  assert.strictEqual(await page.textContent('#dash-title'), 'الخامات والمخزون');
+  assert.strictEqual(await page.textContent('#dash-title'), 'المخزون');
   assert.strictEqual(await page.isVisible('#tab-materials [data-fin-nomats]'), true, 'no materials yet: said');
   assert.strictEqual(await matTile(page, 'value'), await money(page, 0));
 

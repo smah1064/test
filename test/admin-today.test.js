@@ -126,7 +126,7 @@ test('Today: each role gets only what its screens open', async () => {
   assert.strictEqual(o.name, null);
   // (The finance panel, part 4: overdue suppliers, jobs without a price, low stock; cashNow only once the cash book started.)
   assert.deepStrictEqual(sorted(o), ['counts', 'date', 'latest', 'money', 'name', 'numbers', 'payables']);
-  assert.deepStrictEqual(sorted(o.counts), [...ORDER_COUNTS, 'review', 'transfers', 'unpaidOrders', 'approvals', 'noCosts', 'productsLive', 'noPhoto', 'designs', 'pausedDesigns', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging'].sort());
+  assert.deepStrictEqual(sorted(o.counts), [...ORDER_COUNTS, 'review', 'transfers', 'unpaidOrders', 'approvals', 'noCosts', 'productsLive', 'noPhoto', 'designs', 'pausedDesigns', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging', 'returnsWaiting'].sort());
   assert.deepStrictEqual(sorted(o.money), ['expenses', 'net', 'paid', 'rough', 'unpaid']);
   assert.ok(o.latest.length >= 1 && o.latest.length <= 6);
   assert.deepStrictEqual(sorted(o.latest[0]), [...ROW, 'total'].sort());

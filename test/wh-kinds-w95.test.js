@@ -228,3 +228,19 @@ test('a hand-over slip is for blanks going with a job: a production supply is re
   assert.deepStrictEqual(r, { error: 'whHandoverSupply', params: { name: 'فيلم DTF ٦٠ سم' } });
   assert.match(require('../src/i18n').MESSAGES.whHandoverSupply.ar, /صرف مستلزمات إنتاج/);
 });
+
+test('the older stock screen too: a new item with no kind is refused; a kind a recipe can\'t take is refused on a change; the activity says «صنف»', async () => {
+  let r = await call('/api/admin/materials', 'POST', { name: 'خيط تطريز أحمر', unit: 'piece' });
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whItemKind']);
+  r = await call('/api/admin/materials', 'POST', { name: 'خيط تطريز أحمر', unit: 'piece', kind: 'supply' });
+  assert.strictEqual(r.status, 201, r.text);
+  const entry = (await call('/api/admin/activity')).json.entries.find((e) => e.action === 'POST /api/admin/materials');
+  assert.deepStrictEqual([entry.summary.ar, entry.summary.en], ['صنف جديد: خيط تطريز أحمر', 'New stock item: خيط تطريز أحمر']);
+  // A blank a product's recipe takes can't be made a production supply here either.
+  const blank = await call('/api/admin/materials', 'POST', { name: 'مج سادة ١١ أونص', unit: 'piece', kind: 'blank' });
+  assert.strictEqual(blank.status, 201, blank.text);
+  assert.strictEqual((await call('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: blank.json.id, qty: 1 }] })).status, 200);
+  r = await call(`/api/admin/materials/${blank.json.id}`, 'PUT', { name: 'مج سادة ١١ أونص', unit: 'piece', kind: 'supply' });
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whKindInRecipe']);
+  assert.strictEqual(db().materials.find((m) => m.id === blank.json.id).kind, 'blank');
+});
