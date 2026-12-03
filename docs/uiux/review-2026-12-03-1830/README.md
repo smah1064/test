@@ -15,6 +15,6 @@ Five more places still say "one at a time / individually" (N-6 drops those):
 - `hm.a5` (home questions): «كل قطعة بتتطبع لوحدها» / "Every piece is printed on its own";
 - `panel.oneOff` and `.make` (editor price note, computer): «قطعة قطعة» / "one at a time";
 - `design.note` and `.make`: «كل قطعة بتتطبع لوحدها بعد ما تطلب» / "printed one at a time after you order".
-Suggested wording in the picture (not sent; waiting for the owner).
+Approved by the owner 3 Dec ~21:10 Cairo with his word «بتتنتج» / "produced" (not "made for you"); sent as https://github.com/smah1064/test/issues/246.
 
 Picture: `review-3dec-evening.webp`.

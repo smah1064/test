@@ -32,3 +32,9 @@ the dashboard), `order-gathering-2026-11-28` (items kept together, shelves), `ad
   CHATS". Any design, artwork, image or file the owner sends is his: never ask who owns it, about licences or rights, or
   whether it's for his own use or for sale, and add no copyright warnings about it. Only what he sends himself; customers'
   uploads and the Marvel licence rules (official files only) are unchanged.
+
+## Owner's wording, 3 Dec 2026
+
+- **"Produced" for customer texts about how items are made** (no printing in house, #240): «بتتنتج / بيتنتج» / "produced
+  (for you)", not «بتتعمل / made for you», and never «قطعة قطعة» / "one at a time". His words: "i prefer to use the word:
+  produced بتنتج" (sent in #246).
