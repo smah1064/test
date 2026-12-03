@@ -85,6 +85,26 @@ the #151 fix (a long email widening the order panel on a phone) let words break 
   too narrow to read what is typed, text on top of other text. File it like any other bug.
 - On a phone, check in dark mode as well as light (many of the team use dark mode): the same screens, both languages.
 
+**Add up the money by hand, every run (Management, 3 Dec 2026).** Until 3 Dec, an embroidered item's cost was counted
+twice in «الأرباح والطلبات» (the workshop's charge came on top of the typed embroidery). Every screen looked fine, and
+nobody added the numbers up. So in every run, pick one order of each kind below and work out its cost and profit
+yourself, from what was typed and charged:
+- printed;
+- embroidered;
+- printed and embroidered (a work plan with two steps at two places);
+- plain (no print);
+- a pack or booklet;
+- a gift.
+
+For each, check:
+- the cost is the blank (or what the warehouse took) + each printer's or workshop's charge + packaging;
+- every printer's or workshop's job is counted once, and a job with no price yet keeps the typed cost;
+- «الأرباح والطلبات», the «الأرقام» card, «الإحصائيات», marketing's profit and the books (5200, 5100, 1320) all give the
+  same numbers for the same month;
+- after a coupon, a refund or a cancellation, the totals still add up.
+
+A difference of even 1 EGP is a bug: file it with your sum written out.
+
 **Areas.**
 
 - 0 Shop pages: home (hero, tiles, rows, search, catalogue), product page (gallery, ready designs, size

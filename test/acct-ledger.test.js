@@ -398,6 +398,25 @@ test('D-4: the two profit views differ only by timing, and by how much (a fixed 
   assert.strictEqual(quick.grossProfit, janBooks.gross, 'the same profit, a month apart');
 });
 
+test('the quick view\'s cost of an order = the books\' cost (5100 + 5200), for a T-shirt printed at a DTF printer and embroidered at a workshop (owner, 3 Dec: the embroidery was counted twice)', () => {
+  // Typed costs: print 40, embroidery 60. The two jobs' real charges: 35 at the DTF printer, 70 at the workshop.
+  const o = order({ createdAt: at('2026-12-03'), shipment: { shippedAt: at('2026-12-06') },
+    items: [{ id: 'i1', productId: 'tshirt', price: 300, status: 'shipped', sides: [{ id: 'front', process: 'embroidery' }, { id: 'back', process: 'dtf' }] }] });
+  const jobCharges = [
+    { id: 'j1', partyId: 'h-h1', itemId: 'i1', jobId: 'A1', process: 'dtf', amount: 35, priced: true, date: '2026-12-03' },
+    { id: 'j2', partyId: 'h-h1', itemId: 'i1', jobId: 'B1', process: 'embroidery', amount: 70, priced: true, date: '2026-12-04' },
+  ];
+  const costs = { tshirt: { printFirst: 40, printExtra: 20, embroidery: 60 } };
+  const b = ledger.build(shop({ orders: [o], printHouses: [HOUSE], jobCharges, costs }));
+  const range = { from: '2026-12-01', to: '2026-12-31' };
+  const quick = accounting.report({ orders: [o], costs, expenses: [], settings: { shippingCost: 40 }, jobCharges, ...range });
+  const t = ledger.totals(b, range);
+  const books = ['5100', '5200'].reduce((n, c) => n + (((t.get(c) || {}).debit || 0) - ((t.get(c) || {}).credit || 0)), 0);
+  assert.strictEqual(books, 105, 'the books: the two charges once each');
+  assert.strictEqual(quick.orders[0].itemCost, books, '«الأرباح والطلبات»: the same cost');
+  assert.strictEqual(quick.totals.grossProfit, ledger.incomeStatement(b, range).gross, 'and the same profit');
+});
+
 // ---------- Always balanced: a generated shop, cross-checked with the screens ----------
 const { generated } = require('./acct-fixture');
 
