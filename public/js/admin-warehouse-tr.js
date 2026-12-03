@@ -6,7 +6,11 @@
  *  - The list (picture 4b): the pieces on the way, the transfers waiting for Management and, for Management & Finance,
  *    the value on the way; the transfers of the place picked in the switcher (both the ones it sends and the ones it
  *    receives) in three groups: «في الطريق», «مستني الإدارة», «خلصت»; «+ تحويل جديد»; a transfer and the books.
- *    (Stage 4 puts the refill suggestions on top of it: refillHtml, empty until then.)
+ *  - On top of the list, stage 4 (picture pl-5a; W-86, W-90 point 10): the refill suggestions of the places shown
+ *    (GET /api/admin/warehouse/refills, following the switcher), one group per route with «حوّل N من …» for the sending
+ *    place's storekeeper and Management, which opens «تحويل جديد» filled; the receiving place sees it as information;
+ *    then what no place has spare for, and the way to «قائمة الشراء». Nothing with one place or without quantities.
+ *    Another screen opens a route's form with kit.open('tr', { refillGo: { from, to } }).
  *  - «تحويل جديد» (picture 4a): from (the place picked, or the person's only place) and to; each stock item picked by
  *    name, code or its label's QR (kit.scan), counted per size × colour with what the sending place has free under each
  *    box; «بعد التحويل» (each place now and after); the value for Management & Finance; under the sender's minimum a
@@ -199,7 +203,49 @@ window.AdminWarehouseTr = (() => {
     q.make();
     return q.createSvgTag({ cellSize: 1, margin: 2, scalable: true }).replace('<svg ', '<svg class="tr-qrsvg" aria-hidden="true" focusable="false" ');
   }
-  const helpers = { GROUPS, keyOf, formOf, groupsOf, totals, findTr, colourRows, formLines, availOf, lineCheck, unitCost, countOf, cleanCount, receivedSum, qrSvg };
+  // ---------- Refill suggestions (picture pl-5a; W-86, W-90 point 10) ----------
+  const lineAtKey = (materialId, variantId, placeId) => `${materialId || ''}\u0000${variantId || ''}\u0000${placeId || ''}`;
+  /**
+   * GET /api/admin/warehouse/refills laid out as the card draws it: each route's lines with what is still to buy at the
+   * place they go to (`buy`, «+ شراء ٢»: on the route's first line of it only), the short lines no route touches
+   * (`alone`: «مفيش زيادة في أي مكان: للشراء»), and the short lines a route covers in part (`rest`: «الباقي بعد التحويل
+   * كمان في قائمة الشراء»).
+   */
+  function refillPlan(r) {
+    const routes = (r && r.routes) || [];
+    const short = (r && r.short) || [];
+    const routed = new Set();
+    for (const x of routes) for (const l of x.lines || []) routed.add(lineAtKey(l.materialId, l.variantId, x.to));
+    const left = new Map();
+    for (const s of short) { const k = lineAtKey(s.materialId, s.variantId, s.placeId); left.set(k, round3((left.get(k) || 0) + (Number(s.qty) || 0))); }
+    const told = new Set();
+    const withBuy = (x, l) => {
+      const k = lineAtKey(l.materialId, l.variantId, x.to);
+      const buy = told.has(k) ? 0 : left.get(k) || 0;
+      told.add(k);
+      return { ...l, buy };
+    };
+    return {
+      routes: routes.map((x) => ({ ...x, lines: (x.lines || []).map((l) => withBuy(x, l)) })),
+      alone: short.filter((s) => !routed.has(lineAtKey(s.materialId, s.variantId, s.placeId))),
+      rest: short.filter((s) => routed.has(lineAtKey(s.materialId, s.variantId, s.placeId))),
+    };
+  }
+  /** «حوّل …»: what a route fills «تحويل جديد» with: from, to, its items in order and each line's quantity. */
+  function routeForm(route) {
+    const order = [];
+    const values = {};
+    for (const l of (route && route.lines) || []) {
+      if (!order.includes(l.materialId)) order.push(l.materialId);
+      const v = (values[l.materialId] ||= {});
+      const vid = l.variantId || '';
+      v[vid] = round3((v[vid] || 0) + (Number(l.qty) || 0));
+    }
+    return { from: (route && route.from) || '', to: (route && route.to) || '', order, values };
+  }
+  /** A route by its places (the answer may have moved on since the card was drawn). */
+  const findRoute = (r, from, to) => ((r && r.routes) || []).find((x) => x.from === from && x.to === to) || null;
+  const helpers = { GROUPS, keyOf, formOf, groupsOf, totals, findTr, colourRows, formLines, availOf, lineCheck, unitCost, countOf, cleanCount, receivedSum, qrSvg, refillPlan, routeForm, findRoute };
 
   if (typeof document === 'undefined' || !window.AdminWarehouse) return { helpers };
 
@@ -289,7 +335,21 @@ window.AdminWarehouseTr = (() => {
   async function load(kit) {
     const st = S(kit);
     const q = kit.placeQuery();
-    const d = await kit.api(`/api/admin/warehouse/transfers${q ? `?${q}` : ''}`);
+    // (Stage 4: the refill suggestions of the places shown, beside the list; none with one place or without quantities.
+    // The list still opens if they can't be read.)
+    const [d, refill] = await Promise.all([
+      kit.api(`/api/admin/warehouse/transfers${q ? `?${q}` : ''}`),
+      kit.seesQty() ? Promise.resolve().then(() => kit.api(kit.withPlace('/api/admin/warehouse/refills'))).catch(() => null) : null,
+    ]);
+    d.refill = refill;
+    // (Opened from a suggestion elsewhere, e.g. the home's «حوّل ١٢ من الرئيسي»: kit.open('tr', { refillGo: { from, to } }).)
+    if (st.refillGo) {
+      const go = st.refillGo;
+      st.refillGo = null;
+      const route = findRoute(refill, go.from, go.to);
+      if (route && route.canSend) fillFromRoute(kit, st, route);
+      else kit.toast(kit.t('wh.tr.rf.gone'), 'error');
+    }
     if (st.send) await loadFrom(kit, st);
     if (st.open && !findTr(d, st.open)) {
       try { d.extra = [(await kit.api(`/api/admin/warehouse/transfers/${encodeURIComponent(st.open)}`)).note]; } catch (e) { d.extra = []; }
@@ -298,8 +358,104 @@ window.AdminWarehouseTr = (() => {
   }
 
   // ==================== The list (picture 4b) ====================
-  /** Stage 4 (W-86, W-90 point 10): the refill suggestions go here, on top of the list. Not built yet. */
-  const refillHtml = () => '';
+  // ---------- Stage 4: the refill suggestions on top of the list (picture pl-5a; W-86, W-90 point 10) ----------
+  // Spare = what a place has available − its own minimum: transferred first, only the rest bought. One card, one group
+  // per route (from → to): its lines with both places' numbers, who sends it, and «حوّل N من …» for whoever may (the
+  // sending place's storekeeper, Management), which opens «تحويل جديد» filled; the receiving place sees it as
+  // information («الاقتراح عند …: هو اللي بيبعت»). Then the lines no place has spare for, and the way to «قائمة الشراء».
+  const SHORT_MAX = 6;
+  const REST_MAX = 4;
+  /** A line as the answer names it: «تيشيرت قطن سادة أسود M», its item's icon and unit. */
+  function rfNamed(kit, d, materialId, variantId) {
+    const m = (((d && d.refill && d.refill.items) || []).find((x) => x.id === materialId)) || null;
+    const line = m ? (m.lines || []).find((x) => x.id === (variantId || '')) || null : null;
+    const part = line ? [kit.tr(line.color), kit.tr(line.size)].filter(Boolean).join(' ') : '';
+    const kind = (m && m.kind) || (kit.itemOf(materialId) || {}).kind;
+    return { name: m ? `${m.name}${part ? ` ${part}` : ''}` : kit.lineName(materialId, variantId) || '—', unit: (m && m.unit) || 'piece', icon: kit.KIND_ICO[kind] || '📦' };
+  }
+  /** Names in a sentence: «محمود حسن»، «محمود حسن وعلي»، "Mahmoud and Ali". */
+  function namesOf(kit, names) {
+    const list = names.map(iso);
+    if (list.length < 2) return list.join('');
+    return `${list.slice(0, -1).join(kit.ar() ? '، ' : ', ')}${kit.ar() ? ' و' : ' and '}${list[list.length - 1]}`;
+  }
+  /** «📍 مدينة نصر», a place's pill. */
+  const placePill = (kit, id, name) => `<span class="tr-tag">📍 <bdi>${kit.esc(placeOf(kit, id, name))}</bdi></span>`;
+  /** The place that needs it: «مدينة نصر: متاح ٣ والحد ١٥، يعني محتاج ١٢» (with what is already on the way to it). */
+  function needSaid(kit, place, available, min, need) {
+    const way = round3((Number(min) || 0) - (Number(available) || 0) - (Number(need) || 0));
+    return kit.t(way > 1e-9 ? 'wh.tr.rf.needsWay' : 'wh.tr.rf.needs', { place: iso(place), a: kit.num(available), way: kit.num(way), min: kit.num(min), need: kit.num(need) });
+  }
+  /** What the side says under a number to buy: «شراء», «رول، شراء». */
+  const toBuyWord = (kit, unit) => (!unit || unit === 'piece' ? kit.t('wh.tr.rf.toBuy') : kit.t('wh.tr.rf.toBuyUnit', { unit: kit.ar() ? kit.unit(unit) : kit.unit(unit).toLowerCase() }));
+  function rfLine(kit, d, route, l) {
+    const { t, esc } = kit;
+    const n = rfNamed(kit, d, l.materialId, l.variantId);
+    const from = fromName(kit, route);
+    const spareKey = `wh.tr.rf.spare${Number(l.fromReserved) > 1e-9 ? 'Res' : ''}${l.fromMin == null ? 'NoMin' : ''}`;
+    const spare = t(spareKey, { place: iso(from), a: kit.num(l.fromAvailable), shelf: kit.num(l.fromShelf), res: kit.num(l.fromReserved), min: kit.num(l.fromMin), spare: kit.num(l.spare) });
+    const side = `<div class="q tr-rf-q"><b>${kit.num(l.qty)}</b><small>${esc(t('wh.tr.rf.transfer'))}</small>${l.buy > 1e-9 ? `<small class="tr-rf-buy">${esc(t('wh.tr.rf.buyMore', { n: kit.num(l.buy) }))}</small>` : ''}</div>`;
+    return kit.row(kit.ico(n.icon), esc(n.name), `${esc(needSaid(kit, toName(kit, route), l.toAvailable, l.toMin, l.need))}<br>${esc(spare)}`, side, `data-tr-rf-line="${esc(l.materialId)}|${esc(l.variantId || '')}"`);
+  }
+  function rfRoute(kit, d, route) {
+    const { t, esc } = kit;
+    const from = fromName(kit, route);
+    const to = toName(kit, route);
+    const names = (route.senders || []).filter(Boolean);
+    const who = names.length ? namesOf(kit, names) : '';
+    const by = t('wh.tr.rf.sentBy', { who: who ? `${who} (${iso(from)})` : iso(from) });
+    const said = route.canSend ? t(who ? 'wh.tr.rf.onList' : 'wh.tr.rf.onListPlace', { who, from: iso(from), to: iso(to) }) : t('wh.tr.rf.info', { from: iso(from) });
+    const go = route.canSend ? `<button type="button" class="btn btn-sm btn-dark tr-rf-go" data-tr-rf-go data-f="${esc(route.from)}" data-t="${esc(route.to)}">${esc(t('wh.tr.rf.go', { n: kit.num(route.pieces), from: iso(from) }))}</button>` : '';
+    return `<div class="tr-rf-route" data-tr-rf-route="${esc(route.from)}|${esc(route.to)}">
+      <div class="tr-ghead tr-rf-head"><span aria-hidden="true">🔁</span>${way(kit, route)}<span class="tr-rf-by">${esc(by)}</span></div>
+      ${route.lines.map((l) => rfLine(kit, d, route, l)).join('')}
+      <div class="tr-rf-foot${route.canSend ? '' : ' info'}"><span class="muted small">${esc(said)}</span>${go}</div>
+    </div>`;
+  }
+  /** «مفيش زيادة في أي مكان: للشراء»: the lines no place has spare for, and the way to «قائمة الشراء». */
+  function rfShort(kit, d, plan) {
+    const { t, esc } = kit;
+    if (!plan.alone.length && !plan.rest.length) return '';
+    const rows = plan.alone.slice(0, SHORT_MAX).map((s) => {
+      const n = rfNamed(kit, d, s.materialId, s.variantId);
+      const place = placeOf(kit, s.placeId, s.placeName);
+      const side = `<div class="q tr-rf-q"><b>${kit.num(s.qty)}</b><small>${esc(toBuyWord(kit, n.unit))}</small></div>`;
+      return kit.row(kit.ico(n.icon), `${esc(n.name)} ${placePill(kit, s.placeId, s.placeName)}`, `${esc(needSaid(kit, place, s.available, s.min, s.qty))}<br>${esc(t('wh.tr.rf.noSpare'))}`, side, `data-tr-rf-short="${esc(s.materialId)}|${esc(s.variantId || '')}"`);
+    }).join('');
+    const more = plan.alone.length > SHORT_MAX ? `<p class="muted small tr-rf-more">${esc(t('wh.tr.rf.shortMore', { n: kit.num(plan.alone.length - SHORT_MAX) }))}</p>` : '';
+    const group = plan.alone.length ? `<div class="tr-rf-route tr-rf-short"><div class="tr-ghead"><span aria-hidden="true">🛒</span>${esc(t('wh.tr.rf.short'))}</div>${rows}${more}</div>` : '';
+    const sep = kit.ar() ? '، ' : ', ';
+    const rest = plan.rest.map((s) => `${iso(rfNamed(kit, d, s.materialId, s.variantId).name)} ${kit.num(s.qty)}`);
+    const restSaid = rest.length > REST_MAX ? `${rest.slice(0, REST_MAX).join(sep)}${sep}${t('wh.andMore', { n: kit.num(rest.length - REST_MAX) })}` : rest.join(sep);
+    const said = rest.length ? t('wh.tr.rf.rest', { lines: restSaid }) : t('wh.tr.rf.restNone');
+    const n = Number(((kit.home() || {}).todo || {}).toBuy) || 0;
+    const go = `<button type="button" class="btn btn-sm tr-rf-buybtn" data-wh-view="buy">${esc(n ? t('wh.tr.rf.toBuyGo', { lines: kit.lines(n) }) : t('wh.tab.buy'))} ${arrow(kit)}</button>`;
+    return `${group}<div class="tr-rf-foot tr-rf-end"><span class="muted small">${esc(said)}</span>${go}</div>`;
+  }
+  function refillHtml(kit, d) {
+    const { t, esc } = kit;
+    const r = d && d.refill;
+    if (!r || (!(r.routes || []).length && !(r.short || []).length)) return '';
+    const st = S(kit);
+    const plan = refillPlan(r);
+    const fold = Boolean(st.rfFold);
+    const pieces = round3(plan.routes.reduce((s, x) => s + (Number(x.pieces) || 0), 0));
+    const sub = !fold ? t('wh.tr.rf.sub') : plan.routes.length ? t('wh.tr.rf.foldedSub', { routes: t(`wh.tr.rf.n.${formOf(plan.routes.length)}`, { n: kit.num(plan.routes.length) }), pieces: pcs(kit, pieces) }) : t('wh.tr.rf.short');
+    const btn = `<button type="button" class="btn btn-sm tr-rf-fold" data-tr-rf-fold aria-expanded="${!fold}" aria-controls="tr-rf-body">${esc(t(fold ? 'wh.tr.rf.unfold' : 'wh.tr.rf.fold'))} <span aria-hidden="true">${fold ? '▾' : '▴'}</span></button>`;
+    const body = fold ? '' : `<div class="wrows tr-rf-rows" id="tr-rf-body">${plan.routes.map((x) => rfRoute(kit, d, x)).join('')}${rfShort(kit, d, plan)}</div>`;
+    return `<div class="wcard tr-rf${fold ? ' folded' : ''}" data-tr-rf><div class="whead"><h2>${esc(t('wh.tr.rf.title'))}<small>${esc(sub)}</small></h2>${btn}</div>${body}</div>`;
+  }
+  /** «حوّل N من …»: «تحويل جديد» filled from the route (the numbers can be changed before sending; then as always). */
+  function fillFromRoute(kit, st, route) {
+    const f = routeForm(route);
+    const typed = (n) => (kit.ar() ? String(n).replace(/[0-9]/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]).replace('.', '٫') : String(n));
+    const values = {};
+    for (const [mid, v] of Object.entries(f.values)) values[mid] = Object.fromEntries(Object.entries(v).map(([vid, q]) => [vid, typed(q)]));
+    const s = { from: f.from, to: f.to, order: f.order, values, shown: {}, found: [], findQ: '', err: '', bad: [], refill: true };
+    fixTo(kit, s);
+    dropFiles(st);
+    Object.assign(st, { open: null, send: s, err: '', errAt: '', at: null });
+  }
   function numsHtml(kit, d) {
     const { esc, t } = kit;
     const x = totals(d);
@@ -574,6 +730,7 @@ window.AdminWarehouseTr = (() => {
         <div><span class="f">${esc(t('wh.tr.by'))}</span><span class="win dim in-by">${esc(myName(kit))}</span></div>
       </div>
       ${kit.rule('ⓘ', esc(t('wh.tr.leaves', { from: iso(placeOf(kit, s.from)), to: iso(placeOf(kit, s.to)) })), 'tr-r')}
+      ${s.refill ? kit.rule('🔁', esc(t('wh.tr.rf.filled')), 'tr-r tr-rf-filled') : ''}
       ${items || `<p class="muted small in-none">${esc(t('wh.tr.addFirst'))}</p>`}
       <div class="wtool in-add"><label class="wfind"><span aria-hidden="true">🔍</span><input type="search" class="in-find" data-tr-find autocomplete="off" dir="auto" value="${esc(s.findQ || '')}" placeholder="${esc(t('wh.tr.find'))}" aria-label="${esc(t('wh.tr.find'))}"></label><button type="button" class="btn" data-tr-scan>📷 ${esc(t('wh.scan.btn'))}</button></div>
       <div class="wrows in-found"${s.found.length ? '' : ' hidden'}>${foundHtml(kit, s)}</div>
@@ -921,6 +1078,17 @@ window.AdminWarehouseTr = (() => {
     let x;
     if (at('[data-tr-list]')) { dropFiles(st); Object.assign(st, { open: null, send: null, err: '', errAt: '', fresh: null }); kit.render(); toTop(); return true; }
     if ((x = at('[data-tr-filter]'))) { st.filter = x.dataset.trFilter; kit.render(); return true; }
+    if (at('[data-tr-rf-fold]')) { st.rfFold = !st.rfFold; kit.render(); return true; }
+    if ((x = at('[data-tr-rf-go]'))) {
+      // (A route as the card drew it: if it moved on meanwhile, the card is drawn again as it is now.)
+      const route = findRoute(d && d.refill, x.dataset.f, x.dataset.t);
+      if (!route || !route.canSend) { kit.toast(kit.t('wh.tr.rf.gone'), 'error'); await kit.refresh(); return true; }
+      fillFromRoute(kit, st, route);
+      await loadFrom(kit, st);
+      kit.render();
+      toTop();
+      return true;
+    }
     if (at('[data-tr-new]')) {
       dropFiles(st);
       // (The form opens with the sending place's own numbers under its boxes.)

@@ -28,6 +28,23 @@
 .whm [data-wh-part="tr"] bdi.l,.whm .tr-dcard bdi.l{white-space:nowrap}
 .whm .tr-mt{margin-top:14px}
 .whm .tr-p{margin:10px 0 0;line-height:1.7}
+/* ---- Stage 4: the refill suggestions on top of the list (picture pl-5a) ---- */
+.whm .tr-rf .whead h2{flex:1 1 320px;min-width:0}
+.whm .tr-rf .whead h2 small{line-height:1.6}
+.whm .tr-rf.folded .whead{margin-bottom:0}
+.whm .tr-rf .wrows>.tr-rf-route:first-child>.tr-ghead{border-top:0}
+.whm .tr-rf-head{flex-wrap:wrap;row-gap:4px}
+.whm .tr-rf-head .tr-way{font-size:13px}
+.whm .tr-rf-by{margin-inline-start:auto;font-weight:600;font-size:12.5px;color:var(--ink2)}
+.whm .tr-rf .wrow small{overflow-wrap:anywhere}
+.whm .tr-rf-q small{display:block}
+.whm .tr-rf-q .tr-rf-buy{color:#8a5a00;font-weight:700}
+.whm .tr-rf-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 14px;border-top:1px solid var(--line);background:#fbfcff}
+.whm .tr-rf-foot>span{flex:1 1 240px;min-width:0;line-height:1.6}
+.whm .tr-rf-foot .btn{white-space:normal;text-align:center}
+.whm .tr-rf-more{margin:0;padding:8px 14px;border-top:1px solid var(--line)}
+.whm .tr-rf .tr-ghead>span[aria-hidden]{flex:none}
+.whm .rule.tr-rf-filled{margin:0 0 12px}
 /* ---- «تحويل جديد» (picture 4a) ---- */
 .whm .tr-top{margin-bottom:12px}
 .whm .tr-send .fg{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -91,4 +108,8 @@
  .whm .tr-pair>.tr-recv{order:-1}
  .whm .tr-ghead{padding:7px 12px}
  .whm .tr-cell{text-align:start}
+ .whm .tr-rf-by{margin-inline-start:0;flex-basis:100%}
+ .whm .tr-rf-foot{padding:10px 12px}
+ .whm .tr-rf-foot .btn{flex:1 1 100%}
+ .whm .tr-rf .whead .tr-rf-fold{flex:none}
 }
