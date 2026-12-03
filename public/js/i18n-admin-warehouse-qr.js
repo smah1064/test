@@ -51,4 +51,6 @@ Object.assign(window.POD_STRINGS, {
   'wh.qr.step2': ['Without a camera: searching by name or code works everywhere.', 'من غير كاميرا: الدور بالاسم أو الكود شغال في كل مكان.'],
   'wh.qr.try': ['Try scanning', 'جرّب المسح'],
   'wh.qr.tryNote': ['Scan a printed label, or type its code: the phone above shows what it picks.', 'امسح ملصق مطبوع، أو اكتب الكود: الموبايل اللي فوق هيوريك اختار إيه.'],
+  // #230: a ready-made piece's design on its label (the pieces of one product told apart).
+  'wh.qr.design': ['Design: {name}', 'تصميم: {name}'],
 });

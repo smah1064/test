@@ -91,4 +91,13 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.latestSub': ['To production and in bulk: each with a number, a name and a time', 'للإنتاج وللتشغيل: كل إذن برقم واسم ووقت'],
   'wh.out.readyNote': ['Ready-made piece', 'قطعة جاهزة'],
   'wh.out.afterUse': ['Confirmed after use', 'اتأكد بعد الصرف'],
+  // #215: a piece of several sizes × colours (a team's T-shirts): its card counts all its lines and lists them.
+  'wh.out.lines.one': ['1 size & colour', 'مقاس ولون واحد'],
+  'wh.out.lines.two': ['2 sizes & colours', 'اتنين مقاس ولون'],
+  'wh.out.lines.few': ['{n} sizes & colours', '{n} مقاسات وألوان'],
+  'wh.out.lines.many': ['{n} sizes & colours', '{n} مقاس ولون'],
+  'wh.out.linesShow': ['The sizes & colours ({n})', 'المقاسات والألوان ({n})'],
+  'wh.out.shortBy': ['{line} {n} short', '{line} ناقص {n}'],
+  'wh.out.shortN': ['{n} short', 'ناقص {n}'],
+  'wh.out.shortTag': ['Short', 'ناقص'],
 });
