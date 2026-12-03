@@ -396,10 +396,65 @@ window.AdminWarehouse = (() => {
   const state = (view) => (STATE[view] ||= {});
 
   // ---------- Drawing ----------
+  // #229 (1): on a phone the row of parts scrolls; the open part slides into view, with a soft edge and «‹» / «›» on a
+  // side that has more, as Marketing's inner tabs (#183, admin-marketing.js stripShow / stripArrows). The approved
+  // picture: docs/uiux/review-2026-12-03-0630 on claude/eloquent-franklin-47zp5q. (Left to right, each arrow points to
+  // its own side; tabindex -1: the parts themselves take the keyboard.)
+  const STRIP_EDGE = 48; // (room left for the arrow's soft edge, 44 px)
+  const stripArrow = (side) => `<button type="button" class="wh-arr" data-wh-arr="${side}" dir="ltr" tabindex="-1" aria-hidden="true" hidden>${side === 'left' ? '‹' : '›'}</button>`;
+  const stripParts = (strip) => [...strip.querySelectorAll('.part')];
+  function stripArrows(strip) {
+    const wrap = strip.parentElement;
+    const s = strip.getBoundingClientRect();
+    const rs = stripParts(strip).map((b) => b.getBoundingClientRect());
+    const more = { left: rs.some((r) => r.left < s.left - 1), right: rs.some((r) => r.right > s.right + 1) };
+    for (const side of ['left', 'right']) { const a = wrap.querySelector(`[data-wh-arr="${side}"]`); if (a) a.hidden = !more[side]; }
+  }
+  /** Moves the strip so that `btn` is wholly in view, clear of the soft edges. */
+  function stripShow(strip, btn, smooth) {
+    const s = strip.getBoundingClientRect();
+    const r = btn.getBoundingClientRect();
+    let d = 0;
+    if (r.left < s.left + STRIP_EDGE) d = r.left - s.left - STRIP_EDGE;
+    else if (r.right > s.right - STRIP_EDGE) d = r.right - s.right + STRIP_EDGE;
+    if (d && typeof strip.scrollBy === 'function') strip.scrollBy({ left: d, behavior: smooth ? 'smooth' : 'auto' });
+  }
+  /** Drawn again with every render: the strip starts where it was, then the open part slides into view if it isn't. */
+  function stripFit(root) {
+    const strip = root.querySelector('[data-wh-strip]');
+    if (!strip) return;
+    strip.scrollLeft = S.stripLeft || 0;
+    const on = strip.querySelector('.part.on');
+    const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (on) stripShow(strip, on, !calm);
+    stripArrows(strip);
+    strip.addEventListener('scroll', () => { S.stripLeft = strip.scrollLeft; stripArrows(strip); }, { passive: true });
+  }
+  /** «‹» / «›»: one part more towards that side. */
+  function stripStep(arrow) {
+    const side = arrow.dataset.whArr;
+    const strip = arrow.parentElement.querySelector('[data-wh-strip]');
+    const s = strip.getBoundingClientRect();
+    const btns = stripParts(strip);
+    const cut = side === 'left'
+      ? btns.filter((b) => b.getBoundingClientRect().left < s.left + STRIP_EDGE - 1).sort((a, b) => b.getBoundingClientRect().left - a.getBoundingClientRect().left)[0]
+      : btns.filter((b) => b.getBoundingClientRect().right > s.right - STRIP_EDGE + 1).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0];
+    if (cut) stripShow(strip, cut, true);
+  }
   function partsRow() {
     const views = viewsFor(can, Object.keys(PARTS));
     const b = badges(S.home && S.home.todo);
-    return `<div class="parts" role="tablist" aria-label="${esc(t('wh.title'))}">${views.map((v) => `<button type="button" role="tab" class="part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-wh-view="${v.id}">${esc(t(`wh.tab.${v.id}`))}${b[v.id] ? ` <span class="n">${num(b[v.id])}</span>` : ''}</button>`).join('')}</div>`;
+    return `<div class="wh-strip-wrap"><div class="parts" data-wh-strip role="tablist" aria-label="${esc(t('wh.title'))}">${views.map((v) => `<button type="button" role="tab" class="part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-wh-view="${v.id}">${esc(t(`wh.tab.${v.id}`))}${b[v.id] ? ` <span class="n">${num(b[v.id])}</span>` : ''}</button>`).join('')}</div>${stripArrow('left')}${stripArrow('right')}</div>`;
+  }
+  /**
+   * #229 (2): the part's lead. On a phone it waits behind «ⓘ» next to the open part's name (as the books', #186); on a
+   * computer it shows as before (the CSS decides: the name and «ⓘ» only show at 600 px or less).
+   */
+  function leadHtml() {
+    const view = S.view || 'home';
+    const lead = t(`wh.lead.${view}`);
+    if (!lead || lead.startsWith('wh.lead.')) return '';
+    return `<div class="wh-leadbox${S.leadOpen ? ' open' : ''}"><p class="wh-tabname"><b>${esc(t(`wh.tab.${view}`))}</b><button type="button" class="wh-info" data-wh-info aria-controls="wh-lead" aria-expanded="${Boolean(S.leadOpen)}" aria-label="${esc(t('wh.info'))}">ⓘ</button></p><p class="lead" id="wh-lead">${esc(lead)}</p></div>`;
   }
   function render() {
     const root = $('wh-root');
@@ -409,8 +464,8 @@ window.AdminWarehouse = (() => {
     if (!S.home) body = `<p class="muted">${esc(t('wh.loading'))}</p>`;
     else if (S.view === 'home') body = homeHtml();
     else if (PARTS[S.view]) body = S.partView === S.view || !PARTS[S.view].load ? PARTS[S.view].html(kit, S.part) : `<p class="muted">${esc(t('wh.loading'))}</p>`;
-    const lead = t(`wh.lead.${S.view || 'home'}`);
-    root.innerHTML = `<div class="whm">${lead && !lead.startsWith('wh.lead.') ? `<p class="lead">${esc(lead)}</p>` : ''}${partsRow()}<div class="wh-body" data-wh-part="${esc(S.view || 'home')}">${body}</div></div>`;
+    root.innerHTML = `<div class="whm">${leadHtml()}${partsRow()}<div class="wh-body" data-wh-part="${esc(S.view || 'home')}">${body}</div></div>`;
+    stripFit(root);
     if (S.home && PARTS[S.view] && PARTS[S.view].after && S.partView === S.view) PARTS[S.view].after(root, kit, S.part);
   }
 
@@ -526,6 +581,15 @@ window.AdminWarehouse = (() => {
       if (!root) return;
       const v = e.target.closest('[data-wh-view]');
       if (v) return void open(v.dataset.whView);
+      const arr = e.target.closest('[data-wh-arr]');
+      if (arr) return void stripStep(arr);
+      const info = e.target.closest('[data-wh-info]');
+      if (info) {
+        S.leadOpen = !S.leadOpen;
+        info.setAttribute('aria-expanded', String(S.leadOpen));
+        info.closest('.wh-leadbox').classList.toggle('open', S.leadOpen);
+        return;
+      }
       if (e.target.closest('[data-wh-approvals]')) return void kit.go('approvals');
       // (The older «الخامات والمخزون» screen stays for the products' recipes, W-19: its menu item is hidden beside «المخزن».)
       if (e.target.closest('[data-wh-old]')) return void kit.go('materials');
@@ -533,6 +597,8 @@ window.AdminWarehouse = (() => {
       const it = e.target.closest('[data-wh-item]');
       if (it && PARTS.items) return void open('items', { itemId: it.dataset.whItem });
     });
+    // (#229: the arrows follow the screen's width.)
+    window.addEventListener('resize', () => { const strip = document.querySelector('#wh-root [data-wh-strip]'); if (strip) stripArrows(strip); }, { passive: true });
     for (const type of ['input', 'change', 'keydown', 'submit']) {
       tab.addEventListener(type, (e) => {
         if (!e.target.closest('#wh-root')) return;
@@ -542,7 +608,7 @@ window.AdminWarehouse = (() => {
     }
   }
   function reset() {
-    Object.assign(S, { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false });
+    Object.assign(S, { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, stripLeft: 0, leadOpen: false });
     for (const k of Object.keys(STATE)) delete STATE[k];
     for (const p of Object.values(PARTS)) if (p.reset) p.reset();
     if ($('wh-root')) $('wh-root').innerHTML = '';
@@ -550,7 +616,7 @@ window.AdminWarehouse = (() => {
   return {
     init,
     show,
-    onLang() { S.drawn = ''; if ($('tab-warehouse') && !$('tab-warehouse').hidden) render(); },
+    onLang() { S.drawn = ''; S.stripLeft = 0; if ($('tab-warehouse') && !$('tab-warehouse').hidden) render(); },
     reset,
     open,
     /** A part in its own file (js/admin-warehouse-*.js) registers here: { load, html, after, click, input, change, busy, reset }. */
