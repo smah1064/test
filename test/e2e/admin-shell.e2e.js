@@ -76,7 +76,7 @@ const EXPECT = {
   owner: {
     screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'products', 'library', 'marketing', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'], // wh: «المخزن»; «الخامات والمخزون» inside it (W-19)
     bar: ['today', 'queue', 'review', 'orders'],
-    needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'], // (houseBack: Management sees «رجعت ومستنية الفحص» too, #240)
+    needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies'], // (houseBack: Management sees «رجعت ومستنية الفحص» too, #240)
     nums: ['last24', 'paid', 'unpaid', 'printing'],
     quick: ['coupons', 'accounts', 'products', 'staff'],
     live: ['review', 'fresh', 'toMake', 'ready', 'approvals'],
@@ -84,7 +84,7 @@ const EXPECT = {
   operations: {
     screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'approvals', 'activity', 'rights'], // wh: (W-19)
     bar: ['today', 'queue', 'review', 'orders'],
-    needs: ['toMake', 'review', 'late', 'houseLate', 'ready', 'houseBack', 'waitingItem', 'lowStock'],
+    needs: ['toMake', 'review', 'late', 'houseLate', 'ready', 'houseBack', 'waitingItem', 'lowBlanks', 'lowSupplies'],
     nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'],
     quick: ['film', 'houses', 'orders'],
     live: ['toMake', 'review', 'ready'],
@@ -92,7 +92,7 @@ const EXPECT = {
   finance: {
     screens: ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'warehouse', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'activity'], // (customers: decision 6, #67) wh: (W-19)
     bar: ['today', 'orders', 'accounts', 'cash'], // (owner, 29 Nov: «الخزنة والبنوك» instead of Coupons, #75)
-    needs: ['transfers', 'unpaidOrders', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'],
+    needs: ['transfers', 'unpaidOrders', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'noCosts', 'myPending'],
     nums: ['paid', 'unpaid', 'expenses', 'net'],
     quick: ['accounts', 'coupons', 'orders'],
     live: ['noCosts'],

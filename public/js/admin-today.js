@@ -56,7 +56,12 @@
     // (AdminFinance reads the chip: «متأخر», the houses with jobs without a price, «قرّبت تخلص»).
     billsOverdue: { key: 'billsOverdue', title: 'sh.n.billsOverdue', hint: 'sh.n.billsOverdueHint', go: { tab: 'parties', chip: 'late' }, look: 'warn' },
     jobsUnpriced: { key: 'jobsUnpriced', title: 'sh.n.jobsUnpriced', hint: 'sh.n.jobsUnpricedHint', go: { tab: 'parties', chip: 'unpriced' }, look: 'warn' },
-    lowStock: { key: 'lowStock', title: 'sh.n.lowStock', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
+    // Running low, one card per kind (blanks vs production supplies, owner 3 Dec, #202); packaging and ready-made pieces
+    // only while some are low.
+    lowBlanks: { key: 'lowBlanks', title: 'sh.n.lowBlanks', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
+    lowSupplies: { key: 'lowSupplies', title: 'sh.n.lowSupplies', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
+    lowPackaging: { key: 'lowPackaging', title: 'sh.n.lowPackaging', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn', hideZero: true },
+    lowReady: { key: 'lowReady', title: 'sh.n.lowReady', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn', hideZero: true },
     // Customers' problem reports about a delivered order (Get help, 29 Nov), for whoever sees the orders: every open one
     // (new and being looked at: issue #90), the line under it saying how many have waited more than a working day with
     // no reply («٢، واحدة فاتها يوم»). Shown only while there are some (`hideZero`); it opens «مشاكل العملاء»
@@ -106,9 +111,9 @@
   };
   const SETS = {
     // (Management also sees the finance warnings Finance sees: jobs without a price and materials running low.)
-    owner: { needs: ['review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
-    operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'readyOps', 'houseBack', 'waitingItem', 'lowStock'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
-    finance: { needs: ['transfers', 'problems', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
+    owner: { needs: ['review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging', 'lowReady'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
+    operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'readyOps', 'houseBack', 'waitingItem', 'lowBlanks', 'lowSupplies', 'lowPackaging', 'lowReady'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
+    finance: { needs: ['transfers', 'problems', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging', 'lowReady', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
     catalogue: { needs: ['myPending', 'noPhoto', 'paused'], nums: ['productsLive', 'designs'], quick: ['newProduct', 'newDesign', 'zip'] },
   };
   const count = (d, k) => (d.counts && Number.isInteger(d.counts[k]) ? num(d.counts[k]) : null);

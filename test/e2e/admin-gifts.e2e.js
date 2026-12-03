@@ -308,7 +308,7 @@ test('Management (Arabic, computer): Materials\' «ينفع هدية»; a copy o
   await page.fill(`${DLG} [name="qtyExtra"]`, '٠٫٥');
   await page.click(`${DLG} [data-ok]`);
   await page.waitForSelector(`${DLG} [data-err]:not([hidden])`);
-  assert.strictEqual((await page.textContent(`${DLG} [data-err]`)).trim(), 'الخامة دي مش متعلّم عليها «ينفع هدية» في الخامات.');
+  assert.strictEqual((await page.textContent(`${DLG} [data-err]`)).trim(), 'الصنف ده مش متعلّم عليه «ينفع هدية» في «المخزون».');
   await page.waitForFunction((id) => !document.querySelector(`dialog.gift-dlg [data-gift-mat="${id}"]`) && document.querySelector('dialog.gift-dlg [data-gift-mats]'), S.ribbon);
   assert.strictEqual(await page.isVisible(DLG), true, 'the dialog stays open');
   // Escape closes it; nothing more was added.

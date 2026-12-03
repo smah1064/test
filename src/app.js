@@ -9800,7 +9800,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       counts.jobsUnpriced = (store.db.jobCharges || []).filter((c) => !c.void && c.priced === false).length;
       out.payables = { overdue: finance.round2(overdue), dueSoon: finance.round2(dueSoon) };
     }
-    if (has('stock')) counts.lowStock = stock.lowStock(store.db).length;
+    // Running low, each kind on its own (blanks vs production supplies, owner 3 Dec, #202: never one count for both).
+    if (has('stock')) {
+      const low = stock.lowStock(store.db).map((m) => warehouse.kindOf(store.db, m));
+      counts.lowBlanks = low.filter((k) => k === 'blank').length;
+      counts.lowSupplies = low.filter((k) => k === 'supply').length;
+      counts.lowPackaging = low.filter((k) => k === 'packaging').length;
+      counts.lowReady = low.filter((k) => k === 'ready').length;
+    }
     // Customers' problem reports (Get help): new ones, all still open (Today's card and the menu's badge: issue #90), and
     // how many of the open ones have waited more than a working day with no reply from us on the report. A working
     // day is Sunday to Thursday in Cairo (as deliveries count them): sent on one, the same hour of the next one has

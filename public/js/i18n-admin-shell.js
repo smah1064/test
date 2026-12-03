@@ -32,8 +32,11 @@ Object.assign(window.POD_STRINGS, {
   'sh.n.billsOverdueHint': ['Bills or jobs whose day to pay has passed', 'فواتير أو شغل فات ميعاد دفعه'],
   'sh.n.jobsUnpriced': ['Jobs without a price', 'شغل من غير سعر'],
   'sh.n.jobsUnpricedHint': ['Sent to a printer or workshop with no price on its list', 'اتبعت لمطبعة أو ورشة ومالوش سعر في قايمتها'],
-  'sh.n.lowStock': ['Materials running low', 'خامات قربت تخلص'],
-  'sh.n.lowStockHint': ['At or under their warning level (printing goes on)', 'وصلت للحد اللي بننبه عنده (الطباعة مكملة عادي)'],
+  'sh.n.lowBlanks': ['Blanks running low', 'خامات سادة قربت تخلص'],
+  'sh.n.lowSupplies': ['Production supplies running low', 'مستلزمات إنتاج قربت تخلص'],
+  'sh.n.lowPackaging': ['Packaging running low', 'تغليف قرب يخلص'],
+  'sh.n.lowReady': ['Ready-made pieces running low', 'قطع جاهزة قربت تخلص'],
+  'sh.n.lowStockHint': ['At or under their warning level (orders go on)', 'وصلت للحد اللي بننبه عنده (الطلبات مكملة عادي)'],
   'sh.g.cashNow': ['Money in the cash box, bank and wallets', 'الفلوس في الخزنة والبنك والمحافظ'],
   // An expense in Accounts: where it was paid from (the cash book's places; optional).
   'acc.paidFrom': ['Paid from', 'اتدفع من'],
