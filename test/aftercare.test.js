@@ -100,7 +100,7 @@ test('tracking, shipping details, delivery, payment and order again', async () =
   assert.strictEqual(got.shipment.trackingNumber, 'BX123');
   assert.strictEqual(got.shipment.eta, eta);
   assert.ok(got.shipment.shippedAt && got.timeline[3].at && got.timeline[2].at);
-  // Delivered, and paid on delivery.
+  // Delivered, then the transfer marked received (no cash on delivery: the payment route only records it).
   r = await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { delivered: true });
   assert.strictEqual((await r.json()).status, 'delivered');
   assert.strictEqual((await admin('PATCH', `/api/admin/orders/${order.id}/payment`, { status: 'paid' })).status, 200);
