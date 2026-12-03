@@ -91,6 +91,17 @@ test('#230 a second blank for the same product is refused (409) on create and on
   r = await call(`/api/admin/warehouse/items/${ids.first}/modes`, 'PUT', { mode: 'perOrder' });
   assert.strictEqual(r.status, 200, r.text);
   assert.ok(db().materials.find((m) => m.id === ids.first).archived, 'kept archived');
+  // The older materials screen («الخامات والمخزون», src/app.js saveMaterial, wiring) can't bring it back either.
+  r = await call(`/api/admin/materials/${ids.first}`, 'PUT', { name: FIRST, unit: 'piece' });
+  assert.strictEqual(r.status, 409, r.text);
+  assert.strictEqual(r.json.code, 'whBlankLinked');
+  assert.strictEqual(r.json.itemId, ids.second);
+  assert.ok(db().materials.find((m) => m.id === ids.first).archived, 'still archived (the older screen)');
+  // There, the live blank saved as it is, and the archived one kept archived: fine.
+  r = await call(`/api/admin/materials/${ids.second}`, 'PUT', { name: 'تيشيرت قطن سادة ٢٠٠ جرام', unit: 'piece', note: 'وزن ٢٠٠' });
+  assert.strictEqual(r.status, 200, r.text);
+  r = await call(`/api/admin/materials/${ids.first}`, 'PUT', { name: FIRST, unit: 'piece', archived: true });
+  assert.strictEqual(r.status, 200, r.text);
 });
 
 test('#230 ready-made pieces told apart by their design: on the label and in a scan; a code shared by several shows each with its design', async () => {

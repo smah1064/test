@@ -11479,7 +11479,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (db.materials.some((m) => m.id !== (cur && cur.id) && !m.archived && m.name.toLowerCase() === material.name.toLowerCase())) throw new HttpError(409, 'materialExists');
       if (cur) {
         const i = db.materials.findIndex((m) => m.id === cur.id);
-        db.materials[i] = { ...warehouse.keepOf(cur), ...material, id: cur.id, createdAt: cur.createdAt, updatedAt: new Date().toISOString() }; // wh: its kind, product, sizes × colours and supply mode stay
+        const saved = { ...warehouse.keepOf(cur), ...material, id: cur.id, createdAt: cur.createdAt, updatedAt: new Date().toISOString() }; // wh: its kind, product, sizes × colours and supply mode stay
+        // wh: #230 (one blank per product): an archived blank brought back here while another is linked to its product is refused.
+        const other = warehouse.blankTaken(db, saved, cur);
+        if (other) throw Object.assign(new HttpError(409, 'whBlankLinked', { product: (getProduct(saved.productId) || {}).name || saved.productId, name: other.name }), { extra: { itemId: other.id } });
+        db.materials[i] = saved;
         return db.materials[i];
       }
       if (db.materials.length >= 2000) throw new HttpError(400, 'tooMany');
