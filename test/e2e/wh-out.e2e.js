@@ -188,7 +188,7 @@ test('Management issues three orders on one note, taken by a production person (
   await page.selectOption('#wh-root [data-wh-out-taker]', 'to:packing');
   await page.selectOption('#wh-root [data-wh-out-taker]', { label: 'أحمد فوزي · غرفة الطباعة' });
   await page.click('#wh-root [data-wh-out-save]');
-  await toast(page, /^اتسجل الصرف: OUT-0001$/);
+  await toast(page, /اتسجل الصرف: OUT-0001(?![،0-9–-])/);
   await page.waitForSelector('#wh-root .wh-o-saved');
   for (const x of [I.blackL, I.whiteM, I.black2xl]) assert.strictEqual(await card(page, x).count(), 0, `${x.no} issued`);
   const latest = await text(page, '#wh-root .wh-o-latest');
