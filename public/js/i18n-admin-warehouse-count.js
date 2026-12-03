@@ -202,6 +202,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.gap.doneWaste': ['{no}: {money} is our waste.', '{no}: {money} هالك علينا.'],
   'wh.dec.gap.doneSplit': ['{no}: {party} pays {house}, and {waste} is our waste.', '{no}: {party} تتحمّل {house}، و{waste} هالك علينا.'],
   // A gap booked to its printer or workshop by default (no printing in house, picture ni-w4a, W-93): not waiting.
+  'wh.dec.chTitle': ['Warehouse: nothing waits for you', 'المخزن: مفيش حاجة مستنياك'],
+  'wh.dec.chSub': ['Gaps at printers & workshops are charged to them already; you can change any of them here.', 'فروق المطابع والورش اتسجلت عليهم خلاص، وتقدر تغيّر أي واحد منهم من هنا.'],
   'wh.dec.ch.title': ['A gap at a printer or workshop', 'فرق عند المطبعة/الورشة'],
   'wh.dec.ch.inAp': ['In “Approvals”: a gap at a printer or workshop', 'في «الموافقات»: فرق عند المطبعة/الورشة'],
   'wh.dec.ch.sub': ['Not waiting for a decision: charged to the printer or workshop, and Management can change it', 'مش مستني قرار: اتسجل على المطبعة/الورشة، والإدارة تقدر تغيّره'],

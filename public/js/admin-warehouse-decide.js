@@ -350,7 +350,10 @@ window.AdminWarehouseDecide = (() => {
     const flash = S.flash.filter((f) => kinds.includes(f.kind)).map((f) => `<div class="rule ok whd-flash" role="status"><span aria-hidden="true">✓</span><span>${esc(f.text)}</span></div>`).join('');
     const body = cards.join('').trim();
     if (!body && !flash) return '';
-    const head = where === 'approvals' ? `<div class="whead whd-head"><h2>${esc(t('wh.dec.title'))}<small>${esc(t('wh.dec.sub'))}</small></h2></div>` : '';
+    // (Only gaps booked to their printer or workshop, picture ni-w4a: nothing waits for him; said so.)
+    const waits = ['counts', 'gaps', 'transfers', 'waste'].some((k) => kinds.includes(k) && (d[k] || []).filter(only).length);
+    const [title, sub] = waits ? ['wh.dec.title', 'wh.dec.sub'] : ['wh.dec.chTitle', 'wh.dec.chSub'];
+    const head = where === 'approvals' ? `<div class="whead whd-head"><h2>${esc(t(title))}<small>${esc(t(sub))}</small></h2></div>` : '';
     return `<div class="whm whd" data-whd-where="${esc(where)}">${head}${flash}${body}</div>`;
   }
   function paint(rec) {
