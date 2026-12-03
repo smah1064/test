@@ -174,7 +174,8 @@
     const m = kit.itemOf(l.materialId);
     const name = nameOf(kit, l);
     const status = isOpenLine(l) ? (l.status === 'recount' ? kit.tag(t('wh.cnt.st.recount'), 'amber') : '') : kit.tag(t(`wh.cnt.st.${l.status}`), { ok: 'green', waiting: 'amber', applied: 'blue', rejected: '' }[l.status] || '');
-    const sub = [l.code ? kit.code(l.code) : '', esc(t('wh.cnt.byUnit', { unit: unitWord(kit, l.unit || (m && m.unit)) }))].filter(Boolean).join(esc(sepOf(kit)));
+    // (Where it sits, «رف A3», when the item says (W-68), then its code and how it is counted.)
+    const sub = [m && m.location ? esc(t('wh.cnt.loc', { loc: m.location })) : '', l.code ? kit.code(l.code) : '', esc(t('wh.cnt.byUnit', { unit: unitWord(kit, l.unit || (m && m.unit)) }))].filter(Boolean).join(esc(sepOf(kit)));
     let side;
     if (isOpenLine(l) && canCount && n.status === 'open') {
       side = `<input class="win big wcnt-in" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" data-wcnt-in="${esc(k)}" value="${esc(typed[k] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}" aria-label="${esc(name)}">`;

@@ -1022,7 +1022,12 @@ function mount(app, deps) {
     },
   };
 
-  return { approvalChecks, view, waitingMap };
+  /** What waits for Management's decision in «الموافقات» (count differences, workshop gaps, waste): one each. */
+  const waitingDecisions = () => {
+    const db = store.db;
+    return whControl.waitingCounts(db).length + whControl.waitingWaste(db).length + whHouse.waitingGaps(db).length;
+  };
+  return { approvalChecks, view, waitingMap, waitingDecisions };
 }
 
 module.exports = { mount, WORDS, QTY_KEYS, MONEY_KEYS, strip };

@@ -343,7 +343,7 @@ window.AdminWarehouse = (() => {
     const todo = [];
     // (A part not on the page yet has no button.)
     const go = (view, label, cls = 'btn-dark', extra = '') => (!PARTS[view] ? '' : `<div class="wacts"><button type="button" class="btn btn-sm ${cls}" data-wh-view="${view}" ${extra}>${esc(label)}</button></div>`);
-    if (h.opening && (h.opening.toCount || []).length && has('wh.count')) todo.push(row(ico('🧮', 'amber'), esc(t('wh.todo.opening', { n: num(h.opening.toCount.length) })), esc(t('wh.todo.openingSub')), go('count', t('wh.todo.openingGo'))));
+    if (h.opening && (h.opening.toCount || []).length && has('wh.count')) todo.push(row(ico('🧮', 'amber'), esc(t(`wh.todo.opening.${formOf(h.opening.toCount.length)}`, { n: num(h.opening.toCount.length) })), esc(t('wh.todo.openingSub')), go('count', t('wh.todo.openingGo'))));
     if (d.toReceive) todo.push(row(ico('📦', 'blue'), esc(t('wh.todo.toReceive', { n: num(d.toReceive) })), esc(t('wh.todo.toReceiveSub')), has('wh.receive') ? go('in', t('wh.todo.toReceiveGo')) : ''));
     if (d.toIssue) todo.push(row(ico('🧵', 'amber'), esc(t('wh.todo.toIssue', { n: num(d.toIssue) })), esc(d.waitingStock ? t('wh.todo.toIssueShort', { n: num(d.waitingStock) }) : t('wh.todo.toIssueSub')), has('wh.issue') ? go('out', t('wh.todo.toIssueGo')) : ''));
     if (d.usedWithoutNote) todo.push(row(ico('⚠️', 'red'), esc(t('wh.todo.used', { n: num(d.usedWithoutNote) })), esc(t('wh.todo.usedSub')), has('wh.issue') ? go('out', t('wh.todo.usedGo'), '') : ''));
@@ -395,8 +395,10 @@ window.AdminWarehouse = (() => {
     return `${sign}${num(sum)}`;
   }
 
-  /** A count of lines in the person's language, with the Arabic forms of the word for 1, 2, 3–10 and 11 or more. */
-  const linesN = (n) => t(`wh.lines.${n === 1 ? 'one' : n === 2 ? 'two' : n >= 3 && n <= 10 ? 'few' : 'many'}`, { n: num(n) });
+  /** Which form a counted word takes in Arabic: 1, 2, 3–10, 11 or more («سطر واحد / سطرين / ٣ سطور / ١١ سطر»). */
+  const formOf = (n) => (n === 1 ? 'one' : n === 2 ? 'two' : n >= 3 && n <= 10 ? 'few' : 'many');
+  /** A count of lines in the person's language. */
+  const linesN = (n) => t(`wh.lines.${formOf(n)}`, { n: num(n) });
   // ---------- The kit: what a part may use ----------
   const kit = {
     api: (url, o) => H.api(url, o), t, esc, tr, ar, num, money, day, longDay, when, who, can, has, owner, phone, seesQty, seesPrices,

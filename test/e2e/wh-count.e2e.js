@@ -46,7 +46,7 @@ test.before(async () => {
   token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
   browser = await loadPlaywright().chromium.launch();
   const sup = (await asOwner('/api/admin/parties', 'POST', { name: 'شركة النيل للخامات' })).id;
-  const carton = (await asOwner('/api/admin/warehouse/items', 'POST', { name: 'كرتونة صغيرة 20×20', unit: 'piece', kind: 'packaging', lowAt: 10, suppliers: [{ partyId: sup, price: 4 }] })).item;
+  const carton = (await asOwner('/api/admin/warehouse/items', 'POST', { name: 'كرتونة صغيرة 20×20', unit: 'piece', kind: 'packaging', lowAt: 10, location: 'E1', suppliers: [{ partyId: sup, price: 4 }] })).item;
   const tee = (await asOwner('/api/admin/warehouse/items', 'POST', { name: 'تيشيرت قطن سادة', unit: 'piece', kind: 'blank', productId: 'tshirt', lowAt: 3, suppliers: [{ partyId: sup, price: 85 }] })).item;
   const mug = (await asOwner('/api/admin/warehouse/items', 'POST', { name: 'مج سيراميك أبيض', unit: 'piece', kind: 'blank', productId: 'mug', lowAt: 2 })).item;
   const tape = (await asOwner('/api/admin/warehouse/items', 'POST', { name: 'شريط لزق شفاف', unit: 'piece', kind: 'packaging', lowAt: 5 })).item;
@@ -146,6 +146,7 @@ test('Management: «اجردهم» opens «جرد»; the first count (every size
   await page.waitForSelector('#wh-root .wcnt [data-wcnt-in]');
   const card = await text(page, '#wh-root .wcnt');
   assert.match(card, /جرد أصناف مختارة CNT-\d+/);
+  assert.match(card, /رف E1/, 'where it sits (W-68), as in the picture');
   assert.match(card, /الرقم اللي في السيستم مش هيظهر لحد ما تسجّل/);
   assert.doesNotMatch(card, /٣٥/, 'W-48: blind until saved, Management too');
   assert.match(await text(page, '#wh-root .wcnt-after'), /السطر المظبوط: مفيش حاجة تتعمل\..*الفرق بيتسجل في المخزن على طول\./);

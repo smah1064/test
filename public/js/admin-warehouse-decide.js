@@ -421,6 +421,11 @@ window.AdminWarehouseDecide = (() => {
       }
     },
     fillPhotos,
+    /** How many cards wait for Management (for «الموافقات»'s badge); null before they were read. */
+    waiting() {
+      if (!S.data) return null;
+      return (S.data.counts || []).length + (S.data.gaps || []).length + (S.data.waste || []).length;
+    },
     /** Signed out: nothing kept. */
     reset() {
       Object.assign(S, { data: null, handovers: new Map(), pages: new Map(), at: 0, error: '', busy: new Set(), msg: {}, flash: [], choice: {}, per: {}, house: {}, why: {} });

@@ -67,7 +67,7 @@ test('Management: «المخزن» in the menu instead of «الخامات وا�
   assert.match(nums, /قيمة المخزون/);
   assert.match(nums, /١٤٠/, '35 × 4 = 140');
   // The mug was never counted: the to-do «اجردهم».
-  assert.match(await page.textContent('#wh-root'), /١ صنف لسه متجردش أول مرة/);
+  assert.match(await page.textContent('#wh-root'), /صنف واحد لسه متجردش أول مرة/);
   // Running low: the carton (35 ≤ 50) and the mug's lines (0 ≤ 5); a «·» never sits by an Arabic number.
   const low = await page.textContent('#wh-root .wrows [data-wh-item]');
   assert.match(low, /Small carton/);

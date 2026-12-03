@@ -24,6 +24,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.first': ['First full count', 'أول جرد كامل'],
   'wh.cnt.firstSub': ['The real starting numbers', 'أرقام البداية الحقيقية'],
   'wh.cnt.firstNot': ['Not yet', 'لسه'],
+  'wh.cnt.loc': ['Shelf {loc}', 'رف {loc}'],
   'wh.cnt.firstLeft': ['{items} not counted yet', '{items} لسه متجردش'],
   // The count card.
   'wh.cnt.startedBy': ['{who} · started {when}', '{who} · بدأ {when}'],
@@ -168,8 +169,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.gap.saidBack': ['Back: {good} good, {spoiled} spoiled{why}, {missing} missing.', 'رجع {good} سليم، {spoiled} بايظ{why}، {missing} ناقص.'],
   'wh.dec.gap.unused': ['{n} unused came back to our shelf.', 'و{n} ما اتستخدموش رجعوا الرف.'],
   'wh.dec.gap.why': ['with photos', 'بالصور'],
-  'wh.dec.gap.calc': ['{pieces} × {unit} = {total}.', '{pieces} × {unit} = {total}.'],
-  'wh.dec.gap.total': ['{pieces} pieces = {total}.', '{pieces} قطعة = {total}.'],
+  'wh.dec.gap.calc': ['{pieces} × {unit} = {total}.', '{pieces} × {unit} = {total}'],
+  'wh.dec.gap.total': ['{pieces} pieces = {total}.', '{pieces} قطعة = {total}'],
   'wh.dec.gap.house': ['The workshop pays', 'الورشة تتحمّل'],
   'wh.dec.gap.houseSub': ['{money} comes off what we owe {party} in “{screen}”', '{money} بتتخصم من اللي علينا لـ {party} في «{screen}»'],
   'wh.dec.gap.waste': ['Our waste', 'هالك علينا'],
@@ -181,7 +182,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.gap.lost': ['Spoiled + missing', 'بايظ + ناقص'],
   'wh.dec.gap.approveSplit': ['Approve this split', 'اعتمد التقسيمة دي'],
   'wh.dec.gap.splitBad': ['For each line, the workshop pays for 0 up to its spoiled and missing pieces.', 'في كل سطر، الورشة تتحمّل من صفر لحد البايظ والناقص بتوعه.'],
-  'wh.dec.gap.doneHouse': ['{no}: {party} pays {money}.', '{no}: {party} تتحمّل {money}.'],
+  'wh.dec.gap.doneHouse': ['{no}: {party} pays {money}.', '{no}: {party} تتحمّل {money}'],
   'wh.dec.gap.doneWaste': ['{no}: {money} is our waste.', '{no}: {money} هالك علينا.'],
   'wh.dec.gap.doneSplit': ['{no}: {party} pays {house}, and {waste} is our waste.', '{no}: {party} تتحمّل {house}، و{waste} هالك علينا.'],
   // Waste waiting.

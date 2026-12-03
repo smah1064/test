@@ -109,6 +109,8 @@ test('every word key the screens use has its words', () => {
   for (const k of ['receipt', 'issue', 'bulk', 'handover', 'back', 'return', 'waste', 'count']) used.add(`wh.note.${k}`);
   for (const k of ['printing', 'packing']) used.add(`wh.to.${k}`);
   for (const k of ['month', 'spot', 'free', 'opening']) used.add(`wh.countKind.${k}`);
+  // (Words counted by a number: the Arabic forms for 1, 2, 3–10 and 11 or more.)
+  for (const f of ['one', 'two', 'few', 'many']) for (const w of ['wh.lines', 'wh.todo.opening']) used.add(`${w}.${f}`);
   for (const k of used) assert.ok(WORDS[k], `${k} has words`);
 });
 
