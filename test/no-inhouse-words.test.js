@@ -40,7 +40,7 @@ test('the order\'s stage and the tracking steps', () => {
     'track.placed': ['Order received', 'استلمنا الطلب'],
     'track.production': ['Being made', 'بنجهّزه'],
     'track.printed': ['Ready', 'جاهز'],
-    'track.printed.make': ['Ready', 'جاهز'],
+    'track.printed.make': ['Done, being packed', 'خلص، وبنغلّفه'], // (Management's own words, QA #4: kept)
     'track.shipped': ['Shipped', 'اتشحن'],
     'track.delivered': ['Delivered', 'وصل'],
     'track.production.hint': ['Your items are being made just for you.', 'منتجاتك بتتعمل مخصوص ليك.'],

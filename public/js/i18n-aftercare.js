@@ -25,7 +25,7 @@
     'track.placed': ['Order received', 'استلمنا الطلب'],
     'track.production': ['Being made', 'بنجهّزه'],
     'track.printed': ['Ready', 'جاهز'],
-    'track.printed.make': ['Ready', 'جاهز'],
+    'track.printed.make': ['Done, being packed', 'خلص، وبنغلّفه'],
     'track.shipped': ['Shipped', 'اتشحن'],
     'track.delivered': ['Delivered', 'وصل'],
     'track.placed.hint': ["We've got your order. Printing starts soon.", 'استلمنا طلبك، والطباعة هتبدأ قريب.'],
