@@ -10013,9 +10013,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       : enAr(`Drew every page of a book again, order #${order.number}`, `رسم كل صفحات كتاب من جديد، الطلب \u2066#${order.number}\u2069`);
     res.json({ ok: true, redraw: item.redraw });
   });
-  /** Made by nobody (no printing in house, #240): a plain item. (Not a ready-made piece from stock any more: the owner
-   * removed them, 3 Dec, #202 W-94.) */
-  const madeByNobody = (it) => it.kind === 'blank';
+  /** Made by nobody (no printing in house, #240): a plain item, or one filled by a returned ready-made piece («منتج جاهز
+   * (مرتجع)», the only ready-made pieces: owner, 3 Dec evening). */
+  const madeByNobody = (it) => it.kind === 'blank' || (store.db.stockNotes || []).some((n) => n.type === 'issue' && n.ready && n.itemId === it.id && n.status !== 'undone');
   /** Sent to a printer or workshop (now, or before it came back): it or a job of its plan has a trip. */
   // (Its trip now, or the one it came back from when «سليمة ✓» is taken back from the toast; not an earlier trip kept for
   // the statistics: one made again («فيه مشكلة: يتعاد», or after delivery) goes back to "not sent yet" and is sent again.)
