@@ -14,9 +14,9 @@ const { T, n, egp, tag, mgTag, code, rule, isNew, star, NM, PLACES, STORY } = b;
 // ---- Local helpers (not in base.js) ----
 /** Money as the dashboard writes it: decimals only when there are some. */
 const money = (v) => egp(v, v % 1 ? 2 : 0);
-/** Pieces in their forms: قطعة واحدة، قطعتين، ٣–١٠ قطع، ١١+ قطعة. Rolls: «٣ رول». Each unit on its own, never added. */
+/** Pieces in their forms: قطعة واحدة، قطعتين، ٣–١٠ قطع، ١١+ قطعة. Rolls: «رول واحد»، «رولين»، «٣ رولات». Each unit on its own, never added. */
 const pcs = (k) => T(k === 1 ? 'قطعة واحدة' : k === 2 ? 'قطعتين' : k <= 10 ? `${n(k)} قطع` : `${n(k)} قطعة`, k === 1 ? '1 piece' : `${n(k)} pieces`);
-const rolls = (k) => T(`${n(k)} رول`, k === 1 ? '1 roll' : `${n(k)} rolls`);
+const rolls = (k) => T(k === 1 ? 'رول واحد' : k === 2 ? 'رولين' : k <= 10 ? `${n(k)} رولات` : `${n(k)} رول`, k === 1 ? '1 roll' : `${n(k)} rolls`);
 /** Quantities per unit, as the report's `unitsHtml` (#218): a unit's quantity never split, the joint «، » by an Arabic number. */
 const units = (p, r = 0) => `<span class="wh-rep-units">${[p ? pcs(p) : '', r ? rolls(r) : ''].filter(Boolean).map((x, i, xs) => `<span class="wh-rep-uq">${x}${i < xs.length - 1 ? T('،', ' ·') : ''}</span>`).join(' ')}</span>`;
 /** A cell's parts kept in one flow (as the report's `flow`). */
@@ -90,7 +90,7 @@ function valuePage() {
   const iRows = ITEMS.map((it) => {
     const q = WHERE.reduce((s, w) => s + (it[w] || 0), 0);
     return { cells: [flow(`<b>${it.name()}</b> ${kindTag(it.kind)}${it.lines ? `<small><button type="button" class="link btn-link">${T(`المقاسات والألوان (${n(it.lines)})`, `Sizes & colours (${it.lines})`)} ▾</button></small>` : ''}`),
-      ...WHERE.map((w) => cell(it, w)), `<span class="wh-rep-tq"><b>${n(q)}</b> <small class="pl-inl">${it.unit === 'roll' ? T('رول', 'rolls') : T('قطعة', 'pieces')}</small></span>`, `<b>${money(q * it.price)}</b>`] };
+      ...WHERE.map((w) => cell(it, w)), `<span class="wh-rep-tq"><b>${n(q)}</b> <small class="pl-inl">${it.unit === 'roll' ? T(q > 2 && q <= 10 ? 'رولات' : 'رول', q === 1 ? 'roll' : 'rolls') : T('قطعة', 'pieces')}</small></span>`, `<b>${money(q * it.price)}</b>`] };
   });
   const tc = (x) => `<span class="wh-rep-tq">${units(x.p, x.r)}<small>${money(x.v)}</small></span>`;
   const iFoot = [`<b>${T('الإجمالي', 'Total')}</b>`, ...WHERE.map((w) => tc(at[w])), units(all.p, all.r), `<b>${money(all.v)}</b>`];

@@ -13,7 +13,6 @@ const group = (k, extra = '') => `<div class="pl-ghead">📍 ${PLACES[k].name()}
 function todoMain() {
   return [
     group('main'),
-    row(ico('📦', 'blue'), T('فاتورة واحدة بضاعتها لسه متاستلمتش', '1 bill with goods not received yet'), T('شركة النسيج المصري: ٦٠ تيشيرت · الحسابات سجّلت الفاتورة: عِدّ اللي وصل', 'Egyptian Textile Co.: 60 T-shirts · Finance entered the bill: count what arrived'), go(T('استلم وعِدّ', 'Receive & count'))),
     row(ico('🧵', 'amber'), T('١٣ قطعة مدفوعة مستنية صرف للإنتاج', '13 paid pieces waiting to be issued'), `${T('٦ تيشيرت أبيض L مش على رف الرئيسي: ', '6 white L T-shirts are not on the Main shelf: ')}<b>${T('فيه ٢٠ في مدينة نصر', '20 in Nasr City')}</b>${isNew()}`, `<div class="wacts">${b.btn(T('حوّل ٦ من مدينة نصر', 'Transfer 6 from Nasr City'), 'btn-dark')}${b.btn(T('اصرف', 'Issue'))}</div>`),
     row(ico('🔁', 'amber'), `${T('٣ أسطر تحت حد الرئيسي', '3 lines under the Main minimum')}${isNew()}`, T('سطرين ممكن ييجوا من مدينة نصر (١٩ قطعة)، والباقي في قائمة الشراء', '2 can come from Nasr City (19 pieces); the rest is on the “to buy” list'), go(T('اقتراحات التحويل', 'Refill suggestions'), '')),
     row(ico('🔍', 'green'), T('جرد الأسبوع: ٥ أصناف اختارهم النظام', "This week's spot check: 5 items picked by the system"), T('جرد أعمى: مش هتشوف الرقم المتوقع · محمود حسن', "Blind: you won't see the expected number · Mahmoud Hassan"), go(T('ابدأ الجرد', 'Start counting'), '')),
@@ -25,6 +24,8 @@ function todoNasr(mine = false) {
     row(ico('🚚', 'blue'), `${T('تحويل جاي من الرئيسي', 'A transfer coming from Main')} ${TR('TR-0007')}${isNew()}`, T(`${'١٨ قطعة'} · اتبعت النهارده ١٠:٤٠ من محمود حسن · عِدّه لما يوصل`, '18 pieces · sent today 10:40 by Mahmoud Hassan · count it when it arrives'), go(T('استلم وعِدّ', 'Receive & count'))),
     row(ico('🔁', 'amber'), `${T('تيشيرت أسود M تحت الحد: ٣ من ١٥', 'Black M T-shirt under its minimum: 3 of 15')}${isNew()}`, T('الرئيسي فيه ٢٥ زيادة عن حده', 'Main has 25 more than its own minimum'), mine ? `<div class="wacts"><span class="muted small">${T('الاقتراح عند الرئيسي: هو اللي بيبعت', 'The suggestion is on Main’s list: Main sends')}</span></div>` : go(T('حوّل ١٢ من الرئيسي', 'Transfer 12 from Main'))),
     row(ico('🔍', 'green'), T('جرد الأسبوع: ٥ أصناف اختارهم النظام', "This week's spot check: 5 items picked by the system"), T('جرد أعمى · كريم عادل', 'Blind · Karim Adel'), go(T('ابدأ الجرد', 'Start counting'), '')),
+    // (Management and Finance only, as today: a receipt counted in at the listed price, waiting for its bill.)
+    ...(mine ? [] : [row(ico('🧾', 'amber'), `${T('إذن استلام مستني فاتورته', 'A receipt waiting for its bill')} ${noteNo('IN-0118')}`, T('كرتونة صغيرة ×١٠٠ اتعدّت بسعر القائمة لحد ما الحسابات تسجّل الفاتورة وتطابقها', 'Small carton ×100, counted in at the listed price until Finance enters the bill and matches it'), go(T('افتح', 'Open'), ''))]),
   ];
 }
 const lowRow = (k, name, line, q, bad = false) => row(ico('👕'), `${name} ${placeTag(k)}`, line, `<div class="q"><b style="color:${bad ? '#b42318' : '#8a5a00'}">${n(q)}</b><small>${T('متاح', 'available')}</small></div>`);

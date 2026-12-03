@@ -32,8 +32,9 @@
 //   TR-0006 nasr → main, sent 16 Dec by Karim: 10 mugs; received today 09:15 by Mahmoud: 9 good, 1 broken → a gap of
 //   1 mug = EGP 36 waits for Management (decided as our waste, 5400; until then it stays «في الطريق»).
 //   TR-0005 main → nasr, 14 Dec: black L 10, all arrived.
-//  Also: main has 1 bill whose goods aren't received yet (Egyptian Textile Co., 60 T-shirts); this week's spot check is
-//   due at both places.
+//  Also: IN-0118 (Nasr City, yesterday 12:05 by Karim: 100 small cartons, in the 120) was counted in at the listed price
+//   and waits for its bill; this week's spot check is due at both places. (No bill waits for its goods: those would be
+//   «في الطريق من المورد» and in 1300 too.)
 //  Stock value (account 1300 = EGP 30,363.50): main 18,490.50 (T-shirts 12,255 · mugs 1,728 · film 4,350 · cartons
 //   157.50); Nasr City 8,935 (T-shirts 7,315 · mugs 1,080 · cartons 540); on the way between our places 1,038 (TR-0007
 //   570 + 432; TR-0006 36); at printers & workshops 1,900 (20 T-shirts at Al Nour).
@@ -120,8 +121,8 @@ function placeBar(at = 'main', who = 'mgmt', on = '') {
  * transfers to receive and the refills to send. Management sees every place's; a storekeeper his place's.
  */
 const BADGES = {
-  mgmt: { in: 1, out: 13, tr: 4, count: 2, buy: 3 },
-  keeper2: { in: 1, out: 13, tr: 4, count: 2, buy: 3 },
+  mgmt: { out: 13, tr: 4, count: 2, buy: 3 },
+  keeper2: { out: 13, tr: 4, count: 2, buy: 3 },
   keeper1: { tr: 1, count: 1, buy: 3 },
 };
 /** The parts' strip, as the real one. */
