@@ -12465,6 +12465,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
+    // c7: the answer has started (a download, a streamed PDF): Express's own handler closes the connection, as its docs
+    // say a custom handler must leave it to; writing a second answer here threw and left the download hanging.
+    if (res.headersSent) {
+      console.error(err);
+      return next(err);
+    }
     const lang = langOf(req);
     // A field sent as an object where text belongs ({"login": {"toString": 1}}) can't be turned into text: the request
     // is wrong, not the server (QA 26 Nov: a 500 from sign-in, password reset, the cart quote, shares, name lists...).
