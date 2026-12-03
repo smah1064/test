@@ -339,6 +339,13 @@ const ROUTES = {
   'GET /api/admin/warehouse/ticks': { perm: 'owner-only' },
   'PUT /api/admin/warehouse/ticks': { perm: 'owner-only', limit: '2kb', label: L('The storekeeper\'s permissions', 'صلاحيات أمين المخزن') },
   'PUT /api/admin/warehouse/cover/:staffId': { perm: 'owner-only', limit: '1kb', label: L('Issuing when the storekeeper is away', 'الصرف في غياب أمين المخزن') },
+  // (wh: phase 2, several places of ours (W-82 … W-90): «الأماكن» and who works where are Management's alone.)
+  'GET /api/admin/warehouse/places': { perm: 'owner-only' },
+  'POST /api/admin/warehouse/places': { perm: 'owner-only', limit: '2kb', label: L('New warehouse place', 'مكان جديد للمخزن') },
+  'PUT /api/admin/warehouse/places/:id': { perm: 'owner-only', limit: '2kb', label: L('A warehouse place\'s name and address', 'اسم وعنوان مكان من أماكن المخزن') },
+  'POST /api/admin/warehouse/places/:id/production': { perm: 'owner-only', limit: '1kb', label: L('The production place', 'مكان الإنتاج') },
+  'POST /api/admin/warehouse/places/:id/archive': { perm: 'owner-only', limit: '1kb', label: L('A warehouse place archived', 'أرشفة مكان من أماكن المخزن') },
+  'PUT /api/admin/warehouse/places-of/:staffId': { perm: 'owner-only', limit: '2kb', label: L('Which places someone works in', 'الأماكن اللي بيشتغل فيها') },
   'POST /api/admin/warehouse/opening': { perm: 'wh.count', approve: true, limit: '64kb', label: L('The first count (opening stock)', 'الجرد الأول (رصيد البداية)') },
   // (wh: stage 2: receipt notes and matching a bill to one; issuing to production, «اتصرف بدون إذن» confirmed, bulk
   // issue; the to-buy list. Goods before their bill also need «يستلم قبل ما الفاتورة تتسجل», checked in the route.)

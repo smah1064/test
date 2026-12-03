@@ -38,6 +38,8 @@ const KEEP = {
   cartoonCache: 'a cache', usage: 'usage counters', wordsKept: 'the words', version: 'the data version',
   // wh: «المخزن» (docs/warehouse/): the storekeeper's ticks, and the notes' counters (a number is never given twice).
   rolePerms: 'the roles\' ticks (the storekeeper\'s)', stockNoteNos: 'the warehouse notes\' numbers',
+  // wh: «المخزن», phase 2 (several places, W-82): the places Management adds and names (a list, like the materials).
+  whPlaces: 'the warehouse\'s places',
 };
 const START_WORD = { ar: 'ابدأ من جديد', en: 'start again' };
 /** The typed word, in either language (spaces and case don't matter). */
