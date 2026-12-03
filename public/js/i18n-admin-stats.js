@@ -94,7 +94,7 @@ Object.assign(window.POD_STRINGS, {
   'st.d.noSizes': ['No sizes or colours in this period.', 'مفيش مقاسات أو ألوان في الفترة دي.'],
   'st.d.money': ['The money in one piece', 'المكسب في القطعة'],
   'st.d.price': ['Average selling price', 'متوسط سعر البيع'],
-  'st.d.blank': ['The blank product and materials', 'المنتج السادة والخامات'],
+  'st.d.blank': ['The blank', 'الخامة السادة'],
   'st.d.print': ['Printing (the printer or workshop)', 'الطباعة (المطبعة أو الورشة)'],
   'st.d.other': ['Other costs (packing and the like)', 'تكاليف تانية (تغليف وغيره)'],
   'st.d.profit': ['Profit', 'المكسب'],

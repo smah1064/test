@@ -226,7 +226,8 @@ function productDetail({ productId, report, orders, allOrders, dayOf, today, hou
     money: {
       revenue: round2(p.sales || 0), cost: round2(p.cost || 0), profit: round2((p.sales || 0) - (p.cost || 0)),
       margin: p.sales && !allNoCost ? round1((((p.sales || 0) - (p.cost || 0)) / p.sales) * 100) : null,
-      perPiece: { price: per(p.sales || 0), blank: per(sum((x) => x.costParts && x.costParts.blank)), print: per(sum((x) => x.costParts && (Number(x.costParts.print) || 0) + (Number(x.costParts.embroidery) || 0))), other: per(sum((x) => x.costParts && x.costParts.other)), cost: per(p.cost || 0), profit: per((p.sales || 0) - (p.cost || 0)) },
+      // (D-73: an old item's production supply or packaging taken from stock counts in «تكاليف تانية», so the parts add up.)
+      perPiece: { price: per(p.sales || 0), blank: per(sum((x) => x.costParts && x.costParts.blank)), print: per(sum((x) => x.costParts && (Number(x.costParts.print) || 0) + (Number(x.costParts.embroidery) || 0))), other: per(sum((x) => x.costParts && (Number(x.costParts.other) || 0) + (Number(x.costParts.supply) || 0) + (Number(x.costParts.packaging) || 0))), cost: per(p.cost || 0), profit: per((p.sales || 0) - (p.cost || 0)) },
     },
     problems: {
       orders: new Set(orders.filter((o) => problems.some((x) => (o.problems || []).includes(x)) || o.items.some((it) => it.productId === productId && it.again)).map((o) => o.id)).size,
