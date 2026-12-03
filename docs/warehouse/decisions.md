@@ -1033,6 +1033,8 @@ approved; the "Test" lines are filled in as each stage is built.
     still goes back to its blank.
   - A kept piece fills a matching new paid order (**W-52 stays**, fed only by returned pieces) or is given as a gift;
     never sold at a discount. Nobody adds or buys one by hand, and nothing is made ahead.
+  - Its picture (`docs/blanks-supplies/returned-ready-made-ar.png`, the main chat's) approved the same evening (#202,
+    21:00): "Yes", with his addition that Management can make a kept piece «هالك» later, at any time.
   - The main chat builds the kinds, the return decision and its books; until it is live the «Warehouse» chat leaves
     `src/warehouse.js` kinds, `src/stock.js` `cleanMaterial` / `cleanRecipe`, `src/wh-issue.js` bulk issue,
     `src/wh-control.js` returns, `src/ledger.js` and the kind, supply and return words alone, then checks its screens
