@@ -153,7 +153,7 @@ const WORDS = {
   whMinNoQty: { en: 'Changing the minimums needs “See quantities”.', ar: 'تعديل الحد الأدنى محتاج «يشوف الكميات».' },
   whPlaceUnknown: { en: 'That place isn\'t one of ours, or it was archived.', ar: 'المكان ده مش من أماكننا، أو اتأرشف.' },
   whPlaceNotYours: { en: 'You don\'t work in that place: Management ticks the places for you in “Team & permissions”.', ar: 'إنت مش شغال في المكان ده: الإدارة بتعلّم لك على أماكنك في «الفريق والصلاحيات».' },
-  whPlaceProduction: { en: 'This is the production place: make another place the production place first.', ar: 'ده مكان الإنتاج: خلّي مكان تاني مكان الإنتاج الأول.' },
+  whPlaceProduction: { en: 'This is the sending place: make another place the sending place first.', ar: 'ده مكان التسليم: خلّي مكان تاني مكان التسليم الأول.' },
   whPlaceLast: { en: 'This is our only open place.', ar: 'ده المكان الوحيد المفتوح عندنا.' },
   whPlaceHolds: { en: '“{name}” still holds stock: move it by a transfer, or count it out, before archiving.', ar: '«{name}» لسه فيه بضاعة: حوّلها لمكان تاني، أو اجردها، قبل الأرشفة.' },
   whPlaceOnTheWay: { en: 'A transfer is on the way to or from “{name}”: it must be received before archiving.', ar: 'فيه تحويل في الطريق من أو لـ«{name}»: لازم يتستلم قبل الأرشفة.' },
@@ -602,7 +602,7 @@ function mount(app, deps) {
       if (x.error) throw placeFail(req, x);
       return x;
     });
-    res.locals.summary = L(`The production place is now “${r.place.name.en}”`, `مكان الإنتاج بقى «${r.place.name.ar}»`);
+    res.locals.summary = L(`The sending place is now “${r.place.name.en}”`, `مكان التسليم بقى «${r.place.name.ar}»`);
     res.json(view(req, placesAnswer()));
   });
   app.post('/api/admin/warehouse/places/:id/archive', guard, (req, res) => {
@@ -627,7 +627,7 @@ function mount(app, deps) {
       return { ...x, who: u.name || u.username };
     });
     const names = (l) => r.places.map((id) => places.nameOf(store.db, id, l)).join(l === 'ar' ? '، ' : ', ');
-    res.locals.summary = r.places.length ? L(`${r.who} works in: ${names('en')}`, `${r.who} بيشتغل في: ${names('ar')}`) : L(`${r.who}: the production place (no place ticked)`, `${r.who}: مكان الإنتاج (مفيش مكان متعلّم)`);
+    res.locals.summary = r.places.length ? L(`${r.who} works in: ${names('en')}`, `${r.who} بيشتغل في: ${names('ar')}`) : L(`${r.who}: the sending place (no place ticked)`, `${r.who}: مكان التسليم (مفيش مكان متعلّم)`);
     res.json(view(req, placesAnswer()));
   });
 

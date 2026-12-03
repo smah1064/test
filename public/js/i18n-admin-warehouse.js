@@ -50,7 +50,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.pl.label': ['Place', 'المكان'],
   'wh.pl.all': ['All places', 'كل الأماكن'],
   'wh.pl.yours': ['Your place', 'مكانك'],
-  'wh.pl.production': ['The production place', 'مكان الإنتاج'],
+  'wh.pl.production': ['The sending place', 'مكان التسليم'],
   'wh.pl.at': ['Recorded at: {place}', 'هيتسجل في: {place}'],
   'wh.pl.elsewhere': ['{place} has {n}', 'فيه {n} في {place}'],
   'wh.pl.elsewhereAny': ['{place} has it', 'فيه في {place}'],

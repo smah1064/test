@@ -182,8 +182,8 @@ test('two places: the card, the boxes ticked from `places`, the production place
   const karim = keeperPart(html, 'karim');
   assert.match(karim, /data-st-wh-open="karim" aria-expanded="true"/);
   assert.deepStrictEqual([boxChecked(karim, 'main'), boxChecked(karim, 'p-nasr')], [true, false]);
-  assert.ok(karim.includes(`لسه مفيش مكان متعلّم له، فبيشتغل في مكان الإنتاج (${FSI}المخزن الرئيسي${PDI}) لحد ما تعلّم له مكان.`));
-  assert.match(karim, /المخزن الرئيسي<\/bdi> <span class="pl-star"[^>]*>⭐<\/span><\/b><small><bdi>المعادي، شارع ٩<\/bdi>، مكان الإنتاج<\/small>/, 'the star, the address small');
+  assert.ok(karim.includes(`لسه مفيش مكان متعلّم له، فبيشتغل في مكان التسليم (${FSI}المخزن الرئيسي${PDI}) لحد ما تعلّم له مكان.`));
+  assert.match(karim, /المخزن الرئيسي<\/bdi> <span class="pl-star"[^>]*>⭐<\/span><\/b><small><bdi>المعادي، شارع ٩<\/bdi>، مكان التسليم<\/small>/, 'the star, the address small');
   assert.match(karim, /بيشوف ويحرّك المخزون في اللي متعلّم بس · العلامة بتتحفظ على طول/);
   assert.match(karim, /data-st-wh-sees[\s\S]*دلوقتي: مكان واحد[\s\S]*<p class="pl-one">📍 مكانك: <b><bdi>المخزن الرئيسي<\/bdi><\/b><\/p>/);
   assert.match(karim, /لازم مكان واحد على الأقل لأمين المخزن\./);
@@ -251,7 +251,7 @@ test('two places: the cover\'s own places once his switch is on (none: the produ
   let html = s.html();
   assert.match(html, /<div class="tick pl-tk-cov" data-st-wh-person="ahmed">/);
   assert.deepStrictEqual([chipChecked(html.slice(html.indexOf('data-st-wh-person="ahmed"')), 'main'), chipChecked(html.slice(html.indexOf('data-st-wh-person="ahmed"')), 'p-nasr')], [false, false]);
-  assert.ok(html.includes(`من غير علامة: بيغطي في مكان الإنتاج (${FSI}المخزن الرئيسي${PDI}).`));
+  assert.ok(html.includes(`من غير علامة: بيغطي في مكان التسليم (${FSI}المخزن الرئيسي${PDI}).`));
   assert.ok(html.includes(`كل واحد بيغطي في الأماكن المتعلّمة له بس. محدش بيغطي في ${FSI}مخزن مدينة نصر${PDI}.`));
   // The cover may have none: unticking his last place is sent as it is.
   await s.click({ 'data-st-wh-pl': 'p-nasr', 'data-st-wh-pl-who': 'ahmed' });
