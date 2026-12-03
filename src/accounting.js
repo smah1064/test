@@ -264,9 +264,23 @@ function itemCost(costs, item, houseCost, materialCost) {
   // Its materials taken from stock when it was done (the finance panel, part 3): their real cost, instead of the blank
   // cost typed for the product.
   if (materialCost != null) base = { ...base, blank: round2(materialCost), total: round2((base.total || 0) - (base.blank || 0) + materialCost), source: 'stock' };
-  // Printed at a printing house (the finance panel, part 2): what the house charged for it, instead of the printing
-  // cost typed for the product.
-  if (houseCost != null) return { ...base, print: round2(houseCost), total: round2((base.total || 0) - (base.print || 0) + houseCost), source: materialCost != null ? 'real' : 'house' };
+  // Made at printers and workshops (the finance panel, part 2): what they charged, instead of the making typed for the
+  // product. A job for the whole item covers all its making (print and embroidery); a work plan's jobs each replace
+  // their own part: an embroidery step the typed embroidery, any other step the typed print. (Before 3 Dec the charges
+  // replaced the print only, so an embroidery workshop's job was counted on top of the typed embroidery.)
+  if (houseCost != null) {
+    const h = typeof houseCost === 'number' ? { whole: houseCost, wholeN: 1, print: 0, printN: 0, emb: 0, embN: 0 } : houseCost;
+    let print = base.print || 0;
+    let embroidery = base.embroidery || 0;
+    if (h.wholeN) { print = h.whole + h.print + h.emb; embroidery = 0; } else {
+      if (h.printN) print = h.print;
+      if (h.embN) embroidery = h.emb;
+    }
+    print = round2(print);
+    embroidery = round2(embroidery);
+    const total = round2((base.total || 0) - (base.print || 0) - (base.embroidery || 0) + print + embroidery);
+    return { ...base, print, embroidery, total, source: materialCost != null ? 'real' : 'house' };
+  }
   return base;
 }
 
@@ -315,8 +329,17 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
   const matCost = new Map();
   for (const m of stockMoves || []) if (m.kind === 'use' && m.itemId && !m.undone) matCost.set(m.itemId, round2((matCost.get(m.itemId) || 0) + (Number(m.cost) || 0)));
   // What the printing houses charged for each item (priced jobs only; a job without a price yet keeps the typed cost).
+  // (Kept by part: a charge for the whole item, a plan's embroidery steps, its other steps: see itemCost.)
   const houseCost = new Map();
-  for (const c of jobCharges || []) if (!c.void && c.priced) houseCost.set(c.itemId, round2((houseCost.get(c.itemId) || 0) + (Number(c.amount) || 0)));
+  for (const c of jobCharges || []) {
+    if (c.void || !c.priced) continue;
+    const h = houseCost.get(c.itemId) || { whole: 0, wholeN: 0, print: 0, printN: 0, emb: 0, embN: 0 };
+    const k = !c.jobId ? 'whole' : c.process === 'embroidery' ? 'emb' : 'print';
+    h[k] = round2(h[k] + (Number(c.amount) || 0));
+    h[k + 'N'] += 1;
+    houseCost.set(c.itemId, h);
+  }
+  const houseTotal = (id) => { const h = houseCost.get(id); return h ? round2(h.whole + h.print + h.emb) : 0; };
   // Days are Cairo days (an order at 01:30 on the 1st belongs to the 1st, not the day before in UTC).
   const inRange = (iso) => { const day = localDay(iso); return (!from || day >= from) && (!to || day <= to); };
   const inDays = (day) => (!from || day >= from) && (!to || day <= to);
@@ -335,7 +358,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
       cancelledRows.push({ number: o.number, createdAt: o.createdAt, customer: (o.customer && o.customer.name) || '', total: o.total, paid: Boolean(o.payment && o.payment.status === 'paid'), refunded: round2((o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0)), reason: o.cancelled.reason || '' });
       // What was already spent making it (its materials taken from stock, what printing houses charged) is lost: it
       // comes off the profit (review, 29 Nov).
-      for (const it of o.items || []) t.cancelledCosts += (matCost.get(it.id) || 0) + (houseCost.get(it.id) || 0);
+      for (const it of o.items || []) t.cancelledCosts += (matCost.get(it.id) || 0) + houseTotal(it.id);
       // Paid and then cancelled: what is still to be given back stays in sight until refunds reach it (QA #45).
       if (o.payment && o.payment.status === 'paid') {
         const back = (o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0);
