@@ -636,6 +636,14 @@ refinements and the rules the plan left to the build, each with its reason. None
 - **Test:** `test/wh-workshops.test.js` (the refusals), `test/wh-ui.test.js` (`dots`, WhatsApp numbers),
   `test/e2e/wh-in.e2e.js`, `test/e2e/wh-out.e2e.js`.
 
+### W-75. The four screens without a stage 0 picture: approved
+- **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat: "1 is ok".
+- **Choice:** the reports («التقارير»), waste («هالك» in «جرد»), the customer return («مرتجع من عميل» in «استلام»)
+  and the new / edit stock item form stay as built. He saw them as pictures with each part's reason (the screens in
+  `screens/`: `rep-value-1366-ar.jpg`, `rep-moves-360-ar.jpg`, `waste-1366-ar.jpg`, `in-ret-1366-ar.jpg`,
+  `items-new-filled-1366-ar.jpg`, `items-edit-360-ar.jpg`).
+- **Test:** the parts' browser tests (`test/e2e/wh-rep.e2e.js`, `wh-count.e2e.js`, `wh-in.e2e.js`, `wh-items.e2e.js`).
+
 ## Open questions
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?
@@ -650,7 +658,13 @@ refinements and the rules the plan left to the build, each with its reason. None
 ### W-73. A bill's difference with the receipt: in the books' «مستني منك» too?
 - **Date / who:** raised 3 Dec 2026 by the Warehouse chat while building picture wh-3; to ask Management with the
   hand-over (it changes the books' screens, so not decided here).
-- **Options:** (1, recommended) no: the difference shows on the bill match (Management and Finance) and on the bill
-  until it is decided, as now; (2) yes: each undecided difference is also a line in the books' «مستني منك».
+- **Options:** (1) no: the difference shows on the bill match («المخزن» → «استلام», Management and Finance) and the
+  bill stays in «فواتير بضاعتها لسه ماوصلتش كلها» until it is decided, as now; (2) yes: each undecided difference is
+  also a line in the books' «مستني منك» from the day it is counted; (3, recommended since 3 Dec 2026) yes, once a
+  difference has waited 3 days with nothing decided and the rest not arrived.
+- **Why the recommendation changed (3 Dec 2026, drawing the question's picture):** Finance's own bill and payment
+  screens don't show what was counted, so a bill could be paid in full for pieces that never came; (3) closes that
+  without a line for every delivery that comes in two parts a day apart. Asked with a picture
+  (`q1-w73` in the chat: the match today, «مستني منك» today and drawn with the line).
 - **Meanwhile:** (1).
 
