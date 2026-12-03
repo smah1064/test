@@ -71,3 +71,52 @@
 .whm .wh-it-go{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:6px}
 .whm .wh-it-go .btn{white-space:normal;text-align:start;max-width:100%;min-height:44px;height:auto;padding-top:6px;padding-bottom:6px;line-height:1.35}
 .whm .wh-f-taken .rule{margin:4px 0 14px}
+/* the places ticked per person, with two places of ours or more (phase 2, picture pl-7; js/admin-staff.js) */
+.whm.pl-tk .pl-tk-rule{flex-wrap:nowrap;align-items:flex-start}
+.whm.pl-tk .pl-tk-rule>span:last-child{min-width:0}
+.whm .pl-tk-card .whead{margin-bottom:12px}
+.whm .pl-tk-person{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;min-width:0}
+.whm .pl-tk-person+.pl-tk-person{margin-top:10px}
+.whm .pl-tk-person.open{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;border-color:var(--ink);background:#fbfcff}
+.whm .pl-tk-who{display:flex;align-items:center;gap:10px;min-width:0;text-align:start}
+.whm button.pl-tk-who{min-height:44px;padding:0;margin:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;border-radius:10px;justify-self:start;max-width:100%}
+.whm button.pl-tk-who:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.whm .pl-tk-name{display:grid;min-width:0}
+.whm .pl-tk-who b{font-size:15.5px;overflow-wrap:anywhere}.whm .pl-tk-who small{display:block;color:var(--ink2);font-size:13px}
+.whm .pl-tk-arrow{font-size:13px;color:var(--ink2);transition:transform .15s}
+.whm .pl-tk-who[aria-expanded="true"] .pl-tk-arrow{transform:rotate(180deg)}
+.whm .pl-tk-all{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.whm .pl-tk-all .wh-prot{font-size:12px;color:var(--ink2)}
+.whm .pl-tk-pick legend{display:block;width:100%}
+.whm .pl-tk-pick legend small{display:block;font-size:13px;font-weight:400;color:var(--ink2);margin-top:2px}
+.whm .pl-tk-pick .st-check b{overflow-wrap:anywhere}
+.whm .pl-tk-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.whm .pl-tk-lbl{font-size:13px;font-weight:700;color:var(--ink2);margin-inline-end:2px}
+.whm .pl-tk-chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;max-width:100%;padding:4px 12px;padding-inline-start:10px;border:1px solid #cfd4dc;border-radius:999px;background:#fff;font:inherit;font-size:13.5px;font-weight:700;color:var(--ink);text-align:start;line-height:1.3;cursor:pointer}
+.whm .pl-tk-chip bdi{min-width:0;overflow-wrap:anywhere}
+.whm .pl-tk-chip i{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border:1.5px solid #9aa1ad;border-radius:5px;font-style:normal;font-size:12px;line-height:1}
+.whm .pl-tk-chip.on{border-color:var(--ink);background:#f2f4f8}
+.whm .pl-tk-chip.on i{background:var(--ink);border-color:var(--ink);color:#fff}
+.whm .pl-tk-chip:hover{border-color:var(--ink)}
+.whm .pl-tk-chip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.whm .pl-tk-chip[disabled]{cursor:default;opacity:.6}
+.whm .pl-tk-see{border:1px dashed #c3c8d2;border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:10px;min-width:0}
+.whm .pl-tk-h{margin:0;font-weight:800;font-size:14px}
+.whm .pl-tk-case{display:grid;gap:6px;justify-items:start;min-width:0}
+.whm .pl-tk-case small{color:var(--ink2);font-size:13px;line-height:1.6}
+.whm .pl-tk-case .pl-bar,.whm .pl-tk-case .pl-one{margin:0;padding:6px 10px;border-radius:10px;background:#f3f4f7;max-width:100%}
+.whm .pl-tk-case .pl-chip{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:4px 12px;font-size:13.5px;cursor:default;max-width:100%}
+.whm .pl-tk-must{margin:0;font-size:13px;color:var(--amber);line-height:1.6}
+.whm .pl-tk-note{margin:10px 0 0;line-height:1.6}
+.whm .pl-tk-dflt{margin:0;font-size:13px;color:var(--ink2);line-height:1.6}
+.whm .pl-tk-person>.pl-tk-dflt,.whm .pl-tk-person>.pl-tk-msg{flex-basis:100%;margin:0}
+.whm .pl-tk-cov>.pl-tk-chips,.whm .pl-tk-cov>.pl-tk-dflt,.whm .pl-tk-cov>.pl-tk-msg{grid-column:1/-1}
+.whm .pl-tk-cov>.pl-tk-chips{margin-top:-4px}
+.whm .pl-tk-cov>.pl-tk-msg{margin:0}
+@media (max-width:700px){
+ .whm .pl-tk-person{padding:10px 12px}
+ .whm .pl-tk-lbl{flex-basis:100%}
+ .whm .pl-tk-chip{min-height:44px}
+ .whm .pl-tk-case .pl-bar{display:flex;flex-wrap:wrap}
+ .whm .pl-tk-case .pl-chips{margin-inline:0;padding-inline:0;flex-wrap:wrap;overflow:visible}
+}
