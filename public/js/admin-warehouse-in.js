@@ -480,7 +480,7 @@ window.AdminWarehouseIn = (() => {
       const unitPrice = k.seesPrices() && lines.length === 1 && lines[0].price != null ? lines[0].price : null;
       const sub = [t('wh.in.wCounted', { day: k.day(n.date) }), value != null ? (unitPrice != null ? t('wh.in.wAtListed', { v: k.money(unitPrice) }) : t('wh.in.wAtListedAll', { v: k.money(value) })) : '', k.seesPrices() ? t('wh.in.wBooks') : ''].filter(Boolean).join(sep(k));
       const bills = billsOf(d, n.partyId);
-      const acts = `${k.has('wh.receive') && bills.length ? `<button type="button" class="btn btn-sm" data-in-match-note="${esc(n.id)}">${esc(t('wh.in.wMatch'))}</button>` : ''}${k.can('payables') ? `<button type="button" class="btn btn-sm btn-dark" data-in-enterbill>${esc(t('wh.in.wEnter'))}</button>` : ''}`;
+      const acts = `${k.has('wh.receive') && bills.length ? `<button type="button" class="btn btn-sm" data-in-match-note="${esc(n.id)}">${esc(t('wh.in.wMatch'))}</button>` : ''}${k.can('payables') ? `<button type="button" class="btn btn-sm btn-dark" data-in-enterbill="${esc(n.id)}">${esc(t('wh.in.wEnter'))}</button>` : ''}`;
       return k.row(k.ico('📦', 'amber'), `${k.noteNo(n.no)}${esc(sep(k))}${esc(partyLabel(k, d, n.partyId))}${what ? `${esc(sep(k))}${esc(what)}` : ''}`, esc(sub), acts ? `<div class="wacts">${acts}</div>` : '');
     }).join('');
     return `<div class="wcard in-waiting"><div class="whead"><h2>${esc(t('wh.in.wTitle'))} ${k.seesPrices() ? k.mgTag() : ''}</h2></div><div class="wrows">${rows}</div></div>`;
@@ -833,6 +833,16 @@ window.AdminWarehouseIn = (() => {
     if (el('[data-in-all]')) { st.allNotes = !st.allNotes; k.render(); return true; }
     if ((b = el('[data-in-decide]'))) { await decide(k, d, b.dataset.inDecide, b.dataset.m); return true; }
     if ((b = el('[data-in-ask]'))) { askSupplier(k, d, b.dataset.inAsk); return true; }
+    if ((b = el('[data-in-enterbill]')) && b.dataset.inEnterbill && window.AdminFinance && typeof window.AdminFinance.billForNote === 'function') {
+      // #219: Finance's bill form with the note's supplier, its items (the pieces with no bill yet, at the receipt price)
+      // and the note, matched to the bill when it is saved; not the suppliers' list to start again from.
+      const n = (d.waitingBill || []).find((x) => x.id === b.dataset.inEnterbill);
+      if (n) {
+        const lines = (n.lines || []).filter((l) => l.noBill == null || l.noBill > 1e-9).map((l) => ({ materialId: l.materialId, qty: l.noBill == null ? l.qty : l.noBill, price: l.price }));
+        await window.AdminFinance.billForNote({ id: n.id, partyId: n.partyId, lines });
+        return true;
+      }
+    }
     if (el('[data-in-editbill]') || el('[data-in-enterbill]')) { k.go('parties'); return true; }
     if ((b = el('[data-in-match-note]'))) { await matchNote(k, d, b.dataset.inMatchNote); return true; }
     if (el('[data-in-ret-find]')) { await retFind(k); return true; }
