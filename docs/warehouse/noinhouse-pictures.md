@@ -66,7 +66,7 @@ Our waste is now only damage in storage or on the way: torn, stained, got wet, b
 
 ### ٥. القطع الجاهزة: شغلانة للمخزون / 5. Ready-made pieces: a stock job
 
-**اتسحبت (٣ ديسمبر، ⁦W-94⁩): مفيش حاجة بتتعمل من غير طلب عميل، ومفيش قطع جاهزة. / Withdrawn (3 Dec, W-94): nothing is made without a customer's order, and no ready-made pieces.**
+**اتسحبت (٣ ديسمبر، ⁦W-94⁩): مفيش حاجة بتتعمل من غير طلب عميل؛ القطع الجاهزة من المرتجعات بس. / Withdrawn (3 Dec, W-94): nothing is made without a customer's order; ready-made pieces only from returns.**
 
 Files (in `pictures/`): `ni-w5-ready-ar-1366.png` · `ni-w5-ready-ar-360.png` · `ni-w5-ready-en-1366.png` · `ni-w5-ready-en-360.png`  
 Today (under `docs/warehouse/`): none: there is no such screen today (ready-made pieces are only received or counted)
@@ -95,7 +95,7 @@ POD-1417 (white T-shirt L × 4, embroidered) is going to Al Fan embroidery. Main
 
 ### ٧أ. أنواع الأصناف وطريقة التوفير / 7a. The kinds of items and the supply modes
 
-**اتغيّر (٣ ديسمبر، ⁦W-94⁩): الأنواع بتاعة الشات الرئيسي (خامة سادة / مستلزمات إنتاج / تغليف، من غير قطع جاهزة)، والمستلزمات اللي بتتسلّم للمطبعة/الورشة بتتحسب مستعملة يوم التسليم. / Changed (3 Dec, W-94): the main chat's kinds (blank / production supplies / packaging, with no ready-made pieces), and supplies handed to a printer or workshop count as used the day they are handed over.**
+**اتغيّر (٣ ديسمبر، ⁦W-94⁩): الأنواع بتاعة الشات الرئيسي (خامة سادة / مستلزمات إنتاج / تغليف / منتج جاهز (مرتجع) بس)، والمستلزمات اللي بتتسلّم للمطبعة/الورشة بتتحسب مستعملة يوم التسليم. / Changed (3 Dec, W-94): the main chat's kinds (blank / production supplies / packaging / ready-made, returned only), and supplies handed to a printer or workshop count as used the day they are handed over.**
 
 Files (in `pictures/`): `ni-w7a-kinds-ar-1366.png` · `ni-w7a-kinds-ar-360.png` · `ni-w7a-kinds-en-1366.png` · `ni-w7a-kinds-en-360.png`  
 Today (under `docs/warehouse/`): `screens/items-new-filled-1366-ar.jpg` (today's item form, with «مستلزمات طباعة»)
@@ -125,7 +125,7 @@ Management answered question 1 (3 Dec): "B", a kind of its own named "Material".
 
 ### ٨. الشغلانة للمخزون بتتابع فين؟ (سؤال ٢) / 8. Where a stock job is followed (question 2)
 
-**اتسحبت (٣ ديسمبر، ⁦W-94⁩): مفيش شغلانة للمخزون خالص، ومفيش قطع جاهزة. / Withdrawn (3 Dec, W-94): no stock job at all, and no ready-made pieces.**
+**اتسحبت (٣ ديسمبر، ⁦W-94⁩): مفيش شغلانة للمخزون خالص؛ القطع الجاهزة من المرتجعات بس. / Withdrawn (3 Dec, W-94): no stock job at all; ready-made pieces only from returns.**
 
 Files (in `pictures/`): `ni-w8a-stockjob-a-ar-1366.png` · `ni-w8a-stockjob-a-ar-360.png` · `ni-w8a-stockjob-a-en-1366.png` · `ni-w8a-stockjob-a-en-360.png` · `ni-w8b-stockjob-b-ar-1366.png` · `ni-w8b-stockjob-b-ar-360.png` · `ni-w8b-stockjob-b-en-1366.png` · `ni-w8b-stockjob-b-en-360.png`
 
