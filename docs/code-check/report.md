@@ -35,7 +35,7 @@ fabric.js 6 and the newest three.js stay out (advised against).
 | pdfkit low: Arabic product name on the spec sheet in Helvetica | **fixed** `1c3cbd2` (Cairo when the name has Arabic letters) |
 | Ghostscript `-dNOINTERPOLATE` (deprecated) | **fixed** `1c3cbd2` (`-dInterpolateControl=0`) |
 | #9 background-removal worker has no memory cap | **fixed** `1c3cbd2` (stopped over `BG_MAX_MB`, default 1500 MB) |
-| #8 Helvetica and RGB black in print files | **fixed** `15c4306` (marks, slugs and the spine title in the bundled Cairo, embedded, in K100 black ink). The spine title's look changes slightly: `docs/code-check/spine-before-after.png`, **waiting for Management's yes** before hand-over |
+| #8 Helvetica and RGB black in print files | **fixed** `15c4306` (marks, slugs and the spine title in the bundled Cairo, embedded, in K100 black ink). The spine title's look changes slightly: `docs/code-check/spine-before-after.png`, **Management's yes (3 Dec 2026, in this chat: "Yes ok")** |
 | #6 transparent print PNGs decoded in the web process | **fixed** `3acfff7` (`printPdf`, `filmPdf`, `cutPdf` on a worker thread when the PNG has transparency; `PDF_IN_WORKER=off` goes back). Not moved: `merge.pdf` (it streams to a file and takes a label function): garment name-list prints still decode their transparent background once per side in the process |
 | #10 SVG text picture without a pixel cap | **fixed** `b6c1c87` (15.5 million px, 7900 px a side) |
 | #11, #12 3D preview leaks GPU memory and the WebGL context | **fixed** `5fa5a1d` |
