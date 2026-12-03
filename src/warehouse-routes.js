@@ -38,6 +38,7 @@ const whControl = require('./wh-control');
 const whLabels = require('./wh-labels');
 const whReports = require('./wh-reports');
 const places = require('./wh-places');
+const trans = require('./wh-transfers');
 const fs = require('fs');
 const path = require('path');
 
@@ -155,6 +156,17 @@ const WORDS = {
   whPlaceOnTheWay: { en: 'A transfer is on the way to or from “{name}”: it must be received before archiving.', ar: 'فيه تحويل في الطريق من أو لـ«{name}»: لازم يتستلم قبل الأرشفة.' },
   whPlacesNone: { en: 'A storekeeper works in one place at least.', ar: 'أمين المخزن لازم يبقى له مكان واحد على الأقل.' },
   whPlacesAll: { en: 'Management and Finance see every place: there is nothing to tick for them.', ar: 'الإدارة والحسابات بيشوفوا كل الأماكن: مفيش حاجة تتعلّم لهم.' },
+  // (Phase 2, stage 2: transfers between our places, W-85, W-90.)
+  whTrSamePlace: { en: 'Pick two different places: from and to.', ar: 'اختار مكانين مختلفين: من وإلى.' },
+  whTrEmpty: { en: 'Write at least one line: what you send and how many.', ar: 'اكتب سطر واحد على الأقل: هتحوّل إيه وكام.' },
+  whTrNotThere: { en: '{place} holds only {have} of «{name}».', ar: '«{place}» فيه {have} بس من «{name}».' },
+  whTrNotThereBlind: { en: '{place} doesn\'t hold that many of «{name}».', ar: '«{place}» مفيهوش العدد ده من «{name}».' },
+  whTrReserved: { en: '{n} of these pieces are reserved for paid orders («{name}»…). Send them anyway?', ar: '{n} من القطع دي محجوزين لطلبات مدفوعة («{name}»…). تبعتهم برضه؟' },
+  whTrCancelled: { en: 'This transfer was cancelled.', ar: 'التحويل ده اتلغى.' },
+  whTrReceived: { en: 'Transfer {no} was received already.', ar: 'التحويل {no} اتستلم خلاص.' },
+  whTrCountAll: { en: 'Count every line of the transfer: good, damaged and missing.', ar: 'عدّ كل سطور التحويل: السليم والتالف والناقص.' },
+  whTrCountSum: { en: '«{name}»: good, damaged and missing add up to what was sent ({sent}).', ar: '«{name}»: السليم والتالف والناقص لازم مجموعهم يساوي اللي اتبعت ({sent}).' },
+  whTrGone: { en: 'That transfer isn\'t there any more.', ar: 'التحويل ده مش موجود.' },
   whPlacesRole: { en: 'Places are ticked for the storekeeper and the Operations cover only.', ar: 'الأماكن بتتعلّم لأمين المخزن وبديله من التشغيل بس.' },
 };
 // (Several orders on one issue note: the error names the order, W-67.)
@@ -166,6 +178,8 @@ Object.assign(i18n.MESSAGES, WORDS);
 const QTY_KEYS = new Set(['shelf', 'reserved', 'available', 'atWorkshops', 'byPlace', 'low', 'lowLines', 'lowAt', 'qty', 'left', 'counted', 'diff', 'owed', 'systemBefore', 'lowCount',
   'onTheWay', 'fromBill', 'early', 'noBill', 'billed', 'need', 'short', 'matched',
   'good', 'spoiled', 'missing', 'unused', 'pieces', 'charged', 'wasted', 'held',
+  // (Phase 2: what each of our places holds, on the way between them, a transfer's count.)
+  'between', 'atPlaces', 'holds', 'damaged', 'sent',
   'system',
   'held', 'heldBefore', 'heldAfter', 'wasteHeld', 'totalIn', 'totalOut', 'handed', 'stillOut', 'gapWaiting', 'lossRate']);
 const MONEY_KEYS = new Set(['value', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts', 'chargedCost', 'wastedCost',
@@ -226,7 +240,7 @@ function mount(app, deps) {
    * blind count stays blind (QA of 3 Dec 2026, W-74).
    */
   const BLIND_ERRORS = { whNotOnShelf: 'whNotOnShelfBlind', whNotAtHouse: 'whNotAtHouseBlind', whBackTooMany: 'whBackTooManyBlind', whReturnTooMany: 'whReturnTooManyBlind',
-    whWasteHeld: 'whWasteHeldBlind', whWasteNotOnShelf: 'whWasteNotOnShelfBlind', whWasteShort: 'whWasteShortBlind' };
+    whWasteHeld: 'whWasteHeldBlind', whWasteNotOnShelf: 'whWasteNotOnShelfBlind', whWasteShort: 'whWasteShortBlind', whTrNotThere: 'whTrNotThereBlind' };
   const fail = (req, status, r) => {
     const blind = !perms(req).has('wh.qty') && BLIND_ERRORS[r.error];
     if (!blind) return new HttpError(status, r.error, r.params || {});
@@ -278,7 +292,9 @@ function mount(app, deps) {
   };
   const NOTE_MORE = ['itemId', 'orderNo', 'to', 'afterUse', 'usedAt', 'partyId', 'billId', 'note',
     'houseId', 'jobId', 'due', 'handoverId', 'handoverNo', 'gap', 'decision', 'photos', 'cancelled',
-    'kind', 'month', 'week', 'reason', 'decided', 'ready', 'items', 'takenBy', 'usedBy'];
+    'kind', 'month', 'week', 'reason', 'decided', 'ready', 'items', 'takenBy', 'usedBy',
+    // (Phase 2, stage 2: a transfer's places, its value and pieces, its count, the reserved pieces the sender said yes to.)
+    'from', 'value', 'pieces', 'received', 'reservedSent'];
   const noteRow = (n) => ({ id: n.id, no: n.no, type: n.type, ...(n.opening ? { opening: true } : {}), date: n.date, at: n.at, by: n.by || null, status: n.status, lines: n.lines || [], ...(n.approvedBy ? { approvedBy: n.approvedBy } : {}),
     ...Object.fromEntries(NOTE_MORE.filter((k) => n[k] !== undefined && n[k] !== null && n[k] !== '').map((k) => [k, n[k]])) });
 
@@ -303,6 +319,8 @@ function mount(app, deps) {
         ...countsTodo(db),
         // #230: products linked to two blanks or more (before the rule): to merge or archive one.
         blankClash: wh.blankClashes(db).length,
+        // (Phase 2, stage 2: transfers on the way to the places shown, and transfers' gaps waiting for Management.)
+        trToReceive: trans.onTheWay(db).filter((n) => scope.at.includes(n.to)).length, trGaps: trans.waitingGaps(db).length,
       },
       me: mine(req),
       // (Phase 2: our places, the one shown, and the ones this person works in; null = every place.)
@@ -514,6 +532,114 @@ function mount(app, deps) {
     const names = (l) => r.places.map((id) => places.nameOf(store.db, id, l)).join(l === 'ar' ? '، ' : ', ');
     res.locals.summary = r.places.length ? L(`${r.who} works in: ${names('en')}`, `${r.who} بيشتغل في: ${names('ar')}`) : L(`${r.who}: the production place (no place ticked)`, `${r.who}: مكان الإنتاج (مفيش مكان متعلّم)`);
     res.json(view(req, placesAnswer()));
+  });
+
+  // ---------- Phase 2, stage 2: transfers between our places «التحويلات» (W-85, W-90; src/wh-transfers.js) ----------
+  const placeLabel = (id) => L(places.nameOf(store.db, id, 'en'), places.nameOf(store.db, id, 'ar'));
+  /** A transfer as the screens show it: its lines named, its places named, what is still on the way. */
+  const trRow = (n) => ({ ...noteRow(n), lines: named(n.lines), fromName: placeLabel(n.from), toName: placeLabel(n.to),
+    ...(n.status === 'sent' || n.status === 'waiting' ? { onTheWay: trans.leftOnTheWay(store.db, n) } : {}) });
+  const trFor = (db, id) => {
+    const n = trans.noteOf(db, id);
+    if (!n) throw new HttpError(404, 'whTrGone');
+    return n;
+  };
+  /** Someone who works in the place (Management and Finance: every place; src/wh-places.js worksIn). */
+  const worksHere = (req, db, placeId) => {
+    if (!places.liveIds(db).includes(placeId)) throw new HttpError(404, 'whPlaceUnknown');
+    if (!places.worksIn(db, req.adminWho, placeId)) throw new HttpError(403, 'whPlaceNotYours');
+  };
+  /** The reservations of paid orders, per line (wh-house keyOf): what is asked before it is sent (W-90 point 8). */
+  const reservedLines = () => {
+    const out = new Map();
+    for (const [mid, r] of reservedNow().byMaterial) for (const [vid, q] of Object.entries(r)) out.set(whHouse.keyOf(mid, vid), q);
+    return out;
+  };
+  const trSaid = (n, l) => `${n.no} ${places.nameOf(store.db, n.from, l)} → ${places.nameOf(store.db, n.to, l)}`;
+  // «التحويلات»: the transfers to or from the places shown (?place=), on the way, waiting for Management, and the latest.
+  app.get('/api/admin/warehouse/transfers', guard, (req, res) => {
+    const db = store.db;
+    const scope = scopeFor(req);
+    const mineOnly = trans.all(db).filter((n) => trans.touches(n, scope.at));
+    const done = mineOnly.filter((n) => n.status === 'received' || n.status === 'cancelled');
+    res.json(view(req, {
+      where: whereFor(req, scope),
+      sent: mineOnly.filter((n) => n.status === 'sent').map(trRow),
+      waiting: mineOnly.filter((n) => n.status === 'waiting').map(trRow),
+      done: done.slice(-30).reverse().map(trRow),
+    }));
+  });
+  app.get('/api/admin/warehouse/transfers/:id', guard, (req, res) => {
+    const n = trFor(store.db, req.params.id);
+    const scope = places.scopeOf(store.db, req.adminWho);
+    if (scope && !trans.touches(n, scope)) throw new HttpError(403, 'whPlaceNotYours');
+    res.json(view(req, { note: trRow(n) }));
+  });
+  // A transfer sent: { from, to, lines: [{ materialId, variantId, qty }], note?, reservedOk? }. Reserved pieces: asked
+  // first (409 whTrReserved with `reserved`: the lines), sent once the sender says yes (`reservedOk`).
+  app.post('/api/admin/warehouse/transfers', guard, express.json({ limit: '16kb' }), (req, res) => {
+    const b = req.body || {};
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const reserved = reservedLines();
+    const n = store.mutate((db) => {
+      worksHere(req, db, typeof b.from === 'string' ? b.from : '');
+      const r = trans.cleanSend(db, b, { reserved, productOf });
+      if (r.error) {
+        const e = r.status === 404 ? new HttpError(404, r.error) : fail(req, r.status || 400, r);
+        if (r.extra) e.extra = r.extra;
+        throw e;
+      }
+      return trans.applySend(db, { ...r, date, at, by: whoName(req), newId: uuid });
+    });
+    res.locals.summary = L(`Transfer ${trSaid(n, 'en')}: ${linesSaid(n.lines, 'en')}${n.reservedSent ? ' (with pieces reserved for orders)' : ''}`, `تحويل ${trSaid(n, 'ar')}: ${linesSaid(n.lines, 'ar')}${n.reservedSent ? ' (فيه قطع محجوزة لطلبات)' : ''}`);
+    res.status(201).json(view(req, { note: trRow(n) }));
+  });
+  // Sent by mistake, before it is counted: its pieces back at the sending place.
+  app.post('/api/admin/warehouse/transfers/:id/cancel', guard, (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const cur = trFor(db, req.params.id);
+      worksHere(req, db, cur.from);
+      const r = trans.cancel(db, cur, { date, at, by: whoName(req), newId: uuid });
+      if (r.error) throw new HttpError(409, r.error, r.params || {});
+      return r;
+    });
+    res.locals.summary = L(`Cancelled transfer ${trSaid(n, 'en')}: its pieces are back where they were`, `لغى التحويل ${trSaid(n, 'ar')}: القطع رجعت مكانها`);
+    res.json(view(req, { note: trRow(n) }));
+  });
+  // Received: { lines: [{ materialId, variantId, good, damaged, missing? }], note? }, by the receiving place.
+  app.post('/api/admin/warehouse/transfers/:id/receive', guard, express.json({ limit: '16kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const cur = trFor(db, req.params.id);
+      worksHere(req, db, cur.to);
+      const r = trans.cleanReceive(db, cur, req.body, { productOf });
+      if (r.error) throw fail(req, r.status || 400, r);
+      return trans.applyReceive(db, cur, { ...r, date, at, by: whoName(req), newId: uuid });
+    });
+    const sum = (k) => n.received.lines.reduce((x, l) => x + (l[k] || 0), 0);
+    res.locals.summary = L(`Received transfer ${trSaid(n, 'en')}: ${sum('good')} good, ${sum('damaged')} damaged, ${sum('missing')} missing${n.gap ? '; the gap waits for Management' : ''}`,
+      `استلام التحويل ${trSaid(n, 'ar')}: ${arNum(sum('good'))} سليم، ${arNum(sum('damaged'))} تالف، ${arNum(sum('missing'))} ناقص${n.gap ? '؛ الفرق مستني قرار الإدارة' : ''}`);
+    res.json(view(req, { note: trRow(n) }));
+  });
+  // Management's decision on a transfer's gap: our waste (W-90 point 9), the only one.
+  app.post('/api/admin/warehouse/transfers/:id/decide', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    lockCheck(date);
+    const n = store.mutate((db) => {
+      const r = trans.decide(db, trFor(db, req.params.id), { date, at, by: whoName(req), newId: uuid });
+      if (r.error) throw new HttpError(409, r.error, r.params || {});
+      return r;
+    });
+    res.locals.summary = L(`Transfer gap ${trSaid(n, 'en')} decided: our waste EGP ${n.decision.wastedCost}`, `فرق التحويل ${trSaid(n, 'ar')} اتقرر: هالك علينا ${arNum(n.decision.wastedCost)} ج.م.`);
+    res.json(view(req, { note: trRow(n) }));
   });
 
   // ---------- Management's ticks for the storekeeper (W-14) and the Operations cover (W-15) ----------
@@ -1192,6 +1318,8 @@ function mount(app, deps) {
     const db = store.db;
     res.json(view(req, {
       gaps: whHouse.waitingGaps(db).map((n) => ({ ...backRow(n), lines: named(n.lines) })),
+      // (Phase 2, stage 2: transfers counted with a gap; one decision, our waste: W-90 point 9.)
+      transfers: trans.waitingGaps(db).map(trRow),
       counts: whControl.waitingCounts(db).map((n) => countRow(n, req)),
       waste: whControl.waitingWaste(db).map(wasteRow),
     }));
@@ -1245,11 +1373,11 @@ function mount(app, deps) {
     try {
       const cur = photoNote(req.params.id);
       if (!cur) throw new HttpError(404, 'notFound');
-      const need = { back: 'wh.workshop', waste: 'wh.waste', receipt: 'wh.receive' }[cur.type];
+      const need = { back: 'wh.workshop', waste: 'wh.waste', receipt: 'wh.receive', transfer: 'wh.receive' }[cur.type];
       if (!need) throw new HttpError(400, 'whPhotoNote');
       if (!perms(req).has(need)) throw new HttpError(403, 'noPermission');
       // (#227: waste once Management approved or rejected it, or a workshop's gap he decided: its photos are closed.)
-      const decided = (x) => Boolean((x.type === 'waste' && x.decided) || (x.type === 'back' && x.decision));
+      const decided = (x) => Boolean((x.type === 'waste' && x.decided) || (x.type === 'back' && x.decision) || (x.type === 'transfer' && (x.decision || x.status === 'cancelled')));
       if (decided(cur)) throw new HttpError(409, 'whPhotoDecided', { no: cur.no });
       if (!dataDir || !sharp || !Buffer.isBuffer(req.body) || req.body.length < 100) throw new HttpError(400, 'badImage');
       let jpg;

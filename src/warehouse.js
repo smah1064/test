@@ -25,7 +25,7 @@ const skus = require('./sku');
 const KINDS = ['blank', 'supply', 'packaging', 'ready'];
 const MODES = ['stock', 'perOrder', 'house'];
 /** Note types and their number prefixes (plan §3.3). */
-const NOTE_PREFIX = { receipt: 'IN', issue: 'OUT', bulk: 'BLK', handover: 'WS', back: 'WR', return: 'RT', waste: 'WST', count: 'CNT' };
+const NOTE_PREFIX = { receipt: 'IN', issue: 'OUT', bulk: 'BLK', handover: 'WS', back: 'WR', return: 'RT', waste: 'WST', count: 'CNT', transfer: 'TR' };
 /** The warehouse's own fields on a material: kept when Finance's older screen saves the material (it doesn't send them). */
 const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants', 'code', 'location'];
 const MAIN = stock.MAIN;

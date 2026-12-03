@@ -118,7 +118,8 @@ function holds(db, placeId) {
   return false;
 }
 /** Transfers on the way to or from a place (stage 2's notes; none before). */
-const onTheWayWith = (db, placeId) => (db.stockNotes || []).filter((n) => n.type === 'transfer' && n.status === 'sent' && (n.from === placeId || n.to === placeId));
+/** Transfers on the way to or from a place: sent and not counted yet, or counted with a gap still waiting for Management. */
+const onTheWayWith = (db, placeId) => (db.stockNotes || []).filter((n) => n.type === 'transfer' && (n.status === 'sent' || n.status === 'waiting') && (n.from === placeId || n.to === placeId));
 
 // ---------- Management's changes («الأماكن») ----------
 /** A name as sent: { en, ar } (either may be left out: the other is used for both), or { error }. */
