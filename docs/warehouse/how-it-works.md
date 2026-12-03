@@ -434,7 +434,22 @@ The role and its card (stage 1); the ticks' section under the role cards (pictur
 ## 9. The screens
 Management approved the pictures on 3 Dec 2026 ("Yes to ur recommendations for now ( i might change chanfe decisionn later)",
 #202). The screens follow them (`pictures/wh-1` … `wh-9`); where they differ, W-72 says why. Pictures of the built
-screens: `screens/` (Arabic and English at 1366 px, Arabic at 360 px).
+screens: `screens/` (Arabic and English at 1366 px, Arabic at 360 px), saved by the browser tests
+(`WH_SHOTS=<folder> PREVIEW_LOCK=off node --test test/e2e/wh-*.e2e.js`, then made JPEG as `<part>-<width>-<lang>.jpg`):
+
+| Pictures | Screen |
+|---|---|
+| `home-*` | «الرئيسية»: the numbers, the to-dos, low stock, at the workshops, the latest notes |
+| `items-list-*`, `items-item-*`, `items-new-*`, `items-edit-*`, `items-modes-*` | «الأصناف»: the list, an item's page, the new / edit form, the supply modes |
+| `ticks-*` | the storekeeper's ticks in «الفريق والصلاحيات» |
+| `in-*`, `in-saved-*`, `in-ret-*` | «استلام»: a receipt note, saved, and «مرتجع من عميل» |
+| `buy-*` | «قائمة الشراء» |
+| `out-*`, `card-*` | «صرف», and the warehouse line on the production card |
+| `ws-*` | «الورش»: hand-over slips and returns |
+| `count-*`, `waste-*` | «جرد», and the waste form |
+| `approvals-*` | Management's warehouse cards in «الموافقات» |
+| `qr-*` | «ملصقات QR» |
+| `rep-*` | «التقارير»: the stock value, an item's moves, the count sheet |
 
 - **One tab, its parts.** «المخزن» (`public/js/admin-warehouse.js`) draws the row of parts, each with the number
   waiting in it (from the home's to-dos), and «الرئيسية». Every other part is its own file that registers itself

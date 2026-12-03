@@ -580,6 +580,13 @@
     if (lows.length) v.lineLow = Object.fromEntries(lows.map((x) => [x.dataset.whLow, x.value]));
     return v;
   }
+  /** A refusal's words go once something is typed or picked again (they said what was wrong before: QA, 3 Dec). */
+  function dropErr(st) {
+    if (!st.form || !st.form.err) return;
+    st.form.err = '';
+    const box = document.querySelector('#wh-item-form .wh-f-err');
+    if (box) box.remove();
+  }
   /** Keeps what was typed: values read from the page over what the state had. */
   function keepTyped(kit) {
     const st = S(kit);
@@ -850,12 +857,13 @@
         if (box) box.innerHTML = rowsHtml(kit);
         return;
       }
-      if (st.form && e.target.closest('#wh-item-form')) keepTyped(kit);
+      if (st.form && e.target.closest('#wh-item-form')) { keepTyped(kit); dropErr(st); }
     },
     change(e, kit) {
       const st = S(kit);
       if (!st.form || !e.target.closest('#wh-item-form')) return;
       keepTyped(kit);
+      dropErr(st);
       // (The kind, the mode and the product change what the form asks: drawn again, the cursor kept.)
       if (['kind', 'mode', 'productId'].includes(e.target.name)) {
         st.focus = e.target.type === 'radio' ? `input[name="${e.target.name}"]:checked` : `[name="${e.target.name}"]`;

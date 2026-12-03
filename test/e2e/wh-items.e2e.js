@@ -112,6 +112,7 @@ test('Management: the list with its numbers and chips; a new printing supply wit
   await page.waitForSelector('#wh-item-form input[name="kind"][value="supply"]:checked');
   assert.strictEqual(await page.locator('#wh-item-form #wh-f-product').count(), 0, 'a printing supply is never linked to a product');
   await page.fill('#wh-f-name', 'فيلم DTF');
+  assert.strictEqual(await page.locator('#wh-item-form .wh-f-err').count(), 0, 'the error goes once the name is typed');
   await page.selectOption('#wh-f-unit', 'roll');
   await page.fill('#wh-f-low', '٤');
   await page.click('#wh-item-form [data-wh-sup-add]');
