@@ -216,7 +216,7 @@ function houseLosses(db, { from = null, to = null, at = null } = {}) {
   const backOf = (l) => (l.good || 0) + (l.spoiled || 0) + (l.missing || 0) + (l.unused || 0);
   const notes = db.stockNotes || [];
   for (const n of notes) {
-    if (n.type !== 'handover' || n.status === 'cancelled' || !outOf(n)) continue;
+    if (n.type !== 'handover' || n.status === 'cancelled' || n.status === 'pending' || !outOf(n)) continue; // (stage 2: a slip waiting for «سلّم» handed nothing yet)
     const back = n.status === 'out' ? notes.filter((b) => b.type === 'back' && b.handoverId === n.id).flatMap((b) => b.lines || []) : [];
     for (const [unit, ls] of byUnit(n.lines)) {
       const r = row(n.partyId, unit);

@@ -146,8 +146,15 @@ const ownerOf = (ho, l) => (l && l.itemId ? { itemId: l.itemId, orderNo: l.order
 const slipFor = (ho, itemId) => ho.itemId === itemId || (ho.lines || []).some((l) => l.itemId === itemId);
 /** The same line of a slip: the same piece (stock item and size × colour) for the same job. */
 const sameRow = (a, b) => a.materialId === b.materialId && (a.variantId || '') === (b.variantId || '') && (a.itemId || '') === (b.itemId || '');
-/** An item's hand-overs (not cancelled), oldest first. */
-const handoversOf = (db, itemId) => (db.stockNotes || []).filter((n) => n.type === 'handover' && slipFor(n, itemId) && n.status !== 'cancelled');
+/**
+ * A slip whose pieces went to the printer or workshop (some may still be there): not cancelled; not one still waiting
+ * for the place's storekeeper to hand it over (stage 2, proposals 4 and 15: `status: 'pending'`, nothing moved yet);
+ * not one made after the fact for a job done with no slip (stage 3, proposal 7: `afterUse`, its pieces were used when
+ * the job was done).
+ */
+const liveSlip = (n) => Boolean(n && n.type === 'handover' && n.status !== 'cancelled' && n.status !== 'pending' && !n.afterUse);
+/** An item's hand-overs (live slips), oldest first. */
+const handoversOf = (db, itemId) => (db.stockNotes || []).filter((n) => liveSlip(n) && slipFor(n, itemId));
 /** What came back against a hand-over (WR-…), oldest first. */
 const backsOf = (db, handoverId) => (db.stockNotes || []).filter((n) => n.type === 'back' && n.handoverId === handoverId);
 /**
@@ -614,7 +621,7 @@ function handoverView(db, ho) {
 
 module.exports = {
   BACK_KINDS, keyOf, ownerOf, slipFor, sameRow, jobsOf, wholeOnly, qtyFor, lineLabel, wasteHeld, wasteByMaterial, shelfFree, heldCheck,
-  noteOf, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt, fromOf,
+  noteOf, liveSlip, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt, fromOf,
   cleanLines, shelfCheck, cleanHandover, applyHandover, cleanSlip, applySlip, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
   chargedByDefault, decidedByMg, cleanChange, applyChange,
 };
