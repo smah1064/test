@@ -881,7 +881,36 @@ approved; the "Test" lines are filled in as each stage is built.
   QR shelf locations per place; reports filterable by place with every place's value and the total; the books unchanged
   (a transfer's gap is our waste, 5400); approvals name their place; a new place starts empty; a place is archived only
   when it holds nothing and nothing is on the way; one place looks exactly as today.
-- **Status:** waiting for Management's yes on the pictures (stage 0).
+- **Status:** approved by Management with the pictures, 3 Dec 2026 (W-90).
+
+### W-90. The places pictures (stage 0) and the Warehouse chat's proposals: approved
+- **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat, after the 14 pictures (`docs/warehouse/pictures/pl-*`,
+  drawn by `docs/warehouse/mockup-places/`) and their description: **"Looks fine to me."**
+- **Approved with them** (the proposals listed for his yes; each is built as drawn):
+  1. «التحويلات» is a new part of «المخزن»; «الأماكن» (Management only) opens from a «⚙️ الأماكن» button next to the
+     place switcher.
+  2. Changing the production place: reservations already made stay where they are; new ones go to the new place.
+  3. A place can't be archived while it holds stock or something is on the way; the production place can't be archived
+     until another place takes over.
+  4. Places are ticked per person (`staff[].whPlaces`); the role's ticks stay per role. A storekeeper needs at least one
+     place; "every place" is only Management and Finance.
+  5. The Operations cover (W-15) has his own place ticks.
+  6. «قائمة الشراء» uses the company-wide minimum = the places' minimums added up unless typed by hand; pieces on the way
+     count at the place they are going to; its quantity starts at what is still short after transfers; one list for the
+     whole company.
+  7. Minimums are changed by Management or whoever has «يضيف ويعدّل الأصناف».
+  8. Sending a transfer: under the sender's minimum = a warning only; pieces reserved for a paid order = asked first, not
+     blocked.
+  9. Receiving a transfer: the receiver sees what was sent and counts good / damaged / missing (missing worked out);
+     a gap has one decision, our waste (5400), and stays «في الطريق» until decided.
+  10. Refill suggestions on top of «التحويلات», one transfer per route; the sending place's storekeeper or Management
+      taps; the receiving place sees it as information.
+  11. The transfer slip prints with a QR and no prices; a transfer's value only for Management and Finance.
+  12. Reports follow the place switcher; a place's count sheet lists every line (0 where it doesn't keep it); "all
+      places" prints one page per place.
+  - And the rules of W-89 (the same as today, per place).
+- **Next:** stage 1 starts once the QA fix batch ([MERGE] #234) is live, as `places-plan.md` asks, so the two never
+  collide.
 
 ## Questions asked along the way (each says when it was answered)
 
