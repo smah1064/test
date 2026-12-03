@@ -121,6 +121,10 @@ test('a hand-over from the job\'s panel (the Operations cover), the return with 
   assert.deepStrictEqual(ws.places.map((p) => [p.partyId, p.pieces, p.lines.length]), [[`h-${houseId}`, 3, 1]]);
   assert.ok(!keysOf(ws).has('value') && !keysOf(ws).has('cost'));
   assert.ok((await call('/api/admin/warehouse/workshops')).json.places[0].value > 0, 'Management sees what it is worth');
+  // The slip names the job's product, and the workshop's WhatsApp is known to send it (picture wh-5).
+  assert.ok(ws.out[0].productName && ws.out[0].productName.en, 'the job\'s product');
+  const homeP = (await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.parties.find((p) => p.id === `h-${houseId}`);
+  assert.strictEqual(homeP.phone, '201012345678', 'as saved: the international form');
   // Back: 1 good (the order's mug), 1 spoiled, 1 unused.
   assert.strictEqual((await call(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: mat, variantId: vid, good: 4 }] }, keeper)).json.code, 'whBackTooMany');
   r = await call(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: mat, variantId: vid, good: 1, spoiled: 1, unused: 1 }] }, keeper);

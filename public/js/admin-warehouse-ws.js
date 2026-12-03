@@ -321,7 +321,7 @@ window.AdminWarehouseWs = (() => {
   // ---------- The slip (WS): on paper, printed, on WhatsApp ----------
   /** The slip's «الشغل» (the product, when known) or «الطلب». */
   function jobOf(kit, ho, productName) {
-    const name = kit.tr(productName || NAMES.get(ho.id));
+    const name = kit.tr(productName || ho.productName || NAMES.get(ho.id));
     return name ? { label: kit.t('wh.ws.job'), said: `${name}${ho.orderNo ? `${sepOf(kit)}${ho.orderNo}` : ''}` } : { label: kit.t('wh.col.order'), said: ho.orderNo || '' };
   }
   function paperHtml(kit, ho) {

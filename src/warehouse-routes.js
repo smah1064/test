@@ -210,7 +210,7 @@ function mount(app, deps) {
       // (The first count, W-17: which stock items have started from real numbers.)
       opening: { opened: [...opened], toCount: items.filter((i) => !i.archived && !opened.has(i.id)).map((i) => i.id), notes: (db.stockNotes || []).filter((n) => n.type === 'count' && n.opening).map((n) => ({ id: n.id, no: n.no, date: n.date, at: n.at, by: n.by || null, lines: (n.lines || []).length })) },
       products: products().filter((p) => p && p.status !== 'removed').map((p) => ({ id: p.id, name: p.name, lines: wh.gridOf(db, p).length })),
-      parties: parties().filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      parties: parties().filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, name: p.name, kind: p.kind, ...(p.kind === 'house' && (p.whatsapp || p.phone) ? { phone: p.whatsapp || p.phone } : {}) })),
       // (The screens, 3 Dec: the latest notes of every kind for the home's «آخر الأذونات»; a count's lines blind.)
       latest: (db.stockNotes || []).slice(-8).reverse().map((n) => (n.type === 'count' ? countRow(n, req) : noteRow(n))),
     }));
@@ -376,7 +376,7 @@ function mount(app, deps) {
       toReceive: whIn.toReceive(db).map(billRow),
       waitingBill: whIn.waitingNotes(db).map((n) => ({ ...n, partyName: partyName(n.partyId) })),
       // (The bills a note may be counted against: this supplier's with pieces still on the way.)
-      parties: parties().filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      parties: parties().filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, name: p.name, kind: p.kind, ...(p.kind === 'house' && (p.whatsapp || p.phone) ? { phone: p.whatsapp || p.phone } : {}) })),
     }));
   });
   app.post('/api/admin/warehouse/receipts', guard, express.json({ limit: '64kb' }), (req, res) => {
@@ -522,7 +522,9 @@ function mount(app, deps) {
 
   // ---------- Stage 3: our blanks at printers & workshops (src/wh-house.js) ----------
   const uuid = () => crypto.randomUUID();
-  const hoRow = (n) => ({ ...noteRow(n), lines: whHouse.linesLeft(store.db, n), backs: whHouse.backsOf(store.db, n.id).map((b) => ({ id: b.id, no: b.no, date: b.date, at: b.at, by: b.by || null, status: b.status })), partyName: partyName(n.partyId) });
+  // (The job's product, for the slip: «الشغل: تيشيرت…», picture wh-5.)
+  const productOfItem = (itemId) => { const f = itemId ? store.findItem(itemId) : null; return f ? itemName(f.order, f.item) : null; };
+  const hoRow = (n) => ({ ...noteRow(n), lines: whHouse.linesLeft(store.db, n), backs: whHouse.backsOf(store.db, n.id).map((b) => ({ id: b.id, no: b.no, date: b.date, at: b.at, by: b.by || null, status: b.status })), partyName: partyName(n.partyId), ...(productOfItem(n.itemId) ? { productName: productOfItem(n.itemId) } : {}) });
   const backRow = (n) => ({ ...noteRow(n), partyName: partyName(n.partyId) });
   /** What each printer & workshop holds of ours now: [{ partyId, partyName, lines: [{ materialId, variantId, qty, value }], pieces, value }]. */
   const atHouses = (db) => {
