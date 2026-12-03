@@ -124,6 +124,10 @@
   const filmPicked = new Set();
   const filmSeen = new Set();
   let filmMsg = '';
+  // «فيلم DTF» sent to a DTF printer (#240): the places it can go to, the card's choices, and the last film sent.
+  let filmHouses = [];
+  const filmSend = { houseId: '', channel: '', due: '', note: '' };
+  let filmSent = null;
 
   /** Express orders: the order's delivery (on the item, else from the orders list), and a small pill for job cards. */
   let ordersFetchedAt = 0;
@@ -187,7 +191,80 @@
     $('film-msg').textContent = filmMsg ? `✓ ${filmMsg}` : '';
     $('film-msg').hidden = !filmMsg;
     filmCount(items.length);
+    renderFilmSend(items);
+    renderFilmSent();
   }
+  /**
+   * The card that sends the film (no printing in house, Management 3 Dec 2026, #240, picture ni-4a): the film, the DTF
+   * printer (the chosen pieces' products' own «المطابع والورش» that do DTF; every place when none is set), the way to send
+   * it, the day agreed, a note, and «ابعت الفيلم للمطبعة».
+   */
+  function renderFilmSend(items) {
+    const card = $('film-send');
+    card.hidden = !items.length;
+    if (!items.length) { card.innerHTML = ''; return; }
+    const picked = items.filter((i) => filmPicked.has(i.id));
+    const products = new Set(picked.map((i) => i.productId));
+    const dtf = filmHouses.filter((h) => (h.dtfFor || []).some((p) => products.has(p)));
+    const list = dtf.length ? dtf : filmHouses;
+    if (!list.some((h) => h.id === filmSend.houseId)) filmSend.houseId = list.length ? list[0].id : '';
+    const house = list.find((h) => h.id === filmSend.houseId) || null;
+    const ways = house ? ['whatsapp', 'email'].filter((w) => house[w]) : [];
+    if (!ways.includes(filmSend.channel)) filmSend.channel = house && house.prefer && ways.includes(house.prefer) ? house.prefer : ways[0] || '';
+    if (!filmSend.due) { const d = new Date(Date.now() + 2 * 864e5); filmSend.due = ymd(d); }
+    const prints = picked.reduce((n, it) => n + (it.sides || []).length, 0);
+    const others = filmHouses.filter((h) => !(h.dtfFor || []).length).map((h) => h.name);
+    card.innerHTML = `<h2>${esc(t('film.sendTitle'))}</h2>
+      <div class="film-what"><span><b>${esc(t('film.sendWhat', { n: POD.num(picked.length) }))}</b><br><small class="muted">${esc(t('film.sendWhatSub', { w: POD.num(FILM_WIDTH_CM), prints: POD.num(prints) }))}</small></span></div>
+      <div><b>${esc(t('film.house'))}</b><p class="muted small" style="margin:2px 0 8px">${esc(t(dtf.length ? 'film.houseHelp' : 'film.houseNone'))}</p>
+        ${list.length ? `<div class="film-houses" role="radiogroup">${list.map((h) => `<label class="film-house"><input type="radio" name="film-house" value="${esc(h.id)}"${h.id === filmSend.houseId ? ' checked' : ''}> <b><bdi>${esc(h.name)}</bdi></b>${(h.dtfFor || []).length ? ' <span class="na-tag green">DTF</span>' : ''}</label>`).join('')}</div>` : `<p class="notice small" style="margin:0">${esc(t('houses.none'))} <button type="button" class="tl-linkish" data-go-tab="houses">${esc(t('houses.goSetup'))}</button></p>`}
+        ${dtf.length && others.length ? `<p class="muted small" style="margin:6px 0 0">${esc(t('film.notDtf', { names: others.join('، ') }))}</p>` : ''}</div>
+      ${house ? `<div><b>${esc(t('film.channel'))}</b><div class="film-chan" style="margin-top:6px">${ways.map((w) => `<label><input type="radio" name="film-chan" value="${w}"${w === filmSend.channel ? ' checked' : ''}> ${esc(t(w === 'email' ? 'film.email' : 'film.whatsapp'))}</label>`).join('') || `<span class="muted small">${esc(t('houses.addWhatsApp'))}</span>`}</div></div>
+      <label class="field"><span><b>${esc(t('film.due'))}</b></span><input type="date" id="film-due" value="${esc(filmSend.due)}" min="${esc(ymd(new Date()))}"></label>
+      <label class="field"><span><b>${esc(t('film.note'))}</b></span><textarea id="film-note" rows="2" maxlength="500" dir="auto">${esc(filmSend.note)}</textarea></label>
+      <p class="film-note">${esc(t('film.mark'))}</p>
+      <button type="button" class="btn btn-primary" id="film-send-go"${picked.length && ways.length ? '' : ' disabled'}>${esc(t('film.send'))}</button>` : ''}`;
+  }
+  /** After a film is sent (picture ni-4b): what went where, and the pressing as the next step at a workshop. */
+  function renderFilmSent() {
+    const box = $('film-sent');
+    box.hidden = !filmSent;
+    if (!filmSent) { box.innerHTML = ''; return; }
+    const f = filmSent;
+    box.innerHTML = `<div class="na-card film-done" role="status"><b>✓ ${esc(t('film.sent', { id: f.film, house: f.house.name, n: POD.num(f.items.length) }))}</b>
+        <small class="muted">${esc(t(f.whatsappUrl ? 'film.sentWa' : 'film.sentEmail', { date: day(f.due) }))}</small>
+        <div class="row"><button type="button" class="btn btn-primary" data-go-tab="housejobs">${esc(t('film.seeHouses'))}</button>${f.whatsappUrl ? `<a class="btn" href="${esc(f.whatsappUrl)}" target="_blank" rel="noopener">${esc(t('film.openWa'))}</a>` : ''}</div></div>
+      <div class="na-card film-done film-press"><b>👕 ${esc(t('film.pressTitle'))}</b><span>${esc(t('film.pressText', { house: f.house.name }))}</span>
+        <div class="row"><button type="button" class="btn" data-go-tab="queue">${esc(t('film.pressGo'))}</button></div></div>`;
+  }
+  document.addEventListener('change', (e) => {
+    if (e.target.name === 'film-house') { filmSend.houseId = e.target.value; filmSend.channel = ''; if (lastFilm) renderFilmSend(lastFilm); }
+    else if (e.target.name === 'film-chan') filmSend.channel = e.target.value;
+    else if (e.target.id === 'film-due') filmSend.due = e.target.value;
+  });
+  document.addEventListener('input', (e) => { if (e.target.id === 'film-note') filmSend.note = e.target.value; });
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('#film-send-go');
+    if (!b || b.disabled) return;
+    const ids = [...document.querySelectorAll('[data-film]:checked')].map((c) => c.dataset.film);
+    if (!ids.length) return;
+    b.disabled = true;
+    b.textContent = t('film.sending');
+    try {
+      const r = await adminApi('/api/admin/dtf-film/send', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ itemIds: ids, houseId: filmSend.houseId, channel: filmSend.channel, due: filmSend.due, note: filmSend.note }) });
+      if (r.whatsappUrl) window.open(r.whatsappUrl, '_blank', 'noopener');
+      filmSent = r;
+      filmSend.note = '';
+      filmMsg = '';
+      filmPicked.clear();
+      await refresh();
+      $('film-sent').scrollIntoView({ block: 'start' });
+    } catch (err) {
+      toast(err.message, 'error');
+      b.disabled = false;
+      b.textContent = t('film.send');
+    }
+  });
   /** "2 of 3 chosen", the choose all / none link, and the main button (off with nothing chosen). */
   function filmCount(all = document.querySelectorAll('#film-list [data-film]').length) {
     const c = AdminTools.filmCount(filmPicked.size, all);
@@ -1202,7 +1279,7 @@
   // wh: «📦 إيصال تسليم خامات» beside «ابعت»: the blanks from our shelf go with the job on a hand-over slip (picture wh-5).
   const whSlipBtn = (key, item) => (can('wh.workshop') && window.AdminWarehouseWs && !['printed', 'shipped'].includes(item.status) ? `<button class="btn btn-sm" type="button" data-wh-slip="${esc(key)}">${esc(t('wh.slipBtn'))}</button>` : ''); // wh:
   const rerenderQueue = () => lastQueue && renderQueue(lastQueue);
-  const itemById = (id) => lastQueue && [...lastQueue.printing, ...lastQueue.waiting, ...lastQueue.toShip].find((i) => i.id === id);
+  const itemById = (id) => lastQueue && [...lastQueue.printing, ...lastQueue.waiting, ...(lastQueue.back || []), ...lastQueue.toShip].find((i) => i.id === id);
   /** An item of any order loaded in the dashboard (a past one too), else from the work lists. */
   const anyItem = (id) => {
     for (const o of [...(lastOrders || []), ...orderCache.values()]) { const it = (o.items || []).find((i) => i.id === id); if (it) return it; }
@@ -3370,7 +3447,7 @@
       if (!housesData) housesData = await adminApi('/api/admin/houses').catch(() => null);
       const wo = can('wh') && window.AdminWarehouseOut ? AdminWarehouseOut.data().catch(() => null) : null; // wh: the cards' warehouse lines
       const q = await adminApi('/api/admin/queue');
-      await ensureOrders([...q.printing, ...q.waiting, ...q.toShip]);
+      await ensureOrders([...q.printing, ...q.waiting, ...(q.back || []), ...q.toShip]);
       whOut = await wo; // wh:
       renderQueue((lastQueue = q));
     } else if (tab === 'review') await loadReview();
@@ -3392,7 +3469,9 @@
     else if (tab === 'marketing' && window.AdminMarketing) await AdminMarketing.show({ auto });
     else if (tab === 'rights') await AdminRights.show({ auto });
     else if (tab === 'film') {
-      const items = (await adminApi('/api/admin/dtf-items')).items;
+      const r = await adminApi('/api/admin/dtf-items');
+      const items = r.items;
+      filmHouses = r.houses || [];
       await ensureOrders(items);
       renderFilm((lastFilm = items));
     }
@@ -3471,6 +3550,7 @@
     if (e.target.checked) filmPicked.add(id);
     else filmPicked.delete(id);
     filmCount();
+    if (lastFilm) renderFilmSend(lastFilm);
   });
   $('film-all').addEventListener('click', () => {
     const all = $('film-all').dataset.pick !== 'none';
@@ -3480,6 +3560,7 @@
       else filmPicked.delete(c.dataset.film);
     });
     filmCount();
+    if (lastFilm) renderFilmSend(lastFilm);
   });
   $('film-build').addEventListener('click', async () => {
     const ids = [...document.querySelectorAll('[data-film]:checked')].map((c) => c.dataset.film);
@@ -3491,24 +3572,23 @@
       const res = await fetch('/api/admin/dtf-film', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader(), 'x-lang': POD.lang },
-        body: JSON.stringify({ itemIds: ids }),
+        body: JSON.stringify({ itemIds: ids, preview: true }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Film failed');
-      const batch = res.headers.get('x-film-batch');
+      // («شوف الفيلم PDF», #240: to look at before sending; no number given out, nothing marked.)
       const len = Number(res.headers.get('x-film-length-in')) * 2.54;
       const url = URL.createObjectURL(await res.blob());
-      const a = Object.assign(document.createElement('a'), { href: url, download: `dtf-film-${batch}.pdf` });
+      const a = Object.assign(document.createElement('a'), { href: url, download: 'dtf-film-preview.pdf' });
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      filmMsg = t('admin.filmDone', { id: batch, len: POD.num(Math.round(len)) });
-      filmPicked.clear();
-      await refresh();
+      filmMsg = t('film.previewDone', { len: POD.num(Math.round(len)) });
+      if (lastFilm) renderFilm(lastFilm);
     } catch (err) {
       toast(err.message, 'error');
     } finally {
-      $('film-build-text').textContent = t('admin.filmBuild');
+      $('film-build-text').textContent = t('film.preview');
       filmCount();
     }
   });

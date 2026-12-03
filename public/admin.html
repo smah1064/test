@@ -235,13 +235,18 @@
         <div class="tl-mod">
           <div class="na-toolbar">
             <p class="tl-lead" id="film-lead"></p>
-            <button type="button" class="btn btn-primary na-main" id="film-build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6"/></svg><span id="film-build-text" data-i18n="admin.filmBuild"></span></button>
+            <!-- No printing in house (#240): the film is looked at here, then sent to a DTF printer from the card beside the list. -->
+            <button type="button" class="btn" id="film-build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6"/></svg><span id="film-build-text" data-i18n="film.preview"></span></button>
           </div>
+          <div id="film-sent" hidden></div>
+          <div class="film-grid">
           <section class="tl-sec" id="film-sec">
             <h2 class="na-h2"><span data-i18n="tl.film.waiting"></span><small class="tl-count" id="film-count"></small><button type="button" class="tl-linkish" id="film-all"></button></h2>
             <p class="na-note ok" id="film-msg" role="status" hidden></p>
             <div id="film-list"></div>
           </section>
+          <aside class="na-card film-send" id="film-send" hidden></aside>
+          </div>
           <div id="film-empty" hidden></div>
           <details class="tl-fold" id="film-how"><summary data-i18n="tl.film.how"></summary><p data-i18n="admin.filmText"></p></details>
         </div>

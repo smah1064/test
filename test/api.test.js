@@ -507,6 +507,51 @@ test('items can switch between DTG and DTF; DTF/DTG files and the shared film ar
   assert.match(after.filmBatch.id, /^F\d+$/);
 });
 
+test('no printing in house (#240): the film goes to a DTF printer; each piece is at that printer with a plan «film → pressing», is no longer offered, and the film\'s link downloads it', async () => {
+  const d = await makeDesign({ productId: 'polo', color: 'black', size: 'L', sides: { front: SIDE } });
+  const order = await (await post('/api/orders', { customer: CUSTOMER, designIds: [d.id] })).json();
+  const itemId = order.items[0].id;
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}`, { method: 'PATCH', body: JSON.stringify({ process: 'dtf' }) })).status, 200);
+  const h = await (await admin('/api/admin/houses', { method: 'POST', body: JSON.stringify({ name: 'مطبعة DTF', whatsapp: '01112223344' }) })).json();
+  const list = await (await admin('/api/admin/dtf-items')).json();
+  assert.ok(list.items.some((i) => i.id === itemId));
+  assert.ok(list.houses.some((x) => x.id === h.id && x.whatsapp === true), 'the places it can go to');
+  // «شوف الفيلم PDF»: the file only, no number, nothing marked.
+  const prev = await admin('/api/admin/dtf-film', { method: 'POST', body: JSON.stringify({ itemIds: [itemId], preview: true }) });
+  assert.strictEqual(prev.status, 200);
+  assert.strictEqual(prev.headers.get('x-film-batch'), null);
+  assert.strictEqual(Buffer.from(await prev.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+  assert.ok(!(await (await admin('/api/admin/dtf-items')).json()).items.find((i) => i.id === itemId).filmBatch);
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const bad = await admin('/api/admin/dtf-film/send', { method: 'POST', body: JSON.stringify({ itemIds: [itemId], houseId: h.id, channel: 'whatsapp' }) });
+  assert.strictEqual(bad.status, 400, 'the day agreed is needed');
+  const r = await admin('/api/admin/dtf-film/send', { method: 'POST', body: JSON.stringify({ itemIds: [itemId], houseId: h.id, channel: 'whatsapp', due: day, note: 'mirror it' }) });
+  const sent = await r.json();
+  assert.strictEqual(r.status, 200, JSON.stringify(sent));
+  assert.match(sent.film, /^F\d+$/);
+  assert.match(sent.whatsappUrl, /^https:\/\/wa\.me\/201112223344\?text=/);
+  const text = decodeURIComponent(sent.whatsappUrl.split('?text=')[1]);
+  assert.match(text, new RegExp(sent.film));
+  assert.match(text, /mirror it/);
+  // The film's own link: the saved PDF.
+  const link = text.match(/https?:\/\/\S+\/dl\/\S+/)[0];
+  const dl = await fetch(base + new URL(link).pathname);
+  assert.strictEqual(dl.status, 200);
+  assert.strictEqual(Buffer.from(await dl.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+  // At the printer, with its plan; no longer offered for a film; not done until back.
+  const q = await (await admin('/api/admin/queue')).json();
+  const it = q.printing.find((i) => i.id === itemId);
+  assert.ok(it, 'in «عند المطابع والورش»');
+  assert.strictEqual(it.status, 'printing');
+  assert.deepStrictEqual(it.plan.steps.map((st) => st.process), ['dtf', 'press']);
+  assert.strictEqual(it.plan.jobs[0].house.film, sent.film);
+  assert.strictEqual(it.plan.jobs[0].house.houseId, h.id);
+  assert.ok(!(await (await admin('/api/admin/dtf-items')).json()).items.some((i) => i.id === itemId));
+  const done = await admin(`/api/admin/items/${itemId}`, { method: 'PATCH', body: JSON.stringify({ status: 'printed' }) });
+  assert.strictEqual(done.status, 409);
+  assert.strictEqual((await done.json()).code, 'planNotDone', 'its plan («film → pressing») is not back yet');
+});
+
 test('the DTF film holds one transfer per piece of an item', async () => {
   const filmFor = async (body) => {
     const d = await makeDesign({ productId: 'polo', color: 'black', size: 'L', sides: { front: SIDE }, ...body });

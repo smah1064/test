@@ -2,7 +2,7 @@
 Object.assign(window.POD_STRINGS, {
   'tl.undo': ['Undo', 'تراجع'],
   // DTF film
-  'tl.film.lead': ['Choose the DTF items to print together; they are nested on {w} cm film.', 'اختار قطع DTF اللي هتتطبع مع بعض، وإحنا نرصّها على فيلم عرضه {w} سم.'],
+  'tl.film.lead': ['Choose the DTF pieces to send to a DTF printer; we nest them on {w} cm film, and the printer prints it. Nothing is printed or pressed at our place.', 'اختار قطع DTF اللي هتتبعت لمطبعة DTF. بنرصّها على فيلم عرضه {w} سم، والمطبعة هي اللي بتطبعه. إحنا مش بنطبع ولا بنكبس عندنا.'],
   'tl.film.waiting': ['DTF items waiting', 'قطع DTF المستنية'],
   'tl.film.count': ['{n} of {all} chosen', '{n} من {all} مختارة'],
   'tl.film.all': ['Choose all', 'اختار الكل'],

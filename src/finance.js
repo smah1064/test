@@ -385,7 +385,7 @@ function cleanCashMove(body, { places = [] } = {}) {
  * The making methods a price line can be for (Management's decision, 30 Nov 2026: "prices per step: yes"): the keys of
  * METHOD_NAMES in src/dispatch.js (a test keeps the two the same). A line without one is for any method.
  */
-const HOUSE_PROCESSES = ['dtg', 'dtf', 'sublimation', 'paper', 'uv', 'canvas', 'textile', 'embroidery', 'engrave', 'lasercut', 'cnc', 'photo', 'book'];
+const HOUSE_PROCESSES = ['dtg', 'dtf', 'sublimation', 'paper', 'uv', 'canvas', 'textile', 'embroidery', 'engrave', 'lasercut', 'cnc', 'photo', 'book', 'press'];
 /**
  * A house's price list as sent: [{ productId, sizeId (null: every size), process? (absent: any method), first, extra }]:
  * what the house charges for one piece with one printed side, and for each extra side. At most one line per product,
