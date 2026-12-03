@@ -34,6 +34,7 @@
 .whm .wh-f{min-width:0}
 .whm .wh-in{width:100%;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 12px;background:#fff;font:inherit;font-size:14.5px;color:var(--ink)}
 .whm .wh-in:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm #wh-f-code{text-transform:uppercase}
 .whm .wh-f-help{display:block;margin-top:5px;line-height:1.6}
 .whm .wh-fs{border:0;padding:0;margin:0 0 12px;min-width:0}
 .whm .wh-fs legend{padding:0}

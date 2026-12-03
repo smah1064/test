@@ -153,6 +153,25 @@ test('the supply mode is Management\'s or whom it ticks: a storekeeper with «st
   await call('/api/admin/warehouse/ticks', 'PUT', { on }, owner);
 });
 
+test('a storekeeper with «stock items» but not «sees quantities» keeps the warning levels (never shown, so never sent)', async () => {
+  const on = (await call('/api/admin/warehouse/ticks', 'GET', undefined, owner)).json.ticks.filter((t) => t.on).map((t) => t.id);
+  let r = await call(`/api/admin/warehouse/items/${ids.tee}`, 'PUT', { name: 'تيشيرت قطن سادة ١٨٠ جرام', unit: 'piece', lowAt: 4, variants: [{ id: 'white|S', mode: 'perOrder', lowAt: 2 }] }, owner);
+  assert.strictEqual(r.status, 200, r.text);
+  await call('/api/admin/warehouse/ticks', 'PUT', { on: [...on.filter((x) => x !== 'wh.qty'), 'wh.items'] }, owner);
+  r = await call(`/api/admin/warehouse/items/${ids.tee}`, 'PUT', { name: 'تيشيرت قطن سادة', unit: 'piece', variants: [{ id: 'white|S', mode: 'perOrder' }] }, keeper);
+  assert.strictEqual(r.status, 200, r.text);
+  const tee = db().materials.find((m) => m.id === ids.tee);
+  assert.deepStrictEqual([tee.name, tee.lowAt, tee.variants.find((v) => v.id === 'white|S').lowAt], ['تيشيرت قطن سادة', 4, 2]);
+  // (With the tick, a level cleared is cleared.)
+  await call('/api/admin/warehouse/ticks', 'PUT', { on: [...on, 'wh.items'] }, owner);
+  r = await call(`/api/admin/warehouse/items/${ids.tee}`, 'PUT', { name: 'تيشيرت قطن سادة', unit: 'piece', lowAt: '', variants: [{ id: 'white|S', mode: 'perOrder' }] }, keeper);
+  assert.strictEqual(r.status, 200, r.text);
+  const now = db().materials.find((m) => m.id === ids.tee);
+  assert.deepStrictEqual([now.lowAt, now.variants.find((v) => v.id === 'white|S').lowAt], [null, undefined]);
+  await call(`/api/admin/warehouse/items/${ids.tee}`, 'PUT', { name: 'تيشيرت قطن سادة ١٨٠ جرام', unit: 'piece', lowAt: 3, variants: [{ id: 'white|S', mode: 'perOrder' }] }, owner);
+  await call('/api/admin/warehouse/ticks', 'PUT', { on }, owner);
+});
+
 test('Finance\'s older materials screen keeps the warehouse\'s fields when it saves a material', async () => {
   const r = await call(`/api/admin/materials/${ids.tee}`, 'PUT', { name: 'تيشيرت قطن سادة ١٨٠ جرام', unit: 'piece', lowAt: 4, suppliers: [{ partyId: 's1', price: 97 }] }, fin);
   assert.strictEqual(r.status, 200, r.text);

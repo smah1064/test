@@ -241,6 +241,14 @@ function mount(app, deps) {
     if (!p.has('wh.prices')) b.suppliers = cur ? cur.suppliers || [] : [];
     const { item, error } = wh.cleanItem(store.db, b, { parties: parties(), products: products(), cur });
     if (error) throw new HttpError(400, error);
+    // (Without «يشوف الكميات» the warning levels are never shown, so never sent: kept as they are, not cleared.)
+    if (!p.has('wh.qty') && cur) {
+      item.lowAt = cur.lowAt == null ? null : cur.lowAt;
+      if (Array.isArray(item.variants)) {
+        const was = new Map((cur.variants || []).map((v) => [v.id, v]));
+        item.variants = item.variants.map(({ lowAt, ...v }) => (was.get(v.id) && was.get(v.id).lowAt != null ? { ...v, lowAt: was.get(v.id).lowAt } : v));
+      }
+    }
     // (The supply mode is Management's, or whom it ticks (W-14): a new item starts as «بنخزّنه» without it.)
     if (!p.has('wh.mode') && wh.modesOf(cur || {}) !== wh.modesOf(item)) throw new HttpError(403, 'whNoMode');
     if (wh.relinkBlocked(store.db, cur, item)) throw new HttpError(409, 'whHasStock');

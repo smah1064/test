@@ -39,7 +39,7 @@
   function matches(item, q) {
     const f = fold(q);
     if (!f) return true;
-    const hay = [item.name, ...both(item.productName), item.productCode, item.note, ...(item.lines || []).map((l) => l.code)]
+    const hay = [item.name, ...both(item.productName), item.productCode, item.code, item.location, item.note, ...(item.lines || []).map((l) => l.code)]
       .filter((x) => x != null && x !== '').map(fold);
     return f.split(' ').every((w) => hay.some((h) => h.includes(w)));
   }
@@ -177,6 +177,7 @@
    * `cur`: the item as it is (a change); `can`: { mode, prices, qty } (the person's ticks); `lines`: the item's lines
    * (its own warning level per size × colour, sent with each line's own mode so nothing else changes).
    */
+  const CODE_RE = /^[A-Z0-9][A-Z0-9._-]{0,23}$/; // (as src/warehouse.js cleanItem)
   function itemBody(v, { cur = null, can = {}, lines = [], qtyOf } = {}) {
     const name = String(v.name || '').replace(/\s+/g, ' ').trim();
     if (!name) return { error: 'wh.items.err.name' };
@@ -199,6 +200,13 @@
       if (!MODES.includes(v.mode)) return { error: 'wh.items.err.mode' };
       body.mode = v.mode;
     }
+    // (The item's own code and where it sits (W-68): sent as typed, '' clears them; not on the form: kept.)
+    if (v.code !== undefined) {
+      const code = String(v.code || '').trim().toUpperCase();
+      if (code && !CODE_RE.test(code)) return { error: 'wh.items.err.code' };
+      body.code = code;
+    }
+    if (v.location !== undefined) body.location = String(v.location || '').replace(/\s+/g, ' ').trim().slice(0, 24);
     body.note = String(v.note || '').replace(/\s+/g, ' ').trim().slice(0, 200);
     body.gift = Boolean(v.gift);
     body.archived = Boolean(cur && v.archived);
@@ -314,6 +322,8 @@
         if (kit.seesQty() && tt.lowLines) parts.push(esc(t('wh.items.lowN', { n: kit.num(tt.lowLines) })));
       }
     }
+    if (m.code) parts.push(`${esc(t('wh.items.codeW'))} ${kit.code(m.code)}`);
+    if (m.location) parts.push(esc(t('wh.items.loc', { loc: m.location })));
     if (m.note) parts.push(esc(m.note));
     else if (m.kind === 'ready' && !whole) parts.push(esc(t('wh.items.readySub')));
     let side = '';
@@ -363,8 +373,10 @@
     const { esc, t } = kit;
     const parts = [];
     parts.push(esc(m.productId ? t('wh.items.linked', { name: kit.tr(m.productName) || m.productId }) : t('wh.items.notLinked')));
+    if (m.code) parts.push(`${esc(t('wh.items.codeW'))} ${kit.code(m.code)}`);
     if (m.productCode) parts.push(`${esc(t('wh.items.codeW'))} ${kit.code(String(m.productCode))}`);
-    else if (!m.byVariant && m.lines && m.lines[0] && m.lines[0].code) parts.push(`${esc(t('wh.items.codeW'))} ${kit.code(m.lines[0].code)}`);
+    else if (!m.code && !m.byVariant && m.lines && m.lines[0] && m.lines[0].code) parts.push(`${esc(t('wh.items.codeW'))} ${kit.code(m.lines[0].code)}`);
+    if (m.location) parts.push(esc(t('wh.items.loc', { loc: m.location })));
     parts.push(esc(t('wh.items.unitIs', { unit: kit.ar() ? kit.unit(m.unit) : kit.unit(m.unit).toLowerCase() })));
     if (kit.seesQty() && m.lowAt != null) parts.push(esc(t('wh.items.warnAt', { n: kit.num(m.lowAt) })));
     return parts.join(esc(sep(kit)));
@@ -560,7 +572,7 @@
     const radio = (n) => { const el = form.querySelector(`input[name="${n}"]:checked`); return el ? el.value : undefined; };
     const v = {
       name: val('name') || '', kind: radio('kind'), unit: val('unit'), lowAt: val('lowAt'), productId: val('productId'), designId: val('designId'),
-      mode: radio('mode'), note: val('note') || '', gift: Boolean(val('gift')), archived: Boolean(val('archived')),
+      mode: radio('mode'), code: val('code'), location: val('location'), note: val('note') || '', gift: Boolean(val('gift')), archived: Boolean(val('archived')),
     };
     const sups = [...form.querySelectorAll('[data-wh-sup]')];
     if (sups.length || form.querySelector('[data-wh-sups]')) v.suppliers = sups.map((r) => ({ partyId: r.querySelector('select').value, price: r.querySelector('input').value }));
@@ -580,14 +592,14 @@
     const st = S(kit);
     if (!page) {
       const kind = KINDS.includes(st.chip) ? st.chip : 'blank';
-      st.form = { isNew: true, itemId: st.itemId || null, err: '', v: { name: '', kind, unit: 'piece', lowAt: '', productId: '', designId: '', mode: 'stock', note: '', gift: false, archived: false, suppliers: [] } };
+      st.form = { isNew: true, itemId: st.itemId || null, err: '', v: { name: '', kind, unit: 'piece', lowAt: '', productId: '', designId: '', mode: 'stock', code: '', location: '', note: '', gift: false, archived: false, suppliers: [] } };
     } else {
       const m = page.item;
       const own = {};
       for (const l of (m.lines || []).filter(live)) if (l.lowAt != null && l.lowAt !== m.lowAt) own[l.id] = String(l.lowAt);
       st.form = { isNew: false, itemId: m.id, err: '', v: {
         name: m.name || '', kind: m.kind, unit: m.unit || 'piece', lowAt: m.lowAt == null ? '' : String(m.lowAt), productId: m.productId || '', designId: m.designId || '',
-        mode: m.mode, note: m.note || '', gift: Boolean(m.gift), archived: Boolean(m.archived),
+        mode: m.mode, code: m.code || '', location: m.location || '', note: m.note || '', gift: Boolean(m.gift), archived: Boolean(m.archived),
         suppliers: (m.suppliers || []).map((s) => ({ partyId: s.partyId, price: String(s.price) })), lineLow: own,
       } };
     }
@@ -656,6 +668,10 @@
       <div class="fg two">
         ${c.qty ? field('wh-f-low', t('wh.items.f.lowAt'), `<input id="wh-f-low" class="wh-in" name="lowAt" inputmode="decimal" dir="ltr" autocomplete="off" value="${esc(v.lowAt == null ? '' : v.lowAt)}">`, esc(t('wh.items.f.lowAtHelp'))) : ''}
         ${linked ? field('wh-f-product', t('wh.items.f.product'), productSel, esc(t('wh.items.f.productHelp'))) : ''}
+      </div>
+      <div class="fg two">
+        ${field('wh-f-code', t('wh.items.f.code'), `<input id="wh-f-code" class="wh-in" name="code" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.code || '')}" placeholder="S-DTF-60">`, esc(t('wh.items.f.codeHelp')))}
+        ${field('wh-f-loc', t('wh.items.f.loc'), `<input id="wh-f-loc" class="wh-in" name="location" maxlength="24" dir="auto" autocomplete="off" value="${esc(v.location || '')}" placeholder="A1">`, esc(t('wh.items.f.locHelp')))}
       </div>
       ${designField}
       ${modeField}

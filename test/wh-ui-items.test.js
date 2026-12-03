@@ -68,6 +68,9 @@ test('the search: the name with Arabic letters folded, the product\'s name, its 
   assert.ok(!H.matches(m, 'مج'), 'not every word');
   assert.ok(H.matches(m, ''), 'nothing typed: all');
   assert.strictEqual(H.fold(' مُجّ  أبيض '), 'مج ابيض');
+  // The item's own code and where it sits (W-68).
+  const film = { name: 'فيلم DTF رول ٦٠ سم', code: 'S-DTF-60', location: 'B2', lines: [] };
+  assert.ok(H.matches(film, 's-dtf') && H.matches(film, 'B2') && !H.matches(film, 'A1'));
 });
 
 test('the chips: each kind, running low, bought per order; archived items only behind their own chip; the picture\'s order of kinds', () => {
@@ -153,11 +156,22 @@ test('the item\'s request: every field the server takes, as the person may send 
   const parties = [{ id: 's1', kind: 'supplier' }, { id: 's2', kind: 'supplier' }];
   const ok = (body, cur = null) => { const r = wh.cleanItem({ materials: [], recipes: {} }, body, { parties, products: [product], cur }); assert.ok(!r.error, `${r.error}: ${JSON.stringify(body)}`); return r.item; };
   const all = { mode: true, prices: true, qty: true };
-  const v = { name: '  تيشيرت   قطن ', kind: 'blank', unit: 'piece', lowAt: '٥', productId: 'tshirt', designId: 'x', mode: 'stock', note: ' بيتصرف بالقطعة ', gift: true, archived: true, suppliers: [{ partyId: 's1', price: '٩٥٫٥' }, { partyId: '', price: '' }] };
+  const v = { name: '  تيشيرت   قطن ', kind: 'blank', unit: 'piece', lowAt: '٥', productId: 'tshirt', designId: 'x', mode: 'stock', code: ' tee-01 ', location: ' A1  ', note: ' بيتصرف بالقطعة ', gift: true, archived: true, suppliers: [{ partyId: 's1', price: '٩٥٫٥' }, { partyId: '', price: '' }] };
   let r = H.itemBody(v, { can: all, qtyOf });
-  assert.deepStrictEqual(plain(r.body), { name: 'تيشيرت قطن', kind: 'blank', unit: 'piece', lowAt: 5, productId: 'tshirt', mode: 'stock', note: 'بيتصرف بالقطعة', gift: true, archived: false, suppliers: [{ partyId: 's1', price: 95.5 }] }, 'a new item is never archived; a design only for a ready-made piece');
+  assert.deepStrictEqual(plain(r.body), { name: 'تيشيرت قطن', kind: 'blank', unit: 'piece', lowAt: 5, productId: 'tshirt', mode: 'stock', code: 'TEE-01', location: 'A1', note: 'بيتصرف بالقطعة', gift: true, archived: false, suppliers: [{ partyId: 's1', price: 95.5 }] }, 'a new item is never archived; a design only for a ready-made piece');
   let item = ok(r.body);
-  assert.deepStrictEqual([item.lowAt, item.variants.length, item.suppliers[0].price, item.gift], [5, 4, 95.5, true]);
+  assert.deepStrictEqual([item.lowAt, item.variants.length, item.suppliers[0].price, item.gift, item.code, item.location], [5, 4, 95.5, true, 'TEE-01', 'A1']);
+  // The item's own code (W-68): the server's rule, before anything is sent; '' clears it and the place; not on the form: kept.
+  assert.strictEqual(H.itemBody({ ...v, code: 'S DTF' }, { can: all, qtyOf }).error, 'wh.items.err.code');
+  assert.strictEqual(H.itemBody({ ...v, code: '-X' }, { can: all, qtyOf }).error, 'wh.items.err.code');
+  assert.strictEqual(H.itemBody({ ...v, code: 'A'.repeat(25) }, { can: all, qtyOf }).error, 'wh.items.err.code');
+  for (const bad of ['S DTF', '-X']) assert.strictEqual(wh.cleanItem({ materials: [], recipes: {} }, { ...r.body, code: bad }, { parties, products: [product] }).error, 'whItemCode', 'the same rule as the server');
+  const cleared = H.itemBody({ ...v, code: '', location: '' }, { can: all, qtyOf }).body;
+  assert.deepStrictEqual([cleared.code, cleared.location], ['', '']);
+  assert.ok(!('code' in ok(cleared, { ...item, id: 'm0' })), 'cleared on the server');
+  const kept = H.itemBody({ ...v, code: undefined, location: undefined }, { can: all, qtyOf }).body;
+  assert.ok(!('code' in kept) && !('location' in kept));
+  assert.deepStrictEqual([ok(kept, { ...item, id: 'm0' }).code, ok(kept, { ...item, id: 'm0' }).location], ['TEE-01', 'A1']);
   // A printing supply is never linked to a product; no warning level: none.
   r = H.itemBody({ ...v, kind: 'supply', unit: 'roll', lowAt: '' }, { can: all, qtyOf });
   assert.deepStrictEqual([r.body.productId, r.body.lowAt, 'designId' in r.body], ['', null, false]);

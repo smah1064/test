@@ -117,25 +117,44 @@ test('Management: the list with its numbers and chips; a new printing supply wit
   await page.selectOption('#wh-item-form [name="supParty-0"]', sup);
   await page.fill('#wh-item-form [name="supPrice-0"]', '950');
   await page.fill('#wh-f-note', 'بيتصرف بالمتر');
+  // Its own code (W-68), typed wrong first: the error shows and nothing is sent; then right, with where it sits.
+  await page.fill('#wh-f-code', 's dtf');
+  await page.click('#wh-item-form button[type=submit]');
+  await page.waitForFunction(() => /كود الصنف/.test((document.querySelector('#wh-item-form .wh-f-err') || {}).textContent || ''));
+  assert.strictEqual(await page.inputValue('#wh-f-name'), 'فيلم DTF', 'what was typed is kept');
+  await page.fill('#wh-f-code', 's-dtf-60');
+  await page.fill('#wh-f-loc', 'A1');
+  await shot(page, 'items-new-filled-ar-1366.png');
   await page.click('#wh-item-form button[type=submit]');
   await page.waitForSelector('#wh-root [data-wh-item-page]');
   const head = await page.textContent('#wh-root [data-wh-item-page] h2');
   assert.match(head, /فيلم DTF/);
+  assert.match(head, /S-DTF-60/);
+  assert.match(head, /رف A1/);
   const all = (await asOwner('/api/admin/warehouse')).items;
   const film = all.find((m) => m.name === 'فيلم DTF');
-  assert.deepStrictEqual([film.kind, film.unit, film.lowAt, film.suppliers[0].price, film.note, film.productId || ''], ['supply', 'roll', 4, 950, 'بيتصرف بالمتر', '']);
+  assert.deepStrictEqual([film.kind, film.unit, film.lowAt, film.suppliers[0].price, film.note, film.productId || '', film.code, film.location], ['supply', 'roll', 4, 950, 'بيتصرف بالمتر', '', 'S-DTF-60', 'A1']);
   // Not counted yet: the first count is one click away.
   assert.match(await page.textContent('#wh-root [data-wh-item-page]'), /متجرد|جرد/);
 
-  // The same name again: the server's answer shows in the form.
+  // The list shows its code and place, and finds it by its code.
   await page.click('#wh-root [data-wh-items-back]');
   await page.waitForSelector('#wh-root [data-wh-items-list]');
+  assert.match(await rowText(page, film.id), /S-DTF-60.*رف A1/s);
+  await page.fill('#wh-root [data-wh-items-q]', 'dtf-60');
+  await page.waitForFunction(() => document.querySelectorAll('#wh-root [data-wh-items-list] [data-wh-item]').length === 1);
+  await page.fill('#wh-root [data-wh-items-q]', '');
+  // The same name again, then a code another item has: the server's answer shows in the form each time.
   await page.click('#wh-root [data-wh-items-new]');
   await page.fill('#wh-f-name', 'فيلم DTF');
   await page.click('#wh-item-form label.wchip:has(input[name="kind"][value="supply"])');
   await page.click('#wh-item-form button[type=submit]');
   await page.waitForSelector('#wh-item-form .wh-f-err');
   assert.ok((await page.textContent('#wh-item-form .wh-f-err')).trim().length > 3);
+  await page.fill('#wh-f-name', 'فيلم DTF رول ٣٠ سم');
+  await page.fill('#wh-f-code', 'S-DTF-60');
+  await page.click('#wh-item-form button[type=submit]');
+  await page.waitForFunction(() => /فيه صنف تاني بالكود ده/.test((document.querySelector('#wh-item-form .wh-f-err') || {}).textContent || ''));
   await page.click('#wh-item-form [data-wh-form-cancel]');
   await page.waitForSelector('#wh-root [data-wh-items-list]');
   assert.deepStrictEqual(page.errors, []);
@@ -180,11 +199,14 @@ test('Management: one item\'s page, a cell tapped, a whole size bought per order
   assert.strictEqual(await page.inputValue('#wh-f-name'), 'تيشيرت قطن سادة (كلاسيك)');
   assert.strictEqual(await page.inputValue('#wh-item-form [name="supPrice-0"]'), '95');
   await page.fill('#wh-f-low', '8');
+  await page.fill('#wh-f-loc', 'C3');
   await page.click('#wh-item-form button[type=submit]');
   await page.waitForSelector(`${pg} table.vg`);
   assert.match(await page.textContent(`${pg} h2`), /٨/);
   const again = (await asOwner(`/api/admin/warehouse/items/${tee.id}`)).item;
   assert.strictEqual(again.lowAt, 8);
+  assert.strictEqual(again.location, 'C3');
+  assert.match(await page.textContent(`${pg} h2`), /رف C3/);
   assert.strictEqual(again.lines.find((l) => l.id === 'red|3XL').mode, 'perOrder', 'the supply modes kept');
   assert.strictEqual(again.suppliers[0].price, 95, 'the price kept');
 
