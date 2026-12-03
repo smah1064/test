@@ -49,17 +49,17 @@ test('the order\'s stage and the tracking steps', () => {
   for (const [k, v] of Object.entries(track)) assert.deepStrictEqual(both(k), v, k);
 });
 
-test('the line under the order number: each made just for you, in all four counts and the made version', () => {
+test('the line under the order number: produced for you (the owner\'s word «بينتج», #246), in all four counts and the made version', () => {
   for (const made of ['', '.make']) {
-    assert.match(S['order.meta' + made][0], /items: \{n\}, each made just for you$/);
-    assert.match(S['order.meta' + made][1], /عدد المنتجات \{n\}، وكل واحد بيتعمل مخصوص ليك$/);
-    assert.match(S['order.meta.one' + made][0], /1 item, made just for you$/);
-    assert.match(S['order.meta.one' + made][1], /منتج واحد بيتعمل مخصوص ليك$/);
-    assert.match(S['order.meta.two' + made][0], /2 items, each made just for you$/);
-    assert.match(S['order.meta.two' + made][1], /منتجين، وكل واحد بيتعمل مخصوص ليك$/);
-    assert.match(S['order.meta.few' + made][1], /\{n\} منتجات، وكل واحد بيتعمل مخصوص ليك$/);
-    assert.match(S['order.meta.many' + made][1], /\{n\} منتج، وكل واحد بيتعمل مخصوص ليك$/);
-    assert.match(S['order.meta.many' + made][0], /\{n\} items, each made just for you$/);
+    assert.match(S['order.meta' + made][0], /items: \{n\}, produced for you$/);
+    assert.match(S['order.meta' + made][1], /عدد المنتجات \{n\}، وكل واحد بينتج مخصوص ليك$/);
+    assert.match(S['order.meta.one' + made][0], /1 item, produced for you$/);
+    assert.match(S['order.meta.one' + made][1], /منتج واحد، بينتج مخصوص ليك$/);
+    assert.match(S['order.meta.two' + made][0], /2 items, produced for you$/);
+    assert.match(S['order.meta.two' + made][1], /منتجين، بينتجوا مخصوص ليك$/);
+    assert.match(S['order.meta.few' + made][1], /\{n\} منتجات، بتنتج مخصوص ليك$/);
+    assert.match(S['order.meta.many' + made][1], /\{n\} منتج، بتنتج مخصوص ليك$/);
+    assert.match(S['order.meta.many' + made][0], /\{n\} items, produced for you$/);
   }
 });
 
@@ -77,7 +77,11 @@ test('the home page\'s steps, its lead and the footer', () => {
   assert.deepStrictEqual(both('home.step3.text'), ['Delivered anywhere in Egypt. Follow each item until it reaches your door.', 'بنوصّل لأي مكان في مصر، وتابع كل قطعة لحد ما توصلك.']);
   assert.match(S['home.lead'][0], / Every order is made just for you, with no minimum quantity\.$/);
   assert.match(S['home.lead'][1], / كل طلب يتعمل مخصوص ليك، بدون حد أدنى للكمية\.$/);
-  assert.deepStrictEqual(both('footer'), ['ebda3: print on demand, made just for you.', 'إبداع: طباعة حسب الطلب، معمولة مخصوص ليك.']);
+  assert.deepStrictEqual(both('footer'), ['ebda3: produced for you, to order.', 'إبداع: بينتج مخصوص ليك حسب طلبك.']); // (#246)
+  // (#246: the owner's word in five texts: footer, order.meta, hm.a5, panel.oneOff, design.note; the other texts keep «بيتعمل مخصوص ليك», his answer.)
+  assert.match(S['hm.a5'][1], /^أيوه، مفيش حد أدنى: كل قطعة بتنتج مخصوص ليك،/);
+  assert.match(S['hm.a5'][0], /^Yes, there's no minimum: every piece is produced for you,/);
+  for (const k of ['design.note', 'design.note.make']) assert.deepStrictEqual(both(k), ['Each piece is produced for you after you order. Pay when you order.', 'كل قطعة بتنتج مخصوص ليك بعد ما تطلب. والدفع مقدّمًا وقت الطلب.']);
 });
 
 test('no customer text says our own press, "one at a time / one by one", "not batched", or that we check it ourselves', () => {
@@ -92,7 +96,7 @@ test('no customer text says our own press, "one at a time / one by one", "not ba
   }
   // What stays: "printed just for you".
   assert.match(S['hm.lead'][0], /printed just for you/);
-  assert.match(S['panel.oneOff'][0], /^Printed just for you$/);
+  for (const k of ['panel.oneOff', 'panel.oneOff.make']) assert.deepStrictEqual(both(k), ['Produced just for you', 'بينتج مخصوص ليك']); // (#246)
 });
 
 test('the proof email in English: "Message from ebda3:", not "the print shop"', async () => {

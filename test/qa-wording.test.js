@@ -117,9 +117,9 @@ test('no "(s)" plurals; the counted texts come in all four forms', () => {
   for (const base of ['order.meta', 'draft.fixedOutside', 'track.reorderPartial', 'admin.redraw.kept', 'pf.photoLowRes']) {
     for (const f of ['one', 'two', 'few', 'many']) assert.ok(Array.isArray(S[`${base}.${f}`]) && S[`${base}.${f}`][0] && S[`${base}.${f}`][1], `${base}.${f}`);
   }
-  assert.match(S['order.meta.one'][0], /1 item, made just for you/);
+  assert.match(S['order.meta.one'][0], /1 item, produced for you/);
   assert.match(S['order.meta.few'][1], /\{n\} منتجات/);
-  assert.match(S['order.meta.many'][1], /\{n\} منتج، وكل/);
+  assert.match(S['order.meta.many'][1], /\{n\} منتج، بتنتج مخصوص ليك/);
   assert.match(S['track.reorderPartial.two'][1], /منتجين/);
   assert.match(S['draft.fixedOutside.one'][0], /^1 element that had slipped outside the print area was moved back in\.$/);
   // Arabic counting: 1, 2, 3–10 (and 103–110), 11 and up.
