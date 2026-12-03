@@ -5,6 +5,15 @@ Read `docs/handoff/README.md` and `CLAUDE.md` first, then the full plan `docs/wa
 English). Started 2 Dec 2026. Management's decisions are in the plan (§2) and on issue #202 (`[DECISION] Warehouse`)
 (read every comment; post any new answer of his there, with the date).
 
+## Blanks vs production supplies (the owner's rule of 3 Dec 2026, #202; W-95)
+Every stock item is one of three kinds, saved, never guessed: «خامة سادة» / blank (the piece a product is made on),
+«مستلزمات إنتاج» / production supplies (thread, paper rolls, film, ink…: used up making it) and «تغليف» / packaging.
+Never a plain «خامة / خامات» / "materials" for more than one kind; no ready-made pieces in stock and no stock jobs;
+no printing room (no printing in house). A recipe takes blanks only; production supplies go to a printer or workshop
+by name («صرف مستلزمات إنتاج», spent that day on its work, 5110) and what it gives back comes into stock; packaging
+«صرف تغليف» is ours (5150); a hand-over slip is for the blanks going with a job. The one table of kinds, words and
+accounts: `src/material-kinds.js`. How it is built: `docs/warehouse/how-it-works.md` §11; the decision: W-95.
+
 ## First: pictures, then code (Management's rule)
 No pictures exist yet. Stage 0: draw the 9 screens of §5 (HTML mock-ups in `docs/warehouse/mockup/`, screenshots
 in `docs/warehouse/pictures/`, Arabic and English, 1366 and 360 px, in the style of `docs/accounting/pictures/`),
@@ -62,7 +71,7 @@ tab section, your script and style tags), `src/backup.js` (photos of notes, if s
 yourself on your branch only, so you can test the whole thing working:
 - only the wiring listed here: require and mount `warehouse-routes`; your `approvalChecks` added to
   `APPROVAL_CHECKS`; at item done, call your issue check instead of `stock.useForItem` directly (keeping the
-  «never stops printing» rule); the production card's «مستني الخامة» / «فيه قطعة جاهزة» / «الورشة توفّر الخامة»
+  «never stops printing» rule); the production card's «مستني الخامة السادة» / «فيه قطعة جاهزة» / «الورشة توفّر الخامة السادة»
   data in `adminItem`; the hand-over slip from the workshop send route; the month lock on your routes;
   `public/js/admin.js` hooks for `AdminWarehouse` (as for AdminStats / AdminMarketing / AdminBooks: reset, show,
   onLang, init) and the production card's warehouse line;

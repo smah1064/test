@@ -987,6 +987,38 @@ approved; the "Test" lines are filled in as each stage is built.
 - **Then:** the code, per the pictures; W-1, W-8, W-11, W-15, W-39, W-40, W-42, W-43, W-50, W-52, W-62, W-63, W-67,
   W-69, W-84 and W-90 point 2 are updated as it is built.
 
+### W-95. Blanks and production supplies are two things; three kinds, saved, never guessed (the owner's rule of 3 Dec 2026)
+- **Date / who:** 3 Dec 2026, Management (the owner), #202. His words: "I need to differentiate between 2 things in
+  general: مستلزمات انتاج such as threads, paper rolls, etc, and خامات ساده / blank material such as blank t shirt, blank
+  mug, etc. That's in general, every where, a rule." The picture `docs/blanks-supplies/board.html`
+  (`blanks-vs-supplies-ar.png`) approved, and "Yes for all 3": production supplies handed to a printer or workshop
+  count as spent the day they're handed over, on that house's work (5110), anything given back goes back into stock;
+  the books get an account per kind; the shop's «الخامة: قطن» becomes «النوع: قطن». The same day: **ready-made pieces
+  are removed entirely** (three kinds) and **no stock jobs ever** (nothing made without a customer's order).
+- **What changes in the warehouse** (replacing W-1's four kinds, W-40's "a bulk issue takes any stock item", and the
+  printing room of W-11 / W-67; answering W-93's open questions: an unlinked item is «مستلزمات إنتاج», and no stock
+  job):
+  1. Every stock item is saved with one of three kinds: «خامة سادة» / blank, «مستلزمات إنتاج» / production supplies,
+     «تغليف» / packaging (`src/material-kinds.js`), on both screens (required on a new item; a new item not linked to a
+     product starts as production supplies). No guessing: an item saved before with no kind (or as a ready-made piece)
+     is still read (a ready-made piece as a blank; else a blank when a recipe takes it, else production supplies),
+     flagged, and listed once in «صنّف الأصناف دي» on «الأصناف» to be sorted by whoever may edit items; the list goes
+     once all are sorted.
+  2. A product's recipe takes blanks only (the server refuses anything else); an item a recipe takes stays a blank.
+  3. «صرف مستلزمات إنتاج»: production supplies to a printer or workshop by name (the houses as the hand-over slips pick
+     them), spent that day on 5110, the move naming the house. «صرف تغليف»: packaging for our packing (5150). Blanks are
+     never issued in bulk. «رجوع مستلزمات»: what a house gives back of what it holds from us comes into stock at the cost
+     it went out at. A hand-over slip is for the blanks going with a job: production supplies are refused there.
+  4. No printing room: an issue note is taken by a production person or for our packing table.
+  5. The words: «مستلزمات إنتاج» (never «مستلزمات طباعة»); a plain «خامة» becomes «خامة سادة», «صنف» or «مستلزمات
+     إنتاج» by its meaning; «المخزون» for the screen; «صنف جديد»; «مستني الخامة السادة»; «أصناف تانية من المخزن»;
+     «موردين (خامات سادة ومستلزمات)»; «إيصال تسليم خامات سادة»; «المنتجات وخاماتها السادة». The gift picker offers
+     blanks only.
+- **Kept until the Warehouse chat removes it:** the W-52 ready flow, for items still saved as ready-made pieces.
+- **How:** `how-it-works.md` §11. **Tests:** `test/wh-kinds-w95.test.js`; `test/wh-ui-items.test.js`,
+  `test/wh-ui-out.test.js`, `test/admin-finance.test.js`, `test/admin-gifts.test.js`; `test/e2e/wh-out.e2e.js`,
+  `test/e2e/finance.e2e.js`.
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?
