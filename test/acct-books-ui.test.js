@@ -45,9 +45,12 @@ test('§7 the tabs each person sees: Management all built ones, Finance no setup
 test('#142 on a phone: the four most used, then «المزيد» with the rest; the chosen one always shows', () => {
   const v = (ids) => ids.map((id) => ({ id }));
   const all = v(['home', 'boxes', 'receipts', 'cheques', 'payroll', 'partners', 'reports', 'setup']);
-  assert.deepStrictEqual(plain(H.phoneSplit(all, 'home')), { shown: ['home', 'boxes', 'receipts', 'reports'], more: ['cheques', 'payroll', 'partners', 'setup'] });
+  // (#229 point 4: three and «المزيد» on one line; two when three don't fit in a language.)
+  assert.deepStrictEqual(plain(H.phoneSplit(all, 'home')), { shown: ['home', 'receipts', 'reports'], more: ['boxes', 'cheques', 'payroll', 'partners', 'setup'] });
   const chosen = plain(H.phoneSplit(all, 'setup'));
-  assert.ok(chosen.shown.includes('setup') && chosen.shown.length === 4 && !chosen.more.includes('setup'));
+  assert.ok(chosen.shown.includes('setup') && chosen.shown.length === 3 && !chosen.more.includes('setup'));
+  assert.deepStrictEqual(plain(H.phoneSplit(all, 'home', 2)), { shown: ['home', 'reports'], more: ['boxes', 'receipts', 'cheques', 'payroll', 'partners', 'setup'] });
+  assert.ok(plain(H.phoneSplit(all, 'payroll', 2)).shown.includes('payroll'), 'the chosen one always shows');
   assert.deepStrictEqual(plain(H.phoneSplit(v(['home', 'reports', 'setup']), 'home')), { shown: ['home', 'reports', 'setup'], more: [] }, 'three fit: no «المزيد»');
 });
 
