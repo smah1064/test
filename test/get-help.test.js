@@ -174,8 +174,9 @@ test('"Make it again" after delivery: the new piece is followed (being made, shi
   const early = await call(`/api/admin/items/${it}/again`, 'PATCH', { shipped: true }, as(owner));
   assert.strictEqual(early.status, 409);
   assert.strictEqual((await call(`/api/admin/items/${it}/again`, 'PATCH', { delivered: true }, as(owner))).status, 409, 'not before it is shipped');
-  // Made again at a printer (no printing in house, #240): sent, back, checked good.
+  // Made again at a printer (no printing in house, #240): sent again first (its earlier trip doesn't count), back, checked.
   const asOwner = (url, method, body) => call(url, method, body, as(owner));
+  assert.strictEqual((await call(`/api/admin/items/${it}`, 'PATCH', { status: 'printing' }, as(owner))).json.code, 'sendFirst');
   assert.strictEqual((await sendOut(asOwner, it)).item.status, 'printing');
   page = (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
   assert.strictEqual(page.items[0].again.state, 'making', 'at the printer: still being made');

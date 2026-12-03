@@ -170,7 +170,8 @@ test('a printing house: away when sent, "back" to be checked, finished or made a
   row = (await queue()).waiting.find((i) => i.id === it.id);
   assert.strictEqual(row.house, null);
   assert.deepStrictEqual({ house: row.redo.houseName, reason: row.redo.reason, pays: row.redo.pays }, { house: 'Al-Nour', reason: 'faded on the left side', pays: 'house' });
-  // To be sent again: not done before.
+  // To be sent again (its first trip doesn't count): not started nor done before.
+  assert.strictEqual((await (await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'printing' })).json()).code, 'sendFirst');
   assert.strictEqual((await (await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'printed' })).json()).code, 'backFirst');
   const log = await (await admin('GET', '/api/admin/activity')).json();
   assert.ok(JSON.stringify(log).includes('faded on the left side'), 'in the activity log');
