@@ -12475,7 +12475,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // A field sent as an object where text belongs ({"login": {"toString": 1}}) can't be turned into text: the request
     // is wrong, not the server (QA 26 Nov: a 500 from sign-in, password reset, the cart quote, shares, name lists...).
     if (err instanceof TypeError && /Cannot convert object to primitive value/.test(err.message || '')) err = Object.assign(new HttpError(400, 'badRequest'), { cause: err });
-    const status = err.status || err.statusCode || 500;
+    // c7: only a real HTTP error code (400-599) is answered with; anything else (a library's own "status", a code
+    // outside HTTP) is a server error. Express 5's res.status() throws on a code outside 100-999 (Migrating to Express 5).
+    const given = Number(err.status || err.statusCode);
+    const status = Number.isInteger(given) && given >= 400 && given <= 599 ? given : 500;
     if (status >= 500) console.error(err);
     let key = err.key;
     // Errors without a message of ours (bad JSON, a missing file...): a translated general message,

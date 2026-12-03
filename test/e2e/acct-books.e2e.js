@@ -191,7 +191,9 @@ test('every tab one after another, both ways: each draws only with its own data 
   }
   // (Quickly, without waiting for each tab's data: a late answer must not draw over the next tab.)
   for (const v of ['payroll', 'cheques', 'partners', 'boxes', 'payroll', 'receipts']) await page.click(`#bk-parts [data-books-view="${v}"]`);
-  await page.waitForTimeout(1500);
+  // (c7 #210: the last tab drawn, and every answer in, instead of 1.5 s; a late answer would draw over it.)
+  await page.waitForFunction(() => /إيصال/.test((document.querySelector('#bk-root .bk-lead') || {}).textContent || ''));
+  await page.waitForLoadState('networkidle');
   assert.match(await page.textContent('#bk-root .bk-lead'), /إيصال/);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();

@@ -148,9 +148,11 @@ test('#186 a phone: row 1 folds into one line that opens and closes; the lead be
     // The lead waits behind «ⓘ»; a tap shows it, another hides it.
     assert.strictEqual(await page.locator('#bk-root .bk-lead').isVisible(), false);
     await page.click('#bk-root [data-bk-info]');
+    await page.locator('#bk-root .bk-lead').waitFor({ state: 'visible' }); // (c7 #210: isVisible() does not wait)
     assert.ok(await page.locator('#bk-root .bk-lead').isVisible());
     assert.strictEqual(await page.getAttribute('#bk-root [data-bk-info]', 'aria-expanded'), 'true');
     await page.click('#bk-root [data-bk-info]');
+    await page.locator('#bk-root .bk-lead').waitFor({ state: 'hidden' });
     assert.strictEqual(await page.locator('#bk-root .bk-lead').isVisible(), false);
     // Each books tab: the screen starts in the top half (it started at about 430–450 of 740 before), nothing sideways.
     const tabs = who === 'mgr' ? ['home', 'boxes', 'receipts', 'cheques', 'payroll', 'partners', 'reports', 'setup'] : ['home', 'boxes', 'receipts', 'cheques', 'reports'];
@@ -164,17 +166,21 @@ test('#186 a phone: row 1 folds into one line that opens and closes; the lead be
     await shot(page, `fold-360-${who}-${lang}`);
     // Opened: the four tabs, each reachable; choosing one opens it as before (row 1 as it was, the books step aside).
     await fold.click();
+    await page.locator('#acc-parts').waitFor({ state: 'visible' });
     assert.strictEqual(await fold.getAttribute('aria-expanded'), 'true');
     assert.ok(await page.locator('#acc-parts').isVisible());
     await fold.click();
+    await page.locator('#acc-parts').waitFor({ state: 'hidden' });
     assert.strictEqual(await page.locator('#acc-parts').isVisible(), false, 'closes again');
     await fold.click();
     await page.click('#acc-parts [data-acc-view="expenses"]');
     await page.waitForFunction(() => document.querySelector('#acc-parts [data-acc-view="expenses"]').classList.contains('on'));
+    await fold.waitFor({ state: 'hidden' });
     assert.strictEqual(await fold.isVisible(), false, 'a row-1 tab open: row 1 shows as before');
     assert.ok(await page.locator('#acc-parts').isVisible());
     assert.ok(await page.locator('#bk-row .ac-plabel').isVisible(), 'row 2 as before');
     await view(page, 'receipts');
+    await fold.waitFor({ state: 'visible' });
     assert.ok(await fold.isVisible(), 'a books tab again: folded again');
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();

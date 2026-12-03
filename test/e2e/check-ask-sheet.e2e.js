@@ -64,7 +64,7 @@ test('a milder point: the shop\'s sheet lists it; "Go back and fix" stays, "Add 
     assert.ok((await page.locator('#check-ask-list li').count()) >= 1);
     assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'check-ask-fix', '"Go back and fix" first');
     await page.click('#check-ask-fix');
-    await page.waitForTimeout(500);
+    await page.locator('#check-ask').waitFor({ state: 'hidden' }); // (c7 #210: waits for it, not 500 ms)
     assert.ok(await page.locator('#check-ask').isHidden());
     assert.ok(!/\/cart/.test(page.url()), 'back in the editor');
     await page.click('#add-to-cart');

@@ -30,13 +30,15 @@ test('lantern name plaque: a name too long for the plaque, or on too many lines,
     await put('عائلة محمد عبد الرحمن الكبيرة جدا', 2.5);
     await page.waitForTimeout(500);
     await page.click('#add-to-cart');
-    await page.waitForTimeout(2500);
+    // (Refused with its message: c7 #210, a signal instead of a 2.5 s wait.)
+    await page.locator('#toast-root .toast.error', { hasText: /plaque|اللوحة/ }).waitFor({ timeout: 20000 });
     assert.ok(!/\/cart/.test(page.url()), 'not added');
     // Three lines on a two-line plaque.
     await put('أحمد\nمنى\nسارة', 0.5);
     await page.waitForTimeout(500);
     await page.click('#add-to-cart');
-    await page.waitForTimeout(2500);
+    // (Refused with its message: c7 #210, a signal instead of a 2.5 s wait.)
+    await page.locator('#toast-root .toast.error', { hasText: /lines|السطور/ }).waitFor({ timeout: 20000 });
     assert.ok(!/\/cart/.test(page.url()), 'too many lines: not added');
     assert.deepStrictEqual(page.errors, []);
   } finally {
