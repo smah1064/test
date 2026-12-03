@@ -555,14 +555,18 @@ window.AdminWarehouse = (() => {
     const live = items().filter((m) => !m.archived);
     const lines = live.reduce((n, m) => n + (m.lines || []).length, 0);
     const perOrder = live.reduce((n, m) => n + (m.lines || []).filter((l) => l.mode === 'perOrder').length, 0);
-    const lowList = (h.low || []).map((x) => ({ m: itemOf(x.materialId), l: lineOf(itemOf(x.materialId), x.variantId) })).filter((x) => x.m && x.l);
+    // (Stage 4, W-86: with several places, a line is low at each place under its own minimum: one row per place, with
+    // that place's numbers, picture pl-1a.)
+    const several = Boolean(where() && where().several);
+    const lowList = (h.low || []).map((x) => ({ m: itemOf(x.materialId), l: lineOf(itemOf(x.materialId), x.variantId), at: x.at })).filter((x) => x.m && x.l)
+      .flatMap((x) => (several && Array.isArray(x.at) && x.l.perPlace ? x.at.filter((p) => x.l.perPlace[p]).map((p) => ({ ...x, p, pp: x.l.perPlace[p] })) : [x]));
     // (Ours at printers & workshops: each place's pieces, from the items' lines.)
     const at = new Map();
     for (const m of live) for (const l of m.lines || []) for (const [pid, q] of Object.entries(l.byPlace || {})) if (q > 1e-9) { const x = at.get(pid) || { pieces: 0, lines: [] }; x.pieces = round3(x.pieces + q); x.lines.push({ m, l, q }); at.set(pid, x); }
     const atPieces = [...at.values()].reduce((n, x) => n + x.pieces, 0);
     const nums = `<div class="wnums${seesPrices() ? '' : ' four'}">
       ${numBox(t('wh.home.items', { n: num(live.length) }), t('wh.home.inWarehouse'), esc(t('wh.home.linesSub', { n: num(lines), p: num(perOrder) })))}
-      ${seesQty() ? numBox(num(lowList.length), t('wh.home.low'), esc(t('wh.home.lowSub')), lowList.length ? 'warn' : '') : ''}
+      ${seesQty() ? numBox(num(lowList.length), t('wh.home.low'), esc(t(several ? 'wh.home.lowSubPl' : 'wh.home.lowSub')), lowList.length ? 'warn' : '') : ''}
       ${numBox(num(d.toBuy || 0), t('wh.home.toBuy'), esc(t('wh.home.toBuySub')), d.toBuy ? 'warn' : '')}
       ${seesQty() ? numBox(t('wh.home.pieces', { n: num(atPieces) }), t('wh.home.atWorkshops'), esc(t('wh.home.atWorkshopsSub', { n: num(at.size), due: num(d.workshopsDue || 0) }))) : ''}
       ${seesPrices() ? `<div class="wnum lock"><b>${esc(money(live.reduce((n, m) => n + (Number(m.stockValue) || 0), 0)))}</b><span>${esc(t('wh.home.value'))}</span><small>${mgTag()}</small></div>` : ''}
@@ -574,6 +578,10 @@ window.AdminWarehouse = (() => {
     if (d.toReceive) todo.push(row(ico('📦', 'blue'), esc(t('wh.todo.toReceive', { n: num(d.toReceive) })), esc(t('wh.todo.toReceiveSub')), has('wh.receive') ? go('in', t('wh.todo.toReceiveGo')) : ''));
     // (Phase 2, stage 2: transfers on the way to the place shown, to count when they arrive.)
     if (d.trToReceive) todo.push(row(ico('🚚', 'violet'), esc(t(`wh.todo.trToReceive.${formOf(d.trToReceive)}`, { n: num(d.trToReceive) })), esc(t('wh.todo.trToReceiveSub')), has('wh.receive') ? go('tr', t('wh.todo.trGo')) : ''));
+    // (Phase 2, stage 4: lines under their place's minimum at the places shown, what can come by transfer, and the
+    // refills this person's place sends: picture pl-1a, W-90 point 10.)
+    if (d.refillLow) todo.push(row(ico('🔁', 'amber'), esc(t(`wh.todo.refillLow.${formOf(d.refillLow)}`, { n: num(d.refillLow) })), esc(d.refillCan ? t('wh.todo.refillCan', { n: num(d.refillCan), p: num(d.refillPieces || 0) }) : t('wh.todo.refillNone')), go('tr', t('wh.todo.refillGo'), '')));
+    if (d.refillSend) todo.push(row(ico('📤', 'green'), esc(t(`wh.todo.refillSend.${formOf(d.refillSend)}`, { n: num(d.refillSend) })), esc(t('wh.todo.refillSendSub')), has('wh.issue') ? go('tr', t('wh.todo.refillGo')) : ''));
     if (d.toIssue) todo.push(row(ico('🧵', 'amber'), esc(t('wh.todo.toIssue', { n: num(d.toIssue) })), esc(d.waitingStock ? t('wh.todo.toIssueShort', { n: num(d.waitingStock) }) : t('wh.todo.toIssueSub')), has('wh.issue') ? go('out', t('wh.todo.toIssueGo')) : ''));
     if (d.usedWithoutNote) todo.push(row(ico('⚠️', 'red'), esc(t('wh.todo.used', { n: num(d.usedWithoutNote) })), esc(t('wh.todo.usedSub')), has('wh.issue') ? go('out', t('wh.todo.usedGo'), '') : ''));
     if (d.workshopsDue) todo.push(row(ico('🏭', 'violet'), esc(t('wh.todo.wsDue', { n: num(d.workshopsDue) })), esc(t('wh.todo.wsDueSub')), go('ws', t('wh.todo.wsDueGo'), '')));
@@ -585,8 +593,12 @@ window.AdminWarehouse = (() => {
     // #230: products linked to two blanks or more (made before the rule): keep one, archive the other.
     if (d.blankClash) todo.push(row(ico('🔗', 'red'), esc(t(`wh.todo.blankClash.${formOf(d.blankClash)}`, { n: num(d.blankClash) })), esc(t('wh.todo.blankClashSub')), has('wh.items') ? go('items', t('wh.todo.blankClashGo'), '') : ''));
     if (d.waitingBill && seesPrices()) todo.push(row(ico('🧾', 'amber'), esc(t('wh.todo.waitingBill', { n: num(d.waitingBill) })), esc(t('wh.todo.waitingBillSub')), go('in', t('wh.todo.open'), '')));
-    const lowHtml = lowList.slice(0, 6).map(({ m, l }) => row(l.hex ? `<span class="sw" style="background:${esc(l.hex)};width:18px;height:18px" aria-hidden="true"></span>` : ico(KIND_ICO[m.kind] || '📦'), esc(lineName(m.id, l.id)),
-      esc(t('wh.home.lowLine', { shelf: num(l.shelf), res: num(l.reserved), at: num(l.lowAt) })), `<div class="q"><b style="color:${l.available < 0 ? '#b42318' : '#8a5a00'}">${num(l.available)}</b><small>${esc(t('wh.available'))}</small></div>`, `data-wh-item="${esc(m.id)}"`)).join('');
+    const lowHtml = lowList.slice(0, 6).map(({ m, l, p, pp }) => {
+      const x = pp || { shelf: l.shelf, reserved: l.reserved, available: l.available, min: l.minShown != null ? l.minShown : l.lowAt };
+      const tag = p ? ` <span class="pl-tag">📍 <bdi>${esc(ourName(p))}</bdi></span>` : '';
+      return row(l.hex ? `<span class="sw" style="background:${esc(l.hex)};width:18px;height:18px" aria-hidden="true"></span>` : ico(KIND_ICO[m.kind] || '📦'), `${esc(lineName(m.id, l.id))}${tag}`,
+        esc(t('wh.home.lowLine', { shelf: num(x.shelf), res: num(x.reserved), at: num(x.min) })), `<div class="q"><b style="color:${x.available < 0 ? '#b42318' : '#8a5a00'}">${num(x.available)}</b><small>${esc(t('wh.available'))}</small></div>`, `data-wh-item="${esc(m.id)}"`);
+    }).join('');
     const atHtml = [...at.entries()].map(([pid, x]) => row(ico('🏭'), esc(placeName(pid) || partyName(pid) || pid), esc(x.lines.slice(0, 3).map((y) => `${lineName(y.m.id, y.l.id)} ×${num(y.q)}`).join(ar() ? '، ' : ', ')), `<div class="q"><b>${num(x.pieces)}</b><small>${esc(t('wh.pieces'))}</small></div>`)).join('');
     const latest = (h.latest || []).map((n) => ({
       cells: [`${noteNo(n.no)} ${noteTag(n.type)}`, esc(noteSaid(n)), esc(who(n.by)), esc(when(n.at)), seesQty() ? `<span class="n">${esc(noteQty(n))}</span>` : ''],

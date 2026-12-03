@@ -159,6 +159,29 @@ test('stage 3: a form says where it is recorded («📍 هيتسجل في …»)
   await ctx.close();
 });
 
+test('stage 4: Nasr City under its own minimum: the home says it per place and suggests a refill from Main (picture pl-1a)', async () => {
+  // The carton: Main 10, Nasr City 5 (Main has 35 − its open month count's nothing = 35 on its shelf, so 25 spare).
+  await asOwner(`/api/admin/warehouse/items/${carton.id}/minimums`, 'PUT', { lines: [{ variantId: carton.lines[0].id, minAt: { main: 10, [nasr]: 5 } }] });
+  let { ctx, page } = await open();
+  await page.waitForSelector('#wh-root .pl-tag');
+  assert.match(await page.textContent('#wh-root .wrows [data-wh-item]'), /مخزن مدينة نصر/);
+  assert.match(await page.textContent('#wh-root'), /سطر تحت حد مكانه/);
+  assert.match(await page.textContent('#wh-root'), /١ ممكن ييجوا بتحويل من مكان تاني \(٥ قطعة\)/);
+  assert.strictEqual(await page.locator('#wh-root [data-wh-view="tr"]').count() >= 1, true);
+  await shot(page, 'pl-home-refill-ar-1366');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+  // Karim (Nasr City) sees his line; English.
+  ({ ctx, page } = await open({ who: 'karim', lang: 'en' }));
+  await page.waitForSelector('#wh-root .pl-tag');
+  assert.match(await page.textContent('#wh-root'), /A line under its place's minimum/);
+  assert.ok((await sideways(page)) <= 0);
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+  // Back to no minimum per place (the archive test below wants Main's level only).
+  await asOwner(`/api/admin/warehouse/items/${carton.id}/minimums`, 'PUT', { lines: [{ variantId: carton.lines[0].id, minAt: { main: 50 } }] });
+});
+
 test('an archived place drops out of the switcher; one place left: as before', async () => {
   await asOwner(`/api/admin/warehouse/places/${nasr}/archive`, 'POST');
   const { ctx, page } = await open({ who: 'karim' });
