@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { sendOut, bringBack, madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 let server;
@@ -83,7 +84,7 @@ const pay = async (tok, o) => {
 };
 /**
  * Today's order numbers are the screens' own: the Orders screen's chips and its payments line (the same filter file),
- * the work queue's lists (waiting to be made, on the presses, orders waiting for an item, shelves), the Review badge.
+ * the work queue's lists (not sent yet, at printers & workshops, orders waiting for an item, shelves), the Review badge.
  */
 async function sameAsScreens(t) {
   const v = (await (await admin(owner, 'GET', `/api/admin/orders?view=${encodeURIComponent('{}')}`)).json()).view;
@@ -193,7 +194,7 @@ test('Today: the catalogue numbers are the screens\' own and move when a design 
   assert.strictEqual((await today(cat)).counts.designs, shown.length);
 });
 
-test('Today: the counts move with the real work (new, paid, on the press, finished, shipped, cancelled)', async () => {
+test('Today: the counts move with the real work (new, paid, sent to a printer, back, checked, shipped, cancelled)', async () => {
   const b = (await today(owner)).counts;
   const two = await order({ n: 2 });
   const one = await order({ name: 'Nadia Hosny', phone: '01155554444' });
@@ -206,7 +207,7 @@ test('Today: the counts move with the real work (new, paid, on the press, finish
   assert.deepStrictEqual({ ...t.latest[1], createdAt: undefined }, { id: two.id, number: two.number, createdAt: undefined, name: 'Mona Adel', phone: '01098765432', stage: 'received', late: false, pay: 'awaiting', items: 2, total: two.total });
 
   const [i1, i2] = await itemIds(two);
-  // Back to the queue is allowed while unpaid; the press is not.
+  // Back to the queue is allowed while unpaid; being made (sent) is not.
   assert.strictEqual((await setItem(ops, i1, 'queued')).status, 200);
   const early = await setItem(ops, i1, 'printing');
   assert.strictEqual(early.status, 409);
@@ -230,26 +231,44 @@ test('Today: the counts move with the real work (new, paid, on the press, finish
   assert.strictEqual(t.counts.late, b.late + 1);
   assert.deepStrictEqual((({ stage, late }) => ({ stage, late }))(t.latest.find((x) => x.id === two.id)), { stage: 'received', late: true });
 
-  // On the press (by Operations, from the dashboard's own button).
-  assert.strictEqual((await setItem(ops, i1, 'printing')).status, 200);
+  // Sent to a printer or workshop by Operations (no printing in house, #240: no «ابدأ» of our own; the send itself makes
+  // it «being made»).
+  const early2 = await setItem(ops, i1, 'printing');
+  assert.strictEqual(early2.status, 409);
+  assert.strictEqual((await early2.json()).code, 'sendFirst');
+  const asOps = (url, method, body) => admin(ops, method, url, body);
+  assert.strictEqual((await sendOut(asOps, i1)).item.status, 'printing');
   t = await today(owner);
   assert.strictEqual(t.counts.toMake, b.toMake + 1);
-  assert.strictEqual(t.counts.printing, b.printing + 1);
+  assert.strictEqual(t.counts.printing, b.printing + 1, 'at printers & workshops');
   assert.strictEqual(t.counts.fresh, b.fresh + 1, 'no longer "New"');
   assert.strictEqual(t.latest.find((x) => x.id === two.id).stage, 'in_production');
+  await sameAsScreens(t);
+  // Not done until it is back and checked.
+  assert.strictEqual((await (await setItem(ops, i1, 'printed')).json()).code, 'backFirst');
 
-  // One of two finished: waiting for the other item, on a shelf, not ready yet.
+  // Back from the printer: «رجعت ومستنية الفحص», out of «عند المطابع والورش».
+  await bringBack(asOps, i1);
+  t = await today(owner);
+  assert.strictEqual(t.counts.printing, b.printing);
+  assert.strictEqual(t.counts.houseBack, b.houseBack + 1);
+  assert.strictEqual(t.counts.toMake, b.toMake + 1, 'the other one is still to be sent');
+  const qb = await (await admin(owner, 'GET', '/api/admin/queue')).json();
+  assert.ok(qb.back.some((i) => i.id === i1) && !qb.printing.some((i) => i.id === i1) && !qb.waiting.some((i) => i.id === i1), 'on «الإنتاج»: in the «back» group only');
+  await sameAsScreens(t);
+
+  // Checked good («سليمة ✓»). One of two finished: waiting for the other item, on a shelf, not ready yet.
   assert.strictEqual((await setItem(ops, i1, 'printed')).status, 200);
   t = await today(owner);
   assert.strictEqual(t.counts.printing, b.printing);
+  assert.strictEqual(t.counts.houseBack, b.houseBack);
   assert.strictEqual(t.counts.waitingItem, b.waitingItem + 1);
   assert.strictEqual(t.counts.ready, b.ready);
   assert.strictEqual(t.counts.shelves.used, b.shelves.used + 1);
   await sameAsScreens(t);
 
   // Both finished: ready to ship.
-  assert.strictEqual((await setItem(ops, i2, 'printing')).status, 200);
-  assert.strictEqual((await setItem(ops, i2, 'printed')).status, 200);
+  assert.strictEqual((await madeOutside(asOps, i2)).status, 200);
   t = await today(owner);
   assert.strictEqual(t.counts.toMake, b.toMake);
   assert.strictEqual(t.counts.waitingItem, b.waitingItem);

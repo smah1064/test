@@ -403,7 +403,7 @@ test('Today: only the cards with something are shown; the quiet ones fold into o
   assert.deepStrictEqual([...quiet.matchAll(/<div class="na-need zero" data-need="(\w+)"><span class="n" aria-hidden="true">✓<\/span><b>[^<]+<\/b><small>مفيش حاجة دلوقتي<\/small><\/div>/g)].map((m) => m[1]), ['late', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock']);
   // English, Operations.
   const ops = today({ counts: { toMake: 7, review: 2, late: 1, ready: 1, houseBack: 0, waitingItem: 0, lowStock: 0 } }, ['operations'], undefined, 'en');
-  assert.match(ops, /<b>All clear right now \(3\)<\/b><small>Back from a printer or workshop: to check · Orders waiting for an item · Materials running low<\/small>/);
+  assert.match(ops, /<b>All clear right now \(3\)<\/b><small>Back, to check · Orders waiting for an item · Materials running low<\/small>/);
   // A quiet card with something again: back among the others, out of the line.
   const back = today({ counts: { ...counts, transfers: 2 } }, ['owner']);
   assert.match(back.slice(0, back.indexOf('class="na-allgood"')), /<button type="button" class="na-need urgent[^"]*" data-need="transfers"/);

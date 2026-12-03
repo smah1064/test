@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 const { createApp } = require('../src/app');
+const { sendOut, bringBack } = require('./made-outside');
 const PRODUCTS_BY_ID = Object.fromEntries(require('../src/products').PRODUCTS.map((p) => [p.id, p]));
 
 /** Build a tiny valid RGBA PNG of the given size. */
@@ -186,16 +187,29 @@ test('places an order with one print job per design and works through the queue 
   const first = q.waiting.find((i) => i.designId === a.id);
   const second = q.waiting.find((i) => i.designId === b.id);
   assert.ok(first && second);
-  // Several items can be printing at once, started in any order.
-  assert.strictEqual((await admin(`/api/admin/items/${second.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'printing' }) })).status, 200);
-  assert.strictEqual((await admin(`/api/admin/items/${first.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'printing' }) })).status, 200);
+  // No printing in house (#240): no «ابدأ» of our own; an item is «being made» once it is sent to a printer or workshop.
+  const call = (url, method, body) => admin(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  const start = await admin(`/api/admin/items/${first.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'printing' }) });
+  assert.strictEqual(start.status, 409);
+  assert.strictEqual((await start.json()).code, 'sendFirst');
+  // Several items can be at printers at once, sent in any order.
+  await sendOut(call, second.id);
+  await sendOut(call, first.id);
   q = await (await admin('/api/admin/queue')).json();
-  assert.ok([first.id, second.id].every((id) => q.printing.some((i) => i.id === id)));
+  assert.ok([first.id, second.id].every((id) => q.printing.some((i) => i.id === id && i.status === 'printing')));
+  assert.ok(![first.id, second.id].some((id) => q.waiting.some((i) => i.id === id)));
+  // Done only once back and checked.
+  const early = await admin(`/api/admin/items/${first.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'printed' }) });
+  assert.strictEqual((await early.json()).code, 'backFirst');
+  await bringBack(call, first.id);
+  q = await (await admin('/api/admin/queue')).json();
+  assert.ok(q.back.some((i) => i.id === first.id) && !q.printing.some((i) => i.id === first.id), 'back, to check');
 
-  await admin(`/api/admin/items/${first.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'printed' }) });
+  assert.strictEqual((await admin(`/api/admin/items/${first.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'printed' }) })).status, 200);
   q = await (await admin('/api/admin/queue')).json();
   assert.ok(q.printing.some((i) => i.id === second.id));
   assert.ok(q.toShip.some((i) => i.id === first.id));
+  assert.ok(!q.back.some((i) => i.id === first.id));
 
   const pub = await (await fetch(`${base}/api/orders/${order.id}?k=${order.key}`)).json();
   assert.strictEqual(pub.status, 'in_production');
@@ -995,6 +1009,8 @@ test('printing houses: per-product default, send by email or WhatsApp with signe
   await new Promise((r) => mock.listen(0, r));
   try {
     assert.strictEqual((await fetch(base + '/api/admin/houses')).status, 401);
+    // (Earlier tests' test printer, when they ran first: no printing in house, #240.)
+    const before = (await (await admin('/api/admin/houses')).json()).houses.length;
     // Add two printing houses (Egyptian numbers become international).
     let r = await admin('/api/admin/houses', { method: 'POST', body: JSON.stringify({ name: 'Cairo Tees', email: 'jobs@cairotees.example', whatsapp: '010 1234 5678', prefer: 'email' }) });
     assert.strictEqual(r.status, 201);
@@ -1008,7 +1024,7 @@ test('printing houses: per-product default, send by email or WhatsApp with signe
     r = await admin('/api/admin/product-houses', { method: 'PUT', body: JSON.stringify({ productId: 'tshirt', houseId: tees.id }) });
     assert.deepStrictEqual((await r.json()).productHouses.tshirt, tees.id);
     const list = await (await admin('/api/admin/houses')).json();
-    assert.strictEqual(list.houses.length, 2);
+    assert.strictEqual(list.houses.length, before + 2);
     assert.ok(list.products.some((p) => p.id === 'mug'));
 
     const d = await makeDesign({ sides: { front: SIDE, back: SIDE } });
@@ -1063,7 +1079,7 @@ test('printing houses: per-product default, send by email or WhatsApp with signe
     // Deleting a house clears it from products.
     await admin(`/api/admin/houses/${tees.id}`, { method: 'DELETE' });
     const after = await (await admin('/api/admin/houses')).json();
-    assert.strictEqual(after.houses.length, 1);
+    assert.strictEqual(after.houses.length, before + 1);
     assert.strictEqual(after.productHouses.tshirt, undefined);
   } finally {
     for (const k of ['BREVO_API_KEY', 'BREVO_API_URL', 'MAIL_FROM']) delete process.env[k];
@@ -1688,7 +1704,9 @@ test('two copies of the app on one data folder share orders, sign-ins and edits'
     }
     // Status change on B is not lost when A saves something else.
     const itemId = o1.items[0].id;
-    assert.strictEqual((await fetch(`${at(B)}/api/admin/items/${itemId}`, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'printing' }) })).status, 200);
+    // (Sent to a printer on B: «being made», no printing in house, #240.)
+    const onB = (url, method, body) => fetch(`${at(B)}${url}`, { method, headers: { ...auth, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    assert.strictEqual((await sendOut(onB, itemId)).item.status, 'printing');
     await j(`${at(A)}/api/designs`, { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'rect' }] } } } });
     const after = (await (await fetch(`${at(A)}/api/admin/orders`, { headers: auth })).json()).orders.flatMap((o) => o.items).find((i) => i.id === itemId);
     assert.strictEqual(after.status, 'printing');

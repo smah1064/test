@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const CUSTOMER = { name: 'ليلى سمير', phone: '01055556666', governorate: 'cairo', city: 'المعادي', address: '3 شارع 9' };
@@ -137,10 +138,11 @@ test('materials and stock through the routes: a bill brings mugs in, an item don
   let list = (await admin('/api/admin/materials')).json;
   assert.strictEqual(list.materials.find((x) => x.id === m.id).stock, 10);
   assert.strictEqual(list.materials.find((x) => x.id === m.id).stockValue, 350);
-  // An order's item done: one mug out at 35; Accounts counts it.
+  // An order's item done (made at a printer, back and checked: no printing in house, #240): one mug out at 35; Accounts
+  // counts it.
   const order = await mugOrder();
   const itemId = order.items[0].id;
-  const done = await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' });
+  const done = await madeOutside(admin, itemId);
   assert.strictEqual(done.status, 200, done.text);
   list = (await admin('/api/admin/materials')).json;
   assert.strictEqual(list.materials.find((x) => x.id === m.id).stock, 9);
