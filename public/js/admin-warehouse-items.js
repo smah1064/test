@@ -207,6 +207,9 @@
       body.code = code;
     }
     if (v.location !== undefined) body.location = String(v.location || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    // (Stage 5, several places: each other place's shelf; with one place the form has none, so nothing is sent.)
+    const locAt = shelvesBody(v.locationAt);
+    if (locAt) body.locationAt = locAt;
     body.note = String(v.note || '').replace(/\s+/g, ' ').trim().slice(0, 200);
     body.gift = Boolean(v.gift);
     body.archived = Boolean(cur && v.archived);
@@ -287,7 +290,167 @@
   /** #230: the other blanks (not archived) linked to the same product as `m` (linked before the rule); [] for none. */
   const clashOf = (items, m) => (liveBlank(m) ? (items || []).filter((x) => x.id !== m.id && liveBlank(x) && x.productId === m.productId) : []);
 
-  const helpers = { KINDS, MODES, UNITS, CHIPS, fold, matches, inChip, chipCounts, listOf, live, totals, allIn, gridOf, groupLines, sayGroups, countForm, noteMove, itemBody, modesBody, paint, setItemMode, emoji, blankTakenIn, clashOf };
+  // ---------- Phase 2: several places of ours (pictures pl-3a, pl-3b; W-86, W-90 points 6, 7, 12) ----------
+  const sumOf = (o) => r3(Object.values(o || {}).reduce((n, q) => n + (Number(q) || 0), 0));
+  /**
+   * A line at one of our places: { shelf, reserved, available, min, low }. The server's `perPlace` (the places shown);
+   * else what `atPlaces` and `minAt` say (nothing reserved: orders reserve at the production place, which is shown).
+   */
+  function atPlace(l, p) {
+    const x = l && l.perPlace && l.perPlace[p];
+    if (x) return { shelf: Number(x.shelf) || 0, reserved: Number(x.reserved) || 0, available: Number(x.available) || 0, min: x.min == null ? null : x.min, low: Boolean(x.low) };
+    const shelf = Number(((l && l.atPlaces) || {})[p]) || 0;
+    const min = l && l.minAt && l.minAt[p] != null ? l.minAt[p] : null;
+    return { shelf, reserved: 0, available: shelf, min, low: Boolean(l) && l.mode === 'stock' && min != null && shelf <= min };
+  }
+  /** The lines under their own place's minimum, place by place (in `at`'s order): [{ placeId, line }]. */
+  function lowPairs(lines, at) {
+    const ls = (lines || []).filter((l) => live(l) && l.mode === 'stock' && l.perPlace);
+    const out = [];
+    for (const p of at || []) for (const l of ls) if (l.perPlace[p] && l.perPlace[p].low) out.push({ placeId: p, line: l });
+    return out;
+  }
+  /**
+   * One item's refills (GET …/refills): the pieces that can come by transfer, those still to buy, and each line's
+   * { transfers: [{ from, to, qty }], buy } (by its id; a one-line item's is '').
+   */
+  function refillOf(rf, itemId) {
+    const out = { transfer: 0, buy: 0, lines: {} };
+    const at = (vid) => { if (!out.lines[vid]) out.lines[vid] = { transfers: [], buy: 0 }; return out.lines[vid]; };
+    for (const r of (rf && rf.routes) || []) {
+      for (const l of r.lines || []) {
+        if (l.materialId !== itemId) continue;
+        const q = Number(l.qty) || 0;
+        out.transfer = r3(out.transfer + q);
+        at(l.variantId || '').transfers.push({ from: r.from, to: r.to, qty: q });
+      }
+    }
+    for (const s of (rf && rf.short) || []) {
+      if (s.materialId !== itemId) continue;
+      const q = Number(s.qty) || 0;
+      out.buy = r3(out.buy + q);
+      const x = at(s.variantId || '');
+      x.buy = r3(x.buy + q);
+    }
+    return out;
+  }
+  /**
+   * The item's value per place, from its lots (each piece at what it cost): our places in `ours`' order, then on the
+   * way between them (`t-…`), on the way from a supplier (`w-…`), at printers & workshops. [{ id, kind, qty, value }].
+   */
+  function valueRows(lots, ours) {
+    const by = new Map();
+    for (const l of lots || []) {
+      if (!l || l.void || !(Number(l.left) > 1e-9) || typeof l.unitCost !== 'number') continue;
+      const id = String(l.placeId || 'main');
+      const x = by.get(id) || { id, qty: 0, value: 0 };
+      x.qty = r3(x.qty + Number(l.left));
+      x.value = Math.round((x.value + Number(l.left) * l.unitCost) * 100) / 100;
+      by.set(id, x);
+    }
+    const kind = (id) => ((ours || []).includes(id) ? 'ours' : id.startsWith('t-') ? 'between' : id.startsWith('w-') ? 'way' : 'house');
+    const rank = { ours: 0, between: 1, way: 2, house: 3 };
+    return [...by.values()].map((x) => ({ ...x, kind: kind(x.id) }))
+      .sort((a, b) => rank[a.kind] - rank[b.kind] || (a.kind === 'ours' ? ours.indexOf(a.id) - ours.indexOf(b.id) : 0));
+  }
+  /** Two values typed in the sheet are the same number (in any digits), or both empty. */
+  function sameNum(a, b, qtyOf) {
+    const x = String(a == null ? '' : a).trim();
+    const y = String(b == null ? '' : b).trim();
+    if (!x || !y) return x === y;
+    const nx = qtyOf(x);
+    const ny = qtyOf(y);
+    return nx !== undefined && ny !== undefined ? nx === ny : x === y;
+  }
+  /** The value most cells of a row have ('' when none has one). */
+  function commonOf(vals) {
+    const n = new Map();
+    for (const v of vals || []) { const k = String(v == null ? '' : v).trim(); if (k) n.set(k, (n.get(k) || 0) + 1); }
+    let best = '';
+    let most = 0;
+    for (const [k, c] of n) if (c > most) { best = k; most = c; }
+    return best;
+  }
+  /**
+   * «حدود الأماكن» as it opens (picture pl-3b): `v` each line's minimum per open place (as typed: text; '' = none),
+   * `lvl` each line's company-wide level typed by hand (null: automatic, the places' minimums added up), `same` each
+   * place's «نفس الرقم للكل», and `was` what it opened with (only what changed is sent). `fmt`: a number as the box
+   * shows it (in Arabic, Arabic digits: any digits are read back the same).
+   */
+  function sheetStart(lines, placeIds, fmt = String) {
+    const ls = (lines || []).filter(live);
+    const v = {};
+    const lvl = {};
+    for (const l of ls) {
+      v[l.id] = {};
+      for (const p of placeIds || []) v[l.id][p] = l.minAt && l.minAt[p] != null ? fmt(l.minAt[p]) : '';
+      lvl[l.id] = l.lowHand && l.lowAt != null ? fmt(l.lowAt) : null;
+    }
+    const same = {};
+    for (const p of placeIds || []) same[p] = commonOf(ls.map((l) => v[l.id][p]));
+    return { v, lvl, same, was: JSON.parse(JSON.stringify({ v, lvl })), err: '', bad: null };
+  }
+  /** «نفس الرقم للكل» typed for a place: every line of its row takes it. */
+  function setSame(ed, p, value) {
+    ed.same[p] = value;
+    for (const id of Object.keys(ed.v)) ed.v[id][p] = value;
+    return ed;
+  }
+  /** A line's company-wide level as the sheet stands: { hand, level, auto (the sum, or null), parts (each place's) }. */
+  function sheetLevel(ed, id, placeIds, qtyOf) {
+    const parts = [];
+    for (const p of placeIds || []) {
+      const raw = String(((ed.v[id] || {})[p]) == null ? '' : ed.v[id][p]).trim();
+      const n = raw ? qtyOf(raw) : undefined;
+      if (n !== undefined) parts.push(n);
+    }
+    const auto = parts.length ? r3(parts.reduce((a, b) => a + b, 0)) : null;
+    const raw = ed.lvl[id] == null ? '' : String(ed.lvl[id]).trim();
+    const hand = raw ? qtyOf(raw) : undefined;
+    return { hand: Boolean(raw), level: raw ? (hand === undefined ? null : hand) : auto, auto, parts };
+  }
+  /**
+   * PUT …/minimums from the sheet (src/wh-minimums.js cleanSheet): the lines changed since it opened, each with every
+   * open place's minimum ('' = none there) and its level (a number typed by hand; '' = automatic, the sum).
+   * { body } | { none: true } | { error, line, place } (place 'level': the company-wide cell).
+   */
+  function sheetBody(ed, lines, placeIds, qtyOf) {
+    const out = [];
+    for (const l of (lines || []).filter(live)) {
+      const cur = ed.v[l.id] || {};
+      const was = (ed.was && ed.was.v && ed.was.v[l.id]) || {};
+      const minAt = {};
+      let changed = false;
+      for (const p of placeIds || []) {
+        const raw = String(cur[p] == null ? '' : cur[p]).trim();
+        let n = '';
+        if (raw) {
+          n = qtyOf(raw);
+          if (n === undefined) return { error: 'wh.items.pl.errCell', line: l.id, place: p };
+        }
+        minAt[p] = n;
+        if (!sameNum(raw, was[p], qtyOf)) changed = true;
+      }
+      const lr = ed.lvl[l.id] == null ? '' : String(ed.lvl[l.id]).trim();
+      let level = '';
+      if (lr) {
+        level = qtyOf(lr);
+        if (level === undefined) return { error: 'wh.items.pl.errCell', line: l.id, place: 'level' };
+      }
+      const wl = ed.was && ed.was.lvl ? ed.was.lvl[l.id] : null;
+      if ((wl == null) !== !lr || (lr && !sameNum(lr, wl, qtyOf))) changed = true;
+      if (changed) out.push({ variantId: l.id, minAt, level });
+    }
+    return out.length ? { body: { lines: out } } : { none: true };
+  }
+  /** Stage 5: each other place's shelf as typed on the form → `locationAt` ('' deletes it), up to 24 letters. */
+  function shelvesBody(locAt) {
+    if (!locAt || typeof locAt !== 'object') return undefined;
+    return Object.fromEntries(Object.entries(locAt).filter(([p]) => p && p !== 'main').map(([p, v]) => [p, String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, 24)]));
+  }
+
+  const helpers = { KINDS, MODES, UNITS, CHIPS, fold, matches, inChip, chipCounts, listOf, live, totals, allIn, gridOf, groupLines, sayGroups, countForm, noteMove, itemBody, modesBody, paint, setItemMode, emoji, blankTakenIn, clashOf,
+    atPlace, lowPairs, refillOf, valueRows, sameNum, commonOf, sheetStart, setSame, sheetLevel, sheetBody, shelvesBody };
   window.AdminWarehouseItems = { helpers };
   if (!window.AdminWarehouse || !window.AdminWarehouse.register) return;
 
@@ -418,9 +581,12 @@
     if (m.code) parts.push(`${esc(t('wh.items.codeW'))} ${kit.code(m.code)}`);
     if (m.productCode) parts.push(`${esc(t('wh.items.codeW'))} ${kit.code(String(m.productCode))}`);
     else if (!m.code && !m.byVariant && m.lines && m.lines[0] && m.lines[0].code) parts.push(`${esc(t('wh.items.codeW'))} ${kit.code(m.lines[0].code)}`);
-    if (m.location) parts.push(esc(t('wh.items.loc', { loc: m.location })));
+    // (Several places: the shelf is per place, said on each place's row; a minimum per place, the company-wide level.)
+    const sev = several(kit);
+    if (m.location && !sev) parts.push(esc(t('wh.items.loc', { loc: m.location })));
     parts.push(esc(t('wh.items.unitIs', { unit: kit.ar() ? kit.unit(m.unit) : kit.unit(m.unit).toLowerCase() })));
-    if (kit.seesQty() && m.lowAt != null) parts.push(esc(t('wh.items.warnAt', { n: kit.num(m.lowAt) })));
+    if (sev && kit.seesQty() && (m.lines || []).some((l) => live(l) && l.mode === 'stock')) parts.push(esc(minsSaid(kit, m)));
+    else if (kit.seesQty() && m.lowAt != null) parts.push(esc(t('wh.items.warnAt', { n: kit.num(m.lowAt) })));
     return parts.join(esc(sep(kit)));
   }
   function gridHtml(kit, m, { edit = null, cell = '' } = {}) {
@@ -484,6 +650,7 @@
     const { t } = kit;
     if (mode === 'perOrder') return t('wh.items.mPerOrder');
     if (mode === 'house') return t('wh.items.mHouse');
+    if (several(kit)) return t('wh.items.pl.mStock', { place: kit.ourName(prodId(kit)) || '' });
     if (!kit.seesQty()) return t('wh.items.mStock');
     const lows = [...new Set(lines.map((l) => (l.lowAt == null ? null : l.lowAt)))];
     const warn = lows.length > 1 ? t('wh.items.warnVaries') : lows[0] == null ? t('wh.items.warnNone') : t('wh.items.warnAt', { n: kit.num(lows[0]) });
@@ -563,22 +730,456 @@
       ${rows.length ? `<div class="wrows">${rows.join('')}</div>` : kit.empty(t('wh.items.noMoves'))}
     </div>`;
   }
-  function pageHtml(kit, page) {
+  // ---------- Phase 2: several places of ours (pictures pl-3a, pl-3b; W-86, W-90 points 6, 7, 12) ----------
+  /** Two places of ours or more (with one, the page is exactly as before). */
+  const several = (kit) => Boolean(kit.where && kit.where() && kit.where().several);
+  /** Our open places, in the server's order. */
+  const ourList = (kit) => ((kit.where() && kit.where().list) || []).filter((p) => p && !p.archived);
+  const ourIds = (kit) => ourList(kit).map((p) => p.id);
+  /** The places shown now (the switcher), in our order. */
+  const shownAt = (kit) => { const at = (kit.where() || {}).at || []; return ourIds(kit).filter((id) => at.includes(id)); };
+  const prodId = (kit) => (kit.where() || {}).production || 'main';
+  const plName = (kit, id) => kit.ourName(id) || id;
+  /** A place's name (escaped), with ⭐ for the production place. */
+  const plHtml = (kit, id) => `<bdi>${kit.esc(plName(kit, id))}</bdi>${id === prodId(kit) ? ` <span class="pl-star" title="${kit.esc(kit.t('wh.pl.production'))}">⭐</span>` : ''}`;
+  /** «لمدينة نصر», «للمخزن الرئيسي»: an Arabic name after «لـ». */
+  const lam = (s) => (/^ال/.test(s) ? `لل${s.slice(2)}` : /^[\u0600-\u06FF]/.test(s) ? `ل${s}` : `لـ${iso(s)}`);
+  const toName = (kit, id) => (kit.ar() ? lam(plName(kit, id)) : plName(kit, id));
+  /** Pieces counted in words («٣ قطع», «٣١ قطعة»); another unit as its amount. */
+  const pcs = (kit, m, n) => (m.unit && m.unit !== 'piece' ? amount(kit, m.unit, n) : Number.isInteger(n) ? kit.t(`wh.items.pl.pcs.${countForm(n)}`, { n: kit.num(n) }) : kit.num(n));
+  const unitWord = (kit, m) => (m.unit && m.unit !== 'piece' ? kit.unit(m.unit) : kit.t('wh.pieces'));
+  /** The shelf at a place (stage 5): `main`'s is `location`, each other place's in `locationAt`. */
+  const shelfOf = (m, p) => String((p === 'main' ? m.location : (m.locationAt || {})[p]) || '');
+  /** A place's small pill (a row says where), or a printer's / workshop's. */
+  const plTag = (kit, id, cls = '') => `<span class="itp-tag ${cls}">📍 <bdi>${kit.esc(plName(kit, id))}</bdi></span>`;
+  const houseTag = (kit, id) => `<span class="itp-tag itp-house">🏭 <bdi>${kit.esc(kit.placeName(id) || kit.partyName(id) || id || '')}</bdi></span>`;
+  const way = (kit, a, b) => `<span class="itp-way">${a}<span class="itp-arrow" aria-hidden="true">${kit.ar() ? '←' : '→'}</span>${b}</span>`;
+  /** This item's transfers still on the way (sent, or with a gap waiting for Management). */
+  const onWayNotes = (page) => (page.notes || []).filter((n) => n.type === 'transfer' && (n.status === 'sent' || n.status === 'waiting'));
+  const trArrow = (kit, n) => `${kit.ltr(n.no)} ${plName(kit, n.from)} ${kit.ar() ? '←' : '→'} ${plName(kit, n.to)}`;
+  /** The printers & workshops holding some of it. */
+  const housesOf = (kit, m) => [...new Set((m.lines || []).flatMap((l) => Object.keys(l.byPlace || {}).filter((k) => l.byPlace[k] > 1e-9)))].map((id) => kit.placeName(id) || kit.partyName(id)).filter(Boolean);
+  /** Wide (a row per place, as the picture on a computer) or a card per place (a phone, or too many sizes × colours). */
+  function wideFits(kit, cols) {
+    if (kit.phone()) return cols === 1;
+    const root = typeof document !== 'undefined' && document.getElementById ? document.getElementById('wh-root') : null;
+    const room = (root && root.clientWidth) || 1000;
+    return cols === 1 || 186 + 84 + cols * 62 <= room;
+  }
+
+  /** The head's line about the levels: a minimum per place, the company-wide level their sum (or typed by hand). */
+  function minsSaid(kit, m) {
+    const ls = (m.lines || []).filter((l) => live(l) && l.mode === 'stock');
+    if (ls.some((l) => l.lowHand)) return kit.t('wh.items.pl.headHand');
+    return kit.t(ls.some((l) => l.minAt && Object.keys(l.minAt).length) ? 'wh.items.pl.headMins' : 'wh.items.pl.headNone');
+  }
+  /** The five numbers (picture pl-3a): on the shelf in each place shown, reserved, available, between our places, out. */
+  function numsPlaces(kit, m, page) {
+    const { esc, t } = kit;
+    const tt = totals(m);
+    const at = shownAt(kit);
+    const st = (m.lines || []).filter((l) => l.mode === 'stock' || l.unsplit);
+    const shelfAt = (p) => r3(st.reduce((n, l) => n + (Number((l.atPlaces || {})[p]) || 0), 0));
+    const shelfSub = at.length > 1
+      ? t(`wh.items.pl.shelfIn.${countForm(at.length)}`, { n: kit.num(at.length), list: at.map((p) => `${plName(kit, p)} ${kit.num(shelfAt(p))}`).join(kit.ar() ? '، ' : ' · ') })
+      : plName(kit, at[0] || prodId(kit));
+    const between = r3((m.lines || []).reduce((n, l) => n + (Number(l.between) || 0), 0));
+    const notes = onWayNotes(page);
+    const betweenSub = notes.length ? notes.slice(0, 2).map((n) => t('wh.items.pl.trFromTo', { no: kit.ltr(n.no), from: plName(kit, n.from), to: toName(kit, n.to) })).join(kit.ar() ? '؛ ' : ' · ') : t('wh.items.pl.betweenNone');
+    const houses = housesOf(kit, m);
+    return `<div class="wnums itp-nums" style="margin-bottom:12px">
+      ${kit.numBox(esc(amount(kit, m.unit, tt.shelf)), t('wh.items.n.shelf'), esc(shelfSub))}
+      ${kit.numBox(esc(kit.num(tt.reserved)), t('wh.items.n.res'), esc(t('wh.items.pl.resSub', { place: plName(kit, prodId(kit)) })))}
+      ${kit.numBox(esc(kit.num(tt.available)), t('wh.items.n.avail'), esc(t('wh.items.n.availSub')), tt.available < 0 ? 'bad' : 'good')}
+      ${kit.numBox(esc(kit.num(between)), t('wh.items.pl.between'), esc(betweenSub))}
+      ${kit.numBox(esc(kit.num(tt.atWorkshops)), t('wh.items.pl.atWs'), esc(houses.length ? list(kit, houses) : t('wh.items.n.atNone')))}
+    </div>`;
+  }
+  /** «٣ سطور تحت حد مكانها …» and «اقتراحات التحويل» (to «التحويلات»): what comes by transfer, what is left to buy. */
+  function refillRule(kit, m, refills) {
+    const { esc, t } = kit;
+    const pairs = lowPairs(m.lines, shownAt(kit));
+    if (!pairs.length) return '';
+    const r = refillOf(refills, m.id);
+    const byPlace = [];
+    for (const x of pairs) { let g = byPlace.find((y) => y.p === x.placeId); if (!g) { g = { p: x.placeId, ls: [] }; byPlace.push(g); } g.ls.push(x.line); }
+    // (Up to 4 lines a place, then how many more: «… وإطار خشب فاتح و٣ كمان»; "…, oak frame and 3 more".)
+    const linesAt = (g) => {
+      const named = g.ls.slice(0, 4).map((l) => linePart(kit, l)).filter(Boolean);
+      if (g.ls.length <= 4) return list(kit, named);
+      const more = t('wh.andMore', { n: kit.num(g.ls.length - 4) });
+      return kit.ar() ? `${list(kit, named)} ${more}` : list(kit, [...named, more]);
+    };
+    const each = byPlace.map((g) => [plName(kit, g.p), m.byVariant ? linesAt(g) : ''].filter(Boolean).join(' '));
+    // («الرئيسي أبيض L وأسود L، ومدينة نصر أسود M»; "Main white L and black L, Nasr City black M".)
+    const said = kit.ar() && each.length > 1 ? `${each.slice(0, -1).join('، ')}، و${each[each.length - 1]}` : each.join(kit.ar() ? '، ' : ', ');
+    const title = m.byVariant ? t(`wh.items.pl.under.${countForm(pairs.length)}`, { n: kit.num(pairs.length) }) : t('wh.items.pl.underOne');
+    const more = [];
+    if (r.transfer > 1e-9) more.push(t('wh.items.pl.refTr', { n: pcs(kit, m, r.transfer) }), r.buy > 1e-9 ? t('wh.items.pl.refBuy', { n: pcs(kit, m, r.buy) }) : t('wh.items.pl.refNoBuy'));
+    else if (r.buy > 1e-9) more.push(t('wh.items.pl.refNoSpare', { n: pcs(kit, m, r.buy) }));
+    const text = `${said}.${more.length ? ` ${more.join(kit.ar() ? '، و' : '; ')}.` : ''}`;
+    return `<div class="rule warn itp-rbtn" data-wh-refill><span aria-hidden="true">🔁</span><span><b>${esc(title)}</b>: ${esc(text)}</span><button type="button" class="btn btn-sm btn-dark" data-wh-view="tr">${esc(t('wh.items.pl.refGo'))}</button></div>`;
+  }
+  /**
+   * «في كل مكان، بالمقاس واللون» (picture pl-3a): a row per place shown (on the shelf big, the place's minimum and
+   * what is reserved there small; marked at or under its minimum, or more reserved than there is), what is on the way
+   * between our places, at printers & workshops, and the total. On a phone (or with too many sizes × colours for the
+   * screen) a card per place.
+   */
+  function placeGrid(kit, m, page, { cell = '', cellAt = '' } = {}) {
+    const { esc, t } = kit;
+    const g = gridOf(m.lines);
+    const at = shownAt(kit);
+    const ls = (m.lines || []).filter(live);
+    const notes = onWayNotes(page);
+    const phone = kit.phone();
+    const between = (l) => Number(l.between) || 0;
+    const houseQ = (l) => sumOf(l.byPlace);
+    const lineTotal = (l) => r3(at.reduce((n, p) => n + atPlace(l, p).shelf, 0) + between(l) + houseQ(l));
+    const rowSum = (f) => r3(ls.reduce((n, l) => n + f(l), 0));
+    const anyBetween = ls.some((l) => between(l) > 1e-9);
+    const anyHouse = ls.some((l) => houseQ(l) > 1e-9);
+    /** Where a line on the way goes, when one place. */
+    const toOf = (l) => {
+      const to = [...new Set(notes.filter((n) => n.status === 'sent' && (n.lines || []).some((x) => x.materialId === m.id && (x.variantId || '') === (l.id || ''))).map((n) => n.to))];
+      return to.length === 1 ? t('wh.items.pl.toPlace', { place: toName(kit, to[0]) }) : '';
+    };
+    const placeCell = (l, p) => {
+      if (!l) return '<td class="wh-na"></td>';
+      const sel = (cellAt ? cellAt === p && cell === l.id : cell !== '' && cell === l.id) ? ' sel' : '';
+      const tap = `data-wh-cell="${esc(l.id)}" data-wh-at="${esc(p)}" role="button" tabindex="0" aria-label="${esc(`${plName(kit, p)}: ${linePart(kit, l) || m.name}`)}"`;
+      if (l.mode === 'perOrder') return `<td class="po wh-tap${sel}" ${tap}><b>${esc(t(phone ? 'wh.items.cellPoShort' : 'wh.items.cellPo'))}</b></td>`;
+      if (l.mode === 'house') return `<td class="hs wh-tap${sel}" ${tap}><b>${esc(t('wh.items.cellHs'))}</b></td>`;
+      const x = atPlace(l, p);
+      const cls = x.available < 0 ? 'out' : x.low ? 'low' : '';
+      return `<td class="${cls} wh-tap${sel}" ${tap}><b>${esc(kit.num(x.shelf))}</b>${x.min != null ? `<small>${esc(t('wh.items.pl.min', { n: kit.num(x.min) }))}</small>` : ''}${x.reserved > 1e-9 ? `<small class="itp-res">${esc(t('wh.items.pl.res', { n: kit.num(x.reserved) }))}</small>` : ''}</td>`;
+    };
+    const nil = '<td class="itp-nil"><b>—</b></td>';
+    const moveCell = (v, sub = '') => (v > 1e-9 ? `<td><b>${esc(kit.num(v))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</td>` : nil);
+    const totCell = (l) => (l ? `<td><b>${esc(kit.num(lineTotal(l)))}</b></td>` : '<td class="wh-na"></td>');
+    const cells = (f) => g.colors.map((c) => g.sizes.map((z) => f(g.cell(c.id, z.id))).join('')).join('');
+    const placeSub = (p) => { const s = shelfOf(m, p); return s ? t('wh.items.loc', { loc: s }) : ''; };
+    const wayName = () => notes.filter((n) => n.status === 'sent').slice(0, 2).map((n) => trArrow(kit, n)).join(kit.ar() ? '، ' : ' · ');
+    const houses = housesOf(kit, m);
+    const grand = r3(ls.reduce((n, l) => n + lineTotal(l), 0));
+    const totalSub = t(at.length === ourIds(kit).length ? 'wh.items.pl.totalSub' : 'wh.items.pl.totalSubPart');
+    const cols = g.colors.length * g.sizes.length;
+    const swatch = (c) => (c.hex ? `<span class="sw" style="background:${esc(c.hex)}" aria-hidden="true"></span>` : '');
+    if (wideFits(kit, cols)) {
+      const hasC = g.colors.some((c) => c.name);
+      const hasZ = g.sizes.some((z) => z.name);
+      const one = cols === 1;
+      const heads = Math.max(1, (hasC ? 1 : 0) + (hasZ ? 1 : 0));
+      const first = `<th class="c" rowspan="${heads}"></th>`;
+      const last = one ? '' : `<th class="itp-tch" rowspan="${heads}">${esc(t('wh.items.pl.total'))}</th>`;
+      let head = '';
+      if (hasC) head += `<tr>${first}${g.colors.map((c) => `<th class="itp-ch" colspan="${g.sizes.length}">${swatch(c)}${esc(kit.tr(c.name))}</th>`).join('')}${last}</tr>`;
+      if (hasZ) head += `<tr>${hasC ? '' : first}${g.colors.map(() => g.sizes.map((z) => `<th>${esc(kit.tr(z.name))}</th>`).join('')).join('')}${hasC ? '' : last}</tr>`;
+      if (!head) head = `<tr>${first}<th>${esc(t('wh.items.pl.colOne'))}</th>${last}</tr>`;
+      const label = (icon, name, sub = '') => `<th class="c itp-pl"><span>${icon ? `${icon} ` : ''}${name}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</th>`;
+      const tot = (v) => (one ? '' : `<td class="itp-tot"><b>${esc(kit.num(v))}</b></td>`);
+      const rows = at.map((p) => `<tr data-wh-pl-row="${esc(p)}">${label('📍', plHtml(kit, p), placeSub(p))}${cells((l) => placeCell(l, p))}${tot(rowSum((l) => atPlace(l, p).shelf))}</tr>`);
+      if (anyBetween) rows.push(`<tr class="itp-move" data-wh-pl-row="between">${label('🚚', esc(t('wh.items.pl.between')), wayName())}${cells((l) => (l ? moveCell(between(l), toOf(l)) : '<td class="wh-na"></td>'))}${tot(rowSum(between))}</tr>`);
+      if (anyHouse) rows.push(`<tr class="itp-out" data-wh-pl-row="houses">${label('🏭', esc(t('wh.items.pl.atWs')), list(kit, houses))}${cells((l) => (l ? moveCell(houseQ(l)) : '<td class="wh-na"></td>'))}${tot(rowSum(houseQ))}</tr>`);
+      if (at.length > 1 || anyBetween || anyHouse) rows.push(`<tr class="itp-sum" data-wh-pl-row="total">${label('', `<b>${esc(t('wh.items.pl.total'))}</b>`, totalSub)}${cells(totCell)}${one ? '' : `<td class="itp-tot"><b>${esc(kit.num(grand))}</b></td>`}</tr>`);
+      return `<div class="grid-wrap"><table class="vg itp-pg${one ? ' itp-one' : ''}"><colgroup><col class="itp-c1">${'<col>'.repeat(cols)}${one ? '' : '<col class="itp-ct">'}</colgroup>${head}${rows.join('')}</table></div>`;
+    }
+    // (A card per place: its sizes × colours in a small grid, colours down, sizes across.)
+    const cm = `itp-cm${!phone || g.colors.some((c) => !c.hex) ? ' itp-cmw' : ''}`;
+    const mini = (f) => `<div class="grid-wrap"><table class="vg itp-mini${g.sizes.length <= 5 ? ' itp-few' : ''}"><colgroup><col class="${cm}">${'<col>'.repeat(g.sizes.length)}</colgroup>${g.sizes.some((z) => z.name) ? `<tr><th class="c"></th>${g.sizes.map((z) => `<th>${esc(kit.tr(z.name))}</th>`).join('')}</tr>` : ''}${g.colors.map((c) => `<tr><th class="c">${swatch(c)}${phone && c.hex ? `<span class="wh-sr">${esc(kit.tr(c.name))}</span>` : esc(kit.tr(c.name))}</th>${g.sizes.map((z) => f(g.cell(c.id, z.id))).join('')}</tr>`).join('')}</table></div>`;
+    const ph = (title, sub, q) => `<div class="itp-ph"><div><b>${title}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div><div class="q"><b>${esc(kit.num(q))}</b><small>${esc(unitWord(kit, m))}</small></div></div>`;
+    const linesSaid = (f) => {
+      const xs = ls.filter((l) => f(l) > 1e-9);
+      const said = xs.slice(0, 6).map((l) => `${linePart(kit, l) || m.name} ×${kit.num(f(l))}`);
+      return `<p class="itp-pline">${esc(list(kit, said))}${xs.length > 6 ? ` ${esc(t('wh.andMore', { n: kit.num(xs.length - 6) }))}` : ''}</p>`;
+    };
+    const cards = at.map((p) => `<div class="itp-pcard" data-wh-pl-row="${esc(p)}">${ph(`📍 ${plHtml(kit, p)}`, placeSub(p), rowSum((l) => atPlace(l, p).shelf))}${mini((l) => placeCell(l, p))}</div>`);
+    if (anyBetween) cards.push(`<div class="itp-pcard itp-move" data-wh-pl-row="between">${ph(`🚚 ${esc(t('wh.items.pl.between'))}`, wayName(), rowSum(between))}${linesSaid(between)}</div>`);
+    if (anyHouse) cards.push(`<div class="itp-pcard itp-out" data-wh-pl-row="houses">${ph(`🏭 ${esc(t('wh.items.pl.atWs'))}`, list(kit, houses), rowSum(houseQ))}${linesSaid(houseQ)}</div>`);
+    if (at.length > 1 || anyBetween || anyHouse) cards.push(`<div class="itp-pcard itp-sum" data-wh-pl-row="total">${ph(esc(t('wh.items.pl.total')), totalSub, grand)}${mini(totCell)}</div>`);
+    return `<div class="itp-pcards">${cards.join('')}</div>`;
+  }
+  /** The grid's key (picture pl-3a). */
+  function legendPl(kit, m) {
+    const { esc, t } = kit;
+    const ls = (m.lines || []).filter(live);
+    const out = [
+      `<span>${esc(t('wh.items.pl.legBig'))}</span>`,
+      `<span><i style="background:#fff8e6;border-color:#f3d48a"></i>${esc(t('wh.items.pl.legLow'))}</span>`,
+      `<span><i style="background:#fdf3f2;border-color:#f0b8b1"></i>${esc(t('wh.items.pl.legOut'))}</span>`,
+      `<span>⭐ ${esc(t('wh.items.pl.legStar', { place: plName(kit, prodId(kit)) }))}</span>`,
+      `<span>📍 ${esc(t('wh.items.pl.legShelf'))}</span>`,
+    ];
+    if (ls.some((l) => l.mode === 'perOrder')) out.push(`<span><i style="background:repeating-linear-gradient(135deg,#f6f7f9 0 4px,#fff 4px 8px)"></i>${esc(t('wh.mode.perOrder'))}</span>`);
+    if (ls.some((l) => l.mode === 'house')) out.push(`<span><i style="background:#e7ecff"></i>${esc(t('wh.mode.house'))}</span>`);
+    return `<div class="legend">${out.join('')}</div>`;
+  }
+  /** A cell tapped: that place's numbers for the line, and its code. */
+  function cellSaidPl(kit, m, id, p) {
+    const l = (m.lines || []).find((x) => x.id === id);
+    if (!l || !p) return cellSaid(kit, m, id);
+    const { esc, t } = kit;
+    const name = `${plName(kit, p)}: ${linePart(kit, l) || m.name}`;
+    const x = atPlace(l, p);
+    const nums = l.mode === 'stock'
+      ? [t('wh.items.cellSaid', { line: name, shelf: kit.num(x.shelf), res: kit.num(x.reserved), avail: kit.num(x.available) }), x.min != null ? t('wh.items.pl.min', { n: kit.num(x.min) }) : ''].filter(Boolean).join(kit.ar() ? '، ' : ' · ')
+      : `${name}: ${t(`wh.mode.${l.mode}`)}`;
+    return kit.rule('🔎', `${esc(nums)}${l.code ? `${esc(sep(kit))}${esc(t('wh.items.codeW'))} ${kit.code(l.code)}` : ''}`, '');
+  }
+  /** «قيمته» (Management & Finance): each place's pieces and their value at cost, from the item's lots. */
+  function valueCard(kit, m, page) {
+    const { esc, t } = kit;
+    if (!kit.seesPrices() || !kit.seesQty()) return '';
+    const rows = valueRows(page.lots, ourIds(kit));
+    if (!rows.length) return '';
+    const between = (id) => { const n = (page.notes || []).find((x) => x.id === id.slice(2)); return n ? t('wh.items.pl.onWayNo', { no: kit.ltr(n.no) }) : t('wh.items.pl.between'); };
+    const name = (x) => (x.kind === 'ours' ? `📍 ${plHtml(kit, x.id)}` : x.kind === 'between' ? `🚚 ${esc(between(x.id))}` : x.kind === 'way' ? `🚚 ${esc(t('wh.items.pl.onWaySup'))}` : `🏭 <bdi>${esc(kit.placeName(x.id) || kit.partyName(x.id) || x.id)}</bdi>`);
+    const qty = r3(rows.reduce((n, x) => n + x.qty, 0));
+    const value = Math.round(rows.reduce((n, x) => n + x.value, 0) * 100) / 100;
+    const costs = [...new Set((page.lots || []).filter((l) => l && !l.void && Number(l.left) > 1e-9 && typeof l.unitCost === 'number').map((l) => l.unitCost))];
+    const piece = !m.unit || m.unit === 'piece';
+    const sub = costs.length === 1 ? t(piece ? 'wh.items.pl.atCost' : 'wh.items.pl.atCostU', { money: kit.money(costs[0]) }) : t(piece ? 'wh.items.pl.avgCost' : 'wh.items.pl.avgCostU', { money: kit.money(qty ? value / qty : 0) });
+    const table = kit.table([[t('wh.items.pl.cPlace')], [t('wh.items.pl.cQty'), 'n'], [t('wh.items.pl.cValue'), 'n']],
+      rows.map((x) => ({ cells: [`<span class="itp-cell">${name(x)}</span>`, esc(kit.num(x.qty)), esc(kit.money(x.value))] })),
+      [`<b>${esc(t('wh.items.pl.grand'))}</b>`, esc(pcs(kit, m, qty)), esc(kit.money(value))]);
+    return `<div class="wcard itp-val" data-wh-value><div class="whead"><h2>${esc(t('wh.items.pl.value'))}<small>${esc(sub)}</small></h2>${kit.mgTag()}</div>${table}</div>`;
+  }
+  /** «حركاته» with several places (picture pl-3a): a table with where each note happened (a transfer: from → to). */
+  function movesTable(kit, page) {
+    const { esc, t } = kit;
+    const m = page.item;
+    const notes = (page.notes || []).slice(0, 5);
+    const qty = kit.seesQty();
+    let moved = false;
+    const rows = notes.map((n) => {
+      const mine = (n.lines || []).filter((l) => l.materialId === m.id);
+      const state = n.status === 'waiting' ? ` ${kit.tag(t('wh.items.waits'), 'amber')}` : n.status === 'cancelled' || n.cancelled ? ` ${kit.tag(t('wh.items.cancelled'))}` : '';
+      const lines = noteLines(kit, n, m);
+      const what = n.type === 'transfer' ? '' : noteWhat(kit, n);
+      const trState = n.type === 'transfer' ? (n.status === 'sent' ? t('wh.items.pl.trOnWay') : n.status === 'received' ? t('wh.items.pl.trArrived') : '') : '';
+      const main = lines || what || t(`wh.note.${n.type}`);
+      const small = [...new Set([lines ? what : '', trState, n.reason, n.note, n.opening ? t('wh.items.realStart') : ''].filter(Boolean))];
+      const here = n.placeId || 'main';
+      const place = n.type === 'transfer' ? way(kit, plTag(kit, n.from, 'from'), plTag(kit, n.to, 'to'))
+        : n.type === 'handover' ? way(kit, plTag(kit, here, 'from'), houseTag(kit, n.partyId))
+          : n.type === 'back' ? way(kit, houseTag(kit, n.partyId), plTag(kit, here, 'to')) : plTag(kit, here);
+      let q = '';
+      if (qty) {
+        const isMove = ['transfer', 'handover', 'back'].includes(n.type);
+        const has = mine.some((l) => QTY_FIELDS.some((k) => typeof l[k] === 'number'));
+        const sum = r3(mine.reduce((x, l) => x + QTY_FIELDS.reduce((y, k) => y + (Number(l[k]) || 0), 0), 0));
+        if (isMove && has) { moved = true; q = `<bdi class="l">⇄ ${esc(kit.num(sum))}</bdi>`; } else {
+          const mv = noteMove(n, m.id);
+          q = mv.qty != null ? `<bdi class="l">${esc(mv.sign)}${esc(kit.num(mv.qty))}</bdi>` : n.type === 'count' ? '<bdi class="l">±</bdi>' : '—';
+        }
+      }
+      return { cells: [`${kit.noteNo(n.no)} ${kit.noteTag(n.type)}${state}`, `<span class="itp-cell">${esc(main)}${small.length ? `<small>${esc(small.join(sep(kit)))}</small>` : ''}</span>`, place, esc(kit.who(n.by)), esc(kit.when(n.at) || kit.day(n.date)), ...(qty ? [q] : [])] };
+    });
+    const cols = [[t('wh.items.pl.cNote')], [t('wh.items.pl.cWhat')], [t('wh.items.pl.cPlace')], [t('wh.items.pl.cBy')], [t('wh.items.pl.cWhen')], ...(qty ? [[t('wh.items.pl.cQty'), 'n']] : [])];
+    return `<div class="wcard wh-it-moves itp-moves" data-wh-moves>
+      <div class="whead"><h2>${esc(t('wh.items.moves'))}</h2><button type="button" class="link small btn-link wh-it-all" data-wh-items-allmoves>${esc(t('wh.items.movesAll', { n: kit.num(5) }))}</button></div>
+      ${rows.length ? kit.table(cols, rows) : kit.empty(t('wh.items.noMoves'))}
+    </div>${moved ? `<p class="muted small itp-foot">${esc(t('wh.items.pl.moveFoot'))}</p>` : ''}`;
+  }
+
+  // ---------- «حدود الأماكن» (picture pl-3b) ----------
+  const qv = (s) => String(s).replace(/["\\]/g, '\\$&');
+  /** A number as a box shows it to be changed: Arabic digits in Arabic, no thousands' marks. */
+  const digits = (kit, n) => (kit.ar() ? String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]).replace('.', '٫') : String(n));
+  /** A cell's name in an error: «مخزن مدينة نصر، أبيض L». */
+  const cellName = (kit, m, lineId, p) => {
+    const l = (m.lines || []).find((x) => x.id === lineId);
+    return [p === 'level' ? kit.t('wh.items.pl.company') : plName(kit, p), (l && linePart(kit, l)) || ''].filter(Boolean).join(kit.ar() ? '، ' : ', ');
+  };
+  /** May this person change the minimums (W-90 point 7: Management or «يضيف ويعدّل الأصناف»; the numbers are quantities)? */
+  const canMins = (kit) => several(kit) && kit.has('wh.items') && kit.seesQty();
+  function sheetHtml(kit, data) {
+    const { esc, t } = kit;
+    const m = data.page.item;
+    const ed = S(kit).mins;
+    const ids = ourIds(kit);
+    const g = gridOf(m.lines);
+    const ls = (m.lines || []).filter(live);
+    const cols = g.colors.length * g.sizes.length;
+    const phone = kit.phone();
+    const named = (l) => linePart(kit, l) || m.name;
+    const inCell = (l, p) => {
+      if (!l) return '<td class="wh-na"></td>';
+      const v = (ed.v[l.id] || {})[p] || '';
+      const bad = ed.bad && ed.bad.line === l.id && ed.bad.place === p;
+      return `<td class="inp${sameNum(v, ed.same[p], kit.qtyOf) ? '' : ' itp-diff'}"><input class="itp-in" data-wh-min="${esc(l.id)}" data-wh-at="${esc(p)}" inputmode="decimal" dir="ltr" autocomplete="off" value="${esc(v)}" aria-label="${esc(`${plName(kit, p)}: ${named(l)}`)}"${bad ? ' aria-invalid="true"' : ''}></td>`;
+    };
+    const lvlCell = (l) => {
+      if (!l) return '<td class="wh-na"></td>';
+      const s = sheetLevel(ed, l.id, ids, kit.qtyOf);
+      const bad = ed.bad && ed.bad.line === l.id && ed.bad.place === 'level';
+      return `<td class="inp itp-lvl ${s.hand ? 'itp-hand' : 'itp-auto'}"><input class="itp-in" data-wh-min-lvl="${esc(l.id)}" inputmode="decimal" dir="ltr" autocomplete="off" value="${esc(s.hand ? ed.lvl[l.id] : '')}" placeholder="${esc(s.auto == null ? '—' : kit.num(s.auto))}" aria-label="${esc(`${t('wh.items.pl.company')}: ${named(l)}`)}"${bad ? ' aria-invalid="true"' : ''}><small>${esc(s.hand ? t('wh.items.pl.handMark') : s.parts.length > 1 ? s.parts.map((x) => kit.num(x)).join(' + ') : '')}</small></td>`;
+    };
+    const hands = ls.filter((l) => ed.lvl[l.id] != null && String(ed.lvl[l.id]).trim() !== '').length;
+    const coTag = kit.tag(t(!hands ? 'wh.items.pl.auto' : hands === ls.length ? 'wh.items.pl.hand' : 'wh.items.pl.handSome'), hands ? 'violet' : '');
+    const backAuto = `<button type="button" class="btn btn-sm itp-back-auto" data-wh-min-autoall${hands ? '' : ' hidden'}>↺ ${esc(t('wh.items.pl.backAuto'))}</button>`;
+    const quick = (p, i) => `<span class="itp-qf"><label for="itp-same-${i}">${esc(t('wh.items.pl.same'))}</label><input id="itp-same-${i}" class="itp-in itp-same" data-wh-min-same="${esc(p)}" inputmode="decimal" dir="ltr" autocomplete="off" value="${esc(ed.same[p] || '')}"></span>`;
+    const swatch = (c) => (c.hex ? `<span class="sw" style="background:${esc(c.hex)}" aria-hidden="true"></span>` : '');
+    const cells = (f) => g.colors.map((c) => g.sizes.map((z) => f(g.cell(c.id, z.id))).join('')).join('');
+    let grid;
+    if (wideFits(kit, cols)) {
+      const hasC = g.colors.some((c) => c.name);
+      const hasZ = g.sizes.some((z) => z.name);
+      const heads = Math.max(1, (hasC ? 1 : 0) + (hasZ ? 1 : 0));
+      const first = `<th class="c" rowspan="${heads}"></th>`;
+      let head = '';
+      if (hasC) head += `<tr>${first}${g.colors.map((c) => `<th class="itp-ch" colspan="${g.sizes.length}">${swatch(c)}${esc(kit.tr(c.name))}</th>`).join('')}</tr>`;
+      if (hasZ) head += `<tr>${hasC ? '' : first}${g.colors.map(() => g.sizes.map((z) => `<th>${esc(kit.tr(z.name))}</th>`).join('')).join('')}</tr>`;
+      if (!head) head = `<tr>${first}<th>${esc(t('wh.items.pl.colMin'))}</th></tr>`;
+      const rows = ids.map((p, i) => `<tr data-wh-pl-row="${esc(p)}"><th class="c itp-pl"><span>📍 ${plHtml(kit, p)}</span>${cols > 1 ? quick(p, i) : ''}</th>${cells((l) => inCell(l, p))}</tr>`);
+      rows.push(`<tr class="itp-co" data-wh-pl-row="level"><th class="c itp-pl"><span>🌐 <b>${esc(t('wh.items.pl.company'))}</b></span><small>${esc(t('wh.items.pl.forBuy'))} ${coTag}</small>${backAuto}</th>${cells(lvlCell)}</tr>`);
+      grid = `<div class="grid-wrap"><table class="vg itp-pg itp-mins${cols === 1 ? ' itp-one' : ''}"><colgroup><col class="itp-c1">${'<col>'.repeat(cols)}</colgroup>${head}${rows.join('')}</table></div>`;
+    } else {
+      const cm = `itp-cm${!phone || g.colors.some((c) => !c.hex) ? ' itp-cmw' : ''}`;
+      const mini = (f) => `<div class="grid-wrap"><table class="vg itp-mini itp-mins${g.sizes.length <= 5 ? ' itp-few' : ''}"><colgroup><col class="${cm}">${'<col>'.repeat(g.sizes.length)}</colgroup>${g.sizes.some((z) => z.name) ? `<tr><th class="c"></th>${g.sizes.map((z) => `<th>${esc(kit.tr(z.name))}</th>`).join('')}</tr>` : ''}${g.colors.map((c) => `<tr><th class="c">${swatch(c)}${phone && c.hex ? `<span class="wh-sr">${esc(kit.tr(c.name))}</span>` : esc(kit.tr(c.name))}</th>${g.sizes.map((z) => f(g.cell(c.id, z.id))).join('')}</tr>`).join('')}</table></div>`;
+      const cards = ids.map((p, i) => `<div class="itp-pcard" data-wh-pl-row="${esc(p)}"><div class="itp-ph"><div><b>📍 ${plHtml(kit, p)}</b></div>${quick(p, i)}</div>${mini((l) => inCell(l, p))}</div>`);
+      cards.push(`<div class="itp-pcard itp-sum" data-wh-pl-row="level"><div class="itp-ph"><div><b>🌐 ${esc(t('wh.items.pl.company'))}</b><small>${esc(t('wh.items.pl.forBuy'))} ${coTag}</small></div>${backAuto}</div>${mini(lvlCell)}</div>`);
+      grid = `<div class="itp-pcards">${cards.join('')}</div>`;
+    }
+    const help = `<div class="legend">
+      <span>${esc(t('wh.items.pl.helpEmpty'))}</span>
+      ${cols > 1 ? `<span><i style="border:2px solid #171a21"></i>${esc(t('wh.items.pl.helpDiff'))}</span>` : ''}
+      <span><i style="background:#f6f7f9;border:1px dashed #9aa1ad"></i>${esc(t('wh.items.pl.helpAuto'))}</span>
+    </div>`;
+    const buy = kit.rule('🛒', `<b>${esc(t('wh.items.pl.buyRuleB'))}</b>: ${esc(t('wh.items.pl.buyRule'))}`, 'itp-rule');
+    return `<div class="wh-it-top"><button type="button" class="btn btn-sm wh-it-back" data-wh-mins-close>${kit.ar() ? '→' : '←'} <bdi>${esc(m.name)}</bdi></button></div>
+      <div class="wcard wh-it-page itp-sheet" data-wh-mins="${esc(m.id)}">
+        <div class="whead"><h2>${esc(t('wh.items.pl.sheetTitle'))}<small><b><bdi>${esc(m.name)}</bdi></b></small><small>${esc(t(cols > 1 ? 'wh.items.pl.sheetSub' : 'wh.items.pl.sheetSubOne'))}</small></h2></div>
+        ${grid}
+        ${help}
+        ${buy}
+        ${ed.err ? `<div class="rule bad wh-f-err" role="alert"><span aria-hidden="true">⚠️</span><span>${esc(ed.err)}</span></div>` : ''}
+        <div class="itp-save"><span class="muted small">${esc(t('wh.items.pl.sheetWho'))}</span><div class="wacts"><button type="button" class="btn" data-wh-min-cancel>${esc(t('wh.items.cancel'))}</button><button type="button" class="btn btn-primary" data-wh-min-save>${esc(t('wh.items.save'))}</button></div></div>
+      </div>
+      ${todayCard(kit, data)}`;
+  }
+  /** «بأرقام النهارده»: the lines under their place's minimum (every place), the transfer suggested, what is left to buy. */
+  function todayCard(kit, data) {
+    const { esc, t } = kit;
+    const head = `<div class="whead"><h2>${esc(t('wh.items.pl.today'))}<small>${esc(t('wh.items.pl.todaySub'))}</small></h2></div>`;
+    const all = data.all;
+    // (Couldn't be read: the sheet without it.)
+    if (all && all.failed) return '';
+    if (!all || !all.page) return `<div class="wcard itp-today" data-wh-today>${head}<p class="muted">${esc(t('wh.loading'))}</p></div>`;
+    const m = all.page.item;
+    const rf = refillOf(all.refills, m.id);
+    const ls = (m.lines || []).filter((l) => live(l) && l.mode === 'stock' && l.perPlace);
+    const pids = ourIds(kit).filter((p) => ls.some((l) => l.perPlace[p]));
+    const rows = ls.filter((l) => pids.some((p) => l.perPlace[p] && l.perPlace[p].low) || rf.lines[l.id]);
+    if (!rows.length) return `<div class="wcard itp-today" data-wh-today>${head}${kit.empty(t('wh.items.pl.todayNone'))}</div>`;
+    const signed = (n) => (n < 0 ? `<bdi class="l">${esc(kit.num(n))}</bdi>` : esc(kit.num(n)));
+    const av = (x) => `<span class="itp-tq"><b class="${x.available < 0 ? 'itp-bad' : x.low ? 'itp-low' : ''}">${signed(x.available)}</b>${x.min != null ? `<small>${esc(t('wh.items.pl.min', { n: kit.num(x.min) }))}</small>` : ''}</span>`;
+    const swatch = (l) => (l.hex ? `<span class="sw" style="background:${esc(l.hex)}" aria-hidden="true"></span>` : '');
+    const cols = [[t('wh.items.pl.cLine')], ...pids.map((p) => [t('wh.items.pl.cAvailAt', { place: plName(kit, p) }), 'n']), [t('wh.items.pl.cAvailAll'), 'n'], [t('wh.items.pl.cCompany'), 'n'], [t('wh.items.pl.cTransfer')], [t('wh.items.pl.cBuy'), 'n']];
+    const body = rows.map((l) => {
+      const x = rf.lines[l.id] || { transfers: [], buy: 0 };
+      const sum = r3(pids.reduce((n, p) => n + ((l.perPlace[p] || {}).available || 0), 0));
+      const trs = x.transfers.map((y) => t('wh.items.pl.trSay', { n: kit.num(y.qty), from: plName(kit, y.from), to: toName(kit, y.to) }));
+      return { cells: [
+        `<span class="itp-cell">${swatch(l)}${esc(linePart(kit, l) || m.name)}</span>`,
+        ...pids.map((p) => av(atPlace(l, p))),
+        signed(sum),
+        esc(l.lowAt == null ? '—' : kit.num(l.lowAt)),
+        `<span class="itp-cell">${esc(trs.length ? trs.join(sep(kit)) : '—')}</span>`,
+        x.buy > 1e-9 ? `<b>${esc(kit.num(x.buy))}</b>` : '<span class="muted">—</span>',
+      ] };
+    });
+    return `<div class="wcard itp-today" data-wh-today>${head}${kit.table(cols, body)}</div>`;
+  }
+  /** The sheet's numbers as they are typed: the company-wide cells, the «different» marks and the row's tag (no redraw). */
+  function paintSheet(kit, m) {
+    const box = document.querySelector('#wh-root [data-wh-mins]');
+    const ed = S(kit).mins;
+    if (!box || !ed) return;
+    const ids = ourIds(kit);
+    const focus = document.activeElement;
+    for (const el of box.querySelectorAll('[data-wh-min]')) {
+      const v = ((ed.v[el.dataset.whMin] || {})[el.dataset.whAt]) || '';
+      if (el !== focus && el.value !== v) el.value = v;
+      el.closest('td').classList.toggle('itp-diff', !sameNum(v, ed.same[el.dataset.whAt], kit.qtyOf));
+      el.removeAttribute('aria-invalid');
+    }
+    for (const el of box.querySelectorAll('[data-wh-min-lvl]')) {
+      const s = sheetLevel(ed, el.dataset.whMinLvl, ids, kit.qtyOf);
+      const td = el.closest('td');
+      td.classList.toggle('itp-hand', s.hand);
+      td.classList.toggle('itp-auto', !s.hand);
+      el.placeholder = s.auto == null ? '—' : kit.num(s.auto);
+      el.removeAttribute('aria-invalid');
+      const small = td.querySelector('small');
+      if (small) small.textContent = s.hand ? kit.t('wh.items.pl.handMark') : s.parts.length > 1 ? s.parts.map((x) => kit.num(x)).join(' + ') : '';
+    }
+    const err = box.querySelector('.wh-f-err');
+    if (err) { err.remove(); ed.err = ''; ed.bad = null; }
+    // (The company-wide row's tag and «رجّعه تلقائي» follow the hand-typed levels.)
+    const ls = (m.lines || []).filter(live);
+    const hands = ls.filter((l) => ed.lvl[l.id] != null && String(ed.lvl[l.id]).trim() !== '').length;
+    const row = box.querySelector('[data-wh-pl-row="level"]');
+    const tg = row && row.querySelector('.tg');
+    if (tg) { tg.textContent = kit.t(!hands ? 'wh.items.pl.auto' : hands === ls.length ? 'wh.items.pl.hand' : 'wh.items.pl.handSome'); tg.className = `tg ${hands ? 'violet' : ''}`; }
+    const back = row && row.querySelector('[data-wh-min-autoall]');
+    if (back) back.hidden = !hands;
+  }
+  async function saveMins(kit, data) {
+    const st = S(kit);
+    const ed = st.mins;
+    const m = data && data.page && data.page.item;
+    if (!ed || !m || saving) return;
+    const r = sheetBody(ed, m.lines, ourIds(kit), kit.qtyOf);
+    if (r.error) {
+      ed.err = kit.t(r.error, { where: cellName(kit, m, r.line, r.place) });
+      ed.bad = { line: r.line, place: r.place };
+      st.focus = r.place === 'level' ? `[data-wh-min-lvl="${qv(r.line)}"]` : `[data-wh-min="${qv(r.line)}"][data-wh-at="${qv(r.place)}"]`;
+      kit.render();
+      return;
+    }
+    if (r.none) { st.mins = null; kit.toast(kit.t('wh.items.pl.minNone')); kit.render(); return; }
+    saving = true;
+    const btn = document.querySelector('#wh-root [data-wh-min-save]');
+    if (btn) btn.disabled = true;
+    try {
+      await kit.api(`/api/admin/warehouse/items/${encodeURIComponent(m.id)}/minimums`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r.body) });
+      st.mins = null;
+      kit.toast(kit.t('wh.items.pl.minSaved'));
+      await kit.reloadHome();
+      kit.refresh();
+    } catch (e) {
+      if (kit.sentForApproval(e)) { st.mins = null; kit.refresh(); return; }
+      if (e && e.status === 401) return;
+      if (st.mins === ed) { ed.err = (e && e.message) || String(e); kit.render(); }
+    } finally {
+      saving = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function pageHtml(kit, page, data = null) {
     const { esc, t } = kit;
     const st = S(kit);
     const m = page.item;
     const c = can(kit);
     const tt = totals(m);
+    // (Several places of ours, pictures pl-3a: each place's numbers. With one place, everything as before.)
+    const sev = several(kit);
+    const sevQ = Boolean(sev && c.qty && tt.qty);
+    const ls = (m.lines || []).filter(live);
     const tags = [kit.kindTag(m.kind)];
     if (m.archived) tags.push(kit.tag(t('wh.items.archivedTag'), 'dark'));
     if (m.gift) tags.push(kit.tag(t('wh.items.giftTag'), 'violet'));
     const acts = [
       `<button type="button" class="btn btn-sm" data-wh-items-scan>📷 ${esc(t('wh.scan.btn'))}</button>`,
       c.labels ? `<button type="button" class="btn btn-sm" data-wh-items-labels>${esc(t('wh.items.labels'))}</button>` : '',
+      // («حدود الأماكن», picture pl-3b: Management, or whoever may add and edit stock items.)
+      canMins(kit) && !m.archived && ls.some((l) => l.mode === 'stock') ? `<button type="button" class="btn btn-sm" data-wh-items-mins>📏 ${esc(t('wh.items.pl.minsBtn'))}</button>` : '',
       c.items ? `<button type="button" class="btn btn-sm" data-wh-items-edit>${esc(t('wh.items.edit'))}</button>` : '',
     ].join('');
     const places = [...new Set((m.lines || []).flatMap((l) => Object.keys(l.byPlace || {})))].map((id) => kit.placeName(id) || kit.partyName(id)).filter(Boolean);
-    const nums = c.qty && tt.qty ? `<div class="wnums four" style="margin-bottom:12px">
+    const nums = sevQ ? numsPlaces(kit, m, page) : c.qty && tt.qty ? `<div class="wnums four" style="margin-bottom:12px">
       ${kit.numBox(esc(amount(kit, m.unit, tt.shelf)), t('wh.items.n.shelf'), esc(t('wh.items.n.shelfSub')))}
       ${kit.numBox(esc(kit.num(tt.reserved)), t('wh.items.n.res'), esc(t('wh.items.n.resSub')))}
       ${kit.numBox(esc(kit.num(tt.available)), t('wh.items.n.avail'), esc(t('wh.items.n.availSub')), tt.available < 0 ? 'bad' : 'good')}
@@ -601,9 +1202,20 @@
       const gone = (m.lines || []).filter((l) => l.gone);
       if (gone.length) rules.push(kit.rule('⚠️', esc(t('wh.items.goneLines', { lines: list(kit, gone.map((l) => `${l.id.replace('|', ' ')} (${kit.num(l.shelf)})`)) })), 'warn'));
     }
-    const ls = (m.lines || []).filter(live);
-    const grid = m.byVariant && ls.length > 1 ? `${gridHtml(kit, m, { cell: st.cell })}${st.cell ? cellSaid(kit, m, st.cell) : ''}<p class="tap-note">${esc(t('wh.items.tapNote'))}</p>${legendHtml(kit, m)}` : '';
-    const lower = st.modeEdit ? `${modeEditHtml(kit, m, st.modeEdit)}${movesCard(kit, page)}` : `<div class="g2 even">${modeCard(kit, m)}${movesCard(kit, page)}</div>`;
+    // (Several places: the lines under their own place's minimum, and «اقتراحات التحويل».)
+    if (sevQ && !m.archived) { const rf = refillRule(kit, m, data && data.refills); if (rf) rules.push(rf); }
+    let grid;
+    if (sevQ) {
+      const said = st.cellAt ? cellSaidPl(kit, m, st.cell, st.cellAt) : st.cell ? cellSaid(kit, m, st.cell) : '';
+      grid = `<h3 class="itp-h3">${esc(t(m.byVariant ? 'wh.items.pl.gridTitle' : 'wh.items.pl.gridTitleOne'))}</h3>${placeGrid(kit, m, page, { cell: st.cell, cellAt: st.cellAt })}${said}<p class="tap-note">${esc(t('wh.items.tapNote'))}</p>${legendPl(kit, m)}`;
+    } else grid = m.byVariant && ls.length > 1 ? `${gridHtml(kit, m, { cell: st.cell })}${st.cell ? cellSaid(kit, m, st.cell) : ''}<p class="tap-note">${esc(t('wh.items.tapNote'))}</p>${legendHtml(kit, m)}` : '';
+    let lower;
+    if (sev) {
+      // (Picture pl-3a: its value per place (Management & Finance) beside the supply mode; its moves with a place column.)
+      const val = valueCard(kit, m, page);
+      const moves = movesTable(kit, page);
+      lower = st.modeEdit ? `${modeEditHtml(kit, m, st.modeEdit)}${moves}` : val ? `<div class="g2 even">${val}${modeCard(kit, m)}</div>${moves}` : `${modeCard(kit, m)}${moves}`;
+    } else lower = st.modeEdit ? `${modeEditHtml(kit, m, st.modeEdit)}${movesCard(kit, page)}` : `<div class="g2 even">${modeCard(kit, m)}${movesCard(kit, page)}</div>`;
     return `${backBtn(kit)}
       <div class="wcard wh-it-page" data-wh-item-page="${esc(m.id)}">
         <div class="whead"><h2><span class="wh-it-name">${esc(m.name)}</span> ${tags.join(' ')}<small>${headLine(kit, m)}</small>${m.note ? `<small>${esc(m.note)}</small>` : ''}</h2><div class="wacts">${acts}</div></div>
@@ -627,6 +1239,9 @@
     if (sups.length || form.querySelector('[data-wh-sups]')) v.suppliers = sups.map((r) => ({ partyId: r.querySelector('select').value, price: r.querySelector('input').value }));
     const lows = [...form.querySelectorAll('[data-wh-low]')];
     if (lows.length) v.lineLow = Object.fromEntries(lows.map((x) => [x.dataset.whLow, x.value]));
+    // (Stage 5, several places: each other place's shelf.)
+    const locs = [...form.querySelectorAll('[data-wh-locat]')];
+    if (locs.length) v.locationAt = Object.fromEntries(locs.map((x) => [x.dataset.whLocat, x.value]));
     return v;
   }
   /** A refusal's words go once something is typed or picked again (they said what was wrong before: QA, 3 Dec). */
@@ -649,6 +1264,7 @@
     if (!page) {
       const kind = KINDS.includes(st.chip) ? st.chip : 'blank';
       st.form = { isNew: true, itemId: st.itemId || null, err: '', v: { name: '', kind, unit: 'piece', lowAt: '', productId: '', designId: '', mode: 'stock', code: '', location: '', note: '', gift: false, archived: false, suppliers: [] } };
+      if (several(kit)) st.form.v.locationAt = {};
     } else {
       const m = page.item;
       const own = {};
@@ -658,6 +1274,8 @@
         mode: m.mode, code: m.code || '', location: m.location || '', note: m.note || '', gift: Boolean(m.gift), archived: Boolean(m.archived),
         suppliers: (m.suppliers || []).map((s) => ({ partyId: s.partyId, price: String(s.price) })), lineLow: own,
       } };
+      // (Several places: each other place's shelf on the form; the levels kept as they came, set in «حدود الأماكن».)
+      if (several(kit)) st.form.v.locationAt = { ...(m.locationAt || {}) };
     }
     st.focus = '#wh-f-name';
   }
@@ -671,6 +1289,21 @@
     } catch (e) { designs = []; }
     const st = S(kit);
     if (st.form && st.form.v.kind === 'ready') { keepTyped(kit); kit.render(); }
+  }
+  /**
+   * Stage 5, several places (picture pl-3a: «الرف لكل مكان لوحده»): one shelf per open place of ours, each with its
+   * name; the main warehouse's is `location` (as before), each other's in `locationAt`.
+   */
+  function shelvesField(kit, v) {
+    const { esc, t } = kit;
+    const at = v.locationAt || {};
+    const box = ourList(kit).map((p, i) => {
+      const main = p.id === 'main';
+      const id = main ? 'wh-f-loc' : `wh-f-loc-${i}`;
+      const val = main ? v.location || '' : at[p.id] || '';
+      return `<div class="wh-f"><label class="f itp-floc" for="${id}">📍 <bdi>${esc(plName(kit, p.id))}</bdi></label><input id="${id}" class="wh-in" ${main ? 'name="location"' : `data-wh-locat="${esc(p.id)}"`} maxlength="24" dir="auto" autocomplete="off" value="${esc(val)}" placeholder="A1"></div>`;
+    }).join('');
+    return `<fieldset class="wh-fs itp-flocs" data-wh-f-locs><legend class="f">${esc(t('wh.items.f.locAt'))}</legend><small class="muted small wh-f-help">${esc(t('wh.items.f.locAtHelp'))}</small><div class="fg two">${box}</div></fieldset>`;
   }
   function formHtml(kit, f, page) {
     const { esc, t } = kit;
@@ -706,7 +1339,8 @@
         ${suppliers.length ? `<div class="wacts"><button type="button" class="btn btn-sm" data-wh-sup-add>+ ${esc(t('wh.items.f.supAdd'))}</button></div>` : `<p class="muted small">${esc(t('wh.items.f.supNone'))}</p>`}</fieldset>` : '';
     // (Each size × colour's own warning level: when the item's lines are its product's now.)
     let lineLow = '';
-    if (cur && c.qty && cur.byVariant && linked && v.productId === (cur.productId || '')) {
+    const sev = several(kit);
+    if (!sev && cur && c.qty && cur.byVariant && linked && v.productId === (cur.productId || '')) {
       const g = gridOf(cur.lines);
       const lows = v.lineLow || {};
       const open = Object.values(lows).some((x) => String(x || '').trim() !== '');
@@ -724,14 +1358,16 @@
       </div>
       <fieldset class="wh-fs"><legend class="f">${esc(t('wh.items.f.kind'))}</legend>${radios('kind', KINDS, v.kind, (x) => t(`wh.kind.${x}`))}</fieldset>
       <div class="fg two">
-        ${c.qty ? field('wh-f-low', t('wh.items.f.lowAt'), `<input id="wh-f-low" class="wh-in" name="lowAt" inputmode="decimal" dir="ltr" autocomplete="off" value="${esc(v.lowAt == null ? '' : v.lowAt)}">`, esc(t('wh.items.f.lowAtHelp'))) : ''}
+        ${c.qty && sev ? `<div class="wh-f itp-fmins" data-wh-f-mins><p class="f">${esc(t('wh.items.f.lowAt'))}</p><p class="muted small wh-f-help">📏 ${esc(t(f.isNew ? 'wh.items.pl.formMinsNew' : 'wh.items.pl.formMins'))}</p></div>` : ''}
+        ${c.qty && !sev ? field('wh-f-low', t('wh.items.f.lowAt'), `<input id="wh-f-low" class="wh-in" name="lowAt" inputmode="decimal" dir="ltr" autocomplete="off" value="${esc(v.lowAt == null ? '' : v.lowAt)}">`, esc(t('wh.items.f.lowAtHelp'))) : ''}
         ${linked ? field('wh-f-product', t('wh.items.f.product'), productSel, esc(t('wh.items.f.productHelp'))) : ''}
       </div>
       ${taken ? `<div class="wh-f-taken" role="status">${kit.rule('🔗', `${esc(takenSaid(kit, v.productId, taken))}${goBtns(kit, openBtn(kit, taken))}`, 'bad')}</div>` : ''}
       <div class="fg two">
         ${field('wh-f-code', t('wh.items.f.code'), `<input id="wh-f-code" class="wh-in" name="code" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.code || '')}" placeholder="S-DTF-60">`, esc(t('wh.items.f.codeHelp')))}
-        ${field('wh-f-loc', t('wh.items.f.loc'), `<input id="wh-f-loc" class="wh-in" name="location" maxlength="24" dir="auto" autocomplete="off" value="${esc(v.location || '')}" placeholder="A1">`, esc(t('wh.items.f.locHelp')))}
+        ${sev ? '' : field('wh-f-loc', t('wh.items.f.loc'), `<input id="wh-f-loc" class="wh-in" name="location" maxlength="24" dir="auto" autocomplete="off" value="${esc(v.location || '')}" placeholder="A1">`, esc(t('wh.items.f.locHelp')))}
       </div>
+      ${sev ? shelvesField(kit, v) : ''}
       ${designField}
       ${modeField}
       ${supField}
@@ -798,6 +1434,8 @@
     st.form = null;
     st.modeEdit = null;
     st.cell = r.variantId || '';
+    st.cellAt = '';
+    st.mins = null;
     st.shown = r.materialId; // (the cell picked stays when the item opens)
     kit.open('items', { itemId: r.materialId });
   }
@@ -806,6 +1444,8 @@
     st.form = null;
     st.modeEdit = null;
     st.cell = '';
+    st.cellAt = '';
+    st.mins = null;
     st.shown = id;
     kit.open('items', { itemId: id });
   }
@@ -818,13 +1458,28 @@
         st.shown = st.itemId;
         st.modeEdit = null;
         st.cell = '';
+        st.cellAt = '';
+        st.mins = null;
         if (st.form && !st.form.isNew) st.form = null;
       }
       if (!st.itemId) return { list: true };
       const id = st.itemId;
       try {
         const q = kit.placeQuery();
-        return { id, page: await kit.api(`/api/admin/warehouse/items/${encodeURIComponent(id)}${q ? `?${q}` : ''}`) };
+        const url = `/api/admin/warehouse/items/${encodeURIComponent(id)}`;
+        const page = await kit.api(`${url}${q ? `?${q}` : ''}`);
+        const out = { id, page };
+        // (Several places: the refills, for the lines under their place's minimum (picture pl-3a); the sheet's «بأرقام
+        // النهارده» over every place this person works in (picture pl-3b). Not needed: not asked.)
+        if (several(kit) && kit.seesQty()) {
+          const asks = [];
+          if (lowPairs(page.item && page.item.lines, shownAt(kit)).length) asks.push(kit.api(kit.withPlace('/api/admin/warehouse/refills')).then((r) => { out.refills = r; }, () => {}));
+          if (st.mins && st.mins.itemId === id) {
+            asks.push(Promise.all([kit.api(`${url}?place=all`), kit.api('/api/admin/warehouse/refills?place=all')]).then(([p2, r2]) => { out.all = { page: p2, refills: r2 }; }, () => { out.all = { failed: true }; }));
+          }
+          await Promise.all(asks);
+        }
+        return out;
       } catch (e) {
         if (e && e.status === 404) return { id, gone: true };
         throw e;
@@ -840,7 +1495,8 @@
       if (st.itemId) {
         if (!data || data.id !== st.itemId) return loading(kit);
         if (data.gone) return `${backBtn(kit)}${kit.rule('⚠️', kit.esc(kit.t('wh.items.gone')), 'bad')}`;
-        return pageHtml(kit, data.page);
+        if (st.mins && st.mins.itemId === data.id && canMins(kit)) return sheetHtml(kit, data);
+        return pageHtml(kit, data.page, data);
       }
       return listHtml(kit);
     },
@@ -859,7 +1515,7 @@
       // (Back from a form: to the item it was opened on, or the list; back from an item: the list.)
       if (at('[data-wh-form-cancel]') || (st.form && at('[data-wh-items-back]'))) { st.form = null; kit.render(); return true; }
       if (at('[data-wh-items-back]')) {
-        st.itemId = null; st.shown = null; st.modeEdit = null; st.cell = '';
+        st.itemId = null; st.shown = null; st.modeEdit = null; st.cell = ''; st.cellAt = ''; st.mins = null;
         kit.open('items', { itemId: null });
         return true;
       }
@@ -874,6 +1530,19 @@
         for (const l of (m.lines || []).filter(live)) one[l.id] = 1;
         kit.open('qr', { noteId: null, noteNo: null, open: false, exp: m.id, pick: { [m.id]: one } });
         return true;
+      }
+      // («حدود الأماكن», picture pl-3b: opened, typed, saved.)
+      if (at('[data-wh-items-mins]') && data && data.page && canMins(kit)) {
+        st.mins = { itemId: data.page.item.id, ...sheetStart(data.page.item.lines, ourIds(kit), (n) => digits(kit, n)) };
+        st.modeEdit = null;
+        kit.refresh();
+        window.scrollTo({ top: 0 });
+        return true;
+      }
+      if (st.mins) {
+        if (at('[data-wh-mins-close]') || at('[data-wh-min-cancel]')) { st.mins = null; kit.render(); window.scrollTo({ top: 0 }); return true; }
+        if (at('[data-wh-min-autoall]')) { for (const id of Object.keys(st.mins.lvl)) st.mins.lvl[id] = null; kit.render(); return true; }
+        if (at('[data-wh-min-save]')) { await saveMins(kit, data); return true; }
       }
       if (at('[data-wh-items-allmoves]') && data && data.page) { kit.open('rep', { r: 'moves', mid: data.page.item.id }); return true; }
       if (at('[data-wh-items-modes]') && data && data.page) {
@@ -897,6 +1566,14 @@
         if (at('[data-wh-mode-cancel]')) { st.modeEdit = null; kit.render(); return true; }
         if (at('[data-wh-mode-save]')) { await saveModes(kit, data); return true; }
       }
+      if ((x = at('[data-wh-cell][data-wh-at]'))) {
+        // (Several places: a place's cell, said with that place's numbers.)
+        const again = st.cellAt === x.dataset.whAt && st.cell === x.dataset.whCell;
+        st.cell = again ? '' : x.dataset.whCell;
+        st.cellAt = again ? '' : x.dataset.whAt;
+        kit.render();
+        return true;
+      }
       if ((x = at('[data-wh-cell]'))) { st.cell = st.cell === x.dataset.whCell ? '' : x.dataset.whCell; kit.render(); return true; }
       if (st.form) {
         if (at('[data-wh-sup-add]')) { keepTyped(kit); st.form.v.suppliers = [...(st.form.v.suppliers || []), { partyId: '', price: '' }]; st.focus = `[name="supParty-${st.form.v.suppliers.length - 1}"]`; kit.render(); return true; }
@@ -905,7 +1582,7 @@
       if ((x = at('[data-wh-item]'))) { openItem(kit, x.dataset.whItem); return true; }
       return false;
     },
-    input(e, kit) {
+    input(e, kit, data) {
       const st = S(kit);
       if (e.target.matches('[data-wh-items-q]')) {
         st.q = e.target.value;
@@ -914,6 +1591,15 @@
         return;
       }
       if (st.form && e.target.closest('#wh-item-form')) { keepTyped(kit); dropErr(st); }
+      const ed = st.mins;
+      if (ed && e.target.closest('[data-wh-mins]')) {
+        const el = e.target;
+        if (el.dataset.whMin !== undefined && ed.v[el.dataset.whMin]) ed.v[el.dataset.whMin][el.dataset.whAt] = el.value;
+        else if (el.dataset.whMinSame !== undefined) setSame(ed, el.dataset.whMinSame, el.value);
+        else if (el.dataset.whMinLvl !== undefined) ed.lvl[el.dataset.whMinLvl] = el.value.trim() === '' ? null : el.value;
+        else return;
+        paintSheet(kit, (data && data.page && data.page.item) || { lines: [] });
+      }
     },
     change(e, kit) {
       const st = S(kit);
@@ -938,7 +1624,7 @@
       e.preventDefault();
       saveForm(kit, e.target, data);
     },
-    busy(kit) { const st = S(kit); return Boolean(st.form || st.modeEdit); },
+    busy(kit) { const st = S(kit); return Boolean(st.form || st.modeEdit || st.mins); },
     reset() { designs = null; designsAsked = false; saving = false; },
   });
 })();
