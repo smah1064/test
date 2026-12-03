@@ -7,6 +7,7 @@
 //  - #225: rejected waste shows Management's reason next to «اترفض».
 //  - #227: no photo button on waste Management decided.
 //  - #226: a count in progress is cancelled from its screen, after a confirm: «اتلغى» in the list, its lines free.
+//  - #216: a box counted in pieces asks for whole numbers (the number keypad); film in metres keeps its decimals.
 // Nothing sideways, finger-size controls, no page errors.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -80,7 +81,7 @@ async function noSideways(page, where) {
 const NAMES = { carton: 'كرتونة صغيرة 20×20', film: 'فيلم DTF' };
 const row = (page, id) => page.locator('#wh-root .wcnt [data-wcnt-row]', { hasText: NAMES[Object.keys(ids).find((k) => ids[k] === id)] });
 
-test('the storekeeper on a phone, Arabic then English: the waste held, the reason of a rejection, no photo once decided', async () => {
+test('the storekeeper on a phone, Arabic then English: the waste held, the reason of a rejection, no photo once decided, whole pieces', async () => {
   for (const lang of ['ar', 'en']) {
     const { ctx, page } = await open({ who: 'mahmoud', lang });
     await page.waitForSelector('#wh-root .wcnt [data-wcnt-in]');
@@ -88,6 +89,8 @@ test('the storekeeper on a phone, Arabic then English: the waste held, the reaso
     // #222: the cartons' line says the waste set aside isn't counted; the film's says nothing.
     assert.match(plain(await row(page, ids.carton).textContent()), ar ? /ماتعدّش الهالك المستني موافقة: WST-0001/ : /Don't count the waste waiting for approval: WST-0001/);
     assert.doesNotMatch(plain(await row(page, ids.film).textContent()), /WST-/);
+    // #216: pieces on the number keypad, metres with the decimal point.
+    assert.deepStrictEqual([await row(page, ids.carton).locator('[data-wcnt-in]').getAttribute('inputmode'), await row(page, ids.film).locator('[data-wcnt-in]').getAttribute('inputmode')], ['numeric', 'decimal']);
     // #225 and #227: the rejected waste says why, and takes no more photos; the waiting one still does.
     const w2 = page.locator('#wh-root .wcnt-wnote', { hasText: 'WST-0002' });
     assert.match(plain(await w2.textContent()), ar ? /اترفض.*سبب الإدارة: الكراتين سليمة، استخدمها/ : /Rejected.*Management's reason: الكراتين سليمة، استخدمها/);

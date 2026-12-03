@@ -216,8 +216,9 @@ function saveCount(db, note, { lines, needsOk = false, date, at, by = null, newI
     const l = note.lines.find((y) => sameLine(y, key));
     if (!l) return { error: 'whCountLine' };
     if (l.status !== 'open' && l.status !== 'recount') return { error: 'whCountSaved' };
-    const counted = stock.qtyOf(x.counted, { min: 0 });
-    if (counted === undefined) return { error: 'badQty' };
+    const q = whHouse.qtyFor(stock.materialOf(db, l.materialId), x.counted, { min: 0 }); // (#216: whole pieces)
+    if (q.error) return q;
+    const counted = q.qty;
     if (saved.some((y) => sameLine(y.l, l))) return { error: 'whCountLine' };
     saved.push({ l, counted });
   }
@@ -405,11 +406,12 @@ function cleanReturn(db, order, itemId, body) {
     const c = can.find((y) => sameLine(y, key));
     if (!c) return { error: 'whReturnLine' };
     if (!RETURN_TO.includes(x.to)) return { error: 'whReturnTo' };
-    const qty = stock.qtyOf(x.qty);
-    if (qty === undefined) return { error: 'badQty' };
+    const m = stock.materialOf(db, key.materialId);
+    const q = whHouse.qtyFor(m, x.qty); // (#216: whole pieces)
+    if (q.error) return q;
+    const qty = q.qty;
     const already = lines.filter((y) => sameLine(y, key)).reduce((s, y) => s + y.qty, 0);
     if (qty + already > c.qty + 1e-9) {
-      const m = stock.materialOf(db, key.materialId);
       return { error: 'whReturnTooMany', params: { name: m ? m.name : '', left: c.qty } };
     }
     lines.push({ ...key, qty, to: x.to, unitCost: c.unitCost, account: c.account });

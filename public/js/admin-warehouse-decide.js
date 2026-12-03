@@ -205,7 +205,7 @@ window.AdminWarehouseDecide = (() => {
         const h = qtyOf(house[k] == null || house[k] === '' ? '0' : house[k], { min: 0 });
         const waste = h === undefined || h > lost ? '—' : num(round3(lost - h));
         return `<tr><td data-l="${esc(t('wh.col.item'))}">${esc(lineName(named))}</td><td class="n" data-l="${esc(t('wh.dec.gap.lost'))}">${num(lost)}</td>
-          <td class="n" data-l="${esc(t('wh.dec.gap.house'))}"><input type="text" inputmode="decimal" autocomplete="off" class="whd-in" data-whd-key="house|${esc(n.id)}|${esc(k)}" value="${esc(house[k] || '')}" placeholder="${num(0)}" aria-label="${esc(`${t('wh.dec.gap.house')}: ${lineName(named)}`)}"></td>
+          <td class="n" data-l="${esc(t('wh.dec.gap.house'))}"><input type="text" inputmode="${!named.unit || named.unit === 'piece' ? 'numeric' : 'decimal'}" autocomplete="off" class="whd-in" data-whd-key="house|${esc(n.id)}|${esc(k)}" value="${esc(house[k] || '')}" placeholder="${num(0)}" aria-label="${esc(`${t('wh.dec.gap.house')}: ${lineName(named)}`)}"></td>
           <td class="n" data-l="${esc(t('wh.dec.gap.waste'))}" data-whd-waste="${esc(k)}">${waste}</td></tr>`;
       }).join('');
       body = `<table class="wt stack whd-split"><thead><tr><th>${esc(t('wh.col.item'))}</th><th class="n">${esc(t('wh.dec.gap.lost'))}</th><th class="n">${esc(t('wh.dec.gap.house'))}</th><th class="n">${esc(t('wh.dec.gap.waste'))}</th></tr></thead><tbody>${rows}</tbody></table>

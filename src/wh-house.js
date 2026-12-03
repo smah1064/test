@@ -48,6 +48,21 @@ function lineLabel(db, m, variantId, productOf) {
   return { en: `${base.en} · ${part('en')}`, ar: `${base.ar} · ${part('ar')}` };
 }
 
+// ---------- Whole pieces (#216) ----------
+/** #216: an item counted in pieces (or with no unit named) takes whole numbers; metres, litres, rolls…: decimals. */
+const wholeOnly = (m) => !m || !m.unit || m.unit === 'piece';
+/**
+ * #216 (QA, 3 Dec 2026): a quantity typed for a stock item, the one rule for every warehouse quantity (receipts,
+ * issues, hand-overs and what comes back, counts, waste, customer returns): stock.qtyOf (Arabic digits, `opts` min and
+ * max), and a whole number for an item counted in pieces (2.5 T-shirts were received). Returns { qty } or { error }.
+ */
+function qtyFor(m, v, opts) {
+  const qty = stock.qtyOf(v, opts);
+  if (qty === undefined) return { error: 'badQty' };
+  if (wholeOnly(m) && !Number.isInteger(qty)) return { error: 'whWhole', params: { name: m ? m.name : '' } };
+  return { qty };
+}
+
 // ---------- Waste waiting for Management holds its pieces (#222) ----------
 /**
  * #222 (QA, Management's fix of 3 Dec 2026): what waste waiting for Management holds on our shelf, as an issue would:
@@ -189,9 +204,9 @@ function cleanLines(db, list, { productOf, max = 60 }) {
     const ids = wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).filter((x) => !x.gone).map((x) => x.id);
     if (!ids.includes(vid) || lines.some((x) => x.materialId === m.id && x.variantId === vid)) return { error: 'whVariant' };
     if (stock.modeOfVariant(m, vid) === 'house') return { error: 'whHouseBrings', params: { name: m.name } };
-    const qty = stock.qtyOf(l.qty);
-    if (qty === undefined) return { error: 'badQty' };
-    lines.push({ materialId: m.id, variantId: vid, qty });
+    const q = qtyFor(m, l.qty);
+    if (q.error) return q;
+    lines.push({ materialId: m.id, variantId: vid, qty: q.qty });
   }
   return { lines };
 }
@@ -294,13 +309,14 @@ function cleanBack(db, ho, body) {
     const out = left.find((x) => x.materialId === l.materialId && x.variantId === vid);
     if (!out || lines.some((x) => x.materialId === l.materialId && x.variantId === vid)) return { error: 'whVariant' };
     const row = { materialId: out.materialId, variantId: vid };
+    const m = stock.materialOf(db, out.materialId);
     for (const k of BACK_KINDS) {
-      const v = l[k] == null || l[k] === '' ? 0 : stock.qtyOf(l[k], { min: 0 });
-      if (v === undefined) return { error: 'badQty' };
-      row[k] = v;
+      if (l[k] == null || l[k] === '') { row[k] = 0; continue; }
+      const q = qtyFor(m, l[k], { min: 0 });
+      if (q.error) return q;
+      row[k] = q.qty;
     }
     const n = round3(BACK_KINDS.reduce((x, k) => x + row[k], 0));
-    const m = stock.materialOf(db, out.materialId);
     if (n > out.left + 1e-9) return { error: 'whBackTooMany', params: { name: m ? m.name : '', left: out.left } };
     const have = atHouse(db, ho.partyId, out.materialId, vid);
     if (n > have + 1e-9) return { error: 'whNotAtHouse', params: { name: m ? m.name : '', have: Math.max(0, have) } };
@@ -348,7 +364,7 @@ function applyBack(db, ho, { lines, note = '', date, at, by = null, newId }) {
  * Management's decision as sent: { pays: 'house'|'waste' } for the whole gap, or { lines: [{ materialId, variantId,
  * house, waste }] } line by line (each line's house + waste = its spoiled + missing). Returns { lines } or { error }.
  */
-function cleanDecision(note, body) {
+function cleanDecision(note, body, db = null) {
   const b = body && typeof body === 'object' ? body : {};
   if (!note.gap || note.status !== 'waiting') return { error: 'whGapDecided' };
   const lost = (g) => round3(g.spoiled + g.missing);
@@ -358,8 +374,12 @@ function cleanDecision(note, body) {
   for (const g of note.gap.lines) {
     const x = b.lines.find((y) => y && y.materialId === g.materialId && (typeof y.variantId === 'string' ? y.variantId : '') === g.variantId);
     if (!x) return { error: 'whGapLines' };
-    const house = x.house == null || x.house === '' ? 0 : stock.qtyOf(x.house, { min: 0 });
-    const waste = x.waste == null || x.waste === '' ? 0 : stock.qtyOf(x.waste, { min: 0 });
+    // (#216: with the shop's data, an item counted in pieces is split in whole pieces.)
+    const m = db ? stock.materialOf(db, g.materialId) : null;
+    const one = (v) => { if (v == null || v === '') return 0; if (m) { const q = qtyFor(m, v, { min: 0 }); return q.error === 'whWhole' ? q : q.qty; } return stock.qtyOf(v, { min: 0 }); };
+    const house = one(x.house);
+    const waste = one(x.waste);
+    for (const q of [house, waste]) if (q && q.error) return q;
     if (house === undefined || waste === undefined || Math.abs(house + waste - lost(g)) > 1e-9) return { error: 'whGapLines' };
     lines.push({ materialId: g.materialId, variantId: g.variantId, house, waste });
   }
@@ -401,7 +421,7 @@ function handoverView(db, ho) {
 }
 
 module.exports = {
-  BACK_KINDS, keyOf, lineLabel, wasteHeld, wasteByMaterial, shelfFree, heldCheck,
+  BACK_KINDS, keyOf, wholeOnly, qtyFor, lineLabel, wasteHeld, wasteByMaterial, shelfFree, heldCheck,
   noteOf, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt,
   cleanLines, cleanHandover, applyHandover, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
 };

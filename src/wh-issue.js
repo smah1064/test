@@ -204,9 +204,9 @@ function cleanBulk(db, body, { productOf }) {
     const vid = typeof l.variantId === 'string' ? l.variantId : '';
     const ids = wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).filter((x) => !x.gone).map((x) => x.id);
     if (!ids.includes(vid) || lines.some((x) => x.materialId === m.id && x.variantId === vid)) return { error: 'whVariant' };
-    const qty = stock.qtyOf(l.qty);
-    if (qty === undefined) return { error: 'badQty' };
-    lines.push({ materialId: m.id, variantId: vid, qty });
+    const q = whHouse.qtyFor(m, l.qty); // (#216: whole pieces)
+    if (q.error) return q;
+    lines.push({ materialId: m.id, variantId: vid, qty: q.qty });
   }
   // (#222: not the pieces waste waiting for Management holds.)
   const h = whHouse.heldCheck(db, lines, productOf);

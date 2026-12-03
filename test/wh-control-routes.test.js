@@ -264,3 +264,17 @@ test('#225: Management\'s reason for rejecting waste reaches the storekeeper wit
   const said = JSON.stringify((await call('/api/admin/activity')).json);
   assert.ok(said.includes(`Waste ${w.no} rejected: they are fine, use them`) && said.includes(`هالك ${w.no} اترفض: they are fine, use them`), 'the reason in the activity');
 });
+
+test('#216: an item counted in pieces refuses fractions through the app, saying so: the first count, a count, waste', async () => {
+  const r0 = await call('/api/admin/warehouse/items', 'POST', { name: 'Gift card', unit: 'piece', kind: 'packaging', lowAt: null, suppliers: [] });
+  const id = r0.json.item.id;
+  let r = await call('/api/admin/warehouse/opening', 'POST', { lines: [{ materialId: id, variantId: '', counted: '٢٫٥' }] });
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whWhole'], r.text);
+  assert.match(r.json.error, /«Gift card» is counted in pieces: write a whole number/);
+  assert.strictEqual((await call('/api/admin/warehouse/opening', 'POST', { lines: [{ materialId: id, variantId: '', counted: 6 }] })).status, 200);
+  const cnt = (await call('/api/admin/warehouse/counts', 'POST', { kind: 'free', lines: [{ materialId: id, variantId: '' }] }, keeper)).json.note;
+  r = await call(`/api/admin/warehouse/counts/${cnt.id}/lines`, 'POST', { lines: [{ materialId: id, variantId: '', counted: 5.5 }] }, keeper);
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whWhole'], r.text);
+  r = await call('/api/admin/warehouse/waste', 'POST', { lines: [{ materialId: id, variantId: '', qty: 0.5 }], reason: 'bent' }, keeper);
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whWhole'], r.text);
+});

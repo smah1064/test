@@ -128,6 +128,8 @@ const WORDS = {
   whWasteNotOnShelf: { en: 'Our shelf shows only {have} of «{name}», and waste waiting for Management can only be pieces on the shelf. Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا عليه {have} بس من «{name}»، والهالك اللي مستني موافقة الإدارة لازم يكون من اللي على الرف. استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
   whWasteNotOnShelfBlind: { en: 'Our shelf doesn\'t have that many of «{name}», and waste waiting for Management can only be pieces on the shelf. Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا مفيهوش العدد ده من «{name}»، والهالك اللي مستني موافقة الإدارة لازم يكون من اللي على الرف. استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
   whWasteShort: { en: 'Our shelf has only {left} of «{name}» left and this waste is {qty}: approved, the shelf would go below zero. Have it counted, or reject it and report what is really spoiled.', ar: 'الرف فاضل عليه {left} بس من «{name}» والهالك ده {qty}: لو اتوافق عليه الرف هيبقى بالسالب. اطلب جرده، أو ارفضه وبلّغ عن التالف فعلاً.' },
+  // #216: an item counted in pieces takes whole numbers (litres, metres, rolls keep their decimals).
+  whWhole: { en: '«{name}» is counted in pieces: write a whole number.', ar: '«{name}» بيتعدّ بالقطعة: اكتب رقم صحيح من غير كسور.' },
   // #226: a count in progress cancelled.
   whCountCancelled: { en: 'That count was cancelled: start a new one.', ar: 'الجرد ده اتلغى: ابدأ جرد جديد.' },
   whCountWaits: { en: 'A difference of this count waits for Management: it is his to decide, so the count can\'t be cancelled.', ar: 'فيه فرق في الجرد ده مستني الإدارة: القرار ليها، فالجرد مينفعش يتلغي.' },
@@ -377,9 +379,19 @@ function mount(app, deps) {
   });
 
   // ---------- The first count (W-17) ----------
+  /** #216: the first count too: an item counted in pieces takes whole numbers (wh-house qtyFor's rule). */
+  const wholeOpening = (lines) => {
+    for (const l of lines) {
+      const m = stock.materialOf(store.db, l.materialId);
+      if (whHouse.wholeOnly(m) && !Number.isInteger(l.counted)) return { error: 'whWhole', params: { name: m ? m.name : '' } };
+    }
+    return null;
+  };
   const openingPlan = (req) => {
     const r = wh.cleanOpening(store.db, req.body, { productOf });
     if (r.error) throw new HttpError(r.error === 'materialGone' ? 404 : 400, r.error, r.params || {});
+    const w = wholeOpening(r.lines);
+    if (w) throw new HttpError(400, w.error, w.params);
     return r;
   };
   const openingSaid = (n) => {
@@ -393,6 +405,8 @@ function mount(app, deps) {
     const n = store.mutate((db) => {
       const r = wh.cleanOpening(db, req.body, { productOf });
       if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : 400, r);
+      const whole = wholeOpening(r.lines);
+      if (whole) throw new HttpError(400, whole.error, whole.params);
       const w = req.adminWho || {};
       // (Approved by Management: who approved it, kept on the note; signed in with the shared password, 'owner'.)
       return wh.applyOpening(db, r.lines, { date, at, by: whoName(req), newId: () => crypto.randomUUID(), productOf, approvedBy: w.approvalId ? String(w.approvedBy || 'owner') : null });
@@ -726,8 +740,8 @@ function mount(app, deps) {
     const n = store.mutate((db) => {
       const note = whHouse.noteOf(db, req.params.id, 'back');
       if (!note) throw new HttpError(404, 'whGapGone');
-      const r = whHouse.cleanDecision(note, req.body);
-      if (r.error) throw new HttpError(r.error === 'whGapDecided' ? 409 : 400, r.error);
+      const r = whHouse.cleanDecision(note, req.body, db);
+      if (r.error) throw new HttpError(r.error === 'whGapDecided' ? 409 : 400, r.error, r.params || {});
       return whHouse.applyDecision(db, note, { ...r, date, at, by: whoName(req), newId: uuid });
     });
     const who = partyName(n.partyId);
@@ -839,7 +853,7 @@ function mount(app, deps) {
       const note = countNotes(db).find((x) => x.id === req.params.id);
       if (!note) throw new HttpError(404, 'whCountGone');
       const r = whControl.saveCount(db, note, { lines: (req.body || {}).lines, needsOk, date, at, by: whoName(req), newId: uuid });
-      if (r.error) throw new HttpError(r.error === 'whCountClosed' || r.error === 'whCountSaved' ? 409 : 400, r.error);
+      if (r.error) throw new HttpError(r.error === 'whCountClosed' || r.error === 'whCountSaved' || r.error === 'whCountCancelled' ? 409 : 400, r.error, r.params || {});
       return r;
     });
     const { note, saved } = out;

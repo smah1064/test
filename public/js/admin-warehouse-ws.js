@@ -190,6 +190,8 @@ window.AdminWarehouseWs = (() => {
   const oneItem = (kit, lines) => (lines || []).length > 0 && new Set(lines.map((l) => l.materialId)).size === 1
     && lines.every((l) => l.variantId && kit.linePart(kit.lineOf(kit.itemOf(l.materialId), l.variantId)));
   const codeOf = (kit, l) => l.code || (kit.lineOf(kit.itemOf(l.materialId), l.variantId) || {}).code || '';
+  /** #216: the keypad: whole numbers for an item counted in pieces (the server refuses fractions), a decimal point for metres, litres… */
+  const keypad = (kit, l) => { const u = l.unit || (kit.itemOf(l.materialId) || {}).unit; return !u || u === 'piece' ? 'numeric' : 'decimal'; };
   /** A note's lines in a few words: «أبيض M ×١٠، L ×١٠». */
   function linesText(kit, n, max = 2) {
     const short = oneItem(kit, n.lines);
@@ -400,7 +402,7 @@ window.AdminWarehouseWs = (() => {
       const over = q && l.shelf != null && n !== undefined && n > Number(l.shelf) + 1e-9;
       return {
         cells: [`${esc(nameOf(kit, l))}${q && l.shelf != null ? `<small>${esc(t('wh.ws.onShelf', { n: kit.num(l.shelf) }))}</small>` : ''}`, kit.code(codeOf(kit, l)),
-          `<span class="ws-qcell"><input class="ws-in ws-q${over ? ' bad' : ''}" data-ws-sq="${i}" inputmode="decimal" autocomplete="off" dir="auto" value="${esc(v)}" aria-label="${esc(`${t('wh.ws.col.qty')}: ${nameOf(kit, l)}`)}">${l.added ? `<button type="button" class="ws-x" data-ws-drop="${i}" aria-label="${esc(t('wh.ws.dropLine'))}">✕</button>` : ''}</span>`],
+          `<span class="ws-qcell"><input class="ws-in ws-q${over ? ' bad' : ''}" data-ws-sq="${i}" inputmode="${keypad(kit, l)}" autocomplete="off" dir="auto" value="${esc(v)}" aria-label="${esc(`${t('wh.ws.col.qty')}: ${nameOf(kit, l)}`)}">${l.added ? `<button type="button" class="ws-x" data-ws-drop="${i}" aria-label="${esc(t('wh.ws.dropLine'))}">✕</button>` : ''}</span>`],
       };
     });
     const tot = cleanSlip(lines, s.typed, kit.qtyOf);
@@ -479,7 +481,7 @@ window.AdminWarehouseWs = (() => {
     const cell = (i, k, l) => {
       const v = (typed[keyOf(l.materialId, l.variantId)] || {})[k];
       const bad = k === 'missing' && kit.qtyOf(v, { min: 0 }) > 0;
-      return `<input class="ws-in ws-q${bad ? ' bad' : ''}" data-ws-q="${i}:${k}" inputmode="decimal" autocomplete="off" dir="auto" placeholder="${kit.num(0)}" value="${esc(v == null ? '' : v)}" aria-label="${esc(`${t(`wh.ws.k.${k}`)}: ${nameOf(kit, l)}`)}">`;
+      return `<input class="ws-in ws-q${bad ? ' bad' : ''}" data-ws-q="${i}:${k}" inputmode="${keypad(kit, l)}" autocomplete="off" dir="auto" placeholder="${kit.num(0)}" value="${esc(v == null ? '' : v)}" aria-label="${esc(`${t(`wh.ws.k.${k}`)}: ${nameOf(kit, l)}`)}">`;
     };
     const rows = lines.map((l, i) => {
       const row = typed[keyOf(l.materialId, l.variantId)] || {};

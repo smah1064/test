@@ -137,6 +137,8 @@
   const nameOf = (kit, l) => kit.lineName(l.materialId, l.variantId) || kit.tr(l.name) || '';
   const iconOf = (kit, materialId) => { const m = kit.itemOf(materialId); return kit.ico(kit.KIND_ICO[m && m.kind] || '📦'); };
   const root = () => document.getElementById('wh-root');
+  /** #216: the keypad: whole numbers for an item counted in pieces (the server refuses fractions), a decimal point for metres, litres… */
+  const keypad = (unit) => (!unit || unit === 'piece' ? 'numeric' : 'decimal');
   const needsOk = (kit, flag) => ((kit.me() && kit.me().perms) || []).includes(flag);
 
   async function load(kit) {
@@ -180,7 +182,7 @@
     const waste = isOpenLine(l) && Array.isArray(l.wasteNos) && l.wasteNos.length ? `<small class="wcnt-waste">${esc(t('wh.cnt.wasteOut'))} ${l.wasteNos.map((no) => kit.noteNo(no)).join(' ')}</small>` : '';
     let side;
     if (isOpenLine(l) && canCount && n.status === 'open') {
-      side = `<input class="win big wcnt-in" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" data-wcnt-in="${esc(k)}" value="${esc(typed[k] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}" aria-label="${esc(name)}">`;
+      side = `<input class="win big wcnt-in" type="text" inputmode="${keypad(l.unit || (m && m.unit))}" autocomplete="off" enterkeyhint="next" data-wcnt-in="${esc(k)}" value="${esc(typed[k] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}" aria-label="${esc(name)}">`;
     } else side = `<span class="win big dim">${l.counted != null ? kit.num(l.counted) : isOpenLine(l) || l.status === 'cancelled' ? '' : '✓'}</span>`;
     const hay = `${name} ${kit.tr(l.name)} ${l.code || ''}`.toLowerCase();
     return `<div class="wrow wcnt-row${isOpenLine(l) ? '' : ' saved'}" data-wcnt-row="${esc(k)}" data-wcnt-hay="${esc(hay)}">${iconOf(kit, l.materialId)}<div><b>${esc(name)}</b><small>${sub}${status ? ` ${status}` : ''}</small>${waste}</div><div class="wcnt-q">${side}</div></div>`;
@@ -318,7 +320,7 @@
       const cells = ls.map((l) => {
         const label = kit.linePart(l) || cur.name;
         return `<label class="wcnt-cell" for="wcnt-op-${esc(cur.id)}-${esc(l.id || 'one')}"><span><b>${l.hex ? `<span class="sw" style="background:${esc(l.hex)}" aria-hidden="true"></span>` : ''}${esc(label)}</b>${l.code ? `<small>${kit.code(l.code)}</small>` : ''}</span>
-          <input class="win big wcnt-in" type="text" inputmode="decimal" autocomplete="off" id="wcnt-op-${esc(cur.id)}-${esc(l.id || 'one')}" data-wcnt-opin="${esc(l.id || '')}" value="${esc(typed[l.id || ''] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}"></label>`;
+          <input class="win big wcnt-in" type="text" inputmode="${keypad(cur.unit)}" autocomplete="off" id="wcnt-op-${esc(cur.id)}-${esc(l.id || 'one')}" data-wcnt-opin="${esc(l.id || '')}" value="${esc(typed[l.id || ''] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}"></label>`;
       }).join('');
       const left = ls.filter((l) => String(typed[l.id || ''] ?? '').trim() === '').length;
       form = `<div class="wcnt-op" data-wcnt-opform="${esc(cur.id)}">
@@ -344,7 +346,7 @@
     const sep = sepOf(kit);
     let form = '';
     if (f && can) {
-      const lines = f.lines.map((l, i) => `<div class="wrow wcnt-row">${iconOf(kit, l.materialId)}<div><b>${esc(l.name)}</b>${l.code ? `<small>${kit.code(l.code)}</small>` : ''}</div><div class="wcnt-q wcnt-wq"><input class="win wcnt-in" type="text" inputmode="decimal" autocomplete="off" data-wcnt-wqty="${i}" value="${esc(l.qty ?? '')}" placeholder="${esc(t('wh.cnt.w.howMany'))}" aria-label="${esc(`${t('wh.cnt.w.howMany')}: ${l.name}`)}"><button type="button" class="btn btn-sm" data-wcnt-w-rm="${i}" aria-label="${esc(`${t('wh.cnt.w.remove')}: ${l.name}`)}">✕</button></div></div>`).join('');
+      const lines = f.lines.map((l, i) => `<div class="wrow wcnt-row">${iconOf(kit, l.materialId)}<div><b>${esc(l.name)}</b>${l.code ? `<small>${kit.code(l.code)}</small>` : ''}</div><div class="wcnt-q wcnt-wq"><input class="win wcnt-in" type="text" inputmode="${keypad((kit.itemOf(l.materialId) || {}).unit)}" autocomplete="off" data-wcnt-wqty="${i}" value="${esc(l.qty ?? '')}" placeholder="${esc(t('wh.cnt.w.howMany'))}" aria-label="${esc(`${t('wh.cnt.w.howMany')}: ${l.name}`)}"><button type="button" class="btn btn-sm" data-wcnt-w-rm="${i}" aria-label="${esc(`${t('wh.cnt.w.remove')}: ${l.name}`)}">✕</button></div></div>`).join('');
       const photos = f.files.map((x, i) => `<span class="phot wcnt-ph"><img alt="" src="${esc(x.url)}"><button type="button" class="wcnt-ph-rm" data-wcnt-w-ph-rm="${i}" aria-label="${esc(t('wh.cnt.w.remove'))}">✕</button></span>`).join('');
       form = `<div class="wcnt-wform">
         ${kit.rule(needsOk(kit, 'wh.wasteNeedsOk') ? '✋' : 'ℹ️', esc(t(needsOk(kit, 'wh.wasteNeedsOk') ? 'wh.cnt.w.waits' : 'wh.cnt.w.now')), needsOk(kit, 'wh.wasteNeedsOk') ? 'warn' : '')}
