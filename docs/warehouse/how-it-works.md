@@ -30,7 +30,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 - **Zero stock never blocks** (W-21): a warning («مستني الخامة السادة», the «to buy» list), never a refusal.
 - **Blanks and production supplies are two things** (W-95, the owner's rule of 3 Dec 2026): a product's recipe takes
   blanks only; production supplies go to a printer or workshop by name, spent that day on its work; packaging is for our
-  own packing. No ready-made pieces are kept in stock (and no stock jobs). See §11.
+  own packing. A ready-made piece is only a customer's return Management kept (no stock jobs). See §11.
 
 ## 2. Files
 
@@ -619,7 +619,7 @@ The picture `docs/blanks-supplies/board.html` (approved) and the decision in `de
 kinds, their words and their accounts is `src/material-kinds.js` (`KINDS`, `WORDS`, `STOCK_ACCOUNT`, `USED_ACCOUNT`):
 nothing here copies its numbers.
 
-- **Three kinds, saved, never guessed.** `src/stock.js` `cleanMaterial` takes `kind` and, for a new item (`needKind`),
+- **Three kinds anyone adds, saved, never guessed** (the fourth, «منتج جاهز (مرتجع)», only from a return, below). `src/stock.js` `cleanMaterial` takes `kind` and, for a new item (`needKind`),
   requires it: the warehouse's «صنف جديد» (`cleanItem`) and Finance's older screen («المخزون», `POST
   /api/admin/materials`, once `src/app.js` passes `needKind: !cur`). A change that sends no kind keeps the item's.
 - **Items saved before:** `src/warehouse.js` `kindOf` still reads them (a `ready` one as a blank; else a blank when a
@@ -638,7 +638,21 @@ nothing here copies its numbers.
   it, else 1300 / Cr the account it went out on). A hand-over slip refuses production supplies (`whHandoverSupply`).
 - **No printing room:** an issue note's «استلم» is a production person or our packing table (`ISSUE_TO`); old notes'
   `printing` still reads («الطباعة (قبل ٣ ديسمبر)»).
-- **Gifts:** the gift picker offers blanks (and items not sorted yet), never production supplies or packaging.
+- **Gifts:** the gift picker offers blanks and returned ready-made pieces (and items not sorted yet), never production
+  supplies or packaging.
+- **Returned ready-made pieces** (the owner's correction of 3 Dec 2026, picture `docs/blanks-supplies/returns.html`):
+  `src/wh-control.js` `madeItem` (an item whose design is not a plain blank), `cleanReturn` / `applyReturn` (a made
+  item's lines wait, `to: 'decide'`, the note `status: 'waiting'`, `made`, with each line's blank cost and the printer's
+  or workshop's part from `db.jobCharges`, `houseCostOf`), `waitingReturns` / `returnsWaiting` (for «اليوم»),
+  `returnCost`, `decideReturn` (keep: a new material `kind: 'ready'`, `returned: { noteId, noteNo, orderNo, itemId,
+  designId }`, `designId` = the library design a new order matches, `gift: true`, lots `source: 'custReturnKept'` at
+  the full cost with `blankCost`/`houseCost` and their accounts; waste: the note decided) and `wasteReady` (a kept piece
+  made waste later: a WST note done at once, `returnedReady`). The books' rule in the same file: Dr 1345 (1300 until the
+  books have it) / Cr 5100 and 5200; waste: Dr 5400 / Cr the same. Routes: `POST …/returns/:id/decide { keep }` and
+  `POST …/items/:id/ready-waste` (Management: not in `src/roles.js`, so «owner-only»); the returns on `GET
+  …/approvals` and the home's `todo.returnsWaiting`. `readyFor` matches only returned pieces. Screens: the return box
+  (`admin-warehouse-in.js`), the cards (`admin-warehouse-decide.js`, drawn on the home for Management), the chip and
+  row (`admin-warehouse-items.js`), production's line (`wh.out.readyOn`).
 - **Tests:** `test/wh-kinds-w95.test.js` (through the real app), and the UI helpers in `test/wh-ui-items.test.js`,
   `test/wh-ui-out.test.js`, `test/admin-finance.test.js`, `test/admin-gifts.test.js`; in a browser
   `test/e2e/wh-out.e2e.js` (the three bulk choices), `test/e2e/finance.e2e.js` (the kind on a new item, blanks-only

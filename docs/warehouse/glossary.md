@@ -13,7 +13,9 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | خامة سادة / خامات سادة | Blank / blanks | The piece a product is made on (a blank T-shirt, a blank mug…), counted in pieces; the only kind a product's recipe takes. |
 | مستلزمات إنتاج | Production supplies | What is used up making it (thread, paper rolls, DTF film, ink…). Handed to a printer or workshop by name, spent that day on its work (W-95). |
 | تغليف | Packaging | Cartons, bags, tape, tissue: used for our own packing («صرف تغليف»). |
-| قطعة جاهزة | Ready-made piece | No longer kept in stock (W-95, the owner's change of 3 Dec 2026; no stock jobs either). An item saved as one before reads as a blank until it is sorted again. |
+| منتج جاهز (مرتجع) | Ready-made (returned) | Only a made piece a customer returned and Management kept (W-95): at its full cost (blank + printer), 1345; for a matching order or a gift; Management may make it waste at any time. Nobody makes or buys one by hand. An item saved as «جاهز» before, not from a return, reads as a blank until it is sorted again. |
+| تستنى قرار الإدارة | Waits for Management's decision | A printed piece back from a customer: never back to the blanks; Management keeps it as a ready-made piece or makes it waste. |
+| مرتجعات مستنية قرارك | Returns waiting for your decision | Management's card (on «المخزن», and on «اليوم» by the main chat) for those pieces. |
 | صنّف الأصناف دي | Sort these items | The one-time list on «الأصناف» of the items saved before every item had its kind (or saved as a ready-made piece): pick each one's kind; the list goes once all are sorted (W-95). |
 | طريقة التوفير | Supply mode | How we get an item: we stock it / bought per order / the workshop brings it. |
 | بنخزّنه | We stock it | Kept on the shelf, reserved for paid orders. |

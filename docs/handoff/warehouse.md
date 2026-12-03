@@ -8,7 +8,8 @@ English). Started 2 Dec 2026. Management's decisions are in the plan (§2) and o
 ## Blanks vs production supplies (the owner's rule of 3 Dec 2026, #202; W-95)
 Every stock item is one of three kinds, saved, never guessed: «خامة سادة» / blank (the piece a product is made on),
 «مستلزمات إنتاج» / production supplies (thread, paper rolls, film, ink…: used up making it) and «تغليف» / packaging.
-Never a plain «خامة / خامات» / "materials" for more than one kind; no ready-made pieces in stock and no stock jobs;
+Never a plain «خامة / خامات» / "materials" for more than one kind; no stock jobs; a ready-made piece only as a customer's
+return Management kept («منتج جاهز (مرتجع)»: a printed piece back waits for his decision, kept at its full cost or waste);
 no printing room (no printing in house). A recipe takes blanks only; production supplies go to a printer or workshop
 by name («صرف مستلزمات إنتاج», spent that day on its work, 5110) and what it gives back comes into stock; packaging
 «صرف تغليف» is ours (5150); a hand-over slip is for the blanks going with a job. The one table of kinds, words and

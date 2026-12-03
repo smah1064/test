@@ -13,8 +13,8 @@ questions the same day: packaging used in bulk on its own account 5150 (W-77, #2
 in the books' «مستني منك» (W-76). Handed over to the main chat on 3 Dec 2026, with Management's OK ("Yes"): `[MERGE]` issue #209.
 
 **Changed by the owner's rule of 3 Dec 2026 (W-95, #202):** blanks «خامات سادة» and production supplies «مستلزمات إنتاج»
-are two different things everywhere; packaging «تغليف» is its own kind; no ready-made pieces are kept in stock (and no
-stock jobs). So the stock items have three kinds, saved, never guessed; a recipe takes blanks only; production supplies
+are two different things everywhere; packaging «تغليف» is its own kind; a ready-made piece is only a customer's return
+Management kept (no stock jobs). So the stock items have three kinds, saved, never guessed; a recipe takes blanks only; production supplies
 go to a printer or workshop by name (spent that day, on its work) and what it gives back comes into stock; there is no
 printing room. Where the decisions below say otherwise, W-95 stands (`how-it-works.md` §11).
 
@@ -51,7 +51,7 @@ pieces; customer returns; QR labels and scanning.
 ## 2. Management's decisions (2 Dec 2026)
 
 1. **What is kept:** blank products, printing supplies, packaging, ready-made products. (W-95: blanks, production
-   supplies and packaging; no ready-made pieces.)
+   supplies and packaging; ready-made pieces only as returns Management kept.)
 2. **Where:** our warehouse, plus our own blanks and materials handed to printers & workshops. Phase 2 (3 Dec 2026,
    W-82 … W-92, `places-plan.md`): several warehouses of ours, with transfers between them.
 3. **Who:** a new storekeeper role «المخزن» (أمين المخزن).
