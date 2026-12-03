@@ -720,7 +720,7 @@ window.AdminWarehouse = (() => {
         return;
       }
       if (e.target.closest('[data-wh-approvals]')) return void kit.go('approvals');
-      // (The older «الخامات والمخزون» screen stays for the products' recipes, W-19: its menu item is hidden beside «المخزن».)
+      // (The older «المخزون» screen (Finance's) stays for the products' recipes, W-19: its menu item is hidden beside «المخزن».)
       if (e.target.closest('[data-wh-old]')) return void kit.go('materials');
       if (PARTS[S.view] && PARTS[S.view].click && (await PARTS[S.view].click(e, kit, S.part))) return;
       const it = e.target.closest('[data-wh-item]');

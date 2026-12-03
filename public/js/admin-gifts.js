@@ -5,7 +5,7 @@
  *  - «نسخة تانية من قطعة»: another copy of an item in the order (a product or a plain item; never a name list, a photo
  *    set, a book, a gang sheet or a gift itself, as the server refuses them), 1 to 20 pieces, in its first colour and size;
  *  - «حاجة زيادة من المخزون»: a plain extra (a sticker pack, a keychain, a card…) from the materials ticked «ينفع هدية»
- *    in «الخامات والمخزون», taken from stock (whole pieces, 1 to 20; other units up to 3 decimals);
+ *    in «المخزون» (blanks only, W-95), taken from stock (whole pieces, 1 to 20; other units up to 3 decimals);
  *  - the two kinds of release 2 are shown greyed, «قريبًا», so Management sees where they will be.
  *
  * A message for the gift card (up to 200 characters), «مفاجأة» (ticked: the customer sees it only after delivery;

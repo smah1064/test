@@ -15,7 +15,7 @@
  *  - «الخزنة والبنوك» (#tab-cash): each place's balance (cash box, bank, Vodafone Cash, InstaPay; Management renames or
  *    adds places) and every movement; transfers between places, deposits and withdrawals.
  *
- * - «الخامات والمخزون» (#tab-materials, part 3; owner's decisions of 29 Nov): each material, its stock (below zero is
+ * - «المخزون» (was «الخامات والمخزون»; #tab-materials, part 3; owner's decisions of 29 Nov): each material, its stock (below zero is
  *    allowed: nothing stops printing) and its low level; Finance also sees its listed prices and what its stock is worth.
  *    One material opens beside the list: its suppliers and their prices, what is left of each bill (first in, first
  *    out), its movements. Counts and waste by Operations and Finance; a material's details and prices and each

@@ -156,8 +156,8 @@ function issueItem(db, { order, item, args, date, at, by = null, newId, to = '',
 /**
  * Several items on one note «إذن صرف» (the picture's OUT note for three orders; W-67): every item checked before
  * anything changes (store.mutate keeps no copy to undo), then each takes its share, all under one note. Returns
- * { note, moves } or { error, itemId, orderNo } for the first item that can't be issued. `to`: the printing room or
- * the packing table; `takenBy`: who took the pieces (their name, as `by`). `productOf`: the catalogue's product (to
+ * { note, moves } or { error, itemId, orderNo } for the first item that can't be issued. `to`: our packing table (W-95:
+ * no printing room); `takenBy`: who took the pieces (their name, as `by`). `productOf`: the catalogue's product (to
  * name a size × colour in a refusal).
  */
 function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy = null, productOf = null }) {

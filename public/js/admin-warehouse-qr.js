@@ -182,7 +182,7 @@ window.AdminWarehouseQr = (() => {
   const labelName = (l) => [l.name, l.line].filter(Boolean).join(' ');
   /**
    * The third line of a label: where it sits when the server names it (`location`, W-68) (the picture's «رف A1»; a ready-made piece adds
-   * «جاهز»), else its kind (blank, printing supply…). #230: a ready-made piece adds its design (the server's `design`), so
+   * «جاهز»), else its kind (blank, production supplies…). #230: a ready-made piece adds its design (the server's `design`), so
    * the pieces of one product are told apart.
    */
   const labelSub = (kit, l) => {
