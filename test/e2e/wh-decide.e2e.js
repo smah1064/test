@@ -124,6 +124,13 @@ test('Management, «المخزن» never opened: the count difference, the works
   // On the tab's badge (nothing else waits), and no «مفيش حاجة مستنية موافقتك» under them.
   await page.waitForFunction(() => document.querySelector('#ap-count').textContent === '٣');
   assert.strictEqual(await page.locator('#tab-approvals [data-ap-empty]:visible').count(), 0);
+  // #224: «مستنية ٠» counts only the team's requests, so its chips sit under the warehouse's cards, right above the
+  // list they filter: never «مستنية ٠» just above three cards that wait.
+  assert.deepStrictEqual(await page.evaluate(() => {
+    const wh = document.querySelector('#apv-wh').getBoundingClientRect();
+    const chips = document.querySelector('#tab-approvals .apv-toolbar').getBoundingClientRect();
+    return { chipsBelow: chips.top >= wh.bottom - 1, chip: document.querySelector('#tab-approvals [data-ap-view="pending"]').textContent.trim() };
+  }), { chipsBelow: true, chip: 'مستنية٠' });
   // The count: per line what the system had, what was counted, the difference and its value; who counted it.
   const cnt = await text(page, '#apv-wh [data-whd-count]');
   assert.match(cnt, /^فرق جرد ?مستني/);

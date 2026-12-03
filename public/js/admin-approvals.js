@@ -49,7 +49,9 @@ window.AdminApprovals = (() => {
   const dirOf = (text) => POD.textDir(text);
   const iso = (s) => `\u2068${s}\u2069`;
   // wh: the warehouse's own cards for Management (count differences, workshop gaps, waste waiting: #202), drawn by
-  // js/admin-warehouse-decide.js into a box of this tab; decided on the card itself, not as a request.
+  // js/admin-warehouse-decide.js into a box of this tab; decided on the card itself, not as a request. (#224: the box
+  // sits above the chips, which count and filter only the team's requests, so «مستنية ٠» is never just above
+  // warehouse cards that wait.)
   const whOn = () => owner() && Boolean(window.AdminWarehouseDecide);
   function whDraw() {
     const b = $('apv-wh');
@@ -227,9 +229,9 @@ window.AdminApprovals = (() => {
     const list = shown();
     el.innerHTML = `
       <p class="apv-lead">${esc(t(owner() ? 'apv.lead' : 'apv.leadMine'))}</p>
+      ${whOn() ? '<div id="apv-wh" hidden></div>' : ''}
       <div class="na-toolbar apv-toolbar"><div class="na-chips" role="group" aria-label="${esc(t('apv.chips'))}">${chipsHtml()}</div></div>
       ${S.error ? `<p class="na-note bad apv-load-error" role="alert">${esc(S.error)}</p>` : ''}
-      ${whOn() ? '<div id="apv-wh" hidden></div>' : ''}
       ${!S.list && !S.error ? `<p class="na-note apv-loading">${esc(t('pm.loading'))}</p>`
         : list.length ? `<div class="apv-list">${list.map(cardHtml).join('')}</div>` : S.list ? emptyHtml() : ''}`;
     S.sig = JSON.stringify(S.list);
