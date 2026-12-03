@@ -83,4 +83,11 @@ test('a plain glass: made, priced by quantity, ordered without approval, no prin
   // No print files; its picture only.
   assert.strictEqual((await call('GET', `/api/admin/files/${made.id}/front?format=png`, undefined, auth)).status, 404);
   assert.strictEqual((await call('GET', `/api/admin/files/${made.id}/front?format=proof`, undefined, auth)).status, 200);
+  // No printing in house (#240): a plain item is made by nobody, so it is not sent anywhere: «جاهز للتغليف ✓» marks it
+  // done directly, from «مستني يتبعت».
+  const q0 = await (await call('GET', '/api/admin/queue', undefined, auth)).json();
+  assert.ok(q0.waiting.some((x) => x.id === item.id));
+  const done = await call('PATCH', `/api/admin/items/${item.id}`, { status: 'printed' }, auth);
+  assert.strictEqual(done.status, 200, await done.clone().text());
+  assert.strictEqual((await done.json()).status, 'printed');
 });
