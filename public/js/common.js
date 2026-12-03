@@ -724,7 +724,13 @@
       d.querySelector('[data-ask-yes]').addEventListener('click', () => end(true));
       d.querySelector('[data-ask-no]').addEventListener('click', () => end(false));
       d.addEventListener('cancel', (e) => { e.preventDefault(); end(false); });
-      d.addEventListener('click', (e) => { if (e.target === d) end(false); }); // (the backdrop)
+      // The backdrop only: a tap on the dialog's own padding also has the dialog as its target (c7, #210: MDN, light
+      // dismiss is a tap "outside it"), so the tap's position is checked, as admin-coupons.js does.
+      d.addEventListener('click', (e) => {
+        if (e.target !== d) return;
+        const r = d.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) end(false);
+      });
       document.body.appendChild(d);
       d.showModal();
       d.querySelector('[data-ask-no]').focus();
