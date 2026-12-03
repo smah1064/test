@@ -63,18 +63,21 @@ function withTools(policy, { ga4 = false } = {}) {
 /** For everything that isn't a page (JSON, images, SVGs): nothing may run. */
 const RESOURCE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox";
 
-/** What a page may use of the phone or computer: nothing (camera, microphone, location, payment, USB). */
-const PERMISSIONS = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()';
-// wh: the dashboard alone may open the camera, on our own address only, to scan a stock label's QR («المخزن», W-80);
-// with camera=() the browser refused it on every phone. Every other page keeps it off.
-const DASHBOARD_PERMISSIONS = PERMISSIONS.replace('camera=()', 'camera=(self)');
+/**
+ * Which browser features a page may use. The dashboard may use the camera on our own origin (`camera=(self)`): the
+ * warehouse scans QR labels with the phone (Management, #202 decision 18). With `camera=()` the browser refused
+ * getUserMedia (NotAllowedError) and the scan sheet said «الكاميرا مفتحتش». The shop's pages keep it off: no customer
+ * page uses it.
+ */
+const ADMIN_PAGE = /^\/admin(?:\.html)?\/?$/;
+const permissionsFor = (path) => `camera=${ADMIN_PAGE.test(path || '') ? '(self)' : '()'}, microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()`;
 
 function securityHeaders(req, res, next) {
   res.set({
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': PERMISSIONS,
+    'Permissions-Policy': permissionsFor(req.path),
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-site',
     'X-Permitted-Cross-Domain-Policies': 'none',
@@ -898,4 +901,4 @@ function cleanup({ store, sharesDir, designDays = 30, uploadingHours = 24, share
   return { designs, shares };
 }
 
-module.exports = { PERMISSIONS, DASHBOARD_PERMISSIONS, pageCsp, withTools, inlineScriptHashes, securityHeaders, RateLimiter, PersistentRateLimiter, SharedLimiter, AdminAuth, weakPassword, bearer, sanitizeSvg, cleanup };
+module.exports = { pageCsp, withTools, inlineScriptHashes, securityHeaders, RateLimiter, PersistentRateLimiter, SharedLimiter, AdminAuth, weakPassword, bearer, sanitizeSvg, cleanup };

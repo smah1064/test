@@ -462,3 +462,24 @@ test('#199 a month that has not come: no «اعتمد الشهر», a note inste
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
+
+// #229 point 4 (UI/UX review, Management "Yes 1 to 4", 3 Dec): on a phone, row 2 is one line: three tabs and «المزيد»
+// (two when three don't fit), the open tab always among them; every other tab is under «المزيد».
+test('#229 a phone: the books tabs are one line (the open one among them, the rest under «المزيد»)', async () => {
+  for (const [who, lang, width] of [['mgr', 'ar', 360], ['mgr', 'en', 360], ['hoda', 'ar', 360], ['mgr', 'en', 390]]) {
+    const { ctx, page } = await open({ who, width, lang });
+    for (const v of ['home', 'setup']) {
+      if (v === 'setup' && who !== 'mgr') continue;
+      await view(page, v);
+      const tops = await page.$$eval('#bk-parts > button', (b) => b.map((x) => Math.round(x.getBoundingClientRect().top)));
+      assert.ok(Math.max(...tops) - Math.min(...tops) <= 4, `${who} ${lang} ${width} ${v}: one line ${tops}`);
+      assert.ok(await page.locator(`#bk-parts [data-books-view="${v}"].on`).isVisible(), `${v}: the open tab shown`);
+      assert.ok(await page.locator('#bk-parts [data-books-more]').isVisible(), '«المزيد»');
+      const shown = await page.$$eval('#bk-parts [data-books-view]', (b) => b.length);
+      assert.ok(shown === 2 || shown === 3, `three (or two) tabs: ${shown}`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'nothing sideways');
+    }
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+  }
+});

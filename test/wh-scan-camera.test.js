@@ -16,7 +16,6 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const labels = require('../src/wh-labels');
-const security = require('../src/security');
 const { createApp } = require('../src/app');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f));
@@ -97,18 +96,20 @@ test('W-80: the reader is the pinned jsQR 1.4.0, unchanged, with its licence', (
 });
 
 test('W-80: the dashboard may open the camera (our own address only); every other page and file keeps it off', async () => {
-  assert.strictEqual(security.DASHBOARD_PERMISSIONS, 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+  // (The main chat's src/security.js permissionsFor, 7cdf0bc, which replaced this chat's own wiring of the same.)
+  const DASHBOARD = 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()';
+  const SITE = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()';
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-wh-cam-'));
   const app = createApp({ dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0 });
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const policy = async (url) => { const r = await fetch(base + url, { redirect: 'manual' }); return [r.status, r.headers.get('permissions-policy')]; };
-    assert.deepStrictEqual(await policy('/admin'), [200, security.DASHBOARD_PERMISSIONS]);
+    assert.deepStrictEqual(await policy('/admin'), [200, DASHBOARD]);
     for (const url of ['/', '/cart', '/account', '/editor', '/js/admin-warehouse.js', '/vendor/jsQR-1.4.0.js', '/api/products']) {
       const [status, p] = await policy(url);
       assert.strictEqual(status, 200, url);
-      assert.strictEqual(p, security.PERMISSIONS, url);
+      assert.strictEqual(p, SITE, url);
       assert.match(p, /camera=\(\)/, url);
     }
   } finally {

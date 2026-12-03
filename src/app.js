@@ -12268,7 +12268,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.set('Cache-Control', 'no-cache');
     // (The page policy with the marketing tools that are on: unchanged while Google Analytics is off.)
     res.set('Content-Security-Policy', marketing.csp(pageCsp.get(name)));
-    if (name === 'admin') res.set('Permissions-Policy', security.DASHBOARD_PERMISSIONS); // wh: «المخزن»'s scan opens the camera (W-80)
     res.type('html').send(html);
   };
   // ---------- Link previews (WhatsApp, Facebook) ----------
