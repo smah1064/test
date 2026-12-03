@@ -710,17 +710,22 @@
   }
   const swatch = (c) => (c && c.hex ? `<span class="qty-dot" style="background:${esc(c.hex)}"></span>` : '');
   const sizeName = (l) => (l.size && tr(l.size.label)) || '';
+  /** #150: a quantity line's own product code, when the item's lines have different codes (else none: one code for all). */
+  const lineSku = (item, l) => { const k = item && item.skuLines && Array.isArray(item.quantities) ? item.quantities.indexOf(l) : -1; return k >= 0 && item.skuLines[k] ? item.skuLines[k].sku || '' : ''; };
+  const skuUnder = (code) => (code ? `<bdi class="qty-sku" dir="ltr" data-line-sku>${esc(code)}</bdi>` : '');
   /** Production table: colour swatch + name, then size × pieces, then pieces per colour and the total. */
   function qtyTable(item) {
     const groups = qtyGroups(item);
     return `
       <div class="qty-prod">
         <table>
-          <thead><tr><th>${esc(t('adminQty.colour'))}</th><th>${esc(t('adminQty.sizes'))}</th><th class="qty-n">${esc(t('adminQty.count'))}</th></tr></thead>
+          <thead><tr><th>${esc(t('adminQty.colour'))}</th><th>${esc(t(item.skuLines ? 'adminQty.sizesCode' : 'adminQty.sizes'))}</th><th class="qty-n">${esc(t('adminQty.count'))}</th></tr></thead>
           <tbody>${groups.map((g) => `
             <tr>
               <td class="qty-color">${swatch(g.color)}${esc(tr(g.color.name) || '—')}</td>
-              <td><div class="qty-sizes">${g.lines.map((l) => `<span class="qty-size">${sizeName(l) ? `<span>${esc(sizeName(l))}</span>` : ''}<b>×${esc(POD.num(Number(l.qty)))}</b></span>`).join('')}</div></td>
+              <td><div class="qty-sizes">${g.lines.map((l) => (lineSku(item, l)
+                ? `<span class="qty-size has-sku"><span class="qty-size-top">${sizeName(l) ? `<span>${esc(sizeName(l))}</span>` : ''}<b>×${esc(POD.num(Number(l.qty)))}</b></span>${skuUnder(lineSku(item, l))}</span>`
+                : `<span class="qty-size">${sizeName(l) ? `<span>${esc(sizeName(l))}</span>` : ''}<b>×${esc(POD.num(Number(l.qty)))}</b></span>`)).join('')}</div></td>
               <td class="qty-n">${esc(POD.num(g.qty))}</td>
             </tr>`).join('')}
           </tbody>
@@ -731,7 +736,7 @@
   }
   /** Short form for lists: ● Black: S×2 M×5 L×3 · ● White: M×2. */
   function qtySummary(item) {
-    return `<div class="qty-sum">${qtyGroups(item).map((g) => `<span class="qty-grp">${swatch(g.color)}<b>${esc(tr(g.color.name))}${tr(g.color.name) ? ':' : ''}</b>${g.lines.map((l) => `<span class="qty-chip">${esc(sizeName(l))}×<b>${esc(POD.num(Number(l.qty)))}</b></span>`).join('')}</span>`).join('')}</div>`;
+    return `<div class="qty-sum">${qtyGroups(item).map((g) => `<span class="qty-grp">${swatch(g.color)}<b>${esc(tr(g.color.name))}${tr(g.color.name) ? ':' : ''}</b>${g.lines.map((l) => (lineSku(item, l) ? `<span class="qty-chip has-sku"><span>${esc(sizeName(l))}×<b>${esc(POD.num(Number(l.qty)))}</b></span>${skuUnder(lineSku(item, l))}</span>` : `<span class="qty-chip">${esc(sizeName(l))}×<b>${esc(POD.num(Number(l.qty)))}</b></span>`)).join('')}</span>`).join('')}</div>`;
   }
   // Plain items (glasses from stock) keep their count in copies: shown big, so the packer sends them all (QA 28 Nov).
   const plainCount = (item) => Math.max(1, Number(item.copies) || 1);
@@ -2278,6 +2283,9 @@
   });
   /** The item's product codes on its job card (#140), as on «عند المطابع والورش»: one, or each line's. */
   function jobSkus(item) {
+    // (#150: an item whose sizes have different codes shows each under its size in the table above; this block is
+    // only for one code.)
+    if (item.skuLines && hasQty(item)) return '';
     const list = [...new Set(item.skuLines ? item.skuLines.map((l) => l.sku) : item.sku ? [item.sku] : [])].filter(Boolean);
     return list.length ? `<p class="na-job-sku" data-job-sku><span class="muted">${esc(t('hj.d.sku'))}:</span> ${list.map((c) => `<bdi class="na-sku" dir="ltr">${esc(c)}</bdi>`).join(' ')}</p>` : '';
   }
@@ -2671,7 +2679,9 @@
     const c = o.customer || {};
     const open = giftsOpen(o);
     // (Each item's product code, #136: «1001-02-02», or each line's when its colours or sizes differ.)
-    const skuChips = (i) => [...new Set(i.skuLines ? i.skuLines.map((l) => l.sku) : i.sku ? [i.sku] : [])].map((c) => ` <span class="ord-sku" dir="ltr" data-ord-sku>${esc(c)}</span>`).join('');
+    // (#150: an item whose sizes have different codes shows each under its size in the colour lines; the chips here are
+    // for one code.)
+    const skuChips = (i) => [...new Set(i.skuLines && hasQty(i) ? [] : i.skuLines ? i.skuLines.map((l) => l.sku) : i.sku ? [i.sku] : [])].map((c) => ` <span class="ord-sku" dir="ltr" data-ord-sku>${esc(c)}</span>`).join('');
     const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${skuChips(i)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}${i.gift ? giftCard(o, i.id, i.gift, open) : ''} <button class="link-btn small ord-files" type="button" data-item-files="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('admin.details'))}</button></li>`).join('');
     const extras = (o.extras || []).map((x) => `<li class="is-gift" data-gift-extra="${esc(x.id)}"><bdi>${esc(x.name)}</bdi> <span class="muted">${esc(extraQty(x))}</span>${giftTag(x.gift || {})}${open ? ` ${giftRemove(o, x.id)}` : ''}${giftCard(o, x.id, x.gift || {}, open)}</li>`).join('');
     const add = open ? `<div class="gift-add-row"><button class="btn btn-sm" type="button" data-gift-add="${esc(o.id)}">${esc(t('gift.add'))}</button></div>` : '';
@@ -2770,6 +2780,17 @@
     if (!mixed.length) return '';
     return `<div class="qty-orders">${mixed.map(({ it, k }) => `<div class="qty-oi"><strong>${o.items.length > 1 ? esc(POD.num(k + 1)) + '. ' : ''}${esc(tr(it.productName))}</strong>${piecesPill(it)}${qtySummary(it)}</div>`).join('')}</div>`;
   }
+  /**
+   * #150 point 4: «كل الطلبات» searched by a product code: under each order, the item that has it, its colour, size,
+   * count and code (the same line as the top search).
+   */
+  function listMatch(o) {
+    const code = AdminOrderFilters.typedCode ? AdminOrderFilters.typedCode() : '';
+    const m = code && AdminOrderFilters.codeMatch(o, code);
+    if (!m) return '';
+    const what = [tr(m.line.color && m.line.color.name), tr(m.line.size && m.line.size.label)].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ' · ');
+    return `<p class="small muted ord-code-match" data-ord-match><bdi>${esc(tr(m.item.productName))}</bdi>${what ? ` · <bdi>${esc(what)}</bdi>` : ''} ×${esc(POD.num(m.line.qty))} <span class="ord-sku" dir="ltr">${esc(m.sku)}</span>${m.more ? ` ${esc(t('sh.found.more', { n: POD.num(m.more) }))}` : ''}</p>`;
+  }
   function renderOrders(orders) {
     // Search, status chips and filters (admin-order-filters.js): the orders to draw, 50 at a time.
     const shown = AdminOrderFilters.view(orders, lastView);
@@ -2786,7 +2807,7 @@
         <td class="oc-customer" data-label="${col('customer')}">${line(o.customer.name)}<div class="muted small"><bdi dir="ltr">${esc(o.customer.phone || o.customer.email || '')}</bdi></div><div class="muted small">${esc(tr(o.customer.governorateName) || '')}</div></td>
         <td class="oc-items" data-label="${col('items')}"><div class="mini-items">${o.items.map((i) => IN_REVIEW.has(i.status)
           ? `<span class="rv-mini" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}"><img src="${esc(i.sides[0].previewUrl)}" alt="" ${zoomAttr(i)}><span class="rv-mini-flag" aria-hidden="true">!</span></span>`
-          : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div><p class="mini-names">${o.items.map((i) => `<bdi>${esc(tr(i.productName))}</bdi>`).join(POD.lang === 'ar' ? '، ' : ', ')}</p>${orderReview(o)}${orderQty(o)}</td>
+          : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div><p class="mini-names">${o.items.map((i) => `<bdi>${esc(tr(i.productName))}</bdi>`).join(POD.lang === 'ar' ? '، ' : ', ')}</p>${listMatch(o)}${orderReview(o)}${orderQty(o)}</td>
         ${totals ? `<td class="oc-total" data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
         <td class="oc-state" data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
           <button class="btn btn-sm ship-toggle" type="button" data-ship-toggle="${esc(o.id)}" aria-haspopup="dialog" aria-expanded="${panel.kind === 'order' && panel.id === o.id}">${esc(t('ord.open'))}</button></td>

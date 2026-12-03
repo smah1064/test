@@ -349,7 +349,9 @@ function jobLines(order, item, design, lang) {
     [t.order, `${order.number} (${digits(item.position, lang)}/${digits(order.items.length, lang)})`],
     [t.product, pick(item.productName, lang)],
     // Its product code (#136): one, or each line's when its colours or sizes differ.
-    [t.sku, item.skuLines ? [...new Set(item.skuLines.map((l) => l.sku))].join(lang === 'ar' ? '، ' : ', ') : item.sku || ''],
+    // (#150: in Arabic each code starts with a left-to-right mark: digits after Arabic letters otherwise count as Arabic
+    // numbers and the hyphens run right to left, so «1001-02-02» showed as «02-02-1001» in WhatsApp, e-mail and text.)
+    [t.sku, (item.skuLines ? [...new Set(item.skuLines.map((l) => l.sku))] : item.sku ? [item.sku] : []).filter(Boolean).map((c) => (lang === 'ar' ? `\u200e${c}` : c)).join(lang === 'ar' ? '، ' : ', ')],
     // Several colours / sizes: every line with its count (S×2, 2XL×1), not the design's first size. In
     // Arabic the comma is already inside each line (أبيض، M ×٣٠), so the lines are kept apart with "؛".
     [t.colour, Array.isArray(item.quantities) && item.quantities.length

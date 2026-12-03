@@ -102,7 +102,9 @@ test('the shop: every product numbered from 1001 in catalogue order; codes on th
   const r = await admin(`/api/admin/items/${item.id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['pdf'], due });
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));
   const text = decodeURIComponent(new URL(r.json.whatsappUrl).searchParams.get('text'));
-  assert.ok(text.includes(`*الكود:* ${want.join('، ')}`), text);
+  // (#150: each code starts with a left-to-right mark, so «1001-02-02» doesn't read «02-02-1001» after Arabic words.)
+  assert.ok(text.includes(`*الكود:* ${want.map((c) => `\u200e${c}`).join('، ')}`), text);
+  assert.ok(!/[^\u200e]1001-/.test(text.replace(/https?:\/\/\S+/g, '')), 'no code without its mark');
   // «عند المطابع والورش» too.
   const job = (await admin('/api/admin/house-jobs')).json.jobs.find((j) => j.itemId === item.id);
   assert.deepStrictEqual(job.skuLines.map((l) => l.sku), want);
@@ -116,6 +118,9 @@ test('the shop: every product numbered from 1001 in catalogue order; codes on th
   // The accountant's file: each item with its codes.
   const csv = await (await fetch(`${base}/api/admin/accounts.csv?from=2020-01-01&to=2099-12-31`, { headers: { Authorization: `Bearer ${token}` } })).text();
   assert.ok(csv.includes(`[${want.join(' ')}]`), csv.slice(0, 600));
+  // (#150: in the Arabic file the codes start with a left-to-right mark, so they read as stored after Arabic words.)
+  const csvAr = await (await fetch(`${base}/api/admin/accounts.csv?from=2020-01-01&to=2099-12-31`, { headers: { Authorization: `Bearer ${token}`, 'x-lang': 'ar' } })).text();
+  assert.ok(csvAr.includes(`[\u200e${want.join(' ')}]`), csvAr.slice(0, 600));
   // The numbers are kept: the same after a restart from the saved data.
   const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'db.json'), 'utf8')).skus;
   assert.strictEqual(saved.products.tshirt.n, n);

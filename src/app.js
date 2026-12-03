@@ -9796,7 +9796,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         list = [...list, ...adminOrderRows().filter((o) => ids.has(o.id) && !have.has(o.id))];
       }
       out.orderCount = list.length;
-      out.orders = list.slice(0, 6).map((o) => shortOrder(o, who, OF));
+      // (#150 point 4: an order found by a product code says which item, colour, size and code matched.)
+      const typed = code && code.includes('-') ? code : '';
+      out.orders = list.slice(0, 6).map((o) => {
+        const m = typed && OF.codeMatch(o, typed);
+        return { ...shortOrder(o, who, OF), ...(m ? { matched: { name: m.item.productName, color: m.line.color ? { name: m.line.color.name } : null, size: m.line.size ? { label: m.line.size.label } : null, qty: m.line.qty, sku: m.sku, more: m.more } } : {}) };
+      });
     }
     if (has('customers.view')) {
       const lower = q.toLowerCase();

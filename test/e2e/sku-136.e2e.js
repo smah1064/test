@@ -98,6 +98,8 @@ test.before(async () => {
   const tee = await order('tshirt', 'black', 'M', [{ color: 'black', size: 'M', qty: 2 }, { color: 'black', size: 'L', qty: 1 }]);
   const mug = await order('mug', 'white', '11oz');
   C.teeItem = tee.items[0].id;
+  C.teeOrder = tee;
+  C.mugOrder = mug;
   C.mugItem = mug.items[0].id;
   C.teeCodes = [codeOf(C.tshirt, 'black', 'M'), codeOf(C.tshirt, 'black', 'L')];
   C.mugCode = codeOf(C.mug, 'white', '11oz');
@@ -278,8 +280,10 @@ test('6. the job card (Production → «التفاصيل والملفات») and
   await goTab(page, 'queue');
   await page.waitForSelector(`[data-toggle-item="${C.teeItem}"]`, { state: 'attached' });
   await page.evaluate((id) => document.querySelector(`[data-toggle-item="${id}"]`).click(), C.teeItem);
-  await page.waitForSelector('#na-panel [data-job-sku]');
-  assert.deepStrictEqual(await page.locator('#na-panel [data-job-sku] .na-sku').allTextContents(), C.teeCodes);
+  // (#150: two codes: each under its own size in the colour × size table, no separate block.)
+  await page.waitForSelector('#na-panel [data-line-sku]');
+  assert.deepStrictEqual(await page.locator('#na-panel [data-line-sku]').allTextContents(), C.teeCodes);
+  assert.strictEqual(await page.locator('#na-panel [data-job-sku]').count(), 0);
   // A product's stock grid: each box with its code (the card closed first).
   await page.keyboard.press('Escape');
   await page.waitForSelector('#na-panel-scrim', { state: 'hidden' }).catch(() => {});
@@ -293,3 +297,93 @@ test('6. the job card (Production → «التفاصيل والملفات») and
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
+
+// #150 (UI/UX reviews 1–2 Dec, approved by the owner): a code under each size on the job card and in the order panel;
+// «شوف كل الطلبات» for a code finds its orders; an order found by a code says which item, size and code matched.
+const sizeCodes = (page, sel) => page.$$eval(`${sel} .qty-size, ${sel} .qty-chip`, (els) => els.map((el) => {
+  const code = el.querySelector('[data-line-sku]');
+  const r = code && code.getBoundingClientRect();
+  const box = el.getBoundingClientRect();
+  return { code: code ? code.textContent : null, dir: code ? getComputedStyle(code).direction : null, inside: !code || (r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1) };
+}));
+for (const lang of ['ar', 'en']) {
+  for (const width of [1366, 360]) {
+    test(`#150 3. the job card: each size carries its own code; one code stays as it was (${lang}, ${width} px)`, { timeout: 120000 }, async () => {
+      const { ctx, page } = await signIn('owner', { lang, width });
+      await goTab(page, 'queue');
+      await page.waitForSelector(`[data-toggle-item="${C.teeItem}"]`, { state: 'attached' });
+      await page.evaluate((id) => document.querySelector(`[data-toggle-item="${id}"]`).click(), C.teeItem);
+      await page.waitForSelector('#na-panel .qty-prod [data-line-sku]');
+      const cells = await sizeCodes(page, '#na-panel .qty-prod');
+      assert.deepStrictEqual(cells.map((c) => c.code), C.teeCodes, 'M then L, each with its code');
+      assert.ok(cells.every((c) => c.dir === 'ltr' && c.inside), JSON.stringify(cells));
+      assert.match(await page.textContent('#na-panel .qty-prod thead'), lang === 'ar' ? /المقاس × العدد · الكود/ : /Size × pieces · code/);
+      assert.strictEqual(await page.locator('#na-panel [data-job-sku]').count(), 0, 'no separate block');
+      if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.locator('#na-panel .qty-prod').screenshot({ path: path.join(SHOTS, `150-job-${lang}-${width}.png`) }); }
+      assert.strictEqual(await sideways(page), 0);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#na-panel-scrim', { state: 'hidden' }).catch(() => {});
+      // The mug (one code): its code where it was.
+      await page.evaluate((id) => document.querySelector(`[data-toggle-item="${id}"]`).click(), C.mugItem);
+      await page.waitForSelector('#na-panel [data-job-sku]');
+      assert.deepStrictEqual(await page.locator('#na-panel [data-job-sku] .na-sku').allTextContents(), [C.mugCode]);
+      assert.deepStrictEqual(page.errors, []);
+      await ctx.close();
+    });
+
+    test(`#150 3b. the order panel: each size carries its code; one code stays a chip (${lang}, ${width} px)`, { timeout: 120000 }, async () => {
+      const { ctx, page } = await signIn('owner', { lang, width });
+      await goTab(page, 'orders');
+      for (const [o, codes] of [[C.teeOrder, C.teeCodes], [C.mugOrder, null]]) {
+        await page.waitForSelector(`[data-ship-toggle="${o.id}"]`, { state: 'attached' });
+        await page.evaluate((id) => document.querySelector(`[data-ship-toggle="${id}"]`).click(), o.id);
+        await page.waitForSelector('.ord-items li');
+        if (codes) {
+          await page.waitForSelector('.ord-items [data-line-sku]');
+          const cells = await sizeCodes(page, '.ord-items');
+          assert.deepStrictEqual(cells.map((c) => c.code), codes);
+          assert.ok(cells.every((c) => c.dir === 'ltr' && c.inside), JSON.stringify(cells));
+          assert.strictEqual(await page.locator('.ord-items [data-ord-sku]').count(), 0, 'no separate chips');
+          if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.locator('.ord-items li').first().screenshot({ path: path.join(SHOTS, `150-order-${lang}-${width}.png`) }); }
+        } else {
+          assert.deepStrictEqual(await page.locator('.ord-items [data-ord-sku]').allTextContents(), [C.mugCode]);
+        }
+        assert.strictEqual(await sideways(page), 0);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+      }
+      assert.deepStrictEqual(page.errors, []);
+      await ctx.close();
+    });
+
+    test(`#150 2 + 4. a code in the top search: each order says its item, size and code; «see every order» lists them (${lang}, ${width} px)`, { timeout: 120000 }, async () => {
+      const { ctx, page } = await signIn('owner', { lang, width });
+      const black = C.teeCodes[0].split('-').slice(0, 2).join('-'); // «1001-02»: every size of the black T-shirt
+      const s = await asOwner(`/api/admin/search?q=${encodeURIComponent(black)}`);
+      const tee = s.orders.find((o) => o.id === C.teeOrder.id);
+      assert.ok(tee && tee.matched, JSON.stringify(s.orders));
+      assert.deepStrictEqual([tee.matched.sku, tee.matched.qty, tee.matched.more], [C.teeCodes[0], 2, 1], 'black M ×2, and L too');
+      await page.locator('.na-search input').fill(black);
+      await page.waitForSelector(`.na-results:not([hidden]) [data-res-match]`);
+      const line = await page.locator('.na-results [data-res-match]').first().textContent();
+      assert.ok(line.includes(C.teeCodes[0]), line);
+      assert.match(line, lang === 'ar' ? /أسود، M ×٢/ : /Black · M ×2/);
+      assert.match(line, lang === 'ar' ? /\+ ١ كمان/ : /\+1 more/);
+      assert.deepStrictEqual(await chipsOut(page, '.na-res'), []);
+      if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.locator('.na-results').screenshot({ path: path.join(SHOTS, `150-search-${lang}-${width}.png`) }); }
+      // The orders list's own search finds the same orders by the code, each with its line.
+      await goTab(page, 'orders');
+      await page.fill('#of-q', C.teeCodes[1]);
+      await page.waitForSelector(`[data-ship-toggle="${C.teeOrder.id}"]`, { state: 'attached' });
+      await page.waitForSelector('[data-ord-match]');
+      const rows = await page.$$eval('#orders tr.order-row', (r) => r.length);
+      assert.strictEqual(rows, 1, 'only the T-shirt order, not the mug');
+      const ml = await page.textContent('[data-ord-match]');
+      assert.ok(ml.includes(C.teeCodes[1]), ml);
+      assert.match(ml, lang === 'ar' ? /أسود، L ×١/ : /Black · L ×1/);
+      assert.strictEqual(await sideways(page), 0);
+      assert.deepStrictEqual(page.errors, []);
+      await ctx.close();
+    });
+  }
+}
