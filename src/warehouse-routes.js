@@ -33,6 +33,7 @@ const stock = require('./stock');
 const wh = require('./warehouse');
 const whIn = require('./wh-receive');
 const whOut = require('./wh-issue');
+const mins = require('./wh-minimums');
 const whHouse = require('./wh-house');
 const whControl = require('./wh-control');
 const whLabels = require('./wh-labels');
@@ -148,6 +149,8 @@ const WORDS = {
   whPlaceAddressLong: { en: 'An address is up to 120 letters.', ar: 'العنوان لحد ١٢٠ حرف.' },
   whPlaceNameTaken: { en: 'There is already a place named “{name}”.', ar: 'فيه مكان اسمه «{name}» بالفعل.' },
   whPlacesMax: { en: 'Up to {max} places.', ar: 'لحد {max} مكان.' },
+  whMinLines: { en: 'The minimums sheet isn\'t complete. Open it again and save.', ar: 'جدول الحد الأدنى مش كامل. افتحه تاني واحفظ.' },
+  whMinNoQty: { en: 'Changing the minimums needs “See quantities”.', ar: 'تعديل الحد الأدنى محتاج «يشوف الكميات».' },
   whPlaceUnknown: { en: 'That place isn\'t one of ours, or it was archived.', ar: 'المكان ده مش من أماكننا، أو اتأرشف.' },
   whPlaceNotYours: { en: 'You don\'t work in that place: Management ticks the places for you in “Team & permissions”.', ar: 'إنت مش شغال في المكان ده: الإدارة بتعلّم لك على أماكنك في «الفريق والصلاحيات».' },
   whPlaceProduction: { en: 'This is the production place: make another place the production place first.', ar: 'ده مكان الإنتاج: خلّي مكان تاني مكان الإنتاج الأول.' },
@@ -184,6 +187,9 @@ const QTY_KEYS = new Set(['shelf', 'reserved', 'available', 'atWorkshops', 'byPl
   // (Phase 2: what each of our places holds, on the way between them, a transfer's count.)
   'between', 'atPlaces', 'holds', 'damaged', 'sent',
   'system',
+  // (Stage 4: each place's minimum and shelf per line, the refills' numbers.)
+  'minAt', 'minShown', 'perPlace', 'min', 'spare', 'toAvailable', 'toMin', 'fromAvailable', 'fromShelf', 'fromReserved', 'fromMin', 'byTransfer', 'level',
+  'refillLow', 'refillCan', 'refillPieces', 'refillSend',
   'held', 'heldBefore', 'heldAfter', 'wasteHeld', 'totalIn', 'totalOut', 'handed', 'stillOut', 'gapWaiting', 'lossRate']);
 const MONEY_KEYS = new Set(['value', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts', 'chargedCost', 'wastedCost',
   'gapWaitingCost']);
@@ -274,7 +280,12 @@ function mount(app, deps) {
     if (r.error) throw new HttpError(r.status || 400, r.error);
     return r;
   };
-  const rowsAt = (at, res = reservedNow()) => ({ reserved: whOut.reservedAt(res, at), waste: wasteNow(at) });
+  const rowsAt = (at, res = reservedNow()) => {
+    const shown = { reserved: whOut.reservedAt(res, at), waste: wasteNow(at) };
+    // (Stage 4: with several places, each place's own reservations and waste too, for its minimum: wh.itemRow perPlace.)
+    if (places.several(store.db)) shown.perPlace = at.map((p) => [p, whOut.reservedAt(res, [p]), wasteNow([p])]);
+    return shown;
+  };
   /**
    * Phase 2, stage 3: the place a change happens at (`body.place`): one of ours this person works in; nothing sent, the
    * person's first place (Management and Finance: the production place; one place: `main`, as before).
@@ -295,7 +306,8 @@ function mount(app, deps) {
   const notePlace = (n) => (n && n.placeId) || wh.MAIN;
   const inScope = (at) => (n) => at.includes(notePlace(n));
   const rowOf = (m, shown = { reserved: new Map(), waste: wasteNow() }, at = [wh.MAIN]) => {
-    const row = wh.itemRow(store.db, m, m.productId ? productOf(m.productId) : null, { reserved: shown.reserved.get(m.id) || {}, wasteHeld: shown.waste.get(m.id) || {}, at });
+    const perPlace = shown.perPlace ? Object.fromEntries(shown.perPlace.map(([p, r, w]) => [p, { reserved: r.get(m.id) || {}, waste: w.get(m.id) || {} }])) : null;
+    const row = wh.itemRow(store.db, m, m.productId ? productOf(m.productId) : null, { reserved: shown.reserved.get(m.id) || {}, wasteHeld: shown.waste.get(m.id) || {}, at, perPlace });
     // #214: a blank linked to a product: whether its product's recipe (what paid orders hold) takes it.
     const use = wh.recipeState(store.db, m);
     return use ? { ...row, recipeUse: use } : row;
@@ -306,10 +318,30 @@ function mount(app, deps) {
    */
   const buyRows = (db, held) => {
     const live = places.liveIds(db);
-    const shown = { reserved: held.byMaterial, waste: wasteNow(live) };
+    const shown = { ...rowsAt(live, held), reserved: held.byMaterial };
     return (db.materials || []).map((m) => rowOf(m, shown, live));
   };
-  const toBuyNow = (db, held) => whOut.toBuy(db, buyRows(db, held), held);
+  /**
+   * Stage 4 (W-86, W-90 point 6): «قائمة الشراء» over all our places, and the refill suggestions under it. With several
+   * places, a stocked line is to buy when what all places have available (with what is on the way between them) is at or
+   * under the company-wide level; its quantity starts at what is still short after the transfers (`short`), and it says
+   * which place needs it (`forPlace`) and what comes by transfer (`transfers`). One place: as before.
+   */
+  const buyNow = (db, held) => {
+    const rows = buyRows(db, held);
+    const live = places.liveIds(db);
+    if (live.length < 2) return { rows, lines: whOut.toBuy(db, rows, held), refill: null };
+    const inc = mins.incoming(db);
+    const production = places.production(db);
+    const refill = mins.refills(db, rows, { live, production, inc });
+    const more = {
+      incoming: (mid, vid) => live.reduce((s, p) => s + mins.comingTo(inc, p, mid, vid), 0),
+      line: (mid, vid) => refill.byLine.get(`${mid}|${vid}`) || null,
+      production,
+    };
+    return { rows, lines: whOut.toBuy(db, rows, held, more), refill };
+  };
+  const toBuyNow = (db, held) => buyNow(db, held).lines;
   const itemFor = (id) => {
     const m = stock.materialOf(store.db, String(id || ''));
     if (!m) throw new HttpError(404, 'materialGone');
@@ -339,6 +371,26 @@ function mount(app, deps) {
     const held = reservedNow();
     const shown = rowsAt(scope.at, held);
     const items = (db.materials || []).map((m) => rowOf(m, shown, scope.at));
+    // (Stage 4: «قائمة الشراء» over all places and the refills; with several places, the refills of the places shown.)
+    const buy = buyNow(db, held);
+    const refillTodo = () => {
+      if (!buy.refill) return {};
+      const at = (p) => scope.at.includes(p);
+      const low = new Set();
+      const can = new Set();
+      let pieces = 0;
+      for (const r of buy.refill.routes) {
+        for (const l of r.lines) {
+          if (!at(r.to)) continue;
+          low.add(`${r.to}|${l.materialId}|${l.variantId}`);
+          can.add(`${r.to}|${l.materialId}|${l.variantId}`);
+          pieces += l.qty;
+        }
+      }
+      for (const x of buy.refill.short) if (at(x.placeId)) low.add(`${x.placeId}|${x.materialId}|${x.variantId}`);
+      const send = buy.refill.routes.filter((r) => at(r.from) && places.worksIn(db, req.adminWho, r.from)).reduce((n, r) => n + r.lines.length, 0);
+      return { refillLow: low.size, refillCan: can.size, refillPieces: Math.round(pieces * 1000) / 1000, refillSend: send };
+    };
     // (Stage 3: the orders reserved at the places shown.)
     const here = { ...held, items: held.items.filter((x) => scope.at.includes(x.place)) };
     const opened = wh.openedIds(db);
@@ -347,7 +399,10 @@ function mount(app, deps) {
       todo: {
         toReceive: whIn.toReceive(db).length, waitingBill: whIn.waitingNotes(db).length,
         toIssue: here.items.length, usedWithoutNote: whOut.usedWithoutNote(db).filter((x) => scope.at.includes(x.placeId || wh.MAIN)).length,
-        waitingStock: [...whOut.waitingItems(db, held).keys()].filter((id) => here.items.some((x) => x.item.id === id)).length, toBuy: toBuyNow(db, held).length,
+        waitingStock: [...whOut.waitingItems(db, held).keys()].filter((id) => here.items.some((x) => x.item.id === id)).length, toBuy: buy.lines.length,
+        // (Stage 4: lines under their place's minimum at the places shown, how many can come by transfer, and how many
+        // lines this person's places send, W-90 point 10.)
+        ...refillTodo(),
         // (Stage 3: hand-overs due back by today, and gaps waiting for Management.)
         workshopsDue: whHouse.openHandovers(db).filter(inScope(scope.at)).filter((n) => n.due && n.due <= day(new Date().toISOString())).length, gapsWaiting: whHouse.waitingGaps(db).length,
         // (Stage 4: the counts open, what waits for Management, and the month's full count from 3 days before its end.
@@ -364,7 +419,9 @@ function mount(app, deps) {
       kinds: wh.KINDS, modes: wh.MODES, units: stock.UNITS,
       places: wh.placesOf(db, parties()),
       items,
-      low: items.filter((i) => !i.archived).flatMap((i) => i.lines.filter((l) => l.low).map((l) => ({ materialId: i.id, variantId: l.id }))),
+      low: items.filter((i) => !i.archived).flatMap((i) => i.lines.filter((l) => l.low).map((l) => ({ materialId: i.id, variantId: l.id,
+        // (Stage 4: with several places, the places under their own minimum.)
+        ...(l.perPlace ? { at: Object.keys(l.perPlace).filter((p) => l.perPlace[p].low) } : {}) }))),
       // (The first count, W-17: which stock items have started from real numbers.)
       opening: { opened: [...opened], toCount: items.filter((i) => !i.archived && !opened.has(i.id)).map((i) => i.id), notes: (db.stockNotes || []).filter((n) => n.type === 'count' && n.opening).map((n) => ({ id: n.id, no: n.no, date: n.date, at: n.at, by: n.by || null, lines: (n.lines || []).length })) },
       products: products().filter((p) => p && p.status !== 'removed').map((p) => ({ id: p.id, name: p.name, lines: wh.gridOf(db, p).length })),
@@ -404,9 +461,14 @@ function mount(app, deps) {
     // (Without «يشوف الكميات» the warning levels are never shown, so never sent: kept as they are, not cleared.)
     if (!p.has('wh.qty') && cur) {
       item.lowAt = cur.lowAt == null ? null : cur.lowAt;
+      // (Stage 4: each place's minimum and a hand-typed level likewise.)
+      for (const k of ['minAt', 'lowHand']) { if (cur[k] !== undefined) item[k] = cur[k]; else delete item[k]; }
       if (Array.isArray(item.variants)) {
         const was = new Map((cur.variants || []).map((v) => [v.id, v]));
-        item.variants = item.variants.map(({ lowAt, ...v }) => (was.get(v.id) && was.get(v.id).lowAt != null ? { ...v, lowAt: was.get(v.id).lowAt } : v));
+        item.variants = item.variants.map(({ lowAt, minAt, lowHand, ...v }) => {
+          const c = was.get(v.id) || {};
+          return { ...v, ...(c.lowAt != null ? { lowAt: c.lowAt } : {}), ...(c.minAt ? { minAt: c.minAt } : {}), ...(c.lowHand ? { lowHand: true } : {}) };
+        });
       }
     }
     // (The supply mode is Management's, or whom it ticks (W-14): a new item starts as «بنخزّنه» without it.)
@@ -957,8 +1019,7 @@ function mount(app, deps) {
   app.get('/api/admin/warehouse/tobuy', guard, (req, res) => {
     const db = store.db;
     const held = reservedNow();
-    const rows = buyRows(db, held);
-    const lines = whOut.toBuy(db, rows, held);
+    const { rows, lines, refill } = buyNow(db, held);
     const groups = new Map();
     for (const l of lines) {
       const k = l.partyId || '';
@@ -967,7 +1028,68 @@ function mount(app, deps) {
       if (!groups.has(k)) groups.set(k, { partyId: l.partyId || null, partyName: l.partyId ? partyName(l.partyId) : null, ...(sp && (sp.whatsapp || sp.phone) ? { phone: sp.whatsapp || sp.phone } : {}), lines: [] });
       groups.get(k).lines.push(l);
     }
-    res.json(view(req, { me: mine(req), lines, bySupplier: [...groups.values()], items: rows.map((r) => ({ id: r.id, name: r.name, unit: r.unit, productName: r.productName || null, lines: r.lines.map((x) => ({ id: x.id, code: x.code || '', color: x.color || null, size: x.size || null })) })) }));
+    // (Stage 4, picture pl-5b: «مش في القايمة: مكان تاني عنده زيادة»: lines under a place's minimum that a transfer covers.)
+    const listed = new Set(lines.map((l) => `${l.materialId}|${l.variantId}`));
+    const rowLine = (mid, vid) => { const r = rows.find((x) => x.id === mid); return r ? r.lines.find((x) => x.id === vid) : null; };
+    const covered = refill ? refill.routes.flatMap((r) => r.lines.filter((l) => !listed.has(`${l.materialId}|${l.variantId}`)).map((l) => {
+      const rl = rowLine(l.materialId, l.variantId) || {};
+      return { materialId: l.materialId, variantId: l.variantId, from: r.from, to: r.to, qty: l.qty, toAvailable: l.toAvailable, toMin: l.toMin, spare: l.spare, available: rl.available, level: rl.lowAt == null ? null : rl.lowAt };
+    })) : [];
+    res.json(view(req, { me: mine(req), lines, bySupplier: [...groups.values()], covered, several: places.several(db),
+      items: rows.map((r) => ({ id: r.id, name: r.name, unit: r.unit, productName: r.productName || null, lines: r.lines.map((x) => ({ id: x.id, code: x.code || '', color: x.color || null, size: x.size || null })) })) }));
+  });
+
+  // ---------- Phase 2, stage 4: refill suggestions (picture pl-5a; W-86, W-90 point 10) ----------
+  /**
+   * The refills of the places shown (sent from them or going to them): one transfer per route (from → to), each line with
+   * both places' numbers; who sends it (the sending place's storekeepers) and whether this person may (works there and
+   * may transfer; Management always). `short`: lines no place has spare for (to buy). With one place, or without «يشوف
+   * الكميات» (it is all quantities): nothing.
+   */
+  app.get('/api/admin/warehouse/refills', guard, (req, res) => {
+    const db = store.db;
+    if (!perms(req).has('wh.qty') || !places.several(db)) return res.json({ me: mine(req), routes: [], short: [], items: [] });
+    const scope = scopeFor(req);
+    const { rows, refill } = buyNow(db, reservedNow());
+    const at = (p) => scope.at.includes(p);
+    const keepers = (db.staff || []).filter((u) => u.active !== false && roles.rolesOf(u).includes('warehouse'));
+    const sendersOf = (p) => keepers.filter((u) => { const sc = places.scopeOf(db, { id: u.id, roles: roles.rolesOf(u) }); return !sc || sc.includes(p); }).map((u) => u.name || u.username);
+    const may = perms(req).has('wh.issue');
+    const routes = refill.routes.filter((r) => at(r.from) || at(r.to)).map((r) => ({ ...r, fromName: placeLabel(r.from), toName: placeLabel(r.to), senders: sendersOf(r.from), canSend: may && places.worksIn(db, req.adminWho, r.from) }));
+    const short = refill.short.filter((x) => at(x.placeId)).map((x) => ({ ...x, placeName: placeLabel(x.placeId) }));
+    const used = new Set([...routes.flatMap((r) => r.lines.map((l) => l.materialId)), ...short.map((x) => x.materialId)]);
+    res.json(view(req, { me: mine(req), routes, short,
+      items: rows.filter((r) => used.has(r.id)).map((r) => ({ id: r.id, name: r.name, unit: r.unit, kind: r.kind, productName: r.productName || null, ...(r.code ? { code: r.code } : {}), lines: r.lines.map((x) => ({ id: x.id, code: x.code || '', color: x.color || null, size: x.size || null, ...(x.hex ? { hex: x.hex } : {}) })) })) }));
+  });
+  /**
+   * Picture pl-3b: an item's minimums per place and its company-wide level (W-86; W-90 points 6–7: Management, or
+   * whoever may add and edit stock items). Body: { lines: [{ variantId, minAt: { [placeId]: n | '' }, level?: n | '' }] }
+   * (src/wh-minimums.js cleanSheet).
+   */
+  app.put('/api/admin/warehouse/items/:id/minimums', guard, express.json({ limit: '32kb' }), (req, res) => {
+    if (!perms(req).has('wh.qty')) throw new HttpError(403, 'whMinNoQty');
+    const cur = itemFor(req.params.id);
+    const product = cur.productId ? productOf(cur.productId) : null;
+    const live = places.liveIds(store.db);
+    const lineIds = wh.linesOf(store.db, cur, product).filter((l) => !l.gone && !l.unsplit).map((l) => l.id);
+    const r = mins.cleanSheet(req.body, { lineIds, live });
+    if (r.error) throw new HttpError(400, r.error);
+    const m = store.mutate((db) => {
+      const i = (db.materials || []).findIndex((x) => x.id === cur.id);
+      if (i < 0) throw new HttpError(404, 'materialGone');
+      let it = db.materials[i];
+      // (Every size × colour of the product saved, so each can take its minimums; a size no longer on it kept.)
+      if (it.productId && product) {
+        const have = new Set((it.variants || []).map((v) => v.id));
+        const add = wh.gridOf(db, product).filter((g) => !have.has(g.id)).map((g) => ({ id: g.id, colorId: g.colorId, sizeId: g.sizeId }));
+        if (add.length) it = { ...it, variants: [...(it.variants || []), ...add] };
+      }
+      db.materials[i] = { ...mins.applySheet(it, r.lines, live), updatedAt: new Date().toISOString() };
+      return db.materials[i];
+    });
+    res.locals.summary = L(`Place minimums: ${m.name}`, `الحد الأدنى لكل مكان: ${m.name}`);
+    const all = places.liveIds(store.db);
+    res.json(view(req, { item: rowOf(m, rowsAt(all), all) }));
   });
   /**
    * «مستني الخامة» for the production cards (src/app.js, wh: wiring): Map(itemId → [{ materialId, variantId, short,

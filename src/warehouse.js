@@ -20,6 +20,7 @@
  */
 const stock = require('./stock');
 const places = require('./wh-places');
+const mins = require('./wh-minimums');
 const skus = require('./sku');
 
 const KINDS = ['blank', 'supply', 'packaging', 'ready'];
@@ -27,7 +28,9 @@ const MODES = ['stock', 'perOrder', 'house'];
 /** Note types and their number prefixes (plan §3.3). */
 const NOTE_PREFIX = { receipt: 'IN', issue: 'OUT', bulk: 'BLK', handover: 'WS', back: 'WR', return: 'RT', waste: 'WST', count: 'CNT', transfer: 'TR' };
 /** The warehouse's own fields on a material: kept when Finance's older screen saves the material (it doesn't send them). */
-const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants', 'code', 'location'];
+const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants', 'code', 'location',
+  // (Phase 2, stage 4: each place's minimum, and whether the company-wide level was typed by hand: src/wh-minimums.js.)
+  'minAt', 'lowHand'];
 const MAIN = stock.MAIN;
 /** Stage 2: the place a supplier's billed pieces wait at until counted in («في الطريق»): 'w-' + its party id (src/wh-receive.js). */
 const WAY = 'w-';
@@ -79,11 +82,15 @@ function gridOf(db, product) {
  */
 function linesOf(db, m, product) {
   const saved = new Map((Array.isArray(m.variants) ? m.variants : []).map((v) => [v.id, v]));
-  if (!m.productId || !product) return [{ id: '', colorId: '', sizeId: '', code: '', mode: modeOf(m), lowAt: m.lowAt == null ? null : m.lowAt }];
+  // (Phase 2, stage 4: `lowAt` is the company-wide level, the places' minimums added up unless typed by hand; with
+  // several places of ours, `minAt` is each one's minimum and `lowHand` says the level was typed: src/wh-minimums.js.)
+  const live = places.liveIds(db);
+  const levels = (src) => ({ lowAt: mins.levelOf(src, live), ...(live.length > 1 ? { minAt: mins.minsOf(src, live), ...(src.lowHand && mins.hasMins(src) ? { lowHand: true } : {}) } : {}) });
+  if (!m.productId || !product) return [{ id: '', colorId: '', sizeId: '', code: '', mode: modeOf(m), ...levels(m) }];
   const grid = gridOf(db, product);
   const out = grid.map((g) => {
     const v = saved.get(g.id) || {};
-    return { ...g, mode: MODES.includes(v.mode) ? v.mode : modeOf(m), lowAt: v.lowAt != null ? v.lowAt : m.lowAt == null ? null : m.lowAt, ...(v.mode ? { ownMode: true } : {}) };
+    return { ...g, mode: MODES.includes(v.mode) ? v.mode : modeOf(m), ...levels({ lowAt: v.lowAt != null ? v.lowAt : m.lowAt, minAt: v.minAt, lowHand: v.lowHand }), ...(v.mode ? { ownMode: true } : {}) };
   });
   for (const [id, v] of saved) {
     if (out.some((x) => x.id === id)) continue;
@@ -96,7 +103,9 @@ function savedVariants(db, product, overrides) {
   const by = new Map((overrides || []).map((v) => [v.id, v]));
   return gridOf(db, product).map((g) => {
     const o = by.get(g.id) || {};
-    return { id: g.id, colorId: g.colorId, sizeId: g.sizeId, ...(o.mode ? { mode: o.mode } : {}), ...(o.lowAt != null ? { lowAt: o.lowAt } : {}) };
+    return { id: g.id, colorId: g.colorId, sizeId: g.sizeId, ...(o.mode ? { mode: o.mode } : {}), ...(o.lowAt != null ? { lowAt: o.lowAt } : {}),
+      // (Stage 4: each place's minimum and a hand-typed level stay.)
+      ...(o.minAt ? { minAt: o.minAt } : {}), ...(o.lowHand ? { lowHand: true } : {}) };
   });
 }
 
@@ -143,8 +152,34 @@ function whereOf(db, materialId, variantId) {
  * passes `reserved` and `wasteHeld` for those places only. Each line also says what each of our places holds
  * (`atPlaces`) and what is on the way between them (`between`).
  */
-function itemRow(db, m, product, { reserved = {}, wasteHeld = {}, at = [MAIN] } = {}) {
+function itemRow(db, m, product, { reserved = {}, wasteHeld = {}, at = [MAIN], perPlace = null } = {}) {
   const inScope = (ours) => round3(at.reduce((n, id) => n + (ours[id] || 0), 0));
+  // (Stage 4, W-86: with several places of ours, a line is held against the minimums of the places shown: each place's
+  // own, or with every place shown, the company-wide level; `perPlace` ({ [placeId]: { reserved, waste } }, each
+  // { [variantId]: qty }) adds each place's shelf, available and minimum to every line, and then a line shown over
+  // several places is low when one of them is under its own minimum, picture pl-3a.)
+  const live = places.liveIds(db);
+  const several = live.length > 1;
+  const allShown = live.every((p) => at.includes(p));
+  const minShown = (v) => {
+    if (!several || allShown) return v.lowAt;
+    let sum = null;
+    for (const p of at) if (v.minAt && v.minAt[p] != null) sum = round3((sum || 0) + v.minAt[p]);
+    return sum;
+  };
+  const placesOfLine = (v, w) => {
+    if (!several || !perPlace) return null;
+    const out = {};
+    for (const p of Object.keys(perPlace)) {
+      const shelf = round3(w.ours[p] || 0);
+      const res = round3((perPlace[p].reserved || {})[v.id] || 0);
+      const waste = round3((perPlace[p].waste || {})[v.id] || 0);
+      const available = round3(shelf - res - waste);
+      const min = v.minAt && v.minAt[p] != null ? v.minAt[p] : null;
+      out[p] = { shelf, reserved: res, wasteHeld: waste, available, min, low: v.mode === 'stock' && min != null && available <= min };
+    }
+    return out;
+  };
   const allOurs = (ours) => round3(Object.values(ours).reduce((n, q) => n + q, 0));
   const lines = linesOf(db, m, product).map((v) => {
     const all = stock.stockOf(db, m.id, { variantId: v.id });
@@ -157,7 +192,11 @@ function itemRow(db, m, product, { reserved = {}, wasteHeld = {}, at = [MAIN] } 
     // (#222: the pieces waiting waste holds stay on the shelf till Management decides, but are no one's to use.)
     const waste = round3(wasteHeld[v.id] || 0);
     const available = round3(shelf - held - waste);
-    return { ...v, shelf, reserved: held, wasteHeld: waste, available, atWorkshops, onTheWay, between: w.between, atPlaces: w.ours, byPlace: w.houses, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
+    const pp = placesOfLine(v, w);
+    const min = minShown(v);
+    const low = v.mode === 'stock' && (pp && at.length > 1 ? at.some((p) => pp[p] && pp[p].low) : min != null && available <= min);
+    return { ...v, shelf, reserved: held, wasteHeld: waste, available, atWorkshops, onTheWay, between: w.between, atPlaces: w.ours, byPlace: w.houses, value: all.value, low,
+      ...(several ? { minShown: min } : {}), ...(pp ? { perPlace: pp } : {}) };
   });
   // (Linked to a product but counted before it was: what is still unnamed shows as its own line until the first count.)
   if (m.productId && product) {
@@ -222,6 +261,15 @@ function cleanItem(db, body, { parties = [], products = [], cur = null } = {}) {
       over.push({ id: v.id, ...(v.mode && v.mode !== mode ? { mode: v.mode } : {}), ...(lowAt != null ? { lowAt } : {}) });
     }
     variants = savedVariants(db, product, over);
+    // (Stage 4: the item form never undoes the minimums sheet: src/wh-minimums.js fromForm.)
+    const was = new Map(((cur && cur.productId === productId && cur.variants) || []).map((v) => [v.id, v]));
+    variants = variants.map((v) => {
+      const c = was.get(v.id);
+      if (!c || !mins.hasMins(c)) return v;
+      const f = mins.fromForm(c, v.lowAt == null ? null : v.lowAt, places.liveIds(db));
+      const { lowAt: _l, minAt: _m, lowHand: _h, ...rest } = v;
+      return { ...rest, ...(f.lowAt != null ? { lowAt: f.lowAt } : {}), ...(f.minAt ? { minAt: f.minAt } : {}), ...(f.lowHand ? { lowHand: true } : {}) };
+    });
   }
   // (W-68: the item's own code, for a roll of film or a carton that has no product code, e.g. «S-DTF-60»; and where it
   // sits, «رف A1»: both on its label, picture wh-9. Optional; a code is the item's alone.)
@@ -229,7 +277,9 @@ function cleanItem(db, body, { parties = [], products = [], cur = null } = {}) {
   if (code && !/^[A-Z0-9][A-Z0-9._-]{0,23}$/.test(code)) return { error: 'whItemCode' };
   if (code && (db.materials || []).some((m) => m.id !== (cur && cur.id) && !m.archived && String(m.code || '').toUpperCase() === code)) return { error: 'whItemCodeUsed' };
   const location = b.location === undefined ? (cur && cur.location) || '' : text(b.location, 24);
-  const item = { ...base.material, kind, mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}), ...(code ? { code } : {}), ...(location ? { location } : {}) };
+  // (Stage 4: a one-line item keeps its places' minimums the same way.)
+  const own = cur && !product && mins.hasMins(cur) ? mins.fromForm(cur, base.material.lowAt == null ? null : base.material.lowAt, places.liveIds(db)) : null;
+  const item = { ...base.material, ...(own || {}), kind, mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}), ...(code ? { code } : {}), ...(location ? { location } : {}) };
   return { item };
 }
 /** The supply modes of an item (its own and its sizes × colours'), to compare who changed them. */

@@ -286,8 +286,12 @@ function usualSupplier(db, m) {
  * «قائمة الشراء»: [{ materialId, variantId, why: 'perOrder'|'short'|'low', need, available, lowAt, orders, partyId }].
  * `rows`: the stock items as the screens show them (wh.itemRow, with what is reserved); `res`: reservations().
  * `need`: what paid orders need beyond the shelf (0 for a line that is only low).
+ * Phase 2, stage 4 (W-90 point 6), with several places (`more`: { incoming(materialId, variantId), line(materialId,
+ * variantId) → the refill's { transfers, left } or null, production }): what is on the way between our places counts
+ * as available, a stocked line is low against the company-wide level, and each line adds `short` (where its quantity
+ * starts: what is still short after the transfers), `forPlace` (the place that needs it) and `byTransfer`.
  */
-function toBuy(db, rows, res) {
+function toBuy(db, rows, res, more = null) {
   const orders = new Map();
   for (const it of res.items) {
     for (const l of it.lines) {
@@ -302,10 +306,22 @@ function toBuy(db, rows, res) {
     const m = stock.materialOf(db, r.id);
     for (const l of r.lines) {
       if (l.mode === 'house' || l.gone) continue;
-      const need = round3(Math.max(0, -l.available));
-      const why = l.mode === 'perOrder' ? (need > 0 ? 'perOrder' : null) : need > 0 ? 'short' : l.low ? 'low' : null;
+      const available = more ? round3(l.available + more.incoming(r.id, l.id)) : l.available;
+      const need = round3(Math.max(0, -available));
+      const low = more ? l.mode === 'stock' && l.lowAt != null && available <= l.lowAt : l.low;
+      const why = l.mode === 'perOrder' ? (need > 0 ? 'perOrder' : null) : need > 0 ? 'short' : low ? 'low' : null;
       if (!why) continue;
-      out.push({ materialId: r.id, variantId: l.id, why, need, available: l.available, lowAt: l.lowAt == null ? null : l.lowAt, orders: orders.get(`${r.id}\u0000${l.id}`) || [], partyId: usualSupplier(db, m) });
+      let extra = {};
+      if (more) {
+        const x = more.line(r.id, l.id);
+        const left = x && x.left.length ? x.left : null;
+        extra = {
+          short: round3(Math.max(need, l.mode === 'stock' && l.lowAt != null ? l.lowAt - available : 0)),
+          forPlace: left ? left.slice().sort((a, b) => b.qty - a.qty)[0].placeId : more.production,
+          ...(x && x.transfers.length ? { byTransfer: x.transfers } : {}),
+        };
+      }
+      out.push({ materialId: r.id, variantId: l.id, why, need, available, lowAt: l.lowAt == null ? null : l.lowAt, orders: orders.get(`${r.id}\u0000${l.id}`) || [], partyId: usualSupplier(db, m), ...extra });
     }
   }
   return out;
