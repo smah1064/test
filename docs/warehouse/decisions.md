@@ -989,6 +989,8 @@ approved; the "Test" lines are filled in as each stage is built.
 - **Built (the parts that don't wait for the main chat):** 6a, «مكان التسليم» / "the sending place" instead of «مكان
   الإنتاج» on every screen, the server's refusal and the log's summaries (the code still says `production`; the
   cover's line waits for 7b).
+  4b, the waste form: «تلف عندنا بس: في التخزين أو النقل», its examples «مقطوع، متبقّع، اتبلّ، اتكسر في النقل…» (no more
+  «طباعة غلط»), and the same sentence on the counts' lead (its month-end and weekly lines kept).
 
 ## Questions asked along the way (each says when it was answered)
 

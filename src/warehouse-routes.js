@@ -108,7 +108,7 @@ const WORDS = {
   whCountSaved: { en: 'That line was already counted. Management can have it counted again.', ar: 'السطر ده اتجرد قبل كده. الإدارة تقدر تطلب إنه يتجرد تاني.' },
   whCountDecided: { en: 'Nothing of that count waits for a decision.', ar: 'مفيش حاجة في الجرد ده مستنية قرار.' },
   whCountDecision: { en: 'Decide each line waiting: approve, count again, or reject.', ar: 'قرر كل سطر مستني: موافقة، ولا يتجرد تاني، ولا رفض.' },
-  whWasteReason: { en: 'Write why it is waste (torn, stained, a misprint…).', ar: 'اكتب سبب الهالك (مقطوع، متبقّع، طباعة غلط…).' },
+  whWasteReason: { en: 'Write why it is waste (torn, stained, got wet, broken on the way…).', ar: 'اكتب سبب الهالك (مقطوع، متبقّع، اتبلّ، اتكسر في النقل…).' },
   whWasteEmpty: { en: 'Write at least one line: what is waste and how many.', ar: 'اكتب سطر واحد على الأقل: إيه الهالك وكام.' },
   whWasteGone: { en: 'That waste note isn\'t there.', ar: 'إذن الهالك ده مش موجود.' },
   whWasteDecided: { en: 'That waste was already decided.', ar: 'الهالك ده اتقرر قبل كده.' },

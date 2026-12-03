@@ -7,7 +7,7 @@
  */
 Object.assign(window.POD_STRINGS, {
   // ---------- «جرد» (picture wh-6) ----------
-  'wh.lead.count': ['Blind counts: whoever counts never sees the expected number. A full count at each month end before the month is locked, and 5 items a week picked by the system (more often those that move a lot or had a difference before).', 'جرد أعمى: اللي بيعِد مش بيشوف الرقم المتوقع. جرد كامل آخر كل شهر قبل قفل الشهر، و٥ أصناف كل أسبوع النظام بيختارهم (أكتر للي بيتحرك كتير أو كان فيه فرق قبل كده).'],
+  'wh.lead.count': ['Blind counts: whoever counts never sees the expected number. A full count at each month end before the month is locked, and 5 items a week picked by the system (more often those that move a lot or had a difference before). Waste here is only what was damaged with us, in storage or on the way.', 'جرد أعمى: اللي بيعِد مش بيشوف الرقم المتوقع. جرد كامل آخر كل شهر قبل قفل الشهر، و٥ أصناف كل أسبوع النظام بيختارهم (أكتر للي بيتحرك كتير أو كان فيه فرق قبل كده). والهالك هنا هو اللي باظ عندنا بس، في التخزين أو النقل.'],
   'wh.cnt.n.one': ['1 item', 'صنف واحد'],
   'wh.cnt.n.two': ['2 items', 'صنفين'],
   'wh.cnt.n.few': ['{n} items', '{n} أصناف'],
@@ -112,13 +112,15 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.op.done': ['First count {no} saved: the warehouse runs this item from now on.', 'الجرد الأول {no} اتسجل: المخزن ماشي على الصنف ده من دلوقتي.'],
   'wh.cnt.op.sent': ['Sent to Management', 'اتبعت للإدارة'],
   // Waste «هالك».
-  'wh.cnt.w.sub': ['Torn, stained or misprinted: the lines, the reason and a photo', 'مقطوع أو متبقّع أو طباعته غلط: السطور والسبب وصورة'],
+  // No printing in house (picture ni-w4b, W-93): our waste is damage with us only, in storage or on the way. A piece
+  // spoiled at a printer or workshop is on its return from them, charged to them (picture ni-w4a).
+  'wh.cnt.w.sub': ['Damage with us only: in storage or on the way. The lines, the reason and a photo', 'تلف عندنا بس: في التخزين أو النقل. السطور والسبب وصورة'],
   'wh.cnt.w.add': ['Report waste', 'سجّل هالك'],
   'wh.cnt.w.line': ['+ A line', '+ سطر'],
   'wh.cnt.w.pick': ['Which line is waste?', 'إيه الصنف الهالك؟'],
   'wh.cnt.w.howMany': ['How many', 'كام'],
   'wh.cnt.w.reason': ['Why is it waste?', 'سبب الهالك'],
-  'wh.cnt.w.reasonPh': ['Torn, stained, a misprint…', 'مقطوع، متبقّع، طباعة غلط…'],
+  'wh.cnt.w.reasonPh': ['Torn, stained, got wet, broken on the way…', 'مقطوع، متبقّع، اتبلّ، اتكسر في النقل…'],
   'wh.cnt.w.photos': ['Photos', 'الصور'],
   'wh.cnt.w.photo': ['photo', 'صورة'],
   'wh.cnt.w.waits': ['Your waste goes to Management to approve first: the pieces stay on the shelf until then.', 'الهالك بتاعك بيروح للإدارة توافق عليه الأول: القطع بتفضل على الرف لحد ما توافق.'],
